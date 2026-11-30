@@ -55,6 +55,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:ta
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
 th{font-weight:600;color:var(--muted);font-size:12px}
 td.num,th.num{text-align:right}
+tr.total td{font-weight:700;color:var(--ink);border-top:2px solid var(--ink);border-bottom:0}
 .chart{width:100%;height:auto;display:block;margin-top:6px}
 .chart text{fill:var(--muted);font-size:11px}
 .small{font-size:12px;color:var(--muted)}
@@ -65,6 +66,8 @@ td.num,th.num{text-align:right}
   header.app,.inputs{display:none !important}
   main{display:block;padding:0}
   .report{border:0;padding:0}
+  table,svg,.headline{break-inside:avoid}
+  h3{break-after:avoid}
   :root{--panel:#fff;--ink:#000;--muted:#555;--line:#ccc;--accent:#1f4e79;--accent-soft:#eef3f8;--warn:#6b4700;--warn-soft:#fbf1d8}
 }
 </style>
@@ -292,7 +295,7 @@ function render(){
       <tr><td>Condition</td><td class="num">× ${res.c.toFixed(2)}</td><td class="num">${fmt(i.newPrice*res.r*res.h*res.c, cur)}</td></tr>
       <tr><td>Brand liquidity</td><td class="num">× ${res.b.toFixed(2)}</td><td class="num">${fmt(res.modelValue, cur)}</td></tr>
       ${res.comps.length ? `<tr><td>Comparables median, rolled to the subject's age</td><td class="num">weight ${pct(res.w)}</td><td class="num">${fmt(res.compValue, cur)}</td></tr>` : ""}
-      <tr><th>Fair market value (mid)</th><th></th><th class="num">${fmt(res.mid, cur)}</th></tr>
+      <tr class="total"><td>Fair market value (mid)</td><td></td><td class="num">${fmt(res.mid, cur)}</td></tr>
     </table>
 
     <h3>Comparables</h3>
