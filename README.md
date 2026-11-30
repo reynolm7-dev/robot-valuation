@@ -11,9 +11,11 @@ Open `index.html` in any browser. There's nothing to install and no server.
 3. Click **Print / save as PDF**.
 
 ## Important
-- The depreciation rates in `CATEGORIES` (top of the script in `index.html`) are **placeholders**.
-  Replace them with rates fitted to real listings (Linear STA-20), and log every listing in
-  `comparables-template.csv` together with its source.
+- **Cobot rate: 19.5% a year, fitted to 7 actual sales** (UR3e and UR5e, US eBay, Nov 2025 to Feb 2026).
+  Plausible range 17.5–21.5%. To refit after adding sales to the CSV:
+  `python3 tools/fit_rate.py data/cobot-comparables-verified-2026-11-30.csv --as-of 2026`
+- The arm, AMR and humanoid rates in `CATEGORIES` (top of the script in `index.html`) are still **placeholders**.
+  Log every listing with its source, and prefer actual sales over asking prices.
 - Reports are indicative, not formal appraisals.
 
 ## Roadmap

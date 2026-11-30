@@ -146,11 +146,12 @@ tr.total td{font-weight:700;color:var(--ink);border-top:2px solid var(--ink);bor
 
 <script>
 /* ---------- Model assumptions ----------
-   PLACEHOLDERS: these rates are not market data. They are starting guesses,
-   to be replaced with rates fitted to real comparables (Linear STA-20). */
+   Arm, AMR and humanoid rates are PLACEHOLDERS: starting guesses, not market data.
+   The cobot rate is fitted to actual sales (tools/fit_rate.py, data/cobot-comparables-verified-2026-11-30.csv). */
 const CATEGORIES = {
   arm:      { label: "Industrial arm",                rate: 0.12, floor: 0.15 },
-  cobot:    { label: "Collaborative robot (cobot)",   rate: 0.18, floor: 0.12 },
+  cobot:    { label: "Collaborative robot (cobot)",   rate: 0.195, floor: 0.12,
+              calibration: "fitted to 7 actual sales of Universal Robots UR3e and UR5e cobots (US eBay sales, Nov 2025 to Feb 2026). Plausible range 17.5–21.5% a year" },
   amr:      { label: "Autonomous mobile robot (AMR)", rate: 0.22, floor: 0.08 },
   humanoid: { label: "Humanoid",                      rate: 0.35, floor: 0.05 },
 };
@@ -234,6 +235,7 @@ function fmt(v, cur){
   return new Intl.NumberFormat("en-IE", { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(Math.round(v / 100) * 100);
 }
 function pct(v){ return (v * 100).toFixed(0) + "%"; }
+function pct1(v){ const x = v * 100; return (Number.isInteger(x) ? x.toFixed(0) : x.toFixed(1)) + "%"; }
 
 function chart(res){
   const { i, age, fAge } = res;
@@ -277,7 +279,9 @@ function render(){
       </div>
       <div class="meta">Ref ${ref}<br>${today}${i.client ? "<br>For: " + esc(i.client) : ""}${i.preparer ? "<br>By: " + esc(i.preparer) : ""}</div>
     </div>
-    <div class="banner">Indicative desk valuation, not a formal appraisal. The depreciation rates are placeholder assumptions until they're calibrated against market data.</div>
+    <div class="banner">Indicative desk valuation, not a formal appraisal. ${CATEGORIES[i.cat].calibration
+      ? "The " + pct1(CATEGORIES[i.cat].rate) + " a year depreciation rate for this category is " + esc(CATEGORIES[i.cat].calibration) + ". That's a small sample, so treat it as a first estimate."
+      : "The depreciation rate for this category is a placeholder assumption until it's calibrated against market data."}</div>
 
     <div class="headline">
       <div class="tile main"><div class="k">Fair market value today</div><div class="v">${fmt(res.mid, cur)}</div><div class="s">Range ${fmt(res.low, cur)} – ${fmt(res.high, cur)}</div></div>
@@ -302,7 +306,7 @@ function render(){
     <table>
       <tr><th>Step</th><th class="num">Factor</th><th class="num">Value</th></tr>
       <tr><td>Price when new</td><td class="num">—</td><td class="num">${fmt(i.newPrice, cur)}</td></tr>
-      <tr><td>Age-based residual (${res.age} yrs, ${pct(CATEGORIES[i.cat].rate)}/yr declining, floor ${pct(CATEGORIES[i.cat].floor)})</td><td class="num">× ${res.r.toFixed(3)}</td><td class="num">${fmt(i.newPrice*res.r, cur)}</td></tr>
+      <tr><td>Age-based residual (${res.age} yrs, ${pct1(CATEGORIES[i.cat].rate)}/yr declining, floor ${pct(CATEGORIES[i.cat].floor)})</td><td class="num">× ${res.r.toFixed(3)}</td><td class="num">${fmt(i.newPrice*res.r, cur)}</td></tr>
       <tr><td>Hours vs. expected (${HOURS_PER_YEAR.toLocaleString("en-IE")} h/yr)</td><td class="num">× ${res.h.toFixed(3)}</td><td class="num">${fmt(i.newPrice*res.r*res.h, cur)}</td></tr>
       <tr><td>Condition</td><td class="num">× ${res.c.toFixed(2)}</td><td class="num">${fmt(i.newPrice*res.r*res.h*res.c, cur)}</td></tr>
       <tr><td>Brand liquidity</td><td class="num">× ${res.b.toFixed(2)}</td><td class="num">${fmt(res.modelValue, cur)}</td></tr>
