@@ -55,6 +55,9 @@ table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:ta
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
 th{font-weight:600;color:var(--muted);font-size:12px}
 td.num,th.num{text-align:right}
+main > *{min-width:0}
+.scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media (max-width:600px){.report table{font-size:12px}.report th,.report td{padding:5px 6px}}
 tr.total td{font-weight:700;color:var(--ink);border-top:2px solid var(--ink);border-bottom:0}
 .chart{width:100%;height:auto;display:block;margin-top:6px}
 .chart text{fill:var(--muted);font-size:11px}
@@ -118,9 +121,11 @@ tr.total td{font-weight:700;color:var(--ink);border-top:2px solid var(--ink);bor
 
     <div class="panel">
       <h2>Comparables</h2>
-      <label for="comps">Paste comparables in CSV form, one per line: description, year, asking price, price when new</label>
-      <textarea id="comps" placeholder="UR10e used, 2021, 21000, 42000&#10;UR10e used, 2022, 26500, 42000"></textarea>
-      <p class="hint">Use real listings only, and note your sources. With no comparables, the estimate comes from the placeholder depreciation model alone, and its confidence is low.</p>
+      <label for="comps">Paste comparables in CSV form, one per line: description, year, price, price when new, sold or asking</label>
+      <textarea id="comps" placeholder="UR3e like new, 2023, 12000, 24950, sold&#10;UR5e used, 2022, 30000, 35000, asking"></textarea>
+      <label for="askDiscount">Discount on asking prices (%)</label>
+      <input id="askDiscount" type="number" min="0" max="80" value="30">
+      <p class="hint">Use real listings only, and note your sources. Mark each comparable as <b>sold</b> (an actual sale price) or <b>asking</b> (a listing price). If the last field is left out, it's treated as asking. Asking prices are reduced by the discount above, and they count half as much as sales. With no comparables, the estimate comes from the depreciation model alone, and its confidence is low.</p>
     </div>
 
     <div class="panel">
@@ -173,10 +178,12 @@ function median(a){
 function parseComps(text){
   return text.split(/\n/).map(l => l.trim()).filter(Boolean).map(l => {
     const p = l.split(",").map(x => x.trim());
+    let type = "asking";
+    if (p.length && /^(sold|asking)$/i.test(p[p.length-1])) type = p.pop().toLowerCase();
     if (p.length < 4) return null;
     const [desc, year, price, newPrice] = [p.slice(0, p.length-3).join(", "), +p[p.length-3], +p[p.length-2], +p[p.length-1]];
     if (!year || !price || !newPrice) return null;
-    return { desc, year, price, newPrice };
+    return { desc, year, price, newPrice, type };
   }).filter(Boolean);
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
@@ -190,23 +197,28 @@ function compute(){
     horizon: Math.max(1, Math.min(10, +$("horizon").value || 3)),
     advance: Math.max(0, Math.min(100, +$("advance").value || 0)) / 100,
     currency: $("currency").value, client: $("client").value, preparer: $("preparer").value,
+    askDiscount: Math.max(0, Math.min(80, +$("askDiscount").value || 0)) / 100,
   };
   const age = Math.max(0, nowYear - i.year);
   const r = residual(i.cat, age), h = hoursAdj(age, i.hours), c = CONDITION[i.cond], b = BRAND[i.brand];
   const modelValue = i.newPrice * r * h * c * b;
 
-  // Comparables: express each as % of new price, roll it to the subject's age along the curve.
+  // Comparables: convert asking prices to expected sale prices, express each as % of new price,
+  // then roll it to the subject's age along the curve. Sales count fully, asking prices count half.
   const comps = parseComps($("comps").value).map(cp => {
     const cAge = Math.max(0, nowYear - cp.year);
-    const ratio = cp.price / cp.newPrice;
+    const usedPrice = cp.type === "sold" ? cp.price : cp.price * (1 - i.askDiscount);
+    const ratio = usedPrice / cp.newPrice;
     const implied = ratio * residual(i.cat, age) / residual(i.cat, cAge);
-    return { ...cp, cAge, ratio, implied, value: implied * i.newPrice * c };
+    return { ...cp, cAge, usedPrice, ratio, implied, value: implied * i.newPrice * c };
   });
   const n = comps.length;
+  const nSold = comps.filter(x => x.type === "sold").length, nAsking = n - nSold;
+  const nEff = nSold + 0.5 * nAsking;
   const compValue = n ? median(comps.map(x => x.value)) : null;
-  const w = n ? Math.min(0.7, 0.15 * n) : 0;
+  const w = n ? Math.min(0.7, 0.15 * nEff) : 0;
   const mid = n ? (1 - w) * modelValue + w * compValue : modelValue;
-  const spread = Math.max(0.08, 0.20 - 0.02 * n);
+  const spread = Math.max(0.08, 0.20 - 0.02 * nEff);
   const low = mid * (1 - spread), high = mid * (1 + spread);
 
   const fAge = age + i.horizon;
@@ -214,8 +226,8 @@ function compute(){
   const futureScale = residual(i.cat, fAge) / residual(i.cat, age) * hoursAdj(fAge, fHours) / h;
   const future = mid * futureScale;
 
-  const confidence = n >= 4 ? "Medium–High" : n >= 1 ? "Medium" : "Low";
-  return { i, age, r, h, c, b, modelValue, comps, compValue, w, mid, low, high, spread, future, fAge, confidence, nowYear };
+  const confidence = nSold >= 4 ? "Medium–High" : nEff >= 1 ? "Medium" : "Low";
+  return { i, age, r, h, c, b, modelValue, comps, nSold, nAsking, compValue, w, mid, low, high, spread, future, fAge, confidence, nowYear };
 }
 
 function fmt(v, cur){
@@ -237,7 +249,7 @@ function chart(res){
     .map(a => `<text x="${x(a)}" y="${H-P.b+16}" text-anchor="middle">${a}</text>`).join("");
   const pt = (a, lab, col) => `<circle cx="${x(a)}" cy="${y(residual(i.cat,a))}" r="4.5" fill="${col}"/>
     <text x="${x(a)+8}" y="${y(residual(i.cat,a))-8}" style="fill:${col};font-weight:600">${lab}</text>`;
-  const comps = res.comps.map(cp => `<circle cx="${x(Math.min(cp.cAge, maxAge))}" cy="${y(Math.min(1, cp.ratio))}" r="3.5" fill="none" stroke="var(--warn)" stroke-width="1.5"/>`).join("");
+  const comps = res.comps.map(cp => `<circle cx="${x(Math.min(cp.cAge, maxAge))}" cy="${y(Math.min(1, cp.ratio))}" r="3.5" fill="${cp.type === "sold" ? "var(--warn)" : "none"}" stroke="var(--warn)" stroke-width="1.5"/>`).join("");
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Residual value curve: share of price when new by age in years">
     ${grid}${xt}
     <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2"/>
@@ -253,9 +265,9 @@ function render(){
   const ref = "RV-" + res.nowYear + "-" + (i.make + i.model + i.year).replace(/[^A-Za-z0-9]/g, "").slice(0, 8).toUpperCase();
   const today = new Date().toLocaleDateString("en-IE", { day: "numeric", month: "long", year: "numeric" });
   const compsRows = res.comps.length ? res.comps.map(cp => `<tr>
-      <td>${esc(cp.desc)}</td><td class="num">${cp.year}</td><td class="num">${fmt(cp.price, cur)}</td>
-      <td class="num">${pct(cp.ratio)}</td><td class="num">${fmt(cp.value, cur)}</td></tr>`).join("")
-    : `<tr><td colspan="5" class="small">No comparables entered. The value rests on the depreciation model alone.</td></tr>`;
+      <td>${esc(cp.desc)}</td><td>${cp.type === "sold" ? "Sold" : "Asking"}</td><td class="num">${cp.year}</td><td class="num">${fmt(cp.price, cur)}</td>
+      <td class="num">${fmt(cp.usedPrice, cur)}</td><td class="num">${pct(cp.ratio)}</td><td class="num">${fmt(cp.value, cur)}</td></tr>`).join("")
+    : `<tr><td colspan="7" class="small">No comparables entered. The value rests on the depreciation model alone.</td></tr>`;
 
   $("report").innerHTML = `
     <div class="rep-head">
@@ -272,7 +284,7 @@ function render(){
       <div class="tile"><div class="k">Projected value in ${i.horizon} yrs</div><div class="v">${fmt(res.future, cur)}</div><div class="s">At age ${res.fAge}, assuming two-shift use</div></div>
       <div class="tile"><div class="k">Illustrative max advance</div><div class="v">${fmt(res.low * i.advance, cur)}</div><div class="s">${pct(i.advance)} of the low estimate</div></div>
     </div>
-    <div>Confidence: <span class="conf">${res.confidence}</span> <span class="small">· ${res.comps.length} comparable${res.comps.length === 1 ? "" : "s"} · range ±${pct(res.spread)}</span></div>
+    <div>Confidence: <span class="conf">${res.confidence}</span> <span class="small">· ${res.nSold} sold, ${res.nAsking} asking${res.nAsking ? " (discounted " + pct(i.askDiscount) + ")" : ""} · range ±${pct(res.spread)}</span></div>
 
     <h3>Subject asset</h3>
     <table>
@@ -284,7 +296,7 @@ function render(){
 
     <h3>Residual value curve</h3>
     ${chart(res)}
-    <p class="small">Blue line: share of the price when new that the model expects the robot to keep at each age. Hollow orange circles: comparables.</p>
+    <p class="small">Blue line: share of the price when new that the model expects the robot to keep at each age. Filled orange circles: actual sales. Hollow orange circles: asking prices, after the discount.</p>
 
     <h3>Build-up of value</h3>
     <table>
@@ -299,13 +311,13 @@ function render(){
     </table>
 
     <h3>Comparables</h3>
-    <table>
-      <tr><th>Description</th><th class="num">Year</th><th class="num">Asking</th><th class="num">% of new</th><th class="num">Implied for subject</th></tr>
+    <div class="scroll-x"><table>
+      <tr><th>Description</th><th>Type</th><th class="num">Year</th><th class="num">Price</th><th class="num">Used in model</th><th class="num">% of new</th><th class="num">Implied for subject</th></tr>
       ${compsRows}
-    </table>
+    </table></div>
 
     <h3>Method and limitations</h3>
-    <p class="small">The value uses a declining-balance depreciation curve for each category, adjusted for usage, condition and how easily the brand resells. When comparables are given, each is expressed as a share of its price when new, moved along the curve to the subject robot's age, and blended in with a weight of up to 70%. Asking prices are usually above achieved prices. The robot has not been inspected, and its software licences, warranty transfer, integration costs and removal costs have not been assessed. This report is for discussion only. It is not a regulated valuation, and it is not advice on whether to lend or invest.</p>
+    <p class="small">The value uses a declining-balance depreciation curve for each category, adjusted for usage, condition and how easily the brand resells. When comparables are given, asking prices are first reduced by ${pct(i.askDiscount)} to estimate what they would actually sell for, because used robots usually sell well below their listed price. Each comparable is then expressed as a share of its price when new and moved along the curve to the subject robot's age. The results are blended in with a weight of up to 70%, where actual sales count twice as much as asking prices. The robot has not been inspected, and its software licences, warranty transfer, integration costs and removal costs have not been assessed. This report is for discussion only. It is not a regulated valuation, and it is not advice on whether to lend or invest.</p>
   `;
 }
 

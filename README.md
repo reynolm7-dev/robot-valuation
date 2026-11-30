@@ -5,7 +5,9 @@ Open `index.html` in any browser. There's nothing to install and no server.
 
 ## How to make a report
 1. Fill in the subject robot: category, make, model, year, hours, price when new, condition and brand.
-2. Paste real comparables into the box, one per line: `description, year, asking price, price when new`.
+2. Paste real comparables into the box, one per line: `description, year, price, price when new, sold|asking`.
+   Mark each one `sold` (an actual sale price) or `asking` (a listing price). If the last field is left out, it's
+   treated as asking. Asking prices are reduced by the discount setting (30% by default) and count half as much as sales.
 3. Click **Print / save as PDF**.
 
 ## Important
