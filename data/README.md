@@ -11,6 +11,17 @@
 - Aggregate reference: harmonicrange.com reports 7 verified used UR10e prices, average $20,994,
   range $14,995 to $30,000 (latest data Feb 2026). https://www.harmonicrange.com/prices/universal-robots-ur10e
 
+- `arm-comparables-2026-12-01.csv`: industrial arm data collected on 1 Dec 2026 (95 rows).
+  - **Sold (62 rows), Harmonic Range / eBay:** the year is only the page's manufacturing-year range, never
+    the year of the robot sold. Identical repeat records with the same price and date were removed, but some
+    remaining repeats (same price, no date) may still be the same robot. The `usable` column flags
+    likely parts (`no`) and likely full cells or systems (`check`).
+  - **Asking (33 rows), resale.info:** each listing has its own year where one is stated. Parts, cells,
+    cobots and duplicates were removed.
+  - **Not enough to fit an arm depreciation rate.** There's no reliable price-when-new for arms, sales have
+    no individual years, and there are too few same-model listings at different ages. Use the rows as
+    same-model comparables instead. For those, the new price cancels out.
+
 ## Price when new (estimates from third-party guides; Universal Robots does not publish list prices)
 | Model | Estimated new price (USD) | Sources |
 |---|---|---|
