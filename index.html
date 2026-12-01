@@ -259,7 +259,7 @@ function chart(res){
   const xt = Array.from({ length: maxAge + 1 }, (_, a) => a).filter(a => a % (maxAge > 10 ? 2 : 1) === 0)
     .map(a => `<text x="${x(a)}" y="${H-P.b+16}" text-anchor="middle">${a}</text>`).join("");
   const pt = (a, lab, col) => `<circle cx="${x(a)}" cy="${y(residual(i.cat,a))}" r="4.5" fill="${col}"/>
-    <text x="${x(a)+8}" y="${y(residual(i.cat,a))-8}" style="fill:${col};font-weight:600">${lab}</text>`;
+    <text x="${x(a)-8}" y="${y(residual(i.cat,a))+18}" text-anchor="end" style="fill:${col};font-weight:600">${lab}</text>`;
   const comps = res.comps.map(cp => `<circle cx="${x(Math.min(cp.cAge, maxAge))}" cy="${y(Math.min(1, cp.ratio))}" r="3.5" fill="${cp.type === "sold" ? "var(--warn)" : "none"}" stroke="var(--warn)" stroke-width="1.5"/>`).join("");
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Residual value curve: share of price when new by age in years">
     ${grid}${xt}
