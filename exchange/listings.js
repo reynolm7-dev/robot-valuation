@@ -1,0 +1,138 @@
+/* Robot Exchange: listings data.
+   To add a robot, copy one entry below and edit it. Set `example: false` for real listings.
+   The entries below are EXAMPLES that show the format. They are not robots for sale. */
+
+window.EXCHANGE_CONFIG = {
+  contactEmail: "",            // put your email here, e.g. "hello@example.com"; enquiry buttons use it
+  finance: {                   // illustrative finance assumptions; the partner lender sets the real terms
+    aprPercent: 9.5,
+    termMonths: 36,
+    depositPercent: 10
+  }
+};
+
+window.EXCHANGE_LISTINGS = [
+  {
+    id: "EX-0001",
+    example: true,
+    make: "Universal Robots",
+    model: "UR5e",
+    category: "Cobot",
+    year: 2021,
+    hours: 8200,
+    country: "Ireland",
+    currency: "EUR",
+    price: 12900,
+    valuation: { low: 11600, mid: 12900, high: 14200, confidence: "Medium–High" },
+    includes: ["Control box", "Teach pendant", "Cables"],
+    source: "End-of-lease (lender)",
+    healthCheck: {
+      status: "passed",                   // passed | flagged | pending
+      date: "2026-11-28",
+      items: [
+        { name: "Run-test video, all 6 joints", result: "pass" },
+        { name: "Controller log export reviewed", result: "pass", note: "No protective stops in last 90 days" },
+        { name: "Data plate photographed", result: "pass" },
+        { name: "Hours confirmed on pendant", result: "pass" }
+      ]
+    },
+    compliance: [
+      { name: "EU declaration of incorporation", status: "provided" },
+      { name: "Manufacturer manuals", status: "provided" },
+      { name: "Safety-configuration backup", status: "provided" },
+      { name: "Software version and licences", status: "provided", note: "PolyScope 5.x" },
+      { name: "Serial numbers (arm and controller)", status: "provided" }
+    ],
+    notes: "Used for light pick-and-place, one shift."
+  },
+  {
+    id: "EX-0002",
+    example: true,
+    make: "FANUC",
+    model: "LR Mate 200iD/7L",
+    category: "Industrial arm",
+    year: 2018,
+    hours: 31000,
+    country: "Germany",
+    currency: "EUR",
+    price: 13500,
+    valuation: { low: 12100, mid: 13800, high: 15400, confidence: "Medium" },
+    includes: ["R-30iB Mate controller", "Teach pendant", "Cables"],
+    source: "Integrator trade-in",
+    healthCheck: {
+      status: "flagged",
+      date: "2026-11-25",
+      items: [
+        { name: "Run-test video, all 6 axes", result: "pass" },
+        { name: "Alarm history reviewed", result: "flag", note: "Repeated pulse-coder battery alarm. Battery replacement recommended" },
+        { name: "Data plate photographed", result: "pass" },
+        { name: "Hours confirmed on pendant", result: "pass" }
+      ]
+    },
+    compliance: [
+      { name: "EU declaration of incorporation", status: "provided" },
+      { name: "Manufacturer manuals", status: "provided" },
+      { name: "Safety-configuration backup", status: "missing", note: "DCS settings not exported" },
+      { name: "Software version and licences", status: "provided" },
+      { name: "Serial numbers (arm and controller)", status: "provided" }
+    ],
+    notes: "Removed from a machine-tending cell during a line upgrade."
+  },
+  {
+    id: "EX-0003",
+    example: true,
+    make: "Universal Robots",
+    model: "UR10e",
+    category: "Cobot",
+    year: 2020,
+    hours: 14500,
+    country: "United Kingdom",
+    currency: "GBP",
+    price: 15900,
+    valuation: { low: 15300, mid: 17400, high: 19500, confidence: "Medium" },
+    includes: ["Control box", "Teach pendant", "Cables", "Mounting pedestal"],
+    source: "Repossessed (lender)",
+    healthCheck: { status: "pending", date: null, items: [] },
+    compliance: [
+      { name: "EU declaration of incorporation", status: "provided" },
+      { name: "Manufacturer manuals", status: "requested" },
+      { name: "Safety-configuration backup", status: "requested" },
+      { name: "Software version and licences", status: "requested" },
+      { name: "Serial numbers (arm and controller)", status: "provided" }
+    ],
+    notes: "Health Check booked. Listing will update when it's complete."
+  },
+  {
+    id: "EX-0004",
+    example: true,
+    make: "ABB",
+    model: "IRB 1200-7/0.7",
+    category: "Industrial arm",
+    year: 2017,
+    hours: 22000,
+    country: "Netherlands",
+    currency: "EUR",
+    price: 15900,
+    valuation: { low: 13800, mid: 15600, high: 17500, confidence: "Medium" },
+    includes: ["IRC5 Compact controller", "FlexPendant", "Cables"],
+    source: "Factory surplus",
+    healthCheck: {
+      status: "passed",
+      date: "2026-11-20",
+      items: [
+        { name: "Run-test video, all 6 axes", result: "pass" },
+        { name: "Event log export reviewed", result: "pass" },
+        { name: "Data plate photographed", result: "pass" },
+        { name: "Hours confirmed (SIS counter)", result: "pass" }
+      ]
+    },
+    compliance: [
+      { name: "EU declaration of incorporation", status: "provided" },
+      { name: "Manufacturer manuals", status: "provided" },
+      { name: "Safety-configuration backup", status: "provided" },
+      { name: "Software version and licences", status: "provided", note: "RobotWare 6" },
+      { name: "Serial numbers (arm and controller)", status: "provided" }
+    ],
+    notes: "Light assembly duty. Original packaging not available."
+  }
+];
