@@ -122,10 +122,10 @@ tr.total td{font-weight:700;color:var(--ink);border-top:2px solid var(--ink);bor
     <div class="panel">
       <h2>Comparables</h2>
       <label for="comps">Paste comparables in CSV form, one per line: description, year, price, price when new, sold or asking</label>
-      <textarea id="comps" placeholder="UR3e like new, 2023, 12000, 24950, sold&#10;UR5e used, 2022, 30000, 35000, asking"></textarea>
+      <textarea id="comps" placeholder="UR3e like new, 2023, 12000, 24950, sold&#10;UR5e used, 2022, 30000, 35000, asking&#10;Same model as subject, 2014-2019, 16000, , sold"></textarea>
       <label for="askDiscount">Discount on asking prices (%)</label>
       <input id="askDiscount" type="number" min="0" max="80" value="30">
-      <p class="hint">Use real listings only, and note your sources. Mark each comparable as <b>sold</b> (an actual sale price) or <b>asking</b> (a listing price). If the last field is left out, it's treated as asking. Asking prices are reduced by the discount above, and they count half as much as sales. With no comparables, the estimate comes from the depreciation model alone, and its confidence is low.</p>
+      <p class="hint">Use real listings only, and note your sources. Mark each comparable as <b>sold</b> (an actual sale price) or <b>asking</b> (a listing price). If the last field is left out, it's treated as asking. If the comparable is the <b>same model</b> as the robot you're valuing, leave the price when new empty (<code>2017, 16000, , sold</code>): the subject's new price is used, so it cancels out. The year can be a range such as <code>2014-2019</code>, in which case the midpoint is used. Asking prices are reduced by the discount above, and they count half as much as sales. With no comparables, the estimate comes from the depreciation model alone, and its confidence is low.</p>
     </div>
 
     <div class="panel">
@@ -182,9 +182,17 @@ function parseComps(text){
     let type = "asking";
     if (p.length && /^(sold|asking)$/i.test(p[p.length-1])) type = p.pop().toLowerCase();
     if (p.length < 4) return null;
-    const [desc, year, price, newPrice] = [p.slice(0, p.length-3).join(", "), +p[p.length-3], +p[p.length-2], +p[p.length-1]];
-    if (!year || !price || !newPrice) return null;
-    return { desc, year, price, newPrice, type };
+    const desc = p.slice(0, p.length-3).join(", ");
+    const yearText = p[p.length-3], price = +p[p.length-2], newText = p[p.length-1];
+    // Year may be a single year or a range such as 2014-2019 (uses the midpoint).
+    const range = yearText.match(/^((?:19|20)\d{2})\s*[-–]\s*((?:19|20)\d{2})$/);
+    const year = range ? (+range[1] + +range[2]) / 2 : +yearText;
+    // Price when new may be left empty (or "same") for a comparable of the same model as the subject:
+    // the subject's new price is then used, so the two new prices cancel out.
+    const sameModel = /^(|-|same)$/i.test(newText);
+    const newPrice = sameModel ? null : +newText;
+    if (!year || !price || (!sameModel && !newPrice)) return null;
+    return { desc, year, yearText, price, newPrice, sameModel, type };
   }).filter(Boolean);
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
@@ -209,7 +217,8 @@ function compute(){
   const comps = parseComps($("comps").value).map(cp => {
     const cAge = Math.max(0, nowYear - cp.year);
     const usedPrice = cp.type === "sold" ? cp.price : cp.price * (1 - i.askDiscount);
-    const ratio = usedPrice / cp.newPrice;
+    const compNew = cp.sameModel ? i.newPrice : cp.newPrice;
+    const ratio = compNew ? usedPrice / compNew : 0;
     const implied = ratio * residual(i.cat, age) / residual(i.cat, cAge);
     return { ...cp, cAge, usedPrice, ratio, implied, value: implied * i.newPrice * c };
   });
@@ -267,7 +276,7 @@ function render(){
   const ref = "RV-" + res.nowYear + "-" + (i.make + i.model + i.year).replace(/[^A-Za-z0-9]/g, "").slice(0, 8).toUpperCase();
   const today = new Date().toLocaleDateString("en-IE", { day: "numeric", month: "long", year: "numeric" });
   const compsRows = res.comps.length ? res.comps.map(cp => `<tr>
-      <td>${esc(cp.desc)}</td><td>${cp.type === "sold" ? "Sold" : "Asking"}</td><td class="num">${cp.year}</td><td class="num">${fmt(cp.price, cur)}</td>
+      <td>${esc(cp.desc)}</td><td>${cp.type === "sold" ? "Sold" : "Asking"}${cp.sameModel ? " · same model" : ""}</td><td class="num">${esc(cp.yearText)}</td><td class="num">${fmt(cp.price, cur)}</td>
       <td class="num">${fmt(cp.usedPrice, cur)}</td><td class="num">${pct(cp.ratio)}</td><td class="num">${fmt(cp.value, cur)}</td></tr>`).join("")
     : `<tr><td colspan="7" class="small">No comparables entered. The value rests on the depreciation model alone.</td></tr>`;
 
@@ -321,7 +330,7 @@ function render(){
     </table></div>
 
     <h3>Method and limitations</h3>
-    <p class="small">The value uses a declining-balance depreciation curve for each category, adjusted for usage, condition and how easily the brand resells. When comparables are given, asking prices are first reduced by ${pct(i.askDiscount)} to estimate what they would actually sell for, because used robots usually sell well below their listed price. Each comparable is then expressed as a share of its price when new and moved along the curve to the subject robot's age. The results are blended in with a weight of up to 70%, where actual sales count twice as much as asking prices. The robot has not been inspected, and its software licences, warranty transfer, integration costs and removal costs have not been assessed. This report is for discussion only. It is not a regulated valuation, and it is not advice on whether to lend or invest.</p>
+    <p class="small">The value uses a declining-balance depreciation curve for each category, adjusted for usage, condition and how easily the brand resells. When comparables are given, asking prices are first reduced by ${pct(i.askDiscount)} to estimate what they would actually sell for, because used robots usually sell well below their listed price. Each comparable is then expressed as a share of its price when new and moved along the curve to the subject robot's age. For comparables of the same model, the subject's price when new is used, so the comparable's value doesn't depend on that price. The results are blended in with a weight of up to 70%, where actual sales count twice as much as asking prices. The robot has not been inspected, and its software licences, warranty transfer, integration costs and removal costs have not been assessed. This report is for discussion only. It is not a regulated valuation, and it is not advice on whether to lend or invest.</p>
   `;
 }
 

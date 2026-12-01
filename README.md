@@ -8,6 +8,9 @@ Open `index.html` in any browser. There's nothing to install and no server.
 2. Paste real comparables into the box, one per line: `description, year, price, price when new, sold|asking`.
    Mark each one `sold` (an actual sale price) or `asking` (a listing price). If the last field is left out, it's
    treated as asking. Asking prices are reduced by the discount setting (30% by default) and count half as much as sales.
+   For a comparable of the **same model** as the robot being valued, leave the price when new empty
+   (`LR Mate 200iD sale, 2014-2019, 16000, , sold`): the subject's new price is used, so it cancels out.
+   The year can be a range (`2014-2019`), in which case the midpoint is used. This is how to use the arm data in `data/`.
 3. Click **Print / save as PDF**.
 
 ## Important
