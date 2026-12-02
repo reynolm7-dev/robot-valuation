@@ -64,4 +64,8 @@ Add an entry to `ROBOT_CATALOG` in `catalog.js`. Set `specSource` honestly:
 `to-confirm`. Only fill `usedPrice` from actual sale data in `../data/`.
 
 ## Add a robot for sale
+Add real photos of that robot in `photos/<listing id>/` and list them in its `photos` field (first = card photo).
+Required shots and format: `photos/README.md`. Without photos, the card shows a branded "Photos after Health Check" /
+"Photos on request" panel. Never use stock images or manufacturer renders.
+
 Copy an entry in `listings.js` and set `catalogId` to the matching catalogue `id`, so the task finder shows it as in stock.

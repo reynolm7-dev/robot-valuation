@@ -163,6 +163,26 @@ footer{border-top:1px solid var(--hairline);padding-block:var(--space-8) var(--s
 footer .logo{margin-bottom:var(--space-4)}
 footer p{margin:0;max-width:90ch;font-size:13px;line-height:20px;color:var(--ink-muted)}
 
+/* Photos: a 4:3 photo on each card, a swipeable gallery in the detail view, a branded panel when there are none yet */
+.media{position:relative;display:block;aspect-ratio:4/3;max-width:100%;border-radius:var(--radius-xs);overflow:hidden;background:var(--surface-sunken);border:1px solid var(--hairline);cursor:pointer}
+.media img{display:block;width:100%;height:100%;object-fit:cover}
+.pcount{position:absolute;right:var(--space-2);bottom:var(--space-2);padding:2px 8px;border-radius:var(--radius-xs);background:var(--ground);color:var(--ink);font:500 12px/18px var(--font-mono);border:1px solid var(--hairline)}
+.media--empty{display:grid;place-items:center;text-align:center;background-color:var(--surface-sunken);background-image:radial-gradient(var(--hairline) 1.2px,transparent 1.6px);background-size:16px 16px}
+.media--empty > div{display:grid;justify-items:center;gap:var(--space-2);padding:var(--space-4);background:var(--surface-sunken);border-radius:var(--radius-xs)}
+.media--empty svg{width:28px;height:28px;color:var(--brass)}
+.media--empty .label{color:var(--ink-muted)}
+.gallery{display:grid;gap:var(--space-2);margin-top:var(--space-6)}
+.gallery .frame{position:relative}
+.gallery .track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;aspect-ratio:4/3;max-width:100%;border-radius:var(--radius-xs);border:1px solid var(--hairline);background:var(--surface-sunken)}
+.gallery .track::-webkit-scrollbar{display:none}
+.gallery figure{flex:0 0 100%;min-width:0;margin:0;scroll-snap-align:start}
+.gallery img{display:block;width:100%;height:100%;object-fit:contain;background:var(--surface-sunken)}
+.gallery .nav-btn{position:absolute;top:50%;transform:translateY(-50%);min-height:40px;width:40px;padding:0;background:var(--ground);color:var(--ink);border:1px solid var(--rule-strong);font:400 18px/1 var(--font-sans)}
+.gallery .nav-btn:hover{border-color:var(--ink);filter:none}
+.gallery .prev{left:var(--space-2)} .gallery .next{right:var(--space-2)}
+.gallery .meta-row{display:flex;justify-content:space-between;gap:var(--space-4);font:400 13px/20px var(--font-mono);color:var(--ink-muted)}
+.photo-missing{display:grid;place-items:center;width:100%;height:100%;font:400 13px/20px var(--font-mono);color:var(--ink-muted)}
+
 /* Dialogs */
 dialog{border:1px solid var(--hairline);border-radius:var(--radius-md);padding:0;max-width:760px;width:calc(100% - 32px);background:var(--surface);color:var(--ink);box-shadow:var(--shadow-dialog)}
 dialog::backdrop{background:rgba(6,7,9,.6);backdrop-filter:blur(2px)}
@@ -367,6 +387,7 @@ function renderListings(){
   rows.sort((a, b) => s === "hours" ? a.hours - b.hours : s === "value" ? vsValuation(a).d - vsValuation(b).d : b.year - a.year);
   $("count").textContent = rows.length + " robot" + (rows.length === 1 ? "" : "s") + " for sale";
   $("grid").innerHTML = rows.length ? rows.map(l => `<article class="card">
+      ${media(l)}
       <div class="head"><div><h3>${esc(l.make)} ${esc(l.model)}</h3>
         <div class="meta">${l.year} · ${num(l.hours)} h · ${esc(l.category)} · ${esc(l.country)}</div></div>
         <div class="idtag">${l.example ? '<span class="badge ex">Example</span>' : esc(l.id)}</div></div>
@@ -377,6 +398,41 @@ function renderListings(){
     </article>`).join("") : `<div class="empty">No robots match these filters. <a href="#finder">Use the task finder</a> or <a href="#wantForm">tell us what you need</a>.</div>`;
 }
 
+/* Photos: only real photos of the actual robot (brand rule). Listings without photos show a branded panel. */
+const photosOf = l => Array.isArray(l.photos) ? l.photos.filter(p => p && typeof p.src === "string" && p.src.trim()) : [];
+function media(l){
+  const ph = photosOf(l);
+  if (!ph.length) return `<div class="media media--empty" data-open="${esc(l.id)}" role="img" aria-label="No photos yet"><div>${SVG_MARK}<span class="label">${l.healthCheck.status === "pending" ? "Photos after Health Check" : "Photos on request"}</span></div></div>`;
+  return `<div class="media" data-open="${esc(l.id)}"><img src="${esc(ph[0].src)}" alt="${esc(ph[0].alt || ph[0].caption || l.make + " " + l.model)}" loading="lazy" decoding="async">${ph.length > 1 ? `<span class="pcount">${ph.length} photos</span>` : ""}</div>`;
+}
+function gallery(l){
+  const ph = photosOf(l);
+  if (!ph.length) return `<p class="small" style="margin-top:16px">No photos yet. Photos of the actual robot (the full arm, the controller and pendant, and the data plate) are added after the Health Check.</p>`;
+  return `<div class="gallery">
+    <div class="frame">
+      <div class="track" id="galTrack" tabindex="0" aria-label="Photos of this robot, ${ph.length} in total. Use the arrow keys to move between them.">
+        ${ph.map((p, i) => `<figure><img src="${esc(p.src)}" alt="${esc(p.alt || p.caption || "Photo " + (i + 1))}" ${i ? 'loading="lazy"' : ""} decoding="async"></figure>`).join("")}
+      </div>
+      ${ph.length > 1 ? `<button type="button" class="nav-btn prev" data-gal="-1" aria-label="Previous photo">‹</button><button type="button" class="nav-btn next" data-gal="1" aria-label="Next photo">›</button>` : ""}
+    </div>
+    <div class="meta-row"><span id="galCap">${esc(ph[0].caption || "")}</span><span id="galCount">1 / ${ph.length}</span></div>
+  </div>`;
+}
+function wireGallery(l){
+  const tr = document.getElementById("galTrack"); if (!tr) return;
+  const ph = photosOf(l);
+  const at = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+  const show = () => { const i = Math.min(ph.length - 1, Math.max(0, at())); $("galCount").textContent = `${i + 1} / ${ph.length}`; $("galCap").textContent = ph[i].caption || ""; };
+  const go = d => tr.scrollTo({ left: (at() + d) * tr.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  tr.addEventListener("scroll", () => requestAnimationFrame(show), { passive: true });
+  tr.addEventListener("keydown", e => { if (e.key === "ArrowRight") { e.preventDefault(); go(1); } if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); } });
+  $("dlgBody").querySelectorAll("[data-gal]").forEach(b => b.addEventListener("click", () => go(+b.dataset.gal)));
+}
+/* A photo that fails to load is replaced with a plain note, never a broken-image icon. */
+document.addEventListener("error", e => {
+  const img = e.target;
+  if (img && img.tagName === "IMG" && img.closest(".media, .gallery")) img.outerHTML = '<div class="photo-missing">Photo unavailable</div>';
+}, true);
 function openListing(id){
   const l = ALL.find(x => x.id === id); if (!l) return;
   const v = vsValuation(l), f = CFG.finance, m = modelById(l.catalogId);
@@ -389,6 +445,7 @@ function openListing(id){
     <h2 id="dlgTitle">${esc(l.make)} ${esc(l.model)}</h2>
     <div class="small">${esc(l.category)} · ${esc(l.country)} · Source: ${esc(l.source)}</div>
     <div style="margin-top:16px">${hallmark(l)}</div>
+    ${gallery(l)}
     <h4>Overview</h4>
     <div class="kv">
       <div><div class="k">Price</div><div class="v">${money(l.price, l.currency)}</div></div>
@@ -414,6 +471,7 @@ function openListing(id){
     <div class="fin">About <b>${money(monthly(l.price), l.currency)}/month</b> over ${f.termMonths} months, after a ${f.depositPercent}% deposit of ${money(l.price * f.depositPercent / 100, l.currency)}, at ${f.aprPercent}% APR. Partner lenders set the actual terms, subject to status.</div>
     <div class="actions" style="margin-top:16px"><button data-buy-listing="${esc(l.id)}">Buy this robot</button><button class="secondary" data-close="dlg">Close</button></div>`;
   $("dlg").showModal();
+  wireGallery(l);
 }
 
 /* ---------------- Task finder ---------------- */

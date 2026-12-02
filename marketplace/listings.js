@@ -1,4 +1,8 @@
 /* Robot Marketplace: listings data.
+   photos: real photos of THIS robot only, never stock images or renders (brand rule). Put the files in
+   photos/<listing id>/ and list them in order, the first being the card photo:
+     photos: [{ src: "photos/AS-0007/arm.jpg", alt: "UR10e arm on a test stand", caption: "Full arm" }, ...]
+   Required shots: the full arm, the controller with its teach pendant, and the data plate. See photos/README.md.
    To add a robot, copy one entry below and edit it. Set `example: false` for real listings.
    The entries below are EXAMPLES that show the format. They are not robots for sale. */
 
@@ -27,6 +31,7 @@ window.EXCHANGE_LISTINGS = [
     price: 12900,
     valuation: { low: 11600, mid: 12900, high: 14200, confidence: "Medium–High" },
     includes: ["Control box", "Teach pendant", "Cables"],
+    photos: [],                   // none yet: the card shows the "photos" panel
     source: "End-of-lease (lender)",
     healthCheck: {
       status: "passed",                   // passed | flagged | pending
@@ -61,6 +66,7 @@ window.EXCHANGE_LISTINGS = [
     price: 13500,
     valuation: { low: 12100, mid: 13800, high: 15400, confidence: "Medium" },
     includes: ["R-30iB Mate controller", "Teach pendant", "Cables"],
+    photos: [],                   // none yet: the card shows the "photos" panel
     source: "Integrator trade-in",
     healthCheck: {
       status: "flagged",
@@ -95,6 +101,7 @@ window.EXCHANGE_LISTINGS = [
     price: 15900,
     valuation: { low: 15300, mid: 17400, high: 19500, confidence: "Medium" },
     includes: ["Control box", "Teach pendant", "Cables", "Mounting pedestal"],
+    photos: [],                   // none yet: the card shows the "photos" panel
     source: "Repossessed (lender)",
     healthCheck: { status: "pending", date: null, items: [] },
     compliance: [
@@ -120,6 +127,7 @@ window.EXCHANGE_LISTINGS = [
     price: 15900,
     valuation: { low: 13800, mid: 15600, high: 17500, confidence: "Medium" },
     includes: ["IRC5 Compact controller", "FlexPendant", "Cables"],
+    photos: [],                   // none yet: the card shows the "photos" panel
     source: "Factory surplus",
     healthCheck: {
       status: "passed",
