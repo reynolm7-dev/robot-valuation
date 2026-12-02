@@ -1,7 +1,12 @@
-# Robot Valuation Desk (v0)
+# Assay: valuation desk and marketplace
 
 Indicative desk valuations for used robots: industrial arms, cobots, AMRs and humanoids.
 Open `index.html` in any browser. There's nothing to install and no server.
+
+## Brand
+Both the valuation desk (`index.html`) and the marketplace (`marketplace/`) use the Assay brand from `brand/assay.css`
+and the logos in `brand/`. The desk is in the dark Vault theme. The report itself is a light Porcelain document, which
+is also how it prints. Brand book: https://claude.ai/artifact/35umaz2Mnr4ar9EvKbp9Ca
 
 ## How to make a report
 1. Fill in the subject robot: category, make, model, year, hours, price when new, condition and brand.

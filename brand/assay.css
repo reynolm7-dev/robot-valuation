@@ -1,7 +1,8 @@
 /* Assay brand: tokens and core components.
    Source of truth: the Assay design system (https://claude.ai/artifact/35umaz2Mnr4ar9EvKbp9Ca).
    Vault (graphite) is the home theme; Porcelain is the light theme. Set data-theme="porcelain" or "vault" on <html>
-   to choose; with no attribute, Vault is used. */
+   to choose; with no attribute, Vault is used. data-theme="porcelain" on any element (e.g. a printed report) makes just
+   that element Porcelain: give it its own background from the tokens. */
 
 @import url("https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Libre+Caslon+Display&display=swap");
 
@@ -30,7 +31,7 @@
   --font-sans: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
-:root[data-theme="porcelain"] {
+:root[data-theme="porcelain"], [data-theme="porcelain"] {
   --ground: #f2f2f0;
   --surface: #ffffff;
   --surface-sunken: #e8e8e4;
