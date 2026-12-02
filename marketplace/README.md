@@ -6,6 +6,12 @@ from stock if a matching used robot is listed, or as a request we source from le
 Static pages plus one small server function for the AI task reader (see below). Opened as a plain file, the page
 still works, using keyword rules instead of AI. There's no database and no online payment. Orders and requests arrive by email and are closed by hand.
 
+## Brand
+Styled in the **Assay** brand. Shared tokens and components are in `../brand/assay.css`, the logos in `../brand/`, and
+the full brand book in the Assay design system (https://claude.ai/artifact/35umaz2Mnr4ar9EvKbp9Ca). Vault (dark) is the
+default theme; the header button switches to Porcelain (light), and the choice is remembered in the browser.
+Keep the `brand/` folder beside `marketplace/` when hosting.
+
 ## Files
 - `index.html`: task finder, listings, detail view and buy flow.
 - `catalog.js`: robot models (payload, reach, cobot or not, typical tasks), task defaults, and AI/vision add-ons.

@@ -2,223 +2,291 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Robot Marketplace</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Assay · Used industrial robots</title>
+<meta name="description" content="Describe the job and Assay finds the robot that fits. Used industrial robots and cobots, tested, valued and ready to finance across Ireland, the UK and the EU.">
+<link rel="icon" href="../brand/assay-hallmark-brass.svg" type="image/svg+xml">
+<script>try { const t = localStorage.getItem("assay-theme"); if (t === "porcelain" || t === "vault") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<link rel="stylesheet" href="../brand/assay.css">
 <style>
-:root{
-  --bg:#f6f5f1; --panel:#ffffff; --ink:#1b1d21; --muted:#646a73; --line:#e3e1da;
-  --accent:#1f4e79; --accent-soft:#e8eef5;
-  --good:#2e6b3f; --good-soft:#e5f2e8; --warn:#8a5a00; --warn-soft:#fdf3dc; --bad:#9b2c2c; --bad-soft:#fbe9e9;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#15171a; --panel:#1d2024; --ink:#e9e7e1; --muted:#9aa0a8; --line:#30343a;
-    --accent:#8db8e3; --accent-soft:#1f2a36;
-    --good:#7cc58f; --good-soft:#1c2a20; --warn:#e8b860; --warn-soft:#2e2615; --bad:#f09a9a; --bad-soft:#2f1d1d;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#15171a; --panel:#1d2024; --ink:#e9e7e1; --muted:#9aa0a8; --line:#30343a;
-  --accent:#8db8e3; --accent-soft:#1f2a36;
-  --good:#7cc58f; --good-soft:#1c2a20; --warn:#e8b860; --warn-soft:#2e2615; --bad:#f09a9a; --bad-soft:#2f1d1d;
-}
+/* Layout: a sticky brand bar; the task finder as the hero; listings in a card grid; quiet hairline-ruled sections. */
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
-a{color:var(--accent)}
-.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
-@media (max-width:600px){.wrap{padding:0 16px}}
-header.top{padding:28px 0 8px}
-.brand{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--accent)}
-h1{font-size:32px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em;max-width:780px}
-@media (max-width:600px){h1{font-size:25px}}
-.sub{color:var(--muted);max-width:740px;margin:0}
-.example-banner{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 14px;font-size:13px;margin:18px 0 0}
-h2.section{font-size:20px;margin:34px 0 12px;letter-spacing:-.01em}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 16px/26px var(--font-sans);-webkit-font-smoothing:antialiased}
+a{color:var(--brass);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.small{font-size:14px;line-height:22px;color:var(--ink-muted)}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--surface-sunken);border:1px solid var(--rule-strong);border-radius:var(--radius-xs);padding:9px 11px;width:100%;min-height:44px}
+input::placeholder,textarea::placeholder{color:var(--ink-muted)}
+select{appearance:auto}
+label{display:flex;flex-direction:column;gap:6px;font:600 12px/16px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-muted);min-width:0}
 
-/* Task finder */
-.finder{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:22px}
-@media (max-width:600px){.finder{padding:16px}}
-.finder h2{margin:0 0 4px;font-size:20px}
-.finder > p{margin:0 0 12px;color:var(--muted);font-size:14px}
-textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;min-height:76px;resize:vertical}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
-.chip{font:inherit;font-size:12.5px;font-weight:500;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:4px 10px;cursor:pointer}
-.chip:hover{border-color:var(--accent)}
-.fields{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
-@media (max-width:900px){.fields{grid-template-columns:repeat(2,1fr)}}
+/* Buttons: plain <button> is primary brass; .secondary is outlined */
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:44px;padding:0 var(--space-6);border-radius:var(--radius-sm);border:1px solid transparent;
+  background:var(--brass);color:var(--on-brass);font:600 15px/1 var(--font-sans);letter-spacing:.01em;cursor:pointer;text-decoration:none;transition:filter .15s ease-out,border-color .15s ease-out}
+button:hover,.btn:hover{filter:brightness(1.08)}
+button.secondary,.btn.secondary{background:transparent;color:var(--ink);border-color:var(--rule-strong)}
+button.secondary:hover,.btn.secondary:hover{border-color:var(--ink);filter:none}
+button[disabled]{background:transparent;color:var(--ink-muted);border-color:var(--hairline);cursor:wait;filter:none}
+button.big{min-height:52px;padding:0 var(--space-8);font-size:16px}
+
+/* Brand bar */
+.bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--ground) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--hairline)}
+.bar .wrap{display:flex;align-items:center;gap:var(--space-6);min-height:64px}
+.logo{display:inline-flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;margin-right:auto}
+.logo svg{width:28px;height:28px;color:var(--brass)}
+.logo span{font:400 26px/1 var(--font-display);letter-spacing:.01em}
+.nav{display:flex;gap:var(--space-6)}
+.nav a{color:var(--ink-muted);text-decoration:none;font:500 14px/1 var(--font-sans)}
+.nav a:hover{color:var(--ink)}
+.themeBtn{min-height:36px;padding:0 var(--space-3);background:transparent;color:var(--ink-muted);border:1px solid var(--hairline);font:500 13px/1 var(--font-sans)}
+.themeBtn:hover{color:var(--ink);border-color:var(--rule-strong);filter:none}
+@media (max-width:760px){.nav{display:none}}
+
+/* Hero with the task finder */
+.hero{padding-block:var(--space-18) var(--space-12)}
+.hero .label{display:block;margin-bottom:var(--space-4)}
+.hero h1{margin:0 0 var(--space-4);max-width:14ch;text-wrap:balance}
+.lede{max-width:60ch;margin:0;color:var(--ink-muted);font-size:18px;line-height:28px}
+.example-banner{display:block;margin-top:var(--space-6);padding:var(--space-3) var(--space-4);border:1px dashed var(--rule-strong);border-radius:var(--radius-xs);font-size:14px;line-height:20px;color:var(--ink-muted);max-width:720px}
+.example-banner b{color:var(--ink);font-weight:600}
+
+.finder{margin-top:var(--space-8);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-md);padding:var(--space-8)}
+@media (max-width:600px){.finder{padding:var(--space-4)}.hero{padding-block:var(--space-12) var(--space-8)}}
+.finder h2{margin:0 0 var(--space-2);font:400 30px/36px var(--font-display)}
+.finder > p{margin:0 0 var(--space-4);color:var(--ink-muted);font-size:15px}
+textarea{min-height:104px;resize:vertical;font-size:17px;line-height:26px;padding:14px 16px;text-transform:none;letter-spacing:0}
+.chips{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin:var(--space-3) 0 0}
+.chips .label{margin-right:var(--space-1)}
+.chip{min-height:32px;height:auto;padding:6px var(--space-3);background:transparent;color:var(--ink-muted);border:1px solid var(--hairline);border-radius:var(--radius-xs);font:500 13px/1.2 var(--font-sans);letter-spacing:0;text-align:left}
+.chip:hover{color:var(--ink);border-color:var(--brass);filter:none}
+.go{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4);margin-top:var(--space-6)}
+.go .small{flex:1 1 280px;font-size:13px;line-height:20px}
+details.tune{margin-top:var(--space-6);border-top:1px solid var(--hairline);padding-top:var(--space-4)}
+details.tune summary{cursor:pointer;font:600 14px/20px var(--font-sans);color:var(--ink);list-style:none;display:flex;align-items:center;gap:var(--space-2)}
+details.tune summary::-webkit-details-marker{display:none}
+details.tune summary::before{content:"+";font:500 18px/1 var(--font-mono);color:var(--brass);width:14px}
+details.tune[open] summary::before{content:"−"}
+details.tune summary span{font-weight:400;color:var(--ink-muted)}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-4);margin-top:var(--space-4)}
+@media (max-width:900px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:420px){.fields{grid-template-columns:1fr}}
-.fields label,.filters label,.form label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px;min-width:0}
-input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
-.finder .go{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
-.reader{margin-top:12px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px;font-size:13.5px;background:var(--bg)}
-.reader .src{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}
-.reader ul{margin:4px 0 0;padding-left:18px}
-.reader.rules{border-left-color:var(--muted)}
-.reader.rules .src{color:var(--muted)}
-.reader.warn{border-left-color:var(--warn)}
-.understood{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--muted);margin-top:12px}
+
+.reader{margin-top:var(--space-6);padding:var(--space-4);background:var(--surface-sunken);border:1px solid var(--hairline);border-radius:var(--radius-xs);font-size:15px;line-height:24px}
+.reader .src{font:600 11px/16px var(--font-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--brass);margin-bottom:var(--space-1)}
+.reader ul{margin:var(--space-2) 0 0;padding-left:18px;color:var(--ink-muted);font-size:14px}
+.reader.rules .src{color:var(--ink-muted)}
+.reader.warn .src{color:var(--flagged)}
+.understood{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin-top:var(--space-4);font-size:14px;color:var(--ink-muted)}
 .understood b{color:var(--ink);font-weight:600}
-.results{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-4);margin-top:var(--space-6)}
 @media (max-width:980px){.results{grid-template-columns:1fr}}
-.match{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:9px;background:var(--panel)}
-.match.best{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
-.match .rank{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
-.match h3{margin:0;font-size:17px}
-.match .specs{font-size:13px;color:var(--muted)}
-.meter{height:6px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
-.meter > span{display:block;height:100%;background:var(--accent)}
-.why{margin:0;padding-left:18px;font-size:13px}
+.match{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-6);background:var(--ground);border:1px solid var(--hairline);border-radius:var(--radius-md);min-width:0}
+.match.best{border-color:var(--brass)}
+.match .rank{font:600 11px/16px var(--font-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-muted)}
+.match.best .rank{color:var(--brass)}
+.match h3{margin:0;font:400 24px/30px var(--font-display)}
+.match .specs{font:400 13px/20px var(--font-mono);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.meter{height:6px;border-radius:var(--radius-pill);background:var(--surface-sunken);border:1px solid var(--hairline);overflow:hidden}
+.meter > span{display:block;height:100%;background:var(--steel)}
+.why{margin:0;padding-left:18px;font-size:14px;line-height:22px}
 .why li{margin:2px 0}
-.why li.neg{color:var(--warn)}
-.box{background:var(--bg);border-radius:8px;padding:9px 11px;font-size:13px}
-.box b{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
-.stock{font-size:13px;font-weight:600;color:var(--good)}
-.nostock{font-size:13px;color:var(--muted)}
-.excluded{font-size:12.5px;color:var(--muted);margin-top:10px}
+.why li.neg{color:var(--flagged)}
+.box{padding:var(--space-3);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-xs);font-size:14px;line-height:22px}
+.box b{display:block;font:600 11px/16px var(--font-sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-muted);margin-bottom:2px}
+.stock{font:600 14px/20px var(--font-sans);color:var(--verified)}
+.nostock{font-size:14px;color:var(--ink-muted)}
+.match .actions > *{padding:0 var(--space-3);white-space:nowrap}
+.excluded{margin-top:var(--space-4);font:400 13px/20px var(--font-mono);color:var(--ink-muted)}
 
-.props{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}
-@media (max-width:900px){.props{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:480px){.props{grid-template-columns:1fr}}
-.prop{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
-.prop b{display:block;margin-bottom:2px}
-.prop span{color:var(--muted);font-size:13px}
+/* Sections */
+section.block{padding-block:var(--space-12);border-top:1px solid var(--hairline)}
+.sectionHead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:var(--space-4);margin-bottom:var(--space-6)}
+.sectionHead h2{margin:0;font:400 44px/50px var(--font-display)}
+@media (max-width:600px){.sectionHead h2{font-size:32px;line-height:38px}}
+.promise{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-8)}
+@media (max-width:900px){.promise{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.promise{grid-template-columns:1fr}}
+.promise div{border-top:1px solid var(--brass);padding-top:var(--space-4)}
+.promise b{display:block;font:600 19px/26px var(--font-sans);margin-bottom:var(--space-2)}
+.promise span{font-size:15px;line-height:24px;color:var(--ink-muted)}
 
-.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.filters{display:flex;flex-wrap:wrap;gap:var(--space-4);align-items:end}
 .filters label{flex:1 1 150px}
-.filters label.check{flex-direction:row;align-items:center;gap:8px;font-size:13px;color:var(--ink);flex:0 1 auto;padding-bottom:8px}
-.filters label.check input{width:auto}
-.count{color:var(--muted);font-size:13px;margin:14px 0 10px}
+.filters label.check{flex:0 1 auto;flex-direction:row;align-items:center;gap:var(--space-2);min-height:44px;text-transform:none;letter-spacing:0;font:500 14px/20px var(--font-sans);color:var(--ink)}
+.filters label.check input{width:18px;min-height:18px;accent-color:var(--brass)}
+.count{margin:var(--space-6) 0 var(--space-4);font:400 13px/20px var(--font-mono);color:var(--ink-muted)}
 
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-@media (max-width:360px){.grid{grid-template-columns:1fr}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
-.card .head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-.card h3{margin:0;font-size:17px;line-height:1.25}
-.meta{color:var(--muted);font-size:13px}
-.idtag{font-size:11px;color:var(--muted);white-space:nowrap}
-.price{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
-.vs{font-size:12px;color:var(--muted)}
-.fin{font-size:13px;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:6px 9px}
-.fin b{font-variant-numeric:tabular-nums}
-.badges{display:flex;flex-wrap:wrap;gap:6px}
-.badge{font-size:12px;font-weight:600;border-radius:99px;padding:3px 9px;white-space:nowrap}
-.b-good{background:var(--good-soft);color:var(--good)}
-.b-warn{background:var(--warn-soft);color:var(--warn)}
-.b-bad{background:var(--bad-soft);color:var(--bad)}
-.b-muted{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
-.ex{background:var(--warn-soft);color:var(--warn)}
-.actions{margin-top:auto;display:flex;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:var(--space-6)}
+.card{display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-6);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-md);min-width:0;transition:border-color .15s ease-out}
+.card:hover{border-color:var(--rule-strong)}
+.card .head{display:flex;justify-content:space-between;gap:var(--space-3);align-items:flex-start}
+.card h3{margin:0;font:400 26px/32px var(--font-display)}
+.meta{margin-top:var(--space-1);font:400 13px/20px var(--font-mono);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.idtag{font:400 12px/16px var(--font-mono);color:var(--ink-muted);white-space:nowrap}
+.price{font:400 32px/38px var(--font-display);font-variant-numeric:lining-nums tabular-nums}
+.vs{font-size:14px;line-height:20px;color:var(--ink-muted)}
+.vs b{color:var(--ink);font-weight:600}
+.fin{font:400 13px/20px var(--font-mono);color:var(--ink-muted)}
+.fin b{color:var(--ink);font-weight:500}
+.actions{margin-top:auto;display:flex;gap:var(--space-3)}
 .actions > *{flex:1}
-button,.btn{font:inherit;font-weight:600;border:0;border-radius:7px;padding:9px 14px;background:var(--accent);color:var(--panel);cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
-button.secondary,.btn.secondary{background:var(--accent-soft);color:var(--accent)}
-button.big{padding:11px 20px}
 
-dialog{border:0;border-radius:14px;padding:0;max-width:720px;width:calc(100% - 32px);background:var(--panel);color:var(--ink)}
-dialog::backdrop{background:rgba(0,0,0,.45)}
-.dlg{padding:22px 24px}
-@media (max-width:600px){.dlg{padding:18px 16px}}
-.dlg h2{margin:0 0 2px;font-size:22px}
-.dlg h4{margin:20px 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.dlg .close{float:right;background:transparent;color:var(--muted);font-size:22px;padding:0 4px;line-height:1}
-.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-@media (max-width:600px){.kv{grid-template-columns:1fr 1fr}}
-.kv > div{border:1px solid var(--line);border-radius:8px;padding:10px}
-.kv .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
-.kv .v{font-weight:650;font-variant-numeric:tabular-nums}
-.list{list-style:none;margin:0;padding:0}
-.list li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
-.list li:last-child{border-bottom:0}
-.list .dot{flex:0 0 auto;margin-top:1px}
-.list .note{display:block;color:var(--muted);font-size:12.5px}
-.range{position:relative;height:8px;background:var(--bg);border:1px solid var(--line);border-radius:99px;margin:22px 0 6px}
-.range .band{position:absolute;top:-1px;bottom:-1px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:99px}
-.range .pin{position:absolute;top:-7px;width:3px;height:20px;background:var(--ink);border-radius:2px}
-.range-labels{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
-.small{font-size:12.5px;color:var(--muted)}
-.opts{display:flex;flex-direction:column;gap:8px}
-.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;cursor:pointer}
-.opt input{width:auto;margin-top:3px}
-.opt .note{display:block;color:var(--muted);font-size:12.5px}
-pre.summary{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:12.5px;max-height:260px;overflow:auto}
+.badges{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:var(--radius-xs);border:1px solid var(--hairline);font:500 12px/16px var(--font-sans);white-space:nowrap;color:var(--ink)}
+.badge::before{content:"";width:7px;height:7px;border-radius:var(--radius-pill);background:var(--ink-muted)}
+.b-good::before{background:var(--verified)}
+.b-warn::before{background:var(--flagged)}
+.b-muted{color:var(--ink-muted)}
+.b-muted::before{background:transparent;border:1.5px solid var(--ink-muted);width:5px;height:5px}
+.ex{color:var(--ink-muted);border-style:dashed}
+.ex::before{display:none}
+.empty{padding:var(--space-8);border:1px dashed var(--rule-strong);border-radius:var(--radius-md);text-align:center;color:var(--ink-muted)}
 
-section.cta{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:34px 0}
+section.cta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-6)}
 @media (max-width:800px){section.cta{grid-template-columns:1fr}}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
-.panel h2{font-size:18px;margin:0 0 4px}
-.panel p{margin:0 0 12px;color:var(--muted);font-size:14px}
-.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.panel{padding:var(--space-8);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-md);min-width:0}
+@media (max-width:600px){.panel{padding:var(--space-6)}}
+.panel h2{margin:0 0 var(--space-2);font:400 30px/36px var(--font-display)}
+.panel > p{margin:0 0 var(--space-6);color:var(--ink-muted);font-size:15px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
 @media (max-width:480px){.form{grid-template-columns:1fr}}
 .form .full{grid-column:1 / -1}
-.msg{font-size:13px;color:var(--warn);margin-top:8px;min-height:1em}
-footer{color:var(--muted);font-size:12px;padding:10px 0 40px;border-top:1px solid var(--line);margin-top:10px}
-.empty{background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:24px;text-align:center;color:var(--muted)}
+.steps{list-style:none;margin:0 0 var(--space-6);padding:0;display:grid;gap:0}
+.steps li{display:flex;gap:var(--space-4);padding:var(--space-3) 0;border-bottom:1px solid var(--hairline)}
+.steps li span:first-child{font:500 13px/24px var(--font-mono);color:var(--brass)}
+.msg{font-size:14px;color:var(--flagged);margin-top:var(--space-2);min-height:1em}
+
+footer{border-top:1px solid var(--hairline);padding-block:var(--space-8) var(--space-12)}
+footer .logo{margin-bottom:var(--space-4)}
+footer p{margin:0;max-width:90ch;font-size:13px;line-height:20px;color:var(--ink-muted)}
+
+/* Dialogs */
+dialog{border:1px solid var(--hairline);border-radius:var(--radius-md);padding:0;max-width:760px;width:calc(100% - 32px);background:var(--surface);color:var(--ink);box-shadow:var(--shadow-dialog)}
+dialog::backdrop{background:rgba(6,7,9,.6);backdrop-filter:blur(2px)}
+.dlg{padding:var(--space-8)}
+@media (max-width:600px){.dlg{padding:var(--space-6) var(--space-4)}}
+.dlg h2{margin:var(--space-2) 0 var(--space-1);font:400 36px/42px var(--font-display)}
+.dlg h4{margin:var(--space-8) 0 var(--space-3);font:600 12px/16px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-muted)}
+.dlg .close{float:right;min-height:36px;padding:0 var(--space-2);background:transparent;color:var(--ink-muted);font:400 26px/1 var(--font-sans);border:0}
+.dlg .close:hover{color:var(--ink);filter:none}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--hairline)}
+@media (max-width:600px){.kv{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kv > div{padding:var(--space-3) 0;border-bottom:1px solid var(--hairline)}
+.kv .k{font:600 11px/16px var(--font-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-muted)}
+.kv .v{font:500 18px/26px var(--font-mono);font-variant-numeric:tabular-nums}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:var(--space-3);align-items:flex-start;padding:var(--space-2) 0;border-bottom:1px solid var(--hairline);font-size:15px;line-height:22px}
+.list li:last-child{border-bottom:0}
+.list .dot{flex:0 0 auto;display:inline-flex;margin-top:3px}
+.list .dot svg{width:16px;height:16px}
+.list .ok{color:var(--verified)} .list .warn{color:var(--flagged)} .list .bad{color:var(--flagged)}
+.list .note{display:block;color:var(--ink-muted);font-size:13px;line-height:20px}
+.range{position:relative;height:10px;background:var(--surface-sunken);border:1px solid var(--rule-strong);border-radius:var(--radius-pill);margin:var(--space-6) 0 var(--space-2)}
+.range .band{position:absolute;top:-1px;bottom:-1px;background:var(--steel);opacity:.45;border-radius:var(--radius-pill)}
+.range .pin{position:absolute;top:-7px;width:3px;height:22px;margin-left:-1.5px;background:var(--brass);border-radius:1px}
+.range-labels{display:flex;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;font:400 13px/20px var(--font-mono);color:var(--ink-muted)}
+.opts{display:grid;gap:var(--space-2)}
+.opt{display:flex;flex-direction:row;gap:var(--space-3);align-items:flex-start;padding:var(--space-3) var(--space-4);border:1px solid var(--hairline);border-radius:var(--radius-xs);cursor:pointer;text-transform:none;letter-spacing:0;font:500 15px/22px var(--font-sans);color:var(--ink)}
+.opt:has(input:checked){border-color:var(--brass);background:var(--brass-wash)}
+.opt input{width:18px;min-height:18px;margin-top:2px;accent-color:var(--brass)}
+.opt .note{display:block;color:var(--ink-muted);font-weight:400;font-size:13px;line-height:20px}
+.opt .badge{margin-left:var(--space-1)}
+pre.summary{white-space:pre-wrap;background:var(--surface-sunken);border:1px solid var(--hairline);border-radius:var(--radius-xs);padding:var(--space-4);font:400 13px/20px var(--font-mono);max-height:260px;overflow:auto}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <div class="brand">Robot Marketplace · Europe</div>
-    <h1>Tell us the task. We'll find the right robot and you can buy it here.</h1>
-    <p class="sub">Every robot for sale comes with an independent valuation, a remote Health Check, its EU compliance documents, and an option to pay monthly. The task finder also suggests the tooling and AI software the job needs.</p>
-    <div id="exampleBanner" class="example-banner" hidden><b>Example listings.</b> The robots for sale on this page show the format. They are not real robots for sale.</div>
-  </header>
+<header class="bar">
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="Assay home">
+      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg>
+      <span>Assay</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#finder">Find a robot</a>
+      <a href="#browse">Robots for sale</a>
+      <a href="#sell">Sell with us</a>
+    </nav>
+    <button class="themeBtn" id="themeBtn" type="button" aria-label="Switch colour theme">Porcelain</button>
+  </div>
+</header>
 
-  <section class="finder" id="finder" aria-labelledby="finderTitle">
-    <h2 id="finderTitle">What do you need a robot to do?</h2>
-    <p>Describe the job in your own words, or pick an example. Then check the details below before searching.</p>
-    <textarea id="task" placeholder="e.g. Pick 4 kg castings from a bin and load them into a CNC lathe, working next to two operators"></textarea>
-    <div class="chips" id="examples">
-      <button class="chip" type="button">Load and unload a CNC lathe, parts up to 6 kg, next to operators</button>
-      <button class="chip" type="button">Palletize 15 kg boxes at the end of a packing line</button>
-      <button class="chip" type="button">Pick mixed parts from a bin and place them on a conveyor</button>
-      <button class="chip" type="button">MIG weld small steel brackets</button>
-      <button class="chip" type="button">Inspect plastic parts for surface defects</button>
-      <button class="chip" type="button">Precise assembly of 0.5 kg electronic parts, inside a guarded cell</button>
+<main class="wrap" id="top">
+  <div class="hero">
+    <span class="label">Used industrial robots · Ireland, UK &amp; EU</span>
+    <h1 class="display-xl">Every robot, assayed.</h1>
+    <p class="lede">Describe the job. We'll find the robot that fits, then show you used ones that are tested, valued and ready to finance.</p>
+    <div id="exampleBanner" class="example-banner" hidden><b>Example listings.</b> The robots for sale shown here illustrate the format. They are not for sale.</div>
+
+    <section class="finder" id="finder" aria-labelledby="finderTitle">
+      <h2 id="finderTitle">What should the robot do?</h2>
+      <p>Write it the way you'd explain it to a colleague: what it picks up, how heavy, and whether people work nearby.</p>
+      <label for="task" style="position:absolute;left:-9999px">Describe the job</label>
+      <textarea id="task" placeholder="e.g. Pick 4 kg castings from a bin and load them into a CNC lathe, working next to two operators"></textarea>
+      <div class="chips" id="examples">
+        <span class="label">Or try</span>
+        <button class="chip" type="button">Load and unload a CNC lathe, parts up to 6 kg, next to operators</button>
+        <button class="chip" type="button">Palletize 15 kg boxes at the end of a packing line</button>
+        <button class="chip" type="button">Pick mixed parts from a bin and place them on a conveyor</button>
+        <button class="chip" type="button">MIG weld small steel brackets</button>
+        <button class="chip" type="button">Inspect plastic parts for surface defects</button>
+        <button class="chip" type="button">Precise assembly of 0.5 kg electronic parts, inside a guarded cell</button>
+      </div>
+      <div class="go"><button class="big" id="findBtn" type="button">Find robots</button><span class="small" id="findNote">Your description is read by AI (Claude). Matching then uses payload, reach, safety and typical uses. It's a shortlist, not engineering sign-off.</span></div>
+      <details class="tune" id="tune">
+        <summary>Adjust the details <span>· load, reach, safety, budget</span></summary>
+        <div class="fields">
+          <label>Task<select id="fTask"></select></label>
+          <label>Heaviest part (kg)<input id="fPart" type="number" min="0" step="0.1" value="3"></label>
+          <label>Gripper / tool (kg)<input id="fTool" type="number" min="0" step="0.1" placeholder="auto"></label>
+          <label>Reach needed (mm)<input id="fReach" type="number" min="0" step="50" placeholder="auto"></label>
+          <label>People nearby?<select id="fPeople"><option value="unsure">Not sure</option><option value="yes">Yes, no fence</option><option value="no">No, guarded cell</option></select></label>
+          <label>Precision<select id="fPrecision"><option value="standard">Standard</option><option value="high">High (tight tolerances)</option></select></label>
+          <label>Robot budget (€)<input id="fBudget" type="number" min="0" step="500" placeholder="optional"></label>
+          <label>Items<select id="fVaried"><option value="no">Same few parts</option><option value="yes">Many different items</option></select></label>
+        </div>
+      </details>
+      <div id="reader" aria-live="polite"></div>
+      <div class="understood" id="understood" hidden></div>
+      <div class="results" id="results" aria-live="polite"></div>
+      <div class="excluded" id="excluded"></div>
+    </section>
+  </div>
+
+  <section class="block" aria-labelledby="promiseTitle">
+    <div class="sectionHead"><h2 id="promiseTitle">What every listing carries</h2><span class="label">The Assay hallmark</span></div>
+    <div class="promise">
+      <div><b>An independent valuation</b><span>Every price is shown against our valuation range, built from actual sale prices, not asking prices.</span></div>
+      <div><b>A Health Check</b><span>We review a run-test video and the controller's logs before a robot is listed. Anything unusual is noted.</span></div>
+      <div><b>An EU compliance pack</b><span>Declaration, manuals and safety settings travel with the robot. Anything missing is named.</span></div>
+      <div><b>A monthly price</b><span>Pay in full, or monthly through a partner lender, subject to approval.</span></div>
     </div>
-    <div class="fields">
-      <label>Task<select id="fTask"></select></label>
-      <label>Heaviest part (kg)<input id="fPart" type="number" min="0" step="0.1" value="3"></label>
-      <label>Gripper/tool weight (kg)<input id="fTool" type="number" min="0" step="0.1" placeholder="auto"></label>
-      <label>Reach needed (mm)<input id="fReach" type="number" min="0" step="50" placeholder="auto"></label>
-      <label>Working next to people?<select id="fPeople"><option value="unsure">Not sure</option><option value="yes">Yes, no fence</option><option value="no">No, guarded cell</option></select></label>
-      <label>Precision<select id="fPrecision"><option value="standard">Standard</option><option value="high">High (tight tolerances)</option></select></label>
-      <label>Budget for the robot (€)<input id="fBudget" type="number" min="0" step="500" placeholder="optional"></label>
-      <label>Varied items?<select id="fVaried"><option value="no">Same few parts</option><option value="yes">Many different items</option></select></label>
-    </div>
-    <div class="go"><button class="big" id="findBtn" type="button">Find robots</button><span class="small" id="findNote">Your description is read by AI (Claude). Matching then uses payload, reach, safety and typical uses. It's a shortlist, not engineering sign-off.</span></div>
-    <div id="reader" aria-live="polite"></div>
-    <div class="understood" id="understood" hidden></div>
-    <div class="results" id="results" aria-live="polite"></div>
-    <div class="excluded" id="excluded"></div>
   </section>
 
-  <div class="props">
-    <div class="prop"><b>Independent valuation</b><span>Each price shown against our valuation, built from actual sale prices.</span></div>
-    <div class="prop"><b>Health Check</b><span>Run-test video and controller logs reviewed before listing.</span></div>
-    <div class="prop"><b>EU compliance pack</b><span>Declaration, manuals, safety backup. Anything missing is marked.</span></div>
-    <div class="prop"><b>Pay monthly</b><span>Finance through partner lenders. Illustrative payments on every listing.</span></div>
-  </div>
+  <section class="block" id="browse" aria-labelledby="browseTitle">
+    <div class="sectionHead"><h2 id="browseTitle">Robots for sale</h2></div>
+    <div class="filters" role="search">
+      <label>Search<input id="q" type="search" placeholder="Make or model"></label>
+      <label>Category<select id="fCat"><option value="">All</option></select></label>
+      <label>Make<select id="fMake"><option value="">All</option></select></label>
+      <label>Country<select id="fCountry"><option value="">All</option></select></label>
+      <label>Sort<select id="sort">
+        <option value="new">Newest first</option><option value="hours">Lowest hours</option><option value="value">Best price vs valuation</option>
+      </select></label>
+      <label class="check"><input id="fPassed" type="checkbox"> Health Check passed only</label>
+    </div>
+    <div class="count" id="count" aria-live="polite"></div>
+    <div class="grid" id="grid"></div>
+  </section>
 
-  <h2 class="section" id="browse">Robots for sale</h2>
-  <div class="filters" role="search">
-    <label>Search<input id="q" type="search" placeholder="Make, model…"></label>
-    <label>Category<select id="fCat"><option value="">All</option></select></label>
-    <label>Make<select id="fMake"><option value="">All</option></select></label>
-    <label>Country<select id="fCountry"><option value="">All</option></select></label>
-    <label>Sort<select id="sort">
-      <option value="new">Newest first</option><option value="hours">Lowest hours</option><option value="value">Best price vs valuation</option>
-    </select></label>
-    <label class="check"><input id="fPassed" type="checkbox"> Health Check passed only</label>
-  </div>
-  <div class="count" id="count" aria-live="polite"></div>
-  <div class="grid" id="grid"></div>
-
-  <section class="cta">
+  <section class="block cta" id="sell">
     <div class="panel">
       <h2>Can't find it?</h2>
       <p>Tell us what you need. We'll check lender and integrator stock before it's listed.</p>
       <form class="form" id="wantForm">
-        <label>Make / model<input name="model" placeholder="e.g. UR10e or any 10 kg cobot" required></label>
+        <label>Make or model<input name="model" placeholder="e.g. UR10e, or any 10 kg cobot" required></label>
         <label>Budget<input name="budget" placeholder="e.g. €15,000"></label>
         <label>Country<input name="country" placeholder="e.g. Ireland"></label>
         <label>Needed by<input name="when" placeholder="e.g. March 2027"></label>
@@ -229,21 +297,25 @@ footer{color:var(--muted);font-size:12px;padding:10px 0 40px;border-top:1px soli
     </div>
     <div class="panel">
       <h2>Have robots to sell?</h2>
-      <p>Lenders with repossessed or end-of-lease robots, and integrators with trade-ins: we value, verify, list and handle the sale. Success fee only.</p>
-      <ul class="list">
-        <li><span class="dot">1.</span><span>Send the make, model, year and photos.</span></li>
-        <li><span class="dot">2.</span><span>We run a remote Health Check and value the robot.</span></li>
-        <li><span class="dot">3.</span><span>Listed with finance options. You only pay when it sells.</span></li>
-      </ul>
-      <p style="margin-top:12px"><a class="btn" id="sellBtn" href="#">Talk to us about selling</a></p>
+      <p>For lenders with repossessed or end-of-lease robots, and integrators with trade-ins. We value, verify, list and handle the sale. You pay a success fee only.</p>
+      <ol class="steps">
+        <li><span>01</span><span>Send the make, model, year and photos.</span></li>
+        <li><span>02</span><span>We run a remote Health Check and value the robot.</span></li>
+        <li><span>03</span><span>It's listed with finance options. You pay only when it sells.</span></li>
+      </ol>
+      <a class="btn" id="sellBtn" href="#">Talk to us about selling</a>
       <div class="msg" id="sellMsg"></div>
     </div>
   </section>
 
   <footer>
-    The task finder gives a shortlist based on payload, reach, safety and typical uses. Confirm the final choice with the manufacturer's datasheet or an integrator, including cycle time and a risk assessment. Specs marked "to confirm" have not been checked against a datasheet. Valuations are independent, indicative desk valuations, not formal appraisals. Health Checks are remote reviews of seller-supplied video and logs, not physical inspections. Monthly payments are illustrative: finance is provided by partner lenders, subject to status, and they set the actual terms. No payment is taken on this site. AI and vision vendors are named as examples, not endorsements. Compliance packs list the documents supplied with each robot and are not legal or compliance advice.
+    <a class="logo" href="#top" aria-label="Assay home">
+      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg>
+      <span>Assay</span>
+    </a>
+    <p>The task finder gives a shortlist based on payload, reach, safety and typical uses. Confirm the final choice with the manufacturer's datasheet or an integrator, including cycle time and a risk assessment. Specs marked "to confirm" have not been checked against a datasheet. Valuations are independent, indicative desk valuations, not formal appraisals. Health Checks are remote reviews of seller-supplied video and logs, not physical inspections. Monthly payments are illustrative: finance is provided by partner lenders, subject to status, and they set the actual terms. No payment is taken on this site. AI and vision vendors are named as examples, not endorsements. Compliance packs list the documents supplied with each robot and are not legal or compliance advice.</p>
   </footer>
-</div>
+</main>
 
 <dialog id="dlg" aria-labelledby="dlgTitle"><div class="dlg" id="dlgBody"></div></dialog>
 <dialog id="buy" aria-labelledby="buyTitle"><div class="dlg" id="buyBody"></div></dialog>
@@ -270,9 +342,21 @@ function vsValuation(l){
   if (Math.abs(d) < 0.03) return { text: "In line with our valuation", d };
   return d < 0 ? { text: Math.round(-d * 100) + "% below our valuation", d } : { text: Math.round(d * 100) + "% above our valuation", d };
 }
-const hcBadge = hc => hc.status === "passed" ? `<span class="badge b-good">✓ Health Check passed</span>`
-  : hc.status === "flagged" ? `<span class="badge b-warn">! Health Check: see notes</span>` : `<span class="badge b-muted">Health Check pending</span>`;
+const hcBadge = hc => hc.status === "passed" ? `<span class="badge b-good">Health Check passed</span>`
+  : hc.status === "flagged" ? `<span class="badge b-warn">Health Check: see notes</span>` : `<span class="badge b-muted">Health Check pending</span>`;
 function compBadge(c){ const got = c.filter(x => x.status === "provided").length; return `<span class="badge ${got === c.length ? "b-good" : "b-warn"}">EU pack ${got}/${c.length}</span>`; }
+const SVG_CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>';
+const SVG_FLAG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M8 3v6M8 12.5v.5"/></svg>';
+const SVG_CROSS = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+const SVG_MARK = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg>';
+/* The Assay hallmark: what was checked on this listing. No hallmark until the Health Check has happened. */
+function hallmark(l){
+  const got = l.compliance.filter(x => x.status === "provided").length, all = l.compliance.length;
+  if (l.healthCheck.status === "pending") return `<div class="badges"><span class="as-status as-status--pending">Health Check pending</span><span class="as-status ${got === all ? "as-status--verified" : "as-status--flagged"}">EU pack ${got}/${all}</span></div>`;
+  const item = (ok, text) => `<span class="as-hallmark__item as-hallmark__item--${ok ? "ok" : "flag"}">${ok ? SVG_CHECK : SVG_FLAG}${esc(text)}</span>`;
+  return `<div class="as-hallmark" role="group" aria-label="Assay hallmark: what was checked"><span class="as-hallmark__mark">${SVG_MARK}Assayed</span><span class="as-hallmark__items">${
+    item(true, "Valued")}${item(l.healthCheck.status === "passed", l.healthCheck.status === "passed" ? "Health Check" : "Health Check: see notes")}${item(got === all, `EU pack ${got}/${all}`)}</span></div>`;
+}
 function fillSelect(id, key){ [...new Set(ALL.map(l => l[key]))].sort().forEach(v => $(id).insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`)); }
 
 function renderListings(){
@@ -284,11 +368,11 @@ function renderListings(){
   $("count").textContent = rows.length + " robot" + (rows.length === 1 ? "" : "s") + " for sale";
   $("grid").innerHTML = rows.length ? rows.map(l => `<article class="card">
       <div class="head"><div><h3>${esc(l.make)} ${esc(l.model)}</h3>
-        <div class="meta">${l.year} · ${num(l.hours)} h · ${esc(l.country)}</div></div>
+        <div class="meta">${l.year} · ${num(l.hours)} h · ${esc(l.category)} · ${esc(l.country)}</div></div>
         <div class="idtag">${l.example ? '<span class="badge ex">Example</span>' : esc(l.id)}</div></div>
-      <div><div class="price">${money(l.price, l.currency)}</div><div class="vs">${vsValuation(l).text} (${money(l.valuation.low, l.currency)}–${money(l.valuation.high, l.currency)})</div></div>
-      <div class="badges">${hcBadge(l.healthCheck)}${compBadge(l.compliance)}<span class="badge b-muted">${esc(l.category)}</span></div>
-      <div class="fin">From <b>${money(monthly(l.price), l.currency)}/month</b> <span class="small">(illustrative)</span></div>
+      <div><div class="price">${money(l.price, l.currency)}</div><div class="vs"><b>${vsValuation(l).text}</b> · ${money(l.valuation.low, l.currency)}–${money(l.valuation.high, l.currency)}</div></div>
+      ${hallmark(l)}
+      <div class="fin">From <b>${money(monthly(l.price), l.currency)}/mo</b> · ${CFG.finance.termMonths} months, illustrative</div>
       <div class="actions"><button class="secondary" data-open="${esc(l.id)}">Details</button><button data-buy-listing="${esc(l.id)}">Buy</button></div>
     </article>`).join("") : `<div class="empty">No robots match these filters. <a href="#finder">Use the task finder</a> or <a href="#wantForm">tell us what you need</a>.</div>`;
 }
@@ -298,12 +382,13 @@ function openListing(id){
   const v = vsValuation(l), f = CFG.finance, m = modelById(l.catalogId);
   const lo = Math.min(l.valuation.low, l.price) * 0.92, hi = Math.max(l.valuation.high, l.price) * 1.08;
   const pos = x => ((x - lo) / (hi - lo) * 100).toFixed(1) + "%";
-  const icon = r => r === "pass" || r === "provided" ? "✅" : r === "flag" || r === "requested" ? "⚠️" : "❌";
+  const icon = r => r === "pass" || r === "provided" ? `<span class="ok" title="Passed">${SVG_CHECK}</span>` : r === "flag" || r === "requested" ? `<span class="warn" title="Needs attention">${SVG_FLAG}</span>` : `<span class="bad" title="Missing">${SVG_CROSS}</span>`;
   $("dlgBody").innerHTML = `
     <button class="close" aria-label="Close" data-close="dlg">×</button>
     ${l.example ? '<span class="badge ex">Example listing: not for sale</span>' : `<span class="small">${esc(l.id)}</span>`}
     <h2 id="dlgTitle">${esc(l.make)} ${esc(l.model)}</h2>
     <div class="small">${esc(l.category)} · ${esc(l.country)} · Source: ${esc(l.source)}</div>
+    <div style="margin-top:16px">${hallmark(l)}</div>
     <h4>Overview</h4>
     <div class="kv">
       <div><div class="k">Price</div><div class="v">${money(l.price, l.currency)}</div></div>
@@ -422,6 +507,7 @@ function specLabel(m){
 
 let LAST = null;
 function runFinder(){
+  const tune = document.getElementById("tune"); if (tune) tune.open = true;
   const inp = readInputs(), res = match(inp), addons = addonsFor(inp);
   LAST = { inp, res, addons };
   $("understood").hidden = false;
@@ -600,6 +686,12 @@ fillSelect("fCat", "category"); fillSelect("fMake", "make"); fillSelect("fCountr
 ["q", "fCat", "fMake", "fCountry", "sort", "fPassed"].forEach(id => $(id).addEventListener("input", renderListings));
 $("exampleBanner").hidden = !ALL.some(l => l.example);
 renderListings();
+(function themeSwitch(){
+  const btn = $("themeBtn"), root = document.documentElement;
+  const label = () => { const light = root.dataset.theme === "porcelain"; btn.textContent = light ? "Vault" : "Porcelain"; btn.setAttribute("aria-label", light ? "Switch to the dark Vault theme" : "Switch to the light Porcelain theme"); };
+  btn.addEventListener("click", () => { root.dataset.theme = root.dataset.theme === "porcelain" ? "vault" : "porcelain"; try { localStorage.setItem("assay-theme", root.dataset.theme); } catch (e) {} label(); });
+  label();
+})();
 if (!CFG.aiEndpoint) $("findNote").textContent = "Your description is read with keyword rules: check the fields before searching. Matching uses payload, reach, safety and typical uses. It's a shortlist, not engineering sign-off.";
 </script>
 </body>
