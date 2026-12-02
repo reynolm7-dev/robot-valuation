@@ -1,4 +1,4 @@
-/* Robot Exchange: listings data.
+/* Robot Marketplace: listings data.
    To add a robot, copy one entry below and edit it. Set `example: false` for real listings.
    The entries below are EXAMPLES that show the format. They are not robots for sale. */
 
@@ -14,6 +14,7 @@ window.EXCHANGE_CONFIG = {
 window.EXCHANGE_LISTINGS = [
   {
     id: "EX-0001",
+    catalogId: "ur5e",            // links to a model in catalog.js
     example: true,
     make: "Universal Robots",
     model: "UR5e",
@@ -47,6 +48,7 @@ window.EXCHANGE_LISTINGS = [
   },
   {
     id: "EX-0002",
+    catalogId: "lrmate200id7l",            // links to a model in catalog.js
     example: true,
     make: "FANUC",
     model: "LR Mate 200iD/7L",
@@ -80,6 +82,7 @@ window.EXCHANGE_LISTINGS = [
   },
   {
     id: "EX-0003",
+    catalogId: "ur10e",            // links to a model in catalog.js
     example: true,
     make: "Universal Robots",
     model: "UR10e",
@@ -104,6 +107,7 @@ window.EXCHANGE_LISTINGS = [
   },
   {
     id: "EX-0004",
+    catalogId: "irb1200",            // links to a model in catalog.js
     example: true,
     make: "ABB",
     model: "IRB 1200-7/0.7",
