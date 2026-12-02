@@ -50,6 +50,12 @@ textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var
 .fields label,.filters label,.form label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px;min-width:0}
 input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
 .finder .go{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.reader{margin-top:12px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px;font-size:13.5px;background:var(--bg)}
+.reader .src{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}
+.reader ul{margin:4px 0 0;padding-left:18px}
+.reader.rules{border-left-color:var(--muted)}
+.reader.rules .src{color:var(--muted)}
+.reader.warn{border-left-color:var(--warn)}
 .understood{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--muted);margin-top:12px}
 .understood b{color:var(--ink);font-weight:600}
 .results{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
@@ -179,7 +185,8 @@ footer{color:var(--muted);font-size:12px;padding:10px 0 40px;border-top:1px soli
       <label>Budget for the robot (€)<input id="fBudget" type="number" min="0" step="500" placeholder="optional"></label>
       <label>Varied items?<select id="fVaried"><option value="no">Same few parts</option><option value="yes">Many different items</option></select></label>
     </div>
-    <div class="go"><button class="big" id="findBtn" type="button">Find robots</button><span class="small">Matching uses payload, reach, safety and typical uses. It's a rule-based shortlist, not engineering sign-off.</span></div>
+    <div class="go"><button class="big" id="findBtn" type="button">Find robots</button><span class="small" id="findNote">Your description is read by AI (Claude). Matching then uses payload, reach, safety and typical uses. It's a shortlist, not engineering sign-off.</span></div>
+    <div id="reader" aria-live="polite"></div>
     <div class="understood" id="understood" hidden></div>
     <div class="results" id="results" aria-live="polite"></div>
     <div class="excluded" id="excluded"></div>
@@ -352,7 +359,7 @@ function parseTask(text){
 
 function applyParsed(p){
   if (p.task) $("fTask").value = p.task;
-  $("fPart").value = p.partKg != null ? p.partKg : 2;
+  $("fPart").value = p.partKg ? p.partKg : 2;
   $("fTool").value = ""; $("fReach").value = p.reachMm || "";
   $("fPeople").value = p.people || "unsure";
   $("fPrecision").value = p.precision || "standard";
@@ -511,7 +518,7 @@ function orderText(form){
 document.addEventListener("click", async e => {
   const t = e.target;
   const chip = t.closest("#examples .chip");
-  if (chip) { $("task").value = chip.textContent; applyParsed(parseTask(chip.textContent)); lastParsed = chip.textContent; runFinder(); return; }
+  if (chip) { $("task").value = chip.textContent; readAndFind(chip.textContent); return; }
   const o = t.closest("[data-open]"); if (o) { if ($("buy").open) $("buy").close(); openListing(o.dataset.open); return; }
   const bl = t.closest("[data-buy-listing]"); if (bl) { if ($("dlg").open) $("dlg").close(); openBuy({ listingId: bl.dataset.buyListing }); return; }
   const bs = t.closest("[data-buy-setup]"); if (bs) { openBuy({ modelId: bs.dataset.buySetup }); return; }
@@ -535,7 +542,38 @@ document.addEventListener("submit", e => {
 });
 
 let lastParsed = "";
-$("findBtn").addEventListener("click", () => { const txt = $("task").value.trim(); if (txt && txt !== lastParsed) { applyParsed(parseTask(txt)); lastParsed = txt; } runFinder(); });
+async function readWithAI(text){
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 30000);
+  try {
+    const r = await fetch(CFG.aiEndpoint || "/api/parse-task", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }), signal: ctrl.signal });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return { error: data.error || ("HTTP " + r.status) };
+    return { data };
+  } catch (e) { return { error: e.name === "AbortError" ? "timed out" : "not reachable" }; }
+  finally { clearTimeout(timer); }
+}
+function showReader(html, cls = ""){ $("reader").innerHTML = html ? `<div class="reader ${cls}">${html}</div>` : ""; }
+async function readAndFind(text){
+  if (!text || text === lastParsed) { runFinder(); return; }
+  const btn = $("findBtn"); btn.disabled = true; btn.textContent = "Reading your task…";
+  showReader(`<div class="src">AI reader</div>Reading your description…`);
+  const ai = location.protocol === "file:" ? { error: "the page is opened as a file" } : await readWithAI(text);
+  btn.disabled = false; btn.textContent = "Find robots";
+  lastParsed = text;
+  if (ai.data) {
+    const d = ai.data;
+    if (!d.isRobotTask) { showReader(`<div class="src">AI reader</div>That doesn't look like a job for a robot arm. Try describing what the robot should pick up, move, weld or check.`, "warn"); $("results").innerHTML = ""; $("understood").hidden = true; $("excluded").textContent = ""; return; }
+    applyParsed({ task: d.task, partKg: d.partKg || null, reachMm: d.reachMm || null, people: d.people,
+      precision: d.precision, varied: d.variedItems ? "yes" : "no", budget: d.budgetEur || null });
+    const notes = [...d.assumptions.map(a => "Assumed: " + a), ...(d.partKg ? [] : ["Part weight not stated: using 2 kg. Change it below."]), ...d.questions.map(q => "Worth checking: " + q)];
+    showReader(`<div class="src">Read by AI (Claude)</div>${esc(d.summary)}${notes.length ? `<ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}`);
+  } else {
+    applyParsed(parseTask(text));
+    showReader(`<div class="src">Read with simple rules</div>The AI reader is unavailable (${esc(ai.error)}), so the description was read with keyword rules. Check the fields below.`, "rules");
+  }
+  runFinder();
+}
+$("findBtn").addEventListener("click", () => readAndFind($("task").value.trim()));
 ["fTask", "fPart", "fTool", "fReach", "fPeople", "fPrecision", "fBudget", "fVaried"].forEach(id => $(id).addEventListener("change", () => { if (LAST) runFinder(); }));
 
 $("wantForm").addEventListener("submit", e => {

@@ -3,8 +3,8 @@
 Describe a task, get a shortlist of robot models (plus the tooling and AI/vision software the job needs), and buy one:
 from stock if a matching used robot is listed, or as a request we source from lenders, integrators and dealers.
 
-A static page: open `index.html` in a browser, or put the `marketplace/` folder on any static host.
-There's no database and no online payment. Orders and requests arrive by email and are closed by hand.
+Static pages plus one small server function for the AI task reader (see below). Opened as a plain file, the page
+still works, using keyword rules instead of AI. There's no database and no online payment. Orders and requests arrive by email and are closed by hand.
 
 ## Files
 - `index.html`: task finder, listings, detail view and buy flow.
@@ -18,13 +18,36 @@ There's no database and no online payment. Orders and requests arrive by email a
 3. **Delete the four example listings before sharing the page publicly.**
 
 ## How the task finder works
-- The description is read with simple rules (keywords and numbers such as "6 kg", "1.8 m", "next to operators",
-  "budget 30k euro"). It isn't an AI model. The fields it fills can be corrected before searching.
-- Required load = heaviest part + typical tool weight for the task. A model must keep 10% spare payload, enough reach,
-  and be a cobot if people work next to it with no fence.
-- Ranking prefers about 50% payload use, typical use for the task, spare reach, small industrial arms for high
-  precision, robots in stock, and checked specs.
-- It's a shortlist, not engineering sign-off: cycle time, layout and the safety risk assessment still need an integrator.
+1. **Reading the description: AI (Claude).** The page sends the description to `/api/parse-task`
+   (`server/parse-task.mjs`). That asks Claude (`claude-opus-5-5`) to return the task fields in a fixed JSON format
+   (structured outputs): task type, heaviest part, reach, people nearby, precision, budget in EUR, and varied items.
+   It also returns a one-line summary, the assumptions it made, and up to 2 questions. The page shows these
+   above the results, and the user can still edit every field.
+   - If the AI reader isn't reachable (page opened as a file, no API key, error or timeout), the page falls back to
+     the keyword rules and says so.
+2. **Matching: rules, not AI.** The required load is the heaviest part plus a typical tool weight for the task. A model
+   must keep 10% spare payload, have enough reach, and be a cobot if people work next to it with no fence. The
+   ranking prefers about 50% payload use, typical use for the task, spare reach, small industrial arms for high
+   precision, robots in stock, and checked specs. Keeping this step rule-based makes every result explainable.
+3. It's a shortlist, not engineering sign-off: cycle time, layout and the safety risk assessment still need an integrator.
+
+## AI task reader: run and deploy
+- **API key:** the server reads `ANTHROPIC_API_KEY` from its environment. It's never sent to the browser.
+  Don't commit it.
+- **Run locally:**
+  ```bash
+  npm install
+  ANTHROPIC_API_KEY=your-key npm run dev
+  ```
+  Then open http://localhost:3000/marketplace/
+- **Deploy on Vercel:** import the GitHub repo, add `ANTHROPIC_API_KEY` under Project Settings, then Environment Variables,
+  and deploy. `api/parse-task.mjs` becomes the `/api/parse-task` function, and the site is served as static files.
+- **Tests:** `npm test` runs the reader's tests with a stand-in for Claude. No key or cost.
+- **Cost:** one Claude call per new description, at low effort. Roughly a cent or two each (estimate; check your usage).
+- **Abuse limits:** descriptions are capped at 1,500 characters, and each IP gets 20 reads an hour per server instance
+  (best-effort). Add a shared rate limit before heavy public traffic.
+- **Safety:** if Claude's safety classifiers decline a description, the request is re-run on Anthropic's recommended
+  fallback model (`fallbacks: "default"`). If that also declines, the page uses the keyword rules.
 
 ## Add a model
 Add an entry to `ROBOT_CATALOG` in `catalog.js`. Set `specSource` honestly:

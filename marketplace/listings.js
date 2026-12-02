@@ -4,6 +4,7 @@
 
 window.EXCHANGE_CONFIG = {
   contactEmail: "",            // put your email here, e.g. "hello@example.com"; enquiry buttons use it
+  aiEndpoint: "/api/parse-task", // AI task reader (server/parse-task.mjs); falls back to keyword rules if unreachable
   finance: {                   // illustrative finance assumptions; the partner lender sets the real terms
     aprPercent: 9.5,
     termMonths: 36,
