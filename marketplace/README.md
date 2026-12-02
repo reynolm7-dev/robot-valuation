@@ -32,6 +32,9 @@ still works, using keyword rules instead of AI. There's no database and no onlin
 3. It's a shortlist, not engineering sign-off: cycle time, layout and the safety risk assessment still need an integrator.
 
 ## AI task reader: run and deploy
+- **Off by default** (`aiEndpoint: ""` in `listings.js`), because the Anthropic API is paid. With it off, the page reads
+  descriptions with free keyword rules and labels them that way. To switch it on, set `aiEndpoint: "/api/parse-task"` and
+  add the key below.
 - **API key:** the server reads `ANTHROPIC_API_KEY` from its environment. It's never sent to the browser.
   Don't commit it.
 - **Run locally:**

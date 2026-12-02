@@ -4,7 +4,7 @@
 
 window.EXCHANGE_CONFIG = {
   contactEmail: "",            // put your email here, e.g. "hello@example.com"; enquiry buttons use it
-  aiEndpoint: "/api/parse-task", // AI task reader (server/parse-task.mjs); falls back to keyword rules if unreachable
+  aiEndpoint: "",              // AI task reader is OFF (free keyword rules). To switch on (paid API): "/api/parse-task" + ANTHROPIC_API_KEY on the server
   finance: {                   // illustrative finance assumptions; the partner lender sets the real terms
     aprPercent: 9.5,
     termMonths: 36,
