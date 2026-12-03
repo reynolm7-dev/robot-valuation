@@ -33,7 +33,11 @@ window.EXCHANGE_LISTINGS = [
     price: 12900,
     valuation: { low: 11600, mid: 12900, high: 14200, confidence: "Medium–High" },
     includes: ["Control box", "Teach pendant", "Cables"],
-    photos: [],                   // none yet: the card shows the "photos" panel
+    photos: [{                    // a labelled model photo, not this robot (example listing only)
+      src: "photos/EX-0001/ur5e-model.jpg", alt: "A Universal Robots UR5e arm", caption: "UR5e (model photo)",
+      kind: "model", credit: "Dzikra muhammad Imtiyaz", license: "CC BY-SA 4.0",
+      sourceUrl: "https://commons.wikimedia.org/wiki/File:Robot_Lengan_Industri_UR5e.jpg",
+    }],
     source: "End-of-lease (lender)",
     healthCheck: {
       status: "passed",                   // passed | flagged | pending
@@ -68,7 +72,11 @@ window.EXCHANGE_LISTINGS = [
     price: 13500,
     valuation: { low: 12100, mid: 13800, high: 15400, confidence: "Medium" },
     includes: ["R-30iB Mate controller", "Teach pendant", "Cables"],
-    photos: [],                   // none yet: the card shows the "photos" panel
+    photos: [{                    // a labelled model photo, not this robot (example listing only)
+      src: "photos/EX-0002/lr-mate-200id-model.jpg", alt: "A FANUC LR Mate 200iD series arm", caption: "LR Mate 200iD series (model photo)",
+      kind: "model", credit: "BorbaZal", license: "CC BY-SA 4.0",
+      sourceUrl: "https://commons.wikimedia.org/wiki/File:LR-Mate200iD.jpg",
+    }],
     source: "Integrator trade-in",
     healthCheck: {
       status: "flagged",
