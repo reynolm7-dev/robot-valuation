@@ -202,6 +202,9 @@ footer p{margin:0;max-width:90ch;font-size:13px;line-height:20px;color:var(--ink
 .gallery .thumb:hover{border-color:var(--rule-strong);filter:none}
 .gallery .thumb[aria-current="true"]{border:2px solid var(--brass)}
 .gallery .thumb img{width:100%;height:100%;object-fit:cover}
+.ptag{position:absolute;left:var(--space-2);top:var(--space-2);padding:2px 8px;border-radius:var(--radius-xs);background:var(--ground);color:var(--ink-muted);font:600 11px/16px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;border:1px dashed var(--rule-strong)}
+.gallery .credit{font-size:12px;line-height:18px;color:var(--ink-muted)}
+.gallery .credit a{color:inherit}
 .photo-missing{display:grid;place-items:center;width:100%;height:100%;font:400 13px/20px var(--font-mono);color:var(--ink-muted)}
 
 /* Dialogs */
@@ -450,11 +453,19 @@ function emptyState({ label, text, acts = [], warn = false }){
 }
 
 /* Photos: only real photos of the actual robot (brand rule). Listings without photos show a branded panel. */
+/* A photo of this exact robot (kind "robot", the default) or, for example listings only, an openly licensed photo
+   of the same model (kind "model"), always labelled and credited. */
+const isModelPhoto = p => p.kind === "model";
+function creditHtml(p){
+  if (!isModelPhoto(p)) return "";
+  const src = /^https:\/\//.test(p.sourceUrl || "") ? ` · <a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener">source</a>` : "";
+  return `Photo of this model, not this robot${p.credit ? " · " + esc(p.credit) : ""}${p.license ? " · " + esc(p.license) : ""}${src}`;
+}
 const photosOf = l => Array.isArray(l.photos) ? l.photos.filter(p => p && typeof p.src === "string" && p.src.trim()) : [];
 function media(l){
   const ph = photosOf(l);
   if (!ph.length) return `<div class="media media--empty" data-open="${esc(l.id)}" role="img" aria-label="No photos yet"><div>${SVG_MARK}<span class="label">${l.healthCheck.status === "pending" ? "Photos after Health Check" : "Photos on request"}</span></div></div>`;
-  return `<div class="media" data-open="${esc(l.id)}"><img src="${esc(ph[0].src)}" alt="${esc(ph[0].alt || ph[0].caption || l.make + " " + l.model)}" loading="lazy" decoding="async">${ph.length > 1 ? `<span class="pcount">${ph.length} photos</span>` : ""}</div>`;
+  return `<div class="media" data-open="${esc(l.id)}"><img src="${esc(ph[0].src)}" alt="${esc(ph[0].alt || ph[0].caption || l.make + " " + l.model)}" loading="lazy" decoding="async">${isModelPhoto(ph[0]) ? '<span class="ptag">Model photo</span>' : ""}${ph.length > 1 ? `<span class="pcount">${ph.length} photos</span>` : ""}</div>`;
 }
 function gallery(l){
   const ph = photosOf(l);
@@ -467,6 +478,7 @@ function gallery(l){
       ${ph.length > 1 ? `<button type="button" class="nav-btn prev" data-gal="-1" aria-label="Previous photo">‹</button><button type="button" class="nav-btn next" data-gal="1" aria-label="Next photo">›</button>` : ""}
     </div>
     <div class="meta-row"><span id="galCap">${esc(ph[0].caption || "")}</span><span id="galCount">1 / ${ph.length}</span></div>
+    <div class="credit" id="galCredit">${creditHtml(ph[0])}</div>
     ${ph.length > 1 ? `<div class="thumbs">${ph.map((p, i) => `<button type="button" class="thumb" data-thumb="${i}" aria-label="Show photo ${i + 1}${p.caption ? ": " + esc(p.caption) : ""}"${i ? "" : ' aria-current="true"'}><img src="${esc(p.src)}" alt="" loading="lazy" decoding="async"></button>`).join("")}</div>` : ""}
   </div>`;
 }
@@ -475,7 +487,7 @@ function wireGallery(l){
   const ph = photosOf(l);
   const at = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
   const thumbs = [...$("dlgBody").querySelectorAll("[data-thumb]")];
-  const show = () => { const i = Math.min(ph.length - 1, Math.max(0, at())); $("galCount").textContent = `${i + 1} / ${ph.length}`; $("galCap").textContent = ph[i].caption || "";
+  const show = () => { const i = Math.min(ph.length - 1, Math.max(0, at())); $("galCount").textContent = `${i + 1} / ${ph.length}`; $("galCap").textContent = ph[i].caption || ""; $("galCredit").innerHTML = creditHtml(ph[i]);
     thumbs.forEach((t, j) => j === i ? t.setAttribute("aria-current", "true") : t.removeAttribute("aria-current")); };
   const to = i => tr.scrollTo({ left: i * tr.clientWidth, behavior: reduceMotion() ? "auto" : "smooth" });
   const go = d => to(at() + d);
