@@ -90,6 +90,9 @@ tr.total td{font-weight:600;color:var(--ink);border-top:1px solid var(--ink);bor
   table,svg,.headline{break-inside:avoid}
   h3{break-after:avoid}
 }
+.sitefoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;max-width:1280px;margin:0 auto;padding:24px 16px 48px;border-top:1px solid var(--hairline);font-size:13px;line-height:20px;color:var(--ink-muted)}
+.sitefoot a{color:var(--ink-muted)}
+@media print{.sitefoot{display:none}}
 </style>
 </head>
 <body>
@@ -165,6 +168,7 @@ tr.total td{font-weight:600;color:var(--ink);border-top:1px solid var(--ink);bor
 
   <article class="report" id="report" data-theme="porcelain" aria-live="polite"></article>
 </main>
+<footer class="sitefoot"><span>© 2026 Assay · Indicative desk valuations, not formal appraisals</span><span><a href="marketplace/">Marketplace</a> · <a href="marketplace/terms.html#valuations">Terms</a> · <a href="marketplace/privacy.html">Privacy</a></span></footer>
 
 <script>
 /* ---------- Model assumptions ----------

@@ -175,6 +175,9 @@ section.cta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(-
 footer{border-top:1px solid var(--hairline);padding-block:var(--space-8) var(--space-12)}
 footer .footTop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-3) var(--space-6);margin-bottom:var(--space-4);padding-bottom:var(--space-4);border-bottom:1px solid var(--hairline)}
 footer .footTop .logo{margin:0}
+.formnote{margin:0}
+.msg.ok{color:var(--ink-muted)}
+#sell .formnote{margin-top:var(--space-4)}
 footer .trust{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);font-size:13px;line-height:20px;color:var(--ink-muted)}
 footer .logo{margin-bottom:var(--space-4)}
 footer p{margin:0;max-width:90ch;font-size:13px;line-height:20px;color:var(--ink-muted)}
@@ -335,6 +338,7 @@ pre.summary{white-space:pre-wrap;background:var(--surface-sunken);border:1px sol
         <label>Country<input name="country" placeholder="e.g. Ireland"></label>
         <label>Needed by<input name="when" placeholder="e.g. March 2027"></label>
         <label class="full">Your email<input name="email" type="email" required></label>
+        <p class="full small formnote">We use your email only to answer this request. <a href="privacy.html">Privacy notice</a>.</p>
         <div class="full"><button type="submit">Send request</button></div>
       </form>
       <div class="msg" id="wantMsg"></div>
@@ -348,6 +352,7 @@ pre.summary{white-space:pre-wrap;background:var(--surface-sunken);border:1px sol
         <li><span>03</span><span>It's listed with finance options. You pay only when it sells.</span></li>
       </ol>
       <a class="btn" id="sellBtn" href="#">Talk to us about selling</a>
+      <p class="small formnote">Sales are arranged under our <a href="terms.html">terms</a>. Your details are handled as the <a href="privacy.html">privacy notice</a> explains.</p>
       <div class="msg" id="sellMsg"></div>
     </div>
   </section>
@@ -358,7 +363,7 @@ pre.summary{white-space:pre-wrap;background:var(--surface-sunken);border:1px sol
         <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg>
         <span>Assay</span>
       </a>
-      <div class="trust"><span>Used industrial robots, tested and valued · Ireland, UK &amp; EU</span><span>No robot is sold before it's assayed</span><span>No payment is taken on this site</span></div>
+      <div class="trust"><span>Used industrial robots, tested and valued · Ireland, UK &amp; EU</span><span>No robot is sold before it's assayed</span><span>No payment is taken on this site</span><span><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="../">Valuation desk</a></span></div>
     </div>
     <p>The task finder gives a shortlist based on payload, reach, safety and typical uses. Confirm the final choice with the manufacturer's datasheet or an integrator, including cycle time and a risk assessment. Specs marked "to confirm" have not been checked against a datasheet. Valuations are independent, indicative desk valuations, not formal appraisals. Health Checks are remote reviews of seller-supplied video and logs, not physical inspections. Monthly payments are illustrative: finance is provided by partner lenders, subject to status, and they set the actual terms. No payment is taken on this site. AI and vision vendors are named as examples, not endorsements. Compliance packs list the documents supplied with each robot and are not legal or compliance advice.</p>
   </footer>
@@ -717,7 +722,7 @@ function openBuy({ listingId, modelId }){
         <label>Country<input name="country" required autocomplete="country-name"></label>
         <label class="full">Anything else?<input name="notes" placeholder="e.g. delivery date, cycle time, existing equipment"></label>
       </div>
-      <p class="small">No payment is taken here. We confirm availability within 1 working day, then send an invoice or a finance application.</p>
+      <p class="small">No payment is taken here. We confirm availability within 1 working day, then send an invoice or a finance application. Your details are used only for this request: see the <a href="privacy.html" target="_blank" rel="noopener">privacy notice</a>.</p>
       <div class="actions"><button type="submit">${l ? "Send order request" : "Send request"}</button><button type="button" class="secondary" data-close="buy">Cancel</button></div>
     </form>
     <div id="buyDone"></div>`;
@@ -845,16 +850,20 @@ async function readAndFind(text){
 $("findBtn").addEventListener("click", () => readAndFind($("task").value.trim()));
 ["fTask", "fPart", "fTool", "fReach", "fPeople", "fPrecision", "fBudget", "fVaried"].forEach(id => $(id).addEventListener("change", () => runFinder()));
 
+/* Confirmation under a form once its email is opened (warnings use the default .msg colour) */
+function sent(id, text){ const m = $(id); m.textContent = text; m.classList.add("ok"); }
 $("wantForm").addEventListener("submit", e => {
   e.preventDefault();
   if (!CFG.contactEmail) { $("wantMsg").textContent = "Contact email not set yet. Add it as contactEmail in listings.js."; return; }
   const d = new FormData(e.target);
   const body = ["Make/model: " + d.get("model"), "Budget: " + d.get("budget"), "Country: " + d.get("country"), "Needed by: " + d.get("when"), "Reply to: " + d.get("email")].join("\n");
   location.href = `mailto:${CFG.contactEmail}?subject=${encodeURIComponent("Want to buy: " + d.get("model"))}&body=${encodeURIComponent(body)}`;
+  sent("wantMsg", `Your email app should open with this request. If it doesn't, email ${CFG.contactEmail} with the robot you need.`);
 });
 $("sellBtn").addEventListener("click", e => {
   if (!CFG.contactEmail) { e.preventDefault(); $("sellMsg").textContent = "Contact email not set yet. Add it as contactEmail in listings.js."; return; }
   $("sellBtn").href = `mailto:${CFG.contactEmail}?subject=${encodeURIComponent("Robots to sell")}`;
+  sent("sellMsg", `Your email app should open. If it doesn't, email ${CFG.contactEmail} with the make, model, year and photos.`);
 });
 
 /* ---------------- Init ---------------- */
