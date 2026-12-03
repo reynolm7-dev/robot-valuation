@@ -1,12 +1,12 @@
 // Local development server: serves the static site and POST /api/parse-task.
-//   ANTHROPIC_API_KEY=... npm run dev    then open http://localhost:3000/marketplace/
+//   ANTHROPIC_API_KEY=... npm run dev    then open http://localhost:3000/
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleParseTask } from "./parse-task.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "site");
 const PORT = Number(process.env.PORT) || 3000;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".csv": "text/csv", ".md": "text/markdown; charset=utf-8", ".pdf": "application/pdf", ".png": "image/png" };
@@ -34,5 +34,5 @@ export function createServer({ client } = {}) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  createServer().listen(PORT, () => console.log(`Robot Marketplace: http://localhost:${PORT}/marketplace/`));
+  createServer().listen(PORT, () => console.log(`Robot Marketplace: http://localhost:${PORT}/`));
 }

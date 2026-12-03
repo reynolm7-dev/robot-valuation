@@ -1,11 +1,29 @@
-# Assay: valuation desk and marketplace
+# Assay: the used-robot marketplace and valuation desk
 
-Indicative desk valuations for used robots: industrial arms, cobots, AMRs and humanoids.
-Open `index.html` in any browser. There's nothing to install and no server.
+The website is in `site/`, laid out exactly as it is published:
+
+| Page | File | What it does |
+|---|---|---|
+| Landing | `site/index.html` | Classical hero, robots for sale, how it works, resources, and a bottom "describe the job" prompt |
+| Shop | `site/shop/index.html` | Task finder (describe a job, get 3 models) and all robots for sale |
+| Robot page | `site/shop/robot.html?id=…` | Photos, price against valuation, Health Check, compliance pack, Buy and Save |
+| Checkout | `site/checkout/` | Add-ons, pay in full or monthly, details, request sent |
+| Resources | `site/resources/` | Valuation desk (`valuation/`), robot capabilities, Health Checks, EU compliance, finance, selling, lenders |
+| Sign in, account | `site/login/`, `site/account/` | Accounts, saved robots, request status, profile, delete account |
+
+Shared code is in `site/assets/`: `core.js` (header, footer, theme, prompt dock), `market.js` (listing cards and photos),
+`backend.js` (sign-in and data), `site.css`, and the data files `listings.js` and `catalog.js`.
+Run it locally with `npm run dev`, then open http://localhost:3000/.
+
+**Accounts and data** use Supabase (free plan): see `supabase/README.md` to switch them on. Until then the site works
+without accounts and requests open an email.
+
+The valuation desk (`site/resources/valuation/`) makes indicative desk valuations for used robots: industrial arms,
+cobots, AMRs and humanoids.
 
 ## Brand
-Both the valuation desk (`index.html`) and the marketplace (`marketplace/`) use the Assay brand from `brand/assay.css`
-and the logos in `brand/`. The desk is in the dark Vault theme. The report itself is a light Porcelain document, which
+Every page uses the Assay brand from `site/brand/assay.css` and the logos in `site/brand/`. We use our own design
+system (not a third-party UI kit), so the site stays consistent with the brand book. The desk is in the dark Vault theme. The report itself is a light Porcelain document, which
 is also how it prints. Brand book: https://claude.ai/artifact/35umaz2Mnr4ar9EvKbp9Ca
 
 ## How to make a report
@@ -22,7 +40,7 @@ is also how it prints. Brand book: https://claude.ai/artifact/35umaz2Mnr4ar9EvKb
 - **Cobot rate: 19.5% a year, fitted to 7 actual sales** (UR3e and UR5e, US eBay, Nov 2025 to Feb 2026).
   Plausible range 17.5–21.5%. To refit after adding sales to the CSV:
   `python3 tools/fit_rate.py data/cobot-comparables-verified-2026-11-30.csv --as-of 2026`
-- The arm, AMR and humanoid rates in `CATEGORIES` (top of the script in `index.html`) are still **placeholders**.
+- The arm, AMR and humanoid rates in `CATEGORIES` (top of the script in `site/resources/valuation/index.html`) are still **placeholders**.
   Log every listing with its source, and prefer actual sales over asking prices.
 - Reports are indicative, not formal appraisals.
 
@@ -33,8 +51,8 @@ is also how it prints. Brand book: https://claude.ai/artifact/35umaz2Mnr4ar9EvKb
 - Next: robot financing broker (STA-5), using these valuations in deal files
 
 ## Website (live)
-The public site is built from `marketplace/`, `brand/` and the valuation desk by `npm run build` (`tools/build-site.mjs`) into `dist/`:
-`/` marketplace, `/privacy.html`, `/terms.html`, `/desk/` valuation desk. Data, docs, the offer and server code are not published.
+`npm run build` (`tools/build-site.mjs`) copies `site/` into `dist/`, adds the host files (404 page, security headers) and
+fails if any link points to a missing file. Data, docs, the offer, server code and database files are not published.
 
 - **Host now:** GitHub Pages, free. Every push to `main` runs the tests, builds the site and publishes it (`.github/workflows/pages.yml`).
   URL: https://reynolm7-dev.github.io/robot-valuation/

@@ -5,7 +5,7 @@ Buyers and lenders rely on them, and the Health Check refers to them.
 
 ## Folder
 One folder per listing, named by its id: `photos/AS-0007/arm.jpg`. List the files in that listing's `photos` in
-`../listings.js`, in display order. The first one is the card photo.
+`../assets/listings.js`, in display order. The first one is the card photo.
 
 ## Required shots (taken during the Health Check)
 1. **Full arm:** the whole robot, in its normal pose, against a plain background. This is the card photo.

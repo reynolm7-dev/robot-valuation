@@ -12,5 +12,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "2.45.4"
   }
 }

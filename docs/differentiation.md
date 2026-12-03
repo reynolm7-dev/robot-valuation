@@ -91,7 +91,7 @@ Harmonic Range starts from a model number: you have to know you want a "UR10e". 
 3. See the tooling and AI/vision software the job needs, with production-ready options marked separately from experimental ones.
 4. Buy from stock, or request a robot we source.
 
-This turns browsers into buyers who know what they need, and every request tells us what to source. (`marketplace/`)
+This turns browsers into buyers who know what they need, and every request tells us what to source. (`site/shop/`)
 
 ## How to start without getting stuck building a marketplace (first-startup rule)
 

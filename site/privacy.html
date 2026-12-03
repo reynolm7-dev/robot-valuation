@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Assay · Privacy notice</title>
 <meta name="description" content="How Assay uses the details you send through the marketplace and the valuation desk.">
-<link rel="icon" href="../brand/assay-hallmark-brass.svg" type="image/svg+xml">
-<script>try { const t = localStorage.getItem("assay-theme"); if (t === "porcelain" || t === "vault") document.documentElement.dataset.theme = t; } catch (e) {}</script>
-<link rel="stylesheet" href="../brand/assay.css">
-<link rel="stylesheet" href="legal.css">
+<link rel="icon" href="brand/assay-hallmark-brass.svg" type="image/svg+xml">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="brand/assay.css">
+<link rel="stylesheet" href="assets/legal.css">
 </head>
 <body>
 <header class="bar"><div class="wrap">
-  <a class="logo" href="./" aria-label="Assay marketplace">
+  <a class="logo" href="./" aria-label="Assay home">
     <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg>
     <span>Assay</span>
   </a>
-  <nav aria-label="Legal"><a href="./">Marketplace</a><a href="terms.html">Terms</a></nav>
+  <nav aria-label="Legal"><a href="shop/">Shop</a><a href="terms.html">Terms</a></nav>
 </div></header>
 
 <main class="wrap doc">
@@ -26,7 +26,7 @@
 
   <nav class="toc" aria-label="On this page">
     <a href="#who">Who we are</a><a href="#what">What we collect</a><a href="#why">Why we use it</a><a href="#share">Who sees it</a>
-    <a href="#keep">How long we keep it</a><a href="#rights">Your rights</a><a href="#device">Your device</a><a href="#changes">Changes</a>
+    <a href="#security">How we protect it</a><a href="#keep">How long we keep it</a><a href="#rights">Your rights</a><a href="#device">Your device</a><a href="#changes">Changes</a>
   </nav>
 
   <h2 id="who">Who we are</h2>
@@ -34,10 +34,12 @@
   <p>Contact for anything in this notice: <a href="mailto:reynolm7@tcd.ie">reynolm7@tcd.ie</a>.</p>
 
   <h2 id="what">What we collect</h2>
-  <p>Only what you choose to send us. The site has no accounts, no cookies and no advertising trackers.</p>
+  <p>Only what you choose to send us. The site has no advertising trackers and no analytics cookies.</p>
   <table>
     <thead><tr><th>When you…</th><th>We receive</th></tr></thead>
     <tbody>
+      <tr><td>Create an account</td><td>Your name, company, country, email, what you're here to do (buy, sell or value), and a password. The password is hashed by our sign-in provider; we never see or store it.</td></tr>
+      <tr><td>Use your account</td><td>The robots you save and the requests you send, so you can see their status.</td></tr>
       <tr><td>Send an order or robot request</td><td>Your name, company, email, country, any notes you add, the robot and add-ons you chose, and whether you want to pay in full or monthly.</td></tr>
       <tr><td>Use "Can't find it?" or "Tell me when ready"</td><td>The robot you want, your budget, country, timing and email.</td></tr>
       <tr><td>Contact us about selling</td><td>Your email and whatever you write, including details and photos of the robot.</td></tr>
@@ -45,11 +47,12 @@
       <tr><td>Describe a job in the task finder</td><td>Nothing. The description is read in your browser and is not sent to us (see "AI task reader" below).</td></tr>
     </tbody>
   </table>
-  <p>Requests are sent as an email from your own email app. Nothing is stored on our website.</p>
+  <p>When accounts are switched on, requests are saved in our database (see "Who sees it"). Otherwise they are sent as an email from your own email app.</p>
   <p class="note"><b>AI task reader.</b> We can switch on an AI reader that uses Claude, made by Anthropic, to understand the job you describe. It is currently <b>off</b>. If we switch it on, the page will say so next to the "Find robots" button. Your description, and nothing else, will then be sent to our server and to Anthropic to be read. Anthropic processes it for us under its commercial terms. Please don't put personal details in the description.</p>
 
   <h2 id="why">Why we use it</h2>
   <ul>
+    <li><b>To run your account:</b> signing you in, filling in checkout, keeping your saved robots and showing your requests. The legal basis is the contract for the account you asked for.</li>
     <li><b>To answer your request:</b> confirming a robot is available, sending quotes, invoices or a finance application, valuing a robot, or telling you when one is ready. The legal basis is taking steps at your request before a contract.</li>
     <li><b>To keep records of sales:</b> because tax law requires it. The legal basis is a legal obligation.</li>
     <li><b>To learn what buyers need:</b> we count which robots and tasks are asked for, without names or emails, to decide what to source. The legal basis is our legitimate interest in running the business.</li>
@@ -61,12 +64,22 @@
     <li><b>The seller of a robot</b> you ask about, only as far as needed, such as your company name and country to confirm availability.</li>
     <li><b>A partner lender</b>, only if you choose to pay monthly and agree to apply. The lender then becomes responsible for your details under its own privacy notice.</li>
     <li><b>An integrator</b>, only if you tick "Introduce me to an integrator".</li>
-    <li><b>Our service providers:</b> our email provider, our web host, GitHub Pages, run by GitHub (which keeps short-term technical logs, such as IP addresses, to run and protect the site) and, if switched on, Anthropic for the AI reader. They act on our instructions.</li>
+    <li><b>Our service providers:</b> our email provider, our web host, GitHub Pages, run by GitHub (which keeps short-term technical logs, such as IP addresses, to run and protect the site); Supabase, which runs our sign-in and database, hosted in the EU; and, if switched on, Anthropic for the AI reader. They act on our instructions.</li>
   </ul>
   <p>Some providers may process data outside the European Economic Area. Where they do, they use the safeguards the GDPR requires, such as the EU's standard contractual clauses.</p>
 
+  <h2 id="security">How we protect it</h2>
+  <ul>
+    <li>Everything travels over an encrypted connection (HTTPS).</li>
+    <li>Your database records and their backups are encrypted at rest.</li>
+    <li>Passwords are hashed by our sign-in provider and never stored by us.</li>
+    <li>Database rules make sure each account can only see its own details, saved robots and requests. Visitors can send a request but can never read anyone else's.</li>
+    <li>Only the people handling your request at Assay can see it.</li>
+  </ul>
+
   <h2 id="keep">How long we keep it</h2>
   <ul>
+    <li>Your account: until you delete it. You can do this yourself on your account page; it removes your sign-in, details and saved robots straight away.</li>
     <li>Requests that don't lead to a sale: 24 months from our last contact, then deleted.</li>
     <li>Orders and invoices: 6 years, as Irish tax law requires.</li>
     <li>Anonymous counts of searches and requests: kept, because they can't identify you.</li>
@@ -77,15 +90,15 @@
   <p>If you're unhappy with our answer, you can complain to the <a href="https://www.dataprotection.ie" rel="noopener">Data Protection Commission</a> in Ireland, or, in the UK, the <a href="https://ico.org.uk" rel="noopener">Information Commissioner's Office</a>.</p>
 
   <h2 id="device">What we store on your device</h2>
-  <p>Only your choice of light or dark theme, saved in your browser so the site remembers it. It's not a cookie, it isn't sent to us, and you can clear it in your browser settings.</p>
+  <p>Your choice of light or dark theme, saved in your browser so the site remembers it. If you sign in, your browser also keeps a sign-in token so you stay signed in; it's removed when you sign out. Both are strictly necessary for what you asked for, so we don't ask for consent. Neither is used for tracking, and you can clear them in your browser settings.</p>
 
   <h2 id="changes">Changes to this notice</h2>
-  <p>We'll update this page when we add something new, such as anonymous visitor counts or online listing management, and change the date at the top. Significant changes will be shown on the marketplace.</p>
+  <p>We'll update this page when we add something new, such as anonymous visitor counts, and change the date at the top. Significant changes will be shown on the marketplace.</p>
 </main>
 
 <footer class="wrap foot">
   <span>© 2026 Assay · Used industrial robots, tested and valued</span>
-  <span><a href="./">Marketplace</a> · <a href="terms.html">Terms</a> · <a href="../">Valuation desk</a></span>
+  <span><a href="shop/">Shop</a> · <a href="terms.html">Terms</a> · <a href="resources/valuation/">Valuation desk</a></span>
 </footer>
 </body>
 </html>

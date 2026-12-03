@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shop used industrial robots · Assay</title>
+<meta name="description" content="Describe the job and Assay finds the robot that fits. Used industrial robots and cobots, tested, valued and ready to finance across Ireland, the UK and the EU.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'">
+<link rel="icon" href="../brand/assay-hallmark-brass.svg" type="image/svg+xml">
+<script src="../assets/theme.js"></script>
+<link rel="stylesheet" href="../brand/assay.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-page="shop">
+<main class="wrap" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../">Home</a><span aria-hidden="true">/</span><span>Shop</span></nav>
+  <div class="hero">
+    <span class="label">The shop · used industrial robots</span>
+    <h1 class="display-xl">Find the robot for the job.</h1>
+    <p class="lede">Describe the job and get a shortlist of three models, with the tooling and AI add-ons it needs. Then buy one that's tested, valued and ready to finance.</p>
+    <div id="exampleBanner" class="example-banner" hidden><b>Example listings.</b> The robots for sale shown here illustrate the format. They are not for sale.</div>
+
+    <section class="finder" id="finder" aria-labelledby="finderTitle">
+      <h2 id="finderTitle">What should the robot do?</h2>
+      <p>Write it the way you'd explain it to a colleague: what it picks up, how heavy, and whether people work nearby.</p>
+      <label for="task" class="sr">Describe the job</label>
+      <textarea id="task" placeholder="e.g. Pick 4 kg castings from a bin and load them into a CNC lathe, working next to two operators"></textarea>
+      <div class="chips" id="examples">
+        <span class="label">Or try</span>
+        <button class="chip" type="button">Load and unload a CNC lathe, parts up to 6 kg, next to operators</button>
+        <button class="chip" type="button">Palletize 15 kg boxes at the end of a packing line</button>
+        <button class="chip" type="button">Pick mixed parts from a bin and place them on a conveyor</button>
+        <button class="chip" type="button">MIG weld small steel brackets</button>
+        <button class="chip" type="button">Inspect plastic parts for surface defects</button>
+        <button class="chip" type="button">Precise assembly of 0.5 kg electronic parts, inside a guarded cell</button>
+      </div>
+      <div class="go"><button class="big" id="findBtn" type="button">Find robots</button><span class="small" id="findNote">Your description is read by AI (Claude). Matching then uses payload, reach, safety and typical uses. It's a shortlist, not engineering sign-off.</span></div>
+      <details class="tune" id="tune">
+        <summary>Adjust the details <span>· load, reach, safety, budget</span></summary>
+        <div class="fields">
+          <label>Task<select id="fTask"></select></label>
+          <label>Heaviest part (kg)<input id="fPart" type="number" min="0" step="0.1" value="3"></label>
+          <label>Gripper / tool (kg)<input id="fTool" type="number" min="0" step="0.1" placeholder="auto"></label>
+          <label>Reach needed (mm)<input id="fReach" type="number" min="0" step="50" placeholder="auto"></label>
+          <label>People nearby?<select id="fPeople"><option value="unsure">Not sure</option><option value="yes">Yes, no fence</option><option value="no">No, guarded cell</option></select></label>
+          <label>Precision<select id="fPrecision"><option value="standard">Standard</option><option value="high">High (tight tolerances)</option></select></label>
+          <label>Robot budget (€)<input id="fBudget" type="number" min="0" step="500" placeholder="optional"></label>
+          <label>Items<select id="fVaried"><option value="no">Same few parts</option><option value="yes">Many different items</option></select></label>
+        </div>
+      </details>
+      <div id="reader" aria-live="polite"></div>
+      <div class="understood" id="understood" hidden></div>
+      <div class="results" id="results" aria-live="polite"></div>
+      <div class="excluded" id="excluded"></div>
+    </section>
+  </div>
+
+  <section class="block" id="browse" aria-labelledby="browseTitle">
+    <div class="sectionHead"><h2 id="browseTitle">Robots for sale</h2></div>
+    <div class="filters" role="search">
+      <label>Search<input id="q" type="search" placeholder="Make or model"></label>
+      <label>Category<select id="fCat"><option value="">All</option></select></label>
+      <label>Make<select id="fMake"><option value="">All</option></select></label>
+      <label>Country<select id="fCountry"><option value="">All</option></select></label>
+      <label>Sort<select id="sort">
+        <option value="new">Newest first</option><option value="hours">Lowest hours</option><option value="value">Best price vs valuation</option>
+      </select></label>
+      <label class="check"><input id="fPassed" type="checkbox"> Health Check passed only</label>
+    </div>
+    <div class="count" id="count" aria-live="polite"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="block cta">
+    <div class="panel" id="want">
+      <h2>Can't find it?</h2>
+      <p>Tell us what you need. We'll check lender and integrator stock before it's listed.</p>
+      <form class="form" id="wantForm">
+        <label>Make or model<input name="model" placeholder="e.g. UR10e, or any 10 kg cobot" required></label>
+        <label>Budget<input name="budget" placeholder="e.g. €15,000"></label>
+        <label>Country<input name="country" placeholder="e.g. Ireland"></label>
+        <label>Needed by<input name="when" placeholder="e.g. March 2027"></label>
+        <label class="full">Your email<input name="email" type="email" required></label>
+        <p class="full small formnote">We use your email only to answer this request. <a href="../privacy.html">Privacy notice</a>.</p>
+        <div class="full"><button type="submit">Send request</button></div>
+      </form>
+      <div class="msg" id="wantMsg"></div>
+    </div>
+    <div class="panel">
+      <h2>Have robots to sell?</h2>
+      <p>For lenders with repossessed or end-of-lease robots, and integrators with trade-ins. We value, verify, list and handle the sale. You pay a success fee only.</p>
+      <a class="btn" href="../resources/#sell">How selling works</a>
+    </div>
+  </section>
+</main>
+
+<script src="../assets/catalog.js"></script>
+<script src="../assets/listings.js"></script>
+<script src="../assets/config.js"></script>
+<script src="../assets/backend.js"></script>
+<script src="../assets/core.js"></script>
+<script src="../assets/market.js"></script>
+<script src="../assets/shop.js"></script>
+</body>
+</html>

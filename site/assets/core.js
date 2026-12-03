@@ -1,0 +1,87 @@
+/* Assay site shell, shared by every page: site root, small helpers, header with navigation, footer, theme switch,
+   account state and the bottom prompt dock. Load after config.js and backend.js, before the page's own script. */
+(function () {
+  const here = document.currentScript.src;
+  const ROOT = new URL("../", here).href;                       // the site's home, wherever it is hosted
+  const A = window.ASSAY = window.ASSAY || {};
+  A.root = ROOT;
+  A.url = p => new URL(p, ROOT).href;                           // a site path such as "shop/" -> absolute URL
+  A.$ = id => document.getElementById(id);
+  A.esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  A.money = (v, cur) => new Intl.NumberFormat("en-IE", { style: "currency", currency: cur || "EUR", maximumFractionDigits: 0 }).format(v);
+  A.num = v => Number(v).toLocaleString("en-IE");
+  A.reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  A.param = k => new URLSearchParams(location.search).get(k);
+  A.MARK = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg>';
+
+  const page = document.body.dataset.page || "";
+  const NAV = [["shop", "shop/", "Shop"], ["resources", "resources/", "Resources"], ["valuation", "resources/valuation/", "Valuations"], ["sell", "resources/#sell", "Sell with us"]];
+  const e = A.esc;
+
+  /* Header */
+  const head = document.createElement("header");
+  head.className = "bar";
+  head.innerHTML = `<a class="skip" href="#main">Skip to content</a><div class="wrap">
+    <a class="logo" href="${A.url("")}" aria-label="Assay home">${A.MARK}<span>Assay</span></a>
+    <nav class="nav" id="siteNav" aria-label="Main">${NAV.map(([k, p, t]) => `<a href="${A.url(p)}"${k === page ? ' aria-current="page"' : ""}>${e(t)}</a>`).join("")}</nav>
+    <div class="barTools">
+      <button class="themeBtn" id="themeBtn" type="button">Porcelain</button>
+      <a class="acctBtn" id="acctBtn" href="${A.url("login/")}">Sign in</a>
+      <button class="menuBtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="siteNav">Menu</button>
+    </div></div>`;
+  document.body.prepend(head);
+  A.$("menuBtn").addEventListener("click", () => { const o = head.classList.toggle("open"); A.$("menuBtn").setAttribute("aria-expanded", o); A.$("menuBtn").textContent = o ? "Close" : "Menu"; });
+
+  /* Theme switch: Vault (dark) and Porcelain (light), remembered on this device */
+  const btn = A.$("themeBtn"), root = document.documentElement;
+  const label = () => { const light = root.dataset.theme === "porcelain"; btn.textContent = light ? "Vault" : "Porcelain"; btn.setAttribute("aria-label", light ? "Switch to the dark Vault theme" : "Switch to the light Porcelain theme"); };
+  btn.addEventListener("click", () => { root.dataset.theme = root.dataset.theme === "porcelain" ? "vault" : "porcelain"; try { localStorage.setItem("assay-theme", root.dataset.theme); } catch (x) {} label(); });
+  label();
+
+  /* Footer */
+  if (!document.body.hasAttribute("data-nofoot")) {
+    const foot = document.createElement("footer");
+    foot.className = "sitefoot";
+    foot.innerHTML = `<div class="wrap"><div class="cols">
+      <div class="brandcol"><a class="logo" href="${A.url("")}" aria-label="Assay home">${A.MARK}<span>Assay</span></a>
+        <p>Used industrial robots, tested and valued. Ireland, the UK and the EU. No robot is sold before it's assayed.</p></div>
+      <div><h3>Buy</h3><ul><li><a href="${A.url("shop/#finder")}">Find a robot for a job</a></li><li><a href="${A.url("shop/#browse")}">Robots for sale</a></li><li><a href="${A.url("shop/#want")}">Can't find it?</a></li><li><a href="${A.url("account/")}">Your account</a></li></ul></div>
+      <div><h3>Resources</h3><ul><li><a href="${A.url("resources/valuation/")}">Valuation desk</a></li><li><a href="${A.url("resources/capabilities.html")}">Robot capabilities</a></li><li><a href="${A.url("resources/#health")}">Health Checks</a></li><li><a href="${A.url("resources/#compliance")}">EU compliance</a></li><li><a href="${A.url("resources/#finance")}">Finance</a></li></ul></div>
+      <div><h3>Company</h3><ul><li><a href="${A.url("resources/#sell")}">Sell with us</a></li><li><a href="${A.url("resources/#lenders")}">For lenders</a></li><li><a href="${A.url("terms.html")}">Terms</a></li><li><a href="${A.url("privacy.html")}">Privacy</a></li></ul></div>
+    </div>
+    <p class="fine">© ${new Date().getFullYear()} Assay. No payment is taken on this site.
+      <span>The task finder gives a shortlist based on payload, reach, safety and typical uses; confirm the final choice with the manufacturer's datasheet or an integrator, including cycle time and a risk assessment. Valuations are independent, indicative desk valuations, not formal appraisals. Health Checks are remote reviews of seller-supplied video and logs, not physical inspections. Monthly payments are illustrative: finance is provided by partner lenders, subject to status. Compliance packs list the documents supplied with each robot and are not legal advice.</span></p></div>`;
+    document.body.append(foot);
+  }
+
+  /* Account state in the header */
+  A.onUser = [];
+  const B = window.ASSAY_BACKEND;
+  if (B && B.configured) B.user().then(u => {
+    if (u) { const a = A.$("acctBtn"); a.href = A.url("account/"); a.innerHTML = `<span class="dot" aria-hidden="true"></span>Account`; a.setAttribute("aria-label", "Your account (signed in)"); }
+    A.onUser.forEach(f => f(u));
+  });
+  else setTimeout(() => A.onUser.forEach(f => f(null)), 0);
+
+  /* Bottom prompt dock: on pages with data-dock, describe a job from anywhere; it opens the shop's task finder */
+  if (document.body.hasAttribute("data-dock")) {
+    let hidden = false; try { hidden = sessionStorage.getItem("assay-dock") === "hidden"; } catch (x) {}
+    const d = document.createElement("div");
+    d.className = "dock"; d.id = "dock"; d.hidden = hidden;
+    d.innerHTML = `<div class="wrap"><form role="search" aria-label="Find a robot for a job">
+      <span class="dlabel">Describe the job</span>
+      <label for="dockTask" class="sr">Describe the job the robot should do</label>
+      <input id="dockTask" name="task" autocomplete="off" placeholder="e.g. Load 4 kg parts into a CNC lathe, next to operators" maxlength="600">
+      <button type="submit">Find robots</button>
+      <button type="button" class="hide" aria-label="Hide this bar" title="Hide">×</button></form></div>`;
+    document.body.append(d);
+    if (!hidden) document.body.classList.add("has-dock");
+    d.querySelector("form").addEventListener("submit", ev => {
+      ev.preventDefault();
+      const t = A.$("dockTask").value.trim();
+      if (!t) { A.$("dockTask").focus(); A.$("dockTask").placeholder = "Say what it picks up, how heavy, and whether people work nearby"; return; }
+      location.href = A.url("shop/?task=" + encodeURIComponent(t) + "#finder");
+    });
+    d.querySelector(".hide").addEventListener("click", () => { d.hidden = true; document.body.classList.remove("has-dock"); try { sessionStorage.setItem("assay-dock", "hidden"); } catch (x) {} });
+  }
+})();

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign in · Assay</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'">
+<link rel="icon" href="../brand/assay-hallmark-brass.svg" type="image/svg+xml">
+<script src="../assets/theme.js"></script>
+<link rel="stylesheet" href="../brand/assay.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-page="login">
+<main class="wrap" id="main">
+  <div class="authWrap">
+    <div>
+      <span class="label">Your Assay account</span>
+      <h1 class="display-l" style="margin:12px 0 16px">Sign in to buy, save and track robots.</h1>
+      <p class="lede">An account fills in your details at checkout, keeps the robots you've saved, and shows the status of every request.</p>
+      <ul class="list" style="margin-top:24px;max-width:46ch">
+        <li><span class="dot ok" aria-hidden="true">✓</span><span>Save robots and get told when one is ready to buy</span></li>
+        <li><span class="dot ok" aria-hidden="true">✓</span><span>Track orders, quotes and finance applications</span></li>
+        <li><span class="dot ok" aria-hidden="true">✓</span><span>Your password is never stored by us: sign-in is handled by Supabase Auth, passwords are hashed, and everything travels over HTTPS</span></li>
+      </ul>
+    </div>
+    <div class="authCard">
+      <div id="authOff" class="notice" hidden><b>Accounts open soon.</b> You can already buy without one: checkout sends your request by email. <a href="../shop/">Go to the shop</a>.</div>
+      <div id="authOn">
+        <div class="tabs" role="tablist" aria-label="Sign in or create an account">
+          <button type="button" role="tab" id="tabIn" aria-selected="true" aria-controls="inForm">Sign in</button>
+          <button type="button" role="tab" id="tabUp" aria-selected="false" aria-controls="upForm">Create account</button>
+        </div>
+        <form id="inForm" class="stack" novalidate role="tabpanel" aria-labelledby="tabIn">
+          <label>Email<input name="email" type="email" required autocomplete="email" maxlength="254"></label>
+          <label>Password<input name="password" type="password" required autocomplete="current-password" minlength="10" maxlength="128"></label>
+          <button type="submit" class="full">Sign in</button>
+          <div class="or">or</div>
+          <button type="button" class="secondary full" id="magicBtn">Email me a sign-in link</button>
+          <button type="button" class="linkbtn" id="forgotBtn" style="justify-self:start">Forgot your password?</button>
+        </form>
+        <form id="upForm" class="stack" novalidate role="tabpanel" aria-labelledby="tabUp" hidden>
+          <label>Name<input name="full_name" required autocomplete="name" maxlength="120"></label>
+          <label>Company<input name="company" required autocomplete="organization" maxlength="160"></label>
+          <div class="form">
+            <label>Country<input name="country" autocomplete="country-name" maxlength="60"></label>
+            <label>I'm here to<select name="role"><option value="buyer">Buy robots</option><option value="seller">Sell robots</option><option value="lender">Value robots (lender)</option></select></label>
+          </div>
+          <label>Email<input name="email" type="email" required autocomplete="email" maxlength="254"></label>
+          <label>Password<input name="password" type="password" required autocomplete="new-password" minlength="10" maxlength="128" aria-describedby="pwHelp"></label>
+          <p class="small" id="pwHelp" style="margin:-8px 0 0">At least 10 characters. A passphrase of a few words works well.</p>
+          <button type="submit" class="full">Create account</button>
+          <p class="small" style="margin:0">By creating an account you agree to the <a href="../terms.html">terms</a>. We use your details as the <a href="../privacy.html">privacy notice</a> explains.</p>
+        </form>
+        <form id="resetForm" class="stack" novalidate hidden>
+          <p style="margin:0">Choose a new password for your account.</p>
+          <label>New password<input name="password" type="password" required autocomplete="new-password" minlength="10" maxlength="128"></label>
+          <button type="submit" class="full">Save new password</button>
+        </form>
+      </div>
+      <div class="msg" id="authMsg" role="alert" style="margin-top:16px"></div>
+    </div>
+  </div>
+</main>
+<script src="../assets/config.js"></script>
+<script src="../assets/backend.js"></script>
+<script src="../assets/core.js"></script>
+<script src="../assets/login.js"></script>
+</body>
+</html>

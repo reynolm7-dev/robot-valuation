@@ -3,25 +3,27 @@
 Describe a task, get a shortlist of robot models (plus the tooling and AI/vision software the job needs), and buy one:
 from stock if a matching used robot is listed, or as a request we source from lenders, integrators and dealers.
 
-Static pages plus one small server function for the AI task reader (see below). Opened as a plain file, the page
-still works, using keyword rules instead of AI. There's no database and no online payment. Orders and requests arrive by email and are closed by hand.
+Static pages plus one small server function for the AI task reader (see below). Without it, the finder uses keyword
+rules. There's no online payment: orders are saved to the database (when Supabase is set up, see `../supabase/README.md`)
+or arrive by email, and are closed by hand.
 
 ## Brand
-Styled in the **Assay** brand. Shared tokens and components are in `../brand/assay.css`, the logos in `../brand/`, and
-the full brand book in the Assay design system (https://claude.ai/artifact/35umaz2Mnr4ar9EvKbp9Ca). Vault (dark) is the
-default theme; the header button switches to Porcelain (light), and the choice is remembered in the browser.
-Keep the `brand/` folder beside `marketplace/` when hosting.
+Styled in the **Assay** brand: tokens and components in `brand/assay.css`, logos in `brand/`, the brand book in the
+Assay design system (https://claude.ai/artifact/35umaz2Mnr4ar9EvKbp9Ca). Vault (dark) is the default theme; the header
+button switches to Porcelain (light), and the choice is remembered in the browser.
 
 ## Files
-- `index.html`: task finder, listings, detail view and buy flow.
-- `catalog.js`: robot models (payload, reach, cobot or not, typical tasks), task defaults, and AI/vision add-ons.
-- `listings.js`: robots for sale, your contact email, and illustrative finance terms.
+- `shop/index.html` + `assets/shop.js`: task finder and listings. `shop/robot.html` + `assets/robot.js`: robot page.
+- `checkout/` + `assets/checkout.js`: checkout. `login/`, `account/`: accounts.
+- `assets/catalog.js`: robot models (payload, reach, cobot or not, typical tasks), task defaults, and AI/vision add-ons.
+- `assets/listings.js`: robots for sale, your contact email, and illustrative finance terms.
+- `assets/config.js`: the Supabase project URL and public key (empty = accounts off).
+- `img/`: the landing hero (an openly licensed photo, toned bronze; credit in `img/credits.js`) and site screenshots.
 
 ## Set up
-1. Set `contactEmail` in `listings.js`. Buy, request and contact buttons open an email to it. Until it's set, the
-   buy flow shows the order text to copy instead.
+1. `contactEmail` in `assets/listings.js` receives requests by email (also the fallback when the database is down).
 2. Replace the finance assumptions with a partner lender's real terms.
-3. **Delete the five example listings before sharing the page publicly.**
+3. **Delete the five example listings before sharing the site publicly.**
 
 ## How the task finder works
 1. **Reading the description: AI (Claude).** The page sends the description to `/api/parse-task`
@@ -38,7 +40,7 @@ Keep the `brand/` folder beside `marketplace/` when hosting.
 3. It's a shortlist, not engineering sign-off: cycle time, layout and the safety risk assessment still need an integrator.
 
 ## AI task reader: run and deploy
-- **Off by default** (`aiEndpoint: ""` in `listings.js`), because the Anthropic API is paid. With it off, the page reads
+- **Off by default** (`aiEndpoint: ""` in `assets/listings.js`), because the Anthropic API is paid. With it off, the page reads
   descriptions with free keyword rules and labels them that way. To switch it on, set `aiEndpoint: "/api/parse-task"` and
   add the key below.
 - **API key:** the server reads `ANTHROPIC_API_KEY` from its environment. It's never sent to the browser.
@@ -48,7 +50,7 @@ Keep the `brand/` folder beside `marketplace/` when hosting.
   npm install
   ANTHROPIC_API_KEY=your-key npm run dev
   ```
-  Then open http://localhost:3000/marketplace/
+  Then open http://localhost:3000/shop/
 - **Deploy on Vercel:** import the GitHub repo, add `ANTHROPIC_API_KEY` under Project Settings, then Environment Variables,
   and deploy. `api/parse-task.mjs` becomes the `/api/parse-task` function, and the site is served as static files.
 - **Tests:** `npm test` runs the reader's tests with a stand-in for Claude. No key or cost.
@@ -59,7 +61,7 @@ Keep the `brand/` folder beside `marketplace/` when hosting.
   fallback model (`fallbacks: "default"`). If that also declines, the page uses the keyword rules.
 
 ## Add a model
-Add an entry to `ROBOT_CATALOG` in `catalog.js`. Set `specSource` honestly:
+Add an entry to `ROBOT_CATALOG` in `assets/catalog.js`. Set `specSource` honestly:
 `datasheet` (checked against the manufacturer's figures), `model-name` (payload and reach are in the designation), or
 `to-confirm`. Only fill `usedPrice` from actual sale data in `../data/`.
 
@@ -68,4 +70,4 @@ Add real photos of that robot in `photos/<listing id>/` and list them in its `ph
 Required shots and format: `photos/README.md`. Without photos, the card shows a branded "Photos after Health Check" /
 "Photos on request" panel. Never use stock images or manufacturer renders.
 
-Copy an entry in `listings.js` and set `catalogId` to the matching catalogue `id`, so the task finder shows it as in stock.
+Copy an entry in `assets/listings.js` and set `catalogId` to the matching catalogue `id`, so the task finder shows it as in stock.

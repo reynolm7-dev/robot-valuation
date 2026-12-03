@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Resources · Assay</title>
+<meta name="description" content="Valuations, robot capabilities, Health Checks, EU compliance, finance and selling with Assay.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'">
+<link rel="icon" href="../brand/assay-hallmark-brass.svg" type="image/svg+xml">
+<script src="../assets/theme.js"></script>
+<link rel="stylesheet" href="../brand/assay.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-page="resources">
+<main class="wrap" id="main">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../">Home</a><span aria-hidden="true">/</span><span>Resources</span></nav>
+  <div class="pageHead">
+    <span class="label">Resources</span>
+    <h1>Know what a robot is worth, and what it can do.</h1>
+    <p class="lede">The tools and guides behind every Assay listing: how we value robots, what each model can handle, what a Health Check covers, and how finance and selling work.</p>
+  </div>
+  <div class="tiles">
+    <a class="tile" href="valuation/"><span class="numeral">I</span><b>Valuation desk</b><span>Indicative valuations from actual sale prices, as a printable report for lenders and sellers.</span><span class="go2">Open the desk →</span></a>
+    <a class="tile" href="capabilities.html"><span class="numeral">II</span><b>Robot capabilities</b><span>Payload, reach, type and typical jobs for every model in our catalogue, with tooling and AI add-ons by task.</span><span class="go2">Compare models →</span></a>
+    <a class="tile" href="#health"><span class="numeral">III</span><b>Health Checks</b><span>What we review before a robot is listed, and what it can't tell you.</span><span class="go2">Read more →</span></a>
+    <a class="tile" href="#compliance"><span class="numeral">IV</span><b>EU compliance</b><span>The documents that travel with a robot, and the Machinery Regulation from 20 January 2027.</span><span class="go2">Read more →</span></a>
+    <a class="tile" href="#finance"><span class="numeral">V</span><b>Finance</b><span>Pay monthly through a partner lender. Try the illustrative calculator.</span><span class="go2">Calculate →</span></a>
+    <a class="tile" href="#sell"><span class="numeral">VI</span><b>Sell with us</b><span>For lenders, integrators and factories with robots to sell. Success fee only.</span><span class="go2">Start selling →</span></a>
+  </div>
+
+  <section class="rsec" id="valuations" style="margin-top:48px">
+    <span class="numeral">I</span><h2>How we value robots</h2>
+    <div class="cols2">
+      <div><p>Every Assay price is shown against an independent valuation range. We build it from actual sale prices of the same or comparable models (auction results and dealer sales), not asking prices. We then adjust for age, hours, condition and what comes with the robot.</p>
+        <p>Each report states its confidence and any placeholder assumptions. Valuations are indicative desk valuations, not formal appraisals (<a href="../terms.html#valuations">terms</a>).</p></div>
+      <div class="notice"><b>For lenders:</b> a quick value range the same day, or a full report with the value now and over the term within 2 days. <a href="#lenders">See the lender service</a>.<div class="actions" style="margin-top:12px"><a class="btn" href="valuation/">Open the valuation desk</a></div></div>
+    </div>
+  </section>
+
+  <section class="rsec" id="health">
+    <span class="numeral">III</span><h2>What a Health Check covers</h2>
+    <div class="cols2">
+      <div><p>A Health Check is a remote review, done before a robot is listed. The seller sends:</p>
+        <ul class="list"><li><span class="dot ok">✓</span><span>A run-test video of every axis through its full range</span></li><li><span class="dot ok">✓</span><span>The controller's error and alarm logs</span></li><li><span class="dot ok">✓</span><span>A photo of the data plate (model, serial, year)</span></li><li><span class="dot ok">✓</span><span>The hours reading from the controller</span></li></ul></div>
+      <div><p>We review them and note anything unusual on the listing, such as a recurring alarm or a noisy axis. A listing shows <b>Health Check passed</b> or <b>Health Check: see notes</b>, with each item.</p>
+        <p class="small">It is not a physical inspection, and it can't find every fault. An on-site inspection can be arranged with an integrator before you buy.</p></div>
+    </div>
+  </section>
+
+  <section class="rsec" id="compliance">
+    <span class="numeral">IV</span><h2>EU compliance packs</h2>
+    <div class="cols2">
+      <div><p>A robot arm is "partly completed machinery". It comes with a declaration of incorporation, assembly instructions and manuals. The integrator who builds it into a cell does the risk assessment and CE-marks the complete machine.</p>
+        <p>Each listing shows which documents come with the robot (for example <b>EU pack 4/5</b>) and names anything missing.</p></div>
+      <div class="notice"><b>From 20 January 2027</b> the EU Machinery Regulation (EU) 2023/1230 replaces the Machinery Directive. If you're planning a cell for 2027, tell your integrator, and ask us which documents a robot has. Compliance packs are not legal advice.</div>
+    </div>
+  </section>
+
+  <section class="rsec" id="finance">
+    <span class="numeral">V</span><h2>Pay monthly</h2>
+    <p>Spread the cost through a partner lender, subject to approval. The lender sets the actual terms. This calculator is illustrative.</p>
+    <form class="calc" id="calc" aria-label="Monthly payment calculator">
+      <label>Robot price (€)<input id="cPrice" type="number" min="1000" step="500" value="15000"></label>
+      <label>Deposit (%)<input id="cDep" type="number" min="0" max="50" step="5" value="10"></label>
+      <label>Term<select id="cTerm"><option value="24">24 months</option><option value="36" selected>36 months</option><option value="48">48 months</option><option value="60">60 months</option></select></label>
+    </form>
+    <div class="calcOut" id="cOut" aria-live="polite"></div>
+    <p class="small" id="cNote"></p>
+  </section>
+
+  <section class="rsec" id="sell">
+    <span class="numeral">VI</span><h2>Sell with us</h2>
+    <div class="cols2">
+      <div><p>For lenders with repossessed or end-of-lease robots, integrators with trade-ins, and factories upgrading. We value, verify, list and handle the sale. You pay a success fee only when it sells.</p>
+        <ol class="steps"><li><span>01</span><span>Send the make, model, year and photos.</span></li><li><span>02</span><span>We run a remote Health Check and value the robot.</span></li><li><span>03</span><span>It's listed with finance options. You pay only when it sells.</span></li></ol></div>
+      <div class="panel">
+        <form class="form" id="sellForm" novalidate>
+          <label>Make and model<input name="model" required maxlength="120" placeholder="e.g. FANUC M-20iA"></label>
+          <label>Year<input name="year" maxlength="10" placeholder="e.g. 2019"></label>
+          <label>How many?<input name="qty" maxlength="10" placeholder="e.g. 3"></label>
+          <label>Country<input name="country" maxlength="60" autocomplete="country-name"></label>
+          <label class="full">Your email<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+          <label class="full">Anything else?<textarea name="notes" rows="3" maxlength="1500" placeholder="e.g. hours, condition, whether it's still installed"></textarea></label>
+          <p class="full small formnote">We'll reply within 1 working day and ask for photos. <a href="../privacy.html">Privacy notice</a>.</p>
+          <div class="full"><button type="submit">Send</button></div>
+        </form>
+        <div class="msg" id="sellMsg" role="status"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="rsec" id="lenders">
+    <span class="numeral">VII</span><h2>For lenders</h2>
+    <div class="cols2">
+      <div><p>Approving a robot deal, or taking one back? We give you a value you can lend against, and a route back to market.</p>
+        <ul class="list"><li><span class="dot ok">✓</span><span><b>Quick check:</b> a value range for a make, model and year, the same day</span></li><li><span class="dot ok">✓</span><span><b>Valuation report:</b> value now and over the term, with comparables, in 2 days</span></li><li><span class="dot ok">✓</span><span><b>Remarketing:</b> if a robot comes back, we Health Check, list and resell it</span></li></ul></div>
+      <div class="notice">Lender accounts can request valuations and see their reports. <a href="../login/?mode=signup">Create an account</a> and choose "Value robots (lender)", or email <a id="lenderMail" href="#">us</a>.</div>
+    </div>
+  </section>
+</main>
+<script src="../assets/listings.js"></script>
+<script src="../assets/config.js"></script>
+<script src="../assets/backend.js"></script>
+<script src="../assets/core.js"></script>
+<script src="../assets/resources.js"></script>
+</body>
+</html>

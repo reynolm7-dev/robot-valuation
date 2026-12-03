@@ -1,5 +1,5 @@
 // Reads a free-text task description with Claude and returns the fields the marketplace's
-// task finder needs. Matching itself stays rule-based in marketplace/index.html.
+// task finder needs. Matching itself stays rule-based in site/assets/shop.js.
 import Anthropic from "@anthropic-ai/sdk";
 
 export const MODEL = "claude-opus-5-5";
