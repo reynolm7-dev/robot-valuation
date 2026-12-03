@@ -19,7 +19,7 @@ function renderListings(){
   const by = (a, b) => s === "hours" ? (a.hours ?? Infinity) - (b.hours ?? Infinity) : s === "value" ? M.vsValuation(a).d - M.vsValuation(b).d : b.year - a.year;
   rows.sort((a, b) => (isReady(b) - isReady(a)) || by(a, b));
   const ready = rows.filter(isReady).length, soon = rows.length - ready;
-  $("count").textContent = `${ready} robot${ready === 1 ? "" : "s"} for sale${soon ? ` · ${soon} coming soon` : ""}`;
+  $("count").innerHTML = `<span><b>${ready}</b>ready to buy</span>${soon ? `<span><b>${soon}</b>being assayed</span>` : ""}`;
   $("grid").innerHTML = rows.length ? rows.map(M.card).join("") : emptyState({ label: "No robots match", text: "Nothing for sale matches these filters.",
     acts: [["clear", "Clear filters"], ["finder", "Use the task finder"], ["want", "Tell us what you need"]] });
 }
@@ -115,12 +115,17 @@ function specLabel(m){
 }
 
 let LAST = null;
+function openFinder(){ $("finderOut").hidden = false; }
 function runFinder(){
-  const tune = document.getElementById("tune"); if (tune) tune.open = true;
+  openFinder();
   const inp = readInputs(), res = match(inp), addons = addonsFor(inp);
   LAST = { inp, res, addons };
   $("understood").hidden = false;
-  $("understood").innerHTML = `Matching for: <b>${esc(inp.T.label)}</b> · load <b>${inp.reqPayload.toFixed(1)} kg</b> (part ${inp.part} kg + tool ${inp.tool} kg${inp.toolAuto ? ", typical" : ""}) · reach <b>${num(inp.reqReach)} mm</b> · ${inp.people === "yes" ? "<b>next to people</b>" : inp.people === "no" ? "<b>guarded cell</b>" : "safety: not sure"}${inp.precision === "high" ? " · <b>high precision</b>" : ""}${inp.budget ? " · budget <b>" + money(inp.budget) + "</b>" : ""}`;
+  const facts = [["Task", esc(inp.T.label)], ["Load", `${inp.reqPayload.toFixed(1)} kg`, `part ${inp.part} + tool ${inp.tool}${inp.toolAuto ? ", typical" : ""}`], ["Reach", `${num(inp.reqReach)} mm`],
+    ["Safety", inp.people === "yes" ? "Next to people" : inp.people === "no" ? "Guarded cell" : "Not sure"]];
+  if (inp.precision === "high") facts.push(["Precision", "High"]);
+  if (inp.budget) facts.push(["Budget", money(inp.budget)]);
+  $("understood").innerHTML = facts.map(([k, v, n]) => `<div><span>${k}</span><b>${v}</b>${n ? `<small>${esc(n)}</small>` : ""}</div>`).join("");
   const load = inp.reqPayload.toFixed(1) + " kg";
   if (!res.top.length){
     $("results").innerHTML = res.excluded.peopleFit
@@ -134,13 +139,13 @@ function runFinder(){
       return `<article class="match ${i === 0 ? "best" : ""}">
         <div class="rank">${i === 0 ? "Best match" : "Option " + (i + 1)}</div>
         ${M.modelImage(m)}
-        <div><h3>${esc(m.make)} ${esc(m.model)}</h3><div class="specs">${m.cobot ? "Cobot" : "Industrial robot"} · ${m.payloadKg} kg · ${num(m.reachMm)} mm</div></div>
+        <div><h3>${esc(m.make)} ${esc(m.model)}</h3><div class="specs"><span>${m.cobot ? "Cobot" : "Industrial robot"}</span><span>${m.payloadKg} kg</span><span>${num(m.reachMm)} mm</span></div></div>
         <div class="meter" title="Share of payload used"><span style="width:${Math.min(100, Math.round(r.u * 100))}%"></span></div>
         <ul class="why">${r.why.map(w => `<li>${esc(w)}</li>`).join("")}${r.neg.map(w => `<li class="neg">${esc(w)}</li>`).join("")}</ul>
         <div class="badges">${specLabel(m)}</div>
         ${m.note ? `<div class="small">${esc(m.note)}</div>` : ""}
         <div class="box"><b>Tooling</b>${esc(inp.T.tool)}</div>
-        ${addons.map(a => `<div class="box"><b>AI / vision · ${esc(a.maturity)}</b>${esc(a.name)}. ${esc(a.what)}<br><span class="small">Examples: ${a.examples.map(esc).join(", ")}</span></div>`).join("")}
+        ${addons.map(a => `<div class="box"><b>AI and vision, ${esc(a.maturity)}</b>${esc(a.name)}. ${esc(a.what)}<br><span class="small">Examples: ${a.examples.map(esc).join(", ")}</span></div>`).join("")}
         ${best ? `<div class="stock">In stock: ${r.stock.length} used from ${money(best.price, best.currency)}${best.example ? " (example)" : ""}</div>`
                : soon ? `<div class="nostock">Coming soon: ${r.soon.length} being assayed now${soon.example ? " (example)" : ""}. Buying opens after its Health Check.</div>`
                : `<div class="nostock">Not in stock. ${m.usedPrice ? "Recent used sales: " + esc(m.usedPrice.text) + "." : "Price on request."} We can source one.</div>`}
@@ -178,10 +183,11 @@ document.addEventListener("click", e => {
 });
 function goTo(el, focusEl){ el.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" }); (focusEl || el).focus({ preventScroll: true }); }
 function doAct(act){
-  if (act === "clear") { ["q", "fCat", "fMake", "fCountry"].forEach(id => $(id).value = ""); $("fPassed").checked = false; renderListings(); goTo($("browse"), $("q")); }
+  if (act === "clear") { ["q", "fCat", "fMake", "fCountry"].forEach(id => $(id).value = ""); $("fPassed").checked = false; renderListings(); $("filterBox").open = true; goTo($("browse"), $("q")); }
   else if (act === "finder") goTo($("finder"), $("task"));
   else if (act === "examples") goTo($("examples"), $("examples").querySelector(".chip"));
-  else if (act === "tune") { $("tune").open = true; goTo($("tune"), $("fTask")); }
+  else if (act === "tune") { openFinder(); $("tune").open = true; goTo($("tune"), $("fTask")); }
+  else if (act === "closeFinder") { $("finderOut").hidden = true; goTo($("finder"), $("task")); }
   else if (act === "guarded") { $("fPeople").value = "no"; runFinder(); showReader(`<div class="src">Guarded options</div>Showing robots for a guarded cell. Industrial arms need fencing or a safety scanner; an integrator designs this with the risk assessment.`, "rules"); goTo($("results")); }
   else if (act === "want") { $("wantMsg").textContent = ""; goTo($("wantForm"), $("wantForm").elements.model); }
 }
@@ -206,7 +212,7 @@ async function readWithAI(text){
   } catch (e) { return { error: e.name === "AbortError" ? "timed out" : "not reachable" }; }
   finally { clearTimeout(timer); }
 }
-function showReader(html, cls = ""){ $("reader").innerHTML = html ? `<div class="reader ${cls}">${html}</div>` : ""; }
+function showReader(html, cls = ""){ if (html) openFinder(); $("reader").innerHTML = html ? `<div class="reader ${cls}">${html}</div>` : ""; }
 function clearResults(){ $("results").innerHTML = ""; $("understood").hidden = true; $("excluded").textContent = ""; }
 /* Shown when neither the AI nor the rules can tell what the robot should do */
 function notUnderstood(text){
@@ -225,7 +231,7 @@ async function readAndFind(text){
     const p = parseTask(text);
     if (!p.task) { notUnderstood(); return; }
     applyParsed(p);
-    showReader(`<div class="src">Read by rules</div>We picked out: <b>${p.found.map(esc).join(" · ")}</b>. Check the details and correct anything that was missed before trusting the shortlist.<div class="acts"><button type="button" class="linkbtn" data-act="tune">Adjust details</button></div>`, "rules");
+    showReader(`<div class="src">Read by rules</div>We picked out: <b>${p.found.map(esc).join(", ")}</b>. Check the details and correct anything that was missed before trusting the shortlist.<div class="acts"><button type="button" class="linkbtn" data-act="tune">Adjust details</button></div>`, "rules");
     runFinder(); return;
   }
   const ai = location.protocol === "file:" ? { error: "the page is opened as a file" } : await readWithAI(text);
@@ -242,14 +248,14 @@ async function readAndFind(text){
     const p = parseTask(text);
     if (!p.task) { notUnderstood(); return; }
     applyParsed(p);
-    showReader(`<div class="src">Reader offline</div>The AI reader is unavailable (${esc(ai.error)}), so we used the rules and picked out: <b>${p.found.map(esc).join(" · ")}</b>. Results may miss details such as cycle time.<div class="acts"><button type="button" class="linkbtn" data-act="tune">Adjust details</button></div>`, "warn");
+    showReader(`<div class="src">Reader offline</div>The AI reader is unavailable (${esc(ai.error)}), so we used the rules and picked out: <b>${p.found.map(esc).join(", ")}</b>. Results may miss details such as cycle time.<div class="acts"><button type="button" class="linkbtn" data-act="tune">Adjust details</button></div>`, "warn");
   }
   runFinder();
 }
 $("findBtn").addEventListener("click", () => readAndFind($("task").value.trim()));
-["fTask", "fPart", "fTool", "fReach", "fPeople", "fPrecision", "fBudget", "fVaried"].forEach(id => $(id).addEventListener("change", () => runFinder()));
-
-$("findBtn").addEventListener("click", () => readAndFind($("task").value.trim()));
+/* The job box grows with what's typed; Enter runs the finder, Shift+Enter adds a line */
+$("task").addEventListener("input", e => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + 2 + "px"; });
+$("task").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); readAndFind($("task").value.trim()); } });
 ["fTask", "fPart", "fTool", "fReach", "fPeople", "fPrecision", "fBudget", "fVaried"].forEach(id => $(id).addEventListener("change", () => runFinder()));
 
 /* "Can't find it?" and "Tell me when ready": saved to our database when accounts are on, otherwise sent by email */
@@ -278,9 +284,10 @@ fillSelect("fCat", "category"); fillSelect("fMake", "make"); fillSelect("fCountr
 $("exampleBanner").hidden = !ALL.some(l => l.example);
 if (A.param("q")) $("q").value = A.param("q").slice(0, 80);
 renderListings();
+if (matchMedia("(max-width: 900px)").matches) $("filterBox").open = false;   // phones: filters fold away above the robots
 if (!CFG.aiEndpoint) $("findNote").textContent = "Your description is read with keyword rules: check the fields before searching. Matching uses payload, reach, safety and typical uses. It's a shortlist, not engineering sign-off.";
 /* Arriving from the prompt dock (?task=...) or a "Tell me when ready" link (?notify=ID) */
 const task = (A.param("task") || "").slice(0, 600).trim();
-if (task) { $("task").value = task; await readAndFind(task); $("finder").scrollIntoView({ block: "start" }); }
+if (task) { $("task").value = task; await readAndFind(task); $("finderOut").scrollIntoView({ block: "start" }); }
 const nid = A.param("notify"); if (nid) { notifyMe(nid, false); $("want").scrollIntoView({ block: "start" }); }
 })();

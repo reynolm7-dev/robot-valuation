@@ -102,7 +102,7 @@
   M.card = l => {
     const tag = `<div class="idtag">${l.example ? '<span class="badge ex">Example</span>' : e(l.id)}</div>`;
     const head = `<div class="head"><div><h3><a href="${M.robotUrl(l.id)}" class="cardlink">${e(l.make)} ${e(l.model)}</a></h3>
-          <div class="meta">${l.year} · ${M.hoursText(l)} · ${e(l.category)} · ${e(l.country)}</div></div>${tag}</div>`;
+          <div class="meta"><span>${l.year}</span><span>${M.hoursText(l)}</span><span>${e(l.category)}</span><span>${e(l.country)}</span></div></div>${tag}</div>`;
     if (!M.isReady(l)) return `<article class="card card--soon">
         ${M.media(l)}
         <div><span class="badge b-muted">Coming soon</span></div>
@@ -116,9 +116,9 @@
     return `<article class="card">
         ${M.media(l)}
         ${head}
-        <div><div class="price">${money(l.price, l.currency)}</div><div class="vs"><b>${M.vsValuation(l).text}</b> · ${money(l.valuation.low, l.currency)}–${money(l.valuation.high, l.currency)}</div></div>
+        <div><div class="price">${money(l.price, l.currency)}</div><div class="vs"><b>${M.vsValuation(l).text}</b> (${money(l.valuation.low, l.currency)} to ${money(l.valuation.high, l.currency)})</div></div>
         ${M.hallmark(l)}
-        <div class="fin">From <b>${money(M.monthly(l.price), l.currency)}/mo</b> · ${CFG.finance.termMonths} months, illustrative</div>
+        <div class="fin">From <b>${money(M.monthly(l.price), l.currency)}/mo</b> over ${CFG.finance.termMonths} months, illustrative</div>
         <div class="actions"><a class="btn secondary" href="${M.robotUrl(l.id)}">Details</a><a class="btn" href="${M.buyUrl(l.id)}">Buy</a></div>
       </article>`;
   };

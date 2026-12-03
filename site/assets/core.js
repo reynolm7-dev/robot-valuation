@@ -12,7 +12,8 @@
   A.num = v => Number(v).toLocaleString("en-IE");
   A.reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   A.param = k => new URLSearchParams(location.search).get(k);
-  A.MARK = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg>';
+  A.MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M0 0H64V64H0ZM3.5 3.5V60.5H60.5V3.5Z"/><circle cx="9" cy="9" r="2.4"/><circle cx="9" cy="55" r="2.4"/><circle cx="55" cy="9" r="2.4"/><circle cx="55" cy="55" r="2.4"/><path transform="translate(21.2 10) scale(1.8)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path d="M18 50H46V53H18Z"/></g></svg>';   // the square plate: seals, small sizes
+  A.LOGO = '<svg class="plate" viewBox="0 0 104 36" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M0 0H104V36H0ZM2 2V34H102V2Z"/><circle cx="5.5" cy="5.5" r="1.6"/><circle cx="5.5" cy="30.5" r="1.6"/><circle cx="98.5" cy="5.5" r="1.6"/><circle cx="98.5" cy="30.5" r="1.6"/><path transform="translate(16 8) scale(1)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path transform="translate(31 8) scale(1)" d="M12 0H2.5L0 2.5V10.25L2 12.25H7.5V15.5H0V20H9.5L12 17.5V9.75L10 7.75H4.5V4.5H12Z"/><path transform="translate(46 8) scale(1)" d="M12 0H2.5L0 2.5V10.25L2 12.25H7.5V15.5H0V20H9.5L12 17.5V9.75L10 7.75H4.5V4.5H12Z"/><path transform="translate(61 8) scale(1)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path transform="translate(76 8) scale(1)" d="M0 0H4.5V6.5L6 8L7.5 6.5V0H12V8.5L8.25 12.25V20H3.75V12.25L0 8.5Z"/></g></svg>';   // the riveted name plate: header and footer
 
   const page = document.body.dataset.page || "";
   const NAV = [["shop", "shop/", "Shop"], ["resources", "resources/", "Resources"], ["valuation", "resources/valuation/", "Valuations"], ["sell", "resources/#sell", "Sell with us"]];
@@ -22,7 +23,7 @@
   const head = document.createElement("header");
   head.className = "bar";
   head.innerHTML = `<a class="skip" href="#main">Skip to content</a><div class="wrap">
-    <a class="logo" href="${A.url("")}" aria-label="Assay home">${A.MARK}<span>Assay</span></a>
+    <a class="logo" href="${A.url("")}" aria-label="Assay home">${A.LOGO}</a>
     <nav class="nav" id="siteNav" aria-label="Main">${NAV.map(([k, p, t]) => `<a href="${A.url(p)}"${k === page ? ' aria-current="page"' : ""}>${e(t)}</a>`).join("")}</nav>
     <div class="barTools">
       <button class="themeBtn" id="themeBtn" type="button">Porcelain</button>
@@ -50,7 +51,7 @@
     const foot = document.createElement("footer");
     foot.className = "sitefoot";
     foot.innerHTML = `<div class="wrap"><div class="cols">
-      <div class="brandcol"><a class="logo" href="${A.url("")}" aria-label="Assay home">${A.MARK}<span>Assay</span></a>
+      <div class="brandcol"><a class="logo" href="${A.url("")}" aria-label="Assay home">${A.LOGO}</a>
         <p>Used industrial robots, tested and valued. Ireland, the UK and the EU. No robot is sold before it's assayed.</p></div>
       <div><h3>Buy</h3><ul><li><a href="${A.url("shop/#finder")}">Find a robot for a job</a></li><li><a href="${A.url("shop/#browse")}">Robots for sale</a></li><li><a href="${A.url("shop/#want")}">Can't find it?</a></li><li><a href="${A.url("account/")}">Your account</a></li></ul></div>
       <div><h3>Resources</h3><ul><li><a href="${A.url("resources/valuation/")}">Valuation desk</a></li><li><a href="${A.url("resources/capabilities.html")}">Robot capabilities</a></li><li><a href="${A.url("resources/#health")}">Health Checks</a></li><li><a href="${A.url("resources/#compliance")}">EU compliance</a></li><li><a href="${A.url("resources/#finance")}">Finance</a></li></ul></div>

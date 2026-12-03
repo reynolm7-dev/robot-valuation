@@ -15,8 +15,7 @@ body{margin:0;background:var(--ground);color:var(--ink);font:400 15px/24px var(-
 .bar{border-bottom:1px solid var(--hairline)}
 .bar .in{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:var(--space-6);min-height:64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .logo{display:inline-flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
-.logo svg{width:24px;height:24px;color:var(--ink)}
-.logo span{font:700 22px/1 var(--font-display);letter-spacing:.22em;text-transform:uppercase}
+.logo svg.plate{display:block;width:84px;height:auto;color:var(--ink)}
 .bar .tool{font:600 13px/18px var(--font-sans);color:var(--ink-muted);padding-left:var(--space-6);border-left:1px solid var(--hairline)}
 .bar a.nav{margin-left:auto;color:var(--ink);text-decoration:none;font:600 15px/1 var(--font-display);letter-spacing:.1em;text-transform:uppercase}
 .bar a.nav:hover{text-decoration:underline;text-underline-offset:6px}
@@ -52,8 +51,7 @@ button.secondary:hover{background:transparent;color:var(--ink);border-color:var(
   background:var(--surface);color:var(--ink);border:1px solid var(--hairline);border-radius:var(--radius-md);padding:var(--space-12) 56px;font:400 15px/24px var(--font-sans)}
 @media (max-width:700px){.report{padding:var(--space-6) var(--space-4)}}
 .rep-brand{display:flex;align-items:center;gap:10px;margin-bottom:var(--space-6)}
-.rep-brand svg{width:26px;height:26px;color:var(--brass)}
-.rep-brand span{font:400 24px/1 var(--font-display)}
+.rep-brand svg.plate{display:block;width:84px;height:auto;color:var(--ink)}
 .rep-brand em{margin-left:auto;font:600 13px/18px var(--font-sans);font-style:normal;color:var(--ink-muted)}
 .rep-head{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--space-4);flex-wrap:wrap;border-bottom:1px solid var(--ink);padding-bottom:var(--space-4)}
 .rep-head h2{margin:0 0 var(--space-1);font:600 36px/40px var(--font-display);text-transform:uppercase;letter-spacing:.01em}
@@ -100,7 +98,7 @@ tr.total td{font-weight:600;color:var(--ink);border-top:1px solid var(--ink);bor
 </head>
 <body>
 <header class="bar"><div class="in">
-  <a class="logo" href="../../" aria-label="Assay home"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg><span>Assay</span></a>
+  <a class="logo" href="../../" aria-label="Assay home"><svg class="plate" viewBox="0 0 104 36" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M0 0H104V36H0ZM2 2V34H102V2Z"/><circle cx="5.5" cy="5.5" r="1.6"/><circle cx="5.5" cy="30.5" r="1.6"/><circle cx="98.5" cy="5.5" r="1.6"/><circle cx="98.5" cy="30.5" r="1.6"/><path transform="translate(16 8) scale(1)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path transform="translate(31 8) scale(1)" d="M12 0H2.5L0 2.5V10.25L2 12.25H7.5V15.5H0V20H9.5L12 17.5V9.75L10 7.75H4.5V4.5H12Z"/><path transform="translate(46 8) scale(1)" d="M12 0H2.5L0 2.5V10.25L2 12.25H7.5V15.5H0V20H9.5L12 17.5V9.75L10 7.75H4.5V4.5H12Z"/><path transform="translate(61 8) scale(1)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path transform="translate(76 8) scale(1)" d="M0 0H4.5V6.5L6 8L7.5 6.5V0H12V8.5L8.25 12.25V20H3.75V12.25L0 8.5Z"/></g></svg></a>
   <span class="tool">Valuation desk</span>
   <a class="nav" href="../../shop/">Shop</a> <a class="nav" href="../">Resources</a>
 </div></header>
@@ -302,7 +300,7 @@ function chart(res){
 
 const SVG_CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>';
 const SVG_FLAG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M8 3v6M8 12.5v.5"/></svg>';
-const SVG_MARK = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg>';
+const SVG_MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M0 0H64V64H0ZM3.5 3.5V60.5H60.5V3.5Z"/><circle cx="9" cy="9" r="2.4"/><circle cx="9" cy="55" r="2.4"/><circle cx="55" cy="9" r="2.4"/><circle cx="55" cy="55" r="2.4"/><path transform="translate(21.2 10) scale(1.8)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path d="M18 50H46V53H18Z"/></g></svg>';
 /* The hallmark on the report: what this valuation rests on. */
 function seal(res){
   const item = (ok, text) => `<span class="as-hallmark__item as-hallmark__item--${ok ? "ok" : "flag"}">${ok ? SVG_CHECK : SVG_FLAG}${esc(text)}</span>`;
@@ -323,7 +321,7 @@ function render(){
     : `<tr><td colspan="7" class="small">No comparables entered. The value rests on the depreciation model alone.</td></tr>`;
 
   $("report").innerHTML = `
-    <div class="rep-brand"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg><span>Assay</span><em>Indicative valuation report</em></div>
+    <div class="rep-brand"><svg class="plate" viewBox="0 0 104 36" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M0 0H104V36H0ZM2 2V34H102V2Z"/><circle cx="5.5" cy="5.5" r="1.6"/><circle cx="5.5" cy="30.5" r="1.6"/><circle cx="98.5" cy="5.5" r="1.6"/><circle cx="98.5" cy="30.5" r="1.6"/><path transform="translate(16 8) scale(1)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path transform="translate(31 8) scale(1)" d="M12 0H2.5L0 2.5V10.25L2 12.25H7.5V15.5H0V20H9.5L12 17.5V9.75L10 7.75H4.5V4.5H12Z"/><path transform="translate(46 8) scale(1)" d="M12 0H2.5L0 2.5V10.25L2 12.25H7.5V15.5H0V20H9.5L12 17.5V9.75L10 7.75H4.5V4.5H12Z"/><path transform="translate(61 8) scale(1)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path transform="translate(76 8) scale(1)" d="M0 0H4.5V6.5L6 8L7.5 6.5V0H12V8.5L8.25 12.25V20H3.75V12.25L0 8.5Z"/></g></svg><em>Indicative valuation report</em></div>
     <div class="rep-head">
       <div>
         <h2>${esc(i.make)} ${esc(i.model)}</h2>
