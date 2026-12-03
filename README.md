@@ -31,3 +31,15 @@ is also how it prints. Brand book: https://claude.ai/artifact/35umaz2Mnr4ar9EvKb
 - Calibrate rates from 10+ comparables per category (STA-20)
 - Show a sample report to 3 lenders and get a price (STA-21)
 - Next: robot financing broker (STA-5), using these valuations in deal files
+
+## Website (live)
+The public site is built from `marketplace/`, `brand/` and the valuation desk by `npm run build` (`tools/build-site.mjs`) into `dist/`:
+`/` marketplace, `/privacy.html`, `/terms.html`, `/desk/` valuation desk. Data, docs, the offer and server code are not published.
+
+- **Host now:** GitHub Pages, free. Every push to `main` runs the tests, builds the site and publishes it (`.github/workflows/pages.yml`).
+  URL: https://reynolm7-dev.github.io/robot-valuation/
+- **Before real robots are sold through the site:** move to Cloudflare Pages (free, commercial use allowed), because GitHub Pages
+  is not meant for commercial sites. In Cloudflare: Workers & Pages, Create, Pages, Connect to Git, pick this repo,
+  build command `node tools/build-site.mjs`, output folder `dist`. The `_headers` file adds security headers there.
+  Then update the host named in the privacy notice.
+- The AI task reader stays off on both: static hosting has no server, and no API key is used.
