@@ -33,7 +33,7 @@ Keep the `brand/` folder beside `marketplace/` when hosting.
      the keyword rules and says so.
 2. **Matching: rules, not AI.** The required load is the heaviest part plus a typical tool weight for the task. A model
    must keep 10% spare payload, have enough reach, and be a cobot if people work next to it with no fence. The
-   ranking prefers about 50% payload use, typical use for the task, spare reach, small industrial arms for high
+   ranking treats 30–80% payload use as equally good and then prefers the smaller robot, typical use for the task, spare reach, small industrial arms for high
    precision, robots in stock, and checked specs. Keeping this step rule-based makes every result explainable.
 3. It's a shortlist, not engineering sign-off: cycle time, layout and the safety risk assessment still need an integrator.
 
