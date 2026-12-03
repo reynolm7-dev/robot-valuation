@@ -4,7 +4,7 @@ The website is in `site/`, laid out exactly as it is published:
 
 | Page | File | What it does |
 |---|---|---|
-| Landing | `site/index.html` | Classical hero, robots for sale, how it works, resources, and a bottom "describe the job" prompt |
+| Landing | `site/index.html` | Full-bleed photo hero with measured facts, robots for sale, how it works, resources, and a bottom "describe the job" prompt |
 | Shop | `site/shop/index.html` | Task finder (describe a job, get 3 models) and all robots for sale |
 | Robot page | `site/shop/robot.html?id=…` | Photos, price against valuation, Health Check, compliance pack, Buy and Save |
 | Checkout | `site/checkout/` | Add-ons, pay in full or monthly, details, request sent |
@@ -23,7 +23,7 @@ cobots, AMRs and humanoids.
 
 ## Brand
 Every page uses the Assay brand from `site/brand/assay.css` and the logos in `site/brand/`. We use our own design
-system (not a third-party UI kit), so the site stays consistent with the brand book. The desk is in the dark Vault theme. The report itself is a light Porcelain document, which
+system (not a third-party UI kit), so the site stays consistent with the brand book. The look is industrial: black ground, steel greys, one signal yellow (RAL 1003) for verification and focus, square corners, Barlow Condensed capitals for headlines. The desk is in the dark Vault theme. The report itself is a light Porcelain document, which
 is also how it prints. Brand book: https://claude.ai/artifact/35umaz2Mnr4ar9EvKbp9Ca
 
 ## How to make a report

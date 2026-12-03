@@ -12,7 +12,7 @@
   A.num = v => Number(v).toLocaleString("en-IE");
   A.reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   A.param = k => new URLSearchParams(location.search).get(k);
-  A.MARK = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg>';
+  A.MARK = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg>';
 
   const page = document.body.dataset.page || "";
   const NAV = [["shop", "shop/", "Shop"], ["resources", "resources/", "Resources"], ["valuation", "resources/valuation/", "Valuations"], ["sell", "resources/#sell", "Sell with us"]];
@@ -30,6 +30,13 @@
       <button class="menuBtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="siteNav">Menu</button>
     </div></div>`;
   document.body.prepend(head);
+  /* Landing: the header sits on the hero photo and turns solid once the page scrolls or the menu opens */
+  if (page === "home") {
+    head.classList.add("over");
+    const solid = () => head.classList.toggle("solid", scrollY > 40 || head.classList.contains("open"));
+    addEventListener("scroll", solid, { passive: true }); solid();
+    head.addEventListener("click", () => setTimeout(solid));
+  }
   A.$("menuBtn").addEventListener("click", () => { const o = head.classList.toggle("open"); A.$("menuBtn").setAttribute("aria-expanded", o); A.$("menuBtn").textContent = o ? "Close" : "Menu"; });
 
   /* Theme switch: Vault (dark) and Porcelain (light), remembered on this device */

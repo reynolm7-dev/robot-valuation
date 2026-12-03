@@ -19,11 +19,11 @@ const write = (rel, text) => { mkdirSync(dirname(join(OUT, rel)), { recursive: t
 write(".nojekyll", "");
 // The 404 is served at any depth, so it finds the site's home itself: "/" on a custom domain or Cloudflare,
 // "/<repo>/" on a GitHub Pages project site.
-const MARK = '<svg viewBox="0 0 64 64" width="48" height="48" fill="none" stroke="#c8a25c" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="#c8a25c" stroke="none"/></svg>';
+const MARK = '<svg viewBox="0 0 64 64" width="48" height="48" fill="none" stroke="#f9a800" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="#f9a800" stroke="none"/></svg>';
 write("404.html", `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found · Assay</title><meta name="robots" content="noindex">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0f12;color:#eceae4;font:400 16px/26px "Hanken Grotesk",Arial,sans-serif;text-align:center;padding:16px}
-h1{font:400 40px/46px "Libre Caslon Display",Georgia,serif;margin:16px 0 8px}a{color:#c8a25c}</style></head>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#f0f0ee;font:400 16px/26px "Helvetica Neue",Arial,sans-serif;text-align:center;padding:16px}
+h1{font:700 48px/46px "Arial Narrow","Helvetica Neue",Arial,sans-serif;text-transform:uppercase;margin:16px 0 8px}a{color:#f0f0ee}</style></head>
 <body><main>${MARK}<h1>Page not found</h1>
 <p>That page doesn't exist. <a id="home" href="/">Go to the Assay home page</a> or <a id="shop" href="/shop/">the shop</a>.</p></main>
 <script>if (location.hostname.endsWith("github.io")) { const b = "/" + location.pathname.split("/")[1] + "/"; document.getElementById("home").href = b; document.getElementById("shop").href = b + "shop/"; }</script></body></html>\n`);

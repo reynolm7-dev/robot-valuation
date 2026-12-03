@@ -34,7 +34,7 @@
   <form id="coForm" novalidate>
     ${l && l.example ? `<p class="notice warn" style="margin-top:0"><b>Example listing.</b> This robot illustrates the format and is not for sale. You can still try the checkout.</p>` : ""}
     ${!l ? `<p class="notice" style="margin-top:0">Not in stock. We'll source a ${e(m.make + " " + m.model)} from lenders, integrators and dealers and come back with options and prices.</p>` : ""}
-    <section class="cosec" aria-labelledby="s1"><h2 id="s1"><span class="numeral">I</span>Add to your order</h2>
+    <section class="cosec" aria-labelledby="s1"><h2 id="s1"><span class="step">1</span>Add to your order</h2>
       ${setup && setup.taskLabel ? `<p class="small" style="margin-top:0">For your task: <b>${e(setup.taskLabel)}</b>${setup.load ? ` · ${Number(setup.load).toFixed(1)} kg load` : ""}${setup.reach ? ` · ${num(setup.reach)} mm reach` : ""}</p>` : ""}
       <div class="opts">
         <label class="opt"><input type="checkbox" name="tooling" ${tool ? "checked" : ""}><span>Quote for tooling<span class="note">${e(tool || "Gripper or tool to suit your parts")}</span></span></label>
@@ -42,13 +42,13 @@
         <label class="opt"><input type="checkbox" name="integrator"><span>Introduce me to an integrator for installation<span class="note">Cell design, safety risk assessment and commissioning</span></span></label>
       </div>
     </section>
-    <section class="cosec" aria-labelledby="s2"><h2 id="s2"><span class="numeral">II</span>How would you like to pay?</h2>
+    <section class="cosec" aria-labelledby="s2"><h2 id="s2"><span class="step">2</span>How would you like to pay?</h2>
       <div class="opts">
         <label class="opt"><input type="radio" name="pay" value="full" checked><span>Pay in full<span class="note">Invoice after we confirm availability. Bank transfer.</span></span></label>
         <label class="opt"><input type="radio" name="pay" value="monthly"><span>Pay monthly${l ? `: about ${money(M.monthly(l.price), l.currency)}/month` : ""}<span class="note">Through a partner lender, subject to approval. ${l ? `Illustrative: ${CFG.finance.termMonths} months, ${CFG.finance.depositPercent}% deposit, ${CFG.finance.aprPercent}% APR.` : "We'll send options with the quote."}</span></span></label>
       </div>
     </section>
-    <section class="cosec" aria-labelledby="s3"><h2 id="s3"><span class="numeral">III</span>Your details</h2>
+    <section class="cosec" aria-labelledby="s3"><h2 id="s3"><span class="step">3</span>Your details</h2>
       <p class="small" id="acctNote" style="margin-top:0"></p>
       <div class="form">
         <label>Name<input name="name" required maxlength="120" autocomplete="name"></label>
