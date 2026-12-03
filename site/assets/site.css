@@ -424,7 +424,7 @@ body.has-dock .lhero{min-height:calc(100svh - 76px)}
 
 /* ================= Shop: robots first ================= */
 /* Spec lines as separated fields, not dot-joined strings */
-.meta span + span::before,.match .specs span + span::before{content:"/";margin:0 8px;color:var(--rule-strong)}
+.match .specs span + span::before{content:"/";margin:0 8px;color:var(--rule-strong)}
 /* Card photo runs to the card's edges */
 .card > .media:first-child{max-width:none;margin:calc(-1 * var(--space-6)) calc(-1 * var(--space-6)) 0;border:0;border-bottom:1px solid var(--hairline)}
 .card--soon > .media:first-child{border-bottom-style:dashed}
@@ -485,3 +485,4 @@ body[data-page="shop"] .sitefoot{margin-top:0}
 @media (max-width:700px){.finderBar textarea{height:auto;min-height:76px}.sortBy{flex:1 1 100%}}
 .card .head > div:first-child{min-width:0}
 .meta{display:flex;flex-wrap:wrap}
+.meta{gap:0 14px}
