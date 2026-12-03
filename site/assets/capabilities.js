@@ -9,10 +9,10 @@
     const q = $("cq").value.trim().toLowerCase(), t = $("cTask").value, ty = $("cType").value, kg = +$("cKg").value || 0;
     const rows = CAT.filter(m => (!q || (m.make + " " + m.model).toLowerCase().includes(q)) && (!t || m.tasks.includes(t)) &&
       (!ty || (ty === "cobot") === !!m.cobot) && m.payloadKg >= kg).sort((a, b) => a.payloadKg - b.payloadKg);
-    $("cCount").textContent = `${rows.length} of ${CAT.length} models`;
+    $("cCount").innerHTML = `<span><b>${rows.length}</b>of ${CAT.length} models shown</span>`;
     $("cTable").tBodies[0].innerHTML = rows.map(m => {
       const stock = ALL.filter(l => l.catalogId === m.id && M.isReady(l)).length;
-      return `<tr id="${e(m.id)}"><td>${M.modelImage(m, "mimg--row")}<b>${e(m.make)} ${e(m.model)}</b>${m.note ? `<div class="small">${e(m.note)}</div>` : ""}</td><td>${m.cobot ? "Cobot" : "Industrial"}</td>
+      return `<tr id="${e(m.id)}"><td><div class="capModel">${M.modelImage(m, "mimg--row") || `<span class="mimg--none" aria-hidden="true"></span>`}<div><b>${e(m.make)} ${e(m.model)}</b>${m.note ? `<div class="small">${e(m.note)}</div>` : ""}</div></div></td><td>${m.cobot ? "Cobot" : "Industrial"}</td>
         <td class="mono">${m.payloadKg} kg</td><td class="mono">${num(m.reachMm)} mm</td><td>${m.tasks.map(k => e((TASKS[k] || {}).label || k)).join(", ")}</td>
         <td>${spec(m.specSource)}</td><td class="small">${m.usedPrice ? e(m.usedPrice.text) : "On request"}</td>
         <td>${stock ? `<a href="../shop/?q=${encodeURIComponent(m.model)}#browse">${stock} in stock</a>` : `<a href="../checkout/?model=${encodeURIComponent(m.id)}">Source one</a>`}</td></tr>`;

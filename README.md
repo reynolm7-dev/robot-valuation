@@ -8,7 +8,7 @@ The website is in `site/`, laid out exactly as it is published:
 | Shop | `site/shop/index.html` | Task finder (describe a job, get 3 models) and all robots for sale |
 | Robot page | `site/shop/robot.html?id=…` | Photos, price against valuation, Health Check, compliance pack, Buy and Save |
 | Checkout | `site/checkout/` | Add-ons, pay in full or monthly, details, request sent |
-| Resources | `site/resources/` | Valuation desk (`valuation/`), robot capabilities, Health Checks, EU compliance, finance, selling, lenders |
+| Resources | `site/resources/` | Hub with the tools (valuation desk, robot capabilities, finance calculator) and six guides: `how-we-value.html`, `health-checks.html`, `compliance.html`, `finance.html`, `sell.html`, `lenders.html`. Old links like `resources/#sell` redirect to the new pages |
 | Sign in, account | `site/login/`, `site/account/` | Accounts, saved robots, request status, profile, delete account |
 
 Shared code is in `site/assets/`: `core.js` (header, footer, theme, prompt dock), `market.js` (listing cards and photos),

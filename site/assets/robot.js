@@ -38,11 +38,11 @@
       </section>
       <section class="dsec"><h2>Health Check ${l.healthCheck.date ? "· " + e(l.healthCheck.date) : ""}</h2>
         ${l.healthCheck.items.length ? `<ul class="list">${l.healthCheck.items.map(i => `<li><span class="dot">${icon(i.result)}</span><span>${e(i.name)}${i.note ? `<span class="note">${e(i.note)}</span>` : ""}</span></li>`).join("")}</ul>` : `<p class="small">Health Check not yet completed.</p>`}
-        <p class="small"><a href="../resources/#health">What a Health Check covers</a></p>
+        <p class="small"><a href="../resources/health-checks.html">What a Health Check covers</a></p>
       </section>
       <section class="dsec"><h2>EU compliance pack</h2>
         <ul class="list">${l.compliance.map(c => `<li><span class="dot">${icon(c.status)}</span><span>${e(c.name)} <span class="small">(${e(c.status)})</span>${c.note ? `<span class="note">${e(c.note)}</span>` : ""}</span></li>`).join("")}</ul>
-        <p class="small"><a href="../resources/#compliance">About compliance packs and the 2027 Machinery Regulation</a></p>
+        <p class="small"><a href="../resources/compliance.html">About compliance packs and the 2027 Machinery Regulation</a></p>
       </section>
       <section class="dsec"><h2>Included</h2><p style="margin:0">${l.includes.map(e).join(" · ")}</p>${l.notes ? `<p class="small">${e(l.notes)}</p>` : ""}</section>
     </div>

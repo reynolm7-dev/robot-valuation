@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Robot capabilities · Assay</title>
+<title>Robot capabilities: Assay</title>
 <meta name="description" content="Payload, reach, type and typical jobs for the industrial robots and cobots in the Assay catalogue.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'">
 <link rel="icon" href="../brand/assay-hallmark-brass.svg" type="image/svg+xml">
@@ -12,26 +12,27 @@
 <link rel="stylesheet" href="../assets/site.css">
 </head>
 <body data-page="resources">
-<main class="wrap" id="main">
-  <nav class="crumbs" aria-label="Breadcrumb"><a href="../">Home</a><span aria-hidden="true">/</span><a href="./">Resources</a><span aria-hidden="true">/</span><span>Robot capabilities</span></nav>
-  <div class="pageHead">
-    <span class="label">Resources · II</span>
-    <h1>Robot capabilities</h1>
-    <p class="lede">What each model in our catalogue can carry and reach, whether it can work next to people, and the jobs it's typically used for. The task finder uses the same data.</p>
+<main id="main">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../">Home</a><span aria-hidden="true">/</span><a href="./">Resources</a><span aria-hidden="true">/</span><span>Robot capabilities</span></nav>
+    <header class="shopHead">
+      <h1>Robot capabilities</h1>
+      <div class="shopCount" id="cCount" aria-live="polite"></div>
+    </header>
+    <p class="lede capLede">What each model in our catalogue can carry and reach, whether it can work next to people, and the jobs it's typically used for. The task finder uses the same data.</p>
+    <div class="capBar filters" role="search">
+      <label>Search<input id="cq" type="search" placeholder="Make or model"></label>
+      <label>Job<select id="cTask"><option value="">Any job</option></select></label>
+      <label>Type<select id="cType"><option value="">Cobots and industrial</option><option value="cobot">Cobots only</option><option value="ind">Industrial only</option></select></label>
+      <label>Payload at least (kg)<input id="cKg" type="number" min="0" step="1" placeholder="Any"></label>
+    </div>
+    <div class="tableWrap capTable"><table class="rows" id="cTable"><thead><tr><th>Model</th><th>Type</th><th>Payload</th><th>Reach</th><th>Typical jobs</th><th>Specs</th><th>Used price</th><th></th></tr></thead><tbody></tbody></table></div>
+    <p class="small">Model images are manufacturer images of the model, not of robots for sale: © Universal Robots, FANUC and ABB. Robots for sale are shown with real photos.</p>
+    <section class="capJobs" aria-labelledby="jobsH"><h2 id="jobsH">What each job needs</h2>
+      <div class="tableWrap capTable"><table class="rows" id="tTable"><thead><tr><th>Job</th><th>Typical reach</th><th>Tooling</th><th>Tool weight</th><th>AI or vision add-on</th></tr></thead><tbody></tbody></table></div>
+      <p class="small">Software and AI vendors are named as examples, not endorsements. Always confirm the final choice with the manufacturer's datasheet or an integrator.</p>
+    </section>
   </div>
-  <div class="filters" role="search" style="margin-bottom:24px">
-    <label>Search<input id="cq" type="search" placeholder="Make or model"></label>
-    <label>Job<select id="cTask"><option value="">Any job</option></select></label>
-    <label>Type<select id="cType"><option value="">Cobots and industrial</option><option value="cobot">Cobots only</option><option value="ind">Industrial only</option></select></label>
-    <label>Payload at least (kg)<input id="cKg" type="number" min="0" step="1" placeholder="any"></label>
-  </div>
-  <div class="count" id="cCount" aria-live="polite"></div>
-  <div class="tableWrap"><table class="rows" id="cTable"><thead><tr><th>Model</th><th>Type</th><th>Payload</th><th>Reach</th><th>Typical jobs</th><th>Specs</th><th>Used price</th><th></th></tr></thead><tbody></tbody></table></div>
-  <p class="small">Model images are manufacturer images of the model, not of robots for sale: © Universal Robots, FANUC and ABB. Robots for sale are shown with real photos.</p>
-  <section class="rsec" style="margin-top:48px"><h2>What each job needs</h2>
-    <div class="tableWrap"><table class="rows" id="tTable"><thead><tr><th>Job</th><th>Typical reach</th><th>Tooling</th><th>Tool weight</th><th>AI / vision add-on</th></tr></thead><tbody></tbody></table></div>
-    <p class="small">Software and AI vendors are named as examples, not endorsements. Always confirm the final choice with the manufacturer's datasheet or an integrator.</p>
-  </section>
 </main>
 <script src="../assets/catalog.js"></script>
 <script src="../assets/listings.js"></script>

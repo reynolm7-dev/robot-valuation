@@ -1,6 +1,12 @@
-/* Resources page: the illustrative finance calculator and the "Sell with us" form. */
+/* Resources hub and guides: old-anchor redirects, the finance calculator, the lender email link and the sell form.
+   Each part runs only on the page that has it. */
 (function () {
   const A = window.ASSAY, B = window.ASSAY_BACKEND, $ = A.$;
+  // The guides used to be sections of resources/. Send old links (resources/#sell and so on) to their pages.
+  const MOVED = { valuations: "how-we-value.html", health: "health-checks.html", compliance: "compliance.html",
+    finance: "finance.html", calc: "finance.html#calc", sell: "sell.html", lenders: "lenders.html" };
+  const old = location.hash.slice(1);
+  if (MOVED[old] && /\/resources\/(index\.html)?$/.test(location.pathname)) { location.replace(MOVED[old]); return; }
   const CFG = window.EXCHANGE_CONFIG || { contactEmail: "", finance: { aprPercent: 9.5, termMonths: 36, depositPercent: 10 } };
   const apr = CFG.finance.aprPercent;
   function calc() {
@@ -9,11 +15,11 @@
     $("cOut").textContent = price ? `About ${A.money(pm)}/month for ${n} months` : "Enter a price";
     $("cNote").textContent = price ? `After a ${dep}% deposit of ${A.money(price * dep / 100)}, at an illustrative ${apr}% APR. Total repaid about ${A.money(pm * n + price * dep / 100)}. Partner lenders set the actual terms, subject to status.` : "";
   }
-  $("calc").addEventListener("input", calc); calc();
-  if (CFG.contactEmail) $("lenderMail").href = `mailto:${CFG.contactEmail}?subject=${encodeURIComponent("Lender valuation")}`;
+  if ($("calc")) { $("calc").addEventListener("input", calc); calc(); }
+  if (CFG.contactEmail && $("lenderMail")) $("lenderMail").href = `mailto:${CFG.contactEmail}?subject=${encodeURIComponent("Lender valuation")}`;
 
   const msg = (t, ok = true) => { $("sellMsg").textContent = t; $("sellMsg").classList.toggle("ok", ok); };
-  $("sellForm").addEventListener("submit", async ev => {
+  if ($("sellForm")) $("sellForm").addEventListener("submit", async ev => {
     ev.preventDefault(); const f = ev.target;
     const bad = [...f.querySelectorAll("input[required]")].find(i => !i.checkValidity());
     if (bad) { msg(bad.type === "email" ? "Enter a valid email address." : "Tell us the make and model.", false); bad.focus(); return; }
