@@ -144,6 +144,19 @@ section.block{padding-block:var(--space-12);border-top:1px solid var(--hairline)
 .ex{color:var(--ink-muted);border-style:dashed}
 .ex::before{display:none}
 .empty{padding:var(--space-8);border:1px dashed var(--rule-strong);border-radius:var(--radius-md);text-align:center;color:var(--ink-muted)}
+/* Empty states: never a dead end, each one offers a next step */
+.state{grid-column:1 / -1;display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-3);padding:var(--space-6);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-md)}
+.state p{margin:0;max-width:64ch;font-size:15px;line-height:24px}
+.state .acts{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-1)}
+.state.warn{border-color:var(--flagged)}
+.state .label{margin:0}
+.state.warn .label{color:var(--flagged)}
+.reader .acts{margin-top:var(--space-3)}
+.linkbtn{min-height:0;height:auto;padding:0;background:none;border:0;color:var(--brass);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.linkbtn:hover{color:var(--ink);filter:none}
+/* Coming soon: listed robots that are not yet assayed. No Buy until the Health Check and valuation are done. */
+.card--soon{border-style:dashed}
+.price--soon{color:var(--ink-muted);font-size:24px;line-height:32px}
 
 section.cta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-6)}
 @media (max-width:800px){section.cta{grid-template-columns:1fr}}
@@ -160,6 +173,9 @@ section.cta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(-
 .msg{font-size:14px;color:var(--flagged);margin-top:var(--space-2);min-height:1em}
 
 footer{border-top:1px solid var(--hairline);padding-block:var(--space-8) var(--space-12)}
+footer .footTop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-3) var(--space-6);margin-bottom:var(--space-4);padding-bottom:var(--space-4);border-bottom:1px solid var(--hairline)}
+footer .footTop .logo{margin:0}
+footer .trust{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);font-size:13px;line-height:20px;color:var(--ink-muted)}
 footer .logo{margin-bottom:var(--space-4)}
 footer p{margin:0;max-width:90ch;font-size:13px;line-height:20px;color:var(--ink-muted)}
 
@@ -181,6 +197,11 @@ footer p{margin:0;max-width:90ch;font-size:13px;line-height:20px;color:var(--ink
 .gallery .nav-btn:hover{border-color:var(--ink);filter:none}
 .gallery .prev{left:var(--space-2)} .gallery .next{right:var(--space-2)}
 .gallery .meta-row{display:flex;justify-content:space-between;gap:var(--space-4);font:400 13px/20px var(--font-mono);color:var(--ink-muted)}
+.gallery .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:var(--space-2)}
+.gallery .thumb{display:block;min-height:0;height:auto;aspect-ratio:4/3;padding:0;overflow:hidden;background:var(--surface-sunken);border:1px solid var(--hairline);border-radius:var(--radius-xs);cursor:pointer}
+.gallery .thumb:hover{border-color:var(--rule-strong);filter:none}
+.gallery .thumb[aria-current="true"]{border:2px solid var(--brass)}
+.gallery .thumb img{width:100%;height:100%;object-fit:cover}
 .photo-missing{display:grid;place-items:center;width:100%;height:100%;font:400 13px/20px var(--font-mono);color:var(--ink-muted)}
 
 /* Dialogs */
@@ -329,10 +350,13 @@ pre.summary{white-space:pre-wrap;background:var(--surface-sunken);border:1px sol
   </section>
 
   <footer>
-    <a class="logo" href="#top" aria-label="Assay home">
-      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg>
-      <span>Assay</span>
-    </a>
+    <div class="footTop">
+      <a class="logo" href="#top" aria-label="Assay home">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="10"/><circle cx="22" cy="42" r="7"/><path d="M27 37 44 20"/><circle cx="46.5" cy="17.5" r="4" fill="currentColor" stroke="none"/></svg>
+        <span>Assay</span>
+      </a>
+      <div class="trust"><span>Used industrial robots, tested and valued · Ireland, UK &amp; EU</span><span>No robot is sold before it's assayed</span><span>No payment is taken on this site</span></div>
+    </div>
     <p>The task finder gives a shortlist based on payload, reach, safety and typical uses. Confirm the final choice with the manufacturer's datasheet or an integrator, including cycle time and a risk assessment. Specs marked "to confirm" have not been checked against a datasheet. Valuations are independent, indicative desk valuations, not formal appraisals. Health Checks are remote reviews of seller-supplied video and logs, not physical inspections. Monthly payments are illustrative: finance is provided by partner lenders, subject to status, and they set the actual terms. No payment is taken on this site. AI and vision vendors are named as examples, not endorsements. Compliance packs list the documents supplied with each robot and are not legal or compliance advice.</p>
   </footer>
 </main>
@@ -357,7 +381,12 @@ function monthly(price){
   const f = CFG.finance, P = price * (1 - f.depositPercent / 100), r = f.aprPercent / 100 / 12, n = f.termMonths;
   return r ? P * r / (1 - Math.pow(1 + r, -n)) : P / n;
 }
+/* Assayed = valued, priced and Health Checked. Only assayed robots can be bought; the rest show as "Coming soon". */
+const isReady = l => !!(l.valuation && l.price && l.healthCheck.status !== "pending");
+const hoursText = l => l.hours != null ? num(l.hours) + " h" : "hours to confirm";
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function vsValuation(l){
+  if (!l.valuation || !l.price) return { text: "Valuation pending", d: Infinity };
   const d = (l.price - l.valuation.mid) / l.valuation.mid;
   if (Math.abs(d) < 0.03) return { text: "In line with our valuation", d };
   return d < 0 ? { text: Math.round(-d * 100) + "% below our valuation", d } : { text: Math.round(d * 100) + "% above our valuation", d };
@@ -372,7 +401,7 @@ const SVG_MARK = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" str
 /* The Assay hallmark: what was checked on this listing. No hallmark until the Health Check has happened. */
 function hallmark(l){
   const got = l.compliance.filter(x => x.status === "provided").length, all = l.compliance.length;
-  if (l.healthCheck.status === "pending") return `<div class="badges"><span class="as-status as-status--pending">Health Check pending</span><span class="as-status ${got === all ? "as-status--verified" : "as-status--flagged"}">EU pack ${got}/${all}</span></div>`;
+  if (!isReady(l)) return `<div class="badges">${l.healthCheck.status === "pending" ? `<span class="as-status as-status--pending">Health Check booked</span>` : ""}${l.valuation ? "" : `<span class="as-status as-status--pending">Valuation pending</span>`}<span class="as-status ${got === all ? "as-status--verified" : "as-status--flagged"}">EU pack ${got}/${all}</span></div>`;
   const item = (ok, text) => `<span class="as-hallmark__item as-hallmark__item--${ok ? "ok" : "flag"}">${ok ? SVG_CHECK : SVG_FLAG}${esc(text)}</span>`;
   return `<div class="as-hallmark" role="group" aria-label="Assay hallmark: what was checked"><span class="as-hallmark__mark">${SVG_MARK}Assayed</span><span class="as-hallmark__items">${
     item(true, "Valued")}${item(l.healthCheck.status === "passed", l.healthCheck.status === "passed" ? "Health Check" : "Health Check: see notes")}${item(got === all, `EU pack ${got}/${all}`)}</span></div>`;
@@ -384,18 +413,40 @@ function renderListings(){
   const rows = ALL.filter(l => (!q || (l.make + " " + l.model + " " + l.category).toLowerCase().includes(q)) &&
     (!cat || l.category === cat) && (!mk || l.make === mk) && (!ct || l.country === ct) && (!passed || l.healthCheck.status === "passed"));
   const s = $("sort").value;
-  rows.sort((a, b) => s === "hours" ? a.hours - b.hours : s === "value" ? vsValuation(a).d - vsValuation(b).d : b.year - a.year);
-  $("count").textContent = rows.length + " robot" + (rows.length === 1 ? "" : "s") + " for sale";
-  $("grid").innerHTML = rows.length ? rows.map(l => `<article class="card">
+  const by = (a, b) => s === "hours" ? (a.hours ?? Infinity) - (b.hours ?? Infinity) : s === "value" ? vsValuation(a).d - vsValuation(b).d : b.year - a.year;
+  rows.sort((a, b) => (isReady(b) - isReady(a)) || by(a, b));   // robots you can buy first, then coming soon
+  const ready = rows.filter(isReady).length, soon = rows.length - ready;
+  $("count").textContent = `${ready} robot${ready === 1 ? "" : "s"} for sale${soon ? ` · ${soon} coming soon` : ""}`;
+  $("grid").innerHTML = rows.length ? rows.map(card).join("") : emptyState({ label: "No robots match", text: "Nothing for sale matches these filters.",
+    acts: [["clear", "Clear filters"], ["finder", "Use the task finder"], ["want", "Tell us what you need"]] });
+}
+function card(l){
+  const tag = `<div class="idtag">${l.example ? '<span class="badge ex">Example</span>' : esc(l.id)}</div>`;
+  const head = `<div class="head"><div><h3>${esc(l.make)} ${esc(l.model)}</h3>
+        <div class="meta">${l.year} · ${hoursText(l)} · ${esc(l.category)} · ${esc(l.country)}</div></div>${tag}</div>`;
+  if (!isReady(l)) return `<article class="card card--soon">
       ${media(l)}
-      <div class="head"><div><h3>${esc(l.make)} ${esc(l.model)}</h3>
-        <div class="meta">${l.year} · ${num(l.hours)} h · ${esc(l.category)} · ${esc(l.country)}</div></div>
-        <div class="idtag">${l.example ? '<span class="badge ex">Example</span>' : esc(l.id)}</div></div>
+      <div><span class="badge b-muted">Coming soon</span></div>
+      ${head}
+      <div>${l.price ? `<div class="price">${money(l.price, l.currency)}</div>` : `<div class="price price--soon">Price after valuation</div>`}
+        <div class="vs">${l.valuation ? `Our valuation ${money(l.valuation.low, l.currency)}–${money(l.valuation.high, l.currency)}` : "We value every robot from actual sale prices before it's sold."}</div></div>
+      ${hallmark(l)}
+      <div class="fin">Buying opens once it's assayed.</div>
+      <div class="actions"><button class="secondary" data-open="${esc(l.id)}">Details</button><button class="secondary" data-notify="${esc(l.id)}">Tell me when ready</button></div>
+    </article>`;
+  return `<article class="card">
+      ${media(l)}
+      ${head}
       <div><div class="price">${money(l.price, l.currency)}</div><div class="vs"><b>${vsValuation(l).text}</b> · ${money(l.valuation.low, l.currency)}–${money(l.valuation.high, l.currency)}</div></div>
       ${hallmark(l)}
       <div class="fin">From <b>${money(monthly(l.price), l.currency)}/mo</b> · ${CFG.finance.termMonths} months, illustrative</div>
       <div class="actions"><button class="secondary" data-open="${esc(l.id)}">Details</button><button data-buy-listing="${esc(l.id)}">Buy</button></div>
-    </article>`).join("") : `<div class="empty">No robots match these filters. <a href="#finder">Use the task finder</a> or <a href="#wantForm">tell us what you need</a>.</div>`;
+    </article>`;
+}
+/* acts: [[action, button text], ...]; actions are handled in the click handler (data-act) */
+function emptyState({ label, text, acts = [], warn = false }){
+  return `<div class="state${warn ? " warn" : ""}" role="status"><span class="label">${esc(label)}</span><p>${text}</p>${acts.length ? `<div class="acts">${acts.map(([a, t], i) =>
+    `<button type="button" class="${warn && i === 0 ? "" : "secondary"}" data-act="${a}">${esc(t)}</button>`).join("")}</div>` : ""}</div>`;
 }
 
 /* Photos: only real photos of the actual robot (brand rule). Listings without photos show a branded panel. */
@@ -416,17 +467,22 @@ function gallery(l){
       ${ph.length > 1 ? `<button type="button" class="nav-btn prev" data-gal="-1" aria-label="Previous photo">‹</button><button type="button" class="nav-btn next" data-gal="1" aria-label="Next photo">›</button>` : ""}
     </div>
     <div class="meta-row"><span id="galCap">${esc(ph[0].caption || "")}</span><span id="galCount">1 / ${ph.length}</span></div>
+    ${ph.length > 1 ? `<div class="thumbs">${ph.map((p, i) => `<button type="button" class="thumb" data-thumb="${i}" aria-label="Show photo ${i + 1}${p.caption ? ": " + esc(p.caption) : ""}"${i ? "" : ' aria-current="true"'}><img src="${esc(p.src)}" alt="" loading="lazy" decoding="async"></button>`).join("")}</div>` : ""}
   </div>`;
 }
 function wireGallery(l){
   const tr = document.getElementById("galTrack"); if (!tr) return;
   const ph = photosOf(l);
   const at = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
-  const show = () => { const i = Math.min(ph.length - 1, Math.max(0, at())); $("galCount").textContent = `${i + 1} / ${ph.length}`; $("galCap").textContent = ph[i].caption || ""; };
-  const go = d => tr.scrollTo({ left: (at() + d) * tr.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  const thumbs = [...$("dlgBody").querySelectorAll("[data-thumb]")];
+  const show = () => { const i = Math.min(ph.length - 1, Math.max(0, at())); $("galCount").textContent = `${i + 1} / ${ph.length}`; $("galCap").textContent = ph[i].caption || "";
+    thumbs.forEach((t, j) => j === i ? t.setAttribute("aria-current", "true") : t.removeAttribute("aria-current")); };
+  const to = i => tr.scrollTo({ left: i * tr.clientWidth, behavior: reduceMotion() ? "auto" : "smooth" });
+  const go = d => to(at() + d);
   tr.addEventListener("scroll", () => requestAnimationFrame(show), { passive: true });
   tr.addEventListener("keydown", e => { if (e.key === "ArrowRight") { e.preventDefault(); go(1); } if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); } });
   $("dlgBody").querySelectorAll("[data-gal]").forEach(b => b.addEventListener("click", () => go(+b.dataset.gal)));
+  thumbs.forEach(t => t.addEventListener("click", () => to(+t.dataset.thumb)));
 }
 /* A photo that fails to load is replaced with a plain note, never a broken-image icon. */
 document.addEventListener("error", e => {
@@ -435,41 +491,45 @@ document.addEventListener("error", e => {
 }, true);
 function openListing(id){
   const l = ALL.find(x => x.id === id); if (!l) return;
-  const v = vsValuation(l), f = CFG.finance, m = modelById(l.catalogId);
-  const lo = Math.min(l.valuation.low, l.price) * 0.92, hi = Math.max(l.valuation.high, l.price) * 1.08;
+  const v = vsValuation(l), f = CFG.finance, m = modelById(l.catalogId), ready = isReady(l), V = l.valuation, P = l.price || (V && V.mid);
+  const lo = V ? Math.min(V.low, P) * 0.92 : 0, hi = V ? Math.max(V.high, P) * 1.08 : 1;
   const pos = x => ((x - lo) / (hi - lo) * 100).toFixed(1) + "%";
   const icon = r => r === "pass" || r === "provided" ? `<span class="ok" title="Passed">${SVG_CHECK}</span>` : r === "flag" || r === "requested" ? `<span class="warn" title="Needs attention">${SVG_FLAG}</span>` : `<span class="bad" title="Missing">${SVG_CROSS}</span>`;
   $("dlgBody").innerHTML = `
     <button class="close" aria-label="Close" data-close="dlg">×</button>
-    ${l.example ? '<span class="badge ex">Example listing: not for sale</span>' : `<span class="small">${esc(l.id)}</span>`}
+    ${l.example ? '<span class="badge ex">Example listing: not for sale</span>' : `<span class="small">${esc(l.id)}</span>`}${ready ? "" : ' <span class="badge b-muted">Coming soon</span>'}
     <h2 id="dlgTitle">${esc(l.make)} ${esc(l.model)}</h2>
     <div class="small">${esc(l.category)} · ${esc(l.country)} · Source: ${esc(l.source)}</div>
     <div style="margin-top:16px">${hallmark(l)}</div>
     ${gallery(l)}
     <h4>Overview</h4>
     <div class="kv">
-      <div><div class="k">Price</div><div class="v">${money(l.price, l.currency)}</div></div>
+      <div><div class="k">Price</div><div class="v">${l.price ? money(l.price, l.currency) : "After valuation"}</div></div>
       <div><div class="k">Year</div><div class="v">${l.year}</div></div>
-      <div><div class="k">Hours</div><div class="v">${num(l.hours)}</div></div>
+      <div><div class="k">Hours</div><div class="v">${l.hours != null ? num(l.hours) : "To confirm"}</div></div>
       ${m ? `<div><div class="k">Payload</div><div class="v">${m.payloadKg} kg</div></div><div><div class="k">Reach</div><div class="v">${num(m.reachMm)} mm</div></div><div><div class="k">Type</div><div class="v">${m.cobot ? "Cobot" : "Industrial"}</div></div>` : ""}
     </div>
     ${m && m.specSource !== "datasheet" ? `<p class="small">${m.specSource === "model-name" ? "Payload and reach taken from the model designation." : "Specs to confirm against the manufacturer's datasheet."}</p>` : ""}
     <h4>Price vs our valuation</h4>
-    <div class="range" role="img" aria-label="Valuation range ${money(l.valuation.low, l.currency)} to ${money(l.valuation.high, l.currency)}; price ${money(l.price, l.currency)}">
-      <div class="band" style="left:${pos(l.valuation.low)};width:calc(${pos(l.valuation.high)} - ${pos(l.valuation.low)})"></div>
-      <div class="pin" style="left:${pos(l.price)}" title="Price"></div>
+    ${V ? `<div class="range" role="img" aria-label="Valuation range ${money(V.low, l.currency)} to ${money(V.high, l.currency)}${l.price ? "; price " + money(l.price, l.currency) : ""}">
+      <div class="band" style="left:${pos(V.low)};width:calc(${pos(V.high)} - ${pos(V.low)})"></div>
+      ${l.price ? `<div class="pin" style="left:${pos(l.price)}" title="Price"></div>` : ""}
     </div>
-    <div class="range-labels"><span>Valuation ${money(l.valuation.low, l.currency)}–${money(l.valuation.high, l.currency)} (mid ${money(l.valuation.mid, l.currency)})</span><span>Confidence: ${esc(l.valuation.confidence)}</span></div>
-    <p class="small">${v.text}. The full valuation report, with comparables, is available on request.</p>
+    <div class="range-labels"><span>Valuation ${money(V.low, l.currency)}–${money(V.high, l.currency)} (mid ${money(V.mid, l.currency)})</span><span>Confidence: ${esc(V.confidence)}</span></div>
+    <p class="small">${l.price ? v.text + ". " : ""}The full valuation report, with comparables, is available on request.</p>`
+    : `<p class="small">Not valued yet. We value every robot from actual sale prices of the same model, then show the price against that range.</p>`}
     <h4>Health Check ${l.healthCheck.date ? "· " + esc(l.healthCheck.date) : ""}</h4>
     ${l.healthCheck.items.length ? `<ul class="list">${l.healthCheck.items.map(i => `<li><span class="dot">${icon(i.result)}</span><span>${esc(i.name)}${i.note ? `<span class="note">${esc(i.note)}</span>` : ""}</span></li>`).join("")}</ul>` : `<p class="small">Health Check not yet completed.</p>`}
     <h4>EU compliance pack</h4>
     <ul class="list">${l.compliance.map(c => `<li><span class="dot">${icon(c.status)}</span><span>${esc(c.name)} <span class="small">(${esc(c.status)})</span>${c.note ? `<span class="note">${esc(c.note)}</span>` : ""}</span></li>`).join("")}</ul>
     <h4>Included</h4><p style="margin:0">${l.includes.map(esc).join(" · ")}</p>
     ${l.notes ? `<p class="small">${esc(l.notes)}</p>` : ""}
-    <h4>Pay monthly (illustrative)</h4>
+    ${ready ? `<h4>Pay monthly (illustrative)</h4>
     <div class="fin">About <b>${money(monthly(l.price), l.currency)}/month</b> over ${f.termMonths} months, after a ${f.depositPercent}% deposit of ${money(l.price * f.depositPercent / 100, l.currency)}, at ${f.aprPercent}% APR. Partner lenders set the actual terms, subject to status.</div>
-    <div class="actions" style="margin-top:16px"><button data-buy-listing="${esc(l.id)}">Buy this robot</button><button class="secondary" data-close="dlg">Close</button></div>`;
+    <div class="actions" style="margin-top:16px"><button data-buy-listing="${esc(l.id)}">Buy this robot</button><button class="secondary" data-close="dlg">Close</button></div>`
+    : `<h4>When can I buy it?</h4>
+    <p style="margin:0">Buying opens once the Health Check and valuation are done. We'll email you when it's ready.</p>
+    <div class="actions" style="margin-top:16px"><button data-notify="${esc(l.id)}">Tell me when ready</button><button class="secondary" data-close="dlg">Close</button></div>`}`;
   $("dlg").showModal();
   wireGallery(l);
 }
@@ -519,12 +579,13 @@ function readInputs(){
     people: $("fPeople").value, precision: $("fPrecision").value, budget: +$("fBudget").value || 0, varied: $("fVaried").value === "yes" };
 }
 
-function stockFor(modelId){ return ALL.filter(l => l.catalogId === modelId).sort((a, b) => a.price - b.price); }
+function stockFor(modelId){ return ALL.filter(l => l.catalogId === modelId && isReady(l)).sort((a, b) => a.price - b.price); }
+function soonFor(modelId){ return ALL.filter(l => l.catalogId === modelId && !isReady(l)); }
 
 function match(inp){
-  const scored = [], excluded = { payload: 0, reach: 0, people: 0 };
+  const scored = [], excluded = { payload: 0, reach: 0, people: 0, peopleFit: 0 };   // peopleFit: industrial arms that would fit behind guarding
   for (const m of CATALOG){
-    if (inp.people === "yes" && !m.cobot) { excluded.people++; continue; }
+    if (inp.people === "yes" && !m.cobot) { excluded.people++; if (inp.reqPayload / m.payloadKg <= 0.9 && m.reachMm >= inp.reqReach) excluded.peopleFit++; continue; }
     const u = inp.reqPayload / m.payloadKg;
     if (u > 0.9) { excluded.payload++; continue; }
     if (m.reachMm < inp.reqReach) { excluded.reach++; continue; }
@@ -540,11 +601,11 @@ function match(inp){
     if (m.cobot) { why.push(inp.people === "yes" ? "Cobot: can work next to people, subject to a risk assessment" : "Cobot: easier to set up and redeploy"); if (inp.people === "unsure") s += 4; }
     else { if (inp.people === "no") { s += 6; why.push("Industrial robot: typically faster in a guarded cell"); } else neg.push("Needs guarding or a safety system near people"); }
     if (inp.precision === "high") { if (m.precise) { s += 8; why.push("Small industrial arm: suited to tight tolerances"); } else neg.push("Check repeatability on the datasheet for tight tolerances"); }
-    const stock = stockFor(m.id);
-    if (stock.length) s += 10;
+    const stock = stockFor(m.id), soon = soonFor(m.id);
+    if (stock.length) s += 10; else if (soon.length) s += 4;
     if (inp.budget && stock.length && stock[0].currency === "EUR" && stock[0].price > inp.budget) { s -= 8; neg.push(`In-stock price ${money(stock[0].price)} is above your budget`); }
     if (m.specSource === "to-confirm") s -= 3;
-    scored.push({ m, s, u, why, neg, stock });
+    scored.push({ m, s, u, why, neg, stock, soon });
   }
   scored.sort((a, b) => b.s - a.s);
   return { top: scored.slice(0, 3), total: scored.length, excluded };
@@ -570,11 +631,16 @@ function runFinder(){
   LAST = { inp, res, addons };
   $("understood").hidden = false;
   $("understood").innerHTML = `Matching for: <b>${esc(inp.T.label)}</b> · load <b>${inp.reqPayload.toFixed(1)} kg</b> (part ${inp.part} kg + tool ${inp.tool} kg${inp.toolAuto ? ", typical" : ""}) · reach <b>${num(inp.reqReach)} mm</b> · ${inp.people === "yes" ? "<b>next to people</b>" : inp.people === "no" ? "<b>guarded cell</b>" : "safety: not sure"}${inp.precision === "high" ? " · <b>high precision</b>" : ""}${inp.budget ? " · budget <b>" + money(inp.budget) + "</b>" : ""}`;
+  const load = inp.reqPayload.toFixed(1) + " kg";
   if (!res.top.length){
-    $("results").innerHTML = `<div class="empty" style="grid-column:1/-1">No model in our catalogue fits these needs. Try a smaller part weight or reach, or <a href="#wantForm">ask us directly</a>. We'll check with integrators.</div>`;
+    $("results").innerHTML = res.excluded.peopleFit
+      ? emptyState({ warn: true, label: "Check this", text: `No cobot in our catalogue carries a ${esc(load)} load with spare payload at ${num(inp.reqReach)} mm reach. ${res.excluded.peopleFit} industrial arm${res.excluded.peopleFit === 1 ? "" : "s"} can, working behind guarding or a safety scanner instead of next to people.`,
+          acts: [["guarded", "Show guarded options"], ["tune", "Adjust details"]] })
+      : emptyState({ label: "No model fits", text: `No model in our catalogue fits a ${esc(load)} load with ${num(inp.reqReach)} mm reach. Check the part and tool weight, or ask us: we'll check with integrators and dealers.`,
+          acts: [["tune", "Adjust details"], ["want", "Ask us to source one"]] });
   } else {
     $("results").innerHTML = res.top.map((r, i) => {
-      const m = r.m, best = r.stock[0];
+      const m = r.m, best = r.stock[0], soon = r.soon[0];
       return `<article class="match ${i === 0 ? "best" : ""}">
         <div class="rank">${i === 0 ? "Best match" : "Option " + (i + 1)}</div>
         <div><h3>${esc(m.make)} ${esc(m.model)}</h3><div class="specs">${m.cobot ? "Cobot" : "Industrial robot"} · ${m.payloadKg} kg · ${num(m.reachMm)} mm</div></div>
@@ -585,9 +651,11 @@ function runFinder(){
         <div class="box"><b>Tooling</b>${esc(inp.T.tool)}</div>
         ${addons.map(a => `<div class="box"><b>AI / vision · ${esc(a.maturity)}</b>${esc(a.name)}. ${esc(a.what)}<br><span class="small">Examples: ${a.examples.map(esc).join(", ")}</span></div>`).join("")}
         ${best ? `<div class="stock">In stock: ${r.stock.length} used from ${money(best.price, best.currency)}${best.example ? " (example)" : ""}</div>`
-               : `<div class="nostock">Not in stock. ${m.usedPrice ? "Recent used sales: " + esc(m.usedPrice.text) + "." : "Price on request."}</div>`}
+               : soon ? `<div class="nostock">Coming soon: ${r.soon.length} being assayed now${soon.example ? " (example)" : ""}. Buying opens after its Health Check.</div>`
+               : `<div class="nostock">Not in stock. ${m.usedPrice ? "Recent used sales: " + esc(m.usedPrice.text) + "." : "Price on request."} We can source one.</div>`}
         <div class="actions">${best ? `<button class="secondary" data-open="${esc(best.id)}">View robot</button><button data-buy-setup="${esc(m.id)}">Buy this setup</button>`
-                                     : `<button data-buy-setup="${esc(m.id)}">Request this robot</button>`}</div>
+                             : soon ? `<button class="secondary" data-open="${esc(soon.id)}">View robot</button><button data-notify="${esc(soon.id)}">Tell me when ready</button>`
+                                    : `<button data-buy-setup="${esc(m.id)}">Ask us to source one</button>`}</div>
       </article>`;
     }).join("");
   }
@@ -595,7 +663,8 @@ function runFinder(){
   if (ex.payload) parts.push(`${ex.payload} too weak for the load`);
   if (ex.reach) parts.push(`${ex.reach} with too little reach`);
   if (ex.people) parts.push(`${ex.people} industrial robots, because you'll work next to people`);
-  $("excluded").textContent = `Checked ${CATALOG.length} models: ${res.total} fit${parts.length ? ", ruled out " + parts.join(", ") : ""}.`;
+  $("excluded").innerHTML = esc(`Checked ${CATALOG.length} models: ${res.total} fit${parts.length ? ", ruled out " + parts.join(", ") : ""}.`) +
+    (res.top.length && ex.peopleFit ? ` <button type="button" class="linkbtn" data-act="guarded">Compare guarded options</button>` : "");
 }
 
 /* ---------------- Buy flow ---------------- */
@@ -666,11 +735,33 @@ document.addEventListener("click", async e => {
   const o = t.closest("[data-open]"); if (o) { if ($("buy").open) $("buy").close(); openListing(o.dataset.open); return; }
   const bl = t.closest("[data-buy-listing]"); if (bl) { if ($("dlg").open) $("dlg").close(); openBuy({ listingId: bl.dataset.buyListing }); return; }
   const bs = t.closest("[data-buy-setup]"); if (bs) { openBuy({ modelId: bs.dataset.buySetup }); return; }
+  const nt = t.closest("[data-notify]"); if (nt) { notifyMe(nt.dataset.notify); return; }
+  const a = t.closest("[data-act]"); if (a) { doAct(a.dataset.act); return; }
   const c = t.closest("[data-close]"); if (c) { $(c.dataset.close).close(); return; }
   const cp = t.closest("[data-copy]");
   if (cp) { try { await navigator.clipboard.writeText($("orderPre").textContent); cp.textContent = "Copied"; } catch { cp.textContent = "Select the text above to copy"; } }
 });
 ["dlg", "buy"].forEach(id => $(id).addEventListener("click", e => { if (e.target === $(id)) $(id).close(); }));
+
+/* Next steps offered by empty states and notes */
+function goTo(el, focusEl){ el.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" }); (focusEl || el).focus({ preventScroll: true }); }
+function doAct(act){
+  if (act === "clear") { ["q", "fCat", "fMake", "fCountry"].forEach(id => $(id).value = ""); $("fPassed").checked = false; renderListings(); goTo($("browse"), $("q")); }
+  else if (act === "finder") goTo($("finder"), $("task"));
+  else if (act === "examples") goTo($("examples"), $("examples").querySelector(".chip"));
+  else if (act === "tune") { $("tune").open = true; goTo($("tune"), $("fTask")); }
+  else if (act === "guarded") { $("fPeople").value = "no"; runFinder(); showReader(`<div class="src">Guarded options</div>Showing robots for a guarded cell. Industrial arms need fencing or a safety scanner; an integrator designs this with the risk assessment.`, "rules"); goTo($("results")); }
+  else if (act === "want") { $("wantMsg").textContent = ""; goTo($("wantForm"), $("wantForm").elements.model); }
+}
+/* "Tell me when ready": prefill the request form, so it works before contactEmail is set */
+function notifyMe(id){
+  const l = ALL.find(x => x.id === id); if (!l) return;
+  if ($("dlg").open) $("dlg").close();
+  const f = $("wantForm");
+  f.elements.model.value = `${l.make} ${l.model} (${l.id}): tell me when it's ready to buy`;
+  $("wantMsg").textContent = "";
+  goTo(f, f.elements.email);
+}
 
 document.addEventListener("submit", e => {
   if (e.target.id !== "buyForm") return;
@@ -697,14 +788,25 @@ async function readWithAI(text){
   finally { clearTimeout(timer); }
 }
 function showReader(html, cls = ""){ $("reader").innerHTML = html ? `<div class="reader ${cls}">${html}</div>` : ""; }
+function clearResults(){ $("results").innerHTML = ""; $("understood").hidden = true; $("excluded").textContent = ""; }
+/* Shown when neither the AI nor the rules can tell what the robot should do */
+function notUnderstood(text){
+  showReader(""); clearResults(); LAST = null; lastParsed = "";
+  $("results").innerHTML = emptyState({ label: "Task not understood", text: text ||
+    "We couldn't tell what the robot should do. Say what it picks up, moves, welds or checks, and roughly how heavy it is, or start from an example.",
+    acts: [["examples", "See examples"], ["tune", "Choose the task yourself"]] });
+}
 async function readAndFind(text){
+  if (!text && !LAST) { showReader(`<div class="src">Start here</div>Describe the job first, or pick one of the examples.`, "rules"); $("task").focus(); return; }
   if (!text || text === lastParsed) { runFinder(); return; }
   const btn = $("findBtn"); btn.disabled = true; btn.textContent = "Reading your task…";
   showReader(`<div class="src">AI reader</div>Reading your description…`);
   if (!CFG.aiEndpoint) {   // AI reader switched off: read with keyword rules, no network call
     btn.disabled = false; btn.textContent = "Find robots"; lastParsed = text;
-    applyParsed(parseTask(text));
-    showReader(`<div class="src">Read with keyword rules</div>Check the fields below and correct anything that was missed before trusting the shortlist.`, "rules");
+    const p = parseTask(text);
+    if (!p.task) { notUnderstood(); return; }
+    applyParsed(p);
+    showReader(`<div class="src">Read by rules</div>We picked out: <b>${p.found.map(esc).join(" · ")}</b>. Check the details and correct anything that was missed before trusting the shortlist.<div class="acts"><button type="button" class="linkbtn" data-act="tune">Adjust details</button></div>`, "rules");
     runFinder(); return;
   }
   const ai = location.protocol === "file:" ? { error: "the page is opened as a file" } : await readWithAI(text);
@@ -712,19 +814,21 @@ async function readAndFind(text){
   lastParsed = text;
   if (ai.data) {
     const d = ai.data;
-    if (!d.isRobotTask) { showReader(`<div class="src">AI reader</div>That doesn't look like a job for a robot arm. Try describing what the robot should pick up, move, weld or check.`, "warn"); $("results").innerHTML = ""; $("understood").hidden = true; $("excluded").textContent = ""; return; }
+    if (!d.isRobotTask) { notUnderstood("That doesn't look like a job for a robot arm. Say what the robot should pick up, move, weld or check, or start from an example."); return; }
     applyParsed({ task: d.task, partKg: d.partKg || null, reachMm: d.reachMm || null, people: d.people,
       precision: d.precision, varied: d.variedItems ? "yes" : "no", budget: d.budgetEur || null });
     const notes = [...d.assumptions.map(a => "Assumed: " + a), ...(d.partKg ? [] : ["Part weight not stated: using 2 kg. Change it below."]), ...d.questions.map(q => "Worth checking: " + q)];
     showReader(`<div class="src">Read by AI (Claude)</div>${esc(d.summary)}${notes.length ? `<ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}`);
   } else {
-    applyParsed(parseTask(text));
-    showReader(`<div class="src">Read with simple rules</div>The AI reader is unavailable (${esc(ai.error)}), so the description was read with keyword rules. Check the fields below.`, "rules");
+    const p = parseTask(text);
+    if (!p.task) { notUnderstood(); return; }
+    applyParsed(p);
+    showReader(`<div class="src">Reader offline</div>The AI reader is unavailable (${esc(ai.error)}), so we used the rules and picked out: <b>${p.found.map(esc).join(" · ")}</b>. Results may miss details such as cycle time.<div class="acts"><button type="button" class="linkbtn" data-act="tune">Adjust details</button></div>`, "warn");
   }
   runFinder();
 }
 $("findBtn").addEventListener("click", () => readAndFind($("task").value.trim()));
-["fTask", "fPart", "fTool", "fReach", "fPeople", "fPrecision", "fBudget", "fVaried"].forEach(id => $(id).addEventListener("change", () => { if (LAST) runFinder(); }));
+["fTask", "fPart", "fTool", "fReach", "fPeople", "fPrecision", "fBudget", "fVaried"].forEach(id => $(id).addEventListener("change", () => runFinder()));
 
 $("wantForm").addEventListener("submit", e => {
   e.preventDefault();

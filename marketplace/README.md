@@ -21,7 +21,7 @@ Keep the `brand/` folder beside `marketplace/` when hosting.
 1. Set `contactEmail` in `listings.js`. Buy, request and contact buttons open an email to it. Until it's set, the
    buy flow shows the order text to copy instead.
 2. Replace the finance assumptions with a partner lender's real terms.
-3. **Delete the four example listings before sharing the page publicly.**
+3. **Delete the five example listings before sharing the page publicly.**
 
 ## How the task finder works
 1. **Reading the description: AI (Claude).** The page sends the description to `/api/parse-task`

@@ -4,6 +4,8 @@
      photos: [{ src: "photos/AS-0007/arm.jpg", alt: "UR10e arm on a test stand", caption: "Full arm" }, ...]
    Required shots: the full arm, the controller with its teach pendant, and the data plate. See photos/README.md.
    To add a robot, copy one entry below and edit it. Set `example: false` for real listings.
+   A robot can be bought only once it's assayed: price and valuation set, and healthCheck.status "passed" or "flagged".
+   Until then it shows as "Coming soon" with a "Tell me when ready" button (see EX-0003 and EX-0005).
    The entries below are EXAMPLES that show the format. They are not robots for sale. */
 
 window.EXCHANGE_CONFIG = {
@@ -147,5 +149,31 @@ window.EXCHANGE_LISTINGS = [
       { name: "Serial numbers (arm and controller)", status: "provided" }
     ],
     notes: "Light assembly duty. Original packaging not available."
+  },
+  {
+    id: "EX-0005",
+    catalogId: "kr210r2700",            // links to a model in catalog.js
+    example: true,
+    make: "KUKA",
+    model: "KR 210 R2700",
+    category: "Industrial arm",
+    year: 2017,
+    hours: null,                  // not confirmed until the Health Check
+    country: "Germany",
+    currency: "EUR",
+    price: null,                  // COMING SOON: no price or valuation yet, so the card shows "Price after valuation" and no Buy
+    valuation: null,
+    includes: ["KR C4 controller", "smartPAD", "Cables"],
+    photos: [],
+    source: "Repossessed (lender)",
+    healthCheck: { status: "pending", date: null, items: [] },
+    compliance: [
+      { name: "EU declaration of incorporation", status: "requested" },
+      { name: "Manufacturer manuals", status: "requested" },
+      { name: "Safety-configuration backup", status: "requested" },
+      { name: "Software version and licences", status: "requested" },
+      { name: "Serial numbers (arm and controller)", status: "provided" }
+    ],
+    notes: "Health Check booked. Price and valuation follow."
   }
 ];
