@@ -9,7 +9,7 @@
    The entries below are EXAMPLES that show the format. They are not robots for sale. */
 
 window.EXCHANGE_CONFIG = {
-  contactEmail: "",            // put your email here, e.g. "hello@example.com"; enquiry buttons use it
+  contactEmail: "reynolm7@tcd.ie",   // enquiry, buy and request buttons open an email to this address
   aiEndpoint: "",              // AI task reader is OFF (free keyword rules). To switch on (paid API): "/api/parse-task" + ANTHROPIC_API_KEY on the server
   finance: {                   // illustrative finance assumptions; the partner lender sets the real terms
     aprPercent: 9.5,
