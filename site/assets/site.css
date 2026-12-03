@@ -224,7 +224,7 @@ pre.summary{white-space:pre-wrap;background:var(--surface-sunken);border:1px sol
 .bar.over:not(.solid){--ink:#f0f0ee;--ink-muted:#d2d4d6;--hairline:rgba(240,240,238,.35);--rule-strong:rgba(240,240,238,.6);--ground:#000}
 .bar.over.solid{background:var(--ground);border-bottom-color:var(--hairline)}
 .logo{display:inline-flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;margin-right:auto}
-.logo svg.plate{display:block;width:84px;height:auto;color:var(--ink)}
+.logo svg.plate{display:block;width:88px;height:auto;color:var(--ink)}
 .logo:hover svg.plate{color:var(--brass)}
 .sitefoot .logo svg.plate{width:104px}
 .nav{display:flex;align-items:center;gap:var(--space-8)}

@@ -15,7 +15,7 @@ body{margin:0;background:var(--ground);color:var(--ink);font:400 15px/24px var(-
 .bar{border-bottom:1px solid var(--hairline)}
 .bar .in{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:var(--space-6);min-height:64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .logo{display:inline-flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
-.logo svg.plate{display:block;width:84px;height:auto;color:var(--ink)}
+.logo svg.plate{display:block;width:88px;height:auto;color:var(--ink)}
 .bar .tool{font:600 13px/18px var(--font-sans);color:var(--ink-muted);padding-left:var(--space-6);border-left:1px solid var(--hairline)}
 .bar a.nav{margin-left:auto;color:var(--ink);text-decoration:none;font:600 15px/1 var(--font-display);letter-spacing:.1em;text-transform:uppercase}
 .bar a.nav:hover{text-decoration:underline;text-underline-offset:6px}
@@ -98,7 +98,7 @@ tr.total td{font-weight:600;color:var(--ink);border-top:1px solid var(--ink);bor
 </head>
 <body>
 <header class="bar"><div class="in">
-  <a class="logo" href="../../" aria-label="Assay home"><svg class="plate" viewBox="0 0 104 36" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M0 0H104V36H0ZM2 2V34H102V2Z"/><circle cx="5.5" cy="5.5" r="1.6"/><circle cx="5.5" cy="30.5" r="1.6"/><circle cx="98.5" cy="5.5" r="1.6"/><circle cx="98.5" cy="30.5" r="1.6"/><path transform="translate(16 8) scale(1)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path transform="translate(31 8) scale(1)" d="M12 0H2.5L0 2.5V10.25L2 12.25H7.5V15.5H0V20H9.5L12 17.5V9.75L10 7.75H4.5V4.5H12Z"/><path transform="translate(46 8) scale(1)" d="M12 0H2.5L0 2.5V10.25L2 12.25H7.5V15.5H0V20H9.5L12 17.5V9.75L10 7.75H4.5V4.5H12Z"/><path transform="translate(61 8) scale(1)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path transform="translate(76 8) scale(1)" d="M0 0H4.5V6.5L6 8L7.5 6.5V0H12V8.5L8.25 12.25V20H3.75V12.25L0 8.5Z"/></g></svg></a>
+  <a class="logo" href="../../" aria-label="Assay home"><svg class="plate" viewBox="0 0 93 33" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M1.5 1.5H91.5V31.5H1.5ZM2.6 2.6V30.4H90.4V2.6Z"/><path d="M0 0h3v3h-3ZM1 1v1h1v-1Z"/><path d="M0 30h3v3h-3ZM1 31v1h1v-1Z"/><path d="M90 0h3v3h-3ZM91 1v1h1v-1Z"/><path d="M90 30h3v3h-3ZM91 31v1h1v-1Z"/><path transform="translate(7.1 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(23.3 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(39.5 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(55.7 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(71.9 4.5)" d="M0 0H6V8.5L7 9.5L8 8.5V0H14V11L11 14V24H3V14L0 11Z"/></g></svg></a>
   <span class="tool">Valuation desk</span>
   <a class="nav" href="../../shop/">Shop</a> <a class="nav" href="../">Resources</a>
 </div></header>
@@ -300,7 +300,7 @@ function chart(res){
 
 const SVG_CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>';
 const SVG_FLAG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M8 3v6M8 12.5v.5"/></svg>';
-const SVG_MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M0 0H64V64H0ZM3.5 3.5V60.5H60.5V3.5Z"/><circle cx="9" cy="9" r="2.4"/><circle cx="9" cy="55" r="2.4"/><circle cx="55" cy="9" r="2.4"/><circle cx="55" cy="55" r="2.4"/><path transform="translate(21.2 10) scale(1.8)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path d="M18 50H46V53H18Z"/></g></svg>';
+const SVG_MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M2.5 2.5H61.5V61.5H2.5ZM4.5 4.5V59.5H59.5V4.5Z"/><path d="M0 0h5.5v5.5h-5.5ZM1.85 1.85v1.8h1.8v-1.8Z"/><path d="M0 58.5h5.5v5.5h-5.5ZM1.85 60.35v1.8h1.8v-1.8Z"/><path d="M58.5 0h5.5v5.5h-5.5ZM60.35 1.85v1.8h1.8v-1.8Z"/><path d="M58.5 58.5h5.5v5.5h-5.5ZM60.35 60.35v1.8h1.8v-1.8Z"/><path transform="translate(19.05 9.8) scale(1.85)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/></g></svg>';
 /* The hallmark on the report: what this valuation rests on. */
 function seal(res){
   const item = (ok, text) => `<span class="as-hallmark__item as-hallmark__item--${ok ? "ok" : "flag"}">${ok ? SVG_CHECK : SVG_FLAG}${esc(text)}</span>`;
@@ -321,7 +321,7 @@ function render(){
     : `<tr><td colspan="7" class="small">No comparables entered. The value rests on the depreciation model alone.</td></tr>`;
 
   $("report").innerHTML = `
-    <div class="rep-brand"><svg class="plate" viewBox="0 0 104 36" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M0 0H104V36H0ZM2 2V34H102V2Z"/><circle cx="5.5" cy="5.5" r="1.6"/><circle cx="5.5" cy="30.5" r="1.6"/><circle cx="98.5" cy="5.5" r="1.6"/><circle cx="98.5" cy="30.5" r="1.6"/><path transform="translate(16 8) scale(1)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path transform="translate(31 8) scale(1)" d="M12 0H2.5L0 2.5V10.25L2 12.25H7.5V15.5H0V20H9.5L12 17.5V9.75L10 7.75H4.5V4.5H12Z"/><path transform="translate(46 8) scale(1)" d="M12 0H2.5L0 2.5V10.25L2 12.25H7.5V15.5H0V20H9.5L12 17.5V9.75L10 7.75H4.5V4.5H12Z"/><path transform="translate(61 8) scale(1)" d="M0 20V4L4 0H8L12 4V20H7.5V13.5H4.5V20ZM4.5 9H7.5V5.5L6.5 4.5H5.5L4.5 5.5Z"/><path transform="translate(76 8) scale(1)" d="M0 0H4.5V6.5L6 8L7.5 6.5V0H12V8.5L8.25 12.25V20H3.75V12.25L0 8.5Z"/></g></svg><em>Indicative valuation report</em></div>
+    <div class="rep-brand"><svg class="plate" viewBox="0 0 93 33" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M1.5 1.5H91.5V31.5H1.5ZM2.6 2.6V30.4H90.4V2.6Z"/><path d="M0 0h3v3h-3ZM1 1v1h1v-1Z"/><path d="M0 30h3v3h-3ZM1 31v1h1v-1Z"/><path d="M90 0h3v3h-3ZM91 1v1h1v-1Z"/><path d="M90 30h3v3h-3ZM91 31v1h1v-1Z"/><path transform="translate(7.1 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(23.3 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(39.5 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(55.7 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(71.9 4.5)" d="M0 0H6V8.5L7 9.5L8 8.5V0H14V11L11 14V24H3V14L0 11Z"/></g></svg><em>Indicative valuation report</em></div>
     <div class="rep-head">
       <div>
         <h2>${esc(i.make)} ${esc(i.model)}</h2>
