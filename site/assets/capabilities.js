@@ -12,7 +12,7 @@
     $("cCount").textContent = `${rows.length} of ${CAT.length} models`;
     $("cTable").tBodies[0].innerHTML = rows.map(m => {
       const stock = ALL.filter(l => l.catalogId === m.id && M.isReady(l)).length;
-      return `<tr id="${e(m.id)}"><td><b>${e(m.make)} ${e(m.model)}</b>${m.note ? `<div class="small">${e(m.note)}</div>` : ""}</td><td>${m.cobot ? "Cobot" : "Industrial"}</td>
+      return `<tr id="${e(m.id)}"><td>${M.modelImage(m, "mimg--row")}<b>${e(m.make)} ${e(m.model)}</b>${m.note ? `<div class="small">${e(m.note)}</div>` : ""}</td><td>${m.cobot ? "Cobot" : "Industrial"}</td>
         <td class="mono">${m.payloadKg} kg</td><td class="mono">${num(m.reachMm)} mm</td><td>${m.tasks.map(k => e((TASKS[k] || {}).label || k)).join(", ")}</td>
         <td>${spec(m.specSource)}</td><td class="small">${m.usedPrice ? e(m.usedPrice.text) : "On request"}</td>
         <td>${stock ? `<a href="../shop/?q=${encodeURIComponent(m.model)}#browse">${stock} in stock</a>` : `<a href="../checkout/?model=${encodeURIComponent(m.id)}">Source one</a>`}</td></tr>`;

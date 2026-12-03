@@ -103,3 +103,15 @@ window.AI_ADDONS = {
          what: "One AI model that handles many different objects and instructions. Promising for varied tasks, but not yet a plug-in for production cells.",
          examples: ["Physical Intelligence π0", "NVIDIA Isaac GR00T N1"] }
 };
+
+/* Manufacturer images of each model, shown on model pages only (capabilities table, task finder shortlist, and checkout
+   when we source a model). Never on listings: a listing shows real photos of that robot (see photos/README.md).
+   Always labelled "Manufacturer image" and credited. Before launch, confirm each manufacturer's press-image terms
+   allow use by a reseller, or replace these with images that do. */
+window.MODEL_IMAGES = {
+  ur5e:          { src: "img/models/ur5e.jpg",        credit: "Universal Robots" },
+  ur10e:         { src: "img/models/ur10e.jpg",       credit: "Universal Robots" },
+  lrmate200id:   { src: "img/models/lrmate200id.jpg", credit: "FANUC" },
+  lrmate200id7l: { src: "img/models/lrmate200id.jpg", credit: "FANUC", note: "LR Mate 200iD series" },
+  irb1200:       { src: "img/models/irb1200.jpg",     credit: "ABB" }
+};

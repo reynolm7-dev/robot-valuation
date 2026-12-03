@@ -19,3 +19,7 @@ Optional: cables and accessories, any gripper or tooling included, and close-ups
 - Daylight or even light. No people, no customer branding, no other companies' products in view.
 - Remove location data (EXIF GPS) before publishing.
 - Write `alt` text that describes what's in the photo, for example "UR10e arm on a test stand, controller to the left".
+
+Manufacturer images of a *model* live in `../img/models/` and are listed in `MODEL_IMAGES` in `../assets/catalog.js`.
+They appear only on model pages (capabilities, the task finder shortlist, checkout for a sourced model), labelled
+"Manufacturer image" and credited, never as a listing photo. Confirm each manufacturer's press-image terms before launch.

@@ -64,7 +64,7 @@
   </form>
   <aside class="summary2" aria-label="Order summary">
     <h2>Summary</h2>
-    ${l ? M.media(l, false) : ""}
+    ${l ? M.media(l, false) : M.modelImage(m)}
     <div><b>${e(l ? l.make + " " + l.model : m.make + " " + m.model)}</b><div class="meta">${l ? `${l.year} · ${M.hoursText(l)} · ${e(l.country)}` : `${m.cobot ? "Cobot" : "Industrial robot"} · ${m.payloadKg} kg · ${num(m.reachMm)} mm`}</div></div>
     ${l ? M.hallmark(l) : ""}
     <div>

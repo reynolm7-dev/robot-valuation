@@ -405,3 +405,12 @@ a.media{color:inherit}
 .buybox .msg:empty{display:none}
 a.media{text-decoration:none}
 .lsec .numeral,.rsec > .numeral{font-size:22px;letter-spacing:.18em}
+/* Manufacturer image of a model: a white product-shot tile, always captioned */
+.mimg{margin:0;display:grid;gap:4px}
+.mimg img{display:block;width:100%;height:auto;max-width:220px;aspect-ratio:1;object-fit:contain;background:#fff;border:1px solid var(--hairline);border-radius:var(--radius-xs)}
+.mimg figcaption{font-size:11px;line-height:16px;color:var(--ink-muted)}
+.match .mimg img{max-width:none;height:180px;width:100%}
+.summary2 .mimg img{max-width:none}
+.mimg--row{float:left;margin:0 12px 4px 0;width:72px}
+.mimg--row img{width:72px;height:72px}
+.mimg--row figcaption{display:none}

@@ -133,6 +133,7 @@ function runFinder(){
       const m = r.m, best = r.stock[0], soon = r.soon[0];
       return `<article class="match ${i === 0 ? "best" : ""}">
         <div class="rank">${i === 0 ? "Best match" : "Option " + (i + 1)}</div>
+        ${M.modelImage(m)}
         <div><h3>${esc(m.make)} ${esc(m.model)}</h3><div class="specs">${m.cobot ? "Cobot" : "Industrial robot"} · ${m.payloadKg} kg · ${num(m.reachMm)} mm</div></div>
         <div class="meter" title="Share of payload used"><span style="width:${Math.min(100, Math.round(r.u * 100))}%"></span></div>
         <ul class="why">${r.why.map(w => `<li>${esc(w)}</li>`).join("")}${r.neg.map(w => `<li class="neg">${esc(w)}</li>`).join("")}</ul>
