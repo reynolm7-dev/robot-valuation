@@ -61,9 +61,9 @@ window.ROBOT_CATALOG = [
     tasks: ["pick", "bin", "tend", "screw", "inspect"], specSource: "datasheet", precise: true,
     usedPrice: { text: "$14,900–17,000 (4 sales, 2014–19 units)", source: "Harmonic Range, 2025–26" } },
   { id: "lrmate200id7l", make: "FANUC", model: "LR Mate 200iD/7L", cobot: false, payloadKg: 7, reachMm: 911,
-    tasks: ["pick", "bin", "tend", "inspect"], specSource: "to-confirm", precise: true },
+    tasks: ["pick", "bin", "tend", "inspect"], specSource: "datasheet", precise: true },
   { id: "m20id25", make: "FANUC", model: "M-20iD/25", cobot: false, payloadKg: 25, reachMm: 1831,
-    tasks: ["tend", "pack", "pick", "weld"], specSource: "to-confirm" },
+    tasks: ["tend", "pack", "pick", "weld"], specSource: "datasheet" },
   { id: "irb1200", make: "ABB", model: "IRB 1200-7/0.7", cobot: false, payloadKg: 7, reachMm: 700,
     tasks: ["pick", "tend", "screw", "inspect", "bin"], specSource: "model-name", precise: true,
     usedPrice: { text: "$17,500 (1 sale, 2017 unit)", source: "Harmonic Range, Dec 2025" } },
@@ -72,20 +72,20 @@ window.ROBOT_CATALOG = [
   { id: "irb4600", make: "ABB", model: "IRB 4600-60/2.05", cobot: false, payloadKg: 60, reachMm: 2050,
     tasks: ["heavy", "tend", "pallet"], specSource: "model-name" },
   { id: "irb460", make: "ABB", model: "IRB 460", cobot: false, payloadKg: 110, reachMm: 2400,
-    tasks: ["pallet"], specSource: "to-confirm", note: "4-axis palletizing robot." },
+    tasks: ["pallet"], specSource: "datasheet", note: "4-axis palletizing robot." },
   { id: "kr6r900", make: "KUKA", model: "KR 6 R900", cobot: false, payloadKg: 6, reachMm: 900,
     tasks: ["pick", "tend", "screw", "inspect"], specSource: "model-name", precise: true },
   { id: "kr210r2700", make: "KUKA", model: "KR 210 R2700", cobot: false, payloadKg: 210, reachMm: 2700,
     tasks: ["heavy", "pallet"], specSource: "model-name" },
   { id: "gp12", make: "Yaskawa", model: "GP12", cobot: false, payloadKg: 12, reachMm: 1440,
-    tasks: ["pick", "tend", "pack"], specSource: "to-confirm",
+    tasks: ["pick", "tend", "pack"], specSource: "datasheet",
     usedPrice: { text: "$16,500 (2 sales, 2019–20 units)", source: "Harmonic Range, Dec 2025" } },
   { id: "gp25", make: "Yaskawa", model: "GP25", cobot: false, payloadKg: 25, reachMm: 1730,
-    tasks: ["tend", "pack", "pallet"], specSource: "to-confirm" },
+    tasks: ["tend", "pack", "pallet"], specSource: "datasheet" },
   { id: "r2000ic210f", make: "FANUC", model: "R-2000iC/210F", cobot: false, payloadKg: 210, reachMm: 2655,
-    tasks: ["heavy", "pallet"], specSource: "to-confirm" },
+    tasks: ["heavy", "pallet"], specSource: "datasheet" },
   { id: "m410ic185", make: "FANUC", model: "M-410iC/185", cobot: false, payloadKg: 185, reachMm: 3143,
-    tasks: ["pallet"], specSource: "to-confirm", note: "4-axis palletizing robot." }
+    tasks: ["pallet"], specSource: "datasheet", note: "4-axis palletizing robot." }
 ];
 
 /* AI and vision add-ons. Example vendors are not endorsements: check compatibility with the robot and controller. */
