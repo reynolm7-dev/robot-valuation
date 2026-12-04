@@ -116,6 +116,8 @@
     const d = new FormData(form), x = extras(d), ref = B.newRef(l ? "ORD" : "REQ");
     const row = { ref, kind, listing_id: l ? l.id : null, model_id: m ? m.id : null, robot: robot.slice(0, 160), payment: d.get("pay"), extras: x,
       name: String(d.get("name")).trim(), company: String(d.get("company")).trim(), email: String(d.get("email")).trim(), country: String(d.get("country")).trim(), notes: String(d.get("notes") || "").trim() || null };
+    B.log(l ? "order" : "request", { ref, model: m ? `${m.make} ${m.model}` : robot.slice(0, 160), listing: l ? l.id : "",
+      inStock: l ? (l.example ? "example listing" : "yes") : "sourced", payment: row.payment, country: row.country, task: x.task || "" });
     let saved = false;
     if (B.configured) {
       $("sendBtn").disabled = true; $("sendBtn").textContent = "Sending…"; $("coMsg").textContent = "";

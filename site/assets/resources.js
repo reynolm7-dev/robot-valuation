@@ -31,6 +31,7 @@
     const bad = [...f.querySelectorAll("input[required]")].find(i => !i.checkValidity());
     if (bad) { msg(bad.type === "email" ? "Enter a valid email address." : "Tell us the make and model.", false); bad.focus(); return; }
     const d = Object.fromEntries(new FormData(f)), email = d.email.trim(); delete d.email;
+    B.log("sell", { model: d.model, year: d.year, qty: d.qty, country: d.country });
     if (B.configured) {
       const r = await B.sendLead("sell", email, d);
       if (!r.error) { f.reset(); msg(`Thanks. We'll email ${email} within 1 working day and ask for photos.`); return; }

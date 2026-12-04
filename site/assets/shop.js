@@ -116,6 +116,24 @@ function specLabel(m){
 
 let LAST = null;
 function openFinder(){ $("finderOut").hidden = false; }
+
+/* Demand log: one row per settled search. The finder re-runs on every field change, so wait until the visitor
+   pauses (or leaves the page) and skip a search identical to the last one recorded. */
+let logTimer = null, lastLogged = "";
+function logSearchNow(){
+  clearTimeout(logTimer); logTimer = null;
+  if (!LAST) return;
+  const { inp, res } = LAST;
+  const row = { description: $("task").value.trim(), task: inp.T.label, loadKg: +inp.reqPayload.toFixed(1), reachMm: inp.reqReach,
+    safety: inp.people === "yes" ? "next to people" : inp.people === "no" ? "guarded" : "not sure", budget: inp.budget || "",
+    top: res.top.map(r => `${r.m.make} ${r.m.model}`).join("; "), inStock: res.top.some(r => r.stock.length) ? "yes" : "no", fits: res.total };
+  const sig = JSON.stringify(row);
+  if (sig === lastLogged) return;
+  lastLogged = sig;
+  B.log("search", row);
+}
+function logSearchSoon(){ clearTimeout(logTimer); logTimer = setTimeout(logSearchNow, 3000); }
+addEventListener("pagehide", () => { if (logTimer) logSearchNow(); });
 function runFinder(){
   openFinder();
   const inp = readInputs(), res = match(inp), addons = addonsFor(inp);
@@ -155,6 +173,7 @@ function runFinder(){
       </article>`;
     }).join("");
   }
+  logSearchSoon();
   const ex = res.excluded, parts = [];
   if (ex.payload) parts.push(`${ex.payload} too weak for the load`);
   if (ex.reach) parts.push(`${ex.reach} with too little reach`);
@@ -264,6 +283,7 @@ $("wantForm").addEventListener("submit", async e => {
   e.preventDefault();
   const f = e.target, d = new FormData(f), kind = f.dataset.kind || "want";
   const details = { model: d.get("model"), budget: d.get("budget"), country: d.get("country"), when: d.get("when"), listing: f.dataset.listing || null };
+  B.log(kind, { model: details.model, budget: details.budget, country: details.country, when: details.when, listing: details.listing, inStock: "no" });
   if (B.configured) {
     const btn = f.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = "Sending…";
     const r = await B.sendLead(kind, String(d.get("email")).trim(), details);

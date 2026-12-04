@@ -46,9 +46,28 @@
     return `${prefix}-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${code}`;
   };
 
+  /* Demand log: one anonymous row per search or request, sent in the background. Never blocks or breaks the page:
+     if the endpoint is empty or down, nothing happens. Email addresses and phone numbers are removed from free text. */
+  const scrub = v => typeof v !== "string" ? v
+    : v.replace(/[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+/g, "[email]").replace(/\+?\d[\d\s().\/-]{7,}\d/g, "[number]").slice(0, 500);
+  function log(kind, fields) {
+    const url = C.logEndpoint;
+    if (!url) return false;
+    try {
+      const row = { kind, page: location.pathname.replace(/^.*?\/(shop|checkout|resources)\//, "$1/") };
+      for (const [k, v] of Object.entries(fields || {})) if (v !== undefined && v !== null && v !== "") row[k] = scrub(v);
+      const body = JSON.stringify(row);
+      // text/plain avoids a CORS preflight, which Apps Script can't answer
+      if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], { type: "text/plain;charset=utf-8" }))) return true;
+      fetch(url, { method: "POST", body, mode: "no-cors", keepalive: true }).catch(() => {});
+      return true;
+    } catch (e) { return false; }
+  }
+
   const B = window.ASSAY_BACKEND = {
     configured,
     newRef: randRef,
+    log, scrub,
     async user() { const c = await load(); if (!c) return null; try { const { data } = await c.auth.getSession(); return data.session ? data.session.user : null; } catch (e) { return null; } },
     async onAuth(cb) { const c = await load(); if (c) c.auth.onAuthStateChange((ev, s) => cb(ev, s ? s.user : null)); },
 

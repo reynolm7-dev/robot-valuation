@@ -71,3 +71,7 @@ fails if any link points to a missing file. Data, docs, the offer, server code a
   build command `node tools/build-site.mjs`, output folder `dist`. The `_headers` file adds security headers there.
   Then update the host named in the privacy notice.
 - The AI task reader stays off on both: static hosting has no server, and no API key is used.
+- **Demand log:** each task-finder search, request and selling enquiry can add one anonymous row (no names, emails or
+  phone numbers) to the "Site log" tab of the private demand-log Google Sheet, through a free Google Apps Script web app.
+  It is off until `logEndpoint` in `site/assets/config.js` is set; set-up steps are at the top of `tools/demand-log.gs`.
+  If the endpoint is down, the pages work as before.
