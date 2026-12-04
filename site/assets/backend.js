@@ -64,10 +64,20 @@
     } catch (e) { return false; }
   }
 
+  /* Seller intake: one robot offered for sale, with the seller's contact details, to the private "Seller intake" tab.
+     Apps Script can't answer a CORS request, so the reply can't be read: true means it was sent, false that the
+     network failed (the page then falls back to email). */
+  async function intake(row) {
+    const url = C.sheetEndpoint;
+    if (!url) return false;
+    try { await fetch(url, { method: "POST", body: JSON.stringify({ ...row, kind: "intake" }), mode: "no-cors", keepalive: true }); return true; }
+    catch (e) { return false; }
+  }
+
   const B = window.ASSAY_BACKEND = {
     configured,
     newRef: randRef,
-    log, scrub,
+    log, scrub, intake,
     async user() { const c = await load(); if (!c) return null; try { const { data } = await c.auth.getSession(); return data.session ? data.session.user : null; } catch (e) { return null; } },
     async onAuth(cb) { const c = await load(); if (c) c.auth.onAuthStateChange((ev, s) => cb(ev, s ? s.user : null)); },
 

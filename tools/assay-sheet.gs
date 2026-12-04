@@ -1,23 +1,33 @@
 /**
  * Assay sheet script: one Google Apps Script web app, bound to the sheet "Assay: contacts and demand log", that
  *  - serves the published robots on the "Listings" tab to the website (GET ?listings=1), and
- *  - adds one anonymous row per task-finder search, request and selling enquiry to the "Site log" tab (POST).
+ *  - adds one anonymous row per task-finder search, request and selling enquiry to the "Site log" tab (POST), and
+ *  - adds each robot offered on the "Sell a robot" form, with the seller's contact details, to the "Seller intake"
+ *    tab, and emails you a copy you can reply to (POST, kind "intake").
  *
  * Set up (free, about 5 minutes):
  *  1. Open the sheet. Extensions > Apps Script.
  *  2. Replace the code with this file and save.
- *  3. Deploy > New deployment > type "Web app". Execute as: Me. Who has access: Anyone. Deploy, and allow access.
+ *  3. Deploy > New deployment > type "Web app". Execute as: Me. Who has access: Anyone. Deploy, and allow access
+ *     (Google asks to let the script edit this sheet and send email as you: the email is the copy of each intake).
  *  4. Copy the web app URL (ends in /exec) into sheetEndpoint in site/assets/config.js, then push.
  *  Opening the URL in a browser should show "Assay sheet is running".
  *  To change the code later: Deploy > Manage deployments > edit > Version: New version (the URL stays the same).
  *
  * The URL is public, like any form. It only reveals the public columns of rows ticked "Publish" (never the
- * "Private:" columns or any other tab), it can only add rows to the Site log, it caps text length, refuses unknown
- * kinds, neutralises spreadsheet formulas and stops at MAX_PER_DAY log rows a day.
+ * "Private:" columns or any other tab), it can only add rows to the Site log and Seller intake, it caps text length,
+ * refuses unknown kinds, neutralises spreadsheet formulas and stops at MAX_PER_DAY log rows and MAX_INTAKE_PER_DAY
+ * intake rows a day.
  */
 const LOG_SHEET = "Site log";
 const LISTINGS_SHEET = "Listings";
 const MAX_PER_DAY = 2000;
+const INTAKE_SHEET = "Seller intake";
+const MAX_INTAKE_PER_DAY = 50;
+const INTAKE_COLS = ["Received", "Ref", "Status", "Make", "Model", "Year", "Hours", "How many", "Where", "Installed",
+                     "Comes with", "Why for sale", "Asking price (EUR)", "Name", "Company", "Email", "Notes"];
+const INTAKE_KEYS = [null, "ref", null, "make", "model", "year", "hours", "qty", "location", "installed",
+                     "includes", "reason", "price", "name", "company", "email", "notes"];
 const KINDS = ["search", "order", "request", "want", "notify", "sell"];
 const LOG_COLS = ["time", "kind", "page", "description", "task", "loadKg", "reachMm", "safety", "budget", "top", "inStock", "fits",
                   "ref", "model", "listing", "payment", "country", "when", "year", "qty"];
@@ -69,12 +79,9 @@ function doPost(e) {
   if (!lock.tryLock(5000)) return reply("busy");
   try {
     const d = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+    if (d.kind === "intake") return intake(d);
     if (KINDS.indexOf(d.kind) < 0) return reply("ignored");
-    const props = PropertiesService.getScriptProperties();
-    const today = Utilities.formatDate(new Date(), "Europe/Dublin", "yyyy-MM-dd");
-    const count = props.getProperty("day") === today ? Number(props.getProperty("count") || 0) : 0;
-    if (count >= MAX_PER_DAY) return reply("limit");
-    props.setProperties({ day: today, count: String(count + 1) });
+    if (!underLimit("count", MAX_PER_DAY)) return reply("limit");
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     let sh = ss.getSheetByName(LOG_SHEET);
@@ -86,6 +93,49 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// Counts rows per day under a script property, so a flood of requests can't fill the sheet.
+function underLimit(name, max) {
+  const props = PropertiesService.getScriptProperties();
+  const today = Utilities.formatDate(new Date(), "Europe/Dublin", "yyyy-MM-dd");
+  const n = props.getProperty(name + "Day") === today ? Number(props.getProperty(name) || 0) : 0;
+  if (n >= max) return false;
+  const set = {}; set[name + "Day"] = today; set[name] = String(n + 1);
+  props.setProperties(set);
+  return true;
+}
+
+// One robot offered for sale. Unlike the Site log, this keeps the seller's name and email: it is how we reply.
+function intake(d) {
+  if (d.website) return reply("ignored");                                   // spam trap on the form
+  const email = String(d.email || "").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !d.make || !d.model || !d.name) return reply("incomplete");
+  if (!underLimit("intake", MAX_INTAKE_PER_DAY)) return reply("limit");
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(INTAKE_SHEET);
+  if (!sh) { sh = ss.insertSheet(INTAKE_SHEET); sh.appendRow(INTAKE_COLS); sh.setFrozenRows(1); }
+  const row = INTAKE_KEYS.map((k, i) => i === 0 ? new Date() : i === 2 ? "New" : keep(d[k]));
+  sh.appendRow(row);
+  try {
+    const robot = keep(d.make) + " " + keep(d.model);
+    MailApp.sendEmail({
+      to: Session.getEffectiveUser().getEmail(),
+      replyTo: email,
+      subject: "Robot to sell: " + robot + " (" + keep(d.ref) + ")",
+      body: INTAKE_COLS.map((c, i) => c + ": " + (row[i] instanceof Date ? row[i].toISOString() : row[i])).join("\n") +
+            "\n\nReply to this email to answer the seller. The row is on the Seller intake tab."
+    });
+  } catch (err) { /* the row is saved; the email copy is a convenience */ }
+  return reply("ok");
+}
+
+// Like clean(), but keeps email addresses and phone numbers (for the Seller intake tab only).
+function keep(v) {
+  if (v === undefined || v === null) return "";
+  let s = String(v).slice(0, 1500).trim();
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  return s;
 }
 
 function clean(v) {

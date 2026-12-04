@@ -25,22 +25,52 @@
   if ($("calc")) { $("calc").addEventListener("input", calc); calc(); }
   if (CFG.contactEmail && $("lenderMail")) $("lenderMail").href = `mailto:${CFG.contactEmail}?subject=${encodeURIComponent("Lender valuation")}`;
 
+  /* Seller intake (STA-42). Sends to the database when accounts are on, otherwise to the "Seller intake" tab of the
+     Assay sheet, otherwise opens an email. Photos always come by email, quoting the reference. */
   const msg = (t, ok = true) => { $("sellMsg").textContent = t; $("sellMsg").classList.toggle("ok", ok); };
+  const NEED = { make: "Tell us the make, from the data plate.", model: "Tell us the model.", location: "Tell us where the robot is.",
+                 name: "Tell us your name.", email: "Enter a valid email address." };
   if ($("sellForm")) $("sellForm").addEventListener("submit", async ev => {
-    ev.preventDefault(); const f = ev.target;
-    const bad = [...f.querySelectorAll("input[required]")].find(i => !i.checkValidity());
-    if (bad) { msg(bad.type === "email" ? "Enter a valid email address." : "Tell us the make and model.", false); bad.focus(); return; }
-    const d = Object.fromEntries(new FormData(f)), email = d.email.trim(); delete d.email;
-    B.log("sell", { model: d.model, year: d.year, qty: d.qty, country: d.country });
-    if (B.configured) {
-      const r = await B.sendLead("sell", email, d);
-      if (!r.error) { f.reset(); msg(`Thanks. We'll email ${email} within 1 working day and ask for photos.`); return; }
-      if (!CFG.contactEmail) { msg(r.error, false); return; }
-    }
-    if (!CFG.contactEmail) { msg("Requests can't be sent yet. Please try again later.", false); return; }
-    const body = [`Make and model: ${d.model}`, `Year: ${d.year}`, `How many: ${d.qty}`, `Country: ${d.country}`, `Notes: ${d.notes}`, `Reply to: ${email}`].join("\n");
-    location.href = `mailto:${CFG.contactEmail}?subject=${encodeURIComponent("Robots to sell: " + d.model)}&body=${encodeURIComponent(body)}`;
-    msg(`Your email app should open. If it doesn't, email ${CFG.contactEmail} with the make, model, year and photos.`);
+    ev.preventDefault(); const f = ev.target, btn = f.querySelector("button[type=submit]");
+    const bad = [...f.querySelectorAll("input[required]")].find(i => !i.value.trim() || !i.checkValidity());
+    if (bad) { msg(NEED[bad.name] || "Fill in the highlighted field.", false); bad.focus(); return; }
+    const fd = new FormData(f), v = k => String(fd.get(k) || "").trim();
+    if (v("website")) return;   // filled in only by spam bots
+    const ref = B.newRef("SL");
+    const d = { ref, make: v("make"), model: v("model"), year: v("year"), hours: v("hours"), location: v("location"), qty: v("qty") || "1",
+      installed: v("installed"), reason: v("reason"), includes: [fd.get("controller") && "Controller", fd.get("pendant") && "Teach pendant"].filter(Boolean).join(", ") || "Arm only",
+      price: v("price"), name: v("name"), company: v("company"), email: v("email"), notes: v("notes") };
+    const robot = `${d.make} ${d.model}`;
+    btn.disabled = true; msg("Sending…");
+    B.log("sell", { model: robot, year: d.year, qty: d.qty, country: d.location, ref });
+
+    let sent = false;
+    if (B.configured) { const { email, ...rest } = d; const r = await B.sendLead("sell", email, rest); sent = !r.error; }
+    if (!sent) sent = await B.intake(d);
+    btn.disabled = false;
+
+    const lines = [`Reference: ${ref}`, `Robot: ${robot}`, `Year: ${d.year || "not known"}`, `Hours: ${d.hours || "not known"}`, `How many: ${d.qty}`,
+      `Where: ${d.location}`, `Installed: ${d.installed}`, `Comes with: ${d.includes}`, `Why for sale: ${d.reason}`, `Asking price: ${d.price ? "€" + d.price : "none yet"}`,
+      `Name: ${d.name}`, `Company: ${d.company}`, `Email: ${d.email}`, `Notes: ${d.notes}`];
+    const photoMail = CFG.contactEmail ? `mailto:${CFG.contactEmail}?subject=${encodeURIComponent(`${ref}: photos of ${robot}`)}&body=${encodeURIComponent(`Photos attached: the full arm, the controller with its pendant, and the data plate.\n\n${ref}, ${robot}`)}` : "";
+    const fullMail = CFG.contactEmail ? `mailto:${CFG.contactEmail}?subject=${encodeURIComponent(`${ref}: robot to sell, ${robot}`)}&body=${encodeURIComponent(lines.join("\n") + "\n\nPlease attach three photos: the full arm, the controller with its pendant, and the data plate.")}` : "";
+    if (!sent && !fullMail) { msg("Requests can't be sent yet. Please try again later.", false); return; }
+
+    const e = A.esc;
+    $("sellPanel").innerHTML = `<div class="done" role="status" tabindex="-1" id="sellDone">
+      <span class="label">Your reference</span><div class="ref">${e(ref)}</div>
+      <p style="margin:0">${sent ? `Thanks, ${e(d.name)}. We've got the details of your ${e(robot)}.`
+        : `Your email app should open with the details. Send it, with the photos attached.`}</p>
+      <ol class="steps">
+        <li><span>01</span><span>${sent ? "Email us three photos" : "Attach three photos"}: the full arm, the controller with its pendant, and the data plate. Quote ${e(ref)}.</span></li>
+        <li><span>02</span><span>We reply within 1 working day, value the robot and book the Health Check: a video walk-round, or a visit in the Dublin area.</span></li>
+        <li><span>03</span><span>It's listed as coming soon, at your price. Buyers can buy once the Health Check is done.</span></li></ol>
+      <div class="actions" style="max-width:560px">${sent ? (photoMail ? `<a class="btn" href="${e(photoMail)}">Email the photos</a>` : "") : `<a class="btn" href="${e(fullMail)}">Open email again</a>`}<a class="btn secondary" href="health-checks.html">About the Health Check</a></div>
+      ${sent && CFG.contactEmail ? `<p class="small" style="margin:0">Or send them from any email to ${e(CFG.contactEmail)}.</p>` : ""}
+    </div>`;
+    $("sellDone").focus({ preventScroll: true });
+    $("sellPanel").scrollIntoView({ behavior: A.reduceMotion() ? "auto" : "smooth", block: "start" });
+    if (!sent) location.href = fullMail;
   });
 
   /* ---------- Guide visuals ---------- */

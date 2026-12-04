@@ -76,5 +76,7 @@ fails if any link points to a missing file. Data, docs, the offer, server code a
     one: `docs/listings-sheet.md`. Example listings stay until 3 real robots are published, then disappear.
   - **Demand log:** each task-finder search, request and selling enquiry adds one anonymous row (no names, emails or
     phone numbers) to its "Site log" tab.
-  - Both are off until `sheetEndpoint` in `site/assets/config.js` is set; set-up steps are at the top of
+  - **Seller intake:** the form on `resources/sell.html` adds each robot offered, with the seller's name and email, to
+    its "Seller intake" tab and emails you a copy to reply to. Photos come by email, quoting the SL- reference.
+  - All three are off until `sheetEndpoint` in `site/assets/config.js` is set; set-up steps are at the top of
     `tools/assay-sheet.gs`. If the sheet can't be reached, the site uses the last copy it saw, then `assets/listings.js`.
