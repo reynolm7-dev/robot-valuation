@@ -21,13 +21,47 @@ write(".nojekyll", "");
 // "/<repo>/" on a GitHub Pages project site.
 const MARK = '<svg width="156" height="55" viewBox="0 0 93 33" aria-hidden="true"><g fill="#f0f0ee" fill-rule="evenodd"><path d="M1.5 1.5H91.5V31.5H1.5ZM2.6 2.6V30.4H90.4V2.6Z"/><path d="M0 0h3v3h-3ZM1 1v1h1v-1Z"/><path d="M0 30h3v3h-3ZM1 31v1h1v-1Z"/><path d="M90 0h3v3h-3ZM91 1v1h1v-1Z"/><path d="M90 30h3v3h-3ZM91 31v1h1v-1Z"/><path transform="translate(7.1 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(23.3 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(39.5 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(55.7 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(71.9 4.5)" d="M0 0H6V8.5L7 9.5L8 8.5V0H14V11L11 14V24H3V14L0 11Z"/></g></svg>';
 write("404.html", `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Page not found · Assay</title><meta name="robots" content="noindex">
+<title>Page not found: Assay</title><meta name="robots" content="noindex">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#f0f0ee;font:400 16px/26px "Helvetica Neue",Arial,sans-serif;text-align:center;padding:16px}
 h1{font:700 48px/46px "Arial Narrow","Helvetica Neue",Arial,sans-serif;text-transform:uppercase;margin:16px 0 8px}a{color:#f0f0ee}</style></head>
 <body><main>${MARK}<h1>Page not found</h1>
 <p>That page doesn't exist. <a id="home" href="/">Go to the Assay home page</a> or <a id="shop" href="/shop/">the shop</a>.</p></main>
 <script>if (location.hostname.endsWith("github.io")) { const b = "/" + location.pathname.split("/")[1] + "/"; document.getElementById("home").href = b; document.getElementById("shop").href = b + "shop/"; }</script></body></html>\n`);
 write("_headers", `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Content-Security-Policy: frame-ancestors 'none'\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n`);
+
+// Link previews and icons, added to every page at build time so the pages stay short. Previews need
+// absolute URLs: set SITE_URL when the site moves to its own domain.
+const SITE = (process.env.SITE_URL || "https://reynolm7-dev.github.io/robot-valuation/").replace(/\/?$/, "/");
+const attr = s => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+const pages = [];
+const walkHtml = d => readdirSync(d).forEach(f => { const p = join(d, f); statSync(p).isDirectory() ? walkHtml(p) : extname(p) === ".html" && pages.push(p); });
+walkHtml(OUT);
+for (const f of pages) {
+  const rel = f.slice(OUT.length + 1).replace(/\\/g, "/");
+  if (rel === "404.html" || rel.startsWith("brand/")) continue;
+  let html = readFileSync(f, "utf8");
+  const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || "Assay";
+  const desc = (html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || "";
+  const up = "../".repeat(rel.split("/").length - 1);
+  const url = SITE + rel.replace(/index\.html$/, "");
+  const tags = [
+    !html.includes('property="og:title"') && `<meta property="og:title" content="${attr(title.replace(/: Assay$/, ""))}">`,
+    !html.includes('property="og:description"') && desc && `<meta property="og:description" content="${desc}">`,
+    !html.includes('property="og:type"') && `<meta property="og:type" content="website">`,
+    `<meta property="og:site_name" content="Assay">`,
+    `<meta property="og:url" content="${url}">`,
+    `<meta property="og:image" content="${SITE}img/share.png">`,
+    `<meta property="og:image:width" content="1200">`, `<meta property="og:image:height" content="630">`,
+    `<meta property="og:image:alt" content="Assay: used industrial robots. Tested, valued, ready to finance.">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+    `<link rel="icon" href="${up}img/favicon-32.png" sizes="32x32" type="image/png">`,
+    `<link rel="apple-touch-icon" href="${up}img/apple-touch-icon.png">`,
+    `<meta name="theme-color" content="#000000">`,
+  ].filter(Boolean).join("\n");
+  html = html.replace(/(<link rel="icon"[^>]*>)/, `$1\n${tags}`);
+  if (!html.includes('rel="apple-touch-icon"')) throw new Error("No icon link to anchor the preview tags in " + rel);
+  writeFileSync(f, html);
+}
 
 // Check every local link and asset in every page resolves to a file in dist/ (catches moved pages and typos).
 const files = [];

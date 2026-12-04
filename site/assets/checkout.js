@@ -28,7 +28,7 @@
   const addons = setup ? (setup.addons || []) : [];
   const tool = setup ? setup.tool : null;
   $("coTitle").textContent = l ? `Buy: ${l.make} ${l.model}` : `Request: ${m.make} ${m.model}`;
-  document.title = `${$("coTitle").textContent} · Assay`;
+  document.title = `${$("coTitle").textContent}: Assay`;
 
   box.innerHTML = `<div class="co">
   <form id="coForm" novalidate>

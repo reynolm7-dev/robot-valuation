@@ -5,13 +5,13 @@
   await M.load();
   const id = A.param("id"), l = id && M.byId(id), box = $("robot");
   if (!l) {
-    document.title = "Robot not found · Assay";
+    document.title = "Robot not found: Assay";
     box.innerHTML = `<h1 class="sr">Robot not found</h1>` + M.emptyState({ label: "Robot not found", text: "This robot isn't listed, or it has been sold. Browse the robots for sale, or tell us what you need and we'll look for one." }) +
       `<div class="actions" style="margin-top:16px;max-width:520px"><a class="btn" href="./#browse">Robots for sale</a><a class="btn secondary" href="./#want">Tell us what you need</a></div>`;
     return;
   }
   const name = `${l.make} ${l.model}`, f = M.CFG.finance, m = M.modelById(l.catalogId), ready = M.isReady(l), V = l.valuation, P = l.price || (V && V.mid);
-  document.title = `${name} · Assay`; $("crumb").textContent = name;
+  document.title = `${name}: Assay`; $("crumb").textContent = name;
   const lo = V ? Math.min(V.low, P) * 0.92 : 0, hi = V ? Math.max(V.high, P) * 1.08 : 1, pos = x => ((x - lo) / (hi - lo) * 100).toFixed(1) + "%";
   const icon = r => r === "pass" || r === "provided" ? `<span class="ok" title="Passed">${M.SVG_CHECK}</span>` : r === "flag" || r === "requested" ? `<span class="warn" title="Needs attention">${M.SVG_FLAG}</span>` : `<span class="bad" title="Missing">${M.SVG_CROSS}</span>`;
 
