@@ -4,7 +4,7 @@ Model: price / price_when_new = (1 - rate) ** age
 Fit:   least squares on log(share of new) against age, through the origin
        (a new robot is worth 100% of its new price at age 0).
 
-Usage: python3 tools/fit_rate.py data/cobot-comparables-verified-2026-11-30.csv --as-of 2026
+Usage: python3 tools/fit_rate.py ../robot-valuation-data/data/cobot-comparables-verified-2026-11-30.csv --as-of 2026
 """
 import csv, math, sys, argparse, statistics
 

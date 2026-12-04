@@ -1,7 +1,9 @@
-"""Merge scraped price records into one normalized file: data/comparables.csv.
+"""Merge scraped price records into one normalized file: comparables.csv in the private data repo
+(reynolm7-dev/robot-valuation-data, cloned next to this repo).
 
 Inputs are the JSON files written by the parsers in tools/scrape/ (raw pages are not kept in the repo):
-  python3 tools/merge_comps.py harmonicrange.json robotpricer.json resale.json
+  python3 tools/merge_comps.py ../robot-valuation-data/raw/harmonicrange-2026-12.json \
+      ../robot-valuation-data/raw/robotpricer-2026-12.json ../robot-valuation-data/raw/resale-2026-12.json
 
 Rules
 - One row per price record. price_type is sold (a completed sale), asking (a live listing) or new
@@ -14,7 +16,10 @@ Rules
 import csv, json, re, sys, hashlib, os
 
 ASOF = "2026-12"
-OUT = os.path.join(os.path.dirname(__file__), "..", "data", "comparables.csv")
+# The price data lives in the private repo reynolm7-dev/robot-valuation-data, cloned next to this one.
+# Set ASSAY_DATA to use another location.
+DATA = os.environ.get("ASSAY_DATA") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "robot-valuation-data")
+OUT = os.path.join(DATA, "data", "comparables.csv")
 
 MAKES = {"FANUC": "FANUC", "KUKA": "KUKA", "ABB": "ABB", "YASKAWA": "Yaskawa", "MOTOMAN": "Yaskawa",
          "UNIVERSAL ROBOTS": "Universal Robots", "UNIVERSAL": "Universal Robots", "EPSON": "Epson",

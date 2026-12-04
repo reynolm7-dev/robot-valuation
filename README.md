@@ -38,18 +38,17 @@ is also how it prints. Brand book: https://claude.ai/artifact/35umaz2Mnr4ar9EvKb
 4. Click **Print or save as PDF**, or **Copy link** to share the same set-up.
 
 ## Price data
-- `data/comparables.csv`: 979 used-robot prices for 235 models (Harmonic Range, RobotPricer, resale.info, collected
-  December 2026), with a `flag` column for likely parts and outliers. See `data/README.md`.
-- The desk reads `site/assets/comps.js`, generated from the CSV: `python3 tools/comps_site.py`.
-- To refresh: download the source pages again, run the parsers in `tools/scrape/`, then
-  `python3 tools/merge_comps.py hr.json rp.json rs.json` and `python3 tools/comps_site.py`.
+- The data (979 used-robot prices for 235 models, the raw source pages and older hand-checked files) is in the
+  **private** repo `reynolm7-dev/robot-valuation-data`. Clone it next to this repo; see `data/README.md`.
+- The desk reads `site/assets/comps.js`, generated from that data: `python3 tools/comps_site.py`.
+- Refresh steps, with the parsers in `tools/scrape/`, are in the data repo's README.
 
 ## Important
 - **Cobot rate: 19.5% a year, fitted to 7 actual sales** (UR3e and UR5e, US eBay, Nov 2025 to Feb 2026).
   Plausible range 17.5–21.5%. To refit after adding sales to the CSV:
-  `python3 tools/fit_rate.py data/cobot-comparables-verified-2026-11-30.csv --as-of 2026`
+  `python3 tools/fit_rate.py ../robot-valuation-data/data/cobot-comparables-verified-2026-11-30.csv --as-of 2026`
 - The arm, AMR and humanoid rates in `CATEGORIES` (top of `site/assets/valuation.js`) are still **placeholders**.
-  `python3 tools/fit_rates.py` compares same-model prices at different ages; see `data/README.md` for what it shows so far.
+  `python3 tools/fit_rates.py` compares same-model prices at different ages; see the data repo's `data/README.md` for what it shows so far.
 - Reports are indicative, not formal appraisals.
 
 ## Roadmap

@@ -1,4 +1,4 @@
-"""Fit a yearly depreciation rate per category from data/comparables.csv, without needing prices when new.
+"""Fit a yearly depreciation rate per category from comparables.csv in the private data repo, without needing prices when new.
 
 Same-model records at different ages are compared with each other (a fixed effect per model):
     log(price) = a[model] + age * log(1 - rate)
@@ -10,7 +10,10 @@ Run:  python3 tools/fit_rates.py          (prints the fit, with a bootstrap rang
 """
 import csv, math, os, random
 
-PATH = os.path.join(os.path.dirname(__file__), "..", "data", "comparables.csv")
+# The price data lives in the private repo reynolm7-dev/robot-valuation-data, cloned next to this one.
+# Set ASSAY_DATA to use another location.
+DATA = os.environ.get("ASSAY_DATA") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "robot-valuation-data")
+PATH = os.path.join(DATA, "data", "comparables.csv")
 ASK_DISCOUNT = 0.30
 
 

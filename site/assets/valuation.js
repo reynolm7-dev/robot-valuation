@@ -1,5 +1,5 @@
 /* Valuation desk (resources/valuation/): pick a model, weigh it against real sale and asking prices
-   (assets/comps.js, built from data/comparables.csv), and print an indicative report.
+   (assets/comps.js, built from comparables.csv in the private data repo), and print an indicative report.
    The model below is the same one described in resources/how-we-value.html. */
 (function () {
   const A = window.ASSAY, $ = A.$, e = A.esc, D = window.ASSAY_COMPS;
@@ -351,7 +351,7 @@
       <div><dt>${A.num(D.models.length)}</dt><dd>Models, from FANUC and ABB arms to cobots, mobile robots and humanoids</dd></div>
       <div><dt>${D.sources.length}</dt><dd>Public price sources, collected ${e(D.asOf)}</dd></div>`;
     $("sources").innerHTML = `<ul class="srcList">${D.sources.map(s => `<li><a href="https://${e(s.site)}/" rel="noopener" target="_blank">${e(s.name)}</a><span>${e(s.about)}</span></li>`).join("")}</ul>
-      <p class="small">Parts, units sold for parts, whole cells and consumer robots are left out, and so are prices far outside the rest for the same model. Every price links to the page it came from. ${e(D.fxNote)} The full list, with the rules used to clean it, is in the project's data folder.</p>`;
+      <p class="small">Parts, units sold for parts, whole cells and consumer robots are left out, and so are prices far outside the rest for the same model. Every price links to the page it came from. ${e(D.fxNote)}</p>`;
   }
   function render() {
     const res = compute();
