@@ -44,7 +44,7 @@
 
   /* ---------- Guide visuals ---------- */
   // The same curve as the valuation desk (site/resources/valuation/): declining balance with a floor.
-  const CURVE = { cobot: { rate: 0.195, floor: 0.12, band: [0.175, 0.215], fitted: true }, arm: { rate: 0.12, floor: 0.15 }, amr: { rate: 0.22, floor: 0.08 }, humanoid: { rate: 0.35, floor: 0.05 } };
+  const CURVE = { cobot: { rate: 0.135, floor: 0.12, band: [0.111, 0.164], fitted: true }, arm: { rate: 0.094, floor: 0.15, band: [0.058, 0.127], fitted: true }, amr: { rate: 0.22, floor: 0.08 }, humanoid: { rate: 0.35, floor: 0.05 } };
   const resid = (c, age, rate = c.rate) => Math.max(c.floor, Math.pow(1 - rate, Math.max(0, age)));
   const NS = "http://www.w3.org/2000/svg";
   const pct = v => Math.round(v * 100) + "%";
@@ -80,8 +80,8 @@
   // How we value: the curve for each kind of robot.
   if ($("curveChart")) {
     let cat = "cobot";
-    const NOTE = { cobot: "Cobot: 19.5% a year, fitted to 7 actual sales. Shaded: the plausible range, 17.5% to 21.5%. Floor 12% of the price when new.",
-      arm: "Industrial arm: 12% a year, floor 15%. A placeholder rate until we have enough sales.", amr: "Mobile robot: 22% a year, floor 8%. A placeholder rate until we have enough sales.", humanoid: "Humanoid: 35% a year, floor 5%. A placeholder rate until we have enough sales." };
+    const NOTE = { cobot: "Cobot: 13.5% a year, fitted to 11 used prices of 3 models. Shaded: the range from the lowest and highest estimates of the price when new, 11% to 16.5%. Floor 12% of the price when new.",
+      arm: "Industrial arm: 9.4% a year, fitted to 31 used prices of 7 models. Shaded: the range from the lowest and highest estimates of the price when new, 6% to 12.5%. Floor 15%.", amr: "Mobile robot: 22% a year, floor 8%. A placeholder rate until we have enough sales.", humanoid: "Humanoid: 35% a year, floor 5%. A placeholder rate until we have enough sales." };
     const draw = () => {
       const c = CURVE[cat], xs = Array.from({ length: 13 }, (_, i) => i), ys = xs.map(a => resid(c, a));
       const band = c.band && [xs.map(a => resid(c, a, c.band[1])), xs.map(a => resid(c, a, c.band[0]))];

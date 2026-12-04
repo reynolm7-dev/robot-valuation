@@ -38,17 +38,20 @@ is also how it prints. Brand book: https://claude.ai/artifact/35umaz2Mnr4ar9EvKb
 4. Click **Print or save as PDF**, or **Copy link** to share the same set-up.
 
 ## Price data
-- The data (979 used-robot prices for 235 models, the raw source pages and older hand-checked files) is in the
+- The data (921 used-robot prices for 235 models, the raw source pages and older hand-checked files) is in the
   **private** repo `reynolm7-dev/robot-valuation-data`. Clone it next to this repo; see `data/README.md`.
 - The desk reads `site/assets/comps.js`, generated from that data: `python3 tools/comps_site.py`.
 - Refresh steps, with the parsers in `tools/scrape/`, are in the data repo's README.
 
 ## Important
-- **Cobot rate: 19.5% a year, fitted to 7 actual sales** (UR3e and UR5e, US eBay, Nov 2025 to Feb 2026).
-  Plausible range 17.5–21.5%. To refit after adding sales to the CSV:
-  `python3 tools/fit_rate.py ../robot-valuation-data/data/cobot-comparables-verified-2026-11-30.csv --as-of 2026`
-- The arm, AMR and humanoid rates in `CATEGORIES` (top of `site/assets/valuation.js`) are still **placeholders**.
-  `python3 tools/fit_rates.py` compares same-model prices at different ages; see the data repo's `data/README.md` for what it shows so far.
+- **Fitted rates (December 2026), in `CATEGORIES` at the top of `site/assets/valuation.js`:**
+  cobots 13.5% a year (11 used prices, 8 of them sales, of UR3e, UR5e and UR10e) and industrial arms 9.4% a year
+  (31 used prices, 15 of them sales, of 7 FANUC, Yaskawa and ABB models). Both compare used prices with
+  estimated prices when new from third-party guides (`data/new-prices-2026-12.csv` in the data repo). Plausible
+  ranges, from the lowest and highest new-price estimates: cobots 11–16.5%, arms 6–12.5%. Refit with
+  `python3 tools/fit_rates.py`. These replace the earlier 19.5% cobot rate (7 sales, some of them counted twice)
+  and the 12% arm placeholder.
+- Mobile robot (22%) and humanoid (35%) rates are still **placeholders**.
 - Reports are indicative, not formal appraisals.
 
 ## Roadmap

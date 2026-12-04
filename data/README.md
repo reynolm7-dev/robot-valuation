@@ -8,4 +8,4 @@ To work with it, clone it next to this repo (`../robot-valuation-data`) or set `
 here read it from there: `tools/merge_comps.py`, `tools/comps_site.py`, `tools/fit_rates.py`. Refresh steps are in
 that repo's README.
 
-The site's own copy, `site/assets/comps.js`, holds the 822 prices the valuation desk uses and is published with the site.
+The site's own copy, `site/assets/comps.js`, holds the 776 prices the valuation desk uses and is published with the site.

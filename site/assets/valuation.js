@@ -5,12 +5,13 @@
   const A = window.ASSAY, $ = A.$, e = A.esc, D = window.ASSAY_COMPS;
 
   /* ---------- Model assumptions ----------
-     Arm, AMR and humanoid rates are PLACEHOLDERS: starting guesses, not market data.
-     The cobot rate is fitted to actual sales (tools/fit_rate.py). See data/README.md. */
+     Arm and cobot rates are fitted with tools/fit_rates.py (December 2026 data). AMR and humanoid rates are
+     PLACEHOLDERS: starting guesses, not market data. */
   const CATEGORIES = {
-    arm:      { label: "Industrial arm",                rate: 0.12, floor: 0.15 },
-    cobot:    { label: "Collaborative robot (cobot)",   rate: 0.195, floor: 0.12,
-                calibration: "fitted to 7 actual sales of Universal Robots UR3e and UR5e cobots (US eBay sales, Nov 2025 to Feb 2026). Plausible range 17.5–21.5% a year" },
+    arm:      { label: "Industrial arm",                rate: 0.094, floor: 0.15,
+                calibration: "fitted to 31 used prices (15 actual sales) of 7 FANUC, Yaskawa and ABB models, against estimated prices when new. Plausible range 6–12.5% a year" },
+    cobot:    { label: "Collaborative robot (cobot)",   rate: 0.135, floor: 0.12,
+                calibration: "fitted to 11 used prices (8 actual sales) of Universal Robots UR3e, UR5e and UR10e cobots, against estimated prices when new. Plausible range 11–16.5% a year" },
     amr:      { label: "Autonomous mobile robot (AMR)", rate: 0.22, floor: 0.08 },
     humanoid: { label: "Humanoid",                      rate: 0.35, floor: 0.05 },
   };

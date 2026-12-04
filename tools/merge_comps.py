@@ -159,18 +159,28 @@ for x in csv.DictReader(open(old)):
         price_type="new" if x["price_type"].startswith("new") else x["price_type"], date=x["date"], condition=x["condition"], includes=x["includes"], country="",
         source="Harmonic Range", channel="ebay", source_url=x["source_url"], notes="from the 30 Nov 2026 checked file")
 
-# Live listings repeated with the same model, price and year (relists, multi-unit lots) count once.
-# Harmonic Range records each sale separately, so its repeats are kept.
+# Repeats count once. Live listings: the same model, price and year (relists, multi-unit lots).
+# Harmonic Range: records identical in price, year, date, condition, contents and channel, which
+# show up in pairs on its pages and are almost always the same sale listed twice.
 uniq, dupes = [], 0
 seen_l = set()
 for r in rows:
-    k = (r["source"], r["model_key"], r["price"], r["price_type"], r["year"], r.get("channel"))
-    if r["source"] != "Harmonic Range" and k in seen_l:
+    if r["source"] == "Harmonic Range":
+        k = (r["source"], r["model_key"], r["price"], r["price_type"], r["year"], r["date"], r["condition"], r["includes"], r.get("channel"))
+    else:
+        k = (r["source"], r["model_key"], r["price"], r["price_type"], r["year"], r.get("channel"))
+    if k in seen_l:
         dupes += 1
         continue
     seen_l.add(k)
     uniq.append(r)
 rows = uniq
+
+# Years before the model existed are typos or mislabelled models.
+LAUNCH = {"UNIVERSALROBOTS:UR3E": 2018, "UNIVERSALROBOTS:UR5E": 2018, "UNIVERSALROBOTS:UR10E": 2018,
+          "UNIVERSALROBOTS:UR16E": 2019, "UNIVERSALROBOTS:UR20": 2022, "FANUC:LRMATE200ID": 2013,
+          "FANUC:LRMATE200ID7L": 2013, "FANUC:CRX10IA": 2019, "FANUC:CRX10IAL": 2019, "FANUC:M20ID25": 2018,
+          "YASKAWA:GP12": 2017, "YASKAWA:GP25": 2017, "UNITREE:G1": 2024, "UNITREE:H1": 2023}
 
 # Flag prices that are almost certainly parts or mislabelled lots, so the desk leaves them out.
 # Kept in the file for traceability. Floor: under 1,000 in any currency. Relative: under a quarter of
@@ -181,6 +191,9 @@ for r in rows:
     if r["price_type"] != "new":
         by.setdefault(r["model_key"], []).append(r["price"])
 for r in rows:
+    if r["year"] and r["model_key"] in LAUNCH and int(r["year"]) < LAUNCH[r["model_key"]]:
+        r["flag"] = "year before the model was launched"
+        continue
     m = median(by[r["model_key"]]) if len(by.get(r["model_key"], [])) >= 4 else None
     if r["price"] < 1000:
         r["flag"] = "below 1,000: likely a part"
