@@ -27,21 +27,29 @@ system (not a third-party UI kit), so the site stays consistent with the brand b
 is also how it prints. Brand book: https://claude.ai/artifact/35umaz2Mnr4ar9EvKbp9Ca
 
 ## How to make a report
-1. Fill in the subject robot: category, make, model, year, hours, price when new, condition and brand.
-2. Paste real comparables into the box, one per line: `description, year, price, price when new, sold|asking`.
-   Mark each one `sold` (an actual sale price) or `asking` (a listing price). If the last field is left out, it's
-   treated as asking. Asking prices are reduced by the discount setting (30% by default) and count half as much as sales.
-   For a comparable of the **same model** as the robot being valued, leave the price when new empty
-   (`LR Mate 200iD sale, 2014-2019, 16000, , sold`): the subject's new price is used, so it cancels out.
-   The year can be a range (`2014-2019`), in which case the midpoint is used. This is how to use the arm data in `data/`.
-3. Click **Print / save as PDF**.
+1. Search for the model under **Which robot?**. The form fills in, and the robot's real sale and asking prices
+   appear on a chart and in a table. Each price can be switched on or off; the buttons pick all dated prices, sales
+   only, or prices within 4 years of the robot's age.
+2. Check the year, hours, condition and price when new. The price when new is estimated from the prices in use
+   until you type a quote in; for the same model it cancels out of the comparables anyway.
+3. Optional: under **Add your own prices**, paste more, one per line: `description, year, price, price when new, sold|asking`.
+   Leave the price when new empty for the same model. Asking prices are reduced by the discount (30% by default) and
+   count half as much as sales.
+4. Click **Print or save as PDF**, or **Copy link** to share the same set-up.
+
+## Price data
+- `data/comparables.csv`: 979 used-robot prices for 235 models (Harmonic Range, RobotPricer, resale.info, collected
+  December 2026), with a `flag` column for likely parts and outliers. See `data/README.md`.
+- The desk reads `site/assets/comps.js`, generated from the CSV: `python3 tools/comps_site.py`.
+- To refresh: download the source pages again, run the parsers in `tools/scrape/`, then
+  `python3 tools/merge_comps.py hr.json rp.json rs.json` and `python3 tools/comps_site.py`.
 
 ## Important
 - **Cobot rate: 19.5% a year, fitted to 7 actual sales** (UR3e and UR5e, US eBay, Nov 2025 to Feb 2026).
   Plausible range 17.5–21.5%. To refit after adding sales to the CSV:
   `python3 tools/fit_rate.py data/cobot-comparables-verified-2026-11-30.csv --as-of 2026`
-- The arm, AMR and humanoid rates in `CATEGORIES` (top of the script in `site/resources/valuation/index.html`) are still **placeholders**.
-  Log every listing with its source, and prefer actual sales over asking prices.
+- The arm, AMR and humanoid rates in `CATEGORIES` (top of `site/assets/valuation.js`) are still **placeholders**.
+  `python3 tools/fit_rates.py` compares same-model prices at different ages; see `data/README.md` for what it shows so far.
 - Reports are indicative, not formal appraisals.
 
 ## Roadmap

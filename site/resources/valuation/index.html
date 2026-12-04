@@ -2,392 +2,104 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Valuation desk · Assay</title>
-<script src="../../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Valuation desk: Assay</title>
+<meta name="description" content="Value a used industrial robot, cobot, mobile robot or humanoid against real sale and asking prices, and print the report.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'">
 <link rel="icon" href="../../brand/assay-hallmark-brass.svg" type="image/svg+xml">
+<script src="../../assets/theme.js"></script>
 <link rel="stylesheet" href="../../brand/assay.css">
-<style>
-/* Layout: the Vault desk (inputs, left) beside a Porcelain paper report (right), which is also what prints. */
-*{box-sizing:border-box}
-body{margin:0;background:var(--ground);color:var(--ink);font:400 15px/24px var(--font-sans);-webkit-font-smoothing:antialiased}
-:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.bar{border-bottom:1px solid var(--hairline)}
-.bar .in{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:var(--space-6);min-height:64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.logo{display:inline-flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
-.logo svg.plate{display:block;width:88px;height:auto;color:var(--ink)}
-.bar .tool{font:600 13px/18px var(--font-sans);color:var(--ink-muted);padding-left:var(--space-6);border-left:1px solid var(--hairline)}
-.bar a.nav{margin-left:auto;color:var(--ink);text-decoration:none;font:600 15px/1 var(--font-display);letter-spacing:.1em;text-transform:uppercase}
-.bar a.nav:hover{text-decoration:underline;text-underline-offset:6px}
-.bar a.nav + a.nav{margin-left:var(--space-6)}
-@media (max-width:600px){.bar .tool{display:none}.bar a.nav{font-size:14px;letter-spacing:.06em}.bar a.nav + a.nav{margin-left:var(--space-4)}.bar .in{gap:var(--space-4)}}
-.intro{max-width:1320px;margin:0 auto;padding:var(--space-8) max(16px,env(safe-area-inset-right,0px)) var(--space-4) max(16px,env(safe-area-inset-left,0px))}
-.intro h1{margin:0 0 var(--space-2);font:700 56px/54px var(--font-display);text-transform:uppercase;letter-spacing:.01em}
-.intro p{margin:0;max-width:70ch;color:var(--ink-muted)}
-@media (max-width:600px){.intro h1{font-size:32px;line-height:38px}}
-main{display:grid;grid-template-columns:400px minmax(0,1fr);gap:var(--space-6);max-width:1320px;margin:0 auto;padding:var(--space-4) max(16px,env(safe-area-inset-right,0px)) var(--space-12) max(16px,env(safe-area-inset-left,0px))}
-@media (max-width:960px){main{grid-template-columns:1fr}}
-main > *{min-width:0}
-.panel{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-md);padding:var(--space-6)}
-.panel + .panel{margin-top:var(--space-4)}
-.panel h2{margin:0 0 var(--space-2);font:600 24px/28px var(--font-display);text-transform:uppercase;letter-spacing:.01em}
-label{display:block;margin:var(--space-3) 0 6px;font:600 13px/18px var(--font-sans);color:var(--ink-muted)}
-input,select,textarea{width:100%;min-height:42px;font:inherit;color:var(--ink);background:var(--surface-sunken);border:1px solid var(--rule-strong);border-radius:var(--radius-xs);padding:8px 10px}
-textarea{font:400 13px/20px var(--font-mono);min-height:130px;resize:vertical}
-input::placeholder,textarea::placeholder{color:var(--ink-muted)}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
-.row > div{min-width:0}
-.hint{margin:var(--space-3) 0 0;font-size:13px;line-height:20px;color:var(--ink-muted)}
-.hint b{color:var(--ink)}
-.hint code{font:400 12px/1 var(--font-mono);color:var(--ink)}
-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 var(--space-6);border-radius:0;border:1px solid var(--ink);background:transparent;color:var(--ink);font:600 16px/1 var(--font-display);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
-button:hover{background:var(--ink);color:var(--ground)}
-button.secondary{border-color:var(--rule-strong)}
-button.secondary:hover{background:transparent;color:var(--ink);border-color:var(--ink)}
-.actions{display:flex;gap:var(--space-3);margin-top:var(--space-4);flex-wrap:wrap}
-
-/* The report: a Porcelain document. Older colour names used by the report script map onto brand tokens here. */
-.report{--accent:var(--steel);--accent-soft:var(--brass-wash);--warn:var(--brass);--warn-soft:var(--brass-wash);--muted:var(--ink-muted);--line:var(--hairline);--panel:var(--surface);--bg:var(--surface-sunken);
-  background:var(--surface);color:var(--ink);border:1px solid var(--hairline);border-radius:var(--radius-md);padding:var(--space-12) 56px;font:400 15px/24px var(--font-sans)}
-@media (max-width:700px){.report{padding:var(--space-6) var(--space-4)}}
-.rep-brand{display:flex;align-items:center;gap:10px;margin-bottom:var(--space-6)}
-.rep-brand svg.plate{display:block;width:84px;height:auto;color:var(--ink)}
-.rep-brand em{margin-left:auto;font:600 13px/18px var(--font-sans);font-style:normal;color:var(--ink-muted)}
-.rep-head{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--space-4);flex-wrap:wrap;border-bottom:1px solid var(--ink);padding-bottom:var(--space-4)}
-.rep-head h2{margin:0 0 var(--space-1);font:600 36px/40px var(--font-display);text-transform:uppercase;letter-spacing:.01em}
-.rep-head .small{font:400 13px/20px var(--font-mono);color:var(--ink-muted)}
-.rep-head .meta{text-align:right;font:400 12px/18px var(--font-mono);color:var(--ink-muted)}
-.rep-seal{margin-top:var(--space-4)}
-.banner{margin:var(--space-4) 0 0;padding:var(--space-3) var(--space-4);border:1px solid var(--hairline);border-left:0;border-right:0;font-size:13px;line-height:20px;color:var(--ink-muted)}
-.headline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:var(--space-8) 0 var(--space-4);border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline)}
-@media (max-width:600px){.headline{grid-template-columns:1fr}}
-.tile{padding:var(--space-4) var(--space-4) var(--space-4) 0}
-.tile + .tile{padding-left:var(--space-4);border-left:1px solid var(--hairline)}
-@media (max-width:600px){.tile + .tile{padding-left:0;border-left:0;border-top:1px solid var(--hairline)}}
-.tile .k{font:600 13px/18px var(--font-sans);color:var(--ink-muted)}
-.tile .v{margin-top:var(--space-1);font:600 34px/38px var(--font-display);text-transform:uppercase;letter-spacing:.01em;font-variant-numeric:lining-nums tabular-nums}
-.tile .s{font:400 12px/18px var(--font-mono);color:var(--ink-muted)}
-.tile.main .v{color:var(--brass)}
-h3{margin:var(--space-8) 0 var(--space-3);font:600 13px/18px var(--font-sans);color:var(--ink-muted)}
-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--hairline)}
-th{font:600 13px/18px var(--font-sans);color:var(--ink-muted)}
-td.num,th.num{text-align:right;font-family:var(--font-mono)}
-.scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
-@media (max-width:600px){.report table{font-size:12px}.report th,.report td{padding:5px 6px}}
-tr.total td{font-weight:600;color:var(--ink);border-top:1px solid var(--ink);border-bottom:0}
-.chart{width:100%;height:auto;display:block;margin-top:var(--space-2)}
-.chart text{fill:var(--ink-muted);font:400 11px var(--font-mono)}
-.small{font-size:13px;line-height:20px;color:var(--ink-muted)}
-.conf{display:inline-block;padding:2px 8px;border-radius:var(--radius-xs);border:1px solid var(--brass);font:600 12px/16px var(--font-sans);color:var(--brass);background:var(--brass-wash)}
-
-@media print{
-  @page{margin:14mm}
-  :root{color-scheme:light}
-  html,body{background:#fff !important}
-  .bar,.intro,.inputs{display:none !important}
-  main{display:block;padding:0;max-width:none}
-  .report{border:0;padding:0;border-radius:0}
-  table,svg,.headline{break-inside:avoid}
-  h3{break-after:avoid}
-}
-.sitefoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;max-width:1280px;margin:0 auto;padding:24px 16px 48px;border-top:1px solid var(--hairline);font-size:13px;line-height:20px;color:var(--ink-muted)}
-.sitefoot a{color:var(--ink-muted)}
-@media print{.sitefoot{display:none}}
-</style>
+<link rel="stylesheet" href="../../assets/site.css">
 </head>
-<body>
-<header class="bar"><div class="in">
-  <a class="logo" href="../../" aria-label="Assay home"><svg class="plate" viewBox="0 0 93 33" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M1.5 1.5H91.5V31.5H1.5ZM2.6 2.6V30.4H90.4V2.6Z"/><path d="M0 0h3v3h-3ZM1 1v1h1v-1Z"/><path d="M0 30h3v3h-3ZM1 31v1h1v-1Z"/><path d="M90 0h3v3h-3ZM91 1v1h1v-1Z"/><path d="M90 30h3v3h-3ZM91 31v1h1v-1Z"/><path transform="translate(7.1 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(23.3 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(39.5 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(55.7 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(71.9 4.5)" d="M0 0H6V8.5L7 9.5L8 8.5V0H14V11L11 14V24H3V14L0 11Z"/></g></svg></a>
-  <span class="tool">Valuation desk</span>
-  <a class="nav" href="../../shop/">Shop</a> <a class="nav" href="../">Resources</a>
-</div></header>
-<div class="intro">
-  <h1>Valuation desk</h1>
-  <p>Indicative desk valuations for used industrial robots, cobots, AMRs and humanoids. Enter the robot and its comparables on the left; the report on the right updates as you type, and prints as a PDF.</p>
-</div>
+<body data-page="valuation">
+<main id="main">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../../">Home</a><span aria-hidden="true">/</span><a href="../">Resources</a><span aria-hidden="true">/</span><span>Valuation desk</span></nav>
+    <header class="deskHead">
+      <h1>Valuation desk</h1>
+      <p class="lede">Value a used robot against what the same model actually sold for and is listed at. Pick the model, check the prices it rests on, and print the report.</p>
+      <div class="pick" id="pick">
+        <label for="q" class="pickLabel">Which robot?</label>
+        <div class="pickBox">
+          <input id="q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qList" autocomplete="off" spellcheck="false" placeholder="Search by make or model, for example UR5e or R-2000iB">
+          <ul class="pickList" id="qList" role="listbox" aria-label="Models with price data" hidden></ul>
+        </div>
+        <p class="small" id="pickNote"></p>
+      </div>
+      <dl class="specRow deskSpecs" id="deskSpecs"></dl>
+    </header>
+  </div>
 
-<main>
-  <section class="inputs">
-    <div class="panel">
-      <h2>Subject asset</h2>
-      <label for="category">Category</label>
-      <select id="category"></select>
-      <div class="row">
-        <div><label for="make">Make</label><input id="make" value="Example Robotics"></div>
-        <div><label for="model">Model</label><input id="model" value="CB-10"></div>
+  <div class="wrap desk">
+    <section class="deskIn" aria-labelledby="robotH">
+      <h2 id="robotH">The robot</h2>
+      <div class="fgrid">
+        <label class="wide">Kind of robot<select id="category"></select></label>
+        <label>Make<input id="make"></label>
+        <label>Model<input id="model"></label>
+        <label>Year built<input id="year" type="number" inputmode="numeric" min="1980" max="2030"></label>
+        <label>Operating hours<input id="hours" type="number" inputmode="numeric" min="0"></label>
+        <label>Currency<select id="currency"><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="USD">USD</option></select></label>
+        <label>Price when new<input id="newPrice" type="number" inputmode="numeric" min="0"></label>
+        <label>Condition<select id="condition"><option value="excellent">Excellent</option><option value="good">Good</option><option value="fair">Fair</option><option value="poor">Poor</option></select></label>
+        <label>Brand resale<select id="brand"><option value="1">Major brand</option><option value="2">Established</option><option value="3">Niche or unknown</option></select></label>
+        <label>Forecast, years<input id="horizon" type="number" min="1" max="10"></label>
+        <label>Advance rate, %<input id="advance" type="number" min="0" max="100"></label>
+        <label class="wide">Discount on asking prices, %<input id="askDiscount" type="number" min="0" max="80"></label>
       </div>
-      <div class="row">
-        <div><label for="year">Year built</label><input id="year" type="number" value="2023"></div>
-        <div><label for="hours">Operating hours</label><input id="hours" type="number" value="6000"></div>
+      <p class="small">When you pick a model, the price when new is estimated from its prices. Type in a quote if you have one: it only moves the depreciation model, not the prices of the same model.</p>
+      <details class="tune" id="ownBox">
+        <summary>Add your own prices <span id="ownCount"></span></summary>
+        <label class="ownLabel">One per line: description, year, price, price when new, sold or asking. Leave price when new empty for the same model.
+          <textarea id="comps" spellcheck="false" placeholder="Dealer quote, 2019, 14000, , asking&#10;Auction lot 112, 2017, 11500, , sold"></textarea></label>
+      </details>
+      <div class="fgrid">
+        <label>Prepared for<input id="client" placeholder="Lender or buyer"></label>
+        <label>Prepared by<input id="preparer" placeholder="Your name"></label>
       </div>
-      <div class="row">
-        <div><label for="currency">Currency</label>
-          <select id="currency"><option value="EUR">€ EUR</option><option value="GBP">£ GBP</option><option value="USD">$ USD</option></select></div>
-        <div><label for="newPrice">Price when new</label><input id="newPrice" type="number" value="35000"></div>
-      </div>
-      <div class="row">
-        <div><label for="condition">Condition</label>
-          <select id="condition">
-            <option value="excellent">Excellent</option><option value="good" selected>Good</option>
-            <option value="fair">Fair</option><option value="poor">Poor</option>
-          </select></div>
-        <div><label for="brand">Brand liquidity</label>
-          <select id="brand">
-            <option value="1">Major brand, active resale market</option>
-            <option value="2" selected>Established brand</option>
-            <option value="3">Niche / unknown brand</option>
-          </select></div>
-      </div>
-      <div class="row">
-        <div><label for="horizon">Forecast horizon (years)</label><input id="horizon" type="number" min="1" max="10" value="3"></div>
-        <div><label for="advance">Illustrative advance rate (%)</label><input id="advance" type="number" min="0" max="100" value="60"></div>
-      </div>
-    </div>
+    </section>
 
-    <div class="panel">
-      <h2>Comparables</h2>
-      <label for="comps">Paste comparables in CSV form, one per line: description, year, price, price when new, sold or asking</label>
-      <textarea id="comps" placeholder="UR3e like new, 2023, 12000, 24950, sold&#10;UR5e used, 2022, 30000, 35000, asking&#10;Same model as subject, 2014-2019, 16000, , sold"></textarea>
-      <label for="askDiscount">Discount on asking prices (%)</label>
-      <input id="askDiscount" type="number" min="0" max="80" value="30">
-      <p class="hint">Use real listings only, and note your sources. Mark each comparable as <b>sold</b> (an actual sale price) or <b>asking</b> (a listing price). If the last field is left out, it's treated as asking. If the comparable is the <b>same model</b> as the robot you're valuing, leave the price when new empty (<code>2017, 16000, , sold</code>): the subject's new price is used, so it cancels out. The year can be a range such as <code>2014-2019</code>, in which case the midpoint is used. Asking prices are reduced by the discount above, and they count half as much as sales. With no comparables, the estimate comes from the depreciation model alone, and its confidence is low.</p>
-    </div>
+    <section class="deskMkt" aria-labelledby="mktH">
+      <div class="mktHead">
+        <h2 id="mktH">Market evidence</h2>
+        <p class="small" id="mktNote"></p>
+      </div>
+      <figure class="chartBox mktChart">
+        <div class="legend" id="mktLegend"><span class="lgSold">Sold</span><span class="lgAsk">Asking, less discount</span><span class="lgCurve">Depreciation curve</span><span class="lgYou">This robot</span></div>
+        <div class="chart" id="mktChart" role="img" aria-label="Prices of this model by year built, with the depreciation curve and this robot's range"></div>
+      </figure>
+      <div class="compBar">
+        <div class="seg" role="group" aria-label="Which prices to use">
+          <button type="button" data-use="all" aria-pressed="true">All dated</button>
+          <button type="button" data-use="sold" aria-pressed="false">Sales only</button>
+          <button type="button" data-use="near" aria-pressed="false">Within 4 years</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="undated"> Include prices without a year</label>
+      </div>
+      <div class="compWrap"><table class="compTable" id="compTable"></table></div>
+    </section>
+  </div>
 
-    <div class="panel">
+  <div class="wrap repWrap">
+    <div class="repBar">
       <h2>Report</h2>
-      <div class="row">
-        <div><label for="client">Prepared for</label><input id="client" placeholder="Lender / buyer"></div>
-        <div><label for="preparer">Prepared by</label><input id="preparer" placeholder="Your name"></div>
-      </div>
       <div class="actions">
-        <button id="print">Print / save as PDF</button>
-        <button class="secondary" id="reset">Reset</button>
+        <button type="button" id="print">Print or save as PDF</button>
+        <button type="button" class="secondary" id="share">Copy link</button>
+        <button type="button" class="secondary" id="reset">Reset</button>
       </div>
     </div>
-  </section>
-
-  <article class="report" id="report" data-theme="porcelain" aria-live="polite"></article>
+    <article class="report" id="report" data-theme="porcelain" aria-live="polite"></article>
+    <section class="deskSources" aria-labelledby="srcH">
+      <h2 id="srcH">Where the prices come from</h2>
+      <div id="sources"></div>
+    </section>
+  </div>
 </main>
-<footer class="sitefoot"><span>© 2026 Assay · Indicative desk valuations, not formal appraisals</span><span><a href="../../shop/">Marketplace</a> · <a href="../../terms.html#valuations">Terms</a> · <a href="../../privacy.html">Privacy</a></span></footer>
-
-<script>
-/* ---------- Model assumptions ----------
-   Arm, AMR and humanoid rates are PLACEHOLDERS: starting guesses, not market data.
-   The cobot rate is fitted to actual sales (tools/fit_rate.py, data/cobot-comparables-verified-2026-11-30.csv). */
-const CATEGORIES = {
-  arm:      { label: "Industrial arm",                rate: 0.12, floor: 0.15 },
-  cobot:    { label: "Collaborative robot (cobot)",   rate: 0.195, floor: 0.12,
-              calibration: "fitted to 7 actual sales of Universal Robots UR3e and UR5e cobots (US eBay sales, Nov 2025 to Feb 2026). Plausible range 17.5–21.5% a year" },
-  amr:      { label: "Autonomous mobile robot (AMR)", rate: 0.22, floor: 0.08 },
-  humanoid: { label: "Humanoid",                      rate: 0.35, floor: 0.05 },
-};
-const CONDITION = { excellent: 1.05, good: 1.0, fair: 0.88, poor: 0.70 };
-const BRAND = { 1: 1.0, 2: 0.92, 3: 0.82 };
-const BRAND_LABEL = { 1: "Major brand, active resale market", 2: "Established brand", 3: "Niche / unknown brand" };
-const HOURS_PER_YEAR = 4000; // two-shift operation
-
-const $ = id => document.getElementById(id);
-const DEFAULTS = {};
-
-function residual(cat, age){
-  const c = CATEGORIES[cat];
-  return Math.max(c.floor, Math.pow(1 - c.rate, Math.max(0, age)));
-}
-function hoursAdj(age, hours){
-  const expected = Math.max(1, age) * HOURS_PER_YEAR;
-  const ratio = hours / expected;
-  return Math.min(1.10, Math.max(0.85, 1 - 0.10 * (ratio - 1)));
-}
-function median(a){
-  const s = [...a].sort((x,y)=>x-y), m = Math.floor(s.length/2);
-  return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2;
-}
-function parseComps(text){
-  return text.split(/\n/).map(l => l.trim()).filter(Boolean).map(l => {
-    const p = l.split(",").map(x => x.trim());
-    let type = "asking";
-    if (p.length && /^(sold|asking)$/i.test(p[p.length-1])) type = p.pop().toLowerCase();
-    if (p.length < 4) return null;
-    const desc = p.slice(0, p.length-3).join(", ");
-    const yearText = p[p.length-3], price = +p[p.length-2], newText = p[p.length-1];
-    // Year may be a single year or a range such as 2014-2019 (uses the midpoint).
-    const range = yearText.match(/^((?:19|20)\d{2})\s*[-–]\s*((?:19|20)\d{2})$/);
-    const year = range ? (+range[1] + +range[2]) / 2 : +yearText;
-    // Price when new may be left empty (or "same") for a comparable of the same model as the subject:
-    // the subject's new price is then used, so the two new prices cancel out.
-    const sameModel = /^(|-|same)$/i.test(newText);
-    const newPrice = sameModel ? null : +newText;
-    if (!year || !price || (!sameModel && !newPrice)) return null;
-    return { desc, year, yearText, price, newPrice, sameModel, type };
-  }).filter(Boolean);
-}
-function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-
-function compute(){
-  const nowYear = new Date().getFullYear();
-  const i = {
-    cat: $("category").value, make: $("make").value, model: $("model").value,
-    year: +$("year").value || nowYear, hours: +$("hours").value || 0,
-    newPrice: +$("newPrice").value || 0, cond: $("condition").value, brand: $("brand").value,
-    horizon: Math.max(1, Math.min(10, +$("horizon").value || 3)),
-    advance: Math.max(0, Math.min(100, +$("advance").value || 0)) / 100,
-    currency: $("currency").value, client: $("client").value, preparer: $("preparer").value,
-    askDiscount: Math.max(0, Math.min(80, +$("askDiscount").value || 0)) / 100,
-  };
-  const age = Math.max(0, nowYear - i.year);
-  const r = residual(i.cat, age), h = hoursAdj(age, i.hours), c = CONDITION[i.cond], b = BRAND[i.brand];
-  const modelValue = i.newPrice * r * h * c * b;
-
-  // Comparables: convert asking prices to expected sale prices, express each as % of new price,
-  // then roll it to the subject's age along the curve. Sales count fully, asking prices count half.
-  const comps = parseComps($("comps").value).map(cp => {
-    const cAge = Math.max(0, nowYear - cp.year);
-    const usedPrice = cp.type === "sold" ? cp.price : cp.price * (1 - i.askDiscount);
-    const compNew = cp.sameModel ? i.newPrice : cp.newPrice;
-    const ratio = compNew ? usedPrice / compNew : 0;
-    const implied = ratio * residual(i.cat, age) / residual(i.cat, cAge);
-    return { ...cp, cAge, usedPrice, ratio, implied, value: implied * i.newPrice * c };
-  });
-  const n = comps.length;
-  const nSold = comps.filter(x => x.type === "sold").length, nAsking = n - nSold;
-  const nEff = nSold + 0.5 * nAsking;
-  const compValue = n ? median(comps.map(x => x.value)) : null;
-  const w = n ? Math.min(0.7, 0.15 * nEff) : 0;
-  const mid = n ? (1 - w) * modelValue + w * compValue : modelValue;
-  const spread = Math.max(0.08, 0.20 - 0.02 * nEff);
-  const low = mid * (1 - spread), high = mid * (1 + spread);
-
-  const fAge = age + i.horizon;
-  const fHours = i.hours + i.horizon * HOURS_PER_YEAR;
-  const futureScale = residual(i.cat, fAge) / residual(i.cat, age) * hoursAdj(fAge, fHours) / h;
-  const future = mid * futureScale;
-
-  const confidence = nSold >= 4 ? "Medium–High" : nEff >= 1 ? "Medium" : "Low";
-  return { i, age, r, h, c, b, modelValue, comps, nSold, nAsking, compValue, w, mid, low, high, spread, future, fAge, confidence, nowYear };
-}
-
-function fmt(v, cur){
-  return new Intl.NumberFormat("en-IE", { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(Math.round(v / 100) * 100);
-}
-function pct(v){ return (v * 100).toFixed(0) + "%"; }
-function pct1(v){ const x = v * 100; return (Number.isInteger(x) ? x.toFixed(0) : x.toFixed(1)) + "%"; }
-
-function chart(res){
-  const { i, age, fAge } = res;
-  const W = 640, H = 214, P = { l: 44, r: 12, t: 12, b: 42 };
-  const maxAge = Math.max(8, fAge + 1);
-  const x = a => P.l + (a / maxAge) * (W - P.l - P.r);
-  const y = v => P.t + (1 - v) * (H - P.t - P.b);
-  let d = "";
-  for (let a = 0; a <= maxAge; a += 0.25) d += (a ? "L" : "M") + x(a).toFixed(1) + " " + y(residual(i.cat, a)).toFixed(1);
-  const grid = [0, .25, .5, .75, 1].map(v =>
-    `<line x1="${P.l}" x2="${W-P.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${P.l-6}" y="${y(v)+4}" text-anchor="end">${v*100}%</text>`).join("");
-  const xt = Array.from({ length: maxAge + 1 }, (_, a) => a).filter(a => a % (maxAge > 10 ? 2 : 1) === 0)
-    .map(a => `<text x="${x(a)}" y="${H-P.b+16}" text-anchor="middle">${a}</text>`).join("");
-  const pt = (a, lab, col) => `<circle cx="${x(a)}" cy="${y(residual(i.cat,a))}" r="4.5" fill="${col}"/>
-    <text x="${x(a)-8}" y="${y(residual(i.cat,a))+18}" text-anchor="end" style="fill:${col};font-weight:600">${lab}</text>`;
-  const comps = res.comps.map(cp => `<circle cx="${x(Math.min(cp.cAge, maxAge))}" cy="${y(Math.min(1, cp.ratio))}" r="3.5" fill="${cp.type === "sold" ? "var(--warn)" : "none"}" stroke="var(--warn)" stroke-width="1.5"/>`).join("");
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Residual value curve: share of price when new by age in years">
-    ${grid}${xt}
-    <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2"/>
-    ${comps}
-    ${pt(age, "Today", "var(--accent)")}
-    ${pt(fAge, "+" + i.horizon + "y", "var(--muted)")}
-    <text x="${(P.l+W-P.r)/2}" y="${H-4}" text-anchor="middle">Age (years)</text>
-  </svg>`;
-}
-
-const SVG_CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>';
-const SVG_FLAG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M8 3v6M8 12.5v.5"/></svg>';
-const SVG_MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M2.5 2.5H61.5V61.5H2.5ZM4.5 4.5V59.5H59.5V4.5Z"/><path d="M0 0h5.5v5.5h-5.5ZM1.85 1.85v1.8h1.8v-1.8Z"/><path d="M0 58.5h5.5v5.5h-5.5ZM1.85 60.35v1.8h1.8v-1.8Z"/><path d="M58.5 0h5.5v5.5h-5.5ZM60.35 1.85v1.8h1.8v-1.8Z"/><path d="M58.5 58.5h5.5v5.5h-5.5ZM60.35 60.35v1.8h1.8v-1.8Z"/><path transform="translate(19.05 9.8) scale(1.85)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/></g></svg>';
-/* The hallmark on the report: what this valuation rests on. */
-function seal(res){
-  const item = (ok, text) => `<span class="as-hallmark__item as-hallmark__item--${ok ? "ok" : "flag"}">${ok ? SVG_CHECK : SVG_FLAG}${esc(text)}</span>`;
-  const items = [];
-  if (res.nSold) items.push(item(true, `${res.nSold} actual sale${res.nSold === 1 ? "" : "s"}`));
-  if (res.nAsking) items.push(item(true, `${res.nAsking} asking price${res.nAsking === 1 ? "" : "s"}, discounted`));
-  if (!res.comps.length) items.push(item(false, "No comparables: model only"));
-  items.push(item(!!CATEGORIES[res.i.cat].calibration, CATEGORIES[res.i.cat].calibration ? "Rate fitted to sales" : "Placeholder rate"));
-  return `<div class="as-hallmark" role="group" aria-label="What this valuation rests on"><span class="as-hallmark__mark">${SVG_MARK}Assayed</span><span class="as-hallmark__items">${items.join("")}</span></div>`;
-}
-function render(){
-  const res = compute(), { i } = res, cur = i.currency;
-  const ref = "RV-" + res.nowYear + "-" + (i.make + i.model + i.year).replace(/[^A-Za-z0-9]/g, "").slice(0, 8).toUpperCase();
-  const today = new Date().toLocaleDateString("en-IE", { day: "numeric", month: "long", year: "numeric" });
-  const compsRows = res.comps.length ? res.comps.map(cp => `<tr>
-      <td>${esc(cp.desc)}</td><td>${cp.type === "sold" ? "Sold" : "Asking"}${cp.sameModel ? " · same model" : ""}</td><td class="num">${esc(cp.yearText)}</td><td class="num">${fmt(cp.price, cur)}</td>
-      <td class="num">${fmt(cp.usedPrice, cur)}</td><td class="num">${pct(cp.ratio)}</td><td class="num">${fmt(cp.value, cur)}</td></tr>`).join("")
-    : `<tr><td colspan="7" class="small">No comparables entered. The value rests on the depreciation model alone.</td></tr>`;
-
-  $("report").innerHTML = `
-    <div class="rep-brand"><svg class="plate" viewBox="0 0 93 33" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M1.5 1.5H91.5V31.5H1.5ZM2.6 2.6V30.4H90.4V2.6Z"/><path d="M0 0h3v3h-3ZM1 1v1h1v-1Z"/><path d="M0 30h3v3h-3ZM1 31v1h1v-1Z"/><path d="M90 0h3v3h-3ZM91 1v1h1v-1Z"/><path d="M90 30h3v3h-3ZM91 31v1h1v-1Z"/><path transform="translate(7.1 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(23.3 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(39.5 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(55.7 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(71.9 4.5)" d="M0 0H6V8.5L7 9.5L8 8.5V0H14V11L11 14V24H3V14L0 11Z"/></g></svg><em>Indicative valuation report</em></div>
-    <div class="rep-head">
-      <div>
-        <h2>${esc(i.make)} ${esc(i.model)}</h2>
-        <div class="small">${esc(CATEGORIES[i.cat].label)} · built ${i.year}</div>
-      </div>
-      <div class="meta">Ref ${ref}<br>${today}${i.client ? "<br>For: " + esc(i.client) : ""}${i.preparer ? "<br>By: " + esc(i.preparer) : ""}</div>
-    </div>
-    <div class="rep-seal">${seal(res)}</div>
-    <div class="banner">Indicative desk valuation, not a formal appraisal. ${CATEGORIES[i.cat].calibration
-      ? "The " + pct1(CATEGORIES[i.cat].rate) + " a year depreciation rate for this category is " + esc(CATEGORIES[i.cat].calibration) + ". That's a small sample, so treat it as a first estimate."
-      : "The depreciation rate for this category is a placeholder assumption until it's calibrated against market data."}</div>
-
-    <div class="headline">
-      <div class="tile main"><div class="k">Fair market value today</div><div class="v">${fmt(res.mid, cur)}</div><div class="s">Range ${fmt(res.low, cur)} – ${fmt(res.high, cur)}</div></div>
-      <div class="tile"><div class="k">Projected value in ${i.horizon} yrs</div><div class="v">${fmt(res.future, cur)}</div><div class="s">At age ${res.fAge}, assuming two-shift use</div></div>
-      <div class="tile"><div class="k">Illustrative max advance</div><div class="v">${fmt(res.low * i.advance, cur)}</div><div class="s">${pct(i.advance)} of the low estimate</div></div>
-    </div>
-    <div>Confidence: <span class="conf">${res.confidence}</span> <span class="small">· ${res.nSold} sold, ${res.nAsking} asking${res.nAsking ? " (discounted " + pct(i.askDiscount) + ")" : ""} · range ±${pct(res.spread)}</span></div>
-
-    <h3>Subject asset</h3>
-    <table>
-      <tr><th>Category</th><td>${esc(CATEGORIES[i.cat].label)}</td><th>Age</th><td>${res.age} yrs (built ${i.year})</td></tr>
-      <tr><th>Make / model</th><td>${esc(i.make)} ${esc(i.model)}</td><th>Operating hours</th><td>${i.hours.toLocaleString("en-IE")}</td></tr>
-      <tr><th>Price when new</th><td>${fmt(i.newPrice, cur)}</td><th>Condition</th><td>${i.cond[0].toUpperCase() + i.cond.slice(1)}</td></tr>
-      <tr><th>Brand liquidity</th><td colspan="3">${BRAND_LABEL[i.brand]}</td></tr>
-    </table>
-
-    <h3>Residual value curve</h3>
-    ${chart(res)}
-    <p class="small">Steel line: share of the price when new that the model expects the robot to keep at each age. Filled amber circles: actual sales. Hollow amber circles: asking prices, after the discount.</p>
-
-    <h3>Build-up of value</h3>
-    <table>
-      <tr><th>Step</th><th class="num">Factor</th><th class="num">Value</th></tr>
-      <tr><td>Price when new</td><td class="num">—</td><td class="num">${fmt(i.newPrice, cur)}</td></tr>
-      <tr><td>Age-based residual (${res.age} yrs, ${pct1(CATEGORIES[i.cat].rate)}/yr declining, floor ${pct(CATEGORIES[i.cat].floor)})</td><td class="num">× ${res.r.toFixed(3)}</td><td class="num">${fmt(i.newPrice*res.r, cur)}</td></tr>
-      <tr><td>Hours vs. expected (${HOURS_PER_YEAR.toLocaleString("en-IE")} h/yr)</td><td class="num">× ${res.h.toFixed(3)}</td><td class="num">${fmt(i.newPrice*res.r*res.h, cur)}</td></tr>
-      <tr><td>Condition</td><td class="num">× ${res.c.toFixed(2)}</td><td class="num">${fmt(i.newPrice*res.r*res.h*res.c, cur)}</td></tr>
-      <tr><td>Brand liquidity</td><td class="num">× ${res.b.toFixed(2)}</td><td class="num">${fmt(res.modelValue, cur)}</td></tr>
-      ${res.comps.length ? `<tr><td>Comparables median, rolled to the subject's age</td><td class="num">weight ${pct(res.w)}</td><td class="num">${fmt(res.compValue, cur)}</td></tr>` : ""}
-      <tr class="total"><td>Fair market value (mid)</td><td></td><td class="num">${fmt(res.mid, cur)}</td></tr>
-    </table>
-
-    <h3>Comparables</h3>
-    <div class="scroll-x"><table>
-      <tr><th>Description</th><th>Type</th><th class="num">Year</th><th class="num">Price</th><th class="num">Used in model</th><th class="num">% of new</th><th class="num">Implied for subject</th></tr>
-      ${compsRows}
-    </table></div>
-
-    <h3>Method and limitations</h3>
-    <p class="small">The value uses a declining-balance depreciation curve for each category, adjusted for usage, condition and how easily the brand resells. When comparables are given, asking prices are first reduced by ${pct(i.askDiscount)} to estimate what they would actually sell for, because used robots usually sell well below their listed price. Each comparable is then expressed as a share of its price when new and moved along the curve to the subject robot's age. For comparables of the same model, the subject's price when new is used, so the comparable's value doesn't depend on that price. The results are blended in with a weight of up to 70%, where actual sales count twice as much as asking prices. The robot has not been inspected, and its software licences, warranty transfer, integration costs and removal costs have not been assessed. This report is for discussion only. It is not a regulated valuation, and it is not advice on whether to lend or invest.</p>
-  `;
-}
-
-function init(){
-  $("category").innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
-  $("category").value = "cobot";
-  document.querySelectorAll(".inputs input,.inputs select,.inputs textarea").forEach(el => {
-    DEFAULTS[el.id] = el.value;
-    el.addEventListener("input", render);
-  });
-  $("print").addEventListener("click", () => window.print());
-  $("reset").addEventListener("click", () => { Object.entries(DEFAULTS).forEach(([k, v]) => $(k).value = v); render(); });
-  render();
-}
-init();
-</script>
+<script src="../../assets/config.js"></script>
+<script src="../../assets/backend.js"></script>
+<script src="../../assets/core.js"></script>
+<script src="../../assets/comps.js"></script>
+<script src="../../assets/valuation.js"></script>
 </body>
 </html>
