@@ -168,7 +168,7 @@ function runFinder(){
                : soon ? `<div class="nostock">Coming soon: ${r.soon.length} being assayed now${soon.example ? " (example)" : ""}. Buying opens after its Health Check.</div>`
                : `<div class="nostock">Not in stock. ${m.usedPrice ? "Recent used sales: " + esc(m.usedPrice.text) + "." : "Price on request."} We can source one.</div>`}
         <div class="actions">${best ? `<a class="btn secondary" href="${M.robotUrl(best.id)}">View robot</a><button data-buy-setup="${esc(m.id)}">Buy this setup</button>`
-                             : soon ? `<a class="btn secondary" href="${M.robotUrl(soon.id)}">View robot</a><button data-notify="${esc(soon.id)}">Tell me when ready</button>`
+                             : soon ? `<a class="btn secondary" href="${M.robotUrl(soon.id)}">View robot</a><button data-notify="${esc(soon.id)}">Notify me</button>`
                                     : `<button data-buy-setup="${esc(m.id)}">Ask us to source one</button>`}</div>
       </article>`;
     }).join("");
@@ -214,7 +214,9 @@ function doAct(act){
 function notifyMe(id, scroll = true){
   const l = M.byId(id); if (!l) return;
   const f = $("wantForm");
-  f.elements.model.value = `${l.make} ${l.model} (${l.id}): tell me when it's ready to buy`;
+  f.elements.model.value = `${l.make} ${l.model} (${l.id})`;
+  $("wantTitle").textContent = "Notify me when it's ready";
+  $("wantLede").textContent = `We'll email you once the ${l.make} ${l.model} has passed its Health Check and buying opens. No payment, no obligation.`;
   f.dataset.kind = "notify"; f.dataset.listing = l.id;
   $("wantMsg").textContent = "";
   if (scroll) goTo(f, f.elements.email); else f.elements.email.focus({ preventScroll: true });
@@ -293,7 +295,7 @@ $("wantForm").addEventListener("submit", async e => {
   }
   if (!CFG.contactEmail) { sent("wantMsg", "Requests can't be sent yet. Please try again later.", false); return; }
   const body = ["Make/model: " + details.model, "Budget: " + details.budget, "Country: " + details.country, "Needed by: " + details.when, "Reply to: " + d.get("email")].join("\n");
-  location.href = `mailto:${CFG.contactEmail}?subject=${encodeURIComponent((kind === "notify" ? "Tell me when ready: " : "Want to buy: ") + details.model)}&body=${encodeURIComponent(body)}`;
+  location.href = `mailto:${CFG.contactEmail}?subject=${encodeURIComponent((kind === "notify" ? "Notify me: " : "Want to buy: ") + details.model)}&body=${encodeURIComponent(body)}`;
   sent("wantMsg", `Your email app should open with this request. If it doesn't, email ${CFG.contactEmail} with the robot you need.`);
 });
 

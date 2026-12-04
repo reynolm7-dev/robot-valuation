@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en-IE" data-theme="porcelain">
+<head>
+<meta charset="utf-8">
+<title>Selling a used robot with Assay</title>
+<!-- One page for integrators, dealers and factories with a used robot to sell. Print to A4 (or run
+     tools/render-offer.cjs) to make offer/seller-one-pager.pdf. Attach it to the follow-up email (STA-51). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=block">
+<style>
+  @page { size: A4; margin: 0 }
+  :root { --ground:#f4f4f2; --ink:#0d0e0f; --muted:#55585c; --rule:#c9cbc8; --strong:#0d0e0f; --signal:#f9a800 }
+  * { box-sizing: border-box }
+  html, body { margin: 0; background: var(--ground); color: var(--ink); font: 400 10pt/1.4 Barlow, sans-serif }
+  .page { width: 210mm; height: 297mm; padding: 14mm 16mm 11mm; display: flex; flex-direction: column; gap: 4mm }
+  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--strong); padding-bottom: 4mm }
+  header img { height: 11mm }
+  header p { margin: 0; font: 500 9pt/1.3 "IBM Plex Mono", monospace; text-align: right; color: var(--muted) }
+  h1 { margin: 0; font: 700 31pt/0.95 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .005em; max-width: 150mm }
+  .lede { margin: 3mm 0 0; font-size: 11pt; max-width: 150mm }
+  h2 { margin: 0 0 2.5mm; font: 600 14pt/1.1 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .02em }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 9mm }
+  ol.steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule) }
+  ol.steps li { display: grid; grid-template-columns: 9mm 1fr; padding: 1.8mm 0; border-bottom: 1px solid var(--rule) }
+  ol.steps li span { font: 500 9pt/1.6 "IBM Plex Mono", monospace; color: var(--muted) }
+  ol.steps b { display: block; font-weight: 600 }
+  ul.ticks { list-style: none; margin: 0; padding: 0 }
+  ul.ticks li { position: relative; padding: 1.1mm 0 1.1mm 7mm; border-bottom: 1px solid var(--rule) }
+  ul.ticks li::before { content: ""; position: absolute; left: 0; top: 2.9mm; width: 3.2mm; height: 1.6mm; border-left: 1.6px solid var(--ink); border-bottom: 1.6px solid var(--ink); transform: rotate(-45deg) }
+  .fee { display: grid; grid-template-columns: repeat(3, 1fr); border: 2px solid var(--strong) }
+  .fee div { padding: 4mm 4.5mm; border-right: 1px solid var(--rule) }
+  .fee div:last-child { border-right: 0 }
+  .fee dt { font: 700 22pt/1 "Barlow Condensed", sans-serif }
+  .fee dd { margin: 1.5mm 0 0; font-size: 9.5pt; color: var(--muted) }
+  .fee .founding { background: var(--ink); color: var(--ground) }
+  .fee .founding dd { color: #c9cbc8 }
+  .seal { display: inline-flex; align-items: center; gap: 2mm; padding: 1mm 2.5mm; border: 1.5px solid var(--signal); font: 500 8.5pt/1.4 "IBM Plex Mono", monospace }
+  .seal i { width: 2mm; height: 2mm; background: var(--signal) }
+  .listing { border: 1px solid var(--rule); padding: 4mm; display: grid; gap: 1.5mm }
+  .listing .t { font: 700 15pt/1 "Barlow Condensed", sans-serif }
+  .listing .m { font: 400 8.5pt/1.4 "IBM Plex Mono", monospace; color: var(--muted); display: flex; gap: 4mm }
+  .listing .p { font: 700 19pt/1 "Barlow Condensed", sans-serif }
+  .listing .v { font-size: 9pt; color: var(--muted) }
+  .bar { position: relative; height: 2.2mm; border: 1px solid var(--muted); margin: 1mm 0 }
+  .bar b { position: absolute; left: 22%; right: 20%; top: 0; bottom: 0; background: #9a9da1 }
+  .bar i { position: absolute; left: 46%; top: -1mm; bottom: -1mm; width: .8mm; background: var(--signal) }
+  footer { margin-top: auto; border-top: 2px solid var(--strong); padding-top: 4mm; display: grid; grid-template-columns: 1.4fr 1fr; gap: 6mm; align-items: end }
+  footer .ask { font: 600 15pt/1.15 "Barlow Condensed", sans-serif; text-transform: uppercase }
+  footer .contact { font: 400 8.5pt/1.5 "IBM Plex Mono", monospace; text-align: right; white-space: nowrap }
+  .fine { margin: 2mm 0 0; font-size: 7.5pt; color: var(--muted); grid-column: 1 / -1 }
+  p { margin: 0 }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <img src="../site/brand/assay-logo-ink.svg" alt="Assay">
+    <p>Used industrial robots<br>Ireland and the UK</p>
+  </header>
+
+  <section>
+    <h1>Sell your used robot to a factory that needs it</h1>
+    <p class="lede">Assay is a marketplace for used industrial robots and cobots in Ireland. We value each robot from actual sale prices, check it, list it at your price and handle the buyer. You don't need to move or uninstall it to list it.</p>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><span>01</span><div><b>Send the details</b>Make, model, year, hours and three photos: the arm, the controller with its pendant, and the data plate.</div></li>
+        <li><span>02</span><div><b>We value and check it</b>A value range from real sales, and a Health Check: a video walk-round with the run-test and controller logs, or a visit near Dublin.</div></li>
+        <li><span>03</span><div><b>It's listed at your price</b>As coming soon at first. Buying opens once the Health Check is done.</div></li>
+        <li><span>04</span><div><b>We handle the buyer</b>Questions, viewings and paperwork. We confirm every order with you before anything is agreed.</div></li>
+      </ol>
+    </div>
+    <div>
+      <h2>What buyers see</h2>
+      <div class="listing">
+        <span class="seal"><i></i>Assayed</span>
+        <span class="t">FANUC M-20iA</span>
+        <span class="m"><span>2019</span><span>21,000 h</span><span>Meath</span></span>
+        <span class="p">€24,000</span>
+        <div class="bar"><b></b><i></i></div>
+        <span class="v">In line with our valuation (€21,500 to €27,000)</span>
+        <span class="v">Health Check passed. EU compliance pack 5 of 5.</span>
+      </div>
+      <p style="margin-top:2.5mm;font-size:9pt;color:var(--muted)">An example. Your price is shown against our range, so a fair price is easy for buyers to see.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What it costs</h2>
+    <dl class="fee" style="margin:0">
+      <div><dt>€0</dt><dd>To value, check and list your robot. Nothing up front.</dd></div>
+      <div class="founding"><dt>No fee</dt><dd>For our first three sellers, the founding sellers, on everything they sell with us.</dd></div>
+      <div><dt>10%</dt><dd>Of the sale price after that, minimum €500. Paid only when the robot sells.</dd></div>
+    </dl>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>Good fits</h2>
+      <ul class="ticks">
+        <li>Trade-ins and robots taken back from a project</li>
+        <li>Dealer stock that isn't moving</li>
+        <li>Factory surplus after a line change or upgrade</li>
+        <li>Robots at the end of a lease</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Why sell through Assay</h2>
+      <ul class="ticks">
+        <li>Buyers search by the job they need doing, not just the model</li>
+        <li>An independent valuation backs up your price</li>
+        <li>Each robot ships with its EU compliance pack, ready for the 2027 Machinery Regulation</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <p class="ask">Have a robot to sell? A 15-minute call is enough to start.</p>
+    <p class="contact">reynolm7@tcd.ie<br>reynolm7-dev.github.io/robot-valuation</p>
+    <p class="fine">Valuations are independent, indicative desk valuations, not formal appraisals. Health Checks are reviews of seller-supplied video and logs, sometimes with a short visit; they are not engineering inspections. Fees as at December 2026.</p>
+  </footer>
+</div>
+</body>
+</html>

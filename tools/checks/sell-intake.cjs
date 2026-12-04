@@ -6,6 +6,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 async function open(browser, mode, viewport) {
   const ctx = await browser.newContext({ viewport: viewport || { width: 1280, height: 900 } }); const p = await ctx.newPage();
   const errs = [], posts = [];
+  // Playwright doesn't always intercept sendBeacon, so use the page's fetch fallback for the log row
+  await p.addInitScript(() => { navigator.sendBeacon = () => false; });
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await p.route('**/assets/config.js', async r => { const res = await r.fetch(); let t = await res.text();
     if (mode !== 'off') t = t.replace('sheetEndpoint: ""', `sheetEndpoint: "${EP}"`); r.fulfill({ response: res, body: t }); });
@@ -29,9 +31,10 @@ async function fill(p) {
   await t.p.fill('#sellForm [name=email]', 'pat@example.ie');
   if (SHOTS) await t.p.locator('#form').screenshot({ path: SHOTS + '/sell-form.png' });
   await t.p.click('#sellForm button[type=submit]'); await t.p.waitForSelector('#sellDone');
-  await t.p.waitForTimeout(300);
+  await t.p.waitForFunction(() => true); for (let i = 0; i < 20 && !t.posts.some(x => x.kind === 'sell'); i++) await t.p.waitForTimeout(100);
   const intake = t.posts.find(x => x.kind === 'intake'), log = t.posts.find(x => x.kind === 'sell');
   ok(intake && intake.email === 'pat@example.ie' && intake.name === 'Pat Murphy' && intake.reason === 'End of lease' && intake.includes === 'Controller' && /^SL-\d{8}-/.test(intake.ref), 'intake row sent with details');
+  if (!log || log.ref !== intake.ref || JSON.stringify(log).includes('Pat')) console.log('posts seen:', JSON.stringify(t.posts));
   ok(log && !JSON.stringify(log).includes('pat@') && !JSON.stringify(log).includes('Pat') && log.ref === intake.ref, 'demand log row anonymous, same ref');
   const done = await t.p.textContent('#sellDone');
   ok(done.includes(intake.ref) && /three photos/.test(done) && /Health Check/.test(done), 'confirmation shows ref and next steps');

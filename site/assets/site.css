@@ -110,6 +110,7 @@ section.block{padding-block:var(--space-12);border-top:1px solid var(--hairline)
 .fin{font:400 13px/20px var(--font-mono);color:var(--ink-muted)}
 .fin b{color:var(--ink);font-weight:500}
 .actions{margin-top:auto;display:flex;gap:var(--space-3)}
+.card .actions .btn,.card .actions button{flex:1 1 0;padding:0 var(--space-3);white-space:nowrap}
 .actions > *{flex:1}
 
 .badges{display:flex;flex-wrap:wrap;gap:var(--space-2)}
@@ -163,10 +164,16 @@ section.cta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(-
 .media{position:relative;display:block;aspect-ratio:4/3;max-width:100%;border-radius:var(--radius-xs);overflow:hidden;background:var(--surface-sunken);border:1px solid var(--hairline);cursor:pointer}
 .media img{display:block;width:100%;height:100%;object-fit:cover}
 .pcount{position:absolute;right:var(--space-2);bottom:var(--space-2);padding:2px 8px;border-radius:var(--radius-xs);background:var(--ground);color:var(--ink);font:500 12px/18px var(--font-mono);border:1px solid var(--hairline)}
-.media--empty{display:grid;place-items:center;text-align:center;background-color:var(--surface-sunken);background-image:repeating-linear-gradient(135deg,var(--hairline) 0 1px,transparent 1px 10px)}
-.media--empty > div{display:grid;justify-items:center;gap:var(--space-2);padding:var(--space-4);background:var(--surface-sunken);border-radius:var(--radius-xs)}
-.media--empty svg{width:28px;height:28px;color:var(--ink-muted)}
-.media--empty .label{color:var(--ink-muted)}
+.media--empty{position:relative;display:block;background-color:var(--surface-sunken);background-image:linear-gradient(var(--hairline) 1px,transparent 1px),linear-gradient(90deg,var(--hairline) 1px,transparent 1px);background-size:24px 24px;background-position:-1px -1px}
+.media--empty .drawing{position:absolute;inset:0;width:100%;height:100%;color:var(--ink-muted)}
+.drawing .dOut{fill:none;stroke:var(--ink-muted);stroke-linecap:round;stroke-linejoin:round}
+.drawing .dIn{fill:none;stroke:var(--surface-sunken);stroke-linecap:round;stroke-linejoin:round}
+.drawing .dJ{fill:var(--surface-sunken);stroke:var(--ink-muted);stroke-width:1.5}
+.drawing .dT,.drawing .dG{stroke:var(--ink-muted);stroke-width:1.5}
+.drawing .dDim{fill:none;stroke:var(--steel);stroke-width:1;stroke-dasharray:4 4}
+.drawing .dTx{fill:var(--ink-muted);font:500 12px/1 var(--font-mono);letter-spacing:.04em}
+.drawing .dId{fill:var(--ink)}
+.media--empty .dlabel{position:absolute;left:var(--space-3);top:var(--space-3);padding:2px 8px;font-size:12px;line-height:18px;color:var(--ink);background:var(--surface);border:1px dashed var(--rule-strong)}
 .gallery{display:grid;gap:var(--space-2);margin-top:var(--space-6)}
 .gallery .frame{position:relative}
 .gallery .track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;aspect-ratio:4/3;max-width:100%;border-radius:var(--radius-xs);border:1px solid var(--hairline);background:var(--surface-sunken)}
@@ -303,7 +310,7 @@ pre.summary{white-space:pre-wrap;background:var(--surface-sunken);border:1px sol
 .lsec .promise{gap:0;border-top:1px solid var(--rule-strong);border-left:1px solid var(--hairline)}
 .lsec .promise div{border-top:0;padding:var(--space-6);border-right:1px solid var(--hairline);border-bottom:1px solid var(--hairline)}
 .lsec .promise b{font:600 24px/26px var(--font-display);text-transform:uppercase;letter-spacing:.01em}
-.journeys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--rule-strong)}
+.journeys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px solid var(--rule-strong)}
 @media (max-width:900px){.journeys{grid-template-columns:1fr}}
 .journey{display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-6) var(--space-6) var(--space-8) 0}
 .journey + .journey{padding-left:var(--space-6);border-left:1px solid var(--hairline)}
@@ -329,6 +336,9 @@ pre.summary{white-space:pre-wrap;background:var(--surface-sunken);border:1px sol
 
 /* Bottom prompt dock: describe the job from any point on the landing page */
 body.has-dock{padding-bottom:104px}
+.dock.away{transform:translateY(100%);visibility:hidden}
+@media (prefers-reduced-motion:no-preference){.dock{transition:transform .25s ease,visibility .25s}}
+.barTools a,.barTools button{white-space:nowrap}
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:25;padding:var(--space-3) 0 max(var(--space-3),env(safe-area-inset-bottom,0px));background:var(--ground);border-top:1px solid var(--rule-strong)}
 .dock form{display:flex;align-items:center;gap:var(--space-3)}
 .dock .dlabel{font:600 15px/18px var(--font-display);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);white-space:nowrap}

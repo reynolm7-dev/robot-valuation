@@ -19,7 +19,7 @@
     box.innerHTML = M.emptyState({ label: lid ? "Not available to buy" : "No robot chosen", text: lid
       ? "This robot isn't available to buy yet: buying opens once its Health Check and valuation are done. You can ask us to tell you when it's ready."
       : "Choose a robot in the shop first, or describe the job and we'll suggest one." }) +
-      `<div class="actions" style="margin-top:16px;max-width:560px"><a class="btn" href="../shop/#browse">Robots for sale</a>${lid ? `<a class="btn secondary" href="${M.notifyUrl(lid)}">Tell me when ready</a>` : `<a class="btn secondary" href="../shop/#finder">Find a robot for a job</a>`}</div>`;
+      `<div class="actions" style="margin-top:16px;max-width:560px"><a class="btn" href="../shop/#browse">Robots for sale</a>${lid ? `<a class="btn secondary" href="${M.notifyUrl(lid)}">Notify me</a>` : `<a class="btn secondary" href="../shop/#finder">Find a robot for a job</a>`}</div>`;
     return;
   }
 
@@ -35,7 +35,7 @@
     ${l && l.example ? `<p class="notice warn" style="margin-top:0"><b>Example listing.</b> This robot illustrates the format and is not for sale. You can still try the checkout.</p>` : ""}
     ${!l ? `<p class="notice" style="margin-top:0">Not in stock. We'll source a ${e(m.make + " " + m.model)} from lenders, integrators and dealers and come back with options and prices.</p>` : ""}
     <section class="cosec" aria-labelledby="s1"><h2 id="s1"><span class="step">1</span>Add to your order</h2>
-      ${setup && setup.taskLabel ? `<p class="small" style="margin-top:0">For your task: <b>${e(setup.taskLabel)}</b>${setup.load ? ` · ${Number(setup.load).toFixed(1)} kg load` : ""}${setup.reach ? ` · ${num(setup.reach)} mm reach` : ""}</p>` : ""}
+      ${setup && setup.taskLabel ? `<p class="small" style="margin-top:0">For your task: <b>${e(setup.taskLabel)}</b>${setup.load ? `, ${Number(setup.load).toFixed(1)} kg load` : ""}${setup.reach ? `, ${num(setup.reach)} mm reach` : ""}</p>` : ""}
       <div class="opts">
         <label class="opt"><input type="checkbox" name="tooling" ${tool ? "checked" : ""}><span>Quote for tooling<span class="note">${e(tool || "Gripper or tool to suit your parts")}</span></span></label>
         ${addons.map((a, i) => `<label class="opt"><input type="checkbox" name="ai${i}" ${a.maturity.startsWith("Pilot") ? "" : "checked"}><span>${a.maturity.startsWith("Pilot") ? "Discuss a pilot" : "Quote for AI / vision"}: ${e(a.name)} <span class="badge ${a.maturity.startsWith("Pilot") ? "b-warn" : "b-good"}">${e(a.maturity)}</span><span class="note">Examples: ${a.examples.map(e).join(", ")}</span></span></label>`).join("")}
@@ -65,7 +65,7 @@
   <aside class="summary2" aria-label="Order summary">
     <h2>Summary</h2>
     ${l ? M.media(l, false) : M.modelImage(m)}
-    <div><b>${e(l ? l.make + " " + l.model : m.make + " " + m.model)}</b><div class="meta">${l ? `${l.year} · ${M.hoursText(l)} · ${e(l.country)}` : `${m.cobot ? "Cobot" : "Industrial robot"} · ${m.payloadKg} kg · ${num(m.reachMm)} mm`}</div></div>
+    <div><b>${e(l ? l.make + " " + l.model : m.make + " " + m.model)}</b><div class="meta">${l ? `<span>${l.year}</span><span>${M.hoursText(l)}</span><span>${e(l.country)}</span>` : `<span>${m.cobot ? "Cobot" : "Industrial robot"}</span><span>${m.payloadKg} kg</span><span>${num(m.reachMm)} mm</span>`}</div></div>
     ${l ? M.hallmark(l) : ""}
     <div>
       <div class="line"><span>Robot</span><span>${l ? money(l.price, l.currency) : "Quote to follow"}</span></div>

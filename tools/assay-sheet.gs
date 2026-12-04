@@ -86,7 +86,7 @@ function doPost(e) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     let sh = ss.getSheetByName(LOG_SHEET);
     if (!sh) { sh = ss.insertSheet(LOG_SHEET); sh.appendRow(LOG_COLS); sh.setFrozenRows(1); }
-    sh.appendRow(LOG_COLS.map(c => c === "time" ? new Date() : clean(d[c])));
+    sh.appendRow(LOG_COLS.map(c => c === "time" ? new Date() : c === "ref" ? keep(String(d.ref || "").replace(/[^A-Z0-9-]/gi, "").slice(0, 40)) : clean(d[c])));
     return reply("ok");
   } catch (err) {
     return reply("error");

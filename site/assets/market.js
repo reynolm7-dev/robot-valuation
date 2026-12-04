@@ -123,19 +123,34 @@
   M.isModelPhoto = p => p.kind === "model";
   M.creditHtml = p => {
     if (!M.isModelPhoto(p)) return "";
-    const src = /^https:\/\//.test(p.sourceUrl || "") ? ` · <a href="${e(p.sourceUrl)}" target="_blank" rel="noopener">source</a>` : "";
-    return `Photo of this model, not this robot${p.credit ? " · " + e(p.credit) : ""}${p.license ? " · " + e(p.license) : ""}${src}`;
+    const src = /^https:\/\//.test(p.sourceUrl || "") ? `, <a href="${e(p.sourceUrl)}" target="_blank" rel="noopener">source</a>` : "";
+    return `Photo of this model, not this robot${p.credit ? ". " + e(p.credit) : ""}${p.license ? ", " + e(p.license) : ""}${src}`;
   };
   M.photosOf = l => Array.isArray(l.photos) ? l.photos.filter(p => p && typeof p.src === "string" && p.src.trim()) : [];
   M.photoUrl = p => /^https:\/\//.test(p.src) ? p.src : A.url(p.src.replace(/^\/+/, ""));
+  /* A line drawing of the robot type, with its reach and payload from catalog.js, for listings without photos yet. */
+  const noPhotoText = l => l.healthCheck.status === "pending" ? "Photos after Health Check" : "Photos on request";
+  M.drawing = l => {
+    const m = l.catalogId ? M.modelById(l.catalogId) : null, cobot = /cobot/i.test(l.category);
+    const tube = (pts, w) => `<polyline class="dOut" points="${pts}" stroke-width="${w + 3}"/><polyline class="dIn" points="${pts}" stroke-width="${w}"/>`;
+    const joint = (x, y, r) => `<circle class="dJ" cx="${x}" cy="${y}" r="${r}"/>`;
+    const arm = cobot
+      ? `<rect class="dJ" x="176" y="226" width="48" height="28"/>${tube("200,214 200,128 292,128", 16)}${tube("292,128 292,156", 12)}${joint(200, 214, 13)}${joint(200, 128, 12)}${joint(292, 128, 10)}${joint(292, 158, 8)}<line class="dT" x1="292" y1="166" x2="292" y2="186"/>`
+      : `<rect class="dJ" x="166" y="232" width="68" height="22"/><rect class="dJ" x="180" y="208" width="40" height="24"/>${tube("200,200 232,104", 24)}${tube("232,104 318,120", 18)}${joint(200, 200, 16)}${joint(232, 104, 13)}<rect class="dJ" x="316" y="111" width="16" height="18"/><line class="dT" x1="332" y1="120" x2="350" y2="120"/>`;
+    const sx = 200, sy = cobot ? 214 : 200, R = 150, a0 = -78 * Math.PI / 180, a1 = 12 * Math.PI / 180;
+    const pt = a => `${(sx + R * Math.cos(a)).toFixed(1)} ${(sy + R * Math.sin(a)).toFixed(1)}`;
+    const reach = m ? `<path class="dDim" d="M ${pt(a0)} A ${R} ${R} 0 0 1 ${pt(a1)}"/><text class="dTx" x="${sx + 40}" y="${sy - R + 2}">REACH ${Number(m.reachMm).toLocaleString("en-IE")} MM</text>` : "";
+    const load = m ? `<text class="dTx" x="${cobot ? 304 : 300}" y="${cobot ? 204 : 150}">${m.payloadKg} KG</text>` : "";
+    return `<svg class="drawing" viewBox="24 28 352 256" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false"><line class="dG" x1="40" y1="254" x2="360" y2="254"/>${reach}${arm}${load}<text class="dTx dId" x="40" y="274">${e((l.make + " " + l.model).toUpperCase())}</text></svg>`;
+  };
   M.media = (l, link = true) => {
     const ph = M.photosOf(l), tag = link ? "a" : "div", href = link ? ` href="${M.robotUrl(l.id)}" aria-label="${e(l.make + " " + l.model)}: details"` : "";
-    if (!ph.length) return `<${tag} class="media media--empty"${href}${link ? "" : ' role="img" aria-label="No photos yet"'}><div>${A.MARK}<span class="label">${l.healthCheck.status === "pending" ? "Photos after Health Check" : "Photos on request"}</span></div></${tag}>`;
+    if (!ph.length) return `<${tag} class="media media--empty"${href}${link ? "" : ' role="img" aria-label="No photos yet"'}>${M.drawing(l)}<span class="dlabel">${noPhotoText(l)}</span></${tag}>`;
     return `<${tag} class="media"${href}><img src="${e(M.photoUrl(ph[0]))}" alt="${e(ph[0].alt || ph[0].caption || l.make + " " + l.model)}" loading="lazy" decoding="async">${M.isModelPhoto(ph[0]) ? '<span class="ptag">Model photo</span>' : ""}${ph.length > 1 ? `<span class="pcount">${ph.length} photos</span>` : ""}</${tag}>`;
   };
   M.gallery = l => {
     const ph = M.photosOf(l);
-    if (!ph.length) return `<div class="media media--empty" role="img" aria-label="No photos yet"><div>${A.MARK}<span class="label">${l.healthCheck.status === "pending" ? "Photos after Health Check" : "Photos on request"}</span></div></div>
+    if (!ph.length) return `<div class="media media--empty" role="img" aria-label="Drawing of a ${e(l.category.toLowerCase())}. No photos yet">${M.drawing(l)}<span class="dlabel">${noPhotoText(l)}</span></div>
       <p class="small">Photos of the actual robot (the full arm, the controller and pendant, and the data plate) are added after the Health Check.</p>`;
     return `<div class="gallery">
       <div class="frame">
@@ -171,7 +186,7 @@
   M.modelImage = (m, cls = "") => {
     const im = m && (window.MODEL_IMAGES || {})[m.id];
     if (!im) return "";
-    return `<figure class="mimg ${cls}"><img src="${e(A.url(im.src))}" alt="${e(m.make + " " + m.model)}${im.note ? " (" + e(im.note) + ")" : ""}" loading="lazy" decoding="async" width="600" height="600"><figcaption>Manufacturer image${im.note ? " · " + e(im.note) : ""} · © ${e(im.credit)}</figcaption></figure>`;
+    return `<figure class="mimg ${cls}"><img src="${e(A.url(im.src))}" alt="${e(m.make + " " + m.model)}${im.note ? " (" + e(im.note) + ")" : ""}" loading="lazy" decoding="async" width="600" height="600"><figcaption>Manufacturer image${im.note ? ", " + e(im.note) : ""}. © ${e(im.credit)}</figcaption></figure>`;
   };
 
   /* A listing card: photo, price against valuation, hallmark, monthly price, and links to the robot page and checkout */
@@ -187,7 +202,7 @@
           <div class="vs">${l.valuation ? `Our valuation ${money(l.valuation.low, l.currency)}–${money(l.valuation.high, l.currency)}` : "We value every robot from actual sale prices before it's sold."}</div></div>
         ${M.hallmark(l)}
         <div class="fin">Buying opens once it's assayed.</div>
-        <div class="actions"><a class="btn secondary" href="${M.robotUrl(l.id)}">Details</a><a class="btn secondary" href="${M.notifyUrl(l.id)}" data-notify="${e(l.id)}">Tell me when ready</a></div>
+        <div class="actions"><a class="btn secondary" href="${M.robotUrl(l.id)}">Details</a><a class="btn secondary" href="${M.notifyUrl(l.id)}" data-notify="${e(l.id)}">Notify me</a></div>
       </article>`;
     return `<article class="card">
         ${M.media(l)}

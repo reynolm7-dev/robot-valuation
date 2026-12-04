@@ -55,7 +55,7 @@
     if (!url) return false;
     try {
       const row = { kind, page: location.pathname.replace(/^.*?\/(shop|checkout|resources)\//, "$1/") };
-      for (const [k, v] of Object.entries(fields || {})) if (v !== undefined && v !== null && v !== "") row[k] = scrub(v);
+      for (const [k, v] of Object.entries(fields || {})) if (v !== undefined && v !== null && v !== "") row[k] = k === "ref" ? String(v).slice(0, 40) : scrub(v);   // refs are ours, never scrubbed
       const body = JSON.stringify(row);
       // text/plain avoids a CORS preflight, which Apps Script can't answer
       if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], { type: "text/plain;charset=utf-8" }))) return true;

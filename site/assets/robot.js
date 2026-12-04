@@ -36,7 +36,7 @@
         <p class="small">${l.price ? M.vsValuation(l).text + ". " : ""}Built from actual sale prices of comparable robots. The full valuation report, with comparables, is available on request. <a href="../resources/valuation/">How we value robots</a></p>`
         : `<p class="small">Not valued yet. We value every robot from actual sale prices of the same model, then show the price against that range.</p>`}
       </section>
-      <section class="dsec"><h2>Health Check ${l.healthCheck.date ? "· " + e(l.healthCheck.date) : ""}</h2>
+      <section class="dsec"><h2>Health Check${l.healthCheck.date ? `, ${e(new Date(l.healthCheck.date + "T12:00:00").toLocaleDateString("en-IE", { day: "numeric", month: "long", year: "numeric" }))}` : ""}</h2>
         ${l.healthCheck.items.length ? `<ul class="list">${l.healthCheck.items.map(i => `<li><span class="dot">${icon(i.result)}</span><span>${e(i.name)}${i.note ? `<span class="note">${e(i.note)}</span>` : ""}</span></li>`).join("")}</ul>` : `<p class="small">Health Check not yet completed.</p>`}
         <p class="small"><a href="../resources/health-checks.html">What a Health Check covers</a></p>
       </section>
@@ -44,19 +44,19 @@
         <ul class="list">${l.compliance.map(c => `<li><span class="dot">${icon(c.status)}</span><span>${e(c.name)} <span class="small">(${e(c.status)})</span>${c.note ? `<span class="note">${e(c.note)}</span>` : ""}</span></li>`).join("")}</ul>
         <p class="small"><a href="../resources/compliance.html">About compliance packs and the 2027 Machinery Regulation</a></p>
       </section>
-      <section class="dsec"><h2>Included</h2><p style="margin:0">${l.includes.map(e).join(" · ")}</p>${l.notes ? `<p class="small">${e(l.notes)}</p>` : ""}</section>
+      <section class="dsec"><h2>Included</h2><p style="margin:0">${l.includes.map(e).join(", ")}</p>${l.notes ? `<p class="small">${e(l.notes)}</p>` : ""}</section>
     </div>
     <aside class="buybox" aria-label="Buy this robot">
       <div>${l.example ? '<span class="badge ex">Example listing: not for sale</span>' : `<span class="idtag">${e(l.id)}</span>`}${ready ? "" : ' <span class="badge b-muted">Coming soon</span>'}</div>
       <h1>${e(name)}</h1>
-      <div class="meta">${l.year} · ${M.hoursText(l)} · ${e(l.category)} · ${e(l.country)} · ${e(l.source)}</div>
+      <div class="meta"><span>${l.year}</span><span>${M.hoursText(l)}</span><span>${e(l.category)}</span><span>${e(l.country)}</span>${l.source ? `<span>${e(l.source)}</span>` : ""}</div>
       <div>${l.price ? `<div class="price">${money(l.price, l.currency)}</div>` : `<div class="price price--soon">Price after valuation</div>`}
-        ${ready ? `<div class="vs"><b>${M.vsValuation(l).text}</b> · ${money(V.low, l.currency)}–${money(V.high, l.currency)}</div>` : ""}</div>
+        ${ready ? `<div class="vs"><b>${M.vsValuation(l).text}</b> (${money(V.low, l.currency)} to ${money(V.high, l.currency)})</div>` : ""}</div>
       ${M.hallmark(l)}
       ${ready ? `<div class="fin">About <b>${money(M.monthly(l.price), l.currency)}/month</b> over ${f.termMonths} months, after a ${f.depositPercent}% deposit, at ${f.aprPercent}% APR. Illustrative: partner lenders set the actual terms, subject to status.</div>
         <div class="actions"><a class="btn big" href="${M.buyUrl(l.id)}">Buy this robot</a></div>`
         : `<p class="small" style="margin:0">Buying opens once the Health Check and valuation are done. We'll email you when it's ready.</p>
-        <div class="actions"><a class="btn" href="${M.notifyUrl(l.id)}">Tell me when ready</a></div>`}
+        <div class="actions"><a class="btn" href="${M.notifyUrl(l.id)}">Notify me</a></div>`}
       <div class="actions"><button type="button" class="secondary saveBtn" id="saveBtn" aria-pressed="false">Save</button><a class="btn secondary" href="./#finder">Will it fit my job?</a></div>
       <div class="msg" id="saveMsg" role="status"></div>
       <p class="small" style="margin:0">No payment is taken on this site. We confirm availability within 1 working day.</p>
