@@ -5,7 +5,9 @@
 window.ASSAY_CONFIG = {
   supabaseUrl: "",        // e.g. "https://abcdefghijkl.supabase.co"
   supabaseAnonKey: "",    // Project settings -> API -> Project API keys -> anon / public
-  /* Demand log: the Google Apps Script web app URL that adds each search and request to the "Site log" tab of the
-     demand-log sheet (see tools/demand-log.gs). Public by design: it can only append rows. Empty = nothing is recorded. */
-  logEndpoint: ""         // e.g. "https://script.google.com/macros/s/…/exec"
+  /* The Assay sheet: the Google Apps Script web app URL (see tools/assay-sheet.gs). The site reads published robots
+     from its "Listings" tab and adds each search and request to its "Site log" tab. Public by design: it only reveals
+     published listing columns and can only append log rows. Empty = listings come from assets/listings.js and
+     nothing is recorded. */
+  sheetEndpoint: ""       // e.g. "https://script.google.com/macros/s/…/exec"
 };

@@ -6,11 +6,87 @@
   const CATALOG = window.ROBOT_CATALOG || [];
   const M = A.market = { CFG, ALL: (window.EXCHANGE_LISTINGS || []).slice() };
 
-  /* Listings come from the database when it has published ones, otherwise from assets/listings.js */
+  /* Where listings come from, in order:
+     1. the database, when accounts are on and it has published listings;
+     2. the "Listings" tab of the Assay sheet (config sheetEndpoint, tools/assay-sheet.gs), kept in this browser for
+        5 minutes, and used as the last good copy if the sheet can't be reached;
+     3. the examples in assets/listings.js.
+     Example listings are shown next to real ones until there are 3 real robots, then they go. */
+  const SHEET_TTL = 5 * 60 * 1000, SHEET_WAIT = 4000, CACHE_KEY = "assay-listings";
+  const store = { get() { try { return JSON.parse(localStorage.getItem(CACHE_KEY)); } catch (x) { return null; } },
+                  set(v) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(v)); } catch (x) {} } };
+  async function fromSheet(url) {
+    const cached = store.get();
+    if (cached && Array.isArray(cached.rows) && Date.now() - cached.t < SHEET_TTL) return cached.rows;
+    try {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), SHEET_WAIT);
+      const res = await fetch(url + (url.includes("?") ? "&" : "?") + "listings=1", { signal: ctl.signal, credentials: "omit" });
+      clearTimeout(timer);
+      const body = res.ok ? await res.json() : null;
+      if (body && Array.isArray(body.rows)) { store.set({ t: Date.now(), rows: body.rows }); return body.rows; }
+    } catch (x) { /* network error or timeout: fall back below */ }
+    return cached && Array.isArray(cached.rows) ? cached.rows : null;
+  }
   M.load = async () => {
-    const B = window.ASSAY_BACKEND;
-    if (B && B.configured) { const db = await B.listings(); if (db) M.ALL = db; }
+    const B = window.ASSAY_BACKEND, C = window.ASSAY_CONFIG || {};
+    if (B && B.configured) { const db = await B.listings(); if (db) { M.ALL = db; return M.ALL; } }
+    if (C.sheetEndpoint) {
+      const rows = await fromSheet(C.sheetEndpoint);
+      if (rows) {
+        const seen = new Set(), real = [];
+        rows.forEach(r => { const l = M.fromRow(r); if (l && !seen.has(l.id)) { seen.add(l.id); real.push(l); } });
+        const examples = (window.EXCHANGE_LISTINGS || []).filter(l => l.example);
+        M.ALL = real.length >= 3 ? real : real.concat(examples);
+      }
+    }
     return M.ALL;
+  };
+
+  /* One row of the Listings tab (see tools/assay-sheet.gs for the columns) -> a listing. Bad rows are skipped with a
+     console warning and never break the page. */
+  const COMPLIANCE = [["euDeclaration", "EU declaration of incorporation"], ["manuals", "Manufacturer manuals"],
+    ["safetyBackup", "Safety-configuration backup"], ["software", "Software version and licences"], ["serials", "Serial numbers (arm and controller)"]];
+  const lines = v => String(v == null ? "" : v).split(/\r?\n|;\s*(?=\S)/).map(s => s.trim()).filter(Boolean);
+  const numOrNull = v => { if (v === "" || v == null) return null; const n = Number(String(v).replace(/[^\d.-]/g, "")); return isFinite(n) ? n : NaN; };
+  const statusNote = (v, allowed, dflt) => {   // "missing: DCS settings not exported" -> { status, note }
+    const m = String(v == null ? "" : v).trim().match(/^([a-zA-Z]+)\s*[:\-–]?\s*(.*)$/);
+    const status = m && allowed.includes(m[1].toLowerCase()) ? m[1].toLowerCase() : dflt;
+    return m && m[2] ? { status, note: m[2] } : { status };
+  };
+  M.fromRow = r => {
+    const bad = why => { console.warn(`Assay sheet: skipped listing ${r && r.id ? r.id : "(no ID)"}: ${why}`); return null; };
+    if (!r || typeof r !== "object") return null;
+    const id = String(r.id || "").trim();
+    if (!/^[A-Za-z0-9-]{2,20}$/.test(id)) return bad("ID must be letters, numbers and dashes, like AS-0001");
+    if (!r.make || !r.model) return bad("make and model are required");
+    const year = numOrNull(r.year);
+    if (!(year >= 1980 && year <= new Date().getFullYear() + 1)) return bad("year is missing or not a year");
+    const currency = String(r.currency || "EUR").trim().toUpperCase();
+    if (!["EUR", "GBP", "USD"].includes(currency)) return bad("currency must be EUR, GBP or USD");
+    const price = numOrNull(r.price), hours = numOrNull(r.hours);
+    const [lo, mid, hi] = [r.valueLow, r.valueMid, r.valueHigh].map(numOrNull);
+    if ([price, hours, lo, mid, hi].some(n => Number.isNaN(n))) return bad("price, hours and values must be numbers");
+    const hasValue = lo != null && mid != null && hi != null;
+    if (hasValue && !(lo <= mid && mid <= hi)) return bad("values must be low ≤ mid ≤ high");
+    const catalogId = String(r.catalogId || "").trim();
+    if (catalogId && !CATALOG.some(m => m.id === catalogId)) return bad(`catalogue model "${catalogId}" isn't in catalog.js`);
+    const hs = statusNote(r.healthStatus, ["passed", "flagged", "pending"], "pending").status;
+    const items = lines(r.healthItems).map(s => { const [name, result, ...note] = s.split("|").map(x => x.trim());
+      return { name, result: /^flag/i.test(result || "") ? "flag" : "pass", ...(note.join(" | ") ? { note: note.join(" | ") } : {}) }; }).filter(i => i.name);
+    const photos = lines(r.photos).map(s => { const [src, caption, alt] = s.split("|").map(x => x.trim());
+      return { src, ...(caption ? { caption } : {}), ...(alt || caption ? { alt: alt || caption } : {}) }; })
+      .filter(p => /^https:\/\//.test(p.src) || /^photos\/[\w./-]+$/.test(p.src));
+    return {
+      id, catalogId: catalogId || null, example: false,
+      make: String(r.make).trim(), model: String(r.model).trim(), category: String(r.category || "Industrial arm").trim(),
+      year, hours, country: String(r.country || "Ireland").trim(), currency, price,
+      valuation: hasValue ? { low: lo, mid, high: hi, confidence: String(r.confidence || "Medium").trim() } : null,
+      includes: String(r.includes || "").split(",").map(s => s.trim()).filter(Boolean),
+      photos, source: String(r.source || "").trim(),
+      healthCheck: { status: hs, date: r.healthDate ? String(r.healthDate).slice(0, 10) : null, items: hs === "pending" ? [] : items },
+      compliance: COMPLIANCE.map(([k, name]) => ({ name, ...statusNote(r[k], ["provided", "missing", "requested"], "requested") })),
+      notes: String(r.notes || "").trim()
+    };
   };
   M.byId = id => M.ALL.find(l => l.id === id);
   M.modelById = id => CATALOG.find(m => m.id === id);

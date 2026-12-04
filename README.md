@@ -71,7 +71,10 @@ fails if any link points to a missing file. Data, docs, the offer, server code a
   build command `node tools/build-site.mjs`, output folder `dist`. The `_headers` file adds security headers there.
   Then update the host named in the privacy notice.
 - The AI task reader stays off on both: static hosting has no server, and no API key is used.
-- **Demand log:** each task-finder search, request and selling enquiry can add one anonymous row (no names, emails or
-  phone numbers) to the "Site log" tab of the private demand-log Google Sheet, through a free Google Apps Script web app.
-  It is off until `logEndpoint` in `site/assets/config.js` is set; set-up steps are at the top of `tools/demand-log.gs`.
-  If the endpoint is down, the pages work as before.
+- **The Assay sheet** (private Google Sheet, through one free Google Apps Script web app, `tools/assay-sheet.gs`):
+  - **Listings:** robots ticked "Publish" on its "Listings" tab appear on the site within about a minute. How to add
+    one: `docs/listings-sheet.md`. Example listings stay until 3 real robots are published, then disappear.
+  - **Demand log:** each task-finder search, request and selling enquiry adds one anonymous row (no names, emails or
+    phone numbers) to its "Site log" tab.
+  - Both are off until `sheetEndpoint` in `site/assets/config.js` is set; set-up steps are at the top of
+    `tools/assay-sheet.gs`. If the sheet can't be reached, the site uses the last copy it saw, then `assets/listings.js`.

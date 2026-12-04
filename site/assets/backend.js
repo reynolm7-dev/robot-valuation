@@ -51,7 +51,7 @@
   const scrub = v => typeof v !== "string" ? v
     : v.replace(/[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+/g, "[email]").replace(/\+?\d[\d\s().\/-]{7,}\d/g, "[number]").slice(0, 500);
   function log(kind, fields) {
-    const url = C.logEndpoint;
+    const url = C.sheetEndpoint;
     if (!url) return false;
     try {
       const row = { kind, page: location.pathname.replace(/^.*?\/(shop|checkout|resources)\//, "$1/") };
