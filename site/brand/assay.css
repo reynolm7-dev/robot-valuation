@@ -8,6 +8,11 @@
 
 @import url("https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap");
 
+/* Fallbacks sized to the brand fonts (measured: Barlow is 6% narrower than Arial, Barlow Condensed 26% narrower than
+   Arial Bold), so text keeps its width while the brand fonts load and the page doesn't jump when they arrive. */
+@font-face { font-family: "Barlow Fallback"; src: local("Arial"), local("ArialMT"), local("Helvetica Neue"), local("Liberation Sans"); size-adjust: 88%; ascent-override: 100%; descent-override: 20%; line-gap-override: 0%; }
+@font-face { font-family: "Barlow Condensed Fallback"; src: local("Arial"), local("ArialMT"), local("Liberation Sans"); size-adjust: 68%; ascent-override: 100%; descent-override: 20%; line-gap-override: 0%; }
+
 :root {
   --ground: #000000;
   --surface: #121314;
@@ -29,8 +34,8 @@
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px; --space-12: 48px; --space-18: 72px;
   --radius-xs: 0; --radius-sm: 0; --radius-md: 0; --radius-pill: 0;
 
-  --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
-  --font-sans: "Barlow", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow Condensed Fallback", "Arial Narrow", sans-serif;
+  --font-sans: "Barlow", "Barlow Fallback", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
 :root[data-theme="porcelain"], [data-theme="porcelain"] {

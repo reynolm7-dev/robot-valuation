@@ -2,7 +2,7 @@
 (async function () {
   const A = window.ASSAY, M = A.market, e = A.esc, $ = A.$, num = A.num;
   const CAT = window.ROBOT_CATALOG || [], TASKS = window.ROBOT_TASKS || {}, ADD = window.AI_ADDONS || {};
-  const ALL = await M.load();
+  let ALL = M.ALL;   // draw at once with the built-in listings; the stock column refreshes when live listings load
   Object.entries(TASKS).forEach(([k, v]) => $("cTask").insertAdjacentHTML("beforeend", `<option value="${k}">${e(v.label)}</option>`));
   const spec = s => s === "datasheet" ? '<span class="badge b-good">Datasheet</span>' : s === "model-name" ? '<span class="badge b-muted">Model name</span>' : '<span class="badge b-warn">To confirm</span>';
   function render() {
@@ -20,6 +20,7 @@
   }
   ["cq", "cTask", "cType", "cKg"].forEach(id => $(id).addEventListener("input", render));
   render();
+  M.load().then(l => { ALL = l; render(); });
   $("tTable").tBodies[0].innerHTML = Object.entries(TASKS).map(([k, v]) => `<tr><td><b>${e(v.label)}</b></td><td class="mono">${num(v.minReach)} mm+</td><td>${e(v.tool)}</td><td class="mono">${v.toolKg} kg</td>
     <td>${ADD[k] ? `${e(ADD[k].name)} <span class="badge ${ADD[k].maturity.startsWith("Pilot") ? "b-warn" : "b-good"}">${e(ADD[k].maturity)}</span><div class="small">Examples: ${ADD[k].examples.map(e).join(", ")}</div>` : '<span class="small">Not usually needed</span>'}</td></tr>`).join("");
   if (location.hash) { const r = document.getElementById(location.hash.slice(1)); if (r) { r.scrollIntoView({ block: "center" }); r.style.outline = "2px solid var(--brass)"; } }

@@ -57,6 +57,8 @@ for (const f of pages) {
     `<link rel="icon" href="${up}img/favicon-32.png" sizes="32x32" type="image/png">`,
     `<link rel="apple-touch-icon" href="${up}img/apple-touch-icon.png">`,
     `<meta name="theme-color" content="#000000">`,
+    `<link rel="preconnect" href="https://fonts.googleapis.com">`, `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>`,
+    `<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">`,
   ].filter(Boolean).join("\n");
   html = html.replace(/(<link rel="icon"[^>]*>)/, `$1\n${tags}`);
   if (!html.includes('rel="apple-touch-icon"')) throw new Error("No icon link to anchor the preview tags in " + rel);

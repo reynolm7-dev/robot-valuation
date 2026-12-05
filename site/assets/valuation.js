@@ -334,7 +334,7 @@
       </table>
 
       <h3>Comparables</h3>
-      <div class="scrollX"><table>
+      <div class="scrollX" tabindex="0" role="region" aria-label="Comparables, scrolls sideways"><table>
         <tr><th>Source</th><th>Type</th><th class="num">Year</th><th class="num">Price</th><th class="num">Counted as</th><th class="num">For this robot</th></tr>
         ${rows}
       </table></div>

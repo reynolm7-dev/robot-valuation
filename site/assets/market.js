@@ -186,7 +186,7 @@
   M.modelImage = (m, cls = "") => {
     const im = m && (window.MODEL_IMAGES || {})[m.id];
     if (!im) return "";
-    return `<figure class="mimg ${cls}"><img src="${e(A.url(im.src))}" alt="${e(m.make + " " + m.model)}${im.note ? " (" + e(im.note) + ")" : ""}" loading="lazy" decoding="async" width="600" height="600"><figcaption>Manufacturer image${im.note ? ", " + e(im.note) : ""}. © ${e(im.credit)}</figcaption></figure>`;
+    return `<figure class="mimg ${cls}"><img src="${e(A.url(im.src))}" alt="${cls.includes("row") ? "" : e(m.make + " " + m.model) + (im.note ? " (" + e(im.note) + ")" : "")}" loading="lazy" decoding="async" width="600" height="600"><figcaption>Manufacturer image${im.note ? ", " + e(im.note) : ""}. © ${e(im.credit)}</figcaption></figure>`;
   };
 
   /* A listing card: photo, price against valuation, hallmark, monthly price, and links to the robot page and checkout */

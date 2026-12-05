@@ -306,7 +306,7 @@ fillSelect("fCat", "category"); fillSelect("fMake", "make"); fillSelect("fCountr
 $("exampleBanner").hidden = !ALL.some(l => l.example);
 if (A.param("q")) $("q").value = A.param("q").slice(0, 80);
 renderListings();
-if (matchMedia("(max-width: 900px)").matches) $("filterBox").open = false;   // phones: filters fold away above the robots
+if (!matchMedia("(max-width: 900px)").matches) $("filterBox").open = true;   // closed in the HTML so phones load without a jump; open beside the robots on wider screens
 if (!CFG.aiEndpoint) $("findNote").textContent = "Your description is read with keyword rules: check the fields before searching. Matching uses payload, reach, safety and typical uses. It's a shortlist, not engineering sign-off.";
 /* Arriving from the prompt dock (?task=...) or a "Tell me when ready" link (?notify=ID) */
 const task = (A.param("task") || "").slice(0, 600).trim();
