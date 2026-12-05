@@ -64,7 +64,8 @@ is also how it prints. Brand book: https://claude.ai/artifact/35umaz2Mnr4ar9EvKb
 `npm run build` (`tools/build-site.mjs`) copies `site/` into `dist/`, adds the host files (404 page, security headers) and
 fails if any link points to a missing file. Data, docs, the offer, server code and database files are not published.
 
-- **Host now:** GitHub Pages, free. Every push to `main` runs the tests, builds the site and publishes it (`.github/workflows/pages.yml`).
+- **Host now:** GitHub Pages, free. Every push to `main` runs the tests, builds the site, runs the browser checks and publishes it only if they all pass (`.github/workflows/pages.yml`). Pushes to other branches and pull requests run the same checks without publishing (`test.yml`).
+- **Browser checks:** `npm run check:site` builds the site and runs everything in `tools/checks/` against it: every page on desktop and phone in both themes (no errors, no "NaN" or "undefined", no sideways scrolling), every listing, the task-finder examples, filters and empty state, Tell me when ready, checkout, the valuation desk, the sell form, sheet listings and the account flows (with a mocked Supabase). Needs Playwright with Chromium.
   URL: https://reynolm7-dev.github.io/robot-valuation/
 - **Before real robots are sold through the site:** move to Cloudflare Pages (free, commercial use allowed), because GitHub Pages
   is not meant for commercial sites. In Cloudflare: Workers & Pages, Create, Pages, Connect to Git, pick this repo,

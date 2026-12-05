@@ -1,0 +1,25 @@
+# Runs the same tests and browser checks as the deploy, on pushes to other branches and on pull requests,
+# so a branch shows whether it would deploy. Free for public repositories.
+name: Test
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm test
+      - run: node tools/build-site.mjs
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tools/checks/run-all.mjs

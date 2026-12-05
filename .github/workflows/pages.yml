@@ -27,6 +27,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: node tools/build-site.mjs
+      # Browser checks (STA-43): every page on desktop and phone in both themes, the shop, desk, sell form,
+      # sheet listings and account flows. A failure stops the deploy, so the live site stays as it was.
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tools/checks/run-all.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

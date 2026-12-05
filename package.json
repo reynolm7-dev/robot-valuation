@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "node server/dev.mjs",
     "test": "node --test server/*.test.mjs",
-    "build": "node tools/build-site.mjs"
+    "build": "node tools/build-site.mjs",
+    "check:site": "node tools/build-site.mjs && node tools/checks/run-all.mjs"
   },
   "engines": {
     "node": ">=20"

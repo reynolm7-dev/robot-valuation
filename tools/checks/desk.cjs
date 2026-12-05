@@ -1,0 +1,31 @@
+// Browser check: the valuation desk. Run against a served site: node tools/checks/desk.cjs http://localhost:8130/
+const { chromium } = require('playwright');
+const BASE = process.argv[2] || 'http://localhost:8130/';
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+  await p.goto(BASE + 'resources/valuation/', { waitUntil: 'networkidle' });
+  const v = async () => (await p.textContent('.repTiles .main .v')).trim();
+  ok((await p.$$('#compTable tbody input:checked')).length > 0, 'default model has prices checked: ' + await v());
+  await p.fill('#q', 'r2000ib 210'); await p.waitForTimeout(100);
+  ok(await p.isVisible('#qList'), 'search list opens');
+  const first = await p.textContent('#qList li b'); ok(/R-2000iB\/210F/.test(first), 'search finds ' + first);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+  ok(await p.inputValue('#model') === 'R-2000iB/210F' && await p.inputValue('#category') === 'arm', 'Enter picks the model and fills the form');
+  const n1 = (await p.$$('#compTable tbody input:checked')).length, v1 = await v();
+  await p.click('[data-use=sold]'); const n2 = (await p.$$('#compTable tbody input:checked')).length;
+  ok(n2 < n1 && n2 > 0, `sales only: ${n1} -> ${n2}`);
+  await p.check('#undated'); const n3 = (await p.$$('#compTable tbody input:checked')).length; ok(n3 > n2, 'undated adds ' + (n3 - n2));
+  await p.click('#compTable tbody input:checked >> nth=0'); ok((await p.$$('#compTable tbody input:checked')).length === n3 - 1, 'unchecking one row works');
+  await p.fill('#newPrice', '90000'); ok(await v() !== v1, 'typing a new price changes value: ' + await v());
+  ok(!/estimated from/.test(await p.textContent('#report')), 'typed price is not called an estimate');
+  await p.click('details.tune summary'); await p.fill('#comps', 'Dealer quote, 2010, 9000, , asking'); ok(/\(1\)/.test(await p.textContent('#ownCount')), 'own price counted');
+  await p.selectOption('#currency', 'USD'); ok(/US\$|\$/.test(await v()), 'currency switch: ' + await v());
+  await p.emulateMedia({ media: 'print' }); ok(!(await p.isVisible('.desk')) && await p.isVisible('#report'), 'print shows only the report');
+  await p.emulateMedia({ media: 'screen' });
+  await p.goto(BASE + 'resources/valuation/?m=KUKA%20KR%206%20R900&year=2015', { waitUntil: 'networkidle' });
+  ok(await p.inputValue('#make') === 'KUKA' && await p.inputValue('#year') === '2015', 'link opens a model with a year');
+  await p.fill('#q', 'zzzz'); ok(/No price data/.test(await p.textContent('#qList')), 'no-match message');
+  ok(!errs.length, 'no errors ' + errs.join('|'));
+  await b.close();
+})();
