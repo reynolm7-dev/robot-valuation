@@ -131,7 +131,7 @@
   document.querySelectorAll("[data-seal]").forEach(el => {
     const ok = el.dataset.seal === "passed", TK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>', FL = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M8 3v6M8 12.5v.5"/></svg>';
     const item = (good, t) => `<span class="as-hallmark__item as-hallmark__item--${good ? "ok" : "flag"}">${good ? TK : FL}${t}</span>`;
-    el.innerHTML = `<div class="as-hallmark" role="group" aria-label="Example Assay hallmark"><span class="as-hallmark__mark">${A.MARK}Assayed</span><span class="as-hallmark__items">${item(true, "Valued")}${item(ok, ok ? "Health Check" : "Health Check: see notes")}${item(ok, ok ? "EU pack 5/5" : "EU pack 4/5")}</span></div>`;
+    el.innerHTML = `<div class="as-hallmark" role="group" aria-label="Example Assayed badge"><span class="as-hallmark__mark">${A.MARK}Assayed</span><span class="as-hallmark__items">${item(true, "Valued")}${item(ok, ok ? "Health Check" : "Health Check: see notes")}${item(ok, ok ? "EU pack 5/5" : "EU pack 4/5")}</span></div>`;
   });
 
   // Lenders: robot value against loan balance over the term.

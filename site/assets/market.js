@@ -119,7 +119,7 @@
     const got = l.compliance.filter(x => x.status === "provided").length, all = l.compliance.length;
     if (!M.isReady(l)) return `<div class="badges">${l.healthCheck.status === "pending" ? `<span class="as-status as-status--pending">Health Check booked</span>` : ""}${l.valuation ? "" : `<span class="as-status as-status--pending">Valuation pending</span>`}<span class="as-status ${got === all ? "as-status--verified" : "as-status--flagged"}">EU pack ${got}/${all}</span></div>`;
     const item = (ok, text) => `<span class="as-hallmark__item as-hallmark__item--${ok ? "ok" : "flag"}">${ok ? M.SVG_CHECK : M.SVG_FLAG}${e(text)}</span>`;
-    return `<div class="as-hallmark" role="group" aria-label="Assay hallmark: what was checked"><span class="as-hallmark__mark">${A.MARK}Assayed</span><span class="as-hallmark__items">${
+    return `<div class="as-hallmark" role="group" aria-label="Assayed: what was checked"><span class="as-hallmark__mark">${A.MARK}Assayed</span><span class="as-hallmark__items">${
       item(true, "Valued")}${item(l.healthCheck.status === "passed", l.healthCheck.status === "passed" ? "Health Check" : "Health Check: see notes")}${item(got === all, `EU pack ${got}/${all}`)}</span></div>`;
   };
 
