@@ -12,7 +12,7 @@
     $("cCount").innerHTML = `<span><b>${rows.length}</b>of ${CAT.length} models shown</span>`;
     $("cTable").tBodies[0].innerHTML = rows.map(m => {
       const stock = ALL.filter(l => l.catalogId === m.id && M.isReady(l)).length;
-      return `<tr id="${e(m.id)}"><td><div class="capModel">${M.modelImage(m, "mimg--row") || `<span class="mimg--none" aria-hidden="true"></span>`}<div><b>${e(m.make)} ${e(m.model)}</b>${m.note ? `<div class="small">${e(m.note)}</div>` : ""}</div></div></td><td>${m.cobot ? "Cobot" : "Industrial"}</td>
+      return `<tr id="${e(m.id)}"><td><div class="capModel">${M.modelImage(m, "mimg--row") || M.typeDrawing(m, "tdraw--row")}<div><b>${e(m.make)} ${e(m.model)}</b>${m.note ? `<div class="small">${e(m.note)}</div>` : ""}</div></div></td><td>${{ cobot: "Cobot", palletiser: "Palletiser", industrial: "Industrial" }[M.kindOf(m)]}</td>
         <td class="mono">${m.payloadKg} kg</td><td class="mono">${num(m.reachMm)} mm</td><td>${m.tasks.map(k => e((TASKS[k] || {}).label || k)).join(", ")}</td>
         <td>${spec(m.specSource)}</td><td class="small">${m.usedPrice ? e(m.usedPrice.text) : "On request"}</td>
         <td>${stock ? `<a href="../shop/?q=${encodeURIComponent(m.model)}#browse">${stock} in stock</a>` : `<a href="../checkout/?model=${encodeURIComponent(m.id)}">Source one</a>`}</td></tr>`;

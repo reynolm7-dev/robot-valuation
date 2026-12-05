@@ -80,3 +80,16 @@ fails if any link points to a missing file. Data, docs, the offer, server code a
     its "Seller intake" tab and emails you a copy to reply to. Photos come by email, quoting the SL- reference.
   - All three are off until `sheetEndpoint` in `site/assets/config.js` is set; set-up steps are at the top of
     `tools/assay-sheet.gs`. If the sheet can't be reached, the site uses the last copy it saw, then `assets/listings.js`.
+
+## Site assets
+
+Every image the site uses is drawn from the brand SVGs in `site/brand/`. Each one can be made again with a script; run them from the repo root:
+
+| What | Where | Script |
+|---|---|---|
+| Favicons, phone icons, app manifest icons | `site/favicon.ico`, `site/img/favicon.svg`, `site/img/icon-*.png` | `node tools/make-icons.cjs` |
+| Robot drawings by kind (cobot, six-axis, palletiser, SCARA, delta, mobile, humanoid) | `site/img/types/` | `python3 tools/make-type-drawings.py` |
+| Link-preview cards, one per main page | `site/img/share/` | `node tools/make-share-cards.cjs` (needs the robot drawings) |
+| PNG logos, the "Listed on Assay" badge, social images | `site/brand/png/`, `site/brand/badge/`, `site/brand/social/` | `node tools/make-brand-assets.cjs` (needs the robot drawings) |
+
+The build adds the icons, the manifest and each page's preview card to every page. It also writes `sitemap.xml` and `robots.txt`. Everything is listed for download at `/press/`.

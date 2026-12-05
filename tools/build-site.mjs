@@ -44,26 +44,41 @@ for (const f of pages) {
   const desc = (html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || "";
   const up = "../".repeat(rel.split("/").length - 1);
   const url = SITE + rel.replace(/index\.html$/, "");
+  // A link-preview card made for this page (tools/make-share-cards.cjs), or the general one
+  const slug = rel === "index.html" ? "home" : rel.replace(/(\/index)?\.html$/, "").replace(/\//g, "-");
+  const card = existsSync(join(OUT, "img/share", slug + ".png")) ? `img/share/${slug}.png` : "img/share.png";
   const tags = [
     !html.includes('property="og:title"') && `<meta property="og:title" content="${attr(title.replace(/: Assay$/, ""))}">`,
     !html.includes('property="og:description"') && desc && `<meta property="og:description" content="${desc}">`,
     !html.includes('property="og:type"') && `<meta property="og:type" content="website">`,
     `<meta property="og:site_name" content="Assay">`,
     `<meta property="og:url" content="${url}">`,
-    `<meta property="og:image" content="${SITE}img/share.png">`,
+    `<meta property="og:image" content="${SITE}${card}">`,
     `<meta property="og:image:width" content="1200">`, `<meta property="og:image:height" content="630">`,
-    `<meta property="og:image:alt" content="Assay: used industrial robots. Tested, valued, ready to finance.">`,
+    `<meta property="og:image:alt" content="${card === "img/share.png" ? "Assay: used industrial robots. Tested, valued, ready to finance." : attr(title.replace(/: Assay$/, "")) + ", on Assay"}">`,
     `<meta name="twitter:card" content="summary_large_image">`,
     `<link rel="icon" href="${up}img/favicon-32.png" sizes="32x32" type="image/png">`,
+    `<link rel="icon" href="${up}img/favicon.svg" type="image/svg+xml">`,
     `<link rel="apple-touch-icon" href="${up}img/apple-touch-icon.png">`,
+    `<link rel="manifest" href="${up}site.webmanifest">`,
     `<meta name="theme-color" content="#000000">`,
     `<link rel="preconnect" href="https://fonts.googleapis.com">`, `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>`,
     `<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">`,
   ].filter(Boolean).join("\n");
-  html = html.replace(/(<link rel="icon"[^>]*>)/, `$1\n${tags}`);
+  html = html.replace(/<link rel="icon"[^>]*>/, tags);   // the page's own icon link is replaced by the full set
   if (!html.includes('rel="apple-touch-icon"')) throw new Error("No icon link to anchor the preview tags in " + rel);
   writeFileSync(f, html);
 }
+
+// Search engines: what to crawl, and every public page. Sign-in, account and checkout pages are left out.
+const PRIVATE = /^(login|account|checkout)\/|^shop\/robot\.html$/;   // robot.html needs a listing id
+const listed = pages.map(f => f.slice(OUT.length + 1).replace(/\\/g, "/"))
+  .filter(rel => rel !== "404.html" && !rel.startsWith("brand/") && !PRIVATE.test(rel) && !/<meta name="robots" content="noindex/.test(readFileSync(join(OUT, rel), "utf8")))
+  .sort();
+const today = new Date().toISOString().slice(0, 10);
+write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+  listed.map(rel => `  <url><loc>${SITE}${rel.replace(/index\.html$/, "")}</loc><lastmod>${today}</lastmod></url>`).join("\n") + `\n</urlset>\n`);
+write("robots.txt", `User-agent: *\nDisallow: /login/\nDisallow: /account/\nDisallow: /checkout/\n\nSitemap: ${SITE}sitemap.xml\n`);
 
 // Check every local link and asset in every page resolves to a file in dist/ (catches moved pages and typos).
 const files = [];

@@ -90,6 +90,10 @@
   };
   M.byId = id => M.ALL.find(l => l.id === id);
   M.modelById = id => CATALOG.find(m => m.id === id);
+  /* The kind of robot, for the line drawings in img/types/ */
+  const PALLETISERS = ["irb460", "m410ic185"];
+  M.kindOf = m => m.cobot ? "cobot" : PALLETISERS.includes(m.id) ? "palletiser" : "industrial";
+  M.typeDrawing = (m, cls = "") => `<img class="tdraw ${cls}" src="${e(A.url("img/types/" + M.kindOf(m) + (cls.includes("row") ? "-small" : "") + ".svg"))}" alt="" width="240" height="180" loading="lazy" decoding="async">`;
   M.robotUrl = id => A.url("shop/robot.html?id=" + encodeURIComponent(id));
   M.buyUrl = id => A.url("checkout/?listing=" + encodeURIComponent(id));
   M.notifyUrl = id => A.url("shop/?notify=" + encodeURIComponent(id) + "#want");
