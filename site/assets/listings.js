@@ -4,8 +4,8 @@
      photos: [{ src: "photos/AS-0007/arm.jpg", alt: "UR10e arm on a test stand", caption: "Full arm" }, ...]
    Required shots: the full arm, the controller with its teach pendant, and the data plate. See photos/README.md.
    tools/make-listing-photos.py prepares them from the seller's originals and prints these lines. On the first photo
-   only, card: "photos/AS-0007/arm-card.jpg" is an optional copy framed on the robot with the background softened
-   (blurred, toned to our graphite; the robot untouched): the shop card shows it, labelled "Background blurred",
+   only, card: "photos/AS-0007/arm-card.jpg" is an optional copy framed on the robot with the background toned
+   (nearly black and white, pulled towards our graphite; the robot untouched): the shop card shows it, labelled "Background toned",
    and the robot's page shows the full photo.
    To add a robot, copy one entry below and edit it. Set `example: false` for real listings.
    A robot can be bought only once it's assayed: price and valuation set, and healthCheck.status "passed" or "flagged".
@@ -120,7 +120,7 @@ window.EXCHANGE_LISTINGS = [
       alt: "A Universal Robots UR16e arm on a work table, with its control box and teach pendant", caption: "UR16e (model photo)",
       kind: "model", credit: "Auledas", license: "CC BY-SA 4.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:UR16e_robot_arm.png",
-      changes: "cropped and colour-corrected, and the background softened for the shop card, by Assay",
+      changes: "cropped and colour-corrected, and the background toned for the shop card, by Assay",
     }],
     source: "Repossessed",
     healthCheck: { status: "pending", date: null, items: [] },
@@ -152,7 +152,7 @@ window.EXCHANGE_LISTINGS = [
       alt: "A FANUC ARC Mate 120iC/10L welding arm reaching along a steel beam", caption: "ARC Mate 120iC/10L (model photo)",
       kind: "model", credit: "Phasmatisnox", license: "CC BY 3.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:FANUC_6-axis_welding_robots.jpg",
-      changes: "colour-corrected and bystanders blurred, and the background softened for the shop card, by Assay",
+      changes: "colour-corrected and bystanders blurred, and the background toned for the shop card, by Assay",
     }],
     source: "Factory surplus",
     healthCheck: {
@@ -193,7 +193,7 @@ window.EXCHANGE_LISTINGS = [
       alt: "A FANUC M-710iC series arm in a guarded machine cell", caption: "M-710iC series (model photo)",
       kind: "model", credit: "Biso", license: "CC BY-SA 4.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:Fanuc_robot.jpg",
-      changes: "cropped and colour-corrected, and the background softened for the shop card, by Assay",
+      changes: "cropped and colour-corrected, and the background toned for the shop card, by Assay",
     }],
     source: "Repossessed",
     healthCheck: { status: "pending", date: null, items: [] },

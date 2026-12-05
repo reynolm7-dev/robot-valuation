@@ -59,7 +59,7 @@ a buyer checks (joints, cables, the controller). All black and white, like the h
 - **Rules:** never stand in for a listing photo; no faces, customer names or customer data; keep the credit with the
   photo wherever it's used. A photo whose label showed a person's name was dropped rather than blurred.
 - **Listing photos:** `tools/make-listing-photos.py` levels, crops and colour-corrects a seller's photos (never retouching the robot) and can make a
-  card copy with the background blurred and toned to the site, labelled "Background blurred" in the shop. The shot guide on Health Checks shows the framing for each photo.
+  card copy with the background toned to the site, labelled "Background toned" in the shop. The shot guide on Health Checks shows the framing for each photo.
 - **Next:** our own photos from Health Check visits near Dublin, shot to the same rules, should replace these over time.
 
 ## Checks

@@ -23,11 +23,11 @@ The script levels (`"rotate"`, with a suggestion printed), crops to 4:3 (`"crop"
 photo, sizes it to 1600 x 1200 under 400 KB and saves it with no EXIF or GPS. It never retouches, paints or generates anything.
 
 **Card image (optional, first photo only):** `"card": true` also makes `<name>-card.jpg`: the photo framed 4:3 on the robot,
-with everything around the robot blurred a little, nearly black and white and darkened towards the site's graphite, so the
+with everything around the robot kept sharp but made nearly black and white and darkened towards the site's graphite, so the
 shop reads as one family. The robot's own pixels are unchanged and nothing is removed. rembg finds the robot, on this computer
 (`pip install "rembg[cpu]"`; its BiRefNet-lite model is about 200 MB, downloaded once). The listing gets
-`card: "photos/AS-0007/arm-card.jpg"`; the shop card shows it labelled "Background blurred", and the robot's page shows the
-full photos. Don't use it if the review sheet shows any part of the robot blurred, or if the script warns that the robot
+`card: "photos/AS-0007/arm-card.jpg"`; the shop card shows it labelled "Background toned", and the robot's page shows the
+full photos. Don't use it if the review sheet shows any part of the robot toned grey, or if the script warns that the robot
 touches the edge of the photo.
 
 **Blurring:** `"blur": [[x0, y0, x1, y1]]` blurs people, names or customer branding (0 to 1 of the photo). Never the robot.

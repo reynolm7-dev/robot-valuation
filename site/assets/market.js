@@ -129,12 +129,12 @@
   M.creditHtml = p => {
     if (!M.isModelPhoto(p)) return "";
     const src = /^https:\/\//.test(p.sourceUrl || "") ? `, <a href="${e(p.sourceUrl)}" target="_blank" rel="noopener">source</a>` : "";
-    return `Photo of this model, not this robot${p.credit ? ". " + e(p.credit) : ""}${p.license ? ", " + e(p.license) : ""}${src}${p.changes ? ", " + e(p.changes) : M.cardPhoto(p) ? ", background softened by Assay for the shop card" : ""}`;
+    return `Photo of this model, not this robot${p.credit ? ". " + e(p.credit) : ""}${p.license ? ", " + e(p.license) : ""}${src}${p.changes ? ", " + e(p.changes) : M.cardPhoto(p) ? ", background toned by Assay for the shop card" : ""}`;
   };
   M.photosOf = l => Array.isArray(l.photos) ? l.photos.filter(p => p && typeof p.src === "string" && p.src.trim()) : [];
   M.photoUrl = p => /^https:\/\//.test(p.src) ? p.src : A.url(p.src.replace(/^\/+/, ""));
-  /* The shop card can show a copy of the first photo framed on the robot, with the background blurred a little and
-     toned to the site's graphite (photo.card, made by tools/make-listing-photos.py). The robot's own pixels are
+  /* The shop card can show a copy of the first photo framed on the robot, with the background made nearly
+     black and white and toned to the site's graphite (photo.card, made by tools/make-listing-photos.py). The robot's own pixels are
      unchanged; the card says so, and the gallery on the robot's page always shows the full photo. A model photo keeps its "Model photo" label as well. */
   M.cardPhoto = p => typeof p.card === "string" && p.card.trim() ? { ...p, src: p.card } : null;
   /* A line drawing of the robot type, with its reach and payload from catalog.js, for listings without photos yet. */
@@ -156,7 +156,7 @@
     const ph = M.photosOf(l), tag = link ? "a" : "div", href = link ? ` href="${M.robotUrl(l.id)}" aria-label="${e(l.make + " " + l.model)}: details"` : "";
     if (!ph.length) return `<${tag} class="media media--empty"${href}${link ? "" : ' role="img" aria-label="No photos yet"'}>${M.drawing(l)}<span class="dlabel">${noPhotoText(l)}</span></${tag}>`;
     const card = M.cardPhoto(ph[0]);
-    const tagText = M.isModelPhoto(ph[0]) ? (card ? "Model photo, background blurred" : "Model photo") : card ? "Background blurred" : "";
+    const tagText = M.isModelPhoto(ph[0]) ? (card ? "Model photo, background toned" : "Model photo") : card ? "Background toned" : "";
     return `<${tag} class="media${card ? " media--cut" : ""}"${href}><img src="${e(M.photoUrl(card || ph[0]))}" alt="${e(ph[0].alt || ph[0].caption || l.make + " " + l.model)}" loading="lazy" decoding="async">${tagText ? `<span class="ptag">${tagText}</span>` : ""}${ph.length > 1 ? `<span class="pcount">${ph.length} photos</span>` : ""}</${tag}>`;
   };
   M.gallery = l => {

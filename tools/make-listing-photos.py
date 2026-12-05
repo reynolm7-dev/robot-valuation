@@ -5,7 +5,7 @@
 Reads    listing-photos/AS-0007/            the seller's originals, as sent (not committed: they can hold GPS data)
          listing-photos/AS-0007/photos.json the order, captions and any per-photo settings (written on the first run)
 Writes   site/photos/AS-0007/<name>.jpg      corrected photo, 4:3, 1600 x 1200, under 400 KB, no EXIF or GPS
-         site/photos/AS-0007/<name>-card.jpg only with "card": the shop card, framed on the robot, background softened
+         site/photos/AS-0007/<name>-card.jpg only with "card": the shop card, framed on the robot, background toned
          listing-photos/AS-0007/review/      original, corrected and card side by side: look at every one before publishing
          listing-photos/AS-0007/listing.js   the photos: [...] lines to paste into site/assets/listings.js
 
@@ -147,13 +147,13 @@ def save(im, path):
 
 _session = None
 
-# The card's background: blurred a little, almost black and white, and pulled towards the site's graphite,
-# so every card in the shop looks like one family while the robot stays sharp and in its true colours.
-BLUR, SATURATION, GRAPHITE, MIX = 0.006, 0.15, (18, 19, 20), 0.45
+# The card's background: kept sharp, almost black and white, and pulled towards the site's graphite, so every
+# card in the shop looks like one family while the robot stays in its true colours. The background is not blurred.
+SATURATION, GRAPHITE, MIX = 0.15, (18, 19, 20), 0.45
 
 
 def card(im):
-    """The shop card: the photo framed 4:3 around the robot, with the background softened. The robot's own pixels
+    """The shop card: the photo framed 4:3 around the robot, with the background toned to the site. The robot's own pixels
     are copied unchanged and nothing is removed or added. Returns (card image, share of the frame the robot fills, warnings)."""
     global _session
     try:
@@ -162,7 +162,7 @@ def card(im):
         sys.exit('The card image needs rembg: pip install "rembg[cpu]" (or remove "card" from photos.json).')
     _session = _session or new_session("birefnet-general-lite")      # finds the robot; nothing from it is cut out
     raw = np.asarray(remove(im, session=_session, only_mask=True), dtype=np.float32) / 255.0
-    # Where is the robot? Keep the main shapes, drop specks, fill small gaps, so no part of the robot gets blurred.
+    # Where is the robot? Keep the main shapes, drop specks, fill small gaps, so no part of the robot gets toned.
     solid = raw > 0.35
     lab, n = ndimage.label(solid)
     if n:
@@ -172,9 +172,9 @@ def card(im):
     if n:
         sizes = ndimage.sum(holes > 0, holes, range(1, n + 1))
         solid |= np.isin(holes, 1 + np.nonzero(sizes < solid.size * 0.004)[0])
-    solid = ndimage.binary_dilation(solid, iterations=3)               # a small margin: the robot's edge stays sharp
-    alpha = ndimage.gaussian_filter(solid.astype(np.float32), 2.0)
-    alpha[ndimage.binary_erosion(solid, iterations=3)] = 1.0
+    solid = ndimage.binary_dilation(solid, iterations=1)               # a 1 px margin: the robot's edge keeps its colour
+    alpha = ndimage.gaussian_filter(solid.astype(np.float32), 1.0)    # with no halo of untoned background around it
+    alpha[ndimage.binary_erosion(solid, iterations=2)] = 1.0
     warn, share = [], float(solid.mean())
     ys, xs = np.nonzero(solid)
     if share < 0.03 or not len(xs):
@@ -183,9 +183,8 @@ def card(im):
     if xs.min() <= 2 or ys.min() <= 2 or xs.max() >= w - 3:
         warn.append("the robot touches the edge of the photo, so part of it may be out of frame: check the review sheet")
     if share > 0.85:
-        warn.append("the robot seems to fill the whole photo: check that the background is the part that's blurred")
-    bg = im.filter(ImageFilter.GaussianBlur(max(2, w * BLUR)))
-    bg = np.asarray(bg, dtype=np.float32)
+        warn.append("the robot seems to fill the whole photo: check that the background is the part that's toned")
+    bg = np.asarray(im, dtype=np.float32)
     grey = bg @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     bg = grey[..., None] + (bg - grey[..., None]) * SATURATION
     bg = bg * (1 - MIX) + np.array(GRAPHITE, dtype=np.float32) * MIX
@@ -274,7 +273,7 @@ def main():
                 if c:
                     shop = fit(c.resize((SIZE[0], SIZE[1]), Image.LANCZOS) if c.width > SIZE[0] else c)
                     save(shop, os.path.join(out, name + "-card.jpg"))
-                    panels.append(shop); labels.append("Card (background blurred)")
+                    panels.append(shop); labels.append("Card (background toned)")
                     notes.append(f"card made, robot fills {share:.0%} of the photo")
                 for w_ in warn:
                     notes.append(w_); problems += 1
