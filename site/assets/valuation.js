@@ -35,7 +35,6 @@
 
   /* ---------- Price data ---------- */
   const CHANNEL = { ebay: "eBay", dealer: "dealer", auction: "auction", HGR: "HGR" };
-  const SRC = D ? D.sources : [];
   const MODELS = D ? D.models.map(([make, model, cat], i) => ({ i, make, model, cat, rows: [], key: norm(make + model), mkey: norm(model) })) : [];
   if (D) D.rows.forEach(r => {
     const [m, year, price, currency, type, date, src, url, condition, includes, channel] = r;
@@ -169,7 +168,7 @@
 
     // Data rows of the picked model count as the same model: their price when new cancels out.
     const fromData = current ? current.rows.filter(x => picked.has(x.id)).map(x => ({
-      desc: `${SRC[x.src].name}${x.channel ? ", " + x.channel : ""}`, year: x.year, yearText: x.year ? String(x.year) : "not stated",
+      desc: `${current.make} ${current.model}${x.condition ? ", " + x.condition.toLowerCase() : ""}`, year: x.year, yearText: x.year ? String(x.year) : "not stated",
       price: toCur(x.price, x.currency, i.currency), orig: x, newPrice: null, sameModel: true, type: x.type })) : [];
     const comps = fromData.concat(parseOwn($("comps").value)).map(cp => {
       const cAge = cp.year ? Math.max(0, NOW - cp.year) : age;   // no year: taken as the subject's age
@@ -191,8 +190,7 @@
     const futureScale = residual(i.cat, fAge) / residual(i.cat, age) * hoursAdj(fAge, fHours) / h;
     const future = mid * futureScale;
     const confidence = nSold >= 4 ? "Medium–High" : nEff >= 1 ? "Medium" : "Low";
-    const sources = new Set(fromData.map(x => x.orig.src));
-    return { i, age, r, h, c, b, modelValue, comps, nSold, nAsking, compValue, w, mid, low, high, spread, future, fAge, confidence, sources };
+    return { i, age, r, h, c, b, modelValue, comps, nSold, nAsking, compValue, w, mid, low, high, spread, future, fAge, confidence };
   }
 
   /* ---------- Market chart: prices by year built against the curve ---------- */
@@ -242,7 +240,7 @@
       hov.removeAttribute("display"); ring.setAttribute("cx", best.cx); ring.setAttribute("cy", best.cy);
       if (best.you) tip.innerHTML = `<b>This robot, built ${i.year}</b><span>${fmt(res.low, cur)} to ${fmt(res.high, cur)}</span>`;
       else if (best.p.own) tip.innerHTML = `<b>${e(best.p.own.desc)}</b><span>${best.p.own.yearText}, ${best.p.own.type}, ${fmt(best.p.own.price, cur)}</span>`;
-      else { const r = best.p.r; tip.innerHTML = `<b>${r.year}, ${r.type === "sold" ? "sold" : "asking"} ${A.money(r.price, r.currency)}</b><span>${e(SRC[r.src].name)}${r.channel ? ", " + e(r.channel) : ""}${r.date && r.type === "sold" ? ", " + r.date : ""}</span><span>${best.p.on ? "Counted" : "Not counted"}${r.condition ? ", " + e(r.condition.toLowerCase()) : ""}</span>`; }
+      else { const r = best.p.r; tip.innerHTML = `<b>${r.year}, ${r.type === "sold" ? "sold" : "asking"} ${A.money(r.price, r.currency)}</b>${r.date && r.type === "sold" ? `<span>${e(r.date)}</span>` : ""}<span>${best.p.on ? "Counted" : "Not counted"}${r.condition ? ", " + e(r.condition.toLowerCase()) : ""}</span>`; }
       tip.hidden = false;
       const left = best.cx / W * b.width;
       tip.style.left = Math.min(Math.max(0, left - tip.offsetWidth / 2), b.width - tip.offsetWidth) + "px";
@@ -259,13 +257,12 @@
   function drawTable(res) {
     const t = $("compTable"), cur = res.i.currency;
     if (!current) { t.innerHTML = `<tbody><tr><td class="empty">Pick a model above to see its prices.</td></tr></tbody>`; return; }
-    t.innerHTML = `<thead><tr><th scope="col"><span class="vh">Use</span></th><th scope="col" class="num">Year</th><th scope="col">Type</th><th scope="col" class="num">Price</th><th scope="col" class="num">Counted as</th><th scope="col">Condition</th><th scope="col">Source</th></tr></thead><tbody>` +
+    t.innerHTML = `<thead><tr><th scope="col"><span class="vh">Use</span></th><th scope="col" class="num">Year</th><th scope="col">Type</th><th scope="col" class="num">Price</th><th scope="col" class="num">Counted as</th><th scope="col">Condition</th></tr></thead><tbody>` +
       current.rows.map(r => {
         const on = picked.has(r.id), p = toCur(r.price, r.currency, cur), used = r.type === "sold" ? p : p * (1 - res.i.askDiscount);
         return `<tr class="${on ? "" : "off"}"><td><input type="checkbox" data-id="${r.id}" ${on ? "checked" : ""} aria-label="Use the ${r.year || "undated"} ${r.type} price of ${e(A.money(r.price, r.currency))}"></td>
           <td class="num">${r.year || "—"}</td><td>${r.type === "sold" ? `<b class="tSold">Sold</b>${r.date ? `<span class="d">${e(r.date)}</span>` : ""}` : "Asking"}</td>
-          <td class="num">${A.money(r.price, r.currency)}</td><td class="num">${fmt(used, cur)}</td><td>${e(r.condition || "")}${r.includes ? `<span class="d">${e(r.includes)}</span>` : ""}</td>
-          <td><a href="${e(r.url)}" rel="noopener" target="_blank">${e(SRC[r.src].name)}</a>${r.channel ? `<span class="d">${e(r.channel)}</span>` : ""}</td></tr>`;
+          <td class="num">${A.money(r.price, r.currency)}</td><td class="num">${fmt(used, cur)}</td><td>${e(r.condition || "")}${r.includes ? `<span class="d">${e(r.includes)}</span>` : ""}</td></tr>`;
       }).join("") + `</tbody>`;
   }
   $("compTable").addEventListener("change", ev => {
@@ -295,7 +292,6 @@
         <td>${e(cp.desc)}</td><td>${cp.type === "sold" ? "Sold" : "Asking"}${cp.sameModel ? "" : ", other model"}</td><td class="num">${e(cp.yearText)}</td>
         <td class="num">${cp.orig ? A.money(cp.orig.price, cp.orig.currency) : fmt(cp.price, cur)}</td><td class="num">${fmt(cp.usedPrice, cur)}</td><td class="num">${fmt(cp.value, cur)}</td></tr>`).join("")
       : `<tr><td colspan="6">No comparables used. The value rests on the depreciation model alone.</td></tr>`;
-    const srcNames = [...res.sources].map(s => SRC[s].name);
     $("report").innerHTML = `
       <div class="repBrand">${A.LOGO}<em>Indicative valuation report</em></div>
       <div class="repHead">
@@ -335,10 +331,10 @@
 
       <h3>Comparables</h3>
       <div class="scrollX" tabindex="0" role="region" aria-label="Comparables, scrolls sideways"><table>
-        <tr><th>Source</th><th>Type</th><th class="num">Year</th><th class="num">Price</th><th class="num">Counted as</th><th class="num">For this robot</th></tr>
+        <tr><th>Comparable</th><th>Type</th><th class="num">Year</th><th class="num">Price</th><th class="num">Counted as</th><th class="num">For this robot</th></tr>
         ${rows}
       </table></div>
-      ${srcNames.length ? `<p class="repNote">Prices from ${e(srcNames.join(", "))}, collected ${e(D.asOf)}. Prices in other currencies converted at approximate rates (1 EUR = ${D.fx.USD} USD = ${D.fx.GBP} GBP). A price without a year is taken as the same age as this robot.</p>` : ""}
+      ${res.comps.some(cp => cp.orig) ? `<p class="repNote">Prices of used robots collected ${e(D.asOf)}. Prices in other currencies converted at approximate rates (1 EUR = ${D.fx.USD} USD = ${D.fx.GBP} GBP). A price without a year is taken as the same age as this robot.</p>` : ""}
 
       <h3>Method and limitations</h3>
       <p class="repNote">The value uses a declining-balance depreciation curve for each kind of robot, adjusted for hours, condition and how easily the brand resells. Asking prices are first reduced by ${pct(i.askDiscount)}, because used robots usually sell below their listed price. Each comparable is moved along the curve to this robot's age; for the same model, the price when new cancels out. Comparables are blended in with a weight of up to 70%, and an actual sale counts twice as much as an asking price. The robot has not been inspected, and software licences, warranty transfer, integration and removal costs have not been assessed. This report is for discussion only. It is not a regulated valuation, and it is not advice on whether to lend or invest.</p>`;
@@ -350,9 +346,7 @@
     const sold = D.rows.filter(r => r[4] === "s").length;
     $("deskSpecs").innerHTML = `<div><dt>${A.num(D.rows.length)}</dt><dd>Prices of used robots, ${A.num(sold)} of them actual sales</dd></div>
       <div><dt>${A.num(D.models.length)}</dt><dd>Models, from FANUC and ABB arms to cobots, mobile robots and humanoids</dd></div>
-      <div><dt>${D.sources.length}</dt><dd>Public price sources, collected ${e(D.asOf)}</dd></div>`;
-    $("sources").innerHTML = `<ul class="srcList">${D.sources.map(s => `<li><a href="https://${e(s.site)}/" rel="noopener" target="_blank">${e(s.name)}</a><span>${e(s.about)}</span></li>`).join("")}</ul>
-      <p class="small">Parts, units sold for parts, whole cells and consumer robots are left out, and so are prices far outside the rest for the same model. Every price links to the page it came from. ${e(D.fxNote)}</p>`;
+      <div><dt>${e(D.asOf)}</dt><dd>When the prices were collected</dd></div>`;
   }
   function render() {
     const res = compute();

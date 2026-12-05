@@ -737,7 +737,7 @@ table.gtable td{vertical-align:top}
 .desk{display:grid;grid-template-columns:340px minmax(0,1fr);gap:var(--space-12);padding-block:var(--space-12)}
 @media (max-width:980px){.desk{grid-template-columns:minmax(0,1fr);gap:var(--space-8)}}
 .desk > *{min-width:0}
-.desk h2,.repBar h2,.deskSources h2{margin:0;font:600 30px/34px var(--font-display);text-transform:uppercase;letter-spacing:.01em}
+.desk h2,.repBar h2{margin:0;font:600 30px/34px var(--font-display);text-transform:uppercase;letter-spacing:.01em}
 .deskIn h2{margin-bottom:var(--space-4)}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3) var(--space-3);margin-bottom:var(--space-4)}
 .fgrid label{font-size:13px;line-height:18px;gap:4px}
@@ -813,15 +813,10 @@ table.gtable td{vertical-align:top}
 .report .scrollX{overflow-x:auto}
 .repNote{margin:var(--space-3) 0 0;font-size:13px;line-height:20px;color:var(--ink-muted)}
 @media (max-width:600px){.report table{font-size:12px}}
-.deskSources{max-width:900px;margin:var(--space-12) auto 0}
-.srcList{list-style:none;margin:var(--space-4) 0;padding:0;border-top:1px solid var(--rule-strong)}
-.srcList li{display:grid;grid-template-columns:180px 1fr;gap:var(--space-4);padding:var(--space-3) 0;border-bottom:1px solid var(--hairline)}
-.srcList span{color:var(--ink-muted)}
-@media (max-width:600px){.srcList li{grid-template-columns:1fr;gap:0}}
 @media print{
   @page{margin:14mm}
   html,body{background:#fff !important}
-  .bar,.sitefoot,.dock,.crumbs,.deskHead,.desk,.repBar,.deskSources{display:none !important}
+  .bar,.sitefoot,.dock,.crumbs,.deskHead,.desk,.repBar{display:none !important}
   .repWrap{padding:0;max-width:none}
   .report{border:0;padding:0;max-width:none}
   .report table,.repTiles{break-inside:avoid}
