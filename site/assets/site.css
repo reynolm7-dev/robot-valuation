@@ -235,6 +235,16 @@ pre.summary{white-space:pre-wrap;background:var(--surface-sunken);border:1px sol
 body:not([data-page="home"]):not(:has(> header.bar))::before{content:"";display:block;height:65px}
 /* Pages whose content is drawn after load keep the footer below the fold until it is */
 #coTitle{min-height:2lh}
+@media (min-width:1000px){#coTitle{font-size:56px;line-height:60px;min-height:1lh}}
+/* Desktop: comfortable reading lines, pointer on every control, rows that track the mouse */
+@media screen{p.small,.repBanner,.repNote,.opt .note{max-width:80ch}}
+select,summary,label.chk,label.check{cursor:pointer}
+table.rows tbody tr:hover{background:var(--surface)}
+.capTable td:last-child a{white-space:nowrap}
+#cCount{text-align:right}
+html:has(body.has-dock){scroll-padding-bottom:96px}
+@media (min-width:901px) and (max-width:1279px){#examples .chip:nth-of-type(n+3){display:none}}
+@media (min-width:1280px){#examples .chip:nth-of-type(n+4){display:none}}
 /* Bigger hit areas for small text links and lone checkboxes, without moving the layout */
 table.compTable input[type=checkbox]{width:24px;height:24px}
 .sectionHead .more{position:relative}.sectionHead .more::before{content:"";position:absolute;inset:-12px -4px}

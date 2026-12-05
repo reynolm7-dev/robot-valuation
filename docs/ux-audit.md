@@ -100,3 +100,59 @@ axe-core across 30 page states: desktop in the dark and light themes, and phone 
 - Comparables checkboxes are 24 px, which meets WCAG 2.2 AA but not the 44 px the rest of the site uses. Making the whole row the tap target would get it to 5.
 - On the live site the phone home page measures 0.03 to 0.09, depending on how fast the fonts arrive. That is still under 0.1, but the hero can move by up to 40 px when Barlow replaces the fallback font. Self-hosting the fonts would remove that.
 - The finance chart draws after load. It could render as static SVG at build time.
+
+# Desktop pass, 5 December 2026
+
+The same matrix, scored from a computer: laptop and monitor widths of 1024, 1280, 1440, 1920 and 2560 px, using a mouse and keyboard.
+
+## What was measured
+
+- **Width:** no sideways scroll at any width. Content is held to a 1180 px column, centred, at every width up to 2560 px.
+- **Line length:** text blocks over about 88 characters a line are flagged. Long lines are hard to track back to the next line.
+- **Keyboard:** Tab through the first 60 controls on every page. Each must show a focus ring and end up on screen, not under the sticky header or the bottom bar.
+- **Mouse:** every clickable thing shows the hand cursor, and lists and tables react on hover.
+- **First screen:** what a laptop (1024 × 768) and a monitor (1440 × 900) show before any scrolling.
+
+## Page scores, on a computer
+
+Each score is shown as before → after. A bold "after" score means it was fixed in this pass.
+
+| Page | Clarity | Hierarchy | Consistency | Keyboard | Mouse | Use of width | First screen | Trust |
+|---|---|---|---|---|---|---|---|---|
+| Home | 5 | 5 | 5 | 3 → **5** | 5 | 5 | 5 | 5 |
+| Shop | 5 | 5 | 5 | 3 → **5** | 4 → **5** | 5 | 3 → **4** | 5 |
+| Robot page | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
+| Checkout | 5 | 3 → **5** | 5 | 5 | 5 | 4 → **5** | 3 → **5** | 5 |
+| Valuation desk | 4 | 5 | 5 | 5 | 3 → **5** | 3 → **5** | 4 | 5 |
+| Capabilities | 4 | 4 | 4 → **5** | 5 | 3 → **5** | 3 → **5** | 4 | 5 |
+| Finance, sell, lenders, guides | 5 | 5 | 5 | 5 | 4 → **5** | 4 → **5** | 5 | 5 |
+| Resources | 5 | 5 | 5 | 5 | 5 | 4 | 5 | 5 |
+| Account | 4 | 4 | 4 | 5 | 5 | 3 | 5 | 5 |
+| Login, privacy, terms | 5 | 5 | 4 | 5 | 5 | 5 | 5 | 5 |
+
+## Every desktop finding, ranked
+
+| Rank | Finding | Where | Score | Fix | After |
+|---|---|---|---|---|---|
+| 1 | On pages with the bottom "describe a job" bar, a field reached with Tab scrolled to the bottom edge, under the bar | Home, shop and every page with the bar | 2 | The page keeps 96 px clear above the bar when it scrolls to a focused field | 5 |
+| 2 | Checkout title was held at two lines' height, leaving a blank band under one-line titles | Checkout | 3 | 56 px title on desktop, which fits even the longest request on one line, with one line's height held | 5 |
+| 3 | On a laptop the robots for sale started low, because the example jobs filled two or three rows | Shop | 3 | Two examples at 1024 to 1279 px and three from 1280 px, on one row; phones still see all six. The first robot is 40 px higher | 4 |
+| 4 | Report notes and footnotes ran to 120 to 164 characters a line | Valuation desk, capabilities | 3 | Notes and small print are held to 80 characters a line | 5 |
+| 5 | Rows in the wide capabilities and comparables tables gave no hover cue, so it was easy to lose your row | Capabilities, valuation desk | 3 | The row under the mouse is shaded | 5 |
+| 6 | "Source one" and "1 in stock" wrapped onto two lines in the capabilities table | Capabilities | 3 | They stay on one line | 5 |
+| 7 | Dropdowns, toggles and checkbox labels showed the arrow cursor, not the hand | Valuation desk, capabilities, finance, sell, lenders, shop | 3 | Hand cursor on all of them | 5 |
+| 8 | The model count wasn't flush with the right edge like the shop's count | Capabilities | 4 | Right-aligned | 5 |
+| 9 | The account page uses half the width at 1440 px and above | Account | 3 | Left as is: it is a holding page until accounts open, and a 640 px column reads well | 3 |
+| 10 | The tool tiles on Resources have a tall empty area above each title | Resources | 4 | Left as is: it gives the three tools room and matches the guide rows below | 4 |
+| 11 | The 404 page has no site header | 404 | 4 | Left as is: it links to home and the shop, and works from any folder depth | 4 |
+
+## Already good on desktop
+
+These were checked and needed no change:
+- The robot's buy box, the checkout summary, the shop filters and the "On this page" lists all stay in view while you scroll.
+- The photo gallery works with the arrow keys.
+- The model picker on the valuation desk works with the arrow keys, Enter and Escape.
+- Every control shows a visible focus ring.
+- Pages never scroll sideways, from 1024 to 2560 px.
+- Layout shift stays under 0.035 on every page.
+- axe still reports no issues.
