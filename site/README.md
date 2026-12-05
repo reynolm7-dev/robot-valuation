@@ -18,7 +18,7 @@ button switches to Porcelain (light), and the choice is remembered in the browse
 - `assets/catalog.js`: robot models (payload, reach, cobot or not, typical tasks), task defaults, and AI/vision add-ons.
 - `assets/listings.js`: robots for sale, your contact email, and illustrative finance terms.
 - `assets/config.js`: the Supabase project URL and public key (empty = accounts off).
-- `img/`: the landing hero (an openly licensed photo, toned bronze; credit in `img/credits.js`) and site screenshots.
+- `img/`: the landing hero (an openly licensed photo, toned black and white; its credit is written in `index.html`), and `img/photo/`, the photo library (credits in `img/photo/credits.js`, made by `tools/make-photos.py`).
 
 ## Set up
 1. `contactEmail` in `assets/listings.js` receives requests by email (also the fallback when the database is down).

@@ -256,7 +256,7 @@ table.compTable input[type=checkbox]{width:24px;height:24px}
 #acctLede:empty{min-height:2lh}
 .capTable:has(tbody:empty){min-height:100vh}
 #deskSpecs:empty{min-height:91px}
-#heroCredit:empty{min-height:2lh}
+
 @media (max-width:700px){#acctLede:empty{min-height:3lh}#deskSpecs:empty{min-height:329px}}
 .bar .wrap{display:flex;align-items:center;gap:var(--space-8);min-height:64px}
 /* On the landing page the header sits on the photo and turns solid once the page scrolls (core.js adds .over and .solid) */
@@ -349,11 +349,6 @@ table.compTable input[type=checkbox]{width:24px;height:24px}
 .journey li::before{content:counter(j);font:500 14px/22px var(--font-mono);color:var(--ink-muted)}
 .journey li span{color:var(--ink-muted);display:block;font-size:14px;line-height:20px}
 .journey .btn{margin-top:auto;align-self:flex-start}
-.shot{margin:0;border:1px solid var(--hairline);background:var(--surface-sunken)}
-.shot img{display:block;width:100%;height:auto}
-.shot figcaption{padding:var(--space-3) 0 0;font-size:14px;line-height:20px;color:var(--ink-muted);background:var(--ground)}
-.shots{display:grid;grid-template-columns:1.3fr 1fr;gap:var(--space-6);margin-top:var(--space-12);align-items:start}
-@media (max-width:800px){.shots{grid-template-columns:1fr}}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:0;border-top:1px solid var(--rule-strong);border-left:1px solid var(--hairline)}
 .tile{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-6);min-height:180px;background:transparent;border:0;border-right:1px solid var(--hairline);border-bottom:1px solid var(--hairline);color:var(--ink);text-decoration:none}
 .tile:hover{background:var(--surface)}
@@ -886,3 +881,15 @@ table.gtable td{vertical-align:top}
 .photoRules{margin:var(--space-4) 0 0;padding:0;list-style:none;border-top:1px solid var(--rule-strong)}
 .photoRules li{padding:var(--space-3) 0;border-bottom:1px solid var(--hairline);max-width:70ch}
 @media (min-width:701px){.pband::before{background:linear-gradient(90deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.35) 45%,rgba(0,0,0,0) 70%),linear-gradient(0deg,#000 0%,rgba(0,0,0,.6) 30%,rgba(0,0,0,0) 65%,rgba(0,0,0,.35) 100%)}}
+
+/* Phone hero: the content nearly fills the screen, so it starts at the top. Anything that settles late (web fonts) then
+   grows downwards instead of pushing the headline up. The captions and credit get their final height from the start. */
+@media (max-width:700px){
+  .lhero{align-items:start}
+  .lhero .wrap{padding-top:96px}
+  .readout div:nth-child(-n+2) dd{min-height:4lh}
+  .readout div:nth-child(n+3) dd{min-height:3lh}
+  .lhero .credit{min-height:calc(2lh + var(--space-4) + var(--space-3))}
+  .lhero .lede{min-height:3lh}
+}
+@media (max-width:359px){.lhero .lede{min-height:4lh}.readout div:nth-child(-n+2) dd{min-height:5lh}}
