@@ -555,6 +555,21 @@ table.gtable tr{border-bottom:1px solid var(--hairline)}
 @media (max-width:520px){table.gtable th,table.gtable td{display:block;width:auto;padding-bottom:0}table.gtable td{padding:var(--space-1) 0 var(--space-3)}}
 .gbody .steps{margin-top:0;border-top:1px solid var(--hairline)}
 .gbody .steps li span:first-child{font:600 22px/24px var(--font-display);color:var(--ink);min-width:20px}
+/* Shot guide (Health Checks): one framing drawing per required photo. Brass marks show where the robot sits. */
+.gbody h3{margin:var(--space-6) 0 var(--space-3);font:600 22px/26px var(--font-display);text-transform:uppercase;letter-spacing:.02em}
+.shotGuide{display:grid;gap:0;margin:0 0 var(--space-6);border-top:1px solid var(--hairline)}
+.shotGuide figure{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:var(--space-6);align-items:start;margin:0;padding:var(--space-4) 0;border-bottom:1px solid var(--hairline)}
+.shotGuide svg{display:block;width:100%;height:auto;background:var(--surface-sunken);color:var(--ink)}
+.shotGuide figcaption b{display:block;margin-bottom:var(--space-2);font:600 20px/24px var(--font-display);text-transform:uppercase;letter-spacing:.02em}
+.shotGuide ul{margin:0;padding-left:18px;font-size:16px;line-height:24px;color:var(--ink-muted)}
+.shotGuide li+li{margin-top:var(--space-1)}
+.sgF{fill:none;stroke:var(--rule-strong);stroke-width:1}
+.sgL{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:miter}
+.sgT{stroke-width:7}.sgT2{stroke-width:5}
+.sgG{stroke:var(--rule-strong);stroke-width:1}
+.sgD{stroke:var(--ink-muted);stroke-width:1;stroke-dasharray:3 3}
+.sgB{fill:none;stroke:var(--brass);stroke-width:2.4;stroke-linecap:square}
+@media (max-width:560px){.shotGuide figure{grid-template-columns:1fr;gap:var(--space-3)}.shotGuide svg{max-width:320px}}
 .gbody .calc{margin-top:var(--space-4)}
 .gbody .calcOut{padding:var(--space-4) 0;border-bottom:1px solid var(--hairline)}
 .gcta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-4);margin-top:var(--space-8);padding:var(--space-6);border:1px solid var(--rule-strong)}

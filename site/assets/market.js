@@ -73,9 +73,10 @@
     const hs = statusNote(r.healthStatus, ["passed", "flagged", "pending"], "pending").status;
     const items = lines(r.healthItems).map(s => { const [name, result, ...note] = s.split("|").map(x => x.trim());
       return { name, result: /^flag/i.test(result || "") ? "flag" : "pass", ...(note.join(" | ") ? { note: note.join(" | ") } : {}) }; }).filter(i => i.name);
-    const photos = lines(r.photos).map(s => { const [src, caption, alt] = s.split("|").map(x => x.trim());
-      return { src, ...(caption ? { caption } : {}), ...(alt || caption ? { alt: alt || caption } : {}) }; })
-      .filter(p => /^https:\/\//.test(p.src) || /^photos\/[\w./-]+$/.test(p.src));
+    const okSrc = s => /^https:\/\//.test(s) || /^photos\/[\w./-]+$/.test(s);
+    const photos = lines(r.photos).map(s => { const [src, caption, alt, card] = s.split("|").map(x => x.trim());
+      return { src, ...(caption ? { caption } : {}), ...(alt || caption ? { alt: alt || caption } : {}), ...(card && okSrc(card) ? { card } : {}) }; })
+      .filter(p => okSrc(p.src));
     return {
       id, catalogId: catalogId || null, example: false,
       make: String(r.make).trim(), model: String(r.model).trim(), category: String(r.category || "Industrial arm").trim(),
@@ -132,6 +133,10 @@
   };
   M.photosOf = l => Array.isArray(l.photos) ? l.photos.filter(p => p && typeof p.src === "string" && p.src.trim()) : [];
   M.photoUrl = p => /^https:\/\//.test(p.src) ? p.src : A.url(p.src.replace(/^\/+/, ""));
+  /* The shop card can show a copy of the first photo with the background removed (photo.card, made by
+     tools/make-listing-photos.py). The robot's own pixels are unchanged; the card says so, and the gallery on the
+     robot's page always shows the full photo. Never for a model photo. */
+  M.cardPhoto = p => !M.isModelPhoto(p) && typeof p.card === "string" && p.card.trim() ? { ...p, src: p.card } : null;
   /* A line drawing of the robot type, with its reach and payload from catalog.js, for listings without photos yet. */
   const noPhotoText = l => l.healthCheck.status === "pending" ? "Photos after Health Check" : "Photos on request";
   M.drawing = l => {
@@ -150,7 +155,9 @@
   M.media = (l, link = true) => {
     const ph = M.photosOf(l), tag = link ? "a" : "div", href = link ? ` href="${M.robotUrl(l.id)}" aria-label="${e(l.make + " " + l.model)}: details"` : "";
     if (!ph.length) return `<${tag} class="media media--empty"${href}${link ? "" : ' role="img" aria-label="No photos yet"'}>${M.drawing(l)}<span class="dlabel">${noPhotoText(l)}</span></${tag}>`;
-    return `<${tag} class="media"${href}><img src="${e(M.photoUrl(ph[0]))}" alt="${e(ph[0].alt || ph[0].caption || l.make + " " + l.model)}" loading="lazy" decoding="async">${M.isModelPhoto(ph[0]) ? '<span class="ptag">Model photo</span>' : ""}${ph.length > 1 ? `<span class="pcount">${ph.length} photos</span>` : ""}</${tag}>`;
+    const card = M.cardPhoto(ph[0]);
+    const tagText = M.isModelPhoto(ph[0]) ? "Model photo" : card ? "Background removed" : "";
+    return `<${tag} class="media${card ? " media--cut" : ""}"${href}><img src="${e(M.photoUrl(card || ph[0]))}" alt="${e(ph[0].alt || ph[0].caption || l.make + " " + l.model)}" loading="lazy" decoding="async">${tagText ? `<span class="ptag">${tagText}</span>` : ""}${ph.length > 1 ? `<span class="pcount">${ph.length} photos</span>` : ""}</${tag}>`;
   };
   M.gallery = l => {
     const ph = M.photosOf(l);

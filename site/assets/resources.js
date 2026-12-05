@@ -52,8 +52,9 @@
     const lines = [`Reference: ${ref}`, `Robot: ${robot}`, `Year: ${d.year || "not known"}`, `Hours: ${d.hours || "not known"}`, `How many: ${d.qty}`,
       `Where: ${d.location}`, `Installed: ${d.installed}`, `Comes with: ${d.includes}`, `Why for sale: ${d.reason}`, `Asking price: ${d.price ? "€" + d.price : "none yet"}`,
       `Name: ${d.name}`, `Company: ${d.company}`, `Email: ${d.email}`, `Notes: ${d.notes}`];
-    const photoMail = CFG.contactEmail ? `mailto:${CFG.contactEmail}?subject=${encodeURIComponent(`${ref}: photos of ${robot}`)}&body=${encodeURIComponent(`Photos attached: the full arm, the controller with its pendant, and the data plate.\n\n${ref}, ${robot}`)}` : "";
-    const fullMail = CFG.contactEmail ? `mailto:${CFG.contactEmail}?subject=${encodeURIComponent(`${ref}: robot to sell, ${robot}`)}&body=${encodeURIComponent(lines.join("\n") + "\n\nPlease attach three photos: the full arm, the controller with its pendant, and the data plate.")}` : "";
+    const guide = new URL("health-checks.html#photos", location.href).href;
+    const photoMail = CFG.contactEmail ? `mailto:${CFG.contactEmail}?subject=${encodeURIComponent(`${ref}: photos of ${robot}`)}&body=${encodeURIComponent(`Photos attached: the full arm, the controller with its pendant, and the data plate.\n\n${ref}, ${robot}\n\nHow to take them: ${guide}`)}` : "";
+    const fullMail = CFG.contactEmail ? `mailto:${CFG.contactEmail}?subject=${encodeURIComponent(`${ref}: robot to sell, ${robot}`)}&body=${encodeURIComponent(lines.join("\n") + `\n\nPlease attach three photos: the full arm, the controller with its pendant, and the data plate. How to take them: ${guide}`)}` : "";
     if (!sent && !fullMail) { msg("Requests can't be sent yet. Please try again later.", false); return; }
 
     const e = A.esc;
@@ -62,7 +63,7 @@
       <p style="margin:0">${sent ? `Thanks, ${e(d.name)}. We've got the details of your ${e(robot)}.`
         : `Your email app should open with the details. Send it, with the photos attached.`}</p>
       <ol class="steps">
-        <li><span>01</span><span>${sent ? "Email us three photos" : "Attach three photos"}: the full arm, the controller with its pendant, and the data plate. Quote ${e(ref)}.</span></li>
+        <li><span>01</span><span>${sent ? "Email us three photos" : "Attach three photos"}: the full arm, the controller with its pendant, and the data plate. Quote ${e(ref)}. <a href="health-checks.html#photos">How to take them</a>.</span></li>
         <li><span>02</span><span>We reply within 1 working day, value the robot and book the Health Check: a video walk-round, or a visit in the Dublin area.</span></li>
         <li><span>03</span><span>It's listed as coming soon, at your price. Buyers can buy once the Health Check is done.</span></li></ol>
       <div class="actions" style="max-width:560px">${sent ? (photoMail ? `<a class="btn" href="${e(photoMail)}">Email the photos</a>` : "") : `<a class="btn" href="${e(fullMail)}">Open email again</a>`}<a class="btn secondary" href="health-checks.html">About the Health Check</a></div>

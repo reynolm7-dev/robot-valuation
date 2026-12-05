@@ -3,6 +3,9 @@
    photos/<listing id>/ and list them in order, the first being the card photo:
      photos: [{ src: "photos/AS-0007/arm.jpg", alt: "UR10e arm on a test stand", caption: "Full arm" }, ...]
    Required shots: the full arm, the controller with its teach pendant, and the data plate. See photos/README.md.
+   tools/make-listing-photos.py prepares them from the seller's originals and prints these lines. On the first photo
+   only, card: "photos/AS-0007/arm-card.jpg" is an optional copy with the background removed: the shop card shows it,
+   labelled "Background removed", and the robot's page shows the full photo.
    To add a robot, copy one entry below and edit it. Set `example: false` for real listings.
    A robot can be bought only once it's assayed: price and valuation set, and healthCheck.status "passed" or "flagged".
    Until then it shows as "Coming soon" with a "Tell me when ready" button (see EX-0003 and EX-0005).

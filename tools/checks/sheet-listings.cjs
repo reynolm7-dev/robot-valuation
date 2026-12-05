@@ -23,7 +23,7 @@ async function page(browser, rows, mode = 'ok') {
 (async () => {
   const browser = await chromium.launch();
   // 1. two good rows + bad rows: real shown alongside examples, bad skipped
-  let t = await page(browser, [row('AS-0001'), row('AS-0002', { price: 21000 }), row('AS-0003', { year: 'soon' }), row('AS-0004', { currency: 'CHF' }),
+  let t = await page(browser, [row('AS-0001'), row('AS-0002', { price: 21000, photos: 'photos/EX-0001/ur5e-model.jpg | Full arm | A UR5e arm | photos/EX-0002/lr-mate-200id-model.jpg\nphotos/EX-0002/lr-mate-200id-model.jpg | Controller' }), row('AS-0003', { year: 'soon' }), row('AS-0004', { currency: 'CHF' }),
     row('AS-0005', { catalogId: 'nope' }), row('AS-0001')]);
   await t.p.goto(BASE + 'shop/'); await t.p.waitForTimeout(1500);
   let ids = await t.p.evaluate(() => window.ASSAY.market.ALL.map(l => l.id));
@@ -33,6 +33,13 @@ async function page(browser, rows, mode = 'ok') {
   ok(ids.some(i => i.startsWith('EX-')), 'examples still shown with fewer than 3 real');
   ok(t.warns.filter(w => /Assay sheet: skipped/.test(w)).length === 3, 'three skip warnings');
   ok(await t.p.locator('text=Sheet robot AS-0001').count() >= 0, 'shop rendered');
+  // card image with the background removed: the shop card shows it, labelled; the robot page shows the full photo
+  const cut = t.p.locator('a.media[href*="id=AS-0002"]').first();
+  ok(/lr-mate/.test(await cut.locator('img').getAttribute('src')) && /Background removed/.test(await cut.innerText()), 'card shows the background-removed copy, labelled');
+  const plain = t.p.locator('a.media[href*="id=AS-0001"]').first();
+  ok(!/Background removed/.test(await plain.innerText()), 'no label without a card copy');
+  await t.p.goto(BASE + 'shop/robot.html?id=AS-0002'); await t.p.waitForTimeout(1200);
+  ok(/ur5e-model/.test(await t.p.locator('#galTrack figure img, .gallery figure img').first().getAttribute('src')), 'robot page gallery shows the full photo first');
   // robot page
   await t.p.goto(BASE + 'shop/robot.html?id=AS-0001'); await t.p.waitForTimeout(1500);
   const body = await t.p.locator('main').innerText();

@@ -30,7 +30,7 @@ to list a robot. Until the Health Check is done, leave **Health Check** as `pend
 | Health Check date | The day it was done | 2027-01-10 |
 | Health Check items | One check per line: `name \| pass or flag \| note` | `Alarms \| flag \| Two protective stops in 2026` |
 | EU declaration, Manuals, Safety backup, Software and licences, Serial numbers | `provided`, `missing` or `requested`, then a colon and a note if needed | `missing: not exported yet` |
-| Photos | One per line: `path or https link \| caption \| alt text`. Paths are files in `site/photos/AS-0001/` in the repo | `photos/AS-0001/arm.jpg \| In the cell` |
+| Photos | One per line: `path or https link \| caption \| alt text \| card`. Paths are files in `site/photos/AS-0001/` in the repo, made by `tools/make-listing-photos.py`. The optional fourth part, on the first line only, is the copy with the background removed for the shop card | `photos/AS-0001/arm.jpg \| Full arm \| UR10e on a test stand \| photos/AS-0001/arm-card.jpg` |
 | Notes | Shown on the robot page | Ex-packaging line, one shift |
 | Private: seller, Private: contact, Private: notes | Never sent to the site | |
 
