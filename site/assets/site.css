@@ -846,3 +846,16 @@ table.gtable td{vertical-align:top}
 .typeList li{display:grid;gap:var(--space-1);padding:var(--space-4) 0;border-bottom:1px solid var(--hairline)}
 .typeList li > span:last-child{color:var(--ink-muted);font-size:15px}
 .tDisplay{font:700 40px/40px var(--font-display);text-transform:uppercase}.tSans{font:500 32px/40px var(--font-sans)}.tMono{font:400 28px/40px var(--font-mono)}
+
+/* Quick price check in the Selling with Assay header: fields, the live range and one button in a single bar */
+.quick{margin:var(--space-8) 0 0}
+.quick h2{margin:0 0 var(--space-3);font:600 15px/20px var(--font-sans);color:var(--ink-muted)}
+.qbar{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr) auto;align-items:end;gap:var(--space-3);padding:var(--space-4);background:var(--surface);border:1px solid var(--rule-strong)}
+.qbar label{display:flex;flex-direction:column;gap:6px;font:500 14px/20px var(--font-sans);color:var(--ink-muted);min-width:0}
+.qOut{display:flex;flex-direction:column;gap:6px;min-width:0;font:500 14px/20px var(--font-sans);color:var(--ink-muted)}
+.qOut output{display:flex;align-items:center;min-height:44px;font:500 22px/26px var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink);letter-spacing:-.01em}
+.qOut output.empty{color:var(--ink-muted)}
+.qbar button{min-height:44px;white-space:nowrap}
+.qNote{margin:var(--space-2) 0 0;min-height:2lh}
+@media (max-width:1000px){.qbar{grid-template-columns:repeat(3,minmax(0,1fr))}.qbar .qModel{grid-column:span 2}}
+@media (max-width:560px){.qbar{grid-template-columns:repeat(2,minmax(0,1fr))}.qbar .qModel,.qOut{grid-column:1 / -1}.qbar button{grid-column:1 / -1}.qOut output{font-size:20px}.qNote{min-height:3lh}}
