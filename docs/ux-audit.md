@@ -98,4 +98,5 @@ axe-core across 30 page states: desktop in the dark and light themes, and phone 
 ## Still open
 
 - Comparables checkboxes are 24 px, which meets WCAG 2.2 AA but not the 44 px the rest of the site uses. Making the whole row the tap target would get it to 5.
+- On the live site the phone home page measures 0.03 to 0.09, depending on how fast the fonts arrive. That is still under 0.1, but the hero can move by up to 40 px when Barlow replaces the fallback font. Self-hosting the fonts would remove that.
 - The finance chart draws after load. It could render as static SVG at build time.
