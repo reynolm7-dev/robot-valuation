@@ -129,7 +129,7 @@
   M.creditHtml = p => {
     if (!M.isModelPhoto(p)) return "";
     const src = /^https:\/\//.test(p.sourceUrl || "") ? `, <a href="${e(p.sourceUrl)}" target="_blank" rel="noopener">source</a>` : "";
-    return `Photo of this model, not this robot${p.credit ? ". " + e(p.credit) : ""}${p.license ? ", " + e(p.license) : ""}${src}${M.cardPhoto(p) ? ", background removed by Assay for the shop card" : ""}`;
+    return `Photo of this model, not this robot${p.credit ? ". " + e(p.credit) : ""}${p.license ? ", " + e(p.license) : ""}${src}${p.changes ? ", " + e(p.changes) : M.cardPhoto(p) ? ", background removed by Assay for the shop card" : ""}`;
   };
   M.photosOf = l => Array.isArray(l.photos) ? l.photos.filter(p => p && typeof p.src === "string" && p.src.trim()) : [];
   M.photoUrl = p => /^https:\/\//.test(p.src) ? p.src : A.url(p.src.replace(/^\/+/, ""));

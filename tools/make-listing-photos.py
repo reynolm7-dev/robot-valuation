@@ -38,12 +38,17 @@ def load(path):
     im = Image.open(path)
     im = ImageOps.exif_transpose(im)
     icc = im.info.get("icc_profile")
-    if im.mode not in ("RGB", "RGBA"):
+    if im.mode in ("RGBA", "LA", "PA") or (im.mode == "P" and "transparency" in im.info):
+        im = im.convert("RGBA")
+        flat = Image.new("RGB", im.size, (255, 255, 255))           # a transparent PNG goes on white, not black
+        flat.paste(im, mask=im.getchannel("A"))
+        im = flat
+    if im.mode != "RGB":
         im = im.convert("RGB")
     if icc:
         try:
             src = ImageCms.ImageCmsProfile(__import__("io").BytesIO(icc))
-            im = ImageCms.profileToProfile(im.convert("RGB"), src, SRGB, outputMode="RGB")
+            im = ImageCms.profileToProfile(im, src, SRGB, outputMode="RGB")
         except (ImageCms.PyCMSError, OSError):
             pass
     clean = Image.new("RGB", im.size)

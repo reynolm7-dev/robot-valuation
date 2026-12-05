@@ -102,19 +102,25 @@ window.EXCHANGE_LISTINGS = [
   },
   {
     id: "EX-0003",
-    catalogId: "ur10e",            // links to a model in catalog.js
+    catalogId: "ur16e",            // links to a model in catalog.js
     example: true,
     make: "Universal Robots",
-    model: "UR10e",
+    model: "UR16e",
     category: "Cobot",
     year: 2020,
     hours: 14500,
     country: "Galway, Ireland",
     currency: "EUR",
-    price: 18600,
-    valuation: { low: 17900, mid: 20400, high: 22800, confidence: "Medium" },
+    price: 22500,
+    valuation: { low: 20500, mid: 22900, high: 25300, confidence: "Low" },
     includes: ["Control box", "Teach pendant", "Cables", "Mounting pedestal"],
-    photos: [],                   // none yet: the card shows the "photos" panel
+    photos: [{                    // a labelled model photo, not this robot (example listing only)
+      src: "photos/EX-0003/ur16e.jpg", card: "photos/EX-0003/ur16e-card.jpg",
+      alt: "A Universal Robots UR16e arm on a work table, with its control box and teach pendant", caption: "UR16e (model photo)",
+      kind: "model", credit: "Auledas", license: "CC BY-SA 4.0",
+      sourceUrl: "https://commons.wikimedia.org/wiki/File:UR16e_robot_arm.png",
+      changes: "cropped and colour-corrected, and background removed for the shop card, by Assay",
+    }],
     source: "Repossessed",
     healthCheck: { status: "pending", date: null, items: [] },
     compliance: [
