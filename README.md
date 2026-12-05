@@ -92,6 +92,6 @@ Every image the site uses is drawn from the brand SVGs in `site/brand/`. Each on
 | Link-preview cards, one per main page | `site/img/share/` | `node tools/make-share-cards.cjs` (needs the robot drawings) |
 | PNG logos, the "Listed on Assay" badge, social images | `site/brand/png/`, `site/brand/badge/`, `site/brand/social/` | `node tools/make-brand-assets.cjs` (needs the robot drawings) |
 | Photo library: openly licensed robot photos, toned black and white, with credits | `site/img/photo/` | `python3 tools/make-photos.py` (list in `tools/photos.json`; the build adds each credit to the page) |
-| Listing photos: a seller's originals levelled, cropped, colour-corrected and stripped of GPS, plus an optional card copy with the background removed | `site/photos/<id>/` | `python3 tools/make-listing-photos.py AS-0007` (originals in `listing-photos/<id>/`, not committed; see `site/photos/README.md`) |
+| Listing photos: a seller's originals levelled, cropped, colour-corrected and stripped of GPS, plus an optional card copy with the background blurred and toned to the site | `site/photos/<id>/` | `python3 tools/make-listing-photos.py AS-0007` (originals in `listing-photos/<id>/`, not committed; see `site/photos/README.md`) |
 
 The build adds the icons, the manifest and each page's preview card to every page. It also writes `sitemap.xml` and `robots.txt`. Everything is listed for download at `/press/`.

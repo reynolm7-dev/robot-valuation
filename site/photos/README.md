@@ -22,13 +22,17 @@ The seller's version, with a framing drawing for each, is on the Health Checks g
 The script levels (`"rotate"`, with a suggestion printed), crops to 4:3 (`"crop"`), corrects brightness and colour for the whole
 photo, sizes it to 1600 x 1200 under 400 KB and saves it with no EXIF or GPS. It never retouches, paints or generates anything.
 
-**Card image (optional, first photo only):** `"cutout": true` also makes `<name>-card.jpg`, the robot's own pixels on plain
-grey, using rembg on this computer (`pip install "rembg[cpu]"`). The listing gets `card: "photos/AS-0007/arm-card.jpg"`; the
-shop card shows it labelled "Background removed", and the robot's page shows the full photos. Don't use it if the review sheet
-shows any part of the robot missing or see-through, or if the script warns that the robot touches the edge of the photo.
-The cut-out uses rembg's BiRefNet-lite model (about 200 MB, downloaded once); in tests the smaller isnet model broke arm links
-and kept objects beside the robot. The UR5e, LR Mate and UR16e example listings use cards made this way from their model photos. Commons had no clear photo of
-an IRB 1200, a KR 210 or any other catalogue model, so those examples keep the drawing.
+**Card image (optional, first photo only):** `"card": true` also makes `<name>-card.jpg`: the photo framed 4:3 on the robot,
+with everything around the robot blurred a little, nearly black and white and darkened towards the site's graphite, so the
+shop reads as one family. The robot's own pixels are unchanged and nothing is removed. rembg finds the robot, on this computer
+(`pip install "rembg[cpu]"`; its BiRefNet-lite model is about 200 MB, downloaded once). The listing gets
+`card: "photos/AS-0007/arm-card.jpg"`; the shop card shows it labelled "Background blurred", and the robot's page shows the
+full photos. Don't use it if the review sheet shows any part of the robot blurred, or if the script warns that the robot
+touches the edge of the photo.
+
+**Blurring:** `"blur": [[x0, y0, x1, y1]]` blurs people, names or customer branding (0 to 1 of the photo). Never the robot.
+
+All five example listings use model photos from Wikimedia Commons prepared this way. Their credits name the changes.
 
 Optional: cables and accessories, any gripper or tooling included, and close-ups of any wear the Health Check notes.
 

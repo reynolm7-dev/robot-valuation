@@ -4,8 +4,9 @@
      photos: [{ src: "photos/AS-0007/arm.jpg", alt: "UR10e arm on a test stand", caption: "Full arm" }, ...]
    Required shots: the full arm, the controller with its teach pendant, and the data plate. See photos/README.md.
    tools/make-listing-photos.py prepares them from the seller's originals and prints these lines. On the first photo
-   only, card: "photos/AS-0007/arm-card.jpg" is an optional copy with the background removed: the shop card shows it,
-   labelled "Background removed", and the robot's page shows the full photo.
+   only, card: "photos/AS-0007/arm-card.jpg" is an optional copy framed on the robot with the background softened
+   (blurred, toned to our graphite; the robot untouched): the shop card shows it, labelled "Background blurred",
+   and the robot's page shows the full photo.
    To add a robot, copy one entry below and edit it. Set `example: false` for real listings.
    A robot can be bought only once it's assayed: price and valuation set, and healthCheck.status "passed" or "flagged".
    Until then it shows as "Coming soon" with a "Tell me when ready" button (see EX-0003 and EX-0005).
@@ -119,7 +120,7 @@ window.EXCHANGE_LISTINGS = [
       alt: "A Universal Robots UR16e arm on a work table, with its control box and teach pendant", caption: "UR16e (model photo)",
       kind: "model", credit: "Auledas", license: "CC BY-SA 4.0",
       sourceUrl: "https://commons.wikimedia.org/wiki/File:UR16e_robot_arm.png",
-      changes: "cropped and colour-corrected, and background removed for the shop card, by Assay",
+      changes: "cropped and colour-corrected, and the background softened for the shop card, by Assay",
     }],
     source: "Repossessed",
     healthCheck: { status: "pending", date: null, items: [] },
@@ -134,19 +135,25 @@ window.EXCHANGE_LISTINGS = [
   },
   {
     id: "EX-0004",
-    catalogId: "irb1200",            // links to a model in catalog.js
+    catalogId: "arcmate120ic10l",            // links to a model in catalog.js
     example: true,
-    make: "ABB",
-    model: "IRB 1200-7/0.7",
+    make: "FANUC",
+    model: "ARC Mate 120iC/10L",
     category: "Industrial arm",
-    year: 2017,
-    hours: 22000,
+    year: 2015,
+    hours: 24000,
     country: "Limerick, Ireland",
     currency: "EUR",
-    price: 15900,
-    valuation: { low: 13800, mid: 15600, high: 17500, confidence: "Medium" },
-    includes: ["IRC5 Compact controller", "FlexPendant", "Cables"],
-    photos: [],                   // none yet: the card shows the "photos" panel
+    price: 8500,
+    valuation: { low: 7700, mid: 8400, high: 9000, confidence: "Medium" },
+    includes: ["R-30iA controller", "Teach pendant", "Cables", "Welding torch"],
+    photos: [{                    // a labelled model photo, not this robot (example listing only)
+      src: "photos/EX-0004/arc-mate-120ic.jpg", card: "photos/EX-0004/arc-mate-120ic-card.jpg",
+      alt: "A FANUC ARC Mate 120iC/10L welding arm reaching along a steel beam", caption: "ARC Mate 120iC/10L (model photo)",
+      kind: "model", credit: "Phasmatisnox", license: "CC BY 3.0",
+      sourceUrl: "https://commons.wikimedia.org/wiki/File:FANUC_6-axis_welding_robots.jpg",
+      changes: "colour-corrected and bystanders blurred, and the background softened for the shop card, by Assay",
+    }],
     source: "Factory surplus",
     healthCheck: {
       status: "passed",
@@ -155,33 +162,39 @@ window.EXCHANGE_LISTINGS = [
         { name: "Run-test video, all 6 axes", result: "pass" },
         { name: "Event log export reviewed", result: "pass" },
         { name: "Data plate photographed", result: "pass" },
-        { name: "Hours confirmed (SIS counter)", result: "pass" }
+        { name: "Hours confirmed (controller run-time counter)", result: "pass" }
       ]
     },
     compliance: [
       { name: "EU declaration of incorporation", status: "provided" },
       { name: "Manufacturer manuals", status: "provided" },
       { name: "Safety-configuration backup", status: "provided" },
-      { name: "Software version and licences", status: "provided", note: "RobotWare 6" },
+      { name: "Software version and licences", status: "provided", note: "R-30iA system software V7.70" },
       { name: "Serial numbers (arm and controller)", status: "provided" }
     ],
     notes: "Light assembly duty. Original packaging not available."
   },
   {
     id: "EX-0005",
-    catalogId: "kr210r2700",            // links to a model in catalog.js
+    catalogId: "m710ic50",            // links to a model in catalog.js
     example: true,
-    make: "KUKA",
-    model: "KR 210 R2700",
+    make: "FANUC",
+    model: "M-710iC/50",
     category: "Industrial arm",
-    year: 2017,
+    year: 2016,
     hours: null,                  // not confirmed until the Health Check
     country: "Kildare, Ireland",
     currency: "EUR",
     price: null,                  // COMING SOON: no price or valuation yet, so the card shows "Price after valuation" and no Buy
     valuation: null,
-    includes: ["KR C4 controller", "smartPAD", "Cables"],
-    photos: [],
+    includes: ["R-30iB controller", "Teach pendant", "Cables"],
+    photos: [{                    // a labelled model photo, not this robot (example listing only)
+      src: "photos/EX-0005/m-710ic.jpg", card: "photos/EX-0005/m-710ic-card.jpg",
+      alt: "A FANUC M-710iC series arm in a guarded machine cell", caption: "M-710iC series (model photo)",
+      kind: "model", credit: "Biso", license: "CC BY-SA 4.0",
+      sourceUrl: "https://commons.wikimedia.org/wiki/File:Fanuc_robot.jpg",
+      changes: "cropped and colour-corrected, and the background softened for the shop card, by Assay",
+    }],
     source: "Repossessed",
     healthCheck: { status: "pending", date: null, items: [] },
     compliance: [

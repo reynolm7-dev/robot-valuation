@@ -5,21 +5,24 @@
 Reads    listing-photos/AS-0007/            the seller's originals, as sent (not committed: they can hold GPS data)
          listing-photos/AS-0007/photos.json the order, captions and any per-photo settings (written on the first run)
 Writes   site/photos/AS-0007/<name>.jpg      corrected photo, 4:3, 1600 x 1200, under 400 KB, no EXIF or GPS
-         site/photos/AS-0007/<name>-card.jpg only with "cutout": the robot on a plain background, for the shop card
+         site/photos/AS-0007/<name>-card.jpg only with "card": the shop card, framed on the robot, background softened
          listing-photos/AS-0007/review/      original, corrected and card side by side: look at every one before publishing
          listing-photos/AS-0007/listing.js   the photos: [...] lines to paste into site/assets/listings.js
 
 What it changes, and only this: the photo is turned upright, levelled ("rotate"), cropped to 4:3 ("crop"), and its
 brightness, contrast and colour cast are corrected for the whole photo at once. Nothing is painted, retouched, sharpened
-locally or generated: scratches, wear and labels stay exactly as photographed. The optional card image puts the same
-pixels of the robot on a plain background (rembg, which runs on this computer); the gallery always shows the full photo.
+locally or generated: scratches, wear and labels stay exactly as photographed. The optional card image frames the
+robot and softens everything around it: a slight blur, nearly black and white, darkened towards the site's graphite.
+The robot's own pixels are unchanged and nothing is removed. rembg (which runs on this computer) finds the robot;
+the gallery always shows the full photo.
 
 photos.json is a list in display order. The first is the card photo. Every key except "file" is optional:
   [{ "file": "IMG_2041.jpg", "name": "arm", "caption": "Full arm", "alt": "UR10e arm on a test stand",
      "rotate": -1.5,                 degrees, positive turns anticlockwise; "auto" uses the suggestion printed on each run
      "crop": [0.05, 0, 0.95, 1],     the part to keep, 0 to 1 across and down; widened or trimmed to 4:3 around its centre
      "tone": true,                   false keeps the original brightness and colour
-     "cutout": true }]               the card image; only for the first photo, and only when the whole robot is in frame
+     "blur": [[0.8, 0, 1, 0.4]],     parts to blur, 0 to 1 of the levelled photo: people, names, customer branding. Never the robot
+     "card": true }]                 the card image; only for the first photo, and only when the whole robot is in frame
 
 Needs Pillow, numpy and scipy; the card image also needs rembg (pip install "rembg[cpu]"), which downloads its model (about 200 MB) once."""
 import json, os, sys
@@ -28,7 +31,7 @@ from scipy import ndimage
 from PIL import Image, ImageCms, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 SRC_ROOT, OUT_ROOT = "listing-photos", "site/photos"
-SIZE, LIMIT_KB, CARD_BG = (1600, 1200), 400, (238, 238, 236)       # card background: a flat light grey, like a studio sweep
+SIZE, LIMIT_KB = (1600, 1200), 400
 TYPES = (".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff")
 SRGB = ImageCms.createProfile("sRGB")
 
@@ -144,20 +147,22 @@ def save(im, path):
 
 _session = None
 
+# The card's background: blurred a little, almost black and white, and pulled towards the site's graphite,
+# so every card in the shop looks like one family while the robot stays sharp and in its true colours.
+BLUR, SATURATION, GRAPHITE, MIX = 0.006, 0.15, (18, 19, 20), 0.45
 
-def cutout(im):
-    """The robot on a plain background, cropped 4:3 around it. The robot's own pixels are copied unchanged;
-    only the background is replaced. Returns (card image, share of the frame the robot fills, warnings)."""
+
+def card(im):
+    """The shop card: the photo framed 4:3 around the robot, with the background softened. The robot's own pixels
+    are copied unchanged and nothing is removed or added. Returns (card image, share of the frame the robot fills, warnings)."""
     global _session
     try:
         from rembg import new_session, remove
     except ImportError:
-        sys.exit('The card image needs rembg: pip install "rembg[cpu]" (or remove "cutout" from photos.json).')
-    _session = _session or new_session("birefnet-general-lite")      # BiRefNet: keeps thin cables and whole links; isnet broke them in tests
+        sys.exit('The card image needs rembg: pip install "rembg[cpu]" (or remove "card" from photos.json).')
+    _session = _session or new_session("birefnet-general-lite")      # finds the robot; nothing from it is cut out
     raw = np.asarray(remove(im, session=_session, only_mask=True), dtype=np.float32) / 255.0
-    # The model sometimes makes parts of a robot half see-through (pale covers, a white cabinet). A listing must show
-    # the robot as it is, so the mask is made solid: keep the main shapes, drop specks, fill small gaps inside,
-    # and leave a soft edge only a pixel or two wide. Every pixel inside is the photo's own pixel, unchanged.
+    # Where is the robot? Keep the main shapes, drop specks, fill small gaps, so no part of the robot gets blurred.
     solid = raw > 0.35
     lab, n = ndimage.label(solid)
     if n:
@@ -166,37 +171,31 @@ def cutout(im):
     holes, n = ndimage.label(ndimage.binary_fill_holes(solid) & ~solid)
     if n:
         sizes = ndimage.sum(holes > 0, holes, range(1, n + 1))
-        solid |= np.isin(holes, 1 + np.nonzero(sizes < solid.size * 0.004)[0])   # small gaps only: big ones are real background
-    alpha = ndimage.gaussian_filter(solid.astype(np.float32), 1.0)
-    alpha[ndimage.binary_erosion(solid, iterations=2)] = 1.0
+        solid |= np.isin(holes, 1 + np.nonzero(sizes < solid.size * 0.004)[0])
+    solid = ndimage.binary_dilation(solid, iterations=3)               # a small margin: the robot's edge stays sharp
+    alpha = ndimage.gaussian_filter(solid.astype(np.float32), 2.0)
+    alpha[ndimage.binary_erosion(solid, iterations=3)] = 1.0
     warn, share = [], float(solid.mean())
     ys, xs = np.nonzero(solid)
     if share < 0.03 or not len(xs):
-        return None, share, ["the cut-out found almost no robot: use the full photo for the card"]
+        return None, share, ["couldn't find the robot in the photo: use the full photo for the card"]
     h, w = alpha.shape
     if xs.min() <= 2 or ys.min() <= 2 or xs.max() >= w - 3:
         warn.append("the robot touches the edge of the photo, so part of it may be out of frame: check the review sheet")
     if share > 0.85:
-        warn.append("the cut-out kept most of the photo: it may have kept the background too")
-    unsure = float(((raw > 0.1) & (raw < 0.9)).sum()) / max(1, solid.sum())
-    if unsure > 0.12:
-        warn.append(f"the cut-out was unsure about {unsure:.0%} of the robot: check its edges in the review sheet, or don't use the card")
+        warn.append("the robot seems to fill the whole photo: check that the background is the part that's blurred")
+    bg = im.filter(ImageFilter.GaussianBlur(max(2, w * BLUR)))
+    bg = np.asarray(bg, dtype=np.float32)
+    grey = bg @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    bg = grey[..., None] + (bg - grey[..., None]) * SATURATION
+    bg = bg * (1 - MIX) + np.array(GRAPHITE, dtype=np.float32) * MIX
     fg = np.asarray(im, dtype=np.float32)
-    bg = np.array(CARD_BG, dtype=np.float32)
     out = Image.fromarray(np.clip(fg * alpha[..., None] + bg * (1 - alpha[..., None]) + 0.5, 0, 255).astype(np.uint8))
-    # frame: the robot's bounding box with a margin, widened to 4:3 on a plain canvas where the photo runs out
+    # frame: the robot with a margin, more at the top for the card's label, kept inside the photo
     x0, y0, x1, y1 = xs.min(), ys.min(), xs.max(), ys.max()
-    bw0, bh0 = x1 - x0, y1 - y0                                       # extra room at the top for the card's label
-    x0, y0, x1, y1 = x0 - bw0 * 0.08, y0 - bh0 * 0.26, x1 + bw0 * 0.08, y1 + bh0 * 0.06
     bw, bh = x1 - x0, y1 - y0
-    if bw / bh > 4 / 3:
-        bh = bw * 3 / 4
-    else:
-        bw = bh * 4 / 3
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    canvas = Image.new("RGB", (round(bw), round(bh)), CARD_BG)
-    canvas.paste(out, (round(bw / 2 - cx), round(bh / 2 - cy)))
-    return canvas, share, warn
+    box = ((x0 - bw * 0.10) / w, (y0 - bh * 0.24) / h, (x1 + bw * 0.10) / w, (y1 + bh * 0.08) / h)
+    return crop43(out, box), share, warn
 
 
 def fit(im):
@@ -233,7 +232,7 @@ def main():
     else:
         names = ["arm", "controller", "plate"]
         spec = [{"file": f, "name": names[i] if i < 3 else os.path.splitext(f)[0].lower(), "caption": "", "alt": "",
-                 "rotate": 0, **({"cutout": False} if i == 0 else {})} for i, f in enumerate(files)]
+                 "rotate": 0, **({"card": False} if i == 0 else {})} for i, f in enumerate(files)]
         json.dump(spec, open(spec_path, "w"), indent=2)
         print(f"Wrote {spec_path}: check the order (full arm, controller with pendant, data plate), add captions and alt text, then run again.")
     os.makedirs(out, exist_ok=True)
@@ -247,7 +246,10 @@ def main():
         orig = load(fp)
         hint = suggest_level(orig)
         rot = hint if p.get("rotate") == "auto" else float(p.get("rotate") or 0)
-        whole = level(orig, rot)
+        whole = level(orig, rot).copy()                                 # never edit the original: the review sheet shows it as sent
+        for x0, y0, x1, y1 in p.get("blur") or []:                      # bystanders, names, customer branding: never the robot
+            box = (round(x0 * whole.width), round(y0 * whole.height), round(x1 * whole.width), round(y1 * whole.height))
+            whole.paste(whole.crop(box).filter(ImageFilter.GaussianBlur(max(10, whole.width // 80))), box)
         if p.get("tone", True):
             whole = tone(whole)
         im = fit(crop43(whole, p.get("crop")))
@@ -255,22 +257,24 @@ def main():
         notes = [f"{im.width}x{im.height}", f"q{q}", f"{os.path.getsize(os.path.join(out, name + '.jpg')) // 1024} KB"]
         if rot:
             notes.append(f"levelled {rot:+.1f} deg")
+        if p.get("blur"):
+            notes.append(f"{len(p['blur'])} area(s) blurred")
         elif hint:
             notes.append(f"may be {-hint:+.1f} deg off level (check: perspective can fool this); to level it, set \"rotate\": {hint}")
         if orig.height > orig.width and not p.get("crop"):
             notes.append("portrait photo: the 4:3 crop keeps only the middle band; ask for a landscape photo, or set \"crop\""); problems += 1
         if im.width < SIZE[0]:
             notes.append("below 1600 px wide: ask for the full-size original"); problems += 1
-        card, panels, labels = None, [orig, im], ["Original (as sent)", "Published"]
-        if p.get("cutout"):
+        shop, panels, labels = None, [orig, im], ["Original (as sent)", "Published"]
+        if p.get("card"):
             if i:
-                notes.append("cutout is only used on the first photo: skipped")
+                notes.append("card is only used on the first photo: skipped")
             else:
-                c, share, warn = cutout(whole)                 # from the uncropped photo, so the whole robot can be framed
+                c, share, warn = card(whole)                   # from the uncropped photo, so the whole robot can be framed
                 if c:
-                    card = fit(c.resize((SIZE[0], SIZE[1]), Image.LANCZOS) if c.width > SIZE[0] else c)
-                    save(card, os.path.join(out, name + "-card.jpg"))
-                    panels.append(card); labels.append("Card (background removed)")
+                    shop = fit(c.resize((SIZE[0], SIZE[1]), Image.LANCZOS) if c.width > SIZE[0] else c)
+                    save(shop, os.path.join(out, name + "-card.jpg"))
+                    panels.append(shop); labels.append("Card (background blurred)")
                     notes.append(f"card made, robot fills {share:.0%} of the photo")
                 for w_ in warn:
                     notes.append(w_); problems += 1
@@ -279,7 +283,7 @@ def main():
             notes.append("no alt text yet"); problems += 1
         print(f"  {name}: " + ", ".join(notes))
         entry = {"src": f"photos/{lid}/{name}.jpg"}
-        if card:
+        if shop:
             entry["card"] = f"photos/{lid}/{name}-card.jpg"
         entry.update({"alt": p.get("alt", ""), "caption": p.get("caption", "")})
         lines.append("      " + json.dumps(entry, ensure_ascii=False))

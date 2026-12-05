@@ -33,11 +33,11 @@ async function page(browser, rows, mode = 'ok') {
   ok(ids.some(i => i.startsWith('EX-')), 'examples still shown with fewer than 3 real');
   ok(t.warns.filter(w => /Assay sheet: skipped/.test(w)).length === 3, 'three skip warnings');
   ok(await t.p.locator('text=Sheet robot AS-0001').count() >= 0, 'shop rendered');
-  // card image with the background removed: the shop card shows it, labelled; the robot page shows the full photo
+  // card image with the background blurred: the shop card shows it, labelled; the robot page shows the full photo
   const cut = t.p.locator('a.media[href*="id=AS-0002"]').first();
-  ok(/lr-mate/.test(await cut.locator('img').getAttribute('src')) && /Background removed/.test(await cut.innerText()), 'card shows the background-removed copy, labelled');
+  ok(/lr-mate/.test(await cut.locator('img').getAttribute('src')) && /Background blurred/.test(await cut.innerText()), 'card shows the background-blurred copy, labelled');
   const plain = t.p.locator('a.media[href*="id=AS-0001"]').first();
-  ok(!/Background removed/.test(await plain.innerText()), 'no label without a card copy');
+  ok(!/Background blurred/.test(await plain.innerText()), 'no label without a card copy');
   await t.p.goto(BASE + 'shop/robot.html?id=AS-0002'); await t.p.waitForTimeout(1200);
   ok(/ur5e-model/.test(await t.p.locator('#galTrack figure img, .gallery figure img').first().getAttribute('src')), 'robot page gallery shows the full photo first');
   // robot page
