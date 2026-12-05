@@ -26,6 +26,8 @@ photo, sizes it to 1600 x 1200 under 400 KB and saves it with no EXIF or GPS. It
 grey, using rembg on this computer (`pip install "rembg[cpu]"`). The listing gets `card: "photos/AS-0007/arm-card.jpg"`; the
 shop card shows it labelled "Background removed", and the robot's page shows the full photos. Don't use it if the review sheet
 shows any part of the robot missing or see-through, or if the script warns that the robot touches the edge of the photo.
+The cut-out uses rembg's BiRefNet-lite model (about 200 MB, downloaded once); in tests the smaller isnet model broke arm links
+and kept objects beside the robot. The two example listings use cards made this way from their model photos.
 
 Optional: cables and accessories, any gripper or tooling included, and close-ups of any wear the Health Check notes.
 

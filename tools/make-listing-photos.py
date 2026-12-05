@@ -21,7 +21,7 @@ photos.json is a list in display order. The first is the card photo. Every key e
      "tone": true,                   false keeps the original brightness and colour
      "cutout": true }]               the card image; only for the first photo, and only when the whole robot is in frame
 
-Needs Pillow, numpy and scipy; the card image also needs rembg (pip install "rembg[cpu]"), which downloads its model once."""
+Needs Pillow, numpy and scipy; the card image also needs rembg (pip install "rembg[cpu]"), which downloads its model (about 200 MB) once."""
 import json, os, sys
 import numpy as np
 from scipy import ndimage
@@ -148,7 +148,7 @@ def cutout(im):
         from rembg import new_session, remove
     except ImportError:
         sys.exit('The card image needs rembg: pip install "rembg[cpu]" (or remove "cutout" from photos.json).')
-    _session = _session or new_session("isnet-general-use")
+    _session = _session or new_session("birefnet-general-lite")      # BiRefNet: keeps thin cables and whole links; isnet broke them in tests
     raw = np.asarray(remove(im, session=_session, only_mask=True), dtype=np.float32) / 255.0
     # The model sometimes makes parts of a robot half see-through (pale covers, a white cabinet). A listing must show
     # the robot as it is, so the mask is made solid: keep the main shapes, drop specks, fill small gaps inside,
@@ -182,7 +182,7 @@ def cutout(im):
     # frame: the robot's bounding box with a margin, widened to 4:3 on a plain canvas where the photo runs out
     x0, y0, x1, y1 = xs.min(), ys.min(), xs.max(), ys.max()
     bw0, bh0 = x1 - x0, y1 - y0                                       # extra room at the top for the card's label
-    x0, y0, x1, y1 = x0 - bw0 * 0.08, y0 - bh0 * 0.16, x1 + bw0 * 0.08, y1 + bh0 * 0.06
+    x0, y0, x1, y1 = x0 - bw0 * 0.08, y0 - bh0 * 0.26, x1 + bw0 * 0.08, y1 + bh0 * 0.06
     bw, bh = x1 - x0, y1 - y0
     if bw / bh > 4 / 3:
         bh = bw * 3 / 4
