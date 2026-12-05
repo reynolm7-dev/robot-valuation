@@ -42,6 +42,24 @@ Assay's errors already say what happened and what to do instead; keep it that wa
 | Specs in two unit systems | Not needed: Ireland and the UK both use metric for machinery. | Not taken |
 | Full-screen video, transparent header | Needs real footage of robots we've checked. The Health Check run-test videos could become this. | Later |
 
+## Photography
+
+What SpaceX's photos have in common: one subject, a lot of black around it, one hard light from the side or behind,
+the subject off-centre so the headline sits in the dark part, and scale from a horizon or a tower. People appear in
+profile, hands on the equipment. Their photos are theirs, so we use none of them; we take the rules.
+
+For Assay that means: robots at work, robots shrink-wrapped and waiting to ship (our story, not theirs), and the details
+a buyer checks (joints, cables, the controller). All black and white, like the home page hero.
+
+- **Library:** 13 openly licensed photos from Wikimedia Commons in `site/img/photo/`, listed in `tools/photos.json`
+  and made by `tools/make-photos.py` (download, tone, crop, size limit, credits). Each has a phone size.
+- **On the site:** two full-width bands on the home page (one headline, one line, one button each) and a photo strip
+  under the header of six guides. The build writes every credit into the page from `site/img/photo/credits.js`.
+- **Brand kit:** a Photography section on `press/` with the rules, every photo, its use, download and credit.
+- **Rules:** never stand in for a listing photo; no faces, customer names or customer data; keep the credit with the
+  photo wherever it's used. A photo whose label showed a person's name was dropped rather than blurred.
+- **Next:** our own photos from Health Check visits near Dublin, shot to the same rules, should replace these over time.
+
 ## Checks
 
 - `node tools/checks/quick-value.cjs` fails if the quick check's depreciation rates drift from the valuation desk's.

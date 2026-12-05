@@ -1,0 +1,18 @@
+{
+  "_about": "Openly licensed photos for the site, from Wikimedia Commons. tools/make-photos.py downloads each file, tones it black and white like the hero and crops it. focus is the point to keep in frame when cropping (0 to 1 across, 0 to 1 down). shape is wide (3:2) or tall (4:5). use says where it goes. Never add a photo without a free licence (CC0, public domain, CC BY or CC BY-SA).",
+  "photos": [
+    { "slug": "weld-hall", "file": "Industrial robots perched.jpg", "focus": [0.6, 0.4], "shape": "wide", "use": "Robots at work: a full-width band", "alt": "Welding robots on a gantry above a work cell" },
+    { "slug": "weld-reach", "file": "FANUC welding robot reaching.jpg", "focus": [0.45, 0.5], "shape": "wide", "use": "Robots at work, the shop", "alt": "A welding robot reaching along a steel beam" },
+    { "slug": "wrapped-pallets", "file": "FANUC R-2000iB series robot 023.jpg", "focus": [0.4, 0.55], "shape": "wide", "use": "Selling and shipping a used robot", "alt": "Industrial robots shrink-wrapped on pallets in a warehouse" },
+    { "slug": "wrapped-arm", "file": "FANUC R-2000iB series robot 092.jpg", "focus": [0.5, 0.45], "shape": "wide", "use": "Selling and shipping a used robot", "alt": "A robot arm wrapped in plastic, ready to ship" },
+    { "slug": "warehouse", "file": "Endüstriyel Robot.jpg", "focus": [0.45, 0.6], "shape": "tall", "use": "A robot waiting for its next factory", "alt": "A robot arm standing beside its controller in a warehouse" },
+    { "slug": "controller-cabinet", "file": "Fanuc robots 047.jpg", "focus": [0.5, 0.45], "shape": "wide", "use": "Health Checks: inside the controller", "alt": "The open cabinet of a robot controller, with drives and wiring" },
+    { "slug": "joint", "file": "FANUC R-2000iB series robot 043.jpg", "focus": [0.5, 0.45], "shape": "wide", "use": "Detail: valuation and condition", "alt": "Close-up of a robot's base joint and cable harness" },
+    { "slug": "wrist-tool", "file": "KUKA Robot and Target.jpg", "focus": [0.4, 0.5], "shape": "wide", "use": "Detail: tooling and capabilities", "alt": "A robot wrist holding a tool, with air lines and cables" },
+    { "slug": "palletiser", "file": "Factory Automation Robotics Palettizing Bread.jpg", "focus": [0.5, 0.5], "shape": "wide", "use": "Kinds of robot: palletising", "alt": "Robots stacking crates of bread on a production line" },
+    { "slug": "generations", "file": "ASEA and ABB industrial robots.jpg", "focus": [0.5, 0.5], "shape": "wide", "use": "Every generation of robot: how we value", "alt": "A row of industrial robots from different decades" },
+    { "slug": "cell", "file": "Robot arm works on a small component in a lab setting.jpg", "focus": [0.4, 0.55], "shape": "wide", "use": "Kinds of robot: a small arm in a cell", "alt": "A small robot arm working inside a guarded cell" },
+    { "slug": "precision", "file": "Close view of a robotic arm with a precision tool in a modern manufacturing facility.jpg", "focus": [0.5, 0.4], "shape": "tall", "use": "Detail: precision work", "alt": "A robot arm with a screwdriving tool above a part" },
+    { "slug": "connectors", "file": "Close-up view of industrial connectors and tubes on a machine in a factory setting.jpg", "focus": [0.5, 0.5], "shape": "wide", "use": "Detail: texture behind text", "alt": "A row of pneumatic connectors and air lines on a machine" }
+  ]
+}

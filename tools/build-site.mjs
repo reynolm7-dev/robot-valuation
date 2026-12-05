@@ -33,6 +33,25 @@ write("_headers", `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: str
 // absolute URLs: set SITE_URL when the site moves to its own domain.
 const SITE = (process.env.SITE_URL || "https://reynolm7-dev.github.io/robot-valuation/").replace(/\/?$/, "/");
 const attr = s => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+// The photo library (tools/make-photos.py): pages hold placeholders, filled here with the image and its credit, so
+// every credit is in the page itself and always matches site/img/photo/credits.js.
+//   <img data-photo="slug" class="...">                 the photo, full width, with phone and desktop sizes
+//   <p class="pcredit" data-photo="slug"></p>           its credit line
+//   <div class="photoKit"></div>                        every photo with its credit and download (brand kit page)
+const PHOTOS = (() => { const f = join(SRC, "img/photo/credits.js"); if (!existsSync(f)) return {};
+  const list = JSON.parse(readFileSync(f, "utf8").replace(/^[\s\S]*?window\.ASSAY_PHOTOS = /, "").replace(/;\s*$/, ""));
+  return Object.fromEntries(list.map(p => [p.slug, p])); })();
+const photo = slug => { const p = PHOTOS[slug]; if (!p) throw new Error("No photo called " + slug + " in site/img/photo/credits.js"); return p; };
+const creditHtml = p => `Photo: ${attr(p.author)}, ${p.licenseUrl ? `<a href="${attr(p.licenseUrl)}" rel="license noopener" target="_blank">${attr(p.license)}</a>` : attr(p.license)}, <a href="${attr(p.source)}" target="_blank" rel="noopener">source</a>, ${attr(p.changes)}`;
+function fillPhotos(html, up) {
+  html = html.replace(/<img data-photo="([\w-]+)"([^>]*)>/g, (_, slug, rest) => { const p = photo(slug);
+    return `<img src="${up}${p.src}" srcset="${up}${p.small} 960w, ${up}${p.src} ${p.w}w" sizes="100vw" width="${p.w}" height="${p.h}" alt=""${rest} loading="lazy" decoding="async">`; });
+  html = html.replace(/<p class="pcredit" data-photo="([\w-]+)"><\/p>/g, (_, slug) => `<p class="pcredit">${creditHtml(photo(slug))}</p>`);
+  html = html.replace(/<div class="photoKit"><\/div>/, () => `<div class="kit photoKit">${Object.values(PHOTOS).map(p =>
+    `<figure${p.shape === "tall" ? ' class="tall"' : ""}><img src="${up}${p.small}" alt="${attr(p.alt)}" width="960" height="${Math.round(960 * p.h / p.w)}" loading="lazy" decoding="async"><figcaption><b>${attr(p.use)}</b> <a href="${up}${p.src}" download>JPG, ${p.w} px</a><span>${creditHtml(p)}</span></figcaption></figure>`).join("")}</div>`);
+  return html;
+}
+
 const pages = [];
 const walkHtml = d => readdirSync(d).forEach(f => { const p = join(d, f); statSync(p).isDirectory() ? walkHtml(p) : extname(p) === ".html" && pages.push(p); });
 walkHtml(OUT);
@@ -65,6 +84,7 @@ for (const f of pages) {
     `<link rel="preconnect" href="https://fonts.googleapis.com">`, `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>`,
     `<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">`,
   ].filter(Boolean).join("\n");
+  html = fillPhotos(html, up);
   html = html.replace(/<link rel="icon"[^>]*>/, tags);   // the page's own icon link is replaced by the full set
   if (!html.includes('rel="apple-touch-icon"')) throw new Error("No icon link to anchor the preview tags in " + rel);
   writeFileSync(f, html);

@@ -91,5 +91,6 @@ Every image the site uses is drawn from the brand SVGs in `site/brand/`. Each on
 | Robot drawings by kind (cobot, six-axis, palletiser, SCARA, delta, mobile, humanoid) | `site/img/types/` | `python3 tools/make-type-drawings.py` |
 | Link-preview cards, one per main page | `site/img/share/` | `node tools/make-share-cards.cjs` (needs the robot drawings) |
 | PNG logos, the "Listed on Assay" badge, social images | `site/brand/png/`, `site/brand/badge/`, `site/brand/social/` | `node tools/make-brand-assets.cjs` (needs the robot drawings) |
+| Photo library: openly licensed robot photos, toned black and white, with credits | `site/img/photo/` | `python3 tools/make-photos.py` (list in `tools/photos.json`; the build adds each credit to the page) |
 
 The build adds the icons, the manifest and each page's preview card to every page. It also writes `sitemap.xml` and `robots.txt`. Everything is listed for download at `/press/`.

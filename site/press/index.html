@@ -21,7 +21,7 @@
     </header>
   </div>
   <div class="wrap guide">
-    <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#logo">Logo</a></li><li><a href="#mark">Hallmark</a></li><li><a href="#badge">Listed on Assay badge</a></li><li><a href="#colour">Colours</a></li><li><a href="#type">Fonts</a></li><li><a href="#drawings">Robot drawings</a></li><li><a href="#social">Social images</a></li></ul></nav>
+    <nav class="toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#logo">Logo</a></li><li><a href="#mark">Hallmark</a></li><li><a href="#badge">Listed on Assay badge</a></li><li><a href="#colour">Colours</a></li><li><a href="#type">Fonts</a></li><li><a href="#photos">Photography</a></li><li><a href="#drawings">Robot drawings</a></li><li><a href="#social">Social images</a></li></ul></nav>
     <article class="gbody kitBody">
       <section id="logo" aria-labelledby="logo-h"><h2 id="logo-h">Logo</h2>
         <p>The name plate. Use the black version on light backgrounds and the bone version on dark ones. Leave clear space around it at least as wide as one of its letters.</p>
@@ -59,6 +59,18 @@
           <li><span class="tSans">Barlow</span><span>Body text and buttons. Regular, medium and semibold.</span></li>
           <li><span class="tMono">IBM Plex Mono</span><span>Figures: prices, hours, years and specs.</span></li>
         </ul>
+      </section>
+      <section id="photos" aria-labelledby="photos-h"><h2 id="photos-h">Photography</h2>
+        <p>Openly licensed photos of industrial robots, toned black and white to match the home page. Use them for pages, posts and slides, and keep the credit with the photo wherever it goes: the licences require it. They show robots in general, never a robot for sale. Listing photos are always of the actual robot (see the Health Check).</p>
+        <ul class="photoRules">
+          <li><span>One subject per frame, shot close or from low down.</span></li>
+          <li><span>A third to a half of the frame left dark, for a headline.</span></li>
+          <li><span>One hard light from the side or behind, so the metal's edges catch.</span></li>
+          <li><span>The machine at work, or the detail a buyer checks: joints, cables, the controller, the data plate.</span></li>
+          <li><span>No faces, no customer names or logos, no screens with a customer's data.</span></li>
+          <li><span>Black and white with deep blacks: run new photos through <code>tools/make-photos.py</code> to match.</span></li>
+        </ul>
+        <div class="photoKit"></div>
       </section>
       <section id="drawings" aria-labelledby="drawings-h"><h2 id="drawings-h">Robot drawings</h2>
         <p>Line drawings of each kind of robot, for when there's no photo. Grey lines that work on dark and light backgrounds.</p>
