@@ -25,6 +25,22 @@ argues AI makes marketplaces with poor economics workable by cutting the cost of
 [Bain](https://www.bain.com/insights/agentic-ai-commerce-the-next-retail-revolution-is-here/) warns that agents
 make prices transparent, which hurts marketplaces that only resell what's listed elsewhere.
 
+## Where Assay sits on a16z's AI Disruption Scale
+
+a16z plots marketplaces on two axes: digital versus real-world, and commoditised versus personalised supply.
+Real-world, personalised supply (Airbnb, eBay) is the "strong and positive" corner: AI helps it. Digital, commoditised
+supply (Upwork, Fiverr) is "strong and negative": AI replaces it.
+
+| Part of Assay | Real-world or digital? | Each one different? | Corner |
+|---|---|---|---|
+| **The marketplace for used robots** | Real-world: a physical robot, collected from a factory | Yes. Two UR10e arms of the same year differ in hours, wear, alarms, what's included and where they are | **Top right, with eBay. AI helps it** |
+| **The task finder** (job to robot model) | Digital | No. It recommends standard models | Bottom left. A chatbot can do the same, so it's a way in, not the business |
+| **Valuation reports for lenders** (parked) | Digital: a document | Partly | Towards bottom left. Strong evidence to keep it parked and make valuations part of the marketplace |
+| **New robots** (not planned) | Real-world | No. Every new unit is the same | Bottom right, with Uber. Manufacturers and dealers already cover it. Stay out |
+
+The chart's lesson for Assay: **the more each robot's condition matters, the more Assay is worth.** That's why
+the Health Check, not the search, is the core.
+
 ## How Assay scores
 
 | What keeps value | Assay today | Strength |
