@@ -4,6 +4,59 @@ Written 6 December 2026, from the founder's goal: sell used robots now, then new
 manufacture robots and other technology. Dates are indicative. Each stage starts only when the one before has earned
 it (the "gate").
 
+## The goal: general-purpose humanoids, built and trained by Assay
+
+Added 6 December 2026 from the founder's answers. **The long-term company builds general-purpose humanoid robots and
+trains them, in its own main factory, where in time the robots build robots.** It's one company, built for the long
+term, and likely headquartered somewhere bigger, probably the US.
+
+The used-robot marketplace is the start, not the destination. Its job is to:
+
+1. **make money** while you're at Trinity (until 2030),
+2. **teach you the industry**: who buys robots, what they need, what breaks, how factories work, and
+3. **build what a humanoid company needs and can't buy:** access to real factory floors and real tasks, data on how
+   robots fail and age, and customers who will try your robots first.
+
+### What Assay can give a humanoid company that others can't
+
+The hardest part of general-purpose humanoids today is **training data**: examples of real work in real places.
+Assay's marketplace and services put it inside small factories that big humanoid makers never visit:
+
+- **Which tasks:** every task-finder search and every installation shows what small factories actually want done.
+- **Demonstrations:** with the factory's agreement, record people and robots doing those tasks (video, and later
+  teleoperation). That's the raw material for training.
+- **Where to test:** customers who already trust Assay are the first places to pilot an Assay robot.
+- **How robots wear out:** Health Checks and resale prices on every robot. That's reliability data for designing one.
+
+This makes the marketplace a strength in a humanoid pitch, not a distraction: "the go-to-market and data company for
+robots in real factories, building towards its own".
+
+### Timeline around Trinity (to 2030)
+
+| When | Assay business | Humanoid track |
+|---|---|---|
+| **2027, term time** | Marketplace in Ireland, then the UK and EU. First services | Learn the basics: robot learning, simulation, a small robot arm trained with open-source tools (for example Hugging Face's LeRobot) |
+| **Summer 2027** (4 months, full-time) | Open to UK and EU robots. Health Checks and moving robots as paid services | A first project: teach a low-cost arm or a small bought humanoid one real factory task from recorded demonstrations |
+| **2028** | Services and the first new mobile robots and humanoids, resold or rented | Collect task data in customer factories, with permission. Hire a first robotics engineer (with vested shares) when revenue allows |
+| **Summer 2028** | Installing standard setups | Show a trained robot doing a real customer task. Apply to accelerators |
+| **2029** | Revenue and a team | Raise a pre-seed or seed round for the humanoid work, using Assay's revenue, data and customers as the proof |
+| **2030, after Trinity** | Full-time. The marketplace and services keep earning | Move the head office to the US if that's where the investors and engineers are. Start designing Assay's own humanoid |
+| **2030s** | | Own humanoid, own factory, then robots building robots |
+
+### Points to plan for now
+
+- **Company structure.** Form an Irish company first (needed for Enterprise Ireland and Irish grants). A move to the
+  US usually happens when raising a US round (a US parent company above the Irish one). Get advice before raising;
+  don't set it up early.
+- **Your own skills.** You want to build and train the robots yourself. With a finance background, that means
+  learning robotics and machine learning alongside Assay: Trinity modules if you can take them, online courses, and
+  hands-on projects with cheap hardware. Every summer should include building something.
+- **Team.** You've chosen to hire, not to take a co-founder. For a humanoid company, investors look hard at the
+  technical team, so the first senior robotics hire matters a lot: a meaningful, vested share and a real say in the
+  technology.
+- **Keep it one company.** Call the humanoid work Assay's research from the start, not a side project, so the
+  marketplace's customers, data and revenue all count towards it.
+
 ## The idea that ties it together
 
 **Assay looks after a robot for its whole working life:** find it, check it, sell it, install it, service it, buy it
@@ -125,6 +178,12 @@ plus Enterprise Ireland and EU (EIC) support.
 | Funding? | **Bootstrap, then raise** | Stages 1 to 3 run on revenue and grants. Raise venture money for installing and manufacturing. Keep stage 3 light on stock: demo units on loan or consignment from the maker, and orders taken before buying |
 | Which new robots first? | **Humanoids and mobile robots** | See "Humanoids and mobile robots" below |
 | What to manufacture? | **Humanoids, and monitoring and testing tech** | Testing tech first (cheaper, fits the name, built on Assay's data), humanoids much later. See below |
+| Time available | **Part-time during term, 4 months full-time each summer, at Trinity until 2030** | Summers are the sprints. The humanoid work is learning and small projects until 2029 |
+| Where, long term? | **Somewhere bigger, probably the US** | Irish company now; a US parent when raising a US round |
+| One company or build to sell? | **One company, long term** | The marketplace stays part of Assay and feeds the humanoid work |
+| The end goal | **General-purpose humanoids, a main factory, robots building robots. You want to build and train the robots** | See "The goal" at the top |
+| Shares for key staff? | **Yes, vested** | Set up a share-option pool when the company is formed |
+| Geography for the marketplace | **Open up soon** | UK and EU robots after the January test. See STA-56 |
 
 ## Humanoids and mobile robots: the thread through the whole plan
 
