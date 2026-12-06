@@ -116,3 +116,106 @@ plus Enterprise Ireland and EU (EIC) support.
 - Manufacturing robots means competing with Universal Robots, FANUC and low-cost Chinese makers. Start where the
   big makers don't bother: tools, cells and service for small factories.
 - Rules and liability grow at every stage: payments (stage 2), product safety and CE marking (stages 4 and 5).
+
+## Decisions so far (6 December 2026)
+
+| Question | Answer | What it means for the plan |
+|---|---|---|
+| Technical co-founder? | **No: stay sole founder and hire engineers** | The first hire is a technician (stage 2). The automation engineer for stage 4 is a senior hire who will want share options, so set aside a share-option pool when the company is formed. Hardware investors usually look for technical depth in the team, so add an advisory board early (for example a Trinity robotics academic) |
+| Funding? | **Bootstrap, then raise** | Stages 1 to 3 run on revenue and grants. Raise venture money for installing and manufacturing. Keep stage 3 light on stock: demo units on loan or consignment from the maker, and orders taken before buying |
+| Which new robots first? | **Humanoids and mobile robots** | See "Humanoids and mobile robots" below |
+| What to manufacture? | **Humanoids, and monitoring and testing tech** | Testing tech first (cheaper, fits the name, built on Assay's data), humanoids much later. See below |
+
+## Humanoids and mobile robots: the thread through the whole plan
+
+**The window is opening now, and others have noticed.** In June 2026 AgiBot, a leading Chinese humanoid maker,
+[named ten partners across the UK and Ireland](https://www.thestar.com.my/business/business-news/2026/07/09/agibot-expands-to-include-10-uk-ireland-partners).
+[Rasbot](https://www.techcentral.ie/humanoid-robotics-has-arrived-in-ireland-meet-rasbot/) (EVAD Technology Group)
+already rents AgiBot humanoids to Irish businesses, and Centridex in Ireland
+[signed to assemble and distribute Axonex robots](https://technode.global/2026/10/08/mint-axonex-centridex-robotics-oem-europe/).
+So "first humanoid seller in Ireland" is already taken. The open positions are different:
+
+1. **The independent tester.** Everyone selling humanoids is tied to one maker. Nobody checks them independently.
+   The humanoid safety standard, [ISO 25785-1](https://www.iso.org/standard/91469.html), is still a draft (expected
+   around 2027), and factories putting humanoids to work will need someone to check them, on top of the EU
+   Machinery Regulation. **"Assay" means exactly that: testing.** The Health Check extends naturally from arms to
+   mobile robots and humanoids.
+2. **The used-humanoid market.** The original question behind the broker idea was "what is a three-year-old humanoid
+   worth?" Nobody knows yet. The first humanoids rented out in 2026 will come back in 2028 to 2030. Assay can be
+   the place they're checked, valued and resold.
+3. **Mobile robots for revenue, humanoids for position.** Mobile robots (AMRs moving goods in warehouses, hospitals and
+   factories) are bought in volume today. Humanoids are mostly pilots and demos. Sell and service mobile robots for
+   income, and do humanoid testing and resale to be known as the expert.
+
+**Getting to manufacture humanoids is the hardest step in this plan.** European humanoid makers are raising very
+large rounds: [Humanoid (London) raised $152m at a $1.35bn valuation](https://thenextweb.com/news/humanoid-152m-series-a-robotics-unicorn-bosch)
+and [Neura (Germany) is valued around $7bn](https://www.eweek.com/news/neura-robotics-funding-humanoid-robots-emea-germany/).
+Competing head-on needs hundreds of millions. The realistic route is to make **a part of the humanoid that Assay
+knows best**: the health monitoring, test rigs and diagnostics every humanoid maker and fleet owner will need. From
+there, a specialised humanoid for one job, or partnership with a maker, becomes possible.
+
+**A revised path with these decisions:**
+
+| Stage | With humanoids and testing tech |
+|---|---|
+| 1. Used marketplace | Arms and cobots now. Add used mobile robots as soon as any appear |
+| 2. Services | Health Checks for mobile robots and humanoids, for buyers, lenders and insurers |
+| 3. New robots | Resell or rent mobile robots and humanoids from a maker without Irish coverage, using demo units on loan |
+| 4. Installing | Mobile-robot and humanoid deployments in factories and warehouses, monthly payment |
+| 5. Manufacturing | First: a robot health monitor and test equipment. Later: humanoid parts or a task-specific humanoid |
+
+## Ideas to consider, stage by stage
+
+These are options, not decisions. The best ones each make the next stage easier.
+
+### Stage 1 and 2: more from used robots
+
+- **Assay Certified Pre-Owned.** Buy a few good robots outright, refurbish them and sell them with a 6 to 12 month
+  warranty, as car dealers do. Higher margin than commission, and the first step to holding stock.
+- **Asset recovery.** When a factory closes a line, or a receiver or liquidator sells a company, Assay handles the
+  whole job: de-install, value, sell. Insolvency practitioners and receivers are a steady source of robots.
+- **Spare parts.** Teach pendants, controllers, cables and gearboxes for older robots are hard to find. Robots too
+  worn to sell can be taken apart for parts.
+- **Rent before you buy.** A used robot rented for 1 to 3 months lets a factory try automation cheaply. It's a small
+  first step towards pay-monthly robots.
+- **Training.** Short courses for factory staff on running a cobot, with a partner. A source of income and of buyers.
+- **The Health Check as an app.** It guides the seller through filming and photos, and AI flags anything odd for a
+  person to review. It makes checks cheaper and builds the failure data for stage 5.
+
+### Stage 3: which new robots
+
+- **A challenger brand without an Irish distributor.** Lower-cost cobot makers (several Chinese brands are growing
+  fast in Europe) often have no Irish presence. Assay's Health Check data can show whether they hold up.
+- **New categories first.** Mobile robots and humanoids have no settled distributors in Ireland yet. Being first
+  matters more there than with arms, where the big four are already covered.
+- **New with a buyback price.** "Buy new from Assay, and we guarantee to buy it back at €X in three years." Only
+  Assay has the resale data to price that safely.
+
+### Stage 4: installing
+
+- **A catalogue of standard cells** ("Assay Cells"): CNC machine tending, palletising, case packing. One design each,
+  fixed price, installed in about two weeks. Mobile carts that move between machines suit small factories.
+- **Pick one or two industries.** In Ireland, food and drink, plastics, and medtech and pharma are the obvious
+  ones. Medtech and pharma pay more but need validated processes.
+- **Remote monitoring on every robot installed:** uptime, alarms and wear. It enables a service contract and is the
+  best possible data for stage 5.
+- **Buy a small integrator instead of building one.** Many small Irish integrators are owner-run. Buying one whose
+  owner is retiring brings engineers, customers and experience in one step.
+
+### Stage 5: manufacturing
+
+- **Start with what fits the name.** "Assay" means testing. A robot health monitor (a sensor and software that
+  predicts failures) is a natural first product: small, sellable worldwide, and built on Assay's own data.
+- **Own-brand arm via a partner first.** Have an established maker build an arm to Assay's specification and brand
+  before designing one from scratch.
+- **Partner with Trinity's engineering school** for research, students and grants (Innovation Vouchers, Enterprise
+  Ireland).
+
+### Across all stages
+
+- **Geography:** the used marketplace may need the UK or the EU sooner than the later stages. Robots travel; installers
+  don't.
+- **Brand:** one name ("Assay") for everything, or Assay for the marketplace and service with a separate product brand
+  for what you make.
+- **Team:** each stage needs a skill you don't have yet: a technician (2), a sales engineer (3), a qualified
+  automation engineer (4), a product and hardware team (5).
