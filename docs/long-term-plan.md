@@ -51,9 +51,14 @@ robots in real factories, building towards its own".
 - **Your own skills.** You want to build and train the robots yourself, and you study computer science at Trinity.
   Choose robotics, machine learning and computer vision modules where you can, and put the humanoid track into
   course projects and the final-year project. Every summer should include building something.
-- **Your own money for hardware.** You're willing to spend a few hundred euro of your own in summer 2027 on a
-  low-cost robot arm to start the humanoid track. That's the one exception to zero spend; Assay's money stays on the
-  marketplace.
+- **A small budget of your own money: a few hundred euro a year.** Suggested use in 2027, in order:
+  1. **The domain**, once the name check (STA-37) is done: about €10 to €15 a year.
+  2. **Robot visits in the Dublin area**: up to about €50 each, as already planned.
+  3. **A low-cost robot arm** in summer 2027 for the humanoid track: open-source kits cost a few hundred euro or less.
+  4. **If anything is left:** the AI task reader with a hard monthly cap (STA-46), once the demand log shows people
+     using the task finder.
+
+  Anything bigger (a trademark, insurance, legal advice) waits for revenue or a grant.
 - **Keep the pitch on the marketplace for now.** January's pitch (STA-35) and the grant applications (LaunchBox,
   Student Entrepreneur Awards) are about the used-robot marketplace only. The humanoid goal is for investors later,
   once the marketplace has numbers.
