@@ -48,9 +48,15 @@ robots in real factories, building towards its own".
 - **Company structure.** Form an Irish company first (needed for Enterprise Ireland and Irish grants). A move to the
   US usually happens when raising a US round (a US parent company above the Irish one). Get advice before raising;
   don't set it up early.
-- **Your own skills.** You want to build and train the robots yourself. With a finance background, that means
-  learning robotics and machine learning alongside Assay: Trinity modules if you can take them, online courses, and
-  hands-on projects with cheap hardware. Every summer should include building something.
+- **Your own skills.** You want to build and train the robots yourself, and you study computer science at Trinity.
+  Choose robotics, machine learning and computer vision modules where you can, and put the humanoid track into
+  course projects and the final-year project. Every summer should include building something.
+- **Your own money for hardware.** You're willing to spend a few hundred euro of your own in summer 2027 on a
+  low-cost robot arm to start the humanoid track. That's the one exception to zero spend; Assay's money stays on the
+  marketplace.
+- **Keep the pitch on the marketplace for now.** January's pitch (STA-35) and the grant applications (LaunchBox,
+  Student Entrepreneur Awards) are about the used-robot marketplace only. The humanoid goal is for investors later,
+  once the marketplace has numbers.
 - **Team.** You've chosen to hire, not to take a co-founder. For a humanoid company, investors look hard at the
   technical team, so the first senior robotics hire matters a lot: a meaningful, vested share and a real say in the
   technology.
