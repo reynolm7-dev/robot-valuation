@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<title>Assay seller listing agreement</title>
+<!-- One page that a seller signs before their robot is listed (STA-55). Draft: have a solicitor or law clinic check it
+     before relying on it. Make the PDF with: node tools/render-offer.cjs seller-agreement -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=block">
+<style>
+  @page { size: A4; margin: 0 }
+  :root { --ground:#f4f4f2; --ink:#0d0e0f; --muted:#55585c; --rule:#c9cbc8; --strong:#0d0e0f }
+  * { box-sizing: border-box }
+  html, body { margin: 0; background: var(--ground); color: var(--ink); font: 400 8.3pt/1.3 Barlow, sans-serif }
+  .page { width: 210mm; height: 297mm; padding: 10mm 13mm 8mm; display: flex; flex-direction: column; gap: 2.4mm }
+  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--strong); padding-bottom: 2.5mm }
+  header img { height: 8mm }
+  header p { margin: 0; font: 500 8pt/1.3 "IBM Plex Mono", monospace; text-align: right; color: var(--muted) }
+  h1 { margin: 0; font: 700 21pt/0.95 "Barlow Condensed", sans-serif; text-transform: uppercase }
+  .lede { margin: 1.2mm 0 0; font-size: 9pt }
+  table { width: 100%; border-collapse: collapse }
+  th, td { border: 1px solid var(--rule); padding: 1mm 1.6mm; text-align: left; vertical-align: top }
+  th { font: 500 7.3pt/1.2 "IBM Plex Mono", monospace; color: var(--muted); font-weight: 500; width: 27mm }
+  .parties td { height: 7.5mm }
+  .robots th { width: auto }
+  .robots td { height: 5.6mm }
+  .clauses { columns: 2; column-gap: 7mm; column-rule: 1px solid var(--rule) }
+  .clauses section { break-inside: avoid; margin: 0 0 1.6mm }
+  h2 { margin: 0 0 .5mm; font: 600 9.6pt/1.15 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .02em }
+  ol { margin: 0; padding: 0 0 0 4mm }
+  li { margin: 0 0 .4mm }
+  p { margin: 0 }
+  .fee { border: 1.5px solid var(--strong); padding: 1.4mm 2mm; margin: .6mm 0 .8mm }
+  .box { display: inline-block; width: 2.8mm; height: 2.8mm; border: 1.2px solid var(--ink); vertical-align: -.5mm; margin-right: 1.2mm }
+  .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm }
+  .sign div { border-top: 1.5px solid var(--strong); padding-top: 1.2mm }
+  .line { border-bottom: 1px solid var(--muted); height: 6.5mm; margin-bottom: .8mm; font: 400 7.3pt/1 "IBM Plex Mono", monospace; color: var(--muted); display: flex; align-items: flex-end; padding-bottom: .6mm }
+  footer { margin-top: auto; font: 400 6.9pt/1.35 "IBM Plex Mono", monospace; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 1.5mm }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <img src="../site/brand/assay-logo-ink.svg" alt="Assay">
+    <p>Seller listing agreement<br>Draft, December 2026</p>
+  </header>
+
+  <div>
+    <h1>Listing your robot with Assay</h1>
+    <p class="lede">What we do, what you confirm, and what it costs. Plain English, one page. Sign it once; it covers every robot you list with us.</p>
+  </div>
+
+  <table class="parties">
+    <tr><th>Assay</th><td>Matthew Reynolds, trading as Assay. reynolm7@tcd.ie</td></tr>
+    <tr><th>Seller</th><td>Company name, address and VAT number: </td></tr>
+    <tr><th>Contact</th><td>Name, role, email and phone: </td></tr>
+  </table>
+
+  <table class="robots">
+    <tr><th>Listing ref</th><th>Make and model</th><th>Serial number</th><th>Where it is</th><th>Your asking price</th></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td></tr>
+  </table>
+  <p style="font-size:7.5pt;color:var(--muted)">More robots can be added later by email, quoting this agreement.</p>
+
+  <div class="clauses">
+    <section>
+      <h2>1. What Assay does</h2>
+      <ol>
+        <li>Values your robot from real sale prices, runs a Health Check (a video walk-round, or a visit in the Dublin area) and lists it on the Assay site at your price.</li>
+        <li>Answers buyers' questions, arranges viewings, and passes you every genuine enquiry. We confirm every order with you before anything is agreed.</li>
+        <li>Gives you a sale agreement template for you and the buyer.</li>
+        <li>Assay doesn't buy your robot, doesn't receive or hold the buyer's money, and isn't a party to the sale. We can't promise a sale, a buyer or a price.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>2. What you confirm</h2>
+      <ol>
+        <li>You own each robot, or are authorised by its owner to sell it.</li>
+        <li>It isn't under a lease, finance agreement or other claim, or you've told us and the lender agrees to the sale.</li>
+        <li>The details, photos, videos and logs you send are true and of that robot.</li>
+        <li>You'll tell us within 2 working days if a robot is sold elsewhere, damaged, moved or no longer for sale.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>3. Price and listing</h2>
+      <ol>
+        <li>You set the price and can change it at any time. We show our valuation range beside it, and tell you privately if the two are far apart.</li>
+        <li>A robot is listed as "coming soon" until its Health Check is done. Buyers can buy it after that.</li>
+        <li>We may decline or remove a listing that we think is inaccurate or unsafe, and we'll tell you why.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>4. You can sell elsewhere</h2>
+      <p>This agreement isn't exclusive. If you sell a robot another way to a buyer who didn't come through Assay, nothing is due to us. Just tell us so we can take it down.</p>
+    </section>
+    <section>
+      <h2>5. What it costs</h2>
+      <p class="fee"><span class="box"></span><b>Founding seller:</b> no commission on anything you sell through Assay. <br><span class="box"></span><b>Standard:</b> 10% of the agreed sale price, excluding VAT, with a minimum of €500 per robot.</p>
+      <ol>
+        <li>Nothing is due unless the robot sells to a buyer who came through Assay. There are no listing or Health Check fees.</li>
+        <li>We invoice after the buyer's payment has cleared. Payment is due within 14 days of the invoice. VAT is added if Assay is VAT-registered at the time.</li>
+        <li>If, within 12 months of our introducing a buyer, you sell that robot to that buyer some other way, the commission is still due.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>6. The sale</h2>
+      <ol>
+        <li>The sale is between you and the buyer, on a written sale agreement: ours or your own.</li>
+        <li>The buyer pays you directly. Hand the robot over only once the money has cleared.</li>
+        <li>Tell us the agreed price and date within 2 working days of agreeing a sale.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>7. Information</h2>
+      <ol>
+        <li>We show your photos, video and the Health Check result on the listing. We don't show your company name unless you agree.</li>
+        <li>We keep the sale price, hours and condition, and use them without naming you to improve our valuations.</li>
+        <li>Personal details are handled as our privacy notice says.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>8. Responsibility</h2>
+      <ol>
+        <li>A valuation is an indicative estimate and a Health Check is a review of what we're shown. Neither is an engineering inspection or a warranty.</li>
+        <li>Assay isn't responsible for the robot's condition, or for what you or the buyer do or don't do under the sale agreement.</li>
+        <li>Our total responsibility under this agreement is limited to the greater of the commission paid for the robot concerned and €1,000. Nothing here limits responsibility that can't legally be limited, such as for fraud.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>9. Ending it, and the law</h2>
+      <ol>
+        <li>Either of us can end this agreement at any time by email. We'll take your listings down within 2 working days. Clause 5.3 still applies to buyers we introduced before then.</li>
+        <li>Changes must be agreed in writing; email counts. Irish law applies, and the Irish courts deal with any dispute.</li>
+      </ol>
+    </section>
+  </div>
+
+  <div class="sign">
+    <div>
+      <b>For the seller</b>
+      <div class="line">Name and role</div>
+      <div class="line">Signature and date</div>
+    </div>
+    <div>
+      <b>For Assay</b>
+      <div class="line">Matthew Reynolds, Founder</div>
+      <div class="line">Signature and date</div>
+    </div>
+  </div>
+
+  <footer>Draft for review, December 2026. Not legal advice: to be checked by a solicitor or law clinic before use. Assay's site terms and privacy notice: reynolm7-dev.github.io/robot-valuation</footer>
+</div>
+</body>
+</html>
