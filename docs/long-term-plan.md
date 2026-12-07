@@ -4,6 +4,25 @@ Written 6 December 2026, from the founder's goal: sell used robots now, then new
 manufacture robots and other technology. Dates are indicative. Each stage starts only when the one before has earned
 it (the "gate").
 
+## Update 7 December 2026: monitoring comes first
+
+The marketplace felt too small: a small market, far from the goal, and not a venture-scale story. **The starting
+product is now robot monitoring**: connect read-only to robots already working in factories (Universal Robots
+first), watch their health, warn before they fail, and send a weekly report. The prototype is in `monitor/`.
+
+Why it's a better first stage than the marketplace:
+
+- **It suits a solo CS founder.** It's mostly software, buildable during term on a small budget.
+- **It's inside factories every day**, not once at the sale. That's the access later stages need.
+- **It collects fleet data** on real tasks, cycle times and failures: the base for building robots later.
+- **It covers every brand.** Makers' own services (FANUC ZDT, ABB Connected Services) cover only their own robots.
+- **The marketplace stays, as a feature.** A robot with a monitored history sells for more.
+
+The new order of stages: **1 monitoring and Health Checks → 2 paid monitoring and maintenance with integrators →
+3 robots-as-a-service (Assay owns and runs robots for factories, paid per hour; needs funding) → 4 Assay's own
+robots, trained on the fleet's data.** The stages below were written before this change and still describe where
+the marketplace, services, new robots and installing fit in. Read stage 1 as monitoring plus the marketplace.
+
 ## The goal: general-purpose humanoids, built and trained by Assay
 
 Added 6 December 2026 from the founder's answers. **The long-term company builds general-purpose humanoid robots and
@@ -59,9 +78,9 @@ robots in real factories, building towards its own".
      using the task finder.
 
   Anything bigger (a trademark, insurance, legal advice) waits for revenue or a grant.
-- **Keep the pitch on the marketplace for now.** January's pitch (STA-35) and the grant applications (LaunchBox,
-  Student Entrepreneur Awards) are about the used-robot marketplace only. The humanoid goal is for investors later,
-  once the marketplace has numbers.
+- **Keep grant pitches on the near-term business.** January's pitch (STA-35) and the grant applications
+  (LaunchBox, Student Entrepreneur Awards) are about robot monitoring in Irish factories (the marketplace before
+  7 December). The humanoid goal is for investors, including the YC application.
 - **Team.** You've chosen to hire, not to take a co-founder. For a humanoid company, investors look hard at the
   technical team, so the first senior robotics hire matters a lot: a meaningful, vested share and a real say in the
   technology.

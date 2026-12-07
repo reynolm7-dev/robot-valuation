@@ -1,0 +1,29 @@
+// Reads identity and status from the Universal Robots Dashboard Server (port 29999). Only read commands are used
+// here; the demo program (demo-robot.mjs) is the one place that sends control commands, and only to a simulator.
+import net from 'node:net';
+
+export function dashboard(host, cmd, { port = 29999, timeoutMs = 5000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const s = net.createConnection({ host, port });
+    let buf = '', greeted = false;
+    const t = setTimeout(() => { s.destroy(); reject(new Error(`dashboard: no reply to "${cmd}"`)); }, timeoutMs);
+    s.on('data', d => {
+      buf += d.toString('latin1');
+      if (!buf.includes('\n')) return;
+      if (!greeted) { greeted = true; buf = ''; s.write(cmd + '\n'); return; }
+      clearTimeout(t); s.end(); resolve(buf.trim());
+    });
+    s.on('error', e => { clearTimeout(t); reject(e); });
+  });
+}
+
+// Robot identity for the report. Missing commands (older software) come back as null.
+export async function identify(host) {
+  const ask = async c => { try { return await dashboard(host, c); } catch { return null; } };
+  return {
+    software: await ask('PolyscopeVersion'),
+    serial: await ask('get serial number'),
+    model: await ask('get robot model'),
+    loadedProgram: await ask('get loaded program'),
+  };
+}

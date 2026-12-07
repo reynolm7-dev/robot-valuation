@@ -1,5 +1,9 @@
 # Assay: the used-robot marketplace and valuation desk
 
+Since 7 December 2026 Assay's first product is **robot monitoring**: a read-only prototype that reads a Universal
+Robots arm's live data and writes a health report is in `monitor/` (see `monitor/README.md`). The marketplace below
+stays live as a feature.
+
 The website is in `site/`, laid out exactly as it is published:
 
 | Page | File | What it does |

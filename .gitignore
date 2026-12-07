@@ -9,3 +9,4 @@ listing-photos/
 # Noodle runtime state and agent worktrees
 .noodle/
 .worktrees/
+monitor/runs/

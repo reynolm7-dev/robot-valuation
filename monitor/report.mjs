@@ -1,0 +1,134 @@
+// Builds a one-page health report (HTML, prints to A4) from a recording.
+// Usage: node monitor/report.mjs monitor/runs/cell-3.jsonl [--baseline-minutes 10]
+// The baseline is the samples tagged "baseline" (demo runs), or else the first N minutes of the recording.
+import fs from 'node:fs';
+import { parseArgs } from 'node:util';
+import { load } from './record.mjs';
+import { summarise, findings, JOINTS } from './rules.mjs';
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const LEVEL = { ok: ['OK', '✓'], watch: ['Watch', '!'], act: ['Act now', '✕'] };
+
+// Single-series line chart of one value per cycle. Phases after the baseline get a light band so the change is visible.
+function chart(title, unit, points, baselineEnd, { fromZero = false } = {}) {
+  if (points.length < 2) return '';
+  const W = 640, H = 150, L = 44, R = 10, T = 10, B = 26;
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const pad = (y1 - y0) * 0.15 || 1; y0 = fromZero ? 0 : Math.max(0, y0 - pad); y1 += pad;
+  const X = x => L + (x - x0) / (x1 - x0 || 1) * (W - L - R), Y = y => T + (1 - (y - y0) / (y1 - y0)) * (H - T - B);
+  const ticks = [y0, (y0 + y1) / 2, y1];
+  const band = baselineEnd != null && baselineEnd < x1 ? `<rect x="${X(Math.max(baselineEnd, x0))}" y="${T}" width="${X(x1) - X(Math.max(baselineEnd, x0))}" height="${H - T - B}" class="band"/>
+    <text x="${X(Math.max(baselineEnd, x0)) + 6}" y="${H - B - 6}" class="lab">After baseline</text>` : '';
+  return `<figure><figcaption>${esc(title)}</figcaption>
+  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">
+    ${band}
+    ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" class="grid"/><text x="${L - 6}" y="${Y(t) + 3}" class="tick" text-anchor="end">${t.toFixed(y1 - y0 < 1 ? 2 : 1)}</text>`).join('')}
+    <text x="${L}" y="${H - 6}" class="tick">${Math.round((x1 - x0) / 60)} min of cycles, ${unit}</text>
+    <polyline points="${points.map(p => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ')}" class="line"/>
+    ${points.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" class="dot"><title>${p.y.toFixed(2)} ${unit}</title></circle>`).join('')}
+  </svg></figure>`;
+}
+
+// "Joint currents (4 joints) and time producing", rather than listing every joint.
+function changed(f) {
+  const bad = f.filter(x => x.level !== 'ok'), joints = bad.filter(x => x.check.endsWith('joint current'));
+  const parts = [joints.length > 1 ? `Joint currents (${joints.length} joints)` : joints[0]?.check,
+    ...bad.filter(x => !x.check.endsWith('joint current')).map(x => x.check)].filter(Boolean);
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1).toLowerCase()}` : parts[0];
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+export function buildReport(file, { baselineMinutes = 10, simulated = false } = {}) {
+  const { meta, samples } = load(file);
+  const tagged = samples.some(s => s.phase);
+  const t0 = samples[0].timestamp;
+  const isBase = s => tagged ? s.phase === 'baseline' : s.timestamp - t0 < baselineMinutes * 60;
+  const base = summarise(samples.filter(isBase));
+  const now = summarise(samples.filter(s => !isBase(s)), samples.filter(isBase).at(-1));
+  const all = summarise(samples);
+  const f = findings(base, now);
+  const worst = f.some(x => x.level === 'act') ? 'act' : f.some(x => x.level === 'watch') ? 'watch' : 'ok';
+  const baseEnd = samples.filter(isBase).at(-1)?.timestamp;
+  // Chart the joint whose current rose most in amps (small wrist joints give big ratios on tiny currents).
+  const rise = now.meanCurrent.map((n, k) => (n ?? 0) - (base.meanCurrent[k] ?? 0));
+  const j = rise.indexOf(Math.max(...rise));
+  const r = meta.robot || {};
+  const robotName = [r.model, r.serial && `serial ${r.serial}`].filter(Boolean).join(', ');
+
+  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot health report</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root { --ground:#e6e7e5; --surface:#fff; --ink:#000; --muted:#4f5256; --rule:#c4c6c3; --strong:#74777b; --flag:#8f2a0a; --band:#d9dad7 }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ground:#000; --surface:#121314; --ink:#f0f0ee; --muted:#9a9da1; --rule:#2a2c2f; --strong:#5e6165; --flag:#ff6b3d; --band:#1d1f21 } }
+  :root[data-theme="dark"] { --ground:#000; --surface:#121314; --ink:#f0f0ee; --muted:#9a9da1; --rule:#2a2c2f; --strong:#5e6165; --flag:#ff6b3d; --band:#1d1f21 }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--ground); color:var(--ink); font:400 15px/1.45 Barlow, Arial, sans-serif }
+  main { max-width:820px; margin:0 auto; padding:32px 16px 48px }
+  h1 { font:700 40px/1 "Barlow Condensed", Arial Narrow, sans-serif; text-transform:uppercase; margin:0 0 8px }
+  h2 { font:600 19px/1.2 "Barlow Condensed", Arial Narrow, sans-serif; text-transform:uppercase; letter-spacing:.02em; margin:32px 0 8px; border-bottom:2px solid var(--ink); padding-bottom:4px }
+  p { margin:0 0 8px; max-width:68ch }
+  .muted { color:var(--muted) }
+  .note { border:1.5px solid var(--strong); padding:10px 12px; margin:16px 0 }
+  .verdict { font:600 22px/1.25 Barlow, sans-serif; margin:16px 0 }
+  table { width:100%; border-collapse:collapse; background:var(--surface) }
+  th, td { border:1px solid var(--rule); padding:7px 10px; text-align:left; vertical-align:top }
+  th { font:500 12px/1.3 "IBM Plex Mono", monospace; color:var(--muted) }
+  td.num { font-family:"IBM Plex Mono", monospace; font-size:13px; text-align:right; white-space:nowrap }
+  .lvl { font-weight:600; white-space:nowrap }
+  .lvl.act { color:var(--flag) }
+  .lvl i { font-style:normal; display:inline-block; width:1.2em }
+  .tablewrap { overflow-x:auto }
+  figure { margin:16px 0; background:var(--surface); border:1px solid var(--rule); padding:10px 12px }
+  figcaption { font-weight:600; margin-bottom:4px }
+  svg { width:100%; height:auto; display:block }
+  .grid { stroke:var(--rule); stroke-width:1 } .tick, .lab { fill:var(--muted); font:11px "IBM Plex Mono", monospace }
+  .band { fill:var(--band) } .line { fill:none; stroke:var(--ink); stroke-width:2 } .dot { fill:var(--ink); stroke:var(--surface); stroke-width:2 }
+  footer { margin-top:32px; border-top:1px solid var(--rule); padding-top:8px; font:12px/1.4 "IBM Plex Mono", monospace; color:var(--muted) }
+  @media print { body { background:#fff } main { padding:12mm } figure, table { break-inside:avoid } }
+</style></head><body><main>
+<h1>Robot health report</h1>
+<p class="muted">${esc(robotName || 'Robot')}. ${esc(r.software || '')}. Recorded ${esc(meta.startedAt?.slice(0, 16).replace('T', ' '))} UTC for ${all.minutes.toFixed(1)} minutes at ${meta.hz} readings a second.</p>
+${simulated ? `<p class="note"><b>Simulated robot.</b> This run used Universal Robots' free simulator (URSim). The program stop and the heavier payload after the baseline were introduced on purpose to show what the report finds. The simulator reports fixed joint temperatures.</p>` : ''}
+<p class="verdict"><span class="lvl ${worst}"><i>${LEVEL[worst][1]}</i>${LEVEL[worst][0]}.</span> ${
+  worst === 'ok' ? 'Nothing needs attention.' :
+  `${changed(f)} changed against the baseline.`}</p>
+
+<h2>Findings</h2>
+<div class="tablewrap"><table><tr><th>Check</th><th>Status</th><th>Detail</th></tr>
+${f.map(x => `<tr><td>${esc(x.check)}</td><td class="lvl ${x.level}"><i aria-hidden="true">${LEVEL[x.level][1]}</i>${LEVEL[x.level][0]}</td><td>${esc(x.detail)}</td></tr>`).join('\n')}
+</table></div>
+
+<h2>Cycles</h2>
+${chart('Cycle time, seconds', 's', all.cycles.map(c => ({ x: c.start, y: c.seconds })), baseEnd, { fromZero: true })}
+${chart(`${JOINTS[j]} joint, mean current while moving, amps`, 'A', all.cycles.map(c => ({ x: c.start, y: c.meanCurrent[j] })), baseEnd)}
+
+<h2>Baseline and now</h2>
+<div class="tablewrap"><table>
+<tr><th></th><th>Baseline</th><th>After</th></tr>
+<tr><td>Minutes recorded</td><td class="num">${base.minutes.toFixed(1)}</td><td class="num">${now.minutes.toFixed(1)}</td></tr>
+<tr><td>Cycles</td><td class="num">${base.cycles.length}</td><td class="num">${now.cycles.length}</td></tr>
+<tr><td>Median cycle time</td><td class="num">${base.cycleSeconds?.toFixed(2) ?? 'n/a'} s</td><td class="num">${now.cycleSeconds?.toFixed(2) ?? 'n/a'} s</td></tr>
+<tr><td>Program running, share of powered time</td><td class="num">${Math.round(base.productiveShare * 100)}%</td><td class="num">${Math.round(now.productiveShare * 100)}%</td></tr>
+<tr><td>Payload set in the program</td><td class="num">${base.payloadKg} kg</td><td class="num">${now.payloadKg} kg</td></tr>
+${JOINTS.map((n, k) => `<tr><td>${n} joint, mean current while moving</td><td class="num">${base.meanCurrent[k]?.toFixed(2) ?? 'n/a'} A</td><td class="num">${now.meanCurrent[k]?.toFixed(2) ?? 'n/a'} A</td></tr>`).join('\n')}
+</table></div>
+
+<h2>How this was measured</h2>
+<p>Read-only, over the robot's standard Real-Time Data Exchange interface (port 30004) and Dashboard Server (port 29999). Nothing was installed on the robot and its program wasn't changed. A cycle is counted each time the robot comes to rest at the pose where it first rested. Thresholds are starting values that will be calibrated on real robots: cycle time +10% watch, +25% act; joint current +15% watch, +30% act; joint temperature 60 °C watch, 70 °C act.</p>
+<footer>Assay robot monitoring, prototype. Not a manufacturer's service report.</footer>
+</main></body></html>`;
+}
+
+export function writeReport(file, out, opts) {
+  fs.writeFileSync(out, buildReport(file, opts));
+  return out;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const { values: a, positionals: [file] } = parseArgs({ allowPositionals: true,
+    options: { 'baseline-minutes': { type: 'string', default: '10' }, simulated: { type: 'boolean' } } });
+  console.log(writeReport(file, file.replace(/\.jsonl$/, '.html'), { baselineMinutes: +a['baseline-minutes'], simulated: a.simulated }));
+}
