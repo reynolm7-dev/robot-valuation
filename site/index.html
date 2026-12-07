@@ -5,31 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Assay: robot health monitoring for factories</title>
 <meta name="description" content="Assay reads the data your Universal Robots arm already reports and sends a health report every week, so a joint working harder or lost production time shows up before the line stops. Read-only. Free four-week trial.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://script.google.com https://script.googleusercontent.com; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; base-uri 'self'; form-action 'self'">
 <meta property="og:title" content="Assay: catch it before it stops">
 <meta property="og:description" content="Weekly health reports for the robots already in your factory. Read-only, nothing installed on the robot. Free four-week trial.">
 <meta property="og:type" content="website">
 <link rel="icon" href="brand/assay-hallmark-brass.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="img/hero-robot.jpg">
+<link rel="preload" as="image" href="img/photo/cell.jpg">
 <script src="assets/theme.js"></script>
 <link rel="stylesheet" href="brand/assay.css">
 <link rel="stylesheet" href="assets/site.css">
 </head>
-<body data-page="home" data-dock>
+<body data-page="home">
 <main id="main">
   <section class="lhero" aria-labelledby="heroTitle">
-    <img class="bg" src="img/hero-robot.jpg" alt="" fetchpriority="high">
+    <img src="img/photo/cell.jpg" srcset="img/photo/cell-960.jpg 960w, img/photo/cell.jpg 1916w" sizes="100vw" width="1916" height="1277" alt="" fetchpriority="high" class="bg shiftRight">
     <div class="wrap">
       <h1 id="heroTitle">Catch it before it stops.</h1>
       <p class="lede">Assay reads the data your Universal Robots arm already reports and sends you a health report every week. A joint working harder, a slower cycle or lost production time shows up before the line stops.</p>
-      <div class="ctas"><a class="btn" id="trialCta" href="#trial">Start a free trial</a><a class="btn secondary" href="monitoring/sample-report.html">See a sample report</a></div>
+      <div class="ctas"><a class="btn" id="trialCta" href="mailto:reynolm7@tcd.ie?subject=Free%20monitoring%20trial&amp;body=Robot%20%28model%20and%20rough%20age%29%3A%0AWhat%20it%20does%3A%0ACompany%20and%20town%3A%0AA%20good%20time%20for%20a%2015-minute%20call%3A%0A">Start a free trial</a><a class="btn secondary" href="monitoring/sample-report.html">See a sample report</a></div>
       <dl class="readout" aria-label="Assay monitoring in figures">
         <div><dt>Read-only</dt><dd>We never send the robot a command or change its program</dd></div>
         <div><dt>4 weeks</dt><dd>Free trial on one robot, for our first three factories</dd></div>
         <div><dt>Weekly</dt><dd>Health report, plus an email if something changes</dd></div>
         <div><dt>UR</dt><dd>CB3 and e-Series arms today. Other brands planned</dd></div>
       </dl>
-      <p class="credit" id="heroCredit">Photo: Shixart1985, <a href="https://creativecommons.org/licenses/by/2.0/" rel="license noopener" target="_blank">CC BY 2.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Modern_industrial_robot_in_action_during_a_technology_exhibition_in_a_large_hall.jpg" target="_blank" rel="noopener">source</a>, toned black and white by Assay</p>
+      <p class="credit" id="heroCredit">Photo: Shixart1985, <a href="https://creativecommons.org/licenses/by/2.0" rel="license noopener" target="_blank">CC BY 2.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Robot_arm_works_on_a_small_component_in_a_lab_setting.jpg" target="_blank" rel="noopener">source</a>, toned black and white, cropped by Assay</p>
     </div>
   </section>
 
@@ -63,48 +63,15 @@
       <div class="journeys">
         <article class="journey"><p class="who">For factories with a Universal Robots arm</p><h3>One robot. Four weeks. Free.</h3>
           <ol><li><div>A 15-minute call<span>Which robot, what it does, and who looks after your network</span></div></li><li><div>We connect, in about an hour<span>Our monitor runs on a PC on the robot's network, yours or one we lend</span></div></li><li><div>Four weeks of reports<span>The first days set the baseline. Then a report every week</span></div></li><li><div>You decide<span>Keep it for a monthly fee, or we remove it and delete your data</span></div></li></ol>
-          <a class="btn" id="trialCta2" href="#trial">Book the 15-minute call</a></article>
+          <a class="btn" id="trialCta2" href="mailto:reynolm7@tcd.ie?subject=Free%20monitoring%20trial&amp;body=Robot%20%28model%20and%20rough%20age%29%3A%0AWhat%20it%20does%3A%0ACompany%20and%20town%3A%0AA%20good%20time%20for%20a%2015-minute%20call%3A%0A">Book the 15-minute call</a></article>
         <article class="journey"><p class="who">For your IT and your robot</p><h3>Your robot, your data.</h3>
           <ol><li><div>Read-only<span>Standard interfaces only. Nothing installed on the robot, no program changes</span></div></li><li><div>Your IT approves it first<span>Connected over an encrypted link, or offline with a weekly file</span></div></li><li><div>You own the data<span>We use it without your name to improve the service</span></div></li><li><div>Stop any time<span>Stop the monitor and the trial simply ends</span></div></li></ol>
-          <a class="btn secondary" id="termsLink" href="#trial">Ask for the one-page terms</a></article>
-      </div>
-    </section>
-
-    <section class="lsec" id="robots" aria-labelledby="robotsTitle">
-      <div class="sectionHead"><h2 id="robotsTitle">Used robots for sale</h2><a class="more" href="shop/#browse">All robots in the shop</a></div>
-      <div id="exampleBanner" class="example-banner" hidden style="margin:0 0 24px"><b>Example listings.</b> The robots shown here illustrate the format. They are not for sale.</div>
-      <div class="grid" id="featured"></div>
-    </section>
-  </div>
-
-  <section class="pband" aria-labelledby="bandSell">
-    <img data-photo="wrapped-pallets" class="bg">
-    <div class="wrap">
-      <h2 id="bandSell">Still has years of work in it</h2>
-      <p>Surplus robots, trade-ins and end-of-lease stock, listed at your price and sold to a factory that needs one.</p>
-      <a class="btn secondary" href="resources/sell.html">Sell with us</a>
-      <p class="pcredit" data-photo="wrapped-pallets"></p>
-    </div>
-  </section>
-
-  <div class="wrap">
-    <section class="lsec" aria-labelledby="resTitle">
-      <div class="sectionHead"><h2 id="resTitle">Resources</h2><a class="more" href="resources/">All resources</a></div>
-      <div class="tiles">
-        <a class="tile" href="resources/valuation/"><b>Valuation desk</b><span>Indicative valuations from actual sale prices, as a printable report.</span></a>
-        <a class="tile" href="resources/capabilities.html"><b>Robot capabilities</b><span>Payload, reach and typical jobs for every model we match.</span></a>
-        <a class="tile" href="resources/compliance.html"><b>EU Machinery Regulation</b><span>What changes on 20 January 2027, and what travels with a robot.</span></a>
-        <a class="tile" href="resources/finance.html"><b>Finance calculator</b><span>See what a robot costs per month through a partner lender.</span></a>
+          <a class="btn secondary" id="termsLink" href="mailto:reynolm7@tcd.ie?subject=Monitoring%20trial%20terms&amp;body=Please%20send%20me%20the%20one-page%20trial%20terms.%0A">Ask for the one-page terms</a></article>
       </div>
     </section>
   </div>
+
 </main>
-<script src="assets/catalog.js"></script>
-<script src="assets/listings.js"></script>
-<script src="assets/config.js"></script>
-<script src="assets/backend.js"></script>
 <script src="assets/core.js"></script>
-<script src="assets/market.js"></script>
-<script src="assets/home.js"></script>
 </body>
 </html>

@@ -4,10 +4,10 @@
 
 Reads    listing-photos/AS-0007/            the seller's originals, as sent (not committed: they can hold GPS data)
          listing-photos/AS-0007/photos.json the order, captions and any per-photo settings (written on the first run)
-Writes   site/photos/AS-0007/<name>.jpg      corrected photo, 4:3, 1600 x 1200, under 400 KB, no EXIF or GPS
-         site/photos/AS-0007/<name>-card.jpg only with "card": the shop card, framed on the robot, background toned
+Writes   marketplace/site/photos/AS-0007/<name>.jpg      corrected photo, 4:3, 1600 x 1200, under 400 KB, no EXIF or GPS
+         marketplace/site/photos/AS-0007/<name>-card.jpg only with "card": the shop card, framed on the robot, background toned
          listing-photos/AS-0007/review/      original, corrected and card side by side: look at every one before publishing
-         listing-photos/AS-0007/listing.js   the photos: [...] lines to paste into site/assets/listings.js
+         listing-photos/AS-0007/listing.js   the photos: [...] lines to paste into marketplace/site/assets/listings.js
 
 What it changes, and only this: the photo is turned upright, levelled ("rotate"), cropped to 4:3 ("crop"), and its
 brightness, contrast and colour cast are corrected for the whole photo at once. Nothing is painted, retouched, sharpened
@@ -30,7 +30,7 @@ import numpy as np
 from scipy import ndimage
 from PIL import Image, ImageCms, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-SRC_ROOT, OUT_ROOT = "listing-photos", "site/photos"
+SRC_ROOT, OUT_ROOT = "listing-photos", "marketplace/site/photos"
 SIZE, LIMIT_KB = (1600, 1200), 400
 TYPES = (".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff")
 SRGB = ImageCms.createProfile("sRGB")
@@ -289,7 +289,7 @@ def main():
     snippet = "    photos: [\n" + ",\n".join(lines) + "\n    ],\n"
     open(os.path.join(src, "listing.js"), "w").write(snippet)
     print(f"\nPhotos in {out}/. Look at every sheet in {src}/review/ before publishing.")
-    print(f"Paste into {lid} in site/assets/listings.js (also saved as {src}/listing.js):\n\n{snippet}")
+    print(f"Paste into {lid} in marketplace/site/assets/listings.js (also saved as {src}/listing.js):\n\n{snippet}")
     if problems:
         print(f"{problems} thing(s) to check above.")
 

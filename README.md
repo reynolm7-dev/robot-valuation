@@ -1,23 +1,23 @@
-# Assay: the used-robot marketplace and valuation desk
+# Assay: robot health monitoring
 
-Since 7 December 2026 Assay's first product is **robot monitoring**: a read-only prototype that reads a Universal
-Robots arm's live data and writes a health report is in `monitor/` (see `monitor/README.md`). The marketplace below
-stays live as a feature.
+Since 7 December 2026 Assay's product is **robot monitoring**: weekly, read-only health reports for the robots already
+in a factory. The monitor is in `monitor/` (see `monitor/README.md`).
 
 The website is in `site/`, laid out exactly as it is published:
 
 | Page | File | What it does |
 |---|---|---|
-| Landing | `site/index.html` | Full-bleed photo hero with measured facts, robots for sale, how it works, resources, and a bottom "describe the job" prompt |
-| Shop | `site/shop/index.html` | Task finder (describe a job, get 3 models) and all robots for sale |
-| Robot page | `site/shop/robot.html?id=…` | Photos, price against valuation, Health Check, compliance pack, Buy and Save |
-| Checkout | `site/checkout/` | Add-ons, pay in full or monthly, details, request sent |
-| Resources | `site/resources/` | Hub with the tools (valuation desk, robot capabilities, finance calculator) and six guides: `how-we-value.html`, `health-checks.html`, `compliance.html`, `finance.html`, `sell.html`, `lenders.html`. Old links like `resources/#sell` redirect to the new pages |
-| Sign in, account | `site/login/`, `site/account/` | Accounts, saved robots, request status, profile, delete account |
+| Landing | `site/index.html` | What the weekly report checks, an example finding, and the free trial (buttons open an email) |
+| Sample report | `site/monitoring/sample-report.html` | A copy of `monitor/sample/simulated-ur5-report.html` with the site's head tags |
+| Brand assets | `site/press/` | Logo, colours, fonts, photos, drawings, social images |
+| Privacy, terms | `site/privacy.html`, `site/terms.html` | For the website and monitoring |
 
-Shared code is in `site/assets/`: `core.js` (header, footer, theme, prompt dock), `market.js` (listing cards and photos),
-`backend.js` (sign-in and data), `site.css`, and the data files `listings.js` and `catalog.js`.
-Run it locally with `npm run dev`, then open http://localhost:3000/.
+Shared code is in `site/assets/`: `core.js` (header, footer, theme switch) and `site.css`.
+
+**The used-robot marketplace and valuation desk are not on the website.** They are kept, unpublished, in
+`marketplace/` (see `marketplace/README.md`), with the same folder layout, so they can be put back. Where the sections
+below give a path under `site/` for the shop, checkout, resources, accounts, listings or the valuation desk, it is now
+under `marketplace/site/`.
 
 **Accounts and data** use Supabase (free plan): see `supabase/README.md` to switch them on. Until then the site works
 without accounts and requests open an email.
@@ -69,7 +69,7 @@ is also how it prints. Brand book: https://claude.ai/artifact/35umaz2Mnr4ar9EvKb
 fails if any link points to a missing file. Data, docs, the offer, server code and database files are not published.
 
 - **Host now:** GitHub Pages, free. Every push to `main` runs the tests, builds the site, runs the browser checks and publishes it only if they all pass (`.github/workflows/pages.yml`). Pushes to other branches and pull requests run the same checks without publishing (`test.yml`).
-- **Browser checks:** `npm run check:site` builds the site and runs everything in `tools/checks/` against it: every page on desktop and phone in both themes (no errors, no "NaN" or "undefined", no sideways scrolling), every listing, the task-finder examples, filters and empty state, Tell me when ready, checkout, the valuation desk, the sell form, sheet listings and the account flows (with a mocked Supabase). Needs Playwright with Chromium.
+- **Browser checks:** `npm run check:site` builds the site and runs `tools/checks/` against it: every page on desktop and phone in both themes (no errors, no "NaN" or "undefined", no sideways scrolling), the phone menu, and the trial buttons. The marketplace's own checks are in `marketplace/tools/checks/`. Needs Playwright with Chromium.
   URL: https://reynolm7-dev.github.io/robot-valuation/
 - **Before real robots are sold through the site:** move to Cloudflare Pages (free, commercial use allowed), because GitHub Pages
   is not meant for commercial sites. In Cloudflare: Workers & Pages, Create, Pages, Connect to Git, pick this repo,

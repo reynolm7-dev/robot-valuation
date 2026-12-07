@@ -18,9 +18,6 @@ const server = createServer(async (req, res) => {
   try { if ((await stat(file)).isDirectory()) file = path.join(file, "index.html"); } catch {}
   try {
     let body = await readFile(file);
-    // Checks never touch the real Supabase project: they'd fill its tables with test rows. Pages see accounts as off,
-    // and accounts.cjs swaps in its own mock.
-    if (p.endsWith("/assets/config.js")) body = body.toString().replace(/(supabaseUrl|supabaseAnonKey): "[^"]*"/g, '$1: ""');
     res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" }).end(body);
   } catch {
     res.writeHead(404, { "content-type": "text/html" }).end(await readFile(path.join(DIST, "404.html")).catch(() => "Not found"));
@@ -30,13 +27,9 @@ await new Promise(r => server.listen(0, "127.0.0.1", r));
 const BASE = `http://127.0.0.1:${server.address().port}/`;
 
 const CHECKS = [
-  ["quick price check matches the desk", ["tools/checks/quick-value.cjs"]],
   ["every page, both widths, both themes", ["tools/checks/sweep.cjs", BASE]],
-  ["valuation desk", ["tools/checks/desk.cjs", BASE]],
-  ["sell form", ["tools/checks/sell-intake.cjs", BASE]],
-  ["listings from the sheet", ["tools/checks/sheet-listings.cjs", BASE]],
-  ["accounts, checkout and leads", ["tools/checks/accounts.cjs", BASE]],
 ];
+// The marketplace's checks are in marketplace/tools/checks/.
 const failed = [];
 for (const [name, args] of CHECKS) {
   console.log(`\n== ${name}`);

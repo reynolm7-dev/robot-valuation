@@ -1,9 +1,9 @@
 // Builds the public website into dist/. site/ already has the live layout, so this copies it, adds the host files
 // and checks every link. Only site/ is published: data/, docs/, offer/, server code and tools stay out.
-//   /                       landing page          /shop/            task finder and robots for sale
-//   /shop/robot.html?id=…   robot page            /checkout/        checkout
-//   /resources/             resources hub         /resources/valuation/   valuation desk
-//   /login/  /account/      sign-in and account   /privacy.html  /terms.html
+//   /                       landing page: robot health monitoring
+//   /monitoring/sample-report.html   a sample weekly report     /press/   brand assets
+//   /privacy.html  /terms.html
+// The used-robot marketplace is kept out of the site, in marketplace/ (see marketplace/README.md).
 // Run: node tools/build-site.mjs   (no dependencies; works for GitHub Pages, Cloudflare Pages or Netlify)
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, statSync, existsSync } from "node:fs";
 import { join, dirname, extname, resolve } from "node:path";
@@ -25,8 +25,8 @@ write("404.html", `<!doctype html><html lang="en"><head><meta charset="utf-8"><m
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#f0f0ee;font:400 16px/26px "Helvetica Neue",Arial,sans-serif;text-align:center;padding:16px}
 h1{font:700 48px/46px "Arial Narrow","Helvetica Neue",Arial,sans-serif;text-transform:uppercase;margin:16px 0 8px}a{color:#f0f0ee}</style></head>
 <body><main>${MARK}<h1>Page not found</h1>
-<p>That page doesn't exist. <a id="home" href="/">Go to the Assay home page</a> or <a id="shop" href="/shop/">the shop</a>.</p></main>
-<script>if (location.hostname.endsWith("github.io")) { const b = "/" + location.pathname.split("/")[1] + "/"; document.getElementById("home").href = b; document.getElementById("shop").href = b + "shop/"; }</script></body></html>\n`);
+<p>That page doesn't exist. <a id="home" href="/">Go to the Assay home page</a> or <a id="sample" href="/monitoring/sample-report.html">a sample health report</a>.</p></main>
+<script>if (location.hostname.endsWith("github.io")) { const b = "/" + location.pathname.split("/")[1] + "/"; document.getElementById("home").href = b; document.getElementById("sample").href = b + "monitoring/sample-report.html"; }</script></body></html>\n`);
 write("_headers", `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Content-Security-Policy: frame-ancestors 'none'\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n`);
 
 // Link previews and icons, added to every page at build time so the pages stay short. Previews need
@@ -91,14 +91,14 @@ for (const f of pages) {
 }
 
 // Search engines: what to crawl, and every public page. Sign-in, account and checkout pages are left out.
-const PRIVATE = /^(login|account|checkout)\/|^shop\/robot\.html$/;   // robot.html needs a listing id
+const PRIVATE = /^$/;   // every page is public
 const listed = pages.map(f => f.slice(OUT.length + 1).replace(/\\/g, "/"))
   .filter(rel => rel !== "404.html" && !rel.startsWith("brand/") && !PRIVATE.test(rel) && !/<meta name="robots" content="noindex/.test(readFileSync(join(OUT, rel), "utf8")))
   .sort();
 const today = new Date().toISOString().slice(0, 10);
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
   listed.map(rel => `  <url><loc>${SITE}${rel.replace(/index\.html$/, "")}</loc><lastmod>${today}</lastmod></url>`).join("\n") + `\n</urlset>\n`);
-write("robots.txt", `User-agent: *\nDisallow: /login/\nDisallow: /account/\nDisallow: /checkout/\n\nSitemap: ${SITE}sitemap.xml\n`);
+write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
 
 // Check every local link and asset in every page resolves to a file in dist/ (catches moved pages and typos).
 const files = [];

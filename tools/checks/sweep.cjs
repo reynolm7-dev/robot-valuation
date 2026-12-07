@@ -1,4 +1,4 @@
-// Browser check: every page on desktop and phone, in both themes, plus the shop the way a buyer uses it.
+// Browser check: every page on desktop and phone, in both themes, plus the menu and trial buttons.
 // Fails on any page error or console error, any "NaN" or "undefined" shown on a page, or sideways scrolling.
 // Run against a served site: node tools/checks/sweep.cjs http://localhost:8130/
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
@@ -39,62 +39,16 @@ async function check(p, label) {
     // 1. every page
     for (const u of pages) { await go(u, `${tag} /${u}`); ok(!errs.length, `${tag} /${u}: no errors ${errs.join(' | ')}`); }
 
-    // 2. every listing's details page
-    await go('shop/', `${tag} shop`);
-    const ids = await p.evaluate(() => window.ASSAY.market.ALL.map(l => l.id));
-    ok(ids.length > 0, `${tag}: the shop has listings`);
-    for (const id of ids) {
-      await go('shop/robot.html?id=' + id, `${tag} robot ${id}`);
-      ok(await p.locator('h1').count() === 1, `${tag} robot ${id}: has a title`);
-      ok(!errs.length, `${tag} robot ${id}: no errors ${errs.join(' | ')}`);
+    // 2. phone: the nav folds behind the menu button
+    if (vp === 'phone' && theme === 'vault') {
+      await go('', `${tag} home`);
+      ok(!(await p.locator('#siteNav').isVisible()), `${tag}: nav hidden behind menu`);
+      await p.click('#menuBtn'); ok(await p.locator('#siteNav').isVisible(), `${tag}: menu opens the nav`);
     }
-
-    // 3. the task finder: every example gives an answer
-    await go('shop/', `${tag} shop`);
-    const chip = p.locator('#examples .chip:visible'), chips = await chip.count();
-    ok(chips > 0, `${tag}: task finder has examples`);
-    for (let i = 0; i < chips; i++) {
-      await chip.nth(i).click(); await p.waitForTimeout(300);
-      const out = await p.locator('#results').innerText();
-      ok(out.trim().length > 0, `${tag} finder example ${i + 1}: shows a result`);
-      await check(p, `${tag} finder example ${i + 1}`);
-    }
-
-    // 4. filters, and the empty state
-    const cards = async () => p.locator('#grid .card').count();
-    const all = await cards();
-    if (vp === 'phone' && !(await p.locator('#q').isVisible())) await p.locator('#filterBox summary').click();
-    await p.fill('#q', 'zzzz-no-robot'); await p.waitForTimeout(150);
-    ok(await cards() === 0 && /No robots match/.test(await p.locator('#grid').innerText()), `${tag}: search with no match shows the empty state`);
-    await check(p, `${tag} empty state`);
-    await p.fill('#q', ''); await p.waitForTimeout(150);
-    ok(await cards() === all, `${tag}: clearing the search shows all ${all} again`);
-    const makes = await p.locator('#fMake option').evaluateAll(o => o.map(x => x.value).filter(Boolean));
-    for (const mk of makes) {
-      await p.selectOption('#fMake', mk); await p.waitForTimeout(100);
-      const c = await cards(); ok(c > 0 && c <= all, `${tag}: make filter "${mk}" shows ${c}`);
-    }
-    await p.selectOption('#fMake', '');
-    await p.check('#fPassed'); await p.waitForTimeout(100);
-    ok(await cards() <= all, `${tag}: "Health Check passed only" narrows the list`);
-    await p.uncheck('#fPassed');
-    ok(!errs.length, `${tag} shop: no errors ${errs.join(' | ')}`);
-
-    // 5. Coming soon and Tell me when ready (no backend: opens the request form, never an error)
-    const soon = await p.evaluate(() => (window.ASSAY.market.ALL.find(l => !window.ASSAY.market.isReady(l)) || {}).id);
-    if (soon) {
-      await go(`shop/?notify=${soon}#want`, `${tag} notify ${soon}`);
-      ok(await p.locator('#wantForm').isVisible(), `${tag}: "Tell me when ready" opens the request form for ${soon}`);
-      ok(!errs.length, `${tag} notify: no errors ${errs.join(' | ')}`);
-    }
-
-    // 6. the buy flow, as far as the send button (sending opens email, so it is covered by accounts.cjs)
-    const ready = await p.evaluate(() => (window.ASSAY.market.ALL.find(l => window.ASSAY.market.isReady(l)) || {}).id);
-    if (ready) {
-      await go(`checkout/?listing=${ready}`, `${tag} checkout ${ready}`);
-      ok(await p.locator('#sendBtn').isVisible(), `${tag}: checkout for ${ready} has a send button`);
-      ok(!errs.length, `${tag} checkout: no errors ${errs.join(' | ')}`);
-    }
+    // 3. the trial buttons open an email
+    await go('', `${tag} home`);
+    for (const id of ['trialCta', 'trialCta2', 'termsLink'])
+      ok(/^mailto:/.test(await p.getAttribute('#' + id, 'href')), `${tag}: ${id} opens an email`);
     await ctx.close();
   }
   await b.close();

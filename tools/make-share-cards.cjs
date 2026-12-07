@@ -5,17 +5,8 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const CARDS = {
   'monitoring-sample-report': ['A sample robot health report', ['Joint currents', 'Cycle time', 'Stops and uptime'], 'cobot'],
-  'shop': ['Robots for sale, found by the job they do', ['Search by job', 'Valued from real sales', 'Checked before buying'], 'industrial'],
-  'resources': ['Tools for buying a used robot', ['Valuation desk', 'Robot capabilities', 'Finance calculator'], 'delta'],
-  'resources-valuation': ['Valuation desk: value a used robot', ['776 used-robot prices', '221 models', 'Prints as a report'], 'cobot'],
-  'resources-capabilities': ['Robot capabilities by job', ['Payload and reach', 'Typical jobs', 'Tooling by task'], 'scara'],
-  'resources-finance': ['Pay for a robot monthly', ['24 to 60 months', 'Partner lenders', 'Try the calculator'], 'palletiser'],
-  'resources-sell': ['Sell your used robot', ['€0 to list', 'You set the price', 'Ireland and the UK'], 'industrial'],
-  'resources-lenders': ['Robot values you can lend against', ['Same-day quick check', 'Valuation reports', 'Remarketing'], 'mobile'],
-  'resources-health-checks': ['What a Health Check covers', ['Run-test video', 'Controller logs', 'Before buying opens'], 'cobot'],
-  'resources-how-we-value': ['How we value used robots', ['Sale prices first', 'A depreciation curve', 'A stated confidence'], 'industrial'],
-  'resources-compliance': ['The EU compliance pack', ['Machinery Regulation', 'Applies 20.01.2027', 'With every robot'], 'palletiser'],
 };
+// The marketplace pages' cards are made by marketplace/tools/make-share-cards.cjs.
 const tpl = fs.readFileSync('tools/share-card.html', 'utf8');
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 (async () => {

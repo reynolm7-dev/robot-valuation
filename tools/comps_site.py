@@ -1,4 +1,4 @@
-"""Write the valuation desk's comparables file, site/assets/comps.js, from comparables.csv in the private data repo.
+"""Write the valuation desk's comparables file, marketplace/site/assets/comps.js, from comparables.csv in the private data repo.
 
 Flagged rows (likely parts, outliers) and "new" listings are left out. Run after tools/merge_comps.py:
   python3 tools/comps_site.py
@@ -10,7 +10,7 @@ HERE = os.path.dirname(__file__)
 # Set ASSAY_DATA to use another location.
 DATA = os.environ.get("ASSAY_DATA") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "robot-valuation-data")
 SRC = os.path.join(DATA, "data", "comparables.csv")
-OUT = os.path.join(HERE, "..", "site", "assets", "comps.js")
+OUT = os.path.join(HERE, "..", "marketplace", "site", "assets", "comps.js")
 
 # Approximate exchange rates, units of each currency per euro. Update when the data is refreshed.
 FX = {"EUR": 1, "USD": 1.16, "GBP": 0.87}
