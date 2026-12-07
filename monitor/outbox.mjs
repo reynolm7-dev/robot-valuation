@@ -1,0 +1,65 @@
+// A folder of files waiting to be sent to Assay. The agent writes summaries and stop windows here first, so nothing
+// is lost while the network or Assay is down; each file moves to sent/ once Assay has it.
+// With no ingest address (offline mode) files just collect here, and the factory sends the folder each week.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const NAME = /^(summary|event|status)-[A-Za-z0-9._-]{1,100}\.json$/;
+
+export class Outbox {
+  constructor(dir) {
+    this.dir = dir;
+    for (const d of ['outbox', 'sent', 'rejected']) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  }
+
+  // name: e.g. "summary-20261207T1000Z.json". Written to a temporary file first so a power cut can't leave half a file.
+  put(name, body) {
+    if (!NAME.test(name)) throw new Error(`outbox: bad file name ${name}`);
+    const file = path.join(this.dir, 'outbox', name), tmp = `${file}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(body));
+    fs.renameSync(tmp, file);
+    return name;
+  }
+
+  pending() {
+    return fs.readdirSync(path.join(this.dir, 'outbox')).filter(n => NAME.test(n)).sort();
+  }
+
+  // Sends files oldest first with post(kind, name, body), which resolves 'ok', 'reject' (Assay will never accept
+  // this file: set it aside) or throws (try again later). Stops at the first failure so files arrive in order.
+  async flush(post) {
+    let sent = 0;
+    for (const name of this.pending()) {
+      const file = path.join(this.dir, 'outbox', name);
+      const body = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const r = await post(name.split('-')[0], name, body);
+      fs.renameSync(file, path.join(this.dir, r === 'reject' ? 'rejected' : 'sent', name));
+      if (r !== 'reject') sent++;
+    }
+    return sent;
+  }
+
+  // Sent files are a local copy only; keep 60 days of them.
+  prune(days = 60) {
+    const cutoff = Date.now() - days * 86400_000, d = path.join(this.dir, 'sent');
+    for (const n of fs.readdirSync(d)) if (fs.statSync(path.join(d, n)).mtimeMs < cutoff) fs.rmSync(path.join(d, n));
+  }
+}
+
+// Posts one file to the Supabase function in supabase/monitor.sql. Uses the project's public anon key; the site
+// token is what identifies the factory.
+export function supabasePoster({ ingestUrl, anonKey, siteToken, timeoutMs = 30_000 }) {
+  const url = `${ingestUrl.replace(/\/$/, '')}/rest/v1/rpc/monitor_ingest`;
+  return async (kind, name, body) => {
+    const res = await fetch(url, {
+      method: 'POST', signal: AbortSignal.timeout(timeoutMs),
+      headers: { 'Content-Type': 'application/json', apikey: anonKey, Authorization: `Bearer ${anonKey}`, 'User-Agent': 'assay-monitor' },
+      body: JSON.stringify({ p_token: siteToken, p_kind: kind, p_name: name, p_body: body }),
+    });
+    if (res.ok) return 'ok';
+    const text = (await res.text()).slice(0, 300);
+    // A bad name, kind or size won't get better by retrying. A bad token or a server problem might (once fixed).
+    if (res.status === 400 && /too large|check constraint|violates/.test(text)) return 'reject';
+    throw new Error(`upload failed: HTTP ${res.status} ${text}`);
+  };
+}

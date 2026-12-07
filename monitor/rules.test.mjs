@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findCycles, summarise, findings } from './rules.mjs';
+import { findCycles, summarise, findings, mergeSummaries, toWire, fromWire } from './rules.mjs';
 
 const HOME = [0, -1.57, 1.57, -1.57, -1.57, 0], AWAY = [0.6, -1.2, 1.6, -1.97, -1.57, 0.6];
 
@@ -60,4 +60,24 @@ test('time producing drops when the program is stopped', () => {
   const now = summarise(run({ t0: 100, runtime: i => (i < 100 ? 1 : 2) }));
   assert.ok(now.productiveShare < 0.75);
   assert.equal(findings(null, now).find(x => x.check === 'Time producing').level, 'act');
+});
+
+test('hourly chunks merge to the same answer as the whole period', () => {
+  const all = run({ cycles: 12 });
+  const whole = summarise(all);
+  // Cut at awkward points, mid-cycle, as the agent does at each hour.
+  const cuts = [0, 137, 290, 433, all.length];
+  let state = {}, prev = null; const parts = [];
+  for (let k = 1; k < cuts.length; k++) {
+    const chunk = all.slice(cuts[k - 1], cuts[k]);
+    const s = summarise(chunk, prev, state);
+    parts.push(fromWire(JSON.parse(JSON.stringify(toWire(s)))));
+    state = { ref: s.ref, carry: s.carry }; prev = chunk.at(-1);
+  }
+  const merged = mergeSummaries(parts);
+  assert.equal(merged.cycles.length, whole.cycles.length);
+  assert.ok(Math.abs(merged.cycleSeconds - whole.cycleSeconds) < 0.01);
+  merged.meanCurrent.forEach((v, j) => assert.ok(Math.abs(v - whole.meanCurrent[j]) < 0.01));
+  assert.ok(Math.abs(merged.productiveShare - whole.productiveShare) < 0.01);
+  assert.deepEqual(findings(merged, merged).filter(x => x.level !== 'ok'), []);
 });

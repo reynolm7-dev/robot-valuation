@@ -10,7 +10,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const LEVEL = { ok: ['OK', '✓'], watch: ['Watch', '!'], act: ['Act now', '✕'] };
 
 // Single-series line chart of one value per cycle. Phases after the baseline get a light band so the change is visible.
-function chart(title, unit, points, baselineEnd, { fromZero = false } = {}) {
+export function chart(title, unit, points, baselineEnd, { fromZero = false, span } = {}) {
   if (points.length < 2) return '';
   const W = 640, H = 150, L = 44, R = 10, T = 10, B = 26;
   const xs = points.map(p => p.x), ys = points.map(p => p.y);
@@ -25,9 +25,9 @@ function chart(title, unit, points, baselineEnd, { fromZero = false } = {}) {
   <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">
     ${band}
     ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" class="grid"/><text x="${L - 6}" y="${Y(t) + 3}" class="tick" text-anchor="end">${t.toFixed(y1 - y0 < 1 ? 2 : 1)}</text>`).join('')}
-    <text x="${L}" y="${H - 6}" class="tick">${Math.round((x1 - x0) / 60)} min of cycles, ${unit}</text>
+    <text x="${L}" y="${H - 6}" class="tick">${span ?? `${Math.round((x1 - x0) / 60)} min of cycles`}, ${unit}</text>
     <polyline points="${points.map(p => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ')}" class="line"/>
-    ${points.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" class="dot"><title>${p.y.toFixed(2)} ${unit}</title></circle>`).join('')}
+    ${points.length > 80 ? '' : points.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" class="dot"><title>${p.y.toFixed(2)} ${unit}</title></circle>`).join('')}
   </svg></figure>`;
 }
 
@@ -48,17 +48,36 @@ export function buildReport(file, { baselineMinutes = 10, simulated = false } = 
   const base = summarise(samples.filter(isBase));
   const now = summarise(samples.filter(s => !isBase(s)), samples.filter(isBase).at(-1));
   const all = summarise(samples);
+  const baseEnd = samples.filter(isBase).at(-1)?.timestamp;
+  const j = risingJoint(base, now);
+  return renderReport({
+    robot: meta.robot, base, now,
+    recorded: `Recorded ${esc(meta.startedAt?.slice(0, 16).replace('T', ' '))} UTC for ${all.minutes.toFixed(1)} minutes at ${meta.hz} readings a second.`,
+    note: simulated ? `<b>Simulated robot.</b> This run used Universal Robots' free simulator (URSim). The program stop and the heavier payload after the baseline were introduced on purpose to show what the report finds. The simulator reports fixed joint temperatures.` : '',
+    charts: [
+      chart('Cycle time, seconds', 's', all.cycles.map(c => ({ x: c.start, y: c.seconds })), baseEnd, { fromZero: true }),
+      chart(`${JOINTS[j]} joint, mean current while moving, amps`, 'A', all.cycles.map(c => ({ x: c.start, y: c.meanCurrent[j] })), baseEnd),
+    ],
+    nowLabel: 'After',
+  });
+}
+
+// The joint whose current rose most in amps (small wrist joints give big ratios on tiny currents).
+export function risingJoint(base, now) {
+  const rise = now.meanCurrent.map((n, k) => (n ?? 0) - (base.meanCurrent[k] ?? 0));
+  return rise.indexOf(Math.max(...rise));
+}
+
+// robot: identity from the Dashboard Server. recorded: one line on what was measured. charts: chart() outputs.
+// extra: HTML placed after the charts (the weekly report's stop list).
+export function renderReport({ robot, base, now, recorded, note = '', charts = [], nowLabel = 'After', title = 'Robot health report', extra = '' }) {
   const f = findings(base, now);
   const worst = f.some(x => x.level === 'act') ? 'act' : f.some(x => x.level === 'watch') ? 'watch' : 'ok';
-  const baseEnd = samples.filter(isBase).at(-1)?.timestamp;
-  // Chart the joint whose current rose most in amps (small wrist joints give big ratios on tiny currents).
-  const rise = now.meanCurrent.map((n, k) => (n ?? 0) - (base.meanCurrent[k] ?? 0));
-  const j = rise.indexOf(Math.max(...rise));
-  const r = meta.robot || {};
+  const r = robot || {};
   const robotName = [r.model, r.serial && `serial ${r.serial}`].filter(Boolean).join(', ');
-
+  const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
   return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Robot health report</title>
+<title>${esc(title)}</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
   :root { --ground:#e6e7e5; --surface:#fff; --ink:#000; --muted:#4f5256; --rule:#c4c6c3; --strong:#74777b; --flag:#8f2a0a; --band:#d9dad7 }
@@ -89,9 +108,9 @@ export function buildReport(file, { baselineMinutes = 10, simulated = false } = 
   footer { margin-top:32px; border-top:1px solid var(--rule); padding-top:8px; font:12px/1.4 "IBM Plex Mono", monospace; color:var(--muted) }
   @media print { body { background:#fff } main { padding:12mm } figure, table { break-inside:avoid } }
 </style></head><body><main>
-<h1>Robot health report</h1>
-<p class="muted">${esc(robotName || 'Robot')}. ${esc(r.software || '')}. Recorded ${esc(meta.startedAt?.slice(0, 16).replace('T', ' '))} UTC for ${all.minutes.toFixed(1)} minutes at ${meta.hz} readings a second.</p>
-${simulated ? `<p class="note"><b>Simulated robot.</b> This run used Universal Robots' free simulator (URSim). The program stop and the heavier payload after the baseline were introduced on purpose to show what the report finds. The simulator reports fixed joint temperatures.</p>` : ''}
+<h1>${esc(title)}</h1>
+<p class="muted">${esc(robotName || 'Robot')}. ${esc(r.software || '')}. ${recorded}</p>
+${note ? `<p class="note">${note}</p>` : ''}
 <p class="verdict"><span class="lvl ${worst}"><i>${LEVEL[worst][1]}</i>${LEVEL[worst][0]}.</span> ${
   worst === 'ok' ? 'Nothing needs attention.' :
   `${changed(f)} changed against the baseline.`}</p>
@@ -102,17 +121,17 @@ ${f.map(x => `<tr><td>${esc(x.check)}</td><td class="lvl ${x.level}"><i aria-hid
 </table></div>
 
 <h2>Cycles</h2>
-${chart('Cycle time, seconds', 's', all.cycles.map(c => ({ x: c.start, y: c.seconds })), baseEnd, { fromZero: true })}
-${chart(`${JOINTS[j]} joint, mean current while moving, amps`, 'A', all.cycles.map(c => ({ x: c.start, y: c.meanCurrent[j] })), baseEnd)}
+${charts.join('\n')}
+${extra}
 
 <h2>Baseline and now</h2>
 <div class="tablewrap"><table>
-<tr><th></th><th>Baseline</th><th>After</th></tr>
+<tr><th></th><th>Baseline</th><th>${esc(nowLabel)}</th></tr>
 <tr><td>Minutes recorded</td><td class="num">${base.minutes.toFixed(1)}</td><td class="num">${now.minutes.toFixed(1)}</td></tr>
 <tr><td>Cycles</td><td class="num">${base.cycles.length}</td><td class="num">${now.cycles.length}</td></tr>
 <tr><td>Median cycle time</td><td class="num">${base.cycleSeconds?.toFixed(2) ?? 'n/a'} s</td><td class="num">${now.cycleSeconds?.toFixed(2) ?? 'n/a'} s</td></tr>
-<tr><td>Program running, share of powered time</td><td class="num">${Math.round(base.productiveShare * 100)}%</td><td class="num">${Math.round(now.productiveShare * 100)}%</td></tr>
-<tr><td>Payload set in the program</td><td class="num">${base.payloadKg} kg</td><td class="num">${now.payloadKg} kg</td></tr>
+<tr><td>Program running, share of powered time</td><td class="num">${pc(base.productiveShare)}</td><td class="num">${pc(now.productiveShare)}</td></tr>
+<tr><td>Payload set in the program</td><td class="num">${base.payloadKg ?? 'n/a'} kg</td><td class="num">${now.payloadKg ?? 'n/a'} kg</td></tr>
 ${JOINTS.map((n, k) => `<tr><td>${n} joint, mean current while moving</td><td class="num">${base.meanCurrent[k]?.toFixed(2) ?? 'n/a'} A</td><td class="num">${now.meanCurrent[k]?.toFixed(2) ?? 'n/a'} A</td></tr>`).join('\n')}
 </table></div>
 

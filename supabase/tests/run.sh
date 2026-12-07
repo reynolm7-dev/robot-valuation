@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests schema.sql and its security rules on a throwaway local Postgres database.
+# Tests schema.sql, monitor.sql and their security rules on a throwaway local Postgres database.
 #   PGHOST/PGPORT/PGUSER select the server (default: local socket, user postgres).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -11,3 +11,6 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f stub-supabase.sql >/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../schema.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../schema.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f rls.test.sql 2>&1 | tail -1
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../monitor.sql 2>/dev/null
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../monitor.sql 2>/dev/null  # must be safe to re-run
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f monitor.test.sql 2>&1 | tail -3

@@ -32,6 +32,7 @@ Until it's set up, the site works without accounts: checkout and the request for
    - Region: **Central EU (Frankfurt)** or **West EU (Ireland)**, so data stays in the EU as the privacy notice says
    - Save the database password in a password manager
 2. **SQL Editor → New query**: paste all of `supabase/schema.sql` and press **Run**. It's safe to run again after changes.
+   For robot monitoring, then do the same with `supabase/monitor.sql` (see `monitor/README.md`).
 3. **Authentication → Sign In / Providers → Email**: keep **Confirm email** on. Set the minimum password length to **10**.
 4. **Authentication → URL Configuration**:
    - Site URL: `https://reynolm7-dev.github.io/robot-valuation/` (later, your own domain)

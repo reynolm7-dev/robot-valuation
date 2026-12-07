@@ -1,9 +1,10 @@
 # Robot monitoring prototype
 
 Reads a Universal Robots arm's live data, finds its cycles, compares them against a baseline and writes a one-page
-health report. Plain Node 20, no dependencies. Plan: Linear STA-57 and "Plan: monitoring first".
+health report. Plain Node 20, no dependencies. Runs on a laptop for a one-off check, or all day on the factory's PC.
+Plan: Linear STA-57 and "Plan: monitoring first".
 
-**Read-only.** `record.mjs`, `probe.mjs` and `report.mjs` only read the robot's standard Real-Time Data Exchange
+**Read-only.** `agent.mjs`, `record.mjs` and `probe.mjs` only read the robot's standard Real-Time Data Exchange
 interface (RTDE, port 30004) and Dashboard Server (port 29999). Nothing is installed on the robot and its program
 isn't touched. `demo.mjs` is the one exception: it sends motion programs, so it only ever talks to the simulator on
 localhost.
@@ -38,6 +39,64 @@ node monitor/report.mjs monitor/runs/cell-3.jsonl --baseline-minutes 20
 The laptop must be on the robot's network, and on e-Series robots the remote interfaces must be allowed (Settings,
 Security, Services). Recordings stay in `monitor/runs/`, which git ignores: they're the customer's data.
 
+## Continuous monitoring on the factory's PC
+
+For a trial, `agent.mjs` runs all day on a PC on the robot's network (the factory's, or a small one Assay lends).
+It needs Node 20 or later and nothing else. Every hour it writes a summary of that hour (cycles, currents, stops,
+time producing), and around every stop it keeps a 2-minute window of data. Both go into an outbox folder first.
+
+- **Connected mode:** the outbox is uploaded to Assay's Supabase database over HTTPS (port 443, outgoing only). Files
+  wait in the outbox while the network is down and are sent in order when it's back. About 1 MB a day per robot.
+- **Offline mode:** leave `ingestUrl` out of the config. Files just collect in the outbox, and the factory sends the
+  folder each week (a USB stick or a zip by email).
+- **Raw data** (every reading, 10 a second) stays on the PC in `raw/`, compressed, one file an hour. The oldest files
+  are deleted once the folder passes `rawCapMb` (default 2 GB, a few weeks).
+- It reconnects by itself when the robot restarts or the cable is pulled, and reports how long it was cut off.
+
+### Setting up a site (Assay's side)
+
+1. Run `supabase/monitor.sql` in the Supabase SQL editor (once, after `schema.sql`).
+2. In the SQL editor: `select public.monitor_new_site('cell-3');` It returns the site's token once. Put it in the
+   config below and don't store it anywhere else. To cut a site off: `update public.monitor_sites set active = false
+   where name = 'cell-3';`
+3. Each week: `node monitor/pull.mjs --site cell-3` (needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the
+   environment, never in a file in this repo), then `node monitor/weekly.mjs monitor/runs/cell-3`. For offline mode,
+   `node monitor/pull.mjs --site cell-3 --from <the outbox folder they sent>` instead.
+
+### On the factory's PC (Windows)
+
+Untested on Windows so far: check each step on the first site and note what differs.
+
+1. Install Node.js LTS from nodejs.org. Copy the `monitor` folder to `C:\assay\monitor`.
+2. Save the config as `C:\assay\agent.json`:
+
+   ```json
+   { "host": "192.168.0.10", "site": "cell-3", "dir": "C:\\assay\\data",
+     "ingestUrl": "https://<project>.supabase.co", "anonKey": "<public anon key>", "siteToken": "<token from step 2>" }
+   ```
+
+3. Check it by hand first: `node C:\assay\monitor\agent.mjs --config C:\assay\agent.json`. It should say it's
+   connected, and a `summary-` file should appear in `C:\assay\data\sent` (or `outbox` offline) on the hour. Ctrl+C
+   stops it and writes the part-hour.
+4. Start it with the PC (an administrator command prompt):
+
+   ```
+   schtasks /Create /TN "Assay monitor" /SC ONSTART /RU SYSTEM /RL HIGHEST /TR "\"C:\Program Files\nodejs\node.exe\" C:\assay\monitor\agent.mjs --config C:\assay\agent.json"
+   ```
+
+   Stop it with `schtasks /End /TN "Assay monitor"` and remove it with `schtasks /Delete /TN "Assay monitor"`.
+5. The PC must not sleep: Settings, System, Power, Sleep: Never.
+
+On Linux (a small PC or Raspberry Pi), a systemd service does the same: `ExecStart=/usr/bin/node
+/opt/assay/monitor/agent.mjs --config /opt/assay/agent.json` with `Restart=always`.
+
+If the factory's network only allows the internet through a proxy, set `NODE_USE_ENV_PROXY=1` and `HTTPS_PROXY` for
+the task (Node 22.21 or later), or use offline mode.
+
+What's sent, so IT can check: the site token, the robot's model, serial number and software version, hourly figures
+per cycle (time and mean current of each joint), stops with the minute before and after (joint speeds, currents,
+temperatures and modes), and the agent's version. No camera, no program, no files from the PC.
+
 ## Files
 
 | File | What it does |
@@ -49,6 +108,10 @@ Security, Services). Recordings stay in `monitor/runs/`, which git ignores: they
 | `report.mjs` | Builds the HTML report from a recording |
 | `demo.mjs` | Simulator-only demo with faults introduced on purpose |
 | `probe.mjs` | Quick connection check |
+| `agent.mjs` | All-day monitor: hourly summaries, stop windows, raw data with a cap, reconnects. Tests in `agent.test.mjs` |
+| `outbox.mjs` | Outbox folder and the upload to Supabase, with retries |
+| `pull.mjs` | Assay's side: downloads a site's uploads, or copies in an offline outbox |
+| `weekly.mjs` | Weekly report from hourly summaries |
 
 ## Limits to know
 

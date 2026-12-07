@@ -26,9 +26,11 @@ const samePose = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < SAME_POSE_RAD)
 
 // A cycle starts each time the robot comes to rest at the pose where it first rested while the program ran.
 // Works for any repeating program without changing it.
-export function findCycles(samples) {
+// For continuous monitoring in chunks: pass the previous chunk's `ref` pose so every chunk uses the same start pose,
+// and its `carry` samples (from its last cycle start) so a cycle that spans two chunks is counted once.
+export function scanCycles(samples, { ref = null } = {}) {
   const run = samples.filter(s => s.runtime_state === PLAYING);
-  let ref = null, wasMoving = true, starts = [];
+  let wasMoving = true, starts = [];
   for (let i = 0; i < run.length; i++) {
     const s = run[i], moving = isMoving(s);
     if (!moving && wasMoving) {
@@ -50,11 +52,15 @@ export function findCycles(samples) {
       peakCurrent: JOINTS.map((_, j) => Math.max(...part.map(s => Math.abs(s.actual_current[j])))),
     });
   }
-  return cycles;
+  const lastStart = starts.length ? run[starts.at(-1)].timestamp : null;
+  return { cycles, ref, lastStart };
 }
 
+export const findCycles = (samples, opts) => scanCycles(samples, opts).cycles;
+
 // prev: the sample just before this period, so a stop right at its start still counts.
-export function summarise(samples, prev = null) {
+// ref, carry: see scanCycles. The result's `ref` and `carry` go to the next chunk.
+export function summarise(samples, prev = null, { ref = null, carry = [] } = {}) {
   if (!samples.length) return null;
   const seq = prev ? [prev, ...samples] : samples;
   const span = samples.at(-1).timestamp - samples[0].timestamp;
@@ -69,7 +75,11 @@ export function summarise(samples, prev = null) {
   const programStops = [];
   for (let i = 1; i < seq.length; i++)
     if (seq[i - 1].runtime_state === PLAYING && seq[i].runtime_state !== PLAYING) programStops.push(seq[i].timestamp);
-  const cycles = findCycles(samples);
+  const scan = scanCycles([...carry, ...samples], { ref });
+  const cycles = scan.cycles;
+  // Samples from the last cycle start onwards, capped at 10 minutes so a robot that never returns can't grow it.
+  const all = [...carry, ...samples], from = scan.lastStart ?? -Infinity;
+  const nextCarry = all.filter(s => s.timestamp >= from && s.timestamp > all.at(-1).timestamp - 600);
   return {
     from: samples[0].timestamp, to: samples.at(-1).timestamp, minutes: span / 60, samples: samples.length,
     poweredMinutes: powered.length * dt / 60,
@@ -79,7 +89,45 @@ export function summarise(samples, prev = null) {
     cycles, cycleSeconds: median(cycles.map(c => c.seconds)),
     meanCurrent: JOINTS.map((_, j) => median(cycles.map(c => c.meanCurrent[j]))),
     payloadKg: median(samples.map(s => s.payload ?? 0)),
+    ref: scan.ref, carry: nextCarry,
   };
+}
+
+// Combines summaries of consecutive periods (for example 168 hourly summaries into a week) into one.
+// Medians are recomputed from the cycles, so the result matches summarising the whole period at once.
+export function mergeSummaries(list) {
+  list = list.filter(Boolean).sort((a, b) => a.from - b.from);
+  if (!list.length) return null;
+  const sum = f => list.reduce((t, s) => t + f(s), 0);
+  const powered = sum(s => s.poweredMinutes);
+  const cycles = list.flatMap(s => s.cycles);
+  const payloads = list.map(s => s.payloadKg).filter(v => v != null);
+  return {
+    from: list[0].from, to: list.at(-1).to, minutes: sum(s => s.minutes), samples: sum(s => s.samples),
+    poweredMinutes: powered,
+    productiveShare: powered ? sum(s => (s.productiveShare ?? 0) * s.poweredMinutes) / powered : null,
+    stops: list.flatMap(s => s.stops), programStops: list.flatMap(s => s.programStops),
+    maxTemperature: JOINTS.map((_, j) => Math.max(...list.map(s => s.maxTemperature[j]))),
+    cycles, cycleSeconds: median(cycles.map(c => c.seconds)),
+    meanCurrent: JOINTS.map((_, j) => median(cycles.map(c => c.meanCurrent[j]).filter(v => v != null))),
+    payloadKg: median(payloads),
+  };
+}
+
+// Compact form for upload: about 60 bytes a cycle. fromWire(toWire(s)) gives back what mergeSummaries and findings need.
+const r3 = v => v == null ? null : Math.round(v * 1000) / 1000;
+export function toWire(s) {
+  return {
+    v: 1, from: s.from, to: s.to, minutes: r3(s.minutes), samples: s.samples, poweredMinutes: r3(s.poweredMinutes),
+    productiveShare: r3(s.productiveShare), stops: s.stops, programStops: s.programStops,
+    maxTemperature: s.maxTemperature.map(r3), payloadKg: s.payloadKg,
+    cycles: s.cycles.map(c => [r3(c.start), r3(c.seconds), ...c.meanCurrent.map(r3)]),
+  };
+}
+export function fromWire(w) {
+  const cycles = w.cycles.map(([start, seconds, ...meanCurrent]) => ({ start, seconds, meanCurrent }));
+  return { ...w, cycles, cycleSeconds: median(cycles.map(c => c.seconds)),
+    meanCurrent: JOINTS.map((_, j) => median(cycles.map(c => c.meanCurrent[j]).filter(v => v != null))) };
 }
 
 const level = (value, [watch, act], lowerIsWorse = false) =>
