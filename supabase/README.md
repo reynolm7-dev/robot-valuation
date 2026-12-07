@@ -52,7 +52,8 @@ Until it's set up, the site works without accounts: checkout and the request for
 - **New requests:** Table Editor → `requests` (newest first). Change `status` as an order moves:
   `new → confirmed → quoted → financing → sold` (or `closed`). The buyer sees the status in their account.
 - **Leads:** Table Editor → `leads`.
-- **Email alerts for new requests** (later): add a Database Webhook on `requests` inserts that calls an email service.
+- **Email alerts:** `alerts.sql` emails you a short note for every new request and lead, through Resend's free plan.
+  Setup is at the top of that file. The email has the reference and the robot, not the customer's name or email.
 
 ## Before real sales
 

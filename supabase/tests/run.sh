@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests schema.sql, monitor.sql and their security rules on a throwaway local Postgres database.
+# Tests schema.sql, monitor.sql, alerts.sql and their security rules on a throwaway local Postgres database.
 #   PGHOST/PGPORT/PGUSER select the server (default: local socket, user postgres).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -14,3 +14,7 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f rls.test.sql 2>&1 | tail -1
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../monitor.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../monitor.sql 2>/dev/null  # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f monitor.test.sql 2>&1 | tail -3
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f stub-alerts.sql >/dev/null 2>&1
+grep -v "create extension" ../alerts.sql | psql -q -d "$DB" -v ON_ERROR_STOP=1 2>/dev/null   # pg_net is stubbed
+grep -v "create extension" ../alerts.sql | psql -q -d "$DB" -v ON_ERROR_STOP=1 2>/dev/null   # must be safe to re-run
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f alerts.test.sql 2>&1 | tail -3
