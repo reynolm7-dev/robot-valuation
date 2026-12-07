@@ -53,7 +53,7 @@ ${weekEvents.map(e => `<tr><td class="num">${esc(new Date(e.at * 1000).toISOStri
 </table></div>` : '<p>None recorded.</p>'}`;
   return renderReport({
     robot, base, now, charts, extra, nowLabel: 'This week', title: 'Weekly robot health report',
-    recorded: `Week to ${day(end)}: ${(now.minutes / 60).toFixed(0)} hours of data. Baseline: ${day(first)} to ${day(baseEnd - 1)}.` +
+    recorded: `Week to ${day(end)}: ${now.minutes >= 600 ? `${Math.round(now.minutes / 60)} hours` : now.minutes >= 60 ? `${(now.minutes / 60).toFixed(1)} hours` : `${Math.round(now.minutes)} minutes`} of data. Baseline: ${day(first)} to ${day(baseEnd - 1)}.` +
       (offline >= 1 ? ` The monitor couldn't reach the robot for ${Math.round(offline)} minutes this week.` : ''),
   });
 }
