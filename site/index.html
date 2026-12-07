@@ -26,7 +26,7 @@
       <dl class="readout" aria-label="Assay monitoring in figures">
         <div><dt>Read-only</dt><dd>We never send the robot a command or change its program</dd></div>
         <div><dt>4 weeks</dt><dd>Free trial on one robot, for our first three factories</dd></div>
-        <div><dt>Weekly</dt><dd>Health report, plus an email if something changes</dd></div>
+        <div><dt>Weekly</dt><dd>A health report on every robot, every week</dd></div>
         <div><dt>UR</dt><dd>CB3 and e-Series arms today. Other brands planned</dd></div>
       </dl>
       <p class="credit" id="heroCredit">Photo: Shixart1985, <a href="https://creativecommons.org/licenses/by/2.0" rel="license noopener" target="_blank">CC BY 2.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Robot_arm_works_on_a_small_component_in_a_lab_setting.jpg" target="_blank" rel="noopener">source</a>, toned black and white, cropped by Assay</p>
@@ -34,13 +34,39 @@
   </section>
 
   <div class="wrap">
-    <section class="lsec" id="monitoring" aria-labelledby="checksTitle">
-      <div class="sectionHead"><h2 id="checksTitle">What the weekly report checks</h2><a class="more" href="monitoring/sample-report.html">Sample report</a></div>
-      <div class="promise">
-        <div><b>Joint currents</b><span>Each joint against its own baseline. A joint drawing more current points to the payload, the gripper or wear.</span></div>
-        <div><b>Cycle time</b><span>The median cycle, found from the robot's own movements. No change to the program.</span></div>
-        <div><b>Stops and time producing</b><span>Protective stops, program stops, and the share of powered time the robot was working.</span></div>
-        <div><b>Joint temperature</b><span>The hottest joint each week, flagged well before it reaches its limits.</span></div>
+    <section class="lsec" id="features" aria-labelledby="featTitle">
+      <div class="sectionHead"><h2 id="featTitle">Everything it does, and what's next</h2><a class="more" href="monitoring/sample-report.html">Sample report</a></div>
+      <ul class="regKey" aria-label="What the status marks mean"><li><em class="st now">In the trial</em> Works today, on every trial robot.</li><li><em class="st next">Building now</em> Ready during the first trials, January to March 2027.</li><li><em class="st later">Planned</em> Built when trial factories ask for it.</li></ul>
+      <div class="register">
+      <div class="regGroup" aria-labelledby="g-health"><h3 id="g-health">Robot health</h3>
+        <ul>
+          <li><b>Joint current against baseline</b><span>Each joint compared with its own first days. More current points to the payload, the gripper or wear.</span><em class="st now">In the trial</em></li>
+          <li><b>Joint temperature</b><span>The hottest joint each week, flagged well before its limits.</span><em class="st now">In the trial</em></li>
+          <li><b>Stop recordings</b><span>Two minutes of data around every stop, so you can see what happened just before.</span><em class="st now">In the trial</em></li>
+          <li><b>Wear trend</b><span>How fast each joint's current is rising, and roughly when it reaches the limit.</span><em class="st next">Building now</em></li>
+          <li><b>Gripper and tool checks</b><span>Signal timing on the tool's inputs, to catch a slow gripper or a weak vacuum.</span><em class="st later">Planned</em></li>
+        </ul></div>
+      <div class="regGroup" aria-labelledby="g-production"><h3 id="g-production">Production</h3>
+        <ul>
+          <li><b>Cycle time</b><span>Found from the robot's own movements, with no change to its program.</span><em class="st now">In the trial</em></li>
+          <li><b>Stops and time producing</b><span>Protective and program stops, and the share of powered time the robot was working.</span><em class="st now">In the trial</em></li>
+          <li><b>Shifts and days compared</b><span>Which shift or day loses the most time, and to what.</span><em class="st next">Building now</em></li>
+          <li><b>Availability and speed per line</b><span>Every robot on a line in one figure, week on week.</span><em class="st later">Planned</em></li>
+        </ul></div>
+      <div class="regGroup" aria-labelledby="g-reports"><h3 id="g-reports">Reports and alerts</h3>
+        <ul>
+          <li><b>Weekly health report</b><span>One page per robot: what changed, what to check, and what's fine.</span><em class="st now">In the trial</em></li>
+          <li><b>Email when it needs action</b><span>Sent the hour a check turns to Act now, not at the end of the week.</span><em class="st next">Building now</em></li>
+          <li><b>Online view</b><span>Every robot you have, its history and its reports, behind a sign-in.</span><em class="st next">Building now</em></li>
+          <li><b>Share with your integrator</b><span>Send a robot's report and stop recordings to whoever services it.</span><em class="st later">Planned</em></li>
+          <li><b>A robot's service record</b><span>Its monitored history, for when you sell it, lease it or insure it.</span><em class="st later">Planned</em></li>
+        </ul></div>
+      <div class="regGroup" aria-labelledby="g-robots"><h3 id="g-robots">Robots and connection</h3>
+        <ul>
+          <li><b>Universal Robots, CB3 and e-Series</b><span>Read through the robot's standard interfaces. Nothing is installed on the robot.</span><em class="st now">In the trial</em></li>
+          <li><b>Connected or offline</b><span>An encrypted, outgoing-only connection, or a weekly file if your IT prefers.</span><em class="st now">In the trial</em></li>
+          <li><b>FANUC, ABB and KUKA</b><span>Each brand needs its own reader. We build them in the order trial factories need them.</span><em class="st later">Planned</em></li>
+        </ul></div>
       </div>
     </section>
 

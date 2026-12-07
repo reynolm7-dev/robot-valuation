@@ -911,3 +911,29 @@ table.gtable td{vertical-align:top}
   .lhero .lede{min-height:3lh}
 }
 @media (max-width:359px){.lhero .lede{min-height:4lh}.readout div:nth-child(-n+2) dd{min-height:5lh}}
+
+/* Feature register (landing): every feature, grouped, with its status. The square shows status; the word says it too.
+   Filled: in the trial. Half: building now. Outline: planned. */
+.regKey{list-style:none;margin:0 0 var(--space-8);padding:0;display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-8);color:var(--ink-muted);font-size:15px;line-height:24px}
+.regKey li{display:flex;align-items:baseline;gap:var(--space-3)}
+.st{display:inline-flex;align-items:center;gap:8px;font:500 13px/16px var(--font-mono);font-style:normal;color:var(--ink);white-space:nowrap}
+.st::before{content:"";width:11px;height:11px;flex:none;border:1.5px solid var(--ink);box-sizing:border-box}
+.st.now::before{background:var(--ink)}
+.st.next::before{background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}
+.st.later{color:var(--ink-muted)}.st.later::before{border-color:var(--ink-muted)}
+.register{border-top:2px solid var(--ink)}
+.regGroup{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:var(--space-8);padding-block:var(--space-6);border-bottom:1px solid var(--rule-strong)}
+.regGroup h3{margin:0;font:600 24px/28px var(--font-display);text-transform:uppercase;letter-spacing:.01em}
+.regGroup ul{list-style:none;margin:0;padding:0}
+.regGroup li{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr) 132px;gap:var(--space-6);align-items:baseline;padding-block:var(--space-3)}
+.regGroup li + li{border-top:1px solid var(--hairline)}
+.regGroup li b{font:600 17px/24px var(--font-sans)}
+.regGroup li span{font-size:15px;line-height:24px;color:var(--ink-muted)}
+.regGroup li .st{justify-self:start}
+@media (max-width:900px){
+  .regGroup{grid-template-columns:1fr;gap:var(--space-3)}
+  .regGroup li{grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-4)}
+  .regGroup li span{grid-column:1 / -1;grid-row:2}
+  .regGroup li .st{grid-row:1;grid-column:2}
+  .regKey{flex-direction:column}.regKey li{flex-direction:column;gap:0}
+}
