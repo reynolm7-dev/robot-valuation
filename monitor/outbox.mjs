@@ -46,6 +46,12 @@ export class Outbox {
   }
 }
 
+// Supabase's newer keys (sb_publishable_..., sb_secret_...) go in the apikey header only; older JWT keys (eyJ...) also
+// go in Authorization, or Supabase treats the request as anonymous.
+export function keyHeaders(key, extra = {}) {
+  return { ...extra, apikey: key, ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}) };
+}
+
 // Posts one file to the Supabase function in supabase/monitor.sql. Uses the project's public anon key; the site
 // token is what identifies the factory.
 export function supabasePoster({ ingestUrl, anonKey, siteToken, timeoutMs = 30_000 }) {
@@ -53,7 +59,7 @@ export function supabasePoster({ ingestUrl, anonKey, siteToken, timeoutMs = 30_0
   return async (kind, name, body) => {
     const res = await fetch(url, {
       method: 'POST', signal: AbortSignal.timeout(timeoutMs),
-      headers: { 'Content-Type': 'application/json', apikey: anonKey, Authorization: `Bearer ${anonKey}`, 'User-Agent': 'assay-monitor' },
+      headers: keyHeaders(anonKey, { 'Content-Type': 'application/json', 'User-Agent': 'assay-monitor' }),
       body: JSON.stringify({ p_token: siteToken, p_kind: kind, p_name: name, p_body: body }),
     });
     if (res.ok) return 'ok';

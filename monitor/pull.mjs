@@ -1,12 +1,13 @@
 // Downloads a site's uploads from Supabase into monitor/runs/<site>/, for weekly.mjs. Assay's side only.
-// Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in the environment (from Supabase, Project settings, API).
-// Never commit the service_role key or put it on a factory PC: it bypasses every security rule.
+// Needs SUPABASE_URL and SUPABASE_SECRET_KEY (the sb_secret_... key, or an older service_role key) in the environment,
+// from Supabase, Project Settings, API Keys. Never commit it or put it on a factory PC: it bypasses every security rule.
 //   node monitor/pull.mjs --site cell-3
 // Offline mode: copy the factory's outbox folder in instead:
 //   node monitor/pull.mjs --site cell-3 --from D:\assay\data\outbox
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { keyHeaders } from './outbox.mjs';
 
 const { values: a } = parseArgs({ options: { site: { type: 'string' }, from: { type: 'string' }, out: { type: 'string' } } });
 if (!a.site) { console.error('Pass --site <name>'); process.exit(1); }
@@ -21,10 +22,10 @@ if (a.from) {
   }
   console.log(`${n} new files copied to ${dir}`);
 } else {
-  const url = process.env.SUPABASE_URL?.replace(/\/$/, ''), key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) { console.error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY'); process.exit(1); }
+  const url = process.env.SUPABASE_URL?.replace(/\/$/, ''), key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) { console.error('Set SUPABASE_URL and SUPABASE_SECRET_KEY'); process.exit(1); }
   const get = async q => {
-    const r = await fetch(`${url}/rest/v1/${q}`, { headers: { apikey: key, Authorization: `Bearer ${key}`, 'User-Agent': 'assay-monitor' } });
+    const r = await fetch(`${url}/rest/v1/${q}`, { headers: keyHeaders(key, { 'User-Agent': 'assay-monitor' }) });
     if (!r.ok) throw new Error(`HTTP ${r.status} ${await r.text()}`);
     return r.json();
   };

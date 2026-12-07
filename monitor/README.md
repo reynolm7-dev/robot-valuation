@@ -59,7 +59,7 @@ time producing), and around every stop it keeps a 2-minute window of data. Both 
 2. In the SQL editor: `select public.monitor_new_site('cell-3');` It returns the site's token once. Put it in the
    config below and don't store it anywhere else. To cut a site off: `update public.monitor_sites set active = false
    where name = 'cell-3';`
-3. Each week: `node monitor/pull.mjs --site cell-3` (needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the
+3. Each week: `node monitor/pull.mjs --site cell-3` (needs `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in the
    environment, never in a file in this repo), then `node monitor/weekly.mjs monitor/runs/cell-3`. For offline mode,
    `node monitor/pull.mjs --site cell-3 --from <the outbox folder they sent>` instead.
 
@@ -72,7 +72,7 @@ Untested on Windows so far: check each step on the first site and note what diff
 
    ```json
    { "host": "192.168.0.10", "site": "cell-3", "dir": "C:\\assay\\data",
-     "ingestUrl": "https://<project>.supabase.co", "anonKey": "<public anon key>", "siteToken": "<token from step 2>" }
+     "ingestUrl": "https://<project>.supabase.co", "anonKey": "<publishable key, sb_publishable_...>", "siteToken": "<token from step 2>" }
    ```
 
 3. Check it by hand first: `node C:\assay\monitor\agent.mjs --config C:\assay\agent.json`. It should say it's
