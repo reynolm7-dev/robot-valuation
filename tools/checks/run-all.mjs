@@ -17,7 +17,10 @@ const server = createServer(async (req, res) => {
   if (!file.startsWith(DIST)) { res.writeHead(403).end(); return; }
   try { if ((await stat(file)).isDirectory()) file = path.join(file, "index.html"); } catch {}
   try {
-    const body = await readFile(file);
+    let body = await readFile(file);
+    // Checks never touch the real Supabase project: they'd fill its tables with test rows. Pages see accounts as off,
+    // and accounts.cjs swaps in its own mock.
+    if (p.endsWith("/assets/config.js")) body = body.toString().replace(/(supabaseUrl|supabaseAnonKey): "[^"]*"/g, '$1: ""');
     res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" }).end(body);
   } catch {
     res.writeHead(404, { "content-type": "text/html" }).end(await readFile(path.join(DIST, "404.html")).catch(() => "Not found"));
