@@ -41,8 +41,8 @@ The hero and the trial offer promise it, so it must work before the first robot 
 - **Effort:** 1 day. No new data needed.
 
 ### 3. Online view (February)
-- **How:** a signed-in page on the site (Supabase Auth, as the marketplace accounts did; that code is in
-  `marketplace/site/assets/backend.js`). A factory user sees their sites, each robot's latest findings, and every
+- **How:** a signed-in page on the site (Supabase Auth; the removed marketplace had working sign-in code in
+  `marketplace/site/assets/backend.js`, in git history at commit 3365228). A factory user sees their sites, each robot's latest findings, and every
   weekly report. Reports are rendered from the stored summaries with `report.mjs` in the browser, or stored as HTML
   when made. Row-level security: a user sees only their own sites (`monitor_site_users` table).
 - **Effort:** 4 to 6 days. **Needs:** at least one trial factory asking to see more than the email.
@@ -60,7 +60,7 @@ The hero and the trial offer promise it, so it must work before the first robot 
 | Gripper and tool checks | Add the tool's digital inputs and analog input to the RTDE outputs; time each grip from output set to input confirm; flag slow grips and falling vacuum readings. Needs to know which signal is which (a set-up step per robot) | 3 days |
 | Availability and speed per line | Group robots into lines in `monitor_sites`; combine time producing and cycle time against a target cycle into one weekly figure per line | 2 days |
 | Share with your integrator | A private link per report, expiring after 30 days, plus the stop recordings as a download. The factory chooses who gets it | 2 days |
-| A robot's service record | Every week's findings, stops and hours for one robot serial, signed and dated, as a PDF for a buyer, lender or insurer. The bridge back to the marketplace and the "risk and resale layer" idea | 3 days, then lender interviews |
+| A robot's service record | Every week's findings, stops and hours for one robot serial, signed and dated, as a PDF for a buyer, lender or insurer. The first step towards pricing a robot's risk of stopping | 3 days, then lender interviews |
 | FANUC | Read through FANUC's own interfaces; options need checking on a real controller (some need paid controller options). Build only once a trial factory has one | 1 to 3 weeks |
 | ABB, KUKA | Each has its own interface and options to check. Same rule as FANUC | 1 to 3 weeks each |
 

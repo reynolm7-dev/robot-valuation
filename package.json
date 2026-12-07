@@ -3,16 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node server/dev.mjs",
-    "test": "node --test server/*.test.mjs monitor/*.test.mjs",
+    "test": "node --test monitor/*.test.mjs",
     "build": "node tools/build-site.mjs",
     "check:site": "node tools/build-site.mjs && node tools/checks/run-all.mjs"
   },
   "engines": {
     "node": ">=20"
-  },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^1.16.0"
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.45.4"

@@ -15,7 +15,7 @@ reynolm7-dev.github.io/robot-valuation
 ```
 
 In the first cold email, leave out the website line: the plan is one ask (a 15-minute call) and no link.
-Add it back in the follow-up on 8 January, with the seller one-pager (`offer/seller-one-pager.pdf`) attached.
+Add it back in the follow-up on 8 January, with the trial one-pager (`offer/trial-one-pager.pdf`) attached.
 
 ## Gmail
 

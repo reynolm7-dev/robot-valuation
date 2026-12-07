@@ -6,7 +6,6 @@ const fs = require('fs');
 const CARDS = {
   'monitoring-sample-report': ['A sample robot health report', ['Joint currents', 'Cycle time', 'Stops and uptime'], 'cobot'],
 };
-// The marketplace pages' cards are made by marketplace/tools/make-share-cards.cjs.
 const tpl = fs.readFileSync('tools/share-card.html', 'utf8');
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 (async () => {

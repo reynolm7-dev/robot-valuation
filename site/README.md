@@ -12,4 +12,4 @@ Static pages, published as they are laid out here (`npm run build` copies them i
   (`img/photo/`, credits in `img/photo/credits.js`). The landing hero is `img/photo/cell.jpg`; its credit is written in
   `index.html`.
 
-The used-robot marketplace is not published. It is kept in `../marketplace/`.
+The used-robot marketplace was removed on 7 December 2026 (it is in the git history).

@@ -3,7 +3,6 @@
 //   /                       landing page: robot health monitoring
 //   /monitoring/sample-report.html   a sample weekly report     /press/   brand assets
 //   /privacy.html  /terms.html
-// The used-robot marketplace is kept out of the site, in marketplace/ (see marketplace/README.md).
 // Run: node tools/build-site.mjs   (no dependencies; works for GitHub Pages, Cloudflare Pages or Netlify)
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, statSync, existsSync } from "node:fs";
 import { join, dirname, extname, resolve } from "node:path";

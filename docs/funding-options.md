@@ -22,7 +22,7 @@ Assay today: one founder, a full-time Trinity student, not yet a company, no rev
 
 | Option | Amount | Equity? | Eligibility (key points) | Next deadline | Fit now? |
 |---|---|---|---|---|---|
-| **LEO Feasibility Study Grant** (Dublin City) | 50% of the cost of researching the idea. Other LEOs cap it at €15,000; [Dublin City's cap is not stated](https://www.localenterprise.ie/DublinCity/Financial-Supports/Grant-Application-How-to-Apply) | No | [Manufacturing or internationally traded services only](https://www.localenterprise.ie/limerick/financial-supports/feasibility-grant/); individuals can apply. A marketplace serving Ireland may count as local services: **ask the LEO** | Rolling, budget permitting | **Ask in January.** A free call with a LEO officer. It pays half, so you'd still have to spend the other half |
+| **LEO Feasibility Study Grant** (Dublin City) | 50% of the cost of researching the idea. Other LEOs cap it at €15,000; [Dublin City's cap is not stated](https://www.localenterprise.ie/DublinCity/Financial-Supports/Grant-Application-How-to-Apply) | No | [Manufacturing or internationally traded services only](https://www.localenterprise.ie/limerick/financial-supports/feasibility-grant/); individuals can apply. Monitoring software sold to factories in several countries should count as internationally traded: **ask the LEO** | Rolling, budget permitting | **Ask in January.** A free call with a LEO officer. It pays half, so you'd still have to spend the other half |
 | **LEO Priming Grant** (Dublin City) | [50% of investment, up to €50,000](https://www.localenterprise.ie/DublinCity/Financial-Supports/Types-of-Grants/Business-Start-Up-Grant-Priming-/) | No | First 18 months of trading, up to 10 staff, same sector rule | Rolling | After you start trading, if the sector rule allows |
 | **Innovation Voucher** (Enterprise Ireland) | €5,000 of expert work from a college or research body | No | [Registered limited company only](https://www.localenterprise.ie/DublinCity/Financial-Supports/Other-Capital-Options/Innovation-Vouchers/Innovation-Vouchers.html), not sole traders | Rolling calls | **Once incorporated.** Could pay for the EU compliance-pack check (STA-27) |
 | **New Frontiers** (Enterprise Ireland), Phase 1 and 2 | Phase 2: a tax-free allowance of [€15,000 or €17,500](https://thegranthub.ie/business/start-up-funding/new-frontiers/) (sources differ) over 6 months | No | Phase 2 is **full-time for six months**. Dublin centres: [TU Dublin](https://www.tudublin.ie/connect/enterprise-engagement/entrepreneurship-programmes--supports/enterprise-irelands-new-frontiers/) and [IADT with NovaUCD](https://www.ucd.ie/innovation/start-ups/new-frontiers/). No Trinity or Tangent centre found | NovaUCD/IADT Phase 2: [6 January 2027](https://www.ucd.ie/innovation/start-ups/new-frontiers/) (March to August) | **Later.** Phase 2 clashes with your studies. Look at the next round after a "Go" on 27 January |
@@ -38,7 +38,8 @@ Assay today: one founder, a full-time Trinity student, not yet a company, no rev
 
 ## What to prepare once, for every application
 
-- A two-minute video: the problem (used robots are hard to price and to trust), what Assay does, and the evidence so far.
-- **Evidence from January:** the number of seller conversations (target 10), robots listed (target 10), and buyer
-  searches and requests from the demand log. These count for more than the idea itself.
-- The [seller one-pager](../offer/seller-one-pager.pdf) and the live site.
+- A two-minute video: the problem (a robot that stops without warning stops the line), what Assay does, and the
+  evidence so far.
+- **Evidence from January to March:** factories that agreed to a trial (target 3), robots monitored, anything the
+  monitor caught, and factories that pay after the trial. These count for more than the idea itself.
+- The [trial one-pager](../offer/trial-one-pager.pdf) and the live site.

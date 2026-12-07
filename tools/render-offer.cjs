@@ -1,8 +1,8 @@
-// Renders an offer/ page to an A4 PDF: offer/seller-one-pager.html by default.
+// Renders an offer/ page to an A4 PDF: offer/trial-one-pager.html by default.
 // Run from the repo root: node tools/render-offer.cjs [name], e.g. node tools/render-offer.cjs call-script
 const { chromium } = require('playwright');
 const path = require('path');
-const name = process.argv[2] || 'seller-one-pager';
+const name = process.argv[2] || 'trial-one-pager';
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 794, height: 1123 }, deviceScaleFactor: 2 })).newPage();

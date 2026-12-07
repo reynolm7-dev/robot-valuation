@@ -29,7 +29,6 @@ const BASE = `http://127.0.0.1:${server.address().port}/`;
 const CHECKS = [
   ["every page, both widths, both themes", ["tools/checks/sweep.cjs", BASE]],
 ];
-// The marketplace's checks are in marketplace/tools/checks/.
 const failed = [];
 for (const [name, args] of CHECKS) {
   console.log(`\n== ${name}`);

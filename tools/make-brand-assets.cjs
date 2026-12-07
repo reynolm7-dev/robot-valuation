@@ -43,7 +43,7 @@ for (const [name, svg] of Object.entries(BADGES)) fs.writeFileSync(`${BRAND}/bad
     const mark = read(`assay-hallmark-${c}.svg`).replace(/width="64" height="64"/, 'width="512" height="512"');
     await shot(`${BRAND}/png/assay-hallmark-${c}.png`, 512, 512, mark);
   }
-  // The badge at twice its size, for listings and marketplaces that only take images
+  // The badge at twice its size, for places that only take images
   for (const [name, svg] of Object.entries(BADGES)) await shot(`${BRAND}/badge/${name}.png`, 440, 128, svg.replace(/width="220" height="64"/, 'width="440" height="128"'));
 
   // Social profiles: a square picture and a LinkedIn page banner (1584 x 396)
