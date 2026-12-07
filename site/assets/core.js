@@ -52,7 +52,7 @@
     foot.className = "sitefoot";
     foot.innerHTML = `<div class="wrap"><div class="cols">
       <div class="brandcol"><a class="logo" href="${A.url("")}" aria-label="Assay home">${A.LOGO}</a>
-        <p>Used industrial robots in Ireland, tested and valued. For buyers in Ireland and the UK. No robot is sold before it's assayed.</p></div>
+        <p>Weekly health reports for the robots already in your factory. Read-only: we never send a robot a command. Used robots for sale in Ireland and the UK, tested and valued.</p></div>
       <div><h2>Buy</h2><ul><li><a href="${A.url("shop/#finder")}">Find a robot for a job</a></li><li><a href="${A.url("shop/#browse")}">Robots for sale</a></li><li><a href="${A.url("shop/#want")}">Can't find it?</a></li><li><a href="${A.url("account/")}">Your account</a></li></ul></div>
       <div><h2>Resources</h2><ul><li><a href="${A.url("resources/valuation/")}">Valuation desk</a></li><li><a href="${A.url("resources/capabilities.html")}">Robot capabilities</a></li><li><a href="${A.url("resources/health-checks.html")}">Health Checks</a></li><li><a href="${A.url("resources/compliance.html")}">EU compliance</a></li><li><a href="${A.url("resources/finance.html")}">Finance</a></li></ul></div>
       <div><h2>Company</h2><ul><li><a href="${A.url("resources/sell.html")}">Sell with us</a></li><li><a href="${A.url("resources/lenders.html")}">For lenders</a></li><li><a href="${A.url("press/")}">Brand assets</a></li><li><a href="${A.url("terms.html")}">Terms</a></li><li><a href="${A.url("privacy.html")}">Privacy</a></li></ul></div>

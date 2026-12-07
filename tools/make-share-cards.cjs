@@ -4,6 +4,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const CARDS = {
+  'monitoring-sample-report': ['A sample robot health report', ['Joint currents', 'Cycle time', 'Stops and uptime'], 'cobot'],
   'shop': ['Robots for sale, found by the job they do', ['Search by job', 'Valued from real sales', 'Checked before buying'], 'industrial'],
   'resources': ['Tools for buying a used robot', ['Valuation desk', 'Robot capabilities', 'Finance calculator'], 'delta'],
   'resources-valuation': ['Valuation desk: value a used robot', ['776 used-robot prices', '221 models', 'Prints as a report'], 'cobot'],
@@ -20,6 +21,9 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 (async () => {
   fs.mkdirSync('site/img/share', { recursive: true });
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1200, height: 630 } });
+  // The general card (home page and any page without its own): the template as it is
+  await p.setContent(tpl, { waitUntil: 'networkidle' }); await p.evaluate(() => document.fonts.ready);
+  await p.screenshot({ path: 'site/img/share.png' });
   for (const [slug, [title, spec, kind]] of Object.entries(CARDS)) {
     // A line drawing of a robot on the right (site/img/types/), with the headline kept clear of it
     const art = `<div style="position:absolute;right:56px;top:118px;width:440px">${fs.readFileSync(`site/img/types/${kind}.svg`, 'utf8').replace(/width="240" height="180"/, 'width="440" height="330"')}</div><style>h1{width:600px!important}</style>`;

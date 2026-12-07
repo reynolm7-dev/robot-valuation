@@ -1,7 +1,7 @@
 {
-  "name": "Assay: used industrial robots",
+  "name": "Assay: robot health monitoring",
   "short_name": "Assay",
-  "description": "Used industrial robots and cobots in Ireland. Tested, independently valued and ready to finance.",
+  "description": "Weekly health reports for the robots in your factory, read-only. Plus used robots for sale in Ireland and the UK, tested and valued.",
   "start_url": "./",
   "scope": "./",
   "display": "browser",
