@@ -185,7 +185,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
 - **Shows:** sites, lines and robots with their latest findings; every weekly report; settings for source F.
 - **Worth:** needed once a factory has more than a couple of robots, or more than one person wants the reports.
 
-**F13. Weekly report and alerts** · In the trial (report); Building now (alerts, by 4 January 2027)
+**F13. Weekly report and alerts** · In the trial (report); Built, to switch on and test on URSim by 4 January 2027 (alerts)
 - **Job:** tell the right people what changed, without them having to log in.
 - **Shows:** one page per robot each week (what changed, what to check, what's fine); an email the hour a finding
   turns to Act now, at most once a day per robot and check; an email to Assay when a site goes quiet for 2 hours.
@@ -275,10 +275,10 @@ Meter (D) ─┘  outbox, raw store            stops, parts)                    
 | **Connectors** | One per source type. Each outputs the same signal names (`robot.joint[2].current`, `cell.parts_out`) | `monitor/rtde.mjs`, `dashboard.mjs` today; OPC UA next | UR built |
 | **Ingest** | Accepts uploads from a site's token, outgoing-only from the factory | Supabase (Postgres, row-level security) (`supabase/monitor.sql`) | Built |
 | **Store** | Hourly summaries, stops, findings, part records. Raw readings stay on the agent unless a stop window or replay needs them | Postgres now; its time-series extension (TimescaleDB) past about 50 robots | Summaries built |
-| **Checks** | One set of rules and limits for reports, alerts and the online view, so they never disagree | `monitor/rules.mjs` (`LIMITS`), run in the cloud as well as in reports | Built for reports |
+| **Checks** | One set of rules and limits for reports, alerts and the online view, so they never disagree | `monitor/rules.mjs` (`LIMITS`), run by the monitor on site each hour (for alerts) and in reports | Built |
 | **Twin** | Lines up every signal by time and place; serves the 3D view and simulation | Postgres views (level 1), browser 3D with three.js and the makers' robot models (level 2), a step-by-step line simulation (level 3) | Level 1 partly |
 | **Online view** | Sign-in, sites, robots, findings, reports, settings | The website plus Supabase Auth; each user sees only their own sites | Building now |
-| **Notifications** | Act now alerts and quiet-site alerts | A database function sending through Resend | Building now |
+| **Notifications** | Act now alerts and quiet-site alerts | A database trigger and a 15-minute job sending through Resend (`supabase/alerts.sql`) | Built, to switch on |
 
 ### Data model (the tables every feature shares)
 

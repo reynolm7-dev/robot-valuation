@@ -10,11 +10,13 @@ database with built-in sign-in. The free plan covers Assay's early stage: 50,000
 | `profiles` | One per account: name, company, country, role (factory or integrator), and whether it's Assay staff | The user, and staff |
 | `monitor_sites` | One per factory site, with a hashed upload token (`monitor.sql`) | Staff |
 | `monitor_uploads` | Hourly summaries and stop recordings sent by each site's monitor (`monitor.sql`) | Staff |
+| `monitor_alerts` | Every alert email sent, which keeps it to one a day per robot and check (`alerts.sql`) | Staff |
 
 | File | What it does |
 |---|---|
 | `schema.sql` | Profiles, the staff check and account deletion. Run first |
 | `monitor.sql` | The monitoring tables and the upload function. Run after `schema.sql` |
+| `alerts.sql` | Act now and quiet-site emails (STA-64). Run after `monitor.sql`. Setup and checks are at the top of the file |
 | `drop-marketplace.sql` | One-off: removes the old used-robot marketplace tables (dropped 7 Dec 2026) from a project set up before then. Run `schema.sql` again after it |
 
 ## Security
@@ -38,15 +40,28 @@ database with built-in sign-in. The free plan covers Assay's early stage: 50,000
 4. Create your own account (Authentication → Users → Add user), then in **Table Editor → profiles** tick `is_staff`.
 5. Add a site and connect its monitor: see `monitor/README.md`.
 
-## Email alerts
+## Email alerts (`alerts.sql`)
 
-Robot alerts (STA-64) will send through Resend, with the API key and your address stored in Supabase **Vault**, never
-in this repository. Store them once, in the SQL editor:
+- **Act now:** when a site's hourly summary arrives with an Act now finding on a joint's current, a joint's
+  temperature or safety stops, the site's `contact_email` gets an email and you get a copy. At most one a day per robot
+  and check. The monitor works the findings out on site with `monitor/rules.mjs`, the same rules as the weekly report.
+- **Quiet site:** when an active site has sent nothing for 2 hours, you get one email (the factory doesn't).
 
-```sql
-select vault.create_secret('re_...your Resend API key...', 'resend_api_key');
-select vault.create_secret('you@example.com', 'alert_email');
-```
+Switch it on:
+
+1. Store the Resend key and your address in **Vault** (SQL editor), never in this repository:
+   ```sql
+   select vault.create_secret('re_...your Resend API key...', 'resend_api_key');
+   select vault.create_secret('you@example.com', 'alert_email');
+   ```
+2. **Integrations → Cron**: enable it (it's the `pg_cron` extension). Then run `alerts.sql`.
+3. `select public.monitor_test_alert();` then, a few seconds later,
+   `select id, status_code, content, error_msg from net._http_response order by id desc limit 5;`
+   A 200 means Resend accepted it. If no email arrives, the content column says why.
+4. **Before emailing a factory:** verify a domain in Resend, then
+   `select vault.create_secret('Assay alerts <alerts@your-domain>', 'alert_from');`. Until then Resend only delivers
+   to your own address. Set each site's contact:
+   `update public.monitor_sites set contact_email = 'maintenance@factory.ie' where name = 'cell-3';`
 
 ## Before the first paying factory
 

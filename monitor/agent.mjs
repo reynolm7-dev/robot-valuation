@@ -2,11 +2,14 @@
 // sends the robot anything. Every hour it writes a summary, and around every stop it keeps a 2-minute window, both into
 // an outbox that's uploaded to Assay (connected mode) or sent by the factory each week (offline mode). The raw data
 // stays on the PC, compressed, up to a disk cap.
+// Each hourly summary also carries its findings against the robot's baseline (its first few days, kept in
+// baseline.json), so Assay can email the factory the hour something turns to Act now (STA-64). Delete baseline.json
+// to start a new baseline, for example after the robot's program or tooling changes for good.
 //
 // Usage: node monitor/agent.mjs --config C:\assay\agent.json
 // Config (JSON): { "host": "192.168.0.10", "site": "short-name", "dir": "C:\\assay\\data",
 //   "ingestUrl": "https://<project>.supabase.co", "anonKey": "<public anon key>", "siteToken": "<from monitor_new_site>",
-//   "hz": 10, "chunkMinutes": 60, "rawCapMb": 2000, "eventSeconds": 60 }
+//   "hz": 10, "chunkMinutes": 60, "rawCapMb": 2000, "eventSeconds": 60, "baselineDays": 3 }
 // Leave out ingestUrl for offline mode.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +18,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { RtdeClient } from './rtde.mjs';
 import { identify } from './dashboard.mjs';
-import { summarise, toWire, SAFETY_MODE } from './rules.mjs';
+import { summarise, toWire, fromWire, mergeSummaries, findings, SAFETY_MODE } from './rules.mjs';
 import { Outbox, supabasePoster } from './outbox.mjs';
 
 export const VERSION = '0.1.0';
@@ -23,16 +26,19 @@ const PLAYING = 2, NORMAL = 1, REDUCED = 2;
 const round = (v, k = 1e4) => Array.isArray(v) ? v.map(x => round(x, k)) : typeof v === 'number' ? Math.round(v * k) / k : v;
 const stamp = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');   // 20261207T100000Z
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const MIN_CYCLES = 10;   // fewer cycles than this in an hour is too few to compare cycle time and currents
 const EVENT_FIELDS = ['timestamp', 'robot_mode', 'safety_mode', 'runtime_state', 'speed_scaling', 'actual_qd', 'actual_current', 'joint_temperatures'];
 
 export class Agent {
   constructor(cfg, { log = console.log, post } = {}) {
-    this.cfg = { hz: 10, chunkMinutes: 60, rawCapMb: 2000, eventSeconds: 60, ...cfg };
+    this.cfg = { hz: 10, chunkMinutes: 60, rawCapMb: 2000, eventSeconds: 60, baselineDays: 3, ...cfg };
     this.log = log;
     this.outbox = new Outbox(this.cfg.dir);
     this.post = post ?? (this.cfg.ingestUrl ? supabasePoster(this.cfg) : null);
     this.rawDir = path.join(this.cfg.dir, 'raw');
     fs.mkdirSync(this.rawDir, { recursive: true });
+    this.baselineFile = path.join(this.cfg.dir, 'baseline.json');
+    try { this.baseline = JSON.parse(fs.readFileSync(this.baselineFile, 'utf8')); } catch { this.baseline = { hours: [] }; }
     Object.assign(this, { buffer: [], ring: [], events: [], last: null, prev: null, state: {}, robot: {},
       reconnects: 0, offlineSince: Date.now(), offlineMs: 0, retryAt: 0, retryMs: 60_000, raw: null, chunkStart: null });
   }
@@ -94,8 +100,31 @@ export class Agent {
       this.state = { ref: s.ref, carry: s.carry };
       this.prev = samples.at(-1);
       body.summary = toWire(s);
+      this.#addToBaseline(body.summary, startMs);
+      const b = this.baseline;
+      body.baseline = b.ready ? { from: b.from, to: b.to } : 'building';
+      body.findings = findings(b.ready && s.cycles.length >= MIN_CYCLES ? b : null, s).filter(f => f.level !== 'ok');
     }
     return this.outbox.put(`summary-${stamp(startMs)}.json`, body);
+  }
+
+  // The baseline is every hour with data in the first baselineDays after the first one, as in the weekly report.
+  // Once that period has passed it's reduced to the medians the checks compare against.
+  #addToBaseline(wire, startMs) {
+    const b = this.baseline;
+    if (b.ready) return;
+    b.firstMs ??= startMs;
+    const endMs = b.firstMs + this.cfg.baselineDays * 86_400_000;
+    if (startMs < endMs) b.hours.push(wire);
+    else {
+      const m = mergeSummaries(b.hours.map(fromWire));
+      this.baseline = { ready: true, from: new Date(b.firstMs).toISOString(), to: new Date(endMs).toISOString(),
+        cycles: m?.cycles.length ?? 0, cycleSeconds: m?.cycleSeconds ?? null, meanCurrent: m?.meanCurrent ?? null };
+      this.log(`baseline set from ${this.baseline.cycles} cycles`);
+    }
+    const tmp = `${this.baselineFile}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(this.baseline));
+    fs.renameSync(tmp, this.baselineFile);
   }
 
   #writeRaw(s) {

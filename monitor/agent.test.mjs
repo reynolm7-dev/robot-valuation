@@ -101,3 +101,27 @@ test('raw data is capped: the oldest files go first', async () => {
   assert.ok(left.length < 4 && left.length >= 1);
   assert.equal(left.at(-1), fs.readdirSync(path.join(dir, 'raw')).sort().at(-1));
 });
+
+test('each summary carries its findings against the baseline, which survives a restart', () => {
+  const dir = tmp(), cfg = { dir, site: 't', host: 'x', baselineDays: 200 / 86400 };   // a 200-second baseline
+  const t0 = 1_800_000_000, hour = (a, k, amps = 1) => {
+    const all = [...robot({ cycles: 30, t0: t0 + 150 * k, amps })];
+    all.forEach(s => a.ingest(s));
+    const name = a.closeChunk(all.at(-1).timestamp * 1000 + 50);
+    return JSON.parse(fs.readFileSync(path.join(dir, 'outbox', name)));
+  };
+  const a = new Agent(cfg, { log: () => {} });
+  const first = hour(a, 0);
+  assert.equal(first.baseline, 'building');
+  assert.deepEqual(first.findings, []);
+  hour(a, 1);
+  const same = hour(a, 2);                    // starts after the 200 s: baseline is set, nothing has changed
+  assert.ok(same.baseline.from && same.baseline.to);
+  assert.deepEqual(same.findings, []);
+  const b = new Agent(cfg, { log: () => {} });  // restarted: same baseline from disk
+  b.chunkStart = null;
+  const heavier = hour(b, 3, 1.5);             // 50% more current on every joint while moving
+  const acts = heavier.findings.filter(f => f.level === 'act').map(f => f.check);
+  assert.ok(acts.includes('Shoulder joint current'), JSON.stringify(heavier.findings));
+  assert.ok(heavier.findings.every(f => f.level !== 'ok'));
+});

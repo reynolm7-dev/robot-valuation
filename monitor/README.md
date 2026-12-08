@@ -53,9 +53,19 @@ time producing), and around every stop it keeps a 2-minute window of data. Both 
   are deleted once the folder passes `rawCapMb` (default 2 GB, a few weeks).
 - It reconnects by itself when the robot restarts or the cable is pulled, and reports how long it was cut off.
 
+### Alerts
+
+Each hourly summary carries its findings against the robot's baseline: its first 3 days (`baselineDays` in the
+config), kept in `baseline.json` in the data folder. Until the baseline is set, only temperatures and safety stops
+are checked. Cycle time and currents are compared only in hours with at least 10 cycles. When a summary arrives with
+an Act now finding on a joint's current, a joint's temperature or safety stops, Supabase emails the factory and Assay
+(`supabase/alerts.sql`). After the robot's program or tooling changes for good, delete `baseline.json` and restart the
+monitor to start a new baseline.
+
 ### Setting up a site (Assay's side)
 
-1. Run `supabase/monitor.sql` in the Supabase SQL editor (once, after `schema.sql`).
+1. Run `supabase/monitor.sql` and then `supabase/alerts.sql` in the Supabase SQL editor (once, after `schema.sql`).
+   For alerts, set the site's contact: `update public.monitor_sites set contact_email = '...' where name = 'cell-3';`
 2. In the SQL editor: `select public.monitor_new_site('cell-3');` It returns the site's token once. Put it in the
    config below and don't store it anywhere else. To cut a site off: `update public.monitor_sites set active = false
    where name = 'cell-3';`
