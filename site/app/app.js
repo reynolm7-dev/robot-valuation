@@ -266,7 +266,7 @@ function reportsPage() {
   page(`<h1>Reports</h1>
 <p class="lead">One report a robot a week: findings against its normal, production by shift, wear, energy and stops. ${state.data.demo ? 'In the demo they are made in your browser from the simulated data.' : 'Share one with your integrator through a private link that expires.'}</p>
 ${list.length ? `<div class="tablewrap"><table><tr><th>Week to</th><th>Report</th></tr>${list.map(r => `<tr><td class="num">${esc(r.week_ending)}</td><td><a href="#/report/${encodeURIComponent(r.id)}">${esc(r.title)}</a></td></tr>`).join('')}</table></div>`
-    : '<div class="empty"><p>The first weekly report arrives after the robot\'s first full week. Until then, each robot\'s page shows this week as it happens.</p></div>'}`, 'reports');
+    : '<div class="empty"><p>The first weekly report arrives after the robot\'s first full week. Until then, each robot\'s page shows this week as it happens.</p><p><a class="btn" href="#/robots">See this week</a></p></div>'}`, 'reports');
 }
 
 let reportId = null;
