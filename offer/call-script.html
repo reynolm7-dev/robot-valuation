@@ -11,7 +11,7 @@
   :root { --ground:#f4f4f2; --ink:#0d0e0f; --muted:#55585c; --rule:#c9cbc8; --strong:#0d0e0f; --signal:#f9a800 }
   * { box-sizing: border-box }
   html, body { margin: 0; background: var(--ground); color: var(--ink); font: 400 8.7pt/1.3 Barlow, sans-serif }
-  .page { width: 210mm; height: 297mm; padding: 11mm 15mm 9mm; display: flex; flex-direction: column; gap: 2.6mm }
+  .page { width: 210mm; height: 297mm; padding: 11mm 15mm 9mm; display: flex; flex-direction: column; gap: 2.2mm }
   header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--strong); padding-bottom: 3mm }
   header img { height: 9mm }
   header p { margin: 0; font: 500 8.5pt/1.3 "IBM Plex Mono", monospace; text-align: right; color: var(--muted) }
@@ -39,12 +39,12 @@
 
   <div>
     <h1>15 minutes: listen first</h1>
-    <p class="lede">You're there to learn, not to sell. Come away with three things: what their customers' robots break down on and what a stop costs, a factory willing to try free monitoring on one robot, and any used robots coming up for sale. Talk for less than a third of the call.</p>
+    <p class="lede">You're there to learn, not to sell. Come away with three things: what their customers' robots break down on and what a stop costs, a factory willing to try the Watch plan free on one robot, and whether a guarantee on running time would matter to them. Talk for less than a third of the call.</p>
   </div>
 
   <section>
     <h2>Open <span>0 to 1 min</span></h2>
-    <p class="say">"Thanks for making the time. As I said in the email, I'm a student at Trinity building Assay, software that watches robots already working in factories and warns before they fail. It's early, so this call is mostly me learning what goes wrong with robots on the floor. Is 15 minutes still all right?"</p>
+    <p class="say">"Thanks for making the time. As I said in the email, I'm a student at Trinity building Assay, a service behind the robots in factories. It starts by watching robots already working and warning before they fail. It's early, so this call is mostly me learning what goes wrong with robots on the floor. Is 15 minutes still all right?"</p>
   </section>
 
   <section>
@@ -59,8 +59,8 @@
   </section>
 
   <section>
-    <h2>The trial <span>6 to 11 min</span></h2>
-    <p class="say" style="margin-bottom:1.5mm">"Here's what we'd do: run our monitor on a PC on the robot's network, theirs or one we lend, and read the data the robot already reports. Nothing is installed on the robot, its program isn't touched, and we never send it a command. Each week they get a health report: cycle time, current in each joint, temperatures, stops and time producing, against the robot's own baseline."</p>
+    <h2>The trial: the Watch plan <span>6 to 11 min</span></h2>
+    <p class="say" style="margin-bottom:1.5mm">"The first plan is called Watch. Here's what we'd do: run our monitor on a PC on the robot's network, theirs or one we lend, and read the data the robot already reports. Nothing is installed on the robot, its program isn't touched, and we never send it a command. Each week they get a health report: cycle time, current in each joint, temperatures, stops and time producing, against the robot's own baseline."</p>
     <ul>
       <li>Would that be useful to your customers? Which one, and why?</li>
       <li>What would their IT or safety people need to agree to it? <small>Listen for: network rules, a separate network, data leaving site.</small></li>
@@ -71,10 +71,11 @@
 
   <section class="cols">
     <div>
-      <h2>Used robots <span>11 to 13 min</span></h2>
+      <h2>Where it goes <span>11 to 13 min</span></h2>
+      <p class="say" style="margin-bottom:1.5mm">"Later we want to stand behind the robots we watch: if one stops without a warning from us, the factory is paid for the lost time."</p>
       <ul>
-        <li>"One more thing: we also list used robots in Ireland. Any coming up for sale in the next three months?"</li>
-        <li>For each: make, model, year, hours if known, and where it is. Send them to the sell form on the site.</li>
+        <li>Would that matter more than the reports? What would they pay?</li>
+        <li>Integrators: would you want the reports for robots you service? <small>That's the Partners plan.</small></li>
       </ul>
     </div>
     <div class="box">
@@ -83,7 +84,7 @@
         <li>Get the robot's model and software version (on the teach pendant, under About).</li>
         <li>Get a name for network access and one for the production side.</li>
         <li><b>Dublin area:</b> set it up on site (up to about €50). <b>Elsewhere:</b> over a video call with someone beside the robot.</li>
-        <li>Never promise to prevent a failure. The report is a warning, not a guarantee, and Assay never controls the robot.</li>
+        <li>Never promise to prevent a failure. Watch is a warning, not a guarantee, and Assay never controls the robot. Guarantee and Partners are planned: ask about them, don't sell them.</li>
       </ul>
     </div>
   </section>
@@ -91,7 +92,7 @@
   <section>
     <h2>Close <span>13 to 15 min</span></h2>
     <ul>
-      <li>"Can I send you a one-page summary and a sample report?" Send them the same day.</li>
+      <li>"Can I send you the one-pager and a sample report?" Send them the same day.</li>
       <li>Agree one next step with a date: an introduction, a site visit, a setup call, or a check-in in a month.</li>
       <li>"Who else should I talk to about robots that stop?"</li>
       <li>If they're not interested: "What would have to change for this to be useful?" Then thank them and stop.</li>
