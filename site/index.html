@@ -55,34 +55,64 @@
       <div class="register">
       <div class="regGroup" aria-labelledby="g-health"><h3 id="g-health">Robot health</h3>
         <ul>
-          <li><b>Joint current against baseline</b><span>Each joint compared with its own first days. More current points to the payload, the gripper or wear.</span><em class="st now">In the trial</em></li>
-          <li><b>Joint temperature</b><span>The hottest joint each week, flagged well before its limits.</span><em class="st now">In the trial</em></li>
-          <li><b>Stop recordings</b><span>Two minutes of data around every stop, so you can see what happened just before.</span><em class="st now">In the trial</em></li>
-          <li><b>Wear trend</b><span>How fast each joint's current is rising, and roughly when it reaches the limit.</span><em class="st next">Building now</em></li>
-          <li><b>Gripper and tool checks</b><span>Signal timing on the tool's inputs, to catch a slow gripper or a weak vacuum.</span><em class="st later">Planned</em></li>
+          <li><b>Health checks</b><span>Each joint's current and temperature against its own healthy baseline, plus cycle time and safety stops.</span><em class="st now">In the trial</em></li>
+          <li><b>Stop recordings</b><span>Two minutes of data around every stop, with its type and length, so you see what happened just before.</span><em class="st now">In the trial</em></li>
+          <li><b>Wear trend</b><span>How fast each joint is wearing, and roughly how many weeks until it needs attention.</span><em class="st next">Building now</em></li>
+          <li><b>Gripper and tool checks</b><span>Grip time and vacuum on every cycle, to catch a slow gripper before it drops parts.</span><em class="st later">Planned</em></li>
         </ul></div>
       <div class="regGroup" aria-labelledby="g-production"><h3 id="g-production">Production</h3>
         <ul>
-          <li><b>Cycle time</b><span>Found from the robot's own movements, with no change to its program.</span><em class="st now">In the trial</em></li>
-          <li><b>Stops and time producing</b><span>Protective and program stops, and the share of powered time the robot was working.</span><em class="st now">In the trial</em></li>
+          <li><b>Output and stops</b><span>Cycles, stops and time producing for each robot.</span><em class="st now">In the trial</em></li>
           <li><b>Shifts and days compared</b><span>Which shift or day loses the most time, and to what.</span><em class="st next">Building now</em></li>
-          <li><b>Availability and speed per line</b><span>Every robot on a line in one figure, week on week.</span><em class="st later">Planned</em></li>
+          <li><b>Bottleneck finder</b><span>The station holding up the whole line, and what fixing it is worth each week.</span><em class="st later">Planned</em></li>
         </ul></div>
-      <div class="regGroup" aria-labelledby="g-reports"><h3 id="g-reports">Reports and alerts</h3>
+      <div class="regGroup" aria-labelledby="g-parts"><h3 id="g-parts">Spares, energy and parts</h3>
+        <ul>
+          <li><b>Spare parts forecast</b><span>Which part to order, and when, so it arrives before the old one fails. You place the order.</span><em class="st later">Planned</em></li>
+          <li><b>Energy per robot and per part</b><span>What each robot and each part costs in electricity, and power used while idle.</span><em class="st later">Planned</em></li>
+          <li><b>Part traceability</b><span>For every part: which robots made it and how they were behaving. For factories that must prove it.</span><em class="st later">Planned</em></li>
+        </ul></div>
+      <div class="regGroup" aria-labelledby="g-see"><h3 id="g-see">Reports and views</h3>
         <ul>
           <li><b>Weekly health report</b><span>One page per robot: what changed, what to check, and what's fine.</span><em class="st now">In the trial</em></li>
           <li><b>Email when it needs action</b><span>Sent the hour a check turns to Act now, not at the end of the week.</span><em class="st next">Building now</em></li>
-          <li><b>Online view</b><span>Every robot you have, its history and its reports, behind a sign-in.</span><em class="st next">Building now</em></li>
-          <li><b>Share with your integrator</b><span>Send a robot's report and stop recordings to whoever services it.</span><em class="st later">Planned</em></li>
-          <li><b>A robot's service record</b><span>Its monitored history, for when you sell it, lease it or insure it.</span><em class="st later">Planned</em></li>
+          <li><b>Online view</b><span>Every robot you have, its findings and its reports, behind a sign-in.</span><em class="st next">Building now</em></li>
+          <li><b>3D view and replay</b><span>Your floor in 3D with each robot moving as it really does. Scrub back to any stop and watch it.</span><em class="st later">Planned</em></li>
+        </ul></div>
+      <div class="regGroup" aria-labelledby="g-plan"><h3 id="g-plan">Planning changes</h3>
+        <ul>
+          <li><b>Try before you buy</b><span>See a planned robot cell in your real line first: cycle time, extra output and payback.</span><em class="st later">Planned</em></li>
+          <li><b>What-if planner</b><span>Another shift, a faster speed, a new robot: the effect on output before you change anything.</span><em class="st later">Planned</em></li>
+        </ul></div>
+      <div class="regGroup" aria-labelledby="g-partners"><h3 id="g-partners">Partners</h3>
+        <ul>
+          <li><b>Share with your integrator</b><span>Send a robot's findings and stop recordings to whoever services it. You choose who.</span><em class="st later">Planned</em></li>
+          <li><b>A robot's service record</b><span>Its monitored history, signed and dated, for selling, leasing or insuring it.</span><em class="st later">Planned</em></li>
         </ul></div>
       <div class="regGroup" aria-labelledby="g-robots"><h3 id="g-robots">Robots and connection</h3>
         <ul>
           <li><b>Universal Robots, CB3 and e-Series</b><span>Read through the robot's standard interfaces. Nothing is installed on the robot.</span><em class="st now">In the trial</em></li>
           <li><b>Connected or offline</b><span>An encrypted, outgoing-only connection, or a weekly file if your IT prefers.</span><em class="st now">In the trial</em></li>
-          <li><b>FANUC, ABB and KUKA</b><span>Each brand needs its own reader. We build them in the order trial factories need them.</span><em class="st later">Planned</em></li>
+          <li><b>Line controllers (PLC)</b><span>Station states, parts and rejects, read over OPC UA with your integrator's help.</span><em class="st later">Planned</em></li>
+          <li><b>FANUC, ABB and KUKA</b><span>Each brand needs its own reader. We build them in the order factories need them.</span><em class="st later">Planned</em></li>
         </ul></div>
       </div>
+    </section>
+
+    <section class="lsec" id="reads" aria-labelledby="readsTitle">
+      <div class="sectionHead"><h2 id="readsTitle">What we read</h2></div>
+      <table class="rows">
+        <thead><tr><th scope="col">Source</th><th scope="col">What we read</th><th scope="col">Needed for</th></tr></thead>
+        <tbody>
+          <tr><td>The robot</td><td>Joint positions, speeds, currents and temperatures; power; robot and safety state; program state; model and serial number</td><td>Everything in the trial</td></tr>
+          <tr><td>The line controller</td><td>Each station's state, parts in and out, rejects and part numbers, over OPC UA</td><td>Bottleneck finder, part traceability</td></tr>
+          <tr><td>Inspection data</td><td>Pass or fail per part, and the reason, as an export</td><td>Linking robot behaviour to rejects</td></tr>
+          <tr><td>Energy meters</td><td>Power per cell or line, from meters you have or one we lend</td><td>Energy for whole cells</td></tr>
+          <tr><td>Your layout</td><td>A photo and a sketch with measurements on the first visit</td><td>3D view, try before you buy</td></tr>
+          <tr><td>Your numbers</td><td>Shift times, target cycle time, what an hour of stopped line costs, spare part lead times</td><td>Shifts, euro figures, spare parts</td></tr>
+        </tbody>
+      </table>
+      <p class="small" style="margin:var(--space-4) 0 0;color:var(--ink-muted)">Everything is read-only. We start with the robot alone and add a source only when a feature you want needs it, with your agreement.</p>
     </section>
 
     <section class="lsec" aria-labelledby="exampleTitle">
