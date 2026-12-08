@@ -8,17 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { fromWire, mergeSummaries, JOINTS } from './rules.mjs';
-import { renderReport, chart, risingJoint } from './report.mjs';
-import { siteSettings, productionByShift, renderProduction } from './shifts.mjs';
-import { wearTrend, sparesForecast, renderWear } from './wear.mjs';
-import { stopStory, renderStops } from './stops.mjs';
-import { energy, renderEnergy } from './energy.mjs';
+import { siteSettings } from './shifts.mjs';
+import { weeklyReport } from './analyse.mjs';
 
-const DAY = 86400;
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const day = t => new Date(t * 1000).toISOString().slice(0, 10);
-const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 
 export function loadSite(dir) {
   const read = prefix => fs.readdirSync(dir).filter(n => n.startsWith(prefix) && n.endsWith('.json')).sort()
@@ -28,42 +20,8 @@ export function loadSite(dir) {
     site: siteSettings(fs.existsSync(settings) ? JSON.parse(fs.readFileSync(settings, 'utf8')) : {}) };
 }
 
-export function buildWeekly(dir, { baselineDays = 3, weekEnding } = {}) {
-  const { hours, events, site } = loadSite(dir);
-  const withData = hours.filter(h => h.summary?.samples);
-  if (!withData.length) throw new Error(`no summaries with data in ${dir}`);
-  const t = h => Date.parse(h.periodFrom) / 1000;
-  const first = t(withData[0]);
-  const baseEnd = first + baselineDays * DAY;
-  const end = weekEnding ? Date.parse(weekEnding + 'T23:59:59Z') / 1000 : Date.parse(withData.at(-1).periodTo) / 1000;
-  const start = Math.max(end - 7 * DAY, baseEnd);
-  const base = mergeSummaries(withData.filter(h => t(h) < baseEnd).map(h => fromWire(h.summary)));
-  const weekHours = hours.filter(h => t(h) >= start && t(h) < end);
-  const now = mergeSummaries(weekHours.filter(h => h.summary?.samples).map(h => fromWire(h.summary)));
-  if (!now) throw new Error(`no data after the ${baselineDays}-day baseline, in the week to ${day(end)}`);
-  const offline = weekHours.reduce((m, h) => m + (h.agent?.offlineMinutes ?? 0), 0);
-  const robot = withData.at(-1).robot;
-  const weekEvents = events.filter(e => e.at >= start && e.at < end);
-
-  // One point an hour: that hour's median, over everything recorded up to the end of this week.
-  const shown = withData.filter(h => t(h) < end).map(h => ({ at: t(h), s: fromWire(h.summary) })).filter(p => p.s.cycles.length);
-  const j = risingJoint(base, now);
-  const span = `${Math.round((end - first) / DAY)} days, one point an hour`;
-  const charts = [
-    chart('Cycle time, seconds (median each hour)', 's', shown.map(p => ({ x: p.at, y: p.s.cycleSeconds })), baseEnd, { fromZero: true, span }),
-    chart(`${JOINTS[j]} joint, mean current while moving, amps (median each hour)`, 'A',
-      shown.map(p => ({ x: p.at, y: median(p.s.cycles.map(c => c.meanCurrent[j])) })), baseEnd, { span }),
-  ];
-  const trend = wearTrend(hours, base, end);
-  const extra = `${renderProduction(productionByShift(hours, start, end, site), site)}
-${renderWear(trend, sparesForecast(trend, site.raw.spares))}
-${renderEnergy(energy(now, { priceEurPerKwh: site.raw.priceEurPerKwh, partsPerCycle: site.partsPerCycle }), site.raw.priceEurPerKwh)}
-${renderStops(weekEvents.map(stopStory), site.timezone)}`;
-  return renderReport({
-    robot, base, now, charts, extra, nowLabel: 'This week', title: 'Weekly robot health report',
-    recorded: `Week to ${day(end)}: ${now.minutes >= 600 ? `${Math.round(now.minutes / 60)} hours` : now.minutes >= 60 ? `${(now.minutes / 60).toFixed(1)} hours` : `${Math.round(now.minutes)} minutes`} of data. Baseline: ${day(first)} to ${day(baseEnd - 1)}.` +
-      (offline >= 1 ? ` The monitor couldn't reach the robot for ${Math.round(offline)} minutes this week.` : ''),
-  });
+export function buildWeekly(dir, opts = {}) {
+  return weeklyReport(loadSite(dir), opts);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -128,7 +128,7 @@ export function tryBeforeYouBuy(stations, plan, { replace = null, after = null, 
 //   "whatIf": [{ "station": "Machine", "parallel": 2 }, { "hoursPerWeek": 120 }],
 //   "plan": { "model": "UR10e", "payloadKg": 8, "replace": "Load", "points": [{ "name": "pick", "x": 600, "y": 200, "z": 0 }, ...] } }
 // Prints the bottleneck, each what-if and the planned cell as JSON.
-if (process.argv[1]?.endsWith('line.mjs')) {
+if (globalThis.process?.argv?.[1]?.endsWith('line.mjs')) {
   const fs = await import('node:fs'), path = await import('node:path');
   const cfg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
   const stations = cfg.stations.map(s => stationProfile(s.name, fs.readdirSync(s.dir).filter(n => n.startsWith('summary-') && n.endsWith('.json'))

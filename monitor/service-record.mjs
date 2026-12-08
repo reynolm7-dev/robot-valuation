@@ -2,12 +2,8 @@
 // findings, stops and repairs, with a fingerprint so a buyer, lessor or insurer can check it wasn't edited.
 // Repairs come from repairs.json in the site folder: [{ "date": "2027-02-03", "what": "...", "by": "integrator name" }].
 // Usage: node monitor/service-record.mjs monitor/runs/cell-3 [--out record.html]
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import { parseArgs } from 'node:util';
-import { pathToFileURL } from 'node:url';
 import { fromWire } from './rules.mjs';
+import { sha256 } from './sha256.mjs';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -29,7 +25,7 @@ export function serviceRecord(hours, events = [], repairs = []) {
   const robot = hs.at(-1).robot ?? {};
   const body = { robot, from: hs[0].periodFrom, to: hs.at(-1).periodTo, months: rows,
     stops: events.length, repairs: [...repairs].sort((a, b) => String(a.date).localeCompare(String(b.date))) };
-  const fingerprint = crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex');
+  const fingerprint = sha256(JSON.stringify(body));
   return { ...body, fingerprint };
 }
 
@@ -51,7 +47,8 @@ ${r.repairs.length ? `<div class="wrap"><table><tr><th>Date</th><th>What</th><th
 </main></body></html>`;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (globalThis.process?.argv?.[1]?.endsWith('service-record.mjs')) {
+  const fs = await import('node:fs'), path = await import('node:path'), { parseArgs } = await import('node:util');
   const { values: a, positionals: [dir] } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' } } });
   const read = p => fs.readdirSync(dir).filter(n => n.startsWith(p) && n.endsWith('.json')).map(n => JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')));
   const rp = path.join(dir, 'repairs.json');

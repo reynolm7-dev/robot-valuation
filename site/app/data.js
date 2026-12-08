@@ -1,0 +1,81 @@
+// Where the app's data comes from: the signed-in user's sites in Supabase, or the simulated demo factory.
+// Both give the same shape, so every page works the same way on either:
+//   { id, name, demo, settings (raw site.json), hours, events, reports: [{ id, title, week_ending }], alerts, repairs }
+import { rest, rpc } from './api.js';
+import { demoSite } from './engine/demo-site.js';
+import { weeklyReport, byRobot } from './engine/analyse.js';
+import { siteSettings } from './engine/shifts.js';
+
+const DAY = 86400e3;
+
+// ---- Demo ------------------------------------------------------------------------------------------------------
+let demo = null;
+export function demoData() {
+  if (demo) return demo;
+  const d = demoSite();
+  const reports = [];
+  const site = siteSettings(d.settings);
+  // The last three full weeks (Monday to Sunday, UTC), one report per robot.
+  const sunday = new Date(); sunday.setUTCHours(0, 0, 0, 0); sunday.setUTCDate(sunday.getUTCDate() - ((sunday.getUTCDay() + 7) % 7 || 7));
+  const robots = byRobot(d.hours, d.events);
+  for (let w = 0; w < 3; w++) {
+    const end = new Date(sunday.getTime() - w * 7 * DAY).toISOString().slice(0, 10);
+    for (const r of robots) {
+      const name = d.settings.robots?.[r.serial]?.name || r.serial;
+      reports.push({ id: `${end}|${r.serial}`, title: `${name}, weekly health report`, week_ending: end,
+        html: () => weeklyReport({ hours: r.hours, events: r.events, site }, { weekEnding: end }) });
+    }
+  }
+  // Alerts go out for the same checks as on a real site: joint current, joint temperature, safety stops.
+  const alerts = d.hours.flatMap(h => (h.findings || []).filter(f => f.level === 'act' && /joint current|temperature|Safety stops/.test(f.check)).map(f => ({ at: h.periodFrom, robot: h.robot.serial, check: f.check })));
+  demo = { id: 'demo', name: d.name, demo: true, settings: structuredClone(d.settings), hours: d.hours, events: d.events, reports,
+    alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: d.partsCsv, qualityCsv: d.qualityCsv };
+  return demo;
+}
+function dedupeAlerts(list, settings) {
+  const seen = new Set(), out = [];
+  for (const a of list) { const k = `${a.robot}|${a.check}|${a.at.slice(0, 10)}`; if (seen.has(k)) continue; seen.add(k);
+    out.push({ subject: `Act now: ${settings.robots?.[a.robot]?.name || a.robot}, ${a.check.toLowerCase()}`, sent_at: a.at }); }
+  return out.reverse().slice(0, 10);
+}
+
+// ---- Supabase ----------------------------------------------------------------------------------------------------
+export const listSites = () => rest('monitor_sites?select=id,name,active,settings&order=name');
+
+async function all(path, page = 1000) {
+  const out = [];
+  for (let offset = 0; ; offset += page) {
+    const rows = await rest(`${path}&limit=${page}&offset=${offset}`);
+    out.push(...rows);
+    if (rows.length < page || out.length >= 20000) return out;
+  }
+}
+
+export async function loadSite(site, { days = 42 } = {}) {
+  const since = new Date(Date.now() - days * DAY).toISOString();
+  const recent = new Date(Date.now() - 14 * DAY).toISOString();
+  const [hours, events, reports, alerts] = await Promise.all([
+    all(`monitor_uploads?site_id=eq.${site.id}&kind=eq.summary&received_at=gte.${since}&select=body&order=id`),
+    rest(`monitor_uploads?site_id=eq.${site.id}&kind=eq.event&received_at=gte.${recent}&select=id,body&order=id.desc&limit=40`),
+    rest(`monitor_reports?site_id=eq.${site.id}&select=id,title,week_ending&order=week_ending.desc&limit=30`),
+    rest(`monitor_alerts?site_id=eq.${site.id}&select=subject,sent_at&order=sent_at.desc&limit=10`),
+  ]);
+  return { id: site.id, name: site.name, demo: false, active: site.active, settings: site.settings || {},
+    hours: hours.map(r => r.body).filter(b => b?.periodFrom), events: events.map(r => ({ ...r.body, id: r.id })).filter(e => e?.at),
+    reports, alerts, repairs: site.settings?.repairs || {} };
+}
+
+export async function reportHtml(data, id) {
+  if (data.demo) return data.reports.find(r => r.id === id).html();
+  const [r] = await rest(`monitor_reports?id=eq.${+id}&select=html`);
+  if (!r) throw new Error('That report is no longer available.');
+  return r.html;
+}
+
+export async function saveSettings(data, raw) {
+  siteSettings(raw);                       // throws a clear message on bad shifts or time zone
+  if (!data.demo) await rpc('monitor_save_settings', { p_site: data.id, p_settings: raw });
+  data.settings = raw;
+}
+
+export const createSite = name => rpc('monitor_create_my_site', { p_name: name });

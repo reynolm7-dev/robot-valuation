@@ -17,3 +17,9 @@
   `monitor.sql`, plus a small HTTP stand-in that runs `monitor_ingest` as the anon role. `supabase/tests/run.sh` runs
   the SQL tests (as `su postgres`).
 - Raw gzip files are written asynchronously: tests must wait a moment before counting them.
+
+## One engine, two places (8 Dec)
+- The app in `site/app/` imports the monitor's analysis modules, copied by `tools/build-site.mjs` to `dist/app/engine/*.js`. Keep those modules free of load-time Node imports; put `node:` imports inside the CLI block as `await import(...)`. The build fails otherwise.
+- `monitor/analyse.mjs` is the single place a robot's week is worked out; `weekly.mjs` only reads files and calls it. Change analysis there, not in the app.
+- The demo factory (`monitor/demo-site.mjs`) is time-relative and seeded. `demo-site.test.mjs` pins each robot's story (wear on Cell 2, grip on Cell 1, repeated elbow stops on Cell 3); retune the generator if a rule change breaks it.
+- Site checks run the demo app on every tab (`tools/checks/sweep.cjs` section 3). Pages that compute after a paint must give way if the hash changed (`settle()` in `app.js`), or a fast click leaves a null element.

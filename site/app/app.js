@@ -1,109 +1,463 @@
-// The online view (F12) and share links (F16). Everything shown comes from Supabase, limited by its security rules
-// to the sites the signed-in user is a member of.
-import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rest, rpc, esc, when } from './api.js';
+// The online view: every feature, for the signed-in user's sites or for the demo factory. Pages are hash routes:
+//   #/robots  #/robot/<serial>  #/line  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
+// The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
+import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
+import { demoData, listSites, loadSite, reportHtml, saveSettings, createSite } from './data.js';
+import { analyseRobot, byRobot } from './engine/analyse.js';
+import { siteSettings } from './engine/shifts.js';
+import { chart } from './engine/render.js';
+import { renderProduction } from './engine/shifts.js';
+import { renderWear } from './engine/wear.js';
+import { renderEnergy } from './engine/energy.js';
+import { repeatedCauses } from './engine/stops.js';
+import { JOINTS } from './engine/rules.js';
+import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy, UR_MODELS } from './engine/line.js';
+import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
+import { serviceRecord, renderServiceRecord } from './engine/service-record.js';
 
 const $ = id => document.getElementById(id);
 const here = location.origin + location.pathname;
-const views = ['signInView', 'setPasswordView', 'homeView', 'reportView'];
-const show = v => { views.forEach(x => { $(x).hidden = x !== v; }); };
+const isDemo = new URLSearchParams(location.search).has('demo');
+const LEVEL = { act: 'Act now', watch: 'Watch', ok: 'OK' };
+const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
+const eur = v => v == null ? '' : `${v < 0 ? '−' : ''}€${Math.abs(Math.round(v)).toLocaleString('en-IE')}`;
+const weeks = w => w < 1 ? 'under a week' : `about ${Math.round(w)} week${Math.round(w) === 1 ? '' : 's'}`;
+const worst = f => f?.some(x => x.level === 'act') ? 'act' : f?.some(x => x.level === 'watch') ? 'watch' : 'ok';
+
+const state = { sites: [], data: null, site: null, robots: [], analyses: new Map() };
+
 function say(text, bad = false) { const m = $('msg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('bad', bad); }
-const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { say(e.message, true); } finally { btn.disabled = false; } };
+const busy = async (btn, fn) => { if (btn) btn.disabled = true; try { await fn(); } catch (e) { say(e.message, true); } finally { if (btn) btn.disabled = false; } };
+const show = v => ['signInView', 'setPasswordView', 'appView'].forEach(x => { $(x).hidden = x !== v; });
+const page = (html, tab) => {
+  $('page').innerHTML = html;
+  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === tab));
+  scrollTo(0, 0);
+};
+const yieldPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+// Pages that work something out first give way if the user has moved on in the meantime.
+const settle = async () => { const h = location.hash; await yieldPaint(); if (location.hash !== h) throw new Moved(); };
+class Moved extends Error {}
 
-const LEVEL = { act: 'Act now', watch: 'Watch' };
-
-async function home() {
-  const s = session();
-  if (!s) { show('signInView'); $('signOut').hidden = true; $('who').textContent = ''; return; }
-  $('who').textContent = s.email || ''; $('signOut').hidden = false;
-  show('homeView');
-  const sites = await rest('monitor_sites?select=id,name,active&order=name');
-  if (!sites.length) {
-    $('sites').innerHTML = '<p>No robots are linked to your account yet. Once your trial starts, Assay links your factory\'s robots to this account and they appear here.</p>';
-    return;
-  }
-  const parts = await Promise.all(sites.map(async site => {
-    const [hours, reports, stops, alerts] = await Promise.all([
-      rest(`monitor_uploads?site_id=eq.${site.id}&kind=eq.summary&select=received_at,robot:body->robot,findings:body->findings,periodFrom:body->>periodFrom,producing:body->summary->>productiveShare,powered:body->summary->>poweredMinutes,cycles:body->summary->cycles&order=id.desc&limit=24`),
-      rest(`monitor_reports?site_id=eq.${site.id}&select=id,title,week_ending&order=week_ending.desc&limit=12`),
-      rest(`monitor_uploads?site_id=eq.${site.id}&kind=eq.event&select=id,at:body->at,kind:body->>kind,robot:body->robot&order=id.desc&limit=15`),
-      rest(`monitor_alerts?site_id=eq.${site.id}&select=subject,sent_at&order=sent_at.desc&limit=10`),
-    ]);
-    return siteHtml(site, hours, reports, stops, alerts);
-  }));
-  $('sites').innerHTML = parts.join('');
+// ---- The site's data and analysis ---------------------------------------------------------------------------------
+function useData(data) {
+  state.data = data;
+  try { state.site = siteSettings(data.settings); } catch (e) { state.site = siteSettings({}); say(`Your site settings have a problem, so defaults are used: ${e.message}`, true); }
+  state.robots = byRobot(data.hours, data.events);
+  const order = data.settings.line || [];
+  state.robots.sort((a, b) => ((order.indexOf(a.serial) + 1) || 99) - ((order.indexOf(b.serial) + 1) || 99) || a.serial.localeCompare(b.serial));
+  state.analyses.clear();
+}
+const nameOf = r => state.data.settings.robots?.[r.serial]?.name || [r.robot?.model, r.serial].filter(Boolean).join(' ');
+function analysis(r) {
+  if (!state.analyses.has(r.serial)) state.analyses.set(r.serial, analyseRobot({ hours: r.hours, events: r.events, site: state.site }));
+  return state.analyses.get(r.serial);
 }
 
-function siteHtml(site, hours, reports, stops, alerts) {
-  const robots = new Map();
-  for (const h of hours) { const key = h.robot?.serial || 'robot'; if (!robots.has(key)) robots.set(key, []); robots.get(key).push(h); }
-  const cards = [...robots.values()].map(hs => {
-    const last = hs[0], r = last.robot || {};
-    const flags = (last.findings || []).filter(f => f.level !== 'ok');
-    const producing = hs.reduce((t, h) => t + (+h.producing || 0) * (+h.powered || 0), 0) / 60;
-    const cycles = hs.reduce((t, h) => t + (h.cycles?.length || 0), 0);
-    const quiet = Date.now() - Date.parse(last.received_at) > 2 * 3600e3;
-    return `<div class="card"><h3>${esc([r.model, r.serial].filter(Boolean).join(' ') || 'Robot')}</h3>
-<p class="muted">Last data ${esc(when(last.received_at))}${quiet ? ', <b>nothing since: check the monitor PC is on</b>' : ''}</p>
-${flags.length ? flags.map(f => `<p><span class="lvl ${f.level}">${LEVEL[f.level] || f.level}:</span> ${esc(f.check)}. <span class="muted">${esc(f.detail)}</span></p>`).join('') : '<p><span class="lvl">OK.</span> Nothing needs attention in the last hour.</p>'}
-<p class="muted">Last ${hs.length} hours: producing ${producing.toFixed(1)} hours, ${cycles} cycles.</p></div>`;
+// ---- Robots --------------------------------------------------------------------------------------------------------
+async function robotsPage() {
+  const d = state.data;
+  if (!state.robots.length) return page(`<h1>${esc(d.name)}</h1>
+<div class="empty"><p><b>No data from this site yet.</b> The first hourly summary arrives within an hour of the monitor starting on the factory PC.</p>
+<p><a class="btn" href="#/connect">Connect a robot</a> <a class="btn secondary" href="?demo=1#/robots">Open the demo factory</a></p></div>`, 'robots');
+  page(`<h1>${esc(d.name)}</h1><p class="muted">Working out this week for ${state.robots.length} robot${state.robots.length === 1 ? '' : 's'}…</p>`, 'robots');
+  await settle();
+  const cards = state.robots.map(r => {
+    const a = analysis(r);
+    const last = a?.latest;
+    const quiet = last && Date.now() - Date.parse(last.periodTo || last.periodFrom) > 2 * 3600e3 && !d.demo;
+    if (!a?.now) return `<a class="card robot" href="#/robot/${encodeURIComponent(r.serial)}"><h3>${esc(nameOf(r))}</h3>
+<p class="muted">${esc(r.robot?.model || '')} ${esc(r.serial)}</p><p>Learning its normal: findings start after 3 days of data.</p></a>`;
+    const lvl = worst(a.findings), flags = a.findings.filter(f => f.level !== 'ok');
+    const wearing = a.trend.joints.filter(j => j.weeksLeft != null).sort((x, y) => x.weeksLeft - y.weeksLeft)[0];
+    return `<a class="card robot lvl-${lvl}" href="#/robot/${encodeURIComponent(r.serial)}">
+<h3>${esc(nameOf(r))}</h3>
+<p class="muted">${esc(r.robot?.model || '')}, serial ${esc(r.serial)}</p>
+<p class="status"><span class="lvl ${lvl}">${LEVEL[lvl]}</span> ${flags.length ? esc(flags.slice(0, 2).map(f => f.check).join(', ')) : 'Nothing needs attention'}</p>
+<dl class="stats">
+  <div><dt>Producing this week</dt><dd>${pc(a.production.total.producingShare)}</dd></div>
+  <div><dt>Cycles this week</dt><dd>${a.now.cycles.length.toLocaleString('en-IE')}</dd></div>
+  <div><dt>Wear</dt><dd>${!a.trend.ready ? 'Learning' : wearing ? `${esc(wearing.name)}: ${weeks(wearing.weeksLeft)} left` : 'Steady'}</dd></div>
+  <div><dt>Stops this week</dt><dd>${a.stops.length}</dd></div>
+</dl>
+<p class="muted small">Last data ${esc(when(last.periodTo || last.periodFrom))}${quiet ? '. <b>Nothing since: check the monitor PC is on.</b>' : ''}</p></a>`;
   }).join('');
-  return `<h2>${esc(site.name)}${site.active ? '' : ' (paused)'}</h2>
-<div class="grid">${cards || '<p>No hourly data yet. It appears within an hour of the monitor starting.</p>'}</div>
-<h3 style="margin-top:24px">Weekly reports</h3>
-${reports.length ? `<div class="tablewrap"><table><tr><th>Week to</th><th>Report</th></tr>${reports.map(r => `<tr><td class="num">${esc(r.week_ending)}</td><td><button class="link" data-report="${r.id}">${esc(r.title)}</button></td></tr>`).join('')}</table></div>` : '<p class="muted">The first weekly report arrives after the first full week.</p>'}
-<h3 style="margin-top:24px">Recent stops</h3>
-${stops.length ? `<div class="tablewrap"><table><tr><th>When</th><th>What</th><th>Replay</th></tr>${stops.map(e => `<tr><td class="num">${esc(when(e.at * 1000))}</td><td>${esc(e.kind)}</td><td><a href="replay.html?stop=${e.id}">Watch the stop in 3D</a></td></tr>`).join('')}</table></div>` : '<p class="muted">No stops recorded.</p>'}
-<h3 style="margin-top:24px">Alerts sent</h3>
-${alerts.length ? `<div class="tablewrap"><table><tr><th>Sent</th><th>Alert</th></tr>${alerts.map(a => `<tr><td class="num">${esc(when(a.sent_at))}</td><td>${esc(a.subject)}</td></tr>`).join('')}</table></div>` : '<p class="muted">None yet.</p>'}`;
+  const stops = state.robots.flatMap(r => (analysis(r)?.stops || []).map(s => ({ ...s, r }))).sort((x, y) => y.at - x.at).slice(0, 8);
+  page(`<h1>${esc(d.name)}</h1>
+<p class="lead">This week against each robot's own normal (its first 3 days). Open a robot for its shifts, wear, energy, stops and service record.</p>
+<div class="grid">${cards}</div>
+<h2>Latest stops</h2>
+${stops.length ? `<div class="tablewrap"><table><tr><th>When</th><th>Robot</th><th>What</th><th>Just before it</th><th></th></tr>
+${stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(nameOf(s.r))}</td><td>${esc(s.kind)}</td><td>${esc(s.summary)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>` : '<p class="muted">No stops this week.</p>'}
+<h2>Alerts emailed</h2>
+${d.alerts.length ? `<div class="tablewrap"><table><tr><th>Sent</th><th>Alert</th></tr>${d.alerts.map(a => `<tr><td class="num">${esc(when(a.sent_at))}</td><td>${esc(a.subject)}</td></tr>`).join('')}</table></div>`
+    : '<p class="muted">None yet. An email goes out when a check reaches Act now.</p>'}`, 'robots');
+}
+const replayLink = s => s.id == null ? '' : `<a href="replay.html?${state.data.demo ? `demo=1&event=${encodeURIComponent(s.id)}` : `stop=${encodeURIComponent(s.id)}`}">Watch in 3D</a>`;
+
+// ---- One robot -----------------------------------------------------------------------------------------------------
+async function robotPage(serial) {
+  const r = state.robots.find(x => x.serial === serial);
+  if (!r) return page('<p>That robot isn\'t on this site. <a href="#/robots">All robots</a></p>', 'robots');
+  page(`<p><a href="#/robots">All robots</a></p><h1>${esc(nameOf(r))}</h1><p class="muted">Working it out…</p>`, 'robots');
+  await settle();
+  const a = analysis(r);
+  const head = `<p><a href="#/robots">All robots</a></p><h1>${esc(nameOf(r))}</h1>
+<p class="muted">${esc([r.robot?.model, r.serial && `serial ${r.serial}`, r.robot?.software].filter(Boolean).join(', '))}</p>`;
+  if (!a?.now) return page(`${head}<p>Still learning this robot's normal. Findings, shifts, wear and energy appear once it has 3 days of data.</p>`, 'robots');
+  const lvl = worst(a.findings), site = state.site, j = a.charts.joint;
+  const rep = repeatedCauses(a.stops);
+  const reports = state.data.reports.filter(x => !state.data.demo || x.id.endsWith('|' + r.serial));
+  page(`${head}
+<p class="verdict"><span class="lvl ${lvl}">${LEVEL[lvl]}.</span> ${lvl === 'ok' ? 'Nothing needs attention this week.' : 'Something changed against its normal. Details below.'}</p>
+<div class="jump" aria-label="On this page"><a href="#findings">Findings</a><a href="#trends">Trends</a><a href="#shifts">Shifts</a><a href="#wear">Wear</a><a href="#energy">Energy</a><a href="#stops">Stops</a><a href="#risk">Risk</a><a href="#record">Service record</a></div>
+<h2 id="findings">Findings this week</h2>
+<div class="tablewrap"><table><tr><th>Check</th><th>Status</th><th>Detail</th></tr>
+${a.findings.map(f => `<tr><td>${esc(f.check)}</td><td class="lvl ${f.level}">${LEVEL[f.level]}</td><td>${esc(f.detail)}</td></tr>`).join('')}</table></div>
+<h2 id="trends">Trends</h2>
+<div class="charts">${chart('Cycle time, seconds (median each day)', 's', a.charts.cycle, a.baseEnd, { fromZero: true, span: 'One point a day' })}
+${chart(`${JOINTS[j]} joint, mean current while moving, amps (median each day)`, 'A', a.charts.current, a.baseEnd, { span: 'One point a day' })}</div>
+<div id="shifts">${renderProduction(a.production, site)}</div>
+<div id="wear">${renderWear(a.trend, a.spares)}</div>
+<div id="energy">${renderEnergy(a.power, site.raw.priceEurPerKwh) || '<h2>Energy</h2><p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>'}</div>
+<h2 id="stops">Stops this week</h2>
+${rep.map(x => `<p><b>Repeated:</b> ${x.n} ${esc(x.kind.toLowerCase())}s with the same sign before them. Worth finding the cause once.</p>`).join('')}
+${a.stops.length ? `<div class="tablewrap"><table><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th><th></th></tr>
+${a.stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(s.kind)}</td><td class="num">${s.seconds == null ? 'over a minute' : `${Math.round(s.seconds)} s`}</td><td>${esc(s.summary)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>` : '<p class="muted">None recorded this week.</p>'}
+<h2 id="risk">Chance of an unplanned stop</h2>
+<p><span class="lvl ${a.risk.band === 'high' ? 'act' : a.risk.band === 'medium' ? 'watch' : 'ok'}">${a.risk.band[0].toUpperCase() + a.risk.band.slice(1)}</span>, about ${Math.round(a.risk.p * 100)}% in the next 3 months${a.risk.drivers.length ? `, mostly from ${a.risk.drivers.map(d => ({ wear: 'joint wear', currentRise: 'rising current', stops: 'stops', heat: 'heat', age: 'age' })[d]).join(' and ')}` : ''}.</p>
+<p class="muted">A starting estimate from wear, current, stops, heat and age. It becomes a measured figure once Assay has a year of real outcomes across many robots.</p>
+<h2 id="record">Service record</h2>
+<p>One dated page with this robot's hours, cycles, findings, stops and repairs, and a fingerprint so a buyer, lessor or insurer can check it wasn't edited.</p>
+<p class="row"><button id="openRecord">Open the service record</button></p>
+<div id="recordOut"></div>
+${reports.length ? `<h2>Weekly reports</h2><ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">Week to ${esc(x.week_ending)}</a></li>`).join('')}</ul>` : ''}`, 'robots');
+  $('openRecord').onclick = () => {
+    const rec = serviceRecord(r.hours, r.events, state.data.repairs?.[r.serial] || []);
+    $('recordOut').innerHTML = `<p class="row"><button id="printRecord" class="secondary">Print or save as PDF</button></p><iframe id="recordFrame" class="report" title="Service record" sandbox="allow-same-origin allow-modals"></iframe>`;
+    $('recordFrame').srcdoc = renderServiceRecord(rec);
+    $('printRecord').onclick = () => $('recordFrame').contentWindow.print();
+  };
+}
+
+// ---- Line ----------------------------------------------------------------------------------------------------------
+function linePage() {
+  const s = state.data.settings;
+  if (state.robots.length < 2) return page(`<h1>Line</h1><p>The line view needs two or more robots on this site, in the order parts pass through them. <a href="?demo=1#/line">See it on the demo factory</a>.</p>`, 'line');
+  const stations = state.robots.map(r => stationProfile(nameOf(r), r.hours, { from: Date.now() / 1000 - 14 * 86400 }));
+  const opts = () => ({ hoursPerWeek: +$('lHours').value || 40, eurPerPart: $('lEur').value === '' ? null : +$('lEur').value });
+  page(`<h1>Line</h1>
+<p class="lead">The robots in the order parts pass through them, simulated from their real cycle times and stops over the last two weeks. Change the order in <a href="#/settings">Settings</a>.</p>
+<div class="row inputs"><label>Hours the line runs a week <input id="lHours" type="number" min="1" max="168" value="${s.hoursPerWeek || 40}"></label>
+<label>Value of a part, € <input id="lEur" type="number" min="0" step="0.1" value="${s.eurPerPart ?? ''}"></label></div>
+<div id="lineToday"></div>
+<h2>What if</h2>
+<p>Try a change before making it. The same simulation, run with and without it.</p>
+<form id="whatIf" class="row inputs">
+  <label>Change <select name="kind"><option value="parallel">Add a second robot at</option><option value="speed">Speed up</option><option value="hours">Run more hours a week</option><option value="remove">Take out</option></select></label>
+  <label>Station <select name="station">${stations.map(x => `<option>${esc(x.name)}</option>`).join('')}</select></label>
+  <label>By <input name="value" type="number" step="1" value="10"> <span class="muted small">% faster, or hours a week</span></label>
+  <button>Try it</button>
+</form>
+<div id="whatIfOut"></div>
+<h2>Plan a new cell</h2>
+<p>Try a Universal Robots arm on this line before buying it: reach, payload, cycle time from the maker's data, and what it does to the line's output. Positions are in mm from the robot's base. Add the machine's own time for each part, if the robot waits for one.</p>
+<form id="plan" class="planform">
+  <div class="row inputs"><label>Robot <select name="model">${Object.keys(UR_MODELS).map(m => `<option${m === 'UR10e' ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
+  <label>Payload with gripper, kg <input name="payload" type="number" min="0" step="0.1" value="6"></label>
+  <label>Machine time a part, s <input name="machine" type="number" min="0" step="1" value="50"></label>
+  <label>It replaces <select name="replace">${stations.map(x => `<option>${esc(x.name)}</option>`).join('')}</select></label></div>
+  <label>Points it visits, one a line: name, x, y, z <textarea name="points" rows="4">pick, 650, 200, 100
+machine door, 350, -600, 400
+place, -400, 550, 80</textarea></label>
+  <div><button>Plan it</button></div>
+</form>
+<div id="planOut"></div>
+<p class="muted">Joint speeds and reach are from Universal Robots' data sheets as Assay last read them: check against the current sheet before ordering. A prediction is only trusted to within 10%.</p>`, 'line');
+  const today = () => {
+    const o = opts(), sim = simulate(stations, { hours: o.hoursPerWeek });
+    const b = bottleneck(stations, { eurPerPart: o.eurPerPart, partsPerWeek: sim.parts });
+    $('lineToday').innerHTML = `<h2>This week, simulated</h2>
+<p>The line makes about <b>${sim.parts.toLocaleString('en-IE')} parts</b> in ${o.hoursPerWeek} hours.${b ? ` <b>${esc(b.station)}</b> holds it up: it's producing ${pc(b.busyShare)} of the time while ${esc(b.next)} is at ${pc(b.nextBusyShare)}. Bringing it level would make about ${Math.round(b.extraPartsPerWeek)} more parts a week${b.eurPerWeek != null ? `, worth about <b>${eur(b.eurPerWeek)} a week</b>` : ''}.` : ''}</p>
+<div class="tablewrap"><table><tr><th>Station</th><th>Median cycle</th><th>Stops an hour</th><th>Time in the simulated week</th></tr>
+${stations.map((st, k) => { const x = sim.stations[k]; return `<tr><td>${esc(st.name)}${b?.station === st.name ? ' <span class="lvl act">Bottleneck</span>' : ''}</td><td class="num">${st.cycleSeconds?.toFixed(1) ?? 'n/a'} s</td><td class="num">${st.stopsPerHour.toFixed(2)}</td>
+<td><div class="bar" role="img" aria-label="Busy ${pc(x.busy)}, waiting for parts ${pc(x.starved)}, blocked ${pc(x.blocked)}"><span class="busy" style="width:${x.busy * 100}%"></span><span class="starved" style="width:${x.starved * 100}%"></span><span class="blocked" style="width:${x.blocked * 100}%"></span></div>
+<span class="small muted">Busy ${pc(x.busy)}, waiting for parts ${pc(x.starved)}, blocked by the next ${pc(x.blocked)}</span></td></tr>`; }).join('')}
+</table></div>`;
+  };
+  $('lHours').oninput = $('lEur').oninput = today;
+  today();
+  $('whatIf').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), v = +f.get('value') || 0, st = f.get('station');
+    const change = { parallel: { station: st, parallel: 2 }, speed: { station: st, speed: 1 + v / 100 }, hours: { hoursPerWeek: opts().hoursPerWeek + v }, remove: { remove: st } }[f.get('kind')];
+    const w = whatIf(stations, change, opts());
+    const words = { parallel: `A second robot at ${st}`, speed: `${st} ${v}% faster`, hours: `${v} more hours a week`, remove: `Taking out ${st}` }[f.get('kind')];
+    $('whatIfOut').innerHTML = `<p class="result"><b>${esc(words)}:</b> ${w.extraPartsPerWeek >= 0 ? '+' : ''}${w.extraPartsPerWeek.toLocaleString('en-IE')} parts a week (${w.change == null ? 'n/a' : `${w.change >= 0 ? '+' : ''}${Math.round(w.change * 100)}%`})${w.eurPerWeek != null ? `, ${eur(w.eurPerWeek)} a week` : ''}.</p>`; };
+  $('plan').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
+    try {
+      const points = String(f.get('points')).split('\n').map(l => l.split(',').map(x => x.trim())).filter(p => p[0]).map(([name, x, y, z], i) => {
+        if ([x, y].some(v => v === undefined || Number.isNaN(+v))) throw new Error(`Point ${i + 1}: write it as name, x, y, z in mm`); return { name, x: +x, y: +y, z: +z || 0 }; });
+      if (points.length < 2) throw new Error('Give at least two points');
+      const p = planCell(f.get('model'), points, { payloadKg: +f.get('payload') || 0 });
+      const machine = +f.get('machine') || 0, arm = p.cycleSeconds;   // the machine's own time adds to the arm's moves
+      p.cycleSeconds += machine; p.range = p.range.map(x => x + machine);
+      const t = tryBeforeYouBuy(stations, p, { replace: f.get('replace'), ...opts() });
+      $('planOut').innerHTML = `<p class="result"><b>${esc(p.model)}:</b> cycle about ${p.cycleSeconds.toFixed(1)} s (${p.range[0].toFixed(1)} to ${p.range[1].toFixed(1)} s), of which the arm's moves take ${arm.toFixed(1)} s.
+${p.payloadOk ? 'Payload is within its limit.' : '<span class="lvl act">Payload is over its limit.</span>'}
+${p.unreachable.length ? `<span class="lvl act">Out of comfortable reach (${p.reachMm} mm): ${esc(p.unreachable.join(', '))}.</span>` : `Every point is within reach (${p.reachMm} mm).`}
+In place of ${esc(f.get('replace'))}, the line would make ${t.change == null ? 'n/a' : `${t.change >= 0 ? '+' : ''}${Math.round(t.change * 100)}%`} parts${t.eurPerWeek != null ? `, ${eur(t.eurPerWeek)} a week` : ''}.</p>`;
+    } catch (err) { $('planOut').innerHTML = `<p class="msg bad">${esc(err.message)}</p>`; } };
+}
+
+// ---- Parts and quality -----------------------------------------------------------------------------------------------
+let partsResult = null;
+function partsPage() {
+  const d = state.data, blob = t => URL.createObjectURL(new Blob([t], { type: 'text/csv' }));
+  page(`<h1>Parts and quality</h1>
+<p class="lead">Which robot made each part and how it was behaving then, and whether rejects go with a robot signal. From the CSV files your MES, PLC or inspection already export.</p>
+<div class="tablewrap"><table><tr><th>File</th><th>Columns</th></tr>
+<tr><td>Parts log</td><td><code>part_id, cell, start, end</code>, times like 2027-01-12T10:31:05Z</td></tr>
+<tr><td>Inspection results (optional)</td><td><code>part_id, result, reason</code>, result pass or fail</td></tr></table></div>
+<form id="partsForm" class="panel wide">
+  <label>Robot that made the parts <select name="robot">${state.robots.map(r => `<option value="${esc(r.serial)}"${d.demo && r.serial === '20225300417' ? ' selected' : ''}>${esc(nameOf(r))}</option>`).join('')}</select></label>
+  <label>Parts log <input name="parts" type="file" accept=".csv,text/csv"></label>
+  <label>Inspection results <input name="quality" type="file" accept=".csv,text/csv"></label>
+  <div class="row"><button>Trace the parts</button>${d.demo ? `<button type="button" id="useDemo" class="secondary">Use the demo files</button>
+  <a href="${blob(d.partsCsv)}" download="demo-parts.csv">Download the demo parts log</a><a href="${blob(d.qualityCsv)}" download="demo-inspection.csv">and inspection results</a>` : ''}</div>
+  <p class="muted small">The files are read in your browser. They aren't uploaded.</p>
+</form>
+<div id="partsOut"></div>`, 'parts');
+  const run = (partsText, qualityText, serial) => {
+    const r = state.robots.find(x => x.serial === serial);
+    const recs = traceParts(parseCsv(partsText), r.hours);
+    const q = qualityText ? qualityLink(recs, parseCsv(qualityText)) : null;
+    partsResult = { recs, q };
+    const risk = partsAtRisk(recs);
+    $('partsOut').innerHTML = `<h2>Traced</h2><p><b>${recs.length.toLocaleString('en-IE')} parts</b> matched to ${esc(nameOf(r))}'s cycles.</p>
+<h3>Made while a check was at Act now</h3>
+${risk.length ? risk.map(x => `<p><span class="lvl act">${esc(x.check)}:</span> ${x.parts.length} parts. These are the ones to check in a recall, not the whole batch.</p>`).join('') : '<p>None. Every part was made with all checks below Act now.</p>'}
+${q ? `<h2>Quality</h2><p>${q.fails} rejects out of ${q.parts.toLocaleString('en-IE')} inspected parts (${q.rate == null ? 'n/a' : (q.rate * 100).toFixed(1) + '%'}).</p>
+${q.flagged.length ? q.flagged.map(f => `<p class="result"><b>${esc(f.text)}.</b></p>`).join('') : '<p>No robot signal goes with the rejects.</p>'}
+<p class="muted">A signal that goes with rejects isn't proof it causes them. Check it on the cell before changing anything.</p>
+${q.reasons.length ? `<div class="tablewrap"><table><tr><th>Reject reason</th><th>Parts</th></tr>${q.reasons.map(([x, n]) => `<tr><td>${esc(x)}</td><td class="num">${n}</td></tr>`).join('')}</table></div>` : ''}` : ''}
+<h2>Find a part</h2>
+<form id="findPart" class="row inputs"><label>Part ID <input name="id" list="partIds" placeholder="${esc(recs[0]?.part || '')}"></label><button>Find</button></form>
+<datalist id="partIds">${recs.slice(0, 200).map(x => `<option value="${esc(x.part)}">`).join('')}</datalist>
+<div id="partOut"></div>
+<p class="row"><button id="fullParts" class="secondary">Show every part</button></p><div id="fullOut"></div>`;
+    $('findPart').onsubmit = e => { e.preventDefault(); const id = new FormData(e.target).get('id').trim(), x = recs.find(p => p.part === id);
+      $('partOut').innerHTML = !x ? `<p class="msg bad">No part ${esc(id)} in the log.</p>` : `<div class="tablewrap"><table>
+<tr><td>Made</td><td>${esc(when(x.start * 1000))}, ${Math.round(x.end - x.start)} s, on ${esc(x.cell)}</td></tr>
+<tr><td>Robot</td><td>${esc(x.robot)}: ${x.cycles} cycle${x.cycles === 1 ? '' : 's'}, median ${x.cycleSeconds?.toFixed(1) ?? 'n/a'} s</td></tr>
+<tr><td>Hottest joint that hour</td><td>${x.maxTemperature?.toFixed(1) ?? 'n/a'} °C</td></tr>
+<tr><td>Joint currents</td><td>${x.current.map((v, k) => `${JOINTS[k]} ${v?.toFixed(2) ?? 'n/a'} A`).join(', ')}</td></tr>
+<tr><td>Findings then</td><td>${x.findings.length ? x.findings.map(f => `<span class="lvl ${f.level}">${esc(f.check)} (${LEVEL[f.level]})</span>`).join(', ') : 'None'}</td></tr></table></div>`; };
+    $('fullParts').onclick = () => { $('fullOut').innerHTML = '<iframe id="partsFrame" class="report" title="Every part" sandbox="allow-same-origin"></iframe>'; $('partsFrame').srcdoc = renderParts(recs, q); };
+  };
+  $('partsForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
+    busy(e.submitter, async () => { const p = f.get('parts'), q = f.get('quality');
+      if (!p?.size) throw new Error('Choose the parts log first.');
+      run(await p.text(), q?.size ? await q.text() : null, f.get('robot')); }); };
+  if (d.demo) $('useDemo').onclick = e => busy(e.target, async () => { run(d.partsCsv, d.qualityCsv, $('partsForm').robot.value); });
+}
+
+// ---- Reports -------------------------------------------------------------------------------------------------------
+function reportsPage() {
+  const list = state.data.reports;
+  page(`<h1>Reports</h1>
+<p class="lead">One report a robot a week: findings against its normal, production by shift, wear, energy and stops. ${state.data.demo ? 'In the demo they are made in your browser from the simulated data.' : 'Share one with your integrator through a private link that expires.'}</p>
+${list.length ? `<div class="tablewrap"><table><tr><th>Week to</th><th>Report</th></tr>${list.map(r => `<tr><td class="num">${esc(r.week_ending)}</td><td><a href="#/report/${encodeURIComponent(r.id)}">${esc(r.title)}</a></td></tr>`).join('')}</table></div>`
+    : '<div class="empty"><p>The first weekly report arrives after the robot\'s first full week. Until then, each robot\'s page shows this week as it happens.</p></div>'}`, 'reports');
 }
 
 let reportId = null;
-async function openReport(id) {
-  const [r] = await rest(`monitor_reports?id=eq.${+id}&select=id,title,week_ending,html`);
-  if (!r) throw new Error('That report is no longer available.');
+async function reportPage(id) {
+  const r = state.data.reports.find(x => String(x.id) === id);
+  if (!r) return page('<p>That report isn\'t available. <a href="#/reports">All reports</a></p>', 'reports');
   reportId = r.id;
-  $('reportTitle').textContent = `${r.title}, week to ${r.week_ending}`;
-  $('reportFrame').srcdoc = r.html;
-  $('shareOut').hidden = true;
-  show('reportView'); scrollTo(0, 0);
+  page(`<p><a href="#/reports">All reports</a></p><h1>${esc(r.title)}</h1><p class="muted">Week to ${esc(r.week_ending)}</p>
+${state.data.demo ? '<p class="muted">Sharing works on your own site: a private link to this report only, for the integrator who services the robot.</p>' : `<h2>Share with your integrator</h2>
+<p>A private link to this report only, so whoever services the robot arrives knowing what's wrong. It stops working after the days you choose.</p>
+<div class="row"><label>Link lasts <select id="shareDays"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
+<button id="shareBtn">Make a link</button><button id="unshareBtn" class="secondary">End every link to this report</button></div>
+<p id="shareOut" class="share" hidden></p>`}
+<p class="row"><button id="printReport" class="secondary">Print or save as PDF</button></p>
+<iframe id="reportFrame" class="report" title="Report" sandbox="allow-same-origin allow-modals"></iframe>`, 'reports');
+  $('reportFrame').srcdoc = '<p style="font-family:sans-serif;padding:16px">Loading the report…</p>';
+  await yieldPaint();
+  const html = await reportHtml(state.data, r.id), frame = $('reportFrame');
+  if (!frame || reportId !== r.id) return;           // moved to another page while the report was being made
+  frame.srcdoc = html;
+  $('printReport').onclick = () => $('reportFrame').contentWindow.print();
+  if (state.data.demo) return;
+  $('shareBtn').onclick = e => busy(e.target, async () => {
+    const token = await rpc('monitor_share_report', { p_report: reportId, p_days: +$('shareDays').value });
+    const link = new URL('shared.html', here).href + '#t=' + token;
+    $('shareOut').hidden = false; $('shareOut').textContent = link;
+    try { await navigator.clipboard.writeText(link); say('Link copied. Send it to your integrator; it works without signing in.'); }
+    catch { say('Copy the link below and send it to your integrator; it works without signing in.'); }
+  });
+  $('unshareBtn').onclick = e => busy(e.target, async () => {
+    const n = await rpc('monitor_unshare_report', { p_report: reportId });
+    $('shareOut').hidden = true;
+    say(n ? `Ended ${n} link${n === 1 ? '' : 's'} to this report.` : 'There were no links to this report.');
+  });
 }
 
-$('sites').addEventListener('click', e => { const b = e.target.closest('[data-report]'); if (b) busy(b, () => openReport(b.dataset.report)); });
-$('back').onclick = () => { say(''); home().catch(e => say(e.message, true)); };
-$('shareBtn').onclick = e => busy(e.target, async () => {
-  const token = await rpc('monitor_share_report', { p_report: reportId, p_days: +$('shareDays').value });
-  const link = new URL('shared.html', here).href + '#t=' + token;
-  const out = $('shareOut');
-  out.hidden = false;
-  out.textContent = link;
-  try { await navigator.clipboard.writeText(link); say('Link copied. Send it to your integrator; it works without signing in.'); }
-  catch { say('Copy the link below and send it to your integrator; it works without signing in.'); }
-});
-$('unshareBtn').onclick = e => busy(e.target, async () => {
-  const n = await rpc('monitor_unshare_report', { p_report: reportId });
-  $('shareOut').hidden = true;
-  say(n ? `Ended ${n} link${n === 1 ? '' : 's'} to this report.` : 'There were no links to this report.');
-});
+// ---- Settings ------------------------------------------------------------------------------------------------------
+function settingsPage() {
+  const s = state.data.settings, shifts = [...(s.shifts || []), {}, {}, {}, {}].slice(0, 4), spares = [...(s.spares || []), {}, {}, {}].slice(0, 3);
+  const hourOpts = v => Array.from({ length: 25 }, (_, h) => { const t = `${String(h).padStart(2, '0')}:00`; return `<option${t === v ? ' selected' : ''}>${t}</option>`; }).join('');
+  const order = state.robots.map(r => r.serial);
+  page(`<h1>Settings</h1>
+<p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
+<form id="settingsForm">
+<h2>Shifts</h2>
+<p class="muted">Times on the hour, in the factory's time. A shift can run past midnight. Leave a row's name empty to drop it.</p>
+<div class="tablewrap"><table><tr><th>Name</th><th>From</th><th>To</th><th>No one on the floor</th></tr>
+${shifts.map((x, k) => `<tr><td><input name="sname${k}" value="${esc(x.name || '')}" aria-label="Shift ${k + 1} name"></td><td><select name="sfrom${k}" aria-label="Shift ${k + 1} from">${hourOpts(x.from || '06:00')}</select></td>
+<td><select name="sto${k}" aria-label="Shift ${k + 1} to">${hourOpts(x.to || '14:00')}</select></td><td><input type="checkbox" name="sun${k}"${(s.unattended || []).includes(x.name) ? ' checked' : ''} aria-label="Shift ${k + 1} unattended"></td></tr>`).join('')}
+</table></div>
+<label>Time zone <input name="timezone" value="${esc(s.timezone || 'Europe/Dublin')}"></label>
+<h2>Output and cost</h2>
+<div class="formgrid">
+<label>Parts made each cycle <input name="partsPerCycle" type="number" min="0" step="1" value="${s.partsPerCycle ?? ''}"></label>
+<label>Target cycle time, seconds <input name="targetCycleSeconds" type="number" min="0" step="0.1" value="${s.targetCycleSeconds ?? ''}"></label>
+<label>Electricity, € a kWh <input name="priceEurPerKwh" type="number" min="0" step="0.01" value="${s.priceEurPerKwh ?? ''}"></label>
+<label>Value of a part, € <input name="eurPerPart" type="number" min="0" step="0.1" value="${s.eurPerPart ?? ''}"></label>
+<label>Hours the line runs a week <input name="hoursPerWeek" type="number" min="1" max="168" value="${s.hoursPerWeek ?? ''}"></label>
+</div>
+<h2>Robots and line order</h2>
+${state.robots.length ? `<div class="tablewrap"><table><tr><th>Serial</th><th>Name</th><th>Place in the line</th></tr>
+${state.robots.map(r => `<tr><td class="num">${esc(r.serial)}</td><td><input name="rname_${esc(r.serial)}" value="${esc(s.robots?.[r.serial]?.name || '')}" placeholder="Cell 1: lathe tending" aria-label="Name for ${esc(r.serial)}"></td>
+<td><input name="rpos_${esc(r.serial)}" type="number" min="1" max="${order.length}" value="${order.indexOf(r.serial) + 1}" aria-label="Place in the line for ${esc(r.serial)}"></td></tr>`).join('')}</table></div>` : '<p class="muted">Robots appear here once their monitor sends data.</p>'}
+<h2>Spare parts</h2>
+<p class="muted">For the spare parts forecast: what to order for a wearing joint, and how long it takes to arrive. Ask your integrator.</p>
+<div class="tablewrap"><table><tr><th>Joint</th><th>Part</th><th>Lead time, weeks</th><th>Price, €</th></tr>
+${spares.map((x, k) => `<tr><td><select name="pj${k}" aria-label="Spare ${k + 1} joint"><option value="">None</option>${JOINTS.map(n => `<option${n === x.joint ? ' selected' : ''}>${n}</option>`).join('')}</select></td>
+<td><input name="pp${k}" value="${esc(x.part || '')}" aria-label="Spare ${k + 1} part"></td><td><input name="pl${k}" type="number" min="0" value="${x.leadTimeWeeks ?? ''}" aria-label="Spare ${k + 1} lead time"></td>
+<td><input name="pe${k}" type="number" min="0" value="${x.priceEur ?? ''}" aria-label="Spare ${k + 1} price"></td></tr>`).join('')}</table></div>
+<p class="row"><button>Save settings</button></p>
+</form>`, 'settings');
+  $('settingsForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
+    const raw = { ...s, timezone: f.get('timezone').trim() || 'Europe/Dublin', shifts: [], unattended: [], robots: { ...(s.robots || {}) }, spares: [] };
+    for (let k = 0; k < 4; k++) { const name = f.get(`sname${k}`).trim(); if (!name) continue;
+      raw.shifts.push({ name, from: f.get(`sfrom${k}`), to: f.get(`sto${k}`) }); if (f.get(`sun${k}`)) raw.unattended.push(name); }
+    for (const key of ['partsPerCycle', 'targetCycleSeconds', 'priceEurPerKwh', 'eurPerPart', 'hoursPerWeek']) { raw[key] = n(key); if (raw[key] === undefined) delete raw[key]; }
+    for (const r of state.robots) { const nm = f.get(`rname_${r.serial}`).trim(); raw.robots[r.serial] = nm ? { name: nm } : undefined; if (!nm) delete raw.robots[r.serial]; }
+    raw.line = [...state.robots].sort((a, b) => (+f.get(`rpos_${a.serial}`) || 99) - (+f.get(`rpos_${b.serial}`) || 99)).map(r => r.serial);
+    for (let k = 0; k < 3; k++) { const joint = f.get(`pj${k}`); if (joint) raw.spares.push({ joint, part: f.get(`pp${k}`).trim() || `${joint} joint drive`, leadTimeWeeks: n(`pl${k}`), priceEur: n(`pe${k}`) }); }
+    busy(e.submitter, async () => { await saveSettings(state.data, raw); useData(state.data); say('Settings saved. Every page now uses them.'); });
+  };
+}
+
+// ---- Connect a robot -------------------------------------------------------------------------------------------------
+function connectPage() {
+  const signedIn = !!session();
+  page(`<h1>Connect a robot</h1>
+<p class="lead">A small program on a PC in the factory reads the robot over the network, read-only, and sends one summary an hour. Nothing is installed on the robot and its program isn't changed.</p>
+<h2>What you need</h2>
+<ul class="steps"><li>A Universal Robots e-Series or CB3 arm on the factory network.</li><li>A Windows or Linux PC on the same network that stays on (an old office PC is fine).</li><li>Ports 30004 and 29999 open from that PC to the robot. They usually are.</li></ul>
+${signedIn ? `<h2>1. Add your site</h2>
+<form id="newSite" class="row inputs"><label>Site name <input name="name" maxlength="80" placeholder="Acme Precision, cell 3" required></label><button>Add site</button></form>
+<div id="siteOut"></div>` : `<h2>1. Sign in</h2><p>Connecting a robot needs an account. <a href="./">Sign in or create one</a>. Or try everything on the <a href="?demo=1#/robots">demo factory</a> first.</p>`}
+<h2>2. On the factory PC</h2>
+<ol class="steps"><li>Install Node.js LTS from nodejs.org.</li><li>Copy the <code>monitor</code> folder from Assay to <code>C:\\assay\\monitor</code>.</li>
+<li>Save the settings file from step 1 as <code>C:\\assay\\agent.json</code>, with the robot's IP address in <code>host</code>.</li>
+<li>Run <code>node C:\\assay\\monitor\\agent.mjs --config C:\\assay\\agent.json</code>. It says when it has connected.</li>
+<li>Within the hour, the robot appears on the Robots tab. Findings start after 3 days, once it has learned the robot's normal.</li></ol>
+<p class="muted">Assay sets this up with you on the first visit. Email the founder if anything doesn't connect.</p>`, 'connect');
+  if (!signedIn) return;
+  $('newSite').onsubmit = e => { e.preventDefault(); const name = new FormData(e.target).get('name');
+    busy(e.submitter, async () => {
+      const r = await createSite(name);
+      const cfg = JSON.stringify({ host: '192.168.0.10', site: name, dir: 'C:\\assay\\data', ingestUrl: SUPABASE_URL, anonKey: SUPABASE_KEY, siteToken: r.token }, null, 2);
+      $('siteOut').innerHTML = `<p class="result"><b>Added.</b> This is the monitor's settings file. The token in it is shown only once: save the file now. Anyone with it can send data to your site, but can't read anything.</p>
+<pre class="code" id="cfg">${esc(cfg)}</pre><p class="row"><button id="copyCfg" class="secondary">Copy</button><a class="btn secondary" href="${URL.createObjectURL(new Blob([cfg], { type: 'application/json' }))}" download="agent.json">Download agent.json</a></p>`;
+      $('copyCfg').onclick = () => navigator.clipboard.writeText(cfg).then(() => say('Copied.'), () => say('Select the text and copy it.', true));
+      state.sites = await listSites(); fillPicker(r.id);
+    }); };
+}
+
+// ---- Account -------------------------------------------------------------------------------------------------------
+function accountPage() {
+  const s = session();
+  if (!s) return page('<h1>Account</h1><p>You\'re not signed in. <a href="./">Sign in</a></p>', '');
+  page(`<h1>Account</h1><p>Signed in as <b>${esc(s.email || '')}</b>.</p><p class="row"><button id="signOut" class="secondary">Sign out</button></p>
+<h2>Delete your account</h2><p class="muted">Removes your sign-in and profile. Your factory's robot data stays with your factory.</p><button id="deleteAccount" class="secondary">Delete my account</button>`, '');
+  $('signOut').onclick = () => { signOut(); location.href = './'; };
+  $('deleteAccount').onclick = e => {
+    if (!confirm('Delete your Assay account? This removes your sign-in and profile and cannot be undone.')) return;
+    busy(e.target, async () => { await rpc('delete_my_account'); signOut(); location.href = './'; });
+  };
+}
+
+// ---- Start: signed in with no sites yet --------------------------------------------------------------------------------
+function startPage() {
+  page(`<h1>Welcome</h1>
+<p class="lead">No robots are connected to your account yet.</p>
+<div class="choices"><div class="panel"><h2 class="plain">Connect your first robot</h2><p>Add your site and get the monitor's settings file for the factory PC.</p><a class="btn" href="#/connect">Connect a robot</a></div>
+<div class="panel"><h2 class="plain">Look around first</h2><p>Every feature on a simulated factory with three robots.</p><a class="btn secondary" href="?demo=1#/robots">Open the demo factory</a></div></div>`, '');
+}
+
+// ---- Router and start-up ---------------------------------------------------------------------------------------------
+const ROUTES = { robots: robotsPage, robot: robotPage, line: linePage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage };
+async function route() {
+  say('');
+  const [, name = 'robots', arg] = location.hash.split('/');
+  if (!state.data && !['connect', 'account'].includes(name)) return startPage();
+  try { await (ROUTES[name] || robotsPage)(arg && decodeURIComponent(arg)); } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
+}
+
+function fillPicker(selected) {
+  const pick = $('sitePick');
+  const opts = state.sites.map(s => `<option value="${s.id}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}</option>`).join('') + `<option value="demo"${isDemo ? ' selected' : ''}>Demo factory</option>`;
+  pick.innerHTML = opts;
+  $('sitePickWrap').hidden = !state.sites.length;
+  pick.onchange = () => { if (pick.value === 'demo') { location.href = '?demo=1#/robots'; return; }
+    try { localStorage.setItem('assay-site', pick.value); } catch {}
+    location.href = './#/robots'; if (!isDemo) location.reload(); };
+}
+
+async function start() {
+  const back = takeSessionFromUrl();
+  if (back?.type === 'recovery') { show('setPasswordView'); return; }
+  const signedIn = !!session();
+  $('accountLink').hidden = !signedIn; $('signInLink').hidden = signedIn || !isDemo;
+  if (isDemo) {
+    $('demoBar').hidden = false; $('tabs').hidden = false; show('appView');
+    page('<h1>Demo factory</h1><p class="muted">Making six weeks of data for three robots…</p>', 'robots');
+    await yieldPaint();
+    useData(demoData());
+    if (signedIn) { try { state.sites = await listSites(); } catch {} fillPicker('demo'); }
+    addEventListener('hashchange', route); return route();
+  }
+  if (!signedIn) { show('signInView'); return; }
+  show('appView'); $('tabs').hidden = false;
+  page('<p class="muted">Loading your sites…</p>', '');
+  state.sites = await listSites();
+  if (state.sites.length) {
+    let id = null; try { id = localStorage.getItem('assay-site'); } catch {}
+    const site = state.sites.find(s => s.id === id) || state.sites[0];
+    fillPicker(site.id);
+    page(`<h1>${esc(site.name)}</h1><p class="muted">Loading six weeks of hourly summaries…</p>`, 'robots');
+    useData(await loadSite(site));
+  } else fillPicker(null);
+  addEventListener('hashchange', route);
+  route();
+}
 
 $('signInForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
-  busy(e.submitter, async () => { await signIn(f.get('email'), f.get('password')); say(''); await home(); }); };
+  busy(e.submitter, async () => { await signIn(f.get('email'), f.get('password')); location.hash = '#/robots'; location.reload(); }); };
 $('signUpForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
   busy(e.submitter, async () => {
     await signUp(f.get('email'), f.get('password'), { full_name: f.get('full_name'), company: f.get('company'), role: f.get('role') }, here);
-    say('Check your email and click the link to confirm your account. Then tell Assay, and we\'ll link your robots to it.');
+    say('Check your email and click the link to confirm your account. Then sign in here and connect your first robot.');
     e.target.reset();
   }); };
 $('forgot').onclick = e => { const email = $('signInForm').email.value;
   if (!email) { say('Type your email above first, then press "Forgot your password?" again.', true); return; }
   busy(e.target, async () => { await resetPassword(email, here); say('If that email has an account, a link to set a new password is on its way.'); }); };
 $('setPasswordForm').onsubmit = e => { e.preventDefault();
-  busy(e.submitter, async () => { await setPassword(new FormData(e.target).get('password')); say('Password saved.'); await home(); }); };
-$('signOut').onclick = () => { signOut(); say('Signed out.'); home(); };
-$('deleteAccount').onclick = e => {
-  if (!confirm('Delete your Assay account? This removes your sign-in and profile and cannot be undone.')) return;
-  busy(e.target, async () => { await rpc('delete_my_account'); signOut(); say('Your account has been deleted.'); home(); });
-};
+  busy(e.submitter, async () => { await setPassword(new FormData(e.target).get('password')); say('Password saved.'); location.hash = '#/robots'; location.reload(); }); };
 
-const back = takeSessionFromUrl();
-if (back?.type === 'recovery') show('setPasswordView');
-else home().catch(e => { say(e.message, true); if (!session()) show('signInView'); });
+start().catch(e => { console.error(e); say(e.message, true); if (!session() && !isDemo) show('signInView'); });

@@ -21,6 +21,7 @@ database with built-in sign-in. The free plan covers Assay's early stage: 50,000
 | `monitor.sql` | The monitoring tables and the upload function. Run after `schema.sql` |
 | `alerts.sql` | Act now and quiet-site emails (STA-64). Run after `monitor.sql`. Setup and checks are at the top of the file |
 | `online.sql` | The online view and share links (F12, F16). Run after `alerts.sql` |
+| `sites.sql` | Self-serve sites (a signed-in user adds a site and gets its upload token once, up to 5 each) and site settings saved from the website. Run after `online.sql` |
 | `drop-marketplace.sql` | One-off: removes the old used-robot marketplace tables (dropped 7 Dec 2026) from a project set up before then. Run `schema.sql` again after it |
 
 ## Security

@@ -45,7 +45,25 @@ async function check(p, label) {
       ok(!(await p.locator('#siteNav').isVisible()), `${tag}: nav hidden behind menu`);
       await p.click('#menuBtn'); ok(await p.locator('#siteNav').isVisible(), `${tag}: menu opens the nav`);
     }
-    // 3. the trial buttons open an email
+    // 3. the app's demo factory: every tab, a robot, the line tools, parts and a report
+    errs.length = 0;
+    await p.goto(BASE + 'app/?demo=1#/robots'); await p.waitForSelector('.card.robot', { timeout: 30000 });
+    await check(p, `${tag} demo robots`); n++;
+    const tab = async (hash, sel, label) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 30000 }); await p.waitForTimeout(150); await check(p, `${tag} demo ${label}`); n++; };
+    await tab('#/robot/20235300102', '#openRecord', 'robot');
+    await p.click('#openRecord'); await p.waitForSelector('#recordFrame');
+    await tab('#/line', '#lineToday table', 'line');
+    await p.click('#whatIf button'); await p.click('#plan button'); await p.waitForSelector('#planOut .result');
+    await tab('#/parts', '#useDemo', 'parts');
+    await p.click('#useDemo'); await p.waitForSelector('#findPart');
+    await tab('#/reports', '#page table a', 'reports');
+    await p.click('#page table a'); await p.waitForSelector('#printReport');
+    await tab('#/settings', '#settingsForm', 'settings');
+    await p.click('#settingsForm button'); await p.waitForSelector('#msg:not([hidden])');
+    await tab('#/connect', '#page h1', 'connect');
+    ok(!errs.length, `${tag} demo factory: no errors ${errs.join(' | ')}`);
+
+    // 4. the trial buttons open an email
     await go('', `${tag} home`);
     for (const id of ['trialCta', 'trialCta2', 'termsLink'])
       ok(/^mailto:/.test(await p.getAttribute('#' + id, 'href')), `${tag}: ${id} opens an email`);

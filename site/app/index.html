@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Your robots: Assay</title>
-<meta name="description" content="Sign in to see your robots' findings, weekly reports, stops and alerts.">
+<meta name="description" content="Your robots' health, production, wear, energy, stops, line and parts in one place. Try the demo factory without signing in.">
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://uwouctuodptedoccymea.supabase.co; base-uri 'self'; form-action 'self'">
 <link rel="icon" href="../brand/assay-hallmark-brass.svg" type="image/svg+xml">
@@ -15,24 +15,47 @@
 <body>
 <header class="top"><div class="in">
   <a href="../" aria-label="Assay home"><svg class="plate" viewBox="0 0 93 33" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M1.5 1.5H91.5V31.5H1.5ZM2.6 2.6V30.4H90.4V2.6Z"/><path transform="translate(7.1 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(23.3 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(39.5 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(55.7 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(71.9 4.5)" d="M0 0H6V8.5L7 9.5L8 8.5V0H14V11L11 14V24H3V14L0 11Z"/></g></svg></a>
-  <nav><span id="who" class="muted"></span><button id="signOut" class="secondary" hidden>Sign out</button></nav>
-</div></header>
+  <div class="tools">
+    <label class="sitepick" id="sitePickWrap" hidden><span class="sr">Site</span><select id="sitePick"></select></label>
+    <a id="accountLink" href="#/account" hidden>Account</a>
+    <a id="signInLink" href="./" hidden>Sign in</a>
+  </div>
+</div>
+<nav class="tabs" id="tabs" aria-label="Your site" hidden><div class="in">
+  <a href="#/robots" data-tab="robots">Robots</a>
+  <a href="#/line" data-tab="line">Line</a>
+  <a href="#/parts" data-tab="parts">Parts and quality</a>
+  <a href="#/reports" data-tab="reports">Reports</a>
+  <a href="#/settings" data-tab="settings">Settings</a>
+  <a href="#/connect" data-tab="connect">Connect a robot</a>
+</div></nav>
+</header>
+<p class="demobar" id="demoBar" hidden><span><b>Demo factory.</b> Six weeks of simulated data from three robots, made fresh in your browser. Nothing here is a real factory.</span> <a id="leaveDemo" href="./">Leave the demo</a></p>
 
-<main>
+<main id="main">
   <div id="msg" class="msg" role="status" hidden></div>
 
   <section id="signInView" hidden>
     <h1>Your robots</h1>
-    <p class="muted">Sign in to see your robots' findings, weekly reports, stops and alerts. Assay adds your account to your factory's robots once you've signed up.</p>
-    <div class="panel">
-      <form id="signInForm">
-        <label>Email <input name="email" type="email" autocomplete="email" required></label>
-        <label>Password <input name="password" type="password" autocomplete="current-password" minlength="10" required></label>
-        <div class="row"><button type="submit">Sign in</button><button type="button" class="link" id="forgot">Forgot your password?</button></div>
-      </form>
+    <p class="lead">Health, production by shift, wear and spare parts, energy, stops in 3D, the line's bottleneck and part traceability, for the robots in your factory.</p>
+    <div class="choices">
+      <div class="panel">
+        <h2 class="plain">See it working</h2>
+        <p>A simulated factory with three robots tending machines: one wearing, one with a slow gripper, one with repeated stops. No sign-in needed.</p>
+        <a class="btn" href="?demo=1#/robots">Open the demo factory</a>
+      </div>
+      <div class="panel">
+        <h2 class="plain">Sign in</h2>
+        <form id="signInForm">
+          <label>Email <input name="email" type="email" autocomplete="email" required></label>
+          <label>Password <input name="password" type="password" autocomplete="current-password" minlength="10" required></label>
+          <div class="row"><button type="submit">Sign in</button><button type="button" class="link" id="forgot">Forgot your password?</button></div>
+        </form>
+      </div>
     </div>
     <h2>New here</h2>
     <div class="panel">
+      <p>Create an account, then connect your first robot from the website. You get the monitor's settings file there.</p>
       <form id="signUpForm">
         <label>Your name <input name="full_name" autocomplete="name" maxlength="120" required></label>
         <label>Company <input name="company" autocomplete="organization" maxlength="160" required></label>
@@ -52,27 +75,7 @@
     </form></div>
   </section>
 
-  <section id="homeView" hidden>
-    <h1>Your robots</h1>
-    <div id="sites"></div>
-    <h2>Your account</h2>
-    <p class="muted">Deleting your account removes your sign-in and profile. Your factory's robot data stays with your factory.</p>
-    <button id="deleteAccount" class="secondary">Delete my account</button>
-  </section>
-
-  <section id="reportView" hidden>
-    <p><button class="link" id="back">All robots</button></p>
-    <h1 id="reportTitle">Report</h1>
-    <h2>Share with your integrator</h2>
-    <p>A private link to this report only, so whoever services the robot arrives knowing what's wrong. It stops working after the days you choose.</p>
-    <div class="row">
-      <label>Link lasts <select id="shareDays"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
-      <button id="shareBtn">Make a link</button>
-      <button id="unshareBtn" class="secondary">End every link to this report</button>
-    </div>
-    <p id="shareOut" class="share" hidden></p>
-    <iframe id="reportFrame" class="report" title="Report" sandbox="allow-same-origin"></iframe>
-  </section>
+  <section id="appView" hidden><div id="page"></div></section>
 </main>
 <script type="module" src="app.js"></script>
 </body>

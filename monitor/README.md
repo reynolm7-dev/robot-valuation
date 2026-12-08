@@ -164,12 +164,21 @@ temperatures and modes), and the agent's version. No camera, no program, no file
 | `parts.mjs`, `line.mjs`, `service-record.mjs`, `risk.mjs`, `publish.mjs` | See "Other reports and tools" |
 | `record.mjs` | Records samples to JSON Lines, one per line |
 | `report.mjs` | Builds the HTML report from a recording |
+| `render.mjs` | The report page and its charts (pure, shared with the website's app) |
+| `analyse.mjs` | Everything about one robot in a week: findings, shifts, wear, spares, energy, stops, risk, and the weekly report. Pure; `weekly.mjs` and the app both use it |
+| `demo-site.mjs` | The website's demo factory: three simulated robots, six weeks ending now, stops, parts log and inspection results. Tests in `demo-site.test.mjs` |
+| `sha256.mjs` | SHA-256 without Node, for the service record's fingerprint in the browser |
 | `demo.mjs` | Simulator-only demo with faults introduced on purpose |
 | `probe.mjs` | Quick connection check |
 | `agent.mjs` | All-day monitor: hourly summaries, stop windows, raw data with a cap, reconnects. Tests in `agent.test.mjs` |
 | `outbox.mjs` | Outbox folder and the upload to Supabase, with retries |
 | `pull.mjs` | Assay's side: downloads a site's uploads, or copies in an offline outbox |
-| `weekly.mjs` | Weekly report from hourly summaries |
+| `weekly.mjs` | Weekly report from hourly summaries (reads the site folder, then `analyse.mjs`) |
+
+The website's app (`site/app/`) runs the same analysis in the browser: the build copies `rules`, `render`, `shifts`,
+`wear`, `stops`, `energy`, `risk`, `analyse`, `line`, `parts`, `service-record`, `sha256` and `demo-site` to
+`app/engine/`. Those files must not import a Node module at load (the build fails if one does); a command-line
+part imports `node:fs` and the rest inside its `if (process.argv...)` block.
 
 ## Limits to know
 

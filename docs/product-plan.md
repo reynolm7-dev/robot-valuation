@@ -187,7 +187,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
 - **Worth:** makes every other finding faster to understand and explain to a manager, an integrator or an insurer.
   Little value on its own.
 
-**F12. Online view** · In the trial (`site/app/`, `supabase/online.sql`, reports published with `monitor/publish.mjs`)
+**F12. Online view** · In the trial (`site/app/`, `supabase/online.sql` and `sites.sql`, reports published with `monitor/publish.mjs`). Every feature has a page: robots, one robot (findings, trends, shifts, wear and spares, energy, stops with 3D replay, risk, service record), line (bottleneck, what-if, plan a new cell), parts and quality (CSV read in the browser), reports with share links, settings, and connect a robot (self-serve upload token). A demo factory (`app/?demo=1`) shows all of it without signing in
 - **Job:** one signed-in place for a factory's robots, findings, reports and alerts.
 - **Takes in:** everything above that is switched on for the site.
 - **Shows:** sites, lines and robots with their latest findings; every weekly report; settings for source F.

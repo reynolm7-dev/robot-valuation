@@ -5,10 +5,6 @@
 //   part_id,result,reason            result: pass or fail; reason optional
 // The site folder's hourly summaries say how the robot was behaving when each part was made.
 // Usage: node monitor/parts.mjs monitor/runs/cell-3 --parts parts.csv [--quality quality.csv] [--part ID] [--out parts.html]
-import fs from 'node:fs';
-import path from 'node:path';
-import { parseArgs } from 'node:util';
-import { pathToFileURL } from 'node:url';
 import { fromWire, JOINTS } from './rules.mjs';
 
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
@@ -121,7 +117,8 @@ ${records.map(r => `<tr><td>${esc(r.part)}</td><td>${esc(r.cell)}</td><td>${iso(
 </table></div></main></body></html>`;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (globalThis.process?.argv?.[1]?.endsWith('parts.mjs')) {
+  const fs = await import('node:fs'), path = await import('node:path'), { parseArgs } = await import('node:util');
   const { values: a, positionals: [dir] } = parseArgs({ allowPositionals: true, options: {
     parts: { type: 'string' }, quality: { type: 'string' }, part: { type: 'string' }, out: { type: 'string' } } });
   if (!dir || !a.parts) { console.error('Usage: node monitor/parts.mjs <site folder> --parts parts.csv [--quality quality.csv] [--part ID] [--out file.html]'); process.exit(1); }

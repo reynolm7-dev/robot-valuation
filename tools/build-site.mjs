@@ -14,6 +14,17 @@ rmSync(OUT, { recursive: true, force: true });
 cpSync(SRC, OUT, { recursive: true, filter: s => !s.endsWith(".md") });   // notes for editors are not published
 const write = (rel, text) => { mkdirSync(dirname(join(OUT, rel)), { recursive: true }); writeFileSync(join(OUT, rel), text); };
 
+// The app runs the same analysis code as the monitor (monitor/*.mjs, pure modules with no Node imports at load), so
+// the browser and the weekly report can't disagree. Copied as .js, which every host serves as JavaScript.
+const ENGINE = ["rules", "render", "shifts", "wear", "stops", "energy", "risk", "analyse", "line", "parts", "service-record", "sha256", "demo-site"];
+for (const m of ENGINE) {
+  const code = readFileSync(join(ROOT, "monitor", m + ".mjs"), "utf8");
+  if (/^import .* from ['"]node:/m.test(code)) throw new Error(`monitor/${m}.mjs imports a Node module at load; the browser can't run it`);
+  write(`app/engine/${m}.js`, code.replace(/from '\.\/([\w-]+)\.mjs'/g, (_, n) => {
+    if (!ENGINE.includes(n)) throw new Error(`monitor/${m}.mjs imports ${n}.mjs, which isn't in the app's engine list`);
+    return `from './${n}.js'`; }));
+}
+
 // Host files: no Jekyll processing on GitHub Pages; a branded 404; security headers where the host supports them.
 write(".nojekyll", "");
 // The 404 is served at any depth, so it finds the site's home itself: "/" on a custom domain or Cloudflare,

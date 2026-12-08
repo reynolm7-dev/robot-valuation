@@ -1,6 +1,7 @@
 // F11: a stop replayed in 3D. The arm's pose at each moment comes from the joint angles in the stop recording, through
 // the robot's published geometry (Denavit-Hartenberg parameters). Drawn on a canvas, no libraries.
-// replay.html?stop=<id> replays a stop from your site (signed in); replay.html?demo=1 replays a simulator recording.
+// replay.html?stop=<id> replays a stop from your site (signed in); replay.html?demo=1 replays a simulator recording;
+// replay.html?demo=1&event=<id> replays a stop from the demo factory.
 import { rest, when } from './api.js';
 
 // Universal Robots e-Series geometry in metres: d1, a2, a3, d4, d5, d6 (from Universal Robots' published DH tables).
@@ -82,7 +83,12 @@ addEventListener('resize', size);
 async function load() {
   const p = new URLSearchParams(location.search);
   let e;
-  if (p.get('demo')) e = await (await fetch('demo-stop.json')).json();
+  if (p.get('demo')) $('backLink').href = './?demo=1#/robots';
+  if (p.get('event')) {
+    const { demoData } = await import('./data.js');
+    e = demoData().events.find(x => x.id === p.get('event'));
+    if (!e) throw new Error('That demo stop isn\'t in this demo. Open one from the demo factory.');
+  } else if (p.get('demo')) e = await (await fetch('demo-stop.json')).json();
   else if (p.get('stop')) {
     const [row] = await rest(`monitor_uploads?id=eq.${+p.get('stop')}&kind=eq.event&select=body`);
     if (!row) throw new Error('That stop isn\'t available to your account. Sign in on the robots page first.');
@@ -92,7 +98,7 @@ async function load() {
   if (!samples.length) throw new Error('This stop was recorded before the monitor kept joint angles, so it can\'t be replayed. Stops from now on can.');
   stopAt = e.at; model = e.robot?.model || 'UR5e';
   $('title').textContent = `${e.kind}, ${[e.robot?.model, e.robot?.serial].filter(Boolean).join(' ') || 'robot'}`;
-  $('when').textContent = `${when(e.at * 1000)}. ${p.get('demo') ? 'A recording from Universal Robots\' simulator. ' : ''}Drag to turn the view; the arm turns red from the moment it stopped.`;
+  $('when').textContent = `${when(e.at * 1000)}. ${p.get('event') ? 'Simulated data from the demo factory. ' : p.get('demo') ? 'A recording from Universal Robots\' simulator. ' : ''}Drag to turn the view; the arm turns red from the moment it stopped.`;
   $('scrub').max = samples.length - 1;
   frame = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt - 5));
   $('controls').hidden = false;
