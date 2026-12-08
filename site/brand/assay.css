@@ -6,7 +6,7 @@
    to choose; with no attribute, Vault is used. data-theme="porcelain" on any element (e.g. a printed report) makes just
    that element Porcelain: give it its own background from the tokens. */
 
-@import url("https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Grenze:wght@600;700&display=swap");
 
 /* Fallbacks sized to the brand fonts (measured: Barlow is 6% narrower than Arial, Barlow Condensed 26% narrower than
    Arial Bold), so text keeps its width while the brand fonts load and the page doesn't jump when they arrive. */
