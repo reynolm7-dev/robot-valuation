@@ -30,7 +30,7 @@ One fixed review a week (Tuesday, the Linear "Weekly review" issue). Thirty minu
 ## Rules that keep overhead low
 
 - **One source for each thing.** Product: `docs/product-plan.md`. Direction: `docs/long-term-plan.md` (public) and the
-  Linear document "The whole plan" (private). Contacts and calls: the Google Sheet. Tasks: Linear. Nothing is written in
+  Linear document "The whole plan" (private). Contacts, calls and the findings log: the Google Sheet. Tasks: Linear. Nothing is written in
   two places; the second place links to the first.
 - **Every document answers one question** and says at the top when it was written.
 - **Log a call within 5 minutes**, in the customer's words, not a summary.
@@ -50,7 +50,7 @@ One fixed review a week (Tuesday, the Linear "Weekly review" issue). Thirty minu
 | Alerts | Built in from the start: a missed alert is a missed stop | Database function and email |
 | Outreach follow-ups | The January round | Templates in the sheet, sent by you |
 | Invoicing | The first paying customers | A payment provider with monthly billing |
-| Checking findings were right | Every finding in the first trials | A record of each finding and what happened, feeding the risk score (F18) |
+| Checking findings were right | Every finding in the first trials, one row each in the sheet's Findings log tab | A record of each finding and what happened, feeding the risk score (F18) |
 
 ## Measures that count
 
