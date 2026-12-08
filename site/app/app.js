@@ -96,7 +96,7 @@ ${d.alerts.length ? `<div class="tablewrap"><table><tr><th>Sent</th><th>Alert</t
 const replayLink = s => s.id == null ? '' : `<a href="replay.html?${state.data.demo ? `demo=1&event=${encodeURIComponent(s.id)}` : `stop=${encodeURIComponent(s.id)}`}">Watch in 3D</a>`;
 
 // ---- One robot -----------------------------------------------------------------------------------------------------
-async function robotPage(serial) {
+async function robotPage(serial, sub) {
   const r = state.robots.find(x => x.serial === serial);
   if (!r) return page('<p>That robot isn\'t on this site. <a href="#/robots">All robots</a></p>', 'robots');
   page(`<p><a href="#/robots">All robots</a></p><h1>${esc(nameOf(r))}</h1><p class="muted">Working it out…</p>`, 'robots');
@@ -108,30 +108,38 @@ async function robotPage(serial) {
   const lvl = worst(a.findings), site = state.site, j = a.charts.joint;
   const rep = repeatedCauses(a.stops);
   const reports = state.data.reports.filter(x => !state.data.demo || x.id.endsWith('|' + r.serial));
-  page(`${head}
-<p class="verdict"><span class="lvl ${lvl}">${LEVEL[lvl]}.</span> ${lvl === 'ok' ? 'Nothing needs attention this week.' : 'Something changed against its normal. Details below.'}</p>
-<div class="jump" aria-label="On this page"><a href="#findings">Findings</a><a href="#trends">Trends</a><a href="#shifts">Shifts</a><a href="#wear">Wear</a><a href="#energy">Energy</a><a href="#stops">Stops</a><a href="#risk">Risk</a><a href="#record">Service record</a></div>
-<h2 id="findings">Findings this week</h2>
+  const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Records']];
+  const tab = T.some(([k]) => k === sub) ? sub : 'health';
+  const base = `#/robot/${encodeURIComponent(r.serial)}`;
+  const body = {
+    health: () => `<h2>Findings this week</h2>
 <div class="tablewrap"><table><tr><th>Check</th><th>Status</th><th>Detail</th></tr>
 ${a.findings.map(f => `<tr><td>${esc(f.check)}</td><td class="lvl ${f.level}">${LEVEL[f.level]}</td><td>${esc(f.detail)}</td></tr>`).join('')}</table></div>
-<h2 id="trends">Trends</h2>
+<h2>Trends</h2>
 <div class="charts">${chart('Cycle time, seconds (median each day)', 's', a.charts.cycle, a.baseEnd, { fromZero: true, span: 'One point a day' })}
 ${chart(`${JOINTS[j]} joint, mean current while moving, amps (median each day)`, 'A', a.charts.current, a.baseEnd, { span: 'One point a day' })}</div>
-<div id="shifts">${renderProduction(a.production, site)}</div>
-<div id="wear">${renderWear(a.trend, a.spares)}</div>
-<div id="energy">${renderEnergy(a.power, site.raw.priceEurPerKwh) || '<h2>Energy</h2><p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>'}</div>
-<h2 id="stops">Stops this week</h2>
+<h2>Chance of an unplanned stop</h2>
+<p><span class="lvl ${a.risk.band === 'high' ? 'act' : a.risk.band === 'medium' ? 'watch' : 'ok'}">${a.risk.band[0].toUpperCase() + a.risk.band.slice(1)}</span>, about ${Math.round(a.risk.p * 100)}% in the next 3 months${a.risk.drivers.length ? `, mostly from ${a.risk.drivers.map(d => ({ wear: 'joint wear', currentRise: 'rising current', stops: 'stops', heat: 'heat', age: 'age' })[d]).join(' and ')}` : ''}.</p>
+<p class="muted">A starting estimate from wear, current, stops, heat and age. It becomes a measured figure once Halberd has a year of real outcomes across many robots.</p>`,
+    production: () => renderProduction(a.production, site),
+    wear: () => renderWear(a.trend, a.spares),
+    energy: () => `${renderEnergy(a.power, site.raw.priceEurPerKwh) || '<h2>Energy</h2><p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>'}
+<h2>Stops this week</h2>
 ${rep.map(x => `<p><b>Repeated:</b> ${x.n} ${esc(x.kind.toLowerCase())}s with the same sign before them. Worth finding the cause once.</p>`).join('')}
 ${a.stops.length ? `<div class="tablewrap"><table><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th><th></th></tr>
-${a.stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(s.kind)}</td><td class="num">${s.seconds == null ? 'over a minute' : `${Math.round(s.seconds)} s`}</td><td>${esc(s.summary)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>` : '<p class="muted">None recorded this week.</p>'}
-<h2 id="risk">Chance of an unplanned stop</h2>
-<p><span class="lvl ${a.risk.band === 'high' ? 'act' : a.risk.band === 'medium' ? 'watch' : 'ok'}">${a.risk.band[0].toUpperCase() + a.risk.band.slice(1)}</span>, about ${Math.round(a.risk.p * 100)}% in the next 3 months${a.risk.drivers.length ? `, mostly from ${a.risk.drivers.map(d => ({ wear: 'joint wear', currentRise: 'rising current', stops: 'stops', heat: 'heat', age: 'age' })[d]).join(' and ')}` : ''}.</p>
-<p class="muted">A starting estimate from wear, current, stops, heat and age. It becomes a measured figure once Halberd has a year of real outcomes across many robots.</p>
-<h2 id="record">Service record</h2>
+${a.stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(s.kind)}</td><td class="num">${s.seconds == null ? 'over a minute' : `${Math.round(s.seconds)} s`}</td><td>${esc(s.summary)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>` : '<p class="muted">None recorded this week.</p>'}`,
+    records: () => `<h2>Service record</h2>
 <p>One dated page with this robot's hours, cycles, findings, stops and repairs, and a fingerprint so a buyer, lessor or insurer can check it wasn't edited.</p>
 <p class="row"><button id="openRecord">Open the service record</button></p>
 <div id="recordOut"></div>
-${reports.length ? `<h2>Weekly reports</h2><ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">Week to ${esc(x.week_ending)}</a></li>`).join('')}</ul>` : ''}`, 'robots');
+<h2>Weekly reports</h2>
+${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">Week to ${esc(x.week_ending)}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
+  };
+  page(`${head}
+<p class="verdict"><span class="lvl ${lvl}">${LEVEL[lvl]}.</span> ${lvl === 'ok' ? 'Nothing needs attention this week.' : 'Something changed against its normal. See Health.'}</p>
+<nav class="rtabs" aria-label="Robot sections">${T.map(([k, label]) => `<a href="${base}/${k}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
+<section class="rtab" aria-label="${T.find(([k]) => k === tab)[1]}">${body[tab]()}</section>`, 'robots');
+  if (tab !== 'records') return;
   $('openRecord').onclick = () => {
     const rec = serviceRecord(r.hours, r.events, state.data.repairs?.[r.serial] || []);
     $('recordOut').innerHTML = `<p class="row"><button id="printRecord" class="secondary">Print or save as PDF</button></p><iframe id="recordFrame" class="report" title="Service record" sandbox="allow-same-origin allow-modals"></iframe>`;
@@ -261,13 +269,48 @@ ${q.reasons.length ? `<div class="tablewrap"><table><tr><th>Reject reason</th><t
 }
 
 // ---- Reports -------------------------------------------------------------------------------------------------------
+// A list page: search, one filter, newest first by default, pages of 10 (pagination always shows)
+const reportsView = { q: '', week: '', asc: false, page: 1 };
 function reportsPage() {
-  const list = state.data.reports;
+  const all = state.data.reports, v = reportsView, PER = 10;
+  const weeks = [...new Set(all.map(r => r.week_ending))].sort().reverse();
   page(`<h1>Reports</h1>
 <p class="lead">One report a robot a week: findings against its normal, production by shift, wear, energy and stops. ${state.data.demo ? 'In the demo they are made in your browser from the simulated data.' : 'Share one with your integrator through a private link that expires.'}</p>
-${list.length ? `<div class="tablewrap"><table><tr><th>Week to</th><th>Report</th></tr>${list.map(r => `<tr><td class="num">${esc(r.week_ending)}</td><td><a href="#/report/${encodeURIComponent(r.id)}">${esc(r.title)}</a></td></tr>`).join('')}</table></div>`
-    : '<div class="empty"><p>The first weekly report arrives after the robot\'s first full week. Until then, each robot\'s page shows this week as it happens.</p><p><a class="btn" href="#/robots">See this week</a></p></div>'}`, 'reports');
+<div class="listbar">
+  <label class="search"><span>Search</span><input id="repQ" type="search" placeholder="Robot or report name" value="${esc(v.q)}" aria-keyshortcuts="/"></label>
+  <label class="filter"><span>Week to</span><select id="repWeek"><option value="">All weeks</option>${weeks.map(w => `<option${w === v.week ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>
+</div>
+<div id="repChips" class="chips"></div>
+<div class="listframe"><div id="repTable"></div><nav class="pager" aria-label="Report pages"><button type="button" id="repPrev" class="secondary">Previous</button><span id="repPage" aria-live="polite"></span><button type="button" id="repNext" class="secondary">Next</button></nav></div>`, 'reports');
+  const draw = () => {
+    const q = v.q.trim().toLowerCase();
+    const rows = all.filter(r => (!v.week || r.week_ending === v.week) && (!q || r.title.toLowerCase().includes(q)))
+      .sort((a, b) => (a.week_ending < b.week_ending ? -1 : a.week_ending > b.week_ending ? 1 : a.title.localeCompare(b.title)) * (v.asc ? 1 : -1));
+    const pages = Math.max(1, Math.ceil(rows.length / PER)); v.page = Math.min(v.page, pages);
+    const shown = rows.slice((v.page - 1) * PER, v.page * PER);
+    $('repChips').innerHTML = v.week ? `<button type="button" class="chip" id="repClear">Week to ${esc(v.week)} <span aria-hidden="true">×</span><span class="vh">Remove filter</span></button>` : '';
+    if ($('repClear')) $('repClear').onclick = () => { v.week = ''; $('repWeek').value = ''; v.page = 1; draw(); };
+    const sortBtn = `<button type="button" class="sortBtn" id="repSort" aria-label="Week to, sorted ${v.asc ? 'oldest' : 'newest'} first. Change order">Week to <span aria-hidden="true">${v.asc ? '↑' : '↓'}</span></button>`;
+    $('repTable').innerHTML = `<div class="tablewrap"><table><thead><tr><th aria-sort="${v.asc ? 'ascending' : 'descending'}">${sortBtn}</th><th>Report</th></tr></thead><tbody>${
+      shown.length ? shown.map(r => `<tr><td class="num">${esc(r.week_ending)}</td><td><a class="rowlink" href="#/report/${encodeURIComponent(r.id)}">${esc(r.title)}</a></td></tr>`).join('')
+      : `<tr><td colspan="2" class="emptyrow">${all.length ? 'No reports match. <button type="button" class="linkBtn" id="repReset">Clear search and filter</button>'
+        : 'The first weekly report arrives after the robot\'s first full week. Until then, each robot\'s page shows this week as it happens. <a href="#/robots">See this week</a>'}</td></tr>`}</tbody></table></div>`;
+    $('repSort').onclick = () => { v.asc = !v.asc; draw(); $('repSort').focus(); };
+    if ($('repReset')) $('repReset').onclick = () => { v.q = ''; v.week = ''; v.page = 1; $('repQ').value = ''; $('repWeek').value = ''; draw(); };
+    $('repPage').textContent = `Page ${v.page} of ${pages}, ${rows.length} report${rows.length === 1 ? '' : 's'}`;
+    $('repPrev').disabled = v.page <= 1; $('repNext').disabled = v.page >= pages;
+  };
+  $('repQ').oninput = e => { v.q = e.target.value; v.page = 1; draw(); };
+  $('repWeek').onchange = e => { v.week = e.target.value; v.page = 1; draw(); };
+  $('repPrev').onclick = () => { v.page--; draw(); };
+  $('repNext').onclick = () => { v.page++; draw(); };
+  draw();
 }
+// "/" focuses the search on a list page
+addEventListener('keydown', e => {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+  const q = $('repQ'); if (q) { e.preventDefault(); q.focus(); }
+});
 
 let reportId = null;
 async function reportPage(id) {
@@ -310,15 +353,16 @@ function settingsPage() {
   const order = state.robots.map(r => r.serial);
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
+<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a></nav>
 <form id="settingsForm">
-<h2>Shifts</h2>
+<h2 id="setShifts">Shifts</h2>
 <p class="muted">Times on the hour, in the factory's time. A shift can run past midnight. Leave a row's name empty to drop it.</p>
 <div class="tablewrap"><table><tr><th>Name</th><th>From</th><th>To</th><th>No one on the floor</th></tr>
 ${shifts.map((x, k) => `<tr><td><input name="sname${k}" value="${esc(x.name || '')}" aria-label="Shift ${k + 1} name"></td><td><select name="sfrom${k}" aria-label="Shift ${k + 1} from">${hourOpts(x.from || '06:00')}</select></td>
 <td><select name="sto${k}" aria-label="Shift ${k + 1} to">${hourOpts(x.to || '14:00')}</select></td><td><input type="checkbox" name="sun${k}"${(s.unattended || []).includes(x.name) ? ' checked' : ''} aria-label="Shift ${k + 1} unattended"></td></tr>`).join('')}
 </table></div>
 <label>Time zone <input name="timezone" value="${esc(s.timezone || 'Europe/Dublin')}"></label>
-<h2>Output and cost</h2>
+<h2 id="setOutput">Output and cost</h2>
 <div class="formgrid">
 <label>Parts made each cycle <input name="partsPerCycle" type="number" min="0" step="1" value="${s.partsPerCycle ?? ''}"></label>
 <label>Target cycle time, seconds <input name="targetCycleSeconds" type="number" min="0" step="0.1" value="${s.targetCycleSeconds ?? ''}"></label>
@@ -326,18 +370,19 @@ ${shifts.map((x, k) => `<tr><td><input name="sname${k}" value="${esc(x.name || '
 <label>Value of a part, € <input name="eurPerPart" type="number" min="0" step="0.1" value="${s.eurPerPart ?? ''}"></label>
 <label>Hours the line runs a week <input name="hoursPerWeek" type="number" min="1" max="168" value="${s.hoursPerWeek ?? ''}"></label>
 </div>
-<h2>Robots and line order</h2>
+<h2 id="setRobots">Robots and line order</h2>
 ${state.robots.length ? `<div class="tablewrap"><table><tr><th>Serial</th><th>Name</th><th>Place in the line</th></tr>
 ${state.robots.map(r => `<tr><td class="num">${esc(r.serial)}</td><td><input name="rname_${esc(r.serial)}" value="${esc(s.robots?.[r.serial]?.name || '')}" placeholder="Cell 1: lathe tending" aria-label="Name for ${esc(r.serial)}"></td>
 <td><input name="rpos_${esc(r.serial)}" type="number" min="1" max="${order.length}" value="${order.indexOf(r.serial) + 1}" aria-label="Place in the line for ${esc(r.serial)}"></td></tr>`).join('')}</table></div>` : '<p class="muted">Robots appear here once their monitor sends data.</p>'}
-<h2>Spare parts</h2>
+<h2 id="setSpares">Spare parts</h2>
 <p class="muted">For the spare parts forecast: what to order for a wearing joint, and how long it takes to arrive. Ask your integrator.</p>
 <div class="tablewrap"><table><tr><th>Joint</th><th>Part</th><th>Lead time, weeks</th><th>Price, €</th></tr>
 ${spares.map((x, k) => `<tr><td><select name="pj${k}" aria-label="Spare ${k + 1} joint"><option value="">None</option>${JOINTS.map(n => `<option${n === x.joint ? ' selected' : ''}>${n}</option>`).join('')}</select></td>
 <td><input name="pp${k}" value="${esc(x.part || '')}" aria-label="Spare ${k + 1} part"></td><td><input name="pl${k}" type="number" min="0" value="${x.leadTimeWeeks ?? ''}" aria-label="Spare ${k + 1} lead time"></td>
 <td><input name="pe${k}" type="number" min="0" value="${x.priceEur ?? ''}" aria-label="Spare ${k + 1} price"></td></tr>`).join('')}</table></div>
-<p class="row"><button>Save settings</button></p>
-</form>`, 'settings');
+<p class="row savebar"><button>Save settings</button></p>
+</form></div>`, 'settings');
+  document.querySelectorAll('.setnav a').forEach(a => a.onclick = e => { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
   $('settingsForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
     const raw = { ...s, timezone: f.get('timezone').trim() || 'Europe/Dublin', shifts: [], unattended: [], robots: { ...(s.robots || {}) }, spares: [] };
     for (let k = 0; k < 4; k++) { const name = f.get(`sname${k}`).trim(); if (!name) continue;
@@ -403,9 +448,9 @@ function startPage() {
 const ROUTES = { robots: robotsPage, robot: robotPage, line: linePage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage };
 async function route() {
   say('');
-  const [, name = 'robots', arg] = location.hash.split('/');
+  const [, name = 'robots', arg, sub] = location.hash.split('/');
   if (!state.data && !['connect', 'account'].includes(name)) return startPage();
-  try { await (ROUTES[name] || robotsPage)(arg && decodeURIComponent(arg)); } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
+  try { await (ROUTES[name] || robotsPage)(arg && decodeURIComponent(arg), sub); } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
 }
 
 function fillPicker(selected) {
@@ -446,6 +491,9 @@ async function start() {
   route();
 }
 
+const authPane = up => { $('signInPane').hidden = up; $('signUpPane').hidden = !up; (up ? $('signUpPane') : $('signInPane')).querySelector('h1').focus(); };
+$('toSignUp').onclick = () => authPane(true);
+$('toSignIn').onclick = () => authPane(false);
 $('signInForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
   busy(e.submitter, async () => { await signIn(f.get('email'), f.get('password')); location.hash = '#/robots'; location.reload(); }); };
 $('signUpForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);

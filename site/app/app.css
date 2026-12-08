@@ -105,3 +105,81 @@ code, .code { font-family: var(--font-mono); font-size: 14px }
 .code { background: var(--surface); border: 1px solid var(--hairline); padding: 12px; overflow-x: auto; white-space: pre }
 .row a { white-space: nowrap }
 @media (max-width: 560px) { h1 { font-size: 34px } .top .tools { gap: 10px } .stats dd { font-size: 16px } }
+
+/* Report pieces shared with the weekly report (monitor/render.mjs, shifts, wear, energy): tiles, bars and the
+   day-by-shift grid. The report names its colours --ok, --watch, --flag...; here they map to the site's tokens. */
+:root { --muted: var(--ink-muted); --rule: var(--hairline); --strong: var(--rule-strong); --flag: var(--flagged); --watch: var(--brass); --ok: var(--steel); --track: var(--surface-sunken) }
+.lvl.watch { color: var(--watch) }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); margin: 12px 0 }
+.tile { background: var(--surface); padding: 14px 16px; border-top: 4px solid var(--tone, var(--ok)); --tone: var(--ok) }
+.tile.watch { --tone: var(--watch) } .tile.act { --tone: var(--flag) }
+.tile .k { font-size: 13px; color: var(--muted) }
+.tile .v { display: block; font: 700 40px/1 var(--font-display); margin: 6px 0 4px }
+.tile .lv { font: 600 13px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--tone) }
+.tile p { font-size: 14px; margin: 6px 0 0; color: var(--muted) }
+.oks { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px }
+.oks li::before { content: "✓ "; color: var(--ok); font-weight: 600 }
+.bars { list-style: none; margin: 12px 0; padding: 12px 16px; background: var(--surface); border: 1px solid var(--rule); display: grid; gap: 10px }
+.bars li { display: grid; grid-template-columns: minmax(110px, 1.2fr) 3fr minmax(64px, auto); gap: 12px; align-items: center; font-size: 14px }
+.bars .bar { display: block; position: relative; height: 14px; min-width: 0; margin: 0; border: 0; background: var(--track) }
+.bars .bar i { position: absolute; inset: 0 auto 0 0; background: var(--tone, var(--ok)) }
+.bars .bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--strong) }
+.bars li.watch { --tone: var(--watch) } .bars li.act { --tone: var(--flag) }
+.bars .val { font: 500 13px/1.2 var(--font-mono); text-align: right; white-space: nowrap }
+.bars .sub { display: block; font-size: 12px; color: var(--muted) }
+.heat { display: grid; gap: 2px; margin: 12px 0; font: 500 12px/1 var(--font-mono) }
+.heat div { padding: 8px 6px; background: var(--surface); text-align: center; white-space: nowrap }
+.heat .h { white-space: normal; line-height: 1.2; background: transparent; color: var(--muted); text-align: left; font-family: var(--font-sans); font-size: 13px }
+.heat .c { background: color-mix(in srgb, var(--ok) calc(var(--p) * 100%), var(--surface)); color: var(--ink) }
+.heat .c.hi { color: var(--surface) }
+.heat .none { color: var(--muted) }
+.big { font: 700 34px/1 var(--font-display) }
+@media (max-width: 560px) { .bars li { grid-template-columns: 1fr minmax(64px, auto); } .bars li .bar { grid-column: 1 / -1; grid-row: 2 } }
+
+/* Robot page sections as tabs: one named record, five sections, each its own view (#/robot/<serial>/<tab>) */
+.rtabs { display: flex; gap: 0; margin: 20px 0 0; border-bottom: 1px solid var(--rule-strong); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none }
+.rtabs a { flex: none; scroll-snap-align: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font: 600 16px/1 var(--font-display); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-muted); text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px }
+.rtabs a:hover { color: var(--ink) }
+.rtabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--brass) }
+.rtabs a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
+.rtab > h2:first-child, .rtab > :first-child h2:first-child { margin-top: 24px }
+
+/* List pages (Reports): toolbar with a labelled search and one filter, chips for active filters, a framed table, pages */
+.listbar { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; margin: 20px 0 8px }
+.listbar label { display: grid; gap: 6px; font-size: 14px; color: var(--ink-muted) }
+.listbar .search { flex: 1 1 280px; max-width: 420px }
+.listbar .filter { flex: 0 1 200px }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 0; margin-bottom: 8px }
+.chip { min-height: 32px; padding: 0 10px; font: 500 13px/1 var(--font-mono); background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong); text-transform: none; letter-spacing: 0 }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.listframe { background: var(--surface); border: 1px solid var(--hairline) }
+.listframe table { margin: 0; border: 0 }
+.listframe th, .listframe td { border-left: 0; border-right: 0 }
+.sortBtn { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-transform: none; letter-spacing: 0; cursor: pointer }
+.sortBtn:hover { background: none; color: var(--ink); text-decoration: underline }
+.rowlink { display: block; padding: 2px 0 }
+tbody tr:has(.rowlink):hover { background: var(--surface-sunken) }
+.emptyrow { padding: 20px 12px; color: var(--ink-muted) }
+.linkBtn { min-height: 0; padding: 0; border: 0; background: none; color: var(--ink); text-decoration: underline; font: inherit; text-transform: none; letter-spacing: 0 }
+.linkBtn:hover { background: none; color: var(--brass) }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--hairline); font-size: 14px; color: var(--ink-muted) }
+.pager button { min-height: 44px }
+.pager button:disabled { opacity: 1; color: var(--ink-muted); border-color: var(--hairline); cursor: default }
+
+/* Settings: a sticky section list beside the fields on wide screens, a stacked list above them on narrow ones */
+.setgrid { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; align-items: start; margin-top: 8px }
+.setnav { position: sticky; top: 16px; display: grid; border-left: 1px solid var(--hairline); margin-top: 36px }
+.setnav a { padding: 10px 14px; min-height: 44px; display: flex; align-items: center; color: var(--ink-muted); text-decoration: none; font-size: 15px; margin-left: -1px; border-left: 2px solid transparent }
+.setnav a:hover { color: var(--ink); border-left-color: var(--rule-strong) }
+.setgrid h2 { scroll-margin-top: 16px }
+.savebar { position: sticky; bottom: 0; background: var(--ground); padding: 12px 0; border-top: 1px solid var(--hairline); margin-top: 24px }
+@media (max-width: 800px) { .setgrid { grid-template-columns: 1fr; gap: 0 } .setnav { position: static; margin-top: 16px; grid-template-columns: 1fr 1fr; border-left: 0; border-top: 1px solid var(--hairline) } .setnav a { border-left: 0; border-bottom: 1px solid var(--hairline); margin-left: 0 } }
+
+/* Sign in, create an account, set a password: one task per screen, in a centred card */
+.auth { display: grid; justify-items: center; padding-top: 24px }
+.authcard { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--hairline); padding: 28px 28px 24px }
+.authcard h1 { font-size: 36px; margin: 0 0 6px }
+.authcard h1:focus { outline: none }
+.authcard form { display: grid; gap: 14px; margin-top: 18px }
+.authswap { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--hairline); font-size: 15px }
+.authalt { margin-top: 16px; font-size: 15px; color: var(--ink-muted) }

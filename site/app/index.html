@@ -35,44 +35,44 @@
 <main id="main">
   <div id="msg" class="msg" role="status" hidden></div>
 
-  <section id="signInView" hidden>
-    <h1>Your robots</h1>
-    <p class="lead">Health, production by shift, wear and spare parts, energy, stops in 3D, the line's bottleneck and part traceability, for the robots in your factory.</p>
-    <div class="choices">
-      <div class="panel">
-        <h2 class="plain">See it working</h2>
-        <p>A simulated factory with three robots tending machines: one wearing, one with a slow gripper, one with repeated stops. No sign-in needed.</p>
-        <a class="btn" href="?demo=1#/robots">Open the demo factory</a>
-      </div>
-      <div class="panel">
-        <h2 class="plain">Sign in</h2>
+  <section id="signInView" class="auth" hidden>
+    <div class="authcard">
+      <div id="signInPane">
+        <h1 tabindex="-1">Sign in</h1>
+        <p class="muted">See your robots' health, reports and stops.</p>
         <form id="signInForm">
           <label>Email <input name="email" type="email" autocomplete="email" required></label>
           <label>Password <input name="password" type="password" autocomplete="current-password" minlength="10" required></label>
           <div class="row"><button type="submit">Sign in</button><button type="button" class="link" id="forgot">Forgot your password?</button></div>
         </form>
+        <p class="authswap">New to Halberd? <button type="button" class="link" id="toSignUp">Create an account</button></p>
       </div>
-    </div>
-    <h2>New here</h2>
-    <div class="panel">
-      <p>Create an account, then connect your first robot from the website. You get the monitor's settings file there.</p>
-      <form id="signUpForm">
+      <div id="signUpPane" hidden>
+        <h1 tabindex="-1">Create an account</h1>
+        <p class="muted">Then connect your first robot. You get the monitor's settings file on the next page.</p>
+        <form id="signUpForm">
         <label>Your name <input name="full_name" autocomplete="name" maxlength="120" required></label>
         <label>Company <input name="company" autocomplete="organization" maxlength="160" required></label>
         <label>You work for <select name="role"><option value="factory">A factory that runs the robots</option><option value="integrator">An integrator that services them</option></select></label>
         <label>Email <input name="email" type="email" autocomplete="email" required></label>
         <label>Password, at least 10 characters <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
         <div><button type="submit">Create account</button></div>
-      </form>
+        </form>
+        <p class="authswap">Already have an account? <button type="button" class="link" id="toSignIn">Back to sign in</button></p>
+      </div>
     </div>
+    <p class="authalt">Just looking? <a href="?demo=1#/robots">Open the demo factory</a>. No sign-in needed.</p>
   </section>
 
-  <section id="setPasswordView" hidden>
-    <h1>Set a new password</h1>
-    <div class="panel"><form id="setPasswordForm">
-      <label>New password, at least 10 characters <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
-      <div><button type="submit">Save password</button></div>
-    </form></div>
+  <section id="setPasswordView" class="auth" hidden>
+    <div class="authcard">
+      <h1>Set a new password</h1>
+      <form id="setPasswordForm">
+        <label>New password, at least 10 characters <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+        <div><button type="submit">Save password</button></div>
+      </form>
+      <p class="authswap"><a href="./">Back to sign in</a></p>
+    </div>
   </section>
 
   <section id="appView" hidden><div id="page"></div></section>
