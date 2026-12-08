@@ -272,7 +272,7 @@ table.compTable input[type=checkbox]{width:24px;height:24px}
 .nav a:hover{border-bottom-color:var(--ink)}
 .nav a[aria-current="page"]{border-bottom-color:var(--brass)}
 .barTools{display:flex;align-items:center;gap:var(--space-3)}
-.themeBtn,.menuBtn,.acctBtn{min-height:36px;padding:0 var(--space-3);background:transparent;color:var(--ink);border:1px solid var(--rule-strong);font:600 14px/1 var(--font-display);letter-spacing:.1em;text-transform:uppercase;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.themeBtn,.menuBtn,.acctBtn{min-height:44px;min-width:44px;padding:0 var(--space-3);background:transparent;color:var(--ink);border:1px solid var(--rule-strong);font:600 14px/1 var(--font-display);letter-spacing:.1em;text-transform:uppercase;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .themeBtn:hover,.menuBtn:hover,.acctBtn:hover{background:var(--ink);color:var(--ground);border-color:var(--ink)}
 .themeBtn{color:var(--ink-muted);border-color:transparent}
 .acctBtn .dot{width:7px;height:7px;background:var(--verified)}
