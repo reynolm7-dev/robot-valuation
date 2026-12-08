@@ -6,6 +6,22 @@ Rewritten 7 December 2026. The used-robot marketplace is dropped. Assay is one i
 production really runs.** Each step earns money from that knowledge and adds to it. Each step starts only when the
 one before has proved itself (the "gate").
 
+## In one line: Shopify for robot-run factories
+
+Shopify lets anyone run a shop without building the technology behind it. **Assay lets any factory run robots
+without its own automation team.** The factory keeps its name, its robots and its data; Assay is the layer that keeps
+them running and makes them better.
+
+| Shopify | Assay |
+|---|---|
+| A shop runs on Shopify, under its own name | A factory runs its robots through Assay, under its own name, with its own data |
+| A monthly subscription | A monthly fee per robot. Monitoring is the starter plan |
+| A small cut of every sale | A fee per good part made, once Assay runs the cell |
+| An app store: others add features | Other companies' robots, grippers, software and integrators plug into Assay |
+| Shopify Capital: lending priced from sales data | Robot financing priced from the running data |
+| Works with any supplier | Works with any robot brand, Universal Robots first |
+| Its own hardware, later | Assay's own robots, later, built from what the fleet has taught it |
+
 ## The steps
 
 | Step | What Assay does | Paid for | What it adds | Gate to the next step |
