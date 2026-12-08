@@ -34,7 +34,7 @@ export function siteSettings(raw = {}) {
   for (const n of unattended) if (!shifts.some(s => s.name === n)) throw new Error(`unattended shift "${n}" isn't in the shift list`);
   const target = raw.targetCycleSeconds > 0 ? +raw.targetCycleSeconds : null;
   const partsPerCycle = raw.partsPerCycle > 0 ? +raw.partsPerCycle : null;
-  return { timezone, shifts, byHour, unattended, target, partsPerCycle };
+  return { timezone, shifts, byHour, unattended, target, partsPerCycle, raw };
 }
 
 // The factory's local date and hour at time t (seconds).

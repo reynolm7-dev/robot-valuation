@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { fromWire, mergeSummaries, JOINTS } from './rules.mjs';
 import { renderReport, chart, risingJoint } from './report.mjs';
 import { siteSettings, productionByShift, renderProduction } from './shifts.mjs';
+import { wearTrend, sparesForecast, renderWear } from './wear.mjs';
 
 const DAY = 86400;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -51,7 +52,9 @@ export function buildWeekly(dir, { baselineDays = 3, weekEnding } = {}) {
     chart(`${JOINTS[j]} joint, mean current while moving, amps (median each hour)`, 'A',
       shown.map(p => ({ x: p.at, y: median(p.s.cycles.map(c => c.meanCurrent[j])) })), baseEnd, { span }),
   ];
+  const trend = wearTrend(hours, base, end);
   const extra = `${renderProduction(productionByShift(hours, start, end, site), site)}
+${renderWear(trend, sparesForecast(trend, site.raw.spares))}
 <h2>Stops this week</h2>
 ${weekEvents.length ? `<div class="tablewrap"><table><tr><th>When (UTC)</th><th>What</th></tr>
 ${weekEvents.map(e => `<tr><td class="num">${esc(new Date(e.at * 1000).toISOString().slice(0, 16).replace('T', ' '))}</td><td>${esc(e.kind)}</td></tr>`).join('\n')}
