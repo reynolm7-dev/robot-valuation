@@ -21,124 +21,117 @@
     <img src="img/photo/cell.jpg" srcset="img/photo/cell-960.jpg 960w, img/photo/cell.jpg 1916w" sizes="100vw" width="1916" height="1277" alt="" fetchpriority="high" class="bg shiftRight">
     <div class="wrap">
       <h1 id="heroTitle">The service behind your robots.</h1>
-      <p class="lede">Assay keeps the robots in your factory running. Start with a weekly health report on the Universal Robots arms you already have, and catch a problem before the line stops. Your robots, your name and your data stay yours.</p>
+      <p class="lede">Weekly health reports on the Universal Robots arms you already have. Catch the problem before the line stops.</p>
       <div class="ctas"><a class="btn" id="trialCta" href="mailto:reynolm7@tcd.ie?subject=Free%20monitoring%20trial&amp;body=Robot%20%28model%20and%20rough%20age%29%3A%0AWhat%20it%20does%3A%0ACompany%20and%20town%3A%0AA%20good%20time%20for%20a%2015-minute%20call%3A%0A">Start a free trial</a><a class="btn secondary" href="app/?demo=1#/robots">Try the demo factory</a></div>
       <dl class="readout" aria-label="Assay monitoring in figures">
-        <div><dt>Read-only</dt><dd>We never send the robot a command or change its program</dd></div>
-        <div><dt>4 weeks</dt><dd>Free trial on one robot, for our first three factories</dd></div>
-        <div><dt>Weekly</dt><dd>A health report on every robot, every week</dd></div>
-        <div><dt>UR</dt><dd>CB3 and e-Series arms today. Other brands planned</dd></div>
+        <div><dt>Read-only</dt><dd>Never changes a program</dd></div>
+        <div><dt>Weekly</dt><dd>A report on every robot</dd></div>
+        <div><dt>4 weeks</dt><dd>Free on one robot</dd></div>
+        <div><dt>UR</dt><dd>CB3 and e-Series</dd></div>
       </dl>
       <p class="credit" id="heroCredit">Photo: Shixart1985, <a href="https://creativecommons.org/licenses/by/2.0" rel="license noopener" target="_blank">CC BY 2.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Robot_arm_works_on_a_small_component_in_a_lab_setting.jpg" target="_blank" rel="noopener">source</a>, toned black and white, cropped by Assay</p>
     </div>
   </section>
 
   <div class="wrap">
-    <section class="lsec" id="plans" aria-labelledby="plansTitle">
-      <div class="sectionHead"><h2 id="plansTitle">Start with one robot. Grow from there.</h2></div>
-      <div class="plans">
-        <article class="plan"><em class="st now">In the trial</em><h3>Watch</h3>
-          <p>Health reports and alerts on the robots you already have. Read-only: we never change a robot's program.</p>
-          <ul><li>Every joint checked against its own baseline</li><li>Cycle time, stops and time producing</li><li>A report every week, an email when it needs action</li><li>A monthly fee per robot after the free trial</li></ul></article>
-        <article class="plan"><em class="st later">Planned</em><h3>Guarantee</h3>
-          <p>We stand behind the robots we watch. If one stops without a warning from us, you're paid for the lost time. Built with an insurance partner.</p>
-          <ul><li>Cover for each robot, priced from its own data</li><li>The same read-only connection</li><li>Repairs by whoever services it now, with the data in hand</li></ul></article>
-        <article class="plan"><em class="st later">Planned</em><h3>Partners</h3>
-          <p>Your integrator, your robot maker and your tools, working from one record of every robot.</p>
-          <ul><li>Reports and stop recordings shared with whoever services the robot</li><li>FANUC, ABB and KUKA, as factories ask</li><li>A robot's service record, for selling, leasing or insuring it</li></ul></article>
+    <section class="lsec" id="board" aria-labelledby="boardTitle">
+      <div class="sectionHead"><h2 id="boardTitle">One look tells you which robot needs you</h2><a class="more" href="app/?demo=1#/robots">Open the demo factory</a></div>
+      <div class="board">
+        <article class="rcard watch" aria-labelledby="rc1">
+          <header><h3 id="rc1">Cell 1, lathe tending</h3><em class="lvl">Watch</em></header>
+          <p class="big"><b>+27%</b> grip time</p>
+          <svg class="spark" viewBox="0 0 200 56" preserveAspectRatio="none" role="img" aria-label="Grip time over six weeks, rising from 210 to 267 milliseconds">
+            <rect class="band" x="0" y="42" width="200" height="14"/>
+            <polyline class="line" points="0,49 20,48.3 40,49.7 60,47.6 80,45.5 100,40.6 120,35 140,27.3 160,19.6 180,14 200,9.1"/>
+            <circle class="dot" cx="200" cy="9.1" r="3.5"/>
+          </svg>
+          <p class="cap">267 ms against 210 ms. Check the gripper's air.</p>
+        </article>
+        <article class="rcard watch" aria-labelledby="rc2">
+          <header><h3 id="rc2">Cell 2, mill tending</h3><em class="lvl">Order a spare</em></header>
+          <p class="big"><b>4.5</b> weeks to service</p>
+          <svg class="spark" viewBox="0 0 200 56" preserveAspectRatio="none" role="img" aria-label="Shoulder joint wear over six weeks, projected to reach its limit in four and a half weeks">
+            <line class="limit" x1="0" y1="7" x2="200" y2="7"/>
+            <polyline class="line" points="0,52 18,49.5 36,45 55,40.8 73,36.4 91,32 109,26.6"/>
+            <polyline class="proj" points="109,26.6 191,7"/>
+            <circle class="dot" cx="109" cy="26.6" r="3.5"/>
+          </svg>
+          <p class="cap">Shoulder wearing steadily. The part takes 4 weeks to arrive.</p>
+        </article>
+        <article class="rcard flag" aria-labelledby="rc3">
+          <header><h3 id="rc3">Cell 3, deburr and pack</h3><em class="lvl">Act now</em></header>
+          <p class="big"><b>4</b> stops this week</p>
+          <svg class="spark bars" viewBox="0 0 200 56" preserveAspectRatio="none" role="img" aria-label="Protective stops each day this week: 0, 1, 0, 2, 0, 1, 0">
+            <rect x="2" y="54" width="22" height="2"/><rect class="on" x="31" y="30" width="22" height="26"/><rect x="60" y="54" width="22" height="2"/><rect class="on" x="89" y="4" width="22" height="52"/><rect x="118" y="54" width="22" height="2"/><rect class="on" x="147" y="30" width="22" height="26"/><rect x="176" y="54" width="22" height="2"/>
+          </svg>
+          <p class="cap">All on the elbow. Each one is recorded, so you can replay it.</p>
+        </article>
+        <article class="rwide" aria-labelledby="rw1">
+          <h3 id="rw1">Time producing</h3>
+          <ul class="hbars">
+            <li><span>Cell 1</span><i style="--v:89%"></i><b>89%</b></li>
+            <li><span>Cell 2</span><i style="--v:94%"></i><b>94%</b></li>
+            <li><span>Cell 3</span><i style="--v:91%"></i><b>91%</b></li>
+          </ul>
+        </article>
+        <article class="rwide" aria-labelledby="rw2">
+          <h3 id="rw2">Seconds a cycle, and the bottleneck</h3>
+          <ul class="hbars secs">
+            <li><span>Cell 1</span><i style="--v:62%"></i><b>62 s</b></li>
+            <li class="slow"><span>Cell 2</span><i style="--v:88%"></i><b>88 s</b></li>
+            <li><span>Cell 3</span><i style="--v:41%"></i><b>41 s</b></li>
+          </ul>
+        </article>
       </div>
+      <p class="boardNote">Simulated numbers from the demo factory. <a href="monitoring/sample-report.html">See a full weekly report</a></p>
     </section>
 
     <section class="lsec" id="features" aria-labelledby="featTitle">
-      <div class="sectionHead"><h2 id="featTitle">Everything it does, and what's next</h2><a class="more" href="app/?demo=1#/robots">Try every feature in the demo</a></div>
-      <ul class="regKey" aria-label="What the status marks mean"><li><em class="st now">In the trial</em> Works today, on every trial robot.</li><li><em class="st next">Building now</em> Ready during the first trials, January to March 2027.</li><li><em class="st later">Planned</em> Built when trial factories ask for it.</li></ul>
-      <div class="register">
-      <div class="regGroup" aria-labelledby="g-health"><h3 id="g-health">Robot health</h3>
-        <ul>
-          <li><b>Health checks</b><span>Each joint's current and temperature against its own healthy baseline, plus cycle time and safety stops.</span><em class="st now">In the trial</em></li>
-          <li><b>Stop recordings</b><span>Two minutes of data around every stop, its type and length, and what the readings show just before it. Repeated causes are grouped.</span><em class="st now">In the trial</em></li>
-          <li><b>Wear trend</b><span>How fast each joint is wearing, and roughly how many weeks until it needs attention. Shown after 4 weeks of data.</span><em class="st now">In the trial</em></li>
-          <li><b>Gripper and tool checks</b><span>Grip time and vacuum on every cycle, to catch a slow gripper before it drops parts. Set up per robot at the start.</span><em class="st now">In the trial</em></li>
-        </ul></div>
-      <div class="regGroup" aria-labelledby="g-production"><h3 id="g-production">Production</h3>
-        <ul>
-          <li><b>Output and stops</b><span>Cycles, stops and time producing for each robot.</span><em class="st now">In the trial</em></li>
-          <li><b>Shifts and days compared</b><span>Which shift or day loses the most time, and how many hours the robot ran in unattended shifts.</span><em class="st now">In the trial</em></li>
-          <li><b>Bottleneck finder</b><span>The station holding up the whole line, and what fixing it is worth each week. Needs every robot on the line connected.</span><em class="st now">In the trial</em></li>
-        </ul></div>
-      <div class="regGroup" aria-labelledby="g-parts"><h3 id="g-parts">Spares, energy and parts</h3>
-        <ul>
-          <li><b>Spare parts forecast</b><span>Which part to order, and when, so it arrives before the old one fails. You place the order.</span><em class="st now">In the trial</em></li>
-          <li><b>Energy per robot and per part</b><span>What each robot arm and each part costs in electricity, and power used while idle.</span><em class="st now">In the trial</em></li>
-          <li><b>Part traceability</b><span>For every part: which robots made it, how they were behaving, and which signals go with rejects. From the part and inspection records you already export.</span><em class="st now">In the trial</em></li>
-        </ul></div>
-      <div class="regGroup" aria-labelledby="g-see"><h3 id="g-see">Reports and views</h3>
-        <ul>
-          <li><b>Weekly health report</b><span>One page per robot: what changed, what to check, and what's fine.</span><em class="st now">In the trial</em></li>
-          <li><b>Email when it needs action</b><span>Sent the hour a check turns to Act now, not at the end of the week.</span><em class="st next">Building now</em></li>
-          <li><b>Online view</b><span>Every robot you have, its findings, stops, alerts and reports, behind a sign-in.</span><em class="st now">In the trial</em></li>
-          <li><b>3D view and replay</b><span>Any stop replayed in 3D from the robot's own joint readings: scrub back and watch it happen. Your whole floor comes next.</span><em class="st now">In the trial</em></li>
-        </ul></div>
-      <div class="regGroup" aria-labelledby="g-plan"><h3 id="g-plan">Planning changes</h3>
-        <ul>
-          <li><b>Try before you buy</b><span>See a planned Universal Robots cell in your real line first: reach, cycle time and extra output.</span><em class="st now">In the trial</em></li>
-          <li><b>What-if planner</b><span>Another shift, a faster speed, a second robot: the effect on output before you change anything.</span><em class="st now">In the trial</em></li>
-        </ul></div>
-      <div class="regGroup" aria-labelledby="g-partners"><h3 id="g-partners">Partners</h3>
-        <ul>
-          <li><b>Share with your integrator</b><span>Send a report to whoever services the robot through a private link that expires. You choose who, and can end it any time.</span><em class="st now">In the trial</em></li>
-          <li><b>A robot's service record</b><span>Its monitored history and repairs, dated and fingerprinted, for selling, leasing or insuring it.</span><em class="st now">In the trial</em></li>
-        </ul></div>
-      <div class="regGroup" aria-labelledby="g-robots"><h3 id="g-robots">Robots and connection</h3>
-        <ul>
-          <li><b>Universal Robots, CB3 and e-Series</b><span>Read through the robot's standard interfaces. Nothing is installed on the robot.</span><em class="st now">In the trial</em></li>
-          <li><b>Connected or offline</b><span>An encrypted, outgoing-only connection, or a weekly file if your IT prefers.</span><em class="st now">In the trial</em></li>
-          <li><b>Line controllers (PLC)</b><span>Station states, parts and rejects, read over OPC UA with your integrator's help.</span><em class="st later">Planned</em></li>
-          <li><b>FANUC, ABB and KUKA</b><span>Each brand needs its own reader. We build them in the order factories need them.</span><em class="st later">Planned</em></li>
-        </ul></div>
+      <div class="sectionHead"><h2 id="featTitle">What it watches</h2></div>
+      <div class="fgrid">
+        <article><svg viewBox="0 0 32 32" aria-hidden="true"><polyline points="2,18 9,18 12,8 17,26 21,14 23,18 30,18"/></svg><h3>Robot health</h3>
+          <ul><li>Joint current and heat</li><li>Stop recordings</li><li>Wear forecast</li><li>Gripper and vacuum</li></ul></article>
+        <article><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 28V18M12 28V10M20 28V14M28 28V5"/></svg><h3>Production</h3>
+          <ul><li>Output and stops</li><li>Shifts compared</li><li>Bottleneck finder</li><li>What-if planner</li></ul></article>
+        <article><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z M4 9.5 16 16 28 9.5 M16 16v13"/></svg><h3>Parts and energy</h3>
+          <ul><li>When to order spares</li><li>Energy per part</li><li>Which robot made each part</li></ul></article>
+        <article><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 3h13l6 6v20H7Z M20 3v6h6 M11 16h11 M11 21h11"/></svg><h3>Reports and sharing</h3>
+          <ul><li>Weekly report</li><li>3D stop replay</li><li>Private links for your integrator</li><li>Service record</li></ul></article>
       </div>
+      <ul class="next"><li><em class="st next">Building now</em> An email the hour a check turns to Act now</li><li><em class="st later">Planned</em> Line controllers, then FANUC, ABB and KUKA</li></ul>
     </section>
 
-    <section class="lsec" id="reads" aria-labelledby="readsTitle">
-      <div class="sectionHead"><h2 id="readsTitle">What we read</h2></div>
-      <table class="rows">
-        <thead><tr><th scope="col">Source</th><th scope="col">What we read</th><th scope="col">Needed for</th></tr></thead>
-        <tbody>
-          <tr><td>The robot</td><td>Joint positions, speeds, currents and temperatures; power; robot and safety state; program state; model and serial number</td><td>Everything in the trial</td></tr>
-          <tr><td>The line controller</td><td>Each station's state, parts in and out, rejects and part numbers, over OPC UA</td><td>Bottleneck finder, part traceability</td></tr>
-          <tr><td>Inspection data</td><td>Pass or fail per part, and the reason, as an export</td><td>Linking robot behaviour to rejects</td></tr>
-          <tr><td>Energy meters</td><td>Power per cell or line, from meters you have or one we lend</td><td>Energy for whole cells</td></tr>
-          <tr><td>Your layout</td><td>A photo and a sketch with measurements on the first visit</td><td>3D view, try before you buy</td></tr>
-          <tr><td>Your numbers</td><td>Shift times, target cycle time, what an hour of stopped line costs, spare part lead times</td><td>Shifts, euro figures, spare parts</td></tr>
-        </tbody>
-      </table>
-      <p class="small" style="margin:var(--space-4) 0 0;color:var(--ink-muted)">Everything is read-only. We start with the robot alone and add a source only when a feature you want needs it, with your agreement.</p>
+    <section class="lsec" id="connect" aria-labelledby="connTitle">
+      <div class="sectionHead"><h2 id="connTitle">How it connects</h2></div>
+      <ol class="flow">
+        <li><b>Your robot</b><span>Nothing installed</span></li>
+        <li class="link"><span>Read-only</span></li>
+        <li><b>A small PC</b><span>Yours or one we lend</span></li>
+        <li class="link"><span>Encrypted, outgoing only</span></li>
+        <li><b>Your reports</b><span>Online and by email</span></li>
+      </ol>
+      <p class="boardNote">No network? A weekly file works too. We add other data, like inspection results, only if you ask for a feature that needs it.</p>
     </section>
 
-    <section class="lsec" aria-labelledby="exampleTitle">
-      <div class="sectionHead"><h2 id="exampleTitle">An example finding</h2></div>
-      <table class="rows">
-        <thead><tr><th scope="col">Check</th><th scope="col">Status</th><th scope="col">Detail</th></tr></thead>
-        <tbody>
-          <tr><td>Shoulder joint current</td><td class="mono"><b>Act now</b></td><td>4.78 A while moving against 3.63 A at baseline (+32%). Check the payload, the gripper and the joint.</td></tr>
-          <tr><td>Time producing</td><td class="mono">Watch</td><td>Program running 86% of powered time, 1 program stop</td></tr>
-          <tr><td>Cycle time</td><td class="mono">OK</td><td>5.60 s, unchanged</td></tr>
-          <tr><td>Safety stops</td><td class="mono">OK</td><td>None this week</td></tr>
-        </tbody>
-      </table>
-      <p class="small" style="margin:var(--space-4) 0 0;color:var(--ink-muted)">From a simulated UR5 with a heavier payload added on purpose. <a href="monitoring/sample-report.html">See the full report</a>.</p>
+    <section class="lsec" id="plans" aria-labelledby="plansTitle">
+      <div class="sectionHead"><h2 id="plansTitle">Start with one robot</h2></div>
+      <ol class="ptrack">
+        <li class="on"><em class="st now">Today</em><h3>Watch</h3><p>Reports and alerts on the robots you have. A monthly fee per robot after the trial.</p></li>
+        <li><em class="st later">Planned</em><h3>Guarantee</h3><p>If a robot we watch stops without a warning from us, you're paid for the lost time.</p></li>
+        <li><em class="st later">Planned</em><h3>Partners</h3><p>Your integrator and robot maker working from one record of every robot.</p></li>
+      </ol>
     </section>
 
     <section class="lsec" id="trial" aria-labelledby="trialTitle">
       <div class="sectionHead"><h2 id="trialTitle">The free trial</h2></div>
-      <div class="journeys">
-        <article class="journey"><p class="who">For factories with a Universal Robots arm</p><h3>One robot. Four weeks. Free.</h3>
-          <ol><li><div>A 15-minute call<span>Which robot, what it does, and who looks after your network</span></div></li><li><div>We connect, in about an hour<span>Our monitor runs on a PC on the robot's network, yours or one we lend</span></div></li><li><div>Four weeks of reports<span>The first days set the baseline. Then a report every week</span></div></li><li><div>You decide<span>Keep it for a monthly fee, or we remove it and delete your data</span></div></li></ol>
-          <a class="btn" id="trialCta2" href="mailto:reynolm7@tcd.ie?subject=Free%20monitoring%20trial&amp;body=Robot%20%28model%20and%20rough%20age%29%3A%0AWhat%20it%20does%3A%0ACompany%20and%20town%3A%0AA%20good%20time%20for%20a%2015-minute%20call%3A%0A">Book the 15-minute call</a></article>
-        <article class="journey"><p class="who">For your IT and your robot</p><h3>Your robot, your data.</h3>
-          <ol><li><div>Read-only<span>Standard interfaces only. Nothing installed on the robot, no program changes</span></div></li><li><div>Your IT approves it first<span>Connected over an encrypted link, or offline with a weekly file</span></div></li><li><div>You own the data<span>We use it without your name to improve the service</span></div></li><li><div>Stop any time<span>Stop the monitor and the trial simply ends</span></div></li></ol>
-          <a class="btn secondary" id="termsLink" href="mailto:reynolm7@tcd.ie?subject=Monitoring%20trial%20terms&amp;body=Please%20send%20me%20the%20one-page%20trial%20terms.%0A">Ask for the one-page terms</a></article>
-      </div>
+      <ol class="tsteps">
+        <li><b>15 min</b><span>A call about your robot</span></li>
+        <li><b>1 hour</b><span>We connect it</span></li>
+        <li class="long"><b>4 weeks</b><span>A report every week</span></li>
+        <li><b>You decide</b><span>Keep it, or we delete your data</span></li>
+      </ol>
+      <ul class="checks"><li>Read-only</li><li>Your IT approves it first</li><li>You own the data</li><li>Stop any time</li></ul>
+      <div class="ctas"><a class="btn" id="trialCta2" href="mailto:reynolm7@tcd.ie?subject=Free%20monitoring%20trial&amp;body=Robot%20%28model%20and%20rough%20age%29%3A%0AWhat%20it%20does%3A%0ACompany%20and%20town%3A%0AA%20good%20time%20for%20a%2015-minute%20call%3A%0A">Book the 15-minute call</a><a class="btn secondary" id="termsLink" href="mailto:reynolm7@tcd.ie?subject=Monitoring%20trial%20terms&amp;body=Please%20send%20me%20the%20one-page%20trial%20terms.%0A">Ask for the one-page terms</a></div>
     </section>
   </div>
 
