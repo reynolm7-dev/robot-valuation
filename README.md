@@ -7,7 +7,7 @@ The website is in `site/`, laid out exactly as it is published:
 
 | Page | File | What it does |
 |---|---|---|
-| Landing | `site/index.html` | What the weekly report checks, an example finding, and the free trial (buttons open an email) |
+| Landing | `site/index.html` | The service behind your robots: plans (Watch, Guarantee, Partners), every feature with its status, an example finding, and the free trial (buttons open an email) |
 | Sample report | `site/monitoring/sample-report.html` | A copy of `monitor/sample/simulated-ur5-report.html` with the site's head tags |
 | Brand assets | `site/press/` | Logo, colours, fonts, photos, drawings, social images |
 | Privacy, terms | `site/privacy.html`, `site/terms.html` | For the website and monitoring |

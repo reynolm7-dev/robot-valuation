@@ -937,3 +937,14 @@ table.gtable td{vertical-align:top}
   .regGroup li .st{grid-row:1;grid-column:2}
   .regKey{flex-direction:column}.regKey li{flex-direction:column;gap:0}
 }
+
+/* Plans: Watch, Guarantee, Partners (home page) */
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid var(--ink)}
+.plan{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-6) var(--space-6) var(--space-8) 0}
+.plan + .plan{padding-left:var(--space-6);border-left:1px solid var(--hairline)}
+.plan h3{margin:0;font:700 32px/32px var(--font-display);text-transform:uppercase;letter-spacing:.005em}
+.plan p{margin:0;font-size:15px;line-height:22px;color:var(--ink-muted)}
+.plan ul{list-style:none;margin:0;padding:0}
+.plan li{padding:var(--space-2) 0;border-top:1px solid var(--hairline);font-size:15px;line-height:22px}
+.plan .st{align-self:flex-start}
+@media (max-width:900px){.plans{grid-template-columns:1fr}.plan + .plan{padding-left:0;border-left:0;border-top:1px solid var(--hairline)}}
