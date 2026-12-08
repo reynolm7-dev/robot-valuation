@@ -9,7 +9,8 @@
 // Usage: node monitor/agent.mjs --config C:\assay\agent.json
 // Config (JSON): { "host": "192.168.0.10", "site": "short-name", "dir": "C:\\assay\\data",
 //   "ingestUrl": "https://<project>.supabase.co", "anonKey": "<public anon key>", "siteToken": "<from monitor_new_site>",
-//   "hz": 10, "chunkMinutes": 60, "rawCapMb": 2000, "eventSeconds": 60, "baselineDays": 3 }
+//   "hz": 10, "chunkMinutes": 60, "rawCapMb": 2000, "eventSeconds": 60, "baselineDays": 3,
+//   "gripper": { "output": 16, "input": 16, "vacuum": "tool_analog_input0" } }   (gripper optional: which signals, see README)
 // Leave out ingestUrl for offline mode.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,8 +27,9 @@ const PLAYING = 2, NORMAL = 1, REDUCED = 2;
 const round = (v, k = 1e4) => Array.isArray(v) ? v.map(x => round(x, k)) : typeof v === 'number' ? Math.round(v * k) / k : v;
 const stamp = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');   // 20261207T100000Z
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 const MIN_CYCLES = 10;   // fewer cycles than this in an hour is too few to compare cycle time and currents
-const EVENT_FIELDS = ['timestamp', 'robot_mode', 'safety_mode', 'runtime_state', 'speed_scaling', 'actual_qd', 'actual_current', 'joint_temperatures'];
+const EVENT_FIELDS = ['timestamp', 'robot_mode', 'safety_mode', 'runtime_state', 'speed_scaling', 'actual_q', 'actual_qd', 'actual_current', 'joint_temperatures'];
 
 export class Agent {
   constructor(cfg, { log = console.log, post } = {}) {
@@ -96,7 +98,7 @@ export class Agent {
       periodFrom: new Date(startMs).toISOString(), periodTo: new Date(endMs).toISOString(), summary: null };
     this.reconnects = 0;
     if (samples.length) {
-      const s = summarise(samples, this.prev, this.state);
+      const s = summarise(samples, this.prev, { ...this.state, gripper: this.cfg.gripper });
       this.state = { ref: s.ref, carry: s.carry };
       this.prev = samples.at(-1);
       body.summary = toWire(s);
@@ -119,7 +121,8 @@ export class Agent {
     else {
       const m = mergeSummaries(b.hours.map(fromWire));
       this.baseline = { ready: true, from: new Date(b.firstMs).toISOString(), to: new Date(endMs).toISOString(),
-        cycles: m?.cycles.length ?? 0, cycleSeconds: m?.cycleSeconds ?? null, meanCurrent: m?.meanCurrent ?? null };
+        cycles: m?.cycles.length ?? 0, cycleSeconds: m?.cycleSeconds ?? null, meanCurrent: m?.meanCurrent ?? null,
+        gripSeconds: m?.grips?.length ? median(m.grips) : null, vacuum: m?.vacuum?.length ? median(m.vacuum) : null };
       this.log(`baseline set from ${this.baseline.cycles} cycles`);
     }
     const tmp = `${this.baselineFile}.tmp`;

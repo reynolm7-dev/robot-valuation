@@ -25,6 +25,7 @@ export const DEFAULT_FIELDS = [
   'timestamp', 'robot_mode', 'safety_mode', 'runtime_state', 'speed_scaling', 'payload',
   'actual_q', 'actual_qd', 'actual_current', 'joint_temperatures', 'joint_mode',
   'actual_TCP_pose', 'actual_main_voltage', 'actual_robot_voltage', 'actual_robot_current',
+  'actual_digital_input_bits', 'actual_digital_output_bits', 'standard_analog_input0', 'standard_analog_input1', 'tool_analog_input0',
 ];
 
 function packet(cmd, payload = Buffer.alloc(0)) {

@@ -1,0 +1,66 @@
+// Tests for F4 gripper checks, F10 energy and F2 stop causes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { summarise, mergeSummaries, findings, toWire, fromWire, gripTimes } from './rules.mjs';
+import { energy, renderEnergy } from './energy.mjs';
+import { stopStory, renderStops, repeatedCauses } from './stops.mjs';
+
+const Q = [0, -1.57, 1.57, -1.57, -1.57, 0];
+const sample = (t, extra = {}) => ({ timestamp: t, robot_mode: 7, safety_mode: 1, runtime_state: 2, speed_scaling: 1, payload: 1,
+  actual_q: Q, actual_qd: [0, 0, 0, 0, 0, 0], actual_current: [0.5, 3.5, 2.4, 0.4, 0.02, 0.03], joint_temperatures: [30, 30, 30, 30, 30, 30],
+  actual_robot_voltage: 48, actual_robot_current: 2, actual_digital_output_bits: 0, actual_digital_input_bits: 0, tool_analog_input0: 0.8, ...extra });
+
+// 20 grips: output bit 16 on at 1 s, input bit 16 on `delay` seconds later, with vacuum `vac`.
+function grips(delay, vac, t0 = 0) {
+  const out = [];
+  for (let g = 0; g < 20; g++) for (let k = 0; k < 30; k++) {
+    const t = t0 + g * 3 + k * 0.1, on = k >= 10, got = k >= 10 + Math.round(delay * 10);
+    out.push(sample(+t.toFixed(1), { actual_digital_output_bits: on ? 2 ** 16 : 0, actual_digital_input_bits: got ? 2 ** 16 : 0, tool_analog_input0: got ? vac : 0 }));
+  }
+  return out;
+}
+
+test('grip time and vacuum are measured, and a slow gripper is flagged', () => {
+  const g = gripTimes(grips(0.2, 0.8), { output: 16, input: 16, vacuum: 'tool_analog_input0' });
+  assert.equal(g.seconds.length, 20);
+  assert.equal(g.seconds[0], 0.2);
+  const cfg = { gripper: { output: 16, input: 16, vacuum: 'tool_analog_input0' } };
+  const base = fromWire(toWire(summarise(grips(0.2, 0.8), null, cfg)));
+  const slow = summarise(grips(0.4, 0.6), null, cfg);
+  const f = findings(mergeSummaries([base]), slow);
+  assert.equal(f.find(x => x.check === 'Grip time').level, 'act');       // +100%
+  assert.equal(f.find(x => x.check === 'Vacuum at pick').level, 'act');  // -25%
+  // The agent's reduced baseline holds single values.
+  assert.equal(findings({ gripSeconds: 0.2, vacuum: 0.8 }, slow).find(x => x.check === 'Grip time').level, 'act');
+});
+
+test('energy of the arm, idle share and per part', () => {
+  const samples = [];
+  for (let k = 0; k < 36000; k++) samples.push(sample(k * 0.1, { runtime_state: k < 27000 ? 2 : 1 }));   // 96 W for an hour, a quarter idle
+  const s = summarise(samples);
+  assert.ok(Math.abs(s.energyWh - 96) < 0.1);
+  assert.ok(Math.abs(s.idleWh - 24) < 0.1);
+  const m = mergeSummaries([fromWire(toWire(s)), fromWire(toWire(s))]);
+  const e = energy({ ...m, cycles: Array(100).fill({}) }, { priceEurPerKwh: 0.3, partsPerCycle: 2 });
+  assert.ok(Math.abs(e.kwh - 0.192) < 0.001);
+  assert.ok(Math.abs(e.perPartWh - 0.96) < 0.01);
+  assert.match(renderEnergy(e, 0.3), /25%<\/b> of it/);
+});
+
+test('stop stories name a current jump, and repeats are grouped', () => {
+  const samples = [];
+  for (let k = 0; k < 300; k++) {
+    const t = 100 + (k - 150) * 0.2;
+    const jump = t >= 99 && t < 100;
+    samples.push(sample(+t.toFixed(1), { actual_current: [0.5, 3.5, jump ? 9.6 : 2.4, 0.4, 0.02, 0.03], actual_qd: [0, 0, jump ? 0.3 : 0, 0, 0, 0],
+      safety_mode: t >= 100 && t < 112 ? 3 : 1, runtime_state: t >= 100 && t < 115 ? 1 : 2 }));
+  }
+  const s = stopStory({ at: 100, kind: 'Protective stop', samples });
+  assert.match(s.summary, /Elbow joint current jumped to 9\.6 A, 4\.0 times normal/);
+  assert.match(s.summary, /moving when it stopped/);
+  assert.equal(Math.round(s.seconds), 15);
+  const plain = stopStory({ at: 100, kind: 'Program stopped', samples: samples.map(x => ({ ...x, actual_current: [0.5, 3.5, 2.4, 0.4, 0.02, 0.03], actual_qd: [0, 0, 0, 0, 0, 0] })) });
+  assert.match(plain.summary, /No signs of a fault/);
+  assert.deepEqual(repeatedCauses([s, s, s]), [{ kind: 'Protective stop', sign: 'current', n: 3 }, { kind: 'Protective stop', sign: 'moving', n: 3 }]);
+  assert.match(renderStops([s, s, s]), /Repeated:<\/b> 3 protective stops/);
+});

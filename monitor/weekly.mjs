@@ -12,6 +12,8 @@ import { fromWire, mergeSummaries, JOINTS } from './rules.mjs';
 import { renderReport, chart, risingJoint } from './report.mjs';
 import { siteSettings, productionByShift, renderProduction } from './shifts.mjs';
 import { wearTrend, sparesForecast, renderWear } from './wear.mjs';
+import { stopStory, renderStops } from './stops.mjs';
+import { energy, renderEnergy } from './energy.mjs';
 
 const DAY = 86400;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -55,10 +57,8 @@ export function buildWeekly(dir, { baselineDays = 3, weekEnding } = {}) {
   const trend = wearTrend(hours, base, end);
   const extra = `${renderProduction(productionByShift(hours, start, end, site), site)}
 ${renderWear(trend, sparesForecast(trend, site.raw.spares))}
-<h2>Stops this week</h2>
-${weekEvents.length ? `<div class="tablewrap"><table><tr><th>When (UTC)</th><th>What</th></tr>
-${weekEvents.map(e => `<tr><td class="num">${esc(new Date(e.at * 1000).toISOString().slice(0, 16).replace('T', ' '))}</td><td>${esc(e.kind)}</td></tr>`).join('\n')}
-</table></div>` : '<p>None recorded.</p>'}`;
+${renderEnergy(energy(now, { priceEurPerKwh: site.raw.priceEurPerKwh, partsPerCycle: site.partsPerCycle }), site.raw.priceEurPerKwh)}
+${renderStops(weekEvents.map(stopStory), site.timezone)}`;
   return renderReport({
     robot, base, now, charts, extra, nowLabel: 'This week', title: 'Weekly robot health report',
     recorded: `Week to ${day(end)}: ${now.minutes >= 600 ? `${Math.round(now.minutes / 60)} hours` : now.minutes >= 60 ? `${(now.minutes / 60).toFixed(1)} hours` : `${Math.round(now.minutes)} minutes`} of data. Baseline: ${day(first)} to ${day(baseEnd - 1)}.` +

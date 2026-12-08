@@ -14,6 +14,8 @@ export const LIMITS = {
   temperatureC: [60, 70],          // hottest reading of any joint
   stopsPerHour: [1, 4],            // protective stops and other safety stops
   productiveShare: [0.90, 0.75],   // share of powered time the program was running (below these)
+  gripTimeRise: [0.25, 0.50],      // rise in median time from "grip" output to "gripped" input
+  vacuumDrop: [0.10, 0.20],        // fall in median vacuum (analog input) at the moment of gripping
 };
 
 const PLAYING = 2, RUNNING = 7, NORMAL = 1;
@@ -60,7 +62,9 @@ export const findCycles = (samples, opts) => scanCycles(samples, opts).cycles;
 
 // prev: the sample just before this period, so a stop right at its start still counts.
 // ref, carry: see scanCycles. The result's `ref` and `carry` go to the next chunk.
-export function summarise(samples, prev = null, { ref = null, carry = [] } = {}) {
+// gripper (optional, per robot): { output: bit, input: bit, vacuum: 'standard_analog_input0' }. Bits count across
+// actual_digital_output_bits and actual_digital_input_bits: 0 to 7 standard, 8 to 15 configurable, 16 and 17 tool.
+export function summarise(samples, prev = null, { ref = null, carry = [], gripper = null } = {}) {
   if (!samples.length) return null;
   const seq = prev ? [prev, ...samples] : samples;
   const span = samples.at(-1).timestamp - samples[0].timestamp;
@@ -75,6 +79,17 @@ export function summarise(samples, prev = null, { ref = null, carry = [] } = {})
   const programStops = [];
   for (let i = 1; i < seq.length; i++)
     if (seq[i - 1].runtime_state === PLAYING && seq[i].runtime_state !== PLAYING) programStops.push(seq[i].timestamp);
+  // Energy of the arm: robot voltage × robot current, over time. Idle: while powered but not producing.
+  let energyWh = null, idleWh = null;
+  if (samples.some(s => s.actual_robot_voltage != null)) {
+    energyWh = 0; idleWh = 0;
+    for (const s of samples) {
+      const wh = (s.actual_robot_voltage ?? 0) * Math.abs(s.actual_robot_current ?? 0) * dt / 3600;
+      energyWh += wh;
+      if (!(s.runtime_state === PLAYING && s.safety_mode === NORMAL)) idleWh += wh;
+    }
+  }
+  const grips = gripper ? gripTimes(seq, gripper) : null;
   const scan = scanCycles([...carry, ...samples], { ref });
   const cycles = scan.cycles;
   // Samples from the last cycle start onwards, capped at 10 minutes so a robot that never returns can't grow it.
@@ -89,8 +104,27 @@ export function summarise(samples, prev = null, { ref = null, carry = [] } = {})
     cycles, cycleSeconds: median(cycles.map(c => c.seconds)),
     meanCurrent: JOINTS.map((_, j) => median(cycles.map(c => c.meanCurrent[j]))),
     payloadKg: median(samples.map(s => s.payload ?? 0)),
+    energyWh, idleWh, grips: grips?.seconds ?? null, vacuum: grips?.vacuum ?? null,
     ref: scan.ref, carry: nextCarry,
   };
+}
+
+const bit = (s, n, field) => s[field] != null && Math.floor(s[field] / 2 ** n) % 2 === 1;
+// Time from each "grip" output switching on to the "gripped" input switching on (within 5 s), and the vacuum then.
+export function gripTimes(seq, { output, input, vacuum } = {}) {
+  const seconds = [], vac = [];
+  let since = null;
+  for (let i = 1; i < seq.length; i++) {
+    const s = seq[i], p = seq[i - 1];
+    if (bit(s, output, 'actual_digital_output_bits') && !bit(p, output, 'actual_digital_output_bits')) since = s.timestamp;
+    if (since != null && bit(s, input, 'actual_digital_input_bits') && !bit(p, input, 'actual_digital_input_bits')) {
+      const dt = s.timestamp - since;
+      if (dt <= 5) { seconds.push(Math.round(dt * 1000) / 1000); if (vacuum && s[vacuum] != null) vac.push(Math.round(s[vacuum] * 1000) / 1000); }
+      since = null;
+    }
+    if (since != null && s.timestamp - since > 5) since = null;
+  }
+  return { seconds, vacuum: vacuum ? vac : null };
 }
 
 // Combines summaries of consecutive periods (for example 168 hourly summaries into a week) into one.
@@ -111,6 +145,10 @@ export function mergeSummaries(list) {
     cycles, cycleSeconds: median(cycles.map(c => c.seconds)),
     meanCurrent: JOINTS.map((_, j) => median(cycles.map(c => c.meanCurrent[j]).filter(v => v != null))),
     payloadKg: median(payloads),
+    energyWh: list.some(s => s.energyWh != null) ? sum(s => s.energyWh ?? 0) : null,
+    idleWh: list.some(s => s.idleWh != null) ? sum(s => s.idleWh ?? 0) : null,
+    grips: list.some(s => s.grips) ? list.flatMap(s => s.grips ?? []) : null,
+    vacuum: list.some(s => s.vacuum) ? list.flatMap(s => s.vacuum ?? []) : null,
   };
 }
 
@@ -121,6 +159,8 @@ export function toWire(s) {
     v: 1, from: s.from, to: s.to, minutes: r3(s.minutes), samples: s.samples, poweredMinutes: r3(s.poweredMinutes),
     productiveShare: r3(s.productiveShare), stops: s.stops, programStops: s.programStops,
     maxTemperature: s.maxTemperature.map(r3), payloadKg: s.payloadKg,
+    ...(s.energyWh != null && { energyWh: r3(s.energyWh), idleWh: r3(s.idleWh) }),
+    ...(s.grips && { grips: s.grips }), ...(s.vacuum && { vacuum: s.vacuum }),
     cycles: s.cycles.map(c => [r3(c.start), r3(c.seconds), ...c.meanCurrent.map(r3)]),
   };
 }
@@ -158,6 +198,19 @@ export function findings(baseline, now) {
   const perHour = now.poweredMinutes > 0 ? now.stops.length / (now.poweredMinutes / 60) : 0;
   out.push({ check: 'Safety stops', level: now.stops.length ? level(perHour, LIMITS.stopsPerHour) : 'ok',
     detail: now.stops.length ? `${now.stops.length} (${now.stops.map(s => s.kind).join(', ')})` : 'None' });
+  // The baseline is either a summary (grips and vacuum as lists) or the agent's reduced baseline (single values).
+  const baseGrip = baseline?.gripSeconds ?? (baseline?.grips?.length ? median(baseline.grips) : null);
+  const baseVac = typeof baseline?.vacuum === 'number' ? baseline.vacuum : baseline?.vacuum?.length ? median(baseline.vacuum) : null;
+  if (baseGrip && now.grips?.length >= 10) {
+    const g = median(now.grips), rise = g / baseGrip - 1;
+    out.push({ check: 'Grip time', level: level(rise, LIMITS.gripTimeRise),
+      detail: `${(g * 1000).toFixed(0)} ms from grip to gripped against ${(baseGrip * 1000).toFixed(0)} ms at baseline (${pct(rise)}). Check the gripper's air or fingers.` });
+  }
+  if (baseVac && now.vacuum?.length >= 10) {
+    const v = median(now.vacuum), drop = 1 - v / baseVac;
+    out.push({ check: 'Vacuum at pick', level: level(drop, LIMITS.vacuumDrop),
+      detail: `${v.toFixed(2)} against ${baseVac.toFixed(2)} at baseline (${pct(-drop)}). Check the cups, filter and hoses.` });
+  }
   if (now.productiveShare != null) out.push({ check: 'Time producing', level: level(now.productiveShare, LIMITS.productiveShare, true),
     detail: `Program running ${Math.round(now.productiveShare * 100)}% of powered time, ${now.programStops.length} program stop${now.programStops.length === 1 ? '' : 's'}` });
   return out;

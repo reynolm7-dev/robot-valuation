@@ -1,0 +1,58 @@
+// F2: what happened just before each stop, from the stop windows the agent keeps (event-*.json). Pure functions.
+// Signs it looks for, in the 2 seconds before the stop, against the rest of the window before it:
+//   a joint's current jumping (a collision, a jam or a heavy part), speed turned down, the arm still moving, a hot joint.
+import { JOINTS } from './rules.mjs';
+
+const PLAYING = 2, NORMAL = 1;
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+
+export function stopStory(e) {
+  const s = e.samples ?? [];
+  const before = s.filter(x => x.timestamp < e.at), after = s.filter(x => x.timestamp >= e.at);
+  const back = after.find(x => x.timestamp > e.at + 0.5 && x.runtime_state === PLAYING && x.safety_mode === NORMAL);
+  const seconds = back ? back.timestamp - e.at : null;
+  const last2 = before.filter(x => x.timestamp >= e.at - 2), earlier = before.filter(x => x.timestamp < e.at - 2);
+  const signs = [];
+  if (last2.length && earlier.length >= 5 && last2[0].actual_current) {
+    let worst = null;
+    JOINTS.forEach((name, j) => {
+      const normal = median(earlier.map(x => Math.abs(x.actual_current[j])));
+      const peak = Math.max(...last2.map(x => Math.abs(x.actual_current[j])));
+      if (normal >= 0.2 && peak / normal >= 1.5 && (!worst || peak / normal > worst.ratio)) worst = { name, peak, ratio: peak / normal };
+    });
+    if (worst) signs.push({ kind: 'current', text: `${worst.name} joint current jumped to ${worst.peak.toFixed(1)} A, ${worst.ratio.toFixed(1)} times normal: likely a collision, a jam or a part heavier than usual` });
+  }
+  const minSpeed = Math.min(...last2.map(x => x.speed_scaling ?? 1));
+  if (minSpeed < 0.5) signs.push({ kind: 'speed', text: `speed was down to ${Math.round(minSpeed * 100)}% (someone near the cell, or the speed slider)` });
+  if (last2.at(-1)?.actual_qd?.some(v => Math.abs(v) > 0.05)) signs.push({ kind: 'moving', text: 'the arm was moving when it stopped' });
+  const hot = Math.max(...before.flatMap(x => x.joint_temperatures ?? []));
+  if (hot >= 60) signs.push({ kind: 'hot', text: `a joint was at ${hot.toFixed(0)} °C` });
+  const summary = signs.length ? signs.map(x => x.text).join('; ')
+    : /program/i.test(e.kind) ? 'No signs of a fault: stopped from the teach pendant or by the program itself' : 'No clear sign in the readings before it';
+  return { at: e.at, kind: e.kind, seconds, signs, summary };
+}
+
+// Groups the week's stops by cause, so repeats stand out.
+export function repeatedCauses(stories) {
+  const counts = new Map();
+  for (const s of stories) for (const x of s.signs.length ? s.signs : [{ kind: 'none' }]) {
+    const key = `${s.kind}|${x.kind}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts.entries()].filter(([, n]) => n >= 3).map(([k, n]) => { const [kind, sign] = k.split('|'); return { kind, sign, n }; });
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const SIGN = { current: 'a current jump', speed: 'speed turned down', moving: 'stopping mid-move', hot: 'a hot joint', none: 'no clear sign' };
+const len = s => s == null ? 'over a minute' : s < 60 ? `${Math.round(s)} s` : `${(s / 60).toFixed(1)} min`;
+
+export function renderStops(stories, timezone = 'Europe/Dublin') {
+  if (!stories.length) return '<h2>Stops this week</h2>\n<p>None recorded.</p>';
+  const when = t => new Date(t * 1000).toLocaleString('en-IE', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const rep = repeatedCauses(stories);
+  return `<h2>Stops this week</h2>
+${rep.map(r => `<p><b>Repeated:</b> ${r.n} ${esc(r.kind.toLowerCase())}s this week with ${SIGN[r.sign]} before them. Worth finding the cause once.</p>`).join('\n')}
+<div class="tablewrap"><table><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th></tr>
+${stories.map(s => `<tr><td class="num">${esc(when(s.at))}</td><td>${esc(s.kind)}</td><td class="num">${len(s.seconds)}</td><td>${esc(s.summary)}</td></tr>`).join('\n')}
+</table></div>`;
+}
