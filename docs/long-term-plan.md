@@ -26,7 +26,7 @@ them running and makes them better.
 
 | Step | What Assay does | Paid for | What it adds | Gate to the next step |
 |---|---|---|---|---|
-| **1. Watch** (2027) | Read-only monitoring of robots already in factories, Universal Robots first: alerts and a weekly health report (`monitor/`, `docs/feature-plan.md`) | A monthly fee per robot | How robots fail, on real factory floors | 10 paying factories, and one stop caught early with the euros saved |
+| **1. Watch** (2027) | Read-only monitoring of robots already in factories, Universal Robots first: alerts and a weekly health report (`monitor/`, `docs/product-plan.md`) | A monthly fee per robot | How robots fail, on real factory floors | 10 paying factories, and one stop caught early with the euros saved |
 | **2. Guarantee** (2028) | Sell running time, not reports: "if a robot we watch stops without warning, we pay". With an insurer at first. Integrators do the repairs; Assay tells them what and when | A higher fee per robot | Prices for the risk of a machine stopping, which nobody else has | Payouts stay below fees across hundreds of robots |
 | **3. Operate** (2029 onwards) | Run whole robot cells and lines for factories, paid per good part (robots as a service) | Per part made | How whole lines run, not just single robots | Each line makes a profit |
 | **4. Build** (later) | Design and build robots for what the factories Assay runs need, trained on the fleet's data | Robots and what they make | Robots built for real factory work | |
