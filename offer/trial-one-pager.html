@@ -2,7 +2,7 @@
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<title>Free robot health monitoring trial</title>
+<title>Assay: free trial of the Watch plan</title>
 <!-- One page for factories and integrators about the free 4-week monitoring trial (STA-59). Attach it to the 8 Jan
      follow-up with monitor/sample/simulated-ur5-report.html. Make the PDF with: node tools/render-offer.cjs trial-one-pager -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=block">
@@ -11,7 +11,7 @@
   :root { --ground:#f4f4f2; --ink:#0d0e0f; --muted:#55585c; --rule:#c9cbc8; --strong:#0d0e0f; --flag:#8f2a0a; --surface:#ffffff }
   * { box-sizing: border-box }
   html, body { margin: 0; background: var(--ground); color: var(--ink); font: 400 10pt/1.4 Barlow, sans-serif }
-  .page { width: 210mm; height: 297mm; padding: 12mm 16mm 10mm; display: flex; flex-direction: column; gap: 3.6mm }
+  .page { width: 210mm; height: 297mm; padding: 11mm 16mm 8mm; display: flex; flex-direction: column; gap: 2.6mm }
   header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--strong); padding-bottom: 4mm }
   header img { height: 11mm }
   header p { margin: 0; font: 500 9pt/1.3 "IBM Plex Mono", monospace; text-align: right; color: var(--muted) }
@@ -20,7 +20,7 @@
   h2 { margin: 0 0 2.5mm; font: 600 14pt/1.1 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .02em }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 9mm }
   ol.steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule) }
-  ol.steps li { display: grid; grid-template-columns: 9mm 1fr; padding: 1.8mm 0; border-bottom: 1px solid var(--rule) }
+  ol.steps li { display: grid; grid-template-columns: 9mm 1fr; padding: 1.4mm 0; border-bottom: 1px solid var(--rule) }
   ol.steps li span { font: 500 9pt/1.6 "IBM Plex Mono", monospace; color: var(--muted) }
   ol.steps b { display: block; font-weight: 600 }
   ul.ticks { list-style: none; margin: 0; padding: 0 }
@@ -33,13 +33,12 @@
   .report td { border-top: 1px solid var(--rule); padding: 1.4mm 1.5mm 1.4mm 0; vertical-align: top }
   .lvl { font-weight: 600; white-space: nowrap }
   .lvl.act { color: var(--flag) }
-  .fee { display: grid; grid-template-columns: repeat(3, 1fr); border: 2px solid var(--strong); margin: 0 }
-  .fee div { padding: 4mm 4.5mm; border-right: 1px solid var(--rule) }
-  .fee div:last-child { border-right: 0 }
-  .fee dt { font: 700 22pt/1 "Barlow Condensed", sans-serif }
-  .fee dd { margin: 1.5mm 0 0; font-size: 9.5pt; color: var(--muted) }
-  .fee .free { background: var(--ink); color: var(--ground) }
-  .fee .free dd { color: #c9cbc8 }
+  .plans { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 2px solid var(--strong) }
+  .plans div { padding: 2.5mm 4mm 1mm 0; font-size: 9.5pt }
+  .plans div + div { padding-left: 4mm; border-left: 1px solid var(--rule) }
+  .plans .pn { font: 700 15pt/1 "Barlow Condensed", sans-serif; text-transform: uppercase }
+  .plans .ps { font: 500 8pt/1.6 "IBM Plex Mono", monospace; color: var(--muted); margin-bottom: 1mm }
+  .plans div:not(.on) p:last-child { color: var(--muted) }
   footer { margin-top: auto; border-top: 2px solid var(--strong); padding-top: 4mm; display: grid; grid-template-columns: 1.4fr 1fr; gap: 6mm; align-items: end }
   footer .ask { font: 600 15pt/1.15 "Barlow Condensed", sans-serif; text-transform: uppercase }
   footer .contact { font: 400 8.5pt/1.5 "IBM Plex Mono", monospace; text-align: right; white-space: nowrap }
@@ -55,8 +54,8 @@
   </header>
 
   <section>
-    <h1>Know a robot is struggling before it stops</h1>
-    <p class="lede">Assay reads the data your robot already reports and sends you a health report every week, so a joint working harder or lost production time shows up before the line stops. Nothing is installed on the robot, and it never receives a command.</p>
+    <h1>The service behind your robots</h1>
+    <p class="lede">Assay keeps the robots in your factory running. It starts with Watch: we read the data your robot already reports and send you a health report every week, so a joint working harder or lost production time shows up before the line stops. Nothing is installed on the robot, and it never receives a command.</p>
   </section>
 
   <section class="cols">
@@ -85,12 +84,12 @@
   </section>
 
   <section>
-    <h2>What it costs</h2>
-    <dl class="fee">
-      <div class="free"><dt>€0</dt><dd>For the four-week trial, for our first three factories. One robot each.</dd></div>
-      <div><dt>No obligation</dt><dd>At the end you keep it or we stop. Nothing renews by itself.</dd></div>
-      <div><dt>Monthly</dt><dd>After the trial, a fee per robot, agreed with you in writing before the trial ends.</dd></div>
-    </dl>
+    <h2>Start with one robot. Grow from there.</h2>
+    <div class="plans">
+      <div class="on"><p class="pn">Watch</p><p class="ps">This trial: €0 for four weeks</p><p>Weekly health reports and alerts on the robots you already have. Free on one robot for our first three factories, then a monthly fee per robot, agreed in writing before the trial ends. Nothing renews by itself.</p></div>
+      <div><p class="pn">Guarantee</p><p class="ps">Planned</p><p>If a robot we watch stops without a warning from us, you're paid for the lost time.</p></div>
+      <div><p class="pn">Partners</p><p class="ps">Planned</p><p>Your integrator and robot maker work from the same record of every robot.</p></div>
+    </div>
   </section>
 
   <section class="cols">
@@ -113,9 +112,9 @@
   </section>
 
   <footer>
-    <p class="ask">One robot, four weeks, free. A 15-minute call is enough to start.</p>
+    <p class="ask">Start with one robot, four weeks, free. A 15-minute call is enough.</p>
     <p class="contact">reynolm7@tcd.ie<br>reynolm7-dev.github.io/robot-valuation</p>
-    <p class="fine">The trial runs under Assay's one-page trial terms. Reports and alerts are early warnings based on the robot's own data, not a guarantee that it won't fail, and they don't replace the manufacturer's maintenance schedule. Other robot brands are planned. December 2026.</p>
+    <p class="fine">The trial runs under Assay's one-page trial terms. Watch's reports and alerts are early warnings based on the robot's own data, not a guarantee that it won't fail, and they don't replace the manufacturer's maintenance schedule. Guarantee and Partners are planned and not yet offered. Other robot brands are planned. December 2026.</p>
   </footer>
 </div>
 </body>
