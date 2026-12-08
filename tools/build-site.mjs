@@ -123,6 +123,23 @@ write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="htt
   listed.map(rel => `  <url><loc>${SITE}${rel.replace(/index\.html$/, "")}</loc><lastmod>${today}</lastmod></url>`).join("\n") + `\n</urlset>\n`);
 write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
 
+// Cache busting: every local stylesheet and script link gets ?v=<hash of the file>, so a browser holding an old copy
+// (GitHub Pages lets browsers keep files for 10 minutes) fetches the new one as soon as a deploy changes it.
+{
+  const { createHash } = await import("node:crypto");
+  const all = [];
+  const walkAll = d => readdirSync(d).forEach(f => statSync(join(d, f)).isDirectory() ? walkAll(join(d, f)) : all.push(join(d, f)));
+  walkAll(OUT);
+  for (const f of all.filter(f => extname(f) === ".html" && !f.endsWith("404.html"))) {
+    const html = readFileSync(f, "utf8").replace(/((?:href|src)=")([^"?#:]+\.(?:css|js))"/g, (m, a, url) => {
+      const target = resolve(dirname(f), url);
+      if (!target.startsWith(OUT) || !existsSync(target)) return m;
+      return `${a}${url}?v=${createHash("sha256").update(readFileSync(target)).digest("hex").slice(0, 8)}"`;
+    });
+    writeFileSync(f, html);
+  }
+}
+
 // Check every local link and asset in every page resolves to a file in dist/ (catches moved pages and typos).
 const files = [];
 const walk = d => readdirSync(d).forEach(f => statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : files.push(join(d, f)));
