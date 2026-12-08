@@ -94,7 +94,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
 - **Shows:** one line per check with its finding (OK, Watch, Act now) and the numbers behind it.
 - **Worth:** catches a heavier payload, a sticking gripper, a collision or early joint wear before it stops the line.
 
-**F2. Stop recordings** · In the trial
+**F2. Stop recordings** · In the trial (what happened before each stop, repeated causes: `monitor/stops.mjs`)
 - **Job:** show exactly what happened just before every stop.
 - **Takes in:** source A at 10 readings a second, kept for 60 seconds either side of every stop.
 - **Works out:** stop type (protective, program, fault, waiting) from robot mode and safety mode; what changed in
@@ -103,7 +103,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
   replay of the robot moving into the stop.
 - **Worth:** cuts the time to find a cause from hours of guessing to minutes. Repeated causes become visible.
 
-**F3. Wear trend** · Building now (March 2027, after 4 weeks of data)
+**F3. Wear trend** · In the trial (`monitor/wear.mjs`; shown once a robot has 4 weeks of data)
 - **Job:** say how fast each joint is wearing and roughly when it reaches the Act now limit.
 - **Takes in:** F1's weekly mean current per joint, 4 to 12 weeks of it.
 - **Works out:** a straight-line fit of current against time; rise per week; weeks left until +30%; how sure the fit
@@ -111,7 +111,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
 - **Shows:** each joint's trend line and "about N weeks to Act now", or "steady".
 - **Worth:** turns a surprise breakdown into a planned repair on a weekend.
 
-**F4. Gripper and tool checks** · Planned
+**F4. Gripper and tool checks** · In the trial (`gripper` in the agent config names the signals; checks in `monitor/rules.mjs`)
 - **Job:** catch a slow gripper or weak vacuum before it drops parts.
 - **Takes in:** source A: the tool's digital and analog inputs (a set-up step per robot names which signal is which).
 - **Works out:** time from "grip" output to "gripped" input on every cycle; vacuum level at pick.
@@ -130,7 +130,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
   shifts are unattended, target cycle, parts per cycle). Parts are estimated from cycles until source B is connected.
 - **Worth:** most lines lose more output to small stops and slow cycles than to breakdowns. This puts a number on it.
 
-**F6. Bottleneck finder** · Planned
+**F6. Bottleneck finder** · In the trial for lines where every robot is connected (`monitor/line.mjs`); PLC station states later
 - **Job:** show which station holds up the whole line, and what fixing it is worth.
 - **Takes in:** source B (each station's running, starved, blocked and faulted time) or several robots on one line from
   source A; source F (what an hour of line time is worth).
@@ -142,7 +142,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
 
 ### Parts and quality
 
-**F7. Part traceability** · Planned
+**F7. Part traceability** · In the trial from CSV exports (`monitor/parts.mjs`); a live PLC connector later
 - **Job:** keep a record, for every part made, of which cells and robots made it and how they were behaving.
 - **Takes in:** source B (part IDs and when each part entered and left each cell); source A for every cycle.
 - **Works out:** for each part ID: cells, robots, cycle times, and any Watch or Act now finding at that moment.
@@ -150,7 +150,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
 - **Worth:** high for factories that must prove how parts were made (medical devices, pharma, automotive suppliers):
   a recall can be narrowed to the parts that were actually at risk. Low for others.
 
-**F8. Quality link** · Planned
+**F8. Quality link** · In the trial from CSV inspection results (`monitor/parts.mjs`)
 - **Job:** find when robot behaviour and rejected parts go together.
 - **Takes in:** F7's part records; source C (pass or fail, measurements, reject reasons).
 - **Works out:** reject rate against each robot signal (current, cycle time, temperature, speed setting); flags a
@@ -161,7 +161,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
 
 ### Spares and energy
 
-**F9. Spare parts forecast** · Planned
+**F9. Spare parts forecast** · In the trial (`monitor/wear.mjs`, parts and lead times in `site.json`)
 - **Job:** have the replacement part on the shelf before the old one fails.
 - **Takes in:** F3's weeks-to-Act-now per joint; source F (lead time and price of each part).
 - **Works out:** which parts will be needed within their lead time; a draft order.
@@ -169,7 +169,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
   left)". The factory or its integrator places the order. **Assay never buys anything on the factory's behalf.**
 - **Worth:** a stop that waits 3 weeks for a part costs far more than the part. This removes the wait.
 
-**F10. Energy per robot and per part** · Planned (robot arms possible now from source A)
+**F10. Energy per robot and per part** · In the trial for robot arms (`monitor/energy.mjs`); whole cells need source D
 - **Job:** show what each robot and each part costs in electricity.
 - **Takes in:** source A (robot voltage × robot current = power of the arm); source D for whole cells and lines;
   F5's part counts; source F (price per kWh).
@@ -179,7 +179,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
 
 ### Seeing the factory
 
-**F11. 3D view and replay** · Planned (after the online view)
+**F11. 3D view and replay** · In the trial for stop replays (`site/app/replay.html`); the whole floor needs source E
 - **Job:** see the factory floor and every robot moving as it really is, live or at any moment in the past.
 - **Takes in:** twin level 1; source E (layout); the maker's published robot models.
 - **Works out:** each robot's pose from its joint angles, placed in the layout.
@@ -187,7 +187,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
 - **Worth:** makes every other finding faster to understand and explain to a manager, an integrator or an insurer.
   Little value on its own.
 
-**F12. Online view** · Building now (February 2027)
+**F12. Online view** · In the trial (`site/app/`, `supabase/online.sql`, reports published with `monitor/publish.mjs`)
 - **Job:** one signed-in place for a factory's robots, findings, reports and alerts.
 - **Takes in:** everything above that is switched on for the site.
 - **Shows:** sites, lines and robots with their latest findings; every weekly report; settings for source F.
@@ -201,7 +201,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
 
 ### Planning changes
 
-**F14. Try before you buy** · Planned
+**F14. Try before you buy** · In the trial for Universal Robots cells (`monitor/line.mjs`); sold per project
 - **Job:** before a factory buys a robot cell, show how it would perform in their real line.
 - **Takes in:** twin level 3 for the existing line; the planned robot's maker data (reach, payload, joint speeds); the
   planned job's pick and place points.
@@ -211,7 +211,7 @@ it's **worth** to the customer, and its **status**. Status words are the website
 - **Worth:** high, once, at the moment of buying. Also useful to integrators quoting a cell. Accuracy target: within
   10% of the real cycle time, checked against every cell installed after a prediction.
 
-**F15. What-if planner** · Planned
+**F15. What-if planner** · In the trial (`monitor/line.mjs`)
 - **Job:** answer "what happens if we change this?" before changing it.
 - **Takes in:** twin level 3.
 - **Works out:** the line's output, OEE and energy under a change: another shift, a speed change, a new robot, a
@@ -221,17 +221,17 @@ it's **worth** to the customer, and its **status**. Status words are the website
 
 ### Partners and guarantee
 
-**F16. Share with your integrator** · Planned (Partners plan)
+**F16. Share with your integrator** · In the trial (private report links that expire, `supabase/online.sql`)
 - **Job:** let whoever services a robot see its findings and stop recordings, with the factory's permission.
 - **Shows:** a private link per robot or report, expiring after 30 days; the factory chooses who gets it.
 - **Worth:** shorter repairs, because the technician arrives knowing what's wrong.
 
-**F17. A robot's service record** · Planned (Partners plan)
+**F17. A robot's service record** · In the trial (`monitor/service-record.mjs`)
 - **Job:** a dated, signed history of one robot: hours, findings, stops, repairs.
 - **Shows:** one PDF per robot serial, for selling, leasing or insuring it.
 - **Worth:** a robot with a proven history is worth more and easier to insure.
 
-**F18. Risk score** · Planned (internal first, then the Guarantee plan)
+**F18. Risk score** · Built, internal (`monitor/risk.mjs`): starting weights until a year of fleet data refits them
 - **Job:** estimate the chance a robot stops without warning in the next 3 months.
 - **Takes in:** F1 to F3 across every robot Assay watches, and what actually happened to them.
 - **Works out:** a score per robot, checked against real stops. Used to price the guarantee with an insurer.
@@ -285,7 +285,7 @@ Meter (D) ─┘  outbox, raw store            stops, parts)                    
 | **Store** | Hourly summaries, stops, findings, part records. Raw readings stay on the agent unless a stop window or replay needs them | Postgres now; its time-series extension (TimescaleDB) past about 50 robots | Summaries built |
 | **Checks** | One set of rules and limits for reports, alerts and the online view, so they never disagree | `monitor/rules.mjs` (`LIMITS`), run by the monitor on site each hour (for alerts) and in reports | Built |
 | **Twin** | Lines up every signal by time and place; serves the 3D view and simulation | Postgres views (level 1), browser 3D with three.js and the makers' robot models (level 2), a step-by-step line simulation (level 3) | Level 1 partly |
-| **Online view** | Sign-in, sites, robots, findings, reports, settings | The website plus Supabase Auth; each user sees only their own sites | Building now |
+| **Online view** | Sign-in, sites, robots, findings, reports, stop replays, share links | The website (`site/app/`) plus Supabase Auth; each user sees only their own sites (`supabase/online.sql`) | Built |
 | **Notifications** | Act now alerts and quiet-site alerts | A database trigger and a 15-minute job sending through Resend (`supabase/alerts.sql`) | Built, to switch on |
 
 ### Data model (the tables every feature shares)
@@ -296,6 +296,10 @@ cycles, currents, temperatures, stops, energy); `stop` (robot, start, end, type,
 `site` and `line`.
 
 ### Build order
+
+On 8 December 2026 every feature except F19 (other brands) was built ahead of this order, at the founder's request, and
+tested on simulated data. Each still has to pass its gate on a real site before it's sold as proven.
+
 
 Each step starts only when the step before works on a real robot, and is tested on the simulator (URSim) first.
 

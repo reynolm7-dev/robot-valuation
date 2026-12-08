@@ -1,0 +1,41 @@
+/* The online view: sign-in, a factory's robots, reports, stops and alerts. Uses the brand tokens from brand/assay.css. */
+* { box-sizing: border-box }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 16px/1.5 var(--font-sans) }
+a { color: var(--ink) }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+.top { border-bottom: 1px solid var(--hairline) }
+.top .in, main { max-width: 1040px; margin: 0 auto; padding: 0 16px }
+.top .in { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px }
+.top .plate { width: 74px; height: 26px; color: var(--ink); display: block }
+.top nav { display: flex; gap: 16px; align-items: center; font-size: 15px }
+main { padding-top: 32px; padding-bottom: 64px }
+h1 { font: 700 44px/1 var(--font-display); text-transform: uppercase; margin: 0 0 12px }
+h2 { font: 600 22px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: .02em; margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--ink) }
+h3 { font: 600 18px/1.3 var(--font-sans); margin: 0 0 6px }
+p { margin: 0 0 12px; max-width: 70ch }
+.muted { color: var(--ink-muted) }
+.panel { background: var(--surface); border: 1px solid var(--hairline); padding: 20px; max-width: 460px }
+form { display: grid; gap: 14px }
+label { display: grid; gap: 4px; font-weight: 500; font-size: 15px }
+input, select { font: inherit; color: var(--ink); background: var(--surface-sunken); border: 1px solid var(--rule-strong); padding: 10px 12px; border-radius: 0; width: 100% }
+button, .btn { font: 600 15px/1 var(--font-sans); min-height: 44px; padding: 0 18px; border: 1px solid var(--ink); background: var(--ink); color: var(--ground); cursor: pointer; border-radius: 0; text-decoration: none; display: inline-flex; align-items: center }
+button.secondary, .btn.secondary { background: transparent; color: var(--ink); border-color: var(--rule-strong) }
+button.link { background: none; border: 0; color: var(--ink); text-decoration: underline; padding: 0; min-height: 0; font-weight: 400 }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center }
+.msg { border: 1px solid var(--rule-strong); padding: 10px 12px; margin: 12px 0 }
+.msg.bad { border-color: var(--flagged); color: var(--flagged) }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px }
+.card { background: var(--surface); border: 1px solid var(--hairline); padding: 16px }
+.card .lvl { font-weight: 600 }
+.lvl.act { color: var(--flagged) }
+table { width: 100%; border-collapse: collapse; background: var(--surface) }
+th, td { border: 1px solid var(--hairline); padding: 8px 10px; text-align: left; vertical-align: top }
+th { font: 500 12px/1.3 var(--font-mono); color: var(--ink-muted) }
+td.num { font-family: var(--font-mono); font-size: 14px; white-space: nowrap }
+.tablewrap { overflow-x: auto }
+.report { width: 100%; height: 80vh; border: 1px solid var(--hairline); background: #fff }
+.share { word-break: break-all; font: 14px/1.4 var(--font-mono) }
+canvas { width: 100%; height: auto; display: block; background: var(--surface); border: 1px solid var(--hairline); touch-action: none }
+input[type=range] { padding: 0; border: 0; background: none }
+[hidden] { display: none !important }
+input[type=range] { accent-color: var(--ink) }

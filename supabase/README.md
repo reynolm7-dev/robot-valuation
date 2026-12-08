@@ -8,15 +8,19 @@ database with built-in sign-in. The free plan covers Assay's early stage: 50,000
 | Table | What | Who can see it |
 |---|---|---|
 | `profiles` | One per account: name, company, country, role (factory or integrator), and whether it's Assay staff | The user, and staff |
-| `monitor_sites` | One per factory site, with a hashed upload token (`monitor.sql`) | Staff |
-| `monitor_uploads` | Hourly summaries and stop recordings sent by each site's monitor (`monitor.sql`) | Staff |
-| `monitor_alerts` | Every alert email sent, which keeps it to one a day per robot and check (`alerts.sql`) | Staff |
+| `monitor_sites` | One per factory site, with a hashed upload token (`monitor.sql`) | Staff and the site's members (never the token hash) |
+| `monitor_uploads` | Hourly summaries and stop recordings sent by each site's monitor (`monitor.sql`) | Staff and the site's members |
+| `monitor_alerts` | Every alert email sent, which keeps it to one a day per robot and check (`alerts.sql`) | Staff and the site's members |
+| `monitor_site_members` | Which signed-in users belong to which site (`online.sql`) | The user, and staff |
+| `monitor_reports` | Weekly reports published to the online view (`online.sql`) | Staff and the site's members |
+| `monitor_shares` | Hashes of private report links and when they expire (`online.sql`) | Nobody directly; only through the share functions |
 
 | File | What it does |
 |---|---|
 | `schema.sql` | Profiles, the staff check and account deletion. Run first |
 | `monitor.sql` | The monitoring tables and the upload function. Run after `schema.sql` |
 | `alerts.sql` | Act now and quiet-site emails (STA-64). Run after `monitor.sql`. Setup and checks are at the top of the file |
+| `online.sql` | The online view and share links (F12, F16). Run after `alerts.sql` |
 | `drop-marketplace.sql` | One-off: removes the old used-robot marketplace tables (dropped 7 Dec 2026) from a project set up before then. Run `schema.sql` again after it |
 
 ## Security
@@ -63,6 +67,20 @@ Switch it on:
    `select vault.create_secret('Assay alerts <alerts@your-domain>', 'alert_from');`. Until then Resend only delivers
    to your own address. Set each site's contact:
    `update public.monitor_sites set contact_email = 'maintenance@factory.ie' where name = 'cell-3';`
+
+## Online view (`online.sql`)
+
+Factory users sign up at `app/` on the website, confirm their email, and then you link them to their site:
+
+```sql
+insert into public.monitor_site_members (site_id, user_id)
+select s.id, u.id from public.monitor_sites s, auth.users u where s.name = 'cell-3' and u.email = 'name@factory.ie';
+```
+
+They then see that site's robots, findings, stops (with a 3D replay), alerts and weekly reports, and can share a
+report through a private link that expires. Publish each weekly report with `monitor/publish.mjs`. In
+**Authentication, URL Configuration**, set the Site URL to the website and add `<site>/app/` to the redirect URLs, so
+confirmation and password emails come back to the sign-in page.
 
 ## Before the first paying factory
 

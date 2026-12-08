@@ -79,6 +79,32 @@ Shift times must be on the hour. Hours outside every shift aren't counted. Witho
 shift, all day. `targetCycleSeconds` (the cycle time the cell was designed for) adds a speed column, and
 `partsPerCycle` turns cycles into parts. Leave either out if the factory doesn't know it.
 
+More settings in the same `site.json`, all optional:
+
+| Setting | What it adds |
+|---|---|
+| `"spares": [{ "joint": "Shoulder", "part": "...", "leadTimeWeeks": 4, "priceEur": 2400 }]` | Spare parts to order, and by when, once a joint is wearing (F9) |
+| `"priceEurPerKwh": 0.30` | Energy in euro (F10) |
+
+### Gripper checks
+
+To time the gripper, name its signals in the agent's config: `"gripper": { "output": 16, "input": 16, "vacuum":
+"tool_analog_input0" }`. `output` is the bit that tells the gripper to close and `input` the bit that says it has (0 to
+7 standard, 8 to 15 configurable, 16 and 17 the tool connector). Ask the integrator which ones the program uses.
+Leave `vacuum` out for a finger gripper. The checks flag a grip that takes 25% longer than at baseline, or vacuum 10%
+weaker.
+
+### Other reports and tools (Assay's side)
+
+| Command | What it makes |
+|---|---|
+| `node monitor/publish.mjs --site cell-3 --file <report.html> --week-ending 2027-01-21` | Puts a weekly report in the factory's online view (`site/app/`). Needs the secret key, as `pull.mjs` does |
+| `node monitor/parts.mjs monitor/runs/cell-3 --parts parts.csv --quality quality.csv` | Part traceability and the quality link (F7, F8) from the factory's CSV exports. `--part ID` prints one part |
+| `node monitor/line.mjs line.json` | Bottleneck, what-if changes and a planned cell tried on the line (F6, F14, F15). The file format is at the end of `line.mjs` |
+| `node monitor/service-record.mjs monitor/runs/cell-3` | A robot's service record (F17), with repairs from `repairs.json` |
+
+The risk score (F18, `risk.mjs`) is internal: its weights are a starting guess until a year of fleet data refits them.
+
 ### Setting up a site (Assay's side)
 
 1. Run `supabase/monitor.sql` and then `supabase/alerts.sql` in the Supabase SQL editor (once, after `schema.sql`).
@@ -132,6 +158,10 @@ temperatures and modes), and the agent's version. No camera, no program, no file
 | `dashboard.mjs` | Dashboard Server queries: model, serial number, software version |
 | `rules.mjs` | Cycle detection, summaries and findings. Pure functions; tests in `rules.test.mjs` (`npm test`) |
 | `shifts.mjs` | Production by shift and day for the weekly report, from `site.json` |
+| `wear.mjs` | Wear trend and spare parts forecast |
+| `stops.mjs` | What happened before each stop, and repeated causes |
+| `energy.mjs` | Energy of the arm per week, per part and while idle |
+| `parts.mjs`, `line.mjs`, `service-record.mjs`, `risk.mjs`, `publish.mjs` | See "Other reports and tools" |
 | `record.mjs` | Records samples to JSON Lines, one per line |
 | `report.mjs` | Builds the HTML report from a recording |
 | `demo.mjs` | Simulator-only demo with faults introduced on purpose |
