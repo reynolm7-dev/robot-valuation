@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halberd hero proof</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@300;400;700&family=Barlow:wght@300;400&family=Barlow+Condensed:wght@400;500&display=swap">
+<style>
+:root{
+  --ground:#111411; --ink:#ece4d6; --muted:#8f8a7e; --hair:#3a3d37;
+  --oxblood:#6e1c17; --forge:#e8823a;
+  --gothic:"Grenze Gotisch",Georgia,serif; --sans:"Barlow",system-ui,sans-serif; --cond:"Barlow Condensed",sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--ground);color:var(--ink);font:300 17px/1.65 var(--sans);padding:0 16px 96px}
+.wrap{max-width:1120px;margin:0 auto}
+
+/* Hero: one wide four-centred Gothic arch, image inside, name over it */
+.vault{position:relative;margin:28px auto 0;aspect-ratio:2.35/1;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 42.5' preserveAspectRatio='none'%3E%3Cpath d='M0 42.5V25C0 9 28 2.5 50 0C72 2.5 100 9 100 25V42.5Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 42.5' preserveAspectRatio='none'%3E%3Cpath d='M0 42.5V25C0 9 28 2.5 50 0C72 2.5 100 9 100 25V42.5Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+.vault img{width:100%;height:100%;object-fit:cover;object-position:50% 60%;
+  filter:sepia(.45) saturate(.8) contrast(1.08) brightness(.62)}
+.vault::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,transparent 30%,rgba(17,20,17,.55) 100%)}
+.name{position:absolute;inset:0;z-index:1;display:grid;place-content:center;text-align:center;gap:10px}
+.name h1{font:300 clamp(64px,13vw,168px)/.9 var(--gothic);letter-spacing:.01em;color:var(--ink)}
+.name p{font:400 clamp(15px,1.7vw,20px)/1.2 var(--cond);letter-spacing:.12em;color:var(--ink)}
+
+/* Rule with a welding spark at its centre */
+.spark-rule{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:22px;margin:-2px auto 0}
+.spark-rule i{height:1px;background:var(--hair)}
+.spark-rule i:first-child{background:linear-gradient(90deg,transparent,var(--hair) 18%)}
+.spark-rule i:last-child{background:linear-gradient(270deg,transparent,var(--hair) 18%)}
+
+/* Editorial two-column */
+section{margin-top:104px}
+.label{font:400 15px/1 var(--cond);letter-spacing:.06em;color:var(--muted);margin-bottom:28px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:56px}
+.lede{border-left:1px solid var(--hair);padding-left:22px;font-size:22px;line-height:1.5}
+.cols p{max-width:46ch;color:#cfc8ba}
+
+/* Plate: report sheet on oxblood */
+.plate{margin-top:72px;aspect-ratio:16/10;background:
+   linear-gradient(115deg,var(--oxblood) 0 58%,#191b18 58%);position:relative;overflow:hidden}
+.plate::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 30% 30%,rgba(255,255,255,.06),transparent 60%)}
+.sheet{position:absolute;left:24%;top:16%;width:40%;background:#f1ece2;color:#16171b;transform:rotate(-14deg);
+  padding:22px 22px 18px;box-shadow:0 30px 60px rgba(0,0,0,.5)}
+.sheet h3{font:400 34px/1 var(--gothic);text-align:center}
+.sheet small{display:block;text-align:center;font:500 11px/1 var(--cond);letter-spacing:.14em;margin:6px 0 14px}
+.sheet .ph{aspect-ratio:4/3;background:url(../../site/img/photo/generations-960.jpg) center/cover;filter:sepia(.35) brightness(.8)}
+.sheet .rows{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.sheet .rows b{height:22px;background:#e2dccf;border-top:3px solid #2f6f5e}
+.sheet .rows b:nth-child(2){border-color:#7a5a00}.sheet .rows b:nth-child(3){border-color:#a3261c}
+
+@media (max-width:720px){
+  .cols{grid-template-columns:1fr;gap:28px}
+  .vault{aspect-ratio:1/1}
+  .plate{aspect-ratio:4/5}
+  .sheet{left:12%;top:12%;width:70%}
+  section{margin-top:72px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="vault">
+    <img src="../../site/img/photo/weld-hall.jpg" alt="A row of welding robots in a factory hall">
+    <div class="name"><h1>Halberd</h1><p>Watch over your robots</p></div>
+  </div>
+  <div class="spark-rule" aria-hidden="true">
+    <i></i>
+    <svg width="46" height="46" viewBox="-23 -23 46 46" stroke="#ece4d6" stroke-width=".8" fill="none">
+      <g id="r"><line x1="0" y1="-22" x2="0" y2="22"/><line x1="-22" y1="0" x2="22" y2="0"/></g>
+      <use href="#r" transform="rotate(45) scale(.6)"/><use href="#r" transform="rotate(22.5) scale(.38)"/><use href="#r" transform="rotate(67.5) scale(.38)"/>
+      <circle r="2.2" fill="#e8823a" stroke="none"/>
+    </svg>
+    <i></i>
+  </div>
+
+  <section>
+    <div class="label">What it does</div>
+    <div class="cols">
+      <p class="lede">Halberd reads your Universal Robots arms every shift and tells you which joint, gripper or cell needs attention before it stops the line.</p>
+      <p>It only reads. Nothing on the robot changes. Each Monday you get one report: what is fine, what to watch, and what to act on now, with the parts to order.</p>
+    </div>
+  </section>
+
+  <div class="plate" aria-hidden="true">
+    <div class="sheet"><h3>Halberd</h3><small>Weekly report</small><div class="ph"></div><div class="rows"><b></b><b></b><b></b></div></div>
+  </div>
+
+  <section>
+    <div class="label">Who it is for</div>
+    <div class="cols">
+      <p class="lede">Small plants with a handful of cobots and no one whose job is to watch them.</p>
+      <p>Connect in an afternoon over the network the robots already use. Start with a free month on one cell.</p>
+    </div>
+  </section>
+</div>
+</body>
+</html>
