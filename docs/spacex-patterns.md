@@ -55,7 +55,7 @@ a buyer checks (joints, cables, the controller). All black and white, like the h
   and made by `tools/make-photos.py` (download, tone, crop, size limit, credits). Each has a phone size.
 - **On the site:** two full-width bands on the home page (one headline, one line, one button each) and a photo strip
   under the header of six guides. The build writes every credit into the page from `site/img/photo/credits.js`.
-- **Brand kit:** a Photography section on `press/` with the rules, every photo, its use, download and credit.
+- **Brand kit:** a Photography section in the brand kit (`brand-kit/press.html`, not published) with the rules, every photo, its use, download and credit.
 - **Rules:** never stand in for a listing photo; no faces, customer names or customer data; keep the credit with the
   photo wherever it's used. A photo whose label showed a person's name was dropped rather than blurred.
 - **Listing photos:** `tools/make-listing-photos.py` levels, crops and colour-corrects a seller's photos (never retouching the robot) and can make a
