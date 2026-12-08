@@ -58,6 +58,7 @@ Switch it on:
 3. `select public.monitor_test_alert();` then, a few seconds later,
    `select id, status_code, content, error_msg from net._http_response order by id desc limit 5;`
    A 200 means Resend accepted it. If no email arrives, the content column says why.
+   To replace the key: `select vault.update_secret(id, 're_...') from vault.secrets where name = 'resend_api_key';`
 4. **Before emailing a factory:** verify a domain in Resend, then
    `select vault.create_secret('Assay alerts <alerts@your-domain>', 'alert_from');`. Until then Resend only delivers
    to your own address. Set each site's contact:
