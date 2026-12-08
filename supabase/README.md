@@ -7,7 +7,7 @@ database with built-in sign-in. The free plan covers Assay's early stage: 50,000
 
 | Table | What | Who can see it |
 |---|---|---|
-| `profiles` | One per account: name, company, country, and whether it's Assay staff | The user, and staff |
+| `profiles` | One per account: name, company, country, role (factory or integrator), and whether it's Assay staff | The user, and staff |
 | `monitor_sites` | One per factory site, with a hashed upload token (`monitor.sql`) | Staff |
 | `monitor_uploads` | Hourly summaries and stop recordings sent by each site's monitor (`monitor.sql`) | Staff |
 
@@ -15,7 +15,7 @@ database with built-in sign-in. The free plan covers Assay's early stage: 50,000
 |---|---|
 | `schema.sql` | Profiles, the staff check and account deletion. Run first |
 | `monitor.sql` | The monitoring tables and the upload function. Run after `schema.sql` |
-| `drop-marketplace.sql` | One-off: removes the old used-robot marketplace tables (dropped 7 Dec 2026) from a project set up before then |
+| `drop-marketplace.sql` | One-off: removes the old used-robot marketplace tables (dropped 7 Dec 2026) from a project set up before then. Run `schema.sql` again after it |
 
 ## Security
 

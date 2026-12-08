@@ -5,7 +5,7 @@
 \set S '''cccccccc-0000-0000-0000-000000000003'''
 -- Sign-ups (as Supabase Auth would do them)
 insert into auth.users (id, email, raw_user_meta_data) values
-  (:A, 'a@example.com', '{"full_name":"Ann","company":"A Ltd","country":"Ireland","role":"buyer"}'),
+  (:A, 'a@example.com', '{"full_name":"Ann","company":"A Ltd","country":"Ireland","role":"integrator"}'),
   (:B, 'b@example.com', '{"full_name":"Bob","role":"admin"}'),
   (:S, 's@example.com', '{}');
 update public.profiles set is_staff = true where id = :S;
@@ -13,7 +13,8 @@ update public.profiles set is_staff = true where id = :S;
 -- 1. Sign-up creates a profile; an unknown role falls back to the default
 do $$ begin
   assert (select full_name from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 'Ann', 'profile from sign-up';
-  assert (select role from public.profiles where id = 'bbbbbbbb-0000-0000-0000-000000000002') = 'buyer', 'bad role falls back to the default';
+  assert (select role from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 'integrator', 'role from sign-up';
+  assert (select role from public.profiles where id = 'bbbbbbbb-0000-0000-0000-000000000002') = 'factory', 'unknown role becomes factory';
 end $$;
 
 -- 2. Visitors (anon) read nothing
@@ -31,6 +32,7 @@ do $$ begin
   assert (select count(*) from public.profiles) = 1, 'user sees only own profile';
   assert (select company from public.profiles) = 'A Robotics Ltd', 'user can update own profile';
   begin update public.profiles set is_staff = true; raise exception 'user made themselves staff'; exception when insufficient_privilege then null; end;
+  begin update public.profiles set role = 'lender'; raise exception 'old role accepted'; exception when check_violation then null; end;
 end $$;
 reset role;
 

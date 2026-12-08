@@ -19,11 +19,17 @@ create table if not exists public.profiles (
   full_name   text check (char_length(full_name) <= 120),
   company     text check (char_length(company) <= 160),
   country     text check (char_length(country) <= 60),
-  role        text not null default 'buyer' check (role in ('buyer', 'seller', 'lender')),
+  role        text not null default 'factory' check (role in ('factory', 'integrator')),
   is_staff    boolean not null default false,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+
+-- Roles were buyer, seller or lender while Assay was a marketplace (until 7 Dec 2026). Move older projects over.
+alter table public.profiles drop constraint if exists profiles_role_check;
+update public.profiles set role = 'factory' where role not in ('factory', 'integrator');
+alter table public.profiles alter column role set default 'factory';
+alter table public.profiles add constraint profiles_role_check check (role in ('factory', 'integrator'));
 
 -- Staff check used by the policies below. security definer so it can read is_staff without recursing into RLS.
 create or replace function public.is_staff() returns boolean
@@ -41,7 +47,7 @@ begin
     left(new.raw_user_meta_data ->> 'full_name', 120),
     left(new.raw_user_meta_data ->> 'company', 160),
     left(new.raw_user_meta_data ->> 'country', 60),
-    case when new.raw_user_meta_data ->> 'role' in ('buyer', 'seller', 'lender') then new.raw_user_meta_data ->> 'role' else 'buyer' end
+    case when new.raw_user_meta_data ->> 'role' in ('factory', 'integrator') then new.raw_user_meta_data ->> 'role' else 'factory' end
   )
   on conflict (id) do nothing;
   return new;

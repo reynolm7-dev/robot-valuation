@@ -14,5 +14,7 @@ drop table if exists public.requests, public.leads, public.saved_robots, public.
 drop function if exists public.alert_new_row();
 commit;
 
+-- Then run schema.sql again: it switches profile roles from buyer, seller and lender to factory and integrator.
+
 -- What's left: should list only monitor_sites, monitor_uploads and profiles.
 select tablename from pg_tables where schemaname = 'public' order by tablename;
