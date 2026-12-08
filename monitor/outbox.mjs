@@ -1,5 +1,5 @@
-// A folder of files waiting to be sent to Assay. The agent writes summaries and stop windows here first, so nothing
-// is lost while the network or Assay is down; each file moves to sent/ once Assay has it.
+// A folder of files waiting to be sent to Halberd. The agent writes summaries and stop windows here first, so nothing
+// is lost while the network or Halberd is down; each file moves to sent/ once Halberd has it.
 // With no ingest address (offline mode) files just collect here, and the factory sends the folder each week.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +25,7 @@ export class Outbox {
     return fs.readdirSync(path.join(this.dir, 'outbox')).filter(n => NAME.test(n)).sort();
   }
 
-  // Sends files oldest first with post(kind, name, body), which resolves 'ok', 'reject' (Assay will never accept
+  // Sends files oldest first with post(kind, name, body), which resolves 'ok', 'reject' (Halberd will never accept
   // this file: set it aside) or throws (try again later). Stops at the first failure so files arrive in order.
   async flush(post) {
     let sent = 0;
@@ -59,7 +59,7 @@ export function supabasePoster({ ingestUrl, anonKey, siteToken, timeoutMs = 30_0
   return async (kind, name, body) => {
     const res = await fetch(url, {
       method: 'POST', signal: AbortSignal.timeout(timeoutMs),
-      headers: keyHeaders(anonKey, { 'Content-Type': 'application/json', 'User-Agent': 'assay-monitor' }),
+      headers: keyHeaders(anonKey, { 'Content-Type': 'application/json', 'User-Agent': 'halberd-monitor' }),
       body: JSON.stringify({ p_token: siteToken, p_kind: kind, p_name: name, p_body: body }),
     });
     if (res.ok) return 'ok';

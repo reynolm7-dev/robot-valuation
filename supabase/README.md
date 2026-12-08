@@ -1,13 +1,13 @@
 # Backend: accounts and monitoring data (Supabase)
 
 The website is static (GitHub Pages). Monitoring data and staff sign-in live in **Supabase**, a hosted Postgres
-database with built-in sign-in. The free plan covers Assay's early stage: 50,000 monthly users, 500 MB database.
+database with built-in sign-in. The free plan covers Halberd's early stage: 50,000 monthly users, 500 MB database.
 
 ## What's stored
 
 | Table | What | Who can see it |
 |---|---|---|
-| `profiles` | One per account: name, company, country, role (factory or integrator), and whether it's Assay staff | The user, and staff |
+| `profiles` | One per account: name, company, country, role (factory or integrator), and whether it's Halberd staff | The user, and staff |
 | `monitor_sites` | One per factory site, with a hashed upload token (`monitor.sql`) | Staff and the site's members (never the token hash) |
 | `monitor_uploads` | Hourly summaries and stop recordings sent by each site's monitor (`monitor.sql`) | Staff and the site's members |
 | `monitor_alerts` | Every alert email sent, which keeps it to one a day per robot and check (`alerts.sql`) | Staff and the site's members |
@@ -26,7 +26,7 @@ database with built-in sign-in. The free plan covers Assay's early stage: 50,000
 
 ## Security
 
-- **Passwords** are hashed (bcrypt) by Supabase Auth. Assay never sees or stores them.
+- **Passwords** are hashed (bcrypt) by Supabase Auth. Halberd never sees or stores them.
 - **In transit:** HTTPS everywhere. **At rest:** Supabase encrypts the database and its backups (AES-256).
 - **Access:** row-level security on every table. A site's monitor holds only the public *publishable* key
   (`sb_publishable_...`, called the *anon* key on older projects) and its own site token, which can only add uploads.
@@ -65,7 +65,7 @@ Switch it on:
    A 200 means Resend accepted it. If no email arrives, the content column says why.
    To replace the key: `select vault.update_secret(id, 're_...') from vault.secrets where name = 'resend_api_key';`
 4. **Before emailing a factory:** verify a domain in Resend, then
-   `select vault.create_secret('Assay alerts <alerts@your-domain>', 'alert_from');`. Until then Resend only delivers
+   `select vault.create_secret('Halberd alerts <alerts@your-domain>', 'alert_from');`. Until then Resend only delivers
    to your own address. Set each site's contact:
    `update public.monitor_sites set contact_email = 'maintenance@factory.ie' where name = 'cell-3';`
 

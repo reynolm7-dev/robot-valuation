@@ -14,7 +14,7 @@ window.ASSAY_PHOTOS = [
   "license": "CC BY 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
   "source": "https://commons.wikimedia.org/wiki/File:Industrial_robots_perched.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  },
  {
   "slug": "weld-reach",
@@ -29,7 +29,7 @@ window.ASSAY_PHOTOS = [
   "license": "CC BY 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
   "source": "https://commons.wikimedia.org/wiki/File:FANUC_welding_robot_reaching.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  },
  {
   "slug": "wrapped-pallets",
@@ -44,7 +44,7 @@ window.ASSAY_PHOTOS = [
   "license": "CC BY-SA 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
   "source": "https://commons.wikimedia.org/wiki/File:FANUC_R-2000iB_series_robot_023.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  },
  {
   "slug": "wrapped-arm",
@@ -59,7 +59,7 @@ window.ASSAY_PHOTOS = [
   "license": "CC BY-SA 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
   "source": "https://commons.wikimedia.org/wiki/File:FANUC_R-2000iB_series_robot_092.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  },
  {
   "slug": "warehouse",
@@ -74,7 +74,7 @@ window.ASSAY_PHOTOS = [
   "license": "CC BY-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
   "source": "https://commons.wikimedia.org/wiki/File:End%C3%BCstriyel_Robot.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  },
  {
   "slug": "controller-cabinet",
@@ -89,7 +89,7 @@ window.ASSAY_PHOTOS = [
   "license": "CC BY-SA 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
   "source": "https://commons.wikimedia.org/wiki/File:Fanuc_robots_047.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  },
  {
   "slug": "joint",
@@ -104,7 +104,7 @@ window.ASSAY_PHOTOS = [
   "license": "CC BY-SA 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
   "source": "https://commons.wikimedia.org/wiki/File:FANUC_R-2000iB_series_robot_043.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  },
  {
   "slug": "wrist-tool",
@@ -119,7 +119,7 @@ window.ASSAY_PHOTOS = [
   "license": "CC BY 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
   "source": "https://commons.wikimedia.org/wiki/File:KUKA_Robot_and_Target.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  },
  {
   "slug": "palletiser",
@@ -134,7 +134,7 @@ window.ASSAY_PHOTOS = [
   "license": "Public domain",
   "licenseUrl": "",
   "source": "https://commons.wikimedia.org/wiki/File:Factory_Automation_Robotics_Palettizing_Bread.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  },
  {
   "slug": "generations",
@@ -149,7 +149,7 @@ window.ASSAY_PHOTOS = [
   "license": "CC BY-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
   "source": "https://commons.wikimedia.org/wiki/File:ASEA_and_ABB_industrial_robots.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  },
  {
   "slug": "cell",
@@ -164,7 +164,7 @@ window.ASSAY_PHOTOS = [
   "license": "CC BY 2.0",
   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
   "source": "https://commons.wikimedia.org/wiki/File:Robot_arm_works_on_a_small_component_in_a_lab_setting.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  },
  {
   "slug": "precision",
@@ -179,7 +179,7 @@ window.ASSAY_PHOTOS = [
   "license": "CC BY 2.0",
   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
   "source": "https://commons.wikimedia.org/wiki/File:Close_view_of_a_robotic_arm_with_a_precision_tool_in_a_modern_manufacturing_facility.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  },
  {
   "slug": "connectors",
@@ -194,6 +194,6 @@ window.ASSAY_PHOTOS = [
   "license": "CC BY 2.0",
   "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
   "source": "https://commons.wikimedia.org/wiki/File:Close-up_view_of_industrial_connectors_and_tubes_on_a_machine_in_a_factory_setting.jpg",
-  "changes": "toned black and white, cropped by Assay"
+  "changes": "toned black and white, cropped by Halberd"
  }
 ];

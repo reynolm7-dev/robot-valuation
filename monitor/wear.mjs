@@ -4,7 +4,7 @@
 // now limit (+30%). Shown only with 4 or more weeks of data and a steady job (median cycle time within 10% of the
 // baseline), because a change of job changes the currents too.
 // Spare parts: for each joint wearing towards Act now, the part to order and when, from site.json "spares"
-// ([{ "joint": "Shoulder", "part": "...", "leadTimeWeeks": 4, "priceEur": 2400 }]). Assay only drafts the order.
+// ([{ "joint": "Shoulder", "part": "...", "leadTimeWeeks": 4, "priceEur": 2400 }]). Halberd only drafts the order.
 import { fromWire, JOINTS, LIMITS } from './rules.mjs';
 
 const DAY = 86400, WEEK = 7 * DAY;
@@ -87,7 +87,7 @@ export function renderWear(trend, spares) {
 <div class="tiles">${spares.map(s => `<div class="tile ${s.orderInWeeks != null && s.orderInWeeks < 1 ? 'act' : 'watch'}"><span class="k">${esc(s.part)}</span>`
     + `<span class="v">${s.orderInWeeks == null ? 'Check lead time' : s.orderInWeeks < 1 ? 'Order now' : `Order within ${weeks(s.orderInWeeks).replace('about ', '')}`}</span>`
     + `<p>Wear left: ${weeks(s.weeksLeft)}. Lead time: ${s.leadTimeWeeks == null ? 'unknown, ask the supplier' : `${s.leadTimeWeeks} weeks`}.${s.priceEur ? ` About €${s.priceEur.toLocaleString('en-IE')}.` : ''}</p></div>`).join('')}</div>
-<p class="muted">A draft for you or your integrator. Assay never orders anything on your behalf.</p>` : '';
+<p class="muted">A draft for you or your integrator. Halberd never orders anything on your behalf.</p>` : '';
   return `<h2>Wear trend</h2>
 <p>Each joint's current while moving, against the baseline, over ${trend.spanWeeks.toFixed(0)} weeks. A joint that works steadily harder is usually wearing.</p>
 <ul class="bars" aria-label="Rise in each joint's current against the baseline">

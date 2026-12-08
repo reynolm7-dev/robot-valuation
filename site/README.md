@@ -1,4 +1,4 @@
-# The Assay website
+# The Halberd website
 
 Static pages, published as they are laid out here (`npm run build` copies them into `dist/`; `.md` files are left out).
 
@@ -7,7 +7,7 @@ Static pages, published as they are laid out here (`npm run build` copies them i
 - `monitoring/sample-report.html` is not here: `tools/build-site.mjs` makes it from the demo factory (`monitor/demo-site.mjs`) with the same code as real weekly reports.
 - `privacy.html`, `terms.html`: for the website and monitoring.
 - `assets/core.js`: header, nav, footer and theme switch on every page that loads it. `assets/site.css`: styles.
-- `brand/`: the Assay brand tokens and logos. `img/`: icons, link-preview cards, robot drawings and the photo library
+- `brand/`: the Halberd brand tokens and logos. `img/`: icons, link-preview cards, robot drawings and the photo library
   (`img/photo/`, credits in `img/photo/credits.js`). The landing hero is `img/photo/cell.jpg`; its credit is written in
   `index.html`.
 

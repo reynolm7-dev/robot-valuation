@@ -1,6 +1,6 @@
-# Assay: robot health monitoring
+# Halberd: robot health monitoring
 
-Since 7 December 2026 Assay's product is **robot monitoring**: weekly, read-only health reports for the robots already
+Since 7 December 2026 Halberd's product is **robot monitoring**: weekly, read-only health reports for the robots already
 in a factory. The monitor is in `monitor/` (see `monitor/README.md`).
 
 The website is in `site/`, laid out exactly as it is published:
@@ -21,7 +21,7 @@ The used-robot marketplace and valuation desk were removed on 7 December 2026. T
 commit 3365228, folder `marketplace/`) if any code is needed again.
 
 ## Brand
-Every page uses the Assay brand from `site/brand/assay.css` and the logos in `site/brand/`. We use our own design
+Every page uses the Halberd brand from `site/brand/assay.css` and the logos in `site/brand/`. We use our own design
 system (not a third-party UI kit), so the site stays consistent with the brand book. The look is industrial: black ground, steel greys, one signal yellow (RAL 1003) for verification and focus, square corners, Barlow Condensed capitals for headlines. The weekly report is a light Porcelain document, which is also how it prints. Brand book: https://claude.ai/artifact/35umaz2Mnr4ar9EvKbp9Ca
 
 ## Website (live)

@@ -1,4 +1,4 @@
--- Assay backend: tables, row-level security and account functions for Supabase.
+-- Halberd backend: tables, row-level security and account functions for Supabase.
 -- Run once in the Supabase dashboard: SQL Editor -> New query -> paste this file -> Run. Safe to re-run.
 --
 -- Security model
@@ -25,7 +25,7 @@ create table if not exists public.profiles (
   updated_at  timestamptz not null default now()
 );
 
--- Roles were buyer, seller or lender while Assay was a marketplace (until 7 Dec 2026). Move older projects over.
+-- Roles were buyer, seller or lender while Halberd was a marketplace (until 7 Dec 2026). Move older projects over.
 alter table public.profiles drop constraint if exists profiles_role_check;
 update public.profiles set role = 'factory' where role not in ('factory', 'integrator');
 alter table public.profiles alter column role set default 'factory';

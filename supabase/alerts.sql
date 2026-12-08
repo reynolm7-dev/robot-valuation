@@ -1,16 +1,16 @@
 -- Email alerts for robot monitoring (STA-64). Run after monitor.sql, in the Supabase SQL editor. Safe to re-run.
 --
 -- 1. Act now: when a site's hourly summary arrives with an Act now finding on a joint's current, a joint's
---    temperature or safety stops, the factory's contact and Assay get an email. At most one a day (Irish time) per
+--    temperature or safety stops, the factory's contact and Halberd get an email. At most one a day (Irish time) per
 --    robot and check. The monitor on the factory's PC works out the findings with monitor/rules.mjs, the same rules
 --    as the weekly report.
--- 2. Quiet site: when an active site has sent nothing for 2 hours, Assay gets one email (not the factory). A job
+-- 2. Quiet site: when an active site has sent nothing for 2 hours, Halberd gets one email (not the factory). A job
 --    checks every 15 minutes.
 --
--- Emails go through Resend. The API key and Assay's address are kept in Supabase Vault, never in this file:
+-- Emails go through Resend. The API key and Halberd's address are kept in Supabase Vault, never in this file:
 --   select vault.create_secret('re_...', 'resend_api_key');
 --   select vault.create_secret('you@example.com', 'alert_email');
---   select vault.create_secret('Assay alerts <alerts@your-domain>', 'alert_from');   -- once a domain is verified
+--   select vault.create_secret('Halberd alerts <alerts@your-domain>', 'alert_from');   -- once a domain is verified
 -- Without alert_from, emails come from onboarding@resend.dev, which Resend only delivers to your own Resend account's
 -- address: factory contacts get nothing until a domain is verified in Resend.
 --
@@ -41,7 +41,7 @@ grant select on public.monitor_alerts to authenticated;
 drop policy if exists "monitor_alerts: staff read" on public.monitor_alerts;
 create policy "monitor_alerts: staff read" on public.monitor_alerts for select to authenticated using (public.is_staff());
 
--- Sends one email through Resend. Returns false (and sends nothing) if the key or Assay's address isn't in Vault.
+-- Sends one email through Resend. Returns false (and sends nothing) if the key or Halberd's address isn't in Vault.
 -- Never raises: an alert must never block an upload.
 create or replace function public.monitor_send_email(p_to text, p_subject text, p_text text) returns boolean
 language plpgsql security definer set search_path = '' as $$
@@ -55,7 +55,7 @@ begin
   perform net.http_post(
     url := 'https://api.resend.com/emails',
     headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_key),
-    body := jsonb_strip_nulls(jsonb_build_object('from', coalesce(v_from, 'Assay alerts <onboarding@resend.dev>'), 'to', v_to,
+    body := jsonb_strip_nulls(jsonb_build_object('from', coalesce(v_from, 'Halberd alerts <onboarding@resend.dev>'), 'to', v_to,
       'bcc', case when v_to <> jsonb_build_array(v_assay) then jsonb_build_array(v_assay) end,
       'reply_to', v_assay, 'subject', left(p_subject, 150), 'text', p_text)));
   return true;
@@ -102,7 +102,7 @@ begin
     'Check it at the next safe stop. If it''s expected (for example a heavier part was introduced on purpose), reply',
     'to this email and we''ll take it into account. You''ll get at most one email a day for each check on this robot.',
     '',
-    'Assay only reads the robot''s data. It never sends the robot a command.'))
+    'Halberd only reads the robot''s data. It never sends the robot a command.'))
   then delete from public.monitor_alerts where id = any(v_ids); end if;   -- not sent: don't count it
   return new;
 exception when others then
@@ -113,7 +113,7 @@ drop trigger if exists monitor_alert_on_upload on public.monitor_uploads;
 create trigger monitor_alert_on_upload after insert on public.monitor_uploads
   for each row execute function public.monitor_alert_on_upload();
 
--- Emails Assay about each active site that has uploaded before but nothing for 2 hours. Once per quiet spell.
+-- Emails Halberd about each active site that has uploaded before but nothing for 2 hours. Once per quiet spell.
 -- Returns how many emails it sent.
 create or replace function public.monitor_check_quiet() returns int
 language plpgsql security definer set search_path = '' as $$
@@ -133,18 +133,18 @@ begin
     if public.monitor_send_email(null, v_subject, concat_ws(E'\n',
       format('The monitor at %s last uploaded at %s UTC.', r.name, to_char(r.last_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI')),
       'Usually the PC is off or asleep, or its network is down. Its files wait in the outbox and arrive once it''s back.',
-      'This email goes to Assay only. You''ll get another only if the site sends something and then goes quiet again.'))
+      'This email goes to Halberd only. You''ll get another only if the site sends something and then goes quiet again.'))
     then v_n := v_n + 1; else delete from public.monitor_alerts where id = v_id; end if;
   end loop;
   return v_n;
 end $$;
 revoke all on function public.monitor_check_quiet() from public, anon, authenticated;
 
--- For you, in the SQL editor: sends one test email to Assay's address.
+-- For you, in the SQL editor: sends one test email to Halberd's address.
 create or replace function public.monitor_test_alert() returns text
 language plpgsql security definer set search_path = '' as $$
 begin
-  if public.monitor_send_email(null, 'Assay alerts: test email',
+  if public.monitor_send_email(null, 'Halberd alerts: test email',
        'This is a test from public.monitor_test_alert(). If you can read it, alerts can reach you.')
   then return 'queued: check net._http_response in a few seconds';
   else return 'not sent: resend_api_key or alert_email is missing from Vault'; end if;

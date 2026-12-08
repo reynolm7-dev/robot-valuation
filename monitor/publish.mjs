@@ -1,4 +1,4 @@
-// Publishes a weekly report to a site's online view (supabase/online.sql). Assay's side only.
+// Publishes a weekly report to a site's online view (supabase/online.sql). Halberd's side only.
 // Needs SUPABASE_URL and SUPABASE_SECRET_KEY in the environment, as pull.mjs does. Never commit the key.
 //   node monitor/publish.mjs --site cell-3 --file monitor/runs/cell-3/weekly-latest.html --week-ending 2027-01-21
 // Publishing the same title and week again replaces that report.
@@ -14,7 +14,7 @@ if (!a.site || !a.file || !/^\d{4}-\d{2}-\d{2}$/.test(a['week-ending'] ?? '')) {
 const url = process.env.SUPABASE_URL?.replace(/\/$/, ''), key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) { console.error('Set SUPABASE_URL and SUPABASE_SECRET_KEY'); process.exit(1); }
 const call = async (q, init = {}) => {
-  const r = await fetch(`${url}/rest/v1/${q}`, { ...init, headers: keyHeaders(key, { 'User-Agent': 'assay-monitor', 'Content-Type': 'application/json', ...init.headers }) });
+  const r = await fetch(`${url}/rest/v1/${q}`, { ...init, headers: keyHeaders(key, { 'User-Agent': 'halberd-monitor', 'Content-Type': 'application/json', ...init.headers }) });
   if (!r.ok) throw new Error(`HTTP ${r.status} ${await r.text()}`);
   return r.status === 204 ? null : r.json();
 };

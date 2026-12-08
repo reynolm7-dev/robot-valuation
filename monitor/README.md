@@ -41,11 +41,11 @@ Security, Services). Recordings stay in `monitor/runs/`, which git ignores: they
 
 ## Continuous monitoring on the factory's PC
 
-For a trial, `agent.mjs` runs all day on a PC on the robot's network (the factory's, or a small one Assay lends).
+For a trial, `agent.mjs` runs all day on a PC on the robot's network (the factory's, or a small one Halberd lends).
 It needs Node 20 or later and nothing else. Every hour it writes a summary of that hour (cycles, currents, stops,
 time producing), and around every stop it keeps a 2-minute window of data. Both go into an outbox folder first.
 
-- **Connected mode:** the outbox is uploaded to Assay's Supabase database over HTTPS (port 443, outgoing only). Files
+- **Connected mode:** the outbox is uploaded to Halberd's Supabase database over HTTPS (port 443, outgoing only). Files
   wait in the outbox while the network is down and are sent in order when it's back. About 1 MB a day per robot.
 - **Offline mode:** leave `ingestUrl` out of the config. Files just collect in the outbox, and the factory sends the
   folder each week (a USB stick or a zip by email).
@@ -58,7 +58,7 @@ time producing), and around every stop it keeps a 2-minute window of data. Both 
 Each hourly summary carries its findings against the robot's baseline: its first 3 days (`baselineDays` in the
 config), kept in `baseline.json` in the data folder. Until the baseline is set, only temperatures and safety stops
 are checked. Cycle time and currents are compared only in hours with at least 10 cycles. When a summary arrives with
-an Act now finding on a joint's current, a joint's temperature or safety stops, Supabase emails the factory and Assay
+an Act now finding on a joint's current, a joint's temperature or safety stops, Supabase emails the factory and Halberd
 (`supabase/alerts.sql`). After the robot's program or tooling changes for good, delete `baseline.json` and restart the
 monitor to start a new baseline.
 
@@ -94,7 +94,7 @@ To time the gripper, name its signals in the agent's config: `"gripper": { "outp
 Leave `vacuum` out for a finger gripper. The checks flag a grip that takes 25% longer than at baseline, or vacuum 10%
 weaker.
 
-### Other reports and tools (Assay's side)
+### Other reports and tools (Halberd's side)
 
 | Command | What it makes |
 |---|---|
@@ -105,7 +105,7 @@ weaker.
 
 The risk score (F18, `risk.mjs`) is internal: its weights are a starting guess until a year of fleet data refits them.
 
-### Setting up a site (Assay's side)
+### Setting up a site (Halberd's side)
 
 1. Run `supabase/monitor.sql` and then `supabase/alerts.sql` in the Supabase SQL editor (once, after `schema.sql`).
    For alerts, set the site's contact: `update public.monitor_sites set contact_email = '...' where name = 'cell-3';`
@@ -120,24 +120,24 @@ The risk score (F18, `risk.mjs`) is internal: its weights are a starting guess u
 
 Untested on Windows so far: check each step on the first site and note what differs.
 
-1. Install Node.js LTS from nodejs.org. Copy the `monitor` folder to `C:\assay\monitor`.
-2. Save the config as `C:\assay\agent.json`:
+1. Install Node.js LTS from nodejs.org. Copy the `monitor` folder to `C:\halberd\monitor`.
+2. Save the config as `C:\halberd\agent.json`:
 
    ```json
-   { "host": "192.168.0.10", "site": "cell-3", "dir": "C:\\assay\\data",
+   { "host": "192.168.0.10", "site": "cell-3", "dir": "C:\\halberd\\data",
      "ingestUrl": "https://<project>.supabase.co", "anonKey": "<publishable key, sb_publishable_...>", "siteToken": "<token from step 2>" }
    ```
 
-3. Check it by hand first: `node C:\assay\monitor\agent.mjs --config C:\assay\agent.json`. It should say it's
-   connected, and a `summary-` file should appear in `C:\assay\data\sent` (or `outbox` offline) on the hour. Ctrl+C
+3. Check it by hand first: `node C:\halberd\monitor\agent.mjs --config C:\halberd\agent.json`. It should say it's
+   connected, and a `summary-` file should appear in `C:\halberd\data\sent` (or `outbox` offline) on the hour. Ctrl+C
    stops it and writes the part-hour.
 4. Start it with the PC (an administrator command prompt):
 
    ```
-   schtasks /Create /TN "Assay monitor" /SC ONSTART /RU SYSTEM /RL HIGHEST /TR "\"C:\Program Files\nodejs\node.exe\" C:\assay\monitor\agent.mjs --config C:\assay\agent.json"
+   schtasks /Create /TN "Halberd monitor" /SC ONSTART /RU SYSTEM /RL HIGHEST /TR "\"C:\Program Files\nodejs\node.exe\" C:\halberd\monitor\agent.mjs --config C:\halberd\agent.json"
    ```
 
-   Stop it with `schtasks /End /TN "Assay monitor"` and remove it with `schtasks /Delete /TN "Assay monitor"`.
+   Stop it with `schtasks /End /TN "Halberd monitor"` and remove it with `schtasks /Delete /TN "Halberd monitor"`.
 5. The PC must not sleep: Settings, System, Power, Sleep: Never.
 
 On Linux (a small PC or Raspberry Pi), a systemd service does the same: `ExecStart=/usr/bin/node
@@ -172,7 +172,7 @@ temperatures and modes), and the agent's version. No camera, no program, no file
 | `probe.mjs` | Quick connection check |
 | `agent.mjs` | All-day monitor: hourly summaries, stop windows, raw data with a cap, reconnects. Tests in `agent.test.mjs` |
 | `outbox.mjs` | Outbox folder and the upload to Supabase, with retries |
-| `pull.mjs` | Assay's side: downloads a site's uploads, or copies in an offline outbox |
+| `pull.mjs` | Halberd's side: downloads a site's uploads, or copies in an offline outbox |
 | `weekly.mjs` | Weekly report from hourly summaries (reads the site folder, then `analyse.mjs`) |
 
 The website's app (`site/app/`) runs the same analysis in the browser: the build copies `rules`, `render`, `shifts`,

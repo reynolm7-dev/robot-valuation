@@ -1,4 +1,4 @@
-// Everything Assay works out about one robot, from its hourly summaries and stop windows. Pure functions, no I/O:
+// Everything Halberd works out about one robot, from its hourly summaries and stop windows. Pure functions, no I/O:
 // weekly.mjs uses them for the weekly report, and the website's app runs the same code in the browser.
 //   hours:  hourly summary files ({ periodFrom, periodTo, robot, summary, findings })
 //   events: stop windows ({ at, kind, robot, samples })

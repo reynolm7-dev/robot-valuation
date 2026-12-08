@@ -20,7 +20,7 @@ const TYPES = {
   VECTOR6UINT32: [24, (b, o) => [0, 1, 2, 3, 4, 5].map(i => b.readUInt32BE(o + 4 * i))],
 };
 
-// What Assay records by default. Every one of these is a standard RTDE output on e-Series and CB3 (software 3.4+/5.x).
+// What Halberd records by default. Every one of these is a standard RTDE output on e-Series and CB3 (software 3.4+/5.x).
 export const DEFAULT_FIELDS = [
   'timestamp', 'robot_mode', 'safety_mode', 'runtime_state', 'speed_scaling', 'payload',
   'actual_q', 'actual_qd', 'actual_current', 'joint_temperatures', 'joint_mode',

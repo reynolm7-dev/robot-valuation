@@ -37,11 +37,11 @@ write(".nojekyll", "");
 // "/<repo>/" on a GitHub Pages project site.
 const MARK = '<svg width="156" height="55" viewBox="0 0 93 33" aria-hidden="true"><g fill="#f0f0ee" fill-rule="evenodd"><path d="M1.5 1.5H91.5V31.5H1.5ZM2.6 2.6V30.4H90.4V2.6Z"/><path d="M0 0h3v3h-3ZM1 1v1h1v-1Z"/><path d="M0 30h3v3h-3ZM1 31v1h1v-1Z"/><path d="M90 0h3v3h-3ZM91 1v1h1v-1Z"/><path d="M90 30h3v3h-3ZM91 31v1h1v-1Z"/><path transform="translate(7.1 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(23.3 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(39.5 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(55.7 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(71.9 4.5)" d="M0 0H6V8.5L7 9.5L8 8.5V0H14V11L11 14V24H3V14L0 11Z"/></g></svg>';
 write("404.html", `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Page not found: Assay</title><meta name="robots" content="noindex">
+<title>Page not found: Halberd</title><meta name="robots" content="noindex">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#f0f0ee;font:400 16px/26px "Helvetica Neue",Arial,sans-serif;text-align:center;padding:16px}
 h1{font:700 48px/46px "Arial Narrow","Helvetica Neue",Arial,sans-serif;text-transform:uppercase;margin:16px 0 8px}a{color:#f0f0ee}</style></head>
 <body><main>${MARK}<h1>Page not found</h1>
-<p>That page doesn't exist. <a id="home" href="/">Go to the Assay home page</a> or <a id="sample" href="/monitoring/sample-report.html">a sample health report</a>.</p></main>
+<p>That page doesn't exist. <a id="home" href="/">Go to the Halberd home page</a> or <a id="sample" href="/monitoring/sample-report.html">a sample health report</a>.</p></main>
 <script>if (location.hostname.endsWith("github.io")) { const b = "/" + location.pathname.split("/")[1] + "/"; document.getElementById("home").href = b; document.getElementById("sample").href = b + "monitoring/sample-report.html"; }</script></body></html>\n`);
 write("_headers", `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Content-Security-Policy: frame-ancestors 'none'\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n`);
 
@@ -76,11 +76,11 @@ function fillPhotos(html, up) {
   const { siteSettings } = await import("../monitor/shifts.mjs");
   const d = demoSite(), r = byRobot(d.hours, d.events).find(x => x.serial === "20235300102");
   const html = weeklyReport({ hours: r.hours, events: r.events, site: siteSettings(d.settings) })
-    .replace(/<title>[^<]*<\/title>/, `<title>Sample weekly robot health report: Assay</title>
-<meta name="description" content="A sample weekly health report from Assay, from the demo factory's mill-tending robot: a shoulder joint wearing, and when to order the spare.">
+    .replace(/<title>[^<]*<\/title>/, `<title>Sample weekly robot health report: Halberd</title>
+<meta name="description" content="A sample weekly health report from Halberd, from the demo factory's mill-tending robot: a shoulder joint wearing, and when to order the spare.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="../favicon.ico">`)
-    .replace("<main>", `<main><p class="muted" style="margin-bottom:24px"><a href="../" style="color:inherit">Assay home</a>. A sample from the demo factory, with simulated data. <a href="../app/?demo=1#/reports" style="color:inherit">Open the demo factory</a> or <a href="../#trial" style="color:inherit">start a free trial</a> to get one for your robot.</p>`);
+    .replace("<main>", `<main><p class="muted" style="margin-bottom:24px"><a href="../" style="color:inherit">Halberd home</a>. A sample from the demo factory, with simulated data. <a href="../app/?demo=1#/reports" style="color:inherit">Open the demo factory</a> or <a href="../#trial" style="color:inherit">start a free trial</a> to get one for your robot.</p>`);
   if (!html.includes('rel="icon"')) throw new Error("The sample report lost its icon link");
   write("monitoring/sample-report.html", html);
 }
@@ -92,7 +92,7 @@ for (const f of pages) {
   const rel = f.slice(OUT.length + 1).replace(/\\/g, "/");
   if (rel === "404.html" || rel.startsWith("brand/")) continue;
   let html = readFileSync(f, "utf8");
-  const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || "Assay";
+  const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || "Halberd";
   const desc = (html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || "";
   const up = "../".repeat(rel.split("/").length - 1);
   const url = SITE + rel.replace(/index\.html$/, "");
@@ -100,14 +100,14 @@ for (const f of pages) {
   const slug = rel === "index.html" ? "home" : rel.replace(/(\/index)?\.html$/, "").replace(/\//g, "-");
   const card = existsSync(join(OUT, "img/share", slug + ".png")) ? `img/share/${slug}.png` : "img/share.png";
   const tags = [
-    !html.includes('property="og:title"') && `<meta property="og:title" content="${attr(title.replace(/: Assay$/, ""))}">`,
+    !html.includes('property="og:title"') && `<meta property="og:title" content="${attr(title.replace(/: Halberd$/, ""))}">`,
     !html.includes('property="og:description"') && desc && `<meta property="og:description" content="${desc}">`,
     !html.includes('property="og:type"') && `<meta property="og:type" content="website">`,
-    `<meta property="og:site_name" content="Assay">`,
+    `<meta property="og:site_name" content="Halberd">`,
     `<meta property="og:url" content="${url}">`,
     `<meta property="og:image" content="${SITE}${card}">`,
     `<meta property="og:image:width" content="1200">`, `<meta property="og:image:height" content="630">`,
-    `<meta property="og:image:alt" content="${card === "img/share.png" ? "Assay: weekly health reports for the robots in your factory. Read-only." : attr(title.replace(/: Assay$/, "")) + ", on Assay"}">`,
+    `<meta property="og:image:alt" content="${card === "img/share.png" ? "Halberd: weekly health reports for the robots in your factory. Read-only." : attr(title.replace(/: Halberd$/, "")) + ", on Halberd"}">`,
     `<meta name="twitter:card" content="summary_large_image">`,
     `<link rel="icon" href="${up}img/favicon-32.png" sizes="32x32" type="image/png">`,
     `<link rel="icon" href="${up}img/favicon.svg" type="image/svg+xml">`,

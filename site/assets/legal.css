@@ -1,4 +1,4 @@
-/* Shared layout for the privacy notice and terms pages (Assay brand tokens come from ../brand/assay.css) */
+/* Shared layout for the privacy notice and terms pages (Halberd brand tokens come from ../brand/assay.css) */
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:24px}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}

@@ -36,14 +36,14 @@ export function renderServiceRecord(r, { issued = new Date().toISOString().slice
 <style>body{margin:0;background:#fff;color:#000;font:14px/1.45 Barlow,Arial,sans-serif}main{max-width:820px;margin:0 auto;padding:24px 16px}h1{font:700 32px/1 "Barlow Condensed",Arial Narrow,sans-serif;text-transform:uppercase;margin:0 0 6px}h2{font:600 18px/1.2 "Barlow Condensed",Arial Narrow,sans-serif;text-transform:uppercase;border-bottom:2px solid #000;margin-top:24px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #c4c6c3;padding:5px 8px;text-align:left;vertical-align:top}th{font:500 12px "IBM Plex Mono",monospace;color:#4f5256}.n{text-align:right;font-family:"IBM Plex Mono",monospace}.wrap{overflow-x:auto}footer{margin-top:24px;font:11px/1.4 "IBM Plex Mono",monospace;color:#4f5256;word-break:break-all}@media print{main{padding:10mm}}</style></head><body><main>
 <h1>Robot service record</h1>
 <p>${esc([r.robot.model, r.robot.serial && `serial ${r.robot.serial}`].filter(Boolean).join(', ') || 'Robot')}. ${esc(r.robot.software || '')}</p>
-<p>Monitored by Assay from ${esc(r.from.slice(0, 10))} to ${esc(r.to.slice(0, 10))}: ${tot('poweredHours').toFixed(0)} hours powered, ${tot('producingHours').toFixed(0)} hours producing, ${tot('cycles').toLocaleString('en-IE')} cycles, ${r.stops} stops recorded.</p>
+<p>Monitored by Halberd from ${esc(r.from.slice(0, 10))} to ${esc(r.to.slice(0, 10))}: ${tot('poweredHours').toFixed(0)} hours powered, ${tot('producingHours').toFixed(0)} hours producing, ${tot('cycles').toLocaleString('en-IE')} cycles, ${r.stops} stops recorded.</p>
 <h2>Month by month</h2>
 <div class="wrap"><table><tr><th>Month</th><th>Powered, h</th><th>Producing, h</th><th>Cycles</th><th>Safety stops</th><th>Act now</th><th>Watch</th></tr>
 ${r.months.map(m => `<tr><td>${m.month}</td><td class="n">${m.poweredHours.toFixed(0)}</td><td class="n">${m.producingHours.toFixed(0)}</td><td class="n">${m.cycles.toLocaleString('en-IE')}</td><td class="n">${m.safetyStops}</td><td>${esc(m.act.join(', ') || 'None')}</td><td>${esc(m.watch.join(', ') || 'None')}</td></tr>`).join('\n')}
 </table></div>
 <h2>Repairs and service</h2>
 ${r.repairs.length ? `<div class="wrap"><table><tr><th>Date</th><th>What</th><th>By</th></tr>${r.repairs.map(x => `<tr><td>${esc(x.date)}</td><td>${esc(x.what)}</td><td>${esc(x.by)}</td></tr>`).join('')}</table></div>` : '<p>None recorded.</p>'}
-<footer>Issued ${esc(issued)} from Assay's monitoring data. Fingerprint (SHA-256 of the record's data): ${r.fingerprint}. Ask Assay to check a fingerprint against its copy. Not a manufacturer's service report.</footer>
+<footer>Issued ${esc(issued)} from Halberd's monitoring data. Fingerprint (SHA-256 of the record's data): ${r.fingerprint}. Ask Halberd to check a fingerprint against its copy. Not a manufacturer's service report.</footer>
 </main></body></html>`;
 }
 

@@ -1,9 +1,9 @@
-// Downloads a site's uploads from Supabase into monitor/runs/<site>/, for weekly.mjs. Assay's side only.
+// Downloads a site's uploads from Supabase into monitor/runs/<site>/, for weekly.mjs. Halberd's side only.
 // Needs SUPABASE_URL and SUPABASE_SECRET_KEY (the sb_secret_... key, or an older service_role key) in the environment,
 // from Supabase, Project Settings, API Keys. Never commit it or put it on a factory PC: it bypasses every security rule.
 //   node monitor/pull.mjs --site cell-3
 // Offline mode: copy the factory's outbox folder in instead:
-//   node monitor/pull.mjs --site cell-3 --from D:\assay\data\outbox
+//   node monitor/pull.mjs --site cell-3 --from D:\halberd\data\outbox
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -25,7 +25,7 @@ if (a.from) {
   const url = process.env.SUPABASE_URL?.replace(/\/$/, ''), key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) { console.error('Set SUPABASE_URL and SUPABASE_SECRET_KEY'); process.exit(1); }
   const get = async q => {
-    const r = await fetch(`${url}/rest/v1/${q}`, { headers: keyHeaders(key, { 'User-Agent': 'assay-monitor' }) });
+    const r = await fetch(`${url}/rest/v1/${q}`, { headers: keyHeaders(key, { 'User-Agent': 'halberd-monitor' }) });
     if (!r.ok) throw new Error(`HTTP ${r.status} ${await r.text()}`);
     return r.json();
   };

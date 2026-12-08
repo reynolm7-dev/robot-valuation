@@ -126,7 +126,7 @@ ${a.stops.length ? `<div class="tablewrap"><table><tr><th>When</th><th>What</th>
 ${a.stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(s.kind)}</td><td class="num">${s.seconds == null ? 'over a minute' : `${Math.round(s.seconds)} s`}</td><td>${esc(s.summary)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>` : '<p class="muted">None recorded this week.</p>'}
 <h2 id="risk">Chance of an unplanned stop</h2>
 <p><span class="lvl ${a.risk.band === 'high' ? 'act' : a.risk.band === 'medium' ? 'watch' : 'ok'}">${a.risk.band[0].toUpperCase() + a.risk.band.slice(1)}</span>, about ${Math.round(a.risk.p * 100)}% in the next 3 months${a.risk.drivers.length ? `, mostly from ${a.risk.drivers.map(d => ({ wear: 'joint wear', currentRise: 'rising current', stops: 'stops', heat: 'heat', age: 'age' })[d]).join(' and ')}` : ''}.</p>
-<p class="muted">A starting estimate from wear, current, stops, heat and age. It becomes a measured figure once Assay has a year of real outcomes across many robots.</p>
+<p class="muted">A starting estimate from wear, current, stops, heat and age. It becomes a measured figure once Halberd has a year of real outcomes across many robots.</p>
 <h2 id="record">Service record</h2>
 <p>One dated page with this robot's hours, cycles, findings, stops and repairs, and a fingerprint so a buyer, lessor or insurer can check it wasn't edited.</p>
 <p class="row"><button id="openRecord">Open the service record</button></p>
@@ -173,7 +173,7 @@ place, -400, 550, 80</textarea></label>
   <div><button>Plan it</button></div>
 </form>
 <div id="planOut"></div>
-<p class="muted">Joint speeds and reach are from Universal Robots' data sheets as Assay last read them: check against the current sheet before ordering. A prediction is only trusted to within 10%.</p>`, 'line');
+<p class="muted">Joint speeds and reach are from Universal Robots' data sheets as Halberd last read them: check against the current sheet before ordering. A prediction is only trusted to within 10%.</p>`, 'line');
   const today = () => {
     const o = opts(), sim = simulate(stations, { hours: o.hoursPerWeek });
     const b = bottleneck(stations, { eurPerPart: o.eurPerPart, partsPerWeek: sim.parts });
@@ -361,16 +361,16 @@ ${signedIn ? `<h2>1. Add your site</h2>
 <form id="newSite" class="row inputs"><label>Site name <input name="name" maxlength="80" placeholder="Acme Precision, cell 3" required></label><button>Add site</button></form>
 <div id="siteOut"></div>` : `<h2>1. Sign in</h2><p>Connecting a robot needs an account. <a href="./">Sign in or create one</a>. Or try everything on the <a href="?demo=1#/robots">demo factory</a> first.</p>`}
 <h2>2. On the factory PC</h2>
-<ol class="steps"><li>Install Node.js LTS from nodejs.org.</li><li>Copy the <code>monitor</code> folder from Assay to <code>C:\\assay\\monitor</code>.</li>
-<li>Save the settings file from step 1 as <code>C:\\assay\\agent.json</code>, with the robot's IP address in <code>host</code>.</li>
-<li>Run <code>node C:\\assay\\monitor\\agent.mjs --config C:\\assay\\agent.json</code>. It says when it has connected.</li>
+<ol class="steps"><li>Install Node.js LTS from nodejs.org.</li><li>Copy the <code>monitor</code> folder from Halberd to <code>C:\\halberd\\monitor</code>.</li>
+<li>Save the settings file from step 1 as <code>C:\\halberd\\agent.json</code>, with the robot's IP address in <code>host</code>.</li>
+<li>Run <code>node C:\\halberd\\monitor\\agent.mjs --config C:\\halberd\\agent.json</code>. It says when it has connected.</li>
 <li>Within the hour, the robot appears on the Robots tab. Findings start after 3 days, once it has learned the robot's normal.</li></ol>
-<p class="muted">Assay sets this up with you on the first visit. Email the founder if anything doesn't connect.</p>`, 'connect');
+<p class="muted">Halberd sets this up with you on the first visit. Email the founder if anything doesn't connect.</p>`, 'connect');
   if (!signedIn) return;
   $('newSite').onsubmit = e => { e.preventDefault(); const name = new FormData(e.target).get('name');
     busy(e.submitter, async () => {
       const r = await createSite(name);
-      const cfg = JSON.stringify({ host: '192.168.0.10', site: name, dir: 'C:\\assay\\data', ingestUrl: SUPABASE_URL, anonKey: SUPABASE_KEY, siteToken: r.token }, null, 2);
+      const cfg = JSON.stringify({ host: '192.168.0.10', site: name, dir: 'C:\\halberd\\data', ingestUrl: SUPABASE_URL, anonKey: SUPABASE_KEY, siteToken: r.token }, null, 2);
       $('siteOut').innerHTML = `<p class="result"><b>Added.</b> This is the monitor's settings file. The token in it is shown only once: save the file now. Anyone with it can send data to your site, but can't read anything.</p>
 <pre class="code" id="cfg">${esc(cfg)}</pre><p class="row"><button id="copyCfg" class="secondary">Copy</button><a class="btn secondary" href="${URL.createObjectURL(new Blob([cfg], { type: 'application/json' }))}" download="agent.json">Download agent.json</a></p>`;
       $('copyCfg').onclick = () => navigator.clipboard.writeText(cfg).then(() => say('Copied.'), () => say('Select the text and copy it.', true));
@@ -386,7 +386,7 @@ function accountPage() {
 <h2>Delete your account</h2><p class="muted">Removes your sign-in and profile. Your factory's robot data stays with your factory.</p><button id="deleteAccount" class="secondary">Delete my account</button>`, '');
   $('signOut').onclick = () => { signOut(); location.href = './'; };
   $('deleteAccount').onclick = e => {
-    if (!confirm('Delete your Assay account? This removes your sign-in and profile and cannot be undone.')) return;
+    if (!confirm('Delete your Halberd account? This removes your sign-in and profile and cannot be undone.')) return;
     busy(e.target, async () => { await rpc('delete_my_account'); signOut(); location.href = './'; });
   };
 }

@@ -1,4 +1,4 @@
-/* Assay website: shared layout and components for every page. Brand tokens come from ../brand/assay.css. */
+/* Halberd website: shared layout and components for every page. Brand tokens come from ../brand/assay.css. */
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:80px}
 body{margin:0;background:var(--ground);color:var(--ink);font:400 16px/26px var(--font-sans);-webkit-font-smoothing:antialiased}
@@ -788,7 +788,7 @@ table.gtable td{vertical-align:top}
 .report{max-width:900px;margin:0 auto;background:var(--surface);color:var(--ink);border:1px solid var(--hairline);padding:var(--space-12) 56px;font:400 15px/24px var(--font-sans)}
 @media (max-width:700px){.report{padding:var(--space-6) var(--space-4)}}
 .repBrand{display:flex;align-items:center;margin-bottom:var(--space-6)}
-.repBrand svg.plate{display:block;width:84px;height:auto;color:var(--ink)}
+.repBrand svg.plate{display:block;width:120px;height:auto;color:var(--ink)}
 .repBrand em{margin-left:auto;font:500 13px/18px var(--font-sans);font-style:normal;color:var(--ink-muted)}
 .repHead{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--space-4);flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:var(--space-4)}
 .repHead h2{margin:0 0 var(--space-1);font:700 44px/44px var(--font-display);text-transform:uppercase}
@@ -848,7 +848,7 @@ table.gtable td{vertical-align:top}
 .typeList li > span:last-child{color:var(--ink-muted);font-size:15px}
 .tDisplay{font:700 40px/40px var(--font-display);text-transform:uppercase}.tSans{font:500 32px/40px var(--font-sans)}.tMono{font:400 28px/40px var(--font-mono)}
 
-/* Quick price check in the Selling with Assay header: fields, the live range and one button in a single bar */
+/* Quick price check in the Selling with Halberd header: fields, the live range and one button in a single bar */
 .quick{margin:var(--space-8) 0 0}
 .quick h2{margin:0 0 var(--space-3);font:600 15px/20px var(--font-sans);color:var(--ink-muted)}
 .qbar{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr) auto;align-items:end;gap:var(--space-3);padding:var(--space-4);background:var(--surface);border:1px solid var(--rule-strong)}
@@ -945,7 +945,7 @@ table.gtable td{vertical-align:top}
 .fgrid h3{margin:var(--space-4) 0 var(--space-3);font:700 28px/28px var(--font-display);text-transform:uppercase}
 .fgrid ul{list-style:none;margin:0;padding:0}
 .fgrid li{padding:var(--space-2) 0;border-top:1px solid var(--hairline);font-size:16px;line-height:22px}
-.next{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-12);margin:var(--space-8) 0 0;font-size:15px;line-height:22px;color:var(--ink-muted)}
+ul.next{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-12);margin:var(--space-8) 0 0;font-size:15px;line-height:22px;color:var(--ink-muted)}
 @media (max-width:1000px){.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.fgrid{grid-template-columns:1fr;gap:var(--space-6)}}
 
@@ -988,4 +988,22 @@ table.gtable td{vertical-align:top}
 .checks li::before{content:"";width:12px;height:7px;border-left:2px solid var(--brass);border-bottom:2px solid var(--brass);transform:rotate(-45deg) translateY(-2px)}
 #trial .ctas{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-8)}
 @media (max-width:700px){.tsteps{grid-template-columns:1fr 1fr}.tsteps li.long{grid-column:auto}}
-.next li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3)}
+ul.next li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3)}
+
+/* Halberd lockup: crest in the accent colour, wordmark in ink */
+.logo svg.plate{width:122px}
+.sitefoot .logo svg.plate{width:148px}
+.logo svg.plate .crest{fill:var(--brass)}
+
+/* Landing page photos: one on each feature card, a band after the dashboard, a strip of four before the trial */
+.fgrid article.ph{border-top:0;padding-top:0}
+.fgrid article.ph img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-bottom:2px solid var(--ink)}
+#features .pcredit{margin:var(--space-6) 0 0;font-size:12px;line-height:16px;color:var(--ink-muted)}
+#features .pcredit a{color:inherit}
+.pband .pcredit{max-width:none}
+.mosaic{margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--ground)}
+.mosaic img{display:block;width:100%;height:clamp(200px,26vw,380px);object-fit:cover}
+.mosaic figcaption{grid-column:1/-1;justify-self:center;width:min(100%,1180px);box-sizing:border-box;margin:0;padding-block:var(--space-2);font-size:12px;line-height:16px;color:var(--ink-muted)}
+.mosaic figcaption a{color:inherit}
+@media (max-width:900px){.fgrid article.ph img{aspect-ratio:16/9}}
+@media (max-width:700px){.mosaic{grid-template-columns:repeat(2,minmax(0,1fr))}.mosaic img{height:clamp(160px,44vw,260px)}}

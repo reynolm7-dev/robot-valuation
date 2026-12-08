@@ -1,6 +1,6 @@
 {
-  "name": "Assay: robot health monitoring",
-  "short_name": "Assay",
+  "name": "Halberd: robot health monitoring",
+  "short_name": "Halberd",
   "description": "Weekly health reports for the robots in your factory. Read-only: we never send a robot a command.",
   "start_url": "./",
   "scope": "./",

@@ -1,13 +1,13 @@
 // Runs on the factory's PC next to the robot, all day. Read-only: it subscribes to the robot's RTDE data and never
 // sends the robot anything. Every hour it writes a summary, and around every stop it keeps a 2-minute window, both into
-// an outbox that's uploaded to Assay (connected mode) or sent by the factory each week (offline mode). The raw data
+// an outbox that's uploaded to Halberd (connected mode) or sent by the factory each week (offline mode). The raw data
 // stays on the PC, compressed, up to a disk cap.
 // Each hourly summary also carries its findings against the robot's baseline (its first few days, kept in
-// baseline.json), so Assay can email the factory the hour something turns to Act now (STA-64). Delete baseline.json
+// baseline.json), so Halberd can email the factory the hour something turns to Act now (STA-64). Delete baseline.json
 // to start a new baseline, for example after the robot's program or tooling changes for good.
 //
-// Usage: node monitor/agent.mjs --config C:\assay\agent.json
-// Config (JSON): { "host": "192.168.0.10", "site": "short-name", "dir": "C:\\assay\\data",
+// Usage: node monitor/agent.mjs --config C:\halberd\agent.json
+// Config (JSON): { "host": "192.168.0.10", "site": "short-name", "dir": "C:\\halberd\\data",
 //   "ingestUrl": "https://<project>.supabase.co", "anonKey": "<public anon key>", "siteToken": "<from monitor_new_site>",
 //   "hz": 10, "chunkMinutes": 60, "rawCapMb": 2000, "eventSeconds": 60, "baselineDays": 3,
 //   "gripper": { "output": 16, "input": 16, "vacuum": "tool_analog_input0" } }   (gripper optional: which signals, see README)
@@ -175,7 +175,7 @@ export class Agent {
     let wait = 5000;
     this.#schedule();
     this.flushTimer = setInterval(() => this.flush(), 60_000);
-    this.log(`Assay monitor ${VERSION}: reading ${host}${this.post ? ', uploading to Assay' : ', offline mode'}`);
+    this.log(`Halberd monitor ${VERSION}: reading ${host}${this.post ? ', uploading to Halberd' : ', offline mode'}`);
     this.outbox.put(`status-${stamp(Date.now())}-start.json`, { v: 1, site: this.cfg.site, agent: { version: VERSION, node: process.version, platform: process.platform } });
     this.flush();
     while (!this.stopped) {

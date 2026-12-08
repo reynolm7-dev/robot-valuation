@@ -39,7 +39,7 @@ begin
   if v_uid is null then raise exception 'not signed in' using errcode = '28000'; end if;
   if char_length(v_name) not between 2 and 80 then raise exception 'Give the site a name of 2 to 80 characters' using errcode = '22023'; end if;
   if (select count(*) from public.monitor_sites where created_by = v_uid) >= 5 then
-    raise exception 'You can add up to 5 sites yourself. Email Assay for more.' using errcode = '54000';
+    raise exception 'You can add up to 5 sites yourself. Email Halberd for more.' using errcode = '54000';
   end if;
   begin
     insert into public.monitor_sites (name, token_sha256, created_by, contact_email)

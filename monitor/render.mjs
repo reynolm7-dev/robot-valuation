@@ -143,7 +143,7 @@ ${JOINTS.map((n, k) => `<tr><td>${n} joint, mean current while moving</td><td cl
 
 <h2>How this was measured</h2>
 <p>Read-only, over the robot's standard Real-Time Data Exchange interface (port 30004) and Dashboard Server (port 29999). Nothing was installed on the robot and its program wasn't changed. A cycle is counted each time the robot comes to rest at the pose where it first rested. Thresholds are starting values that will be calibrated on real robots: cycle time +10% watch, +25% act; joint current +15% watch, +30% act; joint temperature 60 °C watch, 70 °C act.</p>
-<footer>Assay robot monitoring, prototype. Not a manufacturer's service report.</footer>
+<footer>Halberd robot monitoring, prototype. Not a manufacturer's service report.</footer>
 </main></body></html>`;
 }
 

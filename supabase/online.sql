@@ -2,10 +2,10 @@
 -- Safe to re-run.
 --
 -- * A factory user sees only the sites they're a member of: their robots' hourly summaries, stop recordings, alerts
---   and weekly reports. Assay staff add members (a user signs up on the website first):
+--   and weekly reports. Halberd staff add members (a user signs up on the website first):
 --     insert into public.monitor_site_members (site_id, user_id)
 --     select s.id, u.id from public.monitor_sites s, auth.users u where s.name = 'cell-3' and u.email = 'name@factory.ie';
--- * Weekly reports are published by Assay with monitor/publish.mjs (secret key, Assay's side only).
+-- * Weekly reports are published by Halberd with monitor/publish.mjs (secret key, Halberd's side only).
 -- * A member can share one report through a private link that expires (30 days unless they choose otherwise).
 --   Only a hash of the link's token is stored. The link works without signing in, for that report only.
 

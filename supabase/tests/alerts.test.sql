@@ -20,7 +20,7 @@ end $$;
 
 insert into vault.decrypted_secrets values ('resend_api_key', 're_test'), ('alert_email', 'founder@assay.example');
 
--- 2. An Act now finding emails the factory, with Assay in copy
+-- 2. An Act now finding emails the factory, with Halberd in copy
 select pg_temp.up('summary-2.json', '[{"check":"Shoulder joint current","level":"act","detail":"3.9 A against 2.9 A (+34%)"},
   {"check":"Cycle time","level":"act","detail":"not an alert check"}, {"check":"Joint temperature","level":"watch","detail":"62 C"}]');
 do $$ declare c jsonb := (select body from net.calls order by id desc limit 1); begin
@@ -41,11 +41,11 @@ do $$ begin
   assert (select count(*) from public.monitor_alerts) = 2, 'alerts recorded';
 end $$;
 
--- 4. No contact email: Assay only, no copy
+-- 4. No contact email: Halberd only, no copy
 update public.monitor_sites set contact_email = null;
 select pg_temp.up('summary-6.json', '[{"check":"Joint temperature","level":"act","detail":"Hottest: Elbow at 72.0 C"}]');
 do $$ declare c jsonb := (select body from net.calls order by id desc limit 1); begin
-  assert c -> 'to' = '["founder@assay.example"]' and not c ? 'bcc', 'Assay only: ' || c::text;
+  assert c -> 'to' = '["founder@assay.example"]' and not c ? 'bcc', 'Halberd only: ' || c::text;
 end $$;
 
 -- 5. Several Act now checks in one summary: one email listing them
@@ -65,7 +65,7 @@ update public.monitor_uploads set received_at = now() - interval '3 hours';
 do $$ begin
   assert public.monitor_check_quiet() = 1, 'quiet site not reported';
   assert public.monitor_check_quiet() = 0, 'quiet site reported twice';
-  assert (select body -> 'to' from net.calls) = '["founder@assay.example"]', 'quiet email goes to Assay';
+  assert (select body -> 'to' from net.calls) = '["founder@assay.example"]', 'quiet email goes to Halberd';
 end $$;
 select pg_temp.up('summary-7.json', '[]');
 update public.monitor_uploads set received_at = now() - interval '150 minutes' where name = 'summary-7.json';

@@ -6,7 +6,8 @@ a { color: var(--ink) }
 .top { border-bottom: 1px solid var(--hairline) }
 .top .in, main { max-width: 1040px; margin: 0 auto; padding: 0 16px }
 .top .in { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px }
-.top .plate { width: 74px; height: 26px; color: var(--ink); display: block }
+.top .plate { width: 112px; height: auto; color: var(--ink); display: block }
+.top .plate .crest { fill: var(--brass) }
 .top nav { display: flex; gap: 16px; align-items: center; font-size: 15px }
 main { padding-top: 32px; padding-bottom: 64px }
 h1 { font: 700 44px/1 var(--font-display); text-transform: uppercase; margin: 0 0 12px }
