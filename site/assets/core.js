@@ -53,7 +53,7 @@
       <div class="brandcol"><a class="logo" href="${A.url("")}" aria-label="Assay home">${A.LOGO}</a>
         <p>Weekly health reports for the robots already in your factory. Read-only: we never send a robot a command.</p></div>
       <div><h2>Monitoring</h2><ul><li><a href="${A.url("#features")}">Features</a></li><li><a href="${A.url("monitoring/sample-report.html")}">Sample report</a></li><li><a href="${A.url("#trial")}">Free trial</a></li></ul></div>
-      <div><h2>Company</h2><ul><li><a href="${A.url("press/")}">Brand assets</a></li><li><a href="${A.url("terms.html")}">Terms</a></li><li><a href="${A.url("privacy.html")}">Privacy</a></li></ul></div>
+      <div><h2>Company</h2><ul><li><a href="${A.url("terms.html")}">Terms</a></li><li><a href="${A.url("privacy.html")}">Privacy</a></li></ul></div>
     </div>
     <p class="fine">© ${new Date().getFullYear()} Assay, Dublin, Ireland.
       <span>Health reports compare a robot with its own baseline and point to where to look. They are not a safety function or an engineering inspection, and they do not replace the maintenance the manufacturer recommends.</span></p></div>`;

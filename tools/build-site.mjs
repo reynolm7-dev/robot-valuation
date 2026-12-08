@@ -1,7 +1,8 @@
 // Builds the public website into dist/. site/ already has the live layout, so this copies it, adds the host files
 // and checks every link. Only site/ is published: data/, docs/, offer/, server code and tools stay out.
 //   /                       landing page: robot health monitoring
-//   /monitoring/sample-report.html   a sample weekly report     /press/   brand assets
+//   /monitoring/sample-report.html   a sample weekly report
+// The brand kit (brand-kit/) is built beside it into dist-brand-kit/ with the same styles and photos, and never published.
 //   /privacy.html  /terms.html
 // Run: node tools/build-site.mjs   (no dependencies; works for GitHub Pages, Cloudflare Pages or Netlify)
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, statSync, existsSync } from "node:fs";
@@ -9,9 +10,14 @@ import { join, dirname, extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SRC = join(ROOT, "site"), OUT = join(ROOT, "dist");
+const SRC = join(ROOT, "site"), OUT = join(ROOT, "dist"), KIT = join(ROOT, "dist-brand-kit");
 rmSync(OUT, { recursive: true, force: true });
 cpSync(SRC, OUT, { recursive: true, filter: s => !s.endsWith(".md") });   // notes for editors are not published
+// The brand kit goes in for the page processing below, then moves out to dist-brand-kit/ before the site is checked.
+const KIT_FILES = readdirSync(join(ROOT, "brand-kit", "brand"));
+cpSync(join(ROOT, "brand-kit", "brand"), join(OUT, "brand"), { recursive: true });
+mkdirSync(join(OUT, "press"), { recursive: true });
+cpSync(join(ROOT, "brand-kit", "press.html"), join(OUT, "press", "index.html"));
 const write = (rel, text) => { mkdirSync(dirname(join(OUT, rel)), { recursive: true }); writeFileSync(join(OUT, rel), text); };
 
 // The app runs the same analysis code as the monitor (monitor/*.mjs, pure modules with no Node imports at load), so
@@ -99,6 +105,13 @@ for (const f of pages) {
   if (!html.includes('rel="apple-touch-icon"')) throw new Error("No icon link to anchor the preview tags in " + rel);
   writeFileSync(f, html);
 }
+
+// The brand kit: the whole built site plus the kit page, in its own folder; then out of the published site.
+rmSync(KIT, { recursive: true, force: true });
+cpSync(OUT, KIT, { recursive: true });
+rmSync(join(OUT, "press"), { recursive: true, force: true });
+for (const f of KIT_FILES) rmSync(join(OUT, "brand", f), { recursive: true, force: true });
+pages.splice(pages.findIndex(f => f.endsWith(join("press", "index.html"))), 1);
 
 // Search engines: what to crawl, and every public page. Sign-in, account and checkout pages are left out.
 const PRIVATE = /^$/;   // every page is public

@@ -1,9 +1,10 @@
-// Makes the downloadable brand files listed on site/press/: PNG logos and images for social profiles. Everything is drawn from the SVGs in site/brand/.
+// Makes the downloadable brand files listed in the brand kit (brand-kit/press.html, not published with the site): PNG
+// logos and images for social profiles, drawn from the SVGs in brand-kit/brand/ and site/brand/.
 // Run from the repo root: node tools/make-brand-assets.cjs
 const { chromium } = require('playwright');
 const fs = require('fs');
-const BRAND = 'site/brand';
-const read = f => fs.readFileSync(`${BRAND}/${f}`, 'utf8');
+const BRAND = 'brand-kit/brand';
+const read = f => fs.readFileSync(fs.existsSync(`${BRAND}/${f}`) ? `${BRAND}/${f}` : `site/brand/${f}`, 'utf8');
 const inner = svg => svg.match(/<g[\s\S]*<\/g>/)[0];
 const MARK = inner(read('assay-hallmark-brass.svg'));
 
