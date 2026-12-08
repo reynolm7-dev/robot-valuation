@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halberd stone proof</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@400;600&family=Jost:wght@300;400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Halberd, blended: neo-Gothic crest and headlines, megalith stone, brushed steel, oxidised copper */
+:root{
+  --obsidian:#0e0f10; --slab:#1c1c1b; --stone:#2b2a28; --concrete:#8e8b84;
+  --limestone:#d6d0c2; --bone:#efe9dd; --copper:#c8793f; --verdigris:#5fa08d;
+  --gothic:"Grenze Gotisch",Georgia,serif; --sans:"Jost",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--obsidian);color:var(--bone);font:300 17px/1.6 var(--sans);overflow-x:hidden}
+/* stone grain over everything */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.07;z-index:5;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+
+/* HERO: a monolith wall on the left, a lancet window of light on the right */
+.hero{display:grid;grid-template-columns:1.05fr .95fr;min-height:780px;position:relative;margin:0 calc(50% - 50vw)}
+.wall{background:linear-gradient(180deg,#1a1a19,#121212);padding:56px max(56px,calc(50vw - 620px + 40px)) 56px;display:flex;flex-direction:column;justify-content:space-between;
+  box-shadow:inset -1px 0 0 #2e2d2b}
+.crest{display:flex;align-items:center;gap:12px;font:400 26px/1 var(--gothic)}
+.crest img{height:34px}
+h1{font:400 clamp(84px,11vw,168px)/.86 var(--gothic);color:var(--bone);letter-spacing:-.005em;margin:auto 0 28px}
+.claim{font:400 clamp(24px,2.6vw,34px)/1.2 var(--sans);max-width:17ch}
+.sub{margin-top:18px;max-width:44ch;color:var(--limestone)}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.btn{font:500 16px/1 var(--sans);padding:16px 22px;text-decoration:none;border:1px solid var(--copper)}
+.btn.main{background:var(--copper);color:var(--obsidian)}
+.btn.ghost{color:var(--bone);border-color:#55524c}
+.btn:focus-visible{outline:2px solid var(--bone);outline-offset:3px}
+
+.window{position:relative;background:#0b0b0b;display:grid;place-items:end center;padding:56px 48px 0;overflow:hidden}
+.lancet{width:min(100%,420px);aspect-ratio:3/5;position:relative;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 100' preserveAspectRatio='none'%3E%3Cpath d='M0 100V36A48 48 0 0 1 30 0A48 48 0 0 1 60 36V100Z'/%3E%3C/svg%3E") 0 0/100% 100%;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 100' preserveAspectRatio='none'%3E%3Cpath d='M0 100V36A48 48 0 0 1 30 0A48 48 0 0 1 60 36V100Z'/%3E%3C/svg%3E") 0 0/100% 100%}
+.lancet img{width:100%;height:100%;object-fit:cover;object-position:40% 50%;filter:grayscale(1) contrast(1.15) brightness(.78)}
+/* light shaft falling through the window */
+.lancet::after{content:"";position:absolute;inset:0;mix-blend-mode:screen;
+  background:linear-gradient(112deg,transparent 30%,rgba(239,233,221,.42) 40%,rgba(239,233,221,.16) 52%,transparent 64%)}
+.window::before{content:"";position:absolute;left:-10%;right:-10%;bottom:0;height:46%;
+  background:linear-gradient(112deg,transparent 38%,rgba(239,233,221,.13) 50%,transparent 62%)}
+.plinth{width:min(100%,480px);height:28px;background:linear-gradient(#2c2b29,#1b1b1a);box-shadow:0 -1px 0 #3b3a37}
+
+/* THE MACHINE NETWORK: a carved stone slab with mono readouts */
+.network{margin-top:120px;background:var(--slab);border-top:6px solid var(--stone);position:relative}
+.network header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;padding:34px 40px 26px;border-bottom:1px solid #2f2e2c}
+.network h2{font:400 44px/1 var(--gothic)}
+.live{font:400 14px/1 var(--mono);color:var(--verdigris);display:flex;align-items:center;gap:10px}
+.live::before{content:"";width:9px;height:9px;background:var(--verdigris);box-shadow:0 0 12px var(--verdigris)}
+.reads{display:grid;grid-template-columns:repeat(3,1fr)}
+.read{padding:34px 40px 38px;border-right:1px solid #2f2e2c}
+.read:last-child{border-right:0}
+.read b{display:block;font:400 clamp(54px,6vw,84px)/1 var(--mono);letter-spacing:-.03em;color:var(--bone)}
+.read b small{font-size:.42em;color:var(--concrete);margin-left:4px}
+.read span{display:block;margin-top:14px;color:var(--limestone);max-width:24ch}
+.read.watch b{color:var(--copper)}
+.network footer{padding:14px 40px;font:400 13px/1.4 var(--mono);color:var(--concrete);border-top:1px solid #2f2e2c}
+
+/* NOW, NEXT, LATER: three standing stones of rising height */
+.ages{margin-top:140px}
+.ages h2{font:400 clamp(40px,5vw,64px)/1 var(--gothic);max-width:16ch}
+.stones{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-items:end;margin-top:56px}
+.stone{background:linear-gradient(180deg,#2a2927,#1c1c1b 70%);padding:30px 28px 34px;display:flex;flex-direction:column;justify-content:flex-end;
+  clip-path:polygon(0 4%,8% 0,92% 1.5%,100% 5%,100% 100%,0 100%)}
+.stone:nth-child(1){min-height:220px;border-bottom:4px solid var(--verdigris)}
+.stone:nth-child(2){min-height:270px;border-bottom:4px solid var(--concrete)}
+.stone:nth-child(3){min-height:320px;border-bottom:4px solid #4a4845}
+.stone h3{font:400 38px/1 var(--gothic);display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.stone em{font:400 13px/1 var(--mono);font-style:normal;color:var(--concrete);border:1px solid #4a4845;padding:6px 8px}
+.stone:nth-child(1) em{color:var(--verdigris);border-color:var(--verdigris)}
+.stone p{margin-top:14px;color:var(--limestone)}
+.ground{height:2px;background:linear-gradient(90deg,transparent,#3b3a37 10%,#3b3a37 90%,transparent);margin-top:0}
+.pad{height:120px}
+
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;min-height:0}
+  .wall{padding:36px 20px 40px}
+  .hero{margin:0 -16px}
+  h1{margin:56px 0 22px}
+  .window{padding:36px 20px 0}
+  .lancet{width:min(100%,300px)}
+  .reads{grid-template-columns:1fr}
+  .read{border-right:0;border-bottom:1px solid #2f2e2c;padding:26px 20px}
+  .network header,.network footer{padding-left:20px;padding-right:20px}
+  .stones{grid-template-columns:1fr}
+  .stone{min-height:0 !important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <div class="wall">
+      <div class="crest"><img src="../brand/halberd-crest-forge.svg" alt="">Halberd</div>
+      <div>
+        <h1>Halberd</h1>
+        <p class="claim">Every machine on your floor, watched.</p>
+        <p class="sub">Halberd reads your robot arms each shift and tells you what will fail before it stops the line. It only reads. Nothing on the robot changes.</p>
+        <div class="ctas"><a class="btn main" href="#">Open the demo factory</a><a class="btn ghost" href="#">Start a free month</a></div>
+      </div>
+    </div>
+    <div class="window">
+      <div class="lancet"><img src="../../site/img/photo/warehouse.jpg" alt="A single industrial robot arm standing on a concrete factory floor"></div>
+      <div class="plinth"></div>
+    </div>
+  </section>
+
+  <section class="network" aria-labelledby="net">
+    <header><h2 id="net">The machine network</h2><span class="live">Demo factory, live</span></header>
+    <div class="reads">
+      <div class="read"><b>3<small>of 3</small></b><span>Robots online and reporting every hour</span></div>
+      <div class="read watch"><b>+3%<small>/wk</small></b><span>Cell 2 shoulder current, rising with wear</span></div>
+      <div class="read"><b>4<small>wks</small></b><span>Lead time on the spare joint, so order it now</span></div>
+    </div>
+    <footer>Figures from the simulated factory behind the demo.</footer>
+  </section>
+
+  <section class="ages">
+    <h2>What it watches now, and what comes next</h2>
+    <div class="stones">
+      <div class="stone"><h3>Now <em>Live</em></h3><p>Universal Robots arms: joint wear, grippers, stops, energy and parts, in one weekly report.</p></div>
+      <div class="stone"><h3>Next <em>Coming</em></h3><p>More arm makers and the machines they tend, on the same floor plan.</p></div>
+      <div class="stone"><h3>Later <em>Coming</em></h3><p>Two-way: schedule maintenance and send settings back to the machines, with your approval.</p></div>
+    </div>
+    <div class="ground"></div>
+  </section>
+  <div class="pad"></div>
+</div>
+</body>
+</html>
