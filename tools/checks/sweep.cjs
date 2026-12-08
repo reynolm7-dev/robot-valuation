@@ -47,7 +47,7 @@ async function check(p, label) {
     }
     // 3. the app's demo factory: every tab, a robot, the line tools, parts and a report
     errs.length = 0;
-    await p.goto(BASE + 'app/?demo=1#/robots'); await p.waitForSelector('.card.robot', { timeout: 30000 });
+    await p.goto(BASE + 'app/?demo=1#/robots'); await p.waitForSelector('.cellcard', { timeout: 30000 });
     await check(p, `${tag} demo robots`); n++;
     const tab = async (hash, sel, label) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 30000 }); await p.waitForTimeout(150); await check(p, `${tag} demo ${label}`); n++; };
     await tab('#/robot/20235300102', '.rtabs', 'robot');

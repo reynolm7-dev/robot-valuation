@@ -14,6 +14,7 @@ import { JOINTS } from './engine/rules.js';
 import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy, UR_MODELS } from './engine/line.js';
 import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
 import { serviceRecord, renderServiceRecord } from './engine/service-record.js';
+import { floorSvg, weekTimeline, machineOf } from './floor.js';
 
 const $ = id => document.getElementById(id);
 const here = location.origin + location.pathname;
@@ -29,8 +30,10 @@ const state = { sites: [], data: null, site: null, robots: [], analyses: new Map
 function say(text, bad = false) { const m = $('msg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('bad', bad); }
 const busy = async (btn, fn) => { if (btn) btn.disabled = true; try { await fn(); } catch (e) { say(e.message, true); } finally { if (btn) btn.disabled = false; } };
 const show = v => ['signInView', 'setPasswordView', 'appView'].forEach(x => { $(x).hidden = x !== v; });
-const page = (html, tab) => {
+const page = (html, tab, cls = '') => {
   $('page').innerHTML = html;
+  $('page').className = cls;
+  document.body.classList.toggle('wideapp', cls === 'wide');
   document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === tab));
   scrollTo(0, 0);
 };
@@ -54,7 +57,7 @@ function analysis(r) {
   return state.analyses.get(r.serial);
 }
 
-// ---- Robots --------------------------------------------------------------------------------------------------------
+// ---- Robots: the factory floor -------------------------------------------------------------------------------------
 async function robotsPage() {
   const d = state.data;
   if (!state.robots.length) return page(`<h1>${esc(d.name)}</h1>
@@ -62,38 +65,64 @@ async function robotsPage() {
 <p><a class="btn" href="#/connect">Connect a robot</a> <a class="btn secondary" href="?demo=1#/robots">Open the demo factory</a></p></div>`, 'robots');
   page(`<h1>${esc(d.name)}</h1><p class="muted">Working out this week for ${state.robots.length} robot${state.robots.length === 1 ? '' : 's'}…</p>`, 'robots');
   await settle();
-  const cards = state.robots.map(r => {
-    const a = analysis(r);
-    const last = a?.latest;
+  const s = d.settings, href = r => `#/robot/${encodeURIComponent(r.serial)}`;
+  const rows = state.robots.map(r => ({ r, a: analysis(r) }));
+  // The line: simulated from the last two weeks of real cycles and stops, when there are two or more robots.
+  let sim = null, bn = null;
+  if (state.robots.length > 1) {
+    const stations = state.robots.map(r => stationProfile(nameOf(r), r.hours, { from: Date.now() / 1000 - 14 * 86400 }));
+    sim = simulate(stations, { hours: s.hoursPerWeek || 40 });
+    bn = bottleneck(stations, { eurPerPart: s.eurPerPart, partsPerWeek: sim.parts });
+  }
+  const lvlOf = a => a?.now ? worst(a.findings) : 'learning';
+  const wearOf = a => a.trend.joints.filter(j => j.weeksLeft != null).sort((x, y) => x.weeksLeft - y.weeksLeft)[0];
+  const noteOf = a => { if (!a?.now) return 'Learning its normal'; const f = a.findings.filter(x => x.level !== 'ok');
+    return f.length ? `${LEVEL[worst(f)]}: ${f.map(x => x.check.toLowerCase()).slice(0, 2).join(', ')}` : `${pc(a.production.total.producingShare)} producing`; };
+  const floor = floorSvg(rows.map(({ r, a }) => ({ name: nameOf(r), href: href(r), level: lvlOf(a), kind: machineOf(nameOf(r)), note: noteOf(a), bottleneck: bn?.station === nameOf(r) })),
+    { motion: !matchMedia('(prefers-reduced-motion: reduce)').matches });
+  const timeline = weekTimeline(rows.filter(x => x.a?.now).map(({ r, a }) => ({ name: nameOf(r), instances: a.production.instances,
+    stops: a.stops.map(st => ({ ...st, href: st.id == null ? null : replayHref(st) })) })), state.site);
+
+  const cells = rows.map(({ r, a }) => {
+    const lvl = lvlOf(a), last = a?.latest;
     const quiet = last && Date.now() - Date.parse(last.periodTo || last.periodFrom) > 2 * 3600e3 && !d.demo;
-    if (!a?.now) return `<a class="card robot" href="#/robot/${encodeURIComponent(r.serial)}"><h3>${esc(nameOf(r))}</h3>
-<p class="muted">${esc(r.robot?.model || '')} ${esc(r.serial)}</p><p>Learning its normal: findings start after 3 days of data.</p></a>`;
-    const lvl = worst(a.findings), flags = a.findings.filter(f => f.level !== 'ok');
-    const wearing = a.trend.joints.filter(j => j.weeksLeft != null).sort((x, y) => x.weeksLeft - y.weeksLeft)[0];
-    return `<a class="card robot lvl-${lvl}" href="#/robot/${encodeURIComponent(r.serial)}">
-<h3>${esc(nameOf(r))}</h3>
-<p class="muted">${esc(r.robot?.model || '')}, serial ${esc(r.serial)}</p>
-<p class="status"><span class="lvl ${lvl}">${LEVEL[lvl]}</span> ${flags.length ? esc(flags.slice(0, 2).map(f => f.check).join(', ')) : 'Nothing needs attention'}</p>
-<dl class="stats">
-  <div><dt>Producing this week</dt><dd>${pc(a.production.total.producingShare)}</dd></div>
-  <div><dt>Cycles this week</dt><dd>${a.now.cycles.length.toLocaleString('en-IE')}</dd></div>
-  <div><dt>Wear</dt><dd>${!a.trend.ready ? 'Learning' : wearing ? `${esc(wearing.name)}: ${weeks(wearing.weeksLeft)} left` : 'Steady'}</dd></div>
-  <div><dt>Stops this week</dt><dd>${a.stops.length}</dd></div>
-</dl>
-<p class="muted small">Last data ${esc(when(last.periodTo || last.periodFrom))}${quiet ? '. <b>Nothing since: check the monitor PC is on.</b>' : ''}</p></a>`;
+    if (!a?.now) return `<a class="cellcard lv-learning" href="${href(r)}"><h3>${esc(nameOf(r))}</h3><p class="muted small">${esc([r.robot?.model, r.serial].filter(Boolean).join(', '))}</p>
+<p class="small">Learning its normal: findings start after 3 days of data.</p></a>`;
+    const flags = a.findings.filter(f => f.level !== 'ok'), w = wearOf(a);
+    return `<a class="cellcard lv-${lvl}" href="${href(r)}">
+<div class="cchead"><h3>${esc(nameOf(r))}</h3><span class="lvl ${lvl}">${LEVEL[lvl]}</span></div>
+<p class="muted small">${esc(r.robot?.model || '')}, serial ${esc(r.serial)}</p>
+<p class="ccbig"><b>${pc(a.production.total.producingShare)}</b> producing this week</p>
+<dl class="ccstats"><div><dt>Cycles</dt><dd>${a.now.cycles.length.toLocaleString('en-IE')}</dd></div><div><dt>Stops</dt><dd>${a.stops.length}</dd></div>
+<div><dt>Wear</dt><dd>${!a.trend.ready ? 'Learning' : w ? `${esc(w.name)}, ${weeks(w.weeksLeft)}` : 'Steady'}</dd></div></dl>
+${flags.length ? `<ul class="ccflags">${flags.map(f => `<li><span class="dot ${f.level}"></span>${esc(f.check)}</li>`).join('')}</ul>` : '<p class="small muted">Nothing needs attention.</p>'}
+${quiet ? '<p class="small"><b>No data for 2 hours: check the monitor PC is on.</b></p>' : ''}</a>`;
   }).join('');
-  const stops = state.robots.flatMap(r => (analysis(r)?.stops || []).map(s => ({ ...s, r }))).sort((x, y) => y.at - x.at).slice(0, 8);
-  page(`<h1>${esc(d.name)}</h1>
-<p class="lead">This week against each robot's own normal (its first 3 days). Open a robot for its shifts, wear, energy, stops and service record.</p>
-<div class="grid">${cards}</div>
-<h2>Latest stops</h2>
-${stops.length ? `<div class="tablewrap"><table><tr><th>When</th><th>Robot</th><th>What</th><th>Just before it</th><th></th></tr>
-${stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(nameOf(s.r))}</td><td>${esc(s.kind)}</td><td>${esc(s.summary)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>` : '<p class="muted">No stops this week.</p>'}
-<h2>Alerts emailed</h2>
-${d.alerts.length ? `<div class="tablewrap"><table><tr><th>Sent</th><th>Alert</th></tr>${d.alerts.map(a => `<tr><td class="num">${esc(when(a.sent_at))}</td><td>${esc(a.subject)}</td></tr>`).join('')}</table></div>`
-    : '<p class="muted">None yet. An email goes out when a check reaches Act now.</p>'}`, 'robots');
+
+  const attention = rows.flatMap(({ r, a }) => (a?.findings || []).filter(f => f.level !== 'ok').map(f => ({ r, f })))
+    .sort((x, y) => (x.f.level === 'act' ? 0 : 1) - (y.f.level === 'act' ? 0 : 1));
+  const stops = rows.flatMap(({ r, a }) => (a?.stops || []).map(st => ({ ...st, r }))).sort((x, y) => y.at - x.at);
+  page(`<div class="fhead"><h1>${esc(d.name)}</h1>
+<p class="lead">This week against each robot's own normal. Pick a cell for its shifts, wear, energy and stops.</p></div>
+<div class="fgrid2">
+<section class="fcells" aria-label="Cells">${cells}</section>
+<section class="fcentre" aria-labelledby="floorTitle">
+  <div class="fpanel fp-floor"><div class="fpbar"><h2 id="floorTitle">The line</h2><span class="muted small">Parts flow left to right. Select a cell to open it.</span></div>${floor}</div>
+  ${timeline ? `<div class="fpanel fp-week"><div class="fpbar"><h2>The week by shift</h2><span class="muted small">Darker is more time producing. Triangles are stops: select one to watch it in 3D.</span></div>${timeline}</div>` : ''}
+  <div class="fpair">
+  <div class="fpanel"><h2>Latest stops</h2>${stops.length ? `<ul class="attn">${stops.slice(0, 4).map(st => `<li><b>${esc(nameOf(st.r))}</b><span>${esc(st.kind)}, ${esc(when(st.at * 1000))}</span>${replayLink(st)}</li>`).join('')}</ul>` : '<p class="small muted">No stops this week.</p>'}</div>
+  <div class="fpanel"><h2>Alerts emailed</h2>${d.alerts.length ? `<ul class="attn">${d.alerts.slice(0, 4).map(al => `<li><span>${esc(al.subject)}</span><span class="muted small">${esc(when(al.sent_at))}</span></li>`).join('')}</ul>` : '<p class="small muted">None yet. An email goes out when a check reaches Act now.</p>'}</div>
+  </div>
+</section>
+<aside class="fside" aria-label="This week">
+  ${sim ? `<div class="fpanel"><h2>Output this week</h2><p class="fbig"><b>${sim.parts.toLocaleString('en-IE')}</b> parts in ${s.hoursPerWeek || 40} hours, simulated</p>
+  ${bn ? `<p class="small"><b>${esc(bn.station)}</b> holds the line up. Bringing it level would make about ${Math.round(bn.extraPartsPerWeek)} more parts a week${bn.eurPerWeek != null ? `, about <b>${eur(bn.eurPerWeek)}</b>` : ''}.</p>` : ''}
+  <p class="small"><a href="#/line">Try a change on the line</a></p></div>` : ''}
+  <div class="fpanel"><h2>Needs attention</h2>${attention.length ? `<ul class="attn">${attention.map(({ r, f }) => `<li class="${f.level}"><a href="${href(r)}"><span class="lvl ${f.level}">${LEVEL[f.level]}</span> <b>${esc(nameOf(r))}</b><span>${esc(f.check)}: ${esc(f.detail)}</span></a></li>`).join('')}</ul>` : '<p class="small muted">Nothing this week.</p>'}</div>
+</aside></div>`, 'robots', 'wide');
 }
-const replayLink = s => s.id == null ? '' : `<a href="replay.html?${state.data.demo ? `demo=1&event=${encodeURIComponent(s.id)}` : `stop=${encodeURIComponent(s.id)}`}">Watch in 3D</a>`;
+const replayHref = s => `replay.html?${state.data.demo ? `demo=1&event=${encodeURIComponent(s.id)}` : `stop=${encodeURIComponent(s.id)}`}`;
+const replayLink = s => s.id == null ? '' : `<a href="${replayHref(s)}">Watch in 3D</a>`;
 
 // ---- One robot -----------------------------------------------------------------------------------------------------
 async function robotPage(serial, sub) {

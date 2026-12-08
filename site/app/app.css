@@ -183,3 +183,91 @@ tbody tr:has(.rowlink):hover { background: var(--surface-sunken) }
 .authcard form { display: grid; gap: 14px; margin-top: 18px }
 .authswap { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--hairline); font-size: 15px }
 .authalt { margin-top: 16px; font-size: 15px; color: var(--ink-muted) }
+
+/* ---- Robots: the factory floor ------------------------------------------------------------------------------------ */
+.wideapp .top .in, .wideapp main { max-width: 1360px }
+.wideapp .fhead h1, .fpanel h2, .cellcard h3 { font-family: "Grenze", Georgia, serif; text-transform: none; letter-spacing: 0 }
+.wideapp .fhead h1 { font-size: clamp(34px, 4vw, 52px); line-height: 1.05; font-weight: 700; margin-bottom: 8px }
+.fgrid2 { display: grid; grid-template-columns: 290px minmax(0, 1fr) 300px; grid-template-areas: "cells centre side"; gap: 16px; align-items: start; margin-top: 20px }
+.fcells { grid-area: cells; display: grid; gap: 12px }
+.fcentre { grid-area: centre; display: grid; gap: 16px; min-width: 0 }
+.fside { grid-area: side; display: grid; gap: 12px }
+.fpanel { background: var(--surface); border: 1px solid var(--hairline); padding: 16px 18px; min-width: 0 }
+.fpanel h2 { margin: 0 0 8px; padding: 0; border: 0; font-size: 22px; line-height: 26px; font-weight: 600 }
+.fpbar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px }
+.fpbar h2 { margin: 0 }
+.fbig { margin: 0 0 8px; color: var(--ink-muted) }
+.fbig b { display: block; font: 700 44px/1 "Barlow Condensed", sans-serif; color: var(--ink); font-variant-numeric: tabular-nums }
+
+.cellcard { display: block; color: var(--ink); text-decoration: none; background: var(--surface); border: 1px solid var(--hairline); border-left: 4px solid var(--steel); padding: 14px 16px }
+.cellcard:hover { border-color: var(--rule-strong); border-left-color: inherit }
+.cellcard.lv-ok { border-left-color: var(--steel) } .cellcard.lv-watch { border-left-color: var(--brass) } .cellcard.lv-act { border-left-color: var(--flagged) } .cellcard.lv-learning { border-left-color: var(--hairline) }
+.cellcard:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px }
+.cchead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px }
+.cellcard h3 { margin: 0; font-size: 21px; line-height: 24px; font-weight: 600 }
+.cellcard p { margin: 2px 0 0 }
+.ccbig { margin-top: 10px !important; color: var(--ink-muted); font-size: 14px }
+.ccbig b { font: 700 34px/1 "Barlow Condensed", sans-serif; color: var(--ink); margin-right: 6px; font-variant-numeric: tabular-nums }
+.ccstats { display: grid; grid-template-columns: auto auto 1fr; gap: 12px; margin: 10px 0; padding: 10px 0; border-block: 1px solid var(--hairline) }
+.ccstats div { min-width: 0 } .ccstats dt { font-size: 12px; color: var(--ink-muted) } .ccstats dd { margin: 0; font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
+.ccflags { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px }
+.ccflags li { display: flex; align-items: center; gap: 8px }
+.dot { width: 8px; height: 8px; flex: none; background: var(--steel) } .dot.watch { background: var(--brass) } .dot.act { background: var(--flagged) }
+
+.attn { list-style: none; margin: 0; padding: 0; display: grid }
+.attn li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--hairline); font-size: 14px; line-height: 20px }
+.attn li:first-child { border-top: 0; padding-top: 2px }
+.attn li a { display: grid; gap: 2px; color: var(--ink); text-decoration: none }
+.attn li a:hover span:last-child { text-decoration: underline }
+.attn li > a:last-child:not(:first-child) { justify-self: start; text-decoration: underline }
+.attn li span:last-child { color: var(--ink-muted) }
+
+/* The drawing */
+svg.floor { display: block; width: 100%; height: auto; max-height: 520px; overflow: visible }
+.floor .fl-grid { stroke: var(--hairline); stroke-width: .6 }
+.floor .fl-flow { fill: none; stroke: var(--brass); stroke-width: 1.6; stroke-dasharray: 5 5 }
+.floor .fl-arrow, .floor .fl-part { fill: var(--brass) }
+.floor .fl-plate { fill: var(--surface-sunken, #0a0a0b); stroke: var(--steel); stroke-width: 1.2 }
+.floor .fl-edge { fill: var(--hairline); stroke: var(--steel); stroke-width: .8 }
+.floor .lv-watch .fl-plate, .floor .lv-watch .fl-edge { stroke: var(--brass); stroke-width: 1.8 }
+.floor .lv-act .fl-plate, .floor .lv-act .fl-edge { stroke: var(--flagged); stroke-width: 2.2 }
+.floor .lv-learning .fl-plate { stroke-dasharray: 4 3 }
+.floor .fl-face-t { fill: color-mix(in srgb, var(--ink) 16%, var(--surface)); stroke: var(--ink-muted); stroke-width: .7; stroke-linejoin: round }
+.floor .fl-face-l { fill: color-mix(in srgb, var(--ink) 9%, var(--surface)); stroke: var(--ink-muted); stroke-width: .7; stroke-linejoin: round }
+.floor .fl-face-r { fill: color-mix(in srgb, var(--ink) 4%, var(--surface)); stroke: var(--ink-muted); stroke-width: .7; stroke-linejoin: round }
+.floor .fl-window { fill: color-mix(in srgb, var(--steel) 30%, var(--surface)); stroke: var(--ink-muted); stroke-width: .6 }
+.floor .fl-base { fill: color-mix(in srgb, var(--ink) 20%, var(--surface)); stroke: var(--ink-muted); stroke-width: .8 }
+.floor .fl-arm-o { fill: none; stroke: var(--ink-muted); stroke-width: 10.5; stroke-linecap: round; stroke-linejoin: round }
+.floor .fl-arm { fill: none; stroke: color-mix(in srgb, var(--ink) 86%, var(--surface)); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round }
+.floor .fl-joint { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4 }
+.floor .lv-watch .fl-joint { stroke: var(--brass) } .floor .lv-act .fl-joint { stroke: var(--flagged) }
+.floor a.fl-cell { cursor: pointer; outline: none }
+.floor a.fl-cell:hover .fl-plate, .floor a.fl-cell:focus-visible .fl-plate { fill: color-mix(in srgb, var(--brass) 12%, var(--surface)) }
+.floor a.fl-cell:focus-visible .fl-plate { stroke: var(--brass); stroke-width: 3 }
+.floor .fl-tag line { stroke: var(--ink-muted); stroke-width: 1 } .floor .fl-tag circle { fill: var(--ink-muted) }
+.floor .fl-tag.lv-watch line { stroke: var(--brass) } .floor .fl-tag.lv-watch circle { fill: var(--brass) }
+.floor .fl-tag.lv-act line { stroke: var(--flagged) } .floor .fl-tag.lv-act circle { fill: var(--flagged) }
+.floor .fl-name { font: 600 17px "Grenze", Georgia, serif; fill: var(--ink) }
+.floor .fl-note { font: 500 12.5px "Barlow", sans-serif; fill: var(--ink-muted) }
+.floor .fl-tag.lv-watch .fl-note { fill: var(--brass) } .floor .fl-tag.lv-act .fl-note { fill: var(--flagged) }
+.floor .fl-bn { font: 600 12.5px "Barlow", sans-serif; fill: var(--ink) }
+
+svg.timeline { display: block; width: 100%; height: auto }
+.timeline .tl-day { font: 500 13px "Barlow", sans-serif; fill: var(--ink-muted) }
+.timeline .tl-rule { stroke: var(--hairline); stroke-width: 1 }
+.timeline .tl-name { font: 600 14.5px "Barlow", sans-serif; fill: var(--ink) }
+.timeline .tl-shift { fill: color-mix(in srgb, var(--steel) calc(var(--v) * 100%), var(--surface-sunken, #0a0a0b)) }
+.timeline .tl-stop { fill: var(--flagged); stroke: var(--surface); stroke-width: 1 }
+.timeline a:hover .tl-stop, .timeline a:focus-visible .tl-stop { fill: var(--brass) }
+
+@media (max-width: 1200px) { .fgrid2 { grid-template-columns: 280px minmax(0, 1fr); grid-template-areas: "centre centre" "cells side" } }
+@media (max-width: 760px) { .fgrid2 { grid-template-columns: 1fr; grid-template-areas: none } .fgrid2 > * { grid-area: auto } }
+.fpair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start }
+@media (max-width: 760px) { .fpair { grid-template-columns: 1fr } }
+@media (max-width: 760px) {
+  .fcentre { display: contents }
+  .fp-floor { order: 1 } .fcells { order: 2 } .fp-week { order: 3 } .fpair { order: 4 } .fside { order: 5 }
+  .floor .fl-tag text { display: none }
+  .fp-week { overflow-x: auto } .fp-week svg.timeline { min-width: 640px }
+  .timeline .tl-name { font-size: 14.5px } .timeline .tl-day { font-size: 13px }
+}
