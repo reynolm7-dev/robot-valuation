@@ -16,7 +16,7 @@
   A.LOGO = '<svg class="plate" viewBox="0 0 93 33" aria-hidden="true"><g fill="currentColor" fill-rule="evenodd"><path d="M1.5 1.5H91.5V31.5H1.5ZM2.6 2.6V30.4H90.4V2.6Z"/><path d="M0 0h3v3h-3ZM1 1v1h1v-1Z"/><path d="M0 30h3v3h-3ZM1 31v1h1v-1Z"/><path d="M90 0h3v3h-3ZM91 1v1h1v-1Z"/><path d="M90 30h3v3h-3ZM91 31v1h1v-1Z"/><path transform="translate(7.1 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(23.3 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(39.5 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(55.7 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(71.9 4.5)" d="M0 0H6V8.5L7 9.5L8 8.5V0H14V11L11 14V24H3V14L0 11Z"/></g></svg>';   // the riveted name plate: header and footer
 
   const page = document.body.dataset.page || "";
-  const NAV = [["plans", "#plans", "Plans"], ["features", "#features", "Features"], ["sample", "monitoring/sample-report.html", "Sample report"], ["demo", "app/?demo=1#/robots", "Demo"], ["trial", "#trial", "Free trial"], ["app", "app/", "Sign in"]];
+  const NAV = [["plans", "#plans", "Plans"], ["features", "#features", "Features"], ["demo", "app/?demo=1#/robots", "Demo"], ["trial", "#trial", "Free trial"], ["app", "app/", "Sign in"]];
   const e = A.esc;
 
   /* Header */

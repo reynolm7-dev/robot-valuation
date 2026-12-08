@@ -77,21 +77,22 @@ export function renderWear(trend, spares) {
       : `this needs at least 4 weeks of data with a steady job; so far there are ${trend.spanWeeks.toFixed(1)} weeks`;
     return `<h2>Wear trend</h2>\n<p class="muted">Not shown yet: ${why}.</p>`;
   }
-  const row = j => `<tr><td>${esc(j.name)}</td><td>${j.status === 'n/a' ? 'Too little current to compare' :
-    j.status === 'steady' ? 'Steady' : j.status === 'act' ? '<span class="lvl act">At the Act now limit</span>' : `<b>${weeks(j.weeksLeft)} to Act now</b>`}</td>`
-    + `<td class="num">${j.riseNow != null ? pct(j.riseNow) : ''}</td><td class="num">${j.risePerWeek != null ? pct(j.risePerWeek) : ''}</td></tr>`;
+  // Each joint's rise against the baseline as a bar on a scale to the Act now limit (+30%), with a mark at Watch (+15%).
+  const lv = j => j.status === 'act' ? 'act' : j.weeksLeft != null ? 'watch' : 'ok';
+  const row = j => `<li class="${lv(j)}"><span>${esc(j.name)}<span class="sub">${j.status === 'n/a' ? 'Too little current to compare' :
+    j.status === 'steady' ? 'Steady' : j.status === 'act' ? '<span class="lvl act">At the Act now limit</span>' : `<b>${weeks(j.weeksLeft)} to Act now</b>`}</span></span>`
+    + `<span class="bar"><i style="width:${Math.max(0, Math.min(100, (j.riseNow ?? 0) / 0.30 * 100)).toFixed(0)}%"></i><b style="left:50%"></b></span>`
+    + `<span class="val">${j.riseNow != null ? pct(j.riseNow) : ''}<span class="sub">${j.risePerWeek != null ? `${pct(j.risePerWeek)} a week` : ''}</span></span></li>`;
   const order = spares.length ? `<h2>Spare parts to order</h2>
-<div class="tablewrap"><table><tr><th>Part</th><th>Wear left</th><th>Lead time</th><th>Order</th><th>Price</th></tr>
-${spares.map(s => `<tr><td>${esc(s.part)}</td><td>${weeks(s.weeksLeft)}</td><td>${s.leadTimeWeeks == null ? 'unknown, ask the supplier' : `${s.leadTimeWeeks} weeks`}</td>`
-    + `<td>${s.orderInWeeks == null ? 'check the lead time' : s.orderInWeeks < 1 ? '<span class="lvl act">Now</span>' : `within ${weeks(s.orderInWeeks).replace('about ', '')}`}</td>`
-    + `<td class="num">${s.priceEur ? `€${s.priceEur.toLocaleString('en-IE')}` : ''}</td></tr>`).join('\n')}
-</table></div>
+<div class="tiles">${spares.map(s => `<div class="tile ${s.orderInWeeks != null && s.orderInWeeks < 1 ? 'act' : 'watch'}"><span class="k">${esc(s.part)}</span>`
+    + `<span class="v">${s.orderInWeeks == null ? 'Check lead time' : s.orderInWeeks < 1 ? 'Order now' : `Order within ${weeks(s.orderInWeeks).replace('about ', '')}`}</span>`
+    + `<p>Wear left: ${weeks(s.weeksLeft)}. Lead time: ${s.leadTimeWeeks == null ? 'unknown, ask the supplier' : `${s.leadTimeWeeks} weeks`}.${s.priceEur ? ` About €${s.priceEur.toLocaleString('en-IE')}.` : ''}</p></div>`).join('')}</div>
 <p class="muted">A draft for you or your integrator. Assay never orders anything on your behalf.</p>` : '';
   return `<h2>Wear trend</h2>
 <p>Each joint's current while moving, against the baseline, over ${trend.spanWeeks.toFixed(0)} weeks. A joint that works steadily harder is usually wearing.</p>
-<div class="tablewrap"><table><tr><th>Joint</th><th>Trend</th><th>Rise now</th><th>Rise a week</th></tr>
+<ul class="bars" aria-label="Rise in each joint's current against the baseline">
 ${trend.joints.map(row).join('\n')}
-</table></div>
-<p class="muted">A straight line through one point a day. Joints rising under 1% a week, or not in a straight line, show as steady.</p>
+</ul>
+<p class="muted">The bar runs to the Act now limit (+30%); the mark is Watch (+15%). A straight line through one point a day. Joints rising under 1% a week, or not in a straight line, show as steady.</p>
 ${order}`;
 }

@@ -68,6 +68,23 @@ function fillPhotos(html, up) {
   return html;
 }
 
+// The sample report: the demo factory's weekly report for Cell 2 (shoulder wearing, a spare to order), made by the same
+// code as every real report, so the sample, the demo and the product can't drift apart.
+{
+  const { demoSite } = await import("../monitor/demo-site.mjs");
+  const { weeklyReport, byRobot } = await import("../monitor/analyse.mjs");
+  const { siteSettings } = await import("../monitor/shifts.mjs");
+  const d = demoSite(), r = byRobot(d.hours, d.events).find(x => x.serial === "20235300102");
+  const html = weeklyReport({ hours: r.hours, events: r.events, site: siteSettings(d.settings) })
+    .replace(/<title>[^<]*<\/title>/, `<title>Sample weekly robot health report: Assay</title>
+<meta name="description" content="A sample weekly health report from Assay, from the demo factory's mill-tending robot: a shoulder joint wearing, and when to order the spare.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="../favicon.ico">`)
+    .replace("<main>", `<main><p class="muted" style="margin-bottom:24px"><a href="../" style="color:inherit">Assay home</a>. A sample from the demo factory, with simulated data. <a href="../app/?demo=1#/reports" style="color:inherit">Open the demo factory</a> or <a href="../#trial" style="color:inherit">start a free trial</a> to get one for your robot.</p>`);
+  if (!html.includes('rel="icon"')) throw new Error("The sample report lost its icon link");
+  write("monitoring/sample-report.html", html);
+}
+
 const pages = [];
 const walkHtml = d => readdirSync(d).forEach(f => { const p = join(d, f); statSync(p).isDirectory() ? walkHtml(p) : extname(p) === ".html" && pages.push(p); });
 walkHtml(OUT);

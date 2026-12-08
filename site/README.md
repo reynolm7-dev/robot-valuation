@@ -4,8 +4,7 @@ Static pages, published as they are laid out here (`npm run build` copies them i
 
 - `index.html`: the landing page. Robot monitoring: what the weekly report checks, an example finding, the free trial.
   The trial buttons are `mailto:` links written into the page.
-- `monitoring/sample-report.html`: the sample report. When `monitor/sample/simulated-ur5-report.html` changes, copy it
-  here again and keep the extra head tags (title, description, CSP, icon link) and the line back to the home page.
+- `monitoring/sample-report.html` is not here: `tools/build-site.mjs` makes it from the demo factory (`monitor/demo-site.mjs`) with the same code as real weekly reports.
 - `privacy.html`, `terms.html`: for the website and monitoring.
 - `assets/core.js`: header, nav, footer and theme switch on every page that loads it. `assets/site.css`: styles.
 - `brand/`: the Assay brand tokens and logos. `img/`: icons, link-preview cards, robot drawings and the photo library

@@ -8,7 +8,7 @@ The website is in `site/`, laid out exactly as it is published:
 | Page | File | What it does |
 |---|---|---|
 | Landing | `site/index.html` | The service behind your robots: plans (Watch, Guarantee, Partners), every feature with its status, an example finding, and the free trial (buttons open an email) |
-| Sample report | `site/monitoring/sample-report.html` | A copy of `monitor/sample/simulated-ur5-report.html` with the site's head tags |
+| Sample report | `dist/monitoring/sample-report.html` | Made at build time: the demo factory's weekly report for Cell 2, from the same code as real reports |
 | Brand assets | `site/press/` | Logo, colours, fonts, photos, drawings, social images |
 | Privacy, terms | `site/privacy.html`, `site/terms.html` | For the website and monitoring |
 

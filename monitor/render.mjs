@@ -41,6 +41,16 @@ export function risingJoint(base, now) {
   return rise.indexOf(Math.max(...rise));
 }
 
+// The findings as tiles: anything that needs attention gets a tile with its key number; the rest is one ticked line.
+const KEY = d => (d.match(/[+-]\d+%/) || d.match(/^\d+(?:\.\d+)?\s?(?:ms|s|A|°C)?/) || [''])[0];
+function tiles(f) {
+  const order = { act: 0, watch: 1, ok: 2 }, bad = f.filter(x => x.level !== 'ok').sort((a, b) => order[a.level] - order[b.level]);
+  const good = f.filter(x => x.level === 'ok');
+  return (bad.length ? `<div class="tiles">${bad.map(x => `<div class="tile ${x.level}"><span class="k">${esc(x.check)}</span>`
+    + `<span class="v">${esc(KEY(x.detail) || LEVEL[x.level][0])}</span><span class="lv">${LEVEL[x.level][0]}</span><p>${esc(x.detail)}</p></div>`).join('')}</div>` : '')
+    + (good.length ? `<ul class="oks" aria-label="Checks that are fine">${good.map(x => `<li title="${esc(x.detail)}">${esc(x.check)}</li>`).join('')}</ul>` : '');
+}
+
 // robot: identity from the Dashboard Server. recorded: one line on what was measured. charts: chart() outputs.
 // extra: HTML placed after the charts (the weekly report's stop list).
 export function renderReport({ robot, base, now, recorded, note = '', charts = [], nowLabel = 'After', title = 'Robot health report', extra = '' }) {
@@ -53,9 +63,9 @@ export function renderReport({ robot, base, now, recorded, note = '', charts = [
 <title>${esc(title)}</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-  :root { --ground:#e6e7e5; --surface:#fff; --ink:#000; --muted:#4f5256; --rule:#c4c6c3; --strong:#74777b; --flag:#8f2a0a; --band:#d9dad7 }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ground:#000; --surface:#121314; --ink:#f0f0ee; --muted:#9a9da1; --rule:#2a2c2f; --strong:#5e6165; --flag:#ff6b3d; --band:#1d1f21 } }
-  :root[data-theme="dark"] { --ground:#000; --surface:#121314; --ink:#f0f0ee; --muted:#9a9da1; --rule:#2a2c2f; --strong:#5e6165; --flag:#ff6b3d; --band:#1d1f21 }
+  :root { --ground:#e6e7e5; --surface:#fff; --ink:#000; --muted:#4f5256; --rule:#c4c6c3; --strong:#74777b; --flag:#8f2a0a; --watch:#8a5d00; --ok:#4a5866; --band:#d9dad7; --track:#e6e7e5 }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ground:#000; --surface:#121314; --ink:#f0f0ee; --muted:#9a9da1; --rule:#2a2c2f; --strong:#5e6165; --flag:#ff6b3d; --watch:#f9a800; --ok:#8b98a5; --band:#1d1f21; --track:#08090a } }
+  :root[data-theme="dark"] { --ground:#000; --surface:#121314; --ink:#f0f0ee; --muted:#9a9da1; --rule:#2a2c2f; --strong:#5e6165; --flag:#ff6b3d; --watch:#f9a800; --ok:#8b98a5; --band:#1d1f21; --track:#08090a }
   * { box-sizing:border-box }
   body { margin:0; background:var(--ground); color:var(--ink); font:400 15px/1.45 Barlow, Arial, sans-serif }
   main { max-width:820px; margin:0 auto; padding:32px 16px 48px }
@@ -78,8 +88,33 @@ export function renderReport({ robot, base, now, recorded, note = '', charts = [
   svg { width:100%; height:auto; display:block }
   .grid { stroke:var(--rule); stroke-width:1 } .tick, .lab { fill:var(--muted); font:11px "IBM Plex Mono", monospace }
   .band { fill:var(--band) } .line { fill:none; stroke:var(--ink); stroke-width:2 } .dot { fill:var(--ink); stroke:var(--surface); stroke-width:2 }
+  .lvl.watch { color:var(--watch) }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:1px; background:var(--rule); border:1px solid var(--rule); margin:12px 0 }
+  .tile { background:var(--surface); padding:14px 16px; border-top:4px solid var(--tone,var(--ok)); --tone:var(--ok) }
+  .tile.watch { --tone:var(--watch) } .tile.act { --tone:var(--flag) }
+  .tile .k { font-size:13px; color:var(--muted) }
+  .tile .v { display:block; font:700 40px/1 "Barlow Condensed", Arial Narrow, sans-serif; margin:6px 0 4px }
+  .tile .lv { font:600 13px/1 "Barlow Condensed", sans-serif; letter-spacing:.06em; text-transform:uppercase; color:var(--tone) }
+  .tile p { font-size:14px; margin:6px 0 0; color:var(--muted) }
+  .oks { list-style:none; padding:0; margin:8px 0 0; display:flex; flex-wrap:wrap; gap:6px 18px; font-size:14px }
+  .oks li::before { content:"✓ "; color:var(--ok); font-weight:600 }
+  .bars { list-style:none; margin:12px 0; padding:12px 16px; background:var(--surface); border:1px solid var(--rule); display:grid; gap:10px }
+  .bars li { display:grid; grid-template-columns:minmax(110px,1.2fr) 3fr minmax(64px,auto); gap:12px; align-items:center; font-size:14px }
+  .bars .bar { position:relative; height:14px; background:var(--track) }
+  .bars .bar i { position:absolute; inset:0 auto 0 0; background:var(--tone,var(--ok)) }
+  .bars .bar b { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--strong) }
+  .bars li.watch { --tone:var(--watch) } .bars li.act { --tone:var(--flag) }
+  .bars .val { font:500 13px/1.2 "IBM Plex Mono", monospace; text-align:right; white-space:nowrap }
+  .bars .sub { display:block; font-size:12px; color:var(--muted) }
+  .heat { display:grid; gap:2px; margin:12px 0; font:500 12px/1 "IBM Plex Mono", monospace }
+  .heat div { padding:8px 6px; background:var(--surface); text-align:center; white-space:nowrap }
+  .heat .h { white-space:normal; line-height:1.2; background:transparent; color:var(--muted); text-align:left; font-family:Barlow, sans-serif; font-size:13px }
+  .heat .c { background:color-mix(in srgb, var(--ok) calc(var(--p) * 100%), var(--surface)); color:var(--ink) }
+  .heat .c.hi { color:var(--surface) }
+  .heat .none { color:var(--muted) }
+  .big { font:700 34px/1 "Barlow Condensed", Arial Narrow, sans-serif }
   footer { margin-top:32px; border-top:1px solid var(--rule); padding-top:8px; font:12px/1.4 "IBM Plex Mono", monospace; color:var(--muted) }
-  @media print { body { background:#fff } main { padding:12mm } figure, table { break-inside:avoid } }
+  @media print { body { background:#fff } main { padding:12mm } figure, table, .tiles, .bars, .heat { break-inside:avoid; -webkit-print-color-adjust:exact; print-color-adjust:exact } }
 </style></head><body><main>
 <h1>${esc(title)}</h1>
 <p class="muted">${esc(robotName || 'Robot')}. ${esc(r.software || '')}. ${recorded}</p>
@@ -89,15 +124,13 @@ ${note ? `<p class="note">${note}</p>` : ''}
   `${changed(f)} changed against the baseline.`}</p>
 
 <h2>Findings</h2>
-<div class="tablewrap"><table><tr><th>Check</th><th>Status</th><th>Detail</th></tr>
-${f.map(x => `<tr><td>${esc(x.check)}</td><td class="lvl ${x.level}"><i aria-hidden="true">${LEVEL[x.level][1]}</i>${LEVEL[x.level][0]}</td><td>${esc(x.detail)}</td></tr>`).join('\n')}
-</table></div>
+${tiles(f)}
 
 <h2>Cycles</h2>
 ${charts.join('\n')}
 ${extra}
 
-<h2>Baseline and now</h2>
+<h2>The numbers</h2>
 <div class="tablewrap"><table>
 <tr><th></th><th>Baseline</th><th>${esc(nowLabel)}</th></tr>
 <tr><td>Minutes recorded</td><td class="num">${base.minutes.toFixed(1)}</td><td class="num">${now.minutes.toFixed(1)}</td></tr>

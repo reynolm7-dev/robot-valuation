@@ -125,26 +125,26 @@ export function renderProduction(p, cfg) {
   if (p.unattended) lines.push(`In unattended shifts it produced for ${h1(p.unattended.producingHours)} of ${p.unattended.hours} hours (${pc(p.unattended.producingShare)}). Every extra hour there is output with no extra staff.`);
   if (p.best && p.worst) lines.push(`Best shift: ${esc(label(p.best.shift))} on ${dayName(p.best.day)}, ${pc(p.best.producingShare)} producing. Worst: ${esc(label(p.worst.shift))} on ${dayName(p.worst.day)}, ${pc(p.worst.producingShare)}.`);
   const speedCol = cfg.target != null;
-  const row = (name, r) => `<tr><td>${esc(name)}</td><td class="num">${r.hours}</td><td class="num">${h1(r.producingHours)}</td><td class="num">${pc(r.producingShare)}</td>`
-    + `${speedCol ? `<td class="num">${pc(r.speed)}</td>` : ''}<td class="num">${n(r)}</td><td class="num">${r.cycleSeconds?.toFixed(1) ?? 'n/a'}</td>`
-    + `<td class="num">${r.safetyStops}</td><td class="num">${r.programStops}</td></tr>`;
-  const head = `<tr><th></th><th>Hours</th><th>Producing, hours</th><th>Share producing</th>${speedCol ? `<th>Speed against ${cfg.target} s target</th>` : ''}<th>${count}</th><th>Median cycle, s</th><th>Safety stops</th><th>Program stops</th></tr>`;
-  const shiftRows = cfg.shifts.map((s, k) => row(`${label(k)}, ${hh(s.from)} to ${hh(s.to)}`, p.shifts[k])).join('\n');
+  const w = v => `${Math.round((v ?? 0) * 100)}%`;
+  const sub = r => [`${n(r)} ${count.toLowerCase()}`, r.cycleSeconds != null && `${r.cycleSeconds.toFixed(1)} s a cycle`,
+    speedCol && `speed against ${cfg.target} s target ${pc(r.speed)}`, r.safetyStops && `${r.safetyStops} safety stop${r.safetyStops === 1 ? '' : 's'}`,
+    r.programStops && `${r.programStops} program stop${r.programStops === 1 ? '' : 's'}`].filter(Boolean).join(', ');
+  const bar = (name, r) => `<li><span>${esc(name)}<span class="sub">${sub(r)}</span></span><span class="bar"><i style="width:${w(r.producingShare)}"></i></span>`
+    + `<span class="val">${pc(r.producingShare)}<span class="sub">${h1(r.producingHours)} of ${r.hours} h</span></span></li>`;
   const days = [...new Set(p.instances.map(i => i.day))];
   const cell = (d, k) => { const i = p.instances.find(x => x.day === d && x.shift === k);
-    return i ? `<td class="num">${pc(i.producingShare)} <span class="muted">${n(i)}</span></td>` : '<td class="num muted">none</td>'; };
+    if (!i || i.producingShare == null) return '<div class="c none" style="--p:0">none</div>';
+    return `<div class="c${i.producingShare >= 0.6 ? ' hi' : ''}" style="--p:${i.producingShare.toFixed(2)}" title="${n(i)} ${count.toLowerCase()}">${pc(i.producingShare)}</div>`; };
   return `<h2>Production by shift</h2>
 ${lines.map(l => `<p>${l}</p>`).join('\n')}
-<div class="tablewrap"><table>
-${head}
-${shiftRows}
-${cfg.shifts.length > 1 ? row('Whole report', t) : ''}
-</table></div>
+<ul class="bars" aria-label="Share of each shift spent producing">
+${cfg.shifts.map((s, k) => bar(`${label(k)}, ${hh(s.from)} to ${hh(s.to)}`, p.shifts[k])).join('\n')}
+</ul>
+${speedCol ? `<p class="muted">Speed against ${cfg.target} s target: the target cycle time against the real time per cycle while producing.</p>` : ''}
 <h2>Production by day</h2>
-<p class="muted">Share of each shift's hours spent producing, then ${count.toLowerCase()}. A shift that runs past midnight is under the day it started.</p>
-<div class="tablewrap"><table>
-<tr><th>Day</th>${cfg.shifts.map((_, k) => `<th>${esc(label(k))}</th>`).join('')}</tr>
-${days.map(d => `<tr><td>${dayName(d)}</td>${cfg.shifts.map((_, k) => cell(d, k)).join('')}</tr>`).join('\n')}
-</table></div>
-<p class="muted">Producing means the robot's program was running with no safety stop, out of every clock hour in the shift, including hours the robot was switched off. Times are ${esc(cfg.timezone)}.${cfg.partsPerCycle ? ` Parts are estimated at ${cfg.partsPerCycle} a cycle.` : ''}${speedCol ? ' Speed is the target cycle time against the real time per cycle while producing.' : ''}</p>`;
+<div class="heat" style="grid-template-columns:minmax(76px,auto) repeat(${cfg.shifts.length},minmax(0,1fr))" role="table" aria-label="Share of each shift spent producing, by day">
+<div class="h"></div>${cfg.shifts.map((_, k) => `<div class="h">${esc(label(k))}</div>`).join('')}
+${days.map(d => `<div class="h">${dayName(d)}</div>${cfg.shifts.map((_, k) => cell(d, k)).join('')}`).join('\n')}
+</div>
+<p class="muted">Darker means more of the shift spent producing. Producing means the program was running with no safety stop, out of every clock hour in the shift, including hours the robot was switched off. Times are ${esc(cfg.timezone)}.${cfg.partsPerCycle ? ` Parts are estimated at ${cfg.partsPerCycle} a cycle.` : ''}</p>`;
 }

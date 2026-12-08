@@ -35,7 +35,7 @@ test('a joint wearing 3% a week shows weeks to Act now; the others stay steady',
   assert.ok(s[0].urgent);
   const html = renderWear(t, s);
   assert.match(html, /Shoulder drive, size 3/);
-  assert.match(html, /Now/);
+  assert.match(html, /Order now/);
   assert.match(html, /never orders anything/);
 });
 
