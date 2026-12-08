@@ -31,6 +31,15 @@ them running and makes them better.
 | **3. Operate** (2029 onwards) | Run whole robot cells and lines for factories, paid per good part (robots as a service) | Per part made | How whole lines run, not just single robots | Each line makes a profit |
 | **4. Build** (later) | Design and build robots for what the factories Assay runs need, trained on the fleet's data | Robots and what they make | Robots built for real factory work | |
 
+## Where it starts
+
+Universal Robots cobots tending CNC machines in Irish precision-machining shops, most of them subcontractors to
+medical-device and aerospace companies. One kind of robot, one job, one kind of customer, so every email, call and
+feature aims at the same shop. What those shops want is more hours of production from the cells they already have,
+above all unattended hours, without hiring an automation engineer. Watch measures exactly that (production by shift,
+`monitor/shifts.mjs`), and it is the number a later fee per good part (step 3) would be priced on. A first test of
+that kind of pricing, with one friendly shop, is worth trying in 2027, well before step 3.
+
 ## Why this order
 
 - **Step 1 suits a solo computer science founder at college:** it's software, read-only and cheap to run.

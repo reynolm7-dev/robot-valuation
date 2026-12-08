@@ -32,8 +32,13 @@ test('weekly report from hourly summaries flags a rise after the baseline', () =
     a.closeChunk((start + 3600) * 1000);
     a.last = null; a.state = {}; a.prev = null;
   }
+  fs.writeFileSync(path.join(dir, 'outbox', 'site.json'), JSON.stringify({ shifts: [{ name: 'Day', from: '08:00', to: '16:00' },
+    { name: 'Night', from: '16:00', to: '08:00' }], unattended: ['Night'] }));
   const html = buildWeekly(path.join(dir, 'outbox'), { baselineDays: 3 });
   assert.match(html, /Weekly robot health report/);
+  assert.match(html, /Production by shift/);
+  assert.match(html, /Night \(unattended\), 16:00 to 08:00/);
+  assert.match(html, /In unattended shifts it produced for 0\.0 of/);
   assert.match(html, /Shoulder joint current/);
   assert.match(html, /Act now/);
   assert.match(html, /Baseline: 2027-01-04 to 2027-01-07/);

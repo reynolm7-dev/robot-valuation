@@ -1,6 +1,7 @@
 // Builds the weekly health report from hourly summaries (connected or offline mode), not from raw data.
 // Usage: node monitor/weekly.mjs monitor/runs/<site> [--baseline-days 3] [--week-ending 2027-01-21] [--out report.html]
-// The folder holds summary-*.json and event-*.json files, from pull.mjs or from the factory's outbox folder.
+// The folder holds summary-*.json and event-*.json files, from pull.mjs or from the factory's outbox folder, and
+// optionally site.json with the factory's shifts (see shifts.mjs and monitor/README.md).
 // The baseline is the first few days the monitor ran; the report covers the 7 days to --week-ending (default: the
 // latest summary).
 import fs from 'node:fs';
@@ -9,6 +10,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { fromWire, mergeSummaries, JOINTS } from './rules.mjs';
 import { renderReport, chart, risingJoint } from './report.mjs';
+import { siteSettings, productionByShift, renderProduction } from './shifts.mjs';
 
 const DAY = 86400;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -18,11 +20,13 @@ const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
 export function loadSite(dir) {
   const read = prefix => fs.readdirSync(dir).filter(n => n.startsWith(prefix) && n.endsWith('.json')).sort()
     .map(n => JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')));
-  return { hours: read('summary-'), events: read('event-') };
+  const settings = path.join(dir, 'site.json');
+  return { hours: read('summary-'), events: read('event-'),
+    site: siteSettings(fs.existsSync(settings) ? JSON.parse(fs.readFileSync(settings, 'utf8')) : {}) };
 }
 
 export function buildWeekly(dir, { baselineDays = 3, weekEnding } = {}) {
-  const { hours, events } = loadSite(dir);
+  const { hours, events, site } = loadSite(dir);
   const withData = hours.filter(h => h.summary?.samples);
   if (!withData.length) throw new Error(`no summaries with data in ${dir}`);
   const t = h => Date.parse(h.periodFrom) / 1000;
@@ -47,7 +51,8 @@ export function buildWeekly(dir, { baselineDays = 3, weekEnding } = {}) {
     chart(`${JOINTS[j]} joint, mean current while moving, amps (median each hour)`, 'A',
       shown.map(p => ({ x: p.at, y: median(p.s.cycles.map(c => c.meanCurrent[j])) })), baseEnd, { span }),
   ];
-  const extra = `<h2>Stops this week</h2>
+  const extra = `${renderProduction(productionByShift(hours, start, end, site), site)}
+<h2>Stops this week</h2>
 ${weekEvents.length ? `<div class="tablewrap"><table><tr><th>When (UTC)</th><th>What</th></tr>
 ${weekEvents.map(e => `<tr><td class="num">${esc(new Date(e.at * 1000).toISOString().slice(0, 16).replace('T', ' '))}</td><td>${esc(e.kind)}</td></tr>`).join('\n')}
 </table></div>` : '<p>None recorded.</p>'}`;

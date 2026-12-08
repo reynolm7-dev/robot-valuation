@@ -62,6 +62,23 @@ an Act now finding on a joint's current, a joint's temperature or safety stops, 
 (`supabase/alerts.sql`). After the robot's program or tooling changes for good, delete `baseline.json` and restart the
 monitor to start a new baseline.
 
+### Shifts (production by shift and day)
+
+The weekly report shows how many hours each shift was producing, cycles or parts, speed and stops, by shift and by
+day, and how much the robot produced in unattended shifts. Put the factory's shifts in `site.json` in the site's
+folder (next to the summaries, for example `monitor/runs/cell-3/site.json`):
+
+```json
+{ "timezone": "Europe/Dublin",
+  "shifts": [{ "name": "Day", "from": "06:00", "to": "14:00" }, { "name": "Late", "from": "14:00", "to": "22:00" },
+             { "name": "Night", "from": "22:00", "to": "06:00" }],
+  "unattended": ["Night"], "targetCycleSeconds": 42, "partsPerCycle": 1 }
+```
+
+Shift times must be on the hour. Hours outside every shift aren't counted. Without `site.json` the report uses one
+shift, all day. `targetCycleSeconds` (the cycle time the cell was designed for) adds a speed column, and
+`partsPerCycle` turns cycles into parts. Leave either out if the factory doesn't know it.
+
 ### Setting up a site (Assay's side)
 
 1. Run `supabase/monitor.sql` and then `supabase/alerts.sql` in the Supabase SQL editor (once, after `schema.sql`).
@@ -114,6 +131,7 @@ temperatures and modes), and the agent's version. No camera, no program, no file
 | `rtde.mjs` | RTDE client (protocol version 2): subscribes to output fields at a set rate |
 | `dashboard.mjs` | Dashboard Server queries: model, serial number, software version |
 | `rules.mjs` | Cycle detection, summaries and findings. Pure functions; tests in `rules.test.mjs` (`npm test`) |
+| `shifts.mjs` | Production by shift and day for the weekly report, from `site.json` |
 | `record.mjs` | Records samples to JSON Lines, one per line |
 | `report.mjs` | Builds the HTML report from a recording |
 | `demo.mjs` | Simulator-only demo with faults introduced on purpose |

@@ -7,6 +7,12 @@ Linear and the code follow this file. When one changes, change this first.
 report, builds a live model of the factory from it, and turns that into answers: what will stop, what is slowing the
 line, what each part cost, and what would happen if something changed.
 
+**Who it's for first:** Universal Robots cobots that load and unload CNC machines in Irish precision-machining
+shops, most of them subcontractors to medical-device and aerospace companies. The features below work for any robot,
+but the first ones built, the outreach and the examples aim at these shops. What they want most is more hours of
+production from the cells they already have, above all unattended hours at night and at weekends, without hiring an
+automation engineer.
+
 **What customers pay for:** fewer unplanned stops and more good parts per shift. Every feature below is judged by how
 much it adds to one of those two, in euro.
 
@@ -114,12 +120,14 @@ it's **worth** to the customer, and its **status**. Status words are the website
 
 ### Production
 
-**F5. Production and OEE** · In the trial (cycles, stops, time producing); Building now (shifts and days)
+**F5. Production and OEE** · In the trial (cycles, stops, time producing, shifts and days)
 - **Job:** show how much each robot and line actually produced, and where the time went.
 - **Takes in:** source A (cycles, stops, program state); source F (shift times, target cycle); later source B (parts
   made) and C (rejects) for the quality part of OEE.
 - **Works out:** availability, speed and, once quality data is connected, OEE, for each robot, shift and day.
-- **Shows:** a table per shift and day: time producing, stops by type, median cycle, parts, OEE; best and worst shift.
+- **Shows:** a table per shift and day: time producing, stops by type, median cycle, parts, OEE; best and worst shift;
+  hours produced in unattended shifts. Built in `monitor/shifts.mjs`, set per site in `site.json` (shift times, which
+  shifts are unattended, target cycle, parts per cycle). Parts are estimated from cycles until source B is connected.
 - **Worth:** most lines lose more output to small stops and slow cycles than to breakdowns. This puts a number on it.
 
 **F6. Bottleneck finder** · Planned
@@ -247,7 +255,7 @@ Ranked by: how clearly it saves or makes money, how often the customer uses it, 
 | 4 | Stop recordings (F2) | Shorter stops. Valued most by maintenance staff and integrators | Watch |
 | 5 | Share with integrator, service record (F16, F17) | Shorter repairs; value at resale and insurance | Partners |
 | 6 | Try before you buy (F14) | Very high value, but once per purchase. Also brings in new factories and integrators | Sold per project |
-| 7 | Part traceability and quality link (F7, F8) | Very high for regulated factories, low for others. Needs B and C | Add-on for regulated sites |
+| 7 | Part traceability and quality link (F7, F8) | Very high for regulated factories, low for others. Needs B and C. Moves up if the first shops are medical-device subcontractors | Add-on for regulated sites |
 | 8 | Energy (F10) | Real but modest for arms alone | Watch |
 | 9 | What-if planner (F15) | Occasional use, larger sites | Later |
 | 10 | 3D view (F11) | Little value alone; makes 1 to 9 clearer and sells them | Watch |
@@ -294,7 +302,7 @@ Each step starts only when the step before works on a real robot, and is tested 
 | When | Build | Needs | Gate to the next step |
 |---|---|---|---|
 | By 4 Jan 2027 | F13 alerts: Act now emails and quiet-site emails | Email alerts working in Supabase | An alert arrives within an hour of a simulated payload change |
-| January | F5 shifts and days | Shift times per site | Trial report shows per-shift table |
+| January | F5 shifts and days (built 8 Dec 2026) | Shift times per site | Trial report shows per-shift table |
 | February | F12 online view | One trial factory asking for more than email | A factory user signs in and sees only their robots |
 | March | F3 wear trend | 4 weeks of real data | Trend matches what the factory says happened |
 | April to May | OPC UA connector (source B); F6 bottleneck finder; F10 energy | A trial factory willing to open PLC read access | Bottleneck named and confirmed by the factory |
