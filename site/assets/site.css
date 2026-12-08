@@ -1007,3 +1007,21 @@ ul.next li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var
 .mosaic figcaption a{color:inherit}
 @media (max-width:900px){.fgrid article.ph img{aspect-ratio:16/9}}
 @media (max-width:700px){.mosaic{grid-template-columns:repeat(2,minmax(0,1fr))}.mosaic img{height:clamp(160px,44vw,260px)}}
+
+/* Colour budget on the landing page: the main action wears the one accent, and every list sits on a raised panel
+   (one neutral step up from the page, a 1px hairline border, hairline dividers inside). No shadows. */
+#trialCta,#trialCta2,.lhero .ctas #trialCta{background:var(--brass);border-color:var(--brass);color:var(--on-brass)}
+#trialCta:hover,#trialCta2:hover{background:var(--ink);border-color:var(--ink);color:var(--ground)}
+.lhero .ctas #trialCta{color:#000}
+.lhero .ctas #trialCta:hover{background:#fff;border-color:#fff}
+
+.fgrid article.ph{background:var(--surface);border:1px solid var(--hairline);display:flex;flex-direction:column}
+.fgrid article.ph img{border-bottom:2px solid var(--ink)}
+.fgrid article.ph h3{margin:var(--space-5,20px) var(--space-5,20px) var(--space-3)}
+.fgrid article.ph ul{margin:0 var(--space-5,20px) var(--space-4)}
+.fgrid article.ph li:last-child{border-bottom:0}
+
+.ptrack li{background:var(--surface);border-left:1px solid var(--hairline);border-right:1px solid var(--hairline);border-bottom:1px solid var(--hairline);padding:var(--space-8) var(--space-6) var(--space-6)}
+.ptrack li::before{left:-1px}
+
+.tsteps li{background:var(--surface);padding:var(--space-4) var(--space-4) var(--space-5,20px);border-left:1px solid var(--hairline);border-right:1px solid var(--hairline);border-bottom:1px solid var(--hairline)}
