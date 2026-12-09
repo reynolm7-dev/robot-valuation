@@ -10,7 +10,7 @@ a { color: var(--ink) }
 .top .plate .crest { fill: var(--brass) }
 .top nav { display: flex; gap: 16px; align-items: center; font-size: 15px }
 main { padding-top: 32px; padding-bottom: 64px }
-h1 { font: 700 44px/1 var(--font-display); text-transform: uppercase; margin: 0 0 12px }
+h1 { font: 700 clamp(34px, 4vw, 48px)/1.05 "Grenze", Georgia, serif; margin: 0 0 12px }
 h2 { font: 600 22px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: .02em; margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--ink) }
 h3 { font: 600 18px/1.3 var(--font-sans); margin: 0 0 6px }
 p { margin: 0 0 12px; max-width: 70ch }
@@ -45,11 +45,6 @@ input[type=range] { accent-color: var(--ink) }
 .top .tools { display: flex; gap: 16px; align-items: center; font-size: 15px }
 .sitepick select { min-height: 40px; padding: 6px 10px; width: auto; max-width: 52vw }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
-.tabs { border-top: 1px solid var(--hairline) }
-.tabs .in { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-height: 0 }
-.tabs a { white-space: nowrap; text-decoration: none; padding: 12px 12px 10px; border-bottom: 3px solid transparent; font: 600 15px/1 var(--font-sans); color: var(--ink-muted) }
-.tabs a[aria-current] { color: var(--ink); border-bottom-color: var(--ink) }
-.tabs a:hover { color: var(--ink) }
 .demobar { max-width: none; margin: 0; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--rule-strong); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: center }
 .lead { font-size: 18px; max-width: 64ch; color: var(--ink-muted) }
 h2.plain { border: 0; margin-top: 0; padding: 0 }
@@ -188,9 +183,9 @@ tbody tr:has(.rowlink):hover { background: var(--surface-sunken) }
 .wideapp .top .in, .wideapp main { max-width: 1360px }
 .wideapp .fhead h1, .fpanel h2, .cellcard h3 { font-family: "Grenze", Georgia, serif; text-transform: none; letter-spacing: 0 }
 .wideapp .fhead h1 { font-size: clamp(34px, 4vw, 52px); line-height: 1.05; font-weight: 700; margin-bottom: 8px }
-.fgrid2 { display: grid; grid-template-columns: 290px minmax(0, 1fr) 300px; grid-template-areas: "cells centre side"; gap: 16px; align-items: start; margin-top: 20px }
+.fgrid2 { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 20px }
 .fcells { grid-area: cells; display: grid; gap: 12px }
-.fcentre { grid-area: centre; display: grid; gap: 16px; min-width: 0 }
+.fcentre { display: grid; gap: 16px; min-width: 0 }
 .fside { grid-area: side; display: grid; gap: 12px }
 .fpanel { background: var(--surface); border: 1px solid var(--hairline); padding: 16px 18px; min-width: 0 }
 .fpanel h2 { margin: 0 0 8px; padding: 0; border: 0; font-size: 22px; line-height: 26px; font-weight: 600 }
@@ -260,13 +255,13 @@ svg.timeline { display: block; width: 100%; height: auto }
 .timeline .tl-stop { fill: var(--flagged); stroke: var(--surface); stroke-width: 1 }
 .timeline a:hover .tl-stop, .timeline a:focus-visible .tl-stop { fill: var(--brass) }
 
-@media (max-width: 1200px) { .fgrid2 { grid-template-columns: 280px minmax(0, 1fr); grid-template-areas: "centre centre" "cells side" } }
+@media (max-width: 1100px) { .fgrid2 { grid-template-columns: 1fr } .vpanel { order: 2 } }
 @media (max-width: 760px) { .fgrid2 { grid-template-columns: 1fr; grid-template-areas: none } .fgrid2 > * { grid-area: auto } }
 .fpair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start }
 @media (max-width: 760px) { .fpair { grid-template-columns: 1fr } }
 @media (max-width: 760px) {
   .fcentre { display: contents }
-  .fp-floor { order: 1 } .fcells { order: 2 } .fp-week { order: 3 } .fpair { order: 4 } .fside { order: 5 }
+  .fp-floor { order: 1 } .vpanel { order: 2 } .fp-week { order: 3 } .fpair { order: 4 }
   .floor .fl-tag text { display: none }
   .fp-week { overflow-x: auto } .fp-week svg.timeline { min-width: 640px }
   .timeline .tl-name { font-size: 14.5px } .timeline .tl-day { font-size: 13px }
@@ -280,3 +275,97 @@ svg.timeline { display: block; width: 100%; height: auto }
 .f3dwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0 }
 .f3dnote { margin: 10px 0 0 }
 .rtab { min-height: calc(100vh - 44px) }   /* a short section still leaves the tabs where they were */
+
+/* ---- The shell (after Victoria 3's way of working): a ledger of the few figures that matter, what needs you as
+   chips, an icon rail for the sections, an outliner of every robot by status, and panels in a double rule. ---- */
+.shell { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start }
+.shell:has(> .rail:not([hidden])) { grid-template-columns: 88px minmax(0, 1fr) }
+.shell:has(> .rail:not([hidden])):has(> .outliner:not([hidden])) { grid-template-columns: 88px minmax(0, 1fr) 264px }
+.shell:has(> .rail:not([hidden])) main, .wideapp .shell main { max-width: none; margin: 0; padding: 24px 24px 64px; min-width: 0 }
+body:has(.rail:not([hidden])) .top .in { max-width: none }
+.rail { align-self: stretch; display: flex; flex-direction: column; background: var(--surface-sunken); border-right: 1px solid var(--hairline); padding: 8px 0 }
+.rail a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; color: var(--ink-muted); text-decoration: none; font: 600 12.5px/1.1 var(--font-sans); text-align: center; box-shadow: inset 3px 0 0 transparent }
+.rail .ic { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px; background: var(--ground) }
+.rail svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: square }
+.rail svg .knob { fill: var(--ground) }
+.rail a:hover { color: var(--ink) } .rail a:hover .ic { border-color: var(--ink) }
+.rail a[aria-current] { color: var(--brass); box-shadow: inset 3px 0 0 var(--brass) }
+.rail a[aria-current] .ic { border-color: var(--brass) } .rail a[aria-current] svg { stroke: var(--brass) }
+.rail a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
+
+.mark { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--steel); stroke-width: 1.5; vertical-align: -3px; display: inline-block }
+.mark.watch { stroke: var(--brass) } .mark.act { stroke: var(--flagged) } .mark.learning { stroke: var(--ink-muted) }
+.mark path + path, .mark rect + path { stroke-width: 2 }
+.lvl.ok { color: var(--steel) } .lvl.learning { color: var(--ink-muted) }
+
+.ledger { background: var(--surface-sunken); border-bottom: 1px solid var(--rule-strong) }
+.figs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--hairline) }
+.fig { position: relative; border-right: 1px solid var(--hairline) }
+.fig.plain { margin-left: auto; border-right: 0; border-left: 1px solid var(--hairline); padding: 10px 20px; display: grid; align-content: center }
+.figbtn { display: grid; gap: 2px; text-align: left; min-height: 60px; padding: 10px 20px; background: none; color: var(--ink); border: 0; cursor: help; font: inherit }
+.figbtn:hover, .fig.open .figbtn { background: var(--surface); color: var(--ink) }
+.fig .k { font: 600 13px/1.2 var(--font-sans); color: var(--ink-muted) }
+.fig .v { font: 500 21px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; display: flex; gap: 12px; flex-wrap: wrap }
+.fig .v .lvl { font: 600 16px/1.6 var(--font-display); letter-spacing: .06em; text-transform: uppercase }
+.tip { display: none; position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(340px, 88vw); background: var(--surface); padding: 14px 16px; font-size: 14px; line-height: 22px; border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px }
+.fig:hover .tip, .fig:focus-within .tip, .fig.open .tip { display: block }
+.tip p { margin: 6px 0 0 } .tiph { font: 600 15px/1.2 var(--font-display); letter-spacing: .06em; text-transform: uppercase }
+.tipkv { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--hairline); font: 13px/1.5 var(--font-mono) }
+.tipkv dd { margin: 0; text-align: right }
+.needs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px }
+.needs > .k { font: 600 13px/1 var(--font-sans); color: var(--ink-muted); margin-right: 4px }
+.achip { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px 6px 10px; background: var(--surface); color: var(--ink); text-decoration: none; font-size: 14px; border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px }
+.achip .w { font: 600 15px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--brass) }
+.achip.act .w { color: var(--flagged) }
+.achip:hover { border-color: var(--ink) }
+.achip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+
+.outliner { align-self: stretch; background: var(--surface-sunken); border-left: 1px solid var(--hairline); padding: 14px 0 }
+.outliner h2 { margin: 0; padding: 0 16px 10px; border: 0; font: 600 16px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase }
+.outliner section { border-top: 1px solid var(--hairline) }
+.outliner h3 { display: flex; justify-content: space-between; margin: 0; padding: 10px 16px 6px; font: 600 15px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase }
+.outliner .n { font: 500 13px/1 var(--font-mono); color: var(--ink-muted) }
+.outliner a { display: flex; gap: 10px; align-items: start; padding: 8px 16px; color: var(--ink); text-decoration: none; box-shadow: inset 3px 0 0 transparent }
+.outliner a > span { display: grid; gap: 2px; min-width: 0 }
+.outliner a .small { color: var(--ink-muted) }
+.outliner a:hover { background: var(--surface) }
+.outliner a[aria-current] { background: var(--brass-wash); box-shadow: inset 3px 0 0 var(--brass) }
+.outliner a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
+
+/* Panels in a double rule, like cast iron: outer rule-strong, inner hairline 4px in */
+.fpanel, .vpanel { border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px }
+.vpanel { background: var(--surface); min-width: 0 }
+.vphead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 12px; padding: 14px 18px; background: var(--surface-sunken); border-bottom: 1px solid var(--rule-strong) }
+.vphead h2 { margin: 0; padding: 0; border: 0; font: 700 26px/1.05 "Grenze", Georgia, serif; text-transform: none; letter-spacing: 0 }
+.vphead .spec { margin: 4px 0 0; font: 13px/1.4 var(--font-mono); color: var(--ink-muted) }
+.vphead .btn { min-height: 40px; padding: 0 12px; font-size: 14px; white-space: nowrap }
+.vptabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--hairline); padding: 0 10px }
+.vptabs a { padding: 12px 7px; font: 600 14px/1 var(--font-display); letter-spacing: .02em; text-transform: uppercase; color: var(--ink-muted); text-decoration: none }
+.vptabs a:hover { color: var(--ink); text-decoration: underline }
+.vpbody { padding: 16px 18px 6px }
+.vpstatus { font: 600 17px/1.3 var(--font-display); letter-spacing: .04em; text-transform: uppercase; display: flex; gap: 8px; align-items: center }
+.vpstatus .mark { width: 20px; height: 20px }
+.vpfind { border-top: 1px solid var(--hairline); padding-top: 12px; margin-top: 12px }
+.vpfind h3 { display: flex; gap: 8px; align-items: center; font: 600 17px/1.2 var(--font-sans) }
+.vpfind p { font-size: 15px; line-height: 23px }
+.why { background: var(--surface-sunken); border: 1px solid var(--hairline); padding: 10px 12px; margin: 4px 0 8px }
+.why .k { font: 600 13px/1 var(--font-sans); color: var(--ink-muted) }
+.why p { margin: 6px 0 0; font-size: 14px; line-height: 21px; color: var(--ink) }
+.fpnote { margin: 10px 0 0 }
+
+@media (max-width: 1100px) {
+  .shell:has(> .rail:not([hidden])):has(> .outliner:not([hidden])) { grid-template-columns: 88px minmax(0, 1fr) }
+  .outliner { grid-column: 2; border-left: 0; border-top: 1px solid var(--hairline) }
+}
+@media (max-width: 720px) {
+  .shell:has(> .rail:not([hidden])), .shell:has(> .rail:not([hidden])):has(> .outliner:not([hidden])) { grid-template-columns: minmax(0, 1fr) }
+  .rail { position: sticky; top: 0; z-index: 20; align-self: start; flex-direction: row; overflow-x: auto; min-height: 0; padding: 0; border-right: 0; border-bottom: 1px solid var(--hairline); scrollbar-width: none }
+  .rail a { flex: 1 0 64px; padding: 6px 2px; box-shadow: inset 0 -3px 0 transparent }
+  .rail a[aria-current] { box-shadow: inset 0 -3px 0 var(--brass) }
+  .rail .ic { width: 36px; height: 36px; outline: 0 }
+  .outliner { grid-column: 1 }
+  .shell:has(> .rail:not([hidden])) main { padding: 16px 16px 48px }
+  .figbtn, .fig.plain { padding: 8px 14px } .fig .v { font-size: 18px }
+  .fig.plain { margin-left: 0; border-left: 0 }
+  .tip { position: fixed; left: 8px; right: 8px; top: auto; width: auto }
+}

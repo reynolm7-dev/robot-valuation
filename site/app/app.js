@@ -27,7 +27,7 @@ const eur = v => v == null ? '' : `${v < 0 ? '−' : ''}€${Math.abs(Math.round
 const weeks = w => w < 1 ? 'under a week' : `about ${Math.round(w)} week${Math.round(w) === 1 ? '' : 's'}`;
 const worst = f => f?.some(x => x.level === 'act') ? 'act' : f?.some(x => x.level === 'watch') ? 'watch' : 'ok';
 
-const state = { sites: [], data: null, site: null, robots: [], analyses: new Map() };
+const state = { sites: [], data: null, site: null, robots: [], analyses: new Map(), shell: null };
 
 function say(text, bad = false) { const m = $('msg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('bad', bad); }
 const busy = async (btn, fn) => { if (btn) btn.disabled = true; try { await fn(); } catch (e) { say(e.message, true); } finally { if (btn) btn.disabled = false; } };
@@ -55,7 +55,7 @@ function useData(data) {
   state.robots = byRobot(data.hours, data.events);
   const order = data.settings.line || [];
   state.robots.sort((a, b) => ((order.indexOf(a.serial) + 1) || 99) - ((order.indexOf(b.serial) + 1) || 99) || a.serial.localeCompare(b.serial));
-  state.analyses.clear();
+  state.analyses.clear(); state.shell = null;
 }
 const nameOf = r => state.data.settings.robots?.[r.serial]?.name || [r.robot?.model, r.serial].filter(Boolean).join(' ');
 function analysis(r) {
@@ -63,76 +63,131 @@ function analysis(r) {
   return state.analyses.get(r.serial);
 }
 
-// ---- Robots: the factory floor -------------------------------------------------------------------------------------
-async function robotsPage() {
-  const d = state.data;
-  if (!state.robots.length) return page(`<h1>${esc(d.name)}</h1>
-<div class="empty"><p><b>No data from this site yet.</b> The first hourly summary arrives within an hour of the monitor starting on the factory PC.</p>
-<p><a class="btn" href="#/connect">Connect a robot</a> <a class="btn secondary" href="?demo=1#/robots">Open the demo factory</a></p></div>`, 'robots');
-  page(`<h1>${esc(d.name)}</h1><p class="muted">Working out this week for ${state.robots.length} robot${state.robots.length === 1 ? '' : 's'}…</p>`, 'robots');
-  await settle();
-  const s = d.settings, href = r => `#/robot/${encodeURIComponent(r.serial)}`;
-  const rows = state.robots.map(r => ({ r, a: analysis(r) }));
-  // The line: simulated from the last two weeks of real cycles and stops, when there are two or more robots.
+// ---- The shell: the few figures that matter in a ledger along the top, what needs you as chips under it, and an
+// outliner of every robot by status down the side. Every figure opens a tooltip that says how it was worked out.
+const MARK = { ok: '<rect x="2" y="2" width="16" height="16"/><path d="M6 10l3 3 5-6"/>',
+  watch: '<path d="M10 2l8.5 15.5h-17z"/><path d="M10 8v4.5M10 14.5v1.5"/>',
+  act: '<path d="M6.5 1.5h7l5 5v7l-5 5h-7l-5-5v-7z"/><path d="M6 10h8"/>',
+  learning: '<rect x="2" y="2" width="16" height="16" stroke-dasharray="3 3"/>' };
+const mark = l => `<svg class="mark ${l}" viewBox="0 0 20 20" aria-hidden="true">${MARK[l]}</svg>`;
+const lvlOf = a => a?.now ? worst(a.findings) : 'learning';
+const LEVEL_OF = { ...LEVEL, learning: 'Learning' };
+const noteOf = a => { if (!a?.now) return 'Learning its normal'; const f = a.findings.filter(x => x.level !== 'ok');
+  return f.length ? f.map(x => x.check.toLowerCase()).slice(0, 2).join(', ') : `${pc(a.production.total.producingShare)} of shift hours producing`; };
+// What each finding is measured against, for the "Why Halberd says so" box.
+const whyOf = f => f.check === 'Safety stops'
+  ? 'Stops this week against this robot\'s own normal. The same sign before each stop, like a current jump on one joint, raises it to Act now: it points to one cause that keeps happening.'
+  : 'Compared with this robot\'s first days, when Halberd learned its normal. Watch means it has drifted from that; Act now means it needs doing this week.';
+function shellData() {
+  if (state.shell) return state.shell;
+  const s = state.data.settings, rows = state.robots.map(r => ({ r, a: analysis(r) }));
   let sim = null, bn = null;
   if (state.robots.length > 1) {
     const stations = state.robots.map(r => stationProfile(nameOf(r), r.hours, { from: Date.now() / 1000 - 14 * 86400 }));
     sim = simulate(stations, { hours: s.hoursPerWeek || 40 });
     bn = bottleneck(stations, { eurPerPart: s.eurPerPart, partsPerWeek: sim.parts });
   }
-  const lvlOf = a => a?.now ? worst(a.findings) : 'learning';
-  const wearOf = a => a.trend.joints.filter(j => j.weeksLeft != null).sort((x, y) => x.weeksLeft - y.weeksLeft)[0];
-  const noteOf = a => { if (!a?.now) return 'Learning its normal'; const f = a.findings.filter(x => x.level !== 'ok');
-    return f.length ? `${LEVEL[worst(f)]}: ${f.map(x => x.check.toLowerCase()).slice(0, 2).join(', ')}` : `${pc(a.production.total.producingShare)} of shift hours producing`; };
-  const lineCells = rows.map(({ r, a }) => ({ name: nameOf(r), href: href(r), level: lvlOf(a), kind: machineOf(nameOf(r)), note: noteOf(a), bottleneck: bn?.station === nameOf(r) }));
+  return (state.shell = { rows, sim, bn });
+}
+const ORDER = ['act', 'watch', 'ok', 'learning'];
+function renderShell(sel = null) {
+  const L = $('ledger'), O = $('outliner');
+  if (!state.data || !state.robots.length) { L.hidden = O.hidden = true; return; }
+  const { rows, sim, bn } = shellData(), s = state.data.settings, hours = s.hoursPerWeek || 40;
+  const open = r => `#/robots/${encodeURIComponent(r.serial)}`;
+  const by = l => rows.filter(x => lvlOf(x.a) === l);
+  const fig = (id, k, v, tip) => `<div class="fig"><button type="button" class="figbtn" aria-describedby="${id}" aria-expanded="false"><span class="k">${k}</span><span class="v">${v}</span></button><div class="tip" role="tooltip" id="${id}">${tip}</div></div>`;
+  const kv = list => `<dl class="tipkv">${list.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  const stopsOf = x => x.a?.stops?.length || 0, stops = rows.reduce((n, x) => n + stopsOf(x), 0);
+  const latest = Math.max(0, ...rows.map(x => x.a?.latest).filter(Boolean).map(h => Date.parse(h.periodTo || h.periodFrom)));
+  const figs = [
+    sim && fig('tipParts', 'Parts this week, simulated', sim.parts.toLocaleString('en-IE'),
+      `<b class="tiph">How this was worked out</b><p>The line simulated over ${hours} shift hours from each robot's real cycle times and stops in the last two weeks.</p>
+${bn ? kv([['Held up by', esc(bn.station)], ['Bringing it level', `about ${Math.round(bn.extraPartsPerWeek)} more parts a week`]]) : ''}<p class="muted">Try a change on the Line page.</p>`),
+    fig('tipRobots', 'Robots', ORDER.filter(l => by(l).length).map(l => `<span class="lvl ${l}">${by(l).length} ${LEVEL_OF[l]}</span>`).join(' '),
+      `<b class="tiph">Each robot against its own normal</b>${kv(rows.map(x => [esc(nameOf(x.r)), `<span class="lvl ${lvlOf(x.a)}">${LEVEL_OF[lvlOf(x.a)]}</span>`]))}<p class="muted">The worst check decides a robot's status.</p>`),
+    fig('tipStops', 'Stops this week', String(stops),
+      `<b class="tiph">Protective, safeguard and emergency stops</b>${kv(rows.map(x => [esc(nameOf(x.r)), String(stopsOf(x))]))}<p class="muted">Open a robot to see what came before each one.</p>`),
+    latest ? `<div class="fig plain"><span class="k">Latest data</span><span class="v">${esc(when(latest))}</span></div>` : ''
+  ].filter(Boolean).join('');
+  const needs = ['act', 'watch'].flatMap(l => by(l).map(x => `<a class="achip ${l}" href="${open(x.r)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(nameOf(x.r))}, ${esc(noteOf(x.a))}</span></a>`));
+  L.innerHTML = `<div class="figs">${figs}</div><div class="needs"><span class="k">Needs you</span>${needs.join('') || '<span class="muted">Nothing this week.</span>'}</div>`;
+  L.hidden = false;
+  L.querySelectorAll('.figbtn').forEach(b => { b.onclick = () => { const on = b.getAttribute('aria-expanded') !== 'true';
+    L.querySelectorAll('.figbtn').forEach(x => { x.setAttribute('aria-expanded', 'false'); x.parentNode.classList.remove('open'); });
+    b.setAttribute('aria-expanded', String(on)); b.parentNode.classList.toggle('open', on); }; });
+  O.innerHTML = `<h2>Outliner</h2>${ORDER.filter(l => by(l).length).map(l => `<section><h3><span class="lvl ${l}">${LEVEL_OF[l]}</span><span class="n">${by(l).length}</span></h3>
+${by(l).map(x => `<a href="${open(x.r)}"${x.r.serial === sel ? ' aria-current="true"' : ''}>${mark(l)}<span><b>${esc(nameOf(x.r))}</b><span class="small">${esc(noteOf(x.a))}</span></span></a>`).join('')}</section>`).join('')}`;
+  O.hidden = false;
+}
+addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.ledger .fig.open').forEach(f => { f.classList.remove('open'); f.querySelector('.figbtn').setAttribute('aria-expanded', 'false'); }); });
+
+// The robot panel that opens beside the plan: status, this week's numbers, each finding with why, and the sections.
+function panelHtml(r, a) {
+  const lvl = lvlOf(a), base = `#/robot/${encodeURIComponent(r.serial)}`, name = esc(nameOf(r));
+  const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear'], ['energy', 'Energy and stops'], ['records', 'Records']];
+  const head = `<div class="vphead"><div><h2>${name}</h2><p class="spec">${esc([r.robot?.model, r.serial && `serial ${r.serial}`].filter(Boolean).join(', '))}</p></div>
+<a class="btn secondary" href="${base}">Open full record</a></div>
+<nav class="vptabs" aria-label="Sections of ${name}">${T.map(([k, l]) => `<a href="${base}/${k}">${l}</a>`).join('')}</nav>`;
+  if (!a?.now) return `${head}<div class="vpbody"><p class="vpstatus">${mark('learning')} Learning its normal</p><p>Findings start after 3 days of data.</p></div>`;
+  const flags = a.findings.filter(f => f.level !== 'ok').sort((x, y) => (x.level === 'act' ? 0 : 1) - (y.level === 'act' ? 0 : 1));
+  const w = a.trend.joints.filter(j => j.weeksLeft != null).sort((x, y) => x.weeksLeft - y.weeksLeft)[0];
+  const last = a.latest, quiet = last && Date.now() - Date.parse(last.periodTo || last.periodFrom) > 2 * 3600e3 && !state.data.demo;
+  const report = state.data.reports.filter(x => reportRobot(x) === r.serial).sort((x, y) => (x.week_ending < y.week_ending ? 1 : -1))[0];
+  return `${head}<div class="vpbody">
+<p class="vpstatus lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}${flags.length ? `: ${esc(flags.map(f => f.check.toLowerCase()).join(', '))}` : ''}</p>
+<p class="ccbig"><b>${pc(a.production.total.producingShare)}</b> of shift hours producing this week</p>
+<dl class="ccstats"><div><dt>Cycles</dt><dd>${a.now.cycles.length.toLocaleString('en-IE')}</dd></div><div><dt>Stops</dt><dd>${a.stops.length}</dd></div>
+<div><dt>Wear</dt><dd>${!a.trend.ready ? 'Learning' : w ? `${esc(w.name)}, ${weeks(w.weeksLeft)}` : 'Steady'}</dd></div></dl>
+${quiet ? '<p class="small"><b>No data for 2 hours: check the monitor PC is on.</b></p>' : ''}
+${flags.length ? flags.map(f => `<div class="vpfind"><h3 class="lvl ${f.level}">${mark(f.level)} ${esc(f.check)}</h3><p>${esc(f.detail)}</p>
+<div class="why"><span class="k">Why Halberd says so</span><p>${whyOf(f)}</p></div></div>`).join('')
+  : '<p>Nothing needs attention this week. Every check is within this robot\'s normal.</p>'}
+${report ? `<p><a href="#/report/${encodeURIComponent(report.id)}">Open the report for the week to ${esc(report.week_ending)}</a></p>` : ''}</div>`;
+}
+
+// ---- Robots: the factory floor -------------------------------------------------------------------------------------
+async function robotsPage(serial) {
+  const d = state.data;
+  if (!state.robots.length) { renderShell(); return page(`<h1>${esc(d.name)}</h1>
+<div class="empty"><p><b>No data from this site yet.</b> The first hourly summary arrives within an hour of the monitor starting on the factory PC.</p>
+<p><a class="btn" href="#/connect">Connect a robot</a> <a class="btn secondary" href="?demo=1#/robots">Open the demo factory</a></p></div>`, 'robots'); }
+  // Already on the plan: only the panel and the outliner change, so the drawing and the 3D view stay as they are.
+  const pick = rows => rows.find(x => x.r.serial === serial) || [...rows].sort((x, y) => ORDER.indexOf(lvlOf(x.a)) - ORDER.indexOf(lvlOf(y.a)))[0];
+  if (serial && $('vpanel') && state.shell) {
+    const x = pick(state.shell.rows); $('vpanel').innerHTML = panelHtml(x.r, x.a); $('vpanel').setAttribute('aria-label', nameOf(x.r));
+    renderShell(x.r.serial); return;
+  }
+  page(`<h1>${esc(d.name)}</h1><p class="muted">Working out this week for ${state.robots.length} robot${state.robots.length === 1 ? '' : 's'}…</p>`, 'robots');
+  await settle();
+  const s = d.settings, href = r => `#/robots/${encodeURIComponent(r.serial)}`;
+  const { rows, sim, bn } = shellData(), sel = pick(rows);
+  const lineCells = rows.map(({ r, a }) => ({ name: nameOf(r), href: href(r), level: lvlOf(a), kind: machineOf(nameOf(r)), note: a?.now ? (lvlOf(a) === 'ok' ? noteOf(a) : `${LEVEL[lvlOf(a)]}: ${noteOf(a)}`) : noteOf(a), bottleneck: bn?.station === nameOf(r) }));
   const drawn = lineCells.length <= 5 ? lineFigure(lineCells, { parts: sim?.parts, hours: s.hoursPerWeek || 40 }) : null;
   const floor = drawn ? drawn.html : floorSvg(lineCells, { motion: !matchMedia('(prefers-reduced-motion: reduce)').matches });
   const timeline = weekTimeline(rows.filter(x => x.a?.now).map(({ r, a }) => ({ name: nameOf(r), instances: a.production.instances,
     stops: a.stops.map(st => ({ ...st, href: st.id == null ? null : replayHref(st) })) })), state.site);
-
-  const cells = rows.map(({ r, a }) => {
-    const lvl = lvlOf(a), last = a?.latest;
-    const quiet = last && Date.now() - Date.parse(last.periodTo || last.periodFrom) > 2 * 3600e3 && !d.demo;
-    if (!a?.now) return `<a class="cellcard lv-learning" href="${href(r)}"><h3>${esc(nameOf(r))}</h3><p class="muted small">${esc([r.robot?.model, r.serial].filter(Boolean).join(', '))}</p>
-<p class="small">Learning its normal: findings start after 3 days of data.</p></a>`;
-    const flags = a.findings.filter(f => f.level !== 'ok'), w = wearOf(a);
-    return `<a class="cellcard lv-${lvl}" href="${href(r)}">
-<div class="cchead"><h3>${esc(nameOf(r))}</h3><span class="lvl ${lvl}">${LEVEL[lvl]}</span></div>
-<p class="muted small">${esc(r.robot?.model || '')}, serial ${esc(r.serial)}</p>
-<p class="ccbig"><b>${pc(a.production.total.producingShare)}</b> of shift hours producing this week</p>
-<dl class="ccstats"><div><dt>Cycles</dt><dd>${a.now.cycles.length.toLocaleString('en-IE')}</dd></div><div><dt>Stops</dt><dd>${a.stops.length}</dd></div>
-<div><dt>Wear</dt><dd>${!a.trend.ready ? 'Learning' : w ? `${esc(w.name)}, ${weeks(w.weeksLeft)}` : 'Steady'}</dd></div></dl>
-${flags.length ? `<ul class="ccflags">${flags.map(f => `<li><span class="dot ${f.level}"></span>${esc(f.check)}</li>`).join('')}</ul>` : '<p class="small muted">Nothing needs attention.</p>'}
-${quiet ? '<p class="small"><b>No data for 2 hours: check the monitor PC is on.</b></p>' : ''}</a>`;
-  }).join('');
-
-  const attention = rows.flatMap(({ r, a }) => (a?.findings || []).filter(f => f.level !== 'ok').map(f => ({ r, f })))
-    .sort((x, y) => (x.f.level === 'act' ? 0 : 1) - (y.f.level === 'act' ? 0 : 1));
   const stops = rows.flatMap(({ r, a }) => (a?.stops || []).map(st => ({ ...st, r }))).sort((x, y) => y.at - x.at);
   page(`<div class="fhead"><h1>${esc(d.name)}</h1>
-<p class="lead">This week against each robot's own normal. Pick a cell for its shifts, wear, energy and stops.</p></div>
+<p class="lead">This week against each robot's own normal. Select a cell on the plan, a chip above or a robot in the outliner to open it here.</p></div>
 <div class="fgrid2">
-<section class="fcells" aria-label="Cells">${cells}</section>
+<section class="vpanel" id="vpanel" aria-label="${esc(nameOf(sel.r))}">${panelHtml(sel.r, sel.a)}</section>
 <section class="fcentre" aria-labelledby="floorTitle">
   <div class="fpanel fp-floor"><div class="fpbar"><h2 id="floorTitle">The line</h2>
     ${d.demo ? `<div class="viewtog" role="group" aria-label="View"><button type="button" data-view="live">Live 3D</button><button type="button" data-view="plan">Plan</button></div>` : '<span class="muted small">Parts flow left to right. Select a cell to open it.</span>'}</div>
     <div id="floorPlan">${floor}</div>
     ${d.demo ? `<div id="floorLive" hidden><div class="f3dwrap"><iframe id="f3d" title="The demo factory as a live 3D simulation" data-src="factory.html?assemble=0&amp;ui=0"></iframe></div>
-    <p class="small muted f3dnote">A live simulation of this line from each robot's cycle time and stops this week. Drag to look around. <a href="factory.html" target="_blank" rel="noopener">Open the full simulation</a> to add a robot cell or change a cycle time and watch the bottleneck move.</p></div>` : ''}</div>
+    <p class="small muted f3dnote">A live simulation of this line from each robot's cycle time and stops this week. Drag to look around. <a href="factory.html" target="_blank" rel="noopener">Open the full simulation</a> to add a robot cell or change a cycle time and watch the bottleneck move.</p></div>` : ''}
+    ${bn ? `<p class="small fpnote"><b>${esc(bn.station)}</b> holds the line up. Bringing it level would make about ${Math.round(bn.extraPartsPerWeek)} more parts a week${bn.eurPerWeek != null ? `, about <b>${eur(bn.eurPerWeek)}</b>` : ''}. <a href="#/line">Try a change on the line</a></p>` : ''}</div>
   ${timeline ? `<div class="fpanel fp-week"><div class="fpbar"><h2>The week by shift</h2><span class="muted small">Darker is more time producing. Triangles are stops: select one to watch it in 3D.</span></div>${timeline}</div>` : ''}
   <div class="fpair">
   <div class="fpanel"><h2>Latest stops</h2>${stops.length ? `<ul class="attn">${stops.slice(0, 4).map(st => `<li><b>${esc(nameOf(st.r))}</b><span>${esc(st.kind)}, ${esc(when(st.at * 1000))}</span>${replayLink(st)}</li>`).join('')}</ul>` : '<p class="small muted">No stops this week.</p>'}</div>
   <div class="fpanel"><h2>Alerts emailed</h2>${d.alerts.length ? `<ul class="attn">${d.alerts.slice(0, 4).map(al => `<li><span>${esc(al.subject)}</span><span class="muted small">${esc(when(al.sent_at))}</span></li>`).join('')}</ul>` : '<p class="small muted">None yet. An email goes out when a check reaches Act now.</p>'}</div>
   </div>
-</section>
-<aside class="fside" aria-label="This week">
-  ${sim ? `<div class="fpanel"><h2>Output this week</h2><p class="fbig"><b>${sim.parts.toLocaleString('en-IE')}</b> parts in ${s.hoursPerWeek || 40} hours, simulated</p>
-  ${bn ? `<p class="small"><b>${esc(bn.station)}</b> holds the line up. Bringing it level would make about ${Math.round(bn.extraPartsPerWeek)} more parts a week${bn.eurPerWeek != null ? `, about <b>${eur(bn.eurPerWeek)}</b>` : ''}.</p>` : ''}
-  <p class="small"><a href="#/line">Try a change on the line</a></p></div>` : ''}
-  <div class="fpanel"><h2>Needs attention</h2>${attention.length ? `<ul class="attn">${attention.map(({ r, f }) => `<li class="${f.level}"><a href="${href(r)}"><span class="lvl ${f.level}">${LEVEL[f.level]}</span> <b>${esc(nameOf(r))}</b><span>${esc(f.check)}: ${esc(f.detail)}</span></a></li>`).join('')}</ul>` : '<p class="small muted">Nothing this week.</p>'}</div>
-</aside></div>`, 'robots', 'wide');
+</section></div>`, 'robots', 'wide');
   if (drawn) drawn.mount(document.getElementById('floorPlan'));
   if (d.demo) floorView();
+  renderShell(sel.r.serial);
 }
 // The demo factory's line: a live 3D simulation (Factory skill, site/app/factory.html) or the plan drawing.
 function floorView() {
@@ -545,7 +600,9 @@ async function route() {
   say('');
   const [, name = 'robots', arg, sub] = location.hash.split('/');
   if (!state.data && !['connect', 'account'].includes(name)) return startPage();
-  try { await (ROUTES[name] || robotsPage)(arg && decodeURIComponent(arg), sub); } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
+  try { await (ROUTES[name] || robotsPage)(arg && decodeURIComponent(arg), sub);
+    if (name !== 'robots' && ROUTES[name]) renderShell(name === 'robot' ? decodeURIComponent(arg || '') : null);
+  } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
 }
 
 function fillPicker(selected) {

@@ -22,17 +22,19 @@
     <a id="signInLink" href="./" hidden>Sign in</a>
   </div>
 </div>
-<nav class="tabs" id="tabs" aria-label="Your site" hidden><div class="in">
-  <a href="#/robots" data-tab="robots">Robots</a>
-  <a href="#/line" data-tab="line">Line</a>
-  <a href="#/parts" data-tab="parts">Parts and quality</a>
-  <a href="#/reports" data-tab="reports">Reports</a>
-  <a href="#/settings" data-tab="settings">Settings</a>
-  <a href="#/connect" data-tab="connect">Connect a robot</a>
-</div></nav>
+
 </header>
 <p class="demobar" id="demoBar" hidden><span><b>Demo factory.</b> Six weeks of simulated data from three robots, made fresh in your browser. Nothing here is a real factory.</span> <a id="leaveDemo" href="./">Leave the demo</a></p>
-
+<div class="ledger" id="ledger" hidden></div>
+<div class="shell" id="shell">
+<nav class="rail" id="tabs" aria-label="Your site" hidden>
+  <a href="#/robots" data-tab="robots"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21h10M7 21v-4h4v4M9 17l3-8 7-3M19 6v4"/><rect x="10.5" y="7.5" width="3" height="3"/></svg></span>Robots</a>
+  <a href="#/line" data-tab="line"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="9" width="5" height="6"/><rect x="9.5" y="9" width="5" height="6"/><rect x="17" y="9" width="5" height="6"/><path d="M7 12h2.5M14.5 12H17"/></svg></span>Line</a>
+  <a href="#/parts" data-tab="parts" aria-label="Parts and quality"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span>Parts</a>
+  <a href="#/reports" data-tab="reports"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l4 4v16H5z"/><path d="M15 2v4h4M8 11h8M8 15h8M8 19h5"/></svg></span>Reports</a>
+  <a href="#/settings" data-tab="settings"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><rect class="knob" x="6" y="4" width="3" height="4"/><rect class="knob" x="14" y="10" width="3" height="4"/><rect class="knob" x="9" y="16" width="3" height="4"/></svg></span>Settings</a>
+  <a href="#/connect" data-tab="connect" aria-label="Connect a robot"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/></svg></span>Connect</a>
+</nav>
 <main id="main">
   <div id="msg" class="msg" role="status" hidden></div>
 
@@ -78,6 +80,8 @@
 
   <section id="appView" hidden><div id="page"></div></section>
 </main>
+<aside class="outliner" id="outliner" aria-label="Outliner" hidden></aside>
+</div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
