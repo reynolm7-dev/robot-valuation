@@ -234,9 +234,9 @@ function linePage() {
 <h2>What if</h2>
 <p>Try a change before making it. The same simulation, run with and without it.</p>
 <form id="whatIf" class="row inputs">
-  <label>Change <select name="kind"><option value="parallel">Add a second robot at</option><option value="speed">Speed up</option><option value="hours">Run more hours a week</option><option value="remove">Take out</option></select></label>
-  <label>Station <select name="station">${stations.map(x => `<option>${esc(x.name)}</option>`).join('')}</select></label>
-  <label>By <input name="value" type="number" step="1" value="10"> <span class="muted small">% faster, or hours a week</span></label>
+  <label>Change <select name="kind" id="wiKind"><option value="parallel">Add a second robot at</option><option value="speed">Speed up</option><option value="hours">Run more hours a week</option><option value="remove">Take out</option></select></label>
+  <label id="wiStation">Station <select name="station">${stations.map(x => `<option>${esc(x.name)}</option>`).join('')}</select></label>
+  <label id="wiBy" hidden><span id="wiUnit">By, %</span> <input name="value" type="number" step="1" min="1" value="10"></label>
   <button>Try it</button>
 </form>
 <div id="whatIfOut"></div>
@@ -259,14 +259,19 @@ place, -400, 550, 80</textarea></label>
     const b = bottleneck(stations, { eurPerPart: o.eurPerPart, partsPerWeek: sim.parts });
     $('lineToday').innerHTML = `<h2>This week, simulated</h2>
 <p>The line makes about <b>${sim.parts.toLocaleString('en-IE')} parts</b> in ${o.hoursPerWeek} hours.${b ? ` <b>${esc(b.station)}</b> holds it up: it's producing ${pc(b.busyShare)} of the time while ${esc(b.next)} is at ${pc(b.nextBusyShare)}. Bringing it level would make about ${Math.round(b.extraPartsPerWeek)} more parts a week${b.eurPerWeek != null ? `, worth about <b>${eur(b.eurPerWeek)} a week</b>` : ''}.` : ''}</p>
-<div class="tablewrap"><table><tr><th>Station</th><th>Median cycle</th><th>Stops an hour</th><th>Time in the simulated week</th></tr>
-${stations.map((st, k) => { const x = sim.stations[k]; return `<tr><td>${esc(st.name)}${b?.station === st.name ? ' <span class="lvl act">Bottleneck</span>' : ''}</td><td class="num">${st.cycleSeconds?.toFixed(1) ?? 'n/a'} s</td><td class="num">${st.stopsPerHour.toFixed(2)}</td>
+<div class="tablewrap"><table><tr><th>Station</th><th>Median cycle</th><th>Stops a week</th><th>Time in the simulated week</th></tr>
+${stations.map((st, k) => { const x = sim.stations[k]; return `<tr><td>${esc(st.name)}${b?.station === st.name ? ' <span class="lvl act">Bottleneck</span>' : ''}</td><td class="num">${st.cycleSeconds?.toFixed(1) ?? 'n/a'} s</td><td class="num">${(st.stopsPerHour * o.hoursPerWeek).toFixed(1)}</td>
 <td><div class="bar" role="img" aria-label="Busy ${pc(x.busy)}, waiting for parts ${pc(x.starved)}, blocked ${pc(x.blocked)}"><span class="busy" style="width:${x.busy * 100}%"></span><span class="starved" style="width:${x.starved * 100}%"></span><span class="blocked" style="width:${x.blocked * 100}%"></span></div>
 <span class="small muted">Busy ${pc(x.busy)}, waiting for parts ${pc(x.starved)}, blocked by the next ${pc(x.blocked)}</span></td></tr>`; }).join('')}
 </table></div>`;
   };
   $('lHours').oninput = $('lEur').oninput = today;
   today();
+  // The form asks only for what the chosen change needs: a percentage to speed up, hours to add, a station to change.
+  const wiShape = () => { const k = $('wiKind').value;
+    $('wiBy').hidden = !['speed', 'hours'].includes(k); $('wiStation').hidden = k === 'hours';
+    $('wiUnit').textContent = k === 'hours' ? 'More hours a week' : 'Faster by, %'; };
+  $('wiKind').onchange = wiShape; wiShape();
   $('whatIf').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), v = +f.get('value') || 0, st = f.get('station');
     const change = { parallel: { station: st, parallel: 2 }, speed: { station: st, speed: 1 + v / 100 }, hours: { hoursPerWeek: opts().hoursPerWeek + v }, remove: { remove: st } }[f.get('kind')];
     const w = whatIf(stations, change, opts());

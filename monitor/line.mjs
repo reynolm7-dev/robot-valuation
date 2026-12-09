@@ -13,9 +13,15 @@ export function stationProfile(name, hours, { from = -Infinity, to = Infinity } 
   const powered = hs.reduce((t, s) => t + s.poweredMinutes, 0);
   const producing = hs.reduce((t, s) => t + (s.productiveShare ?? 0) * s.poweredMinutes, 0);
   const stops = hs.flatMap(s => s.stops).length + hs.flatMap(s => s.programStops).length;
+  // The simulation loses the robot's measured non-producing time as outages. Most of that time is breaks and waiting,
+  // not the few safety stops, so dividing it by the stop count made day-long outages, and whether one landed in the
+  // simulated week decided the answer. It is lost as outages of at most 10 minutes instead: the same availability,
+  // spread evenly. stopsPerHour stays the real count, for showing.
+  const lostS = Math.max(0, powered - producing) * 60, each = stops ? lostS / stops : Infinity;
+  const downSeconds = hs.length ? Math.max(30, Math.min(each, 600)) : 60;
   return { name, cycles, cycleSeconds: median(cycles), busyShare: powered ? producing / powered : null,
     stopsPerHour: producing ? stops / (producing / 60) : 0,
-    stopSeconds: hs.length ? Math.max(30, (powered - producing) * 60 / Math.max(1, stops)) : 60 };
+    stopSeconds: downSeconds, downPerHour: producing && lostS ? lostS / downSeconds / (producing / 60) : 0 };
 }
 
 // F6: in a line, the station that is producing most of the time while the others wait is the one holding it up.
@@ -50,7 +56,7 @@ export function simulate(stations, { hours = 40, buffer = 2, seed = 7 } = {}) {
     for (let i = st.length - 1; i >= 0; i--) {
       const s = st[i];
       if (t < s.downUntil) continue;
-      if (rand() < s.stopsPerHour * DT / 3600) { s.downUntil = t + s.stopSeconds * (0.5 + rand()); continue; }
+      if (rand() < (s.downPerHour ?? s.stopsPerHour) * DT / 3600) { s.downUntil = t + s.stopSeconds * (0.5 + rand()); continue; }
       for (const slot of s.slots) {
         if (slot.busyUntil > t) { s.busy += DT / s.parallel; continue; }
         if (slot.holding) {                     // finished a part: pass it on if there's room
