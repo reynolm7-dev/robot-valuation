@@ -175,8 +175,7 @@ async function robotPage(serial, sub) {
   const rep = repeatedLines(a.stops);
   // A site's reports name their robot in the title ("…, serial 20235300101"); one without a serial can only be placed
   // when the site has a single robot.
-  const reports = state.data.reports.filter(x => state.data.demo ? x.id.endsWith('|' + r.serial)
-    : x.title.includes(`serial ${r.serial}`) || (!/serial /.test(x.title) && state.robots.length === 1));
+  const reports = state.data.reports.filter(x => reportRobot(x) === r.serial);
   const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Records']];
   const tab = T.some(([k]) => k === sub) ? sub : 'health';
   const bc = a.base?.meanCurrent?.[j], nc = a.now?.meanCurrent?.[j];
@@ -347,8 +346,16 @@ ${q.reasons.length ? `<div class="tablewrap"><table><tr><th>Reject reason</th><t
 }
 
 // ---- Reports -------------------------------------------------------------------------------------------------------
-// A list page: search, one filter, newest first by default, pages of 10 (pagination always shows)
-const reportsView = { q: '', week: '', asc: false, page: 1 };
+// Which robot a report is for. A site's reports name their robot in the title ("…, serial 20235300101"); one
+// without a serial can only be placed when the site has a single robot.
+function reportRobot(x) {
+  if (state.data.demo) return x.id.split('|')[1];
+  const m = x.title.match(/serial ([A-Za-z0-9-]+)/);
+  return m ? m[1] : state.robots.length === 1 ? state.robots[0].serial : null;
+}
+
+// A list page: search, filters, newest first by default, pages of 10 (pagination always shows)
+const reportsView = { q: '', week: '', robot: '', asc: false, page: 1 };
 function reportsPage() {
   const all = state.data.reports, v = reportsView, PER = 10;
   const weeks = [...new Set(all.map(r => r.week_ending))].sort().reverse();
@@ -356,30 +363,37 @@ function reportsPage() {
 <p class="lead">One report a robot a week: findings against its normal, production by shift, wear, energy and stops. ${state.data.demo ? 'In the demo they are made in your browser from the simulated data.' : 'Share one with your integrator through a private link that expires.'}</p>
 <div class="listbar">
   <label class="search"><span>Search</span><input id="repQ" type="search" placeholder="Robot or report name" value="${esc(v.q)}" aria-keyshortcuts="/"></label>
+  ${state.robots.length > 1 ? `<label class="filter"><span>Robot</span><select id="repRobot"><option value="">All robots</option>${state.robots.map(r => `<option value="${esc(r.serial)}"${r.serial === v.robot ? ' selected' : ''}>${esc(nameOf(r))}</option>`).join('')}</select></label>` : ''}
   <label class="filter"><span>Week to</span><select id="repWeek"><option value="">All weeks</option>${weeks.map(w => `<option${w === v.week ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>
 </div>
 <div id="repChips" class="chips"></div>
 <div class="listframe"><div id="repTable"></div><nav class="pager" aria-label="Report pages"><button type="button" id="repPrev" class="secondary">Previous</button><span id="repPage" aria-live="polite"></span><button type="button" id="repNext" class="secondary">Next</button></nav></div>`, 'reports');
   const draw = () => {
     const q = v.q.trim().toLowerCase();
-    const rows = all.filter(r => (!v.week || r.week_ending === v.week) && (!q || r.title.toLowerCase().includes(q)))
+    const robotName = x => { const s = reportRobot(x), rb = s && state.robots.find(r => r.serial === s); return rb ? nameOf(rb) : 'Not known'; };
+    const rows = all.filter(r => (!v.week || r.week_ending === v.week) && (!v.robot || reportRobot(r) === v.robot)
+      && (!q || r.title.toLowerCase().includes(q) || robotName(r).toLowerCase().includes(q)))
       .sort((a, b) => (a.week_ending < b.week_ending ? -1 : a.week_ending > b.week_ending ? 1 : a.title.localeCompare(b.title)) * (v.asc ? 1 : -1));
     const pages = Math.max(1, Math.ceil(rows.length / PER)); v.page = Math.min(v.page, pages);
     const shown = rows.slice((v.page - 1) * PER, v.page * PER);
-    $('repChips').innerHTML = v.week ? `<button type="button" class="chip" id="repClear">Week to ${esc(v.week)} <span aria-hidden="true">×</span><span class="vh">Remove filter</span></button>` : '';
+    const rb = v.robot && state.robots.find(r => r.serial === v.robot);
+    $('repChips').innerHTML = (v.week ? `<button type="button" class="chip" id="repClear">Week to ${esc(v.week)} <span aria-hidden="true">×</span><span class="vh">Remove filter</span></button>` : '')
+      + (rb ? `<button type="button" class="chip" id="repClearRobot">${esc(nameOf(rb))} <span aria-hidden="true">×</span><span class="vh">Remove filter</span></button>` : '');
     if ($('repClear')) $('repClear').onclick = () => { v.week = ''; $('repWeek').value = ''; v.page = 1; draw(); };
+    if ($('repClearRobot')) $('repClearRobot').onclick = () => { v.robot = ''; $('repRobot').value = ''; v.page = 1; draw(); };
     const sortBtn = `<button type="button" class="sortBtn" id="repSort" aria-label="Week to, sorted ${v.asc ? 'oldest' : 'newest'} first. Change order">Week to <span aria-hidden="true">${v.asc ? '↑' : '↓'}</span></button>`;
-    $('repTable').innerHTML = `<div class="tablewrap"><table><thead><tr><th aria-sort="${v.asc ? 'ascending' : 'descending'}">${sortBtn}</th><th>Report</th></tr></thead><tbody>${
-      shown.length ? shown.map(r => `<tr><td class="num">${esc(r.week_ending)}</td><td><a class="rowlink" href="#/report/${encodeURIComponent(r.id)}">${esc(r.title)}</a></td></tr>`).join('')
+    $('repTable').innerHTML = `<div class="tablewrap"><table><thead><tr><th aria-sort="${v.asc ? 'ascending' : 'descending'}">${sortBtn}</th><th>Robot</th></tr></thead><tbody>${
+      shown.length ? shown.map(r => `<tr><td class="num">${esc(r.week_ending)}</td><td><a class="rowlink" href="#/report/${encodeURIComponent(r.id)}">${esc(robotName(r))}</a></td></tr>`).join('')
       : `<tr><td colspan="2" class="emptyrow">${all.length ? 'No reports match. <button type="button" class="linkBtn" id="repReset">Clear search and filter</button>'
         : 'The first weekly report arrives after the robot\'s first full week. Until then, each robot\'s page shows this week as it happens. <a href="#/robots">See this week</a>'}</td></tr>`}</tbody></table></div>`;
     $('repSort').onclick = () => { v.asc = !v.asc; draw(); $('repSort').focus(); };
-    if ($('repReset')) $('repReset').onclick = () => { v.q = ''; v.week = ''; v.page = 1; $('repQ').value = ''; $('repWeek').value = ''; draw(); };
+    if ($('repReset')) $('repReset').onclick = () => { v.q = ''; v.week = ''; v.robot = ''; v.page = 1; $('repQ').value = ''; $('repWeek').value = ''; if ($('repRobot')) $('repRobot').value = ''; draw(); };
     $('repPage').textContent = `Page ${v.page} of ${pages}, ${rows.length} report${rows.length === 1 ? '' : 's'}`;
     $('repPrev').disabled = v.page <= 1; $('repNext').disabled = v.page >= pages;
   };
   $('repQ').oninput = e => { v.q = e.target.value; v.page = 1; draw(); };
   $('repWeek').onchange = e => { v.week = e.target.value; v.page = 1; draw(); };
+  if ($('repRobot')) $('repRobot').onchange = e => { v.robot = e.target.value; v.page = 1; draw(); };
   $('repPrev').onclick = () => { v.page--; draw(); };
   $('repNext').onclick = () => { v.page++; draw(); };
   draw();
