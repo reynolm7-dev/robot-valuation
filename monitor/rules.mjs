@@ -172,7 +172,8 @@ export function fromWire(w) {
 
 const level = (value, [watch, act], lowerIsWorse = false) =>
   lowerIsWorse ? (value < act ? 'act' : value < watch ? 'watch' : 'ok') : (value >= act ? 'act' : value >= watch ? 'watch' : 'ok');
-const pct = x => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%`;
+// Rounded before the sign is chosen, so a rise of 0.3% reads 0%, not +0%.
+const pct = x => { const n = Math.round(x * 100); return `${n > 0 ? '+' : ''}${n === 0 ? 0 : n}%`; };
 
 // "4 protective stops" or "3 protective stops and 1 safeguard stop", from the stops' kinds.
 function stopCounts(stops) {

@@ -68,7 +68,8 @@ export function sparesForecast(trend, spares = [], { marginWeeks = 1 } = {}) {
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const pct = x => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%`;
+// Rounded before the sign is chosen, so a rise of 0.3% reads 0%, not +0%.
+const pct = x => { const n = Math.round(x * 100); return `${n > 0 ? '+' : ''}${n === 0 ? 0 : n}%`; };
 const weeks = w => w < 1 ? 'under a week' : `about ${Math.round(w)} week${Math.round(w) === 1 ? '' : 's'}`;
 
 export function renderWear(trend, spares) {

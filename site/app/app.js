@@ -302,7 +302,8 @@ function partsPage() {
   <label>Parts log <input name="parts" type="file" accept=".csv,text/csv"></label>
   <label>Inspection results <input name="quality" type="file" accept=".csv,text/csv"></label>
   <div class="row"><button>Trace the parts</button>${d.demo ? `<button type="button" id="useDemo" class="secondary">Use the demo files</button>
-  <a href="${blob(d.partsCsv)}" download="demo-parts.csv">Download the demo parts log</a><a href="${blob(d.qualityCsv)}" download="demo-inspection.csv">and inspection results</a>` : ''}</div>
+` : ''}</div>
+  ${d.demo ? `<p class="small">Download the demo files to see their columns: <a href="${blob(d.partsCsv)}" download="demo-parts.csv">parts log</a>, <a href="${blob(d.qualityCsv)}" download="demo-inspection.csv">inspection results</a>.</p>` : ''}
   <p class="muted small">The files are read in your browser. They aren't uploaded.</p>
 </form>
 <div id="partsOut"></div>`, 'parts');

@@ -150,7 +150,7 @@ const needleAt = turn => { const a = turn * Math.PI * 2; return k.lineOnTop([DIA
 export function comparator({ joint, base, now, limits }) {
   const rise = now / base - 1;
   const h = Math.max(6, Math.min(34, MASTER * now / base));   // the drawn block, held to what fits under the plunger
-  const pct = r => `${r >= 0 ? '+' : '−'}${Math.abs(Math.round(r * 100))}%`;
+  const pct = r => { const n = Math.round(r * 100); return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}%`; };
   const label = `A dial indicator on a stand, zeroed on a master block as tall as the ${joint.toLowerCase()} joint's baseline current, ${base.toFixed(2)} A. Beside it on the carriage, a second block as tall as this week's current, ${now.toFixed(2)} A. Under the second block the needle reads ${pct(rise)}.`;
   const svg = k.figureSvg({ width: W, height: H, label, body: [
     plate(joint), rails(), stand(),
