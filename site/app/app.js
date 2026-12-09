@@ -10,7 +10,8 @@ import { renderProduction } from './engine/shifts.js';
 import { renderWear } from './engine/wear.js';
 import { renderEnergy } from './engine/energy.js';
 import { repeatedCauses } from './engine/stops.js';
-import { JOINTS } from './engine/rules.js';
+import { JOINTS, LIMITS } from './engine/rules.js';
+import { comparator } from './figures.js';
 import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy, UR_MODELS } from './engine/line.js';
 import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
 import { serviceRecord, renderServiceRecord } from './engine/service-record.js';
@@ -30,12 +31,16 @@ const state = { sites: [], data: null, site: null, robots: [], analyses: new Map
 function say(text, bad = false) { const m = $('msg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('bad', bad); }
 const busy = async (btn, fn) => { if (btn) btn.disabled = true; try { await fn(); } catch (e) { say(e.message, true); } finally { if (btn) btn.disabled = false; } };
 const show = v => ['signInView', 'setPasswordView', 'appView'].forEach(x => { $(x).hidden = x !== v; });
-const page = (html, tab, cls = '') => {
+// keep: a selector whose element should stay where it is on screen (switching a robot's sections keeps the section
+// tabs under the pointer instead of jumping back to the top).
+const page = (html, tab, cls = '', keep = null) => {
+  const anchor = keep && document.querySelector(keep), y = anchor ? anchor.getBoundingClientRect().top : null;
   $('page').innerHTML = html;
   $('page').className = cls;
   document.body.classList.toggle('wideapp', cls === 'wide');
   document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === tab));
-  scrollTo(0, 0);
+  const after = y != null && document.querySelector(keep);
+  if (after) scrollBy(0, after.getBoundingClientRect().top - y); else scrollTo(0, 0);
 };
 const yieldPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
 // Pages that work something out first give way if the user has moved on in the meantime.
@@ -155,7 +160,9 @@ const replayLink = s => s.id == null ? '' : `<a href="${replayHref(s)}">Watch in
 async function robotPage(serial, sub) {
   const r = state.robots.find(x => x.serial === serial);
   if (!r) return page('<p>That robot isn\'t on this site. <a href="#/robots">All robots</a></p>', 'robots');
-  page(`<p><a href="#/robots">All robots</a></p><h1>${esc(nameOf(r))}</h1><p class="muted">Working it out…</p>`, 'robots');
+  // Moving between this robot's sections: no "working it out" page in between, so the page doesn't jump.
+  const same = !!document.querySelector(`.rtabs[data-serial="${CSS.escape(serial)}"]`);
+  if (!same) page(`<p><a href="#/robots">All robots</a></p><h1>${esc(nameOf(r))}</h1><p class="muted">Working it out…</p>`, 'robots');
   await settle();
   const a = analysis(r);
   const head = `<p><a href="#/robots">All robots</a></p><h1>${esc(nameOf(r))}</h1>
@@ -166,9 +173,11 @@ async function robotPage(serial, sub) {
   const reports = state.data.reports.filter(x => !state.data.demo || x.id.endsWith('|' + r.serial));
   const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Records']];
   const tab = T.some(([k]) => k === sub) ? sub : 'health';
+  const bc = a.base?.meanCurrent?.[j], nc = a.now?.meanCurrent?.[j];
+  const gauge = tab === 'health' && bc > 0 && nc > 0 ? comparator({ joint: JOINTS[j], base: bc, now: nc, limits: LIMITS.currentRise }) : null;
   const base = `#/robot/${encodeURIComponent(r.serial)}`;
   const body = {
-    health: () => `<h2>Findings this week</h2>
+    health: () => `${gauge ? `<h2>${esc(JOINTS[j])} joint against its normal</h2>${gauge.html}` : ''}<h2>Findings this week</h2>
 <div class="tablewrap"><table><tr><th>Check</th><th>Status</th><th>Detail</th></tr>
 ${a.findings.map(f => `<tr><td>${esc(f.check)}</td><td class="lvl ${f.level}">${LEVEL[f.level]}</td><td>${esc(f.detail)}</td></tr>`).join('')}</table></div>
 <h2>Trends</h2>
@@ -193,8 +202,9 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
   };
   page(`${head}
 <p class="verdict"><span class="lvl ${lvl}">${LEVEL[lvl]}.</span> ${lvl === 'ok' ? 'Nothing needs attention this week.' : 'Something changed against its normal. See Health.'}</p>
-<nav class="rtabs" aria-label="Robot sections">${T.map(([k, label]) => `<a href="${base}/${k}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
-<section class="rtab" aria-label="${T.find(([k]) => k === tab)[1]}">${body[tab]()}</section>`, 'robots');
+<nav class="rtabs" data-serial="${esc(r.serial)}" aria-label="Robot sections">${T.map(([k, label]) => `<a href="${base}/${k}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
+<section class="rtab" aria-label="${T.find(([k]) => k === tab)[1]}">${body[tab]()}</section>`, 'robots', '', same ? '.rtabs' : null);
+  if (gauge) gauge.mount(document.querySelector('.rtab'));
   if (tab !== 'records') return;
   $('openRecord').onclick = () => {
     const rec = serviceRecord(r.hours, r.events, state.data.repairs?.[r.serial] || []);
