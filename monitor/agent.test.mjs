@@ -95,7 +95,7 @@ test('raw data is capped: the oldest files go first', async () => {
   for (let k = 0; k < 4; k++) {
     all.slice(k * 250, (k + 1) * 250).forEach(s => a.ingest(s));
     a.closeChunk(all[(k + 1) * 250 - 1].timestamp * 1000 + 50);
-    await new Promise(r => setTimeout(r, 50));
+    await a.rawClosed;
   }
   const left = fs.readdirSync(path.join(dir, 'raw')).sort();
   assert.ok(left.length < 4 && left.length >= 1);

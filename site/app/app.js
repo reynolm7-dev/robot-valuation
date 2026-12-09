@@ -83,7 +83,7 @@ async function robotsPage() {
   const lvlOf = a => a?.now ? worst(a.findings) : 'learning';
   const wearOf = a => a.trend.joints.filter(j => j.weeksLeft != null).sort((x, y) => x.weeksLeft - y.weeksLeft)[0];
   const noteOf = a => { if (!a?.now) return 'Learning its normal'; const f = a.findings.filter(x => x.level !== 'ok');
-    return f.length ? `${LEVEL[worst(f)]}: ${f.map(x => x.check.toLowerCase()).slice(0, 2).join(', ')}` : `${pc(a.production.total.producingShare)} producing`; };
+    return f.length ? `${LEVEL[worst(f)]}: ${f.map(x => x.check.toLowerCase()).slice(0, 2).join(', ')}` : `${pc(a.production.total.producingShare)} of shift hours producing`; };
   const lineCells = rows.map(({ r, a }) => ({ name: nameOf(r), href: href(r), level: lvlOf(a), kind: machineOf(nameOf(r)), note: noteOf(a), bottleneck: bn?.station === nameOf(r) }));
   const drawn = lineCells.length <= 5 ? lineFigure(lineCells, { parts: sim?.parts, hours: s.hoursPerWeek || 40 }) : null;
   const floor = drawn ? drawn.html : floorSvg(lineCells, { motion: !matchMedia('(prefers-reduced-motion: reduce)').matches });
@@ -99,7 +99,7 @@ async function robotsPage() {
     return `<a class="cellcard lv-${lvl}" href="${href(r)}">
 <div class="cchead"><h3>${esc(nameOf(r))}</h3><span class="lvl ${lvl}">${LEVEL[lvl]}</span></div>
 <p class="muted small">${esc(r.robot?.model || '')}, serial ${esc(r.serial)}</p>
-<p class="ccbig"><b>${pc(a.production.total.producingShare)}</b> producing this week</p>
+<p class="ccbig"><b>${pc(a.production.total.producingShare)}</b> of shift hours producing this week</p>
 <dl class="ccstats"><div><dt>Cycles</dt><dd>${a.now.cycles.length.toLocaleString('en-IE')}</dd></div><div><dt>Stops</dt><dd>${a.stops.length}</dd></div>
 <div><dt>Wear</dt><dd>${!a.trend.ready ? 'Learning' : w ? `${esc(w.name)}, ${weeks(w.weeksLeft)}` : 'Steady'}</dd></div></dl>
 ${flags.length ? `<ul class="ccflags">${flags.map(f => `<li><span class="dot ${f.level}"></span>${esc(f.check)}</li>`).join('')}</ul>` : '<p class="small muted">Nothing needs attention.</p>'}

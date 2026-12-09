@@ -88,8 +88,9 @@ export class Agent {
     this.buffer = [];
     const startMs = this.chunkStart ?? endMs;
     this.chunkStart = this.last ? endMs : null;
-    if (this.raw) { this.raw.end(); this.raw = null; }
-    this.#capRaw();
+    // The cap is checked once the closed file is fully on disk, so its real size counts.
+    if (this.raw) { const out = this.rawOut; this.raw.end(); this.raw = null; this.rawClosed = new Promise(r => out.once('close', r)).then(() => this.#capRaw()); }
+    else this.#capRaw();
     const offlineMs = this.offlineMs + (this.offlineSince ? endMs - Math.max(this.offlineSince, startMs) : 0);
     this.offlineMs = 0;
     if (this.offlineSince) this.offlineSince = endMs;
@@ -134,7 +135,8 @@ export class Agent {
     if (!this.raw) {
       const file = path.join(this.rawDir, `${stamp(s.timestamp * 1000)}.jsonl.gz`);
       this.raw = zlib.createGzip();
-      this.raw.pipe(fs.createWriteStream(file));
+      this.rawOut = fs.createWriteStream(file);
+      this.raw.pipe(this.rawOut);
     }
     this.raw.write(JSON.stringify(s) + '\n');
   }
