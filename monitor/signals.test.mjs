@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { summarise, mergeSummaries, findings, toWire, fromWire, gripTimes } from './rules.mjs';
 import { energy, renderEnergy } from './energy.mjs';
-import { stopStory, renderStops, repeatedCauses } from './stops.mjs';
+import { stopStory, renderStops, repeatedCauses, stopsFinding } from './stops.mjs';
 
 const Q = [0, -1.57, 1.57, -1.57, -1.57, 0];
 const sample = (t, extra = {}) => ({ timestamp: t, robot_mode: 7, safety_mode: 1, runtime_state: 2, speed_scaling: 1, payload: 1,
@@ -61,6 +61,13 @@ test('stop stories name a current jump, and repeats are grouped', () => {
   assert.equal(Math.round(s.seconds), 15);
   const plain = stopStory({ at: 100, kind: 'Program stopped', samples: samples.map(x => ({ ...x, actual_current: [0.5, 3.5, 2.4, 0.4, 0.02, 0.03], actual_qd: [0, 0, 0, 0, 0, 0] })) });
   assert.match(plain.summary, /No signs of a fault/);
-  assert.deepEqual(repeatedCauses([s, s, s]), [{ kind: 'Protective stop', sign: 'current', n: 3 }, { kind: 'Protective stop', sign: 'moving', n: 3 }]);
+  assert.deepEqual(repeatedCauses([s, s, s]), [{ kind: 'Protective stop', sign: 'current', n: 3, joint: 'Elbow' }, { kind: 'Protective stop', sign: 'moving', n: 3 }]);
   assert.match(renderStops([s, s, s]), /Repeated:<\/b> 3 protective stops/);
+  // A current jump on the same joint before three stops raises the weekly finding to Act now, whatever the hourly rate.
+  const quiet = { check: 'Safety stops', level: 'ok', detail: '3 protective stops' };
+  const raised = stopsFinding(quiet, [s, s, s]);
+  assert.equal(raised.level, 'act');
+  assert.match(raised.detail, /^3 protective stops, with a current jump on the elbow before each one\. Likely a collision/);
+  assert.equal(stopsFinding(quiet, [s, s]), quiet);
+  assert.equal(stopsFinding(quiet, [plain, plain, plain]), quiet);
 });

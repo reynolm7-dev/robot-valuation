@@ -7,7 +7,7 @@ import { fromWire, mergeSummaries, findings, JOINTS } from './rules.mjs';
 import { renderReport, chart, risingJoint } from './render.mjs';
 import { productionByShift, renderProduction } from './shifts.mjs';
 import { wearTrend, sparesForecast, renderWear } from './wear.mjs';
-import { stopStory, renderStops } from './stops.mjs';
+import { stopStory, renderStops, stopsFinding } from './stops.mjs';
 import { energy, renderEnergy } from './energy.mjs';
 import { features, riskScore } from './risk.mjs';
 
@@ -48,7 +48,7 @@ export function analyseRobot({ hours, events = [], site }, { baselineDays = 3, w
     cycle: daily.map(([d, c]) => ({ x: d, y: median(c.map(x => x.seconds)) })),
     current: daily.map(([d, c]) => ({ x: d, y: median(c.map(x => x.meanCurrent[j]).filter(v => v != null)) })).filter(p => p.y != null),
   };
-  return { robot, first, baseEnd, start, end, base, now, latest, findings: findings(base, now), trend, spares, production, power,
+  return { robot, first, baseEnd, start, end, base, now, latest, findings: findings(base, now).map(f => f.check === 'Safety stops' ? stopsFinding(f, stops) : f), trend, spares, production, power,
     stops, risk, charts, offline, learning: end - first < (baselineDays + 1) * DAY };
 }
 

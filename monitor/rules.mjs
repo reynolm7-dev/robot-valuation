@@ -174,6 +174,13 @@ const level = (value, [watch, act], lowerIsWorse = false) =>
   lowerIsWorse ? (value < act ? 'act' : value < watch ? 'watch' : 'ok') : (value >= act ? 'act' : value >= watch ? 'watch' : 'ok');
 const pct = x => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%`;
 
+// "4 protective stops" or "3 protective stops and 1 safeguard stop", from the stops' kinds.
+function stopCounts(stops) {
+  const n = new Map(); for (const s of stops) n.set(s.kind, (n.get(s.kind) ?? 0) + 1);
+  const parts = [...n].map(([k, c]) => `${c} ${k.toLowerCase()}${c === 1 ? '' : 's'}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+}
+
 // Compares a period against a baseline period from the same robot and program.
 export function findings(baseline, now) {
   const out = [];
@@ -197,7 +204,7 @@ export function findings(baseline, now) {
     detail: `Hottest: ${JOINTS[hj]} at ${hottest.toFixed(1)} °C` });
   const perHour = now.poweredMinutes > 0 ? now.stops.length / (now.poweredMinutes / 60) : 0;
   out.push({ check: 'Safety stops', level: now.stops.length ? level(perHour, LIMITS.stopsPerHour) : 'ok',
-    detail: now.stops.length ? `${now.stops.length} (${now.stops.map(s => s.kind).join(', ')})` : 'None' });
+    detail: now.stops.length ? stopCounts(now.stops) : 'None' });
   // The baseline is either a summary (grips and vacuum as lists) or the agent's reduced baseline (single values).
   const baseGrip = baseline?.gripSeconds ?? (baseline?.grips?.length ? median(baseline.grips) : null);
   const baseVac = typeof baseline?.vacuum === 'number' ? baseline.vacuum : baseline?.vacuum?.length ? median(baseline.vacuum) : null;

@@ -20,7 +20,7 @@ export function stopStory(e) {
       const peak = Math.max(...last2.map(x => Math.abs(x.actual_current[j])));
       if (normal >= 0.2 && peak / normal >= 1.5 && (!worst || peak / normal > worst.ratio)) worst = { name, peak, ratio: peak / normal };
     });
-    if (worst) signs.push({ kind: 'current', text: `${worst.name} joint current jumped to ${worst.peak.toFixed(1)} A, ${worst.ratio.toFixed(1)} times normal: likely a collision, a jam or a part heavier than usual` });
+    if (worst) signs.push({ kind: 'current', joint: worst.name, text: `${worst.name} joint current jumped to ${worst.peak.toFixed(1)} A, ${worst.ratio.toFixed(1)} times normal: likely a collision, a jam or a part heavier than usual` });
   }
   const minSpeed = Math.min(...last2.map(x => x.speed_scaling ?? 1));
   if (minSpeed < 0.5) signs.push({ kind: 'speed', text: `speed was down to ${Math.round(minSpeed * 100)}% (someone near the cell, or the speed slider)` });
@@ -32,14 +32,29 @@ export function stopStory(e) {
   return { at: e.at, kind: e.kind, seconds, signs, summary };
 }
 
-// Groups the week's stops by cause, so repeats stand out.
+// Groups the week's stops by cause, so repeats stand out. A current jump counts per joint: four jumps on the elbow are
+// one cause, a jump on the elbow and one on the wrist are two.
 export function repeatedCauses(stories) {
   const counts = new Map();
   for (const s of stories) for (const x of s.signs.length ? s.signs : [{ kind: 'none' }]) {
-    const key = `${s.kind}|${x.kind}`;
+    const key = `${s.kind}|${x.kind}|${x.joint ?? ''}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  return [...counts.entries()].filter(([, n]) => n >= 3).map(([k, n]) => { const [kind, sign] = k.split('|'); return { kind, sign, n }; });
+  return [...counts.entries()].filter(([, n]) => n >= 3).map(([k, n]) => { const [kind, sign, joint] = k.split('|'); return { kind, sign, n, ...(joint ? { joint } : {}) }; });
+}
+
+// The weekly Safety stops finding, raised when the stop windows show one cause repeating. The hourly rule only sees a
+// count, and four stops in a week is a low rate an hour; the same current jump before three of them is not chance.
+// A repeated current jump is Act now (a collision or a jam keeps happening); any other repeated cause is Watch.
+export function stopsFinding(finding, stories) {
+  const rep = repeatedCauses(stories).filter(r => r.sign !== 'none' && r.sign !== 'moving');
+  if (!rep.length || !finding) return finding;
+  const top = rep.find(r => r.sign === 'current') ?? rep[0];
+  const level = top.sign === 'current' ? 'act' : finding.level === 'act' ? 'act' : 'watch';
+  const which = top.n === stories.length ? 'each one' : `${top.n} of them`;
+  const cause = top.sign === 'current' ? `a current jump on the ${top.joint.toLowerCase()} before ${which}` : `${SIGN[top.sign]} before ${which}`;
+  const advice = top.sign === 'current' ? 'Likely a collision or a jam that keeps happening: find the cause once.' : 'Find the cause once.';
+  return { ...finding, level, detail: `${finding.detail}, with ${cause}. ${advice}` };
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
