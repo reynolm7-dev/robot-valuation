@@ -173,7 +173,10 @@ async function robotPage(serial, sub) {
   if (!a?.now) return page(`${head}<p>Still learning this robot's normal. Findings, shifts, wear and energy appear once it has 3 days of data.</p>`, 'robots');
   const lvl = worst(a.findings), site = state.site, j = a.charts.joint;
   const rep = repeatedCauses(a.stops);
-  const reports = state.data.reports.filter(x => !state.data.demo || x.id.endsWith('|' + r.serial));
+  // A site's reports name their robot in the title ("…, serial 20235300101"); one without a serial can only be placed
+  // when the site has a single robot.
+  const reports = state.data.reports.filter(x => state.data.demo ? x.id.endsWith('|' + r.serial)
+    : x.title.includes(`serial ${r.serial}`) || (!/serial /.test(x.title) && state.robots.length === 1));
   const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Records']];
   const tab = T.some(([k]) => k === sub) ? sub : 'health';
   const bc = a.base?.meanCurrent?.[j], nc = a.now?.meanCurrent?.[j];

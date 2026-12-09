@@ -98,7 +98,7 @@ weaker.
 
 | Command | What it makes |
 |---|---|
-| `node monitor/publish.mjs --site cell-3 --file <report.html> --week-ending 2027-01-21` | Puts a weekly report in the factory's online view (`site/app/`). Needs the secret key, as `pull.mjs` does |
+| `node monitor/publish.mjs --site cell-3 --file <report.html> --week-ending 2027-01-21` | Puts a weekly report in the factory's online view (`site/app/`), titled with the robot's serial so each robot keeps its own week. Needs the secret key, as `pull.mjs` does |
 | `node monitor/parts.mjs monitor/runs/cell-3 --parts parts.csv --quality quality.csv` | Part traceability and the quality link (F7, F8) from the factory's CSV exports. `--part ID` prints one part |
 | `node monitor/line.mjs line.json` | Bottleneck, what-if changes and a planned cell tried on the line (F6, F14, F15). The file format is at the end of `line.mjs` |
 | `node monitor/service-record.mjs monitor/runs/cell-3` | A robot's service record (F17), with repairs from `repairs.json` |
