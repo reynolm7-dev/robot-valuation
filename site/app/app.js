@@ -107,7 +107,11 @@ ${quiet ? '<p class="small"><b>No data for 2 hours: check the monitor PC is on.<
 <div class="fgrid2">
 <section class="fcells" aria-label="Cells">${cells}</section>
 <section class="fcentre" aria-labelledby="floorTitle">
-  <div class="fpanel fp-floor"><div class="fpbar"><h2 id="floorTitle">The line</h2><span class="muted small">Parts flow left to right. Select a cell to open it.</span></div>${floor}</div>
+  <div class="fpanel fp-floor"><div class="fpbar"><h2 id="floorTitle">The line</h2>
+    ${d.demo ? `<div class="viewtog" role="group" aria-label="View"><button type="button" data-view="live">Live 3D</button><button type="button" data-view="plan">Plan</button></div>` : '<span class="muted small">Parts flow left to right. Select a cell to open it.</span>'}</div>
+    <div id="floorPlan">${floor}</div>
+    ${d.demo ? `<div id="floorLive" hidden><div class="f3dwrap"><iframe id="f3d" title="The demo factory as a live 3D simulation" data-src="factory.html?assemble=0&amp;ui=0"></iframe></div>
+    <p class="small muted f3dnote">A live simulation of this line from each robot's cycle time and stops this week. Drag to look around. <a href="factory.html" target="_blank" rel="noopener">Open the full simulation</a> to add a robot cell or change a cycle time and watch the bottleneck move.</p></div>` : ''}</div>
   ${timeline ? `<div class="fpanel fp-week"><div class="fpbar"><h2>The week by shift</h2><span class="muted small">Darker is more time producing. Triangles are stops: select one to watch it in 3D.</span></div>${timeline}</div>` : ''}
   <div class="fpair">
   <div class="fpanel"><h2>Latest stops</h2>${stops.length ? `<ul class="attn">${stops.slice(0, 4).map(st => `<li><b>${esc(nameOf(st.r))}</b><span>${esc(st.kind)}, ${esc(when(st.at * 1000))}</span>${replayLink(st)}</li>`).join('')}</ul>` : '<p class="small muted">No stops this week.</p>'}</div>
@@ -120,6 +124,29 @@ ${quiet ? '<p class="small"><b>No data for 2 hours: check the monitor PC is on.<
   <p class="small"><a href="#/line">Try a change on the line</a></p></div>` : ''}
   <div class="fpanel"><h2>Needs attention</h2>${attention.length ? `<ul class="attn">${attention.map(({ r, f }) => `<li class="${f.level}"><a href="${href(r)}"><span class="lvl ${f.level}">${LEVEL[f.level]}</span> <b>${esc(nameOf(r))}</b><span>${esc(f.check)}: ${esc(f.detail)}</span></a></li>`).join('')}</ul>` : '<p class="small muted">Nothing this week.</p>'}</div>
 </aside></div>`, 'robots', 'wide');
+  if (d.demo) floorView();
+}
+// The demo factory's line: a live 3D simulation (Factory skill, site/app/factory.html) or the plan drawing.
+function floorView() {
+  let v = null; try { v = localStorage.getItem('halberd-floorview'); } catch (e) {}
+  if (v !== 'live' && v !== 'plan') v = matchMedia('(min-width: 900px) and (prefers-reduced-motion: no-preference)').matches ? 'live' : 'plan';
+  const set = view => {
+    $('floorLive').hidden = view !== 'live'; $('floorPlan').hidden = view === 'live';
+    document.querySelectorAll('.viewtog button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+    if (view === 'live' && !$('f3d').src) { $('f3d').onload = frameLine; $('f3d').src = $('f3d').dataset.src; }
+  };
+  document.querySelectorAll('.viewtog button').forEach(b => { b.onclick = () => { set(b.dataset.view); try { localStorage.setItem('halberd-floorview', b.dataset.view); } catch (e) {} }; });
+  set(v);
+}
+// Frame the three cells closer than the simulation's whole-hall opening view. Same origin, so we can reach its window.
+function frameLine() {
+  let tries = 0;
+  const go = () => {
+    const f = $('f3d') && $('f3d').contentWindow && $('f3d').contentWindow.factory;
+    if (!f || !f.stationCenter) { if (++tries < 40) setTimeout(go, 250); return; }
+    try { const t = f.stationCenter('mill'); t.z += 1; t.y = 1; f.camTo({ az: -0.2, el: 0.62, dist: 40, target: t }, 0.01); } catch (e) {}
+  };
+  go();
 }
 const replayHref = s => `replay.html?${state.data.demo ? `demo=1&event=${encodeURIComponent(s.id)}` : `stop=${encodeURIComponent(s.id)}`}`;
 const replayLink = s => s.id == null ? '' : `<a href="${replayHref(s)}">Watch in 3D</a>`;

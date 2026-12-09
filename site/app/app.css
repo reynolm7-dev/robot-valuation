@@ -271,3 +271,11 @@ svg.timeline { display: block; width: 100%; height: auto }
   .fp-week { overflow-x: auto } .fp-week svg.timeline { min-width: 640px }
   .timeline .tl-name { font-size: 14.5px } .timeline .tl-day { font-size: 13px }
 }
+.viewtog { display: inline-flex; border: 1px solid var(--rule-strong) }
+.viewtog button { min-height: 36px; min-width: 0; padding: 0 14px; background: transparent; color: var(--ink-muted); border: 0; font: 600 14px/1 var(--font-sans); text-transform: none; letter-spacing: 0; cursor: pointer }
+.viewtog button + button { border-left: 1px solid var(--rule-strong) }
+.viewtog button[aria-pressed="true"] { background: var(--ink); color: var(--ground) }
+.viewtog button:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px }
+.f3dwrap { position: relative; aspect-ratio: 16 / 10; background: #ece6da; border: 1px solid var(--hairline) }
+.f3dwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0 }
+.f3dnote { margin: 10px 0 0 }
