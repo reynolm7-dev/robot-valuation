@@ -907,36 +907,26 @@ table.gtable td{vertical-align:top}
 .st.next::before{background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}
 .st.later{color:var(--ink-muted)}.st.later::before{border-color:var(--ink-muted)}
 
-/* Landing board: the demo factory at a glance. Colour carries the robot's status; the word says it too. */
-.board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--hairline);border:1px solid var(--hairline)}
-.board > *{background:var(--surface);padding:var(--space-6);min-width:0}
-.rcard{grid-column:span 2;display:flex;flex-direction:column;gap:var(--space-4);border-top:4px solid var(--steel);--tone:var(--steel)}
-.rcard.watch{--tone:var(--brass)}.rcard.flag{--tone:var(--flagged)}
-.rcard{border-top-color:var(--tone)}
-.rcard header{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-3)}
-.rcard h3{margin:0;font:600 15px/20px var(--font-sans);color:var(--ink-muted)}
-.lvl{font:600 14px/18px var(--font-display);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--tone);white-space:nowrap}
-.rcard .big{margin:0;font-size:15px;color:var(--ink-muted)}
-.rcard .big b{display:block;font:700 clamp(56px,6vw,84px)/.9 var(--font-display);color:var(--ink);letter-spacing:-.01em}
-.spark{display:block;width:100%;height:64px;overflow:visible}
-.spark .band{fill:var(--ink);opacity:.08}
-.spark .line,.spark .proj,.spark .limit{fill:none;stroke-width:2;vector-effect:non-scaling-stroke}
-.spark .line{stroke:var(--tone)}
-.spark .proj{stroke:var(--tone);stroke-dasharray:4 4}
-.spark .limit{stroke:var(--rule-strong);stroke-dasharray:2 4}
-.spark .dot{fill:var(--tone)}
-.spark.bars rect{fill:var(--rule-strong)}.spark.bars rect.on{fill:var(--tone)}
-.rcard .cap{margin:auto 0 0;font-size:14px;line-height:20px;color:var(--ink-muted)}
-.rwide{grid-column:span 3}
-.rwide h3{margin:0 0 var(--space-4);font:600 22px/24px var(--font-display);text-transform:uppercase;letter-spacing:.01em}
-.hbars{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}
-.hbars li{display:grid;grid-template-columns:56px minmax(0,1fr) 52px;align-items:center;gap:var(--space-3);font-size:14px;color:var(--ink-muted)}
-.hbars i{display:block;height:14px;background:linear-gradient(90deg,var(--steel) var(--v),var(--surface-sunken) var(--v))}
-.hbars b{font:500 14px/1 var(--font-mono);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
-.hbars li.slow{color:var(--ink)}.hbars li.slow i{background:linear-gradient(90deg,var(--brass) var(--v),var(--surface-sunken) var(--v))}
-.boardNote{margin:var(--space-4) 0 0;font-size:14px;line-height:20px;color:var(--ink-muted)}
-.boardNote a{color:var(--ink)}
-@media (max-width:900px){.board{grid-template-columns:1fr}.rcard,.rwide{grid-column:auto}}
+/* Landing board: the demo factory as a short case. Stat rows (number, what it means, status), then before / each week / now. */
+.caseTag{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin:0 0 var(--space-6);font-size:16px;line-height:24px;color:var(--ink-muted)}
+.caseTag b{color:var(--ink);font-weight:600}
+.stats{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule-strong)}
+.stats li{--tone:var(--steel);display:grid;grid-template-columns:clamp(150px,20vw,260px) minmax(0,1fr) auto;gap:var(--space-6);align-items:center;padding:var(--space-6) 0;border-bottom:1px solid var(--hairline)}
+.stats li.watch{--tone:var(--brass)}.stats li.flag{--tone:var(--flagged)}
+.stats .num{font:700 clamp(52px,6vw,88px)/.9 var(--font-sans);color:var(--ink);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stats .num small{font:600 20px/1 var(--font-sans);letter-spacing:0;color:var(--ink-muted)}
+.stats h3{margin:0 0 6px;font:600 20px/26px var(--font-sans);color:var(--ink)}
+.stats p{margin:0;max-width:52ch;font-size:16px;line-height:24px;color:var(--ink-muted)}
+.stats .st{justify-self:end;color:var(--tone);font-weight:600}
+.stats .st::before{border-color:var(--tone);background:var(--tone)}
+.bna{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-6);margin-top:var(--space-8)}
+.bna > div{border-top:2px solid var(--rule-strong);padding-top:var(--space-4)}
+.bna > .now{border-top:4px solid var(--brass)}
+.bna h3{margin:0 0 6px;font:600 22px/26px var(--font-display)}
+.bna p{margin:0;font-size:16px;line-height:24px;color:var(--ink-muted)}
+.boardNote{display:flex;flex-wrap:wrap;gap:var(--space-4) var(--space-6);align-items:center;margin:var(--space-8) 0 0;font-size:15px}
+.boardNote a:not(.btn){color:var(--ink)}
+@media (max-width:800px){.stats li{grid-template-columns:1fr;gap:var(--space-2)}.stats .st{justify-self:start;order:-1}.bna{grid-template-columns:1fr}}
 
 /* What it watches: four groups, a glyph each, short items */
 .fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-8)}
@@ -1030,7 +1020,6 @@ ul.next li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var
 .readout dt{font:600 30px/32px var(--font-display);letter-spacing:.01em;font-variant-numeric:tabular-nums}
 .st{font:600 14px/16px var(--font-sans);letter-spacing:0}
 .flow li.link span{font:500 13px/16px var(--font-sans)}
-.hbars b{font:600 15px/1 var(--font-sans)}
 .ptrack li::before,.ptrack li.on::before{content:none}
 .ptrack li{border-top-style:solid;border-top-width:2px}
 .ptrack li.on{border-top-width:4px}
@@ -1041,7 +1030,7 @@ ul.next li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var
 
 /* Halberd type on the home page: Grenze (sister family to the logo's Grenze Gotisch) for headings and buttons, sentence case; Barlow for text and data */
 body[data-page="home"]{--font-display:"Grenze",Georgia,"Times New Roman",serif}
-body[data-page="home"] :is(h1,h2,h3,.btn,.nav a,.sectionHead .more,.readout dt,.flow li b,.tsteps b,.ptrack h3,.fgrid h3,.rwide h3,.themeBtn){text-transform:none;letter-spacing:0}
+body[data-page="home"] :is(h1,h2,h3,.btn,.nav a,.sectionHead .more,.readout dt,.flow li b,.tsteps b,.ptrack h3,.fgrid h3,.themeBtn){text-transform:none;letter-spacing:0}
 body[data-page="home"] .lhero h1{font:700 clamp(46px,7.4vw,104px)/1 var(--font-display);max-width:9.6em;letter-spacing:-.01em}
 body[data-page="home"] .lsec .sectionHead h2{font:600 clamp(34px,4.4vw,58px)/1.06 var(--font-display);max-width:20ch}
 body[data-page="home"] .lsec .sectionHead h2::before{content:"";display:block;width:200px;height:12px;margin-bottom:var(--space-4);background:var(--brass);
@@ -1057,7 +1046,6 @@ body[data-page="home"] .fgrid h3{font:600 26px/30px var(--font-display)}
 body[data-page="home"] .ptrack h3{font:600 34px/38px var(--font-display)}
 body[data-page="home"] .flow li b{font:600 26px/30px var(--font-display)}
 body[data-page="home"] .tsteps b{font:600 28px/32px var(--font-display)}
-body[data-page="home"] .rwide h3{font:600 22px/26px var(--font-display)}
 body[data-page="home"] .lvl{font:600 14px/18px var(--font-sans);letter-spacing:0;text-transform:none}
-body[data-page="home"] .rcard .big b{font-family:"Barlow Condensed","Barlow Condensed Fallback",sans-serif;font-variant-numeric:tabular-nums}
+body[data-page="home"] .stats .num{font-family:"Barlow Condensed","Barlow Condensed Fallback",sans-serif;font-variant-numeric:tabular-nums}
 body[data-page="home"] .menuBtn{font-family:var(--font-display);text-transform:none;letter-spacing:0;font-size:17px}

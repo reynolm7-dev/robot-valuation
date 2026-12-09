@@ -35,55 +35,19 @@
 
   <div class="wrap">
     <section class="lsec" id="board" aria-labelledby="boardTitle">
-      <div class="sectionHead"><h2 id="boardTitle">One look tells you which robot needs you</h2><a class="more" href="app/?demo=1#/robots">Open the demo factory</a></div>
-      <div class="board">
-        <article class="rcard watch" aria-labelledby="rc1">
-          <header><h3 id="rc1">Cell 1, lathe tending</h3><em class="lvl">Watch</em></header>
-          <p class="big"><b>+27%</b> grip time</p>
-          <svg class="spark" viewBox="0 0 200 56" preserveAspectRatio="none" role="img" aria-label="Grip time over six weeks, rising from 210 to 267 milliseconds">
-            <rect class="band" x="0" y="42" width="200" height="14"/>
-            <polyline class="line" points="0,49 20,48.3 40,49.7 60,47.6 80,45.5 100,40.6 120,35 140,27.3 160,19.6 180,14 200,9.1"/>
-            <circle class="dot" cx="200" cy="9.1" r="3.5"/>
-          </svg>
-          <p class="cap">267 ms against 210 ms. Check the gripper's air.</p>
-        </article>
-        <article class="rcard watch" aria-labelledby="rc2">
-          <header><h3 id="rc2">Cell 2, mill tending</h3><em class="lvl">Order a spare</em></header>
-          <p class="big"><b>4.5</b> weeks to service</p>
-          <svg class="spark" viewBox="0 0 200 56" preserveAspectRatio="none" role="img" aria-label="Shoulder joint wear over six weeks, projected to reach its limit in four and a half weeks">
-            <line class="limit" x1="0" y1="7" x2="200" y2="7"/>
-            <polyline class="line" points="0,52 18,49.5 36,45 55,40.8 73,36.4 91,32 109,26.6"/>
-            <polyline class="proj" points="109,26.6 191,7"/>
-            <circle class="dot" cx="109" cy="26.6" r="3.5"/>
-          </svg>
-          <p class="cap">Shoulder wearing steadily. The part takes 4 weeks to arrive.</p>
-        </article>
-        <article class="rcard flag" aria-labelledby="rc3">
-          <header><h3 id="rc3">Cell 3, deburr and pack</h3><em class="lvl">Act now</em></header>
-          <p class="big"><b>4</b> stops this week</p>
-          <svg class="spark bars" viewBox="0 0 200 56" preserveAspectRatio="none" role="img" aria-label="Protective stops each day this week: 0, 1, 0, 2, 0, 1, 0">
-            <rect x="2" y="54" width="22" height="2"/><rect class="on" x="31" y="30" width="22" height="26"/><rect x="60" y="54" width="22" height="2"/><rect class="on" x="89" y="4" width="22" height="52"/><rect x="118" y="54" width="22" height="2"/><rect class="on" x="147" y="30" width="22" height="26"/><rect x="176" y="54" width="22" height="2"/>
-          </svg>
-          <p class="cap">All on the elbow. Each one is recorded, so you can replay it.</p>
-        </article>
-        <article class="rwide" aria-labelledby="rw1">
-          <h3 id="rw1">Time producing</h3>
-          <ul class="hbars">
-            <li><span>Cell 1</span><i style="--v:89%"></i><b>89%</b></li>
-            <li><span>Cell 2</span><i style="--v:94%"></i><b>94%</b></li>
-            <li><span>Cell 3</span><i style="--v:91%"></i><b>91%</b></li>
-          </ul>
-        </article>
-        <article class="rwide" aria-labelledby="rw2">
-          <h3 id="rw2">Seconds a cycle, and the bottleneck</h3>
-          <ul class="hbars secs">
-            <li><span>Cell 1</span><i style="--v:62%"></i><b>62 s</b></li>
-            <li class="slow"><span>Cell 2</span><i style="--v:88%"></i><b>88 s</b></li>
-            <li><span>Cell 3</span><i style="--v:41%"></i><b>41 s</b></li>
-          </ul>
-        </article>
+      <div class="sectionHead"><h2 id="boardTitle">One look tells you which robot needs you</h2></div>
+      <p class="caseTag"><b>Demo factory</b><span>Three UR cobots tending a lathe, a mill and a pack bench. Simulated data.</span></p>
+      <ol class="stats">
+        <li class="watch"><b class="num">+27%</b><div><h3>grip time on Cell 1, lathe tending</h3><p>267 ms against its normal 210 ms. Check the gripper's air before it drops a part.</p></div><span class="st">Watch</span></li>
+        <li class="watch"><b class="num">4.5 <small>weeks</small></b><div><h3>until the shoulder on Cell 2 needs service</h3><p>It is wearing steadily, and the spare takes 4 weeks to arrive. Order it now.</p></div><span class="st">Order a spare</span></li>
+        <li class="flag"><b class="num">4</b><div><h3>protective stops on Cell 3 this week</h3><p>All on the elbow. Each one is recorded, so you can replay it.</p></div><span class="st">Act now</span></li>
+      </ol>
+      <div class="bna">
+        <div><h3>Before</h3><p>You find out a robot is in trouble when the line stops.</p></div>
+        <div><h3>Each week</h3><p>Halberd reads each robot's own data and holds it against its own normal.</p></div>
+        <div class="now"><h3>Now</h3><p>The spare is on the shelf before the joint fails, and the stops come with a recording.</p></div>
       </div>
-      <p class="boardNote">Simulated numbers from the demo factory. <a href="monitoring/sample-report.html">See a full weekly report</a></p>
+      <p class="boardNote"><a class="btn secondary" href="app/?demo=1#/robots">Open the demo factory</a> <a href="monitoring/sample-report.html">See a full weekly report</a></p>
     </section>
 
   </div>
