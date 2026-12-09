@@ -35,7 +35,7 @@ export function analyseRobot({ hours, events = [], site }, { baselineDays = 3, w
   const trend = wearTrend(hours, base, end);
   const spares = sparesForecast(trend, site.raw.spares ?? []);
   const production = productionByShift(hours, start, end, site);
-  const power = energy(now, { priceEurPerKwh: site.raw.priceEurPerKwh, partsPerCycle: site.partsPerCycle });
+  const power = energy(now, { priceEurPerKwh: site.raw.priceEurPerKwh, partsPerCycle: site.partsPerCycle, base });
   const stops = weekEvents.map(e => ({ ...stopStory(e), id: e.id ?? null }));
   const risk = riskScore(features({ trend, now, ageYears }));
   // One point a day for the charts: that day's median.

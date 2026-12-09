@@ -74,7 +74,9 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6 } = {}) {
         if (kind === 'Program stopped') share *= 0.9;
         events.push(stopWindow(R, robot, s, kind, rand, R.collisions && t >= end - WEEK));
       }
-      const [wOn, wIdle] = R.watts;
+      // Power while moving follows the joints' current above idle: a wearing shoulder draws more, so the arm uses more.
+      const amps = R.amps.reduce((x, y) => x + y, 0), pull = (amps + R.amps[1] * (wear - 1)) / amps;
+      const [wOn, wIdle] = [R.watts[1] + (R.watts[0] - R.watts[1]) * pull, R.watts[1]];
       const grips = R.grip ? cycles.map(() => r3((0.21 + (lastDays < 8 ? 0.13 * (8 - lastDays) / 8 : 0)) * (1 + (rand() - 0.5) * 0.08))) : null;
       const vac = R.vacuum ? cycles.map(() => r3(0.8 - 0.03 * weeksIn / weeks + (rand() - 0.5) * 0.02)) : null;
       const hot = [33, 36 + (R.wear ? 6 * weeksIn / weeks : 0), 35, 32, 31, 30].map(v => r3(v + (night ? -2 : 0) + rand() * 2));

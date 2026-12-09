@@ -45,6 +45,12 @@ test('energy of the arm, idle share and per part', () => {
   assert.ok(Math.abs(e.kwh - 0.192) < 0.001);
   assert.ok(Math.abs(e.perPartWh - 0.96) < 0.01);
   assert.match(renderEnergy(e, 0.3), /25%<\/b> of it/);
+  // Against the baseline: the same energy over fewer parts is more a part.
+  const base = { ...m, cycles: Array(115).fill({}) };
+  const vs = energy({ ...m, cycles: Array(100).fill({}) }, { partsPerCycle: 2, base });
+  assert.ok(Math.abs(vs.basePerPartWh - 192 / 230) < 0.001);
+  assert.match(renderEnergy(vs), /A part took 1\.0 Wh this week, 15% more than in its first days \(0\.8 Wh\)\. The same job/);
+  assert.match(renderEnergy(energy({ ...m, cycles: Array(100).fill({}) }, { partsPerCycle: 2, base: { ...m, cycles: Array(100).fill({}) } })), /the same as in its first days/);
 });
 
 test('stop stories name a current jump, and repeats are grouped', () => {
@@ -62,7 +68,9 @@ test('stop stories name a current jump, and repeats are grouped', () => {
   const plain = stopStory({ at: 100, kind: 'Program stopped', samples: samples.map(x => ({ ...x, actual_current: [0.5, 3.5, 2.4, 0.4, 0.02, 0.03], actual_qd: [0, 0, 0, 0, 0, 0] })) });
   assert.match(plain.summary, /No signs of a fault/);
   assert.deepEqual(repeatedCauses([s, s, s]), [{ kind: 'Protective stop', sign: 'current', n: 3, joint: 'Elbow' }, { kind: 'Protective stop', sign: 'moving', n: 3 }]);
-  assert.match(renderStops([s, s, s]), /Repeated:<\/b> 3 protective stops/);
+  const shown = renderStops([s, s, s]);
+  assert.match(shown, /Repeated:<\/b> 3 protective stops this week, with a current jump on the elbow and stopping mid-move before them\./);
+  assert.equal(shown.match(/Repeated:/g).length, 1);
   // A current jump on the same joint before three stops raises the weekly finding to Act now, whatever the hourly rate.
   const quiet = { check: 'Safety stops', level: 'ok', detail: '3 protective stops' };
   const raised = stopsFinding(quiet, [s, s, s]);

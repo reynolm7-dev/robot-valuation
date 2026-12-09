@@ -9,7 +9,7 @@ import { chart } from './engine/render.js';
 import { renderProduction } from './engine/shifts.js';
 import { renderWear } from './engine/wear.js';
 import { renderEnergy } from './engine/energy.js';
-import { repeatedCauses } from './engine/stops.js';
+import { repeatedLines } from './engine/stops.js';
 import { JOINTS, LIMITS } from './engine/rules.js';
 import { comparator } from './figures.js';
 import { lineFigure } from './line-figure.js';
@@ -172,7 +172,7 @@ async function robotPage(serial, sub) {
 <p class="muted">${esc([r.robot?.model, r.serial && `serial ${r.serial}`, r.robot?.software].filter(Boolean).join(', '))}</p>`;
   if (!a?.now) return page(`${head}<p>Still learning this robot's normal. Findings, shifts, wear and energy appear once it has 3 days of data.</p>`, 'robots');
   const lvl = worst(a.findings), site = state.site, j = a.charts.joint;
-  const rep = repeatedCauses(a.stops);
+  const rep = repeatedLines(a.stops);
   // A site's reports name their robot in the title ("…, serial 20235300101"); one without a serial can only be placed
   // when the site has a single robot.
   const reports = state.data.reports.filter(x => state.data.demo ? x.id.endsWith('|' + r.serial)
@@ -196,7 +196,7 @@ ${chart(`${JOINTS[j]} joint, mean current while moving, amps (median each day)`,
     wear: () => renderWear(a.trend, a.spares),
     energy: () => `${renderEnergy(a.power, site.raw.priceEurPerKwh) || '<h2>Energy</h2><p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>'}
 <h2>Stops this week</h2>
-${rep.map(x => `<p><b>Repeated:</b> ${x.n} ${esc(x.kind.toLowerCase())}s with the same sign before them. Worth finding the cause once.</p>`).join('')}
+${rep.map(t => `<p>${t}</p>`).join('')}
 ${a.stops.length ? `<div class="tablewrap"><table><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th><th></th></tr>
 ${a.stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(s.kind)}</td><td class="num">${s.seconds == null ? 'over a minute' : `${Math.round(s.seconds)} s`}</td><td>${esc(s.summary)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>` : '<p class="muted">None recorded this week.</p>'}`,
     records: () => `<h2>Service record</h2>

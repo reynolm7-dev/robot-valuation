@@ -61,12 +61,24 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const SIGN = { current: 'a current jump', speed: 'speed turned down', moving: 'stopping mid-move', hot: 'a hot joint', none: 'no clear sign' };
 const len = s => s == null ? 'over a minute' : s < 60 ? `${Math.round(s)} s` : `${(s / 60).toFixed(1)} min`;
 
+// One sentence per kind of stop that repeats, naming every sign seen before it: "Repeated: 4 protective stops this
+// week, with a current jump on the elbow and stopping mid-move before them. Worth finding the cause once."
+export function repeatedLines(stories) {
+  const byKind = new Map();
+  for (const r of repeatedCauses(stories)) { if (!byKind.has(r.kind)) byKind.set(r.kind, []); byKind.get(r.kind).push(r); }
+  return [...byKind].map(([kind, list]) => {
+    const n = Math.max(...list.map(r => r.n));
+    const signs = list.map(r => r.sign === 'current' && r.joint ? `a current jump on the ${r.joint.toLowerCase()}` : SIGN[r.sign]);
+    const named = signs.length > 1 ? `${signs.slice(0, -1).join(', ')} and ${signs.at(-1)}` : signs[0];
+    return `<b>Repeated:</b> ${n} ${esc(kind.toLowerCase())}s this week, with ${esc(named)} before them. Worth finding the cause once.`;
+  });
+}
+
 export function renderStops(stories, timezone = 'Europe/Dublin') {
   if (!stories.length) return '<h2>Stops this week</h2>\n<p>None recorded.</p>';
   const when = t => new Date(t * 1000).toLocaleString('en-IE', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const rep = repeatedCauses(stories);
   return `<h2>Stops this week</h2>
-${rep.map(r => `<p><b>Repeated:</b> ${r.n} ${esc(r.kind.toLowerCase())}s this week with ${SIGN[r.sign]} before them. Worth finding the cause once.</p>`).join('\n')}
+${repeatedLines(stories).map(t => `<p>${t}</p>`).join('\n')}
 <div class="tablewrap"><table><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th></tr>
 ${stories.map(s => `<tr><td class="num">${esc(when(s.at))}</td><td>${esc(s.kind)}</td><td class="num">${len(s.seconds)}</td><td>${esc(s.summary)}</td></tr>`).join('\n')}
 </table></div>`;
