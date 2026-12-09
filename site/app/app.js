@@ -12,6 +12,7 @@ import { renderEnergy } from './engine/energy.js';
 import { repeatedCauses } from './engine/stops.js';
 import { JOINTS, LIMITS } from './engine/rules.js';
 import { comparator } from './figures.js';
+import { lineFigure } from './line-figure.js';
 import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy, UR_MODELS } from './engine/line.js';
 import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
 import { serviceRecord, renderServiceRecord } from './engine/service-record.js';
@@ -83,8 +84,9 @@ async function robotsPage() {
   const wearOf = a => a.trend.joints.filter(j => j.weeksLeft != null).sort((x, y) => x.weeksLeft - y.weeksLeft)[0];
   const noteOf = a => { if (!a?.now) return 'Learning its normal'; const f = a.findings.filter(x => x.level !== 'ok');
     return f.length ? `${LEVEL[worst(f)]}: ${f.map(x => x.check.toLowerCase()).slice(0, 2).join(', ')}` : `${pc(a.production.total.producingShare)} producing`; };
-  const floor = floorSvg(rows.map(({ r, a }) => ({ name: nameOf(r), href: href(r), level: lvlOf(a), kind: machineOf(nameOf(r)), note: noteOf(a), bottleneck: bn?.station === nameOf(r) })),
-    { motion: !matchMedia('(prefers-reduced-motion: reduce)').matches });
+  const lineCells = rows.map(({ r, a }) => ({ name: nameOf(r), href: href(r), level: lvlOf(a), kind: machineOf(nameOf(r)), note: noteOf(a), bottleneck: bn?.station === nameOf(r) }));
+  const drawn = lineCells.length <= 5 ? lineFigure(lineCells, { parts: sim?.parts, hours: s.hoursPerWeek || 40 }) : null;
+  const floor = drawn ? drawn.html : floorSvg(lineCells, { motion: !matchMedia('(prefers-reduced-motion: reduce)').matches });
   const timeline = weekTimeline(rows.filter(x => x.a?.now).map(({ r, a }) => ({ name: nameOf(r), instances: a.production.instances,
     stops: a.stops.map(st => ({ ...st, href: st.id == null ? null : replayHref(st) })) })), state.site);
 
@@ -129,6 +131,7 @@ ${quiet ? '<p class="small"><b>No data for 2 hours: check the monitor PC is on.<
   <p class="small"><a href="#/line">Try a change on the line</a></p></div>` : ''}
   <div class="fpanel"><h2>Needs attention</h2>${attention.length ? `<ul class="attn">${attention.map(({ r, f }) => `<li class="${f.level}"><a href="${href(r)}"><span class="lvl ${f.level}">${LEVEL[f.level]}</span> <b>${esc(nameOf(r))}</b><span>${esc(f.check)}: ${esc(f.detail)}</span></a></li>`).join('')}</ul>` : '<p class="small muted">Nothing this week.</p>'}</div>
 </aside></div>`, 'robots', 'wide');
+  if (drawn) drawn.mount(document.getElementById('floorPlan'));
   if (d.demo) floorView();
 }
 // The demo factory's line: a live 3D simulation (Factory skill, site/app/factory.html) or the plan drawing.

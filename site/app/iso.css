@@ -119,3 +119,20 @@
 .iso-line[data-tone="act"]{stroke:var(--flagged);stroke-width:1.6}
 .iso-swatch[data-mark="watch"] path{stroke:var(--brass);stroke-width:2}
 .iso-swatch[data-mark="act"] path{stroke:var(--flagged);stroke-width:2}
+/* The line figure */
+.lf .iso-figure{margin:0 0 12px}
+.lf .lf-glass{fill:color-mix(in srgb,var(--steel) 22%,var(--surface));stroke:none}
+.lf .lf-seg.lf-on .iso-fill,.lf .lf-seg.lf-on .iso-top,.lf .lf-seg.lf-on .iso-shade{fill:var(--lf-light);fill-opacity:1}
+.lf .lf-seg.lf-on .iso-edge{stroke:var(--lf-light)}
+.lf .lf-ok{--lf-light:var(--steel)} .lf .lf-watch{--lf-light:var(--brass)} .lf .lf-act{--lf-light:var(--flagged)}
+.lf a.lf-cell{cursor:pointer;outline:none}
+.lf a.lf-cell .lf-pallet .iso-top{transition:fill .15s}
+.lf a.lf-cell:hover .lf-pallet .iso-top,.lf a.lf-cell:focus-visible .lf-pallet .iso-top{fill:color-mix(in srgb,var(--brass) 22%,var(--surface))}
+.lf a.lf-cell:focus-visible .lf-pallet .iso-edge{stroke:var(--focus);stroke-width:2}
+.lf .lf-stage{cursor:default}
+.lf-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.lf-list a{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 10px;border-top:1px solid var(--hairline);color:var(--ink);text-decoration:none}
+.lf-list li:last-child a{border-bottom:1px solid var(--hairline)}
+.lf-list a:hover,.lf-list a:focus-visible{background:var(--surface-sunken)}
+.lf-list .dot{align-self:center}
+.lf-list .lf-bn{color:var(--brass);font-weight:600}
