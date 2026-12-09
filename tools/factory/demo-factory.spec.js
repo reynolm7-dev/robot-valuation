@@ -3,6 +3,102 @@
 // Cycle times are the demo robots' median cycles this week. Each cell's short stops are set so it produces
 // about the same share of its shift as in the demo data (89%, 93.5%, 91%). The target is an assumption.
 
+// Halberd colours (site/brand/assay.css): black ground, steel structure, one brass accent, flagged orange-red for
+// trouble. The skill's own palette is warm cream with many accents, so every colour it paints is mapped onto the brand:
+// strong yellows become brass, everything else becomes neutral steel at the same lightness.
+// Only looks change; the simulation numbers are untouched.
+if (FactorySkill.Kit && typeof document !== 'undefined') (() => {
+  const K = FactorySkill.Kit, BRASS = [249, 168, 0], STEEL = [139, 152, 165]
+  const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+  function hsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn
+    if (!d) return [0, 0, l]
+    const s = d / (1 - Math.abs(2 * l - 1))
+    const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+    return [h * 60, s, l]
+  }
+  // rgb 0..255 in, rgb 0..255 out
+  function brandRGB(r, g, b) {
+    const [h, s, l] = hsl(r, g, b)
+    if (s > 0.6 && l > 0.3 && l < 0.8 && h >= 28 && h <= 62) return BRASS   // safety yellow, accents: the one brass
+    // neutral: keep lightness, tint very slightly toward steel; keep creams off pure white so they don't clip
+    const L = Math.min(l, 0.86) * 255, t = 0.08
+    return mix([L, L, L], STEEL.map(v => v * (L / 150)), t)
+  }
+  const brand = c => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c)); if (!m) return c; const n = parseInt(m[1], 16); return hex(...brandRGB(n >> 16, (n >> 8) & 255, n & 255)) }
+  K.brand = brand
+  for (const k of Object.keys(K.C)) K.C[k] = brand(K.C[k])
+  K.ACCENTS = ['#f9a800']
+  const wrap = f => (c, ...a) => { const m = f(brand(c), ...a); m.userData.branded = true; return m }
+  K.paint = wrap(K.paint); K.metal = wrap(K.metal); K.emit = wrap(K.emit)
+  const tex = K.noiseTex; K.noiseTex = (c, ...a) => tex(brand(c), ...a)              // grass, concrete
+  const scr = K.screenMat; if (scr) K.screenMat = (kind) => scr(kind, '#f9a800')     // screens glow brass
+
+  // Materials the world builds itself (walls, racks, floor, grass, table): recolour once each, then keep watching for
+  // machines added in the inspector.
+  const done = new WeakSet(), toS = v => Math.pow(Math.max(0, v), 1 / 2.2), toL = v => Math.pow(v, 2.2)
+  function recolour(f) {
+    const w = f.world, scene = w && w.scene
+    if (!scene) return
+    const bg = '#0e0f10'
+    if (!done.has(scene)) {
+      done.add(scene)
+      scene.background && scene.background.set(bg); scene.fog && scene.fog.color.set(bg)
+      const look = w.look
+      if (look && look.grade) { const u = look.grade.uniforms; u.warm && u.warm.value.set(1, 1, 1.01); u.sat && (u.sat.value = 1.12) }
+    }
+    scene.traverse(o => {
+      if (!o.isMesh) return
+      const geo = o.geometry
+      if (geo && geo.attributes.color && !done.has(geo) && !(o.material && o.material === w.tokMat)) {
+        done.add(geo)
+        const a = geo.attributes.color, s = a.normalized ? 255 : 1
+        for (let i = 0; i < a.count; i++) {
+          const c = brandRGB(255 * toS(a.getX(i) / s), 255 * toS(a.getY(i) / s), 255 * toS(a.getZ(i) / s))
+          a.setXYZ(i, toL(c[0] / 255) * s, toL(c[1] / 255) * s, toL(c[2] / 255) * s)
+        }
+        a.needsUpdate = true
+      }
+      for (const m of [].concat(o.material || [])) {
+        if (done.has(m) || m.userData.branded) continue
+        done.add(m)
+        const big = geo && geo.parameters && geo.parameters.width >= 1000
+        if (big) { m.color.set('#17181a'); continue }               // the table under the diorama
+        if (m.map && !m.color) continue
+        if (m.map && m.map.isCanvasTexture) continue                   // labels and plates
+        if (m.map) continue
+        if (m.color && !m.vertexColors && m.toneMapped !== false) {
+          const c = m.color.clone().convertLinearToSRGB(), out = brandRGB(c.r * 255, c.g * 255, c.b * 255)
+          m.color.setRGB(out[0] / 255, out[1] / 255, out[2] / 255, 'srgb')
+        }
+      }
+    })
+  }
+  const css = document.createElement('style')
+  css.textContent = `
+:root{--fs-paper:#000;--fs-ink:#f0f0ee;--fs-mute:#9a9da1;--fs-line:#2a2c2f;--fs-glass:rgba(18,19,20,.94);--fs-busy:#f9a800;--fs-block:#8b98a5;--fs-starve:#2a2c2f;--fs-down:#ff6b3d;--fs-hot:#ff6b3d;
+--fs-sans:Barlow,ui-sans-serif,system-ui,sans-serif;--fs-mono:'IBM Plex Mono',ui-monospace,monospace}
+.fs-frame{border-color:#2a2c2f}
+.fs-card,.fs-prompt,.fs-clock{border-radius:0;border:1px solid #2a2c2f;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);backdrop-filter:none;-webkit-backdrop-filter:none}
+.fs-prompt .chev{color:#f9a800}.fs-prompt .send{border-radius:0;background:#f9a800;color:#000}
+.fs-target,.fs-st .bar,.fs-formula{background:#08090a;border-radius:0}.fs-target i,.fs-st .bar{border-radius:0}
+.fs-st{border-radius:0}.fs-st:hover{background:rgba(240,240,238,.05)}.fs-st.sel{background:rgba(249,168,0,.10)}
+.fs-st.hot .n{color:#ff6b3d}
+.fs-step button,.fs-btn{border-radius:0;border-color:#2a2c2f;background:#121314;color:#f0f0ee}
+.fs-step button:hover,.fs-btn:hover{background:#1c1d1f;border-color:#f9a800}
+.fs-speed .fs-btn.on{background:#f9a800;color:#000;border-color:#f9a800}
+.fs-tip{background:#f9a800;color:#000;border-radius:0}
+input[type='range'].fs-range{background:#2a2c2f}
+input[type='range'].fs-range::-webkit-slider-thumb{background:#f9a800;border-color:#000}
+input[type='range'].fs-range::-moz-range-thumb{background:#f9a800;border-color:#000}`
+  ;(document.head || document.documentElement).appendChild(css)
+  let tries = 0
+  const tick = () => { const f = window.factory; if (f) recolour(f); if (++tries < 600) setTimeout(tick, tries < 40 ? 250 : 2000) }
+  tick()
+})()
+
 // A machine tended by a cobot: the machine, the arm on a pedestal beside its door, an infeed and an outfeed.
 if (FactorySkill.Kit) FactorySkill.Kit.def('tended', (o) => {
   const K = FactorySkill.Kit, V = K.V, kind = o.variant || 'lathe'
@@ -99,13 +195,13 @@ FactorySkill.define({
   seed: 7,
   stations: [
     { id: 'lathe', name: 'Cell 1: lathe tending', machine: 'tended', variant: 'lathe', servers: 1, reserve: 0, ct: 61.9, cv: 0.03, buffer: 12,
-      mtbf: 2 * 3600, mttr: 890, input: 'bar', stage: 'turned', accent: '#3e6ea6',
+      mtbf: 2 * 3600, mttr: 890, input: 'bar', stage: 'turned', accent: '#f9a800',
       note: 'UR10e loading a lathe. 61.9 s median cycle this week; short stops set to match 89% producing' },
     { id: 'mill', name: 'Cell 2: mill tending', machine: 'tended', variant: 'mill', servers: 1, reserve: 1, ct: 88.0, cv: 0.03, buffer: 8,
-      mtbf: 2 * 3600, mttr: 500, stage: 'milled', accent: '#c9a24a',
+      mtbf: 2 * 3600, mttr: 500, stage: 'milled', accent: '#f9a800',
       note: 'UR10e loading a vertical mill. 88.0 s median cycle this week; short stops set to match 93.5% producing' },
     { id: 'pack', name: 'Cell 3: deburr and pack', machine: 'tended', variant: 'deburr', servers: 1, reserve: 0, ct: 41.1, cv: 0.04, buffer: 8,
-      mtbf: 2 * 3600, mttr: 712, stage: 'packed', accent: '#5c9a63',
+      mtbf: 2 * 3600, mttr: 712, stage: 'packed', accent: '#f9a800',
       note: 'UR5e deburring and packing. 41.1 s median cycle this week, 4 protective stops; short stops set to match 91% producing' },
   ],
   stages: {
