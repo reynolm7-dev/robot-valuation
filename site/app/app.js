@@ -233,7 +233,7 @@ function linePage() {
 <h2>What if</h2>
 <p>Try a change before making it. The same simulation, run with and without it.</p>
 <form id="whatIf" class="row inputs">
-  <label>Change <select name="kind" id="wiKind"><option value="parallel">Add a second robot at</option><option value="speed">Speed up</option><option value="hours">Run more hours a week</option><option value="remove">Take out</option></select></label>
+  <label>Change <select name="kind" id="wiKind"><option value="parallel">Add a second robot at</option><option value="speed">Speed up</option><option value="hours">Run more hours a week</option><option value="remove">See the most a change can add at</option></select></label>
   <label id="wiStation">Station <select name="station">${stations.map(x => `<option>${esc(x.name)}</option>`).join('')}</select></label>
   <label id="wiBy" hidden><span id="wiUnit">By, %</span> <input name="value" type="number" step="1" min="1" value="10"></label>
   <button>Try it</button>
@@ -274,8 +274,11 @@ ${stations.map((st, k) => { const x = sim.stations[k]; return `<tr><td>${esc(st.
   $('whatIf').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), v = +f.get('value') || 0, st = f.get('station');
     const change = { parallel: { station: st, parallel: 2 }, speed: { station: st, speed: 1 + v / 100 }, hours: { hoursPerWeek: opts().hoursPerWeek + v }, remove: { remove: st } }[f.get('kind')];
     const w = whatIf(stations, change, opts());
-    const words = { parallel: `A second robot at ${st}`, speed: `${st} ${v}% faster`, hours: `${v} more hours a week`, remove: `Taking out ${st}` }[f.get('kind')];
-    $('whatIfOut').innerHTML = `<p class="result"><b>${esc(words)}:</b> ${w.extraPartsPerWeek >= 0 ? '+' : ''}${w.extraPartsPerWeek.toLocaleString('en-IE')} parts a week (${w.change == null ? 'n/a' : `${w.change >= 0 ? '+' : ''}${Math.round(w.change * 100)}%`})${w.eurPerWeek != null ? `, ${eur(w.eurPerWeek)} a week` : ''}.</p>`; };
+    const words = { parallel: `A second robot at ${st}`, speed: `${st} ${v}% faster`, hours: `${v} more hours a week`, remove: `If ${st} never held the line up` }[f.get('kind')];
+    // Simulating the line without a station is the same as that station taking no time and never stopping: a ceiling
+    // on what any change there can add, not a line that makes finished parts without it.
+    const cap = f.get('kind') === 'remove' ? ' That is the most any change at this station can add; a real one adds less.' : '';
+    $('whatIfOut').innerHTML = `<p class="result"><b>${esc(words)}:</b> ${f.get('kind') === 'remove' ? 'up to ' : ''}${w.extraPartsPerWeek >= 0 ? '+' : ''}${w.extraPartsPerWeek.toLocaleString('en-IE')} parts a week (${w.change == null ? 'n/a' : `${w.change >= 0 ? '+' : ''}${Math.round(w.change * 100)}%`})${w.eurPerWeek != null ? `, ${eur(w.eurPerWeek)} a week` : ''}.${cap}</p>`; };
   $('plan').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
     try {
       const points = String(f.get('points')).split('\n').map(l => l.split(',').map(x => x.trim())).filter(p => p[0]).map(([name, x, y, z], i) => {
