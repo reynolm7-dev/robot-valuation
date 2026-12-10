@@ -136,3 +136,7 @@
 .lf-list a:hover,.lf-list a:focus-visible{background:var(--surface-sunken)}
 .lf-list .dot{align-self:center}
 .lf-list .lf-bn{color:var(--brass);font-weight:600}
+.lf .lf-dark{fill:color-mix(in srgb,#000 55%,var(--surface));stroke:none}
+.lf .lf-arc{fill:var(--brass);stroke:none;filter:blur(.6px)}
+.iso .lf-glass{fill:color-mix(in srgb,var(--steel) 22%,var(--surface));stroke:none}
+.iso .lf-dark{fill:color-mix(in srgb,#000 55%,var(--surface));stroke:none}

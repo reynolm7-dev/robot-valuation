@@ -3,6 +3,7 @@
 import { esc } from './api.js';
 import { KINDS, SIGNALS } from './engine/machines.js';
 import { chart } from './engine/render.js';
+import { machineFigure } from './machine-art.js';
 
 const LEVEL = { act: 'Act now', watch: 'Watch', ok: 'OK', learning: 'Learning' };
 const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
@@ -32,10 +33,11 @@ export function machinePage(m, a, mark) {
   const k = KINDS[m.machine.kind] || { label: m.machine.kind, cycleWord: 'cycle' };
   const head = `<p><a href="#/robots">Back to the factory</a></p><h1>${esc(m.machine.name)}</h1>
 <p class="lead">${esc(k.label)}${m.machine.model ? `, ${esc(m.machine.model)}` : ''}. Read-only: Halberd reads its state, cycles, alarms and signals, and never sends it anything.</p>`;
-  if (!a?.now) return `${head}<p>Still learning this machine's normal. Its findings appear once it has 3 days of data.</p>`;
+  const fig = machineFigure(m.machine, { readout: a?.now ? `${Math.round((a.now.states.running || 0) / Math.max(1, a.now.onMinutes) * 100)}% of switched-on time running this week` : 'Learning its normal' });
+  if (!a?.now) return `${head}${fig}<p>Still learning this machine's normal. Its findings appear once it has 3 days of data.</p>`;
   const n = a.now, max = Math.max(1, ...STATE_ROWS.map(([s]) => n.states[s]));
   const sigs = SIGNALS[m.machine.kind] || [];
-  return `${head}
+  return `${head}${fig}
 <h2>Findings this week</h2>
 <div class="tablewrap"><table><tr><th>Check</th><th>Status</th><th>Detail</th></tr>
 ${a.findings.map(f => `<tr><td>${esc(f.check)}</td><td class="lvl ${f.level}">${mark(f.level)} ${LEVEL[f.level]}</td><td>${esc(f.detail)}</td></tr>`).join('')}</table></div>

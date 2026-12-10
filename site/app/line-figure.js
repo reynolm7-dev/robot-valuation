@@ -5,6 +5,7 @@
 // same analysis and simulation the page prints beside it.
 import * as k from './vendor/iso-kit.js';
 import { esc } from './api.js';
+import { artKit } from './machine-art.js';
 
 const W = 760, H = 300;
 const SP = 150;                                    // cell pitch along the line
@@ -25,6 +26,7 @@ export function lineFigure(cells, { parts, hours } = {}) {
   const at = p => k.iso(p, P);
   const D = (pts, style) => k.dotsSvg(pts.map(at), style);
   const byDepth = (list, key) => [...list].sort((a, b) => k.depthOf(key(a), P) - k.depthOf(key(b), P));
+  const art = artKit(P);
 
   function plate() {
     const out = [`<path class="iso-halo" d="${k.haloOf(PLATE, -PLATE_H - FOOT_H, PLATE_H, P)}"/>`];
@@ -79,52 +81,11 @@ export function lineFigure(cells, { parts, hours } = {}) {
     return out.join('');
   }
 
-  // A window on the front face (y = fy) of a body: frame, a centre mullion and two glare strokes, all ending on the frame.
-  function windowOn(fy, x0, x1, z0, z1) {
-    const box = k.pathOf([[x0, fy, z0], [x1, fy, z0], [x1, fy, z1], [x0, fy, z1]].map(at), true);
-    const mid = (x0 + x1) / 2;
-    return `<path class="lf-glass" d="${box}"/>` + L(box, { tone: 'mid' })
-      + L(k.segment([mid, fy, z0], [mid, fy, z1], P), { tone: 'lo' })
-      + L(k.segment([x0 + 3, fy, z0], [x0 + 8, fy, z1], P) + k.segment([x0 + 7, fy, z0], [x0 + 12, fy, z1], P), { tone: 'faint' });
-  }
 
-  function lathe(cx) {
-    const out = [];
-    const plinth = { x: cx - 58, y: -50, w: 66, d: 34, r: 2 }, body = k.insetPlan(plinth, 2);
-    out.push(S(k.slabOf(plinth, 3, 6, P, 3, 0.5), { tone: 'lo' }));
-    out.push(S(k.slabOf(body, 9, 27, P, 3, 0.8), { tone: 'mid', inner: L(k.sideSeam(body, 30, P), { tone: 'faint' }) }));
-    out.push(S(k.slabOf({ x: cx - 52, y: -44, w: 40, d: 22, r: 2 }, 36, 4, P, 3, 0.6), { tone: 'mid' }));
-    out.push(D([[cx - 49, -41, 40], [cx - 15, -41, 40], [cx - 49, -25, 40], [cx - 15, -25, 40]], { size: 0.4 }));
-    out.push(windowOn(body.y + body.d, cx - 50, cx - 22, 14, 31));
-    // headstock nameplate beside the window
-    out.push(L(k.pathOf([[cx - 16, -18, 24], [cx - 4, -18, 24], [cx - 4, -18, 29], [cx - 16, -18, 29]].map(at), true), { tone: 'lo' }));
-    // chip tray at the foot of the door
-    out.push(S(k.slabOf({ x: cx - 52, y: -16, w: 46, d: 6, r: 1 }, 3, 5, P, 2, 0.4), { tone: 'lo' }));
-    // control pendant on the right side, buttons on its front
-    out.push(S(k.slabOf({ x: cx + 6, y: -40, w: 7, d: 16, r: 1 }, 15, 20, P, 2, 0.5), { tone: 'mid' }));
-    out.push(D([[cx + 8, -24, 30], [cx + 11, -24, 30], [cx + 8, -24, 26], [cx + 11, -24, 26]], { size: 0.5, tone: 'hi' }));
-    return out.join('');
-  }
 
-  function mill(cx) {
-    const out = [];
-    const plinth = { x: cx - 58, y: -52, w: 58, d: 38, r: 2 }, body = k.insetPlan(plinth, 2);
-    out.push(S(k.slabOf(plinth, 3, 5, P, 3, 0.5), { tone: 'lo' }));
-    out.push(S(k.slabOf(body, 8, 50, P, 3, 0.8), { tone: 'mid', inner: L(k.sideSeam(body, 52, P) + k.sideSeam(body, 14, P), { tone: 'faint' }) }));
-    out.push(windowOn(body.y + body.d, cx - 50, cx - 18, 20, 46));
-    out.push(L(k.segment([cx - 14, body.y + body.d, 24], [cx - 14, body.y + body.d, 42], P), { tone: 'hi' }));
-    out.push(D([[cx - 14, body.y + body.d, 24], [cx - 14, body.y + body.d, 42]], { size: 0.7, tone: 'hi' }));
-    // spindle housing and motor on the roof
-    const head = { x: cx - 44, y: -42, w: 22, d: 18, r: 2 };
-    out.push(S(k.slabOf(head, 58, 10, P, 3, 0.6), { tone: 'mid' }));
-    out.push(S(k.cylinder(cx - 33, -33, 6, 68, 8, P, 28, 0.6), { tone: 'mid' }));
-    out.push(L(k.knurl(cx - 33, -33, 6, 69, 75, 20, P), { tone: 'faint' }));
-    out.push(D([[cx - 33, -33, 76]], { size: 0.5, tone: 'hi' }));
-    // chip conveyor rising out of the right side
-    out.push(S(k.slabOf({ x: cx - 2, y: -34, w: 10, d: 12, r: 1 }, 3, 20, P, 2, 0.5), { tone: 'lo' }));
-    out.push(D([[cx + 3, -22, 20], [cx + 3, -22, 8]], { size: 0.45 }));
-    return out.join('');
-  }
+
+
+
 
   function bench(cx) {
     const out = [];
@@ -155,7 +116,28 @@ export function lineFigure(cells, { parts, hours } = {}) {
     return out.join('');
   }
 
-  function cobot(cx, lit) {
+  // The tool on the robot's wrist: fingers for machine tending, a vacuum head for packing, a foam pad for palletising,
+  // a swan-neck MIG torch for welding.
+  function tool(wx, ry, kind) {
+    if (kind === 'vacuum') return S(k.cylinder(wx, ry, 3, 45, 3, P, 24), { tone: 'mid' })
+      + S(k.slabOf({ x: wx - 6, y: ry - 4, w: 12, d: 8, r: 1 }, 42, 3, P, 2, 0.3), { tone: 'mid' })
+      + [[-3.6, -1.8], [0, -1.8], [3.6, -1.8], [-3.6, 1.8], [0, 1.8], [3.6, 1.8]].map(([dx, dy]) => [wx + dx, ry + dy]).sort((a, b) => k.depthOf([...a, 0], P) - k.depthOf([...b, 0], P))
+        .map(([x, y]) => S(k.cylinder(x, y, 1.3, 39.4, 2.6, P, 16), { tone: 'lo', crease: 'none' })).join('');
+    if (kind === 'pad') return S(k.cylinder(wx, ry, 3, 45, 3, P, 24), { tone: 'mid' })
+      + S(k.slabOf({ x: wx - 8, y: ry - 6, w: 16, d: 12, r: 1 }, 40, 5, P, 2, 0.4), { tone: 'mid', inner: L(k.sideSeam({ x: wx - 8, y: ry - 6, w: 16, d: 12, r: 1 }, 41.4, P), { tone: 'faint' }) })
+      + S(k.slabOf({ x: wx - 7.4, y: ry - 5.4, w: 14.8, d: 10.8, r: 0.6 }, 38.4, 1.6, P, 1), { tone: 'lo', crease: 'none' });
+    if (kind === 'torch') {
+      const neck = [[wx, ry, 48], [wx, ry, 44], [wx - 0.6, ry, 41], [wx - 2.6, ry, 37.6], [wx - 4.2, ry, 35.4]];
+      return S(k.cylinder(wx, ry, 2.2, 43.6, 4.4, P, 20), { tone: 'mid' })
+        + art.hose(neck, 0.9, 'mid')
+        + art.turned([wx - 4.2, ry, 35.4], [-0.55, 0, -0.84], [[0, 1.3], [2.8, 1.3], [3.6, 0.9]], 'mid', { steps: 16 })
+        + `<circle class="lf-arc" cx="${at([wx - 6.3, ry, 32.4])[0].toFixed(1)}" cy="${at([wx - 6.3, ry, 32.4])[1].toFixed(1)}" r="1.6"/>`;
+    }
+    return S(k.cylinder(wx, ry, 3, 48, 3, P, 24), { tone: 'mid' })
+      + [wx - 3.2, wx + 1.6].map(fx => S(k.slabOf({ x: fx, y: ry - 2.6, w: 1.6, d: 5.2, r: 0.3 }, 41, 7, P, 1), { tone: 'mid', crease: 'none' })).join('');
+  }
+
+  function cobot(cx, lit, kind = 'fingers', socket = null) {
     const rx = cx + 30, ry = -6, out = [];
     const ped = { x: rx - 10, y: ry - 10, w: 20, d: 20, r: 2 };
     out.push(`<path class="iso-halo" d="${k.haloOf(ped, 3, 0.1, P)}" style="filter:blur(3px)"/>`);
@@ -167,8 +149,9 @@ export function lineFigure(cells, { parts, hours } = {}) {
     // wrist, flange and gripper hang below the forearm's far end
     const wx = rx - 36;
     out.push(S(k.cylinder(wx, ry, 3.4, 51, 8, P, 24, 0.4), { tone: 'hi', lit }));
-    out.push(S(k.cylinder(wx, ry, 3, 48, 3, P, 24), { tone: 'mid' }));
-    for (const fx of [wx - 3.2, wx + 1.6]) out.push(S(k.slabOf({ x: fx, y: ry - 2.6, w: 1.6, d: 5.2, r: 0.3 }, 41, 7, P, 1), { tone: 'mid', crease: 'none' }));
+    out.push(tool(wx, ry, kind));
+    // the torch hose runs from the feeder's socket, up over the cell, down the forearm to the torch body
+    if (socket) out.push(art.hose([socket, [socket[0], socket[1] + 3, socket[2] + 6], [cx - 20, -14, 62], [wx + 8, ry - 4, 60], [wx + 2.6, ry - 2.6, 46]], 1.1, 'lo'));
     out.push(S(k.slabOf({ x: wx - 2, y: ry - 3, w: rx - wx + 5, d: 6, r: 2.4 }, 59, 5.5, P, 3, 0.4), { tone: 'hi', lit, crease: 'none' }));
     out.push(S(k.cylinder(rx, ry, 4.8, 58, 7.5, P, 28, 0.4), { tone: 'hi', lit }));
     out.push(D([[rx, ry, 65.5]], { size: 0.55, tone: 'hi' }));
@@ -208,13 +191,16 @@ export function lineFigure(cells, { parts, hours } = {}) {
     return { svg: out.join(''), x0, x1, span: count * PARTS_GAP };
   }
 
-  const draw = { lathe, mill, bench, table };
+  const draw = { lathe: cx => art.lathe(cx), mill: cx => art.mill(cx), bench, table,
+    casepacker: cx => art.casePacker(cx), palletcell: cx => art.palletCell(cx), weldcell: cx => (weld = art.weldCell(cx)).svg };
+  const TOOL = { casepacker: 'vacuum', palletcell: 'pad', weldcell: 'torch' };
+  let weld = null;
   const order = byDepth(cells.map((c, i) => ({ c, i })), ({ i }) => [cxOf(i), 0, 0]);
   const body = [plate()];
   for (const { c, i } of order) {
     const cx = cxOf(i);
     body.push(`<a class="lf-cell lv-${c.level}${c.lens !== undefined ? ` ln ln-${c.lens ?? 'none'}` : ''}" href="${esc(c.href)}" aria-label="${esc(`${c.name}. ${c.note}${c.bottleneck ? '. Holds the line up' : ''}`)}">`
-      + pallet(cx, i, c.name) + guard(cx) + (draw[c.kind] || table)(cx) + cobot(cx, !!c.bottleneck) + andon(cx, c.level) + '</a>');
+      + pallet(cx, i, c.name) + guard(cx) + (draw[c.kind] || table)(cx) + cobot(cx, !!c.bottleneck, TOOL[c.kind], c.kind === 'weldcell' ? weld?.socket : null) + andon(cx, c.level) + '</a>');
   }
   const belt = conveyor();
   body.push(belt.svg);

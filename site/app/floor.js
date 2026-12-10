@@ -16,7 +16,8 @@ function box(x0, y0, x1, y1, h, z0 = 0) {
     + poly([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], 'fl-face-t');
 }
 
-export const machineOf = name => /lathe/i.test(name) ? 'lathe' : /mill/i.test(name) ? 'mill' : /deburr|pack|pallet/i.test(name) ? 'bench' : 'table';
+export const machineOf = name => /lathe/i.test(name) ? 'lathe' : /mill/i.test(name) ? 'mill' : /case pack/i.test(name) ? 'casepacker'
+  : /palletis/i.test(name) ? 'palletcell' : /weld/i.test(name) ? 'weldcell' : /deburr|pack|pallet/i.test(name) ? 'bench' : 'table';
 
 function machine(kind, ox, oy) {
   if (kind === 'lathe') {
