@@ -66,7 +66,8 @@ export async function loadSite(site, { days = 42 } = {}) {
 }
 
 export async function reportHtml(data, id) {
-  if (data.demo) return data.reports.find(r => r.id === id).html();
+  const local = data.reports.find(r => r.id === id && r.html);       // demo reports and 'this week so far', made here
+  if (local) return local.html();
   const [r] = await rest(`monitor_reports?id=eq.${+id}&select=html`);
   if (!r) throw new Error('That report is no longer available.');
   return r.html;

@@ -3,7 +3,7 @@
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { demoData, listSites, loadSite, reportHtml, saveSettings, createSite } from './data.js';
-import { analyseRobot, byRobot } from './engine/analyse.js';
+import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings } from './engine/shifts.js';
 import { chart } from './engine/render.js';
 import { renderProduction } from './engine/shifts.js';
@@ -56,6 +56,14 @@ function useData(data) {
   const order = data.settings.line || [];
   state.robots.sort((a, b) => ((order.indexOf(a.serial) + 1) || 99) - ((order.indexOf(b.serial) + 1) || 99) || a.serial.localeCompare(b.serial));
   state.analyses.clear(); state.shell = null;
+  // 'This week so far': one report per robot over the same 7 days the app shows, made in the browser from the same data,
+  // so the report and the robot's status never describe different weeks. Finished weekly reports follow it.
+  data.reports = [...state.robots.map(r => {
+    const last = r.hours.at(-1), date = (last?.periodTo || last?.periodFrom || '').slice(0, 10);
+    return { id: `now|${r.serial}`, serial: r.serial, soFar: true, week_ending: date, title: `${nameOf(r)}, this week so far`,
+      html: () => { try { return weeklyReport({ hours: r.hours, events: r.events, site: state.site }, { title: 'This week so far' }); }
+        catch (e) { return `<!doctype html><meta charset="utf-8"><p style="font:15px/1.5 Barlow,Arial,sans-serif;padding:16px">No report yet: ${esc(e.message)}. It starts once the robot has data after its first 3 days.</p>`; } } };
+  }).filter(x => x.week_ending), ...data.reports.filter(x => !x.soFar)];
 }
 const nameOf = r => state.data.settings.robots?.[r.serial]?.name || [r.robot?.model, r.serial].filter(Boolean).join(' ');
 function analysis(r) {
@@ -178,7 +186,7 @@ function panelHtml(r, a) {
   const flags = a.findings.filter(f => f.level !== 'ok').sort((x, y) => (x.level === 'act' ? 0 : 1) - (y.level === 'act' ? 0 : 1));
   const w = a.trend.joints.filter(j => j.weeksLeft != null).sort((x, y) => x.weeksLeft - y.weeksLeft)[0];
   const last = a.latest, quiet = last && Date.now() - Date.parse(last.periodTo || last.periodFrom) > 2 * 3600e3 && !state.data.demo;
-  const report = state.data.reports.filter(x => reportRobot(x) === r.serial).sort((x, y) => (x.week_ending < y.week_ending ? 1 : -1))[0];
+  const report = state.data.reports.find(x => x.soFar && x.serial === r.serial) || state.data.reports.filter(x => reportRobot(x) === r.serial).sort((x, y) => (x.week_ending < y.week_ending ? 1 : -1))[0];
   return `${head}<div class="vpbody">
 <p class="vpstatus lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}${flags.length ? `: ${esc(flags.map(f => f.check.toLowerCase()).join(', '))}` : ''}</p>
 <p class="ccbig"><b>${pc(a.production.total.producingShare)}</b> of shift hours producing this week</p>
@@ -189,7 +197,7 @@ ${quiet ? '<p class="small"><b>No data for 2 hours: check the monitor PC is on.<
 ${flags.length ? flags.map(f => `<div class="vpfind"><h3 class="lvl ${f.level}">${mark(f.level)} ${esc(f.check)}</h3><p>${esc(f.detail)}</p>
 <div class="why"><span class="k">Why Halberd says so</span><p>${whyOf(f)}</p></div></div>`).join('')
   : '<p>Nothing needs attention this week. Every check is within this robot\'s normal.</p>'}
-${report ? `<p><a href="#/report/${encodeURIComponent(report.id)}">Open the report for the week to ${esc(report.week_ending)}</a></p>` : ''}</div>`;
+${report ? `<p><a href="#/report/${encodeURIComponent(report.id)}">${report.soFar ? 'Open this week\'s report so far' : `Open the report for the week to ${esc(report.week_ending)}`}</a></p>` : ''}</div>`;
 }
 
 // ---- Robots: the factory floor -------------------------------------------------------------------------------------
@@ -255,6 +263,7 @@ function frameLine() {
     const f = $('f3d') && $('f3d').contentWindow && $('f3d').contentWindow.factory;
     if (!f || !f.stationCenter) { if (++tries < 40) setTimeout(go, 250); return; }
     try { if ($('f3d').contentWindow.halberdFrameLine) $('f3d').contentWindow.halberdFrameLine(); } catch (e) {}
+    markers3d(f);
     // Clicking a cell in the 3D view opens that robot here: watch the simulation's selection and follow it.
     let last = f.sel ?? null;
     clearInterval(state.f3dPoll);
@@ -268,6 +277,37 @@ function frameLine() {
     }, 200);
   };
   go();
+}
+// A chip over each cell whose robot had stops this week or isn't OK: the outliner's status mark and the week's stop count.
+// Plain HTML laid over the 3D view and pinned to the cell every frame, so it stays sharp outside the lens's focus band.
+function markers3d(f) {
+  try {
+    const wrap = $('f3d').closest('.f3dwrap'), w = $('f3d').contentWindow, cam = f.world.look.camera;
+    if (!wrap || !state.shell || !cam) return;
+    wrap.querySelector('.f3dmarks')?.remove();
+    const box = document.createElement('div'); box.className = 'f3dmarks'; box.setAttribute('aria-hidden', 'true'); wrap.append(box);
+    const pins = [];
+    for (const { r, a } of state.shell.rows) {
+      const st = f.world.plan.stations.find(x => x.name === nameOf(r)), lvl = lvlOf(a), n = a?.stops?.length || 0;
+      if (!st || lvl === 'learning' || (lvl === 'ok' && !n)) continue;
+      const el = document.createElement('a'); el.className = `f3dmark lvl ${lvl}`; el.href = `#/robots/${encodeURIComponent(r.serial)}`; el.tabIndex = -1;
+      el.innerHTML = `${mark(lvl)}<span>${n ? `${n} stop${n === 1 ? '' : 's'}` : LEVEL[lvl]}</span>`;
+      box.append(el); pins.push({ el, p: f.stationCenter(st.id).clone().setY(3.6) });
+    }
+    const v = new w.THREE.Vector3();
+    const place = () => {
+      if (!box.isConnected) return;
+      const W = box.clientWidth, H = box.clientHeight;
+      for (const { el, p } of pins) {
+        v.copy(p).project(cam);
+        const on = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
+        el.style.display = on ? '' : 'none';
+        if (on) el.style.transform = `translate(${((v.x + 1) / 2 * W).toFixed(1)}px, ${((1 - v.y) / 2 * H).toFixed(1)}px) translate(-50%, -100%)`;
+      }
+      w.requestAnimationFrame(place);
+    };
+    place();
+  } catch (e) {}
 }
 // The other way: picking a robot in the outliner, a chip or the plan glides the 3D camera to its cell and outlines it.
 function focus3d(r) {
@@ -327,7 +367,7 @@ ${a.stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(
 <p class="row"><button id="openRecord">Open the service record</button></p>
 <div id="recordOut"></div>
 <h2>Weekly reports</h2>
-${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">Week to ${esc(x.week_ending)}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
+${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">${x.soFar ? 'This week so far' : `Week to ${esc(x.week_ending)}`}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
   };
   page(`${head}
 <p class="verdict"><span class="lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}.</span> ${lvl === 'ok' ? 'Nothing needs attention this week.' : 'Something changed against its normal. See Health.'}</p>
@@ -478,6 +518,7 @@ ${q.reasons.length ? `<div class="tablewrap"><table><tr><th>Reject reason</th><t
 // Which robot a report is for. A site's reports name their robot in the title ("…, serial 20235300101"); one
 // without a serial can only be placed when the site has a single robot.
 function reportRobot(x) {
+  if (x.serial) return x.serial;
   if (state.data.demo) return x.id.split('|')[1];
   const m = x.title.match(/serial ([A-Za-z0-9-]+)/);
   return m ? m[1] : state.robots.length === 1 ? state.robots[0].serial : null;
@@ -512,7 +553,7 @@ function reportsPage() {
     if ($('repClearRobot')) $('repClearRobot').onclick = () => { v.robot = ''; $('repRobot').value = ''; v.page = 1; draw(); };
     const sortBtn = `<button type="button" class="sortBtn" id="repSort" aria-label="Week to, sorted ${v.asc ? 'oldest' : 'newest'} first. Change order">Week to <span aria-hidden="true">${v.asc ? '↑' : '↓'}</span></button>`;
     $('repTable').innerHTML = `<div class="tablewrap"><table><thead><tr><th aria-sort="${v.asc ? 'ascending' : 'descending'}">${sortBtn}</th><th>Robot</th></tr></thead><tbody>${
-      shown.length ? shown.map(r => `<tr><td class="num">${esc(r.week_ending)}</td><td><a class="rowlink" href="#/report/${encodeURIComponent(r.id)}">${esc(robotName(r))}</a></td></tr>`).join('')
+      shown.length ? shown.map(r => `<tr><td class="num">${esc(r.week_ending)}${r.soFar ? ', so far' : ''}</td><td><a class="rowlink" href="#/report/${encodeURIComponent(r.id)}">${esc(robotName(r))}</a></td></tr>`).join('')
       : `<tr><td colspan="2" class="emptyrow">${all.length ? 'No reports match. <button type="button" class="linkBtn" id="repReset">Clear search and filter</button>'
         : 'The first weekly report arrives after the robot\'s first full week. Until then, each robot\'s page shows this week as it happens. <a href="#/robots">See this week</a>'}</td></tr>`}</tbody></table></div>`;
     $('repSort').onclick = () => { v.asc = !v.asc; draw(); $('repSort').focus(); };
@@ -538,8 +579,8 @@ async function reportPage(id) {
   const r = state.data.reports.find(x => String(x.id) === id);
   if (!r) return page('<p>That report isn\'t available. <a href="#/reports">All reports</a></p>', 'reports');
   reportId = r.id;
-  page(`<p><a href="#/reports">All reports</a></p><h1>${esc(r.title)}</h1><p class="muted">Week to ${esc(r.week_ending)}</p>
-${state.data.demo ? '<p class="muted">Sharing works on your own site: a private link to this report only, for the integrator who services the robot.</p>' : `<h2>Share with your integrator</h2>
+  page(`<p><a href="#/reports">All reports</a></p><h1>${esc(r.title)}</h1><p class="muted">${r.soFar ? `The 7 days to ${esc(r.week_ending)}, the same week the robot pages show. It changes as data arrives; the full weekly report follows when the week ends.` : `Week to ${esc(r.week_ending)}`}</p>
+${state.data.demo || r.soFar ? `<p class="muted">${r.soFar ? 'Sharing works on finished weekly reports: a private link to one report, for the integrator who services the robot.' : 'Sharing works on your own site: a private link to this report only, for the integrator who services the robot.'}</p>` : `<h2>Share with your integrator</h2>
 <p>A private link to this report only, so whoever services the robot arrives knowing what's wrong. It stops working after the days you choose.</p>
 <div class="row"><label>Link lasts <select id="shareDays"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
 <button id="shareBtn">Make a link</button><button id="unshareBtn" class="secondary">End every link to this report</button></div>
@@ -552,7 +593,7 @@ ${state.data.demo ? '<p class="muted">Sharing works on your own site: a private 
   if (!frame || reportId !== r.id) return;           // moved to another page while the report was being made
   frame.srcdoc = html;
   $('printReport').onclick = () => $('reportFrame').contentWindow.print();
-  if (state.data.demo) return;
+  if (state.data.demo || r.soFar) return;
   $('shareBtn').onclick = e => busy(e.target, async () => {
     const token = await rpc('monitor_share_report', { p_report: reportId, p_days: +$('shareDays').value });
     const link = new URL('shared.html', here).href + '#t=' + token;

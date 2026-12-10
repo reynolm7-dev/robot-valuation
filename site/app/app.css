@@ -422,3 +422,14 @@ th { font-weight: 600; font-size: 13px }
 .vptabs a { font-family: var(--font-sans); font-size: 14px }
 .rtabs a { font-family: var(--font-sans) }
 .vptabs a { padding: 12px 6px; font-size: 13.5px }
+/* Status chips pinned over the cells in the live 3D view */
+.f3dwrap { position: relative }
+.f3dmarks { position: absolute; inset: 0; pointer-events: none; overflow: hidden }
+.f3dmark { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; background: rgba(0,0,0,.86);
+  border: 1px solid currentColor; color: var(--steel); font: 600 13px/1.2 var(--font-sans); text-decoration: none; white-space: nowrap; pointer-events: auto }
+.f3dmark span { color: var(--ink) }
+.f3dmark.act { color: var(--flagged) } .f3dmark.watch { color: var(--brass) }
+.f3dmark::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 1px; height: 6px; background: currentColor }
+.f3dmark .mark { width: 15px; height: 15px }
+@media (prefers-reduced-motion: no-preference) { .f3dmark.act { animation: f3dpulse 1.6s ease-in-out infinite } }
+@keyframes f3dpulse { 50% { box-shadow: 0 0 0 4px rgba(255,107,61,.25) } }
