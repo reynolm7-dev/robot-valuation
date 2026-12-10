@@ -20,7 +20,7 @@ if (FactorySkill.Kit && typeof document !== 'undefined') (() => {
     return [h * 60, s, l]
   }
   // rgb 0..255 in, rgb 0..255 out
-  function brandRGB(r, g, b) {
+  function brandRGB(r, g, b, lift) {
     const [h, s, l] = hsl(r, g, b)
     if (s > 0.6 && l > 0.3 && l < 0.8 && h >= 28 && h <= 62) return BRASS   // safety yellow, accents: the one brass
     // everything else keeps its own hue at reduced strength (KEEP), pulled slightly toward steel, so the scene reads as
@@ -28,12 +28,15 @@ if (FactorySkill.Kit && typeof document !== 'undefined') (() => {
     const L = Math.min(l, 0.86) * 255, scale = Math.min(1, 0.86 / Math.max(l, 0.01))
     const grey = mix([L, L, L], STEEL.map(v => v * (L / 150)), 0.08)
     // then dim it to the app's dark ground: light parts (machines, walls) keep more of their lightness than the rest
-    const dim = l > 0.8 ? 0.6 : 0.44
+    const dim = lift ? 0.74 : l > 0.8 ? 0.6 : 0.44
     return mix(grey, [r * scale, g * scale, b * scale], KEEP).map(v => v * dim)
   }
-  const brand = c => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c)); if (!m) return c; const n = parseInt(m[1], 16); return hex(...brandRGB(n >> 16, (n >> 8) & 255, n & 255)) }
+  // Each colour is branded once: palette colours already branded pass through the material wrappers unchanged.
+  const branded = new Set()
+  const brand = (c, lift) => { if (branded.has(c)) return c; const m = /^#?([0-9a-f]{6})$/i.exec(String(c)); if (!m) return c; const n = parseInt(m[1], 16); const o = hex(...brandRGB(n >> 16, (n >> 8) & 255, n & 255, lift)); branded.add(o); return o }
   K.brand = brand
-  for (const k of Object.keys(K.C)) K.C[k] = brand(K.C[k])
+  // Machine bodies (the kit's cream, white and bone) are lifted so they stand out from the dark hall.
+  for (const k of Object.keys(K.C)) K.C[k] = brand(K.C[k], ['cream', 'white', 'bone', 'paper'].includes(k))
   K.ACCENTS = ['#f9a800']
   const wrap = f => (c, ...a) => { const m = f(brand(c), ...a); m.userData.branded = true; return m }
   K.paint = wrap(K.paint); K.metal = wrap(K.metal); K.emit = wrap(K.emit)
