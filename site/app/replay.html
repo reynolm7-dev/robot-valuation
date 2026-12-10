@@ -28,12 +28,17 @@
           <label>Speed <select id="speed"><option value="0.5">Half</option><option value="1" selected>Real time</option><option value="2">Double</option></select></label>
         </div>
         <label>Time <input id="scrub" type="range" min="0" max="0" value="0"></label>
+        <p class="muted keys">Keys: <kbd>Space</kbd> play or pause, <kbd>&larr;</kbd> <kbd>&rarr;</kbd> step one reading (with Shift, ten), <kbd>S</kbd> go to the stop.</p>
       </div>
     </div>
   </section>
   <section class="win" id="chartWin" hidden>
     <div class="winhead"><h2 id="chartTitle">Motor current</h2></div>
     <div class="winbody">
+      <div class="row" style="margin:0 0 12px">
+        <label>Joint <select id="chartJoint"><option value="0">Base</option><option value="1">Shoulder</option><option value="2">Elbow</option><option value="3">Wrist 1</option><option value="4">Wrist 2</option><option value="5">Wrist 3</option></select></label>
+        <label>Show <select id="chartMeasure"><option value="current">Motor current</option><option value="speed">Speed</option><option value="temp">Temperature</option></select></label>
+      </div>
       <canvas id="chart" class="replaychart" width="800" height="160" aria-label="Motor current over the recording, with the stop marked"></canvas>
       <p class="muted" id="chartNote"></p>
     </div>

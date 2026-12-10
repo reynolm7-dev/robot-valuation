@@ -67,6 +67,14 @@ function cap(ctx, p, r, stopped, flag) {
 const shade = document.createElement('canvas');
 function scaleAt(p) { return canvas.width / 2.6 * zoom * 4 / (4 + p[2]); }   // pixels per metre at that depth
 
+// The playback position is fractional: between two readings the joint angles are interpolated, so motion is smooth
+// even though the monitor records about five readings a second. Readings and the chart cursor use the nearest reading.
+const near = () => Math.min(samples.length - 1, Math.round(frame));
+function qAt(f) {
+  const i = Math.floor(f), k = f - i, a = samples[i].actual_q, b = samples[Math.min(samples.length - 1, i + 1)].actual_q;
+  if (!k) return a;
+  return a.map((v, j) => { let d = b[j] - v; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; return v + d * k; });
+}
 function draw() {
   const W = canvas.width, H = canvas.height, flag = css('--flagged'), brass = css('--brass');
   ctx.clearRect(0, 0, W, H);
@@ -79,10 +87,10 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.moveTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.stroke();
   }
   ctx.strokeStyle = css('--rule-strong'); ctx.lineWidth = 1.5; ctx.beginPath(); corner.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.stroke();
-  const s = samples[frame];
+  const s = samples[near()];
   if (!s?.actual_q) return;
-  const { pts } = jointPositions(s.actual_q, model);
-  const stopped = s.timestamp >= stopAt;
+  const { pts } = jointPositions(qAt(frame), model);
+  const tNow = tAt(frame), stopped = tNow >= stopAt;
   const col = stopped ? { body: ARM.body, hi: ARM.hi, lo: ARM.lo } : ARM;
   // Shadow: the arm flattened onto the floor, straight down.
   // Drawn solid on a scratch canvas, then laid down once at low opacity, so overlapping links don't stack darker.
@@ -99,9 +107,10 @@ function draw() {
   ctx.beginPath(); ctx.ellipse(b0[0], b0[1], r0, r0 * squash, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = ARM.cap; ctx.beginPath(); ctx.ellipse(b0[0], b0[1] - r0 * 0.15, r0 * 0.7, r0 * 0.7 * squash, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   // Trail: where the tool tip has been over the last few seconds.
-  const from = Math.max(0, frame - 25);
+  const from = Math.max(0, Math.floor(frame) - 25);
   ctx.strokeStyle = brass; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
-  for (let k = from; k <= frame; k++) { const tip = project(jointPositions(samples[k].actual_q, model).pts[6]); k === from ? ctx.moveTo(tip[0], tip[1]) : ctx.lineTo(tip[0], tip[1]); }
+  for (let k = from; k <= Math.floor(frame); k++) { const tip = project(jointPositions(samples[k].actual_q, model).pts[6]); k === from ? ctx.moveTo(tip[0], tip[1]) : ctx.lineTo(tip[0], tip[1]); }
+  { const tip = project(pts[6]); ctx.lineTo(tip[0], tip[1]); }
   ctx.globalAlpha = 0.85; ctx.stroke(); ctx.globalAlpha = 1;
   // Links far to near, each with the cap at its far end, so nearer parts cover farther ones.
   const P = pts.map(project);
@@ -111,17 +120,20 @@ function draw() {
     seg(ctx, P[i], P[i + 1], w, col, stopped, flag);
     cap(ctx, P[i + 1], Math.max(4, RAD[Math.min(5, i + 1)] * 1.15 * scaleAt(P[i + 1])), stopped, flag);
   }
-  const t = s.timestamp - stopAt;
+  const t = tNow - stopAt;
   ctx.fillStyle = stopped ? flag : css('--ink-muted'); ctx.font = `${13 * devicePixelRatio}px Barlow, system-ui, sans-serif`;
   ctx.fillText(`${Math.abs(t).toFixed(1)} s ${t >= 0 ? 'after' : 'before'} the stop`, 12 * devicePixelRatio, 22 * devicePixelRatio);
-  $('readings').innerHTML = JOINTS.map((n, j) => `<tr${j === peakJ ? ' class="hl"' : ''}><td>${n}</td><td class="num">${(s.actual_current?.[j] ?? 0).toFixed(2)} A</td><td class="num">${(s.actual_qd?.[j] ?? 0).toFixed(2)} rad/s</td><td class="num">${(s.joint_temperatures?.[j] ?? 0).toFixed(1)} °C</td></tr>`).join('');
-  $('scrub').value = frame;
+  $('readings').innerHTML = JOINTS.map((n, j) => `<tr${j === chartJ ? ' class="hl"' : ''}><td>${n}</td><td class="num">${(s.actual_current?.[j] ?? 0).toFixed(2)} A</td><td class="num">${(s.actual_qd?.[j] ?? 0).toFixed(2)} rad/s</td><td class="num">${(s.joint_temperatures?.[j] ?? 0).toFixed(1)} °C</td></tr>`).join('');
+  $('scrub').value = near();
   drawChart();
 }
 
-// The current of the joint whose current moved most in this recording, over time, with the stop and this moment marked.
+// One joint's current, speed or temperature over the recording, with the stop and this moment marked. It opens on the
+// joint whose current moved most; the two pickers above it change the joint and the measure.
 const chart = document.getElementById('chart'), cx = chart.getContext('2d');
-let peakJ = 0;
+const MEASURES = { current: { key: 'actual_current', unit: 'A', name: 'motor current', dp: 1 }, speed: { key: 'actual_qd', unit: 'rad/s', name: 'speed', dp: 2 }, temp: { key: 'joint_temperatures', unit: '°C', name: 'temperature', dp: 1 } };
+let peakJ = 0, chartJ = 0, measure = 'current';
+const tAt = f => { const i = Math.floor(f), k = f - i, a = samples[i].timestamp, b = samples[Math.min(samples.length - 1, i + 1)].timestamp; return a + (b - a) * k; };
 function pickPeak() {
   let best = -1;
   for (let j = 0; j < 6; j++) {
@@ -130,39 +142,73 @@ function pickPeak() {
   }
 }
 function chartX(i) { return 40 * devicePixelRatio + (chart.width - 52 * devicePixelRatio) * (i / Math.max(1, samples.length - 1)); }
+function chartLabels() {
+  const M = MEASURES[measure];
+  $('chartTitle').textContent = `${JOINTS[chartJ]} ${M.name}`;
+  const v = samples.map(s => s[M.key]?.[chartJ] ?? 0), flat = Math.max(...v) - Math.min(...v) < 1e-9;
+  $('chartNote').textContent = `${flat ? `The ${JOINTS[chartJ].toLowerCase()} ${M.name} stayed at ${v[0].toFixed(M.dp)} ${M.unit} through this recording. ` : chartJ === peakJ && measure === 'current' ? `The ${JOINTS[chartJ].toLowerCase()} is the joint whose current moved most in this recording. ` : ''}Click or drag along the chart to move the arm to that moment.`;
+}
+$('chartJoint').onchange = e => { chartJ = +e.target.value; chartLabels(); draw(); };
+$('chartMeasure').onchange = e => { measure = e.target.value; chartLabels(); draw(); };
 function drawChart() {
   const W = chart.width, H = chart.height, dpr = devicePixelRatio, top = 10 * dpr, bot = H - 22 * dpr;
-  const v = samples.map(s => s.actual_current?.[peakJ] ?? 0), lo = Math.min(...v), hi = Math.max(...v), rng = hi - lo || 1;
+  const M = MEASURES[measure], v = samples.map(s => s[M.key]?.[chartJ] ?? 0), vlo = Math.min(...v), vhi = Math.max(...v);
+  // Pad the range so the line never sits on the frame; a flat reading gets a band around it rather than a zero range.
+  const pad = vhi - vlo > 1e-9 ? (vhi - vlo) * 0.08 : Math.max(Math.abs(vlo) * 0.05, 0.5), lo = vlo - pad, hi = vhi + pad, rng = hi - lo;
   const y = c => bot - (c - lo) / rng * (bot - top);
   cx.clearRect(0, 0, W, H);
   cx.font = `${11 * dpr}px Barlow, system-ui, sans-serif`; cx.fillStyle = css('--ink-muted'); cx.strokeStyle = css('--hairline'); cx.lineWidth = 1;
-  for (const c of [lo, (lo + hi) / 2, hi]) { cx.beginPath(); cx.moveTo(40 * dpr, y(c)); cx.lineTo(W - 12 * dpr, y(c)); cx.stroke(); cx.fillText(`${c.toFixed(1)} A`, 2 * dpr, y(c) + 4 * dpr); }
+  for (const c of [lo, (lo + hi) / 2, hi]) { cx.beginPath(); cx.moveTo(40 * dpr, y(c)); cx.lineTo(W - 12 * dpr, y(c)); cx.stroke(); cx.fillText(`${c.toFixed(M.dp)} ${M.unit}`, 2 * dpr, y(c) + 4 * dpr); }
   const si = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt));
   cx.strokeStyle = css('--flagged'); cx.setLineDash([4 * dpr, 3 * dpr]); cx.beginPath(); cx.moveTo(chartX(si), top); cx.lineTo(chartX(si), bot); cx.stroke(); cx.setLineDash([]);
   cx.fillStyle = css('--flagged'); cx.fillText('Stop', chartX(si) + 4 * dpr, H - 6 * dpr);
   cx.strokeStyle = css('--ink'); cx.lineWidth = 2 * dpr / 1.5; cx.lineJoin = 'round'; cx.beginPath();
   v.forEach((c, i) => i ? cx.lineTo(chartX(i), y(c)) : cx.moveTo(chartX(i), y(c))); cx.stroke();
   cx.strokeStyle = css('--brass'); cx.lineWidth = 2 * dpr; cx.beginPath(); cx.moveTo(chartX(frame), top); cx.lineTo(chartX(frame), bot); cx.stroke();
-  cx.fillStyle = css('--brass'); cx.beginPath(); cx.arc(chartX(frame), y(v[frame]), 4 * dpr, 0, Math.PI * 2); cx.fill();
+  cx.fillStyle = css('--brass'); cx.beginPath(); cx.arc(chartX(frame), y(v[near()]), 4 * dpr, 0, Math.PI * 2); cx.fill();
 }
 chart.addEventListener('pointerdown', e => { const scrubTo = ev => { const r = chart.getBoundingClientRect();
   const f = ((ev.clientX - r.left) * devicePixelRatio - 40 * devicePixelRatio) / (chart.width - 52 * devicePixelRatio);
-  frame = Math.round(Math.max(0, Math.min(1, f)) * (samples.length - 1)); draw(); };
+  frame = Math.max(0, Math.min(1, f)) * (samples.length - 1); draw(); };
   scrubTo(e); chart.setPointerCapture(e.pointerId); chart.onpointermove = scrubTo; chart.onpointerup = () => { chart.onpointermove = null; }; });
 
 let zoomSet = false;
 function size() { const w = canvas.clientWidth; if (!zoomSet) { zoomSet = true; if (w < 560) zoom = 1.9; } canvas.width = w * devicePixelRatio; canvas.height = Math.min(w * 0.62, 560) * devicePixelRatio;
   chart.width = chart.clientWidth * devicePixelRatio; chart.height = 160 * devicePixelRatio; draw(); }
-function tick() { if (!playing) return; frame = (frame + 1) % samples.length; draw(); setTimeout(() => requestAnimationFrame(tick), 200 / +$('speed').value); }
+// Playback runs on the recording's own clock: each animation frame moves on by the real time passed times the speed.
+let lastT = 0;
+function tick(now) {
+  if (!playing) return;
+  const dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0; lastT = now;
+  let t = tAt(frame) + dt * +$('speed').value, i = Math.floor(frame);
+  while (i < samples.length - 1 && samples[i + 1].timestamp <= t) i++;
+  if (i >= samples.length - 1) { frame = samples.length - 1; setPlaying(false); draw(); return; }
+  const a = samples[i].timestamp, b = samples[i + 1].timestamp;
+  frame = i + Math.min(1, Math.max(0, (t - a) / ((b - a) || 1)));
+  draw(); requestAnimationFrame(tick);
+}
+function setPlaying(on) {
+  if (on && frame >= samples.length - 1) frame = 0;
+  playing = on; $('play').textContent = on ? 'Pause' : 'Play'; lastT = 0;
+  if (on) requestAnimationFrame(tick);
+}
+const step = n => { setPlaying(false); frame = Math.max(0, Math.min(samples.length - 1, Math.round(frame) + n)); draw(); };
+const toStop = () => { setPlaying(false); frame = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt)); draw(); };
+addEventListener('keydown', e => {
+  if (!samples.length || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, select, textarea, button')) return;
+  if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step((e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 1)); }
+  else if (e.key === 's' || e.key === 'S') toStop();
+});
 
 let drag = null;
 canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => { if (!drag) return; yaw += (e.clientX - drag[0]) / 150; pitch = Math.max(-0.2, Math.min(1.4, pitch + (e.clientY - drag[1]) / 150)); drag = [e.clientX, e.clientY]; draw(); });
 canvas.addEventListener('pointerup', () => { drag = null; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(0.5, Math.min(3, zoom * (e.deltaY < 0 ? 1.1 : 0.9))); draw(); }, { passive: false });
-$('scrub').oninput = e => { frame = +e.target.value; draw(); };
-$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; if (playing) tick(); };
-$('toStop').onclick = () => { frame = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt)); draw(); };
+$('scrub').oninput = e => { setPlaying(false); frame = +e.target.value; draw(); };
+$('play').onclick = () => setPlaying(!playing);
+$('toStop').onclick = toStop;
 addEventListener('resize', size);
 
 async function load() {
@@ -187,9 +233,9 @@ async function load() {
   $('scrub').max = samples.length - 1;
   frame = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt - 5));
   $('controls').hidden = false; $('chartWin').hidden = false; $('readWin').hidden = false;
-  pickPeak();
-  $('chartTitle').textContent = `${JOINTS[peakJ]} motor current`;
-  $('chartNote').textContent = `The ${JOINTS[peakJ].toLowerCase()} is the joint whose current moved most in this recording. Click or drag along the chart to move the arm to that moment.`;
+  pickPeak(); chartJ = peakJ; $('chartJoint').value = String(peakJ);
+  for (const [k, M] of Object.entries(MEASURES)) if (!samples.some(s => Array.isArray(s[M.key]))) $('chartMeasure').querySelector(`[value=${k}]`).remove();
+  chartLabels();
   size();
 }
 load().catch(err => { $('when').textContent = err.message; $('when').classList.add('bad'); });

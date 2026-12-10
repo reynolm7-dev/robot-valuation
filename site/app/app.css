@@ -397,3 +397,5 @@ th { background: var(--surface-sunken) }
 .replayview { cursor: grab; touch-action: none }
 .replaychart { height: 160px; cursor: ew-resize; touch-action: none }
 tr.hl td { background: var(--brass-wash) }
+.keys { margin: 10px 0 0; font-size: 14px }
+kbd { font: 500 12px/1 Barlow, system-ui, sans-serif; border: 1px solid var(--rule-strong); border-bottom-width: 2px; padding: 2px 6px; background: var(--surface-sunken); color: var(--ink) }
