@@ -253,10 +253,10 @@ addEventListener('resize', size);
 async function load() {
   const p = new URLSearchParams(location.search);
   let e, rest2 = [];
-  if (p.get('demo')) $('backLink').href = './?demo=1#/robots';
+  if (p.get('demo')) $('backLink').href = `./?demo=${encodeURIComponent(p.get('demo'))}#/robots`;
   if (p.get('event')) {
     const { demoData } = await import('./data.js');
-    const evts = demoData().events;
+    const evts = demoData(p.get('demo') === '1' ? 'shop' : p.get('demo')).events;
     e = evts.find(x => x.id === p.get('event'));
     if (e) rest2 = evts.filter(x => x.id !== e.id && x.robot?.serial && x.robot.serial === e.robot?.serial);
     if (!e) throw new Error('That demo stop isn\'t in this demo. Open one from the demo factory.');

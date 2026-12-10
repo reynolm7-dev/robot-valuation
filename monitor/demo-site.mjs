@@ -19,16 +19,72 @@ export const DEMO_SETTINGS = {
   line: ['20235300101', '20235300102', '20225300417'],
 };
 
-const ROBOTS = [
+const SHOP_ROBOTS = [
   { serial: '20235300101', model: 'UR10e', cycle: 62, night: true, payload: 4.2, amps: [1.1, 5.2, 3.6, 0.8, 0.25, 0.2], watts: [310, 95], grip: true },
   { serial: '20235300102', model: 'UR10e', cycle: 88, payload: 6.5, amps: [1.3, 6.1, 4.0, 0.9, 0.3, 0.2], watts: [330, 95], wear: 0.03, share: [0.9, 0.98] },
-  { serial: '20225300417', model: 'UR5e', cycle: 41, payload: 1.2, amps: [0.5, 3.4, 2.3, 0.4, 0.1, 0.08], watts: [170, 70], vacuum: true, collisions: true },
+  { serial: '20225300417', model: 'UR5e', cycle: 41, payload: 1.2, amps: [0.5, 3.4, 2.3, 0.4, 0.1, 0.08], watts: [170, 70], vacuum: true, collisions: true, partsLog: true },
 ];
 
+// The two other demo sites. Same rules as the machine shop: every story is in the data, and the app has to find it.
+//   Packing: Line A's palletiser (a UR20) runs its shoulder hot on the late shift and holds up the infeed conveyor;
+//     Line A's case packer is losing vacuum (worn cups); Line B's infeed belt motor draws more and more current
+//     (belt tension), and its layer palletiser keeps stopping on misaligned layers.
+//   Welding: cell 2's shielding gas flow is falling (a leak), cell 1's wire feed motor draws more (a worn liner), and
+//     cell 3 keeps stopping on its safeguard with the speed down first (people walking into the cell to load parts).
+const SHIFTS2 = [{ name: 'Early', from: '06:00', to: '14:00' }, { name: 'Late', from: '14:00', to: '22:00' }];
+export const FACTORIES = {
+  shop: { name: 'Demo factory (simulated data)', label: 'Machine shop', settings: DEMO_SETTINGS, robots: SHOP_ROBOTS,
+    machines: [
+      { id: 'm-lathe', kind: 'cnc', name: 'Cell 1: CNC lathe', model: '2-axis lathe', night: true, cycle: 62, share: 0.88, signals: { spindleLoad: 42 },
+        alarms: [['A-112', 'Coolant level low', 0.004]] },
+      { id: 'm-mill', kind: 'cnc', name: 'Cell 2: CNC mill', model: '3-axis machining centre', cycle: 88, share: 0.94, signals: { spindleLoad: 55 },
+        drift: { spindleLoad: 0.16 }, late: true, alarms: [['T-204', 'Tool life reached', 0.006, 3]] },
+      { id: 'm-conv', kind: 'conveyor', name: 'Outfeed conveyor', model: 'Belt conveyor, 6 m', cycle: 41, share: 0.8, starved: 0.12, signals: { motorCurrent: 2.1 } },
+      { id: 'm-pal', kind: 'palletiser', name: 'End-of-line palletiser', model: 'Layer palletiser', cycle: 240, share: 0.7, signals: { layerSeconds: 38 },
+        alarms: [['P-031', 'Pallet dispenser empty', 0.015, 11]] },
+    ] },
+  packing: { name: 'Packing site (simulated data)', label: 'Packing and palletising',
+    settings: { timezone: 'Europe/Dublin', shifts: SHIFTS2, unattended: [], targetCycleSeconds: null, partsPerCycle: 1, priceEurPerKwh: 0.26, eurPerPart: 1.2, hoursPerWeek: 80,
+      spares: [{ joint: 'Shoulder', part: 'UR20 shoulder joint, exchange unit', leadTimeWeeks: 6, priceEur: 4200 }],
+      robots: { '20245300511': { name: 'Line A: case packer' }, '20245300512': { name: 'Line A: palletiser' }, '20245300513': { name: 'Line B: case packer' } },
+      line: ['20245300511', '20245300512', '20245300513'] },
+    robots: [
+      { serial: '20245300511', model: 'UR10e', cycle: 24, payload: 6, amps: [1.2, 5.6, 3.8, 0.9, 0.3, 0.2], watts: [320, 95], vacuum: true, vacDrop: 0.14 },
+      { serial: '20245300512', model: 'UR20', cycle: 32, payload: 18, amps: [2.4, 9.8, 6.1, 1.4, 0.5, 0.3], watts: [520, 120], hot: 24, share: [0.84, 0.92] },
+      { serial: '20245300513', model: 'UR10e', cycle: 26, payload: 6, amps: [1.2, 5.5, 3.7, 0.9, 0.3, 0.2], watts: [320, 95], share: [0.78, 0.88] },
+    ],
+    machines: [
+      { id: 'p-convA', kind: 'conveyor', name: 'Line A: infeed conveyor', model: 'Roller conveyor, 12 m', cycle: 24, share: 0.82, blocked: 0.03, blockedLate: 0.13, signals: { motorCurrent: 3.2 } },
+      { id: 'p-convB', kind: 'conveyor', name: 'Line B: infeed conveyor', model: 'Belt conveyor, 9 m', cycle: 26, share: 0.8, starved: 0.06, signals: { motorCurrent: 2.6 }, drift: { motorCurrent: 0.36 } },
+      { id: 'p-palB', kind: 'palletiser', name: 'Line B: layer palletiser', model: 'Layer palletiser', cycle: 300, share: 0.72, signals: { layerSeconds: 41 },
+        alarms: [['L-118', 'Layer misaligned', 0.012, 4]] },
+    ],
+    repairs: { '20245300512': [{ daysIn: 12, what: 'Gripper foam pads replaced', by: 'Maintenance' }] } },
+  welding: { name: 'Welding shop (simulated data)', label: 'Welding shop',
+    settings: { timezone: 'Europe/Dublin', shifts: SHIFTS2, unattended: [], targetCycleSeconds: null, partsPerCycle: 1, priceEurPerKwh: 0.28, eurPerPart: 14, hoursPerWeek: 80,
+      spares: [],
+      robots: { '20235300721': { name: 'Weld cell 1: brackets' }, '20235300722': { name: 'Weld cell 2: frames' }, '20225300723': { name: 'Weld cell 3: small parts' } },
+      line: ['20235300721', '20235300722', '20225300723'] },
+    robots: [
+      { serial: '20235300721', model: 'UR10e', cycle: 140, payload: 3.5, amps: [1.0, 4.8, 3.3, 0.8, 0.25, 0.2], watts: [300, 95], share: [0.88, 0.96], ampVar: 0.06 },
+      { serial: '20235300722', model: 'UR10e', cycle: 210, payload: 3.5, amps: [1.0, 4.9, 3.4, 0.8, 0.25, 0.2], watts: [300, 95], share: [0.88, 0.96], ampVar: 0.06 },
+      { serial: '20225300723', model: 'UR5e', cycle: 95, payload: 2.2, amps: [0.5, 3.3, 2.2, 0.4, 0.1, 0.08], watts: [170, 70], share: [0.88, 0.95], ampVar: 0.06, safeguard: true },
+    ],
+    machines: [
+      { id: 'w-ps1', kind: 'welder', name: 'Weld cell 1: power source', model: 'MIG/MAG, 400 A', cycle: 140, share: 0.62, signals: { gasFlow: 15, wireMotorA: 1.8 },
+        drift: { wireMotorA: 0.22 }, alarms: [['W-07', 'Wire stuck to contact tip', 0.01, 2]] },
+      { id: 'w-ps2', kind: 'welder', name: 'Weld cell 2: power source', model: 'MIG/MAG, 400 A', cycle: 210, share: 0.64, signals: { gasFlow: 15, wireMotorA: 1.8 },
+        drift: { gasFlow: -0.32 }, late: true, alarms: [['W-12', 'Gas pressure low', 0.002, 8]] },
+      { id: 'w-ps3', kind: 'welder', name: 'Weld cell 3: power source', model: 'MIG/MAG, 300 A', cycle: 95, share: 0.58, signals: { gasFlow: 14, wireMotorA: 1.5 } },
+    ],
+    repairs: { '20235300722': [{ daysIn: 20, what: 'Torch neck and liner changed', by: 'Maintenance' }] } },
+};
+
 // now: seconds. Returns { name, settings, hours, events, partsCsv, qualityCsv, repairs }.
-export function demoSite({ now = Date.now() / 1000, weeks = 6 } = {}) {
+export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' } = {}) {
+  const F = FACTORIES[factory] ?? FACTORIES.shop, ROBOTS = F.robots;
   const end = Math.floor(now / HOUR) * HOUR, start = end - weeks * WEEK;
-  const local = new Intl.DateTimeFormat('en-GB', { timeZone: DEMO_SETTINGS.timezone, hourCycle: 'h23', weekday: 'short', hour: '2-digit' });
+  const local = new Intl.DateTimeFormat('en-GB', { timeZone: F.settings.timezone, hourCycle: 'h23', weekday: 'short', hour: '2-digit' });
   const at = t => { const p = Object.fromEntries(local.formatToParts(new Date(t * 1000)).map(x => [x.type, x.value])); return { wd: p.weekday, h: +p.hour }; };
   const hours = [], events = [], parts = [], quality = [];
   for (const R of ROBOTS) {
@@ -45,6 +101,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6 } = {}) {
     // Stops: Cell 3 has four protective stops with a current jump in its last week; the others have a couple.
     const stopHours = new Set();
     const lastWeek = slots.filter(x => x.t >= end - WEEK && !x.night);
+    if (R.safeguard) for (let k = 0; k < 5; k++) stopHours.add(lastWeek[Math.floor((k + 0.2 + rand() * 0.6) * lastWeek.length / 5)].t);
     if (R.collisions) for (let k = 0; k < 4; k++) stopHours.add(lastWeek[Math.floor((k + 0.2 + rand() * 0.6) * lastWeek.length / 4)].t);
     for (let k = 0; k < 2; k++) stopHours.add(slots[Math.floor((0.2 + k * 0.45 + rand() * 0.1) * slots.length)].t);
     const mine = [];
@@ -59,7 +116,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6 } = {}) {
       for (let i = 0; i < n; i++) {
         const sec = cs * (1 + (rand() - 0.5) * 0.02);
         cycles.push([r3(t + i * cs + 5), r3(sec), ...R.amps.map((a, j) => r3(a * (j === 1 ? wear : 1) * (1 + (rand() - 0.5) * 0.04)))]);
-        if (R.vacuum && t >= end - 3 * DAY) {                          // the parts log covers Cell 3's last 3 days
+        if (R.partsLog && t >= end - 3 * DAY) {                          // the parts log covers Cell 3's last 3 days
           const id = `DP-${new Date((t + i * cs) * 1000).toISOString().slice(2, 10).replace(/-/g, '')}-${String(parts.length + 1).padStart(5, '0')}`;
           parts.push([id, 'Cell 3', new Date((t + i * cs + 5) * 1000).toISOString(), new Date((t + i * cs + 5 + sec) * 1000).toISOString()]);
           const fail = rand() < (slow > 1 ? 0.12 : 0.006);
@@ -69,7 +126,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6 } = {}) {
       const stops = [], programStops = [];
       if (stopHours.has(t)) {
         const s = t + Math.floor(HOUR * (0.3 + rand() * 0.4));
-        const kind = R.collisions && t >= end - WEEK ? 'Protective stop' : R.night && rand() < 0.5 ? 'Program stopped' : 'Protective stop';
+        const kind = R.safeguard && t >= end - WEEK ? 'Safeguard stop' : R.collisions && t >= end - WEEK ? 'Protective stop' : R.night && rand() < 0.5 ? 'Program stopped' : 'Protective stop';
         (kind === 'Program stopped' ? programStops : stops).push(kind === 'Program stopped' ? s : { at: s, kind });
         if (kind === 'Program stopped') share *= 0.9;
         events.push(stopWindow(R, robot, s, kind, rand, R.collisions && t >= end - WEEK));
@@ -78,8 +135,9 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6 } = {}) {
       const amps = R.amps.reduce((x, y) => x + y, 0), pull = (amps + R.amps[1] * (wear - 1)) / amps;
       const [wOn, wIdle] = [R.watts[1] + (R.watts[0] - R.watts[1]) * pull, R.watts[1]];
       const grips = R.grip ? cycles.map(() => r3((0.21 + (lastDays < 8 ? 0.13 * (8 - lastDays) / 8 : 0)) * (1 + (rand() - 0.5) * 0.08))) : null;
-      const vac = R.vacuum ? cycles.map(() => r3(0.8 - 0.03 * weeksIn / weeks + (rand() - 0.5) * 0.02)) : null;
-      const hot = [33, 36 + (R.wear ? 6 * weeksIn / weeks : 0), 35, 32, 31, 30].map(v => r3(v + (night ? -2 : 0) + rand() * 2));
+      const vac = R.vacuum ? cycles.map(() => r3(0.8 - 0.03 * weeksIn / weeks - (R.vacDrop || 0) * weeksIn / weeks + (rand() - 0.5) * 0.02)) : null;
+      const heat = R.hot ? R.hot * weeksIn / weeks * (h >= 14 && h < 22 ? 1 : 0.55) : 0;
+      const hot = [33, 36 + (R.wear ? 6 * weeksIn / weeks : 0) + heat, 35, 32, 31, 30].map(v => r3(v + (night ? -2 : 0) + rand() * 2));
       const summary = { v: 1, from: t, to: t + HOUR - 0.1, minutes: 60, samples: 18000, poweredMinutes: 60, productiveShare: r3(share), stops, programStops,
         maxTemperature: hot, payloadKg: R.payload, energyWh: r3(share * wOn + (1 - share) * wIdle), idleWh: r3((1 - share) * wIdle),
         ...(grips && { grips }), ...(vac && { vacuum: vac }), cycles };
@@ -93,12 +151,14 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6 } = {}) {
     for (const h of mine) if (Date.parse(h.periodFrom) / 1000 >= t0 + 3 * DAY) h.findings = findings(base, fromWire(h.summary));
     hours.push(...mine);
   }
-  events.forEach((e, i) => { e.id = `demo-${i}`; });
+  events.forEach((e, i) => { e.id = factory === 'shop' ? `demo-${i}` : `${factory}-${i}`; });
+  const machines = F.machines.flatMap(M => machineHours(M, { start, end, weeks, at }));
   const csv = rows => rows.map(r => r.map(v => /[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v).join(',')).join('\n') + '\n';
   return {
-    name: 'Demo factory (simulated data)', settings: DEMO_SETTINGS, hours, events,
+    name: F.name, factory: factory in FACTORIES ? factory : 'shop', settings: F.settings, hours, events, machines,
     partsCsv: csv([['part_id', 'cell', 'start', 'end'], ...parts]), qualityCsv: csv([['part_id', 'result', 'reason'], ...quality]),
-    repairs: { '20235300102': [{ date: new Date((start + 9 * DAY) * 1000).toISOString().slice(0, 10), what: 'Annual service: brakes tested, firmware updated to 5.15', by: 'Integrator' }] },
+    repairs: F.repairs ? Object.fromEntries(Object.entries(F.repairs).map(([k, list]) => [k, list.map(({ daysIn, ...x }) => ({ date: new Date((start + daysIn * DAY) * 1000).toISOString().slice(0, 10), ...x }))]))
+      : { '20235300102': [{ date: new Date((start + 9 * DAY) * 1000).toISOString().slice(0, 10), what: 'Annual service: brakes tested, firmware updated to 5.15', by: 'Integrator' }] },
   };
 }
 
@@ -114,9 +174,41 @@ function stopWindow(R, robot, at, kind, rand, collision) {
     const q = stopped ? (frozen ??= home.map((h, j) => r3(h + amp[j] * Math.sin(ph + j)))) : home.map((h, j) => r3(h + amp[j] * Math.sin(ph + j)));
     const qd = stopped ? [0, 0, 0, 0, 0, 0] : amp.map((a, j) => r3(a * Math.cos(ph + j) * 2 * Math.PI / R.cycle));
     const jump = collision && t >= at - 1.5 && t < at ? 2.3 : 1;
-    const current = R.amps.map((a, j) => stopped ? r3(a * 0.3) : r3(a * (1 + 0.3 * Math.sin(ph + j)) * (j === 2 ? jump : 1) * (1 + (rand() - 0.5) * 0.05)));
-    samples.push({ timestamp: r3(t), robot_mode: 7, safety_mode: stopped && kind !== 'Program stopped' ? 3 : 1, runtime_state: stopped ? 1 : 2,
-      speed_scaling: 1, actual_q: q, actual_qd: qd, actual_current: current, joint_temperatures: [33, 38, 36, 32, 31, 30] });
+    const guard = kind === 'Safeguard stop', slowed = guard && t >= at - 1.8 && t < at;
+    const current = R.amps.map((a, j) => stopped ? r3(a * 0.3) : r3(a * (1 + (R.ampVar ?? 0.3) * Math.sin(ph + j)) * (j === 2 ? jump : 1) * (1 + (rand() - 0.5) * 0.05)));
+    samples.push({ timestamp: r3(t), robot_mode: 7, safety_mode: stopped && kind !== 'Program stopped' ? (guard ? 5 : 3) : 1, runtime_state: stopped ? 1 : 2,
+      speed_scaling: slowed ? 0.3 : 1, actual_q: q, actual_qd: qd, actual_current: current, joint_temperatures: [33, 38, 36, 32, 31, 30] });
   }
   return { v: 1, robot, at, kind, samples };
+}
+
+// One summary an hour for a machine that isn't a robot arm, on its line's schedule (weekdays, and nights if it runs
+// them). Its story: a signal drifting (drift: share of change by the end, `late`: only in the last two weeks), alarms
+// ([code, text, chance an hour, how many times more often in the last week]), and time blocked or waiting for parts.
+function machineHours(M, { start, end, weeks, at }) {
+  const rand = rng([...M.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7));
+  const machine = { id: M.id, kind: M.kind, name: M.name, model: M.model };
+  const out = [];
+  for (let t = start; t < end; t += HOUR) {
+    const { wd, h } = at(t), night = h >= 22 || h < 6;
+    if (night ? !(M.night && (h >= 22 ? !['Fri', 'Sat'].includes(wd) : !['Sat', 'Sun'].includes(wd))) : wd === 'Sat' || wd === 'Sun') continue;
+    const weeksIn = (t - start) / WEEK, lastWeek = t >= end - WEEK;
+    const alarms = [];
+    for (const [code, text, p, more = 1] of M.alarms ?? []) if (rand() < p * (lastWeek ? more : 1))
+      alarms.push({ at: r3(t + rand() * HOUR), code, text, seconds: Math.round(60 + rand() * 240) });
+    const alarmMin = alarms.reduce((n, a) => n + a.seconds / 60, 0);
+    const blocked = 60 * ((M.blocked ?? 0) + (M.blockedLate && lastWeek ? M.blockedLate * (h >= 14 && h < 22 ? 1.4 : 0.6) : 0)) * (0.7 + rand() * 0.6);
+    const starved = 60 * (M.starved ?? 0) * (0.7 + rand() * 0.6);
+    const running = Math.max(0, Math.min(60 - alarmMin - blocked - starved, 60 * M.share * (0.95 + rand() * 0.08) * (h === 12 ? 0.9 : 1)));
+    const idle = Math.max(0, 60 - running - alarmMin - blocked - starved);
+    const signals = {};
+    for (const [k, v] of Object.entries(M.signals)) {
+      const d = M.drift?.[k] ?? 0, span = M.late ? Math.max(0, (t - (end - 2 * WEEK)) / (2 * WEEK)) : weeksIn / weeks;
+      signals[k] = r3(v * (1 + d * span) * (1 + (rand() - 0.5) * 0.04));
+    }
+    out.push({ v: 1, machine, periodFrom: new Date(t * 1000).toISOString(), periodTo: new Date((t + HOUR) * 1000).toISOString(),
+      summary: { minutes: 60, states: { running: r3(running), idle: r3(idle), alarm: r3(alarmMin), blocked: r3(blocked), starved: r3(starved), off: 0 },
+        cycles: Math.floor(running * 60 / M.cycle), alarms, signals } });
+  }
+  return out;
 }

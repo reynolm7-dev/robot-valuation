@@ -1,0 +1,57 @@
+// Machines beside the robots, and the packing and welding demo sites: each story must come out of the data.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { demoSite, FACTORIES } from './demo-site.mjs';
+import { analyseRobot, byRobot } from './analyse.mjs';
+import { siteSettings } from './shifts.mjs';
+import { byMachine, analyseMachine, machinePeriod } from './machines.mjs';
+
+const NOW = Date.UTC(2026, 11, 8, 17) / 1000;
+const site = f => { const d = demoSite({ now: NOW, factory: f }); return { d, s: siteSettings(d.settings) }; };
+const level = (list, check) => list.find(x => x.check === check)?.level;
+const machines = d => Object.fromEntries(byMachine(d.machines).map(m => [m.machine.name, analyseMachine(m)]));
+const robots = (d, s) => Object.fromEntries(byRobot(d.hours, d.events).map(r => [d.settings.robots[r.serial].name, analyseRobot({ hours: r.hours, events: r.events, site: s })]));
+
+test('every demo factory has robots, machines and settings that check out', () => {
+  for (const f of Object.keys(FACTORIES)) {
+    const { d } = site(f);
+    assert.equal(d.factory, f);
+    assert.equal(byRobot(d.hours, d.events).length, 3);
+    assert.ok(byMachine(d.machines).length >= 3);
+    assert.ok(d.events.every(e => e.id));
+  }
+});
+
+test('machine shop: the mill tool wears, the conveyor waits on the line, the palletiser runs out of pallets', () => {
+  const m = machines(site('shop').d);
+  assert.equal(level(m['Cell 2: CNC mill'].findings, 'Spindle load while cutting'), 'watch');
+  assert.equal(level(m['Outfeed conveyor'].findings, 'Waiting for parts'), 'watch');
+  assert.notEqual(level(m['End-of-line palletiser'].findings, 'Alarms'), 'ok');
+  assert.equal(level(m['Cell 1: CNC lathe'].findings, 'Alarms'), 'ok');
+});
+
+test('packing: hot palletiser, worn cups, a blocked conveyor and a tight belt', () => {
+  const { d, s } = site('packing'), r = robots(d, s), m = machines(d);
+  assert.equal(level(r['Line A: palletiser'].findings, 'Joint temperature'), 'watch');
+  assert.notEqual(level(r['Line A: case packer'].findings, 'Vacuum at pick'), 'ok');
+  assert.equal(level(m['Line A: infeed conveyor'].findings, 'Blocked'), 'act');
+  assert.equal(level(m['Line B: infeed conveyor'].findings, 'Drive motor current'), 'act');
+  assert.notEqual(level(m['Line B: layer palletiser'].findings, 'Alarms'), 'ok');
+});
+
+test('welding: a gas leak, a worn liner and people walking into cell 3', () => {
+  const { d, s } = site('welding'), r = robots(d, s), m = machines(d);
+  assert.equal(level(m['Weld cell 2: power source'].findings, 'Shielding gas flow'), 'act');
+  assert.equal(level(m['Weld cell 1: power source'].findings, 'Wire feed motor current'), 'watch');
+  const stops = r['Weld cell 3: small parts'];
+  assert.equal(level(stops.findings, 'Safety stops'), 'watch');
+  assert.match(stops.findings.find(x => x.check === 'Safety stops').detail, /speed/);
+  assert.ok(stops.stops.every(x => x.kind === 'Safeguard stop'));
+});
+
+test('a period adds up its states and works out the cycle time', () => {
+  const h = { machine: { id: 'x', kind: 'cnc' }, periodFrom: '2026-01-05T08:00:00Z',
+    summary: { states: { running: 45, idle: 10, alarm: 5, blocked: 0, starved: 0, off: 0 }, cycles: 45, alarms: [{ at: 0, code: 'A', text: 'A', seconds: 300 }], signals: { spindleLoad: 50 } } };
+  const p = machinePeriod([h], 0, Infinity);
+  assert.equal(p.onMinutes, 60); assert.equal(p.share('running'), 0.75); assert.equal(p.cycleSeconds, 60); assert.equal(p.signals.spindleLoad, 50);
+});

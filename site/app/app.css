@@ -549,3 +549,28 @@ ul.goals p { margin: 4px 0 0 }
 .gbar span { display: block; height: 100%; background: var(--brass) }
 ul.goals li.met .gbar span { background: var(--steel) }
 @media (max-width: 640px) { td.barcell { min-width: 0 } }
+
+/* Machines beside the robots */
+table.machtable td:first-child .small { display: block }
+.outliner .omach { border-top: 1px solid var(--rule-strong) }
+.demopick { display: inline-flex; gap: 8px; align-items: center }
+.demopick select { min-height: 32px; padding: 2px 8px }
+
+/* Map modes: the plan's cell plates coloured by one measure, darker is more */
+.lenses { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px }
+.lenses button { min-height: 36px; padding: 4px 12px; font-size: 14px; background: transparent; color: var(--ink); border: 1px solid var(--rule-strong) }
+.lenses button[aria-pressed="true"] { background: var(--brass); color: var(--on-brass, #000); border-color: var(--brass) }
+.lensed .ln .lf-pallet .iso-top, .lensed .ln .lf-pallet .iso-fill, .lensed .ln .fl-plate { transition: fill .2s }
+.lensed .ln-0 .lf-pallet .iso-top, .lensed .ln-0 .fl-plate, .lenskey .ln-0 { fill: color-mix(in srgb, var(--brass) 10%, var(--surface)); background: color-mix(in srgb, var(--brass) 10%, var(--surface)) }
+.lensed .ln-1 .lf-pallet .iso-top, .lensed .ln-1 .fl-plate, .lenskey .ln-1 { fill: color-mix(in srgb, var(--brass) 28%, var(--surface)); background: color-mix(in srgb, var(--brass) 28%, var(--surface)) }
+.lensed .ln-2 .lf-pallet .iso-top, .lensed .ln-2 .fl-plate, .lenskey .ln-2 { fill: color-mix(in srgb, var(--brass) 48%, var(--surface)); background: color-mix(in srgb, var(--brass) 48%, var(--surface)) }
+.lensed .ln-3 .lf-pallet .iso-top, .lensed .ln-3 .fl-plate, .lenskey .ln-3 { fill: color-mix(in srgb, var(--brass) 70%, var(--surface)); background: color-mix(in srgb, var(--brass) 70%, var(--surface)) }
+.lensed .ln-4 .lf-pallet .iso-top, .lensed .ln-4 .fl-plate, .lenskey .ln-4 { fill: var(--brass); background: var(--brass) }
+.lenskey { display: flex; gap: 10px; align-items: center; margin: 8px 0 0 }
+.lsw { display: inline-flex; flex: none; border: 1px solid var(--hairline) }
+.lsw i { width: 18px; height: 12px; display: block }
+@media (prefers-reduced-motion: reduce) { .lensed .ln .lf-pallet .iso-top { transition: none } }
+
+/* Every week: one column a week, figures right-aligned so weeks compare down the page. */
+table.hist td:not(:first-child), table.hist th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+table.hist tr.tot td { font-weight: 600; border-top: 1px solid var(--rule-strong) }

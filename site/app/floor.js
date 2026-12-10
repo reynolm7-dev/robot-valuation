@@ -73,7 +73,7 @@ export function floorSvg(cells, { motion = true } = {}) {
   cells.forEach((c, i) => {
     const [ox, oy] = at(i);
     const plate = [[ox, oy, 0], [ox + W, oy, 0], [ox + W, oy + W, 0], [ox, oy + W, 0]];
-    out.push(`<a class="fl-cell lv-${c.level}" href="${esc(c.href)}" aria-label="${esc(`${c.name}: ${c.note}`)}">`
+    out.push(`<a class="fl-cell lv-${c.level}${c.lens !== undefined ? ` ln ln-${c.lens ?? 'none'}` : ''}" href="${esc(c.href)}" aria-label="${esc(`${c.name}: ${c.note}`)}">`
       + poly([[ox, oy + W, 0], [ox + W, oy + W, 0], [ox + W, oy + W, -7], [ox, oy + W, -7]], 'fl-edge')
       + poly([[ox + W, oy, 0], [ox + W, oy + W, 0], [ox + W, oy + W, -7], [ox + W, oy, -7]], 'fl-edge')
       + poly(plate, 'fl-plate') + machine(c.kind, ox, oy) + arm(ox, oy, c.kind === 'mill' ? 10 : c.kind === 'bench' ? 22 : 16) + '</a>');

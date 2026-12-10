@@ -2,17 +2,21 @@
 // Both give the same shape, so every page works the same way on either:
 //   { id, name, demo, settings (raw site.json), hours, events, reports: [{ id, title, week_ending }], alerts, repairs }
 import { rest, rpc } from './api.js';
-import { demoSite } from './engine/demo-site.js';
+import { demoSite, FACTORIES } from './engine/demo-site.js';
 import { weeklyReport, byRobot } from './engine/analyse.js';
 import { siteSettings } from './engine/shifts.js';
 
 const DAY = 86400e3;
 
 // ---- Demo ------------------------------------------------------------------------------------------------------
-let demo = null;
-export function demoData() {
-  if (demo) return demo;
-  const d = demoSite();
+// Three demo sites: the machine shop (?demo=1), a packing site (?demo=packing) and a welding shop (?demo=welding).
+export const DEMOS = Object.entries(FACTORIES).map(([id, f]) => ({ id, label: f.label }));
+const made = new Map();
+export function demoData(factory = 'shop') {
+  if (!FACTORIES[factory]) factory = 'shop';
+  if (made.has(factory)) return made.get(factory);
+  const d = demoSite({ factory });
+  let demo;
   const reports = [];
   const site = siteSettings(d.settings);
   // The last three full weeks (Monday to Sunday, UTC), one report per robot.
@@ -28,8 +32,9 @@ export function demoData() {
   }
   // Alerts go out for the same checks as on a real site: joint current, joint temperature, safety stops.
   const alerts = d.hours.flatMap(h => (h.findings || []).filter(f => f.level === 'act' && /joint current|temperature|Safety stops/.test(f.check)).map(f => ({ at: h.periodFrom, robot: h.robot.serial, check: f.check })));
-  demo = { id: 'demo', name: d.name, demo: true, settings: { ...structuredClone(d.settings), causes: demoCauses() }, hours: d.hours, events: d.events, reports,
-    alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: d.partsCsv, qualityCsv: d.qualityCsv };
+  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses() }, hours: d.hours, events: d.events, reports,
+    alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: factory === 'shop' ? d.partsCsv : null, qualityCsv: factory === 'shop' ? d.qualityCsv : null };
+  made.set(factory, demo);
   return demo;
 }
 function dedupeAlerts(list, settings) {
@@ -62,7 +67,7 @@ export async function loadSite(site, { days = 42 } = {}) {
   ]);
   return { id: site.id, name: site.name, demo: false, active: site.active, settings: site.settings || {},
     hours: hours.map(r => r.body).filter(b => b?.periodFrom), events: events.map(r => ({ ...r.body, id: r.id })).filter(e => e?.at),
-    reports, alerts, repairs: site.settings?.repairs || {} };
+    reports, alerts, repairs: site.settings?.repairs || {}, machines: [] };
 }
 
 export async function reportHtml(data, id) {

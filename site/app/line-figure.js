@@ -213,7 +213,7 @@ export function lineFigure(cells, { parts, hours } = {}) {
   const body = [plate()];
   for (const { c, i } of order) {
     const cx = cxOf(i);
-    body.push(`<a class="lf-cell lv-${c.level}" href="${esc(c.href)}" aria-label="${esc(`${c.name}. ${c.note}${c.bottleneck ? '. Holds the line up' : ''}`)}">`
+    body.push(`<a class="lf-cell lv-${c.level}${c.lens !== undefined ? ` ln ln-${c.lens ?? 'none'}` : ''}" href="${esc(c.href)}" aria-label="${esc(`${c.name}. ${c.note}${c.bottleneck ? '. Holds the line up' : ''}`)}">`
       + pallet(cx, i, c.name) + guard(cx) + (draw[c.kind] || table)(cx) + cobot(cx, !!c.bottleneck) + andon(cx, c.level) + '</a>');
   }
   const belt = conveyor();
