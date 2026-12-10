@@ -46,15 +46,20 @@ export function repeatedCauses(stories) {
 // The weekly Safety stops finding, raised when the stop windows show one cause repeating. The hourly rule only sees a
 // count, and four stops in a week is a low rate an hour; the same current jump before three of them is not chance.
 // A repeated current jump is Act now (a collision or a jam keeps happening); any other repeated cause is Watch.
-export function stopsFinding(finding, stories) {
+// causes: notes people wrote for stops ({ [id]: { text, at } }). The newest one for this week's stops is quoted, so the
+// team sees the stops were looked at; the level stays as the data says until the stops stop.
+export function stopsFinding(finding, stories, causes = {}) {
   const rep = repeatedCauses(stories).filter(r => r.sign !== 'none' && r.sign !== 'moving');
   if (!rep.length || !finding) return finding;
   const top = rep.find(r => r.sign === 'current') ?? rep[0];
   const level = top.sign === 'current' ? 'act' : finding.level === 'act' ? 'act' : 'watch';
   const which = top.n === stories.length ? 'each one' : `${top.n} of them`;
   const cause = top.sign === 'current' ? `a current jump on the ${top.joint.toLowerCase()} before ${which}` : `${SIGN[top.sign]} before ${which}`;
-  const advice = top.sign === 'current' ? 'Likely a collision or a jam that keeps happening: find the cause once.' : 'Find the cause once.';
-  return { ...finding, level, detail: `${finding.detail}, with ${cause}. ${advice}` };
+  const noted = stories.filter(s => s.id != null && causes[s.id]?.text).sort((a, b) => (causes[b.id].at ?? 0) - (causes[a.id].at ?? 0));
+  const advice = noted.length
+    ? `Cause noted for ${noted.length === stories.length ? (stories.length === 1 ? 'it' : 'all of them') : `${noted.length} of them`}: ${causes[noted[0].id].text.replace(/\.$/, '')}. Check the fix holds.`
+    : top.sign === 'current' ? 'Likely a collision or a jam that keeps happening: find the cause once.' : 'Find the cause once.';
+  return { ...finding, level, detail: `${finding.detail}, with ${cause}. ${advice}`, ...(noted.length ? { causeNoted: true } : {}) };
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

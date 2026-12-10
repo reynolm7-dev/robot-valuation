@@ -88,3 +88,14 @@ test('the weekly report shows a cause someone found for a stop, and escapes it',
   assert.match(html, /Flap &lt;caught&gt; gripper/);
   assert.match(html, /Not yet/);
 });
+
+test('the Safety stops finding quotes the newest cause noted for this week\'s stops', () => {
+  const jump = { at: 0, kind: 'Protective stop', seconds: 20, signs: [{ kind: 'current', joint: 'Elbow' }], summary: '' };
+  const stories = [1, 2, 3].map(i => ({ ...jump, at: i, id: `s${i}` }));
+  const f = { check: 'Safety stops', level: 'watch', detail: '3 protective stops' };
+  const plain = stopsFinding(f, stories);
+  assert.match(plain.detail, /find the cause once/);
+  const noted = stopsFinding(f, stories, { s1: { text: 'Old note', at: 1 }, s2: { text: 'Box flap caught the gripper.', at: 5 } });
+  assert.equal(noted.level, plain.level);
+  assert.match(noted.detail, /Cause noted for 2 of them: Box flap caught the gripper\. Check the fix holds\./);
+});

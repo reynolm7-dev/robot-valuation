@@ -9,7 +9,7 @@ import { chart } from './engine/render.js';
 import { renderProduction } from './engine/shifts.js';
 import { renderWear } from './engine/wear.js';
 import { renderEnergy } from './engine/energy.js';
-import { repeatedLines } from './engine/stops.js';
+import { repeatedLines, stopStory } from './engine/stops.js';
 import { JOINTS, LIMITS } from './engine/rules.js';
 import { comparator } from './figures.js';
 import { lineFigure } from './line-figure.js';
@@ -329,6 +329,19 @@ function causeCell(s) {
   return c ? `<span class="cause">${esc(c.text)}</span> <button type="button" class="linkbtn" data-cause="${esc(String(s.id))}">Edit</button>`
     : `<button type="button" class="secondary small" data-cause="${esc(String(s.id))}">Note the cause</button>`;
 }
+// Every stop on record for a robot as a CSV, for a maintenance log or a spreadsheet. Times in the factory's time zone.
+function downloadStops(r) {
+  const tz = state.site.timezone, fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const cell = v => { const t = String(v ?? ''); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${(/^[=+\-@]/.test(t) ? "'" : '') + t.replace(/"/g, '""')}"` : t; };
+  const rows = r.events.map(e => ({ ...stopStory(e), id: e.id ?? null })).sort((a, b) => a.at - b.at)
+    .map(s => [fmt.format(new Date(s.at * 1000)), s.kind, s.seconds == null ? '' : Math.round(s.seconds), s.summary, causeOf(s)?.text || ''].map(cell).join(','));
+  const csv = [`time (${tz}),what,back producing after (s),just before it,cause found`, ...rows].join('\r\n') + '\r\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `stops-${r.serial}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  say(`Downloaded ${rows.length} stop${rows.length === 1 ? '' : 's'} for ${nameOf(r)}.`);
+}
 function wireCauses() {
   document.querySelectorAll('.stopstable [data-cause]').forEach(btn => btn.onclick = () => {
     const id = btn.dataset.cause, cell = btn.closest('td'), old = state.data.settings.causes?.[id]?.text || '';
@@ -337,7 +350,7 @@ function wireCauses() {
     const f = cell.querySelector('form'); f.cause.focus();
     f.querySelector('[data-cancel]').onclick = () => { cell.innerHTML = causeCell({ id }); wireCauses(); };
     f.onsubmit = e => { e.preventDefault();
-      busy(e.submitter, async () => { await saveCause(state.data, id, f.cause.value); state.site = siteSettings(state.data.settings); cell.innerHTML = causeCell({ id }); wireCauses(); say(f.cause.value.trim() ? 'Cause saved. It shows in this robot\'s reports.' : 'Cause removed.'); }); };
+      busy(e.submitter, async () => { await saveCause(state.data, id, f.cause.value); state.site = siteSettings(state.data.settings); state.analyses.clear(); state.shell = null; cell.innerHTML = causeCell({ id }); wireCauses(); say(f.cause.value.trim() ? 'Cause saved. It shows in this robot\'s reports.' : 'Cause removed.'); }); };
   });
 }
 const replayLink = s => s.id == null ? '' : `<a href="${replayHref(s)}">Watch in 3D</a>`;
@@ -381,6 +394,7 @@ ${chart(`${JOINTS[j]} joint, mean current while moving, amps (median each day)`,
 ${rep.map(t => `<p>${t}</p>`).join('')}
 ${a.stops.length ? `<div class="tablewrap"><table class="stopstable"><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th><th>Cause found</th><th></th></tr>
 ${a.stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(s.kind)}</td><td class="num">${s.seconds == null ? 'over a minute' : `${Math.round(s.seconds)} s`}</td><td>${esc(s.summary)}</td><td class="causecell">${causeCell(s)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>
+<p class="row"><a href="#" id="stopsCsv" class="btn secondary">Download every stop as CSV</a></p>
 <p class="muted small">Once you find why a stop happened, note it here. It shows in this robot's weekly reports${state.data.demo ? ', and in the demo it stays in this browser' : ' for everyone on this site'}.</p>` : '<p class="muted">None recorded this week.</p>'}`,
     records: () => `<h2>Service record</h2>
 <p>One dated page with this robot's hours, cycles, findings, stops and repairs, and a fingerprint so a buyer, lessor or insurer can check it wasn't edited.</p>
@@ -394,7 +408,7 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
 <nav class="rtabs" data-serial="${esc(r.serial)}" aria-label="Robot sections">${T.map(([k, label]) => `<a href="${base}/${k}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
 <section class="rtab" aria-label="${T.find(([k]) => k === tab)[1]}">${body[tab]()}</section>`, 'robots', '', same ? '.rtabs' : null);
   if (gauge) gauge.mount(document.querySelector('.rtab'));
-  if (tab === 'energy') wireCauses();
+  if (tab === 'energy') { wireCauses(); const csv = $('stopsCsv'); if (csv) csv.onclick = e => { e.preventDefault(); downloadStops(r); }; }
   if (tab !== 'records') return;
   $('openRecord').onclick = () => {
     const rec = serviceRecord(r.hours, r.events, state.data.repairs?.[r.serial] || []);

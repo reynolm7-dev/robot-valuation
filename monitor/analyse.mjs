@@ -48,7 +48,7 @@ export function analyseRobot({ hours, events = [], site }, { baselineDays = 3, w
     cycle: daily.map(([d, c]) => ({ x: d, y: median(c.map(x => x.seconds)) })),
     current: daily.map(([d, c]) => ({ x: d, y: median(c.map(x => x.meanCurrent[j]).filter(v => v != null)) })).filter(p => p.y != null),
   };
-  return { robot, first, baseEnd, start, end, base, now, latest, findings: findings(base, now).map(f => f.check === 'Safety stops' ? stopsFinding(f, stops) : f), trend, spares, production, power,
+  return { robot, first, baseEnd, start, end, base, now, latest, findings: findings(base, now).map(f => f.check === 'Safety stops' ? stopsFinding(f, stops, site?.raw?.causes || {}) : f), trend, spares, production, power,
     stops, risk, charts, offline, learning: end - first < (baselineDays + 1) * DAY };
 }
 
