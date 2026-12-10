@@ -97,5 +97,7 @@ test('the Safety stops finding quotes the newest cause noted for this week\'s st
   assert.match(plain.detail, /find the cause once/);
   const noted = stopsFinding(f, stories, { s1: { text: 'Old note', at: 1 }, s2: { text: 'Box flap caught the gripper.', at: 5 } });
   assert.equal(noted.level, plain.level);
-  assert.match(noted.detail, /Cause noted for 2 of them: Box flap caught the gripper\. Check the fix holds\./);
+  assert.match(noted.detail, /Cause noted for 2 of them: Box flap caught the gripper\. 1 more with the same sign since, so the fix hasn't held yet\./);
+  const held = stopsFinding(f, stories, { s3: { text: 'Fixture moved', at: 9 } });
+  assert.match(held.detail, /Fixture moved\. None with the same sign since\./);
 });

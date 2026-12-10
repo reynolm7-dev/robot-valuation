@@ -43,6 +43,15 @@ export function repeatedCauses(stories) {
   return [...counts.entries()].filter(([, n]) => n >= 3).map(([k, n]) => { const [kind, sign, joint] = k.split('|'); return { kind, sign, n, ...(joint ? { joint } : {}) }; });
 }
 
+// After the stop a cause was noted for: how many stops followed, and how many showed the same sign (the repeated cause,
+// or the noted stop's own first sign when nothing repeats).
+export function sinceFix(stories, noted, top = null) {
+  const after = stories.filter(s => s.at > noted.at);
+  const sign = top ? { kind: top.sign, joint: top.joint } : noted.signs?.[0] ? { kind: noted.signs[0].kind, joint: noted.signs[0].joint } : null;
+  const same = sign ? after.filter(s => s.signs.some(x => x.kind === sign.kind && (sign.joint == null || x.joint === sign.joint))).length : 0;
+  return { after: after.length, same };
+}
+
 // The stops that share the main repeated cause (the same one the Safety stops finding names), with what that cause is.
 // null when no cause repeats. Used to ask what fixing it would give back.
 export function repeatedStops(stories) {
@@ -65,9 +74,11 @@ export function stopsFinding(finding, stories, causes = {}) {
   const level = top.sign === 'current' ? 'act' : finding.level === 'act' ? 'act' : 'watch';
   const which = top.n === stories.length ? 'each one' : `${top.n} of them`;
   const cause = top.sign === 'current' ? `a current jump on the ${top.joint.toLowerCase()} before ${which}` : `${SIGN[top.sign]} before ${which}`;
-  const noted = stories.filter(s => s.id != null && causes[s.id]?.text).sort((a, b) => (causes[b.id].at ?? 0) - (causes[a.id].at ?? 0));
+  // The cause noted for the latest stop that has one is quoted; the stops after that stop show whether the fix held.
+  const noted = stories.filter(s => s.id != null && causes[s.id]?.text).sort((a, b) => b.at - a.at);
+  const since = noted.length ? sinceFix(stories, noted[0], top) : null;
   const advice = noted.length
-    ? `Cause noted for ${noted.length === stories.length ? (stories.length === 1 ? 'it' : 'all of them') : `${noted.length} of them`}: ${causes[noted[0].id].text.replace(/\.$/, '')}. Check the fix holds.`
+    ? `Cause noted for ${noted.length === stories.length ? (stories.length === 1 ? 'it' : 'all of them') : `${noted.length} of them`}: ${causes[noted[0].id].text.replace(/\.$/, '')}. ${since.same ? `${since.same} more with the same sign since, so the fix hasn't held yet.` : 'None with the same sign since.'}`
     : top.sign === 'current' ? 'Likely a collision or a jam that keeps happening: find the cause once.' : 'Find the cause once.';
   return { ...finding, level, detail: `${finding.detail}, with ${cause}. ${advice}`, ...(noted.length ? { causeNoted: true } : {}) };
 }

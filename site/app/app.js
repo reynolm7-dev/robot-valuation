@@ -12,7 +12,7 @@ import { chart } from './engine/render.js';
 import { renderProduction } from './engine/shifts.js';
 import { renderWear } from './engine/wear.js';
 import { renderEnergy } from './engine/energy.js';
-import { repeatedLines, repeatedStops, stopStory } from './engine/stops.js';
+import { repeatedLines, repeatedStops, stopStory, sinceFix } from './engine/stops.js';
 import { JOINTS, LIMITS } from './engine/rules.js';
 import { comparator } from './figures.js';
 import { lineFigure } from './line-figure.js';
@@ -334,6 +334,20 @@ function causeCell(s) {
   return c ? `<span class="cause">${esc(c.text)}</span> <button type="button" class="linkbtn" data-cause="${esc(String(s.id))}">Edit</button>`
     : `<button type="button" class="secondary small" data-cause="${esc(String(s.id))}">Note the cause</button>`;
 }
+// Whether a fix held: after the latest stop someone noted a cause for, the stops that followed, up to the latest reading.
+function fixLine(r) {
+  const stories = r.events.map(e => ({ ...stopStory(e), id: e.id ?? null }));
+  const noted = stories.filter(causeOf).sort((a, b) => b.at - a.at)[0];
+  if (!noted) return '';
+  const ends = r.hours.map(h => Date.parse(h.periodTo || h.periodFrom) / 1000).filter(Number.isFinite);
+  const days = Math.max(0, ((ends.length ? Math.max(...ends) : Date.now() / 1000) - noted.at) / 86400);
+  const span = days < 1 ? `${Math.round(days * 24)} hours` : `${days < 10 ? days.toFixed(1).replace(/\.0$/, '') : Math.round(days)} day${days >= 1 && days < 1.05 ? '' : 's'}`;
+  const s = sinceFix(stories, noted), sign = noted.signs?.[0];
+  const what = s.after === 0 ? `no stops in the ${span} since` : `${s.after} stop${s.after === 1 ? '' : 's'} in the ${span} since${sign ? `, ${s.same === s.after && s.after > 1 ? 'all' : s.same} of them with the same sign` : ''}`;
+  const held = s.after === 0 || (sign && s.same === 0);
+  return `<p class="fixline ${held ? 'held' : 'nothold'}"><b>${held ? 'The fix is holding so far' : 'The fix hasn\'t held yet'}:</b> ${esc(what)}, after the ${esc(when(noted.at * 1000))} stop with the cause "${esc(causeOf(noted).text)}".</p>`;
+}
+
 // Every stop on record for a robot as a CSV, for a maintenance log or a spreadsheet. Times in the factory's time zone.
 function downloadStops(r) {
   const tz = state.site.timezone, fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -355,7 +369,10 @@ function wireCauses() {
     const f = cell.querySelector('form'); f.cause.focus();
     f.querySelector('[data-cancel]').onclick = () => { cell.innerHTML = causeCell({ id }); wireCauses(); };
     f.onsubmit = e => { e.preventDefault();
-      busy(e.submitter, async () => { await saveCause(state.data, id, f.cause.value); state.site = siteSettings(state.data.settings); state.analyses.clear(); state.shell = null; cell.innerHTML = causeCell({ id }); wireCauses(); say(f.cause.value.trim() ? 'Cause saved. It shows in this robot\'s reports.' : 'Cause removed.'); }); };
+      busy(e.submitter, async () => { await saveCause(state.data, id, f.cause.value); state.site = siteSettings(state.data.settings); state.analyses.clear(); state.shell = null; cell.innerHTML = causeCell({ id }); wireCauses();
+        const fl = document.querySelector('.fixline'), r0 = state.robots.find(x => x.events.some(ev => String(ev.id) === String(id)));
+        if (r0) { const html = fixLine(r0); if (fl) fl.outerHTML = html || ''; else if (html) document.querySelector('.stopstable')?.closest('.tablewrap')?.insertAdjacentHTML('beforebegin', html); }
+        say(f.cause.value.trim() ? 'Cause saved. It shows in this robot\'s reports.' : 'Cause removed.'); }); };
   });
 }
 const replayLink = s => s.id == null ? '' : `<a href="${replayHref(s)}">Watch in 3D</a>`;
@@ -400,6 +417,7 @@ ${state.robots.length > 1 ? `<h2>Compare with another robot</h2>
     wear: () => renderWear(a.trend, a.spares),
     energy: () => `${renderEnergy(a.power, site.raw.priceEurPerKwh) || '<h2>Energy</h2><p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>'}
 <h2>Stops this week</h2>
+${fixLine(r)}
 ${rep.map(t => `<p>${t}</p>`).join('')}
 ${a.stops.length ? `<div class="tablewrap"><table class="stopstable stack-sm"><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th><th>Cause found</th><th></th></tr>
 ${a.stops.map(s => `<tr><td class="num" data-label="When">${esc(when(s.at * 1000))}</td><td data-label="What">${esc(s.kind)}</td><td class="num" data-label="Back producing after">${s.seconds == null ? 'over a minute' : `${Math.round(s.seconds)} s`}</td><td data-label="Just before it">${esc(s.summary)}</td><td class="causecell" data-label="Cause found">${causeCell(s)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>
@@ -923,6 +941,7 @@ async function start() {
   $('accountLink').hidden = !signedIn; $('signInLink').hidden = signedIn || !isDemo;
   if (isDemo) {
     $('demoBar').hidden = false; $('tabs').hidden = false; show('appView');
+    $('tourLink').onclick = () => import('./tour.js').then(m => m.startTour());
     page('<h1>Demo factory</h1><p class="muted">Making six weeks of data for three robots…</p>', 'robots');
     await yieldPaint();
     useData(demoData());

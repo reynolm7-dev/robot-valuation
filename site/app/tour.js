@@ -1,0 +1,79 @@
+// A short guided tour of the demo factory. Each step opens a page, waits for
+// one element, outlines it and explains it in a card. Esc or Skip ends it.
+const S = '20225300417';
+const STEPS = [
+  { hash: '#/robots', sel: '.needs .achip', title: 'Start with what needs you',
+    text: 'Each robot is checked against its own normal. Cell 3 is at Act now because its safety stops keep coming back.' },
+  { hash: `#/robots/${S}`, sel: '#vpanel', title: 'Why it was flagged',
+    text: 'The panel says what changed, by how much, and what to look at first. Every number comes from the robot\'s own data.' },
+  { hash: `#/robots/${S}`, sel: '.attn a[href*="replay"]', title: 'Watch a stop in 3D',
+    text: 'Each stop can be replayed: the arm\'s joints in the seconds before it stopped, so you can see what it was doing.' },
+  { hash: `#/robot/${S}/energy`, sel: '.stopstable [data-cause]', title: 'Note what caused it',
+    text: 'When someone finds the cause, note it here. The next stops with the same sign show whether the fix held.' },
+  { hash: '#/line', sel: '#whatIf', title: 'Try a change on the line',
+    text: 'Ask what a fix, a faster cycle or an extra robot would do to parts a week, worked out from each robot\'s real cycle times and stops.' },
+  { hash: '#/robots', sel: 'a[href="#/handover"]', title: 'Hand over the shift',
+    text: 'A one-page sheet for the next shift: what needs looking at, the stops and what each robot did.' },
+  { hash: null, sel: '#jumpBtn', title: 'Jump anywhere',
+    text: 'Press / to jump to a robot or a page by typing its name.' }
+];
+
+let i = 0, card = null, lit = null, onKey = null;
+
+const wait = (sel, ms = 5000) => new Promise(res => {
+  const t0 = performance.now();
+  (function poll() {
+    const el = [...document.querySelectorAll(sel)].find(e => e.offsetParent !== null);
+    if (el || performance.now() - t0 > ms) return res(el || null);
+    setTimeout(poll, 100);
+  })();
+});
+
+function unlight() { if (lit) { lit.classList.remove('tourlit'); lit = null; } }
+
+async function show(n) {
+  i = n; const st = STEPS[i];
+  unlight();
+  card.querySelector('.tourbody').innerHTML = '<p class="muted">Opening…</p>';
+  if (st.hash && location.hash !== st.hash) location.hash = st.hash;
+  const el = await wait(st.sel);
+  if (!card || i !== n) return;
+  if (el) {
+    lit = el; el.classList.add('tourlit');
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+  }
+  card.querySelector('.tourbody').innerHTML = `<p class="tourstep">Step ${i + 1} of ${STEPS.length}</p><h2 id="tourTitle">${st.title}</h2><p>${st.text}</p>`;
+  card.querySelector('[data-t="back"]').disabled = i === 0;
+  const next = card.querySelector('[data-t="next"]');
+  next.textContent = i === STEPS.length - 1 ? 'Done' : 'Next';
+  next.focus({ preventScroll: true });
+}
+
+export function endTour() {
+  unlight();
+  if (card) { card.remove(); card = null; }
+  if (onKey) { removeEventListener('keydown', onKey, true); onKey = null; }
+  document.getElementById('tourLink')?.focus({ preventScroll: true });
+}
+
+export function startTour() {
+  if (card) return;
+  card = document.createElement('section');
+  card.className = 'tourcard';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-labelledby', 'tourTitle');
+  card.innerHTML = `<div class="tourbody" aria-live="polite"></div>
+<div class="tourbtns"><button type="button" class="linkbtn" data-t="skip">End the tour</button><span></span>
+<button type="button" class="secondary" data-t="back">Back</button><button type="button" data-t="next">Next</button></div>`;
+  document.body.append(card);
+  card.onclick = e => {
+    const t = e.target.closest('[data-t]')?.dataset.t;
+    if (t === 'skip') endTour();
+    else if (t === 'back' && i > 0) show(i - 1);
+    else if (t === 'next') i === STEPS.length - 1 ? endTour() : show(i + 1);
+  };
+  onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); endTour(); } };
+  addEventListener('keydown', onKey, true);
+  show(0);
+}

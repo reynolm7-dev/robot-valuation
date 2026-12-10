@@ -497,3 +497,16 @@ dialog.jumpdlg .jumpform input, dialog.jumpdlg #jumpList { width: 100%; max-widt
   .rtab .charts figure > svg:not(.cmpsvg) { min-width: 560px }
   .top a[href="../"], #signInLink, #accountLink { display: inline-flex; align-items: center; min-height: 44px }
 }
+.fixline { border-left: 3px solid var(--steel); padding: 6px 0 6px 12px }
+.fixline.held { border-left-color: var(--steel) }
+.fixline.nothold { border-left-color: var(--flagged) }
+
+/* Demo tour */
+.tourlit { outline: 3px solid var(--brass, #b08d57); outline-offset: 4px; position: relative; z-index: 5 }
+.tourcard { position: fixed; right: 20px; bottom: 20px; z-index: 60; width: min(380px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--rule-strong); box-shadow: 0 2px 12px rgba(0,0,0,.07); padding: 16px 18px 14px }
+.tourcard h2 { margin: 2px 0 6px; font-size: 20px }
+.tourcard p { margin: 0 0 8px }
+.tourstep { font-size: 13px; color: var(--muted) }
+.tourbtns { display: flex; gap: 8px; align-items: center; margin-top: 6px }
+.tourbtns span { flex: 1 }
+@media (max-width: 640px) { .tourcard { left: 0; right: 0; bottom: 0; width: auto; border-width: 1px 0 0 } }
