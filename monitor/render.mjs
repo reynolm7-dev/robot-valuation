@@ -7,19 +7,25 @@ const LEVEL = { ok: ['OK', '✓'], watch: ['Watch', '!'], act: ['Act now', '✕'
 // Single-series line chart of one value per cycle. Phases after the baseline get a light band so the change is visible.
 export function chart(title, unit, points, baselineEnd, { fromZero = false, span } = {}) {
   if (points.length < 2) return '';
-  const W = 640, H = 150, L = 44, R = 10, T = 10, B = 26;
+  const W = 640, H = 162, L = 48, R = 10, T = 22, B = 26;
   const xs = points.map(p => p.x), ys = points.map(p => p.y);
   const x0 = Math.min(...xs), x1 = Math.max(...xs);
   let y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const pad = (y1 - y0) * 0.15 || 1; y0 = fromZero ? 0 : Math.max(0, y0 - pad); y1 += pad;
+  // A range of at least a fifth of the level, so day-to-day noise of a few thousandths draws as the flat line it is
+  // instead of being stretched into spikes.
+  const minSpan = Math.max(Math.abs((y0 + y1) / 2) * 0.2, 1e-6);
+  if (y1 - y0 < minSpan) { const mid = (y0 + y1) / 2; y0 = mid - minSpan / 2; y1 = mid + minSpan / 2; }
+  const pad = (y1 - y0) * 0.15; y0 = fromZero ? 0 : Math.max(0, y0 - pad); y1 += pad;
   const X = x => L + (x - x0) / (x1 - x0 || 1) * (W - L - R), Y = y => T + (1 - (y - y0) / (y1 - y0)) * (H - T - B);
   const ticks = [y0, (y0 + y1) / 2, y1];
+  // Enough decimals that the three labels differ, and no more.
+  const dp = Math.min(4, Math.max(0, Math.ceil(-Math.log10((y1 - y0) / 2))));
   const band = baselineEnd != null && baselineEnd < x1 ? `<rect x="${X(Math.max(baselineEnd, x0))}" y="${T}" width="${X(x1) - X(Math.max(baselineEnd, x0))}" height="${H - T - B}" class="band"/>
-    <text x="${X(Math.max(baselineEnd, x0)) + 6}" y="${H - B - 6}" class="lab">After baseline</text>` : '';
+    <text x="${X(Math.max(baselineEnd, x0)) + 6}" y="${T - 8}" class="lab">After baseline</text>` : '';
   return `<figure><figcaption>${esc(title)}</figcaption>
   <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">
     ${band}
-    ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" class="grid"/><text x="${L - 6}" y="${Y(t) + 3}" class="tick" text-anchor="end">${t.toFixed(y1 - y0 < 1 ? 2 : 1)}</text>`).join('')}
+    ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" class="grid"/><text x="${L - 6}" y="${Y(t) + 3}" class="tick" text-anchor="end">${t.toFixed(dp)}</text>`).join('')}
     <text x="${L}" y="${H - 6}" class="tick">${span ?? `${Math.round((x1 - x0) / 60)} min of cycles`}, ${unit}</text>
     <polyline points="${points.map(p => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ')}" class="line"/>
     ${points.length > 80 ? '' : points.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" class="dot"><title>${p.y.toFixed(2)} ${unit}</title></circle>`).join('')}
@@ -56,8 +62,10 @@ function tiles(f) {
 // A string safe inside a CSS content:"..." value.
 const cssStr = v => String(v).replace(/[\\"]/g, '\\$&').replace(/[\n\r]+/g, ' ');
 
-export function renderReport({ robot, base, now, recorded, note = '', charts = [], nowLabel = 'After', title = 'Robot health report', extra = '' }) {
-  const f = findings(base, now);
+// list: findings already worked out by the caller (the weekly report passes the same ones the app shows, with the stop
+// rule applied); without it the plain baseline comparison is used.
+export function renderReport({ robot, base, now, recorded, note = '', charts = [], nowLabel = 'After', title = 'Robot health report', extra = '', list = null }) {
+  const f = list || findings(base, now);
   const worst = f.some(x => x.level === 'act') ? 'act' : f.some(x => x.level === 'watch') ? 'watch' : 'ok';
   const r = robot || {};
   const robotName = [r.model, r.serial && `serial ${r.serial}`].filter(Boolean).join(', ');

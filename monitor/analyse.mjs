@@ -69,7 +69,7 @@ ${renderEnergy(a.power, site.raw.priceEurPerKwh)}
 ${renderStops(a.stops, site.timezone)}`;
   const n = a.now.minutes;
   return renderReport({
-    robot: a.robot, base: a.base, now: a.now, charts, extra, nowLabel: 'This week', title: 'Weekly robot health report',
+    robot: a.robot, base: a.base, now: a.now, charts, extra, nowLabel: 'This week', title: 'Weekly robot health report', list: a.findings,
     recorded: `Week to ${day(a.end)}: ${n >= 600 ? `${Math.round(n / 60)} hours` : n >= 60 ? `${(n / 60).toFixed(1)} hours` : `${Math.round(n)} minutes`} of data. Baseline: ${day(a.first)} to ${day(a.baseEnd - 1)}.` +
       (a.offline >= 1 ? ` The monitor couldn't reach the robot for ${Math.round(a.offline)} minutes this week.` : ''),
   });

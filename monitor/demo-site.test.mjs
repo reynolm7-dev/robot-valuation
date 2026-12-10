@@ -47,3 +47,14 @@ test('parts, quality, line and service record work on the demo', () => {
 test('the browser SHA-256 matches Node', () => {
   for (const s of ['', 'abc', 'x'.repeat(56), 'é€😀'.repeat(40)]) assert.equal(sha256(s), crypto.createHash('sha256').update(s).digest('hex'));
 });
+
+test('the weekly report gives the same verdict as the app for the same week', () => {
+  const d = demoSite(), site = siteSettings(d.settings), end = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  for (const r of byRobot(d.hours, d.events)) {
+    const data = { hours: r.hours, events: r.events, site }, a = analyseRobot(data, { weekEnding: end });
+    if (!a?.now) continue;
+    const worst = a.findings.some(f => f.level === 'act') ? 'Act now' : a.findings.some(f => f.level === 'watch') ? 'Watch' : 'OK';
+    const verdict = weeklyReport(data, { weekEnding: end }).match(/<p class="verdict">(.*?)<\/p>/s)[1].replace(/<[^>]+>/g, '');
+    assert.ok(verdict.includes(worst), `${r.robot?.serial ?? 'robot'}: app says ${worst}, report says ${verdict.trim()}`);
+  }
+});
