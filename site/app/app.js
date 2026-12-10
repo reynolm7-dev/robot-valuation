@@ -202,6 +202,7 @@ async function robotsPage(serial) {
   const pick = rows => rows.find(x => x.r.serial === serial) || [...rows].sort((x, y) => ORDER.indexOf(lvlOf(x.a)) - ORDER.indexOf(lvlOf(y.a)))[0];
   if (serial && $('vpanel') && state.shell) {
     const x = pick(state.shell.rows); $('vpanel').innerHTML = panelHtml(x.r, x.a); $('vpanel').setAttribute('aria-label', nameOf(x.r));
+    focus3d(x.r);
     renderShell(x.r.serial); return;
   }
   page(`<h1>${esc(d.name)}</h1><p class="muted">Working out this week for ${state.robots.length} robot${state.robots.length === 1 ? '' : 's'}…</p>`, 'robots');
@@ -254,8 +255,30 @@ function frameLine() {
     const f = $('f3d') && $('f3d').contentWindow && $('f3d').contentWindow.factory;
     if (!f || !f.stationCenter) { if (++tries < 40) setTimeout(go, 250); return; }
     try { if ($('f3d').contentWindow.halberdFrameLine) $('f3d').contentWindow.halberdFrameLine(); } catch (e) {}
+    // Clicking a cell in the 3D view opens that robot here: watch the simulation's selection and follow it.
+    let last = f.sel ?? null;
+    clearInterval(state.f3dPoll);
+    state.f3dPoll = setInterval(() => {
+      if (!$('f3d')) { clearInterval(state.f3dPoll); return; }
+      const now = f.sel ?? null;
+      if (now === last) return;
+      last = now;
+      const st = now && f.world.plan.stations.find(x => x.id === now), r = st && state.robots.find(x => nameOf(x) === st.name);
+      if (r && location.hash !== `#/robots/${encodeURIComponent(r.serial)}`) location.hash = `#/robots/${encodeURIComponent(r.serial)}`;
+    }, 200);
   };
   go();
+}
+// The other way: picking a robot in the outliner, a chip or the plan glides the 3D camera to its cell and outlines it.
+function focus3d(r) {
+  try {
+    const f = $('f3d') && $('f3d').contentWindow && $('f3d').contentWindow.factory;
+    if (!f || !f.world || $('floorLive').hidden) return;
+    const st = f.world.plan.stations.find(x => x.name === nameOf(r));
+    if (!st) return;
+    if (f.sel !== st.id) f.select(st.id);
+    f.camTo({ az: 0.62, el: 0.75, dist: 24, target: f.stationCenter(st.id) }, 1.2);
+  } catch (e) {}
 }
 const replayHref = s => `replay.html?${state.data.demo ? `demo=1&event=${encodeURIComponent(s.id)}` : `stop=${encodeURIComponent(s.id)}`}`;
 const replayLink = s => s.id == null ? '' : `<a href="${replayHref(s)}">Watch in 3D</a>`;

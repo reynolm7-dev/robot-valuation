@@ -406,3 +406,19 @@ kbd { font: 500 12px/1 Barlow, system-ui, sans-serif; border: 1px solid var(--ru
 .spark rect.on { fill: var(--steel) } .spark rect.pk { fill: var(--brass) } .spark rect.zero { fill: var(--hairline) }
 .spark text { font: 600 11px Barlow, system-ui, sans-serif; fill: var(--ink); font-variant-numeric: tabular-nums }
 .spark text.d { font-weight: 400; fill: var(--ink-muted) }
+
+/* One type style for the app (house rules): Barlow for labels and numbers, Grenze for headings, sentence case, no
+   tracked capitals. Numbers keep fixed-width figures so columns still line up. Code and pasted text stay monospace. */
+:root { --font-mono: Barlow, system-ui, sans-serif }
+code, .code, textarea, .share { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace }
+td.num, .stats dd, .fig .v, .tipkv, .bars .val, .heat, .outliner .n, .chip, .ccstats dd, .vphead .spec, .tick, .lab { font-variant-numeric: tabular-nums }
+h2 { font-family: "Grenze", Georgia, serif; font-weight: 700; text-transform: none; letter-spacing: 0 }
+.card.robot h3, .tile .lv, .rtabs a, .fig .v .lvl, .tiph, .achip .w, .outliner h2, .outliner h3, .vptabs a, .vpstatus,
+.as-btn, .as-hallmark__mark { text-transform: none; letter-spacing: 0 }
+th { font-weight: 600; font-size: 13px }
+.fig .v { font-weight: 600 }
+.achip .w, .outliner h3, .vpstatus, .fig .v .lvl, .tile .lv { font-family: var(--font-sans) }
+.outliner h2, .tiph { font-family: "Grenze", Georgia, serif; font-weight: 700; font-size: 18px }
+.vptabs a { font-family: var(--font-sans); font-size: 14px }
+.rtabs a { font-family: var(--font-sans) }
+.vptabs a { padding: 12px 6px; font-size: 13.5px }
