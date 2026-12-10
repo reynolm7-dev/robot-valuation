@@ -133,6 +133,25 @@ function draw() {
 const chart = document.getElementById('chart'), cx = chart.getContext('2d');
 const MEASURES = { current: { key: 'actual_current', unit: 'A', name: 'motor current', dp: 1 }, speed: { key: 'actual_qd', unit: 'rad/s', name: 'speed', dp: 2 }, temp: { key: 'joint_temperatures', unit: '°C', name: 'temperature', dp: 1 } };
 let peakJ = 0, chartJ = 0, measure = 'current';
+// The robot's other stops, lined up on the moment each one stopped, drawn faintly behind this one: the same sign
+// before every stop (a current jump on one joint) points to one cause that keeps happening.
+let others = [], showOthers = true;
+function lineUp(evts) {
+  // For each other stop, the fractional reading index in this recording at the same time from the stop (two pointers,
+  // both clocks run forward). Readings outside this recording's window are dropped.
+  const t0 = samples[0].timestamp, t1 = samples[samples.length - 1].timestamp;
+  others = evts.slice(0, 8).map(o => {
+    const pts = []; let i = 0;
+    for (const r of (o.samples || []).filter(x => x.actual_q)) {
+      const t = stopAt + (r.timestamp - o.at);
+      if (t < t0 || t > t1) continue;
+      while (i < samples.length - 2 && samples[i + 1].timestamp <= t) i++;
+      const a = samples[i].timestamp, b = samples[i + 1]?.timestamp ?? a;
+      pts.push([i + (b > a ? Math.min(1, (t - a) / (b - a)) : 0), r]);
+    }
+    return pts;
+  }).filter(p => p.length > 1);
+}
 const tAt = f => { const i = Math.floor(f), k = f - i, a = samples[i].timestamp, b = samples[Math.min(samples.length - 1, i + 1)].timestamp; return a + (b - a) * k; };
 function pickPeak() {
   let best = -1;
@@ -146,13 +165,17 @@ function chartLabels() {
   const M = MEASURES[measure];
   $('chartTitle').textContent = `${JOINTS[chartJ]} ${M.name}`;
   const v = samples.map(s => s[M.key]?.[chartJ] ?? 0), flat = Math.max(...v) - Math.min(...v) < 1e-9;
-  $('chartNote').textContent = `${flat ? `The ${JOINTS[chartJ].toLowerCase()} ${M.name} stayed at ${v[0].toFixed(M.dp)} ${M.unit} through this recording. ` : chartJ === peakJ && measure === 'current' ? `The ${JOINTS[chartJ].toLowerCase()} is the joint whose current moved most in this recording. ` : ''}Click or drag along the chart to move the arm to that moment.`;
+  const n = others.length, also = n && showOthers ? `The faint ${n === 1 ? 'line is this robot\'s other stop' : `lines are this robot's ${n} other stops`}, lined up on the moment each one stopped. ` : '';
+  $('chartNote').textContent = `${flat ? `The ${JOINTS[chartJ].toLowerCase()} ${M.name} stayed at ${v[0].toFixed(M.dp)} ${M.unit} through this recording. ` : chartJ === peakJ && measure === 'current' ? `The ${JOINTS[chartJ].toLowerCase()} is the joint whose current moved most in this recording. ` : ''}${also}Click or drag along the chart to move the arm to that moment.`;
 }
 $('chartJoint').onchange = e => { chartJ = +e.target.value; chartLabels(); draw(); syncURL(); };
+$('chartOthers').onchange = e => { showOthers = e.target.checked; chartLabels(); draw(); };
 $('chartMeasure').onchange = e => { measure = e.target.value; chartLabels(); draw(); syncURL(); };
 function drawChart() {
   const W = chart.width, H = chart.height, dpr = devicePixelRatio, top = 10 * dpr, bot = H - 22 * dpr;
-  const M = MEASURES[measure], v = samples.map(s => s[M.key]?.[chartJ] ?? 0), vlo = Math.min(...v), vhi = Math.max(...v);
+  const M = MEASURES[measure], v = samples.map(s => s[M.key]?.[chartJ] ?? 0);
+  const ov = showOthers ? others.map(o => o.map(([f, r]) => [f, r[M.key]?.[chartJ] ?? 0])) : [];
+  const all = v.concat(...ov.map(o => o.map(p => p[1]))), vlo = Math.min(...all), vhi = Math.max(...all);
   // Pad the range so the line never sits on the frame; a flat reading gets a band around it rather than a zero range.
   const pad = vhi - vlo > 1e-9 ? (vhi - vlo) * 0.08 : Math.max(Math.abs(vlo) * 0.05, 0.5), lo = vlo - pad, hi = vhi + pad, rng = hi - lo;
   const y = c => bot - (c - lo) / rng * (bot - top);
@@ -162,6 +185,9 @@ function drawChart() {
   const si = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt));
   cx.strokeStyle = css('--flagged'); cx.setLineDash([4 * dpr, 3 * dpr]); cx.beginPath(); cx.moveTo(chartX(si), top); cx.lineTo(chartX(si), bot); cx.stroke(); cx.setLineDash([]);
   cx.fillStyle = css('--flagged'); cx.fillText('Stop', chartX(si) + 4 * dpr, H - 6 * dpr);
+  cx.strokeStyle = css('--ink-muted'); cx.lineWidth = 1.2 * dpr; cx.lineJoin = 'round'; cx.globalAlpha = 0.45;
+  for (const o of ov) { cx.beginPath(); o.forEach(([f, c], i) => i ? cx.lineTo(chartX(f), y(c)) : cx.moveTo(chartX(f), y(c))); cx.stroke(); }
+  cx.globalAlpha = 1;
   cx.strokeStyle = css('--ink'); cx.lineWidth = 2 * dpr / 1.5; cx.lineJoin = 'round'; cx.beginPath();
   v.forEach((c, i) => i ? cx.lineTo(chartX(i), y(c)) : cx.moveTo(chartX(i), y(c))); cx.stroke();
   cx.strokeStyle = css('--brass'); cx.lineWidth = 2 * dpr; cx.beginPath(); cx.moveTo(chartX(frame), top); cx.lineTo(chartX(frame), bot); cx.stroke();
@@ -226,17 +252,23 @@ addEventListener('resize', size);
 
 async function load() {
   const p = new URLSearchParams(location.search);
-  let e;
+  let e, rest2 = [];
   if (p.get('demo')) $('backLink').href = './?demo=1#/robots';
   if (p.get('event')) {
     const { demoData } = await import('./data.js');
-    e = demoData().events.find(x => x.id === p.get('event'));
+    const evts = demoData().events;
+    e = evts.find(x => x.id === p.get('event'));
+    if (e) rest2 = evts.filter(x => x.id !== e.id && x.robot?.serial && x.robot.serial === e.robot?.serial);
     if (!e) throw new Error('That demo stop isn\'t in this demo. Open one from the demo factory.');
   } else if (p.get('demo')) e = await (await fetch('demo-stop.json')).json();
   else if (p.get('stop')) {
     const [row] = await rest(`monitor_uploads?id=eq.${+p.get('stop')}&kind=eq.event&select=body`);
     if (!row) throw new Error('That stop isn\'t available to your account. Sign in on the robots page first.');
     e = row.body;
+    try {
+      const rows = await rest(`monitor_uploads?kind=eq.event&id=neq.${+p.get('stop')}&select=body&order=id.desc&limit=30`);
+      rest2 = rows.map(x => x.body).filter(b => b?.robot?.serial && b.robot.serial === e.robot?.serial);
+    } catch { rest2 = []; }
   } else throw new Error('Open a stop from your robots page to replay it.');
   samples = (e.samples || []).filter(s => s.actual_q);
   if (!samples.length) throw new Error('This stop was recorded before the monitor kept joint angles, so it can\'t be replayed. Stops from now on can.');
@@ -247,6 +279,9 @@ async function load() {
   frame = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt - 5));
   $('controls').hidden = false; $('chartWin').hidden = false; $('readWin').hidden = false;
   pickPeak(); chartJ = peakJ;
+  lineUp(rest2.sort((a, b) => b.at - a.at));
+  $('othersWrap').hidden = !others.length;
+  $('othersCount').textContent = others.length === 1 ? 'Show its other stop' : `Show its other ${others.length} stops`;
   for (const [k, M] of Object.entries(MEASURES)) if (!samples.some(s => Array.isArray(s[M.key]))) $('chartMeasure').querySelector(`[value=${k}]`).remove();
   // A shared link: t is seconds from the stop, j the joint, m the measure.
   const j = Number(p.get('j')), m = p.get('m'), t = Number(p.get('t'));

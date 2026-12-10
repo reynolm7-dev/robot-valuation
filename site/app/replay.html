@@ -40,6 +40,7 @@
       <div class="row" style="margin:0 0 12px">
         <label>Joint <select id="chartJoint"><option value="0">Base</option><option value="1">Shoulder</option><option value="2">Elbow</option><option value="3">Wrist 1</option><option value="4">Wrist 2</option><option value="5">Wrist 3</option></select></label>
         <label>Show <select id="chartMeasure"><option value="current">Motor current</option><option value="speed">Speed</option><option value="temp">Temperature</option></select></label>
+        <label class="check" id="othersWrap" hidden><input type="checkbox" id="chartOthers" checked> <span id="othersCount">Show its other stops</span></label>
       </div>
       <canvas id="chart" class="replaychart" width="800" height="160" aria-label="Motor current over the recording, with the stop marked"></canvas>
       <p class="muted" id="chartNote"></p>

@@ -79,3 +79,12 @@ test('stop stories name a current jump, and repeats are grouped', () => {
   assert.equal(stopsFinding(quiet, [s, s]), quiet);
   assert.equal(stopsFinding(quiet, [plain, plain, plain]), quiet);
 });
+
+test('the weekly report shows a cause someone found for a stop, and escapes it', () => {
+  const s = { at: 1796000000, kind: 'Protective stop', seconds: 30, signs: [], summary: 'no clear sign' };
+  assert.doesNotMatch(renderStops([{ ...s, id: 'a' }]), /Cause found/);
+  const html = renderStops([{ ...s, id: 'a' }, { ...s, id: 'b' }], 'Europe/Dublin', { a: { text: 'Flap <caught> gripper', at: 1 } });
+  assert.match(html, /<th>Cause found<\/th>/);
+  assert.match(html, /Flap &lt;caught&gt; gripper/);
+  assert.match(html, /Not yet/);
+});

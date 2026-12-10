@@ -433,3 +433,21 @@ th { font-weight: 600; font-size: 13px }
 .f3dmark .mark { width: 15px; height: 15px }
 @media (prefers-reduced-motion: no-preference) { .f3dmark.act { animation: f3dpulse 1.6s ease-in-out infinite } }
 @keyframes f3dpulse { 50% { box-shadow: 0 0 0 4px rgba(255,107,61,.25) } }
+
+/* Settings tidy */
+#settingsForm .sparestable td:first-child select { min-width: 140px }
+#settingsForm .sparestable td:nth-child(2) input { min-width: 190px }
+#settingsForm .sparestable td:nth-child(n+3) input { min-width: 80px }
+#settingsForm .savebar { box-sizing: border-box; width: 100%; max-width: none; margin-left: 0; margin-right: 0; padding: 12px 16px; border: 1px solid var(--hairline); background: var(--ground) }
+
+/* Causes found for stops */
+.linkbtn { background: none; border: 0; padding: 0 2px; min-height: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit }
+button.small { padding: 6px 10px; min-height: 32px; font-size: 13.5px }
+.stopstable .causecell { min-width: 200px }
+.stopstable .cause { color: var(--ink) }
+.causeform { display: flex; flex-direction: column; gap: 8px; margin: 0 }
+.causeform input { width: 100%; min-width: 220px }
+.causeform .row { margin: 0; gap: 8px }
+/* Replay: show other stops */
+label.check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer }
+label.check input { width: 18px; height: 18px; margin: 0 }

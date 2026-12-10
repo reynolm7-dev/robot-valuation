@@ -66,7 +66,7 @@ export function weeklyReport(data, opts = {}) {
   const extra = `${renderProduction(a.production, site)}
 ${renderWear(a.trend, a.spares)}
 ${renderEnergy(a.power, site.raw.priceEurPerKwh)}
-${renderStops(a.stops, site.timezone)}`;
+${renderStops(a.stops, site.timezone, site.raw.causes || {})}`;
   const n = a.now.minutes;
   return renderReport({
     robot: a.robot, base: a.base, now: a.now, charts, extra, nowLabel: 'This week', title: opts.title || 'Weekly robot health report', list: a.findings,

@@ -2,7 +2,7 @@
 //   #/robots  #/robot/<serial>  #/line  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { demoData, listSites, loadSite, reportHtml, saveSettings, createSite } from './data.js';
+import { demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, createSite } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings } from './engine/shifts.js';
 import { chart } from './engine/render.js';
@@ -236,7 +236,7 @@ async function robotsPage(serial) {
     ${bn ? `<p class="small fpnote"><b>${esc(bn.station)}</b> holds the line up. Bringing it level would make about ${Math.round(bn.extraPartsPerWeek)} more parts a week${bn.eurPerWeek != null ? `, about <b>${eur(bn.eurPerWeek)}</b>` : ''}. <a href="#/line">Try a change on the line</a></p>` : ''}</div>
   ${timeline ? `<div class="fpanel fp-week"><div class="fpbar"><h2>The week by shift</h2><span class="muted small">Darker is more time producing. Triangles are stops: select one to watch it in 3D.</span></div>${timeline}</div>` : ''}
   <div class="fpair">
-  <div class="fpanel"><h2>Latest stops</h2>${stops.length ? `<ul class="attn">${stops.slice(0, 4).map(st => `<li><b>${esc(nameOf(st.r))}</b><span>${esc(st.kind)}, ${esc(when(st.at * 1000))}</span>${replayLink(st)}</li>`).join('')}</ul>` : '<p class="small muted">No stops this week.</p>'}</div>
+  <div class="fpanel"><h2>Latest stops</h2>${stops.length ? `<ul class="attn">${stops.slice(0, 4).map(st => `<li><b>${esc(nameOf(st.r))}</b><span>${esc(st.kind)}, ${esc(when(st.at * 1000))}${causeOf(st) ? `. Cause: ${esc(causeOf(st).text)}` : ''}</span>${replayLink(st)}</li>`).join('')}</ul>` : '<p class="small muted">No stops this week.</p>'}</div>
   <div class="fpanel"><h2>Alerts emailed</h2>${d.alerts.length ? `<ul class="attn">${d.alerts.slice(0, 4).map(al => `<li><span>${esc(al.subject)}</span><span class="muted small">${esc(when(al.sent_at))}</span></li>`).join('')}</ul>` : '<p class="small muted">None yet. An email goes out when a check reaches Act now.</p>'}</div>
   </div>
 </section></div>`, 'robots', 'wide');
@@ -321,6 +321,25 @@ function focus3d(r) {
   } catch (e) {}
 }
 const replayHref = s => `replay.html?${state.data.demo ? `demo=1&event=${encodeURIComponent(s.id)}` : `stop=${encodeURIComponent(s.id)}`}`;
+// The cause someone found for a stop: shown with an Edit button, or a button to note one. Kept in the site settings.
+const causeOf = s => (s.id != null && state.data.settings.causes?.[s.id]) || null;
+function causeCell(s) {
+  if (s.id == null) return '<span class="muted">Not yet</span>';
+  const c = causeOf(s);
+  return c ? `<span class="cause">${esc(c.text)}</span> <button type="button" class="linkbtn" data-cause="${esc(String(s.id))}">Edit</button>`
+    : `<button type="button" class="secondary small" data-cause="${esc(String(s.id))}">Note the cause</button>`;
+}
+function wireCauses() {
+  document.querySelectorAll('.stopstable [data-cause]').forEach(btn => btn.onclick = () => {
+    const id = btn.dataset.cause, cell = btn.closest('td'), old = state.data.settings.causes?.[id]?.text || '';
+    cell.innerHTML = `<form class="causeform"><input name="cause" maxlength="160" value="${esc(old)}" aria-label="Cause found for this stop" placeholder="Gripper jaw caught on the fixture">
+<span class="row"><button>Save</button><button type="button" class="secondary" data-cancel>Cancel</button></span></form>`;
+    const f = cell.querySelector('form'); f.cause.focus();
+    f.querySelector('[data-cancel]').onclick = () => { cell.innerHTML = causeCell({ id }); wireCauses(); };
+    f.onsubmit = e => { e.preventDefault();
+      busy(e.submitter, async () => { await saveCause(state.data, id, f.cause.value); state.site = siteSettings(state.data.settings); cell.innerHTML = causeCell({ id }); wireCauses(); say(f.cause.value.trim() ? 'Cause saved. It shows in this robot\'s reports.' : 'Cause removed.'); }); };
+  });
+}
 const replayLink = s => s.id == null ? '' : `<a href="${replayHref(s)}">Watch in 3D</a>`;
 
 // ---- One robot -----------------------------------------------------------------------------------------------------
@@ -360,8 +379,9 @@ ${chart(`${JOINTS[j]} joint, mean current while moving, amps (median each day)`,
     energy: () => `${renderEnergy(a.power, site.raw.priceEurPerKwh) || '<h2>Energy</h2><p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>'}
 <h2>Stops this week</h2>
 ${rep.map(t => `<p>${t}</p>`).join('')}
-${a.stops.length ? `<div class="tablewrap"><table><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th><th></th></tr>
-${a.stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(s.kind)}</td><td class="num">${s.seconds == null ? 'over a minute' : `${Math.round(s.seconds)} s`}</td><td>${esc(s.summary)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>` : '<p class="muted">None recorded this week.</p>'}`,
+${a.stops.length ? `<div class="tablewrap"><table class="stopstable"><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th><th>Cause found</th><th></th></tr>
+${a.stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(s.kind)}</td><td class="num">${s.seconds == null ? 'over a minute' : `${Math.round(s.seconds)} s`}</td><td>${esc(s.summary)}</td><td class="causecell">${causeCell(s)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>
+<p class="muted small">Once you find why a stop happened, note it here. It shows in this robot's weekly reports${state.data.demo ? ', and in the demo it stays in this browser' : ' for everyone on this site'}.</p>` : '<p class="muted">None recorded this week.</p>'}`,
     records: () => `<h2>Service record</h2>
 <p>One dated page with this robot's hours, cycles, findings, stops and repairs, and a fingerprint so a buyer, lessor or insurer can check it wasn't edited.</p>
 <p class="row"><button id="openRecord">Open the service record</button></p>
@@ -374,6 +394,7 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
 <nav class="rtabs" data-serial="${esc(r.serial)}" aria-label="Robot sections">${T.map(([k, label]) => `<a href="${base}/${k}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
 <section class="rtab" aria-label="${T.find(([k]) => k === tab)[1]}">${body[tab]()}</section>`, 'robots', '', same ? '.rtabs' : null);
   if (gauge) gauge.mount(document.querySelector('.rtab'));
+  if (tab === 'energy') wireCauses();
   if (tab !== 'records') return;
   $('openRecord').onclick = () => {
     const rec = serviceRecord(r.hours, r.events, state.data.repairs?.[r.serial] || []);
@@ -611,7 +632,7 @@ ${state.data.demo || r.soFar ? `<p class="muted">${r.soFar ? 'Sharing works on f
 // ---- Settings ------------------------------------------------------------------------------------------------------
 function settingsPage() {
   const s = state.data.settings, shifts = [...(s.shifts || []), {}, {}, {}, {}].slice(0, 4), spares = [...(s.spares || []), {}, {}, {}].slice(0, 3);
-  const hourOpts = v => Array.from({ length: 25 }, (_, h) => { const t = `${String(h).padStart(2, '0')}:00`; return `<option${t === v ? ' selected' : ''}>${t}</option>`; }).join('');
+  const hourOpts = v => (v ? '' : '<option value="" selected>Choose</option>') + Array.from({ length: 25 }, (_, h) => { const t = `${String(h).padStart(2, '0')}:00`; return `<option${t === v ? ' selected' : ''}>${t}</option>`; }).join('');
   const order = state.robots.map(r => r.serial);
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
@@ -620,8 +641,8 @@ function settingsPage() {
 <h2 id="setShifts">Shifts</h2>
 <p class="muted">Times on the hour, in the factory's time. A shift can run past midnight. Leave a row's name empty to drop it.</p>
 <div class="tablewrap"><table><tr><th>Name</th><th>From</th><th>To</th><th>No one on the floor</th></tr>
-${shifts.map((x, k) => `<tr><td><input name="sname${k}" value="${esc(x.name || '')}" aria-label="Shift ${k + 1} name"></td><td><select name="sfrom${k}" aria-label="Shift ${k + 1} from">${hourOpts(x.from || '06:00')}</select></td>
-<td><select name="sto${k}" aria-label="Shift ${k + 1} to">${hourOpts(x.to || '14:00')}</select></td><td><input type="checkbox" name="sun${k}"${(s.unattended || []).includes(x.name) ? ' checked' : ''} aria-label="Shift ${k + 1} unattended"></td></tr>`).join('')}
+${shifts.map((x, k) => `<tr><td><input name="sname${k}" value="${esc(x.name || '')}" aria-label="Shift ${k + 1} name"></td><td><select name="sfrom${k}" aria-label="Shift ${k + 1} from">${hourOpts(x.from)}</select></td>
+<td><select name="sto${k}" aria-label="Shift ${k + 1} to">${hourOpts(x.to)}</select></td><td><input type="checkbox" name="sun${k}"${(s.unattended || []).includes(x.name) ? ' checked' : ''} aria-label="Shift ${k + 1} unattended"></td></tr>`).join('')}
 </table></div>
 <label>Time zone <input name="timezone" value="${esc(s.timezone || 'Europe/Dublin')}"></label>
 <h2 id="setOutput">Output and cost</h2>
@@ -638,8 +659,8 @@ ${state.robots.map(r => `<tr><td class="num">${esc(r.serial)}</td><td><input nam
 <td><input name="rpos_${esc(r.serial)}" type="number" min="1" max="${order.length}" value="${order.indexOf(r.serial) + 1}" aria-label="Place in the line for ${esc(r.serial)}"></td></tr>`).join('')}</table></div>` : '<p class="muted">Robots appear here once their monitor sends data.</p>'}
 <h2 id="setSpares">Spare parts</h2>
 <p class="muted">For the spare parts forecast: what to order for a wearing joint, and how long it takes to arrive. Ask your integrator.</p>
-<div class="tablewrap"><table><tr><th>Joint</th><th>Part</th><th>Lead time, weeks</th><th>Price, €</th></tr>
-${spares.map((x, k) => `<tr><td><select name="pj${k}" aria-label="Spare ${k + 1} joint"><option value="">None</option>${JOINTS.map(n => `<option${n === x.joint ? ' selected' : ''}>${n}</option>`).join('')}</select></td>
+<div class="tablewrap"><table class="sparestable"><tr><th>Joint</th><th>Part</th><th>Lead time, weeks</th><th>Price, €</th></tr>
+${spares.map((x, k) => `<tr><td><select name="pj${k}" aria-label="Spare ${k + 1} joint"><option value="">Choose a joint</option>${JOINTS.map(n => `<option${n === x.joint ? ' selected' : ''}>${n}</option>`).join('')}</select></td>
 <td><input name="pp${k}" value="${esc(x.part || '')}" aria-label="Spare ${k + 1} part"></td><td><input name="pl${k}" type="number" min="0" value="${x.leadTimeWeeks ?? ''}" aria-label="Spare ${k + 1} lead time"></td>
 <td><input name="pe${k}" type="number" min="0" value="${x.priceEur ?? ''}" aria-label="Spare ${k + 1} price"></td></tr>`).join('')}</table></div>
 <p class="row savebar"><button>Save settings</button></p>
@@ -648,6 +669,7 @@ ${spares.map((x, k) => `<tr><td><select name="pj${k}" aria-label="Spare ${k + 1}
   $('settingsForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
     const raw = { ...s, timezone: f.get('timezone').trim() || 'Europe/Dublin', shifts: [], unattended: [], robots: { ...(s.robots || {}) }, spares: [] };
     for (let k = 0; k < 4; k++) { const name = f.get(`sname${k}`).trim(); if (!name) continue;
+      if (!f.get(`sfrom${k}`) || !f.get(`sto${k}`)) { say(`Choose when ${name} starts and ends, then save again.`, true); return; }
       raw.shifts.push({ name, from: f.get(`sfrom${k}`), to: f.get(`sto${k}`) }); if (f.get(`sun${k}`)) raw.unattended.push(name); }
     for (const key of ['partsPerCycle', 'targetCycleSeconds', 'priceEurPerKwh', 'eurPerPart', 'hoursPerWeek']) { raw[key] = n(key); if (raw[key] === undefined) delete raw[key]; }
     for (const r of state.robots) { const nm = f.get(`rname_${r.serial}`).trim(); raw.robots[r.serial] = nm ? { name: nm } : undefined; if (!nm) delete raw.robots[r.serial]; }

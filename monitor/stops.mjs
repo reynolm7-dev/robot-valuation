@@ -74,12 +74,14 @@ export function repeatedLines(stories) {
   });
 }
 
-export function renderStops(stories, timezone = 'Europe/Dublin') {
+// causes: notes people wrote once they found why a stop happened, keyed by the stop's id ({ text, at }).
+export function renderStops(stories, timezone = 'Europe/Dublin', causes = {}) {
   if (!stories.length) return '<h2>Stops this week</h2>\n<p>None recorded.</p>';
   const when = t => new Date(t * 1000).toLocaleString('en-IE', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return `<h2>Stops this week</h2>
 ${repeatedLines(stories).map(t => `<p>${t}</p>`).join('\n')}
-<div class="tablewrap"><table><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th></tr>
-${stories.map(s => `<tr><td class="num">${esc(when(s.at))}</td><td>${esc(s.kind)}</td><td class="num">${len(s.seconds)}</td><td>${esc(s.summary)}</td></tr>`).join('\n')}
+${(() => { const cause = s => (s.id != null && causes[s.id]?.text) || ''; const any = stories.some(cause);
+  return `<div class="tablewrap"><table><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th>${any ? '<th>Cause found</th>' : ''}</tr>
+${stories.map(s => `<tr><td class="num">${esc(when(s.at))}</td><td>${esc(s.kind)}</td><td class="num">${len(s.seconds)}</td><td>${esc(s.summary)}</td>${any ? `<td>${esc(cause(s)) || 'Not yet'}</td>` : ''}</tr>`).join('\n')}`; })()}
 </table></div>`;
 }

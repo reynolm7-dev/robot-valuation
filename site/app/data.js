@@ -23,12 +23,12 @@ export function demoData() {
     for (const r of robots) {
       const name = d.settings.robots?.[r.serial]?.name || r.serial;
       reports.push({ id: `${end}|${r.serial}`, title: `${name}, weekly health report`, week_ending: end,
-        html: () => weeklyReport({ hours: r.hours, events: r.events, site }, { weekEnding: end }) });
+        html: () => weeklyReport({ hours: r.hours, events: r.events, site: siteSettings(demo.settings) }, { weekEnding: end }) });
     }
   }
   // Alerts go out for the same checks as on a real site: joint current, joint temperature, safety stops.
   const alerts = d.hours.flatMap(h => (h.findings || []).filter(f => f.level === 'act' && /joint current|temperature|Safety stops/.test(f.check)).map(f => ({ at: h.periodFrom, robot: h.robot.serial, check: f.check })));
-  demo = { id: 'demo', name: d.name, demo: true, settings: structuredClone(d.settings), hours: d.hours, events: d.events, reports,
+  demo = { id: 'demo', name: d.name, demo: true, settings: { ...structuredClone(d.settings), causes: demoCauses() }, hours: d.hours, events: d.events, reports,
     alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: d.partsCsv, qualityCsv: d.qualityCsv };
   return demo;
 }
@@ -77,6 +77,18 @@ export async function saveSettings(data, raw) {
   siteSettings(raw);                       // throws a clear message on bad shifts or time zone
   if (!data.demo) await rpc('monitor_save_settings', { p_site: data.id, p_settings: raw });
   data.settings = raw;
+}
+
+// Causes found for stops, kept in the site settings so the app and the reports show them ({ [stopId]: { text, at } }).
+// In the demo they're kept in this browser, so they survive a reload. At most 50 are kept, newest first.
+const CAUSES = 'halberd.demo.causes';
+function demoCauses() { try { return JSON.parse(localStorage.getItem(CAUSES)) || {}; } catch { return {}; } }
+export async function saveCause(data, id, text) {
+  const causes = { ...(data.settings.causes || {}) }, t = String(text || '').trim().slice(0, 160);
+  if (t) causes[id] = { text: t, at: Math.floor(Date.now() / 1000) }; else delete causes[id];
+  const raw = { ...data.settings, causes: Object.fromEntries(Object.entries(causes).sort((a, b) => b[1].at - a[1].at).slice(0, 50)) };
+  if (data.demo) { try { localStorage.setItem(CAUSES, JSON.stringify(raw.causes)); } catch { /* private window: lasts until reload */ } data.settings = raw; return; }
+  await saveSettings(data, raw);
 }
 
 export const createSite = name => rpc('monitor_create_my_site', { p_name: name });
