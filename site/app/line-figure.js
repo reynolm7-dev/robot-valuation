@@ -7,7 +7,6 @@ import * as k from './vendor/iso-kit.js';
 import { esc } from './api.js';
 import { artKit } from './machine-art.js';
 
-const W = 760, H = 300;
 const SP = 150;                                    // cell pitch along the line
 const PLATE_H = 10, FOOT_H = 5;
 const CONV = { y: 40, d: 18, z: 14 };              // conveyor: front of the cells, rails 14 to 19 up
@@ -16,7 +15,7 @@ const PART = 8, PARTS_GAP = 46;
 const S = (paths, style) => k.solidSvg(paths, style);
 const L = (d, style) => k.lineSvg(d, style);
 
-export function lineFigure(cells, { parts, hours } = {}) {
+export function lineFigure(cells, { parts, hours, W = 760, H = 300, fig = 'Fig 2', title = 'The line', hint = 'Select a cell to open it', list: withList = true, keys: withKeys = true, caption } = {}) {
   const n = cells.length;
   const cxOf = i => (i - (n - 1) / 2) * SP;
   const PLATE = { x: -n * SP / 2 - 12, y: -68, w: n * SP + 24, d: 150, r: 8 };
@@ -196,28 +195,30 @@ export function lineFigure(cells, { parts, hours } = {}) {
   const TOOL = { casepacker: 'vacuum', palletcell: 'pad', weldcell: 'torch' };
   let weld = null;
   const order = byDepth(cells.map((c, i) => ({ c, i })), ({ i }) => [cxOf(i), 0, 0]);
-  const body = [plate()];
+  const body = [`<g class="lf-step">${plate()}</g>`];
   for (const { c, i } of order) {
     const cx = cxOf(i);
+    // each piece in its own group, in painter's order, so a page can assemble the cell piece by piece
+    const step = svg => `<g class="lf-step">${svg}</g>`;
     body.push(`<a class="lf-cell lv-${c.level}${c.lens !== undefined ? ` ln ln-${c.lens ?? 'none'}` : ''}" href="${esc(c.href)}" aria-label="${esc(`${c.name}. ${c.note}${c.bottleneck ? '. Holds the line up' : ''}`)}">`
-      + pallet(cx, i, c.name) + guard(cx) + (draw[c.kind] || table)(cx) + cobot(cx, !!c.bottleneck, TOOL[c.kind], c.kind === 'weldcell' ? weld?.socket : null) + andon(cx, c.level) + '</a>');
+      + step(pallet(cx, i, c.name)) + step(guard(cx)) + step((draw[c.kind] || table)(cx)) + step(cobot(cx, !!(c.bottleneck || c.lit), TOOL[c.kind], c.kind === 'weldcell' ? weld?.socket : null)) + step(andon(cx, c.level)) + '</a>');
   }
   const belt = conveyor();
-  body.push(belt.svg);
+  body.push(`<g class="lf-step">${belt.svg}</g>`);
 
   const bn = cells.find(c => c.bottleneck);
   const label = `The line drawn as ${n} robot cells on one floor plate, in line order, with a conveyor carrying parts left to right in front. `
     + cells.map(c => `${c.name}: ${c.note}${c.bottleneck ? ', holds the line up' : ''}.`).join(' ');
   const svg = k.figureSvg({ width: W, height: H, label, body });
   const readout = parts != null ? `${parts.toLocaleString('en-IE')} parts in ${hours} h, simulated` : '';
-  const keys = [
+  const keys = !withKeys ? [] : [
     ...(bn ? [{ mark: 'lit', label: `Lit arm: ${bn.name.split(':')[0]} holds the line up` }] : []),
     { mark: 'watch', label: 'Stack light middle: watch' },
     { mark: 'act', label: 'Stack light top: act now' },
   ];
   const list = `<ol class="lf-list">${cells.map(c => `<li><a class="lv-${c.level}" href="${esc(c.href)}"><span class="dot ${c.level === 'learning' ? 'learning' : c.level}"></span><b>${esc(c.name)}</b><span class="muted">${esc(c.note)}</span>${c.bottleneck ? '<span class="lf-bn">Holds the line up</span>' : ''}</a></li>`).join('')}</ol>`;
-  const html = k.plateHtml({ fig: 'Fig 2', title: 'The line', hint: 'Select a cell to open it', readout, keys, body: `<div class="iso-stage lf-stage">${svg}</div>` });
-  return { html: `<div class="iso lf">${html}${list}</div>`, mount: root => mountLine(root, P, belt) };
+  const html = k.plateHtml({ fig, title, hint, readout, keys, caption, body: `<div class="iso-stage lf-stage">${svg}</div>` });
+  return { html: `<div class="iso lf">${html}${withList ? list : ''}</div>`, mount: root => mountLine(root, P, belt) };
 }
 
 function mountLine(root, P, belt) {

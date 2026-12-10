@@ -1049,3 +1049,76 @@ body[data-page="home"] .tsteps b{font:600 28px/32px var(--font-display)}
 body[data-page="home"] .lvl{font:600 14px/18px var(--font-sans);letter-spacing:0;text-transform:none}
 body[data-page="home"] .stats .num{font-family:"Barlow Condensed","Barlow Condensed Fallback",sans-serif;font-variant-numeric:tabular-nums}
 body[data-page="home"] .menuBtn{font-family:var(--font-display);text-transform:none;letter-spacing:0;font-size:17px}
+
+/* ---- Home: crest construction, connect-to-report strip, poster band, drawn cells, machined materials ---------- */
+
+/* Machined materials. Brushed steel: fine horizontal grain from stretched noise, for dark and light panels.
+   Machined brass: engine-turned rings, cut into the brass band. Both are texture only, never a colour wash. */
+:root{--steel-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='320'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0016 .62' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .78 0 0 0 0 .8 0 0 0 0 .83 .17 0 0 0 -.045'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E")}
+[data-theme="porcelain"]{--steel-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='320'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0016 .62' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .28 0 0 0 0 .32 .15 0 0 0 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E")}
+.mat-steel,body[data-page="home"] :is(.ptrack li,.tsteps li){background-image:var(--steel-grain);background-size:640px 320px}
+.mat-brass{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none' stroke='%23000' stroke-opacity='.055' stroke-width='.8'%3E%3Cg id='r'%3E%3Ccircle r='26'/%3E%3Ccircle r='21'/%3E%3Ccircle r='16'/%3E%3Ccircle r='11'/%3E%3Ccircle r='6'/%3E%3C/g%3E%3Cuse href='%23r' x='0' y='0'/%3E%3Cuse href='%23r' x='56'/%3E%3Cuse href='%23r' y='56'/%3E%3Cuse href='%23r' x='56' y='56'/%3E%3Cuse href='%23r' x='28' y='28'/%3E%3C/svg%3E");background-size:56px 56px}
+
+/* Crest construction: once, on load. Grid lines draw, the crest is traced in brass over them, the solid crest
+   fills in and a soft brass glow settles. The finished state is the default, so reduced motion simply skips it. */
+.crestBuild{display:block;width:clamp(84px,8.4vw,128px);height:auto;margin:0 0 var(--space-4) -14px;overflow:visible}
+.crestBuild .cb-fill{fill:#f9a800}
+.crestBuild .cb-glow{fill:#f9a800;filter:blur(10px);opacity:.1}
+.crestBuild :is(.cb-grid,.cb-lines) path{fill:none;stroke:#f9a800;stroke-dasharray:1;stroke-dashoffset:0;opacity:0}
+.crestBuild .cb-grid path{stroke-width:.35;animation:cbGrid 2.9s cubic-bezier(.3,.6,.2,1) calc(var(--g) * 45ms) both}
+.crestBuild .cb-lines path{stroke-width:.85;animation:cbLine 2.4s cubic-bezier(.4,.1,.2,1) calc(.45s + var(--l,0) * .22s) both}
+.crestBuild .cb-fill{animation:cbFill 2.9s ease-out both}
+.crestBuild .cb-glow{animation:cbGlow 3.6s ease-out both}
+@keyframes cbGrid{0%{stroke-dashoffset:1;opacity:.5}32%{stroke-dashoffset:0;opacity:.5}70%{opacity:.3}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes cbLine{0%{stroke-dashoffset:1;opacity:1}48%{stroke-dashoffset:0;opacity:1}78%{opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes cbFill{0%,58%{opacity:0}100%{opacity:1}}
+@keyframes cbGlow{0%,52%{opacity:0}74%{opacity:.55}100%{opacity:.1}}
+@media (prefers-reduced-motion:reduce){.crestBuild *{animation:none!important}}
+@media (max-width:700px){.crestBuild{width:72px;margin:0 0 var(--space-3) -10px}}
+
+/* Connect to report: three steps, each with the status it leaves behind. Plays once when scrolled to. */
+.c2r{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-8)}
+.c2r li{display:flex;flex-direction:column;gap:var(--space-4)}
+.c2r-card{position:relative;display:flex;align-items:center;gap:var(--space-4);min-height:104px;padding:var(--space-6);border:1px solid var(--rule-strong);background-color:var(--surface)}
+.c2r-card b{font:600 26px/30px var(--font-display)}
+.c2r-add{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--brass);color:var(--brass);font:400 30px/1 var(--font-sans)}
+.c2r li:not(:last-child) .c2r-card::after{content:"";position:absolute;left:100%;top:50%;width:calc(var(--space-8) + 2px);border-top:2px solid var(--brass);transform-origin:left}
+.c2r p{margin:0;max-width:34ch;color:var(--ink-muted);font-size:16px;line-height:24px}
+.c2r-tag{align-self:flex-start;margin-top:auto;padding:7px 12px;border:1px solid var(--rule-strong);font:600 15px/18px var(--font-sans);color:var(--ink)}
+.c2r-tag.next{border-color:var(--brass);color:var(--brass)}
+.c2r.armed .c2r-tag{opacity:0;transform:translateY(6px)}
+.c2r.armed .c2r-card::after{transform:scaleX(0)}
+.c2r.armed.play .c2r-tag{opacity:1;transform:none;transition:opacity .45s ease,transform .45s ease}
+.c2r.armed.play .c2r-card::after{transform:none;transition:transform .5s cubic-bezier(.4,.1,.2,1)}
+.c2r.play li:nth-child(1) .c2r-tag{transition-delay:.35s}
+.c2r.play li:nth-child(1) .c2r-card::after{transition-delay:.85s}
+.c2r.play li:nth-child(2) .c2r-tag{transition-delay:1.4s}
+.c2r.play li:nth-child(2) .c2r-card::after{transition-delay:1.9s}
+.c2r.play li:nth-child(3) .c2r-tag{transition-delay:2.45s}
+@media (max-width:820px){
+  .c2r{grid-template-columns:1fr;gap:var(--space-8)}
+  .c2r li:not(:last-child) .c2r-card::after{left:var(--space-6);top:auto;bottom:auto;width:0;height:auto;border-top:0}
+}
+
+/* The poster band: the promise set large on machined brass. */
+.poster{background-color:var(--brass);color:var(--on-brass);padding:clamp(64px,10vw,136px) 0}
+.poster p{margin:0;max-width:none;font:700 clamp(46px,8.4vw,128px)/.98 var(--font-display);letter-spacing:-.012em}
+.poster span{display:block}
+@media (max-width:700px){.poster span{display:inline}}
+
+/* The demo cells, drawn with the app's line figure and assembled piece by piece when scrolled to. */
+.cellsHead{margin:var(--space-12) 0 var(--space-4)}
+.cellsHead h3{margin:0 0 var(--space-2);font:600 30px/34px var(--font-display)}
+.cellsHead p{margin:0;max-width:60ch;color:var(--ink-muted)}
+.cellFigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-4);margin-bottom:var(--space-8)}
+.cellFigs .iso-figure{margin:0}
+.cellFigs.armed .lf-step{opacity:0;transform:translateY(-12px)}
+.cellFigs.armed.play .lf-step{opacity:1;transform:none;transition:opacity .45s ease var(--d,0ms),transform .65s cubic-bezier(.2,.8,.2,1) var(--d,0ms)}
+@media (max-width:900px){.cellFigs{grid-template-columns:1fr;max-width:520px}}
+.cellFigs .iso-plate-corner{text-transform:none;letter-spacing:0}
+.cellFigs .iso-plate-corner[data-corner]{text-transform:none;letter-spacing:0;font:500 13px/1 var(--font-sans)}
+.swatches.tokens li{grid-template-columns:48px 112px 84px 176px 1fr}
+.swatches.tokens .sw{width:48px;height:48px}
+.swatches .rgb{color:var(--ink-muted)}
+.tokenCode{margin:var(--space-4) 0 0;padding:var(--space-6);overflow-x:auto;border:1px solid var(--hairline);background-color:var(--surface);background-image:var(--steel-grain);background-size:640px 320px;font:400 14px/22px var(--font-mono)}
+@media (max-width:700px){.swatches.tokens li{grid-template-columns:48px 1fr}.swatches.tokens li > :is(code,span:last-child){grid-column:2}}

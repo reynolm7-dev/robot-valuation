@@ -40,8 +40,23 @@
         </div>
       </section>
       <section id="colour" aria-labelledby="colour-h"><h2 id="colour-h">Colours</h2>
-        <p>Black and steel, with one signal colour. Signal yellow marks what we've verified, where you are, and what has focus. Nothing else.</p>
-        <ul class="swatches"><li><span class="sw" style="background:#000000"></span><b>Black</b><code>#000000</code><span>Page background, dark theme</span></li><li><span class="sw" style="background:#F0F0EE"></span><b>Bone</b><code>#F0F0EE</code><span>Text on dark</span></li><li><span class="sw" style="background:#9A9DA1"></span><b>Steel grey</b><code>#9A9DA1</code><span>Secondary text on dark</span></li><li><span class="sw" style="background:#F9A800"></span><b>Signal yellow</b><code>#F9A800</code><span>Verification, position and focus only</span></li><li><span class="sw" style="background:#E6E7E5"></span><b>Porcelain</b><code>#E6E7E5</code><span>Page background, light theme</span></li><li><span class="sw" style="background:#8A5D00"></span><b>Dark brass</b><code>#8A5D00</code><span>Signal yellow on light backgrounds</span></li></ul>
+        <p>Black and steel, with one brass accent. Brass marks the main action, where you are and what has focus. Flagged is kept for Act now.</p>
+        <ul class="swatches tokens"><li><span class="sw" style="background:#000000"></span><b>Black</b><code>#000000</code><code class="rgb">rgb(0, 0, 0)</code><span>Page background, dark theme</span></li><li><span class="sw" style="background:#121314"></span><b>Graphite</b><code>#121314</code><code class="rgb">rgb(18, 19, 20)</code><span>Panels and cards, dark theme</span></li><li><span class="sw" style="background:#F0F0EE"></span><b>Bone</b><code>#F0F0EE</code><code class="rgb">rgb(240, 240, 238)</code><span>Text on dark</span></li><li><span class="sw" style="background:#9A9DA1"></span><b>Steel grey</b><code>#9A9DA1</code><code class="rgb">rgb(154, 157, 161)</code><span>Secondary text on dark</span></li><li><span class="sw" style="background:#F9A800"></span><b>Brass</b><code>#F9A800</code><code class="rgb">rgb(249, 168, 0)</code><span>The one accent: the main action, position and focus</span></li><li><span class="sw" style="background:#E6E7E5"></span><b>Porcelain</b><code>#E6E7E5</code><code class="rgb">rgb(230, 231, 229)</code><span>Page background, light theme</span></li><li><span class="sw" style="background:#8A5D00"></span><b>Dark brass</b><code>#8A5D00</code><code class="rgb">rgb(138, 93, 0)</code><span>Brass on light backgrounds</span></li><li><span class="sw" style="background:#4A5866"></span><b>Steel</b><code>#4A5866</code><code class="rgb">rgb(74, 88, 102)</code><span>Secondary marks on light backgrounds</span></li><li><span class="sw" style="background:#FF6B3D"></span><b>Flagged</b><code>#FF6B3D</code><code class="rgb">rgb(255, 107, 61)</code><span>Act now, and nothing else</span></li></ul>
+        <h3>Design tokens</h3>
+        <p>The same colours as code, for slides, charts and anything built with Halberd.</p>
+        <pre class="tokenCode"><code>export const halberd = {
+  black: '#000000',       // Black
+  graphite: '#121314',    // Graphite
+  bone: '#F0F0EE',        // Bone
+  steelGrey: '#9A9DA1',   // Steel grey
+  brass: '#F9A800',       // Brass
+  porcelain: '#E6E7E5',   // Porcelain
+  darkBrass: '#8A5D00',   // Dark brass
+  steel: '#4A5866',       // Steel
+  flagged: '#FF6B3D',     // Flagged
+  fonts: { display: 'Grenze', body: 'Barlow', data: 'IBM Plex Mono' },
+  radius: 0,
+};</code></pre>
       </section>
       <section id="type" aria-labelledby="type-h"><h2 id="type-h">Fonts</h2>
         <p>All three are free from Google Fonts.</p>

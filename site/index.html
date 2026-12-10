@@ -14,12 +14,20 @@
 <script src="assets/theme.js"></script>
 <link rel="stylesheet" href="brand/assay.css">
 <link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="app/iso.css">
 </head>
 <body data-page="home">
 <main id="main">
   <section class="lhero" aria-labelledby="heroTitle">
     <img src="img/photo/cell.jpg" srcset="img/photo/cell-960.jpg 960w, img/photo/cell.jpg 1916w" sizes="100vw" width="1916" height="1277" alt="" fetchpriority="high" class="bg shiftRight">
     <div class="wrap">
+      <svg class="crestBuild" viewBox="-12 -8 88 88" aria-hidden="true" focusable="false">
+        <g class="cb-grid"><path d="M-4 -6V78" pathLength="1" style="--g:0"/><path d="M4 -6V78" pathLength="1" style="--g:1"/><path d="M12 -6V78" pathLength="1" style="--g:2"/><path d="M20 -6V78" pathLength="1" style="--g:3"/><path d="M28 -6V78" pathLength="1" style="--g:4"/><path d="M36 -6V78" pathLength="1" style="--g:5"/><path d="M44 -6V78" pathLength="1" style="--g:6"/><path d="M52 -6V78" pathLength="1" style="--g:7"/><path d="M60 -6V78" pathLength="1" style="--g:8"/><path d="M68 -6V78" pathLength="1" style="--g:9"/><path d="M-10 -2H74" pathLength="1" style="--g:0"/><path d="M-10 6H74" pathLength="1" style="--g:1"/><path d="M-10 14H74" pathLength="1" style="--g:2"/><path d="M-10 22H74" pathLength="1" style="--g:3"/><path d="M-10 30H74" pathLength="1" style="--g:4"/><path d="M-10 38H74" pathLength="1" style="--g:5"/><path d="M-10 46H74" pathLength="1" style="--g:6"/><path d="M-10 54H74" pathLength="1" style="--g:7"/><path d="M-10 62H74" pathLength="1" style="--g:8"/><path d="M-10 70H74" pathLength="1" style="--g:9"/></g>
+        <path class="cb-glow" d="M4 4H60V31C60 50 47 62 32 70C17 62 4 50 4 31Z"/>
+        <mask id="cbMask"><path d="M4 4H60V31C60 50 47 62 32 70C17 62 4 50 4 31Z" fill="#fff"/><path d="M7.5 7.5H56.5V31C56.5 47.5 45 58 32 65.5C19 58 7.5 47.5 7.5 31Z" fill="none" stroke="#000" stroke-width="1.4"/><path d="M32 9L34.6 17H29.4Z" fill="#000"/><path d="M30.6 16.5H33.4V68H30.6Z" fill="#000"/><path d="M33.4 18.5L45 15C50.5 20.5 50.5 31.5 45 37L33.4 33.5Z" fill="#000"/><path d="M30.6 21L20 17.5L23.5 23.5L30.6 27Z" fill="#000"/><path d="M29.2 35.5H34.8V38H29.2Z" fill="#000"/></mask>
+        <path class="cb-fill" d="M4 4H60V31C60 50 47 62 32 70C17 62 4 50 4 31Z" mask="url(#cbMask)"/>
+        <g class="cb-lines"><path d="M4 4H60V31C60 50 47 62 32 70C17 62 4 50 4 31Z" pathLength="1"/><path d="M7.5 7.5H56.5V31C56.5 47.5 45 58 32 65.5C19 58 7.5 47.5 7.5 31Z" pathLength="1" style="--l:1"/><path d="M30.6 68V16.5L32 9L34.6 17H33.4V68" pathLength="1" style="--l:2"/><path d="M33.4 18.5L45 15C50.5 20.5 50.5 31.5 45 37L33.4 33.5" pathLength="1" style="--l:3"/><path d="M30.6 21L20 17.5L23.5 23.5L30.6 27" pathLength="1" style="--l:3"/></g>
+      </svg>
       <h1 id="heroTitle">The service behind your robots.</h1>
       <p class="lede">Weekly health reports on the Universal Robots arms you already have. Catch the problem before the line stops.</p>
       <div class="ctas"><a class="btn" id="trialCta" href="mailto:reynolm7@tcd.ie?subject=Free%20monitoring%20trial&amp;body=Robot%20%28model%20and%20rough%20age%29%3A%0AWhat%20it%20does%3A%0ACompany%20and%20town%3A%0AA%20good%20time%20for%20a%2015-minute%20call%3A%0A">Start a free trial</a><a class="btn secondary" href="app/?demo=1#/robots">Try the demo factory</a></div>
@@ -75,22 +83,35 @@
         <article class="ph"><img src="img/photo/generations-960.jpg" srcset="img/photo/generations-960.jpg 960w, img/photo/generations.jpg 1920w" sizes="(max-width:700px) 100vw, 25vw" width="1920" height="1280" alt="A row of industrial robots from different decades" loading="lazy" decoding="async"><h3>Reports and sharing</h3>
           <ul><li>Weekly report</li><li>3D stop replay</li><li>Private links for your integrator</li><li>Service record</li></ul></article>
       </div>
+      <div class="cellsHead"><h3>Cells it watches in the demo factories</h3><p>Drawn from the demos: the lit arm is the UR cobot Halberd reads. Open one to see its week.</p></div>
+      <div class="cellFigs" id="cellFigs"></div>
       <ul class="next"><li><em class="st next">Building now</em> An email the hour a check turns to Act now</li><li><em class="st later">Planned</em> Line controllers, then FANUC, ABB and KUKA</li></ul>
       <p class="pcredit">Photos: Mixabest, <a href="https://creativecommons.org/licenses/by-sa/3.0" rel="license noopener" target="_blank">CC BY-SA 3.0</a>, <a href="https://commons.wikimedia.org/wiki/File:FANUC_R-2000iB_series_robot_043.jpg" target="_blank" rel="noopener">source</a>; KUKA Roboter GmbH, Bachmann, Public domain, <a href="https://commons.wikimedia.org/wiki/File:Factory_Automation_Robotics_Palettizing_Bread.jpg" target="_blank" rel="noopener">source</a>; Mixabest, <a href="https://creativecommons.org/licenses/by-sa/3.0" rel="license noopener" target="_blank">CC BY-SA 3.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Fanuc_robots_047.jpg" target="_blank" rel="noopener">source</a>; Dependability, <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="license noopener" target="_blank">CC BY-SA 4.0</a>, <a href="https://commons.wikimedia.org/wiki/File:ASEA_and_ABB_industrial_robots.jpg" target="_blank" rel="noopener">source</a>. Toned black and white and cropped by Halberd.</p>
     </section>
 
     <section class="lsec" id="connect" aria-labelledby="connTitle">
       <div class="sectionHead"><h2 id="connTitle">How it connects</h2></div>
-      <ol class="flow">
-        <li><b>Your robot</b><span>Nothing installed</span></li>
-        <li class="link"><span>Read-only</span></li>
-        <li><b>A small PC</b><span>Yours or one we lend</span></li>
-        <li class="link"><span>Encrypted, outgoing only</span></li>
-        <li><b>Your reports</b><span>Online and by email</span></li>
+      <ol class="c2r" id="c2r">
+        <li><div class="c2r-card mat-steel"><span class="c2r-add" aria-hidden="true">+</span><b>Connect a robot</b></div>
+          <p>A small PC beside the robot reads the data it already keeps. Yours, or one we lend. Nothing is installed on the robot and no program changes.</p>
+          <span class="c2r-tag done">✓ Robot connected</span></li>
+        <li><div class="c2r-card mat-steel"><b>It learns the robot's normal</b></div>
+          <p>Each joint, the gripper and the cycle are held against this robot's own history, not a catalogue figure.</p>
+          <span class="c2r-tag done">✓ Normal learned</span></li>
+        <li><div class="c2r-card mat-steel"><b>A report every week</b></div>
+          <p>Online and by email. The PC sends encrypted and outgoing only, so nothing reaches in.</p>
+          <span class="c2r-tag next">• Weekly report</span></li>
       </ol>
       <p class="boardNote">No network? A weekly file works too. We add other data, like inspection results, only if you ask for a feature that needs it.</p>
     </section>
 
+  </div>
+
+  <section class="poster mat-brass" aria-label="Halberd in one line">
+    <div class="wrap"><p><span>Read-only.</span> <span>Every robot.</span> <span>Every week.</span></p></div>
+  </section>
+
+  <div class="wrap">
     <section class="lsec" id="plans" aria-labelledby="plansTitle">
       <div class="sectionHead"><h2 id="plansTitle">Start with one robot</h2></div>
       <ol class="ptrack">
@@ -126,5 +147,6 @@
 
 </main>
 <script src="assets/core.js"></script>
+<script type="module" src="assets/home.js"></script>
 </body>
 </html>
