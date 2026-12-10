@@ -113,14 +113,39 @@ ${bn ? kv([['Held up by', esc(bn.station)], ['Bringing it level', `about ${Math.
   const needs = ['act', 'watch'].flatMap(l => by(l).map(x => `<a class="achip ${l}" href="${open(x.r)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(nameOf(x.r))}, ${esc(noteOf(x.a))}</span></a>`));
   L.innerHTML = `<div class="figs">${figs}</div><div class="needs"><span class="k">Needs you</span>${needs.join('') || '<span class="muted">Nothing this week.</span>'}</div>`;
   L.hidden = false;
-  L.querySelectorAll('.figbtn').forEach(b => { b.onclick = () => { const on = b.getAttribute('aria-expanded') !== 'true';
-    L.querySelectorAll('.figbtn').forEach(x => { x.setAttribute('aria-expanded', 'false'); x.parentNode.classList.remove('open'); });
-    b.setAttribute('aria-expanded', String(on)); b.parentNode.classList.toggle('open', on); }; });
   O.innerHTML = `<h2>Outliner</h2>${ORDER.filter(l => by(l).length).map(l => `<section><h3><span class="lvl ${l}">${LEVEL_OF[l]}</span><span class="n">${by(l).length}</span></h3>
 ${by(l).map(x => `<a href="${open(x.r)}"${x.r.serial === sel ? ' aria-current="true"' : ''}>${mark(l)}<span><b>${esc(nameOf(x.r))}</b><span class="small">${esc(noteOf(x.a))}</span></span></a>`).join('')}</section>`).join('')}`;
   O.hidden = false;
 }
-addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.ledger .fig.open').forEach(f => { f.classList.remove('open'); f.querySelector('.figbtn').setAttribute('aria-expanded', 'false'); }); });
+addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.fig.open').forEach(f => { f.classList.remove('open'); f.querySelector('.figbtn').setAttribute('aria-expanded', 'false'); }); });
+
+// Every section on a page becomes a framed window: its h2 as the header band, what follows up to the next h2 inside.
+// Runs after each render and whenever a page fills in a part later (the line summary, traced parts, a robot tab).
+function frameSections(root = $('page')) {
+  const parents = new Set([...root.querySelectorAll('h2')].map(h => h.parentElement)
+    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip')));
+  for (const p of parents) {
+    let win = null;
+    for (const el of [...p.children]) {
+      if (el.tagName === 'H2') {
+        win = document.createElement('section'); win.className = 'win';
+        if (el.id) { win.id = el.id; el.removeAttribute('id'); }
+        el.before(win); const head = document.createElement('div'); head.className = 'winhead'; head.append(el); win.append(head);
+        const body = document.createElement('div'); body.className = 'winbody'; win.append(body); win = body;
+      } else if (win && !el.matches('.savebar, script')) win.append(el);
+      else win = null;
+    }
+  }
+}
+new MutationObserver(() => { if (!framing) { framing = true; try { frameSections(); } finally { framing = false; } } })
+  .observe(document.getElementById('page'), { childList: true, subtree: true });
+let framing = false;
+// A figure with its working: hover or focus shows it, a click or tap pins it, Escape closes it.
+document.addEventListener('click', e => { const b = e.target.closest('.figbtn'); if (!b) return;
+  const on = b.getAttribute('aria-expanded') !== 'true';
+  document.querySelectorAll('.figbtn[aria-expanded="true"]').forEach(x => { x.setAttribute('aria-expanded', 'false'); x.parentNode.classList.remove('open'); });
+  b.setAttribute('aria-expanded', String(on)); b.parentNode.classList.toggle('open', on); });
+const figure = (id, k, v, tip) => `<div class="fig"><button type="button" class="figbtn" aria-describedby="${id}" aria-expanded="false"><span class="k">${k}</span><span class="v">${v}</span></button><div class="tip" role="tooltip" id="${id}">${tip}</div></div>`;
 
 // The robot panel that opens beside the plan: status, this week's numbers, each finding with why, and the sections.
 function panelHtml(r, a) {
@@ -239,7 +264,7 @@ async function robotPage(serial, sub) {
   const body = {
     health: () => `${gauge ? `<h2>${esc(JOINTS[j])} joint against its normal</h2>${gauge.html}` : ''}<h2>Findings this week</h2>
 <div class="tablewrap"><table><tr><th>Check</th><th>Status</th><th>Detail</th></tr>
-${a.findings.map(f => `<tr><td>${esc(f.check)}</td><td class="lvl ${f.level}">${LEVEL[f.level]}</td><td>${esc(f.detail)}</td></tr>`).join('')}</table></div>
+${a.findings.map(f => `<tr><td>${esc(f.check)}</td><td class="lvl ${f.level}">${mark(f.level)} ${LEVEL[f.level]}</td><td>${esc(f.detail)}</td></tr>`).join('')}</table></div>
 <h2>Trends</h2>
 <div class="charts">${chart('Cycle time, seconds (median each day)', 's', a.charts.cycle, a.baseEnd, { fromZero: true, span: 'One point a day' })}
 ${chart(`${JOINTS[j]} joint, mean current while moving, amps (median each day)`, 'A', a.charts.current, a.baseEnd, { span: 'One point a day' })}</div>
@@ -261,7 +286,7 @@ ${a.stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(
 ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">Week to ${esc(x.week_ending)}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
   };
   page(`${head}
-<p class="verdict"><span class="lvl ${lvl}">${LEVEL[lvl]}.</span> ${lvl === 'ok' ? 'Nothing needs attention this week.' : 'Something changed against its normal. See Health.'}</p>
+<p class="verdict"><span class="lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}.</span> ${lvl === 'ok' ? 'Nothing needs attention this week.' : 'Something changed against its normal. See Health.'}</p>
 <nav class="rtabs" data-serial="${esc(r.serial)}" aria-label="Robot sections">${T.map(([k, label]) => `<a href="${base}/${k}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
 <section class="rtab" aria-label="${T.find(([k]) => k === tab)[1]}">${body[tab]()}</section>`, 'robots', '', same ? '.rtabs' : null);
   if (gauge) gauge.mount(document.querySelector('.rtab'));
@@ -312,9 +337,11 @@ place, -400, 550, 80</textarea></label>
     const o = opts(), sim = simulate(stations, { hours: o.hoursPerWeek });
     const b = bottleneck(stations, { eurPerPart: o.eurPerPart, partsPerWeek: sim.parts });
     $('lineToday').innerHTML = `<h2>This week, simulated</h2>
-<p>The line makes about <b>${sim.parts.toLocaleString('en-IE')} parts</b> in ${o.hoursPerWeek} hours.${b ? ` <b>${esc(b.station)}</b> holds it up: it's producing ${pc(b.busyShare)} of the time while ${esc(b.next)} is at ${pc(b.nextBusyShare)}. Bringing it level would make about ${Math.round(b.extraPartsPerWeek)} more parts a week${b.eurPerWeek != null ? `, worth about <b>${eur(b.eurPerWeek)} a week</b>` : ''}.` : ''}</p>
+<div class="figrow">${figure('tipLineParts', 'Parts in a week', sim.parts.toLocaleString('en-IE'), `<b class="tiph">How this was worked out</b><p>Each robot's real cycle times and stops from the last two weeks, run as one line for ${o.hoursPerWeek} hours. Parts wait between stations when the next one is busy.</p>`)}
+${b ? figure('tipLineHeld', 'Held up by', esc(b.station), `<b class="tiph">Why this station</b><dl class="tipkv"><dt>${esc(b.station)} producing</dt><dd>${pc(b.busyShare)}</dd><dt>${esc(b.next)} producing</dt><dd>${pc(b.nextBusyShare)}</dd></dl><p class="muted">The busiest station sets the pace for the rest.</p>`) : ''}
+${b ? figure('tipLineMore', 'Bringing it level', `+${Math.round(b.extraPartsPerWeek)} a week`, `<b class="tiph">What leveling it would add</b><p>Parts a week if ${esc(b.station)} kept up with ${esc(b.next)}.</p>${b.eurPerWeek != null ? `<dl class="tipkv"><dt>Worth a week</dt><dd>${eur(b.eurPerWeek)}</dd></dl>` : '<p class="muted">Add the value of a part above to see it in euro.</p>'}`) : ''}</div>
 <div class="tablewrap"><table><tr><th>Station</th><th>Median cycle</th><th>Stops a week</th><th>Time in the simulated week</th></tr>
-${stations.map((st, k) => { const x = sim.stations[k]; return `<tr><td>${esc(st.name)}${b?.station === st.name ? ' <span class="lvl act">Bottleneck</span>' : ''}</td><td class="num">${st.cycleSeconds?.toFixed(1) ?? 'n/a'} s</td><td class="num">${(st.stopsPerHour * o.hoursPerWeek).toFixed(1)}</td>
+${stations.map((st, k) => { const x = sim.stations[k]; return `<tr><td>${esc(st.name)}${b?.station === st.name ? ` <span class="lvl act">${mark('act')} Bottleneck</span>` : ''}</td><td class="num">${st.cycleSeconds?.toFixed(1) ?? 'n/a'} s</td><td class="num">${(st.stopsPerHour * o.hoursPerWeek).toFixed(1)}</td>
 <td><div class="bar" role="img" aria-label="Busy ${pc(x.busy)}, waiting for parts ${pc(x.starved)}, blocked ${pc(x.blocked)}"><span class="busy" style="width:${x.busy * 100}%"></span><span class="starved" style="width:${x.starved * 100}%"></span><span class="blocked" style="width:${x.blocked * 100}%"></span></div>
 <span class="small muted">Busy ${pc(x.busy)}, waiting for parts ${pc(x.starved)}, blocked by the next ${pc(x.blocked)}</span></td></tr>`; }).join('')}
 </table></div>`;

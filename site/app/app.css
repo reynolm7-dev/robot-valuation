@@ -369,3 +369,26 @@ body:has(.rail:not([hidden])) .top .in { max-width: none }
   .fig.plain { margin-left: 0; border-left: 0 }
   .tip { position: fixed; left: 8px; right: 8px; top: auto; width: auto }
 }
+
+/* ---- Every page after the shell: sections as framed windows with a header band, ledger tables, panel tabs ---- */
+.win { background: var(--surface); border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px; margin: 20px 0 0; min-width: 0 }
+.winhead { background: var(--surface-sunken); border-bottom: 1px solid var(--rule-strong); padding: 10px 18px }
+.winhead h2 { margin: 0 !important; padding: 0; border: 0; font: 700 22px/1.2 "Grenze", Georgia, serif; text-transform: none; letter-spacing: 0 }
+.winbody { padding: 16px 18px 4px; min-width: 0 }
+.winbody > :last-child { margin-bottom: 14px }
+.win table, .win figure, .win .tiles, .win .bars, .win .heat { background: var(--ground) }
+.win .listframe, .win .tablewrap { margin-bottom: 12px }
+th { background: var(--surface-sunken) }
+.listframe, .tablewrap > table { outline: 1px solid var(--hairline); outline-offset: -5px }
+.listframe { border-color: var(--rule-strong) }
+.figrow { display: flex; flex-wrap: wrap; border: 1px solid var(--hairline); background: var(--surface-sunken); margin: 0 0 14px }
+.figrow .fig:last-child { border-right: 0 }
+.lvl .mark, td.lvl .mark { margin-right: 4px }
+.verdict .mark { width: 22px; height: 22px; vertical-align: -4px }
+/* A robot's sections as panel tabs: framed, the open one joined to the window under it */
+.rtabs { gap: 4px; border-bottom: 1px solid var(--rule-strong); padding-top: 4px }
+.rtabs a { border: 1px solid var(--hairline); border-bottom: 0; background: var(--surface-sunken); margin-bottom: 0 }
+.rtabs a:hover { border-color: var(--rule-strong) }
+.rtabs a[aria-current="page"] { background: var(--surface); color: var(--brass); border-color: var(--rule-strong); border-bottom: 3px solid var(--brass) }
+.rtab > .win:first-child { margin-top: 16px }
+.setgrid .win { scroll-margin-top: 16px }
