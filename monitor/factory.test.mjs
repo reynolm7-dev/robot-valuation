@@ -96,3 +96,17 @@ test('risk score rises with wear and stops, and can be checked and refitted', ()
   assert.equal(fitWeights(history.slice(0, 10)), null);
   assert.ok(calibrate(history, fitWeights(history)).brier <= c.brier);
 });
+
+test('the service record lists each stop with the cause the site noted', async () => {
+  const { serviceRecord, renderServiceRecord } = await import('./service-record.mjs');
+  const { demoSite } = await import('./demo-site.mjs');
+  const d = demoSite(), r = d.hours.filter(h => h.robot.serial === '20225300417'), ev = d.events.filter(e => e.robot?.serial === '20225300417');
+  const withIds = ev.map((e, i) => ({ ...e, id: `x${i}` }));
+  const plain = serviceRecord(r, withIds, []);
+  const rec = serviceRecord(r, withIds, [], { x0: { text: 'Flap <caught> gripper', at: 1 } });
+  assert.notEqual(rec.fingerprint, plain.fingerprint);
+  assert.equal(rec.stopLog.length, ev.length);
+  const html = renderServiceRecord(rec);
+  assert.match(html, new RegExp(`noted a cause for 1 of ${ev.length} stops`));
+  assert.match(html, /Flap &lt;caught&gt; gripper/);
+});

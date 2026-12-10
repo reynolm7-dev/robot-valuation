@@ -411,7 +411,7 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
   if (tab === 'energy') { wireCauses(); const csv = $('stopsCsv'); if (csv) csv.onclick = e => { e.preventDefault(); downloadStops(r); }; }
   if (tab !== 'records') return;
   $('openRecord').onclick = () => {
-    const rec = serviceRecord(r.hours, r.events, state.data.repairs?.[r.serial] || []);
+    const rec = serviceRecord(r.hours, r.events, state.data.repairs?.[r.serial] || [], state.data.settings.causes || {});
     $('recordOut').innerHTML = `<p class="row"><button id="printRecord" class="secondary">Print or save as PDF</button></p><iframe id="recordFrame" class="report" title="Service record" sandbox="allow-same-origin allow-modals"></iframe>`;
     $('recordFrame').srcdoc = renderServiceRecord(rec);
     $('printRecord').onclick = () => $('recordFrame').contentWindow.print();
