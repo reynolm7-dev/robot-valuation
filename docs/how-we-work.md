@@ -29,7 +29,8 @@ One fixed review a week (Tuesday, the Linear "Weekly review" issue). Thirty minu
 
 ## Rules that keep overhead low
 
-- **One source for each thing.** Product: `docs/product-plan.md`. Direction: `docs/long-term-plan.md` (public) and the
+- **One source for each thing.** Product: `docs/product-plan.md`. Trial steps for customers:
+  `docs/customer-success.md`. Direction: `docs/long-term-plan.md` (public) and the
   Linear document "The whole plan" (private). Contacts, calls and the findings log: the Google Sheet. Tasks: Linear. Nothing is written in
   two places; the second place links to the first.
 - **Every document answers one question** and says at the top when it was written.
