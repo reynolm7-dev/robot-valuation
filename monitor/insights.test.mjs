@@ -1,0 +1,71 @@
+// Downtime by cause, OEE, week on week and the journal, on the demo factory and on small made-up data.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { demoSite } from './demo-site.mjs';
+import { analyseRobot, byRobot } from './analyse.mjs';
+import { siteSettings } from './shifts.mjs';
+import { downtime, oee, weekStats, weekOnWeek, goals, causeLabel } from './insights.mjs';
+import { hour } from './test-helpers.mjs';
+
+const d = demoSite({ now: Date.UTC(2026, 11, 8, 17) / 1000 });
+const site = siteSettings(d.settings);
+const robots = byRobot(d.hours, d.events);
+const an = robots.map(r => analyseRobot({ hours: r.hours, events: r.events, site }));
+const c3 = robots.find(r => r.serial === '20225300417'), a3 = an[robots.indexOf(c3)];
+
+test('downtime adds up to the lost time and puts the repeated stop cause first', () => {
+  const dt = downtime({ hours: c3.hours, events: c3.events, start: a3.start, end: a3.end });
+  const total = dt.rows.reduce((n, r) => n + r.seconds, 0);
+  assert.ok(Math.abs(total - dt.lostS) < 1, `${total} vs ${dt.lostS}`);
+  assert.equal(dt.rows.at(-1).kind, 'other');
+  assert.match(dt.rows[0].label, /Elbow current jump/);
+  assert.ok(dt.rows[0].stops >= 4);
+});
+
+test('a noted cause names the row', () => {
+  const ev = c3.events.at(-1);
+  const causes = { [ev.id]: { text: 'Fixture clamp loose', at: 1 } };
+  const dt = downtime({ hours: c3.hours, events: c3.events, start: a3.start, end: a3.end, causes });
+  assert.ok(dt.rows.some(r => r.label === 'Fixture clamp loose' && r.noted && r.stops === 1));
+  assert.deepEqual(causeLabel({ kind: 'Protective stop', signs: [] }), { label: 'Protective stop, no clear sign', noted: false });
+});
+
+test('OEE uses only what was measured', () => {
+  const o = oee({ now: a3.now, base: a3.base });
+  assert.ok(o.availability > 0.5 && o.availability <= 1);
+  assert.ok(o.speed > 0.8 && o.speed <= 1);
+  assert.equal(o.quality, null); assert.equal(o.oee, null);
+  assert.ok(Math.abs(o.withoutQuality - o.availability * o.speed) < 1e-9);
+  const q = oee({ now: a3.now, base: a3.base, quality: { parts: 1000, fails: 20 } });
+  assert.equal(q.quality, 0.98);
+  assert.ok(Math.abs(q.oee - q.availability * q.speed * 0.98) < 1e-9);
+  const tgt = oee({ now: a3.now, base: a3.base, target: 30 });
+  assert.equal(tgt.idealFrom, 'target'); assert.ok(tgt.speed < o.speed);
+});
+
+test('week on week finds the weeks and what moved', () => {
+  const st = weekStats(c3.hours, { end: a3.end, partsPerCycle: 1 });
+  assert.ok(st.length >= 5);
+  assert.equal(st[0].k, 0);
+  const w = weekOnWeek(st);
+  const stops = w.rows.find(r => r.key === 'stops');
+  assert.ok(stops.now > stops.last); assert.equal(stops.better, false);
+  assert.ok(w.moved);
+  // Made-up: cycle time 10% slower this week than last.
+  const t0 = Date.UTC(2026, 0, 5) / 1000, hs = [];
+  for (let h = 0; h < 24 * 14; h += 6) hs.push(hour(t0 + h * 3600, 1, h < 24 * 7 ? 30 : 33));
+  const m = weekOnWeek(weekStats(hs, { end: t0 + 14 * 86400 }));
+  assert.equal(m.moved.key, 'cycle'); assert.equal(m.moved.better, false);
+});
+
+test('the journal has a goal for each check that is not OK, met from the latest day', () => {
+  const g = goals(a3, { hours: c3.hours, events: c3.events });
+  const stop = g.find(x => x.check === 'Safety stops');
+  assert.ok(stop && !stop.met && stop.progress < 1);
+  for (const x of g) assert.ok(x.progress >= 0 && x.progress <= 1);
+  const noted = goals(a3, { hours: c3.hours, events: c3.events, causes: { [c3.events.at(-1).id]: { text: 'Clamp', at: 1 } } });
+  const fix = noted.find(x => x.check === 'Fix');
+  assert.ok(fix && !fix.met); assert.match(fix.title, /Clamp/);
+  const early = goals(a3, { hours: c3.hours, events: c3.events, causes: { [c3.events.find(e => e.at >= a3.start).id]: { text: 'Clamp', at: 1 } } });
+  assert.equal(early.find(x => x.check === 'Fix').progress, 0);
+});

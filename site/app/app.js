@@ -20,6 +20,8 @@ import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy
 import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
 import { serviceRecord, renderServiceRecord } from './engine/service-record.js';
 import { floorSvg, weekTimeline, machineOf } from './floor.js';
+import { downtime, oee, weekStats, weekOnWeek, goals } from './engine/insights.js';
+import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
 
 const $ = id => document.getElementById(id);
 const here = location.origin + location.pathname;
@@ -30,7 +32,7 @@ const eur = v => v == null ? '' : `${v < 0 ? '−' : ''}€${Math.abs(Math.round
 const weeks = w => w < 1 ? 'under a week' : `about ${Math.round(w)} week${Math.round(w) === 1 ? '' : 's'}`;
 const worst = f => f?.some(x => x.level === 'act') ? 'act' : f?.some(x => x.level === 'watch') ? 'watch' : 'ok';
 
-const state = { sites: [], data: null, site: null, robots: [], analyses: new Map(), shell: null };
+const state = { sites: [], data: null, site: null, robots: [], analyses: new Map(), shell: null, quality: new Map() };
 
 function say(text, bad = false) { const m = $('msg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('bad', bad); }
 const busy = async (btn, fn) => { if (btn) btn.disabled = true; try { await fn(); } catch (e) { say(e.message, true); } finally { if (btn) btn.disabled = false; } };
@@ -74,6 +76,46 @@ function analysis(r) {
   if (!state.analyses.has(r.serial)) state.analyses.set(r.serial, analyseRobot({ hours: r.hours, events: r.events, site: state.site }));
   return state.analyses.get(r.serial);
 }
+// Downtime by cause, OEE, week on week and the journal's goals for one robot, worked out once per analysis.
+function insightsOf(r) {
+  const a = analysis(r);
+  if (!a?.now) return null;
+  if (!a.insights) {
+    const causes = state.data.settings.causes || {};
+    a.insights = { down: downtime({ hours: r.hours, events: r.events, start: a.start, end: a.end, causes }),
+      oee: oee({ now: a.now, base: a.base, target: state.site.target, quality: qualityFor(r, a) }),
+      wow: weekOnWeek(weekStats(r.hours, { end: a.end, partsPerCycle: state.site.partsPerCycle })),
+      goals: goals(a, { hours: r.hours, events: r.events, causes }) };
+  }
+  return a.insights;
+}
+// Inspection results for this robot's week: from the Parts page once traced, and in the demo from its own files.
+function qualityFor(r, a) {
+  const d = state.data;
+  let src = state.quality.get(r.serial);
+  if (!src && d.demo && d.partsCsv && d.qualityCsv && r.serial === '20225300417') {
+    src = { recs: traceParts(parseCsv(d.partsCsv), r.hours), rows: parseCsv(d.qualityCsv) };
+    state.quality.set(r.serial, src);
+  }
+  if (!src?.rows) return null;
+  const q = qualityLink(src.recs.filter(x => x.start >= a.start && x.start < a.end), src.rows);
+  return q.parts ? q : null;
+}
+// Robots pinned to the top of the outliner, kept in this browser for each site.
+const pinKey = () => `halberd.pins.${state.data.demo ? 'demo' : state.data.id}`;
+const pinned = () => { try { const p = JSON.parse(localStorage.getItem(pinKey())); return Array.isArray(p) ? p : []; } catch { return []; } };
+function togglePin(serial) {
+  const p = pinned(), i = p.indexOf(serial);
+  if (i < 0) p.push(serial); else p.splice(i, 1);
+  try { localStorage.setItem(pinKey(), JSON.stringify(p)); } catch {}
+}
+// A pinned robot's trend: the figure that moved most against last week, better or worse.
+function trendOf(r) {
+  const m = insightsOf(r)?.wow?.moved;
+  if (!m) return { cls: 'flat', text: 'Steady against last week' };
+  return { cls: m.better ? 'good' : 'bad', text: `${m.better ? 'Better' : 'Worse'}: ${m.label.toLowerCase()} ${m.fmt(m.now)} against ${m.fmt(m.last)}` };
+}
+const TREND = { good: '<path d="M6 2l4 6H2z"/>', bad: '<path d="M6 10l4-6H2z"/>', flat: '<path d="M2 6h8" stroke-width="2"/>' };
 
 // ---- The shell: the few figures that matter in a ledger along the top, what needs you as chips under it, and an
 // outliner of every robot by status down the side. Every figure opens a tooltip that says how it was worked out.
@@ -121,13 +163,22 @@ ${bn ? kv([['Held up by', esc(bn.station)], ['Bringing it level', `about ${Math.
       `<b class="tiph">Each robot against its own normal</b>${kv(rows.map(x => [esc(nameOf(x.r)), `<span class="lvl ${lvlOf(x.a)}">${LEVEL_OF[lvlOf(x.a)]}</span>`]))}<p class="muted">The worst check decides a robot's status.</p>`),
     fig('tipStops', 'Stops this week', String(stops),
       `<b class="tiph">Protective, safeguard and emergency stops</b>${kv(rows.map(x => [esc(nameOf(x.r)), String(stopsOf(x))]))}<p class="muted">Open a robot to see what came before each one.</p>`),
+    (() => { const g = rows.flatMap(x => insightsOf(x.r)?.goals || []); return g.length ? `<a class="fig plain jfig" href="#/journal"><span class="k">Journal</span><span class="v">${g.filter(x => x.met).length} of ${g.length} goals met</span></a>` : ''; })(),
     latest ? `<div class="fig plain"><span class="k">Latest data</span><span class="v">${esc(when(latest))}</span></div>` : ''
   ].filter(Boolean).join('');
   const needs = ['act', 'watch'].flatMap(l => by(l).map(x => `<a class="achip ${l}" href="${open(x.r)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(nameOf(x.r))}, ${esc(noteOf(x.a))}</span></a>`));
   L.innerHTML = `<div class="figs">${figs}</div><div class="needs"><span class="k">Needs you</span>${needs.join('') || '<span class="muted">Nothing this week.</span>'}</div>`;
   L.hidden = false;
-  O.innerHTML = `<h2>Outliner</h2>${ORDER.filter(l => by(l).length).map(l => `<section><h3><span class="lvl ${l}">${LEVEL_OF[l]}</span><span class="n">${by(l).length}</span></h3>
-${by(l).map(x => `<a href="${open(x.r)}"${x.r.serial === sel ? ' aria-current="true"' : ''}>${mark(l)}<span><b>${esc(nameOf(x.r))}</b><span class="small">${esc(noteOf(x.a))}</span></span></a>`).join('')}</section>`).join('')}`;
+  const pins = pinned(), isPin = x => pins.includes(x.r.serial);
+  const pinBtn = x => { const on = isPin(x), label = `${on ? 'Unpin' : 'Pin'} ${nameOf(x.r)}`;
+    return `<button type="button" class="pinbtn" data-pin="${esc(x.r.serial)}" aria-pressed="${on}" aria-label="${esc(label)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5h5l-1 4 2.5 2.5v1.5h-3.5v5l-0.5 0.5-0.5-0.5v-5h-3.5v-1.5l2.5-2.5z"/></svg><span class="tipx" role="tooltip">${on ? 'Unpin' : 'Pin to the top'}</span></button>`; };
+  const item = (x, small) => `<div class="orow"><a href="${open(x.r)}"${x.r.serial === sel ? ' aria-current="true"' : ''}>${mark(lvlOf(x.a))}<span><b>${esc(nameOf(x.r))}</b><span class="small">${small}</span></span></a>${pinBtn(x)}</div>`;
+  const pinRows = pins.map(s => rows.find(x => x.r.serial === s)).filter(Boolean);
+  const trendSmall = x => { const t = trendOf(x.r); return `<svg class="trend ${t.cls}" viewBox="0 0 12 12" aria-hidden="true">${TREND[t.cls]}</svg> ${esc(t.text)}`; };
+  O.innerHTML = `<h2>Outliner</h2>${pinRows.length ? `<section class="pinned"><h3><span>Pinned</span><span class="n">${pinRows.length}</span></h3>${pinRows.map(x => item(x, trendSmall(x))).join('')}</section>` : ''}
+${ORDER.filter(l => by(l).some(x => !isPin(x))).map(l => `<section><h3><span class="lvl ${l}">${LEVEL_OF[l]}</span><span class="n">${by(l).filter(x => !isPin(x)).length}</span></h3>
+${by(l).filter(x => !isPin(x)).map(x => item(x, esc(noteOf(x.a)))).join('')}</section>`).join('')}`;
+  O.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => { const s = b.dataset.pin; togglePin(s); renderShell(sel); O.querySelector(`[data-pin="${CSS.escape(s)}"]`)?.focus(); });
   O.hidden = false;
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.fig.open').forEach(f => { f.classList.remove('open'); f.querySelector('.figbtn').setAttribute('aria-expanded', 'false'); }); });
@@ -403,6 +454,7 @@ async function robotPage(serial, sub) {
     health: () => `${gauge ? `<h2>${esc(JOINTS[j])} joint against its normal</h2>${gauge.html}` : ''}<h2>Findings this week</h2>
 <div class="tablewrap"><table><tr><th>Check</th><th>Status</th><th>Detail</th></tr>
 ${a.findings.map(f => `<tr><td>${esc(f.check)}</td><td class="lvl ${f.level}">${mark(f.level)} ${LEVEL[f.level]}</td><td>${esc(f.detail)}</td></tr>`).join('')}</table></div>
+<h2>This week against last</h2>${wowHtml(insightsOf(r)?.wow)}
 <h2>Trends</h2>
 <div class="charts">${chart('Cycle time, seconds (median each day)', 's', a.charts.cycle, a.baseEnd, { fromZero: true, span: 'One point a day' })}
 ${chart(`${JOINTS[j]} joint, mean current while moving, amps (median each day)`, 'A', a.charts.current, a.baseEnd, { span: 'One point a day' })}</div>
@@ -413,7 +465,7 @@ ${state.robots.length > 1 ? `<h2>Compare with another robot</h2>
 <p>Each robot against its own normal, the median of its first 3 days, so robots doing different jobs can share a chart.</p>
 <div class="row inputs"><label>Compare with <select id="cmpWith"><option value="">Choose a robot</option>${state.robots.filter(x => x.serial !== r.serial).map(x => `<option value="${esc(x.serial)}">${esc(nameOf(x))}</option>`).join('')}</select></label></div>
 <div id="cmpOut"></div>` : ''}`,
-    production: () => renderProduction(a.production, site),
+    production: () => `<h2>OEE this week</h2>${oeeHtml([{ name: nameOf(r), o: insightsOf(r)?.oee }])}${renderProduction(a.production, site)}`,
     wear: () => renderWear(a.trend, a.spares),
     energy: () => `${renderEnergy(a.power, site.raw.priceEurPerKwh) || '<h2>Energy</h2><p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>'}
 <h2>Stops this week</h2>
@@ -422,7 +474,8 @@ ${rep.map(t => `<p>${t}</p>`).join('')}
 ${a.stops.length ? `<div class="tablewrap"><table class="stopstable stack-sm"><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th><th>Cause found</th><th></th></tr>
 ${a.stops.map(s => `<tr><td class="num" data-label="When">${esc(when(s.at * 1000))}</td><td data-label="What">${esc(s.kind)}</td><td class="num" data-label="Back producing after">${s.seconds == null ? 'over a minute' : `${Math.round(s.seconds)} s`}</td><td data-label="Just before it">${esc(s.summary)}</td><td class="causecell" data-label="Cause found">${causeCell(s)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>
 <p class="row"><a href="#" id="stopsCsv" class="btn secondary">Download every stop as CSV</a></p>
-<p class="muted small">Once you find why a stop happened, note it here. It shows in this robot's weekly reports${state.data.demo ? ', and in the demo it stays in this browser' : ' for everyone on this site'}.</p>` : '<p class="muted">None recorded this week.</p>'}`,
+<p class="muted small">Once you find why a stop happened, note it here. It shows in this robot's weekly reports${state.data.demo ? ', and in the demo it stays in this browser' : ' for everyone on this site'}.</p>` : '<p class="muted">None recorded this week.</p>'}
+${(() => { const dn = insightsOf(r)?.down; return dn ? `<h2>Where the time went</h2>${downtimeLead(dn.lostS, dn.rows, nameOf(r))}${paretoHtml(dn.rows, { lostS: dn.lostS })}` : ''; })()}`,
     records: () => `<h2>Service record</h2>
 <p>One dated page with this robot's hours, cycles, findings, stops and repairs, and a fingerprint so a buyer, lessor or insurer can check it wasn't edited.</p>
 <p class="row"><button id="openRecord">Open the service record</button></p>
@@ -456,6 +509,18 @@ ${compareChart('Joint current while moving against each robot\'s normal', [[`${n
 }
 
 // ---- Line ----------------------------------------------------------------------------------------------------------
+// Where the line's switched-on time went this week, and OEE for each robot.
+function lineInsights() {
+  const list = state.robots.map(r => ({ r, ins: insightsOf(r) })).filter(x => x.ins?.down);
+  if (!list.length) return '';
+  const rows = list.flatMap(({ r, ins }) => ins.down.rows.map(x => ({ ...x, robot: nameOf(r) })));
+  const lostS = list.reduce((n, x) => n + x.ins.down.lostS, 0);
+  return `<h2>Where the time went this week</h2>${downtimeLead(lostS, rows)}${paretoHtml(rows, { lostS, showRobot: true })}
+<h2>OEE this week</h2>${oeeHtml(list.map(({ r, ins }) => ({ name: nameOf(r), o: ins.oee })))}`;
+}
+function journalPage() {
+  page(`<h1>Journal</h1>${journalHtml(state.robots.map(r => ({ name: nameOf(r), href: `#/robot/${encodeURIComponent(r.serial)}`, goals: insightsOf(r)?.goals || [] })))}`, 'robots');
+}
 function linePage() {
   const s = state.data.settings;
   if (state.robots.length < 2) return page(`<h1>Line</h1><p>The line view needs two or more robots on this site, in the order parts pass through them. <a href="?demo=1#/line">See it on the demo factory</a>.</p>`, 'line');
@@ -467,6 +532,7 @@ function linePage() {
 <div class="row inputs"><label>Hours the line runs a week <input id="lHours" type="number" min="1" max="168" value="${s.hoursPerWeek || 40}"></label>
 <label>Value of a part, € <input id="lEur" type="number" min="0" step="0.1" value="${s.eurPerPart ?? ''}"></label></div>
 <div id="lineToday"></div>
+${lineInsights()}
 <h2>What if</h2>
 <p>Try a change before making it. The same simulation, run with and without it.</p>
 <form id="whatIf" class="row inputs">
@@ -572,6 +638,7 @@ function partsPage() {
     const recs = traceParts(parseCsv(partsText), r.hours);
     const q = qualityText ? qualityLink(recs, parseCsv(qualityText)) : null;
     partsResult = { recs, q };
+    state.quality.set(serial, { recs, rows: qualityText ? parseCsv(qualityText) : null }); state.analyses.clear(); state.shell = null;
     const risk = partsAtRisk(recs);
     $('partsOut').innerHTML = `<h2>Traced</h2><p><b>${recs.length.toLocaleString('en-IE')} parts</b> matched to ${esc(nameOf(r))}'s cycles.</p>
 <h3>Made while a check was at Act now</h3>
@@ -879,7 +946,7 @@ function handoverPage() {
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover']];
+  const pages = [['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Journal', '#/journal']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
 }
@@ -914,7 +981,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { robots: robotsPage, robot: robotPage, line: linePage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage };
+const ROUTES = { robots: robotsPage, robot: robotPage, line: linePage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: journalPage };
 async function route() {
   say('');
   const [, name = 'robots', arg, sub] = location.hash.split('/');

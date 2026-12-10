@@ -1,0 +1,162 @@
+// Analysis across weeks and causes, for the app's Line page, robot pages and journal. Pure functions, no I/O.
+//   downtime:   where a robot's lost producing time went this week, by stop cause (a Pareto of minutes)
+//   oee:        availability, speed and quality, only from what was measured
+//   weekStats / weekOnWeek: each week's key figures, and this week against last week and the weeks before
+//   goals:      the journal: one goal for each check that isn't OK, ticked off when the latest day of data meets it
+import { fromWire, mergeSummaries, LIMITS, JOINTS } from './rules.mjs';
+import { stopStory, sinceFix } from './stops.mjs';
+
+const DAY = 86400, WEEK = 7 * DAY;
+const t = h => Date.parse(h.periodFrom) / 1000;
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+const clamp = v => Math.max(0, Math.min(1, v));
+const merged = (hours, from, to) => mergeSummaries(hours.filter(h => h.summary?.samples && t(h) >= from && t(h) < to).map(h => fromWire(h.summary)));
+
+const SIGN = { speed: 'Speed turned down before the stop', moving: 'Arm still moving when it stopped', hot: 'Hot joint before the stop' };
+
+// The label a stop is counted under: the cause someone noted, else the first sign in its readings, else its kind.
+export function causeLabel(story, causes = {}) {
+  const noted = story.id != null && causes[story.id]?.text;
+  if (noted) return { label: noted, noted: true };
+  const s = story.signs?.[0];
+  if (s) return { label: s.kind === 'current' ? `${s.joint} current jump before the stop` : SIGN[s.kind] || s.kind, noted: false };
+  return { label: `${story.kind}, no clear sign`, noted: false };
+}
+
+// Lost time is powered time the program wasn't running. Stops with a recording count the seconds until the robot was
+// producing again (at least a minute when the recording ended first); the rest of the lost time (breaks, waiting, changeovers, and stops with no recording) is one row.
+export function downtime({ hours, events = [], start, end, causes = {} }) {
+  const now = merged(hours, start, end);
+  if (!now) return null;
+  const poweredS = now.poweredMinutes * 60, producingS = (now.productiveShare ?? 0) * poweredS;
+  const lostS = Math.max(0, poweredS - producingS);
+  const groups = new Map();
+  const stories = events.filter(e => e.at >= start && e.at < end).map(e => ({ ...stopStory(e), id: e.id ?? null }));
+  for (const s of stories) {
+    const { label, noted } = causeLabel(s, causes);
+    const g = groups.get(label) ?? { label, noted, kind: 'stop', stops: 0, seconds: 0, unmeasured: 0 };
+    // A stop whose recording ended before the robot was back counts as the minute the recording covers: at least that.
+    g.stops++; if (s.seconds != null) g.seconds += s.seconds; else { g.seconds += 60; g.unmeasured++; }
+    groups.set(label, g);
+  }
+  const stopS = [...groups.values()].reduce((n, g) => n + g.seconds, 0);
+  const unrecorded = Math.max(0, now.stops.length - stories.length);
+  const rows = [...groups.values()];
+  rows.push({ label: 'Program not running for other reasons', kind: 'other', stops: unrecorded, seconds: Math.max(0, lostS - stopS), unmeasured: 0 });
+  rows.sort((a, b) => (a.kind === 'other') - (b.kind === 'other') || b.seconds - a.seconds);
+  return { poweredS, producingS, lostS, rows };
+}
+
+// OEE from what was measured this week. Availability: share of switched-on time the program ran. Speed: the cycles
+// made against the time they'd take at the ideal cycle (the site's target cycle, else this robot's own normal from its
+// first days), capped at 100%. Quality: good parts over inspected parts, only when inspection results were linked.
+export function oee({ now, base, target = null, quality = null }) {
+  if (!now?.poweredMinutes) return null;
+  const availability = now.productiveShare ?? null;
+  const producingS = (now.productiveShare ?? 0) * now.poweredMinutes * 60;
+  const ideal = target ?? base?.cycleSeconds ?? null;
+  const rawSpeed = ideal && producingS > 0 ? now.cycles.length * ideal / producingS : null;
+  const q = quality?.parts ? 1 - quality.fails / quality.parts : null;
+  const parts = [availability, rawSpeed == null ? null : Math.min(1, rawSpeed), q];
+  return { availability, speed: parts[1], faster: rawSpeed != null && rawSpeed > 1, quality: q, inspected: quality?.parts ?? 0,
+    ideal, idealFrom: target ? 'target' : 'normal', cycles: now.cycles.length,
+    oee: parts.every(v => v != null) ? parts.reduce((a, b) => a * b, 1) : null,
+    withoutQuality: availability != null && parts[1] != null ? availability * parts[1] : null };
+}
+
+// One row of figures for each 7-day window back from `end`, newest first, for windows that have data.
+export function weekStats(hours, { end, weeks = 7, partsPerCycle = null } = {}) {
+  const out = [];
+  for (let k = 0; k < weeks; k++) {
+    const to = end - k * WEEK, from = to - WEEK, s = merged(hours, from, to);
+    if (!s?.poweredMinutes) continue;
+    const n = s.cycles.length;
+    out.push({ from, to, k,
+      parts: partsPerCycle ? n * partsPerCycle : n,
+      producing: s.productiveShare,
+      cycle: s.cycleSeconds,
+      stops: s.stops.length,
+      whPerPart: s.energyWh != null && n ? s.energyWh / (n * (partsPerCycle || 1)) : null,
+      hottest: Math.max(...s.maxTemperature) });
+  }
+  return out;
+}
+
+export const WEEK_METRICS = [
+  { key: 'parts', label: 'Parts made', up: true, fmt: v => Math.round(v).toLocaleString('en-IE') },
+  { key: 'producing', label: 'Time producing', up: true, fmt: v => `${Math.round(v * 100)}%`, points: true },
+  { key: 'cycle', label: 'Cycle time', up: false, fmt: v => `${v.toFixed(1)} s` },
+  { key: 'stops', label: 'Safety stops', up: false, fmt: v => String(Math.round(v)), count: true },
+  { key: 'whPerPart', label: 'Energy a part', up: false, fmt: v => `${v.toFixed(1)} Wh` },
+  { key: 'hottest', label: 'Hottest joint', up: false, fmt: v => `${v.toFixed(0)} °C`, abs: true },
+];
+
+// This week against last week and the average of the weeks before it. `moved`: the figure that changed most against
+// last week, when it changed enough to matter (5% of its value, 3 points of time producing, 2 stops, 3 °C).
+export function weekOnWeek(stats) {
+  const [now, last, ...rest] = stats;
+  if (!now || now.k !== 0) return null;
+  const prior = [last, ...rest].filter(Boolean);
+  const rows = WEEK_METRICS.map(m => {
+    const v = now[m.key], l = last?.[m.key] ?? null;
+    const hist = prior.map(w => w[m.key]).filter(x => x != null);
+    const avg = hist.length ? hist.reduce((a, b) => a + b, 0) / hist.length : null;
+    if (v == null) return null;
+    const diff = l == null ? null : v - l;
+    const size = diff == null ? 0 : m.count ? Math.abs(diff) / 2 : m.points ? Math.abs(diff) / 0.03 : m.abs ? Math.abs(diff) / 3 : l ? Math.abs(diff / l) / 0.05 : 0;
+    // Changes under a fifth of the size that matters read as steady, not better or worse.
+    const better = diff == null || size < 0.2 ? null : (diff > 0) === m.up;
+    return { ...m, now: v, last: l, avg, weeks: hist.length, diff, better, size };
+  }).filter(Boolean);
+  const moved = rows.filter(r => r.size >= 1).sort((a, b) => b.size - a.size)[0] ?? null;
+  return { rows, moved, weeksBefore: prior.length };
+}
+
+// The latest day of data: the figures the journal checks a goal against.
+function lastDay(hours, end) {
+  const s = merged(hours, end - DAY, end);
+  return s && { cycle: s.cycleSeconds, current: s.meanCurrent, producing: s.productiveShare, hottest: Math.max(...s.maxTemperature) };
+}
+
+// The journal for one robot. a: analyseRobot's result; events: every stop window on record (for the days since the
+// last stop and whether a noted fix held). Each goal: { check, title, target, progress 0 to 1, met, detail }.
+export function goals(a, { hours, events = [], causes = {} }) {
+  if (!a?.now) return [];
+  const out = [], day = lastDay(hours, a.end);
+  const toward = (start, latest, target) => start === target ? (latest <= target ? 1 : 0) : clamp((start - latest) / (start - target));
+  for (const f of a.findings.filter(x => x.level !== 'ok')) {
+    if (f.check === 'Safety stops') {
+      const last = Math.max(...events.filter(e => e.at <= a.end).map(e => e.at), -Infinity);
+      const days = Number.isFinite(last) ? (a.end - last) / DAY : 7;
+      out.push({ check: f.check, title: 'A week without a safety stop', progress: clamp(days / 7), met: days >= 7,
+        detail: Number.isFinite(last) ? `${days < 1 ? 'Under a day' : `${Math.floor(days)} day${Math.floor(days) === 1 ? '' : 's'}`} since the last one.` : 'No stops on record.' });
+    } else if (f.check === 'Cycle time' && a.base?.cycleSeconds && day?.cycle) {
+      const target = a.base.cycleSeconds * (1 + LIMITS.cycleTimeRise[0]);
+      out.push({ check: f.check, title: 'Cycle time back to normal', progress: toward(a.now.cycleSeconds, day.cycle, target), met: day.cycle <= target,
+        detail: `Latest day ${day.cycle.toFixed(1)} s a cycle. The goal is ${target.toFixed(1)} s or less, within 10% of its normal ${a.base.cycleSeconds.toFixed(1)} s.` });
+    } else if (f.check.endsWith(' joint current')) {
+      const j = JOINTS.indexOf(f.check.replace(' joint current', '')), b = a.base?.meanCurrent?.[j], v = day?.current?.[j];
+      if (j < 0 || b == null || v == null) continue;
+      const target = b * (1 + LIMITS.currentRise[0]);
+      out.push({ check: f.check, title: `${JOINTS[j]} joint current back to normal`, progress: toward(a.now.meanCurrent[j], v, target), met: v <= target,
+        detail: `Latest day ${v.toFixed(2)} A while moving. The goal is ${target.toFixed(2)} A or less, within 15% of its normal ${b.toFixed(2)} A.` });
+    } else if (f.check === 'Time producing' && day?.producing != null) {
+      const target = LIMITS.productiveShare[0];
+      out.push({ check: f.check, title: `Producing ${Math.round(target * 100)}% of the time it's on`, progress: toward(-a.now.productiveShare, -day.producing, -target), met: day.producing >= target,
+        detail: `Latest day ${Math.round(day.producing * 100)}%. This week ${Math.round(a.now.productiveShare * 100)}%.` });
+    } else if (f.check === 'Joint temperature' && day) {
+      const target = LIMITS.temperatureC[0], start = Math.max(...a.now.maxTemperature);
+      out.push({ check: f.check, title: `Every joint under ${target} °C`, progress: toward(start, day.hottest, target), met: day.hottest < target,
+        detail: `Hottest in the latest day ${day.hottest.toFixed(0)} °C.` });
+    }
+  }
+  // A noted fix: does it hold for two weeks with no stop showing the same sign?
+  const stories = events.filter(e => e.at <= a.end).map(e => ({ ...stopStory(e), id: e.id ?? null }));
+  const noted = stories.filter(s => s.id != null && causes[s.id]?.text).sort((x, y) => y.at - x.at)[0];
+  if (noted) {
+    const s = sinceFix(stories, noted), days = (a.end - noted.at) / DAY, back = s.same > 0;
+    out.push({ check: 'Fix', title: `The fix for "${causes[noted.id].text}" holds for 14 days`, progress: back ? 0 : clamp(days / 14), met: !back && days >= 14,
+      detail: back ? `${s.same} stop${s.same === 1 ? '' : 's'} with the same sign since the cause was noted.` : `${Math.floor(days)} of 14 days with no stop showing the same sign.` });
+  }
+  return out;
+}
