@@ -43,6 +43,16 @@ export function repeatedCauses(stories) {
   return [...counts.entries()].filter(([, n]) => n >= 3).map(([k, n]) => { const [kind, sign, joint] = k.split('|'); return { kind, sign, n, ...(joint ? { joint } : {}) }; });
 }
 
+// The stops that share the main repeated cause (the same one the Safety stops finding names), with what that cause is.
+// null when no cause repeats. Used to ask what fixing it would give back.
+export function repeatedStops(stories) {
+  const rep = repeatedCauses(stories).filter(r => r.sign !== 'none' && r.sign !== 'moving');
+  if (!rep.length) return null;
+  const top = rep.find(r => r.sign === 'current') ?? rep[0];
+  const match = stories.filter(s => s.kind === top.kind && s.signs.some(x => x.kind === top.sign && (top.joint == null || x.joint === top.joint)));
+  return { cause: top.sign === 'current' ? `the ${top.joint.toLowerCase()} current jumps` : SIGN[top.sign], stops: match };
+}
+
 // The weekly Safety stops finding, raised when the stop windows show one cause repeating. The hourly rule only sees a
 // count, and four stops in a week is a low rate an hour; the same current jump before three of them is not chance.
 // A repeated current jump is Act now (a collision or a jam keeps happening); any other repeated cause is Watch.

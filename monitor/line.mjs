@@ -20,7 +20,7 @@ export function stationProfile(name, hours, { from = -Infinity, to = Infinity } 
   const lostS = Math.max(0, powered - producing) * 60, each = stops ? lostS / stops : Infinity;
   const downSeconds = hs.length ? Math.max(30, Math.min(each, 600)) : 60;
   return { name, cycles, cycleSeconds: median(cycles), busyShare: powered ? producing / powered : null,
-    stopsPerHour: producing ? stops / (producing / 60) : 0,
+    stopsPerHour: producing ? stops / (producing / 60) : 0, producingHours: producing / 60,
     stopSeconds: downSeconds, downPerHour: producing && lostS ? lostS / downSeconds / (producing / 60) : 0 };
 }
 
@@ -75,12 +75,14 @@ export function simulate(stations, { hours = 40, buffer = 2, seed = 7 } = {}) {
 }
 
 // F15: today against a change. change: { station, speed } | { station, parallel } | { remove: station } |
-// { add: { after, name, cycles } } | { hoursPerWeek }. eurPerPart turns parts into euro.
+// { add: { after, name, cycles } } | { hoursPerWeek } | { station, lessDownS } (that many fewer seconds lost per
+// producing hour: what fixing a repeated stop cause gives back). eurPerPart turns parts into euro.
 export function whatIf(stations, change, { hoursPerWeek = 40, eurPerPart = null, ...opts } = {}) {
   const base = simulate(stations, { hours: hoursPerWeek, ...opts });
   let next = stations.map(s => ({ ...s })), hours = hoursPerWeek;
   if (change.hoursPerWeek) hours = change.hoursPerWeek;
-  if (change.station) next = next.map(s => s.name === change.station ? { ...s, ...(change.speed && { speed: change.speed }), ...(change.parallel && { parallel: change.parallel }) } : s);
+  if (change.station) next = next.map(s => s.name === change.station ? { ...s, ...(change.speed && { speed: change.speed }), ...(change.parallel && { parallel: change.parallel }),
+    ...(change.lessDownS && { downPerHour: Math.max(0, (s.downPerHour ?? s.stopsPerHour) - change.lessDownS / s.stopSeconds) }) } : s);
   if (change.remove) next = next.filter(s => s.name !== change.remove);
   if (change.add) { const k = next.findIndex(s => s.name === change.add.after); next.splice(k + 1, 0, { stopsPerHour: 0, stopSeconds: 60, ...change.add }); }
   const after = simulate(next, { hours, ...opts });

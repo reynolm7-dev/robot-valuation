@@ -4,12 +4,15 @@
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, createSite } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
-import { siteSettings } from './engine/shifts.js';
+import { siteSettings, shiftAt } from './engine/shifts.js';
+import { fromWire } from './engine/rules.js';
+import { renderHandover } from './handover.js';
+import { alertEmail } from './alert-preview.js';
 import { chart } from './engine/render.js';
 import { renderProduction } from './engine/shifts.js';
 import { renderWear } from './engine/wear.js';
 import { renderEnergy } from './engine/energy.js';
-import { repeatedLines, stopStory } from './engine/stops.js';
+import { repeatedLines, repeatedStops, stopStory } from './engine/stops.js';
 import { JOINTS, LIMITS } from './engine/rules.js';
 import { comparator } from './figures.js';
 import { lineFigure } from './line-figure.js';
@@ -51,6 +54,7 @@ class Moved extends Error {}
 // ---- The site's data and analysis ---------------------------------------------------------------------------------
 function useData(data) {
   state.data = data;
+  const jb = $('jumpBtn'); if (jb) { jb.hidden = false; jb.onclick = openJump; }
   try { state.site = siteSettings(data.settings); } catch (e) { state.site = siteSettings({}); say(`Your site settings have a problem, so defaults are used: ${e.message}`, true); }
   state.robots = byRobot(data.hours, data.events);
   const order = data.settings.line || [];
@@ -91,7 +95,8 @@ function shellData() {
   const s = state.data.settings, rows = state.robots.map(r => ({ r, a: analysis(r) }));
   let sim = null, bn = null;
   if (state.robots.length > 1) {
-    const stations = state.robots.map(r => stationProfile(nameOf(r), r.hours, { from: Date.now() / 1000 - 14 * 86400 }));
+    const since = Date.now() / 1000 - 14 * 86400;
+  const stations = state.robots.map(r => stationProfile(nameOf(r), r.hours, { from: since }));
     sim = simulate(stations, { hours: s.hoursPerWeek || 40 });
     bn = bottleneck(stations, { eurPerPart: s.eurPerPart, partsPerWeek: sim.parts });
   }
@@ -224,7 +229,7 @@ async function robotsPage(serial) {
     stops: a.stops.map(st => ({ ...st, href: st.id == null ? null : replayHref(st) })) })), state.site);
   const stops = rows.flatMap(({ r, a }) => (a?.stops || []).map(st => ({ ...st, r }))).sort((x, y) => y.at - x.at);
   page(`<div class="fhead"><h1>${esc(d.name)}</h1>
-<p class="lead">This week against each robot's own normal. Select a cell on the plan, a chip above or a robot in the outliner to open it here.</p></div>
+<p class="lead">This week against each robot's own normal. Select a cell on the plan, a chip above or a robot in the outliner to open it here. For the next shift, print the <a href="#/handover">shift handover sheet</a>.</p></div>
 <div class="fgrid2">
 <section class="vpanel" id="vpanel" aria-label="${esc(nameOf(sel.r))}">${panelHtml(sel.r, sel.a)}</section>
 <section class="fcentre" aria-labelledby="floorTitle">
@@ -386,14 +391,18 @@ ${a.findings.map(f => `<tr><td>${esc(f.check)}</td><td class="lvl ${f.level}">${
 ${chart(`${JOINTS[j]} joint, mean current while moving, amps (median each day)`, 'A', a.charts.current, a.baseEnd, { span: 'One point a day' })}</div>
 <h2>Chance of an unplanned stop</h2>
 <p><span class="lvl ${a.risk.band === 'high' ? 'act' : a.risk.band === 'medium' ? 'watch' : 'ok'}">${a.risk.band[0].toUpperCase() + a.risk.band.slice(1)}</span>, about ${Math.round(a.risk.p * 100)}% in the next 3 months${a.risk.drivers.length ? `, mostly from ${a.risk.drivers.map(d => ({ wear: 'joint wear', currentRise: 'rising current', stops: 'stops', heat: 'heat', age: 'age' })[d]).join(' and ')}` : ''}.</p>
-<p class="muted">A starting estimate from wear, current, stops, heat and age. It becomes a measured figure once Halberd has a year of real outcomes across many robots.</p>`,
+<p class="muted">A starting estimate from wear, current, stops, heat and age. It becomes a measured figure once Halberd has a year of real outcomes across many robots.</p>
+${state.robots.length > 1 ? `<h2>Compare with another robot</h2>
+<p>Each robot against its own normal, the median of its first 3 days, so robots doing different jobs can share a chart.</p>
+<div class="row inputs"><label>Compare with <select id="cmpWith"><option value="">Choose a robot</option>${state.robots.filter(x => x.serial !== r.serial).map(x => `<option value="${esc(x.serial)}">${esc(nameOf(x))}</option>`).join('')}</select></label></div>
+<div id="cmpOut"></div>` : ''}`,
     production: () => renderProduction(a.production, site),
     wear: () => renderWear(a.trend, a.spares),
     energy: () => `${renderEnergy(a.power, site.raw.priceEurPerKwh) || '<h2>Energy</h2><p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>'}
 <h2>Stops this week</h2>
 ${rep.map(t => `<p>${t}</p>`).join('')}
-${a.stops.length ? `<div class="tablewrap"><table class="stopstable"><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th><th>Cause found</th><th></th></tr>
-${a.stops.map(s => `<tr><td class="num">${esc(when(s.at * 1000))}</td><td>${esc(s.kind)}</td><td class="num">${s.seconds == null ? 'over a minute' : `${Math.round(s.seconds)} s`}</td><td>${esc(s.summary)}</td><td class="causecell">${causeCell(s)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>
+${a.stops.length ? `<div class="tablewrap"><table class="stopstable stack-sm"><tr><th>When</th><th>What</th><th>Back producing after</th><th>Just before it</th><th>Cause found</th><th></th></tr>
+${a.stops.map(s => `<tr><td class="num" data-label="When">${esc(when(s.at * 1000))}</td><td data-label="What">${esc(s.kind)}</td><td class="num" data-label="Back producing after">${s.seconds == null ? 'over a minute' : `${Math.round(s.seconds)} s`}</td><td data-label="Just before it">${esc(s.summary)}</td><td class="causecell" data-label="Cause found">${causeCell(s)}</td><td>${replayLink(s)}</td></tr>`).join('')}</table></div>
 <p class="row"><a href="#" id="stopsCsv" class="btn secondary">Download every stop as CSV</a></p>
 <p class="muted small">Once you find why a stop happened, note it here. It shows in this robot's weekly reports${state.data.demo ? ', and in the demo it stays in this browser' : ' for everyone on this site'}.</p>` : '<p class="muted">None recorded this week.</p>'}`,
     records: () => `<h2>Service record</h2>
@@ -408,6 +417,16 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
 <nav class="rtabs" data-serial="${esc(r.serial)}" aria-label="Robot sections">${T.map(([k, label]) => `<a href="${base}/${k}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
 <section class="rtab" aria-label="${T.find(([k]) => k === tab)[1]}">${body[tab]()}</section>`, 'robots', '', same ? '.rtabs' : null);
   if (gauge) gauge.mount(document.querySelector('.rtab'));
+  if (tab === 'health' && $('cmpWith')) {
+    // Drawn at the width it has, so its labels stay readable on a phone instead of shrinking with the picture.
+    const cw = () => Math.min(640, ($('cmpOut').clientWidth || 640) > 900 ? 640 : ($('cmpOut').clientWidth || 640) - 26);
+    const show = () => { const o = state.robots.find(x => x.serial === $('cmpWith').value), b = o && analysis(o);
+      $('cmpOut').innerHTML = !o ? '' : !b?.now ? `<p class="muted">${esc(nameOf(o))} is still learning its normal, so there's nothing to compare yet.</p>`
+        : `<div class="charts">${compareChart('Cycle time against each robot\'s normal', [[nameOf(r), a.charts.cycle, a.baseEnd], [nameOf(o), b.charts.cycle, b.baseEnd]], cw())}
+${compareChart('Joint current while moving against each robot\'s normal', [[`${nameOf(r)}, ${JOINTS[a.charts.joint].toLowerCase()}`, a.charts.current, a.baseEnd], [`${nameOf(o)}, ${JOINTS[b.charts.joint].toLowerCase()}`, b.charts.current, b.baseEnd]], cw())}</div>
+<p class="muted small">Each joint is the one whose current changed most on that robot. Above the line is higher than that robot's normal.</p>`; };
+    $('cmpWith').onchange = show;
+  }
   if (tab === 'energy') { wireCauses(); const csv = $('stopsCsv'); if (csv) csv.onclick = e => { e.preventDefault(); downloadStops(r); }; }
   if (tab !== 'records') return;
   $('openRecord').onclick = () => {
@@ -422,7 +441,8 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
 function linePage() {
   const s = state.data.settings;
   if (state.robots.length < 2) return page(`<h1>Line</h1><p>The line view needs two or more robots on this site, in the order parts pass through them. <a href="?demo=1#/line">See it on the demo factory</a>.</p>`, 'line');
-  const stations = state.robots.map(r => stationProfile(nameOf(r), r.hours, { from: Date.now() / 1000 - 14 * 86400 }));
+  const since = Date.now() / 1000 - 14 * 86400;
+  const stations = state.robots.map(r => stationProfile(nameOf(r), r.hours, { from: since }));
   const opts = () => ({ hoursPerWeek: +$('lHours').value || 40, eurPerPart: $('lEur').value === '' ? null : +$('lEur').value });
   page(`<h1>Line</h1>
 <p class="lead">The robots in the order parts pass through them, simulated from their real cycle times and stops over the last two weeks. Change the order in <a href="#/settings">Settings</a>.</p>
@@ -432,7 +452,7 @@ function linePage() {
 <h2>What if</h2>
 <p>Try a change before making it. The same simulation, run with and without it.</p>
 <form id="whatIf" class="row inputs">
-  <label>Change <select name="kind" id="wiKind"><option value="parallel">Add a second robot at</option><option value="speed">Speed up</option><option value="hours">Run more hours a week</option><option value="remove">See the most a change can add at</option></select></label>
+  <label>Change <select name="kind" id="wiKind"><option value="parallel">Add a second robot at</option><option value="speed">Speed up</option><option value="hours">Run more hours a week</option><option value="fix">Fix the repeated stops at</option><option value="remove">See the most a change can add at</option></select></label>
   <label id="wiStation">Station <select name="station">${stations.map(x => `<option>${esc(x.name)}</option>`).join('')}</select></label>
   <label id="wiBy" hidden><span id="wiUnit">By, %</span> <input name="value" type="number" step="1" min="1" value="10"></label>
   <button>Try it</button>
@@ -473,6 +493,7 @@ ${stations.map((st, k) => { const x = sim.stations[k]; return `<tr><td>${esc(st.
     $('wiUnit').textContent = k === 'hours' ? 'More hours a week' : 'Faster by, %'; };
   $('wiKind').onchange = wiShape; wiShape();
   $('whatIf').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), v = +f.get('value') || 0, st = f.get('station');
+    if (f.get('kind') === 'fix') return fixWhatIf(st);
     const change = { parallel: { station: st, parallel: 2 }, speed: { station: st, speed: 1 + v / 100 }, hours: { hoursPerWeek: opts().hoursPerWeek + v }, remove: { remove: st } }[f.get('kind')];
     const w = whatIf(stations, change, opts());
     const words = { parallel: `A second robot at ${st}`, speed: `${st} ${v}% faster`, hours: `${v} more hours a week`, remove: `If ${st} never held the line up` }[f.get('kind')];
@@ -480,6 +501,19 @@ ${stations.map((st, k) => { const x = sim.stations[k]; return `<tr><td>${esc(st.
     // on what any change there can add, not a line that makes finished parts without it.
     const cap = f.get('kind') === 'remove' ? ' That is the most any change at this station can add; a real one adds less.' : '';
     $('whatIfOut').innerHTML = `<p class="result"><b>${esc(words)}:</b> ${f.get('kind') === 'remove' ? 'up to ' : ''}${w.extraPartsPerWeek >= 0 ? '+' : ''}${w.extraPartsPerWeek.toLocaleString('en-IE')} parts a week (${w.change == null ? 'n/a' : `${w.change >= 0 ? '+' : ''}${Math.round(w.change * 100)}%`})${w.eurPerWeek != null ? `, ${eur(w.eurPerWeek)} a week` : ''}.${cap}</p>`; };
+  // Fixing a repeated stop cause gives back only the time those stops actually lost, measured from each stop to the
+  // robot producing again (a minute is counted for a stop that took longer to restart). The same simulation runs with it.
+  const fixWhatIf = st => {
+    const k = stations.findIndex(x => x.name === st), r = state.robots[k], station = stations[k];
+    const rs = repeatedStops(r.events.filter(e => e.at >= since).map(stopStory));
+    if (!rs) { $('whatIfOut').innerHTML = `<p class="result">${esc(st)} has no stop cause that repeated in the last two weeks, so there is no fix to try here.</p>`; return; }
+    const lost = rs.stops.reduce((t, x) => t + (x.seconds ?? 60), 0), long = rs.stops.some(x => x.seconds == null);
+    const w = whatIf(stations, { station: st, lessDownS: station.producingHours ? lost / station.producingHours : 0 }, opts());
+    const mins = lost < 90 ? `${Math.round(lost)} seconds` : `${Math.round(lost / 60)} minutes`;
+    const small = w.change != null && Math.abs(w.change) < 0.005;
+    $('whatIfOut').innerHTML = `<p class="result"><b>Fixing ${esc(rs.cause)} at ${esc(st)}:</b> ${w.extraPartsPerWeek >= 0 ? '+' : ''}${w.extraPartsPerWeek.toLocaleString('en-IE')} parts a week (${w.change == null ? 'n/a' : `${w.change >= 0 ? '+' : ''}${(w.change * 100).toFixed(1)}%`})${w.eurPerWeek != null ? `, ${eur(w.eurPerWeek)} a week` : ''}.</p>
+<p class="muted">${rs.stops.length} stops with that cause in the last two weeks lost about ${mins} in all${long ? ', counting a minute for each one that took longer to restart' : ''}.${small ? ` They cost the line little time: the reason to fix them is what causes them${/current/.test(rs.cause) ? ', a collision or a jam,' : ''} not output.` : ''}</p>`;
+  };
   $('plan').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
     try {
       const points = String(f.get('points')).split('\n').map(l => l.split(',').map(x => x.trim())).filter(p => p[0]).map(([name, x, y, z], i) => {
@@ -646,11 +680,11 @@ ${state.data.demo || r.soFar ? `<p class="muted">${r.soFar ? 'Sharing works on f
 // ---- Settings ------------------------------------------------------------------------------------------------------
 function settingsPage() {
   const s = state.data.settings, shifts = [...(s.shifts || []), {}, {}, {}, {}].slice(0, 4), spares = [...(s.spares || []), {}, {}, {}].slice(0, 3);
-  const hourOpts = v => (v ? '' : '<option value="" selected>Choose</option>') + Array.from({ length: 25 }, (_, h) => { const t = `${String(h).padStart(2, '0')}:00`; return `<option${t === v ? ' selected' : ''}>${t}</option>`; }).join('');
+  const hourOpts = v => (v ? '' : '<option value="" selected>--:--</option>') + Array.from({ length: 25 }, (_, h) => { const t = `${String(h).padStart(2, '0')}:00`; return `<option${t === v ? ' selected' : ''}>${t}</option>`; }).join('');
   const order = state.robots.map(r => r.serial);
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
-<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a></nav>
+<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a></nav>
 <form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>
 <p class="muted">Times on the hour, in the factory's time. A shift can run past midnight. Leave a row's name empty to drop it.</p>
@@ -668,17 +702,28 @@ ${shifts.map((x, k) => `<tr><td><input name="sname${k}" value="${esc(x.name || '
 <label>Hours the line runs a week <input name="hoursPerWeek" type="number" min="1" max="168" value="${s.hoursPerWeek ?? ''}"></label>
 </div>
 <h2 id="setRobots">Robots and line order</h2>
-${state.robots.length ? `<div class="tablewrap"><table><tr><th>Serial</th><th>Name</th><th>Place in the line</th></tr>
-${state.robots.map(r => `<tr><td class="num">${esc(r.serial)}</td><td><input name="rname_${esc(r.serial)}" value="${esc(s.robots?.[r.serial]?.name || '')}" placeholder="Cell 1: lathe tending" aria-label="Name for ${esc(r.serial)}"></td>
-<td><input name="rpos_${esc(r.serial)}" type="number" min="1" max="${order.length}" value="${order.indexOf(r.serial) + 1}" aria-label="Place in the line for ${esc(r.serial)}"></td></tr>`).join('')}</table></div>` : '<p class="muted">Robots appear here once their monitor sends data.</p>'}
+${state.robots.length ? `<div class="tablewrap"><table class="stack-sm"><tr><th>Serial</th><th>Name</th><th>Place in the line</th></tr>
+${state.robots.map(r => `<tr><td class="num" data-label="Serial">${esc(r.serial)}</td><td data-label="Name"><input name="rname_${esc(r.serial)}" value="${esc(s.robots?.[r.serial]?.name || '')}" placeholder="Cell 1: lathe tending" aria-label="Name for ${esc(r.serial)}"></td>
+<td data-label="Place in the line"><input name="rpos_${esc(r.serial)}" type="number" min="1" max="${order.length}" value="${order.indexOf(r.serial) + 1}" aria-label="Place in the line for ${esc(r.serial)}"></td></tr>`).join('')}</table></div>` : '<p class="muted">Robots appear here once their monitor sends data.</p>'}
 <h2 id="setSpares">Spare parts</h2>
 <p class="muted">For the spare parts forecast: what to order for a wearing joint, and how long it takes to arrive. Ask your integrator.</p>
-<div class="tablewrap"><table class="sparestable"><tr><th>Joint</th><th>Part</th><th>Lead time, weeks</th><th>Price, €</th></tr>
-${spares.map((x, k) => `<tr><td><select name="pj${k}" aria-label="Spare ${k + 1} joint"><option value="">Choose a joint</option>${JOINTS.map(n => `<option${n === x.joint ? ' selected' : ''}>${n}</option>`).join('')}</select></td>
-<td><input name="pp${k}" value="${esc(x.part || '')}" aria-label="Spare ${k + 1} part"></td><td><input name="pl${k}" type="number" min="0" value="${x.leadTimeWeeks ?? ''}" aria-label="Spare ${k + 1} lead time"></td>
-<td><input name="pe${k}" type="number" min="0" value="${x.priceEur ?? ''}" aria-label="Spare ${k + 1} price"></td></tr>`).join('')}</table></div>
+<div class="tablewrap"><table class="sparestable stack-sm"><tr><th>Joint</th><th>Part</th><th>Lead time, weeks</th><th>Price, €</th></tr>
+${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-label="Spare ${k + 1} joint"><option value="">Choose a joint</option>${JOINTS.map(n => `<option${n === x.joint ? ' selected' : ''}>${n}</option>`).join('')}</select></td>
+<td data-label="Part"><input name="pp${k}" value="${esc(x.part || '')}" aria-label="Spare ${k + 1} part"></td><td data-label="Lead time, weeks"><input name="pl${k}" type="number" min="0" value="${x.leadTimeWeeks ?? ''}" aria-label="Spare ${k + 1} lead time"></td>
+<td data-label="Price, €"><input name="pe${k}" type="number" min="0" value="${x.priceEur ?? ''}" aria-label="Spare ${k + 1} price"></td></tr>`).join('')}</table></div>
+<h2 id="setAlert">Alert email</h2>
+<p class="muted">When joint current, joint temperature or safety stops reach Act now in an hour's readings, Halberd emails the address the site was set up with and keeps a copy. At most one email a day for each check on each robot. This is the latest one each robot would have sent.</p>
+<label>Robot <select id="alertRobot">${state.robots.map(r => `<option value="${esc(r.serial)}">${esc(nameOf(r))}</option>`).join('')}</select></label>
+<div id="alertOut"></div>
 <p class="row savebar"><button>Save settings</button></p>
 </form></div>`, 'settings');
+  const alertShow = () => { const r = state.robots.find(x => x.serial === $('alertRobot').value); if (!r) return;
+    let mail = null, hour = null;
+    for (let i = r.hours.length - 1; i >= 0 && !mail; i--) { mail = alertEmail(r.hours[i], state.data.name); if (mail) hour = r.hours[i]; }
+    $('alertOut').innerHTML = mail ? `<div class="mailprev" aria-label="Alert email preview"><p class="small muted">Subject</p><p class="mailsubj">${esc(mail.subject)}</p><pre>${esc(mail.text)}</pre></div>
+<p class="muted small">From the readings for the hour starting ${esc(when(Date.parse(hour.periodFrom)))}.${state.data.demo ? ' In the demo, nothing is sent.' : ''}</p>`
+      : `<p class="muted">None of ${esc(nameOf(r))}'s hourly readings would have sent an alert yet.${lvlOf(analysis(r)) === 'act' ? ` Its Act now this week comes from the weekly check of repeated stops, which doesn't send an email: alerts go out on one hour's readings.` : ''}</p>`; };
+  if ($('alertRobot')) { $('alertRobot').onchange = alertShow; alertShow(); }
   document.querySelectorAll('.setnav a').forEach(a => a.onclick = e => { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
   $('settingsForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
     const raw = { ...s, timezone: f.get('timezone').trim() || 'Europe/Dublin', shifts: [], unattended: [], robots: { ...(s.robots || {}) }, spares: [] };
@@ -742,8 +787,116 @@ function startPage() {
 <div class="panel"><h2 class="plain">Look around first</h2><p>Every feature on a simulated factory with three robots.</p><a class="btn secondary" href="?demo=1#/robots">Open the demo factory</a></div></div>`, '');
 }
 
+// Two robots on one chart, each as a change against its own normal (the median of its days before baseEnd), so a 62 s
+// lathe cell and a 41 s pack cell can share an axis. The robot on the page is solid, the one compared is dashed.
+function compareChart(title, series, width = 640) {
+  const med = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+  const lines = series.map(([name, pts, baseEnd]) => { const normal = med(pts.filter(p => p.x < baseEnd).map(p => p.y)) ?? med(pts.map(p => p.y));
+    return { name, pts: normal ? pts.map(p => ({ x: p.x, y: (p.y / normal - 1) * 100, v: p.y })) : [] }; }).filter(l => l.pts.length > 1);
+  if (lines.length < 2) return `<p class="muted">Not enough days to compare ${esc(title.toLowerCase())}.</p>`;
+  const W = Math.max(300, Math.min(640, Math.round(width))), H = W < 480 ? 170 : 190, L = 48, R = 10, T = 14, B = 26, all = lines.flatMap(l => l.pts);
+  const x0 = Math.min(...all.map(p => p.x)), x1 = Math.max(...all.map(p => p.x));
+  let y0 = Math.min(0, ...all.map(p => p.y)), y1 = Math.max(0, ...all.map(p => p.y));
+  if (y1 - y0 < 10) { const m = (y0 + y1) / 2; y0 = m - 5; y1 = m + 5; }
+  const pad = (y1 - y0) * 0.12; y0 -= pad; y1 += pad;
+  const X = x => L + (x - x0) / (x1 - x0 || 1) * (W - L - R), Y = y => T + (1 - (y - y0) / (y1 - y0)) * (H - T - B);
+  const pct = v => `${v > 0 ? '+' : ''}${Math.abs(v) < 10 ? (Math.abs(v) < 0.05 ? '0' : v.toFixed(1)) : Math.round(v)}%`, day = x => new Date(x * 1000).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
+  const cls = ['cmpA', 'cmpB'];
+  return `<figure><figcaption>${esc(title)}</figcaption>
+<p class="cmplegend">${lines.map((l, i) => `<span><svg width="26" height="8" aria-hidden="true"><line x1="1" x2="25" y1="4" y2="4" class="${cls[i]}"/></svg>${esc(l.name)}</span>`).join('')}</p>
+<svg class="cmpsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}: ${lines.map(l => `${l.name} ends at ${pct(l.pts.at(-1).y)}`).join(', ')}">
+${[y0 + pad, 0, y1 - pad].filter((v, i) => i === 1 || Math.abs(v) > (y1 - y0) * 0.12).map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" class="grid${t === 0 ? ' zero' : ''}"/><text x="${L - 6}" y="${Y(t) + 3}" class="tick" text-anchor="end">${t === 0 ? 'normal' : pct(t)}</text>`).join('')}
+<text x="${L}" y="${H - 6}" class="tick">${esc(day(x0))} to ${esc(day(x1))}, one point a day</text>
+${lines.map((l, i) => `<polyline points="${l.pts.map(p => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ')}" class="${cls[i]}"/>
+${l.pts.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="9" class="hit"><title>${esc(l.name)}, ${esc(day(p.x))}: ${pct(p.y)} against its normal (${p.v.toFixed(2)})</title></circle>`).join('')}`).join('')}
+</svg></figure>`;
+}
+
+// ---- Shift handover ---------------------------------------------------------------------------------------------------
+// A shift's span ending at `to`: back from the hour before `to` while the hours belong to the same shift and day (at most
+// a day). No shift at that hour: the 8 hours before.
+function shiftSpan(to, site) {
+  const HOUR = 3600, cur = shiftAt(to - HOUR, site);
+  if (!cur) return { from: to - 8 * HOUR, to, shift: null };
+  let from = to - HOUR;
+  while (to - from < 24 * HOUR) { const p = shiftAt(from - HOUR, site); if (!p || p.shift !== cur.shift || p.day !== cur.day) break; from -= HOUR; }
+  return { from, to, shift: site.shifts[cur.shift].name };
+}
+// The shift the latest data falls in ('current', so far) or the one before it ('previous').
+function handoverData(which) {
+  const { rows, bn } = shellData(), site = state.site;
+  const ends = state.robots.flatMap(r => r.hours.map(h => Date.parse(h.periodTo || h.periodFrom) / 1000)).filter(Number.isFinite);
+  const latest = ends.length ? Math.max(...ends) : Date.now() / 1000;
+  const now = shiftSpan(latest, site), span = which === 'previous' ? shiftSpan(now.from, site) : now;
+  const { from, to } = span;
+  const inShift = h => { const t = Date.parse(h.periodFrom) / 1000; return t >= from && t < to; };
+  return {
+    site: state.data.name, shift: span.shift, soFar: which !== 'previous', from, to, timezone: site.timezone, demo: !!state.data.demo,
+    attention: rows.filter(({ a }) => a?.now && lvlOf(a) !== 'ok').sort((x, y) => ORDER.indexOf(lvlOf(x.a)) - ORDER.indexOf(lvlOf(y.a)))
+      .map(({ r, a }) => ({ name: nameOf(r), level: lvlOf(a), findings: a.findings.filter(f => f.level !== 'ok') })),
+    robots: state.robots.map(r => { const ss = r.hours.filter(h => h.summary?.samples && inShift(h)).map(h => fromWire(h.summary));
+      return { name: nameOf(r), cycles: ss.reduce((t, x) => t + x.cycles.length, 0), poweredMinutes: ss.reduce((t, x) => t + x.poweredMinutes, 0),
+        producingMinutes: ss.reduce((t, x) => t + (x.productiveShare ?? 0) * x.poweredMinutes, 0) }; }),
+    stops: state.robots.flatMap(r => r.events.filter(e => e.at >= from && e.at <= to).map(e => { const st = { ...stopStory(e), id: e.id ?? null };
+      return { name: nameOf(r), at: st.at, kind: st.kind, summary: st.summary, cause: causeOf(st)?.text || null }; })).sort((a, b) => a.at - b.at),
+    bottleneck: bn?.station || null,
+  };
+}
+function handoverPage() {
+  const site = state.site, ends = state.robots.flatMap(r => r.hours.map(h => Date.parse(h.periodTo || h.periodFrom) / 1000)).filter(Number.isFinite);
+  const latest = ends.length ? Math.max(...ends) : Date.now() / 1000, now = shiftSpan(latest, site), prev = shiftSpan(now.from, site);
+  const hm = t => new Date(t * 1000).toLocaleTimeString('en-IE', { timeZone: site.timezone, hour: '2-digit', minute: '2-digit' });
+  const label = (sp, so) => `${sp.shift ? `${sp.shift}${so ? ', so far' : ''}` : 'The 8 hours before'}, ${hm(sp.from)} to ${hm(sp.to)}`;
+  // A handover is usually for the shift that is ending: open on the last full shift unless this one has run 4 hours.
+  const which = now.to - now.from >= 4 * 3600 ? 'current' : 'previous';
+  page(`<p><a href="#/robots">Back to the factory</a></p><h1>Shift handover</h1>
+<p class="lead">One page for the next shift: what needs looking at, the stops in the shift with any cause found, and what each robot did. Print it, or save it as a PDF to send.</p>
+<div class="row inputs"><label>Shift <select id="handWhich"><option value="previous"${which === 'previous' ? ' selected' : ''}>${esc(label(prev, false))}</option><option value="current"${which === 'current' ? ' selected' : ''}>${esc(label(now, true))}</option></select></label>
+<button id="printHand">Print or save as PDF</button></div>
+<iframe id="handFrame" class="report" title="Shift handover sheet" sandbox="allow-same-origin allow-modals"></iframe>`, 'robots');
+  const show = () => { $('handFrame').srcdoc = renderHandover(handoverData($('handWhich').value)); };
+  $('handWhich').onchange = show; show();
+  $('printHand').onclick = () => $('handFrame').contentWindow.print();
+}
+
+// ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
+function jumpItems() {
+  const pages = [['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover']];
+  return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
+    ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
+}
+function openJump() {
+  if (!state.data) return;
+  let dlg = $('jump');
+  if (!dlg) {
+    dlg = document.createElement('dialog'); dlg.id = 'jump'; dlg.className = 'jumpdlg';
+    dlg.innerHTML = `<form method="dialog" class="jumpform"><label for="jumpQ" class="sr">Robot or page</label>
+<input id="jumpQ" role="combobox" aria-expanded="true" aria-controls="jumpList" aria-autocomplete="list" autocomplete="off" placeholder="Robot, serial or page">
+<ul id="jumpList" role="listbox" aria-label="Matches"></ul><p class="muted small">Arrows to choose, Enter to go, Esc to close.</p></form>`;
+    document.body.append(dlg);
+    let sel = 0, list = [];
+    const draw = () => { const q = $('jumpQ').value.trim().toLowerCase();
+      list = jumpItems().filter(x => !q || q.split(/\s+/).every(w => x.key.toLowerCase().includes(w))).slice(0, 8); sel = Math.min(sel, Math.max(0, list.length - 1));
+      $('jumpList').innerHTML = list.length ? list.map((x, i) => `<li role="option" id="jumpO${i}" aria-selected="${i === sel}"><a href="${x.href}">${esc(x.label)}</a><span class="muted small">${esc(x.hint)}</span></li>`).join('') : '<li class="muted">Nothing by that name.</li>';
+      $('jumpQ').setAttribute('aria-activedescendant', list.length ? `jumpO${sel}` : ''); };
+    const go = x => { dlg.close(); if (x) location.hash = x.href.slice(1); };
+    $('jumpQ').oninput = () => { sel = 0; draw(); };
+    $('jumpQ').onkeydown = e => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % Math.max(1, list.length); draw(); }
+      else if (e.key === 'Enter') { e.preventDefault(); go(list[sel]); } };
+    $('jumpList').onclick = e => { const a = e.target.closest('a'); if (a) { e.preventDefault(); go({ href: a.getAttribute('href') }); } };
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    dlg.draw = draw;
+  }
+  $('jumpQ').value = ''; dlg.draw(); dlg.showModal(); $('jumpQ').focus();
+}
+addEventListener('keydown', e => {
+  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, select, textarea, [contenteditable]') || $('jump')?.open) return;
+  e.preventDefault(); openJump();
+});
+
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { robots: robotsPage, robot: robotPage, line: linePage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage };
+const ROUTES = { robots: robotsPage, robot: robotPage, line: linePage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage };
 async function route() {
   say('');
   const [, name = 'robots', arg, sub] = location.hash.split('/');

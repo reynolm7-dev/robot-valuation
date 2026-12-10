@@ -435,8 +435,8 @@ th { font-weight: 600; font-size: 13px }
 @keyframes f3dpulse { 50% { box-shadow: 0 0 0 4px rgba(255,107,61,.25) } }
 
 /* Settings tidy */
-#settingsForm .sparestable td:first-child select { min-width: 140px }
-#settingsForm .sparestable td:nth-child(2) input { min-width: 190px }
+#settingsForm .sparestable td:first-child select { min-width: 152px }
+#settingsForm .sparestable td:nth-child(2) input { min-width: 178px }
 #settingsForm .sparestable td:nth-child(n+3) input { min-width: 80px }
 #settingsForm .savebar { box-sizing: border-box; width: 100%; max-width: none; margin-left: 0; margin-right: 0; padding: 12px 16px; border: 1px solid var(--hairline); background: var(--ground) }
 
@@ -451,3 +451,49 @@ button.small { padding: 6px 10px; min-height: 32px; font-size: 13.5px }
 /* Replay: show other stops */
 label.check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer }
 label.check input { width: 18px; height: 18px; margin: 0 }
+/* Two robots on one chart */
+.cmpA { fill: none; stroke: var(--ink); stroke-width: 2 }
+.cmpB { fill: none; stroke: var(--brass); stroke-width: 2; stroke-dasharray: 6 4 }
+line.grid.zero { stroke: var(--ink-muted); stroke-width: 1.2 }
+.hit { fill: transparent; stroke: none }
+.hit:hover { fill: color-mix(in srgb, var(--ink) 18%, transparent) }
+.cmplegend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 4px; font-size: 13.5px }
+.cmplegend span { display: inline-flex; align-items: center; gap: 8px }
+/* Jump to */
+.jumpbtn { background: transparent; color: var(--ink-muted); border: 1px solid var(--rule-strong); padding: 6px 10px; min-height: 36px; font: inherit; font-size: 13.5px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer }
+.jumpbtn:hover { color: var(--ink) }
+dialog.jumpdlg { width: min(560px, calc(100vw - 32px)); margin: 12vh auto auto; padding: 0; border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink) }
+dialog.jumpdlg::backdrop { background: rgb(0 0 0 / 0.6) }
+.jumpform { margin: 0; padding: 14px }
+.jumpform input { width: 100%; box-sizing: border-box; font-size: 16px }
+#jumpList { list-style: none; margin: 10px 0 6px; padding: 0 }
+#jumpList li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-top: 1px solid var(--hairline) }
+#jumpList li a { flex: 1; padding: 10px 8px; color: var(--ink); text-decoration: none }
+#jumpList li span { padding-right: 8px }
+#jumpList li[aria-selected="true"] { background: color-mix(in srgb, var(--brass) 16%, transparent); box-shadow: inset 3px 0 0 var(--brass) }
+@media (max-width: 640px) { .jumpbtn kbd, .jumpbtn { font-size: 13px } }
+/* Alert email preview */
+.mailprev { border: 1px solid var(--rule-strong); background: var(--ground); padding: 12px 14px; margin: 10px 0 6px }
+.mailprev p { margin: 0 }
+.mailsubj { font-weight: 600; margin: 2px 0 10px !important }
+.mailprev pre { margin: 0; white-space: pre-wrap; font: 14px/1.5 Barlow, system-ui, sans-serif; color: var(--ink) }
+.cmplegend svg { width: 26px; height: 8px; flex: none; display: block }
+.cmplegend span { white-space: nowrap }
+figure .cmplegend { width: 100% }
+dialog.jumpdlg form.jumpform { display: block; width: auto }
+dialog.jumpdlg .jumpform input, dialog.jumpdlg #jumpList { width: 100%; max-width: none; box-sizing: border-box }
+
+/* Phones: tables that are records, not grids, stack into one card a row, each value with its column's name */
+@media (max-width: 640px) {
+  table.stack-sm, table.stack-sm tbody, table.stack-sm tr, table.stack-sm td { display: block; width: auto }
+  table.stack-sm tr:first-child { display: none }
+  table.stack-sm tr { border-top: 1px solid var(--hairline); padding: 10px 12px }
+  table.stack-sm td { border: 0; padding: 3px 0; text-align: left }
+  table.stack-sm td[data-label]::before { content: attr(data-label); display: block; color: var(--ink-muted); font-size: 12px; margin-bottom: 2px }
+  table.stack-sm td input, table.stack-sm td select, #settingsForm .sparestable td input, #settingsForm .sparestable td select { width: 100%; min-width: 0; box-sizing: border-box }
+  .stopstable .causecell { min-width: 0 }
+  /* The trend charts keep a readable size and scroll sideways instead of shrinking their labels to nothing */
+  .rtab .charts figure { overflow-x: auto }
+  .rtab .charts figure > svg:not(.cmpsvg) { min-width: 560px }
+  .top a[href="../"], #signInLink, #accountLink { display: inline-flex; align-items: center; min-height: 44px }
+}
