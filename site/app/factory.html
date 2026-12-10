@@ -8667,7 +8667,7 @@ void main() {
 // strong yellows become brass, everything else keeps its hue at 60% strength, pulled toward steel.
 // Only looks change; the simulation numbers are untouched.
 if (FactorySkill.Kit && typeof document !== 'undefined') (() => {
-  const K = FactorySkill.Kit, BRASS = [249, 168, 0], STEEL = [139, 152, 165], KEEP = 0.6
+  const K = FactorySkill.Kit, BRASS = [249, 168, 0], STEEL = [139, 152, 165], KEEP = 0.45
   const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
   function hsl(r, g, b) {
@@ -8686,7 +8686,9 @@ if (FactorySkill.Kit && typeof document !== 'undefined') (() => {
     // colour but quieter than the brass; creams stay off pure white so they don't clip
     const L = Math.min(l, 0.86) * 255, scale = Math.min(1, 0.86 / Math.max(l, 0.01))
     const grey = mix([L, L, L], STEEL.map(v => v * (L / 150)), 0.08)
-    return mix(grey, [r * scale, g * scale, b * scale], KEEP)
+    // then dim it to the app's dark ground: light parts (machines, walls) keep more of their lightness than the rest
+    const dim = l > 0.8 ? 0.6 : 0.44
+    return mix(grey, [r * scale, g * scale, b * scale], KEEP).map(v => v * dim)
   }
   const brand = c => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c)); if (!m) return c; const n = parseInt(m[1], 16); return hex(...brandRGB(n >> 16, (n >> 8) & 255, n & 255)) }
   K.brand = brand
@@ -8703,12 +8705,16 @@ if (FactorySkill.Kit && typeof document !== 'undefined') (() => {
   function recolour(f) {
     const w = f.world, scene = w && w.scene
     if (!scene) return
-    const bg = '#0e0f10'
+    const bg = '#000000'
     if (!done.has(scene)) {
       done.add(scene)
       scene.background && scene.background.set(bg); scene.fog && scene.fog.color.set(bg)
       const look = w.look
-      if (look && look.grade) { const u = look.grade.uniforms; u.warm && u.warm.value.set(1, 1, 1.01); u.sat && (u.sat.value = 1.12) }
+      if (look && look.grade) { const u = look.grade.uniforms; u.warm && u.warm.value.set(1, 1, 1.02); u.sat && (u.sat.value = 1.0); u.vig && (u.vig.value = 0.55) }
+      // night shift light: a cooler, lower sun and less sky, so the hall sits in the dark like the app around it
+      if (look && look.sun) { look.sun.color.set('#eef2f8'); look.sun.intensity = 3.4 }
+      if (look && look.hemi) { look.hemi.intensity = 0.38; look.hemi.groundColor.set('#141414') }
+      if (look && look.scene) look.scene.environmentIntensity = 0.3
     }
     scene.traverse(o => {
       if (!o.isMesh) return
@@ -8726,7 +8732,7 @@ if (FactorySkill.Kit && typeof document !== 'undefined') (() => {
         if (done.has(m) || m.userData.branded) continue
         done.add(m)
         const big = geo && geo.parameters && geo.parameters.width >= 1000
-        if (big) { m.color.set('#17181a'); continue }               // the table under the diorama
+        if (big) { m.color.set('#060606'); continue }               // the table under the diorama
         if (m.map && !m.color) continue
         if (m.map && m.map.isCanvasTexture) continue                   // labels and plates
         if (m.map) continue
