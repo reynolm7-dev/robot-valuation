@@ -42,32 +42,117 @@ function project([x, y, z]) {
   return [canvas.width / 2 + X * s * f, canvas.height * 0.72 - up * s * f, depth];
 }
 
+// Colours for the solid arm: a light grey casting, darker joint caps, an ink outline. The arm goes --flagged from the stop on.
+const ARM = { body: '#c3c8cd', hi: '#eef0f2', lo: '#8e959c', cap: '#4f575f', capHi: '#7d868f', line: '#16181a' };
+// Link radius in metres for each segment (base to shoulder, upper arm, forearm, wrists): a UR5e-sized arm.
+const RAD = [0.075, 0.055, 0.045, 0.04, 0.038, 0.034];
+
+function seg(ctx, a, b, w, col, stopped, flag) {
+  // A link as a shaded tube: outline, body, a lit stripe toward the top left, a shadow stripe below.
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+  const side = nx + ny > 0 ? -1 : 1;                    // which normal points up and left, toward the light
+  const line = (o, width, colour) => { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath();
+    ctx.moveTo(a[0] + nx * o, a[1] + ny * o); ctx.lineTo(b[0] + nx * o, b[1] + ny * o); ctx.stroke(); };
+  ctx.lineCap = 'round';
+  line(0, w + 3, stopped ? flag : ARM.line);
+  line(0, w, col.body);
+  line(-side * w * 0.22, w * 0.42, col.lo);
+  line(side * w * 0.2, w * 0.22, col.hi);
+}
+function cap(ctx, p, r, stopped, flag) {
+  ctx.fillStyle = ARM.cap; ctx.strokeStyle = stopped ? flag : ARM.line; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = ARM.capHi; ctx.beginPath(); ctx.arc(p[0] - r * 0.25, p[1] - r * 0.25, r * 0.45, 0, Math.PI * 2); ctx.fill();
+}
+const shade = document.createElement('canvas');
+function scaleAt(p) { return canvas.width / 2.6 * zoom * 4 / (4 + p[2]); }   // pixels per metre at that depth
+
 function draw() {
-  const W = canvas.width, H = canvas.height, ink = css('--ink'), muted = css('--ink-muted'), flag = css('--flagged');
+  const W = canvas.width, H = canvas.height, flag = css('--flagged'), brass = css('--brass');
   ctx.clearRect(0, 0, W, H);
+  // Floor plate: 1 m square with 10 cm lines, the edge drawn heavier.
+  const corner = [[-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, 0.5, 0], [-0.5, 0.5, 0]].map(project);
+  ctx.fillStyle = css('--rule-strong'); ctx.globalAlpha = 0.3; ctx.beginPath(); corner.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
   ctx.strokeStyle = css('--hairline'); ctx.lineWidth = 1;
-  for (let i = -5; i <= 5; i++) {                       // floor grid, 10 cm squares, 1 m across
+  for (let i = -4; i <= 4; i++) {
     const a = project([i / 10, -0.5, 0]), b = project([i / 10, 0.5, 0]), c = project([-0.5, i / 10, 0]), d = project([0.5, i / 10, 0]);
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.moveTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.stroke();
   }
+  ctx.strokeStyle = css('--rule-strong'); ctx.lineWidth = 1.5; ctx.beginPath(); corner.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.stroke();
   const s = samples[frame];
   if (!s?.actual_q) return;
   const { pts } = jointPositions(s.actual_q, model);
-  const P = pts.map(project);
   const stopped = s.timestamp >= stopAt;
-  ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
-  ctx.strokeStyle = stopped ? flag : ink; ctx.lineWidth = Math.max(6, W / 70);
-  ctx.beginPath(); P.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
-  ctx.fillStyle = css('--surface'); ctx.strokeStyle = stopped ? flag : ink; ctx.lineWidth = 2;
-  P.slice(1).forEach(([x, y]) => { ctx.beginPath(); ctx.rect(x - 6, y - 6, 12, 12); ctx.fill(); ctx.stroke(); });
-  ctx.fillStyle = muted; ctx.font = `12px ${css('--font-mono')}`;
+  const col = stopped ? { body: ARM.body, hi: ARM.hi, lo: ARM.lo } : ARM;
+  // Shadow: the arm flattened onto the floor, straight down.
+  // Drawn solid on a scratch canvas, then laid down once at low opacity, so overlapping links don't stack darker.
+  if (shade.width !== W || shade.height !== H) { shade.width = W; shade.height = H; }
+  const sc = shade.getContext('2d'); sc.clearRect(0, 0, W, H); sc.strokeStyle = '#000'; sc.lineCap = 'round';
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = project([pts[i][0], pts[i][1], 0]), b = project([pts[i + 1][0], pts[i + 1][1], 0]);
+    sc.lineWidth = RAD[i] * 2 * scaleAt(a); sc.beginPath(); sc.moveTo(a[0], a[1]); sc.lineTo(b[0], b[1]); sc.stroke();
+  }
+  ctx.globalAlpha = 0.45; ctx.drawImage(shade, 0, 0); ctx.globalAlpha = 1;
+  // Pedestal: a short drum under the base joint.
+  const b0 = project([0, 0, 0]), r0 = 0.095 * scaleAt(b0), squash = Math.max(0.2, Math.sin(pitch));
+  ctx.fillStyle = ARM.lo; ctx.strokeStyle = ARM.line; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(b0[0], b0[1], r0, r0 * squash, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = ARM.cap; ctx.beginPath(); ctx.ellipse(b0[0], b0[1] - r0 * 0.15, r0 * 0.7, r0 * 0.7 * squash, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // Trail: where the tool tip has been over the last few seconds.
+  const from = Math.max(0, frame - 25);
+  ctx.strokeStyle = brass; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
+  for (let k = from; k <= frame; k++) { const tip = project(jointPositions(samples[k].actual_q, model).pts[6]); k === from ? ctx.moveTo(tip[0], tip[1]) : ctx.lineTo(tip[0], tip[1]); }
+  ctx.globalAlpha = 0.85; ctx.stroke(); ctx.globalAlpha = 1;
+  // Links far to near, each with the cap at its far end, so nearer parts cover farther ones.
+  const P = pts.map(project);
+  const order = [...Array(6).keys()].sort((i, j) => (P[j][2] + P[j + 1][2]) - (P[i][2] + P[i + 1][2]));
+  for (const i of order) {
+    const w = RAD[i] * 2 * scaleAt(P[i]);
+    seg(ctx, P[i], P[i + 1], w, col, stopped, flag);
+    cap(ctx, P[i + 1], Math.max(4, RAD[Math.min(5, i + 1)] * 1.15 * scaleAt(P[i + 1])), stopped, flag);
+  }
   const t = s.timestamp - stopAt;
-  ctx.fillText(`${t >= 0 ? '+' : ''}${t.toFixed(1)} s ${t >= 0 ? 'after' : 'before'} the stop`, 12, 20);
-  $('readings').innerHTML = JOINTS.map((n, j) => `<tr><td>${n}</td><td class="num">${(s.actual_current?.[j] ?? 0).toFixed(2)} A</td><td class="num">${(s.actual_qd?.[j] ?? 0).toFixed(2)} rad/s</td><td class="num">${(s.joint_temperatures?.[j] ?? 0).toFixed(1)} °C</td></tr>`).join('');
+  ctx.fillStyle = stopped ? flag : css('--ink-muted'); ctx.font = `${13 * devicePixelRatio}px Barlow, system-ui, sans-serif`;
+  ctx.fillText(`${Math.abs(t).toFixed(1)} s ${t >= 0 ? 'after' : 'before'} the stop`, 12 * devicePixelRatio, 22 * devicePixelRatio);
+  $('readings').innerHTML = JOINTS.map((n, j) => `<tr${j === peakJ ? ' class="hl"' : ''}><td>${n}</td><td class="num">${(s.actual_current?.[j] ?? 0).toFixed(2)} A</td><td class="num">${(s.actual_qd?.[j] ?? 0).toFixed(2)} rad/s</td><td class="num">${(s.joint_temperatures?.[j] ?? 0).toFixed(1)} °C</td></tr>`).join('');
   $('scrub').value = frame;
+  drawChart();
 }
 
-function size() { const w = canvas.clientWidth; canvas.width = w * devicePixelRatio; canvas.height = w * 0.62 * devicePixelRatio; draw(); }
+// The current of the joint whose current moved most in this recording, over time, with the stop and this moment marked.
+const chart = document.getElementById('chart'), cx = chart.getContext('2d');
+let peakJ = 0;
+function pickPeak() {
+  let best = -1;
+  for (let j = 0; j < 6; j++) {
+    const v = samples.map(s => s.actual_current?.[j] ?? 0), span = Math.max(...v) - Math.min(...v);
+    if (span > best) { best = span; peakJ = j; }
+  }
+}
+function chartX(i) { return 40 * devicePixelRatio + (chart.width - 52 * devicePixelRatio) * (i / Math.max(1, samples.length - 1)); }
+function drawChart() {
+  const W = chart.width, H = chart.height, dpr = devicePixelRatio, top = 10 * dpr, bot = H - 22 * dpr;
+  const v = samples.map(s => s.actual_current?.[peakJ] ?? 0), lo = Math.min(...v), hi = Math.max(...v), rng = hi - lo || 1;
+  const y = c => bot - (c - lo) / rng * (bot - top);
+  cx.clearRect(0, 0, W, H);
+  cx.font = `${11 * dpr}px Barlow, system-ui, sans-serif`; cx.fillStyle = css('--ink-muted'); cx.strokeStyle = css('--hairline'); cx.lineWidth = 1;
+  for (const c of [lo, (lo + hi) / 2, hi]) { cx.beginPath(); cx.moveTo(40 * dpr, y(c)); cx.lineTo(W - 12 * dpr, y(c)); cx.stroke(); cx.fillText(`${c.toFixed(1)} A`, 2 * dpr, y(c) + 4 * dpr); }
+  const si = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt));
+  cx.strokeStyle = css('--flagged'); cx.setLineDash([4 * dpr, 3 * dpr]); cx.beginPath(); cx.moveTo(chartX(si), top); cx.lineTo(chartX(si), bot); cx.stroke(); cx.setLineDash([]);
+  cx.fillStyle = css('--flagged'); cx.fillText('Stop', chartX(si) + 4 * dpr, H - 6 * dpr);
+  cx.strokeStyle = css('--ink'); cx.lineWidth = 2 * dpr / 1.5; cx.lineJoin = 'round'; cx.beginPath();
+  v.forEach((c, i) => i ? cx.lineTo(chartX(i), y(c)) : cx.moveTo(chartX(i), y(c))); cx.stroke();
+  cx.strokeStyle = css('--brass'); cx.lineWidth = 2 * dpr; cx.beginPath(); cx.moveTo(chartX(frame), top); cx.lineTo(chartX(frame), bot); cx.stroke();
+  cx.fillStyle = css('--brass'); cx.beginPath(); cx.arc(chartX(frame), y(v[frame]), 4 * dpr, 0, Math.PI * 2); cx.fill();
+}
+chart.addEventListener('pointerdown', e => { const scrubTo = ev => { const r = chart.getBoundingClientRect();
+  const f = ((ev.clientX - r.left) * devicePixelRatio - 40 * devicePixelRatio) / (chart.width - 52 * devicePixelRatio);
+  frame = Math.round(Math.max(0, Math.min(1, f)) * (samples.length - 1)); draw(); };
+  scrubTo(e); chart.setPointerCapture(e.pointerId); chart.onpointermove = scrubTo; chart.onpointerup = () => { chart.onpointermove = null; }; });
+
+let zoomSet = false;
+function size() { const w = canvas.clientWidth; if (!zoomSet) { zoomSet = true; if (w < 560) zoom = 1.9; } canvas.width = w * devicePixelRatio; canvas.height = Math.min(w * 0.62, 560) * devicePixelRatio;
+  chart.width = chart.clientWidth * devicePixelRatio; chart.height = 160 * devicePixelRatio; draw(); }
 function tick() { if (!playing) return; frame = (frame + 1) % samples.length; draw(); setTimeout(() => requestAnimationFrame(tick), 200 / +$('speed').value); }
 
 let drag = null;
@@ -101,7 +186,10 @@ async function load() {
   $('when').textContent = `${when(e.at * 1000)}. ${p.get('event') ? 'Simulated data from the demo factory. ' : p.get('demo') ? 'A recording from Universal Robots\' simulator. ' : ''}Drag to turn the view; the arm turns red from the moment it stopped.`;
   $('scrub').max = samples.length - 1;
   frame = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt - 5));
-  $('controls').hidden = false;
+  $('controls').hidden = false; $('chartWin').hidden = false; $('readWin').hidden = false;
+  pickPeak();
+  $('chartTitle').textContent = `${JOINTS[peakJ]} motor current`;
+  $('chartNote').textContent = `The ${JOINTS[peakJ].toLowerCase()} is the joint whose current moved most in this recording. Click or drag along the chart to move the arm to that moment.`;
   size();
 }
 load().catch(err => { $('when').textContent = err.message; $('when').classList.add('bad'); });

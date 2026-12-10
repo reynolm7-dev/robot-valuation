@@ -392,3 +392,8 @@ th { background: var(--surface-sunken) }
 .rtabs a[aria-current="page"] { background: var(--surface); color: var(--brass); border-color: var(--rule-strong); border-bottom: 3px solid var(--brass) }
 .rtab > .win:first-child { margin-top: 16px }
 .setgrid .win { scroll-margin-top: 16px }
+/* Stop replay: the arm view and the current chart fill their windows; the chart is a scrubber too */
+.replayview, .replaychart { display: block; width: 100%; background: var(--ground); border: 1px solid var(--hairline) }
+.replayview { cursor: grab; touch-action: none }
+.replaychart { height: 160px; cursor: ew-resize; touch-action: none }
+tr.hl td { background: var(--brass-wash) }

@@ -232,7 +232,7 @@ function frameLine() {
   const go = () => {
     const f = $('f3d') && $('f3d').contentWindow && $('f3d').contentWindow.factory;
     if (!f || !f.stationCenter) { if (++tries < 40) setTimeout(go, 250); return; }
-    try { const t = f.stationCenter('mill'); t.z += 1; t.y = 1; f.camTo({ az: -0.2, el: 0.62, dist: 40, target: t }, 0.01); } catch (e) {}
+    try { if ($('f3d').contentWindow.halberdFrameLine) $('f3d').contentWindow.halberdFrameLine(); } catch (e) {}
   };
   go();
 }
