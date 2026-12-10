@@ -148,8 +148,8 @@ function chartLabels() {
   const v = samples.map(s => s[M.key]?.[chartJ] ?? 0), flat = Math.max(...v) - Math.min(...v) < 1e-9;
   $('chartNote').textContent = `${flat ? `The ${JOINTS[chartJ].toLowerCase()} ${M.name} stayed at ${v[0].toFixed(M.dp)} ${M.unit} through this recording. ` : chartJ === peakJ && measure === 'current' ? `The ${JOINTS[chartJ].toLowerCase()} is the joint whose current moved most in this recording. ` : ''}Click or drag along the chart to move the arm to that moment.`;
 }
-$('chartJoint').onchange = e => { chartJ = +e.target.value; chartLabels(); draw(); };
-$('chartMeasure').onchange = e => { measure = e.target.value; chartLabels(); draw(); };
+$('chartJoint').onchange = e => { chartJ = +e.target.value; chartLabels(); draw(); syncURL(); };
+$('chartMeasure').onchange = e => { measure = e.target.value; chartLabels(); draw(); syncURL(); };
 function drawChart() {
   const W = chart.width, H = chart.height, dpr = devicePixelRatio, top = 10 * dpr, bot = H - 22 * dpr;
   const M = MEASURES[measure], v = samples.map(s => s[M.key]?.[chartJ] ?? 0), vlo = Math.min(...v), vhi = Math.max(...v);
@@ -170,7 +170,7 @@ function drawChart() {
 chart.addEventListener('pointerdown', e => { const scrubTo = ev => { const r = chart.getBoundingClientRect();
   const f = ((ev.clientX - r.left) * devicePixelRatio - 40 * devicePixelRatio) / (chart.width - 52 * devicePixelRatio);
   frame = Math.max(0, Math.min(1, f)) * (samples.length - 1); draw(); };
-  scrubTo(e); chart.setPointerCapture(e.pointerId); chart.onpointermove = scrubTo; chart.onpointerup = () => { chart.onpointermove = null; }; });
+  scrubTo(e); chart.setPointerCapture(e.pointerId); chart.onpointermove = scrubTo; chart.onpointerup = () => { chart.onpointermove = null; syncURL(); }; });
 
 let zoomSet = false;
 function size() { const w = canvas.clientWidth; if (!zoomSet) { zoomSet = true; if (w < 560) zoom = 1.9; } canvas.width = w * devicePixelRatio; canvas.height = Math.min(w * 0.62, 560) * devicePixelRatio;
@@ -190,10 +190,22 @@ function tick(now) {
 function setPlaying(on) {
   if (on && frame >= samples.length - 1) frame = 0;
   playing = on; $('play').textContent = on ? 'Pause' : 'Play'; lastT = 0;
-  if (on) requestAnimationFrame(tick);
+  if (on) requestAnimationFrame(tick); else syncURL();
 }
-const step = n => { setPlaying(false); frame = Math.max(0, Math.min(samples.length - 1, Math.round(frame) + n)); draw(); };
-const toStop = () => { setPlaying(false); frame = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt)); draw(); };
+// The address keeps the moment (seconds from the stop), joint and measure, so a link opens on exactly what you see.
+function syncURL() {
+  if (!samples.length) return;
+  const u = new URL(location.href);
+  u.searchParams.set('t', (tAt(frame) - stopAt).toFixed(1)); u.searchParams.set('j', chartJ); u.searchParams.set('m', measure);
+  history.replaceState(null, '', u);
+}
+const step = n => { setPlaying(false); frame = Math.max(0, Math.min(samples.length - 1, Math.round(frame) + n)); draw(); syncURL(); };
+const toStop = () => { setPlaying(false); frame = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt)); draw(); syncURL(); };
+$('copyLink').onclick = async () => {
+  setPlaying(false); syncURL();
+  try { await navigator.clipboard.writeText(location.href); $('copied').textContent = 'Link copied. It opens on this moment.'; }
+  catch { $('copied').textContent = 'Copy the address from the address bar: it opens on this moment.'; }
+};
 addEventListener('keydown', e => {
   if (!samples.length || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, select, textarea, button')) return;
   if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
@@ -207,6 +219,7 @@ canvas.addEventListener('pointermove', e => { if (!drag) return; yaw += (e.clien
 canvas.addEventListener('pointerup', () => { drag = null; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(0.5, Math.min(3, zoom * (e.deltaY < 0 ? 1.1 : 0.9))); draw(); }, { passive: false });
 $('scrub').oninput = e => { setPlaying(false); frame = +e.target.value; draw(); };
+$('scrub').onchange = syncURL;
 $('play').onclick = () => setPlaying(!playing);
 $('toStop').onclick = toStop;
 addEventListener('resize', size);
@@ -233,8 +246,19 @@ async function load() {
   $('scrub').max = samples.length - 1;
   frame = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt - 5));
   $('controls').hidden = false; $('chartWin').hidden = false; $('readWin').hidden = false;
-  pickPeak(); chartJ = peakJ; $('chartJoint').value = String(peakJ);
+  pickPeak(); chartJ = peakJ;
   for (const [k, M] of Object.entries(MEASURES)) if (!samples.some(s => Array.isArray(s[M.key]))) $('chartMeasure').querySelector(`[value=${k}]`).remove();
+  // A shared link: t is seconds from the stop, j the joint, m the measure.
+  const j = Number(p.get('j')), m = p.get('m'), t = Number(p.get('t'));
+  if (Number.isInteger(j) && j >= 0 && j < 6 && p.get('j') !== null) chartJ = j;
+  if (m && MEASURES[m] && $('chartMeasure').querySelector(`[value=${m}]`)) measure = m;
+  if (p.get('t') !== null && Number.isFinite(t)) {
+    const target = stopAt + t; let i = 0;
+    while (i < samples.length - 1 && samples[i + 1].timestamp <= target) i++;
+    const a = samples[i].timestamp, b = samples[Math.min(samples.length - 1, i + 1)].timestamp;
+    frame = i + (b > a ? Math.min(1, Math.max(0, (target - a) / (b - a))) : 0);
+  }
+  $('chartJoint').value = String(chartJ); $('chartMeasure').value = measure;
   chartLabels();
   size();
 }

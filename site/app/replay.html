@@ -25,9 +25,11 @@
         <div class="row" style="margin:12px 0">
           <button id="play">Play</button>
           <button id="toStop" class="secondary">Go to the stop</button>
+          <button id="copyLink" class="secondary">Copy link to this moment</button>
           <label>Speed <select id="speed"><option value="0.5">Half</option><option value="1" selected>Real time</option><option value="2">Double</option></select></label>
         </div>
         <label>Time <input id="scrub" type="range" min="0" max="0" value="0"></label>
+        <p class="muted" id="copied" role="status" aria-live="polite"></p>
         <p class="muted keys">Keys: <kbd>Space</kbd> play or pause, <kbd>&larr;</kbd> <kbd>&rarr;</kbd> step one reading (with Shift, ten), <kbd>S</kbd> go to the stop.</p>
       </div>
     </div>

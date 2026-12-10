@@ -399,3 +399,10 @@ th { background: var(--surface-sunken) }
 tr.hl td { background: var(--brass-wash) }
 .keys { margin: 10px 0 0; font-size: 14px }
 kbd { font: 500 12px/1 Barlow, system-ui, sans-serif; border: 1px solid var(--rule-strong); border-bottom-width: 2px; padding: 2px 6px; background: var(--surface-sunken); color: var(--ink) }
+/* Robot panel: stops per day, last 7 days */
+.spark { margin: 4px 0 12px; max-width: 260px }
+.spark figcaption { font-size: 12px; color: var(--ink-muted); margin-bottom: 6px }
+.spark svg { display: block; width: 100%; height: auto; overflow: visible }
+.spark rect.on { fill: var(--steel) } .spark rect.pk { fill: var(--brass) } .spark rect.zero { fill: var(--hairline) }
+.spark text { font: 600 11px Barlow, system-ui, sans-serif; fill: var(--ink); font-variant-numeric: tabular-nums }
+.spark text.d { font-weight: 400; fill: var(--ink-muted) }

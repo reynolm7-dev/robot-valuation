@@ -148,6 +148,26 @@ document.addEventListener('click', e => { const b = e.target.closest('.figbtn');
 const figure = (id, k, v, tip) => `<div class="fig"><button type="button" class="figbtn" aria-describedby="${id}" aria-expanded="false"><span class="k">${k}</span><span class="v">${v}</span></button><div class="tip" role="tooltip" id="${id}">${tip}</div></div>`;
 
 // The robot panel that opens beside the plan: status, this week's numbers, each finding with why, and the sections.
+// Stops per day over the 7 days up to this robot's latest data: small bars with the day under each, the busiest day's
+// count above each bar. Brass marks the single worst day when one stands out (2 or more stops, no tie). The bars are the
+// same stops as the stops list; a day with none shows a baseline tick.
+function stopsSpark(a) {
+  const last = a.latest, end = Date.parse(last?.periodTo || last?.periodFrom) || Math.max(0, ...a.stops.map(s => s.at * 1000));
+  if (!end) return '';
+  const day0 = new Date(end); day0.setHours(0, 0, 0, 0); day0.setDate(day0.getDate() - 6);
+  const days = [...Array(7)].map((_, i) => { const d = new Date(day0); d.setDate(d.getDate() + i); return { d, n: 0 }; });
+  for (const st of a.stops) { const i = Math.floor((st.at * 1000 - day0) / 864e5); if (i >= 0 && i < 7) days[i].n++; }
+  const max = Math.max(1, ...days.map(x => x.n)), W = 196, H = 44, bw = 18, gap = (W - 7 * bw) / 6, total = days.reduce((t, x) => t + x.n, 0);
+  const label = d => d.toLocaleDateString('en-IE', { weekday: 'short' }), peak = max >= 2 && days.filter(x => x.n === max).length === 1;
+  const bars = days.map((x, i) => { const h = x.n ? Math.max(3, x.n / max * (H - 14)) : 1.5, xx = i * (bw + gap);
+    return `<g><title>${label(x.d)} ${x.d.getDate()}: ${x.n} stop${x.n === 1 ? '' : 's'}</title>
+<rect x="${xx.toFixed(1)}" y="${(H - h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" class="${x.n ? (peak && x.n === max ? 'pk' : 'on') : 'zero'}"/>
+${x.n ? `<text x="${(xx + bw / 2).toFixed(1)}" y="${(H - h - 3).toFixed(1)}" text-anchor="middle">${x.n}</text>` : ''}
+<text x="${(xx + bw / 2).toFixed(1)}" y="${H + 12}" text-anchor="middle" class="d">${label(x.d).slice(0, 2)}</text></g>`; }).join('');
+  return `<figure class="spark"><figcaption>Stops per day, last 7 days: ${total}</figcaption>
+<svg viewBox="0 -2 ${W} ${H + 16}" role="img" aria-label="Stops per day over the last 7 days: ${days.map(x => `${label(x.d)} ${x.n}`).join(', ')}">${bars}</svg></figure>`;
+}
+
 function panelHtml(r, a) {
   const lvl = lvlOf(a), base = `#/robot/${encodeURIComponent(r.serial)}`, name = esc(nameOf(r));
   const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear'], ['energy', 'Energy and stops'], ['records', 'Records']];
@@ -164,6 +184,7 @@ function panelHtml(r, a) {
 <p class="ccbig"><b>${pc(a.production.total.producingShare)}</b> of shift hours producing this week</p>
 <dl class="ccstats"><div><dt>Cycles</dt><dd>${a.now.cycles.length.toLocaleString('en-IE')}</dd></div><div><dt>Stops</dt><dd>${a.stops.length}</dd></div>
 <div><dt>Wear</dt><dd>${!a.trend.ready ? 'Learning' : w ? `${esc(w.name)}, ${weeks(w.weeksLeft)}` : 'Steady'}</dd></div></dl>
+${stopsSpark(a)}
 ${quiet ? '<p class="small"><b>No data for 2 hours: check the monitor PC is on.</b></p>' : ''}
 ${flags.length ? flags.map(f => `<div class="vpfind"><h3 class="lvl ${f.level}">${mark(f.level)} ${esc(f.check)}</h3><p>${esc(f.detail)}</p>
 <div class="why"><span class="k">Why Halberd says so</span><p>${whyOf(f)}</p></div></div>`).join('')

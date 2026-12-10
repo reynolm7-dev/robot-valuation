@@ -53,6 +53,9 @@ function tiles(f) {
 
 // robot: identity from the Dashboard Server. recorded: one line on what was measured. charts: chart() outputs.
 // extra: HTML placed after the charts (the weekly report's stop list).
+// A string safe inside a CSS content:"..." value.
+const cssStr = v => String(v).replace(/[\\"]/g, '\\$&').replace(/[\n\r]+/g, ' ');
+
 export function renderReport({ robot, base, now, recorded, note = '', charts = [], nowLabel = 'After', title = 'Robot health report', extra = '' }) {
   const f = findings(base, now);
   const worst = f.some(x => x.level === 'act') ? 'act' : f.some(x => x.level === 'watch') ? 'watch' : 'ok';
@@ -61,7 +64,7 @@ export function renderReport({ robot, base, now, recorded, note = '', charts = [
   const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
   return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=Grenze:wght@600;700&display=swap">
 <style>
   :root { --ground:#e6e7e5; --surface:#fff; --ink:#000; --muted:#4f5256; --rule:#c4c6c3; --strong:#74777b; --flag:#8f2a0a; --watch:#8a5d00; --ok:#4a5866; --band:#d9dad7; --track:#e6e7e5 }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ground:#000; --surface:#121314; --ink:#f0f0ee; --muted:#9a9da1; --rule:#2a2c2f; --strong:#5e6165; --flag:#ff6b3d; --watch:#f9a800; --ok:#8b98a5; --band:#1d1f21; --track:#08090a } }
@@ -69,16 +72,16 @@ export function renderReport({ robot, base, now, recorded, note = '', charts = [
   * { box-sizing:border-box }
   body { margin:0; background:var(--ground); color:var(--ink); font:400 15px/1.45 Barlow, Arial, sans-serif }
   main { max-width:820px; margin:0 auto; padding:32px 16px 48px }
-  h1 { font:700 40px/1 "Barlow Condensed", Arial Narrow, sans-serif; text-transform:uppercase; margin:0 0 8px }
-  h2 { font:600 19px/1.2 "Barlow Condensed", Arial Narrow, sans-serif; text-transform:uppercase; letter-spacing:.02em; margin:32px 0 8px; border-bottom:2px solid var(--ink); padding-bottom:4px }
+  h1 { font:700 38px/1.05 Grenze, Georgia, serif; margin:0 0 8px }
+  h2 { font:600 23px/1.2 Grenze, Georgia, serif; margin:32px 0 10px; border-bottom:1px solid var(--strong); padding-bottom:4px }
   p { margin:0 0 8px; max-width:68ch }
   .muted { color:var(--muted) }
   .note { border:1.5px solid var(--strong); padding:10px 12px; margin:16px 0 }
   .verdict { font:600 22px/1.25 Barlow, sans-serif; margin:16px 0 }
   table { width:100%; border-collapse:collapse; background:var(--surface) }
   th, td { border:1px solid var(--rule); padding:7px 10px; text-align:left; vertical-align:top }
-  th { font:500 12px/1.3 "IBM Plex Mono", monospace; color:var(--muted) }
-  td.num { font-family:"IBM Plex Mono", monospace; font-size:13px; text-align:right; white-space:nowrap }
+  th { font:600 13px/1.3 Barlow, Arial, sans-serif; color:var(--muted) }
+  td.num { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap }
   .lvl { font-weight:600; white-space:nowrap }
   .lvl.act { color:var(--flag) }
   .lvl i { font-style:normal; display:inline-block; width:1.2em }
@@ -86,7 +89,7 @@ export function renderReport({ robot, base, now, recorded, note = '', charts = [
   figure { margin:16px 0; background:var(--surface); border:1px solid var(--rule); padding:10px 12px }
   figcaption { font-weight:600; margin-bottom:4px }
   svg { width:100%; height:auto; display:block }
-  .grid { stroke:var(--rule); stroke-width:1 } .tick, .lab { fill:var(--muted); font:11px "IBM Plex Mono", monospace }
+  .grid { stroke:var(--rule); stroke-width:1 } .tick, .lab { fill:var(--muted); font:12px Barlow, Arial, sans-serif; font-variant-numeric:tabular-nums }
   .band { fill:var(--band) } .line { fill:none; stroke:var(--ink); stroke-width:2 } .dot { fill:var(--ink); stroke:var(--surface); stroke-width:2 }
   .lvl.watch { color:var(--watch) }
   .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:1px; background:var(--rule); border:1px solid var(--rule); margin:12px 0 }
@@ -94,7 +97,7 @@ export function renderReport({ robot, base, now, recorded, note = '', charts = [
   .tile.watch { --tone:var(--watch) } .tile.act { --tone:var(--flag) }
   .tile .k { font-size:13px; color:var(--muted) }
   .tile .v { display:block; font:700 40px/1 "Barlow Condensed", Arial Narrow, sans-serif; margin:6px 0 4px }
-  .tile .lv { font:600 13px/1 "Barlow Condensed", sans-serif; letter-spacing:.06em; text-transform:uppercase; color:var(--tone) }
+  .tile .lv { font:600 14px/1 Barlow, sans-serif; color:var(--tone) }
   .tile p { font-size:14px; margin:6px 0 0; color:var(--muted) }
   .oks { list-style:none; padding:0; margin:8px 0 0; display:flex; flex-wrap:wrap; gap:6px 18px; font-size:14px }
   .oks li::before { content:"✓ "; color:var(--ok); font-weight:600 }
@@ -104,17 +107,31 @@ export function renderReport({ robot, base, now, recorded, note = '', charts = [
   .bars .bar i { position:absolute; inset:0 auto 0 0; background:var(--tone,var(--ok)) }
   .bars .bar b { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--strong) }
   .bars li.watch { --tone:var(--watch) } .bars li.act { --tone:var(--flag) }
-  .bars .val { font:500 13px/1.2 "IBM Plex Mono", monospace; text-align:right; white-space:nowrap }
+  .bars .val { font:500 14px/1.2 Barlow, sans-serif; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap }
   .bars .sub { display:block; font-size:12px; color:var(--muted) }
-  .heat { display:grid; gap:2px; margin:12px 0; font:500 12px/1 "IBM Plex Mono", monospace }
+  .heat { display:grid; gap:2px; margin:12px 0; font:500 13px/1 Barlow, sans-serif; font-variant-numeric:tabular-nums }
   .heat div { padding:8px 6px; background:var(--surface); text-align:center; white-space:nowrap }
   .heat .h { white-space:normal; line-height:1.2; background:transparent; color:var(--muted); text-align:left; font-family:Barlow, sans-serif; font-size:13px }
   .heat .c { background:color-mix(in srgb, var(--ok) calc(var(--p) * 100%), var(--surface)); color:var(--ink) }
   .heat .c.hi { color:var(--surface) }
   .heat .none { color:var(--muted) }
   .big { font:700 34px/1 "Barlow Condensed", Arial Narrow, sans-serif }
-  footer { margin-top:32px; border-top:1px solid var(--rule); padding-top:8px; font:12px/1.4 "IBM Plex Mono", monospace; color:var(--muted) }
-  @media print { body { background:#fff } main { padding:12mm } figure, table, .tiles, .bars, .heat { break-inside:avoid; -webkit-print-color-adjust:exact; print-color-adjust:exact } }
+  footer { margin-top:32px; border-top:1px solid var(--rule); padding-top:8px; font:13px/1.4 Barlow, sans-serif; color:var(--muted) }
+  /* Paper: always the light palette, even when the screen is dark; the robot and week run along the top of every page
+     and the page number along the bottom; a heading never ends a page and charts and tables don't split. */
+  @page { size:A4; margin:16mm 14mm 16mm;
+    @top-left { content:"${cssStr(`Halberd. ${title}`)}"; font:11px Barlow, Arial, sans-serif; color:#4f5256 }
+    @top-right { content:"${cssStr(robotName || 'Robot')}"; font:11px Barlow, Arial, sans-serif; color:#4f5256 }
+    @bottom-right { content:"Page " counter(page) " of " counter(pages); font:11px Barlow, Arial, sans-serif; color:#4f5256 } }
+  @media print {
+    :root, :root[data-theme="dark"], :root:not([data-theme="light"]) { --ground:#fff; --surface:#fff; --ink:#000; --muted:#4f5256; --rule:#c4c6c3; --strong:#74777b; --flag:#8f2a0a; --watch:#8a5d00; --ok:#4a5866; --band:#e9eae8; --track:#e6e7e5 }
+    body { background:#fff; font-size:13px } main { max-width:none; padding:0 }
+    h1 { font-size:30px } h2 { font-size:19px; margin-top:22px; break-after:avoid; page-break-after:avoid }
+    p, li { orphans:3; widows:3 }
+    h2 + p { break-after:avoid; page-break-after:avoid }
+    figure, table, tr, .tiles, .bars, .heat, .verdict, .note { break-inside:avoid; -webkit-print-color-adjust:exact; print-color-adjust:exact }
+    .tablewrap { overflow:visible }
+  }
 </style></head><body><main>
 <h1>${esc(title)}</h1>
 <p class="muted">${esc(robotName || 'Robot')}. ${esc(r.software || '')}. ${recorded}</p>
