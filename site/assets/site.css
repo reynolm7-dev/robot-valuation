@@ -1122,3 +1122,23 @@ body[data-page="home"] .menuBtn{font-family:var(--font-display);text-transform:n
 .swatches .rgb{color:var(--ink-muted)}
 .tokenCode{margin:var(--space-4) 0 0;padding:var(--space-6);overflow-x:auto;border:1px solid var(--hairline);background-color:var(--surface);background-image:var(--steel-grain);background-size:640px 320px;font:400 14px/22px var(--font-mono)}
 @media (max-width:700px){.swatches.tokens li{grid-template-columns:48px 1fr}.swatches.tokens li > :is(code,span:last-child){grid-column:2}}
+
+/* Brand kit page: the same Halberd type as the home page, Grenze headings in sentence case */
+body[data-page="press"]{--font-display:"Grenze",Georgia,"Times New Roman",serif}
+body[data-page="press"] :is(h1,h2,h3,.btn,.nav a,.themeBtn,.menuBtn,.tDisplay){text-transform:none;letter-spacing:0}
+body[data-page="press"] h1{font:700 clamp(46px,6vw,80px)/1.02 var(--font-display)}
+body[data-page="press"] .kitBody h2{font:600 clamp(30px,3.4vw,42px)/1.1 var(--font-display)}
+body[data-page="press"] .kitBody h3{font:600 24px/30px var(--font-display)}
+body[data-page="press"] .nav a{font:600 17px/1 var(--font-display)}
+.tGothic{font:700 40px/44px "Grenze Gotisch",Georgia,serif}
+.tDisplay{font-weight:600}
+
+/* Drawn hero: the UR-style arm drawing on black, to the right of the headline */
+.lhero.drawn::before{background:linear-gradient(90deg,#000 0%,rgba(0,0,0,.9) 34%,rgba(0,0,0,0) 58%)}
+@media (min-width:901px){body[data-page="home"] .lhero.drawn h1{max-width:6.4em}}
+.lhero.drawn img.art{position:absolute;z-index:0;right:max(0px,calc(50% - 720px));top:72px;bottom:132px;height:calc(100% - 204px);width:auto;max-width:56%;object-fit:contain;object-position:right center}
+.lhero.drawn .credit{color:rgba(240,240,238,.42)}
+@media (max-width:900px){
+  .lhero.drawn img.art{top:auto;bottom:auto;right:-12%;top:46%;height:auto;width:96%;max-width:none;opacity:.42}
+  .lhero.drawn::before{background:linear-gradient(0deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,.2) 40%,rgba(0,0,0,.6) 100%)}
+}

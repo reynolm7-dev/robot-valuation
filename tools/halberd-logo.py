@@ -1,6 +1,7 @@
 """Draws the Halberd logo as SVG files. Run: python3 tools/halberd-logo.py path/to/GrenzeGotisch-Bold.ttf
 
-Three marks, each in three inks (forge for dark grounds, ink for light grounds and print, bone for photographs):
+Three marks, each in four inks (brass, the site's accent, for dark grounds; forge, the first orange; ink for light grounds
+and print; bone for photographs):
   halberd-crest-*.svg     a heater shield with a halberd cut through it, inside a thin inner border (64 x 72)
   halberd-wordmark-*.svg  "Halberd" drawn from Grenze Gotisch Bold outlines, so it never depends on a font loading
   halberd-lockup-*.svg    the crest beside the wordmark, for headers and documents
@@ -16,7 +17,7 @@ from fontTools.pens.transformPen import TransformPen
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KIT, SITE = ROOT / "brand-kit" / "brand", ROOT / "site" / "brand"
-INKS = {"forge": "#e8823a", "ink": "#16171b", "bone": "#f4f0e8"}
+INKS = {"brass": "#f9a800", "forge": "#e8823a", "ink": "#16171b", "bone": "#f4f0e8"}
 
 # ---- The crest: a shield, a halberd cut out of it, a thin inner border cut out too ----------------------------
 SHIELD = "M4 4H60V31C60 50 47 62 32 70C17 62 4 50 4 31Z"
@@ -74,8 +75,8 @@ def main(font_path):
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W:.0f} {H:.0f}" width="{W / 10:.0f}" height="{H / 10:.0f}" role="img" aria-label="Halberd"><title>Halberd</title>'
             f'<g transform="scale({s:.4f})">{crest_body(ink, "l")}</g>'
             f'<path transform="translate({cw + gap - bx:.1f} {-by:.1f})" d="{d}" fill="{ink}"/></svg>\n')
-    (SITE / "halberd-crest-forge.svg").write_text((KIT / "halberd-crest-forge.svg").read_text())
-    print("Wrote", len(INKS) * 3, "files to", KIT.relative_to(ROOT), "and the forge crest to", SITE.relative_to(ROOT))
+    for name in ("forge", "brass"): (SITE / f"halberd-crest-{name}.svg").write_text((KIT / f"halberd-crest-{name}.svg").read_text())
+    print("Wrote", len(INKS) * 3, "files to", KIT.relative_to(ROOT), "and the forge and brass crests to", SITE.relative_to(ROOT))
 
 if __name__ == "__main__":
     main(sys.argv[1] if len(sys.argv) > 1 else "GrenzeGotisch-Bold.ttf")
