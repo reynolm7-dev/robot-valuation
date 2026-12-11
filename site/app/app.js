@@ -27,7 +27,7 @@ import { byMachine, analyseMachine, machinePeriod } from './engine/machines.js';
 import { todayOutput, wins, jobProgress, partsBetween, signoffCheck, trialScore, explore, MEASURES, jobsFromCsv } from './engine/business.js';
 import { eventLog, timelineFor, dayKey } from './engine/timeline.js';
 import { timelineHtml } from './timeline-ui.js';
-import { HEADLINE, tally, headline, change, signedOff } from './engine/scorecard.js';
+import { HEADLINE, METRICS, STATES, tally, headline, change, signedOff, robotState } from './engine/scorecard.js';
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
 
@@ -1806,15 +1806,18 @@ const scoreView = { days: 7 };
 function scoreFor(robots, days, back = 0, { factory = false } = {}) {
   const end = dataEnd() - back * days * 86400, from = end - days * 86400;
   const x = tally(robots, { from, to: end, cfg: state.site, partsPerCycle: ppc() });
-  if (!factory) return headline(x, { eurPerPart: eurPart() });
+  const kwh = +state.data.settings.priceEurPerKwh || null;
+  if (!factory) return headline(x, { eurPerPart: eurPart(), eurPerKwh: kwh });
   // Data must cover the whole period, or a comparison with it says more than the data does.
   if (back && from < Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity])) - 3600) return null;
-  const out = outputRobot(), h = headline(x, { eurPerPart: eurPart(), quality: signedOff(state.data.settings.signoffs, from, end), outputParts: partsBetween(out.hours, from, end, ppc()) });
+  const out = outputRobot(), h = headline(x, { eurPerKwh: kwh, eurPerPart: eurPart(), quality: signedOff(state.data.settings.signoffs, from, end), outputParts: partsBetween(out.hours, from, end, ppc()) });
   // Downtime for the factory is counted where output is: at the last robot on the line.
   const line = headline(tally([out], { from, to: end, cfg: state.site, partsPerCycle: ppc() }), { eurPerPart: eurPart() });
   return { ...h, lostHours: line.lostHours, lostParts: line.lostParts, downtimeCost: line.downtimeCost };
 }
 const pct = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
+const mtbfText = h => h.mtbf != null ? `${h.mtbf.toFixed(h.mtbf < 10 ? 1 : 0)} h` : h.mtbfAtLeast ? `no stop in ${Math.round(h.mtbfAtLeast)} h` : 'n/a';
+const mttrText = h => h.mttr != null ? `${(h.mttr / 60).toFixed(1)} min` : 'n/a';
 const scoreVal = (k, h) => k === 'output' ? num(h.output) : k === 'downtimeCost' ? (h.downtimeCost != null ? eur(h.downtimeCost) : h.lostHours != null ? `${num(Math.round(h.lostHours))} h` : 'n/a') : pct(h[k]);
 function scoreDelta(now, before, k) {
   const c = change(now, before, k); if (!c) return '';
@@ -1830,25 +1833,35 @@ function scoreTiles(days, { link = true } = {}) {
 }
 function scorecardPage(focus) {
   if (!state.robots.length) return page('<h1>Scorecard</h1><p>The scorecard starts once a robot has sent its first hour.</p>', 'reports');
-  const days = scoreView.days, now = scoreFor(state.robots, days, 0, { factory: true });
+  const days = scoreView.days, now = scoreFor(state.robots, days, 0, { factory: true }), nowT = state.data.demo ? dataEnd() : Date.now() / 1000;
+  const sts = state.robots.map(r => robotState(r, nowT)), cnt = k => sts.filter(x => x.state === k).length;
   const rows = state.robots.map(r => ({ r, h: scoreFor([r], days) }));
   const bar = (label, v, note) => `<div class="oeebar"><span>${esc(label)}</span><span class="track"><span style="width:${v == null ? 0 : Math.round(v * 100)}%"></span></span><b>${esc(pct(v))}</b><span class="small muted">${esc(note)}</span></div>`;
   const q = signedOff(state.data.settings.signoffs, dataEnd() - days * 86400, dataEnd());
   page(`${pageHead({ back: ['#/reports', 'Reports'], title: 'Scorecard', sub: `The five numbers that say how the factory is doing, for the last ${days} days against the ${days} before. Each says how it is worked out. Pick one to see it robot by robot.`,
     actions: `<div class="viewtabs" role="group" aria-label="Period">${[7, 30].map(d => `<button type="button" class="vtab" data-days="${d}" aria-pressed="${d === days}">${d} days</button>`).join('')}</div>` })}
+<p class="scnow"><b>Now:</b> ${Object.keys(STATES).filter(k => cnt(k)).map(k => `${cnt(k)} ${esc(STATES[k].toLowerCase())}`).join(', ')}, of ${state.robots.length} robot${state.robots.length === 1 ? '' : 's'}.${sts.some(x => x.data === 'stale') ? ' Some data is more than 2 hours old.' : ''}</p>
 ${scoreTiles(days)}
 <h2 id="sc-oee">OEE, part by part</h2>
 <div class="oee3">${bar('Availability', now.availability, 'running hours over planned hours')}${bar('Performance', now.performance, state.site.target ? `against your ${state.site.target} s target cycle` : "against each robot's quickest quarter of cycles")}${bar('Quality', now.quality, q ? `${num(q.good)} good of ${num(q.good + q.scrap)} signed off over ${q.shifts} shift${q.shifts === 1 ? '' : 's'}` : 'no shift sign-offs in this period')}</div>
 <p class="small">OEE ${esc(pct(now.oee))}${now.oeeWithQuality ? '' : ', without quality. <a href="#/shifts">Sign off shifts</a> to add it'}. The three multiply: a robot that is up 90% of the time, at 85% of its ideal speed, with 98% good parts, has an OEE of 75%.</p>
 <h2 id="sc-robots">Robot by robot</h2>
-<div class="tablewrap"><table class="sctable"><thead><tr><th scope="col">Robot</th>${Object.entries(HEADLINE).map(([k, m]) => `<th scope="col"${k === focus ? ' class="focus"' : ''}>${esc(m.label)}</th>`).join('')}</tr></thead><tbody>
-${rows.map(({ r, h }) => `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a></th>${Object.keys(HEADLINE).map(k => `<td${k === focus ? ' class="focus"' : ''}>${esc(scoreVal(k, h))}</td>`).join('')}</tr>`).join('')}
+<div class="tablewrap"><table class="sctable"><thead><tr><th scope="col">Robot</th><th scope="col">Status</th>${Object.entries(HEADLINE).map(([k, m]) => `<th scope="col"${k === focus ? ' class="focus"' : ''}>${esc(m.label)}</th>`).join('')}<th scope="col">MTBF</th><th scope="col">MTTR</th><th scope="col">Energy a part</th></tr></thead><tbody>
+${rows.map(({ r, h }) => { const st = robotState(r, nowT); return `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a></th><td><span class="st st-${st.state}">${esc(st.label)}</span>${st.data === 'stale' ? `<br><span class="small muted">at ${esc(when(st.at * 1000))}</span>` : ''}</td>${Object.keys(HEADLINE).map(k => `<td${k === focus ? ' class="focus"' : ''}>${esc(scoreVal(k, h))}</td>`).join('')}<td>${esc(mtbfText(h))}</td><td>${esc(mttrText(h))}</td><td>${esc(h.energyCostPerPart != null ? `€${h.energyCostPerPart.toFixed(3)}` : h.kwhPerPart != null ? `${(h.kwhPerPart * 1000).toFixed(0)} Wh` : 'n/a')}</td></tr>`; }).join('')}
 </tbody></table></div>
 <p class="small muted">Each robot's output is its own cycles. The factory's output above is counted at the last robot on the line, so it is not the sum of the rows.${eurPart() ? '' : ' <a href="#/settings/setOutput">Say what a part is worth</a> to see downtime in euro.'}</p>
+<h2 id="sc-rel">Reliability and energy</h2>
+<dl class="hkv screl"><dt>Safety stops</dt><dd>${num(now.safetyStops)}</dd><dt>Time between stops (MTBF)</dt><dd>${esc(mtbfText(now))}</dd><dt>Time to restart (MTTR)</dt><dd>${esc(mttrText(now))}${now.restartsSeen ? ` <span class="small muted">over ${now.restartsSeen} restart${now.restartsSeen === 1 ? '' : 's'} recorded</span>` : ''}</dd>
+<dt>Energy</dt><dd>${now.energyKwh != null ? `${num(Math.round(now.energyKwh))} kWh${now.energyCost != null ? `, ${eur(now.energyCost)}` : ''}` : 'n/a'}</dd><dt>Energy cost a part</dt><dd>${now.energyCostPerPart != null ? `€${now.energyCostPerPart.toFixed(3)}` : '<a href="#/settings/setOutput">Add the price of a kWh</a>'}</dd></dl>
+<p class="small muted">Across all robots. A safety stop is a protective, safeguard or emergency stop: more of them is not more safety, it usually means jams or reaches into the cell.</p>
 <h2 id="sc-lost">Where the planned time went</h2>
 <p>At the last robot on the line, ${num(Math.round(now.lostHours))} planned hours were not spent running${now.lostParts != null ? `: about ${num(Math.round(now.lostParts))} parts not made` : ''}${now.downtimeCost != null ? `, worth ${eur(now.downtimeCost)}` : ''}. <a href="#/why">Give the reasons</a> and the Line page shows where it went.</p>
 <h2 id="sc-defs">How each number is worked out</h2>
-<dl class="defs">${Object.values(HEADLINE).map(m => `<dt>${esc(m.label)}</dt><dd>${esc(m.how)}</dd>`).join('')}${Object.values(MEASURES).map(m => `<dt>${esc(m.label)}</dt><dd>${esc(m.how)} <a href="#/explore">Explore it</a></dd>`).join('')}</dl>`, 'reports', 'scorepage');
+<p class="small muted">Measured: read from the robot. Worked out: from measured data and your settings. Estimate: a value put on something that didn't happen.</p>
+<div class="tablewrap"><table class="dictable"><thead><tr><th scope="col">Number</th><th scope="col">Kind</th><th scope="col">Comes from</th><th scope="col">How</th></tr></thead><tbody>
+${METRICS.map(m => `<tr id="m-${m.id}"><th scope="row">${esc(m.label)}${m.unit ? ` <span class="muted small">(${esc(m.unit)})</span>` : ''}</th><td>${esc(m.kind)}</td><td>${esc(m.source)}</td><td>${esc(m.how)}</td></tr>`).join('')}
+${Object.values(MEASURES).filter(m => !['Parts made', 'Energy', 'Safety stops'].includes(m.label)).map(m => `<tr><th scope="row">${esc(m.label)} <span class="muted small">(${esc(m.unit)})</span></th><td>Worked out</td><td>Robot hourly summaries</td><td>${esc(m.how)} <a href="#/explore">Explore it</a></td></tr>`).join('')}
+</tbody></table></div>`, 'reports', 'scorepage');
   document.querySelectorAll('[data-days]').forEach(b => b.onclick = () => { scoreView.days = +b.dataset.days; scorecardPage(focus); });
   if (focus) document.querySelector('.sctable')?.scrollIntoView({ block: 'center' });
 }

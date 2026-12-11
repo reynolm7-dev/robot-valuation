@@ -41,3 +41,26 @@ test('changes and sign-offs', () => {
   assert.deepEqual(signedOff([{ at: T0 + 10, good: 5, scrap: 1 }, { at: T0 - 10, good: 9, scrap: 9 }], T0, T0 + 86400), { good: 5, scrap: 1, shifts: 1 });
   for (const m of Object.values(HEADLINE)) assert.ok(m.how.length > 40);
 });
+
+test('reliability, energy and status', async () => {
+  const { robotState, METRICS } = await import('./scorecard.mjs');
+  const cfg = siteSettings({ timezone: 'UTC' });
+  const r = robot('1');
+  r.hours[0].summary.stops = [{ at: T0 + 6 * H + 60 }]; r.hours[1].summary.stops = [{ at: T0 + 7 * H }];
+  for (const h of r.hours) h.summary.energyWh = 500;
+  const x = tally([r], { from: T0, to: T0 + 86400, cfg });
+  const h = headline(x, { eurPerKwh: 0.3 });
+  assert.equal(h.safetyStops, 2); assert.equal(h.mtbf, 3); assert.equal(h.mttr, null);
+  assert.equal(h.energyKwh, 4); assert.ok(Math.abs(h.energyCost - 1.2) < 1e-9); assert.ok(Math.abs(h.energyCostPerPart - 1.2 / 240) < 1e-12);
+  assert.equal(headline(tally([robot('2')], { from: T0, to: T0 + 86400, cfg })).mtbfAtLeast, 6);
+  const end = T0 + 14 * H;
+  assert.equal(robotState(r, end).state, 'running');
+  assert.equal(robotState(r, end).data, 'live');
+  assert.equal(robotState(r, end + 5 * H).data, 'stale');
+  assert.equal(robotState(r, end + 30 * H).state, 'nodata');
+  r.hours.at(-1).summary.productiveShare = 0; assert.equal(robotState(r, end).state, 'idle');
+  r.hours.at(-1).summary.poweredMinutes = 0; assert.equal(robotState(r, end).state, 'off');
+  assert.equal(robotState({ hours: [] }, end).state, 'nodata');
+  assert.equal(new Set(METRICS.map(m => m.id)).size, METRICS.length);
+  for (const m of METRICS) assert.ok(['Measured', 'Worked out', 'Estimate', 'Entered'].includes(m.kind), m.id);
+});

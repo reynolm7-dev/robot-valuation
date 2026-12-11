@@ -911,3 +911,10 @@ a.kpi:hover, a.kpi:focus-visible { background: var(--surface-sunken) }
 .defs dd { margin: 0 }
 @media (max-width: 1000px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) } .kpi:nth-child(4) { border-left: 0 } .kpi:nth-child(n+4) { border-top: 1px solid var(--hairline) } }
 @media (max-width: 720px) { .kpis { grid-template-columns: 1fr 1fr } .kpi { border-left: 0; border-top: 1px solid var(--hairline) } .kpi:nth-child(-n+2) { border-top: 0 } .kpi:nth-child(even) { border-left: 1px solid var(--hairline) } .kpiv { font-size: 26px } .defs { grid-template-columns: 1fr } .defs dd { margin-bottom: 8px } }
+.scnow { margin: 0 0 10px }
+.st { white-space: nowrap; font-weight: 600 }
+.st::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; vertical-align: 1px; background: var(--ink-muted) }
+.st-running::before { background: var(--steel) } .st-stopped::before { background: var(--flagged) } .st-idle::before { background: var(--brass) } .st-nodata::before { background: transparent; border: 1px solid var(--ink-muted) }
+.screl { max-width: 640px }
+.dictable td:nth-child(2) { white-space: nowrap }
+.dictable td:last-child { min-width: 320px }
