@@ -162,7 +162,7 @@ begin
       else jsonb_set(v_settings, array['causes', v_args ->> 'stop_id'], jsonb_build_object('text', v_text, 'at', extract(epoch from now())::bigint), true) end;
   end case;
 
-  if octet_length(v_settings::text) > 20000 then raise exception 'settings too large' using errcode = '54000'; end if;
+  if octet_length(v_settings::text) > 64000 then raise exception 'settings too large' using errcode = '54000'; end if;
   update public.monitor_sites set settings = v_settings where id = k.site_id;
   return jsonb_build_object('ok', true);
 end $$;

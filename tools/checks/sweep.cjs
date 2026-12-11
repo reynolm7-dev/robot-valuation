@@ -54,6 +54,7 @@ async function check(p, label) {
     await tab('#/jobs', '.jobtable', 'jobs');
     await tab('#/shifts', '#soForm', 'shift sign-off');
     await tab('#/apps', '.apps', 'apps');
+    await tab('#/explore', '.exbars', 'explore');
     await tab('#/robot/20235300102', '.rtabs', 'robot');
     for (const t of ['production', 'wear', 'energy']) await tab('#/robot/20235300102/' + t, '.rtab', 'robot ' + t);
     await tab('#/robot/20235300102/records', '#openRecord', 'robot records');

@@ -85,7 +85,8 @@ export function wins({ output, robots = [], cfg, now, partsPerCycle = 1, eurPerP
 // One customer job, tracked from counted cycles since it started. job: { qty, start, due } with start and due as ISO
 // dates or date-times. The rate is the average of the last 3 days with the job running, so a quiet weekend lowers it.
 export function jobProgress(job, hours, { now, partsPerCycle = 1 }) {
-  const start = Date.parse(job.start) / 1000, due = job.due ? Date.parse(job.due.length <= 10 ? `${job.due}T23:59:59Z` : job.due) / 1000 : null;
+  const zoned = s => /(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s}Z`;   // job times without a zone are UTC
+  const start = Date.parse(zoned(String(job.start || ''))) / 1000, due = job.due ? Date.parse(job.due.length <= 10 ? `${job.due}T23:59:59Z` : job.due) / 1000 : null;
   const qty = Math.max(0, Math.round(+job.qty || 0));
   if (!Number.isFinite(start) || !qty) return { made: 0, qty, share: 0, rate: null, eta: null, status: 'bad', note: 'Needs a quantity and a start' };
   if (start > now) return { made: 0, qty, share: 0, rate: null, eta: null, status: 'waiting', note: 'Not started' };
@@ -108,4 +109,86 @@ export function jobProgress(job, hours, { now, partsPerCycle = 1 }) {
 export function signoffCheck(entry, counted) {
   const good = +entry.good || 0, scrap = +entry.scrap || 0, total = good + scrap;
   return { good, scrap, total, counted, gap: counted == null ? null : total - counted, yield: total ? good / total : null };
+}
+
+// ---- Explore: one measure, grouped by hour, day, shift or week, for a set of robots -------------------------------
+// Each measure says how it is worked out, so the chart and the table carry their own definition.
+export const MEASURES = {
+  parts: { label: 'Parts made', unit: 'parts', sum: true, how: 'Counted cycles times parts a cycle (Settings).' },
+  value: { label: 'Output value', unit: '€', sum: true, how: 'Parts made times the value of a part (Settings).' },
+  producing: { label: 'Time producing', unit: '%', how: 'Share of the clock hours in each group that the program was running. An hour the robot was off counts as not producing.' },
+  on: { label: 'Hours switched on', unit: 'h', sum: true, how: 'Minutes the robot was powered, from its hourly summaries.' },
+  stops: { label: 'Safety stops', unit: 'stops', sum: true, how: 'Protective, safeguard and emergency stops.' },
+  cycle: { label: 'Median cycle time', unit: 's', how: 'The middle cycle time of the group: half the cycles were quicker.' },
+  energy: { label: 'Energy', unit: 'kWh', sum: true, how: 'Energy the robot drew, from its current and voltage readings.' },
+};
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+
+// Groups: [{ key, label, from }] in time order. by: 'hour' | 'day' | 'shift' | 'week' (weeks start on Monday).
+export function explore(robots, { measure = 'parts', by = 'day', from, to, cfg, partsPerCycle = 1, eurPerPart = null }) {
+  const m = MEASURES[measure]; if (!m) throw new Error(`Unknown measure ${measure}`);
+  const tz = cfg?.timezone || 'Europe/Dublin', groups = new Map();
+  const keyOf = h0 => {
+    const { date, hour } = localHour(h0, tz);
+    if (by === 'hour') return { key: `${date} ${String(hour).padStart(2, '0')}`, label: `${date} ${String(hour).padStart(2, '0')}:00` };
+    if (by === 'shift') { const s = cfg && shiftAt(h0, cfg); return s ? { key: `${s.day}|${s.shift}`, label: `${s.day} ${cfg.shifts[s.shift].name}` } : null; }
+    if (by === 'week') { const d = new Date(`${date}T12:00:00Z`), back = (d.getUTCDay() + 6) % 7; const mon = new Date(d - back * DAY * 1000).toISOString().slice(0, 10); return { key: mon, label: `Week of ${mon}` }; }
+    return { key: date, label: date };
+  };
+  for (let h0 = Math.floor(from / HOUR) * HOUR; h0 < to; h0 += HOUR) {
+    const k = keyOf(h0); if (!k) continue;
+    if (!groups.has(k.key)) groups.set(k.key, { ...k, from: h0, hours: 0, cycles: [], on: 0, prod: 0, stops: 0, wh: 0, whKnown: false });
+    groups.get(k.key).hours += robots.length;
+  }
+  for (const r of robots) for (const h of r.hours) {
+    const h0 = Math.floor(t(h) / HOUR) * HOUR; if (h0 < from || h0 >= to) continue;
+    const k = keyOf(h0), g = k && groups.get(k.key); if (!g) continue;
+    const s = h.summary || {};
+    for (const c of s.cycles || []) g.cycles.push(Array.isArray(c) ? c[1] : c.seconds);
+    g.on += (s.poweredMinutes || 0) / 60; g.prod += (s.productiveShare || 0) * (s.poweredMinutes || 0) / 60;
+    g.stops += (s.stops || []).length;
+    if (s.energyWh != null) { g.wh += s.energyWh; g.whKnown = true; }
+  }
+  const p = partsPerCycle || 1;
+  const val = g => ({ parts: g.cycles.length * p, value: eurPerPart > 0 ? g.cycles.length * p * eurPerPart : null,
+    producing: g.hours ? g.prod / g.hours : null, on: g.on, stops: g.stops, cycle: median(g.cycles), energy: g.whKnown ? g.wh / 1000 : null })[measure];
+  const rows = [...groups.values()].sort((a, b) => a.from - b.from).map(g => ({ key: g.key, label: g.label, from: g.from, value: val(g) }));
+  const vals = rows.map(r => r.value).filter(v => v != null);
+  const total = m.sum ? vals.reduce((a, b) => a + b, 0) : null;
+  return { measure, ...m, by, rows, total, mean: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
+    best: vals.length ? rows.filter(r => r.value != null).reduce((a, b) => (b.value > a.value ? b : a)) : null };
+}
+
+// ---- Jobs from a CSV or spreadsheet export (an ERP's open orders) -------------------------------------------------
+// Headers are matched loosely: name/part/item, customer/order, qty/quantity, start, due/date due. Dates as
+// 2026-12-14 or 14/12/2026. Returns the jobs and a line for each row that couldn't be read.
+export function jobsFromCsv(text, { now = Date.now() / 1000 } = {}) {
+  const rows = []; let cell = '', row = [], q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; continue; }
+    if (c === '"') q = true; else if (c === ',' || c === ';' || c === '\t') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const data = rows.filter(r => r.some(x => x.trim()));
+  if (data.length < 2) return { jobs: [], problems: ['The file needs a header row and at least one order.'] };
+  const head = data[0].map(h => h.trim().toLowerCase());
+  const col = re => head.findIndex(h => re.test(h));
+  const ci = { name: col(/^(name|part|item|product|description|job)/), customer: col(/(customer|order|client|po)/), qty: col(/(qty|quantity|amount|units)/), start: col(/start/), due: col(/(due|deliver|ship|date)/) };
+  if (ci.name < 0 || ci.qty < 0) return { jobs: [], problems: ['The header row needs a part or name column and a quantity column.'] };
+  const date = v => { const s = String(v || '').trim(); let m;
+    if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) return `${m[1]}-${m[2]}-${m[3]}`;
+    if ((m = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/.exec(s))) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    return null; };
+  const jobs = [], problems = [], today = new Date(now * 1000).toISOString().slice(0, 10);
+  data.slice(1).forEach((r, k) => {
+    const name = (r[ci.name] || '').trim().slice(0, 60), qty = Math.round(+String(r[ci.qty] || '').replace(/[ ,]/g, ''));
+    if (!name || !(qty > 0)) { problems.push(`Row ${k + 2}: needs a name and a quantity above 0.`); return; }
+    const due = ci.due >= 0 && ci.due !== ci.start ? date(r[ci.due]) : null, start = ci.start >= 0 ? date(r[ci.start]) : null;
+    if (ci.due >= 0 && r[ci.due]?.trim() && !due) problems.push(`Row ${k + 2}: the due date "${r[ci.due].trim()}" wasn't read; left blank.`);
+    jobs.push({ name, customer: ci.customer >= 0 ? (r[ci.customer] || '').trim().slice(0, 60) : '', qty, start: `${start || today}T06:00`, due: due || '' });
+  });
+  return { jobs, problems };
 }

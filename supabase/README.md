@@ -112,3 +112,13 @@ confirmation and password emails come back to the sign-in page.
 
 - Sign Supabase's Data Processing Agreement (dashboard → Legal documents) and keep it with your GDPR records.
 - Set up custom SMTP for sign-in emails once factories sign in (the built-in sender is rate-limited).
+
+## Customer job links (jobs.sql)
+
+A member can give a customer a private link to one job: `monitor_share_job(site, job_id, days)` returns a token once
+(only its SHA-256 is kept in `monitor_job_shares`), the link is `app/shared.html#j=<token>`, and
+`monitor_shared_job(token)` returns that job's name, customer, quantity, parts made, due date, expected finish and
+status, counted live from the robot's hourly summaries. It never returns robot data or other jobs. Links last 1 to 90
+days, at most 20 live a site; `monitor_unshare_job` ends them, and removing the job ends them too.
+
+Site settings may be up to 64,000 bytes (jobs, shift sign-offs and the activity log live there).

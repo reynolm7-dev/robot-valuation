@@ -9,7 +9,7 @@
 alter table public.monitor_sites add column if not exists settings jsonb not null default '{}'::jsonb;
 alter table public.monitor_sites drop constraint if exists monitor_sites_settings_check;
 alter table public.monitor_sites add constraint monitor_sites_settings_check
-  check (jsonb_typeof(settings) = 'object' and octet_length(settings::text) <= 20000);
+  check (jsonb_typeof(settings) = 'object' and octet_length(settings::text) <= 64000);
 alter table public.monitor_sites add column if not exists created_by uuid references auth.users (id) on delete set null;
 
 -- Members may read the settings too (still never the token hash).
@@ -21,7 +21,7 @@ begin
   if auth.uid() is null then raise exception 'not signed in' using errcode = '28000'; end if;
   if not public.is_site_member(p_site) then raise exception 'no such site' using errcode = '42501'; end if;
   if jsonb_typeof(p_settings) is distinct from 'object' then raise exception 'settings must be an object' using errcode = '22023'; end if;
-  if octet_length(p_settings::text) > 20000 then raise exception 'settings too large' using errcode = '54000'; end if;
+  if octet_length(p_settings::text) > 64000 then raise exception 'settings too large' using errcode = '54000'; end if;
   update public.monitor_sites set settings = p_settings where id = p_site;
 end $$;
 revoke all on function public.monitor_save_settings(uuid, jsonb) from public, anon;

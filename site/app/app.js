@@ -2,7 +2,7 @@
 //   #/home  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/plan  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, createSite, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
+import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, withActivity, shareJob, unshareJob, createSite, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, shiftAt, localHour } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
@@ -24,7 +24,7 @@ import { floorSvg, weekTimeline, machineOf } from './floor.js';
 import { downtime, oee, weekStats, weekOnWeek, goals, lostHours, REASONS, programLog, serviceDue, serviceIcs } from './engine/insights.js';
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
 import { byMachine, analyseMachine, machinePeriod } from './engine/machines.js';
-import { todayOutput, wins, jobProgress, partsBetween, signoffCheck } from './engine/business.js';
+import { todayOutput, wins, jobProgress, partsBetween, signoffCheck, explore, MEASURES, jobsFromCsv } from './engine/business.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
 
 const $ = id => document.getElementById(id);
@@ -1041,6 +1041,7 @@ function reportsPage() {
 <a class="printcard" href="#/month"><b>Monthly summary</b><span>One page for the owner: four weeks of output and what the lost time cost.</span></a>
 <a class="printcard" href="#" id="svcAll"><b>Service dates</b><span>A calendar file with when each robot's next service falls due, by hours switched on.</span></a>
 <a class="printcard" href="#/shifts"><b>Shift sign-offs</b><span>The team's count of good parts and scrap for each shift, against the robot's count, as CSV.</span></a>
+<a class="printcard" href="#/explore"><b>Explore</b><span>Any measure for any robots by hour, day, shift or week, with how it is worked out. Save views and download as CSV.</span></a>
 <a class="printcard" href="#/compare"><b>Compare robots</b><span>Every robot side by side: output, time producing, stops and wear.</span></a>
 <a class="printcard" href="#" id="hoursCsv"><b>Every hour as CSV</b><span>Each robot's hours: time switched on, producing, cycles, stops, energy and program. For Excel or a BI tool.</span></a></div>
 <div class="listbar">
@@ -1129,7 +1130,7 @@ function settingsPage(to) {
   const order = state.robots.map(r => r.serial);
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
-<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/connect">Connect a robot</a></nav>
+<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/settings" data-to="setActivity">Activity</a><a href="#/connect">Connect a robot</a></nav>
 <div class="setmain"><form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>
 <p class="muted">Times on the hour, in the factory's time. A shift can run past midnight. Leave a row's name empty to drop it.</p>
@@ -1179,7 +1180,8 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 <p class="muted">For another system to read this site's data, or to write Halberd's own data: settings, reasons for lost hours and causes of stops. A read key suits Power BI or a spreadsheet; a read and write key suits an MES or a maintenance system. No key can send anything to a robot: Halberd only reads the robots. How to call it: <a href="https://github.com/reynolm7-dev/robot-valuation/blob/main/docs/api.md" target="_blank" rel="noopener">the API guide</a>.</p>
 ${state.data.demo ? '<p class="muted">In the demo, keys can\'t be made. Sign in to your own site to make one.</p>' : `<form id="apiNew" class="row inputs"><label>Name <input name="name" maxlength="60" required placeholder="Power BI"></label>
 <label>Can <select name="scope"><option value="read">Read</option><option value="write">Read and write</option></select></label><button>Make a key</button></form>
-<div id="apiOut" aria-live="polite"></div><div id="apiList"><p class="muted small">Loading keys…</p></div>`}</div></div></div>`, 'settings');
+<div id="apiOut" aria-live="polite"></div><div id="apiList"><p class="muted small">Loading keys…</p></div>`}</div>
+<div class="apiset"><h2 id="setActivity">Activity</h2><p class="small muted">Who changed what on this site, the last 60 changes. It is kept with the settings, as a record for the team.</p>${activityHtml()}</div></div></div>`, 'settings');
   const alertShow = () => { const r = state.robots.find(x => x.serial === $('alertRobot').value); if (!r) return;
     let mail = null, hour = null;
     for (let i = r.hours.length - 1; i >= 0 && !mail; i--) { mail = alertEmail(r.hours[i], state.data.name); if (mail) hour = r.hours[i]; }
@@ -1199,7 +1201,7 @@ ${state.data.demo ? '<p class="muted">In the demo, keys can\'t be made. Sign in 
     if (state.data.demo) { $('hookOut').innerHTML = `<p class="muted small">In the demo, nothing is sent. This is what Halberd would post.</p>
 ${p.chatBody ? `<div class="mailprev"><p class="small muted">To the ${({ slack: 'Slack', teams: 'Teams', gchat: 'Google Chat' })[p.kind]} channel</p><pre>${esc(JSON.stringify(p.chatBody, null, 2))}</pre></div>` : ''}
 ${hooks.workorder ? `<div class="mailprev"><p class="small muted">To the work order webhook</p><pre>${esc(JSON.stringify(p.workOrder, null, 2))}</pre></div>` : ''}`; return; }
-    busy(e.currentTarget, async () => { const raw = { ...state.data.settings, hooks }; await saveSettings(state.data, raw);
+    busy(e.currentTarget, async () => { const raw = withActivity(state.data, { ...state.data.settings, hooks }, 'Changed where alerts go'); await saveSettings(state.data, raw);
       const n = await testHooks(state.data); say(n ? `Test sent to ${n === 2 ? 'the chat channel and the work order webhook' : hooks.chat ? 'the chat channel' : 'the work order webhook'}. The addresses are saved.` : 'Nothing was sent. Check the addresses and try again.', !n); });
   };
   document.querySelectorAll('.setnav a[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
@@ -1235,7 +1237,7 @@ ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Ca
     for (let k = 0; k < 3; k++) { const joint = f.get(`pj${k}`); if (joint) raw.spares.push({ joint, part: f.get(`pp${k}`).trim() || `${joint} joint drive`, leadTimeWeeks: n(`pl${k}`), priceEur: n(`pe${k}`) }); }
     try { raw.hooks = hooksOf(f); } catch (err) { say(err.message, true); return; }
     if (!raw.hooks) delete raw.hooks;
-    busy(e.submitter, async () => { await saveSettings(state.data, raw); useData(state.data); say('Settings saved. Every page now uses them.'); });
+    busy(e.submitter, async () => { await saveSettings(state.data, withActivity(state.data, raw, 'Saved the settings')); useData(state.data); say('Settings saved. Every page now uses them.'); });
   };
 }
 
@@ -1447,7 +1449,8 @@ ${left ? `<div class="hcell">${setupHtml(setup)}</div>` : ''}
 <div class="hcell"><h2>Last 7 days</h2><dl class="hkv"><dt>Parts made</dt><dd>${num(wk)}${wkLast ? ` <span class="delta ${wk >= wkLast ? 'up' : 'down'}">${wk >= wkLast ? '+' : '−'}${Math.abs(Math.round((wk / wkLast - 1) * 100))}%</span>` : ''}</dd>
 ${ep ? `<dt>Output</dt><dd>${eur(wk * ep)}</dd>` : ''}<dt>Robots</dt><dd>${state.robots.length}</dd>${state.machines.length ? `<dt>Machines</dt><dd>${state.machines.length}</dd>` : ''}</dl><p class="small"><a href="#/weeks">See every week</a></p></div>
 <div class="hcell"><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
-<div class="hcell"><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>
+<div class="hcell"><h2>Recent activity</h2>${activityHtml(4)}${(state.data.settings.activity || []).length > 4 ? '<p class="small"><a href="#/settings/setActivity">See all activity</a></p>' : ''}</div>
+<div class="hcell"><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>
 </div></div>`, 'home', 'wide');
   renderShell();
 }
@@ -1481,7 +1484,7 @@ function jobsPage() {
 <td>${progressBar(p)}<span class="small">${num(p.made)} of ${num(p.qty)}</span></td><td>${p.rate ? `${num(p.rate)} a day` : '<span class="muted">n/a</span>'}</td>
 <td>${p.eta ? esc(dayOf(p.eta)) : '<span class="muted">n/a</span>'}</td><td>${p.due ? esc(dayOf(p.due)) : '<span class="muted">None</span>'}</td>
 <td><span class="jst ${p.status}">${esc(p.note)}</span>${p.status === 'behind' && p.need ? `<span class="small muted">${num(p.need)} a day needed</span>` : ''}</td>
-<td><button type="button" class="secondary small" data-del="${esc(job.id)}" aria-label="Remove ${esc(job.name)}">Remove</button></td></tr>`).join('') : '<tr><td colspan="7" class="muted">No jobs yet. Add your first customer order below.</td></tr>'}</tbody></table></div>
+<td class="jobacts"><button type="button" class="secondary small" data-share="${esc(job.id)}" aria-label="Share ${esc(job.name)} with the customer">Share</button><button type="button" class="secondary small" data-del="${esc(job.id)}" aria-label="Remove ${esc(job.name)}">Remove</button></td></tr>`).join('') : '<tr><td colspan="7" class="muted">No jobs yet. Add your first customer order below.</td></tr>'}</tbody></table></div>
 <h2>Add a job</h2>
 <form id="jobForm" class="jobform">
 <label>Part or job <input name="name" required maxlength="60" placeholder="Valve bodies"></label>
@@ -1491,19 +1494,49 @@ ${state.robots.length > 1 ? `<label>Counted at <select name="robot">${state.robo
 <label>Starts <input name="start" type="datetime-local" required value="${new Date(end * 1000).toISOString().slice(0, 13)}:00"></label>
 <label>Due <input name="due" type="date" value="${day(end + 7 * 86400)}"></label>
 <div class="jobbtn"><button type="submit">Add job</button></div></form>
-<p class="small muted">Parts are counted from the start time, at ${ppc()} a cycle. Times are UTC. Jobs are kept with your site settings, up to 30.${state.data.demo ? ' In the demo they are kept in this browser.' : ''}</p>`, 'jobs');
+<p class="small muted">Parts are counted from the start time, at ${ppc()} a cycle. Times are UTC. Jobs are kept with your site settings, up to 30.${state.data.demo ? ' In the demo they are kept in this browser.' : ''}</p>
+<h2>Import open orders</h2>
+<p class="small">A CSV or spreadsheet export from your ERP or order book: a header row with a part or name column and a quantity column, and if you have them customer or order, start and due date. Each order is counted at ${esc(outputRobot() ? nameOf(outputRobot()) : 'the last robot on the line')} from its start, or from today.</p>
+<div class="row inputs"><label>File <input type="file" id="jobCsv" accept=".csv,.txt,text/csv"></label></div>
+<div id="jobCsvOut"></div>
+<div id="jobShare" hidden></div>`, 'jobs');
+  $('jobCsv').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+    const { jobs, problems } = jobsFromCsv(await f.text(), { now: dataEnd() });
+    $('jobCsvOut').innerHTML = `${jobs.length ? `<p>${jobs.length} order${jobs.length === 1 ? '' : 's'} read: ${jobs.slice(0, 5).map(j => `${esc(j.name)} (${num(j.qty)})`).join(', ')}${jobs.length > 5 ? ' and more' : ''}.</p>` : ''}
+${problems.length ? `<ul class="small">${problems.slice(0, 8).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${jobs.length ? `<button type="button" id="jobCsvAdd">Add ${jobs.length} job${jobs.length === 1 ? '' : 's'}</button>` : ''}`;
+    if ($('jobCsvAdd')) $('jobCsvAdd').onclick = () => busy($('jobCsvAdd'), async () => {
+      const add = jobs.map((j, k) => ({ id: `j${Date.now().toString(36)}${k}`, robot: outputRobot()?.serial || '', ...j }));
+      await saveList(state.data, 'jobs', [...add, ...(state.data.settings.jobs || [])], `Imported ${add.length} job${add.length === 1 ? '' : 's'} from ${f.name.slice(0, 40)}`);
+      say(`Added ${add.length} job${add.length === 1 ? '' : 's'}.`); jobsPage(); }); };
+  document.querySelectorAll('[data-share]').forEach(b => b.onclick = () => {
+    const j = (state.data.settings.jobs || []).find(x => x.id === b.dataset.share), box = $('jobShare');
+    box.hidden = false;
+    box.innerHTML = `<h2>Share ${esc(j.name)} with the customer</h2>${state.data.demo ? '<p>On your own site this makes a private link to this one job: the customer sees how many parts are made, when it should be done and whether it is on time, updated every hour. They never see your robots or any other job. Links expire, and you can end them at any time.</p><p class="small muted">Not in the demo: links need a signed-in site.</p>'
+      : `<p>A private link to this one job. The customer sees the job, how many parts are made, when it should be done and whether it is on time, updated every hour. Never your robots or other jobs.</p>
+<div class="row inputs"><label>Link lasts <select id="jsDays"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
+<button type="button" id="jsMake">Make the link</button><button type="button" class="secondary" id="jsEnd">End every link to this job</button></div><div id="jsOut"></div>`}`;
+    box.scrollIntoView({ block: 'nearest' });
+    if (state.data.demo) return;
+    $('jsMake').onclick = () => busy($('jsMake'), async () => {
+      const token = await shareJob(state.data, j.id, +$('jsDays').value), url = new URL(`shared.html#j=${token}`, location.href).href;
+      $('jsOut').innerHTML = `<p class="keyonce"><b>Copy this link now.</b> It is shown once.<br><input readonly value="${esc(url)}" aria-label="Link for the customer" onclick="this.select()"></p>`;
+      await saveSettings(state.data, withActivity(state.data, state.data.settings, `Shared ${j.name} with the customer for ${$('jsDays').value} days`)); });
+    $('jsEnd').onclick = () => busy($('jsEnd'), async () => {
+      const n = await unshareJob(state.data, j.id); say(n ? `Ended ${n} link${n === 1 ? '' : 's'} to ${j.name}.` : `${j.name} had no links.`);
+      if (n) await saveSettings(state.data, withActivity(state.data, state.data.settings, `Ended the customer links to ${j.name}`)); });
+  });
   $('jobForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
     busy(e.submitter, async () => {
       const job = { id: `j${Date.now().toString(36)}`, name: String(f.get('name')).trim().slice(0, 60), customer: String(f.get('customer') || '').trim().slice(0, 60),
         qty: Math.round(+f.get('qty')), robot: f.get('robot') || outputRobot()?.serial || '', start: String(f.get('start')), due: String(f.get('due') || '') };
       const keep = (state.data.settings.jobs || []).filter((j, k, all) => k < 29 || jobRows().find(x => x.job === j)?.p.status !== 'done');
-      await saveList(state.data, 'jobs', [job, ...keep]);
+      await saveList(state.data, 'jobs', [job, ...keep], `Added job ${job.name}, ${job.qty} parts`);
       say(`Added ${job.name}.`); jobsPage();
     }); };
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => busy(b, async () => {
     const j = (state.data.settings.jobs || []).find(x => x.id === b.dataset.del);
     if (!j || !confirm(`Remove ${j.name}? This can't be undone.`)) return;
-    await saveList(state.data, 'jobs', state.data.settings.jobs.filter(x => x !== j)); say(`Removed ${j.name}.`); jobsPage();
+    await saveList(state.data, 'jobs', state.data.settings.jobs.filter(x => x !== j), `Removed job ${j.name}`); say(`Removed ${j.name}.`); jobsPage();
   }));
 }
 
@@ -1538,7 +1571,7 @@ ${sp ? `<h2>${esc(sp.shift || 'Last 8 hours')}, ${esc(dayOf(sp.from))}, ${esc(hm
     busy(e.submitter, async () => {
       const entry = { key: sp.key, shift: sp.shift, from: sp.from, to: sp.to, counted: sp.counted, good: Math.round(+f.get('good') || 0), scrap: Math.round(+f.get('scrap') || 0),
         by: String(f.get('by') || '').trim().slice(0, 40), note: String(f.get('note') || '').trim().slice(0, 140), at: Math.floor(Date.now() / 1000) };
-      await saveList(state.data, 'signoffs', [entry, ...list.filter(x => x.key !== sp.key)]);
+      await saveList(state.data, 'signoffs', [entry, ...list.filter(x => x.key !== sp.key)], `Signed off the ${sp.shift || ''} shift of ${dayOf(sp.from)}: ${entry.good} good, ${entry.scrap} scrap`.replace('  ', ' '));
       say(`Signed off the ${sp.shift || ''} shift.`.replace('  ', ' ')); shiftsPage();
     }); };
   $('soCsv').onclick = () => {
@@ -1561,6 +1594,9 @@ function appsPage() {
     { name: 'Service calendar', what: 'Each robot\'s next service as a calendar file for Outlook, Google or Apple Calendar.', on: +s.service?.everyHours > 0, href: '#/reports', go: 'Download' },
     { name: 'Spreadsheet export', what: 'Every hour of every robot as CSV, for Excel or a BI tool.', on: null, href: '#/reports', go: 'Download' },
     { name: 'Parts and quality', what: 'Match inspection results to the robot cycle that made each part.', on: null, href: '#/parts', go: 'Open' },
+    { name: 'Explore', what: 'Any measure for any robots by hour, day, shift or week, with how it is worked out. Save views; download as CSV.', on: null, href: '#/explore', go: 'Open' },
+    { name: 'Customer job links', what: 'A private link for a customer to follow one job: parts made, when it will be done, on time or not.', on: null, href: '#/jobs', go: 'Open jobs' },
+    { name: 'Order import', what: 'Bring open orders in from your ERP or order book as a CSV, and track each one from the robot\'s count.', on: null, href: '#/jobs', go: 'Import' },
     { name: 'Compare robots', what: 'Every robot side by side: output, time producing, stops and wear.', on: null, href: '#/compare', go: 'Open' },
     { name: 'Plan a new cell', what: 'Try a change on the line, or a new robot cell, before you buy.', on: null, href: '#/plan', go: 'Open' },
   ];
@@ -1570,9 +1606,63 @@ function appsPage() {
   renderShell();
 }
 
+// ---- Explore: any measure, for any robots, grouped by hour, day, shift or week, with its definition beside it --------
+// Views are saved in this browser, for each site.
+const exploreView = { measure: 'parts', by: 'day', days: 14, robots: null };
+const viewsKey = () => `halberd.views.${state.data.demo ? 'demo' : state.data.id}`;
+const savedViews = () => { try { const v = JSON.parse(localStorage.getItem(viewsKey())); return Array.isArray(v) ? v : []; } catch { return []; } };
+function explorePage() {
+  const v = exploreView, end = dataEnd();
+  if (!state.robots.length) return page('<h1>Explore</h1><p>Explore starts once a robot has sent its first hour.</p>', 'reports');
+  const robots = v.robots ? state.robots.filter(r => v.robots.includes(r.serial)) : (v.measure === 'parts' || v.measure === 'value' ? [outputRobot()] : state.robots);
+  const res = explore(robots.map(r => ({ hours: r.hours })), { measure: v.measure, by: v.by, from: dayStartOf(end) - (v.days - 1) * 86400, to: end, cfg: state.site, partsPerCycle: ppc(), eurPerPart: eurPart() });
+  const fmt = x => x == null ? 'n/a' : res.unit === '%' ? `${(x * 100).toFixed(0)}%` : res.unit === '€' ? eur(x) : res.unit === 's' ? `${x.toFixed(1)} s` : res.unit === 'kWh' ? `${x.toFixed(1)} kWh` : res.unit === 'h' ? `${x.toFixed(1)} h` : num(x);
+  const max = Math.max(1e-9, ...res.rows.map(r => r.value || 0)), W = 720, H = 200, base = H - 24, bw = W / Math.max(1, res.rows.length);
+  const tickEvery = Math.ceil(res.rows.length / 8);
+  const bars = res.rows.map((r, k) => `<g><title>${esc(r.label)}: ${esc(fmt(r.value))}</title>${r.value ? `<rect x="${k * bw + Math.min(2, bw * 0.15)}" y="${base - r.value / max * (base - 8)}" width="${Math.max(1, bw - 2 * Math.min(2, bw * 0.15))}" height="${r.value / max * (base - 8)}"/>` : ''}<rect x="${k * bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>${k % tickEvery === 0 ? `<text x="${k * bw + 2}" y="${H - 6}">${esc(r.label.replace(/^\d{4}-/, '').replace('Week of ', ''))}</text>` : ''}</g>`).join('');
+  const views = savedViews(), robotSet = v.robots || robots.map(r => r.serial);
+  page(`<p><a href="#/reports">Back to reports</a></p><h1>Explore</h1>
+<p class="lead">Any measure for any robots, by hour, day, shift or week. Every measure says how it is worked out. Download the table for Excel.</p>
+${views.length ? `<div class="chips" aria-label="Saved views">${views.map((x, k) => `<button type="button" class="chip" data-view="${k}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+<div class="listbar exbar">
+<label class="filter"><span>Measure</span><select id="exM">${Object.entries(MEASURES).map(([k, m]) => `<option value="${k}"${k === v.measure ? ' selected' : ''}>${esc(m.label)}</option>`).join('')}</select></label>
+<label class="filter"><span>By</span><select id="exBy">${[['hour', 'Hour'], ['day', 'Day'], ['shift', 'Shift'], ['week', 'Week']].map(([k, l]) => `<option value="${k}"${k === v.by ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+<label class="filter"><span>Period</span><select id="exD">${[[2, 'Last 2 days'], [7, 'Last 7 days'], [14, 'Last 14 days'], [28, 'Last 4 weeks'], [42, 'Last 6 weeks']].map(([k, l]) => `<option value="${k}"${k === v.days ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+</div>
+<fieldset class="exrobots"><legend>Robots</legend>${state.robots.map(r => `<label class="check"><input type="checkbox" value="${esc(r.serial)}"${robotSet.includes(r.serial) ? ' checked' : ''}> ${esc(nameOf(r))}</label>`).join('')}</fieldset>
+<h2>${esc(res.label)}${robots.length === state.robots.length ? '' : `, ${esc(robots.map(nameOf).join(', '))}`}</h2>
+<div class="hfig">${res.total != null ? `<div><span class="hbig">${esc(fmt(res.total))}</span><span class="hunit">in all</span></div>` : ''}${res.mean != null ? `<div><span class="hbig">${esc(fmt(res.mean))}</span><span class="hunit">a ${esc(v.by)} on average</span></div>` : ''}</div>
+${res.unit === '€' && !eurPart() ? '<p class="result">Output value needs the value of a part. <a href="#/settings">Set it in Settings</a>.</p>' : ''}
+<svg class="exbars" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(res.label)} by ${esc(v.by)}"><line x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}</svg>
+<p class="small muted"><b>How it is worked out.</b> ${esc(res.how)}${(v.measure === 'parts' || v.measure === 'value') && !v.robots ? ` Counted at ${esc(nameOf(outputRobot()))}, the last robot on the line, unless you choose robots above.` : ''}${res.best ? ` Best ${esc(v.by)}: ${esc(res.best.label)}, ${esc(fmt(res.best.value))}.` : ''}</p>
+<div class="row inputs"><button type="button" class="secondary" id="exCsv">Download as CSV</button><label>Save this view as <input id="exName" maxlength="40" placeholder="Parts by shift, cell 3"></label><button type="button" class="secondary" id="exSave">Save view</button></div>
+<div class="listframe"><table class="jobtable"><thead><tr><th scope="col">${esc({ hour: 'Hour', day: 'Day', shift: 'Shift', week: 'Week' }[v.by])}</th><th scope="col">${esc(res.label)}</th></tr></thead>
+<tbody>${[...res.rows].reverse().map(r => `<tr><td>${esc(r.label)}</td><td>${esc(fmt(r.value))}</td></tr>`).join('')}</tbody></table></div>`, 'reports');
+  const redo = () => explorePage();
+  $('exM').onchange = e => { v.measure = e.target.value; redo(); };
+  $('exBy').onchange = e => { v.by = e.target.value; if (v.by === 'hour' && v.days > 7) v.days = 2; redo(); };
+  $('exD').onchange = e => { v.days = +e.target.value; redo(); };
+  document.querySelectorAll('.exrobots input').forEach(c => c.onchange = () => {
+    const on = [...document.querySelectorAll('.exrobots input:checked')].map(x => x.value); v.robots = on.length ? on : null; redo(); });
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { Object.assign(v, savedViews()[+b.dataset.view].v); redo(); });
+  $('exSave').onclick = () => { const name = $('exName').value.trim() || `${res.label} by ${v.by}`;
+    try { localStorage.setItem(viewsKey(), JSON.stringify([{ name, v: { ...v } }, ...savedViews().filter(x => x.name !== name)].slice(0, 12))); } catch {}
+    say(`Saved the view ${name} in this browser.`); redo(); };
+  $('exCsv').onclick = () => {
+    const q = x => /[",\n]/.test(String(x)) ? `"${String(x).replace(/"/g, '""')}"` : String(x);
+    const rows = [[v.by, `${res.label} (${res.unit})`], ...res.rows.map(r => [r.label, r.value == null ? '' : res.unit === '%' ? (r.value * 100).toFixed(1) : +r.value.toFixed(3)])];
+    downloadFile(`halberd-${v.measure}-by-${v.by}.csv`, rows.map(r => r.map(q).join(',')).join('\r\n') + '\r\n', 'text/csv');
+  };
+}
+const dayStartOf = t => { const top = Math.floor(t / 3600) * 3600; return top - localHour(top, state.site.timezone).hour * 3600; };
+
+// The activity log, newest first.
+const activityHtml = (n = 60) => { const a = (state.data.settings.activity || []).slice(0, n);
+  return a.length ? `<ul class="activity">${a.map(x => `<li><span>${esc(x.what)}</span><span class="small muted">${esc(x.who)}, ${esc(when(x.at * 1000))}</span></li>`).join('')}</ul>` : '<p class="small muted">Nothing yet. Jobs, sign-offs, settings and customer links show here as people change them.</p>'; };
+
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Apps and connections', '#/apps'], ['Shift sign-off', '#/shifts'], ['Robots', '#/robots'], ['Line', '#/line'], ['Plan: what if and a new cell', '#/plan'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Weeks and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Compare robots', '#/compare'], ['Monthly summary', '#/month']];
+  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Apps and connections', '#/apps'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Plan: what if and a new cell', '#/plan'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Weeks and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Compare robots', '#/compare'], ['Monthly summary', '#/month']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
@@ -1608,7 +1698,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: comparePage, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: (a, b) => linePage(a, b, 'plan'), weeks: historyPage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: historyPage, history: historyPage, month: monthPage, machine: machineRoute };
+const ROUTES = { explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: comparePage, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: (a, b) => linePage(a, b, 'plan'), weeks: historyPage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: historyPage, history: historyPage, month: monthPage, machine: machineRoute };
 async function route() {
   say('');
   const [, name = 'home', arg, sub] = location.hash.split('/');

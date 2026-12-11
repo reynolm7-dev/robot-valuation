@@ -78,3 +78,23 @@ test('a job: on time, behind, done and waiting', () => {
 test('a sign-off is checked against the count', () => {
   assert.deepEqual(signoffCheck({ good: 470, scrap: 10 }, 500), { good: 470, scrap: 10, total: 480, counted: 500, gap: -20, yield: 470 / 480 });
 });
+
+import { explore, jobsFromCsv, MEASURES } from './business.mjs';
+test('explore: parts by day and by shift, time producing, a definition with each', () => {
+  const cfg = siteSettings({ shifts: [{ name: 'Early', from: '06:00', to: '14:00' }, { name: 'Late', from: '14:00', to: '22:00' }] });
+  const h = hoursOf(D + 6 * 3600, D + 22 * 3600, 60).map(x => ({ ...x, summary: { ...x.summary, productiveShare: 1 } }));
+  const day = explore([{ hours: h }], { measure: 'parts', by: 'day', from: D, to: D + 2 * 86400, cfg, eurPerPart: 2 });
+  assert.deepEqual(day.rows.map(r => r.value), [960, 0]); assert.equal(day.total, 960); assert.equal(day.how, MEASURES.parts.how);
+  const sh = explore([{ hours: h }], { measure: 'parts', by: 'shift', from: D, to: D + 86400, cfg });
+  assert.deepEqual(sh.rows.map(r => [r.label, r.value]), [['2026-12-07 Early', 480], ['2026-12-07 Late', 480]]);
+  const pr = explore([{ hours: h }], { measure: 'producing', by: 'day', from: D, to: D + 86400, cfg });
+  assert.equal(Math.round(pr.rows[0].value * 100), 67);   // 16 of 24 hours
+  assert.equal(explore([{ hours: h }], { measure: 'value', by: 'week', from: D, to: D + 86400, cfg, eurPerPart: 2 }).rows[0].label, 'Week of 2026-12-07');
+});
+test('jobs from an ERP export: loose headers, two date styles, problems listed', () => {
+  const csv = 'Item;Order no;Qty;Due date\r\nValve bodies;1060;"1,200";14/12/2026\nCaps;1061;0;2026-12-20\nFlanges;1062;300;next week\n';
+  const { jobs, problems } = jobsFromCsv(csv, { now: D });
+  assert.deepEqual(jobs.map(j => [j.name, j.customer, j.qty, j.due, j.start]), [['Valve bodies', '1060', 1200, '2026-12-14', '2026-12-07T06:00'], ['Flanges', '1062', 300, '', '2026-12-07T06:00']]);
+  assert.equal(problems.length, 2);
+  assert.match(jobsFromCsv('a,b\n1,2').problems[0], /header row needs/);
+});

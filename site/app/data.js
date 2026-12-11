@@ -1,7 +1,7 @@
 // Where the app's data comes from: the signed-in user's sites in Supabase, or the simulated demo factory.
 // Both give the same shape, so every page works the same way on either:
 //   { id, name, demo, settings (raw site.json), hours, events, reports: [{ id, title, week_ending }], alerts, repairs }
-import { rest, rpc } from './api.js';
+import { rest, rpc, session } from './api.js';
 import { demoSite, FACTORIES } from './engine/demo-site.js';
 import { weeklyReport, byRobot } from './engine/analyse.js';
 import { siteSettings } from './engine/shifts.js';
@@ -33,7 +33,7 @@ export function demoData(factory = 'shop') {
   }
   // Alerts go out for the same checks as on a real site: joint current, joint temperature, safety stops.
   const alerts = d.hours.flatMap(h => (h.findings || []).filter(f => f.level === 'act' && /joint current|temperature|Safety stops/.test(f.check)).map(f => ({ at: h.periodFrom, robot: h.robot.serial, check: f.check })));
-  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [] }, hours: d.hours, events: d.events, reports,
+  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [], activity: demoKept(factory, 'activity') || [] }, hours: d.hours, events: d.events, reports,
     alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: factory === 'shop' ? d.partsCsv : null, qualityCsv: factory === 'shop' ? d.qualityCsv : null };
   made.set(factory, demo);
   return demo;
@@ -58,13 +58,23 @@ const KEPT = (f, k) => `halberd.demo.${k}.${f}`;
 function demoKept(f, k) { try { const v = JSON.parse(localStorage.getItem(KEPT(f, k))); return Array.isArray(v) ? v : null; } catch { return null; } }
 // Customer jobs and shift sign-offs, kept in the site settings with the rest (at most 30 jobs and 60 sign-offs, so the
 // settings stay small). In the demo they're kept in this browser.
-export async function saveList(data, key, list) {
+export async function saveList(data, key, list, note = null) {
   const max = { jobs: 30, signoffs: 60 }[key];
   if (!max) throw new Error(`Unknown list ${key}`);
-  const raw = { ...data.settings, [key]: list.slice(0, max) };
-  if (data.demo) { try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); } catch { /* private window */ } data.settings = raw; return; }
+  const raw = withActivity(data, { ...data.settings, [key]: list.slice(0, max) }, note);
+  if (data.demo) { try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); localStorage.setItem(KEPT(data.factory, 'activity'), JSON.stringify(raw.activity || [])); } catch { /* private window */ } data.settings = raw; return; }
   await saveSettings(data, raw);
 }
+// The activity log: who changed what, newest first, the last 60 changes. Kept with the settings, so it is a record for
+// the team, not a tamper-proof audit: anyone who can change the settings can change it.
+export function withActivity(data, raw, what) {
+  if (!what) return raw;
+  const who = data.demo ? 'You' : (session()?.email || '').split('@')[0] || 'Someone';
+  return { ...raw, activity: [{ at: Math.floor(Date.now() / 1000), who: who.slice(0, 40), what: String(what).slice(0, 120) }, ...(raw.activity || [])].slice(0, 60) };
+}
+// A customer's private link to one job (supabase/jobs.sql). Returns the token once.
+export const shareJob = (data, jobId, days) => rpc('monitor_share_job', { p_site: data.id, p_job: jobId, p_days: days });
+export const unshareJob = (data, jobId) => rpc('monitor_unshare_job', { p_site: data.id, p_job: jobId });
 
 function dedupeAlerts(list, settings) {
   const seen = new Set(), out = [];

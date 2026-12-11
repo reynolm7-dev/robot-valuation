@@ -27,3 +27,6 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f sites.test.sql 2>&1 | tail -3
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../api.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../api.sql 2>/dev/null     # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f api.test.sql 2>&1 | tail -3
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../jobs.sql 2>/dev/null
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../jobs.sql 2>/dev/null    # must be safe to re-run
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f jobs.test.sql 2>&1 | tail -3
