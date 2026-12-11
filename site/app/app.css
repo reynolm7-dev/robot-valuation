@@ -651,3 +651,29 @@ details.why:not([open]) { padding-bottom: 10px }
 .whybtns button[aria-pressed="true"] { background: var(--brass); color: #000; border-color: var(--brass) }
 tr.reason .pbar { background: color-mix(in srgb, var(--brass) 55%, var(--steel)) }
 #hookOut pre { max-height: 300px; overflow: auto }
+/* Shop-floor TV board: no chrome, large type, one tile per robot and machine, readable across the floor. */
+body.tvmode .top, body.tvmode #demoBar, body.tvmode #ledger, body.tvmode #tabs, body.tvmode #outliner { display: none !important }
+body.tvmode .shell { display: block }
+body.tvmode .shell main { max-width: none; margin: 0; padding: clamp(12px, 2vw, 32px) }
+.tvbar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 32px; border-bottom: 2px solid var(--ink); padding-bottom: 12px; margin-bottom: clamp(12px, 2vw, 24px) }
+.tvbar h1 { margin: 0; font-size: clamp(28px, 3.4vw, 56px) }
+.tvcount { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; font: 600 clamp(18px, 1.8vw, 30px)/1.2 var(--font-display); text-transform: uppercase; letter-spacing: .03em }
+.tvcount .lvl { display: inline-flex; align-items: center; gap: 8px }
+.tvcount .mark, .tvlvl .mark { width: 1em; height: 1em }
+.tvclock { margin: 0 0 0 auto; text-align: right; display: grid; color: var(--ink-muted); font-size: clamp(14px, 1.2vw, 20px) }
+.tvclock time { font: 700 clamp(32px, 3.6vw, 60px)/1 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums }
+.tvgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: clamp(10px, 1.4vw, 20px) }
+.tvtile { --tone: var(--rule-strong); background: var(--surface); border: 1px solid var(--hairline); border-top: 8px solid var(--tone); padding: clamp(14px, 1.6vw, 24px); display: flex; flex-direction: column; gap: 12px }
+.tvtile.act { --tone: var(--flag) } .tvtile.watch { --tone: var(--watch) } .tvtile.ok { --tone: var(--ok) }
+.tvtile header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap }
+.tvtile h2 { margin: 0; padding: 0; border: 0; font-size: clamp(22px, 2.2vw, 38px) }
+.tvlvl { margin: 0; display: inline-flex; align-items: center; gap: 8px; font: 700 clamp(20px, 2vw, 34px)/1 var(--font-display); text-transform: uppercase; letter-spacing: .03em }
+.tvtile.act .tvlvl { color: var(--flag) }
+.tvnums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 0 }
+.tvnums div { border-top: 1px solid var(--hairline); padding-top: 8px }
+.tvnums dt { color: var(--ink-muted); font-size: clamp(14px, 1.1vw, 18px) }
+.tvnums dd { margin: 2px 0 0; font: 700 clamp(34px, 3.4vw, 60px)/1 var(--font-display); font-variant-numeric: tabular-nums }
+.tvnums small { display: block; font: 400 clamp(13px, 1vw, 16px)/1.3 var(--font-sans); color: var(--ink-muted); margin-top: 4px }
+.tvnote { margin: auto 0 0; font-size: clamp(16px, 1.3vw, 22px); line-height: 1.35 }
+.tvtile.mach .tvnote { margin-top: 0 }
+.tvfoot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; margin-top: 24px; color: var(--ink-muted); font-size: 14px }

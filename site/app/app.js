@@ -196,7 +196,7 @@ function renderShell(sel = null) {
       `<b class="tiph">How this was worked out</b><p>Share of the time each robot was switched on that its program was running this week, averaged over the robots${prodNorm != null ? ', against the average of the weeks before' : ''}.</p>${kv(prod.map(y => [esc(nameOf(y.x.r)), `${pc(y.p.now)}${y.p.avg != null ? `, normal ${pc(y.p.avg)}` : ''}`]))}<p class="muted"><a href="#/weeks">See every week</a></p>`),
     fig('tipStops', 'Stops this week', String(stops),
       `<b class="tiph">Protective, safeguard and emergency stops</b>${kv(rows.map(x => [esc(nameOf(x.r)), String(stopsOf(x))]))}<p class="muted">Open a robot to see what came before each one. <a href="#/weeks">See every week</a></p>`),
-    `<nav class="flinks" aria-label="More">${latest ? `<span class="fresh">Data to ${esc(when(latest))}</span>` : ''}<a href="#/weeks">Weeks${goalsAll.length ? `, ${goalsAll.filter(x => x.met).length} of ${goalsAll.length} goals met` : ''}</a></nav>`
+    `<nav class="flinks" aria-label="More">${latest ? `<span class="fresh">Data to ${esc(when(latest))}</span>` : ''}<a href="#/weeks">Weeks${goalsAll.length ? `, ${goalsAll.filter(x => x.met).length} of ${goalsAll.length} goals met` : ''}</a><a href="#/tv">TV board</a></nav>`
   ].filter(Boolean).join('');
   const chips = l => [...by(l).map(x => `<a class="achip ${l}" href="${open(x.r)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(nameOf(x.r))}, ${esc(noteOf(x.a))}</span></a>`),
     ...mrows.filter(x => machineLevel(x.a) === l).map(x => `<a class="achip ${l}" href="${machineHref(x.m.id)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(x.m.machine.name)}, ${esc(machineNote(x.a))}</span></a>`)];
@@ -227,7 +227,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
 // Runs after each render and whenever a page fills in a part later (the line summary, traced parts, a robot tab).
 function frameSections(root = $('page')) {
   const parents = new Set([...root.querySelectorAll('h2')].map(h => h.parentElement)
-    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip')));
+    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile')));
   for (const p of parents) {
     let win = null;
     for (const el of [...p.children]) {
@@ -683,6 +683,56 @@ function monthPage() {
 function weeksGoals() {
   return `<h2>Goals this week</h2>${journalHtml(state.robots.map(r => ({ name: nameOf(r), href: `#/robot/${encodeURIComponent(r.serial)}`, goals: insightsOf(r)?.goals || [] })))}`;
 }
+// ---- Shop-floor TV: every robot and machine on one screen, large enough to read across the floor ------------------------
+// Read-only. A real site reloads its data every 5 minutes; the clock ticks every 30 seconds. The screen is kept awake
+// where the browser allows it.
+const tvState = { timer: null, clock: null, lock: null };
+function tvStop() { clearInterval(tvState.timer); clearInterval(tvState.clock); tvState.timer = tvState.clock = null;
+  tvState.lock?.release?.().catch(() => {}); tvState.lock = null; }
+function tvTile(r) {
+  const a = analysis(r), l = lvlOf(a), tz = state.site.timezone, last = r.hours.at(-1), s = last?.summary;
+  const today = localHour(Date.now() / 1000, tz).date, todays = r.hours.filter(h => localHour(Date.parse(h.periodFrom) / 1000, tz).date === today);
+  const cyclesToday = todays.reduce((n, h) => n + (h.summary?.cycles?.length || 0), 0), ppc = state.site.partsPerCycle || 1;
+  const stopsToday = todays.reduce((n, h) => n + (h.summary?.stops?.length || 0), 0);
+  const ct = s?.cycles?.length ? s.cycles.reduce((t, c) => t + c[1], 0) / s.cycles.length : null, target = state.site.target;
+  const age = last ? Date.now() - Date.parse(last.periodTo || last.periodFrom) : Infinity, quiet = age > 2 * 3600e3 && !state.data.demo;
+  const flags = a?.now ? a.findings.filter(f => f.level === l && l !== 'ok') : [];
+  return `<article class="tvtile ${l}" aria-label="${esc(nameOf(r))}, ${LEVEL_OF[l]}">
+<header><h2>${esc(nameOf(r))}</h2><p class="tvlvl lvl ${l}">${mark(l)} ${LEVEL_OF[l]}</p></header>
+<dl class="tvnums">
+<div><dt>Producing, last hour</dt><dd>${s ? pc(s.productiveShare) : 'n/a'}</dd></div>
+<div><dt>Parts today</dt><dd>${(cyclesToday * ppc).toLocaleString('en-IE')}</dd></div>
+<div><dt>Cycle time</dt><dd>${ct != null ? `${ct.toFixed(1)} s` : 'n/a'}${ct != null && target ? `<small>target ${target} s</small>` : ''}</dd></div>
+<div><dt>Stops today</dt><dd>${stopsToday}</dd></div>
+</dl>
+<p class="tvnote">${quiet ? '<b>No data for 2 hours: check the monitor PC is on.</b>' : flags.length ? esc(flags.map(f => f.check).join(', ')) : l === 'learning' ? 'Learning its normal' : 'Every check within its normal'}</p>
+</article>`;
+}
+function tvRender() {
+  const d = state.data, mrows = machineRows();
+  const latest = Math.max(0, ...state.robots.map(r => Date.parse(r.hours.at(-1)?.periodTo || r.hours.at(-1)?.periodFrom) || 0));
+  const all = [...state.robots.map(r => lvlOf(analysis(r))), ...mrows.map(x => x.a ? machineLevel(x.a) : 'learning')];
+  const counts = ORDER.map(l => [l, all.filter(x => x === l).length]).filter(([, n]) => n);
+  const clock = () => new Date().toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', timeZone: state.site.timezone });
+  page(`<div class="tvbar"><h1>${esc(d.name)}</h1><p class="tvcount">${counts.map(([l, n]) => `<span class="lvl ${l}">${mark(l)} ${n} ${LEVEL_OF[l]}</span>`).join('')}</p>
+<p class="tvclock"><time id="tvClock">${clock()}</time><span>${latest ? `Data to ${esc(when(latest))}` : 'No data yet'}</span></p></div>
+<div class="tvgrid">${state.robots.map(tvTile).join('')}
+${mrows.map(x => { const l = x.a ? machineLevel(x.a) : 'learning'; return `<article class="tvtile mach ${l}" aria-label="${esc(x.m.machine.name)}, ${LEVEL_OF[l]}"><header><h2>${esc(x.m.machine.name)}</h2><p class="tvlvl lvl ${l}">${mark(l)} ${LEVEL_OF[l]}</p></header><p class="tvnote">${esc((t => t.charAt(0).toUpperCase() + t.slice(1))(x.a ? machineNote(x.a) : 'Learning its normal'))}</p></article>`; }).join('')}</div>
+<p class="tvfoot"><span>Halberd only reads the robots' data. ${d.demo ? 'Demo factory, made-up data.' : 'Updates every 5 minutes.'}</span>
+<span><button type="button" class="secondary small" id="tvFull">Full screen</button> <a href="#/robots">Leave the TV board</a></span></p>`, 'tv', 'tv');
+  $('tvFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => say('This browser would not go full screen. Press F11.', true));
+  clearInterval(tvState.clock); tvState.clock = setInterval(() => { const c = $('tvClock'); if (c) c.textContent = clock(); else tvStop(); }, 30e3);
+}
+async function tvPage() {
+  tvRender();
+  if (!tvState.lock && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { tvState.lock = l; }).catch(() => {});
+  clearInterval(tvState.timer);
+  if (!state.data.demo) tvState.timer = setInterval(async () => {
+    if (!location.hash.startsWith('#/tv')) return tvStop();
+    try { const site = state.sites.find(x => x.id === state.data.id); if (site) { useData(await loadSite(site)); tvRender(); } } catch { /* keep the last board; try again next time */ }
+  }, 5 * 60e3);
+}
+
 // ---- Why the program stopped: one tap a lost hour, at the cell ---------------------------------------------------------
 // The monitor sees that the program stopped, not why. Each hour that lost 10 minutes or more for other reasons than a
 // safety stop gets a row of reasons; one tap saves it and the downtime chart splits the lost time by reason.
@@ -1186,7 +1236,7 @@ function handoverPage() {
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Robots', '#/robots'], ['Line', '#/line'], ['Plan: what if and a new cell', '#/plan'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Weeks and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Monthly summary', '#/month']];
+  const pages = [['Robots', '#/robots'], ['Line', '#/line'], ['Plan: what if and a new cell', '#/plan'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Weeks and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
@@ -1222,13 +1272,14 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: (a, b) => linePage(a, b, 'plan'), weeks: historyPage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: historyPage, history: historyPage, month: monthPage, machine: machineRoute };
+const ROUTES = { tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: (a, b) => linePage(a, b, 'plan'), weeks: historyPage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: historyPage, history: historyPage, month: monthPage, machine: machineRoute };
 async function route() {
   say('');
   const [, name = 'robots', arg, sub] = location.hash.split('/');
+  document.body.classList.toggle('tvmode', name === 'tv'); if (name !== 'tv') tvStop();
   if (!state.data && !['connect', 'account'].includes(name)) return startPage();
   try { await (ROUTES[name] || robotsPage)(arg && decodeURIComponent(arg), sub);
-    if (name !== 'robots' && ROUTES[name]) renderShell(name === 'robot' ? decodeURIComponent(arg || '') : name === 'machine' ? `m:${decodeURIComponent(arg || '')}` : null);
+    if (name !== 'robots' && name !== 'tv' && ROUTES[name]) renderShell(name === 'robot' ? decodeURIComponent(arg || '') : name === 'machine' ? `m:${decodeURIComponent(arg || '')}` : null);
   } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
 }
 
