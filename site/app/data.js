@@ -58,26 +58,43 @@ const KEPT = (f, k) => `halberd.demo.${k}.${f}`;
 function demoKept(f, k) { try { const v = JSON.parse(localStorage.getItem(KEPT(f, k))); return Array.isArray(v) ? v : null; } catch { return null; } }
 // Customer jobs and shift sign-offs, kept in the site settings with the rest (at most 30 jobs and 60 sign-offs, so the
 // settings stay small). In the demo they're kept in this browser.
-export async function saveList(data, key, list, note = null) {
+export async function saveList(data, key, list, note = null, subject = null) {
   const max = { jobs: 30, signoffs: 60 }[key];
   if (!max) throw new Error(`Unknown list ${key}`);
   const raw = { ...data.settings, [key]: list.slice(0, max) };
   if (data.demo) { try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); } catch { /* private window */ } data.settings = raw; }
   else await saveSettings(data, raw);
-  await logActivity(data, note);
+  await logActivity(data, note, subject);
 }
-// The activity log: who changed what, newest first (supabase/activity.sql). The server records who and when, and no
-// one can edit an entry. A change is saved even if noting it fails. In the demo it is kept in this browser.
-export async function logActivity(data, what) {
+// The activity log: who changed what, and the comments people leave on a robot, a job or the site, newest first
+// (supabase/activity.sql). The server records who and when; no one can edit an entry, and only its author can delete a
+// comment. A change is saved even if noting it fails. In the demo it is all kept in this browser.
+// subject: 'robot:<serial>', 'job:<id>' or 'site', so the entry shows on that record's timeline.
+const ACTIVITY_LIMIT = 300;
+function keepDemoActivity(data, list) {
+  data.activity = list.slice(0, ACTIVITY_LIMIT);
+  try { localStorage.setItem(KEPT(data.factory, 'activity'), JSON.stringify(data.activity)); } catch { /* private window */ }
+}
+const reloadActivity = async data => { data.activity = await rpc('monitor_site_activity', { p_site: data.id, p_limit: ACTIVITY_LIMIT }); };
+export async function logActivity(data, what, subject = null) {
   if (!what) return;
   what = String(what).trim().slice(0, 120);
-  if (data.demo) {
-    data.activity = [{ at: Math.floor(Date.now() / 1000), who: 'You', what }, ...(data.activity || [])].slice(0, 60);
-    try { localStorage.setItem(KEPT(data.factory, 'activity'), JSON.stringify(data.activity)); } catch { /* private window */ }
-    return;
-  }
-  try { await rpc('monitor_log_activity', { p_site: data.id, p_what: what }); data.activity = await rpc('monitor_site_activity', { p_site: data.id, p_limit: 60 }); }
+  if (data.demo) return keepDemoActivity(data, [{ at: Math.floor(Date.now() / 1000), who: 'You', what, kind: 'change', subject }, ...(data.activity || [])]);
+  try { await rpc('monitor_log_activity', { p_site: data.id, p_what: what, p_subject: subject }); await reloadActivity(data); }
   catch { /* the change itself is saved */ }
+}
+export async function addComment(data, subject, text) {
+  const what = String(text || '').trim();
+  if (!what) throw new Error('Write a comment first.');
+  if (what.length > 500) throw new Error('A comment can be up to 500 characters.');
+  if (data.demo) return keepDemoActivity(data, [{ id: Date.now(), at: Math.floor(Date.now() / 1000), who: 'You', what, kind: 'comment', subject, mine: true }, ...(data.activity || [])]);
+  await rpc('monitor_add_comment', { p_site: data.id, p_subject: subject, p_text: what });
+  await reloadActivity(data);
+}
+export async function deleteComment(data, id) {
+  if (data.demo) return keepDemoActivity(data, (data.activity || []).filter(x => !(x.kind === 'comment' && x.id === id)));
+  await rpc('monitor_delete_comment', { p_site: data.id, p_id: id });
+  await reloadActivity(data);
 }
 // A customer's private link to one job (supabase/jobs.sql). Returns the token once.
 export const shareJob = (data, jobId, days) => rpc('monitor_share_job', { p_site: data.id, p_job: jobId, p_days: days });
@@ -110,7 +127,7 @@ export async function loadSite(site, { days = 42 } = {}) {
     rest(`monitor_uploads?site_id=eq.${site.id}&kind=eq.event&received_at=gte.${recent}&select=id,body&order=id.desc&limit=40`),
     rest(`monitor_reports?site_id=eq.${site.id}&select=id,title,week_ending&order=week_ending.desc&limit=30`),
     rest(`monitor_alerts?site_id=eq.${site.id}&select=subject,sent_at&order=sent_at.desc&limit=10`),
-    rpc('monitor_site_activity', { p_site: site.id, p_limit: 60 }).catch(() => []),
+    rpc('monitor_site_activity', { p_site: site.id, p_limit: ACTIVITY_LIMIT }).catch(() => []),
   ]);
   return { id: site.id, name: site.name, demo: false, active: site.active, settings: site.settings || {},
     hours: hours.map(r => r.body).filter(b => b?.periodFrom), events: events.map(r => ({ ...r.body, id: r.id })).filter(e => e?.at),

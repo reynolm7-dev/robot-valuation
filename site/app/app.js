@@ -2,7 +2,7 @@
 //   #/home  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, logActivity, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
+import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, shiftAt, localHour } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
@@ -25,6 +25,8 @@ import { downtime, oee, weekStats, weekOnWeek, goals, lostHours, REASONS, progra
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
 import { byMachine, analyseMachine, machinePeriod } from './engine/machines.js';
 import { todayOutput, wins, jobProgress, partsBetween, signoffCheck, trialScore, explore, MEASURES, jobsFromCsv } from './engine/business.js';
+import { eventLog, timelineFor, dayKey } from './engine/timeline.js';
+import { timelineHtml } from './timeline-ui.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
 
 const $ = id => document.getElementById(id);
@@ -560,7 +562,7 @@ async function robotPage(serial, sub) {
   // A site's reports name their robot in the title ("…, serial 20235300101"); one without a serial can only be placed
   // when the site has a single robot.
   const reports = state.data.reports.filter(x => reportRobot(x) === r.serial);
-  const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Reports']];
+  const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Reports'], ['timeline', 'Timeline']];
   const tab = T.some(([k]) => k === sub) ? sub : 'health';
   const bc = a.base?.meanCurrent?.[j], nc = a.now?.meanCurrent?.[j];
   const gauge = tab === 'health' && bc > 0 && nc > 0 ? comparator({ joint: JOINTS[j], base: bc, now: nc, limits: LIMITS.currentRise }) : null;
@@ -591,6 +593,7 @@ ${a.stops.map(s => `<tr><td class="num" data-label="When">${esc(when(s.at * 1000
 <p class="row"><a href="#" id="stopsCsv" class="btn secondary">Download every stop as CSV</a></p>
 <p class="muted small">Once you find why a stop happened, note it here. It shows in this robot's weekly reports${state.data.demo ? ', and in the demo it stays in this browser' : ' for everyone on this site'}.</p>` : '<p class="muted">None recorded this week.</p>'}
 ${(() => { const dn = insightsOf(r)?.down; return dn ? `<h2>Where the time went</h2>${downtimeLead(dn.lostS, dn.rows, nameOf(r))}${paretoHtml(dn.rows, { lostS: dn.lostS })}` : ''; })()}`,
+    timeline: () => `<h2>Timeline</h2><p class="muted small">What happened to this robot, newest first: stops and the causes found, service, alerts, changes and comments.</p><div id="tlBox"></div>`,
     records: () => `<h2>Weekly reports</h2>
 ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">${x.soFar ? 'This week so far' : `Week to ${esc(x.week_ending)}`}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
   };
@@ -599,6 +602,7 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
 <nav class="rtabs" data-serial="${esc(r.serial)}" aria-label="Robot sections">${T.map(([k, label]) => `<a href="${base}/${k}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
 <section class="rtab" aria-label="${T.find(([k]) => k === tab)[1]}">${body[tab]()}</section>`, 'robots', '', same ? '.rtabs' : null);
   if (gauge) gauge.mount(document.querySelector('.rtab'));
+  if (tab === 'timeline') drawTimeline($('tlBox'), `robot:${r.serial}`);
   if (tab === 'health' && $('cmpWith')) {
     // Drawn at the width it has, so its labels stay readable on a phone instead of shrinking with the picture.
     const cw = () => Math.min(640, ($('cmpOut').clientWidth || 640) > 900 ? 640 : ($('cmpOut').clientWidth || 640) - 26);
@@ -891,7 +895,7 @@ function linePage(_, __, mode = 'line') {
   const stations = state.robots.map(r => stationProfile(nameOf(r), r.hours, { from: since }));
   const opts = () => ({ hoursPerWeek: +$('lHours').value || 40, eurPerPart: $('lEur').value === '' ? null : +$('lEur').value });
   page(`<h1>${isPlan ? 'Plan' : 'Line'}</h1>
-<p class="lead">${isPlan ? 'Try a change before making it, or a new robot before buying it. The same simulation of the line as the Line page, from each robot\'s real cycle times and stops over the last two weeks.' : 'The robots in the order parts pass through them, simulated from their real cycle times and stops over the last two weeks. Change the order in <a href="#/settings">Settings</a>. To try a change, use <a href="#/plan">Plan</a>.'}</p>
+<p class="lead">${isPlan ? 'Try a change before making it, or a new robot before buying it. The same simulation of the line as the Line page, from each robot\'s real cycle times and stops over the last two weeks.' : 'The robots in the order parts pass through them, simulated from their real cycle times and stops over the last two weeks. Change the order in <a href="#/settings">Settings</a>.'}</p>
 <div class="row inputs"><label>Hours the line runs a week <input id="lHours" type="number" min="1" max="168" value="${s.hoursPerWeek || 40}"></label>
 <label>Value of a part, € <input id="lEur" type="number" min="0" step="0.1" value="${s.eurPerPart ?? ''}"></label></div>
 ${isPlan ? '' : `<div id="lineToday"></div>
@@ -1494,7 +1498,7 @@ ${left && !setupHidden() ? `<div class="hcell sguide">${setupHtml(setup, { hide:
 ${hourBars(t.byHour, tz)}
 <p class="small muted">Counted at ${esc(nameOf(out))}, the last robot on the line${ppc() > 1 ? `, ${ppc()} parts a cycle` : ''}.${ep ? ` Valued at €${ep.toFixed(2)} a part from Settings.` : ' <a href="#/settings">Say what a part is worth</a> to see euro.'}</p></div>
 <div class="hcell"><h2>To do</h2>${todo.length ? `<ul class="todo">${todo.slice(0, 7).map(x => `<li class="${x.l}"><a href="${x.href}"><span class="tdmark">${x.l === 'task' ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/></svg>' : mark(x.l)}</span><span class="tdtext"><b>${esc(x.title)}</b>${x.pay ? `<span class="small muted">${esc(x.pay)}</span>` : ''}</span><span class="tdgo">${esc(x.go)}</span></a></li>`).join('')}</ul>${todo.length > 7 ? `<p class="small muted">${todo.length - 7} more on the <a href="#/robots">Robots</a> page.</p>` : ''}` : '<p class="result">Nothing to do. Every robot is at its normal, and every job is on time.</p>'}</div>
-<div class="hcell"><h2>Jobs</h2>${jobs.length ? `<ul class="jobmini">${jobs.map(j => `<li><a href="#/jobs"><span><b>${esc(j.job.name)}</b> <span class="muted small">${esc(j.job.customer || '')}</span></span><span class="jst ${j.p.status}">${esc(j.p.note)}</span></a>${progressBar(j.p)}<span class="small muted">${num(j.p.made)} of ${num(j.p.qty)}${j.p.eta ? `, done about ${esc(dayOf(j.p.eta))}` : ''}${j.p.due ? `, due ${esc(dayOf(j.p.due))}` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">No open jobs. Add a customer order and Halberd tracks it from the robot\'s own count.</p>'}
+<div class="hcell"><h2>Jobs</h2>${jobs.length ? `<ul class="jobmini">${jobs.map(j => `<li><a href="#/job/${encodeURIComponent(j.job.id)}"><span><b>${esc(j.job.name)}</b> <span class="muted small">${esc(j.job.customer || '')}</span></span><span class="jst ${j.p.status}">${esc(j.p.note)}</span></a>${progressBar(j.p)}<span class="small muted">${num(j.p.made)} of ${num(j.p.qty)}${j.p.eta ? `, done about ${esc(dayOf(j.p.eta))}` : ''}${j.p.due ? `, due ${esc(dayOf(j.p.due))}` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">No open jobs. Add a customer order and Halberd tracks it from the robot\'s own count.</p>'}
 <p><a class="btn secondary" href="#/jobs">${jobs.length ? 'All jobs' : 'Add a job'}</a></p></div>
 </div><div class="hside">
 <div class="hcell"><h2>Wins this week</h2>${w.length ? `<ul class="wins">${w.map(x => `<li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><b>${esc(x.title)}</b><span class="small muted">${esc(x.detail)}</span></span></li>`).join('')}</ul>` : '<p class="small muted">Wins show here as the weeks build up: a best shift, more parts than last week, days without a safety stop.</p>'}</div>
@@ -1502,7 +1506,7 @@ ${trial ? `<div class="hcell"><h2>Since Halberd started</h2><p class="small mute
 <div class="hcell"><h2>Last 7 days</h2><dl class="hkv"><dt>Parts made</dt><dd>${num(wk)}${wkLast ? ` <span class="delta ${wk >= wkLast ? 'up' : 'down'}">${wk >= wkLast ? '+' : '−'}${Math.abs(Math.round((wk / wkLast - 1) * 100))}%</span>` : ''}</dd>
 ${ep ? `<dt>Output</dt><dd>${eur(wk * ep)}</dd>` : ''}<dt>Robots</dt><dd>${state.robots.length}</dd>${state.machines.length ? `<dt>Machines</dt><dd>${state.machines.length}</dd>` : ''}</dl><p class="small"><a href="#/weeks">See every week</a></p></div>
 <div class="hcell"><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
-<div class="hcell"><h2>Recent activity</h2>${activityHtml(4)}${(state.data.activity || []).length > 4 ? '<p class="small"><a href="#/settings/setActivity">See all activity</a></p>' : ''}</div>
+<div class="hcell"><h2>What happened</h2>${happenedHtml(5)}<p class="small"><a href="#/timeline">See the timeline</a></p></div>
 <div class="hcell"><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>
 </div></div>`, 'home', 'wide');
   if ($('hideSetup')) $('hideSetup').onclick = () => { try { localStorage.setItem(setupKey(), '1'); } catch {} homePage(); say('Setup guide hidden. Settings still has every step.'); };
@@ -1522,6 +1526,59 @@ function setupHtml(steps = setupSteps(), { hide = false } = {}) {
 }
 const progressBar = p => `<div class="meter ${p.status}" role="progressbar" aria-valuemin="0" aria-valuemax="${p.qty}" aria-valuenow="${p.made}" aria-label="Parts made"><span style="width:${Math.min(100, p.share * 100)}%"></span></div>`;
 
+// ---- The event log and timelines --------------------------------------------------------------------------------
+// One list of what happened on the site (engine/timeline.js), from the records Halberd already keeps plus comments.
+const tlView = { kind: 'all', shown: 40 };
+const tlNow = () => Math.max(dataEnd(), Math.floor(Date.now() / 1000));
+function siteLog() {
+  const robots = state.robots.map(r => ({ serial: r.serial, name: nameOf(r),
+    stops: r._stopList ||= r.events.map(e => ({ id: e.id ?? null, at: e.at, kind: e.kind, seconds: stopStory(e).seconds })) }));
+  const d = state.data;
+  return eventLog({ robots, causes: d.settings.causes || {}, jobs: jobRows(), signoffs: d.settings.signoffs || [], repairs: d.repairs || {},
+    alerts: d.alerts || [], activity: d.activity || [], now: tlNow(), tz: state.site.timezone });
+}
+// Draws one record's timeline into box: subject 'robot:<serial>', 'job:<id>' or 'site' (every entry, with filters).
+function drawTimeline(box, subject, { where = subject === 'site' } = {}) {
+  if (!box) return;
+  const tz = state.site.timezone, redraw = () => drawTimeline(box, subject, { where });
+  box.innerHTML = timelineHtml(timelineFor(siteLog(), subject), { subject, tz, where, kind: where ? tlView.kind : 'all', shown: tlView.shown,
+    demo: !!state.data.demo, today: dayKey(tlNow(), tz) });
+  box.querySelector('#tlPost').onsubmit = e => { e.preventDefault();
+    busy(e.submitter, async () => { await addComment(state.data, subject, box.querySelector('#tlText').value); say('Comment posted.'); redraw(); }); };
+  box.querySelectorAll('[data-tldel]').forEach(b => b.onclick = () => {
+    if (!confirm('Delete this comment? This can\'t be undone.')) return;
+    busy(b, async () => { await deleteComment(state.data, +b.dataset.tldel); say('Comment deleted.'); redraw(); }); });
+  box.querySelectorAll('[data-tlkind]').forEach(b => b.onclick = () => { tlView.kind = b.dataset.tlkind; tlView.shown = 40; redraw(); });
+  const more = box.querySelector('#tlMore'); if (more) more.onclick = () => { tlView.shown += 40; redraw(); };
+}
+function timelinePage() {
+  tlView.shown = 40;
+  page(`<h1>Timeline</h1>
+<p class="lead">Everything that happened on this site, newest first: stops and the causes found, jobs started and done, shifts signed off, service, alerts, changes and comments.</p>
+<div id="tlBox"></div>`, 'home');
+  drawTimeline($('tlBox'), 'site');
+}
+// One job: its progress, its facts, and its timeline with comments.
+function jobPage(id) {
+  const row = jobRows().find(x => x.job.id === id);
+  if (!row) return page('<p>That job isn\'t on this site any more. <a href="#/jobs">All jobs</a></p>', 'jobs');
+  const { job, r, p } = row;
+  page(`<p><a href="#/jobs">All jobs</a></p><h1>${esc(job.name)}</h1>
+<p class="lead">${esc([job.customer, `${num(p.qty)} parts`].filter(Boolean).join(', '))}</p>
+<div class="recgrid"><div class="recmain">
+<div class="hcell"><h2>Progress</h2><p><span class="jst ${p.status}">${esc(p.note)}</span></p>${progressBar(p)}
+<p class="small">${num(p.made)} of ${num(p.qty)} made${p.rate ? `, ${num(p.rate)} a day over the last 3 days` : ''}.${p.status === 'behind' && p.need ? ` ${num(p.need)} a day needed to make the due date.` : ''}</p></div>
+<h2>Timeline</h2><div id="tlBox"></div></div>
+<aside class="recside hcell" aria-label="Job details"><h2>Details</h2><dl class="hkv">
+<dt>Counted at</dt><dd>${r ? `<a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a>` : 'No robot'}</dd>
+<dt>Starts</dt><dd>${esc(String(job.start || '').replace('T', ' '))} UTC</dd>
+<dt>Due</dt><dd>${p.due ? esc(dayOf(p.due)) : 'None'}</dd>
+<dt>${p.status === 'done' ? 'Done' : 'Done about'}</dt><dd>${p.eta ? esc(dayOf(p.eta)) : 'n/a'}</dd>
+<dt>Parts a cycle</dt><dd>${ppc()}</dd></dl>
+<p class="small"><a href="#/jobs">Share it with the customer or remove it on Jobs</a></p></aside></div>`, 'jobs');
+  drawTimeline($('tlBox'), `job:${job.id}`);
+}
+
 // ---- Jobs: customer orders tracked from the robot's own cycle count ----------------------------------------------
 function jobRows() {
   const end = dataEnd(), out = outputRobot();
@@ -1540,7 +1597,7 @@ function jobsPage() {
 <p class="lead">Customer orders, tracked from the robot's own cycle count. Halberd says when each will be done at the rate of the last 3 days, and which are behind.</p>
 <div class="jsum" style="margin-bottom:16px"><div><span class="hbig">${open.length}</span><span class="hunit">open</span></div><div><span class="hbig">${behind}</span><span class="hunit">behind</span></div>${value != null ? `<div><span class="hbig">${eur(value)}</span><span class="hunit">still to make</span></div>` : ''}</div>
 <div class="listframe"><table class="jobtable"><thead><tr><th scope="col">Job</th><th scope="col">Progress</th><th scope="col">Rate</th><th scope="col">Done about</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col"><span class="vh">Actions</span></th></tr></thead>
-<tbody>${rows.length ? rows.map(({ job, r, p }) => `<tr><td><b>${esc(job.name)}</b><span class="small muted">${esc(job.customer || '')}${r && state.robots.length > 1 ? `, ${esc(nameOf(r))}` : ''}</span></td>
+<tbody>${rows.length ? rows.map(({ job, r, p }) => `<tr><td><a class="reclink" href="#/job/${encodeURIComponent(job.id)}"><b>${esc(job.name)}</b></a><span class="small muted">${esc(job.customer || '')}${r && state.robots.length > 1 ? `, ${esc(nameOf(r))}` : ''}</span></td>
 <td>${progressBar(p)}<span class="small">${num(p.made)} of ${num(p.qty)}</span></td><td>${p.rate ? `${num(p.rate)} a day` : '<span class="muted">n/a</span>'}</td>
 <td>${p.eta ? esc(dayOf(p.eta)) : '<span class="muted">n/a</span>'}</td><td>${p.due ? esc(dayOf(p.due)) : '<span class="muted">None</span>'}</td>
 <td><span class="jst ${p.status}">${esc(p.note)}</span>${p.status === 'behind' && p.need ? `<span class="small muted">${num(p.need)} a day needed</span>` : ''}</td>
@@ -1580,23 +1637,23 @@ ${problems.length ? `<ul class="small">${problems.slice(0, 8).map(x => `<li>${es
     $('jsMake').onclick = () => busy($('jsMake'), async () => {
       const token = await shareJob(state.data, j.id, +$('jsDays').value), url = new URL(`shared.html#j=${token}`, location.href).href;
       $('jsOut').innerHTML = `<p class="keyonce"><b>Copy this link now.</b> It is shown once.<br><input readonly value="${esc(url)}" aria-label="Link for the customer" onclick="this.select()"></p>`;
-      await logActivity(state.data, `Shared ${j.name} with the customer for ${$('jsDays').value} days`); });
+      await logActivity(state.data, `Shared ${j.name} with the customer for ${$('jsDays').value} days`, `job:${j.id}`); });
     $('jsEnd').onclick = () => busy($('jsEnd'), async () => {
       const n = await unshareJob(state.data, j.id); say(n ? `Ended ${n} link${n === 1 ? '' : 's'} to ${j.name}.` : `${j.name} had no links.`);
-      if (n) await logActivity(state.data, `Ended the customer links to ${j.name}`); });
+      if (n) await logActivity(state.data, `Ended the customer links to ${j.name}`, `job:${j.id}`); });
   });
   $('jobForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
     busy(e.submitter, async () => {
       const job = { id: `j${Date.now().toString(36)}`, name: String(f.get('name')).trim().slice(0, 60), customer: String(f.get('customer') || '').trim().slice(0, 60),
         qty: Math.round(+f.get('qty')), robot: f.get('robot') || outputRobot()?.serial || '', start: String(f.get('start')), due: String(f.get('due') || '') };
       const keep = (state.data.settings.jobs || []).filter((j, k, all) => k < 29 || jobRows().find(x => x.job === j)?.p.status !== 'done');
-      await saveList(state.data, 'jobs', [job, ...keep], `Added job ${job.name}, ${job.qty} parts`);
+      await saveList(state.data, 'jobs', [job, ...keep], `Added job ${job.name}, ${job.qty} parts`, `job:${job.id}`);
       say(`Added ${job.name}.`); jobsPage();
     }); };
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => busy(b, async () => {
     const j = (state.data.settings.jobs || []).find(x => x.id === b.dataset.del);
     if (!j || !confirm(`Remove ${j.name}? This can't be undone.`)) return;
-    await saveList(state.data, 'jobs', state.data.settings.jobs.filter(x => x !== j), `Removed job ${j.name}`); say(`Removed ${j.name}.`); jobsPage();
+    await saveList(state.data, 'jobs', state.data.settings.jobs.filter(x => x !== j), `Removed job ${j.name}`, `job:${j.id}`); say(`Removed ${j.name}.`); jobsPage();
   }));
 }
 
@@ -1715,13 +1772,18 @@ ${compareHtml()}`, 'reports');
 }
 const dayStartOf = t => { const top = Math.floor(t / 3600) * 3600; return top - localHour(top, state.site.timezone).hour * 3600; };
 
-// The activity log, newest first.
-const activityHtml = (n = 60) => { const a = (state.data.activity || []).slice(0, n);
+// The latest few timeline entries for Home, each linked to its record.
+const happenedHtml = n => { const log = siteLog().slice(0, n), tz = state.site.timezone;
+  const href = e => e.subject.startsWith('job:') ? `#/job/${encodeURIComponent(e.subject.slice(4))}` : e.subject.startsWith('robot:') ? `#/robot/${encodeURIComponent(e.subject.slice(6))}/timeline` : '#/timeline';
+  return log.length ? `<ul class="activity happened">${log.map(e => `<li class="${e.tone}"><a href="${href(e)}">${esc(e.kind === 'comment' ? `${e.who}: “${e.title}”` : e.title)}</a><span class="small muted">${esc([e.where, when(e.at * 1000)].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>`
+    : '<p class="small muted">Stops, causes found, jobs, sign-offs and comments show here as they happen.</p>'; };
+// The activity log (changes only, not comments), newest first.
+const activityHtml = (n = 60) => { const a = (state.data.activity || []).filter(x => x.kind !== 'comment').slice(0, n);
   return a.length ? `<ul class="activity">${a.map(x => `<li><span>${esc(x.what)}</span><span class="small muted">${esc(x.who)}, ${esc(when(x.at * 1000))}</span></li>`).join('')}</ul>` : '<p class="small muted">Nothing yet. Jobs, sign-offs, settings and customer links show here as people change them.</p>'; };
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Apps and connections', '#/apps'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
+  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Apps and connections', '#/apps'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
@@ -1757,7 +1819,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
+const ROUTES = { timeline: timelinePage, job: jobPage, explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
 async function route() {
   say('');
   const [, name = 'home', arg, sub] = location.hash.split('/');

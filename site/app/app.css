@@ -783,3 +783,32 @@ body.tvmode .shell main { max-width: none; margin: 0; padding: clamp(12px, 2vw, 
 .setup details.done svg { stroke: var(--brass) }
 .sgbody { padding: 0 0 12px 30px; max-width: 62ch } .sgbody p { margin: 0 0 10px }
 .trialnote { margin: 6px 0 0; font-size: 14px; color: var(--ink-muted) }
+
+/* Timeline: a record's history, newest first, grouped by day, with comments in the same stream (timeline-ui.js) */
+.tline { margin-top: 8px }
+.tlpost { display: grid; gap: 8px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--rule); margin-bottom: 18px }
+.tlpost label { font-weight: 600 }
+.tlpost textarea { width: 100%; min-height: 64px; resize: vertical; font: 16px/1.45 var(--font-sans); padding: 10px 12px; border: 1px solid var(--rule-strong); background: var(--ground); color: var(--ink) }
+.tlpostrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px }
+.tlfilter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px }
+.chipbtn { min-height: 36px; padding: 0 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong); font: 500 14px/1 var(--font-sans); cursor: pointer }
+.chipbtn[aria-pressed="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink) }
+.tlday { font: 600 14px/1.2 var(--font-sans); color: var(--muted); margin: 18px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--rule-strong) }
+.tlist { list-style: none; margin: 0; padding: 0; position: relative }
+.tlist::before { content: ""; position: absolute; left: 7px; top: 10px; bottom: 10px; width: 1px; background: var(--rule) }
+.tl { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 12px; padding: 9px 0; align-items: start }
+.tlmark { position: relative; width: 12px; height: 12px; margin: 5px 2px 0; background: var(--ground); border: 2px solid var(--muted); border-radius: 50% }
+.tl.good .tlmark { border-radius: 0; background: var(--ok); border-color: var(--ok) }
+.tl.watch .tlmark { border: 0; width: 14px; height: 13px; margin: 4px 1px 0; background: var(--watch); clip-path: polygon(50% 0, 100% 100%, 0 100%) }
+.tl.act .tlmark { border: 0; width: 14px; height: 14px; margin: 4px 1px 0; background: var(--flag); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%) }
+.tl.k-comment .tlmark { border-color: var(--brass); background: var(--brass) }
+.tlbody p { margin: 0 } .tlbody .small { margin-top: 2px }
+.tltitle { font-weight: 500 }
+.tlnote { margin: 0; padding: 8px 12px; background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--brass); white-space: pre-wrap; overflow-wrap: anywhere }
+.tltime { font: 500 13px/1.6 var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap }
+.happened li { grid-template-columns: minmax(0, 1fr) } .happened a { color: var(--ink) }
+/* A record page: main column with the timeline, a narrow column of facts beside it */
+.recgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 24px; align-items: start; margin-top: 12px }
+.recside { position: sticky; top: 12px }
+.reclink { color: var(--ink) }
+@media (max-width: 820px) { .recgrid { grid-template-columns: minmax(0, 1fr) } .recside { position: static; order: -1 } }

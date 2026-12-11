@@ -52,12 +52,14 @@ async function check(p, label) {
     const tab = async (hash, sel, label) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 30000 }); await p.waitForTimeout(150); await check(p, `${tag} demo ${label}`); n++; };
     await tab('#/home', '.hfig', 'home');
     await tab('#/jobs', '.jobtable', 'jobs');
+    await tab('#/timeline', '.tlfilter', 'timeline');
     await tab('#/shifts', '#soForm', 'shift sign-off');
     await tab('#/apps', '.apps', 'apps');
     await tab('#/explore', '.exbars', 'explore');
     await tab('#/robot/20235300102', '.rtabs', 'robot');
     for (const t of ['production', 'wear', 'energy']) await tab('#/robot/20235300102/' + t, '.rtab', 'robot ' + t);
     await tab('#/robot/20235300102/records', '.rtab', 'robot records');
+    await tab('#/robot/20235300102/timeline', '#tlPost', 'robot timeline');
     await tab('#/line', '#lineToday table', 'line');
     await tab('#/reports', '#weeks', 'reports with weeks');
     await tab('#/explore', '#sidebyside', 'robots side by side');

@@ -162,6 +162,7 @@ temperatures and modes), and the agent's version. No camera, no program, no file
 |---|---|
 | `rtde.mjs` | RTDE client (protocol version 2): subscribes to output fields at a set rate |
 | `business.mjs` | Parts made today against the same day last week, wins worth telling the team, customer jobs tracked from the cycle count, and shift sign-offs against it. Pure, runs in the browser |
+| `timeline.mjs` | The event log behind each timeline: stops grouped by day, causes found, service, alerts, jobs started and done, shift sign-offs, changes and comments, each on its robot, job or the site. Pure, runs in the browser |
 | `dashboard.mjs` | Dashboard Server queries (read only): model, serial number, software version, and the loaded program once a minute (from 0.2.0), sent in each hourly summary |
 | `rules.mjs` | Cycle detection, summaries and findings. Pure functions; tests in `rules.test.mjs` (`npm test`) |
 | `shifts.mjs` | Production by shift and day for the weekly report, from `site.json` |

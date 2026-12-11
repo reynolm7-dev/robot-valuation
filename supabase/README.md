@@ -15,7 +15,7 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 | `monitor_reports` | Weekly reports published to the online view (`online.sql`) | Staff and the site's members |
 | `monitor_shares` | Hashes of private report links and when they expire (`online.sql`) | Nobody directly; only through the share functions |
 | `monitor_hook_outbox` | Work-order webhooks waiting for the relay, and what happened to each, kept 7 days (`alerts.sql`) | Nobody directly; only the relay, through two functions |
-| `monitor_activity` | Who changed what on a site, the last 200 entries (`activity.sql`) | The site's members, through `monitor_site_activity`; not API keys |
+| `monitor_activity` | Who changed what on a site (the last 200 changes) and the comments on its robots, jobs and timeline (`activity.sql`) | The site's members, through `monitor_site_activity`; not API keys |
 | `monitor_api_keys` | Hashes of API keys, their site, scope (read, or read and write) and last use (`api.sql`) | Nobody directly; members make, list and revoke keys through functions, and keys are used through `halberd_api` |
 
 | File | What it does |
@@ -143,5 +143,14 @@ Site settings may be up to 64,000 bytes (jobs and shift sign-offs live there).
 
 Who changed what on a site: jobs, sign-offs, settings, alert addresses and customer links. Shown on Home and in
 Settings. `monitor_log_activity(site, what)` adds an entry for a member; the server sets who (the part of their email
-before the @) and when, at most 30 a minute a site. `monitor_site_activity(site)` returns the newest first. No one but
-staff can change or remove an entry, API keys can't read the log, and the last 200 a site are kept.
+before the @) and when, at most 30 a minute a site. `monitor_site_activity(site, limit, subject)` returns the newest
+first. No one but staff can change or remove a change, API keys can't read the log, and the last 200 changes a site are
+kept.
+
+The same table holds comments for the timelines (Timeline on each robot, each job page, and `#/timeline` for the whole
+site). An entry can name its record in `subject`: `robot:<serial>`, `job:<id>` or `site`.
+`monitor_log_activity(site, what, subject)` notes a change on a record; `monitor_add_comment(site, subject, text)` adds
+a comment of up to 500 characters (up to 2000 a site, kept until deleted); `monitor_delete_comment(site, id)` deletes
+one, for its author only. `monitor_site_activity` marks the caller's own comments with `mine`. The rest of each
+timeline (stops, causes found, jobs started and done, sign-offs, service, alerts) is worked out in the browser from the
+records the site already has, by `monitor/timeline.mjs`.
