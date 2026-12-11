@@ -587,25 +587,31 @@ table.hist tr.tot td { font-weight: 600; border-top: 1px solid var(--rule-strong
 /* Phones: one column, the menu at the bottom within thumb reach, only the two figures that decide the shift up top,
    what needs you as plain rows, single rules instead of double frames. The outliner repeats the Needs you rows and the
    cell list, so it stays on wider screens only. */
-.dshort { display: none }
+.dshort, .dtiny { display: none }
 @media (max-width: 720px) {
-  .demobar { justify-content: flex-start; align-items: center; padding: 6px 16px; font-size: 14px; gap: 4px 12px }
-  .demobar .dlong { display: none } .demobar .dshort { display: inline; color: var(--ink-muted) }
-  .demobar select { min-height: 36px; padding: 2px 8px; font-size: 14px }
+  /* The demo bar is one row: Demo, the site, Tour and Leave. The page heading says the data is simulated. */
+  .demobar { flex-wrap: nowrap; justify-content: flex-start; align-items: center; padding: 6px 16px; font-size: 14px; gap: 12px; white-space: nowrap }
+  .demobar .dlong, .demobar .dshort, .demobar .dwide { display: none } .demobar .dtiny { display: inline }
+  .demobar .demopick { min-width: 0; flex: 0 1 auto } .demobar select { min-height: 36px; max-width: 46vw; padding: 2px 8px; font-size: 14px }
+  .demobar .demopick { margin-right: auto }
 
-  .figs { display: grid; grid-template-columns: 1fr 1fr }
-  .figs > .fig:nth-child(n+3) { display: none }
-  .figs > .flinks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; border-left: 0; border-top: 1px solid var(--hairline); padding: 8px 16px }
-  .figbtn { width: 100%; padding: 10px 16px; min-height: 0 }
-  .fig .v { font-size: 20px; gap: 8px }
-  .fig .v .lvl { font-size: 15px }
-  .needs { display: block; padding: 0 0 4px }
-  .needs > .k { display: block; padding: 10px 16px 6px }
-  .needs .achip, .needs button.achip { display: flex; width: 100%; box-sizing: border-box; align-items: flex-start; gap: 10px; min-height: 48px;
-    padding: 10px 16px; border: 0; border-top: 1px solid var(--hairline); outline: 0; background: none; text-align: left }
-  .needs .achip .w { flex: none; width: 4.6em; line-height: 1.35 }
-  .needs .achip > span:last-child { line-height: 1.35 }
-  .needs .achip.more { border-style: solid; color: var(--ink-muted) }
+  /* One row of figures: every robot and machine's status, and how much they ran. Weeks and the TV board are on Home
+     and Reports. Under it, only the Act now items, one line each; Home lists the Watch items too. */
+  .figs { display: grid; grid-template-columns: minmax(0, 1fr) auto }
+  .figs > .fig:nth-child(n+3), .figs > .flinks { display: none }
+  .figs > .fig:nth-child(2) { border-right: 0; border-left: 1px solid var(--hairline) }
+  .figbtn { width: 100%; padding: 8px 16px; min-height: 0 }
+  .fig .k { font-size: 12px }
+  .fig .v { font-size: 18px; gap: 10px }
+  .fig .v .lvl { font-size: 14px }
+  .fig .v .norm { display: none }
+  .needs { display: block; padding: 0 }
+  .needs > .k, .needs .achip.watch, .needs .watchset { display: none }
+  .needs .achip { display: flex; width: 100%; box-sizing: border-box; align-items: center; gap: 10px; min-height: 44px;
+    padding: 8px 16px; border: 0; border-top: 1px solid var(--hairline); outline: 0; background: none; text-align: left }
+  .needs .achip .w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .needs .achip > span:last-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .needs .achip::after { content: ""; flex: none; width: 7px; height: 7px; border: solid var(--ink-muted); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg) }
 
   .rail { position: fixed; top: auto; bottom: 0; left: 0; right: 0; z-index: 40; overflow: visible; background: var(--surface-sunken);
     border-top: 1px solid var(--rule-strong); border-bottom: 0; padding: 0 0 env(safe-area-inset-bottom) }
