@@ -27,6 +27,7 @@ import { byMachine, analyseMachine, machinePeriod } from './engine/machines.js';
 import { todayOutput, wins, jobProgress, partsBetween, signoffCheck, trialScore, explore, MEASURES, jobsFromCsv } from './engine/business.js';
 import { eventLog, timelineFor, dayKey } from './engine/timeline.js';
 import { timelineHtml } from './timeline-ui.js';
+import { HEADLINE, tally, headline, change, signedOff } from './engine/scorecard.js';
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
 
@@ -1091,6 +1092,7 @@ ${inTrial() ? '<a class="printcard" href="#/trial"><b>Trial scorecard</b><span>F
   : '<a class="printcard" href="#/month"><b>Monthly summary</b><span>One page for the owner: four weeks of output and what the lost time cost.</span></a>'}
 <a class="printcard" href="#" id="svcAll"><b>Service dates</b><span>A calendar file with when each robot's next service falls due, by hours switched on.</span></a>
 <a class="printcard" href="#/shifts"><b>Shift sign-offs</b><span>The team's count of good parts and scrap for each shift, against the robot's count, as CSV.</span></a>
+<a class="printcard" href="#/scorecard"><b>Scorecard</b><span>Output, uptime, OEE, downtime cost and utilisation for the factory and each robot, with how each is worked out.</span></a>
 <a class="printcard" href="#/explore"><b>Explore</b><span>Any measure for any robots by hour, day, shift or week, with how it is worked out. Save views and download as CSV.</span></a>
 <a class="printcard" href="#" id="hoursCsv"><b>Every hour as CSV</b><span>Each robot's hours: time switched on, producing, cycles, stops, energy and program. For Excel or a BI tool.</span></a></div>
 <div class="listbar">
@@ -1551,6 +1553,7 @@ ${setupHtml()}`, 'home'); }
   const setup = setupSteps(), left = setup.filter(x => !x.done).length;
   page(`<div class="hhead"><h1>${esc(hello)}</h1><p class="lead">${esc(d.name)}, data to ${esc(when(end * 1000))}.</p>${trialNote()}</div>
 ${left && !setupHidden() ? `<div class="hcell sguide">${setupHtml(setup, { hide: true })}</div>` : ''}
+<div class="hscore"><p class="small muted">Last 7 days against the 7 before. <a href="#/scorecard">Scorecard</a></p>${scoreTiles(7)}</div>
 <div class="hgrid"><div class="hmain">
 <div class="hcell"><h2>Made today</h2>
 <div class="hfig"><div><span class="hbig">${num(t.parts)}</span><span class="hunit">parts</span></div>${t.eur != null ? `<div><span class="hbig">${eur(t.eur)}</span><span class="hunit">of output</span></div>` : ''}</div>
@@ -1797,6 +1800,59 @@ ${sp ? `<h2>${esc(sp.shift || 'Last 8 hours')}, ${esc(dayOf(sp.from))}, ${esc(hm
   };
 }
 
+// ---- Scorecard: the five headline numbers, for the factory and each robot, with how each is worked out ----------
+// One engine (engine/scorecard.js) for Home, the scorecard and its drill-downs, so a number is the same wherever it shows.
+const scoreView = { days: 7 };
+function scoreFor(robots, days, back = 0, { factory = false } = {}) {
+  const end = dataEnd() - back * days * 86400, from = end - days * 86400;
+  const x = tally(robots, { from, to: end, cfg: state.site, partsPerCycle: ppc() });
+  if (!factory) return headline(x, { eurPerPart: eurPart() });
+  // Data must cover the whole period, or a comparison with it says more than the data does.
+  if (back && from < Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity])) - 3600) return null;
+  const out = outputRobot(), h = headline(x, { eurPerPart: eurPart(), quality: signedOff(state.data.settings.signoffs, from, end), outputParts: partsBetween(out.hours, from, end, ppc()) });
+  // Downtime for the factory is counted where output is: at the last robot on the line.
+  const line = headline(tally([out], { from, to: end, cfg: state.site, partsPerCycle: ppc() }), { eurPerPart: eurPart() });
+  return { ...h, lostHours: line.lostHours, lostParts: line.lostParts, downtimeCost: line.downtimeCost };
+}
+const pct = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
+const scoreVal = (k, h) => k === 'output' ? num(h.output) : k === 'downtimeCost' ? (h.downtimeCost != null ? eur(h.downtimeCost) : h.lostHours != null ? `${num(Math.round(h.lostHours))} h` : 'n/a') : pct(h[k]);
+function scoreDelta(now, before, k) {
+  const c = change(now, before, k); if (!c) return '';
+  const v = c.points ?? c.share * 100, good = k === 'downtimeCost' ? v < 0 : v > 0;
+  if (Math.abs(v) < 0.5) return '<span class="delta flat">level</span>';
+  return `<span class="delta ${good ? 'up' : 'down'}">${v > 0 ? '+' : '−'}${Math.abs(Math.round(v))}${c.points != null ? ' pts' : '%'}</span>`;
+}
+// The five tiles. link: each tile opens its part of the scorecard.
+function scoreTiles(days, { link = true } = {}) {
+  const now = scoreFor(state.robots, days, 0, { factory: true }), before = scoreFor(state.robots, days, 1, { factory: true });
+  const sub = { output: 'parts made', uptime: 'of planned hours running, all robots', oee: now.oeeWithQuality ? 'availability, speed and quality' : 'without quality: no sign-offs yet', downtimeCost: now.downtimeCost != null ? 'of output not made in planned hours' : 'planned hours not running', utilisation: 'of all hours running' };
+  return `<div class="kpis">${Object.entries(HEADLINE).map(([k, m]) => `<${link ? `a href="#/scorecard/${k}"` : 'div'} class="kpi" title="${esc(m.how)}"><span class="kpil">${esc(m.label)}</span><span class="kpiv">${esc(scoreVal(k, now))}</span><span class="kpis2">${esc(sub[k])} ${scoreDelta(now, before, k)}</span></${link ? 'a' : 'div'}>`).join('')}</div>`;
+}
+function scorecardPage(focus) {
+  if (!state.robots.length) return page('<h1>Scorecard</h1><p>The scorecard starts once a robot has sent its first hour.</p>', 'reports');
+  const days = scoreView.days, now = scoreFor(state.robots, days, 0, { factory: true });
+  const rows = state.robots.map(r => ({ r, h: scoreFor([r], days) }));
+  const bar = (label, v, note) => `<div class="oeebar"><span>${esc(label)}</span><span class="track"><span style="width:${v == null ? 0 : Math.round(v * 100)}%"></span></span><b>${esc(pct(v))}</b><span class="small muted">${esc(note)}</span></div>`;
+  const q = signedOff(state.data.settings.signoffs, dataEnd() - days * 86400, dataEnd());
+  page(`${pageHead({ back: ['#/reports', 'Reports'], title: 'Scorecard', sub: `The five numbers that say how the factory is doing, for the last ${days} days against the ${days} before. Each says how it is worked out. Pick one to see it robot by robot.`,
+    actions: `<div class="viewtabs" role="group" aria-label="Period">${[7, 30].map(d => `<button type="button" class="vtab" data-days="${d}" aria-pressed="${d === days}">${d} days</button>`).join('')}</div>` })}
+${scoreTiles(days)}
+<h2 id="sc-oee">OEE, part by part</h2>
+<div class="oee3">${bar('Availability', now.availability, 'running hours over planned hours')}${bar('Performance', now.performance, state.site.target ? `against your ${state.site.target} s target cycle` : "against each robot's quickest quarter of cycles")}${bar('Quality', now.quality, q ? `${num(q.good)} good of ${num(q.good + q.scrap)} signed off over ${q.shifts} shift${q.shifts === 1 ? '' : 's'}` : 'no shift sign-offs in this period')}</div>
+<p class="small">OEE ${esc(pct(now.oee))}${now.oeeWithQuality ? '' : ', without quality. <a href="#/shifts">Sign off shifts</a> to add it'}. The three multiply: a robot that is up 90% of the time, at 85% of its ideal speed, with 98% good parts, has an OEE of 75%.</p>
+<h2 id="sc-robots">Robot by robot</h2>
+<div class="tablewrap"><table class="sctable"><thead><tr><th scope="col">Robot</th>${Object.entries(HEADLINE).map(([k, m]) => `<th scope="col"${k === focus ? ' class="focus"' : ''}>${esc(m.label)}</th>`).join('')}</tr></thead><tbody>
+${rows.map(({ r, h }) => `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a></th>${Object.keys(HEADLINE).map(k => `<td${k === focus ? ' class="focus"' : ''}>${esc(scoreVal(k, h))}</td>`).join('')}</tr>`).join('')}
+</tbody></table></div>
+<p class="small muted">Each robot's output is its own cycles. The factory's output above is counted at the last robot on the line, so it is not the sum of the rows.${eurPart() ? '' : ' <a href="#/settings/setOutput">Say what a part is worth</a> to see downtime in euro.'}</p>
+<h2 id="sc-lost">Where the planned time went</h2>
+<p>At the last robot on the line, ${num(Math.round(now.lostHours))} planned hours were not spent running${now.lostParts != null ? `: about ${num(Math.round(now.lostParts))} parts not made` : ''}${now.downtimeCost != null ? `, worth ${eur(now.downtimeCost)}` : ''}. <a href="#/why">Give the reasons</a> and the Line page shows where it went.</p>
+<h2 id="sc-defs">How each number is worked out</h2>
+<dl class="defs">${Object.values(HEADLINE).map(m => `<dt>${esc(m.label)}</dt><dd>${esc(m.how)}</dd>`).join('')}${Object.values(MEASURES).map(m => `<dt>${esc(m.label)}</dt><dd>${esc(m.how)} <a href="#/explore">Explore it</a></dd>`).join('')}</dl>`, 'reports', 'scorepage');
+  document.querySelectorAll('[data-days]').forEach(b => b.onclick = () => { scoreView.days = +b.dataset.days; scorecardPage(focus); });
+  if (focus) document.querySelector('.sctable')?.scrollIntoView({ block: 'center' });
+}
+
 // ---- Rules: when this happens, if this holds, then do this (engine/automations.js) ----------------------------------
 // The app works out every rule for to-dos and the timeline; supabase/rules.sql sends a check rule's chat, work order
 // and email on each upload. Rules only tell people: none can reach a robot.
@@ -2012,7 +2068,7 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).filter(
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
+  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...(state.data.settings.jobs || []).map(j => ({ label: j.name, hint: ['Job', j.customer].filter(Boolean).join(', '), href: `#/job/${encodeURIComponent(j.id)}`, key: `${j.name} ${j.customer || ''} job order` })),
@@ -2052,7 +2108,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
+const ROUTES = { scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
 async function route() {
   // Leaving a form with unsaved changes asks first; staying puts the address back without redrawing the page.
   if (state.holdRoute) { state.holdRoute = false; return; }

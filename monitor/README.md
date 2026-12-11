@@ -164,6 +164,7 @@ temperatures and modes), and the agent's version. No camera, no program, no file
 | `business.mjs` | Parts made today against the same day last week, wins worth telling the team, customer jobs tracked from the cycle count, and shift sign-offs against it. Pure, runs in the browser |
 | `timeline.mjs` | The event log behind each timeline: stops grouped by day, causes found, service, alerts, jobs started and done, shift sign-offs, changes and comments, each on its robot, job or the site. Pure, runs in the browser |
 | `automations.mjs` | Rules: "when this happens, if this holds, then do this". Checks a rule, says it as one sentence and works out when each would fire (once per rule, subject and day). Triggers: a check reaching a level, many stops in a day, a job behind, a service due, a shift count off. Actions only tell people. Pure, runs in the browser; `supabase/rules.sql` sends the chat, work order and email ones |
+| `scorecard.mjs` | The five headline numbers (output, uptime, OEE, downtime cost, utilisation) with one fixed definition each, for the factory, any group of robots or one robot. Planned time comes from the site's shifts. Pure, runs in the browser |
 | `dashboard.mjs` | Dashboard Server queries (read only): model, serial number, software version, and the loaded program once a minute (from 0.2.0), sent in each hourly summary |
 | `rules.mjs` | Cycle detection, summaries and findings. Pure functions; tests in `rules.test.mjs` (`npm test`) |
 | `shifts.mjs` | Production by shift and day for the weekly report, from `site.json` |

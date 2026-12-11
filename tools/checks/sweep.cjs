@@ -53,6 +53,7 @@ async function check(p, label) {
     await tab('#/home', '.hfig', 'home');
     await tab('#/jobs', '.jobtable', 'jobs');
     await tab('#/timeline', '.tlfilter', 'timeline');
+    await tab('#/scorecard', '.sctable', 'scorecard');
     await tab('#/rules', '.ruletable', 'rules');
     await tab('#/rules/demo0001', '#ruleForm', 'rule editor');
     await tab('#/shifts', '#soForm', 'shift sign-off');

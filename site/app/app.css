@@ -884,3 +884,30 @@ button.danger { background: var(--flagged); border-color: var(--flagged); color:
 .formacts .danger { margin-left: auto }
 .rsays { font: 600 17px/1.45 var(--font-sans); margin: 0 0 8px }
 @media (max-width: 720px) { .rrow { grid-template-columns: 1fr } .ruletable td:last-child { width: auto } .formacts .danger { margin-left: 0 } }
+
+/* Scorecard: five headline numbers, OEE part by part, robot by robot, definitions */
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border: 1px solid var(--rule-strong); background: var(--surface) }
+.kpi { display: grid; gap: 6px; align-content: start; padding: 14px 16px; border-left: 1px solid var(--hairline); color: var(--ink); text-decoration: none }
+.kpi:first-child { border-left: 0 }
+a.kpi:hover, a.kpi:focus-visible { background: var(--surface-sunken) }
+.kpil { font: 600 14px/1.2 var(--font-sans); color: var(--ink-muted) }
+.kpiv { font: 700 30px/1 "Grenze", Georgia, serif; font-variant-numeric: tabular-nums }
+.kpis2 { font-size: 13px; line-height: 18px; color: var(--ink-muted) }
+.kpis2 .delta { margin-left: 4px }
+.delta.flat { color: var(--ink-muted); font-weight: 500 }
+.hscore { display: grid; gap: 6px; margin: 0 0 20px }
+.hscore p { margin: 0 }
+.oee3 { display: grid; gap: 10px; max-width: 760px }
+.oeebar { display: grid; grid-template-columns: 110px 1fr 52px; gap: 4px 12px; align-items: center }
+.oeebar .track { height: 10px; background: var(--surface-sunken); border: 1px solid var(--hairline) }
+.oeebar .track span { display: block; height: 100%; background: var(--brass) }
+.oeebar b { font-variant-numeric: tabular-nums; text-align: right }
+.oeebar .small { grid-column: 2 / 4 }
+.sctable td { font-variant-numeric: tabular-nums; white-space: nowrap }
+.sctable .focus { background: var(--surface-sunken); color: var(--ink) }
+.sctable th.focus { color: var(--brass) }
+.defs { display: grid; grid-template-columns: 180px 1fr; gap: 10px 20px; max-width: 900px }
+.defs dt { font-weight: 700 }
+.defs dd { margin: 0 }
+@media (max-width: 1000px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) } .kpi:nth-child(4) { border-left: 0 } .kpi:nth-child(n+4) { border-top: 1px solid var(--hairline) } }
+@media (max-width: 720px) { .kpis { grid-template-columns: 1fr 1fr } .kpi { border-left: 0; border-top: 1px solid var(--hairline) } .kpi:nth-child(-n+2) { border-top: 0 } .kpi:nth-child(even) { border-left: 1px solid var(--hairline) } .kpiv { font-size: 26px } .defs { grid-template-columns: 1fr } .defs dd { margin-bottom: 8px } }
