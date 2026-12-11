@@ -1,5 +1,5 @@
 // The online view: every feature, for the signed-in user's sites or for the demo factory. Pages are hash routes:
-//   #/home  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/plan  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
+//   #/home  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, logActivity, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
@@ -20,7 +20,6 @@ import { comparator } from './figures.js';
 import { lineFigure } from './line-figure.js';
 import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy, UR_MODELS } from './engine/line.js';
 import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
-import { serviceRecord, renderServiceRecord } from './engine/service-record.js';
 import { floorSvg, weekTimeline, machineOf } from './floor.js';
 import { downtime, oee, weekStats, weekOnWeek, goals, lostHours, REASONS, programLog, serviceDue, serviceIcs } from './engine/insights.js';
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
@@ -561,7 +560,7 @@ async function robotPage(serial, sub) {
   // A site's reports name their robot in the title ("…, serial 20235300101"); one without a serial can only be placed
   // when the site has a single robot.
   const reports = state.data.reports.filter(x => reportRobot(x) === r.serial);
-  const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Records']];
+  const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Reports']];
   const tab = T.some(([k]) => k === sub) ? sub : 'health';
   const bc = a.base?.meanCurrent?.[j], nc = a.now?.meanCurrent?.[j];
   const gauge = tab === 'health' && bc > 0 && nc > 0 ? comparator({ joint: JOINTS[j], base: bc, now: nc, limits: LIMITS.currentRise }) : null;
@@ -592,11 +591,7 @@ ${a.stops.map(s => `<tr><td class="num" data-label="When">${esc(when(s.at * 1000
 <p class="row"><a href="#" id="stopsCsv" class="btn secondary">Download every stop as CSV</a></p>
 <p class="muted small">Once you find why a stop happened, note it here. It shows in this robot's weekly reports${state.data.demo ? ', and in the demo it stays in this browser' : ' for everyone on this site'}.</p>` : '<p class="muted">None recorded this week.</p>'}
 ${(() => { const dn = insightsOf(r)?.down; return dn ? `<h2>Where the time went</h2>${downtimeLead(dn.lostS, dn.rows, nameOf(r))}${paretoHtml(dn.rows, { lostS: dn.lostS })}` : ''; })()}`,
-    records: () => `<h2>Service record</h2>
-<p>One dated page with this robot's hours, cycles, findings, stops and repairs, and a fingerprint so a buyer, lessor or insurer can check it wasn't edited.</p>
-<p class="row"><button id="openRecord">Open the service record</button></p>
-<div id="recordOut"></div>
-<h2>Weekly reports</h2>
+    records: () => `<h2>Weekly reports</h2>
 ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">${x.soFar ? 'This week so far' : `Week to ${esc(x.week_ending)}`}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
   };
   page(`${head}
@@ -616,13 +611,6 @@ ${compareChart('Joint current while moving against each robot\'s normal', [[`${n
   }
   if (tab === 'wear' && $('svcIcs')) $('svcIcs').onclick = () => downloadService([r]);
   if (tab === 'energy') { wireCauses(); const csv = $('stopsCsv'); if (csv) csv.onclick = e => { e.preventDefault(); downloadStops(r); }; }
-  if (tab !== 'records') return;
-  $('openRecord').onclick = () => {
-    const rec = serviceRecord(r.hours, r.events, state.data.repairs?.[r.serial] || [], state.data.settings.causes || {});
-    $('recordOut').innerHTML = `<p class="row"><button id="printRecord" class="secondary">Print or save as PDF</button></p><iframe id="recordFrame" class="report" title="Service record" sandbox="allow-same-origin allow-modals"></iframe>`;
-    $('recordFrame').srcdoc = renderServiceRecord(rec);
-    $('printRecord').onclick = () => $('recordFrame').contentWindow.print();
-  };
 }
 
 // Program log: each run of a loaded program with its numbers, newest first, and the latest change against the run before.
@@ -641,9 +629,9 @@ ${runs.slice(0, 8).map(x => `<tr><td data-label="Program">${esc(x.name ?? 'None 
 <p class="muted small">From the program name the robot reports each minute. Halberd never reads or changes the program itself.</p>`;
 }
 
-// ---- Compare robots: every robot side by side on the same measures, each against its own normal where it has one ------
-function comparePage() {
-  if (state.robots.length < 2) return page(`<h1>Compare robots</h1><p>Comparing needs two robots or more on this site.</p>`, 'line');
+// ---- Robots side by side (on Explore): every robot on the same measures, each against its own normal where it has one --
+function compareHtml() {
+  if (state.robots.length < 2) return '';
   const mean = c => c?.length ? c.reduce((t, x) => t + x.seconds, 0) / c.length : null;
   const cols = state.robots.map(r => { const a = analysis(r), ins = insightsOf(r), sv = serviceOf(r), [p] = programsOf(r);
     const w = a?.trend?.ready ? a.trend.joints.filter(j => j.riseNow != null).sort((x, y) => y.riseNow - x.riseNow)[0] : null;
@@ -660,12 +648,10 @@ function comparePage() {
     ['Next service', c => !c.sv ? 'Interval not set' : c.sv.overdue ? 'Due now' : c.sv.dueAt ? esc(dayOf(c.sv.dueAt)) : 'n/a'],
     ['Program loaded', c => c.p ? esc(c.p.name ?? 'None') : 'Not recorded'],
   ];
-  page(`<p><a href="#/line">Back to the line</a></p><h1>Compare robots</h1>
-<p class="lead">Every robot on the same measures for this week. Where a robot has a normal, from its first days, it shows under the figure: robots doing different jobs are best compared with their own normal, not with each other.</p>
+  return `<h2 id="sidebyside">Robots side by side this week</h2>
+<p>Each robot on the same measures. Where a robot has a normal, from its first days, it shows under the figure: robots doing different jobs are best compared with their own normal.</p>
 <div class="tablewrap"><table class="cmptable"><tr><th scope="col"><span class="sr">Measure</span></th>${cols.map(c => `<th scope="col"><a href="#/robot/${encodeURIComponent(c.r.serial)}">${esc(nameOf(c.r))}</a><span class="small muted">${esc(c.r.robot?.model || '')}</span></th>`).join('')}</tr>
-${rows.map(([k, f]) => `<tr><th scope="row">${k}</th>${cols.map(c => `<td>${f(c)}</td>`).join('')}</tr>`).join('')}</table></div>
-<p class="row"><a class="btn secondary" href="#" id="cmpCsv">Download every hour as CSV</a></p>`, 'line');
-  $('cmpCsv').onclick = e => { e.preventDefault(); downloadHours(); };
+${rows.map(([k, f]) => `<tr><th scope="row">${k}</th>${cols.map(c => `<td>${f(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
 }
 
 // ---- Line ----------------------------------------------------------------------------------------------------------
@@ -679,7 +665,7 @@ function lineInsights() {
   return `<h2>Where the time went this week</h2>${downtimeLead(lostS, rows)}${paretoHtml(rows, { lostS, showRobot: true })}
 <p><a class="btn secondary" href="#/why">Give reasons at the cell</a> ${todo ? `<span class="small muted">${todo} hour${todo === 1 ? '' : 's'} this week still without a reason.</span>` : ''}</p>
 <h2>OEE this week</h2>${oeeHtml(list.map(({ r, ins }) => ({ name: nameOf(r), o: ins.oee })))}
-${state.robots.length > 1 ? '<p><a class="btn secondary" href="#/compare">Compare robots side by side</a></p>' : ''}
+${state.robots.length > 1 ? '<p><a class="btn secondary" href="#/explore">See the robots side by side</a></p>' : ''}
 ${state.machines.length ? `<h2>Machines on the line</h2><p>Blocked means the machine after it wasn't taking parts; waiting for parts means the one before it didn't keep up. Together they show where flow stops between machines.</p>${machinesTable(machineRows(), mark)}` : ''}`;
 }
 function machineRoute(id) {
@@ -706,15 +692,17 @@ function historyData() {
   }
   return (state.history = { rows, weeks });
 }
-function historyPage() {
+// Week by week, at the foot of Reports: this week's goals, then the figures along the top of the page each week.
+function weeksRoute() { reportsPage(); document.getElementById('weeks')?.scrollIntoView(); }
+function weeksHtml() {
   const h = historyData();
-  if (!h || h.weeks.length < 2) return page(`<h1>Weeks</h1>${weeksGoals()}<p>Two weeks of data are needed before there is a history to draw.</p>`, 'robots');
+  if (!h || h.weeks.length < 2) return `<h2 id="weeks" class="sect">Week by week</h2>${weeksGoals()}<p>Two weeks of data are needed before there is a history to draw.</p>`;
   const { rows, weeks } = h, day = t => new Date(t * 1000).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
   const pts = key => weeks.map(w => ({ x: w.to, y: w[key] }));
   const head = `<tr><th>Week to</th>${weeks.map(w => `<th>${esc(day(w.to))}</th>`).join('')}</tr>`;
   const robotRows = (key, fmt) => rows.map((x, i) => `<tr><td>${esc(nameOf(x.r))}</td>${weeks.map(w => `<td>${w.cells[i] ? fmt(w.cells[i][key]) : '<span class="muted">No data</span>'}</td>`).join('')}</tr>`).join('');
-  page(`<h1>Weeks</h1>
-<p class="lead">This week's goals, then the figures along the top of the page week by week over the last ${weeks.length} weeks. Each week ends on the same weekday as the latest data.</p>
+  return `<h2 id="weeks" class="sect">Week by week</h2>
+<p>This week's goals, then the figures along the top of the page week by week over the last ${weeks.length} weeks. Each week ends on the same weekday as the latest data.</p>
 ${weeksGoals()}
 <h2>Parts made</h2>
 <p>Counted from each robot's cycles, so a part that passes through two robots counts at each. The line's own output is on the Line page.</p>
@@ -730,7 +718,7 @@ ${weeksGoals()}
 <div class="tablewrap"><table class="hist">${head}
 <tr><td><span class="lvl act">Act now</span></td>${weeks.map(w => `<td>${w.act}</td>`).join('')}</tr>
 <tr><td><span class="lvl watch">Watch</span></td>${weeks.map(w => `<td>${w.watch}</td>`).join('')}</tr>
-<tr><td><span class="lvl learning">Learning</span></td>${weeks.map(w => `<td>${w.learning}</td>`).join('')}</tr></table></div>`, 'robots');
+<tr><td><span class="lvl learning">Learning</span></td>${weeks.map(w => `<td>${w.learning}</td>`).join('')}</tr></table></div>`;
 }
 // Four weeks for the owner, from the same figures as the rest of the app.
 function monthData() {
@@ -763,6 +751,8 @@ function monthData() {
     causes: [...byCause.values()].sort((a, b) => b.seconds - a.seconds), alarms, fixes, repairs,
     goals: { met: gl.filter(g => g.met).length, total: gl.length, list: gl } };
 }
+// The trial is the first four weeks; the scorecard is the owner's page until a week after it, then the monthly summary.
+const inTrial = () => { const t = trialData(); return !!t && t.days < 35; };
 // The trial scorecard, for Home and the printable page.
 function trialData() {
   const d = state.data, out = outputRobot();
@@ -1057,12 +1047,11 @@ function reportsPage() {
   page(`<h1>Reports</h1>
 <p class="lead">One report a robot a week: findings against its normal, production by shift, wear, energy and stops. ${state.data.demo ? 'In the demo they are made in your browser from the simulated data.' : 'Share one with your integrator through a private link that expires.'}</p>
 <div class="printset"><a class="printcard" href="#/handover"><b>Shift handover sheet</b><span>One page for the next shift: what needs looking at and the stops.</span></a>
-<a class="printcard" href="#/trial"><b>Trial scorecard</b><span>What Halberd found since it started, and the last week against the first.</span></a>
-<a class="printcard" href="#/month"><b>Monthly summary</b><span>One page for the owner: four weeks of output and what the lost time cost.</span></a>
+${inTrial() ? '<a class="printcard" href="#/trial"><b>Trial scorecard</b><span>For whoever decides on keeping Halberd: what it found since it started, and the last week against the first.</span></a>'
+  : '<a class="printcard" href="#/month"><b>Monthly summary</b><span>One page for the owner: four weeks of output and what the lost time cost.</span></a>'}
 <a class="printcard" href="#" id="svcAll"><b>Service dates</b><span>A calendar file with when each robot's next service falls due, by hours switched on.</span></a>
 <a class="printcard" href="#/shifts"><b>Shift sign-offs</b><span>The team's count of good parts and scrap for each shift, against the robot's count, as CSV.</span></a>
 <a class="printcard" href="#/explore"><b>Explore</b><span>Any measure for any robots by hour, day, shift or week, with how it is worked out. Save views and download as CSV.</span></a>
-<a class="printcard" href="#/compare"><b>Compare robots</b><span>Every robot side by side: output, time producing, stops and wear.</span></a>
 <a class="printcard" href="#" id="hoursCsv"><b>Every hour as CSV</b><span>Each robot's hours: time switched on, producing, cycles, stops, energy and program. For Excel or a BI tool.</span></a></div>
 <div class="listbar">
   <label class="search"><span>Search</span><input id="repQ" type="search" placeholder="Robot or report name" value="${esc(v.q)}" aria-keyshortcuts="/"></label>
@@ -1070,7 +1059,8 @@ function reportsPage() {
   <label class="filter"><span>Week to</span><select id="repWeek"><option value="">All weeks</option>${weeks.map(w => `<option${w === v.week ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>
 </div>
 <div id="repChips" class="chips"></div>
-<div class="listframe"><div id="repTable"></div><nav class="pager" aria-label="Report pages"><button type="button" id="repPrev" class="secondary">Previous</button><span id="repPage" aria-live="polite"></span><button type="button" id="repNext" class="secondary">Next</button></nav></div>`, 'reports');
+<div class="listframe"><div id="repTable"></div><nav class="pager" aria-label="Report pages"><button type="button" id="repPrev" class="secondary">Previous</button><span id="repPage" aria-live="polite"></span><button type="button" id="repNext" class="secondary">Next</button></nav></div>
+${weeksHtml()}`, 'reports');
   $('svcAll').onclick = e => { e.preventDefault(); downloadService(state.robots); };
   $('hoursCsv').onclick = e => { e.preventDefault(); downloadHours(); };
   const draw = () => {
@@ -1653,8 +1643,6 @@ function appsPage() {
     { name: 'Explore', what: 'Any measure for any robots by hour, day, shift or week, with how it is worked out. Save views; download as CSV.', on: null, href: '#/explore', go: 'Open' },
     { name: 'Customer job links', what: 'A private link for a customer to follow one job: parts made, when it will be done, on time or not.', on: null, href: '#/jobs', go: 'Open jobs' },
     { name: 'Order import', what: 'Bring open orders in from your ERP or order book as a CSV, and track each one from the robot\'s count.', on: null, href: '#/jobs', go: 'Import' },
-    { name: 'Compare robots', what: 'Every robot side by side: output, time producing, stops and wear.', on: null, href: '#/compare', go: 'Open' },
-    { name: 'Plan a new cell', what: 'Try a change on the line, or a new robot cell, before you buy.', on: null, href: '#/plan', go: 'Open' },
   ];
   page(`<h1>Apps</h1>
 <p class="lead">Everything Halberd connects to and every tool beside the daily pages. Halberd only reads from robots: nothing here can move one.</p>
@@ -1693,7 +1681,8 @@ ${res.unit === '€' && !eurPart() ? '<p class="result">Output value needs the v
 <p class="small muted"><b>How it is worked out.</b> ${esc(res.how)}${(v.measure === 'parts' || v.measure === 'value') && !v.robots ? ` Counted at ${esc(nameOf(outputRobot()))}, the last robot on the line, unless you choose robots above.` : ''}${res.best ? ` Best ${esc(v.by)}: ${esc(res.best.label)}, ${esc(fmt(res.best.value))}.` : ''}</p>
 <div class="row inputs"><button type="button" class="secondary" id="exCsv">Download as CSV</button><label>Save this view as <input id="exName" maxlength="40" placeholder="Parts by shift, cell 3"></label><button type="button" class="secondary" id="exSave">Save view</button></div>
 <div class="listframe"><table class="jobtable"><thead><tr><th scope="col">${esc({ hour: 'Hour', day: 'Day', shift: 'Shift', week: 'Week' }[v.by])}</th><th scope="col">${esc(res.label)}</th></tr></thead>
-<tbody>${[...res.rows].reverse().map(r => `<tr><td>${esc(r.label)}</td><td>${esc(fmt(r.value))}</td></tr>`).join('')}</tbody></table></div>`, 'reports');
+<tbody>${[...res.rows].reverse().map(r => `<tr><td>${esc(r.label)}</td><td>${esc(fmt(r.value))}</td></tr>`).join('')}</tbody></table></div>
+${compareHtml()}`, 'reports');
   const redo = () => explorePage();
   $('exM').onchange = e => { v.measure = e.target.value; redo(); };
   $('exBy').onchange = e => { v.by = e.target.value; if (v.by === 'hour' && v.days > 7) v.days = 2; redo(); };
@@ -1718,7 +1707,7 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).slice(0
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Apps and connections', '#/apps'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Plan: what if and a new cell', '#/plan'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Weeks and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Compare robots', '#/compare'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
+  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Apps and connections', '#/apps'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
@@ -1754,7 +1743,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: comparePage, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: (a, b) => linePage(a, b, 'plan'), weeks: historyPage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: historyPage, history: historyPage, month: monthPage, trial: trialPage, machine: machineRoute };
+const ROUTES = { explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
 async function route() {
   say('');
   const [, name = 'home', arg, sub] = location.hash.split('/');

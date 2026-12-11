@@ -57,11 +57,10 @@ async function check(p, label) {
     await tab('#/explore', '.exbars', 'explore');
     await tab('#/robot/20235300102', '.rtabs', 'robot');
     for (const t of ['production', 'wear', 'energy']) await tab('#/robot/20235300102/' + t, '.rtab', 'robot ' + t);
-    await tab('#/robot/20235300102/records', '#openRecord', 'robot records');
-    await p.click('#openRecord'); await p.waitForSelector('#recordFrame');
+    await tab('#/robot/20235300102/records', '.rtab', 'robot records');
     await tab('#/line', '#lineToday table', 'line');
-    await tab('#/plan', '#whatIf', 'plan');
-    await p.click('#whatIf button'); await p.click('#plan button'); await p.waitForSelector('#planOut .result');
+    await tab('#/reports', '#weeks', 'reports with weeks');
+    await tab('#/explore', '#sidebyside', 'robots side by side');
     await tab('#/parts', '#useDemo', 'parts');
     await p.click('#useDemo'); await p.waitForSelector('#findPart');
     await tab('#/reports', '#page table a', 'reports');

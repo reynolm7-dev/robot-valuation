@@ -14,8 +14,6 @@ const STEPS = [
     text: 'Each stop can be replayed: the arm\'s joints in the seconds before it stopped, so you can see what it was doing.' },
   { hash: `#/robot/${S}/energy`, sel: '.stopstable [data-cause]', title: 'Note what caused it',
     text: 'When someone finds the cause, note it here. The next stops with the same sign show whether the fix held.' },
-  { hash: '#/plan', sel: '#whatIf', title: 'Try a change on the line',
-    text: 'Ask what a fix, a faster cycle or an extra robot would do to parts a week, worked out from each robot\'s real cycle times and stops.' },
   { hash: '#/reports', sel: 'a[href="#/handover"]', title: 'Hand over the shift',
     text: 'A one-page sheet for the next shift: what needs looking at, the stops and what each robot did.' },
   { hash: null, sel: '#jumpBtn', title: 'Jump anywhere',
