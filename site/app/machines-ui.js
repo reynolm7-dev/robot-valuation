@@ -11,7 +11,8 @@ export const machineLevel = a => !a?.now ? 'learning' : a.findings.some(f => f.l
 export const machineNote = a => {
   if (!a?.now) return 'Learning its normal';
   const f = a.findings.filter(x => x.level !== 'ok');
-  return f.length ? f.map(x => x.check.toLowerCase()).slice(0, 2).join(', ') : `running ${pc(a.now.share('running'))} of the time it was on`;
+  const say = c => c === 'Blocked' ? 'blocked by the next machine' : c.toLowerCase();
+  return f.length ? f.map(x => say(x.check)).slice(0, 2).join(', ') : `running ${pc(a.now.share('running'))} of the time it was on`;
 };
 export const machineHref = id => `#/machine/${encodeURIComponent(id)}`;
 

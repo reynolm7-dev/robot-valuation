@@ -28,7 +28,8 @@ const SHOP_ROBOTS = [
 // The two other demo sites. Same rules as the machine shop: every story is in the data, and the app has to find it.
 //   Packing: Line A's palletiser (a UR20) runs its shoulder hot on the late shift and holds up the infeed conveyor;
 //     Line A's case packer is losing vacuum (worn cups); Line B's infeed belt motor draws more and more current
-//     (belt tension), and its layer palletiser keeps stopping on misaligned layers.
+//     (belt tension), and its layer palletiser keeps stopping on misaligned layers. Line B's case packer is healthy:
+//     a demo where everything is flagged teaches nothing.
 //   Welding: cell 2's shielding gas flow is falling (a leak), cell 1's wire feed motor draws more (a worn liner), and
 //     cell 3 keeps stopping on its safeguard with the speed down first (people walking into the cell to load parts).
 const SHIFTS2 = [{ name: 'Early', from: '06:00', to: '14:00' }, { name: 'Late', from: '14:00', to: '22:00' }];
@@ -50,8 +51,8 @@ export const FACTORIES = {
       line: ['20245300511', '20245300512', '20245300513'] },
     robots: [
       { serial: '20245300511', model: 'UR10e', cycle: 24, payload: 6, amps: [1.2, 5.6, 3.8, 0.9, 0.3, 0.2], watts: [320, 95], vacuum: true, vacDrop: 0.14 },
-      { serial: '20245300512', model: 'UR20', cycle: 32, payload: 18, amps: [2.4, 9.8, 6.1, 1.4, 0.5, 0.3], watts: [520, 120], hot: 24, share: [0.84, 0.92] },
-      { serial: '20245300513', model: 'UR10e', cycle: 26, payload: 6, amps: [1.2, 5.5, 3.7, 0.9, 0.3, 0.2], watts: [320, 95], share: [0.78, 0.88] },
+      { serial: '20245300512', model: 'UR20', cycle: 32, payload: 18, amps: [2.4, 9.8, 6.1, 1.4, 0.5, 0.3], watts: [520, 120], hot: 24, share: [0.9, 0.97] },
+      { serial: '20245300513', model: 'UR10e', cycle: 26, payload: 6, amps: [1.2, 5.5, 3.7, 0.9, 0.3, 0.2], watts: [320, 95] },
     ],
     machines: [
       { id: 'p-convA', kind: 'conveyor', name: 'Line A: infeed conveyor', model: 'Roller conveyor, 12 m', cycle: 24, share: 0.82, blocked: 0.03, blockedLate: 0.13, signals: { motorCurrent: 3.2 } },

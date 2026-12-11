@@ -176,9 +176,15 @@ ${bn ? kv([['Held up by', esc(bn.station)], ['Bringing it level', `about ${Math.
     latest ? `<div class="fig plain"><span class="k">Latest data</span><span class="v">${esc(when(latest))}</span></div>` : ''
   ].filter(Boolean).join('');
   const mrows = machineRows();
-  const needs = ['act', 'watch'].flatMap(l => [...by(l).map(x => `<a class="achip ${l}" href="${open(x.r)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(nameOf(x.r))}, ${esc(noteOf(x.a))}</span></a>`),
-    ...mrows.filter(x => machineLevel(x.a) === l).map(x => `<a class="achip ${l}" href="${machineHref(x.m.id)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(x.m.machine.name)}, ${esc(machineNote(x.a))}</span></a>`)]);
+  const chips = l => [...by(l).map(x => `<a class="achip ${l}" href="${open(x.r)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(nameOf(x.r))}, ${esc(noteOf(x.a))}</span></a>`),
+    ...mrows.filter(x => machineLevel(x.a) === l).map(x => `<a class="achip ${l}" href="${machineHref(x.m.id)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(x.m.machine.name)}, ${esc(machineNote(x.a))}</span></a>`)];
+  // Act now always shows in full. Watch items fold into one button once the row would hold more than three chips,
+  // so the one or two things to do this week aren't lost among things to keep an eye on.
+  const act = chips('act'), watch = chips('watch'), fold = act.length + watch.length > 3 && watch.length > 1;
+  const watchBtn = `<button type="button" class="achip watch more" id="watchMore" aria-expanded="${state.watchOpen ? 'true' : 'false'}" aria-controls="watchChips">${mark('watch')}<span class="w">${LEVEL.watch}</span><span>${state.watchOpen ? 'Hide' : 'Show'} ${watch.length} to keep an eye on</span></button>`;
+  const needs = fold ? [...act, watchBtn, `<span class="watchset" id="watchChips"${state.watchOpen ? '' : ' hidden'}>${watch.join('')}</span>`] : [...act, ...watch];
   L.innerHTML = `<div class="figs">${figs}</div><div class="needs"><span class="k">Needs you</span>${needs.join('') || '<span class="muted">Nothing this week.</span>'}</div>`;
+  const wb = $('watchMore'); if (wb) wb.onclick = () => { state.watchOpen = !state.watchOpen; renderShell(sel); $('watchMore')?.focus(); };
   L.hidden = false;
   const pins = pinned(), isPin = x => pins.includes(x.r.serial);
   const pinBtn = x => { const on = isPin(x), label = `${on ? 'Unpin' : 'Pin'} ${nameOf(x.r)}`;
@@ -290,7 +296,8 @@ async function robotsPage(serial) {
     stops: a.stops.map(st => ({ ...st, href: st.id == null ? null : replayHref(st) })) })), state.site);
   const stops = rows.flatMap(({ r, a }) => (a?.stops || []).map(st => ({ ...st, r }))).sort((x, y) => y.at - x.at);
   page(`<div class="fhead"><h1>${esc(d.name)}</h1>
-<p class="lead">This week against each robot's own normal. Select a cell on the plan, a chip above or a robot in the outliner to open it here. For the next shift, print the <a href="#/handover">shift handover sheet</a>; for the owner, the <a href="#/month">monthly summary</a>.</p></div>
+<p class="lead">How each robot and machine did this week, against its own normal. Select a cell on the plan to open it here.</p>
+<p class="small fprint">To print: the <a href="#/handover">shift handover sheet</a> for the next shift, and the <a href="#/month">monthly summary</a> for the owner.</p></div>
 <div class="fgrid2">
 <section class="vpanel" id="vpanel" aria-label="${esc(nameOf(sel.r))}">${panelHtml(sel.r, sel.a)}</section>
 <section class="fcentre" aria-labelledby="floorTitle">

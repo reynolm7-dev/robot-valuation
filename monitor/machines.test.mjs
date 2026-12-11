@@ -37,6 +37,9 @@ test('packing: hot palletiser, worn cups, a blocked conveyor and a tight belt', 
   assert.equal(level(m['Line A: infeed conveyor'].findings, 'Blocked'), 'act');
   assert.equal(level(m['Line B: infeed conveyor'].findings, 'Drive motor current'), 'act');
   assert.notEqual(level(m['Line B: layer palletiser'].findings, 'Alarms'), 'ok');
+  // Only the stories are flagged: Line B's case packer is healthy, and the palletiser isn't flagged for time producing
+  assert.ok(r['Line B: case packer'].findings.every(f => f.level === 'ok'));
+  assert.equal(level(r['Line A: palletiser'].findings, 'Time producing'), 'ok');
 });
 
 test('welding: a gas leak, a worn liner and people walking into cell 3', () => {

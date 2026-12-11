@@ -319,6 +319,11 @@ body:has(.rail:not([hidden])) .top .in { max-width: none }
 .achip.act .w { color: var(--flagged) }
 .achip:hover { border-color: var(--ink) }
 .achip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+button.achip { cursor: pointer; font: inherit; font-size: 14px }
+.achip.more { border-style: dashed }
+.watchset { display: contents }
+.watchset[hidden] { display: none }
+.fhead .fprint { margin-top: 6px; color: var(--ink-muted) }
 
 .outliner { align-self: stretch; background: var(--surface-sunken); border-left: 1px solid var(--hairline); padding: 14px 0 }
 .outliner h2 { margin: 0; padding: 0 16px 10px; border: 0; font: 600 16px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase }
@@ -553,7 +558,7 @@ ul.goals li.met .gbar span { background: var(--steel) }
 /* Machines beside the robots */
 table.machtable td:first-child .small { display: block }
 .outliner .omach { border-top: 1px solid var(--rule-strong) }
-.demopick { display: inline-flex; gap: 8px; align-items: center }
+.demopick { display: inline-flex; gap: 8px; align-items: center; white-space: nowrap }
 .demopick select { min-height: 32px; padding: 2px 8px }
 
 /* Map modes: the plan's cell plates coloured by one measure, darker is more */
