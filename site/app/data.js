@@ -133,5 +133,9 @@ export function hookPayloads(chat, subject, text, detail = {}) {
   return { kind, chatBody, workOrder: { source: 'Halberd', event: 'act_now', title: subject.slice(0, 150), description: text.slice(0, 4000), priority: 'high', ...detail } };
 }
 export const testHooks = data => rpc('monitor_test_hooks', { p_site: data.id });
+// API keys for other systems. The key comes back once, when it is made.
+export const listApiKeys = data => rpc('monitor_list_api_keys', { p_site: data.id });
+export const createApiKey = (data, name, scope) => rpc('monitor_create_api_key', { p_site: data.id, p_name: name, p_scope: scope });
+export const revokeApiKey = id => rpc('monitor_revoke_api_key', { p_id: id });
 
 export const createSite = name => rpc('monitor_create_my_site', { p_name: name });

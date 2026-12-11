@@ -65,7 +65,7 @@ All eight builds and the eight declutter steps are in the app.
 | 4. Shop-floor TV | `#/tv`, link in the top row | Reloads every 5 minutes; keeps the screen awake |
 | 5. Program change log | Robot, Production tab; robot panel | Needs monitor 0.2.0, which reads the loaded program each minute |
 | 6. Service due by hours | Robot, Wear and parts tab; Reports | Interval and last service date set in Settings; calendar file |
-| 7. CSV export and API | Reports, Compare; [docs/api.md](api.md) | A long-lived read-only key is not built yet |
+| 7. CSV export and API | Reports, Compare, Settings (API keys); [docs/api.md](api.md) | Keys that read, or read and write Halberd's data |
 | 8. Compare robots | `#/compare`, from the Line page | Each against its own normal |
 
 Not built: browser push notifications (they need a signing key and a sender on a server; chat apps reach phones today).

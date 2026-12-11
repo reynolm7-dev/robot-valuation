@@ -2,7 +2,7 @@
 //   #/robots  #/robot/<serial>  #/line  #/plan  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, createSite, hookHost, chatKind, hookPayloads, testHooks } from './data.js';
+import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, createSite, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, shiftAt, localHour } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
@@ -1123,8 +1123,8 @@ function settingsPage() {
   const order = state.robots.map(r => r.serial);
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
-<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/connect">Connect a robot</a></nav>
-<form id="settingsForm">
+<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/connect">Connect a robot</a></nav>
+<div class="setmain"><form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>
 <p class="muted">Times on the hour, in the factory's time. A shift can run past midnight. Leave a row's name empty to drop it.</p>
 <div class="tablewrap"><table><tr><th>Name</th><th>From</th><th>To</th><th>No one on the floor</th></tr>
@@ -1168,7 +1168,12 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 <p class="row"><button type="button" id="hookTest" class="secondary">Send a test</button></p>
 <div id="hookOut" aria-live="polite"></div>
 <p class="row savebar"><button>Save settings</button></p>
-</form></div>`, 'settings');
+</form>
+<div class="apiset"><h2 id="setApi">API keys</h2>
+<p class="muted">For another system to read this site's data, or to write Halberd's own data: settings, reasons for lost hours and causes of stops. A read key suits Power BI or a spreadsheet; a read and write key suits an MES or a maintenance system. No key can send anything to a robot: Halberd only reads the robots. How to call it: <a href="https://github.com/reynolm7-dev/robot-valuation/blob/main/docs/api.md" target="_blank" rel="noopener">the API guide</a>.</p>
+${state.data.demo ? '<p class="muted">In the demo, keys can\'t be made. Sign in to your own site to make one.</p>' : `<form id="apiNew" class="row inputs"><label>Name <input name="name" maxlength="60" required placeholder="Power BI"></label>
+<label>Can <select name="scope"><option value="read">Read</option><option value="write">Read and write</option></select></label><button>Make a key</button></form>
+<div id="apiOut" aria-live="polite"></div><div id="apiList"><p class="muted small">Loading keys…</p></div>`}</div></div></div>`, 'settings');
   const alertShow = () => { const r = state.robots.find(x => x.serial === $('alertRobot').value); if (!r) return;
     let mail = null, hour = null;
     for (let i = r.hours.length - 1; i >= 0 && !mail; i--) { mail = alertEmail(r.hours[i], state.data.name); if (mail) hour = r.hours[i]; }
@@ -1192,6 +1197,23 @@ ${hooks.workorder ? `<div class="mailprev"><p class="small muted">To the work or
       const n = await testHooks(state.data); say(n ? `Test sent to ${n === 2 ? 'the chat channel and the work order webhook' : hooks.chat ? 'the chat channel' : 'the work order webhook'}. The addresses are saved.` : 'Nothing was sent. Check the addresses and try again.', !n); });
   };
   document.querySelectorAll('.setnav a[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+  if (!state.data.demo) {
+    const when2 = t => t ? when(Date.parse(t)) : 'never';
+    const listKeys = async () => { try { const keys = await listApiKeys(state.data);
+      $('apiList').innerHTML = keys.length ? `<div class="tablewrap"><table class="stack-sm"><tr><th>Name</th><th>Can</th><th>Starts</th><th>Made</th><th>Last used</th><th></th></tr>
+${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Can">${k.scope === 'write' ? 'Read and write' : 'Read'}</td><td class="num" data-label="Starts"><code>${esc(k.prefix)}…</code></td><td data-label="Made">${esc(when2(k.created_at))}</td><td data-label="Last used">${esc(when2(k.last_used_at))}</td>
+<td><button type="button" class="secondary small" data-revoke="${k.id}" data-name="${esc(k.name)}">Revoke</button></td></tr>`).join('')}</table></div>` : '<p class="muted">No keys yet.</p>';
+      document.querySelectorAll('[data-revoke]').forEach(b => b.onclick = () => { if (!confirm(`Revoke the key "${b.dataset.name}"? Anything using it stops working at once.`)) return;
+        busy(b, async () => { await revokeApiKey(+b.dataset.revoke); say(`Revoked ${b.dataset.name}.`); await listKeys(); }); });
+    } catch (e) { $('apiList').innerHTML = `<p class="muted">Keys couldn't be loaded: ${esc(e.message)}</p>`; } };
+    listKeys();
+    $('apiNew').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
+      busy(e.submitter, async () => { const k = await createApiKey(state.data, String(f.get('name')).trim(), f.get('scope'));
+        $('apiOut').innerHTML = `<div class="keyonce"><p><b>Copy this key now.</b> It won't be shown again; if it's lost, revoke it and make another.</p>
+<p class="row"><code id="newKey">${esc(k.key)}</code> <button type="button" class="secondary small" id="copyKey">Copy</button></p></div>`;
+        $('copyKey').onclick = () => navigator.clipboard?.writeText(k.key).then(() => say('Key copied.'), () => say('Copy it by hand: select the key and copy.', true));
+        e.target.reset(); await listKeys(); }); };
+  }
   $('settingsForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
     const raw = { ...s, timezone: f.get('timezone').trim() || 'Europe/Dublin', shifts: [], unattended: [], robots: { ...(s.robots || {}) }, spares: [] };
     for (let k = 0; k < 4; k++) { const name = f.get(`sname${k}`).trim(); if (!name) continue;

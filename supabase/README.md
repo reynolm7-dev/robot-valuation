@@ -14,6 +14,7 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 | `monitor_site_members` | Which signed-in users belong to which site (`online.sql`) | The user, and staff |
 | `monitor_reports` | Weekly reports published to the online view (`online.sql`) | Staff and the site's members |
 | `monitor_shares` | Hashes of private report links and when they expire (`online.sql`) | Nobody directly; only through the share functions |
+| `monitor_api_keys` | Hashes of API keys, their site, scope (read, or read and write) and last use (`api.sql`) | Nobody directly; members make, list and revoke keys through functions, and keys are used through `halberd_api` |
 
 | File | What it does |
 |---|---|
@@ -85,6 +86,13 @@ under Settings, "Alerts to chat and work orders", and they are saved in the site
 - An alert counts as sent if the email or any hook went out, so the one-a-day limit still holds.
 - Browser push notifications are not built: they need a signing key and a sender on a server. Chat apps cover phones
   for now.
+
+## API keys (`api.sql`)
+
+Run after `sites.sql`. Members make keys under Settings, API keys. A read key reads the site, its hours, stops and
+alerts; a read and write key also changes settings, reasons for lost hours and causes of stops. No key can reach a
+robot. Every call goes through `halberd_api(key, action, args)`, which anyone may call: it finds the key by its SHA-256
+hash and acts only on that key's site. How to call it: [docs/api.md](../docs/api.md).
 
 ## Online view (`online.sql`)
 

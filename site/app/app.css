@@ -682,3 +682,5 @@ body.tvmode .shell main { max-width: none; margin: 0; padding: clamp(12px, 2vw, 
 .cmptable th[scope="row"] { text-align: left; font-weight: 600; white-space: nowrap }
 .cmptable td { vertical-align: top }
 .cmptable td .lvl { display: inline-flex; align-items: center; gap: 6px }
+.keyonce { border: 1px solid var(--brass); padding: 12px 16px; margin: 12px 0 }
+.keyonce code { word-break: break-all; font-size: 15px }
