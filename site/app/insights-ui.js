@@ -9,11 +9,11 @@ const mins = s => s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 6
 // Stop causes in brass; the catch-all "program not running" rows in grey, after them, so the stop causes stay readable.
 export function paretoHtml(rows, { lostS, showRobot = false } = {}) {
   const stopRows = rows.filter(r => r.kind === 'stop').sort((a, b) => b.seconds - a.seconds);
-  const other = rows.filter(r => r.kind !== 'stop').sort((a, b) => b.seconds - a.seconds);
+  const other = [...rows.filter(r => r.kind === 'reason').sort((a, b) => b.seconds - a.seconds), ...rows.filter(r => r.kind === 'other')];
   const all = [...stopRows, ...other], max = Math.max(1, ...all.map(r => r.seconds));
   let run = 0;
   const tr = r => { run += r.seconds;
-    const what = `${esc(r.label)}${r.noted ? ' <span class="muted small">(cause noted)</span>' : ''}`;
+    const what = `${esc(r.label)}${r.noted ? ` <span class="muted small">(${r.kind === 'reason' ? 'reason given at the cell' : 'cause noted'})</span>` : ''}`;
     const n = r.kind === 'stop' ? `${r.stops} stop${r.stops === 1 ? '' : 's'}${r.unmeasured ? `, ${r.unmeasured} at least a minute` : ''}`
       : r.stops ? `${r.stops} stop${r.stops === 1 ? '' : 's'} with no recording` : '';
     return `<tr class="${r.kind}">${showRobot ? `<td data-label="Robot">${esc(r.robot)}</td>` : ''}<td data-label="Cause">${what}${n ? `<span class="small muted">${n}</span>` : ''}</td>
@@ -25,10 +25,11 @@ ${all.map(tr).join('')}</table></div>`;
 
 // The sentence over the downtime table: how much was lost, and how much of it the safety stops explain.
 export function downtimeLead(lostS, rows, who = 'The line') {
-  const stopS = rows.filter(r => r.kind === 'stop').reduce((n, r) => n + r.seconds, 0);
+  const stopS = rows.filter(r => r.kind === 'stop').reduce((n, r) => n + r.seconds, 0), reasonS = rows.filter(r => r.kind === 'reason').reduce((n, r) => n + r.seconds, 0);
   if (!lostS) return `<p>${esc(who)} lost no switched-on time this week.</p>`;
   return `<p>${esc(who)} lost <b>${mins(lostS)}</b> of switched-on time this week. Safety stops explain ${stopS ? `<b>${mins(stopS)}</b> of it (${pc(stopS / lostS)})` : 'none of it'}.
-The rest is time the program wasn't running for other reasons: breaks, waiting for parts, changeovers. The monitor sees that the program stopped, not why, so log those reasons at the cell to split it further.</p>`;
+${reasonS ? ` Reasons given at the cell explain <b>${mins(reasonS)}</b> (${pc(reasonS / lostS)}).` : ''}
+The rest is time the program wasn't running ${reasonS ? 'with no reason given yet' : 'for other reasons: breaks, waiting for parts, changeovers'}. The monitor sees that the program stopped, not why, so give those reasons at the cell to split it further.</p>`;
 }
 
 // OEE for each robot. list: { name, o } with o from oee(). Quality only where inspection results were linked.

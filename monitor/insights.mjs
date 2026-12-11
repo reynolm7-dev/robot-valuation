@@ -25,7 +25,23 @@ export function causeLabel(story, causes = {}) {
 
 // Lost time is powered time the program wasn't running. Stops with a recording count the seconds until the robot was
 // producing again (at least a minute when the recording ended first); the rest of the lost time (breaks, waiting, changeovers, and stops with no recording) is one row.
-export function downtime({ hours, events = [], start, end, causes = {} }) {
+// Why the program wasn't running, given at the cell one hour at a time (the monitor sees that it stopped, not why).
+// Kept in the site settings as { [serial]: { [hour start, unix seconds]: index into REASONS } }, so the order is fixed:
+// add new reasons at the end only.
+export const REASONS = ['Break', 'Waiting for parts', 'Changeover', 'Fault or jam', 'Maintenance', 'No one at the cell', 'Other'];
+
+// The hours this robot lost time for other reasons than safety stops: powered time the program wasn't running, less
+// the stops recorded in that hour. Newest first. minMinutes leaves out hours that lost only a few minutes.
+export function lostHours({ hours, events = [], start, end, minMinutes = 0 }) {
+  const stops = events.filter(e => e.at >= start && e.at < end).map(stopStory);
+  return hours.filter(h => h.summary?.samples && t(h) >= start && t(h) < end).map(h => {
+    const s = fromWire(h.summary), from = t(h), to = from + 3600;
+    const stopS = stops.filter(x => x.at >= from && x.at < to).reduce((n, x) => n + (x.seconds ?? 60), 0);
+    return { from, lostS: Math.max(0, s.poweredMinutes * 60 * (1 - (s.productiveShare ?? 0)) - stopS) };
+  }).filter(x => x.lostS >= minMinutes * 60).sort((a, b) => b.from - a.from);
+}
+
+export function downtime({ hours, events = [], start, end, causes = {}, reasons = null }) {
   const now = merged(hours, start, end);
   if (!now) return null;
   const poweredS = now.poweredMinutes * 60, producingS = (now.productiveShare ?? 0) * poweredS;
@@ -42,8 +58,21 @@ export function downtime({ hours, events = [], start, end, causes = {} }) {
   const stopS = [...groups.values()].reduce((n, g) => n + g.seconds, 0);
   const unrecorded = Math.max(0, now.stops.length - stories.length);
   const rows = [...groups.values()];
-  rows.push({ label: 'Program not running for other reasons', kind: 'other', stops: unrecorded, seconds: Math.max(0, lostS - stopS), unmeasured: 0 });
-  rows.sort((a, b) => (a.kind === 'other') - (b.kind === 'other') || b.seconds - a.seconds);
+  const otherS = Math.max(0, lostS - stopS);
+  // Hours given a reason at the cell split the rest of the lost time; what's left has no reason yet.
+  let given = 0;
+  if (reasons && Object.keys(reasons).length) {
+    const byReason = new Map();
+    for (const h of lostHours({ hours, events, start, end })) {
+      const k = reasons[h.from]; if (k == null || !REASONS[k] || !h.lostS) continue;
+      byReason.set(k, (byReason.get(k) || 0) + h.lostS);
+    }
+    const sum = [...byReason.values()].reduce((a, b) => a + b, 0), scale = sum > otherS ? otherS / sum : 1;
+    for (const [k, v] of byReason) { rows.push({ label: REASONS[k], kind: 'reason', noted: true, stops: 0, seconds: v * scale, unmeasured: 0 }); given += v * scale; }
+  }
+  rows.push({ label: given ? 'Program not running, no reason given yet' : 'Program not running for other reasons', kind: 'other', stops: unrecorded, seconds: Math.max(0, otherS - given), unmeasured: 0 });
+  const rank = k => k === 'stop' ? 0 : k === 'reason' ? 1 : 2;
+  rows.sort((a, b) => rank(a.kind) - rank(b.kind) || b.seconds - a.seconds);
   return { poweredS, producingS, lostS, rows };
 }
 

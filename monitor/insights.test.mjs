@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { demoSite } from './demo-site.mjs';
 import { analyseRobot, byRobot } from './analyse.mjs';
 import { siteSettings } from './shifts.mjs';
-import { downtime, oee, weekStats, weekOnWeek, goals, causeLabel } from './insights.mjs';
+import { downtime, oee, weekStats, weekOnWeek, goals, causeLabel, lostHours, REASONS } from './insights.mjs';
 import { hour } from './test-helpers.mjs';
 
 const d = demoSite({ now: Date.UTC(2026, 11, 8, 17) / 1000 });
@@ -28,6 +28,19 @@ test('a noted cause names the row', () => {
   const dt = downtime({ hours: c3.hours, events: c3.events, start: a3.start, end: a3.end, causes });
   assert.ok(dt.rows.some(r => r.label === 'Fixture clamp loose' && r.noted && r.stops === 1));
   assert.deepEqual(causeLabel({ kind: 'Protective stop', signs: [] }), { label: 'Protective stop, no clear sign', noted: false });
+});
+
+test('reasons given at the cell split the other lost time, and the total still adds up', () => {
+  const hrs = lostHours({ hours: c3.hours, events: c3.events, start: a3.start, end: a3.end, minMinutes: 10 });
+  assert.ok(hrs.length >= 3, 'the demo robot loses time in some hours');
+  assert.ok(hrs.every((h, i) => i === 0 || hrs[i - 1].from > h.from), 'newest first');
+  const reasons = { [hrs[0].from]: 1, [hrs[1].from]: 1, [hrs[2].from]: 2 };
+  const dt = downtime({ hours: c3.hours, events: c3.events, start: a3.start, end: a3.end, reasons });
+  const total = dt.rows.reduce((n, r) => n + r.seconds, 0);
+  assert.ok(Math.abs(total - dt.lostS) < 1, `${total} vs ${dt.lostS}`);
+  const wait = dt.rows.find(r => r.label === REASONS[1]);
+  assert.ok(wait && wait.kind === 'reason' && Math.abs(wait.seconds - hrs[0].lostS - hrs[1].lostS) < 1);
+  assert.equal(dt.rows.at(-1).label, 'Program not running, no reason given yet');
 });
 
 test('OEE uses only what was measured', () => {

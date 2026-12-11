@@ -108,7 +108,10 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
     const mine = [];
     for (const { t, h, night } of slots) {
       const weeksIn = (t - start) / WEEK, lastDays = (end - t) / DAY;
-      let share = (R.share ? R.share[0] + rand() * (R.share[1] - R.share[0]) : 0.86 + rand() * 0.11) * (h === 12 ? 0.92 : 1) * (night ? 0.92 : 1);
+      // Lunch at 12:00 loses a block of time, the way real cells stop for a break; the other day hours run a little
+      // fuller, so the week's share of time producing stays where it was.
+      let share = (R.share ? R.share[0] + rand() * (R.share[1] - R.share[0]) : 0.86 + rand() * 0.11) * (h === 12 ? 0.65 : night ? 0.92 : 1.015);
+      share = Math.min(0.995, share);
       const slow = R.vacuum && rand() < 0.15 ? 1.09 : 1;            // Cell 3: a worn fixture makes some hours slow
       const cs = R.cycle * (1 + (rand() - 0.5) * 0.03) * slow;
       const n = Math.max(1, Math.floor(HOUR * share / cs));

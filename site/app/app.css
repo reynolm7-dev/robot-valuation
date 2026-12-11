@@ -640,3 +640,13 @@ details.why:not([open]) { padding-bottom: 10px }
 .printcard b { font: 700 19px/1.2 "Grenze", Georgia, serif }
 .printcard span { font-size: 14px; color: var(--ink-muted) }
 .printcard:hover { border-color: var(--ink) }
+
+/* Why the program stopped: one row an hour, reasons as large tap targets for a phone at the cell */
+.whylist { list-style: none; margin: 0 0 8px; padding: 0 }
+.whylist li { border-top: 1px solid var(--hairline); padding: 12px 0 }
+.whyt { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-bottom: 8px }
+.whyt span { color: var(--ink-muted); font-size: 14px }
+.whybtns { display: flex; flex-wrap: wrap; gap: 6px }
+.whybtns button { min-height: 44px; padding: 6px 12px; font-size: 14px }
+.whybtns button[aria-pressed="true"] { background: var(--brass); color: #000; border-color: var(--brass) }
+tr.reason .pbar { background: color-mix(in srgb, var(--brass) 55%, var(--steel)) }

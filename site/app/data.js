@@ -32,7 +32,7 @@ export function demoData(factory = 'shop') {
   }
   // Alerts go out for the same checks as on a real site: joint current, joint temperature, safety stops.
   const alerts = d.hours.flatMap(h => (h.findings || []).filter(f => f.level === 'act' && /joint current|temperature|Safety stops/.test(f.check)).map(f => ({ at: h.periodFrom, robot: h.robot.serial, check: f.check })));
-  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses() }, hours: d.hours, events: d.events, reports,
+  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory) }, hours: d.hours, events: d.events, reports,
     alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: factory === 'shop' ? d.partsCsv : null, qualityCsv: factory === 'shop' ? d.qualityCsv : null };
   made.set(factory, demo);
   return demo;
@@ -88,6 +88,18 @@ export async function saveSettings(data, raw) {
 // In the demo they're kept in this browser, so they survive a reload. At most 50 are kept, newest first.
 const CAUSES = 'halberd.demo.causes';
 function demoCauses() { try { return JSON.parse(localStorage.getItem(CAUSES)) || {}; } catch { return {}; } }
+// Why the program wasn't running, one hour at a time ({ [serial]: { [hour start]: reason index } }), in the site
+// settings. Hours older than 8 days are dropped so the settings stay small. In the demo they're kept in this browser.
+const REASONS_KEY = f => `halberd.demo.reasons.${f}`;
+function demoReasons(f) { try { return JSON.parse(localStorage.getItem(REASONS_KEY(f))); } catch { return null; } }
+export async function saveReason(data, serial, hourFrom, index) {
+  const cut = Math.floor(Date.now() / 1000) - 8 * 86400, all = structuredClone(data.settings.reasons || {}), mine = all[serial] || {};
+  if (index == null) delete mine[hourFrom]; else mine[hourFrom] = index;
+  all[serial] = Object.fromEntries(Object.entries(mine).filter(([k]) => +k >= cut || data.demo));
+  const raw = { ...data.settings, reasons: all };
+  if (data.demo) { try { localStorage.setItem(REASONS_KEY(data.factory), JSON.stringify(all)); } catch { /* private window */ } data.settings = raw; return; }
+  await saveSettings(data, raw);
+}
 export async function saveCause(data, id, text) {
   const causes = { ...(data.settings.causes || {}) }, t = String(text || '').trim().slice(0, 160);
   if (t) causes[id] = { text: t, at: Math.floor(Date.now() / 1000) }; else delete causes[id];

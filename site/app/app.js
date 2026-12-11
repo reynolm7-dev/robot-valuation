@@ -2,9 +2,9 @@
 //   #/robots  #/robot/<serial>  #/line  #/plan  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, createSite } from './data.js';
+import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, createSite } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
-import { siteSettings, shiftAt } from './engine/shifts.js';
+import { siteSettings, shiftAt, localHour } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
 import { renderHandover } from './handover.js';
 import { renderMonthly } from './monthly.js';
@@ -21,7 +21,7 @@ import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy
 import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
 import { serviceRecord, renderServiceRecord } from './engine/service-record.js';
 import { floorSvg, weekTimeline, machineOf } from './floor.js';
-import { downtime, oee, weekStats, weekOnWeek, goals } from './engine/insights.js';
+import { downtime, oee, weekStats, weekOnWeek, goals, lostHours, REASONS } from './engine/insights.js';
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
 import { byMachine, analyseMachine, machinePeriod } from './engine/machines.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
@@ -68,6 +68,7 @@ function useData(data) {
   state.robots.sort((a, b) => ((order.indexOf(a.serial) + 1) || 99) - ((order.indexOf(b.serial) + 1) || 99) || a.serial.localeCompare(b.serial));
   state.analyses.clear(); state.shell = null; state.history = null;
   state.machines = byMachine(data.machines || []).map(m => ({ m, a: undefined }));
+  if (data.demo && !data.settings.reasons) data.settings.reasons = demoReasonsFor(state.robots, state.site);
   // 'This week so far': one report per robot over the same 7 days the app shows, made in the browser from the same data,
   // so the report and the robot's status never describe different weeks. Finished weekly reports follow it.
   data.reports = [...state.robots.map(r => {
@@ -76,6 +77,21 @@ function useData(data) {
       html: () => { try { return weeklyReport({ hours: r.hours, events: r.events, site: state.site }, { title: 'This week so far' }); }
         catch (e) { return `<!doctype html><meta charset="utf-8"><p style="font:15px/1.5 Barlow,Arial,sans-serif;padding:16px">No report yet: ${esc(e.message)}. It starts once the robot has data after its first 3 days.</p>`; } } };
   }).filter(x => x.week_ending), ...data.reports.filter(x => !x.soFar)];
+}
+// The demo factory comes with reasons already given for most hours older than a day and a half, the way a site looks
+// after a week of use; the newest hours are left for the visitor to try.
+function demoReasonsFor(robots, site) {
+  const out = {};
+  for (const r of robots) {
+    const end = Math.max(0, ...r.hours.map(h => Date.parse(h.periodFrom) / 1000)), mine = {};
+    for (const h of lostHours({ hours: r.hours, events: r.events, start: end - 8 * 86400, end: end - 36 * 3600, minMinutes: 10 })) {
+      const hr = localHour(h.from, site.timezone).hour, n = Math.floor(h.from / 3600) % 5;
+      mine[h.from] = hr === 12 ? 0 : hr < 6 || hr >= 22 ? 5 : [1, 2, 3, 1, null][n];
+      if (mine[h.from] == null) delete mine[h.from];
+    }
+    out[r.serial] = mine;
+  }
+  return out;
 }
 const nameOf = r => state.data.settings.robots?.[r.serial]?.name || [r.robot?.model, r.serial].filter(Boolean).join(' ');
 function analysis(r) {
@@ -90,7 +106,7 @@ function insightsOf(r) {
   if (!a?.now) return null;
   if (!a.insights) {
     const causes = state.data.settings.causes || {};
-    a.insights = { down: downtime({ hours: r.hours, events: r.events, start: a.start, end: a.end, causes }),
+    a.insights = { down: downtime({ hours: r.hours, events: r.events, start: a.start, end: a.end, causes, reasons: state.data.settings.reasons?.[r.serial] }),
       oee: oee({ now: a.now, base: a.base, target: state.site.target, quality: qualityFor(r, a) }),
       wow: weekOnWeek(weekStats(r.hours, { end: a.end, partsPerCycle: state.site.partsPerCycle })),
       goals: goals(a, { hours: r.hours, events: r.events, causes }) };
@@ -272,6 +288,8 @@ function panelHtml(r, a) {
 <div><dt>Wear</dt><dd>${!a.trend.ready ? 'Learning' : w ? `${esc(w.name)}, ${weeks(w.weeksLeft)}` : 'Steady'}</dd></div></dl>
 ${stopsSpark(a)}
 ${quiet ? '<p class="small"><b>No data for 2 hours: check the monitor PC is on.</b></p>' : ''}
+${(() => { const n = whyHours(r).filter(h => state.data.settings.reasons?.[r.serial]?.[h.from] == null).length;
+  return n >= 3 ? `<p class="small">${n} hours this week lost time with no reason given. <a href="#/why/${encodeURIComponent(r.serial)}">Give reasons</a></p>` : ''; })()}
 ${flags.length ? flags.map(f => `<div class="vpfind"><h3 class="lvl ${f.level}">${mark(f.level)} ${esc(f.check)}</h3><p>${esc(f.detail)}</p>
 <details class="why"><summary class="k">Why Halberd says so</summary><p>${whyOf(f)}</p></details></div>`).join('')
   : '<p>Nothing needs attention this week. Every check is within this robot\'s normal.</p>'}
@@ -566,7 +584,9 @@ function lineInsights() {
   if (!list.length) return '';
   const rows = list.flatMap(({ r, ins }) => ins.down.rows.map(x => ({ ...x, robot: nameOf(r) })));
   const lostS = list.reduce((n, x) => n + x.ins.down.lostS, 0);
+  const todo = list.reduce((n, { r }) => n + whyHours(r).filter(h => state.data.settings.reasons?.[r.serial]?.[h.from] == null).length, 0);
   return `<h2>Where the time went this week</h2>${downtimeLead(lostS, rows)}${paretoHtml(rows, { lostS, showRobot: true })}
+<p><a class="btn secondary" href="#/why">Give reasons at the cell</a> ${todo ? `<span class="small muted">${todo} hour${todo === 1 ? '' : 's'} this week still without a reason.</span>` : ''}</p>
 <h2>OEE this week</h2>${oeeHtml(list.map(({ r, ins }) => ({ name: nameOf(r), o: ins.oee })))}
 ${state.machines.length ? `<h2>Machines on the line</h2><p>Blocked means the machine after it wasn't taking parts; waiting for parts means the one before it didn't keep up. Together they show where flow stops between machines.</p>${machinesTable(machineRows(), mark)}` : ''}`;
 }
@@ -628,7 +648,7 @@ function monthData() {
   const h = historyData();
   const weeks = (h?.weeks || []).filter(w => w.to > from + 1);
   const robots = rows.map(({ r, a }) => {
-    const d = a?.end ? downtime({ hours: r.hours, events: r.events, start: from, end, causes }) : null;
+    const d = a?.end ? downtime({ hours: r.hours, events: r.events, start: from, end, causes, reasons: state.data.settings.reasons?.[r.serial] }) : null;
     const cyc = a?.now?.cycleSeconds || a?.base?.cycleSeconds || null;
     return { name: nameOf(r), level: lvlOf(a), oee: insightsOf(r)?.oee || null, lostS: d?.lostS || 0,
       lostParts: d && cyc ? d.lostS / cyc * ppc : null, findings: a?.findings || [], down: d };
@@ -662,6 +682,43 @@ function monthPage() {
 // This week's goals, one for each check that isn't OK, at the top of the Weeks page.
 function weeksGoals() {
   return `<h2>Goals this week</h2>${journalHtml(state.robots.map(r => ({ name: nameOf(r), href: `#/robot/${encodeURIComponent(r.serial)}`, goals: insightsOf(r)?.goals || [] })))}`;
+}
+// ---- Why the program stopped: one tap a lost hour, at the cell ---------------------------------------------------------
+// The monitor sees that the program stopped, not why. Each hour that lost 10 minutes or more for other reasons than a
+// safety stop gets a row of reasons; one tap saves it and the downtime chart splits the lost time by reason.
+state.whyAll = false;
+function whyHours(r) {
+  const a = analysis(r); if (!a?.end) return [];
+  return lostHours({ hours: r.hours, events: r.events, start: a.end - 7 * 86400, end: a.end + 1, minMinutes: 10 });
+}
+function whyPage(serial) {
+  const list = serial ? state.robots.filter(r => r.serial === serial) : state.robots, tz = state.site.timezone;
+  const span = f => `${new Date(f * 1000).toLocaleString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' })}, ${new Date(f * 1000).toLocaleTimeString('en-IE', { timeZone: tz, hour: '2-digit', minute: '2-digit' })} to ${new Date((f + 3600) * 1000).toLocaleTimeString('en-IE', { timeZone: tz, hour: '2-digit', minute: '2-digit' })}`;
+  let open = 0;
+  const parts = list.map(r => {
+    const given = state.data.settings.reasons?.[r.serial] || {}, all = whyHours(r), todo = all.filter(h => given[h.from] == null);
+    open += todo.length;
+    const rows = (state.whyAll ? all : todo).slice(0, 30);
+    return `<section class="whyrobot"><h2>${esc(nameOf(r))}</h2>
+<p class="small muted">${!all.length ? 'No hour this week lost 10 minutes or more.' : todo.length ? `${todo.length} of ${all.length} hours that lost time still need a reason.` : `All ${all.length} hours that lost time have a reason.`}</p>
+${rows.length ? `<ul class="whylist">${rows.map(h => { const g = given[h.from];
+  return `<li><div class="whyt"><b>${esc(span(h.from))}</b><span>${Math.round(h.lostS / 60)} min not running</span></div>
+<div class="whybtns" role="group" aria-label="Why ${esc(nameOf(r))} wasn't running, ${esc(span(h.from))}">${REASONS.map((x, k) =>
+  `<button type="button" class="secondary" data-s="${esc(r.serial)}" data-h="${h.from}" data-k="${k}" aria-pressed="${g === k}">${x}</button>`).join('')}</div></li>`; }).join('')}</ul>` : ''}</section>`; }).join('');
+  page(`<h1>Why the program stopped</h1>
+<p class="lead">The monitor sees when a robot's program stops, not why. Tap a reason for each hour that lost 10 minutes or more. The Line page then shows where the time went.</p>
+<p class="small">Keep this page open on a phone or tablet at the cell${state.robots.length > 1 ? `, one robot at a time: ${state.robots.map(r => `<a href="#/why/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a>`).join(', ')}` : ''}.${serial ? ' <a href="#/why">All robots</a>.' : ''}</p>
+<label class="check"><input type="checkbox" id="whyAll"${state.whyAll ? ' checked' : ''}> Show hours already given a reason</label>
+${!open && !state.whyAll ? '<p class="result">Nothing left to give a reason for this week.</p>' : ''}
+${parts}`, 'line', '', '.whylist');
+  $('whyAll').onchange = e => { state.whyAll = e.target.checked; whyPage(serial); };
+  document.querySelectorAll('.whybtns button').forEach(b => b.onclick = () => busy(b, async () => {
+    const r = state.robots.find(x => x.serial === b.dataset.s), k = +b.dataset.k, cur = state.data.settings.reasons?.[r.serial]?.[b.dataset.h];
+    await saveReason(state.data, r.serial, +b.dataset.h, cur === k ? null : k);
+    const a = analysis(r); if (a) a.insights = null;
+    say(cur === k ? 'Reason cleared.' : `Saved: ${REASONS[k]}.`);
+    whyPage(serial);
+  }));
 }
 // The week by shift for every robot, for the Line page: when each one produced and where it stopped.
 function lineTimeline() {
@@ -1102,7 +1159,7 @@ function handoverPage() {
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Robots', '#/robots'], ['Line', '#/line'], ['Plan: what if and a new cell', '#/plan'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Weeks and goals', '#/weeks'], ['Monthly summary', '#/month']];
+  const pages = [['Robots', '#/robots'], ['Line', '#/line'], ['Plan: what if and a new cell', '#/plan'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Weeks and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Monthly summary', '#/month']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
@@ -1138,7 +1195,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { robots: robotsPage, robot: robotPage, line: linePage, plan: (a, b) => linePage(a, b, 'plan'), weeks: historyPage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: historyPage, history: historyPage, month: monthPage, machine: machineRoute };
+const ROUTES = { why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: (a, b) => linePage(a, b, 'plan'), weeks: historyPage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: historyPage, history: historyPage, month: monthPage, machine: machineRoute };
 async function route() {
   say('');
   const [, name = 'robots', arg, sub] = location.hash.split('/');
