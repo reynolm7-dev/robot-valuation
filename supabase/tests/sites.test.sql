@@ -56,6 +56,14 @@ do $$ begin
   assert public.monitor_hook_host('https://localhost/hook') is null, 'localhost accepted';
   assert public.monitor_hook_host('https://cmms.internal/hook') is null, '.internal accepted';
   assert public.monitor_hook_host('https://api.example.com/wo') = 'api.example.com', 'good host refused';
+  assert public.monitor_hook_host('https://localhost./x') is null, 'trailing-dot localhost accepted';
+  assert public.monitor_hook_host('https://0x7f.1/x') is null, 'hex IP accepted';
+  assert public.monitor_hook_host('https://2130706433/x') is null, 'decimal IP accepted';
+  assert public.monitor_hook_host('https://127.0.0.1.nip.io/x') is null, 'wildcard DNS accepted';
+  assert public.monitor_hook_host('https://metadata.google.internal./x') is null, 'metadata host accepted';
+  assert public.monitor_hook_host('https://api.example.com:5432/x') is null, 'other port accepted';
+  assert public.monitor_hook_host('https://api.example.com:443/x') = 'api.example.com', 'port 443 refused';
+  assert public.monitor_hook_host('https://acme.webhook.office.com/x?a=1') = 'acme.webhook.office.com', 'Teams refused';
 end $$;
 truncate net.calls;
 update public.monitor_sites set settings = jsonb_build_object('hooks', jsonb_build_object(
@@ -83,6 +91,8 @@ reset role;
 set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 do $$ begin
   assert public.monitor_test_hooks((select (r->>'id')::uuid from t_site)) = 1, 'test should post to Teams only';
+  begin perform public.monitor_test_hooks((select (r->>'id')::uuid from t_site)); raise exception 'second test within a minute';
+  exception when sqlstate '54000' then null; end;
   begin perform public.monitor_send_hooks((select (r->>'id')::uuid from t_site), 'x', 'y', '{}'); raise exception 'member called send_hooks directly';
   exception when insufficient_privilege then null; end;
 end $$;

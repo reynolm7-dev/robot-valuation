@@ -149,10 +149,13 @@ export async function saveCause(data, id, text) {
 
 // Alerts to chat and work orders. Mirrors monitor_hook_host and monitor_chat_kind in supabase/alerts.sql.
 export function hookHost(url) {
-  const u = String(url || '').trim(), m = /^https:\/\/([A-Za-z0-9.-]+)(:[0-9]+)?(\/|$)/.exec(u);
+  const u = String(url || '').trim(), m = /^https:\/\/([A-Za-z0-9.-]+)(:443)?([/?#]|$)/.exec(u);
   if (!m || u.length > 500) return null;
   const h = m[1].toLowerCase();
-  return /^(localhost|[0-9.]+|.*\.local|.*\.internal)$/.test(h) ? null : h;
+  if (!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)) return null;
+  if (/(^|\.)(localhost|local|internal|localdomain|lan|home|corp|intranet|arpa|test|invalid|onion)$/.test(h)) return null;
+  if (/(^|\.)(nip\.io|sslip\.io|xip\.io|localtest\.me|lvh\.me|traefik\.me|vcap\.me)$/.test(h)) return null;
+  return h;
 }
 export function chatKind(url) {
   const h = hookHost(url);

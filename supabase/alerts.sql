@@ -69,12 +69,26 @@ revoke all on function public.monitor_send_email(text, text, text) from public, 
 -- through apps the factory already has. Work order takes any https address that accepts JSON: a Zapier, Make or
 -- Pipedream hook that creates a MaintainX, UpKeep, Fiix or Limble work order, or the factory's own system.
 -- The host of the chat address must be one of the three apps'; neither address may be an IP address or localhost.
+alter table public.monitor_sites add column if not exists hooks_tested_at timestamptz;
+
+-- The host a hook may post to, or null. Only https on the standard port, to a host name on the public internet: a
+-- dotted name ending in a letters-only top-level domain, with no trailing dot, so IP addresses in any notation
+-- (10.0.0.5, 0x7f.1, 2130706433) and local names (localhost., *.internal) are refused, as are wildcard-DNS services
+-- that map a name to any IP (127.0.0.1.nip.io). Names are checked, not where they resolve: a public name that the
+-- owner points at a private address is not caught here.
 create or replace function public.monitor_hook_host(p_url text) returns text
-language sql immutable set search_path = '' as $$
-  select case when p_url ~ '^https://[A-Za-z0-9.-]+(:[0-9]+)?(/|$)' and char_length(p_url) <= 500
-    and lower(substring(p_url from '^https://([^/:?#]+)')) !~ '^(localhost|[0-9.]+|.*\.local|.*\.internal)$'
-    then lower(substring(p_url from '^https://([^/:?#]+)')) end
-$$;
+language plpgsql immutable set search_path = '' as $$
+declare v_host text;
+begin
+  if p_url is null or char_length(p_url) > 500 then return null; end if;
+  v_host := lower(substring(p_url from '^https://([A-Za-z0-9.-]+)(:443)?([/?#]|$)'));
+  if v_host is null
+     or v_host !~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$'
+     or v_host ~ '(^|\.)(localhost|local|internal|localdomain|lan|home|corp|intranet|arpa|test|invalid|onion)$'
+     or v_host ~ '(^|\.)(nip\.io|sslip\.io|xip\.io|localtest\.me|lvh\.me|traefik\.me|vcap\.me)$'
+  then return null; end if;
+  return v_host;
+end $$;
 create or replace function public.monitor_chat_kind(p_url text) returns text
 language sql immutable set search_path = '' as $$
   select case
@@ -124,7 +138,10 @@ declare v_name text;
 begin
   if auth.uid() is null then raise exception 'not signed in' using errcode = '28000'; end if;
   if not public.is_site_member(p_site) then raise exception 'no such site' using errcode = '42501'; end if;
-  select name into v_name from public.monitor_sites where id = p_site;
+  -- One test a minute for each site, so the button can't be used to send requests in bulk.
+  update public.monitor_sites set hooks_tested_at = now()
+   where id = p_site and (hooks_tested_at is null or hooks_tested_at < now() - interval '1 minute') returning name into v_name;
+  if v_name is null then raise exception 'one test a minute: try again shortly' using errcode = '54000'; end if;
   return public.monitor_send_hooks(p_site, format('Halberd test: %s', v_name),
     'A test from the Settings page. Act now alerts for this site will arrive here. Halberd only reads the robots'' data.',
     jsonb_build_object('event', 'test', 'site', v_name));
