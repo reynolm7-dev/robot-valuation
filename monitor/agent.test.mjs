@@ -125,3 +125,16 @@ test('each summary carries its findings against the baseline, which survives a r
   assert.ok(acts.includes('Shoulder joint current'), JSON.stringify(heavier.findings));
   assert.ok(heavier.findings.every(f => f.level !== 'ok'));
 });
+
+test('the agent puts the loaded program and its changes in the hour summary', () => {
+  const dir = tmp(), a = new Agent({ dir, site: 't', host: 'x' }, { log: () => {} });
+  const all = [...robot({ cycles: 4 })];
+  a.noteProgram('a.urp', all[0].timestamp * 1000);
+  all.forEach((s, i) => { a.ingest(s); if (i === 50) a.noteProgram('b.urp', s.timestamp * 1000); });
+  const name = a.closeChunk(all.at(-1).timestamp * 1000 + 50);
+  const body = JSON.parse(fs.readFileSync(path.join(dir, 'outbox', name), 'utf8'));
+  assert.equal(body.programs.loaded, 'b.urp');
+  assert.deepEqual(body.programs.changes.map(c => c[1]), ['b.urp']);
+  a.closeChunk(all.at(-1).timestamp * 1000 + 3_600_000);
+  a.stop();
+});

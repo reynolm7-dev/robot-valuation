@@ -18,11 +18,11 @@ import zlib from 'node:zlib';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { RtdeClient } from './rtde.mjs';
-import { identify } from './dashboard.mjs';
+import { identify, dashboard, programName } from './dashboard.mjs';
 import { summarise, toWire, fromWire, mergeSummaries, findings, SAFETY_MODE } from './rules.mjs';
 import { Outbox, supabasePoster } from './outbox.mjs';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 const PLAYING = 2, NORMAL = 1, REDUCED = 2;
 const round = (v, k = 1e4) => Array.isArray(v) ? v.map(x => round(x, k)) : typeof v === 'number' ? Math.round(v * k) / k : v;
 const stamp = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');   // 20261207T100000Z
@@ -42,7 +42,15 @@ export class Agent {
     this.baselineFile = path.join(this.cfg.dir, 'baseline.json');
     try { this.baseline = JSON.parse(fs.readFileSync(this.baselineFile, 'utf8')); } catch { this.baseline = { hours: [] }; }
     Object.assign(this, { buffer: [], ring: [], events: [], last: null, prev: null, state: {}, robot: {},
-      reconnects: 0, offlineSince: Date.now(), offlineMs: 0, retryAt: 0, retryMs: 60_000, raw: null, chunkStart: null });
+      reconnects: 0, offlineSince: Date.now(), offlineMs: 0, retryAt: 0, retryMs: 60_000, raw: null, chunkStart: null,
+      program: undefined, programChanges: [] });
+  }
+
+  // The program the robot has loaded (null: none). A change is kept with its time for this hour's summary.
+  noteProgram(name, at = Date.now()) {
+    if (name === undefined || name === this.program) return;
+    if (this.program !== undefined) this.programChanges.push([Math.round(at / 1000), name]);
+    this.program = name;
   }
 
   // One sample from the robot. Timestamps become wall-clock seconds so periods line up across controller restarts.
@@ -98,6 +106,8 @@ export class Agent {
       offlineMinutes: Math.round(offlineMs / 600) / 100, pending: this.outbox.pending().length },
       periodFrom: new Date(startMs).toISOString(), periodTo: new Date(endMs).toISOString(), summary: null };
     this.reconnects = 0;
+    if (this.program !== undefined) body.programs = { loaded: this.program, changes: this.programChanges };
+    this.programChanges = [];
     if (samples.length) {
       const s = summarise(samples, this.prev, { ...this.state, gripper: this.cfg.gripper });
       this.state = { ref: s.ref, carry: s.carry };
@@ -188,6 +198,10 @@ export class Agent {
         const { missing } = await r.setupOutputs(undefined, hz);
         if (missing.length) this.log(`this controller has no ${missing.join(', ')}`);
         this.robot = await identify(host).catch(() => ({}));
+        this.noteProgram(programName(this.robot.loadedProgram));
+        // The loaded program, once a minute, so the hourly summary can say when it changed. A read-only command.
+        const poll = setInterval(() => dashboard(host, 'get loaded program').then(x => this.noteProgram(programName(x)), () => {}), 60_000);
+        r.once('close', () => clearInterval(poll));
         let offset = null;
         r.on('data', d => {
           // Controller time counts from its last start; map it onto the PC clock. Re-map if the two drift more than

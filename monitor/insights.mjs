@@ -189,3 +189,64 @@ export function goals(a, { hours, events = [], causes = {} }) {
   }
   return out;
 }
+
+// Program log: which program the robot had loaded, hour by hour, and how each run of it went. Hours from monitors that
+// don't send the program (before it was recorded) are left out. Runs are newest first; each carries the hours, cycles,
+// mean cycle time, share of switched-on time producing and stops while that program was loaded, so a change that made
+// cycles slower or brought stops shows next to the run before it.
+export function programLog(hours) {
+  const runs = [];
+  let cur = null;
+  for (const h of [...hours].sort((a, b) => Date.parse(a.periodFrom) - Date.parse(b.periodFrom))) {
+    const p = h.programs, s = h.summary;
+    if (!p || p.loaded === undefined) { cur = null; continue; }
+    const from = Date.parse(h.periodFrom) / 1000, to = Date.parse(h.periodTo || h.periodFrom) / 1000 + (h.periodTo ? 0 : 3600);
+    // The program loaded at the start of the hour is the one before its first change.
+    const names = [p.changes?.length ? (cur?.name ?? null) : p.loaded, ...(p.changes || []).map(c => c[1])];
+    const marks = [from, ...(p.changes || []).map(c => c[0]), to];
+    names.forEach((name, i) => {
+      const a = marks[i], b = marks[i + 1];
+      if (b <= a) return;
+      if (!cur || cur.name !== name) { cur = { name, from: a, to: b, hours: 0, cycles: 0, cycleS: 0, poweredS: 0, producingS: 0, stops: 0 }; runs.push(cur); }
+      cur.to = b;
+      const part = (b - a) / Math.max(1, to - from);
+      cur.hours += part;
+      if (!s) return;
+      const cyc = (s.cycles || []).filter(c => c[0] >= a && c[0] < b);
+      cur.cycles += cyc.length; cur.cycleS += cyc.reduce((t, c) => t + c[1], 0);
+      cur.poweredS += (s.poweredMinutes || 0) * 60 * part; cur.producingS += (s.poweredMinutes || 0) * 60 * part * (s.productiveShare ?? 0);
+      cur.stops += (s.stops || []).filter(x => x.at >= a && x.at < b).length;
+    });
+  }
+  return runs.map(r => ({ name: r.name, from: r.from, to: r.to, hours: r.hours, cycles: r.cycles,
+    meanCycle: r.cycles ? r.cycleS / r.cycles : null, producingShare: r.poweredS ? r.producingS / r.poweredS : null, stops: r.stops })).reverse();
+}
+
+// Service due by running hours. everyHours comes from the site's own plan (the integrator's or the maker's), never
+// from Halberd. Counts the hours the robot was switched on since the last service (or since the monitor's first data),
+// and at the rate of the last 14 days of data says when the next one falls due. Times in seconds.
+export function serviceDue({ hours, everyHours, lastService = null, now = null }) {
+  if (!(everyHours > 0) || !hours?.length) return null;
+  const t = h => Date.parse(h.periodFrom) / 1000, sorted = [...hours].sort((a, b) => t(a) - t(b));
+  const end = now ?? Date.parse(sorted.at(-1).periodTo || sorted.at(-1).periodFrom) / 1000;
+  const since = lastService != null ? lastService : t(sorted[0]);
+  const on = h => (h.summary?.poweredMinutes || 0) / 60;
+  const used = sorted.filter(h => t(h) >= since).reduce((n, h) => n + on(h), 0);
+  const recent = sorted.filter(h => t(h) >= end - 14 * 86400).reduce((n, h) => n + on(h), 0) / 14;   // hours a day
+  const left = everyHours - used;
+  const dueAt = left <= 0 ? end : recent > 0 ? end + left / recent * 86400 : null;
+  return { everyHours, since, fromService: lastService != null, used, left, perDay: recent, dueAt, overdue: left <= 0 };
+}
+
+// A calendar file (.ics) with one all-day event per due service, for Outlook, Google Calendar or Apple Calendar.
+export function serviceIcs(items, { stamp = Date.now() / 1000 } = {}) {
+  const d = s => new Date(s * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+  const esc = v => String(v).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  const fold = l => l.length <= 74 ? l : l.match(/.{1,74}/g).join('\r\n ');
+  const st = new Date(stamp * 1000).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Halberd//Service due//EN', 'CALSCALE:GREGORIAN',
+    ...items.filter(x => x.dueAt).flatMap(x => ['BEGIN:VEVENT', `UID:service-${x.id}-${d(x.dueAt)}@halberd`, `DTSTAMP:${st}`,
+      `DTSTART;VALUE=DATE:${d(x.dueAt)}`, `DTEND;VALUE=DATE:${d(x.dueAt + 86400)}`, `SUMMARY:${esc(x.title)}`, `DESCRIPTION:${esc(x.description)}`, 'END:VEVENT']),
+    'END:VCALENDAR'];
+  return lines.map(fold).join('\r\n') + '\r\n';
+}

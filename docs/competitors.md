@@ -52,3 +52,20 @@ Not building: remote control (monitoring stays read-only), a dashboard builder, 
 Phone alerts (Teams, Slack, Google Chat), work orders (MaintainX, UpKeep, Fiix, Limble, any webhook), CSV for Excel and
 Google Sheets, a read-only API for Power BI, a calendar file for service due dates. Later: part counts to the ERP, a
 UR+ listing as a sales channel.
+
+## Status, 11 December 2026
+
+All eight builds and the eight declutter steps are in the app.
+
+| Build | Where | Notes |
+|---|---|---|
+| 1. Why the program stopped | Line page, robot panel, `#/why` | One tap an hour at the cell; reasons split the lost time |
+| 2. Alerts to Teams, Slack, Google Chat | Settings | Same Act now alerts as the email, at most one a day per check |
+| 3. Work orders by webhook | Settings | JSON to any https address; Zapier or Make for MaintainX, UpKeep, Fiix, Limble |
+| 4. Shop-floor TV | `#/tv`, link in the top row | Reloads every 5 minutes; keeps the screen awake |
+| 5. Program change log | Robot, Production tab; robot panel | Needs monitor 0.2.0, which reads the loaded program each minute |
+| 6. Service due by hours | Robot, Wear and parts tab; Reports | Interval and last service date set in Settings; calendar file |
+| 7. CSV export and API | Reports, Compare; [docs/api.md](api.md) | A long-lived read-only key is not built yet |
+| 8. Compare robots | `#/compare`, from the Line page | Each against its own normal |
+
+Not built: browser push notifications (they need a signing key and a sender on a server; chat apps reach phones today).

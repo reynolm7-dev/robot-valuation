@@ -677,3 +677,8 @@ body.tvmode .shell main { max-width: none; margin: 0; padding: clamp(12px, 2vw, 
 .tvnote { margin: auto 0 0; font-size: clamp(16px, 1.3vw, 22px); line-height: 1.35 }
 .tvtile.mach .tvnote { margin-top: 0 }
 .tvfoot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; margin-top: 24px; color: var(--ink-muted); font-size: 14px }
+.cmptable th[scope="col"] { vertical-align: bottom; min-width: 150px }
+.cmptable th[scope="col"] .small, .cmptable td .small { display: block; font-weight: 400 }
+.cmptable th[scope="row"] { text-align: left; font-weight: 600; white-space: nowrap }
+.cmptable td { vertical-align: top }
+.cmptable td .lvl { display: inline-flex; align-items: center; gap: 6px }

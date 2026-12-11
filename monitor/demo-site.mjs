@@ -17,6 +17,7 @@ export const DEMO_SETTINGS = {
   spares: [{ joint: 'Shoulder', part: 'UR10e size 4 joint (shoulder), exchange unit', leadTimeWeeks: 4, priceEur: 3400 }],
   robots: { '20235300101': { name: 'Cell 1: lathe tending' }, '20235300102': { name: 'Cell 2: mill tending' }, '20225300417': { name: 'Cell 3: deburr and pack' } },
   line: ['20235300101', '20235300102', '20225300417'],
+  service: { everyHours: 1000 },
 };
 
 const SHOP_ROBOTS = [
@@ -106,6 +107,10 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
     if (R.collisions) for (let k = 0; k < 4; k++) stopHours.add(lastWeek[Math.floor((k + 0.2 + rand() * 0.6) * lastWeek.length / 4)].t);
     for (let k = 0; k < 2; k++) stopHours.add(slots[Math.floor((0.2 + k * 0.45 + rand() * 0.1) * slots.length)].t);
     const mine = [];
+    // The program loaded: two part programs swapped each week, and, on the robot whose stops start in the last week,
+    // a revised program loaded at the start of that week (the stops follow the change).
+    const slug = (F.settings.robots?.[R.serial]?.name || R.model).replace(/^[^:]*:\s*/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    let prevProg;
     for (const { t, h, night } of slots) {
       const weeksIn = (t - start) / WEEK, lastDays = (end - t) / DAY;
       // Lunch at 12:00 loses a block of time, the way real cells stop for a break; the other day hours run a little
@@ -146,7 +151,10 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
         maxTemperature: hot, payloadKg: R.payload, energyWh: r3(share * wOn + (1 - share) * wIdle), idleWh: r3((1 - share) * wIdle),
         ...(grips && { grips }), ...(vac && { vacuum: vac }), cycles };
       const offline = R.vacuum && Math.abs(t - (end - 2 * DAY - 5 * HOUR)) < 1 ? 25 : 0;
-      mine.push({ v: 1, robot, periodFrom: new Date(t * 1000).toISOString(), periodTo: new Date((t + HOUR) * 1000).toISOString(),
+      const prog = `${slug}_${Math.floor((t - start) / WEEK) % 2 ? 'B' : 'A'}${(R.collisions || R.safeguard) && t >= end - WEEK ? '_rev2' : ''}.urp`;
+      const programs = { loaded: prog, changes: prevProg && prevProg !== prog ? [[t + 120, prog]] : [] };
+      prevProg = prog;
+      mine.push({ v: 1, robot, programs, periodFrom: new Date(t * 1000).toISOString(), periodTo: new Date((t + HOUR) * 1000).toISOString(),
         summary, findings: [], agent: { offlineMinutes: offline } });
     }
     // What the agent would have flagged each hour, against its first 3 days.

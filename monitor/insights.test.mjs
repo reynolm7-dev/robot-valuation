@@ -82,3 +82,51 @@ test('the journal has a goal for each check that is not OK, met from the latest 
   const early = goals(a3, { hours: c3.hours, events: c3.events, causes: { [c3.events.find(e => e.at >= a3.start).id]: { text: 'Clamp', at: 1 } } });
   assert.equal(early.find(x => x.check === 'Fix').progress, 0);
 });
+
+test('program log splits hours at each program change and keeps the numbers of each run', async () => {
+  const { programLog } = await import('./insights.mjs');
+  const t0 = 1_800_000_000, H = 3600;
+  const hour = (k, programs, cycleS, stops = []) => ({ periodFrom: new Date((t0 + k * H) * 1000).toISOString(), periodTo: new Date((t0 + (k + 1) * H) * 1000).toISOString(), programs,
+    summary: { poweredMinutes: 60, productiveShare: 0.9, stops, cycles: Array.from({ length: 10 }, (_, i) => [t0 + k * H + i * 360 + 1, cycleS]) } });
+  const log = programLog([
+    hour(0, undefined, 30),                                         // before the monitor sent programs: left out
+    hour(1, { loaded: 'a.urp', changes: [] }, 30),
+    hour(2, { loaded: 'b.urp', changes: [[t0 + 2 * H + 1800, 'b.urp']] }, 30),
+    hour(3, { loaded: 'b.urp', changes: [] }, 33, [{ at: t0 + 3 * H + 100, kind: 'Protective stop' }]),
+  ]);
+  assert.deepEqual(log.map(r => r.name), ['b.urp', 'a.urp']);
+  assert.equal(log[1].hours, 1.5);
+  assert.equal(log[1].cycles, 15);
+  assert.equal(log[0].cycles, 15);
+  assert.equal(log[0].stops, 1);
+  assert.ok(Math.abs(log[0].meanCycle - 32) < 1e-9, `mean ${log[0].meanCycle}`);
+  assert.equal(log[0].from, t0 + 2 * H + 1800);
+});
+
+test('the dashboard reply becomes a program name', async () => {
+  const { programName } = await import('./dashboard.mjs');
+  assert.equal(programName('Loaded program: /programs/cell3/deburr_v4.urp'), 'deburr_v4.urp');
+  assert.equal(programName('No program loaded'), null);
+  assert.equal(programName(null), undefined);
+  assert.equal(programName('could not understand'), undefined);
+});
+
+test('service due counts switched-on hours since the last service and projects the date', async () => {
+  const { serviceDue, serviceIcs } = await import('./insights.mjs');
+  const t0 = 1_800_000_000, H = 3600;
+  // 20 days, 10 hours a day switched on.
+  const hours = Array.from({ length: 20 * 24 }, (_, k) => ({ periodFrom: new Date((t0 + k * H) * 1000).toISOString(), periodTo: new Date((t0 + (k + 1) * H) * 1000).toISOString(),
+    summary: { poweredMinutes: k % 24 < 10 ? 60 : 0 } }));
+  const end = t0 + 20 * 24 * H;
+  const a = serviceDue({ hours, everyHours: 300 });
+  assert.equal(a.used, 200); assert.equal(a.left, 100); assert.equal(a.perDay, 10);
+  assert.equal(a.dueAt, end + 10 * 86400);
+  const b = serviceDue({ hours, everyHours: 300, lastService: t0 + 10 * 86400 });
+  assert.equal(b.used, 100); assert.ok(b.fromService);
+  assert.ok(serviceDue({ hours, everyHours: 150 }).overdue);
+  assert.equal(serviceDue({ hours, everyHours: 0 }), null);
+  const ics = serviceIcs([{ id: 'r1', dueAt: a.dueAt, title: 'Service due: Cell 1, lathe', description: '300 hours' }], { stamp: t0 });
+  assert.match(ics, /BEGIN:VEVENT\r\nUID:service-r1-\d{8}@halberd/);
+  assert.match(ics, /SUMMARY:Service due: Cell 1\\, lathe/);
+  assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
+});

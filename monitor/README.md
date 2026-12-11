@@ -155,7 +155,7 @@ temperatures and modes), and the agent's version. No camera, no program, no file
 | File | What it does |
 |---|---|
 | `rtde.mjs` | RTDE client (protocol version 2): subscribes to output fields at a set rate |
-| `dashboard.mjs` | Dashboard Server queries: model, serial number, software version |
+| `dashboard.mjs` | Dashboard Server queries (read only): model, serial number, software version, and the loaded program once a minute (from 0.2.0), sent in each hourly summary |
 | `rules.mjs` | Cycle detection, summaries and findings. Pure functions; tests in `rules.test.mjs` (`npm test`) |
 | `shifts.mjs` | Production by shift and day for the weekly report, from `site.json` |
 | `wear.mjs` | Wear trend and spare parts forecast |

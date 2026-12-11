@@ -27,3 +27,11 @@ export async function identify(host) {
     loadedProgram: await ask('get loaded program'),
   };
 }
+
+// "Loaded program: /programs/cell3.urp" -> "cell3.urp"; "No program loaded" -> null; no reply -> undefined.
+export function programName(reply) {
+  if (reply == null) return undefined;
+  const m = /^Loaded program:\s*(.+)$/i.exec(String(reply).trim());
+  if (!m) return /no program loaded/i.test(reply) ? null : undefined;
+  return m[1].trim().split(/[\\/]/).pop().slice(0, 120) || null;
+}
