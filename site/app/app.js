@@ -301,9 +301,7 @@ async function robotsPage(serial) {
   await settle();
   const s = d.settings, href = r => `#/robots/${encodeURIComponent(r.serial)}`;
   const { rows, sim, bn } = shellData(), sel = pick(rows);
-  const plan = planHtml(rows, { bn, sim, s, href });
-  const timeline = weekTimeline(rows.filter(x => x.a?.now).map(({ r, a }) => ({ name: nameOf(r), instances: a.production.instances,
-    stops: a.stops.map(st => ({ ...st, href: st.id == null ? null : replayHref(st) })) })), state.site);
+  const plan = planHtml(rows, { bn, sim, s, href, lenses: false });
   const stops = rows.flatMap(({ r, a }) => (a?.stops || []).map(st => ({ ...st, r }))).sort((x, y) => y.at - x.at);
   page(`<div class="fhead"><h1>${esc(d.name)}</h1>
 <p class="lead">How each robot and machine did this week, against its own normal. Select a cell on the plan to open it here.</p>
@@ -316,9 +314,7 @@ async function robotsPage(serial) {
     <div id="floorPlan">${plan.html}</div>
     ${d.demo && d.factory === 'shop' ? `<div id="floorLive" hidden><div class="f3dwrap"><iframe id="f3d" title="The demo factory as a live 3D simulation" data-src="factory.html?assemble=0&amp;ui=0"></iframe></div>
     <p class="small muted f3dnote">A live simulation of this line from each robot's cycle time and stops this week. Drag to look around. <a href="factory.html" target="_blank" rel="noopener">Open the full simulation</a> to add a robot cell or change a cycle time and watch the bottleneck move.</p></div>` : ''}
-    ${bn ? `<p class="small fpnote"><b>${esc(bn.station)}</b> holds the line up. Bringing it level would make about ${Math.round(bn.extraPartsPerWeek)} more parts a week${bn.eurPerWeek != null ? `, about <b>${eur(bn.eurPerWeek)}</b>` : ''}. <a href="#/line">Try a change on the line</a></p>` : ''}</div>
-  ${timeline ? `<div class="fpanel fp-week"><div class="fpbar"><h2>The week by shift</h2><span class="muted small">Darker is more time producing. Triangles are stops: select one to watch it in 3D.</span></div>${timeline}</div>` : ''}
-  ${state.machines.length ? `<div class="fpanel"><h2>Machines on the line</h2>${machinesTable(machineRows(), mark)}<p class="small muted">Machines that aren't robot arms, read the same way: what state they were in, their alarms and the signals wear shows up in.</p></div>` : ''}
+    ${bn ? `<p class="small fpnote"><b>${esc(bn.station)}</b> holds the line up. Bringing it level would make about ${Math.round(bn.extraPartsPerWeek)} more parts a week${bn.eurPerWeek != null ? `, about <b>${eur(bn.eurPerWeek)}</b>` : ''}. <a href="#/line">See the line</a></p>` : ''}</div>
   <div class="fpair">
   <div class="fpanel"><h2>Latest stops</h2>${stops.length ? `<ul class="attn">${stops.slice(0, 4).map(st => `<li><b>${esc(nameOf(st.r))}</b><span>${esc(st.kind)}, ${esc(when(st.at * 1000))}${causeOf(st) ? `. Cause: ${esc(causeOf(st).text)}` : ''}</span>${replayLink(st)}</li>`).join('')}</ul>` : '<p class="small muted">No stops this week.</p>'}</div>
   <div class="fpanel"><h2>Alerts emailed</h2>${d.alerts.length ? `<ul class="attn">${d.alerts.slice(0, 4).map(al => `<li><span>${esc(al.subject)}</span><span class="muted small">${esc(when(al.sent_at))}</span></li>`).join('')}</ul>` : '<p class="small muted">None yet. An email goes out when a check reaches Act now.</p>'}</div>
@@ -341,8 +337,8 @@ const LENSES = [
   ['oee', 'OEE', ({ r }) => { const o = insightsOf(r)?.oee; return o ? o.oee ?? o.withoutQuality : null; }, (v, { r }) => `${Math.round(v * 100)}%${insightsOf(r).oee.oee == null ? ' before quality' : ' OEE'}`, [0.5, 1], 'OEE'],
 ];
 state.lens = 'status';
-function planHtml(rows, { bn, sim, s, href }) {
-  const L = LENSES.find(x => x[0] === state.lens) || LENSES[0], [, , get, say, scale = [0, 0], phrase] = L;
+function planHtml(rows, { bn, sim, s, href, lenses = true }) {
+  const L = (lenses && LENSES.find(x => x[0] === state.lens)) || LENSES[0], [, , get, say, scale = [0, 0], phrase] = L;
   const vals = get ? rows.map(x => { const v = get(x); return v == null || !Number.isFinite(v) ? null : v; }) : [];
   const known = vals.filter(v => v != null), lo = Math.min(...known), hi = Math.max(...known);
   const s0 = Math.min(scale[0], lo), s1 = Math.max(scale[1], hi);
@@ -356,10 +352,10 @@ function planHtml(rows, { bn, sim, s, href }) {
   const key = get && known.length ? `<p class="lenskey small"><span class="lsw" aria-hidden="true">${[0, 1, 2, 3, 4].map(b => `<i class="ln-${b}"></i>`).join('')}</span>
 Plates coloured by ${phrase}: darker is more. ${(() => { const tl = ext(lo, vals.indexOf(lo)), th = ext(hi, vals.indexOf(hi)); return tl === th ? `Every robot: ${esc(tl)}.` : `From ${esc(tl)} to ${esc(th)}.`; })()}</p>` : '';
   const bar = `<div class="lenses" role="group" aria-label="Colour the plan by">${LENSES.map(([k, t]) => `<button type="button" data-lens="${k}" aria-pressed="${k === L[0]}">${t}</button>`).join('')}</div>`;
-  return { html: `${bar}<div class="lensed lens-${L[0]}">${fig}</div>${key}`,
+  return { html: `${lenses ? bar : ''}<div class="lensed lens-${L[0]}">${fig}</div>${key}`,
     wire: () => { const root = document.getElementById('floorPlan'); if (!root) return;
       if (drawn) drawn.mount(root);
-      root.querySelectorAll('[data-lens]').forEach(btn => btn.onclick = () => { state.lens = btn.dataset.lens; const p = planHtml(rows, { bn, sim, s, href }); root.innerHTML = p.html; p.wire(); root.querySelector(`[data-lens="${state.lens}"]`)?.focus(); }); } };
+      root.querySelectorAll('[data-lens]').forEach(btn => btn.onclick = () => { state.lens = btn.dataset.lens; const p = planHtml(rows, { bn, sim, s, href, lenses }); root.innerHTML = p.html; p.wire(); root.querySelector(`[data-lens="${state.lens}"]`)?.focus(); }); } };
 }
 // The demo factory's line: a live 3D simulation (Factory skill, site/app/factory.html) or the plan drawing.
 function floorView() {
@@ -671,6 +667,13 @@ function monthPage() {
 function journalPage() {
   page(`<h1>Journal</h1>${journalHtml(state.robots.map(r => ({ name: nameOf(r), href: `#/robot/${encodeURIComponent(r.serial)}`, goals: insightsOf(r)?.goals || [] })))}`, 'robots');
 }
+// The week by shift for every robot, for the Line page: when each one produced and where it stopped.
+function lineTimeline() {
+  const { rows } = shellData();
+  const t = weekTimeline(rows.filter(x => x.a?.now).map(({ r, a }) => ({ name: nameOf(r), instances: a.production.instances,
+    stops: a.stops.map(st => ({ ...st, href: st.id == null ? null : replayHref(st) })) })), state.site);
+  return t ? `<h2>The week by shift</h2><p class="small muted">Darker is more time producing. Triangles are stops: select one to watch it in 3D.</p>${t}` : '';
+}
 function linePage() {
   const s = state.data.settings;
   if (state.robots.length < 2) return page(`<h1>Line</h1><p>The line view needs two or more robots on this site, in the order parts pass through them. <a href="?demo=1#/line">See it on the demo factory</a>.</p>`, 'line');
@@ -682,6 +685,10 @@ function linePage() {
 <div class="row inputs"><label>Hours the line runs a week <input id="lHours" type="number" min="1" max="168" value="${s.hoursPerWeek || 40}"></label>
 <label>Value of a part, € <input id="lEur" type="number" min="0" step="0.1" value="${s.eurPerPart ?? ''}"></label></div>
 <div id="lineToday"></div>
+<h2>The line, by measure</h2>
+<p>The plan coloured by one measure at a time. Select a cell to open it on the Robots page.</p>
+<div id="floorPlan"></div>
+${lineTimeline()}
 ${lineInsights()}
 <h2>What if</h2>
 <p>Try a change before making it. The same simulation, run with and without it.</p>
@@ -721,6 +728,7 @@ ${stations.map((st, k) => { const x = sim.stations[k]; return `<tr><td>${esc(st.
   };
   $('lHours').oninput = $('lEur').oninput = today;
   today();
+  { const { rows, sim, bn } = shellData(), p = planHtml(rows, { bn, sim, s, href: r => `#/robots/${encodeURIComponent(r.serial)}` }); $('floorPlan').innerHTML = p.html; p.wire(); }
   // The form asks only for what the chosen change needs: a percentage to speed up, hours to add, a station to change.
   const wiShape = () => { const k = $('wiKind').value;
     $('wiBy').hidden = !['speed', 'hours'].includes(k); $('wiStation').hidden = k === 'hours';
