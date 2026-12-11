@@ -45,7 +45,8 @@ input[type=range] { accent-color: var(--ink) }
 .top .tools { display: flex; gap: 16px; align-items: center; font-size: 15px }
 .sitepick select { min-height: 40px; padding: 6px 10px; width: auto; max-width: 52vw }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
-.demobar { max-width: none; margin: 0; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--rule-strong); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: center }
+.demobar { max-width: none; margin: 0; padding: 6px 16px; background: var(--surface); border-bottom: 1px solid var(--rule-strong); font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px }
+.demobar > span:first-child { margin-right: auto; min-width: 0 }
 .lead { font-size: 18px; max-width: 64ch; color: var(--ink-muted) }
 h2.plain { border: 0; margin-top: 0; padding: 0 }
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 20px 0 }
@@ -301,12 +302,12 @@ body:has(.rail:not([hidden])) .top .in { max-width: none }
 .ledger { background: var(--surface-sunken); border-bottom: 1px solid var(--rule-strong) }
 .figs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--hairline) }
 .fig { position: relative; border-right: 1px solid var(--hairline) }
-.fig.plain { margin-left: auto; border-right: 0; border-left: 1px solid var(--hairline); padding: 10px 20px; display: grid; align-content: center }
-.figbtn { display: grid; gap: 2px; text-align: left; min-height: 60px; padding: 10px 20px; background: none; color: var(--ink); border: 0; cursor: help; font: inherit }
+.fig.plain { margin-left: auto; border-right: 0; border-left: 1px solid var(--hairline); padding: 7px 16px; display: grid; align-content: center }
+.figbtn { display: grid; gap: 2px; text-align: left; min-height: 0; padding: 7px 16px; background: none; color: var(--ink); border: 0; cursor: help; font: inherit }
 .figbtn:hover, .fig.open .figbtn { background: var(--surface); color: var(--ink) }
-.fig .k { font: 600 13px/1.2 var(--font-sans); color: var(--ink-muted) }
-.fig .v { font: 500 21px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; display: flex; gap: 12px; flex-wrap: wrap }
-.fig .v .lvl { font: 600 16px/1.6 var(--font-display); letter-spacing: .06em; text-transform: uppercase }
+.fig .k { font: 600 12px/1.2 var(--font-sans); color: var(--ink-muted) }
+.fig .v { font: 500 18px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline }
+.fig .v .lvl { font: 600 14px/1.4 var(--font-display); letter-spacing: .06em; text-transform: uppercase }
 .tip { display: none; position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(340px, 88vw); background: var(--surface); padding: 14px 16px; font-size: 14px; line-height: 22px; border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px }
 .fig:hover .tip, .fig:focus-within .tip, .fig.open .tip { display: block }
 .tip p { margin: 6px 0 0 } .tiph { font: 600 15px/1.2 var(--font-display); letter-spacing: .06em; text-transform: uppercase }
@@ -539,7 +540,7 @@ a.fig.jfig:hover { background: var(--surface) }
 a.fig.jfig .v { font-size: 17px }
 .fig.plain + .fig.plain { margin-left: 0 }
 .fig .v .norm { font: 500 13px/1.6 var(--font-sans); color: var(--ink-muted) }
-.flinks { display: grid; align-content: center; gap: 4px; padding: 8px 20px; border-left: 1px solid var(--hairline); font-size: 14px }
+.flinks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 7px 16px; border-left: 1px solid var(--hairline); font-size: 13px }
 .flinks a { color: var(--ink-muted) }
 .flinks a:hover { color: var(--ink) }
 /* Downtime by cause */
@@ -593,7 +594,7 @@ table.hist tr.tot td { font-weight: 600; border-top: 1px solid var(--rule-strong
   .demobar { flex-wrap: nowrap; justify-content: flex-start; align-items: center; padding: 6px 16px; font-size: 14px; gap: 12px; white-space: nowrap }
   .demobar .dlong, .demobar .dshort, .demobar .dwide { display: none } .demobar .dtiny { display: inline }
   .demobar .demopick { min-width: 0; flex: 0 1 auto } .demobar select { min-height: 36px; max-width: 46vw; padding: 2px 8px; font-size: 14px }
-  .demobar .demopick { margin-right: auto }
+  .demobar .demopick { margin-right: auto } .demobar > span:first-child { margin-right: 0 }
 
   /* One row of figures: every robot and machine's status, and how much they ran. Weeks and the TV board are on Home
      and Reports. Under it, only the Act now items, one line each; Home lists the Watch items too. */
@@ -768,3 +769,6 @@ body.tvmode .shell main { max-width: none; margin: 0; padding: clamp(12px, 2vw, 
 .checklist li { border-left: 4px solid var(--rule-strong); padding: 4px 12px }
 .checklist li.ok { border-left-color: var(--ok) } .checklist li.bad { border-left-color: var(--flag) } .checklist li.wait { color: var(--muted) }
 .hlist { margin: 0; padding-left: 18px } .hlist li { margin: 4px 0 }
+
+/* Mid widths: the short demo note, so the bar stays on one line */
+@media (min-width: 721px) and (max-width: 1100px) { .demobar .dlong { display: none } .demobar .dshort { display: inline } }
