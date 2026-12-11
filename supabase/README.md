@@ -28,6 +28,7 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 | `api.sql` | API keys and `halberd_api`. Run after `sites.sql` |
 | `jobs.sql` | Customer job links. Run after `sites.sql` |
 | `activity.sql` | The activity log. Run after `sites.sql` |
+| `rules.sql` | Sends the chat posts, work orders and emails that a site's rules ask for. Run after `alerts.sql` and `sites.sql` |
 | `drop-marketplace.sql` | One-off: removes the old used-robot marketplace tables (dropped 7 Dec 2026) from a project set up before then. Run `schema.sql` again after it |
 
 ## Security
@@ -154,3 +155,16 @@ a comment of up to 500 characters (up to 2000 a site, kept until deleted); `moni
 one, for its author only. `monitor_site_activity` marks the caller's own comments with `mine`. The rest of each
 timeline (stops, causes found, jobs started and done, sign-offs, service, alerts) is worked out in the browser from the
 records the site already has, by `monitor/timeline.mjs`.
+
+## Rules (rules.sql)
+
+A site's rules live in its settings (`settings.rules`), saved from the app's Rules page (`#/rules`). Each reads
+"when this happens, if this holds, then do this". `monitor/automations.mjs` works every rule out in the browser for
+the to-dos on Home and the notes on the timeline, and the Rules page tries a rule on the last 30 days before it is saved.
+
+Only a rule that starts "when a check reaches a level" can post to team chat, open a work order or email the site's
+contact. Those go out from the database: on each hourly summary, `monitor_rules_on_upload` matches the findings against
+each rule's check, level, robots and hours (in the site's time zone), records the send in `monitor_alerts` under the key
+`rule|<rule id>|<robot serial>|<local day>`, so each rule goes out at most once a day for each robot, and sends through
+`monitor_send_hooks` (chat or work order alone) or `monitor_send_email`. A send that reaches nowhere is not recorded.
+A malformed rule is skipped and never stops an upload. Rules never reach a robot.

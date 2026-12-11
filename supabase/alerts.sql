@@ -154,7 +154,9 @@ revoke all on function public.monitor_hook_done(bigint, int, text) from public, 
 grant execute on function public.monitor_hook_done(bigint, int, text) to service_role;
 
 -- Posts one alert to the site's chat and work order hooks. Returns how many it posted. Never raises.
-create or replace function public.monitor_send_hooks(p_site uuid, p_subject text, p_text text, p_detail jsonb) returns int
+-- p_which: 'both', or 'chat' or 'workorder' alone (rules.sql picks one per rule).
+drop function if exists public.monitor_send_hooks(uuid, text, text, jsonb);
+create or replace function public.monitor_send_hooks(p_site uuid, p_subject text, p_text text, p_detail jsonb, p_which text default 'both') returns int
 language plpgsql security definer set search_path = '' as $$
 declare v_hooks jsonb; v_chat text; v_wo text; v_kind text; v_msg text; v_n int := 0; v_relay text; v_id bigint;
 begin
@@ -162,7 +164,7 @@ begin
   v_chat := v_hooks ->> 'chat'; v_wo := v_hooks ->> 'workorder';
   v_kind := public.monitor_chat_kind(v_chat);
   v_msg := left(p_subject, 150) || E'\n' || left(p_text, 2500);
-  if v_kind is not null then
+  if v_kind is not null and p_which in ('both', 'chat') then
     perform net.http_post(url := v_chat, headers := jsonb_build_object('Content-Type', 'application/json'),
       body := case v_kind
         when 'teams' then jsonb_build_object('type', 'message', 'attachments', jsonb_build_array(jsonb_build_object(
@@ -175,7 +177,7 @@ begin
     v_n := v_n + 1;
   end if;
   select decrypted_secret into v_relay from vault.decrypted_secrets where name = 'hook_relay_url';
-  if public.monitor_hook_host(v_wo) is not null and v_relay is not null then
+  if public.monitor_hook_host(v_wo) is not null and v_relay is not null and p_which in ('both', 'workorder') then
     delete from public.monitor_hook_outbox where created_at < now() - interval '7 days';
     insert into public.monitor_hook_outbox (site_id, url, body)
     values (p_site, v_wo, jsonb_build_object('source', 'Halberd', 'event', 'act_now', 'title', left(p_subject, 150),
@@ -189,7 +191,7 @@ begin
 exception when others then
   return v_n;
 end $$;
-revoke all on function public.monitor_send_hooks(uuid, text, text, jsonb) from public, anon, authenticated;
+revoke all on function public.monitor_send_hooks(uuid, text, text, jsonb, text) from public, anon, authenticated;
 
 -- For a site member, from the Settings page: posts a test to the hooks saved for the site. Returns how many it posted.
 create or replace function public.monitor_test_hooks(p_site uuid) returns int

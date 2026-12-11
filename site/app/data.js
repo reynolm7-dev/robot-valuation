@@ -33,7 +33,7 @@ export function demoData(factory = 'shop') {
   }
   // Alerts go out for the same checks as on a real site: joint current, joint temperature, safety stops.
   const alerts = d.hours.flatMap(h => (h.findings || []).filter(f => f.level === 'act' && /joint current|temperature|Safety stops/.test(f.check)).map(f => ({ at: h.periodFrom, robot: h.robot.serial, check: f.check })));
-  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [], todo: demoKeptObj(factory, 'todo') }, activity: demoKept(factory, 'activity') || [], hours: d.hours, events: d.events, reports,
+  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [], todo: demoKeptObj(factory, 'todo'), rules: demoKept(factory, 'rules') || DEMO_RULES }, activity: demoKept(factory, 'activity') || [], hours: d.hours, events: d.events, reports,
     alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: factory === 'shop' ? d.partsCsv : null, qualityCsv: factory === 'shop' ? d.qualityCsv : null };
   made.set(factory, demo);
   return demo;
@@ -55,12 +55,18 @@ function demoJobs(d) {
   ];
 }
 const KEPT = (f, k) => `halberd.demo.${k}.${f}`;
+// Two rules the demo starts with, so the Rules page and the to-dos they add can be seen.
+const DEMO_RULES = [
+  { id: 'demo0001', name: 'Slow grip to maintenance', on: true, when: { type: 'check', check: 'Grip time', level: 'act' }, if: {}, then: [{ type: 'todo', who: 'Maintenance' }, { type: 'note' }] },
+  { id: 'demo0002', name: 'Joint current to a work order', on: true, when: { type: 'check', check: 'Joint current', level: 'watch' }, if: {}, then: [{ type: 'workorder' }, { type: 'note' }] },
+  { id: 'demo0003', name: 'Safety stops to chat', on: true, when: { type: 'check', check: 'Safety stops', level: 'watch' }, if: {}, then: [{ type: 'chat' }] },
+];
 function demoKeptObj(f, k) { try { const v = JSON.parse(localStorage.getItem(KEPT(f, k))); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } }
 function demoKept(f, k) { try { const v = JSON.parse(localStorage.getItem(KEPT(f, k))); return Array.isArray(v) ? v : null; } catch { return null; } }
 // Customer jobs and shift sign-offs, kept in the site settings with the rest (at most 30 jobs and 60 sign-offs, so the
 // settings stay small). In the demo they're kept in this browser.
 export async function saveList(data, key, list, note = null, subject = null) {
-  const max = { jobs: 30, signoffs: 60 }[key];
+  const max = { jobs: 30, signoffs: 60, rules: 20 }[key];
   if (!max) throw new Error(`Unknown list ${key}`);
   const raw = { ...data.settings, [key]: list.slice(0, max) };
   if (data.demo) { try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); } catch { /* private window */ } data.settings = raw; }

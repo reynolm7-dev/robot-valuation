@@ -853,3 +853,34 @@ button.danger { background: var(--flagged); border-color: var(--flagged); color:
 .todo .tdacts { display: flex; gap: 14px; padding: 0 0 10px 36px; margin-top: -4px; font-size: 14px }
 .todo .tdacts .linkbtn { color: var(--ink-muted) }
 .todo .tdby { color: var(--brass) }
+
+/* Rules: list, starting points and the When / If / Then editor */
+.ruletable td:first-child { width: 72px; text-align: center }
+.ruletable td:last-child { width: 170px }
+.ruletable td p { margin: 4px 0 0 }
+.ruletable tr.off td:not(:first-child) { color: var(--ink-muted) }
+.ruletable tr.builtin { background: var(--surface-sunken) }
+.badge.on { color: var(--brass); font-size: 13px; padding: 4px 8px }
+.switch { display: inline-flex; cursor: pointer }
+.switch input { width: 20px; height: 20px; accent-color: var(--brass); margin: 0 }
+.tmpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px }
+.tmpl { display: grid; gap: 6px; text-align: left; padding: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong); font: inherit; cursor: pointer }
+.tmpl:hover, .tmpl:focus-visible { border-color: var(--brass) }
+.tmpl b { font: 700 17px/1.2 "Grenze", Georgia, serif }
+.ruleform { display: grid; gap: 16px; max-width: 640px }
+.ruleform > label, .rstep label:not(.chk) { display: grid; gap: 4px }
+.rstep { display: grid; gap: 12px; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--rule-strong); border-left: 3px solid var(--brass); background: var(--surface) }
+.rstep legend { padding: 0 6px; font: 700 19px/1 "Grenze", Georgia, serif }
+.rstep p { margin: 0 }
+.rrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.rchecks { display: flex; flex-wrap: wrap; gap: 6px 16px }
+.chk { display: inline-flex; gap: 8px; align-items: center; min-height: 32px }
+.chk input { width: 18px; height: 18px; accent-color: var(--brass); margin: 0 }
+.ract { display: grid; gap: 4px; padding: 6px 0; border-top: 1px solid var(--hairline) }
+.ract:first-of-type { border-top: 0 }
+.ract > .small { padding-left: 26px }
+.rwho { padding-left: 26px; max-width: 320px }
+.formacts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+.formacts .danger { margin-left: auto }
+.rsays { font: 600 17px/1.45 var(--font-sans); margin: 0 0 8px }
+@media (max-width: 720px) { .rrow { grid-template-columns: 1fr } .ruletable td:last-child { width: auto } .formacts .danger { margin-left: 0 } }

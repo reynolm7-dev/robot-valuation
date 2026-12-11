@@ -33,3 +33,6 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f jobs.test.sql 2>&1 | tail -3
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../activity.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../activity.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f activity.test.sql 2>&1 | tail -3
+grep -vE "create extension|cron" ../rules.sql | psql -q -d "$DB" -v ON_ERROR_STOP=1 2>/dev/null
+grep -vE "create extension|cron" ../rules.sql | psql -q -d "$DB" -v ON_ERROR_STOP=1 2>/dev/null   # must be safe to re-run
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f rules.test.sql 2>&1 | tail -3
