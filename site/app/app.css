@@ -538,6 +538,10 @@ a.fig.jfig { color: inherit; text-decoration: none }
 a.fig.jfig:hover { background: var(--surface) }
 a.fig.jfig .v { font-size: 17px }
 .fig.plain + .fig.plain { margin-left: 0 }
+.fig .v .norm { font: 500 13px/1.6 var(--font-sans); color: var(--ink-muted) }
+.flinks { display: grid; align-content: center; gap: 4px; padding: 8px 20px; border-left: 1px solid var(--hairline); font-size: 14px }
+.flinks a { color: var(--ink-muted) }
+.flinks a:hover { color: var(--ink) }
 /* Downtime by cause */
 table.pareto td:first-child .small, table.pareto td .small { display: block }
 td.barcell { min-width: 220px; white-space: nowrap }

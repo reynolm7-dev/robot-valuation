@@ -163,19 +163,29 @@ function renderShell(sel = null) {
   const kv = list => `<dl class="tipkv">${list.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
   const stopsOf = x => x.a?.stops?.length || 0, stops = rows.reduce((n, x) => n + stopsOf(x), 0);
   const latest = Math.max(0, ...rows.map(x => x.a?.latest).filter(Boolean).map(h => Date.parse(h.periodTo || h.periodFrom)));
+  // Decision figures first: the status of every robot and machine, and how much of the time the robots ran while on,
+  // against their normal.
+  // The simulated parts figure, which leads to no action on its own, comes after; the journal and history are links.
+  const mrows = machineRows();
+  const counts = ['act', 'watch', 'ok', 'learning'].map(l => [l, by(l).length + mrows.filter(x => (x.a ? machineLevel(x.a) : 'learning') === l).length]).filter(([, n]) => n);
+  const prod = rows.map(x => ({ x, p: insightsOf(x.r)?.wow?.rows.find(m => m.key === 'producing') })).filter(y => y.p);
+  const meanOf = v => v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  const prodNow = meanOf(prod.map(y => y.p.now)), prodNorm = meanOf(prod.map(y => y.p.avg).filter(v => v != null));
+  const goalsAll = rows.flatMap(x => insightsOf(x.r)?.goals || []);
   const figs = [
-    sim && fig('tipParts', 'Parts this week, simulated', sim.parts.toLocaleString('en-IE'),
-      `<b class="tiph">How this was worked out</b><p>The line simulated over ${hours} shift hours from each robot's real cycle times and stops in the last two weeks.</p>
-${bn ? kv([['Held up by', esc(bn.station)], ['Bringing it level', `about ${Math.round(bn.extraPartsPerWeek)} more parts a week`]]) : ''}<p class="muted">Try a change on the Line page. <a href="#/history">See every week</a></p>`),
-    fig('tipRobots', 'Robots', ORDER.filter(l => by(l).length).map(l => `<span class="lvl ${l}">${by(l).length} ${LEVEL_OF[l]}</span>`).join(' '),
-      `<b class="tiph">Each robot against its own normal</b>${kv(rows.map(x => [esc(nameOf(x.r)), `<span class="lvl ${lvlOf(x.a)}">${LEVEL_OF[lvlOf(x.a)]}</span>`]))}<p class="muted">The worst check decides a robot's status.</p>`),
+    fig('tipStatus', 'Robots and machines', counts.map(([l, n]) => `<span class="lvl ${l}">${n} ${LEVEL_OF[l]}</span>`).join(' '),
+      `<b class="tiph">Robots and machines, each against its own normal</b>${kv([...rows.map(x => [esc(nameOf(x.r)), `<span class="lvl ${lvlOf(x.a)}">${LEVEL_OF[lvlOf(x.a)]}</span>`]),
+        ...mrows.map(x => { const l = x.a ? machineLevel(x.a) : 'learning'; return [esc(x.m.machine.name), `<span class="lvl ${l}">${LEVEL_OF[l]}</span>`]; })])}<p class="muted">The worst check decides each one's status.</p>`),
+    prodNow != null && fig('tipProd', 'Robots running while on', `${pc(prodNow)}${prodNorm != null ? `<span class="norm">normal ${pc(prodNorm)}</span>` : ''}`,
+      `<b class="tiph">How this was worked out</b><p>Share of the time each robot was switched on that its program was running this week, averaged over the robots${prodNorm != null ? ', against the average of the weeks before' : ''}.</p>${kv(prod.map(y => [esc(nameOf(y.x.r)), `${pc(y.p.now)}${y.p.avg != null ? `, normal ${pc(y.p.avg)}` : ''}`]))}<p class="muted"><a href="#/history">See every week</a></p>`),
     fig('tipStops', 'Stops this week', String(stops),
       `<b class="tiph">Protective, safeguard and emergency stops</b>${kv(rows.map(x => [esc(nameOf(x.r)), String(stopsOf(x))]))}<p class="muted">Open a robot to see what came before each one. <a href="#/history">See every week</a></p>`),
-    (() => { const g = rows.flatMap(x => insightsOf(x.r)?.goals || []); return g.length ? `<a class="fig plain jfig" href="#/journal"><span class="k">Journal</span><span class="v">${g.filter(x => x.met).length} of ${g.length} goals met</span></a>` : ''; })(),
-    `<a class="fig plain jfig" href="#/history"><span class="k">History</span><span class="v">Every week</span></a>`,
-    latest ? `<div class="fig plain"><span class="k">Latest data</span><span class="v">${esc(when(latest))}</span></div>` : ''
+    sim && fig('tipParts', 'Parts, simulated', sim.parts.toLocaleString('en-IE'),
+      `<b class="tiph">How this was worked out</b><p>The line simulated over ${hours} shift hours from each robot's real cycle times and stops in the last two weeks.</p>
+${bn ? kv([['Held up by', esc(bn.station)], ['Bringing it level', `about ${Math.round(bn.extraPartsPerWeek)} more parts a week`]]) : ''}<p class="muted">Try a change on the Line page. <a href="#/history">See every week</a></p>`),
+    latest ? `<div class="fig plain"><span class="k">Latest data</span><span class="v">${esc(when(latest))}</span></div>` : '',
+    `<nav class="flinks" aria-label="More"><a href="#/journal">Journal${goalsAll.length ? `, ${goalsAll.filter(x => x.met).length} of ${goalsAll.length} goals met` : ''}</a><a href="#/history">Every week</a></nav>`
   ].filter(Boolean).join('');
-  const mrows = machineRows();
   const chips = l => [...by(l).map(x => `<a class="achip ${l}" href="${open(x.r)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(nameOf(x.r))}, ${esc(noteOf(x.a))}</span></a>`),
     ...mrows.filter(x => machineLevel(x.a) === l).map(x => `<a class="achip ${l}" href="${machineHref(x.m.id)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(x.m.machine.name)}, ${esc(machineNote(x.a))}</span></a>`)];
   // Act now always shows in full. Watch items fold into one button once the row would hold more than three chips,
