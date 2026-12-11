@@ -2,7 +2,7 @@
 //   #/home  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
+import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, shiftAt, localHour } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
@@ -42,7 +42,32 @@ const worst = f => f?.some(x => x.level === 'act') ? 'act' : f?.some(x => x.leve
 
 const state = { sites: [], data: null, site: null, robots: [], analyses: new Map(), shell: null, quality: new Map(), machines: [] };
 
-function say(text, bad = false) { const m = $('msg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('bad', bad); }
+// Success shows as a toast that fades; an error stays in the box at the top until the next page.
+let toastTimer;
+function say(text, bad = false) {
+  const m = $('msg');
+  if (!text || !bad) { m.hidden = true; m.textContent = ''; m.classList.remove('bad'); }
+  if (!text) return;
+  if (bad) { m.hidden = false; m.textContent = text; m.classList.add('bad'); m.scrollIntoView?.({ block: 'nearest' }); return; }
+  let t = $('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+  t.textContent = text; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 4500);
+}
+// Asks before something that can't be undone, naming the thing and what happens. Resolves true for the named action.
+function ask(text, ok, { danger = true } = {}) {
+  return new Promise(done => {
+    const d = document.createElement('dialog'); d.className = 'askdlg';
+    d.innerHTML = `<p>${esc(text)}</p><div class="askrow"><button type="button" class="secondary" value="no">Cancel</button><button type="button" class="${danger ? 'danger' : ''}" value="yes">${esc(ok)}</button></div>`;
+    document.body.append(d);
+    const end = v => { d.close(); d.remove(); done(v); };
+    d.querySelectorAll('button').forEach(b => b.onclick = () => end(b.value === 'yes'));
+    d.addEventListener('cancel', e => { e.preventDefault(); end(false); });
+    d.showModal(); d.querySelector('button.secondary').focus();
+  });
+}
+// A record's header: a link back, the title with its status beside it, and its actions top right.
+const pageHead = ({ back, title, sub = '', status = '', actions = '' }) => `<div class="phead">${back ? `<p class="pback"><a href="${back[0]}">${esc(back[1])}</a></p>` : ''}
+<div class="phrow"><div class="phtitle"><h1>${esc(title)}</h1>${status}</div>${actions ? `<div class="phacts">${actions}</div>` : ''}</div>${sub ? `<p class="muted phsub">${sub}</p>` : ''}</div>`;
 const busy = async (btn, fn) => { if (btn) btn.disabled = true; try { await fn(); } catch (e) { say(e.message, true); } finally { if (btn) btn.disabled = false; } };
 const show = v => ['signInView', 'setPasswordView', 'appView'].forEach(x => { $(x).hidden = x !== v; });
 // keep: a selector whose element should stay where it is on screen (switching a robot's sections keeps the section
@@ -176,8 +201,9 @@ const ORDER = ['act', 'watch', 'ok', 'learning'];
 function renderShell(sel = null) {
   const L = $('ledger'), O = $('outliner');
   if (!state.data || !state.robots.length) { L.hidden = O.hidden = true; return; }
-  // Home and Apps say what needs doing in their own words, so the ledger and outliner stay off them.
-  if (['home', 'apps'].includes(location.hash.split('/')[1] || 'home')) { L.hidden = O.hidden = true; return; }
+  // The ledger and outliner are for moving between robots and machines, so they show only on those pages. Everywhere
+  // else the page gets the full width, and Home says what needs doing in its own words.
+  if (!['robots', 'robot', 'line', 'machine'].includes(location.hash.split('/')[1] || 'home')) { L.hidden = O.hidden = true; return; }
   const { rows, sim, bn } = shellData(), s = state.data.settings, hours = s.hoursPerWeek || 40;
   const open = r => `#/robots/${encodeURIComponent(r.serial)}`;
   const by = l => rows.filter(x => lvlOf(x.a) === l);
@@ -551,11 +577,14 @@ async function robotPage(serial, sub) {
   if (!r) return page('<p>That robot isn\'t on this site. <a href="#/robots">All robots</a></p>', 'robots');
   // Moving between this robot's sections: no "working it out" page in between, so the page doesn't jump.
   const same = !!document.querySelector(`.rtabs[data-serial="${CSS.escape(serial)}"]`);
-  if (!same) page(`<p><a href="#/robots">All robots</a></p><h1>${esc(nameOf(r))}</h1><p class="muted">Working it out…</p>`, 'robots');
+  if (!same) page(`${pageHead({ back: ['#/robots', 'All robots'], title: nameOf(r) })}<p class="muted">Working it out…</p>`, 'robots');
   await settle();
   const a = analysis(r);
-  const head = `<p><a href="#/robots">All robots</a></p><h1>${esc(nameOf(r))}</h1>
-<p class="muted">${esc([r.robot?.model, r.serial && `serial ${r.serial}`, r.robot?.software].filter(Boolean).join(', '))}</p>`;
+  const spec = esc([r.robot?.model, r.serial && `serial ${r.serial}`, r.robot?.software].filter(Boolean).join(', '));
+  const base = `#/robot/${encodeURIComponent(r.serial)}`;
+  const acts = `<a class="btn secondary" href="${base}/timeline">Comment</a>${a?.stops?.length ? `<a class="btn" href="${base}/energy">Note a cause</a>` : ''}`;
+  const head = pageHead({ back: ['#/robots', 'All robots'], title: nameOf(r), sub: spec, actions: acts,
+    status: a?.now ? `<span class="badge lvl ${worst(a.findings)}">${mark(worst(a.findings))} ${LEVEL[worst(a.findings)]}</span>` : '<span class="badge lvl learning">Learning</span>' });
   if (!a?.now) return page(`${head}<p>Still learning this robot's normal. Findings, shifts, wear and energy appear once it has 3 days of data.</p>`, 'robots');
   const lvl = worst(a.findings), site = state.site, j = a.charts.joint;
   const rep = repeatedLines(a.stops);
@@ -566,7 +595,6 @@ async function robotPage(serial, sub) {
   const tab = T.some(([k]) => k === sub) ? sub : 'health';
   const bc = a.base?.meanCurrent?.[j], nc = a.now?.meanCurrent?.[j];
   const gauge = tab === 'health' && bc > 0 && nc > 0 ? comparator({ joint: JOINTS[j], base: bc, now: nc, limits: LIMITS.currentRise }) : null;
-  const base = `#/robot/${encodeURIComponent(r.serial)}`;
   const body = {
     health: () => `${gauge ? `<h2>${esc(JOINTS[j])} joint against its normal</h2>${gauge.html}` : ''}<h2>Findings this week</h2>
 <div class="tablewrap"><table><tr><th>Check</th><th>Status</th><th>Detail</th></tr>
@@ -598,7 +626,7 @@ ${(() => { const dn = insightsOf(r)?.down; return dn ? `<h2>Where the time went<
 ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">${x.soFar ? 'This week so far' : `Week to ${esc(x.week_ending)}`}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
   };
   page(`${head}
-<p class="verdict"><span class="lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}.</span> ${lvl === 'ok' ? 'Nothing needs attention this week.' : 'Something changed against its normal. See Health.'}</p>
+<p class="verdict">${lvl === 'ok' ? 'Nothing needs attention this week.' : 'Something changed against its normal. See Health.'}</p>
 <nav class="rtabs" data-serial="${esc(r.serial)}" aria-label="Robot sections">${T.map(([k, label]) => `<a href="${base}/${k}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
 <section class="rtab" aria-label="${T.find(([k]) => k === tab)[1]}">${body[tab]()}</section>`, 'robots', '', same ? '.rtabs' : null);
   if (gauge) gauge.mount(document.querySelector('.rtab'));
@@ -1237,7 +1265,7 @@ ${hooks.workorder ? `<div class="mailprev"><p class="small muted">To the work or
       $('apiList').innerHTML = keys.length ? `<div class="tablewrap"><table class="stack-sm"><tr><th>Name</th><th>Can</th><th>Starts</th><th>Made</th><th>Last used</th><th></th></tr>
 ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Can">${k.scope === 'write' ? 'Read and write' : 'Read'}</td><td class="num" data-label="Starts"><code>${esc(k.prefix)}…</code></td><td data-label="Made">${esc(when2(k.created_at))}</td><td data-label="Last used">${esc(when2(k.last_used_at))}</td>
 <td><button type="button" class="secondary small" data-revoke="${k.id}" data-name="${esc(k.name)}">Revoke</button></td></tr>`).join('')}</table></div>` : '<p class="muted">No keys yet.</p>';
-      document.querySelectorAll('[data-revoke]').forEach(b => b.onclick = () => { if (!confirm(`Revoke the key "${b.dataset.name}"? Anything using it stops working at once.`)) return;
+      document.querySelectorAll('[data-revoke]').forEach(b => b.onclick = async () => { if (!await ask(`Revoke the key "${b.dataset.name}"? Anything using it stops working at once.`, 'Revoke key')) return;
         busy(b, async () => { await revokeApiKey(+b.dataset.revoke); say(`Revoked ${b.dataset.name}.`); await listKeys(); }); });
     } catch (e) { $('apiList').innerHTML = `<p class="muted">Keys couldn't be loaded: ${esc(e.message)}</p>`; } };
     listKeys();
@@ -1262,9 +1290,22 @@ ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Ca
     for (let k = 0; k < 3; k++) { const joint = f.get(`pj${k}`); if (joint) raw.spares.push({ joint, part: f.get(`pp${k}`).trim() || `${joint} joint drive`, leadTimeWeeks: n(`pl${k}`), priceEur: n(`pe${k}`) }); }
     try { raw.hooks = hooksOf(f); } catch (err) { say(err.message, true); return; }
     if (!raw.hooks) delete raw.hooks;
-    busy(e.submitter, async () => { await saveSettings(state.data, raw); await logActivity(state.data, 'Saved the settings'); useData(state.data); say('Settings saved. Every page now uses them.'); });
+    busy(e.submitter || $('saveBarSave'), async () => { await saveSettings(state.data, raw); await logActivity(state.data, 'Saved the settings'); useData(state.data); setDirty(false); say('Settings saved. Every page now uses them.'); });
   };
+  const markDirty = () => setDirty(true, () => $('settingsForm').requestSubmit(), () => { setDirty(false); settingsPage(); say('Changes discarded.'); });
+  $('settingsForm').addEventListener('input', markDirty); $('settingsForm').addEventListener('change', markDirty);
 }
+// Unsaved changes: a bar at the top with Discard and Save while a form has changes, and a question before leaving.
+function setDirty(on, save, discard) {
+  state.dirty = on;
+  let bar = $('saveBar');
+  if (!on) { if (bar) bar.hidden = true; return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'saveBar'; bar.className = 'dirtybar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Unsaved changes');
+    bar.innerHTML = '<span>Unsaved changes</span><span class="sbacts"><button type="button" class="secondary small" id="saveBarDiscard">Discard</button><button type="button" class="small" id="saveBarSave">Save</button></span>';
+    document.body.append(bar); }
+  $('saveBarSave').onclick = save; $('saveBarDiscard').onclick = discard; bar.hidden = false;
+}
+addEventListener('beforeunload', e => { if (state.dirty) e.preventDefault(); });
 
 // ---- Connect a robot -------------------------------------------------------------------------------------------------
 function connectPage() {
@@ -1331,8 +1372,8 @@ function accountPage() {
   page(`<h1>Account</h1><p>Signed in as <b>${esc(s.email || '')}</b>.</p><p class="row"><button id="signOut" class="secondary">Sign out</button></p>
 <h2>Delete your account</h2><p class="muted">Removes your sign-in and profile. Your factory's robot data stays with your factory.</p><button id="deleteAccount" class="secondary">Delete my account</button>`, '');
   $('signOut').onclick = () => { signOut(); location.href = './'; };
-  $('deleteAccount').onclick = e => {
-    if (!confirm('Delete your Halberd account? This removes your sign-in and profile and cannot be undone.')) return;
+  $('deleteAccount').onclick = async e => {
+    if (!await ask('Delete your Halberd account? This removes your sign-in and profile and cannot be undone. Your factory\'s robot data stays with your factory.', 'Delete my account')) return;
     busy(e.target, async () => { await rpc('delete_my_account'); signOut(); location.href = './'; });
   };
 }
@@ -1455,20 +1496,32 @@ function todoItems() {
     const p = weekParts(x.r), f = x.a.findings.filter(y => y.level === l);
     items.push({ l, title: `${l === 'act' ? 'Look at' : 'Keep an eye on'} ${nameOf(x.r)}: ${f.map(y => y.check.toLowerCase()).slice(0, 2).join(', ')}`,
       pay: p && ep ? `${eur(p * ep)} of parts a week runs through this cell` : p ? `${num(p)} parts a week run through this cell` : '',
-      href: `#/robots/${encodeURIComponent(x.r.serial)}`, go: 'Open' });
+      href: `#/robots/${encodeURIComponent(x.r.serial)}`, go: 'Open', key: `r:${x.r.serial}`, subject: `robot:${x.r.serial}` });
   }
   for (const x of machineRows().filter(y => y.a && machineLevel(y.a) === 'act'))
-    items.push({ l: 'act', title: `Look at ${x.m.machine.name}: ${machineNote(x.a)}`, pay: '', href: machineHref(x.m.id), go: 'Open' });
+    items.push({ l: 'act', title: `Look at ${x.m.machine.name}: ${machineNote(x.a)}`, pay: '', href: machineHref(x.m.id), go: 'Open', key: `m:${x.m.id}`, subject: 'site' });
   const why = state.robots.reduce((n, r) => n + whyHours(r).filter(h => state.data.settings.reasons?.[r.serial]?.[h.from] == null).length, 0);
   if (why) items.push({ l: 'task', title: `Give a reason for ${why} hour${why === 1 ? '' : 's'} that lost time`, pay: 'Shows where the time went on the Line page', href: '#/why', go: 'Give reasons' });
   const end = dataEnd(), sv = state.robots.map(r => ({ r, s: serviceOf(r) })).filter(x => x.s?.dueAt && x.s.dueAt - end < 14 * 86400);
-  for (const x of sv) items.push({ l: x.s.overdue ? 'act' : 'task', title: `${x.s.overdue ? 'Service overdue' : 'Book the service'} for ${nameOf(x.r)}`, pay: x.s.overdue ? `${num(-x.s.left)} hours past the interval` : `Due about ${dayOf(x.s.dueAt)}`, href: `#/robot/${encodeURIComponent(x.r.serial)}/wear`, go: 'See service' });
+  for (const x of sv) items.push({ l: x.s.overdue ? 'act' : 'task', title: `${x.s.overdue ? 'Service overdue' : 'Book the service'} for ${nameOf(x.r)}`, pay: x.s.overdue ? `${num(-x.s.left)} hours past the interval` : `Due about ${dayOf(x.s.dueAt)}`, href: `#/robot/${encodeURIComponent(x.r.serial)}/wear`, go: 'See service', key: `svc:${x.r.serial}`, subject: `robot:${x.r.serial}` });
   for (const j of jobRows().filter(j => j.p.status === 'behind'))
-    items.push({ l: 'act', title: `${j.job.name} for ${j.job.customer || 'a customer'} is behind`, pay: `${num(j.p.left)} parts to go${j.p.need ? `, ${num(j.p.need)} a day needed against ${num(j.p.rate || 0)}` : ''}${ep ? `, an order worth ${eur(j.job.qty * ep)}` : ''}`, href: '#/jobs', go: 'See jobs' });
+    items.push({ l: 'act', title: `${j.job.name} for ${j.job.customer || 'a customer'} is behind`, pay: `${num(j.p.left)} parts to go${j.p.need ? `, ${num(j.p.need)} a day needed against ${num(j.p.rate || 0)}` : ''}${ep ? `, an order worth ${eur(j.job.qty * ep)}` : ''}`, href: `#/job/${encodeURIComponent(j.job.id)}`, go: 'Open job', key: `job:${j.job.id}`, subject: `job:${j.job.id}` });
   const so = lastShift();
   if (so && !signoffFor(so)) items.push({ l: 'task', title: `Sign off the ${so.shift || 'last'} shift`, pay: `Halberd counted ${num(so.counted)} parts`, href: '#/shifts', go: 'Sign off' });
   const rank = { act: 0, task: 1, watch: 2 };
-  return items.sort((a, b) => rank[a.l] - rank[b.l]);
+  // What people have done with each one: taken on (stays, with who), or done (hidden for 7 days, or until it gets worse).
+  const marks = state.data.settings.todo || {}, now = Math.floor(Date.now() / 1000), worse = (l, was) => l === 'act' && was !== 'act';
+  return items.map(x => ({ ...x, mark: x.key ? marks[x.key] : null }))
+    .filter(x => !(x.mark?.state === 'done' && now - x.mark.at < 7 * 86400 && !worse(x.l, x.mark.l)))
+    .sort((a, b) => rank[a.l] - rank[b.l]);
+}
+// Who is doing this, for "Taken by": the name part of the signed-in email, or You in the demo.
+const myName = () => state.data.demo ? 'You' : (session()?.email || '').split('@')[0].slice(0, 40) || 'Someone';
+async function markTodo(x, st) {
+  const by = myName();
+  await saveTodo(state.data, x.key, st ? { state: st, by, at: Math.floor(Date.now() / 1000), l: x.l } : null);
+  await logActivity(state.data, `${st === 'taken' ? 'Took on' : st === 'done' ? 'Done' : 'Put back'}: ${x.title}`, x.subject || null);
+  say(st === 'taken' ? 'Taken. Everyone on the site sees it is yours.' : st === 'done' ? 'Marked done. It comes back if it gets worse.' : 'Put back on the list.');
 }
 function homePage() {
   const d = state.data;
@@ -1497,7 +1550,7 @@ ${left && !setupHidden() ? `<div class="hcell sguide">${setupHtml(setup, { hide:
 <p class="small">${change || 'Nothing to set it against yet: the comparison starts a week after the first data.'}</p>
 ${hourBars(t.byHour, tz)}
 <p class="small muted">Counted at ${esc(nameOf(out))}, the last robot on the line${ppc() > 1 ? `, ${ppc()} parts a cycle` : ''}.${ep ? ` Valued at €${ep.toFixed(2)} a part from Settings.` : ' <a href="#/settings">Say what a part is worth</a> to see euro.'}</p></div>
-<div class="hcell"><h2>To do</h2>${todo.length ? `<ul class="todo">${todo.slice(0, 7).map(x => `<li class="${x.l}"><a href="${x.href}"><span class="tdmark">${x.l === 'task' ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/></svg>' : mark(x.l)}</span><span class="tdtext"><b>${esc(x.title)}</b>${x.pay ? `<span class="small muted">${esc(x.pay)}</span>` : ''}</span><span class="tdgo">${esc(x.go)}</span></a></li>`).join('')}</ul>${todo.length > 7 ? `<p class="small muted">${todo.length - 7} more on the <a href="#/robots">Robots</a> page.</p>` : ''}` : '<p class="result">Nothing to do. Every robot is at its normal, and every job is on time.</p>'}</div>
+<div class="hcell"><h2>To do</h2>${todo.length ? `<ul class="todo">${todo.slice(0, 7).map((x, k) => `<li class="${x.l}${x.mark?.state === 'taken' ? ' taken' : ''}"><a href="${x.href}"><span class="tdmark">${x.l === 'task' ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/></svg>' : mark(x.l)}</span><span class="tdtext"><b>${esc(x.title)}</b>${x.pay ? `<span class="small muted">${esc(x.pay)}</span>` : ''}${x.mark?.state === 'taken' ? `<span class="small tdby">Taken by ${esc(x.mark.by)}, ${esc(when(x.mark.at * 1000))}</span>` : ''}</span><span class="tdgo">${esc(x.go)}</span></a>${x.key ? `<span class="tdacts">${x.mark?.state === 'taken' ? `<button type="button" class="linkbtn" data-todo="${k}" data-st="">Put back</button>` : `<button type="button" class="linkbtn" data-todo="${k}" data-st="taken">Take it</button>`}<button type="button" class="linkbtn" data-todo="${k}" data-st="done">Done</button></span>` : ''}</li>`).join('')}</ul>${todo.length > 7 ? `<p class="small muted">${todo.length - 7} more on the <a href="#/robots">Robots</a> page.</p>` : ''}` : '<p class="result">Nothing to do. Every robot is at its normal, and every job is on time.</p>'}</div>
 <div class="hcell"><h2>Jobs</h2>${jobs.length ? `<ul class="jobmini">${jobs.map(j => `<li><a href="#/job/${encodeURIComponent(j.job.id)}"><span><b>${esc(j.job.name)}</b> <span class="muted small">${esc(j.job.customer || '')}</span></span><span class="jst ${j.p.status}">${esc(j.p.note)}</span></a>${progressBar(j.p)}<span class="small muted">${num(j.p.made)} of ${num(j.p.qty)}${j.p.eta ? `, done about ${esc(dayOf(j.p.eta))}` : ''}${j.p.due ? `, due ${esc(dayOf(j.p.due))}` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">No open jobs. Add a customer order and Halberd tracks it from the robot\'s own count.</p>'}
 <p><a class="btn secondary" href="#/jobs">${jobs.length ? 'All jobs' : 'Add a job'}</a></p></div>
 </div><div class="hside">
@@ -1509,6 +1562,7 @@ ${ep ? `<dt>Output</dt><dd>${eur(wk * ep)}</dd>` : ''}<dt>Robots</dt><dd>${state
 <div class="hcell"><h2>What happened</h2>${happenedHtml(5)}<p class="small"><a href="#/timeline">See the timeline</a></p></div>
 <div class="hcell"><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>
 </div></div>`, 'home', 'wide');
+  document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => busy(b, async () => { await markTodo(todo[+b.dataset.todo], b.dataset.st || null); homePage(); }));
   if ($('hideSetup')) $('hideSetup').onclick = () => { try { localStorage.setItem(setupKey(), '1'); } catch {} homePage(); say('Setup guide hidden. Settings still has every step.'); };
   renderShell();
 }
@@ -1545,8 +1599,8 @@ function drawTimeline(box, subject, { where = subject === 'site' } = {}) {
     demo: !!state.data.demo, today: dayKey(tlNow(), tz) });
   box.querySelector('#tlPost').onsubmit = e => { e.preventDefault();
     busy(e.submitter, async () => { await addComment(state.data, subject, box.querySelector('#tlText').value); say('Comment posted.'); redraw(); }); };
-  box.querySelectorAll('[data-tldel]').forEach(b => b.onclick = () => {
-    if (!confirm('Delete this comment? This can\'t be undone.')) return;
+  box.querySelectorAll('[data-tldel]').forEach(b => b.onclick = async () => {
+    if (!await ask('Delete this comment? It goes from the timeline for everyone, and can\'t be undone.', 'Delete comment')) return;
     busy(b, async () => { await deleteComment(state.data, +b.dataset.tldel); say('Comment deleted.'); redraw(); }); });
   box.querySelectorAll('[data-tlkind]').forEach(b => b.onclick = () => { tlView.kind = b.dataset.tlkind; tlView.shown = 40; redraw(); });
   const more = box.querySelector('#tlMore'); if (more) more.onclick = () => { tlView.shown += 40; redraw(); };
@@ -1563,10 +1617,12 @@ function jobPage(id) {
   const row = jobRows().find(x => x.job.id === id);
   if (!row) return page('<p>That job isn\'t on this site any more. <a href="#/jobs">All jobs</a></p>', 'jobs');
   const { job, r, p } = row;
-  page(`<p><a href="#/jobs">All jobs</a></p><h1>${esc(job.name)}</h1>
-<p class="lead">${esc([job.customer, `${num(p.qty)} parts`].filter(Boolean).join(', '))}</p>
+  page(`${pageHead({ back: ['#/jobs', 'All jobs'], title: job.name, sub: esc([job.customer, `${num(p.qty)} parts`].filter(Boolean).join(', ')),
+    status: `<span class="badge jst ${p.status}">${esc(p.note)}</span>`,
+    actions: `<button type="button" class="secondary" id="jobDel">Remove</button><button type="button" id="jobShareBtn">Share with the customer</button>` })}
+<div id="jobShare" hidden></div>
 <div class="recgrid"><div class="recmain">
-<div class="hcell"><h2>Progress</h2><p><span class="jst ${p.status}">${esc(p.note)}</span></p>${progressBar(p)}
+<div class="hcell"><h2>Progress</h2>${progressBar(p)}
 <p class="small">${num(p.made)} of ${num(p.qty)} made${p.rate ? `, ${num(p.rate)} a day over the last 3 days` : ''}.${p.status === 'behind' && p.need ? ` ${num(p.need)} a day needed to make the due date.` : ''}</p></div>
 <h2>Timeline</h2><div id="tlBox"></div></div>
 <aside class="recside hcell" aria-label="Job details"><h2>Details</h2><dl class="hkv">
@@ -1575,8 +1631,10 @@ function jobPage(id) {
 <dt>Due</dt><dd>${p.due ? esc(dayOf(p.due)) : 'None'}</dd>
 <dt>${p.status === 'done' ? 'Done' : 'Done about'}</dt><dd>${p.eta ? esc(dayOf(p.eta)) : 'n/a'}</dd>
 <dt>Parts a cycle</dt><dd>${ppc()}</dd></dl>
-<p class="small"><a href="#/jobs">Share it with the customer or remove it on Jobs</a></p></aside></div>`, 'jobs');
+</aside></div>`, 'jobs');
   drawTimeline($('tlBox'), `job:${job.id}`);
+  $('jobShareBtn').onclick = () => shareBox(job);
+  $('jobDel').onclick = () => removeJobs([job], () => { location.hash = '#/jobs'; });
 }
 
 // ---- Jobs: customer orders tracked from the robot's own cycle count ----------------------------------------------
@@ -1588,20 +1646,49 @@ function jobRows() {
   });
 }
 const JOB_ORDER = { behind: 0, ontime: 1, waiting: 2, bad: 3, done: 4 };
+// Removing jobs, from the list or a job's own page: asks first, notes it on each job's timeline.
+async function removeJobs(list, after) {
+  if (!list.length) return;
+  const one = list.length === 1;
+  if (!await ask(one ? `Remove ${list[0].name}? Any customer link to it stops working, and it can't be undone.` : `Remove ${list.length} jobs? Any customer links to them stop working, and it can't be undone.`, one ? 'Remove job' : `Remove ${list.length} jobs`)) return;
+  const gone = new Set(list.map(j => j.id));
+  await saveList(state.data, 'jobs', (state.data.settings.jobs || []).filter(x => !gone.has(x.id)), one ? `Removed job ${list[0].name}` : `Removed ${list.length} jobs: ${list.map(j => j.name).join(', ')}`.slice(0, 120), one ? `job:${list[0].id}` : null);
+  say(one ? `Removed ${list[0].name}.` : `Removed ${list.length} jobs.`); after();
+}
+// The customer link panel for one job, opened from the list or the job's page.
+function shareBox(j) {
+  const box = $('jobShare'); box.hidden = false;
+  box.innerHTML = `<h2>Share ${esc(j.name)} with the customer</h2>${state.data.demo ? '<p>On your own site this makes a private link to this one job: the customer sees how many parts are made, when it should be done and whether it is on time, updated every hour. They never see your robots or any other job. Links expire, and you can end them at any time.</p><p class="small muted">Not in the demo: links need a signed-in site.</p>'
+    : `<p>A private link to this one job. The customer sees the job, how many parts are made, when it should be done and whether it is on time, updated every hour. Never your robots or other jobs.</p>
+<div class="row inputs"><label>Link lasts <select id="jsDays"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
+<button type="button" id="jsMake">Make the link</button><button type="button" class="secondary" id="jsEnd">End every link to this job</button></div><div id="jsOut"></div>`}`;
+  box.scrollIntoView({ block: 'nearest' });
+  if (state.data.demo) return;
+  $('jsMake').onclick = () => busy($('jsMake'), async () => {
+    const token = await shareJob(state.data, j.id, +$('jsDays').value), url = new URL(`shared.html#j=${token}`, location.href).href;
+    $('jsOut').innerHTML = `<p class="keyonce"><b>Copy this link now.</b> It is shown once.<br><input readonly value="${esc(url)}" aria-label="Link for the customer" onclick="this.select()"></p>`;
+    await logActivity(state.data, `Shared ${j.name} with the customer for ${$('jsDays').value} days`, `job:${j.id}`); });
+  $('jsEnd').onclick = () => busy($('jsEnd'), async () => {
+    const n = await unshareJob(state.data, j.id); say(n ? `Ended ${n} link${n === 1 ? '' : 's'} to ${j.name}.` : `${j.name} had no links.`);
+    if (n) await logActivity(state.data, `Ended the customer links to ${j.name}`, `job:${j.id}`); });
+}
+// The views a jobs list can show, as tabs.
+const JOB_VIEWS = [['open', 'Open', x => x.p.status !== 'done'], ['behind', 'Behind', x => x.p.status === 'behind'], ['done', 'Done', x => x.p.status === 'done'], ['all', 'All', () => true]];
 function jobsPage() {
   const rows = jobRows().sort((a, b) => JOB_ORDER[a.p.status] - JOB_ORDER[b.p.status] || String(a.job.due || '').localeCompare(String(b.job.due || ''))), ep = eurPart();
   const open = rows.filter(x => x.p.status !== 'done'), behind = rows.filter(x => x.p.status === 'behind').length;
   const value = ep ? open.reduce((n, x) => n + (x.p.qty - x.p.made) * ep, 0) : null;
   const end = dataEnd(), day = t => new Date(t * 1000).toISOString().slice(0, 10);
-  page(`<h1>Jobs</h1>
+  const view = state.jobView ||= 'open';
+  page(`${pageHead({ title: 'Jobs', actions: '<a class="btn" href="#jobForm" id="addJobBtn">Add a job</a>' })}
 <p class="lead">Customer orders, tracked from the robot's own cycle count. Halberd says when each will be done at the rate of the last 3 days, and which are behind.</p>
 <div class="jsum" style="margin-bottom:16px"><div><span class="hbig">${open.length}</span><span class="hunit">open</span></div><div><span class="hbig">${behind}</span><span class="hunit">behind</span></div>${value != null ? `<div><span class="hbig">${eur(value)}</span><span class="hunit">still to make</span></div>` : ''}</div>
-<div class="listframe"><table class="jobtable"><thead><tr><th scope="col">Job</th><th scope="col">Progress</th><th scope="col">Rate</th><th scope="col">Done about</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col"><span class="vh">Actions</span></th></tr></thead>
-<tbody>${rows.length ? rows.map(({ job, r, p }) => `<tr><td><a class="reclink" href="#/job/${encodeURIComponent(job.id)}"><b>${esc(job.name)}</b></a><span class="small muted">${esc(job.customer || '')}${r && state.robots.length > 1 ? `, ${esc(nameOf(r))}` : ''}</span></td>
-<td>${progressBar(p)}<span class="small">${num(p.made)} of ${num(p.qty)}</span></td><td>${p.rate ? `${num(p.rate)} a day` : '<span class="muted">n/a</span>'}</td>
-<td>${p.eta ? esc(dayOf(p.eta)) : '<span class="muted">n/a</span>'}</td><td>${p.due ? esc(dayOf(p.due)) : '<span class="muted">None</span>'}</td>
-<td><span class="jst ${p.status}">${esc(p.note)}</span>${p.status === 'behind' && p.need ? `<span class="small muted">${num(p.need)} a day needed</span>` : ''}</td>
-<td class="jobacts"><button type="button" class="secondary small" data-share="${esc(job.id)}" aria-label="Share ${esc(job.name)} with the customer">Share</button><button type="button" class="secondary small" data-del="${esc(job.id)}" aria-label="Remove ${esc(job.name)}">Remove</button></td></tr>`).join('') : '<tr><td colspan="7" class="muted">No jobs yet. Add your first customer order below.</td></tr>'}</tbody></table></div>
+<div class="listframe">
+<div class="listbar"><div class="viewtabs" role="group" aria-label="Show">${JOB_VIEWS.map(([k, label, f]) => `<button type="button" class="vtab" data-jview="${k}" aria-pressed="${k === view}">${label} <span class="n">${rows.filter(f).length}</span></button>`).join('')}</div>
+<label class="listsearch"><span class="vh">Search jobs</span><input type="search" id="jobQ" placeholder="Search jobs and customers" value="${esc(state.jobQ || '')}"></label></div>
+<div class="bulkbar" id="jobBulk" hidden><span id="jobBulkN"></span><button type="button" class="secondary small" id="jobBulkDel">Remove</button><button type="button" class="linkbtn" id="jobBulkNone">Clear</button></div>
+<table class="jobtable"><thead><tr><th scope="col" class="ck"><input type="checkbox" id="jobAll" aria-label="Select every job shown"></th><th scope="col">Job</th><th scope="col">Progress</th><th scope="col">Rate</th><th scope="col">Done about</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col"><span class="vh">Actions</span></th></tr></thead>
+<tbody id="jobRows"></tbody></table></div>
 <h2>Add a job</h2>
 <form id="jobForm" class="jobform">
 <label>Part or job <input name="name" required maxlength="60" placeholder="Valve bodies"></label>
@@ -1617,6 +1704,28 @@ ${state.robots.length > 1 ? `<label>Counted at <select name="robot">${state.robo
 <div class="row inputs"><label>File <input type="file" id="jobCsv" accept=".csv,.txt,text/csv"></label></div>
 <div id="jobCsvOut"></div>
 <div id="jobShare" hidden></div>`, 'jobs');
+  const draw = () => {
+    const q = (state.jobQ || '').trim().toLowerCase(), pick = JOB_VIEWS.find(v => v[0] === state.jobView)[2];
+    const shown = rows.filter(pick).filter(x => !q || `${x.job.name} ${x.job.customer || ''}`.toLowerCase().includes(q));
+    $('jobRows').innerHTML = shown.length ? shown.map(({ job, r, p }) => `<tr><td class="ck"><input type="checkbox" data-jsel="${esc(job.id)}" aria-label="Select ${esc(job.name)}"></td><td><a class="reclink" href="#/job/${encodeURIComponent(job.id)}"><b>${esc(job.name)}</b></a><span class="small muted">${esc(job.customer || '')}${r && state.robots.length > 1 ? `, ${esc(nameOf(r))}` : ''}</span></td>
+<td>${progressBar(p)}<span class="small">${num(p.made)} of ${num(p.qty)}</span></td><td>${p.rate ? `${num(p.rate)} a day` : '<span class="muted">n/a</span>'}</td>
+<td>${p.eta ? esc(dayOf(p.eta)) : '<span class="muted">n/a</span>'}</td><td>${p.due ? esc(dayOf(p.due)) : '<span class="muted">None</span>'}</td>
+<td><span class="jst ${p.status}">${esc(p.note)}</span>${p.status === 'behind' && p.need ? `<span class="small muted">${num(p.need)} a day needed</span>` : ''}</td>
+<td class="jobacts"><button type="button" class="secondary small" data-share="${esc(job.id)}" aria-label="Share ${esc(job.name)} with the customer">Share</button></td></tr>`).join('')
+      : `<tr><td colspan="8" class="muted">${rows.length ? (q ? `No jobs match "${esc(q)}".` : 'No jobs in this view.') : 'No jobs yet. Add your first customer order below.'}</td></tr>`;
+    const sel = () => [...document.querySelectorAll('[data-jsel]:checked')].map(c => rows.find(x => x.job.id === c.dataset.jsel).job);
+    const bulk = () => { const n = sel().length; $('jobBulk').hidden = !n; $('jobBulkN').textContent = `${n} selected`; $('jobAll').checked = n > 0 && n === shown.length; $('jobAll').indeterminate = n > 0 && n < shown.length; };
+    document.querySelectorAll('[data-jsel]').forEach(c => c.onchange = bulk);
+    $('jobAll').onchange = () => { document.querySelectorAll('[data-jsel]').forEach(c => { c.checked = $('jobAll').checked; }); bulk(); };
+    $('jobBulkNone').onclick = () => { document.querySelectorAll('[data-jsel]').forEach(c => { c.checked = false; }); bulk(); };
+    $('jobBulkDel').onclick = () => busy($('jobBulkDel'), () => removeJobs(sel(), jobsPage));
+    document.querySelectorAll('[data-share]').forEach(b => b.onclick = () => shareBox((state.data.settings.jobs || []).find(x => x.id === b.dataset.share)));
+    bulk();
+  };
+  document.querySelectorAll('[data-jview]').forEach(b => b.onclick = () => { state.jobView = b.dataset.jview; document.querySelectorAll('[data-jview]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); draw(); });
+  $('jobQ').oninput = () => { state.jobQ = $('jobQ').value; draw(); };
+  $('addJobBtn').onclick = e => { e.preventDefault(); $('jobForm').scrollIntoView({ block: 'start' }); $('jobForm').querySelector('input').focus(); };
+  draw();
   $('jobCsv').onchange = async e => { const f = e.target.files[0]; if (!f) return;
     const { jobs, problems } = jobsFromCsv(await f.text(), { now: dataEnd() });
     $('jobCsvOut').innerHTML = `${jobs.length ? `<p>${jobs.length} order${jobs.length === 1 ? '' : 's'} read: ${jobs.slice(0, 5).map(j => `${esc(j.name)} (${num(j.qty)})`).join(', ')}${jobs.length > 5 ? ' and more' : ''}.</p>` : ''}
@@ -1625,23 +1734,6 @@ ${problems.length ? `<ul class="small">${problems.slice(0, 8).map(x => `<li>${es
       const add = jobs.map((j, k) => ({ id: `j${Date.now().toString(36)}${k}`, robot: outputRobot()?.serial || '', ...j }));
       await saveList(state.data, 'jobs', [...add, ...(state.data.settings.jobs || [])], `Imported ${add.length} job${add.length === 1 ? '' : 's'} from ${f.name.slice(0, 40)}`);
       say(`Added ${add.length} job${add.length === 1 ? '' : 's'}.`); jobsPage(); }); };
-  document.querySelectorAll('[data-share]').forEach(b => b.onclick = () => {
-    const j = (state.data.settings.jobs || []).find(x => x.id === b.dataset.share), box = $('jobShare');
-    box.hidden = false;
-    box.innerHTML = `<h2>Share ${esc(j.name)} with the customer</h2>${state.data.demo ? '<p>On your own site this makes a private link to this one job: the customer sees how many parts are made, when it should be done and whether it is on time, updated every hour. They never see your robots or any other job. Links expire, and you can end them at any time.</p><p class="small muted">Not in the demo: links need a signed-in site.</p>'
-      : `<p>A private link to this one job. The customer sees the job, how many parts are made, when it should be done and whether it is on time, updated every hour. Never your robots or other jobs.</p>
-<div class="row inputs"><label>Link lasts <select id="jsDays"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
-<button type="button" id="jsMake">Make the link</button><button type="button" class="secondary" id="jsEnd">End every link to this job</button></div><div id="jsOut"></div>`}`;
-    box.scrollIntoView({ block: 'nearest' });
-    if (state.data.demo) return;
-    $('jsMake').onclick = () => busy($('jsMake'), async () => {
-      const token = await shareJob(state.data, j.id, +$('jsDays').value), url = new URL(`shared.html#j=${token}`, location.href).href;
-      $('jsOut').innerHTML = `<p class="keyonce"><b>Copy this link now.</b> It is shown once.<br><input readonly value="${esc(url)}" aria-label="Link for the customer" onclick="this.select()"></p>`;
-      await logActivity(state.data, `Shared ${j.name} with the customer for ${$('jsDays').value} days`, `job:${j.id}`); });
-    $('jsEnd').onclick = () => busy($('jsEnd'), async () => {
-      const n = await unshareJob(state.data, j.id); say(n ? `Ended ${n} link${n === 1 ? '' : 's'} to ${j.name}.` : `${j.name} had no links.`);
-      if (n) await logActivity(state.data, `Ended the customer links to ${j.name}`, `job:${j.id}`); });
-  });
   $('jobForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
     busy(e.submitter, async () => {
       const job = { id: `j${Date.now().toString(36)}`, name: String(f.get('name')).trim().slice(0, 60), customer: String(f.get('customer') || '').trim().slice(0, 60),
@@ -1650,11 +1742,7 @@ ${problems.length ? `<ul class="small">${problems.slice(0, 8).map(x => `<li>${es
       await saveList(state.data, 'jobs', [job, ...keep], `Added job ${job.name}, ${job.qty} parts`, `job:${job.id}`);
       say(`Added ${job.name}.`); jobsPage();
     }); };
-  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => busy(b, async () => {
-    const j = (state.data.settings.jobs || []).find(x => x.id === b.dataset.del);
-    if (!j || !confirm(`Remove ${j.name}? This can't be undone.`)) return;
-    await saveList(state.data, 'jobs', state.data.settings.jobs.filter(x => x !== j), `Removed job ${j.name}`, `job:${j.id}`); say(`Removed ${j.name}.`); jobsPage();
-  }));
+
 }
 
 // ---- Shift sign-off: the team's own count of good parts and scrap, set against Halberd's, kept as the record -------
@@ -1786,6 +1874,10 @@ function jumpItems() {
   const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Apps and connections', '#/apps'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
+    ...(state.data.settings.jobs || []).map(j => ({ label: j.name, hint: ['Job', j.customer].filter(Boolean).join(', '), href: `#/job/${encodeURIComponent(j.id)}`, key: `${j.name} ${j.customer || ''} job order` })),
+    ...state.data.reports.filter(x => x.id && !x.soFar).slice(0, 30).map(x => ({ label: x.title || `Week to ${x.week_ending}`, hint: 'Report', href: `#/report/${encodeURIComponent(x.id)}`, key: `${x.title || ''} ${x.week_ending || ''} report` })),
+    ...(state.data.activity || []).filter(x => x.kind === 'comment').slice(0, 50).map(x => ({ label: x.what.length > 70 ? `${x.what.slice(0, 70)}…` : x.what, hint: `Comment by ${x.who}`,
+      href: x.subject?.startsWith('job:') ? `#/job/${encodeURIComponent(x.subject.slice(4))}` : x.subject?.startsWith('robot:') ? `#/robot/${encodeURIComponent(x.subject.slice(6))}/timeline` : '#/timeline', key: `${x.what} ${x.who} comment` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
 }
 function openJump() {
@@ -1821,6 +1913,13 @@ addEventListener('keydown', e => {
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
 const ROUTES = { timeline: timelinePage, job: jobPage, explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
 async function route() {
+  // Leaving a form with unsaved changes asks first; staying puts the address back without redrawing the page.
+  if (state.holdRoute) { state.holdRoute = false; return; }
+  if (state.dirty && !location.hash.startsWith('#/settings')) {
+    if (!await ask('Leave without saving? Your changes to the settings will be lost.', 'Leave without saving')) { state.holdRoute = true; location.replace(state.lastHash || '#/settings'); return; }
+    setDirty(false);
+  }
+  state.lastHash = location.hash;
   say('');
   const [, name = 'home', arg, sub] = location.hash.split('/');
   document.body.classList.toggle('tvmode', name === 'tv'); if (name !== 'tv') tvStop();
