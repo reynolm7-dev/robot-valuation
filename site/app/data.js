@@ -5,6 +5,7 @@ import { rest, rpc } from './api.js';
 import { demoSite, FACTORIES } from './engine/demo-site.js';
 import { weeklyReport, byRobot } from './engine/analyse.js';
 import { siteSettings } from './engine/shifts.js';
+import { partsBetween } from './engine/business.js';
 
 const DAY = 86400e3;
 
@@ -32,11 +33,39 @@ export function demoData(factory = 'shop') {
   }
   // Alerts go out for the same checks as on a real site: joint current, joint temperature, safety stops.
   const alerts = d.hours.flatMap(h => (h.findings || []).filter(f => f.level === 'act' && /joint current|temperature|Safety stops/.test(f.check)).map(f => ({ at: h.periodFrom, robot: h.robot.serial, check: f.check })));
-  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory) }, hours: d.hours, events: d.events, reports,
+  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [] }, hours: d.hours, events: d.events, reports,
     alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: factory === 'shop' ? d.partsCsv : null, qualityCsv: factory === 'shop' ? d.qualityCsv : null };
   made.set(factory, demo);
   return demo;
 }
+// The demo's customer jobs, sized from its own counts so one is done, one is on time, one is behind and one starts
+// tomorrow: counted at the last robot on the line, the one whose cycles are finished parts.
+function demoJobs(d) {
+  const serial = d.settings.line?.at(-1) || d.hours[0]?.robot?.serial, hours = d.hours.filter(h => h.robot.serial === serial);
+  const end = Math.max(...hours.map(h => Date.parse(h.periodTo || h.periodFrom) / 1000)), day = 86400, p = d.settings.partsPerCycle || 1;
+  const iso = t => new Date(t * 1000).toISOString().slice(0, 10), at = t => new Date(t * 1000).toISOString().slice(0, 16);
+  const per = partsBetween(hours, end - 7 * day, end, p) / 7, round = v => Math.max(50, Math.round(v / 50) * 50);
+  const start = t => Math.floor(t / day) * day + 6 * 3600;
+  const s1 = start(end - 9 * day), s2 = start(end - 3 * day), s3 = start(end - 2 * day);
+  return [
+    { id: 'j1', name: 'Pump housings', customer: 'Order 1038', qty: round(partsBetween(hours, s1, end - 4 * day, p) * 0.95), robot: serial, start: at(s1), due: iso(end - 3 * day) },
+    { id: 'j2', name: 'Valve bodies', customer: 'Order 1042', qty: round(partsBetween(hours, s2, end, p) + per * 3), robot: serial, start: at(s2), due: iso(end + 6 * day) },
+    { id: 'j3', name: 'Bearing caps', customer: 'Order 1047', qty: round(partsBetween(hours, s3, end, p) + per * 5), robot: serial, start: at(s3), due: iso(end + 3 * day) },
+    { id: 'j4', name: 'Motor flanges', customer: 'Order 1051', qty: round(per * 2), robot: serial, start: at(start(end + day)), due: iso(end + 5 * day) },
+  ];
+}
+const KEPT = (f, k) => `halberd.demo.${k}.${f}`;
+function demoKept(f, k) { try { const v = JSON.parse(localStorage.getItem(KEPT(f, k))); return Array.isArray(v) ? v : null; } catch { return null; } }
+// Customer jobs and shift sign-offs, kept in the site settings with the rest (at most 30 jobs and 60 sign-offs, so the
+// settings stay small). In the demo they're kept in this browser.
+export async function saveList(data, key, list) {
+  const max = { jobs: 30, signoffs: 60 }[key];
+  if (!max) throw new Error(`Unknown list ${key}`);
+  const raw = { ...data.settings, [key]: list.slice(0, max) };
+  if (data.demo) { try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); } catch { /* private window */ } data.settings = raw; return; }
+  await saveSettings(data, raw);
+}
+
 function dedupeAlerts(list, settings) {
   const seen = new Set(), out = [];
   for (const a of list) { const k = `${a.robot}|${a.check}|${a.at.slice(0, 10)}`; if (seen.has(k)) continue; seen.add(k);

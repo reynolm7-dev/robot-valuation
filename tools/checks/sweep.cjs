@@ -50,6 +50,10 @@ async function check(p, label) {
     await p.goto(BASE + 'app/?demo=1#/robots'); await p.waitForSelector('#vpanel', { timeout: 30000 });
     await check(p, `${tag} demo robots`); n++;
     const tab = async (hash, sel, label) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 30000 }); await p.waitForTimeout(150); await check(p, `${tag} demo ${label}`); n++; };
+    await tab('#/home', '.hfig', 'home');
+    await tab('#/jobs', '.jobtable', 'jobs');
+    await tab('#/shifts', '#soForm', 'shift sign-off');
+    await tab('#/apps', '.apps', 'apps');
     await tab('#/robot/20235300102', '.rtabs', 'robot');
     for (const t of ['production', 'wear', 'energy']) await tab('#/robot/20235300102/' + t, '.rtab', 'robot ' + t);
     await tab('#/robot/20235300102/records', '#openRecord', 'robot records');

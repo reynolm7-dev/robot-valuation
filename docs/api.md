@@ -59,7 +59,7 @@ Reasons: 0 Break, 1 Waiting for parts, 2 Changeover, 3 Fault or jam, 4 Maintenan
 
 Settings a key may change: `timezone`, `shifts`, `unattended`, `partsPerCycle`, `targetCycleSeconds`,
 `priceEurPerKwh`, `eurPerPart`, `hoursPerWeek`, `spares`, `robots` (names), `line` (order), `service`
-(`{ "everyHours": 2000 }`), `serviceLast` (`{ "<serial>": "2026-11-20" }`), `reasons`, `causes`, `hooks`. Anything
+(`{ "everyHours": 2000 }`), `serviceLast` (`{ "<serial>": "2026-11-20" }`), `reasons`, `causes`, `hooks`, `jobs` (customer orders: `[{ "id", "name", "customer", "qty", "robot", "start", "due" }]`, at most 30) and `signoffs` (shift sign-offs, at most 60). Anything
 else is refused.
 
 Each summary's `body` has `robot` (model, serial), `periodFrom`, `periodTo`, `programs` (the loaded program and when

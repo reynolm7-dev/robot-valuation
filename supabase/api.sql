@@ -77,7 +77,7 @@ grant execute on function public.monitor_revoke_api_key(bigint) to authenticated
 create or replace function public.monitor_api_settings_keys() returns text[]
 language sql immutable set search_path = '' as $$
   select array['timezone', 'shifts', 'unattended', 'partsPerCycle', 'targetCycleSeconds', 'priceEurPerKwh', 'eurPerPart',
-    'hoursPerWeek', 'spares', 'robots', 'line', 'service', 'serviceLast', 'reasons', 'causes', 'hooks']
+    'hoursPerWeek', 'spares', 'robots', 'line', 'service', 'serviceLast', 'reasons', 'causes', 'hooks', 'jobs', 'signoffs']
 $$;
 
 -- The one entry point for API keys. Returns jsonb; raises with a plain message on a bad key, action or argument.

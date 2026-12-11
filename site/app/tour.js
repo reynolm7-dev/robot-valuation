@@ -2,8 +2,12 @@
 // one element, outlines it and explains it in a card. Esc or Skip ends it.
 const S = '20225300417';
 const STEPS = [
-  { hash: '#/robots', sel: '.needs .achip', title: 'Start with what needs you',
-    text: 'Each robot is checked against its own normal. Cell 3 is at Act now because its safety stops keep coming back.' },
+  { hash: '#/home', sel: '.hfig', title: 'Start with today',
+    text: 'Parts made so far today and what they are worth, against the same day last week. Counted from the robots\' own cycles.' },
+  { hash: '#/home', sel: '.todo', title: 'Then what to do',
+    text: 'Each item says what it pays. Cell 3 is first because its safety stops keep coming back, and a job is behind.' },
+  { hash: '#/jobs', sel: '.jobtable', title: 'Track customer jobs',
+    text: 'Add an order and Halberd tracks it from the robot\'s count: how far along it is, when it will be done and whether it is behind.' },
   { hash: `#/robots/${S}`, sel: '#vpanel', title: 'Why it was flagged',
     text: 'The panel says what changed, by how much, and what to look at first. Every number comes from the robot\'s own data.' },
   { hash: `#/robots/${S}`, sel: '.attn a[href*="replay"]', title: 'Watch a stop in 3D',
