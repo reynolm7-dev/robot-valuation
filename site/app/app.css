@@ -918,3 +918,26 @@ a.kpi:hover, a.kpi:focus-visible { background: var(--surface-sunken) }
 .screl { max-width: 640px }
 .dictable td:nth-child(2) { white-space: nowrap }
 .dictable td:last-child { min-width: 320px }
+
+/* ---- Home: headline cards with a trend line, and the output panel ------------------------------------------- */
+.kpitop { display: grid; gap: 8px; justify-items: start }
+.kspark { width: 100%; max-width: 120px; height: 24px; overflow: visible }
+.kspark polyline { fill: none; stroke: var(--brass); stroke-width: 1.5; vector-effect: non-scaling-stroke }
+.kspark circle { fill: var(--brass) }
+.rhead { padding: 0 0 12px; border-bottom: 1px solid var(--hairline) }
+.rpick { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-muted) }
+.rpick select { width: auto; min-height: 40px; padding: 6px 10px; color: var(--ink) }
+.rsec { padding: 14px 0; border-bottom: 1px solid var(--hairline) }
+.rsec h3 { font: 600 14px/1.2 var(--font-sans); color: var(--ink-muted); margin: 0 0 10px }
+.rsec > p { margin: 6px 0 0 }
+.rsec:last-of-type { border-bottom: 1px solid var(--hairline) }
+.rtot { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap }
+.rtot .rval { margin-left: auto; font: 600 18px/1 var(--font-sans); font-variant-numeric: tabular-nums }
+.rbars line { stroke: var(--rule-strong) } .rbars line.g { stroke: var(--hairline) }
+.rbars text { font-size: 10px }
+.hkv .rtotal { color: var(--ink); font-weight: 700 }
+.rlist { list-style: none; margin: 0; padding: 0 }
+.rlist li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-top: 1px solid var(--hairline) }
+.rlist li:first-child { border-top: 0 }
+.rlist li > span { display: grid; gap: 2px; min-width: 0 }
+.rlist b { font-variant-numeric: tabular-nums; white-space: nowrap }

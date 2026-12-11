@@ -24,7 +24,7 @@ import { floorSvg, weekTimeline, machineOf } from './floor.js';
 import { downtime, oee, weekStats, weekOnWeek, goals, lostHours, REASONS, programLog, serviceDue, serviceIcs } from './engine/insights.js';
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
 import { byMachine, analyseMachine, machinePeriod } from './engine/machines.js';
-import { todayOutput, wins, jobProgress, partsBetween, signoffCheck, trialScore, explore, MEASURES, jobsFromCsv } from './engine/business.js';
+import { todayOutput, wins, jobProgress, partsBetween, cycleStarts, signoffCheck, trialScore, explore, MEASURES, jobsFromCsv } from './engine/business.js';
 import { eventLog, timelineFor, dayKey } from './engine/timeline.js';
 import { timelineHtml } from './timeline-ui.js';
 import { HEADLINE, METRICS, STATES, tally, headline, change, signedOff, robotState } from './engine/scorecard.js';
@@ -1538,10 +1538,6 @@ function homePage() {
 <p class="lead">Connect your first robot and this page fills with what your line made today, what it is worth and what to do next.</p>
 ${setupHtml()}`, 'home'); }
   const end = dataEnd(), out = outputRobot(), ep = eurPart(), tz = state.site.timezone;
-  const t = todayOutput(out.hours, { now: end, timezone: tz, partsPerCycle: ppc(), eurPerPart: ep });
-  const wk = partsBetween(out.hours, end - 7 * 86400, end, ppc()), wkLast = partsBetween(out.hours, end - 14 * 86400, end - 7 * 86400, ppc());
-  const lastDay = new Date((t.from - 7 * 86400) * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'long' });
-  const change = t.change == null ? '' : `<span class="delta ${t.change >= 0 ? 'up' : 'down'}">${t.change >= 0 ? '+' : '−'}${Math.abs(Math.round(t.change * 100))}%</span> against last ${esc(lastDay)} at this time (${num(t.last)} parts)`;
   const reasonsGiven = state.robots.reduce((n, r) => n + whyHours(r).filter(h => d.settings.reasons?.[r.serial]?.[h.from] != null).length, 0);
   const lost = state.robots.reduce((n, r) => n + whyHours(r).length, 0);
   const w = wins({ output: out.hours, robots: state.robots.map(r => ({ name: nameOf(r), hours: r.hours })), cfg: state.site, now: end, partsPerCycle: ppc(), eurPerPart: ep, reasonsGiven, lostHours: lost });
@@ -1552,29 +1548,80 @@ ${setupHtml()}`, 'home'); }
   const hello = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
   const setup = setupSteps(), left = setup.filter(x => !x.done).length;
   page(`<div class="hhead"><h1>${esc(hello)}</h1><p class="lead">${esc(d.name)}, data to ${esc(when(end * 1000))}.</p>${trialNote()}</div>
-${left && !setupHidden() ? `<div class="hcell sguide">${setupHtml(setup, { hide: true })}</div>` : ''}
-<div class="hscore"><p class="small muted">Last 7 days against the 7 before. <a href="#/scorecard">Scorecard</a></p>${scoreTiles(7)}</div>
 <div class="hgrid"><div class="hmain">
-<div class="hcell"><h2>Made today</h2>
-<div class="hfig"><div><span class="hbig">${num(t.parts)}</span><span class="hunit">parts</span></div>${t.eur != null ? `<div><span class="hbig">${eur(t.eur)}</span><span class="hunit">of output</span></div>` : ''}</div>
-<p class="small">${change || 'Nothing to set it against yet: the comparison starts a week after the first data.'}</p>
-${hourBars(t.byHour, tz)}
-<p class="small muted">Counted at ${esc(nameOf(out))}, the last robot on the line${ppc() > 1 ? `, ${ppc()} parts a cycle` : ''}.${ep ? ` Valued at €${ep.toFixed(2)} a part from Settings.` : ' <a href="#/settings">Say what a part is worth</a> to see euro.'}</p></div>
+<div class="hscore"><p class="small muted">Each of the last 7 days, and the week against the 7 days before. <a href="#/scorecard">Scorecard</a></p>${scoreTiles(7, { spark: true })}</div>
+${left && !setupHidden() ? `<div class="hcell sguide">${setupHtml(setup, { hide: true })}</div>` : ''}
 <div class="hcell"><h2>To do</h2>${todo.length ? `<ul class="todo">${todo.slice(0, 7).map((x, k) => `<li class="${x.l}${x.mark?.state === 'taken' ? ' taken' : ''}"><a href="${x.href}"><span class="tdmark">${x.l === 'task' ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/></svg>' : mark(x.l)}</span><span class="tdtext"><b>${esc(x.title)}</b>${x.pay ? `<span class="small muted">${esc(x.pay)}</span>` : ''}${x.mark?.state === 'taken' ? `<span class="small tdby">Taken by ${esc(x.mark.by)}, ${esc(when(x.mark.at * 1000))}</span>` : ''}</span><span class="tdgo">${esc(x.go)}</span></a>${x.key ? `<span class="tdacts">${x.mark?.state === 'taken' ? `<button type="button" class="linkbtn" data-todo="${k}" data-st="">Put back</button>` : `<button type="button" class="linkbtn" data-todo="${k}" data-st="taken">Take it</button>`}<button type="button" class="linkbtn" data-todo="${k}" data-st="done">Done</button></span>` : ''}</li>`).join('')}</ul>${todo.length > 7 ? `<p class="small muted">${todo.length - 7} more on the <a href="#/robots">Robots</a> page.</p>` : ''}` : '<p class="result">Nothing to do. Every robot is at its normal, and every job is on time.</p>'}</div>
 <div class="hcell"><h2>Jobs</h2>${jobs.length ? `<ul class="jobmini">${jobs.map(j => `<li><a href="#/job/${encodeURIComponent(j.job.id)}"><span><b>${esc(j.job.name)}</b> <span class="muted small">${esc(j.job.customer || '')}</span></span><span class="jst ${j.p.status}">${esc(j.p.note)}</span></a>${progressBar(j.p)}<span class="small muted">${num(j.p.made)} of ${num(j.p.qty)}${j.p.eta ? `, done about ${esc(dayOf(j.p.eta))}` : ''}${j.p.due ? `, due ${esc(dayOf(j.p.due))}` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">No open jobs. Add a customer order and Halberd tracks it from the robot\'s own count.</p>'}
 <p><a class="btn secondary" href="#/jobs">${jobs.length ? 'All jobs' : 'Add a job'}</a></p></div>
 </div><div class="hside">
+<div class="hcell hrail" id="hrail">${outputRail()}</div>
 <div class="hcell"><h2>Wins this week</h2>${w.length ? `<ul class="wins">${w.map(x => `<li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><b>${esc(x.title)}</b><span class="small muted">${esc(x.detail)}</span></span></li>`).join('')}</ul>` : '<p class="small muted">Wins show here as the weeks build up: a best shift, more parts than last week, days without a safety stop.</p>'}</div>
 ${trial ? `<div class="hcell"><h2>Since Halberd started</h2><p class="small muted">Week ${trial.week}, from ${esc(dayOf(trial.start))}.</p><ul class="hlist">${trialLines(trial).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small"><a href="#/trial">Trial scorecard</a></p></div>` : ''}
-<div class="hcell"><h2>Last 7 days</h2><dl class="hkv"><dt>Parts made</dt><dd>${num(wk)}${wkLast ? ` <span class="delta ${wk >= wkLast ? 'up' : 'down'}">${wk >= wkLast ? '+' : '−'}${Math.abs(Math.round((wk / wkLast - 1) * 100))}%</span>` : ''}</dd>
-${ep ? `<dt>Output</dt><dd>${eur(wk * ep)}</dd>` : ''}<dt>Robots</dt><dd>${state.robots.length}</dd>${state.machines.length ? `<dt>Machines</dt><dd>${state.machines.length}</dd>` : ''}</dl><p class="small"><a href="#/weeks">See every week</a></p></div>
 <div class="hcell"><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
 <div class="hcell"><h2>What happened</h2>${happenedHtml(5)}<p class="small"><a href="#/timeline">See the timeline</a></p></div>
 <div class="hcell"><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>
 </div></div>`, 'home', 'wide');
   document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => busy(b, async () => { await markTodo(todo[+b.dataset.todo], b.dataset.st || null); homePage(); }));
+  bindRail();
   if ($('hideSetup')) $('hideSetup').onclick = () => { try { localStorage.setItem(setupKey(), '1'); } catch {} homePage(); say('Setup guide hidden. Settings still has every step.'); };
   renderShell();
+}
+// The output panel on Home: one period at a time (picked at its top), with the total against the period before, the
+// parts over time, the breakdown into good and scrap, the split by shift and the robots that ran longest.
+const homeView = { period: 'today' };
+const PERIODS = { today: 'Today', yesterday: 'Yesterday', 7: 'Last 7 days', 30: 'Last 30 days' };
+function periodSpan(p) {
+  const end = dataEnd(), ds = dayStartOf(end), D = 86400, tz = state.site.timezone;
+  const wd = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'long' });
+  if (p === 'today') return { from: ds, to: end, prev: [ds - 7 * D, end - 7 * D], vs: `last ${wd(ds - 7 * D + 43200)} at this time`, step: 'hour' };
+  if (p === 'yesterday') return { from: ds - D, to: ds, prev: [ds - 8 * D, ds - 7 * D], vs: `${wd(ds - 8 * D + 43200)} the week before`, step: 'hour' };
+  const n = +p, from = dayStartOf(ds - (n - 1) * D + 43200);
+  return { from, to: end, prev: [from - n * D, end - n * D], vs: `the ${n} days before`, step: 'day', days: n };
+}
+function railBars(bs, label) {
+  const W = 320, H = 132, L = 40, R = 4, T = 8, B = 20, max = Math.max(1, ...bs.map(b => b.parts || 0));
+  const nice = (() => { const e = 10 ** Math.floor(Math.log10(max)), m = max / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; })();
+  const bw = (W - L - R) / bs.length, gap = Math.min(2, bw * 0.2), y = v => T + (1 - v / nice) * (H - T - B);
+  const grid = [nice, nice / 2, 0].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"${v ? ' class="g"' : ''}/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`).join('');
+  const bars = bs.map((b, k) => `<g><title>${esc(b.tip)}</title>${b.parts ? `<rect class="hnow" x="${(L + k * bw + gap).toFixed(1)}" y="${y(b.parts).toFixed(1)}" width="${Math.max(1, bw - 2 * gap).toFixed(1)}" height="${(y(0) - y(b.parts)).toFixed(1)}"/>` : ''}<rect x="${(L + k * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" fill="transparent"/></g>`).join('');
+  const ticks = bs.map((b, k) => b.tick ? `<text x="${(L + k * bw + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle">${esc(b.tick)}</text>` : '').join('');
+  return `<svg class="hbars rbars" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}${bars}${ticks}</svg>`;
+}
+function outputRail() {
+  const p = homeView.period, sp = periodSpan(p), out = outputRobot(), ep = eurPart(), n = ppc(), site = state.site, tz = site.timezone;
+  const parts = partsBetween(out.hours, sp.from, sp.to, n), first = Math.min(...out.hours.map(h => Date.parse(h.periodFrom) / 1000));
+  const prev = first <= sp.prev[0] + 3600 ? partsBetween(out.hours, sp.prev[0], sp.prev[1], n) : null;
+  const delta = prev ? `<span class="delta ${parts >= prev ? 'up' : 'down'}">${parts >= prev ? '+' : '−'}${Math.abs(Math.round((parts / prev - 1) * 100))}%</span> against ${esc(sp.vs)} (${num(prev)} parts)` : `Nothing to set it against yet: no data for ${esc(sp.vs)}.`;
+  const hm = t => new Date(t * 1000).toLocaleTimeString('en-IE', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
+  const dd = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' });
+  const bs = sp.step === 'hour'
+    ? Array.from({ length: 24 }, (_, k) => { const a = sp.from + k * 3600, v = a < sp.to ? partsBetween(out.hours, a, Math.min(sp.to, a + 3600), n) : null;
+        return { parts: v, tip: `${hm(a)}, ${v == null ? 'still to come' : `${num(v)} parts`}`, tick: k % 6 === 0 ? hm(a) : '' }; })
+    : Array.from({ length: sp.days }, (_, k) => { const a = dayStartOf(sp.from + k * 86400 + 43200), b = Math.min(sp.to, dayStartOf(a + 86400 + 43200)), v = partsBetween(out.hours, a, b, n);
+        return { parts: v, tip: `${dd(a)}, ${num(v)} parts`, tick: k === 0 || k === sp.days - 1 || (sp.days > 7 && k === sp.days >> 1) ? new Date(a * 1000).toLocaleDateString('en-IE', { timeZone: tz, day: 'numeric', month: 'short' }) : '' }; });
+  const q = signedOff(state.data.settings.signoffs, sp.from, sp.to);
+  // Parts by shift, from each cycle's start hour; cycles outside every shift go under "Outside shifts".
+  const by = new Map();
+  if (site.shifts.length) for (const s of cycleStarts(out.hours, sp.from, sp.to)) { const at = shiftAt(Math.floor(s / 3600) * 3600, site), k = at ? site.shifts[at.shift].name : 'Outside shifts'; by.set(k, (by.get(k) || 0) + n); }
+  const shifts = [...by].sort((a, b) => b[1] - a[1]), hrs = (sp.to - sp.from) / 3600;
+  const run = state.robots.map(r => ({ r, h: r.hours.filter(h => { const a = Date.parse(h.periodFrom) / 1000; return a >= sp.from && a < sp.to; })
+    .reduce((t, h) => t + (h.summary?.productiveShare || 0) * (h.summary?.poweredMinutes || 0) / 60, 0) })).sort((a, b) => b.h - a.h).slice(0, 3);
+  return `<h2>Output</h2><div class="rhead"><label class="rpick">Period <select id="homePeriod">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}"${k === String(p) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label></div>
+<div class="rsec"><div class="rtot"><span class="hbig">${num(parts)}</span><span class="hunit">parts</span>${ep ? `<span class="rval">${eur(parts * ep)}</span>` : ''}</div>
+<p class="small">${delta}</p></div>
+<div class="rsec"><h3>Parts over time</h3>${bs.some(b => b.parts) ? railBars(bs, `Parts made each ${sp.step}, ${PERIODS[p].toLowerCase()}`) : '<p class="small muted">No parts counted in this period.</p>'}</div>
+<div class="rsec"><h3>Breakdown</h3><dl class="hkv"><dt>Counted by Halberd</dt><dd>${num(parts)}</dd>
+<dt>Scrap at sign-off</dt><dd>${q ? `−${num(q.scrap)}` : '<a href="#/shifts">None yet</a>'}</dd>
+<dt class="rtotal">Good parts</dt><dd class="rtotal">${num(parts - (q?.scrap || 0))}</dd></dl>
+<p class="small muted">${q ? `Scrap from ${q.shifts} shift sign-off${q.shifts === 1 ? '' : 's'} in this period.` : 'No shift signed off in this period, so no scrap is taken off.'}</p></div>
+<div class="rsec"><h3>By shift</h3>${!site.shifts.length ? '<p class="small muted"><a href="#/settings">Set your shifts</a> to split output by shift.</p>' : shifts.length ? `<ul class="rlist">${shifts.map(([k, v]) => `<li><span>${esc(k)}<span class="small muted">${Math.round(v / parts * 100)}% of the parts</span></span><b>${num(v)}</b></li>`).join('')}</ul>` : '<p class="small muted">No parts counted in this period.</p>'}</div>
+<div class="rsec"><h3>Longest running</h3><ul class="rlist">${run.map(x => `<li><span><a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a><span class="small muted">${Math.round(x.h / hrs * 100)}% of the period</span></span><b>${x.h.toFixed(1)} h</b></li>`).join('')}</ul></div>
+<p class="small muted">Counted at ${esc(nameOf(out))}, the last robot on the line${n > 1 ? `, ${n} parts a cycle` : ''}.${ep ? ` Valued at €${ep.toFixed(2)} a part from Settings.` : ' <a href="#/settings">Say what a part is worth</a> to see euro.'}</p>`;
+}
+function bindRail() {
+  const sel = $('homePeriod'); if (!sel) return;
+  sel.onchange = () => { homeView.period = sel.value; $('hrail').innerHTML = outputRail(); frameSections($('hrail')); bindRail(); $('homePeriod').focus(); };
 }
 // The setup guide: one task open at a time, the first one not done, each with what it gives and one button.
 const setupKey = () => `halberd-setup-hidden-${state.data?.id}`;
@@ -1826,10 +1873,17 @@ function scoreDelta(now, before, k) {
   return `<span class="delta ${good ? 'up' : 'down'}">${v > 0 ? '+' : '−'}${Math.abs(Math.round(v))}${c.points != null ? ' pts' : '%'}</span>`;
 }
 // The five tiles. link: each tile opens its part of the scorecard.
-function scoreTiles(days, { link = true } = {}) {
+function scoreTiles(days, { link = true, spark = false } = {}) {
   const now = scoreFor(state.robots, days, 0, { factory: true }), before = scoreFor(state.robots, days, 1, { factory: true });
+  // Spark: the same number for each of the last `days` days (24 hours each, oldest first).
+  const daily = spark ? Array.from({ length: days }, (_, k) => scoreFor(state.robots, 1, days - 1 - k, { factory: true })) : [];
+  const raw = (k, h) => !h ? null : k === 'output' ? h.output : k === 'downtimeCost' ? (h.downtimeCost ?? h.lostHours) : h[k];
+  const line = k => { const v = daily.map(h => raw(k, h)), ok = v.filter(x => x != null); if (ok.length < 2) return '';
+    const lo = Math.min(...ok), hi = Math.max(...ok), W = 96, H = 26, X = i => 1 + i / (v.length - 1) * (W - 4), Y = x => H - 3 - (hi > lo ? (x - lo) / (hi - lo) : 0.5) * (H - 6);
+    const pts = v.map((x, i) => x == null ? null : [X(i), Y(x)]).filter(Boolean);
+    return `<svg class="kspark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts.map(q => q.map(z => z.toFixed(1)).join(',')).join(' ')}"/><circle cx="${pts.at(-1)[0].toFixed(1)}" cy="${pts.at(-1)[1].toFixed(1)}" r="2.5"/></svg>`; };
   const sub = { output: 'parts made', uptime: 'of planned hours running, all robots', oee: now.oeeWithQuality ? 'availability, speed and quality' : 'without quality: no sign-offs yet', downtimeCost: now.downtimeCost != null ? 'of output not made in planned hours' : 'planned hours not running', utilisation: 'of all hours running' };
-  return `<div class="kpis">${Object.entries(HEADLINE).map(([k, m]) => `<${link ? `a href="#/scorecard/${k}"` : 'div'} class="kpi" title="${esc(m.how)}"><span class="kpil">${esc(m.label)}</span><span class="kpiv">${esc(scoreVal(k, now))}</span><span class="kpis2">${esc(sub[k])} ${scoreDelta(now, before, k)}</span></${link ? 'a' : 'div'}>`).join('')}</div>`;
+  return `<div class="kpis">${Object.entries(HEADLINE).map(([k, m]) => `<${link ? `a href="#/scorecard/${k}"` : 'div'} class="kpi" title="${esc(m.how)}"><span class="kpil">${esc(m.label)}</span><span class="kpitop"><span class="kpiv">${esc(scoreVal(k, now))}</span>${spark ? line(k) : ''}</span><span class="kpis2">${esc(sub[k])} ${scoreDelta(now, before, k)}</span></${link ? 'a' : 'div'}>`).join('')}</div>`;
 }
 function scorecardPage(focus) {
   if (!state.robots.length) return page('<h1>Scorecard</h1><p>The scorecard starts once a robot has sent its first hour.</p>', 'reports');
