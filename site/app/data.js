@@ -117,6 +117,18 @@ export async function loadSite(site, { days = 42 } = {}) {
     reports, alerts, activity, repairs: site.settings?.repairs || {}, machines: [] };
 }
 
+// What the Connect page shows while someone sets up: the latest setup check, when the monitor last started, and the first
+// hourly summary. Reads the status files the monitor and monitor/check.mjs upload.
+export async function setupStatus(siteId) {
+  const [status, first] = await Promise.all([
+    rest(`monitor_uploads?site_id=eq.${siteId}&kind=eq.status&select=name,body,received_at&order=id.desc&limit=20`),
+    rest(`monitor_uploads?site_id=eq.${siteId}&kind=eq.summary&select=body,received_at&order=id&limit=1`),
+  ]);
+  const check = status.find(r => r.body?.check), start = status.find(r => /-start\.json$/.test(r.name || ''));
+  return { check: check && { at: check.received_at, ...check.body.check }, started: start && { at: start.received_at, version: start.body?.agent?.version },
+    first: first[0] && { at: first[0].received_at, robot: first[0].body?.robot } };
+}
+
 export async function reportHtml(data, id) {
   const local = data.reports.find(r => r.id === id && r.html);       // demo reports and 'this week so far', made here
   if (local) return local.html();

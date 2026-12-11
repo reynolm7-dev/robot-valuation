@@ -192,3 +192,46 @@ export function jobsFromCsv(text, { now = Date.now() / 1000 } = {}) {
   });
   return { jobs, problems };
 }
+
+// The trial scorecard: what Halberd found and what moved since the first week, for the owner deciding whether to keep
+// it. robots: [{ name, hours, events }]; output: the hours that count parts (the last robot on the line); causes: the
+// site's stop causes by event id; reasonsGiven and lostHours as on Home. Findings are a robot's check that reached Watch
+// or Act now in at least 2 hourly summaries, so a one-hour blip doesn't count; Time producing is left out, as lost hours
+// cover it. The first and last weeks are compared only
+// once there are 14 days, so they don't overlap. Nothing here claims Halberd caused a change.
+export function trialScore({ robots = [], output = [], causes = {}, reasonsGiven = 0, lostHours = 0, now, partsPerCycle = 1, eurPerPart = null }) {
+  const all = robots.flatMap(r => r.hours);
+  if (!all.length) return null;
+  const start = Math.min(...all.map(t)), days = (now - start) / DAY;
+  const found = [];
+  for (const r of robots) {
+    const by = new Map();
+    for (const h of r.hours) for (const f of h.findings || []) {
+      if ((f.level !== 'act' && f.level !== 'watch') || f.check === 'Time producing') continue;   // lost time is counted as lost hours
+      const k = f.check, cur = by.get(k) || { robot: r.name, check: k, level: 'watch', first: t(h), hours: 0, detail: f.detail };
+      cur.hours++; if (f.level === 'act') cur.level = 'act';
+      by.set(k, cur);
+    }
+    found.push(...[...by.values()].filter(x => x.hours >= 2));
+  }
+  found.sort((a, b) => (a.level === b.level ? 0 : a.level === 'act' ? -1 : 1) || a.first - b.first);
+  const safetyStops = all.reduce((n, h) => n + (h.summary?.stops?.length || 0), 0);
+  const events = robots.flatMap(r => r.events || []);
+  const explained = events.filter(e => e.id != null && causes[e.id]).length;
+  const share = (from, to) => {
+    let on = 0, prod = 0;
+    for (const h of all) { const a = t(h), s = h.summary; if (a < from || a >= to || !s?.poweredMinutes) continue; on += s.poweredMinutes; prod += s.poweredMinutes * (s.productiveShare || 0); }
+    return on ? prod / on : null;
+  };
+  const comparable = days >= 14;
+  const firstTo = start + 7 * DAY, lastFrom = now - 7 * DAY;
+  const first = comparable ? partsBetween(output, start, firstTo, partsPerCycle) : null, last = comparable ? partsBetween(output, lastFrom, now, partsPerCycle) : null;
+  return {
+    start, days, week: Math.max(1, Math.ceil(days / 7)), found,
+    stops: { safety: safetyStops, recorded: events.length, explained },
+    reasons: { given: reasonsGiven, lost: lostHours },
+    parts: comparable ? { first, last, change: first ? last / first - 1 : null, eur: eurPerPart > 0 ? Math.round((last - first) * eurPerPart) : null } : null,
+    producing: comparable ? { first: share(start, firstTo), last: share(lastFrom, now) } : null,
+    comparable,
+  };
+}

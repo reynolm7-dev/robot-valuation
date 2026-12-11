@@ -128,7 +128,13 @@ Untested on Windows so far: check each step on the first site and note what diff
      "ingestUrl": "https://<project>.supabase.co", "anonKey": "<publishable key, sb_publishable_...>", "siteToken": "<token from step 2>" }
    ```
 
-3. Check it by hand first: `node C:\halberd\monitor\agent.mjs --config C:\halberd\agent.json`. It should say it's
+3. Run the setup check: `node C:\halberd\monitor\check.mjs --config C:\halberd\agent.json`. In about ten seconds it
+   checks Node.js, the config, the Dashboard Server (port 29999: model and serial), one second of RTDE data (port 30004)
+   and the upload to Halberd, prints `OK` or `FIX` with what to change for each, and exits 0 only when all pass. With
+   upload settings it sends the result as a `status-...-check.json` file, so the app's Connect page shows it within 15
+   seconds. `--host <ip>` checks a robot without a config file.
+
+   Then check the monitor by hand: `node C:\halberd\monitor\agent.mjs --config C:\halberd\agent.json`. It should say it's
    connected, and a `summary-` file should appear in `C:\halberd\data\sent` (or `outbox` offline) on the hour. Ctrl+C
    stops it and writes the part-hour.
 4. Start it with the PC (an administrator command prompt):
@@ -171,6 +177,7 @@ temperatures and modes), and the agent's version. No camera, no program, no file
 | `sha256.mjs` | SHA-256 without Node, for the service record's fingerprint in the browser |
 | `demo.mjs` | Simulator-only demo with faults introduced on purpose |
 | `probe.mjs` | Quick connection check |
+| `check.mjs` | Ten-second setup check for IT, with fixes, sent to the Connect page. Tests in `check.test.mjs` |
 | `agent.mjs` | All-day monitor: hourly summaries, stop windows, raw data with a cap, reconnects. Tests in `agent.test.mjs` |
 | `outbox.mjs` | Outbox folder and the upload to Supabase, with retries |
 | `pull.mjs` | Halberd's side: downloads a site's uploads, or copies in an offline outbox |

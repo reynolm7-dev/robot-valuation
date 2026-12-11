@@ -98,3 +98,28 @@ test('jobs from an ERP export: loose headers, two date styles, problems listed',
   assert.equal(problems.length, 2);
   assert.match(jobsFromCsv('a,b\n1,2').problems[0], /header row needs/);
 });
+
+import { trialScore } from './business.mjs';
+test('trial scorecard: findings that lasted, stops explained, first week against last', () => {
+  const S = Date.parse('2026-11-02T00:00:00Z') / 1000, now = S + 21 * 86400;
+  const hour = (at, { cycles = 0, prod = 0.9, finds = [], stops = 0 } = {}) => ({ periodFrom: new Date(at * 1000).toISOString(),
+    summary: { poweredMinutes: 60, productiveShare: prod, cycles: Array.from({ length: cycles }, (_, i) => [at + i * 60, 60]), stops: Array.from({ length: stops }, () => ({ at, kind: 'Protective stop' })) },
+    findings: finds });
+  const hours = [];
+  for (let d = 0; d < 21; d++) for (let h = 8; h < 16; h++) {
+    const at = S + d * 86400 + h * 3600;
+    hours.push(hour(at, { cycles: d < 7 ? 40 : 50, prod: d < 7 ? 0.8 : 0.9, stops: d === 3 && h === 9 ? 1 : 0,
+      finds: d === 1 ? [{ check: 'Time producing', level: 'act' }] : d === 2 && h < 10 ? [{ check: 'Grip time', level: h === 9 ? 'act' : 'watch', detail: 'slow' }] : d === 5 && h === 8 ? [{ check: 'Cycle time', level: 'watch' }] : [] }));
+  }
+  const s = trialScore({ robots: [{ name: 'Cell 3', hours, events: [{ id: 7 }, { id: 8 }] }], output: hours, causes: { 7: { text: 'guard opened' } },
+    reasonsGiven: 4, lostHours: 5, now, partsPerCycle: 2, eurPerPart: 1.5 });
+  assert.equal(s.week, 3); assert.equal(s.comparable, true);
+  assert.deepEqual(s.found.map(f => [f.check, f.level, f.hours]), [['Grip time', 'act', 2]]);   // the one-hour Cycle time blip is left out
+  assert.deepEqual(s.stops, { safety: 1, recorded: 2, explained: 1 });
+  assert.equal(s.parts.first, 7 * 8 * 40 * 2); assert.equal(s.parts.last, 7 * 8 * 50 * 2);
+  assert.equal(s.parts.eur, Math.round((s.parts.last - s.parts.first) * 1.5));
+  assert.ok(Math.abs(s.producing.first - 0.8) < 1e-9 && Math.abs(s.producing.last - 0.9) < 1e-9);
+  const early = trialScore({ robots: [{ name: 'Cell 3', hours: hours.slice(0, 40) }], output: hours, now: S + 5 * 86400 });
+  assert.equal(early.comparable, false); assert.equal(early.parts, null); assert.equal(early.week, 1);
+  assert.equal(trialScore({ robots: [], now }), null);
+});

@@ -762,3 +762,9 @@ body.tvmode .shell main { max-width: none; margin: 0; padding: clamp(12px, 2vw, 
 .exbars text { font: 500 11px var(--font-sans); fill: var(--ink-muted) }
 .activity { list-style: none; margin: 0; padding: 0 } .activity li { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--hairline) } .activity li:first-child { border-top: 0 }
 .jobshare { max-width: 640px; margin: 0 auto }
+
+/* Connect page: live setup check */
+.checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px }
+.checklist li { border-left: 4px solid var(--rule-strong); padding: 4px 12px }
+.checklist li.ok { border-left-color: var(--ok) } .checklist li.bad { border-left-color: var(--flag) } .checklist li.wait { color: var(--muted) }
+.hlist { margin: 0; padding-left: 18px } .hlist li { margin: 4px 0 }

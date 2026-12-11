@@ -64,6 +64,17 @@ exception when others then
 end $$;
 revoke all on function public.monitor_send_email(text, text, text) from public, anon, authenticated;
 
+-- Whether alert emails can reach customers: true once Halberd's own sending address (alert_from, on a domain verified
+-- in Resend) and the Resend key are in Vault. Without alert_from, Resend's test sender only delivers to Halberd itself.
+-- Says nothing about the secrets beyond that.
+create or replace function public.monitor_email_ready() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from vault.decrypted_secrets where name = 'alert_from' and coalesce(decrypted_secret, '') <> '')
+     and exists (select 1 from vault.decrypted_secrets where name = 'resend_api_key' and coalesce(decrypted_secret, '') <> '');
+$$;
+revoke all on function public.monitor_email_ready() from public, anon;
+grant execute on function public.monitor_email_ready() to authenticated;
+
 -- Chat and work orders (STA-93). A site's settings may hold hooks: { chat: url, workorder: url }, saved from the app's
 -- Settings page. Chat takes a Slack, Google Chat or Microsoft Teams (Workflows) incoming webhook, so alerts reach phones
 -- through apps the factory already has. Work order takes any https address that accepts JSON: a Zapier, Make or

@@ -22,7 +22,7 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 |---|---|
 | `schema.sql` | Profiles, the staff check and account deletion. Run first |
 | `monitor.sql` | The monitoring tables and the upload function. Run after `schema.sql` |
-| `alerts.sql` | Act now and quiet-site emails (STA-64). Run after `monitor.sql`. Setup and checks are at the top of the file |
+| `alerts.sql` | Act now and quiet-site emails (STA-64). Run after `monitor.sql`. Setup and checks are at the top of the file. `monitor_email_ready()` says whether alert emails can reach customers; see `docs/email-setup.md` |
 | `online.sql` | The online view and share links (F12, F16). Run after `alerts.sql` |
 | `sites.sql` | Self-serve sites (a signed-in user adds a site and gets its upload token once, up to 5 each) and site settings saved from the website. Run after `online.sql` |
 | `api.sql` | API keys and `halberd_api`. Run after `sites.sql` |

@@ -2,12 +2,13 @@
 //   #/home  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/plan  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, logActivity, shareJob, unshareJob, createSite, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
+import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, logActivity, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, shiftAt, localHour } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
 import { renderHandover } from './handover.js';
 import { renderMonthly } from './monthly.js';
+import { renderTrial, trialLines } from './trial.js';
 import { alertEmail } from './alert-preview.js';
 import { chart } from './engine/render.js';
 import { renderProduction } from './engine/shifts.js';
@@ -24,7 +25,7 @@ import { floorSvg, weekTimeline, machineOf } from './floor.js';
 import { downtime, oee, weekStats, weekOnWeek, goals, lostHours, REASONS, programLog, serviceDue, serviceIcs } from './engine/insights.js';
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
 import { byMachine, analyseMachine, machinePeriod } from './engine/machines.js';
-import { todayOutput, wins, jobProgress, partsBetween, signoffCheck, explore, MEASURES, jobsFromCsv } from './engine/business.js';
+import { todayOutput, wins, jobProgress, partsBetween, signoffCheck, trialScore, explore, MEASURES, jobsFromCsv } from './engine/business.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
 
 const $ = id => document.getElementById(id);
@@ -762,6 +763,24 @@ function monthData() {
     causes: [...byCause.values()].sort((a, b) => b.seconds - a.seconds), alarms, fixes, repairs,
     goals: { met: gl.filter(g => g.met).length, total: gl.length, list: gl } };
 }
+// The trial scorecard, for Home and the printable page.
+function trialData() {
+  const d = state.data, out = outputRobot();
+  const reasonsGiven = state.robots.reduce((n, r) => n + whyHours(r).filter(h => d.settings.reasons?.[r.serial]?.[h.from] != null).length, 0);
+  const lostHours = state.robots.reduce((n, r) => n + whyHours(r).length, 0);
+  return trialScore({ robots: state.robots.map(r => ({ name: nameOf(r), hours: r.hours, events: r.events })), output: out?.hours || [], causes: d.settings.causes || {},
+    reasonsGiven, lostHours, now: dataEnd(), partsPerCycle: ppc(), eurPerPart: eurPart() });
+}
+function trialPage() {
+  const score = trialData();
+  if (!score) return page('<p><a href="#/reports">Back to reports</a></p><h1>Trial scorecard</h1><p>No data yet. The scorecard starts with the first hourly summary.</p>', 'reports');
+  page(`<p><a href="#/reports">Back to reports</a></p><h1>Trial scorecard</h1>
+<p class="lead">What Halberd found since it started, what your team explained, and the last week against the first. Print it, or save it as a PDF for whoever decides on keeping Halberd.</p>
+<div class="row inputs"><button id="printTrial">Print or save as PDF</button></div>
+<iframe id="trialFrame" class="report" title="Trial scorecard" sandbox="allow-same-origin allow-modals"></iframe>`, 'reports');
+  $('trialFrame').srcdoc = renderTrial({ site: state.data.name, timezone: state.site.timezone, demo: !!state.data.demo, eurPerPart: eurPart(), score });
+  $('printTrial').onclick = () => $('trialFrame').contentWindow.print();
+}
 function monthPage() {
   page(`<p><a href="#/reports">Back to reports</a></p><h1>Monthly summary</h1>
 <p class="lead">One page for the owner: four weeks of output, how each robot used its time, what the lost time cost, what went wrong and what was put right. Print it, or save it as a PDF to send.</p>
@@ -1038,6 +1057,7 @@ function reportsPage() {
   page(`<h1>Reports</h1>
 <p class="lead">One report a robot a week: findings against its normal, production by shift, wear, energy and stops. ${state.data.demo ? 'In the demo they are made in your browser from the simulated data.' : 'Share one with your integrator through a private link that expires.'}</p>
 <div class="printset"><a class="printcard" href="#/handover"><b>Shift handover sheet</b><span>One page for the next shift: what needs looking at and the stops.</span></a>
+<a class="printcard" href="#/trial"><b>Trial scorecard</b><span>What Halberd found since it started, and the last week against the first.</span></a>
 <a class="printcard" href="#/month"><b>Monthly summary</b><span>One page for the owner: four weeks of output and what the lost time cost.</span></a>
 <a class="printcard" href="#" id="svcAll"><b>Service dates</b><span>A calendar file with when each robot's next service falls due, by hours switched on.</span></a>
 <a class="printcard" href="#/shifts"><b>Shift sign-offs</b><span>The team's count of good parts and scrap for each shift, against the robot's count, as CSV.</span></a>
@@ -1162,6 +1182,7 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 <td data-label="Price, €"><input name="pe${k}" type="number" min="0" value="${x.priceEur ?? ''}" aria-label="Spare ${k + 1} price"></td></tr>`).join('')}</table></div>
 <h2 id="setAlert">Alert email</h2>
 <p class="muted">When joint current, joint temperature or safety stops reach Act now in an hour's readings, Halberd emails the address the site was set up with and keeps a copy. At most one email a day for each check on each robot. This is the latest one each robot would have sent.</p>
+<p id="emailReady" class="small" hidden></p>
 <label>Robot <select id="alertRobot">${state.robots.map(r => `<option value="${esc(r.serial)}">${esc(nameOf(r))}</option>`).join('')}</select></label>
 <div id="alertOut"></div>
 <h2 id="setHooks">Alerts to chat and work orders</h2>
@@ -1189,6 +1210,9 @@ ${state.data.demo ? '<p class="muted">In the demo, keys can\'t be made. Sign in 
 <p class="muted small">From the readings for the hour starting ${esc(when(Date.parse(hour.periodFrom)))}.${state.data.demo ? ' In the demo, nothing is sent.' : ''}</p>`
       : `<p class="muted">None of ${esc(nameOf(r))}'s hourly readings would have sent an alert yet.${lvlOf(analysis(r)) === 'act' ? ` Its Act now this week comes from the weekly check of repeated stops, which doesn't send an email: alerts go out on one hour's readings.` : ''}</p>`; };
   if ($('alertRobot')) { $('alertRobot').onchange = alertShow; alertShow(); }
+  // Until Halberd's own sending domain is verified in Resend, alert emails can't reach customer addresses. Say so.
+  if (!state.data.demo && $('emailReady')) rpc('monitor_email_ready').then(ok => { const el = $('emailReady'); if (!el || ok) return;
+    el.textContent = 'Alert emails are not on yet: Halberd is still setting up the address they come from. Until then the same alerts show on Home and in To do, and chat alerts, below, reach you directly.'; el.hidden = false; }, () => {});
   const hooksOf = f => { const chat = String(f.get('hookChat') || '').trim(), workorder = String(f.get('hookWo') || '').trim();
     if (chat && !chatKind(chat)) throw new Error(hookHost(chat) ? 'The chat webhook must be a Teams, Slack or Google Chat address.' : 'The chat webhook must start with https:// and name a host on the internet.');
     if (workorder && !hookHost(workorder)) throw new Error('The work order webhook must start with https:// and name a host on the internet.');
@@ -1254,10 +1278,15 @@ ${signedIn ? `<h2>1. Add your site</h2>
 <h2>2. On the factory PC</h2>
 <ol class="steps"><li>Install Node.js LTS from nodejs.org.</li><li>Copy the <code>monitor</code> folder from Halberd to <code>C:\\halberd\\monitor</code>.</li>
 <li>Save the settings file from step 1 as <code>C:\\halberd\\agent.json</code>, with the robot's IP address in <code>host</code>.</li>
-<li>Run <code>node C:\\halberd\\monitor\\agent.mjs --config C:\\halberd\\agent.json</code>. It says when it has connected.</li>
+<li>Run the setup check: <code>node C:\\halberd\\monitor\\check.mjs --config C:\\halberd\\agent.json</code>. In about ten seconds it tests the robot's two ports, reads one second of live data and sends the result here. Each line that fails says what to change.</li>
+<li>Start the monitor: <code>node C:\\halberd\\monitor\\agent.mjs --config C:\\halberd\\agent.json</code>. It says when it has connected.</li>
 <li>Within the hour, the robot appears on the Robots tab. Findings start after 3 days, once it has learned the robot's normal.</li></ol>
+${signedIn ? `<h2>3. Check it's working</h2>
+<p class="muted">This updates by itself while the page is open.</p>
+<div id="liveCheck" class="panel"><p class="muted">Pick or add a site to see what Halberd has received from it.</p></div>` : ''}
 <p class="muted">Halberd sets this up with you on the first visit. Email the founder if anything doesn't connect.</p>`, 'settings');
   if (!signedIn) return;
+  watchSetup();
   $('newSite').onsubmit = e => { e.preventDefault(); const name = new FormData(e.target).get('name');
     busy(e.submitter, async () => {
       const r = await createSite(name);
@@ -1266,7 +1295,32 @@ ${signedIn ? `<h2>1. Add your site</h2>
 <pre class="code" id="cfg">${esc(cfg)}</pre><p class="row"><button id="copyCfg" class="secondary">Copy</button><a class="btn secondary" href="${URL.createObjectURL(new Blob([cfg], { type: 'application/json' }))}" download="agent.json">Download agent.json</a></p>`;
       $('copyCfg').onclick = () => navigator.clipboard.writeText(cfg).then(() => say('Copied.'), () => say('Select the text and copy it.', true));
       state.sites = await listSites(); fillPicker(r.id);
+      setupSite = r.id; watchSetup();
     }); };
+}
+
+// The live panel on the Connect page: polls every 15 s while that page is showing.
+let setupSite = null, setupTimer = null;
+function setupLines(st) {
+  const ago = iso => when(Date.parse(iso));
+  const line = (ok, title, text) => `<li class="${ok ? 'ok' : 'wait'}"><b>${ok ? 'Done' : 'Waiting'}: ${esc(title)}</b>${text ? `<br><span class="muted">${text}</span>` : ''}</li>`;
+  const c = st.check;
+  const checkLine = !c ? line(false, 'setup check', 'Run check.mjs on the factory PC. Its result appears here a few seconds later.')
+    : c.ok ? line(true, 'setup check passed', `${esc(ago(c.at))}${c.robot?.model ? `. ${esc(c.robot.model)}${c.robot.serial ? `, serial ${esc(c.robot.serial)}` : ''}` : ''}`)
+    : `<li class="bad"><b>Setup check found a problem</b><br><span class="muted">${esc(ago(c.at))}. ${(c.steps || []).filter(s => !s.ok).map(s => esc(s.text)).join('; ')}. The check prints what to change on the factory PC.</span></li>`;
+  return `<ul class="checklist">${checkLine}
+${line(!!st.started, 'monitor started', st.started ? `${esc(ago(st.started.at))}, version ${esc(st.started.version || '')}` : 'Start agent.mjs on the factory PC.')}
+${line(!!st.first, 'first hourly summary', st.first ? `${esc(ago(st.first.at))}. <a href="#/home">Open your site</a>` : 'Arrives within the hour after the monitor starts.')}</ul>`;
+}
+function watchSetup() {
+  clearTimeout(setupTimer);
+  const box = $('liveCheck'); if (!box) return;
+  const id = setupSite || (state.data && !state.data.demo ? state.data.id : null);
+  if (!id) return;
+  const name = state.sites?.find(s => s.id === id)?.name;
+  setupStatus(id).then(st => { if ($('liveCheck') === box) box.innerHTML = `${name ? `<p><b>${esc(name)}</b></p>` : ''}${setupLines(st)}`; },
+    () => { if ($('liveCheck') === box) box.innerHTML = '<p class="muted">Cannot reach Halberd just now. Trying again in 15 seconds.</p>'; })
+    .finally(() => { if ($('liveCheck') === box) setupTimer = setTimeout(watchSetup, 15000); });
 }
 
 // ---- Account -------------------------------------------------------------------------------------------------------
@@ -1428,6 +1482,7 @@ ${setupHtml()}`, 'home'); }
   const reasonsGiven = state.robots.reduce((n, r) => n + whyHours(r).filter(h => d.settings.reasons?.[r.serial]?.[h.from] != null).length, 0);
   const lost = state.robots.reduce((n, r) => n + whyHours(r).length, 0);
   const w = wins({ output: out.hours, robots: state.robots.map(r => ({ name: nameOf(r), hours: r.hours })), cfg: state.site, now: end, partsPerCycle: ppc(), eurPerPart: ep, reasonsGiven, lostHours: lost });
+  const trial = trialData();
   const todo = todoItems(), jobs = jobRows().filter(j => j.p.status !== 'done').slice(0, 3);
   const next = state.robots.map(r => ({ r, s: serviceOf(r) })).filter(x => x.s?.dueAt).sort((a, b) => a.s.dueAt - b.s.dueAt)[0];
   const hr = +new Date(end * 1000).toLocaleString('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' });
@@ -1446,6 +1501,7 @@ ${left ? `<div class="hcell">${setupHtml(setup)}</div>` : ''}
 <p><a class="btn secondary" href="#/jobs">${jobs.length ? 'All jobs' : 'Add a job'}</a></p></div>
 </div><div class="hside">
 <div class="hcell"><h2>Wins this week</h2>${w.length ? `<ul class="wins">${w.map(x => `<li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><b>${esc(x.title)}</b><span class="small muted">${esc(x.detail)}</span></span></li>`).join('')}</ul>` : '<p class="small muted">Wins show here as the weeks build up: a best shift, more parts than last week, days without a safety stop.</p>'}</div>
+${trial ? `<div class="hcell"><h2>Since Halberd started</h2><p class="small muted">Week ${trial.week}, from ${esc(dayOf(trial.start))}.</p><ul class="hlist">${trialLines(trial).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small"><a href="#/trial">Trial scorecard</a></p></div>` : ''}
 <div class="hcell"><h2>Last 7 days</h2><dl class="hkv"><dt>Parts made</dt><dd>${num(wk)}${wkLast ? ` <span class="delta ${wk >= wkLast ? 'up' : 'down'}">${wk >= wkLast ? '+' : '−'}${Math.abs(Math.round((wk / wkLast - 1) * 100))}%</span>` : ''}</dd>
 ${ep ? `<dt>Output</dt><dd>${eur(wk * ep)}</dd>` : ''}<dt>Robots</dt><dd>${state.robots.length}</dd>${state.machines.length ? `<dt>Machines</dt><dd>${state.machines.length}</dd>` : ''}</dl><p class="small"><a href="#/weeks">See every week</a></p></div>
 <div class="hcell"><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
@@ -1662,7 +1718,7 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).slice(0
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Apps and connections', '#/apps'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Plan: what if and a new cell', '#/plan'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Weeks and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Compare robots', '#/compare'], ['Monthly summary', '#/month']];
+  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Apps and connections', '#/apps'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Plan: what if and a new cell', '#/plan'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Weeks and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Compare robots', '#/compare'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
@@ -1698,7 +1754,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: comparePage, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: (a, b) => linePage(a, b, 'plan'), weeks: historyPage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: historyPage, history: historyPage, month: monthPage, machine: machineRoute };
+const ROUTES = { explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: comparePage, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: (a, b) => linePage(a, b, 'plan'), weeks: historyPage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: historyPage, history: historyPage, month: monthPage, trial: trialPage, machine: machineRoute };
 async function route() {
   say('');
   const [, name = 'home', arg, sub] = location.hash.split('/');
