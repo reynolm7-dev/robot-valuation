@@ -64,12 +64,80 @@ exception when others then
 end $$;
 revoke all on function public.monitor_send_email(text, text, text) from public, anon, authenticated;
 
+-- Chat and work orders (STA-93). A site's settings may hold hooks: { chat: url, workorder: url }, saved from the app's
+-- Settings page. Chat takes a Slack, Google Chat or Microsoft Teams (Workflows) incoming webhook, so alerts reach phones
+-- through apps the factory already has. Work order takes any https address that accepts JSON: a Zapier, Make or
+-- Pipedream hook that creates a MaintainX, UpKeep, Fiix or Limble work order, or the factory's own system.
+-- The host of the chat address must be one of the three apps'; neither address may be an IP address or localhost.
+create or replace function public.monitor_hook_host(p_url text) returns text
+language sql immutable set search_path = '' as $$
+  select case when p_url ~ '^https://[A-Za-z0-9.-]+(:[0-9]+)?(/|$)' and char_length(p_url) <= 500
+    and lower(substring(p_url from '^https://([^/:?#]+)')) !~ '^(localhost|[0-9.]+|.*\.local|.*\.internal)$'
+    then lower(substring(p_url from '^https://([^/:?#]+)')) end
+$$;
+create or replace function public.monitor_chat_kind(p_url text) returns text
+language sql immutable set search_path = '' as $$
+  select case
+    when public.monitor_hook_host(p_url) = 'hooks.slack.com' then 'slack'
+    when public.monitor_hook_host(p_url) = 'chat.googleapis.com' then 'gchat'
+    when public.monitor_hook_host(p_url) ~ '(\.webhook\.office\.com|\.logic\.azure\.com|\.powerplatform\.com)$' then 'teams'
+  end
+$$;
+
+-- Posts one alert to the site's chat and work order hooks. Returns how many it posted. Never raises.
+create or replace function public.monitor_send_hooks(p_site uuid, p_subject text, p_text text, p_detail jsonb) returns int
+language plpgsql security definer set search_path = '' as $$
+declare v_hooks jsonb; v_chat text; v_wo text; v_kind text; v_msg text; v_n int := 0;
+begin
+  select settings -> 'hooks' into v_hooks from public.monitor_sites where id = p_site;
+  v_chat := v_hooks ->> 'chat'; v_wo := v_hooks ->> 'workorder';
+  v_kind := public.monitor_chat_kind(v_chat);
+  v_msg := left(p_subject, 150) || E'\n' || left(p_text, 2500);
+  if v_kind is not null then
+    perform net.http_post(url := v_chat, headers := jsonb_build_object('Content-Type', 'application/json'),
+      body := case v_kind
+        when 'teams' then jsonb_build_object('type', 'message', 'attachments', jsonb_build_array(jsonb_build_object(
+          'contentType', 'application/vnd.microsoft.card.adaptive', 'content', jsonb_build_object(
+            '$schema', 'http://adaptivecards.io/schemas/adaptive-card.json', 'type', 'AdaptiveCard', 'version', '1.4',
+            'body', jsonb_build_array(
+              jsonb_build_object('type', 'TextBlock', 'text', left(p_subject, 150), 'weight', 'Bolder', 'wrap', true),
+              jsonb_build_object('type', 'TextBlock', 'text', left(p_text, 2500), 'wrap', true))))))
+        else jsonb_build_object('text', v_msg) end);
+    v_n := v_n + 1;
+  end if;
+  if public.monitor_hook_host(v_wo) is not null then
+    perform net.http_post(url := v_wo, headers := jsonb_build_object('Content-Type', 'application/json'),
+      body := jsonb_build_object('source', 'Halberd', 'event', 'act_now', 'title', left(p_subject, 150),
+        'description', left(p_text, 4000), 'priority', 'high') || coalesce(p_detail, '{}'::jsonb));
+    v_n := v_n + 1;
+  end if;
+  return v_n;
+exception when others then
+  return v_n;
+end $$;
+revoke all on function public.monitor_send_hooks(uuid, text, text, jsonb) from public, anon, authenticated;
+
+-- For a site member, from the Settings page: posts a test to the hooks saved for the site. Returns how many it posted.
+create or replace function public.monitor_test_hooks(p_site uuid) returns int
+language plpgsql security definer set search_path = '' as $$
+declare v_name text;
+begin
+  if auth.uid() is null then raise exception 'not signed in' using errcode = '28000'; end if;
+  if not public.is_site_member(p_site) then raise exception 'no such site' using errcode = '42501'; end if;
+  select name into v_name from public.monitor_sites where id = p_site;
+  return public.monitor_send_hooks(p_site, format('Halberd test: %s', v_name),
+    'A test from the Settings page. Act now alerts for this site will arrive here. Halberd only reads the robots'' data.',
+    jsonb_build_object('event', 'test', 'site', v_name));
+end $$;
+revoke all on function public.monitor_test_hooks(uuid) from public, anon;
+grant execute on function public.monitor_test_hooks(uuid) to authenticated;
+
 -- Runs on every new upload. Only summaries with Act now findings on the three checks above send anything.
 create or replace function public.monitor_alert_on_upload() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   v_site record; f jsonb; v_check text; v_robot text; v_subject text; v_id bigint;
-  v_ids bigint[] := '{}'; v_checks text[] := '{}'; v_lines text[] := '{}';
+  v_ids bigint[] := '{}'; v_checks text[] := '{}'; v_lines text[] := '{}'; v_hooked int := 0;
   v_day date := (now() at time zone 'Europe/Dublin')::date;
 begin
   if new.kind <> 'summary' or jsonb_typeof(new.body -> 'findings') is distinct from 'array' then return new; end if;
@@ -93,6 +161,8 @@ begin
     case cardinality(v_checks) when 1 then '' when 2 then ' and 1 more' else format(' and %s more', cardinality(v_checks) - 1) end,
     v_robot, v_site.name);
   update public.monitor_alerts set subject = v_subject where id = any(v_ids);
+  v_hooked := public.monitor_send_hooks(new.site_id, v_subject, concat_ws(E'\n', format('%s at %s:', v_robot, v_site.name), array_to_string(v_lines, E'\n')),
+    jsonb_build_object('site', v_site.name, 'robot', v_robot, 'checks', to_jsonb(v_checks), 'hour_from', new.body ->> 'periodFrom'));
   if not public.monitor_send_email(v_site.contact_email, v_subject, concat_ws(E'\n',
     format('%s at %s needs action. In the hour starting %s (UTC):', v_robot, v_site.name,
       left(replace(new.body ->> 'periodFrom', 'T', ' '), 16)),
@@ -103,7 +173,7 @@ begin
     'to this email and we''ll take it into account. You''ll get at most one email a day for each check on this robot.',
     '',
     'Halberd only reads the robot''s data. It never sends the robot a command.'))
-  then delete from public.monitor_alerts where id = any(v_ids); end if;   -- not sent: don't count it
+  and v_hooked = 0 then delete from public.monitor_alerts where id = any(v_ids); end if;   -- not sent anywhere: don't count it
   return new;
 exception when others then
   return new;   -- never lose an upload because an alert failed

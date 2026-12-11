@@ -69,6 +69,23 @@ Switch it on:
    to your own address. Set each site's contact:
    `update public.monitor_sites set contact_email = 'maintenance@factory.ie' where name = 'cell-3';`
 
+### Chat and work orders
+
+The same Act now alerts can also post to a chat channel and a work order system. A site member pastes the addresses
+under Settings, "Alerts to chat and work orders", and they are saved in the site's settings as `hooks: { chat, workorder }`.
+
+- **Chat:** a Slack incoming webhook (`hooks.slack.com`), a Google Chat space webhook (`chat.googleapis.com`) or a
+  Microsoft Teams Workflows webhook (`*.webhook.office.com`, `*.logic.azure.com`, `*.powerplatform.com`). Teams gets an
+  adaptive card; the others get `{ "text": … }`. People see the alert on their phones through the app they already use.
+- **Work order:** any https address that takes JSON: `{ source, event: "act_now", title, description, priority: "high",
+  site, robot, checks, hour_from }`. A Zapier, Make or Pipedream hook can turn it into a MaintainX, UpKeep, Fiix or
+  Limble work order.
+- Plain http, IP addresses, `localhost`, `.local` and `.internal` hosts are refused, both in the app and in the database.
+- "Send a test" calls `monitor_test_hooks(site)`, for site members only. `monitor_send_hooks` can't be called by users.
+- An alert counts as sent if the email or any hook went out, so the one-a-day limit still holds.
+- Browser push notifications are not built: they need a signing key and a sender on a server. Chat apps cover phones
+  for now.
+
 ## Online view (`online.sql`)
 
 Factory users sign up at `app/` on the website, confirm their email, and then you link them to their site:

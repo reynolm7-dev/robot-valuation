@@ -650,3 +650,4 @@ details.why:not([open]) { padding-bottom: 10px }
 .whybtns button { min-height: 44px; padding: 6px 12px; font-size: 14px }
 .whybtns button[aria-pressed="true"] { background: var(--brass); color: #000; border-color: var(--brass) }
 tr.reason .pbar { background: color-mix(in srgb, var(--brass) 55%, var(--steel)) }
+#hookOut pre { max-height: 300px; overflow: auto }

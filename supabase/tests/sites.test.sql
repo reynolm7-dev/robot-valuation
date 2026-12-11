@@ -46,4 +46,49 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+-- Alerts to chat and work orders: hooks saved in settings get Act now posts; bad hosts are refused.
+do $$ begin
+  assert public.monitor_chat_kind('https://hooks.slack.com/services/T0/B0/x') = 'slack', 'slack kind';
+  assert public.monitor_chat_kind('https://acme.webhook.office.com/webhookb2/x') = 'teams', 'teams kind';
+  assert public.monitor_chat_kind('https://chat.googleapis.com/v1/spaces/x/messages?key=k') = 'gchat', 'gchat kind';
+  assert public.monitor_hook_host('http://hooks.slack.com/x') is null, 'plain http accepted';
+  assert public.monitor_hook_host('https://10.0.0.5/hook') is null, 'IP address accepted';
+  assert public.monitor_hook_host('https://localhost/hook') is null, 'localhost accepted';
+  assert public.monitor_hook_host('https://cmms.internal/hook') is null, '.internal accepted';
+  assert public.monitor_hook_host('https://api.example.com/wo') = 'api.example.com', 'good host refused';
+end $$;
+truncate net.calls;
+update public.monitor_sites set settings = jsonb_build_object('hooks', jsonb_build_object(
+  'chat', 'https://hooks.slack.com/services/T0/B0/x', 'workorder', 'https://cmms.example.com/api/wo'))
+  where id = (select (r->>'id')::uuid from t_site);
+insert into public.monitor_uploads (site_id, kind, name, body, bytes)
+select (r->>'id')::uuid, 'summary', 'summary-hook.json', jsonb_build_object('robot', jsonb_build_object('model', 'UR10e', 'serial', '20245500999'),
+  'periodFrom', '2027-02-01T09:00:00.000Z', 'findings', '[{"check":"Joint temperature","level":"act","detail":"71 C"}]'::jsonb), 1 from t_site;
+do $$ declare s jsonb; w jsonb; begin
+  select body into s from net.calls where url like 'https://hooks.slack.com/%';
+  select body into w from net.calls where url = 'https://cmms.example.com/api/wo';
+  assert s ->> 'text' like 'Act now: Joint temperature%', 'slack post: ' || coalesce(s::text, 'none');
+  assert w ->> 'event' = 'act_now' and w ->> 'priority' = 'high' and w ->> 'robot' = 'UR10e 20245500999', 'work order post: ' || coalesce(w::text, 'none');
+  assert w -> 'checks' = '["Joint temperature"]', 'work order checks: ' || w::text;
+end $$;
+truncate net.calls;
+update public.monitor_sites set settings = '{"hooks":{"chat":"https://acme.webhook.office.com/webhookb2/x","workorder":"https://192.168.1.4/wo"}}'
+  where id = (select (r->>'id')::uuid from t_site);
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+do $$ begin
+  begin perform public.monitor_test_hooks((select (r->>'id')::uuid from t_site)); raise exception 'non-member sent a test';
+  exception when sqlstate '42501' then null; end;
+end $$;
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+do $$ begin
+  assert public.monitor_test_hooks((select (r->>'id')::uuid from t_site)) = 1, 'test should post to Teams only';
+  begin perform public.monitor_send_hooks((select (r->>'id')::uuid from t_site), 'x', 'y', '{}'); raise exception 'member called send_hooks directly';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from net.calls) = 1, 'IP work order hook was posted';
+  assert (select body #>> '{attachments,0,contentType}' from net.calls) = 'application/vnd.microsoft.card.adaptive', 'teams card';
+end $$;
 select 'sites.sql: all tests passed' as result;

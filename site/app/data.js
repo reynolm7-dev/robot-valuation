@@ -108,4 +108,30 @@ export async function saveCause(data, id, text) {
   await saveSettings(data, raw);
 }
 
+// Alerts to chat and work orders. Mirrors monitor_hook_host and monitor_chat_kind in supabase/alerts.sql.
+export function hookHost(url) {
+  const u = String(url || '').trim(), m = /^https:\/\/([A-Za-z0-9.-]+)(:[0-9]+)?(\/|$)/.exec(u);
+  if (!m || u.length > 500) return null;
+  const h = m[1].toLowerCase();
+  return /^(localhost|[0-9.]+|.*\.local|.*\.internal)$/.test(h) ? null : h;
+}
+export function chatKind(url) {
+  const h = hookHost(url);
+  if (!h) return null;
+  if (h === 'hooks.slack.com') return 'slack';
+  if (h === 'chat.googleapis.com') return 'gchat';
+  if (/(\.webhook\.office\.com|\.logic\.azure\.com|\.powerplatform\.com)$/.test(h)) return 'teams';
+  return null;
+}
+// What Halberd posts: the chat message and the work order body, the same as the database sends.
+export function hookPayloads(chat, subject, text, detail = {}) {
+  const kind = chatKind(chat), msg = `${subject.slice(0, 150)}\n${text.slice(0, 2500)}`;
+  const chatBody = kind === 'teams' ? { type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', content: {
+    $schema: 'http://adaptivecards.io/schemas/adaptive-card.json', type: 'AdaptiveCard', version: '1.4', body: [
+      { type: 'TextBlock', text: subject.slice(0, 150), weight: 'Bolder', wrap: true }, { type: 'TextBlock', text: text.slice(0, 2500), wrap: true }] } }] }
+    : kind ? { text: msg } : null;
+  return { kind, chatBody, workOrder: { source: 'Halberd', event: 'act_now', title: subject.slice(0, 150), description: text.slice(0, 4000), priority: 'high', ...detail } };
+}
+export const testHooks = data => rpc('monitor_test_hooks', { p_site: data.id });
+
 export const createSite = name => rpc('monitor_create_my_site', { p_name: name });

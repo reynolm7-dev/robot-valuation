@@ -2,7 +2,7 @@
 //   #/robots  #/robot/<serial>  #/line  #/plan  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, createSite } from './data.js';
+import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, createSite, hookHost, chatKind, hookPayloads, testHooks } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, shiftAt, localHour } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
@@ -982,7 +982,7 @@ function settingsPage() {
   const order = state.robots.map(r => r.serial);
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
-<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/connect">Connect a robot</a></nav>
+<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/connect">Connect a robot</a></nav>
 <form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>
 <p class="muted">Times on the hour, in the factory's time. A shift can run past midnight. Leave a row's name empty to drop it.</p>
@@ -1013,6 +1013,16 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 <p class="muted">When joint current, joint temperature or safety stops reach Act now in an hour's readings, Halberd emails the address the site was set up with and keeps a copy. At most one email a day for each check on each robot. This is the latest one each robot would have sent.</p>
 <label>Robot <select id="alertRobot">${state.robots.map(r => `<option value="${esc(r.serial)}">${esc(nameOf(r))}</option>`).join('')}</select></label>
 <div id="alertOut"></div>
+<h2 id="setHooks">Alerts to chat and work orders</h2>
+<p class="muted">The same Act now alerts can post to a Teams, Slack or Google Chat channel, and open a work order in your maintenance system. Your phone then shows them like any other message. Paste the incoming webhook address from the channel's settings. Only https addresses on the internet work.</p>
+<div class="formgrid hookgrid">
+<label>Chat webhook <input name="hookChat" type="url" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(s.hooks?.chat || '')}" placeholder="https://hooks.slack.com/services/…" aria-describedby="hookChatNote"></label>
+<label>Work order webhook <input name="hookWo" type="url" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(s.hooks?.workorder || '')}" placeholder="https://your-cmms.example.com/api/requests" aria-describedby="hookWoNote"></label>
+</div>
+<p id="hookChatNote" class="small muted">Teams: a Workflows "post to a channel when a webhook request is received" address. Slack: an incoming webhook. Google Chat: a space webhook.</p>
+<p id="hookWoNote" class="small muted">Halberd posts JSON with a title, a description, priority "high", the robot and the checks. Most maintenance systems, or Zapier and Make, can turn that into a work order.</p>
+<p class="row"><button type="button" id="hookTest" class="secondary">Send a test</button></p>
+<div id="hookOut" aria-live="polite"></div>
 <p class="row savebar"><button>Save settings</button></p>
 </form></div>`, 'settings');
   const alertShow = () => { const r = state.robots.find(x => x.serial === $('alertRobot').value); if (!r) return;
@@ -1022,6 +1032,21 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 <p class="muted small">From the readings for the hour starting ${esc(when(Date.parse(hour.periodFrom)))}.${state.data.demo ? ' In the demo, nothing is sent.' : ''}</p>`
       : `<p class="muted">None of ${esc(nameOf(r))}'s hourly readings would have sent an alert yet.${lvlOf(analysis(r)) === 'act' ? ` Its Act now this week comes from the weekly check of repeated stops, which doesn't send an email: alerts go out on one hour's readings.` : ''}</p>`; };
   if ($('alertRobot')) { $('alertRobot').onchange = alertShow; alertShow(); }
+  const hooksOf = f => { const chat = String(f.get('hookChat') || '').trim(), workorder = String(f.get('hookWo') || '').trim();
+    if (chat && !chatKind(chat)) throw new Error(hookHost(chat) ? 'The chat webhook must be a Teams, Slack or Google Chat address.' : 'The chat webhook must start with https:// and name a host on the internet.');
+    if (workorder && !hookHost(workorder)) throw new Error('The work order webhook must start with https:// and name a host on the internet.');
+    return chat || workorder ? { ...(chat && { chat }), ...(workorder && { workorder }) } : undefined; };
+  $('hookTest').onclick = e => { let hooks;
+    try { hooks = hooksOf(new FormData($('settingsForm'))); } catch (err) { say(err.message, true); return; }
+    if (!hooks) { say('Paste a chat or work order webhook first.', true); return; }
+    const subject = `Halberd test: ${state.data.name}`, text = "A test from the Settings page. Act now alerts for this site will arrive here. Halberd only reads the robots' data.";
+    const p = hookPayloads(hooks.chat, subject, text, { event: 'test', site: state.data.name });
+    if (state.data.demo) { $('hookOut').innerHTML = `<p class="muted small">In the demo, nothing is sent. This is what Halberd would post.</p>
+${p.chatBody ? `<div class="mailprev"><p class="small muted">To the ${({ slack: 'Slack', teams: 'Teams', gchat: 'Google Chat' })[p.kind]} channel</p><pre>${esc(JSON.stringify(p.chatBody, null, 2))}</pre></div>` : ''}
+${hooks.workorder ? `<div class="mailprev"><p class="small muted">To the work order webhook</p><pre>${esc(JSON.stringify(p.workOrder, null, 2))}</pre></div>` : ''}`; return; }
+    busy(e.currentTarget, async () => { const raw = { ...state.data.settings, hooks }; await saveSettings(state.data, raw);
+      const n = await testHooks(state.data); say(n ? `Test sent to ${n === 2 ? 'the chat channel and the work order webhook' : hooks.chat ? 'the chat channel' : 'the work order webhook'}. The addresses are saved.` : 'Nothing was sent. Check the addresses and try again.', !n); });
+  };
   document.querySelectorAll('.setnav a[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
   $('settingsForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
     const raw = { ...s, timezone: f.get('timezone').trim() || 'Europe/Dublin', shifts: [], unattended: [], robots: { ...(s.robots || {}) }, spares: [] };
@@ -1032,6 +1057,8 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
     for (const r of state.robots) { const nm = f.get(`rname_${r.serial}`).trim(); raw.robots[r.serial] = nm ? { name: nm } : undefined; if (!nm) delete raw.robots[r.serial]; }
     raw.line = [...state.robots].sort((a, b) => (+f.get(`rpos_${a.serial}`) || 99) - (+f.get(`rpos_${b.serial}`) || 99)).map(r => r.serial);
     for (let k = 0; k < 3; k++) { const joint = f.get(`pj${k}`); if (joint) raw.spares.push({ joint, part: f.get(`pp${k}`).trim() || `${joint} joint drive`, leadTimeWeeks: n(`pl${k}`), priceEur: n(`pe${k}`) }); }
+    try { raw.hooks = hooksOf(f); } catch (err) { say(err.message, true); return; }
+    if (!raw.hooks) delete raw.hooks;
     busy(e.submitter, async () => { await saveSettings(state.data, raw); useData(state.data); say('Settings saved. Every page now uses them.'); });
   };
 }
