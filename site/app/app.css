@@ -941,3 +941,35 @@ a.kpi:hover, a.kpi:focus-visible { background: var(--surface-sunken) }
 .rlist li:first-child { border-top: 0 }
 .rlist li > span { display: grid; gap: 2px; min-width: 0 }
 .rlist b { font-variant-numeric: tabular-nums; white-space: nowrap }
+
+/* ---- Analytics ------------------------------------------------------------------------------------------- */
+.subnav { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--rule-strong); margin: 0 0 18px }
+.subnav a { padding: 10px 14px; color: var(--ink-muted); text-decoration: none; font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px }
+.subnav a:hover { color: var(--ink) }
+.subnav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--brass) }
+.anpick { display: flex; flex-wrap: wrap; gap: 8px 16px }
+.anpick label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-muted) }
+.anpick select { width: auto; min-height: 40px; padding: 6px 10px; color: var(--ink) }
+.kpis.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 20px }
+.angrid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); gap: 0 20px; align-items: start }
+.an3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; align-items: start }
+.angrid > div, .an3 > div { min-width: 0 }
+.anbig { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px }
+.anlegend { display: flex; gap: 18px; font-size: 13px; color: var(--ink-muted); margin: 6px 0 4px }
+.anlegend span { display: inline-flex; align-items: center; gap: 6px }
+.anlegend i { width: 18px; height: 0; border-top: 2px solid var(--brass) } .anlegend i.lp { border-top: 2px dashed var(--ink-muted) }
+.anline { width: 100%; height: auto; display: block }
+.anline line { stroke: var(--rule-strong) } .anline line.g { stroke: var(--hairline) }
+.anline text { font: 500 11px var(--font-sans); fill: var(--ink-muted) }
+.anline polyline { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke }
+.anline polyline.lc { stroke: var(--brass) } .anline polyline.lp { stroke: var(--ink-muted); stroke-dasharray: 5 4; stroke-width: 1.5 }
+.anline circle.lc { fill: var(--brass) }
+.antable { width: 100%; border-collapse: collapse }
+.antable th, .antable td { padding: 9px 4px; border-bottom: 1px solid var(--hairline); text-align: right; font-variant-numeric: tabular-nums }
+.antable th[scope="row"], .antable thead th:first-child { text-align: left; font-weight: 500 }
+.antable thead th { font: 600 13px/1.2 var(--font-sans); color: var(--ink-muted) }
+.antable tr.tot th, .antable tr.tot td { font-weight: 700; border-top: 1px solid var(--rule-strong) }
+@media (max-width: 1000px) { .angrid, .an3 { grid-template-columns: 1fr } .kpis.k4 { grid-template-columns: 1fr 1fr } .kpis.k4 .kpi { border-left: 0; border-top: 1px solid var(--hairline) } .kpis.k4 .kpi:nth-child(-n+2) { border-top: 0 } .kpis.k4 .kpi:nth-child(even) { border-left: 1px solid var(--hairline) } }
+@media (max-width: 720px) { .subnav { overflow-x: auto; flex-wrap: nowrap } .subnav a { white-space: nowrap; padding: 10px 10px } }
+.antable th, .antable td { border: 0; border-bottom: 1px solid var(--hairline); background: none; font-size: 15px }
+.antable thead th { font-size: 13px }

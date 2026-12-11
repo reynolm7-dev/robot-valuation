@@ -51,6 +51,7 @@ async function check(p, label) {
     await check(p, `${tag} demo robots`); n++;
     const tab = async (hash, sel, label) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 30000 }); await p.waitForTimeout(150); await check(p, `${tag} demo ${label}`); n++; };
     await tab('#/home', '#hrail .rtot', 'home');
+    await tab('#/analytics', '.anline', 'analytics');
     await tab('#/jobs', '.jobtable', 'jobs');
     await tab('#/timeline', '.tlfilter', 'timeline');
     await tab('#/scorecard', '.sctable', 'scorecard');

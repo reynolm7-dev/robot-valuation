@@ -1085,7 +1085,7 @@ const reportsView = { q: '', week: '', robot: '', asc: false, page: 1 };
 function reportsPage() {
   const all = state.data.reports, v = reportsView, PER = 10;
   const weeks = [...new Set(all.map(r => r.week_ending))].sort().reverse();
-  page(`<h1>Reports</h1>
+  page(`${anNav('reports')}<h1>Reports</h1>
 <p class="lead">One report a robot a week: findings against its normal, production by shift, wear, energy and stops. ${state.data.demo ? 'In the demo they are made in your browser from the simulated data.' : 'Share one with your integrator through a private link that expires.'}</p>
 <div class="printset"><a class="printcard" href="#/handover"><b>Shift handover sheet</b><span>One page for the next shift: what needs looking at and the stops.</span></a>
 ${inTrial() ? '<a class="printcard" href="#/trial"><b>Trial scorecard</b><span>For whoever decides on keeping Halberd: what it found since it started, and the last week against the first.</span></a>'
@@ -1847,16 +1847,102 @@ ${sp ? `<h2>${esc(sp.shift || 'Last 8 hours')}, ${esc(dayOf(sp.from))}, ${esc(hm
   };
 }
 
+// ---- Analytics: one period, against one comparison, in a fixed set of views ------------------------------------
+// Overview here; the scorecard, explore, the reports and the shop-floor board sit beside it as tabs.
+const anView = { period: '7', cmp: true };
+const AN_TABS = [['analytics', 'Overview', '#/analytics'], ['scorecard', 'Scorecard', '#/scorecard'], ['explore', 'Explore', '#/explore'], ['reports', 'Reports', '#/reports'], ['tv', 'Live view', '#/tv']];
+const anNav = cur => `<nav class="subnav" aria-label="Analytics">${AN_TABS.map(([k, l, h]) => `<a href="${h}"${k === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+// The hour or day buckets of a span, and the same buckets moved back by `back` seconds (whole days kept on local midnights).
+function bucketsOf(sp, back = 0) {
+  const tz = state.site.timezone, D = 86400;
+  const hm = t => new Date(t * 1000).toLocaleTimeString('en-IE', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
+  const dm = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, day: 'numeric', month: 'short' });
+  if (sp.step === 'hour') return Array.from({ length: 24 }, (_, k) => { const a = sp.from + k * 3600 - back;
+    return { a, b: Math.min(sp.to - back, a + 3600), live: a + back < sp.to, label: hm(a), tick: k % 4 === 0 }; });
+  return Array.from({ length: sp.days }, (_, k) => { const a = dayStartOf(sp.from + k * D - back + 43200), b = Math.min(sp.to - back, dayStartOf(a + D + 43200));
+    return { a, b, live: true, label: new Date(a * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }), tick: k === 0 || k === sp.days - 1 || k % Math.ceil(sp.days / 5) === 0, short: dm(a) }; });
+}
+// Parts by shift at the output robot, from each cycle's start hour.
+function shiftSplit(from, to) {
+  const site = state.site, n = ppc(), by = new Map();
+  for (const s of cycleStarts(outputRobot().hours, from, to)) { const at = shiftAt(Math.floor(s / 3600) * 3600, site), k = at ? site.shifts[at.shift].name : 'Outside shifts'; by.set(k, (by.get(k) || 0) + n); }
+  return [...by].sort((a, b) => b[1] - a[1]);
+}
+// Hours each robot's program ran in [from, to), from the hourly summaries.
+const runHours = (r, from, to) => r.hours.filter(h => { const a = Date.parse(h.periodFrom) / 1000; return a >= from && a < to; })
+  .reduce((t, h) => t + (h.summary?.productiveShare || 0) * (h.summary?.poweredMinutes || 0) / 60, 0);
+function anLine(cur, cmp, bs, names) {
+  const W = 720, H = 230, L = 48, R = 12, T = 12, B = 28, vals = [...cur, ...(cmp || [])].filter(v => v != null), max = Math.max(1, ...vals);
+  const nice = (() => { const e = 10 ** Math.floor(Math.log10(max)), m = max / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; })();
+  const X = i => L + (bs.length < 2 ? 0 : i / (bs.length - 1)) * (W - L - R), Y = v => T + (1 - v / nice) * (H - T - B);
+  const poly = (v, cls) => { const pts = v.map((x, i) => x == null ? null : `${X(i).toFixed(1)},${Y(x).toFixed(1)}`).filter(Boolean); return pts.length > 1 ? `<polyline class="${cls}" points="${pts.join(' ')}"/>` : ''; };
+  const grid = [0, 0.5, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${Y(nice * f)}" y2="${Y(nice * f)}"${f ? ' class="g"' : ''}/><text x="${L - 8}" y="${Y(nice * f) + 4}" text-anchor="end">${num(nice * f)}</text>`).join('');
+  const ticks = bs.map((b, i) => b.tick ? `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(b.short || b.label)}</text>` : '').join('');
+  const hits = bs.map((b, i) => `<rect x="${(X(i) - (W - L - R) / bs.length / 2).toFixed(1)}" y="0" width="${((W - L - R) / bs.length).toFixed(1)}" height="${H - B}" fill="transparent"><title>${esc(b.label)}: ${cur[i] == null ? 'still to come' : `${num(cur[i])} parts`}${cmp ? `, ${names[1]} ${cmp[i] == null ? 'no data' : num(cmp[i])}` : ''}</title></rect>`).join('');
+  const last = cur.reduce((k, v, i) => v == null ? k : i, -1);
+  return `<p class="anlegend"><span><i class="lc"></i>${esc(names[0])}</span>${cmp ? `<span><i class="lp"></i>${esc(names[1])}</span>` : ''}</p>
+<svg class="anline" viewBox="0 0 ${W} ${H}" role="img" aria-label="Parts made each ${bs.length === 24 ? 'hour' : 'day'}, ${esc(names[0])}${cmp ? ` against ${esc(names[1])}` : ''}">${grid}${ticks}${cmp ? poly(cmp, 'lp') : ''}${poly(cur, 'lc')}${last >= 0 ? `<circle class="lc" cx="${X(last).toFixed(1)}" cy="${Y(cur[last]).toFixed(1)}" r="3.5"/>` : ''}${hits}</svg>`;
+}
+function analyticsPage() {
+  if (!state.robots.length) return page(`${anNav('analytics')}<h1>Analytics</h1><p>Analytics starts once a robot has sent its first hour.</p>`, 'reports');
+  const sp = periodSpan(anView.period), out = outputRobot(), n = ppc(), ep = eurPart(), tz = state.site.timezone, D = 86400;
+  const first = Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity]));
+  const back = sp.from - sp.prev[0], hasCmp = anView.cmp && first <= sp.prev[0] + 3600;
+  const dd = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' });
+  const name = (a, b) => sp.step === 'hour' ? dd(a) : `${dd(a)} to ${dd(b - 1)}`;
+  const names = [name(sp.from, sp.to), name(sp.prev[0], sp.prev[1])];
+  const now = scoreSpan(state.robots, sp.from, sp.to, { factory: true }), before = hasCmp ? scoreSpan(state.robots, sp.prev[0], sp.prev[1], { factory: true }) : null;
+  const bs = bucketsOf(sp), bp = bucketsOf(sp, back);
+  const cur = bs.map(b => b.live ? partsBetween(out.hours, b.a, b.b, n) : null), cmp = hasCmp ? bp.map(b => b.a >= first - 3600 ? partsBetween(out.hours, b.a, b.b, n) : null) : null;
+  const daily = bs.map(b => b.live ? scoreSpan(state.robots, b.a, b.b, { factory: true }) : null);
+  const KEYS = ['output', 'uptime', 'oee', 'downtimeCost'];
+  const raw = (k, h) => !h ? null : k === 'output' ? h.output : k === 'downtimeCost' ? (h.downtimeCost ?? h.lostHours) : h[k];
+  const spark = k => { const v = daily.map(h => raw(k, h)), ok = v.filter(x => x != null); if (ok.length < 2) return '';
+    const lo = Math.min(...ok), hi = Math.max(...ok), W = 120, H = 26, X = i => 1 + i / (v.length - 1) * (W - 4), Y = x => H - 3 - (hi > lo ? (x - lo) / (hi - lo) : 0.5) * (H - 6);
+    return `<svg class="kspark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${v.map((x, i) => x == null ? null : `${X(i).toFixed(1)},${Y(x).toFixed(1)}`).filter(Boolean).join(' ')}"/></svg>`; };
+  const q = signedOff(state.data.settings.signoffs, sp.from, sp.to), qp = hasCmp ? signedOff(state.data.settings.signoffs, sp.prev[0], sp.prev[1]) : null;
+  const good = now.output - (q?.scrap || 0), goodP = before ? before.output - (qp?.scrap || 0) : null;
+  const chg = (a, b, lowGood = false) => { if (a == null || b == null || !b) return '<span class="muted">n/a</span>'; const v = (a / b - 1) * 100;
+    if (Math.abs(v) < 0.5) return '<span class="delta flat">level</span>'; return `<span class="delta ${(v > 0) !== lowGood ? 'up' : 'down'}">${v > 0 ? '+' : '−'}${Math.abs(Math.round(v))}%</span>`; };
+  const rows = [['Counted by Halberd', num(now.output), chg(now.output, before?.output)],
+    ['Scrap at sign-off', q ? `−${num(q.scrap)}` : 'None', q && qp ? chg(q.scrap, qp.scrap, true) : '<span class="muted">n/a</span>'],
+    ['Good parts', num(good), chg(good, goodP), true],
+    ...(ep ? [['Value of good parts', eur(good * ep), chg(good, goodP)]] : []),
+    ['Parts not made in planned downtime', now.lostParts != null ? num(now.lostParts) : 'n/a', chg(now.lostParts, before?.lostParts, true)],
+    ...(now.downtimeCost != null ? [['Downtime cost', eur(now.downtimeCost), chg(now.downtimeCost, before?.downtimeCost, true)]] : [])];
+  const shifts = state.site.shifts.length ? shiftSplit(sp.from, sp.to) : null;
+  const robots = state.robots.map(r => ({ r, p: partsBetween(r.hours, sp.from, sp.to, n), h: runHours(r, sp.from, sp.to) }));
+  const hrs = (sp.to - sp.from) / 3600, total = now.output || 1;
+  const list = items => items.length ? `<ul class="rlist">${items.map(([a, s, v]) => `<li><span>${a}<span class="small muted">${esc(s)}</span></span><b>${esc(v)}</b></li>`).join('')}</ul>` : '<p class="small muted">Nothing counted in this period.</p>';
+  page(`${anNav('analytics')}
+${pageHead({ title: 'Analytics', sub: `${state.data.name}, data to ${when(dataEnd() * 1000)}. Parts are counted at ${nameOf(out)}, the last robot on the line.`,
+    actions: `<div class="anpick"><label>Period <select id="anPeriod">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}"${k === String(anView.period) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+<label>Compare with <select id="anCmp"><option value="1"${anView.cmp ? ' selected' : ''}>${esc(sp.vs[0].toUpperCase() + sp.vs.slice(1))}</option><option value="0"${anView.cmp ? '' : ' selected'}>No comparison</option></select></label></div>` })}
+${anView.cmp && !hasCmp ? `<p class="small muted">No data yet for ${esc(sp.vs)}, so nothing is compared.</p>` : ''}
+<div class="kpis k4">${KEYS.map(k => `<a href="#/scorecard/${k}" class="kpi" title="${esc(HEADLINE[k].how)}"><span class="kpil">${esc(HEADLINE[k].label)}</span><span class="kpitop"><span class="kpiv">${esc(scoreVal(k, now))}</span>${spark(k)}</span><span class="kpis2">${before ? scoreDelta(now, before, k) : ''}</span></a>`).join('')}</div>
+<div class="angrid"><div><h2>Parts over time</h2><p class="anbig"><span class="hbig">${num(now.output)}</span><span class="hunit">parts</span>${ep ? `<span class="hunit">${eur(now.output * ep)}</span>` : ''}</p>${anLine(cur, cmp, bs, names)}</div>
+<div><h2>Parts breakdown</h2><table class="antable"><thead><tr><th scope="col">Measure</th><th scope="col">${esc(PERIODS[anView.period])}</th><th scope="col">${hasCmp ? 'Change' : ''}</th></tr></thead><tbody>${rows.map(([k, v, c, tot]) => `<tr${tot ? ' class="tot"' : ''}><th scope="row">${esc(k)}</th><td>${esc(v)}</td><td>${hasCmp ? c : ''}</td></tr>`).join('')}</tbody></table>
+<p class="small muted">${q ? `Scrap from ${q.shifts} shift sign-off${q.shifts === 1 ? '' : 's'}.` : '<a href="#/shifts">Sign off shifts</a> to take scrap off the count.'}${ep ? ` Valued at €${ep.toFixed(2)} a part.` : ''}</p></div></div>
+<div class="an3"><div><h2>Parts by shift</h2>${shifts ? list(shifts.map(([k, v]) => [esc(k), `${Math.round(v / total * 100)}% of the parts`, num(v)])) : '<p class="small muted"><a href="#/settings">Set your shifts</a> to split output by shift.</p>'}</div>
+<div><h2>Cycles by robot</h2>${list(robots.map(x => [`<a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a>`, x.r === out ? 'counted as finished parts' : 'cycles times parts a cycle', num(x.p)]))}</div>
+<div><h2>Running time by robot</h2>${list([...robots].sort((a, b) => b.h - a.h).map(x => [`<a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a>`, `${Math.round(x.h / hrs * 100)}% of the period`, `${x.h.toFixed(1)} h`]))}</div></div>`, 'reports', 'wide');
+  $('anPeriod').onchange = e => { anView.period = e.target.value; analyticsPage(); $('anPeriod').focus(); };
+  $('anCmp').onchange = e => { anView.cmp = e.target.value === '1'; analyticsPage(); $('anCmp').focus(); };
+}
+
 // ---- Scorecard: the five headline numbers, for the factory and each robot, with how each is worked out ----------
 // One engine (engine/scorecard.js) for Home, the scorecard and its drill-downs, so a number is the same wherever it shows.
 const scoreView = { days: 7 };
 function scoreFor(robots, days, back = 0, { factory = false } = {}) {
-  const end = dataEnd() - back * days * 86400, from = end - days * 86400;
+  const end = dataEnd() - back * days * 86400;
+  return scoreSpan(robots, end - days * 86400, end, { factory, check: !!back });
+}
+function scoreSpan(robots, from, end, { factory = false, check = false } = {}) {
   const x = tally(robots, { from, to: end, cfg: state.site, partsPerCycle: ppc() });
   const kwh = +state.data.settings.priceEurPerKwh || null;
   if (!factory) return headline(x, { eurPerPart: eurPart(), eurPerKwh: kwh });
   // Data must cover the whole period, or a comparison with it says more than the data does.
-  if (back && from < Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity])) - 3600) return null;
+  if (check && from < Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity])) - 3600) return null;
   const out = outputRobot(), h = headline(x, { eurPerKwh: kwh, eurPerPart: eurPart(), quality: signedOff(state.data.settings.signoffs, from, end), outputParts: partsBetween(out.hours, from, end, ppc()) });
   // Downtime for the factory is counted where output is: at the last robot on the line.
   const line = headline(tally([out], { from, to: end, cfg: state.site, partsPerCycle: ppc() }), { eurPerPart: eurPart() });
@@ -1892,7 +1978,7 @@ function scorecardPage(focus) {
   const rows = state.robots.map(r => ({ r, h: scoreFor([r], days) }));
   const bar = (label, v, note) => `<div class="oeebar"><span>${esc(label)}</span><span class="track"><span style="width:${v == null ? 0 : Math.round(v * 100)}%"></span></span><b>${esc(pct(v))}</b><span class="small muted">${esc(note)}</span></div>`;
   const q = signedOff(state.data.settings.signoffs, dataEnd() - days * 86400, dataEnd());
-  page(`${pageHead({ back: ['#/reports', 'Reports'], title: 'Scorecard', sub: `The five numbers that say how the factory is doing, for the last ${days} days against the ${days} before. Each says how it is worked out. Pick one to see it robot by robot.`,
+  page(`${anNav('scorecard')}${pageHead({ title: 'Scorecard', sub: `The five numbers that say how the factory is doing, for the last ${days} days against the ${days} before. Each says how it is worked out. Pick one to see it robot by robot.`,
     actions: `<div class="viewtabs" role="group" aria-label="Period">${[7, 30].map(d => `<button type="button" class="vtab" data-days="${d}" aria-pressed="${d === days}">${d} days</button>`).join('')}</div>` })}
 <p class="scnow"><b>Now:</b> ${Object.keys(STATES).filter(k => cnt(k)).map(k => `${cnt(k)} ${esc(STATES[k].toLowerCase())}`).join(', ')}, of ${state.robots.length} robot${state.robots.length === 1 ? '' : 's'}.${sts.some(x => x.data === 'stale') ? ' Some data is more than 2 hours old.' : ''}</p>
 ${scoreTiles(days)}
@@ -2088,7 +2174,7 @@ function explorePage() {
   const tickEvery = Math.ceil(res.rows.length / 8);
   const bars = res.rows.map((r, k) => `<g><title>${esc(r.label)}: ${esc(fmt(r.value))}</title>${r.value ? `<rect x="${k * bw + Math.min(2, bw * 0.15)}" y="${base - r.value / max * (base - 8)}" width="${Math.max(1, bw - 2 * Math.min(2, bw * 0.15))}" height="${r.value / max * (base - 8)}"/>` : ''}<rect x="${k * bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>${k % tickEvery === 0 ? `<text x="${k * bw + 2}" y="${H - 6}">${esc(r.label.replace(/^\d{4}-/, '').replace('Week of ', ''))}</text>` : ''}</g>`).join('');
   const views = savedViews(), robotSet = v.robots || robots.map(r => r.serial);
-  page(`<p><a href="#/reports">Back to reports</a></p><h1>Explore</h1>
+  page(`${anNav('explore')}<h1>Explore</h1>
 <p class="lead">Any measure for any robots, by hour, day, shift or week. Every measure says how it is worked out. Download the table for Excel.</p>
 ${views.length ? `<div class="chips" aria-label="Saved views">${views.map((x, k) => `<button type="button" class="chip" data-view="${k}">${esc(x.name)}</button>`).join('')}</div>` : ''}
 <div class="listbar exbar">
@@ -2135,7 +2221,7 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).filter(
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
+  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Analytics: any period against the one before', '#/analytics'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...(state.data.settings.jobs || []).map(j => ({ label: j.name, hint: ['Job', j.customer].filter(Boolean).join(', '), href: `#/job/${encodeURIComponent(j.id)}`, key: `${j.name} ${j.customer || ''} job order` })),
@@ -2175,7 +2261,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
+const ROUTES = { analytics: analyticsPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
 async function route() {
   // Leaving a form with unsaved changes asks first; staying puts the address back without redrawing the page.
   if (state.holdRoute) { state.holdRoute = false; return; }
