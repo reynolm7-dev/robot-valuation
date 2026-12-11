@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 DB="assay_rls_test_$$"
 psql -q -v ON_ERROR_STOP=1 -c "create database $DB" >/dev/null
-trap 'psql -q -c "drop database if exists $DB" >/dev/null; psql -q -c "drop role if exists anon; drop role if exists authenticated" >/dev/null 2>&1 || true' EXIT
-psql -q -c "drop role if exists anon" -c "drop role if exists authenticated" >/dev/null 2>&1 || true
+trap 'psql -q -c "drop database if exists $DB" >/dev/null; psql -q -c "drop role if exists anon; drop role if exists authenticated; drop role if exists service_role" >/dev/null 2>&1 || true' EXIT
+psql -q -c "drop role if exists anon" -c "drop role if exists authenticated" -c "drop role if exists service_role" >/dev/null 2>&1 || true
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f stub-supabase.sql >/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../schema.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../schema.sql 2>/dev/null   # must be safe to re-run
@@ -30,3 +30,6 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f api.test.sql 2>&1 | tail -3
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../jobs.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../jobs.sql 2>/dev/null    # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f jobs.test.sql 2>&1 | tail -3
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../activity.sql 2>/dev/null
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../activity.sql 2>/dev/null   # must be safe to re-run
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f activity.test.sql 2>&1 | tail -3

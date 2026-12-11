@@ -1,7 +1,7 @@
 // Where the app's data comes from: the signed-in user's sites in Supabase, or the simulated demo factory.
 // Both give the same shape, so every page works the same way on either:
 //   { id, name, demo, settings (raw site.json), hours, events, reports: [{ id, title, week_ending }], alerts, repairs }
-import { rest, rpc, session } from './api.js';
+import { rest, rpc } from './api.js';
 import { demoSite, FACTORIES } from './engine/demo-site.js';
 import { weeklyReport, byRobot } from './engine/analyse.js';
 import { siteSettings } from './engine/shifts.js';
@@ -33,7 +33,7 @@ export function demoData(factory = 'shop') {
   }
   // Alerts go out for the same checks as on a real site: joint current, joint temperature, safety stops.
   const alerts = d.hours.flatMap(h => (h.findings || []).filter(f => f.level === 'act' && /joint current|temperature|Safety stops/.test(f.check)).map(f => ({ at: h.periodFrom, robot: h.robot.serial, check: f.check })));
-  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [], activity: demoKept(factory, 'activity') || [] }, hours: d.hours, events: d.events, reports,
+  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [] }, activity: demoKept(factory, 'activity') || [], hours: d.hours, events: d.events, reports,
     alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: factory === 'shop' ? d.partsCsv : null, qualityCsv: factory === 'shop' ? d.qualityCsv : null };
   made.set(factory, demo);
   return demo;
@@ -61,16 +61,23 @@ function demoKept(f, k) { try { const v = JSON.parse(localStorage.getItem(KEPT(f
 export async function saveList(data, key, list, note = null) {
   const max = { jobs: 30, signoffs: 60 }[key];
   if (!max) throw new Error(`Unknown list ${key}`);
-  const raw = withActivity(data, { ...data.settings, [key]: list.slice(0, max) }, note);
-  if (data.demo) { try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); localStorage.setItem(KEPT(data.factory, 'activity'), JSON.stringify(raw.activity || [])); } catch { /* private window */ } data.settings = raw; return; }
-  await saveSettings(data, raw);
+  const raw = { ...data.settings, [key]: list.slice(0, max) };
+  if (data.demo) { try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); } catch { /* private window */ } data.settings = raw; }
+  else await saveSettings(data, raw);
+  await logActivity(data, note);
 }
-// The activity log: who changed what, newest first, the last 60 changes. Kept with the settings, so it is a record for
-// the team, not a tamper-proof audit: anyone who can change the settings can change it.
-export function withActivity(data, raw, what) {
-  if (!what) return raw;
-  const who = data.demo ? 'You' : (session()?.email || '').split('@')[0] || 'Someone';
-  return { ...raw, activity: [{ at: Math.floor(Date.now() / 1000), who: who.slice(0, 40), what: String(what).slice(0, 120) }, ...(raw.activity || [])].slice(0, 60) };
+// The activity log: who changed what, newest first (supabase/activity.sql). The server records who and when, and no
+// one can edit an entry. A change is saved even if noting it fails. In the demo it is kept in this browser.
+export async function logActivity(data, what) {
+  if (!what) return;
+  what = String(what).trim().slice(0, 120);
+  if (data.demo) {
+    data.activity = [{ at: Math.floor(Date.now() / 1000), who: 'You', what }, ...(data.activity || [])].slice(0, 60);
+    try { localStorage.setItem(KEPT(data.factory, 'activity'), JSON.stringify(data.activity)); } catch { /* private window */ }
+    return;
+  }
+  try { await rpc('monitor_log_activity', { p_site: data.id, p_what: what }); data.activity = await rpc('monitor_site_activity', { p_site: data.id, p_limit: 60 }); }
+  catch { /* the change itself is saved */ }
 }
 // A customer's private link to one job (supabase/jobs.sql). Returns the token once.
 export const shareJob = (data, jobId, days) => rpc('monitor_share_job', { p_site: data.id, p_job: jobId, p_days: days });
@@ -98,15 +105,16 @@ async function all(path, page = 1000) {
 export async function loadSite(site, { days = 42 } = {}) {
   const since = new Date(Date.now() - days * DAY).toISOString();
   const recent = new Date(Date.now() - 14 * DAY).toISOString();
-  const [hours, events, reports, alerts] = await Promise.all([
+  const [hours, events, reports, alerts, activity] = await Promise.all([
     all(`monitor_uploads?site_id=eq.${site.id}&kind=eq.summary&received_at=gte.${since}&select=body&order=id`),
     rest(`monitor_uploads?site_id=eq.${site.id}&kind=eq.event&received_at=gte.${recent}&select=id,body&order=id.desc&limit=40`),
     rest(`monitor_reports?site_id=eq.${site.id}&select=id,title,week_ending&order=week_ending.desc&limit=30`),
     rest(`monitor_alerts?site_id=eq.${site.id}&select=subject,sent_at&order=sent_at.desc&limit=10`),
+    rpc('monitor_site_activity', { p_site: site.id, p_limit: 60 }).catch(() => []),
   ]);
   return { id: site.id, name: site.name, demo: false, active: site.active, settings: site.settings || {},
     hours: hours.map(r => r.body).filter(b => b?.periodFrom), events: events.map(r => ({ ...r.body, id: r.id })).filter(e => e?.at),
-    reports, alerts, repairs: site.settings?.repairs || {}, machines: [] };
+    reports, alerts, activity, repairs: site.settings?.repairs || {}, machines: [] };
 }
 
 export async function reportHtml(data, id) {

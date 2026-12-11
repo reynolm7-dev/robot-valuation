@@ -22,7 +22,8 @@ begin
   if not public.is_site_member(p_site) then raise exception 'no such site' using errcode = '42501'; end if;
   if jsonb_typeof(p_settings) is distinct from 'object' then raise exception 'settings must be an object' using errcode = '22023'; end if;
   if octet_length(p_settings::text) > 64000 then raise exception 'settings too large' using errcode = '54000'; end if;
-  update public.monitor_sites set settings = p_settings where id = p_site;
+  -- The activity log is kept by activity.sql, never in the settings.
+  update public.monitor_sites set settings = p_settings - 'activity' where id = p_site;
 end $$;
 revoke all on function public.monitor_save_settings(uuid, jsonb) from public, anon;
 grant execute on function public.monitor_save_settings(uuid, jsonb) to authenticated;

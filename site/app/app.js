@@ -2,7 +2,7 @@
 //   #/home  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/plan  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, withActivity, shareJob, unshareJob, createSite, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
+import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, logActivity, shareJob, unshareJob, createSite, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, shiftAt, localHour } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
@@ -1181,7 +1181,7 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 ${state.data.demo ? '<p class="muted">In the demo, keys can\'t be made. Sign in to your own site to make one.</p>' : `<form id="apiNew" class="row inputs"><label>Name <input name="name" maxlength="60" required placeholder="Power BI"></label>
 <label>Can <select name="scope"><option value="read">Read</option><option value="write">Read and write</option></select></label><button>Make a key</button></form>
 <div id="apiOut" aria-live="polite"></div><div id="apiList"><p class="muted small">Loading keys…</p></div>`}</div>
-<div class="apiset"><h2 id="setActivity">Activity</h2><p class="small muted">Who changed what on this site, the last 60 changes. It is kept with the settings, as a record for the team.</p>${activityHtml()}</div></div></div>`, 'settings');
+<div class="apiset"><h2 id="setActivity">Activity</h2><p class="small muted">Who changed what on this site, the last 60 changes. Halberd records who and when, and no one can edit an entry.</p>${activityHtml()}</div></div></div>`, 'settings');
   const alertShow = () => { const r = state.robots.find(x => x.serial === $('alertRobot').value); if (!r) return;
     let mail = null, hour = null;
     for (let i = r.hours.length - 1; i >= 0 && !mail; i--) { mail = alertEmail(r.hours[i], state.data.name); if (mail) hour = r.hours[i]; }
@@ -1201,7 +1201,7 @@ ${state.data.demo ? '<p class="muted">In the demo, keys can\'t be made. Sign in 
     if (state.data.demo) { $('hookOut').innerHTML = `<p class="muted small">In the demo, nothing is sent. This is what Halberd would post.</p>
 ${p.chatBody ? `<div class="mailprev"><p class="small muted">To the ${({ slack: 'Slack', teams: 'Teams', gchat: 'Google Chat' })[p.kind]} channel</p><pre>${esc(JSON.stringify(p.chatBody, null, 2))}</pre></div>` : ''}
 ${hooks.workorder ? `<div class="mailprev"><p class="small muted">To the work order webhook</p><pre>${esc(JSON.stringify(p.workOrder, null, 2))}</pre></div>` : ''}`; return; }
-    busy(e.currentTarget, async () => { const raw = withActivity(state.data, { ...state.data.settings, hooks }, 'Changed where alerts go'); await saveSettings(state.data, raw);
+    busy(e.currentTarget, async () => { await saveSettings(state.data, { ...state.data.settings, hooks }); await logActivity(state.data, 'Changed where alerts go');
       const n = await testHooks(state.data); say(n ? `Test sent to ${n === 2 ? 'the chat channel and the work order webhook' : hooks.chat ? 'the chat channel' : 'the work order webhook'}. The addresses are saved.` : 'Nothing was sent. Check the addresses and try again.', !n); });
   };
   document.querySelectorAll('.setnav a[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
@@ -1237,7 +1237,7 @@ ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Ca
     for (let k = 0; k < 3; k++) { const joint = f.get(`pj${k}`); if (joint) raw.spares.push({ joint, part: f.get(`pp${k}`).trim() || `${joint} joint drive`, leadTimeWeeks: n(`pl${k}`), priceEur: n(`pe${k}`) }); }
     try { raw.hooks = hooksOf(f); } catch (err) { say(err.message, true); return; }
     if (!raw.hooks) delete raw.hooks;
-    busy(e.submitter, async () => { await saveSettings(state.data, withActivity(state.data, raw, 'Saved the settings')); useData(state.data); say('Settings saved. Every page now uses them.'); });
+    busy(e.submitter, async () => { await saveSettings(state.data, raw); await logActivity(state.data, 'Saved the settings'); useData(state.data); say('Settings saved. Every page now uses them.'); });
   };
 }
 
@@ -1449,7 +1449,7 @@ ${left ? `<div class="hcell">${setupHtml(setup)}</div>` : ''}
 <div class="hcell"><h2>Last 7 days</h2><dl class="hkv"><dt>Parts made</dt><dd>${num(wk)}${wkLast ? ` <span class="delta ${wk >= wkLast ? 'up' : 'down'}">${wk >= wkLast ? '+' : '−'}${Math.abs(Math.round((wk / wkLast - 1) * 100))}%</span>` : ''}</dd>
 ${ep ? `<dt>Output</dt><dd>${eur(wk * ep)}</dd>` : ''}<dt>Robots</dt><dd>${state.robots.length}</dd>${state.machines.length ? `<dt>Machines</dt><dd>${state.machines.length}</dd>` : ''}</dl><p class="small"><a href="#/weeks">See every week</a></p></div>
 <div class="hcell"><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
-<div class="hcell"><h2>Recent activity</h2>${activityHtml(4)}${(state.data.settings.activity || []).length > 4 ? '<p class="small"><a href="#/settings/setActivity">See all activity</a></p>' : ''}</div>
+<div class="hcell"><h2>Recent activity</h2>${activityHtml(4)}${(state.data.activity || []).length > 4 ? '<p class="small"><a href="#/settings/setActivity">See all activity</a></p>' : ''}</div>
 <div class="hcell"><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>
 </div></div>`, 'home', 'wide');
   renderShell();
@@ -1520,10 +1520,10 @@ ${problems.length ? `<ul class="small">${problems.slice(0, 8).map(x => `<li>${es
     $('jsMake').onclick = () => busy($('jsMake'), async () => {
       const token = await shareJob(state.data, j.id, +$('jsDays').value), url = new URL(`shared.html#j=${token}`, location.href).href;
       $('jsOut').innerHTML = `<p class="keyonce"><b>Copy this link now.</b> It is shown once.<br><input readonly value="${esc(url)}" aria-label="Link for the customer" onclick="this.select()"></p>`;
-      await saveSettings(state.data, withActivity(state.data, state.data.settings, `Shared ${j.name} with the customer for ${$('jsDays').value} days`)); });
+      await logActivity(state.data, `Shared ${j.name} with the customer for ${$('jsDays').value} days`); });
     $('jsEnd').onclick = () => busy($('jsEnd'), async () => {
       const n = await unshareJob(state.data, j.id); say(n ? `Ended ${n} link${n === 1 ? '' : 's'} to ${j.name}.` : `${j.name} had no links.`);
-      if (n) await saveSettings(state.data, withActivity(state.data, state.data.settings, `Ended the customer links to ${j.name}`)); });
+      if (n) await logActivity(state.data, `Ended the customer links to ${j.name}`); });
   });
   $('jobForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
     busy(e.submitter, async () => {
@@ -1657,7 +1657,7 @@ ${res.unit === '€' && !eurPart() ? '<p class="result">Output value needs the v
 const dayStartOf = t => { const top = Math.floor(t / 3600) * 3600; return top - localHour(top, state.site.timezone).hour * 3600; };
 
 // The activity log, newest first.
-const activityHtml = (n = 60) => { const a = (state.data.settings.activity || []).slice(0, n);
+const activityHtml = (n = 60) => { const a = (state.data.activity || []).slice(0, n);
   return a.length ? `<ul class="activity">${a.map(x => `<li><span>${esc(x.what)}</span><span class="small muted">${esc(x.who)}, ${esc(when(x.at * 1000))}</span></li>`).join('')}</ul>` : '<p class="small muted">Nothing yet. Jobs, sign-offs, settings and customer links show here as people change them.</p>'; };
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------

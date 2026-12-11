@@ -13,6 +13,10 @@ create table if not exists public.monitor_job_shares (
   created_at   timestamptz not null default now()
 );
 create index if not exists monitor_job_shares_site on public.monitor_job_shares (site_id, job_id);
+-- The last answer for the link and when it was worked out. An open link answers from here for a minute, so however
+-- often it is loaded, the robot data is counted at most once a minute per link.
+alter table public.monitor_job_shares add column if not exists cached jsonb;
+alter table public.monitor_job_shares add column if not exists cached_at timestamptz;
 alter table public.monitor_job_shares enable row level security;
 revoke all on public.monitor_job_shares from anon, authenticated;
 
@@ -66,17 +70,24 @@ grant execute on function public.monitor_unshare_job(uuid, text) to authenticate
 
 -- For whoever has the link, signed in or not. Mirrors jobProgress in monitor/business.mjs: parts are counted cycles
 -- times parts a cycle since the start, at the job's robot (else the last robot on the line); the rate is the last
--- 3 days the job has run. Null when the link is unknown, expired, ended, or the job was removed.
+-- 3 days the job has run. Null when the link is unknown, expired, ended, or the job was removed. An answer up to a
+-- minute old is given again rather than counted afresh.
 create or replace function public.monitor_shared_job(p_token text) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_share public.monitor_job_shares; v_site public.monitor_sites; v_job jsonb; v_serial text; v_ppc numeric;
   v_start timestamptz; v_due timestamptz; v_qty bigint; v_made bigint; v_recent bigint; v_span numeric;
-  v_rate numeric; v_eta timestamptz; v_status text; v_last timestamptz;
+  v_rate numeric; v_eta timestamptz; v_status text; v_last timestamptz; v_out jsonb;
 begin
   select * into v_share from public.monitor_job_shares
    where token_sha256 = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex') and expires_at > now();
   if not found then return null; end if;
+  if v_share.cached_at > now() - interval '1 minute' then
+    -- Still checks the job is there, so removing it closes the link at once.
+    return case when exists (select 1 from public.monitor_sites s, jsonb_array_elements(coalesce(s.settings -> 'jobs', '[]')) j
+                              where s.id = v_share.site_id and j ->> 'id' = v_share.job_id) then v_share.cached end;
+  end if;
+  update public.monitor_job_shares set cached = null, cached_at = now() where id = v_share.id;
   select * into v_site from public.monitor_sites where id = v_share.site_id;
   select j into v_job from jsonb_array_elements(coalesce(v_site.settings -> 'jobs', '[]')) j where j ->> 'id' = v_share.job_id limit 1;
   if v_job is null then return null; end if;
@@ -110,9 +121,11 @@ begin
     v_status := case when v_due is null then 'ontime' when v_eta is null then case when v_last > v_due then 'behind' else 'waiting' end
                      when v_eta > v_due then 'behind' else 'ontime' end;
   end if;
-  return jsonb_build_object('factory', v_site.name, 'name', v_job ->> 'name', 'customer', v_job ->> 'customer',
+  v_out := jsonb_build_object('factory', v_site.name, 'name', v_job ->> 'name', 'customer', v_job ->> 'customer',
     'qty', v_qty, 'made', v_made, 'start', v_start, 'due', v_due, 'rate', round(v_rate), 'eta', v_eta, 'status', v_status,
     'updated', v_last, 'expires_at', v_share.expires_at);
+  update public.monitor_job_shares set cached = v_out where id = v_share.id;
+  return v_out;
 end $$;
 revoke all on function public.monitor_shared_job(text) from public;
 grant execute on function public.monitor_shared_job(text) to anon, authenticated;

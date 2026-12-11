@@ -100,7 +100,7 @@ begin
   when 'site' then
     -- Hook addresses are left out: they work as passwords for the chat channel and the work order system.
     select jsonb_build_object('id', id, 'name', name, 'scope', k.scope,
-      'settings', coalesce(settings, '{}'::jsonb) - 'hooks' - 'reasons' - 'causes',
+      'settings', coalesce(settings, '{}'::jsonb) - 'hooks' - 'reasons' - 'causes' - 'activity',
       'hooks_set', jsonb_build_object('chat', settings #>> '{hooks,chat}' is not null, 'workorder', settings #>> '{hooks,workorder}' is not null))
       into v_out from public.monitor_sites where id = k.site_id;
     return v_out;

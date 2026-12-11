@@ -74,8 +74,8 @@ alter table public.monitor_sites add column if not exists hooks_tested_at timest
 -- The host a hook may post to, or null. Only https on the standard port, to a host name on the public internet: a
 -- dotted name ending in a letters-only top-level domain, with no trailing dot, so IP addresses in any notation
 -- (10.0.0.5, 0x7f.1, 2130706433) and local names (localhost., *.internal) are refused, as are wildcard-DNS services
--- that map a name to any IP (127.0.0.1.nip.io). Names are checked, not where they resolve: a public name that the
--- owner points at a private address is not caught here.
+-- that map a name to any IP (127.0.0.1.nip.io). Names are checked here; where they resolve is checked by the relay
+-- (below), just before it sends.
 create or replace function public.monitor_hook_host(p_url text) returns text
 language plpgsql immutable set search_path = '' as $$
 declare v_host text;
@@ -98,10 +98,54 @@ language sql immutable set search_path = '' as $$
   end
 $$;
 
+-- Work orders go out through the hook-relay Edge Function (supabase/functions/hook-relay), not straight from the
+-- database. pg_net follows redirects and can't see where a name resolves, so a public address could pass the
+-- database's request on to an internal one. The relay refuses a name that resolves to a private or reserved address,
+-- never follows a redirect and runs outside the database's network. The database queues the request here and asks
+-- the relay to send it; the relay claims each row once, within 10 minutes, with the service role. Rows go after 7 days.
+-- Chat posts still go straight out: their hosts can only be Slack's, Google's or Microsoft's.
+-- Once, after deploying the function:
+--   select vault.create_secret('https://<project ref>.supabase.co/functions/v1/hook-relay', 'hook_relay_url');
+-- Without it, work orders are not sent.
+create table if not exists public.monitor_hook_outbox (
+  id         bigint generated always as identity primary key,
+  site_id    uuid not null references public.monitor_sites (id) on delete cascade,
+  url        text not null,
+  body       jsonb not null,
+  created_at timestamptz not null default now(),
+  claimed_at timestamptz,
+  status     int,
+  error      text
+);
+alter table public.monitor_hook_outbox enable row level security;
+revoke all on public.monitor_hook_outbox from anon, authenticated;
+
+-- For the relay only: hands over a queued request once, or null.
+create or replace function public.monitor_hook_claim(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v jsonb;
+begin
+  update public.monitor_hook_outbox set claimed_at = now()
+   where id = p_id and claimed_at is null and created_at > now() - interval '10 minutes'
+  returning jsonb_build_object('url', url, 'body', body) into v;
+  return v;
+end $$;
+revoke all on function public.monitor_hook_claim(bigint) from public, anon, authenticated;
+grant execute on function public.monitor_hook_claim(bigint) to service_role;
+
+-- For the relay only: what happened to a claimed request (the HTTP status, or why it wasn't sent).
+create or replace function public.monitor_hook_done(p_id bigint, p_status int, p_error text) returns void
+language sql security definer set search_path = '' as $$
+  update public.monitor_hook_outbox set status = p_status, error = left(p_error, 300)
+   where id = p_id and claimed_at is not null and status is null and error is null
+$$;
+revoke all on function public.monitor_hook_done(bigint, int, text) from public, anon, authenticated;
+grant execute on function public.monitor_hook_done(bigint, int, text) to service_role;
+
 -- Posts one alert to the site's chat and work order hooks. Returns how many it posted. Never raises.
 create or replace function public.monitor_send_hooks(p_site uuid, p_subject text, p_text text, p_detail jsonb) returns int
 language plpgsql security definer set search_path = '' as $$
-declare v_hooks jsonb; v_chat text; v_wo text; v_kind text; v_msg text; v_n int := 0;
+declare v_hooks jsonb; v_chat text; v_wo text; v_kind text; v_msg text; v_n int := 0; v_relay text; v_id bigint;
 begin
   select settings -> 'hooks' into v_hooks from public.monitor_sites where id = p_site;
   v_chat := v_hooks ->> 'chat'; v_wo := v_hooks ->> 'workorder';
@@ -119,10 +163,15 @@ begin
         else jsonb_build_object('text', v_msg) end);
     v_n := v_n + 1;
   end if;
-  if public.monitor_hook_host(v_wo) is not null then
-    perform net.http_post(url := v_wo, headers := jsonb_build_object('Content-Type', 'application/json'),
-      body := jsonb_build_object('source', 'Halberd', 'event', 'act_now', 'title', left(p_subject, 150),
-        'description', left(p_text, 4000), 'priority', 'high') || coalesce(p_detail, '{}'::jsonb));
+  select decrypted_secret into v_relay from vault.decrypted_secrets where name = 'hook_relay_url';
+  if public.monitor_hook_host(v_wo) is not null and v_relay is not null then
+    delete from public.monitor_hook_outbox where created_at < now() - interval '7 days';
+    insert into public.monitor_hook_outbox (site_id, url, body)
+    values (p_site, v_wo, jsonb_build_object('source', 'Halberd', 'event', 'act_now', 'title', left(p_subject, 150),
+        'description', left(p_text, 4000), 'priority', 'high') || coalesce(p_detail, '{}'::jsonb))
+    returning id into v_id;
+    perform net.http_post(url := v_relay, body := jsonb_build_object('id', v_id),
+      headers := jsonb_build_object('Content-Type', 'application/json'), timeout_milliseconds := 20000);
     v_n := v_n + 1;
   end if;
   return v_n;

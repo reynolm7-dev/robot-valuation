@@ -14,6 +14,8 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 | `monitor_site_members` | Which signed-in users belong to which site (`online.sql`) | The user, and staff |
 | `monitor_reports` | Weekly reports published to the online view (`online.sql`) | Staff and the site's members |
 | `monitor_shares` | Hashes of private report links and when they expire (`online.sql`) | Nobody directly; only through the share functions |
+| `monitor_hook_outbox` | Work-order webhooks waiting for the relay, and what happened to each, kept 7 days (`alerts.sql`) | Nobody directly; only the relay, through two functions |
+| `monitor_activity` | Who changed what on a site, the last 200 entries (`activity.sql`) | The site's members, through `monitor_site_activity`; not API keys |
 | `monitor_api_keys` | Hashes of API keys, their site, scope (read, or read and write) and last use (`api.sql`) | Nobody directly; members make, list and revoke keys through functions, and keys are used through `halberd_api` |
 
 | File | What it does |
@@ -23,6 +25,9 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 | `alerts.sql` | Act now and quiet-site emails (STA-64). Run after `monitor.sql`. Setup and checks are at the top of the file |
 | `online.sql` | The online view and share links (F12, F16). Run after `alerts.sql` |
 | `sites.sql` | Self-serve sites (a signed-in user adds a site and gets its upload token once, up to 5 each) and site settings saved from the website. Run after `online.sql` |
+| `api.sql` | API keys and `halberd_api`. Run after `sites.sql` |
+| `jobs.sql` | Customer job links. Run after `sites.sql` |
+| `activity.sql` | The activity log. Run after `sites.sql` |
 | `drop-marketplace.sql` | One-off: removes the old used-robot marketplace tables (dropped 7 Dec 2026) from a project set up before then. Run `schema.sql` again after it |
 
 ## Security
@@ -81,8 +86,17 @@ under Settings, "Alerts to chat and work orders", and they are saved in the site
 - **Work order:** any https address that takes JSON: `{ source, event: "act_now", title, description, priority: "high",
   site, robot, checks, hour_from }`. A Zapier, Make or Pipedream hook can turn it into a MaintainX, UpKeep, Fiix or
   Limble work order.
-- Plain http, IP addresses, `localhost`, `.local` and `.internal` hosts are refused, both in the app and in the database.
-- "Send a test" calls `monitor_test_hooks(site)`, for site members only. `monitor_send_hooks` can't be called by users.
+- Only https on port 443 to a public host name: IP addresses in any form, `localhost`, internal suffixes (`.local`,
+  `.internal`, `.lan` and the like) and wildcard-DNS services such as `nip.io` are refused, in the app and in the database.
+- Work orders are sent by the `hook-relay` Edge Function (`functions/hook-relay`), not by the database. pg_net, which
+  the database sends with, follows redirects and can't see where a name resolves. The relay sends only when every
+  address the name resolves to is public, never follows a redirect and reads back nothing but the status. The database
+  queues each request in `monitor_hook_outbox` (nobody but the relay can read it) and posts its id to the relay, which
+  claims it once. To set it up, deploy the function with JWT checks off, then
+  `select vault.create_secret('https://<project ref>.supabase.co/functions/v1/hook-relay', 'hook_relay_url');`.
+  Without that secret, work orders aren't sent. What happened to each: `select id, url, status, error from public.monitor_hook_outbox order by id desc limit 10;`
+- "Send a test" calls `monitor_test_hooks(site)`, for site members only, at most once a minute a site.
+  `monitor_send_hooks` can't be called by users.
 - An alert counts as sent if the email or any hook went out, so the one-a-day limit still holds.
 - Browser push notifications are not built: they need a signing key and a sender on a server. Chat apps cover phones
   for now.
@@ -119,6 +133,15 @@ A member can give a customer a private link to one job: `monitor_share_job(site,
 (only its SHA-256 is kept in `monitor_job_shares`), the link is `app/shared.html#j=<token>`, and
 `monitor_shared_job(token)` returns that job's name, customer, quantity, parts made, due date, expected finish and
 status, counted live from the robot's hourly summaries. It never returns robot data or other jobs. Links last 1 to 90
-days, at most 20 live a site; `monitor_unshare_job` ends them, and removing the job ends them too.
+days, at most 20 live a site; `monitor_unshare_job` ends them, and removing the job ends them too. A link's answer is
+kept for a minute (`cached` in `monitor_job_shares`), so however often a link is loaded, the robot data is counted at
+most once a minute.
 
-Site settings may be up to 64,000 bytes (jobs, shift sign-offs and the activity log live there).
+Site settings may be up to 64,000 bytes (jobs and shift sign-offs live there).
+
+## Activity log (activity.sql)
+
+Who changed what on a site: jobs, sign-offs, settings, alert addresses and customer links. Shown on Home and in
+Settings. `monitor_log_activity(site, what)` adds an entry for a member; the server sets who (the part of their email
+before the @) and when, at most 30 a minute a site. `monitor_site_activity(site)` returns the newest first. No one but
+staff can change or remove an entry, API keys can't read the log, and the last 200 a site are kept.

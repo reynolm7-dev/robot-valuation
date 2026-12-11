@@ -1,6 +1,6 @@
 -- A minimal stand-in for Supabase's auth schema and roles, so schema.sql and its security rules can be tested
 -- on plain Postgres (no Supabase account needed). Not used in production.
-create role anon nologin; create role authenticated nologin;
+create role anon nologin; create role authenticated nologin; create role service_role nologin;
 create schema auth;
 grant usage on schema auth to anon, authenticated;
 grant usage on schema public to anon, authenticated;

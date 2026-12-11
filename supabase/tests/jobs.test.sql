@@ -44,6 +44,21 @@ do $$ declare v jsonb := public.monitor_shared_job((select token from t_job)); b
   assert v ->> 'status' = 'ontime', 'on time: ' || v::text;
   assert v::text not like '%JOBTEST1%', 'robot serial leaked';
   assert public.monitor_shared_job('nope') is null and public.monitor_shared_job(null) is null, 'bad token';
+  assert public.monitor_shared_job((select token from t_job)) = v, 'second load within a minute differs';
+end $$;
+reset role;
+-- The second load is answered from the cache: new robot data doesn't show until the minute is up.
+insert into public.monitor_uploads (site_id, kind, name, body, bytes)
+select site_id, kind, 'jobtest-extra.json', body, bytes from public.monitor_uploads where name like 'jobtest-%' limit 1;
+do $$ begin
+  assert (public.monitor_shared_job((select token from t_job)) ->> 'made')::int = 360, 'cache not used';
+  update public.monitor_job_shares set cached_at = now() - interval '2 minutes';
+  assert (public.monitor_shared_job((select token from t_job)) ->> 'made')::int > 360, 'stale cache kept';
+end $$;
+delete from public.monitor_uploads where name = 'jobtest-extra.json';
+update public.monitor_job_shares set cached_at = null;
+set role anon; select set_config('request.jwt.claim.sub', '', false);
+do $$ begin
   begin perform count(*) from public.monitor_job_shares; raise exception 'anon read the shares';
   exception when insufficient_privilege then null; end;
   begin perform public.monitor_share_job((select site from t_job), 'j1'); raise exception 'anon shared';

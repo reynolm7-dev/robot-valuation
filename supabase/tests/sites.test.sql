@@ -66,15 +66,24 @@ do $$ begin
   assert public.monitor_hook_host('https://acme.webhook.office.com/x?a=1') = 'acme.webhook.office.com', 'Teams refused';
 end $$;
 truncate net.calls;
+insert into vault.decrypted_secrets values ('hook_relay_url', 'https://proj.supabase.co/functions/v1/hook-relay')
+  on conflict (name) do update set decrypted_secret = excluded.decrypted_secret;
 update public.monitor_sites set settings = jsonb_build_object('hooks', jsonb_build_object(
   'chat', 'https://hooks.slack.com/services/T0/B0/x', 'workorder', 'https://cmms.example.com/api/wo'))
   where id = (select (r->>'id')::uuid from t_site);
 insert into public.monitor_uploads (site_id, kind, name, body, bytes)
 select (r->>'id')::uuid, 'summary', 'summary-hook.json', jsonb_build_object('robot', jsonb_build_object('model', 'UR10e', 'serial', '20245500999'),
   'periodFrom', '2027-02-01T09:00:00.000Z', 'findings', '[{"check":"Joint temperature","level":"act","detail":"71 C"}]'::jsonb), 1 from t_site;
-do $$ declare s jsonb; w jsonb; begin
+do $$ declare s jsonb; w jsonb; r jsonb; begin
   select body into s from net.calls where url like 'https://hooks.slack.com/%';
-  select body into w from net.calls where url = 'https://cmms.example.com/api/wo';
+  assert not exists (select 1 from net.calls where url = 'https://cmms.example.com/api/wo'), 'work order posted straight from the database';
+  select body into r from net.calls where url = 'https://proj.supabase.co/functions/v1/hook-relay';
+  select body into w from public.monitor_hook_outbox where id = (r ->> 'id')::bigint and url = 'https://cmms.example.com/api/wo';
+  -- The relay claims a queued request once; a second claim, or one by a signed-in user, gets nothing.
+  assert public.monitor_hook_claim((r ->> 'id')::bigint) ->> 'url' = 'https://cmms.example.com/api/wo', 'relay claim';
+  assert public.monitor_hook_claim((r ->> 'id')::bigint) is null, 'claimed twice';
+  assert not has_function_privilege('authenticated', 'public.monitor_hook_claim(bigint)', 'execute'), 'members can claim';
+  assert not has_function_privilege('anon', 'public.monitor_hook_done(bigint, int, text)', 'execute'), 'anyone can mark done';
   assert s ->> 'text' like 'Act now: Joint temperature%', 'slack post: ' || coalesce(s::text, 'none');
   assert w ->> 'event' = 'act_now' and w ->> 'priority' = 'high' and w ->> 'robot' = 'UR10e 20245500999', 'work order post: ' || coalesce(w::text, 'none');
   assert w -> 'checks' = '["Joint temperature"]', 'work order checks: ' || w::text;
