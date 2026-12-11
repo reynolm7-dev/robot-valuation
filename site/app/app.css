@@ -772,3 +772,14 @@ body.tvmode .shell main { max-width: none; margin: 0; padding: clamp(12px, 2vw, 
 
 /* Mid widths: the short demo note, so the bar stays on one line */
 @media (min-width: 721px) and (max-width: 1100px) { .demobar .dlong { display: none } .demobar .dshort { display: inline } }
+
+/* Home setup guide: one task open at a time */
+.sguide { margin-bottom: 16px }
+.sghead { max-width: none; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px }
+.setup details { border-top: 1px solid var(--hairline) } .setup details:first-child { border-top: 0 }
+.setup summary { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 0; cursor: pointer; list-style: none; font-weight: 600 }
+.setup summary::-webkit-details-marker { display: none }
+.setup details.done summary span { color: var(--ink-muted); font-weight: 500; text-decoration: line-through }
+.setup details.done svg { stroke: var(--brass) }
+.sgbody { padding: 0 0 12px 30px; max-width: 62ch } .sgbody p { margin: 0 0 10px }
+.trialnote { margin: 6px 0 0; font-size: 14px; color: var(--ink-muted) }

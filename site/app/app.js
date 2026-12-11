@@ -751,6 +751,13 @@ function monthData() {
     causes: [...byCause.values()].sort((a, b) => b.seconds - a.seconds), alarms, fixes, repairs,
     goals: { met: gl.filter(g => g.met).length, total: gl.length, list: gl } };
 }
+// Under the greeting on a real site: how far into the four-week trial it is, and where the scorecard is.
+function trialNote() {
+  if (state.data.demo) return '';
+  const t = trialData(); if (!t || t.days >= 28) return '';
+  const left = Math.max(1, Math.ceil(28 - t.days));
+  return `<p class="trialnote">Free trial: ${left} day${left === 1 ? '' : 's'} left. <a href="#/trial">See what Halberd has found so far</a></p>`;
+}
 // The trial is the first four weeks; the scorecard is the owner's page until a week after it, then the monthly summary.
 const inTrial = () => { const t = trialData(); return !!t && t.days < 35; };
 // The trial scorecard, for Home and the printable page.
@@ -1429,12 +1436,12 @@ ${b.parts ? `<rect class="hnow" x="${x + 4}" y="${y(b.parts)}" width="${bw - 8}"
 function setupSteps() {
   const s = state.data.settings;
   return [
-    { done: state.robots.length > 0, text: 'Connect a robot', href: '#/connect', why: 'The monitor sends an hourly summary from the factory PC.' },
-    { done: !!s.shifts?.length, text: 'Set your shifts', href: '#/settings', why: 'Output and the handover follow your shifts.' },
-    { done: state.robots.length > 0 && state.robots.every(r => s.robots?.[r.serial]?.name), text: 'Name each robot', href: '#/settings', why: 'Names show everywhere instead of serial numbers.' },
-    { done: +s.eurPerPart > 0, text: 'Say what a part is worth', href: '#/settings', why: 'Turns parts into euro on this page and in every report.' },
-    { done: !!(s.hooks?.chat || s.hooks?.workorder) || !!state.data.demo, text: 'Send alerts to your team chat', href: '#/settings/setHooks', why: 'Teams, Slack or Google Chat, beside the email.' },
-    { done: +s.service?.everyHours > 0, text: 'Add the service interval', href: '#/settings', why: 'Halberd then says when each service falls due.' },
+    { done: state.robots.length > 0, text: 'Connect a robot', href: '#/connect', go: 'Connect a robot', why: 'Add your site, run the ten-second setup check on the factory PC, then start the monitor. It sends one summary an hour, read-only.' },
+    { done: !!s.shifts?.length, text: 'Set your shifts', href: '#/settings', go: 'Set shifts', why: 'Output, the handover sheet and the best-shift win all follow your shift times.' },
+    { done: state.robots.length > 0 && state.robots.every(r => s.robots?.[r.serial]?.name), text: 'Name each robot', href: '#/settings', go: 'Name robots', why: 'Names like "Cell 3: deburr and pack" show everywhere instead of serial numbers.' },
+    { done: +s.eurPerPart > 0, text: 'Say what a part is worth', href: '#/settings', go: 'Add part value', why: 'Turns parts into euro on this page, in the trial scorecard and in every report.' },
+    { done: !!(s.hooks?.chat || s.hooks?.workorder) || !!state.data.demo, text: 'Send alerts to your team chat', href: '#/settings/setHooks', go: 'Add chat alerts', why: 'Act now alerts post to Teams, Slack or Google Chat, so they reach a phone straight away.' },
+    { done: +s.service?.everyHours > 0, text: 'Add the service interval', href: '#/settings', go: 'Add interval', why: 'Halberd then says when each robot\'s service falls due, by hours switched on, and adds it to your calendar.' },
   ];
 }
 function todoItems() {
@@ -1478,14 +1485,14 @@ ${setupHtml()}`, 'home'); }
   const hr = +new Date(end * 1000).toLocaleString('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' });
   const hello = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
   const setup = setupSteps(), left = setup.filter(x => !x.done).length;
-  page(`<div class="hhead"><h1>${esc(hello)}</h1><p class="lead">${esc(d.name)}, data to ${esc(when(end * 1000))}.</p></div>
+  page(`<div class="hhead"><h1>${esc(hello)}</h1><p class="lead">${esc(d.name)}, data to ${esc(when(end * 1000))}.</p>${trialNote()}</div>
+${left && !setupHidden() ? `<div class="hcell sguide">${setupHtml(setup, { hide: true })}</div>` : ''}
 <div class="hgrid"><div class="hmain">
 <div class="hcell"><h2>Made today</h2>
 <div class="hfig"><div><span class="hbig">${num(t.parts)}</span><span class="hunit">parts</span></div>${t.eur != null ? `<div><span class="hbig">${eur(t.eur)}</span><span class="hunit">of output</span></div>` : ''}</div>
 <p class="small">${change || 'Nothing to set it against yet: the comparison starts a week after the first data.'}</p>
 ${hourBars(t.byHour, tz)}
 <p class="small muted">Counted at ${esc(nameOf(out))}, the last robot on the line${ppc() > 1 ? `, ${ppc()} parts a cycle` : ''}.${ep ? ` Valued at €${ep.toFixed(2)} a part from Settings.` : ' <a href="#/settings">Say what a part is worth</a> to see euro.'}</p></div>
-${left ? `<div class="hcell">${setupHtml(setup)}</div>` : ''}
 <div class="hcell"><h2>To do</h2>${todo.length ? `<ul class="todo">${todo.slice(0, 7).map(x => `<li class="${x.l}"><a href="${x.href}"><span class="tdmark">${x.l === 'task' ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/></svg>' : mark(x.l)}</span><span class="tdtext"><b>${esc(x.title)}</b>${x.pay ? `<span class="small muted">${esc(x.pay)}</span>` : ''}</span><span class="tdgo">${esc(x.go)}</span></a></li>`).join('')}</ul>${todo.length > 7 ? `<p class="small muted">${todo.length - 7} more on the <a href="#/robots">Robots</a> page.</p>` : ''}` : '<p class="result">Nothing to do. Every robot is at its normal, and every job is on time.</p>'}</div>
 <div class="hcell"><h2>Jobs</h2>${jobs.length ? `<ul class="jobmini">${jobs.map(j => `<li><a href="#/jobs"><span><b>${esc(j.job.name)}</b> <span class="muted small">${esc(j.job.customer || '')}</span></span><span class="jst ${j.p.status}">${esc(j.p.note)}</span></a>${progressBar(j.p)}<span class="small muted">${num(j.p.made)} of ${num(j.p.qty)}${j.p.eta ? `, done about ${esc(dayOf(j.p.eta))}` : ''}${j.p.due ? `, due ${esc(dayOf(j.p.due))}` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">No open jobs. Add a customer order and Halberd tracks it from the robot\'s own count.</p>'}
 <p><a class="btn secondary" href="#/jobs">${jobs.length ? 'All jobs' : 'Add a job'}</a></p></div>
@@ -1498,13 +1505,20 @@ ${ep ? `<dt>Output</dt><dd>${eur(wk * ep)}</dd>` : ''}<dt>Robots</dt><dd>${state
 <div class="hcell"><h2>Recent activity</h2>${activityHtml(4)}${(state.data.activity || []).length > 4 ? '<p class="small"><a href="#/settings/setActivity">See all activity</a></p>' : ''}</div>
 <div class="hcell"><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>
 </div></div>`, 'home', 'wide');
+  if ($('hideSetup')) $('hideSetup').onclick = () => { try { localStorage.setItem(setupKey(), '1'); } catch {} homePage(); say('Setup guide hidden. Settings still has every step.'); };
   renderShell();
 }
-function setupHtml(steps = setupSteps()) {
-  const done = steps.filter(x => x.done).length;
-  return `<h2>Set up your site</h2><p class="small">${done} of ${steps.length} done. Each step makes Halberd more useful.</p>
+// The setup guide: one task open at a time, the first one not done, each with what it gives and one button.
+const setupKey = () => `halberd-setup-hidden-${state.data?.id}`;
+function setupHidden() { try { return localStorage.getItem(setupKey()) === '1'; } catch { return false; } }
+function setupHtml(steps = setupSteps(), { hide = false } = {}) {
+  const done = steps.filter(x => x.done).length, first = steps.findIndex(x => !x.done);
+  const box = ok => `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="15" height="15"/>${ok ? '<path d="M6 10l3 3 5-6"/>' : ''}</svg>`;
+  return `<h2>Set up ${esc(state.data?.name || 'your site')}</h2>
+<p class="small sghead"><span class="muted">${done} of ${steps.length} tasks done. Each one makes Halberd more useful.</span>${hide ? '<button type="button" class="linkbtn" id="hideSetup">Hide the guide</button>' : ''}</p>
 <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${done}" aria-label="Setup done"><span style="width:${done / steps.length * 100}%"></span></div>
-<ul class="setup">${steps.map(x => `<li class="${x.done ? 'done' : ''}"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="15" height="15"/>${x.done ? '<path d="M6 10l3 3 5-6"/>' : ''}</svg><span>${x.done ? `<span>${esc(x.text)}</span>` : `<a href="${x.href}">${esc(x.text)}</a>`}<span class="small muted">${esc(x.why)}</span></span></li>`).join('')}</ul>`;
+<div class="setup">${steps.map((x, k) => `<details name="setup" class="${x.done ? 'done' : ''}"${k === first ? ' open' : ''}><summary>${box(x.done)}<span>${esc(x.text)}</span></summary>
+<div class="sgbody"><p class="small">${esc(x.why)}</p>${x.done ? '<p class="small muted">Done.</p>' : `<a class="btn" href="${x.href}">${esc(x.go || x.text)}</a>`}</div></details>`).join('')}</div>`;
 }
 const progressBar = p => `<div class="meter ${p.status}" role="progressbar" aria-valuemin="0" aria-valuemax="${p.qty}" aria-valuenow="${p.made}" aria-label="Parts made"><span style="width:${Math.min(100, p.share * 100)}%"></span></div>`;
 
