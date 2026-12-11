@@ -818,7 +818,7 @@ function tvRender() {
 <p class="tvclock"><time id="tvClock">${clock()}</time><span>${latest ? `Data to ${esc(when(latest))}` : 'No data yet'}</span></p></div>
 <div class="tvgrid">${state.robots.map(tvTile).join('')}
 ${mrows.map(x => { const l = x.a ? machineLevel(x.a) : 'learning'; return `<article class="tvtile mach ${l}" aria-label="${esc(x.m.machine.name)}, ${LEVEL_OF[l]}"><header><h2>${esc(x.m.machine.name)}</h2><p class="tvlvl lvl ${l}">${mark(l)} ${LEVEL_OF[l]}</p></header><p class="tvnote">${esc((t => t.charAt(0).toUpperCase() + t.slice(1))(x.a ? machineNote(x.a) : 'Learning its normal'))}</p></article>`; }).join('')}</div>
-<p class="tvfoot"><span>Halberd only reads the robots' data. ${d.demo ? 'Demo factory, made-up data.' : 'Updates every 5 minutes.'}</span>
+<p class="tvfoot"><span>Halberd only reads the robots' data. ${d.demo ? 'Demo factory, generated data.' : 'Updates every 5 minutes.'}</span>
 <span><button type="button" class="secondary small" id="tvFull">Full screen</button> <a href="#/home">Leave the TV board</a></span></p>`, 'tv', 'tv');
   $('tvFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => say('This browser would not go full screen. Press F11.', true));
   clearInterval(tvState.clock); tvState.clock = setInterval(() => { const c = $('tvClock'); if (c) c.textContent = clock(); else tvStop(); }, 30e3);
