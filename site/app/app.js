@@ -27,6 +27,7 @@ import { byMachine, analyseMachine, machinePeriod } from './engine/machines.js';
 import { todayOutput, wins, jobProgress, partsBetween, cycleStarts, signoffCheck, trialScore, explore, MEASURES, jobsFromCsv } from './engine/business.js';
 import { eventLog, timelineFor, dayKey } from './engine/timeline.js';
 import { timelineHtml } from './timeline-ui.js';
+import { robotMoney, siteMoney } from './engine/money.js';
 import { HEADLINE, METRICS, STATES, tally, headline, change, signedOff, robotState } from './engine/scorecard.js';
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
@@ -1850,7 +1851,7 @@ ${sp ? `<h2>${esc(sp.shift || 'Last 8 hours')}, ${esc(dayOf(sp.from))}, ${esc(hm
 // ---- Analytics: one period, against one comparison, in a fixed set of views ------------------------------------
 // Overview here; the scorecard, explore, the reports and the shop-floor board sit beside it as tabs.
 const anView = { period: '7', cmp: true };
-const AN_TABS = [['analytics', 'Overview', '#/analytics'], ['scorecard', 'Scorecard', '#/scorecard'], ['explore', 'Explore', '#/explore'], ['reports', 'Reports', '#/reports'], ['tv', 'Live view', '#/tv']];
+const AN_TABS = [['analytics', 'Overview', '#/analytics'], ['scorecard', 'Scorecard', '#/scorecard'], ['money', 'Money', '#/money'], ['explore', 'Explore', '#/explore'], ['reports', 'Reports', '#/reports'], ['tv', 'Live view', '#/tv']];
 const anNav = cur => `<nav class="subnav" aria-label="Analytics">${AN_TABS.map(([k, l, h]) => `<a href="${h}"${k === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 // The hour or day buckets of a span, and the same buckets moved back by `back` seconds (whole days kept on local midnights).
 function bucketsOf(sp, back = 0) {
@@ -1928,6 +1929,73 @@ ${anView.cmp && !hasCmp ? `<p class="small muted">No data yet for ${esc(sp.vs)},
 <div><h2>Running time by robot</h2>${list([...robots].sort((a, b) => b.h - a.h).map(x => [`<a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a>`, `${Math.round(x.h / hrs * 100)}% of the period`, `${x.h.toFixed(1)} h`]))}</div></div>`, 'reports', 'wide');
   $('anPeriod').onchange = e => { anView.period = e.target.value; analyticsPage(); $('anPeriod').focus(); };
   $('anCmp').onchange = e => { anView.cmp = e.target.value === '1'; analyticsPage(); $('anCmp').focus(); };
+}
+
+// ---- Money: what each robot saves while it runs, what it costs to run, and when it has paid for itself ----------
+// engine/money.js does the sums. Running hours and kWh are measured; the factory enters the rest under Your figures.
+const moneyView = { days: 30 };
+// The demo factory's figures are made up for the demo and say so on the page.
+const DEMO_MONEY_FIGS = [{ price: 58000, since: '2025-03-03', people: 0.5, runEurPerMonth: 150 }, { price: 64000, since: '2025-09-15', people: 0.5, runEurPerMonth: 150 }, { price: 72000, since: '2026-04-06', people: 0.5, runEurPerMonth: 180 }];
+function moneyFigs() {
+  const m = state.data.settings.money;
+  if (m || !state.data.demo) return m || { robots: {} };
+  return { labourEurPerHour: 32, robots: Object.fromEntries(state.robots.map((r, k) => [r.serial, DEMO_MONEY_FIGS[k % DEMO_MONEY_FIGS.length]])) };
+}
+function moneyPage() {
+  if (!state.robots.length) return page(`${anNav('money')}<h1>Money</h1><p>Money starts once a robot has sent its first hour.</p>`, 'reports');
+  const figs = moneyFigs(), end = dataEnd(), D = 86400, first = Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity]));
+  const from = moneyView.days === 'all' ? first : Math.max(first, end - moneyView.days * D), days = (end - from) / D;
+  const site = { labourEurPerHour: figs.labourEurPerHour, eurPerKwh: +state.data.settings.priceEurPerKwh || null };
+  const rows = state.robots.map(r => ({ r, x: robotMoney(r.hours, { from, to: end, fig: figs.robots?.[r.serial] || {}, site, partsPerCycle: ppc(), now: end }) }));
+  const tot = siteMoney(rows.map(y => y.x)), e = v => v == null ? 'n/a' : eur(v);
+  const yrs = v => v == null ? 'n/a' : v < 1 ? `${Math.max(1, Math.round(v * 12))} months` : `${v.toFixed(1)} years`;
+  const mon = t => new Date(t * 1000).toLocaleDateString('en-IE', { month: 'short', year: 'numeric' });
+  const paid = x => x.paybackYears == null ? `<span class="muted">${x.net != null && x.net <= 0 ? 'Not at this rate' : 'n/a'}</span>`
+    : `<div class="meter${x.paidShare >= 1 ? ' done' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(x.paidShare * 100)}" aria-label="Share paid back"><span style="width:${x.paidShare * 100}%"></span></div><span class="small">${x.paidShare >= 1 ? `Paid back about ${esc(mon(x.paidBackAt))}` : `${Math.round(x.paidShare * 100)}%, about ${esc(mon(x.paidBackAt))}`}</span>`;
+  const missing = [...new Set(rows.flatMap(y => y.x.missing))];
+  const periodName = moneyView.days === 'all' ? `since Halberd started, ${Math.round(days)} days` : `the last ${moneyView.days} days`;
+  page(`${anNav('money')}
+${pageHead({ title: 'Money', sub: `What each robot saves while it runs, what it costs to run, and when it pays for itself, over ${periodName}.`,
+    actions: `<div class="anpick"><label>Period <select id="moneyDays">${[[30, 'Last 30 days'], [7, 'Last 7 days'], ['all', 'Since Halberd started']].map(([k, l]) => `<option value="${k}"${String(k) === String(moneyView.days) ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>` })}
+${state.data.demo && !state.data.settings.money ? '<p class="small muted">The prices, dates and labour figures here are made up for the demo factory. Change them under Your figures to try your own.</p>' : ''}
+${missing.length ? `<p class="small">Add ${esc(missing.join(', '))} under <a href="#moneyFigs">Your figures</a> to see every number.</p>` : ''}
+<div class="kpis k4">
+<div class="kpi"><span class="kpil">Labour saved</span><span class="kpiv">${e(tot.labour)}</span><span class="kpis2">${tot.runHours != null ? `${num(tot.runHours)} running hours` : ''}</span></div>
+<div class="kpi"><span class="kpil">Net saving</span><span class="kpiv">${e(tot.net)}</span><span class="kpis2">after energy${tot.energy != null ? ` (${eur(tot.energy)})` : ''} and running costs</span></div>
+<div class="kpi"><span class="kpil">A year at this rate</span><span class="kpiv">${e(tot.perYear)}</span><span class="kpis2">estimate, if the robots keep running as they did</span></div>
+<div class="kpi"><span class="kpil">Pays back in</span><span class="kpiv">${esc(yrs(tot.paybackYears))}</span><span class="kpis2">${tot.price ? `${eur(tot.price)} for all the robots` : 'add what the robots cost'}</span></div></div>
+<h2>Robot by robot</h2>
+<div class="tablewrap"><table class="antable moneytable stack-sm"><tr><th scope="col">Robot</th><th scope="col">Running hours</th><th scope="col">Labour saved</th><th scope="col">Energy</th><th scope="col">Running costs</th><th scope="col">Net saving</th><th scope="col">A year at this rate</th><th scope="col">Paid back</th></tr>
+${rows.map(({ r, x }) => `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a></th><td data-label="Running hours">${num(x.runHours)}</td><td data-label="Labour saved">${e(x.labour)}</td><td data-label="Energy">${e(x.energy)}</td><td data-label="Running costs">${eur(x.other)}</td><td data-label="Net saving"><b>${e(x.net)}</b></td><td data-label="A year at this rate">${e(x.perYear)}</td><td class="mpaid" data-label="Paid back">${paid(x)}</td></tr>`).join('')}
+</table></div>
+<h2 id="moneyFigs">Your figures</h2>
+<p class="small muted">What only you know. Halberd measures the rest. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
+<form id="moneyForm"><div class="formgrid"><label>An hour of the work a robot does, € <input name="labour" type="number" min="0" step="0.5" value="${figs.labourEurPerHour ?? ''}" aria-describedby="labourNote"></label></div>
+<p id="labourNote" class="small muted">What an hour of a person doing that job costs you: wage, employer's PRSI and pension. Electricity is taken from Settings (${state.data.settings.priceEurPerKwh ? `€${(+state.data.settings.priceEurPerKwh).toFixed(2)} a kWh` : '<a href="#/settings">not set yet</a>'}).</p>
+<div class="tablewrap"><table class="stack-sm"><tr><th>Robot</th><th>What the cell cost, €</th><th>Went in</th><th>People's work it does</th><th>Other running costs, € a month</th></tr>
+${state.robots.map(r => { const f = figs.robots?.[r.serial] || {}, s = esc(r.serial); return `<tr><td data-label="Robot">${esc(nameOf(r))}</td><td data-label="What the cell cost, €"><input name="price_${s}" type="number" min="0" step="100" value="${f.price ?? ''}" aria-label="What ${esc(nameOf(r))} cost"></td>
+<td data-label="Went in"><input name="since_${s}" type="date" value="${esc(f.since || '')}" aria-label="When ${esc(nameOf(r))} went in"></td>
+<td data-label="People's work it does"><input name="people_${s}" type="number" min="0" step="0.5" value="${f.people ?? ''}" aria-label="People's work ${esc(nameOf(r))} does"></td>
+<td data-label="Other running costs, € a month"><input name="run_${s}" type="number" min="0" step="10" value="${f.runEurPerMonth ?? ''}" aria-label="Other running costs for ${esc(nameOf(r))}"></td></tr>`; }).join('')}</table></div>
+<p class="row"><button>Save figures</button></p></form>
+<h2>How each number is worked out</h2>
+<dl class="defs">
+<dt>Running hours</dt><dd>Measured. The hours the robot's program was running, from its own hourly summaries.</dd>
+<dt>Labour saved</dt><dd>Worked out. Running hours times the people's work it does, times what an hour of that work costs.</dd>
+<dt>Energy</dt><dd>Worked out. The kWh the robot measured, times your electricity price.</dd>
+<dt>Running costs</dt><dd>Entered. Your other running costs a month, for the days in the period.</dd>
+<dt>Net saving</dt><dd>Worked out. Labour saved, less energy and running costs.</dd>
+<dt>A year at this rate</dt><dd>Estimate. The net saving for the period, scaled to 365 days. It assumes the robot keeps running as it did.</dd>
+<dt>Paid back</dt><dd>Estimate. What the cell cost over a year at this rate, counted from the day it went in. Before Halberd was connected, it assumes the robot ran as it does now.</dd>
+</dl>`, 'reports', 'wide');
+  $('moneyDays').onchange = ev => { moneyView.days = ev.target.value === 'all' ? 'all' : +ev.target.value; moneyPage(); $('moneyDays').focus(); };
+  $('moneyForm').onsubmit = ev => { ev.preventDefault(); const f = new FormData(ev.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
+    const money = { labourEurPerHour: n('labour'), robots: {} };
+    for (const r of state.robots) { const x = { price: n(`price_${r.serial}`), since: f.get(`since_${r.serial}`) || undefined, people: n(`people_${r.serial}`), runEurPerMonth: n(`run_${r.serial}`) };
+      for (const k of Object.keys(x)) if (x[k] === undefined || Number.isNaN(x[k])) delete x[k];
+      if (Object.keys(x).length) money.robots[r.serial] = x; }
+    if (money.labourEurPerHour === undefined) delete money.labourEurPerHour;
+    busy(ev.submitter, async () => { await saveSettings(state.data, { ...state.data.settings, money }); await logActivity(state.data, 'Changed the money figures'); say('Figures saved. Money now uses them.'); moneyPage(); }); };
 }
 
 // ---- Scorecard: the five headline numbers, for the factory and each robot, with how each is worked out ----------
@@ -2221,7 +2289,7 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).filter(
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Analytics: any period against the one before', '#/analytics'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
+  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Analytics: any period against the one before', '#/analytics'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...(state.data.settings.jobs || []).map(j => ({ label: j.name, hint: ['Job', j.customer].filter(Boolean).join(', '), href: `#/job/${encodeURIComponent(j.id)}`, key: `${j.name} ${j.customer || ''} job order` })),
@@ -2261,7 +2329,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { analytics: analyticsPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
+const ROUTES = { money: moneyPage, analytics: analyticsPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
 async function route() {
   // Leaving a form with unsaved changes asks first; staying puts the address back without redrawing the page.
   if (state.holdRoute) { state.holdRoute = false; return; }
