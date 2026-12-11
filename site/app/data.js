@@ -50,7 +50,7 @@ function demoJobs(d) {
   return [
     { id: 'j1', name: 'Pump housings', customer: 'Order 1038', qty: round(partsBetween(hours, s1, end - 4 * day, p) * 0.95), robot: serial, start: at(s1), due: iso(end - 3 * day) },
     { id: 'j2', name: 'Valve bodies', customer: 'Order 1042', qty: round(partsBetween(hours, s2, end, p) + per * 3), robot: serial, start: at(s2), due: iso(end + 6 * day) },
-    { id: 'j3', name: 'Bearing caps', customer: 'Order 1047', qty: round(partsBetween(hours, s3, end, p) + per * 5), robot: serial, start: at(s3), due: iso(end + 3 * day) },
+    { id: 'j3', name: 'Bearing caps', customer: 'Order 1047', qty: round(partsBetween(hours, s3, end, p) + per * 7), robot: serial, start: at(s3), due: iso(end + 3 * day) },
     { id: 'j4', name: 'Motor flanges', customer: 'Order 1051', qty: round(per * 2), robot: serial, start: at(start(end + day)), due: iso(end + 5 * day) },
   ];
 }
