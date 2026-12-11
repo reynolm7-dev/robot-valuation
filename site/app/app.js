@@ -1,5 +1,5 @@
 // The online view: every feature, for the signed-in user's sites or for the demo factory. Pages are hash routes:
-//   #/robots  #/robot/<serial>  #/line  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
+//   #/robots  #/robot/<serial>  #/line  #/plan  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, createSite } from './data.js';
@@ -177,14 +177,10 @@ function renderShell(sel = null) {
       `<b class="tiph">Robots and machines, each against its own normal</b>${kv([...rows.map(x => [esc(nameOf(x.r)), `<span class="lvl ${lvlOf(x.a)}">${LEVEL_OF[lvlOf(x.a)]}</span>`]),
         ...mrows.map(x => { const l = x.a ? machineLevel(x.a) : 'learning'; return [esc(x.m.machine.name), `<span class="lvl ${l}">${LEVEL_OF[l]}</span>`]; })])}<p class="muted">The worst check decides each one's status.</p>`),
     prodNow != null && fig('tipProd', 'Robots running while on', `${pc(prodNow)}${prodNorm != null ? `<span class="norm">normal ${pc(prodNorm)}</span>` : ''}`,
-      `<b class="tiph">How this was worked out</b><p>Share of the time each robot was switched on that its program was running this week, averaged over the robots${prodNorm != null ? ', against the average of the weeks before' : ''}.</p>${kv(prod.map(y => [esc(nameOf(y.x.r)), `${pc(y.p.now)}${y.p.avg != null ? `, normal ${pc(y.p.avg)}` : ''}`]))}<p class="muted"><a href="#/history">See every week</a></p>`),
+      `<b class="tiph">How this was worked out</b><p>Share of the time each robot was switched on that its program was running this week, averaged over the robots${prodNorm != null ? ', against the average of the weeks before' : ''}.</p>${kv(prod.map(y => [esc(nameOf(y.x.r)), `${pc(y.p.now)}${y.p.avg != null ? `, normal ${pc(y.p.avg)}` : ''}`]))}<p class="muted"><a href="#/weeks">See every week</a></p>`),
     fig('tipStops', 'Stops this week', String(stops),
-      `<b class="tiph">Protective, safeguard and emergency stops</b>${kv(rows.map(x => [esc(nameOf(x.r)), String(stopsOf(x))]))}<p class="muted">Open a robot to see what came before each one. <a href="#/history">See every week</a></p>`),
-    sim && fig('tipParts', 'Parts, simulated', sim.parts.toLocaleString('en-IE'),
-      `<b class="tiph">How this was worked out</b><p>The line simulated over ${hours} shift hours from each robot's real cycle times and stops in the last two weeks.</p>
-${bn ? kv([['Held up by', esc(bn.station)], ['Bringing it level', `about ${Math.round(bn.extraPartsPerWeek)} more parts a week`]]) : ''}<p class="muted">Try a change on the Line page. <a href="#/history">See every week</a></p>`),
-    latest ? `<div class="fig plain"><span class="k">Latest data</span><span class="v">${esc(when(latest))}</span></div>` : '',
-    `<nav class="flinks" aria-label="More"><a href="#/journal">Journal${goalsAll.length ? `, ${goalsAll.filter(x => x.met).length} of ${goalsAll.length} goals met` : ''}</a><a href="#/history">Every week</a></nav>`
+      `<b class="tiph">Protective, safeguard and emergency stops</b>${kv(rows.map(x => [esc(nameOf(x.r)), String(stopsOf(x))]))}<p class="muted">Open a robot to see what came before each one. <a href="#/weeks">See every week</a></p>`),
+    `<nav class="flinks" aria-label="More">${latest ? `<span class="fresh">Data to ${esc(when(latest))}</span>` : ''}<a href="#/weeks">Weeks${goalsAll.length ? `, ${goalsAll.filter(x => x.met).length} of ${goalsAll.length} goals met` : ''}</a></nav>`
   ].filter(Boolean).join('');
   const chips = l => [...by(l).map(x => `<a class="achip ${l}" href="${open(x.r)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(nameOf(x.r))}, ${esc(noteOf(x.a))}</span></a>`),
     ...mrows.filter(x => machineLevel(x.a) === l).map(x => `<a class="achip ${l}" href="${machineHref(x.m.id)}">${mark(l)}<span class="w">${LEVEL[l]}</span><span>${esc(x.m.machine.name)}, ${esc(machineNote(x.a))}</span></a>`)];
@@ -262,10 +258,8 @@ ${x.n ? `<text x="${(xx + bw / 2).toFixed(1)}" y="${(H - h - 3).toFixed(1)}" tex
 
 function panelHtml(r, a) {
   const lvl = lvlOf(a), base = `#/robot/${encodeURIComponent(r.serial)}`, name = esc(nameOf(r));
-  const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear'], ['energy', 'Energy and stops'], ['records', 'Records']];
   const head = `<div class="vphead"><div><h2>${name}</h2><p class="spec">${esc([r.robot?.model, r.serial && `serial ${r.serial}`].filter(Boolean).join(', '))}</p></div>
-<a class="btn secondary" href="${base}">Open full record</a></div>
-<nav class="vptabs" aria-label="Sections of ${name}">${T.map(([k, l]) => `<a href="${base}/${k}">${l}</a>`).join('')}</nav>`;
+<a class="btn secondary" href="${base}">Open full record</a></div>`;
   if (!a?.now) return `${head}<div class="vpbody"><p class="vpstatus">${mark('learning')} Learning its normal</p><p>Findings start after 3 days of data.</p></div>`;
   const flags = a.findings.filter(f => f.level !== 'ok').sort((x, y) => (x.level === 'act' ? 0 : 1) - (y.level === 'act' ? 0 : 1));
   const w = a.trend.joints.filter(j => j.weeksLeft != null).sort((x, y) => x.weeksLeft - y.weeksLeft)[0];
@@ -279,7 +273,7 @@ function panelHtml(r, a) {
 ${stopsSpark(a)}
 ${quiet ? '<p class="small"><b>No data for 2 hours: check the monitor PC is on.</b></p>' : ''}
 ${flags.length ? flags.map(f => `<div class="vpfind"><h3 class="lvl ${f.level}">${mark(f.level)} ${esc(f.check)}</h3><p>${esc(f.detail)}</p>
-<div class="why"><span class="k">Why Halberd says so</span><p>${whyOf(f)}</p></div></div>`).join('')
+<details class="why"><summary class="k">Why Halberd says so</summary><p>${whyOf(f)}</p></details></div>`).join('')
   : '<p>Nothing needs attention this week. Every check is within this robot\'s normal.</p>'}
 ${report ? `<p><a href="#/report/${encodeURIComponent(report.id)}">${report.soFar ? 'Open this week\'s report so far' : `Open the report for the week to ${esc(report.week_ending)}`}</a></p>` : ''}</div>`;
 }
@@ -305,7 +299,7 @@ async function robotsPage(serial) {
   const stops = rows.flatMap(({ r, a }) => (a?.stops || []).map(st => ({ ...st, r }))).sort((x, y) => y.at - x.at);
   page(`<div class="fhead"><h1>${esc(d.name)}</h1>
 <p class="lead">How each robot and machine did this week, against its own normal. Select a cell on the plan to open it here.</p>
-<p class="small fprint">To print: the <a href="#/handover">shift handover sheet</a> for the next shift, and the <a href="#/month">monthly summary</a> for the owner.</p></div>
+</div>
 <div class="fgrid2">
 <section class="vpanel" id="vpanel" aria-label="${esc(nameOf(sel.r))}">${panelHtml(sel.r, sel.a)}</section>
 <section class="fcentre" aria-labelledby="floorTitle">
@@ -602,13 +596,14 @@ function historyData() {
 }
 function historyPage() {
   const h = historyData();
-  if (!h || h.weeks.length < 2) return page(`<h1>Every week</h1><p>Two weeks of data are needed before there is a history to draw.</p>`, 'robots');
+  if (!h || h.weeks.length < 2) return page(`<h1>Weeks</h1>${weeksGoals()}<p>Two weeks of data are needed before there is a history to draw.</p>`, 'robots');
   const { rows, weeks } = h, day = t => new Date(t * 1000).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
   const pts = key => weeks.map(w => ({ x: w.to, y: w[key] }));
   const head = `<tr><th>Week to</th>${weeks.map(w => `<th>${esc(day(w.to))}</th>`).join('')}</tr>`;
   const robotRows = (key, fmt) => rows.map((x, i) => `<tr><td>${esc(nameOf(x.r))}</td>${weeks.map(w => `<td>${w.cells[i] ? fmt(w.cells[i][key]) : '<span class="muted">No data</span>'}</td>`).join('')}</tr>`).join('');
-  page(`<h1>Every week</h1>
-<p class="lead">The figures along the top of the page, week by week over the last ${weeks.length} weeks. Each week ends on the same weekday as the latest data.</p>
+  page(`<h1>Weeks</h1>
+<p class="lead">This week's goals, then the figures along the top of the page week by week over the last ${weeks.length} weeks. Each week ends on the same weekday as the latest data.</p>
+${weeksGoals()}
 <h2>Parts made</h2>
 <p>Counted from each robot's cycles, so a part that passes through two robots counts at each. The line's own output is on the Line page.</p>
 <div class="charts">${chart('Parts through all the robots each week', 'parts', pts('parts'), null, { fromZero: true, span: 'One point a week' })}</div>
@@ -657,15 +652,16 @@ function monthData() {
     goals: { met: gl.filter(g => g.met).length, total: gl.length, list: gl } };
 }
 function monthPage() {
-  page(`<p><a href="#/robots">Back to the factory</a></p><h1>Monthly summary</h1>
+  page(`<p><a href="#/reports">Back to reports</a></p><h1>Monthly summary</h1>
 <p class="lead">One page for the owner: four weeks of output, how each robot used its time, what the lost time cost, what went wrong and what was put right. Print it, or save it as a PDF to send.</p>
 <div class="row inputs"><button id="printMonth">Print or save as PDF</button></div>
-<iframe id="monthFrame" class="report" title="Monthly summary" sandbox="allow-same-origin allow-modals"></iframe>`, 'robots');
+<iframe id="monthFrame" class="report" title="Monthly summary" sandbox="allow-same-origin allow-modals"></iframe>`, 'reports');
   $('monthFrame').srcdoc = renderMonthly(monthData());
   $('printMonth').onclick = () => $('monthFrame').contentWindow.print();
 }
-function journalPage() {
-  page(`<h1>Journal</h1>${journalHtml(state.robots.map(r => ({ name: nameOf(r), href: `#/robot/${encodeURIComponent(r.serial)}`, goals: insightsOf(r)?.goals || [] })))}`, 'robots');
+// This week's goals, one for each check that isn't OK, at the top of the Weeks page.
+function weeksGoals() {
+  return `<h2>Goals this week</h2>${journalHtml(state.robots.map(r => ({ name: nameOf(r), href: `#/robot/${encodeURIComponent(r.serial)}`, goals: insightsOf(r)?.goals || [] })))}`;
 }
 // The week by shift for every robot, for the Line page: when each one produced and where it stopped.
 function lineTimeline() {
@@ -674,23 +670,23 @@ function lineTimeline() {
     stops: a.stops.map(st => ({ ...st, href: st.id == null ? null : replayHref(st) })) })), state.site);
   return t ? `<h2>The week by shift</h2><p class="small muted">Darker is more time producing. Triangles are stops: select one to watch it in 3D.</p>${t}` : '';
 }
-function linePage() {
-  const s = state.data.settings;
-  if (state.robots.length < 2) return page(`<h1>Line</h1><p>The line view needs two or more robots on this site, in the order parts pass through them. <a href="?demo=1#/line">See it on the demo factory</a>.</p>`, 'line');
+function linePage(_, __, mode = 'line') {
+  const s = state.data.settings, isPlan = mode === 'plan', tab = isPlan ? 'plan' : 'line';
+  if (state.robots.length < 2) return page(`<h1>${isPlan ? 'Plan' : 'Line'}</h1><p>The ${isPlan ? 'planning tools need' : 'line view needs'} two or more robots on this site, in the order parts pass through them. <a href="?demo=1#/${tab}">See it on the demo factory</a>.</p>`, tab);
   const since = Date.now() / 1000 - 14 * 86400;
   const stations = state.robots.map(r => stationProfile(nameOf(r), r.hours, { from: since }));
   const opts = () => ({ hoursPerWeek: +$('lHours').value || 40, eurPerPart: $('lEur').value === '' ? null : +$('lEur').value });
-  page(`<h1>Line</h1>
-<p class="lead">The robots in the order parts pass through them, simulated from their real cycle times and stops over the last two weeks. Change the order in <a href="#/settings">Settings</a>.</p>
+  page(`<h1>${isPlan ? 'Plan' : 'Line'}</h1>
+<p class="lead">${isPlan ? 'Try a change before making it, or a new robot before buying it. The same simulation of the line as the Line page, from each robot\'s real cycle times and stops over the last two weeks.' : 'The robots in the order parts pass through them, simulated from their real cycle times and stops over the last two weeks. Change the order in <a href="#/settings">Settings</a>. To try a change, use <a href="#/plan">Plan</a>.'}</p>
 <div class="row inputs"><label>Hours the line runs a week <input id="lHours" type="number" min="1" max="168" value="${s.hoursPerWeek || 40}"></label>
 <label>Value of a part, € <input id="lEur" type="number" min="0" step="0.1" value="${s.eurPerPart ?? ''}"></label></div>
-<div id="lineToday"></div>
+${isPlan ? '' : `<div id="lineToday"></div>
 <h2>The line, by measure</h2>
 <p>The plan coloured by one measure at a time. Select a cell to open it on the Robots page.</p>
 <div id="floorPlan"></div>
 ${lineTimeline()}
-${lineInsights()}
-<h2>What if</h2>
+${lineInsights()}`}
+${isPlan ? `<h2>What if</h2>
 <p>Try a change before making it. The same simulation, run with and without it.</p>
 <form id="whatIf" class="row inputs">
   <label>Change <select name="kind" id="wiKind"><option value="parallel">Add a second robot at</option><option value="speed">Speed up</option><option value="hours">Run more hours a week</option><option value="fix">Fix the repeated stops at</option><option value="remove">See the most a change can add at</option></select></label>
@@ -712,7 +708,7 @@ place, -400, 550, 80</textarea></label>
   <div><button>Plan it</button></div>
 </form>
 <div id="planOut"></div>
-<p class="muted">Joint speeds and reach are from Universal Robots' data sheets as Halberd last read them: check against the current sheet before ordering. A prediction is only trusted to within 10%.</p>`, 'line');
+<p class="muted">Joint speeds and reach are from Universal Robots' data sheets as Halberd last read them: check against the current sheet before ordering. A prediction is only trusted to within 10%.</p>` : ''}`, tab);
   const today = () => {
     const o = opts(), sim = simulate(stations, { hours: o.hoursPerWeek });
     const b = bottleneck(stations, { eurPerPart: o.eurPerPart, partsPerWeek: sim.parts });
@@ -726,9 +722,9 @@ ${stations.map((st, k) => { const x = sim.stations[k]; return `<tr><td>${esc(st.
 <span class="small muted">Busy ${pc(x.busy)}, waiting for parts ${pc(x.starved)}, blocked by the next ${pc(x.blocked)}</span></td></tr>`; }).join('')}
 </table></div>`;
   };
-  $('lHours').oninput = $('lEur').oninput = today;
+  if (!isPlan) { $('lHours').oninput = $('lEur').oninput = today;
   today();
-  { const { rows, sim, bn } = shellData(), p = planHtml(rows, { bn, sim, s, href: r => `#/robots/${encodeURIComponent(r.serial)}` }); $('floorPlan').innerHTML = p.html; p.wire(); }
+  const { rows, sim, bn } = shellData(), p = planHtml(rows, { bn, sim, s, href: r => `#/robots/${encodeURIComponent(r.serial)}` }); $('floorPlan').innerHTML = p.html; p.wire(); return; }
   // The form asks only for what the chosen change needs: a percentage to speed up, hours to add, a station to change.
   const wiShape = () => { const k = $('wiKind').value;
     $('wiBy').hidden = !['speed', 'hours'].includes(k); $('wiStation').hidden = k === 'hours';
@@ -843,6 +839,8 @@ function reportsPage() {
   const weeks = [...new Set(all.map(r => r.week_ending))].sort().reverse();
   page(`<h1>Reports</h1>
 <p class="lead">One report a robot a week: findings against its normal, production by shift, wear, energy and stops. ${state.data.demo ? 'In the demo they are made in your browser from the simulated data.' : 'Share one with your integrator through a private link that expires.'}</p>
+<div class="printset"><a class="printcard" href="#/handover"><b>Shift handover sheet</b><span>One page for the next shift: what needs looking at and the stops.</span></a>
+<a class="printcard" href="#/month"><b>Monthly summary</b><span>One page for the owner: four weeks of output and what the lost time cost.</span></a></div>
 <div class="listbar">
   <label class="search"><span>Search</span><input id="repQ" type="search" placeholder="Robot or report name" value="${esc(v.q)}" aria-keyshortcuts="/"></label>
   ${state.robots.length > 1 ? `<label class="filter"><span>Robot</span><select id="repRobot"><option value="">All robots</option>${state.robots.map(r => `<option value="${esc(r.serial)}"${r.serial === v.robot ? ' selected' : ''}>${esc(nameOf(r))}</option>`).join('')}</select></label>` : ''}
@@ -927,7 +925,7 @@ function settingsPage() {
   const order = state.robots.map(r => r.serial);
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
-<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a></nav>
+<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/connect">Connect a robot</a></nav>
 <form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>
 <p class="muted">Times on the hour, in the factory's time. A shift can run past midnight. Leave a row's name empty to drop it.</p>
@@ -967,7 +965,7 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 <p class="muted small">From the readings for the hour starting ${esc(when(Date.parse(hour.periodFrom)))}.${state.data.demo ? ' In the demo, nothing is sent.' : ''}</p>`
       : `<p class="muted">None of ${esc(nameOf(r))}'s hourly readings would have sent an alert yet.${lvlOf(analysis(r)) === 'act' ? ` Its Act now this week comes from the weekly check of repeated stops, which doesn't send an email: alerts go out on one hour's readings.` : ''}</p>`; };
   if ($('alertRobot')) { $('alertRobot').onchange = alertShow; alertShow(); }
-  document.querySelectorAll('.setnav a').forEach(a => a.onclick = e => { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+  document.querySelectorAll('.setnav a[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
   $('settingsForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
     const raw = { ...s, timezone: f.get('timezone').trim() || 'Europe/Dublin', shifts: [], unattended: [], robots: { ...(s.robots || {}) }, spares: [] };
     for (let k = 0; k < 4; k++) { const name = f.get(`sname${k}`).trim(); if (!name) continue;
@@ -984,7 +982,7 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 // ---- Connect a robot -------------------------------------------------------------------------------------------------
 function connectPage() {
   const signedIn = !!session();
-  page(`<h1>Connect a robot</h1>
+  page(`${state.data ? '<p><a href="#/settings">Back to settings</a></p>' : ''}<h1>Connect a robot</h1>
 <p class="lead">A small program on a PC in the factory reads the robot over the network, read-only, and sends one summary an hour. Nothing is installed on the robot and its program isn't changed.</p>
 <h2>What you need</h2>
 <ul class="steps"><li>A Universal Robots e-Series or CB3 arm on the factory network.</li><li>A Windows or Linux PC on the same network that stays on (an old office PC is fine).</li><li>Ports 30004 and 29999 open from that PC to the robot. They usually are.</li></ul>
@@ -996,7 +994,7 @@ ${signedIn ? `<h2>1. Add your site</h2>
 <li>Save the settings file from step 1 as <code>C:\\halberd\\agent.json</code>, with the robot's IP address in <code>host</code>.</li>
 <li>Run <code>node C:\\halberd\\monitor\\agent.mjs --config C:\\halberd\\agent.json</code>. It says when it has connected.</li>
 <li>Within the hour, the robot appears on the Robots tab. Findings start after 3 days, once it has learned the robot's normal.</li></ol>
-<p class="muted">Halberd sets this up with you on the first visit. Email the founder if anything doesn't connect.</p>`, 'connect');
+<p class="muted">Halberd sets this up with you on the first visit. Email the founder if anything doesn't connect.</p>`, 'settings');
   if (!signedIn) return;
   $('newSite').onsubmit = e => { e.preventDefault(); const name = new FormData(e.target).get('name');
     busy(e.submitter, async () => {
@@ -1092,11 +1090,11 @@ function handoverPage() {
   const label = (sp, so) => `${sp.shift ? `${sp.shift}${so ? ', so far' : ''}` : 'The 8 hours before'}, ${hm(sp.from)} to ${hm(sp.to)}`;
   // A handover is usually for the shift that is ending: open on the last full shift unless this one has run 4 hours.
   const which = now.to - now.from >= 4 * 3600 ? 'current' : 'previous';
-  page(`<p><a href="#/robots">Back to the factory</a></p><h1>Shift handover</h1>
+  page(`<p><a href="#/reports">Back to reports</a></p><h1>Shift handover</h1>
 <p class="lead">One page for the next shift: what needs looking at, the stops in the shift with any cause found, and what each robot did. Print it, or save it as a PDF to send.</p>
 <div class="row inputs"><label>Shift <select id="handWhich"><option value="previous"${which === 'previous' ? ' selected' : ''}>${esc(label(prev, false))}</option><option value="current"${which === 'current' ? ' selected' : ''}>${esc(label(now, true))}</option></select></label>
 <button id="printHand">Print or save as PDF</button></div>
-<iframe id="handFrame" class="report" title="Shift handover sheet" sandbox="allow-same-origin allow-modals"></iframe>`, 'robots');
+<iframe id="handFrame" class="report" title="Shift handover sheet" sandbox="allow-same-origin allow-modals"></iframe>`, 'reports');
   const show = () => { $('handFrame').srcdoc = renderHandover(handoverData($('handWhich').value)); };
   $('handWhich').onchange = show; show();
   $('printHand').onclick = () => $('handFrame').contentWindow.print();
@@ -1104,7 +1102,7 @@ function handoverPage() {
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Journal', '#/journal'], ['Every week', '#/history'], ['Monthly summary', '#/month']];
+  const pages = [['Robots', '#/robots'], ['Line', '#/line'], ['Plan: what if and a new cell', '#/plan'], ['Parts', '#/parts'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Weeks and goals', '#/weeks'], ['Monthly summary', '#/month']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
@@ -1140,7 +1138,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { robots: robotsPage, robot: robotPage, line: linePage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: journalPage, history: historyPage, month: monthPage, machine: machineRoute };
+const ROUTES = { robots: robotsPage, robot: robotPage, line: linePage, plan: (a, b) => linePage(a, b, 'plan'), weeks: historyPage, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: historyPage, history: historyPage, month: monthPage, machine: machineRoute };
 async function route() {
   say('');
   const [, name = 'robots', arg, sub] = location.hash.split('/');

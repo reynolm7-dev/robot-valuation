@@ -39,9 +39,9 @@ export function oeeHtml(list, { partsLink = '#/parts' } = {}) {
 ${rows.map(({ name, o }) => `<tr><td data-label="Robot">${esc(name)}</td>
 <td class="num" data-label="Availability">${pc(o.availability)}</td>
 <td class="num" data-label="Speed">${pc(o.speed)}${o.faster ? ' <span class="small muted">faster than ideal</span>' : ''}</td>
-<td class="num" data-label="Quality">${o.quality == null ? `<a href="${partsLink}" class="small">Link inspection results</a>` : `${(o.quality * 100).toFixed(1)}% <span class="small muted">of ${o.inspected.toLocaleString('en-IE')}</span>`}</td>
+<td class="num" data-label="Quality">${o.quality == null ? '<span class="muted small">Not linked</span>' : `${(o.quality * 100).toFixed(1)}% <span class="small muted">of ${o.inspected.toLocaleString('en-IE')}</span>`}</td>
 <td class="num" data-label="OEE">${o.oee != null ? `<b>${pc(o.oee)}</b>` : `<span class="muted">${pc(o.withoutQuality)} before quality</span>`}</td></tr>`).join('')}</table></div>
-<p class="muted small">Availability: share of switched-on time the program ran. Speed: cycles made against the time they'd take at the ideal cycle, which is ${rows.some(x => x.o.idealFrom === 'target') ? 'the target cycle in Settings' : 'each robot\'s own normal from its first days (set a target cycle in Settings to use that instead)'}. Quality: good parts over parts inspected this week, from the inspection results linked on the Parts page. OEE multiplies the three; without quality it isn't a full OEE.</p>`;
+<p class="muted small">Availability: share of switched-on time the program ran. Speed: cycles made against the time they'd take at the ideal cycle, which is ${rows.some(x => x.o.idealFrom === 'target') ? 'the target cycle in Settings' : 'each robot\'s own normal from its first days (set a target cycle in Settings to use that instead)'}. Quality: good parts over parts inspected this week${rows.some(x => x.o.quality == null) ? `. <a href="${partsLink}">Link inspection results on the Parts page</a> to add it` : ', from the inspection results linked on the Parts page'}. OEE multiplies the three; without quality it isn't a full OEE.</p>`;
 }
 
 // This week against last week and the weeks before. w: weekOnWeek(). Arrows say better or worse, not up or down.

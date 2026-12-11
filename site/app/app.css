@@ -594,7 +594,8 @@ table.hist tr.tot td { font-weight: 600; border-top: 1px solid var(--rule-strong
   .demobar select { min-height: 36px; padding: 2px 8px; font-size: 14px }
 
   .figs { display: grid; grid-template-columns: 1fr 1fr }
-  .figs > .fig:nth-child(n+3), .figs > .fig.plain, .figs > .flinks { display: none }
+  .figs > .fig:nth-child(n+3) { display: none }
+  .figs > .flinks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; border-left: 0; border-top: 1px solid var(--hairline); padding: 8px 16px }
   .figbtn { width: 100%; padding: 10px 16px; min-height: 0 }
   .fig .v { font-size: 20px; gap: 8px }
   .fig .v .lvl { font-size: 15px }
@@ -624,3 +625,18 @@ table.hist tr.tot td { font-weight: 600; border-top: 1px solid var(--rule-strong
   .vphead, .vpbody { padding-left: 16px; padding-right: 16px }
   .tourcard { bottom: calc(60px + env(safe-area-inset-bottom)) }
 }
+
+/* Decluttered pieces: the reasoning behind a finding opens on request; data freshness sits with the Weeks link;
+   the two printable sheets are cards at the top of Reports. */
+details.why summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px }
+details.why summary::-webkit-details-marker { display: none }
+details.why summary::before { content: ""; width: 0; height: 0; border-left: 5px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .15s }
+details.why[open] summary::before { transform: rotate(90deg) }
+details.why:not([open]) { padding-bottom: 10px }
+@media (prefers-reduced-motion: reduce) { details.why summary::before { transition: none } }
+.flinks .fresh { color: var(--ink-muted) }
+.printset { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 0 0 18px }
+.printcard { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px; background: var(--surface); color: var(--ink); text-decoration: none }
+.printcard b { font: 700 19px/1.2 "Grenze", Georgia, serif }
+.printcard span { font-size: 14px; color: var(--ink-muted) }
+.printcard:hover { border-color: var(--ink) }
