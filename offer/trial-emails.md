@@ -13,8 +13,7 @@ Send the morning after the first full shift. Fill it from the shift table in the
 
 Hi [first name],
 
-Halberd has been reading [robot name] ([model], serial [serial number]) since [time] yesterday. It only reads: nothing
-on the robot or its program has changed.
+Halberd has been reading [robot name] ([model], serial [serial number]) since [time] yesterday.
 
 Here's its first [day / shift]:
 

@@ -7,7 +7,7 @@ No logo image: many company mail systems block images in first emails, and a tex
 
 ```
 [Your name]
-Founder, Assay
+Founder, Halberd
 Used industrial robots, tested and valued, in Ireland
 Student at Trinity College Dublin
 reynolm7@tcd.ie

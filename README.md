@@ -1,6 +1,6 @@
 # Halberd: robot health monitoring
 
-Since 7 December 2026 Halberd's product is **robot monitoring**: weekly, read-only health reports for the robots already
+Since 7 December 2026 Halberd's product is **robot monitoring**: weekly health reports for the robots already
 in a factory. The monitor is in `monitor/` (see `monitor/README.md`).
 
 The website is in `site/`, laid out exactly as it is published:
