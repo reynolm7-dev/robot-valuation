@@ -17,6 +17,7 @@ import { renderEnergy } from './engine/energy.js';
 import { repeatedLines, repeatedStops, stopStory, sinceFix } from './engine/stops.js';
 import { JOINTS, LIMITS } from './engine/rules.js';
 import { checkFix, fixLabel } from './engine/fixes.js';
+import { noteSignals, signalsLine, searchNotes, ruleSuggestions, suggestedRule } from './engine/notes.js';
 import { comparator } from './figures.js';
 import { lineFigure } from './line-figure.js';
 import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy, UR_MODELS } from './engine/line.js';
@@ -595,7 +596,7 @@ async function robotPage(serial, sub) {
   // A site's reports name their robot in the title ("…, serial 20235300101"); one without a serial can only be placed
   // when the site has a single robot.
   const reports = state.data.reports.filter(x => reportRobot(x) === r.serial);
-  const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Reports'], ['timeline', 'Timeline']];
+  const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Reports'], ['timeline', 'Timeline'], ['notes', 'Notes']];
   const tab = T.some(([k]) => k === sub) ? sub : 'health';
   const bc = a.base?.meanCurrent?.[j], nc = a.now?.meanCurrent?.[j];
   const gauge = tab === 'health' && bc > 0 && nc > 0 ? comparator({ joint: JOINTS[j], base: bc, now: nc, limits: LIMITS.currentRise }) : null;
@@ -625,6 +626,7 @@ ${a.stops.map(s => `<tr><td class="num" data-label="When">${esc(when(s.at * 1000
 <p class="row"><a href="#" id="stopsCsv" class="btn secondary">Download every stop as CSV</a></p>
 <p class="muted small">Once you find why a stop happened, note it here. It shows in this robot's weekly reports${state.data.demo ? ', and in the demo it stays in this browser' : ' for everyone on this site'}.</p>` : '<p class="muted">None recorded this week.</p>'}
 ${(() => { const dn = insightsOf(r)?.down; return dn ? `<h2>Where the time went</h2>${downtimeLead(dn.lostS, dn.rows, nameOf(r))}${paretoHtml(dn.rows, { lostS: dn.lostS })}` : ''; })()}`,
+    notes: () => notesBlock(`robot:${r.serial}`),
     timeline: () => `<h2>Timeline</h2><p class="muted small">What happened to this robot, newest first: stops and the causes found, service, alerts, changes and comments.</p><div id="tlBox"></div>`,
     records: () => `<h2>Weekly reports</h2>
 ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">${x.soFar ? 'This week so far' : `Week to ${esc(x.week_ending)}`}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
@@ -635,6 +637,7 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
 <section class="rtab" aria-label="${T.find(([k]) => k === tab)[1]}">${body[tab]()}</section>`, 'robots', '', same ? '.rtabs' : null);
   if (gauge) gauge.mount(document.querySelector('.rtab'));
   if (tab === 'timeline') drawTimeline($('tlBox'), `robot:${r.serial}`);
+  if (tab === 'notes') bindNotes(() => robotPage(serial, 'notes'));
   if (tab === 'health' && $('cmpWith')) {
     // Drawn at the width it has, so its labels stay readable on a phone instead of shrinking with the picture.
     const cw = () => Math.min(640, ($('cmpOut').clientWidth || 640) > 900 ? 640 : ($('cmpOut').clientWidth || 640) - 26);
@@ -707,7 +710,68 @@ ${state.machines.length ? `<h2>Machines on the line</h2><p>Blocked means the mac
 function machineRoute(id) {
   const x = machineRows().find(y => y.m.id === id);
   if (!x) return page('<p>That machine isn\'t on this site. <a href="#/robots">Back to the factory</a></p>', 'robots');
-  page(machinePage(x.m, x.a, mark), 'robots');
+  page(machinePage(x.m, x.a, mark) + `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`, 'robots');
+  bindNotes(() => machineRoute(id));
+}
+// ---- Notes from the floor: what people know about a robot or machine, pinned with the signals from that moment.
+const notesOf = () => state.data.settings.notes || [];
+const subjectName = sub => { if (sub?.startsWith('robot:')) { const r = state.robots.find(y => y.serial === sub.slice(6)); return r ? nameOf(r) : sub.slice(6); }
+  if (sub?.startsWith('machine:')) return state.machines.find(y => y.m.id === sub.slice(8))?.m.machine.name || sub.slice(8); return ''; };
+const subjectLink = sub => sub.startsWith('robot:') ? `#/robot/${encodeURIComponent(sub.slice(6))}/notes` : `#/machine/${encodeURIComponent(sub.slice(8))}`;
+// What Halberd measured when the note was pinned, in words.
+const noteSig = n => n.machineState ? `${n.machineState.level === 'ok' ? 'Normal' : LEVEL[n.machineState.level]}: ${n.machineState.note}` : signalsLine(n.signals);
+const noteItem = (n, { where = false } = {}) => `<li class="note"><p class="notetext">${esc(n.text)}</p>
+<p class="small muted">${where ? `<a href="${subjectLink(n.subject)}">${esc(subjectName(n.subject))}</a>, ` : ''}${esc(n.by)}, ${esc(when(n.at * 1000))}${n.by === myName() ? ` <button type="button" class="linkbtn" data-delnote="${esc(n.id)}">Delete</button>` : ''}</p>
+<p class="small notesig"><span class="muted">Measured then:</span> ${esc(noteSig(n))}</p></li>`;
+// The note form and this subject's notes, newest first. With no subject, the form asks which robot or machine.
+function notesBlock(subject) {
+  const list = subject ? notesOf().filter(n => n.subject === subject).sort((a, b) => b.at - a.at) : [];
+  const opts = !subject && `<label>Robot or machine <select name="subject" required>${state.robots.map(r => `<option value="robot:${esc(r.serial)}">${esc(nameOf(r))}</option>`).join('')}${machineRows().map(x => `<option value="machine:${esc(x.m.id)}">${esc(x.m.machine.name)}</option>`).join('')}</select></label>`;
+  return `${subject ? '<h2>Notes from the floor</h2>' : ''}<p class="small muted">What you know about ${subject ? 'it' : 'a robot or machine'} that the data doesn't say: a sound, a smell, what happens after a cold start. Halberd pins what it measured at the time, so the note and the data read together. ${state.data.demo ? 'In the demo, notes stay in this browser.' : 'Everyone on this site sees it.'}</p>
+<form id="noteForm" class="noteform"${subject ? ` data-subject="${esc(subject)}"` : ''}>${opts || ''}<label>Note <textarea name="text" rows="2" maxlength="300" required placeholder="For example: squeals before the gripper fails"></textarea></label><p class="row"><button>Pin note</button></p></form>
+${subject ? (list.length ? `<ul class="notes">${list.map(n => noteItem(n)).join('')}</ul>` : '<p class="small muted">No notes yet.</p>') + `<p class="small"><a href="#/notes">All notes on the site</a></p>` : ''}`;
+}
+function bindNotes(redraw) {
+  const f = $('noteForm');
+  if (f) f.onsubmit = e => { e.preventDefault();
+    busy(e.submitter, async () => {
+      const subject = f.dataset.subject || f.subject.value, text = f.text.value.trim().replace(/\s+/g, ' ').slice(0, 300);
+      if (!text) throw new Error('Write the note first.');
+      const at = Math.floor(Date.now() / 1000), when = state.data.demo ? Math.min(at, dataEnd()) : at;
+      const n = { id: `${at}-${Math.floor(Math.random() * 1e6)}`, subject, text, by: myName(), at };
+      if (subject.startsWith('robot:')) n.signals = noteSignals(state.robots.find(r => r.serial === subject.slice(6))?.hours || [], when);
+      else { const x = machineRows().find(y => y.m.id === subject.slice(8)); n.machineState = x?.a ? { level: machineLevel(x.a), note: machineNote(x.a) } : null; }
+      await saveList(state.data, 'notes', [n, ...notesOf()], `Pinned a note on ${subjectName(subject)}: ${text}`, subject.startsWith('robot:') ? subject : 'site');
+      say('Note pinned, with what Halberd measured at the time.'); redraw();
+    }); };
+  document.querySelectorAll('[data-delnote]').forEach(b => b.onclick = async () => {
+    if (!await ask('Delete this note? It goes for everyone on the site, and can\'t be undone.', 'Delete note')) return;
+    busy(b, async () => { await saveList(state.data, 'notes', notesOf().filter(n => n.id !== b.dataset.delnote)); say('Note deleted.'); redraw(); });
+  });
+  document.querySelectorAll('[data-mkrule]').forEach(b => b.onclick = () => busy(b, async () => {
+    if (rulesOf().length >= MAX_RULES) throw new Error(`A site can have ${MAX_RULES} rules. Delete one on the Rules page first.`);
+    const g = ruleSuggestions(notesOf(), rulesOf())[+b.dataset.mkrule], rule = suggestedRule(g, newRuleId());
+    await saveList(state.data, 'rules', [...rulesOf(), rule], `Made a rule from notes: ${rule.name}`);
+    state.firedKey = null; say('Rule made. Check it and change anything you like.'); location.hash = `#/rules/${encodeURIComponent(rule.id)}`;
+  }));
+}
+const notesView = { q: '', subject: '' };
+function notesPage() {
+  const all = notesOf(), subjects = [...new Set(all.map(n => n.subject))];
+  const shown = searchNotes(notesView.subject ? all.filter(n => n.subject === notesView.subject) : all, notesView.q, subjectName);
+  const sug = ruleSuggestions(all, rulesOf());
+  page(`${pageHead({ title: 'Notes from the floor', sub: 'What people on the site know about each robot and machine, with what Halberd measured when each note was pinned. They show on the robot\'s page and in its weekly report.' })}
+${sug.length ? `<div class="notesug">${sug.map((g, k) => `<div class="sugrow"><p><b>${g.notes.length} notes on ${esc(subjectName(`robot:${g.serial}`))} with ${esc(g.check.toLowerCase())} flagged.</b> <span class="small muted">Newest: “${esc(g.notes[0].text)}”</span></p><p class="small">Make it a rule: when ${esc(g.check.toLowerCase())} reaches ${g.level === 'act' ? 'Act now' : 'Watch'} on this robot, add a to-do named after the note, so everyone knows what to look for.</p><button type="button" class="secondary" data-mkrule="${k}">Make it a rule</button></div>`).join('')}</div>` : ''}
+<div class="cards c21"><div><h2>All notes</h2>
+<form class="listtools" id="noteSearch" role="search"><label class="vh" for="noteQ">Search notes</label><input id="noteQ" type="search" placeholder="Search notes, people or checks" value="${esc(notesView.q)}">
+<label class="vh" for="noteSub">Robot or machine</label><select id="noteSub"><option value="">Every robot and machine</option>${subjects.map(x => `<option value="${esc(x)}"${x === notesView.subject ? ' selected' : ''}>${esc(subjectName(x))}</option>`).join('')}</select></form>
+${shown.length ? `<ul class="notes">${shown.map(n => noteItem(n, { where: true })).join('')}</ul>` : `<p class="small muted notesempty">${all.length ? 'No notes match. Try fewer words.' : 'No notes yet. Pin the first one here or on a robot\'s Notes tab.'}</p>`}</div>
+<div><h2>Pin a note</h2>${notesBlock(null)}</div></div>`, 'robots', 'wide');
+  const redraw = () => { notesPage(); };
+  $('noteQ').oninput = ev => { notesView.q = ev.target.value; clearTimeout(notesView.t); notesView.t = setTimeout(() => { notesPage(); const q = $('noteQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 200); };
+  $('noteSearch').onsubmit = e => e.preventDefault();
+  $('noteSub').onchange = ev => { notesView.subject = ev.target.value; notesPage(); $('noteSub').focus(); };
+  bindNotes(redraw);
 }
 // The ledger's figures week by week: parts made, stops and how many robots needed someone, each from the robots' own
 // hours. A week that falls in a robot's first days, while it learns its normal, has no status for that robot.
@@ -1600,9 +1664,9 @@ ${left && !setupHidden() ? `<div class="cards"><div class="sguide">${setupHtml(s
 <div class="sechead"><h2 class="plainh">This week</h2></div>
 <div class="cards c3"><div><h2>Wins this week</h2>${w.length ? `<ul class="wins">${w.map(x => `<li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><b>${esc(x.title)}</b><span class="small muted">${esc(x.detail)}</span></span></li>`).join('')}</ul>` : '<p class="small muted">Wins show here as the weeks build up: a best shift, more parts than last week, days without a safety stop.</p>'}</div>
 <div><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
-${trial ? `<div><h2>Since Halberd started</h2><p class="small muted">Week ${trial.week}, from ${esc(dayOf(trial.start))}.</p><ul class="hlist">${trialLines(trial).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small cardfoot"><a href="#/trial">Trial scorecard</a></p></div>` : `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>`}</div>
+${trial ? `<div><h2>Since Halberd started</h2><p class="small muted">Week ${trial.week}, from ${esc(dayOf(trial.start))}.</p><ul class="hlist">${trialLines(trial).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small cardfoot"><a href="#/trial">Trial scorecard</a></p></div>` : `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>`}</div>
 <div class="cards ${trial ? 'c2' : 'c1'}"><div><h2>What happened</h2>${happenedHtml(5)}<p class="small cardfoot"><a href="#/timeline">See the timeline</a></p></div>
-${trial ? `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>` : ''}</div>`, 'home', 'wide');
+${trial ? `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>` : ''}</div>`, 'home', 'wide');
   document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => busy(b, async () => { if (await markTodo(todo[+b.dataset.todo], b.dataset.st || null)) homePage(); }));
   bindRail();
   if ($('hideSetup')) $('hideSetup').onclick = () => { try { localStorage.setItem(setupKey(), '1'); } catch {} homePage(); say('Setup guide hidden. Settings still has every step.'); };
@@ -2348,11 +2412,12 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).filter(
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Analytics: any period against the one before', '#/analytics'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
+  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Analytics: any period against the one before', '#/analytics'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...(state.data.settings.jobs || []).map(j => ({ label: j.name, hint: ['Job', j.customer].filter(Boolean).join(', '), href: `#/job/${encodeURIComponent(j.id)}`, key: `${j.name} ${j.customer || ''} job order` })),
     ...state.data.reports.filter(x => x.id && !x.soFar).slice(0, 30).map(x => ({ label: x.title || `Week to ${x.week_ending}`, hint: 'Report', href: `#/report/${encodeURIComponent(x.id)}`, key: `${x.title || ''} ${x.week_ending || ''} report` })),
+    ...notesOf().slice(0, 60).map(n => ({ label: n.text.length > 70 ? `${n.text.slice(0, 70)}…` : n.text, hint: `Note on ${subjectName(n.subject)} by ${n.by}`, href: subjectLink(n.subject), key: `${n.text} ${n.by} ${subjectName(n.subject)} note` })),
     ...(state.data.activity || []).filter(x => x.kind === 'comment').slice(0, 50).map(x => ({ label: x.what.length > 70 ? `${x.what.slice(0, 70)}…` : x.what, hint: `Comment by ${x.who}`,
       href: x.subject?.startsWith('job:') ? `#/job/${encodeURIComponent(x.subject.slice(4))}` : x.subject?.startsWith('robot:') ? `#/robot/${encodeURIComponent(x.subject.slice(6))}/timeline` : '#/timeline', key: `${x.what} ${x.who} comment` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
@@ -2388,7 +2453,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { money: moneyPage, analytics: analyticsPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
+const ROUTES = { notes: notesPage, money: moneyPage, analytics: analyticsPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;

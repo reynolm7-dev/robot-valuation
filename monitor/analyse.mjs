@@ -10,6 +10,7 @@ import { wearTrend, sparesForecast, renderWear } from './wear.mjs';
 import { stopStory, renderStops, stopsFinding } from './stops.mjs';
 import { energy, renderEnergy } from './energy.mjs';
 import { features, riskScore } from './risk.mjs';
+import { renderNotes } from './notes.mjs';
 
 const DAY = 86400;
 const day = t => new Date(t * 1000).toISOString().slice(0, 10);
@@ -66,7 +67,8 @@ export function weeklyReport(data, opts = {}) {
   const extra = `${renderProduction(a.production, site)}
 ${renderWear(a.trend, a.spares)}
 ${renderEnergy(a.power, site.raw.priceEurPerKwh)}
-${renderStops(a.stops, site.timezone, site.raw.causes || {})}`;
+${renderStops(a.stops, site.timezone, site.raw.causes || {})}
+${renderNotes(site.raw.notes || [], a.robot.serial, a.start, a.end, site.timezone)}`;
   const n = a.now.minutes;
   return renderReport({
     robot: a.robot, base: a.base, now: a.now, charts, extra, nowLabel: 'This week', title: opts.title || 'Weekly robot health report', list: a.findings,

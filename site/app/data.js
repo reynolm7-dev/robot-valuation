@@ -6,6 +6,7 @@ import { demoSite, FACTORIES } from './engine/demo-site.js';
 import { weeklyReport, byRobot } from './engine/analyse.js';
 import { siteSettings } from './engine/shifts.js';
 import { partsBetween } from './engine/business.js';
+import { noteSignals } from './engine/notes.js';
 
 const DAY = 86400e3;
 
@@ -33,7 +34,7 @@ export function demoData(factory = 'shop') {
   }
   // Alerts go out for the same checks as on a real site: joint current, joint temperature, safety stops.
   const alerts = d.hours.flatMap(h => (h.findings || []).filter(f => f.level === 'act' && /joint current|temperature|Safety stops/.test(f.check)).map(f => ({ at: h.periodFrom, robot: h.robot.serial, check: f.check })));
-  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [], todo: demoKeptObj(factory, 'todo'), rules: demoKept(factory, 'rules') || DEMO_RULES, fixes: demoKept(factory, 'fixes') || d.fixes || [] }, activity: demoKept(factory, 'activity') || [], hours: d.hours, events: d.events, reports,
+  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [], todo: demoKeptObj(factory, 'todo'), rules: demoKept(factory, 'rules') || DEMO_RULES, fixes: demoKept(factory, 'fixes') || d.fixes || [], notes: demoKept(factory, 'notes') || demoNotes(d) }, activity: demoKept(factory, 'activity') || [], hours: d.hours, events: d.events, reports,
     alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: factory === 'shop' ? d.partsCsv : null, qualityCsv: factory === 'shop' ? d.qualityCsv : null };
   made.set(factory, demo);
   return demo;
@@ -54,6 +55,19 @@ function demoJobs(d) {
     { id: 'j4', name: 'Motor flanges', customer: 'Order 1051', qty: round(per * 2), robot: serial, start: at(start(end + day)), due: iso(end + 5 * day) },
   ];
 }
+// Notes people left in the demo machine shop: two on Cell 1's gripper as it slows this week, so the Notes page offers
+// a rule, and one on Cell 2. Each is pinned with the signals Halberd measured around then, as a real note would be.
+function demoNotes(d) {
+  if (d.factory !== 'shop') return [];
+  const hoursOf = s => d.hours.filter(h => h.robot.serial === s), end = Math.max(...d.hours.map(h => Date.parse(h.periodFrom) / 1000));
+  const at = (s, daysAgo, hour) => { const t = Math.floor((end - daysAgo * 86400) / 86400) * 86400 + hour * 3600 + 1200;
+    return hoursOf(s).map(h => Date.parse(h.periodFrom) / 1000).filter(x => x <= t).at(-1) + 1200; };
+  return [
+    ['20235300101', 1, 10, 'Gripper hisses on the first picks after a stop. Air line fitting by the valve feels loose.', 'Maintenance'],
+    ['20235300102', 4, 15, 'Shoulder warm to the touch on the late shift. Smells of grease near the base.', 'Cell lead'],
+    ['20235300101', 3, 7, 'Slow to close on the lathe chuck first thing. Sounds like it is hissing.', 'Night shift'],
+  ].map(([s, days, hour, text, by], k) => { const t = at(s, days, hour); return { id: `demo-note-${k}`, subject: `robot:${s}`, text, by, at: t, signals: noteSignals(hoursOf(s), t) }; });
+}
 const KEPT = (f, k) => `halberd.demo.${k}.${f}`;
 // Two rules the demo starts with, so the Rules page and the to-dos they add can be seen.
 const DEMO_RULES = [
@@ -66,7 +80,7 @@ function demoKept(f, k) { try { const v = JSON.parse(localStorage.getItem(KEPT(f
 // Customer jobs and shift sign-offs, kept in the site settings with the rest (at most 30 jobs and 60 sign-offs, so the
 // settings stay small). In the demo they're kept in this browser.
 export async function saveList(data, key, list, note = null, subject = null) {
-  const max = { jobs: 30, signoffs: 60, rules: 20, fixes: 30 }[key];
+  const max = { jobs: 30, signoffs: 60, rules: 20, fixes: 30, notes: 100 }[key];
   if (!max) throw new Error(`Unknown list ${key}`);
   const raw = { ...data.settings, [key]: list.slice(0, max) };
   if (data.demo) { try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); } catch { /* private window */ } data.settings = raw; }
