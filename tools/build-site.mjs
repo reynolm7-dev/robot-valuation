@@ -107,7 +107,7 @@ for (const f of pages) {
     `<meta property="og:url" content="${url}">`,
     `<meta property="og:image" content="${SITE}${card}">`,
     `<meta property="og:image:width" content="1200">`, `<meta property="og:image:height" content="630">`,
-    `<meta property="og:image:alt" content="${card === "img/share.png" ? "Halberd: weekly health reports for the robots in your factory. Read-only." : attr(title.replace(/: Halberd$/, "")) + ", on Halberd"}">`,
+    `<meta property="og:image:alt" content="${card === "img/share.png" ? "Halberd: weekly health reports for the robots in your factory." : attr(title.replace(/: Halberd$/, "")) + ", on Halberd"}">`,
     `<meta name="twitter:card" content="summary_large_image">`,
     `<link rel="icon" href="${up}img/favicon-32.png" sizes="32x32" type="image/png">`,
     `<link rel="icon" href="${up}img/favicon.svg" type="image/svg+xml">`,
