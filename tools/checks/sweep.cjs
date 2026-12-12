@@ -50,7 +50,7 @@ async function check(p, label) {
     await p.goto(BASE + 'app/?demo=1#/robots'); await p.waitForSelector('#vpanel', { timeout: 30000 });
     await check(p, `${tag} demo robots`); n++;
     const tab = async (hash, sel, label) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 30000 }); await p.waitForTimeout(150); await check(p, `${tag} demo ${label}`); n++; };
-    await tab('#/home', '#hrail .rtot', 'home');
+    await tab('#/home', '#hout .rtot', 'home');
     await tab('#/analytics', '.anline', 'analytics');
     await tab('#/money', '.moneytable', 'money');
     await tab('#/jobs', '.jobtable', 'jobs');

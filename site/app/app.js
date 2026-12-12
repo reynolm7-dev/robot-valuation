@@ -262,7 +262,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
 // Runs after each render and whenever a page fills in a part later (the line summary, traced parts, a robot tab).
 function frameSections(root = $('page')) {
   const parents = new Set([...root.querySelectorAll('h2')].map(h => h.parentElement)
-    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile')));
+    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead')));
   for (const p of parents) {
     let win = null;
     for (const el of [...p.children]) {
@@ -1549,20 +1549,19 @@ ${setupHtml()}`, 'home'); }
   const hello = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
   const setup = setupSteps(), left = setup.filter(x => !x.done).length;
   page(`<div class="hhead"><h1>${esc(hello)}</h1><p class="lead">${esc(d.name)}, data to ${esc(when(end * 1000))}.</p>${trialNote()}</div>
-<div class="hgrid"><div class="hmain">
 <div class="hscore"><p class="small muted">Each of the last 7 days, and the week against the 7 days before. <a href="#/scorecard">Scorecard</a></p>${scoreTiles(7, { spark: true })}</div>
-${left && !setupHidden() ? `<div class="hcell sguide">${setupHtml(setup, { hide: true })}</div>` : ''}
-<div class="hcell"><h2>To do</h2>${todo.length ? `<ul class="todo">${todo.slice(0, 7).map((x, k) => `<li class="${x.l}${x.mark?.state === 'taken' ? ' taken' : ''}"><a href="${x.href}"><span class="tdmark">${x.l === 'task' ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/></svg>' : mark(x.l)}</span><span class="tdtext"><b>${esc(x.title)}</b>${x.pay ? `<span class="small muted">${esc(x.pay)}</span>` : ''}${x.mark?.state === 'taken' ? `<span class="small tdby">Taken by ${esc(x.mark.by)}, ${esc(when(x.mark.at * 1000))}</span>` : ''}</span><span class="tdgo">${esc(x.go)}</span></a>${x.key ? `<span class="tdacts">${x.mark?.state === 'taken' ? `<button type="button" class="linkbtn" data-todo="${k}" data-st="">Put back</button>` : `<button type="button" class="linkbtn" data-todo="${k}" data-st="taken">Take it</button>`}<button type="button" class="linkbtn" data-todo="${k}" data-st="done">Done</button></span>` : ''}</li>`).join('')}</ul>${todo.length > 7 ? `<p class="small muted">${todo.length - 7} more on the <a href="#/robots">Robots</a> page.</p>` : ''}` : '<p class="result">Nothing to do. Every robot is at its normal, and every job is on time.</p>'}</div>
-<div class="hcell"><h2>Jobs</h2>${jobs.length ? `<ul class="jobmini">${jobs.map(j => `<li><a href="#/job/${encodeURIComponent(j.job.id)}"><span><b>${esc(j.job.name)}</b> <span class="muted small">${esc(j.job.customer || '')}</span></span><span class="jst ${j.p.status}">${esc(j.p.note)}</span></a>${progressBar(j.p)}<span class="small muted">${num(j.p.made)} of ${num(j.p.qty)}${j.p.eta ? `, done about ${esc(dayOf(j.p.eta))}` : ''}${j.p.due ? `, due ${esc(dayOf(j.p.due))}` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">No open jobs. Add a customer order and Halberd tracks it from the robot\'s own count.</p>'}
-<p><a class="btn secondary" href="#/jobs">${jobs.length ? 'All jobs' : 'Add a job'}</a></p></div>
-</div><div class="hside">
-<div class="hcell hrail" id="hrail">${outputRail()}</div>
-<div class="hcell"><h2>Wins this week</h2>${w.length ? `<ul class="wins">${w.map(x => `<li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><b>${esc(x.title)}</b><span class="small muted">${esc(x.detail)}</span></span></li>`).join('')}</ul>` : '<p class="small muted">Wins show here as the weeks build up: a best shift, more parts than last week, days without a safety stop.</p>'}</div>
-${trial ? `<div class="hcell"><h2>Since Halberd started</h2><p class="small muted">Week ${trial.week}, from ${esc(dayOf(trial.start))}.</p><ul class="hlist">${trialLines(trial).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small"><a href="#/trial">Trial scorecard</a></p></div>` : ''}
-<div class="hcell"><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
-<div class="hcell"><h2>What happened</h2>${happenedHtml(5)}<p class="small"><a href="#/timeline">See the timeline</a></p></div>
-<div class="hcell"><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>
-</div></div>`, 'home', 'wide');
+${left && !setupHidden() ? `<div class="cards"><div class="sguide">${setupHtml(setup, { hide: true })}</div></div>` : ''}
+<div id="hout">${outputSection()}</div>
+<div class="sechead"><h2 class="plainh">Work</h2></div>
+<div class="cards c21"><div><h2>To do</h2>${todo.length ? `<ul class="todo">${todo.slice(0, 3).map((x, k) => `<li class="${x.l}${x.mark?.state === 'taken' ? ' taken' : ''}"><a href="${x.href}"><span class="tdmark">${x.l === 'task' ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/></svg>' : mark(x.l)}</span><span class="tdtext"><b>${esc(x.title)}</b>${x.pay ? `<span class="small muted">${esc(x.pay)}</span>` : ''}${x.mark?.state === 'taken' ? `<span class="small tdby">Taken by ${esc(x.mark.by)}, ${esc(when(x.mark.at * 1000))}</span>` : ''}</span><span class="tdgo">${esc(x.go)}</span></a>${x.key ? `<span class="tdacts">${x.mark?.state === 'taken' ? `<button type="button" class="linkbtn" data-todo="${k}" data-st="">Put back</button>` : `<button type="button" class="linkbtn" data-todo="${k}" data-st="taken">Take it</button>`}<button type="button" class="linkbtn" data-todo="${k}" data-st="done">Done</button></span>` : ''}</li>`).join('')}</ul>${todo.length > 3 ? `<p class="small muted cardfoot">${todo.length - 3} more on the <a href="#/robots">Robots</a> page.</p>` : ''}` : '<p class="result">Nothing to do. Every robot is at its normal, and every job is on time.</p>'}</div>
+<div><h2>Jobs</h2>${jobs.length ? `<ul class="jobmini">${jobs.map(j => `<li><a href="#/job/${encodeURIComponent(j.job.id)}"><span><b>${esc(j.job.name)}</b> <span class="muted small">${esc(j.job.customer || '')}</span></span><span class="jst ${j.p.status}">${esc(j.p.note)}</span></a>${progressBar(j.p)}<span class="small muted">${num(j.p.made)} of ${num(j.p.qty)}${j.p.eta ? `, done about ${esc(dayOf(j.p.eta))}` : ''}${j.p.due ? `, due ${esc(dayOf(j.p.due))}` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">No open jobs. Add a customer order and Halberd tracks it from the robot\'s own count.</p>'}
+<p class="cardfoot"><a class="btn secondary" href="#/jobs">${jobs.length ? 'All jobs' : 'Add a job'}</a></p></div></div>
+<div class="sechead"><h2 class="plainh">This week</h2></div>
+<div class="cards c3"><div><h2>Wins this week</h2>${w.length ? `<ul class="wins">${w.map(x => `<li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><b>${esc(x.title)}</b><span class="small muted">${esc(x.detail)}</span></span></li>`).join('')}</ul>` : '<p class="small muted">Wins show here as the weeks build up: a best shift, more parts than last week, days without a safety stop.</p>'}</div>
+<div><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
+${trial ? `<div><h2>Since Halberd started</h2><p class="small muted">Week ${trial.week}, from ${esc(dayOf(trial.start))}.</p><ul class="hlist">${trialLines(trial).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small cardfoot"><a href="#/trial">Trial scorecard</a></p></div>` : `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>`}</div>
+<div class="cards ${trial ? 'c2' : 'c1'}"><div><h2>What happened</h2>${happenedHtml(5)}<p class="small cardfoot"><a href="#/timeline">See the timeline</a></p></div>
+${trial ? `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>` : ''}</div>`, 'home', 'wide');
   document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => busy(b, async () => { await markTodo(todo[+b.dataset.todo], b.dataset.st || null); homePage(); }));
   bindRail();
   if ($('hideSetup')) $('hideSetup').onclick = () => { try { localStorage.setItem(setupKey(), '1'); } catch {} homePage(); say('Setup guide hidden. Settings still has every step.'); };
@@ -1580,8 +1579,8 @@ function periodSpan(p) {
   const n = +p, from = dayStartOf(ds - (n - 1) * D + 43200);
   return { from, to: end, prev: [from - n * D, end - n * D], vs: `the ${n} days before`, step: 'day', days: n };
 }
-function railBars(bs, label) {
-  const W = 320, H = 132, L = 40, R = 4, T = 8, B = 20, max = Math.max(1, ...bs.map(b => b.parts || 0));
+function railBars(bs, label, { W = 320, H = 132 } = {}) {
+  const L = 40, R = 4, T = 8, B = 20, max = Math.max(1, ...bs.map(b => b.parts || 0));
   const nice = (() => { const e = 10 ** Math.floor(Math.log10(max)), m = max / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; })();
   const bw = (W - L - R) / bs.length, gap = Math.min(2, bw * 0.2), y = v => T + (1 - v / nice) * (H - T - B);
   const grid = [nice, nice / 2, 0].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"${v ? ' class="g"' : ''}/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`).join('');
@@ -1589,7 +1588,7 @@ function railBars(bs, label) {
   const ticks = bs.map((b, k) => b.tick ? `<text x="${(L + k * bw + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle">${esc(b.tick)}</text>` : '').join('');
   return `<svg class="hbars rbars" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}${bars}${ticks}</svg>`;
 }
-function outputRail() {
+function outputSection() {
   const p = homeView.period, sp = periodSpan(p), out = outputRobot(), ep = eurPart(), n = ppc(), site = state.site, tz = site.timezone;
   const parts = partsBetween(out.hours, sp.from, sp.to, n), first = Math.min(...out.hours.map(h => Date.parse(h.periodFrom) / 1000));
   const prev = first <= sp.prev[0] + 3600 ? partsBetween(out.hours, sp.prev[0], sp.prev[1], n) : null;
@@ -1608,21 +1607,21 @@ function outputRail() {
   const shifts = [...by].sort((a, b) => b[1] - a[1]), hrs = (sp.to - sp.from) / 3600;
   const run = state.robots.map(r => ({ r, h: r.hours.filter(h => { const a = Date.parse(h.periodFrom) / 1000; return a >= sp.from && a < sp.to; })
     .reduce((t, h) => t + (h.summary?.productiveShare || 0) * (h.summary?.poweredMinutes || 0) / 60, 0) })).sort((a, b) => b.h - a.h).slice(0, 3);
-  return `<h2>Output</h2><div class="rhead"><label class="rpick">Period <select id="homePeriod">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}"${k === String(p) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label></div>
-<div class="rsec"><div class="rtot"><span class="hbig">${num(parts)}</span><span class="hunit">parts</span>${ep ? `<span class="rval">${eur(parts * ep)}</span>` : ''}</div>
-<p class="small">${delta}</p></div>
-<div class="rsec"><h3>Parts over time</h3>${bs.some(b => b.parts) ? railBars(bs, `Parts made each ${sp.step}, ${PERIODS[p].toLowerCase()}`) : '<p class="small muted">No parts counted in this period.</p>'}</div>
-<div class="rsec"><h3>Breakdown</h3><dl class="hkv"><dt>Counted by Halberd</dt><dd>${num(parts)}</dd>
+  return `<div class="sechead"><h2 class="plainh">Output</h2><label class="rpick">Period <select id="homePeriod">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}"${k === String(p) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label></div>
+<div class="cards c211"><div><h2>Parts made</h2><div class="rtot"><span class="hbig">${num(parts)}</span><span class="hunit">parts</span>${ep ? `<span class="rval">${eur(parts * ep)}</span>` : ''}</div>
+<p class="small">${delta}</p>
+${bs.some(b => b.parts) ? railBars(bs, `Parts made each ${sp.step}, ${PERIODS[p].toLowerCase()}`, { W: 600, H: 170 }) : '<p class="small muted">No parts counted in this period.</p>'}
+<p class="small muted cardfoot">Counted at ${esc(nameOf(out))}, the last robot on the line${n > 1 ? `, ${n} parts a cycle` : ''}.${ep ? ` Valued at €${ep.toFixed(2)} a part.` : ' <a href="#/settings">Say what a part is worth</a> to see euro.'}</p></div>
+<div><h2>Breakdown</h2><dl class="hkv"><dt>Counted by Halberd</dt><dd>${num(parts)}</dd>
 <dt>Scrap at sign-off</dt><dd>${q ? `−${num(q.scrap)}` : '<a href="#/shifts">None yet</a>'}</dd>
 <dt class="rtotal">Good parts</dt><dd class="rtotal">${num(parts - (q?.scrap || 0))}</dd></dl>
-<p class="small muted">${q ? `Scrap from ${q.shifts} shift sign-off${q.shifts === 1 ? '' : 's'} in this period.` : 'No shift signed off in this period, so no scrap is taken off.'}</p></div>
-<div class="rsec"><h3>By shift</h3>${!site.shifts.length ? '<p class="small muted"><a href="#/settings">Set your shifts</a> to split output by shift.</p>' : shifts.length ? `<ul class="rlist">${shifts.map(([k, v]) => `<li><span>${esc(k)}<span class="small muted">${Math.round(v / parts * 100)}% of the parts</span></span><b>${num(v)}</b></li>`).join('')}</ul>` : '<p class="small muted">No parts counted in this period.</p>'}</div>
-<div class="rsec"><h3>Longest running</h3><ul class="rlist">${run.map(x => `<li><span><a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a><span class="small muted">${Math.round(x.h / hrs * 100)}% of the period</span></span><b>${x.h.toFixed(1)} h</b></li>`).join('')}</ul></div>
-<p class="small muted">Counted at ${esc(nameOf(out))}, the last robot on the line${n > 1 ? `, ${n} parts a cycle` : ''}.${ep ? ` Valued at €${ep.toFixed(2)} a part from Settings.` : ' <a href="#/settings">Say what a part is worth</a> to see euro.'}</p>`;
+<p class="small muted cardfoot">${q ? `Scrap from ${q.shifts} shift sign-off${q.shifts === 1 ? '' : 's'} in this period.` : 'No shift signed off in this period, so no scrap is taken off.'}</p></div>
+<div><h2>Where it ran</h2><h3 class="minih">By shift</h3>${!site.shifts.length ? '<p class="small muted"><a href="#/settings">Set your shifts</a> to split output by shift.</p>' : shifts.length ? `<ul class="rlist">${shifts.map(([k, v]) => `<li><span>${esc(k)}</span><b>${num(v)} <span class="small muted">${Math.round(v / parts * 100)}%</span></b></li>`).join('')}</ul>` : '<p class="small muted">No parts counted in this period.</p>'}
+<h3 class="minih">Longest running</h3><ul class="rlist">${run.map(x => `<li><span><a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a></span><b>${x.h.toFixed(1)} h <span class="small muted">${Math.round(x.h / hrs * 100)}%</span></b></li>`).join('')}</ul></div></div>`;
 }
 function bindRail() {
   const sel = $('homePeriod'); if (!sel) return;
-  sel.onchange = () => { homeView.period = sel.value; $('hrail').innerHTML = outputRail(); frameSections($('hrail')); bindRail(); $('homePeriod').focus(); };
+  sel.onchange = () => { homeView.period = sel.value; $('hout').innerHTML = outputSection(); frameSections($('hout')); bindRail(); $('homePeriod').focus(); };
 }
 // The setup guide: one task open at a time, the first one not done, each with what it gives and one button.
 const setupKey = () => `halberd-setup-hidden-${state.data?.id}`;
@@ -1683,7 +1682,7 @@ function jobPage(id) {
     actions: `<button type="button" class="secondary" id="jobDel">Remove</button><button type="button" id="jobShareBtn">Share with the customer</button>` })}
 <div id="jobShare" hidden></div>
 <div class="recgrid"><div class="recmain">
-<div class="hcell"><h2>Progress</h2>${progressBar(p)}
+<div><h2>Progress</h2>${progressBar(p)}
 <p class="small">${num(p.made)} of ${num(p.qty)} made${p.rate ? `, ${num(p.rate)} a day over the last 3 days` : ''}.${p.status === 'behind' && p.need ? ` ${num(p.need)} a day needed to make the due date.` : ''}</p></div>
 <h2>Timeline</h2><div id="tlBox"></div></div>
 <aside class="recside hcell" aria-label="Job details"><h2>Details</h2><dl class="hkv">
@@ -1921,10 +1920,10 @@ ${pageHead({ title: 'Analytics', sub: `${state.data.name}, data to ${when(dataEn
 <label>Compare with <select id="anCmp"><option value="1"${anView.cmp ? ' selected' : ''}>${esc(sp.vs[0].toUpperCase() + sp.vs.slice(1))}</option><option value="0"${anView.cmp ? '' : ' selected'}>No comparison</option></select></label></div>` })}
 ${anView.cmp && !hasCmp ? `<p class="small muted">No data yet for ${esc(sp.vs)}, so nothing is compared.</p>` : ''}
 <div class="kpis k4">${KEYS.map(k => `<a href="#/scorecard/${k}" class="kpi" title="${esc(HEADLINE[k].how)}"><span class="kpil">${esc(HEADLINE[k].label)}</span><span class="kpitop"><span class="kpiv">${esc(scoreVal(k, now))}</span>${spark(k)}</span><span class="kpis2">${before ? scoreDelta(now, before, k) : ''}</span></a>`).join('')}</div>
-<div class="angrid"><div><h2>Parts over time</h2><p class="anbig"><span class="hbig">${num(now.output)}</span><span class="hunit">parts</span>${ep ? `<span class="hunit">${eur(now.output * ep)}</span>` : ''}</p>${anLine(cur, cmp, bs, names)}</div>
+<div class="cards c21 angrid"><div><h2>Parts over time</h2><p class="anbig"><span class="hbig">${num(now.output)}</span><span class="hunit">parts</span>${ep ? `<span class="hunit">${eur(now.output * ep)}</span>` : ''}</p>${anLine(cur, cmp, bs, names)}</div>
 <div><h2>Parts breakdown</h2><table class="antable"><thead><tr><th scope="col">Measure</th><th scope="col">${esc(PERIODS[anView.period])}</th><th scope="col">${hasCmp ? 'Change' : ''}</th></tr></thead><tbody>${rows.map(([k, v, c, tot]) => `<tr${tot ? ' class="tot"' : ''}><th scope="row">${esc(k)}</th><td>${esc(v)}</td><td>${hasCmp ? c : ''}</td></tr>`).join('')}</tbody></table>
 <p class="small muted">${q ? `Scrap from ${q.shifts} shift sign-off${q.shifts === 1 ? '' : 's'}.` : '<a href="#/shifts">Sign off shifts</a> to take scrap off the count.'}${ep ? ` Valued at €${ep.toFixed(2)} a part.` : ''}</p></div></div>
-<div class="an3"><div><h2>Parts by shift</h2>${shifts ? list(shifts.map(([k, v]) => [esc(k), `${Math.round(v / total * 100)}% of the parts`, num(v)])) : '<p class="small muted"><a href="#/settings">Set your shifts</a> to split output by shift.</p>'}</div>
+<div class="cards c3 an3"><div><h2>Parts by shift</h2>${shifts ? list(shifts.map(([k, v]) => [esc(k), `${Math.round(v / total * 100)}% of the parts`, num(v)])) : '<p class="small muted"><a href="#/settings">Set your shifts</a> to split output by shift.</p>'}</div>
 <div><h2>Cycles by robot</h2>${list(robots.map(x => [`<a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a>`, x.r === out ? 'counted as finished parts' : 'cycles times parts a cycle', num(x.p)]))}</div>
 <div><h2>Running time by robot</h2>${list([...robots].sort((a, b) => b.h - a.h).map(x => [`<a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a>`, `${Math.round(x.h / hrs * 100)}% of the period`, `${x.h.toFixed(1)} h`]))}</div></div>`, 'reports', 'wide');
   $('anPeriod').onchange = e => { anView.period = e.target.value; analyticsPage(); $('anPeriod').focus(); };

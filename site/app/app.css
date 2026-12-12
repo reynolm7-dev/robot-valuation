@@ -694,8 +694,6 @@ body.tvmode .shell main { max-width: none; margin: 0; padding: clamp(12px, 2vw, 
 
 /* ---- Home, Jobs, Shift sign-off and Apps ---------------------------------------------------------------------- */
 .hhead { margin-bottom: 4px } .hhead .lead { margin-top: 4px }
-.hgrid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 0 24px; align-items: start }
-.hmain, .hside { min-width: 0 }
 .hfig, .jsum { display: flex; flex-wrap: wrap; gap: 8px 40px; align-items: baseline; margin: 4px 0 6px }
 .hfig > div, .jsum > div { display: flex; align-items: baseline; gap: 8px }
 .hbig { font: 600 52px/1 var(--font-display); letter-spacing: .01em; font-variant-numeric: tabular-nums; color: var(--ink) }
@@ -748,7 +746,6 @@ body.tvmode .shell main { max-width: none; margin: 0; padding: clamp(12px, 2vw, 
 .apph { display: flex; justify-content: space-between; gap: 10px; align-items: baseline } .apph b { font: 700 19px/1.2 "Grenze", Georgia, serif }
 .appst { font-size: 13px; color: var(--ink-muted); white-space: nowrap } .appst.on { color: var(--brass); font-weight: 600 }
 .appgo { justify-self: start; font: 600 13px/1 var(--font-sans); padding: 8px 10px; border: 1px solid var(--rule-strong); margin-top: 4px }
-@media (max-width: 1000px) { .hgrid { grid-template-columns: 1fr } }
 @media (max-width: 720px) {
   .hbig { font-size: 40px } .jsum .hbig { font-size: 32px }
   .rail a.nophone { display: none }
@@ -924,7 +921,6 @@ a.kpi:hover, a.kpi:focus-visible { background: var(--surface-sunken) }
 .kspark { width: 100%; max-width: 120px; height: 24px; overflow: visible }
 .kspark polyline { fill: none; stroke: var(--brass); stroke-width: 1.5; vector-effect: non-scaling-stroke }
 .kspark circle { fill: var(--brass) }
-.rhead { padding: 0 0 12px; border-bottom: 1px solid var(--hairline) }
 .rpick { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-muted) }
 .rpick select { width: auto; min-height: 40px; padding: 6px 10px; color: var(--ink) }
 .rsec { padding: 14px 0; border-bottom: 1px solid var(--hairline) }
@@ -951,9 +947,6 @@ a.kpi:hover, a.kpi:focus-visible { background: var(--surface-sunken) }
 .anpick label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-muted) }
 .anpick select { width: auto; min-height: 40px; padding: 6px 10px; color: var(--ink) }
 .kpis.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 20px }
-.angrid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); gap: 0 20px; align-items: start }
-.an3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; align-items: start }
-.angrid > div, .an3 > div { min-width: 0 }
 .anbig { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px }
 .anlegend { display: flex; gap: 18px; font-size: 13px; color: var(--ink-muted); margin: 6px 0 4px }
 .anlegend span { display: inline-flex; align-items: center; gap: 6px }
@@ -969,7 +962,7 @@ a.kpi:hover, a.kpi:focus-visible { background: var(--surface-sunken) }
 .antable th[scope="row"], .antable thead th:first-child { text-align: left; font-weight: 500 }
 .antable thead th { font: 600 13px/1.2 var(--font-sans); color: var(--ink-muted) }
 .antable tr.tot th, .antable tr.tot td { font-weight: 700; border-top: 1px solid var(--rule-strong) }
-@media (max-width: 1000px) { .angrid, .an3 { grid-template-columns: 1fr } .kpis.k4 { grid-template-columns: 1fr 1fr } .kpis.k4 .kpi { border-left: 0; border-top: 1px solid var(--hairline) } .kpis.k4 .kpi:nth-child(-n+2) { border-top: 0 } .kpis.k4 .kpi:nth-child(even) { border-left: 1px solid var(--hairline) } }
+@media (max-width: 1000px) { .kpis.k4 { grid-template-columns: 1fr 1fr } .kpis.k4 .kpi { border-left: 0; border-top: 1px solid var(--hairline) } .kpis.k4 .kpi:nth-child(-n+2) { border-top: 0 } .kpis.k4 .kpi:nth-child(even) { border-left: 1px solid var(--hairline) } }
 @media (max-width: 720px) { .subnav { overflow-x: auto; flex-wrap: nowrap } .subnav a { white-space: nowrap; padding: 10px 10px } }
 .antable th, .antable td { border: 0; border-bottom: 1px solid var(--hairline); background: none; font-size: 15px }
 .antable thead th { font-size: 13px }
@@ -982,3 +975,24 @@ a.kpi:hover, a.kpi:focus-visible { background: var(--surface-sunken) }
   .moneytable td[data-label]::before { content: attr(data-label); display: inline; margin: 0; font-size: 14px; color: var(--ink-muted); text-align: left }
   .moneytable td.mpaid { display: block; min-width: 0 } .moneytable td.mpaid[data-label]::before { display: block; margin-bottom: 4px }
 }
+
+/* ---- Level rows of self-contained cards: every card in a row is the same height, nothing spills ---------------- */
+.sechead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 28px 0 0 }
+.sechead h2.plainh { margin: 0; font: 700 22px/1.2 "Grenze", Georgia, serif; border: 0; padding: 0 }
+.cards { display: grid; gap: 16px; margin-top: 12px; align-items: stretch; grid-template-columns: minmax(0, 1fr) }
+.cards.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.cards.c21 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) }
+.cards.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.cards.c211 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) }
+.cards > div { display: flex; flex-direction: column; min-width: 0 }
+.cards > div > .win { flex: 1; margin: 0; display: flex; flex-direction: column; overflow: hidden }
+.cards .winbody { flex: 1; display: flex; flex-direction: column; min-width: 0 }
+.cards .winbody > .cardfoot { margin-top: auto; padding-top: 10px }
+.cards .winbody > * { max-width: 100% }
+.cards .rbars { margin: 8px 0 4px }
+.minih { font: 600 14px/1.2 var(--font-sans); color: var(--ink-muted); margin: 0 0 6px }
+.minih ~ .minih { margin-top: 16px }
+.rlist b .small { margin-left: 6px; font-weight: 400 }
+.hscore { margin-top: 8px }
+@media (max-width: 1100px) { .cards.c211 { grid-template-columns: repeat(2, minmax(0, 1fr)) } .cards.c211 > div:first-child { grid-column: 1 / -1 } .cards.c3 { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 760px) { .cards.c2, .cards.c21, .cards.c3, .cards.c211 { grid-template-columns: minmax(0, 1fr) } .cards.c211 > div:first-child { grid-column: auto } }
