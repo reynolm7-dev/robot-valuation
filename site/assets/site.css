@@ -1142,3 +1142,12 @@ body[data-page="press"] .nav a{font:600 17px/1 var(--font-display)}
   .lhero.drawn img.art{top:auto;bottom:auto;right:-12%;top:46%;height:auto;width:96%;max-width:none;opacity:.42}
   .lhero.drawn::before{background:linear-gradient(0deg,color-mix(in srgb,var(--ground) 60%,transparent) 0%,color-mix(in srgb,var(--ground) 20%,transparent) 40%,color-mix(in srgb,var(--ground) 60%,transparent) 100%)}
 }
+
+/* Real app screenshots and brand diagrams on the home page (tools/make-screens.cjs, tools/diagrams/) */
+.shot,.dgm{margin:var(--space-5,32px) 0 0;border:1px solid var(--rule-strong);background:var(--ground)}
+.shot img,.dgm img{display:block;width:100%;height:auto}
+.shot figcaption{padding:10px 14px;border-top:1px solid var(--rule-strong);font-size:14px;color:var(--ink-muted)}
+.dgm .lt{display:none}
+[data-theme="porcelain"] .dgm .lt{display:block}
+[data-theme="porcelain"] .dgm .dk{display:none}
+@media (max-width:700px){.dgm{overflow-x:auto}.dgm img{min-width:760px}}

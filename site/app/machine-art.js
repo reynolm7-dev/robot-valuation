@@ -508,5 +508,5 @@ export function machineFigure(machine, { readout = '' } = {}) {
     + a.L(k.planOutline(k.insetPlan(plate, 3), 0, P), { tone: 'lo' })
     + a.D(k.corners(plate, 6).map(([x, y]) => [x, y, 0]), { size: 0.5 });
   const svg = k.figureSvg({ width: W, height: H, label: `${F.title}, drawn: ${F.caption}`, body: [base, F.draw(a)] });
-  return `<div class="iso lf mfig">${k.plateHtml({ fig: 'Fig 1', title: F.title, hint: 'Monitored read-only', readout, caption: F.caption, body: `<div class="iso-stage">${svg}</div>` })}</div>`;
+  return `<div class="iso lf mfig">${k.plateHtml({ fig: 'Fig 1', title: F.title, hint: 'Monitored by Halberd', readout, caption: F.caption, body: `<div class="iso-stage">${svg}</div>` })}</div>`;
 }

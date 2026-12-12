@@ -1,0 +1,124 @@
+{
+  "_about": "Halberd's image library: one shared style, and one prompt per asset. tools/imagegen/gen.mjs sends style + prompt + avoid to Gemini and saves candidates in tools/imagegen/out/ (not committed). tools/imagegen/pick.py tones a chosen candidate and copies it into the site. Private assets have their prompts in tools/imagegen/private/prompts.json and their images in tools/imagegen/private/, both, which is never committed or deployed: this repo is public. No asset shows a real company's logo, a real person, or text: words go on in HTML.",
+  "style": "Visual identity: industrial photography for a company that keeps factory robots running. Real, working factories in Ireland and Europe, not science fiction. Monumental architecture with honest materials: poured concrete, dark brushed steel, painted machine guards, cable trays. Light is controlled and low, with one warm brass-coloured key light (around 3200 K) against cool charcoal shadows. Colour is almost monochrome: charcoal, graphite, concrete grey, muted steel, with the brass light as the only warm accent and small safety-yellow details where real machines have them. Photographed like premium architectural and product photography: medium-format look, natural perspective, deep but not black shadows, fine film grain, sharp machined detail. Robots are real-world industrial types: six-axis collaborative arms on pedestals (grey and silver, no brand marks), CNC machines, conveyors, palletisers, welding cells, each with its controller cabinet, cables and guarding.",
+  "avoid": "No humanoid robots. No text, letters, numbers, logos, brand names or watermarks anywhere. No holograms, glowing circuits, neon blue, glowing brains or floating interfaces. No cartoon or toy-like robots, no spaceships, no weapons. No people's faces in focus. No fake screens with readable data. Not dark to the point of black: keep detail in the shadows.",
+  "assets": [
+    {
+      "id": "hero-hall",
+      "group": "website",
+      "public": true,
+      "aspect": "16:9",
+      "tone": "warm-mono",
+      "use": "Home page hero, behind the headline (text sits on the left third)",
+      "prompt": "A wide, cinematic view down a vast concrete machine hall at the end of a shift. On the right half, a row of four robot cells: each a grey six-axis collaborative arm on a steel pedestal, tending a CNC machine, inside low mesh guarding, with its controller cabinet beside it. Overhead cable trays and a steel roof truss give enormous scale. The left third of the frame is calm: smooth concrete floor and a tall concrete wall in soft shadow, with room for a headline. A warm brass light falls across the cells from high windows on the right."
+    },
+    {
+      "id": "cell-night",
+      "group": "website",
+      "public": true,
+      "aspect": "16:9",
+      "tone": "warm-mono",
+      "use": "Section: lights-out night shift",
+      "prompt": "A single robot cell running alone at night in a dark factory. A grey collaborative arm loads a part into a CNC lathe through its open door; the lathe's interior light and one warm work light are the only light sources. Beside it, the robot's controller cabinet, with a small grey metal box clipped to its side and connected by a single short network cable. Empty aisles fade into darkness around the cell. Calm, precise, unattended."
+    },
+    {
+      "id": "controller-box",
+      "group": "website",
+      "public": true,
+      "aspect": "3:2",
+      "tone": "warm-mono",
+      "use": "How it connects: one cable to the robot controller",
+      "prompt": "Close-up product photograph of an industrial robot controller cabinet door, painted grey steel, with a small fanless industrial computer (a plain grey aluminium box, about the size of a book, no markings) mounted on a DIN rail beside it, joined to the controller by one short network cable with a moulded connector. Shallow depth of field, the cable in sharp focus, warm side light, concrete wall behind."
+    },
+    {
+      "id": "gripper-macro",
+      "group": "website",
+      "public": true,
+      "aspect": "3:2",
+      "tone": "warm-mono",
+      "use": "Detail: the gripper Halberd watches",
+      "prompt": "Macro photograph of a pneumatic two-finger gripper on the wrist of a grey collaborative robot arm, holding a machined aluminium part. Air lines with push-in fittings, a small valve block and a sensor cable are visible. Fine machining marks, a little oil sheen. Warm key light from the left, dark graphite background."
+    },
+    {
+      "id": "packing-line",
+      "group": "industry",
+      "public": true,
+      "aspect": "16:9",
+      "tone": "warm-mono",
+      "use": "Industry: packing and palletising",
+      "prompt": "An end-of-line packing hall in a large concrete warehouse: a robot palletiser stacks brown cardboard cases in neat layers on a wooden pallet, fed by a roller conveyor, inside yellow-and-grey safety fencing. Stretch-wrapped pallets wait in rows behind. High bay racking fades into the background. Even, cool daylight with a warm accent on the robot."
+    },
+    {
+      "id": "weld-cell",
+      "group": "industry",
+      "public": true,
+      "aspect": "16:9",
+      "tone": "warm-mono",
+      "use": "Industry: welding",
+      "prompt": "A robotic welding cell seen through a gap in its dark welding screens: a six-axis welding robot with a torch works a steel frame on a turntable fixture, a bright arc and a short spray of sparks lighting the steel. Fume extraction hood above, wire feeder and cables along the arm. Dark, smoky, warm light from the arc."
+    },
+    {
+      "id": "machining",
+      "group": "industry",
+      "public": true,
+      "aspect": "16:9",
+      "tone": "warm-mono",
+      "use": "Industry: metal machining",
+      "prompt": "A machining bay with three CNC machining centres in a row, each tended by a grey collaborative robot arm on a pedestal with a parts table of blanks and finished parts. Chips and coolant, steel parts in trays, a painted floor walkway. Architectural, symmetrical composition, warm overhead light."
+    },
+    {
+      "id": "food-plant",
+      "group": "industry",
+      "public": true,
+      "aspect": "16:9",
+      "tone": "warm-mono",
+      "use": "Industry: food production",
+      "prompt": "A clean food production hall with stainless steel conveyors and a white-and-steel collaborative robot picking packaged trays into cases. Hygienic white walls and stainless equipment, bright and orderly, with a warm accent light. Workers far in the background wear white coats and hairnets, out of focus."
+    },
+    {
+      "id": "maintenance",
+      "group": "website",
+      "public": true,
+      "aspect": "3:2",
+      "tone": "warm-mono",
+      "use": "Section: the maintenance team acting on a to-do",
+      "prompt": "A maintenance technician seen from behind and slightly to the side, in a dark work jacket, kneeling beside a robot cell with the guard door open, checking the air line on the robot's gripper with a hand tool. A tablet rests on the cell's table. Face not visible. Warm work light, concrete floor, real tools."
+    },
+    {
+      "id": "band-concrete",
+      "group": "website",
+      "public": true,
+      "aspect": "21:9",
+      "tone": "warm-mono",
+      "use": "Section background behind text (very quiet)",
+      "prompt": "An abstract architectural detail of a factory: a tall board-marked concrete wall meeting a dark steel column and a cable tray, lit by a single soft warm beam from above. Large calm areas of texture, no machines, almost no contrast in the middle."
+    },
+    {
+      "id": "dawn-floor",
+      "group": "website",
+      "public": true,
+      "aspect": "16:9",
+      "tone": "warm-mono",
+      "use": "Contact page and closing band",
+      "prompt": "A factory floor at dawn before the first shift: robot cells standing still under dust covers half pulled back, low golden light coming through tall windows and lying across the concrete floor, long shadows, quiet and expectant."
+    },
+    {
+      "id": "linkedin-banner",
+      "group": "marketing",
+      "public": true,
+      "aspect": "21:9",
+      "tone": "warm-mono",
+      "use": "LinkedIn company banner background (logo and words added in HTML)",
+      "prompt": "A very wide, low view across a row of robot cells in a concrete hall, the arms in mid-motion, slightly blurred, with a warm light raking across them. The left and right ends of the frame are quiet and dark for text and a logo."
+    },
+    {
+      "id": "deck-cover",
+      "group": "marketing",
+      "public": true,
+      "aspect": "16:9",
+      "tone": "warm-mono",
+      "use": "Pitch and sales deck cover background (title added in HTML)",
+      "prompt": "Seen from high above, the roof of a factory hall cut away like an architectural model: rows of robot cells, conveyors and machines laid out in a grid on a concrete floor, lit warmly from one side. Precise, calm, like a museum architectural model, with a dark quiet border around it for a title."
+    }
+  ]
+}

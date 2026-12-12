@@ -891,7 +891,7 @@ function weeksGoals() {
   return `<h2>Goals this week</h2>${journalHtml(state.robots.map(r => ({ name: nameOf(r), href: `#/robot/${encodeURIComponent(r.serial)}`, goals: insightsOf(r)?.goals || [] })))}`;
 }
 // ---- Shop-floor TV: every robot and machine on one screen, large enough to read across the floor ------------------------
-// Read-only. A real site reloads its data every 5 minutes; the clock ticks every 30 seconds. The screen is kept awake
+// A real site reloads its data every 5 minutes; the clock ticks every 30 seconds. The screen is kept awake
 // where the browser allows it.
 const tvState = { timer: null, clock: null, lock: null };
 function tvStop() { clearInterval(tvState.timer); clearInterval(tvState.clock); tvState.timer = tvState.clock = null;
@@ -925,7 +925,7 @@ function tvRender() {
 <p class="tvclock"><time id="tvClock">${clock()}</time><span>${latest ? `Data to ${esc(when(latest))}` : 'No data yet'}</span></p></div>
 <div class="tvgrid">${state.robots.map(tvTile).join('')}
 ${mrows.map(x => { const l = x.a ? machineLevel(x.a) : 'learning'; return `<article class="tvtile mach ${l}" aria-label="${esc(x.m.machine.name)}, ${LEVEL_OF[l]}"><header><h2>${esc(x.m.machine.name)}</h2><p class="tvlvl lvl ${l}">${mark(l)} ${LEVEL_OF[l]}</p></header><p class="tvnote">${esc((t => t.charAt(0).toUpperCase() + t.slice(1))(x.a ? machineNote(x.a) : 'Learning its normal'))}</p></article>`; }).join('')}</div>
-<p class="tvfoot"><span>Halberd only reads the robots' data. ${d.demo ? 'Demo factory, generated data.' : 'Updates every 5 minutes.'}</span>
+<p class="tvfoot"><span>${d.demo ? 'Demo factory, generated data.' : 'Updates every 5 minutes.'}</span>
 <span><button type="button" class="secondary small" id="tvFull">Full screen</button> <a href="#/home">Leave the TV board</a></span></p>`, 'tv', 'tv');
   $('tvFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => say('This browser would not go full screen. Press F11.', true));
   clearInterval(tvState.clock); tvState.clock = setInterval(() => { const c = $('tvClock'); if (c) c.textContent = clock(); else tvStop(); }, 30e3);
@@ -1296,7 +1296,7 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 <p class="row savebar"><button>Save settings</button></p>
 </form>
 <div class="apiset"><h2 id="setApi">API keys</h2>
-<p class="muted">For another system to read this site's data, or to write Halberd's own data: settings, reasons for lost hours and causes of stops. A read key suits Power BI or a spreadsheet; a read and write key suits an MES or a maintenance system. No key can send anything to a robot: Halberd only reads the robots. How to call it: <a href="https://github.com/reynolm7-dev/robot-valuation/blob/main/docs/api.md" target="_blank" rel="noopener">the API guide</a>.</p>
+<p class="muted">For another system to read this site's data, or to write Halberd's own data: settings, reasons for lost hours and causes of stops. A read key suits Power BI or a spreadsheet; a read and write key suits an MES or a maintenance system. No key can send anything to a robot. How to call it: <a href="https://github.com/reynolm7-dev/robot-valuation/blob/main/docs/api.md" target="_blank" rel="noopener">the API guide</a>.</p>
 ${state.data.demo ? '<p class="muted">In the demo, keys can\'t be made. Sign in to your own site to make one.</p>' : `<form id="apiNew" class="row inputs"><label>Name <input name="name" maxlength="60" required placeholder="Power BI"></label>
 <label>Can <select name="scope"><option value="read">Read</option><option value="write">Read and write</option></select></label><button>Make a key</button></form>
 <div id="apiOut" aria-live="polite"></div><div id="apiList"><p class="muted small">Loading keys…</p></div>`}</div>
@@ -1318,7 +1318,7 @@ ${state.data.demo ? '<p class="muted">In the demo, keys can\'t be made. Sign in 
   $('hookTest').onclick = e => { let hooks;
     try { hooks = hooksOf(new FormData($('settingsForm'))); } catch (err) { say(err.message, true); return; }
     if (!hooks) { say('Paste a chat or work order webhook first.', true); return; }
-    const subject = `Halberd test: ${state.data.name}`, text = "A test from the Settings page. Act now alerts for this site will arrive here. Halberd only reads the robots' data.";
+    const subject = `Halberd test: ${state.data.name}`, text = "A test from the Settings page. Act now alerts for this site will arrive here.";
     const p = hookPayloads(hooks.chat, subject, text, { event: 'test', site: state.data.name });
     if (state.data.demo) { $('hookOut').innerHTML = `<p class="muted small">In the demo, nothing is sent. This is what Halberd would post.</p>
 ${p.chatBody ? `<div class="mailprev"><p class="small muted">To the ${({ slack: 'Slack', teams: 'Teams', gchat: 'Google Chat' })[p.kind]} channel</p><pre>${esc(JSON.stringify(p.chatBody, null, 2))}</pre></div>` : ''}
@@ -1380,7 +1380,7 @@ addEventListener('beforeunload', e => { if (state.dirty) e.preventDefault(); });
 function connectPage() {
   const signedIn = !!session();
   page(`${state.data ? '<p><a href="#/settings">Back to settings</a></p>' : ''}<h1>Connect a robot</h1>
-<p class="lead">A small program on a PC in the factory reads the robot over the network, read-only, and sends one summary an hour. Nothing is installed on the robot and its program isn't changed.</p>
+<p class="lead">A small program on a PC in the factory reads the robot over the network and sends one summary an hour. Nothing is installed on the robot and its program isn't changed.</p>
 <h2>What you need</h2>
 <ul class="steps"><li>A Universal Robots e-Series or CB3 arm on the factory network.</li><li>A Windows or Linux PC on the same network that stays on (an old office PC is fine).</li><li>Ports 30004 and 29999 open from that PC to the robot. They usually are.</li></ul>
 ${signedIn ? `<h2>1. Add your site</h2>
@@ -2222,7 +2222,7 @@ function rulesPage(id) {
   const rules = rulesOf(), s = state.data.settings, month = rules.length ? fireRules(rules, ruleCtx(30)) : [];
   const count = r => month.filter(f => f.rule.id === r.id).length, last = r => month.find(f => f.rule.id === r.id);
   const fired = ruleFirings().slice(0, 12);
-  page(`${pageHead({ title: 'Rules', sub: 'When something happens on the line, if it matches what you set, Halberd does what you ask: a to-do, a note on the timeline, a chat post, a work order or an email. Rules only tell people. None can reach a robot.',
+  page(`${pageHead({ title: 'Rules', sub: 'When something happens on the line, if it matches what you set, Halberd does what you ask: a to-do, a note on the timeline, a chat post, a work order or an email. Rules tell people what to do.',
     actions: `<a class="btn" href="#/rules/new" id="newRule">New rule</a>` })}
 <div class="tablewrap"><table class="ruletable"><caption class="vh">Rules on this site</caption>
 <thead><tr><th scope="col">On</th><th scope="col">Rule</th><th scope="col">Last 30 days</th></tr></thead><tbody>
@@ -2276,7 +2276,7 @@ ${Object.entries(ACTIONS).map(([k, a]) => { const has = ruleHas(d, k), blocked =
     return `<div class="ract"><label class="chk"><input type="checkbox" name="act" value="${k}"${has && !blocked ? ' checked' : ''}${blocked ? ' disabled' : ''}> ${esc(a.label)}</label>
 ${blocked ? '<span class="small muted">Only for checks: these go out from the server as each hour arrives.</span>' : hookNote[k] ? `<span class="small muted">${esc(hookNote[k])}. <a href="#/settings/setHooks">Set it up</a></span>` : ''}
 ${k === 'todo' && has ? `<label class="rwho">For (optional) <input name="who" maxlength="40" value="${esc(d.then.find(x => x.type === 'todo')?.who || '')}" placeholder="Anyone"></label>` : ''}</div>`; }).join('')}
-<p class="small muted">Rules never send a robot anything. Halberd only reads robots.</p>
+<p class="small muted">Rules tell people: a to-do, a note on the timeline, a chat post, a work order or an email.</p>
 </fieldset>
 <div id="ruleErr" class="msg bad" role="alert" hidden></div>
 <div class="formacts"><button type="submit">${old ? 'Save rule' : 'Add rule'}</button><a class="btn secondary" href="#/rules">Cancel</a>${old ? '<button type="button" class="danger secondary" id="ruleDel">Remove rule</button>' : ''}</div>
@@ -2345,7 +2345,7 @@ function appsPage() {
     { name: 'Order import', what: 'Bring open orders in from your ERP or order book as a CSV, and track each one from the robot\'s count.', on: null, href: '#/jobs', go: 'Import' },
   ];
   page(`<h1>Apps</h1>
-<p class="lead">Everything Halberd connects to and every tool beside the daily pages. Halberd only reads from robots: nothing here can move one.</p>
+<p class="lead">Everything Halberd connects to and every tool beside the daily pages.</p>
 <div class="apps">${apps.map(x => `<a class="app" href="${x.href}"><span class="apph"><b>${esc(x.name)}</b>${x.on == null ? '' : `<span class="appst ${x.on ? 'on' : ''}">${x.on ? 'Connected' : demo && x.demoOff ? 'Not in the demo' : 'Not used yet'}</span>`}</span><span class="small">${esc(x.what)}</span><span class="appgo">${esc(x.go)}</span></a>`).join('')}</div>`, 'apps');
   renderShell();
 }

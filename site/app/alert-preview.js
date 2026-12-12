@@ -18,8 +18,6 @@ export function alertEmail(hour, siteName) {
       '',
       'Check it at the next safe stop. If it\'s expected (for example a heavier part was introduced on purpose), reply',
       'to this email and we\'ll take it into account. You\'ll get at most one email a day for each check on this robot.',
-      '',
-      'Halberd only reads the robot\'s data. It never sends the robot a command.',
     ].join('\n'),
   };
 }

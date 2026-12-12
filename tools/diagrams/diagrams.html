@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- Halberd's technical diagrams, drawn in the brand: how it connects, and the loop from a flag to a checked fix.
+     tools/diagrams/render.cjs renders each one to PNG in both themes (?d=connect|loop&theme=dark|light). -->
+<html lang="en"><head><meta charset="utf-8"><title>Halberd diagrams</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Grenze:wght@600;700&display=block" rel="stylesheet">
+<style>
+:root { --ground: #1b1d20; --surface: #25282c; --ink: #f2f2ef; --muted: #aab0b6; --hair: #3b3f45; --rule: #6f747b; --brass: #f9a800; --flag: #ff6b3d }
+:root.light { --ground: #e6e7e5; --surface: #ffffff; --ink: #000000; --muted: #4f5256; --hair: #c4c6c3; --rule: #8b8e8a; --brass: #8a5d00; --flag: #8f2a0a }
+html, body { margin: 0; background: var(--ground) }
+svg { display: block; width: 1600px; height: 900px }
+svg[hidden] { display: none }
+.t { font: 700 52px Grenze, Georgia, serif; fill: var(--ink) }
+.sub { font: 400 22px Barlow, Arial, sans-serif; fill: var(--muted) }
+.h { font: 700 28px Grenze, Georgia, serif; fill: var(--ink) }
+.p { font: 400 19px Barlow, Arial, sans-serif; fill: var(--muted) }
+.b { font: 600 19px Barlow, Arial, sans-serif; fill: var(--ink) }
+.lab { font: 500 17px Barlow, Arial, sans-serif; fill: var(--brass) }
+.box { fill: var(--surface); stroke: var(--rule); stroke-width: 1.5 }
+.inner { fill: none; stroke: var(--hair); stroke-width: 1 }
+.line { fill: none; stroke: var(--ink); stroke-width: 2.5 }
+.dash { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 8 7 }
+.brass { fill: none; stroke: var(--brass); stroke-width: 3 }
+.flagl { fill: none; stroke: var(--flag); stroke-width: 2.5; stroke-dasharray: 9 7 }
+.draw { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+.drawm { fill: none; stroke: var(--muted); stroke-width: 1.5 }
+.dot { fill: var(--brass) }
+.key { fill: var(--brass) }
+</style></head><body>
+<svg id="connect" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" hidden>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill: var(--ink)"/></marker><marker id="arm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" style="fill: var(--muted)"/></marker></defs>
+  <text class="t" x="80" y="118">How Halberd connects</text>
+  <text class="sub" x="80" y="160">One network cable to the robot's controller. One summary an hour to Halberd. Then the whole team sees it.</text>
+  <!-- The robot: a cobot on its pedestal, and its control box -->
+  <g transform="translate(80 250)">
+    <rect class="box" x="0" y="0" width="330" height="440"/><rect class="inner" x="8" y="8" width="314" height="424"/>
+    <text class="h" x="28" y="52">The robot</text><text class="p" x="28" y="82">Its controller already keeps</text><text class="p" x="28" y="106">joints, cycles, stops and alarms.</text>
+    <g transform="translate(60 150)">
+      <path class="draw" d="M10 250h120M30 250v-16h80v16M55 234v-40h30v40"/>
+      <circle class="draw" cx="70" cy="184" r="14"/><path class="draw" d="M62 172L40 96M78 172L56 96"/><circle class="draw" cx="48" cy="90" r="14"/>
+      <path class="draw" d="M58 80L132 44M50 76L124 40"/><circle class="draw" cx="132" cy="40" r="11"/><path class="draw" d="M140 46v26M132 72h18M134 72v14M148 72v14"/>
+      <rect class="draw" x="168" y="150" width="62" height="100"/><path class="drawm" d="M178 166h42M178 178h42M178 190h28"/><circle class="dot" cx="214" cy="232" r="5"/>
+      <path class="drawm" d="M130 244c20 0 30 0 38 -10"/>
+    </g>
+    <text class="lab" x="28" y="416">Control box with its network port</text>
+  </g>
+  <!-- The cable -->
+  <path class="brass" d="M354 632H520"/><circle class="dot" cx="520" cy="632" r="6"/>
+  <text class="lab" x="424" y="596">One network</text><text class="lab" x="424" y="616">cable</text>
+  <!-- The small PC -->
+  <g transform="translate(520 470)">
+    <rect class="box" x="0" y="0" width="330" height="220"/><rect class="inner" x="8" y="8" width="314" height="204"/>
+    <text class="h" x="28" y="52">A small PC beside it</text><text class="p" x="28" y="84">Reads the controller every second</text><text class="p" x="28" y="108">and works out each hour: cycles,</text><text class="p" x="28" y="132">currents, temperatures, stops.</text>
+    <text class="lab" x="28" y="186">Yours, or one we lend</text>
+  </g>
+  <!-- To Halberd -->
+  <path class="dash" d="M850 580H962" marker-end="url(#arm)"/>
+  <text class="lab" x="858" y="560">One summary</text><text class="lab" x="858" y="608">an hour</text>
+  <g transform="translate(970 250)">
+    <rect class="box" x="0" y="0" width="250" height="440"/><rect class="inner" x="8" y="8" width="234" height="424"/>
+    <text class="h" x="28" y="52">Halberd</text>
+    <text class="p" x="28" y="90">Learns each robot's</text><text class="p" x="28" y="114">own normal in its</text><text class="p" x="28" y="138">first three days.</text>
+    <text class="p" x="28" y="186">Checks every hour</text><text class="p" x="28" y="210">against it, counts</text><text class="p" x="28" y="234">parts and euro, and</text><text class="p" x="28" y="258">checks every fix.</text>
+    <path class="drawm" d="M28 300h194"/><text class="b" x="28" y="340">Every site's data</text><text class="b" x="28" y="366">kept to itself</text>
+  </g>
+  <!-- What people get -->
+  <g style="color: var(--ink)">
+    <path class="line" d="M1220 330H1290" marker-end="url(#ar)"/><path class="line" d="M1220 470H1290" marker-end="url(#ar)"/><path class="line" d="M1220 610H1290" marker-end="url(#ar)"/>
+  </g>
+  <g transform="translate(1300 270)"><rect class="box" x="0" y="0" width="220" height="120"/><text class="h" x="20" y="44">The app</text><text class="p" x="20" y="76">Output, money,</text><text class="p" x="20" y="100">to-dos, notes</text></g>
+  <g transform="translate(1300 410)"><rect class="box" x="0" y="0" width="220" height="120"/><text class="h" x="20" y="44">Weekly report</text><text class="p" x="20" y="76">Each robot against</text><text class="p" x="20" y="100">its own normal</text></g>
+  <g transform="translate(1300 550)"><rect class="box" x="0" y="0" width="220" height="120"/><text class="h" x="20" y="44">Alerts</text><text class="p" x="20" y="76">Chat, email and</text><text class="p" x="20" y="100">work orders</text></g>
+  <path class="drawm" d="M80 780H1520"/>
+  <text class="p" x="80" y="822">Universal Robots e-Series first, through the controller's own data interfaces. Nothing is installed on the robot and its program isn't changed.</text>
+</svg>
+
+<svg id="loop" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" hidden>
+  <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill: var(--ink)"/></marker><marker id="arf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill: var(--flag)"/></marker><marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" style="fill: var(--brass)"/></marker></defs>
+  <text class="t" x="80" y="118">From a flag to a fix that held</text>
+  <text class="sub" x="80" y="160">Halberd doesn't stop at a warning. Every flag becomes a to-do, every fix gets checked in the data, and the gain is counted.</text>
+  <g style="color: var(--ink)">
+    <path class="line" d="M354 400H392" marker-end="url(#ar2)"/><path class="line" d="M654 400H692" marker-end="url(#ar2)"/><path class="line" d="M954 400H992" marker-end="url(#ar2)"/><path class="line" d="M1254 400H1292" marker-end="url(#ar2)"/>
+  </g>
+  <g transform="translate(80 290)"><rect class="box" x="0" y="0" width="270" height="220"/><rect class="inner" x="8" y="8" width="254" height="204"/><text class="h" x="26" y="52">Measured</text><text class="p" x="26" y="88">Every hour, each robot</text><text class="p" x="26" y="112">against its own normal:</text><text class="p" x="26" y="136">grip time, current, heat,</text><text class="p" x="26" y="160">stops, cycle time.</text></g>
+  <g transform="translate(400 290)"><rect class="box" x="0" y="0" width="250" height="220"/><rect class="inner" x="8" y="8" width="234" height="204"/><text class="h" x="26" y="52">Flagged</text><text class="p" x="26" y="88">Watch when it drifts,</text><text class="p" x="26" y="112">Act now when it needs</text><text class="p" x="26" y="136">doing this week.</text><path class="key" d="M26 172l9 -16 9 16z"/><text class="b" x="54" y="172">Grip time +43%</text></g>
+  <g transform="translate(700 290)"><rect class="box" x="0" y="0" width="250" height="220"/><rect class="inner" x="8" y="8" width="234" height="204"/><text class="h" x="26" y="52">A to-do</text><text class="p" x="26" y="88">With what it is worth</text><text class="p" x="26" y="112">and who took it.</text><text class="p" x="26" y="136">Done asks what was</text><text class="p" x="26" y="160">done: a part, a reset.</text></g>
+  <g transform="translate(1000 290)"><rect class="box" x="0" y="0" width="250" height="220"/><rect class="inner" x="8" y="8" width="234" height="204"/><text class="h" x="26" y="52">Checked</text><text class="p" x="26" y="88">The same signal over</text><text class="p" x="26" y="112">the next 48 running</text><text class="p" x="26" y="136">hours against normal.</text><rect class="key" x="26" y="158" width="14" height="14"/><text class="b" x="50" y="172">Fixed, checked</text></g>
+  <g transform="translate(1300 290)"><rect class="box" x="0" y="0" width="220" height="220"/><rect class="inner" x="8" y="8" width="204" height="204"/><text class="h" x="26" y="52">Counted</text><text class="p" x="26" y="88">Parts made after the</text><text class="p" x="26" y="112">fix against before,</text><text class="p" x="26" y="136">in euro, on the</text><text class="p" x="26" y="160">Money page.</text></g>
+  <!-- Still high goes back -->
+  <path class="flagl" d="M1125 510V590H900V522" marker-end="url(#arf)"/>
+  <text class="b" x="1145" y="572" style="fill: var(--flag)">Still high: back on the list,</text><text class="b" x="1145" y="597" style="fill: var(--flag)">with the date of the fix</text>
+  <!-- Notes feed rules -->
+  <g transform="translate(80 650)"><rect class="box" x="0" y="0" width="520" height="130"/><text class="h" x="26" y="48">Notes from the floor</text><text class="p" x="26" y="82">"Hisses before the gripper fails." Pinned to the robot</text><text class="p" x="26" y="106">with what Halberd measured at that moment.</text></g>
+  <path class="brass" d="M600 715H698" marker-end="url(#arb)"/><circle class="dot" cx="600" cy="715" r="5"/>
+  <g transform="translate(700 650)"><rect class="box" x="0" y="0" width="250" height="130"/><text class="h" x="26" y="48">A rule</text><text class="p" x="26" y="82">Notes that repeat with</text><text class="p" x="26" y="106">the same signal</text></g>
+  <path class="brass" d="M760 650V522" marker-end="url(#arb)"/>
+</svg>
+<script>
+const q = new URLSearchParams(location.search);
+if (q.get('theme') === 'light') document.documentElement.classList.add('light');
+document.getElementById(q.get('d') || 'connect').removeAttribute('hidden');
+</script>
+</body></html>
