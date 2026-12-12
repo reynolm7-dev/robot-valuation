@@ -1,7 +1,9 @@
 // A simulated factory for the website's demo: three robots tending machines on one line, six weeks of hourly
 // summaries ending now, stop windows, a parts log and inspection results. Deterministic (the same `now` gives the same
 // data) and pure, so the app can build it in the browser and the tests can check every feature finds what it should:
-//   Cell 1 (UR10e, lathe): runs a lights-out night shift; its gripper is slowing down this last week.
+//   Cell 1 (UR10e, lathe): runs a lights-out night shift; its gripper is slowing down this last week. It slowed once
+//     before, 18 to 12 days ago, with missed grips costing cycles, until Maintenance replaced its air regulator: the
+//     demo's checked fix (see fixes below).
 //   Cell 2 (UR10e, mill): the shoulder joint's current rises about 3% a week (wear), and it holds the line up.
 //   Cell 3 (UR5e, deburr and pack): repeated protective stops with an elbow current jump; slow hours make more rejects.
 import { findings, fromWire, mergeSummaries } from './rules.mjs';
@@ -21,7 +23,7 @@ export const DEMO_SETTINGS = {
 };
 
 const SHOP_ROBOTS = [
-  { serial: '20235300101', model: 'UR10e', cycle: 62, night: true, payload: 4.2, amps: [1.1, 5.2, 3.6, 0.8, 0.25, 0.2], watts: [310, 95], grip: true },
+  { serial: '20235300101', model: 'UR10e', cycle: 62, night: true, payload: 4.2, amps: [1.1, 5.2, 3.6, 0.8, 0.25, 0.2], watts: [310, 95], grip: true, gripFix: { from: 18, at: 12 } },
   { serial: '20235300102', model: 'UR10e', cycle: 88, payload: 6.5, amps: [1.3, 6.1, 4.0, 0.9, 0.3, 0.2], watts: [330, 95], wear: 0.03, share: [0.9, 0.98] },
   { serial: '20225300417', model: 'UR5e', cycle: 41, payload: 1.2, amps: [0.5, 3.4, 2.3, 0.4, 0.1, 0.08], watts: [170, 70], vacuum: true, collisions: true, partsLog: true },
 ];
@@ -82,13 +84,13 @@ export const FACTORIES = {
     repairs: { '20235300722': [{ daysIn: 20, what: 'Torch neck and liner changed', by: 'Maintenance' }] } },
 };
 
-// now: seconds. Returns { name, settings, hours, events, partsCsv, qualityCsv, repairs }.
+// now: seconds. Returns { name, settings, hours, events, partsCsv, qualityCsv, repairs, fixes }.
 export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' } = {}) {
   const F = FACTORIES[factory] ?? FACTORIES.shop, ROBOTS = F.robots;
   const end = Math.floor(now / HOUR) * HOUR, start = end - weeks * WEEK;
   const local = new Intl.DateTimeFormat('en-GB', { timeZone: F.settings.timezone, hourCycle: 'h23', weekday: 'short', hour: '2-digit' });
   const at = t => { const p = Object.fromEntries(local.formatToParts(new Date(t * 1000)).map(x => [x.type, x.value])); return { wd: p.weekday, h: +p.hour }; };
-  const hours = [], events = [], parts = [], quality = [];
+  const hours = [], events = [], parts = [], quality = [], fixes = [];
   for (const R of ROBOTS) {
     const rand = rng(+R.serial.slice(-5));
     const robot = { model: R.model, serial: R.serial, software: 'PolyScope 5.15' };
@@ -107,6 +109,10 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
     if (R.collisions) for (let k = 0; k < 4; k++) stopHours.add(lastWeek[Math.floor((k + 0.2 + rand() * 0.6) * lastWeek.length / 4)].t);
     for (let k = 0; k < 2; k++) stopHours.add(slots[Math.floor((0.2 + k * 0.45 + rand() * 0.1) * slots.length)].t);
     const mine = [];
+    // An earlier gripper slowdown, fixed on a weekday morning `at` days before the end (the first slot from 08:00).
+    const fixAt = R.gripFix ? slots.find(x => x.t >= end - R.gripFix.at * DAY && x.h >= 8 && x.h < 14)?.t : null;
+    if (fixAt) fixes.push({ id: `demo-fix-${R.serial}`, key: `r:${R.serial}`, serial: R.serial, checks: ['Grip time'], l: 'act', what: 'Replaced a part',
+      note: 'The gripper\'s air regulator was sticking. Replaced it.', by: 'Maintenance', at: fixAt });
     // The program loaded: two part programs swapped each week, and, on the robot whose stops start in the last week,
     // a revised program loaded at the start of that week (the stops follow the change).
     const slug = (F.settings.robots?.[R.serial]?.name || R.model).replace(/^[^:]*:\s*/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -118,7 +124,9 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
       let share = (R.share ? R.share[0] + rand() * (R.share[1] - R.share[0]) : 0.86 + rand() * 0.11) * (h === 12 ? 0.65 : night ? 0.92 : 1.015);
       share = Math.min(0.995, share);
       const slow = R.vacuum && rand() < 0.15 ? 1.09 : 1;            // Cell 3: a worn fixture makes some hours slow
-      const cs = R.cycle * (1 + (rand() - 0.5) * 0.03) * slow;
+      // Cell 1's earlier slowdown: grips take longer and missed grips are retried, up to 6% slower cycles at its worst.
+      const ramp = fixAt && t < fixAt && lastDays <= R.gripFix.from ? Math.min(1, (R.gripFix.from - lastDays) / (R.gripFix.from - R.gripFix.at)) : 0;
+      const cs = R.cycle * (1 + (rand() - 0.5) * 0.03) * slow * (1 + 0.06 * ramp);
       const n = Math.max(1, Math.floor(HOUR * share / cs));
       const wear = R.wear ? 1 + R.wear * Math.max(0, weeksIn - 0.4) : 1;
       const cycles = [];
@@ -143,7 +151,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
       // Power while moving follows the joints' current above idle: a wearing shoulder draws more, so the arm uses more.
       const amps = R.amps.reduce((x, y) => x + y, 0), pull = (amps + R.amps[1] * (wear - 1)) / amps;
       const [wOn, wIdle] = [R.watts[1] + (R.watts[0] - R.watts[1]) * pull, R.watts[1]];
-      const grips = R.grip ? cycles.map(() => r3((0.21 + (lastDays < 8 ? 0.13 * (8 - lastDays) / 8 : 0)) * (1 + (rand() - 0.5) * 0.08))) : null;
+      const grips = R.grip ? cycles.map(() => r3((0.21 + 0.15 * ramp + (lastDays < 8 ? 0.13 * (8 - lastDays) / 8 : 0)) * (1 + (rand() - 0.5) * 0.08))) : null;
       const vac = R.vacuum ? cycles.map(() => r3(0.8 - 0.03 * weeksIn / weeks - (R.vacDrop || 0) * weeksIn / weeks + (rand() - 0.5) * 0.02)) : null;
       const heat = R.hot ? R.hot * weeksIn / weeks * (h >= 14 && h < 22 ? 1 : 0.55) : 0;
       const hot = [33, 36 + (R.wear ? 6 * weeksIn / weeks : 0) + heat, 35, 32, 31, 30].map(v => r3(v + (night ? -2 : 0) + rand() * 2));
@@ -168,7 +176,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
   const csv = rows => rows.map(r => r.map(v => /[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v).join(',')).join('\n') + '\n';
   return {
     name: F.name, factory: factory in FACTORIES ? factory : 'shop', settings: F.settings, hours, events, machines,
-    partsCsv: csv([['part_id', 'cell', 'start', 'end'], ...parts]), qualityCsv: csv([['part_id', 'result', 'reason'], ...quality]),
+    partsCsv: csv([['part_id', 'cell', 'start', 'end'], ...parts]), qualityCsv: csv([['part_id', 'result', 'reason'], ...quality]), fixes,
     repairs: F.repairs ? Object.fromEntries(Object.entries(F.repairs).map(([k, list]) => [k, list.map(({ daysIn, ...x }) => ({ date: new Date((start + daysIn * DAY) * 1000).toISOString().slice(0, 10), ...x }))]))
       : { '20235300102': [{ date: new Date((start + 9 * DAY) * 1000).toISOString().slice(0, 10), what: 'Annual service: brakes tested, firmware updated to 5.15', by: 'Integrator' }] },
   };

@@ -1004,3 +1004,27 @@ a.kpi:hover, a.kpi:focus-visible { background: var(--surface-sunken) }
 .moneycards .tablewrap { max-width: 100% }
 .themebtn { background: transparent; color: var(--ink); border: 0; padding: 6px 2px; min-height: 36px; font: inherit; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
 .themebtn:hover { color: var(--brass) }
+/* Verified fixed: the check after a to-do is marked done, on Home and the Money page */
+.fixst { display: inline-block; font-weight: 600; white-space: nowrap; padding-left: 14px; position: relative }
+.fixst::before { content: ""; position: absolute; left: 0; top: 50%; width: 8px; height: 8px; margin-top: -4px; background: currentColor }
+.fixst.fixed { color: var(--brass) } .fixst.better { color: var(--ink) } .fixst.still { color: var(--flagged) } .fixst.checking { color: var(--ink-muted) }
+.fixst.checking::before { background: none; border: 1px solid currentColor; box-sizing: border-box }
+.fixmini { border-top: 1px solid var(--hairline); margin-top: 14px }
+.fixmini ul { list-style: none; margin: 0 0 6px; padding: 0 }
+.fixmini li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 6px 0; border-bottom: 1px solid var(--hairline) }
+.fixmini li:last-child { border-bottom: 0 }
+.fixmini li > .small { grid-column: 1 / -1 }
+.fixmini p { margin: 0 }
+.fixtable td > .small, .fixtable th > .small { display: block; font-weight: 400 }
+.fixtot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0 0 12px }
+dialog.fixdlg h2 { margin: 0 0 6px; font-size: 22px }
+dialog.fixdlg fieldset { border: 0; padding: 0; margin: 14px 0; display: grid; gap: 6px }
+dialog.fixdlg legend { padding: 0; margin-bottom: 6px; color: var(--ink-muted) }
+dialog.fixdlg .fixopt { display: flex; gap: 8px; align-items: center; font-weight: 500 }
+dialog.fixdlg label:not(.fixopt) { display: grid; gap: 4px; margin-bottom: 16px }
+dialog.fixdlg input[name=note] { width: 100%; box-sizing: border-box }
+@media (max-width: 760px) { .fixmini li { grid-template-columns: minmax(0, 1fr) } }
+dialog.fixdlg label.fixopt { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; width: auto; text-align: left; margin: 0 }
+dialog.fixdlg .fixopt input { width: auto; min-height: 0; margin: 0; flex: none }
+.fixtable th, .fixtable td { text-align: left; vertical-align: top } .fixtable td:last-child, .fixtable th:last-child { text-align: right }
+@media (max-width: 760px) { .fixtable td:last-child { text-align: left } }

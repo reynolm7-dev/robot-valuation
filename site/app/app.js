@@ -16,6 +16,7 @@ import { renderWear } from './engine/wear.js';
 import { renderEnergy } from './engine/energy.js';
 import { repeatedLines, repeatedStops, stopStory, sinceFix } from './engine/stops.js';
 import { JOINTS, LIMITS } from './engine/rules.js';
+import { checkFix, fixLabel } from './engine/fixes.js';
 import { comparator } from './figures.js';
 import { lineFigure } from './line-figure.js';
 import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy, UR_MODELS } from './engine/line.js';
@@ -1500,7 +1501,7 @@ function todoItems() {
     const p = weekParts(x.r), f = x.a.findings.filter(y => y.level === l);
     items.push({ l, title: `${l === 'act' ? 'Look at' : 'Keep an eye on'} ${nameOf(x.r)}: ${f.map(y => y.check.toLowerCase()).slice(0, 2).join(', ')}`,
       pay: p && ep ? `${eur(p * ep)} of parts a week runs through this cell` : p ? `${num(p)} parts a week run through this cell` : '',
-      href: `#/robots/${encodeURIComponent(x.r.serial)}`, go: 'Open', key: `r:${x.r.serial}`, subject: `robot:${x.r.serial}` });
+      href: `#/robots/${encodeURIComponent(x.r.serial)}`, go: 'Open', key: `r:${x.r.serial}`, subject: `robot:${x.r.serial}`, serial: x.r.serial, checks: f.map(y => y.check) });
   }
   for (const x of machineRows().filter(y => y.a && machineLevel(y.a) === 'act'))
     items.push({ l: 'act', title: `Look at ${x.m.machine.name}: ${machineNote(x.a)}`, pay: '', href: machineHref(x.m.id), go: 'Open', key: `m:${x.m.id}`, subject: 'site' });
@@ -1520,18 +1521,58 @@ function todoItems() {
   }
   const rank = { act: 0, task: 1, watch: 2 };
   // What people have done with each one: taken on (stays, with who), or done (hidden for 7 days, or until it gets worse).
+  // A robot to-do marked done with a fix stays hidden while the fix is being checked, and comes back if it didn't hold.
   const marks = state.data.settings.todo || {}, now = Math.floor(Date.now() / 1000), worse = (l, was) => l === 'act' && was !== 'act';
-  return items.map(x => ({ ...x, mark: x.key ? marks[x.key] : null }))
-    .filter(x => !(x.mark?.state === 'done' && now - x.mark.at < 7 * 86400 && !worse(x.l, x.mark.l)))
+  return items.map(x => { const mark = x.key ? marks[x.key] : null, fix = mark?.state === 'done' ? fixFor(x.key, mark) : null, c = fix && fixCheck(fix);
+    return { ...x, mark, fix, still: c?.status === 'still', ...(c?.status === 'still' && { pay: `Still high after the fix on ${dayOf(fix.at)}. ${x.pay}`.trim() }) }; })
+    .filter(x => x.still || !(x.mark?.state === 'done' && !worse(x.l, x.mark.l) && (now - x.mark.at < 7 * 86400 || (x.fix && fixCheck(x.fix).status === 'checking'))))
     .sort((a, b) => rank[a.l] - rank[b.l]);
+}
+// Verified fixed: what was done for each robot to-do, and Halberd's check of the same signal in the hours after.
+const fixList = () => (state.data.settings.fixes || []).filter(f => state.robots.some(r => r.serial === f.serial));
+const fixFor = (key, mark) => fixList().filter(f => f.key === key && f.at >= mark.at - 60).sort((a, b) => b.at - a.at)[0] || null;
+const fixChecks = new WeakMap();
+function fixCheck(f) {
+  if (!fixChecks.has(f)) { const r = state.robots.find(y => y.serial === f.serial); fixChecks.set(f, checkFix(r?.hours || [], f, { partsPerCycle: ppc() })); }
+  return fixChecks.get(f);
+}
+const FIX_WHAT = ['Adjusted or reset', 'Replaced a part', 'Cleaned', 'Changed the program', 'Something else'];
+// Asks what was done before a robot to-do is marked done. Resolves { what, note }, or null if cancelled.
+function askFix(x) {
+  return new Promise(done => {
+    const d = document.createElement('dialog'); d.className = 'askdlg fixdlg';
+    d.innerHTML = `<form method="dialog"><h2>What did you do?</h2><p class="small muted">${esc(x.title)}. Halberd then checks ${esc(x.checks.map(c => c.toLowerCase()).join(' and '))} over the next day of running and says if the fix held.</p>
+<fieldset><legend class="small">What was done</legend>${FIX_WHAT.map((w, k) => `<label class="fixopt"><input type="radio" name="what" value="${esc(w)}"${k === 0 ? ' checked' : ''}> ${esc(w)}</label>`).join('')}</fieldset>
+<label>Note (optional) <input name="note" maxlength="120" placeholder="For example: air regulator replaced"></label>
+<div class="askrow"><button type="button" class="secondary" value="no">Cancel</button><button type="submit" value="yes">Mark done</button></div></form>`;
+    document.body.append(d);
+    const f = d.querySelector('form'), end = v => { d.close(); d.remove(); done(v); };
+    d.querySelector('button.secondary').onclick = () => end(null);
+    f.onsubmit = e => { e.preventDefault(); end({ what: f.what.value, note: f.note.value.trim().slice(0, 120) }); };
+    d.addEventListener('cancel', e => { e.preventDefault(); end(null); });
+    d.showModal(); f.querySelector('input[name=what]').focus();
+  });
+}
+const fixStatus = c => `<span class="fixst ${c.status}">${esc(fixLabel(c))}</span>`;
+const fixGain = (c, ep) => c.status === 'checking' || c.gain == null ? '' : c.gain > 0 ? `${num(c.gain)} more parts${ep ? ` (${eur(c.gain * ep)})` : ''} in the ${c.ran} running hours after, against the ${c.ran} before` : `No extra parts in the ${c.ran} running hours after`;
+// The latest fixes on Home, under the to-dos.
+function fixesMini(n = 2) {
+  const list = fixList().sort((a, b) => b.at - a.at).slice(0, n), ep = eurPart();
+  if (!list.length) return '';
+  return `<div class="fixmini cardfoot"><h3 class="minih">Fixes</h3><ul>${list.map(f => { const r = state.robots.find(y => y.serial === f.serial), c = fixCheck(f), g = fixGain(c, ep);
+    return `<li><span><b>${esc(nameOf(r))}</b>: ${esc(f.checks.map(x => x.toLowerCase()).join(', '))}. ${esc(f.what)}, ${esc(dayOf(f.at))}.</span>${fixStatus(c)}${g ? `<span class="small muted">${esc(g)}</span>` : ''}</li>`; }).join('')}</ul><p class="small"><a href="#/money">All fixes on the Money page</a></p></div>`;
 }
 // Who is doing this, for "Taken by": the name part of the signed-in email, or You in the demo.
 const myName = () => state.data.demo ? 'You' : (session()?.email || '').split('@')[0].slice(0, 40) || 'Someone';
 async function markTodo(x, st) {
-  const by = myName();
-  await saveTodo(state.data, x.key, st ? { state: st, by, at: Math.floor(Date.now() / 1000), l: x.l } : null);
-  await logActivity(state.data, `${st === 'taken' ? 'Took on' : st === 'done' ? 'Done' : 'Put back'}: ${x.title}`, x.subject || null);
-  say(st === 'taken' ? 'Taken. Everyone on the site sees it is yours.' : st === 'done' ? 'Marked done. It comes back if it gets worse.' : 'Put back on the list.');
+  const by = myName(), at = Math.floor(Date.now() / 1000);
+  const fix = st === 'done' && x.checks?.length ? await askFix(x) : null;
+  if (st === 'done' && x.checks?.length && !fix) return false;
+  await saveTodo(state.data, x.key, st ? { state: st, by, at, l: x.l } : null);
+  if (fix) await saveList(state.data, 'fixes', [{ id: `${x.serial}-${at}`, key: x.key, serial: x.serial, checks: x.checks, l: x.l, what: fix.what, note: fix.note, by, at }, ...(state.data.settings.fixes || [])]);
+  await logActivity(state.data, `${st === 'taken' ? 'Took on' : st === 'done' ? 'Done' : 'Put back'}: ${x.title}${fix ? `. ${fix.what}${fix.note ? `: ${fix.note}` : ''}` : ''}`, x.subject || null);
+  say(st === 'taken' ? 'Taken. Everyone on the site sees it is yours.' : fix ? 'Marked done. Halberd checks the fix over the next day of running.' : st === 'done' ? 'Marked done. It comes back if it gets worse.' : 'Put back on the list.');
+  return true;
 }
 function homePage() {
   const d = state.data;
@@ -1553,7 +1594,7 @@ ${setupHtml()}`, 'home'); }
 ${left && !setupHidden() ? `<div class="cards"><div class="sguide">${setupHtml(setup, { hide: true })}</div></div>` : ''}
 <div id="hout">${outputSection()}</div>
 <div class="sechead"><h2 class="plainh">Work</h2></div>
-<div class="cards c21"><div><h2>To do</h2>${todo.length ? `<ul class="todo">${todo.slice(0, 3).map((x, k) => `<li class="${x.l}${x.mark?.state === 'taken' ? ' taken' : ''}"><a href="${x.href}"><span class="tdmark">${x.l === 'task' ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/></svg>' : mark(x.l)}</span><span class="tdtext"><b>${esc(x.title)}</b>${x.pay ? `<span class="small muted">${esc(x.pay)}</span>` : ''}${x.mark?.state === 'taken' ? `<span class="small tdby">Taken by ${esc(x.mark.by)}, ${esc(when(x.mark.at * 1000))}</span>` : ''}</span><span class="tdgo">${esc(x.go)}</span></a>${x.key ? `<span class="tdacts">${x.mark?.state === 'taken' ? `<button type="button" class="linkbtn" data-todo="${k}" data-st="">Put back</button>` : `<button type="button" class="linkbtn" data-todo="${k}" data-st="taken">Take it</button>`}<button type="button" class="linkbtn" data-todo="${k}" data-st="done">Done</button></span>` : ''}</li>`).join('')}</ul>${todo.length > 3 ? `<p class="small muted cardfoot">${todo.length - 3} more on the <a href="#/robots">Robots</a> page.</p>` : ''}` : '<p class="result">Nothing to do. Every robot is at its normal, and every job is on time.</p>'}</div>
+<div class="cards c21"><div><h2>To do</h2>${todo.length ? `<ul class="todo">${todo.slice(0, 3).map((x, k) => `<li class="${x.l}${x.mark?.state === 'taken' ? ' taken' : ''}"><a href="${x.href}"><span class="tdmark">${x.l === 'task' ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/></svg>' : mark(x.l)}</span><span class="tdtext"><b>${esc(x.title)}</b>${x.pay ? `<span class="small muted">${esc(x.pay)}</span>` : ''}${x.mark?.state === 'taken' ? `<span class="small tdby">Taken by ${esc(x.mark.by)}, ${esc(when(x.mark.at * 1000))}</span>` : ''}</span><span class="tdgo">${esc(x.go)}</span></a>${x.key ? `<span class="tdacts">${x.mark?.state === 'taken' ? `<button type="button" class="linkbtn" data-todo="${k}" data-st="">Put back</button>` : `<button type="button" class="linkbtn" data-todo="${k}" data-st="taken">Take it</button>`}<button type="button" class="linkbtn" data-todo="${k}" data-st="done">Done</button></span>` : ''}</li>`).join('')}</ul>${todo.length > 3 ? `<p class="small muted">${todo.length - 3} more on the <a href="#/robots">Robots</a> page.</p>` : ''}` : '<p class="result">Nothing to do. Every robot is at its normal, and every job is on time.</p>'}${fixesMini()}</div>
 <div><h2>Jobs</h2>${jobs.length ? `<ul class="jobmini">${jobs.map(j => `<li><a href="#/job/${encodeURIComponent(j.job.id)}"><span><b>${esc(j.job.name)}</b> <span class="muted small">${esc(j.job.customer || '')}</span></span><span class="jst ${j.p.status}">${esc(j.p.note)}</span></a>${progressBar(j.p)}<span class="small muted">${num(j.p.made)} of ${num(j.p.qty)}${j.p.eta ? `, done about ${esc(dayOf(j.p.eta))}` : ''}${j.p.due ? `, due ${esc(dayOf(j.p.due))}` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">No open jobs. Add a customer order and Halberd tracks it from the robot\'s own count.</p>'}
 <p class="cardfoot"><a class="btn secondary" href="#/jobs">${jobs.length ? 'All jobs' : 'Add a job'}</a></p></div></div>
 <div class="sechead"><h2 class="plainh">This week</h2></div>
@@ -1562,7 +1603,7 @@ ${left && !setupHidden() ? `<div class="cards"><div class="sguide">${setupHtml(s
 ${trial ? `<div><h2>Since Halberd started</h2><p class="small muted">Week ${trial.week}, from ${esc(dayOf(trial.start))}.</p><ul class="hlist">${trialLines(trial).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small cardfoot"><a href="#/trial">Trial scorecard</a></p></div>` : `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>`}</div>
 <div class="cards ${trial ? 'c2' : 'c1'}"><div><h2>What happened</h2>${happenedHtml(5)}<p class="small cardfoot"><a href="#/timeline">See the timeline</a></p></div>
 ${trial ? `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>` : ''}</div>`, 'home', 'wide');
-  document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => busy(b, async () => { await markTodo(todo[+b.dataset.todo], b.dataset.st || null); homePage(); }));
+  document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => busy(b, async () => { if (await markTodo(todo[+b.dataset.todo], b.dataset.st || null)) homePage(); }));
   bindRail();
   if ($('hideSetup')) $('hideSetup').onclick = () => { try { localStorage.setItem(setupKey(), '1'); } catch {} homePage(); say('Setup guide hidden. Settings still has every step.'); };
   renderShell();
@@ -1940,6 +1981,24 @@ function moneyFigs() {
   if (m || !state.data.demo) return m || { robots: {} };
   return { labourEurPerHour: 32, robots: Object.fromEntries(state.robots.map((r, k) => [r.serial, DEMO_MONEY_FIGS[k % DEMO_MONEY_FIGS.length]])) };
 }
+// Gained from fixes: each fix someone marked done, Halberd's check of it and the parts it measured against before.
+function fixesCard() {
+  const list = fixList().sort((a, b) => b.at - a.at), ep = eurPart();
+  const rows = list.map(f => ({ f, r: state.robots.find(y => y.serial === f.serial), c: fixCheck(f) }));
+  const held = rows.filter(x => (x.c.status === 'fixed' || x.c.status === 'better') && x.c.gain > 0), parts = held.reduce((n, x) => n + x.c.gain, 0);
+  return `<div class="cards c21 moneycards"><div><h2 id="fixes">Gained from fixes</h2>
+${list.length ? `<p class="fixtot"><span class="kpiv">${ep ? esc(eur(parts * ep)) : `${num(parts)} parts`}</span><span class="small muted">${ep ? `${num(parts)} more parts, ` : ''}from ${held.length} fix${held.length === 1 ? '' : 'es'} that held, measured in the running hours after each one</span></p>
+<div class="tablewrap"><table class="antable fixtable stack-sm"><tr><th scope="col">Robot</th><th scope="col">Done</th><th scope="col">What was done</th><th scope="col">Halberd's check</th><th scope="col">Parts gained</th></tr>
+${rows.map(({ f, r, c }) => `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(f.serial)}">${esc(nameOf(r))}</a><span class="small muted">${esc(f.checks.join(', '))}</span></th><td data-label="Done">${esc(dayOf(f.at))}<span class="small muted">by ${esc(f.by)}</span></td><td data-label="What was done">${esc(f.what)}${f.note ? `<span class="small muted">${esc(f.note)}</span>` : ''}</td><td data-label="Halberd's check">${fixStatus(c)}${c.checks?.[0]?.detail && c.status !== 'fixed' ? `<span class="small muted">${esc(c.checks[0].detail.split('. ')[0])}</span>` : ''}</td><td data-label="Parts gained">${c.status === 'checking' || c.gain == null ? '<span class="muted">Not yet</span>' : c.gain > 0 ? `<b>${num(c.gain)}</b>${ep ? ` <span class="small muted">${esc(eur(c.gain * ep))}</span>` : ''}` : '<span class="muted">None measured</span>'}</td></tr>`).join('')}
+</table></div>` : '<p class="small muted">No fixes yet. When you mark a robot\'s to-do done on Home, say what you did, and Halberd checks the fix here.</p>'}</div>
+<div><h2>How a fix is checked</h2>
+<dl class="defs">
+<dt>Halberd's check</dt><dd>Measured. The signal that raised the to-do, such as grip time, over the first 48 running hours after the fix, against the robot's own normal. It needs 24 running hours before it says anything.</dd>
+<dt>Fixed, checked</dt><dd>The signal is back to normal. Better, still flagged means it came down but not all the way. Still high puts the to-do back on Home.</dd>
+<dt>Parts gained</dt><dd>Measured. Parts made in those running hours after the fix, less the parts made in the same number of running hours just before it. Other changes in that time count too, so read it as a guide.</dd>
+${ep ? `<dt>Worth</dt><dd>Worked out. Parts gained times what a part is worth (€${ep.toFixed(2)}, from Settings).</dd>` : ''}
+</dl></div></div>`;
+}
 function moneyPage() {
   if (!state.robots.length) return page(`${anNav('money')}<h1>Money</h1><p>Money starts once a robot has sent its first hour.</p>`, 'reports');
   const figs = moneyFigs(), end = dataEnd(), D = 86400, first = Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity]));
@@ -1967,6 +2026,7 @@ ${missing.length ? `<p class="small">Add ${esc(missing.join(', '))} under <a hre
 <div class="tablewrap"><table class="antable moneytable stack-sm"><tr><th scope="col">Robot</th><th scope="col">Running hours</th><th scope="col">Labour saved</th><th scope="col">Energy</th><th scope="col">Running costs</th><th scope="col">Net saving</th><th scope="col">A year at this rate</th><th scope="col">Paid back</th></tr>
 ${rows.map(({ r, x }) => `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a></th><td data-label="Running hours">${num(x.runHours)}</td><td data-label="Labour saved">${e(x.labour)}</td><td data-label="Energy">${e(x.energy)}</td><td data-label="Running costs">${eur(x.other)}</td><td data-label="Net saving"><b>${e(x.net)}</b></td><td data-label="A year at this rate">${e(x.perYear)}</td><td class="mpaid" data-label="Paid back">${paid(x)}</td></tr>`).join('')}
 </table></div></div></div>
+${fixesCard()}
 <div class="cards c21 moneycards"><div><h2 id="moneyFigs">Your figures</h2>
 <p class="small muted">What only you know. Halberd measures the rest. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
 <form id="moneyForm"><div class="formgrid"><label>An hour of the work a robot does, € <input name="labour" type="number" min="0" step="0.5" value="${figs.labourEurPerHour ?? ''}" aria-describedby="labourNote"></label></div>
