@@ -51,7 +51,7 @@
     foot.className = "sitefoot";
     foot.innerHTML = `<div class="wrap"><div class="cols">
       <div class="brandcol"><a class="logo" href="${A.url("")}" aria-label="Halberd home">${A.LOGO}</a>
-        <p>Weekly health reports for the robots already in your factory. Read-only: we never send a robot a command.</p></div>
+        <p>Weekly health reports for the robots already in your factory.</p></div>
       <div><h2>Monitoring</h2><ul><li><a href="${A.url("#features")}">Features</a></li><li><a href="${A.url("monitoring/sample-report.html")}">Sample report</a></li><li><a href="${A.url("#trial")}">Free trial</a></li></ul></div>
       <div><h2>Company</h2><ul><li><a href="${A.url("terms.html")}">Terms</a></li><li><a href="${A.url("privacy.html")}">Privacy</a></li></ul></div>
     </div>

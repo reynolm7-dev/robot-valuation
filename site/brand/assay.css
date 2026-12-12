@@ -14,16 +14,16 @@
 @font-face { font-family: "Barlow Condensed Fallback"; src: local("Arial"), local("ArialMT"), local("Liberation Sans"); size-adjust: 68%; ascent-override: 100%; descent-override: 20%; line-gap-override: 0%; }
 
 :root {
-  --ground: #000000;
-  --surface: #121314;
-  --surface-sunken: #08090a;
-  --ink: #f0f0ee;
-  --ink-muted: #9a9da1;
-  --hairline: #2a2c2f;
-  --rule-strong: #5e6165;
+  --ground: #1b1d20;
+  --surface: #25282c;
+  --surface-sunken: #141618;
+  --ink: #f2f2ef;
+  --ink-muted: #aab0b6;
+  --hairline: #3b3f45;
+  --rule-strong: #6f747b;
   --brass: #f9a800;
   --on-brass: #000000;
-  --brass-wash: #1f1a0c;
+  --brass-wash: #2d2614;
   --steel: #8b98a5;
   --verified: #f9a800;
   --flagged: #ff6b3d;

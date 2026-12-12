@@ -309,12 +309,12 @@ table.compTable input[type=checkbox]{width:24px;height:24px}
 
 /* ================= Landing ================= */
 /* Full-bleed photo, headline set low on the left, a readout of measured facts along the bottom edge. */
-.lhero{position:relative;min-height:100svh;display:grid;align-items:end;overflow:hidden;background:#000;color:#f0f0ee}
+.lhero{position:relative;min-height:100svh;display:grid;align-items:end;overflow:hidden;background:var(--ground);color:#f0f0ee}
 .lhero img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:55% 35%}
 /* A photo whose subject sits left of centre: on wide screens, widen it from the left edge so the subject clears the headline */
 .lhero img.bg.shiftRight{object-position:30% 30%}
 @media (min-width:900px){.lhero img.bg.shiftRight{right:auto;width:150%;object-position:0 30%}}
-.lhero::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,#000 0%,rgba(0,0,0,.82) 30%,rgba(0,0,0,.15) 62%,rgba(0,0,0,.45) 100%)}
+.lhero::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,var(--ground) 0%,rgba(0,0,0,.82) 30%,rgba(0,0,0,.15) 62%,rgba(0,0,0,.45) 100%)}
 .lhero .wrap{position:relative;z-index:2;width:100%;padding-block:120px var(--space-6)}
 .lhero h1{margin:0;max-width:5.45em;font:700 clamp(56px,10.5vw,152px)/.86 var(--font-display);letter-spacing:-.005em;text-transform:uppercase;color:#fff}
 .lhero .lede{margin-top:var(--space-6);color:#d4d6d8;max-width:25em;font-size:19px;line-height:28px}
@@ -443,7 +443,7 @@ a.media{text-decoration:none}
 .mimg--row{float:left;margin:0 12px 4px 0;width:72px}
 .mimg--row img{width:72px;height:72px}
 .mimg--row figcaption{display:none}
-@media (max-width:700px){.lhero::before{background:linear-gradient(0deg,#000 0%,rgba(0,0,0,.86) 55%,rgba(0,0,0,.5) 100%)}}
+@media (max-width:700px){.lhero::before{background:linear-gradient(0deg,var(--ground) 0%,rgba(0,0,0,.86) 55%,rgba(0,0,0,.5) 100%)}}
 
 /* ================= Shop: robots first ================= */
 /* Spec lines as separated fields, not dot-joined strings */
@@ -862,9 +862,9 @@ table.gtable td{vertical-align:top}
 @media (max-width:560px){.qbar{grid-template-columns:repeat(2,minmax(0,1fr))}.qbar .qModel,.qOut{grid-column:1 / -1}.qbar button{grid-column:1 / -1}.qOut output{font-size:20px}.qNote{min-height:3lh}}
 
 /* Photo bands: a full-width photo with one headline, one line and one button over its dark side (home page) */
-.pband{position:relative;min-height:clamp(520px,82vh,860px);display:grid;align-items:end;overflow:hidden;background:#000;color:#f0f0ee}
+.pband{position:relative;min-height:clamp(520px,82vh,860px);display:grid;align-items:end;overflow:hidden;background:var(--ground);color:#f0f0ee}
 .pband img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.pband::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,#000 0%,rgba(0,0,0,.78) 34%,rgba(0,0,0,.1) 70%,rgba(0,0,0,.35) 100%)}
+.pband::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,var(--ground) 0%,rgba(0,0,0,.78) 34%,rgba(0,0,0,.1) 70%,rgba(0,0,0,.35) 100%)}
 .pband .wrap{position:relative;z-index:2;width:100%;padding-block:var(--space-18) var(--space-4)}
 .pband h2{margin:0;max-width:11em;font:700 clamp(44px,7vw,104px)/.88 var(--font-display);text-transform:uppercase;color:#fff;text-wrap:balance}
 .pband p{max-width:34em;margin:var(--space-4) 0 0;color:#d4d6d8;font-size:18px;line-height:28px}
@@ -876,7 +876,7 @@ table.gtable td{vertical-align:top}
 .plate img{display:block;width:100%;height:clamp(240px,38vw,560px);object-fit:cover}
 .plate figcaption{padding-block:var(--space-2)}
 .plate .pcredit{margin:0;color:var(--ink-muted)}
-@media (max-width:700px){.pband p{font-size:17px;line-height:26px}.pband::before{background:linear-gradient(0deg,#000 0%,rgba(0,0,0,.85) 52%,rgba(0,0,0,.4) 100%)}}
+@media (max-width:700px){.pband p{font-size:17px;line-height:26px}.pband::before{background:linear-gradient(0deg,var(--ground) 0%,rgba(0,0,0,.85) 52%,rgba(0,0,0,.4) 100%)}}
 /* Brand kit: the photo library */
 .kit.photoKit{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
 .kit.photoKit figure img{max-height:none;padding:0;aspect-ratio:3/2;object-fit:cover}
@@ -886,7 +886,7 @@ table.gtable td{vertical-align:top}
 .kit.photoKit figcaption span a{margin:0;color:inherit}
 .photoRules{margin:var(--space-4) 0 0;padding:0;list-style:none;border-top:1px solid var(--rule-strong)}
 .photoRules li{padding:var(--space-3) 0;border-bottom:1px solid var(--hairline);max-width:70ch}
-@media (min-width:701px){.pband::before{background:linear-gradient(90deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.35) 45%,rgba(0,0,0,0) 70%),linear-gradient(0deg,#000 0%,rgba(0,0,0,.6) 30%,rgba(0,0,0,0) 65%,rgba(0,0,0,.35) 100%)}}
+@media (min-width:701px){.pband::before{background:linear-gradient(90deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.35) 45%,rgba(0,0,0,0) 70%),linear-gradient(0deg,var(--ground) 0%,rgba(0,0,0,.6) 30%,rgba(0,0,0,0) 65%,rgba(0,0,0,.35) 100%)}}
 
 /* Phone hero: the content nearly fills the screen, so it starts at the top. Anything that settles late (web fonts) then
    grows downwards instead of pushing the headline up. The captions and credit get their final height from the start. */
@@ -1134,11 +1134,11 @@ body[data-page="press"] .nav a{font:600 17px/1 var(--font-display)}
 .tDisplay{font-weight:600}
 
 /* Drawn hero: the UR-style arm drawing on black, to the right of the headline */
-.lhero.drawn::before{background:linear-gradient(90deg,#000 0%,rgba(0,0,0,.9) 34%,rgba(0,0,0,0) 58%)}
+.lhero.drawn::before{background:linear-gradient(90deg,var(--ground) 0%,color-mix(in srgb,var(--ground) 90%,transparent) 34%,transparent 58%)}
 @media (min-width:901px){body[data-page="home"] .lhero.drawn h1{max-width:6.4em}}
 .lhero.drawn img.art{position:absolute;z-index:0;right:max(0px,calc(50% - 720px));top:72px;bottom:132px;height:calc(100% - 204px);width:auto;max-width:56%;object-fit:contain;object-position:right center}
 .lhero.drawn .credit{color:rgba(240,240,238,.42)}
 @media (max-width:900px){
   .lhero.drawn img.art{top:auto;bottom:auto;right:-12%;top:46%;height:auto;width:96%;max-width:none;opacity:.42}
-  .lhero.drawn::before{background:linear-gradient(0deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,.2) 40%,rgba(0,0,0,.6) 100%)}
+  .lhero.drawn::before{background:linear-gradient(0deg,color-mix(in srgb,var(--ground) 60%,transparent) 0%,color-mix(in srgb,var(--ground) 20%,transparent) 40%,color-mix(in srgb,var(--ground) 60%,transparent) 100%)}
 }
