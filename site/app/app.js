@@ -2329,6 +2329,15 @@ addEventListener('keydown', e => {
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
 const ROUTES = { money: moneyPage, analytics: analyticsPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
+// Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
+function bindTheme() {
+  const btn = $('themeBtn'), root = document.documentElement;
+  const label = () => { const light = root.dataset.theme === 'porcelain'; btn.textContent = light ? 'Dark' : 'Light'; btn.setAttribute('aria-label', light ? 'Switch to the dark theme' : 'Switch to the light theme'); };
+  btn.onclick = () => { root.dataset.theme = root.dataset.theme === 'porcelain' ? 'vault' : 'porcelain'; try { localStorage.setItem('assay-theme', root.dataset.theme); } catch (x) {} label(); };
+  label();
+}
+bindTheme();
+
 async function route() {
   // Leaving a form with unsaved changes asks first; staying puts the address back without redrawing the page.
   if (state.holdRoute) { state.holdRoute = false; return; }

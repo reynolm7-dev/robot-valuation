@@ -1002,3 +1002,5 @@ a.kpi:hover, a.kpi:focus-visible { background: var(--surface-sunken) }
 .moneycards #moneyForm input { width: 100%; min-width: 0 }
 .moneycards #moneyForm .formgrid label { max-width: 320px }
 .moneycards .tablewrap { max-width: 100% }
+.themebtn { background: transparent; color: var(--ink); border: 0; padding: 6px 2px; min-height: 36px; font: inherit; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+.themebtn:hover { color: var(--brass) }
