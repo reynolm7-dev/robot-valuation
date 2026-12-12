@@ -1,6 +1,5 @@
 // Home page: the three demo cells drawn with the app's own line figure, built piece by piece when they scroll into
-// view, and the connect-to-report strip, whose status tags come up in order once. With reduced motion, or without
-// IntersectionObserver, both show their finished state straight away.
+// view. With reduced motion, or without IntersectionObserver, they show their finished state straight away.
 import { lineFigure } from '../app/line-figure.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -38,7 +37,3 @@ if (host) {
   });
   onceInView(host, el => el.classList.add('play'));
 }
-
-/* Connect to report */
-const strip = document.getElementById('c2r');
-if (strip) onceInView(strip, el => el.classList.add('play'));
