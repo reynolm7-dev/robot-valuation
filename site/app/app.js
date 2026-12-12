@@ -1963,11 +1963,11 @@ ${missing.length ? `<p class="small">Add ${esc(missing.join(', '))} under <a hre
 <div class="kpi"><span class="kpil">Net saving</span><span class="kpiv">${e(tot.net)}</span><span class="kpis2">after energy${tot.energy != null ? ` (${eur(tot.energy)})` : ''} and running costs</span></div>
 <div class="kpi"><span class="kpil">A year at this rate</span><span class="kpiv">${e(tot.perYear)}</span><span class="kpis2">estimate, if the robots keep running as they did</span></div>
 <div class="kpi"><span class="kpil">Pays back in</span><span class="kpiv">${esc(yrs(tot.paybackYears))}</span><span class="kpis2">${tot.price ? `${eur(tot.price)} for all the robots` : 'add what the robots cost'}</span></div></div>
-<h2>Robot by robot</h2>
+<div class="cards moneycards"><div><h2>Robot by robot</h2>
 <div class="tablewrap"><table class="antable moneytable stack-sm"><tr><th scope="col">Robot</th><th scope="col">Running hours</th><th scope="col">Labour saved</th><th scope="col">Energy</th><th scope="col">Running costs</th><th scope="col">Net saving</th><th scope="col">A year at this rate</th><th scope="col">Paid back</th></tr>
 ${rows.map(({ r, x }) => `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a></th><td data-label="Running hours">${num(x.runHours)}</td><td data-label="Labour saved">${e(x.labour)}</td><td data-label="Energy">${e(x.energy)}</td><td data-label="Running costs">${eur(x.other)}</td><td data-label="Net saving"><b>${e(x.net)}</b></td><td data-label="A year at this rate">${e(x.perYear)}</td><td class="mpaid" data-label="Paid back">${paid(x)}</td></tr>`).join('')}
-</table></div>
-<h2 id="moneyFigs">Your figures</h2>
+</table></div></div></div>
+<div class="cards c21 moneycards"><div><h2 id="moneyFigs">Your figures</h2>
 <p class="small muted">What only you know. Halberd measures the rest. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
 <form id="moneyForm"><div class="formgrid"><label>An hour of the work a robot does, € <input name="labour" type="number" min="0" step="0.5" value="${figs.labourEurPerHour ?? ''}" aria-describedby="labourNote"></label></div>
 <p id="labourNote" class="small muted">What an hour of a person doing that job costs you: wage, employer's PRSI and pension. Electricity is taken from Settings (${state.data.settings.priceEurPerKwh ? `€${(+state.data.settings.priceEurPerKwh).toFixed(2)} a kWh` : '<a href="#/settings">not set yet</a>'}).</p>
@@ -1976,8 +1976,8 @@ ${state.robots.map(r => { const f = figs.robots?.[r.serial] || {}, s = esc(r.ser
 <td data-label="Went in"><input name="since_${s}" type="date" value="${esc(f.since || '')}" aria-label="When ${esc(nameOf(r))} went in"></td>
 <td data-label="People's work it does"><input name="people_${s}" type="number" min="0" step="0.5" value="${f.people ?? ''}" aria-label="People's work ${esc(nameOf(r))} does"></td>
 <td data-label="Other running costs, € a month"><input name="run_${s}" type="number" min="0" step="10" value="${f.runEurPerMonth ?? ''}" aria-label="Other running costs for ${esc(nameOf(r))}"></td></tr>`; }).join('')}</table></div>
-<p class="row"><button>Save figures</button></p></form>
-<h2>How each number is worked out</h2>
+<p class="row cardfoot"><button>Save figures</button></p></form></div>
+<div><h2>How each number is worked out</h2>
 <dl class="defs">
 <dt>Running hours</dt><dd>Measured. The hours the robot's program was running, from its own hourly summaries.</dd>
 <dt>Labour saved</dt><dd>Worked out. Running hours times the people's work it does, times what an hour of that work costs.</dd>
@@ -1986,7 +1986,7 @@ ${state.robots.map(r => { const f = figs.robots?.[r.serial] || {}, s = esc(r.ser
 <dt>Net saving</dt><dd>Worked out. Labour saved, less energy and running costs.</dd>
 <dt>A year at this rate</dt><dd>Estimate. The net saving for the period, scaled to 365 days. It assumes the robot keeps running as it did.</dd>
 <dt>Paid back</dt><dd>Estimate. What the cell cost over a year at this rate, counted from the day it went in. Before Halberd was connected, it assumes the robot ran as it does now.</dd>
-</dl>`, 'reports', 'wide');
+</dl></div></div>`, 'reports', 'wide');
   $('moneyDays').onchange = ev => { moneyView.days = ev.target.value === 'all' ? 'all' : +ev.target.value; moneyPage(); $('moneyDays').focus(); };
   $('moneyForm').onsubmit = ev => { ev.preventDefault(); const f = new FormData(ev.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
     const money = { labourEurPerHour: n('labour'), robots: {} };
