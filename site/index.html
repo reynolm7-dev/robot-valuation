@@ -30,7 +30,7 @@
       </svg>
       <h1 id="heroTitle">The service behind your robots.</h1>
       <p class="lede">Weekly health reports on the Universal Robots arms you already have. Catch the problem before the line stops.</p>
-      <div class="ctas"><a class="btn" id="trialCta" href="mailto:reynolm7@tcd.ie?subject=Free%20monitoring%20trial&amp;body=Robot%20%28model%20and%20rough%20age%29%3A%0AWhat%20it%20does%3A%0ACompany%20and%20town%3A%0AA%20good%20time%20for%20a%2015-minute%20call%3A%0A">Start a free trial</a><a class="btn secondary" href="app/?demo=1#/home">Try the demo factory</a></div>
+      <div class="ctas"><a class="btn" id="trialCta" href="mailto:reynolm7@tcd.ie?subject=Free%20monitoring%20trial&amp;body=Robot%20%28model%20and%20rough%20age%29%3A%0AWhat%20it%20does%3A%0ACompany%20and%20town%3A%0AA%20good%20time%20for%20a%2015-minute%20call%3A%0A">Start a free trial</a><a class="btn secondary" href="app/?demo=1#/overview">Try the demo factory</a></div>
       <dl class="readout" aria-label="Halberd monitoring in figures">
         <div><dt>One cable</dt><dd>To the robot controller</dd></div>
         <div><dt>Weekly</dt><dd>A report on every robot</dd></div>
@@ -51,10 +51,25 @@
         <li class="flag"><b class="num">4</b><div><h3>protective stops on Cell 3 this week</h3><p>All on the elbow. Each one is recorded, so you can replay it.</p></div><span class="st">Act now</span></li>
       </ol>
       <figure class="shot">
-        <img src="img/screens/home-960.jpg" srcset="img/screens/home-960.jpg 960w, img/screens/home.jpg 2880w" sizes="(max-width:1100px) 100vw, 1040px" width="2880" height="1800" alt="Halberd Home: output today against the target, the week's score and the to-do list" loading="lazy" decoding="async">
-        <figcaption>The Home page of the demo factory. Simulated data.</figcaption>
+        <img src="img/screens/overview-960.jpg" srcset="img/screens/overview-960.jpg 960w, img/screens/overview.jpg 2880w" sizes="(max-width:1100px) 100vw, 1040px" width="2880" height="1800" alt="Halberd Overview: OEE, uptime and output, the alerts and where the time went" loading="lazy" decoding="async">
+        <figcaption>The Overview of the demo factory. Simulated data.</figcaption>
       </figure>
-      <p class="boardNote"><a class="btn secondary" href="app/?demo=1#/home">Open the demo factory</a> <a href="monitoring/sample-report.html">See a full weekly report</a></p>
+      <p class="boardNote"><a class="btn secondary" href="app/?demo=1#/overview">Open the demo factory</a> <a href="monitoring/sample-report.html">See a full weekly report</a></p>
+    </section>
+
+    <section class="lsec" id="fleet" aria-labelledby="fleetTitle">
+      <div class="sectionHead"><h2 id="fleetTitle">One command centre for arms, mobile robots and humanoids</h2></div>
+      <p class="fleetLede">Every robot on one map, scored the same way: uptime, output, faults and what each costs per task. Halberd reads Universal Robots arms today. Support for mobile robots and humanoids is in development.</p>
+      <div class="kindFigs">
+        <figure><img src="img/drawn/ur-arm.svg" width="960" height="900" alt="A UR-style cobot on its pedestal" loading="lazy" decoding="async"><figcaption><em class="st now">Today</em><b>Arms</b><span>UR CB3 and e-Series: joints, stops, grip and output.</span></figcaption></figure>
+        <figure><img src="img/drawn/amr.svg" width="960" height="720" alt="A mobile robot carrying a tote beside its charging dock" loading="lazy" decoding="async"><figcaption><em class="st next">In development</em><b>Mobile robots</b><span>Battery, routes, missions and time at the dock.</span></figcaption></figure>
+        <figure><img src="img/drawn/humanoid.svg" width="760" height="900" alt="A humanoid robot standing on a floor plate" loading="lazy" decoding="async"><figcaption><em class="st next">In development</em><b>Humanoids</b><span>Joint heat, battery, tasks done and tasks failed.</span></figcaption></figure>
+      </div>
+      <figure class="shot">
+        <img src="img/screens/map-960.jpg" srcset="img/screens/map-960.jpg 960w, img/screens/map.jpg 2880w" sizes="(max-width:1100px) 100vw, 1040px" width="2880" height="1800" alt="Halberd Map: a blue isometric plan of a mixed fleet, each robot coloured by its health" loading="lazy" decoding="async">
+        <figcaption>The Map of the mixed-fleet demo. The humanoids and mobile robots in it are simulated; the drawings are Halberd's own, not any maker's robot.</figcaption>
+      </figure>
+      <p class="boardNote"><a class="btn secondary" href="app/?demo=mixed#/overview">Open the mixed-fleet demo</a></p>
     </section>
 
     <section class="lsec" id="features" aria-labelledby="featTitle">
@@ -71,7 +86,7 @@
       </div>
       <div class="cellsHead"><h3>Cells it watches in the demo factories</h3><p>Drawn from the demos: the lit arm is the UR cobot Halberd reads. Open one to see its week.</p></div>
       <div class="cellFigs" id="cellFigs"></div>
-      <ul class="next"><li><em class="st next">Building now</em> An email the hour a check turns to Act now</li><li><em class="st later">Planned</em> Line controllers, then FANUC, ABB and KUKA</li></ul>
+      <ul class="next"><li><em class="st next">Building now</em> An email the hour a check turns to Act now</li><li><em class="st next">In development</em> Mobile robots and humanoids</li><li><em class="st later">Planned</em> Line controllers, then FANUC, ABB and KUKA</li></ul>
       <p class="pcredit">Photos: Mixabest, <a href="https://creativecommons.org/licenses/by-sa/3.0" rel="license noopener" target="_blank">CC BY-SA 3.0</a>, <a href="https://commons.wikimedia.org/wiki/File:FANUC_R-2000iB_series_robot_043.jpg" target="_blank" rel="noopener">source</a>; KUKA Roboter GmbH, Bachmann, Public domain, <a href="https://commons.wikimedia.org/wiki/File:Factory_Automation_Robotics_Palettizing_Bread.jpg" target="_blank" rel="noopener">source</a>; Mixabest, <a href="https://creativecommons.org/licenses/by-sa/3.0" rel="license noopener" target="_blank">CC BY-SA 3.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Fanuc_robots_047.jpg" target="_blank" rel="noopener">source</a>; Dependability, <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="license noopener" target="_blank">CC BY-SA 4.0</a>, <a href="https://commons.wikimedia.org/wiki/File:ASEA_and_ABB_industrial_robots.jpg" target="_blank" rel="noopener">source</a>. Toned black and white and cropped by Halberd.</p>
     </section>
 

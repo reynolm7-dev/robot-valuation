@@ -52,7 +52,7 @@ OEE, uptime (fleet availability), output, utilisation, cost per task.
 - [x] 15. Humanoid and AMR drawings in the house style, used on the map and in profiles
 
 ### Public material
-- [ ] 16. Landing page: the command centre, the mixed fleet, honest support wording, fresh screenshots
+- [x] 16. Landing page: the command centre, the mixed fleet, honest support wording, fresh screenshots
 - [ ] 17. Outreach: January emails, call script and grant drafts use the new wording
 
 ### Ship
