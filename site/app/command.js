@@ -547,19 +547,106 @@ ${preds.length ? `<div class="cards c1"><div><h2>Predictions</h2><div class="ica
 }
 
 // ---- Safety --------------------------------------------------------------------------------------------------------
+// Summary, then analysis, then records: what needs a look, when it happened, the trend, the checks Halberd can make,
+// and every incident. Colour is kept for emergency stops; everything else is grey with a shape and a word.
+const SAFE_KIND = { estop: 'Emergency stop', guard: 'Protective stop', zone: 'Zone entry' };
+const safeView = { m: 'stops', all: false };
+function safetyIncidents(all) {
+  const out = [], fleet = all.fleet;
+  for (const r of H.state.robots) {
+    const row = all.rows.find(x => x.id === r.serial), href = row?.href || `#/robots/${encodeURIComponent(r.serial)}`, name = H.nameOf(r);
+    for (const h of r.hours) for (const st of h.summary?.stops || []) {
+      if (/program/i.test(st.kind || '')) continue;
+      out.push({ at: st.at, id: r.serial, name, href, kind: 'arm', type: /emergency/i.test(st.kind || '') ? 'estop' : 'guard', what: st.kind || 'Protective stop', sim: false });
+    }
+  }
+  if (fleet) for (const h of fleet.hours) {
+    const row = all.rows.find(x => x.id === h.id); if (!row) continue;
+    for (let i = 0; i < (h.estop || 0); i++) out.push({ at: h.from, id: h.id, name: row.name, href: row.href, kind: row.kind, type: 'estop', what: 'Emergency stop', sim: row.simulated, hour: true });
+    for (let i = 0; i < (h.zone || 0); i++) out.push({ at: h.from, id: h.id, name: row.name, href: row.href, kind: row.kind, type: 'zone', what: 'Zone entry: a person inside the safety field', sim: row.simulated, hour: true });
+  }
+  return out.sort((x, y) => y.at - x.at);
+}
+const safeMark = (type, x, y, s = 5) => type === 'estop' ? `<rect class="sm-estop" x="${x - s}" y="${y - s}" width="${2 * s}" height="${2 * s}"/>`
+  : type === 'guard' ? `<path class="sm-guard" d="M${x} ${y - s - 1}L${x + s + 1} ${y + s}H${x - s - 1}z"/>` : `<circle class="sm-zone" cx="${x}" cy="${y}" r="${s}"/>`;
 function safetyPage() {
-  const all = allRows(), rows = all.rows;
-  const arms = rows.filter(r => r.kind === 'arm'), others = rows.filter(r => r.kind !== 'arm');
-  const ev = H.state.robots.flatMap(r => (r.events || []).map(e => ({ ...e, name: H.nameOf(r), href: `#/robots/${encodeURIComponent(r.serial)}` }))).sort((a, b) => b.at - a.at).slice(0, 12);
-  const stops = arms.reduce((n, r) => n + (r.estop || 0), 0), es = others.reduce((n, r) => n + (r.estop || 0), 0), zone = others.reduce((n, r) => n + (r.zone || 0), 0), slow = others.reduce((n, r) => n + (r.slow || 0), 0);
-  H.page(`${H.pageHead({ title: 'Safety', sub: 'Every stop, slowdown and zone entry in the last 7 days, and what came before it.' })}
+  const all = allRows(), rows = all.rows, fleet = all.fleet;
+  const end = Math.max(H.dataEnd() || 0, all.span?.to || 0), from = end - 7 * DAY;
+  const inc = safetyIncidents(all), wk = inc.filter(e => e.at >= from && e.at < end), prev = inc.filter(e => e.at >= from - 7 * DAY && e.at < from);
+  const cnt = (l, t) => l.filter(e => !t || e.type === t).length;
+  const stopsN = cnt(wk, 'guard') + cnt(wk, 'estop'), stopsP = cnt(prev, 'guard') + cnt(prev, 'estop');
+  const es = cnt(wk, 'estop'), zone = cnt(wk, 'zone');
+  const slow = fleet ? fleet.hours.filter(h => h.from >= from && h.from < end).reduce((n, h) => n + (h.slow || 0), 0) : 0;
+  const lastE = inc.find(e => e.type === 'estop'), since = lastE ? Math.floor((end - lastE.at) / DAY) : null;
+  const cmp = (n, p) => p == null ? '' : n === p ? 'Same as the week before' : `${n > p ? 'Up' : 'Down'} from ${num(p)} the week before`;
+
+  // Priority list: one line per robot and kind of incident, act first.
+  const by = {};
+  for (const e of wk) { const k = `${e.id}|${e.type}`; (by[k] ||= { ...e, n: 0, last: e.at }).n++; }
+  const lvl = x => x.type === 'estop' ? 'act' : x.type === 'guard' ? (x.n >= 5 ? 'act' : x.n >= 3 ? 'watch' : null) : x.n >= 3 ? 'watch' : null;
+  const pri = Object.values(by).map(x => ({ ...x, l: lvl(x) })).filter(x => x.l).sort((a, b) => (a.l === 'act' ? 0 : 1) - (b.l === 'act' ? 0 : 1) || b.n - a.n);
+  const priText = x => x.type === 'estop' ? 'Find out who pressed it and why before the next shift.'
+    : x.type === 'guard' ? 'In 7 days. Repeated stops usually mean a fixture, a path or a person too close; see what came before each.'
+    : 'A person came inside the safety field. Check the walkway and the floor markings.';
+  const priList = pri.length ? `<ul class="plist">${pri.map(x => `<li class="${x.l}"><a href="${x.href}"><span class="ptag2 ${x.l}">${H.mark(x.l)}${LEVEL[x.l]}</span><span class="pbody"><b>${esc(x.name)}${x.sim ? ' (simulated)' : ''}: ${esc(x.n === 1 ? SAFE_KIND[x.type].toLowerCase() : `${num(x.n)} ${SAFE_KIND[x.type].toLowerCase()}s`)}</b><span class="small muted">${esc(priText(x))}</span></span><span class="pwhen small muted">Last ${esc(tm(x.last))}</span></a></li>`).join('')}</ul>`
+    : '<p>Nothing needs a look this week: no emergency stops, and no robot stopped or had a person in its field more than twice.</p>';
+
+  // Timeline: 14 days, one row per robot with an incident.
+  const t0 = end - 14 * DAY, tl = inc.filter(e => e.at >= t0 && e.at < end), ids = [...new Set(tl.map(e => e.id))];
+  const LW = 190, W = 1000, RH = 28, TH = 22 + ids.length * RH + 24, X = t => LW + (t - t0) / (end - t0) * (W - LW - 10);
+  const days = Array.from({ length: 15 }, (_, i) => t0 + i * DAY);
+  const timeline = ids.length ? `<div class="tline"><svg class="stl" viewBox="0 0 ${W} ${TH}" role="img" aria-label="Safety incidents by robot over the last 14 days">
+${days.map((d, i) => `<line class="g" x1="${X(d)}" x2="${X(d)}" y1="16" y2="${TH - 22}"/>${i % 2 === 0 && i < 14 ? `<text class="ax" x="${X(d) + 2}" y="${TH - 8}">${esc(new Date(d * 1000).toLocaleDateString('en-IE', { timeZone: H.state.site.timezone, day: 'numeric', month: 'short' }))}</text>` : ''}`).join('')}
+<line class="rl" x1="${X(from)}" x2="${X(from)}" y1="10" y2="${TH - 22}"/><text class="ax" x="${X(from) + 3}" y="11">Last 7 days</text>
+${ids.map((id, k) => { const y = 22 + k * RH + RH / 2, e0 = tl.find(e => e.id === id);
+    return `<text class="sl" x="0" y="${y + 4}">${esc(e0.name.length > 26 ? e0.name.slice(0, 25) + '…' : e0.name)}</text><line class="g" x1="${LW}" x2="${W - 10}" y1="${y}" y2="${y}"/>${tl.filter(e => e.id === id).map(e => `<a href="${e.href}"><title>${esc(`${e.name}: ${e.what}, ${tm(e.at)}`)}</title>${safeMark(e.type, X(e.at + (e.hour ? 1800 : 0)), y)}</a>`).join('')}`; }).join('')}
+</svg></div><p class="pkey small"><span><svg viewBox="-7 -7 14 14" aria-hidden="true">${safeMark('estop', 0, 0, 5)}</svg>Emergency stop</span><span><svg viewBox="-7 -7 14 14" aria-hidden="true">${safeMark('guard', 0, 0, 5)}</svg>Protective stop</span>${fleet ? `<span><svg viewBox="-7 -7 14 14" aria-hidden="true">${safeMark('zone', 0, 0, 5)}</svg>Zone entry</span>` : ''}</p>`
+    : '<p class="small muted">No stops or zone entries in the last 14 days.</p>';
+
+  // Compliance: only what Halberd can check from its own data and settings.
+  const s = H.state.data.settings, rules = (s.rules || []).filter(r => r.on !== false);
+  const untold = H.state.robots.reduce((n, r) => n + H.whyHours(r).filter(h => s.reasons?.[r.serial]?.[h.from] == null).length, 0);
+  const overdue = rows.filter(r => r.service?.overdue).length;
+  const repeat = pri.filter(x => x.type === 'guard' && x.l === 'act').length;
+  const checks = [
+    { ok: rules.some(r => /safety|stop/i.test(`${r.when?.check || ''} ${r.when?.type || ''}`)), text: 'A rule tells someone about safety stops', how: 'A chat message, work order or to-do when the Safety stops check goes off.', href: '#/rules', go: 'Add a rule' },
+    { ok: untold === 0, text: 'Every stop in the last 7 days has a reason', how: untold ? `${num(untold)} stopped hours still have no reason given.` : 'Each stop has a cause recorded at the cell.', href: '#/why', go: 'Give reasons' },
+    { ok: +s.service?.everyHours > 0, text: 'A service interval is set', how: 'Halberd then says when each robot is due, by hours switched on.', href: '#/settings', go: 'Set the interval' },
+    { ok: +s.service?.everyHours > 0 && !overdue, text: 'No robot is overdue for service', how: !(+s.service?.everyHours > 0) ? 'Set the service interval first, then Halberd can check this.' : overdue ? `${num(overdue)} ${overdue === 1 ? 'robot is' : 'robots are'} past the interval.` : 'Every robot is inside its interval.', href: '#/maintenance', go: 'See maintenance' },
+    { ok: !repeat, text: 'No robot stopped 5 times or more this week', how: repeat ? 'Repeated protective stops are in the list above.' : 'Stops are spread out, not repeating on one robot.', href: '#/why', go: 'See what came before' },
+  ];
+  const doneN = checks.filter(c => c.ok).length;
+  const checklist = `<ul class="clist">${checks.map(c => `<li class="${c.ok ? 'cdone' : 'copen'}"><span class="stat ${c.ok ? 'ok' : 'watch'}">${sigIcon(c.ok ? 'ok' : 'watch')}${c.ok ? 'Done' : 'To do'}</span><div><p>${esc(c.text)}</p><p class="small muted">${esc(c.how)}${c.ok ? '' : ` <a href="${c.href}">${esc(c.go)}</a>`}</p></div></li>`).join('')}</ul>
+<p class="small muted cardfoot">${doneN} of ${checks.length} done. These are the checks Halberd can make from its own data. Your risk assessment, guarding and training records stay with you.</p>`;
+
+  const recs = safeView.all ? wk : wk.slice(0, 12);
+  H.page(`${H.pageHead({ title: 'Safety', sub: 'Every stop, emergency stop and zone entry, what needs a look, and the checks behind it.' })}
 ${simNote(all)}
-<div class="kpis">${kpi({ id: 'sArm', k: 'Arm safety stops', v: num(stops), sig: stops > 10 ? 'act' : stops > 3 ? 'watch' : 'ok', how: 'Protective, safeguard and emergency stops.' })}
-${all.fleet ? `${kpi({ id: 'sEs', k: 'Emergency stops', v: num(es), sig: es > 2 ? 'act' : es ? 'watch' : 'ok', sub: 'humanoids and mobile robots', how: 'Pressed or triggered.' })}
-${kpi({ id: 'sZone', k: 'Zone entries', v: num(zone), sig: zone > 20 ? 'watch' : 'ok', how: 'A person came within the robot\'s safety field.' })}
-${kpi({ word: false, id: 'sSlow', k: 'Slowdowns', v: num(slow), sig: 'ok', how: 'The robot slowed for a person nearby, as it should.' })}` : ''}</div>
-<div class="cards c1"><div><h2>Latest arm stops</h2>${ev.length ? `<div class="tablewrap"><table class="ftable"><thead><tr><th>When</th><th>Robot</th><th>Stop</th></tr></thead><tbody>${ev.map(e => `<tr><td>${esc(tm(e.at))}</td><td><a href="${e.href}">${esc(e.name)}</a></td><td>${esc(e.kind || 'Stop')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted">No stops recorded.</p>'}<p class="small muted cardfoot"><a href="#/why">Why the program stopped</a></p></div></div>
-${all.fleet ? `<div class="cards c1"><div><h2>By robot</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th class="n">Emergency stops</th><th class="n">Zone entries</th><th class="n">Slowdowns</th></tr></thead><tbody>${others.map(r => `<tr><td><a href="${r.href}">${esc(r.name)}</a>${simTag(r)}</td><td class="n">${num(r.estop || 0)}</td><td class="n">${num(r.zone || 0)}</td><td class="n">${num(r.slow || 0)}</td></tr>`).join('')}</tbody></table></div></div></div>` : ''}`, 'safety', 'wide');
+<div class="kpis">${kpi({ word: false, id: 'sArm', k: 'Safety stops, 7 days', v: num(stopsN), sub: `<span class="delta">${esc(cmp(stopsN, prev.length ? stopsP : null) || 'No week before to compare')}</span>`, sig: 'none', how: 'Protective, safeguard and emergency stops, every robot.' })}
+${kpi({ word: false, id: 'sEs', k: 'Emergency stops, 7 days', v: num(es), sig: 'none', sub: es ? `<span class="stat act">${sigIcon('act')}Act now</span>` : `<span class="stat ok">${sigIcon('ok')}None</span>`, how: 'Pressed or triggered. Every one is worth a conversation.' })}
+${fleet ? kpi({ word: false, id: 'sZone', k: 'Zone entries, 7 days', v: num(zone), sig: 'none', sub: `${num(slow)} slowdowns as well`, how: 'A person came inside a mobile robot or humanoid\'s safety field. Slowdowns are the robot slowing for a person nearby, as it should.' }) : ''}
+${kpi({ word: false, id: 'sSince', k: 'Since the last emergency stop', v: since == null ? 'None' : `${num(since)} ${since === 1 ? 'day' : 'days'}`, sig: 'none', sub: lastE ? esc(lastE.name) : 'in the data Halberd holds', how: 'Counted to the end of the data.' })}</div>
+<div class="cards c75 astart"><div><h2>Needs a look</h2>${priList}<p class="small muted cardfoot">Act now: any emergency stop, or 5 protective stops on one robot in 7 days. Watch: 3 or more stops or zone entries.</p></div>
+<div><h2>Safety checks</h2>${checklist}</div></div>
+<div class="cards c1"><div><h2>When it happened</h2>${timeline}<p class="small muted cardfoot">The last 14 days. Select a mark for the robot's record. Mobile robot and humanoid incidents are placed in the hour they were logged.</p></div></div>
+<div class="cards c1"><div><h2>Trend</h2><div class="viewtabs" role="group" aria-label="Measure">${[['stops', 'Safety stops'], ['estop', 'Emergency stops'], ...(fleet ? [['zone', 'Zone entries']] : [])].map(([k, w]) => `<button type="button" class="vtab" data-sm="${k}" aria-pressed="${safeView.m === k}">${w}</button>`).join('')}</div><div id="sTrend"></div></div></div>
+<div class="cards c1"><div><h2>Every incident, last 7 days</h2>${wk.length ? `<div class="tablewrap"><table class="ftable"><thead><tr><th>When</th><th>Robot</th><th>What</th></tr></thead><tbody>${recs.map(e => `<tr><td class="nw">${esc(tm(e.at))}${e.hour ? ` to ${esc(new Date((e.at + 3600) * 1000).toLocaleTimeString('en-IE', { timeZone: H.state.site.timezone, hour: '2-digit', minute: '2-digit' }))}` : ''}</td><td><a class="sname" href="${e.href}">${kindIcon(e.kind)}${esc(e.name)}</a>${e.sim ? ' <span class="simtag">Simulated</span>' : ''}</td><td>${e.type === 'estop' ? `<span class="stat act">${sigIcon('act')}${esc(e.what)}</span>` : esc(e.what)}</td></tr>`).join('')}</tbody></table></div>${wk.length > 12 ? `<p><button type="button" class="btn ghost" id="sAll">${safeView.all ? 'Show the latest 12' : `Show all ${num(wk.length)}`}</button></p>` : ''}` : '<p class="small muted">No stops or zone entries in the last 7 days.</p>'}<p class="small muted cardfoot"><a href="#/why">Why the program stopped</a> shows what each arm was doing in the seconds before.</p></div></div>
+<div class="cards c1"><div><h2>By robot, last 7 days</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th class="n">Protective stops</th><th class="n">Emergency stops</th>${fleet ? '<th class="n">Zone entries</th><th class="n">Slowdowns</th>' : ''}</tr></thead><tbody>${rows.map(r => { const mine = wk.filter(e => e.id === r.id), c = t => mine.filter(e => e.type === t).length, e = c('estop');
+    return `<tr><td><a href="${r.href}">${kindIcon(r.kind)}${esc(r.name)}</a>${simTag(r)}</td><td class="n">${num(c('guard'))}</td><td class="n">${e ? `<span class="stat act">${sigIcon('act')}${num(e)}</span>` : '0'}</td>${fleet ? `<td class="n">${r.kind === 'arm' ? 'n/a' : num(c('zone'))}</td><td class="n">${r.kind === 'arm' ? 'n/a' : num(r.slow || 0)}</td>` : ''}</tr>`; }).join('')}</tbody></table></div></div></div>`, 'safety', 'wide');
+
+  const trend = () => {
+    const n = 28, d0 = end - n * DAY, vals = Array.from({ length: n }, (_, i) => { const a = d0 + i * DAY, b = a + DAY;
+      return { a, v: inc.filter(e => e.at >= a && e.at < b && (safeView.m === 'stops' ? e.type !== 'zone' : e.type === safeView.m)).length }; });
+    const max = Math.max(4, ...vals.map(x => x.v)), Wt = 1000, Ht = 190, L = 28, B = 22, bw = (Wt - L - 6) / n;
+    const Y = v => 10 + (Ht - B - 10) * (1 - v / max), w1 = vals.slice(-7).reduce((s, x) => s + x.v, 0), w0 = vals.slice(-14, -7).reduce((s, x) => s + x.v, 0);
+    document.getElementById('sTrend').innerHTML = `<div class="tline"><svg class="strend" viewBox="0 0 ${Wt} ${Ht}" role="img" aria-label="Incidents a day over the last 28 days">
+${[0, Math.round(max / 2), max].map(v => `<line class="g" x1="${L}" x2="${Wt}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L - 4}" y="${Y(v) + 3}" text-anchor="end">${v}</text>`).join('')}
+${vals.map((x, i) => `<a href="#/safety"><title>${esc(`${new Date(x.a * 1000).toLocaleDateString('en-IE', { timeZone: H.state.site.timezone, weekday: 'short', day: 'numeric', month: 'short' })}: ${x.v}`)}</title><rect class="sbar${safeView.m === 'estop' && x.v ? ' hot' : ''}" x="${L + i * bw + 1}" y="${Y(x.v)}" width="${Math.max(1, bw - 2)}" height="${Y(0) - Y(x.v)}"/></a>${i % 7 === 0 ? `<text class="ax" x="${L + i * bw + 1}" y="${Ht - 6}">${esc(new Date(x.a * 1000).toLocaleDateString('en-IE', { timeZone: H.state.site.timezone, day: 'numeric', month: 'short' }))}</text>` : ''}`).join('')}
+</svg></div><p class="small muted cardfoot">A day a bar, last 28 days. ${num(w1)} in the last 7 days against ${num(w0)} the 7 before.</p>`;
+  };
+  trend();
+  document.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { safeView.m = b.dataset.sm; document.querySelectorAll('[data-sm]').forEach(x => x.setAttribute('aria-pressed', x === b)); trend(); });
+  const sa = document.getElementById('sAll'); if (sa) sa.onclick = () => { safeView.all = !safeView.all; safetyPage(); };
 }
 
 // ---- Production ----------------------------------------------------------------------------------------------------
