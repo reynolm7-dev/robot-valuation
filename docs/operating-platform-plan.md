@@ -20,7 +20,7 @@ Ground rules that hold for every step:
    days; arms and mobile robots and humanoids share the arithmetic; Overview, Analytics, Scorecard, Home, robot pages
    and fleet pages show the same figures and the same definitions. Tests cover it.
 2. [ ] Overview: operational problems first (alerts and next steps above the secondary metrics).
-3. [ ] Tasks: a live queue (ID, assigned robot, priority, status, progress, duration), a timeline and a failure
+3. [x] Tasks: a live queue (ID, assigned robot, priority, status, progress, duration), a timeline and a failure
    breakdown. Allocation as a suggested plan only.
 4. [ ] Production scheduling: orders against capacity, a suggested schedule by line and shift, robot output linked
    to finished output, finished parts kept apart from cycles.

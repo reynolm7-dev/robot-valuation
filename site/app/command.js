@@ -5,6 +5,7 @@ import { fleetRows, fleetSummary, lineOutput, taskLog, KINDS, KIND_PLURAL } from
 import { costs, TYPICAL, LABOUR_EUR_PER_HOUR } from './engine/costs.js';
 import { insights, QUESTIONS, matchQuestion, answer } from './engine/intel.js';
 import { fromWire } from './engine/rules.js';
+import { allocate, taskStats, demoQueue } from './engine/planner.js';
 import { HEADLINE, tally, fleetTally, addTallies, headline, signedOff } from './engine/scorecard.js';
 
 let H = null;   // helpers from app.js, set once by commandPages()
@@ -339,36 +340,99 @@ function taskTable(list, withRobot = true) {
   if (!list.length) return '<p class="small muted">No tasks in this period.</p>';
   return `<div class="tablewrap"><table class="ftable"><thead><tr><th>When</th>${withRobot ? '<th>Robot</th>' : ''}<th>Task</th><th class="n">Took</th><th>Result</th></tr></thead><tbody>${list.map(t => `<tr><td>${esc(tm(t.at))}</td>${withRobot ? `<td><a href="#/fleet/${encodeURIComponent(t.id)}">${esc(t.id)}</a></td>` : ''}<td>${esc(t.task)}</td><td class="n">${Math.round(t.sec)} s</td><td>${t.ok ? `<span class="stat ok">${sigIcon('ok')}Done</span>` : `<span class="stat act">${sigIcon('act')}${esc(t.reason)}</span>`}</td></tr>`).join('')}</tbody></table></div>`;
 }
-const taskView = { robot: '', result: '', page: 1 };
+const taskView = { robot: '', result: '', page: 1, q: '', pri: '', sort: 'start', dir: 1 };
+const PRI_SIG = { High: 'act', Normal: 'none', Low: 'none' };
+const clock = t => new Date(t * 1000).toLocaleTimeString('en-IE', { timeZone: H.state.site.timezone, hour: '2-digit', minute: '2-digit' });
+const dur = s => s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
+// The live queue and the suggested plan for the mixed demo: what each working robot is doing now, and which robot
+// Halberd would give each queued task. Simulated queue; nothing is sent to a robot.
+function taskPlan(all, ctx) {
+  const fleet = all.fleet, now = fleetEnd(fleet), t = taskLog(fleet, all.span), stats = taskStats(t.list);
+  const def = Object.fromEntries(fleet.robots.map(R => [R.id, R]));
+  const fr = all.rows.filter(r => r.kind === 'humanoid' || r.kind === 'amr');
+  // In progress: each working robot's current task, part done. Simulated from its own average time.
+  const running = fr.filter(r => r.status === 'Working').map((r, k) => {
+    const avg = stats.robots[r.id]?.avg[def[r.id].task] ?? def[r.id].taskSec, done = ((now / 60 + k * 37) % avg) / avg;
+    return { id: `T-${4000 + k * 7 + 3}`, type: def[r.id].task, area: def[r.id].to || def[r.id].area, priority: 'Normal', status: 'In progress', robot: r.id, start: now - done * avg, end: now + (1 - done) * avg, progress: done, reasons: ['Running now'] };
+  });
+  const busy = Object.fromEntries(running.map(x => [x.robot, x.end - now]));
+  const behind = ctx.lines.filter(L => L.share != null && L.share < 0.95).map(L => L.id);
+  const queue = demoQueue(fleet, { now, behind });
+  const alloc = allocate(queue, fr.map(r => ({ id: r.id, kind: r.kind, status: r.status, level: r.level, battery: r.battery, area: r.area === 'Charging' ? def[r.id].area : r.area, runtimeH: def[r.id].runtimeH, busyS: busy[r.id] || 0 })), { stats, now });
+  const queued = alloc.plan.map(p => ({ ...p.task, status: 'Queued', robot: p.robot, start: p.start, end: p.end, progress: 0, reasons: p.reasons, others: p.others }));
+  return { now, t, stats, rows: [...running, ...queued], left: alloc.left, out: alloc.out, behind, fr };
+}
+// The execution timeline: the last hour of each robot's tasks as recorded, now, and the next hour as suggested.
+function taskTimeline(P) {
+  const W = 920, rowH = 26, L = 92, R = 10, T = 24, ids = P.fr.map(r => r.id), Hh = T + ids.length * rowH + 22;
+  const a = P.now - 3600, b = P.now + 3600, x = v => L + (Math.max(a, Math.min(b, v)) - a) / (b - a) * (W - L - R);
+  const past = P.t.list.filter(k => k.at + k.sec > a && k.at < P.now);
+  const ticks = []; for (let v = Math.ceil(a / 900) * 900; v <= b; v += 900) ticks.push(v);
+  const seg = (id, s, e, cls, label, href) => { const x0 = x(s), x1 = Math.max(x0 + 1.5, x(e)), y = T + ids.indexOf(id) * rowH + 5;
+    return `<a href="${href}"><rect class="${cls}" x="${x0.toFixed(1)}" y="${y}" width="${(x1 - x0).toFixed(1)}" height="${rowH - 10}"><title>${esc(label)}</title></rect></a>`; };
+  return `<div class="tline"><svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Tasks by robot, the last hour as recorded and the next hour as suggested">
+${ticks.map(v => `<line class="g" x1="${x(v)}" x2="${x(v)}" y1="${T - 6}" y2="${Hh - 20}"/><text class="ax" x="${x(v)}" y="${Hh - 6}" text-anchor="middle">${clock(v)}</text>`).join('')}
+${ids.map((id, k) => `<text class="rl" x="${L - 8}" y="${T + k * rowH + rowH / 2 + 4}" text-anchor="end">${esc(id)}</text>`).join('')}
+${past.map(k => seg(k.id, k.at, k.at + k.sec, k.ok ? 'tl-done' : 'tl-fail', `${k.id}: ${k.task}, ${clock(k.at)}, ${dur(k.sec)}, ${k.ok ? 'done' : `failed: ${k.reason}`}`, `#/fleet/${encodeURIComponent(k.id)}`)).join('')}
+${P.rows.filter(r => ids.includes(r.robot)).map(r => seg(r.robot, r.start, r.end, r.status === 'Queued' ? 'tl-plan' : 'tl-now', `${r.id}: ${r.type}, ${clock(r.start)} to ${clock(r.end)}, ${r.status === 'Queued' ? 'suggested' : 'in progress'}`, `#/tasks?task=${r.id}`)).join('')}
+<line class="tl-nowline" x1="${x(P.now)}" x2="${x(P.now)}" y1="${T - 10}" y2="${Hh - 20}"/><text class="tl-nowt" x="${x(P.now) + 4}" y="${T - 12}">Now</text>
+</svg></div>
+<p class="pkey"><span><i class="k-done"></i>Done</span><span><i class="k-fail"></i>Failed</span><span><i class="k-now"></i>In progress</span><span><i class="k-plan"></i>Suggested</span></p>`;
+}
 function tasksPage() {
   const all = allRows();
-  const qr = new URLSearchParams(location.hash.split('?')[1] || '').get('robot'); if (qr != null) taskView.robot = qr;
+  const sp = new URLSearchParams(location.hash.split('?')[1] || ''); if (sp.get('robot') != null) taskView.robot = sp.get('robot');
   if (!all.fleet) return H.page(`${H.pageHead({ title: 'Tasks', sub: 'What each robot was asked to do, and how it went.' })}
 <div class="cards c1"><div><h2>Arm cycles</h2><p>Your arms run programs rather than separate tasks. Each cycle is counted on <a href="#/production">Production</a>, and program stops are on <a href="#/why">Why the program stopped</a>.</p></div></div>
-<div class="cards c1">${planned('Task allocation', 'Halberd will suggest which robot takes each new task. Task logs for mobile robots and humanoids come with humanoid and mobile robot support, which is in development.')}</div>`, 'tasks', 'wide');
-  const t = taskLog(all.fleet, all.span), PER = 25;
-  const draw = () => {
+<div class="cards c1">${planned('Task allocation', 'Halberd suggests which robot takes each task for mobile robots and humanoids. Support for them is in development; open the mixed-fleet demo to see it.')}</div>`, 'tasks', 'wide');
+  const cost = costsOf(all.rows), ctx = ctxOf(all, cost), P = taskPlan(all, ctx), t = P.t, PER = 25;
+  const failMax = Math.max(1, ...t.reasons.map(([, n]) => n)), tried = t.done + t.failed;
+  const focus = sp.get('task');
+  const drawQueue = () => {
+    const v = taskView, q = v.q.toLowerCase();
+    const rows = P.rows.filter(r => (!v.pri || r.priority === v.pri) && (!q || `${r.id} ${r.type} ${r.robot} ${r.area}`.toLowerCase().includes(q)))
+      .sort((x, y) => { const k = v.sort, a = x[k], b = y[k]; return (typeof a === 'number' ? a - b : String(a).localeCompare(String(b))) * v.dir; });
+    const th = (k, label, n) => `<th${n ? ' class="n"' : ''} aria-sort="${v.sort === k ? (v.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="sortb" data-k="${k}">${label}${v.sort === k ? (v.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
+    document.getElementById('queueBox').innerHTML = rows.length ? `<div class="tablewrap"><table class="ftable ctable qtable"><thead><tr>${th('id', 'Task')}${th('robot', 'Robot')}${th('priority', 'Priority')}${th('status', 'Status')}<th>Progress</th>${th('start', 'Starts', true)}${th('dur', 'Takes', true)}<th>Why this robot</th></tr></thead><tbody>
+${rows.map(r => `<tr id="q-${r.id}"${r.id === focus ? ' class="focus"' : ''}><td><b>${esc(r.id)}</b><span class="small muted ctask2">${esc(r.type)}</span></td><td><a href="#/fleet/${encodeURIComponent(r.robot)}">${esc(r.robot)}</a>${r.status === 'Queued' ? '<span class="small muted ctask2">Suggested</span>' : ''}</td>
+<td>${r.priority === 'High' ? `<span class="ptag2 act">${sigIcon('act')}High</span>` : `<span class="small">${r.priority}</span>`}</td><td><span class="stdot ${r.status === 'In progress' ? 's-work' : 's-idle'}">${esc(r.status)}</span></td>
+<td><span class="obar" role="img" aria-label="${pc(r.progress)} done"><i style="width:${(r.progress * 100).toFixed(0)}%"></i></span>${pc(r.progress)}</td><td class="n">${r.status === 'In progress' ? `Since ${clock(r.start)}` : clock(r.start)}</td><td class="n">${dur(r.end - r.start)}</td>
+<td class="small">${esc(r.reasons.join(', '))}${r.others?.length ? `<span class="muted">. Next best: ${r.others.map(o => `${esc(o.robot)} by ${clock(o.end)}`).join(', ')}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted">No task matches.</p>';
+    document.querySelectorAll('#queueBox .sortb').forEach(b => b.onclick = () => { const k = b.dataset.k; v.dir = v.sort === k ? -v.dir : 1; v.sort = k; drawQueue(); document.querySelector(`#queueBox .sortb[data-k="${k}"]`)?.focus(); });
+  };
+  P.rows.forEach(r => { r.dur = r.end - r.start; });
+  const drawLog = () => {
     const v = taskView, list = t.list.filter(x => (!v.robot || x.id === v.robot) && (!v.result || (v.result === 'ok') === x.ok));
     const pages = Math.max(1, Math.ceil(list.length / PER)); v.page = Math.min(v.page, pages);
     document.getElementById('taskList').innerHTML = taskTable(list.slice((v.page - 1) * PER, v.page * PER)) +
       `<nav class="pager" aria-label="Pages"><button type="button" class="btn secondary" id="tPrev"${v.page <= 1 ? ' disabled' : ''}>Previous page</button><span class="small muted">Page ${v.page} of ${pages}, ${num(list.length)} tasks</span><button type="button" class="btn secondary" id="tNext"${v.page >= pages ? ' disabled' : ''}>Next page</button></nav>`;
-    document.getElementById('tPrev').onclick = () => { v.page--; draw(); }; document.getElementById('tNext').onclick = () => { v.page++; draw(); };
+    document.getElementById('tPrev').onclick = () => { v.page--; drawLog(); }; document.getElementById('tNext').onclick = () => { v.page++; drawLog(); };
   };
-  const ids = [...new Set(t.list.map(x => x.id))].sort();
-  H.page(`${H.pageHead({ title: 'Tasks', sub: 'Every task the humanoids and mobile robots did in the last 7 days, newest first.' })}
+  const ids = [...new Set(t.list.map(x => x.id))].sort(), nQ = P.rows.filter(r => r.status === 'Queued').length, nR = P.rows.length - nQ;
+  H.page(`${H.pageHead({ title: 'Tasks', sub: `The queue now, the plan Halberd suggests for it, and every task of the last 7 days. Data to ${esc(tm(P.now))}.` })}
 ${simNote(all)}
-<div class="kpis">${kpi({ word: false, id: 'tDone', k: 'Done', v: num(t.done), sig: 'ok', how: 'Finished first time.' })}
-${kpi({ id: 'tFail', k: 'Failed', v: num(t.failed), sig: sigOf(1 - t.failed / Math.max(1, t.done + t.failed), 0.97, 0.9), sub: pc(t.failed / Math.max(1, t.done + t.failed)), how: 'Tasks that had to be given again.' })}
-${kpi({ word: false, id: 'tAvg', k: 'Average task', v: t.avgSec != null ? `${Math.round(t.avgSec)} s` : 'n/a', sig: 'ok', how: 'From start to finish.' })}</div>
-<div class="cards c2"><div><h2>Why tasks failed</h2>${t.reasons.length ? `<ul class="rlist">${t.reasons.map(([k, n]) => `<li><span>${esc(k)}</span><b>${num(n)}</b></li>`).join('')}</ul>` : '<p class="small muted">No failed tasks.</p>'}</div>
-<div><h2>Failing again and again</h2>${t.repeated.length ? `<ul class="alerts">${t.repeated.map(x => `<li class="act"><a href="#/fleet/${encodeURIComponent(x.id)}">${H.mark('act')}<span><b>${esc(x.id)}: ${esc(x.reason.toLowerCase())}</b><span class="small muted">${num(x.n)} times in 7 days</span></span></a></li>`).join('')}</ul>` : '<p class="small muted">No robot failed the same way three times.</p>'}</div></div>
+<div class="kpis">${kpi({ word: false, id: 'tQueue', k: 'Queued, next hour', v: num(nQ), sub: `${P.rows.filter(r => r.status === 'Queued' && r.priority === 'High').length} high priority`, sig: 'none', how: 'Tasks waiting for a robot, each with a suggested robot.' })}
+${kpi({ word: false, id: 'tRun', k: 'In progress, now', v: num(nR), sub: `of ${P.fr.length} robots`, sig: 'none', how: 'Robots working on a task at the last reading.' })}
+${kpi({ word: false, id: 'tDone', k: 'Done, 7 days', v: num(t.done), sig: 'ok', how: 'Tasks finished first time.' })}
+${kpi({ id: 'tFail', k: 'Failed, 7 days', v: num(t.failed), sig: sigOf(1 - t.failed / Math.max(1, tried), 0.97, 0.9), sub: `${pc(t.failed / Math.max(1, tried))} of tasks`, how: 'Tasks that had to be given again.' })}
+${kpi({ word: false, id: 'tAvg', k: 'Average task, 7 days', v: t.avgSec != null ? `${Math.round(t.avgSec)} s` : 'n/a', sig: 'ok', how: 'From start to finish, every kind of task.' })}</div>
+<div class="cards c1"><div><h2>Task timeline</h2>${taskTimeline(P)}<p class="small muted cardfoot">The last hour of each robot's tasks as recorded, and the next hour as Halberd suggests it. Select a task to open its robot or its row below.</p></div></div>
+<div class="cards c2"><div><h2>Why tasks failed, 7 days</h2>${t.reasons.length ? `<ul class="pareto2">${t.reasons.map(([k, n]) => `<li><span>${esc(k)}</span><span class="pbar"><i class="t-neutral" style="width:${(n / failMax * 100).toFixed(1)}%"></i></span><b>${num(n)}<span class="small muted"> ${pc(n / Math.max(1, t.failed))}</span></b></li>`).join('')}</ul>` : '<p class="small muted">No failed tasks.</p>'}</div>
+<div><h2>Failing again and again</h2>${t.repeated.length ? `<ul class="alerts">${t.repeated.slice(0, 6).map(x => `<li class="act"><a href="#/fleet/${encodeURIComponent(x.id)}">${H.mark('act')}<span><b>${esc(x.id)}: ${esc(x.reason.toLowerCase())}</b><span class="small muted">${num(x.n)} times in 7 days</span></span></a></li>`).join('')}</ul>${t.repeated.length > 6 ? `<p class="small muted cardfoot">And ${t.repeated.length - 6} more. Filter the task log below by robot to see them.</p>` : ''}` : '<p class="small muted">No robot failed the same way three times.</p>'}</div></div>
+<div class="cards c1"><div><h2>Queue and suggested plan</h2>
+<p class="small muted">Halberd suggests a robot for each task: the one that would finish it first, counting when it is free, travel, a charge if its battery needs one, its own time for the task and how often it gets it right first time. It does not send tasks to robots; your fleet software does that.${P.behind.length ? ` ${esc(P.behind.join(' and '))} ${P.behind.length > 1 ? 'are' : 'is'} behind target, so deliveries there come first.` : ''}${P.out.length ? ` Left out: ${P.out.map(o => `${esc(o.id)} (${esc(o.why)})`).join(', ')}.` : ''}</p>
+<div class="listbar"><label>Search <input id="qSearch" type="search" value="${esc(taskView.q)}" placeholder="Task, robot or area"></label><label>Priority <select id="qPri"><option value="">All</option>${['High', 'Normal', 'Low'].map(x => `<option${x === taskView.pri ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>
+<div id="queueBox"></div>${P.left.length ? `<p class="small muted">Not planned: ${P.left.map(x => `${esc(x.task.id)}, ${esc(x.why.toLowerCase())}`).join('; ')}</p>` : ''}</div></div>
+<div class="cards c1"><div><h2>Task log, 7 days</h2>
 <div class="listbar"><label>Robot <select id="tRobot"><option value="">All</option>${ids.map(i => `<option${i === taskView.robot ? ' selected' : ''}>${esc(i)}</option>`).join('')}</select></label>
 <label>Result <select id="tRes"><option value="">All</option><option value="ok"${taskView.result === 'ok' ? ' selected' : ''}>Done</option><option value="fail"${taskView.result === 'fail' ? ' selected' : ''}>Failed</option></select></label></div>
-<div id="taskList"></div>
-<div class="cards c1">${planned('Task allocation', 'Halberd will suggest which robot takes each new task, from what each one is doing, its battery and where it is. It is not built yet.')}</div>`, 'tasks', 'wide');
-  document.getElementById('tRobot').onchange = e => { taskView.robot = e.target.value; taskView.page = 1; draw(); };
-  document.getElementById('tRes').onchange = e => { taskView.result = e.target.value; taskView.page = 1; draw(); };
-  draw();
+<div id="taskList"></div></div></div>`, 'tasks', 'wide');
+  document.getElementById('tRobot').onchange = e => { taskView.robot = e.target.value; taskView.page = 1; drawLog(); };
+  document.getElementById('tRes').onchange = e => { taskView.result = e.target.value; taskView.page = 1; drawLog(); };
+  document.getElementById('qSearch').oninput = e => { taskView.q = e.target.value; drawQueue(); };
+  document.getElementById('qPri').onchange = e => { taskView.pri = e.target.value; drawQueue(); };
+  drawQueue(); drawLog();
+  if (focus) document.getElementById(`q-${focus}`)?.scrollIntoView({ block: 'center' });
 }
 
 // ---- Maintenance ---------------------------------------------------------------------------------------------------
