@@ -13,7 +13,7 @@ const level = (id, check) => fleetFindings(R(id), of(id)).findings.find(f => f.c
 test('fleetHours is deterministic and every hour adds up to 60 minutes', () => {
   assert.deepEqual(fleetHours(MIXED_FLEET, { start, end, at }).hours.slice(0, 5), hours.slice(0, 5));
   for (const x of hours) assert.equal(x.work + x.idle + x.charge + x.fault + x.maint, 60, `${x.id} ${x.from}`);
-  assert.ok(tasks.length > 1000 && tasks.every(t => t.at >= end - 2 * 86400 - 3600));
+  assert.ok(tasks.length > 1000 && tasks.every(t => t.at >= end - 3 * 86400 - 3600));
 });
 
 test('the demo stories are found: hot knee, weak battery and failed docking, service due', () => {
@@ -38,4 +38,13 @@ test('fleetStats and runtimeOf', () => {
   assert.ok(runtimeOf(of('AMR-003')) > 8);
   assert.equal(fleetNow(R('H-011'), []).status, 'Offline');
   assert.ok(['Working', 'Charging', 'Idle', 'Fault'].includes(fleetNow(R('H-011'), of('H-011')).status));
+});
+
+test('the stories hold when the data ends on a weekend', () => {
+  const sun = Date.parse('2026-12-13T15:00:00Z') / 1000;
+  const f = fleetHours(MIXED_FLEET, { start: sun - 6 * 7 * 86400, end: sun, at });
+  const of2 = id => f.hours.filter(x => x.id === id);
+  assert.equal(fleetFindings(R('H-014'), of2('H-014')).findings.find(x => x.check === 'Joint temperature').level, 'act');
+  assert.equal(fleetFindings(R('AMR-008'), of2('AMR-008')).findings.find(x => x.check === 'Failed tasks').level, 'act');
+  assert.ok(f.tasks.length > 1000);
 });

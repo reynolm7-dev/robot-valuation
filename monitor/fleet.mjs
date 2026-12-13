@@ -48,13 +48,17 @@ export function fleetHours(FLEET, { start, end, at }) {
   const hours = [], tasks = [];
   const docking = new Set();                       // hours in which AMR-008 failed to dock: Assembly 2 waits for parts
   const order = [...FLEET].sort((a, b) => (a.kind === 'amr' ? 0 : 1) - (b.kind === 'amr' ? 0 : 1));
+  // The stories count back from the end of the last shift, so they read the same on a weekend as on a weekday.
+  const on = t => { const { wd, h } = at(t); return !(wd === 'Sat' || wd === 'Sun' || h < 6 || h >= 22); };
+  let last = end - HOUR; while (last > start && !on(last)) last -= HOUR;
+  const until = last + HOUR;
   for (const R of order) {
     const rand = rng(seedOf(R.id));
     let bat = 92;
     for (let t = start; t < end; t += HOUR) {
       const { wd, h } = at(t);
       if (wd === 'Sat' || wd === 'Sun' || h < 6 || h >= 22) continue;
-      const lastDays = (end - t) / DAY, weeksIn = (t - start) / WEEK, late = h >= 14;
+      const lastDays = (until - t) / DAY, weeksIn = (t - start) / WEEK, late = h >= 14;
       // Battery: drains while working, charges when it gets low. A fading battery holds less, so it charges more.
       const fade = R.fade ? R.fade * Math.min(1, weeksIn / ((end - start) / WEEK)) : 0;
       const drain = 100 / (R.runtimeH * 60 * (1 - fade));
@@ -77,7 +81,7 @@ export function fleetHours(FLEET, { start, end, at }) {
       const failRate = R.docking && lastDays <= R.docking.days ? R.docking.rate : 0.006;
       const n = Math.max(0, Math.floor(work * 60 / (R.taskSec * (1 + (rand() - 0.5) * 0.06))));
       let done = 0, failed = 0; const fails = {};
-      const keep = lastDays <= 2;
+      const keep = lastDays <= 3;
       for (let i = 0; i < n; i++) {
         const ok = rand() >= failRate;
         const reason = ok ? '' : R.docking && lastDays <= R.docking.days ? (rand() < 0.75 ? 'Docking failed' : 'Path blocked') : FAILS[R.kind][Math.floor(rand() * 3)];
