@@ -1352,3 +1352,13 @@ p.fsec { font: 600 18px var(--font-display); margin: 20px 0 8px; color: var(--in
 .wfall .wfv { font: 500 11px var(--font-sans); fill: var(--ink) } .wfall .wfv.b { font-weight: 700 }
 .wfall .payl { fill: none; stroke: var(--brass); stroke-width: 2; stroke-dasharray: 6 4 }
 .wfall .payx { stroke: var(--ink-muted); stroke-dasharray: 3 3 }
+/* Intelligence: insight cards with problem, evidence, impact and next step */
+.icards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px }
+.icard { border: 1px solid var(--hairline); border-left: 3px solid var(--ink-muted); background: var(--surface); padding: 12px 14px }
+.icard.priority { border-left-color: var(--sig-act) } .icard.maintenance { border-left-color: var(--sig-watch) } .icard.opportunity { border-left-color: var(--sig-ok) } .icard.predict { border-left-color: var(--brass); border-left-style: dashed }
+.icard h3 { font-size: 18px; margin: 2px 0 8px }
+.icard .ikind { font: 600 12px var(--font-sans); color: var(--ink-muted); margin: 0 }
+.icard .isec { font: 600 12px var(--font-sans); color: var(--ink-muted); margin: 10px 0 2px }
+.icard p { margin-top: 0 }
+.iev { list-style: none; padding: 0; margin: 0 } .iev li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 13px; padding: 2px 0; border-bottom: 1px solid var(--hairline) } .iev li b { font-weight: 600 }
+.icard .pbig { font: 600 22px var(--font-display); margin: 0 }

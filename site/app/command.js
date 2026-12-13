@@ -515,14 +515,29 @@ ${sensors.length ? `<div class="cards c1"><div><h2>Sensor trends</h2><div class=
 }
 
 // ---- Intelligence --------------------------------------------------------------------------------------------------
+// An insight as a card: the problem, what the data shows (each figure with its kind), the impact, and the next step.
+const KIND_WORD = { priority: 'Priority', maintenance: 'Maintenance', opportunity: 'Opportunity' };
+const icard = i => `<article class="icard ${i.kind}"><p class="ikind">${KIND_WORD[i.kind]}</p><h3>${esc(i.title)}</h3>
+<p class="isec">What the data shows</p>${i.evidence?.length ? `<ul class="iev">${i.evidence.map(e => `<li><span>${e.href ? `<a href="${e.href}">${esc(e.label)}</a>` : esc(e.label)}</span><b>${esc(e.value)}</b>${basis(e.basis)}</li>`).join('')}</ul>` : `<p class="small">${esc(i.detail)}</p>`}
+${i.impact ? `<p class="isec">Impact</p><p class="small">${esc(i.impact.text)} ${basis(i.impact.basis)}</p>` : ''}
+<p class="isec">Next step</p><p class="small iact">${esc(i.action)}</p>${i.href ? `<p class="small"><a href="${i.href}">Open the record</a></p>` : ''}</article>`;
+const pcard = p => `<article class="icard predict"><p class="ikind">Prediction</p><h3>${esc(p.name)}: ${p.band} chance of a failure</h3>
+<p class="isec">Probability and timeframe</p><p class="pbig">About ${Math.round(p.p * 100)}% <span class="small muted">in the next 3 months</span> ${basis('estimated')}</p>
+<p class="isec">Evidence</p><p class="small">${p.drivers.length ? `Mostly from ${esc(p.drivers.join(' and '))}.` : 'No single driver stands out.'}</p>
+<p class="isec">Next step</p><p class="small iact">${p.band === 'high' ? 'Plan an inspection of the parts named above this month.' : 'Keep an eye on it; check the wear tab when you next service it.'}</p><p class="small"><a href="${p.href}">Open the record</a></p></article>`;
 function intelligencePage() {
   const all = allRows(), cost = costsOf(all.rows), ctx = ctxOf(all, cost), list = insights(ctx);
+  const DRV = { wear: 'joint wear', currentRise: 'rising current', stops: 'stops', heat: 'heat', age: 'age' };
+  const preds = H.state.robots.map(r => ({ r, k: H.analysis(r)?.risk })).filter(x => x.k && x.k.band !== 'low').map(({ r, k }) => ({ name: H.nameOf(r), href: `#/robots/${encodeURIComponent(r.serial)}`, p: k.p, band: k.band, drivers: k.drivers.map(d => DRV[d] || d) })).sort((a, b) => b.p - a.p);
   const show = id => { const a = answer(id, ctx), el = document.getElementById('ans');
     el.innerHTML = `<h3>${esc(QUESTIONS.find(q => q.id === id)?.q || a.title)}</h3><p>${esc(a.text)}</p>${a.points.length ? `<ul class="hlist">${a.points.map(p => `<li>${p.href ? `<a href="${p.href}">${esc(p.text)}</a>` : esc(p.text)}</li>`).join('')}</ul>` : ''}`;
     el.hidden = false; el.focus(); };
   H.page(`${H.pageHead({ title: 'Intelligence', sub: 'What the data says this week, worked out from your own figures by fixed rules. No AI service, so every answer can be checked.' })}
 ${simNote(all)}
-<div class="cards c1"><div><h2>Worth knowing</h2>${insightList(list, 12)}</div></div>
+<div class="kpis">${['priority', 'maintenance', 'opportunity'].map(k => kpi({ word: false, id: `i${k}`, k: KIND_WORD[k], v: num(list.filter(i => i.kind === k).length), sub: '', sig: 'none', how: { priority: 'Output short of target, and what held it up.', maintenance: 'Findings to act on about a robot\'s health.', opportunity: 'Robot time free for more work.' }[k] })).join('')}
+${kpi({ word: false, id: 'iPred', k: 'Predictions', v: num(preds.length), sub: basis('estimated'), sig: 'none', how: 'Robots with a raised chance of a failure in the next 3 months.' })}</div>
+<div class="cards c1"><div><h2>Worth knowing</h2>${list.length ? `<div class="icards">${list.map(icard).join('')}</div>` : '<p class="result">Nothing stands out this week: every line is at target and every robot at its normal.</p>'}</div></div>
+${preds.length ? `<div class="cards c1"><div><h2>Predictions</h2><div class="icards">${preds.map(pcard).join('')}</div><p class="small muted cardfoot">${basis('estimated')} A starting estimate from wear, current, stops, heat and age. It becomes a measured figure once Halberd has a year of real outcomes across many robots.</p></div></div>` : ''}
 <div class="cards c1"><div><h2>Ask</h2><form id="askForm" class="askform"><label class="srch"><span class="vh">Your question</span><input id="askQ" type="text" placeholder="For example: why is output down?" autocomplete="off"></label><button class="btn" type="submit">Ask</button></form>
 <p class="small muted">Or pick one:</p><div class="qchips">${QUESTIONS.map(q => `<button type="button" class="vtab" data-q="${q.id}">${esc(q.q)}</button>`).join('')}</div>
 <div id="ans" class="answer" tabindex="-1" hidden></div></div></div>`, 'intelligence', 'wide');

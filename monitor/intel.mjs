@@ -5,6 +5,7 @@
 //        tasks (taskLog), cost (costs), stops ([{ label, seconds, stops }] for the arms), period (words, e.g. 'today') }
 const pc = v => `${Math.round(v * 100)}%`;
 const h1 = m => `${(m / 60).toFixed(1)} h`;
+const n0 = v => Math.round(v).toLocaleString('en-IE');
 const robotsOf = rows => rows.filter(r => r.kind !== 'machine');
 const link = r => ({ text: r.name, href: r.href });
 
@@ -19,17 +20,24 @@ export function insights(ctx) {
     const feeder = rows.filter(r => r.kind === 'amr' && r.failed && (r.fails?.['Docking failed'] || r.fails?.['Path blocked'])).sort((a, b) => b.failed - a.failed)[0];
     out.push({ kind: 'priority', title: `${L.id} is ${pc(1 - L.share)} below target`, href: on[0]?.href,
       detail: `${L.done} of ${L.target} units ${ctx.period || ''}.${waiting ? ` Its robots waited ${h1(waiting)} for work.` : ''}${feeder ? ` ${feeder.name} failed ${feeder.failed} deliveries, most of them ${Object.entries(feeder.fails).sort((a, b) => b[1] - a[1])[0][0].toLowerCase()}.` : ''}`,
-      action: feeder ? `Check ${feeder.name}'s docking station at ${L.id}, and send another mobile robot on its route meanwhile.` : `Look at what ${L.id}'s robots were waiting for.` });
+      action: feeder ? `Check ${feeder.name}'s docking station at ${L.id}, and send another mobile robot on its route meanwhile.` : `Look at what ${L.id}'s robots were waiting for.`,
+      evidence: [{ label: 'Made', value: `${n0(L.done)} of ${n0(L.target)} units`, basis: 'measured' }, ...(waiting ? [{ label: 'Robots waiting for work', value: h1(waiting), basis: 'measured' }] : []),
+        ...(feeder ? [{ label: `${feeder.name} failed deliveries`, value: n0(feeder.failed), basis: 'measured', href: feeder.href }] : [])],
+      impact: { text: `${n0(L.target - L.done)} units short ${ctx.period || 'this period'}.`, basis: 'measured' } });
   }
   // Act now findings that are about the robot's health.
   for (const r of rows) for (const f of r.findings || []) if (f.level === 'act' && f.check !== 'Failed tasks')
     out.push({ kind: 'maintenance', title: `${r.name}: ${f.check.toLowerCase()}`, detail: f.detail, href: r.href,
-      action: f.check === 'Joint temperature' ? 'Schedule an inspection before the next shift.' : f.check === 'Battery health' ? 'Plan a battery replacement; until then it charges more often.' : 'Plan the work this week.' });
+      action: f.check === 'Joint temperature' ? 'Schedule an inspection before the next shift.' : f.check === 'Battery health' ? 'Plan a battery replacement; until then it charges more often.' : 'Plan the work this week.',
+      evidence: [{ label: f.check, value: f.detail, basis: 'measured', href: r.href }],
+      impact: { text: r.done ? `If it stops, its ${n0(r.done)} ${r.kind === 'arm' ? 'cycles' : 'tasks'} a week fall to the rest of the line.` : 'If it stops, its work falls to the rest of the line.', basis: 'calculated' } });
   // Robots with spare time: idle more than a fifth of their scheduled time.
   const spare = rows.filter(r => r.sched && r.idle / r.sched > 0.2 && r.level !== 'act').sort((a, b) => b.idle / b.sched - a.idle / a.sched);
   if (spare.length) out.push({ kind: 'opportunity', title: `${spare.map(r => r.name).join(' and ')} ${spare.length > 1 ? 'have' : 'has'} spare time`, href: spare[0].href,
     detail: `Idle ${spare.map(r => `${pc(r.idle / r.sched)} (${h1(r.idle)})`).join(' and ')} of the time they were scheduled.`,
-    action: 'Give them work from the busiest station, or a second task in the late shift.' });
+    action: 'Give them work from the busiest station, or a second task in the late shift.',
+    evidence: spare.map(r => ({ label: `${r.name} idle`, value: `${pc(r.idle / r.sched)} of scheduled time`, basis: 'measured', href: r.href })),
+    impact: { text: `${h1(spare.reduce((n, r) => n + r.idle, 0))} of robot time free for more work.`, basis: 'measured' } });
   const order = { priority: 0, maintenance: 1, opportunity: 2 };
   return out.sort((a, b) => order[a.kind] - order[b.kind]);
 }
