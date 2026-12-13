@@ -292,7 +292,14 @@ function fleetPage(id) {
   const all = allRows(), rows = [...all.rows, ...all.machines];
   const qp = new URLSearchParams(location.hash.split('?')[1] || ''), qk = qp.get('kind'), qs = qp.get('status'); if (qk != null) fleetView.kind = qk; if (qs != null) fleetView.status = qs;
   const order = { act: 0, watch: 1, ok: 2, learning: 3 };
+  // The finding behind a robot's health, the most urgent first, so the table says why and not only how.
+  const worst = r => { const f = (r.findings || []).filter(f => f.level === 'act' || f.level === 'watch').sort((a, b) => (a.level === 'act' ? 0 : 1) - (b.level === 'act' ? 0 : 1))[0]; return f ? f.check : ''; };
+  const tabs = () => { const n = k => rows.filter(r => !k || r.kind === k).length, b = (k, w) => `<button type="button" class="ktab" data-kind="${k}" aria-pressed="${fleetView.kind === k}">${k ? kindIcon(k) : ''}${esc(w)} <b>${n(k)}</b></button>`;
+    const robo = ['arm', 'humanoid', 'amr'].filter(k => rows.some(r => r.kind === k));
+    return `${b('', 'All')}<span class="kgroup"><span class="small muted">Robots</span>${robo.map(k => b(k, KIND_PLURAL[k])).join('')}</span>${rows.some(r => r.kind === 'machine') ? `<span class="kgroup"><span class="small muted">Production equipment</span>${b('machine', 'Machines')}</span>` : ''}`; };
   const draw = () => {
+    document.getElementById('fleetTabs').innerHTML = tabs();
+    document.querySelectorAll('#fleetTabs .ktab').forEach(t => { t.onclick = () => { fleetView.kind = t.dataset.kind; draw(); }; });
     const v = fleetView, q = v.q.trim().toLowerCase();
     const list = rows.filter(r => (!v.kind || r.kind === v.kind) && (!v.status || r.status === v.status) && (!q || `${r.name} ${r.maker || ''} ${r.model || ''} ${r.area || ''}`.toLowerCase().includes(q)))
       .sort((a, b) => v.sort === 'util' ? (b.utilisation ?? -1) - (a.utilisation ?? -1) : v.sort === 'name' ? a.name.localeCompare(b.name) : order[a.level] - order[b.level] || a.name.localeCompare(b.name));
@@ -300,21 +307,26 @@ function fleetPage(id) {
 <td>${esc(r.kind === 'machine' ? 'Machine' : KINDS[r.kind])}<span class="small muted">${esc([r.maker, r.model].filter(Boolean).join(' '))}</span></td>
 <td>${r.status ? `<span class="stat ${STATUS_SIG[r.status]}">${sigIcon(STATUS_SIG[r.status])}${esc(r.status)}</span><span class="small muted">${esc(r.task || '')}</span>` : '<span class="muted">n/a</span>'}</td>
 <td>${esc(r.area || '')}</td><td class="n">${r.battery != null ? `${Math.round(r.battery)}%` : '<span class="muted">n/a</span>'}</td>
-<td class="n">${pc(r.utilisation)}</td><td class="n">${r.done != null ? num(r.done) : ''}</td><td><span class="lvl ${r.level}">${H.mark(r.level)}${LEVEL[r.level]}</span></td></tr>`).join('')
+<td class="n">${r.utilisation != null ? `<span class="ubar" role="img" aria-label="${pc(r.utilisation)} utilisation"><i style="width:${Math.min(100, r.utilisation * 100).toFixed(0)}%"></i></span>` : ''}${pc(r.utilisation)}</td><td class="n">${r.done != null ? num(r.done) : ''}</td><td><span class="lvl ${r.level}">${H.mark(r.level)}${LEVEL[r.level]}</span>${worst(r) ? `<span class="small muted">${esc(worst(r))}</span>` : ''}</td></tr>`).join('')
       : `<tr><td colspan="8" class="empty">No robots match. <button type="button" class="linkbtn" id="fleetReset">Clear the search and filter</button></td></tr>`;
-    const rb = document.getElementById('fleetReset'); if (rb) rb.onclick = () => { fleetView.q = ''; fleetView.kind = ''; fleetView.status = ''; document.getElementById('fleetQ').value = ''; document.getElementById('fleetKind').value = ''; document.getElementById('fleetStatus').value = ''; draw(); };
+    const rb = document.getElementById('fleetReset'); if (rb) rb.onclick = () => { fleetView.q = ''; fleetView.kind = ''; fleetView.status = ''; document.getElementById('fleetQ').value = ''; document.getElementById('fleetStatus').value = ''; draw(); };
     document.getElementById('fleetCount').textContent = `${list.length} of ${rows.length}`;
   };
   const kinds = [...new Set(rows.map(r => r.kind))];
+  const end = H.dataEnd() || fleetEnd(all.fleet), G = groupScore(end - 7 * DAY, end) || {}, robs = all.rows;
+  const working = robs.filter(r => r.status === 'Working').length, nAct = rows.filter(r => r.level === 'act').length, nWatch = rows.filter(r => r.level === 'watch').length;
   H.page(`${H.pageHead({ title: 'Fleet', sub: 'Every robot and machine on the site: what it is doing, where, and how it is.' })}
 ${simNote(all)}
+<div class="kpis">${kpi({ word: false, id: 'flN', k: 'Robots', v: num(robs.length), sub: all.machines.length ? `and ${num(all.machines.length)} machines` : '', sig: 'none', how: 'Robot arms, humanoids and mobile robots on this site.' })}
+${kpi({ word: false, id: 'flW', k: 'Working now', v: num(working), sub: `of ${num(robs.length)} robots`, sig: 'none', how: 'Robots running a program or a task at the last reading.' })}
+${kpi({ word: false, id: 'flU', k: 'Utilisation, 7 days', v: pc(G.utilisation), sub: '', sig: 'none', how: esc(HEADLINE.utilisation.how) })}
+${kpi({ word: false, id: 'flH', k: 'Needs attention', v: num(nAct + nWatch), sub: nAct ? `<span class="stat act">${sigIcon('act')}${nAct} act now</span>` : nWatch ? `<span class="stat watch">${sigIcon('watch')}${nWatch} to watch</span>` : `<span class="stat ok">${sigIcon('ok')}All at their normal</span>`, sig: 'none', how: 'Robots and machines with a finding to act on or watch.' })}</div>
+<div class="ktabs" id="fleetTabs" role="group" aria-label="Show a kind of equipment"></div>
 <div class="listbar"><label class="srch"><span class="vh">Search the fleet</span><input type="search" id="fleetQ" placeholder="Search by name, maker or area" value="${esc(fleetView.q)}"></label>
-<label>Kind <select id="fleetKind"><option value="">All</option>${kinds.map(k => `<option value="${k}"${k === fleetView.kind ? ' selected' : ''}>${esc(k === 'machine' ? 'Machines' : KIND_PLURAL[k])}</option>`).join('')}</select></label>
 <label>Status <select id="fleetStatus"><option value="">All</option>${STATUSES.filter(st => rows.some(r => r.status === st)).map(st => `<option${st === fleetView.status ? ' selected' : ''}>${st}</option>`).join('')}</select></label>
 <label>Sort <select id="fleetSort">${[['level', 'Needs attention first'], ['util', 'Busiest first'], ['name', 'Name']].map(([k, w]) => `<option value="${k}"${k === fleetView.sort ? ' selected' : ''}>${w}</option>`).join('')}</select></label><span class="small muted" id="fleetCount"></span></div>
 <div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th>Kind</th><th>Status</th><th>Area</th><th class="n">Battery</th><th class="n">Utilisation</th><th class="n">Done, 7 days</th><th>Health</th></tr></thead><tbody id="fleetRows"></tbody></table></div>`, 'fleet', 'wide');
   document.getElementById('fleetQ').oninput = e => { fleetView.q = e.target.value; draw(); };
-  document.getElementById('fleetKind').onchange = e => { fleetView.kind = e.target.value; draw(); };
   document.getElementById('fleetSort').onchange = e => { fleetView.sort = e.target.value; draw(); };
   document.getElementById('fleetStatus').onchange = e => { fleetView.status = e.target.value; draw(); };
   draw();

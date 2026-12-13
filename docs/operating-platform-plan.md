@@ -24,7 +24,7 @@ Ground rules that hold for every step:
    breakdown. Allocation as a suggested plan only.
 4. [x] Production scheduling: orders against capacity, a suggested schedule by line and shift, robot output linked
    to finished output, finished parts kept apart from cycles.
-5. [ ] Fleet: robots, production machines and other equipment told apart; searchable table with utilisation bars.
+5. [x] Fleet: robots, production machines and other equipment told apart; searchable table with utilisation bars.
 6. [ ] Map: interactive floor map with live status, routes, zones, and an info panel on selection.
 7. [ ] Maintenance: timeline, health ranking, sensor trends and a work-order table.
 8. [ ] Financials: actual spend, estimated savings and projected payback kept apart, with a waterfall.

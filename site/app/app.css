@@ -1286,3 +1286,13 @@ table.ftable.ctable td .ctask { display: none }
 .pkey i.k-due { width: 0; height: 12px; border: 0; border-left: 2px dashed var(--ink) }
 .hbars li { grid-template-columns: minmax(150px, 1.8fr) 1.4fr minmax(90px, auto) }
 .hbars a { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* Fleet: kind tabs, grouped into robots and production equipment, and a thin utilisation bar in the table */
+.ktabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px 0 12px }
+.ktabs .kgroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.ktab { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--rule-strong); background: transparent; color: var(--ink); font: inherit; cursor: pointer }
+.ktab b { font-variant-numeric: tabular-nums }
+.ktab[aria-pressed="true"] { border-color: var(--brass); box-shadow: inset 0 -2px 0 var(--brass) }
+.ktab:hover { border-color: var(--ink-muted) }
+.ubar { display: inline-block; vertical-align: middle; width: 64px; height: 4px; margin-right: 8px; background: var(--surface-sunken) }
+.ubar i { display: block; height: 100%; background: var(--ink-muted) }
+.ftable td .lvl + .small { display: block }
