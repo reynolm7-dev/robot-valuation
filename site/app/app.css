@@ -285,8 +285,8 @@ svg.timeline { display: block; width: 100%; height: auto }
 .shell:has(> .rail:not([hidden])) main, .wideapp .shell main { max-width: none; margin: 0; padding: 24px 24px 64px; min-width: 0 }
 body:has(.rail:not([hidden])) .top .in { max-width: none }
 .rail { align-self: stretch; display: flex; flex-direction: column; background: var(--surface-sunken); border-right: 1px solid var(--hairline); padding: 8px 0 }
-.rail a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; color: var(--ink-muted); text-decoration: none; font: 600 12.5px/1.1 var(--font-sans); text-align: center; box-shadow: inset 3px 0 0 transparent }
-.rail .ic { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px; background: var(--ground) }
+.rail a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 2px; color: var(--ink-muted); text-decoration: none; font: 600 12.5px/1.1 var(--font-sans); text-align: center; box-shadow: inset 3px 0 0 transparent }
+.rail .ic { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px; background: var(--ground) }
 .rail svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: square }
 .rail svg .knob { fill: var(--ground) }
 .rail a:hover { color: var(--ink) } .rail a:hover .ic { border-color: var(--ink) }
@@ -1044,3 +1044,131 @@ dialog.fixdlg .fixopt input { width: auto; min-height: 0; margin: 0; flex: none 
 .sugrow { border: 1px solid var(--rule-strong); border-left: 3px solid var(--brass); padding: 12px 16px; background: var(--surface) }
 .sugrow p { margin: 0 0 6px }
 .mnotes { margin-top: 28px }
+
+/* ---- Command centre: Overview, Fleet, Tasks, Maintenance, Intelligence, Safety, Production, Financials ---------------
+   Charcoal and brass, with a touch of signal colour: green, amber and red for state (always with an icon and a word),
+   blue for charging and the map. */
+:root { --sig-ok: #5fbf8a; --sig-watch: #f2b233; --sig-act: #ff6b4a; --sig-blue: #4d9bff; --sig-none: var(--ink-muted); --sig-idle: #a58a52 }
+[data-theme="porcelain"] { --sig-ok: #1f7a4a; --sig-watch: #8a5d00; --sig-act: #b4321a; --sig-blue: #1f5fbf; --sig-idle: #8c7442 }
+.sig { width: 14px; height: 14px; flex: none; stroke-width: 1.6; vertical-align: -2px }
+.sig.ok { fill: var(--sig-ok); stroke: var(--sig-ok) } .sig.watch { fill: var(--sig-watch); stroke: var(--sig-watch) }
+.sig.act { fill: var(--sig-act); stroke: var(--sig-act) } .sig.none { fill: none; stroke: var(--sig-none) }
+.kpis .kpi { position: relative; box-shadow: inset 0 3px 0 var(--sig-none) }
+.kpis .kpi.ok { box-shadow: inset 0 3px 0 var(--sig-ok) } .kpis .kpi.watch { box-shadow: inset 0 3px 0 var(--sig-watch) } .kpis .kpi.act { box-shadow: inset 0 3px 0 var(--sig-act) }
+.kpi p { margin: 0 }
+.kpi .kk { font: 600 14px/1.2 var(--font-sans); color: var(--ink-muted) }
+.kpi .kv { font: 700 32px/1 "Grenze", Georgia, serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+.kpi .ks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: 600 13px/1.3 var(--font-sans) }
+.kpi .ks .kn { font-weight: 500; color: var(--ink-muted) }
+.kpi .khow { font-size: 12.5px; line-height: 1.4; color: var(--ink-muted) }
+@media (max-width: 980px) { .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) } .kpis .kpi { border-top: 1px solid var(--hairline) } }
+.simnote { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 16px; padding: 10px 14px; border: 1px dashed var(--rule-strong); background: var(--surface-sunken); font-size: 14px; line-height: 1.5; max-width: 980px }
+.simnote .kic { width: 26px; height: 26px; margin-top: 2px }
+.simtag { display: inline-block; margin-left: 8px; padding: 1px 6px; border: 1px dashed var(--rule-strong); font: 600 11.5px/1.5 var(--font-sans); color: var(--ink-muted); vertical-align: 1px }
+.kic { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: square }
+.kinds { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1px; background: var(--hairline); border: 1px solid var(--hairline) }
+.kinds a { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; padding: 12px 14px; background: var(--ground); color: var(--ink); text-decoration: none; height: 100% }
+.kinds a:hover { background: var(--surface-sunken) }
+.kinds .kname { font: 600 16px/1.2 var(--font-display); letter-spacing: .03em }
+.kinds .kcount { font: 700 28px/1 "Grenze", Georgia, serif }
+.kinds .kstate, .kinds .small { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13.5px }
+.kinds .kstate .mark { width: 15px; height: 15px; margin-right: 4px }
+.alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.alerts a, .alerts .arow { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 9px 12px; border: 1px solid var(--hairline); border-left: 3px solid var(--sig-watch); background: var(--ground); color: var(--ink); text-decoration: none }
+.alerts li.act a, .alerts li.act .arow { border-left-color: var(--sig-act) } .alerts li.ok .arow { border-left-color: var(--sig-ok) }
+.alerts a:hover { border-color: var(--ink) }
+.alerts b, .alerts .small { display: block }
+.alerts .lvl { font: 600 13px/1.4 var(--font-display); letter-spacing: .04em; white-space: nowrap }
+.lvl.act { color: var(--sig-act) } .lvl.watch { color: var(--sig-watch) } .lvl.ok { color: var(--sig-ok) }
+.intel { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
+.intel li { padding: 10px 14px; border: 1px solid var(--hairline); border-left: 3px solid var(--sig-ok); background: var(--ground) }
+.intel li.priority { border-left-color: var(--sig-act) } .intel li.maintenance { border-left-color: var(--sig-watch) }
+.intel p { margin: 0 0 4px } .intel .ikind { font: 600 12.5px/1.3 var(--font-sans); color: var(--ink-muted) }
+.intel .iact { color: var(--brass) }
+.tbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.tbars li { display: grid; grid-template-columns: minmax(120px, 180px) 1fr 48px; gap: 12px; align-items: center; font-size: 14px }
+.tbars li > a { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; min-width: 0 }
+.tbars li > a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.tbars li > a:hover { text-decoration: underline }
+.tbars .kic { width: 18px; height: 18px }
+.tbars b { text-align: right; font-variant-numeric: tabular-nums }
+.tbar { display: flex; height: 16px; gap: 2px; background: var(--surface-sunken) }
+.tbar i, .tkey i { display: block; height: 100% }
+.t-work { background: var(--sig-ok) } .t-idle { background: var(--sig-idle) } .t-charge { background: var(--sig-blue) } .t-maint { background: var(--steel) } .t-fault { background: var(--sig-act) }
+.tkey { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; font-size: 13px; color: var(--ink-muted) }
+.tkey span { display: inline-flex; align-items: center; gap: 6px } .tkey i { width: 12px; height: 12px }
+@media (max-width: 560px) { .tbars li { grid-template-columns: 1fr 48px } .tbars .tbar { grid-column: 1 / -1; grid-row: 2 } }
+.target { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px }
+.target li { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr 70px; gap: 12px; align-items: center }
+.target li > span:first-child b, .target li > span:first-child .small { display: block }
+.tgbar { height: 14px; background: var(--surface-sunken); border: 1px solid var(--hairline); position: relative }
+.tgbar::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: 95%; border-left: 1px dashed var(--ink-muted) }
+.tgbar i { display: block; height: 100%; background: var(--sig-ok) } .tgbar.watch i { background: var(--sig-watch) } .tgbar.act i { background: var(--sig-act) }
+.tgv { display: flex; gap: 6px; align-items: center; justify-content: flex-end; font: 600 15px/1 var(--font-sans); font-variant-numeric: tabular-nums }
+.planned { padding: 12px 16px; border: 1px dashed var(--rule-strong); background: var(--surface-sunken) }
+.planned p { margin: 0 0 4px }
+.ptag { display: inline-block; margin-right: 10px; padding: 1px 7px; border: 1px solid var(--brass); color: var(--brass); font: 600 12px/1.5 var(--font-sans) }
+table.ftable td, table.ftable th { vertical-align: top }
+table.ftable td .small { display: block }
+table.ftable .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+table.ftable .rowlink { display: inline-flex; gap: 8px; align-items: center }
+table.ftable .kic { width: 18px; height: 18px; vertical-align: -4px; margin-right: 6px }
+table.ftable .rowlink .kic { margin: 0 }
+table.ftable .empty { text-align: center; padding: 24px }
+table.ftable tbody tr:hover td { background: var(--surface-sunken) }
+.stat { display: inline-flex; gap: 6px; align-items: center; font-weight: 600 }
+.stat.ok { color: var(--sig-ok) } .stat.watch { color: var(--sig-watch) } .stat.act { color: var(--sig-act) } .stat.none { color: var(--ink-muted) }
+.batline { width: 100%; height: auto }
+.batline polyline { fill: none; stroke: var(--sig-blue); stroke-width: 2 }
+.batline line.g { stroke: var(--sig-act); stroke-dasharray: 3 3 } .batline text { font: 12px var(--font-sans); fill: var(--ink-muted) }
+table.mini { font-size: 14px } table.mini .n { text-align: right; font-variant-numeric: tabular-nums }
+.askform { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px }
+.askform .srch { flex: 1 1 320px } .askform input { width: 100% }
+.qchips { display: flex; flex-wrap: wrap; gap: 8px }
+.answer { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--rule-strong); border-left: 3px solid var(--brass); background: var(--ground) }
+.answer h3 { margin: 0 0 8px } .answer p { margin: 0 0 8px; max-width: 75ch }
+.listbar .srch { flex: 1 1 260px; max-width: 420px } .listbar .srch input { width: 100% }
+.cards.top { align-items: start } .cards.top > div > .win { flex: none }
+.nowc { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px }
+.nowc li { gap: 8px; font-size: 15px } .nowc b { font: 700 22px/1 "Grenze", Georgia, serif; color: var(--ink) } .nowc span { color: var(--ink-muted); font-weight: 500 }
+.kpis + .cards .minih, .win .minih { margin-top: 14px }
+.obar { display: inline-block; width: 64px; height: 8px; margin-right: 8px; background: var(--surface-sunken); border: 1px solid var(--hairline); vertical-align: 0 }
+.obar i { display: block; height: 100%; background: var(--sig-ok) } .obar.watch i { background: var(--sig-watch) } .obar.act i { background: var(--sig-act) }
+.pareto2 { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.pareto2 li { display: grid; grid-template-columns: minmax(160px, 1.3fr) 3fr minmax(90px, auto); gap: 12px; align-items: center; font-size: 14px }
+.pareto2 b { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+.pbar { height: 14px; background: var(--surface-sunken) } .pbar i { display: block; height: 100% }
+@media (max-width: 560px) { .pareto2 li { grid-template-columns: 1fr auto } .pareto2 .pbar { grid-column: 1 / -1; grid-row: 2 } }
+table.heatmap td.hm { text-align: center; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--sig-ok) calc(var(--v) * 85%), var(--ground)); color: var(--ink) }
+table.heatmap td.hm span { padding: 1px 4px; background: color-mix(in srgb, var(--ground) 70%, transparent) }
+table.heatmap td.hm.none { background: var(--surface-sunken); color: var(--ink-muted); font-size: 13px }
+table.ftable td:first-child > a { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap } table.ftable td:first-child > a .kic { margin: 0 }
+/* Map: the floor in blue isometric */
+:root { --map-floor: #10213d; --map-floor-s: #0a162a; --map-floor-e: #0d1b33; --map-grid: #1d3a66; --map-area: #17335f; --map-area-s: #0f2445; --map-area-e: #132b52; --map-edge: #4d8ae6; --map-ink: #cfe0ff }
+[data-theme="porcelain"] { --map-floor: #dce8fa; --map-floor-s: #b7cbea; --map-floor-e: #c8d9f2; --map-grid: #b5c9e8; --map-area: #c4d8f6; --map-area-s: #93b2e0; --map-area-e: #a9c3ea; --map-edge: #1f5fbf; --map-ink: #0f2a55 }
+.mapwrap { border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px; background: var(--surface-sunken); padding: 8px; overflow-x: auto }
+.isomap { display: block; width: 100%; min-width: 720px; height: auto; max-height: 72vh }
+.mfloor .ft { fill: var(--map-floor) } .mfloor .fs { fill: var(--map-floor-s) } .mfloor .fe { fill: var(--map-floor-e) }
+.mfloor polygon, .marea polygon { stroke: var(--map-edge); stroke-width: .6; stroke-opacity: .5; stroke-linejoin: round }
+.mgrid line { stroke: var(--map-grid); stroke-width: .5 }
+.marea .ft { fill: var(--map-area) } .marea .fs { fill: var(--map-area-s) } .marea .fe { fill: var(--map-area-e) } .marea .ft { stroke-opacity: 1 }
+.mlabel { font: 600 13px var(--font-display); letter-spacing: .04em; fill: var(--map-ink) }
+.mroute { fill: none; stroke: var(--sig-blue); stroke-width: 2; stroke-dasharray: 6 4 } .mroute.bad { stroke: var(--sig-act) }
+.mb polygon { stroke: rgb(0 0 0 / .35); stroke-width: .6; stroke-linejoin: round }
+.mb .fs { fill: #5b6573 } .mb .fe { fill: #48515d } .mb .ft { fill: #9aa5b1 }
+.mb.m-ok .ft { fill: var(--sig-ok) } .mb.m-watch .ft { fill: var(--sig-watch) } .mb.m-act .ft { fill: var(--sig-act) } .mb.m-blue .ft { fill: var(--sig-blue) } .mb.m-none .ft { fill: #9aa5b1 }
+.mb.m-ok .fs { fill: color-mix(in srgb, var(--sig-ok) 55%, #1b1d20) } .mb.m-watch .fs { fill: color-mix(in srgb, var(--sig-watch) 55%, #1b1d20) } .mb.m-act .fs { fill: color-mix(in srgb, var(--sig-act) 55%, #1b1d20) } .mb.m-blue .fs { fill: color-mix(in srgb, var(--sig-blue) 55%, #1b1d20) }
+.mb.m-ok .fe { fill: color-mix(in srgb, var(--sig-ok) 40%, #1b1d20) } .mb.m-watch .fe { fill: color-mix(in srgb, var(--sig-watch) 40%, #1b1d20) } .mb.m-act .fe { fill: color-mix(in srgb, var(--sig-act) 40%, #1b1d20) } .mb.m-blue .fe { fill: color-mix(in srgb, var(--sig-blue) 40%, #1b1d20) }
+.mtag rect { fill: var(--surface); stroke: var(--rule-strong); stroke-width: .8 }
+.mtag text { font: 600 11.5px var(--font-sans); fill: var(--ink) }
+.mblock:hover .ft, .mblock:focus-visible .ft { stroke: var(--ink); stroke-width: 1.5 }
+.mblock:hover .mtag rect, .mblock:focus-visible .mtag rect { stroke: var(--brass); stroke-width: 1.5 }
+.mblock:focus { outline: none }
+.mkey i.m-ok { background: var(--sig-ok) } .mkey i.m-watch { background: var(--sig-watch) } .mkey i.m-act { background: var(--sig-act) } .mkey i.m-blue { background: var(--sig-blue) } .mkey i.m-none { background: #9aa5b1 }
+.mkey i.m-route { height: 0; border-top: 2px dashed var(--sig-blue); width: 18px }
+.mb.m-body .ft { fill: #a7b0bb } .mb.m-body .fs { fill: #6b7480 } .mb.m-body .fe { fill: #535b66 }
+.mwin { fill: #0c1626; stroke: var(--map-edge); stroke-width: .6 }
+.mwall .ft { fill: #1c3358 } .mwall .fs { fill: #142847 } .mwall .fe { fill: #18305a } .mwall polygon { stroke: var(--map-edge); stroke-width: .5; stroke-opacity: .4 }
+[data-theme="porcelain"] .mwall .ft { fill: #a9c1e6 } [data-theme="porcelain"] .mwall .fs { fill: #8eaadb } [data-theme="porcelain"] .mwall .fe { fill: #9bb5e0 }
+.mtag line { stroke: var(--rule-strong) }
+.mdock .ft { fill: color-mix(in srgb, var(--sig-blue) 45%, var(--map-area)) } .mdock .fs, .mdock .fe { fill: var(--map-area-s) } .mdock polygon { stroke: var(--sig-blue); stroke-width: .6 }

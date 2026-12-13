@@ -1,5 +1,5 @@
 // The online view: every feature, for the signed-in user's sites or for the demo factory. Pages are hash routes:
-//   #/home  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
+//   #/overview  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
@@ -33,6 +33,7 @@ import { robotMoney, siteMoney } from './engine/money.js';
 import { HEADLINE, METRICS, STATES, tally, headline, change, signedOff, robotState } from './engine/scorecard.js';
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
+import { commandPages } from './command.js';
 
 const $ = id => document.getElementById(id);
 const here = location.origin + location.pathname;
@@ -82,7 +83,8 @@ const page = (html, tab, cls = '', keep = null) => {
   $('page').innerHTML = html;
   $('page').className = cls;
   document.body.classList.toggle('wideapp', cls === 'wide');
-  const rail = { plan: 'line' }[tab] || tab;   // Plan lives under Line in the menu
+  // Older pages sit under the section of the command centre they belong to.
+  const rail = { plan: 'map', line: 'map', home: 'overview', robots: 'fleet', jobs: 'production', parts: 'production', money: 'financials', notes: 'maintenance', apps: 'settings', reports: 'analytics', scorecard: 'analytics', explore: 'analytics', why: 'safety' }[tab] || tab;
   document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === rail));
   const after = y != null && document.querySelector(keep);
   if (after) scrollBy(0, after.getBoundingClientRect().top - y); else scrollTo(0, 0);
@@ -208,7 +210,7 @@ function renderShell(sel = null) {
   if (!state.data || !state.robots.length) { L.hidden = O.hidden = true; return; }
   // The ledger and outliner are for moving between robots and machines, so they show only on those pages. Everywhere
   // else the page gets the full width, and Home says what needs doing in its own words.
-  if (!['robots', 'robot', 'line', 'machine'].includes(location.hash.split('/')[1] || 'home')) { L.hidden = O.hidden = true; return; }
+  if (!['robots', 'robot', 'line', 'machine'].includes((location.hash.split('/')[1] || '').split('?')[0])) { L.hidden = O.hidden = true; return; }
   const { rows, sim, bn } = shellData(), s = state.data.settings, hours = s.hoursPerWeek || 40;
   const open = r => `#/robots/${encodeURIComponent(r.serial)}`;
   const by = l => rows.filter(x => lvlOf(x.a) === l);
@@ -245,18 +247,7 @@ function renderShell(sel = null) {
   L.innerHTML = `<div class="figs">${figs}</div><div class="needs"><span class="k">To do</span>${needs.join('') || '<span class="muted">Nothing this week.</span>'}</div>`;
   const wb = $('watchMore'); if (wb) wb.onclick = () => { state.watchOpen = !state.watchOpen; renderShell(sel); $('watchMore')?.focus(); };
   L.hidden = false;
-  const pins = pinned(), isPin = x => pins.includes(x.r.serial);
-  const pinBtn = x => { const on = isPin(x), label = `${on ? 'Unpin' : 'Pin'} ${nameOf(x.r)}`;
-    return `<button type="button" class="pinbtn" data-pin="${esc(x.r.serial)}" aria-pressed="${on}" aria-label="${esc(label)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 1.5h5l-1 4 2.5 2.5v1.5h-3.5v5l-0.5 0.5-0.5-0.5v-5h-3.5v-1.5l2.5-2.5z"/></svg><span class="tipx" role="tooltip">${on ? 'Unpin' : 'Pin to the top'}</span></button>`; };
-  const item = (x, small) => `<div class="orow"><a href="${open(x.r)}"${x.r.serial === sel ? ' aria-current="true"' : ''}>${mark(lvlOf(x.a))}<span><b>${esc(nameOf(x.r))}</b><span class="small">${small}</span></span></a>${pinBtn(x)}</div>`;
-  const pinRows = pins.map(s => rows.find(x => x.r.serial === s)).filter(Boolean);
-  const trendSmall = x => { const t = trendOf(x.r); return `<svg class="trend ${t.cls}" viewBox="0 0 12 12" aria-hidden="true">${TREND[t.cls]}</svg> ${esc(t.text)}`; };
-  O.innerHTML = `<h2>Outliner</h2>${pinRows.length ? `<section class="pinned"><h3><span>Pinned</span><span class="n">${pinRows.length}</span></h3>${pinRows.map(x => item(x, trendSmall(x))).join('')}</section>` : ''}
-${ORDER.filter(l => by(l).some(x => !isPin(x))).map(l => `<section><h3><span class="lvl ${l}">${LEVEL_OF[l]}</span><span class="n">${by(l).filter(x => !isPin(x)).length}</span></h3>
-${by(l).filter(x => !isPin(x)).map(x => item(x, esc(noteOf(x.a)))).join('')}</section>`).join('')}
-${mrows.length ? `<section class="omach"><h3><span>Machines</span><span class="n">${mrows.length}</span></h3>${mrows.map(x => `<div class="orow"><a href="${machineHref(x.m.id)}"${sel === `m:${x.m.id}` ? ' aria-current="true"' : ''}>${mark(machineLevel(x.a))}<span><b>${esc(x.m.machine.name)}</b><span class="small">${esc(machineNote(x.a))}</span></span></a></div>`).join('')}</section>` : ''}`;
-  O.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => { const s = b.dataset.pin; togglePin(s); renderShell(sel); O.querySelector(`[data-pin="${CSS.escape(s)}"]`)?.focus(); });
-  O.hidden = false;
+  O.hidden = true;   // the command centre keeps the ledger and drops the outliner: Fleet lists every robot
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.fig.open').forEach(f => { f.classList.remove('open'); f.querySelector('.figbtn').setAttribute('aria-expanded', 'false'); }); });
 
@@ -339,7 +330,7 @@ async function robotsPage(serial) {
   const d = state.data;
   if (!state.robots.length) { renderShell(); return page(`<h1>${esc(d.name)}</h1>
 <div class="empty"><p><b>No data from this site yet.</b> The first hourly summary arrives within an hour of the monitor starting on the factory PC.</p>
-<p><a class="btn" href="#/connect">Connect a robot</a> <a class="btn secondary" href="?demo=1#/home">Open the demo factory</a></p></div>`, 'robots'); }
+<p><a class="btn" href="#/connect">Connect a robot</a> <a class="btn secondary" href="?demo=1#/overview">Open the demo factory</a></p></div>`, 'robots'); }
   // Already on the plan: only the panel and the outliner change, so the drawing and the 3D view stay as they are.
   const pick = rows => rows.find(x => x.r.serial === serial) || [...rows].sort((x, y) => ORDER.indexOf(lvlOf(x.a)) - ORDER.indexOf(lvlOf(y.a)))[0];
   if (serial && $('vpanel') && state.shell) {
@@ -926,7 +917,7 @@ function tvRender() {
 <div class="tvgrid">${state.robots.map(tvTile).join('')}
 ${mrows.map(x => { const l = x.a ? machineLevel(x.a) : 'learning'; return `<article class="tvtile mach ${l}" aria-label="${esc(x.m.machine.name)}, ${LEVEL_OF[l]}"><header><h2>${esc(x.m.machine.name)}</h2><p class="tvlvl lvl ${l}">${mark(l)} ${LEVEL_OF[l]}</p></header><p class="tvnote">${esc((t => t.charAt(0).toUpperCase() + t.slice(1))(x.a ? machineNote(x.a) : 'Learning its normal'))}</p></article>`; }).join('')}</div>
 <p class="tvfoot"><span>${d.demo ? 'Demo factory, generated data.' : 'Updates every 5 minutes.'}</span>
-<span><button type="button" class="secondary small" id="tvFull">Full screen</button> <a href="#/home">Leave the TV board</a></span></p>`, 'tv', 'tv');
+<span><button type="button" class="secondary small" id="tvFull">Full screen</button> <a href="#/overview">Leave the TV board</a></span></p>`, 'tv', 'tv');
   $('tvFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => say('This browser would not go full screen. Press F11.', true));
   clearInterval(tvState.clock); tvState.clock = setInterval(() => { const c = $('tvClock'); if (c) c.textContent = clock(); else tvStop(); }, 30e3);
 }
@@ -1385,7 +1376,7 @@ function connectPage() {
 <ul class="steps"><li>A Universal Robots e-Series or CB3 arm on the factory network.</li><li>A Windows or Linux PC on the same network that stays on (an old office PC is fine).</li><li>Ports 30004 and 29999 open from that PC to the robot. They usually are.</li></ul>
 ${signedIn ? `<h2>1. Add your site</h2>
 <form id="newSite" class="row inputs"><label>Site name <input name="name" maxlength="80" placeholder="Acme Precision, cell 3" required></label><button>Add site</button></form>
-<div id="siteOut"></div>` : `<h2>1. Sign in</h2><p>Connecting a robot needs an account. <a href="./">Sign in or create one</a>. Or try everything on the <a href="?demo=1#/home">demo factory</a> first.</p>`}
+<div id="siteOut"></div>` : `<h2>1. Sign in</h2><p>Connecting a robot needs an account. <a href="./">Sign in or create one</a>. Or try everything on the <a href="?demo=1#/overview">demo factory</a> first.</p>`}
 <h2>2. On the factory PC</h2>
 <ol class="steps"><li>Install Node.js LTS from nodejs.org.</li><li>Copy the <code>monitor</code> folder from Halberd to <code>C:\\halberd\\monitor</code>.</li>
 <li>Save the settings file from step 1 as <code>C:\\halberd\\agent.json</code>, with the robot's IP address in <code>host</code>.</li>
@@ -1421,7 +1412,7 @@ function setupLines(st) {
     : `<li class="bad"><b>Setup check found a problem</b><br><span class="muted">${esc(ago(c.at))}. ${(c.steps || []).filter(s => !s.ok).map(s => esc(s.text)).join('; ')}. The check prints what to change on the factory PC.</span></li>`;
   return `<ul class="checklist">${checkLine}
 ${line(!!st.started, 'monitor started', st.started ? `${esc(ago(st.started.at))}, version ${esc(st.started.version || '')}` : 'Start agent.mjs on the factory PC.')}
-${line(!!st.first, 'first hourly summary', st.first ? `${esc(ago(st.first.at))}. <a href="#/home">Open your site</a>` : 'Arrives within the hour after the monitor starts.')}</ul>`;
+${line(!!st.first, 'first hourly summary', st.first ? `${esc(ago(st.first.at))}. <a href="#/overview">Open your site</a>` : 'Arrives within the hour after the monitor starts.')}</ul>`;
 }
 function watchSetup() {
   clearTimeout(setupTimer);
@@ -1452,7 +1443,7 @@ function startPage() {
   page(`<h1>Welcome</h1>
 <p class="lead">No robots are connected to your account yet.</p>
 <div class="choices"><div class="panel"><h2 class="plain">Connect your first robot</h2><p>Add your site and get the monitor's settings file for the factory PC.</p><a class="btn" href="#/connect">Connect a robot</a></div>
-<div class="panel"><h2 class="plain">Look around first</h2><p>Every feature on a simulated factory with three robots.</p><a class="btn secondary" href="?demo=1#/home">Open the demo factory</a></div></div>`, '');
+<div class="panel"><h2 class="plain">Look around first</h2><p>Every feature on a simulated factory with three robots.</p><a class="btn secondary" href="?demo=1#/overview">Open the demo factory</a></div></div>`, '');
 }
 
 // Two robots on one chart, each as a change against its own normal (the median of its days before baseEnd), so a 62 s
@@ -1955,7 +1946,7 @@ ${sp ? `<h2>${esc(sp.shift || 'Last 8 hours')}, ${esc(dayOf(sp.from))}, ${esc(hm
 // ---- Analytics: one period, against one comparison, in a fixed set of views ------------------------------------
 // Overview here; the scorecard, explore, the reports and the shop-floor board sit beside it as tabs.
 const anView = { period: '7', cmp: true };
-const AN_TABS = [['analytics', 'Overview', '#/analytics'], ['scorecard', 'Scorecard', '#/scorecard'], ['money', 'Money', '#/money'], ['explore', 'Explore', '#/explore'], ['reports', 'Reports', '#/reports'], ['tv', 'Live view', '#/tv']];
+const AN_TABS = [['analytics', 'Fleet', '#/analytics'], ['periods', 'Periods', '#/periods'], ['scorecard', 'Scorecard', '#/scorecard'], ['money', 'Money', '#/money'], ['explore', 'Explore', '#/explore'], ['reports', 'Reports', '#/reports'], ['tv', 'Live view', '#/tv']];
 const anNav = cur => `<nav class="subnav" aria-label="Analytics">${AN_TABS.map(([k, l, h]) => `<a href="${h}"${k === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 // The hour or day buckets of a span, and the same buckets moved back by `back` seconds (whole days kept on local midnights).
 function bucketsOf(sp, back = 0) {
@@ -1989,7 +1980,7 @@ function anLine(cur, cmp, bs, names) {
 <svg class="anline" viewBox="0 0 ${W} ${H}" role="img" aria-label="Parts made each ${bs.length === 24 ? 'hour' : 'day'}, ${esc(names[0])}${cmp ? ` against ${esc(names[1])}` : ''}">${grid}${ticks}${cmp ? poly(cmp, 'lp') : ''}${poly(cur, 'lc')}${last >= 0 ? `<circle class="lc" cx="${X(last).toFixed(1)}" cy="${Y(cur[last]).toFixed(1)}" r="3.5"/>` : ''}${hits}</svg>`;
 }
 function analyticsPage() {
-  if (!state.robots.length) return page(`${anNav('analytics')}<h1>Analytics</h1><p>Analytics starts once a robot has sent its first hour.</p>`, 'reports');
+  if (!state.robots.length) return page(`${anNav('periods')}<h1>Analytics</h1><p>Analytics starts once a robot has sent its first hour.</p>`, 'reports');
   const sp = periodSpan(anView.period), out = outputRobot(), n = ppc(), ep = eurPart(), tz = state.site.timezone, D = 86400;
   const first = Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity]));
   const back = sp.from - sp.prev[0], hasCmp = anView.cmp && first <= sp.prev[0] + 3600;
@@ -2019,7 +2010,7 @@ function analyticsPage() {
   const robots = state.robots.map(r => ({ r, p: partsBetween(r.hours, sp.from, sp.to, n), h: runHours(r, sp.from, sp.to) }));
   const hrs = (sp.to - sp.from) / 3600, total = now.output || 1;
   const list = items => items.length ? `<ul class="rlist">${items.map(([a, s, v]) => `<li><span>${a}<span class="small muted">${esc(s)}</span></span><b>${esc(v)}</b></li>`).join('')}</ul>` : '<p class="small muted">Nothing counted in this period.</p>';
-  page(`${anNav('analytics')}
+  page(`${anNav('periods')}
 ${pageHead({ title: 'Analytics', sub: `${state.data.name}, data to ${when(dataEnd() * 1000)}. Parts are counted at ${nameOf(out)}, the last robot on the line.`,
     actions: `<div class="anpick"><label>Period <select id="anPeriod">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}"${k === String(anView.period) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
 <label>Compare with <select id="anCmp"><option value="1"${anView.cmp ? ' selected' : ''}>${esc(sp.vs[0].toUpperCase() + sp.vs.slice(1))}</option><option value="0"${anView.cmp ? '' : ' selected'}>No comparison</option></select></label></div>` })}
@@ -2412,7 +2403,7 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).filter(
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Home', '#/home'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Analytics: any period against the one before', '#/analytics'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
+  const pages = [['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks', '#/tasks'], ['Production', '#/production'], ['Map', '#/map'], ['Maintenance', '#/maintenance'], ['Intelligence: ask a question', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Analytics: OEE, downtime by cause, utilisation by day', '#/analytics'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...(state.data.settings.jobs || []).map(j => ({ label: j.name, hint: ['Job', j.customer].filter(Boolean).join(', '), href: `#/job/${encodeURIComponent(j.id)}`, key: `${j.name} ${j.customer || ''} job order` })),
@@ -2453,7 +2444,10 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const ROUTES = { notes: notesPage, money: moneyPage, analytics: analyticsPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: homePage, jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
+const CMD = commandPages({ anNav, state, page, pageHead, esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, home: homePage });
+// Old addresses keep working: each opens the section it now belongs to.
+const to = h => () => { location.replace(h); };
+const ROUTES = { periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;
@@ -2472,11 +2466,12 @@ async function route() {
   }
   state.lastHash = location.hash;
   say('');
-  const [, name = 'home', arg, sub] = location.hash.split('/');
+  const [, rawName = 'overview', rawArg, sub] = location.hash.split('/');
+  const name = rawName.split('?')[0] || 'overview', arg = rawArg?.split('?')[0];
   document.body.classList.toggle('tvmode', name === 'tv'); if (name !== 'tv') tvStop();
   if (!state.data && !['connect', 'account'].includes(name)) return startPage();
-  try { await (ROUTES[name] || homePage)(arg && decodeURIComponent(arg), sub);
-    if (!['robots', 'tv', 'home', 'apps'].includes(name) && ROUTES[name]) renderShell(name === 'robot' ? decodeURIComponent(arg || '') : name === 'machine' ? `m:${decodeURIComponent(arg || '')}` : null);
+  try { await (ROUTES[name] || CMD.overview)(arg && decodeURIComponent(arg), sub);
+    if (['robot', 'line', 'machine', 'plan'].includes(name)) renderShell(name === 'robot' ? decodeURIComponent(arg || '') : name === 'machine' ? `m:${decodeURIComponent(arg || '')}` : null);
   } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
 }
 
@@ -2485,9 +2480,9 @@ function fillPicker(selected) {
   const opts = state.sites.map(s => `<option value="${s.id}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}</option>`).join('') + `<option value="demo"${isDemo ? ' selected' : ''}>Demo factory</option>`;
   pick.innerHTML = opts;
   $('sitePickWrap').hidden = !state.sites.length;
-  pick.onchange = () => { if (pick.value === 'demo') { location.href = '?demo=1#/home'; return; }
+  pick.onchange = () => { if (pick.value === 'demo') { location.href = '?demo=1#/overview'; return; }
     try { localStorage.setItem('assay-site', pick.value); } catch {}
-    location.href = './#/home'; if (!isDemo) location.reload(); };
+    location.href = './#/overview'; if (!isDemo) location.reload(); };
 }
 
 async function start() {
@@ -2501,7 +2496,7 @@ async function start() {
     $('tourLink').hidden = demoFactory !== 'shop';
     const pick = $('demoPick');
     pick.innerHTML = DEMOS.map(x => `<option value="${x.id}"${x.id === demoFactory ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
-    pick.onchange = () => { location.href = `./?demo=${pick.value === 'shop' ? '1' : pick.value}#/home`; };
+    pick.onchange = () => { location.href = `./?demo=${pick.value === 'shop' ? '1' : pick.value}#/overview`; };
     page('<h1>Demo factory</h1><p class="muted">Making six weeks of data for three robots and the machines around them…</p>', 'home');
     await yieldPaint();
     useData(demoData(demoFactory));
@@ -2527,7 +2522,7 @@ const authPane = up => { $('signInPane').hidden = up; $('signUpPane').hidden = !
 $('toSignUp').onclick = () => authPane(true);
 $('toSignIn').onclick = () => authPane(false);
 $('signInForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
-  busy(e.submitter, async () => { await signIn(f.get('email'), f.get('password')); location.hash = '#/home'; location.reload(); }); };
+  busy(e.submitter, async () => { await signIn(f.get('email'), f.get('password')); location.hash = '#/overview'; location.reload(); }); };
 $('signUpForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
   busy(e.submitter, async () => {
     await signUp(f.get('email'), f.get('password'), { full_name: f.get('full_name'), company: f.get('company'), role: f.get('role') }, here);
@@ -2538,6 +2533,6 @@ $('forgot').onclick = e => { const email = $('signInForm').email.value;
   if (!email) { say('Type your email above first, then press "Forgot your password?" again.', true); return; }
   busy(e.target, async () => { await resetPassword(email, here); say('If that email has an account, a link to set a new password is on its way.'); }); };
 $('setPasswordForm').onsubmit = e => { e.preventDefault();
-  busy(e.submitter, async () => { await setPassword(new FormData(e.target).get('password')); say('Password saved.'); location.hash = '#/home'; location.reload(); }); };
+  busy(e.submitter, async () => { await setPassword(new FormData(e.target).get('password')); say('Password saved.'); location.hash = '#/overview'; location.reload(); }); };
 
 start().catch(e => { console.error(e); say(e.message, true); if (!session() && !isDemo) show('signInView'); });

@@ -1,0 +1,426 @@
+// The command centre: one view of every robot on a site, whatever it is. The arms come from Halberd's own analysis of
+// the robots it measures; humanoids and mobile robots come from the fleet (simulated in the mixed demo, see
+// monitor/fleet.mjs). Every page here works from the same rows, so a figure on Overview adds up to the rows behind it.
+import { fleetRows, fleetSummary, lineOutput, taskLog, KINDS, KIND_PLURAL } from './engine/fleetview.js';
+import { costs, TYPICAL, LABOUR_EUR_PER_HOUR } from './engine/costs.js';
+import { insights, QUESTIONS, matchQuestion, answer } from './engine/intel.js';
+import { fromWire } from './engine/rules.js';
+
+let H = null;   // helpers from app.js, set once by commandPages()
+const DAY = 86400;
+const esc = s => H.esc(s);
+const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
+const num = v => Math.round(v).toLocaleString('en-IE');
+const eur2 = v => v == null ? 'n/a' : `€${v.toFixed(2)}`;
+const hrs = m => `${(m / 60).toFixed(m < 600 ? 1 : 0)} h`;
+const LEVEL = { act: 'Act now', watch: 'Watch', ok: 'OK', learning: 'Learning' };
+
+// Signals: colour carries the state, and an icon and a word always go with it.
+export const SIG = { ok: 'ok', watch: 'watch', act: 'act' };
+const sigOf = (v, good, fair) => v == null ? 'none' : v >= good ? 'ok' : v >= fair ? 'watch' : 'act';
+const SIG_WORD = { ok: 'Good', watch: 'Fair', act: 'Low', none: 'No data' };
+const sigIcon = s => `<svg class="sig ${s}" viewBox="0 0 16 16" aria-hidden="true">${s === 'ok' ? '<circle cx="8" cy="8" r="5.5"/>' : s === 'watch' ? '<path d="M8 2.5l6 10.5H2z"/>' : s === 'act' ? '<rect x="3" y="3" width="10" height="10"/>' : '<path d="M3 8h10"/>'}</svg>`;
+
+// ---- Rows ----------------------------------------------------------------------------------------------------------
+const MINE = { arm: 'Universal Robots' };
+function armRows() {
+  const { state } = H, place = state.data.settings.place || {}, ppc = state.site.partsPerCycle || 1, end = H.dataEnd();
+  return state.robots.map(r => {
+    const a = H.analysis(r), ins = H.insightsOf(r), now = a?.now;
+    const inWeek = r.hours.filter(x => { const t = Date.parse(x.periodFrom) / 1000; return a?.start != null && t >= a.start && t < a.end; });
+    const sched = now?.poweredMinutes || 0, work = (now?.productiveShare || 0) * sched;
+    const last = r.hours.at(-1), lastAt = last ? Date.parse(last.periodTo || last.periodFrom) / 1000 : 0, ls = last?.summary || {};
+    const status = end - lastAt > 2 * 3600 ? 'Offline' : (ls.stops || []).some(s => /emergency/i.test(s.kind || '')) ? 'Fault' : (ls.productiveShare || 0) > 0.4 ? 'Working' : 'Idle';
+    const o = ins?.oee, s = H.serviceOf(r), level = H.lvlOf(a);
+    return { id: r.serial, name: H.nameOf(r), kind: 'arm', maker: MINE.arm, model: r.robot?.model || 'UR', area: place[r.serial] || 'Line', home: place[r.serial] || 'Line',
+      status, task: ls.productiveShare > 0.4 ? (r.programs?.loaded || last?.programs?.loaded || 'Program running') : 'Waiting', battery: null,
+      sched, work, idle: Math.max(0, sched - work), charge: 0, fault: 0, maint: 0,
+      availability: o?.availability ?? null, utilisation: now?.productiveShare ?? null, speed: o?.speed ?? null, quality: o?.quality ?? null,
+      oee: o?.oee ?? o?.withoutQuality ?? null,
+      done: (now?.cycles?.length || 0), parts: (now?.cycles?.length || 0) * ppc, failed: 0, success: null,
+      wh: inWeek.reduce((n, x) => n + (x.summary?.energyWh || 0), 0), estop: (now?.stops || []).length,
+      health: null, level, findings: (a?.findings || []).map(f => ({ ...f })), note: H.noteOf(a),
+      service: s ? { hours: Math.round(s.left), days: s.perDay ? Math.max(0, Math.round(s.left / s.perDay)) : null, every: s.everyHours, overdue: s.overdue } : null,
+      down: ins?.down || null, href: `#/robots/${encodeURIComponent(r.serial)}`, simulated: false };
+  });
+}
+function machineList() {
+  return H.machineRows().map(x => { const level = x.a ? H.machineLevel(x.a) : 'learning';
+    return { id: `m:${x.m.id}`, name: x.m.machine.name, kind: 'machine', level, note: x.a ? H.machineNote(x.a) : 'Learning its normal', href: H.machineHref(x.m.id), findings: [] }; });
+}
+function fleetEnd(fleet) { return fleet?.hours?.length ? Math.max(...fleet.hours.map(x => x.from)) + 3600 : null; }
+// Every row for the last 7 days (the arms' own analysis week), plus the period the fleet's rows cover.
+export function allRows() {
+  const fleet = H.state.data.fleet, fe = fleetEnd(fleet), span = fe ? { from: fe - 7 * DAY, to: fe } : null;
+  const fr = fleet ? fleetRows(fleet, span).map(r => ({ ...r, oee: r.availability != null && r.utilisation != null ? r.availability * r.utilisation * (r.success ?? 1) : null })) : [];
+  return { rows: [...fr, ...armRows()], machines: machineList(), fleet, span };
+}
+const weighted = (rows, k) => { const t = rows.reduce((n, r) => n + (r[k] != null && r.sched ? r.sched : 0), 0); return t ? rows.reduce((n, r) => n + (r[k] != null && r.sched ? r[k] * r.sched : 0), 0) / t : null; };
+function ownCosts() { return H.state.data.settings.costs || {}; }
+function costsOf(rows) { const s = H.state.data.settings; return costs(rows, { days: 7, own: ownCosts(), eurPerKwh: +s.priceEurPerKwh || 0.28, hoursPerWeek: +s.hoursPerWeek || 80 }); }
+function ctxOf(all, cost) {
+  const s = H.state.data.settings;
+  const lines = all.fleet ? lineOutput(all.fleet, s.lines || [], all.span) : [];
+  const tasks = all.fleet ? taskLog(all.fleet, all.span) : null;
+  const stops = all.rows.filter(r => r.kind === 'arm' && r.down).flatMap(r => r.down.rows.filter(x => x.seconds > 0).map(x => ({ label: `${x.label} (arms)`, seconds: x.seconds, stops: x.stops })));
+  const merged = new Map(); for (const x of stops) { const m = merged.get(x.label) || { label: x.label, seconds: 0, stops: 0 }; m.seconds += x.seconds; m.stops += x.stops; merged.set(x.label, m); }
+  return { rows: all.rows, lines, tasks, cost, stops: [...merged.values()], period: 'in the last 7 days' };
+}
+
+// ---- Pieces --------------------------------------------------------------------------------------------------------
+const kindIcon = k => `<svg class="kic" viewBox="0 0 24 24" aria-hidden="true">${{
+  humanoid: '<circle cx="12" cy="4.5" r="2.2"/><path d="M8.5 9h7l-1 6h-5z"/><path d="M9.5 15l-1 6.5M14.5 15l1 6.5M8.5 9.5l-2.5 5M15.5 9.5l2.5 5"/>',
+  amr: '<rect x="3" y="9" width="18" height="8"/><path d="M5 9V6.5h14V9"/><circle cx="7" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/>',
+  arm: '<path d="M4 21h10M7 21v-4h4v4M9 17l3-8 7-3M19 6v4"/><rect x="10.5" y="7.5" width="3" height="3"/>',
+  machine: '<rect x="3" y="6" width="18" height="13"/><rect x="6" y="9" width="8" height="7"/><path d="M17 9v2M17 13v2"/>' }[k] || ''}</svg>`;
+const simTag = r => r.simulated ? '<span class="simtag">Simulated</span>' : '';
+// word: false for a figure that has no good or bad (a count, a cost): it then gets no colour either.
+const kpi = ({ id, k, v, sub, sig, how, word = true }) => `<div class="kpi ${word ? sig : 'plain'}" id="${id}"><p class="kk">${k}</p><p class="kv">${v}</p><p class="ks">${word ? `${sigIcon(sig)}<span>${SIG_WORD[sig]}</span>` : ''}${sub ? `<span class="kn">${sub}</span>` : ''}</p><p class="khow">${how}</p></div>`;
+// Where each robot's scheduled time went, as one stacked bar a robot: the colour-coded chart of the command centre.
+const TIME = [['work', 'Working', 't-work'], ['idle', 'Waiting', 't-idle'], ['charge', 'Charging', 't-charge'], ['maint', 'Upkeep', 't-maint'], ['fault', 'Fault', 't-fault']];
+export function timeBars(rows, { max = 99 } = {}) {
+  const rs = rows.filter(r => r.sched).slice(0, max);
+  if (!rs.length) return '<p class="small muted">No time recorded yet.</p>';
+  return `<ul class="tbars">${rs.map(r => `<li><a href="${r.href}">${kindIcon(r.kind)}<span>${esc(r.name)}</span></a><span class="tbar" role="img" aria-label="${esc(r.name)}: ${TIME.filter(([k]) => r[k]).map(([k, w]) => `${w} ${pc(r[k] / r.sched)}`).join(', ')}">${TIME.filter(([k]) => r[k] > 0).map(([k, w, c]) => `<i class="${c}" style="width:${(r[k] / r.sched * 100).toFixed(2)}%" title="${w}: ${hrs(r[k])}"></i>`).join('')}</span><b>${pc(r.work / r.sched)}</b></li>`).join('')}</ul>
+<p class="tkey">${TIME.filter(([k]) => rs.some(r => r[k] > 0)).map(([, w, c]) => `<span><i class="${c}"></i>${w}</span>`).join('')}</p>`;
+}
+const alertList = (alerts, n = 6) => alerts.length ? `<ul class="alerts">${alerts.slice(0, n).map(a => `<li class="${a.level}"><a href="${a.row.href}">${H.mark(a.level)}<span><b>${esc(a.row.name)}: ${esc(a.check)}</b><span class="small muted">${esc(a.detail || '')}</span></span><span class="lvl ${a.level}">${LEVEL[a.level]}</span></a></li>`).join('')}</ul>${alerts.length > n ? `<p class="small muted">${alerts.length - n} more on <a href="#/maintenance">Maintenance</a>.</p>` : ''}` : '<p class="result">Nothing needs doing. Every robot is at its normal.</p>';
+const insightList = (list, n = 3) => list.length ? `<ul class="intel">${list.slice(0, n).map(i => `<li class="${i.kind}"><p class="ikind">${{ priority: 'Priority', maintenance: 'Maintenance', opportunity: 'Opportunity' }[i.kind]}</p><p><b>${i.href ? `<a href="${i.href}">${esc(i.title)}</a>` : esc(i.title)}</b></p><p class="small">${esc(i.detail)}</p><p class="small iact">${esc(i.action)}</p></li>`).join('')}</ul>` : '<p class="small muted">Nothing stands out this week.</p>';
+const simNote = all => all.fleet ? `<p class="simnote">${kindIcon('humanoid')}<span><b>The humanoids and mobile robots in this demo are simulated.</b> Halberd monitors Universal Robots arms today; humanoid and mobile robot support is in development. Maker names are shown to make the demo realistic; Halberd has no link to those makers.</span></p>` : '';
+const planned = (title, text) => `<div class="planned"><p><span class="ptag">Planned</span><b>${esc(title)}</b></p><p class="small muted">${esc(text)}</p></div>`;
+
+const STATUS_SIG = { Working: 'ok', Charging: 'watch', Idle: 'watch', Fault: 'act', Offline: 'none' };
+const STATUSES = ['Working', 'Charging', 'Idle', 'Fault', 'Offline'];
+const nowCounts = rows => { const c = STATUSES.map(s => [s, rows.filter(r => r.status === s).length]).filter(([, n]) => n);
+  return `<h3 class="minih">Right now</h3><ul class="nowc">${c.map(([s, n]) => `<li class="stat ${STATUS_SIG[s]}">${sigIcon(STATUS_SIG[s])}<b>${n}</b><span>${s}</span></li>`).join('')}</ul>`; };
+// ---- Overview ------------------------------------------------------------------------------------------------------
+function overviewPage() {
+  const { state } = H;
+  if (!state.robots.length && !state.data.fleet) return H.home();
+  const all = allRows(), robots = all.rows, sum = fleetSummary([...robots, ...all.machines]), cost = costsOf(robots), ctx = ctxOf(all, cost);
+  const oee = weighted(robots, 'oee'), up = weighted(robots, 'availability'), util = weighted(robots, 'utilisation');
+  const done = robots.reduce((n, r) => n + (r.done || 0), 0), end = H.dataEnd() || fleetEnd(all.fleet);
+  const lines = ctx.lines, ins = insights(ctx);
+  const kinds = sum.kinds.map(k => {
+    const rs = [...robots, ...all.machines].filter(r => r.kind === k.kind), ok = rs.filter(r => r.level === 'ok').length;
+    return `<li><a href="#/fleet?kind=${k.kind}">${kindIcon(k.kind)}<span class="kname">${esc(k.label)}</span><span class="kcount">${k.n}</span>
+<span class="kstate">${[['act', k.act], ['watch', k.watch], ['ok', ok]].filter(([, n]) => n).map(([l, n]) => `<span class="lvl ${l}">${H.mark(l)}${n} ${LEVEL[l]}</span>`).join('')}</span>
+${k.kind !== 'machine' ? `<span class="small muted">${k.working} working now</span>` : ''}</a></li>`; }).join('');
+  const prod = lines.length ? `<ul class="target">${lines.map(L => { const sg = sigOf(L.share, 0.95, 0.85);
+      return `<li><span><b>${esc(L.id)}</b><span class="small muted">${num(L.done)} of ${num(L.target)} units</span></span><span class="tgbar ${sg}" role="img" aria-label="${esc(L.id)} at ${pc(L.share)} of target"><i style="width:${Math.min(100, (L.share || 0) * 100).toFixed(1)}%"></i></span><span class="tgv">${sigIcon(sg)}${pc(L.share)}</span></li>`; }).join('')}</ul>
+<p class="small muted cardfoot">Units from the last robot on each line against its target an hour, over the hours it was scheduled. <a href="#/production">Production</a></p>`
+    : (() => { const lr = state.robots.at(-1), pw = lr && H.insightsOf(lr)?.wow?.rows.find(m => m.key === 'parts');
+        if (!pw?.avg) return `<p class="small muted">No line targets set yet. <a href="#/production">Production</a> shows what each arm made.</p>`;
+        const sh = pw.now / pw.avg, sg = sigOf(sh, 0.95, 0.85);
+        return `<ul class="target"><li><span><b>Parts this week</b><span class="small muted">${num(pw.now)} against a normal week of ${num(pw.avg)}</span></span><span class="tgbar ${sg}" role="img" aria-label="Parts this week at ${pc(sh)} of a normal week"><i style="width:${Math.min(100, sh * 100).toFixed(1)}%"></i></span><span class="tgv">${sigIcon(sg)}${pc(sh)}</span></li></ul>
+<p class="small muted cardfoot">Counted at ${esc(H.nameOf(lr))}, the last robot on the line, against the average of the weeks before. <a href="#/today">Output by day and shift</a></p>`; })();
+  H.page(`${H.pageHead({ title: 'Overview', sub: `${esc(state.data.name || 'Your site')}, the last 7 days to ${esc(H.when(end * 1000))}.` })}
+${simNote(all)}
+<div class="kpis">
+${kpi({ id: 'kOee', k: 'OEE', v: pc(oee), sig: sigOf(oee, 0.6, 0.45), how: 'Availability × performance × quality, weighted by each robot\'s scheduled time.' })}
+${kpi({ id: 'kUp', k: 'Uptime', v: pc(up), sig: sigOf(up, 0.9, 0.8), how: 'Share of scheduled time each robot was able to work.' })}
+${kpi({ word: false, id: 'kOut', k: 'Output', v: num(done), sub: all.fleet ? 'tasks and cycles' : 'cycles', sig: done ? 'ok' : 'none', how: all.fleet ? 'Tasks done by humanoids and mobile robots, plus cycles run by the arms.' : 'Cycles run by the arms.' })}
+${kpi({ id: 'kUtil', k: 'Utilisation', v: pc(util), sig: sigOf(util, 0.7, 0.55), how: 'Share of scheduled time each robot spent working.' })}
+${kpi({ word: false, id: 'kCost', k: 'Cost per task', v: eur2(cost.perTask), sig: cost.perTask == null ? 'none' : 'ok', sub: 'estimate', how: `Typical owning and running costs for each kind of robot. <a href="#/financials">Financials</a>` })}
+</div>
+<div class="cards c21 top"><div><h2>Fleet</h2><ul class="kinds">${kinds}</ul>${nowCounts(robots)}<p class="small muted cardfoot">${num(sum.total)} robots, ${num(sum.active)} active. <a href="#/fleet">See the fleet</a></p></div>
+<div><h2>Alerts</h2>${alertList(sum.alerts, 5)}</div></div>
+<div class="cards c2 top"><div><h2>Production against target</h2>${prod}</div>
+<div><h2>Intelligence</h2>${insightList(ins, 3)}<p class="cardfoot"><a class="btn secondary" href="#/intelligence">Ask a question</a></p></div></div>
+<div class="cards c1"><div><h2>Where the time went</h2>${timeBars(robots)}<p class="small muted cardfoot">Each robot's scheduled time in the last 7 days. The figure on the right is the share spent working. <a href="#/analytics">Analytics</a></p></div></div>
+<div class="cards c2">${planned('Task allocation', 'Halberd will suggest which robot takes each new task, from what each one is doing and where it is. It is not built yet.')}${planned('Robot marketplace', 'Compare robots for a task, with real running costs from sites like yours. It is not built yet.')}</div>`, 'overview', 'wide');
+}
+
+// ---- Fleet ---------------------------------------------------------------------------------------------------------
+const fleetView = { kind: '', q: '', sort: 'level' };
+function fleetPage(id) {
+  if (id) return profilePage(id);
+  const all = allRows(), rows = [...all.rows, ...all.machines];
+  const qk = new URLSearchParams(location.hash.split('?')[1] || '').get('kind'); if (qk != null) fleetView.kind = qk;
+  const order = { act: 0, watch: 1, ok: 2, learning: 3 };
+  const draw = () => {
+    const v = fleetView, q = v.q.trim().toLowerCase();
+    const list = rows.filter(r => (!v.kind || r.kind === v.kind) && (!q || `${r.name} ${r.maker || ''} ${r.model || ''} ${r.area || ''}`.toLowerCase().includes(q)))
+      .sort((a, b) => v.sort === 'util' ? (b.utilisation ?? -1) - (a.utilisation ?? -1) : v.sort === 'name' ? a.name.localeCompare(b.name) : order[a.level] - order[b.level] || a.name.localeCompare(b.name));
+    document.getElementById('fleetRows').innerHTML = list.length ? list.map(r => `<tr><td><a href="${r.href}" class="rowlink">${kindIcon(r.kind)}<b>${esc(r.name)}</b></a>${simTag(r)}</td>
+<td>${esc(r.kind === 'machine' ? 'Machine' : KINDS[r.kind])}<span class="small muted">${esc([r.maker, r.model].filter(Boolean).join(' '))}</span></td>
+<td>${r.status ? `<span class="stat ${STATUS_SIG[r.status]}">${sigIcon(STATUS_SIG[r.status])}${esc(r.status)}</span><span class="small muted">${esc(r.task || '')}</span>` : '<span class="muted">n/a</span>'}</td>
+<td>${esc(r.area || '')}</td><td class="n">${r.battery != null ? `${Math.round(r.battery)}%` : '<span class="muted">n/a</span>'}</td>
+<td class="n">${pc(r.utilisation)}</td><td class="n">${r.done != null ? num(r.done) : ''}</td><td><span class="lvl ${r.level}">${H.mark(r.level)}${LEVEL[r.level]}</span></td></tr>`).join('')
+      : `<tr><td colspan="8" class="empty">No robots match. <button type="button" class="linkbtn" id="fleetReset">Clear the search and filter</button></td></tr>`;
+    const rb = document.getElementById('fleetReset'); if (rb) rb.onclick = () => { fleetView.q = ''; fleetView.kind = ''; document.getElementById('fleetQ').value = ''; document.getElementById('fleetKind').value = ''; draw(); };
+    document.getElementById('fleetCount').textContent = `${list.length} of ${rows.length}`;
+  };
+  const kinds = [...new Set(rows.map(r => r.kind))];
+  H.page(`${H.pageHead({ title: 'Fleet', sub: 'Every robot and machine on the site: what it is doing, where, and how it is.' })}
+${simNote(all)}
+<div class="listbar"><label class="srch"><span class="vh">Search the fleet</span><input type="search" id="fleetQ" placeholder="Search by name, maker or area" value="${esc(fleetView.q)}"></label>
+<label>Kind <select id="fleetKind"><option value="">All</option>${kinds.map(k => `<option value="${k}"${k === fleetView.kind ? ' selected' : ''}>${esc(k === 'machine' ? 'Machines' : KIND_PLURAL[k])}</option>`).join('')}</select></label>
+<label>Sort <select id="fleetSort">${[['level', 'Needs attention first'], ['util', 'Busiest first'], ['name', 'Name']].map(([k, w]) => `<option value="${k}"${k === fleetView.sort ? ' selected' : ''}>${w}</option>`).join('')}</select></label><span class="small muted" id="fleetCount"></span></div>
+<div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th>Kind</th><th>Status</th><th>Area</th><th class="n">Battery</th><th class="n">Utilisation</th><th class="n">Done, 7 days</th><th>Health</th></tr></thead><tbody id="fleetRows"></tbody></table></div>`, 'fleet', 'wide');
+  document.getElementById('fleetQ').oninput = e => { fleetView.q = e.target.value; draw(); };
+  document.getElementById('fleetKind').onchange = e => { fleetView.kind = e.target.value; draw(); };
+  document.getElementById('fleetSort').onchange = e => { fleetView.sort = e.target.value; draw(); };
+  draw();
+}
+function profilePage(id) {
+  const all = allRows(), r = all.rows.find(x => x.id === id);
+  if (!r) return H.page(`${H.pageHead({ back: ['#/fleet', 'Fleet'], title: 'Not found' })}<p>No robot called ${esc(id)} on this site.</p>`, 'fleet');
+  if (r.kind === 'arm') { location.replace(r.href); return; }
+  const t = taskLog(all.fleet, { ...all.span, id }), hs = all.fleet.hours.filter(x => x.id === id && x.from >= all.span.from);
+  const days = []; for (let d = all.span.from; d < all.span.to; d += DAY) { const h = hs.filter(x => x.from >= d && x.from < d + DAY); days.push({ d, work: h.reduce((n, x) => n + x.work, 0), sched: h.reduce((n, x) => n + x.sched, 0), done: h.reduce((n, x) => n + x.done, 0), jc: Math.max(0, ...h.map(x => x.jointC ? Math.max(...x.jointC) : 0)) }); }
+  const cost = costsOf([r]).per[0], sv = r.service;
+  const bat = hs.slice(-48);
+  const batSvg = bat.length ? (() => { const W = 600, Hh = 110, x = k => 6 + k / Math.max(1, bat.length - 1) * (W - 12), y = v => 8 + (1 - v / 100) * (Hh - 24);
+    return `<svg class="batline" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Battery over the last ${bat.length} hours on shift"><line class="g" x1="6" x2="${W - 6}" y1="${y(20)}" y2="${y(20)}"/><text x="${W - 6}" y="${y(20) - 4}" text-anchor="end">20%</text><polyline points="${bat.map((h, k) => `${x(k).toFixed(1)},${y(h.bat[1]).toFixed(1)}`).join(' ')}"/></svg>`; })() : '';
+  H.page(`${H.pageHead({ back: ['#/fleet', 'Fleet'], title: r.name, status: `<span class="lvl ${r.level}">${H.mark(r.level)}${LEVEL[r.level]}</span>${simTag(r)}`, sub: `${esc(KINDS[r.kind])}, ${esc(r.maker)} ${esc(r.model)}. Works in ${esc(r.home)}.` })}
+${simNote(all)}
+<div class="kpis">
+${kpi({ word: false, id: 'pStatus', k: 'Now', v: esc(r.status), sub: esc(r.task || ''), sig: STATUS_SIG[r.status], how: `In ${esc(r.area)}.` })}
+${kpi({ id: 'pBat', k: 'Battery', v: r.battery != null ? `${Math.round(r.battery)}%` : 'n/a', sig: sigOf(r.battery / 100, 0.4, 0.2), how: 'Charges below 18%, to 95%.' })}
+${kpi({ id: 'pUtil', k: 'Utilisation', v: pc(r.utilisation), sig: sigOf(r.utilisation, 0.7, 0.55), how: 'Share of scheduled time spent working, last 7 days.' })}
+${kpi({ id: 'pTasks', k: 'Tasks done', v: num(r.done), sub: `${num(r.failed)} failed`, sig: sigOf(r.success, 0.97, 0.9), how: `${pc(r.success)} done first time.` })}
+${kpi({ word: false, id: 'pCost', k: 'Cost per task', v: eur2(cost?.perTask), sub: 'estimate', sig: cost?.perTask == null ? 'none' : 'ok', how: `About ${eur2(cost?.perHour)} an hour to own and run.` })}
+</div>
+<div class="cards c21 top"><div><h2>Health</h2><ul class="alerts">${r.findings.map(f => `<li class="${f.level}"><span class="arow">${H.mark(f.level)}<span><b>${esc(f.check)}</b><span class="small muted">${esc(f.detail)}</span></span><span class="lvl ${f.level}">${LEVEL[f.level]}</span></span></li>`).join('')}</ul></div>
+<div><h2>Service</h2>${sv ? `<p class="hbig">${num(sv.hours)} h</p><p class="small">of work left before the next service${sv.days != null ? `, about ${num(sv.days)} working days` : ''}. Every ${num(sv.every)} h.</p>` : '<p class="small muted">No service interval.</p>'}<p class="cardfoot"><a class="btn secondary" href="#/maintenance">Maintenance</a></p></div></div>
+<div class="cards c2 top"><div><h2>Battery</h2>${batSvg}<p class="small muted cardfoot">The last ${bat.length} hours on shift. Runs about ${r.kind === 'humanoid' ? 'four' : 'six'} hours from a full charge when new.</p></div>
+<div><h2>Each day</h2><table class="mini"><thead><tr><th>Day</th><th class="n">Working</th><th class="n">Tasks</th>${r.kind === 'humanoid' ? '<th class="n">Hottest joint</th>' : ''}</tr></thead><tbody>${days.filter(d => d.sched).map(d => `<tr><td>${esc(new Date(d.d * 1000).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td class="n">${pc(d.work / d.sched)}</td><td class="n">${num(d.done)}</td>${r.kind === 'humanoid' ? `<td class="n">${d.jc.toFixed(0)} °C</td>` : ''}</tr>`).join('')}</tbody></table></div></div>
+<div class="cards c1"><div><h2>Recent tasks</h2>${taskTable(t.list.slice(0, 12), false)}<p class="small muted cardfoot"><a href="#/tasks?robot=${encodeURIComponent(id)}">Every task</a></p></div></div>`, 'fleet', 'wide');
+}
+
+// ---- Tasks ---------------------------------------------------------------------------------------------------------
+const tm = t => new Date(t * 1000).toLocaleString('en-IE', { timeZone: H.state.site.timezone, weekday: 'short', hour: '2-digit', minute: '2-digit' });
+function taskTable(list, withRobot = true) {
+  if (!list.length) return '<p class="small muted">No tasks in this period.</p>';
+  return `<div class="tablewrap"><table class="ftable"><thead><tr><th>When</th>${withRobot ? '<th>Robot</th>' : ''}<th>Task</th><th class="n">Took</th><th>Result</th></tr></thead><tbody>${list.map(t => `<tr><td>${esc(tm(t.at))}</td>${withRobot ? `<td><a href="#/fleet/${encodeURIComponent(t.id)}">${esc(t.id)}</a></td>` : ''}<td>${esc(t.task)}</td><td class="n">${Math.round(t.sec)} s</td><td>${t.ok ? `<span class="stat ok">${sigIcon('ok')}Done</span>` : `<span class="stat act">${sigIcon('act')}${esc(t.reason)}</span>`}</td></tr>`).join('')}</tbody></table></div>`;
+}
+const taskView = { robot: '', result: '', page: 1 };
+function tasksPage() {
+  const all = allRows();
+  const qr = new URLSearchParams(location.hash.split('?')[1] || '').get('robot'); if (qr != null) taskView.robot = qr;
+  if (!all.fleet) return H.page(`${H.pageHead({ title: 'Tasks', sub: 'What each robot was asked to do, and how it went.' })}
+<div class="cards c1"><div><h2>Arm cycles</h2><p>Your arms run programs rather than separate tasks. Each cycle is counted on <a href="#/production">Production</a>, and program stops are on <a href="#/why">Why the program stopped</a>.</p></div></div>
+<div class="cards c1">${planned('Task allocation', 'Halberd will suggest which robot takes each new task. Task logs for mobile robots and humanoids come with humanoid and mobile robot support, which is in development.')}</div>`, 'tasks', 'wide');
+  const t = taskLog(all.fleet, all.span), PER = 25;
+  const draw = () => {
+    const v = taskView, list = t.list.filter(x => (!v.robot || x.id === v.robot) && (!v.result || (v.result === 'ok') === x.ok));
+    const pages = Math.max(1, Math.ceil(list.length / PER)); v.page = Math.min(v.page, pages);
+    document.getElementById('taskList').innerHTML = taskTable(list.slice((v.page - 1) * PER, v.page * PER)) +
+      `<nav class="pager" aria-label="Pages"><button type="button" class="btn secondary" id="tPrev"${v.page <= 1 ? ' disabled' : ''}>Previous page</button><span class="small muted">Page ${v.page} of ${pages}, ${num(list.length)} tasks</span><button type="button" class="btn secondary" id="tNext"${v.page >= pages ? ' disabled' : ''}>Next page</button></nav>`;
+    document.getElementById('tPrev').onclick = () => { v.page--; draw(); }; document.getElementById('tNext').onclick = () => { v.page++; draw(); };
+  };
+  const ids = [...new Set(t.list.map(x => x.id))].sort();
+  H.page(`${H.pageHead({ title: 'Tasks', sub: 'Every task the humanoids and mobile robots did in the last 7 days, newest first.' })}
+${simNote(all)}
+<div class="kpis">${kpi({ word: false, id: 'tDone', k: 'Done', v: num(t.done), sig: 'ok', how: 'Finished first time.' })}
+${kpi({ id: 'tFail', k: 'Failed', v: num(t.failed), sig: sigOf(1 - t.failed / Math.max(1, t.done + t.failed), 0.97, 0.9), sub: pc(t.failed / Math.max(1, t.done + t.failed)), how: 'Tasks that had to be given again.' })}
+${kpi({ word: false, id: 'tAvg', k: 'Average task', v: t.avgSec != null ? `${Math.round(t.avgSec)} s` : 'n/a', sig: 'ok', how: 'From start to finish.' })}</div>
+<div class="cards c2"><div><h2>Why tasks failed</h2>${t.reasons.length ? `<ul class="rlist">${t.reasons.map(([k, n]) => `<li><span>${esc(k)}</span><b>${num(n)}</b></li>`).join('')}</ul>` : '<p class="small muted">No failed tasks.</p>'}</div>
+<div><h2>Failing again and again</h2>${t.repeated.length ? `<ul class="alerts">${t.repeated.map(x => `<li class="act"><a href="#/fleet/${encodeURIComponent(x.id)}">${H.mark('act')}<span><b>${esc(x.id)}: ${esc(x.reason.toLowerCase())}</b><span class="small muted">${num(x.n)} times in 7 days</span></span></a></li>`).join('')}</ul>` : '<p class="small muted">No robot failed the same way three times.</p>'}</div></div>
+<div class="listbar"><label>Robot <select id="tRobot"><option value="">All</option>${ids.map(i => `<option${i === taskView.robot ? ' selected' : ''}>${esc(i)}</option>`).join('')}</select></label>
+<label>Result <select id="tRes"><option value="">All</option><option value="ok"${taskView.result === 'ok' ? ' selected' : ''}>Done</option><option value="fail"${taskView.result === 'fail' ? ' selected' : ''}>Failed</option></select></label></div>
+<div id="taskList"></div>
+<div class="cards c1">${planned('Task allocation', 'Halberd will suggest which robot takes each new task, from what each one is doing, its battery and where it is. It is not built yet.')}</div>`, 'tasks', 'wide');
+  document.getElementById('tRobot').onchange = e => { taskView.robot = e.target.value; taskView.page = 1; draw(); };
+  document.getElementById('tRes').onchange = e => { taskView.result = e.target.value; taskView.page = 1; draw(); };
+  draw();
+}
+
+// ---- Maintenance ---------------------------------------------------------------------------------------------------
+function maintenancePage() {
+  const all = allRows(), rows = all.rows, sum = fleetSummary([...rows, ...all.machines]);
+  const due = rows.filter(r => r.service).sort((a, b) => (a.service.overdue ? -1 : 0) - (b.service.overdue ? -1 : 0) || a.service.hours - b.service.hours);
+  const health = rows.filter(r => r.findings?.length).map(r => ({ r, worst: r.findings.filter(f => f.level !== 'ok') }));
+  H.page(`${H.pageHead({ title: 'Maintenance', sub: 'What needs fixing, what is wearing, and when each robot is due a service.', actions: '<a class="btn secondary" href="#/notes">Notes from the floor</a>' })}
+${simNote(all)}
+<div class="cards c21"><div><h2>Act now and watch</h2>${alertList(sum.alerts.filter(a => a.check !== 'Service'), 20)}</div>
+<div><h2>Service due</h2>${due.length ? `<ul class="rlist">${due.map(r => `<li><span><a href="${r.href}">${esc(r.name)}</a>${simTag(r)}</span><b class="${r.service.overdue ? 'lvl act' : r.service.hours < 80 ? 'lvl watch' : ''}">${r.service.overdue ? 'Overdue' : `${num(r.service.hours)} h${r.service.days != null ? `<span class="small muted"> about ${num(r.service.days)} days</span>` : ''}`}</b></li>`).join('')}</ul>` : '<p class="small muted"><a href="#/settings">Add a service interval</a> to see when each robot is due.</p>'}</div></div>
+<div class="cards c1"><div><h2>Every check, every robot</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th>Check</th><th>What Halberd sees</th><th>Status</th></tr></thead><tbody>${health.flatMap(({ r }) => r.findings.map((f, k) => `<tr><td>${k ? '' : `<a href="${r.href}">${esc(r.name)}</a>${simTag(r)}`}</td><td>${esc(f.check)}</td><td>${esc(f.detail || '')}</td><td><span class="lvl ${f.level}">${H.mark(f.level)}${LEVEL[f.level]}</span></td></tr>`)).join('')}</tbody></table></div></div></div>
+<div class="cards c2">${planned('Predicted failure dates', 'Halberd will give a date range for when a worn part is likely to fail, once enough robots have been followed to the failure. Today it flags the drift.')}${planned('Parts ordering', 'Order the part from the alert. Not built yet: today the alert names the part.')}</div>`, 'maintenance', 'wide');
+}
+
+// ---- Intelligence --------------------------------------------------------------------------------------------------
+function intelligencePage() {
+  const all = allRows(), cost = costsOf(all.rows), ctx = ctxOf(all, cost), list = insights(ctx);
+  const show = id => { const a = answer(id, ctx), el = document.getElementById('ans');
+    el.innerHTML = `<h3>${esc(QUESTIONS.find(q => q.id === id)?.q || a.title)}</h3><p>${esc(a.text)}</p>${a.points.length ? `<ul class="hlist">${a.points.map(p => `<li>${p.href ? `<a href="${p.href}">${esc(p.text)}</a>` : esc(p.text)}</li>`).join('')}</ul>` : ''}`;
+    el.hidden = false; el.focus(); };
+  H.page(`${H.pageHead({ title: 'Intelligence', sub: 'What the data says this week, worked out from your own figures by fixed rules. No AI service, so every answer can be checked.' })}
+${simNote(all)}
+<div class="cards c1"><div><h2>Worth knowing</h2>${insightList(list, 12)}</div></div>
+<div class="cards c1"><div><h2>Ask</h2><form id="askForm" class="askform"><label class="srch"><span class="vh">Your question</span><input id="askQ" type="text" placeholder="For example: why is output down?" autocomplete="off"></label><button class="btn" type="submit">Ask</button></form>
+<p class="small muted">Or pick one:</p><div class="qchips">${QUESTIONS.map(q => `<button type="button" class="vtab" data-q="${q.id}">${esc(q.q)}</button>`).join('')}</div>
+<div id="ans" class="answer" tabindex="-1" hidden></div></div></div>`, 'intelligence', 'wide');
+  document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => show(b.dataset.q));
+  document.getElementById('askForm').onsubmit = e => { e.preventDefault(); const id = matchQuestion(document.getElementById('askQ').value);
+    if (id) show(id); else { const el = document.getElementById('ans'); el.innerHTML = `<p>Halberd answers questions about output, cost, downtime, failed tasks, maintenance and how to make more. Try one of the questions above.</p>`; el.hidden = false; el.focus(); } };
+}
+
+// ---- Safety --------------------------------------------------------------------------------------------------------
+function safetyPage() {
+  const all = allRows(), rows = all.rows;
+  const arms = rows.filter(r => r.kind === 'arm'), others = rows.filter(r => r.kind !== 'arm');
+  const ev = H.state.robots.flatMap(r => (r.events || []).map(e => ({ ...e, name: H.nameOf(r), href: `#/robots/${encodeURIComponent(r.serial)}` }))).sort((a, b) => b.at - a.at).slice(0, 12);
+  const stops = arms.reduce((n, r) => n + (r.estop || 0), 0), es = others.reduce((n, r) => n + (r.estop || 0), 0), zone = others.reduce((n, r) => n + (r.zone || 0), 0), slow = others.reduce((n, r) => n + (r.slow || 0), 0);
+  H.page(`${H.pageHead({ title: 'Safety', sub: 'Every stop, slowdown and zone entry in the last 7 days, and what came before it.' })}
+${simNote(all)}
+<div class="kpis">${kpi({ id: 'sArm', k: 'Arm safety stops', v: num(stops), sig: stops > 10 ? 'act' : stops > 3 ? 'watch' : 'ok', how: 'Protective, safeguard and emergency stops.' })}
+${all.fleet ? `${kpi({ id: 'sEs', k: 'Emergency stops', v: num(es), sig: es > 2 ? 'act' : es ? 'watch' : 'ok', sub: 'humanoids and mobile robots', how: 'Pressed or triggered.' })}
+${kpi({ id: 'sZone', k: 'Zone entries', v: num(zone), sig: zone > 20 ? 'watch' : 'ok', how: 'A person came within the robot\'s safety field.' })}
+${kpi({ word: false, id: 'sSlow', k: 'Slowdowns', v: num(slow), sig: 'ok', how: 'The robot slowed for a person nearby, as it should.' })}` : ''}</div>
+<div class="cards c1"><div><h2>Latest arm stops</h2>${ev.length ? `<div class="tablewrap"><table class="ftable"><thead><tr><th>When</th><th>Robot</th><th>Stop</th></tr></thead><tbody>${ev.map(e => `<tr><td>${esc(tm(e.at))}</td><td><a href="${e.href}">${esc(e.name)}</a></td><td>${esc(e.kind || 'Stop')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted">No stops recorded.</p>'}<p class="small muted cardfoot"><a href="#/why">Why the program stopped</a></p></div></div>
+${all.fleet ? `<div class="cards c1"><div><h2>By robot</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th class="n">Emergency stops</th><th class="n">Zone entries</th><th class="n">Slowdowns</th></tr></thead><tbody>${others.map(r => `<tr><td><a href="${r.href}">${esc(r.name)}</a>${simTag(r)}</td><td class="n">${num(r.estop || 0)}</td><td class="n">${num(r.zone || 0)}</td><td class="n">${num(r.slow || 0)}</td></tr>`).join('')}</tbody></table></div></div></div>` : ''}`, 'safety', 'wide');
+}
+
+// ---- Production ----------------------------------------------------------------------------------------------------
+function productionPage() {
+  const all = allRows(), cost = costsOf(all.rows), ctx = ctxOf(all, cost), arms = all.rows.filter(r => r.kind === 'arm');
+  const parts = arms.length ? (H.state.robots.at(-1) && arms.find(r => r.id === H.state.robots.at(-1).serial)?.parts) : null;
+  H.page(`${H.pageHead({ title: 'Production', sub: 'What the site made against its targets, and the jobs and parts behind it.', actions: '<a class="btn secondary" href="#/jobs">Jobs</a><a class="btn secondary" href="#/parts">Parts and quality</a>' })}
+${simNote(all)}
+${ctx.lines.length ? `<div class="cards c1"><div><h2>Lines against target</h2><ul class="target">${ctx.lines.map(L => { const sg = sigOf(L.share, 0.95, 0.85);
+    return `<li><span><b>${esc(L.id)}</b><span class="small muted">${num(L.done)} of ${num(L.target)} units, last 7 days</span></span><span class="tgbar ${sg}" role="img" aria-label="${esc(L.id)} at ${pc(L.share)} of target"><i style="width:${Math.min(100, (L.share || 0) * 100).toFixed(1)}%"></i></span><span class="tgv">${sigIcon(sg)}${pc(L.share)}</span></li>`; }).join('')}</ul></div></div>` : ''}
+${arms.length ? `<div class="cards c1"><div><h2>Arms</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th class="n">Cycles, 7 days</th><th class="n">Running while on</th><th class="n">OEE</th></tr></thead><tbody>${arms.map(r => `<tr><td><a href="${r.href}">${esc(r.name)}</a></td><td class="n">${num(r.done)}</td><td class="n">${pc(r.utilisation)}</td><td class="n"><span class="stat ${sigOf(r.oee, 0.6, 0.45)}">${sigIcon(sigOf(r.oee, 0.6, 0.45))}${pc(r.oee)}</span></td></tr>`).join('')}</tbody></table></div>${parts != null ? `<p class="small muted cardfoot">${num(parts)} parts counted at the last robot on the line. <a href="#/today">Output by day and shift</a></p>` : ''}</div></div>` : ''}
+${all.fleet ? `<div class="cards c1"><div><h2>Humanoids and mobile robots</h2>${timeBars(all.rows.filter(r => r.kind !== 'arm'))}</div></div>` : ''}`, 'production', 'wide');
+}
+
+// ---- Financials ----------------------------------------------------------------------------------------------------
+function financialsPage() {
+  const all = allRows(), c = costsOf(all.rows), T = c.table;
+  H.page(`${H.pageHead({ title: 'Financials', sub: 'What the robots cost to own and run, what they save, and when they pay for themselves. Estimates from typical prices until you add your own.', actions: '<a class="btn secondary" href="#/money">Labour saved and parts value</a>' })}
+${simNote(all)}
+<div class="kpis">${kpi({ word: false, id: 'fCost', k: 'Cost, 7 days', v: H.eur(c.cost), sig: 'ok', sub: 'estimate', how: 'Owning, upkeep, software and power.' })}
+${kpi({ word: false, id: 'fTask', k: 'Cost per task', v: eur2(c.perTask), sig: c.perTask == null ? 'none' : 'ok', how: 'Cost over tasks and cycles done.' })}
+${kpi({ word: false, id: 'fSave', k: 'Labour saved, 7 days', v: H.eur(c.labourEur), sig: 'ok', sub: `${num(c.labourH)} h`, how: `At €${LABOUR_EUR_PER_HOUR} an hour.` })}
+${kpi({ id: 'fPay', k: 'Payback', v: c.paybackYears != null ? `${c.paybackYears.toFixed(1)} years` : 'n/a', sig: sigOf(c.paybackYears != null ? 3 - c.paybackYears : null, 1, 0), how: `${H.eur(c.invested)} invested, paid back by labour saved less running costs.` })}</div>
+<div class="cards c1"><div><h2>By robot</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th class="n">Cost, 7 days</th><th class="n">Power</th><th class="n">Per hour</th><th class="n">Per task</th><th class="n">Saved</th></tr></thead><tbody>${c.per.map(x => `<tr><td><a href="${x.row.href}">${kindIcon(x.row.kind)}${esc(x.row.name)}</a>${simTag(x.row)}</td><td class="n">${H.eur(x.cost)}</td><td class="n">${H.eur(x.energy)}</td><td class="n">${eur2(x.perHour)}</td><td class="n">${eur2(x.perTask)}</td><td class="n">${H.eur(x.saving)}</td></tr>`).join('')}</tbody></table></div></div></div>
+<div class="cards c1"><div><h2>Typical costs used</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Kind</th><th class="n">Price</th><th class="n">Life</th><th class="n">Upkeep a year</th><th class="n">Software a year</th><th class="n">People it does the work of</th></tr></thead><tbody>${Object.entries(T).map(([k, v]) => `<tr><td>${esc(KINDS[k])}</td><td class="n">${H.eur(v.price)}</td><td class="n">${v.lifeYears} years</td><td class="n">${H.eur(v.upkeepPerYear)}</td><td class="n">${H.eur(v.softwarePerYear)}</td><td class="n">${v.people}</td></tr>`).join('')}</tbody></table></div><p class="small muted cardfoot">Typical figures for a new robot bought outright, not quotes. ${Object.keys(ownCosts()).length ? 'Your own figures replace them where given.' : '<a href="#/settings">Add your own</a> to replace them.'}</p></div></div>`, 'financials', 'wide');
+}
+
+// ---- Analytics -----------------------------------------------------------------------------------------------------
+// OEE part by part for every robot, the time lost by cause, and utilisation day by day: the colour-coded charts.
+function utilByDay(all) {
+  const tz = H.state.site.timezone, end = H.dataEnd() || fleetEnd(all.fleet), days = [];
+  const dayStart = t => { const d = new Date(t * 1000), loc = new Date(d.toLocaleString('en-US', { timeZone: tz })); return t - (loc.getHours() * 3600 + loc.getMinutes() * 60 + loc.getSeconds()); };
+  for (let k = 6; k >= 0; k--) { const a = dayStart(end - 1 - k * DAY); days.push([a, a + DAY]); }
+  const of = r => {
+    if (r.kind === 'arm') { const R = H.state.robots.find(x => x.serial === r.id);
+      return days.map(([a, b]) => { const hs = R.hours.filter(h => { const t = Date.parse(h.periodFrom) / 1000; return t >= a && t < b; });
+        const on = hs.reduce((n, h) => n + (h.summary?.poweredMinutes || 0), 0); return on ? hs.reduce((n, h) => n + (h.summary?.productiveShare || 0) * (h.summary?.poweredMinutes || 0), 0) / on : null; }); }
+    return days.map(([a, b]) => { const hs = all.fleet.hours.filter(h => h.id === r.id && h.from >= a && h.from < b), sc = hs.reduce((n, h) => n + h.sched, 0);
+      return sc ? hs.reduce((n, h) => n + h.work, 0) / sc : null; });
+  };
+  return { days, rows: all.rows.map(r => ({ r, v: of(r) })) };
+}
+function analyticsCmd() {
+  const all = allRows(), rows = all.rows, cost = costsOf(rows), ctx = ctxOf(all, cost);
+  const parts = r => r.kind === 'arm' ? [r.availability, r.speed, r.quality] : [r.availability, r.utilisation, r.success];
+  const bar = (v, good, fair) => { const sg = sigOf(v, good, fair); return v == null ? '<td class="n muted">n/a</td>' : `<td class="n"><span class="obar ${sg}"><i style="width:${Math.min(100, v * 100).toFixed(1)}%"></i></span>${pc(v)}</td>`; };
+  // Lost time by cause, across every kind of robot, largest first.
+  const lost = new Map(), add = (label, min, cls) => { if (!(min > 0)) return; const x = lost.get(label) || { label, min: 0, cls }; x.min += min; lost.set(label, x); };
+  for (const r of rows.filter(r => r.kind !== 'arm')) { add('Waiting for work (humanoids and mobile robots)', r.idle, 't-idle'); add('Charging', r.charge, 't-charge'); add('Planned upkeep', r.maint, 't-maint'); add('Faults', r.fault, 't-fault'); }
+  for (const x of ctx.stops) add(x.label, x.seconds / 60, /not running/i.test(x.label) ? 't-idle' : 't-fault');
+  const L = [...lost.values()].sort((a, b) => b.min - a.min), max = Math.max(1, ...L.map(x => x.min)), tot = L.reduce((n, x) => n + x.min, 0);
+  const u = utilByDay(all), tz = H.state.site.timezone;
+  const cell = v => v == null ? '<td class="hm none">off</td>' : `<td class="hm" style="--v:${v.toFixed(3)}"><span>${Math.round(v * 100)}</span></td>`;
+  H.page(`${H.anNav('analytics')}${H.pageHead({ title: 'Analytics', sub: 'OEE part by part, where the time went, and each robot day by day, over the last 7 days. Green is good, amber fair, red low; the figure is always beside the colour.' })}
+${simNote(all)}
+<div class="cards c1"><div><h2>OEE by robot</h2><div class="tablewrap"><table class="ftable otable"><thead><tr><th>Robot</th><th class="n">Availability</th><th class="n">Performance</th><th class="n">Quality</th><th class="n">OEE</th></tr></thead><tbody>${rows.map(r => { const [a, p, q] = parts(r);
+    return `<tr><td><a href="${r.href}">${kindIcon(r.kind)}${esc(r.name)}</a>${simTag(r)}</td>${bar(a, 0.9, 0.8)}${bar(p, 0.85, 0.7)}${bar(q, 0.97, 0.9)}<td class="n"><span class="stat ${sigOf(r.oee, 0.6, 0.45)}">${sigIcon(sigOf(r.oee, 0.6, 0.45))}${pc(r.oee)}</span></td></tr>`; }).join('')}</tbody></table></div>
+<p class="small muted cardfoot">Arms: availability is the share of switched-on time the program ran, performance the cycles made against the ideal cycle, quality the parts that passed inspection where inspection results are loaded. Humanoids and mobile robots: availability is the time able to work, performance the share of it spent working, quality the tasks done first time.</p></div></div>
+<div class="cards c1"><div><h2>Downtime by cause</h2>${L.length ? `<ul class="pareto2">${L.map(x => `<li><span>${esc(x.label)}</span><span class="pbar"><i class="${x.cls}" style="width:${(x.min / max * 100).toFixed(1)}%"></i></span><b>${hrs(x.min)}<span class="small muted"> ${pc(x.min / tot)}</span></b></li>`).join('')}</ul>` : '<p class="small muted">No time lost.</p>'}<p class="small muted cardfoot">All robots together. Arm causes come from the stops Halberd recorded and the reasons given at the cell. <a href="#/why">Why the program stopped</a></p></div></div>
+<div class="cards c1"><div><h2>Utilisation by day</h2><div class="tablewrap"><table class="ftable heatmap"><thead><tr><th>Robot</th>${u.days.map(([a]) => `<th class="n">${esc(new Date(a * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric' }))}</th>`).join('')}</tr></thead><tbody>${u.rows.map(({ r, v }) => `<tr><td><a href="${r.href}">${esc(r.name)}</a></td>${v.map(cell).join('')}</tr>`).join('')}</tbody></table></div>
+<p class="small muted cardfoot">Share of each day's scheduled or switched-on time spent working, in percent. Darker green is busier.</p></div></div>`, 'analytics', 'wide');
+}
+
+// ---- Map -----------------------------------------------------------------------------------------------------------
+// The floor in blue isometric: each area a raised plate, each robot and machine a block where it is now, the mobile
+// robots' routes on the floor. Colour by health or by what each one is doing; every block opens its record.
+const mapView = { by: 'health' };
+const STATUS_FILL = { Working: 'm-ok', Charging: 'm-blue', Idle: 'm-watch', Fault: 'm-act', Offline: 'm-none' };
+const HEALTH_FILL = { ok: 'm-ok', watch: 'm-watch', act: 'm-act', learning: 'm-none' };
+function siteAreas(all) {
+  const s = H.state.data.settings;
+  if (s.areas?.length) return { areas: s.areas, place: s.place || {} };
+  // No floor plan given: one cell per arm in line order, and the machines beside them.
+  const arms = all.rows.filter(r => r.kind === 'arm'), areas = arms.map((r, k) => ({ id: r.name.replace(/:.*/, ''), x: k * 12, y: 0, w: 10, h: 9 })), place = {};
+  arms.forEach((r, k) => { place[r.id] = areas[k].id; });
+  if (all.machines.length) { areas.push({ id: 'Machines', x: 0, y: 12, w: Math.max(10, arms.length * 12 - 2), h: 8 }); for (const m of all.machines) place[m.id] = 'Machines'; }
+  return { areas, place };
+}
+function mapSvg(all) {
+  const { areas, place } = siteAreas(all), A = Object.fromEntries(areas.map(a => [a.id, a]));
+  const items = [...all.rows, ...all.machines].map(r => {
+    const at = r.kind === 'arm' || r.kind === 'machine' ? place[r.id.replace(/^m:/, '')] ?? place[r.id] : (r.status === 'Charging' && A.Charging ? 'Charging' : r.area);
+    return { r, at: A[at] ? at : areas[0]?.id };
+  });
+  // Spread the blocks in each area on a small grid.
+  const byArea = {}; for (const it of items) (byArea[it.at] ||= []).push(it);
+  for (const [id, list] of Object.entries(byArea)) { const a = A[id], n = list.length, cols = Math.ceil(Math.sqrt(n * a.w / a.h)), rows = Math.ceil(n / cols);
+    list.forEach((it, k) => { it.x = a.x + a.w * ((k % cols) + 0.5) / cols; it.y = a.y + a.h * (Math.floor(k / cols) + 0.5) / rows; }); }
+  const SIZE = { humanoid: [1.1, 1.1, 2.2], amr: [2.2, 1.5, 0.7], arm: [1.6, 1.6, 1.6], machine: [3.2, 2.4, 2] };
+  const minX = Math.min(...areas.map(a => a.x)) - 3, minY = Math.min(...areas.map(a => a.y)) - 3, maxX = Math.max(...areas.map(a => a.x + a.w)) + 3, maxY = Math.max(...areas.map(a => a.y + a.h)) + 3;
+  const c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6), K = 14;
+  const P = (x, y, z = 0) => [((x - minX) - (y - minY)) * c * K, ((x - minX) + (y - minY)) * sn * K - z * K];
+  const pts = list => list.map(([x, y, z]) => P(x, y, z).map(v => v.toFixed(1)).join(',')).join(' ');
+  const corners = [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]].map(([x, y]) => P(x, y));
+  const X0 = Math.min(...corners.map(p => p[0])) - 10, X1 = Math.max(...corners.map(p => p[0])) + 10, Y0 = Math.min(...corners.map(p => p[1])) - 70, Y1 = Math.max(...corners.map(p => p[1])) + 26;
+  const slab = (x0, y0, x1, y1, z0, z1, cls) => `<g class="${cls}"><polygon class="fs" points="${pts([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]])}"/><polygon class="fe" points="${pts([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]])}"/><polygon class="ft" points="${pts([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]])}"/></g>`;
+  let grid = ''; for (let x = Math.ceil(minX / 2) * 2; x <= maxX; x += 2) grid += `<line x1="${P(x, minY, 0.6)[0].toFixed(1)}" y1="${P(x, minY, 0.6)[1].toFixed(1)}" x2="${P(x, maxY, 0.6)[0].toFixed(1)}" y2="${P(x, maxY, 0.6)[1].toFixed(1)}"/>`;
+  for (let y = Math.ceil(minY / 2) * 2; y <= maxY; y += 2) grid += `<line x1="${P(minX, y, 0.6)[0].toFixed(1)}" y1="${P(minX, y, 0.6)[1].toFixed(1)}" x2="${P(maxX, y, 0.6)[0].toFixed(1)}" y2="${P(maxX, y, 0.6)[1].toFixed(1)}"/>`;
+  const floor = slab(minX, minY, maxX, maxY, 0, 0.6, 'mfloor') + `<g class="mgrid">${grid}</g>`;
+  const plates = areas.map(a => slab(a.x, a.y, a.x + a.w, a.y + a.h, 0.6, 0.85, 'marea')).join('');
+  // Charging docks along the back of a charging area.
+  const docks = areas.filter(a => /charg/i.test(a.id)).map(a => Array.from({ length: Math.max(2, Math.floor(a.w / 3.5)) }, (_, k) => { const dx = a.x + 1.5 + k * 3.5;
+    return slab(dx, a.y + 0.6, dx + 2.4, a.y + 2.2, 0.85, 0.95, 'mdock') + slab(dx + 0.9, a.y + 0.3, dx + 1.5, a.y + 0.7, 0.85, 1.9, 'mb m-body'); }).join('')).join('');
+  const labels = areas.map(a => { const [x, y] = P(a.x + 0.8, a.y + a.h - 0.5, 0.85); return `<text class="mlabel" x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(30 ${x.toFixed(1)} ${y.toFixed(1)})">${esc(a.id)}</text>`; }).join('');
+  // Routes: from each mobile robot's home to where it delivers, along x then y, on the floor.
+  const centre = id => A[id] ? [A[id].x + A[id].w / 2, A[id].y + A[id].h / 2] : null;
+  const routes = all.rows.filter(r => r.kind === 'amr').map(r => { const R = all.fleet?.robots.find(x => x.id === r.id), a = centre(R?.area), b = centre(R?.to); if (!a || !b || R.area === R.to) return '';
+    const mid = [b[0], a[1]];
+    return `<polyline class="mroute${r.level === 'act' ? ' bad' : ''}" points="${pts([[...a, 0.9], [...mid, 0.9], [...b, 0.9]])}"><title>${esc(r.name)}: ${esc(R.task)}</title></polyline>`; }).join('');
+  const fill = r => mapView.by === 'status' ? STATUS_FILL[r.status] || HEALTH_FILL[r.level] : HEALTH_FILL[r.level] || 'm-none';
+  // Each kind is built from a few blocks so it reads at a glance: a humanoid's legs, body and head; a mobile robot's
+  // chassis, deck and scanner; an arm's pedestal, column and forearm; a machine's body, window and lamp.
+  const grey = 'mb m-body';
+  const shape = (r, x, y, z, col) => {
+    const S = [], u = 1.6;   // drawn larger than life so each one reads on a floor tens of metres across
+    const b = (cx, cy, w, d, z0, h, cls) => { cx = x + (cx - x) * u; cy = y + (cy - y) * u; z0 = z + (z0 - z) * u; w *= u; d *= u; h *= u; S.push(slab(cx - w / 2, cy - d / 2, cx + w / 2, cy + d / 2, z0, z0 + h, cls)); };
+    if (r.kind === 'humanoid') { b(x - 0.22, y, 0.32, 0.4, z, 0.95, grey); b(x + 0.22, y, 0.32, 0.4, z, 0.95, grey); b(x, y, 1.0, 0.55, z + 0.95, 0.85, col); b(x - 0.62, y, 0.22, 0.3, z + 1.05, 0.7, grey); b(x + 0.62, y, 0.22, 0.3, z + 1.05, 0.7, grey); b(x, y, 0.42, 0.42, z + 1.85, 0.4, grey); return { S, h: 2.25 * u }; }
+    if (r.kind === 'amr') { b(x, y, 2.2, 1.5, z, 0.42, grey); b(x, y, 1.9, 1.2, z + 0.42, 0.14, col); b(x + 0.85, y, 0.3, 0.3, z + 0.56, 0.22, grey); return { S, h: 0.8 * u }; }
+    if (r.kind === 'arm') { b(x, y, 1.1, 1.1, z, 0.55, grey); b(x, y, 0.5, 0.5, z + 0.55, 1.1, col); b(x + 0.55, y, 1.6, 0.36, z + 1.65, 0.36, col); b(x + 1.3, y, 0.3, 0.3, z + 1.2, 0.45, grey); return { S, h: 2.0 * u }; }
+    b(x, y, 3.2, 2.4, z, 1.9, grey);
+    const [wx, wy] = [x - 0.9 * u, y + 1.2 * u];
+    S.push(`<polygon class="mwin" points="${pts([[wx, wy, z + 0.6 * u], [wx + 1.6 * u, wy, z + 0.6 * u], [wx + 1.6 * u, wy, z + 1.5 * u], [wx, wy, z + 1.5 * u]])}"/>`);
+    b(x + 1.2, y - 0.8, 0.3, 0.3, z + 1.9, 0.5, col); return { S, h: 2.4 * u };
+  };
+  const blocks = items.filter(it => it.at).sort((p, q) => (p.x + p.y) - (q.x + q.y)).map(({ r, x, y }) => {
+    const { S, h } = shape(r, x, y, 0.85, `mb ${fill(r)}`), top = P(x, y, 0.85 + h), label = r.name.replace(/^[^:]*:\s*/, ''), tw = label.length * 6.4 + 14;
+    const say = `${r.name}, ${r.kind === 'machine' ? 'machine' : KINDS[r.kind]}${r.status ? `, ${r.status}` : ''}, ${LEVEL[r.level]}`;
+    return `<a href="${r.href}" class="mblock" aria-label="${esc(say)}"><title>${esc(say)}${r.task ? `. ${esc(r.task)}` : ''}</title>${S.join('')}
+<g class="mtag" transform="translate(${top[0].toFixed(1)} ${(top[1] - 8).toFixed(1)})"><line x1="0" y1="0" x2="0" y2="5"/><rect x="${(-tw / 2).toFixed(1)}" y="-17" width="${tw.toFixed(1)}" height="17"/><text x="0" y="-4.5" text-anchor="middle">${esc(label)}</text></g></a>`; }).join('');
+  // The hall: low walls along the two back edges, with a door in each.
+  const walls = slab(minX - 0.4, minY - 0.4, maxX, minY, 0, 3.2, 'mwall') + slab(minX - 0.4, minY, minX, maxY, 0, 3.2, 'mwall');
+  return `<svg class="isomap" viewBox="${X0.toFixed(0)} ${(Y0 - 30).toFixed(0)} ${(X1 - X0).toFixed(0)} ${(Y1 - Y0 + 30).toFixed(0)}" role="group" aria-label="Floor map: ${items.length} robots and machines in ${areas.length} areas">${walls}${floor}${plates}${docks}${labels}${routes}${blocks}</svg>`;
+}
+function mapPage() {
+  const all = allRows();
+  const key = mapView.by === 'status' ? [['m-ok', 'Working'], ['m-blue', 'Charging'], ['m-watch', 'Idle'], ['m-act', 'Fault'], ['m-none', 'Offline or not reporting']] : [['m-ok', 'OK'], ['m-watch', 'Watch'], ['m-act', 'Act now'], ['m-none', 'Learning']];
+  const { areas } = siteAreas(all), rows = all.rows;
+  const byArea = areas.map(a => { const rs = rows.filter(r => (r.kind === 'arm' ? siteAreas(all).place[r.id] : r.home) === a.id); return { a, rs, util: weighted(rs, 'utilisation') }; }).filter(x => x.rs.length);
+  H.page(`${H.pageHead({ title: 'Map', sub: 'Where every robot is and how it is, on the floor. Select a block to open its record.', actions: `<div class="viewtabs" role="group" aria-label="Colour by">${[['health', 'Health'], ['status', 'What it is doing']].map(([k, w]) => `<button type="button" class="vtab" data-by="${k}" aria-pressed="${k === mapView.by}">${w}</button>`).join('')}</div>` })}
+${simNote(all)}
+<div class="mapwrap">${mapSvg(all)}</div>
+<p class="tkey mkey">${key.map(([c, w]) => `<span><i class="${c}"></i>${w}</span>`).join('')}${all.fleet ? '<span><i class="m-route"></i>Mobile robot route</span>' : ''}</p>
+<div class="cards c1"><div><h2>Areas</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Area</th><th class="n">Robots</th><th class="n">Utilisation, 7 days</th><th>Needs attention</th></tr></thead><tbody>${byArea.map(({ a, rs, util }) => `<tr><td>${esc(a.id)}</td><td class="n">${rs.length}</td><td class="n"><span class="obar ${sigOf(util, 0.7, 0.55)}"><i style="width:${((util || 0) * 100).toFixed(1)}%"></i></span>${pc(util)}</td><td>${rs.filter(r => r.level === 'act' || r.level === 'watch').map(r => `<a href="${r.href}" class="lvl ${r.level}">${H.mark(r.level)}${esc(r.name)}</a>`).join(' ') || '<span class="muted">None</span>'}</td></tr>`).join('')}</tbody></table></div></div></div>
+<p class="small muted"><a href="#/line">Line simulation and 3D plan of the arm cells</a></p>`, 'map', 'wide');
+  document.querySelectorAll('[data-by]').forEach(b => b.onclick = () => { mapView.by = b.dataset.by; mapPage(); });
+}
+
+// Pages the app routes to. helpers: everything from app.js this module draws with.
+export function commandPages(helpers) {
+  H = helpers;
+  return { overview: overviewPage, fleet: fleetPage, tasks: tasksPage, maintenance: maintenancePage, intelligence: intelligencePage, safety: safetyPage, production: productionPage, financials: financialsPage, analytics: analyticsCmd, map: mapPage };
+}
+export { TYPICAL, KINDS };

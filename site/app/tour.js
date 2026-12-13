@@ -2,9 +2,11 @@
 // one element, outlines it and explains it in a card. Esc or Skip ends it.
 const S = '20225300417';
 const STEPS = [
-  { hash: '#/home', sel: '.hfig', title: 'Start with today',
+  { hash: '#/overview', sel: '.kpis', title: 'Start with the command centre',
+    text: 'Five figures for the whole site: OEE, uptime, output, utilisation and cost per task. Each is green, amber or red with its word beside it.' },
+  { hash: '#/today', sel: '.hfig', title: 'Then today',
     text: 'Parts made so far today and what they are worth, against the same day last week. Counted from the robots\' own cycles.' },
-  { hash: '#/home', sel: '.todo', title: 'Then what to do',
+  { hash: '#/today', sel: '.todo', title: 'Then what to do',
     text: 'Each item says what it pays. Cell 3 is first because its safety stops keep coming back, and a job is behind.' },
   { hash: '#/jobs', sel: '.jobtable', title: 'Track customer jobs',
     text: 'Add an order and Halberd tracks it from the robot\'s count: how far along it is, when it will be done and whether it is behind.' },

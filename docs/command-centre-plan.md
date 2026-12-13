@@ -36,17 +36,17 @@ OEE, uptime (fleet availability), output, utilisation, cost per task.
 - [x] 5. `monitor/intel.mjs`: insights and built-in answers to set questions, each with its evidence, with tests
 
 ### Shell
-- [ ] 6. New rail with the ten sections and Settings, old links redirected, outliner removed, Planned items marked
+- [x] 6. New rail with the ten sections and Settings, old links redirected, outliner removed, Planned items marked
 
 ### Sections
-- [ ] 7. Overview: the command centre (headline figures, fleet by type, production against target, alerts, insights)
-- [ ] 8. Fleet: every robot and machine, filters by type and status, a profile for each humanoid and AMR
-- [ ] 9. Tasks: assigned, running, done and failed, success rate, repeated failures, each robot's task history
-- [ ] 10. Maintenance: health scores, predicted service, wear, battery health, repairs, notes from the floor
-- [ ] 11. Intelligence: insights, the question box with built-in answers, task allocation marked Planned
-- [ ] 12. Analytics: colour-coded OEE (availability, performance, quality) and downtime by cause
-- [ ] 13. Production, Financials, Safety: reshaped from Jobs, Parts, Line output, Money and stops
-- [ ] 14. Map: the blue isometric floor with every robot and machine, moving robots, problem areas
+- [x] 7. Overview: the command centre (headline figures, fleet by type, production against target, alerts, insights)
+- [x] 8. Fleet: every robot and machine, filters by type and status, a profile for each humanoid and AMR
+- [x] 9. Tasks: assigned, running, done and failed, success rate, repeated failures, each robot's task history
+- [x] 10. Maintenance: health scores, predicted service, wear, battery health, repairs, notes from the floor
+- [x] 11. Intelligence: insights, the question box with built-in answers, task allocation marked Planned
+- [x] 12. Analytics: colour-coded OEE (availability, performance, quality) and downtime by cause
+- [x] 13. Production, Financials, Safety: reshaped from Jobs, Parts, Line output, Money and stops
+- [x] 14. Map: the blue isometric floor with every robot and machine, moving robots, problem areas
 
 ### Art
 - [ ] 15. Humanoid and AMR drawings in the house style, used on the map and in profiles
