@@ -7,6 +7,7 @@
 //   Cell 2 (UR10e, mill): the shoulder joint's current rises about 3% a week (wear), and it holds the line up.
 //   Cell 3 (UR5e, deburr and pack): repeated protective stops with an elbow current jump; slow hours make more rejects.
 import { findings, fromWire, mergeSummaries } from './rules.mjs';
+import { MIXED_FLEET, MIXED_AREAS, fleetHours } from './fleet.mjs';
 
 const HOUR = 3600, DAY = 86400, WEEK = 7 * DAY;
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; }; }
@@ -82,6 +83,26 @@ export const FACTORIES = {
       { id: 'w-ps3', kind: 'welder', name: 'Weld cell 3: power source', model: 'MIG/MAG, 300 A', cycle: 95, share: 0.58, signals: { gasFlow: 14, wireMotorA: 1.5 } },
     ],
     repairs: { '20235300722': [{ daysIn: 20, what: 'Torch neck and liner changed', by: 'Maintenance' }] } },
+  // Mixed fleet: UR arms tend the machines, mobile robots bring parts from Stores, humanoids assemble on two lines.
+  // The arms are measured as on a real site; the humanoids and mobile robots are simulated (see fleet.mjs).
+  mixed: { name: 'Mixed-fleet plant (simulated data)', label: 'Mixed fleet: arms, mobile robots, humanoids',
+    settings: { timezone: 'Europe/Dublin', shifts: SHIFTS2, unattended: [], targetCycleSeconds: null, partsPerCycle: 1, priceEurPerKwh: 0.28, eurPerPart: 18, hoursPerWeek: 80,
+      spares: [], robots: { '20235300901': { name: 'Machining: lathe tending' }, '20235300902': { name: 'Machining: mill tending' }, '20245300903': { name: 'Dispatch: palletiser' } },
+      line: ['20235300901', '20235300902', '20245300903'],
+      areas: MIXED_AREAS, place: { '20235300901': 'Machining', '20235300902': 'Machining', '20245300903': 'Dispatch', 'x-lathe': 'Machining', 'x-mill': 'Machining', 'x-conv': 'Dispatch' },
+      // Each assembly line's output is the last step's tasks done; its target, units an hour.
+      lines: [{ id: 'Assembly 1', last: 'H-012', target: 36 }, { id: 'Assembly 2', last: 'H-015', target: 36 }] },
+    robots: [
+      { serial: '20235300901', model: 'UR10e', cycle: 70, payload: 4.2, amps: [1.1, 5.2, 3.6, 0.8, 0.25, 0.2], watts: [310, 95] },
+      { serial: '20235300902', model: 'UR10e', cycle: 92, payload: 6.5, amps: [1.3, 6.1, 4.0, 0.9, 0.3, 0.2], watts: [330, 95], wear: 0.025, share: [0.9, 0.98] },
+      { serial: '20245300903', model: 'UR20', cycle: 36, payload: 16, amps: [2.4, 9.8, 6.1, 1.4, 0.5, 0.3], watts: [520, 120] },
+    ],
+    machines: [
+      { id: 'x-lathe', kind: 'cnc', name: 'Machining: CNC lathe', model: '2-axis lathe', cycle: 70, share: 0.86, signals: { spindleLoad: 44 }, alarms: [['A-112', 'Coolant level low', 0.004]] },
+      { id: 'x-mill', kind: 'cnc', name: 'Machining: CNC mill', model: '3-axis machining centre', cycle: 92, share: 0.92, signals: { spindleLoad: 53 }, alarms: [['T-204', 'Tool life reached', 0.006]] },
+      { id: 'x-conv', kind: 'conveyor', name: 'Dispatch: outfeed conveyor', model: 'Roller conveyor, 10 m', cycle: 36, share: 0.82, signals: { motorCurrent: 2.4 } },
+    ],
+    fleet: MIXED_FLEET },
 };
 
 // now: seconds. Returns { name, settings, hours, events, partsCsv, qualityCsv, repairs, fixes }.
@@ -174,8 +195,9 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
   events.forEach((e, i) => { e.id = factory === 'shop' ? `demo-${i}` : `${factory}-${i}`; });
   const machines = F.machines.flatMap(M => machineHours(M, { start, end, weeks, at }));
   const csv = rows => rows.map(r => r.map(v => /[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v).join(',')).join('\n') + '\n';
+  const fleet = F.fleet ? { robots: F.fleet, ...fleetHours(F.fleet, { start, end, at }) } : null;
   return {
-    name: F.name, factory: factory in FACTORIES ? factory : 'shop', settings: F.settings, hours, events, machines,
+    name: F.name, factory: factory in FACTORIES ? factory : 'shop', settings: F.settings, hours, events, machines, fleet,
     partsCsv: csv([['part_id', 'cell', 'start', 'end'], ...parts]), qualityCsv: csv([['part_id', 'result', 'reason'], ...quality]), fixes,
     repairs: F.repairs ? Object.fromEntries(Object.entries(F.repairs).map(([k, list]) => [k, list.map(({ daysIn, ...x }) => ({ date: new Date((start + daysIn * DAY) * 1000).toISOString().slice(0, 10), ...x }))]))
       : { '20235300102': [{ date: new Date((start + 9 * DAY) * 1000).toISOString().slice(0, 10), what: 'Annual service: brakes tested, firmware updated to 5.15', by: 'Integrator' }] },

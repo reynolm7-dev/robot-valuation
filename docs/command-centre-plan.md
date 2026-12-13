@@ -29,8 +29,8 @@ OEE, uptime (fleet availability), output, utilisation, cost per task.
 ## Checklist
 
 ### Data and engine
-- [ ] 1. `monitor/fleet.mjs`: simulated humanoids and AMRs (tasks, status, battery, joint temperature, position), with tests
-- [ ] 2. Mixed-fleet demo site: UR arms tending machines plus the simulated fleet, in the demo switcher
+- [x] 1. `monitor/fleet.mjs`: simulated humanoids and AMRs (tasks, status, battery, joint temperature, position), with tests
+- [x] 2. Mixed-fleet demo site: UR arms tending machines plus the simulated fleet, in the demo switcher
 - [ ] 3. One fleet view for every site: arms from Halberd's analysis, humanoids and AMRs from the fleet data, with tests
 - [ ] 4. `monitor/costs.mjs`: typical costs per robot type, cost per operating hour and per task, savings and payback, with tests
 - [ ] 5. `monitor/intel.mjs`: insights and built-in answers to set questions, each with its evidence, with tests
