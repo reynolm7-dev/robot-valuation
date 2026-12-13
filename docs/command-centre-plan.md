@@ -56,4 +56,4 @@ OEE, uptime (fleet availability), output, utilisation, cost per task.
 - [x] 17. Outreach: January emails, call script and grant drafts use the new wording
 
 ### Ship
-- [ ] 18. Tests, site checks, docs and Linear updated; committed, deployed and checked live after each step
+- [x] 18. Tests, site checks, docs and Linear updated; committed, deployed and checked live after each step
