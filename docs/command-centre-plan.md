@@ -53,7 +53,7 @@ OEE, uptime (fleet availability), output, utilisation, cost per task.
 
 ### Public material
 - [x] 16. Landing page: the command centre, the mixed fleet, honest support wording, fresh screenshots
-- [ ] 17. Outreach: January emails, call script and grant drafts use the new wording
+- [x] 17. Outreach: January emails, call script and grant drafts use the new wording
 
 ### Ship
 - [ ] 18. Tests, site checks, docs and Linear updated; committed, deployed and checked live after each step

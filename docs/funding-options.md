@@ -38,8 +38,11 @@ Assay today: one founder, a full-time Trinity student, not yet a company, no rev
 
 ## What to prepare once, for every application
 
-- A two-minute video: the problem (a robot that stops without warning stops the line), what Assay does, and the
+- A two-minute video: the problem (a robot that stops without warning stops the line), what Halberd does, and the
   evidence so far.
+- **Wording (13 December):** "One command centre for arms, mobile robots and humanoids." Always follow it with what
+  is true today: Halberd monitors Universal Robots arms; humanoid and mobile robot support is in development. The
+  mixed-fleet demo is simulated, and real maker names in it are labelled as having no link to Halberd.
 - **Evidence from January to March:** factories that agreed to a trial (target 3), robots monitored, anything the
   monitor caught, and factories that pay after the trial. These count for more than the idea itself.
 - The [trial one-pager](../offer/trial-one-pager.pdf) and the live site.
