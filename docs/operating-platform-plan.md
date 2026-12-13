@@ -22,7 +22,7 @@ Ground rules that hold for every step:
 2. [ ] Overview: operational problems first (alerts and next steps above the secondary metrics).
 3. [x] Tasks: a live queue (ID, assigned robot, priority, status, progress, duration), a timeline and a failure
    breakdown. Allocation as a suggested plan only.
-4. [ ] Production scheduling: orders against capacity, a suggested schedule by line and shift, robot output linked
+4. [x] Production scheduling: orders against capacity, a suggested schedule by line and shift, robot output linked
    to finished output, finished parts kept apart from cycles.
 5. [ ] Fleet: robots, production machines and other equipment told apart; searchable table with utilisation bars.
 6. [ ] Map: interactive floor map with live status, routes, zones, and an info panel on selection.
