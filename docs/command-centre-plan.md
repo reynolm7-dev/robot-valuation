@@ -49,7 +49,7 @@ OEE, uptime (fleet availability), output, utilisation, cost per task.
 - [x] 14. Map: the blue isometric floor with every robot and machine, moving robots, problem areas
 
 ### Art
-- [ ] 15. Humanoid and AMR drawings in the house style, used on the map and in profiles
+- [x] 15. Humanoid and AMR drawings in the house style, used on the map and in profiles
 
 ### Public material
 - [ ] 16. Landing page: the command centre, the mixed fleet, honest support wording, fresh screenshots

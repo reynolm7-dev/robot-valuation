@@ -1172,3 +1172,4 @@ table.ftable td:first-child > a { display: inline-flex; align-items: center; gap
 [data-theme="porcelain"] .mwall .ft { fill: #a9c1e6 } [data-theme="porcelain"] .mwall .fs { fill: #8eaadb } [data-theme="porcelain"] .mwall .fe { fill: #9bb5e0 }
 .mtag line { stroke: var(--rule-strong) }
 .mdock .ft { fill: color-mix(in srgb, var(--sig-blue) 45%, var(--map-area)) } .mdock .fs, .mdock .fe { fill: var(--map-area-s) } .mdock polygon { stroke: var(--sig-blue); stroke-width: .6 }
+.kindart { margin: 0; background: #000; border: 1px solid var(--hairline) } .kindart img { display: block; width: 100%; height: auto; max-height: 420px; object-fit: contain }
