@@ -89,7 +89,7 @@ export function jobProgress(job, hours, { now, partsPerCycle = 1 }) {
   const start = Date.parse(zoned(String(job.start || ''))) / 1000, due = job.due ? Date.parse(job.due.length <= 10 ? `${job.due}T23:59:59Z` : job.due) / 1000 : null;
   const qty = Math.max(0, Math.round(+job.qty || 0));
   if (!Number.isFinite(start) || !qty) return { made: 0, qty, share: 0, rate: null, eta: null, status: 'bad', note: 'Needs a quantity and a start' };
-  if (start > now) return { made: 0, qty, share: 0, rate: null, eta: null, status: 'waiting', note: 'Not started' };
+  if (start > now) return { made: 0, qty, share: 0, rate: null, eta: null, due, status: 'waiting', note: 'Not started' };
   const made = Math.min(qty, partsBetween(hours, start, now, partsPerCycle));
   const span = Math.min(3 * DAY, now - start);
   const rate = span > HOUR ? partsBetween(hours, now - span, now, partsPerCycle) / span * DAY : null;   // parts a day

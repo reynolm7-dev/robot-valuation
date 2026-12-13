@@ -6,6 +6,7 @@ import { costs, TYPICAL, LABOUR_EUR_PER_HOUR } from './engine/costs.js';
 import { insights, QUESTIONS, matchQuestion, answer } from './engine/intel.js';
 import { fromWire } from './engine/rules.js';
 import { allocate, taskStats, demoQueue } from './engine/planner.js';
+import { schedule } from './engine/schedule.js';
 import { HEADLINE, tally, fleetTally, addTallies, headline, signedOff } from './engine/scorecard.js';
 
 let H = null;   // helpers from app.js, set once by commandPages()
@@ -484,13 +485,57 @@ ${all.fleet ? `<div class="cards c1"><div><h2>By robot</h2><div class="tablewrap
 // ---- Production ----------------------------------------------------------------------------------------------------
 function productionPage() {
   const all = allRows(), cost = costsOf(all.rows), ctx = ctxOf(all, cost), arms = all.rows.filter(r => r.kind === 'arm');
-  const parts = arms.length ? (H.state.robots.at(-1) && arms.find(r => r.id === H.state.robots.at(-1).serial)?.parts) : null;
-  H.page(`${H.pageHead({ title: 'Production', sub: 'What the site made against its targets, and the jobs and parts behind it.', actions: '<a class="btn secondary" href="#/jobs">Jobs</a><a class="btn secondary" href="#/parts">Parts and quality</a>' })}
+  const { state } = H, cfg = state.site, ppc = cfg.partsPerCycle || 1, end = H.dataEnd() || fleetEnd(all.fleet), from = end - 7 * DAY;
+  const out = state.robots.at(-1), D = daily(all);
+  // Finished parts are counted once, at the last robot on the line. Robot cycles are every arm's cycles: a part
+  // passes several robots, so cycles are always more than finished parts.
+  const x = out ? tally([out], { from, to: end, cfg, partsPerCycle: ppc }) : null, x0 = out ? tally([out], { from: from - 7 * DAY, to: from, cfg, partsPerCycle: ppc }) : null;
+  const rate = x?.plannedHours ? x.parts / x.plannedHours : null;
+  const cycles = arms.reduce((n, r) => n + (r.done || 0), 0), tasks = all.rows.filter(r => r.kind !== 'arm').reduce((n, r) => n + (r.done || 0), 0);
+  const jobs = H.jobRows(), open = jobs.filter(j => j.p.status !== 'done' && j.p.status !== 'bad');
+  // An order's due date in seconds, from its progress or the date typed on Jobs; none when it has no date.
+  const dueOf = j => { const v = j.p.due ?? (j.job.due ? Date.parse(`${j.job.due}T23:59:59Z`) / 1000 : null); return Number.isFinite(v) ? v : null; };
+  const S = schedule(open.map(j => ({ id: j.job.id, name: j.job.name, left: Math.max(0, (j.p.qty || 0) - (j.p.made || 0)), due: dueOf(j), started: j.p.made > 0 })), { now: end, rate, cfg });
+  const late = S.rows.filter(r => r.late), byId = Object.fromEntries(S.rows.map(r => [r.id, r]));
+  const day = t => t == null ? 'n/a' : new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: cfg.timezone, weekday: 'short', day: 'numeric', month: 'short' });
+  const dayT = t => t == null ? 'n/a' : new Date(t * 1000).toLocaleString('en-IE', { timeZone: cfg.timezone, weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  // Output by robot: horizontal bars, largest first. Arms in cycles, the rest in tasks.
+  const outRows = all.rows.filter(r => r.done > 0).map(r => ({ r, v: r.done, unit: r.kind === 'arm' ? 'cycles' : 'tasks' })).sort((a, b) => b.v - a.v), oMax = Math.max(1, ...outRows.map(o => o.v));
+  // The suggested schedule as a bar a order over the coming working days, with its due date marked.
+  const gantt = (() => {
+    const rs = S.rows.filter(r => r.start != null); if (!rs.length) return '<p class="small muted">No open orders to plan. Add orders on <a href="#/jobs">Jobs</a>.</p>';
+    const a = Math.floor(end / DAY) * DAY, b = Math.max(a + 7 * DAY, ...rs.map(r => Math.max(r.end ?? 0, r.due ?? 0) + DAY / 2)), W = 920, L = 150, R = 12, T = 22, rowH = 30, Hh = T + rs.length * rowH + 24;
+    const xx = v => L + (Math.min(b, Math.max(a, v)) - a) / (b - a) * (W - L - R), days = []; for (let v = a; v <= b; v += DAY) days.push(v);
+    return `<div class="tline"><svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Suggested schedule: each open order from its suggested start to its finish, with its due date">
+${days.map(v => `<line class="g" x1="${xx(v)}" x2="${xx(v)}" y1="${T - 6}" y2="${Hh - 20}"/><text class="ax" x="${xx(v) + 3}" y="${Hh - 6}">${esc(new Date(v * 1000).toLocaleDateString('en-IE', { timeZone: cfg.timezone, weekday: 'short', day: 'numeric' }))}</text>`).join('')}
+${rs.map((r, k) => { const y = T + k * rowH; return `<a href="#/job/${encodeURIComponent(r.id)}"><text class="rl" x="${L - 8}" y="${y + rowH / 2 + 4}" text-anchor="end">${esc(r.name.length > 20 ? `${r.name.slice(0, 19)}…` : r.name)}</text>
+<rect class="${r.late ? 'sc-late' : 'sc-ok'}" x="${xx(r.start).toFixed(1)}" y="${y + 6}" width="${Math.max(2, xx(r.end ?? b) - xx(r.start)).toFixed(1)}" height="${rowH - 12}"><title>${esc(`${r.name}: ${dayT(r.start)} to ${r.end ? dayT(r.end) : 'beyond the plan'}${r.due ? `, due ${day(r.due)}` : ''}${r.late ? ', late' : ''}`)}</title></rect>
+${r.due ? `<line class="sc-due" x1="${xx(r.due)}" x2="${xx(r.due)}" y1="${y + 2}" y2="${y + rowH - 2}"/>` : ''}</a>`; }).join('')}
+<line class="tl-nowline" x1="${xx(end)}" x2="${xx(end)}" y1="${T - 10}" y2="${Hh - 20}"/><text class="tl-nowt" x="${xx(end) + 4}" y="${T - 10}">Now</text></svg></div>
+<p class="pkey"><span><i class="k-ok"></i>Finishes by its due date</span><span><i class="k-late"></i>Finishes late</span><span><i class="k-due"></i>Due</span></p>`; })();
+  const stat = j => { const r = byId[j.job.id]; if (j.p.status === 'done') return `<span class="stat ok">${sigIcon('ok')}${esc(j.p.note)}</span>`;
+    if (!r) return `<span class="muted small">${esc(j.p.note || '')}</span>`;
+    return r.late ? `<span class="stat act">${sigIcon('act')}${r.lateH != null ? `Late by ${r.lateH < 24 ? `${Math.round(r.lateH)} h` : `${(r.lateH / 24).toFixed(1)} days`}` : 'Beyond the plan'}</span>` : `<span class="stat ok">${sigIcon('ok')}On time</span>`; };
+  const recs = D.days.slice().reverse().map(d => ({ d, g: groupScore(d.a, d.b) }));
+  H.page(`${H.pageHead({ title: 'Production', sub: `Finished parts against target, what each robot did, and a suggested schedule for the open orders. Data to ${esc(dayT(end))}.`, actions: '<a class="btn secondary" href="#/jobs">Jobs</a><a class="btn secondary" href="#/parts">Parts and quality</a>' })}
 ${simNote(all)}
-${ctx.lines.length ? `<div class="cards c1"><div><h2>Lines against target</h2><ul class="target">${ctx.lines.map(L => { const sg = sigOf(L.share, 0.95, 0.85);
-    return `<li><span><b>${esc(L.id)}</b><span class="small muted">${num(L.done)} of ${num(L.target)} units, last 7 days</span></span><span class="tgbar ${sg}" role="img" aria-label="${esc(L.id)} at ${pc(L.share)} of target"><i style="width:${Math.min(100, (L.share || 0) * 100).toFixed(1)}%"></i></span><span class="tgv">${sigIcon(sg)}${pc(L.share)}</span></li>`; }).join('')}</ul></div></div>` : ''}
-${arms.length ? `<div class="cards c1"><div><h2>Arms</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th class="n">Cycles, 7 days</th><th class="n">Utilisation</th><th class="n">OEE</th></tr></thead><tbody>${arms.map(r => `<tr><td><a href="${r.href}">${esc(r.name)}</a></td><td class="n">${num(r.done)}</td><td class="n">${pc(r.utilisation)}</td><td class="n"><span class="stat ${sigOf(r.oee, 0.6, 0.45)}">${sigIcon(sigOf(r.oee, 0.6, 0.45))}${pc(r.oee)}</span></td></tr>`).join('')}</tbody></table></div>${parts != null ? `<p class="small muted cardfoot">${num(parts)} parts counted at the last robot on the line. <a href="#/today">Output by day and shift</a></p>` : ''}</div></div>` : ''}
-${all.fleet ? `<div class="cards c1"><div><h2>Humanoids and mobile robots</h2>${timeBars(all.rows.filter(r => r.kind !== 'arm'))}</div></div>` : ''}`, 'production', 'wide');
+<div class="kpis">${kpi({ word: false, id: 'pFin', k: 'Finished parts, 7 days', v: x ? num(x.parts) : 'n/a', sub: x0?.parts ? `${x.parts >= x0.parts ? '+' : '−'}${Math.abs(Math.round((x.parts / x0.parts - 1) * 100))}% on the 7 days before` : '', sig: 'none', how: `Counted once, at ${esc(out ? H.nameOf(out) : 'the last robot')}, the last robot on the line.` })}
+${kpi({ word: false, id: 'pCyc', k: 'Robot cycles, 7 days', v: num(cycles), sub: tasks ? `and ${num(tasks)} tasks` : '', sig: 'none', how: 'Every arm\'s cycles. A part passes several robots, so this is more than finished parts.' })}
+${kpi({ word: false, id: 'pRate', k: 'Line rate, 7 days', v: rate != null ? `${num(rate)} parts/h` : 'n/a', sig: 'none', how: 'Finished parts per planned hour, with breaks and stops already in it. The schedule below uses it.' })}
+${kpi({ word: false, id: 'pLate', k: 'Open orders', v: num(open.length), sub: late.length ? `<span class="stat act">${sigIcon('act')}${late.length} late on this plan</span>` : `<span class="stat ok">${sigIcon('ok')}All on time on this plan</span>`, sig: 'none', how: 'Orders not yet made, from Jobs.' })}</div>
+<div class="cards c75"><div><h2>Finished parts against target</h2>${prodChart(D)}<p class="small muted cardfoot">${D.unit === 'parts' ? `Parts from ${esc(D.lineName)} each working day, against its normal day.` : `Units from the last robot on each line (${esc(D.lineName)}), each working day, against its target.`} Select a day for its figures.</p></div>
+<div><h2>Output by robot, 7 days</h2><ul class="pareto2 hbars">${outRows.map(o => `<li><a href="${o.r.href}" title="${esc(o.r.name)}">${kindIcon(o.r.kind)}${esc(o.r.name)}</a><span class="pbar"><i class="t-neutral" style="width:${(o.v / oMax * 100).toFixed(1)}%"></i></span><b>${num(o.v)}<span class="small muted"> ${o.unit}</span></b></li>`).join('')}</ul><p class="small muted cardfoot">Largest first. Arms count cycles, mobile robots and humanoids tasks.</p></div></div>
+<div class="cards c1"><div><h2>Suggested schedule</h2>${gantt}
+<p class="small muted cardfoot">Open orders laid over your planned shift hours at the line rate, earliest due date first, orders already started first. ${late.length && S.extraHours ? `<b>${late.length} order${late.length > 1 ? 's' : ''} would finish late.</b> About ${num(S.extraHours)} more planned hours at this rate would bring ${late.length > 1 ? 'them' : 'it'} in on time, for example an extra shift before the due date. ` : ''}A suggestion: Halberd does not change what the robots run.</p></div></div>
+<div class="cards c1"><div><h2>Orders</h2>${jobs.length ? `<div class="tablewrap"><table class="ftable ctable"><thead><tr><th>Order</th><th class="n">Quantity</th><th>Made</th><th>Suggested start</th><th>Suggested finish</th><th>Due</th><th>On this plan</th></tr></thead><tbody>
+${jobs.slice().sort((p, q) => (byId[p.job.id]?.start ?? Infinity) - (byId[q.job.id]?.start ?? Infinity)).map(j => { const r = byId[j.job.id];
+  return `<tr><td><a href="#/job/${encodeURIComponent(j.job.id)}"><b>${esc(j.job.name)}</b></a><span class="small muted ctask2">${esc(j.job.customer || '')}</span></td><td class="n">${num(j.p.qty || 0)}</td>
+<td><span class="obar ${j.p.status === 'behind' ? 'act' : ''}" role="img" aria-label="${pc(j.p.share)} made"><i style="width:${Math.min(100, (j.p.share || 0) * 100).toFixed(0)}%"></i></span>${num(j.p.made || 0)} <span class="small muted">${pc(j.p.share)}</span></td>
+<td>${r ? esc(dayT(r.start)) : '<span class="muted">n/a</span>'}</td><td>${r?.end ? esc(dayT(r.end)) : j.p.status === 'done' ? esc(dayT(j.p.eta)) : '<span class="muted">n/a</span>'}</td><td>${esc(day(dueOf(j)))}</td><td>${stat(j)}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="small muted">No orders yet. <a href="#/jobs">Add your orders on Jobs</a> to see a suggested schedule.</p>'}</div></div>
+<div class="cards c1"><div><h2>Production records</h2><div class="tablewrap"><table class="ftable ctable"><thead><tr><th>Day</th><th class="n">Finished</th><th class="n">${esc(D.targetName)}</th><th class="n">Against target</th><th class="n">${all.fleet ? 'Cycles and tasks' : 'Robot cycles'}</th><th class="n">Uptime</th></tr></thead><tbody>
+${recs.map(({ d, g }) => { const sh = d.target ? d.out / d.target : null, sg = sigOf(sh, 0.95, 0.85); return `<tr><td><a href="#/explore">${esc(day(d.a))}</a></td><td class="n">${num(d.out)} <span class="small muted">${D.unit}</span></td><td class="n">${d.target ? num(d.target) : 'n/a'}</td><td class="n">${sh != null ? `<span class="stat ${sg}">${sigIcon(sg)}${pc(sh)}</span>` : 'n/a'}</td><td class="n">${num(d.done)}</td><td class="n">${pc(g?.uptime)}</td></tr>`; }).join('')}</tbody></table></div>
+<p class="small muted cardfoot">Working days of the last two weeks, newest first. Uptime as on the scorecard: running over planned hours, every robot.</p></div></div>`, 'production', 'wide');
+  bindProdChart(D);
 }
 
 // ---- Financials ----------------------------------------------------------------------------------------------------

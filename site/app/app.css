@@ -1277,3 +1277,12 @@ table.ftable.ctable td .ctask { display: none }
 @media (max-width: 700px) {
   .qtable th:nth-child(5), .qtable td:nth-child(5), .qtable th:nth-child(7), .qtable td:nth-child(7), .qtable th:nth-child(8), .qtable td:nth-child(8) { display: none }
 }
+
+/* Production: the suggested schedule and the ranked output bars. */
+.tline .sc-ok { fill: var(--brass); opacity: .8 }
+.tline .sc-late { fill: var(--sig-act) }
+.tline .sc-due { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 3 2 }
+.pkey i.k-ok, .pkey i.k-late { width: 14px; height: 10px; border: 0 } .pkey i.k-ok { background: var(--brass); opacity: .8 } .pkey i.k-late { background: var(--sig-act) }
+.pkey i.k-due { width: 0; height: 12px; border: 0; border-left: 2px dashed var(--ink) }
+.hbars li { grid-template-columns: minmax(150px, 1.8fr) 1.4fr minmax(90px, auto) }
+.hbars a { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }

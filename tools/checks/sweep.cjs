@@ -80,7 +80,7 @@ async function check(p, label) {
     // 3b. the mixed fleet: humanoids and mobile robots beside the arms, in every command centre section
     errs.length = 0;
     await p.goto(BASE + 'app/?demo=mixed#/overview'); await p.waitForSelector('.kpis', { timeout: 30000 }); await check(p, `${tag} mixed overview`); n++;
-    for (const [h, sel] of [['fleet', '#fleetRows tr'], ['fleet/H-014', '.batline'], ['fleet/AMR-008', '.batline'], ['tasks', '#taskList table'], ['production', '.target'], ['maintenance', '.ftable'], ['intelligence', '.qchips'], ['analytics', '.heatmap'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, 'mixed ' + h);
+    for (const [h, sel] of [['fleet', '#fleetRows tr'], ['fleet/H-014', '.batline'], ['fleet/AMR-008', '.batline'], ['tasks', '#taskList table'], ['production', '#pFin'], ['maintenance', '.ftable'], ['intelligence', '.qchips'], ['analytics', '.heatmap'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, 'mixed ' + h);
     await tab('#/map', '.isomap', 'mixed map');
     await tab('#/intelligence', '.qchips', 'mixed intelligence, asking');
     await p.click('[data-q="output"]'); await p.waitForSelector('#ans:not([hidden])'); await check(p, `${tag} mixed answer`); n++;

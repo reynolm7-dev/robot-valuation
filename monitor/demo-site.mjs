@@ -8,6 +8,7 @@
 //   Cell 3 (UR5e, deburr and pack): repeated protective stops with an elbow current jump; slow hours make more rejects.
 import { findings, fromWire, mergeSummaries } from './rules.mjs';
 import { MIXED_FLEET, MIXED_AREAS, fleetHours } from './fleet.mjs';
+import { demoJobs } from './schedule.mjs';
 
 const HOUR = 3600, DAY = 86400, WEEK = 7 * DAY;
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; }; }
@@ -199,7 +200,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
   const csv = rows => rows.map(r => r.map(v => /[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v).join(',')).join('\n') + '\n';
   const fleet = F.fleet ? { robots: F.fleet, ...fleetHours(F.fleet, { start, end, at }) } : null;
   return {
-    name: F.name, factory: factory in FACTORIES ? factory : 'shop', settings: F.settings, hours, events, machines, fleet,
+    name: F.name, factory: factory in FACTORIES ? factory : 'shop', settings: { ...F.settings, jobs: demoJobs(end, { perDay: 3600 / ROBOTS.at(-1).cycle * 16 * 0.85 }) }, hours, events, machines, fleet,
     partsCsv: csv([['part_id', 'cell', 'start', 'end'], ...parts]), qualityCsv: csv([['part_id', 'result', 'reason'], ...quality]), fixes,
     repairs: F.repairs ? Object.fromEntries(Object.entries(F.repairs).map(([k, list]) => [k, list.map(({ daysIn, ...x }) => ({ date: new Date((start + daysIn * DAY) * 1000).toISOString().slice(0, 10), ...x }))]))
       : { '20235300102': [{ date: new Date((start + 9 * DAY) * 1000).toISOString().slice(0, 10), what: 'Annual service: brakes tested, firmware updated to 5.15', by: 'Integrator' }] },
