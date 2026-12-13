@@ -213,7 +213,7 @@ function bindProdChart(D) {
 // ---- Overview ------------------------------------------------------------------------------------------------------
 // A compact snapshot in four parts: numbers for the present, a chart for change, the fleet's status for who is doing
 // what, and a priority list for what needs someone. Every part opens the page behind it.
-const ovView = { all: false };
+const ovView = { all: false, issues: false };
 function overviewPage() {
   const { state } = H;
   if (!state.robots.length && !state.data.fleet) return H.home();
@@ -255,24 +255,34 @@ function overviewPage() {
   const table = `<div class="tablewrap"><table class="ftable ctable"><thead><tr><th>Robot</th><th>Status</th><th>Task</th></tr></thead><tbody>${shown.map(r => `<tr><td><a href="${r.href}" class="rowlink">${kindIcon(r.kind)}<b>${esc(r.name)}</b></a></td><td>${statusTag(r.status || 'Offline')}<span class="ctask small muted">${esc(ctask(r))}</span></td><td class="muted">${esc(ctask(r))}</td></tr>`).join('')}</tbody></table></div>
 ${list.length > N ? `<p class="small cardfoot"><button type="button" class="linkbtn" id="ovMore">${ovView.all ? 'Show fewer' : `Show all ${list.length}`}</button></p>` : ''}`;
   const kindsLine = sum.kinds.map(k => `<a href="#/fleet?kind=${k.kind}">${num(k.n)} ${esc(k.n === 1 ? (k.kind === 'machine' ? 'machine' : KINDS[k.kind].toLowerCase()) : k.label.toLowerCase())}</a>`).join(', ');
-  // 4. Alerts and suggestions
+  // 4. Priority issues: robot alerts, orders that would finish late and lines under target, in one list, most
+  // urgent first. Each links to the record behind it.
   const PRI = { act: 'Act now', watch: 'Watch' };
-  const alertsHtml = sum.alerts.length ? `<ul class="plist">${sum.alerts.slice(0, 6).map(a => `<li class="${a.level}"><a href="${a.row.href}"><span class="ptag2 ${a.level}">${H.mark(a.level)}${PRI[a.level]}</span><span class="pbody"><b>${esc(a.check)}: ${esc(a.row.name)}</b><span class="small muted">${esc(a.detail || '')}</span></span><span class="pwhen small muted">${a.row.seen ? esc(tm(a.row.seen)) : ''}</span></a></li>`).join('')}</ul>${sum.alerts.length > 6 ? `<p class="small muted cardfoot">${sum.alerts.length - 6} more on <a href="#/maintenance">Maintenance</a>.</p>` : ''}`
-    : '<p class="result">Nothing needs doing. Every robot is at its normal.</p>';
+  const dShort = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: state.site.timezone, weekday: 'short', day: 'numeric', month: 'short' });
+  const issues = sum.alerts.map(a => ({ level: a.level, href: a.row.href, title: `${a.check}: ${a.row.name}`, detail: a.detail || '', when: a.row.seen ? tm(a.row.seen) : '', src: 'Robot' }));
+  const { S: plan } = orderPlan(end, lineRate(end).rate, state.site);
+  for (const r of plan.rows.filter(r => r.late)) issues.push({ level: r.due - end < 7 * DAY ? 'act' : 'watch', href: '#/production', title: `Order late: ${r.name}`,
+    detail: r.end ? `Finishes ${dShort(r.end)} on this plan, due ${dShort(r.due)}: ${r.lateH < 24 ? `${Math.round(r.lateH)} h` : `${(r.lateH / 24).toFixed(1)} days`} late.` : `Does not fit the next three weeks of shifts, due ${dShort(r.due)}.`, when: '', src: 'Order' });
+  for (const L of lines.filter(L => L.share != null && L.share < 0.95)) issues.push({ level: L.share < 0.85 ? 'act' : 'watch', href: '#/production', title: `Under target: ${L.id}`, detail: `${num(L.done)} of ${num(L.target)} units in 7 days, ${pc(L.share)} of target.`, when: '', src: 'Line' });
+  issues.sort((x, y) => (x.level === 'act' ? 0 : 1) - (y.level === 'act' ? 0 : 1));
+  const nAct = issues.filter(i => i.level === 'act').length, IN = ovView.issues ? issues.length : 7;
+  const alertsHtml = issues.length ? `<p class="small muted">${nAct ? `<span class="stat act">${sigIcon('act')}${nAct} to act on now</span>` : ''} ${issues.length - nAct ? `<span class="stat watch">${sigIcon('watch')}${issues.length - nAct} to watch</span>` : ''}</p><ul class="plist">${issues.slice(0, IN).map(i => `<li class="${i.level}"><a href="${i.href}"><span class="ptag2 ${i.level}">${H.mark(i.level)}${PRI[i.level]}</span><span class="pbody"><b>${esc(i.title)}</b><span class="small muted">${esc(i.detail)}</span></span><span class="pwhen small muted">${esc(i.when || i.src)}</span></a></li>`).join('')}</ul>${issues.length > 7 ? `<p class="small cardfoot"><button type="button" class="linkbtn" id="ovIssues">${ovView.issues ? 'Show fewer' : `Show all ${issues.length}`}</button></p>` : ''}`
+    : '<p class="result">Nothing needs doing. Every robot is at its normal, every line is at target and every order finishes on time.</p>';
   const sugg = ins.length ? `<ul class="plist">${ins.slice(0, 3).map(i => `<li class="insight"><a href="${i.href || '#/intelligence'}"><span class="ptag2 insight">${{ priority: 'Priority', maintenance: 'Upkeep', opportunity: 'Opportunity' }[i.kind]}</span><span class="pbody"><b>${esc(i.title)}</b><span class="small">${esc(i.detail)}</span><span class="small iact">${esc(i.action)}</span></span></a></li>`).join('')}</ul>` : '<p class="small muted">Nothing stands out this week.</p>';
   H.page(`${H.pageHead({ title: 'Overview', sub: `${esc(state.data.name || 'Your site')}, the last 7 days to ${esc(H.when(end * 1000))}.` })}
 ${simNote(all)}
 <section aria-label="Key metrics"><div class="kpis metrics">${metrics}</div>${more}</section>
 <div class="cards c75 top">
-<div><h2><a href="#/production">Production</a></h2>${prodChart(D)}${bars}<p class="small muted cardfoot">${prodFoot}</p></div>
+<div class="issues"><h2>Priority issues</h2>${alertsHtml}</div>
 <div><h2><a href="#/fleet">Fleet status</a></h2>${seg}${table}<p class="small muted cardfoot">${kindsLine}. Select a robot for its record.</p></div>
 </div>
-<div class="cards c2 top">
-<div><h2><a href="#/maintenance">Alerts</a></h2>${alertsHtml}</div>
+<div class="cards c75 top">
+<div><h2><a href="#/production">Production against target</a></h2>${prodChart(D)}${bars}<p class="small muted cardfoot">${prodFoot}</p></div>
 <div><h2><a href="#/intelligence">What to do next</a></h2>${sugg}<p class="cardfoot"><a class="btn secondary" href="#/intelligence">Ask a question</a></p></div>
 </div>`, 'overview', 'wide');
   bindProdChart(D);
   const mb = document.getElementById('ovMore'); if (mb) mb.onclick = () => { ovView.all = !ovView.all; overviewPage(); };
+  const ib = document.getElementById('ovIssues'); if (ib) ib.onclick = () => { ovView.issues = !ovView.issues; overviewPage(); };
 }
 
 // ---- Fleet ---------------------------------------------------------------------------------------------------------
@@ -483,6 +493,21 @@ ${all.fleet ? `<div class="cards c1"><div><h2>By robot</h2><div class="tablewrap
 }
 
 // ---- Production ----------------------------------------------------------------------------------------------------
+// An order's due date in seconds, from its progress or the date typed on Jobs; none when it has no date.
+const dueOf = j => { const v = j.p.due ?? (j.job.due ? Date.parse(`${j.job.due}T23:59:59Z`) / 1000 : null); return Number.isFinite(v) ? v : null; };
+// The open orders laid over the planned hours at the line rate: shared by Production and the Overview, so both say
+// the same orders are late.
+function orderPlan(end, rate, cfg) {
+  const jobs = H.jobRows(), open = jobs.filter(j => j.p.status !== 'done' && j.p.status !== 'bad');
+  const S = schedule(open.map(j => ({ id: j.job.id, name: j.job.name, left: Math.max(0, (j.p.qty || 0) - (j.p.made || 0)), due: dueOf(j), started: j.p.made > 0 })), { now: end, rate, cfg });
+  return { jobs, open, S };
+}
+// Finished parts per planned hour at the last robot on the line, the last 7 days.
+function lineRate(end) {
+  const { state } = H, out = state.robots.at(-1); if (!out) return { out: null, x: null, rate: null };
+  const x = tally([out], { from: end - 7 * DAY, to: end, cfg: state.site, partsPerCycle: state.site.partsPerCycle || 1 });
+  return { out, x, rate: x?.plannedHours ? x.parts / x.plannedHours : null };
+}
 function productionPage() {
   const all = allRows(), cost = costsOf(all.rows), ctx = ctxOf(all, cost), arms = all.rows.filter(r => r.kind === 'arm');
   const { state } = H, cfg = state.site, ppc = cfg.partsPerCycle || 1, end = H.dataEnd() || fleetEnd(all.fleet), from = end - 7 * DAY;
@@ -492,10 +517,7 @@ function productionPage() {
   const x = out ? tally([out], { from, to: end, cfg, partsPerCycle: ppc }) : null, x0 = out ? tally([out], { from: from - 7 * DAY, to: from, cfg, partsPerCycle: ppc }) : null;
   const rate = x?.plannedHours ? x.parts / x.plannedHours : null;
   const cycles = arms.reduce((n, r) => n + (r.done || 0), 0), tasks = all.rows.filter(r => r.kind !== 'arm').reduce((n, r) => n + (r.done || 0), 0);
-  const jobs = H.jobRows(), open = jobs.filter(j => j.p.status !== 'done' && j.p.status !== 'bad');
-  // An order's due date in seconds, from its progress or the date typed on Jobs; none when it has no date.
-  const dueOf = j => { const v = j.p.due ?? (j.job.due ? Date.parse(`${j.job.due}T23:59:59Z`) / 1000 : null); return Number.isFinite(v) ? v : null; };
-  const S = schedule(open.map(j => ({ id: j.job.id, name: j.job.name, left: Math.max(0, (j.p.qty || 0) - (j.p.made || 0)), due: dueOf(j), started: j.p.made > 0 })), { now: end, rate, cfg });
+  const { jobs, open, S } = orderPlan(end, rate, cfg);
   const late = S.rows.filter(r => r.late), byId = Object.fromEntries(S.rows.map(r => [r.id, r]));
   const day = t => t == null ? 'n/a' : new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: cfg.timezone, weekday: 'short', day: 'numeric', month: 'short' });
   const dayT = t => t == null ? 'n/a' : new Date(t * 1000).toLocaleString('en-IE', { timeZone: cfg.timezone, weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
