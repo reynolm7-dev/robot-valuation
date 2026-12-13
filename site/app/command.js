@@ -712,8 +712,16 @@ function analyticsCmd() {
   const L = [...lost.values()].sort((a, b) => b.min - a.min), max = Math.max(1, ...L.map(x => x.min)), tot = L.reduce((n, x) => n + x.min, 0);
   const u = utilByDay(all), tz = H.state.site.timezone;
   const cell = v => v == null ? '<td class="hm none">off</td>' : `<td class="hm" style="--v:${v.toFixed(3)}"><span>${Math.round(v * 100)}</span></td>`;
-  H.page(`${H.anNav('analytics')}${H.pageHead({ title: 'Analytics', sub: 'OEE part by part, where the time went, and each robot day by day, over the last 7 days. Green is good, amber fair, red low; the figure is always beside the colour.' })}
+  const end = H.dataEnd() || fleetEnd(all.fleet), G = groupScore(end - 7 * DAY, end) || {}, G0 = groupScore(end - 14 * DAY, end - 7 * DAY) || {};
+  const ranked = rows.filter(r => r.oee != null).sort((a, b) => b.oee - a.oee);
+  const rbars = ranked.length ? `<ul class="pareto2 hbars">${ranked.map(r => { const sg = sigOf(r.oee, 0.6, 0.45); return `<li><a href="${r.href}" title="${esc(r.name)}">${kindIcon(r.kind)}${esc(r.name)}</a><span class="pbar"><i class="t-neutral" style="width:${Math.min(100, r.oee * 100).toFixed(1)}%"></i></span><b><span class="stat ${sg}">${sigIcon(sg)}${pc(r.oee)}</span></b></li>`; }).join('')}</ul>` : '<p class="small muted">No robots with enough data yet.</p>';
+  H.page(`${H.anNav('analytics')}${H.pageHead({ title: 'Analytics', sub: 'Trends, comparisons and records for uptime, utilisation and OEE. The same arithmetic as the scorecard and the Overview.' })}
 ${simNote(all)}
+<div class="kpis">${kpi({ word: false, id: 'aOee', k: `OEE${G.oeeWithQuality ? '' : ' before quality'}, 7 days`, v: pc(G.oee), sub: delta(G.oee, G0.oee, { pts: true }), sig: 'none', how: 'Availability times performance times quality. The full definition is under the trend, with OEE selected.' })}
+${kpi({ word: false, id: 'aUp', k: 'Uptime, 7 days', v: pc(G.uptime), sub: delta(G.uptime, G0.uptime, { pts: true }), sig: 'none', how: 'Running hours over planned hours: the availability part of OEE. The full definition is under the trend.' })}
+${kpi({ word: false, id: 'aUtil', k: 'Utilisation, 7 days', v: pc(G.utilisation), sub: delta(G.utilisation, G0.utilisation, { pts: true }), sig: 'none', how: 'Running hours over every hour, day and night. The full definition is under the trend.' })}</div>
+<div class="cards c75 top"><div><h2>Trend</h2><div class="listbar"><div class="viewtabs" role="group" aria-label="Measure">${[['uptime', 'Uptime'], ['utilisation', 'Utilisation'], ['oee', 'OEE']].map(([k, w]) => `<button type="button" class="vtab" data-am="${k}" aria-pressed="${k === anView.m}">${w}</button>`).join('')}</div><div class="viewtabs" role="group" aria-label="Period">${[7, 14, 28].map(n => `<button type="button" class="vtab" data-ap="${n}" aria-pressed="${n === anView.n}">${n} days</button>`).join('')}</div></div><div id="anTrend"></div></div>
+<div><h2>OEE by robot, ranked</h2>${rbars}<p class="small muted cardfoot">Highest first, last 7 days. Select a robot for its record.</p></div></div>
 <div class="cards c1"><div><h2>OEE by robot</h2><div class="tablewrap"><table class="ftable otable"><thead><tr><th>Robot</th><th class="n">Availability</th><th class="n">Performance</th><th class="n">Quality</th><th class="n">OEE</th></tr></thead><tbody>${rows.map(r => { const [a, p, q] = parts(r);
     return `<tr><td><a href="${r.href}">${kindIcon(r.kind)}${esc(r.name)}</a>${simTag(r)}</td>${bar(a, 0.9, 0.8)}${bar(p, 0.85, 0.7)}${bar(q, 0.97, 0.9)}<td class="n"><span class="stat ${sigOf(r.oee, 0.6, 0.45)}">${sigIcon(sigOf(r.oee, 0.6, 0.45))}${pc(r.oee)}</span></td></tr>`; }).join('')}</tbody></table></div>
 <p class="small muted cardfoot">Last 7 days, the same arithmetic as the scorecard for every kind of robot. ${esc(HEADLINE.oee.how)}</p></div></div>
@@ -721,7 +729,24 @@ ${simNote(all)}
 <div class="cards c1"><div><h2>Downtime by cause</h2>${L.length ? `<ul class="pareto2">${L.map(x => `<li><span>${esc(x.label)}</span><span class="pbar"><i class="${x.cls}" style="width:${(x.min / max * 100).toFixed(1)}%"></i></span><b>${hrs(x.min)}<span class="small muted"> ${pc(x.min / tot)}</span></b></li>`).join('')}</ul>` : '<p class="small muted">No time lost.</p>'}<p class="small muted cardfoot">All robots together. Arm causes come from the stops Halberd recorded and the reasons given at the cell. <a href="#/why">Why the program stopped</a></p></div></div>
 <div class="cards c1"><div><h2>Uptime by day</h2><div class="tablewrap"><table class="ftable heatmap"><thead><tr><th>Robot</th>${u.days.map(([a]) => `<th class="n">${esc(new Date(a * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric' }))}</th>`).join('')}</tr></thead><tbody>${u.rows.map(({ r, v }) => `<tr><td><a href="${r.href}">${esc(r.name)}</a></td>${v.map(cell).join('')}</tr>`).join('')}</tbody></table></div>
 <p class="small muted cardfoot">Running hours as a share of each day's planned hours (your shifts in Settings), in percent, the same uptime as the scorecard. Darker green is busier; off is a day with no shift planned.</p></div></div>`, 'analytics', 'wide');
+  // The trend: one value a day for the chosen measure and period, with the level counted as good drawn in.
+  const GOOD = { uptime: 0.9, utilisation: null, oee: 0.6 };
+  const trend = () => { const n = anView.n, m = anView.m, pts = [];
+    for (let k = n - 1; k >= 0; k--) { const b = end - k * DAY, g = groupScore(b - DAY, b); pts.push({ t: b - DAY, v: g?.[m] ?? null }); }
+    const W = 720, Hh = 240, L = 44, R = 28, T = 14, B = 28, vs = pts.map(p => p.v).filter(v => v != null), hi = Math.min(1, Math.max(GOOD[m] ?? 0, ...vs) + 0.08), lo = Math.max(0, Math.min(GOOD[m] ?? 1, ...vs) - 0.08);
+    const x = k => L + k / Math.max(1, n - 1) * (W - L - R), y = v => T + (hi - v) / (hi - lo || 1) * (Hh - T - B);
+    const grid = [lo, (lo + hi) / 2, hi].map(v => `<line class="g" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="ax" x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${Math.round(v * 100)}%</text>`).join('');
+    const segs = []; let cur = []; pts.forEach((p, k) => { if (p.v == null) { if (cur.length) segs.push(cur); cur = []; } else cur.push(`${x(k).toFixed(1)},${y(p.v).toFixed(1)}`); }); if (cur.length) segs.push(cur);
+    const step = Math.ceil(n / 7), lab = pts.map((p, k) => k % step && k !== n - 1 ? '' : `<text class="ax" x="${x(k).toFixed(1)}" y="${Hh - 8}" text-anchor="middle">${esc(new Date(p.t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric' }))}</text>`).join('');
+    const dots = pts.map((p, k) => p.v == null ? '' : `<a href="#/explore"><circle class="tdot" cx="${x(k).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4"><title>${esc(new Date(p.t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'short' }))}: ${pc(p.v)}</title></circle></a>`).join('');
+    const good = GOOD[m] != null ? `<line class="tgood" x1="${L}" x2="${W - R}" y1="${y(GOOD[m]).toFixed(1)}" y2="${y(GOOD[m]).toFixed(1)}"/><text class="tgoodt" x="${W - R}" y="${(y(GOOD[m]) - 5).toFixed(1)}" text-anchor="end">Good from ${pc(GOOD[m])}</text>` : '';
+    document.getElementById('anTrend').innerHTML = `<div class="tline"><svg class="trend" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc({ uptime: 'Uptime', utilisation: 'Utilisation', oee: 'OEE' }[m])} each day, last ${n} days">${grid}${good}${segs.map(sg => `<polyline points="${sg.join(' ')}"/>`).join('')}${dots}${lab}</svg></div>
+<p class="small muted cardfoot">Every robot, each day; a gap is a day with no planned hours. ${esc(HEADLINE[m].how)} Select a day to explore it.</p>`; };
+  trend();
+  document.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { anView.m = b.dataset.am; document.querySelectorAll('[data-am]').forEach(x => x.setAttribute('aria-pressed', x === b)); trend(); });
+  document.querySelectorAll('[data-ap]').forEach(b => b.onclick = () => { anView.n = +b.dataset.ap; document.querySelectorAll('[data-ap]').forEach(x => x.setAttribute('aria-pressed', x === b)); trend(); });
 }
+const anView = { m: 'uptime', n: 14 };
 
 // ---- Map -----------------------------------------------------------------------------------------------------------
 // The floor in blue isometric: each area a raised plate, each robot and machine a block where it is now, the mobile

@@ -29,6 +29,6 @@ Ground rules that hold for every step:
 7. [x] Maintenance: timeline, health ranking, sensor trends and a work-order table.
 8. [x] Financials: actual spend, estimated savings and projected payback kept apart, with a waterfall.
 9. [x] Intelligence: insight cards with finding, evidence, impact and next step.
-10. [ ] Analytics: ranked horizontal bars and trend lines with a period selector and target line.
+10. [x] Analytics: ranked horizontal bars and trend lines with a period selector and target line.
 11. [ ] Safety: incident list and timeline, trend, and a compliance checklist.
 12. [ ] Docs, brain note, Linear; deploy and check live after each step.
