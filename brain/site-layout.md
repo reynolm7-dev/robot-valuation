@@ -18,3 +18,17 @@
 - The humanoid and AMR drawings come from `tools/make-fleet-art.mjs` (Anatomy kit); screenshots for the landing page
   from `tools/make-screens.cjs` (serve `dist/` on 8765 first).
 - `npm run check:site` takes several minutes: run it in the background and don't rebuild `dist/` while it runs.
+
+## Page patterns in the command centre (since 13 Dec 2026)
+
+- Every page runs Summary (KPI cards), then Analysis (the main chart), then Records (the table behind it). Plan and
+  checklist: `docs/operating-platform-plan.md`.
+- An `h2` inside a page's markup becomes a card around what follows it. For a label inside a card, use
+  `<p class="fsec">`, not a heading.
+- Don't add a `top` class to a card row: `.top` is the site header's class.
+- Charts are inline SVG inside `<div class="tline">`. Draw them in a viewBox about 1000 wide so the text keeps its size
+  once it is scaled to the card. Every mark is a link (`<a>` with a `<title>`) to the record behind it.
+- Status is always `sigIcon` with a word (`stat` or `ptag2`). Figures say whether they are measured, calculated,
+  estimated or projected with `basis(k)` (Financials, Intelligence). On Safety, colour is kept for emergency stops.
+- The Safety page's checks only cover what Halberd can see in its own data and settings. Don't add any check it
+  can't verify, such as risk assessments or training.
