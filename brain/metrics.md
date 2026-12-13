@@ -11,6 +11,6 @@ Uptime, utilisation and OEE come only from `monitor/scorecard.mjs`. Do not work 
 - The definition text is `HEADLINE[k].how`. Show that text; don't write your own.
 - Pages that use this:
   - app.js: `robotOee` (robot pages, insightsOf) and `scoreSpan` (scorecard and Home, which include the fleet).
-  - command.js: `canonFleet`, `groupScore` (Overview), Analytics and its Uptime by day.
+  - command.js: `canonFleet`, `groupScore` (Overview), `robotScore` and `utilByDay` (the analysis half of Intelligence, which took over Analytics on 13 Dec 2026).
 - The test "the demo factory: the group number is the robots added up" in monitor/scorecard.test.mjs guards this.
 - Before 13 Dec 2026 the Overview divided by switched-on time and showed about 91%, while the Scorecard showed about 50%. That mismatch is why this rule exists.

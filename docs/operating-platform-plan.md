@@ -32,3 +32,16 @@ Ground rules that hold for every step:
 10. [x] Analytics: ranked horizontal bars and trend lines with a period selector and target line.
 11. [x] Safety: incident list and timeline, trend, and a compliance checklist.
 12. [x] Docs, brain note, Linear; deploy and check live after each step.
+
+## Follow-up: Analytics merged into Intelligence (13 December 2026)
+
+Analytics repeated the Overview's figures and had tabs that were already rail sections, while Intelligence answered
+the same question ("why?") on a page of its own. They are now one section: Intelligence.
+
+13. [x] Intelligence shows findings, predictions and the question box first, then "The numbers behind it": one filter
+    row (kind of robot, 7, 14 or 28 days) for the trend, OEE ranked by robot, its parts and uptime by day. Where the
+    time went and downtime by cause stay on the last 7 days and say so.
+14. [x] `#/analytics` redirects to `#/intelligence`. The tabs are Insights, Scorecard, Periods, Explore, Reports and
+    Live view; Fleet and Money left, since the rail has them.
+15. [x] The rail is grouped: Monitor (Overview, Map, Fleet, Safety), Manage (Tasks, Production, Maintenance),
+    Understand (Intelligence), Money (Financials), then Settings.

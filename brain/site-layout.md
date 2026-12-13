@@ -32,3 +32,5 @@
   estimated or projected with `basis(k)` (Financials, Intelligence). On Safety, colour is kept for emergency stops.
 - The Safety page's checks only cover what Halberd can see in its own data and settings. Don't add any check it
   can't verify, such as risk assessments or training.
+- Analytics was merged into Intelligence on 13 Dec 2026: `#/analytics` redirects, and the analysis half is
+  `analysisHtml`/`analysisInit` in `command.js`, filtered by `anView` (`k` kind, `n` days, `m` measure).
