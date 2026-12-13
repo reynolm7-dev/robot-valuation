@@ -147,7 +147,8 @@ code, .code { font-family: var(--font-mono); font-size: 14px }
 .listbar .filter { flex: 0 1 200px }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 0; margin-bottom: 8px }
 .chip { min-height: 32px; padding: 0 10px; font: 500 13px/1 var(--font-mono); background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong); text-transform: none; letter-spacing: 0 }
-.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+table.vh { display: block }
 .listframe { background: var(--surface); border: 1px solid var(--hairline) }
 .listframe table { margin: 0; border: 0 }
 .listframe th, .listframe td { border-left: 0; border-right: 0 }
@@ -1128,7 +1129,7 @@ table.mini { font-size: 14px } table.mini .n { text-align: right; font-variant-n
 .answer { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--rule-strong); border-left: 3px solid var(--brass); background: var(--ground) }
 .answer h3 { margin: 0 0 8px } .answer p { margin: 0 0 8px; max-width: 75ch }
 .listbar .srch { flex: 1 1 260px; max-width: 420px } .listbar .srch input { width: 100% }
-.cards.top { align-items: start } .cards.top > div > .win { flex: none }
+
 .nowc { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px }
 .nowc li { gap: 8px; font-size: 15px } .nowc b { font: 700 22px/1 "Grenze", Georgia, serif; color: var(--ink) } .nowc span { color: var(--ink-muted); font-weight: 500 }
 .kpis + .cards .minih, .win .minih { margin-top: 14px }
@@ -1380,7 +1381,7 @@ svg.stl a:hover > *, svg.stl a:focus > * { stroke: var(--brass); stroke-width: 2
 svg.strend .sbar { fill: var(--ink-muted); opacity: .75 } svg.strend .sbar.hot { fill: var(--sig-act); opacity: 1 }
 svg.strend a:hover .sbar { fill: var(--brass); opacity: 1 }
 a.sname { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap }
-.cards.astart { align-items: start }
+
 
 /* Rail groups: Monitor, Manage, Understand, Money, Settings. */
 .railsep { display: block; width: 28px; height: 1px; margin: 6px auto; background: var(--hairline) }

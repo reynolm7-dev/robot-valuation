@@ -34,3 +34,5 @@
   can't verify, such as risk assessments or training.
 - Analytics was merged into Intelligence on 13 Dec 2026: `#/analytics` redirects, and the analysis half is
   `analysisHtml`/`analysisInit` in `command.js`, filtered by `anView` (`k` kind, `n` days, `m` measure).
+- Card rows stretch so the cards in a row end level. Never put `top` on a `.cards` row: it picks up the header's
+  border and stops the stretch. A hidden data table (`table.vh`) needs `display: block`, or the page grows to fit it.
