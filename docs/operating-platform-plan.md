@@ -27,7 +27,7 @@ Ground rules that hold for every step:
 5. [x] Fleet: robots, production machines and other equipment told apart; searchable table with utilisation bars.
 6. [x] Map: interactive floor map with live status, routes, zones, and an info panel on selection.
 7. [x] Maintenance: timeline, health ranking, sensor trends and a work-order table.
-8. [ ] Financials: actual spend, estimated savings and projected payback kept apart, with a waterfall.
+8. [x] Financials: actual spend, estimated savings and projected payback kept apart, with a waterfall.
 9. [ ] Intelligence: insight cards with finding, evidence, impact and next step.
 10. [ ] Analytics: ranked horizontal bars and trend lines with a period selector and target line.
 11. [ ] Safety: incident list and timeline, trend, and a compliance checklist.

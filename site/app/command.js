@@ -616,14 +616,57 @@ ${recs.map(({ d, g }) => { const sh = d.target ? d.out / d.target : null, sg = s
 }
 
 // ---- Financials ----------------------------------------------------------------------------------------------------
+// What kind of figure a number is: measured by the robot, calculated from measured figures, estimated from typical
+// prices, or projected forward. Always a word, never colour alone.
+const BASIS = { measured: 'Measured', calculated: 'Calculated', estimated: 'Estimated', projected: 'Projected' };
+const basis = k => `<span class="basis b-${k}">${BASIS[k]}</span>`;
 function financialsPage() {
-  const all = allRows(), c = costsOf(all.rows), T = c.table;
-  H.page(`${H.pageHead({ title: 'Financials', sub: 'What the robots cost to own and run, what they save, and when they pay for themselves. Estimates from typical prices until you add your own.', actions: '<a class="btn secondary" href="#/money">Labour saved and parts value</a>' })}
+  const all = allRows(), c = costsOf(all.rows), T = c.table, hpy = 80 * 50;
+  // Cost of the last 7 days split by where it goes, from the same typical prices the costs use.
+  const parts = { own: 0, upkeep: 0, software: 0, power: c.energy };
+  for (const x of c.per) { const t = T[x.row.kind], h = (x.row.sched || 0) / 60; parts.own += t.price / t.lifeYears / hpy * h; parts.upkeep += t.upkeepPerYear / hpy * h; parts.software += t.softwarePerYear / hpy * h; }
+  const kwh = all.rows.reduce((n, r) => n + (r.wh || 0), 0) / 1000, runH = all.rows.reduce((n, r) => n + (r.work || 0), 0) / 60;
+  const net = c.labourEur - c.cost;
+  const breakdown = [['Owning: price over its life', parts.own, 'estimated'], ['Upkeep', parts.upkeep, 'estimated'], ['Software', parts.software, 'estimated'], ['Power', parts.power, 'calculated']].sort((p, q) => q[1] - p[1]);
+  const bMax = Math.max(1, ...breakdown.map(x => x[1]));
+  const brk = `<ul class="pareto2 hbars fbars">${breakdown.map(([w, v, k]) => `<li><span>${esc(w)} ${basis(k)}</span><span class="pbar"><i class="t-neutral" style="width:${(v / bMax * 100).toFixed(1)}%"></i></span><b>${H.eur(v)}</b></li>`).join('')}</ul>`;
+  // Savings: the labour the robots did against what they cost, by kind, sorted.
+  const byKind = Object.values(c.per.reduce((m, x) => { const k = x.row.kind, o = (m[k] ||= { k, cost: 0, saved: 0 }); o.cost += x.cost; o.saved += x.labourEur; return m; }, {})).sort((p, q) => q.saved - p.saved);
+  const sMax = Math.max(1, ...byKind.flatMap(o => [o.cost, o.saved]));
+  const sav = `<div class="cmpbars">${byKind.map(o => `<div class="cmprow"><p><b>${esc(KIND_PLURAL[o.k] || o.k)}</b></p><p class="cmpl"><span>Labour it did</span><span class="pbar"><i class="t-ok" style="width:${(o.saved / sMax * 100).toFixed(1)}%"></i></span><b>${H.eur(o.saved)}</b></p><p class="cmpl"><span>What it cost</span><span class="pbar"><i class="t-neutral" style="width:${(o.cost / sMax * 100).toFixed(1)}%"></i></span><b>${H.eur(o.cost)}</b></p></div>`).join('')}</div>`;
+  // Waterfall: labour saved, less each cost, to the net saving for the week.
+  const wf = (() => { const steps = [['Labour saved', c.labourEur, 'up'], ['Owning', -parts.own, 'down'], ['Upkeep', -parts.upkeep, 'down'], ['Software', -parts.software, 'down'], ['Power', -parts.power, 'down']];
+    const W = 640, Hh = 240, L = 56, B = 30, T = 16, top = Math.max(c.labourEur, 1), lo = Math.min(0, net), y = v => T + (top - v) / (top - lo) * (Hh - T - B), bw = (W - L - 44) / (steps.length + 1) * 0.62, gap = (W - L - 44) / (steps.length + 1);
+    let run = 0; const bars = steps.map(([w, v, d], k) => { const a = run, b2 = run + v; run = b2; const x = L + k * gap + (gap - bw) / 2;
+      return `<g><rect class="wf-${d}" x="${x.toFixed(1)}" y="${y(Math.max(a, b2)).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y(a) - y(b2))).toFixed(1)}"><title>${esc(w)}: ${v >= 0 ? '' : '−'}${esc(H.eur(Math.abs(v)))}</title></rect><text class="wfv" x="${(x + bw / 2).toFixed(1)}" y="${(y(Math.max(a, b2)) - 4).toFixed(1)}" text-anchor="middle">${v >= 0 ? '' : '−'}${esc(H.eur(Math.abs(v)))}</text><text class="ax" x="${(x + bw / 2).toFixed(1)}" y="${Hh - 10}" text-anchor="middle">${esc(w)}</text>${k < steps.length ? `<line class="wfc" x1="${(x + bw).toFixed(1)}" x2="${(x + gap).toFixed(1)}" y1="${y(b2).toFixed(1)}" y2="${y(b2).toFixed(1)}"/>` : ''}</g>`; }).join('');
+    const xn = L + steps.length * gap + (gap - bw) / 2;
+    return `<svg class="wfall" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Labour saved ${esc(H.eur(c.labourEur))}, less owning, upkeep, software and power, leaves ${esc(H.eur(net))} for the week"><line class="g" x1="${L}" x2="${W - 10}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/><text class="ax" x="${L - 6}" y="${(y(0) + 4).toFixed(1)}" text-anchor="end">€0</text>${bars}<rect class="${net >= 0 ? 'wf-net' : 'wf-down'}" x="${xn.toFixed(1)}" y="${y(Math.max(0, net)).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y(0) - y(net))).toFixed(1)}"/><text class="wfv b" x="${(xn + bw / 2).toFixed(1)}" y="${(y(Math.max(0, net)) - 4).toFixed(1)}" text-anchor="middle">${esc(H.eur(net))}</text><text class="ax" x="${(xn + bw / 2).toFixed(1)}" y="${Hh - 10}" text-anchor="middle">Net saving</text></svg>`; })();
+  // Payback: what has been invested against the cash saved each year at this week's rate, projected forward.
+  const pay = (() => { const yr = c.yearlyCashSaving, inv = c.invested; if (!(yr > 0) || !inv) return '<p class="small muted">No payback at this rate: the robots cost more to run than the labour they do.</p>';
+    const years = Math.min(10, Math.max(3, Math.ceil((c.paybackYears || 3) * 1.6))), W = 640, Hh = 220, L = 70, B = 28, T = 14, hi = Math.max(yr * years - inv, inv * 0.2), lo = -Math.max(inv, hi * 0.25);
+    const x = t => L + t / years * (W - L - 16), y = v => T + (hi - v) / (hi - lo) * (Hh - T - B);
+    const pts = Array.from({ length: years * 4 + 1 }, (_, k) => k / 4).map(t => `${x(t).toFixed(1)},${y(-inv + yr * t).toFixed(1)}`).join(' ');
+    const ticks = Array.from({ length: years + 1 }, (_, t) => `<text class="ax" x="${x(t).toFixed(1)}" y="${Hh - 8}" text-anchor="middle">${t ? `Year ${t}` : 'Now'}</text>`).join('');
+    const pb = c.paybackYears;
+    return `<svg class="wfall" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Projected: ${esc(H.eur(inv))} invested is paid back in about ${pb.toFixed(1)} years at ${esc(H.eur(yr))} a year"><line class="g" x1="${L}" x2="${W - 16}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/><text class="ax" x="${L - 6}" y="${(y(0) + 4).toFixed(1)}" text-anchor="end">€0</text><text class="ax" x="${L - 6}" y="${(y(-inv) + 4).toFixed(1)}" text-anchor="end">−${esc(H.eur(inv))}</text>${ticks}<polyline class="payl" points="${pts}"/>${pb <= years ? `<line class="payx" x1="${x(pb).toFixed(1)}" x2="${x(pb).toFixed(1)}" y1="${T}" y2="${(Hh - B).toFixed(1)}"/><text class="wfv b" x="${(x(pb) + 6).toFixed(1)}" y="${T + 12}">Paid back, year ${pb.toFixed(1)}</text>` : ''}</svg>`; })();
+  H.page(`${H.pageHead({ title: 'Financials', sub: 'What the robots cost to own and run, what they save, and when they pay for themselves. Each figure says whether it is measured, calculated, estimated or projected.', actions: '<a class="btn secondary" href="#/money">Labour saved and parts value</a>' })}
 ${simNote(all)}
-<div class="kpis">${kpi({ word: false, id: 'fCost', k: 'Cost, 7 days', v: H.eur(c.cost), sig: 'ok', sub: 'estimate', how: 'Owning, upkeep, software and power.' })}
-${kpi({ word: false, id: 'fTask', k: 'Cost per task', v: eur2(c.perTask), sig: c.perTask == null ? 'none' : 'ok', how: 'Cost over tasks and cycles done.' })}
-${kpi({ word: false, id: 'fSave', k: 'Labour saved, 7 days', v: H.eur(c.labourEur), sig: 'ok', sub: `${num(c.labourH)} h`, how: `At €${LABOUR_EUR_PER_HOUR} an hour.` })}
-${kpi({ id: 'fPay', k: 'Payback', v: c.paybackYears != null ? `${c.paybackYears.toFixed(1)} years` : 'n/a', sig: sigOf(c.paybackYears != null ? 3 - c.paybackYears : null, 1, 0), how: `${H.eur(c.invested)} invested, paid back by labour saved less running costs.` })}</div>
+<p class="fsec">Measured, last 7 days</p>
+<div class="kpis">${kpi({ word: false, id: 'fRun', k: 'Running hours', v: `${num(runH)} h`, sub: basis('measured'), sig: 'none', how: 'Hours the robots were working, from their own data.' })}
+${kpi({ word: false, id: 'fKwh', k: 'Power used', v: `${num(kwh)} kWh`, sub: basis('measured'), sig: 'none', how: 'Energy the robots drew.' })}
+${kpi({ word: false, id: 'fDone', k: 'Tasks and cycles', v: num(c.done), sub: basis('measured'), sig: 'none', how: 'Work completed, counted by the robots.' })}</div>
+<p class="fsec">Estimated, last 7 days</p>
+<div class="kpis">${kpi({ word: false, id: 'fCost', k: 'Cost, 7 days', v: H.eur(c.cost), sub: basis('estimated'), sig: 'none', how: 'Owning, upkeep and software from typical prices, and power at your tariff.' })}
+${kpi({ word: false, id: 'fTask', k: 'Cost per task', v: eur2(c.perTask), sub: basis('estimated'), sig: 'none', how: 'Cost over tasks and cycles done.' })}
+${kpi({ word: false, id: 'fSave', k: 'Labour saved, 7 days', v: H.eur(c.labourEur), sub: `${basis('estimated')} ${num(c.labourH)} h`, sig: 'none', how: `Running hours times the people each kind does the work of, at €${LABOUR_EUR_PER_HOUR} an hour.` })}
+${kpi({ word: false, id: 'fNet', k: 'Net saving, 7 days', v: H.eur(net), sub: basis('estimated'), sig: 'none', how: 'Labour saved less the cost.' })}</div>
+<p class="fsec">Projected</p>
+<div class="kpis">${kpi({ word: false, id: 'fYear', k: 'Cash saved a year', v: c.yearlyCashSaving != null ? H.eur(c.yearlyCashSaving) : 'n/a', sub: basis('projected'), sig: 'none', how: 'This week\'s labour saved less running costs, for a year, if the robots keep running as they did.' })}
+${kpi({ word: false, id: 'fPay', k: 'Payback', v: c.paybackYears != null ? `${c.paybackYears.toFixed(1)} years` : 'n/a', sub: basis('projected'), sig: 'none', how: `${H.eur(c.invested)} invested, paid back by the cash saved a year.` })}</div>
+<div class="cards c2 top"><div><h2>Where the cost goes, 7 days</h2>${brk}<p class="small muted cardfoot">Largest first. Owning, upkeep and software from the typical prices below until you add your own; power from measured energy at your tariff.</p></div>
+<div><h2>Labour saved against cost, 7 days</h2>${sav}<p class="small muted cardfoot">${basis('estimated')} By kind of robot, largest saving first.</p></div></div>
+<div class="cards c2 top"><div><h2>From labour saved to net saving, 7 days</h2><div class="tline">${wf}</div><p class="small muted cardfoot">${basis('estimated')} Labour saved, less each cost, leaves the net saving.</p></div>
+<div><h2>Payback</h2><div class="tline">${pay}</div><p class="small muted cardfoot">${basis('projected')} What was invested, paid back by the cash saved each year at this week's rate. It moves as the robots run more or less.</p></div></div>
 <div class="cards c1"><div><h2>By robot</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th class="n">Cost, 7 days</th><th class="n">Power</th><th class="n">Per hour</th><th class="n">Per task</th><th class="n">Saved</th></tr></thead><tbody>${c.per.map(x => `<tr><td><a href="${x.row.href}">${kindIcon(x.row.kind)}${esc(x.row.name)}</a>${simTag(x.row)}</td><td class="n">${H.eur(x.cost)}</td><td class="n">${H.eur(x.energy)}</td><td class="n">${eur2(x.perHour)}</td><td class="n">${eur2(x.perTask)}</td><td class="n">${H.eur(x.saving)}</td></tr>`).join('')}</tbody></table></div></div></div>
 <div class="cards c1"><div><h2>Typical costs used</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Kind</th><th class="n">Price</th><th class="n">Life</th><th class="n">Upkeep a year</th><th class="n">Software a year</th><th class="n">People it does the work of</th></tr></thead><tbody>${Object.entries(T).map(([k, v]) => `<tr><td>${esc(KINDS[k])}</td><td class="n">${H.eur(v.price)}</td><td class="n">${v.lifeYears} years</td><td class="n">${H.eur(v.upkeepPerYear)}</td><td class="n">${H.eur(v.softwarePerYear)}</td><td class="n">${v.people}</td></tr>`).join('')}</tbody></table></div><p class="small muted cardfoot">Typical figures for a new robot bought outright, not quotes. ${Object.keys(ownCosts()).length ? 'Your own figures replace them where given.' : '<a href="#/settings">Add your own</a> to replace them.'}</p></div></div>
 <div class="cards c1">${planned('Robot marketplace', 'Compare robots for a task, with real running costs from sites like yours. It is not built yet.')}</div>`, 'financials', 'wide');

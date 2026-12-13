@@ -1338,3 +1338,17 @@ table.ftable.ctable td .ctask { display: none }
 .pkey i.k-sv { width: 9px; height: 9px; transform: rotate(45deg); display: inline-block } .pkey i.sv-over { background: var(--sig-act) } .pkey i.sv-soon { background: var(--sig-watch) } .pkey i.sv-ok { background: var(--sig-ok) }
 .ftable td.nw { white-space: nowrap }
 .ftable a.rowlink { display: inline-flex; align-items: center; gap: 6px }
+/* Financials: the kind of each figure, cost breakdown, savings comparison, waterfall and payback */
+.basis { display: inline-block; font: 600 11px var(--font-sans); padding: 1px 6px; border: 1px solid var(--rule-strong); color: var(--ink-muted); vertical-align: middle; white-space: nowrap }
+.basis.b-measured { border-style: solid; color: var(--ink) } .basis.b-calculated { border-style: dotted } .basis.b-estimated { border-style: dashed } .basis.b-projected { border-style: dashed; border-color: var(--brass); color: var(--brass) }
+p.fsec { font: 600 18px var(--font-display); margin: 20px 0 8px; color: var(--ink) }
+.fbars li span:first-child { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.cmprow { margin-bottom: 12px } .cmprow p { margin: 0 0 4px }
+.cmpl { display: grid; grid-template-columns: 120px 1fr minmax(80px, auto); gap: 10px; align-items: center; font-size: 14px }
+.cmpl b { text-align: right; font-variant-numeric: tabular-nums }
+.wfall { width: 100%; height: auto; display: block }
+.wfall .wf-up, .wfall .wf-net { fill: var(--sig-ok) } .wfall .wf-down { fill: var(--ink-muted) }
+.wfall .wfc { stroke: var(--rule-strong); stroke-dasharray: 2 2 }
+.wfall .wfv { font: 500 11px var(--font-sans); fill: var(--ink) } .wfall .wfv.b { font-weight: 700 }
+.wfall .payl { fill: none; stroke: var(--brass); stroke-width: 2; stroke-dasharray: 6 4 }
+.wfall .payx { stroke: var(--ink-muted); stroke-dasharray: 3 3 }
