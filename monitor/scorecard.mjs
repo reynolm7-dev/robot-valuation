@@ -4,7 +4,7 @@
 //
 // Planned time is the hours inside the site's shifts (Settings); with no shifts set, every hour is planned.
 // Every number comes from what the robots recorded and what the site entered. Nothing is estimated from outside.
-import { shiftAt } from './shifts.mjs';
+import { plannedAt } from './shifts.mjs';
 import { stopStory } from './stops.mjs';
 
 const HOUR = 3600;
@@ -14,17 +14,17 @@ const quantile = (a, q) => { if (!a.length) return null; const s = [...a].sort((
 // The definitions, as shown beside each number. Keep the wording in step with the arithmetic below.
 export const HEADLINE = {
   output: { label: 'Output', unit: 'parts', how: 'Cycles the robots completed, times parts a cycle (Settings). For the factory, counted at the last robot on the line, so a part is not counted twice.' },
-  uptime: { label: 'Uptime', unit: '%', how: 'Hours the program was running, as a share of planned hours. Planned hours are the hours inside your shifts (Settings); with no shifts set, every hour counts.' },
-  oee: { label: 'OEE', unit: '%', how: 'Availability times performance times quality. Availability is uptime. Performance is cycles made times the ideal cycle time, over the hours running: the ideal is your target cycle (Settings), or else the quickest quarter of the robot\'s own cycles in the period. Quality is good parts over all parts from shift sign-offs; without sign-offs, OEE is shown without quality and says so.' },
+  uptime: { label: 'Uptime', unit: '%', how: 'Hours running, as a share of planned hours. Running is the program running for an arm, and working on a task for a mobile robot or humanoid. Planned hours are the hours inside your shifts, on their working days (Settings); with no shifts set, every hour counts. This is the availability part of OEE.' },
+  oee: { label: 'OEE', unit: '%', how: 'Availability times performance times quality. Availability is uptime. Performance is the work done at the ideal pace over the hours running: for an arm, cycles times the ideal cycle (your target cycle in Settings, or else the quickest quarter of its own cycles in the period); for a mobile robot or humanoid, tasks against the quickest quarter of its own hourly pace. Quality is good parts over all parts from shift sign-offs or linked inspection results, and tasks done first time for a mobile robot or humanoid; without either, OEE is shown without quality and says so.' },
   downtimeCost: { label: 'Downtime cost', unit: '€', how: 'Planned hours the program was not running, times the parts an hour the robot makes while running, times the value of a part (Settings). For the factory it is counted at the last robot on the line, like output, since one stopped robot stops the parts that leave the line. It is output not made, not a bill: it leaves out labour and repair costs.' },
-  utilisation: { label: 'Utilisation', unit: '%', how: 'Hours the program was running, as a share of every hour in the period, day and night. Room left on the clock, against uptime, which is measured against your shifts.' },
+  utilisation: { label: 'Utilisation', unit: '%', how: 'Hours running, as a share of every hour in the period, day and night, weekdays and weekends. The room left on the clock, where uptime is measured against your shifts.' },
 };
 
 // One robot (or several, added together) over [from, to). cfg from siteSettings(); signoffs from Settings.
 // Returns the parts the five numbers are made of, then the numbers.
 export function tally(robots, { from, to, cfg, partsPerCycle = 1 }) {
   const planned = new Set();
-  for (let h0 = Math.floor(from / HOUR) * HOUR; h0 < to; h0 += HOUR) if (!cfg || !cfg.raw?.shifts?.length || shiftAt(h0, cfg)) planned.add(h0);
+  for (let h0 = Math.floor(from / HOUR) * HOUR; h0 < to; h0 += HOUR) if (plannedAt(h0, cfg)) planned.add(h0);
   const clockHours = Math.max(0, Math.ceil((to - Math.floor(from / HOUR) * HOUR) / HOUR));
   let cycles = 0, running = 0, runningPlanned = 0, idealS = 0, robotsWithData = 0, safetyStops = 0, wh = 0, whKnown = false;
   const restarts = [];
@@ -46,8 +46,45 @@ export function tally(robots, { from, to, cfg, partsPerCycle = 1 }) {
     cycles, parts: cycles * (partsPerCycle || 1), idealSeconds: idealS };
 }
 
+// The same tally for mobile robots and humanoids, from their hourly records ({ from, work, done, failed, estop, wh },
+// minutes and counts; see fleet.mjs). robots: [{ hours }], one entry a robot. Running is the minutes spent working on
+// a task; output is tasks done; quality comes from tasks done first time.
+export function fleetTally(robots, { from, to, cfg }) {
+  const planned = new Set();
+  for (let h0 = Math.floor(from / HOUR) * HOUR; h0 < to; h0 += HOUR) if (plannedAt(h0, cfg)) planned.add(h0);
+  const clockHours = Math.max(0, Math.ceil((to - Math.floor(from / HOUR) * HOUR) / HOUR));
+  let running = 0, runningPlanned = 0, cycles = 0, good = 0, scrap = 0, idealS = 0, robotsWithData = 0, safetyStops = 0, wh = 0, whKnown = false;
+  for (const r of robots) {
+    const hs = (r.hours || []).filter(h => h.from >= from && h.from < to);
+    if (hs.length) robotsWithData++;
+    const pace = hs.filter(h => h.work > 0 && h.done + h.failed > 0).map(h => h.work * 60 / (h.done + h.failed));
+    const ideal = quantile(pace, 0.25);
+    for (const h of hs) {
+      const run = (h.work || 0) / 60, n = (h.done || 0) + (h.failed || 0);
+      running += run; cycles += h.done || 0; good += h.done || 0; scrap += h.failed || 0; idealS += ideal ? n * ideal : 0; safetyStops += h.estop || 0;
+      if (h.wh != null) { wh += h.wh; whKnown = true; }
+      if (planned.has(Math.floor(h.from / HOUR) * HOUR)) runningPlanned += run;
+    }
+  }
+  const n = robots.length;
+  return { safetyStops, restarts: [], energyKwh: whKnown ? wh / 1000 : null, robots: n, robotsWithData, plannedHours: planned.size * n, clockHours: clockHours * n,
+    runningHours: running, runningPlannedHours: runningPlanned, cycles, parts: cycles, idealSeconds: idealS, good, scrap };
+}
+
+// Several tallies added together, so a group of robots of any kind gets its numbers from the same arithmetic.
+export function addTallies(list) {
+  const out = { safetyStops: 0, restarts: [], energyKwh: null, robots: 0, robotsWithData: 0, plannedHours: 0, clockHours: 0, runningHours: 0, runningPlannedHours: 0, cycles: 0, parts: 0, idealSeconds: 0 };
+  for (const x of list) {
+    for (const k of ['safetyStops', 'robots', 'robotsWithData', 'plannedHours', 'clockHours', 'runningHours', 'runningPlannedHours', 'cycles', 'parts', 'idealSeconds']) out[k] += x[k] || 0;
+    out.restarts.push(...(x.restarts || []));
+    if (x.energyKwh != null) out.energyKwh = (out.energyKwh || 0) + x.energyKwh;
+  }
+  return out;
+}
+
 // The five numbers from a tally. quality: { good, scrap } from sign-offs in the period, or null.
 export function headline(x, { eurPerPart = null, quality = null, outputParts = null, eurPerKwh = null } = {}) {
+  if (!quality && x.good != null && x.good + x.scrap > 0) quality = { good: x.good, scrap: x.scrap };
   const uptime = x.plannedHours ? Math.min(1, x.runningPlannedHours / x.plannedHours) : null;
   const performance = x.runningHours > 0 && x.idealSeconds > 0 ? Math.min(1, x.idealSeconds / (x.runningHours * 3600)) : null;
   const total = quality ? (+quality.good || 0) + (+quality.scrap || 0) : 0;

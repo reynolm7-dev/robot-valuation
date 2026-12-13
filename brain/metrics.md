@@ -1,0 +1,16 @@
+# Metrics: one calculation everywhere
+
+Uptime, utilisation and OEE come only from `monitor/scorecard.mjs`. Do not work them out anywhere else.
+
+- `tally(robots, { from, to, cfg })` covers the arms. `fleetTally` covers mobile robots and humanoids and returns the same shape. `addTallies` sums tallies for a group, and `headline(x)` turns a tally into the numbers.
+- Planned hours are the shifts in Settings, on their working days (`days` on a shift; `plannedAt` in shifts.mjs). With no shifts set, every hour counts.
+- Uptime = running / planned. It is the A in OEE.
+- Utilisation = running / every clock hour.
+- OEE = uptime × performance × quality.
+- A group's number comes from the summed tally. It is never an average of the robots' shares.
+- The definition text is `HEADLINE[k].how`. Show that text; don't write your own.
+- Pages that use this:
+  - app.js: `robotOee` (robot pages, insightsOf) and `scoreSpan` (scorecard and Home, which include the fleet).
+  - command.js: `canonFleet`, `groupScore` (Overview), Analytics and its Uptime by day.
+- The test "the demo factory: the group number is the robots added up" in monitor/scorecard.test.mjs guards this.
+- Before 13 Dec 2026 the Overview divided by switched-on time and showed about 91%, while the Scorecard showed about 50%. That mismatch is why this rule exists.

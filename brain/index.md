@@ -25,4 +25,5 @@
 ## Notes
 - [[monitor-ursim]]
 - [[site-layout]]
+- [[metrics]]
 - [[supabase-outbound-requests]]

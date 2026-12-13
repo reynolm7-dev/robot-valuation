@@ -8,6 +8,7 @@ import { fromWire } from './rules.mjs';
 
 const HOUR = 3600;
 export const ALL_DAY = [{ name: 'All day', from: '00:00', to: '24:00' }];
+export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 
 const toHour = (hhmm, name) => {
@@ -20,7 +21,13 @@ const toHour = (hhmm, name) => {
 export function siteSettings(raw = {}) {
   const timezone = raw.timezone || 'Europe/Dublin';
   new Intl.DateTimeFormat('en-GB', { timeZone: timezone });   // throws on an unknown time zone
-  const shifts = (raw.shifts?.length ? raw.shifts : ALL_DAY).map(s => ({ name: String(s.name), from: toHour(s.from, s.name), to: toHour(s.to, s.name) }));
+  // days (optional): the weekdays a shift is worked, by the day it starts on, like ["Mon", "Tue", "Wed", "Thu", "Fri"].
+  // Without it the shift is worked every day.
+  const shifts = (raw.shifts?.length ? raw.shifts : ALL_DAY).map(s => {
+    const days = s.days?.length ? s.days.map(String) : null;
+    for (const d of days || []) if (!WEEKDAYS.includes(d)) throw new Error(`shift "${s.name}": days must be like "Mon" or "Tue" (got "${d}")`);
+    return { name: String(s.name), from: toHour(s.from, s.name), to: toHour(s.to, s.name), ...(days ? { days } : {}) };
+  });
   const byHour = Array(24).fill(null);
   for (const [k, s] of shifts.entries()) {
     const len = ((s.to - s.from) + 24) % 24 || 24;
@@ -52,7 +59,17 @@ export function shiftAt(t, cfg) {
   const s = cfg.shifts[k];
   // Hours after midnight in a shift that started the evening before belong to that evening's day.
   const day = s.to <= s.from && s.to !== 24 && hour < s.to ? localHour(t - (hour + 1) * HOUR, cfg.timezone).date : date;
-  return { shift: k, day };
+  if (!s.days) return { shift: k, day };
+  // A shift with working days: still named on other days (an hour run then counts towards it), but not planned.
+  return { shift: k, day, worked: s.days.includes(WEEKDAYS[(new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7]) };
+}
+
+// Whether the hour starting at t is planned production time: inside a shift, on one of its working days.
+// With no shifts in Settings every hour is planned.
+export function plannedAt(t, cfg) {
+  if (!cfg || !cfg.raw?.shifts?.length) return true;
+  const at = shiftAt(t, cfg);
+  return !!at && at.worked !== false;
 }
 
 const empty = () => ({ hours: 0, monitoredMinutes: 0, producingHours: 0, cycleSeconds: [], safetyStops: 0, programStops: 0 });

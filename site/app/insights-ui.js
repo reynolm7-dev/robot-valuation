@@ -1,6 +1,7 @@
 // HTML for the analysis in engine/insights.js: downtime by cause, OEE, week on week, and the journal of goals.
 // Plain functions of their data; app.js works the data out and places the HTML.
 import { esc } from './api.js';
+import { HEADLINE } from './engine/scorecard.js';
 
 const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
 const mins = s => s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
@@ -36,13 +37,13 @@ The rest is time the program wasn't running ${reasonS ? 'with no reason given ye
 export function oeeHtml(list, { partsLink = '#/parts' } = {}) {
   const rows = list.filter(x => x.o);
   if (!rows.length) return '<p class="muted">No week of data yet.</p>';
-  return `<div class="tablewrap"><table class="oee stack-sm"><tr><th>Robot</th><th>Availability</th><th>Speed</th><th>Quality</th><th>OEE</th></tr>
+  return `<div class="tablewrap"><table class="oee stack-sm"><tr><th>Robot</th><th>Availability (uptime)</th><th>Performance</th><th>Quality</th><th>OEE</th></tr>
 ${rows.map(({ name, o }) => `<tr><td data-label="Robot">${esc(name)}</td>
-<td class="num" data-label="Availability">${pc(o.availability)}</td>
-<td class="num" data-label="Speed">${pc(o.speed)}${o.faster ? ' <span class="small muted">faster than ideal</span>' : ''}</td>
+<td class="num" data-label="Availability (uptime)">${pc(o.availability)}</td>
+<td class="num" data-label="Performance">${pc(o.speed)}</td>
 <td class="num" data-label="Quality">${o.quality == null ? '<span class="muted small">Not linked</span>' : `${(o.quality * 100).toFixed(1)}% <span class="small muted">of ${o.inspected.toLocaleString('en-IE')}</span>`}</td>
 <td class="num" data-label="OEE">${o.oee != null ? `<b>${pc(o.oee)}</b>` : `<span class="muted">${pc(o.withoutQuality)} before quality</span>`}</td></tr>`).join('')}</table></div>
-<p class="muted small">Availability: share of switched-on time the program ran. Speed: cycles made against the time they'd take at the ideal cycle, which is ${rows.some(x => x.o.idealFrom === 'target') ? 'the target cycle in Settings' : 'each robot\'s own normal from its first days (set a target cycle in Settings to use that instead)'}. Quality: good parts over parts inspected this week${rows.some(x => x.o.quality == null) ? `. <a href="${partsLink}">Link inspection results on the Parts page</a> to add it` : ', from the inspection results linked on the Parts page'}. OEE multiplies the three; without quality it isn't a full OEE.</p>`;
+<p class="muted small">Last 7 days, the same figures as the scorecard. ${esc(HEADLINE.oee.how)} ${esc(HEADLINE.uptime.how)}${rows.some(x => x.o.quality == null) ? ` <a href="${partsLink}">Link inspection results on the Parts page</a> to add quality.` : ''}</p>`;
 }
 
 // This week against last week and the weeks before. w: weekOnWeek(). Arrows say better or worse, not up or down.

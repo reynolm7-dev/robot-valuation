@@ -1245,3 +1245,9 @@ table.ftable.ctable td .ctask { display: none }
   .pgrid text, .pxl text { font-size: 18px }
   .metric { padding: 12px 12px 10px } .metric .mv { font-size: 30px }
 }
+
+/* Working days for a shift in Settings: seven small ticks in a row. */
+#settingsForm .wdays{display:grid;grid-template-columns:repeat(7,26px);gap:4px 4px;justify-content:start;width:max-content}
+#settingsForm .wdays label{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.8rem;margin:0;padding:0;width:26px;min-width:0;max-width:26px;white-space:nowrap}
+#settingsForm .wdays input{margin:0;width:18px;height:18px;flex:none}
+@media (max-width:600px){#settingsForm .wdays{grid-template-columns:repeat(4,26px)}}

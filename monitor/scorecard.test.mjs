@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tally, headline, change, signedOff, HEADLINE } from './scorecard.mjs';
-import { siteSettings } from './shifts.mjs';
+import { tally, fleetTally, addTallies, headline, change, signedOff, HEADLINE } from './scorecard.mjs';
+import { siteSettings, plannedAt } from './shifts.mjs';
+import { demoSite } from './demo-site.mjs';
 
 const T0 = Date.parse('2026-12-07T00:00:00Z') / 1000, H = 3600;
 // A robot that runs 45 of 60 minutes each hour from 06:00 to 14:00 UTC, 30 cycles of 60 s an hour (some slower).
@@ -63,4 +64,40 @@ test('reliability, energy and status', async () => {
   assert.equal(robotState({ hours: [] }, end).state, 'nodata');
   assert.equal(new Set(METRICS.map(m => m.id)).size, METRICS.length);
   for (const m of METRICS) assert.ok(['Measured', 'Worked out', 'Estimate', 'Entered'].includes(m.kind), m.id);
+});
+
+test('shifts with working days: weekends are not planned', () => {
+  const cfg = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Day', from: '06:00', to: '14:00', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] }] });
+  assert.equal(plannedAt(T0 + 7 * H, cfg), true);                  // Monday 07:00
+  assert.equal(plannedAt(T0 + 5 * 86400 + 7 * H, cfg), false);     // Saturday 07:00
+  assert.equal(plannedAt(T0 + 15 * H, cfg), false);                 // outside the shift
+  assert.equal(tally([robot('a')], { from: T0, to: T0 + 7 * 86400, cfg }).plannedHours, 40);
+  assert.throws(() => siteSettings({ shifts: [{ name: 'Day', from: '06:00', to: '14:00', days: ['Monday'] }] }), /days must be like/);
+});
+
+test('mobile robots and humanoids get the same numbers from the same arithmetic', () => {
+  const cfg = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Day', from: '06:00', to: '14:00' }] });
+  // 8 hours on shift, 45 minutes working each, 30 tasks an hour of which one failed; the quickest pace is 90 s a task.
+  const hours = Array.from({ length: 8 }, (_, i) => ({ id: 'H-1', from: T0 + (6 + i) * H, sched: 60, work: 45, done: 29, failed: 1, estop: 0, wh: 300 }));
+  const x = fleetTally([{ hours }], { from: T0, to: T0 + 86400, cfg }), h = headline(x);
+  assert.equal(x.plannedHours, 8); assert.equal(x.runningHours, 6);
+  assert.equal(h.uptime, 0.75); assert.equal(h.utilisation, 0.25);
+  assert.equal(h.performance, 1); assert.equal(h.quality, 29 / 30);
+  assert.equal(h.oee, 0.75 * 29 / 30);
+  // Added to an arm, the group's uptime is the planned-hour total, not an average of shares.
+  const both = headline(addTallies([x, tally([robot('a', 4)], { from: T0, to: T0 + 86400, cfg })]));
+  assert.equal(both.uptime, (6 + 3) / 16);
+});
+
+test('the demo factory: the group number is the robots added up, whichever way it is cut', () => {
+  const site = demoSite({ now: Date.parse('2026-12-11T22:00:00Z') / 1000 }), cfg = siteSettings(site.settings);
+  const robots = Object.entries(site.hours.reduce((m, h) => ((m[h.robot.serial] ||= []).push(h), m), {})).map(([serial, hours]) => ({ serial, hours }));
+  const end = Math.max(...site.hours.map(h => Date.parse(h.periodFrom) / 1000)) + H, from = end - 7 * 86400;
+  const group = headline(tally(robots, { from, to: end, cfg }));
+  const each = headline(addTallies(robots.map(r => tally([r], { from, to: end, cfg }))));
+  for (const k of ['uptime', 'utilisation', 'oee']) assert.ok(Math.abs(group[k] - each[k]) < 1e-9, k);
+  // Planned hours are the shifts on their working days: under a 24-hour week, over the 80 hours of the day shifts.
+  const x = tally(robots, { from, to: end, cfg });
+  assert.ok(x.plannedHours / robots.length > 80 && x.plannedHours / robots.length < 168);
+  assert.ok(group.utilisation < group.uptime);
 });

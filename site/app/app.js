@@ -4,7 +4,7 @@
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
-import { siteSettings, shiftAt, localHour } from './engine/shifts.js';
+import { siteSettings, shiftAt, localHour, WEEKDAYS } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
 import { renderHandover } from './handover.js';
 import { renderMonthly } from './monthly.js';
@@ -23,14 +23,14 @@ import { lineFigure } from './line-figure.js';
 import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy, UR_MODELS } from './engine/line.js';
 import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
 import { floorSvg, weekTimeline, machineOf } from './floor.js';
-import { downtime, oee, weekStats, weekOnWeek, goals, lostHours, REASONS, programLog, serviceDue, serviceIcs } from './engine/insights.js';
+import { downtime, weekStats, weekOnWeek, goals, lostHours, REASONS, programLog, serviceDue, serviceIcs } from './engine/insights.js';
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
 import { byMachine, analyseMachine, machinePeriod } from './engine/machines.js';
 import { todayOutput, wins, jobProgress, partsBetween, cycleStarts, signoffCheck, trialScore, explore, MEASURES, jobsFromCsv } from './engine/business.js';
 import { eventLog, timelineFor, dayKey } from './engine/timeline.js';
 import { timelineHtml } from './timeline-ui.js';
 import { robotMoney, siteMoney } from './engine/money.js';
-import { HEADLINE, METRICS, STATES, tally, headline, change, signedOff, robotState } from './engine/scorecard.js';
+import { HEADLINE, METRICS, STATES, tally, fleetTally, addTallies, headline, change, signedOff, robotState } from './engine/scorecard.js';
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
 import { commandPages } from './command.js';
@@ -131,7 +131,7 @@ function demoReasonsFor(robots, site) {
 }
 const nameOf = r => state.data.settings.robots?.[r.serial]?.name || [r.robot?.model, r.serial].filter(Boolean).join(' ');
 function analysis(r) {
-  if (!state.analyses.has(r.serial)) state.analyses.set(r.serial, analyseRobot({ hours: r.hours, events: r.events, site: state.site }));
+  if (!state.analyses.has(r.serial)) { const a = analyseRobot({ hours: r.hours, events: r.events, site: state.site }); if (a) Object.defineProperty(a, 'robot', { value: r }); state.analyses.set(r.serial, a); }
   return state.analyses.get(r.serial);
 }
 // The machines beside the robots, each worked out once.
@@ -143,11 +143,22 @@ function insightsOf(r) {
   if (!a.insights) {
     const causes = state.data.settings.causes || {};
     a.insights = { down: downtime({ hours: r.hours, events: r.events, start: a.start, end: a.end, causes, reasons: state.data.settings.reasons?.[r.serial] }),
-      oee: oee({ now: a.now, base: a.base, target: state.site.target, quality: qualityFor(r, a) }),
+      oee: robotOee(r, a),
       wow: weekOnWeek(weekStats(r.hours, { end: a.end, partsPerCycle: state.site.partsPerCycle })),
       goals: goals(a, { hours: r.hours, events: r.events, causes }) };
   }
   return a.insights;
+}
+// OEE for one robot over the scorecard's last 7 days, from the scorecard's own arithmetic (engine/scorecard.js), so
+// the robot page, the command centre and the scorecard show the same number. Quality from linked inspection results.
+function robotOee(r, a) {
+  const end = dataEnd(), from = end - 7 * 86400, q = qualityFor(r, a);
+  const x = tally([r], { from, to: end, cfg: state.site, partsPerCycle: ppc() });
+  if (!x.robotsWithData) return null;
+  const h = headline(x, { quality: q?.parts ? { good: q.parts - q.fails, scrap: q.fails } : null });
+  return { availability: h.uptime, uptime: h.uptime, utilisation: h.utilisation, speed: h.performance, faster: false, quality: h.quality, inspected: q?.parts ?? 0,
+    idealFrom: state.site.target ? 'target' : 'normal', cycles: x.cycles, plannedHours: x.plannedHours, runningHours: x.runningHours,
+    oee: h.quality != null ? h.oee : null, withoutQuality: h.uptime != null && h.performance != null ? h.uptime * h.performance : null, tally: x };
 }
 // Inspection results for this robot's week: from the Parts page once traced, and in the demo from its own files.
 function qualityFor(r, a) {
@@ -187,7 +198,7 @@ const mark = l => `<svg class="mark ${l}" viewBox="0 0 20 20" aria-hidden="true"
 const lvlOf = a => a?.now ? worst(a.findings) : 'learning';
 const LEVEL_OF = { ...LEVEL, learning: 'Learning' };
 const noteOf = a => { if (!a?.now) return 'Learning its normal'; const f = a.findings.filter(x => x.level !== 'ok');
-  return f.length ? f.map(x => x.check.toLowerCase()).slice(0, 2).join(', ') : `${pc(a.production.total.producingShare)} of shift hours producing`; };
+  return f.length ? f.map(x => x.check.toLowerCase()).slice(0, 2).join(', ') : `${pc(insightsOf(a.robot)?.oee?.uptime)} uptime, 7 days`; };
 // What each finding is measured against, for the "Why Halberd says so" box.
 const whyOf = f => f.check === 'Safety stops'
   ? 'Stops this week against this robot\'s own normal. The same sign before each stop, like a current jump on one joint, raises it to Act now: it points to one cause that keeps happening.'
@@ -311,7 +322,7 @@ function panelHtml(r, a) {
   const report = state.data.reports.find(x => x.soFar && x.serial === r.serial) || state.data.reports.filter(x => reportRobot(x) === r.serial).sort((x, y) => (x.week_ending < y.week_ending ? 1 : -1))[0];
   return `${head}<div class="vpbody">
 <p class="vpstatus lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}${flags.length ? `: ${esc(flags.map(f => f.check.toLowerCase()).join(', '))}` : ''}</p>
-<p class="ccbig"><b>${pc(a.production.total.producingShare)}</b> of shift hours producing this week</p>
+<p class="ccbig" title="${esc(HEADLINE.uptime.how)}"><b>${pc(insightsOf(r)?.oee?.uptime)}</b> uptime: running in planned hours, last 7 days</p>
 <dl class="ccstats"><div><dt>Cycles</dt><dd>${a.now.cycles.length.toLocaleString('en-IE')}</dd></div><div><dt>Stops</dt><dd>${a.stops.length}</dd></div>
 <div><dt>Wear</dt><dd>${!a.trend.ready ? 'Learning' : w ? `${esc(w.name)}, ${weeks(w.weeksLeft)}` : 'Steady'}</dd></div></dl>
 ${stopsSpark(a)}
@@ -1242,10 +1253,10 @@ function settingsPage(to) {
 <div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/settings" data-to="setActivity">Activity</a><a href="#/connect">Connect a robot</a></nav>
 <div class="setmain"><form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>
-<p class="muted">Times on the hour, in the factory's time. A shift can run past midnight. Leave a row's name empty to drop it.</p>
-<div class="tablewrap"><table><tr><th>Name</th><th>From</th><th>To</th><th>No one on the floor</th></tr>
+<p class="muted">Times on the hour, in the factory's time. A shift can run past midnight. Leave a row's name empty to drop it. The hours in your shifts, on their working days, are the planned hours that uptime and OEE are measured against; with no shifts, every hour counts.</p>
+<div class="tablewrap"><table><tr><th>Name</th><th>From</th><th>To</th><th>Working days</th><th>No one on the floor</th></tr>
 ${shifts.map((x, k) => `<tr><td><input name="sname${k}" value="${esc(x.name || '')}" aria-label="Shift ${k + 1} name"></td><td><select name="sfrom${k}" aria-label="Shift ${k + 1} from">${hourOpts(x.from)}</select></td>
-<td><select name="sto${k}" aria-label="Shift ${k + 1} to">${hourOpts(x.to)}</select></td><td><input type="checkbox" name="sun${k}"${(s.unattended || []).includes(x.name) ? ' checked' : ''} aria-label="Shift ${k + 1} unattended"></td></tr>`).join('')}
+<td><select name="sto${k}" aria-label="Shift ${k + 1} to">${hourOpts(x.to)}</select></td><td><span class="wdays" role="group" aria-label="Shift ${k + 1} working days">${WEEKDAYS.map(d => `<label><input type="checkbox" name="sday${k}" value="${d}"${!x.days?.length || x.days.includes(d) ? ' checked' : ''}>${d.slice(0, 2)}</label>`).join('')}</span></td><td><input type="checkbox" name="sun${k}"${(s.unattended || []).includes(x.name) ? ' checked' : ''} aria-label="Shift ${k + 1} unattended"></td></tr>`).join('')}
 </table></div>
 <label>Time zone <input name="timezone" value="${esc(s.timezone || 'Europe/Dublin')}"></label>
 <h2 id="setOutput">Output and cost</h2>
@@ -1340,7 +1351,8 @@ ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Ca
     const raw = { ...s, timezone: f.get('timezone').trim() || 'Europe/Dublin', shifts: [], unattended: [], robots: { ...(s.robots || {}) }, spares: [] };
     for (let k = 0; k < 4; k++) { const name = f.get(`sname${k}`).trim(); if (!name) continue;
       if (!f.get(`sfrom${k}`) || !f.get(`sto${k}`)) { say(`Choose when ${name} starts and ends, then save again.`, true); return; }
-      raw.shifts.push({ name, from: f.get(`sfrom${k}`), to: f.get(`sto${k}`) }); if (f.get(`sun${k}`)) raw.unattended.push(name); }
+      const days = f.getAll(`sday${k}`); if (!days.length) { say(`Tick at least one working day for ${name}, then save again.`, true); return; }
+      raw.shifts.push({ name, from: f.get(`sfrom${k}`), to: f.get(`sto${k}`), ...(days.length < 7 ? { days } : {}) }); if (f.get(`sun${k}`)) raw.unattended.push(name); }
     for (const key of ['partsPerCycle', 'targetCycleSeconds', 'priceEurPerKwh', 'eurPerPart', 'hoursPerWeek']) { raw[key] = n(key); if (raw[key] === undefined) delete raw[key]; }
     for (const r of state.robots) { const nm = f.get(`rname_${r.serial}`).trim(); raw.robots[r.serial] = nm ? { name: nm } : undefined; if (!nm) delete raw.robots[r.serial]; }
     { const every = n('serviceEvery'); if (every > 0) raw.service = { everyHours: every }; else delete raw.service;
@@ -2125,7 +2137,11 @@ function scoreSpan(robots, from, end, { factory = false, check = false } = {}) {
   if (!factory) return headline(x, { eurPerPart: eurPart(), eurPerKwh: kwh });
   // Data must cover the whole period, or a comparison with it says more than the data does.
   if (check && from < Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity])) - 3600) return null;
-  const out = outputRobot(), h = headline(x, { eurPerKwh: kwh, eurPerPart: eurPart(), quality: signedOff(state.data.settings.signoffs, from, end), outputParts: partsBetween(out.hours, from, end, ppc()) });
+  // Mobile robots and humanoids count towards uptime, utilisation and OEE with the same arithmetic, quality from tasks
+  // done first time; output and downtime cost stay at the last arm on the line.
+  const fleet = state.data.fleet, fx = fleet ? fleetTally(fleet.robots.map(R => ({ hours: fleet.hours.filter(h => h.id === R.id) })), { from, to: end, cfg: state.site }) : null;
+  const so = signedOff(state.data.settings.signoffs, from, end), good = (so?.good || 0) + (fx?.good || 0), scrap = (so?.scrap || 0) + (fx?.scrap || 0);
+  const out = outputRobot(), h = headline(fx ? addTallies([x, fx]) : x, { eurPerKwh: kwh, eurPerPart: eurPart(), quality: good + scrap ? { good, scrap } : null, outputParts: partsBetween(out.hours, from, end, ppc()) });
   // Downtime for the factory is counted where output is: at the last robot on the line.
   const line = headline(tally([out], { from, to: end, cfg: state.site, partsPerCycle: ppc() }), { eurPerPart: eurPart() });
   return { ...h, lostHours: line.lostHours, lostParts: line.lostParts, downtimeCost: line.downtimeCost };
@@ -2170,8 +2186,11 @@ ${scoreTiles(days)}
 <h2 id="sc-robots">Robot by robot</h2>
 <div class="tablewrap"><table class="sctable"><thead><tr><th scope="col">Robot</th><th scope="col">Status</th>${Object.entries(HEADLINE).map(([k, m]) => `<th scope="col"${k === focus ? ' class="focus"' : ''}>${esc(m.label)}</th>`).join('')}<th scope="col">MTBF</th><th scope="col">MTTR</th><th scope="col">Energy a part</th></tr></thead><tbody>
 ${rows.map(({ r, h }) => { const st = robotState(r, nowT); return `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a></th><td><span class="st st-${st.state}">${esc(st.label)}</span>${st.data === 'stale' ? `<br><span class="small muted">at ${esc(when(st.at * 1000))}</span>` : ''}</td>${Object.keys(HEADLINE).map(k => `<td${k === focus ? ' class="focus"' : ''}>${esc(scoreVal(k, h))}</td>`).join('')}<td>${esc(mtbfText(h))}</td><td>${esc(mttrText(h))}</td><td>${esc(h.energyCostPerPart != null ? `€${h.energyCostPerPart.toFixed(3)}` : h.kwhPerPart != null ? `${(h.kwhPerPart * 1000).toFixed(0)} Wh` : 'n/a')}</td></tr>`; }).join('')}
+${(() => { const fl = state.data.fleet; if (!fl) return ''; const end = dataEnd(), from = end - days * 86400;
+  return fl.robots.map(R => { const h = headline(fleetTally([{ hours: fl.hours.filter(x => x.id === R.id) }], { from, to: end, cfg: state.site }));
+    return `<tr><th scope="row"><a href="#/fleet/${encodeURIComponent(R.id)}">${esc(R.id)}</a> <span class="simtag">Simulated</span></th><td><span class="small muted">${esc(R.kind === 'amr' ? 'Mobile robot' : 'Humanoid')}</span></td>${Object.keys(HEADLINE).map(k => `<td${k === focus ? ' class="focus"' : ''}>${k === 'output' ? `${num(h.output)} tasks` : k === 'downtimeCost' ? `${num(Math.round(h.lostHours))} h` : esc(scoreVal(k, h))}</td>`).join('')}<td>${esc(mtbfText(h))}</td><td>n/a</td><td>${h.kwhPerPart != null ? `${(h.kwhPerPart * 1000).toFixed(0)} Wh a task` : 'n/a'}</td></tr>`; }).join(''); })()}
 </tbody></table></div>
-<p class="small muted">Each robot's output is its own cycles. The factory's output above is counted at the last robot on the line, so it is not the sum of the rows.${eurPart() ? '' : ' <a href="#/settings/setOutput">Say what a part is worth</a> to see downtime in euro.'}</p>
+<p class="small muted">Each robot's output is its own cycles${state.data.fleet ? ', and tasks done for a mobile robot or humanoid; uptime, utilisation and OEE count every kind of robot with the same arithmetic' : ''}. The factory's output above is counted at the last robot on the line, so it is not the sum of the rows.${eurPart() ? '' : ' <a href="#/settings/setOutput">Say what a part is worth</a> to see downtime in euro.'}</p>
 <h2 id="sc-rel">Reliability and energy</h2>
 <dl class="hkv screl"><dt>Safety stops</dt><dd>${num(now.safetyStops)}</dd><dt>Time between stops (MTBF)</dt><dd>${esc(mtbfText(now))}</dd><dt>Time to restart (MTTR)</dt><dd>${esc(mttrText(now))}${now.restartsSeen ? ` <span class="small muted">over ${now.restartsSeen} restart${now.restartsSeen === 1 ? '' : 's'} recorded</span>` : ''}</dd>
 <dt>Energy</dt><dd>${now.energyKwh != null ? `${num(Math.round(now.energyKwh))} kWh${now.energyCost != null ? `, ${eur(now.energyCost)}` : ''}` : 'n/a'}</dd><dt>Energy cost a part</dt><dd>${now.energyCostPerPart != null ? `€${now.energyCostPerPart.toFixed(3)}` : '<a href="#/settings/setOutput">Add the price of a kWh</a>'}</dd></dl>

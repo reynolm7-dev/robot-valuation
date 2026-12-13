@@ -12,10 +12,12 @@ import { MIXED_FLEET, MIXED_AREAS, fleetHours } from './fleet.mjs';
 const HOUR = 3600, DAY = 86400, WEEK = 7 * DAY;
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; }; }
 const r3 = v => Math.round(v * 1000) / 1000;
+const WEEK5 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 
 export const DEMO_SETTINGS = {
   timezone: 'Europe/Dublin',
-  shifts: [{ name: 'Early', from: '06:00', to: '14:00' }, { name: 'Late', from: '14:00', to: '22:00' }, { name: 'Night', from: '22:00', to: '06:00' }],
+  shifts: [{ name: 'Early', from: '06:00', to: '14:00', days: WEEK5 }, { name: 'Late', from: '14:00', to: '22:00', days: WEEK5 },
+    { name: 'Night', from: '22:00', to: '06:00', days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'] }],
   unattended: ['Night'], targetCycleSeconds: null, partsPerCycle: 1, priceEurPerKwh: 0.28, eurPerPart: 3.5, hoursPerWeek: 80,
   spares: [{ joint: 'Shoulder', part: 'UR10e size 4 joint (shoulder), exchange unit', leadTimeWeeks: 4, priceEur: 3400 }],
   robots: { '20235300101': { name: 'Cell 1: lathe tending' }, '20235300102': { name: 'Cell 2: mill tending' }, '20225300417': { name: 'Cell 3: deburr and pack' } },
@@ -36,7 +38,7 @@ const SHOP_ROBOTS = [
 //     a demo where everything is flagged teaches nothing.
 //   Welding: cell 2's shielding gas flow is falling (a leak), cell 1's wire feed motor draws more (a worn liner), and
 //     cell 3 keeps stopping on its safeguard with the speed down first (people walking into the cell to load parts).
-const SHIFTS2 = [{ name: 'Early', from: '06:00', to: '14:00' }, { name: 'Late', from: '14:00', to: '22:00' }];
+const SHIFTS2 = [{ name: 'Early', from: '06:00', to: '14:00', days: WEEK5 }, { name: 'Late', from: '14:00', to: '22:00', days: WEEK5 }];
 export const FACTORIES = {
   shop: { name: 'Demo factory (simulated data)', label: 'Machine shop', settings: DEMO_SETTINGS, robots: SHOP_ROBOTS,
     machines: [

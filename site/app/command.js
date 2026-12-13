@@ -5,6 +5,7 @@ import { fleetRows, fleetSummary, lineOutput, taskLog, KINDS, KIND_PLURAL } from
 import { costs, TYPICAL, LABOUR_EUR_PER_HOUR } from './engine/costs.js';
 import { insights, QUESTIONS, matchQuestion, answer } from './engine/intel.js';
 import { fromWire } from './engine/rules.js';
+import { HEADLINE, tally, fleetTally, addTallies, headline, signedOff } from './engine/scorecard.js';
 
 let H = null;   // helpers from app.js, set once by commandPages()
 const DAY = 86400;
@@ -35,7 +36,7 @@ function armRows() {
     return { id: r.serial, name: H.nameOf(r), kind: 'arm', maker: MINE.arm, model: r.robot?.model || 'UR', area: place[r.serial] || 'Line', home: place[r.serial] || 'Line',
       status, task: ls.productiveShare > 0.4 ? (r.programs?.loaded || last?.programs?.loaded || 'Program running') : 'Waiting', battery: null,
       sched, work, idle: Math.max(0, sched - work), charge: 0, fault: 0, maint: 0,
-      availability: o?.availability ?? null, utilisation: now?.productiveShare ?? null, speed: o?.speed ?? null, quality: o?.quality ?? null,
+      availability: o?.availability ?? null, utilisation: o?.utilisation ?? null, speed: o?.speed ?? null, quality: o?.quality ?? null, tally: o?.tally || null, planned: (o?.plannedHours || 0) * 60,
       oee: o?.oee ?? o?.withoutQuality ?? null,
       done: (now?.cycles?.length || 0), parts: (now?.cycles?.length || 0) * ppc, failed: 0, success: null,
       wh: inWeek.reduce((n, x) => n + (x.summary?.energyWh || 0), 0), estop: (now?.stops || []).length,
@@ -53,10 +54,30 @@ function fleetEnd(fleet) { return fleet?.hours?.length ? Math.max(...fleet.hours
 export function allRows() {
   const fleet = H.state.data.fleet, fe = fleetEnd(fleet), span = fe ? { from: fe - 7 * DAY, to: fe } : null;
   const seen = {}; for (const x of fleet?.hours || []) seen[x.id] = Math.max(seen[x.id] || 0, x.from + 3600);
-  const fr = fleet ? fleetRows(fleet, span).map(r => ({ ...r, seen: seen[r.id], oee: r.availability != null && r.utilisation != null ? r.availability * r.utilisation * (r.success ?? 1) : null })) : [];
+  const fr = fleet ? fleetRows(fleet, span).map(r => ({ ...r, seen: seen[r.id], ...canonFleet(fleet, r.id, span) })) : [];
   return { rows: [...fr, ...armRows()], machines: machineList(), fleet, span };
 }
-const weighted = (rows, k) => { const t = rows.reduce((n, r) => n + (r[k] != null && r.sched ? r.sched : 0), 0); return t ? rows.reduce((n, r) => n + (r[k] != null && r.sched ? r[k] * r.sched : 0), 0) / t : null; };
+// Uptime, utilisation and OEE for a humanoid or mobile robot, from the scorecard's arithmetic (engine/scorecard.js), the
+// same as the arms and the scorecard: running over planned hours, running over every hour, and OEE's three parts.
+function canonFleet(fleet, id, span) {
+  const x = fleetTally([{ hours: fleet.hours.filter(h => h.id === id) }], { from: span.from, to: span.to, cfg: H.state.site }), h = headline(x);
+  return { tally: x, planned: x.plannedHours * 60, availability: h.uptime, utilisation: h.utilisation, speed: h.performance, quality: h.quality, oee: h.oee };
+}
+// Every robot of every kind over [from, to), added up with the same arithmetic. Quality: shift sign-offs for the arms
+// (as on the scorecard) and tasks done first time for the rest.
+function groupScore(from, to) {
+  const { state } = H, fleet = state.data.fleet, ppc = state.site.partsPerCycle || 1;
+  const xs = [];
+  if (state.robots.length) xs.push(tally(state.robots, { from, to, cfg: state.site, partsPerCycle: ppc }));
+  const fx = fleet ? fleetTally(fleet.robots.map(R => ({ hours: fleet.hours.filter(h => h.id === R.id) })), { from, to, cfg: state.site }) : null;
+  if (fx) xs.push(fx);
+  const so = state.robots.length ? signedOff(state.data.settings.signoffs, from, to) : null;
+  const good = (so?.good || 0) + (fx?.good || 0), scrap = (so?.scrap || 0) + (fx?.scrap || 0);
+  const x = addTallies(xs);
+  return x.robotsWithData ? headline(x, { quality: good + scrap ? { good, scrap } : null }) : null;
+}
+// Shares weighted by planned minutes, so a robot planned all week counts more than one planned an hour.
+const weighted = (rows, k) => { const t = rows.reduce((n, r) => n + (r[k] != null && r.planned ? r.planned : 0), 0); return t ? rows.reduce((n, r) => n + (r[k] != null && r.planned ? r[k] * r.planned : 0), 0) / t : null; };
 function ownCosts() { return H.state.data.settings.costs || {}; }
 function costsOf(rows) { const s = H.state.data.settings; return costs(rows, { days: 7, own: ownCosts(), eurPerKwh: +s.priceEurPerKwh || 0.28, hoursPerWeek: +s.hoursPerWeek || 80 }); }
 function ctxOf(all, cost) {
@@ -195,8 +216,10 @@ function overviewPage() {
   const { state } = H;
   if (!state.robots.length && !state.data.fleet) return H.home();
   const all = allRows(), robots = all.rows, sum = fleetSummary([...robots, ...all.machines]), cost = costsOf(robots), ctx = ctxOf(all, cost);
-  const oee = weighted(robots, 'oee'), up = weighted(robots, 'availability'), util = weighted(robots, 'utilisation');
   const end = H.dataEnd() || fleetEnd(all.fleet), ins = insights(ctx), D = daily(all), wk = half(D, true), pw = half(D, false);
+  // Uptime, utilisation and OEE: the scorecard's arithmetic over every robot, this 7 days against the 7 before.
+  const G = groupScore(end - 7 * DAY, end) || {}, G0 = groupScore(end - 14 * DAY, end - 7 * DAY) || {}, Gd = wk.map(d => groupScore(d.a, d.b) || {});
+  const oee = G.oee, up = G.uptime, util = G.utilisation;
   const tot = (ds, k) => ds.reduce((n, d) => n + d[k], 0), share = (ds, a, b) => tot(ds, b) ? tot(ds, a) / tot(ds, b) : null;
   const hasTasks = !!all.fleet;
   // 1. Key metrics
@@ -205,13 +228,13 @@ function overviewPage() {
   const succ = d => d.done + d.failed ? d.done / (d.done + d.failed) : null;
   const metrics = [
     metric({ id: 'kActive', href: '#/fleet', k: 'Active robots', v: num(active), sub: `of ${num(robots.length)}`, d: `<span class="delta">${num(Math.max(0, ...wk.map(d => d.active)))} worked on the busiest day</span>`, sp: spark(wk.map(d => d.active)), how: 'Robots not in a fault and still reporting at the last reading. The line shows how many worked each day this week.' }),
-    metric({ id: 'kUtil', href: '#/analytics', k: 'Utilisation', v: pc(util), d: delta(share(wk, 'work', 'sched'), share(pw, 'work', 'sched'), { pts: true }), sp: spark(wk.map(d => d.work / d.sched)), how: 'Share of scheduled time each robot spent working, over the last 7 days.' }),
-    metric({ id: 'kDone', href: hasTasks ? '#/tasks' : '#/production', k: hasTasks ? 'Tasks completed' : 'Cycles completed', v: num(done), d: delta(tot(wk, 'done'), tot(pw, 'done')), sp: spark(wk.map(d => d.done)), how: hasTasks ? 'Tasks done by humanoids and mobile robots, plus cycles run by the arms, over the last 7 days.' : 'Cycles run by the arms over the last 7 days.' }),
+    metric({ id: 'kUtil', href: '#/analytics', k: 'Utilisation, 7 days', v: pc(util), d: delta(util, G0.utilisation, { pts: true }), sp: spark(Gd.map(g => g.utilisation)), how: HEADLINE.utilisation.how }),
+    metric({ id: 'kDone', href: hasTasks ? '#/tasks' : '#/production', k: hasTasks ? 'Tasks completed, 7 days' : 'Cycles completed, 7 days', v: num(done), d: delta(tot(wk, 'done'), tot(pw, 'done')), sp: spark(wk.map(d => d.done)), how: hasTasks ? 'Tasks done by humanoids and mobile robots, plus cycles run by the arms, over the last 7 days.' : 'Cycles run by the arms over the last 7 days.' }),
     hasTasks
-      ? metric({ id: 'kSucc', href: '#/tasks', k: 'Success rate', v: pc(sum.success), d: delta(succ({ done: tot(wk, 'done'), failed: tot(wk, 'failed') }), succ({ done: tot(pw, 'done'), failed: tot(pw, 'failed') }), { pts: true }), sp: spark(wk.map(succ)), how: 'Tasks done first time, out of every task tried by the humanoids and mobile robots.' })
-      : metric({ id: 'kUp', href: '#/analytics', k: 'Uptime', v: pc(up), d: '<span class="delta">Over the last 7 days</span>', sp: '', how: 'Share of scheduled time each robot was able to work.' }),
+      ? metric({ id: 'kSucc', href: '#/tasks', k: 'Success rate, 7 days', v: pc(sum.success), d: delta(succ({ done: tot(wk, 'done'), failed: tot(wk, 'failed') }), succ({ done: tot(pw, 'done'), failed: tot(pw, 'failed') }), { pts: true }), sp: spark(wk.map(succ)), how: 'Tasks done first time, out of every task tried by the humanoids and mobile robots.' })
+      : metric({ id: 'kUp', href: '#/scorecard', k: 'Uptime, 7 days', v: pc(up), d: delta(up, G0.uptime, { pts: true }), sp: spark(Gd.map(g => g.uptime)), how: HEADLINE.uptime.how }),
   ].join('');
-  const more = `<p class="kmore"><a href="#/analytics"><span class="muted">OEE</span> <b>${pc(oee)}</b></a>${hasTasks ? `<a href="#/analytics"><span class="muted">Uptime</span> <b>${pc(up)}</b></a>` : ''}<a href="#/financials"><span class="muted">Cost per task</span> <b>${eur2(cost.perTask)}</b> <span class="muted">estimate</span></a></p>`;
+  const more = `<p class="kmore"><a href="#/analytics" title="${esc(HEADLINE.oee.how)}"><span class="muted">OEE${G.oeeWithQuality ? '' : ' before quality'}</span> <b>${pc(oee)}</b></a>${hasTasks ? `<a href="#/analytics" title="${esc(HEADLINE.uptime.how)}"><span class="muted">Uptime</span> <b>${pc(up)}</b></a>` : ''}<a href="#/financials"><span class="muted">Cost per task</span> <b>${eur2(cost.perTask)}</b> <span class="muted">estimate</span></a></p>`;
   // 2. Production
   const lines = ctx.lines;
   const bars = lines.length ? `<ul class="target">${lines.map(L => { const sg = sigOf(L.share, 0.95, 0.85);
@@ -299,7 +322,7 @@ ${simNote(all)}
 <div class="kpis">
 ${kpi({ word: false, id: 'pStatus', k: 'Now', v: esc(r.status), sub: r.task && r.task !== r.status ? esc(r.task) : '', sig: STATUS_SIG[r.status], how: r.area === 'Charging' ? 'At the charging docks.' : `In ${esc(r.area)}.` })}
 ${kpi({ id: 'pBat', k: 'Battery', v: r.battery != null ? `${Math.round(r.battery)}%` : 'n/a', sig: sigOf(r.battery / 100, 0.4, 0.2), how: 'Charges below 18%, to 95%.' })}
-${kpi({ id: 'pUtil', k: 'Utilisation', v: pc(r.utilisation), sig: sigOf(r.utilisation, 0.7, 0.55), how: 'Share of scheduled time spent working, last 7 days.' })}
+${kpi({ id: 'pUtil', k: 'Uptime, 7 days', v: pc(r.availability), sub: `OEE ${pc(r.oee)}`, sig: sigOf(r.availability, 0.7, 0.55), how: esc(HEADLINE.uptime.how) })}
 ${kpi({ id: 'pTasks', k: 'Tasks done', v: num(r.done), sub: `${num(r.failed)} failed`, sig: sigOf(r.success, 0.97, 0.9), how: `${pc(r.success)} done first time.` })}
 ${kpi({ word: false, id: 'pCost', k: 'Cost per task', v: eur2(cost?.perTask), sub: 'estimate', sig: cost?.perTask == null ? 'none' : 'ok', how: `About ${eur2(cost?.perHour)} an hour to own and run.` })}
 </div>
@@ -402,7 +425,7 @@ function productionPage() {
 ${simNote(all)}
 ${ctx.lines.length ? `<div class="cards c1"><div><h2>Lines against target</h2><ul class="target">${ctx.lines.map(L => { const sg = sigOf(L.share, 0.95, 0.85);
     return `<li><span><b>${esc(L.id)}</b><span class="small muted">${num(L.done)} of ${num(L.target)} units, last 7 days</span></span><span class="tgbar ${sg}" role="img" aria-label="${esc(L.id)} at ${pc(L.share)} of target"><i style="width:${Math.min(100, (L.share || 0) * 100).toFixed(1)}%"></i></span><span class="tgv">${sigIcon(sg)}${pc(L.share)}</span></li>`; }).join('')}</ul></div></div>` : ''}
-${arms.length ? `<div class="cards c1"><div><h2>Arms</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th class="n">Cycles, 7 days</th><th class="n">Running while on</th><th class="n">OEE</th></tr></thead><tbody>${arms.map(r => `<tr><td><a href="${r.href}">${esc(r.name)}</a></td><td class="n">${num(r.done)}</td><td class="n">${pc(r.utilisation)}</td><td class="n"><span class="stat ${sigOf(r.oee, 0.6, 0.45)}">${sigIcon(sigOf(r.oee, 0.6, 0.45))}${pc(r.oee)}</span></td></tr>`).join('')}</tbody></table></div>${parts != null ? `<p class="small muted cardfoot">${num(parts)} parts counted at the last robot on the line. <a href="#/today">Output by day and shift</a></p>` : ''}</div></div>` : ''}
+${arms.length ? `<div class="cards c1"><div><h2>Arms</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th class="n">Cycles, 7 days</th><th class="n">Utilisation</th><th class="n">OEE</th></tr></thead><tbody>${arms.map(r => `<tr><td><a href="${r.href}">${esc(r.name)}</a></td><td class="n">${num(r.done)}</td><td class="n">${pc(r.utilisation)}</td><td class="n"><span class="stat ${sigOf(r.oee, 0.6, 0.45)}">${sigIcon(sigOf(r.oee, 0.6, 0.45))}${pc(r.oee)}</span></td></tr>`).join('')}</tbody></table></div>${parts != null ? `<p class="small muted cardfoot">${num(parts)} parts counted at the last robot on the line. <a href="#/today">Output by day and shift</a></p>` : ''}</div></div>` : ''}
 ${all.fleet ? `<div class="cards c1"><div><h2>Humanoids and mobile robots</h2>${timeBars(all.rows.filter(r => r.kind !== 'arm'))}</div></div>` : ''}`, 'production', 'wide');
 }
 
@@ -426,18 +449,17 @@ function utilByDay(all) {
   const tz = H.state.site.timezone, end = H.dataEnd() || fleetEnd(all.fleet), days = [];
   const dayStart = t => { const d = new Date(t * 1000), loc = new Date(d.toLocaleString('en-US', { timeZone: tz })); return t - (loc.getHours() * 3600 + loc.getMinutes() * 60 + loc.getSeconds()); };
   for (let k = 6; k >= 0; k--) { const a = dayStart(end - 1 - k * DAY); days.push([a, a + DAY]); }
-  const of = r => {
-    if (r.kind === 'arm') { const R = H.state.robots.find(x => x.serial === r.id);
-      return days.map(([a, b]) => { const hs = R.hours.filter(h => { const t = Date.parse(h.periodFrom) / 1000; return t >= a && t < b; });
-        const on = hs.reduce((n, h) => n + (h.summary?.poweredMinutes || 0), 0); return on ? hs.reduce((n, h) => n + (h.summary?.productiveShare || 0) * (h.summary?.poweredMinutes || 0), 0) / on : null; }); }
-    return days.map(([a, b]) => { const hs = all.fleet.hours.filter(h => h.id === r.id && h.from >= a && h.from < b), sc = hs.reduce((n, h) => n + h.sched, 0);
-      return sc ? hs.reduce((n, h) => n + h.work, 0) / sc : null; });
-  };
+  // Uptime each day, from the scorecard's arithmetic: running over planned hours. A day with no planned hours is off.
+  const cfg = H.state.site, ppc = cfg.partsPerCycle || 1;
+  const of = r => days.map(([a, b]) => {
+    const x = r.kind === 'arm' ? tally([H.state.robots.find(R => R.serial === r.id)], { from: a, to: b, cfg, partsPerCycle: ppc })
+      : fleetTally([{ hours: all.fleet.hours.filter(h => h.id === r.id) }], { from: a, to: b, cfg });
+    return x.plannedHours ? headline(x).uptime : null; });
   return { days, rows: all.rows.map(r => ({ r, v: of(r) })) };
 }
 function analyticsCmd() {
   const all = allRows(), rows = all.rows, cost = costsOf(rows), ctx = ctxOf(all, cost);
-  const parts = r => r.kind === 'arm' ? [r.availability, r.speed, r.quality] : [r.availability, r.utilisation, r.success];
+  const parts = r => [r.availability, r.speed, r.quality];
   const bar = (v, good, fair) => { const sg = sigOf(v, good, fair); return v == null ? '<td class="n muted">n/a</td>' : `<td class="n"><span class="obar ${sg}"><i style="width:${Math.min(100, v * 100).toFixed(1)}%"></i></span>${pc(v)}</td>`; };
   // Lost time by cause, across every kind of robot, largest first.
   const lost = new Map(), add = (label, min, cls) => { if (!(min > 0)) return; const x = lost.get(label) || { label, min: 0, cls }; x.min += min; lost.set(label, x); };
@@ -450,11 +472,11 @@ function analyticsCmd() {
 ${simNote(all)}
 <div class="cards c1"><div><h2>OEE by robot</h2><div class="tablewrap"><table class="ftable otable"><thead><tr><th>Robot</th><th class="n">Availability</th><th class="n">Performance</th><th class="n">Quality</th><th class="n">OEE</th></tr></thead><tbody>${rows.map(r => { const [a, p, q] = parts(r);
     return `<tr><td><a href="${r.href}">${kindIcon(r.kind)}${esc(r.name)}</a>${simTag(r)}</td>${bar(a, 0.9, 0.8)}${bar(p, 0.85, 0.7)}${bar(q, 0.97, 0.9)}<td class="n"><span class="stat ${sigOf(r.oee, 0.6, 0.45)}">${sigIcon(sigOf(r.oee, 0.6, 0.45))}${pc(r.oee)}</span></td></tr>`; }).join('')}</tbody></table></div>
-<p class="small muted cardfoot">Arms: availability is the share of switched-on time the program ran, performance the cycles made against the ideal cycle, quality the parts that passed inspection where inspection results are loaded. Humanoids and mobile robots: availability is the time able to work, performance the share of it spent working, quality the tasks done first time.</p></div></div>
+<p class="small muted cardfoot">Last 7 days, the same arithmetic as the scorecard for every kind of robot. ${esc(HEADLINE.oee.how)}</p></div></div>
 <div class="cards c1"><div><h2>Where the time went</h2>${timeBars(rows)}<p class="small muted cardfoot">Each robot's scheduled time in the last 7 days. The figure on the right is the share spent working.</p></div></div>
 <div class="cards c1"><div><h2>Downtime by cause</h2>${L.length ? `<ul class="pareto2">${L.map(x => `<li><span>${esc(x.label)}</span><span class="pbar"><i class="${x.cls}" style="width:${(x.min / max * 100).toFixed(1)}%"></i></span><b>${hrs(x.min)}<span class="small muted"> ${pc(x.min / tot)}</span></b></li>`).join('')}</ul>` : '<p class="small muted">No time lost.</p>'}<p class="small muted cardfoot">All robots together. Arm causes come from the stops Halberd recorded and the reasons given at the cell. <a href="#/why">Why the program stopped</a></p></div></div>
-<div class="cards c1"><div><h2>Utilisation by day</h2><div class="tablewrap"><table class="ftable heatmap"><thead><tr><th>Robot</th>${u.days.map(([a]) => `<th class="n">${esc(new Date(a * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric' }))}</th>`).join('')}</tr></thead><tbody>${u.rows.map(({ r, v }) => `<tr><td><a href="${r.href}">${esc(r.name)}</a></td>${v.map(cell).join('')}</tr>`).join('')}</tbody></table></div>
-<p class="small muted cardfoot">Share of each day's scheduled or switched-on time spent working, in percent. Darker green is busier.</p></div></div>`, 'analytics', 'wide');
+<div class="cards c1"><div><h2>Uptime by day</h2><div class="tablewrap"><table class="ftable heatmap"><thead><tr><th>Robot</th>${u.days.map(([a]) => `<th class="n">${esc(new Date(a * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric' }))}</th>`).join('')}</tr></thead><tbody>${u.rows.map(({ r, v }) => `<tr><td><a href="${r.href}">${esc(r.name)}</a></td>${v.map(cell).join('')}</tr>`).join('')}</tbody></table></div>
+<p class="small muted cardfoot">Running hours as a share of each day's planned hours (your shifts in Settings), in percent, the same uptime as the scorecard. Darker green is busier; off is a day with no shift planned.</p></div></div>`, 'analytics', 'wide');
 }
 
 // ---- Map -----------------------------------------------------------------------------------------------------------
@@ -531,7 +553,7 @@ function mapPage() {
   const all = allRows();
   const key = mapView.by === 'status' ? [['m-ok', 'Working'], ['m-blue', 'Charging'], ['m-watch', 'Idle'], ['m-act', 'Fault'], ['m-none', 'Offline or not reporting']] : [['m-ok', 'OK'], ['m-watch', 'Watch'], ['m-act', 'Act now'], ['m-none', 'Learning']];
   const { areas } = siteAreas(all), rows = all.rows;
-  const byArea = areas.map(a => { const rs = rows.filter(r => (r.kind === 'arm' ? siteAreas(all).place[r.id] : r.home) === a.id); return { a, rs, util: weighted(rs, 'utilisation') }; }).filter(x => x.rs.length);
+  const byArea = areas.map(a => { const rs = rows.filter(r => (r.kind === 'arm' ? siteAreas(all).place[r.id] : r.home) === a.id); return { a, rs, util: rs.some(r => r.tally) ? headline(addTallies(rs.map(r => r.tally).filter(Boolean))).utilisation : null }; }).filter(x => x.rs.length);
   H.page(`${H.pageHead({ title: 'Map', sub: 'Where every robot is and how it is, on the floor. Select a block to open its record.', actions: `<div class="viewtabs" role="group" aria-label="Colour by">${[['health', 'Health'], ['status', 'What it is doing']].map(([k, w]) => `<button type="button" class="vtab" data-by="${k}" aria-pressed="${k === mapView.by}">${w}</button>`).join('')}</div>` })}
 ${simNote(all)}
 <div class="mapwrap">${mapSvg(all)}</div>
