@@ -4,7 +4,8 @@
 import { fleetRows, fleetSummary, lineOutput, taskLog, KINDS, KIND_PLURAL } from './engine/fleetview.js';
 import { costs, TYPICAL, LABOUR_EUR_PER_HOUR } from './engine/costs.js';
 import { insights, QUESTIONS, matchQuestion, answer } from './engine/intel.js';
-import { fromWire } from './engine/rules.js';
+import { fromWire, LIMITS } from './engine/rules.js';
+import { JOINT_WATCH_C, JOINT_ACT_C } from './engine/fleet.js';
 import { allocate, taskStats, demoQueue } from './engine/planner.js';
 import { schedule } from './engine/schedule.js';
 import { HEADLINE, tally, fleetTally, addTallies, headline, signedOff } from './engine/scorecard.js';
@@ -459,14 +460,56 @@ ${kpi({ word: false, id: 'tAvg', k: 'Average task, 7 days', v: t.avgSec != null 
 }
 
 // ---- Maintenance ---------------------------------------------------------------------------------------------------
+// A robot's health out of 100, the same rule for every kind: 100, less 30 for each finding to act on and 12 for each to
+// watch (mobile robots and humanoids also lose up to 10 for failed tasks, already in their own score).
+const healthOf = r => r.health ?? (r.findings ? Math.max(5, 100 - 30 * r.findings.filter(f => f.level === 'act').length - 12 * r.findings.filter(f => f.level === 'watch').length) : null);
 function maintenancePage() {
-  const all = allRows(), rows = all.rows, sum = fleetSummary([...rows, ...all.machines]);
+  const all = allRows(), rows = all.rows, sum = fleetSummary([...rows, ...all.machines]), end = H.dataEnd() || fleetEnd(all.fleet);
   const due = rows.filter(r => r.service).sort((a, b) => (a.service.overdue ? -1 : 0) - (b.service.overdue ? -1 : 0) || a.service.hours - b.service.hours);
   const health = rows.filter(r => r.findings?.length).map(r => ({ r, worst: r.findings.filter(f => f.level !== 'ok') }));
+  const overdue = due.filter(r => r.service.overdue), soon = due.filter(r => !r.service.overdue && r.service.days != null && r.service.days <= 14);
+  const acts = sum.alerts.filter(a => a.check !== 'Service'), nAct = acts.filter(a => a.level === 'act').length;
+  // Upcoming service as a timeline: the next 30 days, overdue ones pinned left of Now.
+  const tl = (() => { if (!due.length) return '<p class="small muted"><a href="#/settings">Add a service interval</a> to see when each robot is due.</p>';
+    const W = 640, L = 140, R = 56, rowH = 26, T = 18, span = 30, list = due.slice(0, 12), Hh = T + list.length * rowH + 22, x = d => L + 24 + Math.min(span, Math.max(0, d)) / span * (W - L - R - 24);
+    const ticks = [0, 7, 14, 21, 28].map(d => `<line class="g" x1="${x(d)}" x2="${x(d)}" y1="${T - 6}" y2="${Hh - 18}"/><text class="ax" x="${x(d)}" y="${Hh - 4}" text-anchor="middle">${d ? `${d} days` : 'Today'}</text>`).join('');
+    const rowsSvg = list.map((r, k) => { const y = T + k * rowH + rowH / 2, d = r.service.overdue ? -1 : r.service.days, cls = r.service.overdue ? 'sv-over' : d != null && d <= 14 ? 'sv-soon' : 'sv-ok';
+      const px = d == null ? null : d < 0 ? L + 8 : x(d);
+      return `<a href="${r.href}"><text class="rl" x="${L - 8}" y="${y + 4}" text-anchor="end">${esc(r.name.length > 20 ? `${r.name.slice(0, 19)}…` : r.name)}</text><line class="sv-track" x1="${L + 24}" x2="${W - R}" y1="${y}" y2="${y}"/>${px != null ? `<rect class="${cls}" x="${(px - 6).toFixed(1)}" y="${y - 6}" width="12" height="12" transform="rotate(45 ${px.toFixed(1)} ${y})"><title>${esc(`${r.name}: ${r.service.overdue ? 'overdue' : `due in about ${r.service.days} days`}, ${num(r.service.hours)} h of work left`)}</title></rect><text class="svt" x="${(px + 12).toFixed(1)}" y="${y + 4}">${r.service.overdue ? 'Overdue' : d > span ? `${d} days` : ''}</text>` : `<text class="svt" x="${L + 28}" y="${y + 4}">${num(r.service.hours)} h left</text>`}</a>`; }).join('');
+    return `<div class="tline"><svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Service due over the next 30 days">${ticks}<line class="tl-nowline" x1="${L + 24}" x2="${L + 24}" y1="${T - 10}" y2="${Hh - 18}"/>${rowsSvg}</svg></div>
+<p class="pkey"><span><i class="k-sv sv-over"></i>Overdue</span><span><i class="k-sv sv-soon"></i>Due within 14 days</span><span><i class="k-sv sv-ok"></i>Later</span></p>`; })();
+  // Health ranking: lowest first, as horizontal bars out of 100.
+  const ranked = rows.map(r => ({ r, h: healthOf(r) })).filter(x => x.h != null).sort((p, q) => p.h - q.h).slice(0, 10);
+  const rank = ranked.length ? `<ul class="pareto2 hbars">${ranked.map(({ r, h }) => { const sg = h < 60 ? 'act' : h < 85 ? 'watch' : 'ok'; return `<li><a href="${r.href}" title="${esc(r.name)}">${kindIcon(r.kind)}${esc(r.name)}</a><span class="pbar"><i class="t-${sg}" style="width:${h}%"></i></span><b><span class="stat ${sg}">${sigIcon(sg)}${h}</span></b></li>`; }).join('')}</ul>` : '<p class="small muted">No robots with enough data yet.</p>';
+  // Sensor trends: the reading closest to its limit on each robot, day by day, with the limit drawn in.
+  const sensors = [];
+  for (const r of H.state.robots) { const a = H.analysis(r), j = (a?.trend?.joints || []).filter(x => x.points?.length > 2).sort((p, q) => (q.riseNow ?? q.points.at(-1).y) - (p.riseNow ?? p.points.at(-1).y))[0]; if (!j) continue;
+    const v = j.points.map(pt => pt.y * 100), now = j.riseNow != null ? j.riseNow * 100 : v.at(-1);
+    sensors.push({ name: H.nameOf(r), href: `#/robots/${encodeURIComponent(r.serial)}`, kind: 'arm', what: `${j.name} current, against its normal`, v, now, unit: '%', fmt: n => `${n >= 0 ? '+' : ''}${n.toFixed(0)}%`, watch: LIMITS.currentRise[0] * 100, act: LIMITS.currentRise[1] * 100, rising: j.status === 'wearing', sim: false }); }
+  if (all.fleet) for (const R of all.fleet.robots.filter(x => x.kind === 'humanoid')) { const hs = all.fleet.hours.filter(x => x.id === R.id && x.jointC && x.from >= end - 14 * DAY);
+    const byDay = {}; for (const x of hs) { const d = Math.floor(x.from / DAY); byDay[d] = Math.max(byDay[d] ?? 0, ...x.jointC); }
+    const v = Object.keys(byDay).sort().map(d => byDay[d]); if (v.length < 3) continue;
+    sensors.push({ name: R.id, href: `#/fleet/${encodeURIComponent(R.id)}`, kind: 'humanoid', what: 'Hottest joint each day', v, now: v.at(-1), unit: '°C', fmt: n => `${n.toFixed(0)} °C`, watch: JOINT_WATCH_C, act: JOINT_ACT_C, sim: true }); }
+  sensors.sort((p, q) => q.now / q.act - p.now / p.act);
+  const spk = sn => { const W = 160, Hh = 34, lo = Math.min(...sn.v, sn.watch * 0.6), hi = Math.max(...sn.v, sn.act) * 1.05, y = v => (Hh - 3 - (v - lo) / (hi - lo || 1) * (Hh - 6)).toFixed(1), x = k => (2 + k / Math.max(1, sn.v.length - 1) * (W - 4)).toFixed(1);
+    return `<svg class="sspark" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(sn.what)}, from ${esc(sn.fmt(sn.v[0]))} to ${esc(sn.fmt(sn.now))}"><line class="slim" x1="0" x2="${W}" y1="${y(sn.act)}" y2="${y(sn.act)}"/><polyline points="${sn.v.map((v, k) => `${x(k)},${y(v)}`).join(' ')}"/></svg>`; };
+  const sensorRows = sensors.slice(0, 10).map(sn => { const sg = sn.now >= sn.act ? 'act' : (sn.rising ?? sn.now >= sn.watch) ? 'watch' : 'ok';
+    return `<tr class="${sg === 'ok' ? '' : `ab-${sg}`}"><td><a href="${sn.href}">${kindIcon(sn.kind)}<b>${esc(sn.name)}</b></a>${sn.sim ? ' <span class="simtag">Simulated</span>' : ''}</td><td>${esc(sn.what)}</td><td>${spk(sn)}</td><td class="n">${esc(sn.fmt(sn.now))}</td><td class="n muted">${esc(sn.fmt(sn.act))}</td><td><span class="stat ${sg}">${sigIcon(sg)}${sg === 'watch' && sn.rising ? 'Rising' : { ok: 'Normal', watch: 'Watch', act: 'Abnormal' }[sg]}</span></td></tr>`; }).join('');
+  // Work orders Halberd suggests: one for each finding to act on or watch, and one for each service due.
+  const wo = [...acts.map(a => ({ pri: a.level, what: a.check, r: a.row, detail: a.detail || '', by: a.level === 'act' ? 'Before the next shift' : 'This week', over: false })),
+    ...due.filter(r => r.service.overdue || (r.service.days != null && r.service.days <= 14)).map(r => ({ pri: r.service.overdue ? 'act' : 'watch', what: 'Service', r, detail: `Every ${num(r.service.every)} h. ${r.service.overdue ? 'Past its interval.' : `${num(r.service.hours)} h of work left.`}`, by: r.service.overdue ? 'Overdue' : `In about ${r.service.days} days`, over: r.service.overdue }))]
+    .sort((p, q) => (p.pri === 'act' ? 0 : 1) - (q.pri === 'act' ? 0 : 1));
+  const PRI = { act: 'Act now', watch: 'Watch' };
   H.page(`${H.pageHead({ title: 'Maintenance', sub: 'What needs fixing, what is wearing, and when each robot is due a service.', actions: '<a class="btn secondary" href="#/notes">Notes from the floor</a>' })}
 ${simNote(all)}
-<div class="cards c21"><div><h2>Act now and watch</h2>${alertList(sum.alerts.filter(a => a.check !== 'Service'), 20)}</div>
-<div><h2>Service due</h2>${due.length ? `<ul class="rlist">${due.map(r => `<li><span><a href="${r.href}">${esc(r.name)}</a>${simTag(r)}</span><b class="${r.service.overdue ? 'lvl act' : r.service.hours < 80 ? 'lvl watch' : ''}">${r.service.overdue ? 'Overdue' : `${num(r.service.hours)} h${r.service.days != null ? `<span class="small muted"> about ${num(r.service.days)} days</span>` : ''}`}</b></li>`).join('')}</ul>` : '<p class="small muted"><a href="#/settings">Add a service interval</a> to see when each robot is due.</p>'}</div></div>
+<div class="kpis">${kpi({ word: false, id: 'mAct', k: 'To act on now', v: num(nAct), sub: `and ${num(acts.length - nAct)} to watch`, sig: 'none', how: 'Findings on robots and machines, from their own normal.' })}
+${kpi({ word: false, id: 'mOver', k: 'Services overdue', v: num(overdue.length), sub: overdue.length ? `<span class="stat act">${sigIcon('act')}${esc(overdue.map(r => r.name).slice(0, 2).join(', '))}</span>` : `<span class="stat ok">${sigIcon('ok')}None</span>`, sig: 'none', how: 'Past the running hours set for their service.' })}
+${kpi({ word: false, id: 'mSoon', k: 'Services due, 14 days', v: num(soon.length), sub: '', sig: 'none', how: 'Working days estimated from each robot\'s running hours last week.' })}
+${kpi({ word: false, id: 'mWo', k: 'Suggested work orders', v: num(wo.length), sub: '', sig: 'none', how: 'One for each finding and each service due, listed below.' })}</div>
+<div class="cards c75 top"><div><h2>Upcoming service</h2>${tl}<p class="small muted cardfoot">Days estimated from each robot's running hours last week. Select a robot for its record.</p></div>
+<div><h2>Health ranking</h2>${rank}<p class="small muted cardfoot">Lowest first. Calculated out of 100: less 30 for each finding to act on, 12 for each to watch${all.fleet ? ', and up to 10 for failed tasks' : ''}.</p></div></div>
+${sensors.length ? `<div class="cards c1"><div><h2>Sensor trends</h2><div class="tablewrap"><table class="ftable stable"><thead><tr><th>Robot</th><th>Reading</th><th>Trend</th><th class="n">Now</th><th class="n">Limit</th><th>Status</th></tr></thead><tbody>${sensorRows}</tbody></table></div><p class="small muted cardfoot">The reading nearest its limit on each robot. Arms: a joint's current while moving, against its own normal, by week; Rising means it is climbing steadily, a sign of wear, before it crosses a limit. Humanoids: the hottest joint each day, last 14 days. The line across each trend is the limit.</p></div></div>` : ''}
+<div class="cards c1"><div><h2>Work orders</h2>${wo.length ? `<div class="tablewrap"><table class="ftable"><thead><tr><th>Priority</th><th>Work</th><th>Robot</th><th>Why</th><th>Do by</th></tr></thead><tbody>${wo.map(w => `<tr class="${w.over ? 'ab-act' : ''}"><td class="nw"><span class="stat ${w.pri}">${sigIcon(w.pri)}${PRI[w.pri]}</span></td><td><b>${esc(w.what)}</b></td><td><a class="rowlink" href="${w.r.href}">${kindIcon(w.r.kind)}${esc(w.r.name)}</a>${simTag(w.r)}</td><td class="small">${esc(w.detail)}</td><td>${esc(w.by)}</td></tr>`).join('')}</tbody></table></div><p class="small muted cardfoot">Suggested from Halberd's findings and service intervals. Send one to your maintenance system from the robot's alert, or set a <a href="#/settings">work order webhook</a>.</p>` : '<p class="result">No work to do: every robot is at its normal and no service is due in the next 14 days.</p>'}</div></div>
 <div class="cards c1"><div><h2>Every check, every robot</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th>Check</th><th>What Halberd sees</th><th>Status</th></tr></thead><tbody>${health.flatMap(({ r }) => r.findings.map((f, k) => `<tr><td>${k ? '' : `<a href="${r.href}">${esc(r.name)}</a>${simTag(r)}`}</td><td>${esc(f.check)}</td><td>${esc(f.detail || '')}</td><td><span class="lvl ${f.level}">${H.mark(f.level)}${LEVEL[f.level]}</span></td></tr>`)).join('')}</tbody></table></div></div></div>
 <div class="cards c2">${planned('Predicted failure dates', 'Halberd will give a date range for when a worn part is likely to fail, once enough robots have been followed to the failure. Today it flags the drift.')}${planned('Parts ordering', 'Order the part from the alert. Not built yet: today the alert names the part.')}</div>`, 'maintenance', 'wide');
 }

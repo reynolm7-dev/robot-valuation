@@ -1325,3 +1325,16 @@ table.ftable.ctable td .ctask { display: none }
 .pfind { list-style: none; padding: 0; margin: 0 0 12px } .pfind li { border-left: 3px solid var(--sig-watch); padding: 4px 8px; margin-bottom: 6px } .pfind li.act { border-left-color: var(--sig-act) } .pfind li span { display: block }
 .mkey i.k-reach { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--sig-watch) 45%, transparent) 0 2px, transparent 2px 5px); outline: 1px dashed var(--sig-watch) }
 .mkey i.k-work { background: var(--surface); outline: 1px solid var(--rule-strong) } .mkey i.k-charge { background: color-mix(in srgb, var(--sig-blue) 20%, var(--surface)); outline: 1px dashed var(--sig-blue) }
+/* Maintenance: service timeline, health bars, sensor trends and abnormal rows */
+.sv-track { stroke: var(--hairline); stroke-width: 1 }
+.sv-over { fill: var(--sig-act) } .sv-soon { fill: var(--sig-watch) } .sv-ok { fill: var(--sig-ok) }
+.tline .svt { font: 500 11px var(--font-sans); fill: var(--ink-muted) }
+.pbar i.t-act { background: var(--sig-act) } .pbar i.t-watch { background: var(--sig-watch) } .pbar i.t-ok { background: var(--sig-ok) }
+.sspark { width: 160px; height: 34px; display: block }
+.sspark polyline { fill: none; stroke: var(--ink); stroke-width: 1.5 }
+.sspark .slim { stroke: var(--sig-act); stroke-width: 1; stroke-dasharray: 3 3 }
+.ftable tr.ab-act td:first-child { box-shadow: inset 3px 0 0 var(--sig-act) } .ftable tr.ab-watch td:first-child { box-shadow: inset 3px 0 0 var(--sig-watch) }
+.ftable tr.ab-act .sspark polyline { stroke: var(--sig-act) }
+.pkey i.k-sv { width: 9px; height: 9px; transform: rotate(45deg); display: inline-block } .pkey i.sv-over { background: var(--sig-act) } .pkey i.sv-soon { background: var(--sig-watch) } .pkey i.sv-ok { background: var(--sig-ok) }
+.ftable td.nw { white-space: nowrap }
+.ftable a.rowlink { display: inline-flex; align-items: center; gap: 6px }
