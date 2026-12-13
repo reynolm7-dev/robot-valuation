@@ -52,7 +52,7 @@ async function check(p, label) {
     const tab = async (hash, sel, label) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 30000 }); await p.waitForTimeout(150); await check(p, `${tag} demo ${label}`); n++; };
     await tab('#/today', '#hout .rtot', 'today');
     await tab('#/periods', '.anline', 'periods');
-    for (const [h, sel] of [['overview', '.kpis'], ['fleet', '#fleetRows tr'], ['tasks', '.planned'], ['production', '.ftable'], ['map', '.isomap'], ['maintenance', '.ftable'], ['intelligence', '.qchips'], ['analytics', '.otable'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, h);
+    for (const [h, sel] of [['overview', '.kpis'], ['fleet', '#fleetRows tr'], ['tasks', '.planned'], ['production', '.ftable'], ['map', '.mapwrap svg'], ['maintenance', '.ftable'], ['intelligence', '.qchips'], ['analytics', '.otable'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, h);
     await tab('#/money', '.moneytable', 'money');
     await tab('#/jobs', '.jobtable', 'jobs');
     await tab('#/timeline', '.tlfilter', 'timeline');
@@ -81,7 +81,7 @@ async function check(p, label) {
     errs.length = 0;
     await p.goto(BASE + 'app/?demo=mixed#/overview'); await p.waitForSelector('.kpis', { timeout: 30000 }); await check(p, `${tag} mixed overview`); n++;
     for (const [h, sel] of [['fleet', '#fleetRows tr'], ['fleet/H-014', '.batline'], ['fleet/AMR-008', '.batline'], ['tasks', '#taskList table'], ['production', '#pFin'], ['maintenance', '.ftable'], ['intelligence', '.qchips'], ['analytics', '.heatmap'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, 'mixed ' + h);
-    await tab('#/map', '.isomap', 'mixed map');
+    await tab('#/map', '.mapwrap svg', 'mixed map');
     await tab('#/intelligence', '.qchips', 'mixed intelligence, asking');
     await p.click('[data-q="output"]'); await p.waitForSelector('#ans:not([hidden])'); await check(p, `${tag} mixed answer`); n++;
     ok(!errs.length, `${tag} mixed fleet: no errors ${errs.join(' | ')}`);

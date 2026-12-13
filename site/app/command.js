@@ -625,7 +625,7 @@ ${simNote(all)}
 // ---- Map -----------------------------------------------------------------------------------------------------------
 // The floor in blue isometric: each area a raised plate, each robot and machine a block where it is now, the mobile
 // robots' routes on the floor. Colour by health or by what each one is doing; every block opens its record.
-const mapView = { by: 'health' };
+const mapView = { by: 'health', view: 'plan', sel: null };
 const STATUS_FILL = { Working: 'm-ok', Charging: 'm-blue', Idle: 'm-watch', Fault: 'm-act', Offline: 'm-none' };
 const HEALTH_FILL = { ok: 'm-ok', watch: 'm-watch', act: 'm-act', learning: 'm-none' };
 function siteAreas(all) {
@@ -637,16 +637,65 @@ function siteAreas(all) {
   if (all.machines.length) { areas.push({ id: 'Machines', x: 0, y: 12, w: Math.max(10, arms.length * 12 - 2), h: 8 }); for (const m of all.machines) place[m.id] = 'Machines'; }
   return { areas, place };
 }
-function mapSvg(all) {
+// Where each robot and machine stands: in its area, spread on a small grid. Shared by the plan and the 3D view.
+function mapItems(all) {
   const { areas, place } = siteAreas(all), A = Object.fromEntries(areas.map(a => [a.id, a]));
   const items = [...all.rows, ...all.machines].map(r => {
     const at = r.kind === 'arm' || r.kind === 'machine' ? place[r.id.replace(/^m:/, '')] ?? place[r.id] : (r.status === 'Charging' && A.Charging ? 'Charging' : r.area);
     return { r, at: A[at] ? at : areas[0]?.id };
   });
-  // Spread the blocks in each area on a small grid.
   const byArea = {}; for (const it of items) (byArea[it.at] ||= []).push(it);
-  for (const [id, list] of Object.entries(byArea)) { const a = A[id], n = list.length, cols = Math.ceil(Math.sqrt(n * a.w / a.h)), rows = Math.ceil(n / cols);
+  for (const [id, list] of Object.entries(byArea)) { const a = A[id]; if (!a) continue; const n = list.length, cols = Math.ceil(Math.sqrt(n * a.w / a.h)), rows = Math.ceil(n / cols);
     list.forEach((it, k) => { it.x = a.x + a.w * ((k % cols) + 0.5) / cols; it.y = a.y + a.h * (Math.floor(k / cols) + 0.5) / rows; }); }
+  return { areas, A, items };
+}
+// The floor as a 2D plan, metres to the right and down: work areas, the charging zone, a restricted zone round each
+// arm (its reach), the mobile robots' routes, and every robot and machine as a marked shape. Selecting one opens the
+// panel beside the plan.
+const PLAN_FILL = { Working: 'p-ok', Charging: 'p-blue', Idle: 'p-watch', Fault: 'p-act', Offline: 'p-none' }, PLAN_HEALTH = { ok: 'p-ok', watch: 'p-watch', act: 'p-act', learning: 'p-none' };
+function mapPlan(all) {
+  const { areas, A, items } = mapItems(all);
+  const minX = Math.min(...areas.map(a => a.x)) - 2, minY = Math.min(...areas.map(a => a.y)) - 2, maxX = Math.max(...areas.map(a => a.x + a.w)) + 2, maxY = Math.max(...areas.map(a => a.y + a.h)) + 2;
+  const K = Math.min(40, 1000 / (maxX - minX)), X = v => ((v - minX) * K).toFixed(1), Y = v => ((v - minY) * K).toFixed(1), W = (maxX - minX) * K, Hh = (maxY - minY) * K;
+  const st = K >= 14 ? 1 : 5; let grid = ''; for (let x = Math.ceil(minX / st) * st; x <= maxX; x += st) grid += `<line class="${x % 5 ? 'g1' : 'g5'}" x1="${X(x)}" x2="${X(x)}" y1="0" y2="${Hh}"/>`; for (let y = Math.ceil(minY / st) * st; y <= maxY; y += st) grid += `<line class="${y % 5 ? 'g1' : 'g5'}" x1="0" x2="${W}" y1="${Y(y)}" y2="${Y(y)}"/>`;
+  const zone = a => /charg/i.test(a.id) ? 'zcharge' : /restrict|safety|keep/i.test(a.id) ? 'zrestrict' : 'zwork';
+  const zones = areas.map(a => `<g class="pzone ${zone(a)}"><rect x="${X(a.x)}" y="${Y(a.y)}" width="${(a.w * K).toFixed(1)}" height="${(a.h * K).toFixed(1)}"/><text x="${(+X(a.x) + 8).toFixed(1)}" y="${(+Y(a.y) + 18).toFixed(1)}">${esc(a.id)}</text></g>`).join('');
+  // A restricted zone round each arm: about its reach, drawn larger than life like the markers.
+  const reach = items.filter(it => it.r.kind === 'arm' && it.x != null).map(it => `<circle class="preach" cx="${X(it.x)}" cy="${Y(it.y)}" r="${(2.2 * K).toFixed(1)}"><title>${esc(it.r.name)}: restricted while it runs</title></circle>`).join('');
+  const centre = id => A[id] ? [A[id].x + A[id].w / 2, A[id].y + A[id].h / 2] : null;
+  const routes = all.rows.filter(r => r.kind === 'amr').map(r => { const R = all.fleet?.robots.find(x => x.id === r.id), a = centre(R?.area), b = centre(R?.to); if (!a || !b || R.area === R.to) return '';
+    return `<polyline class="proute${r.level === 'act' ? ' bad' : ''}" marker-end="url(#parrow)" points="${X(a[0])},${Y(a[1])} ${X(b[0])},${Y(a[1])} ${X(b[0])},${Y(b[1])}"><title>${esc(r.name)}: ${esc(R.task)}</title></polyline>`; }).join('');
+  const fill = r => mapView.by === 'status' ? PLAN_FILL[r.status] || PLAN_HEALTH[r.level] : PLAN_HEALTH[r.level] || 'p-none';
+  const mark = (r, x, y) => { const c = fill(r);
+    if (r.kind === 'arm') return `<circle class="pm ${c}" cx="${x}" cy="${y}" r="13"/><line class="pmi" x1="${x}" y1="${y}" x2="${+x + 9}" y2="${+y - 7}"/>`;
+    if (r.kind === 'humanoid') return `<rect class="pm ${c}" x="${+x - 10}" y="${+y - 10}" width="20" height="20" transform="rotate(45 ${x} ${y})"/>`;
+    if (r.kind === 'amr') return `<rect class="pm ${c}" x="${+x - 15}" y="${+y - 9}" width="30" height="18"/><line class="pmi" x1="${+x + 6}" y1="${+y - 9}" x2="${+x + 6}" y2="${+y + 9}"/>`;
+    return `<rect class="pm ${c}" x="${+x - 22}" y="${+y - 15}" width="44" height="30"/><rect class="pmi" x="${+x - 14}" y="${+y - 7}" width="16" height="10"/>`; };
+  const assets = items.filter(it => it.x != null).map(({ r, x, y }) => { const px = X(x), py = Y(y), label = r.name.replace(/^[^:]*:\s*/, '');
+    const say = `${r.name}, ${r.kind === 'machine' ? 'machine' : KINDS[r.kind]}${r.status ? `, ${r.status}` : ''}, ${LEVEL[r.level]}`;
+    return `<g class="passet${mapView.sel === r.id ? ' sel' : ''}" data-id="${esc(r.id)}" tabindex="0" role="button" aria-label="${esc(say)}" aria-pressed="${mapView.sel === r.id}"><title>${esc(say)}</title>${mark(r, px, py)}${r.level === 'act' || r.level === 'watch' ? `<text class="pflag ${r.level}" x="${+px + 14}" y="${+py - 12}">${r.level === 'act' ? '!' : '?'}</text>` : ''}<text class="plabel" x="${px}" y="${(+py + 30).toFixed(1)}" text-anchor="middle">${esc(label)}</text></g>`; }).join('');
+  return `<svg class="planmap" viewBox="-1 -1 ${(W + 2).toFixed(0)} ${(Hh + 2).toFixed(0)}" role="group" aria-label="Floor plan: ${items.length} robots and machines in ${areas.length} areas. Select one for its details.">
+<defs><marker id="parrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="parrowh"/></marker><pattern id="phatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" class="phatchl"/></pattern></defs>
+<rect class="pfloor" x="0" y="0" width="${W.toFixed(0)}" height="${Hh.toFixed(0)}"/><g class="pgrid">${grid}</g>${zones}${reach}${routes}${assets}
+<g class="pscale" transform="translate(${(W - 5 * K - 14).toFixed(0)} ${(Hh - 14).toFixed(0)})"><line x1="0" x2="${5 * K}" y1="0" y2="0"/><line x1="0" x2="0" y1="-4" y2="4"/><line x1="${5 * K}" x2="${5 * K}" y1="-4" y2="4"/><text x="${(5 * K / 2).toFixed(0)}" y="-6" text-anchor="middle">5 m</text></g></svg>`;
+}
+// The panel for the selected robot or machine: what it is doing and how it is, with a link to its record.
+function mapPanel(all) {
+  const r = [...all.rows, ...all.machines].find(x => x.id === mapView.sel);
+  if (!r) return `<h3>Select a robot or machine</h3><p class="small muted">Select any shape on the plan, or tab to it and press Enter, to see what it is doing and how it is.</p>`;
+  const f = (r.findings || []).filter(x => x.level === 'act' || x.level === 'watch');
+  return `<h3>${kindIcon(r.kind)} ${esc(r.name)}</h3><p class="small muted">${esc(r.kind === 'machine' ? 'Machine' : KINDS[r.kind])}${r.maker ? `, ${esc([r.maker, r.model].filter(Boolean).join(' '))}` : ''}${simTag(r)}</p>
+<dl class="pdl"><dt>Now</dt><dd>${r.status ? `<span class="stat ${STATUS_SIG[r.status]}">${sigIcon(STATUS_SIG[r.status])}${esc(r.status)}</span>` : '<span class="muted">n/a</span>'}${r.task ? `<span class="small muted">${esc(r.task)}</span>` : ''}</dd>
+<dt>Area</dt><dd>${esc(r.area || r.home || 'n/a')}</dd>
+${r.battery != null ? `<dt>Battery</dt><dd>${Math.round(r.battery)}%</dd>` : ''}
+<dt>Utilisation, 7 days</dt><dd>${pc(r.utilisation)}</dd>
+${r.done != null ? `<dt>${r.kind === 'arm' ? 'Cycles' : 'Tasks'}, 7 days</dt><dd>${num(r.done)}</dd>` : ''}
+<dt>Health</dt><dd><span class="lvl ${r.level}">${H.mark(r.level)}${LEVEL[r.level]}</span></dd></dl>
+${f.length ? `<ul class="pfind">${f.slice(0, 3).map(x => `<li class="${x.level}"><b>${esc(x.check)}</b><span class="small muted">${esc(x.detail || '')}</span></li>`).join('')}</ul>` : '<p class="small muted">No findings: at its normal.</p>'}
+<p><a class="btn secondary" href="${r.href}">Open its record</a></p>`;
+}
+function mapSvg(all) {
+  const { areas, A, items } = mapItems(all);
   const SIZE = { humanoid: [1.1, 1.1, 2.2], amr: [2.2, 1.5, 0.7], arm: [1.6, 1.6, 1.6], machine: [3.2, 2.4, 2] };
   const minX = Math.min(...areas.map(a => a.x)) - 3, minY = Math.min(...areas.map(a => a.y)) - 3, maxX = Math.max(...areas.map(a => a.x + a.w)) + 3, maxY = Math.max(...areas.map(a => a.y + a.h)) + 3;
   const c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6), K = 14;
@@ -697,13 +746,20 @@ function mapPage() {
   const key = mapView.by === 'status' ? [['m-ok', 'Working'], ['m-blue', 'Charging'], ['m-watch', 'Idle'], ['m-act', 'Fault'], ['m-none', 'Offline or not reporting']] : [['m-ok', 'OK'], ['m-watch', 'Watch'], ['m-act', 'Act now'], ['m-none', 'Learning']];
   const { areas } = siteAreas(all), rows = all.rows;
   const byArea = areas.map(a => { const rs = rows.filter(r => (r.kind === 'arm' ? siteAreas(all).place[r.id] : r.home) === a.id); return { a, rs, util: rs.some(r => r.tally) ? headline(addTallies(rs.map(r => r.tally).filter(Boolean))).utilisation : null }; }).filter(x => x.rs.length);
-  H.page(`${H.pageHead({ title: 'Map', sub: 'Where every robot is and how it is, on the floor. Select a block to open its record.', actions: `<div class="viewtabs" role="group" aria-label="Colour by">${[['health', 'Health'], ['status', 'What it is doing']].map(([k, w]) => `<button type="button" class="vtab" data-by="${k}" aria-pressed="${k === mapView.by}">${w}</button>`).join('')}</div>` })}
+  const qs = new URLSearchParams(location.hash.split('?')[1] || '').get('sel'); if (qs) { mapView.sel = qs; mapView.view = 'plan'; }
+  const plan = mapView.view === 'plan';
+  H.page(`${H.pageHead({ title: 'Map', sub: plan ? 'Where every robot is and how it is, on the floor plan. Select one for its details.' : 'Where every robot is and how it is, on the floor. Select a block to open its record.', actions: `<div class="viewtabs" role="group" aria-label="View">${[['plan', 'Plan'], ['iso', '3D']].map(([k, w]) => `<button type="button" class="vtab" data-view="${k}" aria-pressed="${k === mapView.view}">${w}</button>`).join('')}</div><div class="viewtabs" role="group" aria-label="Colour by">${[['health', 'Health'], ['status', 'What it is doing']].map(([k, w]) => `<button type="button" class="vtab" data-by="${k}" aria-pressed="${k === mapView.by}">${w}</button>`).join('')}</div>` })}
 ${simNote(all)}
-<div class="mapwrap">${mapSvg(all)}</div>
-<p class="tkey mkey">${key.map(([c, w]) => `<span><i class="${c}"></i>${w}</span>`).join('')}${all.fleet ? '<span><i class="m-route"></i>Mobile robot route</span>' : ''}</p>
+${plan ? `<div class="planwrap"><div class="mapwrap">${mapPlan(all)}</div><aside class="mpanel" id="mapPanel" aria-live="polite">${mapPanel(all)}</aside></div>` : `<div class="mapwrap">${mapSvg(all)}</div>`}
+<p class="tkey mkey">${key.map(([c, w]) => `<span><i class="${c}"></i>${w}</span>`).join('')}${all.fleet ? '<span><i class="m-route"></i>Mobile robot route</span>' : ''}${plan ? `${all.rows.some(r => r.kind === 'arm') ? '<span><i class="k-reach"></i>Restricted: arm reach</span>' : ''}<span><i class="k-work"></i>Work area</span>${siteAreas(all).areas.some(a => /charg/i.test(a.id)) ? '<span><i class="k-charge"></i>Charging</span>' : ''}` : ''}</p>
 <div class="cards c1"><div><h2>Areas</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Area</th><th class="n">Robots</th><th class="n">Utilisation, 7 days</th><th>Needs attention</th></tr></thead><tbody>${byArea.map(({ a, rs, util }) => `<tr><td>${esc(a.id)}</td><td class="n">${rs.length}</td><td class="n"><span class="obar ${sigOf(util, 0.7, 0.55)}"><i style="width:${((util || 0) * 100).toFixed(1)}%"></i></span>${pc(util)}</td><td>${rs.filter(r => r.level === 'act' || r.level === 'watch').map(r => `<a href="${r.href}" class="lvl ${r.level}">${H.mark(r.level)}${esc(r.name)}</a>`).join(' ') || '<span class="muted">None</span>'}</td></tr>`).join('')}</tbody></table></div></div></div>
 <p class="small muted"><a href="#/line">Line simulation and 3D plan of the arm cells</a></p>`, 'map', 'wide');
   document.querySelectorAll('[data-by]').forEach(b => b.onclick = () => { mapView.by = b.dataset.by; mapPage(); });
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { mapView.view = b.dataset.view; mapPage(); });
+  const pick = g => { mapView.sel = mapView.sel === g.dataset.id ? null : g.dataset.id;
+    document.querySelectorAll('.passet').forEach(x => { const on = x.dataset.id === mapView.sel; x.classList.toggle('sel', on); x.setAttribute('aria-pressed', on); });
+    document.getElementById('mapPanel').innerHTML = mapPanel(all); };
+  document.querySelectorAll('.passet').forEach(g => { g.onclick = () => pick(g); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(g); } }; });
 }
 
 // Pages the app routes to. helpers: everything from app.js this module draws with.

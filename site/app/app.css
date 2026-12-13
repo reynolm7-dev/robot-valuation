@@ -1296,3 +1296,32 @@ table.ftable.ctable td .ctask { display: none }
 .ubar { display: inline-block; vertical-align: middle; width: 64px; height: 4px; margin-right: 8px; background: var(--surface-sunken) }
 .ubar i { display: block; height: 100%; background: var(--ink-muted) }
 .ftable td .lvl + .small { display: block }
+/* Map: the 2D floor plan with zones, arm reach, routes and a selection panel */
+.planwrap { display: grid; grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr); gap: 16px; align-items: start }
+@media (max-width: 900px) { .planwrap { grid-template-columns: 1fr } }
+.planmap { width: 100%; height: auto; display: block; min-width: 560px }
+.planmap .pfloor { fill: var(--surface-sunken) }
+.planmap .pgrid line { stroke: var(--hairline); stroke-width: .5 } .planmap .pgrid .g5 { stroke-width: 1 }
+.planmap .pzone rect { fill: color-mix(in srgb, var(--surface) 80%, transparent); stroke: var(--rule-strong); stroke-width: 1 }
+.planmap .pzone text { font: 600 13px var(--font-sans); fill: var(--ink-muted) }
+.planmap .zcharge rect { fill: color-mix(in srgb, var(--sig-blue) 12%, var(--surface)); stroke: var(--sig-blue); stroke-dasharray: 5 3 }
+.planmap .zrestrict rect, .planmap .preach { fill: url(#phatch); stroke: var(--sig-watch); stroke-width: 1; stroke-dasharray: 4 3 }
+.planmap .phatchl { stroke: color-mix(in srgb, var(--sig-watch) 35%, transparent); stroke-width: 2 }
+.planmap .proute { fill: none; stroke: var(--sig-blue); stroke-width: 2; stroke-dasharray: 7 4 } .planmap .proute.bad { stroke: var(--sig-act) }
+.planmap .parrowh { fill: var(--sig-blue) }
+.planmap .passet { cursor: pointer; outline: none }
+.planmap .pm { stroke: var(--ground); stroke-width: 2 }
+.planmap .pmi { fill: none; stroke: var(--ground); stroke-width: 2 }
+.planmap .p-ok { fill: var(--sig-ok) } .planmap .p-watch { fill: var(--sig-watch) } .planmap .p-act { fill: var(--sig-act) } .planmap .p-blue { fill: var(--sig-blue) } .planmap .p-none { fill: #9aa5b1 }
+.planmap .plabel { font: 500 11px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--surface-sunken); stroke-width: 3px }
+.planmap .pflag { font: 700 13px var(--font-sans); paint-order: stroke; stroke: var(--surface-sunken); stroke-width: 3px } .planmap .pflag.act { fill: var(--sig-act) } .planmap .pflag.watch { fill: var(--sig-watch) }
+.planmap .passet:hover .pm, .planmap .passet:focus-visible .pm { stroke: var(--ink) }
+.planmap .passet.sel .pm { stroke: var(--brass); stroke-width: 3 }
+.planmap .pscale line { stroke: var(--ink-muted) } .planmap .pscale text { font: 500 11px var(--font-sans); fill: var(--ink-muted) }
+.mpanel { border: 1px solid var(--rule-strong); background: var(--surface); padding: 16px }
+.mpanel h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 20px }
+.pdl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 12px 0 }
+.pdl dt { color: var(--ink-muted); font-size: 13px } .pdl dd { margin: 0 } .pdl dd .small { display: block }
+.pfind { list-style: none; padding: 0; margin: 0 0 12px } .pfind li { border-left: 3px solid var(--sig-watch); padding: 4px 8px; margin-bottom: 6px } .pfind li.act { border-left-color: var(--sig-act) } .pfind li span { display: block }
+.mkey i.k-reach { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--sig-watch) 45%, transparent) 0 2px, transparent 2px 5px); outline: 1px dashed var(--sig-watch) }
+.mkey i.k-work { background: var(--surface); outline: 1px solid var(--rule-strong) } .mkey i.k-charge { background: color-mix(in srgb, var(--sig-blue) 20%, var(--surface)); outline: 1px dashed var(--sig-blue) }
