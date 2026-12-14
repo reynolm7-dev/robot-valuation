@@ -8,6 +8,7 @@ Uptime, utilisation and OEE come only from `monitor/scorecard.mjs`. Do not work 
 - Uptime = running / planned. It is the A in OEE.
 - Utilisation = running / every clock hour.
 - OEE = uptime × performance × quality.
+- Downtime cost = lost planned hours × the site's `eurPerStoppedHour` when set (the factory's own figure wins); otherwise lost parts × `eurPerPart`. Pass both to `headline`.
 - A group's number comes from the summed tally. It is never an average of the robots' shares.
 - The definition text is `HEADLINE[k].how`. Show that text; don't write your own.
 - Pages that use this:
@@ -23,3 +24,4 @@ Found by replaying the URSim recording as a new site (13 Dec 2026):
 - A site with no robots gets the `noData(tab, title)` card on every command page instead of empty charts.
 - Financial projections append how much data they rest on (`dataDays()`) until a full week exists.
 - Any share divided by elapsed hours must guard zero: the "today" period can be zero hours long.
+- The day 1 email (`monitor/dayone.mjs`, app `#/dayone`) takes its numbers from `tally`/`headline` over the first full shift; its "surprising" sentence is rule-based and ordered, so add rules there, not in the page.
