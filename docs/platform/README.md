@@ -43,3 +43,12 @@ public repository.
   each kind of robot, plus labour cost, finance rate and margin per part. Financials linked to "Add your own" before,
   but Settings had no form for it.
 - 18 new unit tests (140 in all).
+
+### 15 December 2026: component kit
+- Buttons, fields, tabs and tables follow BoardUI's sizing and states, kept in Halberd's charcoal, brass and square edges.
+  The code is Halberd's own; no BoardUI code or dependencies are used.
+  - Controls are 40px tall, or 44px on touch screens. Small buttons are 32px.
+  - Buttons have hover, pressed and disabled states. Primary buttons turn brass on hover.
+  - Fields have quiet borders and a brass ring on focus, plus a red invalid state.
+  - Selects have a brass chevron, and checkboxes are brass instead of the browser's default blue.
+  - Tables have a sans-serif header, row hover, and edge fades when they scroll sideways on a phone.

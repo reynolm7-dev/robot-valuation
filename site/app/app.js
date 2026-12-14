@@ -2622,3 +2622,16 @@ $('setPasswordForm').onsubmit = e => { e.preventDefault();
   busy(e.submitter, async () => { await setPassword(new FormData(e.target).get('password')); say('Password saved.'); location.hash = '#/overview'; location.reload(); }); };
 
 start().catch(e => { console.error(e); say(e.message, true); if (!session() && !isDemo) show('signInView'); });
+
+// Edge fades on tables that scroll sideways (app.css: .tablewrap[data-fade]). One listener for every table.
+{
+  const fade = w => {
+    const max = w.scrollWidth - w.clientWidth, v = max > 1 ? [w.scrollLeft > 1 && 'l', w.scrollLeft < max - 1 && 'r'].filter(Boolean).join(' ') : '';
+    if ((w.dataset.fade || '') !== v) { if (v) w.dataset.fade = v; else delete w.dataset.fade; }
+  };
+  const all = () => document.querySelectorAll('.tablewrap').forEach(fade);
+  let raf = 0; const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(all); };
+  document.addEventListener('scroll', e => { if (e.target instanceof Element && e.target.matches('.tablewrap')) fade(e.target); }, true);
+  addEventListener('resize', soon);
+  new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
+}

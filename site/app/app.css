@@ -1452,3 +1452,51 @@ textarea.mailtext { width: 100%; font: 15px/1.5 var(--font-sans); margin-top: 12
   .dbars li > span:first-child { grid-area: l } .dbars .dneg { grid-area: n } .dbars .dpos { grid-area: p } .dbars b { grid-area: v }
 }
 .weaklist .wtop a { display: inline-flex; align-items: center; gap: 6px } .weaklist .kic { display: inline-block; margin: 0 }
+
+/* Component kit (15 Dec 2026). Sizing and states taken from BoardUI's buttons, inputs, tabs and tables,
+   kept in Halberd's charcoal, brass, Barlow and square edges. Applies only to the plain controls; chips, tabs and toggles keep their own rules. */
+:root { --ctl-h: 40px; --ctl-h-s: 32px; --ctl-ms: 120ms }
+@media (pointer: coarse) { :root { --ctl-h: 44px; --ctl-h-s: 40px } }
+:is(button:not([class]), button[class=""], button.secondary, button.small, button.danger, .btn) {
+  min-height: var(--ctl-h); padding: 0 16px; gap: 8px; justify-content: center; font: 600 15px/1 var(--font-sans);
+  transition: background-color var(--ctl-ms) ease, border-color var(--ctl-ms) ease, color var(--ctl-ms) ease, box-shadow var(--ctl-ms) ease }
+:is(button:not([class]), button[class=""], button.small:not(.secondary), .btn:not(.secondary):not(.ghost)):hover { background: var(--brass); border-color: var(--brass); color: var(--on-brass) }
+:is(button:not([class]), button[class=""], button.small:not(.secondary), .btn:not(.secondary):not(.ghost)):active { box-shadow: inset 0 2px 0 rgba(0, 0, 0, .28) }
+:is(button.secondary, .btn.secondary, .btn.ghost):hover { border-color: var(--ink); background: var(--surface) }
+:is(button.secondary, .btn.secondary, .btn.ghost):active { background: var(--surface-sunken) }
+:is(button.small, .btn.small) { min-height: var(--ctl-h-s); padding: 0 10px; font-size: 13.5px }
+button.danger.secondary { color: var(--flagged); border-color: color-mix(in srgb, var(--flagged) 55%, transparent) }
+button.danger.secondary:hover { border-color: var(--flagged); background: color-mix(in srgb, var(--flagged) 10%, var(--surface)) }
+:is(button:not([class]), button[class=""], button.secondary, button.small, button.danger):is(:disabled, [aria-disabled="true"]),
+.btn[aria-disabled="true"] { background: transparent; color: var(--ink-muted); border-color: var(--hairline); box-shadow: none; cursor: not-allowed }
+
+/* Fields: filled, quiet border, brass ring on focus, a clear invalid state */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea {
+  min-height: var(--ctl-h); padding: 8px 12px; border-color: var(--hairline);
+  transition: border-color var(--ctl-ms) ease, box-shadow var(--ctl-ms) ease }
+:is(input, select, textarea):hover:not(:disabled):not(:focus) { border-color: var(--rule-strong) }
+:is(input, select, textarea):focus-visible, :is(input, select, textarea):focus { outline: none; border-color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass) }
+:is(input, select, textarea)[aria-invalid="true"] { border-color: var(--flagged); box-shadow: inset 0 0 0 1px var(--flagged) }
+:is(input, select, textarea):disabled { color: var(--ink-muted); background: var(--ground); cursor: not-allowed }
+input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: .8 }
+select { appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%), linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat }
+select:focus { background-image: linear-gradient(45deg, transparent 50%, var(--brass) 50%), linear-gradient(135deg, var(--brass) 50%, transparent 50%) }
+input[type=checkbox], input[type=radio] { accent-color: var(--brass); cursor: pointer }
+.hint { display: block; margin-top: 4px; font: 500 13px/18px var(--font-sans); color: var(--ink-muted) }
+
+/* Tables: quieter header, row hover, and edge fades when a table scrolls sideways */
+th { font: 600 13px/1.3 var(--font-sans); color: var(--ink-muted); letter-spacing: .01em }
+tbody tr { transition: background-color var(--ctl-ms) ease }
+tbody tr:hover > td { background: color-mix(in srgb, var(--ink) 4%, transparent) }
+.tablewrap[data-fade~="l"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px) }
+.tablewrap[data-fade~="r"] { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px) }
+.tablewrap[data-fade~="l"][data-fade~="r"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent) }
+
+/* Tabs: hover tint and a count chip beside the label */
+.subnav a, .rtabs a { transition: color var(--ctl-ms) ease, border-color var(--ctl-ms) ease }
+.subnav a:hover:not([aria-current="page"]), .rtabs a:hover:not([aria-current="page"]) { border-bottom-color: var(--hairline) }
+.tcount { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; font: 600 12px/1 var(--font-sans); font-variant-numeric: tabular-nums; background: var(--surface); color: var(--ink-muted); border: 1px solid var(--hairline) }
+[aria-current="page"] .tcount { color: var(--ink); border-color: var(--brass) }
+@media (prefers-reduced-motion: reduce) { :root { --ctl-ms: 0ms } }
