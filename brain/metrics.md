@@ -4,6 +4,7 @@ Uptime, utilisation and OEE come only from `monitor/scorecard.mjs`. Do not work 
 
 - `tally(robots, { from, to, cfg })` covers the arms. `fleetTally` covers mobile robots and humanoids and returns the same shape. `addTallies` sums tallies for a group, and `headline(x)` turns a tally into the numbers.
 - Planned hours are the shifts in Settings, on their working days (`days` on a shift; `plannedAt` in shifts.mjs). With no shifts set, every hour counts.
+- A robot's planned and clock hours start at its first recorded hour (`hoursFrom` in scorecard.mjs). Hours before monitoring began are not downtime: on a real site they would otherwise read as days of stoppage.
 - Uptime = running / planned. It is the A in OEE.
 - Utilisation = running / every clock hour.
 - OEE = uptime × performance × quality.
@@ -14,3 +15,11 @@ Uptime, utilisation and OEE come only from `monitor/scorecard.mjs`. Do not work 
   - command.js: `canonFleet`, `groupScore` (Overview), `robotScore` and `utilByDay` (the analysis half of Intelligence, which took over Analytics on 13 Dec 2026).
 - The test "the demo factory: the group number is the robots added up" in monitor/scorecard.test.mjs guards this.
 - Before 13 Dec 2026 the Overview divided by switched-on time and showed about 91%, while the Scorecard showed about 50%. That mismatch is why this rule exists.
+
+## Real sites, first days
+
+Found by replaying the URSim recording as a new site (13 Dec 2026):
+- While Halberd learns a robot's normal, `armRows` in command.js falls back to the raw last 7 days of hours, and `healthOf` returns null. Pages say when findings start with `learnNote(rows)`; never claim "all normal" before the baseline exists.
+- A site with no robots gets the `noData(tab, title)` card on every command page instead of empty charts.
+- Financial projections append how much data they rest on (`dataDays()`) until a full week exists.
+- Any share divided by elapsed hours must guard zero: the "today" period can be zero hours long.
