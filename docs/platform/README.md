@@ -11,8 +11,21 @@ public repository.
 5. [Unified data model](05-data-model.md)
 6. [UX and design](06-ux.md)
 7. [Technical roadmap](07-roadmap.md)
+8. [Phase 1: data foundation](08-foundation.md)
 
 ## Changelog
+
+### 15 December 2026: Phase 1, data foundation
+- **Unified model** (`monitor/model.mjs`). Organisation, site, line, asset, hours, task and typed events, built once
+  per loaded site. Line and site figures are their assets' records added up.
+- **Metric registry** (`monitor/metrics.mjs`). 32 operational and financial metrics with a unit, calculation, source,
+  levels, period and basis. The new Definitions page lists them.
+- **Asset profile.** Robot pages have a Profile tab, and fleet asset pages show the same profile: identity,
+  performance, maintenance (failures, MTBF, MTTR, maintenance cost from records), money and intelligence, then events.
+- **One planned time.** The anomaly and "what changed" feed now counts shifts as planned time, the same as the
+  scorecard.
+- **Tests** (`monitor/model.test.mjs`): the 7 reconciliation rules, plus MTBF and MTTR, ids and definitions.
+  See [08-foundation.md](08-foundation.md).
 
 ### 14 December 2026: intelligence and asset economics
 - **Anomalies** (`monitor/anomaly.mjs`). Each robot's day is checked against its previous 14 working days, using the

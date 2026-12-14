@@ -13,6 +13,8 @@ import { anomalies, METRICS, BASE_DAYS, MIN_DAYS, WATCH_Z, ACT_Z } from './engin
 import { whatChanged } from './engine/explain.js';
 import { economics, weakest, scenario, sensitivity, SCENARIOS, econTable } from './engine/economics.js';
 import { ask, matchAsk, ASK, KIND_LABEL as ASK_KIND } from './engine/ask.js';
+import { buildModel, factsOf, historyOf, maintenanceSpend, feedHours } from './engine/model.js';
+import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
 
 let H = null;   // helpers from app.js, set once by commandPages()
 const DAY = 86400;
@@ -104,14 +106,20 @@ function ctxOf(all, cost) {
 // ---- History, anomalies, changes and economics ---------------------------------------------------------------------
 // Each robot's hours in one shape (minutes and units), for anomaly checks and "what changed". Arms report powered and
 // productive time and their cycles; humanoids and mobile robots report planned, working, waiting, charging and faults.
+// Each robot's hours in one shape from the unified model (engine/model.js): planned by the shifts, as the scorecard
+// counts them, so the anomaly checks and "what changed" use the same planned time as uptime and OEE.
 function assetHours(all) {
-  const byId = new Map(all.rows.map(r => [r.id, r])), out = [], A = r => ({ id: r.id, name: r.name, href: r.href, kind: r.kind });
-  if (all.fleet) for (const R of all.fleet.robots) { const r = byId.get(R.id); if (!r) continue;
-    out.push({ asset: A(r), hours: all.fleet.hours.filter(h => h.id === R.id).map(h => ({ t: h.from, planned: h.sched, work: h.work, units: h.done, failed: h.failed, wh: h.wh, cycSec: h.work * 60, cycN: h.done + h.failed, fault: h.fault, wait: h.idle, charge: h.charge, maint: h.maint })) }); }
-  for (const R of H.state.robots) { const r = byId.get(R.serial); if (!r) continue;
-    out.push({ asset: A(r), hours: R.hours.map(x => { const q = x.summary || {}, on = q.poweredMinutes || 0, work = (q.productiveShare || 0) * on, cyc = q.cycles || [];
-      return { t: Date.parse(x.periodFrom) / 1000, planned: on, work, units: cyc.length, failed: 0, wh: q.energyWh ?? null, cycSec: cyc.reduce((n, c) => n + (Array.isArray(c) ? c[1] : c.seconds || 0), 0), cycN: cyc.length, fault: 0, wait: Math.max(0, on - work), charge: 0, maint: 0 }; }) }); }
-  return out;
+  const byId = new Map(all.rows.map(r => [r.id, r]));
+  return feedHours(modelOf(), a => { const r = byId.get(a.id); return r ? { id: r.id, name: r.name, href: r.href, kind: r.kind } : null; });
+}
+// The unified model for the site in view, built once per load of the data (and again after settings change).
+const MODELS = new WeakMap();
+function modelOf() {
+  const st = H.state, hit = MODELS.get(st.robots);
+  if (hit && hit.settings === st.data.settings && hit.fixes === (st.data.settings.fixes || []).length) return hit.M;
+  const M = buildModel({ data: st.data, robots: st.robots, site: st.site });
+  MODELS.set(st.robots, { M, settings: st.data.settings, fixes: (st.data.settings.fixes || []).length });
+  return M;
 }
 const dataEndOf = all => fleetEnd(all.fleet) || H.dataEnd();
 function anomOf(all) { return anomalies(assetHours(all), dayStartOf); }
@@ -446,6 +454,7 @@ ${kpi({ word: false, id: 'pCost', k: 'Cost per task', v: eur2(cost?.perTask), su
 <div><h2>This robot</h2><figure class="kindart"><img src="${r.kind === 'humanoid' ? '../img/drawn/humanoid.svg' : '../img/drawn/amr.svg'}" width="${r.kind === 'humanoid' ? 760 : 960}" height="${r.kind === 'humanoid' ? 900 : 720}" alt="" loading="lazy"></figure><p class="small muted cardfoot">Not any maker's robot: drawn the way ${r.kind === 'humanoid' ? 'humanoids are' : 'mobile robots are'} built. In brass, what the command centre follows: ${r.kind === 'humanoid' ? 'the hip, knee and shoulder joints' : 'the battery gauge and the charging contacts'}.</p></div></div>
 <div class="cards c3"><div><h2>Battery</h2>${batSvg}<p class="small muted cardfoot">The last ${bat.length} hours on shift. Runs about ${r.kind === 'humanoid' ? 'four' : 'six'} hours from a full charge when new.</p></div>
 <div><h2>Each day</h2><table class="mini"><thead><tr><th>Day</th><th class="n">Working</th><th class="n">Tasks</th>${r.kind === 'humanoid' ? '<th class="n">Hottest joint</th>' : ''}</tr></thead><tbody>${days.filter(d => d.sched).map(d => `<tr><td>${esc(new Date(d.d * 1000).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td class="n">${pc(d.work / d.sched)}</td><td class="n">${num(d.done)}</td>${r.kind === 'humanoid' ? `<td class="n">${d.jc.toFixed(0)} °C</td>` : ''}</tr>`).join('')}</tbody></table></div><div><h2>Service</h2>${sv ? `<p class="hbig">${num(sv.hours)} h</p><p class="small">of work left before the next service${sv.days != null ? `, about ${num(sv.days)} working days` : ''}. Every ${num(sv.every)} h.</p>` : '<p class="small muted">No service interval.</p>'}<p class="cardfoot"><a class="btn secondary" href="#/maintenance">Maintenance</a></p></div></div>
+${profileHtml(id)}
 <div class="cards c1"><div><h2>Recent tasks</h2>${taskTable(t.list.slice(0, 12), false)}<p class="small muted cardfoot"><a href="#/tasks?robot=${encodeURIComponent(id)}">Every task</a></p></div></div>`, 'fleet', 'wide');
 }
 
@@ -646,7 +655,9 @@ ${analysisFilters(all)}<div id="anBody"></div>`, 'intelligence', 'wide');
   document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => show(b.dataset.q));
   document.getElementById('askForm').onsubmit = e => { e.preventDefault(); const m = matchAsk(document.getElementById('askQ').value, all.rows.filter(r => r.kind !== 'machine'));
     if (m) show(m.id, m.assetId); else { const el = document.getElementById('ans'); el.innerHTML = `<p>Halberd answers the questions above, and questions about a robot by its name, from this site's own data. It doesn't guess at others.</p>`; el.hidden = false; el.focus(); } };
-  const q = new URLSearchParams(location.hash.split('?')[1] || '').get('q'); if (q && ASK.some(x => x.id === q)) { show(q); document.getElementById('askHead').scrollIntoView(); }
+  const qp = new URLSearchParams(location.hash.split('?')[1] || ''), q = qp.get('q'), qid = qp.get('id');
+  if (q === 'asset' && qid && all.rows.some(r => r.id === qid)) { show('asset', qid); document.getElementById('askHead').scrollIntoView(); }
+  else if (q && ASK.some(x => x.id === q)) { show(q); document.getElementById('askHead').scrollIntoView(); }
 }
 
 // ---- Safety --------------------------------------------------------------------------------------------------------
@@ -1259,8 +1270,58 @@ function editorInit(all) {
 }
 
 // Pages the app routes to. helpers: everything from app.js this module draws with.
+// ---- Asset profile and metric definitions (unified model) ------------------------------------------------------
+const defLink = k => `<a class="mdef" href="#/definitions#m-${k}" title="${esc(METRIC_DEFS[k].how)}">${esc(METRIC_DEFS[k].name)}</a>`;
+const mrow = (k, v, b) => `<tr><th scope="row">${defLink(k)}</th><td class="n">${esc(fmtMetric(k, v))}</td><td>${basis(b || METRIC_DEFS[k].basis)}</td></tr>`;
+const EV_LABEL = { maintenance: 'Maintenance', fault: 'Fault', safety: 'Safety', program: 'Program' };
+// One asset's identity, performance, maintenance, money and intelligence, all from the unified model and the same
+// economics as Financials. Shown on every asset page.
+export function profileHtml(id) {
+  const M = modelOf(), a = M.assets.find(x => x.id === id);
+  if (!a) return '';
+  const all = allRows(), end = M.site.end, wk = { from: end - 7 * DAY, to: end }, mo = { from: end - 28 * DAY, to: end };
+  const f = factsOf(M, { asset: id }, wk), f28 = factsOf(M, { asset: id }, mo);
+  const labour = +H.state.data.settings.labourEurPerHour || LABOUR_EUR_PER_HOUR, sp = maintenanceSpend(M, { asset: id }, mo, { labour });
+  const ev = historyOf(M, id, { types: ['maintenance', 'fault', 'safety'], ...mo });
+  const E = economics(econRows(all), econOpts(all)), x = E.per.find(p => p.row.id === id);
+  const an = anomOf(all).list.filter(z => z.asset.id === id), row = all.rows.find(r => r.id === id);
+  const line = M.lines.find(L => L.id === a.line), first = M.hours.get(id)?.[0]?.t;
+  const dl = [['Asset ID', id], ['Type', a.kind === 'arm' ? 'Robot arm' : KINDS[a.kind] || a.kind], ['Maker and model', [a.maker, a.model].filter(Boolean).join(' ') || 'n/a'],
+    ['Line', `${a.line}${line?.last === id ? ', sets its output' : ''}`], ['Area', a.area || 'n/a'], ['First record', first ? dShort(first) : 'n/a'],
+    ['Status', row?.status || 'n/a'], ['Data', a.source === 'simulated' ? 'Simulated demo data' : 'Connected robot']];
+  const mtbf = f28.mtbf ?? f28.mtbfAtLeast;
+  return `<section class="aprofile" aria-labelledby="apHead"><p class="sechead" id="apHead" role="heading" aria-level="2">Asset profile</p>
+<p class="small muted">One record for this asset: every figure below comes from the same hours and events as Overview, Production, Intelligence and Financials. Hover a name for how it is worked out, or open <a href="#/definitions">every definition</a>.</p>
+<div class="cards c3"><div><h2>Identity</h2><dl class="apdl">${dl.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
+<div><h2>Performance, 7 days</h2><table class="mini aptable"><tbody>
+${mrow('availability', f.availability)}${mrow('utilisation', f.utilisation)}${mrow('oee', f.oee)}${mrow('runtime', f.runtime)}${mrow('downtime', f.downtime)}${mrow('throughput', f.throughput)}${mrow('cycleTime', f.cycleTime)}${mrow('energy', f.energy)}
+</tbody></table></div>
+<div><h2>Maintenance, 28 days</h2><table class="mini aptable"><tbody>
+${mrow('failures', f28.failures)}<tr><th scope="row">${defLink('mtbf')}</th><td class="n">${f28.mtbf == null ? `at least ${esc(fmtMetric('mtbf', mtbf))}` : esc(fmtMetric('mtbf', mtbf))}</td><td>${basis('calculated')}</td></tr>
+${mrow('mttr', f28.mttr)}${mrow('maintenanceTime', f28.maintenanceTime)}${mrow('maintenanceCost', sp.priced || sp.partsEur ? sp.total : null)}
+</tbody></table><p class="small muted cardfoot">${sp.events} maintenance event${sp.events === 1 ? '' : 's'}${sp.events > sp.priced ? `, ${sp.events - sp.priced} without recorded hours, so not priced` : ''}. Labour at €${labour} an hour.</p></div></div>
+<div class="cards c2"><div><h2>Money, a year</h2>${x ? `<table class="mini aptable"><tbody>${mrow('capex', x.capital)}${mrow('costPerHour', x.perHour)}${mrow('costPerUnit', x.perUnit)}${mrow('labourSavings', x.labour)}${mrow('roi', x.roi)}<tr><th scope="row">${defLink('payback')}</th><td class="n">${x.payback ? `${x.payback.toFixed(1)} years` : 'not within its life'}</td><td>${basis('projected')}</td></tr></tbody></table>
+<p class="small muted cardfoot">The same figures as <a href="#/financials">Financials</a>, from the last 7 days scaled to a year. Prices are typical until you set your own in <a href="#/settings#setCosts">Settings</a>.</p>` : '<p class="small muted">No cost profile for this kind of asset.</p>'}</div>
+<div><h2>Intelligence</h2>${an.length ? `<ul class="ablocks">${an.map(z => `<li>${atag('calculated')}<span>${esc(z.text)}</span></li>`).join('')}</ul>` : '<p class="small">Nothing unusual in the last 7 days against its own last 14 working days.</p>'}
+${(row?.findings || []).length ? `<p class="small">${row.findings.length} finding${row.findings.length > 1 ? 's' : ''} from its health checks: see Health above.</p>` : ''}<p class="small muted cardfoot"><a href="#/intelligence?q=asset&id=${encodeURIComponent(id)}">Ask Halberd about this asset</a></p></div></div>
+<div class="cards c1"><div><h2>Events, 28 days</h2>${ev.length ? `<div class="tablewrap"><table class="ftable stack-sm"><thead><tr><th>When</th><th>Type</th><th>What</th><th class="n">Length</th><th>Source</th></tr></thead><tbody>
+${ev.slice(0, 12).map(e => `<tr><td data-label="When">${esc(dShort(e.t))}</td><td data-label="Type">${esc(EV_LABEL[e.type] || e.type)}</td><td data-label="What">${esc(e.kind)}${e.partsEur ? `<span class="small muted"> Parts €${num(e.partsEur)}</span>` : ''}</td><td class="n" data-label="Length">${e.dur != null ? `${Math.round(e.dur)} min` : 'not recorded'}</td><td data-label="Source">${esc(e.source)}</td></tr>`).join('')}
+</tbody></table></div>${ev.length > 12 ? `<p class="small muted">The 12 newest of ${ev.length}.</p>` : ''}` : '<p class="small muted">No faults, safety events or maintenance in the last 28 days.</p>'}</div></div></section>`;
+}
+
+// Every metric Halberd shows: what it measures, its unit, how it is worked out, where the data comes from and its basis.
+function definitionsPage() {
+  const groups = ['Operational', 'Financial'], LV = { asset: 'Asset', line: 'Line', site: 'Site' };
+  H.page(`${H.anNav ? H.anNav('definitions') : ''}${H.pageHead({ title: 'Metric definitions', sub: 'One definition for each figure, used on every page. Utilisation, availability and OEE measure different things: each says how.' })}
+${groups.map(g => `<div class="cards c1"><div><h2>${g}</h2><div class="tablewrap"><table class="ftable stack-sm deftable"><thead><tr><th>Metric</th><th>What it measures</th><th>How it is worked out</th><th>Unit</th><th>Data</th><th>Levels</th><th>Basis</th></tr></thead><tbody>
+${Object.entries(METRIC_DEFS).filter(([, d]) => d.group === g).map(([k, d]) => `<tr id="m-${k}"><th scope="row" data-label="Metric">${esc(d.name)}</th><td data-label="What it measures">${esc(d.what)}${d.not ? `<span class="small muted"> ${esc(d.not)}</span>` : ''}</td><td data-label="How">${esc(d.how)}</td><td data-label="Unit">${esc(d.unit)}</td><td data-label="Data">${esc(d.source)}</td><td data-label="Levels">${d.levels.map(l => LV[l]).join(', ')}</td><td data-label="Basis">${basis(d.basis)}</td></tr>`).join('')}
+</tbody></table></div></div></div>`).join('')}
+<p class="small muted">Measured: read from the robot or machine. Calculated: arithmetic on measured records. Estimated: uses an assumption, such as a typical price. Projected: scaled forward in time. A line's figure is its assets' records added up, and its output is counted at its last asset.</p>`, 'intelligence');
+  const t = location.hash.split('#')[2]; if (t) document.getElementById(t)?.scrollIntoView();
+}
+
 export function commandPages(helpers) {
   H = helpers;
-  return { overview: overviewPage, fleet: fleetPage, tasks: tasksPage, maintenance: maintenancePage, intelligence: intelligencePage, safety: safetyPage, production: productionPage, financials: financialsPage, analytics: () => location.replace('#/intelligence'), map: mapPage };
+  return { overview: overviewPage, fleet: fleetPage, tasks: tasksPage, maintenance: maintenancePage, intelligence: intelligencePage, safety: safetyPage, production: productionPage, financials: financialsPage, analytics: () => location.replace('#/intelligence'), map: mapPage, definitions: definitionsPage };
 }
 export { TYPICAL, KINDS };

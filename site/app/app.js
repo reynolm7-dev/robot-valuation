@@ -35,7 +35,7 @@ import { econTable } from './engine/economics.js';
 import { HEADLINE, METRICS, STATES, tally, fleetTally, addTallies, headline, change, signedOff, robotState } from './engine/scorecard.js';
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
-import { commandPages } from './command.js';
+import { commandPages, profileHtml } from './command.js';
 
 const $ = id => document.getElementById(id);
 const here = location.origin + location.pathname;
@@ -600,7 +600,7 @@ async function robotPage(serial, sub) {
   // A site's reports name their robot in the title ("…, serial 20235300101"); one without a serial can only be placed
   // when the site has a single robot.
   const reports = state.data.reports.filter(x => reportRobot(x) === r.serial);
-  const T = [['health', 'Health'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Reports'], ['timeline', 'Timeline'], ['notes', 'Notes']];
+  const T = [['health', 'Health'], ['profile', 'Profile'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Reports'], ['timeline', 'Timeline'], ['notes', 'Notes']];
   const tab = T.some(([k]) => k === sub) ? sub : 'health';
   const bc = a.base?.meanCurrent?.[j], nc = a.now?.meanCurrent?.[j];
   const gauge = tab === 'health' && bc > 0 && nc > 0 ? comparator({ joint: JOINTS[j], base: bc, now: nc, limits: LIMITS.currentRise }) : null;
@@ -619,6 +619,7 @@ ${state.robots.length > 1 ? `<h2>Compare with another robot</h2>
 <p>Each robot against its own normal, the median of its first 3 days, so robots doing different jobs can share a chart.</p>
 <div class="row inputs"><label>Compare with <select id="cmpWith"><option value="">Choose a robot</option>${state.robots.filter(x => x.serial !== r.serial).map(x => `<option value="${esc(x.serial)}">${esc(nameOf(x))}</option>`).join('')}</select></label></div>
 <div id="cmpOut"></div>` : ''}`,
+    profile: () => profileHtml(r.serial),
     production: () => `<h2>OEE this week</h2>${oeeHtml([{ name: nameOf(r), o: insightsOf(r)?.oee }])}${renderProduction(a.production, site)}${programsHtml(r)}`,
     wear: () => `${serviceHtml(r)}${renderWear(a.trend, a.spares)}`,
     energy: () => `${renderEnergy(a.power, site.raw.priceEurPerKwh) || '<h2>Energy</h2><p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>'}
@@ -2025,7 +2026,7 @@ ${sp ? `<h2>${esc(sp.shift || 'Last 8 hours')}, ${esc(dayOf(sp.from))}, ${esc(hm
 // ---- Analytics: one period, against one comparison, in a fixed set of views ------------------------------------
 // Overview here; the scorecard, explore, the reports and the shop-floor board sit beside it as tabs.
 const anView = { period: '7', cmp: true };
-const AN_TABS = [['intelligence', 'Insights', '#/intelligence'], ['scorecard', 'Scorecard', '#/scorecard'], ['periods', 'Periods', '#/periods'], ['explore', 'Explore', '#/explore'], ['reports', 'Reports', '#/reports'], ['tv', 'Live view', '#/tv']];
+const AN_TABS = [['intelligence', 'Insights', '#/intelligence'], ['scorecard', 'Scorecard', '#/scorecard'], ['periods', 'Periods', '#/periods'], ['explore', 'Explore', '#/explore'], ['reports', 'Reports', '#/reports'], ['tv', 'Live view', '#/tv'], ['definitions', 'Definitions', '#/definitions']];
 const anNav = cur => !AN_TABS.some(([k]) => k === cur) ? '' : `<nav class="subnav" aria-label="Intelligence">${AN_TABS.map(([k, l, h]) => `<a href="${h}"${k === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 // The hour or day buckets of a span, and the same buckets moved back by `back` seconds (whole days kept on local midnights).
 function bucketsOf(sp, back = 0) {

@@ -1500,3 +1500,15 @@ tbody tr:hover > td { background: color-mix(in srgb, var(--ink) 4%, transparent)
 .tcount { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; font: 600 12px/1 var(--font-sans); font-variant-numeric: tabular-nums; background: var(--surface); color: var(--ink-muted); border: 1px solid var(--hairline) }
 [aria-current="page"] .tcount { color: var(--ink); border-color: var(--brass) }
 @media (prefers-reduced-motion: reduce) { :root { --ctl-ms: 0ms } }
+
+/* Asset profile and metric definitions (unified model, 15 Dec 2026) */
+.aprofile { margin-top: 28px }
+.apdl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: 14px }
+.apdl dt { color: var(--ink-muted) } .apdl dd { margin: 0; overflow-wrap: anywhere }
+.aptable th { font: 400 14px/1.35 var(--font-sans); color: var(--ink); background: none; text-align: left }
+.aptable td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+.aptable td:last-child { width: 1%; white-space: nowrap }
+a.mdef { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px }
+.deftable td, .deftable th { vertical-align: top } .deftable th[scope=row] { white-space: nowrap }
+.deftable tr:target td, .deftable tr:target th { background: var(--brass-wash) }
+@media (max-width: 720px) { .deftable th[scope=row] { white-space: normal } }

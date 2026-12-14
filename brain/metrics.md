@@ -25,3 +25,13 @@ Found by replaying the URSim recording as a new site (13 Dec 2026):
 - Financial projections append how much data they rest on (`dataDays()`) until a full week exists.
 - Any share divided by elapsed hours must guard zero: the "today" period can be zero hours long.
 - The day 1 email (`monitor/dayone.mjs`, app `#/dayone`) takes its numbers from `tally`/`headline` over the first full shift; its "surprising" sentence is rule-based and ordered, so add rules there, not in the page.
+
+## The unified model (15 Dec 2026)
+
+`monitor/model.mjs` is the one registry of assets, hours and typed events. Details are in docs/platform/08-foundation.md.
+- Build it through `modelOf()` in command.js (cached per `H.state.robots`). Don't build asset rows a new way.
+- A line comes from `settings.lineOf[id]`, else the fleet area if it is a `settings.lines` id, else `Main line`. A line's output is counted at its `last` assets only, so parts are not counted twice.
+- Model hours are filled from each asset's first record. Planned = 60 when `plannedAt` says the hour is in a shift. Anomalies and "what changed" read `feedHours(model)`; before this, arms used powered minutes as planned time.
+- Metric names, units and definitions come from `METRIC_DEFS` in metrics.mjs. Format with `fmtMetric`, and link a figure to `#/definitions` (row id `m-<key>`).
+- Lost production is capacity (hours or parts). Never label it revenue unless the factory set a value per hour or per part.
+- Demo repairs must point at a robot in the factory being shown: test 1 in model.test.mjs catches events on unknown assets.

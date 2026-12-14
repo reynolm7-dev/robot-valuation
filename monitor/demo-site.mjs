@@ -55,7 +55,9 @@ export const FACTORIES = {
     settings: { timezone: 'Europe/Dublin', shifts: SHIFTS2, unattended: [], targetCycleSeconds: null, partsPerCycle: 1, priceEurPerKwh: 0.26, eurPerPart: 1.2, hoursPerWeek: 80,
       spares: [{ joint: 'Shoulder', part: 'UR20 shoulder joint, exchange unit', leadTimeWeeks: 6, priceEur: 4200 }],
       robots: { '20245300511': { name: 'Line A: case packer' }, '20245300512': { name: 'Line A: palletiser' }, '20245300513': { name: 'Line B: case packer' } },
-      line: ['20245300511', '20245300512', '20245300513'] },
+      line: ['20245300511', '20245300512', '20245300513'],
+      // Two packing lines: which line each robot and machine belongs to (the model groups and adds them up by this).
+      lineOf: { '20245300511': 'Line A', '20245300512': 'Line A', 'p-convA': 'Line A', '20245300513': 'Line B', 'p-convB': 'Line B', 'p-palB': 'Line B' } },
     robots: [
       { serial: '20245300511', model: 'UR10e', cycle: 24, payload: 6, amps: [1.2, 5.6, 3.8, 0.9, 0.3, 0.2], watts: [320, 95], vacuum: true, vacDrop: 0.14 },
       { serial: '20245300512', model: 'UR20', cycle: 32, payload: 18, amps: [2.4, 9.8, 6.1, 1.4, 0.5, 0.3], watts: [520, 120], hot: 24, share: [0.9, 0.97] },
@@ -136,7 +138,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
     // An earlier gripper slowdown, fixed on a weekday morning `at` days before the end (the first slot from 08:00).
     const fixAt = R.gripFix ? slots.find(x => x.t >= end - R.gripFix.at * DAY && x.h >= 8 && x.h < 14)?.t : null;
     if (fixAt) fixes.push({ id: `demo-fix-${R.serial}`, key: `r:${R.serial}`, serial: R.serial, checks: ['Grip time'], l: 'act', what: 'Replaced a part',
-      note: 'The gripper\'s air regulator was sticking. Replaced it.', by: 'Maintenance', at: fixAt });
+      note: 'The gripper\'s air regulator was sticking. Replaced it.', by: 'Maintenance', at: fixAt, labourH: 1.5, partsEur: 165 });
     // The program loaded: two part programs swapped each week, and, on the robot whose stops start in the last week,
     // a revised program loaded at the start of that week (the stops follow the change).
     const slug = (F.settings.robots?.[R.serial]?.name || R.model).replace(/^[^:]*:\s*/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -203,7 +205,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
     name: F.name, factory: factory in FACTORIES ? factory : 'shop', settings: { ...F.settings, jobs: demoJobs(end, { perDay: 3600 / ROBOTS.at(-1).cycle * 16 * 0.85 }) }, hours, events, machines, fleet,
     partsCsv: csv([['part_id', 'cell', 'start', 'end'], ...parts]), qualityCsv: csv([['part_id', 'result', 'reason'], ...quality]), fixes,
     repairs: F.repairs ? Object.fromEntries(Object.entries(F.repairs).map(([k, list]) => [k, list.map(({ daysIn, ...x }) => ({ date: new Date((start + daysIn * DAY) * 1000).toISOString().slice(0, 10), ...x }))]))
-      : { '20235300102': [{ date: new Date((start + 9 * DAY) * 1000).toISOString().slice(0, 10), what: 'Annual service: brakes tested, firmware updated to 5.15', by: 'Integrator' }] },
+      : { [ROBOTS[1].serial]: [{ date: new Date((start + 9 * DAY) * 1000).toISOString().slice(0, 10), what: 'Annual service: brakes tested, firmware updated to 5.15', by: 'Integrator' }] },
   };
 }
 
