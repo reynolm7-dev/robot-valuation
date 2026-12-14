@@ -1,0 +1,45 @@
+# Halberd platform: audit, specifications and roadmap
+
+These documents are the product and engineering half of the operating-intelligence brief from 14 December 2026. The
+commercial strategy and the five-year revenue model are kept private: they are in Linear and Google Drive, not in this
+public repository.
+
+1. [Audit of the existing app](01-audit.md)
+2. [Product specification](02-product-spec.md)
+3. [Intelligence specification](03-intelligence-spec.md)
+4. [Financials specification](04-financials-spec.md)
+5. [Unified data model](05-data-model.md)
+6. [UX and design](06-ux.md)
+7. [Technical roadmap](07-roadmap.md)
+
+## Changelog
+
+### 14 December 2026: intelligence and asset economics
+- **Anomalies** (`monitor/anomaly.mjs`). Each robot's day is checked against its previous 14 working days, using the
+  median and the median absolute deviation, for five metrics:
+  - utilisation of planned time;
+  - cycle or task time;
+  - failure rate;
+  - energy per unit;
+  - output per planned hour.
+
+  Intelligence lists each anomaly with its observed and expected values, the difference, a sparkline of the days
+  before and its severity.
+- **What changed** (`monitor/explain.mjs`). This week against last, the change in output is split by robot and by
+  cause (planned time, faults, waiting, charging, upkeep, other lost time, running speed), and the parts add up to the
+  change.
+- **Asset economics** (`monitor/economics.mjs`). For each robot: capital, depreciation, finance, cost a year, labour
+  value, annual return, ROI, payback, cost per unit and cost over its life.
+  - Lost output is priced only at the bottleneck of a line that missed its target, at the margin per part, or at the
+    factory's own figure per stopped hour.
+  - The weakest five robots are listed, each with the drivers that put them there.
+  - "Try a decision" models five changes: raise utilisation, cut downtime, add a robot, replace one, or extend hours.
+    It shows the result before and after, with a sensitivity check.
+  - A "For managers" summary sits at the top of the asset economics section on Financials.
+- **Ask Halberd** (`monitor/ask.mjs`). It answers 12 questions, plus questions about a robot by its name. Each answer
+  is a set of statements, each tagged Fact, Calculated, Estimate, Prediction or Recommendation. Answers include the
+  period, a ranked chart and links to the records. When the data can't answer a question, the answer says so.
+- **Settings: Robot costs.** You can set price, installation, life, value at the end, upkeep, software and people for
+  each kind of robot, plus labour cost, finance rate and margin per part. Financials linked to "Add your own" before,
+  but Settings had no form for it.
+- 18 new unit tests (140 in all).

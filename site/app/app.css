@@ -1421,3 +1421,34 @@ textarea.mailtext { width: 100%; font: 15px/1.5 var(--font-sans); margin-top: 12
 /* Stacked tables on a phone: numbers sit left with the rest, label above value, two to a row on the map's areas. */
 @media (max-width: 640px) { table.stack-sm td.n { text-align: left } }
 @media (max-width: 640px) { table.mareas tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px } table.mareas td:last-child { grid-column: 1 / -1 } }
+
+/* Ask Halberd answers, signed bars, anomalies, economics (14 Dec) */
+.ablocks { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px }
+.ablocks li { display: grid; grid-template-columns: 9.5em 1fr; gap: 10px; align-items: baseline; max-width: 90ch }
+.ablocks li .basis { justify-self: start }
+.basis.b-rec { border-style: solid; border-color: var(--brass); color: var(--ink) }
+.achart { margin: 10px 0; max-width: 720px }
+.dbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.dbars li { display: grid; grid-template-columns: minmax(8em, 13em) 1fr 1fr minmax(5.5em, auto); align-items: center; gap: 0 }
+.dbars li > span:first-child { padding-right: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.dbars .dneg, .dbars .dpos { height: 12px; display: flex; background: var(--surface-sunken) }
+.dbars .dneg { justify-content: flex-end; border-right: 1px solid var(--ink-muted) }
+.dbars .dneg i, .dbars .dpos i { display: block; height: 100%; background: var(--ink-muted) }
+.dbars b { text-align: right; padding-left: 10px; font-variant-numeric: tabular-nums; white-space: nowrap }
+.dbars b small, .pareto2 b small { font-weight: 400; color: var(--ink-muted) }
+.anomtable td .small, .econtable td .small { display: block }
+.bspark { width: 120px; height: 28px; display: block }
+.bspark polyline { fill: none; stroke: var(--ink-muted); stroke-width: 1.5 }
+.bspark line.g { stroke: var(--rule-strong); stroke-dasharray: 3 3 }
+.bspark circle.act { fill: var(--sig-act) } .bspark circle.watch { fill: var(--sig-watch) }
+.weaklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px }
+.weaklist li p { margin: 0 0 2px } .weaklist .wtop { display: flex; justify-content: space-between; gap: 12px; align-items: baseline } .weaklist .wret { font-variant-numeric: tabular-nums; white-space: nowrap }
+.scenform { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end }
+.scenform label { display: grid; gap: 4px }
+.costtable input { width: 7em }
+@media (max-width: 700px) {
+  .ablocks li { grid-template-columns: 1fr; gap: 2px }
+  .dbars li { grid-template-columns: 1fr 1fr auto; grid-template-areas: 'l l l' 'n p v' }
+  .dbars li > span:first-child { grid-area: l } .dbars .dneg { grid-area: n } .dbars .dpos { grid-area: p } .dbars b { grid-area: v }
+}
+.weaklist .wtop a { display: inline-flex; align-items: center; gap: 6px } .weaklist .kic { display: inline-block; margin: 0 }

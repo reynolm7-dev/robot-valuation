@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ask, matchAsk, ASK, KIND_LABEL } from './ask.mjs';
+import { economics, weakest, scenario } from './economics.mjs';
+import { whatChanged } from './explain.mjs';
+
+const row = (id, kind, work, o = {}) => ({ id, name: id, kind, href: `#/x/${id}`, sched: 4800, work, idle: 4800 - work, fault: 60, done: work, failed: 5, wh: work * 10, home: 'Assembly 1', availability: work / 4800, status: 'Working', findings: [], ...o });
+const rows = [row('H-011', 'humanoid', 4000), row('AMR-008', 'amr', 2500, { failed: 66, findings: [{ level: 'act', check: 'Battery health', detail: 'Holds 37% less.' }] }), row('ARM-1', 'arm', 3800)];
+const lines = [{ id: 'Assembly 1', done: 2551, target: 2880, share: 2551 / 2880 }];
+const W = 7 * 86400, hrs = (u1, u2) => [{ t: 10, planned: 60, work: 50, units: u1 }, { t: W + 10, planned: 60, work: 50, units: u2 }];
+const changed = whatChanged(rows.map((r, i) => ({ asset: r, hours: hrs(100, i === 1 ? 60 : 100) })), { from: W, to: 2 * W }, { from: 0, to: W });
+const econ = economics(rows, { days: 7, lines, marginPerPart: 3 });
+const ctx = { rows, lines, tasks: { reasons: [['Docking failed', 50]], repeated: [] }, period: 'in the last 7 days', econ, weak: weakest(econ), changed, util10: scenario(rows, 'util', 10, { days: 7 }), anom: { list: [], learning: [] } };
+
+test('typed words and asset names find the question', () => {
+  assert.deepEqual(matchAsk('which robot is costing us the most money?', rows), { id: 'cost', assetId: null });
+  assert.equal(matchAsk('what changed compared with last week', rows).id, 'changed');
+  assert.deepEqual(matchAsk('how is amr-008 doing', rows), { id: 'asset', assetId: 'AMR-008' });
+  assert.equal(matchAsk('tell me a joke', rows), null);
+});
+
+test('every question answers with typed statements and a period', () => {
+  for (const Q of ASK) {
+    const a = ask(Q.id, ctx);
+    assert.ok(a.blocks.length, Q.id);
+    for (const b of a.blocks) assert.ok(KIND_LABEL[b.kind], `${Q.id}: kind ${b.kind}`);
+    assert.ok(a.period && a.q, Q.id);
+  }
+});
+
+test('what changed names the asset that accounts for it', () => {
+  const a = ask('changed', ctx);
+  assert.match(a.blocks[0].text, /Output fell 40 units/);
+  assert.match(a.blocks[1].text, /AMR-008 accounts for 40 units/);
+  assert.equal(a.chart.rows[0].label, 'AMR-008');
+});
+
+test('not enough data says so', () => {
+  const a = ask('cost', { rows: [], period: 'today', econ: economics([], {}) });
+  assert.equal(a.enough, false);
+  assert.match(ask('line', { ...ctx, lines: [] }).blocks[0].text, /No lines with targets/);
+});
+
+test('an asset question sums up that asset', () => {
+  const a = ask('asset', ctx, 'AMR-008');
+  assert.match(a.blocks.map(b => b.text).join(' '), /Battery health/);
+  assert.ok(a.blocks.some(b => b.kind === 'estimate'));
+});

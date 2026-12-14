@@ -31,6 +31,7 @@ import { todayOutput, wins, jobProgress, partsBetween, cycleStarts, signoffCheck
 import { eventLog, timelineFor, dayKey } from './engine/timeline.js';
 import { timelineHtml } from './timeline-ui.js';
 import { robotMoney, siteMoney } from './engine/money.js';
+import { econTable } from './engine/economics.js';
 import { HEADLINE, METRICS, STATES, tally, fleetTally, addTallies, headline, change, signedOff, robotState } from './engine/scorecard.js';
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
@@ -1298,7 +1299,7 @@ function settingsPage(to) {
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
 ${setupCheck(s)}
-<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/settings" data-to="setActivity">Activity</a><a href="#/connect">Connect a robot</a></nav>
+<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setCosts">Robot costs</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/settings" data-to="setActivity">Activity</a><a href="#/connect">Connect a robot</a></nav>
 <div class="setmain"><form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>
 <p class="muted">Times on the hour, in the factory's time. A shift can run past midnight. Leave a row's name empty to drop it. The hours in your shifts, on their working days, are the planned hours that uptime and OEE are measured against; with no shifts, every hour counts.</p>
@@ -1319,6 +1320,17 @@ ${shifts.map((x, k) => `<tr><td><input name="sname${k}" value="${esc(x.name || '
 </div>
 <p id="stopNote" class="small muted">Your own figure for an hour the line stands still: lost output, idle staff, late orders. Downtime cost uses it; without it, Halberd counts the parts not made at the value of a part.</p>
 <p id="svcNote" class="small muted">From your integrator's or Universal Robots' maintenance plan. Leave it empty if you don't service by hours.</p>
+<h2 id="setCosts">Robot costs</h2>
+<p class="muted">What your robots cost, for Financials and Ask Halberd. Empty fields use the typical figure shown. Your accountant or the robot's invoice has these.</p>
+<div class="tablewrap"><table class="stack-sm costtable"><tr><th>Kind</th><th>Price, €</th><th>Installation, % of price</th><th>Life, years</th><th>Value at the end, % of price</th><th>Upkeep a year, €</th><th>Software a year, €</th><th>People it does the work of</th></tr>
+${Object.entries(econTable()).map(([k, t]) => { const o = s.costs?.[k] || {}, v = (f, scale = 1) => o[f] != null ? +(o[f] * scale).toFixed(2) : '', ph = (f, scale = 1) => +(t[f] * scale).toFixed(2);
+  return `<tr><td data-label="Kind">${esc(t.label)}</td>${[['price', 1, 100, 'Price, €'], ['installPct', 100, 1, 'Installation, %'], ['lifeYears', 1, 1, 'Life, years'], ['residualPct', 100, 1, 'Value at the end, %'], ['upkeepPerYear', 1, 50, 'Upkeep a year, €'], ['softwarePerYear', 1, 50, 'Software a year, €'], ['people', 1, 0.1, 'People']].map(([f, sc, st, lb]) => `<td data-label="${lb}"><input name="c_${k}_${f}" type="number" min="0" step="${st}" value="${v(f, sc)}" placeholder="${ph(f, sc)}" aria-label="${esc(t.label)}: ${lb}"></td>`).join('')}</tr>`; }).join('')}</table></div>
+<div class="formgrid">
+<label>Labour, € an hour with employer's costs <input name="labourEurPerHour" type="number" min="0" step="0.5" value="${s.labourEurPerHour ?? ''}" placeholder="32"></label>
+<label>Finance rate, % a year <input name="financeRatePct" type="number" min="0" max="30" step="0.1" value="${s.financeRatePct ?? ''}" placeholder="0"></label>
+<label>Margin on a finished part, € <input name="marginPerPart" type="number" min="0" step="0.01" value="${s.marginPerPart ?? ''}" aria-describedby="marginNote"></label>
+</div>
+<p id="marginNote" class="small muted">What a part adds to profit after materials: lost output is priced at this, and only where a line missed its target. Leave the finance rate empty if the robots were bought outright.</p>
 <h2 id="setRobots">Robots and line order</h2>
 ${state.robots.length ? `<div class="tablewrap"><table class="stack-sm"><tr><th>Serial</th><th>Name</th><th>Place in the line</th><th>Last service</th></tr>
 ${state.robots.map(r => `<tr><td class="num" data-label="Serial">${esc(r.serial)}</td><td data-label="Name"><input name="rname_${esc(r.serial)}" value="${esc(s.robots?.[r.serial]?.name || '')}" placeholder="Cell 1: lathe tending" aria-label="Name for ${esc(r.serial)}"></td>
@@ -1403,7 +1415,11 @@ ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Ca
       if (!f.get(`sfrom${k}`) || !f.get(`sto${k}`)) { say(`Choose when ${name} starts and ends, then save again.`, true); return; }
       const days = f.getAll(`sday${k}`); if (!days.length) { say(`Tick at least one working day for ${name}, then save again.`, true); return; }
       raw.shifts.push({ name, from: f.get(`sfrom${k}`), to: f.get(`sto${k}`), ...(days.length < 7 ? { days } : {}) }); if (f.get(`sun${k}`)) raw.unattended.push(name); }
-    for (const key of ['partsPerCycle', 'targetCycleSeconds', 'priceEurPerKwh', 'eurPerPart', 'eurPerStoppedHour', 'hoursPerWeek']) { raw[key] = n(key); if (raw[key] === undefined) delete raw[key]; }
+    for (const key of ['partsPerCycle', 'targetCycleSeconds', 'priceEurPerKwh', 'eurPerPart', 'eurPerStoppedHour', 'hoursPerWeek', 'labourEurPerHour', 'financeRatePct', 'marginPerPart']) { raw[key] = n(key); if (raw[key] === undefined) delete raw[key]; }
+    { const costs = {}; for (const k of Object.keys(econTable())) { const o = {}; for (const [fld, sc] of [['price', 1], ['installPct', 100], ['lifeYears', 1], ['residualPct', 100], ['upkeepPerYear', 1], ['softwarePerYear', 1], ['people', 1]]) { const v = n(`c_${k}_${fld}`); if (v !== undefined) o[fld] = v / sc; }
+        if (o.lifeYears === 0) { say('A robot\'s life must be at least a year. Change it, then save again.', true); return; }
+        if (Object.keys(o).length) costs[k] = o; }
+      if (Object.keys(costs).length) raw.costs = costs; else delete raw.costs; }
     for (const r of state.robots) { const nm = f.get(`rname_${r.serial}`).trim(); raw.robots[r.serial] = nm ? { name: nm } : undefined; if (!nm) delete raw.robots[r.serial]; }
     { const every = n('serviceEvery'); if (every > 0) raw.service = { everyHours: every }; else delete raw.service;
       const last = Object.fromEntries(state.robots.map(r => [r.serial, f.get(`rsvc_${r.serial}`)]).filter(([, v]) => /^\d{4}-\d{2}-\d{2}$/.test(v || '')));
