@@ -36,3 +36,11 @@
   `analysisHtml`/`analysisInit` in `command.js`, filtered by `anView` (`k` kind, `n` days, `m` measure).
 - Card rows stretch so the cards in a row end level. Never put `top` on a `.cards` row: it picks up the header's
   border and stops the stretch. A hidden data table (`table.vh`) needs `display: block`, or the page grows to fit it.
+- Map (`mapPage` in `command.js`): an area's type comes from `areaKind(a)` (its saved `kind`, else a guess from its
+  name), so charging docks and restricted zones don't depend on how an area is named. The floor plan editor saves to
+  settings `areas` (name, kind, x, y, w, h) and `place` (robot or machine key to area name). Mobile robots and humanoids
+  still stand where their own software says. While editing, `mapView.draft` drives the plan, so the preview is live.
+- `table.stack-sm` hides its `thead` (or a first row of `th`) on phones. Hiding plain `tr:first-child` used to drop
+  the first data row from any table that has a `thead`.
+- A robot that is still learning has no `outcome`, so `armRows` works out uptime and utilisation from the canonical
+  `tally` for the window. Learning robots still get no findings, and the panel says so with `learnNote`.
