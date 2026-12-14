@@ -22,6 +22,11 @@ public repository.
 - Second pass: every page read in full, drill-down links, site switch, Ask Halberd and error states tested; the five
   journeys from the brief; annotated screenshots and an asset page mock-up (`09-mock-asset.html`). Corrects the first
   pass on Financials, and adds two P0 findings (two capital figures; Safety chart label).
+- First fixes from the audit, deployed: Financials shows one capital figure and one payback; "Act now" counts assets
+  the same way on Overview, Map and Fleet; today's partial day is drawn dashed and marked "so far" with no status;
+  the Safety chart says it covers 14 days; Jump to finds fleet robots and areas; a More menu on phones reaches
+  Safety, Tasks, Production, Financials and Settings; Fleet shows each machine's area and what it did. Also: queued
+  tasks no longer use the Watch colour, switching site keeps your page, and the task log opens on failed tasks.
 
 ### 15 December 2026: Phase 1, data foundation
 - **Second pass.**

@@ -1,6 +1,8 @@
 # 09. UI/UX audit and design system proposal
 
-December 2026. This is an audit only. Nothing in the app has been changed for it. The redesign starts only after this is reviewed.
+December 2026. The audit was reviewed and approved. The first batch of fixes is live: every P0 item, plus three quick
+P1 items (Tasks colours, site switch keeps the page, task log opens on failed tasks). Next: the global shell (factory
+and period controls, context bar, breadcrumb), then the single asset page from the mock-up in section 10.
 
 There have been two passes:
 

@@ -88,6 +88,9 @@ const page = (html, tab, cls = '', keep = null) => {
   // Older pages sit under the section of the command centre they belong to.
   const rail = { plan: 'map', line: 'map', home: 'overview', robots: 'fleet', jobs: 'production', parts: 'production', money: 'financials', notes: 'maintenance', apps: 'settings', reports: 'intelligence', scorecard: 'intelligence', explore: 'intelligence', periods: 'intelligence', analytics: 'intelligence', why: 'safety' }[tab] || tab;
   document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === rail));
+  // On a phone the rail shows four pages and More; More is marked when the page is one of those under it.
+  const sheet = $('railSheet'), more = $('railMore');
+  if (sheet) { sheet.hidden = true; more.setAttribute('aria-expanded', 'false'); more.toggleAttribute('aria-current', !!sheet.querySelector(`[data-more="${rail}"]`)); sheet.querySelectorAll('a').forEach(a => a.toggleAttribute('aria-current', a.dataset.more === rail)); }
   const after = y != null && document.querySelector(keep);
   if (after) scrollBy(0, after.getBoundingClientRect().top - y); else scrollTo(0, 0);
 };
@@ -2490,8 +2493,11 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).filter(
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks', '#/tasks'], ['Production', '#/production'], ['Map', '#/map'], ['Maintenance', '#/maintenance'], ['Intelligence: findings, predictions, trends and OEE', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Analytics: OEE, downtime by cause, uptime by day', '#/intelligence'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial'], ['Day 1 email for a trial', '#/dayone']];
+  const pages = [['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks', '#/tasks'], ['Production', '#/production'], ['Map', '#/map'], ['Maintenance', '#/maintenance'], ['Intelligence: findings, predictions, trends, OEE, analytics and Ask Halberd', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial'], ['Day 1 email for a trial', '#/dayone']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
+    // Humanoids and mobile robots from the fleet feed, and the areas of the floor plan.
+    ...(state.data.fleet?.robots || []).map(R => ({ label: R.id, hint: [{ humanoid: 'Humanoid', amr: 'Mobile robot' }[R.kind] || R.kind, [R.maker, R.model].filter(Boolean).join(' '), R.area].filter(Boolean).join(', '), href: `#/fleet/${encodeURIComponent(R.id)}`, key: `${R.id} ${R.kind} ${R.maker || ''} ${R.model || ''} ${R.area || ''} ${R.kind === 'amr' ? 'mobile robot' : ''}` })),
+    ...[...new Set((state.data.fleet?.robots || []).map(R => R.area).filter(Boolean))].map(A => ({ label: A, hint: 'Area on the map', href: '#/map', key: `${A} area` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...(state.data.settings.jobs || []).map(j => ({ label: j.name, hint: ['Job', j.customer].filter(Boolean).join(', '), href: `#/job/${encodeURIComponent(j.id)}`, key: `${j.name} ${j.customer || ''} job order` })),
     ...state.data.reports.filter(x => x.id && !x.soFar).slice(0, 30).map(x => ({ label: x.title || `Week to ${x.week_ending}`, hint: 'Report', href: `#/report/${encodeURIComponent(x.id)}`, key: `${x.title || ''} ${x.week_ending || ''} report` })),
@@ -2500,6 +2506,13 @@ function jumpItems() {
       href: x.subject?.startsWith('job:') ? `#/job/${encodeURIComponent(x.subject.slice(4))}` : x.subject?.startsWith('robot:') ? `#/robot/${encodeURIComponent(x.subject.slice(6))}/timeline` : '#/timeline', key: `${x.what} ${x.who} comment` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
 }
+// More on the phone rail: opens a sheet with the pages the phone rail has no room for. Esc or a choice closes it.
+document.addEventListener('click', e => {
+  const more = $('railMore'), sheet = $('railSheet'); if (!more || !sheet) return;
+  if (more.contains(e.target)) { const open = sheet.hidden; sheet.hidden = !open; more.setAttribute('aria-expanded', String(open)); if (open) sheet.querySelector('a')?.focus(); return; }
+  if (!sheet.hidden && !sheet.contains(e.target)) { sheet.hidden = true; more.setAttribute('aria-expanded', 'false'); }
+});
+document.addEventListener('keydown', e => { const sheet = $('railSheet'); if (e.key === 'Escape' && sheet && !sheet.hidden) { sheet.hidden = true; $('railMore').setAttribute('aria-expanded', 'false'); $('railMore').focus(); } });
 function openJump() {
   if (!state.data) return;
   let dlg = $('jump');
@@ -2562,14 +2575,16 @@ async function route() {
   } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
 }
 
+// Switching site or demo keeps the page you are on (its section only: an asset id belongs to the old site).
+const keepPage = () => `#/${location.hash.replace(/^#\//, '').split(/[/?]/)[0] || 'overview'}`;
 function fillPicker(selected) {
   const pick = $('sitePick');
   const opts = state.sites.map(s => `<option value="${s.id}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}</option>`).join('') + `<option value="demo"${isDemo ? ' selected' : ''}>Demo factory</option>`;
   pick.innerHTML = opts;
   $('sitePickWrap').hidden = !state.sites.length;
-  pick.onchange = () => { if (pick.value === 'demo') { location.href = '?demo=1#/overview'; return; }
+  pick.onchange = () => { if (pick.value === 'demo') { location.href = `?demo=1${keepPage()}`; return; }
     try { localStorage.setItem('assay-site', pick.value); } catch {}
-    location.href = './#/overview'; if (!isDemo) location.reload(); };
+    location.href = `./${keepPage()}`; if (!isDemo) location.reload(); };
 }
 
 async function start() {
@@ -2583,7 +2598,7 @@ async function start() {
     $('tourLink').hidden = demoFactory !== 'shop';
     const pick = $('demoPick');
     pick.innerHTML = DEMOS.map(x => `<option value="${x.id}"${x.id === demoFactory ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
-    pick.onchange = () => { location.href = `./?demo=${pick.value === 'shop' ? '1' : pick.value}#/overview`; };
+    pick.onchange = () => { location.href = `./?demo=${pick.value === 'shop' ? '1' : pick.value}${keepPage()}`; };
     page('<h1>Demo factory</h1><p class="muted">Making six weeks of data for three robots and the machines around them…</p>', 'home');
     await yieldPaint();
     useData(demoData(demoFactory));

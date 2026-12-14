@@ -43,7 +43,11 @@
   <span class="railsep" aria-hidden="true"></span>
   <a href="#/financials" data-tab="financials" class="nophone"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5a4 4 0 1 0 0 7M7 11h6M7 13.5h6"/></svg></span>Financials</a>
   <span class="railsep" aria-hidden="true"></span>
-  <a href="#/settings" data-tab="settings"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><rect class="knob" x="6" y="4" width="3" height="4"/><rect class="knob" x="14" y="10" width="3" height="4"/><rect class="knob" x="9" y="16" width="3" height="4"/></svg></span>Settings</a>
+  <a href="#/settings" data-tab="settings" class="nophone"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><rect class="knob" x="6" y="4" width="3" height="4"/><rect class="knob" x="14" y="10" width="3" height="4"/><rect class="knob" x="9" y="16" width="3" height="4"/></svg></span>Settings</a>
+  <button type="button" class="railmore" id="railMore" aria-expanded="false" aria-controls="railSheet"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>More</button>
+  <div class="railsheet" id="railSheet" hidden>
+    <a href="#/safety" data-more="safety">Safety</a><a href="#/tasks" data-more="tasks">Tasks</a><a href="#/production" data-more="production">Production</a><a href="#/financials" data-more="financials">Financials</a><a href="#/settings" data-more="settings">Settings</a>
+  </div>
 </nav>
 <main id="main">
   <div id="msg" class="msg" role="status" hidden></div>
