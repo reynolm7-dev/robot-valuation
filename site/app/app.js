@@ -1725,7 +1725,7 @@ ${bs.some(b => b.parts) ? railBars(bs, `Parts made each ${sp.step}, ${PERIODS[p]
 <dt class="rtotal">Good parts</dt><dd class="rtotal">${num(parts - (q?.scrap || 0))}</dd></dl>
 <p class="small muted cardfoot">${q ? `Scrap from ${q.shifts} shift sign-off${q.shifts === 1 ? '' : 's'} in this period.` : 'No shift signed off in this period, so no scrap is taken off.'}</p></div>
 <div><h2>Where it ran</h2><h3 class="minih">By shift</h3>${!site.shifts.length ? '<p class="small muted"><a href="#/settings">Set your shifts</a> to split output by shift.</p>' : shifts.length ? `<ul class="rlist">${shifts.map(([k, v]) => `<li><span>${esc(k)}</span><b>${num(v)} <span class="small muted">${Math.round(v / parts * 100)}%</span></b></li>`).join('')}</ul>` : '<p class="small muted">No parts counted in this period.</p>'}
-<h3 class="minih">Longest running</h3><ul class="rlist">${run.map(x => `<li><span><a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a></span><b>${x.h.toFixed(1)} h <span class="small muted">${Math.round(x.h / hrs * 100)}%</span></b></li>`).join('')}</ul></div></div>`;
+<h3 class="minih">Longest running</h3><ul class="rlist">${run.map(x => `<li><span><a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a></span><b>${x.h.toFixed(1)} h${hrs > 0 ? ` <span class="small muted">${Math.round(x.h / hrs * 100)}%</span>` : ''}</b></li>`).join('')}</ul></div></div>`;
 }
 function bindRail() {
   const sel = $('homePeriod'); if (!sel) return;
@@ -1863,8 +1863,8 @@ function jobsPage() {
 <label>Customer or order <input name="customer" maxlength="60" placeholder="Order 1060"></label>
 <label>Quantity <input name="qty" type="number" min="1" max="10000000" required></label>
 ${state.robots.length > 1 ? `<label>Counted at <select name="robot">${state.robots.map(r => `<option value="${esc(r.serial)}"${r === outputRobot() ? ' selected' : ''}>${esc(nameOf(r))}</option>`).join('')}</select></label>` : ''}
-<label>Starts <input name="start" type="datetime-local" required value="${new Date(end * 1000).toISOString().slice(0, 13)}:00"></label>
-<label>Due <input name="due" type="date" value="${day(end + 7 * 86400)}"></label>
+<label>Starts <input name="start" type="datetime-local" required value="${new Date((end || Date.now() / 1000) * 1000).toISOString().slice(0, 13)}:00"></label>
+<label>Due <input name="due" type="date" value="${day((end || Date.now() / 1000) + 7 * 86400)}"></label>
 <div class="jobbtn"><button type="submit">Add job</button></div></form>
 <p class="small muted">Parts are counted from the start time, at ${ppc()} a cycle. Times are UTC. Jobs are kept with your site settings, up to 30.${state.data.demo ? ' In the demo they are kept in this browser.' : ''}</p>
 <h2>Import open orders</h2>
@@ -1992,7 +1992,7 @@ function anLine(cur, cmp, bs, names) {
 <svg class="anline" viewBox="0 0 ${W} ${H}" role="img" aria-label="Parts made each ${bs.length === 24 ? 'hour' : 'day'}, ${esc(names[0])}${cmp ? ` against ${esc(names[1])}` : ''}">${grid}${ticks}${cmp ? poly(cmp, 'lp') : ''}${poly(cur, 'lc')}${last >= 0 ? `<circle class="lc" cx="${X(last).toFixed(1)}" cy="${Y(cur[last]).toFixed(1)}" r="3.5"/>` : ''}${hits}</svg>`;
 }
 function analyticsPage() {
-  if (!state.robots.length) return page(`${anNav('periods')}<h1>Analytics</h1><p>Analytics starts once a robot has sent its first hour.</p>`, 'reports');
+  if (!state.robots.length) return page(`${anNav('periods')}<h1>Periods</h1><p>Periods start once a robot has sent its first hour.</p>`, 'reports');
   const sp = periodSpan(anView.period), out = outputRobot(), n = ppc(), ep = eurPart(), tz = state.site.timezone, D = 86400;
   const first = Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity]));
   const back = sp.from - sp.prev[0], hasCmp = anView.cmp && first <= sp.prev[0] + 3600;
@@ -2023,7 +2023,7 @@ function analyticsPage() {
   const hrs = (sp.to - sp.from) / 3600, total = now.output || 1;
   const list = items => items.length ? `<ul class="rlist">${items.map(([a, s, v]) => `<li><span>${a}<span class="small muted">${esc(s)}</span></span><b>${esc(v)}</b></li>`).join('')}</ul>` : '<p class="small muted">Nothing counted in this period.</p>';
   page(`${anNav('periods')}
-${pageHead({ title: 'Analytics', sub: `${state.data.name}, data to ${when(dataEnd() * 1000)}. Parts are counted at ${nameOf(out)}, the last robot on the line.`,
+${pageHead({ title: 'Periods', sub: `${state.data.name}, data to ${when(dataEnd() * 1000)}. Parts are counted at ${nameOf(out)}, the last robot on the line.`,
     actions: `<div class="anpick"><label>Period <select id="anPeriod">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}"${k === String(anView.period) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
 <label>Compare with <select id="anCmp"><option value="1"${anView.cmp ? ' selected' : ''}>${esc(sp.vs[0].toUpperCase() + sp.vs.slice(1))}</option><option value="0"${anView.cmp ? '' : ' selected'}>No comparison</option></select></label></div>` })}
 ${anView.cmp && !hasCmp ? `<p class="small muted">No data yet for ${esc(sp.vs)}, so nothing is compared.</p>` : ''}

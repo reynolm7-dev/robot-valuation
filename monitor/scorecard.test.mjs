@@ -6,8 +6,10 @@ import { demoSite } from './demo-site.mjs';
 
 const T0 = Date.parse('2026-12-07T00:00:00Z') / 1000, H = 3600;
 // A robot that runs 45 of 60 minutes each hour from 06:00 to 14:00 UTC, 30 cycles of 60 s an hour (some slower).
-const robot = (serial, hours = 8) => ({ serial, hours: Array.from({ length: hours }, (_, i) => ({ periodFrom: new Date((T0 + (6 + i) * H) * 1000).toISOString(),
-  summary: { poweredMinutes: 60, productiveShare: 0.75, cycles: Array.from({ length: 30 }, (_, k) => ({ seconds: k < 24 ? 60 : 90 })) } })) });
+// Monitoring started the day before, so the whole day counts (see the test on the first recorded hour).
+const watched = { periodFrom: new Date((T0 - 86400) * 1000).toISOString(), summary: null };
+const robot = (serial, hours = 8) => ({ serial, hours: [watched, ...Array.from({ length: hours }, (_, i) => ({ periodFrom: new Date((T0 + (6 + i) * H) * 1000).toISOString(),
+  summary: { poweredMinutes: 60, productiveShare: 0.75, cycles: Array.from({ length: 30 }, (_, k) => ({ seconds: k < 24 ? 60 : 90 })) } }))] });
 
 test('the five numbers follow their definitions', () => {
   const cfg = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Day', from: '06:00', to: '14:00' }] });
@@ -35,6 +37,18 @@ test('with no shifts set every hour is planned; robots add up', () => {
   assert.equal(headline(tally([], { from: T0, to: T0 + 86400, cfg })).uptime, null);
 });
 
+test('hours before a robot\'s first recorded hour are not planned, and a robot never seen adds none', () => {
+  const cfg = siteSettings({ timezone: 'UTC' });
+  const fresh = { serial: 'new', hours: robot('x').hours.slice(1) };          // first hour at 06:00
+  const x = tally([fresh], { from: T0, to: T0 + 86400, cfg });
+  assert.equal(x.plannedHours, 18); assert.equal(x.clockHours, 18); assert.equal(headline(x).uptime, 6 / 18);
+  assert.equal(tally([{ serial: 'none', hours: [] }], { from: T0, to: T0 + 86400, cfg }).plannedHours, 0);
+  // Silent after its first hour still counts as down: a robot seen yesterday is planned all day today.
+  assert.equal(tally([{ serial: 'quiet', hours: [watched] }], { from: T0, to: T0 + 86400, cfg }).plannedHours, 24);
+  const f = fleetTally([{ hours: [{ id: 'A', from: T0 + 12 * H, work: 30, done: 10, failed: 0 }] }], { from: T0, to: T0 + 86400, cfg });
+  assert.equal(f.plannedHours, 12);
+});
+
 test('changes and sign-offs', () => {
   assert.deepEqual(change({ uptime: 0.8 }, { uptime: 0.75 }, 'uptime').points.toFixed(1), '5.0');
   assert.equal(change({ output: 110 }, { output: 100 }, 'output').share.toFixed(2), '0.10');
@@ -47,8 +61,8 @@ test('reliability, energy and status', async () => {
   const { robotState, METRICS } = await import('./scorecard.mjs');
   const cfg = siteSettings({ timezone: 'UTC' });
   const r = robot('1');
-  r.hours[0].summary.stops = [{ at: T0 + 6 * H + 60 }]; r.hours[1].summary.stops = [{ at: T0 + 7 * H }];
-  for (const h of r.hours) h.summary.energyWh = 500;
+  r.hours[1].summary.stops = [{ at: T0 + 6 * H + 60 }]; r.hours[2].summary.stops = [{ at: T0 + 7 * H }];
+  for (const h of r.hours.slice(1)) h.summary.energyWh = 500;
   const x = tally([r], { from: T0, to: T0 + 86400, cfg });
   const h = headline(x, { eurPerKwh: 0.3 });
   assert.equal(h.safetyStops, 2); assert.equal(h.mtbf, 3); assert.equal(h.mttr, null);
@@ -78,7 +92,7 @@ test('shifts with working days: weekends are not planned', () => {
 test('mobile robots and humanoids get the same numbers from the same arithmetic', () => {
   const cfg = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Day', from: '06:00', to: '14:00' }] });
   // 8 hours on shift, 45 minutes working each, 30 tasks an hour of which one failed; the quickest pace is 90 s a task.
-  const hours = Array.from({ length: 8 }, (_, i) => ({ id: 'H-1', from: T0 + (6 + i) * H, sched: 60, work: 45, done: 29, failed: 1, estop: 0, wh: 300 }));
+  const hours = [{ id: 'H-1', from: T0 - 86400, sched: 0, work: 0, done: 0, failed: 0 }, ...Array.from({ length: 8 }, (_, i) => ({ id: 'H-1', from: T0 + (6 + i) * H, sched: 60, work: 45, done: 29, failed: 1, estop: 0, wh: 300 }))];
   const x = fleetTally([{ hours }], { from: T0, to: T0 + 86400, cfg }), h = headline(x);
   assert.equal(x.plannedHours, 8); assert.equal(x.runningHours, 6);
   assert.equal(h.uptime, 0.75); assert.equal(h.utilisation, 0.25);
