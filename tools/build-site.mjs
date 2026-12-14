@@ -35,12 +35,15 @@ for (const m of ENGINE) {
 write(".nojekyll", "");
 // The 404 is served at any depth, so it finds the site's home itself: "/" on a custom domain or Cloudflare,
 // "/<repo>/" on a GitHub Pages project site.
-const MARK = '<svg width="156" height="55" viewBox="0 0 93 33" aria-hidden="true"><g fill="#f0f0ee" fill-rule="evenodd"><path d="M1.5 1.5H91.5V31.5H1.5ZM2.6 2.6V30.4H90.4V2.6Z"/><path d="M0 0h3v3h-3ZM1 1v1h1v-1Z"/><path d="M0 30h3v3h-3ZM1 31v1h1v-1Z"/><path d="M90 0h3v3h-3ZM91 1v1h1v-1Z"/><path d="M90 30h3v3h-3ZM91 31v1h1v-1Z"/><path transform="translate(7.1 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(23.3 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(39.5 4.5)" d="M3 0H11L14 3V7H5.5V9.2H11L14 12.2V21L11 24H3L0 21V17H8.5V14.8H3L0 11.8V3Z"/><path transform="translate(55.7 4.5)" d="M0 24V5L5 0H9L14 5V24H8V16.5H6V24ZM6 12.5H8V7L7 6L6 7Z"/><path transform="translate(71.9 4.5)" d="M0 0H6V8.5L7 9.5L8 8.5V0H14V11L11 14V24H3V14L0 11Z"/></g></svg>';
+// The Halberd lockup (crest and wordmark), inlined from the brand kit so the 404 needs no other files
+// at whatever depth it is served. Bone on the black ground, as in the site header and footer.
+const MARK = readFileSync(join(ROOT, "brand-kit", "brand", "halberd-lockup-bone.svg"), "utf8").trim();
 write("404.html", `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found: Halberd</title><meta name="robots" content="noindex">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#f0f0ee;font:400 16px/26px "Helvetica Neue",Arial,sans-serif;text-align:center;padding:16px}
-h1{font:700 48px/46px "Arial Narrow","Helvetica Neue",Arial,sans-serif;text-transform:uppercase;margin:16px 0 8px}a{color:#f0f0ee}</style></head>
+svg{max-width:min(378px,86vw);height:auto}h1{font:700 48px/46px Georgia,serif;margin:20px 0 8px}a{color:#f0f0ee}.tag{color:#9a9da1;margin:0 0 16px}</style></head>
 <body><main>${MARK}<h1>Page not found</h1>
+<p class="tag">Weekly health reports for the robots already in your factory.</p>
 <p>That page doesn't exist. <a id="home" href="/">Go to the Halberd home page</a> or <a id="sample" href="/monitoring/sample-report.html">a sample health report</a>.</p></main>
 <script>if (location.hostname.endsWith("github.io")) { const b = "/" + location.pathname.split("/")[1] + "/"; document.getElementById("home").href = b; document.getElementById("sample").href = b + "monitoring/sample-report.html"; }</script></body></html>\n`);
 write("_headers", `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Content-Security-Policy: frame-ancestors 'none'\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n`);

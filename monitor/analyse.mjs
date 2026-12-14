@@ -6,7 +6,7 @@
 import { fromWire, mergeSummaries, findings, JOINTS } from './rules.mjs';
 import { renderReport, chart, risingJoint } from './render.mjs';
 import { productionByShift, renderProduction } from './shifts.mjs';
-import { wearTrend, sparesForecast, renderWear } from './wear.mjs';
+import { wearTrend, sparesForecast, renderWear, wearVerdict } from './wear.mjs';
 import { stopStory, renderStops, stopsFinding } from './stops.mjs';
 import { energy, renderEnergy } from './energy.mjs';
 import { features, riskScore } from './risk.mjs';
@@ -72,6 +72,7 @@ ${renderNotes(site.raw.notes || [], a.robot.serial, a.start, a.end, site.timezon
   const n = a.now.minutes;
   return renderReport({
     robot: a.robot, base: a.base, now: a.now, charts, extra, nowLabel: 'This week', title: opts.title || 'Weekly robot health report', list: a.findings,
+    verdict: wearVerdict(a.trend, a.spares),
     recorded: `Week to ${day(a.end)}: ${n >= 600 ? `${Math.round(n / 60)} hours` : n >= 60 ? `${(n / 60).toFixed(1)} hours` : `${Math.round(n)} minutes`} of data. Baseline: ${day(a.first)} to ${day(a.baseEnd - 1)}.` +
       (a.offline >= 1 ? ` The monitor couldn't reach the robot for ${Math.round(a.offline)} minutes this week.` : ''),
   });

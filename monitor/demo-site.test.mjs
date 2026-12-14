@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { demoSite } from './demo-site.mjs';
 import { analyseRobot, byRobot, weeklyReport } from './analyse.mjs';
 import { siteSettings } from './shifts.mjs';
+import { wearVerdict } from './wear.mjs';
 import { parseCsv, traceParts, qualityLink } from './parts.mjs';
 import { stationProfile, bottleneck, simulate } from './line.mjs';
 import { serviceRecord } from './service-record.mjs';
@@ -48,13 +49,20 @@ test('the browser SHA-256 matches Node', () => {
   for (const s of ['', 'abc', 'x'.repeat(56), 'é€😀'.repeat(40)]) assert.equal(sha256(s), crypto.createHash('sha256').update(s).digest('hex'));
 });
 
-test('the weekly report gives the same verdict as the app for the same week', () => {
+test('the weekly report verdict covers findings, wear trend and spares', () => {
   const d = demoSite(), site = siteSettings(d.settings), end = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
   for (const r of byRobot(d.hours, d.events)) {
     const data = { hours: r.hours, events: r.events, site }, a = analyseRobot(data, { weekEnding: end });
     if (!a?.now) continue;
-    const worst = a.findings.some(f => f.level === 'act') ? 'Act now' : a.findings.some(f => f.level === 'watch') ? 'Watch' : 'OK';
+    const levels = [...a.findings.map(f => f.level), wearVerdict(a.trend, a.spares)?.level].filter(Boolean);
+    const worst = levels.includes('act') ? 'Act now' : levels.includes('watch') ? 'Watch' : 'OK';
     const verdict = weeklyReport(data, { weekEnding: end }).match(/<p class="verdict">(.*?)<\/p>/s)[1].replace(/<[^>]+>/g, '');
-    assert.ok(verdict.includes(worst), `${r.robot?.serial ?? 'robot'}: app says ${worst}, report says ${verdict.trim()}`);
+    assert.ok(verdict.includes(worst), `${r.robot?.serial ?? 'robot'}: expected ${worst}, report says ${verdict.trim()}`);
+    if (worst !== 'OK') assert.doesNotMatch(verdict, /Nothing needs attention/);
   }
+  // Cell 2 is the sample report's robot: a wearing shoulder with a spare to order must not read as all-clear.
+  const sample = weeklyReport({ hours: robots[1].hours, events: robots[1].events, site });
+  const verdict = sample.match(/<p class="verdict">(.*?)<\/p>/s)[1].replace(/<[^>]+>/g, '');
+  assert.doesNotMatch(verdict, /Nothing needs attention/);
+  assert.match(verdict, /Shoulder joint current is \+\d+%.*spare/);
 });

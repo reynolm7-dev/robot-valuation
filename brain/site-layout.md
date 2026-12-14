@@ -44,3 +44,6 @@
   the first data row from any table that has a `thead`.
 - A robot that is still learning has no `outcome`, so `armRows` works out uptime and utilisation from the canonical
   `tally` for the window. Learning robots still get no findings, and the panel says so with `learnNote`.
+- The weekly report's headline verdict must cover the wear trend and spares, not just this week's findings
+  (`wearVerdict` in `monitor/wear.mjs`, passed to `renderReport`): a spare due within a week is Act now.
+  The 404 inlines the Halberd lockup from `brand-kit/brand/` at build time; it used to carry the old ASSAY mark.
