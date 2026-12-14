@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Asset page mock-up</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Grenze:wght@600;700&display=swap">
+<style>
+:root{--ground:#1b1d20;--surface:#25282c;--raised:#2e3237;--sunken:#141618;--ink:#f2f2ef;--muted:#aab0b6;--hair:#3b3f45;--rule:#6f747b;--brass:#f9a800;
+--ok:#5fbf8a;--watch:#f2b233;--act:#ff6b4a;--info:#4d9bff;--idle:#8b98a5}
+*{box-sizing:border-box;margin:0}
+body{background:var(--ground);color:var(--ink);font:15px/1.45 Barlow,sans-serif;font-variant-numeric:tabular-nums}
+a{color:inherit}
+.mocktag{position:fixed;right:12px;bottom:12px;border:1px dashed var(--muted);padding:4px 10px;font-size:12px;color:var(--muted);background:var(--ground);z-index:9}
+/* top bar */
+.top{display:flex;align-items:center;gap:16px;height:56px;padding:0 16px;border-bottom:1px solid var(--hair)}
+.logo{font:700 24px Grenze,serif;display:flex;align-items:center;gap:8px}
+.logo i{width:14px;height:18px;background:var(--brass);clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)}
+.scope{display:flex;align-items:center;gap:6px;margin-left:16px}
+.pick{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 10px;border:1px solid var(--hair);background:var(--sunken);font-weight:500}
+.pick::after{content:"";border:4px solid transparent;border-top-color:var(--muted);margin-top:4px}
+.pick small{color:var(--muted);font-weight:400}
+.sep{color:var(--muted)}
+.sp{flex:1}
+.kbd{border:1px solid var(--rule);padding:0 6px;font-size:12px;margin-left:6px}
+.quiet{height:36px;display:inline-flex;align-items:center;padding:0 10px;border:1px solid var(--hair);color:var(--muted)}
+/* context bar */
+.ctx{display:flex;align-items:center;gap:20px;height:44px;padding:0 16px 0 104px;border-bottom:1px solid var(--hair);background:var(--surface);font-size:14px}
+.ctx>*{white-space:nowrap;flex:none}.ctx a{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.ctx b{font-weight:600}
+.sh{display:inline-block;width:11px;height:11px;flex:none}
+.sh.ok{background:var(--ok)}
+.sh.watch{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid var(--watch)}
+.sh.act{width:13px;height:13px;background:var(--act);clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}
+.ctx .demo{margin-left:auto;color:var(--muted);border:1px dashed var(--rule);padding:2px 8px;font-size:13px}
+.ctx .ts{color:var(--muted)}
+/* layout */
+.wrap{display:flex}
+.rail{width:88px;flex:none;border-right:1px solid var(--hair);min-height:calc(100vh - 100px);padding-top:12px}
+.ri{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0;font-size:12.5px;color:var(--muted);position:relative}
+.ri i{width:34px;height:34px;border:1px solid var(--rule)}
+.ri.on{color:var(--ink)}
+.ri.on i{border-color:var(--ink);background:var(--raised)}
+.ri.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;background:var(--ink)}
+.rg{height:1px;background:var(--hair);margin:6px 16px}
+main{flex:1;min-width:0;padding:20px 24px 48px;max-width:1600px}
+.crumb{font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.crumb a{color:var(--ink)}
+.head{display:flex;align-items:flex-start;gap:16px;margin-top:10px}
+h1{font:700 44px/1.1 Grenze,serif}
+.st{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--act);margin-top:12px}
+.badge{border:1px dashed var(--rule);font-size:12px;padding:1px 6px;color:var(--muted);font-weight:500}
+.btn{height:40px;padding:0 16px;display:inline-flex;align-items:center;border:1px solid var(--rule);background:transparent;color:var(--ink);font:500 15px Barlow,sans-serif}
+.btn.pri{background:var(--brass);border-color:var(--brass);color:#000;font-weight:600}
+.acts{margin-left:auto;display:flex;gap:8px;margin-top:6px}
+.meta{color:var(--muted);margin-top:4px}
+.verdict{font-size:19px;font-weight:500;margin-top:14px}
+.verdict span{color:var(--muted);font-weight:400;font-size:15px}
+/* tabs */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--hair);margin-top:20px;overflow-x:auto}
+.tab{height:44px;display:flex;align-items:center;padding:0 14px;color:var(--muted);font-weight:500;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--ink);border-bottom-color:var(--ink)}
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--rule);background:var(--surface);margin-top:20px}
+.kpi{padding:14px 16px;border-right:1px solid var(--hair)}
+.kpi:last-child{border-right:0}
+.kl{font-size:13px;color:var(--muted);display:flex;justify-content:space-between}
+.q{width:18px;height:18px;border:1px solid var(--rule);display:inline-grid;place-items:center;font-size:11px;color:var(--muted)}
+.kv{font:600 32px/1.2 Barlow,sans-serif;margin-top:4px}
+.kv small{font-size:16px;color:var(--muted);font-weight:500}
+.ks{font-size:13px;margin-top:4px;display:flex;gap:8px;align-items:center;color:var(--muted)}
+.up{color:var(--ink)}
+.cert{border:1px solid var(--rule);font-size:12px;padding:0 5px;color:var(--muted)}
+.cert.est{border-style:dashed}
+/* panels */
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px}
+.panel{background:var(--surface);border:1px solid var(--rule)}
+.panel h2{font:600 22px Grenze,serif;padding:10px 16px;border-bottom:3px double var(--rule);background:var(--raised)}
+.pb{padding:12px 16px}
+.find{display:grid;grid-template-columns:22px 1fr auto;gap:10px;padding:12px 0;border-bottom:1px solid var(--hair)}
+.find:last-child{border-bottom:0}
+.find h3{font-size:16px;font-weight:600}
+.find p{font-size:14px;color:var(--muted)}
+.find .w{font-size:13px;font-weight:600;align-self:start}
+.ev{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.next{margin-top:8px;font-size:14px}
+.next b{font-weight:600}
+.chart{height:150px;position:relative;margin-top:6px}
+.chart svg{width:100%;height:100%}
+.cap{font-size:13px;color:var(--muted);margin-top:6px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px}
+dt{color:var(--muted)}
+.note{margin-top:28px;border-top:1px solid var(--hair);padding-top:12px;color:var(--muted);font-size:13px;max-width:900px}
+@media (max-width:760px){
+ .rail{display:none}.ctx{padding-left:16px;gap:12px;overflow-x:auto}.ctx .demo,.ctx .ts{display:none}
+ .scope .org,.scope .sep.o{display:none}.top .quiet{display:none}.top{gap:8px}.scope{margin-left:4px}.pick{padding:0 6px;font-size:14px}
+ main{padding:16px}h1{font-size:32px}.acts{display:none}.kpis{grid-template-columns:1fr 1fr}.kpi:nth-child(2){border-right:0}.kpi:nth-child(-n+2){border-bottom:1px solid var(--hair)}
+ .grid{grid-template-columns:1fr}.bar{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--surface);border-top:1px solid var(--rule)}
+ .bar span{flex:1;text-align:center;padding:10px 0;font-size:12px;color:var(--muted)}.bar span.on{color:var(--ink);box-shadow:inset 0 2px 0 var(--ink)}
+ body{padding-bottom:60px}.mocktag{bottom:56px;right:8px;font-size:11px}.pick small{display:none}.logo{font-size:20px}.head{flex-wrap:wrap}.verdict{font-size:17px}
+}
+@media (min-width:761px){.bar{display:none}}
+</style></head><body>
+<div class="mocktag">Mock-up: proposed layout, demo figures</div>
+<header class="top">
+ <div class="logo"><i></i>Halberd</div>
+ <div class="scope">
+  <span class="pick org">Your company</span><span class="sep o">›</span>
+  <span class="pick">Mixed fleet plant</span>
+  <span class="pick">Last 7 days <small>vs 7 days before</small></span>
+ </div>
+ <div class="sp"></div>
+ <span class="quiet">Jump to<span class="kbd">/</span></span>
+ <span class="quiet">Light theme</span>
+</header>
+<div class="ctx">
+ <a href="#"><span class="sh act"></span><b>2</b> Act now</a>
+ <a href="#"><span class="sh watch"></span><b>1</b> Watch</a>
+ <a href="#"><span class="sh ok"></span><b>11</b> OK</a>
+ <span>Finished parts <b>7,268</b>, +1% on the week before</span>
+ <span class="ts">Data to Mon 14 Dec, 12:00</span>
+ <span class="demo">Demo factory, simulated data</span>
+</div>
+<div class="wrap">
+ <nav class="rail">
+  <div class="ri"><i></i>Overview</div><div class="ri"><i></i>Map</div><div class="ri on"><i></i>Fleet</div><div class="ri"><i></i>Safety</div><div class="ri"><i></i>Tasks</div>
+  <div class="rg"></div><div class="ri"><i></i>Production</div><div class="ri"><i></i>Maintenance</div>
+  <div class="rg"></div><div class="ri"><i></i>Intelligence</div><div class="rg"></div><div class="ri"><i></i>Financials</div><div class="rg"></div><div class="ri"><i></i>Settings</div>
+ </nav>
+ <main>
+  <div class="crumb"><a href="#">Fleet</a><span>›</span><a href="#">Assembly 2</a><span>›</span><span>H-014</span></div>
+  <div class="head">
+   <div>
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><h1>H-014</h1><span class="st"><span class="sh act"></span>Act now</span><span class="badge">Simulated</span></div>
+    <p class="meta">Humanoid, Apptronik Apollo. Working in Assembly 2: fit brackets.</p>
+   </div>
+   <div class="acts"><button class="btn">Show on map</button><button class="btn">Comment</button><button class="btn pri">Create work order</button></div>
+  </div>
+  <p class="verdict">Left knee is running hot: inspect before the next shift. <span>Everything else is normal.</span></p>
+  <nav class="tabs"><span class="tab on">Health</span><span class="tab">Performance</span><span class="tab">Maintenance</span><span class="tab">Energy</span><span class="tab">Money</span><span class="tab">Timeline</span><span class="tab">Notes</span></nav>
+  <section class="kpis">
+   <div class="kpi"><div class="kl">Uptime <span class="q">?</span></div><div class="kv">79<small>%</small></div><div class="ks"><span class="cert">Measured</span>OEE 77%</div></div>
+   <div class="kpi"><div class="kl">Tasks done <span class="q">?</span></div><div class="kv">2,464</div><div class="ks"><span class="cert">Measured</span>11 failed</div></div>
+   <div class="kpi"><div class="kl">Battery <span class="q">?</span></div><div class="kv">41<small>%</small></div><div class="ks"><span class="sh ok"></span><span class="up">Good</span> charges below 18%</div></div>
+   <div class="kpi"><div class="kl">Cost per task <span class="q">?</span></div><div class="kv">€0.35</div><div class="ks"><span class="cert est">Estimated</span>about €10.65 an hour</div></div>
+  </section>
+  <div class="grid">
+   <section class="panel"><h2>Health</h2><div class="pb">
+    <div class="find"><span class="sh act" style="margin-top:4px"></span><div><h3>Joint temperature</h3><p>Left knee reached 76 °C, against 56 °C in its first days. The limit is 70 °C.</p>
+     <div class="ev"><span class="cert">Measured</span></div>
+     <p class="next"><b>Next step:</b> inspect before the next shift. If it stops, its 2,464 tasks a week fall to the rest of the line <span class="cert">Calculated</span></p></div><span class="w" style="color:var(--act)">Act now</span></div>
+    <div class="find"><span class="sh ok" style="margin-top:4px"></span><div><h3>Battery health</h3><p>4.0 h of work on a full charge, against 4.0 h in its first days.</p></div><span class="w" style="color:var(--ok)">OK</span></div>
+    <div class="find"><span class="sh ok" style="margin-top:4px"></span><div><h3>Failed tasks</h3><p>1 of 478 tasks failed in the last 16 running hours (0.2%), against 0.5% normally.</p></div><span class="w" style="color:var(--ok)">OK</span></div>
+   </div></section>
+   <section class="panel"><h2>Uptime, 28 days</h2><div class="pb">
+    <div class="chart"><svg viewBox="0 0 300 150" preserveAspectRatio="none" aria-label="Illustration of the chart style only">
+     <line x1="0" x2="300" y1="30" y2="30" stroke="#3b3f45"/><line x1="0" x2="300" y1="90" y2="90" stroke="#3b3f45"/><line x1="0" x2="300" y1="140" y2="140" stroke="#6f747b"/>
+     <polyline fill="none" stroke="#f2f2ef" stroke-width="2" points="0,52 30,48 60,50 90,47 120,51 150,49 180,53 210,50 240,55 270,52"/>
+     <polyline fill="none" stroke="#f2f2ef" stroke-width="2" stroke-dasharray="4 4" points="270,52 300,54"/>
+     <text x="296" y="70" fill="#aab0b6" font-size="11" text-anchor="end" font-family="Barlow">so far today</text>
+    </svg></div>
+    <p class="cap">Chart style only, not real figures: one ink line, today dashed as "so far", the comparison in the table view.</p>
+    <dl style="margin-top:12px"><dt>Area</dt><dd>Assembly 2</dd><dt>Last seen</dt><dd>Mon 14 Dec, 12:00</dd></dl>
+   </div></section>
+  </div>
+  <p class="note">The asset figures (status, uptime, OEE, tasks, battery, cost, the health findings) are H-014's demo figures from the current app. The context bar uses Map's 2 Act now and 1 Watch as the one shared count, and Production's 7,268 finished parts. The 28-day chart is drawn only to show the style. Selection and focus use ink; brass marks only the logo and the one primary action (option B).</p>
+ </main>
+</div>
+<nav class="bar"><span>Overview</span><span>Map</span><span class="on">Fleet</span><span>Maintenance</span><span>More</span></nav>
+</body></html>

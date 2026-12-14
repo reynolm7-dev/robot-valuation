@@ -2,6 +2,17 @@
 
 December 2026. This is an audit only. Nothing in the app has been changed for it. The redesign starts only after this is reviewed.
 
+There have been two passes:
+
+- **First pass:** every page at four widths, plus measurements.
+- **Second pass:** the parts the first pass skipped.
+  - Every page read in full.
+  - Each module's links to assets tested.
+  - The site switch, Ask Halberd and error states tried.
+  - Keyboard order checked.
+  - Annotated screenshots and a mock-up of the proposed asset page (section 10).
+  - One correction to the first pass: Financials already has a waterfall, rankings and a scenario tool. Its problem is their order, and two capital figures that disagree.
+
 ## How it was done
 
 - Every rail page, plus the older pages and the three asset pages, opened at 1440, 1280, 768 and 390 px in headless Chromium. That is 20 routes at four widths, 80 views in all, in the mixed demo and the machine-shop demo. Each view was screenshotted and measured: page height, sideways scroll, headings, controls, font sizes, small targets, contrast of DOM text, focus outline and console errors.
@@ -44,7 +55,12 @@ Each layer has its own header pattern, tabs, tiles and tables. The cost to the u
    - A CNC lathe opens as `#/machine/<id>`.
 3. **Some numbers disagree or mislead.**
    - The last, partial day is drawn as a full day, so every Overview sparkline and the Production chart ends in a cliff.
-   - "Act now" is 2 on Map and Fleet, but Intelligence shows "Priority 0" and "Unusual 10, 6 to act on now".
+   - "Act now" is counted three ways:
+     - Overview: "5 to act on now", because it includes late orders;
+     - Map and Fleet: 2;
+     - Intelligence: "Priority 0", and "Unusual 10, 6 to act on now".
+   - Financials gives two capital figures on one page. "€840,000 invested, payback 0.9 years" sits at the top, and "Capital invested €929,700, payback 1.0 years" further down. They come from two calculations: `c.invested` and `E.capital`, which also counts installation.
+   - On Safety, the incident chart is titled "Last 7 days", but it plots 14 days, and its caption says so.
 4. **Pages are too long.** At 1440 px: Intelligence is 5,900 px, Financials 5,700 px and Maintenance 4,800 px. At 390 px, Maintenance is 19,500 px. Definitions are written into tiles (the Uptime tile on H-014 is nine lines long), so tiles stop being glanceable.
 5. **The design system has drifted.**
 
@@ -206,30 +222,69 @@ Priority key:
 
 ### E. Safety
 
-- **Purpose:** stops, guards and zones; what happened and whether it's getting worse.
-- **What it communicates:** incident counts and lists by cause (e-stop, guard, zone).
+- **Purpose:** stops, emergency stops and zone entries; what needs a look, and whether it's getting worse.
+- **User:** factory manager, safety lead.
+- **What it communicates:**
+  - four tiles: safety stops, emergency stops, zone entries, and days since the last emergency stop;
+  - "Needs a look";
+  - a five-item "Safety checks" list (Done or To do);
+  - a dot plot of when each incident happened;
+  - a 28-day trend with three tabs;
+  - "Every incident" and "By robot" tables.
+- **What is good:**
+  - Emergency stops are always Act now, with a clear stated rule: "any emergency stop, or 5 protective stops on one robot in 7 days".
+  - The checks list frames safety as things done, not only alarms.
+  - Days since the last emergency stop is the right headline.
 - **What is missing:**
-  - **P1.** Trend against the previous period on the headline.
-  - **P2.** Filter by area or line.
-  - **P2.** An empty state that says "No safety stops in this period", stated as a win.
-- **Preserve:** the cause categories from the model, and the exclusion of program stops.
-- **On phones:** hidden from the bar (P0, see Shell).
+  - **P1.** Each incident has no state: open, reason given or closed. Today "Find out who pressed it and why" cannot be recorded on this page. Arms have "Why the program stopped", but humanoids and mobile robots have no equivalent.
+  - **P1.** The incident table has no area column and no duration.
+  - **P2.** No filter by area or kind.
+- **Problems:**
+  - **P0.** The dot plot is labelled "Last 7 days" above the chart, but its axis runs from 30 Nov to 12 Dec and its caption says "the last 14 days".
+  - **P2.** "Needs a look" stretches to the height of "Safety checks", which leaves about 300 px of empty panel under two items.
+  - **P2.** Machines show "n/a" for zone entries and slowdowns. Show "—" with a note, or hide those columns when the asset has no safety field.
+- **Never ambiguous:** red is used only for emergency stops and Act now here, which is right. The protective-stop triangle is grey on the dot plot, so it doesn't clash with Watch. Keep that.
+- **On phones:** the page is missing from the bar (P0, see Shell).
 
 ### F. Tasks
 
-- **Purpose:** what the robots did: tasks, cycles, failures.
-- **Problem (P1):** at 768 px the page is 9,700 px tall. Long per-asset sections stack where one table with expandable rows would do.
-- **Preserve:** the first-time success figures, and the failed-task reasons.
+- **Purpose:** what work is queued, running, done and failed, and which robot should take the next task.
+- **What it communicates:**
+  - five tiles: queued next hour, in progress, done, failed, average task;
+  - a task timeline with a "Now" line (last hour recorded, next hour suggested);
+  - "Why tasks failed" bars;
+  - "Failing again and again";
+  - a queue with a suggested plan and "Why this robot";
+  - a paged 7-day task log.
+- **What is good:** the timeline is the best chart in the app. It answers "what is happening and what comes next" at a glance. "Failing again and again" turns failures into to-dos.
+- **Problems:**
+  - **P1.** Queued and in-progress tasks use the Watch amber, both in the timeline and as the "Queued" dot. Amber should mean "needs attention". A queued task is normal, so use info blue or ink.
+  - **P1.** The task log opens on all results (127 pages, almost all "Done"). Open it on Failed, with "All" one click away.
+  - **P2.** Each "Why this robot" cell is a two-line sentence. Show the reason in one phrase ("Free now, already in Stores"), with the full sentence on hover.
+  - **P2.** 9,700 px tall at 768 px.
+- **Preserve:** the timeline, the suggested plan (suggest-only, never sending commands), and the failure reasons.
 
 ### G. Production
 
-- **Purpose:** output against target by area and line, and what held it up.
+- **Purpose:** finished parts against target, what each robot did, and when the open orders will finish.
+- **What it communicates:**
+  - four tiles: finished parts, robot cycles, line rate, open orders;
+  - "Finished parts against target" (a line with a dashed target);
+  - "Output by robot";
+  - a suggested schedule (a Gantt chart with due markers);
+  - an orders table with "Late by";
+  - daily production records with % of target.
 - **What is missing:**
-  - **P1.** Target lines drawn on the charts, not only in text.
-  - **P1.** A loss breakdown (availability, performance, quality) as a single waterfall from planned time to good output.
-- **Problem (P0):** the partial-day cliff in the chart, as on Overview.
-- **Problem (P2):** area bars above 100% (Assembly 1 at 106%) need a marker at 100% so the overshoot reads as good.
-- **Preserve:** the per-area breakdown and the recommendations.
+  - **P1.** What held output up. The bottleneck, and the loss from planned time to good output, live on the older Line page (`#/line`), which this page doesn't link to. The factory manager's journey dead-ends here (section E).
+  - **P1.** Performance by shift and by line.
+- **Problems:**
+  - **P0.** The partial-day cliff: Monday's 372 so far is plotted as a whole day. The target is pro-rated (432), so the dashed line falls too. The records table says 86% for a day that isn't over.
+  - **P1.** "Output by robot" puts arm cycles and robot tasks on one bar scale (7,268 cycles beside 3,039 tasks). Those units don't compare. Split it into two groups, or show each robot's output against its own normal.
+  - **P2.** Every bar in the schedule is red because all three orders are late. If the colour stays, add the late amount on the bar.
+- **Preserve:**
+  - the schedule with "Now" and due markers, and its honest note "Halberd does not change what the robots run";
+  - the orders table;
+  - the records table with status shapes.
 
 ### H. Maintenance
 
@@ -263,22 +318,69 @@ Priority key:
   - "no AI service, every answer can be checked".
 
   These are the most distinctive parts of Halberd.
+- **The seven questions a finding should answer, checked against the cards today:**
+
+  | Question | Today |
+  |---|---|
+  | What happened | Yes, in the title |
+  | Which asset or line | Yes, in the title |
+  | Why it matters | Partly: in "Impact" |
+  | Evidence | Yes: "What the data shows", with a link to the metric and a certainty badge |
+  | Operational impact | Yes |
+  | Financial impact | **Missing** on maintenance findings. The figure exists on Financials ("Lost output") but is not carried onto the card. |
+  | What to do next | Yes |
+
+  Add a money line where Financials has a priced figure. Say "Not priced: add a margin in Settings" where it doesn't, as Financials already does.
+- **Ask Halberd:**
+  - **P1.** It sits in the middle of the Intelligence page, not in the rail or in Jump to, so most users won't find it.
+  - **P1.** The answer appears below a list of 13 suggested questions, out of sight after you press Ask.
+  - **P2.** It doesn't cover machines.
+  - **P2.** The suggestions list repeats "Which robot costs us the most?" twice.
+
+  Proposal: open Ask from Jump to (typing a question there falls through to Ask), and show the answer above the suggestions.
+- **Alerts:**
+  - Halberd has no alerts page. Alert rules, email, chat and work orders live in Settings and Rules. "Needs you" items appear only on arm pages in the ledger.
+  - Under the four layers (section C), the Understand layer would hold a single list of open items (Act now, Watch, to-dos) with their state. That is a proposal for later (P3), not an existing feature.
 
 ### J. Financials
 
 ![Financials](img/09/financials-1440.jpg)
 
 - **Purpose:** the cost to own and run, what it saves, and payback.
+- **User:** financial manager, owner, integrator preparing a business case.
+- **What it has, in order down the page:**
+  1. Tiles: measured, then estimated, then projected.
+  2. "Where the cost goes".
+  3. "Labour saved against cost" by kind.
+  4. A 7-day waterfall from labour saved to net saving.
+  5. A payback curve.
+  6. A "By robot" table.
+  7. "Asset economics, a year": a "For managers" summary, five tiles, "Weakest returns", "Annual return by robot" (a ranking), and an "Every robot" table with capital, cost, ROI, payback and cost over life.
+  8. "Lost output".
+  9. "Try a decision": a scenario tool with a sensitivity chart.
+  10. "Typical costs used".
+  11. A "Robot marketplace, Planned" card.
+
+  This covers almost everything the brief asks for: capital, operating cost, energy, labour saved, cost per unit and per hour, ROI, payback, total cost of ownership, waterfalls, rankings and scenarios. My first pass understated it.
 - **Problems:**
-  - **P1.** The grids of tiles leave empty cells: 3 of 5 filled in the first row, 4 of 5 in the second, 2 of 5 in the third. The top rule stops partway, so the page looks unfinished.
+  - **P0.** Two capital figures and two paybacks. The top says "€840,000 invested, 0.9 years"; asset economics says "€929,700, 1.0 years". A financial manager who sees both stops trusting both. Use one capital figure (price plus installation) and one payback definition, and state it once.
+  - **P1.** The best answers are low on the page. "Weakest returns" and "Annual return by robot" start at about 2,300 px, and "Try a decision" at about 4,900 px.
+  - **P1.** "Cash saved a year €923,239" and "Annual return €774,689" are two annual figures with different definitions, and their names don't say how they differ.
+  - **P1.** The tile grids leave empty cells (3 of 5, 4 of 5, 2 of 5), and the top rule stops partway.
+  - **P2.** The "Robot marketplace, Planned, not yet built" card is a placeholder on a working page. Move it to the roadmap or the website.
   - **P2.** In "Labour saved", "628 h" is squeezed beside the Estimated badge.
-  - **P1.** 5,700 px tall, with 14 tiles and 15 cards.
-- **Proposal:**
-  - **Top: one reconciliation**, as a waterfall: labour saved − running cost − maintenance = net saving, 7 days, every bar badged.
-  - **Then:** payback and annual projection.
-  - **Then:** cost per asset (a table), and assumptions (editable, linked to Settings).
-  - **Grid:** the Measured / Estimated / Projected grouping is excellent; keep it as row headings, and let the tile grid fit the count (3, 4 or 2 columns).
-- **Preserve:** the grouping by certainty, "€0" for a true zero, and the separate "Labour saved and parts value" view.
+  - **P2.** "Lost output" says "Not priced" on 9 of 11 rows. Collapse those rows into one line ("9 robots not priced: add a margin in Settings").
+- **Proposal:** keep all the content and reorder it into three tabs:
+  - **Summary:** payback, net saving, the waterfall, weakest returns.
+  - **Assets:** the every-robot table with the ranking as an in-cell bar; cost per hour and per unit.
+  - **Scenarios:** Try a decision, sensitivity, typical costs.
+- **Preserve:**
+  - the grouping by certainty, which is excellent;
+  - the waterfall;
+  - "For managers";
+  - Try a decision;
+  - "€0" for a true zero;
+  - the separate "Labour saved and parts value" view.
 
 ### K. Settings
 
@@ -294,6 +396,30 @@ Priority key:
   - One section per sub-page (Shifts, Output and cost, Robot costs, Line order, Spare parts, Alerts, Integrations, API).
   - Save per section.
   - Hit targets of 40 px or more.
+- **Sections today:**
+  - Shifts
+  - Output and cost
+  - Robot costs
+  - Robots and line order
+  - Spare parts
+  - Alert email
+  - Alerts to chat and work orders
+  - API keys
+  - Activity
+- **What the brief expects and is not there:**
+  - organisation;
+  - users and roles;
+  - permissions;
+  - factory details (name, time zone, areas; areas are edited on the Map);
+  - integrations status.
+
+  The app code has no invite or team-members screen. This audit did not sign in, so it didn't test the Account page; that needs checking with a real account.
+- **Proposed structure:**
+  - **Organisation:** name, factories, users and roles, billing.
+  - **Factory:** details, shifts, areas and floor plan, lines and order, costs, spare parts.
+  - **Connections:** robots and machines, chat, work orders, API.
+  - **Notifications:** rules, email.
+  - **Activity.**
 - **Preserve:** the checklist, the plain explanations, and "In the demo, changes last until you reload".
 
 ### Older pages (Robots, Line, Scorecard, Reports, Parts, Weeks, Jobs, Why, Rules, Explore, TV, Money, Notes, Handover, Month…)
@@ -341,13 +467,39 @@ The hierarchy is: Organisation › Factory › Area or line › Asset › (Task,
 - Status counts linking to the filtered Fleet, and the data timestamp, on every page.
 - The "To do" chips collapse into the Act now count.
 
-**Rail**
-- Keep the four groups: Overview, Map, Fleet, Safety | Tasks, Production, Maintenance | Intelligence | Financials | Settings.
+**Rail, grouped by the four layers**
+- Today the rail groups are: Overview, Map, Fleet, Safety | Tasks, Production, Maintenance | Intelligence | Financials | Settings. Tasks sits with Operate, although it answers "what is happening".
+- Proposed groups, still separated by rules:
+  - **Observe:** Overview, Map, Fleet, Safety, Tasks.
+  - **Operate:** Production, Maintenance.
+  - **Understand:** Intelligence, with tabs for Insights, Unusual, Scorecard, Periods, Explore and Ask.
+  - **Value:** Financials.
+  - Settings.
+- The layer names appear as group tooltips and in Jump to, not as visible labels. The rail is too narrow for labels, and a user needs the page names, not the framework.
 - On a phone: Overview, Map, Fleet, Maintenance and More. More opens a sheet with the rest. Never hide a page.
 
 **Breadcrumb** on every detail page, built from the model: Fleet › Area › Asset.
 
 **Scope persists in the URL** (`?site=…&from=…&to=…&area=…`), so a link shared to a colleague shows the same thing.
+
+**Switching factory keeps your place.** Today, switching the demo site from Maintenance returns you to Overview (tested). Switching should keep the page, and keep the asset if the new factory has one with the same id.
+
+**One asset address.** Each module links to assets in up to three forms. Tested:
+
+| Module | Address forms used |
+|---|---|
+| Fleet | `#/fleet/<id>`, `#/robots/<serial>`, `#/machine/<id>` |
+| Maintenance | `#/fleet/<id>`, `#/robots/<serial>`, `#/machine/<id>` |
+| Production | `#/fleet/<id>`, `#/robots/<serial>` |
+| Intelligence | `#/fleet/<id>`, `#/robots/<serial>` |
+| Safety | `#/fleet/<id>`, `#/robots/<serial>` |
+| Overview | `#/fleet/<id>`, `#/robots/<serial>` |
+| Map | `#/fleet/<id>` |
+| Tasks | `#/fleet/<id>` |
+
+Proposal: `#/asset/<id>/<tab>` everywhere. Links from a finding carry the context (`#/asset/H-014/health?finding=joint-temp`), so the asset opens on the right tab with the finding highlighted. Old forms redirect.
+
+**Unknown addresses.** An unknown page (`#/nonsense`) silently shows Overview. An unknown asset gives two different messages: "No robot called NOPE on this site" and "That robot isn't on this site". Use one not-found state, with Jump to open.
 
 **Jump to** indexes every asset, machine, area, finding and page, with duplicates removed and old pages mapped to their new place.
 
@@ -503,23 +655,84 @@ Targets:
 
 ## E. User journeys
 
-Each journey gives today's clicks, then the proposal.
+The five journeys from the brief, walked in the mixed demo. Each gives today's route, where it breaks, and the proposed route.
 
-1. **Factory manager: "are we OK today, and what do I do?"**
-   - **Today:** Overview → read 4 tiles and the misleading sparklines → scroll to Priority issues → click an asset. It lands on one of three templates.
-   - **Proposed:** the context bar shows 2 Act now on every page → Overview leads with output against target and the Act now list → one click to the asset, which always looks the same. Three steps, no doubt about the period.
-2. **Maintenance manager: "what do I fix this week?"**
-   - **Today:** Maintenance → scroll 4,800 px past the checks to reach the reliability table.
-   - **Proposed:** Maintenance opens on the work queue (Act now, Watch, Due) → open an asset's Health tab → Comment, or a work order to the connected system → the reliability table is second on the page.
-3. **Financial manager: "is this paying back?"**
-   - **Today:** Financials → 14 tiles over 5,700 px. The answer, 0.9 years, is in the third row.
-   - **Proposed:** Financials opens with payback and the 7-day net saving waterfall, every bar badged → expand an assumption → it links to the Settings field it comes from.
-4. **Operations director (several sites): "which site needs attention?"**
-   - **Today:** not possible; the switch exists only for demo sites.
-   - **Proposed:** the organisation's Overview is a table of factories → select one, and the whole app rescopes; the breadcrumb shows it.
-5. **Integrator: "is the data arriving and correct?"**
-   - **Today:** Settings → API, connect, and Definitions are in separate places.
-   - **Proposed:** a Settings › Integrations section with the connection status and last message for each asset, linked from the timestamp in the context bar. Definitions is linked from every metric's "?".
+### Journey 1: factory manager
+
+**Path:** Overview → underperformance → Production → bottleneck → asset → cause → recommended action.
+
+**Today:**
+1. Overview: the sparklines suggest a collapse that is really the partial day. The real signal, "5 to act on now", mixes late orders with asset faults.
+2. Production: it shows the shortfall (3 orders late) but not the cause. There is no bottleneck panel and no link to the Line page, where the bottleneck lives.
+3. The user has to find the asset from "Output by robot". That list is ranked by volume, not by what held the line up.
+4. The asset page differs by kind, and the cause (Health) is on its own tab or list.
+
+**It breaks at step 2:** a dead end.
+
+**Proposed:**
+1. Overview "Output vs target" links to Production.
+2. Production leads with the loss waterfall and the bottleneck (moved from Line), each loss linking to the asset.
+3. The asset opens on Health with the finding highlighted, and the next step and money line are on the card.
+
+Four clicks, each with the period visible.
+
+### Journey 2: maintenance manager
+
+**Path:** Maintenance → overdue → asset → fault history → operational impact → maintenance cost.
+
+**Today:**
+1. Mobile robots and humanoids have service dates (Overview shows "Service: AMR-005, due in about 6 days"). The arms in this demo have no service interval set: Safety's checks list says so, but Maintenance doesn't say it at the top.
+2. Fault history is in the reliability table (good), but it sits below the long checks list.
+3. The impact is on the Intelligence card ("2,464 tasks a week fall to the rest of the line").
+4. Maintenance cost is on Financials, under "Where the cost goes", as one site figure. No asset page shows its own maintenance spend.
+
+**Proposed:**
+1. Maintenance opens on a work queue: Overdue, Due this week, Act now findings. Where no interval is set, the first line says so, with a link to set it.
+2. The asset's Maintenance tab holds its fault history (MTBF, MTTR), its service record and its upkeep cost, with a certainty badge.
+3. The impact line comes from the finding.
+
+### Journey 3: financial manager
+
+**Path:** Financials → expenditure → compare assets → poor performers → cost drivers → improvement opportunities.
+
+**Today:** the content is all there: Where the cost goes, Every robot, Weakest returns with reasons, Try a decision. But:
+- it runs in a different order (the answers are 2,300 to 4,900 px down);
+- the two capital figures disagree.
+
+**Proposed:** the three Financials tabs:
+1. Summary: payback, net saving, weakest returns.
+2. Assets: ranking and cost per unit.
+3. Scenarios: try a decision.
+
+Weakest returns links to the asset's Money tab. Fix the capital figure first.
+
+### Journey 4: operations director
+
+**Path:** Overview → compare factories → underperforming site → Production → Intelligence → financial impact.
+
+**Today:** not possible. The app holds one site per account. The demo's site switch loads separate demo factories one at a time, with no comparison.
+
+**Proposed:**
+1. An organisation Overview, a table of factories (output vs target, OEE, Act now, net saving), shown only to organisations with more than one site.
+2. Select a row; the app rescopes; then Journey 1 applies.
+
+This is P3: it needs multi-site data first.
+
+### Journey 5: integrator
+
+**Path:** select customer factory → fleet health → asset issues → performance → service or customer report.
+
+**Today:**
+- Partly possible. A factory can share a weekly report with its integrator by private link (Reports).
+- The sign-up form asks whether you are "a factory that runs the robots" or "an integrator that services them".
+- This audit found no integrator view across customers, and didn't test signed-in integrator accounts.
+
+**Proposed:**
+1. For integrator accounts, the organisation switcher lists customer factories.
+2. Fleet health and asset pages work as for the factory.
+3. "Prepare report" on the asset or factory produces the existing weekly report for that scope.
+
+This is P3; it depends on account roles.
 
 ---
 
@@ -528,7 +741,7 @@ Each journey gives today's clicks, then the proposal.
 | Chart (where) | Question it answers | Verdict | Change |
 |---|---|---|---|
 | KPI sparklines (Overview) | Is it trending? | **Retain, fix** | Dash or remove the partial day (P0); one muted colour, not brass; give the previous period as a number |
-| Production by day (Overview, Production) | Did we make target each day? | **Retain, fix** | Partial day (P0); add the target line; bars instead of a line for daily totals |
+| Production by day (Overview, Production) | Did we make target each day? | **Retain, fix** | Partial day (P0). The target line already exists; use bars instead of a line for daily totals. |
 | Area bars (Overview, Production) | Which area is behind? | **Retain** | 100% marker; sorted worst first |
 | Status bar (Overview) | How is the fleet split? | **Retain** | Label counts on the segments; shapes in the legend |
 | Areas by utilisation (Map) | Busiest area | **Simplify** | Merge into the "Every area" table as in-cell bars |
@@ -536,7 +749,16 @@ Each journey gives today's clicks, then the proposal.
 | 28-day availability and utilisation (asset profile) | Is this asset getting worse? | **Retain** | Add the comparison band (its first 28 days) |
 | Elbow current figure (arm Health) | Is the joint drifting from its normal? | **Retain** | Sentence-case labels; show the normal band and the limit numerically |
 | Intelligence charts (11 on Insights) | Various | **Move** | To Explore and Periods; Insights becomes a feed |
-| Financial tiles (Financials) | Do savings exceed cost? | **Replace** | Waterfall: labour saved → running cost → maintenance → net |
+| Financial tiles (Financials) | Do savings exceed cost? | **Simplify** | The waterfall already exists lower down: move it to the top and cut the tiles to payback and net saving |
+| Payback curve (Financials) | When are we paid back? | **Retain, fix** | One capital figure; remove the brass frame around the chart |
+| Annual return by robot (Financials) | Which asset earns least? | **Retain** | Move it up; merge it into the every-robot table as an in-cell bar |
+| Try a decision and sensitivity (Financials) | What if we change X? | **Retain** | Its own tab; label every output Projected (it already is) |
+| Incident dot plot (Safety) | When and on which robot? | **Retain, fix** | The title says 7 days but it plots 14 (P0) |
+| Safety trend, 28 days (Safety) | Getting better or worse? | **Retain** | Mark the previous 7 days' total as a reference line |
+| Task timeline (Tasks) | What is running and what is next? | **Retain** | Queued and in-progress in info blue, not Watch amber |
+| Why tasks failed (Tasks) | What causes failures? | **Retain** | Already a sorted bar; add a link from each cause to its tasks |
+| Output by robot (Production) | Who did the work? | **Replace** | Cycles and tasks on one scale don't compare: two groups, or against each robot's normal |
+| Suggested schedule (Production) | Will orders finish on time? | **Retain** | Late amount on the bar |
 | OEE (several places, as numbers) | Where is time lost? | **Introduce** | A loss waterfall from planned time through availability, performance and quality losses to good output |
 | Downtime by cause | What stops us most? | **Introduce/standardise** | A sorted horizontal bar (Pareto) with cumulative % in the table view |
 | Hour × day utilisation | When are we idle? | **Introduce** | A heatmap (7 × 24), one sequential hue, on Production |
@@ -548,38 +770,58 @@ Each journey gives today's clicks, then the proposal.
 
 ### P0: trust and wayfinding (first, small, no new look needed)
 
-1. Partial-day handling in every chart and sparkline (Overview, Production, Tasks): dashed "so far" or excluded. Extend the `historyChart` clamp, and add a test.
-2. One status vocabulary. Act now, Watch and OK apply to assets only, from one function, so Map, Fleet, Overview, Intelligence and the ledger give the same counts. Intelligence tiles are renamed by finding kind.
-3. Jump to indexes fleet assets (humanoids, mobile robots) and areas; remove duplicate pages.
-4. A "More" item on the phone bar, so no page is unreachable.
-5. Fleet shows machine status and area from the model, not "n/a".
+1. **Financials:** one capital figure and one payback definition (today €840,000 and 0.9 years against €929,700 and 1.0 years on the same page).
+2. **Safety:** the dot plot's title matches its 14 days.
+
+3. Partial-day handling in every chart and sparkline (Overview, Production, Tasks): dashed "so far" or excluded. Extend the `historyChart` clamp, and add a test.
+4. One status vocabulary. Act now, Watch and OK apply to assets only, from one function, so Map, Fleet, Overview, Intelligence and the ledger give the same counts. Intelligence tiles are renamed by finding kind.
+5. Jump to indexes fleet assets (humanoids, mobile robots) and areas; remove duplicate pages.
+6. A "More" item on the phone bar, so no page is unreachable.
+7. Fleet shows machine status and area from the model, not "n/a".
 
 ### P1: one shell, one asset page
 
-6. The top bar gets factory and period controls; scope goes into the URL. The period control drives every module.
-7. The ledger becomes a global context bar; the demo notice is folded into it.
-8. A breadcrumb on every detail page.
-9. One Asset template for arms, fleet robots and machines. Old routes redirect.
-10. Accent and Watch colours separated (validated); a single token file.
-11. KPI tiles lose their paragraphs; "?" links to Definitions.
-12. Overview reordered (output against target first); duplicate next-steps removed.
-13. Maintenance opens on the work queue; Intelligence Insights becomes a feed; Financials opens on the waterfall.
-14. Settings split into sub-pages, with targets of 40 px or more.
+8. The top bar gets factory and period controls; scope goes into the URL. The period control drives every module.
+9. The ledger becomes a global context bar; the demo notice is folded into it.
+10. A breadcrumb on every detail page.
+11. One Asset template for arms, fleet robots and machines. Old routes redirect.
+12. Accent and Watch colours separated (validated); a single token file.
+13. KPI tiles lose their paragraphs; "?" links to Definitions.
+14. Overview reordered (output against target first); duplicate next-steps removed.
+15. Maintenance opens on the work queue; Intelligence Insights becomes a feed; Financials opens on the waterfall.
+16. Settings split into sub-pages, with targets of 40 px or more.
 
 ### P2: one component set
 
-15. Type scale cut to 7 steps; tabular numbers.
-16. Buttons, tabs, panels, tiles and tables merged into the components above (CSS refactor, no layout change).
-17. A real tooltip component; table views for every chart.
-18. The older pages folded into tabs of the command pages, with redirects.
-19. Sortable table headers; saved Fleet views.
+17. Type scale cut to 7 steps; tabular numbers.
+18. Buttons, tabs, panels, tiles and tables merged into the components above (CSS refactor, no layout change).
+19. A real tooltip component; table views for every chart.
+20. The older pages folded into tabs of the command pages, with redirects.
+21. Sortable table headers; saved Fleet views.
 
 ### P3: later
 
-20. An organisation-level multi-site Overview.
-21. The new charts: OEE loss waterfall, cause Pareto, utilisation heatmap, MTBF/MTTR scatter.
-22. Zoom and pan on the Map; hover cards.
-23. Integrations status page.
+22. An organisation-level multi-site Overview.
+23. The new charts: OEE loss waterfall, cause Pareto, utilisation heatmap, MTBF/MTTR scatter.
+24. Zoom and pan on the Map; hover cards.
+25. Integrations status page.
+
+Added in the second pass:
+
+- **P1**
+  - Tasks: queued and in-progress move off the Watch amber. The task log opens on Failed.
+  - Production links to the bottleneck and the loss waterfall (moved from Line).
+  - Switching factory keeps the page.
+  - One asset address (`#/asset/<id>/<tab>`), with the finding context in the link.
+  - A financial impact line on Intelligence findings where Financials has a priced figure.
+  - Ask Halberd reachable from Jump to, with the answer above the suggestions.
+  - Safety incidents get a state (open, reason given, closed), an area and a duration.
+  - Financials reordered into three tabs: Summary, Assets, Scenarios.
+- **P2**
+  - A skip link.
+  - One not-found state.
+  - The marketplace placeholder removed from Financials.
+  - Settings regrouped into Organisation, Factory, Connections, Notifications and Activity.
 
 Each item is a separate, reviewable change.
 
@@ -620,16 +862,69 @@ Each item is a separate, reviewable change.
 | Stripe Dashboard | Every number paired with its comparison period and a link to how it is worked out | KPI tile (D4) |
 | Palantir Foundry, Samsara | Object-centric: one object view per type, the same header and tabs wherever you came from | One asset template (P1 #9) |
 | Augury | Asset health as evidence, then diagnosis, then recommended action, with confidence | Already Halberd's finding card; keep it |
+| Bloomberg Terminal | Density with a strict grammar: every screen has the same command line, the same function keys and the same table behaviour, so a dense page is still predictable | One component set; Jump to as the command line |
+| Apple | One primary action per screen, generous but exact spacing, and text that explains in one sentence | One brass button per page; one-line captions |
 | Siemens, Rockwell (ISA-101 operator screens) | Grey by default, colour reserved for abnormal | Colour economy (H) |
 | ABB, Universal Robots | Fleet → asset drill-down with a live status header | Breadcrumb and context bar |
 | Tulip | Simple shop-floor views for operators; a TV and kiosk mode kept apart from the analysis | Keep TV separate |
 
 ---
 
+## 10. Illustrated: current problems and the proposed fix
+
+### Current app, annotated
+
+The colour of each box gives the priority:
+
+- red: P0;
+- amber: P1;
+- blue: P2.
+
+The labels are the audit's findings.
+
+![Overview, annotated](img/09/annot-overview.jpg)
+
+On Overview, "5 to act on now" counts late orders as well as assets. Map and Fleet say 2 for the same moment.
+
+![Financials top, annotated](img/09/annot-financials.jpg)
+![Financials asset economics, annotated](img/09/annot-financials-econ.jpg)
+![Fleet, annotated](img/09/annot-fleet.jpg)
+![Safety, full page](img/09/safety-1440-full.jpg)
+
+### Proposed asset page, mock-up
+
+![Asset page mock-up at 1440](img/09/mock-asset-1440.jpg)
+![Asset page mock-up at 390](img/09/mock-asset-390.jpg)
+
+The HTML of the mock-up is [09-mock-asset.html](09-mock-asset.html). It is a static file, not wired into the app.
+
+**What it shows:**
+- **Top bar:** organisation › factory, and the period with its comparison.
+- **Context bar:** one shared status count, the output headline and the data time. The demo notice is a small tag.
+- **The rest:**
+  - the Observe / Operate / Understand / Value rail groups;
+  - a breadcrumb;
+  - one asset header with a verdict sentence;
+  - one tab style;
+  - four tiles without paragraphs, each with a "?" and a certainty badge;
+  - a Health panel whose finding carries evidence, next step and impact;
+  - option B colour (selection in ink, brass only on the logo and the primary action);
+  - on a phone, a bottom bar with More.
+
+**Where the figures come from:**
+- The asset figures are H-014's demo figures from the current app.
+- The status counts are Map's 2 Act now and 1 Watch.
+- The finished-parts figure is Production's.
+- The 28-day chart is drawn only to show the style, and the mock-up says so.
+
+**Not in the mock-up:** the machine drawing on the asset page. It stays, in the header or a side panel; it was left out only to keep the mock-up small.
+
+---
+
 ## Evidence
 
 - **Screenshots:**
-  - a selection is in `docs/platform/img/09/`;
+  - a selection is in `docs/platform/img/09/`, with annotated ones and the mock-up from the second pass;
   - the full set (80 views plus 20 full-page) was captured locally and not committed.
 - **Measured:**
 
@@ -642,6 +937,11 @@ Each item is a separate, reviewable change.
   | Jump to "H-014" | "Nothing by that name" |
   | Brass and Watch colours | `#f9a800` and `#f2b233` (light theme: both `#8a5d00`) |
   | `h2` sections on Fleet | 0 |
+  | Address forms used for assets | 3 (`#/fleet`, `#/robots`, `#/machine`), plus `#/robot` |
+  | Site switch from Maintenance | lands on Overview |
+  | Unknown page `#/nonsense` | shows Overview, no message |
+  | Skip link | none |
+  | Users, roles and permissions screens | none in the app code |
 
 - **Page heights:**
 

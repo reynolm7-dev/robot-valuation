@@ -19,6 +19,9 @@ public repository.
 ### December 2026: UI/UX audit
 - Audit of every page at 1440, 1280, 768 and 390 px, with a navigation proposal, design system spec, journeys,
   chart recommendations and a P0 to P3 roadmap. Nothing in the app was changed; the redesign waits for review.
+- Second pass: every page read in full, drill-down links, site switch, Ask Halberd and error states tested; the five
+  journeys from the brief; annotated screenshots and an asset page mock-up (`09-mock-asset.html`). Corrects the first
+  pass on Financials, and adds two P0 findings (two capital figures; Safety chart label).
 
 ### 15 December 2026: Phase 1, data foundation
 - **Second pass.**
