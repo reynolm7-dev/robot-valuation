@@ -715,7 +715,7 @@ ${state.machines.length ? `<h2>Machines on the line</h2><p>Blocked means the mac
 function machineRoute(id) {
   const x = machineRows().find(y => y.m.id === id);
   if (!x) return page('<p>That machine isn\'t on this site. <a href="#/robots">Back to the factory</a></p>', 'robots');
-  page(machinePage(x.m, x.a, mark) + `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`, 'robots');
+  page(machinePage(x.m, x.a, mark) + profileHtml(`m:${id}`) + `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`, 'robots');
   bindNotes(() => machineRoute(id));
 }
 // ---- Notes from the floor: what people know about a robot or machine, pinned with the signals from that moment.

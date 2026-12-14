@@ -1512,3 +1512,27 @@ a.mdef { color: inherit; text-decoration: underline dotted; text-underline-offse
 .deftable td, .deftable th { vertical-align: top } .deftable th[scope=row] { white-space: nowrap }
 .deftable tr:target td, .deftable tr:target th { background: var(--brass-wash) }
 @media (max-width: 720px) { .deftable th[scope=row] { white-space: normal } }
+
+/* Maintenance: failures and repairs by asset, with the site total. */
+.reltable tfoot th, .reltable tfoot td { font-weight: 600; border-top: 2px solid var(--rule-strong); }
+.reltable td a { display: inline-flex; align-items: center; gap: .4em; }
+
+/* Shared line chart (charts.js): grid, day labels, two series and a target line. */
+.lchart { margin: 4px 0 8px; }
+.lchart svg { display: block; width: 100%; height: auto; }
+.lgrid line { stroke: var(--hairline); stroke-width: 1; }
+.lgrid text, .lxl text { fill: var(--ink-muted); font: 500 11px var(--font-sans); }
+.lline { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.lline.c-a { stroke: var(--brass); }
+.lline.c-b { stroke: var(--ink-muted); stroke-dasharray: 5 4; stroke-width: 1.6; }
+.lline.c-t { stroke: var(--ink-muted); stroke-dasharray: 2 3; stroke-width: 1.2; }
+.ldot { stroke: var(--surface); stroke-width: 1.5; }
+.ldot.c-a { fill: var(--brass); } .ldot.c-b { fill: var(--ink-muted); } .ldot.c-t { display: none; }
+.lhit { fill: transparent; }
+.lhit:hover { fill: color-mix(in srgb, var(--ink) 6%, transparent); }
+.lkey { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--ink-muted); margin-top: 2px; }
+.lkey span { display: inline-flex; align-items: center; gap: 6px; }
+.lkey i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--brass); }
+.lkey i.c-b { border-top: 1.6px dashed var(--ink-muted); }
+.lkey i.c-t { border-top: 1.2px dotted var(--ink-muted); }
+@media (max-width: 600px) { .lgrid text, .lxl text { font-size: 18px; } }

@@ -16,6 +16,13 @@ public repository.
 ## Changelog
 
 ### 15 December 2026: Phase 1, data foundation
+- **Second pass.**
+  - Machines join the model, with their alarms as events.
+  - Safety reads model events.
+  - Maintenance gains a failures and repairs table: MTBF, MTTR and spend for every asset, with a site total.
+  - Robot rows and the day-by-day production series use shift-planned time.
+  - A shared chart module (`site/app/charts.js`), and a 28-day history chart on each asset profile.
+  - Day figures stop at the end of the data. Before this, a part day counted its missing hours as down.
 - **Unified model** (`monitor/model.mjs`). Organisation, site, line, asset, hours, task and typed events, built once
   per loaded site. Line and site figures are their assets' records added up.
 - **Metric registry** (`monitor/metrics.mjs`). 32 operational and financial metrics with a unit, calculation, source,

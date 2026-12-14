@@ -15,6 +15,8 @@ import { economics, weakest, scenario, sensitivity, SCENARIOS, econTable } from 
 import { ask, matchAsk, ASK, KIND_LABEL as ASK_KIND } from './engine/ask.js';
 import { buildModel, factsOf, historyOf, maintenanceSpend, feedHours } from './engine/model.js';
 import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
+import { KINDS as MKINDS } from './engine/machines.js';
+import { spark, hbars as barList, lineChart } from './charts.js';
 
 let H = null;   // helpers from app.js, set once by commandPages()
 const DAY = 86400;
@@ -41,7 +43,10 @@ function armRows() {
     const wEnd = a?.end ?? end, wStart = now ? a.start : wEnd - 7 * DAY;
     const inWeek = r.hours.filter(x => { const t = Date.parse(x.periodFrom) / 1000; return t >= wStart && t < wEnd; });
     const raw = now ? null : inWeek.reduce((o, x) => { const q = x.summary || {}; o.sched += q.poweredMinutes || 0; o.work += (q.productiveShare || 0) * (q.poweredMinutes || 0); o.done += (q.cycles || []).length; o.stops += (q.stops || []).length; return o; }, { sched: 0, work: 0, done: 0, stops: 0 });
-    const sched = raw ? raw.sched : now?.poweredMinutes || 0, work = raw ? raw.work : (now?.productiveShare || 0) * sched;
+    // Scheduled time is the planned (shift) minutes from the unified model, as on the scorecard; work is every running
+    // minute, and waiting is planned time not spent running. Before 15 Dec 2026 this used switched-on minutes.
+    const mh = (modelOf().hours.get(r.serial) || []).filter(h => h.t >= wStart && h.t < wEnd);
+    const sched = mh.reduce((n, h) => n + h.planned, 0), work = mh.reduce((n, h) => n + (h.work || 0), 0), workP = mh.reduce((n, h) => n + (h.planned ? h.work || 0 : 0), 0);
     const last = r.hours.at(-1), lastAt = last ? Date.parse(last.periodTo || last.periodFrom) / 1000 : 0, ls = last?.summary || {};
     const status = end - lastAt > 2 * 3600 ? 'Offline' : (ls.stops || []).some(s => /emergency/i.test(s.kind || '')) ? 'Fault' : (ls.productiveShare || 0) > 0.4 ? 'Working' : 'Idle';
     const o = ins?.oee, s = H.serviceOf(r), level = H.lvlOf(a);
@@ -49,7 +54,7 @@ function armRows() {
     const tl = o?.tally ? null : tally([r], { from: wStart, to: wEnd, cfg: state.site, partsPerCycle: ppc }), hl = tl?.plannedHours || tl?.clockHours ? headline(tl) : null;
     return { id: r.serial, name: H.nameOf(r), kind: 'arm', maker: MINE.arm, model: r.robot?.model || 'UR', area: place[r.serial] || 'Line', home: place[r.serial] || 'Line',
       status, task: ls.productiveShare > 0.4 ? (r.programs?.loaded || last?.programs?.loaded || 'Program running') : 'Waiting', battery: null,
-      sched, work, idle: Math.max(0, sched - work), charge: 0, fault: 0, maint: 0,
+      sched, work, idle: Math.max(0, sched - workP), charge: 0, fault: 0, maint: 0,
       availability: o?.availability ?? hl?.uptime ?? null, utilisation: o?.utilisation ?? hl?.utilisation ?? null, speed: o?.speed ?? null, quality: o?.quality ?? null, tally: o?.tally || (hl ? tl : null), planned: (o?.plannedHours || 0) * 60,
       oee: o?.oee ?? o?.withoutQuality ?? null,
       done: raw ? raw.done : (now?.cycles?.length || 0), parts: (raw ? raw.done : (now?.cycles?.length || 0)) * ppc, failed: 0, success: null,
@@ -136,14 +141,6 @@ function askCtx(all, ctx) {
 }
 const ATAG = { fact: 'measured', calculated: 'calculated', estimate: 'estimated', prediction: 'projected', recommendation: 'rec' };
 const atag = k => `<span class="basis b-${ATAG[k]}">${ASK_KIND[k]}</span>`;
-// Bars for a ranked list. Signed values draw from a middle line, losses to the left and gains to the right.
-function barList(rows, { unit = '', signed = false, decimals = 0 } = {}) {
-  if (!rows.length) return '';
-  const max = Math.max(1e-9, ...rows.map(r => Math.abs(r.value))), f = v => `${signed && v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toLocaleString('en-IE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
-  const lab = r => r.href ? `<a href="${r.href}">${esc(r.label)}</a>` : esc(r.label);
-  if (!signed) return `<ul class="pareto2 hbars">${rows.map(r => `<li><span>${lab(r)}</span><span class="pbar"><i class="t-neutral" style="width:${(Math.abs(r.value) / max * 100).toFixed(1)}%"></i></span><b>${f(r.value)}${unit ? ` <small>${esc(unit)}</small>` : ''}</b></li>`).join('')}</ul>`;
-  return `<ul class="dbars">${rows.map(r => { const w = (Math.abs(r.value) / max * 100).toFixed(1); return `<li><span>${lab(r)}</span><span class="dneg">${r.value < 0 ? `<i style="width:${w}%"></i>` : ''}</span><span class="dpos">${r.value > 0 ? `<i style="width:${w}%"></i>` : ''}</span><b>${f(r.value)}${unit ? ` <small>${esc(unit)}</small>` : ''}</b></li>`; }).join('')}</ul>`;
-}
 function answerHtml(a) {
   return `<h3>${esc(a.q)}</h3><p class="small muted">${esc(a.period[0].toUpperCase() + a.period.slice(1))}.${a.enough ? '' : ' <b>Not enough data for a full answer.</b>'}</p>
 <ul class="ablocks">${a.blocks.map(b => `<li>${atag(b.kind)}<span>${b.href ? `<a href="${b.href}">${esc(b.text)}</a>` : esc(b.text)}</span></li>`).join('')}</ul>
@@ -230,8 +227,9 @@ function daily(all, n = 14) {
   for (const d of days) {
     const ids = new Set();
     for (const h of fh) if (h.from >= d.a && h.from < d.b) { d.sched += h.sched; d.work += h.work; d.done += h.done; d.failed += h.failed; if (h.work > 0) ids.add(h.id); }
-    for (const R of H.state.robots) for (const h of R.hours) { const t = Date.parse(h.periodFrom) / 1000; if (t < d.a || t >= d.b) continue;
-      const m = h.summary?.poweredMinutes || 0, w = (h.summary?.productiveShare || 0) * m; d.sched += m; d.work += w; d.done += h.summary?.cycles?.length || 0; if (w > 0) ids.add(R.serial); }
+    // Arms from the unified model's hours: planned minutes from the shifts and the running minutes inside them.
+    for (const R of H.state.robots) for (const h of modelOf().hours.get(R.serial) || []) { if (h.t < d.a || h.t >= d.b) continue;
+      d.sched += h.planned; d.work += h.planned ? h.work || 0 : 0; d.done += h.cycN || 0; if (h.work > 0) ids.add(R.serial); }
     d.active = ids.size;
     if (lines.length) for (const L of lines) for (const h of fh) if (h.id === L.last && h.from >= d.a && h.from < d.b) { d.out += h.done; d.target += L.target * h.sched / 60; }
   }
@@ -254,14 +252,6 @@ function daily(all, n = 14) {
 }
 const half = (D, k) => { const cut = D.all[7].a; return D.days.filter(d => k ? d.a >= cut : d.a < cut); };
 
-// A tiny trend line for a metric card: working days of the last week, no axes; the last value is a dot.
-function spark(vals) {
-  const v = vals.filter(x => x != null); if (v.length < 2) return '';
-  const W = 120, Hh = 30, lo = Math.min(...v), hi = Math.max(...v), rg = hi - lo || 1;
-  const pts = vals.map((x, i) => x == null ? null : [2 + i / (vals.length - 1) * (W - 4), 3 + (1 - (x - lo) / rg) * (Hh - 6)]).filter(Boolean);
-  const [lx, ly] = pts.at(-1);
-  return `<svg class="spark" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}"/><circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="2.6"/></svg>`;
-}
 const arrow = up => `<svg class="darr" viewBox="0 0 10 10" aria-hidden="true"><path d="${up ? 'M5 1.5L9 8H1z' : 'M5 8.5L1 2h8z'}"/></svg>`;
 // change: a share (0.03 = 3%) or points (pts: true). Flat changes say so rather than showing an arrow.
 function delta(now, before, { pts = false } = {}) {
@@ -319,7 +309,7 @@ function overviewPage() {
   const all = allRows(), robots = all.rows, sum = fleetSummary([...robots, ...all.machines]), cost = costsOf(robots), ctx = ctxOf(all, cost);
   const end = H.dataEnd() || fleetEnd(all.fleet), ins = insights(ctx), D = daily(all), wk = half(D, true), pw = half(D, false);
   // Uptime, utilisation and OEE: the scorecard's arithmetic over every robot, this 7 days against the 7 before.
-  const G = groupScore(end - 7 * DAY, end) || {}, G0 = groupScore(end - 14 * DAY, end - 7 * DAY) || {}, Gd = wk.map(d => groupScore(d.a, d.b) || {});
+  const G = groupScore(end - 7 * DAY, end) || {}, G0 = groupScore(end - 14 * DAY, end - 7 * DAY) || {}, Gd = wk.map(d => groupScore(d.a, Math.min(d.b, end)) || {});
   const oee = G.oee, up = G.uptime, util = G.utilisation;
   const tot = (ds, k) => ds.reduce((n, d) => n + d[k], 0), share = (ds, a, b) => tot(ds, b) ? tot(ds, a) / tot(ds, b) : null;
   const hasTasks = !!all.fleet;
@@ -564,6 +554,23 @@ ${kpi({ word: false, id: 'tAvg', k: 'Average task, 7 days', v: t.avgSec != null 
 // A robot's health out of 100, the same rule for every kind: 100, less 30 for each finding to act on and 12 for each to
 // watch (mobile robots and humanoids also lose up to 10 for failed tasks, already in their own score).
 const healthOf = r => r.level === 'learning' && r.health == null ? null : r.health ?? (r.findings ? Math.max(5, 100 - 30 * r.findings.filter(f => f.level === 'act').length - 12 * r.findings.filter(f => f.level === 'watch').length) : null);
+// Failures and repairs for every asset over 28 days, robots and machines alike, from the unified model's events: the
+// same failures, MTBF, MTTR and spend as each asset profile, with the site's total under them.
+function reliabilityHtml(all) {
+  const M = modelOf(), end = M.site.end, period = { from: end - 28 * DAY, to: end }, labour = +H.state.data.settings.labourEurPerHour || LABOUR_EUR_PER_HOUR;
+  const rowOf = new Map(all.rows.map(r => [r.id, r]));
+  const hrefOf = a => rowOf.get(a.id)?.href || (a.feed === 'machine' ? H.machineHref(a.id.slice(2)) : `#/fleet/${encodeURIComponent(a.id)}`);
+  const list = M.assets.map(a => ({ a, f: factsOf(M, { asset: a.id }, period), sp: maintenanceSpend(M, { asset: a.id }, period, { labour }) }))
+    .filter(x => x.f.runtime > 0 || x.f.failures || x.sp.events).sort((p, q) => q.f.failures - p.f.failures || q.sp.total - p.sp.total);
+  const T = factsOf(M, { machines: true }, period), tsp = maintenanceSpend(M, {}, period, { labour });
+  const mtbf = f => f.mtbf == null ? (f.mtbfAtLeast ? `at least ${fmtMetric('mtbf', f.mtbfAtLeast)}` : 'n/a') : fmtMetric('mtbf', f.mtbf);
+  const cost = sp => sp.priced || sp.partsEur ? fmtMetric('maintenanceCost', sp.total) : sp.events ? 'not priced' : fmtMetric('maintenanceCost', 0);
+  const tr = (name, f, sp, cls = '') => `<tr class="${cls}">${name}<td class="n" data-label="Running">${esc(fmtMetric('runtime', f.runtime))}</td><td class="n" data-label="Failures">${num(f.failures)}</td><td class="n" data-label="MTBF">${esc(mtbf(f))}</td><td class="n" data-label="MTTR">${esc(f.mttr == null ? 'n/a' : fmtMetric('mttr', f.mttr))}</td><td class="n" data-label="Fault time">${esc(fmtMetric('faultTime', f.faultTime))}</td><td class="n" data-label="Maintenance">${esc(fmtMetric('maintenanceTime', f.maintenanceTime))}</td><td class="n" data-label="Cost">${esc(cost(sp))}</td></tr>`;
+  return `<div class="cards c1"><div><h2>Failures and repairs, 28 days</h2><div class="tablewrap"><table class="ftable stack-sm reltable"><thead><tr><th>Asset</th><th class="n">${defLink('runtime')}</th><th class="n">${defLink('failures')}</th><th class="n">${defLink('mtbf')}</th><th class="n">${defLink('mttr')}</th><th class="n">${defLink('faultTime')}</th><th class="n">${defLink('maintenanceTime')}</th><th class="n">${defLink('maintenanceCost')}</th></tr></thead><tbody>
+${list.map(({ a, f, sp }) => tr(`<td data-label="Asset"><a href="${hrefOf(a)}">${kindIcon(a.feed === 'machine' ? 'machine' : a.kind)}${esc(rowOf.get(a.id)?.name || a.name)}</a>${a.source === 'simulated' && a.feed === 'fleet' ? ' <span class="simtag">Simulated</span>' : ''}</td>`, f, sp)).join('')}
+</tbody><tfoot>${tr('<th scope="row" data-label="Asset">Site, every asset</th>', T, tsp, 'reltotal')}</tfoot></table></div>
+<p class="small muted cardfoot">${basis('calculated')} From each asset's records: a failure is a stop, an emergency stop or an alarm; MTTR uses repairs with a known length (an arm's restart, a fault's or alarm's minutes). Maintenance cost is recorded labour hours at €${labour} an hour plus parts${tsp.events > tsp.priced ? `; ${num(tsp.events - tsp.priced)} events have no recorded hours and are counted but not priced` : ''}. The site row adds up every asset's records.</p></div></div>`;
+}
 function maintenancePage() {
   if (noData('maintenance', 'Maintenance')) return;
   const all = allRows(), rows = all.rows, sum = fleetSummary([...rows, ...all.machines]), end = H.dataEnd() || fleetEnd(all.fleet);
@@ -612,6 +619,7 @@ ${kpi({ word: false, id: 'mWo', k: 'Suggested work orders', v: num(wo.length), s
 <div><h2>Health ranking</h2>${rank}<p class="small muted cardfoot">${rows.some(r => r.level === 'learning') ? `${num(rows.filter(r => r.level === 'learning').length)} still learning their normal, not ranked yet. ` : ''}Lowest first. Calculated out of 100: less 30 for each finding to act on, 12 for each to watch${all.fleet ? ', and up to 10 for failed tasks' : ''}.</p></div></div>
 ${sensors.length ? `<div class="cards c1"><div><h2>Sensor trends</h2><div class="tablewrap"><table class="ftable stable"><thead><tr><th>Robot</th><th>Reading</th><th>Trend</th><th class="n">Now</th><th class="n">Limit</th><th>Status</th></tr></thead><tbody>${sensorRows}</tbody></table></div><p class="small muted cardfoot">The reading nearest its limit on each robot. Arms: a joint's current while moving, against its own normal, by week; Rising means it is climbing steadily, a sign of wear, before it crosses a limit. Humanoids: the hottest joint each day, last 14 days. The line across each trend is the limit.</p></div></div>` : ''}
 <div class="cards c1"><div><h2>Work orders</h2>${wo.length ? `<div class="tablewrap"><table class="ftable"><thead><tr><th>Priority</th><th>Work</th><th>Robot</th><th>Why</th><th>Do by</th></tr></thead><tbody>${wo.map(w => `<tr class="${w.over ? 'ab-act' : ''}"><td class="nw"><span class="stat ${w.pri}">${sigIcon(w.pri)}${PRI[w.pri]}</span></td><td><b>${esc(w.what)}</b></td><td><a class="rowlink" href="${w.r.href}">${kindIcon(w.r.kind)}${esc(w.r.name)}</a>${simTag(w.r)}</td><td class="small">${esc(w.detail)}</td><td>${esc(w.by)}</td></tr>`).join('')}</tbody></table></div><p class="small muted cardfoot">Suggested from Halberd's findings and service intervals. Send one to your maintenance system from the robot's alert, or set a <a href="#/settings">work order webhook</a>.</p>` : (learnNote(rows) ? `<p class="result">No work to suggest yet. ${learnNote(rows)}</p>` : '<p class="result">No work to do: every robot is at its normal and no service is due in the next 14 days.</p>')}</div></div>
+${reliabilityHtml(all)}
 <div class="cards c1"><div><h2>Every check, every robot</h2><div class="tablewrap"><table class="ftable"><thead><tr><th>Robot</th><th>Check</th><th>What Halberd sees</th><th>Status</th></tr></thead><tbody>${health.flatMap(({ r }) => r.findings.map((f, k) => `<tr><td>${k ? '' : `<a href="${r.href}">${esc(r.name)}</a>${simTag(r)}`}</td><td>${esc(f.check)}</td><td>${esc(f.detail || '')}</td><td><span class="lvl ${f.level}">${H.mark(f.level)}${LEVEL[f.level]}</span></td></tr>`)).join('')}</tbody></table></div></div></div>
 <div class="cards c2">${planned('Predicted failure dates', 'Halberd will give a date range for when a worn part is likely to fail, once enough robots have been followed to the failure. Today it flags the drift.')}${planned('Parts ordering', 'Order the part from the alert. Not built yet: today the alert names the part.')}</div>`, 'maintenance', 'wide');
 }
@@ -665,21 +673,13 @@ ${analysisFilters(all)}<div id="anBody"></div>`, 'intelligence', 'wide');
 // and every incident. Colour is kept for emergency stops; everything else is grey with a shape and a word.
 const SAFE_KIND = { estop: 'Emergency stop', guard: 'Protective stop', zone: 'Zone entry' };
 const safeView = { m: 'stops', all: false };
+// Every stop and zone entry, from the unified model's safety events (engine/model.js): the same records the asset
+// profile, the scorecard's safety count and MTBF use.
 function safetyIncidents(all) {
-  const out = [], fleet = all.fleet;
-  for (const r of H.state.robots) {
-    const row = all.rows.find(x => x.id === r.serial), href = row?.href || `#/robots/${encodeURIComponent(r.serial)}`, name = H.nameOf(r);
-    for (const h of r.hours) for (const st of h.summary?.stops || []) {
-      if (/program/i.test(st.kind || '')) continue;
-      out.push({ at: st.at, id: r.serial, name, href, kind: 'arm', type: /emergency/i.test(st.kind || '') ? 'estop' : 'guard', what: st.kind || 'Protective stop', sim: false });
-    }
-  }
-  if (fleet) for (const h of fleet.hours) {
-    const row = all.rows.find(x => x.id === h.id); if (!row) continue;
-    for (let i = 0; i < (h.estop || 0); i++) out.push({ at: h.from, id: h.id, name: row.name, href: row.href, kind: row.kind, type: 'estop', what: 'Emergency stop', sim: row.simulated, hour: true });
-    for (let i = 0; i < (h.zone || 0); i++) out.push({ at: h.from, id: h.id, name: row.name, href: row.href, kind: row.kind, type: 'zone', what: 'Zone entry: a person inside the safety field', sim: row.simulated, hour: true });
-  }
-  return out.sort((x, y) => y.at - x.at);
+  const M = modelOf(), byId = new Map(all.rows.map(r => [r.id, r])), feed = new Map(M.assets.map(a => [a.id, a.feed]));
+  return M.events.filter(e => e.type === 'safety' && e.cat !== 'program').map(e => { const r = byId.get(e.asset); if (!r) return null;
+    return { at: e.t, id: e.asset, name: r.name, href: r.href, kind: r.kind, type: e.cat, what: e.cat === 'zone' ? 'Zone entry: a person inside the safety field' : e.kind, sim: r.simulated, hour: feed.get(e.asset) === 'fleet' }; })
+    .filter(Boolean).sort((x, y) => y.at - x.at);
 }
 const safeMark = (type, x, y, s = 5) => type === 'estop' ? `<rect class="sm-estop" x="${x - s}" y="${y - s}" width="${2 * s}" height="${2 * s}"/>`
   : type === 'guard' ? `<path class="sm-guard" d="M${x} ${y - s - 1}L${x + s + 1} ${y + s}H${x - s - 1}z"/>` : `<circle class="sm-zone" cx="${x}" cy="${y}" r="${s}"/>`;
@@ -811,7 +811,7 @@ ${r.due ? `<line class="sc-due" x1="${xx(r.due)}" x2="${xx(r.due)}" y1="${y + 2}
   const stat = j => { const r = byId[j.job.id]; if (j.p.status === 'done') return `<span class="stat ok">${sigIcon('ok')}${esc(j.p.note)}</span>`;
     if (!r) return `<span class="muted small">${esc(j.p.note || '')}</span>`;
     return r.late ? `<span class="stat act">${sigIcon('act')}${r.lateH != null ? `Late by ${r.lateH < 24 ? `${Math.round(r.lateH)} h` : `${(r.lateH / 24).toFixed(1)} days`}` : 'Beyond the plan'}</span>` : `<span class="stat ok">${sigIcon('ok')}On time</span>`; };
-  const recs = D.days.slice().reverse().map(d => ({ d, g: groupScore(d.a, d.b) }));
+  const recs = D.days.slice().reverse().map(d => ({ d, g: groupScore(d.a, Math.min(d.b, end)) }));
   H.page(`${H.pageHead({ title: 'Production', sub: `Finished parts against target, what each robot did, and a suggested schedule for the open orders. Data to ${esc(dayT(end))}.`, actions: '<a class="btn secondary" href="#/jobs">Jobs</a><a class="btn secondary" href="#/parts">Parts and quality</a>' })}
 ${simNote(all)}
 <div class="kpis">${kpi({ word: false, id: 'pFin', k: 'Finished parts, 7 days', v: x ? num(x.parts) : 'n/a', sub: x0?.parts ? `${x.parts >= x0.parts ? '+' : '−'}${Math.abs(Math.round((x.parts / x0.parts - 1) * 100))}% on the 7 days before` : '', sig: 'none', how: `Counted once, at ${esc(out ? H.nameOf(out) : 'the last robot')}, the last robot on the line.` })}
@@ -1273,6 +1273,17 @@ function editorInit(all) {
 // ---- Asset profile and metric definitions (unified model) ------------------------------------------------------
 const defLink = k => `<a class="mdef" href="#/definitions#m-${k}" title="${esc(METRIC_DEFS[k].how)}">${esc(METRIC_DEFS[k].name)}</a>`;
 const mrow = (k, v, b) => `<tr><th scope="row">${defLink(k)}</th><td class="n">${esc(fmtMetric(k, v))}</td><td>${basis(b || METRIC_DEFS[k].basis)}</td></tr>`;
+// A machine's status word from its own checks (machines.mjs), as on the factory page.
+const machineStatus = id => { const x = H.machineRows().find(y => `m:${y.m.id}` === id); return x ? (x.a ? `${LEVEL[H.machineLevel(x.a)]}: ${H.machineNote(x.a)}` : 'Learning its normal') : 'n/a'; };
+// Availability and utilisation each day for 28 days, from the same model hours as the figures above. A day with no
+// planned time has no availability, so the line breaks there rather than dropping to zero.
+function historyChart(M, id, end) {
+  const tz = H.state.site.timezone, pts = [];
+  for (let k = 27; k >= 0; k--) { const a = dayStartOf(end - 1 - k * DAY), f = factsOf(M, { asset: id }, { from: a, to: Math.min(a + DAY, end) }), d = new Date(a * 1000);
+    pts.push({ label: d.toLocaleDateString('en-IE', { timeZone: tz, day: 'numeric', month: 'short' }), long: d.toLocaleDateString('en-IE', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'short' }), av: f.sums.plannedHours ? f.availability : null, ut: f.sums.clockHours ? f.utilisation : null }); }
+  return lineChart({ points: pts, series: [{ key: 'av', label: 'Availability', cls: 'c-a' }, { key: 'ut', label: METRIC_DEFS.utilisation.name, cls: 'c-b' }], fmt: v => `${Math.round(v * 100)}%`, yMin: 0, yMax: 1,
+    aria: `Availability and utilisation each day, last 28 days`, caption: 'Availability is of planned (shift) time; utilisation is of every hour. Hover a day for its figures.' });
+}
 const EV_LABEL = { maintenance: 'Maintenance', fault: 'Fault', safety: 'Safety', program: 'Program' };
 // One asset's identity, performance, maintenance, money and intelligence, all from the unified model and the same
 // economics as Financials. Shown on every asset page.
@@ -1286,9 +1297,9 @@ export function profileHtml(id) {
   const E = economics(econRows(all), econOpts(all)), x = E.per.find(p => p.row.id === id);
   const an = anomOf(all).list.filter(z => z.asset.id === id), row = all.rows.find(r => r.id === id);
   const line = M.lines.find(L => L.id === a.line), first = M.hours.get(id)?.[0]?.t;
-  const dl = [['Asset ID', id], ['Type', a.kind === 'arm' ? 'Robot arm' : KINDS[a.kind] || a.kind], ['Maker and model', [a.maker, a.model].filter(Boolean).join(' ') || 'n/a'],
+  const dl = [['Asset ID', id], ['Type', a.kind === 'arm' ? 'Robot arm' : a.feed === 'machine' ? (MKINDS[a.machineKind]?.label || 'Machine') : KINDS[a.kind] || a.kind], ['Maker and model', [a.maker, a.model].filter(Boolean).join(' ') || 'n/a'],
     ['Line', `${a.line}${line?.last === id ? ', sets its output' : ''}`], ['Area', a.area || 'n/a'], ['First record', first ? dShort(first) : 'n/a'],
-    ['Status', row?.status || 'n/a'], ['Data', a.source === 'simulated' ? 'Simulated demo data' : 'Connected robot']];
+    ['Status', row?.status || (a.feed === 'machine' ? machineStatus(a.id) : 'n/a')], ['Data', a.source === 'simulated' ? 'Simulated demo data' : a.feed === 'machine' ? 'Connected machine' : 'Connected robot']];
   const mtbf = f28.mtbf ?? f28.mtbfAtLeast;
   return `<section class="aprofile" aria-labelledby="apHead"><p class="sechead" id="apHead" role="heading" aria-level="2">Asset profile</p>
 <p class="small muted">One record for this asset: every figure below comes from the same hours and events as Overview, Production, Intelligence and Financials. Hover a name for how it is worked out, or open <a href="#/definitions">every definition</a>.</p>
@@ -1300,10 +1311,11 @@ ${mrow('availability', f.availability)}${mrow('utilisation', f.utilisation)}${mr
 ${mrow('failures', f28.failures)}<tr><th scope="row">${defLink('mtbf')}</th><td class="n">${f28.mtbf == null ? `at least ${esc(fmtMetric('mtbf', mtbf))}` : esc(fmtMetric('mtbf', mtbf))}</td><td>${basis('calculated')}</td></tr>
 ${mrow('mttr', f28.mttr)}${mrow('maintenanceTime', f28.maintenanceTime)}${mrow('maintenanceCost', sp.priced || sp.partsEur ? sp.total : null)}
 </tbody></table><p class="small muted cardfoot">${sp.events} maintenance event${sp.events === 1 ? '' : 's'}${sp.events > sp.priced ? `, ${sp.events - sp.priced} without recorded hours, so not priced` : ''}. Labour at €${labour} an hour.</p></div></div>
+<div class="cards c1"><div><h2>Performance history, 28 days</h2>${historyChart(M, id, end)}</div></div>
 <div class="cards c2"><div><h2>Money, a year</h2>${x ? `<table class="mini aptable"><tbody>${mrow('capex', x.capital)}${mrow('costPerHour', x.perHour)}${mrow('costPerUnit', x.perUnit)}${mrow('labourSavings', x.labour)}${mrow('roi', x.roi)}<tr><th scope="row">${defLink('payback')}</th><td class="n">${x.payback ? `${x.payback.toFixed(1)} years` : 'not within its life'}</td><td>${basis('projected')}</td></tr></tbody></table>
 <p class="small muted cardfoot">The same figures as <a href="#/financials">Financials</a>, from the last 7 days scaled to a year. Prices are typical until you set your own in <a href="#/settings#setCosts">Settings</a>.</p>` : '<p class="small muted">No cost profile for this kind of asset.</p>'}</div>
 <div><h2>Intelligence</h2>${an.length ? `<ul class="ablocks">${an.map(z => `<li>${atag('calculated')}<span>${esc(z.text)}</span></li>`).join('')}</ul>` : '<p class="small">Nothing unusual in the last 7 days against its own last 14 working days.</p>'}
-${(row?.findings || []).length ? `<p class="small">${row.findings.length} finding${row.findings.length > 1 ? 's' : ''} from its health checks: see Health above.</p>` : ''}<p class="small muted cardfoot"><a href="#/intelligence?q=asset&id=${encodeURIComponent(id)}">Ask Halberd about this asset</a></p></div></div>
+${(row?.findings || []).length ? `<p class="small">${row.findings.length} finding${row.findings.length > 1 ? 's' : ''} from its health checks: see Health above.</p>` : ''}${a.feed === 'machine' ? '<p class="small muted cardfoot">This machine\'s own checks are in Findings above. Ask Halberd answers about robots for now.</p>' : `<p class="small muted cardfoot"><a href="#/intelligence?q=asset&id=${encodeURIComponent(id)}">Ask Halberd about this asset</a></p>`}</div></div>
 <div class="cards c1"><div><h2>Events, 28 days</h2>${ev.length ? `<div class="tablewrap"><table class="ftable stack-sm"><thead><tr><th>When</th><th>Type</th><th>What</th><th class="n">Length</th><th>Source</th></tr></thead><tbody>
 ${ev.slice(0, 12).map(e => `<tr><td data-label="When">${esc(dShort(e.t))}</td><td data-label="Type">${esc(EV_LABEL[e.type] || e.type)}</td><td data-label="What">${esc(e.kind)}${e.partsEur ? `<span class="small muted"> Parts €${num(e.partsEur)}</span>` : ''}</td><td class="n" data-label="Length">${e.dur != null ? `${Math.round(e.dur)} min` : 'not recorded'}</td><td data-label="Source">${esc(e.source)}</td></tr>`).join('')}
 </tbody></table></div>${ev.length > 12 ? `<p class="small muted">The 12 newest of ${ev.length}.</p>` : ''}` : '<p class="small muted">No faults, safety events or maintenance in the last 28 days.</p>'}</div></div></section>`;

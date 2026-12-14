@@ -35,3 +35,6 @@ Found by replaying the URSim recording as a new site (13 Dec 2026):
 - Metric names, units and definitions come from `METRIC_DEFS` in metrics.mjs. Format with `fmtMetric`, and link a figure to `#/definitions` (row id `m-<key>`).
 - Lost production is capacity (hours or parts). Never label it revenue unless the factory set a value per hour or per part.
 - Demo repairs must point at a robot in the factory being shown: test 1 in model.test.mjs catches events on unknown assets.
+- Machines are model assets (`feed: 'machine'`) with fleet-shaped hours and alarm events. Line and site sums leave them out unless `sumsOf(M, { machines: true }, …)`, so the scorecard stays robots only.
+- A day's figures must stop at the end of the data: use `{ from: a, to: Math.min(a + DAY, end) }`. Otherwise the hours not yet recorded count as planned and down.
+- New charts go in `site/app/charts.js` (`lineChart`, `hbars`, `spark`): each has a legend for two or more series, a tooltip on every point, and a hidden table.

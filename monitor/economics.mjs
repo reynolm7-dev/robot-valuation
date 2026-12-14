@@ -13,7 +13,9 @@ export function econTable(own = {}) {
 const unitsOf = r => r.parts ?? r.done ?? 0;
 // Minutes of planned time not spent working that a fault or waiting stands for. Arms report powered and productive
 // time, so for them it is the powered time not producing.
-const lostOf = r => r.kind === 'arm' ? Math.max(0, (r.sched || 0) - (r.work || 0)) : (r.fault || 0) + (r.idle || 0);
+// An arm's lost minutes are its planned minutes not spent running (idle, from the shifts); older rows without idle
+// fall back to scheduled less working.
+const lostOf = r => r.kind === 'arm' ? (r.idle ?? Math.max(0, (r.sched || 0) - (r.work || 0))) : (r.fault || 0) + (r.idle || 0);
 
 // rows: fleet rows over the period. opts: { days, own, eurPerKwh, labour, financeRate, marginPerPart, eurPerStoppedHour, lines }
 // lines: [{ id, done, target }] for the same period, to tell whether lost output was demand unmet.

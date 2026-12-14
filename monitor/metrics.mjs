@@ -101,6 +101,6 @@ export function fmtMetric(key, v) {
   if (u === 'kWh/unit') return `${v.toFixed(3)} kWh`;
   if (u === 'units/h') return `${v.toFixed(1)} an hour`;
   if (u === 'count' || u === 'units') return Math.round(v).toLocaleString('en-IE');
-  if (u?.startsWith('€')) return Math.abs(v) < 10 ? `€${v.toFixed(Math.abs(v) < 1 ? 3 : 2)}` : `€${Math.round(v).toLocaleString('en-IE')}`;
+  if (u?.startsWith('€')) return v === 0 ? '€0' : Math.abs(v) < 10 ? `€${v.toFixed(Math.abs(v) < 1 ? 3 : 2)}` : `€${Math.round(v).toLocaleString('en-IE')}`;
   return String(v);
 }

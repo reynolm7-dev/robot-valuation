@@ -19,7 +19,7 @@ export function buildModel({ data, robots = [], site }) {
   const fleet = data.fleet, fleetLines = new Set((S.lines || []).map(L => L.id));
   const lineOf = (id, area) => S.lineOf?.[id] || (area && fleetLines.has(area) ? area : null) || MAIN_LINE;
   const assets = [], events = [], hours = new Map();
-  const end = Math.max(0, ...robots.flatMap(r => r.hours.map(h => tOf(h) + HOUR)), ...(fleet?.hours || []).map(h => h.from + HOUR));
+  const end = Math.max(0, ...robots.flatMap(r => r.hours.map(h => tOf(h) + HOUR)), ...(fleet?.hours || []).map(h => h.from + HOUR), ...(data.machines || []).map(h => tOf(h) + HOUR));
 
   // Hours in one shape, minutes and units, from an asset's first record to the end of the site's data. Hours with no
   // record after the first are planned but silent: down, as the scorecard counts them.
@@ -42,7 +42,9 @@ export function buildModel({ data, robots = [], site }) {
       const q = x.summary || {}, on = q.poweredMinutes || 0, work = (q.productiveShare || 0) * on, cyc = q.cycles || [], t = Math.floor(tOf(x) / HOUR) * HOUR;
       recs.set(t, { t, work, units: cyc.length * ppc, failed: 0, wh: q.energyWh ?? null, cycSec: cyc.reduce((n, c) => n + (Array.isArray(c) ? c[1] : c.seconds || 0), 0), cycN: cyc.length,
         fault: 0, wait: Math.max(0, on - work), charge: 0, maint: 0, off: Math.max(0, 60 - on) });
-      for (const s of q.stops || []) events.push({ t: s.at ?? t, asset: id, type: 'safety', kind: /emergency/i.test(s.kind || '') ? 'Emergency stop' : 'Protective stop', source: 'robot safety system', dur: null, unit: 'min', quality: 'no duration', failure: true });
+      // cat: estop, guard (protective or safeguard stop) or zone; a stop logged as a program stop keeps cat 'program'.
+      for (const s of q.stops || []) { const es = /emergency/i.test(s.kind || ''), pr = !es && /program/i.test(s.kind || '');
+        events.push({ t: s.at ?? t, asset: id, type: 'safety', cat: es ? 'estop' : pr ? 'program' : 'guard', kind: es ? 'Emergency stop' : s.kind || 'Protective stop', source: 'robot safety system', dur: null, unit: 'min', quality: 'no duration', failure: true }); }
     }
     for (const e of r.events || []) if (/program/i.test(e.kind || '')) events.push({ t: e.at, asset: id, type: 'program', kind: 'Program change', source: 'robot controller', dur: null, unit: 'min', quality: 'ok' });
     hours.set(id, fill(r.hours.length ? tOf(r.hours[0]) : null, recs));
@@ -56,8 +58,9 @@ export function buildModel({ data, robots = [], site }) {
       recs.set(h.from, { t: h.from, work: h.work, units: h.done, failed: h.failed, wh: h.wh, cycSec: h.work * 60, cycN: h.done + h.failed, fault: h.fault, wait: h.idle, charge: h.charge, maint: h.maint, off: 0 });
       if (h.fault) events.push({ t: h.from, asset: R.id, type: 'fault', kind: 'Fault', source: 'robot status', dur: h.fault, unit: 'min', quality: 'ok', failure: true });
       if (h.maint) events.push({ t: h.from, asset: R.id, type: 'maintenance', kind: 'Planned upkeep', source: 'maintenance schedule', dur: h.maint, unit: 'min', quality: 'ok', labourH: h.maint / 60 });
-      if (h.estop) events.push({ t: h.from, asset: R.id, type: 'safety', kind: 'Emergency stop', source: 'robot safety system', dur: null, unit: 'min', quality: 'no duration', failure: true });
-      if (h.zone) events.push({ t: h.from, asset: R.id, type: 'safety', kind: 'Restricted zone entry', source: 'robot safety system', dur: null, unit: 'min', quality: 'no duration' });
+      // Counted in the hour they were logged (quality 'hour'): the fleet reports a count an hour, not a time.
+      for (let i = 0; i < (h.estop || 0); i++) events.push({ t: h.from, asset: R.id, type: 'safety', cat: 'estop', kind: 'Emergency stop', source: 'robot safety system', dur: null, unit: 'min', quality: 'hour', failure: true });
+      for (let i = 0; i < (h.zone || 0); i++) events.push({ t: h.from, asset: R.id, type: 'safety', cat: 'zone', kind: 'Restricted zone entry', source: 'robot safety system', dur: null, unit: 'min', quality: 'hour' });
     }
     const first = fleet.hours.find(h => h.id === R.id)?.from ?? null;
     hours.set(R.id, fill(first, recs));
@@ -69,8 +72,23 @@ export function buildModel({ data, robots = [], site }) {
   for (const [serial, list] of Object.entries(data.repairs || S.repairs || {})) for (const x of list || []) { const t = Date.parse(x.date) / 1000; if (!Number.isNaN(t))
     events.push({ t: t + 9 * HOUR, asset: serial, type: 'maintenance', kind: x.what || 'Service', source: x.by || 'service record', dur: x.labourH != null ? x.labourH * 60 : null, unit: 'min',
       quality: x.labourH != null ? 'ok' : 'no duration', labourH: x.labourH ?? null, partsEur: x.partsEur ?? null, note: '' }); }
-  for (const m of byMachine(data.machines || [])) assets.push({ id: `m:${m.id}`, kind: 'machine', name: m.machine?.name || m.id, maker: null, model: m.machine?.model || null,
-    area: place[m.id] || null, line: S.lineOf?.[m.id] || S.lineOf?.[`m:${m.id}`] || MAIN_LINE, source, installed: null, feed: 'machine', raw: m });
+  // Machines (CNC, conveyor, palletiser, welder): their hourly states in the fleet's shape, so the same tally counts
+  // them, and each alarm as a fault event with its length. Alarm minutes are fault time; idle, blocked and starved are
+  // waiting. Machines report no scrap, so their quality is left unknown rather than assumed.
+  for (const m of byMachine(data.machines || [])) {
+    const id = `m:${m.id}`, fh = [];
+    const recs = new Map();
+    for (const x of m.hours) {
+      const q = x.summary || {}, st = q.states || {}, t = Math.floor(tOf(x) / HOUR) * HOUR, run = st.running || 0;
+      const h = { from: t, work: run, done: q.cycles || 0, failed: 0, fault: st.alarm || 0, idle: (st.idle || 0) + (st.blocked || 0) + (st.starved || 0), charge: 0, maint: 0, wh: null };
+      fh.push(h);
+      recs.set(t, { t, work: run, units: h.done, failed: 0, wh: null, cycSec: run * 60, cycN: h.done, fault: h.fault, wait: h.idle, charge: 0, maint: 0, off: st.off || 0 });
+      for (const a of q.alarms || []) events.push({ t: a.at ?? t, asset: id, type: 'fault', kind: a.text || `Alarm ${a.code}`, code: a.code ?? null, source: 'machine alarm', dur: (a.seconds || 0) / 60, unit: 'min', quality: a.seconds != null ? 'ok' : 'no duration', failure: true });
+    }
+    assets.push({ id, kind: 'machine', machineKind: m.machine?.kind || null, name: m.machine?.name || m.id, maker: null, model: m.machine?.model || null,
+      area: place[m.id] || null, line: S.lineOf?.[m.id] || S.lineOf?.[id] || MAIN_LINE, source, installed: m.hours.length ? tOf(m.hours[0]) : null, feed: 'machine', raw: { hours: fh }, machine: m });
+    hours.set(id, fill(m.hours.length ? tOf(m.hours[0]) : null, recs));
+  }
   events.sort((a, b) => a.t - b.t);
 
   // Lines: each named line and its assets, in the order Settings gives (the last one makes the line's output).
@@ -88,14 +106,14 @@ export function buildModel({ data, robots = [], site }) {
 
 const assetsIn = (M, scope = {}) => scope.asset ? M.assets.filter(a => a.id === scope.asset) : scope.line ? M.assets.filter(a => a.line === scope.line) : M.assets;
 
-// Added-up records for one asset, a line or the site over [from, to). Machines report through machines.mjs and are
-// left out of these sums.
+// Added-up records for one asset, a line or the site over [from, to). A line or the site is its robots, as on the
+// scorecard; pass machines: true to add the machines too. An asset scope counts that asset whatever it is.
 export function sumsOf(M, scope, { from, to }) {
   const list = [];
   for (const a of assetsIn(M, scope)) {
-    if (a.feed === 'machine') continue;
+    if (a.feed === 'machine' && !scope.asset && !scope.machines) continue;
     const x = a.feed === 'arm' ? tally([a.raw], { from, to, cfg: M.site_cfg, partsPerCycle: M.site_cfg.partsPerCycle || 1 }) : fleetTally([a.raw], { from, to, cfg: M.site_cfg });
-    const s = { ...emptySums(), ...x, good: x.good || 0, scrap: x.scrap || 0 };
+    const s = { ...emptySums(), ...x, good: a.feed === 'machine' ? 0 : x.good || 0, scrap: a.feed === 'machine' ? 0 : x.scrap || 0 };
     const hs = (M.hours.get(a.id) || []).filter(h => h.t >= from && h.t < to);
     const ev = M.events.filter(e => e.asset === a.id && e.t >= from && e.t < to);
     s.faultMin = hs.reduce((n, h) => n + (h.fault || 0), 0);

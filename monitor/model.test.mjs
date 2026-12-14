@@ -126,3 +126,33 @@ test('every metric has a definition with unit, calculation, source, levels and b
   for (const k of Object.keys(derive({ plannedHours: 1, clockHours: 1, runningHours: 1, runningPlannedHours: 1, cycles: 1, parts: 1, idealSeconds: 1, safetyStops: 0, faultMin: 0, maintMin: 0, failures: 0, repairSec: 0, repairsKnown: 0, good: 0, scrap: 0, zone: 0, energyKwh: null, restarts: [] })))
     if (k !== 'mtbfAtLeast') assert.ok(METRIC_DEFS[k], `derive().${k} has a definition`);
 });
+
+test('machines are assets with their own hours and alarm events, and stay out of the robots\' line and site sums unless asked', () => {
+  const { M, d } = modelFor('shop'), end = M.site.end, period = { from: end - 7 * DAY, to: end };
+  const ms = M.assets.filter(a => a.feed === 'machine');
+  assert.ok(ms.length > 0);
+  for (const a of ms) {
+    const src = d.machines.filter(h => `m:${h.machine.id}` === a.id && Date.parse(h.periodFrom) / 1000 >= period.from && Date.parse(h.periodFrom) / 1000 < period.to);
+    const run = src.reduce((n, h) => n + (h.summary.states.running || 0), 0) / 60, cyc = src.reduce((n, h) => n + (h.summary.cycles || 0), 0);
+    const f = factsOf(M, { asset: a.id }, period);
+    close(f.runtime, run, 1e-6);
+    assert.equal(f.volume, cyc);
+    assert.equal(f.quality, null, 'machines report no scrap, so quality is unknown');
+    const alarms = src.flatMap(h => h.summary.alarms || []);
+    assert.equal(f.failures, alarms.length);
+    assert.equal(historyOf(M, a.id, { types: ['fault'], ...period }).length, alarms.length);
+  }
+  const robots = sumsOf(M, {}, period), withMachines = sumsOf(M, { machines: true }, period);
+  const mSum = addSums(ms.map(a => sumsOf(M, { asset: a.id }, period)));
+  close(withMachines.runningHours, robots.runningHours + mSum.runningHours, 1e-9);
+});
+
+test('day-by-day figures add up to the week, and a day cut short by the end of the data counts only to that end', () => {
+  const { M } = modelFor('mixed'), end = M.site.end;
+  for (const a of M.assets) {
+    const wk = sumsOf(M, { asset: a.id }, { from: end - 7 * DAY, to: end });
+    let run = 0, planned = 0;
+    for (let k = 0; k < 7; k++) { const from = end - (k + 1) * DAY, s = sumsOf(M, { asset: a.id }, { from, to: Math.min(from + DAY, end) }); run += s.runningHours; planned += s.plannedHours; }
+    close(run, wk.runningHours, 1e-9); close(planned, wk.plannedHours, 1e-9);
+  }
+});

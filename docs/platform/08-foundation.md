@@ -101,15 +101,32 @@ The functions every page can use:
   - `site/app/app.js`: a Profile tab on each robot page, and Definitions in the analysis tabs.
   - `site/app/app.css`: styles for the profile and the definitions table.
   - `tools/build-site.mjs`: ships `metrics` and `model` to the app engine.
+- **Second pass, same day**, which closed the gaps the first pass listed:
+  - `monitor/model.mjs`:
+    - machines are assets with hours and alarm events;
+    - safety events carry a category (emergency, protective, zone, program) and are counted one per occurrence.
+  - `monitor/economics.mjs`: an arm's lost time is its planned time not spent running.
+  - `monitor/metrics.mjs`: a zero cost shows as €0.
+  - `site/app/charts.js` (new): the shared chart module, with `spark`, `hbars` and `lineChart`.
+  - `site/app/command.js`:
+    - Safety reads model events;
+    - Maintenance has a failures and repairs table;
+    - robot rows and the daily production series use shift-planned time;
+    - the profile has a 28-day history chart, and machines get a profile;
+    - day figures stop at the end of the data.
+  - `site/app/app.js`: the profile appears on each machine page.
 
 ### 4. How each module uses the data
 
 | Module | What it reads |
 |---|---|
-| Asset profile (robot Profile tab, fleet asset pages) | Identity, `factsOf` over 7 days, failures, MTBF, MTTR and maintenance time over 28 days, `maintenanceSpend`, `historyOf`, and this asset's anomalies |
+| Asset profile (robot Profile tab, fleet asset pages, machine pages) | Identity, `factsOf` over 7 days, a 28-day availability and utilisation chart, failures, MTBF, MTTR and maintenance time over 28 days, `maintenanceSpend`, `historyOf`, and this asset's anomalies |
+| Safety | The model's safety events: emergency stops, protective stops and zone entries, for every robot |
+| Maintenance | The failures and repairs table: `factsOf` and `maintenanceSpend` for every robot and machine over 28 days, with the site total from the same records. Service timing, health and sensor trends are unchanged. |
 | Intelligence: anomalies and what changed | `feedHours(model)`. Planned time now comes from shifts for every kind of asset, the same as the scorecard. |
-| Overview, Fleet, Production, Scorecard | `tally`, `fleetTally` and `headline` over the same hours. Test 7 proves they give the same figures as the model. |
-| Financials, and the money card on the profile | `economics.mjs` per asset row. These are the same figures as Financials, with metric names and definitions from the registry. |
+| Overview, Fleet, Production, Scorecard | `tally`, `fleetTally` and `headline` over the same hours. Test 7 proves they give the same figures as the model. Robot rows (scheduled, working and waiting time) and the day-by-day production series take planned time from the model's hours. |
+| Financials, and the money card on the profile | `economics.mjs` per asset row. These are the same figures as Financials, with metric names and definitions from the registry. A robot's lost time is planned time not spent running. |
+| Tasks, Map, Settings | Unchanged: tasks come from the fleet's task log, the map from areas and lines, and Settings writes the settings the model reads. |
 | Definitions | `METRIC_DEFS` |
 
 ### 5. Metric definitions
@@ -132,10 +149,10 @@ Each demo factory comes from one generator call, `demoSite({ factory })`, run wi
 
 | Factory | Assets | Lines | Events in the model |
 |---|---|---|---|
-| Machine shop (`?demo=1`) | 3 arms, 4 machines | Main line | 9 safety, 2 maintenance, 1 program |
-| Packing and palletising (`?demo=packing`) | 3 arms, 3 machines | Line A, Line B | 6 safety, 1 maintenance |
-| Welding shop (`?demo=welding`) | 3 arms, 3 machines | Main line | 11 safety, 1 maintenance |
-| Mixed fleet (`?demo=mixed`) | 3 arms, 8 mobile robots and humanoids, 3 machines | Main line, Assembly 1, Assembly 2 | 32 safety, 98 fault, 49 maintenance |
+| Machine shop (`?demo=1`) | 3 arms, 4 machines | Main line | 9 safety, 23 machine alarms, 2 maintenance, 1 program |
+| Packing and palletising (`?demo=packing`) | 3 arms, 3 machines | Line A, Line B | 6 safety, 13 machine alarms, 1 maintenance |
+| Welding shop (`?demo=welding`) | 3 arms, 3 machines | Main line | 11 safety, 6 machine alarms, 1 maintenance |
+| Mixed fleet (`?demo=mixed`) | 3 arms, 8 mobile robots and humanoids, 3 machines | Main line, Assembly 1, Assembly 2 | 32 safety, 98 fault, 2 machine alarms, 49 maintenance |
 
 The data is simulated and every page labels it as simulated. A fault in a fleet robot's hour cuts that hour's running time and tasks. Maintenance minutes become upkeep events, and a recorded repair carries its labour hours and parts cost.
 
@@ -153,20 +170,23 @@ The data is simulated and every page labels it as simulated. A fault in a fleet 
 It also checks:
 - unique asset ids, and that every event points to a known asset;
 - MTBF and MTTR;
-- that every metric has a full definition.
+- that every metric has a full definition;
+- machines: running hours, cycles and alarms match their records, quality stays unknown, and they join line and site sums only when asked;
+- day-by-day figures add up to the week, and a day cut short by the end of the data counts only to that end.
 
-Results on 15 December 2026:
-- `npm test`: 150 tests pass, 0 fail.
+Results on 15 December 2026, after the second pass:
+- `npm test`: 152 tests pass, 0 fail.
 - `npm run check:site` passes.
 - The real-data replays (the URSim recording, walks A, B and C) pass.
-- Every new and changed page was checked in the browser for each factory, at desktop and 390 px wide: no NaN, no sideways scroll and no console errors.
+- Every new and changed page was checked in the browser for each factory, at desktop and 390 px wide: no NaN, no sideways scroll and no console errors. In the second pass that covered nine modules × four factories, plus a machine page.
 
 ### 8. Limitations
 
-- **Machines.** CNCs, conveyors, palletisers and welders are assets in the model, with ids and lines. Their figures still come from `machines.mjs`, not from `sumsOf`, and they have no events yet.
-- **Other pages.** Overview, Production and Financials still use the scorecard and `economics.mjs` directly, not the model. The figures are the same (test 7), but the code path is not yet one.
-- **Utilisation in the economics.** The yearly figures in `economics.mjs` still scale arm use by switched-on minutes. The labour value for an arm running 24 hours a day, 5 days a week, with typical prices, can look high; it is labelled Estimated until the factory sets its own prices.
-- **Charts.** Charts are not yet one shared module. Tables share one style and the edge-fade script.
+- **Machines in site figures.** Machines are in the model, with hours and alarms. The site's headline uptime and OEE stay robots only, as on the scorecard. The Maintenance site total adds machines.
+- **Machine profiles.** A machine has no cost profile yet, and Ask Halberd doesn't answer about machines.
+- **Other pages.** Overview, Production and Financials still call the scorecard and `economics.mjs` directly. The figures are the same (test 7), but the code path is not yet one.
+- **Labour value.** The value for an arm running 24 hours a day, 5 days a week, at typical prices (about €177,000 a year on the demo's Cell 1) assumes it replaces one person for every hour it runs. It is labelled Estimated until the factory sets its own figures.
+- **Charts.** `charts.js` holds the sparkline, the bar lists and the line chart. The older one-off charts (production, safety trend, service timeline, map) still draw their own SVG.
 - **Organisation.** There is one organisation per site, with no grouping of sites.
 - **Tasks.** The fleet keeps only the last 3 days of tasks.
 - **MTTR.** It needs known repair lengths: restarts on arms and fault minutes on fleet robots. Upkeep is not counted as repair.
@@ -175,8 +195,8 @@ Results on 15 December 2026:
 ### 9. Next phase
 
 1. Move Overview, Production and Financials onto `sumsOf` and `factsOf`. Then remove the separate row builders.
-2. Bring machines into model sums, with events from their alarms.
-3. A shared chart module: line, bar, sparkline and heat strip, with one hover layer.
+2. Machines in the economics and in Ask Halberd, and a choice to show site figures with or without machines.
+3. Move the remaining one-off charts onto `charts.js`, and add a heat strip and a Pareto chart.
 4. An organisation level: several sites under one owner, with figures rolled up from sites.
-5. Use shift minutes for planned time in `economics.mjs` too, and let a factory calibrate its labour figures.
+5. Let a factory calibrate people replaced per robot and its labour rate, so labour value stops being typical.
 6. A first standard connector, OPC UA or MQTT, feeding the same hours and events, so machines and other robot makers arrive as real data.
