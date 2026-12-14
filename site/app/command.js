@@ -33,7 +33,9 @@ const sigOf = (v, good, fair) => v == null ? 'none' : v >= good ? 'ok' : v >= fa
 // Act now and Watch are counted over assets (robots and machines), the same on every page: Overview, Map, Fleet.
 const levelCounts = all => { const every = [...all.rows, ...all.machines]; return { act: every.filter(r => r.level === 'act').length, watch: every.filter(r => r.level === 'watch').length }; };
 const SIG_WORD = { ok: 'Good', watch: 'Fair', act: 'Low', none: 'No data' };
-const sigIcon = s => `<svg class="sig ${s}" viewBox="0 0 16 16" aria-hidden="true">${s === 'ok' ? '<circle cx="8" cy="8" r="5.5"/>' : s === 'watch' ? '<path d="M8 2.5l6 10.5H2z"/>' : s === 'act' ? '<rect x="3" y="3" width="10" height="10"/>' : '<path d="M3 8h10"/>'}</svg>`;
+// Status shapes, the same everywhere (and in H.mark): square OK, triangle Watch, octagon Act now, open circle inactive.
+const SIG_SHAPE = { ok: '<rect x="3" y="3" width="10" height="10"/>', watch: '<path d="M8 2l6.5 11.5h-13z"/>', act: '<path d="M5 1h6l4 4v6l-4 4H5l-4-4V5z"/><path class="in" d="M4.5 8h7"/>', info: '<path d="M8 1.5l6.5 6.5L8 14.5 1.5 8z"/>', none: '<circle cx="8" cy="8" r="5"/>' };
+export const sigIcon = s => `<svg class="sig ${s}" viewBox="0 0 16 16" aria-hidden="true">${SIG_SHAPE[s] || SIG_SHAPE.none}</svg>`;
 
 // ---- Rows ----------------------------------------------------------------------------------------------------------
 const MINE = { arm: 'Universal Robots' };
@@ -197,7 +199,7 @@ function dataDays() {
   const end = Math.max(H.dataEnd() || 0, fleetEnd(f) || 0);
   return (end - Math.min(...ts)) / DAY;
 }
-const kpi = ({ id, k, v, sub, sig, how, word = true }) => `<div class="kpi ${word ? sig : 'plain'}" id="${id}"><p class="kk">${k}</p><p class="kv">${v}</p><p class="ks">${word ? `${sigIcon(sig)}<span>${SIG_WORD[sig]}</span>` : ''}${sub ? `<span class="kn">${sub}</span>` : ''}</p><p class="khow">${how}</p></div>`;
+export const kpi = ({ id, k, v, sub, sig, how, word = true }) => `<div class="kpi ${word ? sig : 'plain'}" id="${id}"><p class="kk">${k}</p><p class="kv">${v}</p><p class="ks">${word ? `${sigIcon(sig)}<span>${SIG_WORD[sig]}</span>` : ''}${sub ? `<span class="kn">${sub}</span>` : ''}</p><p class="khow">${how}</p></div>`;
 // Where each robot's scheduled time went, as one stacked bar a robot: the colour-coded chart of the command centre.
 const TIME = [['work', 'Working', 't-work'], ['idle', 'Waiting', 't-idle'], ['charge', 'Charging', 't-charge'], ['maint', 'Upkeep', 't-maint'], ['fault', 'Fault', 't-fault']];
 export function timeBars(rows, { max = 99 } = {}) {
@@ -211,7 +213,7 @@ const insightList = (list, n = 3) => list.length ? `<ul class="intel">${list.sli
 const simNote = all => all.fleet ? `<p class="simnote">${kindIcon('humanoid')}<span><b>The humanoids and mobile robots in this demo are simulated.</b> Halberd monitors Universal Robots arms today; humanoid and mobile robot support is in development. Maker names are shown to make the demo realistic; Halberd has no link to those makers.</span></p>` : '';
 const planned = (title, text) => `<div class="planned"><p><span class="ptag">Planned</span><b>${esc(title)}</b></p><p class="small muted">${esc(text)}</p></div>`;
 
-const STATUS_SIG = { Working: 'ok', Charging: 'watch', Idle: 'watch', Fault: 'act', Offline: 'none' };
+const STATUS_SIG = { Working: 'ok', Charging: 'info', Idle: 'watch', Fault: 'act', Offline: 'none' };
 const STATUSES = ['Working', 'Idle', 'Charging', 'Fault', 'Offline'];
 const STATUS_CLS = { Working: 's-work', Idle: 's-idle', Charging: 's-charge', Fault: 's-fault', Offline: 's-off' };
 const ctask = r => r.status === 'Working' ? (r.task || '') : r.status === 'Charging' ? (r.taskName ? `${r.taskName}, after charging` : 'At the dock') : r.status === 'Idle' ? 'Unassigned' : r.status === 'Fault' ? 'Stopped' : 'No data';

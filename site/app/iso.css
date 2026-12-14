@@ -108,26 +108,26 @@
 @media (prefers-reduced-motion:reduce){.iso-line[data-flow],.iso-dots circle[data-pulse]{animation:none}}
 
 /* Halberd */
-.iso{--anatomy-card:var(--surface);--anatomy-paper:var(--surface);--anatomy-lit:var(--brass);--anatomy-text:var(--ink);--anatomy-muted:var(--ink-muted);
+.iso{--anatomy-card:var(--surface);--anatomy-paper:var(--surface);--anatomy-lit:var(--accent);--anatomy-text:var(--ink);--anatomy-muted:var(--ink-muted);
   --anatomy-mono:"IBM Plex Mono",ui-monospace,monospace;--anatomy-red:var(--flagged)}
 .iso .iso-plate{box-shadow:0 0 0 1px var(--hairline)}
 .iso .iso-figure{margin:16px 0 28px}
 .iso .iso-legend{font-size:14px}
 .iso-stage{outline:none;cursor:ew-resize}
 .iso-stage:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
-.iso-line[data-tone="watch"]{stroke:var(--brass);stroke-width:1.6}
+.iso-line[data-tone="watch"]{stroke:var(--sig-watch);stroke-width:1.6}
 .iso-line[data-tone="act"]{stroke:var(--flagged);stroke-width:1.6}
-.iso-swatch[data-mark="watch"] path{stroke:var(--brass);stroke-width:2}
+.iso-swatch[data-mark="watch"] path{stroke:var(--sig-watch);stroke-width:2}
 .iso-swatch[data-mark="act"] path{stroke:var(--flagged);stroke-width:2}
 /* The line figure */
 .lf .iso-figure{margin:0 0 12px}
 .lf .lf-glass{fill:color-mix(in srgb,var(--steel) 22%,var(--surface));stroke:none}
 .lf .lf-seg.lf-on .iso-fill,.lf .lf-seg.lf-on .iso-top,.lf .lf-seg.lf-on .iso-shade{fill:var(--lf-light);fill-opacity:1}
 .lf .lf-seg.lf-on .iso-edge{stroke:var(--lf-light)}
-.lf .lf-ok{--lf-light:var(--steel)} .lf .lf-watch{--lf-light:var(--brass)} .lf .lf-act{--lf-light:var(--flagged)}
+.lf .lf-ok{--lf-light:var(--steel)} .lf .lf-watch{--lf-light:var(--sig-watch)} .lf .lf-act{--lf-light:var(--flagged)}
 .lf a.lf-cell{cursor:pointer;outline:none}
 .lf a.lf-cell .lf-pallet .iso-top{transition:fill .15s}
-.lf a.lf-cell:hover .lf-pallet .iso-top,.lf a.lf-cell:focus-visible .lf-pallet .iso-top{fill:color-mix(in srgb,var(--brass) 22%,var(--surface))}
+.lf a.lf-cell:hover .lf-pallet .iso-top,.lf a.lf-cell:focus-visible .lf-pallet .iso-top{fill:color-mix(in srgb,var(--select) 22%,var(--surface))}
 .lf a.lf-cell:focus-visible .lf-pallet .iso-edge{stroke:var(--focus);stroke-width:2}
 .lf .lf-stage{cursor:default}
 .lf-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
@@ -135,8 +135,8 @@
 .lf-list li:last-child a{border-bottom:1px solid var(--hairline)}
 .lf-list a:hover,.lf-list a:focus-visible{background:var(--surface-sunken)}
 .lf-list .dot{align-self:center}
-.lf-list .lf-bn{color:var(--brass);font-weight:600}
+.lf-list .lf-bn{color:var(--sig-watch);font-weight:600}
 .lf .lf-dark{fill:color-mix(in srgb,#000 55%,var(--surface));stroke:none}
-.lf .lf-arc{fill:var(--brass);stroke:none;filter:blur(.6px)}
+.lf .lf-arc{fill:var(--arc);stroke:none;filter:blur(.6px)}
 .iso .lf-glass{fill:color-mix(in srgb,var(--steel) 22%,var(--surface));stroke:none}
 .iso .lf-dark{fill:color-mix(in srgb,#000 55%,var(--surface));stroke:none}

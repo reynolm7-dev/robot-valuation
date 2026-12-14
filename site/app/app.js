@@ -1,6 +1,7 @@
 // The online view: every feature, for the signed-in user's sites or for the demo factory. Pages are hash routes:
 //   #/overview  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
+import { systemPage } from './system-page.js';
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
@@ -91,9 +92,31 @@ const page = (html, tab, cls = '', keep = null) => {
   // On a phone the rail shows four pages and More; More is marked when the page is one of those under it.
   const sheet = $('railSheet'), more = $('railMore');
   if (sheet) { sheet.hidden = true; more.setAttribute('aria-expanded', 'false'); more.toggleAttribute('aria-current', !!sheet.querySelector(`[data-more="${rail}"]`)); sheet.querySelectorAll('a').forEach(a => a.toggleAttribute('aria-current', a.dataset.more === rail)); }
+  crumbs(rail);
   const after = y != null && document.querySelector(keep);
   if (after) scrollBy(0, after.getBoundingClientRect().top - y); else scrollTo(0, 0);
+  // A new address moves focus to the page title, so keyboard and screen reader users start at the top of the new page.
+  const h1 = !after && focusNext && $('page').querySelector('h1');
+  if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
 };
+// Where you are: the site, the section of the rail, then the record when the page is one record of it.
+let focusNext = false;
+addEventListener('hashchange', () => { focusNext = true; });
+// Once the user acts on the new page, later redraws of it leave focus alone.
+['pointerdown', 'keydown'].forEach(t => addEventListener(t, () => { focusNext = false; }, true));
+function crumbs(rail) {
+  if (!state.data || !rail) return;
+  const link = rail && document.querySelector(`#tabs a[data-tab="${rail}"]`), section = link?.textContent.trim();
+  const title = $('page').querySelector('h1')?.textContent.trim();
+  const items = [[state.data.name || 'Your site', '#/overview']];
+  if (section && rail !== 'overview') items.push([section, `#/${rail}`]);
+  if (title && title !== section && !(rail === 'overview' && title === 'Overview')) items.push([title, null]);
+  else if (items.length > 1) items[items.length - 1][1] = null; else items.push(['Overview', null]);
+  const html = `<nav aria-label="Breadcrumb"><ol class="crumbs">${items.map(([t, h]) => `<li>${h ? `<a href="${h}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`}</li>`).join('')}</ol></nav>`;
+  $('page').insertAdjacentHTML('afterbegin', html);
+}
+// While a page works something out: a frame-shaped placeholder, named for screen readers.
+const loadingHtml = (what = 'Working it out') => `<div class="skel" role="status" aria-label="${what}"><i class="w40"></i><i class="h"></i><i></i><i class="w60"></i><span class="sr">${what}…</span></div>`;
 const yieldPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
 // Pages that work something out first give way if the user has moved on in the meantime.
 const settle = async () => { const h = location.hash; await yieldPaint(); if (location.hash !== h) throw new Moved(); };
@@ -589,7 +612,7 @@ async function robotPage(serial, sub) {
   if (!r) return page('<p>That robot isn\'t on this site. <a href="#/robots">All robots</a></p>', 'robots');
   // Moving between this robot's sections: no "working it out" page in between, so the page doesn't jump.
   const same = !!document.querySelector(`.rtabs[data-serial="${CSS.escape(serial)}"]`);
-  if (!same) page(`${pageHead({ back: ['#/robots', 'All robots'], title: nameOf(r) })}<p class="muted">Working it out…</p>`, 'robots');
+  if (!same) page(`${pageHead({ back: ['#/robots', 'All robots'], title: nameOf(r) })}${loadingHtml()}`, 'robots');
   await settle();
   const a = analysis(r);
   const spec = esc([r.robot?.model, r.serial && `serial ${r.serial}`, r.robot?.software].filter(Boolean).join(', '));
@@ -1368,7 +1391,7 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 ${state.data.demo ? '<p class="muted">In the demo, keys can\'t be made. Sign in to your own site to make one.</p>' : `<form id="apiNew" class="row inputs"><label>Name <input name="name" maxlength="60" required placeholder="Power BI"></label>
 <label>Can <select name="scope"><option value="read">Read</option><option value="write">Read and write</option></select></label><button>Make a key</button></form>
 <div id="apiOut" aria-live="polite"></div><div id="apiList"><p class="muted small">Loading keys…</p></div>`}</div>
-<div class="apiset"><h2 id="setActivity">Activity</h2><p class="small muted">Who changed what on this site, the last 60 changes. Halberd records who and when, and no one can edit an entry.</p>${activityHtml()}</div></div></div>`, 'settings');
+<div class="apiset"><h2 id="setActivity">Activity</h2><p class="small muted">Who changed what on this site, the last 60 changes. Halberd records who and when, and no one can edit an entry.</p>${activityHtml()}</div><p class="small muted">How the app is built: <a href="#/system">the design system</a> with every colour, type style and component.</p></div></div>`, 'settings');
   const alertShow = () => { const r = state.robots.find(x => x.serial === $('alertRobot').value); if (!r) return;
     let mail = null, hour = null;
     for (let i = r.hours.length - 1; i >= 0 && !mail; i--) { mail = alertEmail(r.hours[i], state.data.name); if (mail) hour = r.hours[i]; }
@@ -2493,7 +2516,7 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).filter(
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks', '#/tasks'], ['Production', '#/production'], ['Map', '#/map'], ['Maintenance', '#/maintenance'], ['Intelligence: findings, predictions, trends, OEE, analytics and Ask Halberd', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial'], ['Day 1 email for a trial', '#/dayone']];
+  const pages = [['Design system: colours, type and components', '#/system'], ['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks', '#/tasks'], ['Production', '#/production'], ['Map', '#/map'], ['Maintenance', '#/maintenance'], ['Intelligence: findings, predictions, trends, OEE, analytics and Ask Halberd', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial'], ['Day 1 email for a trial', '#/dayone']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     // Humanoids and mobile robots from the fleet feed, and the areas of the floor plan.
     ...(state.data.fleet?.robots || []).map(R => ({ label: R.id, hint: [{ humanoid: 'Humanoid', amr: 'Mobile robot' }[R.kind] || R.kind, [R.maker, R.model].filter(Boolean).join(' '), R.area].filter(Boolean).join(', '), href: `#/fleet/${encodeURIComponent(R.id)}`, key: `${R.id} ${R.kind} ${R.maker || ''} ${R.model || ''} ${R.area || ''} ${R.kind === 'amr' ? 'mobile robot' : ''}` })),
@@ -2506,6 +2529,8 @@ function jumpItems() {
       href: x.subject?.startsWith('job:') ? `#/job/${encodeURIComponent(x.subject.slice(4))}` : x.subject?.startsWith('robot:') ? `#/robot/${encodeURIComponent(x.subject.slice(6))}/timeline` : '#/timeline', key: `${x.what} ${x.who} comment` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
 }
+// The skip link moves focus to the page without touching the address (the hash is the router's).
+document.addEventListener('click', e => { const k = e.target.closest('.skip'); if (!k) return; e.preventDefault(); const h = $('page').querySelector('h1') || $('main'); h.tabIndex = -1; h.focus(); });
 // More on the phone rail: opens a sheet with the pages the phone rail has no room for. Esc or a choice closes it.
 document.addEventListener('click', e => {
   const more = $('railMore'), sheet = $('railSheet'); if (!more || !sheet) return;
@@ -2547,7 +2572,7 @@ addEventListener('keydown', e => {
 const CMD = commandPages({ anNav, state, page, pageHead, esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage, busy, say, saveSettings });
 // Old addresses keep working: each opens the section it now belongs to.
 const to = h => () => { location.replace(h); };
-const ROUTES = { periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute };
+const ROUTES = { periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;
@@ -2599,7 +2624,7 @@ async function start() {
     const pick = $('demoPick');
     pick.innerHTML = DEMOS.map(x => `<option value="${x.id}"${x.id === demoFactory ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
     pick.onchange = () => { location.href = `./?demo=${pick.value === 'shop' ? '1' : pick.value}${keepPage()}`; };
-    page('<h1>Demo factory</h1><p class="muted">Making six weeks of data for three robots and the machines around them…</p>', 'home');
+    page(`<h1>Demo factory</h1><p class="muted">Making six weeks of data for three robots and the machines around them…</p>${loadingHtml('Making the demo data')}`, 'home');
     await yieldPaint();
     useData(demoData(demoFactory));
     if (signedIn) { try { state.sites = await listSites(); } catch {} fillPicker('demo'); }
@@ -2607,7 +2632,7 @@ async function start() {
   }
   if (!signedIn) { show('signInView'); return; }
   show('appView'); $('tabs').hidden = false;
-  page('<p class="muted">Loading your sites…</p>', '');
+  page(loadingHtml('Loading your sites'), '');
   state.sites = await listSites();
   if (state.sites.length) {
     let id = null; try { id = localStorage.getItem('assay-site'); } catch {}

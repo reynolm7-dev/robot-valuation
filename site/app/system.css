@@ -1,0 +1,336 @@
+/* Halberd design system (Phase 2, Dec 2026).
+   One source for the app's tokens and shared components. Loaded after app.css and iso.css, so where a component is
+   defined here it wins; app.css keeps page layout and page-specific parts. Documented live at #/system and in
+   docs/platform/10-design-system.md.
+
+   Colour rule (option B from the UI audit): brass is the brand and the primary action, nothing else. Selection, focus
+   and "current" are ink. Status colours only ever mean status, always with a shape and a word. Charts use ink, steel
+   and blue, never brass or a status colour for a plain series. */
+
+/* ---------------------------------------------------------------------------------------------------------------
+   1. Tokens
+   --------------------------------------------------------------------------------------------------------------- */
+:root {
+  /* Surfaces, from the brand file (site/brand/assay.css): --ground, --surface, --surface-sunken, --hairline,
+     --rule-strong, --ink, --ink-muted. Added here: */
+  --surface-raised: #2e3237;          /* table heads, menus, dialogs, tooltips */
+  --nav: var(--surface-sunken);       /* the rail */
+
+  /* Roles */
+  --accent: var(--brass);             /* brand mark, primary action, the rail's "you are here" bar */
+  --on-accent: #000;
+  --accent-hover: #ffc23d;
+  --select: var(--ink);               /* selected tab, pressed toggle, current row, focus */
+  --on-select: var(--ground);
+  --select-wash: color-mix(in srgb, var(--ink) 9%, transparent);
+  --focus: var(--ink);
+  --info: var(--sig-blue);            /* informational, suggestions, comments */
+  --seq: var(--sig-blue);             /* one-hue ramps (heat, density) */
+  --arc: #f9a800;                     /* the weld arc in the machine drawings, a physical colour */
+
+  /* Status (defined with the command centre in app.css, named here so every component uses the same five) */
+  --st-ok: var(--sig-ok);             /* healthy, operational, completed */
+  --st-watch: var(--sig-watch);       /* warning, attention */
+  --st-act: var(--sig-act);           /* critical, fault, unsafe */
+  --st-info: var(--sig-blue);         /* informational, charging, live */
+  --st-off: #98a4b0;                  /* inactive, offline, no data, learning, pending */
+
+  /* Chart series, in this order */
+  --series-1: #dfe3e6;
+  --series-2: #8b98a5;
+  --series-3: var(--sig-blue);
+  --series-target: var(--ink-muted);
+
+  /* Type: Grenze for titles, Barlow for everything else, IBM Plex Mono for codes and raw values */
+  --font-head: "Grenze", Georgia, serif;
+  --fs-micro: 12px;     /* badges, axis labels: the smallest text */
+  --fs-small: 13px;     /* captions, secondary table text, hints */
+  --fs-table: 14px;     /* table cells, dense lists */
+  --fs-body: 15px;      /* reading text, controls */
+  --fs-lead: 17px;      /* card titles, a page's one-line purpose */
+  --fs-h2: 22px;        /* panel and section titles */
+  --fs-metric-s: 28px;  /* metric values in tight places */
+  --fs-metric: 32px;    /* KPI values */
+  --fs-display: 44px;   /* page title */
+  --lh-text: 1.45;
+  --lh-display: 1.15;
+
+  /* Space: 4px base. --space-1..--space-18 are in the brand file (4, 8, 12, 16, 24, 32, 48, 72). */
+  --space-5: 20px;
+  --cell-y: 8px; --cell-x: 10px;      /* table cell padding, comfortable */
+  --panel-pad: 16px;
+
+  /* Layout */
+  --header-h: 60px;
+  --rail-w: 88px;
+  --outliner-w: 264px;
+  --content-max: 1600px;
+  --gutter: 24px;
+
+  /* Layers */
+  --z-sticky: 5; --z-rail: 20; --z-tip: 30; --z-sheet: 40; --z-dialog: 70; --z-bar: 80; --z-toast: 90;
+
+  /* Motion: state changes only */
+  --ctl-h: 40px; --ctl-h-s: 32px;     /* control heights; 44 and 40 on touch */
+  --ctl-ms: 120ms;
+  --panel-ms: 180ms;
+  --ease: cubic-bezier(.2, 0, 0, 1);
+}
+[data-theme="porcelain"] {
+  --surface-raised: #f4f4f2;
+  --accent: #6b4e14;                  /* darker than the light Watch amber (#8a5d00) so the two never read as one */
+  --on-accent: #fff;
+  --accent-hover: #4f3a0f;
+  --select-wash: color-mix(in srgb, var(--ink) 7%, transparent);
+  --focus: #000;
+  --st-off: #4a5866;
+  --series-1: #1d2125;
+  --series-2: #5d6b78;
+  --arc: #c98a00;
+}
+@media (max-width: 720px) { :root { --gutter: 16px; --fs-display: 32px; --fs-metric: 28px } }
+@media (prefers-reduced-motion: reduce) { :root { --ctl-ms: 0ms; --panel-ms: 0ms } }
+@media (pointer: coarse) { :root { --ctl-h: 44px; --ctl-h-s: 40px } }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   2. Base type
+   --------------------------------------------------------------------------------------------------------------- */
+body { font: 400 var(--fs-body)/var(--lh-text) var(--font-sans) }
+h1, .wideapp .fhead h1 { font: 700 var(--fs-display)/var(--lh-display) var(--font-head); letter-spacing: 0 }
+h2 { font: 600 var(--fs-h2)/1.2 var(--font-head); letter-spacing: 0 }
+h3 { font: 600 var(--fs-lead)/1.3 var(--font-sans) }
+.lead, .phsub { font-size: var(--fs-lead) }
+.small, .hint { font-size: var(--fs-small) }
+code, kbd, .mono { font-family: var(--font-mono); font-size: .92em; font-variant-ligatures: none }
+/* Numbers line up in columns everywhere they are compared */
+table, .kpi .kv, .kv, .n, .num, td.n, td.num, .metric, .delta, time, .tnum { font-variant-numeric: tabular-nums }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   3. Shell: header, rail with its groups, breadcrumb
+   --------------------------------------------------------------------------------------------------------------- */
+.top .in { min-height: var(--header-h) }
+.top .plate .crest { fill: var(--accent) }
+.shell:has(> .rail:not([hidden])) main, .wideapp .shell main { padding-left: var(--gutter); padding-right: var(--gutter) }
+#page { max-width: var(--content-max) }
+.rail { background: var(--nav) }
+.railgrp { display: block; padding: 10px 6px 4px; font: 600 var(--fs-micro)/1 var(--font-sans); color: var(--ink-muted); text-align: center; border-top: 1px solid var(--hairline); margin-top: 4px }
+.railset:first-of-type .railgrp { border-top: 0; margin-top: 0; padding-top: 4px }
+@media (min-width: 721px) { .rail a { padding: 5px 2px } .rail .ic { width: 36px; height: 36px } }
+@media (max-width: 720px) { .railgrp { display: none } .rail a, .railmore { font-size: var(--fs-micro); letter-spacing: 0 } }
+
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0 0 var(--space-2); padding: 0; list-style: none; font-size: var(--fs-small); color: var(--ink-muted) }
+.crumbs li { display: inline-flex; align-items: center; min-width: 0 }
+.crumbs li + li::before { content: ""; width: 6px; height: 6px; margin: 0 10px; border-top: 1.5px solid var(--rule-strong); border-right: 1.5px solid var(--rule-strong); transform: rotate(45deg); flex: none }
+.crumbs a { color: var(--ink-muted); text-decoration: none; padding: 4px 0 }
+.crumbs a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px }
+.crumbs [aria-current="page"] { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch }
+.phead .pback:has(+ .phrow), body:has(.crumbs) .pback { display: none }
+#page h1:focus, #page h1:focus-visible { outline: none }
+
+/* Controls, from the component kit of 15 Dec 2026. Sizing and states taken from BoardUI's buttons, inputs, tabs and tables,
+   kept in Halberd's charcoal, brass, Barlow and square edges. Applies only to the plain controls; chips, tabs and toggles keep their own rules. */
+:is(button:not([class]), button[class=""], button.secondary, button.small, button.danger, .btn) {
+  min-height: var(--ctl-h); padding: 0 16px; gap: 8px; justify-content: center; font: 600 var(--fs-body)/1 var(--font-sans);
+  transition: background-color var(--ctl-ms) ease, border-color var(--ctl-ms) ease, color var(--ctl-ms) ease, box-shadow var(--ctl-ms) ease }
+:is(button:not([class]), button[class=""], button.small:not(.secondary), .btn:not(.secondary):not(.ghost)):active { box-shadow: inset 0 2px 0 rgba(0, 0, 0, .28) }
+:is(button.secondary, .btn.secondary, .btn.ghost):hover { border-color: var(--ink); background: var(--surface) }
+:is(button.secondary, .btn.secondary, .btn.ghost):active { background: var(--surface-sunken) }
+:is(button.small, .btn.small) { min-height: var(--ctl-h-s); padding: 0 10px; font-size: var(--fs-small) }
+button.danger.secondary { color: var(--flagged); border-color: color-mix(in srgb, var(--flagged) 55%, transparent) }
+button.danger.secondary:hover { border-color: var(--flagged); background: color-mix(in srgb, var(--flagged) 10%, var(--surface)) }
+:is(button:not([class]), button[class=""], button.secondary, button.small, button.danger):is(:disabled, [aria-disabled="true"]),
+.btn[aria-disabled="true"] { background: transparent; color: var(--ink-muted); border-color: var(--hairline); box-shadow: none; cursor: not-allowed }
+
+/* Fields: filled, quiet border, brass ring on focus, a clear invalid state */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea {
+  min-height: var(--ctl-h); padding: 8px 12px; border-color: var(--hairline);
+  transition: border-color var(--ctl-ms) ease, box-shadow var(--ctl-ms) ease }
+:is(input, select, textarea):hover:not(:disabled):not(:focus) { border-color: var(--rule-strong) }
+:is(input, select, textarea)[aria-invalid="true"] { border-color: var(--flagged); box-shadow: inset 0 0 0 1px var(--flagged) }
+:is(input, select, textarea):disabled { color: var(--ink-muted); background: var(--ground); cursor: not-allowed }
+input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: .8 }
+select { appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%), linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat }
+select:focus { background-image: linear-gradient(45deg, transparent 50%, var(--select) 50%), linear-gradient(135deg, var(--select) 50%, transparent 50%) }
+.hint { display: block; margin-top: 4px; font: 500 var(--fs-small)/18px var(--font-sans); color: var(--ink-muted) }
+
+/* Tables: quieter header, row hover, and edge fades when a table scrolls sideways */
+tbody tr { transition: background-color var(--ctl-ms) ease }
+.tablewrap[data-fade~="l"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px) }
+.tablewrap[data-fade~="r"] { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px) }
+.tablewrap[data-fade~="l"][data-fade~="r"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent) }
+
+/* Tabs: hover tint and a count chip beside the label */
+.tcount { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; font: 600 var(--fs-micro)/1 var(--font-sans); font-variant-numeric: tabular-nums; background: var(--surface); color: var(--ink-muted); border: 1px solid var(--hairline) }
+[aria-current="page"] .tcount { color: var(--ink); border-color: var(--select) }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   4. Buttons: primary, secondary, quiet, danger, icon; hover, focus, pressed, disabled, busy
+   --------------------------------------------------------------------------------------------------------------- */
+:is(button:not([class]), button[class=""], button.small:not(.secondary):not(.danger), .btn:not(.secondary):not(.ghost):not(.quiet)) {
+  background: var(--accent); border-color: var(--accent); color: var(--on-accent) }
+:is(button:not([class]), button[class=""], button.small:not(.secondary):not(.danger), .btn:not(.secondary):not(.ghost):not(.quiet)):hover {
+  background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent) }
+:is(button.secondary, .btn.secondary, .btn.ghost) { background: transparent; color: var(--ink); border-color: var(--rule-strong) }
+:is(button.quiet, .btn.quiet) { background: none; border-color: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; padding: 0 4px }
+:is(button.quiet, .btn.quiet):hover { text-decoration-thickness: 2px }
+button.danger:not(.secondary) { background: var(--st-act); border-color: var(--st-act); color: #fff }
+button.danger:not(.secondary):hover { background: color-mix(in srgb, var(--st-act) 85%, #000); border-color: color-mix(in srgb, var(--st-act) 85%, #000) }
+.iconbtn { display: inline-grid; place-items: center; width: var(--ctl-h); height: var(--ctl-h); min-height: 0; padding: 0; background: transparent; color: var(--ink); border: 1px solid var(--rule-strong); cursor: pointer }
+.iconbtn:hover { border-color: var(--ink) }
+.iconbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6 }
+:is(button, .btn, .iconbtn):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+:is(button, .btn)[aria-busy="true"] { position: relative; color: transparent !important; pointer-events: none }
+:is(button, .btn)[aria-busy="true"]::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid var(--on-accent); border-right-color: transparent; animation: hb-spin .8s linear infinite }
+:is(button.secondary, .btn.secondary)[aria-busy="true"]::after { border-color: var(--ink); border-right-color: transparent }
+:is(button, .btn):is(:disabled, [aria-disabled="true"]):not([aria-busy="true"]) { background: transparent !important; color: var(--ink-muted) !important; border-color: var(--hairline) !important; cursor: not-allowed }
+@keyframes hb-spin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { :is(button, .btn)[aria-busy="true"]::after { animation: none; border-right-color: currentColor; opacity: .6 } }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   5. Tabs and segmented controls
+   Page and detail tabs: one underline style. Segmented controls (view, kind, lens, filter toggles): one boxed style.
+   --------------------------------------------------------------------------------------------------------------- */
+.rtabs, .subnav, .vptabs { display: flex; gap: 0; border-bottom: 1px solid var(--rule-strong); padding-top: 0 }
+.rtabs a, .subnav a, .vptabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; margin-bottom: -1px;
+  background: none; border: 0; border-bottom: 2px solid transparent; color: var(--ink-muted); text-decoration: none;
+  font: 600 var(--fs-body)/1 var(--font-sans); letter-spacing: 0; white-space: nowrap }
+.rtabs a:hover, .subnav a:hover, .vptabs a:hover { color: var(--ink); border-bottom-color: var(--hairline) }
+:is(.rtabs, .subnav, .vptabs) a[aria-current="page"], :is(.rtabs, .subnav, .vptabs) a[aria-selected="true"] { background: none; color: var(--select); border-bottom-color: var(--select) }
+:is(.rtabs, .subnav, .vptabs) a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
+@media (max-width: 720px) { .rtabs, .subnav, .vptabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none } }
+
+:is(.ktab, .viewtog button, .lenses button, .whybtns button, .viewtabs button, .viewtabs a, .seg button) {
+  min-height: 36px; padding: 0 12px; background: transparent; color: var(--ink); border: 1px solid var(--rule-strong); box-shadow: none;
+  font: 500 var(--fs-table)/1 var(--font-sans); cursor: pointer; text-decoration: none }
+:is(.ktab, .viewtog button, .lenses button, .whybtns button, .viewtabs button, .viewtabs a, .seg button):hover { border-color: var(--ink); background: transparent; color: var(--ink) }
+:is(.ktab, .viewtog button, .lenses button, .whybtns button, .viewtabs button, .seg button)[aria-pressed="true"],
+.viewtabs a[aria-current="page"] { background: var(--select-wash); color: var(--select); border-color: var(--select); box-shadow: inset 0 -2px 0 var(--select) }
+@media (pointer: coarse) { :is(.ktab, .viewtog button, .lenses button, .whybtns button, .viewtabs button, .viewtabs a, .seg button) { min-height: 44px } }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   6. Panels, tiles and KPIs
+   One panel: L1 surface, strong rule with the hairline inside (the double rule), title in Grenze.
+   --------------------------------------------------------------------------------------------------------------- */
+.fpanel, .vpanel, .win, .mpanel { background: var(--surface); border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px }
+.card { background: var(--surface); border: 1px solid var(--hairline) }
+.kpis { border-color: var(--rule-strong) }
+.kpi .kk { font: 600 var(--fs-small)/1.25 var(--font-sans); color: var(--ink-muted) }
+.kpi .kv { font: 700 var(--fs-metric)/1 var(--font-head) }
+.kpi .ks { font: 600 var(--fs-small)/1.3 var(--font-sans) }
+.kpi .khow { font-size: var(--fs-micro); line-height: 1.4 }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   7. Tables
+   L1 frame, raised head, hairline rows, numbers right-aligned, one row hover. .dense for long lists; .sticky on a
+   .tablewrap keeps the head in view while the table scrolls inside it.
+   --------------------------------------------------------------------------------------------------------------- */
+th, td { padding: var(--cell-y) var(--cell-x) }
+thead th { background: var(--surface-raised); font: 600 var(--fs-small)/1.3 var(--font-sans); color: var(--ink-muted); vertical-align: bottom }
+td { font-size: var(--fs-table) }
+td.n, td.num, th.n, th.num { text-align: right }
+tfoot th, tfoot td { border-top: 2px solid var(--rule-strong); font-weight: 600 }
+table.dense { --cell-y: 5px; --cell-x: 8px }
+.tablewrap.sticky { max-height: min(70vh, 720px); overflow: auto }
+.tablewrap.sticky thead th { position: sticky; top: 0; z-index: 1 }
+tbody tr:hover > td { background: var(--select-wash) }
+tr[aria-selected="true"] > td, tr.hl > td { background: var(--select-wash) }
+a.rowlink { text-decoration: none } a.rowlink b { text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px }
+a.rowlink:hover b { text-decoration-color: var(--ink) }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   8. Status: shape + word + colour, always all three
+   --------------------------------------------------------------------------------------------------------------- */
+.sig { width: 14px; height: 14px; flex: none; vertical-align: -2px; stroke-width: 1.6; stroke-linejoin: miter }
+.sig.ok { fill: var(--st-ok); stroke: var(--st-ok) } .sig.watch { fill: var(--st-watch); stroke: var(--st-watch) }
+.sig.act { fill: var(--st-act); stroke: var(--st-act) } .sig.none, .sig.off { fill: none; stroke: var(--st-off) }
+.sig.info { fill: var(--st-info); stroke: var(--st-info) }
+.lvl.ok, .stat.ok { color: var(--st-ok) } .lvl.watch, .stat.watch { color: var(--st-watch) } .lvl.act, .stat.act { color: var(--st-act) }
+.lvl.learning, .stat.none { color: var(--st-off) }
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap }
+.status.ok { color: var(--st-ok) } .status.watch { color: var(--st-watch) } .status.act { color: var(--st-act) } .status.info { color: var(--st-info) } .status.off { color: var(--st-off) }
+
+/* Data basis: measured, calculated, estimated, projected, recommended. One badge, five line styles. */
+.basis { font: 600 var(--fs-micro)/1.5 var(--font-sans) }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   9. Fields: focus moves to ink, not brass
+   --------------------------------------------------------------------------------------------------------------- */
+:is(input, select, textarea):focus-visible, :is(input, select, textarea):focus { border-color: var(--select); box-shadow: inset 0 0 0 1px var(--select) }
+input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(--ink) }
+[data-theme="porcelain"] :is(input[type=checkbox], input[type=radio], input[type=range]) { accent-color: #000 }
+label { font-size: var(--fs-body) }
+.switch { display: inline-flex; align-items: center; gap: 8px }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   10. Overlays: dialogs, sheets, tooltips, toasts
+   --------------------------------------------------------------------------------------------------------------- */
+dialog { background: var(--surface-raised); color: var(--ink); border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px; padding: 20px; max-width: calc(100vw - 32px) }
+dialog::backdrop { background: rgb(0 0 0 / .6) }
+dialog.jumpdlg { padding: 0 }
+dialog[open] { animation: hb-in var(--panel-ms) var(--ease) }
+@keyframes hb-in { from { opacity: 0; transform: translateY(6px) } }
+.tip, .tipx { background: var(--surface-raised); border: 1px solid var(--rule-strong); z-index: var(--z-tip) }
+.toast { background: var(--surface-raised); color: var(--ink); border: 1px solid var(--rule-strong); z-index: var(--z-toast); font-size: var(--fs-table) }
+.railsheet { background: var(--surface-raised); z-index: var(--z-sheet) }
+
+/* Inline banners inside the panel they concern */
+.banner { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; margin: 0 0 12px; border: 1px solid var(--hairline); border-left: 3px solid var(--st-off); background: var(--surface) }
+.banner.info { border-left-color: var(--st-info) } .banner.watch { border-left-color: var(--st-watch) } .banner.act { border-left-color: var(--st-act) } .banner.ok { border-left-color: var(--st-ok) }
+.banner p { margin: 0 }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   11. Empty and loading states
+   --------------------------------------------------------------------------------------------------------------- */
+.empty { background: var(--surface); border: 1px solid var(--hairline); padding: 16px; color: var(--ink-muted) }
+.empty b, .empty strong { color: var(--ink) }
+.skel { display: grid; gap: 12px; margin: 8px 0 }
+.skel i { display: block; height: 14px; background: var(--surface); border: 1px solid var(--hairline); position: relative; overflow: hidden }
+.skel i.h { height: 96px } .skel i.w60 { width: 60% } .skel i.w40 { width: 40% }
+.skel i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 6%, transparent), transparent); transform: translateX(-100%); animation: hb-sheen 1.4s var(--ease) infinite }
+@keyframes hb-sheen { to { transform: translateX(100%) } }
+@media (prefers-reduced-motion: reduce) { .skel i::after { animation: none; display: none } }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   12. Charts: one visual language for every SVG chart
+   --------------------------------------------------------------------------------------------------------------- */
+:is(.lgrid, .pchart, .anline, .hbars, .wfall) text { font-family: var(--font-sans) }
+/* Series colours are set where each chart is styled in app.css, through --series-1..3 and --series-target. */
+
+/* ---------------------------------------------------------------------------------------------------------------
+   13. Design system page (#/system)
+   --------------------------------------------------------------------------------------------------------------- */
+.ds section { margin: 0 0 32px }
+.ds .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none }
+.ds .swatches li { border: 1px solid var(--hairline); background: var(--surface); font-size: var(--fs-small) }
+.ds .swatches i { display: block; height: 40px; border-bottom: 1px solid var(--hairline) }
+.ds .swatches span { display: block; padding: 6px 8px } .ds .swatches code { color: var(--ink-muted) }
+.ds .row { margin: 8px 0 }
+.ds .typerow { display: grid; grid-template-columns: 140px 1fr; gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--hairline) }
+.ds .typerow code { color: var(--ink-muted); font-size: var(--fs-small) }
+.ds .spacer { display: flex; align-items: center; gap: 12px; font-size: var(--fs-small) } .ds .spacer i { display: block; height: 12px; background: var(--series-2) }
+@media (max-width: 720px) { .ds .typerow { grid-template-columns: 1fr; gap: 2px } }
+.railset { display: contents }
+.kpis .kpi.info { box-shadow: inset 0 3px 0 var(--st-info) }
+/* Icon buttons name themselves in a tooltip on hover and on keyboard focus (never the title attribute) */
+.iconbtn[data-tip] { position: relative }
+.iconbtn[data-tip]:is(:hover, :focus-visible)::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: var(--z-tip); white-space: nowrap; padding: 4px 8px; background: var(--surface-raised); color: var(--ink); border: 1px solid var(--rule-strong); font: 500 var(--fs-small)/1.3 var(--font-sans); pointer-events: none }
+/* Status dots in tables take the same shapes as the icons */
+.stdot::before { border-radius: 0 }
+.stdot.s-work::before { clip-path: none }
+.stdot.s-idle::before { clip-path: polygon(50% 0, 100% 100%, 0 100%) }
+.stdot.s-fault::before { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%) }
+.stdot.s-charge::before { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%) }
+.stdot.s-off::before, .stdot.s-queue::before { border-radius: 50%; background: none !important; border: 1.5px solid var(--st-off) }
+.sig .in { fill: none; stroke: var(--surface); stroke-width: 2 }
+/* Metric rows fill their width whatever the count (2 per row on a phone, set in app.css) */
+@media (min-width: 721px) { .kpis:not(.k4):not(.metrics) { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) } }
+/* Tabs inside a narrow side panel: the same underline, tighter, wrapping */
+.vptabs { flex-wrap: wrap; padding: 0 8px; border-bottom-color: var(--hairline) }
+.vptabs a { min-height: 40px; padding: 0 7px; font-size: var(--fs-small) }
+:is(.rtabs, .subnav, .vptabs) a { transition: color var(--ctl-ms) ease, border-color var(--ctl-ms) ease }
+/* Skip link: the first stop for keyboard users, visible only when focused */
+.skip { position: absolute; left: 8px; top: -60px; z-index: var(--z-toast); padding: 10px 14px; background: var(--surface-raised); color: var(--ink); border: 2px solid var(--focus) }
+.skip:focus { top: 8px }
+main:focus { outline: none }

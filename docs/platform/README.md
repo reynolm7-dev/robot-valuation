@@ -13,8 +13,20 @@ public repository.
 7. [Technical roadmap](07-roadmap.md)
 8. [Phase 1: data foundation](08-foundation.md)
 9. [UI/UX audit and design system proposal](09-ui-audit.md)
+10. [Design system (Phase 2)](10-design-system.md)
 
 ## Changelog
+
+### December 2026: design system (Phase 2)
+- One token and component layer, `site/app/system.css`. It is documented in `10-design-system.md` and shown live in
+  the app at `#/system`.
+- Brass now marks only the brand, the primary action and the current rail item. Selection and focus are ink, chart series are
+  ink, steel and blue, and status colours only mean status.
+- One set of status shapes everywhere (square OK, triangle Watch, octagon Act now). Before, two icon sets disagreed.
+- 28 font sizes became 9 tokens, and all-caps labels were removed.
+- The rail is grouped into Observe, Operate, Understand, Value and Configure. Every page has a breadcrumb, a route change moves
+  focus to the title, and there is a skip link.
+- Every text colour passes AA contrast in both themes. No calculation, data or route changed.
 
 ### December 2026: UI/UX audit
 - Audit of every page at 1440, 1280, 768 and 390 px, with a navigation proposal, design system spec, journeys,

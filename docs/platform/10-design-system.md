@@ -1,0 +1,266 @@
+# 10. Design system
+
+December 2026, Phase 2. This puts the approved UI audit (`09-ui-audit.md`, sections C and D) into the app. The system
+lives in the code and is shown live in the app at `#/system`; this file explains it.
+
+- **One file of tokens and shared components:** `site/app/system.css`, loaded after `app.css` and `iso.css`.
+- **Page layouts and page-only parts** stay in `site/app/app.css`.
+- **Brand surfaces and fonts** stay in `site/brand/assay.css`, shared with the public website.
+- **The reference page:** `site/app/system-page.js`, at `#/system`. It is linked from Settings and from Jump to. It
+  renders every token and component with the same CSS and helpers the pages use, so it cannot drift from them. Its
+  values are labelled as examples.
+
+## Before and after
+
+![Overview, before and after](img/10/ba-overview.jpg)
+![Fleet, before and after](img/10/ba-fleet.jpg)
+![An asset page, before and after](img/10/ba-fleet-H-014.jpg)
+![Financials, before and after](img/10/ba-financials.jpg)
+![Tasks, before and after](img/10/ba-tasks.jpg)
+![Overview on a phone, before and after](img/10/ba-overview-390.jpg)
+
+What changed on screen:
+- Rail groups and a breadcrumb.
+- Brass only on the logo, the primary action and the rail's "you are here" bar.
+- Series and selection in ink.
+- One shape per status, in every table.
+- Sentence case throughout.
+- One type scale.
+
+Same data, same pages, same routes.
+
+## 1. Colour
+
+The rule is option B from the audit:
+- **Brass:** the brand and the primary action, nothing else.
+- **Ink:** selection, focus and "current".
+- **Status colours:** only ever state, always with a shape and a word.
+- **Charts:** ink, steel and blue, never brass.
+
+The rail's "you are here" bar is the one other place brass appears.
+
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `--ground` | #1b1d20 | #e6e7e5 | page (L0) |
+| `--surface` | #25282c | #ffffff | panels, tables, tiles (L1) |
+| `--surface-raised` | #2e3237 | #f4f4f2 | table heads, menus, dialogs, tooltips (L2) |
+| `--surface-sunken` | #141618 | #d9dad7 | inputs, the rail |
+| `--hairline` | #3b3f45 | #c4c6c3 | row and cell dividers |
+| `--rule-strong` | #6f747b | #74777b | panel frames, totals |
+| `--ink` | #f2f2ef | #000000 | text; also `--select` and `--focus` |
+| `--ink-muted` | #aab0b6 | #4f5256 | captions, units, labels |
+| `--accent` | #f9a800 | #6b4e14 | brand mark, primary action |
+| `--st-ok` | #5fbf8a | #1a6b40 | healthy, operational, completed |
+| `--st-watch` | #f2b233 | #8a5d00 | warning, attention |
+| `--st-act` | #ff6b4a | #b4321a | critical, fault, unsafe |
+| `--st-info` | #4d9bff | #1f5fbf | informational, charging, suggestions |
+| `--st-off` | #98a4b0 | #4a5866 | inactive, offline, no data, learning, pending |
+| `--series-1..3` | #dfe3e6, #8b98a5, blue | #1d2125, #5d6b78, blue | chart series in that order |
+
+Other role tokens:
+- `--select-wash`: selected rows and pressed toggles.
+- `--info` and `--seq`: suggestions and one-hue ramps.
+- `--arc`: the weld arc in the machine drawings, a physical colour.
+
+**Contrast, checked with the WCAG formula:**
+- Every text token is at least 4.5:1 on ground, surface and raised, in both themes.
+- Two tokens were raised to pass:
+  - light OK, #1f7a4a to #1a6b40;
+  - dark inactive, #8b98a5 to #98a4b0.
+- Frames (`--rule-strong`) are at least 3:1 on the surface.
+
+**Light theme:** the accent is darker than in the audit table (#6b4e14 rather than #8a5d00). #8a5d00 is exactly the light Watch colour.
+
+**How the brass was split.** The 141 brass uses in `app.css` and `iso.css` were reassigned by role:
+
+| Role | Token |
+|---|---|
+| Watch status | `--sig-watch` |
+| Selection, current, focus | `--select` |
+| Chart series | `--series-1` |
+| One-hue ramp (the map lens) | `--seq` |
+| Good news (wins, "fixed", on time) | `--sig-ok` |
+| Suggestions, insights, comments, the "projected" badge | `--info` |
+| Brand and primary action | `--accent` |
+
+## 2. Type
+
+**Faces**
+- Grenze for page, panel and metric titles.
+- Barlow for text, data and controls.
+- IBM Plex Mono for codes and raw values.
+
+**Scale**
+
+Before, the app used 28 font sizes; there are now 9 tokens.
+
+| Token | Size | Use |
+|---|---|---|
+| `--fs-display` | 44 (32 on a phone) | page title |
+| `--fs-metric` | 32 (28 on a phone) | KPI value |
+| `--fs-metric-s` | 28 | metric value in tight places |
+| `--fs-h2` | 22 | panel and section title |
+| `--fs-lead` | 17 | card title, a page's purpose line |
+| `--fs-body` | 15 | text, controls |
+| `--fs-table` | 14 | table cells, dense lists |
+| `--fs-small` | 13 | captions, secondary table text |
+| `--fs-micro` | 12 | badges, axis labels (the minimum) |
+
+**Rules**
+- Line height is 1.45 for text and 1.15 for display.
+- Tables, metrics, deltas and times use tabular figures.
+- Sentence case everywhere: the 13 all-caps label styles were removed. The TV view keeps capitals for distance reading.
+
+## 3. Space and layout
+
+**Spacing**
+- A 4 px base: `--space-1..18` = 4, 8, 12, 16, 24, 32, 48, 72, plus `--space-5` = 20.
+- Panels pad 16 px.
+- Table cells are 8 × 10 px, or 5 × 8 px with `.dense`.
+
+**Layout**
+- Gutters are 24 px, or 16 px on a phone.
+- Content is capped at 1600 px.
+
+**Sizes**
+- Header: 60 px.
+- Rail: 88 px.
+- Outliner: 264 px.
+- Controls: 40 px, or 44 px on touch.
+
+**Layers**
+- Sticky 5, rail 20, tooltip 30, sheet 40, dialog 70, bar 80, toast 90.
+
+## 4. Shell and navigation
+
+**Rail**
+- Grouped by the four layers, with Settings apart: Observe (Overview, Map, Fleet, Safety, Tasks), Operate (Production,
+  Maintenance), Understand (Intelligence), Value (Financials) and Configure (Settings).
+- Tasks moved into Observe.
+- Each group is a labelled `role="group"`.
+- On a phone the group labels hide, and the bottom bar shows four pages plus More. More opens a sheet with the rest.
+
+**Breadcrumb on every page**
+- The form is site › section › record, for example "Mixed-fleet plant › Fleet › H-014".
+- It replaces the old single back link.
+- It is built in `page()` (`site/app/app.js`) from the site name, the rail section and the page title, so every page has it without changes to the pages.
+
+**Focus**
+- A route change moves focus to the page's `h1`, so keyboard and screen-reader users start at the top.
+- Once the user acts on the page, later redraws leave focus alone.
+- A skip link ("Skip to the page") is the first tab stop.
+
+**Header**
+- Logo, Jump to, site or demo switch, account and theme.
+- Switching site keeps the current page.
+- The factory and period scope sits in the breadcrumb and each page's purpose line. See Known limits for the global period control.
+
+## 5. Components
+
+All of these are in `system.css` and shown at `#/system`.
+
+| Component | Classes | Notes |
+|---|---|---|
+| Button | plain `button`, `.btn`; `.secondary`, `.quiet`, `.danger`, `.small` | primary is brass fill; disabled keeps its label; `aria-busy="true"` shows a spinner |
+| Icon button | `.iconbtn` with `aria-label` and `data-tip` | square; the tooltip shows on hover and keyboard focus, never `title` |
+| Page and detail tabs | `.subnav`, `.rtabs`, `.vptabs` | one underline style, ink underline on the current tab; `.vptabs` is the compact one for side panels |
+| Segmented control | `.ktab`, `.viewtog`, `.lenses`, `.whybtns`, `.viewtabs`, `.seg` | one boxed style; pressed is an ink wash with an ink rule |
+| Panel | `.fpanel`, `.vpanel`, `.win`, `.mpanel` | L1 with the double rule; one style replaces four |
+| Metric | `kpi()` in `command.js` | label, value, status word with shape, then a one-line note; rows fill their width whatever the count |
+| Table | `table`, `.tablewrap`; `.dense`, `.sticky` | raised head, hairline rows, numbers right-aligned, totals in `tfoot` |
+| Status | `sigIcon()` and `H.mark()`, `.status`, `.lvl`, `.stdot` | see below |
+| Data basis | `.basis.b-measured`, `b-calculated`, `b-estimated`, `b-projected`, `b-rec` | solid, dotted, dashed, dashed blue, solid ink |
+| Banner | `.banner.info`, `.watch`, `.act`, `.ok` | inline, inside the panel it concerns |
+| Dialog and sheet | `dialog`, `.railsheet` | L2 with the double rule, a short fade-in, Esc closes |
+| Tooltip | `.tip`, `.tipx`, `.iconbtn[data-tip]` | L2 with a 1 px rule |
+| Toast | `.toast` | L2 |
+| Empty state | `.empty` | inside the frame of its pattern: a fact, then the next action |
+| Loading | `.skel`, `loadingHtml()` in `app.js` | a frame-shaped placeholder, named for screen readers; no shimmer under reduced motion |
+| Fields | `input`, `select`, `textarea`, `.hint`, `.chk` | ink ring on focus, a clear invalid state |
+| Breadcrumb | `.crumbs` | built by `page()` |
+
+**Status shapes: one set.**
+- Before, the two icon sets disagreed. `sigIcon` drew a circle for OK and a square for Act now, while the approved `mark` drew a square for OK and an octagon for Act now.
+- Both now use the approved shapes:
+  - square OK;
+  - triangle Watch;
+  - octagon with a bar for Act now;
+  - diamond for informational (Charging);
+  - open circle for inactive.
+- Table status dots take the same shapes.
+- Charging is now informational blue, not Watch.
+
+## 6. Charts and tables
+
+**Charts**
+- The shared line chart (`charts.js`) and every hand-drawn SVG chart use `--series-1..3` and a dashed muted target.
+- Each chart has a title that asks its question, units on the axis, a legend for two or more series, a tooltip on every point and a table behind it.
+- The last partial period is dashed and marked "so far" (Phase 2 batch 1).
+
+**Tables**
+- The identity column comes first, then status with its reason, then numbers right-aligned with the unit in the head.
+- Rows have one hover wash.
+- `.sticky` keeps the head in view inside a scrolling wrapper.
+
+## 7. Responsive
+
+Checked at 1440, 1280, 768 and 390 px on every module, the asset page and `#/system`. No page scrolls sideways.
+
+| Width | Behaviour |
+|---|---|
+| 1440 and 1280 | rail with labels and groups; metric rows fill the width |
+| 768 | the same rail; panels stack |
+| 390 | bottom bar with More; metrics 2 by 2; tabs scroll sideways; the type scale steps down |
+
+## 8. Accessibility
+
+**Already in place**
+- Status always has a shape, a word and a colour.
+- Every icon button has a name.
+- Charts have tables behind them.
+
+**New in this phase**
+- A skip link.
+- Focus moves to the title on a route change.
+- Labelled rail groups.
+- A breadcrumb in a labelled `nav`.
+- AA contrast on every text token.
+- An ink focus ring on every control.
+- Loading states named with `role="status"`.
+- Reduced motion turns off the spinner, the shimmer and the dialog fade.
+
+## 9. Files
+
+- **New:**
+  - `site/app/system.css`;
+  - `site/app/system-page.js`;
+  - this file;
+  - `docs/platform/img/10/`.
+- **Changed:**
+  - `site/app/app.css`: brass split by role, type tokens, all-caps removed, duplicated tab and control rules removed, the control kit moved out;
+  - `site/app/iso.css`: role tokens;
+  - `site/app/index.html`: stylesheet, grouped rail, skip link;
+  - `site/app/app.js`: breadcrumb, focus, loading state, `#/system` route, Jump to and Settings links, skip link;
+  - `site/app/command.js`: one set of status shapes, Charging as informational.
+- **Removed:** `site/brand/halberd.css`, an unused second token set.
+
+No calculations, data or routes were changed.
+
+## 10. Known limits and Phase 3
+
+**Known limits**
+- **No global period control yet.** Every module works out its own 7 days. A shared period would change the
+  calculations, which this phase was told not to touch, so it waits for Phase 3 with the metric registry
+  (`monitor/metrics.mjs`).
+- **No organisation level.** The data has one site per view; the switcher covers sites.
+- **Some older pages keep their own layout classes.** These are Robots, Line, Reports, Money, TV and Handover. They
+  inherit the tokens, type, buttons, tabs and status shapes, but not the panel layouts.
+- **Some metrics still explain themselves in a `title` attribute.** The audit asks for a real tooltip.
+- **One address per asset** (`#/asset/<id>/<tab>`) is not in place yet. The breadcrumb hides the difference.
+
+**Phase 3**
+- The single asset page from the approved mock-up (`09-mock-asset.html`).
+- The global period and comparison control.
+- One asset address.
+- Tooltips in place of `title`.
+- Folding the older pages' layouts into the shared panels.
