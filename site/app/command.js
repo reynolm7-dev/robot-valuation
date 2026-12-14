@@ -634,7 +634,7 @@ ${kpi({ word: false, id: 'iPred', k: 'Predictions', v: num(preds.length), sub: b
 <div class="cards c1"><div><h2 id="askHead">Ask Halberd</h2><form id="askForm" class="askform"><label class="srch"><span class="vh">Your question</span><input id="askQ" type="text" placeholder="For example: which robot costs us the most?" autocomplete="off"></label><button class="btn" type="submit">Ask</button></form>
 <p class="small muted">Or pick one, or ask about a robot by its name:</p><div class="qchips">${ASK.map(q => `<button type="button" class="vtab" data-q="${q.id}">${esc(q.q)}</button>`).join('')}</div>
 <div id="ans" class="answer" tabindex="-1" hidden></div>
-<p class="small muted cardfoot">Each statement says what it is: ${Object.keys(ASK_KIND).map(atag).join(' ')}. Answers come from the same figures as every page. Halberd never changes how a robot runs from here.</p></div></div>
+<p class="small muted cardfoot">Each statement says what it is: ${Object.keys(ASK_KIND).map(atag).join(' ')}. Answers come from the same figures as every page. Recommendations are suggestions: you decide what to change.</p></div></div>
 ${changedHtml(actx.changed)}
 <div class="cards c1"><div><h2>Unusual in the last 7 days</h2>${anomTable(A)}
 <p class="small muted cardfoot">${basis('calculated')} How: each robot's day against its previous ${BASE_DAYS} working days (at least ${MIN_DAYS}). Expected is their median; the usual spread is 1.4826 × the median absolute difference from it, never less than a small floor. A day ${WATCH_Z} or more spreads out on the bad side is Watch, ${ACT_Z} or more Act now. Days in a row count once, at their worst. Days with no planned time are left out.</p></div></div>

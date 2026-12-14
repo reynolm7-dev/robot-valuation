@@ -26,4 +26,5 @@
 - [[monitor-ursim]]
 - [[site-layout]]
 - [[metrics]]
+- [[intelligence-economics]]
 - [[supabase-outbound-requests]]
