@@ -23,13 +23,14 @@ the very end of the 4-week trial.
 
 ## What we do at each step
 
-- **Before hour 1:** send the trial terms (`offer/trial-terms.html`), the network sheet for IT, and ask for the site
+- **Before hour 1:** send the trial terms (`offer/trial-terms.html`), the site setup sheet (`offer/site-setup.pdf`: production questions and the network sheet for IT), and ask for the site
   settings: shift times, which shifts run unattended, target cycle time, and what an hour of stopped line costs.
-  Without the stopped-line cost, nothing later can be put in euro.
+  Without the stopped-line cost, nothing later can be put in euro. Settings shows which of the four are still missing.
 - **Hour 1:** stay on the call or on site until the first summary arrives, then send a short note that says
-  connected, read-only, and nothing changed on the robot. This step is mostly about trust.
+  it's connected and what it reads. This step is mostly about trust.
 - **Day 1:** send the first shift report by email with one sentence on the most surprising number. Don't wait for
-  the weekly report. Template: *Day 1* in `offer/trial-emails.md`.
+  the weekly report. Template: *Day 1* in `offer/trial-emails.md`; the app fills it in
+  (Reports, Day 1 email).
 - **Day 3:** send a "baseline set" note that explains Watch and Act now, and confirm who gets alerts.
 - **Week 1:** a 15-minute call to walk through the report and agree on one action. Book the week 4 review on this
   call. Write down what they cared about: that becomes the trial-end story.

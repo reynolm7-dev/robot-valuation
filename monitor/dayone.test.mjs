@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { firstWindow, dayOneFacts, dayOneEmail, surprise } from './dayone.mjs';
+import { siteSettings } from './shifts.mjs';
+
+const H = 3600, T0 = Date.parse('2026-12-14T15:00:00Z') / 1000;   // monitoring starts mid-afternoon, Dublin = UTC in winter
+const cfg = siteSettings({ timezone: 'Europe/Dublin', targetCycleSeconds: 40, partsPerCycle: 2, unattended: ['Night'],
+  shifts: [{ name: 'Day', from: '06:00', to: '14:00' }, { name: 'Late', from: '14:00', to: '22:00' }, { name: 'Night', from: '22:00', to: '06:00' }] });
+// One hour: share of 60 powered minutes producing, n cycles of `sec` seconds, stops at given minutes past the hour.
+const hour = (at, share, { n = 60, sec = 44, stops = [], prog = 0 } = {}) => ({ periodFrom: new Date(at * 1000).toISOString(),
+  summary: { poweredMinutes: 60, productiveShare: share, cycles: Array.from({ length: n }, (_, k) => [at + k * 50, sec]),
+    stops: stops.map(m => ({ at: at + m * 60, kind: 'Protective stop' })), programStops: Array.from({ length: prog }, (_, k) => at + k) } });
+// 30 hours from 15:00: staffed hours at 80%, the night shift (22:00 to 06:00) at 30%.
+const hours = Array.from({ length: 30 }, (_, i) => { const at = T0 + i * H, h = (15 + i) % 24, night = h >= 22 || h < 6;
+  return hour(at, night ? 0.3 : 0.8, { stops: night && h < 2 ? [5, 40] : [], prog: h === 9 ? 1 : 0 }); });
+
+test('the window is the first full shift after monitoring began', () => {
+  const w = firstWindow(hours, cfg, T0 + 30 * H);
+  assert.equal(w.kind, 'shift'); assert.equal(w.from, T0 + 7 * H); assert.equal(w.to, T0 + 15 * H);   // 22:00 to 06:00
+  assert.match(w.label, /^Night shift on .*, 22:00 to 06:00$/);
+  // No shifts set: the first full day; too early for one: the hours so far.
+  const all = siteSettings({ timezone: 'Europe/Dublin' });
+  assert.equal(firstWindow(hours, all, T0 + 34 * H).kind, 'day');
+  assert.equal(firstWindow(hours, all, T0 + 5 * H).kind, 'hours');
+  assert.equal(firstWindow([], cfg, T0), null);
+});
+
+test('the facts come from the canonical tally and the hours in the window', () => {
+  const w = firstWindow(hours, cfg, T0 + 30 * H), f = dayOneFacts(hours, cfg, w);
+  assert.equal(f.plannedHours, 8); assert.equal(f.producingHours, 8 * 0.3 * 1); assert.equal(f.cycles, 480); assert.equal(f.parts, 960);
+  assert.equal(f.stops, 4); assert.deepEqual(f.stopKinds, [['Protective stop', 4]]); assert.equal(f.medianCycle, 44);
+  assert.deepEqual(f.unattended, { hours: 8, producing: 8 * 0.3, shifts: ['Night'] });
+  assert.equal(f.staffed, null);
+});
+
+test('the surprising sentence follows its rules in order', () => {
+  // A whole day with both staffed and unattended hours: the night gap wins.
+  const day = { from: T0 + 9 * H, to: T0 + 29 * H, kind: 'day' };   // 00:00 to 20:00, where the data ends
+  const f = dayOneFacts(hours, cfg, day);
+  assert.match(surprise(f, cfg.timezone), /^With no one on the floor \(Night shift\), it was producing for 30% of the time, against 80% on staffed shifts\.$/);
+  // Night only: the four stops in two hours win.
+  const n = dayOneFacts(hours, cfg, firstWindow(hours, cfg, T0 + 30 * H));
+  assert.equal(surprise(n, cfg.timezone), 'All 4 of its safety stops came between 00:00 and 02:00.');
+  // A stretch standing still, then a slow cycle, then the plain uptime.
+  const still = { ...n, unattended: null, stops: 0, slots: n.slots.map((s, i) => ({ ...s, run: i < 3 ? 0 : 1 })) };
+  assert.equal(surprise(still, cfg.timezone), 'It stood still for 3 planned hours in a row, from 22:00 to 01:00.');
+  const slow = { ...still, slots: still.slots.map(s => ({ ...s, run: 1 })) };
+  assert.equal(surprise(slow, cfg.timezone), 'Its middle cycle took 44 seconds, 10% slower than your target of 40.');
+  assert.match(surprise({ ...slow, target: null }, cfg.timezone), /^It was producing for 30% of its planned hours\.$/);
+  assert.equal(surprise({ ...slow, programStops: 12, runningHours: 2 }, cfg.timezone), 'The program stopped 12 times, about once every 10 minutes it was producing.');
+});
+
+test('the email fills what the data gives and leaves the rest in brackets', () => {
+  const e = dayOneEmail({ robot: { name: 'Cell 1', model: 'UR10e', serial: '2021300123' }, hours, cfg, now: T0 + 30 * H, firstName: 'Aoife' });
+  assert.equal(e.subject, 'Cell 1: its first shift on Halberd');
+  assert.match(e.text, /^Hi Aoife,/);
+  assert.match(e.text, /reading Cell 1 \(UR10e, serial 2021300123\) since 15:00 on Monday 14 December\./);
+  assert.match(e.text, /- Producing: 2\.4 of 8 planned hours \(30%\)/);
+  assert.match(e.text, /- Cycles: 480 \(960 parts\)/);
+  assert.match(e.text, /- Stops: 4 protective stops/);
+  assert.match(e.text, /\(your target is 40\)/);
+  assert.match(e.text, /- Thursday 17 December: Halberd will have learned/);
+  assert.match(e.text, /\[who gets alerts\]/); assert.match(e.text, /\[day and time\]/); assert.match(e.text, /\[link\]/);
+  assert.doesNotMatch(e.text, /undefined|NaN|null/);
+});

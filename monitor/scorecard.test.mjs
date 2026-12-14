@@ -22,6 +22,7 @@ test('the five numbers follow their definitions', () => {
   assert.ok(Math.abs(h.oee - 0.75 * (2 / 3) * (470 / 480)) < 1e-9);
   assert.equal(h.lostHours, 2); assert.equal(h.lostParts, 160); assert.equal(h.downtimeCost, 240);
   // No value of a part, no euro; no sign-offs, OEE without quality and says so.
+  assert.equal(headline(x, { eurPerPart: 1.5, eurPerStoppedHour: 200 }).downtimeCost, headline(x).lostHours * 200);   // the factory's own figure wins
   const bare = headline(x);
   assert.equal(bare.downtimeCost, null); assert.equal(bare.oeeWithQuality, false); assert.ok(Math.abs(bare.oee - 0.5) < 1e-9);
   // A target cycle from Settings is the ideal.

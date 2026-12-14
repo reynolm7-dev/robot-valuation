@@ -16,7 +16,7 @@ export const HEADLINE = {
   output: { label: 'Output', unit: 'parts', how: 'Cycles the robots completed, times parts a cycle (Settings). For the factory, counted at the last robot on the line, so a part is not counted twice.' },
   uptime: { label: 'Uptime', unit: '%', how: 'Hours running, as a share of planned hours. Running is the program running for an arm, and working on a task for a mobile robot or humanoid. Planned hours are the hours inside your shifts, on their working days (Settings); with no shifts set, every hour counts. This is the availability part of OEE.' },
   oee: { label: 'OEE', unit: '%', how: 'Availability times performance times quality. Availability is uptime. Performance is the work done at the ideal pace over the hours running: for an arm, cycles times the ideal cycle (your target cycle in Settings, or else the quickest quarter of its own cycles in the period); for a mobile robot or humanoid, tasks against the quickest quarter of its own hourly pace. Quality is good parts over all parts from shift sign-offs or linked inspection results, and tasks done first time for a mobile robot or humanoid; without either, OEE is shown without quality and says so.' },
-  downtimeCost: { label: 'Downtime cost', unit: '€', how: 'Planned hours the program was not running, times the parts an hour the robot makes while running, times the value of a part (Settings). For the factory it is counted at the last robot on the line, like output, since one stopped robot stops the parts that leave the line. It is output not made, not a bill: it leaves out labour and repair costs.' },
+  downtimeCost: { label: 'Downtime cost', unit: '€', how: 'Planned hours the program was not running, times what the factory says an hour of stopped line costs (Settings). Without that figure: the same hours, times the parts an hour the robot makes while running, times the value of a part (Settings). For the factory it is counted at the last robot on the line, like output, since one stopped robot stops the parts that leave the line. It is output not made, not a bill: it leaves out labour and repair costs.' },
   utilisation: { label: 'Utilisation', unit: '%', how: 'Hours running, as a share of every hour in the period, day and night, weekdays and weekends. The room left on the clock, where uptime is measured against your shifts.' },
 };
 
@@ -97,7 +97,7 @@ export function addTallies(list) {
 }
 
 // The five numbers from a tally. quality: { good, scrap } from sign-offs in the period, or null.
-export function headline(x, { eurPerPart = null, quality = null, outputParts = null, eurPerKwh = null } = {}) {
+export function headline(x, { eurPerPart = null, eurPerStoppedHour = null, quality = null, outputParts = null, eurPerKwh = null } = {}) {
   if (!quality && x.good != null && x.good + x.scrap > 0) quality = { good: x.good, scrap: x.scrap };
   const uptime = x.plannedHours ? Math.min(1, x.runningPlannedHours / x.plannedHours) : null;
   const performance = x.runningHours > 0 && x.idealSeconds > 0 ? Math.min(1, x.idealSeconds / (x.runningHours * 3600)) : null;
@@ -111,7 +111,7 @@ export function headline(x, { eurPerPart = null, quality = null, outputParts = n
     output: outputParts ?? x.parts,
     uptime, utilisation: x.clockHours ? Math.min(1, x.runningHours / x.clockHours) : null,
     oee, availability: uptime, performance, quality: q, oeeWithQuality: q != null,
-    lostHours, lostParts, downtimeCost: lostParts != null && eurPerPart > 0 ? lostParts * eurPerPart : null,
+    lostHours, lostParts, downtimeCost: eurPerStoppedHour > 0 ? lostHours * eurPerStoppedHour : lostParts != null && eurPerPart > 0 ? lostParts * eurPerPart : null,
     safetyStops: x.safetyStops, mtbf: x.safetyStops ? x.runningHours / x.safetyStops : null, mtbfAtLeast: x.safetyStops ? null : x.runningHours,
     mttr: x.restarts.length ? x.restarts.reduce((a, b) => a + b, 0) / x.restarts.length : null, restartsSeen: x.restarts.length,
     energyKwh: x.energyKwh, kwhPerPart: x.energyKwh != null && x.parts ? x.energyKwh / x.parts : null,

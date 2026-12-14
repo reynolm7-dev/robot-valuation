@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<title>Halberd site setup sheet</title>
+<!-- Sent with the trial terms before hour 1 (STA-84, docs/customer-success.md). The top half is for whoever runs
+     production, the bottom half is the network sheet for IT. Every answer goes into the site's Settings before the
+     monitor starts. Facts about the connections come from monitor/rtde.mjs, monitor/dashboard.mjs and monitor/agent.mjs:
+     keep them in step if those change. Make the PDF with: node tools/render-offer.cjs site-setup -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=block">
+<style>
+  @page { size: A4; margin: 0 }
+  :root { --ground:#f4f4f2; --ink:#0d0e0f; --muted:#55585c; --rule:#c9cbc8; --strong:#0d0e0f }
+  * { box-sizing: border-box }
+  html, body { margin: 0; background: var(--ground); color: var(--ink); font: 400 8.9pt/1.36 Barlow, sans-serif }
+  .page { width: 210mm; height: 297mm; padding: 10mm 13mm 8mm; display: flex; flex-direction: column; gap: 2.6mm }
+  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--strong); padding-bottom: 2.5mm }
+  header img { height: 8mm }
+  header p { margin: 0; font: 500 8pt/1.3 "IBM Plex Mono", monospace; text-align: right; color: var(--muted) }
+  h1 { margin: 0; font: 700 21pt/0.95 "Barlow Condensed", sans-serif; text-transform: uppercase }
+  h2 { margin: 1.5mm 0 .8mm; font: 700 12pt/1.1 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .02em; border-top: 1.5px solid var(--strong); padding-top: 1.6mm }
+  h2 span { font: 500 7.6pt/1 "IBM Plex Mono", monospace; text-transform: none; letter-spacing: 0; color: var(--muted); margin-left: 2mm }
+  .lede { margin: 1.2mm 0 0; font-size: 9pt; max-width: 165mm }
+  p { margin: 0 }
+  table { width: 100%; border-collapse: collapse }
+  th, td { border: 1px solid var(--rule); padding: 1mm 1.6mm; text-align: left; vertical-align: top }
+  th { font: 500 7.3pt/1.2 "IBM Plex Mono", monospace; color: var(--muted); font-weight: 500 }
+  td { height: 6.6mm }
+  td.why { color: var(--muted); font-size: 8pt; width: 62mm }
+  th.k { width: 46mm }
+  .box { display: inline-block; width: 2.8mm; height: 2.8mm; border: 1.2px solid var(--ink); vertical-align: -.5mm; margin-right: 1.2mm }
+  .net td { height: auto; font-size: 8.4pt }
+  .net td.mono { font: 500 8pt/1.3 "IBM Plex Mono", monospace; white-space: nowrap }
+  .net td.host { white-space: normal; word-break: break all; overflow-wrap: anywhere; width: 34mm }
+  .net tr > :first-child { width: 22mm; white-space: nowrap }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm }
+  ul { margin: 0; padding: 0 0 0 4mm }
+  li { margin: 0 0 .6mm }
+  .sign { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6mm; margin-top: 1mm }
+  .line { border-bottom: 1px solid var(--muted); height: 7mm; font: 400 7.3pt/1 "IBM Plex Mono", monospace; color: var(--muted); display: flex; align-items: flex-end; padding-bottom: .6mm }
+  footer { margin-top: auto; font: 400 6.9pt/1.35 "IBM Plex Mono", monospace; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 1.5mm }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <img src="../brand-kit/brand/halberd-lockup-ink.svg" alt="Halberd">
+    <p>Site setup sheet<br>Fill in before the monitor starts</p>
+  </header>
+
+  <div>
+    <h1>Before the monitor starts</h1>
+    <p class="lede">Two halves, about ten minutes in all. The top is for whoever runs production: without these answers the reports can't say whether a lost hour was planned, or what it cost. The bottom is for IT: every connection the monitor makes.</p>
+  </div>
+
+  <h2>Production <span>for the production or operations manager</span></h2>
+  <table>
+    <tr><th>Shift name</th><th>From</th><th>To</th><th>Working days</th><th>No one on the floor?</th></tr>
+    <tr><td></td><td></td><td></td><td></td><td><span class="box"></span>Yes</td></tr>
+    <tr><td></td><td></td><td></td><td></td><td><span class="box"></span>Yes</td></tr>
+    <tr><td></td><td></td><td></td><td></td><td><span class="box"></span>Yes</td></tr>
+  </table>
+  <table>
+    <tr><th class="k">Target cycle time</th><td>seconds</td><td class="why">What one cycle of this robot's program should take. Speed and OEE are measured against it.</td></tr>
+    <tr><th class="k">An hour of stopped line costs</th><td>€</td><td class="why">Lost output, idle staff, overtime to catch up. A rough figure is fine. Downtime is put in euro with it.</td></tr>
+    <tr><th class="k">Parts made each cycle</th><td></td><td class="why">If one cycle makes more than one part.</td></tr>
+    <tr><th class="k">Who gets alert emails</th><td></td><td class="why">Names and email addresses. An alert goes out within the hour a check turns to Act now.</td></tr>
+  </table>
+
+  <h2>Network <span>for IT</span></h2>
+  <p>The monitor is a small program on a PC on the same network as the robot: one of yours (Windows, Linux or macOS, with Node 20 or later and 2 GB of free disk), or a small computer Halberd lends you. Nothing is installed on the robot.</p>
+  <table class="net">
+    <tr><th>From</th><th>To</th><th>Port</th><th>What it is for</th></tr>
+    <tr><td>Monitor PC</td><td>Robot controller</td><td class="mono">TCP 30004</td><td>Universal Robots' Real-Time Data Exchange (RTDE): joint currents, temperatures, speeds and states, 10 times a second.</td></tr>
+    <tr><td>Monitor PC</td><td>Robot controller</td><td class="mono">TCP 29999</td><td>Universal Robots' Dashboard Server: the robot's model and serial number when it starts, and the loaded program's name once a minute.</td></tr>
+    <tr><td>Monitor PC</td><td class="mono host">uwouctuodptedoccymea.supabase.co</td><td class="mono">TCP 443</td><td>HTTPS upload of an hourly summary of a few kilobytes, and a 2-minute window around each stop. Optional: see offline mode.</td></tr>
+  </table>
+  <div class="cols">
+    <ul>
+      <li><b>No inbound connections.</b> No firewall port opened to the outside, no VPN and no remote desktop.</li>
+      <li><b>What leaves the site:</b> robot data only. No camera, no files from your network and no personal data.</li>
+      <li><b>Raw data stays on the PC,</b> compressed, capped at 2 GB, oldest deleted first.</li>
+    </ul>
+    <ul>
+      <li><b>Offline mode:</b> if nothing may leave the network, the monitor keeps the summaries on the PC and you send them to Halberd each week.</li>
+      <li><b>If the upload fails</b> the summaries wait on the PC and go when the connection is back.</li>
+      <li><b>To stop it,</b> close the program or switch the PC off. Nothing on the robot changes.</li>
+    </ul>
+  </div>
+  <table>
+    <tr><th class="k">Robot's IP address</th><td></td><th class="k">Monitor PC</th><td><span class="box"></span>Ours <span class="box" style="margin-left:4mm"></span>Lent by Halberd</td></tr>
+    <tr><th class="k">Proxy for HTTPS?</th><td><span class="box"></span>No <span class="box" style="margin-left:4mm"></span>Yes:</td><th class="k">Mode</th><td><span class="box"></span>Upload <span class="box" style="margin-left:4mm"></span>Offline</td></tr>
+  </table>
+
+  <div class="sign">
+    <div><div class="line">IT contact, name</div></div>
+    <div><div class="line">Signature: connection approved</div></div>
+    <div><div class="line">Date</div></div>
+  </div>
+
+  <footer>Goes with the monitoring trial terms. Send it back by email or hand it over at the visit; every answer goes into the site's Settings in Halberd before the trial starts, and you can change them there later.</footer>
+</div>
+</body>
+</html>

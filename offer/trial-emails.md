@@ -1,13 +1,41 @@
-# Trial emails: day 1 and week 4
+# Trial emails: before hour 1, day 1 and week 4
 
-Two emails that carry a monitoring trial, from `docs/customer-success.md`. Fill every `[bracket]` from that
+Three emails that carry a monitoring trial, from `docs/customer-success.md`. Fill every `[bracket]` from that
 factory's own report; never put in a number the report doesn't show. Keep the one sentence that names the most
 surprising number: it is the point of the email. Send from your own address and add your signature
 (`offer/email-signature.md`).
 
+## Before hour 1: the setup sheet
+
+Send as soon as a factory agrees to a trial, with the trial terms (`offer/trial-terms.pdf`) and the site setup sheet
+(`offer/site-setup.pdf`) attached. Put every answer into the site's Settings before the monitor starts: Settings shows
+a "Before the trial starts" check until all four are in.
+
+**Subject:** Halberd trial: two things before we connect [robot name]
+
+Hi [first name],
+
+Thanks again for agreeing to the trial. Two attachments before we connect [robot name]:
+
+- **The trial terms:** one page on what Halberd does and what happens to your data. If they look right, sign and
+  send them back.
+- **The site setup sheet:** the top half is four questions for whoever runs production (your shifts, which ones run
+  with no one on the floor, the target cycle time, and roughly what an hour of stopped line costs you). The bottom
+  half is for [IT contact or "your IT person"]: every connection the monitor makes, so they can approve it.
+
+The stopped-line figure matters most: without it I can tell you how many hours the robot lost, but not what they
+cost. A rough number is fine.
+
+Once both are back, I'll connect it on [day]. The morning after its first full shift you'll get a short email with
+what it did.
+
+[Name]
+
 ## Day 1: the first shift report
 
-Send the morning after the first full shift. Fill it from the shift table in the report (F5).
+Send the morning after the first full shift. The app writes it for you: Reports, Day 1 email (`#/dayone`), filled
+from the robot's own hours with the most surprising number picked out. Fill anything left in [brackets] and check the
+numbers against the robot's page before sending.
 
 **Subject:** [Robot name]: its first [day / shift] on Halberd
 

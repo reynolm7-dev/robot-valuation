@@ -52,7 +52,7 @@ async function check(p, label) {
     const tab = async (hash, sel, label) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 30000 }); await p.waitForTimeout(150); await check(p, `${tag} demo ${label}`); n++; };
     await tab('#/today', '#hout .rtot', 'today');
     await tab('#/periods', '.anline', 'periods');
-    for (const [h, sel] of [['overview', '.kpis'], ['fleet', '#fleetRows tr'], ['tasks', '.planned'], ['production', '.ftable'], ['map', '.mapwrap svg'], ['maintenance', '.ftable'], ['intelligence', '.otable'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, h);
+    for (const [h, sel] of [['overview', '.kpis'], ['fleet', '#fleetRows tr'], ['tasks', '.planned'], ['production', '.ftable'], ['map', '.mapwrap svg'], ['maintenance', '.ftable'], ['intelligence', '.otable'], ['financials', '.ftable'], ['safety', '.kpis'], ['dayone', '#d1Text']]) await tab('#/' + h, sel, h);
     await tab('#/money', '.moneytable', 'money');
     await tab('#/jobs', '.jobtable', 'jobs');
     await tab('#/timeline', '.tlfilter', 'timeline');

@@ -6,6 +6,7 @@ import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCau
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, shiftAt, localHour, WEEKDAYS } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
+import { dayOneEmail } from './engine/dayone.js';
 import { renderHandover } from './handover.js';
 import { renderMonthly } from './monthly.js';
 import { renderTrial, trialLines } from './trial.js';
@@ -880,6 +881,38 @@ function trialPage() {
   $('trialFrame').srcdoc = renderTrial({ site: state.data.name, timezone: state.site.timezone, demo: !!state.data.demo, eurPerPart: eurPart(), score });
   $('printTrial').onclick = () => $('trialFrame').contentWindow.print();
 }
+// ---- Day 1 email: the first full shift, written up for the trial contact (offer/trial-emails.md) ----------------------
+// Filled from the robot's own hours by monitor/dayone.mjs; what the data can't know stays in [brackets].
+const d1View = { serial: null, firstName: '', alertsTo: '', callSlot: '' };
+function dayOnePage() {
+  if (!state.robots.length) return page('<p><a href="#/reports">Back to reports</a></p><h1>Day 1 email</h1><p>No robot is sending data yet. The email can be written once the first full shift is in. <a href="#/connect">Connect a robot</a></p>', 'reports');
+  const r = state.robots.find(x => x.serial === d1View.serial) || state.robots[0]; d1View.serial = r.serial;
+  const e = dayOneEmail({ robot: { name: nameOf(r), model: r.robot?.model, serial: r.serial }, hours: r.hours, cfg: state.site, now: dataEnd() || Date.now() / 1000,
+    firstName: d1View.firstName.trim(), alertsTo: d1View.alertsTo.trim(), callSlot: d1View.callSlot.trim(), link: `${location.origin}${location.pathname}#/robot/${encodeURIComponent(r.serial)}` });
+  page(`<p><a href="#/reports">Back to reports</a></p><h1>Day 1 email</h1>
+<p class="lead">Send it the morning after the first full shift. Health checks only start on day 3, so this email has to show the factory something it didn't know.</p>
+${state.data.demo ? '<p class="small muted">Demo factory: the numbers below come from generated data.</p>' : ''}
+<form id="d1Form" class="formgrid">
+<label>Robot <select name="serial">${state.robots.map(x => `<option value="${esc(x.serial)}"${x.serial === r.serial ? ' selected' : ''}>${esc(nameOf(x))}</option>`).join('')}</select></label>
+<label>Their first name <input name="firstName" value="${esc(d1View.firstName)}" autocomplete="off"></label>
+<label>Who gets alerts <input name="alertsTo" value="${esc(d1View.alertsTo)}" placeholder="you and Seán"></label>
+<label>Call slot for week 1 <input name="callSlot" value="${esc(d1View.callSlot)}" placeholder="Tuesday at 10:00"></label>
+</form>
+${e ? `<div class="cards c21"><div><h2>The email</h2>
+<label class="small">Subject <input id="d1Subject" readonly value="${esc(e.subject)}"></label>
+<textarea id="d1Text" class="mailtext" rows="26" aria-label="Email text">${esc(e.text)}</textarea>
+<div class="row inputs"><button type="button" id="d1Copy">Copy the email</button> <a class="btn secondary" href="mailto:?subject=${encodeURIComponent(e.subject)}&amp;body=${encodeURIComponent(e.text)}">Open in your email</a></div>
+<p class="small muted cardfoot">Fill anything still in [brackets] and read every number against the robot's page before you send it.</p></div>
+<div><h2>Where the numbers come from</h2><dl class="hkv"><dt>Window</dt><dd>${esc(e.window.label)}</dd>
+<dt>Planned hours</dt><dd>${e.facts.plannedHours}</dd><dt>Hours producing</dt><dd>${(Math.round(e.facts.producingHours * 10) / 10).toLocaleString('en-IE')}</dd>
+<dt>Cycles</dt><dd>${e.facts.cycles.toLocaleString('en-IE')}</dd><dt>Safety stops</dt><dd>${e.facts.stops}</dd><dt>Program stops</dt><dd>${e.facts.programStops}</dd></dl>
+<h3 class="minih">The surprising number</h3><p>${esc(e.surprise)}</p>
+<p class="small muted cardfoot">${e.window.kind === 'hours' ? 'There is no full shift yet, so this covers the hours so far. Wait for the first full shift if you can.' : e.window.kind === 'day' ? 'No shifts are set, so this covers the first full day. <a href="#/settings">Set your shifts</a> to write it about a shift.' : 'The first full shift after Halberd started reading the robot.'} The sentence is picked by rules: a gap between staffed and unattended shifts first, then stops bunched in two hours, frequent program stops, a stretch standing still, a cycle far from target, and otherwise uptime.</p></div></div>` : '<p>No data from this robot yet.</p>'}`, 'reports');
+  $('d1Form').oninput = $('d1Form').onchange = ev => { const f = new FormData($('d1Form')); const sel = ev.target.name === 'serial';
+    Object.assign(d1View, { serial: f.get('serial'), firstName: f.get('firstName'), alertsTo: f.get('alertsTo'), callSlot: f.get('callSlot') });
+    if (sel || ev.type === 'change') { const at = ev.target.name; dayOnePage(); const el = document.querySelector(`#d1Form [name="${at}"]`); if (el && !sel) el.focus(); } };
+  $('d1Copy') && ($('d1Copy').onclick = () => navigator.clipboard.writeText(`Subject: ${e.subject}\n\n${e.text}`).then(() => say('Email copied.'), () => say('This browser would not copy. Select the text and copy it.', true)));
+}
 function monthPage() {
   page(`<p><a href="#/reports">Back to reports</a></p><h1>Monthly summary</h1>
 <p class="lead">One page for the owner: four weeks of output, how each robot used its time, what the lost time cost, what went wrong and what was put right. Print it, or save it as a PDF to send.</p>
@@ -1156,6 +1189,7 @@ function reportsPage() {
   page(`${anNav('reports')}<h1>Reports</h1>
 <p class="lead">One report a robot a week: findings against its normal, production by shift, wear, energy and stops. ${state.data.demo ? 'In the demo they are made in your browser from the simulated data.' : 'Share one with your integrator through a private link that expires.'}</p>
 <div class="printset"><a class="printcard" href="#/handover"><b>Shift handover sheet</b><span>One page for the next shift: what needs looking at and the stops.</span></a>
+${inTrial() ? '<a class="printcard" href="#/dayone"><b>Day 1 email</b><span>The first full shift written up for your trial contact, with the most surprising number picked out.</span></a>' : ''}
 ${inTrial() ? '<a class="printcard" href="#/trial"><b>Trial scorecard</b><span>For whoever decides on keeping Halberd: what it found since it started, and the last week against the first.</span></a>'
   : '<a class="printcard" href="#/month"><b>Monthly summary</b><span>One page for the owner: four weeks of output and what the lost time cost.</span></a>'}
 <a class="printcard" href="#" id="svcAll"><b>Service dates</b><span>A calendar file with when each robot's next service falls due, by hours switched on.</span></a>
@@ -1244,12 +1278,26 @@ ${state.data.demo || r.soFar ? `<p class="muted">${r.soFar ? 'Sharing works on f
 }
 
 // ---- Settings ------------------------------------------------------------------------------------------------------
+// Before hour 1 of a trial (docs/customer-success.md): the four settings without which nothing later can be put in
+// context or in euro. Shown on Settings until all four are in.
+function setupCheck(s) {
+  const items = [
+    ['Shift times', s.shifts?.length, 'setShifts', 'Uptime and OEE count only planned hours.'],
+    ['Shifts with no one on the floor', s.unattended?.length, 'setShifts', 'Tick the box on any shift that runs unattended, so the day 1 email can compare them.'],
+    ['Target cycle time', +s.targetCycleSeconds > 0, 'setOutput', 'Speed and OEE are measured against it.'],
+    ['What an hour of stopped line costs', +s.eurPerStoppedHour > 0, 'setOutput', 'Downtime cost and the trial review are put in euro with it.'],
+  ];
+  if (items.every(x => x[1])) return '';
+  return `<div class="setcheck"><h2>Before the trial starts</h2><p class="small muted">Ask the factory for these four before the monitor starts. ${items.filter(x => x[1]).length} of 4 are in.</p>
+<ul class="setlist">${items.map(([k, ok, to, why]) => `<li><span class="lvl ${ok ? 'ok' : 'watch'}">${mark(ok ? 'ok' : 'watch')} ${ok ? 'Set' : 'Missing'}</span> <a href="#/settings" data-to="${to}">${esc(k)}</a> <span class="small muted">${esc(why)}</span></li>`).join('')}</ul></div>`;
+}
 function settingsPage(to) {
   const s = state.data.settings, shifts = [...(s.shifts || []), {}, {}, {}, {}].slice(0, 4), spares = [...(s.spares || []), {}, {}, {}].slice(0, 3);
   const hourOpts = v => (v ? '' : '<option value="" selected>--:--</option>') + Array.from({ length: 25 }, (_, h) => { const t = `${String(h).padStart(2, '0')}:00`; return `<option${t === v ? ' selected' : ''}>${t}</option>`; }).join('');
   const order = state.robots.map(r => r.serial);
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
+${setupCheck(s)}
 <div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/settings" data-to="setActivity">Activity</a><a href="#/connect">Connect a robot</a></nav>
 <div class="setmain"><form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>
@@ -1265,9 +1313,11 @@ ${shifts.map((x, k) => `<tr><td><input name="sname${k}" value="${esc(x.name || '
 <label>Target cycle time, seconds <input name="targetCycleSeconds" type="number" min="0" step="0.1" value="${s.targetCycleSeconds ?? ''}"></label>
 <label>Electricity, € a kWh <input name="priceEurPerKwh" type="number" min="0" step="0.01" value="${s.priceEurPerKwh ?? ''}"></label>
 <label>Value of a part, € <input name="eurPerPart" type="number" min="0" step="0.1" value="${s.eurPerPart ?? ''}"></label>
+<label>An hour of stopped line costs, € <input name="eurPerStoppedHour" type="number" min="0" step="10" value="${s.eurPerStoppedHour ?? ''}" aria-describedby="stopNote"></label>
 <label>Hours the line runs a week <input name="hoursPerWeek" type="number" min="1" max="168" value="${s.hoursPerWeek ?? ''}"></label>
 <label>Service every, hours switched on <input name="serviceEvery" type="number" min="0" step="1" value="${s.service?.everyHours ?? ''}" aria-describedby="svcNote"></label>
 </div>
+<p id="stopNote" class="small muted">Your own figure for an hour the line stands still: lost output, idle staff, late orders. Downtime cost uses it; without it, Halberd counts the parts not made at the value of a part.</p>
 <p id="svcNote" class="small muted">From your integrator's or Universal Robots' maintenance plan. Leave it empty if you don't service by hours.</p>
 <h2 id="setRobots">Robots and line order</h2>
 ${state.robots.length ? `<div class="tablewrap"><table class="stack-sm"><tr><th>Serial</th><th>Name</th><th>Place in the line</th><th>Last service</th></tr>
@@ -1328,7 +1378,7 @@ ${hooks.workorder ? `<div class="mailprev"><p class="small muted">To the work or
     busy(e.currentTarget, async () => { await saveSettings(state.data, { ...state.data.settings, hooks }); await logActivity(state.data, 'Changed where alerts go');
       const n = await testHooks(state.data); say(n ? `Test sent to ${n === 2 ? 'the chat channel and the work order webhook' : hooks.chat ? 'the chat channel' : 'the work order webhook'}. The addresses are saved.` : 'Nothing was sent. Check the addresses and try again.', !n); });
   };
-  document.querySelectorAll('.setnav a[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+  document.querySelectorAll('.setnav a[data-to], .setcheck a[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
   if (to && /^set[A-Z]\w+$/.test(to) && $(to)) requestAnimationFrame(() => $(to).scrollIntoView());
   if (!state.data.demo) {
     const when2 = t => t ? when(Date.parse(t)) : 'never';
@@ -1353,7 +1403,7 @@ ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Ca
       if (!f.get(`sfrom${k}`) || !f.get(`sto${k}`)) { say(`Choose when ${name} starts and ends, then save again.`, true); return; }
       const days = f.getAll(`sday${k}`); if (!days.length) { say(`Tick at least one working day for ${name}, then save again.`, true); return; }
       raw.shifts.push({ name, from: f.get(`sfrom${k}`), to: f.get(`sto${k}`), ...(days.length < 7 ? { days } : {}) }); if (f.get(`sun${k}`)) raw.unattended.push(name); }
-    for (const key of ['partsPerCycle', 'targetCycleSeconds', 'priceEurPerKwh', 'eurPerPart', 'hoursPerWeek']) { raw[key] = n(key); if (raw[key] === undefined) delete raw[key]; }
+    for (const key of ['partsPerCycle', 'targetCycleSeconds', 'priceEurPerKwh', 'eurPerPart', 'eurPerStoppedHour', 'hoursPerWeek']) { raw[key] = n(key); if (raw[key] === undefined) delete raw[key]; }
     for (const r of state.robots) { const nm = f.get(`rname_${r.serial}`).trim(); raw.robots[r.serial] = nm ? { name: nm } : undefined; if (!nm) delete raw.robots[r.serial]; }
     { const every = n('serviceEvery'); if (every > 0) raw.service = { everyHours: every }; else delete raw.service;
       const last = Object.fromEntries(state.robots.map(r => [r.serial, f.get(`rsvc_${r.serial}`)]).filter(([, v]) => /^\d{4}-\d{2}-\d{2}$/.test(v || '')));
@@ -1538,6 +1588,7 @@ const dataEnd = () => Math.max(0, ...state.robots.flatMap(r => r.hours.map(h => 
 const num = v => Math.round(v).toLocaleString('en-IE');
 const ppc = () => state.site.partsPerCycle || 1;
 const eurPart = () => +state.data.settings.eurPerPart > 0 ? +state.data.settings.eurPerPart : null;
+const eurStop = () => +state.data.settings.eurPerStoppedHour > 0 ? +state.data.settings.eurPerStoppedHour : null;
 function hourBars(byHour, tz) {
   const W = 720, H = 150, top = 12, base = H - 20, bw = W / 24, max = Math.max(1, ...byHour.map(b => Math.max(b.parts || 0, b.last || 0)));
   const y = v => base - (v / max) * (base - top);
@@ -2134,16 +2185,16 @@ function scoreFor(robots, days, back = 0, { factory = false } = {}) {
 function scoreSpan(robots, from, end, { factory = false, check = false } = {}) {
   const x = tally(robots, { from, to: end, cfg: state.site, partsPerCycle: ppc() });
   const kwh = +state.data.settings.priceEurPerKwh || null;
-  if (!factory) return headline(x, { eurPerPart: eurPart(), eurPerKwh: kwh });
+  if (!factory) return headline(x, { eurPerPart: eurPart(), eurPerStoppedHour: eurStop(), eurPerKwh: kwh });
   // Data must cover the whole period, or a comparison with it says more than the data does.
   if (check && from < Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity])) - 3600) return null;
   // Mobile robots and humanoids count towards uptime, utilisation and OEE with the same arithmetic, quality from tasks
   // done first time; output and downtime cost stay at the last arm on the line.
   const fleet = state.data.fleet, fx = fleet ? fleetTally(fleet.robots.map(R => ({ hours: fleet.hours.filter(h => h.id === R.id) })), { from, to: end, cfg: state.site }) : null;
   const so = signedOff(state.data.settings.signoffs, from, end), good = (so?.good || 0) + (fx?.good || 0), scrap = (so?.scrap || 0) + (fx?.scrap || 0);
-  const out = outputRobot(), h = headline(fx ? addTallies([x, fx]) : x, { eurPerKwh: kwh, eurPerPart: eurPart(), quality: good + scrap ? { good, scrap } : null, outputParts: partsBetween(out.hours, from, end, ppc()) });
+  const out = outputRobot(), h = headline(fx ? addTallies([x, fx]) : x, { eurPerKwh: kwh, eurPerPart: eurPart(), eurPerStoppedHour: eurStop(), quality: good + scrap ? { good, scrap } : null, outputParts: partsBetween(out.hours, from, end, ppc()) });
   // Downtime for the factory is counted where output is: at the last robot on the line.
-  const line = headline(tally([out], { from, to: end, cfg: state.site, partsPerCycle: ppc() }), { eurPerPart: eurPart() });
+  const line = headline(tally([out], { from, to: end, cfg: state.site, partsPerCycle: ppc() }), { eurPerPart: eurPart(), eurPerStoppedHour: eurStop() });
   return { ...h, lostHours: line.lostHours, lostParts: line.lostParts, downtimeCost: line.downtimeCost };
 }
 const pct = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
@@ -2422,7 +2473,7 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).filter(
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks', '#/tasks'], ['Production', '#/production'], ['Map', '#/map'], ['Maintenance', '#/maintenance'], ['Intelligence: findings, predictions, trends and OEE', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Analytics: OEE, downtime by cause, uptime by day', '#/intelligence'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial']];
+  const pages = [['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks', '#/tasks'], ['Production', '#/production'], ['Map', '#/map'], ['Maintenance', '#/maintenance'], ['Intelligence: findings, predictions, trends and OEE', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Apps and connections', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Analytics: OEE, downtime by cause, uptime by day', '#/intelligence'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial'], ['Day 1 email for a trial', '#/dayone']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...(state.data.settings.jobs || []).map(j => ({ label: j.name, hint: ['Job', j.customer].filter(Boolean).join(', '), href: `#/job/${encodeURIComponent(j.id)}`, key: `${j.name} ${j.customer || ''} job order` })),
@@ -2466,7 +2517,7 @@ addEventListener('keydown', e => {
 const CMD = commandPages({ anNav, state, page, pageHead, esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage });
 // Old addresses keep working: each opens the section it now belongs to.
 const to = h => () => { location.replace(h); };
-const ROUTES = { periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, machine: machineRoute };
+const ROUTES = { periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;
