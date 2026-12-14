@@ -72,6 +72,24 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const pct = x => { const n = Math.round(x * 100); return `${n > 0 ? '+' : ''}${n === 0 ? 0 : n}%`; };
 const weeks = w => w < 1 ? 'under a week' : `about ${Math.round(w)} week${Math.round(w) === 1 ? '' : 's'}`;
 
+// The wear trend's contribution to a report's overall verdict, so the headline can't say "nothing needs
+// attention" above a wearing joint or a spare that has to be ordered now. A spare due within a week is
+// Act now (the order itself is the action); a wearing joint, or a spare due later, is Watch. Returns
+// null when no joint is wearing.
+export function wearVerdict(trend, spares = []) {
+  const wearing = trend.joints.filter(j => j.weeksLeft != null).sort((a, b) => a.weeksLeft - b.weeksLeft);
+  if (!wearing.length) return null;
+  const j = wearing[0], s = spares.find(x => x.joint === j.name);
+  const level = j.status === 'act' || (s?.orderInWeeks != null && s.orderInWeeks < 1) ? 'act' : 'watch';
+  const wear = j.status === 'act'
+    ? `${j.name} joint current is at the Act now limit (${pct(j.riseNow)} against the baseline)`
+    : `${j.name} joint current is ${pct(j.riseNow)} against the baseline and wearing, ${weeks(j.weeksLeft)} from the Act now limit`;
+  const order = !s ? '' : s.orderInWeeks == null ? '; check the spare part lead time'
+    : s.orderInWeeks < 1 ? `; order the ${j.name.toLowerCase()} spare now (lead time ${s.leadTimeWeeks} week${s.leadTimeWeeks === 1 ? '' : 's'})`
+    : `; order the ${j.name.toLowerCase()} spare within ${weeks(s.orderInWeeks).replace('about ', '')}`;
+  return { level, text: `${wear}${order}.` };
+}
+
 export function renderWear(trend, spares) {
   if (!trend.ready) {
     const why = !trend.steady && trend.days ? 'the job changed (cycle time moved more than 10% from the baseline), so currents can\'t be compared over time'

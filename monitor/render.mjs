@@ -64,9 +64,15 @@ const cssStr = v => String(v).replace(/[\\"]/g, '\\$&').replace(/[\n\r]+/g, ' ')
 
 // list: findings already worked out by the caller (the weekly report passes the same ones the app shows, with the stop
 // rule applied); without it the plain baseline comparison is used.
-export function renderReport({ robot, base, now, recorded, note = '', charts = [], nowLabel = 'After', title = 'Robot health report', extra = '', list = null }) {
+// verdict: an extra { level, text } from outside the findings (the weekly report's wear trend and spares), so the
+// headline verdict covers everything in the report, not just this week's checks.
+export function renderReport({ robot, base, now, recorded, note = '', charts = [], nowLabel = 'After', title = 'Robot health report', extra = '', list = null, verdict = null }) {
   const f = list || findings(base, now);
-  const worst = f.some(x => x.level === 'act') ? 'act' : f.some(x => x.level === 'watch') ? 'watch' : 'ok';
+  const rank = { ok: 0, watch: 1, act: 2 };
+  const fromFindings = f.some(x => x.level === 'act') ? 'act' : f.some(x => x.level === 'watch') ? 'watch' : 'ok';
+  const worst = verdict && rank[verdict.level] > rank[fromFindings] ? verdict.level : fromFindings;
+  const verdictText = worst === 'ok' ? 'Nothing needs attention.'
+    : [fromFindings !== 'ok' ? `${changed(f)} changed against the baseline.` : '', verdict?.text ?? ''].filter(Boolean).join(' ');
   const r = robot || {};
   const robotName = [r.model, r.serial && `serial ${r.serial}`].filter(Boolean).join(', ');
   const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
@@ -144,9 +150,7 @@ export function renderReport({ robot, base, now, recorded, note = '', charts = [
 <h1>${esc(title)}</h1>
 <p class="muted">${esc(robotName || 'Robot')}. ${esc(r.software || '')}. ${recorded}</p>
 ${note ? `<p class="note">${note}</p>` : ''}
-<p class="verdict"><span class="lvl ${worst}"><i>${LEVEL[worst][1]}</i>${LEVEL[worst][0]}.</span> ${
-  worst === 'ok' ? 'Nothing needs attention.' :
-  `${changed(f)} changed against the baseline.`}</p>
+<p class="verdict"><span class="lvl ${worst}"><i>${LEVEL[worst][1]}</i>${LEVEL[worst][0]}.</span> ${esc(verdictText)}</p>
 
 <h2>Findings</h2>
 ${tiles(f)}

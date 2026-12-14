@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeSummaries, fromWire } from './rules.mjs';
-import { fitLine, wearTrend, sparesForecast, renderWear } from './wear.mjs';
+import { fitLine, wearTrend, sparesForecast, renderWear, wearVerdict } from './wear.mjs';
 
 import { hour } from './test-helpers.mjs';
 const T0 = Date.UTC(2027, 0, 4) / 1000, DAY = 86400;
@@ -37,6 +37,13 @@ test('a joint wearing 3% a week shows weeks to Act now; the others stay steady',
   assert.match(html, /Shoulder drive, size 3/);
   assert.match(html, /Order now/);
   assert.match(html, /never orders anything/);
+  // A spare that has to be ordered now makes the overall verdict Act now, even if this week's checks are fine.
+  const v = wearVerdict(t, s);
+  assert.equal(v.level, 'act');
+  assert.match(v.text, /Shoulder joint current is \+\d+%.*order the shoulder spare now/);
+  // With a short lead time the same wear is only Watch, and no wear means no verdict at all.
+  assert.equal(wearVerdict(t, sparesForecast(t, [{ joint: 'Shoulder', leadTimeWeeks: 1 }])).level, 'watch');
+  assert.equal(wearVerdict({ joints: [{ name: 'Shoulder', status: 'steady', weeksLeft: null }] }, []), null);
 });
 
 test('no trend before 4 weeks, or after the job changes', () => {
