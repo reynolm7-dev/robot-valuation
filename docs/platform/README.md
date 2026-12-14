@@ -12,8 +12,13 @@ public repository.
 6. [UX and design](06-ux.md)
 7. [Technical roadmap](07-roadmap.md)
 8. [Phase 1: data foundation](08-foundation.md)
+9. [UI/UX audit and design system proposal](09-ui-audit.md)
 
 ## Changelog
+
+### December 2026: UI/UX audit
+- Audit of every page at 1440, 1280, 768 and 390 px, with a navigation proposal, design system spec, journeys,
+  chart recommendations and a P0 to P3 roadmap. Nothing in the app was changed; the redesign waits for review.
 
 ### 15 December 2026: Phase 1, data foundation
 - **Second pass.**
