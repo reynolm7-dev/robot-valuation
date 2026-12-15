@@ -60,6 +60,9 @@ test('schedule variance uses operation-level execution when supplied',()=>{
  assert.equal(r.variances[0].actualQuantity,35);
  assert.equal(r.variances[0].quantityVariance,-15);
  assert.equal(r.variances[0].actualFinish,'2027-02-02');
+ assert.equal(r.variances[0].startVarianceDays,1);
+ assert.equal(r.variances[0].finishVarianceDays,0);
+ assert.equal(r.variances[0].durationVarianceDays,-1);
 });
 
 test('missing stock snapshots and unit mismatches remain unknown',()=>{
