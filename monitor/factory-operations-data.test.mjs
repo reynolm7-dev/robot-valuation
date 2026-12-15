@@ -77,7 +77,7 @@ test('source-scoped imports can reuse external IDs across different source syste
  const csv='external_id,order_name,product,quantity,unit,status\nX-1,PO-X,Actuator,5,units,planned';
  const erp=previewOperationsImport({csv,type:'orders',sourceSystem:'ERP'});
  const first=applyOperationsImport({orders:[],execution:[],imports:[],materials:[],wip:[]},erp,'orders');
- const mes=previewOperationsImport({csv,type:'orders',sourceSystem:'MES',existing:first});
+ const mes=previewOperationsImport({csv:csv.replace('PO-X','PO-Y'),type:'orders',sourceSystem:'MES',existing:first});
  assert.equal(mes.accepted.length,1);
 });
 test('work-centre with no scheduled work is not flagged as constrained',()=>{
@@ -85,4 +85,11 @@ test('work-centre with no scheduled work is not flagged as constrained',()=>{
   {name:'CNC-1',unitsPerHour:10,hoursPerDay:8,availabilityPercent:85}
  ]});
  assert.equal(r.loads[0].constrained,false);
+});
+
+test('rejects duplicate order names even when external IDs differ',()=>{
+ const existing={orders:[{id:'o1',name:'PO-1'}],imports:[]};
+ const p=previewOperationsImport({type:'orders',sourceSystem:'ERP',existing,csv:'external_id,order_name,product,quantity,unit,status\nERP-2,PO-1,Actuator,10,units,planned'});
+ assert.equal(p.valid,false);
+ assert.ok(p.errors.some(x=>x.includes('order_name already exists')));
 });
