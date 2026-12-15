@@ -48,7 +48,7 @@ export function validateFactoryOperations(input = {}) {
   });
   execution.forEach((e,i)=>{
     const p='execution['+i+'].';
-    if (!orderIds.has(e.orderId)) errors.push({path:p+'orderId',message:'Every execution record must reference an existing production order.'});
+    if (!orderIds.has(e.orderId) && !(e.reconciliationStatus==='unmatched' && e.source?.externalId)) errors.push({path:p+'orderId',message:'Every execution record must reference an existing production order or be retained as an explicitly unmatched imported record.'});
     if (!validDate(e.date)) errors.push({path:p+'date',message:'Execution records need a valid production date.'});
     if (!String(e.shift||'').trim() || !String(e.workCentre||'').trim()) errors.push({path:p+'shift',message:'Execution records need a shift and work centre.'});
     ['goodQuantity','scrapQuantity','runHours','downtimeMinutes'].forEach(k=>{if(!nonNegative(e[k]))errors.push({path:p+k,message:k+' must be a non-negative number.'});});
