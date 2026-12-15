@@ -95,3 +95,18 @@ test('rejects duplicate order names even when external IDs differ',()=>{
  assert.equal(p.valid,false);
  assert.ok(p.errors.some(x=>x.includes('order_name already exists')));
 });
+
+test('applies BOM scrap allowance to remaining material demand',()=>{
+ const r=calculateMaterialPosition({
+  materials:[{sku:'AL-1',name:'Aluminium',unit:'kg',onHand:200,allocated:0,reorderPoint:20}],
+  orders:[{id:'o1',name:'PO-1',quantity:100,status:'planned'}],
+  execution:[],bom:[{sku:'AL-1',name:'Aluminium',unit:'kg',quantityPer:2,scrapPercent:10}],wip:[]
+ });
+ assert.equal(r.positions[0].required,220);
+});
+test('execution imports from different source systems receive distinct record IDs',()=>{
+ const csv='external_id,order_name,date,shift,work_centre,good_quantity,scrap_quantity,run_hours,downtime_minutes\\nX-1,PO-X,2027-02-01,A,CNC-1,5,0,1,0';
+ const a=previewOperationsImport({type:'execution',sourceSystem:'MES-A',csv});
+ const b=previewOperationsImport({type:'execution',sourceSystem:'MES-B',csv});
+ assert.notEqual(a.accepted[0].id,b.accepted[0].id);
+});
