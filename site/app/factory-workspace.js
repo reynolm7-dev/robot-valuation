@@ -62,7 +62,7 @@ function listMarkup(workspaces) {
 function detailMarkup(profile, row) {
   const p = profile || {};
   const product = p.product || {}, demand = p.demand || {}, site = p.site || {};
-  const steps = Array.isArray(p.processSteps) && p.processSteps.length ? p.processSteps : [{}];
+  const steps = Array.isArray(p.processSteps) ? p.processSteps : [];
   const assumptions = Array.isArray(p.assumptions) ? p.assumptions : [];
   return `<p class="fw-back"><a href="#/factories">← All factory workspaces</a></p>
   <div class="fw-head"><div><p class="fw-kicker">FACTORY WORKSPACE / ${esc(p.id?.slice(0, 8) || row.id.slice(0, 8))}</p><h1>${esc(p.name || row.name)}</h1>
