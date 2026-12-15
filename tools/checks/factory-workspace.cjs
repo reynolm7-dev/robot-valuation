@@ -77,12 +77,12 @@ try {
   await page.locator('input[name="calendarHours"]').fill('8');
   await page.locator('input[name="calendarAvailability"]').fill('85');
   await page.locator('#fwDesign button').filter({ hasText: 'Add material / component' }).click();
-  await page.locator('[data-record-id^="bom-"] input[name="name"]').fill('Aluminium');
-  await page.locator('[data-record-id^="bom-"] input[name="quantityPer"]').fill('0.8');
-  await page.locator('[data-record-id^="bom-"] input[name="unit"]').fill('kg');
-  await page.locator('[data-record-id^="bom-"] input[name="scrapPercent"]').fill('5');
-  await page.locator('[data-record-id^="bom-"] input[name="unitCost"]').fill('4.5');
-  await page.locator('[data-record-id^="bom-"] input[name="currency"]').fill('EUR');
+  await page.locator('.fw-bom-row input[name="name"]').fill('Aluminium');
+  await page.locator('.fw-bom-row input[name="quantityPer"]').fill('0.8');
+  await page.locator('.fw-bom-row input[name="unit"]').fill('kg');
+  await page.locator('.fw-bom-row input[name="scrapPercent"]').fill('5');
+  await page.locator('.fw-bom-row input[name="unitCost"]').fill('4.5');
+  await page.locator('.fw-bom-row input[name="currency"]').fill('EUR');
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
