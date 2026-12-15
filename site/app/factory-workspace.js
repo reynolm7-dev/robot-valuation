@@ -188,7 +188,11 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
       if (quantity && !profile.demand.unit) throw new Error('Add a unit for production demand, such as parts or assemblies.');
       if (steps.some(s => !s.name)) throw new Error('Give every process step a name or remove the empty row.');
       if (assumptions.some(a => !a.subject || !a.value || !a.unit)) throw new Error('Complete every assumption or remove the empty row.');
+      if (design.bom.length && !data.get('productName')?.toString().trim()) throw new Error('Name the product before adding its bill of materials.');
       if (design.bom.some(x => !x.name || !x.unit || !Number.isFinite(x.quantityPer) || x.quantityPer <= 0)) throw new Error('Complete every material name, quantity and unit, or remove the empty row.');
+      const calendarKeys = ['calendarDays','calendarShifts','calendarHours','calendarAvailability'];
+      const calendarEntered = calendarKeys.filter(k => data.get(k)?.toString().trim()).length;
+      if (calendarEntered > 0 && calendarEntered < calendarKeys.length) throw new Error('Complete all four operating-calendar fields or leave them blank.');
       if (design.bom.some(x => x.unitCost != null && !x.currency)) throw new Error('Add a currency for every material price.');
       const saved = await rpc('factory_workspace_save_profile', {
         p_workspace: row.id, p_profile: profile, p_expected_version: row.profile_version
