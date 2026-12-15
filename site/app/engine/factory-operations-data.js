@@ -147,7 +147,7 @@ export function calculateMaterialPosition(input={}) {
     const unitMismatch=!!(component&&stock&&component.unit!==stock.unit);
     const available=stock?stock.onHand-stock.allocated:null;
     return {sku:component?.sku||stock?.sku||'',name:component?.name||stock?.name||'',unit:component?.unit||stock?.unit||'',
-      onHand:stock?.onHand??null,allocated:stock?.allocated??null,available,required:unitMismatch?null:required,
+      onHand:stock?.onHand??null,allocated:stock?.allocated??null,available,required:unitMismatch?null:round(required),
       shortfall:!stock||unitMismatch?null:Math.max(0,required-available),snapshotMissing:!stock,unitMismatch,
       asOf:stock?.asOf||null,reorderPoint:stock?.reorderPoint??null,belowReorder:!!stock&&available<=stock.reorderPoint};
   });
