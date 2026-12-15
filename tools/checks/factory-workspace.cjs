@@ -92,6 +92,21 @@ try {
   await page.locator('.fw-equipment-row input[name="equipmentCurrency"]').fill('EUR');
   await page.locator('.fw-equipment-row input[name="equipmentSupplier"]').fill('Indicative supplier quote Q-001');
   await page.locator('.fw-equipment-row input[type="radio"]').check();
+  await page.locator('#fwLayout input[name="footprintWidth"]').fill('40');
+  await page.locator('#fwLayout input[name="footprintDepth"]').fill('25');
+  await page.locator('#fwLayout button').filter({ hasText: 'Add layout zone' }).click();
+  await page.locator('.fw-layout-zone input[name="zoneName"]').fill('CNC cell');
+  await page.locator('.fw-layout-zone select[name="zoneStep"]').selectOption({ label: 'CNC machining' });
+  await page.locator('.fw-layout-zone input[name="x"]').fill('2');
+  await page.locator('.fw-layout-zone input[name="y"]').fill('3');
+  await page.locator('.fw-layout-zone input[name="width"]').fill('10');
+  await page.locator('.fw-layout-zone input[name="depth"]').fill('8');
+  await page.locator('#fwLayout button').filter({ hasText: 'Add infrastructure requirement' }).click();
+  await page.locator('.fw-infra-row input[name="requirement"]').fill('Three-phase electrical supply');
+  await page.locator('.fw-infra-row input[name="value"]').fill('45');
+  await page.locator('.fw-infra-row input[name="unit"]').fill('kW');
+  await page.locator('.fw-infra-row input[name="infraSource"]').fill('Indicative machine datasheet');
+  if (!(await page.locator('#fwLayoutResult .fw-layout-svg').isVisible())) throw new Error('Factory layout schematic did not render');
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
@@ -109,7 +124,10 @@ try {
       || saved.product?.bom?.[0]?.name !== 'Aluminium'
       || saved.product?.bom?.[0]?.unitCost !== 4.5
       || saved.product?.equipmentOptions?.[0]?.name !== 'CNC production centre'
-      || saved.product?.equipmentOptions?.[0]?.preferred !== true) {
+      || saved.product?.equipmentOptions?.[0]?.preferred !== true
+      || saved.site?.layout?.footprint?.width !== 40
+      || saved.site?.layout?.zones?.[0]?.name !== 'CNC cell'
+      || saved.site?.layout?.infrastructure?.[0]?.value !== 45) {
     throw new Error('Saved factory profile did not contain the edited product, process and assumption');
   }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
