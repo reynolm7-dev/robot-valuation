@@ -40,27 +40,40 @@ test('connector batch separates matched and unmatched records without changing s
  assert.equal(p.accepted.length,1);assert.equal(p.unmatched.length,1);\n assert.equal(p.accepted[0].record.apiKey,undefined);
 });
 test('equipment event preview normalises IDs and suppresses duplicate deliveries',()=>{
- const events=[{eventId:'evt-1',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',externalOperationId:'load',quantity:12,unit:'units'}];
+ const events=[{eventId:'evt-1',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',externalOperationId:'load',quantity:12,unit:'units',qualityDisposition:'good'}];
  const p=previewEquipmentEvents({events,registry});
  assert.equal(p.valid,true);assert.equal(p.events[0].canonicalAssetId,'asset-robot-01');
  const again=previewEquipmentEvents({events,registry,existingEvents:p.events});
  assert.equal(again.events.length,0);assert.equal(again.duplicates.length,1);
 });
 test('unmapped assets remain pending and cannot be approved',()=>{
- const p=previewEquipmentEvents({events:[{eventId:'evt-2',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'unknown',quantity:3,unit:'units'}],registry});
+ const p=previewEquipmentEvents({events:[{eventId:'evt-2',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'unknown',quantity:3,unit:'units',qualityDisposition:'good'}],registry});
  assert.equal(p.events[0].mappingStatus,'unmatched');
  assert.throws(()=>approveEquipmentEvent(p.events[0],{approvedBy:'Operator',approvedAt:'2027-02-01T10:16:00Z',orderId:'order-1002',workCentreId:'wc-cnc-01'}),/Map the equipment asset/);
 });
 test('only human-approved production events can become production actuals',()=>{
- const p=previewEquipmentEvents({events:[{eventId:'evt-3',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',quantity:12,unit:'units'}],registry});
+ const p=previewEquipmentEvents({events:[{eventId:'evt-3',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',quantity:12,unit:'units',qualityDisposition:'good'}],registry});
  assert.throws(()=>eventToProductionActual(p.events[0]),/Only human-approved/);
  const approved=approveEquipmentEvent(p.events[0],{approvedBy:'Shift supervisor',approvedAt:'2027-02-01T10:16:00Z'});
  const actual=eventToProductionActual(approved);
  assert.equal(actual.orderId,'order-1002');assert.equal(actual.workCentre,'wc-cnc-01');
- assert.equal(actual.goodQuantity,12);assert.equal(actual.recordOrigin,'equipment_event');
+ assert.equal(actual.goodQuantity,12);assert.equal(actual.scrapQuantity,0);assert.equal(actual.recordOrigin,'equipment_event');
  assert.equal(actual.source.approvedBy,'Shift supervisor');
 });
 test('alarms and machine-state events cannot create production actuals',()=>{
  const p=previewEquipmentEvents({events:[{eventId:'evt-4',sourceSystem:'Edge',eventType:'alarm',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01'}],registry});
  assert.throws(()=>approveEquipmentEvent(p.events[0],{approvedBy:'Operator',approvedAt:'2027-02-01T10:16:00Z',orderId:'order-1002',workCentreId:'wc-cnc-01'}),/cannot create a production actual/);
+});
+
+test('scrap-count equipment events become scrap actuals, never good output',()=>{
+ const p=previewEquipmentEvents({events:[{eventId:'evt-scrap',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',quantity:2,unit:'units',qualityDisposition:'scrap'}],registry});
+ const approved=approveEquipmentEvent(p.events[0],{approvedBy:'Shift supervisor',approvedAt:'2027-02-01T10:16:00Z'});
+ const actual=eventToProductionActual(approved);
+ assert.equal(actual.goodQuantity,0);assert.equal(actual.scrapQuantity,2);
+});
+test('connector batches suppress external IDs already staged in prior batches',()=>{
+ const connector={id:'erp',name:'ERP',connectorType:'erp',mode:'read_only'};
+ const registry={...registry,syncBatches:[{connectorId:'erp',entityType:'asset',records:[{externalId:'robot-01'}]}]};
+ const p=previewConnectorBatch({connector,entityType:'asset',records:[{externalId:'robot-01'}],registry});
+ assert.equal(p.accepted.length,0);assert.equal(p.duplicates.length,1);
 });
