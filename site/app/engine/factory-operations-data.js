@@ -4,7 +4,7 @@ const safe = value => String(value ?? '').trim();
 const round = value => Math.round(value * 100) / 100;
 
 export function parseOperationsCsv(source) {
-  const text = String(source ?? '').replace(/^\uFEFF/, '');
+  const text = String(source ?? '').replace(/^\uFEFF/, '');\n  if(text.length>5000000)return {valid:false,errors:['CSV exceeds the 5 MB import limit.'],headers:[],rows:[]};
   const records = [];
   let row = [], cell = '', quoted = false;
   for (let i=0;i<text.length;i++) {
@@ -25,7 +25,7 @@ export function parseOperationsCsv(source) {
   if (quoted) return {valid:false,errors:['CSV contains an unclosed quoted field.'],headers:[],rows:[]};
   row.push(cell);
   if (row.some(x=>safe(x))) records.push(row);
-  if (records.length<2) return {valid:false,errors:['CSV needs a header row and at least one data row.'],headers:[],rows:[]};
+  if (records.length>5001) return {valid:false,errors:['CSV exceeds the 5,000 data-row import limit.'],headers:[],rows:[]};\n  if (records.length<2) return {valid:false,errors:['CSV needs a header row and at least one data row.'],headers:[],rows:[]};
   const headers=records[0].map(x=>safe(x).toLowerCase().replace(/\s+/g,'_'));
   if (headers.some(x=>!x)) return {valid:false,errors:['CSV header names cannot be blank.'],headers,rows:[]};
   if (new Set(headers).size!==headers.length) return {valid:false,errors:['CSV header names must be unique.'],headers,rows:[]};
@@ -73,7 +73,7 @@ export function previewOperationsImport({csv,type,sourceSystem='CSV',fileName='p
       const normalizedOrder=safe(v.order_name).toLowerCase();if(existingOrderNames.has(normalizedOrder))errors.push('Row '+row+': order_name already exists; reconcile the existing order instead of importing a duplicate.');else existingOrderNames.add(normalizedOrder);
       const allowed=['draft','planned','released','in_progress','on_hold','completed','cancelled'];
       if(!allowed.includes(v.status))errors.push('Row '+row+': status is not a supported production-order status.');
-      Object.assign(record,{id:'imp-'+externalId,name:v.order_name,product:v.product,quantity,unit:v.unit,status:v.status,externalId});
+      Object.assign(record,{id:'imp-'+type+'-'+sourceKey+'-'+externalId,name:v.order_name,product:v.product,quantity,unit:v.unit,status:v.status,externalId});
     } else if(type==='execution'){
       const good=numeric(v.good_quantity,'good_quantity',row,errors),scrap=numeric(v.scrap_quantity,'scrap_quantity',row,errors),
         hours=numeric(v.run_hours,'run_hours',row,errors),down=numeric(v.downtime_minutes,'downtime_minutes',row,errors);
