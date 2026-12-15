@@ -57,3 +57,13 @@ test('identifies dependencies that are not complete', () => {
   assert.equal(out.summary.dependencyBlockedPackages, 1);
   assert.deepEqual(out.blockedByDependency[0].dependencies, ['p1']);
 });
+
+
+test('requires real milestone dates and accepted status for project readiness', () => {
+  const invalid = structuredClone(base);
+  invalid.milestones[0].dueDate = '2027-02-31';
+  assert.equal(validateFactoryProject(invalid).valid, false);
+  const deferred = structuredClone(base);
+  deferred.packages[0].status = 'deferred';
+  assert.equal(calculateFactoryProject(deferred).summary.readiness, 'not_ready');
+});
