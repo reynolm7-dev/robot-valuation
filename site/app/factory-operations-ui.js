@@ -6,7 +6,7 @@ const field=(name,label,value='',type='text')=>{const l=node('label',{},label),i
 const select=(name,label,values,value,labels={})=>{const l=node('label',{},label),s=node('select',{name});values.forEach(v=>s.append(node('option',{value:v},labels[v]||v.replaceAll('_',' '))));s.value=value||values[0];l.append(s);return l;};
 const val=(root,name)=>root.querySelector('[name="'+name+'"]')?.value?.trim()||'';
 const num=(root,name)=>val(root,name)===''?0:Number(val(root,name));
-export function mountFactoryOperations(root,profile={}) {
+export function mountFactoryOperations(root,profile={},getBom=()=>profile.product?.bom||[]) {
  const form=root.querySelector('#fwProfile'),saved=profile.site?.operations||{},host=node('div',{id:'fwOperations'}),section=node('section',{class:'fw-section fw-operations-section'});
  const head=node('div',{class:'fw-section-head'});head.append(node('span',{},'15'));const intro=node('div');intro.append(node('h2',{},'Factory operations & production management'),node('p',{class:'muted'},'Plan work, record production, manage quality and hand over each shift. Records remain under human control; no machine commands are issued.'));head.append(intro);section.append(head);
  const orders=node('div',{class:'fw-repeat-list fw-operations-orders'}),schedules=node('div',{class:'fw-repeat-list fw-operations-schedules'}),execution=node('div',{class:'fw-repeat-list fw-operations-execution'}),quality=node('div',{class:'fw-repeat-list fw-operations-quality'}),handovers=node('div',{class:'fw-repeat-list fw-operations-handovers'}),summary=node('div',{class:'fw-operations-summary','aria-live':'polite'});
@@ -40,7 +40,7 @@ export function mountFactoryOperations(root,profile={}) {
  qualityChecks:[...quality.querySelectorAll('[data-quality]')].map(c=>({id:c.dataset.recordId,orderId:val(c,'qualityOrder'),date:val(c,'qualityDate'),checkName:val(c,'qualityName'),result:val(c,'qualityResult'),inspectedQuantity:num(c,'qualityInspected'),defectQuantity:num(c,'qualityDefects'),disposition:val(c,'qualityDisposition')||null,evidence:val(c,'qualityEvidence')||null})).filter(x=>x.orderId||x.checkName||x.date),
  shiftHandovers:[...handovers.querySelectorAll('[data-handover]')].map(c=>({id:c.dataset.recordId,date:val(c,'handoverDate'),shift:val(c,'handoverShift'),handoverTo:val(c,'handoverTo'),summary:val(c,'handoverSummary'),issues:val(c,'handoverIssues')||null,nextActions:val(c,'handoverActions')||null,handoverBy:val(c,'handoverOwner')||null})).filter(x=>x.date||x.summary||x.shift)
  });
- const dataEditor=mountFactoryOperationsData(root,profile,readBase,()=>designEditor.read().bom);
+ const dataEditor=mountFactoryOperationsData(root,profile,readBase,getBom);
  const read=()=>({...readBase(),...dataEditor.read()});
  const render=()=>{summary.replaceChildren();const data=read(),v=validateFactoryOperations(data);if(!v.valid){summary.append(node('p',{class:'muted'},'Complete or remove partially entered records to calculate the operations summary.'));return;}const s=calculateFactoryOperations(data).summary,k=node('div',{class:'fw-kpis'});
  [['Open orders',s.openOrders],['Good units',s.goodQuantity],['Scrap units',s.scrapQuantity],['First-pass yield',s.firstPassYield==null?'—':s.firstPassYield+'%'],['Run hours',s.runHours],['Downtime',s.downtimeMinutes+' min'],['Good units / run hour',s.goodUnitsPerRunHour??'—'],['Quality defect rate',s.qualityDefectRate==null?'—':s.qualityDefectRate+'%']].forEach(([a,b])=>{const d=node('div');d.append(node('span',{},a),node('b',{},String(b)));k.append(d);});summary.append(k);
