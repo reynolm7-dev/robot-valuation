@@ -16,7 +16,7 @@ export function mountFactoryIntegrations(root,profile,getOperations) {
   batchList.replaceChildren();state.syncBatches.forEach(x=>batchList.append(node('p',{class:'muted'},x.connectorName+' · '+x.entityType+' · '+x.accepted+' matched · '+x.unmatched+' unmatched · '+(x.duplicates||0)+' duplicates suppressed · '+x.receivedAt)));
   eventList.replaceChildren();
   state.events.forEach(e=>{
-   const row=node('article',{class:'fw-repeat-row'});
+   const row=node('article',{class:'fw-repeat-row fw-operations-event'});
    row.append(node('p',{},e.eventType+' · '+e.sourceSystem+':'+e.eventId+' · '+e.externalAssetId+' · '+e.occurredAt+' · '+e.reviewStatus+' · '+e.mappingStatus));
    if(e.reviewStatus==='pending_review'){
     const orderLabel=node('label',{},'Canonical production order'),order=node('select',{}),wcLabel=node('label',{},'Canonical work centre'),wc=node('select',{});
