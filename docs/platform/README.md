@@ -220,5 +220,6 @@ public repository.
 ### 15 December 2026: Universal Robots RTDE Factory Connect bridge
 - Added a read-only Node gateway that subscribes to the existing Universal Robots RTDE client and forwards canonical machine-state events plus allowlisted telemetry to the same equipment-event ingestion endpoint used by connected equipment.
 - Added a durable, fsynced local event spool, monotonic sequence persistence, reconnect behavior, bearer-token delivery and single-process spool locking.
+- Added a hardened systemd unit and gateway installation runbook for persistent Linux deployment.
 - Telemetry remains informational and clock quality is explicitly unknown; no production quantity or production actual is inferred from RTDE snapshots.
 - The bridge is ready for simulated-controller and customer-network acceptance testing once the Factory Connect database schema and Edge Function are deployed. See [29-ur-rtde-factory-connect.md](29-ur-rtde-factory-connect.md).
