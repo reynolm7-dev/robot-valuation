@@ -2,124 +2,128 @@
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<title>Trial call script</title>
-<!-- One page to keep beside you on the 15-minute trial calls (STA-60, STA-61; was the seller script, STA-48). Notes go in the Calls tab
-     of the contacts sheet. Print to A4, or run node tools/render-offer.cjs call-script to make offer/call-script.pdf. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halberd | Paid pilot discovery call</title>
+<!-- Internal sales script for STA-60. Print to A4 or render with: node tools/render-offer.cjs call-script -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=block">
 <style>
-  @page { size: A4; margin: 0 }
-  :root { --ground:#f4f4f2; --ink:#0d0e0f; --muted:#55585c; --rule:#c9cbc8; --strong:#0d0e0f; --signal:#f9a800 }
-  * { box-sizing: border-box }
-  html, body { margin: 0; background: var(--ground); color: var(--ink); font: 400 8.7pt/1.3 Barlow, sans-serif }
-  .page { width: 210mm; height: 297mm; padding: 11mm 15mm 9mm; display: flex; flex-direction: column; gap: 2.2mm }
-  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--strong); padding-bottom: 3mm }
-  header img { height: 9mm }
-  header p { margin: 0; font: 500 8.5pt/1.3 "IBM Plex Mono", monospace; text-align: right; color: var(--muted) }
-  h1 { margin: 0; font: 700 25pt/0.95 "Barlow Condensed", sans-serif; text-transform: uppercase }
-  .lede { margin: 2mm 0 0; font-size: 10pt; max-width: 165mm }
-  h2 { margin: 0 0 1.5mm; font: 600 12.5pt/1.1 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .02em; display: flex; gap: 3mm; align-items: baseline }
-  h2 span { font: 500 8.5pt/1 "IBM Plex Mono", monospace; color: var(--muted); letter-spacing: 0; text-transform: none }
-  section { border-top: 1px solid var(--rule); padding-top: 2mm }
-  .say { border-left: 3px solid var(--signal); padding: 1mm 0 1mm 3mm; font-style: italic }
-  ul { margin: 0; padding: 0 0 0 4.5mm }
-  li { margin: 0 0 .5mm }
-  li small { color: var(--muted); font-size: 8.5pt }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8mm }
-  .box { border: 1.5px solid var(--strong); padding: 2.5mm 3.5mm }
-  footer { margin-top: auto; border-top: 2px solid var(--strong); padding-top: 2.5mm; font: 400 8pt/1.45 "IBM Plex Mono", monospace; color: var(--muted) }
-  p { margin: 0 }
+@page{size:A4;margin:0}
+:root{--ground:#f4f4f2;--ink:#0d0e0f;--muted:#55585c;--rule:#c9cbc8;--signal:#b56b00}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ground);color:var(--ink);font:400 8.5pt/1.27 Barlow,sans-serif}
+.page{width:210mm;min-height:297mm;padding:10mm 14mm 8mm;display:flex;flex-direction:column;gap:2mm}
+header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--ink);padding-bottom:2.5mm}
+header img{height:8.5mm}header p{margin:0;text-align:right;color:var(--muted);font:500 7.5pt/1.3 "IBM Plex Mono",monospace}
+h1{margin:0;font:700 23pt/.95 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.lede{margin:1.5mm 0 0;font-size:9.3pt;max-width:170mm}
+h2{margin:0 0 1mm;font:600 11pt/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em;display:flex;gap:2.5mm;align-items:baseline}
+h2 span{font:500 7.5pt/1 "IBM Plex Mono",monospace;color:var(--muted);text-transform:none}
+section{border-top:1px solid var(--rule);padding-top:1.5mm;break-inside:avoid}
+.say{border-left:3px solid var(--signal);padding:1mm 0 1mm 2.5mm;font-style:italic}
+ul{margin:0;padding:0 0 0 4mm}li{margin:0 0 .45mm}li small{color:var(--muted);font-size:8pt}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 7mm}
+.box{border:1.5px solid var(--ink);padding:2mm 2.5mm}
+footer{margin-top:auto;border-top:2px solid var(--ink);padding-top:2mm;font:400 7pt/1.4 "IBM Plex Mono",monospace;color:var(--muted)}
+p{margin:0}
 </style>
 </head>
-<body>
-<div class="page">
-  <header>
-    <img src="../brand-kit/brand/halberd-lockup-ink.svg" alt="Halberd">
-    <p>Trial call script<br>Internal, not for sending</p>
-  </header>
+<body><div class="page">
+<header><img src="../brand-kit/brand/halberd-lockup-ink.svg" alt="Halberd"><p>PAID PILOT DISCOVERY<br>INTERNAL SALES PLAYBOOK</p></header>
 
-  <div>
-    <h1>15 minutes: listen first</h1>
-    <p class="lede">You're there to learn, not to sell. Come away with three things: what their customers' robots break down on and what a stop costs, a factory willing to try the Watch plan free on one robot, and whether a guarantee on running time would matter to them. Talk for less than a third of the call.</p>
-  </div>
+<div><h1>15 minutes. Diagnose before you pitch.</h1><p class="lede">The objective is to qualify one real Universal Robots CNC-tending cell and determine whether the €1,500 four-week pilot can solve a problem the factory values. Listen first. Do not sell features before understanding the operation.</p></div>
 
-  <section>
-    <h2>Open <span>0 to 1 min</span></h2>
-    <p class="say">"Thanks for making the time. As I said in the email, I'm a student at Trinity building Halberd, one command centre for arms, mobile robots and humanoids. It starts by watching UR arms and warning before they fail; humanoid and mobile robot support is in development. It's early, so this call is mostly me learning what goes wrong with robots on the floor. Is 15 minutes still all right?"</p>
-  </section>
+<section><h2>Open <span>0–1 min</span></h2>
+<p class="say">"Thanks for making the time. I'm building Halberd, a monitoring platform for industrial robots already operating in factories. We're starting with Universal Robots used for CNC tending. Halberd reads supported operating data and helps show production, stops and changes worth investigating. I'd like to understand how your cell operates today and whether better visibility would be useful. If it looks like a fit, I'll explain the four-week pilot. If it isn't, that's completely fine."</p>
+</section>
 
-  <section>
-    <h2>What breaks, and what it costs <span>1 to 6 min</span></h2>
-    <ul>
-      <li>The last time one of your customers' robots stopped unexpectedly: what happened, and how did you hear about it?</li>
-      <li>What fails most? <small>Listen for: joints and gearboxes, cables, grippers and tooling, protective stops, program faults, collisions.</small></li>
-      <li>How long was the line down, and what did that cost them? <small>Get a number: euro an hour, or parts not made.</small></li>
-      <li>Does anyone watch the robots' health today? <small>Listen for: manufacturer services, a maintenance plan, a PLC dashboard, nobody.</small></li>
-      <li>How many robots do your customers run, and which brands? <b>Which run Universal Robots?</b> Any mobile robots or humanoids?</li>
-    </ul>
-  </section>
+<section><h2>Understand the operation <span>1–5 min</span></h2>
+<ul>
+<li>Which robots are you currently operating? Which Universal Robots model?</li>
+<li>What CNC machine or production process does the cobot support?</li>
+<li>How many shifts does the cell run? Does it operate unattended overnight or at weekends?</li>
+<li>Who is responsible for production, maintenance and the robot?</li>
+<li>Is the task repetitive enough to compare cycles and operating patterns over time?</li>
+</ul>
+</section>
 
-  <section>
-    <h2>The trial: the Watch plan <span>6 to 11 min</span></h2>
-    <p class="say" style="margin-bottom:1.5mm">"The first plan is called Watch. Here's what we'd do: run our monitor on a PC on the robot's network, theirs or one we lend, and read the data the robot already reports. Nothing is installed on the robot, its program isn't touched, and we never send it a command. Each week they get a health report: cycle time, current in each joint, temperatures, stops and time producing, against the robot's own baseline."</p>
-    <ul>
-      <li>Would that be useful to your customers? Which one, and why?</li>
-      <li>What would their IT or safety people need to agree to it? <small>Listen for: network rules, a separate network, data leaving site.</small></li>
-      <li>Price, after a free 4-week trial: a monthly fee per robot. <b>Say "€49 to €99 a month per robot", then stop talking.</b> "Does that sound fair, high or low?"</li>
-      <li>Would you rather offer it to your customers yourselves, as part of a service contract?</li>
-    </ul>
-  </section>
+<section><h2>Find the operational problem <span>5–9 min</span></h2>
+<ul>
+<li>How do you currently know how much time the robot is actually producing?</li>
+<li>How do you identify why it has stopped?</li>
+<li>Do you record repeated stops or investigate them manually?</li>
+<li>Are there periods when the cell is not producing but should be?</li>
+<li>How do you monitor changes in robot behaviour or wear?</li>
+<li><b>"Tell me about the last time the cell stopped unexpectedly. What happened next?"</b></li>
+</ul>
+</section>
 
-  <section class="cols">
-    <div>
-      <h2>Where it goes <span>11 to 13 min</span></h2>
-      <p class="say" style="margin-bottom:1.5mm">"Later we want to stand behind the robots we watch: if one stops without a warning from us, the factory is paid for the lost time."</p>
-      <ul>
-        <li>Would that matter more than the reports? What would they pay?</li>
-        <li>Integrators: would you want the reports for robots you service? <small>That's the Partners plan.</small></li>
-      </ul>
-    </div>
-    <div class="box">
-      <h2>If a factory says yes</h2>
-      <ul>
-        <li>Get the robot's model and software version (on the teach pendant, under About).</li>
-        <li>Get a name for network access and one for the production side.</li>
-        <li><b>Dublin area:</b> set it up on site (up to about €50). <b>Elsewhere:</b> over a video call with someone beside the robot.</li>
-        <li>Never promise to prevent a failure. Watch is a warning, not a guarantee. Guarantee and Partners are planned: ask about them, don't sell them.</li>
-      </ul>
-    </div>
-  </section>
+<section><h2>Understand the economics <span>9–11 min</span></h2>
+<ul>
+<li>If the cell stopped unexpectedly, what would that mean for production?</li>
+<li>Do you have an estimate of the cost of a stopped production hour?</li>
+<li>Is that based on labour, contribution margin, lost output or something else?</li>
+<li>Would better visibility change what your team does?</li>
+</ul>
+<p><b>Rule:</b> If they cannot provide a defensible cost, record operational hours and stop patterns. Do not invent a euro value or promise an ROI.</p>
+</section>
 
-  <section>
-    <h2>Close <span>13 to 15 min</span></h2>
-    <ul>
-      <li>"Can I send you the one-pager and a sample report?" Send them the same day.</li>
-      <li>Agree one next step with a date: an introduction, a site visit, a setup call, or a check-in in a month.</li>
-      <li>"Who else should I talk to about robots that stop?"</li>
-      <li>If they're not interested: "What would have to change for this to be useful?" Then thank them and stop.</li>
-    </ul>
-  </section>
+<section><h2>Explain the pilot <span>11–13 min</span></h2>
+<p class="say">"Based on what you've described, the initial Halberd pilot may be relevant. It covers one Universal Robots cell for four weeks. We connect a read-only monitor, establish an initial baseline, provide production and stop reporting, and review the findings with you. The fixed pilot fee is €1,500. If you continue afterwards, the proposed monthly price is €250 per site plus €100 per robot. There is no automatic renewal. We also have a three-findings guarantee: if we don't deliver three distinct, evidence-backed actionable findings, you choose no-fee continuation until we do or a full refund. We do not change or control your robot."</p>
+</section>
 
-  <section class="cols">
-    <div>
-      <h2>Straight after the call <span>5 min</span></h2>
-      <ul>
-        <li><b>Calls tab:</b> one row. Their words, not your summary.</li>
-        <li><b>Contacts tab:</b> Status to Spoke, Last contact, Next step.</li>
-        <li><b>Emails tab:</b> Status to Call booked or Replied.</li>
-        <li><b>Linear STA-61:</b> add any factory that agreed to a trial.</li>
-      </ul>
-    </div>
-    <div>
-      <h2>Keep in mind</h2>
-      <ul>
-        <li>Ask about the past ("the last time it stopped"), not the future ("would you ever").</li>
-        <li>Note only what you need to follow up: a name and role, no personal details.</li>
-        <li>Trials are in Ireland first. UK: ask about their Irish customers.</li>
-      </ul>
-    </div>
-  </section>
-
-  <footer>Goal by 13 January: 10 conversations and 3 factories agreed to a free trial (STA-61). Calls start 6 January.</footer>
+<section class="cols">
+<div><h2>Close <span>13–15 min</span></h2>
+<ul>
+<li>If qualified: "Would it make sense to arrange a technical setup discussion with whoever looks after the robot and your network?"</li>
+<li>Confirm robot model, application, production contact, IT contact and proposed start date.</li>
+<li>Agree the next meeting and send the one-page offer, sample report (clearly labelled simulated), and technical/network overview the same day.</li>
+<li>Do not imply a place is reserved until the commercial commitment and delivery capacity are confirmed.</li>
+</ul>
 </div>
-</body>
-</html>
+<div class="box"><h2>Qualification gate</h2>
+<ul>
+<li>Universal Robots supported model and CNC-tending application?</li>
+<li>Clear operational question worth investigating?</li>
+<li>Production owner willing to review findings?</li>
+<li>IT contact able to approve access?</li>
+<li>Data transfer mode acceptable?</li>
+<li>€1,500 pilot commercially plausible?</li>
+</ul>
+<p><b>If a key condition is missing, don't force the sale.</b></p>
+</div>
+</section>
+
+<section><h2>Common objections</h2>
+<ul>
+<li><b>"We already have manufacturer software."</b> "That may cover what you need. How do you currently understand repeated stops and production time? If the existing system answers those questions reliably, Halberd may not add enough."</li>
+<li><b>"Our robot hardly ever breaks."</b> "Good. The pilot also looks at production and stop patterns. A healthy robot may show OK checks; we report that honestly."</li>
+<li><b>"Can you guarantee it won't break?"</b> "No. We identify supported changes and patterns worth investigating; we do not predict exact failure dates or prevent every breakdown."</li>
+<li><b>"Can you stop the robot?"</b> "No. Halberd is read-only and cannot send robot commands."</li>
+<li><b>"Why €1,500?"</b> "It covers connection, four weeks of monitoring and analysis, reporting and a founder-led review. The scope and findings guarantee make the work and risk clear."</li>
+<li><b>"Can we try it free?"</b> "We're not offering a free trial. The first engagement is a defined four-week paid pilot for €1,500."</li>
+<li><b>"We don't know our downtime cost."</b> "That's fine. We can report operating hours and stop patterns without attaching an unsupported financial value."</li>
+</ul>
+</section>
+
+<section class="cols">
+<div><h2>For integrators and distributors</h2>
+<ul>
+<li>Ask whether they know a factory operating a UR cobot for CNC tending.</li>
+<li>Ask whether they can introduce the production or operations contact.</li>
+<li>Do not pitch a free trial or used-robot marketplace.</li>
+<li>Do not assume the integrator is the buyer.</li>
+</ul>
+</div>
+<div><h2>Immediately after the call</h2>
+<ul>
+<li>Record their words, robot, application, operational issue and economics.</li>
+<li>Record decision-maker, production contact and IT contact.</li>
+<li>Set the next action and date.</li>
+<li>Send agreed material the same day; follow up after two working days.</li>
+<li>Update CRM and STA-60/STA-47 activity accurately.</li>
+</ul>
+</div>
+</section>
+
+<footer>COMMERCIAL RULES: €1,500 fixed fee · four weeks · one cell · three initial January 2027 places · €250/site + €100/robot/month after pilot · no automatic renewal. Three-findings guarantee as stated in signed terms. Read-only absolute. Do not promise zero downtime, exact failure prediction, 24/7/15-minute SLA, alert emails not tested, technician dispatch or turnkey spares. Simulated demo data must be labelled simulated.</footer>
+</div></body></html>
