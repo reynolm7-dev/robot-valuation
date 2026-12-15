@@ -221,10 +221,10 @@ try {
     await page.locator('#fwOperationsData button').filter({ hasText: 'Preview CSV' }).click();
     await page.locator('#fwOperationsData button').filter({ hasText: 'Import validated rows' }).click();
   };
-  await importCsv('orders','ERP','orders.csv','external_id,order_name,product,quantity,unit,status\\nERP-1002,PO-1002,Actuator B,50,units,planned');
-  await importCsv('execution','MES','actuals.csv','external_id,order_name,date,shift,work_centre,good_quantity,scrap_quantity,run_hours,downtime_minutes\\nMES-1002,PO-1002,2027-02-01,A,CNC-01,10,0,1,0');
-  await importCsv('materials','ERP','stock.csv','external_id,sku,name,unit,on_hand,allocated,reorder_point,as_of\\nERP-STK-1,AL-1,Aluminium,kg,100,20,10,2027-02-01');
-  await importCsv('wip','MES','wip.csv','external_id,order_name,operation,work_centre,quantity,unit,as_of\\nMES-WIP-1,PO-1002,CNC machining,CNC-01,10,units,2027-02-01');
+  await importCsv('orders','ERP','orders.csv','external_id,order_name,product,quantity,unit,status\nERP-1002,PO-1002,Actuator B,50,units,planned');
+  await importCsv('execution','MES','actuals.csv','external_id,order_name,date,shift,work_centre,good_quantity,scrap_quantity,run_hours,downtime_minutes\nMES-1002,PO-1002,2027-02-01,A,CNC-01,10,0,1,0');
+  await importCsv('materials','ERP','stock.csv','external_id,sku,name,unit,on_hand,allocated,reorder_point,as_of\nERP-STK-1,AL-1,Aluminium,kg,100,20,10,2027-02-01');
+  await importCsv('wip','MES','wip.csv','external_id,order_name,operation,work_centre,quantity,unit,as_of\nMES-WIP-1,PO-1002,CNC machining,CNC-01,10,units,2027-02-01');
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
