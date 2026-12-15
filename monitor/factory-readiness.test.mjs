@@ -23,8 +23,8 @@ test('critical and major open gates prevent review-ready state',()=>{
  const ready=structuredClone(sample);ready.gates[1].status='ready';ready.gates[1].evidence='TR-01';
  assert.equal(calculateProductionReadiness(ready).summary.launchGateStatus,'review_ready');
 });
-test('minor open gate is visible but does not silently become a critical launch blocker',()=>{
+test('minor open gate also prevents a review-ready result until closed or formally waived',()=>{
  const x={gates:[{id:'g',name:'Noncritical signage',area:'site',priority:'minor',status:'not_started'}]};
- assert.equal(calculateProductionReadiness(x).summary.launchGateStatus,'review_ready');
+ assert.equal(calculateProductionReadiness(x).summary.launchGateStatus,'not_ready');
  assert.equal(calculateProductionReadiness(x).summary.readinessPercent,0);
 });
