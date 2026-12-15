@@ -31,13 +31,13 @@ test('read-only connector validation rejects write mode, HTTP and embedded crede
  assert.equal(validateReadOnlyConnector({id:'c',name:'ERP',connectorType:'erp',mode:'read_only',endpoint:'https://erp.example/api'}).valid,true);
  assert.equal(validateReadOnlyConnector({id:'c',name:'ERP',connectorType:'erp',mode:'write'}).valid,false);
  assert.equal(validateReadOnlyConnector({id:'c',name:'ERP',connectorType:'erp',mode:'read_only',endpoint:'http://erp.example'}).valid,false);
- assert.equal(validateReadOnlyConnector({id:'c',name:'ERP',connectorType:'erp',mode:'read_only',apiKey:'secret'}).valid,false);
+ assert.equal(validateReadOnlyConnector({id:'c',name:'ERP',connectorType:'erp',mode:'read_only',apiKey:'secret'}).valid,false);\n assert.equal(validateReadOnlyConnector({id:'c',name:'ERP',connectorType:'erp',mode:'read_only',endpoint:'https://user:pass@erp.example/api?token=secret'}).valid,false);
 });
 test('connector batch separates matched and unmatched records without changing source',()=>{
  const connector={id:'c',name:'Edge',connectorType:'equipment_gateway',mode:'read_only',status:'disconnected'};
- const p=previewConnectorBatch({connector,entityType:'asset',registry,records:[{externalId:'robot-01',state:'running'},{externalId:'robot-02',state:'idle'}]});
+ const p=previewConnectorBatch({connector,entityType:'asset',registry,records:[{externalId:'robot-01',state:'running',apiKey:'do-not-save'},{externalId:'robot-02',state:'idle'}]});
  assert.equal(p.valid,true);assert.equal(p.readOnly,true);
- assert.equal(p.accepted.length,1);assert.equal(p.unmatched.length,1);
+ assert.equal(p.accepted.length,1);assert.equal(p.unmatched.length,1);\n assert.equal(p.accepted[0].record.apiKey,undefined);
 });
 test('equipment event preview normalises IDs and suppresses duplicate deliveries',()=>{
  const events=[{eventId:'evt-1',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',externalOperationId:'load',quantity:12,unit:'units'}];
