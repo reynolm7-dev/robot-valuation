@@ -6,6 +6,13 @@ export const EQUIPMENT_EVENT_TYPES = Object.freeze([
 const STATES = new Set(['running','idle','stopped','fault','setup','maintenance','unknown']);
 const SEVERITIES = new Set(['info','warning','critical']);
 const COUNTER_TYPES = new Set(['good','scrap']);
+const TELEMETRY_FIELDS = new Set([
+  'timestamp','robot_mode','safety_mode','runtime_state','speed_scaling','payload',
+  'actual_q','actual_qd','actual_current','joint_temperatures','joint_mode','actual_TCP_pose',
+  'actual_main_voltage','actual_robot_voltage','actual_robot_current',
+  'actual_digital_input_bits','actual_digital_output_bits','standard_analog_input0',
+  'standard_analog_input1','tool_analog_input0'
+]);
 const clean = value => String(value ?? '').normalize('NFKC').trim();
 const iso = value => {
   const d = new Date(value);
@@ -74,6 +81,23 @@ export function normalizeEquipmentEvent(raw = {}, device = {}, receivedAt = new 
   } else if (eventType === 'machine_state') {
     event.state = clean(raw.state);
     if (!STATES.has(event.state)) errors.push('Machine state is unsupported.');
+    if (raw.telemetry !== undefined) {
+      if (!raw.telemetry || typeof raw.telemetry !== 'object' || Array.isArray(raw.telemetry)) {
+        errors.push('Machine telemetry must be an object.');
+      } else {
+        const telemetry = {};
+        for (const [key, value] of Object.entries(raw.telemetry)) {
+          if (!TELEMETRY_FIELDS.has(key)) { errors.push('Machine telemetry contains an unsupported field.'); continue; }
+          const valid = typeof value === 'boolean' ||
+            (typeof value === 'number' && Number.isFinite(value)) ||
+            (Array.isArray(value) && value.length <= 12 && value.every(item => typeof item === 'number' && Number.isFinite(item)));
+          if (!valid) errors.push('Machine telemetry values must be finite numbers, booleans or numeric vectors.');
+          else telemetry[key] = value;
+        }
+        if (Buffer.byteLength(JSON.stringify(telemetry), 'utf8') > 16000) errors.push('Machine telemetry exceeds 16 KB.');
+        event.telemetry = telemetry;
+      }
+    }
   } else if (eventType === 'alarm') {
     event.alarmCode = clean(raw.alarmCode);
     event.severity = clean(raw.severity);
