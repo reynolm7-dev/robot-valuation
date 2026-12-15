@@ -28,3 +28,11 @@ test('minor open gate also prevents a review-ready result until closed or formal
  assert.equal(calculateProductionReadiness(x).summary.launchGateStatus,'not_ready');
  assert.equal(calculateProductionReadiness(x).summary.readinessPercent,0);
 });
+
+
+test('rejects impossible calendar dates in launch gates and ramp milestones',()=>{
+ const badGate={gates:[{id:'g',name:'Site verification',area:'site',priority:'critical',status:'not_started',dueDate:'2027-02-31'}]};
+ assert.equal(validateProductionReadiness(badGate).valid,false);
+ const badRamp={rampPlan:[{id:'r',name:'Week one',dueDate:'2027-02-31',targetOutput:10,unit:'units',targetUnit:'units',status:'planned'}]};
+ assert.equal(validateProductionReadiness(badRamp).valid,false);
+});
