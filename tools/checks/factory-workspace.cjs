@@ -64,7 +64,8 @@ try {
   await page.locator('#fwCreate button[type="submit"]').click();
   await page.waitForURL(/#\/factories\/11111111-2222-4333-8444-555555555555$/);
   await page.waitForSelector('#fwProfile');
-  if (!(await page.locator('h1').filter({ hasText: 'Northstar Robotics' }).isVisible())) throw new Error('Factory profile route did not load');\n  if (errors.length) throw new Error('Browser errors during workspace mount: ' + errors.join(' | '));
+  if (!(await page.locator('h1').filter({ hasText: 'Northstar Robotics' }).isVisible())) throw new Error('Factory profile route did not load');
+  if (errors.length) throw new Error('Browser errors during workspace mount: ' + errors.join(' | '));
   await page.locator('input[name="industry"]').fill('Robotics');
   await page.locator('input[name="productName"]').fill('Electric actuator');
   await page.locator('input[name="demandQuantity"]').fill('12000');
