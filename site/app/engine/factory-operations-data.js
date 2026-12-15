@@ -139,8 +139,8 @@ export function calculateMaterialPosition(input={}) {
   const sources=[...componentRows,...knownMaterialRows.map(stock=>({component:null,stock}))];
   const positions=sources.map(({component,stock})=>{
     const required=component?orders.filter(o=>!['completed','cancelled'].includes(o.status)).reduce((sum,o)=>{
-      const completed=execution.filter(x=>x.orderId===o.id).reduce((n,x)=>n+(x.goodQuantity||0)+(x.scrapQuantity||0),0);
-      const remaining=o.status==='completed'?0:Math.max(0,o.quantity-completed);
+      const completedGood=execution.filter(x=>x.orderId===o.id).reduce((n,x)=>n+(x.goodQuantity||0),0);
+      const remaining=o.status==='completed'?0:Math.max(0,o.quantity-completedGood);
       const scrapFactor=1+(Number(component.scrapPercent)||0)/100;
       return sum+component.quantityPer*remaining*scrapFactor;
     },0):0;
