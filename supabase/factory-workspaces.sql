@@ -125,7 +125,7 @@ end $$;
 -- The owner may add an existing Halberd account as an editor or viewer.
 create or replace function public.factory_workspace_add_member(
   p_workspace uuid, p_user uuid, p_role text
-) returns void language plpgsql security definer set search_path = '' as $
+) returns void language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'not signed in' using errcode = '28000'; end if;
   if public.factory_workspace_role(p_workspace) is distinct from 'owner' then
@@ -140,7 +140,7 @@ begin
   insert into public.factory_workspace_members(workspace_id, user_id, role)
     values (p_workspace, p_user, p_role)
     on conflict (workspace_id, user_id) do update set role = excluded.role;
-end $;
+end $$;
 
 -- Saves a complete profile snapshot. The expected version prevents silent overwrites when two
 -- collaborators edit concurrently. The previous profile is retained as an immutable revision.
