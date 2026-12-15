@@ -62,9 +62,11 @@ async function assertPublicEndpoint(baseUrl: string) {
   if (!ips.length || !ips.every(publicIp)) throw new Error('Connector hostname did not resolve exclusively to public IP addresses.');
 }
 
-async function fetchPageWithRetry(args: Parameters<typeof fetchODataPage>[0]) {
+async function fetchPageWithRetry(args: {
+  config: Record<string, any>; cursor?: any; watermark?: string | null; accessToken: string
+}) {
   for (let attempt = 0; attempt < 3; attempt++) {
-    try { return await fetchODataPage(args); }
+    try { return await fetchODataPageTyped(args); }
     catch (error) {
       const e = error as Error & { retryable?: boolean; retryAfter?: string | null };
       if (!e.retryable || attempt === 2) throw error;
