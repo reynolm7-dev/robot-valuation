@@ -33,7 +33,8 @@ export function mountFactoryIntegrations(root,profile,getOperations) {
     wc.addEventListener('change',()=>{approve.disabled=!canApprove();});
     order.addEventListener('change',()=>{approve.disabled=!canApprove();});
     approve.addEventListener('click',()=>{
-     try{const selectedWorkCentre=state.identities.find(x=>x.entityType==='work_centre'&&x.canonicalId===wc.value);\n      const approved=approveEquipmentEvent(e,{approvedBy:approver.value,approvedAt:new Date().toISOString(),orderId:order.value,workCentreId:selectedWorkCentre?.name,canonicalWorkCentreId:wc.value});
+     try{const selectedWorkCentre=state.identities.find(x=>x.entityType==='work_centre'&&x.canonicalId===wc.value);
+      const approved=approveEquipmentEvent(e,{approvedBy:approver.value,approvedAt:new Date().toISOString(),orderId:order.value,workCentreId:selectedWorkCentre?.name,canonicalWorkCentreId:wc.value});
       const actual=eventToProductionActual(approved),ops=getOperations();
       if(ops.execution.some(x=>x.id===actual.id))throw new Error('This event has already generated a production actual.');
       state.events=state.events.map(x=>x.id===e.id?approved:x);
