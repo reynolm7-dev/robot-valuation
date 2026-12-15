@@ -26,7 +26,7 @@ export function mountFactoryLayout(root,profile={}) {
  };
  (Array.isArray(saved.zones)?saved.zones:[]).forEach(addZone);
  const add=el('button',{type:'button',class:'secondary'},'Add layout zone');add.addEventListener('click',()=>{addZone();render();});
- sec.append(el('h3',{},'02 · Workstations and zones'),el('p',{class:'muted'},'Coordinates start at the bottom-left corner. Zones are simple axis-aligned rectangles; rotation is not modelled.'),zones,add);
+ sec.append(el('h3',{},'02 · Workstations and zones'),el('p',{class:'muted'},'Coordinates start at the top-left corner. Zones are simple axis-aligned rectangles; rotation is not modelled.'),zones,add);
  const result=el('div',{id:'fwLayoutResult',class:'fw-layout-result','aria-live':'polite'});
  sec.append(el('h3',{},'03 · Space plan'),result);
  const infra=el('div',{class:'fw-repeat-list',id:'fwInfrastructure'});
@@ -52,7 +52,9 @@ export function mountFactoryLayout(root,profile={}) {
   return {footprint:{width,depth},zones:zoneRows,infrastructure};
  };
  const render=()=>{
-  const data=read(),s=steps(),out=result;out.replaceChildren();
+  const currentSteps=steps();
+  [...zones.querySelectorAll('[name="zoneStep"]')].forEach(select=>{const selected=select.value;select.replaceChildren(el('option',{value:''},'Not linked'));currentSteps.forEach(s=>select.append(el('option',{value:s.id},s.name)));select.value=selected;});
+  const data=read(),s=currentSteps,out=result;out.replaceChildren();
   if(!Number.isFinite(data.footprint.width)||!Number.isFinite(data.footprint.depth)||data.footprint.width<=0||data.footprint.depth<=0){out.append(el('p',{class:'muted'},'Enter a positive footprint width and depth to see the plan.'));return;}
   const calc=calculateFactoryLayout({footprint:data.footprint,zones:data.zones,processSteps:s});
   if(!calc.valid){calc.errors.forEach(e=>out.append(el('p',{class:'fw-message bad'},e.message)));return;}
@@ -66,5 +68,5 @@ export function mountFactoryLayout(root,profile={}) {
   calc.warnings.forEach(w=>out.append(el('p',{class:'muted'},w)));
  };
  host.addEventListener('input',render);host.addEventListener('change',render);render();
- return {read,validate:()=>{const data=read(),s=steps(),layout=validateFactoryLayout({footprint:data.footprint,zones:data.zones,processSteps:s}),requirements=validateInfrastructureRequirements(data.infrastructure);return {valid:layout.valid&&requirements.valid,errors:[...layout.errors,...requirements.errors]};}};
+ return {read,validate:()=>{const data=read(),s=steps(),untouched=data.footprint.width===null&&data.footprint.depth===null&&data.zones.length===0;const layout=untouched?{valid:true,errors:[]}:validateFactoryLayout({footprint:data.footprint,zones:data.zones,processSteps:s});const requirements=validateInfrastructureRequirements(data.infrastructure);return {valid:layout.valid&&requirements.valid,errors:[...layout.errors,...requirements.errors]};}};
 }
