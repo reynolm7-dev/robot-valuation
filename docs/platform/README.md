@@ -14,8 +14,16 @@ These documents define the product and engineering direction for Halberd. Commer
 10. [Design system (Phase 2)](10-design-system.md)
 11. [Agent-first factory workspace](11-agent-first.md)
 12. [The factory creation and operating platform](12-factory-platform.md)
+13. [Implementation audit and first code milestone](13-implementation-audit.md)
 
 ## Changelog
+
+### 15 December 2026: implementation audit and first code milestone
+- Reviewed the current application, domain engine, Supabase schema/security, connector, agent dock and CI definitions against the full factory-platform target.
+- Confirmed the current product is a substantial robot-monitoring / factory-operations prototype, not yet a persistent factory lifecycle platform.
+- Identified missing first-class lifecycle records for products, routings, capacity scenarios, planned equipment, procurement, projects and commissioning.
+- Recommended a versioned Factory Profile and a Factory Workspace that can exist before any equipment is connected.
+- Recorded the implementation boundary, acceptance criteria, security requirements and audit limitations in [13-implementation-audit.md](13-implementation-audit.md).
 
 ### 15 December 2026: factory platform strategy and staged build plan
 - Defined Halberd as the lifecycle software layer connecting factory planning, implementation, equipment connectivity and operations.
