@@ -314,6 +314,12 @@ try {
       || saved.site?.operations?.orders?.some(x => x.name === 'PO-1002' && x.source?.externalId === 'ERP-1002') !== true
       || saved.site?.operations?.execution?.some(x => x.source?.externalId === 'MES-1002' && x.reconciliationStatus === 'matched') !== true
       || saved.site?.operations?.wip?.some(x => x.source?.externalId === 'MES-WIP-1' && x.reconciliationStatus === 'matched') !== true
+      || saved.site?.operations?.integrations?.identities?.length !== 3
+      || saved.site?.operations?.integrations?.mappings?.length !== 3
+      || saved.site?.operations?.integrations?.connectors?.[0]?.mode !== 'read_only'
+      || saved.site?.operations?.integrations?.syncBatches?.length !== 1
+      || saved.site?.operations?.integrations?.events?.[0]?.reviewStatus !== 'approved'
+      || saved.site?.operations?.execution?.some(x => x.source?.eventId === 'evt-1001' && x.goodQuantity === 12) !== true
       || saved.site?.operations?.imports?.length !== 4) {
     throw new Error('Saved factory profile did not contain the edited product, process and assumption');
   }
