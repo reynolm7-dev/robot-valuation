@@ -111,7 +111,8 @@ Deno.serve(async request => {
     fieldMap: connection.field_map, pageSize: connection.page_size, readOnly: true
   };
   const validated = validateODataConnection(configInput);
-  if (!validated.valid || connection.provider !== 'odata_v4') return json({ error: 'Connector configuration is invalid.', details: validated.errors }, 422);
+  if (!validated.valid || !validated.config || connection.provider !== 'odata_v4') return json({ error: 'Connector configuration is invalid.', details: validated.errors }, 422);
+  const config = validated.config;
 
   let token: string;
   const { data: secret, error: secretError } = await adminDb.rpc('factory_source_secret', { p_connection: connection.id });
@@ -139,20 +140,20 @@ Deno.serve(async request => {
 
   try {
     while (pagesRead < 20) {
-      await assertPublicEndpoint(validated.config.baseUrl);
+      await assertPublicEndpoint(config.baseUrl);
       const page = await fetchPageWithRetry({
-        config: validated.config, cursor: requestCursor, watermark, accessToken: token
+        config, cursor: requestCursor, watermark, accessToken: token
       });
       pagesRead++;
       recordsSeen += page.records.length;
       const deduped = new Map<string, any>();
 
       for (const raw of page.records) {
-        const normalized = normalizeODataRecord(raw, validated.config);
+        const normalized = normalizeODataRecord(raw, config);
         if (normalized.record?.sourceUpdatedAt && (!watermark || new Date(normalized.record.sourceUpdatedAt).getTime() > new Date(watermark).getTime())) {
           watermark = normalized.record.sourceUpdatedAt;
         }
-        const externalId = normalized.record?.externalId || String(readPath(raw, validated.config.externalIdField) ?? '').trim();
+        const externalId = normalized.record?.externalId || String(readPath(raw, config.externalIdField) ?? '').trim();
         if (!externalId) { recordsInvalid++; continue; }
         let mappingStatus = 'invalid', normalizedValue: any = null, canonicalId: string | null = null;
         if (normalized.valid && normalized.record) {
