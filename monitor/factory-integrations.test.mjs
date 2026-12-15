@@ -40,6 +40,12 @@ test('connector batch separates matched and unmatched records without changing s
  assert.equal(p.valid,true);assert.equal(p.readOnly,true);
  assert.equal(p.accepted.length,1);assert.equal(p.unmatched.length,1);
  assert.equal(p.accepted[0].record.apiKey,undefined);
+ const secretPayload={externalId:'robot-01',headers:{authorization:'Bearer abc',cookie:'session=abc'},auth:{privateKey:'private',clientSecret:'secret'},safe:'retained'};
+ const scrubbed=previewConnectorBatch({connector,entityType:'asset',registry,records:[secretPayload]}).accepted[0].record;
+ assert.deepEqual(scrubbed,{externalId:'robot-01',headers:{},auth:{},safe:'retained'});
+ let nested={value:'leaf'};for(let i=0;i<12;i++)nested={child:nested};
+ const bounded=previewConnectorBatch({connector,entityType:'asset',registry,records:[{externalId:'robot-01',nested}]}).accepted[0].record;
+ assert.equal(bounded.nested.child.child.child.child.child.child.child.child,'[truncated]');
 });
 test('equipment event preview normalises IDs and suppresses duplicate deliveries',()=>{
  const events=[{eventId:'evt-1',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',externalOperationId:'load',quantity:12,unit:'units',qualityDisposition:'good'}];
