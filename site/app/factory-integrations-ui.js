@@ -24,13 +24,13 @@ export function mountFactoryIntegrations(root,profile,getOperations) {
     const orderLabel=node('label',{},'Production order record'),order=node('select',{}),wcLabel=node('label',{},'Operational work centre'),wc=node('select',{});
     order.append(node('option',{value:''},'Select production order'));wc.append(node('option',{value:''},'Select work centre'));
     (operations.orders||[]).forEach(x=>order.append(node('option',{value:x.id},x.name+' · '+x.id)));
-    state.identities.filter(x=>x.entityType==='work_centre').forEach(x=>wc.append(node('option',{value:x.name},x.name+' · '+x.canonicalId)));
-    order.value=e.review?.orderId||'';wc.value=e.review?.workCentreId||state.identities.find(x=>x.entityType==='work_centre'&&x.canonicalId===e.canonicalWorkCentreId)?.name||'';
+    state.identities.filter(x=>x.entityType==='work_centre').forEach(x=>wc.append(node('option',{value:x.canonicalId},x.name+' · '+x.canonicalId)));
+    order.value=e.review?.orderId||'';wc.value=e.review?.canonicalWorkCentreId||e.canonicalWorkCentreId||'';
     orderLabel.append(order);wcLabel.append(wc);row.append(orderLabel,wcLabel);
     const approver=node('input',{placeholder:'Approver name'}),approve=node('button',{type:'button'},'Approve production actual');
-    approve.disabled=e.mappingStatus!=='matched'||!['production_count','cycle_completed'].includes(e.eventType)||!Number.isFinite(e.quantity)||e.quantity<=0;
+    approve.disabled=e.mappingStatus!=='matched'||!e.canonicalOrderId||!['production_count','cycle_completed'].includes(e.eventType)||!Number.isFinite(e.quantity)||e.quantity<=0;
     approve.addEventListener('click',()=>{
-     try{const approved=approveEquipmentEvent(e,{approvedBy:approver.value,approvedAt:new Date().toISOString(),orderId:order.value,workCentreId:wc.value});
+     try{const selectedWorkCentre=state.identities.find(x=>x.entityType==='work_centre'&&x.canonicalId===wc.value);\n      const approved=approveEquipmentEvent(e,{approvedBy:approver.value,approvedAt:new Date().toISOString(),orderId:order.value,workCentreId:selectedWorkCentre?.name,canonicalWorkCentreId:wc.value});
       const actual=eventToProductionActual(approved),ops=getOperations();
       if(ops.execution.some(x=>x.id===actual.id))throw new Error('This event has already generated a production actual.');
       state.events=state.events.map(x=>x.id===e.id?approved:x);
