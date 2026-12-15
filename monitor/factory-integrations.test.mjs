@@ -61,7 +61,9 @@ test('only human-approved production events can become production actuals',()=>{
  assert.equal(actual.orderId,'order-1002');assert.equal(actual.workCentre,'CNC-01');
  assert.equal(actual.goodQuantity,12);assert.equal(actual.scrapQuantity,0);assert.equal(actual.recordOrigin,'equipment_event');
  assert.equal(actual.source.approvedBy,'Shift supervisor');
- assert.equal(actual.canonicalAssetId,'asset-robot-01');\n assert.equal(actual.canonicalWorkCentreId,'wc-cnc-01');\n assert.equal(actual.canonicalOrderId,'order-1002');
+ assert.equal(actual.canonicalAssetId,'asset-robot-01');
+ assert.equal(actual.canonicalWorkCentreId,'wc-cnc-01');
+ assert.equal(actual.canonicalOrderId,'order-1002');
 });
 test('alarms and machine-state events cannot create production actuals',()=>{
  const p=previewEquipmentEvents({events:[{eventId:'evt-4',sourceSystem:'Edge',eventType:'alarm',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01'}],registry});
