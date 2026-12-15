@@ -5,6 +5,11 @@ const ENTITY_TYPES=['organisation','site','line','work_centre','asset','product'
 const EVENT_TYPES=['production_count','cycle_completed','downtime_started','downtime_ended','machine_state','alarm'];
 const CONNECTOR_TYPES=['erp','mes','equipment_gateway'];
 const safeId=value=>clean(value).toLowerCase().replace(/[^a-z0-9._:-]+/g,'-').replace(/^-|-$/g,'').slice(0,120);
+const stableHash=value=>{
+ let hash=14695981039346656037n;
+ for(const char of String(value)){hash^=BigInt(char.codePointAt(0));hash=BigInt.asUintN(64,hash*1099511628211n);}
+ return hash.toString(16).padStart(16,'0');
+};
 
 export function validateCanonicalRegistry(input={}) {
  const errors=[],seen=new Set();
@@ -98,7 +103,7 @@ export function previewEquipmentEvents({events=[],connector,registry={},existing
   const wc=event.externalWorkCentreId?resolveCanonicalIdentity(registry,{entityType:'work_centre',sourceSystem:event.sourceSystem,externalId:event.externalWorkCentreId}):null;
   const order=event.externalOrderId?resolveCanonicalIdentity(registry,{entityType:'production_order',sourceSystem:event.sourceSystem,externalId:event.externalOrderId}):null;
   const operation=event.externalOperationId?resolveCanonicalIdentity(registry,{entityType:'operation',sourceSystem:event.sourceSystem,externalId:event.externalOperationId}):null;
-  const item={id:'evt-'+safeId(key),idempotencyKey:key,...event,canonicalAssetId:asset.canonicalId,canonicalWorkCentreId:wc?.canonicalId||null,canonicalOrderId:order?.canonicalId||null,canonicalOperationId:operation?.canonicalId||null,
+  const item={id:'evt-'+stableHash(key),idempotencyKey:key,...event,canonicalAssetId:asset.canonicalId,canonicalWorkCentreId:wc?.canonicalId||null,canonicalOrderId:order?.canonicalId||null,canonicalOperationId:operation?.canonicalId||null,
    mappingStatus:asset.status==='matched'?'matched':'unmatched',reviewStatus:'pending_review',receivedAt:new Date().toISOString(),evidence:{sourceSystem:event.sourceSystem,eventId:event.eventId,evidenceRef:event.evidenceRef||null}};
   normalized.push(item);
   if(item.mappingStatus!=='matched')unmatched.push(item.id);
@@ -106,7 +111,7 @@ export function previewEquipmentEvents({events=[],connector,registry={},existing
  const validity=validateEquipmentEvents({events:normalized});
  return {valid:errors.length===0&&validity.valid,errors:[...errors,...validity.errors],events:normalized,duplicates,unmatched,readOnly:true};
 }
-export function approveEquipmentEvent(event,{approvedBy,approvedAt,workCentreId,orderId,operationId}={}) {
+export function approveEquipmentEvent(event,{approvedBy,approvedAt,workCentreId,canonicalWorkCentreId,orderId,operationId}={}) {
  if(!event||event.reviewStatus!=='pending_review')throw new Error('Only pending events can be reviewed.');
  if(!clean(approvedBy)||!validDate(approvedAt))throw new Error('Approver and valid approval timestamp are required.');
  if(event.mappingStatus!=='matched'||!event.canonicalAssetId)throw new Error('Map the equipment asset before approving its event.');
@@ -114,10 +119,10 @@ export function approveEquipmentEvent(event,{approvedBy,approvedAt,workCentreId,
  if(!Number.isFinite(event.quantity)||event.quantity<=0||!clean(event.unit))throw new Error('A positive quantity and unit are required for a production actual.');
  if(!clean(workCentreId))throw new Error('Map the event to a canonical work centre before approval.');
  if(!clean(orderId))throw new Error('Reconcile the event to a canonical production order before approval.');
- return {...event,reviewStatus:'approved',review:{approvedBy:clean(approvedBy),approvedAt,workCentreId:workCentreId||null,orderId:orderId||null,canonicalWorkCentreId:event.canonicalWorkCentreId,canonicalOrderId:event.canonicalOrderId,operationId:operationId||event.canonicalOperationId}};
+ return {...event,reviewStatus:'approved',review:{approvedBy:clean(approvedBy),approvedAt,workCentreId:workCentreId||null,orderId:orderId||null,canonicalWorkCentreId:canonicalWorkCentreId||event.canonicalWorkCentreId,canonicalOrderId:event.canonicalOrderId,operationId:operationId||event.canonicalOperationId}};
 }
 export function eventToProductionActual(event) {
  if(!event||event.reviewStatus!=='approved'||!event.review?.approvedBy)throw new Error('Only human-approved equipment events can become production actuals.');
  if(!['production_count','cycle_completed'].includes(event.eventType))throw new Error('Event type is not a production quantity event.');
- return {id:'event-actual-'+safeId(event.idempotencyKey),orderId:event.review.orderId,operation:event.review.operationId||null,workCentre:event.review.workCentreId,date:event.occurredAt.slice(0,10),shift:'equipment_event',goodQuantity:event.qualityDisposition==='good'?event.quantity:0,scrapQuantity:event.qualityDisposition==='scrap'?event.quantity:0,runHours:0,downtimeMinutes:0,unit:event.unit,recordOrigin:'equipment_event',reconciliationStatus:'matched',source:{sourceSystem:event.sourceSystem,externalId:event.eventId,recordOrigin:'equipment_event',eventId:event.id,approvedBy:event.review.approvedBy,approvedAt:event.review.approvedAt}};
+ return {id:'event-actual-'+stableHash(event.idempotencyKey),canonicalAssetId:event.canonicalAssetId,canonicalWorkCentreId:event.review.canonicalWorkCentreId,canonicalOrderId:event.review.canonicalOrderId,canonicalOperationId:event.review.operationId||event.canonicalOperationId||null,orderId:event.review.orderId,operation:event.review.operationId||null,workCentre:event.review.workCentreId,date:event.occurredAt.slice(0,10),shift:'equipment_event',goodQuantity:event.qualityDisposition==='good'?event.quantity:0,scrapQuantity:event.qualityDisposition==='scrap'?event.quantity:0,runHours:0,downtimeMinutes:0,unit:event.unit,recordOrigin:'equipment_event',reconciliationStatus:'matched',source:{sourceSystem:event.sourceSystem,externalId:event.eventId,recordOrigin:'equipment_event',eventId:event.id,canonicalAssetId:event.canonicalAssetId,canonicalWorkCentreId:event.review.canonicalWorkCentreId,canonicalOrderId:event.review.canonicalOrderId,canonicalOperationId:event.review.operationId||event.canonicalOperationId||null,approvedBy:event.review.approvedBy,approvedAt:event.review.approvedAt}};
 }
