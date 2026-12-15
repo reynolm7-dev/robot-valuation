@@ -66,8 +66,8 @@ do $$ begin
   assert public.monitor_hook_host('https://acme.webhook.office.com/x?a=1') = 'acme.webhook.office.com', 'Teams refused';
 end $$;
 truncate net.calls;
-insert into vault.decrypted_secrets values ('hook_relay_url', 'https://proj.supabase.co/functions/v1/hook-relay')
-  on conflict (name) do update set decrypted_secret = excluded.decrypted_secret;
+insert into vault.secrets (name, secret) values ('hook_relay_url', 'https://proj.supabase.co/functions/v1/hook-relay')
+  on conflict (name) do update set secret = excluded.secret;
 update public.monitor_sites set settings = jsonb_build_object('hooks', jsonb_build_object(
   'chat', 'https://hooks.slack.com/services/T0/B0/x', 'workorder', 'https://cmms.example.com/api/wo'))
   where id = (select (r->>'id')::uuid from t_site);
