@@ -113,6 +113,7 @@ export function validateFactoryProfile(profile, { allowIncomplete = true } = {})
 
   if (!Array.isArray(profile.processSteps)) errors.push({ field: 'processSteps', message: 'Process steps must be a list' });
   else {
+    if (profile.processSteps.length === 0) missing('processSteps', 'No production process steps have been defined');
     const ids = new Set(), orders = new Set();
     for (const [index, step] of profile.processSteps.entries()) {
       const prefix = `processSteps[${index}]`;
