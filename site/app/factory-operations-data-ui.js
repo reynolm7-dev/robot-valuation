@@ -3,7 +3,8 @@ const node=(tag,attrs={},value='')=>{const n=document.createElement(tag);Object.
 const uid=()=>globalThis.crypto?.randomUUID?.()||'data-'+Date.now()+'-'+Math.random().toString(16).slice(2);
 const field=(name,label,value='',type='text')=>{const l=node('label',{},label),i=node('input',{name,type});if(value!==''&&value!=null)i.value=value;l.append(i);return l;};
 const val=(root,name)=>root.querySelector('[name="'+name+'"]')?.value?.trim()||'';
-const num=(root,name)=>val(root,name)===''?0:Number(val(root,name));\nconst validDate=value=>/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
+const num=(root,name)=>val(root,name)===''?0:Number(val(root,name));
+const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 export function mountFactoryOperationsData(root,profile,getBase) {
  const form=root.querySelector('#fwProfile'),saved=profile.site?.operations||{},host=node('div',{id:'fwOperationsData'}),section=node('section',{class:'fw-section'});
  let imported={orders:[],execution:[],materials:[],wip:[],imports:[...(saved.imports||[])]},pending=null;
@@ -52,7 +53,8 @@ export function mountFactoryOperationsData(root,profile,getBase) {
  result.append(node('p',{class:'muted'},m.summary.materialCount+' components · '+m.summary.shortageCount+' known shortages · '+m.summary.missingSnapshotCount+' missing stock snapshots · '+m.summary.unitMismatchCount+' unit mismatches · '+m.summary.wipQuantity+' WIP units'));
  m.positions.forEach(x=>result.append(node('p',{class:'muted'},x.sku+' · '+(x.snapshotMissing?'stock snapshot missing':x.available+' '+x.unit+' available')+' / '+(x.required===null?'requirement unavailable':x.required+' '+x.unit+' required')+' · '+(x.snapshotMissing?'availability unknown':x.shortfall?x.shortfall+' short':'covered')+(x.unitMismatch?' · unit mismatch': '')+(x.belowReorder?' · below reorder point':'')+(x.asOf?' · as of '+x.asOf:''))));
  p.variances.forEach(x=>result.append(node('p',{class:'muted'},x.operation+' · '+x.actualQuantity+' / '+x.plannedQuantity+' planned quantity · variance '+x.quantityVariance+(x.lateDays===null?'':' · '+x.lateDays+' days late'))));
- p.loads.forEach(x=>result.append(node('p',{class:'muted'},x.name+' · '+(x.loadPercent===null?'capacity unknown':x.loadPercent+'% planned load')+(x.constrained?' · constraint warning':''))));\n d.wip.forEach(x=>result.append(node('p',{class:'muted'},'WIP · '+(x.orderName||orderOptions().find(o=>o.id===x.orderId)?.name||'Unmatched order')+' · '+x.operation+' / '+x.workCentre+' · '+x.quantity+' '+x.unit+(x.asOf?' · '+x.asOf:''))));
+ p.loads.forEach(x=>result.append(node('p',{class:'muted'},x.name+' · '+(x.loadPercent===null?'capacity unknown':x.loadPercent+'% planned load')+(x.constrained?' · constraint warning':''))));
+ d.wip.forEach(x=>result.append(node('p',{class:'muted'},'WIP · '+(x.orderName||orderOptions().find(o=>o.id===x.orderId)?.name||'Unmatched order')+' · '+x.operation+' / '+x.workCentre+' · '+x.quantity+' '+x.unit+(x.asOf?' · '+x.asOf:''))));
  result.append(node('p',{class:'muted'},'Import batches: '+d.imports.length+' · unmatched imported execution/WIP: '+(d.execution.filter(x=>x.reconciliationStatus==='unmatched').length+d.wip.filter(x=>x.reconciliationStatus==='unmatched').length)));
  };
  host.addEventListener('input',render);host.addEventListener('change',render);render();
