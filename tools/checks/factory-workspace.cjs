@@ -267,7 +267,7 @@ try {
   await page.locator('#fwIntegrations button').filter({ hasText: 'Add events to review queue' }).click();
   const eventRow = page.locator('#fwIntegrations .fw-operations-event').last();
   await eventRow.locator('select').nth(0).selectOption('imp-orders-ERP-ERP-1002');
-  await eventRow.locator('select').nth(1).selectOption('CNC-01');
+  await eventRow.locator('select').nth(1).selectOption('wc-cnc-01');
   await eventRow.locator('input[placeholder="Approver name"]').fill('Shift supervisor');
   await eventRow.getByRole('button', { name: 'Approve production actual' }).click();
   if (!(await eventRow.getByText('Production actual created').isVisible())) throw new Error('Approved equipment event did not generate a production actual');
