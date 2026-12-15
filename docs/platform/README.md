@@ -1,8 +1,6 @@
 # Halberd platform: audit, specifications and roadmap
 
-These documents are the product and engineering half of the operating-intelligence brief from 14 December 2026. The
-commercial strategy and the five-year revenue model are kept private: they are in Linear and Google Drive, not in this
-public repository.
+These documents define the product and engineering direction for Halberd. Commercial strategy and the revenue model are maintained separately.
 
 1. [Audit of the existing app](01-audit.md)
 2. [Product specification](02-product-spec.md)
@@ -14,8 +12,17 @@ public repository.
 8. [Phase 1: data foundation](08-foundation.md)
 9. [UI/UX audit and design system proposal](09-ui-audit.md)
 10. [Design system (Phase 2)](10-design-system.md)
+11. [Agent-first factory workspace](11-agent-first.md)
+12. [The factory creation and operating platform](12-factory-platform.md)
 
 ## Changelog
+
+### 15 December 2026: factory platform strategy and staged build plan
+- Defined Halberd as the lifecycle software layer connecting factory planning, implementation, equipment connectivity and operations.
+- Separated the commercial proof track (existing UR monitoring pilot) from the new-founder entry workflow (paid Factory Blueprint).
+- Specified Design, Build, Connect, Operate and the agent layer, all backed by one versioned, provenance-aware factory model.
+- Added feature-level acceptance criteria, non-functional requirements, release gates, exclusions and customer validation targets.
+- This is a target specification. Planned features are not represented as implemented.
 
 ### 15 December 2026: agent-first workspace (first implementation)
 - Persistent Ask Halberd dock added across factory modules, with factory context, suggested questions and direct module navigation.
@@ -24,27 +31,12 @@ public repository.
 - See [11-agent-first.md](11-agent-first.md).
 
 ### December 2026: design system (Phase 2)
-- One token and component layer, `site/app/system.css`. It is documented in `10-design-system.md` and shown live in
-  the app at `#/system`.
-- Brass now marks only the brand, the primary action and the current rail item. Selection and focus are ink, chart series are
-  ink, steel and blue, and status colours only mean status.
+- One token and component layer, `site/app/system.css`. It is documented in `10-design-system.md` and shown live in the app at `#/system`.
+- Brass marks only the brand, the primary action and the current rail item. Selection and focus are ink, chart series are ink, steel and blue, and status colours only mean status.
 - One set of status shapes everywhere (square OK, triangle Watch, octagon Act now). Before, two icon sets disagreed.
 - 28 font sizes became 9 tokens, and all-caps labels were removed.
-- The rail is grouped into Observe, Operate, Understand, Value and Configure. Every page has a breadcrumb, a route change moves
-  focus to the title, and there is a skip link.
+- The rail is grouped into Observe, Operate, Understand, Value and Configure. Every page has a breadcrumb, a route change moves focus to the title, and there is a skip link.
 - Every text colour passes AA contrast in both themes. No calculation, data or route changed.
-
-### December 2026: UI/UX audit
-- Audit of every page at 1440, 1280, 768 and 390 px, with a navigation proposal, design system spec, journeys,
-  chart recommendations and a P0 to P3 roadmap. Nothing in the app was changed; the redesign waits for review.
-- Second pass: every page read in full, drill-down links, site switch, Ask Halberd and error states tested; the five
-  journeys from the brief; annotated screenshots and an asset page mock-up (`09-mock-asset.html`). Corrects the first
-  pass on Financials, and adds two P0 findings (two capital figures; Safety chart label).
-- First fixes from the audit, deployed: Financials shows one capital figure and one payback; "Act now" counts assets
-  the same way on Overview, Map and Fleet; today's partial day is drawn dashed and marked "so far" with no status;
-  the Safety chart says it covers 14 days; Jump to finds fleet robots and areas; a More menu on phones reaches
-  Safety, Tasks, Production, Financials and Settings; Fleet shows each machine's area and what it did. Also: queued
-  tasks no longer use the Watch colour, switching site keeps your page, and the task log opens on failed tasks.
 
 ### 15 December 2026: Phase 1, data foundation
 - **Second pass.**
@@ -54,52 +46,16 @@ public repository.
   - Robot rows and the day-by-day production series use shift-planned time.
   - A shared chart module (`site/app/charts.js`), and a 28-day history chart on each asset profile.
   - Day figures stop at the end of the data. Before this, a part day counted its missing hours as down.
-- **Unified model** (`monitor/model.mjs`). Organisation, site, line, asset, hours, task and typed events, built once
-  per loaded site. Line and site figures are their assets' records added up.
-- **Metric registry** (`monitor/metrics.mjs`). 32 operational and financial metrics with a unit, calculation, source,
-  levels, period and basis. The new Definitions page lists them.
-- **Asset profile.** Robot pages have a Profile tab, and fleet asset pages show the same profile: identity,
-  performance, maintenance (failures, MTBF, MTTR, maintenance cost from records), money and intelligence, then events.
-- **One planned time.** The anomaly and "what changed" feed now counts shifts as planned time, the same as the
-  scorecard.
-- **Tests** (`monitor/model.test.mjs`): the 7 reconciliation rules, plus MTBF and MTTR, ids and definitions.
-  See [08-foundation.md](08-foundation.md).
+- **Unified model** (`monitor/model.mjs`). Organisation, site, line, asset, hours, task and typed events, built once per loaded site. Line and site figures are their assets' records added up.
+- **Metric registry** (`monitor/metrics.mjs`). 32 operational and financial metrics with a unit, calculation, source, levels, period and basis.
+- **Asset profile.** Robot pages have a Profile tab, and fleet asset pages show the same profile: identity, performance, maintenance, money and intelligence, then events.
+- **One planned time.** The anomaly and "what changed" feed now counts shifts as planned time, the same as the scorecard.
+- **Tests** (`monitor/model.test.mjs`): reconciliation rules, MTBF and MTTR, ids and definitions.
 
 ### 14 December 2026: intelligence and asset economics
-- **Anomalies** (`monitor/anomaly.mjs`). Each robot's day is checked against its previous 14 working days, using the
-  median and the median absolute deviation, for five metrics:
-  - utilisation of planned time;
-  - cycle or task time;
-  - failure rate;
-  - energy per unit;
-  - output per planned hour.
-
-  Intelligence lists each anomaly with its observed and expected values, the difference, a sparkline of the days
-  before and its severity.
-- **What changed** (`monitor/explain.mjs`). This week against last, the change in output is split by robot and by
-  cause (planned time, faults, waiting, charging, upkeep, other lost time, running speed), and the parts add up to the
-  change.
-- **Asset economics** (`monitor/economics.mjs`). For each robot: capital, depreciation, finance, cost a year, labour
-  value, annual return, ROI, payback, cost per unit and cost over its life.
-  - Lost output is priced only at the bottleneck of a line that missed its target, at the margin per part, or at the
-    factory's own figure per stopped hour.
-  - The weakest five robots are listed, each with the drivers that put them there.
-  - "Try a decision" models five changes: raise utilisation, cut downtime, add a robot, replace one, or extend hours.
-    It shows the result before and after, with a sensitivity check.
-  - A "For managers" summary sits at the top of the asset economics section on Financials.
-- **Ask Halberd** (`monitor/ask.mjs`). It answers 12 questions, plus questions about a robot by its name. Each answer
-  is a set of statements, each tagged Fact, Calculated, Estimate, Prediction or Recommendation. Answers include the
-  period, a ranked chart and links to the records. When the data can't answer a question, the answer says so.
-- **Settings: Robot costs.** You can set price, installation, life, value at the end, upkeep, software and people for
-  each kind of robot, plus labour cost, finance rate and margin per part. Financials linked to "Add your own" before,
-  but Settings had no form for it.
-- 18 new unit tests (140 in all).
+- Anomalies, output-change explanations and asset economics added.
+- Ask Halberd answers supported operational questions with typed statements, periods, charts and record links.
+- Settings now includes robot-cost assumptions.
 
 ### 15 December 2026: component kit
-- Buttons, fields, tabs and tables follow BoardUI's sizing and states, kept in Halberd's charcoal, brass and square edges.
-  The code is Halberd's own; no BoardUI code or dependencies are used.
-  - Controls are 40px tall, or 44px on touch screens. Small buttons are 32px.
-  - Buttons have hover, pressed and disabled states. Primary buttons turn brass on hover.
-  - Fields have quiet borders and a brass ring on focus, plus a red invalid state.
-  - Selects have a brass chevron, and checkboxes are brass instead of the browser's default blue.
-  - Tables have a sans-serif header, row hover, and edge fades when they scroll sideways on a phone.
+- Buttons, fields, tabs and tables follow Halberd's own design system, kept in charcoal, brass and square edges.
