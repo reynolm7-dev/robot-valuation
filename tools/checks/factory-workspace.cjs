@@ -1,5 +1,6 @@
 // Authenticated Factory Workspace journey against a mocked Supabase REST/RPC boundary.
 const { chromium } = require('playwright');
+(async () => {
 const BASE = process.argv[2] || 'http://localhost:8130/';
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -87,3 +88,4 @@ try {
   await context.close();
   await browser.close();
 }
+})().catch(error => { console.error(error); process.exitCode = 1; });
