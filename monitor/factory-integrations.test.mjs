@@ -85,7 +85,12 @@ test('connector batches suppress external IDs already staged in prior batches',(
 
 test('event and generated-actual IDs remain distinct when source labels normalise identically',()=>{
  const events=['a b','a-b'].map(sourceSystem=>({eventId:'same',sourceSystem,eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',quantity:1,unit:'units',qualityDisposition:'good'}));
- const p=previewEquipmentEvents({events,registry});
+ const mappedRegistry={...registry,mappings:[...registry.mappings,...['a b','a-b'].flatMap(sourceSystem=>[
+  {entityType:'asset',canonicalId:'asset-robot-01',sourceSystem,externalId:'robot-01'},
+  {entityType:'work_centre',canonicalId:'wc-cnc-01',sourceSystem,externalId:'cell-01'},
+  {entityType:'production_order',canonicalId:'order-1002',sourceSystem,externalId:'PO-1002'}
+ ])]};
+ const p=previewEquipmentEvents({events,registry:mappedRegistry});
  assert.equal(p.events.length,2);
  assert.notEqual(p.events[0].id,p.events[1].id);
  const actuals=p.events.map(e=>eventToProductionActual(approveEquipmentEvent(e,{approvedBy:'Supervisor',approvedAt:'2027-02-01T10:16:00Z',orderId:'order-1002',workCentreId:'CNC-01',canonicalWorkCentreId:'wc-cnc-01'})));
