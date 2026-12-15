@@ -11,7 +11,8 @@
 --     Users can never set is_staff themselves: only named profile columns are updatable.
 --   * Never put the "service_role" key in the website. It bypasses RLS.
 
-create extension if not exists pgcrypto;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 
 -- ---------- Profiles: one per account ----------
 create table if not exists public.profiles (
