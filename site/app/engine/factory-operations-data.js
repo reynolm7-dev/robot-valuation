@@ -59,7 +59,7 @@ export function previewOperationsImport({csv,type,sourceSystem='CSV',fileName='p
   required.forEach(h=>{if(!parsed.headers.includes(h))errors.push('Missing required CSV column: '+h);});
   const sourceKey=safe(sourceSystem)||'CSV';
   const existingExternal=new Set(rows(existing.imports).filter(x=>x.type===type&&x.sourceSystem===sourceKey).flatMap(x=>rows(x.records).map(r=>r.externalId).filter(Boolean)));
-  const seen=new Set();
+  const seen=new Set(),existingOrderNames=new Set(rows(existing.orders).map(x=>safe(x.name).toLowerCase()));
   for(const item of parsed.rows) {
     const v=item.values, row=item.rowNumber, externalId=safe(v.external_id);
     if(!externalId){errors.push('Row '+row+': external_id is required.');continue;}
@@ -69,7 +69,7 @@ export function previewOperationsImport({csv,type,sourceSystem='CSV',fileName='p
     const record={externalId,sourceSystem:safe(sourceSystem)||'CSV',fileName:safe(fileName)||'pasted.csv',rowNumber:row};
     if(type==='orders'){
       const quantity=numeric(v.quantity,'quantity',row,errors,{minimum:Number.MIN_VALUE});
-      if(!safe(v.order_name)||!safe(v.product)||!safe(v.unit))errors.push('Row '+row+': order_name, product and unit are required.');
+      if(!safe(v.order_name)||!safe(v.product)||!safe(v.unit))errors.push('Row '+row+': order_name, product and unit are required.');\n      const normalizedOrder=safe(v.order_name).toLowerCase();if(existingOrderNames.has(normalizedOrder))errors.push('Row '+row+': order_name already exists; reconcile the existing order instead of importing a duplicate.');else existingOrderNames.add(normalizedOrder);
       const allowed=['draft','planned','released','in_progress','on_hold','completed','cancelled'];
       if(!allowed.includes(v.status))errors.push('Row '+row+': status is not a supported production-order status.');
       Object.assign(record,{id:'imp-'+externalId,name:v.order_name,product:v.product,quantity,unit:v.unit,status:v.status,externalId});
