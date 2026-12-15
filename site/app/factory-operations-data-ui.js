@@ -56,6 +56,25 @@ export function mountFactoryOperationsData(root,profile,getBase,getBom=()=>profi
  p.loads.forEach(x=>result.append(node('p',{class:'muted'},x.name+' · '+(x.loadPercent===null?'capacity unknown':x.loadPercent+'% planned load')+(x.constrained?' · constraint warning':''))));
  d.wip.forEach(x=>result.append(node('p',{class:'muted'},'WIP · '+(x.orderName||orderOptions().find(o=>o.id===x.orderId)?.name||'Unmatched order')+' · '+x.operation+' / '+x.workCentre+' · '+x.quantity+' '+x.unit+(x.asOf?' · '+x.asOf:''))));
  result.append(node('p',{class:'muted'},'Import batches: '+d.imports.length+' · unmatched imported execution/WIP: '+(d.execution.filter(x=>x.reconciliationStatus==='unmatched').length+d.wip.filter(x=>x.reconciliationStatus==='unmatched').length)));
+ const reconcileList=[...imported.execution.filter(x=>!x.orderId&&x.reconciliationStatus==='unmatched').map(x=>({type:'execution',record:x})),...imported.wip.filter(x=>!x.orderId&&x.reconciliationStatus==='unmatched').map(x=>({type:'wip',record:x}))];
+ if(reconcileList.length){
+  result.append(node('h3',{},'Imported records awaiting order reconciliation'));
+  reconcileList.forEach(({type,record})=>{
+   const row=node('div',{class:'fw-repeat-row fw-operations-reconcile'});
+   const reference=record.orderName||'Unmatched order reference';
+   row.append(node('p',{},type.toUpperCase()+' · '+reference+' · '+(record.source?.sourceSystem||'Unknown source')+' · '+(record.source?.externalId||'')));
+   const label=node('label',{},'Match to production order'),choice=node('select',{});
+   choice.append(node('option',{value:''},'Keep unmatched'));
+   orderOptions().forEach(order=>choice.append(node('option',{value:order.id},order.name)));
+   choice.value=record.orderId||'';
+   choice.addEventListener('change',()=>{
+    record.orderId=choice.value||null;
+    record.reconciliationStatus=record.orderId?'matched':'unmatched';
+    render();
+   });
+   label.append(choice);row.append(label);result.append(row);
+  });
+ }
  [...m.warnings,...p.warnings].forEach(w=>result.append(node('p',{class:'muted'},w)));
  };
  form.addEventListener('input',render);form.addEventListener('change',render);
