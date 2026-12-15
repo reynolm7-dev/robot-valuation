@@ -57,7 +57,7 @@ export function previewOperationsImport({csv,type,sourceSystem='CSV',fileName='p
   }[type];
   if (!required) return {valid:false,errors:['Choose a supported import type.'],accepted,duplicates,headers:parsed.headers};
   required.forEach(h=>{if(!parsed.headers.includes(h))errors.push('Missing required CSV column: '+h);});
-  const existingExternal=new Set(rows(existing.imports).filter(x=>x.type===type).flatMap(x=>rows(x.records).map(r=>r.externalId).filter(Boolean)));
+  const sourceKey=safe(sourceSystem)||'CSV';\n  const existingExternal=new Set(rows(existing.imports).filter(x=>x.type===type&&x.sourceSystem===sourceKey).flatMap(x=>rows(x.records).map(r=>r.externalId).filter(Boolean)));
   const seen=new Set();
   for(const item of parsed.rows) {
     const v=item.values, row=item.rowNumber, externalId=safe(v.external_id);
@@ -112,6 +112,16 @@ export function applyOperationsImport(existing={},preview={},type='') {
       result.wip.push({...data,orderId:orderId||null,source:{sourceSystem,fileName,rowNumber,externalId,importedAt},reconciliationStatus:orderId?'matched':'unmatched'});
     }
   }
+  for (const record of result.execution) {
+    if (!record.orderId && record.orderName && linkedOrders.has(record.orderName)) {
+      record.orderId=linkedOrders.get(record.orderName); record.reconciliationStatus='matched';
+    }
+  }
+  for (const record of result.wip) {
+    if (!record.orderId && record.orderName && linkedOrders.has(record.orderName)) {
+      record.orderId=linkedOrders.get(record.orderName); record.reconciliationStatus='matched';
+    }
+  }
   result.imports.push({id:'import-'+importedAt+'-'+result.imports.length,type,sourceSystem:preview.accepted[0]?.sourceSystem||'CSV',
     fileName:preview.accepted[0]?.fileName||'pasted.csv',importedAt,acceptedCount:preview.accepted.length,
     duplicateCount:preview.duplicates.length,records:auditRecords});
@@ -119,7 +129,7 @@ export function applyOperationsImport(existing={},preview={},type='') {
 }
 
 export function calculateMaterialPosition(input={}) {
-  const materials=rows(input.materials),orders=rows(input.orders),wip=rows(input.wip),bom=rows(input.bom);
+  const materials=rows(input.materials),orders=rows(input.orders),wip=rows(input.wip),bom=rows(input.bom),execution=rows(input.execution);
   const positions=materials.map(m=>{
     const required=orders.filter(o=>!['completed','cancelled'].includes(o.status)).reduce((sum,o)=>{
       const component=bom.find(b=>(b.sku&&b.sku===m.sku)||(!b.sku&&b.name.toLowerCase()===m.name.toLowerCase()));
@@ -159,7 +169,7 @@ export function calculateScheduleAndCapacity(input={}) {
       return {scheduleId:s.id,orderId:s.orderId,operation:s.operation,requiredHours:requiredHours==null?null:round(requiredHours),availableHours:round(availableHours),
         loadPercent:requiredHours==null||availableHours<=0?null:round(requiredHours/availableHours*100)};
     });
-    const required=details.reduce((n,x)=>n+(x.requiredHours||0),0),available=details.reduce((n,x)=>n+x.availableHours,0);
+    const required=details.reduce((n,x)=>n+(x.requiredHours||0),0);
     return {name:c.name,scheduleCount:matching.length,requiredHours:round(required),availableHours:round(available),
       loadPercent:available>0?round(required/available*100):null,overloadHours:round(Math.max(0,required-available)),
       constrained:available===0||required>available,details};
