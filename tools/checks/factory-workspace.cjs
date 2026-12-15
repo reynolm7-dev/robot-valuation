@@ -107,6 +107,16 @@ try {
   await page.locator('.fw-infra-row input[name="unit"]').fill('kW');
   await page.locator('.fw-infra-row input[name="infraSource"]').fill('Indicative machine datasheet');
   if (!(await page.locator('#fwLayoutResult .fw-layout-svg').isVisible())) throw new Error('Factory layout schematic did not render');
+  await page.locator('#fwUtilities input[name="supplyVoltageV"]').fill('400');
+  await page.locator('#fwUtilities input[name="powerFactor"]').fill('0.9');
+  await page.locator('#fwUtilities button').filter({ hasText: 'Add utility requirement' }).click();
+  await page.locator('.fw-utility-row input[name="requirementName"]').fill('CNC electrical load');
+  await page.locator('.fw-utility-row input[name="value"]').fill('30');
+  await page.locator('.fw-utility-row input[name="unit"]').fill('kW');
+  await page.locator('.fw-utility-row input[name="demandFactor"]').fill('0.8');
+  await page.locator('.fw-utility-row input[name="source"]').fill('Supplier datasheet');
+  if (!(await page.locator('#fwUtilities').getByText('24 kW').isVisible())) throw new Error('Diversified electrical load did not render');
+
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
@@ -127,7 +137,9 @@ try {
       || saved.product?.equipmentOptions?.[0]?.preferred !== true
       || saved.site?.layout?.footprint?.width !== 40
       || saved.site?.layout?.zones?.[0]?.name !== 'CNC cell'
-      || saved.site?.layout?.infrastructure?.[0]?.value !== 45) {
+      || saved.site?.layout?.infrastructure?.[0]?.value !== 45
+      || saved.site?.utilities?.requirements?.[0]?.value !== 30
+      || saved.site?.utilities?.electrical?.supplyVoltageV !== 400) {
     throw new Error('Saved factory profile did not contain the edited product, process and assumption');
   }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));

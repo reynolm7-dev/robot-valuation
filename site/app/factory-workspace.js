@@ -3,6 +3,7 @@
 import { rest, rpc, esc } from './api.js';
 import { mountFactoryDesign } from './factory-design-ui.js';
 import { mountFactoryLayout } from './factory-layout-ui.js';
+import { mountFactoryUtilities } from './factory-utilities-ui.js';
 
 const STAGES = [
   ['pre_production', 'Pre-production'],
@@ -133,6 +134,7 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
   const message = root.querySelector('#fwMessage');
   const designEditor = mountFactoryDesign(root, row.profile || {});
   const layoutEditor = mountFactoryLayout(root, row.profile || {});
+  const utilitiesEditor = mountFactoryUtilities(root, row.profile || {});
   root.querySelector('#fwAddStep').onclick = () => root.querySelector('#fwSteps').insertAdjacentHTML('beforeend', stepRow());
   root.querySelector('#fwAddAssumption').onclick = () => root.querySelector('#fwAssumptions').insertAdjacentHTML('beforeend', assumptionRow());
   root.onclick = event => {
@@ -183,12 +185,14 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
         operatingCalendar: design.operatingCalendar,
         site: { ...previous.site, status: location ? 'identified' : 'not_selected', location,
           constraints: Array.isArray(previous.site?.constraints) ? previous.site.constraints : [],
-          layout: layoutEditor.read() },
+          layout: layoutEditor.read(), utilities: utilitiesEditor.read() },
         processSteps: steps,
         assumptions
       };
       const layoutValidation = layoutEditor.validate();
       if (!layoutValidation.valid) throw new Error(layoutValidation.errors.map(x => x.message).join(' '));
+      const utilitiesValidation = utilitiesEditor.validate();
+      if (!utilitiesValidation.valid) throw new Error(utilitiesValidation.errors.map(x => x.message).join(' '));
       if (!profile.name || profile.name.length < 2) throw new Error('Enter a factory name of at least two characters.');
       if (quantity && (!Number.isFinite(Number(quantity)) || Number(quantity) <= 0)) throw new Error('Demand quantity must be greater than zero.');
       if (quantity && !profile.demand.unit) throw new Error('Add a unit for production demand, such as parts or assemblies.');

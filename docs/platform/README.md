@@ -119,6 +119,7 @@ public repository.
 
 - [16. Equipment and workstation planning](16-equipment-and-workstation-planning.md)
 - [17. Factory layout and infrastructure planning](17-factory-layout-infrastructure.md)
+- [18. Factory utilities and engineering requirements](18-factory-utilities-engineering.md)
 
 
 ### 15 December 2026: Factory layout and infrastructure planning
@@ -127,3 +128,10 @@ public repository.
 - Added an infrastructure register for electrical, compressed air, water, ventilation, network and other requirements, with optional sourced values.
 - Layout is persisted under `site.layout` in the versioned Factory Workspace profile.
 - No CAD/BIM, safety/egress, engineering load calculations, route simulation or certified construction output is implied. See [17-factory-layout-infrastructure.md](17-factory-layout-infrastructure.md).
+
+
+### 15 December 2026: Factory utilities and engineering requirements
+- Added a user-evidenced utility schedule covering electrical, compressed air, water, drainage, ventilation, extraction, cooling, network/data, fire/life safety and structural/floor loading.
+- Added same-system/same-unit aggregation, user-entered demand factors and an indicative three-phase current calculation when voltage and power factor are supplied.
+- Unknown requirements remain blank; evidence status and source are stored with each row.
+- Persisted under `site.utilities` in the versioned Factory Workspace profile. See [18-factory-utilities-engineering.md](18-factory-utilities-engineering.md).
