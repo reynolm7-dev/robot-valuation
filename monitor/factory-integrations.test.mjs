@@ -56,9 +56,9 @@ test('unmapped assets remain pending and cannot be approved',()=>{
 test('only human-approved production events can become production actuals',()=>{
  const p=previewEquipmentEvents({events:[{eventId:'evt-3',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',quantity:12,unit:'units',qualityDisposition:'good'}],registry});
  assert.throws(()=>eventToProductionActual(p.events[0]),/Only human-approved/);
- const approved=approveEquipmentEvent(p.events[0],{approvedBy:'Shift supervisor',approvedAt:'2027-02-01T10:16:00Z'});
+ const approved=approveEquipmentEvent(p.events[0],{approvedBy:'Shift supervisor',approvedAt:'2027-02-01T10:16:00Z',orderId:'order-1002',workCentreId:'CNC-01'});
  const actual=eventToProductionActual(approved);
- assert.equal(actual.orderId,'order-1002');assert.equal(actual.workCentre,'wc-cnc-01');
+ assert.equal(actual.orderId,'order-1002');assert.equal(actual.workCentre,'CNC-01');
  assert.equal(actual.goodQuantity,12);assert.equal(actual.scrapQuantity,0);assert.equal(actual.recordOrigin,'equipment_event');
  assert.equal(actual.source.approvedBy,'Shift supervisor');
 });
