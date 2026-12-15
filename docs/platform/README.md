@@ -116,3 +116,5 @@ public repository.
 - Added BOM material roll-up for scrap-adjusted quantities and fully priced single-currency cost totals.
 - Outputs expose calculation basis and warnings; missing inputs and incomplete costs remain unknown rather than being inferred.
 - See [15-factory-design-calculations.md](15-factory-design-calculations.md). This calculation engine is not yet wired to the Factory Workspace UI or profile persistence.
+
+- [16. Equipment and workstation planning](16-equipment-and-workstation-planning.md)

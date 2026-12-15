@@ -83,13 +83,23 @@ try {
   await page.locator('.fw-bom-row input[name="scrapPercent"]').fill('5');
   await page.locator('.fw-bom-row input[name="unitCost"]').fill('4.5');
   await page.locator('.fw-bom-row input[name="currency"]').fill('EUR');
+  await page.locator('#fwDesign button').filter({ hasText: 'Add equipment option' }).click();
+  await page.locator('.fw-equipment-row select[name="equipmentStep"]').selectOption({ label: 'CNC machining' });
+  await page.locator('.fw-equipment-row input[name="equipmentName"]').fill('CNC production centre');
+  await page.locator('.fw-equipment-row input[name="equipmentCategory"]').fill('CNC');
+  await page.locator('.fw-equipment-row input[name="equipmentRate"]').fill('100');
+  await page.locator('.fw-equipment-row input[name="equipmentCapex"]').fill('45000');
+  await page.locator('.fw-equipment-row input[name="equipmentCurrency"]').fill('EUR');
+  await page.locator('.fw-equipment-row input[name="equipmentSupplier"]').fill('Indicative supplier quote Q-001');
+  await page.locator('.fw-equipment-row input[type="radio"]').check();
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
   await page.locator('[data-assumption-row] input[name="assumptionUnit"]').fill('hours/month');
   await page.locator('#fwCalculate').click();
-  if (!(await page.locator('.fw-kpis').isVisible())) throw new Error('Capacity calculation summary did not render');
+  if (!(await page.locator('#fwDesignResult .fw-kpis').isVisible())) throw new Error('Capacity calculation summary did not render');
   if (!(await page.locator('.fw-material-total').isVisible())) throw new Error('Material requirement summary did not render');
+  if (!(await page.locator('#fwEquipmentResult').getByText('EUR 45,000', { exact: true }).isVisible())) throw new Error('Equipment CapEx estimate did not render');
   await page.locator('#fwProfile button[type="submit"]').click();
   await page.waitForFunction(() => document.querySelector('#fwMessage')?.textContent.includes('version 2'));
   if (!created || !saved) throw new Error('Create or save RPC was not called');
@@ -97,7 +107,9 @@ try {
       || saved.assumptions?.[0]?.subject !== 'Available production hours'
       || saved.operatingCalendar?.availabilityPercent !== 85
       || saved.product?.bom?.[0]?.name !== 'Aluminium'
-      || saved.product?.bom?.[0]?.unitCost !== 4.5) {
+      || saved.product?.bom?.[0]?.unitCost !== 4.5
+      || saved.product?.equipmentOptions?.[0]?.name !== 'CNC production centre'
+      || saved.product?.equipmentOptions?.[0]?.preferred !== true) {
     throw new Error('Saved factory profile did not contain the edited product, process and assumption');
   }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
