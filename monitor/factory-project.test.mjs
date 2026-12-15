@@ -65,5 +65,9 @@ test('requires real milestone dates and accepted status for project readiness', 
   assert.equal(validateFactoryProject(invalid).valid, false);
   const deferred = structuredClone(base);
   deferred.packages[0].status = 'deferred';
+  deferred.packages[1].status = 'accepted';
+  deferred.packages[1].acceptanceName = 'D. Engineer';
+  deferred.packages[1].acceptanceDate = '2027-01-10';
+  deferred.commissioningChecks[1].status = 'not_applicable';
   assert.equal(calculateFactoryProject(deferred).summary.readiness, 'not_ready');
 });
