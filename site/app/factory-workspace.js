@@ -142,7 +142,7 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
   const procurementEditor = mountFactoryProcurement(root, row.profile || {});
   const projectEditor = mountFactoryProject(root, row.profile || {});
   const readinessEditor = mountFactoryReadiness(root, row.profile || {});
-  const operationsEditor = mountFactoryOperations(root, row.profile || {});
+  const operationsEditor = mountFactoryOperations(root, row.profile || {}, () => designEditor.read().bom);
   root.querySelector('#fwAddStep').onclick = () => root.querySelector('#fwSteps').insertAdjacentHTML('beforeend', stepRow());
   root.querySelector('#fwAddAssumption').onclick = () => root.querySelector('#fwAssumptions').insertAdjacentHTML('beforeend', assumptionRow());
   root.onclick = event => {
