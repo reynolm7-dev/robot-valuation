@@ -156,7 +156,7 @@ function validateConfig(env = process.env) {
   const missing = required.filter(key => !String(env[key] || '').trim());
   if (missing.length) throw new Error('Missing required environment variables: ' + missing.join(', '));
   const endpoint = new URL(env.HALBERD_FACTORY_CONNECT_URL);
-  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.hash) {
+  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
     throw new Error('Factory Connect endpoint must be an HTTPS URL without embedded credentials or fragments.');
   }
   if (!endpoint.pathname.endsWith('/functions/v1/factory-equipment-ingest')) {
