@@ -131,6 +131,21 @@ try {
   if (!(await page.locator('#fwProcurement').getByText('90,000.00').isVisible())) throw new Error('Preferred supplier offer CapEx did not render');
 
 
+  await page.locator('#fwProject button').filter({ hasText: 'Add work package' }).click();
+  await page.locator('.fw-project-package input[name="packageName"]').fill('Equipment installation');
+  await page.locator('.fw-project-package select[name="packageStatus"]').selectOption('accepted');
+  await page.locator('.fw-project-package input[name="acceptanceName"]').fill('Project engineer');
+  await page.locator('.fw-project-package input[name="acceptanceDate"]').fill('2027-01-15');
+  await page.locator('#fwProject button').filter({ hasText: 'Add commissioning check' }).click();
+  await page.locator('.fw-project-check input[name="checkName"]').fill('Emergency stop validation');
+  await page.locator('.fw-project-check select[name="checkStatus"]').selectOption('pass');
+  await page.locator('.fw-project-check input[name="checkedBy"]').fill('Project engineer');
+  await page.locator('.fw-project-check input[name="checkedAt"]').fill('2027-01-15');
+  await page.locator('.fw-project-check input[name="checkEvidence"]').fill('TEST-001');
+  await page.locator('#fwProject button').filter({ hasText: 'Add milestone' }).click();
+  await page.locator('.fw-project-milestone input[name="milestoneName"]').fill('Mechanical installation complete');
+  await page.locator('.fw-project-milestone input[name="dueDate"]').fill('2027-01-15');
+  await page.locator('.fw-project-milestone select[name="milestoneStatus"]').selectOption('achieved');
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
@@ -156,7 +171,11 @@ try {
       || saved.site?.utilities?.electrical?.supplyVoltageV !== 400
       || saved.site?.procurement?.items?.[0]?.name !== 'CNC production centre'
       || saved.site?.procurement?.items?.[0]?.offers?.[0]?.supplier !== 'Example Machine Supplier'
-      || saved.site?.procurement?.items?.[0]?.offers?.[0]?.preferred !== true) {
+      || saved.site?.procurement?.items?.[0]?.offers?.[0]?.preferred !== true
+      || saved.site?.project?.packages?.[0]?.name !== 'Equipment installation'
+      || saved.site?.project?.packages?.[0]?.status !== 'accepted'
+      || saved.site?.project?.commissioningChecks?.[0]?.evidence !== 'TEST-001'
+      || saved.site?.project?.milestones?.[0]?.status !== 'achieved') {
     throw new Error('Saved factory profile did not contain the edited product, process and assumption');
   }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
