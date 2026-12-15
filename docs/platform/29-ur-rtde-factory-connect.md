@@ -41,6 +41,34 @@ node monitor/factory-connect.mjs
 ```
 
 The bridge reconnects after controller/network interruption. Events are appended to a local NDJSON spool and fsynced before transmission. Events are acknowledged and removed only after the ingestion endpoint returns a successful response. Sequence numbers survive restarts. A lock prevents two processes from using the same spool directory.
+## Running it as a persistent Linux service
+
+The repository includes `monitor/factory-connect.service`, a hardened systemd unit. Install the application at `/opt/halberd/robot-valuation`, create a dedicated `halberd` service account, and prepare the protected spool directory:
+
+```bash
+sudo useradd --system --home /var/lib/halberd --shell /usr/sbin/nologin halberd
+sudo install -d -o halberd -g halberd -m 0700 /var/lib/halberd/factory-connect
+sudo install -d -o root -g halberd -m 0750 /etc/halberd
+sudo install -o root -g halberd -m 0640 /dev/null /etc/halberd/factory-connect.env
+```
+
+Populate `/etc/halberd/factory-connect.env` with the required variables above, plus:
+
+```bash
+HALBERD_RTDE_SPOOL_DIR=/var/lib/halberd/factory-connect/<device-id>
+```
+
+Install and start the service:
+
+```bash
+sudo install -m 0644 monitor/factory-connect.service /etc/systemd/system/factory-connect.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now factory-connect.service
+sudo systemctl status factory-connect.service
+sudo journalctl -u factory-connect.service -f
+```
+
+The gateway needs outbound TCP access to the robot's RTDE port and outbound HTTPS to Supabase. Keep the environment file root-owned and group-readable only by the service group. Never put the device token in source control or command-line arguments.
 
 ## Trust and production-data boundary
 
