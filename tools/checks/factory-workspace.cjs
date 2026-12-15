@@ -44,11 +44,12 @@ await context.route('https://uwouctuodptedoccymea.supabase.co/rest/v1/**', async
   }
   if (path.endsWith('/rpc/factory_workspace_save_profile')) {
     const body = request.postDataJSON();
-    if (!created || body.p_expected_version !== 1) return json({ message: 'version conflict' }, 409);
+    if (!created || body.p_expected_version !== workspace.profile_version) return json({ message: 'version conflict' }, 409);
     saved = body.p_profile;
-    saved.version = 2;
-    saved.history = [{ version: 1 }];
-    workspace.profile = saved; workspace.profile_version = 2;
+    const previousVersion = workspace.profile_version;
+    saved.version = previousVersion + 1;
+    saved.history = [...(workspace.profile.history || []), { version: previousVersion }];
+    workspace.profile = saved; workspace.profile_version = saved.version;
     return json(saved);
   }
   return json({ message: 'Unhandled test endpoint: ' + path }, 404);
