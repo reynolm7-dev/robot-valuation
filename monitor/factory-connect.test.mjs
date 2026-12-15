@@ -101,4 +101,9 @@ test('posts event batches with the device bearer token and rejects non-success r
     token: 'device-token', events: [{ eventId: 'two' }],
     fetchImpl: async () => ({ ok: false, status: 503 })
   }), /HTTP 503/);
+  await assert.rejects(() => postEventBatch({
+    endpoint: 'https://example.supabase.co/functions/v1/factory-equipment-ingest',
+    token: 'device-token', events: [{ eventId: 'three' }],
+    fetchImpl: async () => ({ ok: true, json: async () => ({ stored_events: 0, duplicates: 0, sequence_conflicts: 1, invalid: 0 }) })
+  }), /local spool was retained/);
 });
