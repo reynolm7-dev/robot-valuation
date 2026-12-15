@@ -3,7 +3,7 @@ export const PROJECT_PHASES = ['site_preparation','delivery','installation','int
 export const CHECK_STATUSES = ['not_checked','pass','fail','not_applicable'];
 
 const result = errors => ({ valid: errors.length === 0, errors: errors.map(message => ({ message })) });
-const date = value => !value || /^\\d{4}-\\d{2}-\\d{2}$/.test(value);
+const date = value => !value || /^\d{4}-\d{2}-\d{2}$/.test(value);
 const unique = values => new Set(values).size === values.length;
 
 export function validateFactoryProject(input = {}) {
