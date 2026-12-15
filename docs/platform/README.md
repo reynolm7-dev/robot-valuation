@@ -122,6 +122,8 @@ public repository.
 - [18. Factory utilities and engineering requirements](18-factory-utilities-engineering.md)
 - [19. Factory procurement and supplier planning](19-factory-procurement-supplier-planning.md)
 - [20. Factory project execution and commissioning](20-factory-project-execution-commissioning.md)
+- [21. Factory operational readiness and production launch](21-factory-operational-readiness-production-launch.md)
+- [22. Factory operations and production management](22-factory-operations-production-management.md)
 
 
 ### 15 December 2026: Factory layout and infrastructure planning
@@ -160,3 +162,10 @@ public repository.
 - Added dated production ramp milestones with simple actual-versus-target attainment.
 - Persisted under `site.readiness` in the versioned Factory Workspace profile. See [21-factory-operational-readiness-production-launch.md](21-factory-operational-readiness-production-launch.md).
 - Readiness is an internal checklist only; it is not legal approval, safety certification or production authorisation.
+
+
+### 15 December 2026: Factory Operations and Production Management
+- Added versioned production orders, work-centre schedules, shift production records, quality checks and shift handovers.
+- Added descriptive output, scrap, first-pass yield, good-units-per-run-hour, downtime, quality-defect and order-attainment summaries.
+- Records persist under `site.operations` in the Factory Workspace profile and use the existing authenticated save/version boundary.
+- No machine control, live telemetry, ERP integration or validated MES/OEE capability is implied. See [22-factory-operations-production-management.md](22-factory-operations-production-management.md).
