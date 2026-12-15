@@ -133,7 +133,9 @@ export function calculateMaterialPosition(input={}) {
   const positions=materials.map(m=>{
     const required=orders.filter(o=>!['completed','cancelled'].includes(o.status)).reduce((sum,o)=>{
       const component=bom.find(b=>(b.sku&&b.sku===m.sku)||(!b.sku&&b.name.toLowerCase()===m.name.toLowerCase()));
-      return sum+(component&&component.unit===m.unit?component.quantityPer*o.quantity:0);
+      const completed=execution.filter(x=>x.orderId===o.id).reduce((n,x)=>n+(x.goodQuantity||0)+(x.scrapQuantity||0),0);
+      const remaining=o.status==='completed'?0:Math.max(0,o.quantity-completed);
+      return sum+(component&&component.unit===m.unit?component.quantityPer*remaining:0);
     },0);
     const inProcess=wip.filter(x=>x.sku===m.sku||(!x.sku&&x.materialName===m.name)).reduce((n,x)=>n+x.quantity,0);
     const available=m.onHand-m.allocated;
@@ -162,6 +164,9 @@ export function calculateScheduleAndCapacity(input={}) {
   });
   const loads=capacity.map(c=>{
     const matching=schedule.filter(s=>s.workCentre===c.name&&!['completed','blocked'].includes(s.status));
+    const scheduleDays=new Set();
+    matching.forEach(s=>{const cursor=new Date(s.startDate+'T00:00:00Z'),end=new Date(s.endDate+'T00:00:00Z');while(cursor<=end){scheduleDays.add(cursor.toISOString().slice(0,10));cursor.setUTCDate(cursor.getUTCDate()+1);}});
+    const available=round(scheduleDays.size*c.hoursPerDay*(c.availabilityPercent/100));
     const details=matching.map(s=>{
       const durationDays=Math.max(1,Math.floor((Date.parse(s.endDate+'T00:00:00Z')-Date.parse(s.startDate+'T00:00:00Z'))/86400000)+1);
       const requiredHours=c.unitsPerHour>0?s.plannedQuantity/c.unitsPerHour:null;
