@@ -214,15 +214,22 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
     });
     table.append(body);eventHost.append(table);
   };
+  let refreshing=false;
   const refresh=async()=>{
+    if(refreshing)return;
+    refreshing=true;
     try{
       const [connections,devices,actuals,events]=await Promise.all([readConnections(),readDevices(),readActuals(),readEvents()]);
       renderConnections(connections||[]);renderDevices(devices||[]);renderActuals(actuals||[]);renderEvents(events||[]);
     }catch(error){
       connectionMessage.textContent='Connectivity schema is not available yet: '+error.message;
-    }
+    }finally{refreshing=false;}
   };
   host.querySelector('[data-refresh-events]').addEventListener('click',refresh);
+  const poll=setInterval(()=>{
+    if(!host.isConnected){clearInterval(poll);return;}
+    if(document.visibilityState==='visible') refresh();
+  },15000);
   const showToken=(token,label)=>{
     tokenHost.hidden=false;tokenHost.replaceChildren();
     tokenHost.append(node('p',{class:'fw-message'},label+' — copy this now. Halberd will not display it again.'));
