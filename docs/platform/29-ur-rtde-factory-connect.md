@@ -11,7 +11,8 @@ The first release sends machine-state transitions (`running`, `idle`, or `unknow
 1. Create or select a canonical asset in the Factory Workspace.
 2. In Factory Connect, register an equipment device against that canonical asset.
 3. Copy the device token once. It is not stored in the workspace profile or emitted in logs.
-4. Run the bridge on a small PC or industrial gateway on the same network as the robot. The gateway needs outbound HTTPS access to the Halberd Supabase project and TCP access to the robot RTDE port (normally 30004).
+4. Deploy `factory-equipment-ingest` only after the factory workspace, integration and equipment-event SQL are applied and tested. Because the gateway uses a device bearer token rather than a Supabase user JWT, the function must be deployed with platform JWT verification disabled (`verify_jwt = false`); the function then validates the device token by its stored SHA-256 hash. Do not apply this setting to the user-authenticated ERP/MES source-sync function.
+5. Run the bridge on a small PC or industrial gateway on the same network as the robot. The gateway needs outbound HTTPS access to the Halberd Supabase project and TCP access to the robot RTDE port (normally 30004).
 
 ## Runtime
 
