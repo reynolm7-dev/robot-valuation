@@ -226,8 +226,52 @@ try {
   await importCsv('wip','MES','wip.csv','external_id,order_name,operation,work_centre,quantity,unit,as_of\nMES-WIP-1,PO-1002-LEGACY,CNC machining,CNC-01,10,units,2027-02-01');
   await importCsv('orders','ERP','orders.csv','external_id,order_name,product,quantity,unit,status\nERP-1002,PO-1002,Actuator B,50,units,planned');
   await page.locator('.fw-operations-reconcile select').nth(0).selectOption({ label: 'PO-1002' });
-  await page.locator('.fw-operations-reconcile select').nth(0).selectOption({ label: 'PO-1002' });
+  await page.locator('.fw-operations-reconcile select').nth(1).selectOption({ label: 'PO-1002' });
   await importCsv('materials','ERP','stock.csv','external_id,sku,name,unit,on_hand,allocated,reorder_point,as_of\nERP-STK-1,AL-1,Aluminium,kg,100,20,10,2027-02-01');
+  const addIdentity = async (type, id, name) => {
+    await page.locator('#fwIntegrations button').filter({ hasText: 'Add canonical identity' }).click();
+    const row = page.locator('#fwIntegrations .fw-repeat-list').nth(0).locator('.fw-repeat-row').last();
+    await row.locator('select').selectOption(type);
+    await row.locator('input[name="canonicalId"]').fill(id);
+    await row.locator('input[name="name"]').fill(name);
+    await row.getByRole('button', { name: 'Add canonical identity' }).click();
+  };
+  const addMapping = async (type, externalId, canonicalId) => {
+    await page.locator('#fwIntegrations button').filter({ hasText: 'Add source mapping' }).click();
+    const row = page.locator('#fwIntegrations .fw-repeat-list').nth(1).locator('.fw-repeat-row').last();
+    await row.locator('select').selectOption(type);
+    await row.locator('input[name="sourceSystem"]').fill('Edge Gateway');
+    await row.locator('input[name="externalId"]').fill(externalId);
+    await row.locator('input[name="canonicalId"]').fill(canonicalId);
+    await row.getByRole('button', { name: 'Add source mapping' }).click();
+  };
+  await addIdentity('asset', 'asset-robot-01', 'Robot 01');
+  await addIdentity('work_centre', 'wc-cnc-01', 'CNC-01');
+  await addIdentity('production_order', 'order-1002', 'PO-1002');
+  await addMapping('asset', 'robot-01', 'asset-robot-01');
+  await addMapping('work_centre', 'cell-01', 'wc-cnc-01');
+  await addMapping('production_order', 'PO-1002', 'order-1002');
+  await page.locator('#fwIntegrations button').filter({ hasText: 'Register read-only connector' }).click();
+  const connectorRow = page.locator('#fwIntegrations .fw-repeat-list').nth(2).locator('.fw-repeat-row').last();
+  await connectorRow.locator('input[name="name"]').fill('Edge Gateway');
+  await connectorRow.locator('select[name="connectorType"]').selectOption('equipment_gateway');
+  await connectorRow.getByRole('button', { name: 'Register read-only connector' }).click();
+  const syncSelects = page.locator('#fwIntegrations select');
+  await syncSelects.nth(0).selectOption({ label: 'Edge Gateway' });
+  await syncSelects.nth(1).selectOption('asset');
+  await page.locator('#fwIntegrations textarea').nth(0).fill('[{"externalId":"robot-01","state":"running"}]');
+  await page.locator('#fwIntegrations button').filter({ hasText: 'Preview source batch' }).click();
+  await page.locator('#fwIntegrations button').filter({ hasText: 'Record read-only sync batch' }).click();
+  await page.locator('#fwIntegrations textarea').nth(1).fill('[{"eventId":"evt-1001","sourceSystem":"Edge Gateway","eventType":"production_count","occurredAt":"2027-02-01T10:15:00Z","externalAssetId":"robot-01","externalWorkCentreId":"cell-01","externalOrderId":"PO-1002","quantity":12,"unit":"units","qualityDisposition":"good"}]');
+  await page.locator('#fwIntegrations button').filter({ hasText: 'Preview equipment events' }).click();
+  await page.locator('#fwIntegrations button').filter({ hasText: 'Add events to review queue' }).click();
+  const eventRow = page.locator('#fwIntegrations .fw-operations-event').last();
+  await eventRow.locator('select').nth(0).selectOption('imp-orders-ERP-ERP-1002');
+  await eventRow.locator('select').nth(1).selectOption('wc-cnc-01');
+  await eventRow.locator('input[placeholder="Approver name"]').fill('Shift supervisor');
+  await eventRow.getByRole('button', { name: 'Approve production actual' }).click();
+  if (!(await eventRow.getByText('Production actual created').isVisible())) throw new Error('Approved equipment event did not generate a production actual');
+
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
@@ -272,6 +316,12 @@ try {
       || saved.site?.operations?.orders?.some(x => x.name === 'PO-1002' && x.source?.externalId === 'ERP-1002') !== true
       || saved.site?.operations?.execution?.some(x => x.source?.externalId === 'MES-1002' && x.reconciliationStatus === 'matched') !== true
       || saved.site?.operations?.wip?.some(x => x.source?.externalId === 'MES-WIP-1' && x.reconciliationStatus === 'matched') !== true
+      || saved.site?.operations?.integrations?.identities?.length !== 3
+      || saved.site?.operations?.integrations?.mappings?.length !== 3
+      || saved.site?.operations?.integrations?.connectors?.[0]?.mode !== 'read_only'
+      || saved.site?.operations?.integrations?.syncBatches?.length !== 1
+      || saved.site?.operations?.integrations?.events?.[0]?.reviewStatus !== 'approved'
+      || saved.site?.operations?.execution?.some(x => x.source?.eventId === 'evt-1001' && x.goodQuantity === 12) !== true
       || saved.site?.operations?.imports?.length !== 4) {
     throw new Error('Saved factory profile did not contain the edited product, process and assumption');
   }

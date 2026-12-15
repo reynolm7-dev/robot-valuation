@@ -177,3 +177,11 @@ public repository.
 - Unmatched imported execution and WIP remain visible and reconcile when an exact matching production order is imported.
 - Data persists under `site.operations` in the existing versioned workspace. No live ERP/MES, OPC UA, MQTT or machine telemetry connection is claimed.
 - See [23-factory-authoritative-operations-data.md](23-factory-authoritative-operations-data.md).
+
+
+### 15 December 2026: canonical identities and equipment event pipeline
+- Added canonical identity and source-mapping registry for sites, lines, work centres, assets, products, materials, production orders and operations.
+- Added read-only ERP/MES/equipment connector registration, source-batch preview, identifier resolution and staged sync records. This is a connector contract/staging workflow, not a live vendor API integration.
+- Added equipment event normalisation, source/event idempotency, asset mapping, pending review and human approval before eligible production-count events become production actuals.
+- Connector payload secrets are redacted; HTTPS endpoints cannot embed credentials or query tokens. No credentials are persisted in the browser workspace.
+- See [24-canonical-identities-connectors-equipment-events.md](24-canonical-identities-connectors-equipment-events.md).
