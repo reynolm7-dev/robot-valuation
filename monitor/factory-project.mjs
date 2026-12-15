@@ -34,7 +34,7 @@ export function validateFactoryProject(input = {}) {
   }
   if (!unique(milestones.map(x => x.id))) errors.push('Milestone IDs must be unique.');
   for (const m of milestones) {
-    if (!m.id || !m.name?.trim() || !date(m.dueDate)) errors.push('Every milestone needs a name and a valid due date.');
+    if (!m.id || !m.name?.trim() || !m.dueDate || !date(m.dueDate)) errors.push('Every milestone needs a name and a valid due date.');
     if (!['planned','achieved','at_risk','missed'].includes(m.status)) errors.push('Choose a valid milestone status.');
   }
   return result(errors);
@@ -51,7 +51,7 @@ export function calculateFactoryProject(input = {}) {
   const openChecks = checks.filter(c => c.status === 'not_checked').length;
   const failedChecks = checks.filter(c => c.status === 'fail').length;
   const applicableChecks = checks.filter(c => c.status !== 'not_applicable').length;
-  const unresolvedPackages = packages.filter(p => !['accepted','deferred'].includes(p.status));
+  const unresolvedPackages = packages.filter(p => p.status !== 'accepted');
   const readiness = packages.length > 0 && unresolvedPackages.length === 0 && failedChecks === 0 && openChecks === 0;
   return {
     summary: {
