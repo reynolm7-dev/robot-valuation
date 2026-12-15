@@ -80,16 +80,16 @@ export function previewOperationsImport({csv,type,sourceSystem='CSV',fileName='p
       const good=numeric(v.good_quantity,'good_quantity',row,errors),scrap=numeric(v.scrap_quantity,'scrap_quantity',row,errors),
         hours=numeric(v.run_hours,'run_hours',row,errors),down=numeric(v.downtime_minutes,'downtime_minutes',row,errors);
       if(!safe(v.order_name)||!dateOk(v.date)||!safe(v.shift)||!safe(v.work_centre))errors.push('Row '+row+': order_name, valid date, shift and work_centre are required.');
-      Object.assign(record,{id:'imp-'+externalId,orderName:v.order_name,date:v.date,shift:v.shift,workCentre:v.work_centre,operation:v.operation||undefined,goodQuantity:good,scrapQuantity:scrap,runHours:hours,downtimeMinutes:down,downtimeReason:v.downtime_reason||null});
+      Object.assign(record,{id:'imp-'+type+'-'+sourceKey+'-'+externalId,orderName:v.order_name,date:v.date,shift:v.shift,workCentre:v.work_centre,operation:v.operation||undefined,goodQuantity:good,scrapQuantity:scrap,runHours:hours,downtimeMinutes:down,downtimeReason:v.downtime_reason||null});
     } else if(type==='materials'){
       const onHand=numeric(v.on_hand,'on_hand',row,errors),allocated=numeric(v.allocated,'allocated',row,errors),reorder=numeric(v.reorder_point,'reorder_point',row,errors);
       if(!safe(v.sku)||!safe(v.name)||!safe(v.unit)||!dateOk(v.as_of))errors.push('Row '+row+': sku, name, unit and valid as_of date are required.');
       if(allocated>onHand)errors.push('Row '+row+': allocated stock cannot exceed on-hand stock.');
-      Object.assign(record,{id:'imp-'+externalId,sku:v.sku,name:v.name,unit:v.unit,onHand,allocated,reorderPoint:reorder,asOf:v.as_of,location:v.location||null});
+      Object.assign(record,{id:'imp-'+type+'-'+sourceKey+'-'+externalId,sku:v.sku,name:v.name,unit:v.unit,onHand,allocated,reorderPoint:reorder,asOf:v.as_of,location:v.location||null});
     } else {
       const quantity=numeric(v.quantity,'quantity',row,errors,{minimum:Number.MIN_VALUE});
       if(!safe(v.order_name)||!safe(v.operation)||!safe(v.work_centre)||!safe(v.unit)||!dateOk(v.as_of))errors.push('Row '+row+': order_name, operation, work_centre, unit and valid as_of date are required.');
-      Object.assign(record,{id:'imp-'+externalId,orderName:v.order_name,operation:v.operation,workCentre:v.work_centre,quantity,unit:v.unit,asOf:v.as_of});
+      Object.assign(record,{id:'imp-'+type+'-'+sourceKey+'-'+externalId,orderName:v.order_name,operation:v.operation,workCentre:v.work_centre,quantity,unit:v.unit,asOf:v.as_of});
     }
     accepted.push(record);
   }
@@ -141,7 +141,8 @@ export function calculateMaterialPosition(input={}) {
     const required=component?orders.filter(o=>!['completed','cancelled'].includes(o.status)).reduce((sum,o)=>{
       const completed=execution.filter(x=>x.orderId===o.id).reduce((n,x)=>n+(x.goodQuantity||0)+(x.scrapQuantity||0),0);
       const remaining=o.status==='completed'?0:Math.max(0,o.quantity-completed);
-      return sum+component.quantityPer*remaining;
+      const scrapFactor=1+(Number(component.scrapPercent)||0)/100;
+      return sum+component.quantityPer*remaining*scrapFactor;
     },0):0;
     const unitMismatch=!!(component&&stock&&component.unit!==stock.unit);
     const available=stock?stock.onHand-stock.allocated:null;
