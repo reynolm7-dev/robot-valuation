@@ -103,3 +103,10 @@ public repository.
   - Fields have quiet borders and a brass ring on focus, plus a red invalid state.
   - Selects have a brass chevron, and checkboxes are brass instead of the browser's default blue.
   - Tables have a sans-serif header, row hover, and edge fades when they scroll sideways on a phone.
+
+### 15 December 2026: Factory Workspace interface
+- First lifecycle-side workspace interface: create a planned factory and maintain a persistent profile before equipment is connected.
+- Captures factory identity, product, demand, ordered process steps, assumptions and their provenance/confidence.
+- Uses the authenticated Supabase client and versioned workspace RPCs; no service-role key is exposed.
+- Available at `#/factories`; profile editor at `#/factories/<uuid>`. See [14-factory-workspace-ui.md](14-factory-workspace-ui.md).
+- This is a planning brief, not engineering certification, a construction package or a live monitoring site.
