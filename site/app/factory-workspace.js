@@ -180,6 +180,7 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
       };
       if (!profile.name || profile.name.length < 2) throw new Error('Enter a factory name of at least two characters.');
       if (quantity && (!Number.isFinite(Number(quantity)) || Number(quantity) <= 0)) throw new Error('Demand quantity must be greater than zero.');
+      if (quantity && !profile.demand.unit) throw new Error('Add a unit for production demand, such as parts or assemblies.');
       if (steps.some(s => !s.name)) throw new Error('Give every process step a name or remove the empty row.');
       if (assumptions.some(a => !a.subject || !a.value || !a.unit)) throw new Error('Complete every assumption or remove the empty row.');
       const saved = await rpc('factory_workspace_save_profile', {
