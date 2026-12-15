@@ -2,7 +2,7 @@
 // Streams machine-state and telemetry observations to the canonical equipment-event
 // ingestion endpoint. It never writes to the robot and never invents production quantities.
 import { open, mkdir, readFile, rename, rm } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { RtdeClient, DEFAULT_FIELDS } from './rtde.mjs';
