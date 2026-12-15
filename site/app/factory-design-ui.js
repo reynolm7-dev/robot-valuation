@@ -169,7 +169,10 @@ export function mountFactoryDesign(root, profile = {}) {
     }
     renderEquipment(capacity, d.equipmentOptions);
   };
-  const renderEquipment = (capacity, options = read().equipmentOptions) => {
+  const renderEquipment = (capacityInput, optionsInput) => {
+    const current = read();
+    const capacity = capacityInput || calculateProductionCapacity({ demand: current.demand, operatingCalendar: current.operatingCalendar, processSteps: current.processSteps });
+    const options = optionsInput || current.equipmentOptions;
     equipmentOutput.replaceChildren();
     const plan = calculateEquipmentPlan({ capacity, equipmentOptions: options });
     if (!capacity.valid) { equipmentOutput.append(make('p', { class: 'muted' }, 'Equipment sizing becomes available when the production capacity inputs are complete.')); return; }
