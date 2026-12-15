@@ -46,9 +46,7 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 
 1. Create a free account at supabase.com, then **New project**: name `assay`, region **West EU (Ireland)** or
    **Central EU (Frankfurt)** so data stays in the EU. Save the database password in a password manager.
-2. **SQL Editor → New query**: paste all of `supabase/schema.sql` and press **Run**, then the same with
-   `supabase/monitor.sql`. Both are safe to run again after changes.
-3. Run `supabase/factory-workspaces.sql` after `schema.sql` to add planned factory workspaces. It is safe to re-run.\n4. **Authentication → Sign In / Providers → Email**: keep **Confirm email** on; minimum password length **10**.
+2. **SQL Editor → New query**: paste all of `supabase/schema.sql` and press **Run**.\n3. Run `supabase/factory-workspaces.sql` to add planned factory workspaces; then run `supabase/monitor.sql`. Each script is safe to re-run.\n4. **Authentication → Sign In / Providers → Email**: keep **Confirm email** on; minimum password length **10**.
 4. Create your own account (Authentication → Users → Add user), then in **Table Editor → profiles** tick `is_staff`.
 5. Add a site and connect its monitor: see `monitor/README.md`.
 
