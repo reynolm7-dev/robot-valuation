@@ -9,6 +9,7 @@ import { mountFactoryProject } from './factory-project-ui.js';
 import { mountFactoryReadiness } from './factory-readiness-ui.js';
 import { mountFactoryOperations } from './factory-operations-ui.js';
 import { mountFactoryOperationsData } from './factory-operations-data-ui.js';
+import { mountFactoryIntegrations } from './factory-integrations-ui.js';
 
 const STAGES = [
   ['pre_production', 'Pre-production'],
@@ -145,6 +146,7 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
   const readinessEditor = mountFactoryReadiness(root, row.profile || {});
   const operationsEditor = mountFactoryOperations(root, row.profile || {});
   const operationsDataEditor = mountFactoryOperationsData(root, row.profile || {}, () => operationsEditor.read(), () => designEditor.read().bom);
+  const integrationsEditor = mountFactoryIntegrations(root, row.profile || {}, () => ({ ...operationsEditor.read(), ...operationsDataEditor.read() }));
   root.querySelector('#fwAddStep').onclick = () => root.querySelector('#fwSteps').insertAdjacentHTML('beforeend', stepRow());
   root.querySelector('#fwAddAssumption').onclick = () => root.querySelector('#fwAssumptions').insertAdjacentHTML('beforeend', assumptionRow());
   root.onclick = event => {
@@ -195,7 +197,7 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
         operatingCalendar: design.operatingCalendar,
         site: { ...previous.site, status: location ? 'identified' : 'not_selected', location,
           constraints: Array.isArray(previous.site?.constraints) ? previous.site.constraints : [],
-          layout: layoutEditor.read(), utilities: utilitiesEditor.read(), procurement: procurementEditor.read(), project: projectEditor.read(), readiness: readinessEditor.read(), operations: { ...operationsEditor.read(), ...operationsDataEditor.read() } },
+          layout: layoutEditor.read(), utilities: utilitiesEditor.read(), procurement: procurementEditor.read(), project: projectEditor.read(), readiness: readinessEditor.read(), operations: { ...operationsEditor.read(), ...operationsDataEditor.read(), ...integrationsEditor.read() } },
         processSteps: steps,
         assumptions
       };
@@ -213,6 +215,8 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
       if (!operationsValidation.valid) throw new Error(operationsValidation.errors.map(x => x.message).join(' '));
       const operationsDataValidation = operationsDataEditor.validate();
       if (!operationsDataValidation.valid) throw new Error(operationsDataValidation.errors.join(' '));
+      const integrationsValidation = integrationsEditor.validate();
+      if (!integrationsValidation.valid) throw new Error(integrationsValidation.errors.join(' '));
       if (!profile.name || profile.name.length < 2) throw new Error('Enter a factory name of at least two characters.');
       if (quantity && (!Number.isFinite(Number(quantity)) || Number(quantity) <= 0)) throw new Error('Demand quantity must be greater than zero.');
       if (quantity && !profile.demand.unit) throw new Error('Add a unit for production demand, such as parts or assemblies.');
