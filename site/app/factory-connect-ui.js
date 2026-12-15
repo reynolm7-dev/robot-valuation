@@ -1,5 +1,5 @@
 import { rest, rpc, invokeFunction, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { validateODataConnection } from '../../integrations/odata-v4.mjs';
+import { validateODataConnection } from './engine/odata-v4.js';
 
 const node = (tag, attrs = {}, value = '') => {
   const element = document.createElement(tag);
