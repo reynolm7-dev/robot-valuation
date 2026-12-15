@@ -1595,3 +1595,19 @@ a.mdef { color: inherit; text-decoration: underline dotted; text-underline-offse
 .fw-utility-checklist { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 24px; padding-left:20px; color:var(--muted); }
 @media(max-width:850px) { .fw-utility-row { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .fw-utility-row,.fw-utility-checklist { grid-template-columns:1fr; } }
+
+
+/* Factory procurement and supplier planning. */
+.fw-procurement-section h3 { margin:22px 0 10px; font:600 var(--fs-body)/1.3 var(--font-display); }
+.fw-procurement-line { border:1px solid var(--hairline); border-radius:12px; padding:16px; margin:14px 0; background:var(--surface); }
+.fw-procurement-line-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.fw-procurement-fields { grid-template-columns:repeat(4,minmax(120px,1fr)); }
+.fw-procurement-offers { margin-top:16px; padding-top:12px; border-top:1px solid var(--hairline); }
+.fw-procurement-offers h4 { margin:0 0 10px; }
+.fw-procurement-offer { grid-template-columns:repeat(3,minmax(120px,1fr)); }
+.fw-procurement-total { font-weight:650; font-size:1.15rem; margin:16px 0; }
+.fw-procurement-status { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.fw-procurement-status span { border:1px solid var(--hairline); border-radius:999px; padding:5px 10px; font-size:var(--fs-small); }
+.fw-procurement-checklist { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 24px; padding-left:20px; color:var(--muted); }
+@media(max-width:850px) { .fw-procurement-fields,.fw-procurement-offer { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .fw-procurement-fields,.fw-procurement-offer,.fw-procurement-checklist { grid-template-columns:1fr; } .fw-procurement-line-head { align-items:flex-start; flex-direction:column; } }
