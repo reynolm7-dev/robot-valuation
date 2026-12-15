@@ -279,7 +279,7 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
     try{
       const result=await rpc('factory_event_device_create',{p_workspace:workspaceId,p_name:name,p_source_system:sourceSystem,p_asset_canonical_id:assetCanonicalId});
       showToken(result.token,'One-time token for '+name,result.device_id,assetCanonicalId,sourceSystem);deviceMessage.textContent='Device credential created. Store the token in the edge gateway secret store.';
-      host.querySelector('[data-device="name"]').value='';host.querySelector('[data-device="sourceSystem"]').value='';
+      host.querySelector('[data-device="name"]').value='';host.querySelector('[data-device="sourceSystem"]').value='universal_robots_rtde';
       await refresh();
     }catch(error){deviceMessage.textContent=error.message;}
     finally{button.disabled=false;}
