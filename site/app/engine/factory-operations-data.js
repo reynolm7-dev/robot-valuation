@@ -173,10 +173,16 @@ export function calculateScheduleAndCapacity(input={}) {
     const planned=Number(s.plannedQuantity)||0;
     const end=s.endDate;
     const today=new Date().toISOString().slice(0,10);
-    const lateDays=actualFinish&&end?Math.max(0,Math.round((Date.parse(actualFinish+'T00:00:00Z')-Date.parse(end+'T00:00:00Z'))/86400000)):(!actualFinish&&end&&today>end&&actualQty<planned?Math.round((Date.parse(today+'T00:00:00Z')-Date.parse(end+'T00:00:00Z'))/86400000):null);
+    const dayDifference=(actual,plannedDate)=>actual&&plannedDate?Math.round((Date.parse(actual+'T00:00:00Z')-Date.parse(plannedDate+'T00:00:00Z'))/86400000):null;
+    const startVarianceDays=dayDifference(actualStart,s.startDate);
+    const finishVarianceDays=dayDifference(actualFinish,end);
+    const lateDays=finishVarianceDays!==null?Math.max(0,finishVarianceDays):(!actualFinish&&end&&today>end&&actualQty<planned?Math.round((Date.parse(today+'T00:00:00Z')-Date.parse(end+'T00:00:00Z'))/86400000):null);
+    const plannedDurationDays=Math.max(1,Math.round((Date.parse(end+'T00:00:00Z')-Date.parse(s.startDate+'T00:00:00Z'))/86400000)+1);
+    const actualDurationDays=actualStart&&actualFinish?Math.max(1,Math.round((Date.parse(actualFinish+'T00:00:00Z')-Date.parse(actualStart+'T00:00:00Z'))/86400000)+1):null;
     return {id:s.id,orderId:s.orderId,operation:s.operation,workCentre:s.workCentre,plannedQuantity:planned,actualQuantity:actualQty,
       quantityVariance:round(actualQty-planned),quantityVariancePercent:planned>0?round((actualQty-planned)/planned*100):null,
-      plannedStart:s.startDate,plannedFinish:end,actualStart,actualFinish,lateDays};
+      plannedStart:s.startDate,plannedFinish:end,actualStart,actualFinish,startVarianceDays,finishVarianceDays,
+      durationVarianceDays:actualDurationDays===null?null:actualDurationDays-plannedDurationDays,lateDays};
   });
   const loads=capacity.map(c=>{
     const matching=schedule.filter(s=>s.workCentre===c.name&&!['completed','blocked'].includes(s.status));
