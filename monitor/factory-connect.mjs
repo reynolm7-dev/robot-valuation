@@ -104,7 +104,7 @@ export class PersistentEventSpool {
         throw retryError;
       });
     }
-    await this.lock.writeFile(String(process.pid) + '\\n', 'utf8');
+    await this.lock.writeFile(String(process.pid), 'utf8');
     await this.lock.sync();
     try {
       const state = JSON.parse(await readFile(this.statePath, 'utf8').catch(error => error.code === 'ENOENT' ? '{}' : Promise.reject(error)));
