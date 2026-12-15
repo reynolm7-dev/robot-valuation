@@ -47,7 +47,7 @@ export function validateReadOnlyConnector(connector={}) {
  return {valid:errors.length===0,errors};
 }
 const sanitizeRecord=value=>{if(Array.isArray(value))return value.slice(0,100).map(sanitizeRecord);if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k])=>!/(password|secret|token|api.?key|credential)/i.test(k)).slice(0,100).map(([k,v])=>[k,sanitizeRecord(v)]));if(typeof value==='string')return value.slice(0,2000);return value;};\nexport function previewConnectorBatch({connector,entityType,records=[],registry={}}={}) {
- const config=validateReadOnlyConnector(connector),errors=[...config.errors],accepted=[],unmatched=[];
+ const config=validateReadOnlyConnector(connector),errors=[...config.errors],accepted=[],unmatched=[],duplicates=[];\n const previouslySeen=new Set(list(registry.syncBatches).filter(x=>x.connectorId===connector?.id&&x.entityType===entityType).flatMap(x=>list(x.records).map(r=>clean(r.externalId))));
  if(!ENTITY_TYPES.includes(entityType))errors.push('Choose a supported canonical entity type.');
  const seen=new Set();
  list(records).slice(0,5000).forEach((record,index)=>{
@@ -60,7 +60,7 @@ const sanitizeRecord=value=>{if(Array.isArray(value))return value.slice(0,100).m
   (resolution.status==='matched'?accepted:unmatched).push(item);
  });
  if(records.length>5000)errors.push('Connector batch exceeds the 5,000-record preview limit.');
- return {valid:errors.length===0,errors,accepted,unmatched,readOnly:true,requiresExplicitSync:true};
+ return {valid:errors.length===0,errors,accepted,unmatched,duplicates,readOnly:true,requiresExplicitSync:true};
 }
 export function validateEquipmentEvents(input={}) {
  const errors=[],seen=new Set();
@@ -72,7 +72,7 @@ export function validateEquipmentEvents(input={}) {
   if(!EVENT_TYPES.includes(e.eventType))errors.push('Event '+(i+1)+': unsupported event type.');
   if(!validDate(e.occurredAt))errors.push('Event '+(i+1)+': valid event timestamp is required.');
   if(!clean(e.externalAssetId))errors.push('Event '+(i+1)+': external asset ID is required.');
-  if(e.quantity!==undefined&&(!Number.isFinite(Number(e.quantity))||Number(e.quantity)<0))errors.push('Event '+(i+1)+': quantity must be non-negative.');
+  if(e.quantity!==undefined&&(!Number.isFinite(Number(e.quantity))||Number(e.quantity)<0))errors.push('Event '+(i+1)+': quantity must be non-negative.');\n  if(['production_count','cycle_completed'].includes(e.eventType)&&(!Number.isFinite(Number(e.quantity))||Number(e.quantity)<=0||!['good','scrap'].includes(e.qualityDisposition)))errors.push('Event '+(i+1)+': production events require a positive quantity, unit and good/scrap disposition.');
   if(e.durationSeconds!==undefined&&(!Number.isFinite(Number(e.durationSeconds))||Number(e.durationSeconds)<0))errors.push('Event '+(i+1)+': duration must be non-negative.');
  });
  return {valid:errors.length===0,errors};
@@ -85,7 +85,7 @@ export function previewEquipmentEvents({events=[],connector,registry={},existing
    eventType:clean(raw.eventType??raw.event_type),occurredAt:clean(raw.occurredAt??raw.occurred_at??raw.timestamp),
    externalAssetId:clean(raw.externalAssetId??raw.external_asset_id??raw.assetId),externalWorkCentreId:clean(raw.externalWorkCentreId??raw.external_work_centre_id),
    externalOrderId:clean(raw.externalOrderId??raw.external_order_id),externalOperationId:clean(raw.externalOperationId??raw.external_operation_id),
-   quantity:raw.quantity===undefined?undefined:Number(raw.quantity),unit:clean(raw.unit),durationSeconds:raw.durationSeconds===undefined&&raw.duration_seconds===undefined?undefined:Number(raw.durationSeconds??raw.duration_seconds),
+   quantity:raw.quantity===undefined?undefined:Number(raw.quantity),unit:clean(raw.unit),qualityDisposition:clean(raw.qualityDisposition??raw.quality_disposition),durationSeconds:raw.durationSeconds===undefined&&raw.duration_seconds===undefined?undefined:Number(raw.durationSeconds??raw.duration_seconds),
    state:clean(raw.state),reason:clean(raw.reason),evidenceRef:clean(raw.evidenceRef??raw.evidence_ref)};
   const result=validateEquipmentEvents({events:[event]});
   if(!result.valid){errors.push(...result.errors.map(x=>'Row '+(index+1)+': '+x));return;}
@@ -116,5 +116,5 @@ export function approveEquipmentEvent(event,{approvedBy,approvedAt,workCentreId,
 export function eventToProductionActual(event) {
  if(!event||event.reviewStatus!=='approved'||!event.review?.approvedBy)throw new Error('Only human-approved equipment events can become production actuals.');
  if(!['production_count','cycle_completed'].includes(event.eventType))throw new Error('Event type is not a production quantity event.');
- return {id:'event-actual-'+safeId(event.idempotencyKey),orderId:event.review.orderId,operation:event.review.operationId||null,workCentre:event.review.workCentreId,date:event.occurredAt.slice(0,10),shift:'equipment_event',goodQuantity:event.quantity,scrapQuantity:0,runHours:0,downtimeMinutes:0,unit:event.unit,recordOrigin:'equipment_event',reconciliationStatus:'matched',source:{sourceSystem:event.sourceSystem,externalId:event.eventId,recordOrigin:'equipment_event',eventId:event.id,approvedBy:event.review.approvedBy,approvedAt:event.review.approvedAt}};
+ return {id:'event-actual-'+safeId(event.idempotencyKey),orderId:event.review.orderId,operation:event.review.operationId||null,workCentre:event.review.workCentreId,date:event.occurredAt.slice(0,10),shift:'equipment_event',goodQuantity:event.qualityDisposition==='good'?event.quantity:0,scrapQuantity:event.qualityDisposition==='scrap'?event.quantity:0,runHours:0,downtimeMinutes:0,unit:event.unit,recordOrigin:'equipment_event',reconciliationStatus:'matched',source:{sourceSystem:event.sourceSystem,externalId:event.eventId,recordOrigin:'equipment_event',eventId:event.id,approvedBy:event.review.approvedBy,approvedAt:event.review.approvedAt}};
 }
