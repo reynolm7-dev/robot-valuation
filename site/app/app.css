@@ -1625,3 +1625,14 @@ a.mdef { color: inherit; text-decoration: underline dotted; text-underline-offse
 .fw-project-warning { border-left:3px solid var(--accent); padding:10px 14px; background:var(--surface); }
 @media(max-width:850px) { .fw-project-fields,.fw-project-check,.fw-project-milestone { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .fw-project-fields,.fw-project-check,.fw-project-milestone,.fw-project-checklist { grid-template-columns:1fr; } .fw-project-package-head { align-items:flex-start; flex-direction:column; } }
+
+
+/* Factory operational readiness and production launch. */
+.fw-readiness-section h3 { margin:22px 0 10px; font:600 var(--fs-body)/1.3 var(--font-display); }
+.fw-readiness-gate { border:1px solid var(--hairline); border-radius:12px; padding:16px; margin:14px 0; background:var(--surface); }
+.fw-readiness-gate h4 { margin:0 0 12px; }
+.fw-readiness-fields { grid-template-columns:repeat(4,minmax(120px,1fr)); }
+.fw-readiness-trial,.fw-readiness-ramp-row { grid-template-columns:repeat(3,minmax(130px,1fr)); }
+.fw-readiness-warning { border-left:3px solid var(--accent); padding:10px 14px; background:var(--surface); }
+@media(max-width:850px) { .fw-readiness-fields,.fw-readiness-trial,.fw-readiness-ramp-row { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .fw-readiness-fields,.fw-readiness-trial,.fw-readiness-ramp-row { grid-template-columns:1fr; } }
