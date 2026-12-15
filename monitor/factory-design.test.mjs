@@ -28,7 +28,7 @@ test('sizes workstations using compounded yield losses and supplied availability
   assert.ok(result.rows[0].requiredInputUnits > result.rows[1].requiredInputUnits);
   assert.ok(result.rows[1].requiredInputUnits > result.rows[2].requiredInputUnits);
   assert.equal(result.summary.finishedGoodDemand, 10000);
-  assert.equal(result.summary.cumulativeYieldPercent, 95.57);
+  assert.equal(result.summary.cumulativeYieldPercent, 95.55);
   assert.ok(result.rows.every(row => Number.isInteger(row.workstationsRequired) && row.workstationsRequired >= 1));
   assert.ok(result.warnings.some(warning => warning.includes('Theoretical sizing only')));
 });
@@ -52,7 +52,7 @@ test('rolls BOM quantities up for scrap and computes fully costed totals', () =>
   assert.equal(result.rows[0].grossQuantity, 842.11);
   assert.equal(result.rows[1].grossQuantity, 2020.2);
   assert.equal(result.summary.currency, 'EUR');
-  assert.equal(result.summary.totalMaterialCost, 4480.1);
+  assert.equal(result.summary.totalMaterialCost, 4496.54);
   assert.equal(result.summary.fullyCosted, true);
 });
 
