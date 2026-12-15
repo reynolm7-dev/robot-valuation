@@ -1636,3 +1636,23 @@ a.mdef { color: inherit; text-decoration: underline dotted; text-underline-offse
 .fw-readiness-warning { border-left:3px solid var(--accent); padding:10px 14px; background:var(--surface); }
 @media(max-width:850px) { .fw-readiness-fields,.fw-readiness-trial,.fw-readiness-ramp-row { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .fw-readiness-fields,.fw-readiness-trial,.fw-readiness-ramp-row { grid-template-columns:1fr; } }
+
+
+/* Factory Operations: dense operational records remain scannable across desktop and mobile. */
+.fw-repeat-row.fw-operations-order { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.fw-repeat-row.fw-operations-schedule { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.fw-repeat-row.fw-operations-entry { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.fw-repeat-row.fw-operations-quality-row { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.fw-repeat-row.fw-operations-handover { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.fw-operations-summary { margin:0 0 16px 50px; max-width:1000px; }
+@media(max-width:850px) {
+  .fw-repeat-row.fw-operations-order,.fw-repeat-row.fw-operations-schedule,
+  .fw-repeat-row.fw-operations-entry,.fw-repeat-row.fw-operations-quality-row,
+  .fw-repeat-row.fw-operations-handover { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:600px) {
+  .fw-repeat-row.fw-operations-order,.fw-repeat-row.fw-operations-schedule,
+  .fw-repeat-row.fw-operations-entry,.fw-repeat-row.fw-operations-quality-row,
+  .fw-repeat-row.fw-operations-handover { grid-template-columns:1fr; }
+  .fw-operations-summary { margin-left:0; }
+}
