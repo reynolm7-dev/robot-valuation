@@ -63,12 +63,15 @@ test('schedule variance uses operation-level execution when supplied',()=>{
 });
 
 test('missing stock snapshots and unit mismatches remain unknown',()=>{
- const r=calculateMaterialPosition({materials:[],orders:[{id:'o1',quantity:10,status:'planned'}],bom:[
+ const r=calculateMaterialPosition({materials:[{sku:'A',name:'Aluminium',unit:'each',onHand:20,allocated:2,reorderPoint:2}],orders:[{id:'o1',quantity:10,status:'planned'}],bom:[
   {sku:'A',name:'Aluminium',unit:'kg',quantityPer:2},
   {sku:'B',name:'Bracket',unit:'each',quantityPer:1}
  ],execution:[],wip:[]});
- assert.equal(r.summary.missingSnapshotCount,2);
- assert.equal(r.positions.every(x=>x.available===null&&x.shortfall===null),true);
+ assert.equal(r.summary.missingSnapshotCount,1);
+ assert.equal(r.summary.unitMismatchCount,1);
+ assert.equal(r.positions.find(x=>x.sku==='A').required,null);
+ assert.equal(r.positions.find(x=>x.sku==='A').shortfall,null);
+ assert.equal(r.positions.find(x=>x.sku==='B').available,null);
 });
 test('source-scoped imports can reuse external IDs across different source systems',()=>{
  const csv='external_id,order_name,product,quantity,unit,status\nX-1,PO-X,Actuator,5,units,planned';
