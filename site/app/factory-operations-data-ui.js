@@ -5,7 +5,7 @@ const field=(name,label,value='',type='text')=>{const l=node('label',{},label),i
 const val=(root,name)=>root.querySelector('[name="'+name+'"]')?.value?.trim()||'';
 const num=(root,name)=>val(root,name)===''?0:Number(val(root,name));
 const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
-export function mountFactoryOperationsData(root,profile,getBase) {
+export function mountFactoryOperationsData(root,profile,getBase,getBom=()=>profile.product?.bom||[]) {
  const form=root.querySelector('#fwProfile'),saved=profile.site?.operations||{},host=node('div',{id:'fwOperationsData'}),section=node('section',{class:'fw-section'});
  let imported={orders:[],execution:[],materials:[],wip:[],imports:[...(saved.imports||[])]},pending=null;
  const materials=node('div',{class:'fw-repeat-list'}),wip=node('div',{class:'fw-repeat-list'}),capacity=node('div',{class:'fw-repeat-list'}),result=node('div',{class:'fw-operations-data-result','aria-live':'polite'});
@@ -47,7 +47,7 @@ export function mountFactoryOperationsData(root,profile,getBase) {
   imports:imported.imports
  });
  const validate=()=>{const d=read(),errors=[];d.materials.forEach((x,i)=>{if(!x.sku||!x.name||!x.unit||!validDate(x.asOf))errors.push('Complete material SKU, name, unit and valid snapshot date.');if(!Number.isFinite(x.onHand)||x.onHand<0||x.allocated<0||x.allocated>x.onHand||x.reorderPoint<0)errors.push('Material quantities must be non-negative and allocated cannot exceed on-hand.');});d.wip.forEach(x=>{if((!x.orderId&&!(x.reconciliationStatus==='unmatched'&&x.source?.externalId))||!x.operation||!x.workCentre||!x.unit||!validDate(x.asOf)||x.quantity<=0)errors.push('Complete each WIP order, operation, work centre, quantity, unit and as-of date, or retain an explicitly unmatched imported row.');});d.workCentreCapacity.forEach(x=>{if(!x.name||x.unitsPerHour<=0||x.hoursPerDay<=0||x.availabilityPercent<0||x.availabilityPercent>100)errors.push('Capacity needs a work centre, positive rate/hours and availability between 0 and 100%.');});return {valid:!errors.length,errors};};
- const render=()=>{result.replaceChildren();const d={...getBase(),...read()},bom=profile.product?.bom||[];
+ const render=()=>{result.replaceChildren();const d={...getBase(),...read()},bom=getBom()||profile.product?.bom||[];
  const m=calculateMaterialPosition({materials:d.materials,orders:d.orders,wip:d.wip,bom});
  const p=calculateScheduleAndCapacity({schedule:d.schedule,execution:d.execution,workCentreCapacity:d.workCentreCapacity});
  result.append(node('p',{class:'muted'},m.summary.materialCount+' components · '+m.summary.shortageCount+' known shortages · '+m.summary.missingSnapshotCount+' missing stock snapshots · '+m.summary.unitMismatchCount+' unit mismatches · '+m.summary.wipQuantity+' WIP units'));
