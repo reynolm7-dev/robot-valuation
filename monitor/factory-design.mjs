@@ -79,8 +79,7 @@ export function calculateProductionCapacity({ demand, operatingCalendar, process
     const step = ordered[index];
     const yieldRate = (step.yieldPercent ?? 100) / 100;
     const requiredInputUnits = demand.quantity / (downstreamYield * yieldRate);
-    const batchSize = step.batchSize ?? 1;
-    const batches = Math.ceil(requiredInputUnits / batchSize);
+    const batches = step.batchSize ? Math.ceil(requiredInputUnits / step.batchSize) : 1;
     const runSeconds = requiredInputUnits * step.cycleTimeSeconds;
     const setupSeconds = batches * (step.setupTimeSeconds ?? 0);
     const workloadSeconds = runSeconds + setupSeconds;
