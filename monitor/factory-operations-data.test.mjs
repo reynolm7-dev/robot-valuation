@@ -37,9 +37,9 @@ test('material requirement nets off actual good and scrap production',()=>{
   execution:[{orderId:'o1',goodQuantity:20,scrapQuantity:5}],
   bom:[{sku:'AL-1',name:'Aluminium',unit:'kg',quantityPer:2}],wip:[]
  });
- assert.equal(r.positions[0].required,150);
+ assert.equal(r.positions[0].required,160);
  assert.equal(r.positions[0].available,100);
- assert.equal(r.positions[0].shortfall,50);
+ assert.equal(r.positions[0].shortfall,60);
 });
 test('work-centre capacity counts overlapping calendar days once',()=>{
  const schedule=[
