@@ -73,7 +73,7 @@ test('scrap-count equipment events become scrap actuals, never good output',()=>
 });
 test('connector batches suppress external IDs already staged in prior batches',()=>{
  const connector={id:'erp',name:'ERP',connectorType:'erp',mode:'read_only'};
- const registry={...registry,syncBatches:[{connectorId:'erp',entityType:'asset',records:[{externalId:'robot-01'}]}]};
- const p=previewConnectorBatch({connector,entityType:'asset',records:[{externalId:'robot-01'}],registry});
+ const stagedRegistry={...registry,syncBatches:[{connectorId:'erp',entityType:'asset',records:[{externalId:'robot-01'}]}]};
+ const p=previewConnectorBatch({connector,entityType:'asset',records:[{externalId:'robot-01'}],registry:stagedRegistry});
  assert.equal(p.accepted.length,0);assert.equal(p.duplicates.length,1);
 });
