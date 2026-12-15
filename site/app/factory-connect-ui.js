@@ -1,4 +1,4 @@
-import { rest, rpc, invokeFunction, SUPABASE_URL } from './api.js';
+import { rest, rpc, invokeFunction, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { validateODataConnection } from '../../integrations/odata-v4.mjs';
 
 const node = (tag, attrs = {}, value = '') => {
@@ -237,6 +237,7 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
     value.value=[
       'HALBERD_RTDE_HOST=replace-with-robot-ip-or-hostname',
       'HALBERD_FACTORY_CONNECT_URL='+SUPABASE_URL+'/functions/v1/factory-equipment-ingest',
+      'HALBERD_SUPABASE_PUBLISHABLE_KEY='+SUPABASE_KEY,
       'HALBERD_DEVICE_ID='+deviceId,
       'HALBERD_WORKSPACE_ID='+workspaceId,
       'HALBERD_ASSET_CANONICAL_ID='+assetCanonicalId,
