@@ -121,8 +121,8 @@ Deno.serve(async request => {
     fieldMap: connection.field_map, pageSize: connection.page_size, readOnly: true
   };
   const validated = validateODataConnectionTyped(configInput);
-  if (!validated.valid || !config || connection.provider !== 'odata_v4') return json({ error: 'Connector configuration is invalid.', details: validated.errors }, 422);
-  const config: Record<string, any> = config;
+  if (!validated.valid || !validated.config || connection.provider !== 'odata_v4') return json({ error: 'Connector configuration is invalid.', details: validated.errors }, 422);
+  const config: Record<string, any> = validated.config;
 
   let token: string;
   const { data: secret, error: secretError } = await adminDb.rpc('factory_source_secret', { p_connection: connection.id });
