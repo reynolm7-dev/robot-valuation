@@ -20,7 +20,7 @@ const options = (values, value, labels = {}) => values.map(v =>
   `<option value="${v}"${selected(value, v)}>${labels[v] || v.replaceAll('_', ' ')}</option>`).join('');
 
 function stepRow(step = {}) {
-  return `<div class="fw-repeat-row" data-step-row>
+  return `<div class="fw-repeat-row" data-step-row data-record-id="${esc(step.id || id())}">
     <label>Process step<input name="stepName" maxlength="100" value="${esc(step.name || '')}" placeholder="e.g. CNC machining" required></label>
     <label>Cycle time (seconds)<input name="cycleTimeSeconds" type="number" min="0.01" step="0.01" value="${esc(step.cycleTimeSeconds ?? '')}" placeholder="Optional"></label>
     <label>Yield (%)<input name="yieldPercent" type="number" min="0.01" max="100" step="0.01" value="${esc(step.yieldPercent ?? '')}" placeholder="Optional"></label>
@@ -29,7 +29,7 @@ function stepRow(step = {}) {
   </div>`;
 }
 function assumptionRow(item = {}) {
-  return `<div class="fw-repeat-row fw-assumption-row" data-assumption-row>
+  return `<div class="fw-repeat-row fw-assumption-row" data-assumption-row data-record-id="${esc(item.id || id())}">
     <label>What are you assuming?<input name="assumptionSubject" maxlength="120" value="${esc(item.subject || '')}" placeholder="e.g. Available production hours" required></label>
     <label>Value<input name="assumptionValue" maxlength="100" value="${esc(item.value ?? '')}" placeholder="e.g. 2,000" required></label>
     <label>Unit<input name="assumptionUnit" maxlength="40" value="${esc(item.unit || '')}" placeholder="hours / month" required></label>
@@ -74,7 +74,7 @@ function detailMarkup(profile, row) {
         ${field('Industry','industry',p.industry || '','text','placeholder="e.g. Robotics, medical devices, food manufacturing"')}
         <label>Manufacturing stage<select name="manufacturingStage"><option value="">Not specified</option>${options(STAGES.map(x=>x[0]),p.manufacturingStage,Object.fromEntries(STAGES))}</select></label>
         <label>Target launch date<input name="targetLaunchDate" type="date" value="${esc(p.targetLaunchDate || '')}"></label>
-        <label>Workspace status<select name="status">${options(['planned','in_progress','connected'],p.status || 'planned',{planned:'Planned',in_progress:'In progress',connected:'Connected'})}</select></label>
+        <label>Workspace status<select name="status">${options(['planned','in_progress'],p.status === 'in_progress' ? 'in_progress' : 'planned',{planned:'Planned',in_progress:'In progress'})}</select></label>
         ${field('Proposed site / location','siteLocation',site.location || '','text','placeholder="Town, region or address"')}
       </div>
     </section>
@@ -145,7 +145,7 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
       const data = new FormData(form), previous = row.profile;
       const steps = [...root.querySelectorAll('[data-step-row]')].map((el, index) => {
         const get = name => el.querySelector(`[name="${name}"]`)?.value?.trim() || '';
-        const step = { id: id(), order: index + 1, name: get('stepName') };
+        const step = { id: el.dataset.recordId || id(), order: index + 1, name: get('stepName') };
         const cycle = get('cycleTimeSeconds'), yieldPct = get('yieldPercent'), source = get('stepSource');
         if (cycle) step.cycleTimeSeconds = Number(cycle);
         if (yieldPct) step.yieldPercent = Number(yieldPct);
@@ -154,7 +154,7 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
       });
       const assumptions = [...root.querySelectorAll('[data-assumption-row]')].map(el => {
         const get = name => el.querySelector(`[name="${name}"]`)?.value?.trim() || '';
-        return { id: id(), subject: get('assumptionSubject'), value: get('assumptionValue'),
+        return { id: el.dataset.recordId || id(), subject: get('assumptionSubject'), value: get('assumptionValue'),
           unit: get('assumptionUnit'), sourceType: get('assumptionSourceType'), basis: get('assumptionBasis'),
           confidence: get('assumptionConfidence') };
       });
