@@ -61,3 +61,25 @@ test('schedule variance uses operation-level execution when supplied',()=>{
  assert.equal(r.variances[0].quantityVariance,-15);
  assert.equal(r.variances[0].actualFinish,'2027-02-02');
 });
+
+test('missing stock snapshots and unit mismatches remain unknown',()=>{
+ const r=calculateMaterialPosition({materials:[],orders:[{id:'o1',quantity:10,status:'planned'}],bom:[
+  {sku:'A',name:'Aluminium',unit:'kg',quantityPer:2},
+  {sku:'B',name:'Bracket',unit:'each',quantityPer:1}
+ ],execution:[],wip:[]});
+ assert.equal(r.summary.missingSnapshotCount,2);
+ assert.equal(r.positions.every(x=>x.available===null&&x.shortfall===null),true);
+});
+test('source-scoped imports can reuse external IDs across different source systems',()=>{
+ const csv='external_id,order_name,product,quantity,unit,status\nX-1,PO-X,Actuator,5,units,planned';
+ const erp=previewOperationsImport({csv,type:'orders',sourceSystem:'ERP'});
+ const first=applyOperationsImport({orders:[],execution:[],imports:[],materials:[],wip:[]},erp,'orders');
+ const mes=previewOperationsImport({csv,type:'orders',sourceSystem:'MES',existing:first});
+ assert.equal(mes.accepted.length,1);
+});
+test('work-centre with no scheduled work is not flagged as constrained',()=>{
+ const r=calculateScheduleAndCapacity({schedule:[],execution:[],workCentreCapacity:[
+  {name:'CNC-1',unitsPerHour:10,hoursPerDay:8,availabilityPercent:85}
+ ]});
+ assert.equal(r.loads[0].constrained,false);
+});
