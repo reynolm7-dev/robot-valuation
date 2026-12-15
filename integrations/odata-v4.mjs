@@ -101,7 +101,7 @@ function sameService(next, root) {
 }
 
 /** @param {{config:ODataConnectionConfig,cursor?:{nextLink?:string|null,deltaLink?:string|null}|null,watermark?:string|null}} input */
-export function buildODataRequest(input = {}) {
+export function buildODataRequest(input) {
   const { config, root } = serviceRoot(input.config || {});
   if (input.cursor?.nextLink) return { method: 'GET', url: sameService(input.cursor.nextLink, root).toString() };
   if (input.cursor?.deltaLink) return { method: 'GET', url: sameService(input.cursor.deltaLink, root).toString() };
@@ -129,7 +129,7 @@ export function parseODataPage(payload) {
 }
 
 /** @param {Record<string,unknown>} raw @param {ODataConnectionConfig} configInput */
-export function normalizeODataRecord(raw = {}, configInput = {}) {
+export function normalizeODataRecord(raw, configInput) {
   const checked = validateODataConnection(configInput);
   if (!checked.valid || !checked.config) return { valid: false, errors: checked.errors, record: null };
   const config = checked.config, map = config.fieldMap, errors = [];
@@ -225,7 +225,7 @@ export function retryDelayMs(attempt, retryAfter = null, baseMs = 1000, maxMs = 
 }
 
 /** @param {{config:ODataConnectionConfig,cursor?:{nextLink?:string|null,deltaLink?:string|null}|null,watermark?:string|null,accessToken:string,fetchImpl?:typeof fetch,timeoutMs?:number,maxResponseBytes?:number}} options */
-export async function fetchODataPage({ config, cursor, watermark, accessToken, fetchImpl = fetch, timeoutMs = 15000, maxResponseBytes = 5000000 } = {}) {
+export async function fetchODataPage({ config, cursor, watermark, accessToken, fetchImpl = fetch, timeoutMs = 15000, maxResponseBytes = 5000000 }) {
   if (!clean(accessToken)) throw new Error('A server-side access token is required.');
   const request = buildODataRequest({ config, cursor, watermark });
   const response = await fetchImpl(request.url, {
