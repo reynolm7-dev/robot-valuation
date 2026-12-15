@@ -36,7 +36,7 @@ export function mountFactoryOperationsData(root,profile,getBase,getBom=()=>profi
  imported.orders=applied.orders.filter(x=>x.source?.externalId);
  imported.execution=applied.execution.filter(x=>x.source?.externalId);
  imported.materials=applied.materials;
- imported.wip=applied.wip.filter(x=>!read().wip.some(b=>b.id===x.id));
+ imported.wip=applied.wip.filter(x=>x.source?.externalId);
  imported.imports=applied.imports;pending=null;apply.disabled=true;feedback.textContent='Import staged. Save the factory profile to persist records and the audit trail.';render();}catch(e){feedback.textContent=e.message;}});
  section.append(type,source,file,upload,csv,preview,apply,feedback,node('h2',{},'Material, schedule & capacity analysis'),result);
  host.append(section);form.insertBefore(host,form.querySelector('.fw-savebar'));
