@@ -116,6 +116,20 @@ try {
   await page.locator('.fw-utility-row input[name="demandFactor"]').fill('0.8');
   await page.locator('.fw-utility-row input[name="source"]').fill('Supplier datasheet');
   if (!(await page.locator('#fwUtilities').getByText('24 kW').isVisible())) throw new Error('Diversified electrical load did not render');
+  await page.locator('#fwProcurement button').filter({ hasText: 'Add procurement line' }).click();
+  await page.locator('.fw-procurement-line input[name="itemName"]').fill('CNC production centre');
+  await page.locator('.fw-procurement-line input[name="quantity"]').fill('2');
+  await page.locator('.fw-procurement-line input[name="unit"]').fill('machines');
+  await page.locator('.fw-procurement-line button').filter({ hasText: 'Add supplier offer' }).click();
+  await page.locator('.fw-procurement-offer input[name="supplier"]').fill('Example Machine Supplier');
+  await page.locator('.fw-procurement-offer input[name="offerReference"]').fill('QUOTE-001');
+  await page.locator('.fw-procurement-offer input[name="unitPrice"]').fill('45000');
+  await page.locator('.fw-procurement-offer input[name="currency"]').fill('EUR');
+  await page.locator('.fw-procurement-offer input[name="leadTimeDays"]').fill('90');
+  await page.locator('.fw-procurement-offer input[name="offerSource"]').fill('Supplier quotation PDF');
+  await page.locator('.fw-procurement-offer input[type="radio"]').check();
+  if (!(await page.locator('#fwProcurement').getByText('90,000.00').isVisible())) throw new Error('Preferred supplier offer CapEx did not render');
+
 
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
@@ -139,7 +153,10 @@ try {
       || saved.site?.layout?.zones?.[0]?.name !== 'CNC cell'
       || saved.site?.layout?.infrastructure?.[0]?.value !== 45
       || saved.site?.utilities?.requirements?.[0]?.value !== 30
-      || saved.site?.utilities?.electrical?.supplyVoltageV !== 400) {
+      || saved.site?.utilities?.electrical?.supplyVoltageV !== 400
+      || saved.site?.procurement?.items?.[0]?.name !== 'CNC production centre'
+      || saved.site?.procurement?.items?.[0]?.offers?.[0]?.supplier !== 'Example Machine Supplier'
+      || saved.site?.procurement?.items?.[0]?.offers?.[0]?.preferred !== true) {
     throw new Error('Saved factory profile did not contain the edited product, process and assumption');
   }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
