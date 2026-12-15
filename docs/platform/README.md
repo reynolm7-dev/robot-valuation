@@ -208,3 +208,11 @@ public repository.
 - Added deterministic verification gates for clock quality, canonical order/work-centre/operation mappings and unit conversion.
 - Accepted cycle-completion events can create verified production actuals transactionally; counters, machine states, alarms and quality events are stored as informational data only in this release.
 - Actuals are not yet merged into the Factory Operations dashboard, and no OPC UA/MQTT edge gateway is deployed. See [27-equipment-event-pipeline.md](27-equipment-event-pipeline.md).
+
+
+### 15 December 2026: Factory Connect workspace UI
+- Added OData v4 connection setup, source-field mapping, Vault credential provisioning/rotation, manual sync and connection deletion.
+- Added canonical-asset-bound event-device provisioning, one-time token display, rotation and revocation.
+- Added a verified production actuals table sourced from the event pipeline.
+- UI permissions are backed by RLS and role-gated RPCs; no secrets are stored in the factory profile.
+- Source reconciliation UI, OPC UA/MQTT gateway, and integration into planned-versus-actual calculations remain later steps. See [28-factory-connect-ui.md](28-factory-connect-ui.md).

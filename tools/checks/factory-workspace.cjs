@@ -65,6 +65,10 @@ try {
   await page.locator('#fwCreate button[type="submit"]').click();
   await page.waitForURL(/#\/factories\/11111111-2222-4333-8444-555555555555$/);
   await page.waitForSelector('#fwProfile');
+  await page.waitForSelector('#fwConnect');
+  if (!(await page.locator('#fwConnect h2').filter({ hasText: 'Connect the factory' }).isVisible())) throw new Error('Factory Connect section did not mount');
+  if (!(await page.locator('#fwConnect [data-create-connection]').isVisible())) throw new Error('ERP/MES connection form did not render');
+  if (!(await page.locator('#fwConnect [data-create-device]').isDisabled())) throw new Error('Device provisioning must wait until a canonical asset exists');
   if (!(await page.locator('h1').filter({ hasText: 'Northstar Robotics' }).isVisible())) throw new Error('Factory profile route did not load');
   if (errors.length) throw new Error('Browser errors during workspace mount: ' + errors.join(' | '));
   await page.locator('input[name="industry"]').fill('Robotics');
