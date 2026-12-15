@@ -6,7 +6,7 @@ const val=(root,name)=>root.querySelector('[name="'+name+'"]')?.value?.trim()||'
 const num=(root,name)=>val(root,name)===''?0:Number(val(root,name));
 export function mountFactoryOperationsData(root,profile,getBase) {
  const form=root.querySelector('#fwProfile'),saved=profile.site?.operations||{},host=node('div',{id:'fwOperationsData'}),section=node('section',{class:'fw-section'});
- let imported={orders:[],execution:[],materials:[],wip:[],imports:[]},pending=null;
+ let imported={orders:[],execution:[],materials:[],wip:[],imports:[...(saved.imports||[])]},pending=null;
  const materials=node('div',{class:'fw-repeat-list'}),wip=node('div',{class:'fw-repeat-list'}),capacity=node('div',{class:'fw-repeat-list'}),result=node('div',{class:'fw-operations-data-result','aria-live':'polite'});
  const remove=card=>{const b=node('button',{type:'button',class:'secondary'},'Remove');b.addEventListener('click',()=>{card.remove();render();});return b;};
  const addMaterial=(x={})=>{const c=node('article',{class:'fw-repeat-row fw-operations-material','data-material':'','data-id':x.id||uid()});
@@ -25,16 +25,22 @@ export function mountFactoryOperationsData(root,profile,getBase) {
  const type=node('select',{name:'importType'});[['orders','Production orders'],['execution','Production actuals'],['materials','Material snapshots'],['wip','Work-in-progress']].forEach(([v,l])=>type.append(node('option',{value:v},l)));
  const source=field('importSource','Source system','CSV'),file=field('importFile','File / export name','pasted.csv'),csv=node('textarea',{name:'csv',rows:'7',placeholder:'external_id,order_name,product,quantity,unit,status\nERP-001,PO-1002,Actuator B,250,units,planned'});
  const feedback=node('div',{class:'fw-import-feedback','aria-live':'polite'}),preview=node('button',{type:'button',class:'secondary'},'Preview CSV'),apply=node('button',{type:'button'},'Import validated rows');apply.disabled=true;
- preview.addEventListener('click',()=>{pending=previewOperationsImport({csv:csv.value,type:type.value,sourceSystem:val(section,'importSource'),fileName:val(section,'importFile'),existing:{...getBase(),...read()}});feedback.replaceChildren();apply.disabled=!pending.valid||!pending.accepted.length;
+ preview.addEventListener('click',()=>{pending=previewOperationsImport({csv:csv.value,type:type.value,sourceSystem:val(section,'importSource'),fileName:val(section,'importFile'),existing:{...getBase(),...read(),orders:[...getBase().orders,...imported.orders],execution:[...getBase().execution,...imported.execution]}});feedback.replaceChildren();apply.disabled=!pending.valid||!pending.accepted.length;
  feedback.append(node('p',{class:pending.valid?'muted':'fw-message bad'},pending.valid?pending.accepted.length+' valid rows; '+pending.duplicates.length+' duplicate rows will be skipped.':'Import preview has validation errors.'));
  [...pending.errors,...pending.duplicates.map(x=>'Row '+x.rowNumber+': '+x.reason)].forEach(x=>feedback.append(node('p',{class:'muted'},x)));
  });
- apply.addEventListener('click',()=>{if(!pending?.valid)return;try{const combined={...getBase(),...read()};imported=applyOperationsImport(combined,pending,type.value);pending=null;apply.disabled=true;feedback.textContent='Import staged. Save the factory profile to persist records and the audit trail.';render();}catch(e){feedback.textContent=e.message;}});
+ apply.addEventListener('click',()=>{if(!pending?.valid)return;try{const base=getBase(),combined={...base,...read(),orders:[...base.orders,...imported.orders],execution:[...base.execution,...imported.execution]};
+ const applied=applyOperationsImport(combined,pending,type.value);
+ imported.orders=applied.orders.filter(x=>!base.orders.some(b=>b.id===x.id));
+ imported.execution=applied.execution.filter(x=>!base.execution.some(b=>b.id===x.id));
+ imported.materials=applied.materials.filter(x=>!read().materials.some(b=>b.sku===x.sku));
+ imported.wip=applied.wip.filter(x=>!read().wip.some(b=>b.id===x.id));
+ imported.imports=applied.imports;pending=null;apply.disabled=true;feedback.textContent='Import staged. Save the factory profile to persist records and the audit trail.';render();}catch(e){feedback.textContent=e.message;}});
  section.append(type,source,file,csv,preview,apply,feedback,node('h2',{},'Material, schedule & capacity analysis'),result);
  host.append(section);form.insertBefore(host,form.querySelector('.fw-savebar'));
  const read=()=>({
-  orders:[...imported.orders],execution:[...imported.execution],materials:[...materials.querySelectorAll('[data-material]')].map(c=>({id:c.dataset.id,sku:val(c,'sku'),name:val(c,'name'),unit:val(c,'unit'),onHand:num(c,'onHand'),allocated:num(c,'allocated'),reorderPoint:num(c,'reorderPoint'),asOf:val(c,'asOf'),location:val(c,'location')||null})).filter(x=>x.sku||x.name),
-  wip:[...wip.querySelectorAll('[data-wip]')].map(c=>({id:c.dataset.id,orderId:val(c,'orderId'),operation:val(c,'operation'),workCentre:val(c,'workCentre'),quantity:num(c,'quantity'),unit:val(c,'unit'),asOf:val(c,'asOf'),sourceRef:val(c,'sourceRef')||null})).filter(x=>x.orderId||x.operation||x.quantity),
+  orders:[...getBase().orders,...imported.orders],execution:[...getBase().execution,...imported.execution],materials:[...materials.querySelectorAll('[data-material]')].map(c=>({id:c.dataset.id,sku:val(c,'sku'),name:val(c,'name'),unit:val(c,'unit'),onHand:num(c,'onHand'),allocated:num(c,'allocated'),reorderPoint:num(c,'reorderPoint'),asOf:val(c,'asOf'),location:val(c,'location')||null})).filter(x=>x.sku||x.name).concat(imported.materials),
+  wip:[...wip.querySelectorAll('[data-wip]')].map(c=>({id:c.dataset.id,orderId:val(c,'orderId'),operation:val(c,'operation'),workCentre:val(c,'workCentre'),quantity:num(c,'quantity'),unit:val(c,'unit'),asOf:val(c,'asOf'),sourceRef:val(c,'sourceRef')||null})).filter(x=>x.orderId||x.operation||x.quantity).concat(imported.wip),
   workCentreCapacity:[...capacity.querySelectorAll('[data-capacity]')].map(c=>({id:c.dataset.id,name:val(c,'name'),unitsPerHour:num(c,'unitsPerHour'),hoursPerDay:num(c,'hoursPerDay'),availabilityPercent:num(c,'availabilityPercent'),source:val(c,'source')||null})).filter(x=>x.name),
   imports:imported.imports
  });
