@@ -51,7 +51,8 @@ export function validateReadOnlyConnector(connector={}) {
  if(forbidden.length)errors.push('Do not store credentials or secrets in the factory profile; use a server-side secret store.');
  return {valid:errors.length===0,errors};
 }
-const sanitizeRecord=value=>{if(Array.isArray(value))return value.slice(0,100).map(sanitizeRecord);if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k])=>!/(password|secret|token|api.?key|credential)/i.test(k)).slice(0,100).map(([k,v])=>[k,sanitizeRecord(v)]));if(typeof value==='string')return value.slice(0,2000);return value;};
+const SECRET_FIELD=/(password|secret|token|api.?key|credential|authorization|cookie|private.?key|bearer)/i;
+const sanitizeRecord=(value,depth=0)=>{if(depth>8)return '[truncated]';if(Array.isArray(value))return value.slice(0,100).map(v=>sanitizeRecord(v,depth+1));if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k])=>!SECRET_FIELD.test(k)).slice(0,100).map(([k,v])=>[k,sanitizeRecord(v,depth+1)]));if(typeof value==='string')return value.slice(0,2000);return value;};
 export function previewConnectorBatch({connector,entityType,records=[],registry={}}={}) {
  const config=validateReadOnlyConnector(connector),errors=[...config.errors],accepted=[],unmatched=[],duplicates=[];
  const previouslySeen=new Set(list(registry.syncBatches).filter(x=>x.connectorId===connector?.id&&x.entityType===entityType).flatMap(x=>list(x.records).map(r=>clean(r.externalId))));
