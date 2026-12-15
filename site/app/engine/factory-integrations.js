@@ -114,7 +114,7 @@ export function approveEquipmentEvent(event,{approvedBy,approvedAt,workCentreId,
  if(!Number.isFinite(event.quantity)||event.quantity<=0||!clean(event.unit))throw new Error('A positive quantity and unit are required for a production actual.');
  if(!clean(workCentreId||event.canonicalWorkCentreId))throw new Error('Map the event to a canonical work centre before approval.');
  if(!clean(orderId||event.canonicalOrderId))throw new Error('Reconcile the event to a canonical production order before approval.');
- return {...event,reviewStatus:'approved',review:{approvedBy:clean(approvedBy),approvedAt,workCentreId:workCentreId||event.canonicalWorkCentreId,orderId:orderId||event.canonicalOrderId,operationId:operationId||event.canonicalOperationId}};
+ return {...event,reviewStatus:'approved',review:{approvedBy:clean(approvedBy),approvedAt,workCentreId:workCentreId||null,orderId:orderId||null,canonicalWorkCentreId:event.canonicalWorkCentreId,canonicalOrderId:event.canonicalOrderId,operationId:operationId||event.canonicalOperationId}};
 }
 export function eventToProductionActual(event) {
  if(!event||event.reviewStatus!=='approved'||!event.review?.approvedBy)throw new Error('Only human-approved equipment events can become production actuals.');
