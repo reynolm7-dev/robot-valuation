@@ -147,10 +147,10 @@ export function calculateMaterialPosition(input={}) {
       shortfall:!stock||unitMismatch?null:Math.max(0,required-available),snapshotMissing:!stock,unitMismatch,
       asOf:stock?.asOf||null,reorderPoint:stock?.reorderPoint??null,belowReorder:!!stock&&available<=stock.reorderPoint};
   });
-  const wipQuantity=wip.reduce((n,x)=>n+x.quantity,0);
+  const wipByUnit=[...new Set(wip.map(x=>x.unit).filter(Boolean))].map(unit=>({unit,quantity:wip.filter(x=>x.unit===unit).reduce((n,x)=>n+x.quantity,0)}));\n  const availableByUnit=[...new Set(positions.filter(x=>x.available!==null).map(x=>x.unit))].map(unit=>({unit,quantity:positions.filter(x=>x.available!==null&&x.unit===unit).reduce((n,x)=>n+x.available,0)}));
   return {positions,summary:{materialCount:positions.length,shortageCount:positions.filter(x=>x.shortfall>0).length,
     missingSnapshotCount:positions.filter(x=>x.snapshotMissing).length,unitMismatchCount:positions.filter(x=>x.unitMismatch).length,
-    totalAvailable:positions.filter(x=>x.available!==null).reduce((n,x)=>n+x.available,0),wipQuantity},
+    availableByUnit,wipRecordCount:wip.length,wipByUnit},
     unmatchedWip:wip.filter(x=>!x.orderId).length,
     warnings:['Material requirements are indicative: each open order is compared with the supplied BOM and net of recorded good and scrap output; no inventory reservations or purchasing commitments are inferred.',
       'Missing stock snapshots and BOM/stock unit mismatches are shown as unknown rather than silently treated as zero.',
@@ -188,7 +188,7 @@ export function calculateScheduleAndCapacity(input={}) {
     const required=details.reduce((n,x)=>n+(x.requiredHours||0),0);
     return {name:c.name,scheduleCount:matching.length,requiredHours:round(required),availableHours:round(available),
       loadPercent:available>0?round(required/available*100):null,overloadHours:round(Math.max(0,required-available)),
-      constrained:available===0||required>available,details};
+      constrained:matching.length>0&&(available===0||required>available),details};
   });
   return {variances,loads,summary:{scheduledOperations:schedule.length,constrainedWorkCentres:loads.filter(x=>x.constrained).length,
     lateOperations:variances.filter(x=>x.lateDays>0).length,operationsWithActuals:variances.filter(x=>x.actualStart).length},
