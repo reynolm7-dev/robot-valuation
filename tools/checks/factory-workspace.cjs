@@ -59,6 +59,8 @@ await context.route('https://uwouctuodptedoccymea.supabase.co/rest/v1/**', async
 
 try {
   const page = await context.newPage(), errors = [];
+  page.on('response', response => { if (response.status() >= 400 && !/favicon/i.test(response.url())) errors.push('HTTP ' + response.status() + ' ' + response.url()); });
+  page.on('requestfailed', request => errors.push('REQUEST ' + request.url() + ' ' + (request.failure()?.errorText || 'failed')));
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(BASE + 'app/#/factories', { waitUntil: 'networkidle' });
   await page.waitForSelector('#fwCreate');
