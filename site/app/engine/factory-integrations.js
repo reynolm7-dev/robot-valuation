@@ -46,14 +46,16 @@ export function validateReadOnlyConnector(connector={}) {
  if(forbidden.length)errors.push('Do not store credentials or secrets in the factory profile; use a server-side secret store.');
  return {valid:errors.length===0,errors};
 }
-const sanitizeRecord=value=>{if(Array.isArray(value))return value.slice(0,100).map(sanitizeRecord);if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k])=>!/(password|secret|token|api.?key|credential)/i.test(k)).slice(0,100).map(([k,v])=>[k,sanitizeRecord(v)]));if(typeof value==='string')return value.slice(0,2000);return value;};\nexport function previewConnectorBatch({connector,entityType,records=[],registry={}}={}) {
- const config=validateReadOnlyConnector(connector),errors=[...config.errors],accepted=[],unmatched=[],duplicates=[];\n const previouslySeen=new Set(list(registry.syncBatches).filter(x=>x.connectorId===connector?.id&&x.entityType===entityType).flatMap(x=>list(x.records).map(r=>clean(r.externalId))));
+const sanitizeRecord=value=>{if(Array.isArray(value))return value.slice(0,100).map(sanitizeRecord);if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k])=>!/(password|secret|token|api.?key|credential)/i.test(k)).slice(0,100).map(([k,v])=>[k,sanitizeRecord(v)]));if(typeof value==='string')return value.slice(0,2000);return value;};
+export function previewConnectorBatch({connector,entityType,records=[],registry={}}={}) {
+ const config=validateReadOnlyConnector(connector),errors=[...config.errors],accepted=[],unmatched=[],duplicates=[];
+ const previouslySeen=new Set(list(registry.syncBatches).filter(x=>x.connectorId===connector?.id&&x.entityType===entityType).flatMap(x=>list(x.records).map(r=>clean(r.externalId))));
  if(!ENTITY_TYPES.includes(entityType))errors.push('Choose a supported canonical entity type.');
  const seen=new Set();
  list(records).slice(0,5000).forEach((record,index)=>{
   const externalId=clean(record.externalId??record.external_id??record.id);
   if(!externalId){errors.push('Record '+(index+1)+': external ID is required.');return;}
-  if(seen.has(externalId)){errors.push('Record '+(index+1)+': duplicate external ID in this batch.');return;}
+  if(seen.has(externalId)||previouslySeen.has(externalId)){duplicates.push({externalId,reason:'External ID already staged for this connector and entity type.'});return;}
   seen.add(externalId);
   const resolution=resolveCanonicalIdentity(registry,{entityType,sourceSystem:connector?.name,externalId});
   const item={externalId,sourceSystem:clean(connector?.name),entityType,canonicalId:resolution.canonicalId,record:sanitizeRecord(record),resolution:resolution.status};
@@ -72,7 +74,8 @@ export function validateEquipmentEvents(input={}) {
   if(!EVENT_TYPES.includes(e.eventType))errors.push('Event '+(i+1)+': unsupported event type.');
   if(!validDate(e.occurredAt))errors.push('Event '+(i+1)+': valid event timestamp is required.');
   if(!clean(e.externalAssetId))errors.push('Event '+(i+1)+': external asset ID is required.');
-  if(e.quantity!==undefined&&(!Number.isFinite(Number(e.quantity))||Number(e.quantity)<0))errors.push('Event '+(i+1)+': quantity must be non-negative.');\n  if(['production_count','cycle_completed'].includes(e.eventType)&&(!Number.isFinite(Number(e.quantity))||Number(e.quantity)<=0||!['good','scrap'].includes(e.qualityDisposition)))errors.push('Event '+(i+1)+': production events require a positive quantity, unit and good/scrap disposition.');
+  if(e.quantity!==undefined&&(!Number.isFinite(Number(e.quantity))||Number(e.quantity)<0))errors.push('Event '+(i+1)+': quantity must be non-negative.');
+  if(['production_count','cycle_completed'].includes(e.eventType)&&(!Number.isFinite(Number(e.quantity))||Number(e.quantity)<=0||!clean(e.unit)||!['good','scrap'].includes(e.qualityDisposition)))errors.push('Event '+(i+1)+': production events require a positive quantity, unit and good/scrap disposition.');
   if(e.durationSeconds!==undefined&&(!Number.isFinite(Number(e.durationSeconds))||Number(e.durationSeconds)<0))errors.push('Event '+(i+1)+': duration must be non-negative.');
  });
  return {valid:errors.length===0,errors};
