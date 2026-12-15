@@ -8,7 +8,7 @@ This phase extends the manual production workspace with a source-aware data laye
 
 - Inventory snapshots record SKU, description, unit, on-hand, allocated, reorder point, location and as-of date.
 - Available stock is on-hand less allocated stock.
-- BOM demand is calculated for open orders using quantity per product and the BOM scrap allowance, then reduced by recorded good and scrap production.
+- BOM demand is calculated for open orders using quantity per product and the BOM scrap allowance, then reduced by recorded good output only. Scrap does not fulfil the good-unit order quantity; the BOM scrap allowance is applied to the remaining good-unit requirement.
 - A missing snapshot or a BOM/stock unit mismatch produces an unknown requirement/shortfall, not an assumed zero.
 - Snapshot date and location remain visible; the platform does not assume incoming purchase orders are available stock.
 
