@@ -151,7 +151,7 @@ try {
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
   await page.locator('[data-assumption-row] input[name="assumptionUnit"]').fill('hours/month');
   await page.locator('#fwCalculate').click();
-  if (!(await page.locator('.fw-kpis').isVisible())) throw new Error('Capacity calculation summary did not render');
+  if (!(await page.locator('#fwDesignResult .fw-kpis').isVisible())) throw new Error('Capacity calculation summary did not render');
   if (!(await page.locator('.fw-material-total').isVisible())) throw new Error('Material requirement summary did not render');
   if (!(await page.locator('#fwEquipmentResult').getByText('EUR 45,000').isVisible())) throw new Error('Equipment CapEx estimate did not render');
   await page.locator('#fwProfile button[type="submit"]').click();
