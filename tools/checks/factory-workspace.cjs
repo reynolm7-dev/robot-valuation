@@ -165,6 +165,40 @@ try {
   await page.locator('.fw-readiness-ramp-row input[name="rampDate"]').fill('2027-02-08');
   await page.locator('.fw-readiness-ramp-row input[name="targetOutput"]').fill('500');
   await page.locator('.fw-readiness-ramp-row input[name="actualOutput"]').fill('400');
+  await page.locator('#fwOperations button').filter({ hasText: 'Add production order' }).click();
+  await page.locator('.fw-operations-order input[name="orderName"]').fill('PO-1001');
+  await page.locator('.fw-operations-order input[name="orderProduct"]').fill('Electric actuator');
+  await page.locator('.fw-operations-order input[name="orderQuantity"]').fill('100');
+  await page.locator('.fw-operations-order input[name="orderUnit"]').fill('units');
+  await page.locator('.fw-operations-order select[name="orderStatus"]').selectOption('in_progress');
+  await page.locator('#fwOperations button').filter({ hasText: 'Add scheduled operation' }).click();
+  await page.locator('.fw-operations-schedule select[name="scheduleOrder"]').selectOption({ label: 'PO-1001' });
+  await page.locator('.fw-operations-schedule input[name="scheduleOperation"]').fill('CNC machining');
+  await page.locator('.fw-operations-schedule input[name="scheduleWorkCentre"]').fill('CNC-01');
+  await page.locator('.fw-operations-schedule input[name="scheduleStart"]').fill('2027-02-01');
+  await page.locator('.fw-operations-schedule input[name="scheduleEnd"]').fill('2027-02-02');
+  await page.locator('.fw-operations-schedule input[name="scheduleQty"]').fill('100');
+  await page.locator('#fwOperations button').filter({ hasText: 'Add production record' }).click();
+  await page.locator('.fw-operations-entry select[name="executionOrder"]').selectOption({ label: 'PO-1001' });
+  await page.locator('.fw-operations-entry input[name="executionDate"]').fill('2027-02-01');
+  await page.locator('.fw-operations-entry input[name="executionShift"]').fill('A');
+  await page.locator('.fw-operations-entry input[name="executionWorkCentre"]').fill('CNC-01');
+  await page.locator('.fw-operations-entry input[name="executionGood"]').fill('90');
+  await page.locator('.fw-operations-entry input[name="executionScrap"]').fill('10');
+  await page.locator('.fw-operations-entry input[name="executionHours"]').fill('5');
+  await page.locator('#fwOperations button').filter({ hasText: 'Add quality check' }).click();
+  await page.locator('.fw-operations-quality-row select[name="qualityOrder"]').selectOption({ label: 'PO-1001' });
+  await page.locator('.fw-operations-quality-row input[name="qualityDate"]').fill('2027-02-01');
+  await page.locator('.fw-operations-quality-row input[name="qualityName"]').fill('Dimensional inspection');
+  await page.locator('.fw-operations-quality-row select[name="qualityResult"]').selectOption('pass');
+  await page.locator('.fw-operations-quality-row input[name="qualityInspected"]').fill('50');
+  await page.locator('.fw-operations-quality-row input[name="qualityDefects"]').fill('2');
+  await page.locator('#fwOperations button').filter({ hasText: 'Add shift handover' }).click();
+  await page.locator('.fw-operations-handover input[name="handoverDate"]').fill('2027-02-01');
+  await page.locator('.fw-operations-handover input[name="handoverShift"]').fill('A to B');
+  await page.locator('.fw-operations-handover input[name="handoverTo"]').fill('Night lead');
+  await page.locator('.fw-operations-handover input[name="handoverSummary"]').fill('Order on plan; tooling checked.');
+  if (!(await page.locator('#fwOperations').getByText('90%').isVisible())) throw new Error('Production first-pass yield did not render');
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
@@ -197,7 +231,12 @@ try {
       || saved.site?.project?.milestones?.[0]?.status !== 'achieved'
       || saved.site?.readiness?.gates?.[0]?.evidence !== 'OPS-READY-01'
       || saved.site?.readiness?.trials?.[0]?.goodQuantity !== 90
-      || saved.site?.readiness?.rampPlan?.[0]?.targetOutput !== 500) {
+      || saved.site?.readiness?.rampPlan?.[0]?.targetOutput !== 500
+      || saved.site?.operations?.orders?.[0]?.name !== 'PO-1001'
+      || saved.site?.operations?.schedule?.[0]?.workCentre !== 'CNC-01'
+      || saved.site?.operations?.execution?.[0]?.goodQuantity !== 90
+      || saved.site?.operations?.qualityChecks?.[0]?.checkName !== 'Dimensional inspection'
+      || saved.site?.operations?.shiftHandovers?.[0]?.handoverTo !== 'Night lead') {
     throw new Error('Saved factory profile did not contain the edited product, process and assumption');
   }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
