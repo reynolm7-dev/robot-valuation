@@ -185,3 +185,10 @@ public repository.
 - Added conservative unit conversions for common count, mass, volume, length and time units; unknown or incompatible units remain unresolved.
 - Canonical identity is persisted under `site.masterData` in the existing versioned workspace profile. No connector credentials or live ERP/MES connections are included.
 - See [24-canonical-factory-identity.md](24-canonical-factory-identity.md).
+
+
+### 15 December 2026: read-only OData connector engine
+- Added a protocol adapter for HTTPS OData v4 sources with GET-only requests, explicit field mappings, page/delta cursors and incremental watermarks.
+- Added normalization for production orders, execution actuals, material snapshots and WIP, with canonical reference resolution and unmatched/conflict states.
+- Added same-service pagination checks, redirect rejection, retry classification and bounded backoff.
+- This is the adapter engine only: per-workspace credential storage, connection UI, scheduled sync and imported-record persistence remain separate implementation gates. See [25-read-only-odata-connector.md](25-read-only-odata-connector.md).
