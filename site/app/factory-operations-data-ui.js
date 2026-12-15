@@ -33,8 +33,8 @@ export function mountFactoryOperationsData(root,profile,getBase,getBom=()=>profi
  });
  apply.addEventListener('click',()=>{if(!pending?.valid)return;try{const base=getBase(),combined={...base,...read(),orders:[...base.orders,...imported.orders],execution:[...base.execution,...imported.execution]};
  const applied=applyOperationsImport(combined,pending,type.value);
- imported.orders=applied.orders.filter(x=>!base.orders.some(b=>b.id===x.id));
- imported.execution=applied.execution.filter(x=>!base.execution.some(b=>b.id===x.id));
+ imported.orders=applied.orders.filter(x=>x.source?.externalId);
+ imported.execution=applied.execution.filter(x=>x.source?.externalId);
  imported.materials=applied.materials;
  imported.wip=applied.wip.filter(x=>!read().wip.some(b=>b.id===x.id));
  imported.imports=applied.imports;pending=null;apply.disabled=true;feedback.textContent='Import staged. Save the factory profile to persist records and the audit trail.';render();}catch(e){feedback.textContent=e.message;}});
