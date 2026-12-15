@@ -108,7 +108,7 @@ test('applies BOM scrap allowance to remaining material demand',()=>{
  assert.equal(r.positions[0].required,220);
 });
 test('execution imports from different source systems receive distinct record IDs',()=>{
- const csv='external_id,order_name,date,shift,work_centre,good_quantity,scrap_quantity,run_hours,downtime_minutes\\nX-1,PO-X,2027-02-01,A,CNC-1,5,0,1,0';
+ const csv='external_id,order_name,date,shift,work_centre,good_quantity,scrap_quantity,run_hours,downtime_minutes\nX-1,PO-X,2027-02-01,A,CNC-1,5,0,1,0';
  const a=previewOperationsImport({type:'execution',sourceSystem:'MES-A',csv});
  const b=previewOperationsImport({type:'execution',sourceSystem:'MES-B',csv});
  assert.notEqual(a.accepted[0].id,b.accepted[0].id);
