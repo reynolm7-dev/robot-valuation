@@ -4,6 +4,12 @@ import {
   deriveCycleProductionActual
 } from '../../../integrations/equipment-events.mjs';
 
+// Explicit contracts for shared JS functions consumed by the Deno edge runtime.
+const resolveEquipmentEventReferencesTyped = resolveEquipmentEventReferences as (event: any, registry: any) => {
+  status: string; references: Record<string, any>
+};
+const deriveCycleProductionActualTyped = deriveCycleProductionActual as (event: any, options: any) => any;
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -95,7 +101,7 @@ Deno.serve(async request => {
     }
 
     const clock = evaluateEventClock(event, row.received_at);
-    const references = resolveEquipmentEventReferences(event, registry);
+    const references = resolveEquipmentEventReferencesTyped(event, registry);
     const orderEntity = registry.entities?.find((item: any) =>
       item.canonicalId === references.references.orderCanonicalId && item.entityType === 'production_order');
     let status = 'pending_mapping', actual = null, reason = '';
@@ -112,7 +118,7 @@ Deno.serve(async request => {
       status = 'pending_unit';
       reason = 'The canonical production order does not define an output unit.';
     } else {
-      const derived = deriveCycleProductionActual(event, {
+      const derived = deriveCycleProductionActualTyped(event, {
         sequenceStatus: 'in_order', clockStatus: clock.status,
         referenceStatus: references.status, references: references.references,
         canonicalUnit: orderEntity.unit, verifiedAt: receivedAt
