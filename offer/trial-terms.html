@@ -2,140 +2,120 @@
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<title>Halberd monitoring trial terms</title>
-<!-- One page a factory signs before a free monitoring trial (STA-59). Draft: have a solicitor or law clinic check it
-     before relying on it, together with the seller agreement (STA-55). Points to ask them about: whether the EU Data
-     Act's rules on data from connected products affect clause 4, the liability cap in clause 8, and whether Halberd is a
-     processor of any personal data. Make the PDF with: node tools/render-offer.cjs trial-terms -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halberd | Paid pilot terms</title>
+<!-- Commercial draft only. Solicitor/law-clinic review required before signature. Render with: node tools/render-offer.cjs trial-terms -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=block">
 <style>
-  @page { size: A4; margin: 0 }
-  :root { --ground:#f4f4f2; --ink:#0d0e0f; --muted:#55585c; --rule:#c9cbc8; --strong:#0d0e0f }
-  * { box-sizing: border-box }
-  html, body { margin: 0; background: var(--ground); color: var(--ink); font: 400 8.9pt/1.36 Barlow, sans-serif }
-  .page { width: 210mm; height: 297mm; padding: 10mm 13mm 8mm; display: flex; flex-direction: column; gap: 2.4mm }
-  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--strong); padding-bottom: 2.5mm }
-  header img { height: 8mm }
-  header p { margin: 0; font: 500 8pt/1.3 "IBM Plex Mono", monospace; text-align: right; color: var(--muted) }
-  h1 { margin: 0; font: 700 21pt/0.95 "Barlow Condensed", sans-serif; text-transform: uppercase }
-  .lede { margin: 1.2mm 0 0; font-size: 9pt }
-  table { width: 100%; border-collapse: collapse }
-  th, td { border: 1px solid var(--rule); padding: 1mm 1.6mm; text-align: left; vertical-align: top }
-  th { font: 500 7.3pt/1.2 "IBM Plex Mono", monospace; color: var(--muted); font-weight: 500; width: 30mm }
-  td { height: 6.4mm }
-  .clauses { columns: 2; column-gap: 7mm; column-rule: 1px solid var(--rule) }
-  .clauses section { break-inside: avoid; margin: 0 0 1.6mm }
-  h2 { margin: 0 0 .5mm; font: 600 9.6pt/1.15 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .02em }
-  ol { margin: 0; padding: 0 0 0 4mm }
-  li { margin: 0 0 .4mm }
-  p { margin: 0 }
-  .box { display: inline-block; width: 2.8mm; height: 2.8mm; border: 1.2px solid var(--ink); vertical-align: -.5mm; margin-right: 1.2mm }
-  .choice { border: 1.5px solid var(--strong); padding: 1.4mm 2mm; margin: .6mm 0 .8mm }
-  .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm }
-  .sign div { border-top: 1.5px solid var(--strong); padding-top: 1.2mm }
-  .line { border-bottom: 1px solid var(--muted); height: 6.5mm; margin-bottom: .8mm; font: 400 7.3pt/1 "IBM Plex Mono", monospace; color: var(--muted); display: flex; align-items: flex-end; padding-bottom: .6mm }
-  footer { margin-top: auto; font: 400 6.9pt/1.35 "IBM Plex Mono", monospace; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 1.5mm }
+@page{size:A4;margin:0}
+:root{--ground:#f4f4f2;--ink:#0d0e0f;--muted:#55585c;--rule:#c9cbc8}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ground);color:var(--ink);font:400 8.3pt/1.27 Barlow,sans-serif}
+.page{width:210mm;min-height:297mm;padding:9mm 12mm 7mm;display:flex;flex-direction:column;gap:2mm}
+header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--ink);padding-bottom:2mm}
+header img{height:8mm}header p{margin:0;text-align:right;color:var(--muted);font:500 7pt/1.3 "IBM Plex Mono",monospace}
+h1{margin:0;font:700 20pt/.95 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.lede{margin:1mm 0 0;font-size:8.5pt}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid var(--rule);padding:1mm 1.4mm;text-align:left;vertical-align:top}
+th{font:500 6.7pt/1.2 "IBM Plex Mono",monospace;color:var(--muted);width:28mm}
+td{height:5mm}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--ink)}
+.summary div{padding:1.5mm 2mm}.summary div+div{border-left:1px solid var(--rule)}
+.summary b{display:block;font:700 12pt/1 "Barlow Condensed",sans-serif}.summary span{font:400 6.7pt/1.3 "IBM Plex Mono",monospace;color:var(--muted)}
+.clauses{columns:2;column-gap:6mm;column-rule:1px solid var(--rule)}
+.clauses section{break-inside:avoid;margin:0 0 1.7mm}
+h2{margin:0 0 .4mm;font:600 9pt/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+ol{margin:0;padding:0 0 0 4mm}li{margin:0 0 .45mm}
+p{margin:0}.choice{border:1px solid var(--ink);padding:1mm 1.5mm;margin:.5mm 0}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+.sign>div{border-top:1.5px solid var(--ink);padding-top:1mm}
+.line{border-bottom:1px solid var(--muted);height:5.5mm;margin-bottom:.6mm;font:400 6.5pt/1 "IBM Plex Mono",monospace;color:var(--muted);display:flex;align-items:flex-end;padding-bottom:.5mm}
+footer{margin-top:auto;border-top:1px solid var(--rule);padding-top:1.2mm;font:400 6.3pt/1.3 "IBM Plex Mono",monospace;color:var(--muted)}
 </style>
 </head>
-<body>
-<div class="page">
-  <header>
-    <img src="../brand-kit/brand/halberd-lockup-ink.svg" alt="Halberd">
-    <p>Monitoring trial terms<br>Draft, December 2026</p>
-  </header>
+<body><div class="page">
+<header><img src="../brand-kit/brand/halberd-lockup-ink.svg" alt="Halberd"><p>PAID PILOT TERMS<br>COMMERCIAL DRAFT · DECEMBER 2026</p></header>
+<div><h1>Four-week monitoring pilot</h1><p class="lede">Plain-English commercial draft for one Universal Robots CNC-tending cell. This document must be reviewed by an Irish solicitor or law clinic before signature.</p></div>
 
-  <div>
-    <h1>Free four-week monitoring trial</h1>
-    <p class="lede">What Halberd does and what happens to your data. Plain English, one page.</p>
-  </div>
+<table>
+<tr><th>Provider</th><td colspan="3">Matthew Reynolds, trading as Halberd · reynolm7@tcd.ie</td></tr>
+<tr><th>Customer</th><td colspan="3">Legal company name, site address and VAT details:</td></tr>
+<tr><th>Factory contact</th><td></td><th>IT contact</th><td></td></tr>
+<tr><th>Robot</th><td>Universal Robots model:</td><th>Serial number</th><td></td></tr>
+<tr><th>Application</th><td>CNC-tending cell:</td><th>Software version</th><td></td></tr>
+<tr><th>Pilot starts</th><td></td><th>Pilot ends</th><td>Four weeks after start</td></tr>
+</table>
 
-  <table>
-    <tr><th>Halberd</th><td colspan="3">Matthew Reynolds, trading as Halberd. reynolm7@tcd.ie</td></tr>
-    <tr><th>Factory</th><td colspan="3">Company name, site address and VAT number: </td></tr>
-    <tr><th>Robot contact</th><td></td><th>Network (IT) contact</th><td></td></tr>
-    <tr><th>Robot</th><td>Make and model: </td><th>Serial number</th><td></td></tr>
-    <tr><th>Software version</th><td></td><th>What it does</th><td></td></tr>
-    <tr><th>Trial starts</th><td>(the day it's connected)</td><th>Trial ends</th><td>(four weeks later)</td></tr>
-  </table>
-
-  <div class="clauses">
-    <section>
-      <h2>1. The trial</h2>
-      <ol>
-        <li>Halberd monitors the robot above for four weeks and sends a health report each week, plus an email if something changes. It's free.</li>
-        <li>Either of us can end the trial early at any time, by email or by stopping the monitor.</li>
-      </ol>
-    </section>
-    <section>
-      <h2>2. What the monitor does</h2>
-      <ol>
-        <li>Halberd's monitoring software reads the data the robot reports through its standard interfaces (for Universal Robots, the Real-Time Data Exchange and the Dashboard Server).</li>
-        <li>You stay responsible for the robot and its safe use, including its risk assessment and maintenance.</li>
-      </ol>
-    </section>
-    <section>
-      <h2>3. Your network</h2>
-      <ol>
-        <li>Your IT contact approves the connection before the monitor starts. It runs on a PC on the robot's network: one of yours, or a small computer Halberd lends you. It only talks to the robot and, if you choose, to Halberd.</li>
-        <li>Tick one:
-          <p class="choice"><span class="box"></span><b>Connected:</b> the monitor sends hourly summaries and stop data to Halberd over an encrypted connection.<br><span class="box"></span><b>Offline:</b> the data stays on site, and you send Halberd the weekly folder.</p>
-        </li>
-        <li>On your PC, the monitor only uses its own folder, and Halberd removes it at the end. A computer Halberd lends stays Halberd's property: please take care of it and give it back.</li>
-      </ol>
-    </section>
-    <section>
-      <h2>4. Your data</h2>
-      <ol>
-        <li>You own the data from your robot. Halberd uses it to run the trial and write your reports.</li>
-        <li>Halberd may also keep it in a form that doesn't identify you, your site or your robot, and use it to improve the service and to compare robots of the same kind. That use can continue after the trial.</li>
-        <li>Halberd won't sell your data or share anything that identifies you. Within 30 days of the trial ending, Halberd deletes the data that identifies you, unless you've signed up to the paid service.</li>
-        <li>The robot's data isn't personal data. Your contacts' details are handled as Halberd's privacy notice says.</li>
-      </ol>
-    </section>
-    <section>
-      <h2>5. Confidentiality</h2>
-      <ol>
-        <li>Halberd keeps what it sees and learns at your site confidential: your processes, products, layout and reports.</li>
-        <li>No photos or video on site without your permission. Halberd won't name you as a customer unless you agree.</li>
-      </ol>
-    </section>
-    <section>
-      <h2>6. What the reports are</h2>
-      <ol>
-        <li>Reports and alerts are early warnings based on your robot's own data, using limits Halberd is still calibrating. They aren't a guarantee that the robot won't fail, an engineering inspection, or the manufacturer's service.</li>
-        <li>They don't replace the manufacturer's maintenance schedule.</li>
-      </ol>
-    </section>
-    <section>
-      <h2>7. Responsibility</h2>
-      <ol>
-        <li>Halberd isn't responsible for lost production, lost profit, or a failure the reports didn't predict.</li>
-        <li>Halberd's total responsibility under these terms is limited to €1,000. Nothing here limits responsibility that can't legally be limited, such as for death or personal injury caused by negligence, or for fraud.</li>
-      </ol>
-    </section>
-    <section>
-      <h2>8. After the trial</h2>
-      <ol>
-        <li>Nothing renews by itself. If you'd like to keep the service, we agree the monthly fee and terms in writing first.</li>
-        <li>Changes must be agreed in writing; email counts. Irish law applies, and the Irish courts deal with any dispute.</li>
-      </ol>
-    </section>
-  </div>
-
-  <div class="sign">
-    <div>
-      <b>For the factory</b>
-      <div class="line">Name and role</div>
-      <div class="line">Signature and date</div>
-    </div>
-    <div>
-      <b>For Halberd</b>
-      <div class="line">Matthew Reynolds, Founder</div>
-      <div class="line">Signature and date</div>
-    </div>
-  </div>
-
-  <footer>Draft for review, December 2026. Not legal advice: to be checked by a solicitor or law clinic before use. Halberd's site terms and privacy notice: reynolm7-dev.github.io/robot-valuation</footer>
+<div class="summary">
+<div><b>€1,500</b><span>FIXED FOUR-WEEK PILOT FEE</span></div>
+<div><b>1 cell</b><span>AGREED PRODUCTION SCOPE</span></div>
+<div><b>Optional</b><span>CONTINUATION ONLY BY WRITTEN AGREEMENT</span></div>
 </div>
-</body>
-</html>
+
+<div class="clauses">
+<section><h2>1. Pilot service and fee</h2><ol>
+<li>Halberd will monitor the robot and cell identified above for four weeks, subject to technical suitability and the agreed start date.</li>
+<li>The fixed pilot fee is €1,500. Payment timing and VAT treatment will be stated on the invoice issued before the pilot begins.</li>
+<li>The pilot includes connection/setup, reporting based on available data, findings and a week-four review. It is not a multi-cell or multi-site deployment.</li>
+</ol></section>
+
+<section><h2>2. Read-only operation</h2><ol>
+<li>The monitor reads supported robot data through standard interfaces, including Universal Robots RTDE and Dashboard Server where applicable.</li>
+<li>Nothing is installed on the robot. Halberd does not change robot programs or settings and cannot send commands to the robot.</li>
+<li>The customer remains responsible for robot operation, risk assessments, safety systems, maintenance and production decisions.</li>
+</ol></section>
+
+<section><h2>3. Network and equipment</h2><ol>
+<li>The customer's IT contact must approve the connection before monitoring begins. The monitor runs on an agreed PC on the robot's network.</li>
+<li>Select the agreed transfer mode:
+<p class="choice"><b>□ Connected:</b> agreed hourly summaries and stop data are sent over encrypted HTTPS using outgoing connections only.<br><b>□ Offline:</b> data remains on site and the customer transfers the agreed monitoring folder periodically.</p></li>
+<li>Any Halberd-provided computer remains Halberd property and must be returned at the end of the pilot. The agreed setup and access requirements will be recorded before connection.</li>
+</ol></section>
+
+<section><h2>4. Customer data and confidentiality</h2><ol>
+<li>The customer owns its robot and factory data. Halberd processes it to operate the pilot, analyse the agreed cell and prepare reports.</li>
+<li>Halberd will keep the customer's operational information, processes, products, layout and reports confidential. No photos, video or customer name will be used without permission.</li>
+<li>Halberd will not sell identifiable customer data or disclose it except as required to provide the service or by law.</li>
+<li>The parties will document their data-protection roles and execute any required data-processing terms before processing personal data. Do not assume robot or operator-related data is never personal data.</li>
+</ol></section>
+
+<section><h2>5. Retention and hosting</h2><ol>
+<li>Identifiable monitoring data will be deleted within 30 days after the service ends, unless continued service or a legal retention requirement applies.</li>
+<li>Genuinely anonymised data may be retained for up to 12 months to improve Halberd's checks and service. The anonymisation standard must be confirmed in the final agreement.</li>
+<li>Monitoring data stored in Halberd's Supabase database is hosted in West EU (Ireland). This statement applies to that database only, not every website, email or third-party service.</li>
+</ol></section>
+
+<section><h2>6. Reports and limitations</h2><ol>
+<li>Reports and findings are based on available robot data, configured checks and data quality. They support investigation and decision-making; they are not an engineering inspection, safety certification or manufacturer's maintenance service.</li>
+<li>Reports do not guarantee that the robot will not fail and do not replace the manufacturer's maintenance schedule or factory procedures.</li>
+<li>Wear trends, where available, are planning indicators and not predictions of an exact failure date. Halberd does not guarantee financial savings or a particular production outcome.</li>
+<li>No 24/7 or 15-minute response SLA, turnkey spares procurement or technician dispatch is included.</li>
+</ol></section>
+
+<section><h2>7. Three actionable findings guarantee</h2><ol>
+<li>By the end of the four-week pilot, Halberd will aim to deliver at least three distinct, actionable operational findings supported by the pilot data.</li>
+<li>A qualifying finding must be relevant to the agreed cell, evidence-backed, explain why it matters and include a practical next step. Examples include bottleneck/utilisation losses, repeated stop patterns worth investigating, or wear/spares risks with a planned next step. Rewording one underlying issue does not create multiple findings.</li>
+<li>If three qualifying findings have not been delivered by the end of the pilot, the customer may choose either (a) Halberd continues the same agreed monitoring and analysis scope at no extra fee until the guarantee is met, or (b) a full refund of the €1,500 pilot fee.</li>
+<li>The guarantee concerns delivery of findings only. It does not guarantee that the customer implements a recommendation, that a repair succeeds, or that downtime, cost or production changes by a particular amount. Any customer-caused interruption or unavailable data must be addressed in the final signed terms.</li>
+</ol></section>
+
+<section><h2>8. Ending and continuation</h2><ol>
+<li>The pilot ends four weeks after the recorded start date unless the parties agree otherwise in writing.</li>
+<li>At the end, the customer may stop or continue. Proposed continuation pricing is €250 per site per month plus €100 per robot per month.</li>
+<li>There is no automatic renewal or conversion. Continued service begins only after both parties agree the scope, fee and terms in writing.</li>
+<li>Changes must be agreed in writing. Irish law and the jurisdiction of the Irish courts are proposed, subject to legal review.</li>
+</ol></section>
+
+<section><h2>9. Liability — solicitor review required</h2><ol>
+<li>The previous draft proposed a €1,000 aggregate liability cap and exclusions for indirect production or profit loss. These provisions are not approved legal terms and must be reviewed for enforceability, insurance alignment and non-excludable liabilities before signature.</li>
+<li>Nothing in the final agreement will limit liability where it cannot lawfully be limited, including applicable liability for death or personal injury caused by negligence or fraud.</li>
+</ol></section>
+</div>
+
+<div class="sign">
+<div><b>For the customer</b><div class="line">Name and role</div><div class="line">Signature and date</div></div>
+<div><b>For Halberd</b><div class="line">Matthew Reynolds, Founder</div><div class="line">Signature and date</div></div>
+</div>
+<footer>COMMERCIAL DRAFT ONLY — NOT FOR SIGNATURE UNTIL LEGAL REVIEW. Review GDPR controller/processor roles and DPA, EU Data Act implications, anonymisation, liability cap, insurance, safety/production responsibility, payment/VAT wording and any required privacy notice. Halberd website: reynolm7-dev.github.io/robot-valuation</footer>
+</div></body></html>
