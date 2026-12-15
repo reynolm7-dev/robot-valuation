@@ -122,6 +122,26 @@ begin
   return jsonb_build_object('id', v_id, 'profile', v_profile, 'version', 1);
 end $$;
 
+-- The owner may add an existing Halberd account as an editor or viewer.
+create or replace function public.factory_workspace_add_member(
+  p_workspace uuid, p_user uuid, p_role text
+) returns void language plpgsql security definer set search_path = '' as $
+begin
+  if auth.uid() is null then raise exception 'not signed in' using errcode = '28000'; end if;
+  if public.factory_workspace_role(p_workspace) is distinct from 'owner' then
+    raise exception 'workspace owner access required' using errcode = '42501';
+  end if;
+  if p_role not in ('editor', 'viewer') then
+    raise exception 'member role must be editor or viewer' using errcode = '22023';
+  end if;
+  if p_user is null or not exists (select 1 from auth.users u where u.id = p_user) then
+    raise exception 'Halberd account not found' using errcode = '22023';
+  end if;
+  insert into public.factory_workspace_members(workspace_id, user_id, role)
+    values (p_workspace, p_user, p_role)
+    on conflict (workspace_id, user_id) do update set role = excluded.role;
+end $;
+
 -- Saves a complete profile snapshot. The expected version prevents silent overwrites when two
 -- collaborators edit concurrently. The previous profile is retained as an immutable revision.
 create or replace function public.factory_workspace_save_profile(
@@ -190,8 +210,10 @@ end $$;
 revoke all on function public.is_factory_workspace_member(uuid) from public;
 revoke all on function public.factory_workspace_role(uuid) from public;
 revoke all on function public.factory_workspace_create(text) from public, anon;
+revoke all on function public.factory_workspace_add_member(uuid, uuid, text) from public, anon;
 revoke all on function public.factory_workspace_save_profile(uuid, jsonb, integer) from public, anon;
 grant execute on function public.is_factory_workspace_member(uuid) to authenticated;
 grant execute on function public.factory_workspace_role(uuid) to authenticated;
 grant execute on function public.factory_workspace_create(text) to authenticated;
+grant execute on function public.factory_workspace_add_member(uuid, uuid, text) to authenticated;
 grant execute on function public.factory_workspace_save_profile(uuid, jsonb, integer) to authenticated;
