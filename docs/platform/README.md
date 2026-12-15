@@ -110,3 +110,9 @@ public repository.
 - Uses the authenticated Supabase client and versioned workspace RPCs; no service-role key is exposed.
 - Available at `#/factories`; profile editor at `#/factories/<uuid>`. See [14-factory-workspace-ui.md](14-factory-workspace-ui.md).
 - This is a planning brief, not engineering certification, a construction package or a live monitoring site.
+
+### 15 December 2026: Factory Design calculation foundation
+- Added pure production-capacity calculations using demand, operating calendar, ordered routing, cycle time, yield and setup assumptions.
+- Added BOM material roll-up for scrap-adjusted quantities and fully priced single-currency cost totals.
+- Outputs expose calculation basis and warnings; missing inputs and incomplete costs remain unknown rather than being inferred.
+- See [15-factory-design-calculations.md](15-factory-design-calculations.md). This calculation engine is not yet wired to the Factory Workspace UI or profile persistence.
