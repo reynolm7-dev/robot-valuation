@@ -2,119 +2,130 @@
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<title>Halberd: free trial of the Watch plan</title>
-<!-- One page for factories and integrators about the free 4-week monitoring trial (STA-59). Attach it to the 8 Jan
-     follow-up with monitor/sample/simulated-ur5-report.html. Make the PDF with: node tools/render-offer.cjs trial-one-pager -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halberd | Four-week paid monitoring pilot</title>
+<!-- Customer-facing one-page offer. Source: STA-59. Render with: node tools/render-offer.cjs trial-one-pager -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=block">
 <style>
-  @page { size: A4; margin: 0 }
-  :root { --ground:#f4f4f2; --ink:#0d0e0f; --muted:#55585c; --rule:#c9cbc8; --strong:#0d0e0f; --flag:#8f2a0a; --surface:#ffffff }
-  * { box-sizing: border-box }
-  html, body { margin: 0; background: var(--ground); color: var(--ink); font: 400 10pt/1.4 Barlow, sans-serif }
-  .page { width: 210mm; height: 297mm; padding: 11mm 16mm 8mm; display: flex; flex-direction: column; gap: 2.6mm }
-  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--strong); padding-bottom: 4mm }
-  header img { height: 11mm }
-  header p { margin: 0; font: 500 9pt/1.3 "IBM Plex Mono", monospace; text-align: right; color: var(--muted) }
-  h1 { margin: 0; font: 700 31pt/0.95 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .005em; max-width: 160mm }
-  .lede { margin: 3mm 0 0; font-size: 11pt; max-width: 155mm }
-  h2 { margin: 0 0 2.5mm; font: 600 14pt/1.1 "Barlow Condensed", sans-serif; text-transform: uppercase; letter-spacing: .02em }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 9mm }
-  ol.steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule) }
-  ol.steps li { display: grid; grid-template-columns: 9mm 1fr; padding: 1.4mm 0; border-bottom: 1px solid var(--rule) }
-  ol.steps li span { font: 500 9pt/1.6 "IBM Plex Mono", monospace; color: var(--muted) }
-  ol.steps b { display: block; font-weight: 600 }
-  ul.ticks { list-style: none; margin: 0; padding: 0 }
-  ul.ticks li { position: relative; padding: 1.1mm 0 1.1mm 7mm; border-bottom: 1px solid var(--rule) }
-  ul.ticks li::before { content: ""; position: absolute; left: 0; top: 2.9mm; width: 3.2mm; height: 1.6mm; border-left: 1.6px solid var(--ink); border-bottom: 1.6px solid var(--ink); transform: rotate(-45deg) }
-  .report { background: var(--surface); border: 1px solid var(--rule); padding: 3.5mm 4mm }
-  .report .t { font: 700 15pt/1 "Barlow Condensed", sans-serif; text-transform: uppercase }
-  .report .m { font: 400 8.5pt/1.4 "IBM Plex Mono", monospace; color: var(--muted); margin: 1mm 0 2.5mm }
-  .report table { width: 100%; border-collapse: collapse; font-size: 9pt }
-  .report td { border-top: 1px solid var(--rule); padding: 1.4mm 1.5mm 1.4mm 0; vertical-align: top }
-  .lvl { font-weight: 600; white-space: nowrap }
-  .lvl.act { color: var(--flag) }
-  .plans { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 2px solid var(--strong) }
-  .plans div { padding: 2.5mm 4mm 1mm 0; font-size: 9.5pt }
-  .plans div + div { padding-left: 4mm; border-left: 1px solid var(--rule) }
-  .plans .pn { font: 700 15pt/1 "Barlow Condensed", sans-serif; text-transform: uppercase }
-  .plans .ps { font: 500 8pt/1.6 "IBM Plex Mono", monospace; color: var(--muted); margin-bottom: 1mm }
-  .plans div:not(.on) p:last-child { color: var(--muted) }
-  footer { margin-top: auto; border-top: 2px solid var(--strong); padding-top: 4mm; display: grid; grid-template-columns: 1.4fr 1fr; gap: 6mm; align-items: end }
-  footer .ask { font: 600 15pt/1.15 "Barlow Condensed", sans-serif; text-transform: uppercase }
-  footer .contact { font: 400 8.5pt/1.5 "IBM Plex Mono", monospace; text-align: right; white-space: nowrap }
-  .fine { margin: 2mm 0 0; font-size: 7.5pt; color: var(--muted); grid-column: 1 / -1 }
-  p { margin: 0 }
+@page{size:A4;margin:0}
+:root{--ground:#f4f4f2;--ink:#0d0e0f;--muted:#55585c;--rule:#c9cbc8;--flag:#8f2a0a;--surface:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ground);color:var(--ink);font:400 9.2pt/1.32 Barlow,sans-serif}
+.page{width:210mm;min-height:297mm;padding:10mm 15mm 8mm;display:flex;flex-direction:column;gap:3mm}
+header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--ink);padding-bottom:3mm}
+header img{height:10mm}
+header p{margin:0;text-align:right;color:var(--muted);font:500 8pt/1.4 "IBM Plex Mono",monospace}
+h1{margin:0;font:700 29pt/.95 "Barlow Condensed",sans-serif;text-transform:uppercase;max-width:165mm}
+.lede{margin:2.5mm 0 0;font-size:10.5pt;max-width:165mm}
+h2{margin:0 0 1.8mm;font:600 13pt/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 8mm}
+section{break-inside:avoid}
+ol.steps{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+ol.steps li{display:grid;grid-template-columns:9mm 1fr;padding:1.35mm 0;border-bottom:1px solid var(--rule)}
+ol.steps li span{font:500 8pt/1.5 "IBM Plex Mono",monospace;color:var(--muted)}
+ol.steps b{display:block;font-weight:600}
+ul.ticks{list-style:none;margin:0;padding:0}
+ul.ticks li{position:relative;padding:1mm 0 1mm 6mm;border-bottom:1px solid var(--rule)}
+ul.ticks li:before{content:"";position:absolute;left:0;top:2.5mm;width:3mm;height:1.5mm;border-left:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);transform:rotate(-45deg)}
+.report{background:var(--surface);border:1px solid var(--rule);padding:3mm}
+.report .t{font:700 14pt/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.report .m{font:400 7.5pt/1.4 "IBM Plex Mono",monospace;color:var(--muted);margin:1mm 0 2mm}
+.report table{width:100%;border-collapse:collapse;font-size:8pt}
+.report td{border-top:1px solid var(--rule);padding:1.2mm 1mm 1.2mm 0;vertical-align:top}
+.lvl{font-weight:600;white-space:nowrap}.act{color:var(--flag)}
+.offer{display:grid;grid-template-columns:1.05fr 1fr 1fr;gap:0;border-top:2px solid var(--ink)}
+.offer>div{padding:2mm 3mm 1mm 0;font-size:8.5pt}
+.offer>div+div{padding-left:3mm;border-left:1px solid var(--rule)}
+.offer .price{font:700 19pt/1 "Barlow Condensed",sans-serif}
+.offer .label{font:500 7pt/1.4 "IBM Plex Mono",monospace;color:var(--muted);margin-bottom:1mm}
+.guarantee{border:1.5px solid var(--ink);padding:2.5mm 3mm}
+.guarantee b{font:700 13pt/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+footer{margin-top:auto;border-top:2px solid var(--ink);padding-top:3mm;display:grid;grid-template-columns:1.3fr 1fr;gap:4mm;align-items:end}
+footer .ask{font:600 14pt/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+footer .contact{font:400 7.7pt/1.5 "IBM Plex Mono",monospace;text-align:right}
+.fine{margin:1mm 0 0;font-size:6.7pt;color:var(--muted);grid-column:1/-1}
+p{margin:0}
 </style>
 </head>
 <body>
 <div class="page">
-  <header>
-    <img src="../brand-kit/brand/halberd-lockup-ink.svg" alt="Halberd">
-    <p>Robot health monitoring<br>Free trial for three factories</p>
-  </header>
+<header>
+<img src="../brand-kit/brand/halberd-lockup-ink.svg" alt="Halberd">
+<p>INDUSTRIAL ROBOT MONITORING<br>PAID PILOT · IRELAND</p>
+</header>
 
-  <section>
-    <h1>The service behind your robots</h1>
-    <p class="lede">Halberd keeps the robots in your factory running. It starts with Watch: we read the data your robot already reports and send you a health report every week, so a joint working harder or lost production time shows up before the line stops. Nothing is installed on the robot, and it never receives a command.</p>
-  </section>
+<section>
+<h1>Know what your robot is doing.</h1>
+<p class="lede">Four weeks of operational intelligence for one Universal Robots CNC-tending cell. Halberd reads the data your robot already produces and turns it into a clearer picture of production, stops, performance and changes worth investigating. Read-only by design.</p>
+</section>
 
-  <section class="cols">
-    <div>
-      <h2>How the trial works</h2>
-      <ol class="steps">
-        <li><span>01</span><div><b>A 15-minute call</b>Which robot, what it does, and who looks after your network.</div></li>
-        <li><span>02</span><div><b>We connect, in about an hour</b>Our monitor runs on a PC on the robot's network, yours or one we lend. On site near Dublin, by video call elsewhere.</div></li>
-        <li><span>03</span><div><b>Four weeks of reports</b>The first days set the robot's baseline. Then a report every week, and an email if something changes.</div></li>
-        <li><span>04</span><div><b>You decide</b>Keep it for a monthly fee, or we remove the monitor and delete your data. No obligation.</div></li>
-      </ol>
-    </div>
-    <div>
-      <h2>What a report shows</h2>
-      <div class="report">
-        <p class="t">Robot health report</p>
-        <p class="m">Each week, against the robot's own baseline. Example from a simulated UR5</p>
-        <table>
-          <tr><td>Shoulder joint current</td><td class="lvl act">✕ Act now</td><td>+32% against its baseline</td></tr>
-          <tr><td>Time producing</td><td class="lvl">! Watch</td><td>86% of powered time</td></tr>
-          <tr><td>Cycle time</td><td class="lvl">✓ OK</td><td>5.60 s, unchanged</td></tr>
-          <tr><td>Safety stops</td><td class="lvl">✓ OK</td><td>None this week</td></tr>
-        </table>
-      </div>
-    </div>
-  </section>
+<section class="cols">
+<div>
+<h2>Four weeks. Useful information from day one.</h2>
+<ol class="steps">
+<li><span>01</span><div><b>Hour 1 — Connected visibility</b>Verify the robot identity and first available operating information.</div></li>
+<li><span>02</span><div><b>Day 1 — First shift report</b>See producing hours, recorded stops, cycle-time information and unattended operation where configured.</div></li>
+<li><span>03</span><div><b>Day 3 — Initial baseline</b>Establish the initial baseline and begin supported OK / Watch / Act now checks.</div></li>
+<li><span>04</span><div><b>Week 1 — Operational review</b>Review recurring stop patterns and agree one practical point to investigate.</div></li>
+<li><span>05</span><div><b>Week 4 — Findings review</b>Review four weeks of data, qualifying findings and wear/spares information where supported.</div></li>
+</ol>
+</div>
+<div>
+<h2>What the report can show</h2>
+<div class="report">
+<p class="t">Operational report</p>
+<p class="m">Illustrative example only · simulated UR5 data, not a customer result</p>
+<table>
+<tr><td>Joint current</td><td class="lvl act">Act now</td><td>Deviation from baseline</td></tr>
+<tr><td>Time producing</td><td class="lvl">Watch</td><td>Share of powered time</td></tr>
+<tr><td>Cycle time</td><td class="lvl">OK</td><td>Median against target</td></tr>
+<tr><td>Recorded stops</td><td class="lvl">Review</td><td>Frequency and categories</td></tr>
+</table>
+</div>
+<p style="margin-top:2mm">Every finding should show the supporting evidence, why it matters and a practical next step. Actual available metrics depend on the robot, configuration and data quality.</p>
+</div>
+</section>
 
-  <section>
-    <h2>Start with one robot. Grow from there.</h2>
-    <div class="plans">
-      <div class="on"><p class="pn">Watch</p><p class="ps">This trial: €0 for four weeks</p><p>Weekly health reports and alerts on the robots you already have. Free on one robot for our first three factories, then a monthly fee per robot, agreed in writing before the trial ends. Nothing renews by itself.</p></div>
-      <div><p class="pn">Guarantee</p><p class="ps">Planned</p><p>If a robot we watch stops without a warning from us, you're paid for the lost time.</p></div>
-      <div><p class="pn">Partners</p><p class="ps">Planned</p><p>Your integrator and robot maker work from the same record of every robot.</p></div>
-    </div>
-  </section>
+<section>
+<h2>The pilot, clearly defined</h2>
+<div class="offer">
+<div><p class="label">FIXED PILOT FEE</p><p class="price">€1,500</p><p>Four weeks · one production cell</p></div>
+<div><p class="label">INITIAL AVAILABILITY</p><p class="price">3 places</p><p>January 2027 · founder-led support</p></div>
+<div><p class="label">IF YOU CONTINUE</p><p class="price">€250 + €100</p><p>Per site + per robot, per month. Written agreement at week four; no automatic renewal.</p></div>
+</div>
+</section>
 
-  <section class="cols">
-    <div>
-      <h2>What we need from you</h2>
-      <ul class="ticks">
-        <li>A Universal Robots arm, CB3 or e-Series, running a repeating job</li>
-        <li>Network access to the robot, agreed with your IT</li>
-        <li>A contact for the robot and one for the network</li>
-      </ul>
-    </div>
-    <div>
-      <h2>Your robot, your data</h2>
-      <ul class="ticks">
-        <li>You own the robot's data. We use it without your name to improve the service</li>
-        <li>Stop the monitor whenever you like, and the trial simply stops</li>
-      </ul>
-    </div>
-  </section>
+<section class="guarantee">
+<b>Three actionable findings guarantee</b>
+<p>By the end of the pilot, Halberd aims to deliver at least three distinct, evidence-backed operational findings: for example, bottleneck or utilisation losses, stop patterns worth fixing, or wear/spares risks with a planned next step. If we do not, you choose: Halberd continues at no extra fee until it does, or we refund the €1,500 pilot fee in full. Full details and eligibility are set out in the signed pilot terms.</p>
+</section>
 
-  <footer>
-    <p class="ask">Start with one robot, four weeks, free. A 15-minute call is enough.</p>
-    <p class="contact">reynolm7@tcd.ie<br>reynolm7-dev.github.io/robot-valuation</p>
-    <p class="fine">The trial runs under Halberd's one-page trial terms. Watch's reports and alerts are early warnings based on the robot's own data, not a guarantee that it won't fail, and they don't replace the manufacturer's maintenance schedule. Guarantee and Partners are planned and not yet offered. Other robot brands are planned. December 2026.</p>
-  </footer>
+<section class="cols">
+<div>
+<h2>Read-only by design</h2>
+<ul class="ticks">
+<li>Nothing is installed on the robot.</li>
+<li>No robot program or setting is changed.</li>
+<li>Halberd cannot send a command to the robot.</li>
+<li>The monitor reads supported data through standard interfaces.</li>
+</ul>
+</div>
+<div>
+<h2>Your data remains yours</h2>
+<ul class="ticks">
+<li>Your factory owns its robot data.</li>
+<li>Identifiable monitoring data is deleted within 30 days after exit, subject to the signed terms.</li>
+<li>Anonymised data may be retained for up to 12 months to improve the service.</li>
+<li>Monitoring data stored in Halberd's Supabase database is hosted in West EU (Ireland).</li>
+</ul>
+</div>
+</section>
+
+<footer>
+<p class="ask">Start with one cell. Understand what is happening. Decide what to improve.</p>
+<p class="contact">Matthew Reynolds · Founder<br>reynolm7@tcd.ie<br>reynolm7-dev.github.io/robot-valuation</p>
+<p class="fine">The pilot is initially for Irish precision-machining businesses using Universal Robots cobots for CNC tending. Reports are based on available robot data and are not an engineering inspection, safety certification, manufacturer's service or guarantee against failure. Wear trends are planning indicators, not exact failure-date predictions. Halberd does not guarantee production savings or a specific operational outcome. No 24/7 or 15-minute response SLA, turnkey spares procurement or technician dispatch is included. Connected mode sends agreed summaries over encrypted HTTPS using outgoing connections only; offline transfer may be agreed where appropriate. Monitoring database hosting statement applies to Supabase monitoring data only, not every website or email service. Draft commercial offer; pilot terms require legal review before signature.</p>
+</footer>
 </div>
 </body>
 </html>
