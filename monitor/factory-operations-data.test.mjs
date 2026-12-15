@@ -79,6 +79,8 @@ test('source-scoped imports can reuse external IDs across different source syste
  const first=applyOperationsImport({orders:[],execution:[],imports:[],materials:[],wip:[]},erp,'orders');
  const mes=previewOperationsImport({csv:csv.replace('PO-X','PO-Y'),type:'orders',sourceSystem:'MES',existing:first});
  assert.equal(mes.accepted.length,1);
+ const second=applyOperationsImport(first,mes,'orders');
+ assert.notEqual(first.orders[0].id,second.orders[1].id);
 });
 test('work-centre with no scheduled work is not flagged as constrained',()=>{
  const r=calculateScheduleAndCapacity({schedule:[],execution:[],workCentreCapacity:[
