@@ -22,6 +22,11 @@ const write = (rel, text) => { mkdirSync(dirname(join(OUT, rel)), { recursive: t
 
 // The app runs the same analysis code as the monitor (monitor/*.mjs, pure modules with no Node imports at load), so
 // the browser and the weekly report can't disagree. Copied as .js, which every host serves as JavaScript.
+// Shared ERP/MES adapter: one source for the browser preview and the Deno edge function.
+const ODATA_ADAPTER = readFileSync(join(ROOT, "integrations", "odata-v4.mjs"), "utf8");
+if (/^import .* from ['"]node:/m.test(ODATA_ADAPTER)) throw new Error("integrations/odata-v4.mjs cannot import Node modules in the browser");
+write("app/engine/odata-v4.js", ODATA_ADAPTER);
+
 const ENGINE = ['business', "rules", "render", "shifts", "wear", "stops", "energy", "risk", "analyse", "line", "parts", "service-record", "sha256", "demo-site", 'insights', 'machines', 'timeline', 'automations', 'scorecard', 'money', 'fixes', 'notes', 'fleet', 'fleetview', 'costs', 'intel', 'planner', 'schedule', 'dayone', 'anomaly', 'explain', 'economics', 'ask', 'metrics', 'model', 'factory-design', 'factory-equipment', 'factory-layout', 'factory-utilities', 'factory-procurement', 'factory-project', 'factory-readiness'];
 for (const m of ENGINE) {
   const code = readFileSync(join(ROOT, "monitor", m + ".mjs"), "utf8");
