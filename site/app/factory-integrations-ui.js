@@ -12,7 +12,7 @@ export function mountFactoryIntegrations(root,profile,getOperations) {
  const render=()=>{
   identityList.replaceChildren();state.identities.forEach(x=>identityList.append(node('p',{class:'muted'},x.entityType+' · '+x.canonicalId+' · '+x.name+(x.unit?' · '+x.unit:''))));
   mappingList.replaceChildren();state.mappings.forEach(x=>mappingList.append(node('p',{class:'muted'},x.entityType+' · '+x.sourceSystem+':'+x.externalId+' → '+x.canonicalId)));
-  connectorList.replaceChildren();state.connectors.forEach(x=>connectorList.append(node('p',{class:'muted'},x.name+' · '+x.connectorType+' · READ ONLY · '+x.status+(x.endpoint?' · '+x.endpoint:''))));
+  connectorList.replaceChildren();state.connectors.forEach(x=>connectorList.append(node('p',{class:'muted'},x.name+' · '+x.connectorType+' · READ ONLY · '+x.status+(x.endpoint?' · '+x.endpoint:''))));\n  if(typeof syncSource!=='undefined'){syncSource.replaceChildren();state.connectors.forEach(x=>syncSource.append(node('option',{value:x.id},x.name)));}
   batchList.replaceChildren();state.syncBatches.forEach(x=>batchList.append(node('p',{class:'muted'},x.connectorName+' · '+x.entityType+' · '+x.accepted+' matched · '+x.unmatched+' unmatched · '+(x.duplicates||0)+' duplicates suppressed · '+x.receivedAt)));
   eventList.replaceChildren();
   state.events.forEach(e=>{
