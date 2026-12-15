@@ -7,7 +7,7 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 
 | Table | What | Who can see it |
 |---|---|---|
-| `profiles` | One per account: name, company, country, role (factory or integrator), and whether it's Halberd staff | The user, and staff |
+| `profiles` | One per account: name, company, country, role (factory or integrator), and whether it's Halberd staff | The user, and staff |\n| `factory_workspaces` | Planned or active factory profile, separate from a connected monitoring site | Workspace members only |\n| `factory_workspace_members` | Owner, editor and viewer access for each factory workspace | Workspace members only |\n| `factory_workspace_revisions` | Immutable versioned profile snapshots | Workspace members only |
 | `monitor_sites` | One per factory site, with a hashed upload token (`monitor.sql`) | Staff and the site's members (never the token hash) |
 | `monitor_uploads` | Hourly summaries and stop recordings sent by each site's monitor (`monitor.sql`) | Staff and the site's members |
 | `monitor_alerts` | Every alert email sent, which keeps it to one a day per robot and check (`alerts.sql`) | Staff and the site's members |
@@ -21,7 +21,7 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 | File | What it does |
 |---|---|
 | `schema.sql` | Profiles, the staff check and account deletion. Run first |
-| `monitor.sql` | The monitoring tables and the upload function. Run after `schema.sql` |
+| `factory-workspaces.sql` | Planned factory workspaces, member access, versioned profile persistence and save/create RPCs. Run after `schema.sql` and before `monitor.sql` |\n| `monitor.sql` | The monitoring tables and the upload function. Run after `schema.sql` |
 | `alerts.sql` | Act now and quiet-site emails (STA-64). Run after `monitor.sql`. Setup and checks are at the top of the file. `monitor_email_ready()` says whether alert emails can reach customers; see `docs/email-setup.md` |
 | `online.sql` | The online view and share links (F12, F16). Run after `alerts.sql` |
 | `sites.sql` | Self-serve sites (a signed-in user adds a site and gets its upload token once, up to 5 each) and site settings saved from the website. Run after `online.sql` |
@@ -48,7 +48,7 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
    **Central EU (Frankfurt)** so data stays in the EU. Save the database password in a password manager.
 2. **SQL Editor → New query**: paste all of `supabase/schema.sql` and press **Run**, then the same with
    `supabase/monitor.sql`. Both are safe to run again after changes.
-3. **Authentication → Sign In / Providers → Email**: keep **Confirm email** on; minimum password length **10**.
+3. Run `supabase/factory-workspaces.sql` after `schema.sql` to add planned factory workspaces. It is safe to re-run.\n4. **Authentication → Sign In / Providers → Email**: keep **Confirm email** on; minimum password length **10**.
 4. Create your own account (Authentication → Users → Add user), then in **Table Editor → profiles** tick `is_staff`.
 5. Add a site and connect its monitor: see `monitor/README.md`.
 
