@@ -71,15 +71,33 @@ try {
   await page.locator('input[name="demandUnit"]').fill('units');
   await page.locator('#fwAddStep').click();
   await page.locator('[data-step-row] input[name="stepName"]').fill('CNC machining');
+  await page.locator('[data-step-row] input[name="cycleTimeSeconds"]').fill('45');
+  await page.locator('input[name="calendarDays"]').fill('20');
+  await page.locator('input[name="calendarShifts"]').fill('2');
+  await page.locator('input[name="calendarHours"]').fill('8');
+  await page.locator('input[name="calendarAvailability"]').fill('85');
+  await page.locator('#fwDesign button').filter({ hasText: 'Add material / component' }).click();
+  await page.locator('.fw-bom-row input[name="name"]').fill('Aluminium');
+  await page.locator('.fw-bom-row input[name="quantityPer"]').fill('0.8');
+  await page.locator('.fw-bom-row input[name="unit"]').fill('kg');
+  await page.locator('.fw-bom-row input[name="scrapPercent"]').fill('5');
+  await page.locator('.fw-bom-row input[name="unitCost"]').fill('4.5');
+  await page.locator('.fw-bom-row input[name="currency"]').fill('EUR');
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
   await page.locator('[data-assumption-row] input[name="assumptionUnit"]').fill('hours/month');
+  await page.locator('#fwCalculate').click();
+  if (!(await page.locator('.fw-kpis').isVisible())) throw new Error('Capacity calculation summary did not render');
+  if (!(await page.locator('.fw-material-total').isVisible())) throw new Error('Material requirement summary did not render');
   await page.locator('#fwProfile button[type="submit"]').click();
   await page.waitForFunction(() => document.querySelector('#fwMessage')?.textContent.includes('version 2'));
   if (!created || !saved) throw new Error('Create or save RPC was not called');
   if (saved.product?.name !== 'Electric actuator' || saved.processSteps?.[0]?.name !== 'CNC machining'
-      || saved.assumptions?.[0]?.subject !== 'Available production hours') {
+      || saved.assumptions?.[0]?.subject !== 'Available production hours'
+      || saved.operatingCalendar?.availabilityPercent !== 85
+      || saved.product?.bom?.[0]?.name !== 'Aluminium'
+      || saved.product?.bom?.[0]?.unitCost !== 4.5) {
     throw new Error('Saved factory profile did not contain the edited product, process and assumption');
   }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));

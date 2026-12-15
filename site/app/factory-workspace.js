@@ -1,6 +1,7 @@
 // Halberd's lifecycle-side Factory Workspace. Kept separate from the monitoring dashboard:
 // a factory can be planned here before a site, robot or machine is connected.
 import { rest, rpc, esc } from './api.js';
+import { mountFactoryDesign } from './factory-design-ui.js';
 
 const STAGES = [
   ['pre_production', 'Pre-production'],
@@ -129,6 +130,7 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
   root.innerHTML = detailMarkup(row.profile, row);
   const form = root.querySelector('#fwProfile');
   const message = root.querySelector('#fwMessage');
+  const designEditor = mountFactoryDesign(root, row.profile || {});
   root.querySelector('#fwAddStep').onclick = () => root.querySelector('#fwSteps').insertAdjacentHTML('beforeend', stepRow());
   root.querySelector('#fwAddAssumption').onclick = () => root.querySelector('#fwAssumptions').insertAdjacentHTML('beforeend', assumptionRow());
   root.onclick = event => {
@@ -152,6 +154,7 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
         if (source) step.assumptionSource = source;
         return step;
       });
+      const design = designEditor.read();
       const assumptions = [...root.querySelectorAll('[data-assumption-row]')].map(el => {
         const get = name => el.querySelector(`[name="${name}"]`)?.value?.trim() || '';
         return { id: el.dataset.recordId || id(), subject: get('assumptionSubject'), value: get('assumptionValue'),
@@ -169,10 +172,12 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
         status: data.get('status'),
         product: data.get('productName')?.toString().trim() ? {
           name: data.get('productName').toString().trim(),
-          description: data.get('productDescription')?.toString().trim() || null
+          description: data.get('productDescription')?.toString().trim() || null,
+          bom: design.bom
         } : null,
         demand: quantity ? { quantity: Number(quantity), unit: data.get('demandUnit').toString().trim(),
           period: data.get('demandPeriod') } : null,
+        operatingCalendar: design.operatingCalendar,
         site: { ...previous.site, status: location ? 'identified' : 'not_selected', location,
           constraints: Array.isArray(previous.site?.constraints) ? previous.site.constraints : [] },
         processSteps: steps,
@@ -183,12 +188,19 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
       if (quantity && !profile.demand.unit) throw new Error('Add a unit for production demand, such as parts or assemblies.');
       if (steps.some(s => !s.name)) throw new Error('Give every process step a name or remove the empty row.');
       if (assumptions.some(a => !a.subject || !a.value || !a.unit)) throw new Error('Complete every assumption or remove the empty row.');
+      if (design.bom.length && !data.get('productName')?.toString().trim()) throw new Error('Name the product before adding its bill of materials.');
+      if (design.bom.some(x => !x.name || !x.unit || !Number.isFinite(x.quantityPer) || x.quantityPer <= 0)) throw new Error('Complete every material name, quantity and unit, or remove the empty row.');
+      const calendarKeys = ['calendarDays','calendarShifts','calendarHours','calendarAvailability'];
+      const calendarEntered = calendarKeys.filter(k => data.get(k)?.toString().trim()).length;
+      if (calendarEntered > 0 && calendarEntered < calendarKeys.length) throw new Error('Complete all four operating-calendar fields or leave them blank.');
+      if (design.bom.some(x => x.unitCost != null && !x.currency)) throw new Error('Add a currency for every material price.');
       const saved = await rpc('factory_workspace_save_profile', {
         p_workspace: row.id, p_profile: profile, p_expected_version: row.profile_version
       });
       row.profile = saved; row.profile_version = saved.version;
       message.textContent = `Saved as version ${saved.version}. Your factory plan is up to date.`;
       root.querySelector('.fw-version').textContent = `Version ${saved.version}`;
+      designEditor.render();
     } catch (error) {
       message.textContent = error.message.includes('version conflict')
         ? 'Another collaborator saved a newer version. Reload this workspace before editing again.'

@@ -1546,3 +1546,19 @@ a.mdef { color: inherit; text-decoration: underline dotted; text-underline-offse
   .fw-repeat-row,.fw-assumption-row { grid-template-columns:1fr; }
   .fw-savebar { align-items:stretch; flex-direction:column; }
 }
+
+/* Factory Design: compact estimate cards and readable operation tables. */
+.fw-design-result { margin:0 0 16px 50px; max-width:1000px; }
+.fw-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:12px 0 18px; }
+.fw-kpis > div { display:grid; gap:6px; padding:14px; border:1px solid var(--hairline); background:var(--surface); min-width:0; }
+.fw-kpis span { color:var(--ink-muted); font-size:var(--fs-micro); }
+.fw-kpis b { font:600 var(--fs-lead)/1.2 var(--font-display); overflow-wrap:anywhere; }
+.fw-capacity-table { overflow-x:auto; max-width:100%; }
+.fw-capacity-table table { width:100%; border-collapse:collapse; font-size:var(--fs-small); }
+.fw-capacity-table th,.fw-capacity-table td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--hairline); white-space:nowrap; }
+.fw-capacity-table th { color:var(--ink-muted); font-weight:500; }
+.fw-material-total { margin:16px 0 6px; font-weight:600; }
+.fw-design-result p { font-size:var(--fs-small); }
+.fw-bom-row { grid-template-columns:minmax(150px,1.4fr) repeat(5,minmax(90px,1fr)) auto; }
+@media(max-width:850px) { .fw-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .fw-bom-row { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .fw-design-result { margin-left:0; } .fw-kpis { grid-template-columns:1fr 1fr; } .fw-bom-row { grid-template-columns:1fr; } }
