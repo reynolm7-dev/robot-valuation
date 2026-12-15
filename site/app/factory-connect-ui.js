@@ -243,7 +243,7 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
       'HALBERD_DEVICE_TOKEN='+token,
       'HALBERD_SOURCE_SYSTEM='+sourceSystem,
       'HALBERD_RTDE_SPOOL_DIR=/var/lib/halberd/factory-connect/'+deviceId
-    ].join('\\n');
+    ].join('\n');
     tokenHost.append(value);value.focus();value.select();
   };
 
