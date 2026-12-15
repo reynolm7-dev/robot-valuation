@@ -1,4 +1,4 @@
-import {calculateFactoryOperations,validateFactoryOperations,PRODUCTION_ORDER_STATUSES,PRODUCTION_SCHEDULE_STATUSES,QUALITY_RESULTS} from './engine/factory-operations.js';
+import {calculateFactoryOperations,validateFactoryOperations,PRODUCTION_ORDER_STATUSES,PRODUCTION_SCHEDULE_STATUSES,QUALITY_RESULTS} from './engine/factory-operations.js';\nimport {mountFactoryOperationsData} from './factory-operations-data-ui.js';
 const node=(tag,attrs={},value='')=>{const n=document.createElement(tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));if(value!=='')n.textContent=value;return n;};
 const uid=()=>globalThis.crypto?.randomUUID?.()||'ops-'+Date.now()+'-'+Math.random().toString(16).slice(2);
 const field=(name,label,value='',type='text')=>{const l=node('label',{},label),i=node('input',{name,type});if(value!==''&&value!=null)i.value=value;l.append(i);return l;};
@@ -32,7 +32,7 @@ export function mountFactoryOperations(root,profile={}) {
  section.append(node('h3',{},'06 · Operations performance'),summary);
  section.append(node('p',{class:'fw-readiness-warning'},'Operational records are manually entered and versioned with the factory profile. They do not constitute a validated MES, OEE system, electronic batch record, quality-management system or machine-control interface.'));
  host.append(section);form.insertBefore(host,form.querySelector('.fw-savebar'));
- const read=()=>({
+ const readBase=()=>({
  orders:[...orders.querySelectorAll('[data-order]')].map(c=>({id:c.dataset.recordId,name:val(c,'orderName'),product:val(c,'orderProduct'),quantity:num(c,'orderQuantity'),unit:val(c,'orderUnit'),dueDate:val(c,'orderDue')||null,status:val(c,'orderStatus'),customer:val(c,'orderCustomer')||null,notes:val(c,'orderNotes')||null})).filter(x=>x.name||x.product||x.quantity),
  schedule:[...schedules.querySelectorAll('[data-schedule]')].map(c=>({id:c.dataset.recordId,orderId:val(c,'scheduleOrder'),operation:val(c,'scheduleOperation'),workCentre:val(c,'scheduleWorkCentre'),startDate:val(c,'scheduleStart'),endDate:val(c,'scheduleEnd'),plannedQuantity:num(c,'scheduleQty'),status:val(c,'scheduleStatus'),notes:val(c,'scheduleNotes')||null})).filter(x=>x.orderId||x.operation||x.workCentre),
  execution:[...execution.querySelectorAll('[data-execution]')].map(c=>({id:c.dataset.recordId,orderId:val(c,'executionOrder'),date:val(c,'executionDate'),shift:val(c,'executionShift'),workCentre:val(c,'executionWorkCentre'),goodQuantity:num(c,'executionGood'),scrapQuantity:num(c,'executionScrap'),runHours:num(c,'executionHours'),downtimeMinutes:num(c,'executionDowntime'),downtimeReason:val(c,'executionReason')||null,operator:val(c,'executionOperator')||null,notes:val(c,'executionNotes')||null})).filter(x=>x.orderId||x.date||x.workCentre),
@@ -45,5 +45,5 @@ export function mountFactoryOperations(root,profile={}) {
  calculateFactoryOperations(data).warnings.forEach(w=>summary.append(node('p',{class:'muted'},w)));
  };
  host.addEventListener('input',render);host.addEventListener('change',render);render();
- return {read,validate:()=>validateFactoryOperations(read())};
+ return {read,validate:()=>{const a=validateFactoryOperations(read()),b=dataEditor.validate();return {valid:a.valid&&b.valid,errors:[...a.errors,...b.errors]};}};
 }
