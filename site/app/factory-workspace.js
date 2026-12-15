@@ -195,7 +195,8 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
         operatingCalendar: design.operatingCalendar,
         site: { ...previous.site, status: location ? 'identified' : 'not_selected', location,
           constraints: Array.isArray(previous.site?.constraints) ? previous.site.constraints : [],
-          layout: layoutEditor.read(), utilities: utilitiesEditor.read(), procurement: procurementEditor.read(), project: projectEditor.read(), readiness: readinessEditor.read(), operations: { ...operationsEditor.read(), ...integrationsEditor.read() },
+          layout: layoutEditor.read(), utilities: utilitiesEditor.read(), procurement: procurementEditor.read(), project: projectEditor.read(), readiness: readinessEditor.read(), operations: { ...operationsEditor.read(), ...integrationsEditor.read() }
+        },
         processSteps: steps,
         assumptions
       };
