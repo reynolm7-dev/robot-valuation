@@ -17,6 +17,12 @@ public repository.
 
 ## Changelog
 
+### 15 December 2026: agent-first workspace (first implementation)
+- Persistent Ask Halberd dock added across factory modules, with factory context, suggested questions and direct module navigation.
+- The dock reuses the existing deterministic Ask Halberd engine and preserves typed answers, evidence links and periods.
+- Added explicit product boundaries: no generative AI, external tool-use, alerts or machine-control is implied by this phase.
+- See [11-agent-first.md](11-agent-first.md).
+
 ### December 2026: design system (Phase 2)
 - One token and component layer, `site/app/system.css`. It is documented in `10-design-system.md` and shown live in
   the app at `#/system`.

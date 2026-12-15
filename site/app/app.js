@@ -2,6 +2,7 @@
 //   #/overview  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { systemPage } from './system-page.js';
+import { mountAgentDock } from './agent.js';
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
@@ -36,7 +37,7 @@ import { econTable } from './engine/economics.js';
 import { HEADLINE, METRICS, STATES, tally, fleetTally, addTallies, headline, change, signedOff, robotState } from './engine/scorecard.js';
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
-import { commandPages, profileHtml } from './command.js';
+import { commandPages, profileHtml, agentAnswer } from './command.js';
 
 const $ = id => document.getElementById(id);
 const here = location.origin + location.pathname;
@@ -878,7 +879,7 @@ function monthData() {
   });
   const repairs = rows.flatMap(({ r }) => (state.data.repairs?.[r.serial] || []).filter(x => Date.parse(x.date) / 1000 >= from).map(x => ({ name: nameOf(r), ...x })));
   const gl = rows.flatMap(({ r }) => (insightsOf(r)?.goals || []).map(g => ({ name: nameOf(r), title: g.title, met: g.met })));
-  return { site: state.data.name, from, to: end, timezone: state.site.timezone, demo: !!state.data.demo, eurPerPart, weeks, robots,
+  return { site: state.data.name, from, to: end, timezone: state.site.timezone, demo: isDemo, eurPerPart, weeks, robots,
     causes: [...byCause.values()].sort((a, b) => b.seconds - a.seconds), alarms, fixes, repairs,
     goals: { met: gl.filter(g => g.met).length, total: gl.length, list: gl } };
 }
@@ -2597,6 +2598,14 @@ async function route() {
   if (!state.data && !['connect', 'account'].includes(name)) return startPage();
   try { await (ROUTES[name] || CMD.overview)(arg && decodeURIComponent(arg), sub);
     if (['robot', 'line', 'machine', 'plan'].includes(name)) renderShell(name === 'robot' ? decodeURIComponent(arg || '') : name === 'machine' ? `m:${decodeURIComponent(arg || '')}` : null);
+    if (state.data && name !== 'tv') mountAgentDock({
+      root: $('agentDock'),
+      siteName: state.data.name || 'Your factory',
+      demo: !!state.data.demo,
+      onAsk: agentAnswer,
+      onNavigate: section => { location.hash = `#/${section}`; }
+    });
+    else if ($('agentDock')) $('agentDock').hidden = true;
   } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
 }
 
