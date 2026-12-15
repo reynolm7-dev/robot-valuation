@@ -118,3 +118,12 @@ public repository.
 - See [15-factory-design-calculations.md](15-factory-design-calculations.md). This calculation engine is not yet wired to the Factory Workspace UI or profile persistence.
 
 - [16. Equipment and workstation planning](16-equipment-and-workstation-planning.md)
+- [17. Factory layout and infrastructure planning](17-factory-layout-infrastructure.md)
+
+
+### 15 December 2026: Factory layout and infrastructure planning
+- Added a first-pass 2D footprint with rectangular workstation/zone placement, bounds and overlap validation, assigned/remaining area and utilisation.
+- Added process-order straight-line distances between placed workstation centres.
+- Added an infrastructure register for electrical, compressed air, water, ventilation, network and other requirements, with optional sourced values.
+- Layout is persisted under `site.layout` in the versioned Factory Workspace profile.
+- No CAD/BIM, safety/egress, engineering load calculations, route simulation or certified construction output is implied. See [17-factory-layout-infrastructure.md](17-factory-layout-infrastructure.md).
