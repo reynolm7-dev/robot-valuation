@@ -42,6 +42,7 @@ node monitor/factory-connect.mjs
 ```
 
 The bridge reconnects after controller/network interruption. Events are appended to a local NDJSON spool and fsynced before transmission. Events are acknowledged and removed only after the ingestion endpoint returns a successful response. Sequence numbers survive restarts. A lock prevents two processes from using the same spool directory.
+
 ## Running it as a persistent Linux service
 
 The repository includes `monitor/factory-connect.service`, a hardened systemd unit. Install the application at `/opt/halberd/robot-valuation`, create a dedicated `halberd` service account, and prepare the protected spool directory:
