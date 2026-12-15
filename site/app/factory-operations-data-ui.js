@@ -6,6 +6,7 @@ const val=(root,name)=>root.querySelector('[name="'+name+'"]')?.value?.trim()||'
 const num=(root,name)=>val(root,name)===''?0:Number(val(root,name));
 const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
 export function mountFactoryOperationsData(root,profile,getBase,getBom=()=>profile.product?.bom||[]) {
+ root.querySelectorAll('#fwOperationsData').forEach(existing=>existing.remove());
  const form=root.querySelector('#fwProfile'),saved=profile.site?.operations||{},host=node('div',{id:'fwOperationsData'}),section=node('section',{class:'fw-section'});
  let imported={orders:[],execution:[],materials:[],wip:[],imports:[...(saved.imports||[])]},pending=null;
  const materials=node('div',{class:'fw-repeat-list'}),wip=node('div',{class:'fw-repeat-list'}),capacity=node('div',{class:'fw-repeat-list'}),result=node('div',{class:'fw-operations-data-result','aria-live':'polite'});
