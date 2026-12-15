@@ -225,8 +225,9 @@ try {
   await importCsv('execution','MES','actuals.csv','external_id,order_name,date,shift,work_centre,good_quantity,scrap_quantity,run_hours,downtime_minutes\nMES-1002,PO-1002-LEGACY,2027-02-01,A,CNC-01,10,0,1,0');
   await importCsv('wip','MES','wip.csv','external_id,order_name,operation,work_centre,quantity,unit,as_of\nMES-WIP-1,PO-1002-LEGACY,CNC machining,CNC-01,10,units,2027-02-01');
   await importCsv('orders','ERP','orders.csv','external_id,order_name,product,quantity,unit,status\nERP-1002,PO-1002,Actuator B,50,units,planned');
-  await page.locator('.fw-operations-reconcile select').nth(0).selectOption({ label: 'PO-1002' });
-  await page.locator('.fw-operations-reconcile select').nth(1).selectOption({ label: 'PO-1002' });
+  await page.locator('.fw-operations-reconcile select').first().selectOption({ label: 'PO-1002' });
+  // Reconciliation re-renders the list after each match, so the next unmatched record becomes the first row.
+  await page.locator('.fw-operations-reconcile select').first().selectOption({ label: 'PO-1002' });
   await importCsv('materials','ERP','stock.csv','external_id,sku,name,unit,on_hand,allocated,reorder_point,as_of\nERP-STK-1,AL-1,Aluminium,kg,100,20,10,2027-02-01');
   const addIdentity = async (type, id, name) => {
     await page.locator('#fwIntegrations button').filter({ hasText: 'Add canonical identity' }).click();
