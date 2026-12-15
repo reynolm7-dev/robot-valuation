@@ -66,7 +66,9 @@ do $$ begin
     'both immutable revisions exist';
   begin
     perform public.factory_workspace_save_profile(
-      current_setting('test.workspace_id')::uuid, '{}'::jsonb, 1
+      current_setting('test.workspace_id')::uuid,
+      (select profile from public.factory_workspaces where id = current_setting('test.workspace_id')::uuid),
+      1
     );
     raise exception 'stale version was accepted';
   exception when serialization_failure then null;
