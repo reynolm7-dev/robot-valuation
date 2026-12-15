@@ -42,3 +42,55 @@ Zero denominators produce an unavailable metric rather than a fabricated value. 
 3. Add material availability and WIP tracking only after inventory data has an authoritative source.
 4. Add planned-versus-actual schedule variance and bottleneck analysis.
 5. Add role-based approvals, audit events and controlled quality workflows before customers rely on it as a system of record.
+
+
+## Authoritative factory data extension
+
+The next operations layer extends the same versioned `site.operations` profile.
+
+### Material availability and WIP
+
+- Material snapshots contain SKU, description, unit, on-hand, allocated, reorder point, location and snapshot date.
+- Available stock is calculated as on-hand less allocated. Snapshot date is retained so stale stock is visible.
+- BOM demand is calculated for open production orders and nets off recorded good and scrap output.
+- Missing stock snapshots and BOM/stock unit mismatches are reported as unknown, not silently treated as zero.
+- WIP records are tracked separately by order, operation, work centre, quantity, unit and as-of date. WIP is not counted as usable raw material.
+
+### Schedule variance and work-centre capacity
+
+- Planned schedule quantities and dates are compared with actual execution records by order and work centre.
+- If more than one operation for an order shares a work centre, actuals are attributed only when an operation is supplied; ambiguous records are not copied across multiple steps.
+- Capacity uses user-entered rated units/hour, available hours/day and availability percentage.
+- Overlapping schedule dates count shared work-centre calendar capacity once. A load above 100% is a planning constraint warning, not a production forecast.
+- This is aggregate rough-cut capacity, not finite-capacity scheduling or a sequencing optimizer.
+
+### CSV import and reconciliation
+
+The first import interface accepts a CSV file or pasted CSV text. It previews rows before import, validates required columns and values, detects previously imported external IDs for the same source/type, and records an import batch plus row-level provenance (source system, file name, external ID, row number and import time). Records remain in the profile and require the user to save a new version.
+
+Supported CSV shapes:
+
+- **Orders:** `external_id,order_name,product,quantity,unit,status`
+- **Execution:** `external_id,order_name,date,shift,work_centre,good_quantity,scrap_quantity,run_hours,downtime_minutes` (optional `operation` and `downtime_reason`)
+- **Materials:** `external_id,sku,name,unit,on_hand,allocated,reorder_point,as_of` (optional `location`)
+- **WIP:** `external_id,order_name,operation,work_centre,quantity,unit,as_of`
+
+Imported actuals and WIP are linked to orders by exact order name. Unmatched records are retained with an explicit unmatched status and source provenance; they are not silently discarded. Importing the matching order later triggers another reconciliation pass. External IDs are deduplicated within the same source system and record type.
+
+### Data authority and integration boundary
+
+The source hierarchy is explicit:
+
+1. **Manual record** — user-entered, attributed to the operator/workspace version.
+2. **Imported snapshot or transaction** — source system, export/file and row provenance retained.
+3. **Connected equipment event** — future phase; must retain device identity, protocol/adapter, event timestamp, ingestion timestamp, quality/status and mapping to the factory asset and production order.
+
+This release does not connect to ERP/MES APIs, subscribe to MQTT/OPC UA, ingest robot telemetry or claim live inventory. CSV is a controlled import path for exports from those systems. No machine data is fabricated or inferred.
+
+### Next integration sequence
+
+1. Establish canonical material, work-centre, order and asset identifiers with a pilot customer.
+2. Validate CSV imports against real ERP/MES exports and define customer-specific field mappings.
+3. Add idempotent server-side ingestion, durable import jobs, access controls and audit logs before scheduled integrations.
+4. Add OPC UA/MQTT/robot adapters through the existing edge architecture, initially read-only.
+5. Link telemetry events to production execution only when timestamps, asset identity, order context and event quality are reliable.

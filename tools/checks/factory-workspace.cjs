@@ -65,6 +65,7 @@ try {
   await page.waitForURL(/#\/factories\/11111111-2222-4333-8444-555555555555$/);
   await page.waitForSelector('#fwProfile');
   if (!(await page.locator('h1').filter({ hasText: 'Northstar Robotics' }).isVisible())) throw new Error('Factory profile route did not load');
+  if (errors.length) throw new Error('Browser errors during workspace mount: ' + errors.join(' | '));
   await page.locator('input[name="industry"]').fill('Robotics');
   await page.locator('input[name="productName"]').fill('Electric actuator');
   await page.locator('input[name="demandQuantity"]').fill('12000');
@@ -199,6 +200,34 @@ try {
   await page.locator('.fw-operations-handover input[name="handoverTo"]').fill('Night lead');
   await page.locator('.fw-operations-handover input[name="handoverSummary"]').fill('Order on plan; tooling checked.');
   if (!(await page.locator('#fwOperations .fw-kpis').getByText('90%', { exact: true }).isVisible())) throw new Error('Production first-pass yield did not render');
+
+  await page.locator('#fwOperationsData button').filter({ hasText: 'Add material stock record' }).click();
+  await page.locator('.fw-operations-material input[name="sku"]').fill('AL-1');
+  await page.locator('.fw-operations-material input[name="name"]').fill('Aluminium');
+  await page.locator('.fw-operations-material input[name="unit"]').fill('kg');
+  await page.locator('.fw-operations-material input[name="onHand"]').fill('120');
+  await page.locator('.fw-operations-material input[name="allocated"]').fill('20');
+  await page.locator('.fw-operations-material input[name="reorderPoint"]').fill('25');
+  await page.locator('.fw-operations-material input[name="asOf"]').fill('2027-02-01');
+  await page.locator('#fwOperationsData button').filter({ hasText: 'Add work-centre capacity' }).click();
+  await page.locator('.fw-operations-capacity input[name="name"]').fill('CNC-01');
+  await page.locator('.fw-operations-capacity input[name="unitsPerHour"]').fill('10');
+  await page.locator('.fw-operations-capacity input[name="hoursPerDay"]').fill('8');
+  await page.locator('.fw-operations-capacity input[name="availabilityPercent"]').fill('85');
+  const importCsv = async (type, source, filename, content) => {
+    await page.locator('#fwOperationsData select[name="importType"]').selectOption(type);
+    await page.locator('#fwOperationsData input[name="importSource"]').fill(source);
+    await page.locator('#fwOperationsData input[name="importFile"]').fill(filename);
+    await page.locator('#fwOperationsData textarea[name="csv"]').fill(content);
+    await page.locator('#fwOperationsData button').filter({ hasText: 'Preview CSV' }).click();
+    await page.locator('#fwOperationsData button').filter({ hasText: 'Import validated rows' }).click();
+  };
+  await importCsv('execution','MES','actuals.csv','external_id,order_name,date,shift,work_centre,good_quantity,scrap_quantity,run_hours,downtime_minutes\nMES-1002,PO-1002-LEGACY,2027-02-01,A,CNC-01,10,0,1,0');
+  await importCsv('wip','MES','wip.csv','external_id,order_name,operation,work_centre,quantity,unit,as_of\nMES-WIP-1,PO-1002-LEGACY,CNC machining,CNC-01,10,units,2027-02-01');
+  await importCsv('orders','ERP','orders.csv','external_id,order_name,product,quantity,unit,status\nERP-1002,PO-1002,Actuator B,50,units,planned');
+  await page.locator('.fw-operations-reconcile select').nth(0).selectOption({ label: 'PO-1002' });
+  await page.locator('.fw-operations-reconcile select').nth(0).selectOption({ label: 'PO-1002' });
+  await importCsv('materials','ERP','stock.csv','external_id,sku,name,unit,on_hand,allocated,reorder_point,as_of\nERP-STK-1,AL-1,Aluminium,kg,100,20,10,2027-02-01');
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
@@ -236,7 +265,14 @@ try {
       || saved.site?.operations?.schedule?.[0]?.workCentre !== 'CNC-01'
       || saved.site?.operations?.execution?.[0]?.goodQuantity !== 90
       || saved.site?.operations?.qualityChecks?.[0]?.checkName !== 'Dimensional inspection'
-      || saved.site?.operations?.shiftHandovers?.[0]?.handoverTo !== 'Night lead') {
+      || saved.site?.operations?.shiftHandovers?.[0]?.handoverTo !== 'Night lead'
+      || saved.site?.operations?.materials?.[0]?.sku !== 'AL-1'
+      || saved.site?.operations?.materials?.[0]?.source?.externalId !== 'ERP-STK-1'
+      || saved.site?.operations?.workCentreCapacity?.[0]?.name !== 'CNC-01'
+      || saved.site?.operations?.orders?.some(x => x.name === 'PO-1002' && x.source?.externalId === 'ERP-1002') !== true
+      || saved.site?.operations?.execution?.some(x => x.source?.externalId === 'MES-1002' && x.reconciliationStatus === 'matched') !== true
+      || saved.site?.operations?.wip?.some(x => x.source?.externalId === 'MES-WIP-1' && x.reconciliationStatus === 'matched') !== true
+      || saved.site?.operations?.imports?.length !== 4) {
     throw new Error('Saved factory profile did not contain the edited product, process and assumption');
   }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
