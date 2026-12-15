@@ -48,7 +48,7 @@ export function calculateProductionReadiness(input={}) {
   targetAttainment:t.goodQuantity!=null&&t.plannedQuantity>0?Number((t.goodQuantity/t.plannedQuantity*100).toFixed(1)):null
  }));
  const rampResults=ramp.map(m=>({...m,attainment:m.actualOutput!=null&&m.targetOutput>0?Number((m.actualOutput/m.targetOutput*100).toFixed(1)):null}));
- const launchGateStatus=gates.length&&criticalOpen.length===0&&majorOpen.length===0?'review_ready':'not_ready';
+ const launchGateStatus=gates.length&&unresolved.length===0?'review_ready':'not_ready';
  return {summary:{
   gateCount:gates.length,readyGates:gates.filter(g=>g.status==='ready').length,waivedGates:validWaivers,
   blockedGates:gates.filter(g=>g.status==='blocked').length,criticalOpen:criticalOpen.length,majorOpen:majorOpen.length,
