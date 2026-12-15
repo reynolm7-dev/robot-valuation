@@ -28,7 +28,10 @@ export function mountFactoryIntegrations(root,profile,getOperations) {
     order.value=e.review?.orderId||'';wc.value=e.review?.canonicalWorkCentreId||e.canonicalWorkCentreId||'';
     orderLabel.append(order);wcLabel.append(wc);row.append(orderLabel,wcLabel);
     const approver=node('input',{placeholder:'Approver name'}),approve=node('button',{type:'button'},'Approve production actual');
-    approve.disabled=e.mappingStatus!=='matched'||!e.canonicalOrderId||!['production_count','cycle_completed'].includes(e.eventType)||!Number.isFinite(e.quantity)||e.quantity<=0;
+    const canApprove=()=>e.mappingStatus==='matched'&&!!e.canonicalOrderId&&!!wc.value&&!!order.value&&['production_count','cycle_completed'].includes(e.eventType)&&Number.isFinite(e.quantity)&&e.quantity>0;
+    approve.disabled=!canApprove();
+    wc.addEventListener('change',()=>{approve.disabled=!canApprove();});
+    order.addEventListener('change',()=>{approve.disabled=!canApprove();});
     approve.addEventListener('click',()=>{
      try{const selectedWorkCentre=state.identities.find(x=>x.entityType==='work_centre'&&x.canonicalId===wc.value);\n      const approved=approveEquipmentEvent(e,{approvedBy:approver.value,approvedAt:new Date().toISOString(),orderId:order.value,workCentreId:selectedWorkCentre?.name,canonicalWorkCentreId:wc.value});
       const actual=eventToProductionActual(approved),ops=getOperations();
