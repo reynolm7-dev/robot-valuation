@@ -257,8 +257,8 @@ try {
   await connectorRow.locator('select[name="connectorType"]').selectOption('equipment_gateway');
   await connectorRow.getByRole('button', { name: 'Register read-only connector' }).click();
   const syncSelects = page.locator('#fwIntegrations select');
-  await syncSelects.nth(7).selectOption({ label: 'Edge Gateway' });
-  await syncSelects.nth(8).selectOption('asset');
+  await syncSelects.nth(1).selectOption({ label: 'Edge Gateway' });
+  await syncSelects.nth(2).selectOption('asset');
   await page.locator('#fwIntegrations textarea').nth(0).fill('[{"externalId":"robot-01","state":"running"}]');
   await page.locator('#fwIntegrations button').filter({ hasText: 'Preview source batch' }).click();
   await page.locator('#fwIntegrations button').filter({ hasText: 'Record read-only sync batch' }).click();
