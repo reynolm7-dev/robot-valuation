@@ -1,7 +1,7 @@
 export const READINESS_AREAS=['site','equipment','utilities','people','materials','process','quality','safety','maintenance','documentation','other'];
 export const GATE_STATUSES=['not_started','in_progress','ready','blocked','waived'];
 export const GATE_PRIORITIES=['critical','major','minor'];
-const okDate=v=>!v||/^\\d{4}-\\d{2}-\\d{2}$/.test(v);
+const okDate=v=>!v||/^\d{4}-\d{2}-\d{2}$/.test(v);
 const unique=a=>new Set(a).size===a.length;
 const result=errors=>({valid:!errors.length,errors:errors.map(message=>({message}))});
 
