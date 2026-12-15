@@ -94,7 +94,7 @@ export function normalizeEquipmentEvent(raw = {}, device = {}, receivedAt = new 
           if (!valid) errors.push('Machine telemetry values must be finite numbers, booleans or numeric vectors.');
           else telemetry[key] = value;
         }
-        if (Buffer.byteLength(JSON.stringify(telemetry), 'utf8') > 16000) errors.push('Machine telemetry exceeds 16 KB.');
+        if (new TextEncoder().encode(JSON.stringify(telemetry)).length > 16000) errors.push('Machine telemetry exceeds 16 KB.');
         event.telemetry = telemetry;
       }
     }
