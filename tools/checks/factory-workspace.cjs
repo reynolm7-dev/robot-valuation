@@ -24,6 +24,8 @@ await context.route('https://uwouctuodptedoccymea.supabase.co/rest/v1/**', async
     }
   });
   if (path.endsWith('/monitor_sites')) return json([]);
+  if (path.endsWith('/factory_source_connections') || path.endsWith('/factory_event_devices') ||
+      path.endsWith('/factory_production_actuals') || path.endsWith('/factory_equipment_events')) return json([]);
   if (path.endsWith('/factory_workspaces')) return json(workspace ? [workspace] : []);
   if (path.endsWith('/rpc/factory_workspace_create')) {
     const body = request.postDataJSON();
@@ -68,6 +70,8 @@ try {
   await page.waitForSelector('#fwConnect');
   if (!(await page.locator('#fwConnect h2').filter({ hasText: 'Connect the factory' }).isVisible())) throw new Error('Factory Connect section did not mount');
   if (!(await page.locator('#fwConnect [data-create-connection]').isVisible())) throw new Error('ERP/MES connection form did not render');
+  await page.waitForFunction(() => document.querySelector('#fwConnect [data-events]')?.textContent.includes('No equipment events received yet.'));
+  if (!(await page.locator('#fwConnect [data-refresh-events]').isVisible())) throw new Error('Equipment event refresh control did not render');
   if (!(await page.locator('#fwConnect [data-create-device]').isDisabled())) throw new Error('Device provisioning must wait until a canonical asset exists');
   if (!(await page.locator('h1').filter({ hasText: 'Northstar Robotics' }).isVisible())) throw new Error('Factory profile route did not load');
   if (errors.length) throw new Error('Browser errors during workspace mount: ' + errors.join(' | '));
