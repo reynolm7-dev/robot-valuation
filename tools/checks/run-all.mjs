@@ -28,6 +28,7 @@ const BASE = `http://127.0.0.1:${server.address().port}/`;
 
 const CHECKS = [
   ["every page, both widths, both themes", ["tools/checks/sweep.cjs", BASE]],
+  ["Factory Workspace create, edit and save", ["tools/checks/factory-workspace.cjs", BASE]],
 ];
 const failed = [];
 for (const [name, args] of CHECKS) {
