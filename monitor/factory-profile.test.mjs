@@ -41,6 +41,8 @@ test('allows an incomplete draft while reporting missing planning information', 
   assert.ok(result.warnings.some(x => x.field === 'industry'));
   assert.ok(result.warnings.some(x => x.field === 'demand'));
   assert.ok(result.warnings.some(x => x.field === 'product'));
+  assert.ok(result.warnings.some(x => x.field === 'processSteps'));
+  assert.equal(validateFactoryProfile(base(), { allowIncomplete: false }).valid, false);
 });
 
 test('requires demand quantity, unit and time basis', () => {
