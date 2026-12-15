@@ -173,7 +173,8 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
         product: data.get('productName')?.toString().trim() ? {
           name: data.get('productName').toString().trim(),
           description: data.get('productDescription')?.toString().trim() || null,
-          bom: design.bom
+          bom: design.bom,
+          equipmentOptions: design.equipmentOptions
         } : null,
         demand: quantity ? { quantity: Number(quantity), unit: data.get('demandUnit').toString().trim(),
           period: data.get('demandPeriod') } : null,
@@ -188,12 +189,16 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
       if (quantity && !profile.demand.unit) throw new Error('Add a unit for production demand, such as parts or assemblies.');
       if (steps.some(s => !s.name)) throw new Error('Give every process step a name or remove the empty row.');
       if (assumptions.some(a => !a.subject || !a.value || !a.unit)) throw new Error('Complete every assumption or remove the empty row.');
-      if (design.bom.length && !data.get('productName')?.toString().trim()) throw new Error('Name the product before adding its bill of materials.');
+      if ((design.bom.length || design.equipmentOptions.length) && !data.get('productName')?.toString().trim()) throw new Error('Name the product before adding its bill of materials or equipment plan.');
       if (design.bom.some(x => !x.name || !x.unit || !Number.isFinite(x.quantityPer) || x.quantityPer <= 0)) throw new Error('Complete every material name, quantity and unit, or remove the empty row.');
       const calendarKeys = ['calendarDays','calendarShifts','calendarHours','calendarAvailability'];
       const calendarEntered = calendarKeys.filter(k => data.get(k)?.toString().trim()).length;
       if (calendarEntered > 0 && calendarEntered < calendarKeys.length) throw new Error('Complete all four operating-calendar fields or leave them blank.');
       if (design.bom.some(x => x.unitCost != null && !x.currency)) throw new Error('Add a currency for every material price.');
+      if (design.equipmentOptions.some(x => !x.stepId || !x.name || !Number.isFinite(x.ratedUnitsPerHour) || x.ratedUnitsPerHour <= 0)) throw new Error('Complete the process step, equipment name and rated throughput for every equipment option.');
+      if (design.equipmentOptions.some(x => x.capexPerUnit != null && !/^[A-Z]{3}$/.test(x.currency || ''))) throw new Error('Use a three-letter currency code for every equipment price.');
+      const preferredSteps = design.equipmentOptions.filter(x => x.preferred).map(x => x.stepId);
+      if (new Set(preferredSteps).size !== preferredSteps.length) throw new Error('Choose only one preferred equipment option per process step.');
       const saved = await rpc('factory_workspace_save_profile', {
         p_workspace: row.id, p_profile: profile, p_expected_version: row.profile_version
       });
