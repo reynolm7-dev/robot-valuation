@@ -6,11 +6,25 @@ import {
 } from '../../../integrations/odata-v4.mjs';
 
 // Explicit runtime contracts for the shared JavaScript module at the Deno boundary.
+type ODataConnectionConfig = {
+  baseUrl: string;
+  resourcePath: string;
+  entityType: 'production_order' | 'execution' | 'material' | 'wip';
+  sourceSystem: string;
+  externalIdField: string;
+  updatedAtField?: string | null;
+  fieldMap: Record<string, string>;
+  pageSize: number;
+  readOnly: boolean;
+};
 const validateODataConnectionTyped = validateODataConnection as (input: Record<string, unknown>) => {
-  valid: boolean; errors: string[]; config: Record<string, any> | null
+  valid: boolean; errors: string[]; config: ODataConnectionConfig | null
 };
 const fetchODataPageTyped = fetchODataPage as (input: {
-  config: Record<string, any>; cursor?: any; watermark?: string | null; accessToken: string
+  config: ODataConnectionConfig;
+  cursor?: { nextLink?: string | null; deltaLink?: string | null } | null;
+  watermark?: string | null;
+  accessToken: string
 }) => Promise<any>;
 const normalizeODataRecordTyped = normalizeODataRecord as (record: any, config: Record<string, any>) => any;
 const retryDelayMsTyped = retryDelayMs as (attempt: number, retryAfter?: string | null) => number;
@@ -122,7 +136,7 @@ Deno.serve(async request => {
   };
   const validated = validateODataConnectionTyped(configInput);
   if (!validated.valid || !validated.config || connection.provider !== 'odata_v4') return json({ error: 'Connector configuration is invalid.', details: validated.errors }, 422);
-  const config: Record<string, any> = validated.config;
+  const config: ODataConnectionConfig = validated.config;
 
   let token: string;
   const { data: secret, error: secretError } = await adminDb.rpc('factory_source_secret', { p_connection: connection.id });
