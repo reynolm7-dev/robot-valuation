@@ -198,7 +198,7 @@ try {
   await page.locator('.fw-operations-handover input[name="handoverShift"]').fill('A to B');
   await page.locator('.fw-operations-handover input[name="handoverTo"]').fill('Night lead');
   await page.locator('.fw-operations-handover input[name="handoverSummary"]').fill('Order on plan; tooling checked.');
-  if (!(await page.locator('#fwOperations').getByText('90%').isVisible())) throw new Error('Production first-pass yield did not render');
+  if (!(await page.locator('#fwOperations .fw-kpis').getByText('90%', { exact: true }).isVisible())) throw new Error('Production first-pass yield did not render');
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
