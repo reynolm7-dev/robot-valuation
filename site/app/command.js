@@ -1348,4 +1348,19 @@ export function commandPages(helpers) {
   H = helpers;
   return { overview: overviewPage, fleet: fleetPage, tasks: tasksPage, maintenance: maintenancePage, intelligence: intelligencePage, safety: safetyPage, production: productionPage, financials: financialsPage, analytics: () => location.replace('#/intelligence'), map: mapPage, definitions: definitionsPage };
 }
+
+// The global agent surface uses the same deterministic answer engine as Intelligence.
+// It never invents an answer: unsupported questions return the supported question families.
+export function agentAnswer(question) {
+  if (!H?.state?.data) return { supported: false, html: '<p>No factory data is loaded yet.</p>' };
+  const all = allRows();
+  const ctx = ctxOf(all, costsOf(all.rows));
+  const actx = askCtx(all, ctx);
+  const match = matchAsk(question, all.rows.filter(r => r.kind !== 'machine'));
+  if (!match) return {
+    supported: false,
+    html: '<div class="agent-unsupported"><p>I cannot answer that reliably from the current data model yet.</p><p>Try asking what changed, why output is down, how much downtime lost, which robot costs the most, which assets have faults, what maintenance comes first, which line is doing worst, or what happens if utilisation improves.</p></div>'
+  };
+  return { supported: true, html: answerHtml(ask(match.id, actx, match.assetId)) };
+}
 export { TYPICAL, KINDS };
