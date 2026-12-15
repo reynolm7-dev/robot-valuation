@@ -58,7 +58,7 @@ export function mountFactoryDesign(root, profile = {}) {
 
   const results = section('06', 'Capacity and material estimate', 'Calculated from the saved planning inputs. This is a theoretical first-pass estimate, not a production guarantee.');
   const output = make('div', { id: 'fwDesignResult', class: 'fw-design-result', 'aria-live': 'polite' }, 'Add demand, an operating calendar and cycle times to calculate capacity.');
-  const calculate = make('button', { type: 'button', class: 'secondary' }, 'Calculate design');
+  const calculate = make('button', { type: 'button', class: 'secondary', id: 'fwCalculate' }, 'Calculate design');
   results.append(output, calculate); host.append(results);
   const assumptions = root.querySelector('.fw-section-head span');
   const form = root.querySelector('#fwProfile');
