@@ -201,7 +201,7 @@ try {
   await page.locator('.fw-operations-handover input[name="handoverSummary"]').fill('Order on plan; tooling checked.');
   if (!(await page.locator('#fwOperations .fw-kpis').getByText('90%', { exact: true }).isVisible())) throw new Error('Production first-pass yield did not render');
 
-  await page.locator('#fwOperationsData button').filter({ hasText: 'Add material stock record' }).click();
+  await page.locator('#fwOperationsData button').filter({ hasText: 'Add material stock record' }).first().click();
   await page.locator('.fw-operations-material input[name="sku"]').fill('AL-1');
   await page.locator('.fw-operations-material input[name="name"]').fill('Aluminium');
   await page.locator('.fw-operations-material input[name="unit"]').fill('kg');
