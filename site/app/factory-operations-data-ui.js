@@ -57,6 +57,6 @@ export function mountFactoryOperationsData(root,profile,getBase,getBom=()=>profi
  d.wip.forEach(x=>result.append(node('p',{class:'muted'},'WIP · '+(x.orderName||orderOptions().find(o=>o.id===x.orderId)?.name||'Unmatched order')+' · '+x.operation+' / '+x.workCentre+' · '+x.quantity+' '+x.unit+(x.asOf?' · '+x.asOf:''))));
  result.append(node('p',{class:'muted'},'Import batches: '+d.imports.length+' · unmatched imported execution/WIP: '+(d.execution.filter(x=>x.reconciliationStatus==='unmatched').length+d.wip.filter(x=>x.reconciliationStatus==='unmatched').length)));
  };
- host.addEventListener('input',render);host.addEventListener('change',render);render();
+ form.addEventListener('input',render);form.addEventListener('change',render);\n [...m.warnings,...p.warnings].forEach(w=>result.append(node('p',{class:'muted'},w)));\n render();
  return {read,validate};
 }
