@@ -109,8 +109,8 @@ end $$;
 
 -- Only the service-role processor can commit a verified production actual.
 select id as event_id from public.factory_equipment_events
-select set_config('test.event_id', :'event_id', false);
 where device_id=current_setting('test.device_id')::uuid and source_event_id='evt-1' \gset
+select set_config('test.event_id', :'event_id', false);
 select public.factory_equipment_commit_event(
   :'event_id'::uuid,'verified',
   '{"verificationBasis":{"sequenceStatus":"in_order","clockStatus":"good","referenceStatus":"matched","unitStatus":"matched"}}'::jsonb,
