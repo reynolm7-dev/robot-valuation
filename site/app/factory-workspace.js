@@ -131,12 +131,12 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
   const message = root.querySelector('#fwMessage');
   root.querySelector('#fwAddStep').onclick = () => root.querySelector('#fwSteps').insertAdjacentHTML('beforeend', stepRow());
   root.querySelector('#fwAddAssumption').onclick = () => root.querySelector('#fwAssumptions').insertAdjacentHTML('beforeend', assumptionRow());
-  root.addEventListener('click', event => {
+  root.onclick = event => {
     const step = event.target.closest('[data-remove-step]');
     const assumption = event.target.closest('[data-remove-assumption]');
     if (step) step.closest('[data-step-row]').remove();
     if (assumption) assumption.closest('[data-assumption-row]').remove();
-  });
+  };
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const button = form.querySelector('button[type="submit"]');
