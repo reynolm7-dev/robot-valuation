@@ -33,13 +33,13 @@ export function mountFactoryOperationsData(root,profile,getBase) {
  const applied=applyOperationsImport(combined,pending,type.value);
  imported.orders=applied.orders.filter(x=>!base.orders.some(b=>b.id===x.id));
  imported.execution=applied.execution.filter(x=>!base.execution.some(b=>b.id===x.id));
- imported.materials=applied.materials.filter(x=>!read().materials.some(b=>b.sku===x.sku));
+ imported.materials=applied.materials;
  imported.wip=applied.wip.filter(x=>!read().wip.some(b=>b.id===x.id));
  imported.imports=applied.imports;pending=null;apply.disabled=true;feedback.textContent='Import staged. Save the factory profile to persist records and the audit trail.';render();}catch(e){feedback.textContent=e.message;}});
  section.append(type,source,file,csv,preview,apply,feedback,node('h2',{},'Material, schedule & capacity analysis'),result);
  host.append(section);form.insertBefore(host,form.querySelector('.fw-savebar'));
  const read=()=>({
-  orders:[...getBase().orders,...imported.orders],execution:[...getBase().execution,...imported.execution],materials:[...materials.querySelectorAll('[data-material]')].map(c=>({id:c.dataset.id,sku:val(c,'sku'),name:val(c,'name'),unit:val(c,'unit'),onHand:num(c,'onHand'),allocated:num(c,'allocated'),reorderPoint:num(c,'reorderPoint'),asOf:val(c,'asOf'),location:val(c,'location')||null})).filter(x=>x.sku||x.name).concat(imported.materials),
+  orders:[...getBase().orders,...imported.orders],execution:[...getBase().execution,...imported.execution],materials:[...materials.querySelectorAll('[data-material]')].map(c=>({id:c.dataset.id,sku:val(c,'sku'),name:val(c,'name'),unit:val(c,'unit'),onHand:num(c,'onHand'),allocated:num(c,'allocated'),reorderPoint:num(c,'reorderPoint'),asOf:val(c,'asOf'),location:val(c,'location')||null})).filter(x=>x.sku||x.name).filter(x=>!imported.materials.some(y=>y.sku===x.sku)).concat(imported.materials),
   wip:[...wip.querySelectorAll('[data-wip]')].map(c=>({id:c.dataset.id,orderId:val(c,'orderId'),operation:val(c,'operation'),workCentre:val(c,'workCentre'),quantity:num(c,'quantity'),unit:val(c,'unit'),asOf:val(c,'asOf'),sourceRef:val(c,'sourceRef')||null})).filter(x=>x.orderId||x.operation||x.quantity).concat(imported.wip),
   workCentreCapacity:[...capacity.querySelectorAll('[data-capacity]')].map(c=>({id:c.dataset.id,name:val(c,'name'),unitsPerHour:num(c,'unitsPerHour'),hoursPerDay:num(c,'hoursPerDay'),availabilityPercent:num(c,'availabilityPercent'),source:val(c,'source')||null})).filter(x=>x.name),
   imports:imported.imports
