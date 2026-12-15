@@ -1,8 +1,8 @@
 -- Read-only equipment event ingestion and verified production actuals.
 -- Run after factory-workspaces.sql and factory-integrations.sql. Safe to re-run.
 
-grant usage on schema extensions to service_role;
-grant execute on function extensions.digest(bytea,text) to service_role;
+grant usage on schema extensions to service_role, authenticated;
+grant execute on function extensions.digest(bytea,text) to service_role, authenticated;
 
 create table if not exists public.factory_event_devices (
   id uuid primary key default gen_random_uuid(),
