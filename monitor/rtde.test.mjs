@@ -27,7 +27,11 @@ test('RTDE client negotiates, subscribes and decodes a controller data packet', 
           const version = Buffer.alloc(16);
           version.writeUInt32BE(5,0); version.writeUInt32BE(15,4); version.writeUInt32BE(2,8);
           socket.write(packet(118, version));
-        } else if (command === 79) socket.write(packet(79, Buffer.from([1]) + ''));
+        } else if (command === 79) {
+          const names = body.subarray(8).toString('latin1').split(',');
+          const types = names.map(name => name === 'timestamp' ? 'DOUBLE' : name === 'runtime_state' ? 'INT32' : 'NOT_FOUND').join(',');
+          socket.write(packet(79, Buffer.concat([Buffer.from([1]),Buffer.from(types,'latin1')])));
+        }
         else if (command === 83) {
           socket.write(packet(83, Buffer.from([1])));
           const data = Buffer.alloc(13);
@@ -45,8 +49,6 @@ test('RTDE client negotiates, subscribes and decodes a controller data packet', 
     const version = await client.negotiate();
     assert.deepEqual(version,{major:5,minor:15,bugfix:2,build:0});
     // Ask for two known RTDE fields; the fake controller returns the matching recipe types.
-    const setupServer = server.listeners('connection')[0];
-    assert.ok(setupServer);
     const received = once(client,'data');
     await client.setupOutputs(['timestamp','runtime_state'],10);
     await client.start();
