@@ -1,7 +1,7 @@
 // Read-only Universal Robots RTDE -> Halberd Factory Connect bridge.
 // Streams machine-state and telemetry observations to the canonical equipment-event
 // ingestion endpoint. It never writes to the robot and never invents production quantities.
-import { open, mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { open, mkdir, readFile, rename, rm, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
@@ -86,10 +86,26 @@ export class PersistentEventSpool {
 
   async open() {
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
-    this.lock = await open(this.lockPath, 'wx', 0o600).catch(error => {
-      if (error.code === 'EEXIST') throw new Error('A Factory Connect bridge is already using this spool directory.');
-      throw error;
-    });
+    await chmod(this.directory, 0o700);
+    try {
+      this.lock = await open(this.lockPath, 'wx', 0o600);
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      const owner = Number((await readFile(this.lockPath, 'utf8').catch(() => '')).trim());
+      let ownerAlive = Number.isSafeInteger(owner) && owner > 0;
+      if (ownerAlive) {
+        try { process.kill(owner, 0); }
+        catch (probeError) { if (probeError.code === 'ESRCH') ownerAlive = false; }
+      } else ownerAlive = false;
+      if (ownerAlive) throw new Error('A Factory Connect bridge is already using this spool directory.');
+      await rm(this.lockPath, { force: true });
+      this.lock = await open(this.lockPath, 'wx', 0o600).catch(retryError => {
+        if (retryError.code === 'EEXIST') throw new Error('A Factory Connect bridge is already using this spool directory.');
+        throw retryError;
+      });
+    }
+    await this.lock.writeFile(String(process.pid) + '\\n', 'utf8');
+    await this.lock.sync();
     try {
       const state = JSON.parse(await readFile(this.statePath, 'utf8').catch(error => error.code === 'ENOENT' ? '{}' : Promise.reject(error)));
       this.lastSequence = Number.isSafeInteger(state.lastSequence) && state.lastSequence >= 0 ? state.lastSequence : 0;
@@ -151,12 +167,14 @@ function validateConfig(env = process.env) {
   }
   if (!/^[A-Za-z0-9-]{50,100}$/.test(env.HALBERD_DEVICE_TOKEN)) throw new Error('Device token format is invalid.');
   const hz = Number(env.HALBERD_RTDE_HZ || 10);
+  const port = Number(env.HALBERD_RTDE_PORT || 30004);
   const heartbeatMs = Number(env.HALBERD_HEARTBEAT_MS || 10000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('HALBERD_RTDE_PORT must be an integer from 1 to 65535.');
   if (!Number.isFinite(hz) || hz < 1 || hz > 125) throw new Error('HALBERD_RTDE_HZ must be between 1 and 125.');
   if (!Number.isFinite(heartbeatMs) || heartbeatMs < 1000 || heartbeatMs > 300000) throw new Error('HALBERD_HEARTBEAT_MS must be between 1000 and 300000.');
   return {
     host: env.HALBERD_RTDE_HOST,
-    port: Number(env.HALBERD_RTDE_PORT || 30004),
+    port,
     hz,
     heartbeatMs,
     endpoint: endpoint.toString(),
