@@ -69,7 +69,7 @@ test('alarms and machine-state events cannot create production actuals',()=>{
 
 test('scrap-count equipment events become scrap actuals, never good output',()=>{
  const p=previewEquipmentEvents({events:[{eventId:'evt-scrap',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',quantity:2,unit:'units',qualityDisposition:'scrap'}],registry});
- const approved=approveEquipmentEvent(p.events[0],{approvedBy:'Shift supervisor',approvedAt:'2027-02-01T10:16:00Z'});
+ const approved=approveEquipmentEvent(p.events[0],{approvedBy:'Shift supervisor',approvedAt:'2027-02-01T10:16:00Z',orderId:'order-1002',workCentreId:'CNC-01'});
  const actual=eventToProductionActual(approved);
  assert.equal(actual.goodQuantity,0);assert.equal(actual.scrapQuantity,2);
 });
