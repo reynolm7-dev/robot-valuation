@@ -11,7 +11,7 @@ The first release sends machine-state transitions (`running`, `idle`, or `unknow
 1. Create or select a canonical asset in the Factory Workspace.
 2. In Factory Connect, register an equipment device against that canonical asset.
 3. Copy the device token once. It is not stored in the workspace profile or emitted in logs.
-4. Deploy `factory-equipment-ingest` only after the factory workspace, integration and equipment-event SQL are applied and tested. Because the gateway uses a device bearer token rather than a Supabase user JWT, the function must be deployed with platform JWT verification disabled (`verify_jwt = false`); the function then validates the device token by its stored SHA-256 hash. Do not apply this setting to the user-authenticated ERP/MES source-sync function.
+4. Deploy `factory-equipment-ingest` only after the factory workspace, integration and equipment-event SQL are applied and tested. Because the gateway uses a device bearer token rather than a Supabase user JWT, the function must be deployed with platform JWT verification disabled (`verify_jwt = false`). The gateway sends the project publishable key in `apikey` and the one-time device token in `Authorization: Bearer`; the publishable key is public and is not treated as authentication. The function validates the device token by its stored SHA-256 hash. Do not apply this setting to the user-authenticated ERP/MES source-sync function.
 5. Run the bridge on a small PC or industrial gateway on the same network as the robot. The gateway needs outbound HTTPS access to the Halberd Supabase project and TCP access to the robot RTDE port (normally 30004).
 
 ## Runtime
@@ -24,6 +24,7 @@ Set these environment variables on the gateway (use a protected service manager/
 |---|---|---|
 | `HALBERD_RTDE_HOST` | yes | Robot controller hostname or IP reachable from the gateway |
 | `HALBERD_FACTORY_CONNECT_URL` | yes | Supabase function URL ending in `/functions/v1/factory-equipment-ingest` |
+| `HALBERD_SUPABASE_PUBLISHABLE_KEY` | yes | Project publishable API key, sent in the `apikey` header; it is not the device authentication credential |
 | `HALBERD_DEVICE_ID` | yes | Device UUID returned by Factory Connect provisioning |
 | `HALBERD_WORKSPACE_ID` | yes | Factory workspace UUID |
 | `HALBERD_ASSET_CANONICAL_ID` | yes | Canonical asset ID selected during device registration |
@@ -73,7 +74,7 @@ The gateway needs outbound TCP access to the robot's RTDE port and outbound HTTP
 ## Trust and production-data boundary
 
 - RTDE is read-only. The bridge only negotiates output fields and subscribes to data.
-- The device token is sent only as an HTTPS bearer token to the configured Halberd ingestion endpoint.
+- The device token is sent only as an HTTPS bearer token to the configured Halberd ingestion endpoint; the project's public publishable key is sent separately in `apikey`.
 - The local spool contains operational telemetry; protect it with OS-level access controls and disk encryption where required.
 - The bridge labels its clock quality `unknown`. Machine-state telemetry is therefore not eligible to generate production actuals.
 - RTDE's standard output fields do not by themselves prove a completed production cycle, order, operation, quantity or unit. Production actuals must come from an explicit, validated cycle/counter integration and canonical mappings; this bridge deliberately does not infer them.
