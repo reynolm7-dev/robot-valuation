@@ -152,7 +152,7 @@ export class PersistentEventSpool {
 
 function validateConfig(env = process.env) {
   const required = ['HALBERD_RTDE_HOST','HALBERD_FACTORY_CONNECT_URL','HALBERD_DEVICE_ID',
-    'HALBERD_WORKSPACE_ID','HALBERD_ASSET_CANONICAL_ID','HALBERD_DEVICE_TOKEN'];
+    'HALBERD_WORKSPACE_ID','HALBERD_ASSET_CANONICAL_ID','HALBERD_DEVICE_TOKEN','HALBERD_SUPABASE_PUBLISHABLE_KEY'];
   const missing = required.filter(key => !String(env[key] || '').trim());
   if (missing.length) throw new Error('Missing required environment variables: ' + missing.join(', '));
   const endpoint = new URL(env.HALBERD_FACTORY_CONNECT_URL);
@@ -185,15 +185,16 @@ function validateConfig(env = process.env) {
       sourceSystem: env.HALBERD_SOURCE_SYSTEM || 'universal_robots_rtde'
     },
     token: env.HALBERD_DEVICE_TOKEN,
+    apiKey: env.HALBERD_SUPABASE_PUBLISHABLE_KEY,
     spoolDirectory: env.HALBERD_RTDE_SPOOL_DIR || join(os.homedir(), '.halberd', 'factory-connect', env.HALBERD_DEVICE_ID)
   };
 }
 
-export async function postEventBatch({ endpoint, token, events, fetchImpl = fetch }) {
+export async function postEventBatch({ endpoint, token, apiKey, events, fetchImpl = fetch }) {
   if (!events.length) return { accepted: 0 };
   const response = await fetchImpl(endpoint, {
     method: 'POST',
-    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    headers: { authorization: 'Bearer ' + token, apikey: apiKey, 'content-type': 'application/json' },
     body: JSON.stringify({ events }),
     signal: AbortSignal.timeout(15000)
   });
@@ -222,7 +223,7 @@ export async function runFactoryConnect(config = validateConfig()) {
       const batch = (await spool.read()).slice(0, 100);
       if (!batch.length) return;
       try {
-        await postEventBatch({ endpoint: config.endpoint, token: config.token, events: batch });
+        await postEventBatch({ endpoint: config.endpoint, token: config.token, apiKey: config.apiKey, events: batch });
         await spool.acknowledge(batch.map(event => event.eventId));
       } catch (error) {
         process.stderr.write('[factory-connect] queued for retry: ' + error.message + '\n');
