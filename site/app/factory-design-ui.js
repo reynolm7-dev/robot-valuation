@@ -63,7 +63,7 @@ export function mountFactoryDesign(root, profile = {}) {
   const equipmentList = make('div', { class: 'fw-repeat-list', id: 'fwEquipmentOptions' });
   const equipmentOutput = make('div', { class: 'fw-design-result', id: 'fwEquipmentResult', 'aria-live': 'polite' });
   const addEquipment = make('button', { type: 'button', class: 'secondary' }, 'Add equipment option');
-  const equipmentOptions = Array.isArray(profile.equipmentOptions) ? profile.equipmentOptions : [];
+  const equipmentOptions = Array.isArray(product.equipmentOptions) ? product.equipmentOptions : [];
   const processSteps = () => [...form.querySelectorAll('[data-step-row]')].map((row, i) => ({
     id: row.dataset.recordId, order: i + 1, name: value(row, 'stepName')
   }));
@@ -133,7 +133,7 @@ export function mountFactoryDesign(root, profile = {}) {
       capexPerUnit: value(row, 'equipmentCapex') === '' ? null : Number(value(row, 'equipmentCapex')),
       currency: value(row, 'equipmentCurrency').toUpperCase() || null, supplier: value(row, 'equipmentSupplier') || null,
       preferred: row.querySelector('input[type="radio"]')?.checked || false
-    })).filter(x => x.stepId || x.name || x.ratedUnitsPerHour || x.capexPerUnit != null);
+    })).filter(x => x.name || x.category || x.ratedUnitsPerHour || x.capexPerUnit != null || x.supplier);
     const hasCalendar = ['calendarDays','calendarShifts','calendarHours','calendarAvailability'].every(k => data.get(k));
     return { demand, operatingCalendar: hasCalendar ? operatingCalendar : null, processSteps: steps, bom, equipmentOptions: options };
   };
