@@ -67,6 +67,8 @@ test('only human-approved production events can become production actuals',()=>{
  assert.equal(actual.orderId,'order-1002');assert.equal(actual.workCentre,'CNC-01');
  assert.equal(actual.goodQuantity,12);assert.equal(actual.scrapQuantity,0);assert.equal(actual.recordOrigin,'equipment_event');
  assert.equal(actual.source.approvedBy,'Shift supervisor');
+ assert.equal(actual.source.eventId,'evt-3');
+ assert.equal(actual.source.eventRecordId,p.events[0].id);
  assert.equal(actual.canonicalAssetId,'asset-robot-01');
  assert.equal(actual.canonicalWorkCentreId,'wc-cnc-01');
  assert.equal(actual.canonicalOrderId,'order-1002');
