@@ -236,8 +236,21 @@ try {
   if (!(await page.locator('#fwDesignResult .fw-kpis').isVisible())) throw new Error('Capacity calculation summary did not render');
   if (!(await page.locator('.fw-material-total').isVisible())) throw new Error('Material requirement summary did not render');
   if (!(await page.locator('#fwEquipmentResult').getByText('EUR 45,000', { exact: true }).isVisible())) throw new Error('Equipment CapEx estimate did not render');
+  if (await page.locator('#fwOperationsData').count() !== 1) throw new Error('Factory operations data editor must mount exactly once');
   await page.locator('#fwProfile button[type="submit"]').click();
   await page.waitForFunction(() => document.querySelector('#fwMessage')?.textContent.includes('version 2'));
+  await page.locator('#fwFactoryIdentity select[name="entityType"]').selectOption('product');
+  const canonicalProductId = await page.locator('#fwFactoryIdentity select[name="canonicalId"] option').filter({ hasText: 'Electric actuator' }).first().getAttribute('value');
+  if (!canonicalProductId) throw new Error('Product canonical ID was not generated');
+  await page.locator('#fwFactoryIdentity input[name="externalId"]').fill('ERP-PROD-100');
+  await page.locator('#fwFactoryIdentity select[name="canonicalId"]').selectOption(canonicalProductId);
+  await page.locator('#fwFactoryIdentity button').filter({ hasText: 'Add source ID mapping' }).click();
+  await page.locator('#fwProfile button[type="submit"]').click();
+  await page.waitForTimeout(500);
+  const canonicalSaveMessage = await page.locator('#fwMessage').textContent();
+  const saveButtonDisabled = await page.locator('#fwProfile button[type="submit"]').isDisabled();
+  const savedVersionLabel = await page.locator('.fw-version').textContent();
+  if (!canonicalSaveMessage?.includes('version 3')) throw new Error('Canonical identity save failed: ' + canonicalSaveMessage + ' | disabled=' + saveButtonDisabled + ' | label=' + savedVersionLabel);
   if (!created || !saved) throw new Error('Create or save RPC was not called');
   if (saved.product?.name !== 'Electric actuator' || saved.processSteps?.[0]?.name !== 'CNC machining'
       || saved.assumptions?.[0]?.subject !== 'Available production hours'
@@ -272,7 +285,9 @@ try {
       || saved.site?.operations?.orders?.some(x => x.name === 'PO-1002' && x.source?.externalId === 'ERP-1002') !== true
       || saved.site?.operations?.execution?.some(x => x.source?.externalId === 'MES-1002' && x.reconciliationStatus === 'matched') !== true
       || saved.site?.operations?.wip?.some(x => x.source?.externalId === 'MES-WIP-1' && x.reconciliationStatus === 'matched') !== true
-      || saved.site?.operations?.imports?.length !== 4) {
+      || saved.site?.operations?.imports?.length !== 4
+       || saved.site?.masterData?.entities?.some(x => x.entityType === 'product' && x.name === 'Electric actuator' && x.canonicalId) !== true
+       || saved.site?.masterData?.externalMappings?.some(x => x.sourceSystem === 'ERP' && x.externalId === 'ERP-PROD-100' && x.entityType === 'product') !== true) {
     throw new Error('Saved factory profile did not contain the edited product, process and assumption');
   }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));

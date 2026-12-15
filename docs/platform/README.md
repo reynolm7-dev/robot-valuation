@@ -177,3 +177,11 @@ public repository.
 - Unmatched imported execution and WIP remain visible and reconcile when an exact matching production order is imported.
 - Data persists under `site.operations` in the existing versioned workspace. No live ERP/MES, OPC UA, MQTT or machine telemetry connection is claimed.
 - See [23-factory-authoritative-operations-data.md](23-factory-authoritative-operations-data.md).
+
+
+### 15 December 2026: canonical factory identity
+- Added Halberd-owned stable IDs for factory, site, product, material, operation, planned equipment, work centre, production order and registered assets.
+- Added explicit source-system external-ID mappings with type checks, idempotency and reassignment conflict protection.
+- Added conservative unit conversions for common count, mass, volume, length and time units; unknown or incompatible units remain unresolved.
+- Canonical identity is persisted under `site.masterData` in the existing versioned workspace profile. No connector credentials or live ERP/MES connections are included.
+- See [24-canonical-factory-identity.md](24-canonical-factory-identity.md).
