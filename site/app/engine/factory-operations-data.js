@@ -102,7 +102,7 @@ export function applyOperationsImport(existing={},preview={},type='') {
   for(const item of preview.accepted){
     const {sourceSystem,fileName,rowNumber,externalId,...data}=item;
     auditRecords.push({type,externalId,sourceSystem,fileName,rowNumber,importedAt});
-    if(type==='orders'){const order={...data,source:{sourceSystem,fileName,rowNumber,externalId,importedAt}};result.orders.push(order);linkedOrders.set(order.name,order.id);}
+    if(type==='orders'){const order={...data,source:{recordOrigin:'imported',sourceSystem,fileName,rowNumber,externalId,importedAt}};result.orders.push(order);linkedOrders.set(order.name,order.id);}
     if(type==='execution'){
       const orderId=linkedOrders.get(data.orderName);
       result.execution.push({...data,orderId:orderId||null,source:{sourceSystem,fileName,rowNumber,externalId,importedAt},reconciliationStatus:orderId?'matched':'unmatched'});
