@@ -1,4 +1,4 @@
-import { rest, rpc, invokeFunction } from './api.js';
+import { rest, rpc, invokeFunction, SUPABASE_URL } from './api.js';
 import { validateODataConnection } from '../../integrations/odata-v4.mjs';
 
 const node = (tag, attrs = {}, value = '') => {
@@ -164,7 +164,7 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
       const rotate=node('button',{type:'button',class:'secondary'},'Rotate token');
       rotate.addEventListener('click',async()=>{
         rotate.disabled=true;
-        try{const result=await rpc('factory_event_device_rotate_token',{p_device:device.id});showToken(result.token,'New token for '+device.name);deviceMessage.textContent='Token rotated; the old token is invalid.';await refresh();}
+        try{const result=await rpc('factory_event_device_rotate_token',{p_device:device.id});showToken(result.token,'New token for '+device.name,device.id,device.asset_canonical_id,device.source_system);deviceMessage.textContent='Token rotated; the old token is invalid.';await refresh();}
         catch(error){deviceMessage.textContent=error.message;}
         finally{rotate.disabled=false;}
       });
@@ -230,11 +230,21 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
     if(!host.isConnected){clearInterval(poll);return;}
     if(document.visibilityState==='visible') refresh();
   },15000);
-  const showToken=(token,label)=>{
+  const showToken=(token,label,deviceId,assetCanonicalId,sourceSystem)=>{
     tokenHost.hidden=false;tokenHost.replaceChildren();
-    tokenHost.append(node('p',{class:'fw-message'},label+' — copy this now. Halberd will not display it again.'));
-    const value=node('textarea',{rows:'2',readonly:'readonly','aria-label':'One-time device token'});
-    value.value=token||'';tokenHost.append(value);value.focus();value.select();
+    tokenHost.append(node('p',{class:'fw-message'},label+' — copy this environment configuration now. The device token will not be displayed again.'));
+    const value=node('textarea',{rows:'9',readonly:'readonly','aria-label':'One-time gateway environment configuration'});
+    value.value=[
+      'HALBERD_RTDE_HOST=replace-with-robot-ip-or-hostname',
+      'HALBERD_FACTORY_CONNECT_URL='+SUPABASE_URL+'/functions/v1/factory-equipment-ingest',
+      'HALBERD_DEVICE_ID='+deviceId,
+      'HALBERD_WORKSPACE_ID='+workspaceId,
+      'HALBERD_ASSET_CANONICAL_ID='+assetCanonicalId,
+      'HALBERD_DEVICE_TOKEN='+token,
+      'HALBERD_SOURCE_SYSTEM='+sourceSystem,
+      'HALBERD_RTDE_SPOOL_DIR=/var/lib/halberd/factory-connect/'+deviceId
+    ].join('\\n');
+    tokenHost.append(value);value.focus();value.select();
   };
 
   host.querySelector('[data-create-connection]').addEventListener('click',async()=>{
@@ -267,7 +277,7 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
     const button=host.querySelector('[data-create-device]');button.disabled=true;
     try{
       const result=await rpc('factory_event_device_create',{p_workspace:workspaceId,p_name:name,p_source_system:sourceSystem,p_asset_canonical_id:assetCanonicalId});
-      showToken(result.token,'One-time token for '+name);deviceMessage.textContent='Device credential created. Store the token in the edge gateway secret store.';
+      showToken(result.token,'One-time token for '+name,result.device_id,assetCanonicalId,sourceSystem);deviceMessage.textContent='Device credential created. Store the token in the edge gateway secret store.';
       host.querySelector('[data-device="name"]').value='';host.querySelector('[data-device="sourceSystem"]').value='';
       await refresh();
     }catch(error){deviceMessage.textContent=error.message;}
