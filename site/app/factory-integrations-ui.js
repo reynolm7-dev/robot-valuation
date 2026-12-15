@@ -19,11 +19,12 @@ export function mountFactoryIntegrations(root,profile,getOperations) {
    const row=node('article',{class:'fw-repeat-row fw-operations-event'});
    row.append(node('p',{},e.eventType+' · '+e.sourceSystem+':'+e.eventId+' · '+e.externalAssetId+' · '+e.occurredAt+' · '+e.reviewStatus+' · '+e.mappingStatus));
    if(e.reviewStatus==='pending_review'){
-    const orderLabel=node('label',{},'Canonical production order'),order=node('select',{}),wcLabel=node('label',{},'Canonical work centre'),wc=node('select',{});
-    order.append(node('option',{value:''},'Select canonical order'));wc.append(node('option',{value:''},'Select canonical work centre'));
-    state.identities.filter(x=>x.entityType==='production_order').forEach(x=>order.append(node('option',{value:x.canonicalId},x.name+' · '+x.canonicalId)));
-    state.identities.filter(x=>x.entityType==='work_centre').forEach(x=>wc.append(node('option',{value:x.canonicalId},x.name+' · '+x.canonicalId)));
-    order.value=e.canonicalOrderId||'';wc.value=e.canonicalWorkCentreId||'';
+    const operations=getOperations();
+    const orderLabel=node('label',{},'Production order record'),order=node('select',{}),wcLabel=node('label',{},'Operational work centre'),wc=node('select',{});
+    order.append(node('option',{value:''},'Select production order'));wc.append(node('option',{value:''},'Select work centre'));
+    (operations.orders||[]).forEach(x=>order.append(node('option',{value:x.id},x.name+' · '+x.id)));
+    state.identities.filter(x=>x.entityType==='work_centre').forEach(x=>wc.append(node('option',{value:x.name},x.name+' · '+x.canonicalId)));
+    order.value=e.review?.orderId||'';wc.value=e.review?.workCentreId||state.identities.find(x=>x.entityType==='work_centre'&&x.canonicalId===e.canonicalWorkCentreId)?.name||'';
     orderLabel.append(order);wcLabel.append(wc);row.append(orderLabel,wcLabel);
     const approver=node('input',{placeholder:'Approver name'}),approve=node('button',{type:'button'},'Approve production actual');
     approve.disabled=e.mappingStatus!=='matched'||!['production_count','cycle_completed'].includes(e.eventType)||!Number.isFinite(e.quantity)||e.quantity<=0;
