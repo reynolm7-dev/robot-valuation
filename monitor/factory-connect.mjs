@@ -199,7 +199,12 @@ export async function postEventBatch({ endpoint, token, events, fetchImpl = fetc
   });
   if (!response.ok) throw new Error('Factory Connect ingestion returned HTTP ' + response.status + '.');
   const result = await response.json();
-  if (Number(result.invalid || 0) > 0) throw new Error('Factory Connect rejected one or more locally validated events.');
+  const stored = Number(result.stored_events ?? result.inserted ?? 0);
+  const duplicates = Number(result.duplicates || 0);
+  if (Number(result.invalid || 0) > 0 || Number(result.sequence_conflicts || 0) > 0 ||
+      stored + duplicates !== events.length) {
+    throw new Error('Factory Connect did not durably accept the complete event batch; the local spool was retained.');
+  }
   return result;
 }
 
