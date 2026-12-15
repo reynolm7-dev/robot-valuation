@@ -120,6 +120,7 @@ public repository.
 - [16. Equipment and workstation planning](16-equipment-and-workstation-planning.md)
 - [17. Factory layout and infrastructure planning](17-factory-layout-infrastructure.md)
 - [18. Factory utilities and engineering requirements](18-factory-utilities-engineering.md)
+- [19. Factory procurement and supplier planning](19-factory-procurement-supplier-planning.md)
 
 
 ### 15 December 2026: Factory layout and infrastructure planning
@@ -135,3 +136,10 @@ public repository.
 - Added same-system/same-unit aggregation, user-entered demand factors and an indicative three-phase current calculation when voltage and power factor are supplied.
 - Unknown requirements remain blank; evidence status and source are stored with each row.
 - Persisted under `site.utilities` in the versioned Factory Workspace profile. See [18-factory-utilities-engineering.md](18-factory-utilities-engineering.md).
+
+
+### 15 December 2026: Factory procurement and supplier planning
+- Added procurement lines for equipment, utility packages, integration and services with quantities, price basis, required-on-site date and purchasing status.
+- Added multiple supplier offers per line, quotation references, price/currency, lead time, expiry, evidence type, source and commercial notes; one preferred offer per line.
+- Added extended costs and a preferred-offer CapEx total only when every line is priced and all preferred offers share a currency.
+- Persisted under `site.procurement` in the versioned Factory Workspace profile. Supplier evidence is user-entered and not verified. See [19-factory-procurement-supplier-planning.md](19-factory-procurement-supplier-planning.md).
