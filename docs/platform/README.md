@@ -169,3 +169,11 @@ public repository.
 - Added descriptive output, scrap, first-pass yield, good-units-per-run-hour, downtime, quality-defect and order-attainment summaries.
 - Records persist under `site.operations` in the Factory Workspace profile and use the existing authenticated save/version boundary.
 - No machine control, live telemetry, ERP integration or validated MES/OEE capability is implied. See [22-factory-operations-production-management.md](22-factory-operations-production-management.md).
+
+
+### 15 December 2026: authoritative factory operations data
+- Added material stock snapshots, BOM-based material demand, WIP records, planned-versus-actual schedule variance and rough-cut work-centre capacity.
+- Added validated CSV preview/import for production orders, execution actuals, material snapshots and WIP, with source/file/row/external-ID provenance and duplicate detection.
+- Unmatched imported execution and WIP remain visible and reconcile when an exact matching production order is imported.
+- Data persists under `site.operations` in the existing versioned workspace. No live ERP/MES, OPC UA, MQTT or machine telemetry connection is claimed.
+- See [23-factory-authoritative-operations-data.md](23-factory-authoritative-operations-data.md).
