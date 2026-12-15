@@ -1562,3 +1562,14 @@ a.mdef { color: inherit; text-decoration: underline dotted; text-underline-offse
 .fw-bom-row { grid-template-columns:minmax(150px,1.4fr) repeat(5,minmax(90px,1fr)) auto; }
 @media(max-width:850px) { .fw-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .fw-bom-row { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .fw-design-result { margin-left:0; } .fw-kpis { grid-template-columns:1fr 1fr; } .fw-bom-row { grid-template-columns:1fr; } }
+
+/* Equipment planning candidate comparison. */
+.fw-equipment-row { grid-template-columns:repeat(3,minmax(120px,1fr)); }
+.fw-equipment-row .fw-preferred { display:flex; align-items:center; gap:8px; min-height:40px; }
+.fw-equipment-row .fw-preferred input { width:auto; min-width:16px; }
+.fw-equipment-step { margin:16px 0; border-top:1px solid var(--hairline); padding-top:12px; }
+.fw-equipment-step h3 { font:600 var(--fs-body)/1.3 var(--font-display); margin:0 0 8px; }
+.fw-equipment-option { display:grid; grid-template-columns:minmax(160px,1fr) minmax(100px,.6fr) minmax(240px,1.3fr) minmax(160px,.8fr); gap:12px; padding:12px; border:1px solid var(--hairline); background:var(--surface); margin:6px 0; font-size:var(--fs-small); }
+.fw-equipment-option span,.fw-equipment-option small { color:var(--ink-muted); }
+@media(max-width:850px) { .fw-equipment-row { grid-template-columns:repeat(2,minmax(0,1fr)); } .fw-equipment-option { grid-template-columns:1fr 1fr; } }
+@media(max-width:600px) { .fw-equipment-row { grid-template-columns:1fr; } .fw-equipment-option { grid-template-columns:1fr; } }
