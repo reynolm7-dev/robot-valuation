@@ -41,12 +41,12 @@ export function validateReadOnlyConnector(connector={}) {
  if(!CONNECTOR_TYPES.includes(connector.connectorType))errors.push('Connector type must be ERP, MES or equipment gateway.');
  if(connector.mode!=='read_only')errors.push('Only read-only connectors are supported.');
  if(connector.status&&!['draft','disconnected','connected','paused','error'].includes(connector.status))errors.push('Unsupported connector status.');
- if(connector.endpoint){try{const u=new URL(connector.endpoint);if(u.protocol!=='https:')errors.push('Connector endpoints must use HTTPS.');}catch{errors.push('Connector endpoint must be a valid HTTPS URL.');}}
+ if(connector.endpoint){try{const u=new URL(connector.endpoint);if(u.protocol!=='https:')errors.push('Connector endpoints must use HTTPS.');if(u.username||u.password||u.search||u.hash)errors.push('Do not embed credentials, query tokens or fragments in connector endpoints.');}catch{errors.push('Connector endpoint must be a valid HTTPS URL.');}}
  const forbidden=Object.keys(connector).filter(k=>/password|secret|token|api.?key|credential/i.test(k));
  if(forbidden.length)errors.push('Do not store credentials or secrets in the factory profile; use a server-side secret store.');
  return {valid:errors.length===0,errors};
 }
-export function previewConnectorBatch({connector,entityType,records=[],registry={}}={}) {
+const sanitizeRecord=value=>{if(Array.isArray(value))return value.slice(0,100).map(sanitizeRecord);if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k])=>!/(password|secret|token|api.?key|credential)/i.test(k)).slice(0,100).map(([k,v])=>[k,sanitizeRecord(v)]));if(typeof value==='string')return value.slice(0,2000);return value;};\nexport function previewConnectorBatch({connector,entityType,records=[],registry={}}={}) {
  const config=validateReadOnlyConnector(connector),errors=[...config.errors],accepted=[],unmatched=[];
  if(!ENTITY_TYPES.includes(entityType))errors.push('Choose a supported canonical entity type.');
  const seen=new Set();
@@ -56,7 +56,7 @@ export function previewConnectorBatch({connector,entityType,records=[],registry=
   if(seen.has(externalId)){errors.push('Record '+(index+1)+': duplicate external ID in this batch.');return;}
   seen.add(externalId);
   const resolution=resolveCanonicalIdentity(registry,{entityType,sourceSystem:connector?.name,externalId});
-  const item={externalId,sourceSystem:clean(connector?.name),entityType,canonicalId:resolution.canonicalId,record:{...record},resolution:resolution.status};
+  const item={externalId,sourceSystem:clean(connector?.name),entityType,canonicalId:resolution.canonicalId,record:sanitizeRecord(record),resolution:resolution.status};
   (resolution.status==='matched'?accepted:unmatched).push(item);
  });
  if(records.length>5000)errors.push('Connector batch exceeds the 5,000-record preview limit.');
