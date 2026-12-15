@@ -63,7 +63,7 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
         <p class="muted">Register a gateway against an existing canonical asset. The device token is shown once; store it in the gateway's secret store.</p>
         <div class="fw-fields">
           <label>Device / gateway name<input data-device="name" placeholder="e.g. CNC cell gateway"></label>
-          <label>Source system<input data-device="sourceSystem" placeholder="e.g. UR RTDE gateway"></label>
+          <label>Source system<input data-device="sourceSystem" value="universal_robots_rtde" placeholder="e.g. universal_robots_rtde"></label>
           <label>Canonical asset<select data-device="assetCanonicalId"><option value="">Choose a registered asset</option></select></label>
         </div>
         <button type="button" data-create-device>Create device credential</button>
