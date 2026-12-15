@@ -4,6 +4,16 @@ import {
   validateODataConnection, fetchODataPage, normalizeODataRecord,
   resolveODataReferences, checkpointFromODataPage, retryDelayMs
 } from '../../../integrations/odata-v4.mjs';
+
+// Explicit runtime contracts for the shared JavaScript module at the Deno boundary.
+const validateODataConnectionTyped = validateODataConnection as (input: Record<string, unknown>) => {
+  valid: boolean; errors: string[]; config: Record<string, any> | null
+};
+const fetchODataPageTyped = fetchODataPage as (input: {
+  config: Record<string, any>; cursor?: any; watermark?: string | null; accessToken: string
+}) => Promise<any>;
+const normalizeODataRecordTyped = normalizeODataRecord as (record: any, config: Record<string, any>) => any;
+const retryDelayMsTyped = retryDelayMs as (attempt: number, retryAfter?: string | null) => number;
 import { resolveExternalIdentifier } from '../../../site/app/engine/factory-identity.js';
 
 const cors = {
@@ -58,7 +68,7 @@ async function fetchPageWithRetry(args: Parameters<typeof fetchODataPage>[0]) {
     catch (error) {
       const e = error as Error & { retryable?: boolean; retryAfter?: string | null };
       if (!e.retryable || attempt === 2) throw error;
-      await delay(retryDelayMs(attempt, e.retryAfter || null));
+      await delay(retryDelayMsTyped(attempt, e.retryAfter || null));
     }
   }
   throw new Error('OData request retry limit reached.');
@@ -110,8 +120,9 @@ Deno.serve(async request => {
     externalIdField: connection.external_id_field, updatedAtField: connection.updated_at_field,
     fieldMap: connection.field_map, pageSize: connection.page_size, readOnly: true
   };
-  const validated = validateODataConnection(configInput);
-  if (!validated.valid || connection.provider !== 'odata_v4') return json({ error: 'Connector configuration is invalid.', details: validated.errors }, 422);
+  const validated = validateODataConnectionTyped(configInput);
+  if (!validated.valid || !config || connection.provider !== 'odata_v4') return json({ error: 'Connector configuration is invalid.', details: validated.errors }, 422);
+  const config: Record<string, any> = config;
 
   let token: string;
   const { data: secret, error: secretError } = await adminDb.rpc('factory_source_secret', { p_connection: connection.id });
@@ -139,20 +150,20 @@ Deno.serve(async request => {
 
   try {
     while (pagesRead < 20) {
-      await assertPublicEndpoint(validated.config.baseUrl);
+      await assertPublicEndpoint(config.baseUrl);
       const page = await fetchPageWithRetry({
-        config: validated.config, cursor: requestCursor, watermark, accessToken: token
+        config: config, cursor: requestCursor, watermark, accessToken: token
       });
       pagesRead++;
       recordsSeen += page.records.length;
       const deduped = new Map<string, any>();
 
       for (const raw of page.records) {
-        const normalized = normalizeODataRecord(raw, validated.config);
+        const normalized = normalizeODataRecordTyped(raw, config);
         if (normalized.record?.sourceUpdatedAt && (!watermark || new Date(normalized.record.sourceUpdatedAt).getTime() > new Date(watermark).getTime())) {
           watermark = normalized.record.sourceUpdatedAt;
         }
-        const externalId = normalized.record?.externalId || String(readPath(raw, validated.config.externalIdField) ?? '').trim();
+        const externalId = normalized.record?.externalId || String(readPath(raw, config.externalIdField) ?? '').trim();
         if (!externalId) { recordsInvalid++; continue; }
         let mappingStatus = 'invalid', normalizedValue: any = null, canonicalId: string | null = null;
         if (normalized.valid && normalized.record) {
