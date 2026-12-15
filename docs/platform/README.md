@@ -143,3 +143,10 @@ public repository.
 - Added multiple supplier offers per line, quotation references, price/currency, lead time, expiry, evidence type, source and commercial notes; one preferred offer per line.
 - Added extended costs and a preferred-offer CapEx total only when every line is priced and all preferred offers share a currency.
 - Persisted under `site.procurement` in the versioned Factory Workspace profile. Supplier evidence is user-entered and not verified. See [19-factory-procurement-supplier-planning.md](19-factory-procurement-supplier-planning.md).
+
+
+### 15 December 2026: Factory project execution and commissioning
+- Added work packages for site preparation, delivery, installation, utilities, integration, safety, testing, training and handover with owners, supplier references, planned/actual dates and dependencies.
+- Added milestones and commissioning checks; passed checks require evidence, checker and date, and accepted packages require a named approver and date.
+- Added conservative progress, dependency-blocker and review-readiness summaries. No critical-path scheduling or statutory certification is claimed.
+- Persisted under `site.project` in the versioned Factory Workspace profile. See [20-factory-project-execution-commissioning.md](20-factory-project-execution-commissioning.md).
