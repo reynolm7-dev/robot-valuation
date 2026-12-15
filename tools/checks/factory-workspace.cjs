@@ -1,0 +1,91 @@
+// Authenticated Factory Workspace journey against a mocked Supabase REST/RPC boundary.
+const { chromium } = require('playwright');
+(async () => {
+const BASE = process.argv[2] || 'http://localhost:8130/';
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+await context.addInitScript(() => {
+  localStorage.setItem('assay-session', JSON.stringify({
+    access: 'test-access-token', refresh: 'test-refresh-token',
+    expires: Date.now() + 3600000, email: 'founder@example.com'
+  }));
+});
+let workspace = null, created = false, saved = null;
+await context.route('https://uwouctuodptedoccymea.supabase.co/rest/v1/**', async route => {
+  const request = route.request(), url = new URL(request.url()), path = url.pathname;
+  const json = (body, status = 200) => route.fulfill({
+    status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
+    body: JSON.stringify(body)
+  });
+  if (request.method() === 'OPTIONS') return route.fulfill({
+    status: 204, headers: {
+      'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+      'Access-Control-Allow-Headers': 'apikey,authorization,content-type'
+    }
+  });
+  if (path.endsWith('/monitor_sites')) return json([]);
+  if (path.endsWith('/factory_workspaces')) return json(workspace ? [workspace] : []);
+  if (path.endsWith('/rpc/factory_workspace_create')) {
+    const body = request.postDataJSON();
+    if (body.p_name !== 'Northstar Robotics') return json({ message: 'Unexpected factory name' }, 400);
+    created = true;
+    const now = new Date().toISOString();
+    const id = '11111111-2222-4333-8444-555555555555';
+    const profile = {
+      schemaVersion: 1, id, name: body.p_name, status: 'planned', industry: null,
+      manufacturingStage: null, targetLaunchDate: null, product: null, demand: null,
+      operatingCalendar: null, budget: null,
+      site: { status: 'not_selected', location: null, constraints: [] },
+      processSteps: [], assumptions: [], version: 1, history: [],
+      createdAt: now, createdBy: 'test-user', updatedAt: now, updatedBy: 'test-user'
+    };
+    workspace = { id, name: body.p_name, profile, profile_version: 1, updated_at: now };
+    return json({ id, profile, version: 1 });
+  }
+  if (path.endsWith('/rpc/factory_workspace_save_profile')) {
+    const body = request.postDataJSON();
+    if (!created || body.p_expected_version !== 1) return json({ message: 'version conflict' }, 409);
+    saved = body.p_profile;
+    saved.version = 2;
+    saved.history = [{ version: 1 }];
+    workspace.profile = saved; workspace.profile_version = 2;
+    return json(saved);
+  }
+  return json({ message: 'Unhandled test endpoint: ' + path }, 404);
+});
+
+try {
+  const page = await context.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(BASE + 'app/#/factories', { waitUntil: 'networkidle' });
+  await page.waitForSelector('#fwCreate');
+  if (!(await page.locator('.fw-empty').isVisible())) throw new Error('Empty workspace state did not render');
+  await page.locator('#fwCreate input[name="name"]').fill('Northstar Robotics');
+  await page.locator('#fwCreate button[type="submit"]').click();
+  await page.waitForURL(/#\/factories\/11111111-2222-4333-8444-555555555555$/);
+  await page.waitForSelector('#fwProfile');
+  if (!(await page.locator('h1').filter({ hasText: 'Northstar Robotics' }).isVisible())) throw new Error('Factory profile route did not load');
+  await page.locator('input[name="industry"]').fill('Robotics');
+  await page.locator('input[name="productName"]').fill('Electric actuator');
+  await page.locator('input[name="demandQuantity"]').fill('12000');
+  await page.locator('input[name="demandUnit"]').fill('units');
+  await page.locator('#fwAddStep').click();
+  await page.locator('[data-step-row] input[name="stepName"]').fill('CNC machining');
+  await page.locator('#fwAddAssumption').click();
+  await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
+  await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
+  await page.locator('[data-assumption-row] input[name="assumptionUnit"]').fill('hours/month');
+  await page.locator('#fwProfile button[type="submit"]').click();
+  await page.waitForFunction(() => document.querySelector('#fwMessage')?.textContent.includes('version 2'));
+  if (!created || !saved) throw new Error('Create or save RPC was not called');
+  if (saved.product?.name !== 'Electric actuator' || saved.processSteps?.[0]?.name !== 'CNC machining'
+      || saved.assumptions?.[0]?.subject !== 'Available production hours') {
+    throw new Error('Saved factory profile did not contain the edited product, process and assumption');
+  }
+  if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
+  console.log('Factory Workspace create → edit → save journey passed');
+} finally {
+  await context.close();
+  await browser.close();
+}
+})().catch(error => { console.error(error); process.exitCode = 1; });

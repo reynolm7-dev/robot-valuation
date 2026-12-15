@@ -2,6 +2,7 @@
 //   #/overview  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { systemPage } from './system-page.js';
+import { factoryWorkspacePage } from './factory-workspace.js';
 import { mountAgentDock } from './agent.js';
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
@@ -1546,10 +1547,11 @@ function accountPage() {
 
 // ---- Start: signed in with no sites yet --------------------------------------------------------------------------------
 function startPage() {
-  page(`<h1>Welcome</h1>
-<p class="lead">No robots are connected to your account yet.</p>
-<div class="choices"><div class="panel"><h2 class="plain">Connect your first robot</h2><p>Add your site and get the monitor's settings file for the factory PC.</p><a class="btn" href="#/connect">Connect a robot</a></div>
-<div class="panel"><h2 class="plain">Look around first</h2><p>Every feature on a simulated factory with three robots.</p><a class="btn secondary" href="?demo=1#/overview">Open the demo factory</a></div></div>`, '');
+  page(`<h1>Welcome to Halberd</h1>
+<p class="lead">Start planning a factory, or connect equipment at a site that is already operating.</p>
+<div class="choices"><div class="panel"><h2 class="plain">Plan a factory</h2><p>Build a persistent factory brief: product, demand, production process and operating assumptions. You can start before buying your first machine.</p><a class="btn" href="#/factories">Open Factory Workspaces</a></div>
+<div class="panel"><h2 class="plain">Connect an operating site</h2><p>Connect a Universal Robots arm and begin collecting read-only operational data.</p><a class="btn secondary" href="#/connect">Connect a robot</a></div>
+<div class="panel"><h2 class="plain">Explore the demo</h2><p>See the monitoring dashboard using simulated factory data. No real factory is shown.</p><a class="btn secondary" href="?demo=1#/overview">Open the demo factory</a></div></div>`, '');
 }
 
 // Two robots on one chart, each as a change against its own normal (the median of its days before baseEnd), so a 62 s
@@ -2573,7 +2575,7 @@ addEventListener('keydown', e => {
 const CMD = commandPages({ anNav, state, page, pageHead, esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage, busy, say, saveSettings });
 // Old addresses keep working: each opens the section it now belongs to.
 const to = h => () => { location.replace(h); };
-const ROUTES = { periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
+const ROUTES = { periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id }), handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;
@@ -2595,10 +2597,10 @@ async function route() {
   const [, rawName = 'overview', rawArg, sub] = location.hash.split('/');
   const name = rawName.split('?')[0] || 'overview', arg = rawArg?.split('?')[0];
   document.body.classList.toggle('tvmode', name === 'tv'); if (name !== 'tv') tvStop();
-  if (!state.data && !['connect', 'account'].includes(name)) return startPage();
+  if (!state.data && !['connect', 'account', 'factories', 'factory'].includes(name)) return startPage();
   try { await (ROUTES[name] || CMD.overview)(arg && decodeURIComponent(arg), sub);
     if (['robot', 'line', 'machine', 'plan'].includes(name)) renderShell(name === 'robot' ? decodeURIComponent(arg || '') : name === 'machine' ? `m:${decodeURIComponent(arg || '')}` : null);
-    if (state.data && name !== 'tv') mountAgentDock({
+    if (state.data && name !== 'tv' && !['factories', 'factory'].includes(name)) mountAgentDock({
       root: $('agentDock'),
       siteName: state.data.name || 'Your factory',
       demo: !!state.data.demo,
@@ -2625,7 +2627,7 @@ async function start() {
   const back = takeSessionFromUrl();
   if (back?.type === 'recovery') { show('setPasswordView'); return; }
   const signedIn = !!session();
-  $('accountLink').hidden = !signedIn; $('signInLink').hidden = signedIn || !isDemo;
+  $('accountLink').hidden = !signedIn; $('factoriesLink').hidden = !signedIn; $('signInLink').hidden = signedIn || !isDemo;
   if (isDemo) {
     $('demoBar').hidden = false; $('tabs').hidden = false; show('appView');
     $('tourLink').onclick = () => import('./tour.js').then(m => m.startTour());
