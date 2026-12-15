@@ -18,7 +18,7 @@ create table if not exists public.factory_workspaces (
     jsonb_typeof(profile) = 'object'
     and octet_length(profile::text) <= 65536
     and profile ->> 'schemaVersion' = '1'
-    and profile ->> 'status' in ('planned', 'in_progress', 'connected')
+    and coalesce(profile ->> 'status', '') in ('planned', 'in_progress', 'connected')
   )
 );
 
@@ -150,7 +150,7 @@ begin
   if length(btrim(coalesce(p_profile ->> 'name', ''))) not between 2 and 120 then
     raise exception 'factory name must be between 2 and 120 characters' using errcode = '22023';
   end if;
-  if p_profile ->> 'status' not in ('planned', 'in_progress', 'connected') then
+  if coalesce(p_profile ->> 'status', '') not in ('planned', 'in_progress', 'connected') then
     raise exception 'unsupported factory status' using errcode = '22023';
   end if;
 
@@ -159,9 +159,6 @@ begin
   if p_expected_version is distinct from v_current.profile_version then
     raise exception 'profile version conflict; reload before saving' using errcode = '40001';
   end if;
-
-  insert into public.factory_workspace_revisions(workspace_id, version, profile, saved_by)
-  values (p_workspace, v_current.profile_version, v_current.profile, v_uid);
 
   v_next := p_profile
     || jsonb_build_object(
@@ -178,6 +175,9 @@ begin
       'updatedAt', v_now,
       'updatedBy', v_uid
     );
+
+  insert into public.factory_workspace_revisions(workspace_id, version, profile, saved_by)
+    values (p_workspace, v_current.profile_version + 1, v_next, v_uid);
 
   update public.factory_workspaces
     set name = v_next ->> 'name', profile = v_next,
