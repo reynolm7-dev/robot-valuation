@@ -77,7 +77,7 @@ export function previewOperationsImport({csv,type,sourceSystem='CSV',fileName='p
       const good=numeric(v.good_quantity,'good_quantity',row,errors),scrap=numeric(v.scrap_quantity,'scrap_quantity',row,errors),
         hours=numeric(v.run_hours,'run_hours',row,errors),down=numeric(v.downtime_minutes,'downtime_minutes',row,errors);
       if(!safe(v.order_name)||!dateOk(v.date)||!safe(v.shift)||!safe(v.work_centre))errors.push('Row '+row+': order_name, valid date, shift and work_centre are required.');
-      Object.assign(record,{id:'imp-'+externalId,orderName:v.order_name,date:v.date,shift:v.shift,workCentre:v.work_centre,goodQuantity:good,scrapQuantity:scrap,runHours:hours,downtimeMinutes:down,downtimeReason:v.downtime_reason||null});
+      Object.assign(record,{id:'imp-'+externalId,orderName:v.order_name,date:v.date,shift:v.shift,workCentre:v.work_centre,operation:v.operation||undefined,goodQuantity:good,scrapQuantity:scrap,runHours:hours,downtimeMinutes:down,downtimeReason:v.downtime_reason||null});
     } else if(type==='materials'){
       const onHand=numeric(v.on_hand,'on_hand',row,errors),allocated=numeric(v.allocated,'allocated',row,errors),reorder=numeric(v.reorder_point,'reorder_point',row,errors);
       if(!safe(v.sku)||!safe(v.name)||!safe(v.unit)||!dateOk(v.as_of))errors.push('Row '+row+': sku, name, unit and valid as_of date are required.');
@@ -131,21 +131,29 @@ export function applyOperationsImport(existing={},preview={},type='') {
 
 export function calculateMaterialPosition(input={}) {
   const materials=rows(input.materials),orders=rows(input.orders),wip=rows(input.wip),bom=rows(input.bom),execution=rows(input.execution);
-  const positions=materials.map(m=>{
-    const required=orders.filter(o=>!['completed','cancelled'].includes(o.status)).reduce((sum,o)=>{
-      const component=bom.find(b=>(b.sku&&b.sku===m.sku)||(!b.sku&&b.name.toLowerCase()===m.name.toLowerCase()));
+  const componentRows=bom.map(component=>({component,stock:materials.find(m=>(component.sku&&component.sku===m.sku)||(!component.sku&&component.name?.toLowerCase()===m.name?.toLowerCase()))}));
+  const knownMaterialRows=materials.filter(m=>!componentRows.some(x=>x.stock?.sku===m.sku));
+  const sources=[...componentRows,...knownMaterialRows.map(stock=>({component:null,stock}))];
+  const positions=sources.map(({component,stock})=>{
+    const required=component?orders.filter(o=>!['completed','cancelled'].includes(o.status)).reduce((sum,o)=>{
       const completed=execution.filter(x=>x.orderId===o.id).reduce((n,x)=>n+(x.goodQuantity||0)+(x.scrapQuantity||0),0);
       const remaining=o.status==='completed'?0:Math.max(0,o.quantity-completed);
-      return sum+(component&&component.unit===m.unit?component.quantityPer*remaining:0);
-    },0);
-    const inProcess=wip.filter(x=>x.sku===m.sku||(!x.sku&&x.materialName===m.name)).reduce((n,x)=>n+x.quantity,0);
-    const available=m.onHand-m.allocated;
-    return {sku:m.sku,name:m.name,unit:m.unit,onHand:m.onHand,allocated:m.allocated,available,required,shortfall:Math.max(0,required-available),inProcess,reorderPoint:m.reorderPoint,belowReorder:available<=m.reorderPoint};
+      return sum+component.quantityPer*remaining;
+    },0):0;
+    const unitMismatch=!!(component&&stock&&component.unit!==stock.unit);
+    const available=stock?stock.onHand-stock.allocated:null;
+    return {sku:component?.sku||stock?.sku||'',name:component?.name||stock?.name||'',unit:component?.unit||stock?.unit||'',
+      onHand:stock?.onHand??null,allocated:stock?.allocated??null,available,required:unitMismatch?null:required,
+      shortfall:!stock||unitMismatch?null:Math.max(0,required-available),snapshotMissing:!stock,unitMismatch,
+      asOf:stock?.asOf||null,reorderPoint:stock?.reorderPoint??null,belowReorder:!!stock&&available<=stock.reorderPoint};
   });
+  const wipQuantity=wip.reduce((n,x)=>n+x.quantity,0);
   return {positions,summary:{materialCount:positions.length,shortageCount:positions.filter(x=>x.shortfall>0).length,
-    totalAvailable:positions.length?positions.reduce((n,x)=>n+x.available,0):0,wipQuantity:wip.reduce((n,x)=>n+x.quantity,0)},
+    missingSnapshotCount:positions.filter(x=>x.snapshotMissing).length,unitMismatchCount:positions.filter(x=>x.unitMismatch).length,
+    totalAvailable:positions.filter(x=>x.available!==null).reduce((n,x)=>n+x.available,0),wipQuantity},
     unmatchedWip:wip.filter(x=>!x.orderId).length,
-    warnings:['Material requirements are indicative: each open order is compared with the supplied BOM and no inventory reservations or purchasing commitments are inferred.',
+    warnings:['Material requirements are indicative: each open order is compared with the supplied BOM and net of recorded good and scrap output; no inventory reservations or purchasing commitments are inferred.',
+      'Missing stock snapshots and BOM/stock unit mismatches are shown as unknown rather than silently treated as zero.',
       'Available stock is on-hand minus allocated stock from the latest entered/imported snapshot; snapshot age and location must be checked.',
       'WIP quantities are separate production-stage records and are not added to available inventory.']};
 }
