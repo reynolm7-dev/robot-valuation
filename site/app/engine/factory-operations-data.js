@@ -167,7 +167,8 @@ export function calculateScheduleAndCapacity(input={}) {
     const actualStart=actual.map(x=>x.date).sort()[0]||null, actualFinish=actual.map(x=>x.date).sort().at(-1)||null;
     const planned=Number(s.plannedQuantity)||0;
     const end=s.endDate;
-    const today=new Date().toISOString().slice(0,10);\n    const lateDays=actualFinish&&end?Math.max(0,Math.round((Date.parse(actualFinish+'T00:00:00Z')-Date.parse(end+'T00:00:00Z'))/86400000)):(!actualFinish&&end&&today>end&&actualQty<planned?Math.round((Date.parse(today+'T00:00:00Z')-Date.parse(end+'T00:00:00Z'))/86400000):null);
+    const today=new Date().toISOString().slice(0,10);
+    const lateDays=actualFinish&&end?Math.max(0,Math.round((Date.parse(actualFinish+'T00:00:00Z')-Date.parse(end+'T00:00:00Z'))/86400000)):(!actualFinish&&end&&today>end&&actualQty<planned?Math.round((Date.parse(today+'T00:00:00Z')-Date.parse(end+'T00:00:00Z'))/86400000):null);
     return {id:s.id,orderId:s.orderId,operation:s.operation,workCentre:s.workCentre,plannedQuantity:planned,actualQuantity:actualQty,
       quantityVariance:round(actualQty-planned),quantityVariancePercent:planned>0?round((actualQty-planned)/planned*100):null,
       plannedStart:s.startDate,plannedFinish:end,actualStart,actualFinish,lateDays};
