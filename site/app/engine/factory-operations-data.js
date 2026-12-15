@@ -147,7 +147,8 @@ export function calculateMaterialPosition(input={}) {
       shortfall:!stock||unitMismatch?null:Math.max(0,required-available),snapshotMissing:!stock,unitMismatch,
       asOf:stock?.asOf||null,reorderPoint:stock?.reorderPoint??null,belowReorder:!!stock&&available<=stock.reorderPoint};
   });
-  const wipByUnit=[...new Set(wip.map(x=>x.unit).filter(Boolean))].map(unit=>({unit,quantity:wip.filter(x=>x.unit===unit).reduce((n,x)=>n+x.quantity,0)}));\n  const availableByUnit=[...new Set(positions.filter(x=>x.available!==null).map(x=>x.unit))].map(unit=>({unit,quantity:positions.filter(x=>x.available!==null&&x.unit===unit).reduce((n,x)=>n+x.available,0)}));
+  const wipByUnit=[...new Set(wip.map(x=>x.unit).filter(Boolean))].map(unit=>({unit,quantity:wip.filter(x=>x.unit===unit).reduce((n,x)=>n+x.quantity,0)}));
+  const availableByUnit=[...new Set(positions.filter(x=>x.available!==null).map(x=>x.unit))].map(unit=>({unit,quantity:positions.filter(x=>x.available!==null&&x.unit===unit).reduce((n,x)=>n+x.available,0)}));
   return {positions,summary:{materialCount:positions.length,shortageCount:positions.filter(x=>x.shortfall>0).length,
     missingSnapshotCount:positions.filter(x=>x.snapshotMissing).length,unitMismatchCount:positions.filter(x=>x.unitMismatch).length,
     availableByUnit,wipRecordCount:wip.length,wipByUnit},
