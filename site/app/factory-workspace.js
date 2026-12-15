@@ -74,7 +74,7 @@ function detailMarkup(profile, row) {
         ${field('Industry','industry',p.industry || '','text','placeholder="e.g. Robotics, medical devices, food manufacturing"')}
         <label>Manufacturing stage<select name="manufacturingStage"><option value="">Not specified</option>${options(STAGES.map(x=>x[0]),p.manufacturingStage,Object.fromEntries(STAGES))}</select></label>
         <label>Target launch date<input name="targetLaunchDate" type="date" value="${esc(p.targetLaunchDate || '')}"></label>
-        <label>Workspace status<select name="status">${options(['planned','in_progress'],p.status === 'in_progress' ? 'in_progress' : 'planned',{planned:'Planned',in_progress:'In progress'})}</select></label>
+        <label>Workspace status${p.status === 'connected' ? '<input value="Connected" disabled><input type="hidden" name="status" value="connected">' : `<select name="status">${options(['planned','in_progress'],p.status === 'in_progress' ? 'in_progress' : 'planned',{planned:'Planned',in_progress:'In progress'})}</select>`}</label>
         ${field('Proposed site / location','siteLocation',site.location || '','text','placeholder="Town, region or address"')}
       </div>
     </section>
