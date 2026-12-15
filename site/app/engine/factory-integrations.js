@@ -117,7 +117,8 @@ export function approveEquipmentEvent(event,{approvedBy,approvedAt,workCentreId,
  if(event.mappingStatus!=='matched'||!event.canonicalAssetId)throw new Error('Map the equipment asset before approving its event.');
  if(event.eventType!=='production_count'&&event.eventType!=='cycle_completed')throw new Error('This event type cannot create a production actual.');
  if(!Number.isFinite(event.quantity)||event.quantity<=0||!clean(event.unit))throw new Error('A positive quantity and unit are required for a production actual.');
- if(!clean(workCentreId))throw new Error('Map the event to a canonical work centre before approval.');
+ if(!clean(workCentreId)||!clean(canonicalWorkCentreId||event.canonicalWorkCentreId))throw new Error('Map the event to a canonical work centre before approval.');
+ if(!clean(event.canonicalOrderId))throw new Error('Map the event to a canonical production order before approval.');
  if(!clean(orderId))throw new Error('Reconcile the event to a canonical production order before approval.');
  return {...event,reviewStatus:'approved',review:{approvedBy:clean(approvedBy),approvedAt,workCentreId:workCentreId||null,orderId:orderId||null,canonicalWorkCentreId:canonicalWorkCentreId||event.canonicalWorkCentreId,canonicalOrderId:event.canonicalOrderId,operationId:operationId||event.canonicalOperationId}};
 }
