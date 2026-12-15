@@ -88,11 +88,11 @@ reset role;
 set role authenticated;
 do $$ begin assert public.monitor_email_ready() = false, 'ready without alert_from'; end $$;
 reset role;
-insert into vault.decrypted_secrets values ('alert_from', 'Halberd alerts <alerts@example.com>');
+insert into vault.secrets (name, decrypted_secret) values ('alert_from', 'Halberd alerts <alerts@example.com>');
 set role authenticated;
 do $$ begin assert public.monitor_email_ready() = true, 'not ready with alert_from'; end $$;
 reset role;
-delete from vault.decrypted_secrets where name = 'alert_from';
+delete from vault.secrets where name = 'alert_from';
 set role anon;
 do $$ begin
   begin perform public.monitor_email_ready(); raise exception 'anon could check email'; exception when insufficient_privilege then null; end;
