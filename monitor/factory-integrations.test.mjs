@@ -56,11 +56,11 @@ test('unmapped assets remain pending and cannot be approved',()=>{
 test('only human-approved production events can become production actuals',()=>{
  const p=previewEquipmentEvents({events:[{eventId:'evt-3',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',quantity:12,unit:'units',qualityDisposition:'good'}],registry});
  assert.throws(()=>eventToProductionActual(p.events[0]),/Only human-approved/);
- const approved=approveEquipmentEvent(p.events[0],{approvedBy:'Shift supervisor',approvedAt:'2027-02-01T10:16:00Z',orderId:'order-1002',workCentreId:'CNC-01'});
+ const approved=approveEquipmentEvent(p.events[0],{approvedBy:'Shift supervisor',approvedAt:'2027-02-01T10:16:00Z',orderId:'order-1002',workCentreId:'CNC-01',canonicalWorkCentreId:'wc-cnc-01'});
  const actual=eventToProductionActual(approved);
  assert.equal(actual.orderId,'order-1002');assert.equal(actual.workCentre,'CNC-01');
  assert.equal(actual.goodQuantity,12);assert.equal(actual.scrapQuantity,0);assert.equal(actual.recordOrigin,'equipment_event');
- assert.equal(actual.source.approvedBy,'Shift supervisor');
+ assert.equal(actual.source.approvedBy,'Shift supervisor');\n assert.equal(actual.canonicalAssetId,'asset-robot-01');\n assert.equal(actual.canonicalWorkCentreId,'wc-cnc-01');\n assert.equal(actual.canonicalOrderId,'order-1002');
 });
 test('alarms and machine-state events cannot create production actuals',()=>{
  const p=previewEquipmentEvents({events:[{eventId:'evt-4',sourceSystem:'Edge',eventType:'alarm',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01'}],registry});
@@ -78,4 +78,18 @@ test('connector batches suppress external IDs already staged in prior batches',(
  const stagedRegistry={...registry,syncBatches:[{connectorId:'erp',entityType:'asset',records:[{externalId:'robot-01'}]}]};
  const p=previewConnectorBatch({connector,entityType:'asset',records:[{externalId:'robot-01'}],registry:stagedRegistry});
  assert.equal(p.accepted.length,0);assert.equal(p.duplicates.length,1);
+});
+
+test('event and generated-actual IDs remain distinct when source labels normalise identically',()=>{
+ const events=['a b','a-b'].map(sourceSystem=>({eventId:'same',sourceSystem,eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',quantity:1,unit:'units',qualityDisposition:'good'}));
+ const p=previewEquipmentEvents({events,registry});
+ assert.equal(p.events.length,2);
+ assert.notEqual(p.events[0].id,p.events[1].id);
+ const actuals=p.events.map(e=>eventToProductionActual(approveEquipmentEvent(e,{approvedBy:'Supervisor',approvedAt:'2027-02-01T10:16:00Z',orderId:'order-1002',workCentreId:'CNC-01',canonicalWorkCentreId:'wc-cnc-01'})));
+ assert.notEqual(actuals[0].id,actuals[1].id);
+});
+test('equipment event approval requires canonical work-centre and order mapping',()=>{
+ const p=previewEquipmentEvents({events:[{eventId:'evt-no-order-map',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',quantity:1,unit:'units',qualityDisposition:'good'}],registry});
+ assert.throws(()=>approveEquipmentEvent(p.events[0],{approvedBy:'Supervisor',approvedAt:'2027-02-01T10:16:00Z',orderId:'order-1002',workCentreId:'CNC-01'}),/canonical work centre/);
+ assert.throws(()=>approveEquipmentEvent({...p.events[0],canonicalWorkCentreId:'wc-cnc-01'},{approvedBy:'Supervisor',approvedAt:'2027-02-01T10:16:00Z',orderId:'order-1002',workCentreId:'CNC-01',canonicalWorkCentreId:'wc-cnc-01'}),/canonical production order/);
 });
