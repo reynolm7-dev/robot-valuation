@@ -6,6 +6,7 @@ import { mountFactoryLayout } from './factory-layout-ui.js';
 import { mountFactoryUtilities } from './factory-utilities-ui.js';
 import { mountFactoryProcurement } from './factory-procurement-ui.js';
 import { mountFactoryProject } from './factory-project-ui.js';
+import { mountFactoryReadiness } from './factory-readiness-ui.js';
 
 const STAGES = [
   ['pre_production', 'Pre-production'],
@@ -139,6 +140,7 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
   const utilitiesEditor = mountFactoryUtilities(root, row.profile || {});
   const procurementEditor = mountFactoryProcurement(root, row.profile || {});
   const projectEditor = mountFactoryProject(root, row.profile || {});
+  const readinessEditor = mountFactoryReadiness(root, row.profile || {});
   root.querySelector('#fwAddStep').onclick = () => root.querySelector('#fwSteps').insertAdjacentHTML('beforeend', stepRow());
   root.querySelector('#fwAddAssumption').onclick = () => root.querySelector('#fwAssumptions').insertAdjacentHTML('beforeend', assumptionRow());
   root.onclick = event => {
@@ -189,7 +191,7 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
         operatingCalendar: design.operatingCalendar,
         site: { ...previous.site, status: location ? 'identified' : 'not_selected', location,
           constraints: Array.isArray(previous.site?.constraints) ? previous.site.constraints : [],
-          layout: layoutEditor.read(), utilities: utilitiesEditor.read(), procurement: procurementEditor.read(), project: projectEditor.read() },
+          layout: layoutEditor.read(), utilities: utilitiesEditor.read(), procurement: procurementEditor.read(), project: projectEditor.read(), readiness: readinessEditor.read() },
         processSteps: steps,
         assumptions
       };
@@ -201,6 +203,8 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
       if (!procurementValidation.valid) throw new Error(procurementValidation.errors.map(x => x.message).join(' '));
       const projectValidation = projectEditor.validate();
       if (!projectValidation.valid) throw new Error(projectValidation.errors.map(x => x.message).join(' '));
+      const readinessValidation = readinessEditor.validate();
+      if (!readinessValidation.valid) throw new Error(readinessValidation.errors.map(x => x.message).join(' '));
       if (!profile.name || profile.name.length < 2) throw new Error('Enter a factory name of at least two characters.');
       if (quantity && (!Number.isFinite(Number(quantity)) || Number(quantity) <= 0)) throw new Error('Demand quantity must be greater than zero.');
       if (quantity && !profile.demand.unit) throw new Error('Add a unit for production demand, such as parts or assemblies.');

@@ -146,6 +146,25 @@ try {
   await page.locator('.fw-project-milestone input[name="milestoneName"]').fill('Mechanical installation complete');
   await page.locator('.fw-project-milestone input[name="dueDate"]').fill('2027-01-15');
   await page.locator('.fw-project-milestone select[name="milestoneStatus"]').selectOption('achieved');
+  await page.locator('#fwReadiness button').filter({ hasText: 'Add readiness gate' }).click();
+  await page.locator('.fw-readiness-gate input[name="gateName"]').fill('Operator training complete');
+  await page.locator('.fw-readiness-gate select[name="gateArea"]').selectOption('people');
+  await page.locator('.fw-readiness-gate select[name="gatePriority"]').selectOption('critical');
+  await page.locator('.fw-readiness-gate select[name="gateStatus"]').selectOption('ready');
+  await page.locator('.fw-readiness-gate input[name="gateOwner"]').fill('Operations lead');
+  await page.locator('.fw-readiness-gate input[name="gateEvidence"]').fill('OPS-READY-01');
+  await page.locator('#fwReadiness button').filter({ hasText: 'Add production trial' }).click();
+  await page.locator('.fw-readiness-trial input[name="trialName"]').fill('Initial pilot batch');
+  await page.locator('.fw-readiness-trial input[name="trialDate"]').fill('2027-02-01');
+  await page.locator('.fw-readiness-trial input[name="plannedQuantity"]').fill('100');
+  await page.locator('.fw-readiness-trial input[name="goodQuantity"]').fill('90');
+  await page.locator('.fw-readiness-trial input[name="scrapQuantity"]').fill('10');
+  await page.locator('.fw-readiness-trial input[name="runHours"]').fill('5');
+  await page.locator('#fwReadiness button').filter({ hasText: 'Add ramp milestone' }).click();
+  await page.locator('.fw-readiness-ramp-row input[name="rampName"]').fill('Week one output target');
+  await page.locator('.fw-readiness-ramp-row input[name="rampDate"]').fill('2027-02-08');
+  await page.locator('.fw-readiness-ramp-row input[name="targetOutput"]').fill('500');
+  await page.locator('.fw-readiness-ramp-row input[name="actualOutput"]').fill('400');
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
@@ -175,7 +194,10 @@ try {
       || saved.site?.project?.packages?.[0]?.name !== 'Equipment installation'
       || saved.site?.project?.packages?.[0]?.status !== 'accepted'
       || saved.site?.project?.commissioningChecks?.[0]?.evidence !== 'TEST-001'
-      || saved.site?.project?.milestones?.[0]?.status !== 'achieved') {
+      || saved.site?.project?.milestones?.[0]?.status !== 'achieved'
+      || saved.site?.readiness?.gates?.[0]?.evidence !== 'OPS-READY-01'
+      || saved.site?.readiness?.trials?.[0]?.goodQuantity !== 90
+      || saved.site?.readiness?.rampPlan?.[0]?.targetOutput !== 500) {
     throw new Error('Saved factory profile did not contain the edited product, process and assumption');
   }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));

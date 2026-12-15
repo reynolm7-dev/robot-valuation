@@ -151,3 +151,12 @@ public repository.
 - Added milestones and commissioning checks; passed checks require evidence, checker and date, and accepted packages require a named approver and date.
 - Added conservative progress, dependency-blocker and review-readiness summaries. No critical-path scheduling or statutory certification is claimed.
 - Persisted under `site.project` in the versioned Factory Workspace profile. See [20-factory-project-execution-commissioning.md](20-factory-project-execution-commissioning.md).
+
+
+### 15 December 2026: Factory operational readiness and production launch
+- Added readiness gates for site, equipment, utilities, people, materials, process, quality, safety, maintenance and documentation.
+- Ready gates require an owner and evidence; waived gates require a reason and named approver. Any unresolved gate keeps the launch review status not ready.
+- Added pilot trial records with descriptive first-pass yield, good units/hour and target attainment calculations.
+- Added dated production ramp milestones with simple actual-versus-target attainment.
+- Persisted under `site.readiness` in the versioned Factory Workspace profile. See [21-factory-operational-readiness-production-launch.md](21-factory-operational-readiness-production-launch.md).
+- Readiness is an internal checklist only; it is not legal approval, safety certification or production authorisation.
