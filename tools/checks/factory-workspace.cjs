@@ -226,7 +226,7 @@ try {
   await importCsv('wip','MES','wip.csv','external_id,order_name,operation,work_centre,quantity,unit,as_of\nMES-WIP-1,PO-1002-LEGACY,CNC machining,CNC-01,10,units,2027-02-01');
   await importCsv('orders','ERP','orders.csv','external_id,order_name,product,quantity,unit,status\nERP-1002,PO-1002,Actuator B,50,units,planned');
   await page.locator('.fw-operations-reconcile select').nth(0).selectOption({ label: 'PO-1002' });
-  await page.locator('.fw-operations-reconcile select').nth(1).selectOption({ label: 'PO-1002' });
+  await page.locator('.fw-operations-reconcile select').nth(0).selectOption({ label: 'PO-1002' });
   await importCsv('materials','ERP','stock.csv','external_id,sku,name,unit,on_hand,allocated,reorder_point,as_of\nERP-STK-1,AL-1,Aluminium,kg,100,20,10,2027-02-01');
   await page.locator('#fwAddAssumption').click();
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
