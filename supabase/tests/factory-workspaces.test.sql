@@ -9,6 +9,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
 set role authenticated;
 select set_config('request.jwt.claim.sub', 'dddddddd-0000-0000-0000-000000000004', false);
 select public.factory_workspace_create('Northstar Robotics') ->> 'id' as wid \gset
+select set_config('test.workspace_id', :'wid', false);
 \echo Workspace created: :wid
 
 -- Owner adds a viewer, then the viewer can read but cannot save.
@@ -51,9 +52,9 @@ select public.factory_workspace_save_profile(
   1
 ) ->> 'version' as saved_version \gset
 select set_config('test.saved_version', :'saved_version', false);
-do $ begin
+do $$ begin
   assert current_setting('test.saved_version') = '2', 'profile increments to version 2';
-end $;
+end $$;
 reset role;
 
 -- Stale writes are rejected and both saved versions remain readable to members.
