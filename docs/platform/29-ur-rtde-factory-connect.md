@@ -4,7 +4,7 @@
 
 This bridge forwards read-only Universal Robots RTDE observations into the same canonical equipment-event stream used by ERP/MES integrations. It does not install code on the robot, send robot commands, or create production quantities from telemetry.
 
-The first release sends machine-state transitions (`running`, `idle`, or `unknown`), a bounded heartbeat while state remains unchanged, and an allowlisted snapshot of RTDE telemetry. Each event carries the registered workspace, device and canonical asset identities. The server persists the event, deduplicates by device/event ID and sequence, and records the source payload. These are informational observations; they do not become production actuals.
+The first release sends machine-state transitions (`running`, `idle`, or `unknown`), a bounded heartbeat while state remains unchanged, and an allowlisted snapshot of RTDE telemetry. Each event carries the registered workspace, device and canonical asset identities. The server persists the event, deduplicates by device/event ID and sequence, and records the source payload. These are informational observations; they do not become production actuals. The Factory Connect UI refreshes recent events automatically every 15 seconds while the workspace is visible.
 
 ## Provisioning
 
