@@ -1,4 +1,5 @@
-import {calculateFactoryOperations,validateFactoryOperations,PRODUCTION_ORDER_STATUSES,PRODUCTION_SCHEDULE_STATUSES,QUALITY_RESULTS} from './engine/factory-operations.js';\nimport {mountFactoryOperationsData} from './factory-operations-data-ui.js';
+import {calculateFactoryOperations,validateFactoryOperations,PRODUCTION_ORDER_STATUSES,PRODUCTION_SCHEDULE_STATUSES,QUALITY_RESULTS} from './engine/factory-operations.js';
+import {mountFactoryOperationsData} from './factory-operations-data-ui.js';
 const node=(tag,attrs={},value='')=>{const n=document.createElement(tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));if(value!=='')n.textContent=value;return n;};
 const uid=()=>globalThis.crypto?.randomUUID?.()||'ops-'+Date.now()+'-'+Math.random().toString(16).slice(2);
 const field=(name,label,value='',type='text')=>{const l=node('label',{},label),i=node('input',{name,type});if(value!==''&&value!=null)i.value=value;l.append(i);return l;};
