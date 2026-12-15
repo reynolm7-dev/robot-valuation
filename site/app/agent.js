@@ -13,7 +13,7 @@ const PROMPTS = [
 ];
 
 export function navigationIntent(value) {
-  const match = String(value || '').trim().match(/^(?:open|show|go to|take me to|navigate to|switch to)\\s+(.+?)\\s*$/i);
+  const match = String(value || '').trim().match(/^(?:open|show|go to|take me to|navigate to|switch to)\s+(?:the\s+)?(.+?)\s*$/i);
   if (!match) return null;
   const target = match[1].toLowerCase().replace(/[.!?]+$/, '').trim();
   const aliases = {
