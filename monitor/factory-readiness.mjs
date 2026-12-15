@@ -1,7 +1,7 @@
 export const READINESS_AREAS=['site','equipment','utilities','people','materials','process','quality','safety','maintenance','documentation','other'];
 export const GATE_STATUSES=['not_started','in_progress','ready','blocked','waived'];
 export const GATE_PRIORITIES=['critical','major','minor'];
-const okDate=v=>!v||/^\d{4}-\d{2}-\d{2}$/.test(v);
+const okDate=v=>{if(!v)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const [y,m,d]=v.split('-').map(Number);const parsed=new Date(Date.UTC(y,m-1,d));return parsed.getUTCFullYear()===y&&parsed.getUTCMonth()===m-1&&parsed.getUTCDate()===d;};
 const unique=a=>new Set(a).size===a.length;
 const result=errors=>({valid:!errors.length,errors:errors.map(message=>({message}))});
 
