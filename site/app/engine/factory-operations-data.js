@@ -4,7 +4,8 @@ const safe = value => String(value ?? '').trim();
 const round = value => Math.round(value * 100) / 100;
 
 export function parseOperationsCsv(source) {
-  const text = String(source ?? '').replace(/^\uFEFF/, '');\n  if(text.length>5000000)return {valid:false,errors:['CSV exceeds the 5 MB import limit.'],headers:[],rows:[]};
+  const text = String(source ?? '').replace(/^\uFEFF/, '');
+  if(text.length>5000000)return {valid:false,errors:['CSV exceeds the 5 MB import limit.'],headers:[],rows:[]};
   const records = [];
   let row = [], cell = '', quoted = false;
   for (let i=0;i<text.length;i++) {
