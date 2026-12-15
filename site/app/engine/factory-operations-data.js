@@ -57,7 +57,8 @@ export function previewOperationsImport({csv,type,sourceSystem='CSV',fileName='p
   }[type];
   if (!required) return {valid:false,errors:['Choose a supported import type.'],accepted,duplicates,headers:parsed.headers};
   required.forEach(h=>{if(!parsed.headers.includes(h))errors.push('Missing required CSV column: '+h);});
-  const sourceKey=safe(sourceSystem)||'CSV';\n  const existingExternal=new Set(rows(existing.imports).filter(x=>x.type===type&&x.sourceSystem===sourceKey).flatMap(x=>rows(x.records).map(r=>r.externalId).filter(Boolean)));
+  const sourceKey=safe(sourceSystem)||'CSV';
+  const existingExternal=new Set(rows(existing.imports).filter(x=>x.type===type&&x.sourceSystem===sourceKey).flatMap(x=>rows(x.records).map(r=>r.externalId).filter(Boolean)));
   const seen=new Set();
   for(const item of parsed.rows) {
     const v=item.values, row=item.rowNumber, externalId=safe(v.external_id);
@@ -152,7 +153,8 @@ export function calculateMaterialPosition(input={}) {
 export function calculateScheduleAndCapacity(input={}) {
   const schedule=rows(input.schedule),execution=rows(input.execution),capacity=rows(input.workCentreCapacity);
   const variances=schedule.map(s=>{
-    const siblingSteps=schedule.filter(x=>x.orderId===s.orderId&&x.workCentre===s.workCentre);\n    const actual=execution.filter(e=>e.orderId===s.orderId&&e.workCentre===s.workCentre&&(e.operation?e.operation===s.operation:siblingSteps.length===1));
+    const siblingSteps=schedule.filter(x=>x.orderId===s.orderId&&x.workCentre===s.workCentre);
+    const actual=execution.filter(e=>e.orderId===s.orderId&&e.workCentre===s.workCentre&&(e.operation?e.operation===s.operation:siblingSteps.length===1));
     const actualQty=actual.reduce((n,e)=>n+(e.goodQuantity||0)+(e.scrapQuantity||0),0);
     const actualStart=actual.map(x=>x.date).sort()[0]||null, actualFinish=actual.map(x=>x.date).sort().at(-1)||null;
     const planned=Number(s.plannedQuantity)||0;
