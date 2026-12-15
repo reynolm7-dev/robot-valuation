@@ -879,7 +879,7 @@ function monthData() {
   });
   const repairs = rows.flatMap(({ r }) => (state.data.repairs?.[r.serial] || []).filter(x => Date.parse(x.date) / 1000 >= from).map(x => ({ name: nameOf(r), ...x })));
   const gl = rows.flatMap(({ r }) => (insightsOf(r)?.goals || []).map(g => ({ name: nameOf(r), title: g.title, met: g.met })));
-  return { site: state.data.name, from, to: end, timezone: state.site.timezone, demo: !!state.data.demo, eurPerPart, weeks, robots,
+  return { site: state.data.name, from, to: end, timezone: state.site.timezone, demo: isDemo, eurPerPart, weeks, robots,
     causes: [...byCause.values()].sort((a, b) => b.seconds - a.seconds), alarms, fixes, repairs,
     goals: { met: gl.filter(g => g.met).length, total: gl.length, list: gl } };
 }
