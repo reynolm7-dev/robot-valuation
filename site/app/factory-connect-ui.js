@@ -72,6 +72,12 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
         <div data-devices></div>
       </div>
       <div class="fw-connect-block">
+        <h3>Equipment events and live telemetry</h3>
+        <p class="muted">Recent read-only observations from registered gateways and robots. Machine-state and telemetry events are informational; they are not production quantities.</p>
+        <button type="button" class="secondary" data-refresh-events>Refresh events</button>
+        <div data-events></div>
+      </div>
+      <div class="fw-connect-block">
         <h3>Verified production actuals</h3>
         <p class="muted">Only accepted cycle-completion events that pass device, sequence, clock, canonical mapping and unit checks appear here. This is not an independent physical measurement or quality certification.</p>
         <div data-actuals></div>
@@ -87,6 +93,7 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
   const connectionHost=host.querySelector('[data-connections]');
   const deviceHost=host.querySelector('[data-devices]');
   const actualHost=host.querySelector('[data-actuals]');
+  const eventHost=host.querySelector('[data-events]');
 
   const renderMapFields=()=>{
     mapHost.replaceChildren();
@@ -107,6 +114,7 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
   const readConnections=async()=>rest(`factory_source_connections?workspace_id=eq.${encodeURIComponent(workspaceId)}&select=id,name,source_system,entity_type,status,last_sync_at,last_sync_status,created_at&order=created_at.desc`);
   const readDevices=async()=>rest(`factory_event_devices?workspace_id=eq.${encodeURIComponent(workspaceId)}&select=id,name,source_system,asset_canonical_id,status,token_prefix,last_sequence,last_seen_at,created_at&order=created_at.desc`);
   const readActuals=async()=>rest(`factory_production_actuals?workspace_id=eq.${encodeURIComponent(workspaceId)}&select=id,source_event_id,source_sequence,source_system,asset_canonical_id,order_canonical_id,work_centre_canonical_id,operation_canonical_id,good_quantity,scrap_quantity,unit,occurred_at,verified_at&order=occurred_at.desc&limit=20`);
+  const readEvents=async()=>rest(`factory_equipment_events?workspace_id=eq.${encodeURIComponent(workspaceId)}&select=id,source_event_id,source_sequence,source_system,asset_canonical_id,occurred_at,event_type,processing_status,verification_status,error_reason,payload&order=occurred_at.desc&limit=30`);
 
   const renderConnections=rows=>{
     connectionHost.replaceChildren();
@@ -185,14 +193,36 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
     });
     table.append(body);actualHost.append(table);
   };
+  const renderEvents=rows=>{
+    eventHost.replaceChildren();
+    if(!rows.length){eventHost.append(node('p',{class:'muted'},'No equipment events received yet. Start a registered gateway and refresh this view.'));return;}
+    const table=node('table',{class:'fw-connect-table'}),head=node('tr');
+    ['Occurred','Source','Asset','Event','State','Sequence','Verification'].forEach(label=>head.append(node('th',{},label)));
+    const thead=node('thead');thead.append(head);table.append(thead);
+    const body=node('tbody');
+    rows.forEach(event=>{
+      const tr=node('tr'),payload=event.payload||{},telemetry=payload.telemetry||{};
+      [stamp(event.occurred_at),event.source_system,short(event.asset_canonical_id),
+        String(event.event_type||'').replaceAll('_',' '),payload.state||'—',event.source_sequence,
+        event.verification_status||event.processing_status||'—'].forEach(value=>tr.append(node('td',{},String(value??'—'))));
+      const detailRow=node('tr'),detailCell=node('td',{colspan:'7'});
+      const details=node('details'),summary=node('summary',{},'Inspect source telemetry · '+short(event.source_event_id));
+      const pre=node('pre',{class:'fw-connect-event-payload'});
+      pre.textContent=JSON.stringify({telemetry,processingStatus:event.processing_status,verificationStatus:event.verification_status,error:event.error_reason},null,2);
+      details.append(summary,pre);detailCell.append(details);detailRow.append(detailCell);
+      body.append(tr,detailRow);
+    });
+    table.append(body);eventHost.append(table);
+  };
   const refresh=async()=>{
     try{
-      const [connections,devices,actuals]=await Promise.all([readConnections(),readDevices(),readActuals()]);
-      renderConnections(connections||[]);renderDevices(devices||[]);renderActuals(actuals||[]);
+      const [connections,devices,actuals,events]=await Promise.all([readConnections(),readDevices(),readActuals(),readEvents()]);
+      renderConnections(connections||[]);renderDevices(devices||[]);renderActuals(actuals||[]);renderEvents(events||[]);
     }catch(error){
       connectionMessage.textContent='Connectivity schema is not available yet: '+error.message;
     }
   };
+  host.querySelector('[data-refresh-events]').addEventListener('click',refresh);
   const showToken=(token,label)=>{
     tokenHost.hidden=false;tokenHost.replaceChildren();
     tokenHost.append(node('p',{class:'fw-message'},label+' — copy this now. Halberd will not display it again.'));
