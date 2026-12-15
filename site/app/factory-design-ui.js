@@ -66,7 +66,6 @@ export function mountFactoryDesign(root, profile = {}) {
   if (assumptionsSection) {
     assumptionsSection.querySelector('.fw-section-head span').textContent = '07';
     host.append(assumptionsSection);
-    assumptionsSection.remove();
   }
   form.insertBefore(host, form.querySelector('.fw-savebar'));
 
