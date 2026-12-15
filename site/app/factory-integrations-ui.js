@@ -58,8 +58,8 @@ export function mountFactoryIntegrations(root,profile,getOperations) {
  section.append(node('h2',{},'Read-only ERP / MES / equipment connectors'),node('p',{class:'muted'},'Register a connector contract and preview source records. This phase deliberately does not call external endpoints or store credentials. Live adapters must execute server-side with customer-authorised secrets and GET/read-only scopes.'));
  section.append(connectorList);
  add(connectorList,'Register read-only connector',[['name','Connector name'],['connectorType','Connector type','text',connectorTypes],['endpoint','HTTPS endpoint (optional)']],{},x=>{const connector={...x,id:'conn-'+x.name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),mode:'read_only',status:'disconnected',createdAt:new Date().toISOString()};const v=validateReadOnlyConnector(connector);if(!v.valid){feedback.textContent=v.errors.join(' ');return;}state.connectors.push(connector);});
- const syncSource=node('select',{});state.connectors.forEach(x=>syncSource.append(node('option',{value:x.id},x.name)));
- const syncType=node('select',{});types.forEach(x=>syncType.append(node('option',{value:x},x.replaceAll('_',' '))));
+ const syncSource=node('select',{name:'syncSource'});state.connectors.forEach(x=>syncSource.append(node('option',{value:x.id},x.name)));
+ const syncType=node('select',{name:'syncEntityType'});types.forEach(x=>syncType.append(node('option',{value:x},x.replaceAll('_',' '))));
  const syncJson=node('textarea',{rows:'5',placeholder:'Paste a JSON array of source records, each with externalId or id.'});
  const syncPreview=node('button',{type:'button',class:'secondary'},'Preview source batch');
  const syncApply=node('button',{type:'button'},'Record read-only sync batch');
