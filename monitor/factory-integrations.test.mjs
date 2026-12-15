@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateCanonicalRegistry,resolveCanonicalIdentity,validateReadOnlyConnector,previewConnectorBatch,previewEquipmentEvents,approveEquipmentEvent,eventToProductionActual} from '../site/app/engine/factory-integrations.js';
+
+const registry={identities:[
+ {entityType:'asset',canonicalId:'asset-robot-01',name:'Robot 01'},
+ {entityType:'work_centre',canonicalId:'wc-cnc-01',name:'CNC cell'},
+ {entityType:'production_order',canonicalId:'order-1002',name:'PO-1002'},
+ {entityType:'operation',canonicalId:'op-load',name:'Machine tending'}
+],mappings:[
+ {entityType:'asset',canonicalId:'asset-robot-01',sourceSystem:'Edge',externalId:'robot-01'},
+ {entityType:'work_centre',canonicalId:'wc-cnc-01',sourceSystem:'Edge',externalId:'cell-01'},
+ {entityType:'production_order',canonicalId:'order-1002',sourceSystem:'Edge',externalId:'PO-1002'},
+ {entityType:'operation',canonicalId:'op-load',sourceSystem:'Edge',externalId:'load'}
+]};
+test('canonical registry validates identities and source mappings',()=>{
+ assert.equal(validateCanonicalRegistry(registry).valid,true);
+ assert.equal(resolveCanonicalIdentity(registry,{entityType:'asset',sourceSystem:'Edge',externalId:'robot-01'}).canonicalId,'asset-robot-01');
+ assert.equal(resolveCanonicalIdentity(registry,{entityType:'asset',sourceSystem:'Other',externalId:'robot-01'}).status,'unmatched');
+});
+test('rejects duplicate canonical IDs and conflicting external mappings',()=>{
+ const r=validateCanonicalRegistry({identities:[{entityType:'asset',canonicalId:'a',name:'A'},{entityType:'asset',canonicalId:'a',name:'B'}],mappings:[
+  {entityType:'asset',canonicalId:'a',sourceSystem:'ERP',externalId:'1'},
+  {entityType:'asset',canonicalId:'a',sourceSystem:'ERP',externalId:'1'}
+ ]});
+ assert.equal(r.valid,false);
+ assert.ok(r.errors.some(x=>x.includes('unique')));
+ assert.ok(r.errors.some(x=>x.includes('only one canonical identity')));
+});
+test('read-only connector validation rejects write mode, HTTP and embedded credentials',()=>{
+ assert.equal(validateReadOnlyConnector({id:'c',name:'ERP',connectorType:'erp',mode:'read_only',endpoint:'https://erp.example/api'}).valid,true);
+ assert.equal(validateReadOnlyConnector({id:'c',name:'ERP',connectorType:'erp',mode:'write'}).valid,false);
+ assert.equal(validateReadOnlyConnector({id:'c',name:'ERP',connectorType:'erp',mode:'read_only',endpoint:'http://erp.example'}).valid,false);
+ assert.equal(validateReadOnlyConnector({id:'c',name:'ERP',connectorType:'erp',mode:'read_only',apiKey:'secret'}).valid,false);
+});
+test('connector batch separates matched and unmatched records without changing source',()=>{
+ const connector={id:'c',name:'Edge',connectorType:'equipment_gateway',mode:'read_only',status:'disconnected'};
+ const p=previewConnectorBatch({connector,entityType:'asset',registry,records:[{externalId:'robot-01',state:'running'},{externalId:'robot-02',state:'idle'}]});
+ assert.equal(p.valid,true);assert.equal(p.readOnly,true);
+ assert.equal(p.accepted.length,1);assert.equal(p.unmatched.length,1);
+});
+test('equipment event preview normalises IDs and suppresses duplicate deliveries',()=>{
+ const events=[{eventId:'evt-1',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',externalOperationId:'load',quantity:12,unit:'units'}];
+ const p=previewEquipmentEvents({events,registry});
+ assert.equal(p.valid,true);assert.equal(p.events[0].canonicalAssetId,'asset-robot-01');
+ const again=previewEquipmentEvents({events,registry,existingEvents:p.events});
+ assert.equal(again.events.length,0);assert.equal(again.duplicates.length,1);
+});
+test('unmapped assets remain pending and cannot be approved',()=>{
+ const p=previewEquipmentEvents({events:[{eventId:'evt-2',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'unknown',quantity:3,unit:'units'}],registry});
+ assert.equal(p.events[0].mappingStatus,'unmatched');
+ assert.throws(()=>approveEquipmentEvent(p.events[0],{approvedBy:'Operator',approvedAt:'2027-02-01T10:16:00Z',orderId:'order-1002',workCentreId:'wc-cnc-01'}),/Map the equipment asset/);
+});
+test('only human-approved production events can become production actuals',()=>{
+ const p=previewEquipmentEvents({events:[{eventId:'evt-3',sourceSystem:'Edge',eventType:'production_count',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01',externalWorkCentreId:'cell-01',externalOrderId:'PO-1002',quantity:12,unit:'units'}],registry});
+ assert.throws(()=>eventToProductionActual(p.events[0]),/Only human-approved/);
+ const approved=approveEquipmentEvent(p.events[0],{approvedBy:'Shift supervisor',approvedAt:'2027-02-01T10:16:00Z'});
+ const actual=eventToProductionActual(approved);
+ assert.equal(actual.orderId,'order-1002');assert.equal(actual.workCentre,'wc-cnc-01');
+ assert.equal(actual.goodQuantity,12);assert.equal(actual.recordOrigin,'equipment_event');
+ assert.equal(actual.source.approvedBy,'Shift supervisor');
+});
+test('alarms and machine-state events cannot create production actuals',()=>{
+ const p=previewEquipmentEvents({events:[{eventId:'evt-4',sourceSystem:'Edge',eventType:'alarm',occurredAt:'2027-02-01T10:15:00Z',externalAssetId:'robot-01'}],registry});
+ assert.throws(()=>approveEquipmentEvent(p.events[0],{approvedBy:'Operator',approvedAt:'2027-02-01T10:16:00Z',orderId:'order-1002',workCentreId:'wc-cnc-01'}),/cannot create a production actual/);
+});
