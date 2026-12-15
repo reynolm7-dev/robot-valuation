@@ -281,7 +281,12 @@ try {
   if (!(await page.locator('.fw-material-total').isVisible())) throw new Error('Material requirement summary did not render');
   if (!(await page.locator('#fwEquipmentResult').getByText('EUR 45,000', { exact: true }).isVisible())) throw new Error('Equipment CapEx estimate did not render');
   await page.locator('#fwProfile button[type="submit"]').click();
-  await page.waitForFunction(() => document.querySelector('#fwMessage')?.textContent.includes('version 2'));
+  await page.waitForFunction(() => {
+    const message = document.querySelector('#fwMessage');
+    return message && (message.textContent.includes('version 2') || message.classList.contains('bad'));
+  });
+  const saveMessage = await page.locator('#fwMessage').textContent();
+  if (!saveMessage.includes('version 2')) throw new Error('Factory profile save was rejected: ' + saveMessage);
   if (!created || !saved) throw new Error('Create or save RPC was not called');
   if (saved.product?.name !== 'Electric actuator' || saved.processSteps?.[0]?.name !== 'CNC machining'
       || saved.assumptions?.[0]?.subject !== 'Available production hours'
