@@ -30,7 +30,9 @@ select (:'device_json'::jsonb->>'device_id') as did, (:'device_json'::jsonb->>'t
 select set_config('test.workspace_id', :'wid', false);
 select set_config('test.device_id', :'did', false);
 select set_config('test.device_token', :'token', false);
+reset role;
 select encode(extensions.digest(convert_to(:'token','UTF8'),'sha256'),'hex') as token_hash \gset
+set role authenticated;
 select set_config('test.device_token_hash', :'token_hash', false);
 
 do $$ begin
