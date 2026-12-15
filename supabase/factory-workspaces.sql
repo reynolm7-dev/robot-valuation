@@ -131,10 +131,10 @@ begin
   if public.factory_workspace_role(p_workspace) is distinct from 'owner' then
     raise exception 'workspace owner access required' using errcode = '42501';
   end if;
-  if p_role not in ('editor', 'viewer') then
+  if coalesce(p_role, '') not in ('editor', 'viewer') then
     raise exception 'member role must be editor or viewer' using errcode = '22023';
   end if;
-  if p_user is null or not exists (select 1 from auth.users u where u.id = p_user) then
+  if p_user is null or p_user = auth.uid() or not exists (select 1 from auth.users u where u.id = p_user) then
     raise exception 'Halberd account not found' using errcode = '22023';
   end if;
   insert into public.factory_workspace_members(workspace_id, user_id, role)
@@ -154,7 +154,7 @@ declare
   v_now timestamptz := now();
 begin
   if v_uid is null then raise exception 'not signed in' using errcode = '28000'; end if;
-  if public.factory_workspace_role(p_workspace) not in ('owner', 'editor') then
+  if coalesce(public.factory_workspace_role(p_workspace), '') not in ('owner', 'editor') then
     raise exception 'workspace editor access required' using errcode = '42501';
   end if;
   if p_profile is null or jsonb_typeof(p_profile) is distinct from 'object' then
@@ -164,6 +164,15 @@ begin
   if p_profile ->> 'schemaVersion' is distinct from '1' then
     raise exception 'unsupported profile schema version' using errcode = '22023';
   end if;
+  if exists (
+    select 1 from jsonb_object_keys(p_profile) as field(key)
+    where field.key not in (
+      'schemaVersion', 'id', 'name', 'status', 'industry', 'manufacturingStage',
+      'targetLaunchDate', 'product', 'demand', 'operatingCalendar', 'budget',
+      'site', 'processSteps', 'assumptions', 'version', 'history',
+      'createdAt', 'createdBy', 'updatedAt', 'updatedBy'
+    )
+  ) then raise exception 'profile contains unsupported fields' using errcode = '22023'; end if;
   if p_profile ->> 'id' is distinct from p_workspace::text then
     raise exception 'profile identity cannot be changed' using errcode = '22023';
   end if;
