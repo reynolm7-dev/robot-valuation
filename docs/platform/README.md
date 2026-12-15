@@ -121,6 +121,7 @@ public repository.
 - [17. Factory layout and infrastructure planning](17-factory-layout-infrastructure.md)
 - [18. Factory utilities and engineering requirements](18-factory-utilities-engineering.md)
 - [19. Factory procurement and supplier planning](19-factory-procurement-supplier-planning.md)
+- [20. Factory project execution and commissioning](20-factory-project-execution-commissioning.md)
 
 
 ### 15 December 2026: Factory layout and infrastructure planning
