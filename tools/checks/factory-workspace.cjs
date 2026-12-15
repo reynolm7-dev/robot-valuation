@@ -87,6 +87,9 @@ try {
   await page.locator('[data-assumption-row] input[name="assumptionSubject"]').fill('Available production hours');
   await page.locator('[data-assumption-row] input[name="assumptionValue"]').fill('160');
   await page.locator('[data-assumption-row] input[name="assumptionUnit"]').fill('hours/month');
+  await page.locator('#fwCalculate').click();
+  if (!(await page.locator('.fw-kpis').isVisible())) throw new Error('Capacity calculation summary did not render');
+  if (!(await page.locator('.fw-material-total').isVisible())) throw new Error('Material requirement summary did not render');
   await page.locator('#fwProfile button[type="submit"]').click();
   await page.waitForFunction(() => document.querySelector('#fwMessage')?.textContent.includes('version 2'));
   if (!created || !saved) throw new Error('Create or save RPC was not called');
