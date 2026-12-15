@@ -40,6 +40,17 @@ test('does not calculate capacity from incomplete or inconsistent inputs', () =>
   assert.ok(result.errors.some(error => error.field === 'processSteps[0].cycleTimeSeconds'));
 });
 
+
+test('counts setup once per run unless a batch size is explicitly supplied', () => {
+  const result = calculateProductionCapacity({
+    demand, operatingCalendar: calendar,
+    processSteps: [{ id: 'one-run', order: 1, name: 'Assembly', cycleTimeSeconds: 60, setupTimeSeconds: 3600 }]
+  });
+  assert.equal(result.valid, true);
+  assert.equal(result.rows[0].batches, 1);
+  assert.equal(result.rows[0].setupHours, 1);
+});
+
 test('rolls BOM quantities up for scrap and computes fully costed totals', () => {
   const result = calculateMaterialRequirements({
     finishedGoodQuantity: 1000,
