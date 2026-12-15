@@ -1,4 +1,16 @@
 const TYPES = new Set(['production_order','execution','material','wip']);
+/**
+ * @typedef {Object} ODataConnectionConfig
+ * @property {string} baseUrl
+ * @property {string} resourcePath
+ * @property {'production_order'|'execution'|'material'|'wip'} entityType
+ * @property {string} sourceSystem
+ * @property {string} externalIdField
+ * @property {string|null} [updatedAtField]
+ * @property {Record<string,string>} fieldMap
+ * @property {number} pageSize
+ * @property {boolean} readOnly
+ */
 const ORDER_STATUSES = new Set(['draft','planned','released','in_progress','on_hold','completed','cancelled']);
 const clean = value => String(value ?? '').normalize('NFKC').trim();
 const safeFieldPath = value => typeof value === 'string' && /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/.test(value.trim()) && !value.split('.').some(part => ['__proto__','prototype','constructor'].includes(part));
@@ -24,6 +36,9 @@ const numeric = (value, label, errors, { minimum = 0, optional = false } = {}) =
   return Number.isFinite(n) ? n : null;
 };
 
+/** @param {Partial<ODataConnectionConfig>} input
+ * @returns {{valid:boolean,errors:string[],config:ODataConnectionConfig|null}}
+ */
 export function validateODataConnection(input = {}) {
   const errors = [];
   let base;
@@ -68,9 +83,10 @@ export function validateODataConnection(input = {}) {
   };
 }
 
+/** @param {ODataConnectionConfig} config */
 function serviceRoot(config) {
   const checked = validateODataConnection(config);
-  if (!checked.valid) throw new Error(checked.errors.join(' '));
+  if (!checked.valid || !checked.config) throw new Error(checked.errors.join(' '));
   const root = new URL(config.resourcePath.replace(/^\/+/, ''), checked.config.baseUrl + '/');
   if (root.origin !== new URL(checked.config.baseUrl).origin) throw new Error('Resource path escaped the configured service origin.');
   return { config: checked.config, root };
@@ -84,6 +100,7 @@ function sameService(next, root) {
   return url;
 }
 
+/** @param {{config:ODataConnectionConfig,cursor?:{nextLink?:string|null,deltaLink?:string|null}|null,watermark?:string|null}} input */
 export function buildODataRequest(input = {}) {
   const { config, root } = serviceRoot(input.config || {});
   if (input.cursor?.nextLink) return { method: 'GET', url: sameService(input.cursor.nextLink, root).toString() };
@@ -111,9 +128,10 @@ export function parseODataPage(payload) {
   return { valid: true, errors: [], records: payload.value, nextLink, deltaLink };
 }
 
+/** @param {Record<string,unknown>} raw @param {ODataConnectionConfig} configInput */
 export function normalizeODataRecord(raw = {}, configInput = {}) {
   const checked = validateODataConnection(configInput);
-  if (!checked.valid) return { valid: false, errors: checked.errors, record: null };
+  if (!checked.valid || !checked.config) return { valid: false, errors: checked.errors, record: null };
   const config = checked.config, map = config.fieldMap, errors = [];
   const externalId = clean(getPath(raw, config.externalIdField));
   if (!externalId) errors.push('Source record is missing its external ID.');
@@ -194,6 +212,7 @@ export function shouldRetryOData(status) {
   return status === 408 || status === 425 || status === 429 || (Number(status) >= 500 && Number(status) <= 599);
 }
 
+/** @param {number} attempt @param {string|null} [retryAfter] @param {number} [baseMs] @param {number} [maxMs] */
 export function retryDelayMs(attempt, retryAfter = null, baseMs = 1000, maxMs = 60000) {
   if (retryAfter !== null && retryAfter !== undefined && retryAfter !== '') {
     const seconds = Number(retryAfter);
@@ -205,6 +224,7 @@ export function retryDelayMs(attempt, retryAfter = null, baseMs = 1000, maxMs = 
   return Math.min(maxMs, baseMs * (2 ** Math.min(n, 16)));
 }
 
+/** @param {{config:ODataConnectionConfig,cursor?:{nextLink?:string|null,deltaLink?:string|null}|null,watermark?:string|null,accessToken:string,fetchImpl?:typeof fetch,timeoutMs?:number,maxResponseBytes?:number}} options */
 export async function fetchODataPage({ config, cursor, watermark, accessToken, fetchImpl = fetch, timeoutMs = 15000, maxResponseBytes = 5000000 } = {}) {
   if (!clean(accessToken)) throw new Error('A server-side access token is required.');
   const request = buildODataRequest({ config, cursor, watermark });
