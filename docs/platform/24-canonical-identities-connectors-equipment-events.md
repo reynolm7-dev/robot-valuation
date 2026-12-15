@@ -19,7 +19,7 @@ Recommended ID convention: immutable, opaque IDs such as `asset-<uuid>`, `wc-<uu
 
 ## Connector boundary
 
-The workspace registers ERP, MES and equipment-gateway connector definitions with an explicit `read_only` mode. It can preview JSON source batches, resolve external references against the mapping registry, suppress duplicate external IDs within a batch and record matched/unmatched staging rows.
+The workspace registers ERP, MES and equipment-gateway connector definitions with an explicit `read_only` mode. It can preview JSON source batches, resolve external references against the mapping registry, suppress duplicate external IDs within a batch and across previously staged batches, and record matched/unmatched staging rows.
 
 This release provides the connector contract and staging workflow, not live vendor-specific network adapters. It does not claim that SAP, Dynamics, Oracle, Odoo, Siemens Opcenter or another product is connected. No API credentials, access tokens or passwords are stored in the workspace. Connector endpoints must be HTTPS and must not embed query tokens or credentials. Live adapters must run server-side, use a customer-approved secret store, enforce GET/read-only scopes, validate tenant/site scope and use incremental cursors.
 
@@ -43,7 +43,7 @@ Supported event types: production count, cycle completed, downtime started/ended
 
 Incoming events are validated, de-duplicated by source-system/event-ID, mapped to canonical assets and retained as pending review. Unmapped assets remain unmatched. A duplicate delivery does not create another event or production record.
 
-Only human-approved `production_count` and `cycle_completed` events with a positive quantity, unit, canonical asset, work centre and production order can generate a production actual. The actual retains the event ID, source, approver and approval time. Alarms, state changes and downtime events do not become output quantities.
+Only human-approved `production_count` and `cycle_completed` events with a positive quantity, unit, explicit `good` or `scrap` disposition, canonical asset, work centre and production order can generate a production actual. Scrap events populate scrap quantity, never good output. The actual retains the event ID, source, approver and approval time. Alarms, state changes and downtime events do not become output quantities.
 
 This is an evidence-backed review gate, not an automatic MES posting system. A production event is not independently verified merely because a gateway reported it. Customer rules must establish which PLC/robot counter is authoritative, counter resets/rollovers, scrap classification, cycle completion semantics, shift boundaries and duplicate/replay windows before unattended promotion is considered.
 
