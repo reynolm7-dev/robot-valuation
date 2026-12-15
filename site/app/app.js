@@ -2600,7 +2600,7 @@ async function route() {
   if (!state.data && !['connect', 'account', 'factories', 'factory'].includes(name)) return startPage();
   try { await (ROUTES[name] || CMD.overview)(arg && decodeURIComponent(arg), sub);
     if (['robot', 'line', 'machine', 'plan'].includes(name)) renderShell(name === 'robot' ? decodeURIComponent(arg || '') : name === 'machine' ? `m:${decodeURIComponent(arg || '')}` : null);
-    if (state.data && name !== 'tv') mountAgentDock({
+    if (state.data && name !== 'tv' && !['factories', 'factory'].includes(name)) mountAgentDock({
       root: $('agentDock'),
       siteName: state.data.name || 'Your factory',
       demo: !!state.data.demo,
