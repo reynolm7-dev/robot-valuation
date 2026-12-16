@@ -746,7 +746,7 @@ body.tvmode .shell main { max-width: none; margin: 0; padding: clamp(12px, 2vw, 
 @media (max-width: 720px) {
   .hbig { font-size: var(--fs-display) } .jsum .hbig { font-size: var(--fs-metric) }
   .rail a.nophone { display: none }
-  .rail .railmore { display: flex }
+  .rail .railmore { display: flex; flex: 1 1 0; min-width: 0; font-size: var(--fs-micro); gap: 2px; padding: 7px 0 6px }
   .jobtable thead { display: none } .jobtable tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--hairline) }
   .jobtable td { border: 0; padding: 2px 12px } .jobtable td:first-child, .jobtable td:nth-child(2) { grid-column: 1 / -1 }
 }

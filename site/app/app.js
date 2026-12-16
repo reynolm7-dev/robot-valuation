@@ -4,6 +4,7 @@
 import { systemPage } from './system-page.js';
 import { factoryWorkspacePage } from './factory-workspace.js';
 import { mountAgentDock } from './agent.js';
+import './tip.js';
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
@@ -352,7 +353,7 @@ function panelHtml(r, a) {
   const report = state.data.reports.find(x => x.soFar && x.serial === r.serial) || state.data.reports.filter(x => reportRobot(x) === r.serial).sort((x, y) => (x.week_ending < y.week_ending ? 1 : -1))[0];
   return `${head}<div class="vpbody">
 <p class="vpstatus lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}${flags.length ? `: ${esc(flags.map(f => f.check.toLowerCase()).join(', '))}` : ''}</p>
-<p class="ccbig" title="${esc(HEADLINE.uptime.how)}"><b>${pc(insightsOf(r)?.oee?.uptime)}</b> uptime: running in planned hours, last 7 days</p>
+<p class="ccbig" data-tip="${esc(HEADLINE.uptime.how)}"><b>${pc(insightsOf(r)?.oee?.uptime)}</b> uptime: running in planned hours, last 7 days</p>
 <dl class="ccstats"><div><dt>Cycles</dt><dd>${a.now.cycles.length.toLocaleString('en-IE')}</dd></div><div><dt>Stops</dt><dd>${a.stops.length}</dd></div>
 <div><dt>Wear</dt><dd>${!a.trend.ready ? 'Learning' : w ? `${esc(w.name)}, ${weeks(w.weeksLeft)}` : 'Steady'}</dd></div></dl>
 ${stopsSpark(a)}
@@ -2124,7 +2125,7 @@ ${pageHead({ title: 'Periods', sub: `${state.data.name}, data to ${when(dataEnd(
     actions: `<div class="anpick"><label>Period <select id="anPeriod">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}"${k === String(anView.period) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
 <label>Compare with <select id="anCmp"><option value="1"${anView.cmp ? ' selected' : ''}>${esc(sp.vs[0].toUpperCase() + sp.vs.slice(1))}</option><option value="0"${anView.cmp ? '' : ' selected'}>No comparison</option></select></label></div>` })}
 ${anView.cmp && !hasCmp ? `<p class="small muted">No data yet for ${esc(sp.vs)}, so nothing is compared.</p>` : ''}
-<div class="kpis k4">${KEYS.map(k => `<a href="#/scorecard/${k}" class="kpi" title="${esc(HEADLINE[k].how)}"><span class="kpil">${esc(HEADLINE[k].label)}</span><span class="kpitop"><span class="kpiv">${esc(scoreVal(k, now))}</span>${spark(k)}</span><span class="kpis2">${before ? scoreDelta(now, before, k) : ''}</span></a>`).join('')}</div>
+<div class="kpis k4">${KEYS.map(k => `<a href="#/scorecard/${k}" class="kpi" data-tip="${esc(HEADLINE[k].how)}"><span class="kpil">${esc(HEADLINE[k].label)}</span><span class="kpitop"><span class="kpiv">${esc(scoreVal(k, now))}</span>${spark(k)}</span><span class="kpis2">${before ? scoreDelta(now, before, k) : ''}</span></a>`).join('')}</div>
 <div class="cards c21 angrid"><div><h2>Parts over time</h2><p class="anbig"><span class="hbig">${num(now.output)}</span><span class="hunit">parts</span>${ep ? `<span class="hunit">${eur(now.output * ep)}</span>` : ''}</p>${anLine(cur, cmp, bs, names)}</div>
 <div><h2>Parts breakdown</h2><table class="antable"><thead><tr><th scope="col">Measure</th><th scope="col">${esc(PERIODS[anView.period])}</th><th scope="col">${hasCmp ? 'Change' : ''}</th></tr></thead><tbody>${rows.map(([k, v, c, tot]) => `<tr${tot ? ' class="tot"' : ''}><th scope="row">${esc(k)}</th><td>${esc(v)}</td><td>${hasCmp ? c : ''}</td></tr>`).join('')}</tbody></table>
 <p class="small muted">${q ? `Scrap from ${q.shifts} shift sign-off${q.shifts === 1 ? '' : 's'}.` : '<a href="#/shifts">Sign off shifts</a> to take scrap off the count.'}${ep ? ` Valued at €${ep.toFixed(2)} a part.` : ''}</p></div></div>
@@ -2264,7 +2265,7 @@ function scoreTiles(days, { link = true, spark = false } = {}) {
     const pts = v.map((x, i) => x == null ? null : [X(i), Y(x)]).filter(Boolean);
     return `<svg class="kspark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts.map(q => q.map(z => z.toFixed(1)).join(',')).join(' ')}"/><circle cx="${pts.at(-1)[0].toFixed(1)}" cy="${pts.at(-1)[1].toFixed(1)}" r="2.5"/></svg>`; };
   const sub = { output: 'parts made', uptime: 'of planned hours running, all robots', oee: now.oeeWithQuality ? 'availability, speed and quality' : 'without quality: no sign-offs yet', downtimeCost: now.downtimeCost != null ? 'of output not made in planned hours' : 'planned hours not running', utilisation: 'of all hours running' };
-  return `<div class="kpis">${Object.entries(HEADLINE).map(([k, m]) => `<${link ? `a href="#/scorecard/${k}"` : 'div'} class="kpi" title="${esc(m.how)}"><span class="kpil">${esc(m.label)}</span><span class="kpitop"><span class="kpiv">${esc(scoreVal(k, now))}</span>${spark ? line(k) : ''}</span><span class="kpis2">${esc(sub[k])} ${scoreDelta(now, before, k)}</span></${link ? 'a' : 'div'}>`).join('')}</div>`;
+  return `<div class="kpis">${Object.entries(HEADLINE).map(([k, m]) => `<${link ? `a href="#/scorecard/${k}"` : 'div'} class="kpi" data-tip="${esc(m.how)}"><span class="kpil">${esc(m.label)}</span><span class="kpitop"><span class="kpiv">${esc(scoreVal(k, now))}</span>${spark ? line(k) : ''}</span><span class="kpis2">${esc(sub[k])} ${scoreDelta(now, before, k)}</span></${link ? 'a' : 'div'}>`).join('')}</div>`;
 }
 function scorecardPage(focus) {
   if (!state.robots.length) return page('<h1>Scorecard</h1><p>The scorecard starts once a robot has sent its first hour.</p>', 'reports');

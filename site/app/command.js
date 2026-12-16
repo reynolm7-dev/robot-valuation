@@ -205,7 +205,7 @@ const TIME = [['work', 'Working', 't-work'], ['idle', 'Waiting', 't-idle'], ['ch
 export function timeBars(rows, { max = 99 } = {}) {
   const rs = rows.filter(r => r.sched).slice(0, max);
   if (!rs.length) return '<p class="small muted">No time recorded yet.</p>';
-  return `<ul class="tbars">${rs.map(r => `<li><a href="${r.href}">${kindIcon(r.kind)}<span>${esc(r.name)}</span></a><span class="tbar" role="img" aria-label="${esc(r.name)}: ${TIME.filter(([k]) => r[k]).map(([k, w]) => `${w} ${pc(r[k] / r.sched)}`).join(', ')}">${TIME.filter(([k]) => r[k] > 0).map(([k, w, c]) => `<i class="${c}" style="width:${(r[k] / r.sched * 100).toFixed(2)}%" title="${w}: ${hrs(r[k])}"></i>`).join('')}</span><b>${pc(r.work / r.sched)}</b></li>`).join('')}</ul>
+  return `<ul class="tbars">${rs.map(r => `<li><a href="${r.href}">${kindIcon(r.kind)}<span>${esc(r.name)}</span></a><span class="tbar" role="img" aria-label="${esc(r.name)}: ${TIME.filter(([k]) => r[k]).map(([k, w]) => `${w} ${pc(r[k] / r.sched)}`).join(', ')}">${TIME.filter(([k]) => r[k] > 0).map(([k, w, c]) => `<i class="${c}" style="width:${(r[k] / r.sched * 100).toFixed(2)}%" data-tip="${w}: ${hrs(r[k])}"></i>`).join('')}</span><b>${pc(r.work / r.sched)}</b></li>`).join('')}</ul>
 <p class="tkey">${TIME.filter(([k]) => rs.some(r => r[k] > 0)).map(([, w, c]) => `<span><i class="${c}"></i>${w}</span>`).join('')}</p>`;
 }
 const alertList = (alerts, n = 6) => alerts.length ? `<ul class="alerts">${alerts.slice(0, n).map(a => `<li class="${a.level}"><a href="${a.row.href}">${H.mark(a.level)}<span><b>${esc(a.row.name)}: ${esc(a.check)}</b><span class="small muted">${esc(a.detail || '')}</span></span><span class="lvl ${a.level}">${LEVEL[a.level]}</span></a></li>`).join('')}</ul>${alerts.length > n ? `<p class="small muted">${alerts.length - n} more on <a href="#/maintenance">Maintenance</a>.</p>` : ''}` : '<p class="result">Nothing needs doing. Every robot is at its normal.</p>';
@@ -264,7 +264,7 @@ function delta(now, before, { pts = false } = {}) {
   if (!r) return '<span class="delta">Same as the week before</span>';
   return `<span class="delta">${arrow(r > 0)}${r > 0 ? '+' : ''}${r}${pts ? ' pts' : '%'} on the week before</span>`;
 }
-const metric = ({ id, href, k, v, sub, d, sp, how }) => `<a class="metric" id="${id}" href="${href}" title="${esc(how)}"><span class="mk">${k}</span><span class="mv">${v}${sub ? `<small>${sub}</small>` : ''}</span><span class="mfoot">${d}${sp}</span><span class="vh">${esc(how)}</span></a>`;
+const metric = ({ id, href, k, v, sub, d, sp, how }) => `<a class="metric" id="${id}" href="${href}" data-tip="${esc(how)}"><span class="mk">${k}</span><span class="mv">${v}${sub ? `<small>${sub}</small>` : ''}</span><span class="mfoot">${d}${sp}</span><span class="vh">${esc(how)}</span></a>`;
 
 // The production chart: units out each working day against the target, two lines with the days marked.
 function prodChart(D) {
@@ -332,7 +332,7 @@ function overviewPage() {
       ? metric({ id: 'kSucc', href: '#/tasks', k: 'Success rate, 7 days', v: pc(sum.success), d: delta(succ({ done: tot(wk, 'done'), failed: tot(wk, 'failed') }), succ({ done: tot(pw, 'done'), failed: tot(pw, 'failed') }), { pts: true }), sp: spark(wkF.map(succ)), how: 'Tasks done first time, out of every task tried by the humanoids and mobile robots.' })
       : metric({ id: 'kUp', href: '#/scorecard', k: 'Uptime, 7 days', v: pc(up), d: delta(up, G0.uptime, { pts: true }), sp: spark(Gd.map(g => g.uptime)), how: HEADLINE.uptime.how }),
   ].join('');
-  const more = `<p class="kmore"><a href="#/intelligence" title="${esc(HEADLINE.oee.how)}"><span class="muted">OEE${G.oeeWithQuality ? '' : ' before quality'}</span> <b>${pc(oee)}</b></a>${hasTasks ? `<a href="#/intelligence" title="${esc(HEADLINE.uptime.how)}"><span class="muted">Uptime</span> <b>${pc(up)}</b></a>` : ''}<a href="#/financials"><span class="muted">Cost per task</span> <b>${eur2(cost.perTask)}</b> <span class="muted">estimate</span></a></p>`;
+  const more = `<p class="kmore"><a href="#/intelligence" data-tip="${esc(HEADLINE.oee.how)}"><span class="muted">OEE${G.oeeWithQuality ? '' : ' before quality'}</span> <b>${pc(oee)}</b></a>${hasTasks ? `<a href="#/intelligence" data-tip="${esc(HEADLINE.uptime.how)}"><span class="muted">Uptime</span> <b>${pc(up)}</b></a>` : ''}<a href="#/financials"><span class="muted">Cost per task</span> <b>${eur2(cost.perTask)}</b> <span class="muted">estimate</span></a></p>`;
   // 2. Production
   const lines = ctx.lines;
   const bars = lines.length ? `<ul class="target">${lines.map(L => { const sg = sigOf(L.share, 0.95, 0.85);
@@ -343,7 +343,7 @@ function overviewPage() {
   const prodFoot = lines.length ? `Units from the last robot on each line (${esc(D.lineName)}), each working day, against its target an hour over the hours it was scheduled.` : `Parts from ${esc(D.lineName)}, the last robot on the line, each working day, against its normal day: the average of the days before.`;
   // 3. Fleet status
   const cnt = STATUSES.map(st => [st, robots.filter(r => r.status === st).length]).filter(([, n]) => n);
-  const seg = `<div class="segbar" role="img" aria-label="${cnt.map(([st, n]) => `${n} ${st}`).join(', ')}">${cnt.map(([st, n]) => `<a class="${STATUS_CLS[st]}" href="#/fleet?status=${st}" style="flex:${n}" title="${n} ${st}"></a>`).join('')}</div>
+  const seg = `<div class="segbar" role="img" aria-label="${cnt.map(([st, n]) => `${n} ${st}`).join(', ')}">${cnt.map(([st, n]) => `<a class="${STATUS_CLS[st]}" href="#/fleet?status=${st}" style="flex:${n}" data-tip="${n} ${st}"></a>`).join('')}</div>
 <ul class="segkey">${cnt.map(([st, n]) => `<li><a href="#/fleet?status=${st}">${statusTag(st)}<b>${n}</b></a></li>`).join('')}</ul>`;
   const ord = { Fault: 0, Offline: 1, Idle: 2, Charging: 3, Working: 4 }, lv = { act: 0, watch: 1, ok: 2, learning: 3 };
   const list = robots.slice().sort((a, b) => (ord[a.status] ?? 5) - (ord[b.status] ?? 5) || lv[a.level] - lv[b.level] || a.name.localeCompare(b.name));
@@ -599,7 +599,7 @@ function maintenancePage() {
 <p class="pkey"><span><i class="k-sv sv-over"></i>Overdue</span><span><i class="k-sv sv-soon"></i>Due within 14 days</span><span><i class="k-sv sv-ok"></i>Later</span></p>`; })();
   // Health ranking: lowest first, as horizontal bars out of 100.
   const ranked = rows.map(r => ({ r, h: healthOf(r) })).filter(x => x.h != null).sort((p, q) => p.h - q.h).slice(0, 10);
-  const rank = ranked.length ? `<ul class="pareto2 hbars">${ranked.map(({ r, h }) => { const sg = h < 60 ? 'act' : h < 85 ? 'watch' : 'ok'; return `<li><a href="${r.href}" title="${esc(r.name)}">${kindIcon(r.kind)}${esc(r.name)}</a><span class="pbar"><i class="t-${sg}" style="width:${h}%"></i></span><b><span class="stat ${sg}">${sigIcon(sg)}${h}</span></b></li>`; }).join('')}</ul>` : '<p class="small muted">No robots with enough data yet.</p>';
+  const rank = ranked.length ? `<ul class="pareto2 hbars">${ranked.map(({ r, h }) => { const sg = h < 60 ? 'act' : h < 85 ? 'watch' : 'ok'; return `<li><a href="${r.href}" data-tip="${esc(r.name)}">${kindIcon(r.kind)}${esc(r.name)}</a><span class="pbar"><i class="t-${sg}" style="width:${h}%"></i></span><b><span class="stat ${sg}">${sigIcon(sg)}${h}</span></b></li>`; }).join('')}</ul>` : '<p class="small muted">No robots with enough data yet.</p>';
   // Sensor trends: the reading closest to its limit on each robot, day by day, with the limit drawn in.
   const sensors = [];
   for (const r of H.state.robots) { const a = H.analysis(r), j = (a?.trend?.joints || []).filter(x => x.points?.length > 2).sort((p, q) => (q.riseNow ?? q.points.at(-1).y) - (p.riseNow ?? p.points.at(-1).y))[0]; if (!j) continue;
@@ -829,7 +829,7 @@ ${kpi({ word: false, id: 'pCyc', k: 'Robot cycles, 7 days', v: num(cycles), sub:
 ${kpi({ word: false, id: 'pRate', k: 'Line rate, 7 days', v: rate != null ? `${num(rate)} parts/h` : 'n/a', sig: 'none', how: 'Finished parts per planned hour, with breaks and stops already in it. The schedule below uses it.' })}
 ${kpi({ word: false, id: 'pLate', k: 'Open orders', v: num(open.length), sub: late.length ? `<span class="stat act">${sigIcon('act')}${late.length} late on this plan</span>` : `<span class="stat ok">${sigIcon('ok')}All on time on this plan</span>`, sig: 'none', how: 'Orders not yet made, from Jobs.' })}</div>
 <div class="cards c75"><div><h2>Finished parts against target</h2>${prodChart(D)}<p class="small muted cardfoot">${D.unit === 'parts' ? `Parts from ${esc(D.lineName)} each working day, against its normal day.` : `Units from the last robot on each line (${esc(D.lineName)}), each working day, against its target.`} Select a day for its figures.</p></div>
-<div><h2>Output by robot, 7 days</h2><ul class="pareto2 hbars">${outRows.map(o => `<li><a href="${o.r.href}" title="${esc(o.r.name)}">${kindIcon(o.r.kind)}${esc(o.r.name)}</a><span class="pbar"><i class="t-neutral" style="width:${(o.v / oMax * 100).toFixed(1)}%"></i></span><b>${num(o.v)}<span class="small muted"> ${o.unit}</span></b></li>`).join('')}</ul><p class="small muted cardfoot">Largest first. Arms count cycles, mobile robots and humanoids tasks.</p></div></div>
+<div><h2>Output by robot, 7 days</h2><ul class="pareto2 hbars">${outRows.map(o => `<li><a href="${o.r.href}" data-tip="${esc(o.r.name)}">${kindIcon(o.r.kind)}${esc(o.r.name)}</a><span class="pbar"><i class="t-neutral" style="width:${(o.v / oMax * 100).toFixed(1)}%"></i></span><b>${num(o.v)}<span class="small muted"> ${o.unit}</span></b></li>`).join('')}</ul><p class="small muted cardfoot">Largest first. Arms count cycles, mobile robots and humanoids tasks.</p></div></div>
 <div class="cards c1"><div><h2>Suggested schedule</h2>${gantt}
 <p class="small muted cardfoot">Open orders laid over your planned shift hours at the line rate, earliest due date first, orders already started first. ${late.length && S.extraHours ? `<b>${late.length} order${late.length > 1 ? 's' : ''} would finish late.</b> About ${num(S.extraHours)} more planned hours at this rate would bring ${late.length > 1 ? 'them' : 'it'} in on time, for example an extra shift before the due date. ` : ''}A suggestion: Halberd does not change what the robots run.</p></div></div>
 <div class="cards c1"><div><h2>Orders</h2>${jobs.length ? `<div class="tablewrap"><table class="ftable ctable"><thead><tr><th>Order</th><th class="n">Quantity</th><th>Made</th><th>Suggested start</th><th>Suggested finish</th><th>Due</th><th>On this plan</th></tr></thead><tbody>
@@ -995,7 +995,7 @@ function analysisHtml(all, ctx) {
   const u = utilByDay(all, n, rows);
   const cell = v => v == null ? '<td class="hm none">off</td>' : `<td class="hm" style="--v:${v.toFixed(3)}"><span>${Math.round(v * 100)}</span></td>`;
   const ranked = sc.filter(x => x.s?.oee != null).sort((a, b) => b.s.oee - a.s.oee);
-  const rbars = ranked.length ? `<ul class="pareto2 hbars">${ranked.map(({ r, s: q }) => { const sg = sigOf(q.oee, 0.6, 0.45); return `<li><a href="${r.href}" title="${esc(r.name)}">${kindIcon(r.kind)}${esc(r.name)}</a><span class="pbar"><i class="t-neutral" style="width:${Math.min(100, q.oee * 100).toFixed(1)}%"></i></span><b><span class="stat ${sg}">${sigIcon(sg)}${pc(q.oee)}</span></b></li>`; }).join('')}</ul>` : '<p class="small muted">No robots with planned hours in this period.</p>';
+  const rbars = ranked.length ? `<ul class="pareto2 hbars">${ranked.map(({ r, s: q }) => { const sg = sigOf(q.oee, 0.6, 0.45); return `<li><a href="${r.href}" data-tip="${esc(r.name)}">${kindIcon(r.kind)}${esc(r.name)}</a><span class="pbar"><i class="t-neutral" style="width:${Math.min(100, q.oee * 100).toFixed(1)}%"></i></span><b><span class="stat ${sg}">${sigIcon(sg)}${pc(q.oee)}</span></b></li>`; }).join('')}</ul>` : '<p class="small muted">No robots with planned hours in this period.</p>';
   const per = `last ${n} days`;
   return `<div class="cards c75"><div><h2>Trend</h2><div class="listbar"><div class="viewtabs" role="group" aria-label="Measure">${[['uptime', 'Uptime'], ['utilisation', 'Utilisation'], ['oee', 'OEE']].map(([m, w]) => `<button type="button" class="vtab" data-am="${m}" aria-pressed="${m === anView.m}">${w}</button>`).join('')}</div></div><div id="anTrend"></div></div>
 <div><h2>OEE by robot, ranked</h2>${rbars}<p class="small muted cardfoot">Highest first, ${per}. Select a robot for its record.</p></div></div>
@@ -1283,7 +1283,7 @@ function editorInit(all) {
 
 // Pages the app routes to. helpers: everything from app.js this module draws with.
 // ---- Asset profile and metric definitions (unified model) ------------------------------------------------------
-const defLink = k => `<a class="mdef" href="#/definitions#m-${k}" title="${esc(METRIC_DEFS[k].how)}">${esc(METRIC_DEFS[k].name)}</a>`;
+const defLink = k => `<a class="mdef" href="#/definitions#m-${k}" data-tip="${esc(METRIC_DEFS[k].how)}">${esc(METRIC_DEFS[k].name)}</a>`;
 const mrow = (k, v, b) => `<tr><th scope="row">${defLink(k)}</th><td class="n">${esc(fmtMetric(k, v))}</td><td>${basis(b || METRIC_DEFS[k].basis)}</td></tr>`;
 // A machine's status word from its own checks (machines.mjs), as on the factory page.
 const machineStatus = id => { const x = H.machineRows().find(y => `m:${y.m.id}` === id); return x ? (x.a ? `${LEVEL[H.machineLevel(x.a)]}: ${H.machineNote(x.a)}` : 'Learning its normal') : 'n/a'; };
