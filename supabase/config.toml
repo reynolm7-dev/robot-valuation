@@ -1,0 +1,11 @@
+project_id = "uwouctuodptedoccymea"
+
+# Equipment devices authenticate with their own opaque bearer token, which the
+# Edge Function hashes and validates against factory_event_devices. The platform
+# must not attempt to validate that token as a Supabase user JWT.
+[functions.factory-equipment-ingest]
+verify_jwt = false
+
+# ERP/MES sync is invoked by signed-in workspace users and keeps JWT verification.
+[functions.factory-source-sync]
+verify_jwt = true

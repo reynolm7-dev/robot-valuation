@@ -1688,6 +1688,8 @@ a.mdef { color: inherit; text-decoration: underline dotted; text-underline-offse
 #fwConnect .fw-connect-table { width:100%; border-collapse:collapse; font-size:13px; white-space:nowrap; }
 #fwConnect .fw-connect-table th,#fwConnect .fw-connect-table td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--rule); }
 #fwConnect .fw-connect-table th { color:var(--muted); font-weight:600; }
+#fwConnect .fw-connect-event-payload { max-height:220px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:10px; background:var(--panel); border:1px solid var(--rule); font:12px/1.5 ui-monospace,monospace; }
+#fwConnect details summary { cursor:pointer; color:var(--muted); padding:8px 0; }
 @media(max-width:850px) {
   #fwConnect .fw-connect-row { grid-template-columns:1fr; }
 }

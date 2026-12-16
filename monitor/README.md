@@ -205,3 +205,7 @@ part imports `node:fs` and the rest inside its `if (process.argv...)` block.
   with made-up data in the tests.
 - Cycles are found from the pose where the robot first rests. A program with no repeated rest pose won't show cycles.
 - Universal Robots only, for now. FANUC, ABB and KUKA need their own readers.
+
+## Halberd Factory Connect
+
+`factory-connect.mjs` is the read-only bridge from this existing RTDE client into Halberd's canonical equipment-event ingestion service. It runs on a gateway PC beside the robot, stores outbound events in a durable local spool, and reconnects automatically. It sends machine-state and telemetry observations only; it does not infer production quantities. See `docs/platform/29-ur-rtde-factory-connect.md` for provisioning and environment variables.

@@ -1,0 +1,30 @@
+[Unit]
+Description=Halberd Factory Connect — Universal Robots RTDE bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=halberd
+Group=halberd
+WorkingDirectory=/opt/halberd/robot-valuation
+EnvironmentFile=/etc/halberd/factory-connect.env
+ExecStart=/usr/bin/node /opt/halberd/robot-valuation/monitor/factory-connect.mjs
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/halberd/factory-connect
+
+[Install]
+WantedBy=multi-user.target

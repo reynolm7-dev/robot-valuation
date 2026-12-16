@@ -1,5 +1,5 @@
-import { rest, rpc, invokeFunction } from './api.js';
-import { validateODataConnection } from '../../integrations/odata-v4.mjs';
+import { rest, rpc, invokeFunction, SUPABASE_URL, SUPABASE_KEY } from './api.js';
+import { validateODataConnection } from './engine/odata-v4.js';
 
 const node = (tag, attrs = {}, value = '') => {
   const element = document.createElement(tag);
@@ -63,13 +63,19 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
         <p class="muted">Register a gateway against an existing canonical asset. The device token is shown once; store it in the gateway's secret store.</p>
         <div class="fw-fields">
           <label>Device / gateway name<input data-device="name" placeholder="e.g. CNC cell gateway"></label>
-          <label>Source system<input data-device="sourceSystem" placeholder="e.g. UR RTDE gateway"></label>
+          <label>Source system<input data-device="sourceSystem" value="universal_robots_rtde" placeholder="e.g. universal_robots_rtde"></label>
           <label>Canonical asset<select data-device="assetCanonicalId"><option value="">Choose a registered asset</option></select></label>
         </div>
         <button type="button" data-create-device>Create device credential</button>
         <div class="fw-message" data-device-message aria-live="polite"></div>
         <div data-device-token hidden></div>
         <div data-devices></div>
+      </div>
+      <div class="fw-connect-block">
+        <h3>Equipment events and live telemetry</h3>
+        <p class="muted">Recent read-only observations from registered gateways and robots. Machine-state and telemetry events are informational; they are not production quantities.</p>
+        <button type="button" class="secondary" data-refresh-events>Refresh events</button>
+        <div data-events></div>
       </div>
       <div class="fw-connect-block">
         <h3>Verified production actuals</h3>
@@ -87,6 +93,7 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
   const connectionHost=host.querySelector('[data-connections]');
   const deviceHost=host.querySelector('[data-devices]');
   const actualHost=host.querySelector('[data-actuals]');
+  const eventHost=host.querySelector('[data-events]');
 
   const renderMapFields=()=>{
     mapHost.replaceChildren();
@@ -107,6 +114,7 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
   const readConnections=async()=>rest(`factory_source_connections?workspace_id=eq.${encodeURIComponent(workspaceId)}&select=id,name,source_system,entity_type,status,last_sync_at,last_sync_status,created_at&order=created_at.desc`);
   const readDevices=async()=>rest(`factory_event_devices?workspace_id=eq.${encodeURIComponent(workspaceId)}&select=id,name,source_system,asset_canonical_id,status,token_prefix,last_sequence,last_seen_at,created_at&order=created_at.desc`);
   const readActuals=async()=>rest(`factory_production_actuals?workspace_id=eq.${encodeURIComponent(workspaceId)}&select=id,source_event_id,source_sequence,source_system,asset_canonical_id,order_canonical_id,work_centre_canonical_id,operation_canonical_id,good_quantity,scrap_quantity,unit,occurred_at,verified_at&order=occurred_at.desc&limit=20`);
+  const readEvents=async()=>rest(`factory_equipment_events?workspace_id=eq.${encodeURIComponent(workspaceId)}&select=id,source_event_id,source_sequence,source_system,asset_canonical_id,occurred_at,event_type,processing_status,verification_status,error_reason,payload&order=occurred_at.desc&limit=30`);
 
   const renderConnections=rows=>{
     connectionHost.replaceChildren();
@@ -156,7 +164,7 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
       const rotate=node('button',{type:'button',class:'secondary'},'Rotate token');
       rotate.addEventListener('click',async()=>{
         rotate.disabled=true;
-        try{const result=await rpc('factory_event_device_rotate_token',{p_device:device.id});showToken(result.token,'New token for '+device.name);deviceMessage.textContent='Token rotated; the old token is invalid.';await refresh();}
+        try{const result=await rpc('factory_event_device_rotate_token',{p_device:device.id});showToken(result.token,'New token for '+device.name,device.id,device.asset_canonical_id,device.source_system);deviceMessage.textContent='Token rotated; the old token is invalid.';await refresh();}
         catch(error){deviceMessage.textContent=error.message;}
         finally{rotate.disabled=false;}
       });
@@ -185,19 +193,59 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
     });
     table.append(body);actualHost.append(table);
   };
+  const renderEvents=rows=>{
+    eventHost.replaceChildren();
+    if(!rows.length){eventHost.append(node('p',{class:'muted'},'No equipment events received yet. Start a registered gateway and refresh this view.'));return;}
+    const table=node('table',{class:'fw-connect-table'}),head=node('tr');
+    ['Occurred','Source','Asset','Event','State','Sequence','Verification'].forEach(label=>head.append(node('th',{},label)));
+    const thead=node('thead');thead.append(head);table.append(thead);
+    const body=node('tbody');
+    rows.forEach(event=>{
+      const tr=node('tr'),payload=event.payload||{},telemetry=payload.telemetry||{};
+      [stamp(event.occurred_at),event.source_system,short(event.asset_canonical_id),
+        String(event.event_type||'').replaceAll('_',' '),payload.state||'—',event.source_sequence,
+        event.verification_status||event.processing_status||'—'].forEach(value=>tr.append(node('td',{},String(value??'—'))));
+      const detailRow=node('tr'),detailCell=node('td',{colspan:'7'});
+      const details=node('details'),summary=node('summary',{},'Inspect source telemetry · '+short(event.source_event_id));
+      const pre=node('pre',{class:'fw-connect-event-payload'});
+      pre.textContent=JSON.stringify({telemetry,processingStatus:event.processing_status,verificationStatus:event.verification_status,error:event.error_reason},null,2);
+      details.append(summary,pre);detailCell.append(details);detailRow.append(detailCell);
+      body.append(tr,detailRow);
+    });
+    table.append(body);eventHost.append(table);
+  };
+  let refreshing=false;
   const refresh=async()=>{
+    if(refreshing)return;
+    refreshing=true;
     try{
-      const [connections,devices,actuals]=await Promise.all([readConnections(),readDevices(),readActuals()]);
-      renderConnections(connections||[]);renderDevices(devices||[]);renderActuals(actuals||[]);
+      const [connections,devices,actuals,events]=await Promise.all([readConnections(),readDevices(),readActuals(),readEvents()]);
+      renderConnections(connections||[]);renderDevices(devices||[]);renderActuals(actuals||[]);renderEvents(events||[]);
     }catch(error){
       connectionMessage.textContent='Connectivity schema is not available yet: '+error.message;
-    }
+    }finally{refreshing=false;}
   };
-  const showToken=(token,label)=>{
+  host.querySelector('[data-refresh-events]').addEventListener('click',refresh);
+  const poll=setInterval(()=>{
+    if(!host.isConnected){clearInterval(poll);return;}
+    if(document.visibilityState==='visible') refresh();
+  },15000);
+  const showToken=(token,label,deviceId,assetCanonicalId,sourceSystem)=>{
     tokenHost.hidden=false;tokenHost.replaceChildren();
-    tokenHost.append(node('p',{class:'fw-message'},label+' — copy this now. Halberd will not display it again.'));
-    const value=node('textarea',{rows:'2',readonly:'readonly','aria-label':'One-time device token'});
-    value.value=token||'';tokenHost.append(value);value.focus();value.select();
+    tokenHost.append(node('p',{class:'fw-message'},label+' — copy this environment configuration now. The device token will not be displayed again.'));
+    const value=node('textarea',{rows:'9',readonly:'readonly','aria-label':'One-time gateway environment configuration'});
+    value.value=[
+      'HALBERD_RTDE_HOST=replace-with-robot-ip-or-hostname',
+      'HALBERD_FACTORY_CONNECT_URL='+SUPABASE_URL+'/functions/v1/factory-equipment-ingest',
+      'HALBERD_SUPABASE_PUBLISHABLE_KEY='+SUPABASE_KEY,
+      'HALBERD_DEVICE_ID='+deviceId,
+      'HALBERD_WORKSPACE_ID='+workspaceId,
+      'HALBERD_ASSET_CANONICAL_ID='+assetCanonicalId,
+      'HALBERD_DEVICE_TOKEN='+token,
+      'HALBERD_SOURCE_SYSTEM='+sourceSystem,
+      'HALBERD_RTDE_SPOOL_DIR=/var/lib/halberd/factory-connect/'+deviceId
+    ].join('\n');
+    tokenHost.append(value);value.focus();value.select();
   };
 
   host.querySelector('[data-create-connection]').addEventListener('click',async()=>{
@@ -230,8 +278,8 @@ export function mountFactoryConnect(root, profile = {}, workspaceId) {
     const button=host.querySelector('[data-create-device]');button.disabled=true;
     try{
       const result=await rpc('factory_event_device_create',{p_workspace:workspaceId,p_name:name,p_source_system:sourceSystem,p_asset_canonical_id:assetCanonicalId});
-      showToken(result.token,'One-time token for '+name);deviceMessage.textContent='Device credential created. Store the token in the edge gateway secret store.';
-      host.querySelector('[data-device="name"]').value='';host.querySelector('[data-device="sourceSystem"]').value='';
+      showToken(result.token,'One-time token for '+name,result.device_id,assetCanonicalId,sourceSystem);deviceMessage.textContent='Device credential created. Store the token in the edge gateway secret store.';
+      host.querySelector('[data-device="name"]').value='';host.querySelector('[data-device="sourceSystem"]').value='universal_robots_rtde';
       await refresh();
     }catch(error){deviceMessage.textContent=error.message;}
     finally{button.disabled=false;}

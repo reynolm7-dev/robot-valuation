@@ -31,6 +31,8 @@ async function check(p, label) {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: vp === 'phone', hasTouch: vp === 'phone' });
     await ctx.addInitScript(t => { try { localStorage.setItem('assay-theme', t); } catch (e) {} window.print = () => {}; }, theme);
     const p = await ctx.newPage(); const errs = [];
+    p.on('response', response => { if (response.status() >= 400 && !/favicon/i.test(response.url())) errs.push('HTTP ' + response.status() + ' ' + response.url()); });
+    p.on('requestfailed', request => errs.push('REQUEST ' + request.url() + ' ' + (request.failure()?.errorText || 'failed')));
     p.on('pageerror', e => errs.push(e.message));
     p.on('console', m => m.type() === 'error' && !/favicon/.test(m.text()) && errs.push(m.text()));
     const go = async (u, label) => { errs.length = 0; await p.goto(BASE + u, { waitUntil: 'networkidle' }); await p.waitForTimeout(250); await check(p, label); n++; };
