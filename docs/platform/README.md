@@ -14,8 +14,22 @@ public repository.
 8. [Phase 1: data foundation](08-foundation.md)
 9. [UI/UX audit and design system proposal](09-ui-audit.md)
 10. [Design system (Phase 2)](10-design-system.md)
+11. [Agent-first workspace (first implementation)](11-agent-first.md)
+12. [The factory creation and operating platform](12-factory-platform.md)
+13. [Implementation audit](13-implementation-audit.md)
+14. [Factory Workspace interface](14-factory-workspace-ui.md)
+15. [Agent-first redesign: Town walkthrough and proposal](15-agent-first-redesign.md), with a [mock-up](15-mock-agent.html)
 
 ## Changelog
+
+### 16 December 2026: agent-first redesign proposal
+- A walkthrough of Town's public product pages (assistant, threads, tasks, memory, integrations, routines, documents and
+  approvals), with what to adopt, adapt or avoid.
+- A proposed structure: Agent, Tasks, Factories, Intelligence, Routines, Connections and Reports, built on the existing
+  Ask Halberd engine and the agent dock from 15 December. It uses no AI service, and Halberd never controls equipment.
+- A static mock-up of eight screens (`15-mock-agent.html`, screenshots in `img/15/`) using real packing demo answers. The app
+  is not changed yet; the build waits for review.
+- Also deployed: real tooltips on hover and keyboard focus in place of browser `title` tooltips, and a phone bar that fits.
 
 ### 15 December 2026: agent-first workspace (first implementation)
 - Persistent Ask Halberd dock added across factory modules, with factory context, suggested questions and direct module navigation.
