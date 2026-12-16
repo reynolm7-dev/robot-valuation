@@ -58,5 +58,19 @@ export async function rest(path, { method = 'GET', body } = {}) {
 }
 export const rpc = (fn, args = {}) => rest(`rpc/${fn}`, { method: 'POST', body: args });
 
+// Invoke a Supabase Edge Function as the signed-in user. Device-ingestion endpoints use their own bearer token.
+export async function invokeFunction(name, body = {}) {
+  const t = await token();
+  if (!t) throw new Error('Sign in to use factory integrations.');
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/${encodeURIComponent(name)}`, {
+    method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const result = await r.json().catch(() => ({}));
+  if (r.status === 401) { save(null); throw new Error('Your sign-in has expired. Sign in again.'); }
+  if (!r.ok) throw new Error(result.detail || result.error || result.message || `The integration service answered ${r.status}`);
+  return result;
+}
+
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const when = t => new Date(t).toLocaleString('en-IE', { timeZone: 'Europe/Dublin', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

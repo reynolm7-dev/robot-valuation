@@ -13,6 +13,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = join(ROOT, "site"), OUT = join(ROOT, "dist"), KIT = join(ROOT, "dist-brand-kit");
 rmSync(OUT, { recursive: true, force: true });
 cpSync(SRC, OUT, { recursive: true, filter: s => !s.endsWith(".md") });   // notes for editors are not published
+// The browser Factory Connect form uses the shared, pure OData contract validator.
+// Publish this allowlisted module explicitly; the rest of the repository integrations/ directory stays private.
+mkdirSync(join(OUT, "integrations"), { recursive: true });
+cpSync(join(ROOT, "integrations", "odata-v4.mjs"), join(OUT, "integrations", "odata-v4.mjs"));
 // The brand kit goes in for the page processing below, then moves out to dist-brand-kit/ before the site is checked.
 const KIT_FILES = readdirSync(join(ROOT, "brand-kit", "brand"));
 cpSync(join(ROOT, "brand-kit", "brand"), join(OUT, "brand"), { recursive: true });

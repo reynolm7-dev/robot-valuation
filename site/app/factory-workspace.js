@@ -9,6 +9,7 @@ import { mountFactoryProject } from './factory-project-ui.js';
 import { mountFactoryReadiness } from './factory-readiness-ui.js';
 import { mountFactoryOperations } from './factory-operations-ui.js';
 import { mountFactoryIdentity } from './factory-identity-ui.js';
+import { mountFactoryConnect } from './factory-connect-ui.js';
 
 const STAGES = [
   ['pre_production', 'Pre-production'],
@@ -145,6 +146,7 @@ export async function factoryWorkspacePage({ root, workspaceId = null }) {
   const readinessEditor = mountFactoryReadiness(root, row.profile || {});
   const operationsEditor = mountFactoryOperations(root, row.profile || {}, () => designEditor.read().bom);
   const identityEditor = mountFactoryIdentity(root, row.profile || {});
+  mountFactoryConnect(root, row.profile || {}, row.id);
   root.querySelector('#fwAddStep').onclick = () => root.querySelector('#fwSteps').insertAdjacentHTML('beforeend', stepRow());
   root.querySelector('#fwAddAssumption').onclick = () => root.querySelector('#fwAssumptions').insertAdjacentHTML('beforeend', assumptionRow());
   root.onclick = event => {
