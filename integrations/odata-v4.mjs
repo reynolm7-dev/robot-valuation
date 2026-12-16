@@ -205,7 +205,7 @@ export function retryDelayMs(attempt, retryAfter = null, baseMs = 1000, maxMs = 
   return Math.min(maxMs, baseMs * (2 ** Math.min(n, 16)));
 }
 
-export async function fetchODataPage({ config, cursor, watermark, accessToken, fetchImpl = fetch, timeoutMs = 15000 } = {}) {
+export async function fetchODataPage({ config, cursor, watermark, accessToken, fetchImpl = fetch, timeoutMs = 15000, maxResponseBytes = 5000000 } = {}) {
   if (!clean(accessToken)) throw new Error('A server-side access token is required.');
   const request = buildODataRequest({ config, cursor, watermark });
   const response = await fetchImpl(request.url, {
@@ -217,9 +217,20 @@ export async function fetchODataPage({ config, cursor, watermark, accessToken, f
     const error = new Error('OData request failed with HTTP ' + response.status + '.');
     error.status = response.status;
     error.retryable = shouldRetryOData(response.status);
+    error.retryAfter = response.headers?.get?.('Retry-After') || null;
     throw error;
   }
-  const page = parseODataPage(await response.json());
+  const contentLength = Number(response.headers?.get?.('Content-Length'));
+  if (Number.isFinite(contentLength) && contentLength > maxResponseBytes) throw new Error('OData response exceeded the configured size limit.');
+  let payload;
+  if (typeof response.text === 'function') {
+    const body = await response.text();
+    if (new TextEncoder().encode(body).length > maxResponseBytes) throw new Error('OData response exceeded the configured size limit.');
+    try { payload = JSON.parse(body); } catch { throw new Error('OData response was not valid JSON.'); }
+  } else {
+    payload = await response.json();
+  }
+  const page = parseODataPage(payload);
   if (!page.valid) throw new Error(page.errors.join(' '));
   if (page.nextLink) sameService(page.nextLink, serviceRoot(config).root);
   if (page.deltaLink) sameService(page.deltaLink, serviceRoot(config).root);

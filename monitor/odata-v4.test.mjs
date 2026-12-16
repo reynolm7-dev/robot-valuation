@@ -116,4 +116,12 @@ test('fetches OData only with GET and bearer authentication and rejects redirect
     config: orderConfig, accessToken: 'token',
     fetchImpl: async () => ({ status: 302, ok: false, json: async () => ({}) })
   }), /redirects are not followed/);
+  await assert.rejects(() => fetchODataPage({
+    config: orderConfig, accessToken: 'token',
+    fetchImpl: async () => ({ status: 429, ok: false, headers: { get: () => '3' }, json: async () => ({}) })
+  }), error => error.retryable === true && error.retryAfter === '3');
+  await assert.rejects(() => fetchODataPage({
+    config: orderConfig, accessToken: 'token', maxResponseBytes: 4,
+    fetchImpl: async () => ({ status: 200, ok: true, headers: { get: () => '10' }, text: async () => '{"value":[]}' })
+  }), /size limit/);
 });

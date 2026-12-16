@@ -192,3 +192,11 @@ public repository.
 - Added normalization for production orders, execution actuals, material snapshots and WIP, with canonical reference resolution and unmatched/conflict states.
 - Added same-service pagination checks, redirect rejection, retry classification and bounded backoff.
 - This is the adapter engine only: per-workspace credential storage, connection UI, scheduled sync and imported-record persistence remain separate implementation gates. See [25-read-only-odata-connector.md](25-read-only-odata-connector.md).
+
+
+### 15 December 2026: secure OData source connections
+- Added Vault-backed per-workspace source credentials, role-gated create/rotate/delete RPCs and service-role-only secret retrieval.
+- Added source connection, sync-run and staged-record tables with workspace RLS, composite integrity constraints and one-active-sync locking.
+- Added an authenticated Edge Function for public HTTPS OData GET sync, bounded pagination/retries, canonical mapping and idempotent source staging.
+- Imported records remain staged; matched identifiers do not by themselves certify physical production truth. The migration and Edge Function are not deployed by this PR.
+- See [26-secure-source-connectors.md](26-secure-source-connectors.md).
