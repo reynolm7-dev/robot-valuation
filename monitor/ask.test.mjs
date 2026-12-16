@@ -46,3 +46,20 @@ test('an asset question sums up that asset', () => {
   assert.match(a.blocks.map(b => b.text).join(' '), /Battery health/);
   assert.ok(a.blocks.some(b => b.kind === 'estimate'));
 });
+
+test('the briefing question is found and combines the other answers', () => {
+  assert.equal(matchAsk("What's happening in the factory today?", rows).id, 'today');
+  const a = ask('today', ctx);
+  assert.match(a.blocks[0].text, /Output fell 40 units/);
+  assert.ok(a.blocks.some(b => /AMR-008, battery health/.test(b.text)));
+  assert.equal(a.blocks.at(-1).kind, 'recommendation');
+});
+
+test('a question about a decline when output rose says so, then gives causes and next steps', () => {
+  assert.equal(matchAsk('Why has production throughput declined this week?', rows).id, 'output');
+  const up = whatChanged(rows.map((r, i) => ({ asset: r, hours: hrs(100, i === 1 ? 60 : 130) })), { from: W, to: 2 * W }, { from: 0, to: W });
+  const a = ask('output', { ...ctx, lines: [], changed: up });
+  assert.match(a.blocks[0].text, /^Output has not fallen\. Output rose/);
+  assert.ok(a.blocks.some(b => b.kind === 'recommendation' && /AMR-008: it made 40 fewer units/.test(b.text)));
+  assert.ok(a.blocks.some(b => /units' worth of time was lost/.test(b.text)));
+});

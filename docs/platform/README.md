@@ -22,6 +22,13 @@ public repository.
 
 ## Changelog
 
+### 16 December 2026: Agent page
+- Halberd now opens on the Agent page: this week's briefing, what is worth attention, and a thread of questions answered from
+  the site's own data. A thread can be kept as an investigation with follow-ups.
+- `?agent=off` shows how Halberd behaves when the agent is unavailable: questions pause, and every page still works.
+- Decisions: open on Agent, keep the top strip, and plan a paid language model once funded. See section 5 of
+  `15-agent-first-redesign.md`.
+
 ### 16 December 2026: agent-first redesign proposal
 - A walkthrough of Town's public product pages (assistant, threads, tasks, memory, integrations, routines, documents and
   approvals), with what to adopt, adapt or avoid.

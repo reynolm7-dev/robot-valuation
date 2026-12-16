@@ -4,6 +4,7 @@
 import { systemPage } from './system-page.js';
 import { factoryWorkspacePage } from './factory-workspace.js';
 import { mountAgentDock } from './agent.js';
+import { agentPage, agentOff } from './agent-page.js';
 import './tip.js';
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
@@ -39,7 +40,7 @@ import { econTable } from './engine/economics.js';
 import { HEADLINE, METRICS, STATES, tally, fleetTally, addTallies, headline, change, signedOff, robotState } from './engine/scorecard.js';
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
-import { commandPages, profileHtml, agentAnswer } from './command.js';
+import { commandPages, profileHtml, agentAnswer, agentKit } from './command.js';
 
 const $ = id => document.getElementById(id);
 const here = location.origin + location.pathname;
@@ -113,7 +114,8 @@ function crumbs(rail) {
   const title = $('page').querySelector('h1')?.textContent.trim();
   const items = [[state.data.name || 'Your site', '#/overview']];
   if (section && rail !== 'overview') items.push([section, `#/${rail}`]);
-  if (title && title !== section && !(rail === 'overview' && title === 'Overview')) items.push([title, null]);
+  const greet = rail === 'agent' && !location.hash.startsWith('#/investigation');
+  if (title && title !== section && !greet && !(rail === 'overview' && title === 'Overview')) items.push([title, null]);
   else if (items.length > 1) items[items.length - 1][1] = null; else items.push(['Overview', null]);
   const html = `<nav aria-label="Breadcrumb"><ol class="crumbs">${items.map(([t, h]) => `<li>${h ? `<a href="${h}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`}</li>`).join('')}</ol></nav>`;
   $('page').insertAdjacentHTML('afterbegin', html);
@@ -2576,7 +2578,8 @@ addEventListener('keydown', e => {
 const CMD = commandPages({ anNav, state, page, pageHead, esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage, busy, say, saveSettings });
 // Old addresses keep working: each opens the section it now belongs to.
 const to = h => () => { location.replace(h); };
-const ROUTES = { periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id }), handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
+const AG = { page, pageHead, esc, mark, state, say, siteKey: () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site') };
+const ROUTES = { agent: () => agentPage(AG, agentKit()), investigation: id => agentPage(AG, agentKit(), id), periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, account: accountPage, factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id }), handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;
@@ -2595,13 +2598,13 @@ async function route() {
   }
   state.lastHash = location.hash;
   say('');
-  const [, rawName = 'overview', rawArg, sub] = location.hash.split('/');
-  const name = rawName.split('?')[0] || 'overview', arg = rawArg?.split('?')[0];
+  const [, rawName = 'agent', rawArg, sub] = location.hash.split('/');
+  const name = rawName.split('?')[0] || 'agent', arg = rawArg?.split('?')[0];
   document.body.classList.toggle('tvmode', name === 'tv'); if (name !== 'tv') tvStop();
   if (!state.data && !['connect', 'account', 'factories', 'factory'].includes(name)) return startPage();
   try { await (ROUTES[name] || CMD.overview)(arg && decodeURIComponent(arg), sub);
     if (['robot', 'line', 'machine', 'plan'].includes(name)) renderShell(name === 'robot' ? decodeURIComponent(arg || '') : name === 'machine' ? `m:${decodeURIComponent(arg || '')}` : null);
-    if (state.data && name !== 'tv' && !['factories', 'factory'].includes(name)) mountAgentDock({
+    if (state.data && name !== 'tv' && !agentOff() && !['factories', 'factory', 'agent', 'investigation'].includes(name)) mountAgentDock({
       root: $('agentDock'),
       siteName: state.data.name || 'Your factory',
       demo: !!state.data.demo,

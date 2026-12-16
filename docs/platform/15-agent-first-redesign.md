@@ -1,6 +1,6 @@
 # Agent-first Halberd: Town walkthrough and redesign proposal
 
-Status, 16 December 2026: walkthrough done; proposal and mock-up ready for review. The live app has not been changed yet.
+Status, 16 December 2026: proposal approved. Build step 2 (the Agent page) is live; steps 1 and 3 to 7 follow.
 Nothing here changes a calculation, a data model or a demo figure.
 
 The brief asked for three things:
@@ -498,7 +498,31 @@ The build follows the brief's order and starts only after the mock-up is approve
 | 6 | Reports beside the agent; Factory knowledge with sources and corrections | reports pages, new `knowledge.js` |
 | 7 | Tests for the six journeys and agent-off (Playwright, in the repo), docs, deploy | `tests/e2e/` |
 
-**Open questions for the owner:**
-1. Does the landing page move from the dashboard to the agent, or does the agent sit beside the existing Overview?
-2. Does the Victoria 3-style top ledger stay on the factory pages, or go?
-3. Should the built-in agent stay rules-based (free, today), or should a language model be planned (paid, once funded)?
+**Decisions (16 December 2026):**
+1. Halberd opens on the Agent page. Overview stays one click away.
+2. The Victoria 3-style top strip stays on the factory pages.
+3. The agent stays rules-based for now. A paid language model is planned once Halberd is funded (see 5.1).
+
+### 5.1 Plan for a language model
+
+The built-in agent already has the shape a language model needs, so adding one later changes how answers are worded, not
+where the numbers come from.
+- **The numbers stay in the engine.** Every figure keeps coming from `monitor/ask.mjs`, `economics.mjs`, `explain.mjs` and
+  `anomaly.mjs`. The model calls those as tools and words the result. It never works out a figure itself.
+- **The same answer shape.** The model returns the same typed statements (fact, calculated, estimate, prediction,
+  recommendation), each with its source link, so the thread, investigations and reports do not change.
+- **What it adds.** It can take open questions the keyword matcher misses, follow-ups that depend on earlier turns, and
+  plain-language routine set-up.
+- **The rules engine stays as the fallback.** When the model is unavailable or over budget, the Agent page answers from the
+  rules engine and says so. `?agent=off` is the test for the case where neither answers.
+- **Limits that do not change.** The model gets read and suggest tools only. It cannot send commands to machines or change PLC
+  settings. Customer data is not used to train a model.
+- **When.** After funding, as the current budget is a few hundred euro a year. Before then: log the questions the matcher
+  misses (in the browser only), so the first model work starts from real questions.
+
+### 5.2 Progress
+
+| Step | State |
+|---|---|
+| 2. Agent page | Live. `#/agent` is the landing page: briefing, worth your attention, a thread kept per site in the browser, Open as investigation with follow-ups (`#/investigation/<id>`), navigation by typing ("open fleet"), and `?agent=off`, which pauses questions on the Agent page and Intelligence and hides the dock. New question: "What's happening in the factory today?". "Why has throughput declined?" now answers from the output question, and when output rose it says so, then gives causes, money and next steps. |
+| 1, 3 to 7 | To do: sidebar names from section 4.1, Tasks with approvals, Routines, Connections, Reports beside the agent, Playwright tests in the repo. |

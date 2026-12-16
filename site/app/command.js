@@ -4,6 +4,7 @@
 import { fleetRows, fleetSummary, lineOutput, taskLog, KINDS, KIND_PLURAL } from './engine/fleetview.js';
 import { costs, TYPICAL, LABOUR_EUR_PER_HOUR } from './engine/costs.js';
 import { insights } from './engine/intel.js';
+import { agentOff } from './agent-page.js';
 import { fromWire, LIMITS } from './engine/rules.js';
 import { JOINT_WATCH_C, JOINT_ACT_C } from './engine/fleet.js';
 import { allocate, taskStats, demoQueue } from './engine/planner.js';
@@ -658,10 +659,10 @@ ${simNote(all)}
 ${kpi({ word: false, id: 'iUnusual', k: 'Unusual', v: num(A.list.length), sub: actN ? `${actN} far from usual` : '', sig: 'none', how: 'Days when a robot\'s figures left their usual range, last 7 days.' })}
 ${kpi({ word: false, id: 'iPred', k: 'Predictions', v: num(preds.length), sub: basis('estimated'), sig: 'none', how: 'Robots with a raised chance of a failure in the next 3 months.' })}</div>
 <div class="cards c1"><div><h2>Worth knowing</h2>${list.length ? `<div class="icards">${list.map(icard).join('')}</div>` : (learnNote(all.rows) ? `<p class="result">Nothing to report yet. ${learnNote(all.rows)}</p>` : '<p class="result">Nothing stands out this week: every line is at target and every robot at its normal.</p>')}</div></div>
-<div class="cards c1"><div><h2 id="askHead">Ask Halberd</h2><form id="askForm" class="askform"><label class="srch"><span class="vh">Your question</span><input id="askQ" type="text" placeholder="For example: which robot costs us the most?" autocomplete="off"></label><button class="btn" type="submit">Ask</button></form>
+${agentOff() ? '<div class="cards c1"><div><h2 id="askHead">Ask Halberd</h2><p class="result">The agent is unavailable right now, so questions are paused. Every figure, chart and table on this page still works.</p></div></div>' : `<div class="cards c1"><div><h2 id="askHead">Ask Halberd</h2><form id="askForm" class="askform"><label class="srch"><span class="vh">Your question</span><input id="askQ" type="text" placeholder="For example: which robot costs us the most?" autocomplete="off"></label><button class="btn" type="submit">Ask</button></form>
 <p class="small muted">Or pick one, or ask about a robot by its name:</p><div class="qchips">${ASK.map(q => `<button type="button" class="vtab" data-q="${q.id}">${esc(q.q)}</button>`).join('')}</div>
 <div id="ans" class="answer" tabindex="-1" hidden></div>
-<p class="small muted cardfoot">Each statement says what it is: ${Object.keys(ASK_KIND).map(atag).join(' ')}. Answers come from the same figures as every page. Recommendations are suggestions: you decide what to change.</p></div></div>
+<p class="small muted cardfoot">Each statement says what it is: ${Object.keys(ASK_KIND).map(atag).join(' ')}. Answers come from the same figures as every page. Recommendations are suggestions: you decide what to change.</p></div></div>`}
 ${changedHtml(actx.changed)}
 <div class="cards c1"><div><h2>Unusual in the last 7 days</h2>${anomTable(A)}
 <p class="small muted cardfoot">${basis('calculated')} How: each robot's day against its previous ${BASE_DAYS} working days (at least ${MIN_DAYS}). Expected is their median; the usual spread is 1.4826 × the median absolute difference from it, never less than a small floor. A day ${WATCH_Z} or more spreads out on the bad side is Watch, ${ACT_Z} or more Act now. Days in a row count once, at their worst. Days with no planned time are left out.</p></div></div>
@@ -671,6 +672,7 @@ ${preds.length ? `<div class="cards c1"><div><h2>Predictions</h2><div class="ica
 ${analysisFilters(all)}<div id="anBody"></div>`, 'intelligence', 'wide');
   analysisInit(all, ctx);
   document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => show(b.dataset.q));
+  if (agentOff()) return;
   document.getElementById('askForm').onsubmit = e => { e.preventDefault(); const m = matchAsk(document.getElementById('askQ').value, all.rows.filter(r => r.kind !== 'machine'));
     if (m) show(m.id, m.assetId); else { const el = document.getElementById('ans'); el.innerHTML = `<p>Halberd answers the questions above, and questions about a robot by its name, from this site's own data. It doesn't guess at others.</p>`; el.hidden = false; el.focus(); } };
   const qp = new URLSearchParams(location.hash.split('?')[1] || ''), q = qp.get('q'), qid = qp.get('id');
@@ -1362,5 +1364,12 @@ export function agentAnswer(question) {
     html: '<div class="agent-unsupported"><p>I cannot answer that reliably from the current data model yet.</p><p>Try asking what changed, why output is down, how much downtime lost, which robot costs the most, which assets have faults, what maintenance comes first, which line is doing worst, or what happens if utilisation improves.</p></div>'
   };
   return { supported: true, html: answerHtml(ask(match.id, actx, match.assetId)) };
+}
+// The Agent page: the site's figures worked out once per draw, and answers from the same engine as Intelligence.
+export function agentKit() {
+  const all = allRows(), ctx = ctxOf(all, costsOf(all.rows)), actx = askCtx(all, ctx);
+  return { actx, list: insights(ctx), sim: simNote(all),
+    answer: (id, assetId) => answerHtml(ask(id, actx, assetId)),
+    match: q => matchAsk(q, all.rows.filter(r => r.kind !== 'machine')) };
 }
 export { TYPICAL, KINDS };

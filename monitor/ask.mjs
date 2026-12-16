@@ -9,8 +9,9 @@ import { METRICS } from './anomaly.mjs';
 
 export const KIND_LABEL = { fact: 'Fact', calculated: 'Calculated', estimate: 'Estimate', prediction: 'Prediction', recommendation: 'Recommendation' };
 export const ASK = [
+  { id: 'today', q: "What's happening in the factory today?", keys: ['today', 'happening', 'briefing', 'summary', 'brief', 'status', 'going'] },
   { id: 'changed', q: 'What changed against last week?', keys: ['changed', 'change', 'compared', 'last', 'week', 'difference', 'before'] },
-  { id: 'output', q: 'Why is output down?', keys: ['output', 'down', 'drop', 'dropped', 'fallen', 'fell', 'fewer', 'production', 'decreased', 'less'] },
+  { id: 'output', q: 'Why is output down?', keys: ['output', 'down', 'drop', 'dropped', 'fallen', 'fell', 'fewer', 'production', 'decreased', 'less', 'throughput', 'declined', 'decline', 'slower'] },
   { id: 'cost', q: 'Which robot costs us the most?', keys: ['cost', 'costs', 'costing', 'expensive', 'money', 'spend'] },
   { id: 'weakest', q: 'Which assets are not paying back?', keys: ['roi', 'return', 'returns', 'paying', 'payback', 'weakest', 'worth', 'investment'] },
   { id: 'downtime', q: 'How much output did we lose to downtime?', keys: ['downtime', 'lost', 'lose', 'stopped', 'stops', 'waiting', 'idle'] },
@@ -51,6 +52,15 @@ export function ask(id, ctx, assetId) {
     if (x) blocks.push(B('estimate', `About ${eur(x.cost)} a year to own and run; the work it does is worth about ${eur(x.labour)} in labour, so its annual return is ${eur(x.ret)}${x.payback ? ` and it pays back in ${x.payback.toFixed(1)} years` : ''}.`));
     return out({ q: `How is ${r.name} doing?`, title: r.name, blocks, next: [{ text: `Open ${r.name}`, href: r.href }] });
   }
+  // The briefing: the first lines of what changed, downtime, maintenance and anything unusual, in that order.
+  if (id === 'today') {
+    const first = (k, kinds, n = 1) => ask(k, ctx).blocks.filter(b => kinds.includes(b.kind)).slice(0, n);
+    const C = ctx.changed, maint = ask('maintenance', ctx).blocks;
+    const blocks = [...(C?.byAsset?.length ? [B('fact', C.text[0])] : []), ...(ctx.econ?.per?.length ? first('downtime', ['calculated']) : []),
+      ...maint.filter(b => b.kind === 'fact').slice(0, 2), ...first('unusual', ['calculated']), ...maint.filter(b => b.kind === 'recommendation')];
+    return out({ blocks: blocks.length ? blocks : [B('fact', 'No running hours yet, so there is nothing to brief on.')], enough: blocks.length > 0,
+      next: [{ text: 'Open Overview', href: '#/overview' }, { text: 'Open Maintenance', href: '#/maintenance' }] });
+  }
   if (id === 'changed') {
     const C = ctx.changed; if (!C || !C.byAsset.length) return out({ enough: false, blocks: [B('fact', 'There are not two full weeks of data yet, so there is nothing to compare.')] });
     const top = C.byAsset.filter(a => Math.abs(a.diff) >= 1).slice(0, 6);
@@ -63,7 +73,16 @@ export function ask(id, ctx, assetId) {
     if (!lines.length) {
       const C = ctx.changed;
       if (C && C.total.diff < 0) return ask('changed', ctx);
-      return out({ enough: false, blocks: [B('fact', 'There is no line target on this site, so "down" can only be measured against last week.'), ...(C ? [B('fact', C.text[0])] : [])], next: [{ text: 'Add a line target in Settings', href: '#/settings' }] });
+      if (!C || !C.byAsset.length) return out({ enough: false, blocks: [B('fact', 'There is no line target on this site, so "down" can only be measured against last week.')], next: [{ text: 'Add a line target in Settings', href: '#/settings' }] });
+      // Not down: say so first, then what moved, what time was lost and what it is worth, and what to do next.
+      const fell = C.byAsset.filter(a => a.diff <= -1).sort((a, b) => a.diff - b.diff)[0];
+      const lost = E?.per?.length ? ask('downtime', ctx).blocks.slice(0, 2) : [];
+      return out({ blocks: [B('fact', `Output has not fallen. ${C.text[0]}`), B('fact', 'There is no line target on this site, so "down" can only be measured against last week.'),
+        ...C.text.slice(1).map(t => B('calculated', t)), ...lost,
+        B('recommendation', 'Add a line target, so Halberd can tell when output is actually short.', '#/settings'),
+        ...(fell ? [B('recommendation', `Look at ${fell.asset.name}: it made ${n0(-fell.diff)} fewer units than the week before.`, fell.asset.href)] : [])],
+        chart: { unit: 'units', signed: true, rows: C.byAsset.filter(a => Math.abs(a.diff) >= 1).slice(0, 6).map(a => ({ label: a.asset.name, value: a.diff, href: a.asset.href })) },
+        next: [{ text: 'Add a line target in Settings', href: '#/settings' }, { text: 'See the change by cause on Intelligence', href: '#/intelligence' }] });
     }
     if (!short.length) return out({ blocks: [B('fact', `Output isn't down: every line made 95% of its target or more ${per}.`)], chart: { unit: '%', rows: lines.map(L => ({ label: L.id, value: Math.round(L.share * 100) })) } });
     const ins = insights(ctx).filter(i => i.kind === 'priority');
