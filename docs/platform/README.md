@@ -19,8 +19,15 @@ public repository.
 13. [Implementation audit](13-implementation-audit.md)
 14. [Factory Workspace interface](14-factory-workspace-ui.md)
 15. [Agent-first redesign: Town walkthrough and proposal](15-agent-first-redesign.md), with a [mock-up](15-mock-agent.html)
+17. [Technical roadmap: Halberd Connect and the five layers](17-technical-roadmap.md)
 
 ## Changelog
+
+### 16 December 2026: technical roadmap
+- `17-technical-roadmap.md` sets out the five layers (equipment, connectivity and edge, factory model, intelligence,
+  applications) for the connectivity-first strategy, with the current architecture, the target per layer, security against
+  ISA/IEC 62443, testing, phases with exit criteria, and what runs on free tiers today versus what needs funding.
+- It supersedes parts of `07-roadmap.md`; the differences are listed in the document.
 
 ### 16 December 2026: Agent page
 - Halberd now opens on the Agent page: this week's briefing, what is worth attention, and a thread of questions answered from
