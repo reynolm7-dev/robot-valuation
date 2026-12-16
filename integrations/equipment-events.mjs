@@ -117,6 +117,11 @@ export function evaluateEventClock(event, receivedAt = event?.receivedAt, {
   return { status: 'good', offsetMs, ageMs };
 }
 
+/**
+ * @param {Record<string,any>} event
+ * @param {Record<string,any>} registry
+ * @returns {{status:string,references:{assetCanonicalId:string|null,orderCanonicalId?:string|null,workCentreCanonicalId?:string|null,operationCanonicalId?:string|null}}}
+ */
 export function resolveEquipmentEventReferences(event, registry = {}) {
   const entities = Array.isArray(registry.entities) ? registry.entities : [];
   const asset = entities.find(item => item.canonicalId === event.assetCanonicalId && item.entityType === 'asset' && item.status !== 'inactive');
@@ -146,6 +151,10 @@ export function resolveEquipmentEventReferences(event, registry = {}) {
   return { status: 'matched', references };
 }
 
+/**
+ * @param {Record<string,any>} event
+ * @param {{sequenceStatus?:string,clockStatus?:string,referenceStatus?:string,references?:{assetCanonicalId?:string|null,orderCanonicalId?:string|null,workCentreCanonicalId?:string|null,operationCanonicalId?:string|null},canonicalUnit?:string,verifiedAt?:string}} options
+ */
 export function deriveCycleProductionActual(event, {
   sequenceStatus = 'in_order', clockStatus = 'good', referenceStatus = 'matched',
   references = {}, canonicalUnit, verifiedAt = new Date().toISOString()
