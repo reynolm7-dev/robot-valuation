@@ -4,6 +4,7 @@
 import { systemPage } from './system-page.js';
 import { factoryWorkspacePage } from './factory-workspace.js';
 import { mountAgentDock } from './agent.js';
+import { mountWorkspaceBar } from './workspace.js';
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
@@ -95,6 +96,7 @@ const page = (html, tab, cls = '', keep = null) => {
   const sheet = $('railSheet'), more = $('railMore');
   if (sheet) { sheet.hidden = true; more.setAttribute('aria-expanded', 'false'); more.toggleAttribute('aria-current', !!sheet.querySelector(`[data-more="${rail}"]`)); sheet.querySelectorAll('a').forEach(a => a.toggleAttribute('aria-current', a.dataset.more === rail)); }
   crumbs(rail);
+  mountWorkspaceBar({ root: $('page'), active: rail, siteName: state.data?.name || 'Your factory', demo: !!state.data?.demo });
   const after = y != null && document.querySelector(keep);
   if (after) scrollBy(0, after.getBoundingClientRect().top - y); else scrollTo(0, 0);
   // A new address moves focus to the page title, so keyboard and screen reader users start at the top of the new page.
