@@ -190,7 +190,7 @@ Hi [First name],
 
 Halberd is now connected to [robot name].
 
-The monitor is reading the agreed robot information through its supported interfaces. It is read-only: it does not change the robot's program or settings and cannot send commands.
+The monitor is reading the agreed robot information through its supported interfaces. It is read-only: it does not change the robot's program or settings, and it does not send commands to the robot during the pilot.
 
 We'll use the operating data to build the initial production picture. I'll send the first shift report once a full shift has been recorded.
 
