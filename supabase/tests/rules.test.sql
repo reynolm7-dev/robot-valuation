@@ -2,8 +2,8 @@
 \set ON_ERROR_STOP 1
 set client_min_messages = warning;
 truncate public.monitor_uploads, public.monitor_alerts, net.calls; delete from public.monitor_sites;
-delete from vault.decrypted_secrets;
-insert into vault.decrypted_secrets values ('resend_api_key', 're_test'), ('alert_email', 'founder@assay.example'), ('hook_relay_url', 'https://relay.example/functions/v1/hook-relay');
+delete from vault.secrets;
+insert into vault.secrets (name, decrypted_secret) values ('resend_api_key', 're_test'), ('alert_email', 'founder@assay.example'), ('hook_relay_url', 'https://relay.example/functions/v1/hook-relay');
 select public.monitor_new_site('cell-7') is not null;
 update public.monitor_sites set contact_email = 'maint@factory.example', settings = jsonb_build_object('timezone', 'UTC',
   'hooks', jsonb_build_object('chat', 'https://hooks.slack.com/services/T0/B0/x', 'workorder', 'https://hooks.zapier.com/hooks/catch/1/abc'),
