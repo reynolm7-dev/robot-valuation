@@ -19,9 +19,16 @@ public repository.
 13. [Implementation audit](13-implementation-audit.md)
 14. [Factory Workspace interface](14-factory-workspace-ui.md)
 15. [Agent-first redesign: Town walkthrough and proposal](15-agent-first-redesign.md), with a [mock-up](15-mock-agent.html)
+16. [Halberd Connect product requirements](16-connect-prd.md) and [capability audit](16-capability-audit.md)
 17. [Technical roadmap: Halberd Connect and the five layers](17-technical-roadmap.md)
 
 ## Changelog
+
+### 16 December 2026: Connect requirements and capability audit
+- `16-connect-prd.md` sets the requirements for Halberd Connect's read-only first release: users, founder workflow,
+  UR, OPC UA, MQTT and CSV connectors, the common state model, gateway targets and the phase 1 exit criteria.
+- `16-capability-audit.md` grades 57 capabilities from production-ready to planned, and lists where earlier docs
+  claim more than the code shows.
 
 ### 16 December 2026: technical roadmap
 - `17-technical-roadmap.md` sets out the five layers (equipment, connectivity and edge, factory model, intelligence,
