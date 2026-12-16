@@ -33,6 +33,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: node tools/build-site.mjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check --no-lock --node-modules-dir=auto supabase/functions/factory-source-sync/index.ts supabase/functions/factory-equipment-ingest/index.ts
       - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node tools/checks/run-all.mjs
       - name: Run Supabase SQL and RLS tests

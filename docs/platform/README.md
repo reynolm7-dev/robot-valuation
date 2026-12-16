@@ -200,3 +200,11 @@ public repository.
 - Added an authenticated Edge Function for public HTTPS OData GET sync, bounded pagination/retries, canonical mapping and idempotent source staging.
 - Imported records remain staged; matched identifiers do not by themselves certify physical production truth. The migration and Edge Function are not deployed by this PR.
 - See [26-secure-source-connectors.md](26-secure-source-connectors.md).
+
+
+### 15 December 2026: equipment event pipeline
+- Added canonical-asset-bound device identities with one-time hashed bearer tokens, rotation and revocation.
+- Added append-only event ingestion, idempotent event IDs, contiguous sequence processing and gap recovery.
+- Added deterministic verification gates for clock quality, canonical order/work-centre/operation mappings and unit conversion.
+- Accepted cycle-completion events can create verified production actuals transactionally; counters, machine states, alarms and quality events are stored as informational data only in this release.
+- Actuals are not yet merged into the Factory Operations dashboard, and no OPC UA/MQTT edge gateway is deployed. See [27-equipment-event-pipeline.md](27-equipment-event-pipeline.md).
