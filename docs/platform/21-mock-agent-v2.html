@@ -130,7 +130,7 @@ a{color:inherit}
 .frames{display:flex;flex-direction:column;gap:40px}
 .frame.short{height:1000px}
 .new.on{border-color:var(--brass);background:var(--wash);color:var(--ink)}
-.start{overflow:hidden;padding:56px 72px 40px;display:flex;flex-direction:column;gap:36px}
+.start{overflow:hidden;padding:0 72px 120px;display:flex;flex-direction:column;justify-content:center;gap:28px;max-width:900px;width:100%;margin:0 auto}
 .start h1{font-size:40px}
 .start .lede{color:var(--muted);font-size:16px;margin-top:8px;max-width:38em}
 .big .box{padding:14px 12px 14px 20px;min-height:72px}
@@ -345,29 +345,10 @@ a{color:inherit}
         <div class="box"><span>For example: why did cell 3 stop more last week?</span><span class="send">Ask</span></div>
         <p class="hint">Halberd suggests tasks and routines. Nothing is sent or started until you approve it.</p>
       </div>
-      <div class="grp">
-        <h3>Ask about this week</h3>
-        <div class="opts">
-          <span class="opt"><strong><i class="dot act"></i>Why cell 3 stops at night</strong><small>8 safety stops in 7 days, usual is 4</small></span>
-          <span class="opt"><strong>What cost us the most last week?</strong><small>Ranks stops and waits by lost units</small></span>
-          <span class="opt"><strong>Which robot needs service next?</strong><small>From running hours and grip times</small></span>
-        </div>
-      </div>
-      <div class="grp">
-        <h3>Have Halberd do a job</h3>
-        <div class="opts">
-          <span class="opt"><strong>Write the shift handover</strong><small>One page for the next shift lead, twice a day</small></span>
-          <span class="opt"><strong>Watch a cell and tell me if it gets worse</strong><small>Weekly check, posts only when it matters</small></span>
-          <span class="opt"><strong>Build the weekly report</strong><small>Output, stops and service, ready on Monday</small></span>
-        </div>
-      </div>
-      <div class="grp">
-        <h3>Pick up where you left off</h3>
-        <div class="recent">
-          <span><i class="dot act"></i>Cell 3 safety stops<small>Today 06:02</small></span>
-          <span><i class="dot watch"></i>Cell 2 waiting on the conveyor<small>Fri</small></span>
-          <span>Cost of a stop on cell 2<small>1 Dec</small></span>
-        </div>
+      <div class="opts">
+        <span class="opt"><strong><i class="dot act"></i>Why cell 3 stops at night</strong><small>8 safety stops in 7 days, usual is 4</small></span>
+        <span class="opt"><strong>What cost us the most last week?</strong><small>Ranks stops and waits by lost units</small></span>
+        <span class="opt"><strong>Write the shift handover</strong><small>A job: one page for the next shift lead</small></span>
       </div>
     </main>
 
