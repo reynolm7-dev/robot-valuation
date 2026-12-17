@@ -6,6 +6,8 @@
 //     demo's checked fix (see fixes below).
 //   Cell 2 (UR10e, mill): the shoulder joint's current rises about 3% a week (wear), and it holds the line up.
 //   Cell 3 (UR5e, deburr and pack): repeated protective stops with an elbow current jump; slow hours make more rejects.
+//   Every site: the week before last lost most of a Tuesday and Wednesday to a material shortage, so week-on-week
+//   figures move.
 import { findings, fromWire, mergeSummaries } from './rules.mjs';
 import { MIXED_FLEET, MIXED_AREAS, fleetHours } from './fleet.mjs';
 import { demoJobs } from './schedule.mjs';
@@ -126,7 +128,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
       const { wd, h } = at(t);
       const night = h >= 22 || h < 6;
       const ok = night ? R.night && (h >= 22 ? !['Fri', 'Sat'].includes(wd) : !['Sat', 'Sun'].includes(wd)) : wd !== 'Sat' && wd !== 'Sun';
-      if (ok) slots.push({ t, h, night });
+      if (ok) slots.push({ t, h, night, wd });
     }
     // Stops: Cell 3 has four protective stops with a current jump in its last week; the others have a couple.
     const stopHours = new Set();
@@ -143,12 +145,15 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
     // a revised program loaded at the start of that week (the stops follow the change).
     const slug = (F.settings.robots?.[R.serial]?.name || R.model).replace(/^[^:]*:\s*/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
     let prevProg;
-    for (const { t, h, night } of slots) {
+    for (const { t, h, night, wd } of slots) {
       const weeksIn = (t - start) / WEEK, lastDays = (end - t) / DAY;
       // Lunch at 12:00 loses a block of time, the way real cells stop for a break; the other day hours run a little
       // fuller, so the week's share of time producing stays where it was.
       let share = (R.share ? R.share[0] + rand() * (R.share[1] - R.share[0]) : 0.86 + rand() * 0.11) * (h === 12 ? 0.65 : night ? 0.92 : 1.015);
       share = Math.min(0.995, share);
+      // The week before last lost most of Tuesday and Wednesday to a material shortage (the lines waited for stock), so
+      // the scorecard has a real change to show: last week against the one before is better, and the daily lines dip.
+      if (lastDays > 7 && lastDays <= 14 && !night && (wd === 'Tue' || wd === 'Wed')) share *= 0.62;
       const slow = R.vacuum && rand() < 0.15 ? 1.09 : 1;            // Cell 3: a worn fixture makes some hours slow
       // Cell 1's earlier slowdown: grips take longer and missed grips are retried, up to 6% slower cycles at its worst.
       const ramp = fixAt && t < fixAt && lastDays <= R.gripFix.from ? Math.min(1, (R.gripFix.from - lastDays) / (R.gripFix.from - R.gripFix.at)) : 0;
