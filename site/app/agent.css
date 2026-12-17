@@ -408,3 +408,4 @@
 .ax-known li + li { border-top: 1px solid var(--hairline); }
 .ax-known li strong { font-weight: 600; }
 .ax-known li span { color: var(--ink-muted); }
+.ax-ex { display: inline-block; margin-right: 4px; padding: 0 5px; border: 1px dashed var(--rule-strong); color: var(--ink-muted); font-size: var(--fs-micro); line-height: 1.5; }

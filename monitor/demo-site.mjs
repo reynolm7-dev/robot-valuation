@@ -259,3 +259,37 @@ function machineHours(M, { start, end, weeks, at }) {
   }
   return out;
 }
+
+// ---- Example factory notes ----------------------------------------------------------------------------------------
+// A goal, a known problem and a decision for each demo, so the Factory notes panel, the goal line in the shift brief,
+// an "Already known" job and a decision in answers can all be seen without typing. Every one is marked source 'demo'
+// and shown as an example. Written by roles, never by named people. Times are days before `end` (seconds); review
+// dates are days from `end`, so one decision in the packing demo is always due to be looked at again.
+const DEMO_FACTS = {
+  shop: [
+    { kind: 'goal', subject: 'site', metric: 'oee', target: 0.7, per: 'week', text: 'Keep the shop at 70% OEE or better', by: 'Plant manager', ago: 20 },
+    { kind: 'problem', subject: 'robot:20225300417', text: 'Safety stops when the pallet from the saw arrives late and the cell waits in the guard', by: 'Cell lead', ago: 3 },
+    { kind: 'decision', subject: 'robot:20235300101', text: 'Cell 1 keeps its current gripper fingers', why: 'The new set is on order and fitting it needs a half-day stop', until: 30, by: 'Maintenance', ago: 9 },
+  ],
+  packing: [
+    { kind: 'goal', subject: 'site', metric: 'availability', target: 0.9, per: 'week', text: 'Both lines up 90% of planned time', by: 'Plant manager', ago: 25 },
+    { kind: 'problem', subject: 'robot:20245300511', text: 'Vacuum cups wear quickly on the glossy cartons', by: 'Line A lead', ago: 4 },
+    { kind: 'decision', subject: 'robot:20245300512', text: 'The palletiser runs at reduced speed on hot afternoons', why: 'Its shoulder runs hot when the hall is above 28 °C', until: -3, by: 'Maintenance', ago: 16 },
+  ],
+  welding: [
+    { kind: 'goal', subject: 'site', metric: 'failures', target: 10, per: 'week', text: 'Fewer than 10 stops a week across the shop', by: 'Shop manager', ago: 18 },
+    { kind: 'problem', subject: 'robot:20225300723', text: 'Safety stops when operators step in to clear spatter from the fixture', by: 'Weld lead', ago: 2 },
+    { kind: 'decision', subject: 'site', text: 'Small parts run on the day shift only', why: 'Night shift has no one trained to change the torch tips', until: 45, by: 'Shop manager', ago: 12 },
+  ],
+  mixed: [
+    { kind: 'goal', subject: 'line:Assembly 2', metric: 'availability', target: 0.9, per: 'week', text: 'Assembly 2 up 90% of planned time', by: 'Plant manager', ago: 21 },
+    { kind: 'problem', subject: 'robot:AMR-008', text: 'Battery runs low before the end of the late shift', by: 'Dispatch lead', ago: 5 },
+    { kind: 'decision', subject: 'site', text: 'Mobile robots charge in the break, not between runs', why: 'Charging between runs left Assembly 2 waiting for parts', until: 20, by: 'Plant manager', ago: 10 },
+  ],
+};
+export function demoFacts(factory = 'shop', end = Date.now() / 1000) {
+  const day = 86400, iso = s => new Date(s * 1000).toISOString().slice(0, 10);
+  return (DEMO_FACTS[factory] || []).map(({ ago, until, ...n }, k) => ({
+    id: `demo-fact-${factory}-${k}`, ...n, at: Math.floor(end - ago * day), source: 'demo',
+    ...(n.kind === 'problem' ? { status: 'open' } : {}), ...(n.kind === 'decision' ? { until: iso(end + until * day) } : {}) }));
+}

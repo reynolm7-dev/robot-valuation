@@ -2,7 +2,7 @@
 // Both give the same shape, so every page works the same way on either:
 //   { id, name, demo, settings (raw site.json), hours, events, reports: [{ id, title, week_ending }], alerts, repairs }
 import { rest, rpc } from './api.js';
-import { demoSite, FACTORIES } from './engine/demo-site.js';
+import { demoSite, FACTORIES, demoFacts } from './engine/demo-site.js';
 import { weeklyReport, byRobot } from './engine/analyse.js';
 import { siteSettings } from './engine/shifts.js';
 import { partsBetween } from './engine/business.js';
@@ -34,7 +34,7 @@ export function demoData(factory = 'shop') {
   }
   // Alerts go out for the same checks as on a real site: joint current, joint temperature, safety stops.
   const alerts = d.hours.flatMap(h => (h.findings || []).filter(f => f.level === 'act' && /joint current|temperature|Safety stops/.test(f.check)).map(f => ({ at: h.periodFrom, robot: h.robot.serial, check: f.check })));
-  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, fleet: d.fleet, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [], todo: demoKeptObj(factory, 'todo'), rules: demoKept(factory, 'rules') || DEMO_RULES, fixes: demoKept(factory, 'fixes') || d.fixes || [], notes: demoKept(factory, 'notes') || demoNotes(d), work: demoKept(factory, 'work') || [], facts: demoKept(factory, 'facts') || [] }, activity: demoKept(factory, 'activity') || [], hours: d.hours, events: d.events, reports,
+  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, fleet: d.fleet, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [], todo: demoKeptObj(factory, 'todo'), rules: demoKept(factory, 'rules') || DEMO_RULES, fixes: demoKept(factory, 'fixes') || d.fixes || [], notes: demoKept(factory, 'notes') || demoNotes(d), work: demoKept(factory, 'work') || [], facts: demoKept(factory, 'facts') || demoFacts(factory, Math.max(...d.hours.map(h => Date.parse(h.periodFrom) / 1000)) + 3600) }, activity: demoKept(factory, 'activity') || [], hours: d.hours, events: d.events, reports,
     alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: factory === 'shop' ? d.partsCsv : null, qualityCsv: factory === 'shop' ? d.qualityCsv : null };
   made.set(factory, demo);
   return demo;

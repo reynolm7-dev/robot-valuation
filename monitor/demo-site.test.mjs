@@ -66,3 +66,14 @@ test('the weekly report verdict covers findings, wear trend and spares', () => {
   assert.doesNotMatch(verdict, /Nothing needs attention/);
   assert.match(verdict, /Shoulder joint current is \+\d+%.*spare/);
 });
+
+test('every demo has a goal, a known problem and a decision, all valid examples', async () => {
+  const { demoFacts, FACTORIES } = await import('./demo-site.mjs');
+  const { validFact } = await import('./factnotes.mjs');
+  for (const f of Object.keys(FACTORIES)) {
+    const list = demoFacts(f, 1765000000);
+    assert.deepEqual(list.map(n => n.kind).sort(), ['decision', 'goal', 'problem'], f);
+    for (const n of list) { assert.deepEqual(validFact(n), [], `${f}: ${n.text}`); assert.equal(n.source, 'demo'); assert.ok(n.at < 1765000000); }
+  }
+  assert.ok(demoFacts('packing', 1765000000).find(n => n.kind === 'decision').until < '2025-12-06', 'one decision is past its review date');
+});

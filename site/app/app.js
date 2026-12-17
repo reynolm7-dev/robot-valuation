@@ -769,6 +769,7 @@ function machineRoute(id) {
 // ---- Notes from the floor: what people know about a robot or machine, pinned with the signals from that moment.
 const notesOf = () => state.data.settings.notes || [];
 // Factory notes: goals, known problems and decisions, newest first, in the site settings (engine/factnotes.js).
+// Editing an example note from the demo makes it your own, so it is no longer labelled as an example.
 const factsOf = () => state.data.settings.facts || [];
 const nowSec = () => Math.floor(Date.now() / 1000);
 const factLine = n => `${FACT_KINDS[n.kind].label}: ${n.text}`;
@@ -780,7 +781,7 @@ async function saveFact(input) {
 }
 async function editFact(id, changes) {
   const old = factsOf().find(n => n.id === id); if (!old) throw new Error('That note has been deleted.');
-  const n = { ...makeFact({ ...old, ...changes, id }, { by: old.by, now: old.at, source: old.source }), ...(old.closedAt ? { closedAt: old.closedAt, closedBy: old.closedBy } : {}), editedBy: myName(), editedAt: nowSec() };
+  const n = { ...makeFact({ ...old, ...changes, id }, { by: old.by, now: old.at, source: 'person' }), ...(old.closedAt ? { closedAt: old.closedAt, closedBy: old.closedBy } : {}), editedBy: myName(), editedAt: nowSec() };
   await saveList(state.data, 'facts', factsOf().map(x => x.id === id ? n : x), `Edited a note. ${factLine(n)}`, factSubject(n));
   return n;
 }

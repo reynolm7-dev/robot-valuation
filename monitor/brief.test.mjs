@@ -40,6 +40,7 @@ test('goals: the one furthest short is named with who set it, and met goals are 
     'Production volume averages 120 a day against your goal of 150 a day (set by You on 3 Dec). One other goal is short too.');
   assert.equal(goalSentence([{ goal: goal('oee', 0.75), actual: 0.8, state: 'met' }]), 'You are meeting your goal for OEE: 80% against 75%.');
   assert.equal(goalSentence([{ goal: goal('oee', 0.75), actual: 0.8, state: 'met' }, { goal: goal('availability', 0.9), actual: 0.95, state: 'met' }]), 'You are meeting both of your goals that have data.');
+  assert.equal(goalSentence([{ goal: goal('availability', 0.9), actual: 0.95, state: 'met' }]), 'You are meeting your goal for uptime: 95% against 90%.');
   assert.equal(goalSentence([{ goal: goal('oee', 0.75), actual: null, state: 'none' }]), '');
   const s = noteSummary({ changed: changed(10, 10, [asset('Cell 1', 0, null)]), goals: [{ goal: goal('oee', 0.75), actual: 0.8, state: 'met' }] });
   assert.equal(s, 'Output is level with last week. You are meeting your goal for OEE: 80% against 75%. Nothing is waiting for your approval.');

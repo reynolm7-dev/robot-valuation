@@ -109,7 +109,7 @@ function noteItem(H, n, subs) {
   const acts = [`<button type="button" class="linkbtn" data-fedit="${esc(n.id)}">Edit</button>`,
     n.kind === 'problem' ? `<button type="button" class="linkbtn" data-f${closed ? 'reopen' : 'close'}="${esc(n.id)}">${closed ? 'Reopen' : 'Close'}</button>` : '',
     `<button type="button" class="linkbtn" data-fdel="${esc(n.id)}">Delete</button>`].join('');
-  return `<li><p>${esc(n.text)}</p>${extra}<small>${about}${esc(n.by || 'Someone')}, ${esc(dayMonth(n.at))}${closed ? `. Closed by ${esc(n.closedBy || 'someone')}, ${esc(dayMonth(n.closedAt))}` : ''}</small><span class="ax-facts-acts">${acts}</span></li>`;
+  return `<li><p>${esc(n.text)}</p>${extra}<small>${n.source === 'demo' ? '<span class="ax-ex">Example note</span> ' : ''}${about}${esc(n.by || 'Someone')}, ${esc(dayMonth(n.at))}${closed ? `. Closed by ${esc(n.closedBy || 'someone')}, ${esc(dayMonth(n.closedAt))}` : ''}</small><span class="ax-facts-acts">${acts}</span></li>`;
 }
 function formHtml(H, kit, n) {
   const esc = H.esc, subs = subjectsOf(H, kit), kind = n?.kind || 'problem', o = (v, t, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(t)}</option>`;

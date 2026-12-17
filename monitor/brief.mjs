@@ -20,6 +20,7 @@ const inSentence = t => { t = String(t); const i = t.lastIndexOf(': '); return t
 // The note's opening sentence, from the change against last week and the jobs waiting. Pure, so it can be tested.
 // changed: explain() output or null; waiting: [{ title, kind }] in the order shown.
 const figName = m => m === 'availability' ? 'Uptime' : METRIC_DEFS[m]?.name || m;
+const midName = m => { const n = figName(m); return n === n.toUpperCase() ? n : n.toLowerCase(); };
 const fig = (m, v) => fmtMetric(m, v).replace(/\.0(%| |$)/, '$1');
 const dayMonth = sec => new Date(sec * 1000).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
 
@@ -33,7 +34,7 @@ export function goalSentence(goals = []) {
     const more = short.length > 1 ? ` ${count(short.length - 1)} other goal${short.length > 2 ? 's are' : ' is'} short too.` : '';
     return `${figName(G.metric)}${about ? ` on ${about}` : ''} ${now} against your goal of ${fig(G.metric, G.target)}${per} (set by ${G.by || 'someone'} on ${dayMonth(G.at)}).${more}`;
   }
-  if (met.length === 1) { const { goal: G, actual, about } = met[0]; return `You are meeting your goal for ${figName(G.metric)}${about ? ` on ${about}` : ''}: ${fig(G.metric, actual)} against ${fig(G.metric, G.target)}.`; }
+  if (met.length === 1) { const { goal: G, actual, about } = met[0]; return `You are meeting your goal for ${midName(G.metric)}${about ? ` on ${about}` : ''}: ${fig(G.metric, actual)} against ${fig(G.metric, G.target)}.`; }
   if (met.length) return `You are meeting ${met.length === 2 ? 'both' : `all ${count(met.length).toLowerCase()}`} of your goals that have data.`;
   return '';
 }
