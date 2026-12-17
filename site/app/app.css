@@ -1546,3 +1546,31 @@ a.mdef { color: inherit; text-decoration: underline dotted; text-underline-offse
   .fw-repeat-row,.fw-assumption-row { grid-template-columns:1fr; }
   .fw-savebar { align-items:stretch; flex-direction:column; }
 }
+
+/* Connections (#/connections, connections-page.js) */
+.cxtag { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--hairline); color: var(--ink-muted); font: 500 var(--fs-small)/1.4 var(--font-sans); white-space: nowrap }
+.cxfilter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px }
+.cxfilter button { display: inline-flex; align-items: center }
+.cxtable td { vertical-align: top }
+.cxtable .cxnote { display: block; margin-top: 2px }
+.cxtable td[data-label="State"] .status { white-space: nowrap }
+.cxtable td[data-label="Halberd connection"] .status { white-space: normal }
+.cxtable tr.cxbad > td { background: color-mix(in srgb, var(--st-act) 7%, transparent) }
+.sig.plan { stroke-dasharray: 2.2 1.8 }
+.cxperm { list-style: none; margin: 0 0 10px; padding: 0; border: 1px solid var(--hairline) }
+.cxperm li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 12px; border-top: 1px solid var(--hairline) }
+.cxperm li:first-child { border-top: 0 }
+.cxperm li .sig { margin-top: 3px }
+.cxperm li > span:nth-child(2) { display: grid; gap: 2px; min-width: 0 }
+.cxin { display: grid; gap: 12px; max-width: 760px }
+.cxin label { display: grid; gap: 6px; font-weight: 600 }
+.cxin textarea { width: 100%; box-sizing: border-box; font-family: var(--font-mono); font-size: var(--fs-small) }
+.cxin input[type=file] { max-width: 100%; font-weight: 400 }
+.cxacts { margin-top: 12px }
+.cxsum { margin: 16px 0 8px; font-weight: 600 }
+.cxerr { margin: 4px 0 0; padding-left: 18px }
+.cxlinks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
+.cxlinks li { display: grid; gap: 2px }
+.cxlinks a { font-weight: 600 }
+.cxfoot { margin-top: 16px }
+@media (max-width: 720px) { .cxtable td:empty { display: none } }

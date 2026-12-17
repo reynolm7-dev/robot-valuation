@@ -61,6 +61,8 @@ async function check(p, label) {
     await tab('#/rules/demo0001', '#ruleForm', 'rule editor');
     await tab('#/shifts', '#soForm', 'shift sign-off');
     await tab('#/apps', '.apps', 'apps');
+    await tab('#/connections', '.cxtable', 'connections');
+    await p.click('#eqSample'); await p.waitForSelector('#eqKeep'); await check(p, `${tag} demo equipment preview`); n++;
     await tab('#/explore', '.exbars', 'explore');
     await tab('#/robot/20235300102', '.rtabs', 'robot');
     for (const t of ['production', 'wear', 'energy']) await tab('#/robot/20235300102/' + t, '.rtab', 'robot ' + t);

@@ -15,3 +15,4 @@ dist-brand-kit/
 # Image generator candidates (tools/imagegen): not committed; private/ holds private prompts and images
 tools/imagegen/out/
 tools/imagegen/private/
+.shots/

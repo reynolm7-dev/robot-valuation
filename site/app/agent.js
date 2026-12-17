@@ -1,7 +1,7 @@
 const MODULES = [
   ['overview', 'Overview'], ['map', 'Map'], ['fleet', 'Fleet'], ['safety', 'Safety'],
   ['tasks', 'Tasks'], ['production', 'Production'], ['maintenance', 'Maintenance'],
-  ['intelligence', 'Intelligence'], ['financials', 'Financials'], ['settings', 'Settings']
+  ['intelligence', 'Intelligence'], ['financials', 'Financials'], ['connections', 'Connections'], ['settings', 'Settings']
 ];
 
 const PROMPTS = [
@@ -26,6 +26,7 @@ export function navigationIntent(value) {
     maintenance: ['maintenance', 'service', 'repairs'],
     intelligence: ['intelligence', 'insights', 'analytics', 'analysis'],
     financials: ['financials', 'finance', 'money', 'costs'],
+    connections: ['connections', 'connection', 'connectors', 'integrations', 'data sources', 'equipment list', 'data quality'],
     settings: ['settings', 'configuration', 'configure']
   };
   for (const [route, names] of Object.entries(aliases)) if (names.includes(target)) return route;

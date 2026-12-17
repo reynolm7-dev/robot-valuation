@@ -47,3 +47,13 @@
 - The weekly report's headline verdict must cover the wear trend and spares, not just this week's findings
   (`wearVerdict` in `monitor/wear.mjs`, passed to `renderReport`): a spare due within a week is Act now.
   The 404 inlines the Halberd lockup from `brand-kit/brand/` at build time; it used to carry the old ASSAY mark.
+
+## Connections (since 16 Dec 2026)
+
+- `#/connections` (`site/app/connections-page.js`) draws `monitor/connections.mjs`: one list of connections with a state
+  (Live, Simulated, Disconnected, Needs setup, Planned), per-asset data-quality checks, and the equipment list CSV import.
+- Demo sites are never Live. OPC UA and MQTT stay Planned until a gateway report appears in `data.gateway` or settings
+  `gateway.connectors`. Webhooks are Needs setup unless settings `hooks` has them (never in a demo).
+- The equipment list is kept in localStorage per site (`halberd.equipment.<site id>`): the Factory Workspace has no
+  equipment store and is not linked to a monitoring site.
+- Plain `<button>` with no class picks up the brass primary style: give filter buttons `ktab` (or another segmented class).
