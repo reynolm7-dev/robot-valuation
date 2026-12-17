@@ -22,3 +22,28 @@ Gotchas:
 - Hidden editors (closed owner and due date fields) need `checkVisibility()`. Wrappers with `display: contents` fail that check, so they are kept.
 - The select arrow is a CSS gradient that Figma draws as a grey wedge. It is replaced with a small SVG caret.
 - Fixed bars at the bottom of the screen, like the phone tab bar, are pinned to the bottom of the full-height frame.
+
+# Home page flow in Figma
+
+The same Figma file has a second page, "Home page flow", built the same way by `capture-home.cjs`:
+
+1. The home page (laptop)
+2. Try the demo factory (the demo's Overview)
+3. The Agent page in the demo
+4. Branch: a sample weekly report
+5. Phone: home
+6. Phone: demo
+7. Proposal: home page redesign (`docs/platform/18-mock-site.html`, not built)
+8. Proposal: phone
+
+To remake it:
+
+1. Serve the built site on port 8765 (as above) and the repo root on port 8766: `python3 -m http.server 8766` from the repo root.
+2. Run `NODE_PATH=/opt/node-tools/node_modules node docs/platform/figma/capture-home.cjs <out-dir>`. It writes `homeboard.html`.
+3. Send it to `html_to_figma` with the selector `.flow-frame`.
+
+More gotchas:
+- The capture runs with reduced motion, so the home page figures and the crest show their finished state.
+- Lazy images are forced to load first. A hidden image, such as the light-theme picture, never loads, so the wait times out after 5 seconds.
+- `::before` and `::after` with a CSS mask (the crest, the section arrows) are turned into inline SVGs. Otherwise Figma draws them as solid blocks.
+- Single-line labels get `white-space: nowrap`, because Figma's text widths differ slightly and the words would wrap.

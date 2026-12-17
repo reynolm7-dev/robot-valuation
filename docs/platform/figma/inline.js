@@ -27,6 +27,24 @@ window.__inline = function (rootSel) {
     return s;
   };
   const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const quote = (t) => t.replace(/^no-(open|close)-quote$/, '').replace(/^open-quote$/, '\u201c').replace(/^close-quote$/, '\u201d');
+  const pseudoSpan = (el, ps, which) => {
+    const p = getComputedStyle(el, ps);
+    if (!p.content || p.content === 'none' || p.content === 'normal') return '';
+    let txt = p.content.replace(/^["']|["']$/g, '');
+    txt = (txt.startsWith('url(') || txt.startsWith('counter')) ? '' : quote(txt);
+    let st = styleOf(el, ps), body = esc(txt);
+    // A shape drawn as a coloured box cut by an SVG mask: draw the SVG itself in that colour.
+    const mi = p.maskImage && p.maskImage !== 'none' ? p.maskImage : p.webkitMaskImage;
+    const m = mi && mi.match(/^url\("data:image\/svg\+xml,(.*)"\)$/);
+    if (m) {
+      let svg = decodeURIComponent(m[1]).replace(/\\'/g, "'");
+      svg = svg.replace('<svg ', `<svg width="${parseFloat(p.width)}" height="${parseFloat(p.height)}" preserveAspectRatio="none" fill="${p.backgroundColor}" style="display:block" `);
+      st = st.replace(/background-color:[^;]*;/, '').replace(/(-webkit-)?mask[^:]*:[^;]*;/g, '');
+      body = svg;
+    }
+    return `<span data-pseudo="${which}" style="${st}">${body}</span>`;
+  };
   const walk = (el) => {
     if (el.nodeType === 3) return esc(el.textContent);
     if (el.nodeType !== 1) return '';
@@ -43,7 +61,17 @@ window.__inline = function (rootSel) {
       c.setAttribute('width', el.getBoundingClientRect().width); c.setAttribute('height', el.getBoundingClientRect().height);
       // resolve fills/strokes
       const orig = [el, ...el.querySelectorAll('*')], copy = [c, ...c.querySelectorAll('*')];
-      orig.forEach((o, i) => { const k = getComputedStyle(o); if (i) { copy[i].setAttribute('fill', k.fill); copy[i].setAttribute('stroke', k.stroke); if (k.strokeWidth) copy[i].setAttribute('stroke-width', k.strokeWidth); copy[i].removeAttribute('class'); copy[i].removeAttribute('style'); } });
+      orig.forEach((o, i) => {
+        if (!i || o.closest('mask, clipPath, defs')) return;
+        const k = getComputedStyle(o), t = copy[i];
+        if (k.display === 'none' || k.visibility === 'hidden' || k.opacity === '0') { t.setAttribute('data-drop', '1'); return; }
+        t.setAttribute('fill', k.fill); t.setAttribute('stroke', k.stroke);
+        if (k.strokeWidth) t.setAttribute('stroke-width', k.strokeWidth);
+        if (k.opacity !== '1') t.setAttribute('opacity', k.opacity);
+        if (k.strokeDasharray && k.strokeDasharray !== 'none') { t.setAttribute('stroke-dasharray', k.strokeDasharray); t.setAttribute('stroke-dashoffset', k.strokeDashoffset); }
+        t.removeAttribute('class'); t.removeAttribute('style');
+      });
+      c.querySelectorAll('[data-drop]').forEach(t => t.remove());
       return c.outerHTML.replace(/currentColor/g, color);
     }
     if (tag === 'img') {
@@ -62,22 +90,18 @@ window.__inline = function (rootSel) {
     }
     const outTag = ['button', 'a', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'strong', 'em', 'span', 'nav', 'aside', 'article', 'section', 'header', 'footer', 'main', 'small', 'b', 'i', 'kbd', 'label', 'time'].includes(tag) ? tag : 'div';
     let inner = '';
-    for (const ps of ['::before']) {
-      const p = getComputedStyle(el, ps);
-      if (p.content && p.content !== 'none' && p.content !== 'normal') {
-        const txt = p.content.replace(/^["']|["']$/g, '');
-        inner += `<span data-pseudo="before" style="${styleOf(el, ps)}">${esc(txt.startsWith('url(') || txt.startsWith('counter') ? '' : txt)}</span>`;
-      }
-    }
+    inner += pseudoSpan(el, '::before', 'before');
     for (const ch of el.childNodes) inner += walk(ch);
-    const p = getComputedStyle(el, '::after');
-    if (p.content && p.content !== 'none' && p.content !== 'normal') {
-      const txt = p.content.replace(/^["']|["']$/g, '');
-      inner += `<span data-pseudo="after" style="${styleOf(el, '::after')}">${esc(txt.startsWith('url(') || txt.startsWith('counter') ? '' : txt)}</span>`;
-    }
+    inner += pseudoSpan(el, '::after', 'after');
     const cls = el.className && typeof el.className === 'string' ? ` data-c="${el.className}"` : '';
     const href = '';
-    return `<${outTag}${cls}${href} style="${styleOf(el)}">${inner}</${outTag}>`;
+    // One-line labels stay on one line even if the font metrics differ slightly.
+    let extra = '';
+    if (el.textContent.trim()) {
+      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+      if (el.getBoundingClientRect().height < lh * 1.5) extra = 'white-space:nowrap;' + (/flex/.test(cs.display) ? 'flex-wrap:nowrap;' : '');
+    }
+    return `<${outTag}${cls}${href} style="${styleOf(el)}${extra}">${inner}</${outTag}>`;
   };
   const root = document.querySelector(rootSel || 'body');
   const html = walk(root);
