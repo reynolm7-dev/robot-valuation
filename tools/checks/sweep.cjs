@@ -85,7 +85,7 @@ async function check(p, label) {
     for (const [h, sel] of [['fleet', '#fleetRows tr'], ['fleet/H-014', '.batline'], ['fleet/AMR-008', '.batline'], ['worklog', '#taskList table'], ['tasks', '#wkApprove'], ['production', '#pFin'], ['maintenance', '.ftable'], ['intelligence', '.heatmap'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, 'mixed ' + h);
     await tab('#/map', '.mapwrap svg', 'mixed map');
     await tab('#/agent', '#agForm [data-ask]', 'mixed agent, asking');
-    await p.click('#agForm [data-ask]'); await p.waitForSelector('.ag-ans'); await check(p, `${tag} mixed answer`); n++;
+    await p.click('#agForm [data-ask]'); await p.waitForSelector('.ax-ans'); await check(p, `${tag} mixed answer`); n++;
     ok(!(await p.evaluate(() => { location.hash = '#/overview'; return new Promise(r => setTimeout(() => r(!!document.querySelector('#agentDock, #askForm')), 400)); })), `${tag}: no Ask box outside the Agent page`);
     ok(!errs.length, `${tag} mixed fleet: no errors ${errs.join(' | ')}`);
 

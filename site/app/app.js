@@ -315,7 +315,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
 // Runs after each render and whenever a page fills in a part later (the line summary, traced parts, a robot tab).
 function frameSections(root = $('page')) {
   const parents = new Set([...root.querySelectorAll('h2')].map(h => h.parentElement)
-    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead, .ag-note, .ag-side')));
+    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead, .ag-note, .ag-side, .ax')));
   for (const p of parents) {
     let win = null;
     for (const el of [...p.children]) {
@@ -2591,8 +2591,36 @@ const CMD = commandPages({ anNav, state, page, pageHead, esc, when, nameOf, anal
 const to = h => () => { location.replace(h); };
 // The count beside Tasks in the sidebar: suggestions waiting for approval.
 const waitingCount = kit => { try { markWaiting(workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }).approval.length); } catch { /* the count is a hint only */ } };
-const AG = { page, pageHead, esc, mark, state, say, saveList, myName, busy, siteKey: () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site') };
-const ROUTES = { tasks: () => { const kit = agentKit(); workPage({ state, page, pageHead, say, saveList, myName, kit, rows: kit.rows, siteKey: AG.siteKey, busy }); }, agent: () => { const kit = agentKit(); agentPage(AG, kit); waitingCount(kit); }, investigation: id => { const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, connections: () => connectionsPage({ state, page, pageHead, say, ask }), account: accountPage, factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id }), handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
+const hh = h => `${String(h % 24).padStart(2, '0')}:00`;
+// What the Agent page's side columns show, all from this site's own settings and data.
+function agentExtras(kit) {
+  const s = state.data.settings || {}, sh = state.site.shifts || [], facts = [];
+  if (sh.length && !(sh.length === 1 && sh[0].name === 'All day')) facts.push(['Shifts', sh.map(x => `${x.name} ${hh(x.from)} to ${hh(x.to)}`).join(', '), 'From Settings']);
+  const pace = kit.actx.econ?.per?.find(x => x.bottleneck);
+  if (pace) facts.push(['Sets the pace', pace.row.name, 'Worked out from cycle times']);
+  if (s.service?.everyHours) facts.push(['Service', `Every ${num(s.service.everyHours)} hours switched on`, 'From Settings']);
+  if (eurPart()) facts.push(['Part value', `€${eurPart()}`, 'You set this in Settings']);
+  const machines = state.machines?.length || 0, end = dataEnd();
+  const sources = [[`Robot hourly summaries, ${state.robots.length} robot${state.robots.length === 1 ? '' : 's'}`, end ? `Latest ${when(end * 1000)}` : 'No data yet', state.robots.length ? 'ok' : 'watch']];
+  if (machines) sources.push([`Machine summaries, ${machines} machine${machines === 1 ? '' : 's'}`, 'Hourly', 'ok']);
+  sources.push(['Safety stops and faults', 'From the robot logs', 'ok']);
+  sources.push(['Shift sign-offs', (s.signoffs || []).length ? `${num(s.signoffs.length)} kept` : 'None yet', (s.signoffs || []).length ? 'ok' : 'watch']);
+  return { facts, sources,
+    rules: rulesOf().slice(0, 4).map(r => ({ name: r.name, on: r.on !== false, about: describe(r) })), ruleCount: rulesOf().length,
+    reports: [...state.data.reports].sort((a, b) => (a.week_ending < b.week_ending ? 1 : -1)).slice(0, 3).map(r => ({ href: `#/report/${encodeURIComponent(r.id)}`, title: r.title || `Week to ${r.week_ending}`, when: r.soFar ? 'So far' : r.week_ending })),
+    reportCount: state.data.reports.length };
+}
+// "Plan a job" on the Agent page: Halberd can't turn free text into a routine yet, so it picks the closest routine to
+// start from by the words in it and opens the routine editor with that draft. Nothing is saved until you save it.
+function planJob(text) {
+  const words = String(text || '').toLowerCase().match(/[a-z]+/g) || [];
+  const score = t => { const hay = `${t.name} ${describeRule(t)}`.toLowerCase(); return words.filter(w => w.length > 3 && hay.includes(w)).length; };
+  const best = TEMPLATES.map(t => [score(t), t]).sort((a, b) => b[0] - a[0])[0];
+  if (best && best[0] > 0) { state.ruleDraft = structuredClone({ id: newRuleId(), on: true, ...best[1] }); location.hash = '#/rules/new'; return best[1].name; }
+  location.hash = '#/rules'; return null;
+}
+const AG = { page, pageHead, esc, mark, state, say, saveList, myName, busy, extras: agentExtras, planJob, siteKey: () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site') };
+const ROUTES = { tasks: () => { const kit = agentKit(); workPage({ state, page, pageHead, say, saveList, myName, kit, rows: kit.rows, siteKey: AG.siteKey, busy }); }, agent: a => { const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }, investigation: id => { const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, connections: () => connectionsPage({ state, page, pageHead, say, ask }), account: accountPage, factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id }), handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;

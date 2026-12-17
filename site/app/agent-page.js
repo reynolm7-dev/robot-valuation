@@ -1,11 +1,12 @@
-// The Agent page: where Halberd opens. Two parts side by side (stacked on a phone):
-//   The shift note: today's date, a one-sentence summary that leads with output, three figures, where the change came
-//   from robot by robot, the jobs waiting for a decision (Approve or Dismiss, the same as on Tasks) and service coming up.
-//   Ask Halberd: a thread of questions answered from this site's own data, with no AI service. A thread can be kept as
-//   an investigation with its own follow-ups.
-// With ?agent=off the agent is treated as unavailable: the note and every other page still work, questions pause and
-// Halberd stops suggesting jobs, which is how it behaves when an answer service is down.
-// Halberd only suggests. Approving a job makes a task for a person; nothing is sent to a machine.
+// The Agent page: where Halberd opens. Three columns (stacked on a phone):
+//   Left: New conversation, the shift brief, links to Routines, Floor notes and Reports, and the open threads.
+//   Middle: the prompt at the top (Ask, or Plan a job), then the thread. In the shift brief Halberd writes first: what
+//   changed this week, then each job waiting for a decision as a card with Approve and Dismiss (the same as on Tasks).
+//   Right: what Halberd knows about the site (from Settings), service coming up, routines and the latest reports.
+// #/agent/new is a new conversation: one prompt and three ways to start. Asking there starts a thread of its own.
+// Answers are worked out from this site's own data with built-in rules, no AI service. Halberd only suggests:
+// approving a job makes a task for a person and nothing is sent to a machine.
+// With ?agent=off the agent is treated as unavailable: questions pause and Halberd stops suggesting jobs.
 import { navigationIntent } from './agent.js';
 import { workView, approve, dismiss } from './engine/work.js';
 import { jobSuggestions, markWaiting } from './work-page.js';
@@ -13,10 +14,8 @@ import { noteSummary } from './engine/brief.js';
 
 export const agentOff = () => new URLSearchParams(location.search).get('agent') === 'off';
 
-const CHIPS = [['today', "What's happening today?"], ['output', 'Why is output down?'], ['maintenance', 'What maintenance comes first?'], ['downtime', 'How much did downtime cost?'], ['cost', 'Which robot costs the most?']];
-const MODULES = [['overview', 'Overview', 'The command centre: status, output and priorities'], ['fleet', 'Fleet', 'Every robot and machine, with its profile'],
-  ['maintenance', 'Maintenance', 'Condition, service and repairs'], ['intelligence', 'Intelligence', 'Findings, trends, anything unusual'], ['reports', 'Reports', 'Weekly and monthly reports']];
-const JOBS_SHOWN = 4;
+const CHIPS = [['today', "What's happening today?"], ['output', 'Why is output down?'], ['maintenance', 'What maintenance comes first?'], ['downtime', 'How much did downtime cost?']];
+const JOBS_SHOWN = 3;
 
 // Threads are kept in this browser, per site: { main: { turns }, <id>: { title, at, turns } }. A turn keeps what was
 // typed and which question it matched, never the answer: answers are worked out again from the current data.
@@ -28,113 +27,168 @@ const greeting = (h = new Date().getHours()) => h < 12 ? 'Good morning' : h < 18
 const n0 = v => Math.round(v).toLocaleString('en-IE');
 const signed = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${n0(Math.abs(v))}`;
 const nowS = () => Math.floor(Date.now() / 1000);
+const shapeOf = kind => kind === 'opportunity' ? 'ok' : kind === 'watch' ? 'watch' : 'act';
+const TAG = { priority: 'Production', maintenance: 'Maintenance', opportunity: 'Opportunity', watch: 'Watch' };
+const shape = (k, label) => `<span class="ax-shape ${k}" role="img" aria-label="${label}"></span>`;
+const AV = '<span class="ax-av" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M12 5c3 0 6 1 7 3-1 2-4 3-7 3"/><path d="M12 5c-2 0-4 1-5 2.5C8 9 10 10 12 10"/></svg></span>';
+const ICON = {
+  brief: '<path d="M4 5h16v11H9l-5 4z"/>',
+  routines: '<path d="M4 9a7 7 0 0 1 12.5-3.5L19 8"/><path d="M19 3.5V8h-4.5"/><path d="M20 15a7 7 0 0 1-12.5 3.5L5 16"/><path d="M5 20.5V16h4.5"/>',
+  notes: '<path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>',
+  library: '<path d="M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 14-4-1z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>'
+};
+const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 
-// Jobs for the note: the same suggestions as Tasks (work-page.js), less those already approved or dismissed.
 function jobsFor(H, kit) {
   const v = workView({ items: H.state.data.settings?.work || [], suggestions: jobSuggestions(kit) });
   return { jobs: v.approval, open: v.open.length };
 }
 
-const shapeOf = kind => kind === 'opportunity' ? 'ok' : kind === 'watch' ? 'watch' : 'act';
-const TAG = { priority: 'Production', maintenance: 'Maintenance', opportunity: 'Opportunity', watch: 'Watch' };
-
-function noteHtml(H, kit, jobs, open) {
-  const C = kit.actx.changed, E = kit.actx.econ, A = kit.actx.anom, esc = H.esc;
-  const today = new Date().toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' });
-  const sim = H.state.data.demo || /simulated/i.test(H.state.data.name || '');
-
-  const tally = [];
-  if (C?.byAsset?.length) { const d = C.total.now - C.total.before, p = C.total.before ? d / C.total.before : 0;
-    tally.push([signed(d), `units made against last week (${Math.abs(p) < 0.005 ? 'under 1%' : `${p >= 0 ? '+' : '−'}${Math.abs(Math.round(p * 100))}%`})`, d > 0 ? 'up' : '']); }
-  else tally.push(['Not yet', 'Two weeks of data are needed to compare output', '']);
-  if (E?.per?.length) tally.push([n0(E.lostUnits), `units lost to faults and waiting. ${E.lostEur != null ? `About €${n0(E.lostEur)} where demand went unmet` : 'Not priced: no margin set'}`, '']);
-  if (A) tally.push([A.list.length ? n0(A.list.length) : 'None', A.list.length ? `${A.list.length > 1 ? 'days' : 'day'} outside the usual range` : 'every asset in its usual range', '']);
-
-  // Where the change came from: one axis at zero, gains to the right and losses to the left, scaled together.
-  const moved = (C?.byAsset || []).filter(a => Math.abs(a.diff) >= 1).slice(0, 6);
-  let gain = '';
-  if (moved.length) {
-    const pos = Math.max(0, ...moved.map(a => a.diff)), neg = Math.max(0, ...moved.map(a => -a.diff)), span = pos + neg || 1, z = neg / span * 100;
-    const d = C.total.now - C.total.before;
-    const cause = (C.byCause || []).find(c => c.cause !== 'planned' && Math.sign(c.units) === Math.sign(d));
-    gain = `<div class="agn-sec"><h2>Where the ${d >= 0 ? 'gain' : 'drop'} came from <a href="#/intelligence">See it on Intelligence</a></h2>
-<ul class="agn-gain" aria-label="Change in units by robot, this week against last">${moved.map(a => { const w = Math.abs(a.diff) / span * 100;
-      return `<li><a href="${esc(a.asset.href || '#/fleet')}">${esc(a.asset.name)}</a><span class="agn-bar" aria-hidden="true"><i class="${a.diff < 0 ? 'neg' : ''}" style="left:${(a.diff < 0 ? z - w : z).toFixed(1)}%;width:${Math.max(w, 0.8).toFixed(1)}%"></i><s style="left:${z.toFixed(1)}%"></s></span><b>${signed(a.diff)}</b></li>`; }).join('')}</ul>
-${cause ? `<p class="agn-fine">Most of the change came through ${esc(cause.label.toLowerCase())}: ${signed(cause.units)} units across every asset.</p>` : ''}</div>`;
-  }
-
-  const shown = jobs.slice(0, JOBS_SHOWN);
-  const jobRow = (j, k) => `<li><span class="agn-shape ${shapeOf(j.kind)}" role="img" aria-label="${TAG[j.kind] || 'Job'}"></span><div><strong>${esc(j.title)}</strong>${j.action ? `<p>${esc(j.action)}</p>` : ''}
-<p class="agn-by">Suggested by Halberd.${j.href ? ` <a href="${esc(j.href)}">See the evidence</a>` : ''}</p></div>
-<div class="agn-acts"><button type="button" class="agn-yes" data-job-ok="${k}">Approve</button><button type="button" class="agn-no" data-job-no="${k}">Dismiss</button></div></li>`;
-  const jobsBlock = `<div class="agn-sec"><h2>Jobs for today <a href="#/tasks">All tasks${open ? ` (${open} open)` : ''}</a></h2>
-${shown.length ? `<ul class="agn-jobs">${shown.map(jobRow).join('')}</ul>${jobs.length > shown.length ? `<p class="agn-fine"><a href="#/tasks">${jobs.length - shown.length} more waiting in Tasks</a></p>` : ''}`
-    : `<p class="agn-empty">${kit.agentOff ? 'Halberd is paused, so it is not suggesting jobs. Tasks people added are in Tasks.' : 'Nothing needs a decision. Every suggestion has been approved or dismissed.'}</p>`}</div>`;
-
-  const svc = (kit.rows || []).filter(r => r.service && (r.service.overdue || r.service.days != null))
-    .sort((a, b) => (a.service.overdue ? -1 : a.service.days) - (b.service.overdue ? -1 : b.service.days)).slice(0, 3);
-  const coming = svc.length ? `<div class="agn-sec"><h2>Coming up</h2><ul class="agn-coming">${svc.map((r, i) => `<li><b>${r.service.overdue ? 'Overdue' : `About ${r.service.days} working day${r.service.days === 1 ? '' : 's'}`}</b><span>${esc(r.name)} service${i === 0 && !r.service.overdue ? ', at its current pace' : ''}</span></li>`).join('')}</ul></div>` : '';
-
-  return `<article class="ag-note" aria-labelledby="agNoteH">
-<p class="agn-date"><span>${esc(today)}, this week against last</span>${sim ? '<span class="agn-stamp">Simulated data</span>' : ''}</p>
-<h1 id="agNoteH">${greeting()}</h1>
-<p class="agn-sum">${esc(noteSummary({ changed: C, waiting: jobs }))}</p>
-<div class="agn-tally">${tally.map(([v, s, c]) => `<div><b class="${c}">${esc(v)}</b><small>${esc(s)}</small></div>`).join('')}</div>
-${gain}${jobsBlock}${coming}
-<p class="agn-foot"><span>${n0((kit.rows || []).length)} assets read at ${esc(H.state.data.name || 'this site')}. Approving makes a task for a person; nothing is sent to a machine.</span></p>
-</article>`;
+// ---- Left column -------------------------------------------------------------------------------------------------
+function sideHtml(H, ex, all, threadId) {
+  const esc = H.esc, cur = id => id === threadId ? ' aria-current="page"' : '';
+  const invs = Object.entries(all).filter(([id]) => id !== 'main').sort((a, b) => b[1].at - a[1].at).slice(0, 6);
+  const ago = at => { const d = Math.round((Date.now() - at) / 86400000); return d < 1 ? new Date(at).toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' }) : d < 7 ? new Date(at).toLocaleDateString('en-IE', { weekday: 'short' }) : new Date(at).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' }); };
+  return `<nav class="ax-side" aria-label="Halberd">
+<a class="ax-new" href="#/agent/new"${cur('new')}>${ico('plus')}New conversation</a>
+<ul class="ax-nav">
+<li><a href="#/agent"${cur('main')}>${ico('brief')}Shift brief</a></li>
+<li><a href="#/rules">${ico('routines')}Routines${ex.ruleCount ? `<em>${ex.ruleCount}</em>` : ''}</a></li>
+<li><a href="#/notes">${ico('notes')}Floor notes</a></li>
+<li><a href="#/reports">${ico('library')}Reports${ex.reportCount ? `<em>${ex.reportCount}</em>` : ''}</a></li>
+</ul>
+<h2 class="ax-h4" id="axThreads">Open threads</h2>
+${invs.length ? `<ul class="ax-threads" aria-labelledby="axThreads">${invs.map(([id, t]) => `<li><a href="#/investigation/${encodeURIComponent(id)}"${cur(id)}><span>${esc(t.title)}</span><small>${esc(ago(t.at))}</small></a></li>`).join('')}</ul>`
+    : '<p class="ax-none">None yet. Start a new conversation, or keep a question from the shift brief as a thread of its own.</p>'}
+</nav>`;
 }
 
-function turnHtml(H, kit, t, k, inThread) {
-  const you = `<div class="ag-you"><p>${H.esc(t.text)}</p></div>`;
-  if (!t.id) return `${you}<div class="ag-turn"><div class="answer ag-ans"><p>Halberd answers questions about output, downtime, maintenance, costs, faults, lines and each asset by name, from this site's own data. It does not guess at others. Try one of the questions below.</p></div></div>`;
-  return `${you}<div class="ag-turn"><div class="answer ag-ans">${kit.answer(t.id, t.assetId)}
-<p class="ag-acts">${inThread ? `<button type="button" class="secondary small" data-keep="${k}">Keep as investigation</button>` : ''}</p></div></div>`;
+// ---- Right column ------------------------------------------------------------------------------------------------
+function knowHtml(H, kit, ex, { sources = false } = {}) {
+  const esc = H.esc;
+  const svc = (kit.rows || []).filter(r => r.service && (r.service.overdue || r.service.days != null))
+    .sort((a, b) => (a.service.overdue ? -1 : a.service.days) - (b.service.overdue ? -1 : b.service.days)).slice(0, 3);
+  const see = sources ? `<section class="ax-box"><h2>What Halberd can see</h2><ul class="ax-sees">${ex.sources.map(([t, s, k]) => `<li>${shape(k, k === 'ok' ? 'Coming in' : 'Not yet')}<span>${esc(t)}</span><small>${esc(s)}</small></li>`).join('')}</ul>
+<p class="ax-can">It reads this data only. It cannot move robots or change their settings.</p></section>` : '';
+  const facts = `<section class="ax-box"><h2>Factory notes <a href="#/settings">Edit</a></h2>${ex.facts.length ? `<dl class="ax-facts">${ex.facts.map(([l, v, src]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}<small>${esc(src)}</small></dd></div>`).join('')}</dl>`
+    : '<p class="ax-none">Add shifts, the service interval and what a part is worth in Settings, and Halberd uses them in every answer.</p>'}</section>`;
+  const coming = svc.length ? `<section class="ax-box"><h2>Coming up</h2><ul class="ax-rows">${svc.map(r => `<li><span><a href="${esc(r.href || '#/maintenance')}">${esc(r.name)}</a> service</span><small class="${r.service.overdue ? 'late' : ''}">${r.service.overdue ? 'Overdue' : `About ${r.service.days} working day${r.service.days === 1 ? '' : 's'}`}</small></li>`).join('')}</ul></section>` : '';
+  if (sources) return `<aside class="ax-know" aria-label="What Halberd uses">${see}${facts}${coming}</aside>`;
+  const rules = `<section class="ax-box"><h2>Routines <a href="#/rules">${ex.ruleCount ? 'All routines' : 'New routine'}</a></h2>${ex.rules.length ? `<ul class="ax-rows">${ex.rules.map(r => `<li><span>${esc(r.name)}<small>${esc(r.about)}</small></span><b class="ax-on${r.on ? ' on' : ''}">${r.on ? 'On' : 'Off'}</b></li>`).join('')}</ul>`
+    : '<p class="ax-none">No routines yet. Plan a job above, or start from one on the Routines page.</p>'}</section>`;
+  const lib = ex.reports.length ? `<section class="ax-box"><h2>Reports <a href="#/reports">All</a></h2><ul class="ax-rows">${ex.reports.map(r => `<li><a href="${r.href}">${esc(r.title)}</a><small>${esc(r.when)}</small></li>`).join('')}</ul></section>` : '';
+  return `<aside class="ax-know" aria-label="What Halberd knows">${facts}${coming}${rules}${lib}</aside>`;
+}
+
+// ---- The prompt ---------------------------------------------------------------------------------------------------
+function promptHtml(H, { big = false, inv = false, chips = true } = {}) {
+  const ph = inv ? 'Ask a follow-up in this thread' : 'Ask about output, downtime, maintenance or costs';
+  return `<form class="ax-prompt${big ? ' ax-big' : ''}" id="agForm">
+<div class="ax-modes" role="radiogroup" aria-label="What to do"><button type="button" class="ax-mode" role="radio" aria-checked="true" data-mode="ask">Ask</button><button type="button" class="ax-mode" role="radio" aria-checked="false" data-mode="plan">Plan a job</button></div>
+<div class="ax-box2"><label class="vh" for="agQ">Ask Halberd</label><input id="agQ" type="text" maxlength="240" autocomplete="off" placeholder="${ph}" data-ask-ph="${ph}"><button class="btn" type="submit" id="agGo">Ask</button></div>
+${big ? '<p class="ax-hint">Halberd suggests tasks and routines. Nothing is sent or started until you approve it.</p>' : ''}
+${chips ? `<div class="ax-chips">${CHIPS.map(([id, q]) => `<button type="button" class="ax-chip" data-ask="${id}">${H.esc(q)}</button>`).join('')}</div>` : ''}
+</form>`;
+}
+
+// ---- The thread ---------------------------------------------------------------------------------------------------
+function briefHtml(H, kit, jobs, open) {
+  const C = kit.actx.changed, E = kit.actx.econ, esc = H.esc;
+  const d = C?.byAsset?.length ? C.total.now - C.total.before : null;
+  const win = d == null ? '<div class="ax-win"><b>Not yet</b><span>Two weeks of data are needed to compare output.</span></div>'
+    : `<div class="ax-win${d >= 0 ? '' : ' down'}"><b>${signed(d)}</b><span>units on the week before.${E?.lostUnits ? ` ${n0(E.lostUnits)} units were lost to faults and waiting.` : ''} <a href="#/intelligence">See where it came from</a></span></div>`;
+  const shown = jobs.slice(0, JOBS_SHOWN);
+  const card = (j, k) => `<li class="ax-card">${shape(shapeOf(j.kind), TAG[j.kind] || 'Job')}<div><strong>${esc(j.title)}</strong>${j.action ? `<p>${esc(j.action)}</p>` : ''}
+<div class="ax-acts"><button type="button" class="ax-yes" data-job-ok="${k}">Approve</button><button type="button" class="ax-no" data-job-no="${k}">Dismiss</button>${j.href ? `<a href="${esc(j.href)}">See the evidence</a>` : ''}</div></div></li>`;
+  const cards = shown.length ? `<ul class="ax-cards">${shown.map(card).join('')}</ul>${jobs.length > shown.length || open ? `<p class="ax-more"><a href="#/tasks">${jobs.length > shown.length ? `${jobs.length - shown.length} more waiting in Tasks` : 'Open Tasks'}</a>${open ? `, ${open} open task${open === 1 ? '' : 's'} with people` : ''}</p>` : ''}`
+    : `<p class="ax-more">${kit.agentOff ? 'Halberd is paused, so it is not suggesting jobs.' : 'Nothing needs a decision. Every suggestion has been approved or dismissed.'}</p>`;
+  return `<div class="ax-msg">${AV}<div><p class="ax-who"><b>Halberd</b>This week against last</p>
+<p class="ax-say">${greeting()}. ${esc(noteSummary({ changed: C, waiting: jobs }))}</p>${win}${cards}
+<p class="ax-fine">Approving makes a task for a person; nothing is sent to a machine.</p></div></div>`;
+}
+
+function turnHtml(H, kit, t, k, keep) {
+  const you = `<div class="ax-msg you"><span class="ax-av you" aria-hidden="true">You</span><div><p class="ax-who"><b>You</b>${new Date(t.at || Date.now()).toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' })}</p><p class="ax-say">${H.esc(t.text)}</p></div></div>`;
+  const body = t.id ? kit.answer(t.id, t.assetId) : '<p>Halberd answers questions about output, downtime, maintenance, costs, faults, lines and each asset by name, from this site\'s own data. It does not guess at others. Try one of the questions above.</p>';
+  return `${you}<div class="ax-msg">${AV}<div><p class="ax-who"><b>Halberd</b>From this site's data</p><div class="answer ax-ans">${body}</div>
+${keep && t.id ? `<p class="ax-acts"><button type="button" class="ax-no" data-keep="${k}">Keep as a thread</button></p>` : ''}</div></div>`;
+}
+
+// ---- New conversation -----------------------------------------------------------------------------------------------
+function newHtml(H, kit, jobs) {
+  const esc = H.esc, first = jobs[0];
+  const starts = [
+    first ? { ask: null, title: first.title, sub: first.action || 'Waiting for a decision', job: true, k: shapeOf(first.kind) } : { ask: 'today', title: "What's happening today?", sub: 'Output, stops and service in one answer' },
+    { ask: 'downtime', title: 'How much did downtime cost?', sub: 'Lost units from faults and waiting' },
+    { ask: 'maintenance', title: 'What maintenance comes first?', sub: 'From running hours and service dates' }];
+  return `<div class="ax-start" role="region" aria-labelledby="axNewH">
+<h1 id="axNewH">What do you want to know or get done?</h1>
+<p class="ax-lede">Ask a question about the factory, or describe a job and Halberd finds the closest routine for you to check. Answers use this site's data and say where each number came from.</p>
+${promptHtml(H, { big: true, chips: false })}
+<div class="ax-opts">${starts.map(s => s.job ? `<a class="ax-opt" href="#/tasks"><strong>${shape(s.k, 'Waiting')}${esc(s.title)}</strong><small>${esc(s.sub)}</small></a>`
+    : `<button type="button" class="ax-opt" data-ask="${s.ask}"><strong>${esc(s.title)}</strong><small>${esc(s.sub)}</small></button>`).join('')}</div>
+</div>`;
 }
 
 export function agentPage(H, kit, threadId = 'main') {
-  const site = H.siteKey(), all = load(site), off = agentOff();
-  const inv = threadId !== 'main';
+  const site = H.siteKey(), all = load(site), off = agentOff(), ex = H.extras(kit);
+  const isNew = threadId === 'new', inv = !isNew && threadId !== 'main';
   const thread = all[threadId];
   if (inv && !thread) { location.replace('#/agent'); return; }
   const turns = thread?.turns || [];
-  const invs = Object.entries(all).filter(([id]) => id !== 'main').sort((a, b) => b[1].at - a[1].at);
-  const list = invs.length ? `<div class="ag-invs"><h2 id="agInvH">Investigations</h2><ul aria-labelledby="agInvH">${invs.map(([id, t]) => `<li><a href="#/investigation/${id}"${id === threadId ? ' aria-current="page"' : ''}>${H.esc(t.title)}</a><span class="muted small">${t.turns.length} question${t.turns.length > 1 ? 's' : ''}</span></li>`).join('')}</ul></div>` : '';
-  const composer = off ? '' : `<form class="ag-compose" id="agForm"><label class="vh" for="agQ">${inv ? 'Ask a follow-up in this investigation' : 'Ask Halberd'}</label>
-<div class="ag-chips">${CHIPS.map(([id, q]) => `<button type="button" class="vtab" data-ask="${id}">${H.esc(q)}</button>`).join('')}</div>
-<div class="ag-box"><input id="agQ" type="text" maxlength="240" autocomplete="off" placeholder="${inv ? 'Ask a follow-up in this investigation' : 'Ask about output, downtime, maintenance or costs'}"><button class="btn" type="submit">Ask</button></div>
-<p class="small muted ag-fine">Built-in answers from this site's data, with no AI service. Each line says whether it is a fact, a calculation, an estimate, a prediction or a recommendation.</p></form>`;
+  const { jobs, open } = jobsFor(H, kit);
+  markWaiting(jobs.length);
   const offNote = off ? `<div class="ag-off" role="status">${H.mark('watch')}<div><b>The agent is unavailable right now.</b><p class="muted">Questions are paused. Data, asset profiles, history, charts, alerts, tasks and reports all still work.</p></div></div>` : '';
-  const thr = `<div class="ag-thread" id="agThread" aria-live="polite">${turns.map((t, k) => turnHtml(H, kit, t, k, !inv)).join('')}</div>${turns.length && !inv ? '<p class="small ag-clear"><button type="button" class="linkbtn" id="agClear">Clear this thread</button></p>' : ''}`;
-  const goTo = `<div class="ag-ask"><div class="ag-askhead"><h2>Go to</h2></div><ul class="ag-top">${MODULES.map(([id, t, s]) => `<li><a href="#/${id}">${H.mark('ok')}<span>${t}<small class="muted">${s}</small></span><span></span></a></li>`).join('')}</ul></div>`;
+  const sim = H.state.data.demo ? '<span class="ax-sim">Simulated data</span>' : '';
 
-  if (inv) {
-    const head = H.pageHead({ back: ['#/agent', 'Agent'], title: thread.title, sub: `Investigation started ${new Date(thread.at).toLocaleDateString('en-IE', { day: 'numeric', month: 'long' })}. Answers are worked out again from the current data each time you open it.`,
-      actions: `<button type="button" class="secondary small" id="agClose">Close investigation</button>` });
-    H.page(`<div class="ag">${head}${kit.sim}${offNote}${off ? '' : thr}${composer}${list}</div>`, 'agent', 'ag-page');
-  } else {
-    const { jobs, open } = jobsFor(H, kit);
-    markWaiting(jobs.length);
-    const ask = off ? goTo : `<div class="ag-ask"><div class="ag-askhead"><h2>Ask Halberd</h2><span class="muted small">Answers from this site's data</span></div>${turns.length ? '' : '<p class="ag-intro">Ask about this week at your factory: pick a question below or type your own.</p>'}${thr}${composer}</div>`;
-    H.page(`<div class="ag-desk">${kit.sim}${offNote}<div class="ag-cols">${noteHtml(H, kit, jobs, open)}<aside class="ag-side" aria-label="Ask Halberd">${ask}${list}</aside></div></div>`, 'agent', 'wide');
-    bindJobs(H, kit, jobs, threadId);
+  let mid;
+  if (isNew) mid = off ? `<div class="ax-start">${offNote}</div>` : newHtml(H, kit, jobs);
+  else {
+    const title = inv ? H.esc(thread.title) : 'Shift brief';
+    const sub = inv ? `Started ${new Date(thread.at).toLocaleDateString('en-IE', { day: 'numeric', month: 'long' })}. Answers are worked out again from the current data each time you open it.` : 'Your factory\'s main thread. Halberd writes here first; ask, approve or dismiss.';
+    const today = new Date().toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' });
+    // Oldest first, as in the approved design: the brief, then each question and its answer. After asking, the page
+    // scrolls to the new answer.
+    const asked = turns.map((t, k) => turnHtml(H, kit, t, k, !inv)).join('');
+    mid = `<div class="ax-thread" role="region" aria-labelledby="axH">
+<div class="ax-head"><div><h1 id="axH">${title}</h1><p>${sub}</p></div>${inv ? '<button type="button" class="secondary small" id="agClose">Close thread</button>' : sim}</div>
+${offNote}${off ? '' : promptHtml(H, { inv })}
+<div class="ax-feed" id="agThread" aria-live="polite">${!inv ? `<div class="ax-day">${H.esc(today)}</div>${briefHtml(H, kit, jobs, open)}` : ''}${asked}</div>
+${turns.length && !inv ? '<p class="ax-clear"><button type="button" class="linkbtn" id="agClear">Clear your questions</button></p>' : ''}
+</div>`;
   }
+  H.page(`${kit.sim}<div class="ax">${sideHtml(H, ex, all, threadId)}${mid}${knowHtml(H, kit, ex, { sources: isNew })}</div>`, 'agent', 'wide');
+  if (!isNew && !inv) bindJobs(H, kit, jobs, threadId);
   if (off) return;
+
+  let mode = 'ask';
+  const q = document.getElementById('agQ'), go = document.getElementById('agGo');
+  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+    mode = b.dataset.mode;
+    document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+    q.placeholder = mode === 'plan' ? 'Describe a job, like "tell us when a robot has many stops in a day"' : q.dataset.askPh;
+    go.textContent = mode === 'plan' ? 'Plan it' : 'Ask';
+    q.focus();
+  });
   const askIt = (text, id, assetId) => {
-    text = String(text || '').trim(); if (!text) return;
+    text = String(text || '').trim(); if (!text) { q.focus(); return; }
+    if (mode === 'plan' && !id) { const name = H.planJob(text); H.say(name ? `Opened the routine "${name}" as a draft. Check it and save it to start.` : 'No routine is close to that yet. Pick a starting point on Routines.'); return; }
     const dest = navigationIntent(text); if (dest) { location.hash = `#/${dest}`; return; }
     const m = id ? { id, assetId: assetId || null } : kit.match(text);
-    const now = load(site), t = now[threadId] || { turns: [] };
-    t.turns.push({ text, id: m?.id || null, assetId: m?.assetId || null, at: Date.now() });
-    now[threadId] = t; save(site, now);
+    const turn = { text, id: m?.id || null, assetId: m?.assetId || null, at: Date.now() };
+    const now = load(site);
+    if (isNew) {
+      const nid = `i${Date.now().toString(36)}`;
+      now[nid] = { title: text.replace(/\?$/, ''), at: Date.now(), turns: [turn] }; save(site, now);
+      location.hash = `#/investigation/${nid}`; return;
+    }
+    const t = now[threadId] || { turns: [] }; t.turns.push(turn); now[threadId] = t; save(site, now);
     agentPage(H, kit, threadId);
-    const box = document.getElementById('agThread'), last = [...document.querySelectorAll('.ag-you')].pop();
-    if (box && last) box.scrollTop = last.offsetTop - box.offsetTop - 8;
-    if (inv) last?.scrollIntoView({ block: 'start' });
-    document.getElementById('agQ')?.focus({ preventScroll: true });
+    [...document.querySelectorAll('.ax-msg.you')].pop()?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
-  document.getElementById('agForm').onsubmit = e => { e.preventDefault(); askIt(document.getElementById('agQ').value); };
-  document.querySelectorAll('[data-ask]').forEach(b => { b.onclick = () => askIt(b.textContent, b.dataset.ask); });
+  document.getElementById('agForm').onsubmit = e => { e.preventDefault(); askIt(q.value); };
+  document.querySelectorAll('[data-ask]').forEach(b => { b.onclick = () => { mode = 'ask'; askIt(b.querySelector('strong')?.textContent || b.textContent, b.dataset.ask); }; });
   document.querySelectorAll('[data-keep]').forEach(b => { b.onclick = () => {
     const now = load(site), t = now.main.turns[+b.dataset.keep], id = `i${Date.now().toString(36)}`;
     now[id] = { title: t.text.replace(/\?$/, ''), at: Date.now(), turns: [t] }; save(site, now);
@@ -142,24 +196,24 @@ export function agentPage(H, kit, threadId = 'main') {
   const clear = document.getElementById('agClear');
   if (clear) clear.onclick = () => { const now = load(site); delete now.main; save(site, now); agentPage(H, kit, threadId); };
   const close = document.getElementById('agClose');
-  if (close) close.onclick = () => { const now = load(site); delete now[threadId]; save(site, now); H.say('Investigation closed.'); location.hash = '#/agent'; };
+  if (close) close.onclick = () => { const now = load(site); delete now[threadId]; save(site, now); H.say('Thread closed.'); location.hash = '#/agent'; };
   // A link from another page (#/agent?q=changed, #/agent?q=asset&id=…) asks its question here once, then the
   // address goes back to #/agent so a reload doesn't ask it again.
   const p = new URLSearchParams(location.hash.split('?')[1] || '');
-  if (!inv && p.get('q')) {
+  if (threadId === 'main' && p.get('q')) {
     const text = kit.question(p.get('q'), p.get('id'));
     history.replaceState(null, '', `${location.pathname}${location.search}#/agent`);
     if (text) askIt(text, p.get('q'), p.get('id'));
   }
 }
 
-// Approve and Dismiss on the note do what they do on Tasks: the decision is saved with the site (in this browser for
+// Approve and Dismiss in the brief do what they do on Tasks: the decision is saved with the site (in this browser for
 // the demo), with a line in the activity log. Approving here leaves the owner and due date to be set on Tasks.
 function bindJobs(H, kit, jobs, threadId) {
   if (!H.saveList) return;
   const items = () => H.state.data.settings?.work || [];
   const save = (list, note) => H.saveList(H.state.data, 'work', list, note);
-  const after = msg => { H.say(msg); agentPage(H, kit, threadId); document.querySelector('.agn-jobs button, .agn-empty')?.focus?.(); };
+  const after = msg => { H.say(msg); agentPage(H, kit, threadId); document.querySelector('.ax-cards button, .ax-more')?.focus?.(); };
   document.querySelectorAll('[data-job-ok]').forEach(b => b.onclick = () => { const s = jobs[+b.dataset.jobOk];
     H.busy(b, async () => { await save(approve(items(), s, { by: H.myName(), now: nowS() }), `Approved Halberd's suggestion: ${s.title}`.slice(0, 120)); after('Approved. It is an open task now; set its owner and due date in Tasks.'); }); });
   document.querySelectorAll('[data-job-no]').forEach(b => b.onclick = () => { const s = jobs[+b.dataset.jobNo];
