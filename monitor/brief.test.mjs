@@ -29,3 +29,18 @@ test('never invents a cause it was not given', () => {
   const s = noteSummary({ changed: changed(1050, 1000, [asset('Cell 1', 50, null)]) });
   assert.match(s, /most of it from Cell 1\./);
 });
+
+test('goals: the one furthest short is named with who set it, and met goals are said plainly', async () => {
+  const { goalSentence } = await import('./brief.mjs');
+  const at = Date.parse('2026-12-03T10:00:00Z') / 1000;
+  const goal = (metric, target, per = 'week') => ({ kind: 'goal', metric, target, per, by: 'You', at });
+  assert.equal(goalSentence([{ goal: goal('oee', 0.75), actual: 0.712, state: 'short', about: 'Cell 2' }]),
+    'OEE on Cell 2 is 71.2% against your goal of 75% (set by You on 3 Dec).');
+  assert.equal(goalSentence([{ goal: goal('volume', 150, 'day'), actual: 120.4, state: 'short' }, { goal: goal('oee', 0.7), actual: 0.6, state: 'short' }]),
+    'Production volume averages 120 a day against your goal of 150 a day (set by You on 3 Dec). One other goal is short too.');
+  assert.equal(goalSentence([{ goal: goal('oee', 0.75), actual: 0.8, state: 'met' }]), 'You are meeting your goal for OEE: 80% against 75%.');
+  assert.equal(goalSentence([{ goal: goal('oee', 0.75), actual: 0.8, state: 'met' }, { goal: goal('availability', 0.9), actual: 0.95, state: 'met' }]), 'You are meeting both of your goals that have data.');
+  assert.equal(goalSentence([{ goal: goal('oee', 0.75), actual: null, state: 'none' }]), '');
+  const s = noteSummary({ changed: changed(10, 10, [asset('Cell 1', 0, null)]), goals: [{ goal: goal('oee', 0.75), actual: 0.8, state: 'met' }] });
+  assert.equal(s, 'Output is level with last week. You are meeting your goal for OEE: 80% against 75%. Nothing is waiting for your approval.');
+});

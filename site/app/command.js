@@ -16,6 +16,7 @@ import { economics, weakest, scenario, sensitivity, SCENARIOS, econTable } from 
 import { ask, matchAsk, ASK, KIND_LABEL as ASK_KIND } from './engine/ask.js';
 import { buildModel, factsOf, historyOf, maintenanceSpend, feedHours } from './engine/model.js';
 import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
+import { ADDITIVE } from './engine/factnotes.js';
 import { KINDS as MKINDS } from './engine/machines.js';
 import { spark, hbars as barList, lineChart } from './charts.js';
 
@@ -1361,6 +1362,15 @@ export function agentKit() {
   const all = allRows(), ctx = ctxOf(all, costsOf(all.rows)), actx = askCtx(all, ctx);
   return { actx, list: insights(ctx), sim: simNote(all), agentOff: agentOff(), rows: all.rows.map(r => ({ id: r.id, kind: r.kind, name: r.name, href: r.href, service: r.service })),
     answer: (id, assetId) => answerHtml(ask(id, actx, assetId)),
+    // What a factory-notes goal is measured against: the last 7 days of data for its robot, line or the site, as a
+    // daily average for figures that add up when the goal is "a day". null when the data can't say.
+    goalActual: g => { try {
+      const M = modelOf(), end = M.site.end; if (!end) return null;
+      const scope = g.subject.startsWith('robot:') ? { asset: g.subject.slice(6) } : g.subject.startsWith('line:') ? { line: g.subject.slice(5) } : {};
+      if (scope.asset && !M.assets.some(a => a.id === scope.asset)) return null;
+      const v = factsOf(M, scope, { from: end - 7 * DAY, to: end })[g.metric];
+      return v == null || !Number.isFinite(v) ? null : ADDITIVE.has(g.metric) && g.per === 'day' ? v / 7 : v;
+    } catch { return null; } },
     match: q => matchAsk(q, all.rows.filter(r => r.kind !== 'machine')),
     // The question a link such as #/agent?q=asset&id=… stands for, or null when the site can't answer it.
     question: (id, assetId) => {

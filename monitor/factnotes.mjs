@@ -60,3 +60,19 @@ export function closeProblem(list, id, { by, now }) {
 export function reopenProblem(list, id) {
   return list.map(n => n.id === id && n.kind === 'problem' && n.status === 'closed' ? (({ closedBy, closedAt, ...rest }) => ({ ...rest, status: 'open' }))(n) : n);
 }
+
+// Figures that add up over time, so a goal "a day" on them is compared with the daily average.
+export const ADDITIVE = new Set(['volume', 'failures', 'downtime', 'faultTime', 'maintenanceTime', 'runtime', 'energy', 'safetyEvents', 'lostProduction']);
+
+// Each goal against what was measured. valueOf(goal) gives the figure for the goal's subject and period, or null when
+// the data can't say. Returns [{ goal, actual, gap, state }] with state 'short', 'met' or 'none' (no data), the goals
+// furthest from their target first, then the met ones, then those with no data. gap is actual minus target.
+export function compareGoals(goals = [], valueOf = () => null) {
+  const rank = { short: 0, met: 1, none: 2 };
+  return goals.filter(g => g.kind === 'goal').map(goal => {
+    const v = valueOf(goal), actual = typeof v === 'number' && Number.isFinite(v) ? v : null;
+    if (actual == null) return { goal, actual: null, gap: null, state: 'none' };
+    const gap = actual - goal.target, met = LOWER_BETTER.has(goal.metric) ? actual <= goal.target : actual >= goal.target;
+    return { goal, actual, gap, state: met ? 'met' : 'short' };
+  }).sort((a, b) => rank[a.state] - rank[b.state] || (a.state === 'short' ? Math.abs(b.gap) / (Math.abs(b.goal.target) || 1) - Math.abs(a.gap) / (Math.abs(a.goal.target) || 1) : 0));
+}

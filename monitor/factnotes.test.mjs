@@ -56,3 +56,15 @@ test('closeProblem and reopenProblem change only the open or closed problem name
   const back = reopenProblem(closed, p.id)[0];
   assert.equal(back.status, 'open'); assert.ok(!('closedBy' in back) && !('closedAt' in back));
 });
+
+test('compareGoals ranks goals furthest short first, then met, then no data, and knows lower-is-better figures', async () => {
+  const { compareGoals } = await import('./factnotes.mjs');
+  const g = (metric, target, text) => makeFact({ kind: 'goal', text, metric, target }, ctx);
+  const goals = [g('oee', 0.75, 'oee'), g('downtime', 10, 'down'), g('volume', 1000, 'vol'), g('availability', 0.9, 'up'), g('failures', 5, 'fail')];
+  const actual = { oee: 0.71, downtime: 14, volume: 1200, availability: null, failures: 3 };
+  const r = compareGoals([...goals, makeFact({ kind: 'problem', text: 'x' }, ctx)], x => actual[x.metric]);
+  assert.deepEqual(r.map(x => [x.goal.text, x.state]), [['down', 'short'], ['oee', 'short'], ['vol', 'met'], ['fail', 'met'], ['up', 'none']]);
+  assert.ok(Math.abs(r[1].gap + 0.04) < 1e-9); assert.equal(r[4].actual, null);
+  assert.deepEqual(compareGoals([g('oee', 0.5, 'nan')], () => NaN).map(x => x.state), ['none']);
+  assert.deepEqual(compareGoals(), []);
+});

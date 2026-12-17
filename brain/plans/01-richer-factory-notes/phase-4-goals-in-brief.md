@@ -2,6 +2,8 @@ Back to [[plans/01-richer-factory-notes/overview]]
 
 # Phase 4: Goals compared in the shift brief
 
+Status: done. compareGoals in factnotes.mjs, goalSentence in brief.mjs, goalActual in the agent kit (last 7 days, daily average for figures that add up).
+
 ## Goal
 The brief says how the site is doing against its goals: "OEE is 71% against your goal of 75% (set by J. on 3 Dec)".
 

@@ -12,7 +12,7 @@ import { navigationIntent } from './agent.js';
 import { workView, approve, dismiss } from './engine/work.js';
 import { jobSuggestions, markWaiting } from './work-page.js';
 import { noteSummary } from './engine/brief.js';
-import { KINDS } from './engine/factnotes.js';
+import { KINDS, compareGoals } from './engine/factnotes.js';
 import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
 
 export const agentOff = () => new URLSearchParams(location.search).get('agent') === 'off';
@@ -129,6 +129,12 @@ function formHtml(H, kit, n) {
 <div class="ax-fbtns"><button type="submit" class="btn small">${n ? 'Save changes' : 'Save note'}</button><button type="button" class="secondary small" id="axFcancel">Cancel</button></div>
 </form>`;
 }
+// The site's goals against the last 7 days, each with the name of the robot or line it is about.
+function goalsNow(H, kit) {
+  if (!H.facts || !kit.goalActual) return [];
+  const subs = subjectsOf(H, kit);
+  return compareGoals(H.facts.list(), kit.goalActual).map(c => ({ ...c, about: c.goal.subject === 'site' ? '' : subjectName(subs, c.goal.subject) }));
+}
 function notesHtml(H, kit, ex) {
   const esc = H.esc, F = H.facts, list = F ? F.list() : [], subs = subjectsOf(H, kit);
   const groups = Object.entries(KINDS).map(([k, K]) => {
@@ -196,7 +202,7 @@ function briefHtml(H, kit, jobs, open) {
   const cards = shown.length ? `<ul class="ax-cards">${shown.map(card).join('')}</ul>${jobs.length > shown.length || open ? `<p class="ax-more"><a href="#/tasks">${jobs.length > shown.length ? `${jobs.length - shown.length} more waiting in Tasks` : 'Open Tasks'}</a>${open ? `, ${open} open task${open === 1 ? '' : 's'} with people` : ''}</p>` : ''}`
     : `<p class="ax-more">${kit.agentOff ? 'Halberd is paused, so it is not suggesting jobs.' : 'Nothing needs a decision. Every suggestion has been approved or dismissed.'}</p>`;
   return `<div class="ax-msg">${AV}<div><p class="ax-who"><b>Halberd</b>This week against last</p>
-<p class="ax-say">${greeting()}. ${esc(noteSummary({ changed: C, waiting: jobs }))}</p>${win}${cards}
+<p class="ax-say">${greeting()}. ${esc(noteSummary({ changed: C, waiting: jobs, goals: goalsNow(H, kit) }))}</p>${win}${cards}
 <p class="ax-fine">Approving makes a task for a person; nothing is sent to a machine.</p></div></div>`;
 }
 

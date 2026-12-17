@@ -2,6 +2,9 @@
 // names the asset that moved it most and why, then says how many jobs wait for a decision and which comes first.
 // Pure, no DOM, so it runs in Node tests and the browser (copied to app/engine/brief.js by tools/build-site.mjs).
 
+import { METRIC_DEFS, fmtMetric } from './metrics.mjs';
+import { ADDITIVE } from './factnotes.mjs';
+
 const n0 = v => Math.round(v).toLocaleString('en-IE');
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 const count = n => n < WORDS.length ? WORDS[n] : n0(n);
@@ -16,7 +19,26 @@ const inSentence = t => { t = String(t); const i = t.lastIndexOf(': '); return t
 
 // The note's opening sentence, from the change against last week and the jobs waiting. Pure, so it can be tested.
 // changed: explain() output or null; waiting: [{ title, kind }] in the order shown.
-export function noteSummary({ changed, waiting = [] }) {
+const figName = m => m === 'availability' ? 'Uptime' : METRIC_DEFS[m]?.name || m;
+const fig = (m, v) => fmtMetric(m, v).replace(/\.0(%| |$)/, '$1');
+const dayMonth = sec => new Date(sec * 1000).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
+
+// One sentence on the site's goals (compareGoals() output, each with an optional `about`: the robot or line name).
+// It names the goal furthest from its target; if none is short it says the goals are met. '' when nothing has data.
+export function goalSentence(goals = []) {
+  const short = goals.filter(g => g.state === 'short'), met = goals.filter(g => g.state === 'met');
+  if (short.length) {
+    const { goal: G, actual, about } = short[0], add = ADDITIVE.has(G.metric), per = add ? ` a ${G.per}` : '';
+    const now = add ? (G.per === 'day' ? `averages ${fig(G.metric, actual)} a day` : `was ${fig(G.metric, actual)} in the last 7 days`) : `is ${fig(G.metric, actual)}`;
+    const more = short.length > 1 ? ` ${count(short.length - 1)} other goal${short.length > 2 ? 's are' : ' is'} short too.` : '';
+    return `${figName(G.metric)}${about ? ` on ${about}` : ''} ${now} against your goal of ${fig(G.metric, G.target)}${per} (set by ${G.by || 'someone'} on ${dayMonth(G.at)}).${more}`;
+  }
+  if (met.length === 1) { const { goal: G, actual, about } = met[0]; return `You are meeting your goal for ${figName(G.metric)}${about ? ` on ${about}` : ''}: ${fig(G.metric, actual)} against ${fig(G.metric, G.target)}.`; }
+  if (met.length) return `You are meeting ${met.length === 2 ? 'both' : `all ${count(met.length).toLowerCase()}`} of your goals that have data.`;
+  return '';
+}
+
+export function noteSummary({ changed, waiting = [], goals = [] }) {
   const out = [];
   const C = changed;
   if (C?.byAsset?.length) {
@@ -29,6 +51,7 @@ export function noteSummary({ changed, waiting = [] }) {
       out.push(`Output is ${d > 0 ? 'up' : 'down'} ${n0(Math.abs(d))} units on last week${where}.`);
     }
   } else out.push('There is not a full week to compare yet, so this note starts with what needs a decision.');
+  const g = goalSentence(goals); if (g) out.push(g);
   if (waiting.length) {
     const first = waiting.length > 1 ? `: start with ${inSentence(waiting[0].title)}` : `: ${inSentence(waiting[0].title)}`;
     out.push(`${count(waiting.length)} job${waiting.length > 1 ? 's are' : ' is'} waiting for your approval${first}.`);
