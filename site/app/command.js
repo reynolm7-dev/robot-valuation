@@ -376,7 +376,7 @@ ${simNote(all)}
 </div>
 <div class="cards c75">
 <div><h2><a href="#/production">Production against target</a></h2>${prodChart(D)}${bars}<p class="small muted cardfoot">${prodFoot}</p></div>
-<div><h2><a href="#/intelligence">What to do next</a></h2>${sugg}<p class="cardfoot"><a class="btn secondary" href="#/intelligence?q=changed">Ask Halberd</a></p></div>
+<div><h2><a href="#/intelligence">What to do next</a></h2>${sugg}<p class="cardfoot"><a class="btn secondary" href="#/agent?q=changed">Ask Halberd</a></p></div>
 </div>`, 'overview', 'wide');
   bindProdChart(D);
   const mb = document.getElementById('ovMore'); if (mb) mb.onclick = () => { ovView.all = !ovView.all; overviewPage(); };
@@ -651,7 +651,9 @@ function intelligencePage() {
   const all = allRows(), cost = costsOf(all.rows), ctx = ctxOf(all, cost), list = insights(ctx), actx = askCtx(all, ctx), A = actx.anom;
   const DRV = { wear: 'joint wear', currentRise: 'rising current', stops: 'stops', heat: 'heat', age: 'age' };
   const preds = H.state.robots.map(r => ({ r, k: H.analysis(r)?.risk })).filter(x => x.k && x.k.band !== 'low').map(({ r, k }) => ({ name: H.nameOf(r), href: `#/robots/${encodeURIComponent(r.serial)}`, p: k.p, band: k.band, drivers: k.drivers.map(d => DRV[d] || d) })).sort((a, b) => b.p - a.p);
-  const show = (id, assetId) => { const a = ask(id, actx, assetId), el = document.getElementById('ans'); el.innerHTML = answerHtml(a); el.hidden = false; el.focus(); };
+  // Questions are asked on the Agent page now; an old link such as #/intelligence?q=changed asks it there.
+  const oldQ = location.hash.split('?')[1];
+  if (oldQ && new URLSearchParams(oldQ).get('q')) { location.replace(`#/agent?${oldQ}`); return; }
   const actN = A.list.filter(a => a.level === 'act').length;
   H.page(`${H.anNav('intelligence')}${H.pageHead({ title: 'Intelligence', sub: 'What the data says this week, why, and what to do: findings, anything unusual, what changed and the trends behind it. Worked out from your own figures by fixed rules and stated methods, with no AI service, so every answer can be checked.' })}
 ${simNote(all)}
@@ -659,10 +661,6 @@ ${simNote(all)}
 ${kpi({ word: false, id: 'iUnusual', k: 'Unusual', v: num(A.list.length), sub: actN ? `${actN} far from usual` : '', sig: 'none', how: 'Days when a robot\'s figures left their usual range, last 7 days.' })}
 ${kpi({ word: false, id: 'iPred', k: 'Predictions', v: num(preds.length), sub: basis('estimated'), sig: 'none', how: 'Robots with a raised chance of a failure in the next 3 months.' })}</div>
 <div class="cards c1"><div><h2>Worth knowing</h2>${list.length ? `<div class="icards">${list.map(icard).join('')}</div>` : (learnNote(all.rows) ? `<p class="result">Nothing to report yet. ${learnNote(all.rows)}</p>` : '<p class="result">Nothing stands out this week: every line is at target and every robot at its normal.</p>')}</div></div>
-${agentOff() ? '<div class="cards c1"><div><h2 id="askHead">Ask Halberd</h2><p class="result">The agent is unavailable right now, so questions are paused. Every figure, chart and table on this page still works.</p></div></div>' : `<div class="cards c1"><div><h2 id="askHead">Ask Halberd</h2><form id="askForm" class="askform"><label class="srch"><span class="vh">Your question</span><input id="askQ" type="text" placeholder="For example: which robot costs us the most?" autocomplete="off"></label><button class="btn" type="submit">Ask</button></form>
-<p class="small muted">Or pick one, or ask about a robot by its name:</p><div class="qchips">${ASK.map(q => `<button type="button" class="vtab" data-q="${q.id}">${esc(q.q)}</button>`).join('')}</div>
-<div id="ans" class="answer" tabindex="-1" hidden></div>
-<p class="small muted cardfoot">Each statement says what it is: ${Object.keys(ASK_KIND).map(atag).join(' ')}. Answers come from the same figures as every page. Recommendations are suggestions: you decide what to change.</p></div></div>`}
 ${changedHtml(actx.changed)}
 <div class="cards c1"><div><h2>Unusual in the last 7 days</h2>${anomTable(A)}
 <p class="small muted cardfoot">${basis('calculated')} How: each robot's day against its previous ${BASE_DAYS} working days (at least ${MIN_DAYS}). Expected is their median; the usual spread is 1.4826 × the median absolute difference from it, never less than a small floor. A day ${WATCH_Z} or more spreads out on the bad side is Watch, ${ACT_Z} or more Act now. Days in a row count once, at their worst. Days with no planned time are left out.</p></div></div>
@@ -671,13 +669,6 @@ ${preds.length ? `<div class="cards c1"><div><h2>Predictions</h2><div class="ica
 <p class="small muted">Uptime, utilisation and OEE for the robots and period you pick. The same arithmetic as the Overview and the scorecard.</p>
 ${analysisFilters(all)}<div id="anBody"></div>`, 'intelligence', 'wide');
   analysisInit(all, ctx);
-  document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => show(b.dataset.q));
-  if (agentOff()) return;
-  document.getElementById('askForm').onsubmit = e => { e.preventDefault(); const m = matchAsk(document.getElementById('askQ').value, all.rows.filter(r => r.kind !== 'machine'));
-    if (m) show(m.id, m.assetId); else { const el = document.getElementById('ans'); el.innerHTML = `<p>Halberd answers the questions above, and questions about a robot by its name, from this site's own data. It doesn't guess at others.</p>`; el.hidden = false; el.focus(); } };
-  const qp = new URLSearchParams(location.hash.split('?')[1] || ''), q = qp.get('q'), qid = qp.get('id');
-  if (q === 'asset' && qid && all.rows.some(r => r.id === qid)) { show('asset', qid); document.getElementById('askHead').scrollIntoView(); }
-  else if (q && ASK.some(x => x.id === q)) { show(q); document.getElementById('askHead').scrollIntoView(); }
 }
 
 // ---- Safety --------------------------------------------------------------------------------------------------------
@@ -1329,7 +1320,7 @@ ${mrow('mttr', f28.mttr)}${mrow('maintenanceTime', f28.maintenanceTime)}${mrow('
 <div class="cards c2"><div><h2>Money, a year</h2>${x ? `<table class="mini aptable"><tbody>${mrow('capex', x.capital)}${mrow('costPerHour', x.perHour)}${mrow('costPerUnit', x.perUnit)}${mrow('labourSavings', x.labour)}${mrow('roi', x.roi)}<tr><th scope="row">${defLink('payback')}</th><td class="n">${x.payback ? `${x.payback.toFixed(1)} years` : 'not within its life'}</td><td>${basis('projected')}</td></tr></tbody></table>
 <p class="small muted cardfoot">The same figures as <a href="#/financials">Financials</a>, from the last 7 days scaled to a year. Prices are typical until you set your own in <a href="#/settings#setCosts">Settings</a>.</p>` : '<p class="small muted">No cost profile for this kind of asset.</p>'}</div>
 <div><h2>Intelligence</h2>${an.length ? `<ul class="ablocks">${an.map(z => `<li>${atag('calculated')}<span>${esc(z.text)}</span></li>`).join('')}</ul>` : '<p class="small">Nothing unusual in the last 7 days against its own last 14 working days.</p>'}
-${(row?.findings || []).length ? `<p class="small">${row.findings.length} finding${row.findings.length > 1 ? 's' : ''} from its health checks: see Health above.</p>` : ''}${a.feed === 'machine' ? '<p class="small muted cardfoot">This machine\'s own checks are in Findings above. Ask Halberd answers about robots for now.</p>' : `<p class="small muted cardfoot"><a href="#/intelligence?q=asset&id=${encodeURIComponent(id)}">Ask Halberd about this asset</a></p>`}</div></div>
+${(row?.findings || []).length ? `<p class="small">${row.findings.length} finding${row.findings.length > 1 ? 's' : ''} from its health checks: see Health above.</p>` : ''}${a.feed === 'machine' ? '<p class="small muted cardfoot">This machine\'s own checks are in Findings above. Ask Halberd answers about robots for now.</p>' : `<p class="small muted cardfoot"><a href="#/agent?q=asset&id=${encodeURIComponent(id)}">Ask Halberd about this asset</a></p>`}</div></div>
 <div class="cards c1"><div><h2>Events, 28 days</h2>${ev.length ? `<div class="tablewrap"><table class="ftable stack-sm"><thead><tr><th>When</th><th>Type</th><th>What</th><th class="n">Length</th><th>Source</th></tr></thead><tbody>
 ${ev.slice(0, 12).map(e => `<tr><td data-label="When">${esc(dShort(e.t))}</td><td data-label="Type">${esc(EV_LABEL[e.type] || e.type)}</td><td data-label="What">${esc(e.kind)}${e.partsEur ? `<span class="small muted"> Parts €${num(e.partsEur)}</span>` : ''}</td><td class="n" data-label="Length">${e.dur != null ? `${Math.round(e.dur)} min` : 'not recorded'}</td><td data-label="Source">${esc(e.source)}</td></tr>`).join('')}
 </tbody></table></div>${ev.length > 12 ? `<p class="small muted">The 12 newest of ${ev.length}.</p>` : ''}` : '<p class="small muted">No faults, safety events or maintenance in the last 28 days.</p>'}</div></div></section>`;
@@ -1370,6 +1361,11 @@ export function agentKit() {
   const all = allRows(), ctx = ctxOf(all, costsOf(all.rows)), actx = askCtx(all, ctx);
   return { actx, list: insights(ctx), sim: simNote(all),
     answer: (id, assetId) => answerHtml(ask(id, actx, assetId)),
-    match: q => matchAsk(q, all.rows.filter(r => r.kind !== 'machine')) };
+    match: q => matchAsk(q, all.rows.filter(r => r.kind !== 'machine')),
+    // The question a link such as #/agent?q=asset&id=… stands for, or null when the site can't answer it.
+    question: (id, assetId) => {
+      if (id === 'asset') { const r = all.rows.find(x => x.id === assetId && x.kind !== 'machine'); return r ? `How is ${r.name} doing?` : null; }
+      return ASK.find(x => x.id === id)?.q || null;
+    } };
 }
 export { TYPICAL, KINDS };

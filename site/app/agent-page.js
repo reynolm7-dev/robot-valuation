@@ -90,4 +90,12 @@ ${composer}${list}</div>`, 'agent', 'ag-page');
   if (clear) clear.onclick = () => { const now = load(site); delete now.main; save(site, now); agentPage(H, kit, threadId); };
   const close = document.getElementById('agClose');
   if (close) close.onclick = () => { const now = load(site); delete now[threadId]; save(site, now); H.say('Investigation closed.'); location.hash = '#/agent'; };
+  // A link from another page (#/agent?q=changed, #/agent?q=asset&id=…) asks its question here once, then the
+  // address goes back to #/agent so a reload doesn't ask it again.
+  const p = new URLSearchParams(location.hash.split('?')[1] || '');
+  if (!inv && p.get('q')) {
+    const text = kit.question(p.get('q'), p.get('id'));
+    history.replaceState(null, '', `${location.pathname}${location.search}#/agent`);
+    if (text) askIt(text, p.get('q'), p.get('id'));
+  }
 }

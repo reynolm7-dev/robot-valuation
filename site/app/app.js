@@ -3,7 +3,6 @@
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { systemPage } from './system-page.js';
 import { factoryWorkspacePage } from './factory-workspace.js';
-import { mountAgentDock } from './agent.js';
 import { agentPage, agentOff } from './agent-page.js';
 import { connectionsPage } from './connections-page.js';
 import './tip.js';
@@ -41,7 +40,7 @@ import { econTable } from './engine/economics.js';
 import { HEADLINE, METRICS, STATES, tally, fleetTally, addTallies, headline, change, signedOff, robotState } from './engine/scorecard.js';
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
-import { commandPages, profileHtml, agentAnswer, agentKit } from './command.js';
+import { commandPages, profileHtml, agentKit } from './command.js';
 
 const $ = id => document.getElementById(id);
 const here = location.origin + location.pathname;
@@ -2605,14 +2604,6 @@ async function route() {
   if (!state.data && !['connect', 'account', 'factories', 'factory'].includes(name)) return startPage();
   try { await (ROUTES[name] || CMD.overview)(arg && decodeURIComponent(arg), sub);
     if (['robot', 'line', 'machine', 'plan'].includes(name)) renderShell(name === 'robot' ? decodeURIComponent(arg || '') : name === 'machine' ? `m:${decodeURIComponent(arg || '')}` : null);
-    if (state.data && name !== 'tv' && !agentOff() && !['factories', 'factory', 'agent', 'investigation'].includes(name)) mountAgentDock({
-      root: $('agentDock'),
-      siteName: state.data.name || 'Your factory',
-      demo: !!state.data.demo,
-      onAsk: agentAnswer,
-      onNavigate: section => { location.hash = `#/${section}`; }
-    });
-    else if ($('agentDock')) $('agentDock').hidden = true;
   } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
 }
 
