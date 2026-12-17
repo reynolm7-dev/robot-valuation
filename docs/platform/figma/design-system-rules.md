@@ -108,6 +108,13 @@ const jobRow = (j, k) => `<li><span class="agn-shape ${shapeOf(j.kind)}" role="i
   <div><strong>${esc(j.title)}</strong>${j.action ? `<p>${esc(j.action)}</p>` : ''}</div></li>`;
 ```
 
+- **Factory notes** (Agent page right column, `agent-page.js` + `agent.css`, classes `ax-notes`, `ax-fh`, `ax-flist`, `ax-fform`, `ax-closed`, `ax-ex`):
+  - One panel, grouped under To review (decisions past their date), Goals and targets, Known problems, Decisions and why, then From Settings.
+  - Each note: its text, its kind's extra line (target, or why and review date), then a muted line with the robot, who and when. Edit, Close or Reopen and Delete are quiet text buttons.
+  - One form adds or edits, in place of the Add a note button. Kind is three radio buttons; only the fields for that kind show.
+  - Closed problems fold into a "N closed" disclosure, struck through. Demo notes carry a dashed "Example note" tag.
+  - "Already known" (`ax-known` in the brief, `wk-row known` on Tasks): a job that matches an open known problem, shown with the note instead of Approve and Dismiss.
+- **Where a figure comes from** (`.basis` tags in answers and on `#/system`): Measured, Calculated, Estimated, Projected, Recommended, and **Note** (`b-note`, solid muted border) for a line quoted from the factory notes, followed by who and when on its own line.
 - Routing is by hash (`#/agent`, `#/tasks`, `#/overview`, …) in `app.js`, which imports one module per page.
 - Each feature gets a class prefix: `agent-`/`agn-` for the Agent page, `fl-` for the floor plan, `rail` for navigation.
 - **Building a Figma frame in code:**

@@ -46,7 +46,8 @@ ${SPACE.map(n => `<div class="spacer"><i style="width:var(--space-${n})"></i><co
 <p class="row"><span class="lvl ok">${mark('ok')} OK</span> &nbsp; <span class="lvl watch">${mark('watch')} Watch</span> &nbsp; <span class="lvl act">${mark('act')} Act now</span> &nbsp; <span class="lvl learning">${mark('learning')} Learning</span></p>
 <p class="small muted">Square OK, triangle Watch, octagon Act now, diamond informational, open circle inactive.</p>
 <h3>Where a figure comes from</h3>
-<p class="row"><span class="basis b-measured">Measured</span> <span class="basis b-calculated">Calculated</span> <span class="basis b-estimated">Estimated</span> <span class="basis b-projected">Projected</span> <span class="basis b-rec">Recommended</span></p></section>
+<p class="row"><span class="basis b-measured">Measured</span> <span class="basis b-calculated">Calculated</span> <span class="basis b-estimated">Estimated</span> <span class="basis b-projected">Projected</span> <span class="basis b-rec">Recommended</span> <span class="basis b-note">Note</span></p>
+<p class="small muted">Note marks a line quoted from the factory notes: what a person wrote, with who and when, never a figure.</p></section>
 
 <section aria-labelledby="dsBtn"><h2 id="dsBtn">Buttons</h2>
 <div class="row"><button type="button">Save changes</button><button type="button" class="secondary">Export CSV</button><button type="button" class="quiet">Clear filters</button><button type="button" class="danger">Delete rule</button><button type="button" disabled>Disabled</button><button type="button" aria-busy="true">Saving</button>

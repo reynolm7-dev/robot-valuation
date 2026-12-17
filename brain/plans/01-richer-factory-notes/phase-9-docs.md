@@ -1,6 +1,8 @@
 Back to [[plans/01-richer-factory-notes/overview]]
 
 # Phase 9: Docs and design system
+Status: done. Note tag on the Definitions page and the design system page, a Factory notes entry in design-system-rules.md, and brain/factory-notes.md.
+
 
 ## Goal
 The feature is written up where people and future sessions look.
