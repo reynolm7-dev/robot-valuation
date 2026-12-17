@@ -766,8 +766,11 @@ does today.
 Summary file names come only from the hour (`summary-${stamp(startMs)}.json` in `closeChunk`), and the database ignores a
 repeated name for the same site (`unique (site_id, name)`). If two monitors share a site token, both write
 `summary-20270115T080000Z.json` for the same hour, and the second is stored as a duplicate and lost without an error.
-This was reproduced with two `Agent` instances on 16 December 2026. Until GW-19 is met, each robot needs its own site, or
-the file name must include the robot's serial.
+This was reproduced with two `Agent` instances on 16 December 2026.
+
+Fixed on 17 December 2026: summary, event and start-status names now end with the robot's serial, or its address until
+the serial is known (`summary-20270115T080000Z-20245300511.json`). A test in `monitor/agent.test.mjs` runs two agents on
+the same hour and checks the names differ. Older monitors still on the hour-only name keep the defect until updated.
 
 ## 14. Success metrics
 

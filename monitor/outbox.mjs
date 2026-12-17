@@ -13,7 +13,7 @@ export class Outbox {
     for (const d of ['outbox', 'sent', 'rejected']) fs.mkdirSync(path.join(dir, d), { recursive: true });
   }
 
-  // name: e.g. "summary-20261207T1000Z.json". Written to a temporary file first so a power cut can't leave half a file.
+  // name: e.g. "summary-20261207T100000Z-20245300511.json" (hour, then the robot). Written to a temporary file first so a power cut can't leave half a file.
   put(name, body) {
     if (!NAME.test(name)) throw new Error(`outbox: bad file name ${name}`);
     const file = path.join(this.dir, 'outbox', name), tmp = `${file}.tmp`;

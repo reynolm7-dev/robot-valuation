@@ -80,7 +80,7 @@ Rules applied:
 | Asset status (Working, Idle, Fault, Offline) | Derived from hourly data; Offline after 2 hours of silence | `site/app/command.js` | Works but untested in a real factory | Browser sweep on demo | Based on hourly data, so slow; not the Connect states |
 | Stale, out-of-range and duplicate identity rules | Data-quality checks | n/a | Planned | None | All of it |
 | Common operating state model | One state set across arms, machines and conveyors | Partial: arm stops in `monitor/rules.mjs`, machine states in `monitor/machines.mjs` | Works but untested in a real factory (arms); Demo or simulated only (machines) | `SAFETY_MODE` and `ROBOT_MODE` maps; machine state tests on demo data | Safety stop, emergency stop, setup and unknown as common states; per-connector mapping versions |
-| Event deduplication | Repeated upload of a file is ignored | `unique (site_id, name)` in `supabase/monitor.sql` | Works but untested in a real factory | SQL test | The same uniqueness drops a second robot's hour on a shared token (section 3) |
+| Event deduplication | Repeated upload of a file is ignored | `unique (site_id, name)` in `supabase/monitor.sql` | Works but untested in a real factory | SQL test | Fixed 17 December 2026: names now carry the robot, so a shared token no longer drops an hour (section 3) |
 | Customer API | One RPC with site keys, read and write scopes; write limited to Halberd's own data | `supabase/api.sql`, `docs/api.md` | Works but untested in a real factory | `supabase/tests/api.test.sql` | Not versioned; no external consumer yet; no rate limit per key beyond the 1,000-row cap |
 | API key management | Members create, list and revoke keys; hashed; 10 per site | `supabase/api.sql`, Settings | Production-ready | SQL tests | None blocking |
 | Site isolation | Row-level security per site, membership, staff role | `supabase/online.sql`, `supabase/schema.sql` | Production-ready | `supabase/tests/rls.test.sql`, `online.test.sql` | Organisation level; no external security review yet |
@@ -116,8 +116,8 @@ Rules applied:
    equipment-facing row is therefore at most "Works but untested in a real factory".
 2. **A shared site token silently loses data.** Hourly summary names carry only the hour, and the database ignores a
    repeated name per site. Two robots on one token produce the same name each hour, and one robot's hour is dropped while
-   both monitors report success. Reproduced on 16 December 2026. Either give each robot its own site until fixed, or put
-   the robot's serial in the name.
+   both monitors report success. Reproduced on 16 December 2026. Fixed on 17 December 2026: the robot's serial (or its
+   address until known) is now in every summary, event and start-status name, with a two-agent test.
 3. **CNC and every machine other than a UR arm is demo only.** The hour format exists; no adapter does, and real sites load
    no machine data. OPC UA, MQTT, generic CSV ingestion and the equipment list import are not started.
 4. **Control paths are excluded by habit, not enforcement.** The RTDE client has no input functions, but no test proves

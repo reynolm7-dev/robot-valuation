@@ -37,6 +37,21 @@ test('hourly summaries from the agent add up to the whole run', async () => {
   assert.equal(fs.readdirSync(path.join(dir, 'raw')).length, 3);
 });
 
+test('two robots sharing one site token write different summary names for the same hour', () => {
+  const names = ['192.168.0.10', '192.168.0.11'].map((host, k) => {
+    const a = new Agent({ dir: tmp(), site: 't', host }, { log: () => {} });
+    if (k === 1) a.robot = { serial: '20245300511' };
+    const all = [...robot({ cycles: 5 })];
+    all.forEach(s => a.ingest(s));
+    a.closeChunk(all.at(-1).timestamp * 1000 + 50);
+    return a.outbox.pending().filter(n => n.startsWith('summary-'));
+  });
+  assert.equal(names[0].length, 1);
+  assert.match(names[0][0], /^summary-\d{8}T\d{6}Z-192-168-0-10\.json$/);
+  assert.match(names[1][0], /-20245300511\.json$/);
+  assert.notEqual(names[0][0], names[1][0]);
+});
+
 test('a protective stop gets a window of data from before and after', () => {
   const dir = tmp(), a = new Agent({ dir, site: 't', host: 'x', eventSeconds: 10 }, { log: () => {} });
   for (const s of robot({ cycles: 10, stopAt: 200 })) a.ingest(s);

@@ -27,6 +27,9 @@ const PLAYING = 2, NORMAL = 1, REDUCED = 2;
 const round = (v, k = 1e4) => Array.isArray(v) ? v.map(x => round(x, k)) : typeof v === 'number' ? Math.round(v * k) / k : v;
 const stamp = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');   // 20261207T100000Z
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// Which robot a file is from, in its name: its serial, or its address until the serial is known. Without it two robots
+// sharing one site token write the same name each hour, and Halberd keeps only the first (one name per site).
+const whoOf = (robot, host) => slug(String(robot?.serial || host || 'robot')).slice(0, 40) || 'robot';
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 const MIN_CYCLES = 10;   // fewer cycles than this in an hour is too few to compare cycle time and currents
 const EVENT_FIELDS = ['timestamp', 'robot_mode', 'safety_mode', 'runtime_state', 'speed_scaling', 'actual_q', 'actual_qd', 'actual_current', 'joint_temperatures'];
@@ -86,7 +89,7 @@ export class Agent {
     const samples = [...e.before, ...e.after].filter((_, i) => i % step === 0)
       .map(s => Object.fromEntries(EVENT_FIELDS.filter(f => f in s).map(f => [f, f === 'timestamp' ? s[f] : round(s[f], 1e3)])));
     const ms = Math.round(e.at * 1000);
-    this.outbox.put(`event-${stamp(ms)}-${String(ms % 1000).padStart(3, '0')}-${slug(e.kind)}.json`,
+    this.outbox.put(`event-${stamp(ms)}-${String(ms % 1000).padStart(3, '0')}-${whoOf(this.robot, this.cfg.host)}-${slug(e.kind)}.json`,
       { v: 1, site: this.cfg.site, robot: this.robot, at: e.at, kind: e.kind, samples });
   }
 
@@ -118,7 +121,7 @@ export class Agent {
       body.baseline = b.ready ? { from: b.from, to: b.to } : 'building';
       body.findings = findings(b.ready && s.cycles.length >= MIN_CYCLES ? b : null, s).filter(f => f.level !== 'ok');
     }
-    return this.outbox.put(`summary-${stamp(startMs)}.json`, body);
+    return this.outbox.put(`summary-${stamp(startMs)}-${whoOf(this.robot, this.cfg.host)}.json`, body);
   }
 
   // The baseline is every hour with data in the first baselineDays after the first one, as in the weekly report.
@@ -188,7 +191,7 @@ export class Agent {
     this.#schedule();
     this.flushTimer = setInterval(() => this.flush(), 60_000);
     this.log(`Halberd monitor ${VERSION}: reading ${host}${this.post ? ', uploading to Halberd' : ', offline mode'}`);
-    this.outbox.put(`status-${stamp(Date.now())}-start.json`, { v: 1, site: this.cfg.site, agent: { version: VERSION, node: process.version, platform: process.platform } });
+    this.outbox.put(`status-${stamp(Date.now())}-${whoOf(this.robot, this.cfg.host)}-start.json`, { v: 1, site: this.cfg.site, agent: { version: VERSION, node: process.version, platform: process.platform } });
     this.flush();
     while (!this.stopped) {
       const r = new RtdeClient(host);
