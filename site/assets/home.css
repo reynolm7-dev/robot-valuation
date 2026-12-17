@@ -1,0 +1,139 @@
+/* Home page (index.html), from the design in docs/platform/18-mock-site.html. Loaded after site.css; every class
+   starts with hm- so nothing here reaches other pages. Colours are brand tokens from ../brand/assay.css, so the
+   Porcelain theme works too. The briefing slip is paper in both themes: it is the page's one bold thing. */
+.hm{
+  --hm-head:"Grenze",Georgia,serif;
+  --paper:#ecebe5; --paper-ink:#1b1d20; --paper-muted:#55595e; --paper-hair:#cfcdc4;
+  font-size:17px;line-height:1.55;
+}
+.hm h1,.hm h2,.hm h3{font-family:var(--hm-head);font-weight:700;line-height:1.08;letter-spacing:-.005em;text-transform:none;margin:0}
+.hm .wrap{max-width:1120px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
+.hm p{margin:0}
+
+/* Buttons: brass for the one primary action, outlined for the rest. Sentence case. */
+.hm-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:1px solid var(--brass);background:var(--brass);color:var(--on-brass);
+  font:600 16px/1 var(--font-sans);letter-spacing:0;text-transform:none;text-decoration:none;border-radius:0;transition:background-color .12s linear,border-color .12s linear}
+.hm-btn:hover{background:#ffbb2e;border-color:#ffbb2e;color:var(--on-brass)}
+.hm-btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule-strong)}
+.hm-btn.ghost:hover{background:transparent;border-color:var(--ink)}
+[data-theme="porcelain"] .hm-btn:not(.ghost):hover{background:#6b4e14;border-color:#6b4e14;color:#fff}
+.hm .hm-btn#trialCta,.hm .hm-btn#trialCta2{color:var(--on-brass)}
+.hm-ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.hm-fine{margin-top:18px !important;font-size:14px;line-height:1.5;color:var(--ink-muted)}
+
+/* Hero */
+.hm-hero{position:relative;overflow:hidden;border-bottom:1px solid var(--hairline)}
+.hm-arm{position:absolute;left:-60px;bottom:-40px;width:560px;height:auto;opacity:.2;pointer-events:none}
+[data-theme="porcelain"] .hm-arm{opacity:.07}
+.hm-herogrid{position:relative;display:grid;grid-template-columns:1fr 1.05fr;gap:56px;align-items:center;padding-top:72px;padding-bottom:80px}
+.hm-hero h1{font-size:clamp(44px,6vw,76px);max-width:11em;text-wrap:balance}
+.hm-lede{margin-top:20px !important;font-size:20px;line-height:1.5;color:var(--ink-muted);max-width:30em}
+
+/* The briefing slip */
+.hm-slip{position:relative;background:var(--paper);color:var(--paper-ink);padding:28px 30px 24px;transform:rotate(1.2deg);
+  box-shadow:0 1px 0 #fff inset,0 24px 48px -20px rgba(0,0,0,.6);
+  background-image:repeating-linear-gradient(to bottom,transparent 0 31px,rgba(0,0,0,.045) 31px 32px)}
+[data-theme="porcelain"] .hm-slip{box-shadow:0 0 0 1px var(--paper-hair),0 18px 36px -22px rgba(0,0,0,.45)}
+.hm-slip::before{content:"";position:absolute;left:0;right:0;top:-9px;height:10px;
+  background:radial-gradient(circle at 6px 0,transparent 5px,var(--paper) 5.5px) 0 0/12px 10px repeat-x}
+.hm-stamp{position:absolute;top:22px;right:22px;border:2px solid #8a5d00;color:#8a5d00;font:600 13px/1 var(--font-display);padding:5px 8px;transform:rotate(-6deg)}
+.hm-slip header{border-bottom:2px solid var(--paper-ink);padding-bottom:12px}
+.hm-when{font:600 15px/1.2 var(--font-display);color:var(--paper-muted)}
+.hm-slip h2{font-size:30px;margin-top:4px}
+.hm-tally{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--paper-hair)}
+.hm-tally div{padding:14px 0 12px;min-width:0}
+.hm-tally div+div{padding-left:16px;border-left:1px solid var(--paper-hair)}
+.hm-tally b{display:block;font:700 34px/1 var(--font-display);font-variant-numeric:tabular-nums}
+.hm-tally b.up{color:#2f6b2a}
+.hm-tally span{display:block;margin-top:6px;font-size:14px;line-height:1.3;color:var(--paper-muted)}
+.hm-slip h3{font:600 15px/1.3 var(--font-sans);margin:16px 0 4px;color:var(--paper-muted)}
+.hm-todo{list-style:none;padding:0;margin:0}
+.hm-todo li{display:grid;grid-template-columns:18px 1fr auto;gap:12px;align-items:start;padding:11px 0;border-top:1px solid var(--paper-hair)}
+.hm-todo li:first-child{border-top:0}
+.hm-box{width:16px;height:16px;border:1.5px solid var(--paper-ink);margin-top:4px}
+.hm-todo strong{display:block;font-weight:600;line-height:1.3}
+.hm-todo p{font-size:15px;color:var(--paper-muted);line-height:1.4;margin-top:2px}
+.hm-todo em{font:600 13px/1 var(--font-display);font-style:normal;padding:5px 8px;border:1px solid var(--paper-ink);white-space:nowrap;margin-top:2px}
+.hm-todo li.act em{background:var(--paper-ink);color:var(--paper)}
+.hm-slip footer{margin-top:12px;padding-top:10px;border-top:2px solid var(--paper-ink);display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--paper-muted)}
+
+/* Sections */
+.hm-sec{padding:96px 0;border-bottom:1px solid var(--hairline)}
+.hm-sec:last-child{border-bottom:0}
+.hm-sec h2{font-size:clamp(32px,4vw,46px);max-width:18em}
+.hm-intro{margin-top:14px !important;color:var(--ink-muted);font-size:19px;line-height:1.5;max-width:36em}
+.hm-cap{margin-top:14px !important;font-size:14px;line-height:1.5;color:var(--ink-muted)}
+.hm-cap a{color:var(--ink);margin-left:4px}
+
+/* From a reading to a job done: a real sequence, so it is numbered */
+.hm-flow{list-style:none;padding:0;margin:48px 0 0;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--hairline);background:var(--surface)}
+.hm-flow li{padding:26px 24px 28px}
+.hm-flow li+li{border-left:1px solid var(--hairline)}
+.hm-n{display:block;height:16px;font:700 16px/16px var(--font-sans);font-variant-numeric:lining-nums tabular-nums;color:var(--brass)}
+.hm-flow h3{font-size:24px;margin:10px 0 8px}
+.hm-flow p{font-size:15.5px;color:var(--ink-muted)}
+.hm-flow q{display:block;margin-top:14px;padding:10px 12px;background:var(--surface-sunken);border-left:2px solid var(--brass);font-size:14.5px;line-height:1.45;color:var(--ink);quotes:none}
+.hm-flow q::before,.hm-flow q::after{content:none}
+.hm-flow li.hm-last q{border-left-color:var(--rule-strong);color:var(--ink-muted)}
+
+/* Robots */
+.hm-kinds{display:grid;grid-template-columns:1.25fr 1fr 1fr;margin-top:48px;border:1px solid var(--hairline)}
+.hm-kinds figure{margin:0;padding:24px;background:var(--surface);display:flex;flex-direction:column}
+.hm-kinds figure+figure{border-left:1px solid var(--hairline);background:var(--ground)}
+.hm-kinds img{height:220px;width:100%;object-fit:contain;margin-bottom:18px}
+.hm-kinds figure+figure img{opacity:.55}
+.hm-kinds b{display:block;font:700 24px/1.15 var(--hm-head);margin:12px 0 4px}
+.hm-kinds figure > span:last-child{color:var(--ink-muted);font-size:15.5px}
+.hm-tag{display:inline-block;align-self:flex-start;font:600 13px/1 var(--font-display);padding:5px 8px;border:1px solid var(--rule-strong);color:var(--ink-muted);white-space:nowrap}
+.hm-tag.now{border-color:var(--brass);background:var(--brass);color:var(--on-brass)}
+
+/* What it connects to */
+.hm-split{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:start}
+.hm-ledger{margin:40px 0 0;border-top:2px solid var(--ink)}
+.hm-ledger div{display:grid;grid-template-columns:150px 1fr auto;gap:24px;padding:16px 0;border-bottom:1px solid var(--hairline);align-items:baseline}
+.hm-ledger dt{font-weight:600}
+.hm-ledger dd{margin:0;color:var(--ink-muted);font-size:15.5px}
+.hm-ledger dd:last-child{text-align:right}
+.hm-dgm{margin:0;border-color:var(--hairline)}
+
+/* Trial */
+.hm-steps{list-style:none;padding:0;margin:0;border-top:2px solid var(--ink)}
+.hm-steps li{display:grid;grid-template-columns:120px 1fr;gap:20px;padding:16px 0;border-bottom:1px solid var(--hairline)}
+.hm-steps b{font:700 26px/1 var(--font-display);color:var(--brass)}
+[data-theme="porcelain"] .hm-steps b,[data-theme="porcelain"] .hm-n{color:#6b4e14}
+
+@media (max-width:900px){
+  .hm-herogrid,.hm-split{grid-template-columns:1fr;gap:40px}
+  .hm-herogrid{padding-top:40px;padding-bottom:56px}
+  .hm-arm{width:380px;left:auto;right:-120px;top:20px;bottom:auto;opacity:.12}
+  .hm-slip{transform:none;padding:22px 18px 18px}
+  .hm-flow{grid-template-columns:1fr 1fr}
+  .hm-flow li:nth-child(3){border-left:0}
+  .hm-flow li:nth-child(n+3){border-top:1px solid var(--hairline)}
+  .hm-kinds{grid-template-columns:1fr}
+  .hm-kinds figure+figure{border-left:0;border-top:1px solid var(--hairline)}
+  .hm-sec{padding:64px 0}
+}
+@media (max-width:560px){
+  .hm .wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .hm-lede{font-size:18px}
+  .hm-flow{grid-template-columns:1fr}
+  .hm-flow li+li{border-left:0;border-top:1px solid var(--hairline)}
+  .hm-tally b{font-size:28px}
+  .hm-tally div+div{padding-left:10px}
+  .hm-todo li{grid-template-columns:16px 1fr}
+  .hm-todo em{grid-column:2;justify-self:start}
+  .hm-ledger div{grid-template-columns:1fr auto;gap:4px 16px}
+  .hm-ledger dd:not(:last-child){grid-column:1/-1;grid-row:2}
+  .hm-steps li{grid-template-columns:112px 1fr}
+  .hm-steps b{font-size:22px}
+  .hm-stamp{position:static;display:inline-block;margin-bottom:10px;transform:none}
+}
+/* One entrance: the slip feeds in once. Nothing else moves. */
+@media (prefers-reduced-motion:no-preference){
+  .hm-slip{animation:hmFeed .9s cubic-bezier(.2,.7,.2,1) both .15s}
+  @keyframes hmFeed{from{transform:translateY(-28px) rotate(1.2deg);opacity:0}to{transform:rotate(1.2deg);opacity:1}}
+}
+@media (prefers-reduced-motion:no-preference) and (max-width:900px){
+  @keyframes hmFeed{from{transform:translateY(-20px);opacity:0}to{transform:none;opacity:1}}
+}

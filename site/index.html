@@ -3,126 +3,116 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Halberd: the service behind your factory's robots</title>
-<meta name="description" content="Halberd keeps the robots in your factory running. Start with weekly health reports on the Universal Robots arms you already have. Your robots, your name and your data stay yours. Free four-week trial.">
+<title>Halberd: your robots, briefed before the shift starts</title>
+<meta name="description" content="Every morning Halberd reads the robots on your floor and hands you one page: what they made, what it cost you, and the few jobs worth doing today. Universal Robots arms today. Free four-week trial on one robot.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; base-uri 'self'; form-action 'self'">
-<meta property="og:title" content="Halberd: the service behind your robots">
-<meta property="og:description" content="Halberd keeps the robots in your factory running. Start with weekly health reports on the Universal Robots arms you already have. Free four-week trial.">
+<meta property="og:title" content="Halberd: your robots, briefed before the shift starts">
+<meta property="og:description" content="One page every morning: what your robots made, what it cost you, and the few jobs worth doing today. Universal Robots arms today. Free four-week trial.">
 <meta property="og:type" content="website">
 <link rel="icon" href="brand/halberd-crest-brass.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="img/drawn/ur-arm.svg">
 <script src="assets/theme.js"></script>
 <link rel="stylesheet" href="brand/assay.css">
 <link rel="stylesheet" href="assets/site.css">
-<link rel="stylesheet" href="app/iso.css">
+<link rel="stylesheet" href="assets/home.css">
 </head>
 <body data-page="home">
-<main id="main">
-  <section class="lhero drawn" aria-labelledby="heroTitle">
-    <img src="img/drawn/ur-arm.svg" width="960" height="900" alt="" fetchpriority="high" class="art">
-    <div class="wrap">
-      <svg class="crestBuild" viewBox="-12 -8 88 88" aria-hidden="true" focusable="false">
-        <g class="cb-grid"><path d="M-4 -6V78" pathLength="1" style="--g:0"/><path d="M4 -6V78" pathLength="1" style="--g:1"/><path d="M12 -6V78" pathLength="1" style="--g:2"/><path d="M20 -6V78" pathLength="1" style="--g:3"/><path d="M28 -6V78" pathLength="1" style="--g:4"/><path d="M36 -6V78" pathLength="1" style="--g:5"/><path d="M44 -6V78" pathLength="1" style="--g:6"/><path d="M52 -6V78" pathLength="1" style="--g:7"/><path d="M60 -6V78" pathLength="1" style="--g:8"/><path d="M68 -6V78" pathLength="1" style="--g:9"/><path d="M-10 -2H74" pathLength="1" style="--g:0"/><path d="M-10 6H74" pathLength="1" style="--g:1"/><path d="M-10 14H74" pathLength="1" style="--g:2"/><path d="M-10 22H74" pathLength="1" style="--g:3"/><path d="M-10 30H74" pathLength="1" style="--g:4"/><path d="M-10 38H74" pathLength="1" style="--g:5"/><path d="M-10 46H74" pathLength="1" style="--g:6"/><path d="M-10 54H74" pathLength="1" style="--g:7"/><path d="M-10 62H74" pathLength="1" style="--g:8"/><path d="M-10 70H74" pathLength="1" style="--g:9"/></g>
-        <path class="cb-glow" d="M4 4H60V31C60 50 47 62 32 70C17 62 4 50 4 31Z"/>
-        <mask id="cbMask"><path d="M4 4H60V31C60 50 47 62 32 70C17 62 4 50 4 31Z" fill="#fff"/><path d="M7.5 7.5H56.5V31C56.5 47.5 45 58 32 65.5C19 58 7.5 47.5 7.5 31Z" fill="none" stroke="#000" stroke-width="1.4"/><path d="M32 9L34.6 17H29.4Z" fill="#000"/><path d="M30.6 16.5H33.4V68H30.6Z" fill="#000"/><path d="M33.4 18.5L45 15C50.5 20.5 50.5 31.5 45 37L33.4 33.5Z" fill="#000"/><path d="M30.6 21L20 17.5L23.5 23.5L30.6 27Z" fill="#000"/><path d="M29.2 35.5H34.8V38H29.2Z" fill="#000"/></mask>
-        <path class="cb-fill" d="M4 4H60V31C60 50 47 62 32 70C17 62 4 50 4 31Z" mask="url(#cbMask)"/>
-        <g class="cb-lines"><path d="M4 4H60V31C60 50 47 62 32 70C17 62 4 50 4 31Z" pathLength="1"/><path d="M7.5 7.5H56.5V31C56.5 47.5 45 58 32 65.5C19 58 7.5 47.5 7.5 31Z" pathLength="1" style="--l:1"/><path d="M30.6 68V16.5L32 9L34.6 17H33.4V68" pathLength="1" style="--l:2"/><path d="M33.4 18.5L45 15C50.5 20.5 50.5 31.5 45 37L33.4 33.5" pathLength="1" style="--l:3"/><path d="M30.6 21L20 17.5L23.5 23.5L30.6 27" pathLength="1" style="--l:3"/></g>
-      </svg>
-      <h1 id="heroTitle">The service behind your robots.</h1>
-      <p class="lede">Weekly health reports on the Universal Robots arms you already have. Catch the problem before the line stops.</p>
-      <div class="ctas"><a class="btn" id="trialCta" href="mailto:reynolm7@tcd.ie?subject=Free%20monitoring%20trial&amp;body=Robot%20%28model%20and%20rough%20age%29%3A%0AWhat%20it%20does%3A%0ACompany%20and%20town%3A%0AA%20good%20time%20for%20a%2015-minute%20call%3A%0A">Start a free trial</a><a class="btn secondary" href="app/?demo=1#/overview">Try the demo factory</a></div>
-      <dl class="readout" aria-label="Halberd monitoring in figures">
-        <div><dt>One cable</dt><dd>To the robot controller</dd></div>
-        <div><dt>Weekly</dt><dd>A report on every robot</dd></div>
-        <div><dt>4 weeks</dt><dd>Free on one robot</dd></div>
-        <div><dt>UR</dt><dd>CB3 and e-Series</dd></div>
-      </dl>
-      <p class="credit" id="heroCredit">Drawing: a UR-style cobot on its pedestal. The small box on the control box is the Halberd PC, reading the controller over one network cable.</p>
+<main id="main" class="hm">
+  <section class="hm-hero" aria-labelledby="heroTitle">
+    <img class="hm-arm" src="img/drawn/ur-arm.svg" alt="" width="960" height="900" fetchpriority="high">
+    <div class="wrap hm-herogrid">
+      <div>
+        <h1 id="heroTitle">Your robots, briefed before the shift starts.</h1>
+        <p class="hm-lede">Every morning Halberd reads the robots on your floor and hands you one page: what they made, what it cost you, and the few jobs worth doing today.</p>
+        <div class="hm-ctas"><a class="hm-btn" id="trialCta" href="mailto:reynolm7@tcd.ie?subject=Free%20monitoring%20trial&amp;body=Robot%20%28model%20and%20rough%20age%29%3A%0AWhat%20it%20does%3A%0ACompany%20and%20town%3A%0AA%20good%20time%20for%20a%2015-minute%20call%3A%0A">Start a free trial</a><a class="hm-btn ghost" href="app/?demo=1#/agent">Open the demo factory</a></div>
+        <p class="hm-fine">Universal Robots arms today. One network cable to the controller.</p>
+      </div>
+
+      <article class="hm-slip" aria-label="An example morning briefing from the demo factory. Simulated data.">
+        <span class="hm-stamp">Simulated</span>
+        <header>
+          <p class="hm-when">Monday, before the first shift</p>
+          <h2>Demo factory</h2>
+        </header>
+        <div class="hm-tally">
+          <div><b class="up">+151</b><span>units on last week</span></div>
+          <div><b>6,703</b><span>units lost to faults and waiting</span></div>
+          <div><b>8</b><span>unusual readings</span></div>
+        </div>
+        <h3>Worth your attention</h3>
+        <ul class="hm-todo">
+          <li class="act"><span class="hm-box" aria-hidden="true"></span><div><strong>Cell 3, deburr and pack: safety stops</strong><p>Plan the work this week.</p></div><em>Approve task</em></li>
+          <li><span class="hm-box" aria-hidden="true"></span><div><strong>Cell 2, mill tending has spare time</strong><p>Give it work from the busiest station, or a second task in the late shift.</p></div><em>Approve task</em></li>
+          <li><span class="hm-box" aria-hidden="true"></span><div><strong>Cell 1, lathe tending: grip time</strong><p>299 ms from grip to gripped against 210 ms at baseline. Check the gripper's air or fingers.</p></div><em>Approve task</em></li>
+        </ul>
+        <footer><span>3 cobots: lathe, mill, pack bench</span><span>Halberd</span></footer>
+      </article>
     </div>
   </section>
 
-  <div class="wrap">
-    <section class="lsec" id="board" aria-labelledby="boardTitle">
-      <div class="sectionHead"><h2 id="boardTitle">One look tells you which robot needs you</h2></div>
-      <p class="caseTag"><b>Demo factory</b><span>Three UR cobots tending a lathe, a mill and a pack bench. Simulated data.</span></p>
-      <ol class="stats">
-        <li class="watch"><b class="num">+27%</b><div><h3>grip time on Cell 1, lathe tending</h3><p>267 ms against its normal 210 ms. Check the gripper's air before it drops a part.</p></div><span class="st">Watch</span></li>
-        <li class="watch"><b class="num">4.5 <small>weeks</small></b><div><h3>until the shoulder on Cell 2 needs service</h3><p>It is wearing steadily, and the spare takes 4 weeks to arrive. Order it now.</p></div><span class="st">Order a spare</span></li>
-        <li class="flag"><b class="num">4</b><div><h3>protective stops on Cell 3 this week</h3><p>All on the elbow. Each one is recorded, so you can replay it.</p></div><span class="st">Act now</span></li>
+  <section class="hm-sec" id="flow" aria-labelledby="flowTitle">
+    <div class="wrap">
+      <h2 id="flowTitle">From a reading to a job done</h2>
+      <p class="hm-intro">Halberd suggests. A person on your team decides. Nothing becomes a task until someone approves it.</p>
+      <ol class="hm-flow">
+        <li><span class="hm-n">1</span><h3>Halberd notices</h3><p>It compares each robot with its own normal week.</p><q>Cell 1 grip time is 42% slower than baseline.</q></li>
+        <li><span class="hm-n">2</span><h3>It suggests a job</h3><p>In plain words, with the reading that led to it.</p><q>Check the gripper's air or fingers.</q></li>
+        <li><span class="hm-n">3</span><h3>You approve</h3><p>Pick who does it and by when, or dismiss it.</p><q>Approved for the maintenance lead, due Wednesday.</q></li>
+        <li class="hm-last"><span class="hm-n">4</span><h3>It's done</h3><p>The task closes and the next briefing shows whether grip time came back.</p><q>Closed. Tomorrow's briefing compares grip time with 210 ms.</q></li>
       </ol>
-      <figure class="shot">
-        <img src="img/screens/overview-960.jpg" srcset="img/screens/overview-960.jpg 960w, img/screens/overview.jpg 2880w" sizes="(max-width:1100px) 100vw, 1040px" width="2880" height="1800" alt="Halberd Overview: OEE, uptime and output, the alerts and where the time went" loading="lazy" decoding="async">
-        <figcaption>The Overview of the demo factory. Simulated data.</figcaption>
-      </figure>
-      <p class="boardNote"><a class="btn secondary" href="app/?demo=1#/overview">Open the demo factory</a> <a href="monitoring/sample-report.html">See a full weekly report</a></p>
-    </section>
+      <p class="hm-cap">An example from the demo factory. Simulated data, so the live demo's figures change from week to week. <a href="monitoring/sample-report.html">See a full weekly report</a></p>
+    </div>
+  </section>
 
-    <section class="lsec" id="fleet" aria-labelledby="fleetTitle">
-      <div class="sectionHead"><h2 id="fleetTitle">One command centre for arms, mobile robots and humanoids</h2></div>
-      <p class="fleetLede">Every robot on one map, scored the same way: uptime, output, faults and what each costs per task. Halberd reads Universal Robots arms today. Support for mobile robots and humanoids is in development.</p>
-      <div class="kindFigs">
-        <figure><img src="img/drawn/ur-arm.svg" width="960" height="900" alt="A UR-style cobot on its pedestal" loading="lazy" decoding="async"><figcaption><em class="st now">Today</em><b>Arms</b><span>UR CB3 and e-Series: joints, stops, grip and output.</span></figcaption></figure>
-        <figure><img src="img/drawn/amr.svg" width="960" height="720" alt="A mobile robot carrying a tote beside its charging dock" loading="lazy" decoding="async"><figcaption><em class="st next">In development</em><b>Mobile robots</b><span>Battery, routes, missions and time at the dock.</span></figcaption></figure>
-        <figure><img src="img/drawn/humanoid.svg" width="760" height="900" alt="A humanoid robot standing on a floor plate" loading="lazy" decoding="async"><figcaption><em class="st next">In development</em><b>Humanoids</b><span>Joint heat, battery, tasks done and tasks failed.</span></figcaption></figure>
+  <section class="hm-sec" id="fleet" aria-labelledby="fleetTitle">
+    <div class="wrap">
+      <h2 id="fleetTitle">Arms today. Mobile robots and humanoids next.</h2>
+      <p class="hm-intro">Every robot scored the same way: output, uptime, faults and what each task costs.</p>
+      <div class="hm-kinds">
+        <figure><img src="img/drawn/ur-arm.svg" alt="A UR-style cobot on its pedestal" width="960" height="900" loading="lazy" decoding="async"><span class="hm-tag now">Today</span><b>Arms</b><span>Universal Robots CB3 and e-Series: joints, stops, grip and output.</span></figure>
+        <figure><img src="img/drawn/amr.svg" alt="A mobile robot carrying a tote beside its dock" width="960" height="720" loading="lazy" decoding="async"><span class="hm-tag">Support in development</span><b>Mobile robots</b><span>Battery, routes, missions and time at the dock.</span></figure>
+        <figure><img src="img/drawn/humanoid.svg" alt="A humanoid robot on a floor plate" width="760" height="900" loading="lazy" decoding="async"><span class="hm-tag">Support in development</span><b>Humanoids</b><span>Joint heat, battery, tasks done and tasks failed.</span></figure>
       </div>
-      <figure class="shot">
-        <img src="img/screens/map-960.jpg" srcset="img/screens/map-960.jpg 960w, img/screens/map.jpg 2880w" sizes="(max-width:1100px) 100vw, 1040px" width="2880" height="1800" alt="Halberd Map: a blue isometric plan of a mixed fleet, each robot coloured by its health" loading="lazy" decoding="async">
-        <figcaption>The Map of the mixed-fleet demo. The humanoids and mobile robots in it are simulated; the drawings are Halberd's own, not any maker's robot.</figcaption>
-      </figure>
-      <p class="boardNote"><a class="btn secondary" href="app/?demo=mixed#/overview">Open the mixed-fleet demo</a></p>
-    </section>
+      <p class="hm-cap">The drawings are Halberd's own, not any maker's robot. <a href="app/?demo=mixed#/overview">Open the mixed-fleet demo</a></p>
+    </div>
+  </section>
 
-    <section class="lsec" id="features" aria-labelledby="featTitle">
-      <div class="sectionHead"><h2 id="featTitle">What it watches</h2></div>
-      <div class="fgrid">
-        <article class="ph"><img src="img/photo/joint-960.jpg" srcset="img/photo/joint-960.jpg 960w, img/photo/joint.jpg 1920w" sizes="(max-width:700px) 100vw, 25vw" width="1920" height="1280" alt="Close-up of a robot's base joint and cable harness" loading="lazy" decoding="async"><h3>Robot health</h3>
-          <ul><li>Joint current and heat</li><li>Stop recordings</li><li>Wear forecast</li><li>Gripper and vacuum</li></ul></article>
-        <article class="ph"><img src="img/photo/palletiser-960.jpg" srcset="img/photo/palletiser-960.jpg 960w, img/photo/palletiser.jpg 1387w" sizes="(max-width:700px) 100vw, 25vw" width="1387" height="925" alt="Robots stacking crates of bread on a production line" loading="lazy" decoding="async"><h3>Production</h3>
-          <ul><li>Output and stops</li><li>Shifts compared</li><li>Bottleneck finder</li><li>What-if planner</li></ul></article>
-        <article class="ph"><img src="img/photo/controller-cabinet-960.jpg" srcset="img/photo/controller-cabinet-960.jpg 960w, img/photo/controller-cabinet.jpg 1920w" sizes="(max-width:700px) 100vw, 25vw" width="1920" height="1280" alt="The open cabinet of a robot controller, with drives and wiring" loading="lazy" decoding="async"><h3>Parts and energy</h3>
-          <ul><li>When to order spares</li><li>Energy per part</li><li>Which robot made each part</li></ul></article>
-        <article class="ph"><img src="img/photo/generations-960.jpg" srcset="img/photo/generations-960.jpg 960w, img/photo/generations.jpg 1920w" sizes="(max-width:700px) 100vw, 25vw" width="1920" height="1280" alt="A row of industrial robots from different decades" loading="lazy" decoding="async"><h3>Reports and sharing</h3>
-          <ul><li>Weekly report</li><li>3D stop replay</li><li>Private links for your integrator</li><li>Trial scorecard</li></ul></article>
+  <section class="hm-sec" id="connect" aria-labelledby="connTitle">
+    <div class="wrap hm-split">
+      <div>
+        <h2 id="connTitle">What it connects to</h2>
+        <p class="hm-intro">A small PC beside the robot reads the controller and sends one summary an hour. No network? A weekly file works too.</p>
+        <dl class="hm-ledger">
+          <div><dt>Universal Robots</dt><dd>CB3 and e-Series controllers</dd><dd><span class="hm-tag now">Today</span></dd></div>
+          <div><dt>OPC UA</dt><dd>Line controllers and machines that publish it</dd><dd><span class="hm-tag">In testing</span></dd></div>
+          <div><dt>MQTT</dt><dd>Sensors and gateways already on your network</dd><dd><span class="hm-tag">In testing</span></dd></div>
+          <div><dt>FANUC, ABB, KUKA</dt><dd>Robot controllers</dd><dd><span class="hm-tag">Planned</span></dd></div>
+        </dl>
+        <p class="hm-cap">Maker names describe compatibility only. Halberd is not affiliated with them.</p>
       </div>
-      <div class="cellsHead"><h3>Cells it watches in the demo factories</h3><p>Drawn from the demos: the lit arm is the UR cobot Halberd reads. Open one to see its week.</p></div>
-      <div class="cellFigs" id="cellFigs"></div>
-      <ul class="next"><li><em class="st next">Building now</em> An email the hour a check turns to Act now</li><li><em class="st next">In development</em> Mobile robots and humanoids</li><li><em class="st later">Planned</em> Line controllers, then FANUC, ABB and KUKA</li></ul>
-      <p class="pcredit">Photos: Mixabest, <a href="https://creativecommons.org/licenses/by-sa/3.0" rel="license noopener" target="_blank">CC BY-SA 3.0</a>, <a href="https://commons.wikimedia.org/wiki/File:FANUC_R-2000iB_series_robot_043.jpg" target="_blank" rel="noopener">source</a>; KUKA Roboter GmbH, Bachmann, Public domain, <a href="https://commons.wikimedia.org/wiki/File:Factory_Automation_Robotics_Palettizing_Bread.jpg" target="_blank" rel="noopener">source</a>; Mixabest, <a href="https://creativecommons.org/licenses/by-sa/3.0" rel="license noopener" target="_blank">CC BY-SA 3.0</a>, <a href="https://commons.wikimedia.org/wiki/File:Fanuc_robots_047.jpg" target="_blank" rel="noopener">source</a>; Dependability, <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="license noopener" target="_blank">CC BY-SA 4.0</a>, <a href="https://commons.wikimedia.org/wiki/File:ASEA_and_ABB_industrial_robots.jpg" target="_blank" rel="noopener">source</a>. Toned black and white and cropped by Halberd.</p>
-    </section>
-
-    <section class="lsec" id="connect" aria-labelledby="connTitle">
-      <div class="sectionHead"><h2 id="connTitle">How it connects</h2></div>
-      <figure class="dgm">
-        <img class="dk" src="img/diagrams/connect-dark-1600.jpg" srcset="img/diagrams/connect-dark-1600.jpg 1600w, img/diagrams/connect-dark.png 3200w" sizes="(max-width:1100px) 100vw, 1040px" width="1600" height="900" alt="How Halberd connects: the robot's control box, one network cable to a small PC, one summary an hour to Halberd, then the app, the weekly report and alerts" loading="lazy" decoding="async">
-        <img class="lt" src="img/diagrams/connect-light-1600.jpg" srcset="img/diagrams/connect-light-1600.jpg 1600w, img/diagrams/connect-light.png 3200w" sizes="(max-width:1100px) 100vw, 1040px" width="1600" height="900" alt="" loading="lazy" decoding="async">
+      <figure class="dgm hm-dgm">
+        <img class="dk" src="img/diagrams/connect-dark-1600.jpg" srcset="img/diagrams/connect-dark-1600.jpg 1600w, img/diagrams/connect-dark.png 3200w" sizes="(max-width:900px) 100vw, 540px" width="1600" height="900" alt="The robot's control box, one network cable to a small PC, one summary an hour to Halberd, then the app, the weekly report and alerts" loading="lazy" decoding="async">
+        <img class="lt" src="img/diagrams/connect-light-1600.jpg" srcset="img/diagrams/connect-light-1600.jpg 1600w, img/diagrams/connect-light.png 3200w" sizes="(max-width:900px) 100vw, 540px" width="1600" height="900" alt="" loading="lazy" decoding="async">
       </figure>
-      <p class="boardNote">No network? A weekly file works too. We add other data, like inspection results, only if you ask for a feature that needs it.</p>
-    </section>
+    </div>
+  </section>
 
-    <section class="lsec" id="plans" aria-labelledby="plansTitle">
-      <div class="sectionHead"><h2 id="plansTitle">Start with one robot</h2></div>
-      <ol class="ptrack">
-        <li class="on"><em class="st now">Today</em><h3>Watch</h3><p>Reports and alerts on the robots you have. A monthly fee per robot after the trial.</p></li>
-        <li><em class="st later">Planned</em><h3>Guarantee</h3><p>If a robot we watch stops without a warning from us, you're paid for the lost time.</p></li>
-        <li><em class="st later">Planned</em><h3>Partners</h3><p>Your integrator and robot maker working from one record of every robot.</p></li>
-      </ol>
-    </section>
-
-    <section class="lsec" id="trial" aria-labelledby="trialTitle">
-      <div class="sectionHead"><h2 id="trialTitle">The free trial</h2></div>
-      <ol class="tsteps">
+  <section class="hm-sec hm-trial" id="trial" aria-labelledby="trialTitle">
+    <div class="wrap hm-split">
+      <div>
+        <h2 id="trialTitle">Try it on one robot</h2>
+        <p class="hm-intro">Four weeks free. Your IT approves it first. You own the data. Stop any time.</p>
+        <div class="hm-ctas"><a class="hm-btn" id="trialCta2" href="mailto:reynolm7@tcd.ie?subject=Free%20monitoring%20trial&amp;body=Robot%20%28model%20and%20rough%20age%29%3A%0AWhat%20it%20does%3A%0ACompany%20and%20town%3A%0AA%20good%20time%20for%20a%2015-minute%20call%3A%0A">Book a 15-minute call</a><a class="hm-btn ghost" id="termsLink" href="mailto:reynolm7@tcd.ie?subject=Monitoring%20trial%20terms&amp;body=Please%20send%20me%20the%20one-page%20trial%20terms.%0A">Ask for the one-page terms</a></div>
+        <p class="hm-fine">Both buttons open your email app with the request filled in.</p>
+      </div>
+      <ol class="hm-steps">
         <li><b>15 min</b><span>A call about your robot</span></li>
         <li><b>1 hour</b><span>We connect it</span></li>
-        <li class="long"><b>4 weeks</b><span>A report every week</span></li>
+        <li><b>4 weeks</b><span>The morning briefing in the app, and a report every week</span></li>
         <li><b>You decide</b><span>Keep it, or we delete your data</span></li>
       </ol>
-      <ul class="checks"><li>Your IT approves it first</li><li>You own the data</li><li>Stop any time</li></ul>
-      <div class="ctas"><a class="btn" id="trialCta2" href="mailto:reynolm7@tcd.ie?subject=Free%20monitoring%20trial&amp;body=Robot%20%28model%20and%20rough%20age%29%3A%0AWhat%20it%20does%3A%0ACompany%20and%20town%3A%0AA%20good%20time%20for%20a%2015-minute%20call%3A%0A">Book the 15-minute call</a><a class="btn secondary" id="termsLink" href="mailto:reynolm7@tcd.ie?subject=Monitoring%20trial%20terms&amp;body=Please%20send%20me%20the%20one-page%20trial%20terms.%0A">Ask for the one-page terms</a></div>
-    </section>
-  </div>
-
+    </div>
+  </section>
 </main>
 <script src="assets/core.js"></script>
-<script type="module" src="assets/home.js"></script>
 </body>
 </html>

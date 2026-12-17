@@ -33,7 +33,7 @@ The same Figma file has a second page, "Home page flow", built the same way by `
 4. Branch: a sample weekly report
 5. Phone: home
 6. Phone: demo
-7. Proposal: home page redesign (`docs/platform/18-mock-site.html`, not built)
+7. Proposal: home page redesign (`docs/platform/18-mock-site.html`; built into the site on 17 Dec 2026, so the board shows the old live home page beside it)
 8. Proposal: phone
 
 To remake it:
