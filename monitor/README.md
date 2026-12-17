@@ -1,7 +1,7 @@
 # Robot monitoring prototype
 
 Reads a Universal Robots arm's live data, finds its cycles, compares them against a baseline and writes a one-page
-health report. Plain Node 20, no dependencies. Runs on a laptop for a one-off check, or all day on the factory's PC.
+health report. Plain Node 20; the UR monitor has no dependencies (the OPC UA and MQTT connectors use `node-opcua` and `mqtt`). Runs on a laptop for a one-off check, or all day on the factory's PC.
 Plan: Linear STA-57 and "Plan: monitoring first".
 
 **Read-only.** `agent.mjs`, `record.mjs` and `probe.mjs` only read the robot's standard Real-Time Data Exchange
@@ -156,6 +156,78 @@ What's sent, so IT can check: the site token, the robot's model, serial number a
 per cycle (time and mean current of each joint), stops with the minute before and after (joint speeds, currents,
 temperatures and modes), and the agent's version. No camera, no program, no files from the PC.
 
+## Connectors (Halberd Connect)
+
+`gateway.mjs` runs several connectors on the factory's PC and sends what they read through the same outbox as the
+monitor above: buffered on disk while the internet is down, sent outgoing-only over HTTPS when it's back. Three
+connectors so far, all **read-only**:
+
+| Kind | Reads | Library |
+|---|---|---|
+| `ur` | A Universal Robots arm, through the monitor above (`agent.mjs`, unchanged): hourly summaries, stop windows, raw data | none |
+| `opcua` | Configured nodes on an OPC UA server (a PLC, CNC or machine): browse, read and subscribe | `node-opcua` (MIT) |
+| `mqtt` | Configured topics on an MQTT broker, JSON or plain payloads | `mqtt` (MIT) |
+
+```bash
+node monitor/gateway.mjs --config C:\halberd\gateway.json            # runs until stopped
+node monitor/gateway.mjs --config C:\halberd\gateway.json --health   # connects, prints the health summary after 10 s, stops
+```
+
+The OPC UA and MQTT connectors need their libraries: run `npm ci --omit=dev` in the repository folder on the PC first
+(the UR connector alone needs nothing). A full example config, with placeholders and no real addresses: `connectors/example.config.json`. Each entry in
+`connectors` has a `kind`, a unique `id` and its own settings:
+
+- **ur**: `host` and the agent's usual settings (`hz`, `gripper`, ...). Its files are exactly the agent's.
+- **opcua**: `endpoint` (`opc.tcp://...`), `securityMode` (`None`, `Sign`, `SignAndEncrypt`) and `securityPolicy`
+  (`None`, `Basic256Sha256`, ...; `None` only with `None`), `auth` (`anonymous`, `username` with `passwordEnv`, or
+  `certificate` with a PEM `certificateFile` and `privateKeyFile`), and `signals`: each a `nodeId`, `assetId`, `signal`
+  name, `unit` and optional `scale`/`offset`. A signal with a `stateMap` is a state signal. `mode` is `subscribe`
+  (default) or `poll` (`pollMs`). The gateway's own certificate is made in `pkiDir` on first run; with
+  `acceptUnknownServerCertificate` false (the default), move the server's certificate from `pkiDir/rejected` to
+  `pkiDir/trusted` once after checking it.
+- **mqtt**: `url` (`mqtt://`, `mqtts://`, `ws://`, `wss://`), optional `username` with `passwordEnv`, `tls` (`caFile`,
+  `certFile`, `keyFile`, `rejectUnauthorized`, default true) and `topics`: each a `topic` filter (`+` and `#` work),
+  `qos`, `format` (`json` with `fields`, each a dotted `path`; or `plain`: a number, true/false or text), the asset
+  (`assetId`, or `assetFrom`: which level of the topic names it) and an optional `timestampPath`.
+
+Passwords never go in the config file: `passwordEnv` names an environment variable that holds it, and a config with a
+`password` key is refused.
+
+**Readings and states.** Every connector gives readings in one shape: `{ assetId, t, signal, value, unit, quality }`,
+`t` in milliseconds, `quality` good, uncertain or bad. A state signal maps the machine's own value to one of
+`running`, `idle`, `stopped`, `fault`, `offline` or `unknown` through its `stateMap` (unmapped values get
+`stateDefault`, by default `unknown`), and keeps the machine's value in `raw`: a UR robot mode, an OPC UA enumeration
+and an MQTT string don't mean the same thing even when they map to the same state. For UR the mapping is fixed in
+`connectors/ur.mjs` (a safety stop is `fault`, a running program `running`, then power and brakes).
+
+**Buffering.** OPC UA and MQTT readings are written to the outbox as `readings-<connector>-<time>-<n>.json` every
+`readingsEverySeconds` (10) or `maxReadingsPerFile` (500) readings. Files leave the outbox only once Halberd has them,
+oldest first, with the agent's back-off (1, 2, 4 ... 30 minutes). Past `maxReadingFiles` (2000) waiting files the
+oldest readings files are dropped and counted in the health summary; summaries, stop windows and status files are
+never dropped. Halberd's ingest takes summary, event and status files today, so `uploadReadings` is off by default:
+readings files then stay in the outbox (within the cap) and everything else is sent. Turn it on once the ingest accepts
+the `readings` kind.
+
+**Health.** `Gateway.connectorHealth()` gives, per connector: `state` (`live`, `disconnected`, `needs-setup` for a
+config problem or a refused login, certificate or security setting), `lastDataAt`, `stale` (live but nothing for
+`staleAfterS` seconds), error counts by kind and the last error, and reconnects; plus the buffer (waiting, written,
+dropped) and the upload. The gateway sends it as a `status-...-health.json` file every `healthEveryMinutes` (60) and at
+shutdown. Connectors reconnect by themselves when a machine, server or broker comes back.
+
+**Read-only guarantee.** No connector writes a value, calls a method, sends an MQTT message, changes a program or
+controls anything. The OPC UA connector reaches its session only through a narrow view with `browse`, `read`,
+`createSubscription2` and `close`; the MQTT connector reaches its client only through `subscribe`, `on` and `end`, and
+sets no last-will message. Tests scan both modules' source and fail if a value-writing, method or message-sending
+call appears in them.
+
+**Tests.** `npm test` runs them with the rest, offline: `connectors/*.test.mjs` start a local OPC UA server
+(node-opcua) with changing variables and a local MQTT broker (`aedes`, a dev dependency) on free ports, and cover
+connecting, reading and subscribing, mapping, states, disconnects, reconnects, health and buffering through an internet
+outage. To run only those: `node --test monitor/connectors/*.test.mjs` (a few seconds).
+
+Universal Robots, OPC UA and MQTT are named only to say what Halberd reads; Halberd is not affiliated with or endorsed
+by Universal Robots A/S or the OPC Foundation.
+
 ## Files
 
 | File | What it does |
@@ -190,6 +262,10 @@ temperatures and modes), and the agent's version. No camera, no program, no file
 | `check.mjs` | Ten-second setup check for IT, with fixes, sent to the Connect page. Tests in `check.test.mjs` |
 | `agent.mjs` | All-day monitor: hourly summaries, stop windows, raw data with a cap, reconnects. Tests in `agent.test.mjs` |
 | `outbox.mjs` | Outbox folder and the upload to Supabase, with retries |
+| `gateway.mjs` | Halberd Connect: runs several read-only connectors through the outbox, with health. See "Connectors" |
+| `connectors/connector.mjs` | The connector interface, the reading shape, states and state tables, health, the read-only view. No Node imports |
+| `connectors/ur.mjs`, `opcua.mjs`, `mqtt.mjs` | The connectors. `ur.mjs` is a thin adapter around `agent.mjs` |
+| `connectors/buffer.mjs` | Readings into the outbox, with a cap, and the upload with back-off |
 | `pull.mjs` | Halberd's side: downloads a site's uploads, or copies in an offline outbox |
 | `weekly.mjs` | Weekly report from hourly summaries (reads the site folder, then `analyse.mjs`) |
 
@@ -204,4 +280,5 @@ part imports `node:fs` and the rest inside its `if (process.argv...)` block.
 - The simulator reports fixed joint temperatures, and its cycle times don't drift, so those checks are only tested
   with made-up data in the tests.
 - Cycles are found from the pose where the robot first rests. A program with no repeated rest pose won't show cycles.
-- Universal Robots only, for now. FANUC, ABB and KUKA need their own readers.
+- Universal Robots arms get the full analysis. OPC UA and MQTT machines give readings and states (see Connectors),
+  not yet the cycle and wear analysis. FANUC, ABB and KUKA need their own readers.
