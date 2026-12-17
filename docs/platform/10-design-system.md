@@ -133,12 +133,11 @@ Before, the app used 28 font sizes; there are now 9 tokens.
 
 ## 4. Shell and navigation
 
-**Rail**
-- Grouped by the four layers, with Settings apart: Observe (Overview, Map, Fleet, Safety, Tasks), Operate (Production,
-  Maintenance), Understand (Intelligence), Value (Financials) and Configure (Settings).
-- Tasks moved into Observe.
-- Each group is a labelled `role="group"`.
-- On a phone the group labels hide, and the bottom bar shows four pages plus More. More opens a sheet with the rest.
+**Rail** (since 17 Dec 2026, from mock-up `20-mock-short-menu.html`)
+- Five entries: Agent (Agent, Intelligence), Tasks, Factory (Overview, Map, Fleet, Production), Records (Maintenance,
+  Safety, Financials, Reports) and Settings (Connections, Routines, Settings).
+- The pages inside an entry show as tabs (`.sectabs`) under the breadcrumb; `RAIL_GROUPS` in `site/app/app.js` lists them.
+- On a phone the bottom bar shows all five entries; there is no More sheet any more.
 
 **Breadcrumb on every page**
 - The form is site › section › record, for example "Mixed-fleet plant › Fleet › H-014".
@@ -210,7 +209,7 @@ Checked at 1440, 1280, 768 and 390 px on every module, the asset page and `#/sys
 |---|---|
 | 1440 and 1280 | rail with labels and groups; metric rows fill the width |
 | 768 | the same rail; panels stack |
-| 390 | bottom bar with More; metrics 2 by 2; tabs scroll sideways; the type scale steps down |
+| 390 | bottom bar with the five entries; metrics 2 by 2; tabs scroll sideways; the type scale steps down |
 
 ## 8. Accessibility
 
@@ -239,7 +238,7 @@ Checked at 1440, 1280, 768 and 390 px on every module, the asset page and `#/sys
 - **Changed:**
   - `site/app/app.css`: brass split by role, type tokens, all-caps removed, duplicated tab and control rules removed, the control kit moved out;
   - `site/app/iso.css`: role tokens;
-  - `site/app/index.html`: stylesheet, grouped rail, skip link;
+  - `site/app/index.html`: stylesheet, five-entry rail, skip link;
   - `site/app/app.js`: breadcrumb, focus, loading state, `#/system` route, Jump to and Settings links, skip link;
   - `site/app/command.js`: one set of status shapes, Charging as informational.
 - **Removed:** `site/brand/halberd.css`, an unused second token set.

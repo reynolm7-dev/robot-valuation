@@ -93,11 +93,10 @@ const page = (html, tab, cls = '', keep = null) => {
   document.body.classList.toggle('wideapp', cls === 'wide');
   // Older pages sit under the section of the command centre they belong to.
   const rail = { plan: 'map', line: 'map', home: 'overview', robots: 'fleet', jobs: 'production', parts: 'production', money: 'financials', notes: 'maintenance', apps: 'settings', worklog: 'fleet', scorecard: 'intelligence', explore: 'intelligence', periods: 'intelligence', analytics: 'intelligence', why: 'safety' }[tab] || tab;
-  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === rail));
-  // On a phone the rail shows four pages and More; More is marked when the page is one of those under it.
-  const sheet = $('railSheet'), more = $('railMore');
-  if (sheet) { sheet.hidden = true; more.setAttribute('aria-expanded', 'false'); more.toggleAttribute('aria-current', !!sheet.querySelector(`[data-more="${rail}"]`)); sheet.querySelectorAll('a').forEach(a => a.toggleAttribute('aria-current', a.dataset.more === rail)); }
-  crumbs(rail);
+  const group = groupOf(rail);
+  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === group?.key));
+  crumbs(rail, group);
+  sectionTabs(rail, group);
   const after = y != null && document.querySelector(keep);
   if (after) scrollBy(0, after.getBoundingClientRect().top - y); else scrollTo(0, 0);
   // A new address moves focus to the page title, so keyboard and screen reader users start at the top of the new page.
@@ -109,12 +108,28 @@ let focusNext = false;
 addEventListener('hashchange', () => { focusNext = true; });
 // Once the user acts on the new page, later redraws of it leave focus alone.
 ['pointerdown', 'keydown'].forEach(t => addEventListener(t, () => { focusNext = false; }, true));
-function crumbs(rail) {
+// The rail has five entries. Each holds one or more pages, shown as tabs under the breadcrumb.
+const RAIL_GROUPS = [
+  { key: 'agent', label: 'Agent', pages: [['agent', 'Agent'], ['intelligence', 'Intelligence']] },
+  { key: 'tasks', label: 'Tasks', pages: [['tasks', 'Tasks']] },
+  { key: 'factory', label: 'Factory', pages: [['overview', 'Overview'], ['map', 'Map'], ['fleet', 'Fleet'], ['production', 'Production']] },
+  { key: 'records', label: 'Records', pages: [['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials'], ['reports', 'Reports']] },
+  { key: 'setup', label: 'Settings', pages: [['connections', 'Connections'], ['rules', 'Routines'], ['settings', 'Settings']] },
+];
+const groupOf = rail => RAIL_GROUPS.find(g => g.pages.some(([k]) => k === rail));
+function sectionTabs(rail, group) {
+  if (!state.data || !group || group.pages.length < 2) return;
+  const html = `<nav class="sectabs" aria-label="${esc(group.label)}">${group.pages.map(([k, t]) => `<a href="#/${k}"${k === rail ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>`;
+  const bc = $('page').querySelector(':scope > nav[aria-label="Breadcrumb"]');
+  if (bc) bc.insertAdjacentHTML('afterend', html); else $('page').insertAdjacentHTML('afterbegin', html);
+}
+function crumbs(rail, group) {
   if (!state.data || !rail) return;
-  const link = rail && document.querySelector(`#tabs a[data-tab="${rail}"]`), section = link && [...link.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+  const own = group?.pages.find(([k]) => k === rail);
+  const section = group && (group.pages.length > 1 ? group.label : own[1]);
   const title = $('page').querySelector('h1')?.textContent.trim();
   const items = [[state.data.name || 'Your site', '#/overview']];
-  if (section && rail !== 'overview') items.push([section, `#/${rail}`]);
+  if (section && rail !== 'overview') items.push([section, `#/${group.pages[0][0]}`]);
   const greet = rail === 'agent' && !location.hash.startsWith('#/investigation');
   if (title && title !== section && !greet && !(rail === 'overview' && title === 'Overview')) items.push([title, null]);
   else if (items.length > 1) items[items.length - 1][1] = null; else items.push(['Overview', null]);
@@ -2540,13 +2555,6 @@ function jumpItems() {
 }
 // The skip link moves focus to the page without touching the address (the hash is the router's).
 document.addEventListener('click', e => { const k = e.target.closest('.skip'); if (!k) return; e.preventDefault(); const h = $('page').querySelector('h1') || $('main'); h.tabIndex = -1; h.focus(); });
-// More on the phone rail: opens a sheet with the pages the phone rail has no room for. Esc or a choice closes it.
-document.addEventListener('click', e => {
-  const more = $('railMore'), sheet = $('railSheet'); if (!more || !sheet) return;
-  if (more.contains(e.target)) { const open = sheet.hidden; sheet.hidden = !open; more.setAttribute('aria-expanded', String(open)); if (open) sheet.querySelector('a')?.focus(); return; }
-  if (!sheet.hidden && !sheet.contains(e.target)) { sheet.hidden = true; more.setAttribute('aria-expanded', 'false'); }
-});
-document.addEventListener('keydown', e => { const sheet = $('railSheet'); if (e.key === 'Escape' && sheet && !sheet.hidden) { sheet.hidden = true; $('railMore').setAttribute('aria-expanded', 'false'); $('railMore').focus(); } });
 function openJump() {
   if (!state.data) return;
   let dlg = $('jump');

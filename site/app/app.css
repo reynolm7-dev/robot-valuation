@@ -291,13 +291,6 @@ body:has(.rail:not([hidden])) .top .in { max-width: none }
 .rail a[aria-current] { color: var(--select); box-shadow: inset 3px 0 0 var(--accent) }
 .rail a[aria-current] .ic { border-color: var(--select) } .rail a[aria-current] svg { stroke: var(--select) }
 .rail a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
-.railmore { display: none; flex: 1 0 64px; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; background: none; border: 0; color: var(--ink-muted); font: 600 var(--fs-small)/1.1 var(--font-sans); cursor: pointer; box-shadow: inset 0 -3px 0 transparent }
-.railmore[aria-current] { color: var(--select); box-shadow: inset 0 -3px 0 var(--accent) } .railmore[aria-current] svg { stroke: var(--select) }
-.railmore:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
-.railsheet { position: fixed; z-index: 40; right: 8px; left: 8px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); max-height: calc(100vh - 140px); overflow: auto; display: grid; background: var(--surface); border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px; padding: 6px }
-.railsheet[hidden] { display: none }
-.rail .railsheet a { display: block; padding: 0 14px; min-height: 48px; line-height: 48px; color: var(--ink); text-decoration: none; font: 600 var(--fs-body)/48px var(--font-sans); border-top: 1px solid var(--hairline); flex: none; box-shadow: none }
-.rail .railsheet a:first-child { border-top: 0 } .rail .railsheet a[aria-current] { color: var(--select) }
 
 .mark { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--steel); stroke-width: 1.5; vertical-align: -3px; display: inline-block }
 .mark.watch { stroke: var(--sig-watch) } .mark.act { stroke: var(--flagged) } .mark.learning { stroke: var(--ink-muted) }
@@ -745,8 +738,6 @@ body.tvmode .shell main { max-width: none; margin: 0; padding: clamp(12px, 2vw, 
 .appgo { justify-self: start; font: 600 var(--fs-small)/1 var(--font-sans); padding: 8px 10px; border: 1px solid var(--rule-strong); margin-top: 4px }
 @media (max-width: 720px) {
   .hbig { font-size: var(--fs-display) } .jsum .hbig { font-size: var(--fs-metric) }
-  .rail a.nophone { display: none }
-  .rail .railmore { display: flex; flex: 1 1 0; min-width: 0; font-size: var(--fs-micro); gap: 2px; padding: 7px 0 6px }
   .jobtable thead { display: none } .jobtable tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--hairline) }
   .jobtable td { border: 0; padding: 2px 12px } .jobtable td:first-child, .jobtable td:nth-child(2) { grid-column: 1 / -1 }
 }

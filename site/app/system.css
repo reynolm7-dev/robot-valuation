@@ -113,16 +113,20 @@ table, .kpi .kv, .kv, .n, .num, td.n, td.num, .metric, .delta, time, .tnum { fon
 .shell:has(> .rail:not([hidden])) main, .wideapp .shell main { padding-left: var(--gutter); padding-right: var(--gutter) }
 #page { max-width: var(--content-max) }
 .rail { background: var(--nav) }
-.railgrp { display: block; padding: 10px 6px 4px; font: 600 var(--fs-micro)/1 var(--font-sans); color: var(--ink-muted); text-align: center; border-top: 1px solid var(--hairline); margin-top: 4px }
-.railset:first-of-type .railgrp { border-top: 0; margin-top: 0; padding-top: 4px }
 @media (min-width: 721px) { .rail a { padding: 5px 2px } .rail .ic { width: 36px; height: 36px } }
-@media (max-width: 720px) { .railgrp { display: none } .rail a, .railmore { font-size: var(--fs-micro); letter-spacing: 0 } }
+@media (max-width: 720px) { .rail a { font-size: var(--fs-micro); letter-spacing: 0 } }
 
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0 0 var(--space-2); padding: 0; list-style: none; font-size: var(--fs-small); color: var(--ink-muted) }
 .crumbs li { display: inline-flex; align-items: center; min-width: 0 }
 .crumbs li + li::before { content: ""; width: 6px; height: 6px; margin: 0 10px; border-top: 1.5px solid var(--rule-strong); border-right: 1.5px solid var(--rule-strong); transform: rotate(45deg); flex: none }
 .crumbs a { color: var(--ink-muted); text-decoration: none; padding: 4px 0 }
 .crumbs a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px }
+/* The pages inside one rail entry, as tabs under the breadcrumb */
+.sectabs { display: flex; gap: 4px; margin: 0 0 var(--space-4); border-bottom: 1px solid var(--hairline); overflow-x: auto; scrollbar-width: none }
+.sectabs a { flex: none; padding: 10px 14px; min-height: 44px; display: inline-flex; align-items: center; color: var(--ink-muted); text-decoration: none; font: 500 var(--fs-body)/1.2 var(--font-sans) }
+.sectabs a:hover { color: var(--ink) }
+.sectabs a[aria-current] { color: var(--select); font-weight: 600; box-shadow: inset 0 -2px 0 var(--select) }
+.sectabs a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
 .crumbs [aria-current="page"] { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch }
 .phead .pback:has(+ .phrow), body:has(.crumbs) .pback { display: none }
 #page h1:focus, #page h1:focus-visible { outline: none }
@@ -273,7 +277,6 @@ dialog[open] { animation: hb-in var(--panel-ms) var(--ease) }
 @keyframes hb-in { from { opacity: 0; transform: translateY(6px) } }
 .tip, .tipx { background: var(--surface-raised); border: 1px solid var(--rule-strong); z-index: var(--z-tip) }
 .toast { background: var(--surface-raised); color: var(--ink); border: 1px solid var(--rule-strong); z-index: var(--z-toast); font-size: var(--fs-table) }
-.railsheet { background: var(--surface-raised); z-index: var(--z-sheet) }
 
 /* Inline banners inside the panel they concern */
 .banner { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; margin: 0 0 12px; border: 1px solid var(--hairline); border-left: 3px solid var(--st-off); background: var(--surface) }
@@ -311,7 +314,6 @@ dialog[open] { animation: hb-in var(--panel-ms) var(--ease) }
 .ds .typerow code { color: var(--ink-muted); font-size: var(--fs-small) }
 .ds .spacer { display: flex; align-items: center; gap: 12px; font-size: var(--fs-small) } .ds .spacer i { display: block; height: 12px; background: var(--series-2) }
 @media (max-width: 720px) { .ds .typerow { grid-template-columns: 1fr; gap: 2px } }
-.railset { display: contents }
 .kpis .kpi.info { box-shadow: inset 0 3px 0 var(--st-info) }
 /* One tooltip (tip.js) for every [data-tip]: on hover and on keyboard focus, never the title attribute */
 .hbtip { position: absolute; max-width: min(320px, calc(100vw - 16px)); padding: 6px 10px; color: var(--ink); font: 500 var(--fs-small)/1.4 var(--font-sans); pointer-events: none; box-shadow: 0 4px 16px rgb(0 0 0 / .25) }
