@@ -45,3 +45,14 @@ test('the kinds and lower-is-better metrics line up with the metric registry', (
   for (const m of LOWER_BETTER) assert.ok(METRIC_DEFS[m], `${m} is in the registry`);
   assert.ok(!LOWER_BETTER.has('oee'));
 });
+
+test('closeProblem and reopenProblem change only the open or closed problem named', async () => {
+  const { closeProblem, reopenProblem } = await import('./factnotes.mjs');
+  const p = makeFact({ kind: 'problem', text: 'Slips', subject: 'robot:R2' }, ctx), g = makeFact({ kind: 'goal', text: 'x', metric: 'oee', target: 1 }, ctx);
+  const closed = closeProblem([p, g], p.id, { by: 'Maint', now: ctx.now + 60 });
+  assert.equal(closed[0].status, 'closed'); assert.equal(closed[0].closedBy, 'Maint'); assert.equal(closed[0].closedAt, ctx.now + 60);
+  assert.equal(closed[1], g);
+  assert.deepEqual(closeProblem([g], g.id, { by: 'x', now: 1 }), [g]);
+  const back = reopenProblem(closed, p.id)[0];
+  assert.equal(back.status, 'open'); assert.ok(!('closedBy' in back) && !('closedAt' in back));
+});

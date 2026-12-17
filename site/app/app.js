@@ -25,6 +25,7 @@ import { repeatedLines, repeatedStops, stopStory, sinceFix } from './engine/stop
 import { JOINTS, LIMITS } from './engine/rules.js';
 import { checkFix, fixLabel } from './engine/fixes.js';
 import { noteSignals, signalsLine, searchNotes, ruleSuggestions, suggestedRule } from './engine/notes.js';
+import { KINDS as FACT_KINDS, makeFact, closeProblem, reopenProblem } from './engine/factnotes.js';
 import { comparator } from './figures.js';
 import { lineFigure } from './line-figure.js';
 import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy, UR_MODELS } from './engine/line.js';
@@ -767,6 +768,34 @@ function machineRoute(id) {
 }
 // ---- Notes from the floor: what people know about a robot or machine, pinned with the signals from that moment.
 const notesOf = () => state.data.settings.notes || [];
+// Factory notes: goals, known problems and decisions, newest first, in the site settings (engine/factnotes.js).
+const factsOf = () => state.data.settings.facts || [];
+const nowSec = () => Math.floor(Date.now() / 1000);
+const factLine = n => `${FACT_KINDS[n.kind].label}: ${n.text}`;
+const factSubject = n => n.subject.startsWith('robot:') ? n.subject : 'site';
+async function saveFact(input) {
+  const n = makeFact(input, { by: myName(), now: nowSec() });
+  await saveList(state.data, 'facts', [n, ...factsOf()], `Added a note. ${factLine(n)}`, factSubject(n));
+  return n;
+}
+async function editFact(id, changes) {
+  const old = factsOf().find(n => n.id === id); if (!old) throw new Error('That note has been deleted.');
+  const n = { ...makeFact({ ...old, ...changes, id }, { by: old.by, now: old.at, source: old.source }), ...(old.closedAt ? { closedAt: old.closedAt, closedBy: old.closedBy } : {}), editedBy: myName(), editedAt: nowSec() };
+  await saveList(state.data, 'facts', factsOf().map(x => x.id === id ? n : x), `Edited a note. ${factLine(n)}`, factSubject(n));
+  return n;
+}
+async function closeFact(id) {
+  const list = closeProblem(factsOf(), id, { by: myName(), now: nowSec() }), n = list.find(x => x.id === id);
+  await saveList(state.data, 'facts', list, `Closed a known problem: ${n?.text || ''}`, n ? factSubject(n) : 'site');
+}
+async function reopenFact(id) {
+  const list = reopenProblem(factsOf(), id), n = list.find(x => x.id === id);
+  await saveList(state.data, 'facts', list, `Reopened a known problem: ${n?.text || ''}`, n ? factSubject(n) : 'site');
+}
+async function deleteFact(id) {
+  const n = factsOf().find(x => x.id === id);
+  await saveList(state.data, 'facts', factsOf().filter(x => x.id !== id), n ? `Deleted a note. ${factLine(n)}` : null, n ? factSubject(n) : 'site');
+}
 const subjectName = sub => { if (sub?.startsWith('robot:')) { const r = state.robots.find(y => y.serial === sub.slice(6)); return r ? nameOf(r) : sub.slice(6); }
   if (sub?.startsWith('machine:')) return state.machines.find(y => y.m.id === sub.slice(8))?.m.machine.name || sub.slice(8); return ''; };
 const subjectLink = sub => sub.startsWith('robot:') ? `#/robot/${encodeURIComponent(sub.slice(6))}/notes` : `#/machine/${encodeURIComponent(sub.slice(8))}`;
@@ -2619,7 +2648,7 @@ function planJob(text) {
   if (best && best[0] > 0) { state.ruleDraft = structuredClone({ id: newRuleId(), on: true, ...best[1] }); location.hash = '#/rules/new'; return best[1].name; }
   location.hash = '#/rules'; return null;
 }
-const AG = { page, pageHead, esc, mark, state, say, saveList, myName, busy, extras: agentExtras, planJob, siteKey: () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site') };
+const AG = { page, pageHead, esc, mark, state, say, saveList, myName, busy, extras: agentExtras, planJob, facts: { list: factsOf, save: saveFact, edit: editFact, close: closeFact, reopen: reopenFact, remove: deleteFact }, siteKey: () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site') };
 const ROUTES = { tasks: () => { const kit = agentKit(); workPage({ state, page, pageHead, say, saveList, myName, kit, rows: kit.rows, siteKey: AG.siteKey, busy }); }, agent: a => { const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }, investigation: id => { const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, connections: () => connectionsPage({ state, page, pageHead, say, ask }), account: accountPage, factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id }), handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {

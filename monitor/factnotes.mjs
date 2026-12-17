@@ -52,3 +52,11 @@ export function makeFact(input = {}, { by, now, source = 'person' } = {}) {
   if (p.length) throw new Error(p[0]);
   return n;
 }
+
+// Close or reopen a known problem. Other notes and other kinds are left as they are.
+export function closeProblem(list, id, { by, now }) {
+  return list.map(n => n.id === id && n.kind === 'problem' && n.status === 'open' ? { ...n, status: 'closed', closedBy: clean(by, 80), closedAt: now } : n);
+}
+export function reopenProblem(list, id) {
+  return list.map(n => n.id === id && n.kind === 'problem' && n.status === 'closed' ? (({ closedBy, closedAt, ...rest }) => ({ ...rest, status: 'open' }))(n) : n);
+}

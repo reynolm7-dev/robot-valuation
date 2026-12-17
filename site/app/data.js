@@ -34,7 +34,7 @@ export function demoData(factory = 'shop') {
   }
   // Alerts go out for the same checks as on a real site: joint current, joint temperature, safety stops.
   const alerts = d.hours.flatMap(h => (h.findings || []).filter(f => f.level === 'act' && /joint current|temperature|Safety stops/.test(f.check)).map(f => ({ at: h.periodFrom, robot: h.robot.serial, check: f.check })));
-  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, fleet: d.fleet, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [], todo: demoKeptObj(factory, 'todo'), rules: demoKept(factory, 'rules') || DEMO_RULES, fixes: demoKept(factory, 'fixes') || d.fixes || [], notes: demoKept(factory, 'notes') || demoNotes(d), work: demoKept(factory, 'work') || [] }, activity: demoKept(factory, 'activity') || [], hours: d.hours, events: d.events, reports,
+  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, fleet: d.fleet, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [], todo: demoKeptObj(factory, 'todo'), rules: demoKept(factory, 'rules') || DEMO_RULES, fixes: demoKept(factory, 'fixes') || d.fixes || [], notes: demoKept(factory, 'notes') || demoNotes(d), work: demoKept(factory, 'work') || [], facts: demoKept(factory, 'facts') || [] }, activity: demoKept(factory, 'activity') || [], hours: d.hours, events: d.events, reports,
     alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: factory === 'shop' ? d.partsCsv : null, qualityCsv: factory === 'shop' ? d.qualityCsv : null };
   made.set(factory, demo);
   return demo;
@@ -80,7 +80,7 @@ function demoKept(f, k) { try { const v = JSON.parse(localStorage.getItem(KEPT(f
 // Customer jobs and shift sign-offs, kept in the site settings with the rest (at most 30 jobs and 60 sign-offs, so the
 // settings stay small). In the demo they're kept in this browser.
 export async function saveList(data, key, list, note = null, subject = null) {
-  const max = { jobs: 30, signoffs: 60, rules: 20, fixes: 30, notes: 100, work: 60 }[key];
+  const max = { jobs: 30, signoffs: 60, rules: 20, fixes: 30, notes: 100, work: 60, facts: 60 }[key];
   if (!max) throw new Error(`Unknown list ${key}`);
   const raw = { ...data.settings, [key]: list.slice(0, max) };
   if (data.demo) { try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); } catch { /* private window */ } data.settings = raw; }
