@@ -210,7 +210,14 @@ function dataDays() {
   const end = Math.max(H.dataEnd() || 0, fleetEnd(f) || 0);
   return (end - Math.min(...ts)) / DAY;
 }
-export const kpi = ({ id, k, v, sub, sig, how, word = true }) => `<div class="kpi ${word ? sig : 'plain'}" id="${id}"><p class="kk">${k}</p><p class="kv">${v}</p><p class="ks">${word ? `${sigIcon(sig)}<span>${SIG_WORD[sig]}</span>` : ''}${sub ? `<span class="kn">${sub}</span>` : ''}</p><p class="khow">${how}</p></div>`;
+// A figure in the strip at the top of a page: the number, then its label, on one line. How it is worked out sits in
+// the (i) tooltip, not under it. A count of 0 reads as a muted "None". word: show the status word (Good, Watch, Act now)
+// on a second line, with its colour on the top edge; edge: a status colour on the top edge without the word.
+const tipText = h => String(h || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().replace(/"/g, '&quot;');
+export const kpi = ({ id, k, v, sub, sig, how, word = true, edge = null }) => {
+  const zero = ['0', 'None'].includes(String(v).trim()), line = `${word ? `${sigIcon(sig)}<span>${SIG_WORD[sig]}</span>` : ''}${sub ? `<span class="kn">${sub}</span>` : ''}`;
+  return `<div class="kpi kc ${word ? sig : edge || 'plain'}${zero ? ' zero' : ''}" id="${id}"><p class="kv">${zero ? 'None' : v}</p><p class="kk">${k}</p>${how ? `<button type="button" class="qtip kq" data-tip="${tipText(how)}" aria-label="How ${tipText(k)} is worked out">i</button>` : ''}${line ? `<p class="ks">${line}</p>` : ''}</div>`;
+};
 // Where each robot's scheduled time went, as one stacked bar a robot: the colour-coded chart of the command centre.
 const TIME = [['work', 'Working', 't-work'], ['idle', 'Waiting', 't-idle'], ['charge', 'Charging', 't-charge'], ['maint', 'Upkeep', 't-maint'], ['fault', 'Fault', 't-fault']];
 export function timeBars(rows, { max = 99 } = {}) {
@@ -632,10 +639,10 @@ function maintenancePage() {
   const PRI = { act: 'Act now', watch: 'Watch' };
   H.page(`${H.pageHead({ title: 'Maintenance', sub: 'What needs fixing, what is wearing, and when each robot is due a service.', actions: '<a class="btn secondary" href="#/notes">Notes from the floor</a>' })}
 ${simNote(all)}
-<div class="kpis">${kpi({ word: false, id: 'mAct', k: 'To act on now', v: num(nAct), sub: `and ${num(acts.length - nAct)} to watch`, sig: 'none', how: 'Findings on robots and machines, from their own normal.' })}
-${kpi({ word: false, id: 'mOver', k: 'Services overdue', v: num(overdue.length), sub: overdue.length ? `<span class="stat act">${sigIcon('act')}${esc(overdue.map(r => r.name).slice(0, 2).join(', '))}</span>` : `<span class="stat ok">${sigIcon('ok')}None</span>`, sig: 'none', how: 'Past the running hours set for their service.' })}
-${kpi({ word: false, id: 'mSoon', k: 'Services due, 14 days', v: num(soon.length), sub: '', sig: 'none', how: 'Working days estimated from each robot\'s running hours last week.' })}
-${kpi({ word: false, id: 'mWo', k: 'Suggested work orders', v: num(wo.length), sub: '', sig: 'none', how: 'One for each finding and each service due, listed below.' })}</div>
+<div class="kpis">${kpi({ word: false, edge: nAct ? 'act' : null, id: 'mAct', k: 'To act on now', v: num(nAct), sub: '', sig: 'none', how: 'Findings on robots and machines, from their own normal. All of them are in the work orders below.' })}
+${kpi({ word: false, edge: acts.length - nAct ? 'watch' : null, id: 'mWatch', k: 'To watch', v: num(acts.length - nAct), sub: '', sig: 'none', how: 'Findings that are drifting from normal but do not need action before the next shift.' })}
+${kpi({ word: false, edge: overdue.length ? 'act' : null, id: 'mOver', k: 'Services overdue', v: num(overdue.length), sub: overdue.length ? esc(overdue.map(r => r.name).slice(0, 2).join(', ')) : '', sig: 'none', how: 'Past the running hours set for their service.' })}
+${kpi({ word: false, id: 'mSoon', k: 'Services due, 14 days', v: num(soon.length), sub: '', sig: 'none', how: 'Working days estimated from each robot\'s running hours last week.' })}</div>
 <div class="cards c75"><div><h2>Upcoming service</h2>${tl}<p class="small muted cardfoot">Days estimated from each robot's running hours last week. Select a robot for its record.</p></div>
 <div><h2>Health ranking</h2>${rank}<p class="small muted cardfoot">${rows.some(r => r.level === 'learning') ? `${num(rows.filter(r => r.level === 'learning').length)} still learning their normal, not ranked yet. ` : ''}Lowest first. Calculated out of 100: less 30 for each finding to act on, 12 for each to watch${all.fleet ? ', and up to 10 for failed tasks' : ''}.</p></div></div>
 ${sensors.length ? `<div class="cards c1"><div><h2>Sensor trends</h2><div class="tablewrap"><table class="ftable stable"><thead><tr><th>Robot</th><th>Reading</th><th>Trend</th><th class="n">Now</th><th class="n">Limit</th><th>Status</th></tr></thead><tbody>${sensorRows}</tbody></table></div><p class="small muted cardfoot">The reading nearest its limit on each robot. Arms: a joint's current while moving, against its own normal, by week; Rising means it is climbing steadily, a sign of wear, before it crosses a limit. Humanoids: the hottest joint each day, last 14 days. The line across each trend is the limit.</p></div></div>` : ''}
@@ -751,7 +758,7 @@ ${ids.map((id, k) => { const y = 22 + k * RH + RH / 2, e0 = tl.find(e => e.id ==
   H.page(`${H.pageHead({ title: 'Safety', sub: 'Every stop, emergency stop and zone entry, what needs a look, and the checks behind it.' })}
 ${simNote(all)}
 <div class="kpis">${kpi({ word: false, id: 'sArm', k: 'Safety stops, 7 days', v: num(stopsN), sub: `<span class="delta">${esc(cmp(stopsN, prev.length ? stopsP : null) || 'No week before to compare')}</span>`, sig: 'none', how: 'Protective, safeguard and emergency stops, every robot.' })}
-${kpi({ word: false, id: 'sEs', k: 'Emergency stops, 7 days', v: num(es), sig: 'none', sub: es ? `<span class="stat act">${sigIcon('act')}Act now</span>` : `<span class="stat ok">${sigIcon('ok')}None</span>`, how: 'Pressed or triggered. Every one is worth a conversation.' })}
+${kpi({ word: false, id: 'sEs', k: 'Emergency stops, 7 days', v: num(es), sig: 'none', edge: es ? 'act' : null, sub: '', how: 'Pressed or triggered. Every one is worth a conversation.' })}
 ${fleet ? kpi({ word: false, id: 'sZone', k: 'Zone entries, 7 days', v: num(zone), sig: 'none', sub: `${num(slow)} slowdowns as well`, how: 'A person came inside a mobile robot or humanoid\'s safety field. Slowdowns are the robot slowing for a person nearby, as it should.' }) : ''}
 ${kpi({ word: false, id: 'sSince', k: 'Since the last emergency stop', v: since == null ? 'None' : `${num(since)} ${since === 1 ? 'day' : 'days'}`, sig: 'none', sub: lastE ? esc(lastE.name) : 'in the data Halberd holds', how: 'Counted to the end of the data.' })}</div>
 <div class="cards c75"><div><h2>Needs a look</h2>${priList}<p class="small muted cardfoot">Act now: any emergency stop, or 5 protective stops on one robot in 7 days. Watch: 3 or more stops or zone entries.</p></div>

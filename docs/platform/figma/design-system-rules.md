@@ -114,6 +114,12 @@ const jobRow = (j, k) => `<li><span class="agn-shape ${shapeOf(j.kind)}" role="i
   - One form adds or edits, in place of the Add a note button. Kind is three radio buttons; only the fields for that kind show.
   - Closed problems fold into a "N closed" disclosure, struck through. Demo notes carry a dashed "Example note" tag.
   - "Already known or decided" (`ax-known` in the brief, `wk-row known` on Tasks): a job that matches an open known problem, or that a decision still in force covers, shown with the note instead of Approve and Dismiss. A decided job says when it will come back (the review date).
+- **Figure strip** (`kpi()` in `command.js`, classes `kpis` > `kpi kc`): the summary row at the top of a page.
+  - Each figure is the number then its label on one line, with a square (i) button whose tooltip says how it is worked out. No explanation line under the figure.
+  - A second muted line only when it adds something (a status word, "and 3 machines", a basis tag).
+  - A count of 0 (or "None") reads as a muted "None" in body text, not a big zero.
+  - Only a figure that needs attention has a coloured top edge: `act` or `watch`, from the status word or `edge`.
+  - Don't add a figure that only counts the list below it.
 - **Where a figure comes from** (`.basis` tags in answers and on `#/system`): Measured, Calculated, Estimated, Projected, Recommended, and **Note** (`b-note`, solid muted border) for a line quoted from the factory notes, followed by who and when on its own line.
 - Routing is by hash (`#/agent`, `#/tasks`, `#/overview`, …) in `app.js`, which imports one module per page.
 - Each feature gets a class prefix: `agent-`/`agn-` for the Agent page, `fl-` for the floor plan, `rail` for navigation.
