@@ -12,7 +12,7 @@ import { navigationIntent } from './agent.js';
 import { workView, approve, dismiss } from './engine/work.js';
 import { jobSuggestions, markWaiting } from './work-page.js';
 import { noteSummary } from './engine/brief.js';
-import { KINDS, compareGoals } from './engine/factnotes.js';
+import { KINDS, compareGoals, dueForReview } from './engine/factnotes.js';
 import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
 
 export const agentOff = () => new URLSearchParams(location.search).get('agent') === 'off';
@@ -104,7 +104,7 @@ function noteItem(H, n, subs) {
   const esc = H.esc, about = n.subject === 'site' ? '' : `${esc(subjectName(subs, n.subject))}. `;
   const stop = t => /[.!?]$/.test(t) ? t : `${t}.`;
   const extra = n.kind === 'goal' ? `<span class="ax-fx">Target: ${esc(goalName(n.metric))} ${esc(fmtMetric(n.metric, n.target).replace(/\.0(%| )/, '$1'))} a ${n.per}.</span>`
-    : n.kind === 'decision' ? `<span class="ax-fx">Why: ${esc(stop(n.why))}</span>${n.until ? `<span class="ax-fx">Look again on ${esc(dateLong(n.until))}.</span>` : ''}` : '';
+    : n.kind === 'decision' ? `<span class="ax-fx">Why: ${esc(stop(n.why))}</span>${n.until ? `<span class="ax-fx">${n.until < new Date().toISOString().slice(0, 10) ? 'Was due to be looked at again on' : 'Look again on'} ${esc(dateLong(n.until))}.</span>` : ''}` : '';
   const closed = n.kind === 'problem' && n.status === 'closed';
   const acts = [`<button type="button" class="linkbtn" data-fedit="${esc(n.id)}">Edit</button>`,
     n.kind === 'problem' ? `<button type="button" class="linkbtn" data-f${closed ? 'reopen' : 'close'}="${esc(n.id)}">${closed ? 'Reopen' : 'Close'}</button>` : '',
@@ -137,8 +137,11 @@ function goalsNow(H, kit) {
 }
 function notesHtml(H, kit, ex) {
   const esc = H.esc, F = H.facts, list = F ? F.list() : [], subs = subjectsOf(H, kit);
-  const groups = Object.entries(KINDS).map(([k, K]) => {
-    const mine = list.filter(n => n.kind === k), open = mine.filter(n => !(k === 'problem' && n.status === 'closed')), shut = mine.filter(n => !open.includes(n));
+  // Decisions whose review date has passed come first, under To review, and leave the Decisions group.
+  const due = dueForReview(list, nowS());
+  const review = due.length ? `<h3 class="ax-fh">To review</h3><ul class="ax-flist ax-due">${due.map(n => noteItem(H, n, subs)).join('')}</ul>` : '';
+  const groups = review + Object.entries(KINDS).map(([k, K]) => {
+    const mine = list.filter(n => n.kind === k && !due.includes(n)), open = mine.filter(n => !(k === 'problem' && n.status === 'closed')), shut = mine.filter(n => !open.includes(n));
     if (!mine.length) return '';
     return `<h3 class="ax-fh">${esc(K.plural)}</h3>${open.length ? `<ul class="ax-flist">${open.map(n => noteItem(H, n, subs)).join('')}</ul>` : ''}${shut.length ? `<details class="ax-closed"><summary>${shut.length} closed</summary><ul class="ax-flist">${shut.map(n => noteItem(H, n, subs)).join('')}</ul></details>` : ''}`;
   }).join('');
@@ -208,7 +211,7 @@ function briefHtml(H, kit, jobs, open, known = []) {
   const cards = shown.length ? `<ul class="ax-cards">${shown.map(card).join('')}</ul>${jobs.length > shown.length || open ? `<p class="ax-more"><a href="#/tasks">${jobs.length > shown.length ? `${jobs.length - shown.length} more waiting in Tasks` : 'Open Tasks'}</a>${open ? `, ${open} open task${open === 1 ? '' : 's'} with people` : ''}</p>` : ''}`
     : `<p class="ax-more">${kit.agentOff ? 'Halberd is paused, so it is not suggesting jobs.' : 'Nothing needs a decision. Every suggestion has been approved or dismissed.'}</p>`;
   return `<div class="ax-msg">${AV}<div><p class="ax-who"><b>Halberd</b>This week against last</p>
-<p class="ax-say">${greeting()}. ${esc(noteSummary({ changed: C, waiting: jobs, goals: goalsNow(H, kit) }))}</p>${win}${cards}${knownHtml(H, known)}
+<p class="ax-say">${greeting()}. ${esc(noteSummary({ changed: C, waiting: jobs, goals: goalsNow(H, kit), reviews: H.facts ? dueForReview(H.facts.list(), nowS()) : [] }))}</p>${win}${cards}${knownHtml(H, known)}
 <p class="ax-fine">Approving makes a task for a person; nothing is sent to a machine.</p></div></div>`;
 }
 

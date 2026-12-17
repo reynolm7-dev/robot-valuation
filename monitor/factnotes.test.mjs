@@ -82,3 +82,14 @@ test('matchProblem finds an open problem on the same robot with a word in common
   assert.equal(matchProblem({ title: 'Cell 3: deburr and pack has spare time' }, [p], { subject: 'robot:R3', name: 'Cell 3: deburr and pack' }), null, 'only the name and filler in common');
   assert.equal(matchProblem({ title: 'Conveyor sensor faults' }, [site]), site, 'site-wide finding meets site problem');
 });
+
+test('a decision holds until its review date, then is due to be looked at again', async () => {
+  const { activeDecisions, dueForReview } = await import('./factnotes.mjs');
+  const now = Date.parse('2027-03-01T15:00:00Z') / 1000;
+  const d = (text, until, subject = 'robot:R1') => makeFact({ kind: 'decision', text, why: 'because', until, subject }, ctx);
+  const list = [d('open-ended', ''), d('today', '2027-03-01'), d('passed', '2027-02-28'), d('older', '2027-01-10'), d('other robot', '', 'robot:R2'),
+    makeFact({ kind: 'problem', text: 'x', subject: 'robot:R1' }, ctx)];
+  assert.deepEqual(activeDecisions(list, 'robot:R1', now).map(n => n.text), ['open-ended', 'today']);
+  assert.deepEqual(activeDecisions(list, null, now).map(n => n.text), ['open-ended', 'today', 'other robot']);
+  assert.deepEqual(dueForReview(list, now).map(n => n.text), ['older', 'passed']);
+});

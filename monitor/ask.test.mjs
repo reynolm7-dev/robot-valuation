@@ -90,3 +90,18 @@ test('a note on a robot is only quoted when the lines about that robot share a w
   const texts = ask('maintenance', C).blocks.filter(b => b.kind === 'note').map(b => b.text);
   assert.deepEqual(texts, ['Known problem in your notes: "Battery swaps are late"']);
 });
+
+test('a recommendation that a current decision covers says what was decided instead; an expired one is flagged', () => {
+  const now = Date.parse('2027-01-10T12:00:00Z') / 1000;
+  const dec = until => ({ id: 'd', kind: 'decision', subject: 'robot:AMR-008', text: 'Keep the old battery until the spring order', why: 'Budget', until, by: 'Lead', at: now });
+  const plain = ask('maintenance', ctx).blocks.filter(b => b.kind === 'recommendation' && b.href === '#/x/AMR-008');
+  assert.ok(plain.length, 'the plain answer recommends work on AMR-008 (its battery finding)');
+  const a = ask('maintenance', { ...ctx, now, facts: [dec('2027-03-01')] }).blocks;
+  assert.ok(!a.some(b => b.kind === 'recommendation' && b.href === '#/x/AMR-008'));
+  const n = a.find(b => b.kind === 'note' && /Already decided/.test(b.text));
+  assert.match(n.text, /^Already decided in your notes: "Keep the old battery until the spring order" Why: Budget\. To be looked at again on 1 March 2027\. Halberd would otherwise suggest: /);
+  const other = ask('maintenance', { ...ctx, now, facts: [{ ...dec(''), text: 'Paint the bay floor in March', why: '' }] }).blocks;
+  assert.ok(other.some(b => b.kind === 'recommendation' && b.href === '#/x/AMR-008'), 'a decision on something else leaves the advice');
+  const late = ask('asset', { ...ctx, now, facts: [dec('2027-01-01')] }, 'AMR-008').blocks.find(b => b.kind === 'note');
+  assert.match(late.text, /It was to be looked at again on 1 January 2027\.$/);
+});

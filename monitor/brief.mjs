@@ -38,7 +38,14 @@ export function goalSentence(goals = []) {
   return '';
 }
 
-export function noteSummary({ changed, waiting = [], goals = [] }) {
+// One sentence on decisions whose review date has passed (dueForReview() output), or '' when there are none.
+export function reviewSentence(due = []) {
+  if (!due.length) return '';
+  return due.length === 1 ? `One decision is due to be looked at again: "${due[0].text}".`
+    : `${count(due.length)} decisions are due to be looked at again, starting with "${due[0].text}".`;
+}
+
+export function noteSummary({ changed, waiting = [], goals = [], reviews = [] }) {
   const out = [];
   const C = changed;
   if (C?.byAsset?.length) {
@@ -52,6 +59,7 @@ export function noteSummary({ changed, waiting = [], goals = [] }) {
     }
   } else out.push('There is not a full week to compare yet, so this note starts with what needs a decision.');
   const g = goalSentence(goals); if (g) out.push(g);
+  const r = reviewSentence(reviews); if (r) out.push(r);
   if (waiting.length) {
     const first = waiting.length > 1 ? `: start with ${inSentence(waiting[0].title)}` : `: ${inSentence(waiting[0].title)}`;
     out.push(`${count(waiting.length)} job${waiting.length > 1 ? 's are' : ' is'} waiting for your approval${first}.`);

@@ -9,7 +9,7 @@
 //        util10 (scenario(..., 'util', 10)), weak (weakest()), periodWords }
 import { insights } from './intel.mjs';
 import { METRICS } from './anomaly.mjs';
-import { KINDS, related } from './factnotes.mjs';
+import { KINDS, related, activeDecisions } from './factnotes.mjs';
 import { fmtMetric, METRIC_DEFS } from './metrics.mjs';
 
 export const KIND_LABEL = { fact: 'Fact', calculated: 'Calculated', estimate: 'Estimate', prediction: 'Prediction', recommendation: 'Recommendation', note: 'Note' };
@@ -177,7 +177,8 @@ function askCore(id, ctx, assetId) {
 const TOPIC_METRICS = { today: ['oee', 'volume', 'availability'], changed: ['volume', 'throughput'], output: ['volume', 'throughput', 'oee'], line: ['volume', 'oee'],
   downtime: ['downtime', 'availability', 'lostProduction'], faults: ['failures', 'faultTime'], maintenance: ['maintenanceTime', 'failures'],
   unitcost: ['costPerUnit'], cost: ['costPerHour', 'opex'], util10: ['utilisation'], weakest: ['roi', 'payback'], invest: ['utilisation'] };
-const dayMonth = sec => new Date(sec * 1000).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
+const stop = t => /[.!?]$/.test(t) ? t : `${t}.`;
+const longDate = d => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const fig = (m, v) => fmtMetric(m, v).replace(/\.0(%| |$)/, '$1');
 
 // The notes that bear on an answer: for an asset, its own open problems, decisions and goals; for a topic, notes on the
@@ -196,7 +197,19 @@ function withNotes(a, ctx, assetId) {
   // long answer does not pull it in.
   const hrefOf = sub => rows.find(r => `robot:${r.id}` === sub)?.href;
   const textFor = n => n.subject === 'site' ? text : `${a.q} ${a.blocks.filter(b => b.href && b.href === hrefOf(n.subject)).map(b => b.text).join(' ')}`;
-  const quoted = facts.filter(n => n.kind !== 'goal' && subjects.has(n.subject) && (assetId || related(n, textFor(n), nameOf(n.subject)))).slice(0, 2);
+  // A recommendation on a robot that an active decision already covers (same robot, a word in common) is not repeated
+  // as advice: the answer says what was decided and why, and keeps the suggestion for when it is looked at again.
+  const now = ctx.now ?? Math.floor(Date.now() / 1000), active = activeDecisions(facts, null, now), used = new Set();
+  const rewrite = b => {
+    if (b.kind !== 'recommendation' || !b.href) return b;
+    const r = rows.find(x => x.href === b.href), about = a.blocks.filter(x => x.href === b.href).map(x => x.text).join(' ');
+    const d = r && active.find(n => n.subject === `robot:${r.id}` && related(n, about, r.name));
+    if (!d) return b;
+    used.add(d.id);
+    return B('note', `Already decided in your notes: "${d.text}"${d.why ? ` Why: ${stop(d.why)}` : ''}${d.until ? ` To be looked at again on ${longDate(d.until)}.` : ''} Halberd would otherwise suggest: ${b.text}`, b.href, d);
+  };
+  const ab = a.blocks.map(rewrite);
+  const quoted = facts.filter(n => n.kind !== 'goal' && !used.has(n.id) && subjects.has(n.subject) && (assetId || related(n, textFor(n), nameOf(n.subject)))).slice(0, 2);
   const add = [];
   const g = goals[0];
   if (g) {
@@ -204,10 +217,10 @@ function withNotes(a, ctx, assetId) {
     add.push(B('note', `Goal in your notes: "${g.text}"`, null, g));
     if (v != null && Number.isFinite(v)) add.push(B('calculated', `${name} ${nameOf(g.subject) ? `on ${nameOf(g.subject)} ` : ''}is ${fig(g.metric, v)} against the goal of ${fig(g.metric, g.target)}${['volume', 'failures', 'downtime'].includes(g.metric) ? ` a ${g.per}` : ''}.`));
   }
-  for (const n of quoted) add.push(B('note', `${KINDS[n.kind].label} in your notes: "${n.text}"${n.kind === 'decision' && n.why ? ` Why: ${n.why}` : ''}`, null, n));
-  if (!add.length) return a;
-  const k = a.blocks.findIndex(b => b.kind === 'recommendation');
-  const blocks = k < 0 ? [...a.blocks, ...add] : [...a.blocks.slice(0, k), ...add, ...a.blocks.slice(k)];
+  for (const n of quoted) add.push(B('note', `${KINDS[n.kind].label} in your notes: "${n.text}"${n.kind === 'decision' && n.why ? ` Why: ${stop(n.why)}` : ''}${n.kind === 'decision' && !active.includes(n) ? ` It was to be looked at again on ${longDate(n.until)}.` : ''}`, null, n));
+  if (!add.length && !used.size) return a;
+  const k = ab.findIndex(b => b.kind === 'recommendation');
+  const blocks = k < 0 ? [...ab, ...add] : [...ab.slice(0, k), ...add, ...ab.slice(k)];
   return { ...a, blocks };
 }
 

@@ -44,3 +44,11 @@ test('goals: the one furthest short is named with who set it, and met goals are 
   const s = noteSummary({ changed: changed(10, 10, [asset('Cell 1', 0, null)]), goals: [{ goal: goal('oee', 0.75), actual: 0.8, state: 'met' }] });
   assert.equal(s, 'Output is level with last week. You are meeting your goal for OEE: 80% against 75%. Nothing is waiting for your approval.');
 });
+
+test('decisions past their review date are named in the note', async () => {
+  const { reviewSentence } = await import('./brief.mjs');
+  assert.equal(reviewSentence([]), '');
+  assert.equal(reviewSentence([{ text: 'Cell 3 runs one shift' }]), 'One decision is due to be looked at again: "Cell 3 runs one shift".');
+  assert.equal(reviewSentence([{ text: 'A' }, { text: 'B' }]), 'Two decisions are due to be looked at again, starting with "A".');
+  assert.match(noteSummary({ changed: null, reviews: [{ text: 'A' }] }), /One decision is due to be looked at again: "A"\. Nothing is waiting/);
+});

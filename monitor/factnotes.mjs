@@ -102,3 +102,16 @@ export function related(note, text, name = '') {
   const mine = stems(text, ignore);
   return [...stems(`${note.text} ${note.why || ''}`, ignore)].some(w => mine.has(w));
 }
+
+// ---- Decisions -------------------------------------------------------------------------------------------------------
+// A decision holds until its review date ("until"); after that it is due to be looked at again. Dates are compared as
+// YYYY-MM-DD in UTC, so a decision "until 1 March" still holds on 1 March.
+const today = now => new Date(now * 1000).toISOString().slice(0, 10);
+export function activeDecisions(list = [], subject, now) {
+  const d = today(now);
+  return list.filter(n => n.kind === 'decision' && (subject == null || n.subject === subject) && (!n.until || n.until >= d));
+}
+export function dueForReview(list = [], now) {
+  const d = today(now);
+  return list.filter(n => n.kind === 'decision' && n.until && n.until < d).sort((a, b) => a.until < b.until ? -1 : 1);
+}
