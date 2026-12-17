@@ -560,7 +560,7 @@ The guide also gives IT a one-page data list. It extends the "What's sent" parag
 |---|---|---|
 | Connector conformance | One suite every connector passes: identity, browse, subscribe, units, clock handling, reconnect after the server restarts, reconnect after the network drops, gap reported, no write calls | `npm test` with fakes; CI with simulators |
 | Read-only proof | For RTDE, a fake controller records every command byte the client sends and fails on anything but version, setup-outputs, start and pause. For OPC UA, a static check plus a test server that fails on any write or call | `npm test` |
-| URSim | `universalrobots/ursim_e-series` as a container, then `probe.mjs` and a short `demo.mjs --quick` run | A separate workflow, weekly and on demand, because the image is large and slow to start |
+| URSim | `universalrobots/ursim_e-series` as a container, then `probe.mjs` and a short `tools/ursim-demo.mjs --quick` run | A separate workflow, weekly and on demand, because the image is large and slow to start |
 | OPC UA test server | A `node-opcua` sample server with a known address space, started in the test | `npm test` in the gateway package |
 | MQTT broker | Eclipse Mosquitto as a CI service container | Gateway CI |
 | Connection loss and recovery | A fault proxy (Toxiproxy, or a small Node proxy) between gateway and simulator, and between gateway and a fake ingest server: drops, delays, resets, half-open sockets, 500s, 401s, 413s | Gateway CI |

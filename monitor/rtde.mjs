@@ -5,6 +5,9 @@ import net from 'node:net';
 import { EventEmitter } from 'node:events';
 
 const CMD = { VERSION: 86, URCONTROL_VERSION: 118, TEXT: 77, DATA: 85, SETUP_OUTPUTS: 79, START: 83, PAUSE: 80 };
+// The only commands this client may send. Setting up inputs ('I', 73) and sending a data package ('U', 85) are how
+// RTDE writes to a robot, and neither is here; #request refuses anything not in this list.
+export const SENDABLE = Object.freeze([CMD.VERSION, CMD.URCONTROL_VERSION, CMD.SETUP_OUTPUTS, CMD.START, CMD.PAUSE]);
 
 // Byte size and reader for every RTDE data type. All values are big-endian.
 const TYPES = {
@@ -70,6 +73,7 @@ export class RtdeClient extends EventEmitter {
 
   #request(cmd, payload) {
     return new Promise((resolve, reject) => {
+      if (!SENDABLE.includes(cmd)) return reject(new Error(`RTDE: command ${cmd} would write to the robot, so it is not sent`));
       const t = setTimeout(() => reject(new Error(`RTDE: no reply to command ${String.fromCharCode(cmd)}`)), this.timeoutMs);
       this.waiters.push({ cmd, resolve: b => { clearTimeout(t); resolve(b); } });
       this.sock.write(packet(cmd, payload));

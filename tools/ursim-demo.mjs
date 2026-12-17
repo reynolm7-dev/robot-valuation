@@ -3,14 +3,15 @@
 // faults introduced on purpose, so the report has something to find.
 //
 //   docker run -d --name ursim -p 29999:29999 -p 30001-30004:30001-30004 -p 6080:6080 universalrobots/ursim_e-series
-//   node monitor/demo.mjs            (about 7 minutes; --quick for about 2)
+//   node tools/ursim-demo.mjs        (about 7 minutes; --quick for about 2)
 //
-// This sends motion programs. It only talks to localhost, the simulator, and must never point at a real robot.
+// This sends motion programs and Dashboard control commands. It only talks to localhost, the simulator, and must never
+// point at a real robot. It lives in tools/, not monitor/, so it is never part of what a factory copies, and the
+// monitor's own Dashboard helper refuses control commands.
 import net from 'node:net';
 import { parseArgs } from 'node:util';
-import { dashboard } from './dashboard.mjs';
-import { record } from './record.mjs';
-import { writeReport } from './report.mjs';
+import { record } from '../monitor/record.mjs';
+import { writeReport } from '../monitor/report.mjs';
 
 const HOST = '127.0.0.1';
 const { values: a } = parseArgs({ options: { quick: { type: 'boolean' }, out: { type: 'string', default: 'monitor/runs/demo.jsonl' } } });
@@ -35,6 +36,20 @@ end
 const send = script => new Promise((res, rej) => {
   const s = net.createConnection({ host: HOST, port: 30002 }, () => s.end(script, res));
   s.on('error', rej);
+});
+// Simulator-only Dashboard Server client (port 29999): sends any command, so it stays here and never in monitor/.
+const dashboard = (host, cmd) => new Promise((resolve, reject) => {
+  if (host !== '127.0.0.1') return reject(new Error('ursim-demo: simulator on localhost only'));
+  const s = net.createConnection({ host, port: 29999 });
+  let buf = '', greeted = false;
+  const t = setTimeout(() => { s.destroy(); reject(new Error(`dashboard: no reply to "${cmd}"`)); }, 5000);
+  s.on('data', d => {
+    buf += d.toString('latin1');
+    if (!buf.includes('\n')) return;
+    if (!greeted) { greeted = true; buf = ''; s.write(cmd + '\n'); return; }
+    clearTimeout(t); s.end(); resolve(buf.trim());
+  });
+  s.on('error', e => { clearTimeout(t); reject(e); });
 });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 

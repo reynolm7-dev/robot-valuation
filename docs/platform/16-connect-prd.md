@@ -325,7 +325,7 @@ Requirements are in section 10.
    only with `PolyscopeVersion`, `get serial number`, `get robot model` and `get loaded program`. Requirement SAF-2
    replaces this with a fixed allowlist of query commands enforced inside the module, with a test, so a control command
    cannot be sent even by mistake.
-3. **Simulator demo** (`monitor/demo.mjs`) sends motion programs on port 30002 and Dashboard control commands, hard-wired
+3. **Simulator demo** (now `tools/ursim-demo.mjs`) sends motion programs on port 30002 and Dashboard control commands, hard-wired
    to 127.0.0.1. Requirement SAF-3: it is removed from the gateway package, so it is never copied to a factory PC.
 4. **Robot settings.** The install guide asks the integrator to enable only the Dashboard Server and RTDE under the
    robot's security settings, and to leave the robot in local control unless the factory needs remote control for its
@@ -689,7 +689,9 @@ does not claim certification or conformance.
 |---|---|
 | SAF-1 | RTDE client sends only the commands listed in section 6.1; a unit test fails on any other command |
 | SAF-2 | Dashboard Server module enforces an allowlist of query commands, with a test |
-| SAF-3 | Simulator tools that send motion or control commands (`monitor/demo.mjs`) are not part of the gateway package |
+| SAF-3 | Simulator tools that send motion or control commands (`tools/ursim-demo.mjs`) are not part of the gateway package |
+
+SAF-1 to SAF-3 were met on 17 December 2026; `monitor/readonly.test.mjs` holds the tests.
 | SAF-4 | OPC UA connector exposes no write or method call; MQTT connector exposes no publish; each checked by a test |
 | SAF-5 | Halberd never presents itself as a safety system. Safety stops are counted from the equipment's own records, as `METRIC_DEFS.safetyEvents` says today |
 | SAF-6 | Any recommendation about a machine says to follow the machine's safety procedure |

@@ -42,13 +42,13 @@ Rules applied:
 
 | Capability | What it is | Where it lives | Status | Evidence | Gap to production |
 |---|---|---|---|---|---|
-| UR RTDE client | Read-only RTDE v2 client: negotiates, subscribes to 20 output fields at 10 Hz, decodes them | `monitor/rtde.mjs` | Works but untested in a real factory | Brain note `brain/monitor-ursim.md`: URSim 5.26 accepts every field. A URSim recording exists locally (`monitor/runs/demo.jsonl`, git-ignored). No unit test of decoding; `check.test.mjs` replaces the probe with a stub | First real robot; a decode test from recorded bytes; a test that only allowed commands are written (SAF-1) |
-| UR Dashboard Server queries | Identity (software, serial, model) and the loaded program once a minute | `monitor/dashboard.mjs` | Works but untested in a real factory | Used against URSim. No unit test | `dashboard()` sends any string; an allowlist of query commands with a test (SAF-2); confirm behaviour in local control |
+| UR RTDE client | Read-only RTDE v2 client: negotiates, subscribes to 20 output fields at 10 Hz, decodes them | `monitor/rtde.mjs` | Works but untested in a real factory | Brain note `brain/monitor-ursim.md`: URSim 5.26 accepts every field. A URSim recording exists locally (`monitor/runs/demo.jsonl`, git-ignored). `monitor/readonly.test.mjs` (17 December 2026): decode test against a stand-in server, and a test that only stream set-up commands are sent; the client refuses any other command (SAF-1 done) | First real robot; a decode test from recorded robot bytes |
+| UR Dashboard Server queries | Identity (software, serial, model) and the loaded program once a minute | `monitor/dashboard.mjs` | Works but untested in a real factory | Used against URSim. `monitor/readonly.test.mjs`: control commands refused before connecting (SAF-2 done, 17 December 2026) | Confirm behaviour in local control |
 | Gateway agent | All-day monitor: hourly summaries, 2-minute stop windows, raw data with a disk cap, reconnects, baseline and findings | `monitor/agent.mjs` | Works but untested in a real factory | 7 tests in `monitor/agent.test.mjs` with a synthetic robot (summaries add up, stop window, outage, offline mode, raw cap, baseline across restart, program changes). Reconnect loop (`run()`) has no automated test | File name collision (section 3); one process per robot; no heartbeat between hours; no clock check; Windows untested; no per-device identity |
 | Outbox and upload | Disk queue with atomic writes, oldest-first upload, retries with backoff, reject folder, 60-day sent copies | `monitor/outbox.mjs` | Works but untested in a real factory | Outage and offline tests in `agent.test.mjs` against a local HTTP server | No size cap; a persistent non-reject failure blocks the queue; no integrity hash |
 | Setup check | Ten-second check of Node, config, Dashboard Server, one second of RTDE, and upload; result shown on the Connect page | `monitor/check.mjs` | Works but untested in a real factory | 3 tests in `monitor/check.test.mjs` with stubbed robot and poster | No clock check; not yet run by a factory's IT |
 | Probe, record and report tools | Developer tools: identity and one second of data; record to JSON Lines; HTML report | `monitor/probe.mjs`, `monitor/record.mjs`, `monitor/report.mjs` | Works but untested in a real factory | Used on URSim; `monitor/sample/simulated-ur5-report.html` | Internal tools; fine as they are |
-| Simulator demo | Sends motion programs and Dashboard control commands to URSim on 127.0.0.1 | `monitor/demo.mjs` | Demo or simulated only | Hard-wired to localhost | Must not ship to factory PCs; the Connect page tells people to copy the whole `monitor` folder (SAF-3) |
+| Simulator demo | Sends motion programs and Dashboard control commands to URSim on 127.0.0.1 | `tools/ursim-demo.mjs` | Demo or simulated only | Refuses any host but localhost; moved out of `monitor/` on 17 December 2026, and a test fails if control code appears there (SAF-3 done) | None |
 | Ingest function and site tokens | `monitor_ingest`: hashed site token, size limit, daily limit, idempotent by file name | `supabase/monitor.sql` | Works but untested in a real factory | `supabase/tests/monitor.test.sql`, run in CI on pull requests | One token per site, not per gateway; no schema check; indexed on received time, not equipment time; no real factory traffic yet |
 | Self-serve site creation | A signed-in user adds a site and gets its token once, up to 5 sites | `supabase/sites.sql`, `connectPage` in `site/app/app.js` | Production-ready | `supabase/tests/sites.test.sql`; browser checks | None blocking. Token handling moves to gateway enrolment later |
 | Connect page and setup checklist | Steps for the factory PC, `agent.json` download, live checklist (check, started, first summary) polling every 15 s | `connectPage`, `setupLines`, `watchSetup` in `site/app/app.js`; `setupStatus` in `site/app/data.js` | Works but untested in a real factory | Browser sweep covers the page; no real site has completed it | Covers UR only; no per-asset connection routes; text points at Windows steps that are untested |
@@ -120,9 +120,9 @@ Rules applied:
    address until known) is now in every summary, event and start-status name, with a two-agent test.
 3. **CNC and every machine other than a UR arm is demo only.** The hour format exists; no adapter does, and real sites load
    no machine data. OPC UA, MQTT, generic CSV ingestion and the equipment list import are not started.
-4. **Control paths are excluded by habit, not enforcement.** The RTDE client has no input functions, but no test proves
-   it. The Dashboard Server helper sends any command it is given. The simulator demo that sends motion programs sits in
-   the folder the factory is told to copy.
+4. **Control paths are excluded by habit, not enforcement.** Fixed on 17 December 2026: the RTDE client refuses any
+   command but stream set-up, the Dashboard helper refuses anything but read commands, the simulator demo moved to
+   `tools/`, and `monitor/readonly.test.mjs` proves all three.
 5. **Gateway hardening.** No outbox cap, no dead-letter handling, no clock check, no heartbeat shorter than an hour, one
    process per robot, no per-device identity, and the documented Windows task runs as SYSTEM with highest privileges.
 6. **OEE without quality.** OEE is shown with quality taken as 100% when no counts exist. It is labelled, but it breaks
@@ -140,7 +140,7 @@ Rules applied:
 | [08-foundation.md](08-foundation.md), limitations | Data comes from "the fleet adapters in development" | No fleet adapter code exists; `monitor/fleet.mjs` is a simulator |
 | `monitor/machines.mjs` header | "Each machine's adapter sends one summary an hour" | No machine adapter exists |
 | [13-implementation-audit.md](13-implementation-audit.md) | The SQL and RLS suite does not run in CI | It now runs in `test.yml` on pull requests, but not in the deploy workflow `pages.yml` |
-| `monitor/rtde.mjs` header | The demo program is `demo-robot.mjs` | The file is `monitor/demo.mjs` |
+| `monitor/rtde.mjs` header | The demo program is `demo-robot.mjs` | Fixed 17 December 2026: the header now names `tools/ursim-demo.mjs` |
 | [05-data-model.md](05-data-model.md), integrations | REST API "Built" | Built, as one unversioned RPC with no external consumer yet |
 
 ## 5. Counts

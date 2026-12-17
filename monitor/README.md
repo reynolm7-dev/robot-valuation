@@ -6,8 +6,10 @@ Plan: Linear STA-57 and "Plan: monitoring first".
 
 **Read-only.** `agent.mjs`, `record.mjs` and `probe.mjs` only read the robot's standard Real-Time Data Exchange
 interface (RTDE, port 30004) and Dashboard Server (port 29999). Nothing is installed on the robot and its program
-isn't touched. `demo.mjs` is the one exception: it sends motion programs, so it only ever talks to the simulator on
-localhost.
+isn't touched. This is enforced in code and tested in `readonly.test.mjs`: the RTDE client can only send the commands
+that set up and start an output stream, and the Dashboard helper refuses anything that isn't a read command. The
+simulator demo, which does send motion programs, lives in `tools/ursim-demo.mjs`, outside this folder, and only talks
+to localhost.
 
 ## Try it on the simulator
 
@@ -21,7 +23,7 @@ Then (wait about a minute for it to start):
 
 ```bash
 node monitor/probe.mjs              # identity and one second of data
-node monitor/demo.mjs --quick       # about 2 minutes; without --quick, about 7
+node tools/ursim-demo.mjs --quick   # about 2 minutes; without --quick, about 7
 ```
 
 The demo runs a pick-and-place loop with a 1 kg payload as the baseline, stops the program for a while, then runs it
@@ -257,7 +259,7 @@ by Universal Robots A/S or the OPC Foundation.
 | `analyse.mjs` | Everything about one robot in a week: findings, shifts, wear, spares, energy, stops, risk, and the weekly report. Pure; `weekly.mjs` and the app both use it |
 | `demo-site.mjs` | The website's demo factory: three simulated robots, six weeks ending now, stops, parts log and inspection results. Tests in `demo-site.test.mjs` |
 | `sha256.mjs` | SHA-256 without Node, for the service record's fingerprint in the browser |
-| `demo.mjs` | Simulator-only demo with faults introduced on purpose |
+| `readonly.test.mjs` | Proves the robot connections are read-only: RTDE commands, Dashboard allowlist, no control code in this folder |
 | `probe.mjs` | Quick connection check |
 | `check.mjs` | Ten-second setup check for IT, with fixes, sent to the Connect page. Tests in `check.test.mjs` |
 | `agent.mjs` | All-day monitor: hourly summaries, stop windows, raw data with a cap, reconnects. Tests in `agent.test.mjs` |

@@ -1,9 +1,15 @@
-// Reads identity and status from the Universal Robots Dashboard Server (port 29999). Only read commands are used
-// here; the demo program (demo-robot.mjs) is the one place that sends control commands, and only to a simulator.
+// Reads identity and status from the Universal Robots Dashboard Server (port 29999). Read-only by construction: only
+// the commands in READ_COMMANDS can be sent, and anything else (power on, play, load, stop, brake release, ...) is
+// refused before a connection is opened. The simulator demo (tools/ursim-demo.mjs) has its own client and is not
+// part of the monitor folder.
 import net from 'node:net';
+
+export const READ_COMMANDS = Object.freeze(['PolyscopeVersion', 'get serial number', 'get robot model', 'get loaded program',
+  'robotmode', 'safetystatus', 'safetymode', 'programState', 'running', 'is in remote control', 'get operational mode', 'version']);
 
 export function dashboard(host, cmd, { port = 29999, timeoutMs = 5000 } = {}) {
   return new Promise((resolve, reject) => {
+    if (!READ_COMMANDS.includes(cmd)) return reject(new Error(`dashboard: "${cmd}" is not a read command, so Halberd will not send it`));
     const s = net.createConnection({ host, port });
     let buf = '', greeted = false;
     const t = setTimeout(() => { s.destroy(); reject(new Error(`dashboard: no reply to "${cmd}"`)); }, timeoutMs);

@@ -9,7 +9,7 @@
   synthetic robot in `monitor/rules.test.mjs`.
 - `set_payload` in the program changes the simulated joint currents, which makes it the easiest fault to inject.
 - At 10 Hz a 5.6 s cycle reads as 5.6 or 5.7 s from sample timing alone; don't treat that jitter as drift.
-- `demo.mjs` sends motion programs on port 30002. Keep it pointed at localhost only.
+- `tools/ursim-demo.mjs` sends motion programs on port 30002. It refuses any host but localhost and stays out of `monitor/` (a test fails if control code appears there).
 - The agent (`agent.mjs`) maps controller time onto the PC clock once per connection, so summaries line up across
   controller restarts. `rules.mjs` carries the cycle start pose and the samples since the last cycle start between
   hourly chunks (`ref`, `carry`); without them cycles spanning the hour are lost or counted twice.
