@@ -68,3 +68,17 @@ test('compareGoals ranks goals furthest short first, then met, then no data, and
   assert.deepEqual(compareGoals([g('oee', 0.5, 'nan')], () => NaN).map(x => x.state), ['none']);
   assert.deepEqual(compareGoals(), []);
 });
+
+test('matchProblem finds an open problem on the same robot with a word in common, and nothing else', async () => {
+  const { matchProblem, closeProblem } = await import('./factnotes.mjs');
+  const p = makeFact({ kind: 'problem', text: 'Safety stops from the light curtain on Cell 3', subject: 'robot:R3' }, ctx);
+  const grip = makeFact({ kind: 'problem', text: 'Gripper slips on wet parts', subject: 'robot:R2' }, ctx);
+  const site = makeFact({ kind: 'problem', text: 'Conveyor sensor misreads in low light', subject: 'site' }, ctx);
+  const s = { title: 'Cell 3: deburr and pack: safety stops', action: 'Look at what trips the stops.' };
+  assert.equal(matchProblem(s, [grip, p], { subject: 'robot:R3', name: 'Cell 3: deburr and pack' }), p);
+  assert.equal(matchProblem(s, [p], { subject: 'robot:R2' }), null, 'different robot');
+  assert.equal(matchProblem(s, closeProblem([p], p.id, { by: 'x', now: 1 }), { subject: 'robot:R3' }), null, 'closed');
+  assert.equal(matchProblem({ title: 'Cell 2: grip time rising' }, [grip], { subject: 'robot:R2', name: 'Cell 2' }), grip, 'stems: gripper meets grip');
+  assert.equal(matchProblem({ title: 'Cell 3: deburr and pack has spare time' }, [p], { subject: 'robot:R3', name: 'Cell 3: deburr and pack' }), null, 'only the name and filler in common');
+  assert.equal(matchProblem({ title: 'Conveyor sensor faults' }, [site]), site, 'site-wide finding meets site problem');
+});

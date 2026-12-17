@@ -54,3 +54,11 @@ test('the stored list stays under its cap without losing open tasks', () => {
   assert.equal(items.length, WORK_MAX);
   assert.equal(items.filter(i => i.state === 'open').length, 10);
 });
+
+test('a suggestion that matches a known problem is listed as known, not waiting for approval', () => {
+  const note = { id: 'f1', kind: 'problem', text: 'Light curtain trips', status: 'open', subject: 'robot:R3' };
+  const sug = [{ key: 'a', title: 'A' }, { key: 'b', title: 'B', known: note }];
+  const v = workView({ items: [], suggestions: sug });
+  assert.deepEqual(v.approval.map(s => s.key), ['a']); assert.deepEqual(v.known.map(s => s.key), ['b']);
+  assert.deepEqual(workView({ items: [{ key: 'b', state: 'dismissed' }], suggestions: sug }).known, []);
+});

@@ -2,6 +2,8 @@ Back to [[plans/01-richer-factory-notes/overview]]
 
 # Phase 5: Known problems mark findings as already known
 
+Status: done. matchProblem in factnotes.mjs; workView returns `known`; Agent brief and Tasks list them as "Already known" with the note, and they leave the waiting count.
+
 ## Goal
 When a suggestion or unusual finding matches an open known problem (same subject and overlapping words or check), it is shown as "Already known" with the note quoted, and it no longer counts as a new job waiting for approval.
 

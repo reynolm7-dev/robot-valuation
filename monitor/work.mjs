@@ -1,5 +1,6 @@
 // Tasks for people (doc 15, section 4.3): one list in four groups.
-//   Needs your approval: what Halberd suggests from the findings, until someone approves or dismisses it.
+//   Needs your approval: what Halberd suggests from the findings, until someone approves or dismisses it. Suggestions
+//   that match an open known problem in the factory notes are listed as already known instead.
 //   Open: work a person owns, either approved from a suggestion or added by a person.
 //   Follow-ups: what comes due on its own (service) and investigations nobody has looked at for a week.
 //   Done: closed work, with who closed it and when.
@@ -38,10 +39,12 @@ export function followupsFrom({ rows = [], investigations = [], now }) {
 
 export function workView({ items = [], suggestions = [], followups = [] }) {
   const known = new Set(items.map(i => i.key).filter(Boolean));
-  const approval = suggestions.filter(s => !known.has(s.key));
+  // A suggestion that matches an open known problem in the factory notes (s.known) is already known: it is listed on
+  // its own with the note, and does not wait for approval.
+  const fresh = suggestions.filter(s => !known.has(s.key)), approval = fresh.filter(s => !s.known), already = fresh.filter(s => s.known);
   const open = items.filter(i => i.state === 'open').sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : b.at - a.at);
   const done = items.filter(i => i.state === 'done').sort((a, b) => b.closedAt - a.closedAt).slice(0, 30);
-  return { approval, open, followups, done };
+  return { approval, known: already, open, followups, done };
 }
 
 // Keeps the list under WORK_MAX: open tasks stay; the oldest closed and dismissed entries go first.

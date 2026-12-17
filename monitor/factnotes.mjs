@@ -76,3 +76,22 @@ export function compareGoals(goals = [], valueOf = () => null) {
     return { goal, actual, gap, state: met ? 'met' : 'short' };
   }).sort((a, b) => rank[a.state] - rank[b.state] || (a.state === 'short' ? Math.abs(b.gap) / (Math.abs(b.goal.target) || 1) - Math.abs(a.gap) / (Math.abs(a.goal.target) || 1) : 0));
 }
+
+// ---- Known problems against what Halberd finds ------------------------------------------------------------------------
+// A finding is "already known" when an open known problem is about the same thing: the same robot (or the whole site
+// for a finding on no robot) and at least one word in common, besides the robot's own name and filler words. Words are
+// compared by their first four letters, so "gripper" meets "grip time" and "stops" meets "stopped".
+const FILLER = new Set(['the', 'and', 'for', 'with', 'this', 'that', 'from', 'after', 'when', 'have', 'been', 'they', 'their', 'about', 'than', 'more',
+  'less', 'time', 'robot', 'cell', 'line', 'week', 'weeks', 'day', 'days', 'hour', 'hours', 'below', 'above', 'target', 'check', 'some', 'into', 'over',
+  'under', 'still', 'often', 'very', 'much', 'many', 'every', 'each', 'there', 'here', 'what', 'which', 'will', 'would', 'should', 'could', 'again']);
+const stems = (text, ignore = new Set()) => new Set((String(text || '').toLowerCase().match(/[a-z]+/g) || [])
+  .filter(w => w.length >= 4 && !FILLER.has(w) && !ignore.has(w)).map(w => w.slice(0, 4)));
+
+// s: { title, action, detail }; subject: 'site' or 'robot:<id>'; name: the robot's name, whose words don't count.
+// Returns the first matching open problem, or null.
+export function matchProblem(s, problems = [], { subject = 'site', name = '' } = {}) {
+  const ignore = new Set((String(name).toLowerCase().match(/[a-z]+/g) || []));
+  const mine = stems(`${s.title} ${s.action || ''} ${s.detail || ''}`, ignore);
+  if (!mine.size) return null;
+  return problems.find(p => p.kind === 'problem' && p.status === 'open' && p.subject === subject && [...stems(p.text, ignore)].some(w => mine.has(w))) || null;
+}

@@ -44,8 +44,8 @@ const ICON = {
 const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 
 function jobsFor(H, kit) {
-  const v = workView({ items: H.state.data.settings?.work || [], suggestions: jobSuggestions(kit) });
-  return { jobs: v.approval, open: v.open.length };
+  const v = workView({ items: H.state.data.settings?.work || [], suggestions: jobSuggestions(kit, H.state.data.settings?.facts || []) });
+  return { jobs: v.approval, open: v.open.length, known: v.known };
 }
 
 // ---- Left column -------------------------------------------------------------------------------------------------
@@ -191,7 +191,13 @@ ${chips ? `<div class="ax-chips">${CHIPS.map(([id, q]) => `<button type="button"
 }
 
 // ---- The thread ---------------------------------------------------------------------------------------------------
-function briefHtml(H, kit, jobs, open) {
+// Findings that match an open known problem in the factory notes: shown with the note, not as jobs to approve.
+function knownHtml(H, known) {
+  if (!known.length) return '';
+  const esc = H.esc;
+  return `<div class="ax-known"><p class="ax-kh">Already known</p><ul>${known.map(s => `<li><strong>${esc(s.title)}</strong><span>In your notes: "${esc(s.known.text)}" (${esc(s.known.by || 'someone')}, ${esc(dayMonth(s.known.at))}).${s.href ? ` <a href="${esc(s.href)}">See the evidence</a>` : ''}</span></li>`).join('')}</ul></div>`;
+}
+function briefHtml(H, kit, jobs, open, known = []) {
   const C = kit.actx.changed, E = kit.actx.econ, esc = H.esc;
   const d = C?.byAsset?.length ? C.total.now - C.total.before : null;
   const win = d == null ? '<div class="ax-win"><b>Not yet</b><span>Two weeks of data are needed to compare output.</span></div>'
@@ -202,7 +208,7 @@ function briefHtml(H, kit, jobs, open) {
   const cards = shown.length ? `<ul class="ax-cards">${shown.map(card).join('')}</ul>${jobs.length > shown.length || open ? `<p class="ax-more"><a href="#/tasks">${jobs.length > shown.length ? `${jobs.length - shown.length} more waiting in Tasks` : 'Open Tasks'}</a>${open ? `, ${open} open task${open === 1 ? '' : 's'} with people` : ''}</p>` : ''}`
     : `<p class="ax-more">${kit.agentOff ? 'Halberd is paused, so it is not suggesting jobs.' : 'Nothing needs a decision. Every suggestion has been approved or dismissed.'}</p>`;
   return `<div class="ax-msg">${AV}<div><p class="ax-who"><b>Halberd</b>This week against last</p>
-<p class="ax-say">${greeting()}. ${esc(noteSummary({ changed: C, waiting: jobs, goals: goalsNow(H, kit) }))}</p>${win}${cards}
+<p class="ax-say">${greeting()}. ${esc(noteSummary({ changed: C, waiting: jobs, goals: goalsNow(H, kit) }))}</p>${win}${cards}${knownHtml(H, known)}
 <p class="ax-fine">Approving makes a task for a person; nothing is sent to a machine.</p></div></div>`;
 }
 
@@ -235,7 +241,7 @@ export function agentPage(H, kit, threadId = 'main') {
   const thread = all[threadId];
   if (inv && !thread) { location.replace('#/agent'); return; }
   const turns = thread?.turns || [];
-  const { jobs, open } = jobsFor(H, kit);
+  const { jobs, open, known } = jobsFor(H, kit);
   markWaiting(jobs.length);
   const offNote = off ? `<div class="ag-off" role="status">${H.mark('watch')}<div><b>The agent is unavailable right now.</b><p class="muted">Questions are paused. Data, asset profiles, history, charts, alerts, tasks and reports all still work.</p></div></div>` : '';
   const sim = H.state.data.demo ? '<span class="ax-sim">Simulated data</span>' : '';
@@ -252,7 +258,7 @@ export function agentPage(H, kit, threadId = 'main') {
     mid = `<div class="ax-thread" role="region" aria-labelledby="axH">
 <div class="ax-head"><div><h1 id="axH">${title}</h1><p>${sub}</p></div>${inv ? '<button type="button" class="secondary small" id="agClose">Close thread</button>' : sim}</div>
 ${offNote}${off ? '' : promptHtml(H, { inv })}
-<div class="ax-feed" id="agThread" aria-live="polite">${!inv ? `<div class="ax-day">${H.esc(today)}</div>${briefHtml(H, kit, jobs, open)}` : ''}${asked}</div>
+<div class="ax-feed" id="agThread" aria-live="polite">${!inv ? `<div class="ax-day">${H.esc(today)}</div>${briefHtml(H, kit, jobs, open, known)}` : ''}${asked}</div>
 ${turns.length && !inv ? '<p class="ax-clear"><button type="button" class="linkbtn" id="agClear">Clear your questions</button></p>' : ''}
 </div>`;
   }
