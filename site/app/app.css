@@ -1565,3 +1565,5 @@ a.mdef { color: inherit; text-decoration: underline dotted; text-underline-offse
 .cxlinks a { font-weight: 600 }
 .cxfoot { margin-top: 16px }
 @media (max-width: 720px) { .cxtable td:empty { display: none } }
+.basis.b-note { border-style: solid; border-color: var(--rule-strong); color: var(--ink-muted) }
+.ablocks li.anote small { display: block; margin-top: 2px; color: var(--ink-muted) }

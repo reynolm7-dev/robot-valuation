@@ -63,3 +63,30 @@ test('a question about a decline when output rose says so, then gives causes and
   assert.ok(a.blocks.some(b => b.kind === 'recommendation' && /AMR-008: it made 40 fewer units/.test(b.text)));
   assert.ok(a.blocks.some(b => /units' worth of time was lost/.test(b.text)));
 });
+
+test('answers quote the factory notes that bear on them, with who and when, and compare a goal', () => {
+  const at = Date.parse('2026-12-03T12:00:00Z') / 1000;
+  const facts = [
+    { id: 'p1', kind: 'problem', status: 'open', subject: 'robot:AMR-008', text: 'Battery swaps are late on nights', by: 'Maint', at },
+    { id: 'p2', kind: 'problem', status: 'closed', subject: 'robot:AMR-008', text: 'Battery charger tripped', by: 'Maint', at },
+    { id: 'd1', kind: 'decision', subject: 'robot:ARM-1', text: 'ARM-1 runs one shift', why: 'Waiting for a fixture', until: '', by: 'Lead', at },
+    { id: 'g1', kind: 'goal', subject: 'site', metric: 'volume', target: 3000, per: 'week', text: '3,000 units a week', by: 'Lead', at },
+  ];
+  const C = { ...ctx, facts, goalActual: g => g.metric === 'volume' ? 2551 : null };
+  const a = ask('asset', C, 'AMR-008'), notes = a.blocks.filter(b => b.kind === 'note');
+  assert.deepEqual(notes.map(b => b.text), ['Known problem in your notes: "Battery swaps are late on nights"']);
+  assert.equal(notes[0].by, 'Maint'); assert.equal(notes[0].at, at);
+  const o = ask('output', C), on = o.blocks.filter(b => b.kind === 'note' || /against the goal/.test(b.text));
+  assert.equal(on[0].text, 'Goal in your notes: "3,000 units a week"');
+  assert.equal(on[1].text, 'Production volume is 2,551 against the goal of 3,000 a week.');
+  assert.ok(!ask('cost', C).blocks.some(b => b.kind === 'note'), 'a question on another topic quotes nothing');
+  assert.deepEqual(ask('asset', ctx, 'AMR-008').blocks, ask('asset', { ...ctx, facts: [] }, 'AMR-008').blocks, 'no notes, same answer');
+  assert.equal(KIND_LABEL.note, 'Note');
+});
+
+test('a note on a robot is only quoted when the lines about that robot share a word with it', () => {
+  const at = 1765000000, n = (text, subject) => ({ id: text, kind: 'problem', status: 'open', subject, text, by: 'x', at });
+  const C = { ...ctx, facts: [n('Battery swaps are late', 'robot:AMR-008'), n('Docking keeps failing on nights', 'robot:H-011')] };
+  const texts = ask('maintenance', C).blocks.filter(b => b.kind === 'note').map(b => b.text);
+  assert.deepEqual(texts, ['Known problem in your notes: "Battery swaps are late"']);
+});

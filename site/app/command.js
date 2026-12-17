@@ -141,15 +141,24 @@ function econOpts(all) {
     marginPerPart: +s.marginPerPart || 0, eurPerStoppedHour: +s.eurPerStoppedHour || 0, lines: all.fleet ? lineOutput(all.fleet, s.lines || [], all.span) : [] };
 }
 const econRows = all => all.rows.filter(r => r.kind !== 'machine' && (r.sched || r.work));
+// What a factory-notes goal is measured against: the last 7 days of data for its robot, line or the site, as a
+// daily average for figures that add up when the goal is "a day". null when the data can't say.
+function goalActual(g) { try {
+      const M = modelOf(), end = M.site.end; if (!end) return null;
+      const scope = g.subject.startsWith('robot:') ? { asset: g.subject.slice(6) } : g.subject.startsWith('line:') ? { line: g.subject.slice(5) } : {};
+      if (scope.asset && !M.assets.some(a => a.id === scope.asset)) return null;
+      const v = factsOf(M, scope, { from: end - 7 * DAY, to: end })[g.metric];
+      return v == null || !Number.isFinite(v) ? null : ADDITIVE.has(g.metric) && g.per === 'day' ? v / 7 : v;
+    } catch { return null; } }
 function askCtx(all, ctx) {
   const o = econOpts(all), rows = econRows(all), econ = economics(rows, o);
-  return { ...ctx, econ, weak: weakest(econ), changed: changedOf(all), anom: anomOf(all), util10: scenario(rows, 'util', 10, o) };
+  return { ...ctx, get facts() { return H.state.data.settings?.facts || []; }, goalActual, econ, weak: weakest(econ), changed: changedOf(all), anom: anomOf(all), util10: scenario(rows, 'util', 10, o) };
 }
-const ATAG = { fact: 'measured', calculated: 'calculated', estimate: 'estimated', prediction: 'projected', recommendation: 'rec' };
+const ATAG = { fact: 'measured', calculated: 'calculated', estimate: 'estimated', prediction: 'projected', recommendation: 'rec', note: 'note' };
 const atag = k => `<span class="basis b-${ATAG[k]}">${ASK_KIND[k]}</span>`;
 function answerHtml(a) {
   return `<h3>${esc(a.q)}</h3><p class="small muted">${esc(a.period[0].toUpperCase() + a.period.slice(1))}.${a.enough ? '' : ' <b>Not enough data for a full answer.</b>'}</p>
-<ul class="ablocks">${a.blocks.map(b => `<li>${atag(b.kind)}<span>${b.href ? `<a href="${b.href}">${esc(b.text)}</a>` : esc(b.text)}</span></li>`).join('')}</ul>
+<ul class="ablocks">${a.blocks.map(b => `<li${b.kind === 'note' ? ' class="anote"' : ''}>${atag(b.kind)}<span>${b.href ? `<a href="${b.href}">${esc(b.text)}</a>` : esc(b.text)}${b.kind === 'note' ? ` <small>${esc(b.by)}, ${esc(new Date(b.at * 1000).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' }))}</small>` : ''}</span></li>`).join('')}</ul>
 ${a.chart?.rows?.length ? `<div class="achart">${barList(a.chart.rows, a.chart)}</div>` : ''}${a.next?.length ? `<p class="small">${a.next.map(n => `<a href="${n.href}">${esc(n.text)}</a>`).join(' or ')}</p>` : ''}`;
 }
 // A small line of the baseline days with the checked day as a dot at the end.
@@ -1364,13 +1373,7 @@ export function agentKit() {
     answer: (id, assetId) => answerHtml(ask(id, actx, assetId)),
     // What a factory-notes goal is measured against: the last 7 days of data for its robot, line or the site, as a
     // daily average for figures that add up when the goal is "a day". null when the data can't say.
-    goalActual: g => { try {
-      const M = modelOf(), end = M.site.end; if (!end) return null;
-      const scope = g.subject.startsWith('robot:') ? { asset: g.subject.slice(6) } : g.subject.startsWith('line:') ? { line: g.subject.slice(5) } : {};
-      if (scope.asset && !M.assets.some(a => a.id === scope.asset)) return null;
-      const v = factsOf(M, scope, { from: end - 7 * DAY, to: end })[g.metric];
-      return v == null || !Number.isFinite(v) ? null : ADDITIVE.has(g.metric) && g.per === 'day' ? v / 7 : v;
-    } catch { return null; } },
+    goalActual,
     match: q => matchAsk(q, all.rows.filter(r => r.kind !== 'machine')),
     // The question a link such as #/agent?q=asset&id=… stands for, or null when the site can't answer it.
     question: (id, assetId) => {

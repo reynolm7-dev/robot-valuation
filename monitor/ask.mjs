@@ -2,12 +2,17 @@
 // service. Every statement in an answer says what kind it is (fact, calculated, estimate, prediction, recommendation),
 // so a reader can tell a reading from a guess. When the data can't answer, the answer says so and names what is missing.
 //
-// ctx: { rows, lines, tasks, stops, period, econ (economics()), changed (whatChanged()), anom (anomalies()),
+// A "note" line quotes the site's factory notes (goals, known problems, decisions) that bear on the question, with who
+// wrote it and when, so a reader can tell what a person wrote from what Halberd measured.
+//
+// ctx: { facts (factory notes), goalActual (goal => figure or null), rows, lines, tasks, stops, period, econ (economics()), changed (whatChanged()), anom (anomalies()),
 //        util10 (scenario(..., 'util', 10)), weak (weakest()), periodWords }
 import { insights } from './intel.mjs';
 import { METRICS } from './anomaly.mjs';
+import { KINDS, related } from './factnotes.mjs';
+import { fmtMetric, METRIC_DEFS } from './metrics.mjs';
 
-export const KIND_LABEL = { fact: 'Fact', calculated: 'Calculated', estimate: 'Estimate', prediction: 'Prediction', recommendation: 'Recommendation' };
+export const KIND_LABEL = { fact: 'Fact', calculated: 'Calculated', estimate: 'Estimate', prediction: 'Prediction', recommendation: 'Recommendation', note: 'Note' };
 export const ASK = [
   { id: 'today', q: "What's happening in the factory today?", keys: ['today', 'happening', 'briefing', 'summary', 'brief', 'status', 'going'] },
   { id: 'changed', q: 'What changed against last week?', keys: ['changed', 'change', 'compared', 'last', 'week', 'difference', 'before'] },
@@ -25,7 +30,7 @@ export const ASK = [
 ];
 
 const pc = v => `${Math.round(v * 100)}%`, n0 = v => Math.round(v).toLocaleString('en-IE'), eur = v => `€${n0(v)}`, h1 = m => `${(m / 60).toFixed(1)} h`;
-const B = (kind, text, href) => ({ kind, text, ...(href ? { href } : {}) });
+const B = (kind, text, href, note) => ({ kind, text, ...(href ? { href } : {}), ...(note ? { by: note.by || 'Someone', at: note.at } : {}) });
 const robots = rows => rows.filter(r => r.kind !== 'machine');
 
 // The closest question to what someone typed, and any asset it names. Returns { id, assetId } or null.
@@ -38,7 +43,7 @@ export function matchAsk(text, rows = []) {
   return best ? { id: best, assetId: asset?.id || null } : null;
 }
 
-export function ask(id, ctx, assetId) {
+function askCore(id, ctx, assetId) {
   const per = ctx.period || 'in the last 7 days', E = ctx.econ;
   const out = (o) => ({ id, period: per, enough: true, blocks: [], next: [], ...o, q: o.q || ASK.find(x => x.id === id)?.q || o.title });
   const rows = robots(ctx.rows || []);
@@ -54,8 +59,8 @@ export function ask(id, ctx, assetId) {
   }
   // The briefing: the first lines of what changed, downtime, maintenance and anything unusual, in that order.
   if (id === 'today') {
-    const first = (k, kinds, n = 1) => ask(k, ctx).blocks.filter(b => kinds.includes(b.kind)).slice(0, n);
-    const C = ctx.changed, maint = ask('maintenance', ctx).blocks;
+    const first = (k, kinds, n = 1) => askCore(k, ctx).blocks.filter(b => kinds.includes(b.kind)).slice(0, n);
+    const C = ctx.changed, maint = askCore('maintenance', ctx).blocks;
     const blocks = [...(C?.byAsset?.length ? [B('fact', C.text[0])] : []), ...(ctx.econ?.per?.length ? first('downtime', ['calculated']) : []),
       ...maint.filter(b => b.kind === 'fact').slice(0, 2), ...first('unusual', ['calculated']), ...maint.filter(b => b.kind === 'recommendation')];
     return out({ blocks: blocks.length ? blocks : [B('fact', 'No running hours yet, so there is nothing to brief on.')], enough: blocks.length > 0,
@@ -72,11 +77,11 @@ export function ask(id, ctx, assetId) {
     const lines = ctx.lines || [], short = lines.filter(L => L.share != null && L.share < 0.95);
     if (!lines.length) {
       const C = ctx.changed;
-      if (C && C.total.diff < 0) return ask('changed', ctx);
+      if (C && C.total.diff < 0) return askCore('changed', ctx);
       if (!C || !C.byAsset.length) return out({ enough: false, blocks: [B('fact', 'There is no line target on this site, so "down" can only be measured against last week.')], next: [{ text: 'Add a line target in Settings', href: '#/settings' }] });
       // Not down: say so first, then what moved, what time was lost and what it is worth, and what to do next.
       const fell = C.byAsset.filter(a => a.diff <= -1).sort((a, b) => a.diff - b.diff)[0];
-      const lost = E?.per?.length ? ask('downtime', ctx).blocks.slice(0, 2) : [];
+      const lost = E?.per?.length ? askCore('downtime', ctx).blocks.slice(0, 2) : [];
       return out({ blocks: [B('fact', `Output has not fallen. ${C.text[0]}`), B('fact', 'There is no line target on this site, so "down" can only be measured against last week.'),
         ...C.text.slice(1).map(t => B('calculated', t)), ...lost,
         B('recommendation', 'Add a line target, so Halberd can tell when output is actually short.', '#/settings'),
@@ -167,3 +172,43 @@ export function ask(id, ctx, assetId) {
   }
   return out({ enough: false, title: 'Not a question Halberd can answer yet', blocks: [B('fact', 'Halberd answers the questions listed above, and questions about an asset by its name.')] });
 }
+
+// The figures each question is about, so a goal on one of them is compared in the answer.
+const TOPIC_METRICS = { today: ['oee', 'volume', 'availability'], changed: ['volume', 'throughput'], output: ['volume', 'throughput', 'oee'], line: ['volume', 'oee'],
+  downtime: ['downtime', 'availability', 'lostProduction'], faults: ['failures', 'faultTime'], maintenance: ['maintenanceTime', 'failures'],
+  unitcost: ['costPerUnit'], cost: ['costPerHour', 'opex'], util10: ['utilisation'], weakest: ['roi', 'payback'], invest: ['utilisation'] };
+const dayMonth = sec => new Date(sec * 1000).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
+const fig = (m, v) => fmtMetric(m, v).replace(/\.0(%| |$)/, '$1');
+
+// The notes that bear on an answer: for an asset, its own open problems, decisions and goals; for a topic, notes on the
+// site or on an asset the answer names, that share a word with the question and answer, and goals on the topic's
+// figures. At most two quoted notes and one goal comparison, placed before the recommendations.
+function withNotes(a, ctx, assetId) {
+  const facts = (ctx.facts || []).filter(n => !(n.kind === 'problem' && n.status !== 'open'));
+  if (!facts.length) return a;
+  const rows = ctx.rows || [], named = new Set(a.blocks.map(b => b.href).filter(Boolean));
+  const subjects = new Set(assetId ? [`robot:${assetId}`] : ['site', ...rows.filter(r => r.href && named.has(r.href)).map(r => `robot:${r.id}`)]);
+  const nameOf = sub => rows.find(r => `robot:${r.id}` === sub)?.name || '';
+  const text = `${a.q} ${a.blocks.map(b => b.text).join(' ')}`;
+  const topic = TOPIC_METRICS[a.id] || [];
+  const goals = facts.filter(n => n.kind === 'goal' && subjects.has(n.subject) && (assetId || topic.includes(n.metric)));
+  // A note on a robot is weighed against the question and the lines about that robot only, so a word elsewhere in a
+  // long answer does not pull it in.
+  const hrefOf = sub => rows.find(r => `robot:${r.id}` === sub)?.href;
+  const textFor = n => n.subject === 'site' ? text : `${a.q} ${a.blocks.filter(b => b.href && b.href === hrefOf(n.subject)).map(b => b.text).join(' ')}`;
+  const quoted = facts.filter(n => n.kind !== 'goal' && subjects.has(n.subject) && (assetId || related(n, textFor(n), nameOf(n.subject)))).slice(0, 2);
+  const add = [];
+  const g = goals[0];
+  if (g) {
+    const v = ctx.goalActual ? ctx.goalActual(g) : null, name = METRIC_DEFS[g.metric]?.name.replace(' (shown as Uptime)', '') || g.metric;
+    add.push(B('note', `Goal in your notes: "${g.text}"`, null, g));
+    if (v != null && Number.isFinite(v)) add.push(B('calculated', `${name} ${nameOf(g.subject) ? `on ${nameOf(g.subject)} ` : ''}is ${fig(g.metric, v)} against the goal of ${fig(g.metric, g.target)}${['volume', 'failures', 'downtime'].includes(g.metric) ? ` a ${g.per}` : ''}.`));
+  }
+  for (const n of quoted) add.push(B('note', `${KINDS[n.kind].label} in your notes: "${n.text}"${n.kind === 'decision' && n.why ? ` Why: ${n.why}` : ''}`, null, n));
+  if (!add.length) return a;
+  const k = a.blocks.findIndex(b => b.kind === 'recommendation');
+  const blocks = k < 0 ? [...a.blocks, ...add] : [...a.blocks.slice(0, k), ...add, ...a.blocks.slice(k)];
+  return { ...a, blocks };
+}
+
+export function ask(id, ctx, assetId) { return withNotes(askCore(id, ctx, assetId), ctx, assetId); }

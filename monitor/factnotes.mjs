@@ -95,3 +95,10 @@ export function matchProblem(s, problems = [], { subject = 'site', name = '' } =
   if (!mine.size) return null;
   return problems.find(p => p.kind === 'problem' && p.status === 'open' && p.subject === subject && [...stems(p.text, ignore)].some(w => mine.has(w))) || null;
 }
+
+// Whether a note shares a real word with some text (the same test as matchProblem, without the subject).
+export function related(note, text, name = '') {
+  const ignore = new Set((String(name).toLowerCase().match(/[a-z]+/g) || []));
+  const mine = stems(text, ignore);
+  return [...stems(`${note.text} ${note.why || ''}`, ignore)].some(w => mine.has(w));
+}

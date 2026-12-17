@@ -2,6 +2,8 @@ Back to [[plans/01-richer-factory-notes/overview]]
 
 # Phase 6: Answers cite matching notes
 
+Status: done. ask() quotes up to two notes (kind "Note", with who and when) and one goal comparison, before the recommendations. A note on a robot is weighed only against the lines about that robot. Screenshot: docs/platform/22-factory-notes-answer.png.
+
 ## Goal
 Ask Halberd answers quote the notes that bear on the question, with who wrote them and when, under a new kind tag, **Note**.
 
