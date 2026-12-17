@@ -34,9 +34,27 @@ const B = (kind, text, href, note) => ({ kind, text, ...(href ? { href } : {}), 
 const robots = rows => rows.filter(r => r.kind !== 'machine');
 
 // The closest question to what someone typed, and any asset it names. Returns { id, assetId } or null.
+// The asset a question names: its full name, its id, or its short name (the part before a colon or dash, as "Cell 3"
+// in "Cell 3: deburr and pack") when no other asset shares it. Whole words only, so "Cell 3" is not "Cell 30"; the
+// longest name found wins.
+const escRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const SHORT = /\s*(?::|\s[-–—]\s)/;
+export function assetIn(text, rows = []) {
+  const t = String(text || '').toLowerCase(), low = x => String(x || '').toLowerCase().trim();
+  const shortOf = r => { const n = low(r.name), i = n.search(SHORT); return i >= 3 ? n.slice(0, i).trim() : null; };
+  const count = new Map(); for (const r of rows) { const k = shortOf(r); if (k) count.set(k, (count.get(k) || 0) + 1); }
+  const has = n => n && new RegExp(`(^|[^a-z0-9])${escRe(n)}(?![a-z0-9])`).test(t);
+  let best = null, len = 0;
+  for (const r of rows) {
+    const k = shortOf(r);
+    for (const n of [low(r.name), low(r.id), count.get(k) === 1 ? k : null]) if (n && n.length > len && has(n)) { best = r; len = n.length; }
+  }
+  return best;
+}
+
 export function matchAsk(text, rows = []) {
   const t = String(text || '').toLowerCase(), w = new Set(t.match(/[a-z0-9]+/g) || []);
-  const asset = rows.find(r => r.name && t.includes(String(r.name).toLowerCase())) || rows.find(r => r.id && t.includes(String(r.id).toLowerCase()));
+  const asset = assetIn(t, rows);
   let best = null, n = 0;
   for (const Q of ASK) { const k = Q.keys.filter(x => w.has(x)).length; if (k > n) { n = k; best = Q.id; } }
   if (asset && n < 2) return { id: 'asset', assetId: asset.id };

@@ -105,3 +105,15 @@ test('a recommendation that a current decision covers says what was decided inst
   const late = ask('asset', { ...ctx, now, facts: [dec('2027-01-01')] }, 'AMR-008').blocks.find(b => b.kind === 'note');
   assert.match(late.text, /It was to be looked at again on 1 January 2027\.$/);
 });
+
+test('a question can name a robot by its short name, if no other robot shares it', async () => {
+  const { assetIn } = await import('./ask.mjs');
+  const rows = [{ id: 'R1', name: 'Cell 3: deburr and pack' }, { id: 'R2', name: 'Cell 30: weld' }, { id: 'R4', name: 'Line A: case packer' },
+    { id: 'R5', name: 'Line A: palletiser' }, { id: 'H-014', name: 'H-014' }];
+  assert.equal(assetIn('how is cell 3 doing?', rows)?.id, 'R1');
+  assert.equal(assetIn('and Cell 30', rows)?.id, 'R2', 'whole words: Cell 3 is not Cell 30');
+  assert.equal(assetIn('why is Line A slow', rows), null, 'shared short name');
+  assert.equal(assetIn('line a: palletiser stops', rows)?.id, 'R5');
+  assert.equal(assetIn('h-014 temperatures', rows)?.id, 'H-014');
+  assert.equal(matchAsk('How is Cell 3 doing', rows).assetId, 'R1');
+});
