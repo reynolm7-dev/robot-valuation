@@ -131,7 +131,9 @@ export function connections({ data, now = Date.now() / 1000, equipment = [], q =
   // A demo's data is made up to its last full hour, so freshness is judged against the end of its data.
   const dataEnd = Math.max(0, ...assets.flatMap(a => a.recs.map(r => r.end ?? r.t + HOUR)));
   const ref = demo && dataEnd ? dataEnd : now;
-  const quality = dataQuality(assets, ref, q), byId = new Map(quality.map(x => [`${x.feed}:${x.id}`, x]));
+  // The demo leaves out hours when a cell is off between shifts, so a few quiet hours there are not stale data;
+  // a demo asset is only flagged when it has nothing in the whole window.
+  const quality = dataQuality(assets, ref, demo ? { ...q, staleHours: q.windowHours } : q), byId = new Map(quality.map(x => [`${x.feed}:${x.id}`, x]));
   const qOf = feed => quality.filter(x => x.feed === feed);
   const gw = (data.gateway || S.gateway)?.connectors || [];
   const eq = (equipment || []).filter(r => !r.errors?.length);
