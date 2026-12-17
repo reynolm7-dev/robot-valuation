@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent page mock-up</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Grenze:wght@600;700&display=swap">
+<style>
+:root{--ground:#1b1d20;--surface:#25282c;--sunken:#141618;--ink:#f2f2ef;--muted:#aab0b6;--hair:#3b3f45;--rule:#6f747b;--brass:#f9a800;--wash:#2d2614;--flag:#ff6b3d;
+  --paper:#ecebe5;--p-ink:#1b1d20;--p-muted:#5a5e63;--p-hair:#d3d1c8;--p-green:#2f6b2a}
+*{box-sizing:border-box;margin:0}
+body{background:var(--ground);color:var(--ink);font:400 16px/1.5 Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Grenze,Georgia,serif;font-weight:700;line-height:1.1}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.mocknote{background:var(--wash);color:var(--brass);font-size:13px;padding:6px 16px;text-align:center}
+
+/* shell (simplified copy of the live app) */
+.top{display:flex;align-items:center;height:60px;padding:0 16px;border-bottom:1px solid var(--hair);gap:16px}
+.top b{font-family:Grenze,serif;font-size:24px}
+.top .jump{margin-left:auto;border:1px solid var(--rule);color:var(--muted);font-size:14px;padding:6px 10px}
+.demo{display:flex;justify-content:space-between;gap:16px;padding:10px 16px;border-bottom:1px solid var(--hair);font-size:14px;color:var(--muted)}
+.demo strong{color:var(--ink)}
+.shell{display:grid;grid-template-columns:88px 1fr}
+.rail{border-right:1px solid var(--hair);padding:10px 0;font-size:13px;text-align:center}
+.rail p{color:var(--muted);font-size:12px;margin:12px 0 6px}
+.rail a{display:block;padding:8px 0;color:var(--ink);text-decoration:none}
+.rail a i{display:block;width:30px;height:30px;margin:0 auto 4px;border:1px solid var(--rule)}
+.rail a.on{box-shadow:inset 3px 0 var(--brass)}
+.rail a.on i{border-color:var(--ink);background:var(--surface)}
+.rail a em{font-style:normal;background:#3d7bd9;color:#fff;font-size:11px;padding:0 4px;margin-left:2px}
+
+/* page */
+.page{padding:20px 32px 64px;max-width:1360px}
+.crumb{font-size:13px;color:var(--muted)}
+.cols{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:32px;margin-top:16px;align-items:start}
+
+/* the shift note */
+.note{background:var(--paper);color:var(--p-ink);padding:28px 32px 22px;position:relative;
+  background-image:repeating-linear-gradient(to bottom,transparent 0 31px,rgba(0,0,0,.04) 31px 32px);
+  box-shadow:0 18px 40px -22px rgba(0,0,0,.7)}
+.note::before{content:"";position:absolute;left:0;right:0;top:-9px;height:10px;
+  background:radial-gradient(circle at 6px 0,transparent 5px,var(--paper) 5.5px) 0 0/12px 10px repeat-x}
+.note .date{font:600 15px/1.2 "Barlow Condensed",sans-serif;color:var(--p-muted);display:flex;justify-content:space-between;gap:12px}
+.note .date span:last-child{border:1.5px solid #a26f00;color:#8a5d00;padding:2px 6px}
+.note h1{font-size:40px;margin-top:6px}
+.note .sum{font-size:19px;line-height:1.45;margin-top:10px;max-width:34em}
+.note .sum b{font-weight:600}
+.tally{display:grid;grid-template-columns:repeat(3,1fr);margin-top:20px;border-top:2px solid var(--p-ink);border-bottom:1px solid var(--p-hair)}
+.tally div{padding:14px 0 12px}
+.tally div+div{padding-left:18px;border-left:1px solid var(--p-hair)}
+.tally b{display:block;font:700 34px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tally .up{color:var(--p-green)}
+.tally small{display:block;margin-top:6px;font-size:14px;line-height:1.3;color:var(--p-muted)}
+.note h2{font-size:22px;margin:24px 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.note h2 a{font:500 14px Barlow,sans-serif;color:var(--p-ink)}
+
+/* where the gain came from: one axis, gains right, losses left */
+.gain{list-style:none;padding:0}
+.gain li{display:grid;grid-template-columns:170px 1fr 70px;gap:12px;align-items:center;padding:5px 0;font-size:15px}
+.gain .bar{position:relative;height:14px;border-left:1px solid var(--p-ink);margin-left:24%}
+.gain .bar i{position:absolute;top:2px;height:10px;background:var(--p-ink)}
+.gain .bar i.neg{right:100%;background:#9a9890}
+.gain .v{font:600 16px "Barlow Condensed",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+.gain + p{font-size:14px;color:var(--p-muted);margin-top:6px}
+
+/* jobs */
+.jobs{list-style:none;padding:0;border-top:1px solid var(--p-hair)}
+.jobs li{display:grid;grid-template-columns:22px 1fr auto;gap:12px;padding:14px 0;border-bottom:1px solid var(--p-hair);align-items:start}
+.shape{width:14px;height:14px;margin-top:4px;background:var(--p-ink)}
+.shape.act{clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);background:#c2410c}
+.shape.watch{clip-path:polygon(50% 0,100% 100%,0 100%);background:#a26f00}
+.shape.ok{background:var(--p-green)}
+.jobs strong{display:block;font-weight:600}
+.jobs p{font-size:15px;color:var(--p-muted);margin-top:2px;max-width:40em}
+.jobs .by{font-size:13px;color:var(--p-muted);margin-top:6px}
+.jobs .by a{color:var(--p-ink)}
+.acts{display:flex;gap:6px}
+.acts button{min-height:36px;padding:0 14px;border:1px solid var(--p-ink);background:transparent;color:var(--p-ink);font-weight:600;font-size:14px}
+.acts button.yes{background:var(--p-ink);color:var(--paper)}
+.jobs li.done{opacity:.7}
+.jobs li.done strong{text-decoration:line-through}
+.coming{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--p-hair)}
+.coming li{padding:12px 14px 4px 0}
+.coming li+li{padding-left:14px;border-left:1px solid var(--p-hair)}
+.coming b{display:block;font:700 22px/1 "Barlow Condensed",sans-serif}
+.coming span{font-size:14px;color:var(--p-muted)}
+.note footer{margin-top:22px;padding-top:10px;border-top:2px solid var(--p-ink);font-size:13px;color:var(--p-muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+/* Ask Halberd */
+.ask{position:sticky;top:16px;background:var(--surface);border:1px solid var(--hair)}
+.ask header{padding:16px 18px;border-bottom:1px solid var(--hair);display:flex;justify-content:space-between;align-items:baseline}
+.ask header h2{font-size:22px}
+.ask header span{font-size:13px;color:var(--muted)}
+.thread{padding:16px 18px;display:grid;gap:14px;max-height:430px;overflow:auto}
+.you{justify-self:end;background:var(--sunken);border:1px solid var(--hair);padding:8px 12px;max-width:85%}
+.ans{border-left:2px solid var(--brass);padding:2px 0 2px 12px;font-size:15px}
+.ans p+p{margin-top:8px}
+.kind{display:inline-block;font:600 12px/1 "Barlow Condensed",sans-serif;color:var(--muted);border:1px solid var(--hair);padding:3px 5px;margin-right:6px;vertical-align:1px}
+.ans .more{margin-top:10px;font-size:14px}
+.ans .more a{color:var(--brass)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 18px 12px}
+.chips button{background:transparent;color:var(--ink);border:1px solid var(--rule);padding:6px 10px;font-size:14px}
+.chips button:hover{border-color:var(--ink)}
+.comp{display:flex;border-top:1px solid var(--hair)}
+.comp input{flex:1;min-width:0;background:var(--sunken);border:0;color:var(--ink);font:inherit;padding:14px 16px}
+.comp button{background:var(--brass);border:0;color:#000;font-weight:600;padding:0 20px}
+.fine{padding:10px 18px 14px;font-size:13px;color:var(--muted);border-top:1px solid var(--hair)}
+.invs{margin-top:16px;border:1px solid var(--hair)}
+.invs h3{font-size:18px;padding:12px 18px;border-bottom:1px solid var(--hair)}
+.invs li{list-style:none;display:flex;justify-content:space-between;gap:12px;padding:10px 18px;font-size:15px;border-bottom:1px solid var(--hair)}
+.invs ul{padding:0}
+.invs li:last-child{border-bottom:0}
+.invs a{color:var(--ink)}
+.invs span{color:var(--muted);font-size:13px}
+
+@media (max-width:1100px){.cols{grid-template-columns:1fr}.ask{position:static}}
+@media (max-width:700px){
+  .shell{grid-template-columns:1fr}.rail,.demo span:last-child,.top .jump{display:none}
+  .page{padding:14px 12px 88px}
+  .note{padding:22px 16px 18px}.note h1{font-size:32px}.note .sum{font-size:17px}
+  .tally b{font-size:27px}.tally div+div{padding-left:10px}
+  .gain li{grid-template-columns:1fr 60px}.gain .bar{grid-column:1/-1;grid-row:2;margin-left:30%}
+  .jobs li{grid-template-columns:18px 1fr}.acts{grid-column:2}
+  .coming{grid-template-columns:1fr}.coming li+li{padding-left:0;border-left:0;border-top:1px solid var(--p-hair)}
+  .phonebar{display:flex}
+}
+.phonebar{display:none;position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--hair);justify-content:space-around;padding:8px 0 12px;font-size:12px}
+.phonebar span.on{color:var(--brass)}
+</style>
+</head>
+<body>
+<p class="mocknote">Mock-up for review. Not in the app. Figures are the demo factory's simulated data.</p>
+<div class="top"><b>Halberd</b><span class="jump">Jump to /</span></div>
+<div class="demo"><span><strong>Demo factory.</strong> Six weeks of data generated in your browser. No real factory is shown.</span><span>Site: Machine shop</span></div>
+<div class="shell">
+  <nav class="rail" aria-label="Main">
+    <p>Work</p><a class="on" href="#"><i></i>Agent</a><a href="#"><i></i>Tasks<em>2</em></a>
+    <p>Factory</p><a href="#"><i></i>Overview</a><a href="#"><i></i>Map</a><a href="#"><i></i>Fleet</a><a href="#"><i></i>Production</a><a href="#"><i></i>Maintenance</a>
+    <p>Understand</p><a href="#"><i></i>Intelligence</a><a href="#"><i></i>Routines</a><a href="#"><i></i>Reports</a>
+  </nav>
+  <main class="page">
+    <p class="crumb">Demo factory (simulated data) &gt; Agent</p>
+    <div class="cols">
+      <article class="note" aria-labelledby="noteH">
+        <p class="date"><span>Thursday 17 December, this week against last</span><span>Simulated data</span></p>
+        <h1 id="noteH">Good afternoon</h1>
+        <p class="sum">Output is <b>up 97 units</b> on last week, most of it from Cell 1 running faster. <b>Two jobs</b> are waiting for your approval, and Cell 3's safety stops come first.</p>
+
+        <div class="tally">
+          <div><b class="up">+97</b><small>units made on last week (+1%)</small></div>
+          <div><b>6,684</b><small>units lost to faults and waiting. Not priced: no margin set</small></div>
+          <div><b>9</b><small>days outside the usual range</small></div>
+        </div>
+
+        <h2>Where the gain came from <a href="#">See it on Intelligence</a></h2>
+        <ul class="gain" aria-label="Change in units by robot, this week against last">
+          <li><span>Cell 1: lathe tending</span><span class="bar"><i style="left:0;width:70%"></i></span><span class="v">+134</span></li>
+          <li><span>Cell 2: mill tending</span><span class="bar"><i style="left:0;width:2.1%"></i></span><span class="v">+4</span></li>
+          <li><span>Cell 3: deburr and pack</span><span class="bar"><i class="neg" style="width:21.4%"></i></span><span class="v">−41</span></li>
+        </ul>
+        <p>Most of the rise came through running speed: +93 units across every robot.</p>
+
+        <h2>Jobs for today <a href="#">All tasks</a></h2>
+        <ul class="jobs">
+          <li><span class="shape act" aria-label="Act now"></span><div><strong>Cell 3: deburr and pack: safety stops</strong><p>4 protective stops, each after a current jump on the elbow. Likely a jam or collision that keeps happening: find the cause once.</p><p class="by">Suggested by Halberd. <a href="#">See the evidence</a></p></div><div class="acts"><button class="yes" type="button">Approve</button><button type="button">Dismiss</button></div></li>
+          <li><span class="shape ok" aria-label="Opportunity"></span><div><strong>Cell 2: mill tending has spare time</strong><p>Give it work from the busiest station, or a second task in the late shift.</p><p class="by">Suggested by Halberd. <a href="#">See the evidence</a></p></div><div class="acts"><button class="yes" type="button">Approve</button><button type="button">Dismiss</button></div></li>
+          <li><span class="shape watch" aria-label="Watch"></span><div><strong>Cell 1: lathe tending: grip time</strong><p>299 ms from grip to gripped against 210 ms at baseline (+42%). Check the gripper's air or fingers.</p><p class="by">Suggested by Halberd. <a href="#">See the evidence</a></p></div><div class="acts"><button class="yes" type="button">Approve</button><button type="button">Dismiss</button></div></li>
+        </ul>
+
+        <h2>Coming up</h2>
+        <ul class="coming">
+          <li><b>~16 working days</b><span>Cell 1 service, at its current pace</span></li>
+          <li><b>~46 working days</b><span>Cell 3 service</span></li>
+          <li><b>~55 working days</b><span>Cell 2 service</span></li>
+        </ul>
+
+        <footer><span>3 robots read. Approving makes a task for a person; nothing is sent to a machine.</span><span>Halberd</span></footer>
+      </article>
+
+      <aside>
+        <section class="ask" aria-labelledby="askH">
+          <header><h2 id="askH">Ask Halberd</h2><span>Answers from this site's data</span></header>
+          <div class="thread">
+            <p class="you">Which robot costs us the most?</p>
+            <div class="ans">
+              <p><span class="kind">Estimate</span>Cell 1: lathe tending costs the most: about €8,414 a year to own and run, €1.51 a running hour.</p>
+              <p><span class="kind">Estimate</span>Prices are typical for each kind of robot until you add your own in Settings.</p>
+              <p class="more"><a href="#">Open Financials</a>. <a href="#">Keep as investigation</a></p>
+            </div>
+          </div>
+          <div class="chips"><button type="button">Why is output up?</button><button type="button">What maintenance comes first?</button><button type="button">How much did downtime cost?</button></div>
+          <form class="comp" onsubmit="return false"><label for="q" style="position:absolute;left:-9999px">Ask Halberd</label><input id="q" placeholder="Ask about output, downtime, maintenance or costs"><button type="submit">Ask</button></form>
+          <p class="fine">Built-in answers with no AI service. Each line says whether it is a fact, a calculation, an estimate, a prediction or a recommendation.</p>
+        </section>
+        <section class="invs" aria-labelledby="invH"><h3 id="invH">Investigations</h3><ul><li><a href="#">Why is Cell 3 stopping</a><span>2 questions</span></li></ul></section>
+      </aside>
+    </div>
+  </main>
+</div>
+<nav class="phonebar" aria-label="Phone"><span class="on">Agent</span><span>Tasks</span><span>Overview</span><span>Fleet</span><span>More</span></nav>
+</body>
+</html>
