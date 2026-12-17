@@ -300,7 +300,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
 // Runs after each render and whenever a page fills in a part later (the line summary, traced parts, a robot tab).
 function frameSections(root = $('page')) {
   const parents = new Set([...root.querySelectorAll('h2')].map(h => h.parentElement)
-    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead')));
+    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead, .ag-note, .ag-side')));
   for (const p of parents) {
     let win = null;
     for (const el of [...p.children]) {
@@ -2583,7 +2583,7 @@ const CMD = commandPages({ anNav, state, page, pageHead, esc, when, nameOf, anal
 const to = h => () => { location.replace(h); };
 // The count beside Tasks in the sidebar: suggestions waiting for approval.
 const waitingCount = kit => { try { markWaiting(workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }).approval.length); } catch { /* the count is a hint only */ } };
-const AG = { page, pageHead, esc, mark, state, say, siteKey: () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site') };
+const AG = { page, pageHead, esc, mark, state, say, saveList, myName, busy, siteKey: () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site') };
 const ROUTES = { tasks: () => { const kit = agentKit(); workPage({ state, page, pageHead, say, saveList, myName, kit, rows: kit.rows, siteKey: AG.siteKey, busy }); }, agent: () => { const kit = agentKit(); agentPage(AG, kit); waitingCount(kit); }, investigation: id => { const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, connections: () => connectionsPage({ state, page, pageHead, say, ask }), account: accountPage, factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id }), handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {

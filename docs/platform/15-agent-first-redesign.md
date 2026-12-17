@@ -1,6 +1,6 @@
 # Agent-first Halberd: Town walkthrough and redesign proposal
 
-Status, 16 December 2026: proposal approved. Build step 2 (the Agent page) is live; steps 1 and 3 to 7 follow.
+Status, 17 December 2026: proposal approved. Steps 1 to 5 are live or partly live (see 5.2); steps 6 and 7 follow.
 Nothing here changes a calculation, a data model or a demo figure.
 
 The brief asked for three things:
@@ -524,7 +524,7 @@ where the numbers come from.
 
 | Step | State |
 |---|---|
-| 2. Agent page | Live. `#/agent` is the landing page: briefing, worth your attention, a thread kept per site in the browser, Open as investigation with follow-ups (`#/investigation/<id>`), navigation by typing ("open fleet"), and `?agent=off`, which pauses questions on the Agent page and Intelligence and hides the dock. New question: "What's happening in the factory today?". "Why has throughput declined?" now answers from the output question, and when output rose it says so, then gives causes, money and next steps. |
+| 2. Agent page | Live. `#/agent` is the landing page: briefing, worth your attention, a thread kept per site in the browser, Open as investigation with follow-ups (`#/investigation/<id>`), navigation by typing ("open fleet"), and `?agent=off`, which pauses questions on the Agent page and Intelligence and hides the dock. New question: "What's happening in the factory today?". "Why has throughput declined?" now answers from the output question, and when output rose it says so, then gives causes, money and next steps. Since 17 December 2026 the page is a desk: the shift note (paper) beside Ask Halberd, from the approved mock-up `docs/platform/19-mock-agent.html`. The note opens with one sentence (`monitor/brief.mjs`, tested), then output, time lost and unusual days, where the change came from robot by robot, Jobs for today with Approve and Dismiss (the same jobs and storage as Tasks, at most three when Watch findings top it up), and service coming up. Investigations keep the single-column thread. |
 | 1. Shell | Live (17 December 2026). The sidebar is grouped Work (Agent, Tasks), Factory (Overview, Map, Fleet, Production, Maintenance, Safety, Financials), Understand (Intelligence, Routines, Reports) and Configure (Connections, Settings). It stays the house icon rail, so the investigations list stays on the Agent page rather than in the sidebar. The robot task log is now Work log (`#/worklog`), reached from Fleet. Not done: the context line naming organisation and factory, ⌘K over investigations and routines, and the `G` shortcuts. |
 | 3. Tasks | Live (17 December 2026). `#/tasks` has the four groups. Suggestions come from the same findings as "Worth your attention"; Approve asks for an owner and a due date, Dismiss keeps it from coming back while it stays the same. Every row says "Suggested by Halberd, approved by" or "Assigned by". Stored in the site settings as `work` (in the browser for the demo), each change in the activity log. Logic and tests in `monitor/work.mjs`. Not done: routine proposals in Needs your approval, and a separate Supabase table. |
 | 4. Routines | Partly live (17 December 2026). Rules are now called Routines. The editor has a dry run over the last 7 or 28 days, and the list shows this week's sessions, both labelled as replays over the recorded hours. Not done: plain-language set-up and the three modes. |

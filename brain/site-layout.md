@@ -65,4 +65,9 @@
   in `command.js`). Old in-app links to `#/tasks?robot=` were changed to `#/worklog`.
 - A `section` with an `h2` gets the `win` frame on wide pages, so don't give a list inside it its own border.
 - Breadcrumbs take the section name from the rail link's text nodes only, so a count badge (`.railn`) stays out.
+- The Agent page (`site/app/agent-page.js`) is a two-column desk on the `wide` layout: `.ag-note` (paper colours in its
+  own `--p*` variables, white in the light theme) and `.ag-side` (Ask Halberd). Both are excluded from the `win` frames in
+  `frameSections`. Its jobs come from `jobSuggestions(kit)` in `work-page.js`, the same list as Tasks and the rail count:
+  insights first, then Watch findings only up to three. A plain `<button>` with no class gets the primary style from
+  `system.css` (`button:not([class])`), so give note buttons a class.
 - Rules are called Routines in the interface; code, routes (`#/rules`) and the `rules` settings key keep the old name.

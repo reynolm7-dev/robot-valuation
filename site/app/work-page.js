@@ -1,7 +1,7 @@
 // Tasks (#/tasks): work for people, in four groups (doc 15, section 4.3). The working-out is in engine/work.js
 // (monitor/work.mjs); this file draws it. Halberd only suggests: approving makes a task for a person, nothing is sent to
 // a machine. Stored in the site settings as `work` (in this browser for the demo), with every change in the activity log.
-import { suggestionsFrom, followupsFrom, workView, approve, dismiss, addTask, closeTask, reopenTask, madeBy } from './engine/work.js';
+import { suggestionsFrom, suggestionKey, followupsFrom, workView, approve, dismiss, addTask, closeTask, reopenTask, madeBy } from './engine/work.js';
 import { esc, when } from './api.js';
 
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -17,10 +17,23 @@ function investigations(siteKey) {
   } catch { return []; }
 }
 
+// What Halberd suggests: its insights (lines short, Act now findings, spare time), then the robots' Watch findings to make
+// three, so
+// Tasks and the Agent page's shift note always show the same jobs. Nothing while the agent is off.
+export function jobSuggestions(kit) {
+  if (kit.agentOff) return [];
+  const sugg = suggestionsFrom(kit.list);
+  const watch = (kit.actx?.rows || []).flatMap(r => (r.findings || []).filter(f => f.level === 'watch')
+    .map(f => ({ kind: 'watch', title: `${r.name}: ${String(f.check).toLowerCase()}`, action: f.detail || '', detail: '', href: r.href || null })))
+    .map(s => ({ ...s, key: suggestionKey(s) }));
+  // Watch findings only top the list up to three, as the old Agent page did, so the list stays a short to-do list.
+  return [...sugg, ...watch.filter(w => !sugg.some(s => s.key === w.key)).slice(0, Math.max(0, 3 - sugg.length))];
+}
+
 // The suggestions, follow-ups and stored tasks for the current site. kit: agentKit() from command.js.
 export function workState({ state, kit, rows, siteKey }) {
   const items = state.data.settings.work || [];
-  return workView({ items, suggestions: kit.agentOff ? [] : suggestionsFrom(kit.list), followups: followupsFrom({ rows, investigations: investigations(typeof siteKey === 'function' ? siteKey() : siteKey), now: nowS() }) });
+  return workView({ items, suggestions: jobSuggestions(kit), followups: followupsFrom({ rows, investigations: investigations(typeof siteKey === 'function' ? siteKey() : siteKey), now: nowS() }) });
 }
 
 // How many suggestions wait for approval, for the count beside Tasks in the sidebar.
