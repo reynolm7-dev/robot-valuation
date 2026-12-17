@@ -4,7 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const NAME = /^(summary|event|status)-[A-Za-z0-9._-]{1,100}\.json$/;
+// readings-: batches of normalised readings from the gateway's OPC UA and MQTT connectors (connectors/buffer.mjs).
+const NAME = /^(summary|event|status|readings)-[A-Za-z0-9._-]{1,100}\.json$/;
 
 export class Outbox {
   constructor(dir) {
@@ -21,15 +22,28 @@ export class Outbox {
     return name;
   }
 
-  pending() {
-    return fs.readdirSync(path.join(this.dir, 'outbox')).filter(n => NAME.test(n)).sort();
+  // kinds: only files of these kinds (e.g. ['readings']); all by default.
+  pending(kinds) {
+    return fs.readdirSync(path.join(this.dir, 'outbox')).filter(n => NAME.test(n) && (!kinds || kinds.includes(n.split('-')[0]))).sort();
+  }
+
+  read(name) {
+    if (!NAME.test(name)) throw new Error(`outbox: bad file name ${name}`);
+    return JSON.parse(fs.readFileSync(path.join(this.dir, 'outbox', name), 'utf8'));
+  }
+
+  // Removes a waiting file without sending it (the readings buffer's cap). Returns false if it was already gone.
+  drop(name) {
+    if (!NAME.test(name)) throw new Error(`outbox: bad file name ${name}`);
+    try { fs.rmSync(path.join(this.dir, 'outbox', name)); return true; } catch { return false; }
   }
 
   // Sends files oldest first with post(kind, name, body), which resolves 'ok', 'reject' (Halberd will never accept
   // this file: set it aside) or throws (try again later). Stops at the first failure so files arrive in order.
-  async flush(post) {
+  // kinds: send only files of these kinds and leave the rest waiting.
+  async flush(post, { kinds } = {}) {
     let sent = 0;
-    for (const name of this.pending()) {
+    for (const name of this.pending(kinds)) {
       const file = path.join(this.dir, 'outbox', name);
       const body = JSON.parse(fs.readFileSync(file, 'utf8'));
       const r = await post(name.split('-')[0], name, body);

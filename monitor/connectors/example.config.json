@@ -1,0 +1,59 @@
+{
+  "site": "example-site",
+  "dir": "C:\\halberd\\data",
+  "ingestUrl": "https://<project>.supabase.co",
+  "anonKey": "<publishable key, sb_publishable_...>",
+  "siteToken": "<token from monitor_new_site>",
+  "uploadReadings": false,
+  "readingsEverySeconds": 10,
+  "maxReadingsPerFile": 500,
+  "maxReadingFiles": 2000,
+  "healthEveryMinutes": 60,
+  "connectors": [
+    {
+      "kind": "ur",
+      "id": "cell-3",
+      "host": "<robot address>",
+      "hz": 10,
+      "staleAfterS": 30
+    },
+    {
+      "kind": "opcua",
+      "id": "press-4",
+      "endpoint": "opc.tcp://<plc address>:4840",
+      "securityMode": "SignAndEncrypt",
+      "securityPolicy": "Basic256Sha256",
+      "auth": { "type": "username", "username": "<read-only user>", "passwordEnv": "HALBERD_OPCUA_PASSWORD" },
+      "pkiDir": "C:\\halberd\\pki",
+      "acceptUnknownServerCertificate": false,
+      "mode": "subscribe",
+      "publishingIntervalMs": 1000,
+      "samplingIntervalMs": 500,
+      "staleAfterS": 120,
+      "signals": [
+        { "nodeId": "ns=2;s=Press4.SpindleSpeed", "assetId": "press-4", "signal": "spindle_speed", "unit": "rpm" },
+        { "nodeId": "ns=2;s=Press4.PartCount", "assetId": "press-4", "signal": "part_count", "unit": "count" },
+        { "nodeId": "ns=2;s=Press4.Mode", "assetId": "press-4", "signal": "state",
+          "stateMap": { "0": "stopped", "1": "running", "2": "idle", "3": "fault" }, "stateDefault": "unknown" }
+      ]
+    },
+    {
+      "kind": "mqtt",
+      "id": "line-2",
+      "url": "mqtts://<broker address>:8883",
+      "clientId": "halberd-gateway-line-2",
+      "username": "<read-only user>",
+      "passwordEnv": "HALBERD_MQTT_PASSWORD",
+      "tls": { "caFile": "C:\\halberd\\certs\\broker-ca.pem", "rejectUnauthorized": true },
+      "staleAfterS": 120,
+      "topics": [
+        { "topic": "factory/line2/+/telemetry", "qos": 1, "format": "json", "assetFrom": 2, "timestampPath": "ts",
+          "fields": [
+            { "path": "spindle.speed", "signal": "spindle_speed", "unit": "rpm" },
+            { "path": "mode", "signal": "state", "stateMap": { "AUTO": "running", "IDLE": "idle", "ALARM": "fault", "OFF": "stopped" } }
+          ] },
+        { "topic": "factory/line2/oven-1/temperature", "format": "plain", "assetId": "oven-1", "signal": "temperature", "unit": "C" }
+      ]
+    }
+  ]
+}
