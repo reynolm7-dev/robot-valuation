@@ -50,7 +50,7 @@ a{color:inherit}
 .dot.ok{background:var(--ok)}
 
 /* the main thread */
-.thread{display:grid;grid-template-rows:auto 1fr auto;min-height:0}
+.thread{display:grid;grid-template-rows:auto auto 1fr;min-height:0}
 .thead{display:flex;align-items:baseline;justify-content:space-between;padding:20px 40px 14px;border-bottom:1px solid var(--hair)}
 .thead h1{font-size:30px}
 .thead p{color:var(--muted);font-size:14px}
@@ -92,7 +92,7 @@ a{color:inherit}
 .modes{display:flex;gap:0;margin-bottom:10px;border:1px solid var(--hair);width:max-content}
 .modes span{padding:5px 14px;font-size:13px;font-weight:600;color:var(--muted)}
 .modes span.on{background:var(--raised);color:var(--ink)}
-.compose{padding:14px 40px 20px;border-top:1px solid var(--hair)}
+.compose{padding:16px 40px 18px;border-bottom:1px solid var(--hair);background:#202226}
 .box{display:flex;align-items:center;gap:12px;background:var(--sunken);border:1px solid var(--rule);padding:10px 10px 10px 16px}
 .box span:first-child{flex:1;color:var(--muted);font-size:16px}
 .send{background:var(--brass);color:#000;font:600 16px Grenze,serif;min-height:40px;padding:0 18px;display:inline-flex;align-items:center}
@@ -126,9 +126,35 @@ a{color:inherit}
 .doc{display:flex;gap:10px;padding:9px 16px;border-top:1px solid var(--hair);font-size:14px;align-items:baseline}
 .know h2+.doc{border-top:0}
 .doc small{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+
+.frames{display:flex;flex-direction:column;gap:40px}
+.frame.short{height:1000px}
+.new.on{border-color:var(--brass);background:var(--wash);color:var(--ink)}
+.start{overflow:hidden;padding:56px 72px 40px;display:flex;flex-direction:column;gap:36px}
+.start h1{font-size:40px}
+.start .lede{color:var(--muted);font-size:16px;margin-top:8px;max-width:38em}
+.big .box{padding:14px 12px 14px 20px;min-height:72px}
+.big .box span:first-child{font-size:18px}
+.big .send{min-height:44px;font-size:18px}
+.big .hint{font-size:13px;color:var(--muted);margin-top:8px}
+.grp h3{font-size:20px;margin-bottom:10px}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.opt{background:var(--surface);border:1px solid var(--hair);padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.opt strong{font-weight:600;font-size:15px}
+.opt small{color:var(--muted);font-size:13px}
+.opt .dot{margin-right:6px}
+.recent{display:flex;flex-direction:column;border:1px solid var(--hair);background:var(--surface)}
+.recent span{display:flex;gap:10px;align-items:baseline;padding:10px 16px;border-top:1px solid var(--hair);font-size:14px}
+.recent span:first-child{border-top:0}
+.recent small{margin-left:auto;color:var(--muted);font-size:12px}
+.sees{padding:6px 0}
+.sees div{display:flex;gap:10px;align-items:baseline;padding:7px 16px;font-size:14px}
+.sees small{margin-left:auto;color:var(--muted);font-size:12px}
+.can{padding:12px 16px;font-size:13px;color:var(--muted);border-top:1px solid var(--hair)}
 </style>
 </head>
 <body>
+<div class="frames">
 <div class="frame">
   <header class="top">
     <b>Halberd</b>
@@ -167,6 +193,11 @@ a{color:inherit}
       <div class="thead">
         <div><h1>Shift brief</h1><p>Your factory's main thread. Halberd writes here first; reply, ask or approve.</p></div>
         <p>Rules-based answers from this site's data</p>
+      </div>
+      <div class="compose">
+        <div class="modes"><span class="on">Ask</span><span>Plan a job</span></div>
+        <div class="box"><span>Ask about the factory, or describe a job for Halberd to run every week</span><span class="send">Ask</span></div>
+        <div class="sugg"><span>What cost us the most last week?</span><span>Which robot needs service next?</span><span>Write the night shift handover</span></div>
       </div>
 
       <div class="feed">
@@ -238,11 +269,6 @@ a{color:inherit}
         </div>
       </div>
 
-      <div class="compose">
-        <div class="modes"><span class="on">Ask</span><span>Plan a job</span></div>
-        <div class="box"><span>Ask about the factory, or describe a job for Halberd to run every week</span><span class="send">Ask</span></div>
-        <div class="sugg"><span>What cost us the most last week?</span><span>Which robot needs service next?</span><span>Write the night shift handover</span></div>
-      </div>
     </main>
 
     <aside class="know" aria-label="What Halberd knows">
@@ -274,6 +300,102 @@ a{color:inherit}
       </section>
     </aside>
   </div>
+</div>
+<div class="frame short">
+  <header class="top">
+    <b>Halberd</b>
+    <span class="site"><strong>Demo factory</strong> 3 cells, 2 shifts</span>
+    <span class="sim">Simulated data</span>
+    <span class="jump">Find a robot, page or task <span>/</span></span>
+  </header>
+
+  <div class="body">
+    <nav class="rail" aria-label="Main">
+      <a class="on" href="#"><i><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M12 5c3 0 6 1 7 3-1 2-4 3-7 3"/><path d="M12 5c-2 0-4 1-5 2.5C8 9 10 10 12 10"/></svg></i>Agent</a>
+      <a href="#"><i><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17"/><path d="M9 2.5h6v3H9zM8 11l2 2 4-4M8 17h8"/></svg></i>Tasks</a>
+      <a href="#"><i><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5M3 16.5l9 5 9-5"/></svg></i>Factory</a>
+      <a href="#"><i><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M15 3v3h3M9 11h6M9 14h6M9 17h4"/></svg></i>Records</a>
+      <a href="#"><i><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/><rect x="6" y="4" width="3" height="4"/><rect x="14" y="10" width="3" height="4"/><rect x="9" y="16" width="3" height="4"/></svg></i>Settings</a>
+    </nav>
+
+    <aside class="side" aria-label="Agent">
+      <span class="new on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>New conversation</span>
+      <span class="it"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Shift brief</span>
+      <span class="it"><svg viewBox="0 0 24 24"><path d="M4 9a7 7 0 0 1 12.5-3.5L19 8"/><path d="M19 3.5V8h-4.5"/><path d="M20 15a7 7 0 0 1-12.5 3.5L5 16"/><path d="M5 20.5V16h4.5"/></svg>Routines<em>3</em></span>
+      <span class="it"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>Factory notes</span>
+      <span class="it"><svg viewBox="0 0 24 24"><path d="M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 14-4-1z"/></svg>Library<em>12</em></span>
+      <span class="it"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Activity</span>
+      <h4>Open threads</h4>
+      <span class="th"><i class="dot act"></i>Cell 3 safety stops<small>06:02</small></span>
+      <span class="th"><i class="dot watch"></i>Cell 2 waiting on the conveyor<small>Fri</small></span>
+      <span class="th"><i class="dot watch"></i>Cell 1 gripper pads<small>Thu</small></span>
+      <span class="th"><i class="dot ok"></i>Night shift handover<small>Wed</small></span>
+      <h4>Earlier</h4>
+      <span class="th">Why output dropped on 3 Dec<small>3 Dec</small></span>
+      <span class="th">Cost of a stop on cell 2<small>1 Dec</small></span>
+    </aside>
+
+    <main class="start">
+      <div>
+        <h1>What do you want to know or get done?</h1>
+        <p class="lede">Ask a question about the factory, or describe a job and Halberd drafts it as a routine for you to check. Answers use this site's data and show where each number came from.</p>
+      </div>
+      <div class="big">
+        <div class="modes"><span class="on">Ask</span><span>Plan a job</span></div>
+        <div class="box"><span>For example: why did cell 3 stop more last week?</span><span class="send">Ask</span></div>
+        <p class="hint">Halberd suggests tasks and routines. Nothing is sent or started until you approve it.</p>
+      </div>
+      <div class="grp">
+        <h3>Ask about this week</h3>
+        <div class="opts">
+          <span class="opt"><strong><i class="dot act"></i>Why cell 3 stops at night</strong><small>8 safety stops in 7 days, usual is 4</small></span>
+          <span class="opt"><strong>What cost us the most last week?</strong><small>Ranks stops and waits by lost units</small></span>
+          <span class="opt"><strong>Which robot needs service next?</strong><small>From running hours and grip times</small></span>
+        </div>
+      </div>
+      <div class="grp">
+        <h3>Have Halberd do a job</h3>
+        <div class="opts">
+          <span class="opt"><strong>Write the shift handover</strong><small>One page for the next shift lead, twice a day</small></span>
+          <span class="opt"><strong>Watch a cell and tell me if it gets worse</strong><small>Weekly check, posts only when it matters</small></span>
+          <span class="opt"><strong>Build the weekly report</strong><small>Output, stops and service, ready on Monday</small></span>
+        </div>
+      </div>
+      <div class="grp">
+        <h3>Pick up where you left off</h3>
+        <div class="recent">
+          <span><i class="dot act"></i>Cell 3 safety stops<small>Today 06:02</small></span>
+          <span><i class="dot watch"></i>Cell 2 waiting on the conveyor<small>Fri</small></span>
+          <span>Cost of a stop on cell 2<small>1 Dec</small></span>
+        </div>
+      </div>
+    </main>
+
+    <aside class="know" aria-label="What Halberd can use">
+      <section>
+        <h2>What Halberd can see</h2>
+        <div class="sees">
+          <div><i class="dot ok"></i>Robot logs, 3 cells<small>Every minute</small></div>
+          <div><i class="dot ok"></i>Safety stop log<small>Every minute</small></div>
+          <div><i class="dot ok"></i>Shift plan<small>Daily</small></div>
+          <div><i class="dot watch"></i>Pallet changes<small>Uploaded, 7 days</small></div>
+        </div>
+        <p class="can">It reads this data only. It cannot move robots or change their settings.</p>
+      </section>
+      <section>
+        <h2>Factory notes<a href="#">Edit</a></h2>
+        <dl>
+          <div class="fact"><dt>Target</dt><dd>7,000 units a week</dd><small>You set this, 2 Dec</small></div>
+          <div class="fact"><dt>Bottleneck</dt><dd>Cell 2, packing</dd><small>Worked out from 6 weeks of cycles</small></div>
+        </dl>
+      </section>
+      <section>
+        <h2>Working on<a href="#">All jobs</a></h2>
+        <div class="job"><div>Weekly report, week 51<small>Reading 6 machines' data</small><div class="bar"><i></i></div></div><span class="state run">Running</span></div>
+      </section>
+    </aside>
+  </div>
+</div>
 </div>
 </body>
 </html>
