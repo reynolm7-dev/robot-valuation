@@ -11,3 +11,7 @@ The `brain/` directory is an Obsidian vault: persistent memory across sessions. 
 # Noodle
 
 Noodle (github.com/poteto/noodle, MIT) can run agents on this repo in a loop. Config: `.noodle.toml` (supervised mode: you approve every merge). Backlog: `todos.md`. Skills: `noodle`, `schedule`, `execute` in `.claude/skills/`. Backlog scripts: `adapters/`. Runtime state lives in `.noodle/` and agent worktrees in `.worktrees/`; both are git-ignored. Agents never push: pushing to `main` deploys the live site.
+
+# Design
+
+Before building UI from a Figma design, or sending a page to Figma, read `docs/platform/figma/design-system-rules.md` (tokens, components, icons, assets and the visual rules).
