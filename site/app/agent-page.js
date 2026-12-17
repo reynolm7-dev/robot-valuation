@@ -45,7 +45,7 @@ function noteHtml(H, kit, jobs, open) {
 
   const tally = [];
   if (C?.byAsset?.length) { const d = C.total.now - C.total.before, p = C.total.before ? d / C.total.before : 0;
-    tally.push([signed(d), `units made against last week (${p >= 0 ? '+' : '−'}${Math.abs(Math.round(p * 100))}%)`, d > 0 ? 'up' : '']); }
+    tally.push([signed(d), `units made against last week (${Math.abs(p) < 0.005 ? 'under 1%' : `${p >= 0 ? '+' : '−'}${Math.abs(Math.round(p * 100))}%`})`, d > 0 ? 'up' : '']); }
   else tally.push(['Not yet', 'Two weeks of data are needed to compare output', '']);
   if (E?.per?.length) tally.push([n0(E.lostUnits), `units lost to faults and waiting. ${E.lostEur != null ? `About €${n0(E.lostEur)} where demand went unmet` : 'Not priced: no margin set'}`, '']);
   if (A) tally.push([A.list.length ? n0(A.list.length) : 'None', A.list.length ? `${A.list.length > 1 ? 'days' : 'day'} outside the usual range` : 'every asset in its usual range', '']);
@@ -81,7 +81,7 @@ ${shown.length ? `<ul class="agn-jobs">${shown.map(jobRow).join('')}</ul>${jobs.
 <p class="agn-sum">${esc(noteSummary({ changed: C, waiting: jobs }))}</p>
 <div class="agn-tally">${tally.map(([v, s, c]) => `<div><b class="${c}">${esc(v)}</b><small>${esc(s)}</small></div>`).join('')}</div>
 ${gain}${jobsBlock}${coming}
-<p class="agn-foot"><span>${n0((kit.rows || []).length)} assets read at ${esc(H.state.data.name || 'this site')}. Approving makes a task for a person; nothing is sent to a machine.</span><span>Halberd</span></p>
+<p class="agn-foot"><span>${n0((kit.rows || []).length)} assets read at ${esc(H.state.data.name || 'this site')}. Approving makes a task for a person; nothing is sent to a machine.</span></p>
 </article>`;
 }
 
@@ -115,7 +115,7 @@ export function agentPage(H, kit, threadId = 'main') {
   } else {
     const { jobs, open } = jobsFor(H, kit);
     markWaiting(jobs.length);
-    const ask = off ? goTo : `<div class="ag-ask"><div class="ag-askhead"><h2>Ask Halberd</h2><span class="muted small">Answers from this site's data</span></div>${thr}${composer}</div>`;
+    const ask = off ? goTo : `<div class="ag-ask"><div class="ag-askhead"><h2>Ask Halberd</h2><span class="muted small">Answers from this site's data</span></div>${turns.length ? '' : '<p class="ag-intro">Ask about this week at your factory: pick a question below or type your own.</p>'}${thr}${composer}</div>`;
     H.page(`<div class="ag-desk">${kit.sim}${offNote}<div class="ag-cols">${noteHtml(H, kit, jobs, open)}<aside class="ag-side" aria-label="Ask Halberd">${ask}${list}</aside></div></div>`, 'agent', 'wide');
     bindJobs(H, kit, jobs, threadId);
   }
