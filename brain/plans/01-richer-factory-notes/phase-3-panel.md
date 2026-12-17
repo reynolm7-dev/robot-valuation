@@ -2,6 +2,8 @@ Back to [[plans/01-richer-factory-notes/overview]]
 
 # Phase 3: Factory notes panel on the Agent page
 
+Status: done. Panel on the Agent page with add, edit, close, reopen and delete; agent kit rows now carry id and kind for the About list. Screenshots: docs/platform/22-factory-notes-1440.png and -390.png.
+
 ## Goal
 People can read, add, edit and close goals, known problems and decisions from the right column of the Agent page. The four settings-derived facts stay, marked as coming from settings.
 

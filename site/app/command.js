@@ -1359,7 +1359,7 @@ export function agentAnswer(question) {
 // The Agent page: the site's figures worked out once per draw, and answers from the same engine as Intelligence.
 export function agentKit() {
   const all = allRows(), ctx = ctxOf(all, costsOf(all.rows)), actx = askCtx(all, ctx);
-  return { actx, list: insights(ctx), sim: simNote(all), agentOff: agentOff(), rows: all.rows.map(r => ({ name: r.name, href: r.href, service: r.service })),
+  return { actx, list: insights(ctx), sim: simNote(all), agentOff: agentOff(), rows: all.rows.map(r => ({ id: r.id, kind: r.kind, name: r.name, href: r.href, service: r.service })),
     answer: (id, assetId) => answerHtml(ask(id, actx, assetId)),
     match: q => matchAsk(q, all.rows.filter(r => r.kind !== 'machine')),
     // The question a link such as #/agent?q=asset&id=… stands for, or null when the site can't answer it.

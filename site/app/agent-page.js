@@ -2,7 +2,8 @@
 //   Left: New conversation, the shift brief, links to Routines, Floor notes and Reports, and the open threads.
 //   Middle: the prompt at the top (Ask, or Plan a job), then the thread. In the shift brief Halberd writes first: what
 //   changed this week, then each job waiting for a decision as a card with Approve and Dismiss (the same as on Tasks).
-//   Right: what Halberd knows about the site (from Settings), service coming up, routines and the latest reports.
+//   Right: Factory notes (goals, known problems and decisions people write, plus what Settings says), service coming
+//   up, routines and the latest reports.
 // #/agent/new is a new conversation: one prompt and three ways to start. Asking there starts a thread of its own.
 // Answers are worked out from this site's own data with built-in rules, no AI service. Halberd only suggests:
 // approving a job makes a task for a person and nothing is sent to a machine.
@@ -11,6 +12,8 @@ import { navigationIntent } from './agent.js';
 import { workView, approve, dismiss } from './engine/work.js';
 import { jobSuggestions, markWaiting } from './work-page.js';
 import { noteSummary } from './engine/brief.js';
+import { KINDS } from './engine/factnotes.js';
+import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
 
 export const agentOff = () => new URLSearchParams(location.search).get('agent') === 'off';
 
@@ -71,14 +74,103 @@ function knowHtml(H, kit, ex, { sources = false } = {}) {
     .sort((a, b) => (a.service.overdue ? -1 : a.service.days) - (b.service.overdue ? -1 : b.service.days)).slice(0, 3);
   const see = sources ? `<section class="ax-box"><h2>What Halberd can see</h2><ul class="ax-sees">${ex.sources.map(([t, s, k]) => `<li>${shape(k, k === 'ok' ? 'Coming in' : 'Not yet')}<span>${esc(t)}</span><small>${esc(s)}</small></li>`).join('')}</ul>
 <p class="ax-can">It reads this data only. It cannot move robots or change their settings.</p></section>` : '';
-  const facts = `<section class="ax-box"><h2>Factory notes <a href="#/settings">Edit</a></h2>${ex.facts.length ? `<dl class="ax-facts">${ex.facts.map(([l, v, src]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}<small>${esc(src)}</small></dd></div>`).join('')}</dl>`
-    : '<p class="ax-none">Add shifts, the service interval and what a part is worth in Settings, and Halberd uses them in every answer.</p>'}</section>`;
+  const facts = notesHtml(H, kit, ex);
   const coming = svc.length ? `<section class="ax-box"><h2>Coming up</h2><ul class="ax-rows">${svc.map(r => `<li><span><a href="${esc(r.href || '#/maintenance')}">${esc(r.name)}</a> service</span><small class="${r.service.overdue ? 'late' : ''}">${r.service.overdue ? 'Overdue' : `About ${r.service.days} working day${r.service.days === 1 ? '' : 's'}`}</small></li>`).join('')}</ul></section>` : '';
   if (sources) return `<aside class="ax-know" aria-label="What Halberd uses">${see}${facts}${coming}</aside>`;
   const rules = `<section class="ax-box"><h2>Routines <a href="#/rules">${ex.ruleCount ? 'All routines' : 'New routine'}</a></h2>${ex.rules.length ? `<ul class="ax-rows">${ex.rules.map(r => `<li><span>${esc(r.name)}<small>${esc(r.about)}</small></span><b class="ax-on${r.on ? ' on' : ''}">${r.on ? 'On' : 'Off'}</b></li>`).join('')}</ul>`
     : '<p class="ax-none">No routines yet. Plan a job above, or start from one on the Routines page.</p>'}</section>`;
   const lib = ex.reports.length ? `<section class="ax-box"><h2>Reports <a href="#/reports">All</a></h2><ul class="ax-rows">${ex.reports.map(r => `<li><a href="${r.href}">${esc(r.title)}</a><small>${esc(r.when)}</small></li>`).join('')}</ul></section>` : '';
   return `<aside class="ax-know" aria-label="What Halberd knows">${facts}${coming}${rules}${lib}</aside>`;
+}
+
+
+// ---- Factory notes --------------------------------------------------------------------------------------------------
+// Goals, known problems and decisions, written by people on the site and saved with it (engine/factnotes.js), then
+// what Settings says. One form adds or edits a note; it opens in place of the Add button.
+const GOAL_METRICS = ['oee', 'availability', 'utilisation', 'volume', 'throughput', 'downtime', 'cycleTime', 'failures', 'costPerUnit'];
+let factForm = null;                         // null, { id: null } to add, or { id } to edit
+const pct = m => METRIC_DEFS[m]?.unit === '%';
+const goalName = m => (METRIC_DEFS[m]?.name || m).replace(' (shown as Uptime)', ' (uptime)');
+const dayMonth = sec => new Date(sec * 1000).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
+const dateLong = d => new Date(`${d}T12:00:00`).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' });
+function subjectsOf(H, kit) {
+  const out = [['site', 'The whole site']];
+  for (const L of H.state.data.settings?.lines || []) if (L.id) out.push([`line:${L.id}`, L.id]);
+  for (const r of kit.rows || []) if (r.id) out.push([`robot:${r.id}`, r.name || r.id]);
+  return out;
+}
+const subjectName = (subs, v) => subs.find(x => x[0] === v)?.[1] || (v === 'site' ? 'The whole site' : v.replace(/^\w+:/, ''));
+function noteItem(H, n, subs) {
+  const esc = H.esc, about = n.subject === 'site' ? '' : `${esc(subjectName(subs, n.subject))}. `;
+  const stop = t => /[.!?]$/.test(t) ? t : `${t}.`;
+  const extra = n.kind === 'goal' ? `<span class="ax-fx">Target: ${esc(goalName(n.metric))} ${esc(fmtMetric(n.metric, n.target).replace(/\.0(%| )/, '$1'))} a ${n.per}.</span>`
+    : n.kind === 'decision' ? `<span class="ax-fx">Why: ${esc(stop(n.why))}</span>${n.until ? `<span class="ax-fx">Look again on ${esc(dateLong(n.until))}.</span>` : ''}` : '';
+  const closed = n.kind === 'problem' && n.status === 'closed';
+  const acts = [`<button type="button" class="linkbtn" data-fedit="${esc(n.id)}">Edit</button>`,
+    n.kind === 'problem' ? `<button type="button" class="linkbtn" data-f${closed ? 'reopen' : 'close'}="${esc(n.id)}">${closed ? 'Reopen' : 'Close'}</button>` : '',
+    `<button type="button" class="linkbtn" data-fdel="${esc(n.id)}">Delete</button>`].join('');
+  return `<li><p>${esc(n.text)}</p>${extra}<small>${about}${esc(n.by || 'Someone')}, ${esc(dayMonth(n.at))}${closed ? `. Closed by ${esc(n.closedBy || 'someone')}, ${esc(dayMonth(n.closedAt))}` : ''}</small><span class="ax-facts-acts">${acts}</span></li>`;
+}
+function formHtml(H, kit, n) {
+  const esc = H.esc, subs = subjectsOf(H, kit), kind = n?.kind || 'problem', o = (v, t, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(t)}</option>`;
+  const target = n?.kind === 'goal' ? (pct(n.metric) ? +(n.target * 100).toFixed(2) : n.target) : '';
+  return `<form class="ax-fform" id="axFform" novalidate>
+<fieldset class="ax-fkinds"><legend>Kind of note</legend>${Object.entries(KINDS).map(([k, K]) => `<label><input type="radio" name="kind" value="${k}"${k === kind ? ' checked' : ''}> ${esc(K.label)}</label>`).join('')}</fieldset>
+<label>Note<textarea name="text" rows="2" maxlength="300" required>${esc(n?.text || '')}</textarea></label>
+<label>About<select name="subject">${subs.map(([v, t]) => o(v, t, n?.subject || 'site')).join('')}</select></label>
+<div class="ax-fpart" data-for="goal"${kind === 'goal' ? '' : ' hidden'}>
+<label>Figure<select name="metric">${GOAL_METRICS.map(m => o(m, goalName(m), n?.metric || 'oee')).join('')}</select></label>
+<div class="ax-frow"><label><span>Target <span class="ax-unit" id="axUnit">${pct(n?.metric || 'oee') ? 'in %' : ''}</span></span><input name="target" type="number" step="any" inputmode="decimal" value="${esc(target)}"></label>
+<label>Per<select name="per">${o('day', 'Day', n?.per || 'week')}${o('week', 'Week', n?.per || 'week')}</select></label></div></div>
+<div class="ax-fpart" data-for="decision"${kind === 'decision' ? '' : ' hidden'}>
+<label>Why it was decided<textarea name="why" rows="2" maxlength="300">${esc(n?.why || '')}</textarea></label>
+<label><span>Look again on <span class="ax-unit">optional</span></span><input name="until" type="date" value="${esc(n?.until || '')}"></label></div>
+<p class="ax-ferr" id="axFerr" role="alert" hidden></p>
+<div class="ax-fbtns"><button type="submit" class="btn small">${n ? 'Save changes' : 'Save note'}</button><button type="button" class="secondary small" id="axFcancel">Cancel</button></div>
+</form>`;
+}
+function notesHtml(H, kit, ex) {
+  const esc = H.esc, F = H.facts, list = F ? F.list() : [], subs = subjectsOf(H, kit);
+  const groups = Object.entries(KINDS).map(([k, K]) => {
+    const mine = list.filter(n => n.kind === k), open = mine.filter(n => !(k === 'problem' && n.status === 'closed')), shut = mine.filter(n => !open.includes(n));
+    if (!mine.length) return '';
+    return `<h3 class="ax-fh">${esc(K.plural)}</h3>${open.length ? `<ul class="ax-flist">${open.map(n => noteItem(H, n, subs)).join('')}</ul>` : ''}${shut.length ? `<details class="ax-closed"><summary>${shut.length} closed</summary><ul class="ax-flist">${shut.map(n => noteItem(H, n, subs)).join('')}</ul></details>` : ''}`;
+  }).join('');
+  const editing = factForm && (factForm.id ? list.find(n => n.id === factForm.id) : true);
+  const form = !F ? '' : editing ? formHtml(H, kit, factForm.id ? editing : null) : `<p class="ax-fadd"><button type="button" class="secondary small" id="axFadd">Add a note</button></p>`;
+  const empty = !list.length && !editing ? '<p class="ax-none">Write down what this site is aiming for, problems people already know about, and why things were decided. Halberd uses them in its answers.</p>' : '';
+  const settings = ex.facts.length ? `<h3 class="ax-fh">From Settings <a href="#/settings">Edit</a></h3><dl class="ax-facts">${ex.facts.map(([l, v, src]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}<small>${esc(src)}</small></dd></div>`).join('')}</dl>`
+    : '<p class="ax-none">Add shifts, the service interval and what a part is worth in <a href="#/settings">Settings</a> as well.</p>';
+  return `<section class="ax-box ax-notes" id="axNotes"><h2>Factory notes</h2>${empty}${groups}${form}${settings}</section>`;
+}
+function bindFacts(H, kit, redraw) {
+  const F = H.facts; if (!F) return;
+  const box = document.getElementById('axNotes'); if (!box) return;
+  const again = (focusSel) => { redraw(); document.querySelector(focusSel)?.focus?.(); };
+  const add = document.getElementById('axFadd');
+  if (add) add.onclick = () => { factForm = { id: null }; again('#axFform textarea[name=text]'); };
+  box.querySelectorAll('[data-fedit]').forEach(b => b.onclick = () => { factForm = { id: b.dataset.fedit }; again('#axFform textarea[name=text]'); });
+  box.querySelectorAll('[data-fclose]').forEach(b => b.onclick = () => H.busy(b, async () => { await F.close(b.dataset.fclose); H.say('Closed. It stays under Known problems as closed.'); again('#axFadd'); }));
+  box.querySelectorAll('[data-freopen]').forEach(b => b.onclick = () => H.busy(b, async () => { await F.reopen(b.dataset.freopen); H.say('Reopened.'); again('#axFadd'); }));
+  box.querySelectorAll('[data-fdel]').forEach(b => b.onclick = async () => {
+    if (H.confirm && !await H.confirm('Delete this note? It goes for everyone on the site.', 'Delete note')) return;
+    await F.remove(b.dataset.fdel); if (factForm?.id === b.dataset.fdel) factForm = null; H.say('Note deleted.'); again('#axFadd');
+  });
+  const f = document.getElementById('axFform'); if (!f) return;
+  const show = () => { const k = f.kind.value; f.querySelectorAll('.ax-fpart').forEach(x => { x.hidden = x.dataset.for !== k; }); };
+  f.querySelectorAll('input[name=kind]').forEach(r => r.onchange = show);
+  f.metric.onchange = () => { document.getElementById('axUnit').textContent = pct(f.metric.value) ? 'in %' : ''; };
+  document.getElementById('axFcancel').onclick = () => { const was = factForm?.id; factForm = null; again(was ? `[data-fedit="${was}"]` : '#axFadd'); };
+  f.onsubmit = e => { e.preventDefault();
+    const kind = f.kind.value, err = document.getElementById('axFerr');
+    const raw = f.target.value.trim(), t = raw === '' ? '' : Number(raw);
+    const input = { kind, text: f.text.value, subject: f.subject.value, metric: f.metric.value, target: t === '' ? '' : pct(f.metric.value) ? t / 100 : t, per: f.per.value, why: f.why.value, until: f.until.value };
+    H.busy(e.submitter, async () => {
+      try { const id = factForm?.id; if (id) await F.edit(id, input); else await F.save(input);
+        factForm = null; H.say(id ? 'Note saved.' : `${KINDS[kind].label} added. Halberd will use it in its answers.`); again('#axFadd'); }
+      catch (x) { err.textContent = x.message; err.hidden = false; }
+    });
+  };
 }
 
 // ---- The prompt ---------------------------------------------------------------------------------------------------
@@ -160,6 +252,7 @@ ${turns.length && !inv ? '<p class="ax-clear"><button type="button" class="linkb
   }
   H.page(`${kit.sim}<div class="ax">${sideHtml(H, ex, all, threadId)}${mid}${knowHtml(H, kit, ex, { sources: isNew })}</div>`, 'agent', 'wide');
   if (!isNew && !inv) bindJobs(H, kit, jobs, threadId);
+  bindFacts(H, kit, () => agentPage(H, kit, threadId));
   if (off) return;
 
   let mode = 'ask';
