@@ -15,6 +15,8 @@ test('agent navigation supports useful aliases', () => {
   assert.equal(navigationIntent('open insights'), 'intelligence');
   assert.equal(navigationIntent('open jobs'), 'tasks');
   assert.equal(navigationIntent('open home'), 'overview');
+  assert.equal(navigationIntent('open connections'), 'connections');
+  assert.equal(navigationIntent('show the data quality'), 'connections');
 });
 
 test('agent navigation does not interpret questions or unknown destinations as commands', () => {
