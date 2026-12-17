@@ -47,3 +47,19 @@ More gotchas:
 - Lazy images are forced to load first. A hidden image, such as the light-theme picture, never loads, so the wait times out after 5 seconds.
 - `::before` and `::after` with a CSS mask (the crest, the section arrows) are turned into inline SVGs. Otherwise Figma draws them as solid blocks.
 - Single-line labels get `white-space: nowrap`, because Figma's text widths differ slightly and the words would wrap.
+
+## Design items and the short-menu desktop demo (not built yet)
+
+`design-items.figma.js` is a `use_figma` script. It adds a "Design items" page with a colour variable collection (Charcoal and Porcelain modes) and these components: rail icons, Menu item, Button, Status, Figure tile and Task row. On 17 Dec 2026 the Figma Starter plan's MCP call limit refused it, so nothing was created. Run it once the limit resets, or on a paid seat.
+
+Then build a 1440×900 "Desktop demo, short menu" frame from those components. The left menu drops from 14 entries to 5:
+
+| New entry | Holds today's pages |
+|---|---|
+| Agent | Agent, Intelligence |
+| Tasks | Tasks |
+| Factory | Overview, Map, Fleet, Production |
+| Records | Maintenance, Safety, Financials, Reports |
+| Settings | Connections, Routines, Settings |
+
+Each merged page becomes a tab at the top of its entry, so nothing is lost. The figures are the demo factory's, labelled "Simulated".
