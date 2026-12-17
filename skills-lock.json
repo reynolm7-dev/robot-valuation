@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "vocabulary-board": {
+      "commit": "6a0521396d4db8a9766c6ede79b5f17109e4c27a",
+      "computedHash": "bba8c8f1847a58f3b66f7277f2d669cd6591aa073bfd92fa83aaf7b8186b3526",
+      "skillPath": "vocabulary-board/SKILL.md",
+      "source": "olafBobryk/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
