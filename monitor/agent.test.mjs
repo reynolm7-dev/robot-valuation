@@ -153,3 +153,22 @@ test('the agent puts the loaded program and its changes in the hour summary', ()
   a.closeChunk(all.at(-1).timestamp * 1000 + 3_600_000);
   a.stop();
 });
+
+test('the outbox keeps at most maxEventFiles stop windows waiting, and never drops summaries', () => {
+  const dir = tmp(), a = new Agent({ dir, site: 't', host: 'x', eventSeconds: 2, maxEventFiles: 3 }, { log: () => {} });
+  for (let k = 0; k < 6; k++) a.outbox.put(`summary-2027010${k}T000000Z-x.json`, { v: 1 });
+  for (let k = 0; k < 6; k++) for (const s of robot({ cycles: 3, stopAt: 20, t0: 1_800_000_000 + k * 1000 })) a.ingest(s);
+  assert.equal(a.outbox.pending(['event']).length, 3);
+  assert.equal(a.outbox.pending(['summary']).length, 6);
+});
+
+test('an unreadable outbox file is set aside instead of blocking the rest', async () => {
+  const dir = tmp(), a = new Agent({ dir, site: 't', host: 'x' }, { log: () => {} });
+  a.outbox.put('summary-20270101T000000Z-x.json', { v: 1 });
+  fs.writeFileSync(path.join(dir, 'outbox', 'summary-20270101T010000Z-x.json'), '{"half');
+  a.outbox.put('summary-20270101T020000Z-x.json', { v: 1 });
+  const got = [];
+  assert.equal(await a.outbox.flush(async (k, n) => { got.push(n); return 'ok'; }), 2);
+  assert.deepEqual(got, ['summary-20270101T000000Z-x.json', 'summary-20270101T020000Z-x.json']);
+  assert.ok(fs.existsSync(path.join(dir, 'rejected', 'summary-20270101T010000Z-x.json')));
+});

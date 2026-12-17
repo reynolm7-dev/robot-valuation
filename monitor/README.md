@@ -49,6 +49,8 @@ time producing), and around every stop it keeps a 2-minute window of data. Both 
 
 - **Connected mode:** the outbox is uploaded to Halberd's Supabase database over HTTPS (port 443, outgoing only). Files
   wait in the outbox while the network is down and are sent in order when it's back. About 1 MB a day per robot.
+  At most `maxEventFiles` stop windows (default 2000) wait at once; past that the oldest are dropped, never the hourly
+  summaries. A file that can't be read is moved to `rejected/` so it doesn't hold up the rest.
 - **Offline mode:** leave `ingestUrl` out of the config. Files just collect in the outbox, and the factory sends the
   folder each week (a USB stick or a zip by email).
 - **Raw data** (every reading, 10 a second) stays on the PC in `raw/`, compressed, one file an hour. The oldest files

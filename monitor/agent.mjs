@@ -9,7 +9,7 @@
 // Usage: node monitor/agent.mjs --config C:\halberd\agent.json
 // Config (JSON): { "host": "192.168.0.10", "site": "short-name", "dir": "C:\\halberd\\data",
 //   "ingestUrl": "https://<project>.supabase.co", "anonKey": "<public anon key>", "siteToken": "<from monitor_new_site>",
-//   "hz": 10, "chunkMinutes": 60, "rawCapMb": 2000, "eventSeconds": 60, "baselineDays": 3,
+//   "hz": 10, "chunkMinutes": 60, "rawCapMb": 2000, "eventSeconds": 60, "baselineDays": 3, "maxEventFiles": 2000,
 //   "gripper": { "output": 16, "input": 16, "vacuum": "tool_analog_input0" } }   (gripper optional: which signals, see README)
 // Leave out ingestUrl for offline mode.
 import fs from 'node:fs';
@@ -91,6 +91,8 @@ export class Agent {
     const ms = Math.round(e.at * 1000);
     this.outbox.put(`event-${stamp(ms)}-${String(ms % 1000).padStart(3, '0')}-${whoOf(this.robot, this.cfg.host)}-${slug(e.kind)}.json`,
       { v: 1, site: this.cfg.site, robot: this.robot, at: e.at, kind: e.kind, samples });
+    const dropped = this.outbox.cap('event', this.cfg.maxEventFiles ?? 2000);
+    if (dropped) this.log(`outbox: ${dropped} oldest stop window${dropped === 1 ? '' : 's'} dropped to stay under ${this.cfg.maxEventFiles ?? 2000} waiting`);
   }
 
   // Ends the current period: summary into the outbox, raw file closed. Called on the hour and at shutdown.

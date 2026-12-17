@@ -37,3 +37,17 @@ test('setup check: old Node, no host, offline mode and a refused token', async (
   assert.equal(res.ok, false); assert.match(res.steps.at(-1).fix, /new agent\.json/);
   assert.match(hint(new Error('dashboard: no reply to "x"'), 29999), /IP address/);
 });
+
+test('setup check: a PC clock that is out says how to fix it', async () => {
+  const at = Date.UTC(2027, 0, 6, 9);
+  const run = server => runChecks({ host: 'r1' }, { identifyRobot: robot, probe, node: '22.1.0', post: null, now: () => at, serverTime: async () => server });
+  let res = await run(at - 30_000);
+  assert.equal(res.ok, true); assert.match(res.steps.find(s => s.key === 'clock').text, /matches/);
+  res = await run(at - 9 * 60_000);
+  const c = res.steps.find(s => s.key === 'clock');
+  assert.equal(res.ok, false); assert.match(c.text, /9 minutes ahead of Halberd/); assert.match(c.fix, /Set time automatically/);
+  res = await run(at + 3 * 3600_000);
+  assert.match(res.steps.find(s => s.key === 'clock').text, /3 hours behind/);
+  res = await runChecks({ host: 'r1' }, { identifyRobot: robot, probe, node: '22.1.0', post: null, serverTime: async () => { throw new Error('fetch failed'); } });
+  assert.equal(res.steps.some(s => s.key === 'clock'), false);
+});

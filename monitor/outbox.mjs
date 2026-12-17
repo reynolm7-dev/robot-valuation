@@ -38,6 +38,16 @@ export class Outbox {
     try { fs.rmSync(path.join(this.dir, 'outbox', name)); return true; } catch { return false; }
   }
 
+  // Keeps at most max files of one kind waiting by dropping the oldest, so weeks offline during a stop storm can't fill
+  // the disk. Only for kinds that can be lost (stop windows); summaries are small and are never capped. Returns how many
+  // were dropped.
+  cap(kind, max) {
+    const waiting = this.pending([kind]);
+    let dropped = 0;
+    for (const name of waiting.slice(0, Math.max(0, waiting.length - max))) if (this.drop(name)) dropped++;
+    return dropped;
+  }
+
   // Sends files oldest first with post(kind, name, body), which resolves 'ok', 'reject' (Halberd will never accept
   // this file: set it aside) or throws (try again later). Stops at the first failure so files arrive in order.
   // kinds: send only files of these kinds and leave the rest waiting.
@@ -45,7 +55,9 @@ export class Outbox {
     let sent = 0;
     for (const name of this.pending(kinds)) {
       const file = path.join(this.dir, 'outbox', name);
-      const body = JSON.parse(fs.readFileSync(file, 'utf8'));
+      let body;
+      try { body = JSON.parse(fs.readFileSync(file, 'utf8')); }
+      catch { fs.renameSync(file, path.join(this.dir, 'rejected', name)); continue; }   // unreadable: set aside, don't block the rest
       const r = await post(name.split('-')[0], name, body);
       fs.renameSync(file, path.join(this.dir, r === 'reject' ? 'rejected' : 'sent', name));
       if (r !== 'reject') sent++;

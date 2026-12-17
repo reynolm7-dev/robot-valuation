@@ -43,10 +43,20 @@ export function hint(err, port) {
   return m.slice(0, 200);
 }
 
+const CLOCK_SLACK_S = 120;
+const span = s => s < 120 ? `${s} seconds` : s < 7200 ? `${Math.round(s / 60)} minutes` : `${Math.round(s / 3600)} hours`;
+
+// Halberd's time, from the Date header of a request to its address. Null if there's no header.
+export async function halberdTime(ingestUrl) {
+  const r = await fetch(`${ingestUrl.replace(/\/$/, '')}/rest/v1/`, { method: 'HEAD', signal: AbortSignal.timeout(8000) });
+  const d = r.headers.get('date');
+  return d ? Date.parse(d) : null;
+}
+
 // Runs every step. deps are swapped in tests. Returns { ok, steps: [{ key, ok, text, fix }], robot }.
 export async function runChecks(cfg, deps = {}) {
   const { identifyRobot = identify, probe = rtdeProbe, post = cfg.ingestUrl && cfg.siteToken ? supabasePoster(cfg) : null,
-    node = process.versions.node, now = () => Date.now() } = deps;
+    node = process.versions.node, now = () => Date.now(), serverTime = cfg.ingestUrl ? () => halberdTime(cfg.ingestUrl) : null } = deps;
   const steps = [], add = (key, ok, text, fix = '') => { steps.push({ key, ok, text, fix }); return ok; };
   let robot = null;
 
@@ -65,6 +75,18 @@ export async function runChecks(cfg, deps = {}) {
     add('rtde', samples > 0, samples > 0 ? `Live data: ${samples} readings in one second (port 30004)` : 'Connected on port 30004, but no data came',
       'Restart the robot\'s controller, then run this check again.');
   } catch (e) { add('rtde', false, 'Cannot read live data on port 30004', hint(e, 30004)); }
+
+  // Hourly files are named and dated by this PC's clock, so a clock that is minutes out puts readings in the wrong hour.
+  if (serverTime) {
+    try {
+      const t = await within(serverTime(), 8000, 'Halberd');
+      if (Number.isFinite(t)) {
+        const off = Math.round((now() - t) / 1000), ok = Math.abs(off) <= CLOCK_SLACK_S;
+        add('clock', ok, ok ? 'This PC\'s clock matches Halberd\'s' : `This PC's clock is ${span(Math.abs(off))} ${off > 0 ? 'ahead of' : 'behind'} Halberd`,
+          'Set the clock to update automatically. On Windows: Settings, Time and language, Date and time, Set time automatically, then Sync now.');
+      }
+    } catch { /* Halberd unreachable: the upload step says so */ }
+  }
 
   if (!post) add('upload', true, 'Offline mode: no Halberd upload is set, so files collect in the data folder for weekly sending');
   return finish();
