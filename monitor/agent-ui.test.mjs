@@ -13,7 +13,9 @@ test('agent navigation recognises direct module requests', () => {
 test('agent navigation supports useful aliases', () => {
   assert.equal(navigationIntent('open robots'), 'fleet');
   assert.equal(navigationIntent('open insights'), 'intelligence');
-  assert.equal(navigationIntent('open jobs'), 'tasks');
+  assert.equal(navigationIntent('open jobs'), 'worklog');
+  assert.equal(navigationIntent('open my tasks'), 'tasks');
+  assert.equal(navigationIntent('open routines'), 'rules');
   assert.equal(navigationIntent('open home'), 'overview');
   assert.equal(navigationIntent('open connections'), 'connections');
   assert.equal(navigationIntent('show the data quality'), 'connections');

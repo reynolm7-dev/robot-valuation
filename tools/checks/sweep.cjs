@@ -52,7 +52,7 @@ async function check(p, label) {
     const tab = async (hash, sel, label) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 30000 }); await p.waitForTimeout(150); await check(p, `${tag} demo ${label}`); n++; };
     await tab('#/today', '#hout .rtot', 'today');
     await tab('#/periods', '.anline', 'periods');
-    for (const [h, sel] of [['overview', '.kpis'], ['fleet', '#fleetRows tr'], ['tasks', '.planned'], ['production', '.ftable'], ['map', '.mapwrap svg'], ['maintenance', '.ftable'], ['intelligence', '.otable'], ['financials', '.ftable'], ['safety', '.kpis'], ['dayone', '#d1Text']]) await tab('#/' + h, sel, h);
+    for (const [h, sel] of [['overview', '.kpis'], ['fleet', '#fleetRows tr'], ['worklog', '.planned'], ['tasks', '.wk-grp'], ['production', '.ftable'], ['map', '.mapwrap svg'], ['maintenance', '.ftable'], ['intelligence', '.otable'], ['financials', '.ftable'], ['safety', '.kpis'], ['dayone', '#d1Text']]) await tab('#/' + h, sel, h);
     await tab('#/money', '.moneytable', 'money');
     await tab('#/jobs', '.jobtable', 'jobs');
     await tab('#/timeline', '.tlfilter', 'timeline');
@@ -82,7 +82,7 @@ async function check(p, label) {
     // 3b. the mixed fleet: humanoids and mobile robots beside the arms, in every command centre section
     errs.length = 0;
     await p.goto(BASE + 'app/?demo=mixed#/overview'); await p.waitForSelector('.kpis', { timeout: 30000 }); await check(p, `${tag} mixed overview`); n++;
-    for (const [h, sel] of [['fleet', '#fleetRows tr'], ['fleet/H-014', '.batline'], ['fleet/AMR-008', '.batline'], ['tasks', '#taskList table'], ['production', '#pFin'], ['maintenance', '.ftable'], ['intelligence', '.heatmap'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, 'mixed ' + h);
+    for (const [h, sel] of [['fleet', '#fleetRows tr'], ['fleet/H-014', '.batline'], ['fleet/AMR-008', '.batline'], ['worklog', '#taskList table'], ['tasks', '#wkApprove'], ['production', '#pFin'], ['maintenance', '.ftable'], ['intelligence', '.heatmap'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, 'mixed ' + h);
     await tab('#/map', '.mapwrap svg', 'mixed map');
     await tab('#/agent', '#agForm [data-ask]', 'mixed agent, asking');
     await p.click('#agForm [data-ask]'); await p.waitForSelector('.ag-ans'); await check(p, `${tag} mixed answer`); n++;

@@ -328,9 +328,9 @@ function overviewPage() {
   const metrics = [
     metric({ id: 'kActive', href: '#/fleet', k: 'Active robots', v: num(active), sub: `of ${num(robots.length)}`, d: `<span class="delta">${num(Math.max(0, ...wk.map(d => d.active)))} worked on the busiest day</span>`, sp: spark(wkF.map(d => d.active)), how: 'Robots not in a fault and still reporting at the last reading. The line shows how many worked each day this week.' }),
     metric({ id: 'kUtil', href: '#/intelligence', k: 'Utilisation, 7 days', v: pc(util), d: delta(util, G0.utilisation, { pts: true }), sp: spark(Gd.map(g => g.utilisation)), how: HEADLINE.utilisation.how }),
-    metric({ id: 'kDone', href: hasTasks ? '#/tasks' : '#/production', k: hasTasks ? 'Tasks completed, 7 days' : 'Cycles completed, 7 days', v: num(done), d: delta(tot(wk, 'done'), tot(pw, 'done')), sp: spark(wkF.map(d => d.done)), how: hasTasks ? 'Tasks done by humanoids and mobile robots, plus cycles run by the arms, over the last 7 days.' : 'Cycles run by the arms over the last 7 days.' }),
+    metric({ id: 'kDone', href: hasTasks ? '#/worklog' : '#/production', k: hasTasks ? 'Tasks completed, 7 days' : 'Cycles completed, 7 days', v: num(done), d: delta(tot(wk, 'done'), tot(pw, 'done')), sp: spark(wkF.map(d => d.done)), how: hasTasks ? 'Tasks done by humanoids and mobile robots, plus cycles run by the arms, over the last 7 days.' : 'Cycles run by the arms over the last 7 days.' }),
     hasTasks
-      ? metric({ id: 'kSucc', href: '#/tasks', k: 'Success rate, 7 days', v: pc(sum.success), d: delta(succ({ done: tot(wk, 'done'), failed: tot(wk, 'failed') }), succ({ done: tot(pw, 'done'), failed: tot(pw, 'failed') }), { pts: true }), sp: spark(wkF.map(succ)), how: 'Tasks done first time, out of every task tried by the humanoids and mobile robots.' })
+      ? metric({ id: 'kSucc', href: '#/worklog', k: 'Success rate, 7 days', v: pc(sum.success), d: delta(succ({ done: tot(wk, 'done'), failed: tot(wk, 'failed') }), succ({ done: tot(pw, 'done'), failed: tot(pw, 'failed') }), { pts: true }), sp: spark(wkF.map(succ)), how: 'Tasks done first time, out of every task tried by the humanoids and mobile robots.' })
       : metric({ id: 'kUp', href: '#/scorecard', k: 'Uptime, 7 days', v: pc(up), d: delta(up, G0.uptime, { pts: true }), sp: spark(Gd.map(g => g.uptime)), how: HEADLINE.uptime.how }),
   ].join('');
   const more = `<p class="kmore"><a href="#/intelligence" data-tip="${esc(HEADLINE.oee.how)}"><span class="muted">OEE${G.oeeWithQuality ? '' : ' before quality'}</span> <b>${pc(oee)}</b></a>${hasTasks ? `<a href="#/intelligence" data-tip="${esc(HEADLINE.uptime.how)}"><span class="muted">Uptime</span> <b>${pc(up)}</b></a>` : ''}<a href="#/financials"><span class="muted">Cost per task</span> <b>${eur2(cost.perTask)}</b> <span class="muted">estimate</span></a></p>`;
@@ -416,7 +416,7 @@ function fleetPage(id) {
   const kinds = [...new Set(rows.map(r => r.kind))];
   const end = H.dataEnd() || fleetEnd(all.fleet), G = groupScore(end - 7 * DAY, end) || {}, robs = all.rows;
   const working = robs.filter(r => r.status === 'Working').length, nAct = rows.filter(r => r.level === 'act').length, nWatch = rows.filter(r => r.level === 'watch').length;
-  H.page(`${H.pageHead({ title: 'Fleet', sub: 'Every robot and machine on the site: what it is doing, where, and how it is.' })}
+  H.page(`${H.pageHead({ title: 'Fleet', sub: 'Every robot and machine on the site: what it is doing, where, and how it is.', actions: all.fleet ? '<a class="btn secondary" href="#/worklog">Work log</a>' : '' })}
 ${simNote(all)}
 <div class="kpis">${kpi({ word: false, id: 'flN', k: 'Robots', v: num(robs.length), sub: all.machines.length ? `and ${num(all.machines.length)} machines` : '', sig: 'none', how: 'Robot arms, humanoids and mobile robots on this site.' })}
 ${kpi({ word: false, id: 'flW', k: 'Working now', v: num(working), sub: `of ${num(robs.length)} robots`, sig: 'none', how: 'Robots running a program or a task at the last reading.' })}
@@ -456,7 +456,7 @@ ${kpi({ word: false, id: 'pCost', k: 'Cost per task', v: eur2(cost?.perTask), su
 <div class="cards c3"><div><h2>Battery</h2>${batSvg}<p class="small muted cardfoot">The last ${bat.length} hours on shift. Runs about ${r.kind === 'humanoid' ? 'four' : 'six'} hours from a full charge when new.</p></div>
 <div><h2>Each day</h2><table class="mini"><thead><tr><th>Day</th><th class="n">Working</th><th class="n">Tasks</th>${r.kind === 'humanoid' ? '<th class="n">Hottest joint</th>' : ''}</tr></thead><tbody>${days.filter(d => d.sched).map(d => `<tr><td>${esc(new Date(d.d * 1000).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td class="n">${pc(d.work / d.sched)}</td><td class="n">${num(d.done)}</td>${r.kind === 'humanoid' ? `<td class="n">${d.jc.toFixed(0)} °C</td>` : ''}</tr>`).join('')}</tbody></table></div><div><h2>Service</h2>${sv ? `<p class="hbig">${num(sv.hours)} h</p><p class="small">of work left before the next service${sv.days != null ? `, about ${num(sv.days)} working days` : ''}. Every ${num(sv.every)} h.</p>` : '<p class="small muted">No service interval.</p>'}<p class="cardfoot"><a class="btn secondary" href="#/maintenance">Maintenance</a></p></div></div>
 ${profileHtml(id)}
-<div class="cards c1"><div><h2>Recent tasks</h2>${taskTable(t.list.slice(0, 12), false)}<p class="small muted cardfoot"><a href="#/tasks?robot=${encodeURIComponent(id)}">Every task</a></p></div></div>`, 'fleet', 'wide');
+<div class="cards c1"><div><h2>Recent tasks</h2>${taskTable(t.list.slice(0, 12), false)}<p class="small muted cardfoot"><a href="#/worklog?robot=${encodeURIComponent(id)}">Every task</a></p></div></div>`, 'fleet', 'wide');
 }
 
 // ---- Tasks ---------------------------------------------------------------------------------------------------------
@@ -499,18 +499,18 @@ function taskTimeline(P) {
 ${ticks.map(v => `<line class="g" x1="${x(v)}" x2="${x(v)}" y1="${T - 6}" y2="${Hh - 20}"/><text class="ax" x="${x(v)}" y="${Hh - 6}" text-anchor="middle">${clock(v)}</text>`).join('')}
 ${ids.map((id, k) => `<text class="rl" x="${L - 8}" y="${T + k * rowH + rowH / 2 + 4}" text-anchor="end">${esc(id)}</text>`).join('')}
 ${past.map(k => seg(k.id, k.at, k.at + k.sec, k.ok ? 'tl-done' : 'tl-fail', `${k.id}: ${k.task}, ${clock(k.at)}, ${dur(k.sec)}, ${k.ok ? 'done' : `failed: ${k.reason}`}`, `#/fleet/${encodeURIComponent(k.id)}`)).join('')}
-${P.rows.filter(r => ids.includes(r.robot)).map(r => seg(r.robot, r.start, r.end, r.status === 'Queued' ? 'tl-plan' : 'tl-now', `${r.id}: ${r.type}, ${clock(r.start)} to ${clock(r.end)}, ${r.status === 'Queued' ? 'suggested' : 'in progress'}`, `#/tasks?task=${r.id}`)).join('')}
+${P.rows.filter(r => ids.includes(r.robot)).map(r => seg(r.robot, r.start, r.end, r.status === 'Queued' ? 'tl-plan' : 'tl-now', `${r.id}: ${r.type}, ${clock(r.start)} to ${clock(r.end)}, ${r.status === 'Queued' ? 'suggested' : 'in progress'}`, `#/worklog?task=${r.id}`)).join('')}
 <line class="tl-nowline" x1="${x(P.now)}" x2="${x(P.now)}" y1="${T - 10}" y2="${Hh - 20}"/><text class="tl-nowt" x="${x(P.now) + 4}" y="${T - 12}">Now</text>
 </svg></div>
 <p class="pkey"><span><i class="k-done"></i>Done</span><span><i class="k-fail"></i>Failed</span><span><i class="k-now"></i>In progress</span><span><i class="k-plan"></i>Suggested</span></p>`;
 }
 function tasksPage() {
-  if (noData('tasks', 'Tasks')) return;
+  if (noData('worklog', 'Work log')) return;
   const all = allRows();
   const sp = new URLSearchParams(location.hash.split('?')[1] || ''); if (sp.get('robot') != null) taskView.robot = sp.get('robot');
-  if (!all.fleet) return H.page(`${H.pageHead({ title: 'Tasks', sub: 'What each robot was asked to do, and how it went.' })}
+  if (!all.fleet) return H.page(`${H.pageHead({ title: 'Work log', sub: 'What each robot was asked to do, and how it went.' })}
 <div class="cards c1"><div><h2>Arm cycles</h2><p>Your arms run programs rather than separate tasks. Each cycle is counted on <a href="#/production">Production</a>, and program stops are on <a href="#/why">Why the program stopped</a>.</p></div></div>
-<div class="cards c1">${planned('Task allocation', 'Halberd suggests which robot takes each task for mobile robots and humanoids. Support for them is in development; open the mixed-fleet demo to see it.')}</div>`, 'tasks', 'wide');
+<div class="cards c1">${planned('Task allocation', 'Halberd suggests which robot takes each task for mobile robots and humanoids. Support for them is in development; open the mixed-fleet demo to see it.')}</div>`, 'worklog', 'wide');
   const cost = costsOf(all.rows), ctx = ctxOf(all, cost), P = taskPlan(all, ctx), t = P.t, PER = 25;
   const failMax = Math.max(1, ...t.reasons.map(([, n]) => n)), tried = t.done + t.failed;
   const focus = sp.get('task');
@@ -535,7 +535,7 @@ ${rows.map(r => `<tr id="q-${r.id}"${r.id === focus ? ' class="focus"' : ''}><td
     document.getElementById('tPrev').onclick = () => { v.page--; drawLog(); }; document.getElementById('tNext').onclick = () => { v.page++; drawLog(); };
   };
   const ids = [...new Set(t.list.map(x => x.id))].sort(), nQ = P.rows.filter(r => r.status === 'Queued').length, nR = P.rows.length - nQ;
-  H.page(`${H.pageHead({ title: 'Tasks', sub: `The queue now, the plan Halberd suggests for it, and every task of the last 7 days. Data to ${esc(tm(P.now))}.` })}
+  H.page(`${H.pageHead({ title: 'Work log', sub: `What each robot was asked to do: the queue now, the plan Halberd suggests for it, and every task of the last 7 days. Data to ${esc(tm(P.now))}.` })}
 ${simNote(all)}
 <div class="kpis">${kpi({ word: false, id: 'tQueue', k: 'Queued, next hour', v: num(nQ), sub: `${P.rows.filter(r => r.status === 'Queued' && r.priority === 'High').length} high priority`, sig: 'none', how: 'Tasks waiting for a robot, each with a suggested robot.' })}
 ${kpi({ word: false, id: 'tRun', k: 'In progress, now', v: num(nR), sub: `of ${P.fr.length} robots`, sig: 'none', how: 'Robots working on a task at the last reading.' })}
@@ -552,7 +552,7 @@ ${kpi({ word: false, id: 'tAvg', k: 'Average task, 7 days', v: t.avgSec != null 
 <div class="cards c1"><div><h2>Task log, 7 days</h2>
 <div class="listbar"><label>Robot <select id="tRobot"><option value="">All</option>${ids.map(i => `<option${i === taskView.robot ? ' selected' : ''}>${esc(i)}</option>`).join('')}</select></label>
 <label>Result <select id="tRes"><option value="">All</option><option value="ok"${taskView.result === 'ok' ? ' selected' : ''}>Done</option><option value="fail"${taskView.result === 'fail' ? ' selected' : ''}>Failed</option></select></label></div>
-<div id="taskList"></div></div></div>`, 'tasks', 'wide');
+<div id="taskList"></div></div></div>`, 'worklog', 'wide');
   document.getElementById('tRobot').onchange = e => { taskView.robot = e.target.value; taskView.page = 1; drawLog(); };
   document.getElementById('tRes').onchange = e => { taskView.result = e.target.value; taskView.page = 1; drawLog(); };
   document.getElementById('qSearch').oninput = e => { taskView.q = e.target.value; drawQueue(); };
@@ -1339,7 +1339,7 @@ ${Object.entries(METRIC_DEFS).filter(([, d]) => d.group === g).map(([k, d]) => `
 
 export function commandPages(helpers) {
   H = helpers;
-  return { overview: overviewPage, fleet: fleetPage, tasks: tasksPage, maintenance: maintenancePage, intelligence: intelligencePage, safety: safetyPage, production: productionPage, financials: financialsPage, analytics: () => location.replace('#/intelligence'), map: mapPage, definitions: definitionsPage };
+  return { overview: overviewPage, fleet: fleetPage, worklog: tasksPage, maintenance: maintenancePage, intelligence: intelligencePage, safety: safetyPage, production: productionPage, financials: financialsPage, analytics: () => location.replace('#/intelligence'), map: mapPage, definitions: definitionsPage };
 }
 
 // The global agent surface uses the same deterministic answer engine as Intelligence.
@@ -1359,7 +1359,7 @@ export function agentAnswer(question) {
 // The Agent page: the site's figures worked out once per draw, and answers from the same engine as Intelligence.
 export function agentKit() {
   const all = allRows(), ctx = ctxOf(all, costsOf(all.rows)), actx = askCtx(all, ctx);
-  return { actx, list: insights(ctx), sim: simNote(all),
+  return { actx, list: insights(ctx), sim: simNote(all), agentOff: agentOff(), rows: all.rows.map(r => ({ name: r.name, href: r.href, service: r.service })),
     answer: (id, assetId) => answerHtml(ask(id, actx, assetId)),
     match: q => matchAsk(q, all.rows.filter(r => r.kind !== 'machine')),
     // The question a link such as #/agent?q=asset&id=… stands for, or null when the site can't answer it.

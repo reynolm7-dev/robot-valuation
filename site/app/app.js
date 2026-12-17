@@ -4,6 +4,7 @@
 import { systemPage } from './system-page.js';
 import { factoryWorkspacePage } from './factory-workspace.js';
 import { agentPage, agentOff } from './agent-page.js';
+import { workPage, workState, markWaiting } from './work-page.js';
 import { connectionsPage } from './connections-page.js';
 import './tip.js';
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
@@ -91,7 +92,7 @@ const page = (html, tab, cls = '', keep = null) => {
   $('page').className = cls;
   document.body.classList.toggle('wideapp', cls === 'wide');
   // Older pages sit under the section of the command centre they belong to.
-  const rail = { plan: 'map', line: 'map', home: 'overview', robots: 'fleet', jobs: 'production', parts: 'production', money: 'financials', notes: 'maintenance', apps: 'settings', reports: 'intelligence', scorecard: 'intelligence', explore: 'intelligence', periods: 'intelligence', analytics: 'intelligence', why: 'safety' }[tab] || tab;
+  const rail = { plan: 'map', line: 'map', home: 'overview', robots: 'fleet', jobs: 'production', parts: 'production', money: 'financials', notes: 'maintenance', apps: 'settings', worklog: 'fleet', scorecard: 'intelligence', explore: 'intelligence', periods: 'intelligence', analytics: 'intelligence', why: 'safety' }[tab] || tab;
   document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === rail));
   // On a phone the rail shows four pages and More; More is marked when the page is one of those under it.
   const sheet = $('railSheet'), more = $('railMore');
@@ -110,7 +111,7 @@ addEventListener('hashchange', () => { focusNext = true; });
 ['pointerdown', 'keydown'].forEach(t => addEventListener(t, () => { focusNext = false; }, true));
 function crumbs(rail) {
   if (!state.data || !rail) return;
-  const link = rail && document.querySelector(`#tabs a[data-tab="${rail}"]`), section = link?.textContent.trim();
+  const link = rail && document.querySelector(`#tabs a[data-tab="${rail}"]`), section = link && [...link.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
   const title = $('page').querySelector('h1')?.textContent.trim();
   const items = [[state.data.name || 'Your site', '#/overview']];
   if (section && rail !== 'overview') items.push([section, `#/${rail}`]);
@@ -2332,20 +2333,20 @@ function rulesPage(id) {
   const rules = rulesOf(), s = state.data.settings, month = rules.length ? fireRules(rules, ruleCtx(30)) : [];
   const count = r => month.filter(f => f.rule.id === r.id).length, last = r => month.find(f => f.rule.id === r.id);
   const fired = ruleFirings().slice(0, 12);
-  page(`${pageHead({ title: 'Rules', sub: 'When something happens on the line, if it matches what you set, Halberd does what you ask: a to-do, a note on the timeline, a chat post, a work order or an email. Rules tell people what to do.',
-    actions: `<a class="btn" href="#/rules/new" id="newRule">New rule</a>` })}
-<div class="tablewrap"><table class="ruletable"><caption class="vh">Rules on this site</caption>
-<thead><tr><th scope="col">On</th><th scope="col">Rule</th><th scope="col">Last 30 days</th></tr></thead><tbody>
+  page(`${pageHead({ title: 'Routines', sub: 'Work Halberd does on its own: when something happens on the line and it matches what you set, Halberd tells people, with a to-do, a note on the timeline, a chat post, a work order or an email. Routines never send anything to a machine.',
+    actions: `<a class="btn" href="#/rules/new" id="newRule">New routine</a>` })}
+<div class="tablewrap"><table class="ruletable"><caption class="vh">Routines on this site</caption>
+<thead><tr><th scope="col">On</th><th scope="col">Routine</th><th scope="col">Last 30 days</th></tr></thead><tbody>
 <tr class="builtin"><td><span class="badge on">Always</span></td><td><b>Act now alerts</b><p class="small muted">When joint current, joint temperature or safety stops reach Act now, email the site's contact${s.hooks?.chat ? ', post to team chat' : ''}${s.hooks?.workorder ? ' and open a work order' : ''}. Built in: at most once a day for each check on each robot.</p></td><td class="small muted">In <a href="#/settings/setAlert">Settings</a></td></tr>
 ${rules.map(r => `<tr${r.on === false ? ' class="off"' : ''}><td><label class="switch"><input type="checkbox" data-ron="${esc(r.id)}"${r.on === false ? '' : ' checked'}><span class="vh">${esc(r.name)} on</span></label></td>
 <td><a href="#/rules/${encodeURIComponent(r.id)}"><b>${esc(r.name)}</b></a><p class="small">${esc(describe(r))}</p></td>
 <td class="small">${count(r) ? `${num(count(r))} time${count(r) === 1 ? '' : 's'}<br><span class="muted">last ${esc(when(last(r).at * 1000))}</span>` : '<span class="muted">Not yet</span>'}</td></tr>`).join('')}
 </tbody></table></div>
-${rules.length ? '' : '<p class="muted">No rules of your own yet. Start from one below, or make a new one.</p>'}
+${rules.length ? '' : '<p class="muted">No routines of your own yet. Start from one below, or make a new one.</p>'}
 <h2>Start from</h2>
 <div class="tmpls">${TEMPLATES.map((t, k) => `<button type="button" class="tmpl" data-tmpl="${k}"><b>${esc(t.name)}</b><span class="small">${esc(describeRule(t))}</span></button>`).join('')}</div>
-<h2>What rules did this week</h2>
-${fired.length ? `<ul class="attn">${fired.map(f => `<li><span><a href="${subjectHref(f.subject)}">${esc(f.title)}</a> <span class="muted small">by ${esc(f.rule.name)}</span></span><span class="muted small">${esc(when(f.at * 1000))}</span></li>`).join('')}</ul>` : '<p class="small muted">Nothing yet. Each rule shows here when it goes off.</p>'}`, 'apps', 'rulespage');
+<h2>Sessions this week</h2><p class="small muted">Each time a routine went off in the last 7 days. These are worked out again from the recorded hours, so they are a replay of what the routines would have done${isDemo ? ' over the demo\'s generated data' : ''}; chat, work orders and email went out only from the server, as each hour arrived.</p>
+${fired.length ? `<ul class="attn">${fired.map(f => `<li><span><a href="${subjectHref(f.subject)}">${esc(f.title)}</a> <span class="muted small">by ${esc(f.rule.name)}</span></span><span class="muted small">${esc(when(f.at * 1000))}</span></li>`).join('')}</ul>` : '<p class="small muted">Nothing yet. Each routine shows here when it goes off.</p>'}`, 'rules', 'rulespage');
   frameSections();
   document.querySelectorAll('[data-ron]').forEach(el => el.onchange = () => busy(el, async () => {
     const list = rulesOf().map(r => r.id === el.dataset.ron ? { ...r, on: el.checked } : r), r = list.find(x => x.id === el.dataset.ron);
@@ -2357,15 +2358,15 @@ ${fired.length ? `<ul class="attn">${fired.map(f => `<li><span><a href="${subjec
 
 function ruleEditor(id) {
   const old = rulesOf().find(r => r.id === id);
-  if (id !== 'new' && !old) return page('<p>That rule isn\'t on this site any more. <a href="#/rules">All rules</a></p>', 'apps');
-  if (id === 'new' && rulesOf().length >= MAX_RULES) return page(`<p>A site can have ${MAX_RULES} rules. Remove one first. <a href="#/rules">All rules</a></p>`, 'apps');
+  if (id !== 'new' && !old) return page('<p>That rule isn\'t on this site any more. <a href="#/rules">All routines</a></p>', 'rules');
+  if (id === 'new' && rulesOf().length >= MAX_RULES) return page(`<p>A site can have ${MAX_RULES} rules. Remove one first. <a href="#/rules">All routines</a></p>`, 'rules');
   const d = state.ruleDraft?.id && (id === 'new' ? !rulesOf().some(r => r.id === state.ruleDraft.id) : state.ruleDraft.id === id) ? state.ruleDraft
     : structuredClone(old || { id: newRuleId(), name: '', on: true, when: { type: 'check', check: 'Safety stops', level: 'act' }, if: {}, then: [{ type: 'todo' }] });
   state.ruleDraft = d;
   const s = state.data.settings, w = d.when, c = d.if || {}, opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
   const hours = Array.from({ length: 24 }, (_, h) => h);
   const hookNote = { chat: s.hooks?.chat ? '' : 'No team chat set up yet', workorder: s.hooks?.workorder ? '' : 'No work order address set up yet' };
-  page(`${pageHead({ back: ['#/rules', 'All rules'], title: old ? old.name : 'New rule', sub: 'Three parts: what starts it, what must hold, and what Halberd does.' })}
+  page(`${pageHead({ back: ['#/rules', 'All routines'], title: old ? old.name : 'New routine', sub: 'Three parts: what starts it, what must hold, and what Halberd does.' })}
 <div class="recgrid"><div class="recmain"><form id="ruleForm" class="ruleform" novalidate>
 <label>Name <input name="name" maxlength="60" required value="${esc(d.name)}" placeholder="For example: Night stops to chat"></label>
 <fieldset class="rstep"><legend>When</legend>
@@ -2389,9 +2390,9 @@ ${k === 'todo' && has ? `<label class="rwho">For (optional) <input name="who" ma
 <p class="small muted">Rules tell people: a to-do, a note on the timeline, a chat post, a work order or an email.</p>
 </fieldset>
 <div id="ruleErr" class="msg bad" role="alert" hidden></div>
-<div class="formacts"><button type="submit">${old ? 'Save rule' : 'Add rule'}</button><a class="btn secondary" href="#/rules">Cancel</a>${old ? '<button type="button" class="danger secondary" id="ruleDel">Remove rule</button>' : ''}</div>
+<div class="formacts"><button type="submit">${old ? 'Save routine' : 'Add routine'}</button><a class="btn secondary" href="#/rules">Cancel</a>${old ? '<button type="button" class="danger secondary" id="ruleDel">Remove routine</button>' : ''}</div>
 </form></div>
-<aside class="recside hcell" aria-label="This rule in words"><h2>In words</h2><p id="ruleSays" class="rsays"></p><h2>Tried on the last 30 days</h2><div id="ruleTry"></div></aside></div>`, 'apps', 'rulespage');
+<aside class="recside hcell" aria-label="This routine in words"><h2>In words</h2><p id="ruleSays" class="rsays"></p><h2>Dry run</h2><div class="seg" role="group" aria-label="Dry run over"><button type="button" class="secondary small" data-days="7">Last 7 days</button><button type="button" class="secondary small" data-days="28">Last 28 days</button></div><div id="ruleTry"></div></aside></div>`, 'rules', 'rulespage');
   const f = $('ruleForm');
   const read = () => {
     const type = f.type.value, wh = { type };
@@ -2410,8 +2411,9 @@ ${k === 'todo' && has ? `<label class="rwho">For (optional) <input name="who" ma
     const r = read(), probs = ruleProblems({ ...r, name: r.name || 'x' });
     $('ruleSays').textContent = describe(r);
     if (probs.length) { $('ruleTry').innerHTML = `<p class="small muted">${esc(probs[0])}.</p>`; return; }
-    const hits = fireRules([{ ...r, name: r.name || 'x', on: true }], ruleCtx(30));
-    $('ruleTry').innerHTML = `<p><b>${num(hits.length)}</b> time${hits.length === 1 ? '' : 's'}${hits.length ? ', most recently:' : '. Nothing in the last 30 days matched.'}</p>
+    const days = state.ruleDays || 28, hits = fireRules([{ ...r, name: r.name || 'x', on: true }], ruleCtx(days));
+    document.querySelectorAll('[data-days]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.days === days)));
+    $('ruleTry').innerHTML = `<p><b>${num(hits.length)}</b> time${hits.length === 1 ? '' : 's'}${hits.length ? ` in the last ${days} days, most recently:` : `. Nothing in the last ${days} days matched.`}</p><p class="small muted">A replay of this routine over the recorded hours${isDemo ? ' (the demo\'s generated data)' : ''}. Nothing is sent.</p>
 ${hits.length ? `<ul class="attn">${hits.slice(0, 6).map(h => `<li><span>${esc(h.title)}</span><span class="muted small">${esc(when(h.at * 1000))}</span></li>`).join('')}</ul>` : ''}
 ${hits.length && r.then.some(a => ACTIONS[a.type].server) ? '<p class="small muted">Chat, work orders and email go out only from when the rule is saved, never for the past.</p>' : ''}`;
   };
@@ -2419,6 +2421,7 @@ ${hits.length && r.then.some(a => ACTIONS[a.type].server) ? '<p class="small mut
   f.addEventListener('change', e => { if (['type', 'window', 'act'].includes(e.target.name)) { state.ruleDraft = { ...read(), name: f.name.value }; ruleEditor(id); return; } preview(); });
   f.addEventListener('input', preview);
   preview();
+  document.querySelectorAll('[data-days]').forEach(b => b.onclick = () => { state.ruleDays = +b.dataset.days; preview(); });
   f.onsubmit = e => { e.preventDefault();
     const r = read(), probs = ruleProblems(r);
     if (probs.length) { $('ruleErr').textContent = probs.join('. ') + '.'; $('ruleErr').hidden = false; return; }
@@ -2443,7 +2446,7 @@ function appsPage() {
   const apps = [
     { demoOff: true, name: 'Team chat alerts', what: 'Act now alerts to Microsoft Teams, Slack or Google Chat, beside the email.', on: !!s.hooks?.chat, href: '#/settings/setHooks', go: 'Set up' },
     { demoOff: true, name: 'Work orders', what: 'A work order in your maintenance system for each alert, by webhook.', on: !!s.hooks?.workorder, href: '#/settings/setHooks', go: 'Set up' },
-    { name: 'Rules', what: 'When something happens, if it matches what you set, add a to-do, note it, post to chat, open a work order or email.', on: (s.rules || []).some(r => r.on !== false), href: '#/rules', go: 'Open' },
+    { name: 'Routines', what: 'When something happens, if it matches what you set, add a to-do, note it, post to chat, open a work order or email.', on: (s.rules || []).some(r => r.on !== false), href: '#/rules', go: 'Open' },
     { name: 'API keys', what: 'Read hours and stops into your own systems, and write reasons, causes and jobs back.', on: null, href: '#/settings/setApi', go: 'Manage keys' },
     { name: 'Shop-floor TV board', what: 'A full-screen board for a TV on the floor: every robot, its status and today\'s parts.', on: null, href: '#/tv', go: 'Open' },
     { name: 'Shift sign-off', what: 'Good parts and scrap counted by the team, set against the robot\'s count.', on: (s.signoffs || []).length > 0, href: '#/shifts', go: 'Open' },
@@ -2522,7 +2525,7 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).filter(
 
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Design system: colours, type and components', '#/system'], ['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks', '#/tasks'], ['Production', '#/production'], ['Map', '#/map'], ['Maintenance', '#/maintenance'], ['Intelligence: findings, predictions, trends, OEE, analytics and Ask Halberd', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Connections: what Halberd reads from, data quality and the equipment list', '#/connections'], ['Apps: rules, keys, exports and tools', '#/apps'], ['Rules: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial'], ['Day 1 email for a trial', '#/dayone']];
+  const pages = [['Design system: colours, type and components', '#/system'], ['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks: work for people, and what Halberd suggests', '#/tasks'], ['Work log: what each robot was asked to do', '#/worklog'], ['Production', '#/production'], ['Map', '#/map'], ['Maintenance', '#/maintenance'], ['Intelligence: findings, predictions, trends, OEE, analytics and Ask Halberd', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Connections: what Halberd reads from, data quality and the equipment list', '#/connections'], ['Apps: rules, keys, exports and tools', '#/apps'], ['Routines: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial'], ['Day 1 email for a trial', '#/dayone']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     // Humanoids and mobile robots from the fleet feed, and the areas of the floor plan.
     ...(state.data.fleet?.robots || []).map(R => ({ label: R.id, hint: [{ humanoid: 'Humanoid', amr: 'Mobile robot' }[R.kind] || R.kind, [R.maker, R.model].filter(Boolean).join(' '), R.area].filter(Boolean).join(', '), href: `#/fleet/${encodeURIComponent(R.id)}`, key: `${R.id} ${R.kind} ${R.maker || ''} ${R.model || ''} ${R.area || ''} ${R.kind === 'amr' ? 'mobile robot' : ''}` })),
@@ -2578,8 +2581,10 @@ addEventListener('keydown', e => {
 const CMD = commandPages({ anNav, state, page, pageHead, esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage, busy, say, saveSettings });
 // Old addresses keep working: each opens the section it now belongs to.
 const to = h => () => { location.replace(h); };
+// The count beside Tasks in the sidebar: suggestions waiting for approval.
+const waitingCount = kit => { try { markWaiting(workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }).approval.length); } catch { /* the count is a hint only */ } };
 const AG = { page, pageHead, esc, mark, state, say, siteKey: () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site') };
-const ROUTES = { agent: () => agentPage(AG, agentKit()), investigation: id => agentPage(AG, agentKit(), id), periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, connections: () => connectionsPage({ state, page, pageHead, say, ask }), account: accountPage, factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id }), handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
+const ROUTES = { tasks: () => { const kit = agentKit(); workPage({ state, page, pageHead, say, saveList, myName, kit, rows: kit.rows, siteKey: AG.siteKey, busy }); }, agent: () => { const kit = agentKit(); agentPage(AG, kit); waitingCount(kit); }, investigation: id => { const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, connections: () => connectionsPage({ state, page, pageHead, say, ask }), account: accountPage, factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id }), handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;

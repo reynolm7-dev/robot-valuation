@@ -57,3 +57,12 @@
 - The equipment list is kept in localStorage per site (`halberd.equipment.<site id>`): the Factory Workspace has no
   equipment store and is not linked to a monitoring site.
 - Plain `<button>` with no class picks up the brass primary style: give filter buttons `ktab` (or another segmented class).
+
+## Agent-first sidebar (since 17 Dec 2026)
+
+- The rail is grouped Work, Factory, Understand, Configure (doc 15, section 5.2). `#/tasks` is work for people
+  (`site/app/work-page.js`, logic in `monitor/work.mjs`); the robot task log moved to `#/worklog` (still `tasksPage`
+  in `command.js`). Old in-app links to `#/tasks?robot=` were changed to `#/worklog`.
+- A `section` with an `h2` gets the `win` frame on wide pages, so don't give a list inside it its own border.
+- Breadcrumbs take the section name from the rail link's text nodes only, so a count badge (`.railn`) stays out.
+- Rules are called Routines in the interface; code, routes (`#/rules`) and the `rules` settings key keep the old name.

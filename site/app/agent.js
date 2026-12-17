@@ -1,7 +1,7 @@
 const MODULES = [
   ['overview', 'Overview'], ['map', 'Map'], ['fleet', 'Fleet'], ['safety', 'Safety'],
-  ['tasks', 'Tasks'], ['production', 'Production'], ['maintenance', 'Maintenance'],
-  ['intelligence', 'Intelligence'], ['financials', 'Financials'], ['connections', 'Connections'], ['settings', 'Settings']
+  ['tasks', 'Tasks'], ['worklog', 'Work log'], ['production', 'Production'], ['maintenance', 'Maintenance'],
+  ['intelligence', 'Intelligence'], ['rules', 'Routines'], ['reports', 'Reports'], ['financials', 'Financials'], ['connections', 'Connections'], ['settings', 'Settings']
 ];
 
 const PROMPTS = [
@@ -21,7 +21,10 @@ export function navigationIntent(value) {
     map: ['map', 'floor map', 'floor plan'],
     fleet: ['fleet', 'robots', 'machines', 'assets'],
     safety: ['safety', 'incidents'],
-    tasks: ['tasks', 'task queue', 'jobs'],
+    tasks: ['tasks', 'my tasks', 'to do', 'todo', 'approvals'],
+    worklog: ['work log', 'task queue', 'robot tasks', 'robot work', 'jobs'],
+    rules: ['routines', 'routine', 'rules', 'automations'],
+    reports: ['reports', 'report'],
     production: ['production', 'orders', 'output'],
     maintenance: ['maintenance', 'service', 'repairs'],
     intelligence: ['intelligence', 'insights', 'analytics', 'analysis'],
