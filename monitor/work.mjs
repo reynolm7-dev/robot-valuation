@@ -40,8 +40,8 @@ export function followupsFrom({ rows = [], investigations = [], now }) {
 export function workView({ items = [], suggestions = [], followups = [] }) {
   const known = new Set(items.map(i => i.key).filter(Boolean));
   // A suggestion that matches an open known problem in the factory notes (s.known) is already known: it is listed on
-  // its own with the note, and does not wait for approval.
-  const fresh = suggestions.filter(s => !known.has(s.key)), approval = fresh.filter(s => !s.known), already = fresh.filter(s => s.known);
+  // its own with the note, and does not wait for approval. So is one that a decision still in force covers (s.decided).
+  const fresh = suggestions.filter(s => !known.has(s.key)), approval = fresh.filter(s => !s.known && !s.decided), already = fresh.filter(s => s.known || s.decided);
   const open = items.filter(i => i.state === 'open').sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : b.at - a.at);
   const done = items.filter(i => i.state === 'done').sort((a, b) => b.closedAt - a.closedAt).slice(0, 30);
   return { approval, known: already, open, followups, done };

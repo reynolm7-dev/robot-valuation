@@ -62,3 +62,9 @@ test('a suggestion that matches a known problem is listed as known, not waiting 
   assert.deepEqual(v.approval.map(s => s.key), ['a']); assert.deepEqual(v.known.map(s => s.key), ['b']);
   assert.deepEqual(workView({ items: [{ key: 'b', state: 'dismissed' }], suggestions: sug }).known, []);
 });
+
+test('a suggestion a decision covers is held back with the known ones', () => {
+  const sug = [{ key: 'a', title: 'A' }, { key: 'c', title: 'C', decided: { text: 'decided' } }];
+  const v = workView({ suggestions: sug });
+  assert.deepEqual(v.approval.map(s => s.key), ['a']); assert.deepEqual(v.known.map(s => s.key), ['c']);
+});

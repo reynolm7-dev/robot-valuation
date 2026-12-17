@@ -96,6 +96,14 @@ export function matchProblem(s, problems = [], { subject = 'site', name = '' } =
   return problems.find(p => p.kind === 'problem' && p.status === 'open' && p.subject === subject && [...stems(p.text, ignore)].some(w => mine.has(w))) || null;
 }
 
+// s: a suggestion; decisions: the site's notes. Returns the first decision still in force (no review date, or one not
+// yet passed) on the same subject that shares a real word with the suggestion, or null. Once its review date passes it
+// no longer matches, so the suggestion comes back.
+export function matchDecision(s, list = [], { subject = 'site', name = '', now } = {}) {
+  const text = `${s.title} ${s.action || ''} ${s.detail || ''}`;
+  return activeDecisions(list, subject, now).find(d => related(d, text, name)) || null;
+}
+
 // Whether a note shares a real word with some text (the same test as matchProblem, without the subject).
 export function related(note, text, name = '') {
   const ignore = new Set((String(name).toLowerCase().match(/[a-z]+/g) || []));

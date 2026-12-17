@@ -194,11 +194,12 @@ ${chips ? `<div class="ax-chips">${CHIPS.map(([id, q]) => `<button type="button"
 }
 
 // ---- The thread ---------------------------------------------------------------------------------------------------
-// Findings that match an open known problem in the factory notes: shown with the note, not as jobs to approve.
+// Findings that match an open known problem, or that a decision still in force covers: shown with the note, not as jobs to approve.
 function knownHtml(H, known) {
   if (!known.length) return '';
   const esc = H.esc;
-  return `<div class="ax-known"><p class="ax-kh">Already known</p><ul>${known.map(s => `<li><strong>${esc(s.title)}</strong><span>In your notes: "${esc(s.known.text)}" (${esc(s.known.by || 'someone')}, ${esc(dayMonth(s.known.at))}).${s.href ? ` <a href="${esc(s.href)}">See the evidence</a>` : ''}</span></li>`).join('')}</ul></div>`;
+  return `<div class="ax-known"><p class="ax-kh">${known.some(s => s.decided) ? 'Already known or decided' : 'Already known'}</p><ul>${known.map(s => { const n = s.known || s.decided;
+    return `<li><strong>${esc(s.title)}</strong><span>${s.known ? 'In your notes' : 'Decided in your notes'}: "${esc(n.text)}" (${esc(n.by || 'someone')}, ${esc(dayMonth(n.at))}).${s.href ? ` <a href="${esc(s.href)}">See the evidence</a>` : ''}</span></li>`; }).join('')}</ul></div>`;
 }
 function briefHtml(H, kit, jobs, open, known = []) {
   const C = kit.actx.changed, E = kit.actx.econ, esc = H.esc;

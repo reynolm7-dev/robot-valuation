@@ -1,9 +1,12 @@
 // Tasks (#/tasks): work for people, in four groups (doc 15, section 4.3). The working-out is in engine/work.js
 // (monitor/work.mjs); this file draws it. Halberd only suggests: approving makes a task for a person, nothing is sent to
 // a machine. Stored in the site settings as `work` (in this browser for the demo), with every change in the activity log.
-import { matchProblem } from './engine/factnotes.js';
+import { matchProblem, matchDecision } from './engine/factnotes.js';
 import { suggestionsFrom, suggestionKey, followupsFrom, workView, approve, dismiss, addTask, closeTask, reopenTask, madeBy } from './engine/work.js';
 import { esc, when } from './api.js';
+
+// A YYYY-MM-DD date as "14 January 2027".
+const longDay = d => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 const nowS = () => Math.floor(Date.now() / 1000);
 const dueText = d => { if (!d) return ''; const t = Date.parse(`${d}T23:59:59`), late = t < Date.now();
@@ -22,7 +25,8 @@ function investigations(siteKey) {
 // three, so
 // Tasks and the Agent page's shift note always show the same jobs. Nothing while the agent is off.
 // facts: the site's factory notes. A suggestion on the same robot as an open known problem, with a word in common,
-// carries that note as `known` (engine/factnotes.js matchProblem), so it is shown as already known.
+// carries that note as `known` (engine/factnotes.js matchProblem), so it is shown as already known. One that a decision
+// still in force covers carries it as `decided` (matchDecision) and is held back the same way until the review date.
 export function jobSuggestions(kit, facts = []) {
   if (kit.agentOff) return [];
   const sugg = suggestionsFrom(kit.list);
@@ -32,11 +36,15 @@ export function jobSuggestions(kit, facts = []) {
   // Watch findings only top the list up to three, as the old Agent page did, so the list stays a short to-do list.
   const all = [...sugg, ...watch.filter(w => !sugg.some(s => s.key === w.key)).slice(0, Math.max(0, 3 - sugg.length))];
   const problems = facts.filter(f => f.kind === 'problem' && f.status === 'open');
-  if (!problems.length) return all;
+  const decisions = facts.filter(f => f.kind === 'decision');
+  if (!problems.length && !decisions.length) return all;
   const byHref = new Map((kit.rows || []).filter(r => r.href && r.id).map(r => [r.href.split('?')[0], r]));
   return all.map(s => { const r = s.href ? byHref.get(String(s.href).split('?')[0]) : null;
-    const known = matchProblem(s, problems, { subject: r ? `robot:${r.id}` : 'site', name: r?.name || '' });
-    return known ? { ...s, known } : s; });
+    const at = { subject: r ? `robot:${r.id}` : 'site', name: r?.name || '' };
+    const known = matchProblem(s, problems, at);
+    if (known) return { ...s, known };
+    const decided = matchDecision(s, decisions, { ...at, now: nowS() });
+    return decided ? { ...s, decided } : s; });
 }
 
 // The suggestions, follow-ups and stored tasks for the current site. kit: agentKit() from command.js.
@@ -69,8 +77,13 @@ export function workPage({ state, page, pageHead, say, saveList, myName, kit, ro
   const taskRow = t => `<li class="wk-row"><div class="wk-main"><p class="wk-t">${t.href ? `<a href="${esc(t.href)}">${esc(t.title)}</a>` : esc(t.title)}</p>
 ${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted"><span class="wk-tag ${t.source === 'halberd' ? 'halberd' : 'person'}">${esc(madeBy(t))}</span> ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} ${dueText(t.due)}</p></div>
 <div class="wk-acts"><button type="button" class="secondary small" data-close="${esc(t.id)}">Mark done</button></div></li>`;
-  const knownRow = s => `<li class="wk-row known"><div class="wk-main"><p class="wk-t">${esc(s.title)}</p>
-<p class="small">Already in the factory notes: "${esc(s.known.text)}" (${esc(s.known.by || 'someone')}, ${esc(when(s.known.at * 1000))}).</p><p class="small muted">Halberd will suggest it again once the problem is closed in the notes.${s.href ? ` <a href="${esc(s.href)}">See the evidence</a>` : ''}</p></div></li>`;
+  const knownRow = s => { const n = s.known || s.decided;
+    const by = `${esc(n.by || 'someone')}, ${esc(when(n.at * 1000))}`, stop = t => /[.!?]$/.test(t) ? t : `${t}.`;
+    const said = s.known ? `Already in the factory notes: "${esc(n.text)}" (${by}).` : `Decided in the factory notes (${by}): "${esc(n.text)}".${n.why ? ` Why: ${esc(stop(n.why))}` : ''}`;
+    const back = s.known ? 'Halberd will suggest it again once the problem is closed in the notes.'
+      : n.until ? `Halberd will suggest it again after the review date, ${esc(longDay(n.until))}, or if the decision is deleted.` : 'Halberd will suggest it again if the decision is deleted or given a review date that passes.';
+    return `<li class="wk-row known"><div class="wk-main"><p class="wk-t">${esc(s.title)}</p>
+<p class="small">${said}</p><p class="small muted">${back}${s.href ? ` <a href="${esc(s.href)}">See the evidence</a>` : ''}</p></div></li>`; };
   const followRow = f => `<li class="wk-row"><div class="wk-main"><p class="wk-t">${f.href ? `<a href="${esc(f.href)}">${esc(f.title)}</a>` : esc(f.title)}</p><p class="small muted">${esc(f.detail)} <span class="wk-tag engine">${f.source === 'investigation' ? 'From your investigations' : 'From the service plan'}</span></p></div></li>`;
   const doneRow = t => `<li class="wk-row done"><div class="wk-main"><p class="wk-t">${esc(t.title)}</p><p class="small muted">Done by ${esc(t.closedBy || 'someone')}, ${esc(when(t.closedAt * 1000))}. ${esc(madeBy(t))}.</p></div>
 <div class="wk-acts"><button type="button" class="linkbtn" data-reopen="${esc(t.id)}">Reopen</button></div></li>`;
@@ -84,7 +97,7 @@ ${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted"
 <label>About <select name="href"><option value="">The whole site</option>${assetOpts}</select></label><div class="row"><button type="submit">Add task</button><button type="button" class="secondary" id="wkCancel">Cancel</button></div></form>
 ${kit.agentOff ? '<p class="muted small">Halberd is paused (agent off), so it is not suggesting tasks. Tasks people added still show.</p>' : ''}
 ${group('wkApprove', 'Needs your approval', v.approval, sugRow, 'Nothing waiting. Halberd suggests tasks here when it finds something worth acting on.')}
-${v.known.length ? group('wkKnown', 'Already known', v.known, knownRow, '') : ''}
+${v.known.length ? group('wkKnown', 'Already known or decided', v.known, knownRow, '') : ''}
 ${group('wkOpen', 'Open', v.open, taskRow, 'No open tasks. Approve a suggestion or add a task.')}
 ${group('wkFollow', 'Follow-ups', v.followups, followRow, 'Nothing coming due: no service within 14 days and no investigation left for a week.')}
 ${group('wkDone', 'Done', v.done, doneRow, 'Nothing closed yet.')}

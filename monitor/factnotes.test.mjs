@@ -93,3 +93,14 @@ test('a decision holds until its review date, then is due to be looked at again'
   assert.deepEqual(activeDecisions(list, null, now).map(n => n.text), ['open-ended', 'today', 'other robot']);
   assert.deepEqual(dueForReview(list, now).map(n => n.text), ['older', 'passed']);
 });
+
+test('a decision in force holds back a suggestion on the same robot until its review date', async () => {
+  const { matchDecision } = await import('./factnotes.mjs');
+  const now = Date.parse('2027-03-01T15:00:00Z') / 1000;
+  const d = makeFact({ kind: 'decision', text: 'Run Cell 2 at reduced speed', why: 'new fixture', until: '2027-03-10', subject: 'robot:R2' }, ctx);
+  const s = { title: 'Cell 2: speed below plan', action: 'Check the speed override' };
+  assert.equal(matchDecision(s, [d], { subject: 'robot:R2', name: 'Cell 2', now }), d);
+  assert.equal(matchDecision(s, [d], { subject: 'robot:R3', name: 'Cell 3', now }), null, 'other robot');
+  assert.equal(matchDecision({ title: 'Cell 2: gripper slow' }, [d], { subject: 'robot:R2', name: 'Cell 2', now }), null, 'no word in common');
+  assert.equal(matchDecision(s, [d], { subject: 'robot:R2', name: 'Cell 2', now: Date.parse('2027-03-11T09:00:00Z') / 1000 }), null, 'review date passed');
+});
