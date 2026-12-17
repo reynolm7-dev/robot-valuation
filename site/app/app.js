@@ -2173,7 +2173,7 @@ ${pageHead({ title: 'Periods', sub: `${state.data.name}, data to ${when(dataEnd(
     actions: `<div class="anpick"><label>Period <select id="anPeriod">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}"${k === String(anView.period) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
 <label>Compare with <select id="anCmp"><option value="1"${anView.cmp ? ' selected' : ''}>${esc(sp.vs[0].toUpperCase() + sp.vs.slice(1))}</option><option value="0"${anView.cmp ? '' : ' selected'}>No comparison</option></select></label></div>` })}
 ${anView.cmp && !hasCmp ? `<p class="small muted">No data yet for ${esc(sp.vs)}, so nothing is compared.</p>` : ''}
-<div class="kpis k4">${KEYS.map(k => `<a href="#/scorecard/${k}" class="kpi" data-tip="${esc(HEADLINE[k].how)}"><span class="kpil">${esc(HEADLINE[k].label)}</span><span class="kpitop"><span class="kpiv">${esc(scoreVal(k, now))}</span>${spark(k)}</span><span class="kpis2">${before ? scoreDelta(now, before, k) : ''}</span></a>`).join('')}</div>
+<div class="kpis k4">${KEYS.map(k => { const d = before ? scoreDelta(now, before, k) : ''; return `<a href="#/scorecard/${k}" class="kpi kc ksc" data-tip="${esc(HEADLINE[k].how)}"><span class="kv">${esc(scoreVal(k, now))}</span><span class="kk">${esc(HEADLINE[k].label)}</span>${spark(k)}${d ? `<span class="ks">${deltaLine(d)}</span>` : ''}</a>`; }).join('')}</div>
 <div class="cards c21 angrid"><div><h2>Parts over time</h2><p class="anbig"><span class="hbig">${num(now.output)}</span><span class="hunit">parts</span>${ep ? `<span class="hunit">${eur(now.output * ep)}</span>` : ''}</p>${anLine(cur, cmp, bs, names)}</div>
 <div><h2>Parts breakdown</h2><table class="antable"><thead><tr><th scope="col">Measure</th><th scope="col">${esc(PERIODS[anView.period])}</th><th scope="col">${hasCmp ? 'Change' : ''}</th></tr></thead><tbody>${rows.map(([k, v, c, tot]) => `<tr${tot ? ' class="tot"' : ''}><th scope="row">${esc(k)}</th><td>${esc(v)}</td><td>${hasCmp ? c : ''}</td></tr>`).join('')}</tbody></table>
 <p class="small muted">${q ? `Scrap from ${q.shifts} shift sign-off${q.shifts === 1 ? '' : 's'}.` : '<a href="#/shifts">Sign off shifts</a> to take scrap off the count.'}${ep ? ` Valued at €${ep.toFixed(2)} a part.` : ''}</p></div></div>
@@ -2212,6 +2212,9 @@ ${rows.map(({ f, r, c }) => `<tr><th scope="row"><a href="#/robot/${encodeURICom
 ${ep ? `<dt>Worth</dt><dd>Worked out. Parts gained times what a part is worth (€${ep.toFixed(2)}, from Settings).</dd>` : ''}
 </dl></div></div>`;
 }
+// A figure in the Money strip, in the same shape as kpi() in command.js: number, label, (i) for how it is worked out.
+const moneyFig = (k, v, sub, how) => `<div class="kpi kc plain"><p class="kv">${v}</p><p class="kk">${esc(k)}</p>${how ? `<button type="button" class="qtip kq" data-tip="${esc(how)}" aria-label="How ${esc(k)} is worked out">i</button>` : ''}${sub ? `<p class="ks">${sub}</p>` : ''}</div>`;
+const basisTag = b => `<span class="basis b-${b}">${b[0].toUpperCase()}${b.slice(1)}</span>`;
 function moneyPage() {
   if (!state.robots.length) return page(`${anNav('money')}<h1>Money</h1><p>Money starts once a robot has sent its first hour.</p>`, 'reports');
   const figs = moneyFigs(), end = dataEnd(), D = 86400, first = Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity]));
@@ -2231,10 +2234,10 @@ ${pageHead({ title: 'Money', sub: `What each robot saves while it runs, what it 
 ${state.data.demo && !state.data.settings.money ? '<p class="small muted">The prices, dates and labour figures here are made up for the demo factory. Change them under Your figures to try your own.</p>' : ''}
 ${missing.length ? `<p class="small">Add ${esc(missing.join(', '))} under <a href="#moneyFigs">Your figures</a> to see every number.</p>` : ''}
 <div class="kpis k4">
-<div class="kpi"><span class="kpil">Labour saved</span><span class="kpiv">${e(tot.labour)}</span><span class="kpis2">${tot.runHours != null ? `${num(tot.runHours)} running hours` : ''}</span></div>
-<div class="kpi"><span class="kpil">Net saving</span><span class="kpiv">${e(tot.net)}</span><span class="kpis2">after energy${tot.energy != null ? ` (${eur(tot.energy)})` : ''} and running costs</span></div>
-<div class="kpi"><span class="kpil">A year at this rate</span><span class="kpiv">${e(tot.perYear)}</span><span class="kpis2">estimate, if the robots keep running as they did</span></div>
-<div class="kpi"><span class="kpil">Pays back in</span><span class="kpiv">${esc(yrs(tot.paybackYears))}</span><span class="kpis2">${tot.price ? `${eur(tot.price)} for all the robots` : 'add what the robots cost'}</span></div></div>
+${moneyFig('Labour saved', e(tot.labour), tot.runHours != null ? `${num(tot.runHours)} running hours` : '', 'Running hours times the people each robot stands in for, at your labour rate.')}
+${moneyFig('Net saving', e(tot.net), '', `After energy${tot.energy != null ? ` (${eur(tot.energy)})` : ''} and running costs.`)}
+${moneyFig('A year at this rate', e(tot.perYear), basisTag('estimated'), 'Estimate, if the robots keep running as they did.')}
+${moneyFig('Pays back in', esc(yrs(tot.paybackYears)), tot.price ? `${eur(tot.price)} for all the robots` : 'Add what the robots cost', '')}</div>
 <div class="cards moneycards"><div><h2>Robot by robot</h2>
 <div class="tablewrap"><table class="antable moneytable stack-sm"><tr><th scope="col">Robot</th><th scope="col">Running hours</th><th scope="col">Labour saved</th><th scope="col">Energy</th><th scope="col">Running costs</th><th scope="col">Net saving</th><th scope="col">A year at this rate</th><th scope="col">Paid back</th></tr>
 ${rows.map(({ r, x }) => `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a></th><td data-label="Running hours">${num(x.runHours)}</td><td data-label="Labour saved">${e(x.labour)}</td><td data-label="Energy">${e(x.energy)}</td><td data-label="Running costs">${eur(x.other)}</td><td data-label="Net saving"><b>${e(x.net)}</b></td><td data-label="A year at this rate">${e(x.perYear)}</td><td class="mpaid" data-label="Paid back">${paid(x)}</td></tr>`).join('')}
@@ -2296,6 +2299,8 @@ const pct = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
 const mtbfText = h => h.mtbf != null ? `${h.mtbf.toFixed(h.mtbf < 10 ? 1 : 0)} h` : h.mtbfAtLeast ? `no stop in ${Math.round(h.mtbfAtLeast)} h` : 'n/a';
 const mttrText = h => h.mttr != null ? `${(h.mttr / 60).toFixed(1)} min` : 'n/a';
 const scoreVal = (k, h) => k === 'output' ? num(h.output) : k === 'downtimeCost' ? (h.downtimeCost != null ? eur(h.downtimeCost) : h.lostHours != null ? `${num(Math.round(h.lostHours))} h` : 'n/a') : pct(h[k]);
+// The change for a figure strip: "+3% on the period before", or "Level with the period before".
+const deltaLine = d => d.includes('flat') ? `${d.replace('>level<', '>Level<')} with the period before` : `${d} on the period before`;
 function scoreDelta(now, before, k) {
   const c = change(now, before, k); if (!c) return '';
   const v = c.points ?? c.share * 100, good = k === 'downtimeCost' ? v < 0 : v > 0;
@@ -2313,7 +2318,10 @@ function scoreTiles(days, { link = true, spark = false } = {}) {
     const pts = v.map((x, i) => x == null ? null : [X(i), Y(x)]).filter(Boolean);
     return `<svg class="kspark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts.map(q => q.map(z => z.toFixed(1)).join(',')).join(' ')}"/><circle cx="${pts.at(-1)[0].toFixed(1)}" cy="${pts.at(-1)[1].toFixed(1)}" r="2.5"/></svg>`; };
   const sub = { output: 'parts made', uptime: 'of planned hours running, all robots', oee: now.oeeWithQuality ? 'availability, speed and quality' : 'without quality: no sign-offs yet', downtimeCost: now.downtimeCost != null ? 'of output not made in planned hours' : 'planned hours not running', utilisation: 'of all hours running' };
-  return `<div class="kpis">${Object.entries(HEADLINE).map(([k, m]) => `<${link ? `a href="#/scorecard/${k}"` : 'div'} class="kpi" data-tip="${esc(m.how)}"><span class="kpil">${esc(m.label)}</span><span class="kpitop"><span class="kpiv">${esc(scoreVal(k, now))}</span>${spark ? line(k) : ''}</span><span class="kpis2">${esc(sub[k])} ${scoreDelta(now, before, k)}</span></${link ? 'a' : 'div'}>`).join('')}</div>`;
+  // Number and label on one line, the trend line beside them, the change on a second line. What each figure means is in
+  // the tile's tooltip (the whole tile is the link); only the OEE caveat stays on the tile.
+  return `<div class="kpis">${Object.entries(HEADLINE).map(([k, m]) => { const d = scoreDelta(now, before, k), note = k === 'oee' && !now.oeeWithQuality ? esc(sub.oee) : '';
+    return `<${link ? `a href="#/scorecard/${k}"` : 'div'} class="kpi kc ksc" data-tip="${esc(`${sub[k][0].toUpperCase()}${sub[k].slice(1)}. ${m.how}`)}"><span class="kv">${esc(scoreVal(k, now))}</span><span class="kk">${esc(m.label)}</span>${spark ? line(k) : ''}${d || note ? `<span class="ks">${[note, d && deltaLine(d)].filter(Boolean).join(', ')}</span>` : ''}</${link ? 'a' : 'div'}>`; }).join('')}</div>`;
 }
 function scorecardPage(focus) {
   if (!state.robots.length) return page('<h1>Scorecard</h1><p>The scorecard starts once a robot has sent its first hour.</p>', 'reports');
