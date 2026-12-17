@@ -4,9 +4,9 @@
   "ingestUrl": "https://<project>.supabase.co",
   "anonKey": "<publishable key, sb_publishable_...>",
   "siteToken": "<token from monitor_new_site>",
-  "uploadReadings": false,
-  "readingsEverySeconds": 10,
-  "maxReadingsPerFile": 500,
+  "uploadReadings": true,
+  "readingsEverySeconds": 60,
+  "maxReadingsPerFile": 2000,
   "maxReadingFiles": 2000,
   "healthEveryMinutes": 60,
   "connectors": [

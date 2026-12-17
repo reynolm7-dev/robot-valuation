@@ -31,6 +31,24 @@ begin
 end $$;
 reset role;
 
+-- Readings: accepted, kept to their own daily budget (skipped past it, never an error), and pruned after 7 days.
+do $$
+declare tok text := (select token from t_tok); r text; big jsonb := jsonb_build_object('x', repeat('a', 500000));
+begin
+  r := public.monitor_ingest(tok, 'readings', 'readings-plc-1.json', '{"count":1}');
+  if r <> 'stored' then raise exception 'readings should be stored: %', r; end if;
+  for i in 1..19 loop perform public.monitor_ingest(tok, 'readings', 'readings-big-' || i || '.json', big); end loop;
+  r := public.monitor_ingest(tok, 'readings', 'readings-big-20.json', big);
+  if r <> 'skipped' then raise exception 'readings past 10 MB a day should be skipped: %', r; end if;
+  r := public.monitor_ingest(tok, 'summary', 'h-2026-12-07T11.json', '{"v":1}');
+  if r <> 'stored' then raise exception 'a full readings budget must not block summaries: %', r; end if;
+  update public.monitor_uploads set received_at = now() - interval '8 days' where kind = 'readings';
+  r := public.monitor_ingest(tok, 'readings', 'readings-plc-2.json', '{"count":1}');
+  if r <> 'stored' then raise exception 'budget should reset after a day: %', r; end if;
+  if (select count(*) from public.monitor_uploads where kind = 'readings') <> 1 then raise exception 'readings older than 7 days should be pruned'; end if;
+  delete from public.monitor_uploads where kind = 'readings' or name = 'h-2026-12-07T11.json';
+end $$;
+
 -- A signed-in customer sees nothing; staff see the upload.
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a2';

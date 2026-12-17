@@ -5,11 +5,12 @@
 //
 // Usage: node monitor/gateway.mjs --config C:\halberd\gateway.json
 // Config: { "site": "short-name", "dir": "C:\\halberd\\data", "ingestUrl": "...", "anonKey": "...", "siteToken": "...",
-//   "uploadReadings": false, "readingsEverySeconds": 10, "maxReadingsPerFile": 500, "maxReadingFiles": 2000,
+//   "uploadReadings": true, "readingsEverySeconds": 60, "maxReadingsPerFile": 2000, "maxReadingFiles": 2000,
 //   "healthEveryMinutes": 60, "connectors": [ { "kind": "ur", ... }, { "kind": "opcua", ... }, { "kind": "mqtt", ... } ] }
 // See connectors/example.config.json and the Connectors section of README.md.
-// uploadReadings: Halberd's ingest accepts summary, event and status files today. Until it accepts readings files,
-// leave this false: readings files then stay in the outbox (up to maxReadingFiles), and everything else is sent.
+// uploadReadings: readings files are sent with everything else. Halberd keeps them 7 days, within 10 MB a site a day
+// (batches past that are skipped, never blocking summaries). Set it false to keep readings on this PC only.
+// A batch goes every readingsEverySeconds or every maxReadingsPerFile readings, whichever comes first.
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -36,7 +37,7 @@ export async function createConnector(c, { site, dir, log, env }) {
 export class Gateway {
   // connectors: already-made connectors (tests); otherwise made from cfg.connectors by start().
   constructor(cfg, { log = console.log, post, connectors, env = process.env } = {}) {
-    this.cfg = { readingsEverySeconds: 10, maxReadingsPerFile: 500, maxReadingFiles: 2000, healthEveryMinutes: 60, uploadReadings: false, ...cfg };
+    this.cfg = { readingsEverySeconds: 60, maxReadingsPerFile: 2000, maxReadingFiles: 2000, healthEveryMinutes: 60, uploadReadings: true, ...cfg };
     Object.assign(this, { log, env, connectors: connectors ?? null });
     this.outbox = new Outbox(this.cfg.dir);
     this.buffer = new ReadingBuffer(this.outbox, { site: this.cfg.site, maxPerFile: this.cfg.maxReadingsPerFile, maxFiles: this.cfg.maxReadingFiles });

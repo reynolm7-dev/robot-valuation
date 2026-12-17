@@ -201,12 +201,12 @@ and an MQTT string don't mean the same thing even when they map to the same stat
 `connectors/ur.mjs` (a safety stop is `fault`, a running program `running`, then power and brakes).
 
 **Buffering.** OPC UA and MQTT readings are written to the outbox as `readings-<connector>-<time>-<n>.json` every
-`readingsEverySeconds` (10) or `maxReadingsPerFile` (500) readings. Files leave the outbox only once Halberd has them,
+`readingsEverySeconds` (60) or `maxReadingsPerFile` (2000) readings. Files leave the outbox only once Halberd has them,
 oldest first, with the agent's back-off (1, 2, 4 ... 30 minutes). Past `maxReadingFiles` (2000) waiting files the
 oldest readings files are dropped and counted in the health summary; summaries, stop windows and status files are
-never dropped. Halberd's ingest takes summary, event and status files today, so `uploadReadings` is off by default:
-readings files then stay in the outbox (within the cap) and everything else is sent. Turn it on once the ingest accepts
-the `readings` kind.
+never dropped. Readings are uploaded by default (`uploadReadings`). Halberd keeps them for 7 days, within 10 MB a site
+a day; a batch past that budget is skipped, and summaries, stops and status files are never held up by it. Set
+`uploadReadings` to false to keep readings on the factory PC only (within the cap).
 
 **Health.** `Gateway.connectorHealth()` gives, per connector: `state` (`live`, `disconnected`, `needs-setup` for a
 config problem or a refused login, certificate or security setting), `lastDataAt`, `stale` (live but nothing for

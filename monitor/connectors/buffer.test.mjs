@@ -60,19 +60,19 @@ test('past its cap the buffer drops the oldest readings files only, and counts t
   assert.deepEqual(outbox.pending(['summary']), ['summary-20270101T0000Z.json']);   // never dropped
 });
 
-test('the gateway keeps readings local unless uploadReadings is on, and reports health', async t => {
+test('the gateway keeps readings local when uploadReadings is off, and reports health', async t => {
   const ing = await ingestServer();
   t.after(() => ing.stop());
   const a = new Connector({ kind: 'test', id: 'a' });
   a.connect = async () => a.tracker.live();
-  const g = new Gateway({ site: 's', dir: tmpDir(), ingestUrl: ing.url, anonKey: 'anon', siteToken: 'tok' }, { log: quiet, connectors: [a] });
+  const g = new Gateway({ site: 's', dir: tmpDir(), ingestUrl: ing.url, anonKey: 'anon', siteToken: 'tok', uploadReadings: false }, { log: quiet, connectors: [a] });
   t.after(() => g.stop());
   await g.start();
   await until(() => [...ing.got.keys()].some(n => n.startsWith('status-')), { what: 'start status sent' });
   a.emit(r(1));
   await until(() => !g.uploader.flushing);
   await g.flush();
-  assert.equal(g.outbox.pending(['readings']).length, 1);    // kept: Halberd doesn't take readings files yet
+  assert.equal(g.outbox.pending(['readings']).length, 1);    // kept: readings upload is switched off
   assert.equal(g.outbox.pending().length, 1);
   const h = g.connectorHealth();
   assert.deepEqual([h.live, h.connectors[0].state, h.upload.uploadReadings, h.buffer.waitingFiles], [1, 'live', false, 1]);

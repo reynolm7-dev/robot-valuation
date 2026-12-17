@@ -20,7 +20,7 @@ create table if not exists public.monitor_sites (
 create table if not exists public.monitor_uploads (
   id          bigint generated always as identity primary key,
   site_id     uuid not null references public.monitor_sites (id) on delete cascade,
-  kind        text not null check (kind in ('summary', 'event', 'status')),
+  kind        text not null check (kind in ('summary', 'event', 'status', 'readings')),
   name        text not null check (name ~ '^[A-Za-z0-9._-]{1,120}$'),
   body        jsonb not null,
   bytes       integer not null,
@@ -28,6 +28,10 @@ create table if not exists public.monitor_uploads (
   unique (site_id, name)   -- the agent retries; a repeat of the same file is ignored
 );
 create index if not exists monitor_uploads_site_time on public.monitor_uploads (site_id, received_at);
+-- Readings (batches from the gateway's OPC UA and MQTT connectors) were added later; widen the check on old tables too.
+alter table public.monitor_uploads drop constraint if exists monitor_uploads_kind_check;
+alter table public.monitor_uploads add constraint monitor_uploads_kind_check check (kind in ('summary', 'event', 'status', 'readings'));
+create index if not exists monitor_uploads_site_kind_time on public.monitor_uploads (site_id, kind, received_at);
 
 alter table public.monitor_sites enable row level security;
 alter table public.monitor_uploads enable row level security;
@@ -39,7 +43,7 @@ create policy "monitor_sites: staff read" on public.monitor_sites for select to 
 drop policy if exists "monitor_uploads: staff read" on public.monitor_uploads;
 create policy "monitor_uploads: staff read" on public.monitor_uploads for select to authenticated using (public.is_staff());
 
--- The only way in for the agent. Returns 'stored' or 'duplicate'; raises an error for a bad token, name or size.
+-- The only way in for the agent. Returns 'stored', 'duplicate' or 'skipped' (readings over their daily budget); raises an error for a bad token, name or size.
 create or replace function public.monitor_ingest(p_token text, p_kind text, p_name text, p_body jsonb)
 returns text language plpgsql security definer set search_path = '' as $$
 declare
@@ -51,8 +55,18 @@ begin
    where s.active and s.token_sha256 = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
   if v_site is null then raise exception 'unknown or inactive site token' using errcode = '28000'; end if;
   if v_bytes > 600000 then raise exception 'upload too large (% bytes, limit 600000)', v_bytes using errcode = '54000'; end if;
+  if p_kind = 'readings' then
+    -- Readings are the bulky kind, so they have their own budget: 10 MB a site a day, kept for 7 days. Past the
+    -- budget a batch is skipped, not refused, so the gateway carries on and summaries and stops are never held up.
+    if (select coalesce(sum(u.bytes), 0) from public.monitor_uploads u
+         where u.site_id = v_site and u.kind = 'readings' and u.received_at > now() - interval '1 day') + v_bytes > 10000000 then
+      return 'skipped';
+    end if;
+    delete from public.monitor_uploads u
+     where u.site_id = v_site and u.kind = 'readings' and u.received_at < now() - interval '7 days';
   -- About 25 uploads an hour is normal (one summary plus stops). This stops a broken agent filling the database.
-  if (select count(*) from public.monitor_uploads u where u.site_id = v_site and u.received_at > now() - interval '1 day') >= 2000 then
+  elsif (select count(*) from public.monitor_uploads u
+          where u.site_id = v_site and u.kind <> 'readings' and u.received_at > now() - interval '1 day') >= 2000 then
     raise exception 'daily upload limit reached for this site' using errcode = '54000';
   end if;
   insert into public.monitor_uploads (site_id, kind, name, body, bytes)
