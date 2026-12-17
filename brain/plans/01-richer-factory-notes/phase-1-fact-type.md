@@ -2,6 +2,8 @@ Back to [[plans/01-richer-factory-notes/overview]]
 
 # Phase 1: Fact note type and pure helpers
 
+Status: done (monitor/factnotes.mjs, 6 tests).
+
 ## Goal
 A pure module, `monitor/factnotes.mjs`, that defines the three note kinds and validates and normalises a note. No UI.
 

@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { KINDS, LOWER_BETTER, validFact, makeFact } from './factnotes.mjs';
+import { METRIC_DEFS } from './metrics.mjs';
+
+const ctx = { by: 'Shift lead', now: 1765000000 };
+
+test('makeFact builds each kind with its own fields and tidies the text', () => {
+  const g = makeFact({ kind: 'goal', text: '  OEE   of 75% on line 1 ', subject: 'line:l1', metric: 'oee', target: '0.75', per: 'week' }, ctx);
+  assert.equal(g.text, 'OEE of 75% on line 1'); assert.equal(g.target, 0.75); assert.equal(g.per, 'week');
+  assert.equal(g.by, 'Shift lead'); assert.equal(g.at, ctx.now); assert.equal(g.source, 'person'); assert.match(g.id, /^f/);
+  const p = makeFact({ kind: 'problem', text: 'Gripper on R2 slips on wet parts', subject: 'robot:R2' }, ctx);
+  assert.equal(p.status, 'open'); assert.equal(p.metric, undefined);
+  const d = makeFact({ kind: 'decision', text: 'One shift on cell 3', why: 'Waiting for the new fixture', until: '2027-03-01' }, ctx);
+  assert.equal(d.subject, 'site'); assert.equal(d.why, 'Waiting for the new fixture'); assert.equal(d.until, '2027-03-01');
+  assert.equal(makeFact({ kind: 'goal', text: 'x', metric: 'oee', target: 1 }, { ...ctx, source: 'demo' }).source, 'demo');
+});
+
+test('makeFact refuses a note with no kind or no text', () => {
+  assert.throws(() => makeFact({ text: 'Hello' }, ctx), /what kind of note/);
+  assert.throws(() => makeFact({ kind: 'problem', text: '   ' }, ctx), /Write the note first/);
+});
+
+test('a goal needs a known figure, a numeric target and a period', () => {
+  assert.throws(() => makeFact({ kind: 'goal', text: 'Go faster', metric: 'speed', target: 1 }, ctx), /figure this goal/);
+  assert.throws(() => makeFact({ kind: 'goal', text: 'OEE up', metric: 'oee', target: 'lots' }, ctx), /target as a number/);
+  assert.throws(() => makeFact({ kind: 'goal', text: 'OEE up', metric: 'oee' }, ctx), /target as a number/);
+  assert.deepEqual(validFact({ kind: 'goal', text: 'x', subject: 'site', metric: 'oee', target: 1, per: 'month' }), ['Say whether the target is per day or per week.']);
+});
+
+test('a decision needs a reason, and a review date must be a date', () => {
+  assert.throws(() => makeFact({ kind: 'decision', text: 'One shift' }, ctx), /why it was decided/);
+  assert.throws(() => makeFact({ kind: 'decision', text: 'One shift', why: 'Fixture', until: 'March' }, ctx), /review date/);
+});
+
+test('validFact checks the subject and a problem status, and passes a good note', () => {
+  assert.deepEqual(validFact({ kind: 'problem', text: 'x', subject: 'cell 3', status: 'open' }), ['Say what the note is about: the site, a robot or a line.']);
+  assert.deepEqual(validFact({ kind: 'problem', text: 'x', subject: 'robot:R1', status: 'maybe' }), ['A known problem is either open or closed.']);
+  assert.deepEqual(validFact({ kind: 'problem', text: 'x', subject: 'robot:R1', status: 'closed' }), []);
+  assert.deepEqual(validFact(null), ['Choose what kind of note this is: a goal, a known problem or a decision.']);
+});
+
+test('the kinds and lower-is-better metrics line up with the metric registry', () => {
+  assert.deepEqual(Object.keys(KINDS), ['goal', 'problem', 'decision']);
+  for (const m of LOWER_BETTER) assert.ok(METRIC_DEFS[m], `${m} is in the registry`);
+  assert.ok(!LOWER_BETTER.has('oee'));
+});
