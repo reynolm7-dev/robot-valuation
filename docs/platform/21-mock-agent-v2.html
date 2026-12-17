@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent page redesign</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=Grenze:wght@600;700&display=swap">
+<style>
+:root{--ground:#1b1d20;--surface:#25282c;--raised:#2e3237;--sunken:#141618;--ink:#f2f2ef;--muted:#aab0b6;--hair:#3b3f45;--rule:#6f747b;
+  --brass:#f9a800;--wash:#2d2614;--ok:#5fbf8a;--watch:#f2b233;--act:#ff6b4a;--blue:#4d9bff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ground);color:var(--ink);font:400 15px/1.5 Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Grenze,Georgia,serif;font-weight:700;line-height:1.1}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit}
+.frame{width:1440px;height:1760px;display:grid;grid-template-rows:56px 1fr;overflow:hidden;background:var(--ground)}
+
+/* app top bar */
+.top{display:flex;align-items:center;gap:20px;padding:0 20px;border-bottom:1px solid var(--hair);background:var(--sunken)}
+.top b{font-family:Grenze,serif;font-size:24px}
+.site{font-size:14px;color:var(--muted)}
+.site strong{color:var(--ink);font-weight:600}
+.sim{border:1px solid var(--watch);color:var(--watch);font-size:12px;padding:0 6px}
+.jump{margin-left:auto;border:1px solid var(--rule);color:var(--muted);font-size:14px;padding:6px 10px;display:flex;gap:24px}
+
+.body{display:grid;grid-template-columns:88px 248px minmax(0,1fr) 336px;min-height:0}
+
+/* five-entry rail (as live) */
+.rail{background:var(--sunken);border-right:1px solid var(--hair);padding:8px 0}
+.rail a{display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 2px;color:var(--muted);text-decoration:none;font:600 13px/1.1 Barlow,sans-serif}
+.rail i{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--rule);background:var(--ground)}
+.rail svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:1.5}
+.rail a.on{color:var(--ink);box-shadow:inset 3px 0 var(--brass)}
+.rail a.on i{border-color:var(--ink)}
+
+/* agent's own column: threads, routines, notes, library */
+.side{border-right:1px solid var(--hair);padding:16px 12px;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.new{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;border:1px solid var(--rule);font-weight:600;margin-bottom:12px}
+.side .it{display:flex;align-items:center;gap:10px;padding:8px 10px;color:var(--muted);font-weight:500}
+.side .it svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;flex:none}
+.side .it.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:inset 2px 0 var(--brass)}
+.side .it em{margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)}
+.side h4{font:600 13px Barlow,sans-serif;color:var(--muted);margin:16px 10px 4px}
+.side .th{padding:6px 10px;font-size:14px;color:var(--ink);display:flex;gap:8px;align-items:baseline}
+.side .th small{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+.dot{width:8px;height:8px;flex:none;display:inline-block;transform:translateY(-1px)}
+.dot.act{background:var(--act);clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}
+.dot.watch{background:var(--watch);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.dot.ok{background:var(--ok)}
+
+/* the main thread */
+.thread{display:grid;grid-template-rows:auto 1fr auto;min-height:0}
+.thead{display:flex;align-items:baseline;justify-content:space-between;padding:20px 40px 14px;border-bottom:1px solid var(--hair)}
+.thead h1{font-size:30px}
+.thead p{color:var(--muted);font-size:14px}
+.feed{overflow:hidden;padding:20px 40px;display:flex;flex-direction:column;gap:18px}
+.day{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px}
+.day::before,.day::after{content:"";height:1px;flex:1;background:var(--hair)}
+.msg{display:grid;grid-template-columns:36px 1fr;gap:12px}
+.av{width:36px;height:36px;display:grid;place-items:center;background:var(--wash);border:1px solid var(--brass)}
+.av svg{width:20px;height:20px;fill:none;stroke:var(--brass);stroke-width:1.6}
+.av.you{background:var(--raised);border-color:var(--rule);font:600 14px Barlow,sans-serif;color:var(--ink)}
+.who{font-size:14px;color:var(--muted)}
+.who b{color:var(--ink);font-weight:600;margin-right:8px}
+.say{font-size:17px;line-height:1.5;margin-top:2px;max-width:40em}
+.say b{font-weight:600}
+.cards{margin-top:10px;display:flex;flex-direction:column;gap:8px;max-width:680px}
+.card{background:var(--surface);border:1px solid var(--hair);padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:start}
+.card .dot{margin-top:7px}
+.card strong{font-weight:600;font-size:16px}
+.card p{color:var(--muted);font-size:14px;grid-column:2}
+.chips{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{min-height:36px;padding:6px 14px;border:1px solid var(--rule);font-weight:600;font-size:14px;display:inline-flex;align-items:center}
+.chip.go{background:var(--brass);border-color:var(--brass);color:#000;font-family:Grenze,serif;font-size:16px}
+.win{background:var(--wash);border:1px solid #5a4710;padding:14px 16px;display:flex;gap:28px;align-items:baseline}
+.win b{font:700 30px/1 "Barlow Condensed",sans-serif;color:var(--ok)}
+.win span{font-size:14px;color:var(--muted)}
+.win span strong{color:var(--ink);font-weight:600}
+.src{grid-column:2;font-size:13px;color:var(--muted);margin-top:6px;display:flex;gap:16px;flex-wrap:wrap}
+.src u{text-decoration:none;border-bottom:1px solid var(--rule)}
+.draft{border-left:3px solid var(--brass)}
+.draft .tag{grid-column:2;font-size:12px;color:var(--brass);font-weight:600}
+
+/* what it checked (folded), as in coding agents */
+.worked{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:6px}
+.worked svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}
+.steps{margin-top:8px;border-left:1px solid var(--hair);padding:2px 0 2px 14px;display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+.steps span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;background:var(--ok)}
+.ask3{grid-column:2;display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+/* composer */
+.modes{display:flex;gap:0;margin-bottom:10px;border:1px solid var(--hair);width:max-content}
+.modes span{padding:5px 14px;font-size:13px;font-weight:600;color:var(--muted)}
+.modes span.on{background:var(--raised);color:var(--ink)}
+.compose{padding:14px 40px 20px;border-top:1px solid var(--hair)}
+.box{display:flex;align-items:center;gap:12px;background:var(--sunken);border:1px solid var(--rule);padding:10px 10px 10px 16px}
+.box span:first-child{flex:1;color:var(--muted);font-size:16px}
+.send{background:var(--brass);color:#000;font:600 16px Grenze,serif;min-height:40px;padding:0 18px;display:inline-flex;align-items:center}
+.sugg{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.sugg span{font-size:13px;color:var(--ink);border:1px solid var(--hair);padding:4px 10px;background:var(--surface)}
+
+/* jobs running in the background */
+.job{display:flex;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--hair);font-size:14px}
+.know h2+.job{border-top:0}
+.job div{flex:1}.job div small{display:block;color:var(--muted);font-size:12px}
+.state{font-size:12px;font-weight:600;padding:2px 8px;background:var(--raised);white-space:nowrap}
+.state.run{color:var(--blue)}.state.ready{color:var(--brass)}
+.bar{height:3px;background:var(--hair);margin-top:6px}.bar i{display:block;height:3px;width:60%;background:var(--blue)}
+/* right column: what Halberd knows, routines, library */
+.know{border-left:1px solid var(--hair);padding:20px 20px;display:flex;flex-direction:column;gap:20px;overflow:hidden;background:#202226}
+.know section{background:var(--surface);border:1px solid var(--hair)}
+.know h2{font-size:19px;padding:12px 16px;border-bottom:1px solid var(--hair);display:flex;justify-content:space-between;align-items:baseline}
+.know h2 a{font:500 13px Barlow,sans-serif}
+.fact{display:grid;grid-template-columns:96px 1fr;gap:2px 10px;padding:9px 16px;border-top:1px solid var(--hair);font-size:14px}
+.know h2+.fact{border-top:0}
+.fact dt{color:var(--muted)}
+.fact small{grid-column:2;color:var(--muted);font-size:12px}
+.rt{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--hair);font-size:14px}
+.know h2+.rt{border-top:0}
+.rt div{flex:1}
+.rt div small{display:block;color:var(--muted);font-size:12px}
+.tog{width:34px;height:18px;border:1px solid var(--rule);position:relative;flex:none}
+.tog::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;background:var(--muted)}
+.tog.on{background:var(--wash);border-color:var(--brass)}
+.tog.on::after{left:18px;background:var(--brass)}
+.doc{display:flex;gap:10px;padding:9px 16px;border-top:1px solid var(--hair);font-size:14px;align-items:baseline}
+.know h2+.doc{border-top:0}
+.doc small{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="frame">
+  <header class="top">
+    <b>Halberd</b>
+    <span class="site"><strong>Demo factory</strong> 3 cells, 2 shifts</span>
+    <span class="sim">Simulated data</span>
+    <span class="jump">Find a robot, page or task <span>/</span></span>
+  </header>
+
+  <div class="body">
+    <nav class="rail" aria-label="Main">
+      <a class="on" href="#"><i><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M12 5c3 0 6 1 7 3-1 2-4 3-7 3"/><path d="M12 5c-2 0-4 1-5 2.5C8 9 10 10 12 10"/></svg></i>Agent</a>
+      <a href="#"><i><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17"/><path d="M9 2.5h6v3H9zM8 11l2 2 4-4M8 17h8"/></svg></i>Tasks</a>
+      <a href="#"><i><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5M3 16.5l9 5 9-5"/></svg></i>Factory</a>
+      <a href="#"><i><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M15 3v3h3M9 11h6M9 14h6M9 17h4"/></svg></i>Records</a>
+      <a href="#"><i><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/><rect x="6" y="4" width="3" height="4"/><rect x="14" y="10" width="3" height="4"/><rect x="9" y="16" width="3" height="4"/></svg></i>Settings</a>
+    </nav>
+
+    <aside class="side" aria-label="Agent">
+      <span class="new"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>New conversation</span>
+      <span class="it on"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Shift brief</span>
+      <span class="it"><svg viewBox="0 0 24 24"><path d="M4 9a7 7 0 0 1 12.5-3.5L19 8"/><path d="M19 3.5V8h-4.5"/><path d="M20 15a7 7 0 0 1-12.5 3.5L5 16"/><path d="M5 20.5V16h4.5"/></svg>Routines<em>3</em></span>
+      <span class="it"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>Factory notes</span>
+      <span class="it"><svg viewBox="0 0 24 24"><path d="M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 14-4-1z"/></svg>Library<em>12</em></span>
+      <span class="it"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Activity</span>
+      <h4>Open threads</h4>
+      <span class="th"><i class="dot act"></i>Cell 3 safety stops<small>06:02</small></span>
+      <span class="th"><i class="dot watch"></i>Cell 2 waiting on the conveyor<small>Fri</small></span>
+      <span class="th"><i class="dot watch"></i>Cell 1 gripper pads<small>Thu</small></span>
+      <span class="th"><i class="dot ok"></i>Night shift handover<small>Wed</small></span>
+      <h4>Earlier</h4>
+      <span class="th">Why output dropped on 3 Dec<small>3 Dec</small></span>
+      <span class="th">Cost of a stop on cell 2<small>1 Dec</small></span>
+    </aside>
+
+    <main class="thread">
+      <div class="thead">
+        <div><h1>Shift brief</h1><p>Your factory's main thread. Halberd writes here first; reply, ask or approve.</p></div>
+        <p>Rules-based answers from this site's data</p>
+      </div>
+
+      <div class="feed">
+        <div class="day">Monday 14 December</div>
+
+        <div class="msg">
+          <span class="av"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M12 5c3 0 6 1 7 3-1 2-4 3-7 3"/><path d="M12 5c-2 0-4 1-5 2.5C8 9 10 10 12 10"/></svg></span>
+          <div>
+            <p class="who"><b>Halberd</b>05:40</p>
+            <p class="say">Good morning. Last week was a good one, and three things need a decision before the first shift.</p>
+            <div class="cards">
+              <div class="win"><b>+151</b><span>units on the week before. <strong>Cell 2 made the most</strong>; the gain came from fewer waits, not longer hours.</span></div>
+              <div class="card">
+                <i class="dot act"></i><strong>Cell 3 stopped for safety twice as often</strong>
+                <p>8 protective stops in 7 days, usual is 4. Most were on the night shift, near the fence sensor.</p>
+                <div class="chips"><span class="chip go">Make a task for maintenance</span><span class="chip">Show the stops</span></div>
+              </div>
+              <div class="card">
+                <i class="dot watch"></i><strong>Cell 2 waits on the conveyor each cycle</strong>
+                <p>About 4 seconds a cycle. Worth trying a faster feed on one shift?</p>
+                <div class="chips"><span class="chip">Try on day shift</span><span class="chip">Try on night shift</span><span class="chip">Not now</span></div>
+              </div>
+              <div class="card">
+                <i class="dot watch"></i><strong>Cell 1 grip time 299 ms, usual 210 ms</strong>
+                <p>The pads are likely wearing. The next service is Tuesday.</p>
+                <div class="chips"><span class="chip">Add to Tuesday's service</span><span class="chip">Watch one more day</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="msg">
+          <span class="av you">SK</span>
+          <div><p class="who"><b>Shift lead</b>06:02</p><p class="say">Why is cell 3 stopping at night and not by day?</p></div>
+        </div>
+
+        <div class="msg">
+          <span class="av"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M12 5c3 0 6 1 7 3-1 2-4 3-7 3"/><path d="M12 5c-2 0-4 1-5 2.5C8 9 10 10 12 10"/></svg></span>
+          <div>
+            <p class="who"><b>Halberd</b>06:02</p>
+            <p class="worked"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>Checked 3 sources in 4 seconds: 8 stops, 41 pallet changes, 2 shift plans</p>
+            <p class="say">6 of the 8 stops came within 10 minutes of a pallet change, and night shift changes pallets by hand. I can't see the fence itself, so this is a pattern in the timing, not a cause.</p>
+            <div class="cards">
+              <div class="card draft">
+                <i class="dot act"></i><strong>Draft task: check the fence sensor on cell 3</strong>
+                <span class="tag">Draft, not sent. Nothing happens until you approve.</span>
+                <p>For maintenance, before tonight's shift. Includes the 8 stop times and the pallet changes beside them.</p>
+                <div class="chips"><span class="chip go">Approve task</span><span class="chip">Change it</span><span class="chip">Don't make it</span></div>
+                <div class="src">From <u>safety stop log, cell 3</u><u>pallet changes, 7 days</u><u>shift plan</u></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="msg">
+          <span class="av you">SK</span>
+          <div><p class="who"><b>Shift lead</b>06:05</p><p class="say">Every Monday, check cell 3's stops against pallet changes and tell me if it gets worse.</p></div>
+        </div>
+        <div class="msg">
+          <span class="av"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M12 5c3 0 6 1 7 3-1 2-4 3-7 3"/><path d="M12 5c-2 0-4 1-5 2.5C8 9 10 10 12 10"/></svg></span>
+          <div>
+            <p class="who"><b>Halberd</b>06:05</p>
+            <p class="say">Here is the routine I would run. It only reads data and writes in this thread.</p>
+            <div class="cards"><div class="card draft">
+              <i class="dot ok"></i><strong>New routine: cell 3 stop watch</strong>
+              <div class="steps" style="grid-column:2"><span>Mondays 05:30, after the weekly brief</span><span>Count protective stops on cell 3, last 7 days</span><span>Match each stop to the nearest pallet change</span><span>Post here only if stops are above 4 a week</span></div>
+              <div class="ask3"><span class="chip go">Start routine</span><span class="chip">Try it on last week first</span><span class="chip">Change it</span></div>
+            </div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="compose">
+        <div class="modes"><span class="on">Ask</span><span>Plan a job</span></div>
+        <div class="box"><span>Ask about the factory, or describe a job for Halberd to run every week</span><span class="send">Ask</span></div>
+        <div class="sugg"><span>What cost us the most last week?</span><span>Which robot needs service next?</span><span>Write the night shift handover</span></div>
+      </div>
+    </main>
+
+    <aside class="know" aria-label="What Halberd knows">
+      <section>
+        <h2>Working on<a href="#">All jobs</a></h2>
+        <div class="job"><div>Weekly report, week 51<small>Reading 6 machines' data</small><div class="bar"><i></i></div></div><span class="state run">Running</span></div>
+        <div class="job"><div>Night shift handover<small>Finished 05:52, 1 page</small></div><span class="state ready">Ready to review</span></div>
+      </section>
+      <section>
+        <h2>Factory notes<a href="#">Edit</a></h2>
+        <dl>
+          <div class="fact"><dt>Target</dt><dd>7,000 units a week</dd><small>You set this, 2 Dec</small></div>
+          <div class="fact"><dt>Shifts</dt><dd>Day 06:00 to 14:00, night 22:00 to 06:00</dd><small>From the shift plan</small></div>
+          <div class="fact"><dt>Bottleneck</dt><dd>Cell 2, packing</dd><small>Worked out from 6 weeks of cycles</small></div>
+          <div class="fact"><dt>Service</dt><dd>Every 500 running hours</dd><small>From Settings</small></div>
+        </dl>
+      </section>
+      <section>
+        <h2>Routines<a href="#">New routine</a></h2>
+        <div class="rt"><div>Monday brief<small>Mondays 05:30, in this thread</small></div><span class="tog on"></span></div>
+        <div class="rt"><div>Shift handover<small>13:45 and 21:45, to the shift lead</small></div><span class="tog on"></span></div>
+        <div class="rt"><div>Service due check<small>Daily 06:00, makes tasks</small></div><span class="tog"></span></div>
+      </section>
+      <section>
+        <h2>Library<a href="#">All</a></h2>
+        <div class="doc">Weekly report, week 50<small>Mon</small></div>
+        <div class="doc">Night shift handover<small>Wed</small></div>
+        <div class="doc">Cell 3 stop review<small>Draft</small></div>
+      </section>
+    </aside>
+  </div>
+</div>
+</body>
+</html>
