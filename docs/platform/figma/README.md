@@ -52,7 +52,7 @@ More gotchas:
 
 `design-items.figma.js` is a `use_figma` script. It adds a "Design items" page with a colour variable collection (Charcoal and Porcelain modes) and these components: rail icons, Menu item, Button, Status, Figure tile and Task row. On 17 Dec 2026 the Figma Starter plan's MCP call limit refused it, so nothing was created. Run it once the limit resets, or on a paid seat.
 
-Then build a 1440×900 "Desktop demo, short menu" frame from those components. The left menu drops from 14 entries to 5:
+Then build a 1440×900 "Desktop demo, short menu" frame from those components. Until then, the HTML mock-up is `docs/platform/20-mock-short-menu.html` (screenshot `20-mock-short-menu-1440.png`; add `?p=agent`, `tasks`, `records` or `settings` to open another entry). The left menu drops from 14 entries to 5:
 
 | New entry | Holds today's pages |
 |---|---|
