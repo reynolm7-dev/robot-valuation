@@ -228,9 +228,8 @@ export function timeBars(rows, { max = 99 } = {}) {
 }
 const alertList = (alerts, n = 6) => alerts.length ? `<ul class="alerts">${alerts.slice(0, n).map(a => `<li class="${a.level}"><a href="${a.row.href}">${H.mark(a.level)}<span><b>${esc(a.row.name)}: ${esc(a.check)}</b><span class="small muted">${esc(a.detail || '')}</span></span><span class="lvl ${a.level}">${LEVEL[a.level]}</span></a></li>`).join('')}</ul>${alerts.length > n ? `<p class="small muted">${alerts.length - n} more on <a href="#/maintenance">Maintenance</a>.</p>` : ''}` : '<p class="result">Nothing needs doing. Every robot is at its normal.</p>';
 const insightList = (list, n = 3) => list.length ? `<ul class="intel">${list.slice(0, n).map(i => `<li class="${i.kind}"><p class="ikind">${{ priority: 'Output', maintenance: 'Maintenance', opportunity: 'Opportunity' }[i.kind]}</p><p><b>${i.href ? `<a href="${i.href}">${esc(i.title)}</a>` : esc(i.title)}</b></p><p class="small">${esc(i.detail)}</p><p class="small iact">${esc(i.action)}</p></li>`).join('')}</ul>` : '<p class="small muted">Nothing stands out this week.</p>';
-// One small line, closed by default: the simulated humanoids and mobile robots, with the note that their support is in
-// development one click away. It must stay on the page; it is only made smaller. (They carry no maker names.)
-const simNote = all => all.fleet ? `<details class="simnote"><summary>Simulated humanoids and mobile robots</summary><p>Halberd monitors Universal Robots arms today; humanoid and mobile robot support is in development.</p></details>` : '';
+// The demo's humanoids and mobile robots carry a Simulated tag wherever they are listed; there is no page-wide note.
+const simNote = () => '';
 const planned = (title, text) => `<div class="planned"><p><span class="ptag">Planned</span><b>${esc(title)}</b></p><p class="small muted">${esc(text)}</p></div>`;
 
 const STATUS_SIG = { Working: 'ok', Charging: 'info', Idle: 'watch', Fault: 'act', Offline: 'none' };
@@ -387,7 +386,6 @@ ${list.length > N ? `<p class="small cardfoot"><button type="button" class="link
     : learnNote(robots) ? `<p class="result">Nothing to act on yet. ${learnNote(robots)}</p>` : '<p class="result">Nothing needs doing. Every robot is at its normal, every line is at target and every order finishes on time.</p>';
   const sugg = ins.length ? `<ul class="plist">${ins.slice(0, 3).map(i => `<li class="insight"><a href="${i.href || '#/intelligence'}"><span class="ptag2 insight">${{ priority: 'Output', maintenance: 'Upkeep', opportunity: 'Opportunity' }[i.kind]}</span><span class="pbody"><b>${esc(i.title)}</b><span class="small">${esc(i.detail)}</span><span class="small iact">${esc(i.action)}</span></span></a></li>`).join('')}</ul>` : '<p class="small muted">Nothing stands out this week.</p>';
   H.page(`${H.pageHead({ title: 'Overview', sub: `${esc(state.data.name || 'Your site')}, the last 7 days to ${esc(H.when(end * 1000))}.` })}
-${simNote(all)}
 <section aria-label="Key metrics"><div class="kpis metrics">${metrics}</div>${more}</section>
 <div class="cards c75">
 <div class="issues"><h2>Priority issues</h2>${alertsHtml}</div>
@@ -436,7 +434,6 @@ function fleetPage(id) {
   const end = H.dataEnd() || fleetEnd(all.fleet), G = groupScore(end - 7 * DAY, end) || {}, robs = all.rows;
   const working = robs.filter(r => r.status === 'Working').length, nAct = rows.filter(r => r.level === 'act').length, nWatch = rows.filter(r => r.level === 'watch').length;
   H.page(`${H.pageHead({ title: 'Fleet', sub: 'Every robot and machine on the site: what it is doing, where, and how it is.', actions: all.fleet ? '<a class="btn secondary" href="#/worklog">Work log</a>' : '' })}
-${simNote(all)}
 <div class="kpis">${kpi({ word: false, id: 'flN', k: 'Robots', v: num(robs.length), sub: all.machines.length ? `and ${num(all.machines.length)} machines` : '', sig: 'none', how: 'Robot arms, humanoids and mobile robots on this site.' })}
 ${kpi({ word: false, id: 'flW', k: 'Working now', v: num(working), sub: `of ${num(robs.length)} robots`, sig: 'none', how: 'Robots running a program or a task at the last reading.' })}
 ${kpi({ word: false, id: 'flU', k: 'Utilisation, 7 days', v: pc(G.utilisation), sub: '', sig: 'none', how: esc(HEADLINE.utilisation.how) })}
@@ -462,7 +459,6 @@ function profilePage(id) {
   const batSvg = bat.length ? (() => { const W = 600, Hh = 110, x = k => 6 + k / Math.max(1, bat.length - 1) * (W - 12), y = v => 8 + (1 - v / 100) * (Hh - 24);
     return `<svg class="batline" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Battery over the last ${bat.length} hours on shift"><line class="g" x1="6" x2="${W - 6}" y1="${y(20)}" y2="${y(20)}"/><text x="${W - 6}" y="${y(20) - 4}" text-anchor="end">20%</text><polyline points="${bat.map((h, k) => `${x(k).toFixed(1)},${y(h.bat[1]).toFixed(1)}`).join(' ')}"/></svg>`; })() : '';
   H.page(`${H.pageHead({ back: ['#/fleet', 'Fleet'], title: r.name, status: `<span class="lvl ${r.level}">${H.mark(r.level)}${LEVEL[r.level]}</span>${simTag(r)}`, sub: `${esc(KINDS[r.kind])}${r.maker || r.model ? `, ${esc([r.maker, r.model].filter(Boolean).join(' '))}` : ''}. Works in ${esc(r.home)}.` })}
-${simNote(all)}
 <div class="kpis">
 ${kpi({ word: false, id: 'pStatus', k: 'Now', v: esc(r.status), sub: r.task && r.task !== r.status ? esc(r.task) : '', sig: STATUS_SIG[r.status], how: r.area === 'Charging' ? 'At the charging docks.' : `In ${esc(r.area)}.` })}
 ${kpi({ id: 'pBat', k: 'Battery', v: r.battery != null ? `${Math.round(r.battery)}%` : 'n/a', sig: sigOf(r.battery / 100, 0.4, 0.2), how: 'Charges below 18%, to 95%.' })}
@@ -555,7 +551,6 @@ ${rows.map(r => `<tr id="q-${r.id}"${r.id === focus ? ' class="focus"' : ''}><td
   };
   const ids = [...new Set(t.list.map(x => x.id))].sort(), nQ = P.rows.filter(r => r.status === 'Queued').length, nR = P.rows.length - nQ;
   H.page(`${H.pageHead({ title: 'Work log', sub: `What each robot was asked to do: the queue now, the plan Halberd suggests for it, and every task of the last 7 days. Data to ${esc(tm(P.now))}.` })}
-${simNote(all)}
 <div class="kpis">${kpi({ word: false, id: 'tQueue', k: 'Queued, next hour', v: num(nQ), sub: `${P.rows.filter(r => r.status === 'Queued' && r.priority === 'High').length} high priority`, sig: 'none', how: 'Tasks waiting for a robot, each with a suggested robot.' })}
 ${kpi({ word: false, id: 'tRun', k: 'In progress, now', v: num(nR), sub: `of ${P.fr.length} robots`, sig: 'none', how: 'Robots working on a task at the last reading.' })}
 ${kpi({ word: false, id: 'tDone', k: 'Done, 7 days', v: num(t.done), sig: 'ok', how: 'Tasks finished first time.' })}
@@ -640,7 +635,6 @@ function maintenancePage() {
     .sort((p, q) => (p.pri === 'act' ? 0 : 1) - (q.pri === 'act' ? 0 : 1));
   const PRI = { act: 'Act now', watch: 'Watch' };
   H.page(`${H.pageHead({ title: 'Maintenance', sub: 'What needs fixing, what is wearing, and when each robot is due a service.', actions: '<a class="btn secondary" href="#/notes">Notes from the floor</a>' })}
-${simNote(all)}
 <div class="kpis">${kpi({ word: false, edge: nAct ? 'act' : null, id: 'mAct', k: 'To act on now', v: num(nAct), sub: '', sig: 'none', how: 'Findings on robots and machines, from their own normal. All of them are in the work orders below.' })}
 ${kpi({ word: false, edge: acts.length - nAct ? 'watch' : null, id: 'mWatch', k: 'To watch', v: num(acts.length - nAct), sub: '', sig: 'none', how: 'Findings that are drifting from normal but do not need action before the next shift.' })}
 ${kpi({ word: false, edge: overdue.length ? 'act' : null, id: 'mOver', k: 'Services overdue', v: num(overdue.length), sub: overdue.length ? esc(overdue.map(r => r.name).slice(0, 2).join(', ')) : '', sig: 'none', how: 'Past the running hours set for their service.' })}
@@ -675,7 +669,6 @@ function intelligencePage() {
   if (oldQ && new URLSearchParams(oldQ).get('q')) { location.replace(`#/agent?${oldQ}`); return; }
   const actN = A.list.filter(a => a.level === 'act').length;
   H.page(`${H.anNav('intelligence')}${H.pageHead({ title: 'Intelligence', sub: 'What the data says this week, why, and what to do: findings, anything unusual, what changed and the trends behind it. Worked out from your own figures by fixed rules and stated methods, with no AI service, so every answer can be checked.' })}
-${simNote(all)}
 <div class="kpis">${['priority', 'maintenance', 'opportunity'].map(k => kpi({ word: false, id: `i${k}`, k: KIND_WORD[k], v: num(list.filter(i => i.kind === k).length), sub: '', sig: 'none', how: { priority: 'Lines short of target, and what held them up.', maintenance: 'Findings to act on about a robot\'s health.', opportunity: 'Robot time free for more work.' }[k] })).join('')}
 ${kpi({ word: false, id: 'iUnusual', k: 'Unusual', v: num(A.list.length), sub: actN ? `${actN} far from usual` : '', sig: 'none', how: 'Days when a robot\'s figures left their usual range, last 7 days.' })}
 ${kpi({ word: false, id: 'iPred', k: 'Predictions', v: num(preds.length), sub: basis('estimated'), sig: 'none', how: 'Robots with a raised chance of a failure in the next 3 months.' })}</div>
@@ -758,7 +751,6 @@ ${ids.map((id, k) => { const y = 22 + k * RH + RH / 2, e0 = tl.find(e => e.id ==
 
   const recs = safeView.all ? wk : wk.slice(0, 12);
   H.page(`${H.pageHead({ title: 'Safety', sub: 'Every stop, emergency stop and zone entry, what needs a look, and the checks behind it.' })}
-${simNote(all)}
 <div class="kpis">${kpi({ word: false, id: 'sArm', k: 'Safety stops, 7 days', v: num(stopsN), sub: `<span class="delta">${esc(cmp(stopsN, prev.length ? stopsP : null) || 'No week before to compare')}</span>`, sig: 'none', how: 'Protective, safeguard and emergency stops, every robot.' })}
 ${kpi({ word: false, id: 'sEs', k: 'Emergency stops, 7 days', v: num(es), sig: 'none', edge: es ? 'act' : null, sub: '', how: 'Pressed or triggered. Every one is worth a conversation.' })}
 ${fleet ? kpi({ word: false, id: 'sZone', k: 'Zone entries, 7 days', v: num(zone), sig: 'none', sub: `${num(slow)} slowdowns as well`, how: 'A person came inside a mobile robot or humanoid\'s safety field. Slowdowns are the robot slowing for a person nearby, as it should.' }) : ''}
@@ -835,7 +827,6 @@ ${r.due ? `<line class="sc-due" x1="${xx(r.due)}" x2="${xx(r.due)}" y1="${y + 2}
     return r.late ? `<span class="stat act">${sigIcon('act')}${r.lateH != null ? `Late by ${r.lateH < 24 ? `${Math.round(r.lateH)} h` : `${(r.lateH / 24).toFixed(1)} days`}` : 'Beyond the plan'}</span>` : `<span class="stat ok">${sigIcon('ok')}On time</span>`; };
   const recs = D.days.slice().reverse().map(d => ({ d, g: groupScore(d.a, Math.min(d.b, end)) }));
   H.page(`${H.pageHead({ title: 'Production', sub: `Finished parts against target, what each robot did, and a suggested schedule for the open orders. Data to ${esc(dayT(end))}.`, actions: '<a class="btn secondary" href="#/jobs">Jobs</a><a class="btn secondary" href="#/parts">Parts and quality</a>' })}
-${simNote(all)}
 <div class="kpis">${kpi({ word: false, id: 'pFin', k: 'Finished parts, 7 days', v: x ? num(x.parts) : 'n/a', sub: x0?.parts ? `${x.parts >= x0.parts ? '+' : '−'}${Math.abs(Math.round((x.parts / x0.parts - 1) * 100))}% on the 7 days before` : '', sig: 'none', how: `Counted once, at ${esc(out ? H.nameOf(out) : 'the last robot')}, the last robot on the line.` })}
 ${kpi({ word: false, id: 'pCyc', k: 'Robot cycles, 7 days', v: num(cycles), sub: tasks ? `and ${num(tasks)} tasks` : '', sig: 'none', how: 'Every arm\'s cycles. A part passes several robots, so this is more than finished parts.' })}
 ${kpi({ word: false, id: 'pRate', k: 'Line rate, 7 days', v: rate != null ? `${num(rate)} parts/h` : 'n/a', sig: 'none', how: 'Finished parts per planned hour, with breaks and stops already in it. The schedule below uses it.' })}
@@ -895,7 +886,6 @@ function financialsPage() {
     return `<svg class="wfall" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Projected: ${esc(H.eur(inv))} invested is paid back in about ${pb.toFixed(1)} years at ${esc(H.eur(yr))} a year"><line class="g" x1="${L}" x2="${W - 16}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/><text class="ax" x="${L - 6}" y="${(y(0) + 4).toFixed(1)}" text-anchor="end">€0</text><text class="ax" x="${L - 6}" y="${(y(-inv) + 4).toFixed(1)}" text-anchor="end">−${esc(H.eur(inv))}</text>${ticks}<polyline class="payl" points="${pts}"/>${pb <= years ? `<line class="payx" x1="${x(pb).toFixed(1)}" x2="${x(pb).toFixed(1)}" y1="${T}" y2="${(Hh - B).toFixed(1)}"/><text class="wfv b" x="${(x(pb) + 6).toFixed(1)}" y="${T + 12}">Paid back, year ${pb.toFixed(1)}</text>` : ''}</svg>`; })();
   const dd = dataDays(), short = dd < 7 ? ` <span class="small muted">from ${dd < 1 ? `${Math.max(1, Math.round(dd * 24))} hours` : `${dd.toFixed(1)} days`} of data so far; it settles after a full week</span>` : '';
   H.page(`${H.pageHead({ title: 'Financials', sub: 'What the robots cost to own and run, what they save, and when they pay for themselves. Each figure says whether it is measured, calculated, estimated or projected.', actions: '<a class="btn secondary" href="#/money">Labour saved and parts value</a>' })}
-${simNote(all)}
 <p class="fsec">Measured, last 7 days</p>
 <div class="kpis">${kpi({ word: false, id: 'fRun', k: 'Running hours', v: `${num(runH)} h`, sub: basis('measured'), sig: 'none', how: 'Hours the robots were working, from their own data.' })}
 ${kpi({ word: false, id: 'fKwh', k: 'Power used', v: `${num(kwh)} kWh`, sub: basis('measured'), sig: 'none', how: 'Energy the robots drew.' })}
@@ -1198,7 +1188,6 @@ ${kpi({ word: false, id: 'mpBusy', k: 'Busiest area', v: busy ? esc(busy.a.id) :
   const bars = ranked.length ? `<ul class="pareto2 hbars">${ranked.map(x => `<li><span>${esc(x.a.id)}</span>${x.util != null ? `<span class="pbar"><i class="t-neutral" style="width:${(x.util * 100).toFixed(1)}%"></i></span><b>${pc(x.util)}</b>` : '<span class="small muted">No hours yet</span><b></b>'}</li>`).join('')}</ul>` : '<p class="small muted">No robots with data in any area yet.</p>';
   const recs = `<div class="tablewrap"><table class="ftable stack-sm mareas"><thead><tr><th>Area</th><th>Type</th><th class="n">Robots</th><th class="n">Machines</th><th class="n">Utilisation, 7 days</th><th>Needs attention</th></tr></thead><tbody>${ar.map(x => `<tr><td data-label="Area">${esc(x.a.id)}</td><td data-label="Type">${esc(Object.fromEntries(AREA_KINDS)[areaKind(x.a)])}</td><td class="n" data-label="Robots">${x.robots}</td><td class="n" data-label="Machines">${x.machines}</td><td class="n" data-label="Utilisation, 7 days">${x.robots ? pc(x.util) : '<span class="muted">n/a</span>'}</td><td data-label="Needs attention">${[...x.act, ...x.watch].map(r => `<a href="${r.href}" class="lvl ${r.level}">${H.mark(r.level)}${esc(r.name)}</a>`).join(' ') || '<span class="muted">None</span>'}</td></tr>`).join('')}</tbody></table></div>`;
   H.page(`${H.pageHead({ title: 'Map', sub: mapView.edit ? 'Draw your floor: the areas, and where each arm and machine stands. The plan updates as you type.' : plan ? 'Where every robot is and how it is, on the floor plan. Select one for its details.' : 'Where every robot is and how it is, on the floor. Select a block to open its record.', actions: tabs })}
-${simNote(all)}
 ${mapView.edit ? '' : summary}
 ${plan ? `<div class="planwrap${mapView.edit ? ' editing' : ''}"><div class="mapwrap" id="mapPlan">${mapPlan(all)}</div><aside class="mpanel" id="mapPanel" aria-live="polite">${mapView.edit ? mapEditor(all) : mapPanel(all)}</aside></div>` : `<div class="mapwrap">${mapSvg(all)}</div>`}
 <p class="tkey mkey">${key.map(([c, w]) => `<span><i class="${c}"></i>${w}</span>`).join('')}${all.fleet ? '<span><i class="m-route"></i>Mobile robot route</span>' : ''}${plan ? `${all.rows.some(r => r.kind === 'arm') ? '<span><i class="k-reach"></i>Restricted: arm reach</span>' : ''}<span><i class="k-work"></i>Work area</span>${siteAreas(all).areas.some(a => areaKind(a) === 'charging') ? '<span><i class="k-charge"></i>Charging</span>' : ''}` : ''}</p>
