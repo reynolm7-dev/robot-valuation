@@ -228,9 +228,9 @@ export function timeBars(rows, { max = 99 } = {}) {
 }
 const alertList = (alerts, n = 6) => alerts.length ? `<ul class="alerts">${alerts.slice(0, n).map(a => `<li class="${a.level}"><a href="${a.row.href}">${H.mark(a.level)}<span><b>${esc(a.row.name)}: ${esc(a.check)}</b><span class="small muted">${esc(a.detail || '')}</span></span><span class="lvl ${a.level}">${LEVEL[a.level]}</span></a></li>`).join('')}</ul>${alerts.length > n ? `<p class="small muted">${alerts.length - n} more on <a href="#/maintenance">Maintenance</a>.</p>` : ''}` : '<p class="result">Nothing needs doing. Every robot is at its normal.</p>';
 const insightList = (list, n = 3) => list.length ? `<ul class="intel">${list.slice(0, n).map(i => `<li class="${i.kind}"><p class="ikind">${{ priority: 'Output', maintenance: 'Maintenance', opportunity: 'Opportunity' }[i.kind]}</p><p><b>${i.href ? `<a href="${i.href}">${esc(i.title)}</a>` : esc(i.title)}</b></p><p class="small">${esc(i.detail)}</p><p class="small iact">${esc(i.action)}</p></li>`).join('')}</ul>` : '<p class="small muted">Nothing stands out this week.</p>';
-// One small line, closed by default: the simulated humanoids and mobile robots, with the full note (support in
-// development, no link to the makers) one click away. It must stay on the page; it is only made smaller.
-const simNote = all => all.fleet ? `<details class="simnote"><summary>Simulated humanoids and mobile robots</summary><p>Halberd monitors Universal Robots arms today; humanoid and mobile robot support is in development. Maker names are shown to make the demo realistic; Halberd has no link to those makers.</p></details>` : '';
+// One small line, closed by default: the simulated humanoids and mobile robots, with the note that their support is in
+// development one click away. It must stay on the page; it is only made smaller. (They carry no maker names.)
+const simNote = all => all.fleet ? `<details class="simnote"><summary>Simulated humanoids and mobile robots</summary><p>Halberd monitors Universal Robots arms today; humanoid and mobile robot support is in development.</p></details>` : '';
 const planned = (title, text) => `<div class="planned"><p><span class="ptag">Planned</span><b>${esc(title)}</b></p><p class="small muted">${esc(text)}</p></div>`;
 
 const STATUS_SIG = { Working: 'ok', Charging: 'info', Idle: 'watch', Fault: 'act', Offline: 'none' };
@@ -461,7 +461,7 @@ function profilePage(id) {
   const bat = hs.slice(-48);
   const batSvg = bat.length ? (() => { const W = 600, Hh = 110, x = k => 6 + k / Math.max(1, bat.length - 1) * (W - 12), y = v => 8 + (1 - v / 100) * (Hh - 24);
     return `<svg class="batline" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Battery over the last ${bat.length} hours on shift"><line class="g" x1="6" x2="${W - 6}" y1="${y(20)}" y2="${y(20)}"/><text x="${W - 6}" y="${y(20) - 4}" text-anchor="end">20%</text><polyline points="${bat.map((h, k) => `${x(k).toFixed(1)},${y(h.bat[1]).toFixed(1)}`).join(' ')}"/></svg>`; })() : '';
-  H.page(`${H.pageHead({ back: ['#/fleet', 'Fleet'], title: r.name, status: `<span class="lvl ${r.level}">${H.mark(r.level)}${LEVEL[r.level]}</span>${simTag(r)}`, sub: `${esc(KINDS[r.kind])}, ${esc(r.maker)} ${esc(r.model)}. Works in ${esc(r.home)}.` })}
+  H.page(`${H.pageHead({ back: ['#/fleet', 'Fleet'], title: r.name, status: `<span class="lvl ${r.level}">${H.mark(r.level)}${LEVEL[r.level]}</span>${simTag(r)}`, sub: `${esc(KINDS[r.kind])}${r.maker || r.model ? `, ${esc([r.maker, r.model].filter(Boolean).join(' '))}` : ''}. Works in ${esc(r.home)}.` })}
 ${simNote(all)}
 <div class="kpis">
 ${kpi({ word: false, id: 'pStatus', k: 'Now', v: esc(r.status), sub: r.task && r.task !== r.status ? esc(r.task) : '', sig: STATUS_SIG[r.status], how: r.area === 'Charging' ? 'At the charging docks.' : `In ${esc(r.area)}.` })}

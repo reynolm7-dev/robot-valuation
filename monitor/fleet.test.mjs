@@ -28,7 +28,7 @@ test('Assembly 2 waits for parts when AMR-008 fails to dock, so its humanoids wo
   const lastDays = { from: end - 2 * 86400 };
   const u = id => fleetStats(of(id), lastDays).utilisation;
   assert.ok(u('H-014') < u('H-011') - 0.05);
-  assert.ok(u('H-021') < u('H-012'), 'Digit is idle for part of the late shift');
+  assert.ok(u('H-021') < u('H-012'), 'H-021 is idle for part of the late shift');
 });
 
 test('fleetStats and runtimeOf', () => {

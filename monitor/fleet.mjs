@@ -1,14 +1,14 @@
 // Humanoids and mobile robots (AMRs) for the mixed-fleet demo, and the analysis that turns their hourly summaries into
 // status, utilisation, tasks and findings. Halberd connects only to Universal Robots arms today: everything here is
-// simulated, so the app can show what one command centre for arms, AMRs and humanoids looks like. Maker and model names
-// are real products; Halberd has no link to those makers.
+// simulated, so the app can show what one command centre for arms, AMRs and humanoids looks like. The humanoids and
+// mobile robots carry no maker names, only a plain description, so no real product is implied.
 //
 // The demo's stories, all in the data:
-//   H-014 (Apptronik Apollo, Assembly 2): its left knee runs hotter every day of the last five.
-//   AMR-008 (OTTO 100, parts to Assembly 2): its battery holds less charge, so it charges more often, and in the last two
+//   H-014 (heavy-payload humanoid, Assembly 2): its left knee runs hotter every day of the last five.
+//   AMR-008 (100 kg cart robot, parts to Assembly 2): its battery holds less charge, so it charges more often, and in the last two
 //     days it keeps failing to dock at Assembly 2. The humanoids on Assembly 2 wait for parts, so that line falls short.
-//   H-021 (Agility Digit, Stores): idle for a third of the late shift: work that could move to it.
-//   AMR-005 (MiR600, pallets to Dispatch): service due in under two weeks.
+//   H-021 (legged tote carrier, Stores): idle for a third of the late shift: work that could move to it.
+//   AMR-005 (600 kg pallet robot, pallets to Dispatch): service due in under two weeks.
 //   H-011, H-012 and AMR-003 are healthy: a demo where everything is flagged teaches nothing.
 const HOUR = 3600, DAY = 86400, WEEK = 7 * DAY;
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; }; }
@@ -22,14 +22,14 @@ export const HUMANOID_JOINTS = ['Left hip', 'Right hip', 'Left knee', 'Right kne
 export const JOINT_WATCH_C = 62, JOINT_ACT_C = 70;
 
 export const MIXED_FLEET = [
-  { id: 'H-011', kind: 'humanoid', maker: 'Figure', model: 'Figure 02', area: 'Assembly 1', task: 'Fit brackets', taskSec: 84, runtimeH: 5, joints: [44, 44, 50, 50, 41, 41], watts: [620, 180], serviceEvery: 500, serviceLeft: 260 },
-  { id: 'H-012', kind: 'humanoid', maker: 'Figure', model: 'Figure 02', area: 'Assembly 1', task: 'Fasten covers', taskSec: 76, runtimeH: 5, joints: [43, 43, 49, 49, 42, 42], watts: [600, 180], serviceEvery: 500, serviceLeft: 410 },
-  { id: 'H-014', kind: 'humanoid', maker: 'Apptronik', model: 'Apollo', area: 'Assembly 2', task: 'Fit brackets', taskSec: 90, runtimeH: 4, joints: [45, 45, 52, 51, 42, 42], watts: [650, 190], hot: { joint: 2, rise: 22, days: 5 }, waitsFor: 'AMR-008', serviceEvery: 500, serviceLeft: 190 },
-  { id: 'H-015', kind: 'humanoid', maker: 'Apptronik', model: 'Apollo', area: 'Assembly 2', task: 'Fasten covers', taskSec: 80, runtimeH: 4, joints: [44, 44, 51, 51, 41, 41], watts: [630, 190], waitsFor: 'AMR-008', serviceEvery: 500, serviceLeft: 330 },
-  { id: 'H-021', kind: 'humanoid', maker: 'Agility Robotics', model: 'Digit', area: 'Stores', task: 'Move totes', taskSec: 70, runtimeH: 4, joints: [42, 42, 47, 47, 40, 40], watts: [480, 150], lateIdle: 0.34, serviceEvery: 500, serviceLeft: 300 },
-  { id: 'AMR-003', kind: 'amr', maker: 'MiR', model: 'MiR250', area: 'Stores', to: 'Assembly 1', task: 'Deliver parts to Assembly 1', taskSec: 230, runtimeH: 10, routeM: 140, watts: [260, 60], serviceEvery: 1000, serviceLeft: 520 },
-  { id: 'AMR-005', kind: 'amr', maker: 'MiR', model: 'MiR600', area: 'Dispatch', to: 'Dispatch', task: 'Move pallets to Dispatch', taskSec: 300, runtimeH: 9, routeM: 180, watts: [420, 80], serviceEvery: 1000, serviceLeft: 55 },
-  { id: 'AMR-008', kind: 'amr', maker: 'OTTO Motors', model: 'OTTO 100', area: 'Stores', to: 'Assembly 2', task: 'Deliver parts to Assembly 2', taskSec: 250, runtimeH: 9, routeM: 160, watts: [280, 60], fade: 0.42, docking: { days: 2, rate: 0.16 }, serviceEvery: 1000, serviceLeft: 380 },
+  { id: 'H-011', kind: 'humanoid', model: 'two-legged', area: 'Assembly 1', task: 'Fit brackets', taskSec: 84, runtimeH: 5, joints: [44, 44, 50, 50, 41, 41], watts: [620, 180], serviceEvery: 500, serviceLeft: 260 },
+  { id: 'H-012', kind: 'humanoid', model: 'two-legged', area: 'Assembly 1', task: 'Fasten covers', taskSec: 76, runtimeH: 5, joints: [43, 43, 49, 49, 42, 42], watts: [600, 180], serviceEvery: 500, serviceLeft: 410 },
+  { id: 'H-014', kind: 'humanoid', model: 'two-legged, heavy payload', area: 'Assembly 2', task: 'Fit brackets', taskSec: 90, runtimeH: 4, joints: [45, 45, 52, 51, 42, 42], watts: [650, 190], hot: { joint: 2, rise: 22, days: 5 }, waitsFor: 'AMR-008', serviceEvery: 500, serviceLeft: 190 },
+  { id: 'H-015', kind: 'humanoid', model: 'two-legged, heavy payload', area: 'Assembly 2', task: 'Fasten covers', taskSec: 80, runtimeH: 4, joints: [44, 44, 51, 51, 41, 41], watts: [630, 190], waitsFor: 'AMR-008', serviceEvery: 500, serviceLeft: 330 },
+  { id: 'H-021', kind: 'humanoid', model: 'two-legged, carries totes', area: 'Stores', task: 'Move totes', taskSec: 70, runtimeH: 4, joints: [42, 42, 47, 47, 40, 40], watts: [480, 150], lateIdle: 0.34, serviceEvery: 500, serviceLeft: 300 },
+  { id: 'AMR-003', kind: 'amr', model: 'carts up to 250 kg', area: 'Stores', to: 'Assembly 1', task: 'Deliver parts to Assembly 1', taskSec: 230, runtimeH: 10, routeM: 140, watts: [260, 60], serviceEvery: 1000, serviceLeft: 520 },
+  { id: 'AMR-005', kind: 'amr', model: 'pallets up to 600 kg', area: 'Dispatch', to: 'Dispatch', task: 'Move pallets to Dispatch', taskSec: 300, runtimeH: 9, routeM: 180, watts: [420, 80], serviceEvery: 1000, serviceLeft: 55 },
+  { id: 'AMR-008', kind: 'amr', model: 'carts up to 100 kg', area: 'Stores', to: 'Assembly 2', task: 'Deliver parts to Assembly 2', taskSec: 250, runtimeH: 9, routeM: 160, watts: [280, 60], fade: 0.42, docking: { days: 2, rate: 0.16 }, serviceEvery: 1000, serviceLeft: 380 },
 ];
 // Where each area sits on the floor map, in floor metres (x across, y down), and the size of the area.
 export const MIXED_AREAS = [

@@ -454,7 +454,7 @@ The hierarchy is: Organisation › Factory › Area or line › Asset › (Task,
 │ rail │ 2 Act now  3 Watch  9 OK   Running 91%   Data to 14 Dec 12:00          │ context bar (ledger)
 │      ├────────────────────────────────────────────────────────────────────────┤
 │ Over │ Fleet › Assembly 2 › H-014                                             │ breadcrumb
-│ Map  │ H-014  ⊖ Act now   Humanoid, Apptronik Apollo                         │
+│ Map  │ H-014  ⊖ Act now   Humanoid, heavy payload                            │
 │ Flt  │ [Health] [Performance] [Maintenance] [Energy] [Records] [Timeline]     │
 │ …    │                                                                        │
 └──────┴────────────────────────────────────────────────────────────────────────┘
