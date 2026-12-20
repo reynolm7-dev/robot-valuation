@@ -95,7 +95,9 @@ const page = (html, tab, cls = '', keep = null) => {
   // Older pages sit under the section of the command centre they belong to.
   const rail = { plan: 'map', line: 'map', home: 'overview', robots: 'fleet', jobs: 'production', parts: 'production', money: 'financials', notes: 'maintenance', apps: 'settings', worklog: 'fleet', scorecard: 'intelligence', explore: 'intelligence', periods: 'intelligence', analytics: 'intelligence', why: 'safety' }[tab] || tab;
   const group = groupOf(rail);
-  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === group?.key));
+  document.querySelectorAll('#tabs a[data-tab]').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === group?.key));
+  document.querySelectorAll('#tabs a[data-page]').forEach(a => a.toggleAttribute('aria-current', a.dataset.page === rail));
+  document.querySelectorAll('#tabs .railgrp').forEach(g => { if (g.dataset.group === group?.key) railOpen(g, true); });
   crumbs(rail, group);
   sectionTabs(rail, group);
   const after = y != null && document.querySelector(keep);
@@ -2669,6 +2671,29 @@ function bindTheme() {
   label();
 }
 bindTheme();
+
+// The sidebar: on wide screens each of the five sections lists its pages under it and opens and closes; the menu folds
+// to the icon rail and remembers that on this device. On narrow screens it stays the icon rail and the phone bar.
+function railOpen(g, open) {
+  g.classList.toggle('open', open);
+  g.querySelector('.railx')?.setAttribute('aria-expanded', String(open));
+}
+function buildRail() {
+  const nav = $('tabs'); if (!nav || nav.dataset.built) return; nav.dataset.built = '1';
+  for (const a of [...nav.querySelectorAll(':scope > a[data-tab]')]) {
+    const g = RAIL_GROUPS.find(x => x.key === a.dataset.tab); if (!g) continue;
+    const wrap = document.createElement('div'); wrap.className = 'railgrp'; wrap.dataset.group = g.key;
+    a.before(wrap); wrap.append(a);
+    if (g.pages.length > 1) wrap.insertAdjacentHTML('beforeend', `<button type="button" class="railx" aria-expanded="false" aria-controls="rs-${g.key}" aria-label="${esc(g.label)}: show its pages"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg></button><ul class="railsub" id="rs-${g.key}">${g.pages.map(([k, t]) => `<li><a href="#/${k}" data-page="${k}">${esc(t)}</a></li>`).join('')}</ul>`);
+  }
+  nav.insertAdjacentHTML('beforeend', `<button type="button" class="railfold" id="railFold"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span></span></button>`);
+  nav.addEventListener('click', e => { const x = e.target.closest('.railx'); if (x) { const g = x.closest('.railgrp'); railOpen(g, !g.classList.contains('open')); } });
+  const fold = $('railFold'), root = document.documentElement;
+  const label = () => { const wide = root.classList.contains('navwide'); fold.querySelector('span').textContent = wide ? 'Fold the menu' : ''; fold.setAttribute('aria-label', wide ? 'Fold the menu to icons' : 'Open the menu'); fold.setAttribute('aria-expanded', String(wide)); };
+  fold.onclick = () => { root.classList.toggle('navwide'); try { localStorage.setItem('halberd-nav', root.classList.contains('navwide') ? 'wide' : 'narrow'); } catch (x) {} label(); };
+  label();
+}
+buildRail();
 
 async function route() {
   // Leaving a form with unsaved changes asks first; staying puts the address back without redrawing the page.

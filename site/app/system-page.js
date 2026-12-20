@@ -50,9 +50,9 @@ export function systemPage({ page, pageHead }) {
   const on = document.documentElement.dataset.look === 'venetian';
   const pts = [['Mon', .82, .74], ['Tue', .85, .76], ['Wed', .79, .71], ['Thu', .88, .8], ['Fri', .86, .78], ['Sat', .84, .77], ['Sun', .87, .79]].map(([day, a, b]) => ({ day, label: day, a, b }));
   page(`<div class="ds" data-look="venetian">
-${pageHead({ title: 'Design system', sub: 'Venetian stone: the tokens and components Halberd Factory is being rebuilt with. Every value on this page is an example, not from any factory.' })}
-<p class="dspreview">${on ? 'The whole app is showing this look on this device.' : 'This page shows the new look. The rest of the app keeps the current look until the redesign is rolled out.'}
-<button type="button" class="small secondary" id="dsLook">${on ? 'Go back to the current look' : 'Preview it across the app'}</button></p>
+${pageHead({ title: 'Design system', sub: 'Venetian stone: the tokens and components Halberd Factory is built with. Every value on this page is an example, not from any factory.' })}
+<p class="dspreview">${on ? 'This is the look of the whole app. The classic charcoal and brass look is still available on this device for a while.' : 'This device is using the classic look. This page shows the current one.'}
+<button type="button" class="small secondary" id="dsLook">${on ? 'Use the classic look' : 'Use the current look'}</button></p>
 
 <section aria-labelledby="dsRules"><div class="v-sec"><h2 id="dsRules">Rules</h2><p>Venetian Renaissance meets modern industrial intelligence: the restraint, light and proportion of the paintings, never the paintings themselves.</p></div>
 <dl class="v-record dsrules">
@@ -129,7 +129,7 @@ ${lineChart({ points: pts, series: [{ key: 'a', label: 'This week', cls: 'c-a' }
 <p class="empty"><b>No safety stops in the last 7 days.</b> Nothing to do here.</p></section>
 </div>`, 'settings');
   document.getElementById('dsLook')?.addEventListener('click', () => {
-    try { if (on) localStorage.removeItem('halberd-look'); else localStorage.setItem('halberd-look', 'venetian'); } catch (x) {}
+    try { if (on) localStorage.setItem('halberd-look', 'classic'); else localStorage.removeItem('halberd-look'); } catch (x) {}
     location.reload();
   });
   const todo = document.getElementById('dsTodo'), aside = document.getElementById('dsSide');

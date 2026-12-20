@@ -343,3 +343,95 @@
 .ds[data-look] .lchart { max-width: 760px }
 @media (max-width: 900px) { [data-look="venetian"] .metric:nth-child(odd) { padding-left: 0 } }
 @media (max-width: 560px) { .v-record { grid-template-columns: 1fr } .v-record dt { border-bottom: 0; padding-bottom: 0 } .v-record dd { padding-top: 2px } }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   10. Header lockup and the expandable sidebar (phase 4)
+   --------------------------------------------------------------------------------------------------------------- */
+[data-look="venetian"] .top .plate { display: none }
+[data-look="venetian"] .top .lockup { display: inline-grid; grid-template-columns: auto auto; column-gap: 9px; align-items: center; color: var(--accent); font-size: 36px; line-height: 1; text-decoration: none }
+[data-look="venetian"] .top .lockup .v-mark { grid-row: span 2; height: 1em }
+[data-look="venetian"] .top .lockup b { font: 600 25px/1 var(--font-head); color: var(--ink); letter-spacing: .005em; align-self: end }
+[data-look="venetian"] .top .lockup small { font: 600 11px/1.2 var(--font-sans); color: var(--ink-muted); letter-spacing: .04em; align-self: start; margin-top: 1px }
+[data-look="venetian"] .top a:has(.lockup) { text-decoration: none }
+
+@media (min-width: 1280px) {
+  [data-look="venetian"] .railfold { display: grid; place-items: center; width: 40px; height: 36px; min-height: 0; margin: 12px auto 0; padding: 0; background: none; border: 0; border-radius: var(--radius-sm); color: var(--ink-muted); cursor: pointer }
+  [data-look="venetian"] .railfold svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; transform: rotate(180deg) }
+  [data-look="venetian"] .railfold:hover { color: var(--accent); background: var(--select-wash) }
+  [data-look="venetian"] .railfold span { display: none }
+}
+@media (min-width: 1280px) {
+  :root.navwide[data-look="venetian"] .shell:has(> .rail:not([hidden])) { grid-template-columns: 224px minmax(0, 1fr) }
+  :root.navwide[data-look="venetian"] .shell:has(> .rail:not([hidden])):has(> .outliner:not([hidden])) { grid-template-columns: 224px minmax(0, 1fr) 264px }
+  :root.navwide[data-look="venetian"] .rail { padding: 18px 0 }
+  :root.navwide[data-look="venetian"] .railgrp { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: center }
+  :root.navwide[data-look="venetian"] .rail .railgrp > a[data-tab] { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 6px 8px 6px 18px; font: 600 var(--fs-body)/1.2 var(--font-sans); color: var(--ink); box-shadow: none }
+  :root.navwide[data-look="venetian"] .rail .railgrp:not(:has(.railsub)) { grid-template-columns: minmax(0, 1fr) }
+  :root.navwide[data-look="venetian"] .rail .railgrp > a .ic { width: 28px; height: 28px; background: none }
+  :root.navwide[data-look="venetian"] .rail .railgrp > a svg { width: 20px; height: 20px }
+  :root.navwide[data-look="venetian"] .rail .railgrp > a[aria-current] { color: var(--accent) }
+  :root.navwide[data-look="venetian"] .rail .railgrp > a[aria-current] .ic { background: none }
+  :root.navwide[data-look="venetian"] .rail .railgrp:not(:has(.railsub)) > a[aria-current] { box-shadow: inset 2px 0 0 var(--accent); background: var(--select-wash) }
+  :root.navwide[data-look="venetian"] .rail .railgrp > a:hover { background: var(--select-wash) }
+  :root.navwide[data-look="venetian"] .railx { display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; background: none; border: 0; border-radius: var(--radius-sm); color: var(--ink-muted); cursor: pointer }
+  :root.navwide[data-look="venetian"] .railx:hover { color: var(--accent); background: var(--select-wash) }
+  :root.navwide[data-look="venetian"] .railx svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; transition: transform var(--ctl-ms) var(--ease) }
+  :root.navwide[data-look="venetian"] .railgrp.open .railx svg { transform: rotate(180deg) }
+  :root.navwide[data-look="venetian"] .railgrp.open .railsub { display: block; grid-column: 1 / -1; list-style: none; margin: 0 0 10px; padding: 0 }
+  :root.navwide[data-look="venetian"] .rail .railsub a { display: block; flex-direction: initial; align-items: initial; min-height: 0; padding: 7px 12px 7px 58px; font: 500 var(--fs-table)/1.3 var(--font-sans); text-align: left; color: var(--ink-muted); text-decoration: none; box-shadow: none }
+  :root.navwide[data-look="venetian"] .rail .railsub a:hover { color: var(--ink); background: var(--select-wash) }
+  :root.navwide[data-look="venetian"] .rail .railsub a[aria-current] { color: var(--accent); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); background: var(--select-wash) }
+  :root.navwide[data-look="venetian"] .railfold { display: flex; justify-content: flex-start; gap: 10px; width: auto; height: 40px; margin: 16px 0 0; padding: 0 18px; border-top: 1px solid var(--hairline); border-radius: 0; font: 500 var(--fs-small)/1 var(--font-sans) }
+  :root.navwide[data-look="venetian"] .railfold svg { transform: none }
+  :root.navwide[data-look="venetian"] .railfold span { display: inline }
+  /* The sidebar lists a section's pages, so the tabs under the breadcrumb would repeat it */
+  :root.navwide[data-look="venetian"] body:has(.rail:not([hidden])) .sectabs { display: none }
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   11. The Agent page: from brass to Venetian blue, the shift note on stone instead of paper
+   --------------------------------------------------------------------------------------------------------------- */
+[data-look="venetian"] .ag-note { --p: var(--surface); --p-ink: var(--ink); --p-muted: var(--ink-muted); --p-hair: var(--hairline); --p-green: var(--st-ok); --p-act: var(--st-act); --p-watch: var(--st-watch);
+  background-image: none; border: 0; border-radius: var(--radius-md); box-shadow: var(--shadow-lift) }
+[data-look="venetian"] .ag-note::before { display: none }
+[data-look="venetian"] .agn-tally b, [data-look="venetian"] .agn-coming b, [data-look="venetian"] .ax-win b { font-family: var(--font-head); font-weight: 600; font-variant-numeric: lining-nums tabular-nums }
+[data-look="venetian"] .agn-date, [data-look="venetian"] .agn-gain b { font-family: var(--font-sans) }
+[data-look="venetian"] .ax-new[aria-current] { border-color: var(--accent); background: var(--accent-wash) }
+[data-look="venetian"] .ax-nav a[aria-current], [data-look="venetian"] .ax-threads a[aria-current] { color: var(--accent); background: var(--select-wash); box-shadow: inset 2px 0 var(--accent) }
+[data-look="venetian"] .ax-av { background: var(--accent-wash); border-color: color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 50% }
+[data-look="venetian"] .ax-av svg { stroke: var(--accent) }
+[data-look="venetian"] .ax-win { background: color-mix(in srgb, var(--support) 8%, var(--ground)); border: 0; border-left: 2px solid var(--support); border-radius: 0 var(--radius-sm) var(--radius-sm) 0 }
+[data-look="venetian"] .ax-win b { color: var(--support) }
+[data-look="venetian"] .ax-acts .ax-yes { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font: 600 var(--fs-body) var(--font-sans); border-radius: var(--radius-sm) }
+[data-look="venetian"] .ax-acts .ax-yes:hover { background: var(--accent-hover); filter: none }
+[data-look="venetian"] .ax-on.on { border-color: var(--accent); color: var(--accent) }
+[data-look="venetian"] .ag-ask .ag-chips .vtab::before { background: var(--accent); border-radius: 50% }
+
+/* Charts: the labels are drawn in the chart's own units, so a chart is kept to a reading width and does not grow its type */
+[data-look="venetian"] .lchart { max-width: 880px }
+[data-look="venetian"] .lchart text, [data-look="venetian"] svg.chart text { font-family: var(--font-sans) }
+
+/* 12. Intelligence: insights as open entries, figure kinds as provenance marks (no boxes) */
+[data-look="venetian"] .icards { gap: 8px 40px }
+[data-look="venetian"] .icard { background: transparent; border: 0; border-top: 1px solid var(--hairline); border-left: 2px solid var(--ink-muted); padding: 12px 0 14px 16px }
+[data-look="venetian"] .icard.priority { border-left-color: var(--st-act) }
+[data-look="venetian"] .icard.maintenance { border-left-color: var(--st-watch) }
+[data-look="venetian"] .icard.opportunity, [data-look="venetian"] .icard.predict { border-left-color: var(--st-ok) }
+[data-look="venetian"] .icard h3 { font: 600 var(--fs-lead)/1.3 var(--font-sans); color: var(--ink) }
+[data-look="venetian"] .basis { display: inline-flex; align-items: center; gap: 5px; border: 0; padding: 0; color: var(--ink-muted); line-height: 1 }
+[data-look="venetian"] .basis::before { content: ""; width: 8px; height: 8px; flex: none; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 50% }
+[data-look="venetian"] .basis.b-measured { color: var(--ink) } [data-look="venetian"] .basis.b-measured::before { background: currentColor }
+[data-look="venetian"] .basis.b-calculated::before { border-style: dotted }
+[data-look="venetian"] .basis.b-estimated::before, [data-look="venetian"] .basis.b-projected::before { border-style: dashed }
+[data-look="venetian"] .basis.b-projected, [data-look="venetian"] .basis.b-rec { color: var(--info) }
+[data-look="venetian"] .basis.b-rec::before { background: currentColor; border-radius: 1px; transform: rotate(45deg) scale(.8) }
+[data-look="venetian"] .qtip.kq { border-radius: 50%; border-color: var(--hairline); color: var(--ink-muted); background: transparent; font-family: var(--font-head); font-style: italic }
+[data-look="venetian"] .qtip.kq:hover, [data-look="venetian"] .qtip.kq:focus-visible { border-color: var(--accent); color: var(--accent) }
+
+/* 13. Report and routine starters: open entries on a hairline, not boxed tiles */
+[data-look="venetian"] .printset, [data-look="venetian"] .tmpls { gap: 0 32px }
+[data-look="venetian"] .printcard, [data-look="venetian"] .tmpl { border: 0; outline: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: transparent; box-shadow: none; padding: 12px 0 14px; text-align: left }
+[data-look="venetian"] .printcard b, [data-look="venetian"] .tmpl b { font: 600 var(--fs-body)/1.3 var(--font-sans); color: var(--accent) }
+[data-look="venetian"] .printcard:hover b, [data-look="venetian"] .tmpl:hover b { text-decoration: underline; text-underline-offset: 3px }
+[data-look="venetian"] .printcard:hover, [data-look="venetian"] .tmpl:hover { border-top-color: var(--accent); background: transparent }
+[data-look="venetian"] .tmpl { display: grid; align-content: start; justify-items: start; gap: 4px; min-height: 0 }

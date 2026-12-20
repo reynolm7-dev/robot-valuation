@@ -1587,3 +1587,8 @@ a.kpi.kc { color: var(--ink) }
   .kpi.kc .kspark { width: 56px }
 }
 
+
+/* The sidebar's groups (built by buildRail in app.js). Outside the wide menu they disappear into the icon rail. */
+.railgrp { display: contents }
+.railx, .railsub, .railfold { display: none }
+.top .lockup { display: none }

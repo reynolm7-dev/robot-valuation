@@ -288,3 +288,12 @@ turned it on.
   labels with their width, and the header still uses the Grenze Gotisch wordmark.
 - **Checks:** every text colour passes WCAG AA on ground, surface and sunken in both themes; `npm test` and
   `npm run check:site` pass with the current default look.
+
+## Venetian stone becomes the default (redesign phase 4, 20 December 2026)
+
+- **Default look.** `site/app/look.js` sets `data-look="venetian"` on the app unless the device chose the classic look (`?look=classic`, or the button on `#/system`; stored as `halberd-look`). Light is the default; Dark sets `data-theme="vault"`. The favicon becomes `site/brand/halberd-mark.svg`.
+- **Header lockup.** The halberd mark with "Halberd" in Cormorant and "Factory" below it replaces the plate in the app header.
+- **Expandable sidebar.** At 1280 px and wider the rail opens into a 224 px sidebar: the five groups with labels, a chevron on each group that shows its pages, the current page marked with a blue bar. "Fold the menu" folds it back to icons (stored as `halberd-nav`). Narrower screens keep the icon rail and the phone bar; the section tabs show only when the sidebar does not.
+- **Agent page.** Brass became the accent; the factory notes sit on stone with no paper edge.
+- **Fewer boxes.** Insight entries, report and routine starters are open rows on a hairline with a thin status rule. The measured, calculated, estimated and projected tags became marks (a filled dot, dotted, dashed, blue) instead of outlined boxes. Help buttons are small circles.
+- **Still to do (phase 5 and 6).** The shared state store, the simulator whose controls change figures across pages, provenance on every figure, the context side panel on all pages, and the printable pages and other HTML pages in the new look.
