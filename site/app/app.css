@@ -1592,7 +1592,6 @@ a.kpi.kc { color: var(--ink) }
 .railgrp { display: contents }
 .railx, .railsub, .railfold { display: none }
 .top .lockup { display: none }
-.phead .geo { display: none }
 
 /* Context panel (sim-panel.js): a drawer beside the page with the selected robot and, in a demo, its simulated controls */
 .ctxp { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100vw); z-index: 60; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--rule-strong, var(--hairline)); box-shadow: -18px 0 40px -28px rgba(0, 0, 0, .35); padding: 20px 24px 28px; animation: ctx-in .22s cubic-bezier(.2, .7, .2, 1) }
