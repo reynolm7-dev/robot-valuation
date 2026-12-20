@@ -259,7 +259,13 @@ const statusTag = st => `<span class="stdot ${STATUS_CLS[st] || 's-off'}">${esc(
 // The site's last 14 days, day by day, from the same hourly records the rows come from: scheduled and working minutes,
 // tasks and cycles done, tasks failed, robots that worked, and units out of each line against its target. Days with
 // nothing scheduled (weekends) are dropped, so a trend line shows working days only.
-function dayStartOf(t) { const tz = H.state.site.timezone, d = new Date(t * 1000), loc = new Date(d.toLocaleString('en-US', { timeZone: tz })); return t - (loc.getHours() * 3600 + loc.getMinutes() * 60 + loc.getSeconds()); }
+// Every time zone's offset is a whole number of quarter hours, so local midnight falls on a quarter-hour boundary in UTC
+// and every moment in the same UTC quarter hour has the same day start: worked out once per quarter hour and kept.
+const DS_CACHE = new Map();
+function dayStartOf(t) { const tz = H.state.site.timezone, q = Math.floor(t / 900) * 900, key = `${tz}|${q}`;
+  let v = DS_CACHE.get(key);
+  if (v == null) { const loc = new Date(new Date(q * 1000).toLocaleString('en-US', { timeZone: tz })); v = q - (loc.getHours() * 3600 + loc.getMinutes() * 60 + loc.getSeconds()); if (DS_CACHE.size > 50000) DS_CACHE.clear(); DS_CACHE.set(key, v); }
+  return v; }
 function daily(all, n = 14) {
   const end = H.dataEnd() || fleetEnd(all.fleet), s = H.state.data.settings, lines = s.lines || [], ppc = H.state.site.partsPerCycle || 1;
   const days = []; for (let k = n - 1; k >= 0; k--) { const a = dayStartOf(end - 1 - k * DAY); days.push({ a, b: a + DAY, sched: 0, work: 0, done: 0, failed: 0, active: 0, out: 0, target: 0 }); }
@@ -350,10 +356,14 @@ function bindProdChart(D) {
 const ovView = { sel: null, plan: false, panel: false };
 const LENSES = [['overview', 'Overview'], ['fleet', 'Fleet'], ['production', 'Production'], ['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials']];
 // The horizon bar, shared with the lenses as they move onto the floor (F4).
-function horizon(cur, { title, where, plan = null }) {
+// lens: on the floor, the lens shown; the lenses are then buttons that change the floor in place. Elsewhere they link to
+// each lens's full view.
+function horizon(cur, { title, where, plan = null, lens = null }) {
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+  const lensNav = lens != null ? `<div class="hz-lens" role="group" aria-label="Lenses on the floor">${LENSES.map(([k, w]) => `<button type="button" class="hz-lb" data-lens="${k}" aria-pressed="${k === lens}">${w}</button>`).join('')}</div>`
+    : `<nav class="hz-lens" aria-label="Lenses">${LENSES.map(([k, w]) => `<a href="#/${k}"${k === cur ? ' aria-current="page"' : ''}>${w}</a>`).join('')}</nav>`;
   return `<header class="hz"><div class="hz-id"><h1>${esc(title)}</h1><p class="small muted">${where}</p></div>
-<nav class="hz-lens" aria-label="Lenses">${LENSES.map(([k, w]) => `<a href="#/${k}"${k === cur ? ' aria-current="page"' : ''}>${w}</a>`).join('')}</nav>
+${lensNav}
 <div class="hz-act">${plan != null ? `<button type="button" class="secondary hzplan" id="hzPlan" aria-pressed="${plan}">Plan</button>` : ''}<button type="button" class="secondary hzask" id="hzAsk">Ask or jump <kbd>${isMac ? '⌘K' : 'Ctrl+K'}</kbd></button></div></header>`;
 }
 // The shift running at t in the site's time, from Settings.
@@ -376,6 +386,78 @@ function dayStrip(entries, end, tz) {
   return `<section class="tstrip" aria-label="The last 24 hours"><div class="tshead"><h2>The last 24 hours</h2><a class="small" href="#/timeline">Open the timeline</a></div>
 <svg viewBox="0 0 ${W} 60" role="group" aria-label="${list.length} event${list.length === 1 ? '' : 's'} in the last 24 hours"><text class="tst" x="0" y="34">${list.length ? '' : 'Quiet'}</text><line class="tsline" x1="${x0}" x2="${x1}" y1="30" y2="30"/>${hrs.join('')}${list.map(mk).join('')}</svg></section>`;
 }
+// ---- Lenses: what the floor shows (doc 26 F4) ---------------------------------------------------------------------
+// Each lens is the same floor with its own marks, a figure under each area's name, what it leaves in the background,
+// and its own margin ending in a link to its full view. Every figure comes from the same calculations the full views use.
+const sevRank = { crit: 0, warn: 1, attn: 2 };
+function lensOf(k, { all, layout, issues, others, lines, end, byId, mkSvg }) {
+  const areaOf = Object.fromEntries(layout.items.map(i => [i.id, i.area])), areaIds = layout.areas.map(a => a.id);
+  const pickBtn = (id, title, fact, sev) => `<li><button type="button" class="nyi" data-pick="${esc(id)}">${sev ? mkSvg(sev) : '<span></span>'}<span><b>${esc(byId.get(id)?.name || id)}</b>${title ? `<span>${esc(title)}</span>` : ''}${fact ? `<span class="small muted">${esc(fact)}</span>` : ''}</span></button></li>`;
+  const full = (href, w) => `<p class="lensfull"><a class="btn secondary lensgo" href="${href}">Open ${w} in full</a></p>`;
+  const byArea = fn => { const out = {}; for (const id of Object.keys(areaOf)) { const a = areaOf[id]; if (a) (out[a] ||= []).push(id); } return Object.fromEntries(areaIds.map(a => [a, fn(out[a] || [], a)]).filter(([, v]) => v)); };
+  const pl = (n, w, ws = `${w}s`) => `${num(n)} ${n === 1 ? w : ws}`;
+  if (k === 'fleet') {
+    const rs = all.rows, ORDER = ['Fault', 'Stopped', 'Offline', 'Idle', 'Charging', 'Working'];
+    const notes = byArea(ids => { const r = ids.map(i => byId.get(i)).filter(x => x && x.kind !== 'machine'); if (!r.length) return null; const w = r.filter(x => x.status === 'Working').length;
+      return { text: `${num(w)} of ${pl(r.length, 'robot')} working`, tone: r.some(x => x.status === 'Fault') ? 'act' : '' }; });
+    const groups = ORDER.map(st => [st, rs.filter(r => (r.status || 'Offline') === st)]).filter(([, l]) => l.length);
+    return { word: 'fleet', issues: issues.filter(i => byId.get(i.subject)?.kind !== 'machine'), notes, dim: all.machines.map(m => m.id), key: 'Each area shows how many of its robots are working. Machines are faded.',
+      margin: () => `<h2>Fleet</h2><p class="small">${num(rs.filter(r => r.status === 'Working').length)} of ${pl(rs.length, 'robot')} working at the last reading.</p>
+${groups.map(([st, l]) => `<h3 class="nyh">${esc(st)}, ${num(l.length)}</h3><ul class="nylist">${l.slice(0, 8).map(r => pickBtn(r.id, r.task || '', r.area || '', issues.find(i => i.subject === r.id)?.sev)).join('')}</ul>${l.length > 8 ? `<p class="small muted">And ${num(l.length - 8)} more on Fleet.</p>` : ''}`).join('')}
+${full('#/fleet', 'Fleet')}` };
+  }
+  if (k === 'production') {
+    const byLine = Object.fromEntries(lines.map(Ln => [Ln.id, Ln])), tone = sh => sh == null ? '' : sh < 0.85 ? 'act' : sh < 0.95 ? 'watch' : 'ok';
+    const notes = byArea((ids, a) => { const Ln = byLine[a]; return Ln && Ln.target ? { text: `${num(Ln.done)} of ${num(Ln.target)} units, ${pc(Ln.share)}`, tone: tone(Ln.share) } : null; });
+    const inLine = id => !!byLine[areaOf[id]];
+    const late = others.filter(o => o.title.startsWith('Order late'));
+    return { word: 'production', issues: lines.length ? issues.filter(i => inLine(i.subject) || i.consequence?.kind === 'line') : issues, notes, dim: lines.length ? Object.keys(areaOf).filter(id => !inLine(id)) : [],
+      key: lines.length ? 'Each line shows its output against target over the last 7 days. Robots off the lines are faded.' : 'Set up your lines in Settings to see output against target on each area.',
+      margin: () => `<h2>Production</h2>${lines.length ? `<ul class="lnlist">${lines.map(Ln => `<li><span><b>${esc(Ln.id)}</b><span class="small muted">${num(Ln.done)} of ${num(Ln.target)} units, 7 days</span></span><span class="lnbar" aria-hidden="true"><i class="${tone(Ln.share) || 'ok'}" style="width:${Math.min(100, (Ln.share || 0) * 100).toFixed(1)}%"></i></span><b class="lnpc">${pc(Ln.share)}</b></li>`).join('')}</ul>` : '<p class="small muted">No lines with a target yet. <a href="#/settings">Add your lines</a> to compare output with plan.</p>'}
+${late.length ? `<h3 class="nyh">Orders that finish late</h3><ul class="nylist">${late.map(o => `<li><a class="nyi" href="${o.href}">${mkSvg(o.sev)}<span><b>${esc(o.title.replace(/^Order late: /, ''))}</b><span class="small muted">${esc(o.fact)}</span></span></a></li>`).join('')}</ul>` : '<p class="small">Every open order finishes on time on the current plan.</p>'}
+${full('#/production', 'Production')}` };
+  }
+  if (k === 'maintenance') {
+    const reqs = (H.state.sim?.requests || []).filter(q => q.open);
+    const marks = [];
+    for (const r of all.rows) { const sv = r.service; if (sv && (sv.overdue || (sv.days != null && sv.days <= 14))) marks.push({ id: `${r.id}:service`, subject: r.id, name: r.name, sev: sv.overdue ? 'warn' : 'attn', title: sv.overdue ? 'Service overdue' : 'Service due', fact: sv.overdue ? `${Math.round(sv.hours)} h past the service interval` : `Due in about ${sv.days} day${sv.days === 1 ? '' : 's'} (${Math.round(sv.hours)} running hours)`, explain: null, basis: 'The service interval in Settings and its running hours.', consequence: null }); }
+    for (const i of issues.filter(i => i.sev === 'attn')) if (!marks.some(m => m.subject === i.subject)) marks.push(i);
+    for (const q of reqs) if (!marks.some(m => m.subject === q.asset)) marks.push({ id: `${q.asset}:request`, subject: q.asset, name: q.asset, sev: 'warn', title: 'Maintenance requested', fact: q.note || 'Requested in the demo', explain: null, basis: 'A request made in this demo (simulated).', consequence: null });
+    marks.sort((a, b) => sevRank[a.sev] - sevRank[b.sev]);
+    const on = new Set(marks.map(m => m.subject));
+    const notes = byArea(ids => { const n = ids.filter(i => on.has(i)).length; return n ? { text: `${pl(n, 'service', 'services')} due`, tone: 'watch' } : null; });
+    return { word: 'maintenance', issues: marks, notes, dim: Object.keys(areaOf).filter(id => !on.has(id)), key: 'Rings and marks show service due in the next 14 days, overdue service and open requests. The rest is faded.',
+      margin: () => `<h2>Maintenance</h2>${marks.length ? `<ul class="nylist">${marks.map(m => pickBtn(m.subject, m.title, m.fact, m.sev)).join('')}</ul>` : '<p class="small">No service due in the next 14 days and no open requests.</p>'}
+${full('#/maintenance', 'Maintenance')}` };
+  }
+  if (k === 'safety') {
+    const inc = safetyIncidents(all).filter(e => e.at > end - DAY && e.at <= end), by = {};
+    for (const e of inc) { const o = (by[e.id] ||= { id: e.id, estop: 0, guard: 0, zone: 0, last: e.at }); o[e.type] = (o[e.type] || 0) + 1; }
+    const marks = Object.values(by).map(o => { const n = o.estop + o.guard + o.zone;
+      return { id: `${o.id}:safety`, subject: o.id, name: byId.get(o.id)?.name || o.id, sev: o.estop || o.guard >= 3 ? 'crit' : 'warn', title: o.estop ? 'Emergency stop' : o.guard ? `${pl(o.guard, 'protective stop')}` : 'Person in the safety field',
+        fact: `${pl(n, 'safety event')} in the last 24 hours${o.zone && (o.estop || o.guard) ? `, ${num(o.zone)} with a person in the field` : ''}`, explain: o.estop ? 'Find out who pressed it and why before the next shift.' : o.guard ? 'Repeated stops usually mean a fixture, a path or a person too close: see what came before each.' : 'Check the walkway and the floor markings.', basis: 'The robot\'s own safety log.', consequence: null }; })
+      .sort((a, b) => sevRank[a.sev] - sevRank[b.sev]);
+    const on = new Set(marks.map(m => m.subject)), arms = new Set(all.rows.filter(r => r.kind === 'arm').map(r => r.id));
+    const notes = byArea(ids => { const n = ids.reduce((t, i) => t + (by[i] ? by[i].estop + by[i].guard + by[i].zone : 0), 0); if (n) return { text: `${pl(n, 'safety event')} in 24 h`, tone: ids.some(i => by[i]?.estop) ? 'act' : 'watch' };
+      return ids.some(i => arms.has(i)) ? { text: 'No stops in 24 h', tone: 'ok' } : null; });
+    const wk = safetyIncidents(all).filter(e => e.at > end - 7 * DAY && e.at <= end).length;
+    return { word: 'safety', issues: marks, notes, zones: true, dim: Object.keys(areaOf).filter(id => !on.has(id) && !arms.has(id)), key: 'Hatched: each arm\'s restricted zone while it runs (about its reach). Marks show the last 24 hours\' safety events.',
+      margin: () => `<h2>Safety</h2>${marks.length ? `<ul class="nylist">${marks.map(m => pickBtn(m.subject, m.title, m.fact, m.sev)).join('')}</ul>` : '<p class="small">No emergency stops, protective stops or zone entries in the last 24 hours.</p>'}
+<p class="small muted">${pl(wk, 'safety event')} in the last 7 days.</p>${full('#/safety', 'Safety')}` };
+  }
+  if (k === 'financials') {
+    const E = economics(econRows(all), econOpts(all)), c = costsOf(all.rows), priced = E.per.some(x => x.lostEur != null);
+    const agg = {}; for (const x of E.per) { const a = areaOf[x.row.id]; if (!a) continue; const o = (agg[a] ||= { eur: 0, min: 0, priced: false }); o.min += x.lostMin || 0; if (x.lostEur != null) { o.eur += x.lostEur; o.priced = true; } }
+    const notes = byArea((ids, a) => { const o = agg[a]; if (!o || !o.min) return null; return o.priced && o.eur > 0 ? { text: `${H.eur(o.eur)} lost, 7 days`, tone: 'act' } : { text: `${(o.min / 60).toFixed(1)} h lost, 7 days`, tone: '' }; });
+    const marks = E.per.filter(x => x.lostEur > 0).map(x => ({ id: `${x.row.id}:lost`, subject: x.row.id, name: x.row.name, sev: 'warn', title: `${H.eur(x.lostEur)} of output lost`, fact: `${(x.lostMin / 60).toFixed(1)} h lost to faults and waiting in 7 days`, explain: x.lostNote, basis: 'Lost minutes times its units per running minute, priced at your margin per part.', consequence: null }));
+    const rank = Object.entries(agg).filter(([, o]) => o.min).sort((p, q) => (q[1].eur - p[1].eur) || (q[1].min - p[1].min));
+    return { word: 'financials', issues: marks, notes, dim: [], key: priced ? 'Each area shows the output it lost in the last 7 days, priced where its line missed its target.' : 'Each area shows the hours its robots lost to faults and waiting in 7 days. Add a margin per part in Settings to price them.',
+      margin: () => `<h2>Financials</h2><p class="small">The robots did ${H.eur(c.labourEur)} of labour for ${H.eur(c.cost)} in the last 7 days: ${H.eur(c.labourEur - c.cost)} net ${basis('estimated')}.</p>
+<h3 class="nyh">Lost output by area</h3>${rank.length ? `<ul class="lnlist">${rank.map(([a, o]) => `<li><span><b>${esc(a)}</b><span class="small muted">${(o.min / 60).toFixed(1)} h lost to faults and waiting</span></span><span></span><b class="lnpc">${o.priced ? H.eur(o.eur) : '<span class="muted">Not priced</span>'}</b></li>`).join('')}</ul>` : '<p class="small">No lost time recorded in the last 7 days.</p>'}
+${full('#/financials', 'Financials')}` };
+  }
+  return { issues, notes: {}, dim: [] };
+}
 function overviewPage() {
   const { state } = H;
   if (!state.robots.length && !state.data.fleet) return H.home();
@@ -387,7 +469,9 @@ function overviewPage() {
   const working = robots.filter(r => r.status === 'Working').length;
   const lines = ctx.lines;
   const out = lines.length ? (() => { const d = lines.reduce((n, L) => n + (L.done || 0), 0), t = lines.reduce((n, L) => n + (L.target || 0), 0); return t ? d / t : null; })() : (tot(wk, 'target') ? tot(wk, 'out') / tot(wk, 'target') : null);
-  let tasks = null; try { tasks = H.taskCounts?.(); } catch { /* a hint only */ }
+  // The Tasks store's view, worked out once for the figure, Needs you and the suggestions.
+  let wv = null; try { wv = H.workView?.() || null; } catch { /* a hint only */ }
+  const tasks = wv ? { open: wv.open.length, approval: wv.approval.length } : null;
   const fig = (href, v, k, how, sig = '') => `<a class="kf${sig ? ` ${sig}` : ''}" href="${href}" data-tip="${esc(how)}"><b>${v}</b><span>${k}</span></a>`;
   const figs = [
     fig('#/fleet', `${num(working)} of ${num(robots.length)}`, 'robots working', 'Robots doing a task or a cycle at the last reading.'),
@@ -407,14 +491,17 @@ function overviewPage() {
   const mkSvg = sev => `<svg class="nymk" viewBox="-10 -10 20 20" width="18" height="18" aria-hidden="true">${MK[sev]}</svg>`;
   const SEV = { crit: 'Act now', warn: 'Watch', attn: 'Service due' };
   const { layout } = mapItems(all);
-  const floorSvg = floorView(layout, { issues, sel: ovView.sel, mode: ovView.plan ? 'plan' : 'live', names, label: ovView.plan ? 'Floor plan' : 'Factory floor' });
   const every = [...robots, ...all.machines], byId = new Map(every.map(r => [r.id, r]));
+  const lp = new URLSearchParams(location.hash.split('?')[1] || '').get('lens');
+  if (lp != null || !ovView.lens) ovView.lens = LENSES.some(([k]) => k === lp) ? lp : 'overview';
+  const L = lensOf(ovView.lens, { all, layout, issues, others, lines, end, byId, mkSvg });
+  const floorSvg = floorView(layout, { issues: L.issues, sel: ovView.sel, mode: ovView.plan ? 'plan' : 'live', names, label: ovView.plan ? 'Floor plan' : `Factory floor${L.word ? `, ${L.word}` : ''}`, notes: L.notes, zones: L.zones, dim: L.dim });
   if (ovView.sel && !byId.has(ovView.sel)) { ovView.sel = null; ovView.panel = false; }
   const qsel = new URLSearchParams(location.hash.split('?')[1] || '').get('sel'); if (qsel && byId.has(qsel) && ovView.qsel !== qsel) { ovView.sel = qsel; ovView.panel = false; } ovView.qsel = qsel;
-  const issueOf = id => issues.find(i => i.subject === id) || null;
+  const issueOf = id => L.issues.find(i => i.subject === id) || null;
   const now = () => Math.floor(Date.now() / 1000);
   const work = () => { try { return H.work?.() || []; } catch { return []; } };
-  let sugg = []; try { sugg = (H.workView?.().approval || []).slice(0, 3); } catch { /* suggestions are extra */ }
+  const sugg = (wv?.approval || []).slice(0, 3);
   // Needs you: the floor's issues, tasks the readings now show as fixed, Halberd's suggestions, then late orders and lines.
   const needHtml = () => { const items = work(), byIssue = tasksByIssue(items), fixed = fixedTasks(items, issues.map(i => i.id), now());
     const list = issues.length || others.length ? `<ul class="nylist">${issues.map(i => `<li><button type="button" class="nyi" data-pick="${esc(i.subject)}">${mkSvg(i.sev)}<span><b>${esc(names[i.subject] || i.name)}</b><span>${esc(i.title)}</span><span class="small muted">${esc(i.fact)}${byIssue.has(i.id) ? ', task open' : ''}</span></span><span class="vh">, ${SEV[i.sev]}</span></button></li>`).join('')}
@@ -428,6 +515,7 @@ ${others.map(i => `<li><a class="nyi" href="${i.href}">${mkSvg(i.sev)}<span><b>$
 <p class="small muted nysnote">Accepting makes a task for a person on Tasks. Nothing is sent to a machine.</p>` : '';
     ovView.sugg = sg;
     return `<h2>Needs you</h2>${list}${fx}${sh}`; };
+  const marginHtml = () => L.margin ? L.margin() : needHtml();
   // The card beside the selected robot on the floor: the reading, Halberd's explanation with its basis, the main action and Why.
   const kindWord = r => r.kind === 'machine' ? 'Machine' : KINDS[r.kind] || 'Robot';
   const taskFor = i => i ? tasksByIssue(work()).get(i.id) || null : null;
@@ -460,10 +548,10 @@ ${r.kind !== 'machine' ? '<div id="ovSim" class="fpsim"></div>' : ''}
 <p class="prow"><a class="btn secondary" href="${r.href}">Open its record</a></p>`; };
   const shift = shiftAt(end), where = `${esc(state.data.name || 'Your site')}${shift ? `, ${esc(shift)} shift` : ''}, at ${esc(H.when(end * 1000))}`;
   let log = []; try { log = H.siteLog?.() || []; } catch { /* the strip is extra */ }
-  H.page(`${horizon('overview', { title: 'Overview', where, plan: ovView.plan })}
+  H.page(`${horizon('overview', { title: 'Overview', where, plan: ovView.plan, lens: ovView.lens })}
 <div class="kfigs" role="group" aria-label="Key figures">${figs}</div>
-<div class="floorhome${ovView.panel && ovView.sel ? ' paneled' : ''}" id="ovHome"><div class="floorbox" id="ovFloor">${floorSvg}${cardHtml()}${ovView.plan ? '<p class="small muted floornote">The floor as a drawing, with each area\'s width.</p>' : ''}</div>
-<aside class="nymargin" id="ovMargin" aria-live="polite">${ovView.panel && ovView.sel ? panelHtml() : needHtml()}</aside></div>
+<div class="floorhome${ovView.panel && ovView.sel ? ' paneled' : ''}" id="ovHome"><div class="floorbox${ovView.fadeIn ? ' lensin' : ''}" id="ovFloor">${floorSvg}${cardHtml()}${ovView.plan ? '<p class="small muted floornote">The floor as a drawing, with each area\'s width.</p>' : L.key ? `<p class="small muted floornote">${L.key}</p>` : ''}</div>
+<aside class="nymargin" id="ovMargin" aria-live="polite">${ovView.panel && ovView.sel ? panelHtml() : marginHtml()}</aside></div>
 ${dayStrip(log, end, tz)}`, 'overview', 'wide', '#ovFloor');
   // Redraw the selection, the card and the margin in place (the floor itself does not change).
   const items = () => [...document.querySelectorAll('#ovFloor .fv-item')];
@@ -474,7 +562,7 @@ ${dayStrip(log, end, tz)}`, 'overview', 'wide', '#ovFloor');
     const paneled = !!(ovView.panel && ovView.sel);
     document.getElementById('ovHome').classList.toggle('paneled', paneled);
     if (!paneled) unmountSim();
-    document.getElementById('ovMargin').innerHTML = paneled ? panelHtml() : needHtml();
+    document.getElementById('ovMargin').innerHTML = paneled ? panelHtml() : marginHtml();
     bind();
     if (focus) document.querySelector(focus)?.focus({ preventScroll: !focus.startsWith('#ovPanel') });
   };
@@ -546,6 +634,14 @@ ${dayStrip(log, end, tz)}`, 'overview', 'wide', '#ovFloor');
   bind();
   document.getElementById('hzAsk').onclick = () => H.openJump?.();
   document.getElementById('hzPlan').onclick = () => { ovView.plan = !ovView.plan; overviewPage(); };
+  // A lens changes what the floor shows, in place: drawn at once and faded in over 120 ms (about 240 ms in all on the
+  // mixed demo), the selection kept.
+  document.querySelectorAll('[data-lens]').forEach(b => b.onclick = () => { const k = b.dataset.lens; if (k === ovView.lens) return;
+    history.replaceState(null, '', `#/overview${k === 'overview' ? '' : `?lens=${k}`}`); ovView.lens = k; ovView.panel = false;
+    const swap = () => { ovView.fadeIn = !matchMedia('(prefers-reduced-motion: reduce)').matches; overviewPage(); ovView.fadeIn = false; document.querySelector(`[data-lens="${k}"]`)?.focus({ preventScroll: true }); };
+    b.setAttribute('aria-pressed', 'true'); document.querySelectorAll('[data-lens]').forEach(x => x !== b && x.setAttribute('aria-pressed', 'false'));
+    requestAnimationFrame(swap); });
+  if (ovView.fadeIn) document.getElementById('ovMargin').classList.add('lensin');
   Object.assign(ovView, { pick, closePanel });
   // Escape steps back: from the panel to the card, from the card to the floor (focus returns to the robot).
   if (!ovView.esc) { ovView.esc = true; addEventListener('keydown', e => { if (e.key !== 'Escape' || !location.hash.startsWith('#/overview') || document.querySelector('dialog[open]')) return;

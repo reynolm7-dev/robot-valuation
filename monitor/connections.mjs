@@ -132,8 +132,9 @@ export function connections({ data, now = Date.now() / 1000, equipment = [], q =
   const dataEnd = Math.max(0, ...assets.flatMap(a => a.recs.map(r => r.end ?? r.t + HOUR)));
   const ref = demo && dataEnd ? dataEnd : now;
   // The demo leaves out hours when a cell is off between shifts, so a few quiet hours there are not stale data;
-  // a demo asset is only flagged when it has nothing in the whole window.
-  const quality = dataQuality(assets, ref, demo ? { ...q, staleHours: q.windowHours } : q), byId = new Map(quality.map(x => [`${x.feed}:${x.id}`, x]));
+  // a demo asset is only flagged when it has nothing in the whole window. The demo's arms also stop for the weekend while
+  // its machines run on, so a demo's window is three days.
+  const quality = dataQuality(assets, ref, demo ? { ...q, windowHours: Math.max(q.windowHours, 72), staleHours: Math.max(q.windowHours, 72) } : q), byId = new Map(quality.map(x => [`${x.feed}:${x.id}`, x]));
   const qOf = feed => quality.filter(x => x.feed === feed);
   const gw = (data.gateway || S.gateway)?.connectors || [];
   const eq = (equipment || []).filter(r => !r.errors?.length);

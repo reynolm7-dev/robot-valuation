@@ -45,10 +45,19 @@ export function siteSettings(raw = {}) {
 }
 
 // The factory's local date and hour at time t (seconds).
+// Offsets are whole quarter hours, so the local date and hour are the same across a UTC quarter hour: worked out once per
+// quarter hour (and one formatter per zone), as the pages ask for the same hours many times over.
+const LH_FMT = new Map(), LH_CACHE = new Map();
 export function localHour(t, timezone) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hourCycle: 'h23',
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit' }).formatToParts(new Date(t * 1000)).map(x => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, hour: +p.hour };
+  const q = Math.floor(t / 900), key = `${timezone}|${q}`, hit = LH_CACHE.get(key);
+  if (hit) return hit;
+  let f = LH_FMT.get(timezone);
+  if (!f) { f = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit' }); LH_FMT.set(timezone, f); }
+  const p = Object.fromEntries(f.formatToParts(new Date(q * 900 * 1000)).map(x => [x.type, x.value]));
+  const v = { date: `${p.year}-${p.month}-${p.day}`, hour: +p.hour };
+  if (LH_CACHE.size > 100000) LH_CACHE.clear();
+  LH_CACHE.set(key, v);
+  return v;
 }
 
 // Which shift, and which shift's day, the hour starting at t belongs to. Null if no shift covers it.

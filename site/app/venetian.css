@@ -436,15 +436,13 @@
 [data-look="venetian"] .printcard:hover, [data-look="venetian"] .tmpl:hover { border-top-color: var(--accent); background: transparent }
 [data-look="venetian"] .tmpl { display: grid; align-content: start; justify-items: start; gap: 4px; min-height: 0 }
 
-/* 14. Page openings: a lead sentence with a drop cap */
+/* 14. Page openings: a lead sentence */
 [data-look="venetian"] .phead.ptop { position: relative; isolation: isolate; overflow: hidden; padding-top: 12px; padding-bottom: 8px }
 [data-look="venetian"] .phead h1 i { font-style: italic; font-weight: 500; color: var(--accent) }
 [data-look="venetian"] .plead { display: flow-root; max-width: 30em; margin: 14px 0 4px; font: 500 22px/1.4 var(--font-head); font-variant-numeric: lining-nums; color: var(--ink); text-wrap: pretty }
-[data-look="venetian"] .plead::first-letter { float: left; font: 600 68px/.8 var(--font-head); color: var(--accent); padding: 6px 10px 0 0 }
 [data-look="venetian"] .plead + .phsub { margin-top: 6px; font-size: var(--fs-small) }
 [data-look="venetian"] .plead a { color: inherit; text-decoration-color: var(--rule-strong); text-underline-offset: 4px }
 @media (max-width: 560px) {
   [data-look="venetian"] .plead { font-size: 19px }
-  [data-look="venetian"] .plead::first-letter { font-size: 54px }
 }
 .plead { margin: 8px 0 4px; font-size: var(--fs-lead) }

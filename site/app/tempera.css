@@ -239,3 +239,55 @@
 @media (prefers-reduced-motion: reduce) { .floorhome { transition: none } }
 /* With the panel docked, the floor stays in view while the panel scrolls */
 @media (min-width: 1001px) { .floorhome.paneled .floorbox { position: sticky; top: 16px } }
+
+/* F4: lenses on the floor -------------------------------------------------------------------------------------- */
+.fv-note { font-family: var(--font-sans); font-size: 15px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: #f4ecdb; stroke-width: 7px; stroke-linejoin: round }
+.fv-note.act { fill: #a81f26 } .fv-note.watch { fill: #7a4f0f } .fv-note.ok { fill: #3f5a30 }
+.fv-zone { fill: url(#fvHatch); stroke: #a8552f; stroke-width: 1.2; stroke-dasharray: 5 3; opacity: .85 }
+.fv-item.bg { opacity: .32 }
+.fv-item.bg.sel { opacity: 1 }
+/* Lens buttons in the horizon bar: the same look as the links they replace on the floor */
+.hz-lb { background: none; border: 0; padding: 6px 0 4px; font: inherit; font-size: var(--fs-small); color: var(--ink-muted); cursor: pointer; border-bottom: 2px solid transparent; min-height: 32px }
+.hz-lb:hover { color: var(--ink) }
+.hz-lb[aria-pressed="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent) }
+
+
+.lensin { animation: lensin .12s ease both }
+@keyframes lensin { from { opacity: 0 } to { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .lensin { animation: none } }
+.lnlist { list-style: none; margin: 0 0 8px; padding: 0 }
+.lnlist li { display: grid; grid-template-columns: minmax(0, 1fr) 70px 46px; gap: 10px; align-items: center; padding: 9px 2px; border-top: 1px solid var(--hairline); font-size: var(--fs-small) }
+.lnlist li:last-child { border-bottom: 1px solid var(--hairline) }
+.lnlist li > span:first-child { display: flex; flex-direction: column }
+.lnbar { height: 6px; background: var(--surface-sunken); position: relative }
+.lnbar i { position: absolute; inset: 0 auto 0 0; background: var(--st-ok) }
+.lnbar i.watch { background: var(--st-watch) } .lnbar i.act { background: var(--st-act) }
+.lnpc { text-align: right; font-variant-numeric: tabular-nums }
+.lensfull { margin: 14px 0 0 }
+/* The lenses' full views: a lens row on top, and the key figures as open type instead of a row of tiles */
+.lensrow { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; margin: 0 0 14px; padding-bottom: 6px; border-bottom: 1px solid var(--hairline); font-size: var(--fs-small) }
+.lensrow-l { display: flex; flex-wrap: wrap; gap: 4px 22px }
+.lensrow-l a { color: var(--ink-muted); text-decoration: none; padding: 6px 0 4px; border-bottom: 2px solid transparent }
+.lensrow-l a:hover { color: var(--ink) }
+.lensrow-l a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent) }
+.lensrow-floor { white-space: nowrap }
+body.lensview #page .kpis { display: flex !important; flex-wrap: wrap; gap: 18px 44px; border: 0; padding: 4px 0 14px; margin-bottom: 8px; grid-template-columns: none }
+body.lensview #page .kpis .kpi { border: 0 !important; padding: 0 !important; background: none; box-shadow: none; display: grid; grid-template-columns: auto auto auto; align-items: baseline; column-gap: 8px; min-width: 0 }
+body.lensview #page .kpis .kpi .kv { grid-row: 1; margin: 0 }
+body.lensview #page .kpis .kpi .kk { grid-row: 1; margin: 0; color: var(--ink-muted); font-size: var(--fs-small) }
+body.lensview #page .kpis .kpi .kq { grid-row: 1; position: static; width: 20px; height: 20px; font-size: 11px; opacity: .7 }
+body.lensview #page .kpis .kpi .ks { grid-column: 1 / -1; margin: 2px 0 0; font-size: var(--fs-small) }
+body.lensview #page .kpis .kpi:is(.ok, .watch, .act, .info)::before { left: 0 !important; top: -6px }
+body.lensview #page .fsec { margin: 18px 0 6px }
+/* The lens row already names these pages, so the section's own tabs are not repeated. */
+body.lensview #page > .sectabs { display: none }
+@media (max-width: 560px) {
+  body.lensview #page .kpis { display: grid !important; grid-template-columns: 1fr 1fr; gap: 16px 20px }
+  body.lensview #page .kpis .kpi { grid-template-columns: auto 1fr; row-gap: 2px }
+  body.lensview #page .kpis .kpi .kv { grid-column: 1; grid-row: 1 }
+  body.lensview #page .kpis .kpi .kq { grid-column: 2; grid-row: 1; justify-self: start }
+  body.lensview #page .kpis .kpi .kk { grid-column: 1 / -1; grid-row: 2 }
+  body.lensview #page .kpis .kpi .ks { grid-row: 3 }
+  .lensrow { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none }
+  .lensrow-l { flex-wrap: nowrap; gap: 18px; white-space: nowrap }
+}

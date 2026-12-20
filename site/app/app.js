@@ -2750,8 +2750,21 @@ async function route() {
   navFor(ROUTES[name] ? name : 'overview');
   if (!state.data && !['connect', 'account', 'factories', 'factory'].includes(name)) return startPage();
   try { await (ROUTES[name] || CMD.overview)(arg && decodeURIComponent(arg), sub);
+    lensRow(name, arg);
     if (['robot', 'line', 'machine', 'plan'].includes(name)) renderShell(name === 'robot' ? decodeURIComponent(arg || '') : name === 'machine' ? `m:${decodeURIComponent(arg || '')}` : null);
   } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
+}
+
+// The five lenses' full views (doc 26 F4): a row of the lenses at the top, the current one marked, and a way back to the
+// same lens on the floor. Their figures are open type, not tiles (tempera.css, body.lensview).
+const LENS_PAGES = [['fleet', 'Fleet'], ['production', 'Production'], ['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials']];
+function lensRow(name, arg) {
+  const on = !arg && LENS_PAGES.some(([k]) => k === name) && !!state.data;
+  document.body.classList.toggle('lensview', on);
+  if (!on || $('page').querySelector('.lensrow')) return;
+  const cr = $('page').querySelector(':scope > nav[aria-label="Breadcrumb"]');
+  (cr || $('page')).insertAdjacentHTML(cr ? 'afterend' : 'afterbegin', `<nav class="lensrow" aria-label="Lenses"><span class="lensrow-l">${[['overview', 'Overview'], ...LENS_PAGES].map(([k, w]) => `<a href="#/${k}"${k === name ? ' aria-current="page"' : ''}>${w}</a>`).join('')}</span>
+<a class="lensrow-floor" href="#/overview?lens=${name}">Show on the floor</a></nav>`);
 }
 
 // Switching site or demo keeps the page you are on (its section only: an asset id belongs to the old site).
