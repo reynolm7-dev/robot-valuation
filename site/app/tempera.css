@@ -120,3 +120,63 @@
 .fvs-arm { background: #cfab62 } .fvs-amr { background: #93a26c } .fvs-humanoid { background: #7b90ab } .fvs-machine { background: #b39a82 }
 /* One thin frame round the floor, not two */
 .floorwrap .mapwrap { outline: 0; padding: 0; background: none; border-color: var(--hairline) }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   4. The home: horizon bar, key figures, the floor with Needs you in its margin, the last 24 hours
+   --------------------------------------------------------------------------------------------------------------- */
+.hz { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 12px 28px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline) }
+.hz-id h1 { margin: 0; font-size: var(--fs-h2) }
+.hz-id p { margin: 2px 0 0 }
+.hz-lens { display: flex; flex-wrap: wrap; gap: 2px 18px; align-self: end }
+.hz-lens a { padding: 6px 0; color: var(--ink-muted); text-decoration: none; border-bottom: 2px solid transparent; font-size: var(--fs-small) }
+.hz-lens a:hover { color: var(--ink) }
+.hz-lens a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600 }
+.hz-act { display: flex; gap: 8px }
+.hz-act button.hzplan[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); color: var(--accent) }
+.hz-act kbd { margin-left: 6px; font: inherit; font-size: var(--fs-micro); color: var(--ink-muted); border: 1px solid var(--hairline); border-radius: var(--radius-xs); padding: 0 4px }
+
+.kfigs { display: flex; flex-wrap: wrap; gap: 6px 32px; margin: 14px 0 16px }
+.kfigs .kf { display: inline-flex; align-items: baseline; gap: 6px; color: var(--ink); text-decoration: none }
+.kfigs .kf b { font-family: var(--font-head); font-size: var(--fs-h3); font-weight: 600 }
+.kfigs .kf span { font-size: var(--fs-small); color: var(--ink-muted) }
+.kfigs .kf:hover span { color: var(--accent); text-decoration: underline }
+.kfigs .kf.act b { color: var(--st-act) }
+
+.floorhome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: 20px; align-items: start }
+.floorbox .fv { border: 1px solid var(--hairline) }
+.floornote { margin: 6px 0 0 }
+.nymargin h2 { font-family: var(--font-head); font-size: var(--fs-h3); margin: 0 0 8px }
+.nylist { list-style: none; margin: 0; padding: 0 }
+.nylist li { border-top: 1px solid var(--hairline) }
+.nylist li:last-child { border-bottom: 1px solid var(--hairline) }
+.nyi { display: grid; grid-template-columns: 22px 1fr; gap: 8px; width: 100%; padding: 10px 2px; background: none; border: 0; text-align: left; color: var(--ink); font: inherit; text-decoration: none; cursor: pointer }
+.nyi:hover { background: var(--accent-wash) }
+.nyi > span { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-small) }
+.nyi b { font-weight: 600; font-size: var(--fs-body) }
+.nymk { align-self: start; margin-top: 2px }
+.nymargin .pdl, .nymargin .prow { font-size: var(--fs-small) }
+
+.tstrip { margin-top: 18px; border-top: 1px solid var(--hairline); padding-top: 8px }
+.tshead { display: flex; justify-content: space-between; align-items: baseline }
+.tshead h2 { font-family: var(--font-head); font-size: var(--fs-lead); margin: 0 }
+.tstrip svg { display: block; width: 100%; height: auto; overflow: visible }
+.tsline { stroke: var(--ink); stroke-width: 1 }
+.tsk { stroke: var(--ink-muted); stroke-width: 1 }
+.tsl, .tst { font-family: var(--font-sans); font-size: 12px; fill: var(--ink-muted) }
+.tsg { fill: var(--surface); stroke: var(--st-ok); stroke-width: 2 }
+.tsn { stroke: var(--ink-muted); stroke-width: 1.4 }
+.tsmark { cursor: pointer; outline: none }
+.tsmark:focus-visible .fv-hit { stroke: var(--focus); stroke-width: 1.5 }
+
+@media (max-width: 1000px) {
+  .hz { grid-template-columns: 1fr auto } .hz-lens { grid-column: 1 / -1; grid-row: 2 }
+  .floorhome { grid-template-columns: 1fr }
+}
+@media (max-width: 560px) { .hz-act kbd { display: none } .hz-lens { gap: 2px 14px } }
+/* On the floor the lenses replace the section's tabs */
+.onfloor .sectabs { display: none }
+.nyi > span > .small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+@media (max-width: 720px) { .tstrip { overflow-x: auto } .tstrip svg { min-width: 760px } }
+/* A paper halo, so a name stays legible where it crosses the area behind */
+.fv-name, .fv-dim text { paint-order: stroke; stroke: #f4ecdb; stroke-width: 9px; stroke-linejoin: round }
+.fv.plan .fv-name, .fv.plan .fv-dim text { stroke: #f8f2e4 }

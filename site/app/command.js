@@ -338,81 +338,94 @@ function bindProdChart(D) {
   fig.addEventListener('click', () => { location.hash = '#/production'; });
 }
 
-// ---- Overview ------------------------------------------------------------------------------------------------------
-// A compact snapshot in four parts: numbers for the present, a chart for change, the fleet's status for who is doing
-// what, and a priority list for what needs someone. Every part opens the page behind it.
-const ovView = { all: false, issues: false };
+// ---- Overview: the floor ------------------------------------------------------------------------------------------
+// The factory itself is the home (design direction, doc 25; plan, doc 26 F2): a horizon bar with the site, the shift,
+// the lenses and Ask or jump; one line of key figures, each opening its full view; the floor, with a mark over each
+// robot that needs someone; Needs you in the margin; and the day's events along the bottom.
+const ovView = { sel: null, plan: false };
+const LENSES = [['overview', 'Overview'], ['fleet', 'Fleet'], ['production', 'Production'], ['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials']];
+// The horizon bar, shared with the lenses as they move onto the floor (F4).
+function horizon(cur, { title, where, plan = null }) {
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+  return `<header class="hz"><div class="hz-id"><h1>${esc(title)}</h1><p class="small muted">${where}</p></div>
+<nav class="hz-lens" aria-label="Lenses">${LENSES.map(([k, w]) => `<a href="#/${k}"${k === cur ? ' aria-current="page"' : ''}>${w}</a>`).join('')}</nav>
+<div class="hz-act">${plan != null ? `<button type="button" class="secondary hzplan" id="hzPlan" aria-pressed="${plan}">Plan</button>` : ''}<button type="button" class="secondary hzask" id="hzAsk">Ask or jump <kbd>${isMac ? '⌘K' : 'Ctrl+K'}</kbd></button></div></header>`;
+}
+// The shift running at t in the site's time, from Settings.
+function shiftAt(t) {
+  const sh = H.state.site.shifts || [], tz = H.state.site.timezone;
+  const h = +new Date(t * 1000).toLocaleString('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' });
+  const x = sh.find(s => s.from <= s.to ? h >= s.from && h < s.to : h >= s.from || h < s.to);
+  return x && !(sh.length === 1 && x.name === 'All day') ? x.name : null;
+}
+// The day's events as a strip: a mark at each time, the shape by its tone, the part after the last reading dashed.
+const TL_SHAPE = { act: 'crit', watch: 'warn', good: 'good', note: 'note' };
+function dayStrip(entries, end, tz) {
+  const from = end - DAY, list = entries.filter(e => e.at > from && e.at <= end && e.kind !== 'comment').slice(0, 40);
+  const W = 1200, x0 = 70, x1 = 1180, X = t => x0 + (t - from) / DAY * (x1 - x0);
+  const hrs = []; for (let k = 0; k <= 24; k += 6) { const t = from + k * 3600, x = X(t); hrs.push(`<line class="tsk" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="26" y2="34"/><text class="tsl" x="${x.toFixed(1)}" y="52" text-anchor="middle">${esc(new Date(t * 1000).toLocaleTimeString('en-IE', { timeZone: tz, hour: '2-digit', minute: '2-digit' }))}</text>`); }
+  const mk = e => { const x = X(e.at), sh = TL_SHAPE[e.tone] || 'note', say = `${new Date(e.at * 1000).toLocaleTimeString('en-IE', { timeZone: tz, hour: '2-digit', minute: '2-digit' })}: ${e.title}${e.where ? `, ${e.where}` : ''}`;
+    const id = e.subject?.startsWith('robot:') ? e.subject.slice(6) : '';
+    const g = sh === 'crit' ? `<path class="fv-mk crit" d="M${x.toFixed(1)} 22l7 7-7 7-7-7z"/>` : sh === 'warn' ? `<path class="fv-mk warn" d="M${x.toFixed(1)} 22l7 11.2h-14z"/>` : sh === 'good' ? `<circle class="tsg" cx="${x.toFixed(1)}" cy="30" r="4.5"/>` : `<line class="tsn" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="23" y2="37"/>`;
+    return `<g class="tsmark" tabindex="0" role="button" data-tl="${esc(id)}" data-href="${esc(id ? `#/robot/${encodeURIComponent(id)}/timeline` : '#/timeline')}" aria-label="${esc(say)}"><title>${esc(say)}</title>${g}<rect class="fv-hit" x="${(x - 9).toFixed(1)}" y="16" width="18" height="28"/></g>`; };
+  return `<section class="tstrip" aria-label="The last 24 hours"><div class="tshead"><h2>The last 24 hours</h2><a class="small" href="#/timeline">Open the timeline</a></div>
+<svg viewBox="0 0 ${W} 60" role="group" aria-label="${list.length} event${list.length === 1 ? '' : 's'} in the last 24 hours"><text class="tst" x="0" y="34">${list.length ? '' : 'Quiet'}</text><line class="tsline" x1="${x0}" x2="${x1}" y1="30" y2="30"/>${hrs.join('')}${list.map(mk).join('')}</svg></section>`;
+}
 function overviewPage() {
   const { state } = H;
   if (!state.robots.length && !state.data.fleet) return H.home();
-  const all = allRows(), robots = all.rows, sum = fleetSummary([...robots, ...all.machines]), cost = costsOf(robots), ctx = ctxOf(all, cost);
-  const end = H.dataEnd() || fleetEnd(all.fleet), ins = insights(ctx), D = daily(all), wk = half(D, true), pw = half(D, false);
-  // Uptime, utilisation and OEE: the scorecard's arithmetic over every robot, this 7 days against the 7 before.
-  const G = groupScore(end - 7 * DAY, end) || {}, G0 = groupScore(end - 14 * DAY, end - 7 * DAY) || {}, Gd = wk.filter(d => !d.partial).map(d => groupScore(d.a, d.b) || {}), wkF = wk.filter(d => !d.partial);
-  const oee = G.oee, up = G.uptime, util = G.utilisation;
-  const tot = (ds, k) => ds.reduce((n, d) => n + d[k], 0), share = (ds, a, b) => tot(ds, b) ? tot(ds, a) / tot(ds, b) : null;
-  const hasTasks = !!all.fleet;
-  // 1. Key metrics
-  const active = robots.filter(r => !['Offline', 'Fault'].includes(r.status)).length;
-  const done = robots.reduce((n, r) => n + (r.done || 0), 0);
-  const succ = d => d.done + d.failed ? d.done / (d.done + d.failed) : null;
-  const metrics = [
-    metric({ id: 'kActive', href: '#/fleet', k: 'Active robots', v: num(active), sub: `of ${num(robots.length)}`, d: `<span class="delta">${num(Math.max(0, ...wk.map(d => d.active)))} worked on the busiest day</span>`, sp: spark(wkF.map(d => d.active)), how: 'Robots not in a fault and still reporting at the last reading. The line shows how many worked each day this week.' }),
-    metric({ id: 'kUtil', href: '#/intelligence', k: 'Utilisation, 7 days', v: pc(util), d: delta(util, G0.utilisation, { pts: true }), sp: spark(Gd.map(g => g.utilisation)), how: HEADLINE.utilisation.how }),
-    metric({ id: 'kDone', href: hasTasks ? '#/worklog' : '#/production', k: hasTasks ? 'Tasks completed, 7 days' : 'Cycles completed, 7 days', v: num(done), d: delta(tot(wk, 'done'), tot(pw, 'done')), sp: spark(wkF.map(d => d.done)), how: hasTasks ? 'Tasks done by humanoids and mobile robots, plus cycles run by the arms, over the last 7 days.' : 'Cycles run by the arms over the last 7 days.' }),
-    hasTasks
-      ? metric({ id: 'kSucc', href: '#/worklog', k: 'Success rate, 7 days', v: pc(sum.success), d: delta(succ({ done: tot(wk, 'done'), failed: tot(wk, 'failed') }), succ({ done: tot(pw, 'done'), failed: tot(pw, 'failed') }), { pts: true }), sp: spark(wkF.map(succ)), how: 'Tasks done first time, out of every task tried by the humanoids and mobile robots.' })
-      : metric({ id: 'kUp', href: '#/scorecard', k: 'Uptime, 7 days', v: pc(up), d: delta(up, G0.uptime, { pts: true }), sp: spark(Gd.map(g => g.uptime)), how: HEADLINE.uptime.how }),
-  ].join('');
-  const more = `<p class="kmore"><a href="#/intelligence" data-tip="${esc(HEADLINE.oee.how)}"><span class="muted">OEE${G.oeeWithQuality ? '' : ' before quality'}</span> <b>${pc(oee)}</b></a>${hasTasks ? `<a href="#/intelligence" data-tip="${esc(HEADLINE.uptime.how)}"><span class="muted">Uptime</span> <b>${pc(up)}</b></a>` : ''}<a href="#/financials"><span class="muted">Cost per task</span> <b>${eur2(cost.perTask)}</b> <span class="muted">estimate</span></a></p>`;
-  // 2. Production
-  const lines = ctx.lines;
-  const bars = lines.length ? `<ul class="target">${lines.map(L => { const sg = sigOf(L.share, 0.95, 0.85);
-      return `<li><span><b>${esc(L.id)}</b><span class="small muted">${num(L.done)} of ${num(L.target)} units, 7 days</span></span><span class="tgbar ${sg}" role="img" aria-label="${esc(L.id)} at ${pc(L.share)} of target"><i style="width:${Math.min(100, (L.share || 0) * 100).toFixed(1)}%"></i></span><span class="tgv">${sigIcon(sg)}${pc(L.share)}</span></li>`; }).join('')}</ul>`
-    : (() => { const wo = tot(wk, 'out'), wt = tot(wk, 'target'); if (!wt) return '';
-        const sh = wo / wt, sg = sigOf(sh, 0.95, 0.85);
-        return `<ul class="target"><li><span><b>Parts this week</b><span class="small muted">${num(wo)} against ${num(wt)} in normal days</span></span><span class="tgbar ${sg}" role="img" aria-label="Parts this week at ${pc(sh)} of normal"><i style="width:${Math.min(100, sh * 100).toFixed(1)}%"></i></span><span class="tgv">${sigIcon(sg)}${pc(sh)}</span></li></ul>`; })();
-  const prodFoot = lines.length ? `Units from the last robot on each line (${esc(D.lineName)}), each working day, against its target an hour over the hours it was scheduled.` : `Parts from ${esc(D.lineName)}, the last robot on the line, each working day, against its normal day: the average of the days before.`;
-  // 3. Fleet status
-  const cnt = STATUSES.map(st => [st, robots.filter(r => r.status === st).length]).filter(([, n]) => n);
-  const seg = `<div class="segbar" role="img" aria-label="${cnt.map(([st, n]) => `${n} ${st}`).join(', ')}">${cnt.map(([st, n]) => `<a class="${STATUS_CLS[st]}" href="#/fleet?status=${st}" style="flex:${n}" data-tip="${n} ${st}"></a>`).join('')}</div>
-<ul class="segkey">${cnt.map(([st, n]) => `<li><a href="#/fleet?status=${st}">${statusTag(st)}<b>${n}</b></a></li>`).join('')}</ul>`;
-  const ord = { Fault: 0, Stopped: 1, Offline: 1, Idle: 2, Charging: 3, Working: 4 }, lv = { act: 0, watch: 1, ok: 2, learning: 3 };
-  const list = robots.slice().sort((a, b) => (ord[a.status] ?? 5) - (ord[b.status] ?? 5) || lv[a.level] - lv[b.level] || a.name.localeCompare(b.name));
-  const N = 10, shown = ovView.all ? list : list.slice(0, N);
-  const table = `<div class="tablewrap"><table class="ftable ctable"><thead><tr><th>Robot</th><th>Status</th><th>Task</th></tr></thead><tbody>${shown.map(r => `<tr><td><a href="${r.href}" class="rowlink" data-asset="${esc(r.id)}">${kindIcon(r.kind)}<b>${esc(r.name)}</b></a></td><td>${statusTag(r.status || 'Offline')}<span class="ctask small muted">${esc(ctask(r))}</span></td><td class="muted">${esc(ctask(r))}</td></tr>`).join('')}</tbody></table></div>
-${list.length > N ? `<p class="small cardfoot"><button type="button" class="linkbtn" id="ovMore">${ovView.all ? 'Show fewer' : `Show all ${list.length}`}</button></p>` : ''}`;
-  const kindsLine = sum.kinds.map(k => `<a href="#/fleet?kind=${k.kind}">${num(k.n)} ${esc(k.n === 1 ? (k.kind === 'machine' ? 'machine' : KINDS[k.kind].toLowerCase()) : k.label.toLowerCase())}</a>`).join(', ');
-  // 4. Priority issues: robot alerts, orders that would finish late and lines under target, in one list, most
-  // urgent first. Each links to the record behind it.
-  const PRI = { act: 'Act now', watch: 'Watch' };
-  const dShort = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: state.site.timezone, weekday: 'short', day: 'numeric', month: 'short' });
-  const issues = sum.alerts.map(a => ({ level: a.level, href: a.row.href, title: `${a.check}: ${a.row.name}`, detail: a.detail || '', when: a.row.seen ? tm(a.row.seen) : '', src: 'Robot' }));
-  const { S: plan } = orderPlan(end, lineRate(end).rate, state.site);
-  for (const r of plan.rows.filter(r => r.late)) issues.push({ level: r.due - end < 7 * DAY ? 'act' : 'watch', href: '#/production', title: `Order late: ${r.name}`,
-    detail: r.end ? `Finishes ${dShort(r.end)} on this plan, due ${dShort(r.due)}: ${r.lateH < 24 ? `${Math.round(r.lateH)} h` : `${(r.lateH / 24).toFixed(1)} days`} late.` : `Does not fit the next three weeks of shifts, due ${dShort(r.due)}.`, when: '', src: 'Order' });
-  for (const L of lines.filter(L => L.share != null && L.share < 0.95)) issues.push({ level: L.share < 0.85 ? 'act' : 'watch', href: '#/production', title: `Under target: ${L.id}`, detail: `${num(L.done)} of ${num(L.target)} units in 7 days, ${pc(L.share)} of target.`, when: '', src: 'Line' });
-  issues.sort((x, y) => (x.level === 'act' ? 0 : 1) - (y.level === 'act' ? 0 : 1));
-  // The counts are assets, the same as Map, Fleet and the ledger; late orders and lines under target are counted apart.
-  const IN = ovView.issues ? issues.length : 7, { act: aAct, watch: aWatch } = levelCounts(all), nOther = issues.filter(i => i.src !== 'Robot').length;
-  const alertsHtml = issues.length ? `<p class="small muted">${aAct ? `<a class="stat act" href="#/fleet">${sigIcon('act')}${aAct} ${aAct === 1 ? 'asset' : 'assets'} to act on now</a>` : ''} ${aWatch ? `<a class="stat watch" href="#/fleet">${sigIcon('watch')}${aWatch} to watch</a>` : ''} ${nOther ? `<span class="stat">${nOther} ${nOther === 1 ? 'order or line' : 'orders and lines'} behind</span>` : ''}</p><ul class="plist">${issues.slice(0, IN).map(i => `<li class="${i.level}"><a href="${i.href}"><span class="ptag2 ${i.level}">${H.mark(i.level)}${PRI[i.level]}</span><span class="pbody"><b>${esc(i.title)}</b><span class="small muted">${esc(i.detail)}</span></span><span class="pwhen small muted">${esc(i.when || i.src)}</span></a></li>`).join('')}</ul>${issues.length > 7 ? `<p class="small cardfoot"><button type="button" class="linkbtn" id="ovIssues">${ovView.issues ? 'Show fewer' : `Show all ${issues.length}`}</button></p>` : ''}`
-    : learnNote(robots) ? `<p class="result">Nothing to act on yet. ${learnNote(robots)}</p>` : '<p class="result">Nothing needs doing. Every robot is at its normal, every line is at target and every order finishes on time.</p>';
-  const sugg = ins.length ? `<ul class="plist">${ins.slice(0, 3).map(i => `<li class="insight"><a href="${i.href || '#/intelligence'}"><span class="ptag2 insight">${{ priority: 'Output', maintenance: 'Upkeep', opportunity: 'Opportunity' }[i.kind]}</span><span class="pbody"><b>${esc(i.title)}</b><span class="small">${esc(i.detail)}</span><span class="small iact">${esc(i.action)}</span></span></a></li>`).join('')}</ul>` : '<p class="small muted">Nothing stands out this week.</p>';
+  const all = allRows(), robots = all.rows, cost = costsOf(robots), ctx = ctxOf(all, cost);
+  const end = H.dataEnd() || fleetEnd(all.fleet), D = daily(all), wk = half(D, true), tz = state.site.timezone;
+  const G = groupScore(end - 7 * DAY, end) || {};
+  const tot = (ds, k) => ds.reduce((n, d) => n + d[k], 0);
+  // The key figures: plain type in one line, each a link to its full view.
   const working = robots.filter(r => r.status === 'Working').length;
-  const ovLead = `${nwc(working)} of ${nw(robots.length)} ${pl(robots.length, 'robot is', 'robots are')} working. ${aAct ? `${nwc(aAct)} ${pl(aAct, 'needs', 'need')} action now` : 'Nothing needs action now'}${aWatch ? `, ${nw(aWatch)} to watch` : ''}${nOther ? `, and ${nw(nOther)} ${pl(nOther, 'order or line is', 'orders and lines are')} behind` : ''}.`;
-  H.page(`${H.pageHead({ title: 'Overview', titleHtml: 'Ov<i>e</i>rview', lead: ovLead, sub: `${esc(state.data.name || 'Your site')}, the last 7 days to ${esc(H.when(end * 1000))}.` })}
-<section aria-label="Key metrics"><div class="kpis metrics">${metrics}</div>${more}</section>
-<div class="cards c75">
-<div class="issues"><h2>Priority issues</h2>${alertsHtml}</div>
-<div><h2><a href="#/fleet">Fleet status</a></h2>${seg}${table}<p class="small muted cardfoot">${kindsLine}. Select a robot for its record.</p></div>
-</div>
-<div class="cards c75">
-<div><h2><a href="#/production">Production against target</a></h2>${prodChart(D)}${bars}<p class="small muted cardfoot">${prodFoot}</p></div>
-<div><h2><a href="#/intelligence">What to do next</a></h2>${sugg}<p class="cardfoot"><a class="btn secondary" href="#/agent?q=changed">Ask Halberd</a></p></div>
-</div>`, 'overview', 'wide');
-  bindProdChart(D);
-  const mb = document.getElementById('ovMore'); if (mb) mb.onclick = () => { ovView.all = !ovView.all; overviewPage(); };
-  const ib = document.getElementById('ovIssues'); if (ib) ib.onclick = () => { ovView.issues = !ovView.issues; overviewPage(); };
+  const lines = ctx.lines;
+  const out = lines.length ? (() => { const d = lines.reduce((n, L) => n + (L.done || 0), 0), t = lines.reduce((n, L) => n + (L.target || 0), 0); return t ? d / t : null; })() : (tot(wk, 'target') ? tot(wk, 'out') / tot(wk, 'target') : null);
+  let tasks = null; try { tasks = H.taskCounts?.(); } catch { /* a hint only */ }
+  const fig = (href, v, k, how, sig = '') => `<a class="kf${sig ? ` ${sig}` : ''}" href="${href}" data-tip="${esc(how)}"><b>${v}</b><span>${k}</span></a>`;
+  const figs = [
+    fig('#/fleet', `${num(working)} of ${num(robots.length)}`, 'robots working', 'Robots doing a task or a cycle at the last reading.'),
+    out != null ? fig('#/production', pc(out), lines.length ? 'output against target, 7 days' : 'parts against a normal week', lines.length ? 'Units from the last robot on each line against its target, over the last 7 days.' : 'Parts from the last robot on the line against its normal days.', sigOf(out, 0.95, 0.85) === 'act' ? 'act' : '') : '',
+    G.uptime != null ? fig('#/intelligence', pc(G.uptime), 'uptime, 7 days', HEADLINE.uptime.how) : '',
+    G.utilisation != null ? fig('#/intelligence', pc(G.utilisation), 'utilisation, 7 days', HEADLINE.utilisation.how) : '',
+    tasks ? fig('#/tasks', num(tasks.open), `open task${tasks.open === 1 ? '' : 's'}${tasks.approval ? `, ${num(tasks.approval)} to approve` : ''}`, 'Tasks on the Tasks page that are not done yet, and suggestions waiting for your approval.') : '',
+  ].filter(Boolean).join('');
+  // Needs you: the floor's issues first (each selects its robot), then orders late and lines behind (each opens its page).
+  const issues = floorIssues(all), names = Object.fromEntries([...robots, ...all.machines].map(r => [r.id, r.name]));
+  const others = [];
+  const dShort = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' });
+  const { S: plan } = orderPlan(end, lineRate(end).rate, state.site);
+  for (const r of plan.rows.filter(r => r.late)) others.push({ sev: r.due - end < 7 * DAY ? 'crit' : 'warn', href: '#/production', title: `Order late: ${r.name}`, fact: r.end ? `Finishes ${dShort(r.end)}, due ${dShort(r.due)}` : `Does not fit the next three weeks, due ${dShort(r.due)}` });
+  for (const L of lines.filter(L => L.share != null && L.share < 0.95)) others.push({ sev: L.share < 0.85 ? 'crit' : 'warn', href: '#/production', title: `Under target: ${L.id}`, fact: `${num(L.done)} of ${num(L.target)} units in 7 days` });
+  const MK = { crit: '<path class="fv-mk crit" d="M0 -7l7 7-7 7-7-7z"/>', warn: '<path class="fv-mk warn" d="M0 -7l7 11.2h-14z"/>', attn: '<circle class="fv-mk attn" r="5"/>' };
+  const mkSvg = sev => `<svg class="nymk" viewBox="-10 -10 20 20" width="18" height="18" aria-hidden="true">${MK[sev]}</svg>`;
+  const SEV = { crit: 'Act now', warn: 'Watch', attn: 'Service due' };
+  const needList = issues.length || others.length ? `<ul class="nylist">${issues.map(i => `<li><button type="button" class="nyi" data-pick="${esc(i.subject)}">${mkSvg(i.sev)}<span><b>${esc(names[i.subject] || i.name)}</b><span>${esc(i.title)}</span><span class="small muted">${esc(i.fact)}</span></span><span class="vh">, ${SEV[i.sev]}</span></button></li>`).join('')}
+${others.map(i => `<li><a class="nyi" href="${i.href}">${mkSvg(i.sev)}<span><b>${esc(i.title)}</b><span class="small muted">${esc(i.fact)}</span></span><span class="vh">, ${SEV[i.sev]}</span></a></li>`).join('')}</ul>`
+    : learnNote(robots) ? `<p class="small">${learnNote(robots)}</p>` : '<p class="small">Nothing needs you. Every robot is at its normal, every line is at target and every order finishes on time.</p>';
+  const margin = () => ovView.sel ? mapPanel(all, ovView.sel) : `<h2>Needs you</h2>${needList}`;
+  const { layout } = mapItems(all);
+  const floor = () => floorView(layout, { issues, sel: ovView.sel, mode: ovView.plan ? 'plan' : 'live', names, label: ovView.plan ? 'Floor plan' : 'Factory floor' });
+  const shift = shiftAt(end), where = `${esc(state.data.name || 'Your site')}${shift ? `, ${esc(shift)} shift` : ''}, at ${esc(H.when(end * 1000))}`;
+  let log = []; try { log = H.siteLog?.() || []; } catch { /* the strip is extra */ }
+  H.page(`${horizon('overview', { title: 'Overview', where, plan: ovView.plan })}
+<div class="kfigs" role="group" aria-label="Key figures">${figs}</div>
+<div class="floorhome"><div class="floorbox" id="ovFloor">${floor()}${ovView.plan ? '<p class="small muted floornote">The floor as a drawing, with each area\'s width.</p>' : ''}</div>
+<aside class="nymargin" id="ovMargin" aria-live="polite">${margin()}</aside></div>
+${dayStrip(log, end, tz)}`, 'overview', 'wide');
+  const pick = id => { ovView.sel = id && ovView.sel !== id ? id : null;
+    document.querySelectorAll('#ovFloor .fv-item').forEach(x => { const on = x.dataset.id === ovView.sel; x.classList.toggle('sel', on); x.setAttribute('aria-pressed', on); });
+    document.getElementById('ovMargin').innerHTML = margin(); bindMargin(); };
+  const bindMargin = () => document.querySelectorAll('#ovMargin [data-pick]').forEach(b => b.onclick = () => { pick(b.dataset.pick); document.querySelector(ovView.sel ? '#ovMargin h3' : '#ovMargin .nyi')?.focus?.(); });
+  document.querySelectorAll('#ovFloor .fv-item').forEach(g => { g.onclick = () => pick(g.dataset.id); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(g.dataset.id); } }; });
+  document.querySelectorAll('.tsmark').forEach(m => { const go = () => { const id = m.dataset.tl; if (id && document.querySelector(`#ovFloor .fv-item[data-id="${CSS.escape(id)}"]`)) { ovView.sel = null; pick(id); } else location.hash = m.dataset.href.slice(1); };
+    m.onclick = go; m.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
+  bindMargin();
+  document.getElementById('hzAsk').onclick = () => H.openJump?.();
+  document.getElementById('hzPlan').onclick = () => { ovView.plan = !ovView.plan; overviewPage(); };
+  ovView.pick = pick;
+  if (!ovView.esc) { ovView.esc = true; addEventListener('keydown', e => { if (e.key === 'Escape' && ovView.sel && location.hash.startsWith('#/overview') && !document.querySelector('dialog[open]')) ovView.pick(null); }); }
 }
 
 // ---- Fleet ---------------------------------------------------------------------------------------------------------
@@ -1135,8 +1148,8 @@ function mapPlan(all) {
 <g class="pscale" transform="translate(${(W - 5 * K - 14).toFixed(0)} ${(Hh - 14).toFixed(0)})"><line x1="0" x2="${5 * K}" y1="0" y2="0"/><line x1="0" x2="0" y1="-4" y2="4"/><line x1="${5 * K}" x2="${5 * K}" y1="-4" y2="4"/><text x="${(5 * K / 2).toFixed(0)}" y="-6" text-anchor="middle">5 m</text></g></svg>`;
 }
 // The panel for the selected robot or machine: what it is doing and how it is, with a link to its record.
-function mapPanel(all) {
-  const r = [...all.rows, ...all.machines].find(x => x.id === mapView.sel);
+function mapPanel(all, sel = mapView.sel) {
+  const r = [...all.rows, ...all.machines].find(x => x.id === sel);
   if (!r) {
     const need = [...all.rows, ...all.machines].filter(x => x.level === 'act' || x.level === 'watch').sort((a, b) => (a.level === 'act' ? 0 : 1) - (b.level === 'act' ? 0 : 1));
     return `<h3>Needs attention</h3>${need.length ? `<ul class="pneed">${need.map(x => { const top = (x.findings || []).find(f => f.level === x.level);

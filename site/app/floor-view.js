@@ -83,9 +83,10 @@ export function floorView(layout, { issues = [], sel = null, mode = 'live', name
   })].sort((p, q) => p.d - q.d).map(x => x.svg).join('');
 
   // Area names, after everything so nothing covers them: an area with nothing in front of it is named under its left front
-  // edge, clear of the corner where neighbours meet; any other along its back wall.
+  // edge, clear of the corner where neighbours meet; any other along its back wall. In plan mode every name
+  // goes on the back wall, so the front edges are free for the dimension lines.
   const inFront = a => areas.some(b => b !== a && b.y >= a.y + a.h - 0.01 && b.x < a.x + a.w && b.x + b.w > a.x);
-  const labels = areas.map(a => { if (inFront(a)) { const l = P(a.x + 0.3 * u, a.y, FL + wallH); return `<text class="fv-name" x="${f1(l[0])}" y="${f1(l[1] - 6)}">${esc(a.id)}</text>`; }
+  const labels = areas.map(a => { if (inFront(a) || mode === 'plan') { const l = P(a.x + 0.3 * u, a.y, FL + wallH); return `<text class="fv-name" x="${f1(l[0])}" y="${f1(l[1] - 6)}">${esc(a.id)}</text>`; }
     const l = P(a.x + a.w * 0.3, a.y + a.h, 0); return `<text class="fv-name" text-anchor="end" x="${f1(l[0] - 4)}" y="${f1(l[1] + 22)}">${esc(a.id)}</text>`; }).join('');
 
   // Plan mode: dimension lines in lapis under the front row, with the width in metres.

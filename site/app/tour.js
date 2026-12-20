@@ -2,8 +2,8 @@
 // one element, outlines it and explains it in a card. Esc or Skip ends it.
 const S = '20225300417';
 const STEPS = [
-  { hash: '#/overview', sel: '.kpis', title: 'Start with the command centre',
-    text: 'Five figures for the whole site: OEE, uptime, output, utilisation and cost per task. Each is green, amber or red with its word beside it.' },
+  { hash: '#/overview', sel: '.floorhome', title: 'Start with the floor',
+    text: 'The factory as a drawing: every robot and machine where it stands. A mark over one means it needs someone; select it for the details. The key figures sit above.' },
   { hash: '#/today', sel: '.hfig', title: 'Then today',
     text: 'Parts made so far today and what they are worth, against the same day last week. Counted from the robots\' own cycles.' },
   { hash: '#/today', sel: '.todo', title: 'Then what to do',

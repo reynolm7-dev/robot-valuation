@@ -326,7 +326,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
 // Runs after each render and whenever a page fills in a part later (the line summary, traced parts, a robot tab).
 function frameSections(root = $('page')) {
   const parents = new Set([...root.querySelectorAll('h2')].map(h => h.parentElement)
-    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead, .ag-note, .ag-side, .ax, .v-sec, .v-side')));
+    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead, .ag-note, .ag-side, .ax, .v-sec, .v-side, .tstrip, .nymargin')));
   for (const p of parents) {
     let win = null;
     for (const el of [...p.children]) {
@@ -1327,6 +1327,11 @@ ${weeksHtml()}`, 'reports');
   draw();
 }
 // "/" focuses the search on a list page
+// ⌘K or Ctrl+K opens the same list from anywhere, as the horizon bar's Ask or jump does.
+addEventListener('keydown', e => {
+  if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || $('jump')?.open) return;
+  e.preventDefault(); openJump();
+});
 addEventListener('keydown', e => {
   if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
   const q = $('repQ'); if (q) { e.preventDefault(); q.focus(); }
@@ -2630,13 +2635,19 @@ function openJump() {
   }
   $('jumpQ').value = ''; dlg.draw(); dlg.showModal(); $('jumpQ').focus();
 }
+// ⌘K or Ctrl+K opens the same list from anywhere, as the horizon bar's Ask or jump does.
+addEventListener('keydown', e => {
+  if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || $('jump')?.open) return;
+  e.preventDefault(); openJump();
+});
 addEventListener('keydown', e => {
   if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, select, textarea, [contenteditable]') || $('jump')?.open) return;
   e.preventDefault(); openJump();
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const CMD = commandPages({ anNav, state, page, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage, busy, say, saveSettings });
+const CMD = commandPages({ anNav, state, page, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage, busy, say, saveSettings, openJump, siteLog: () => siteLog(), tlNow: () => tlNow(),
+  taskCounts: () => { const kit = agentKit(); const v = workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }); return { open: v.open.length, approval: v.approval.length }; } });
 // Old addresses keep working: each opens the section it now belongs to.
 const to = h => () => { location.replace(h); };
 // The count beside Tasks in the sidebar: suggestions waiting for approval.
@@ -2700,8 +2711,18 @@ function buildRail() {
   nav.addEventListener('click', e => { const x = e.target.closest('.railx'); if (x) { const g = x.closest('.railgrp'); railOpen(g, !g.classList.contains('open')); } });
   const fold = $('railFold'), root = document.documentElement;
   const label = () => { const wide = root.classList.contains('navwide'); fold.querySelector('span').textContent = wide ? 'Fold the menu' : ''; fold.setAttribute('aria-label', wide ? 'Fold the menu to icons' : 'Open the menu'); fold.setAttribute('aria-expanded', String(wide)); };
-  fold.onclick = () => { root.classList.toggle('navwide'); try { localStorage.setItem('halberd-nav', root.classList.contains('navwide') ? 'wide' : 'narrow'); } catch (x) {} label(); };
-  label();
+  // On the floor the menu starts folded so the floor gets the width; opening it there lasts until you leave the floor.
+  fold.onclick = () => { root.classList.toggle('navwide'); if (!root.classList.contains('onfloor')) { try { localStorage.setItem('halberd-nav', root.classList.contains('navwide') ? 'wide' : 'narrow'); } catch (x) {} } label(); };
+  label(); railLabel = label;
+}
+let railLabel = () => {};
+// The menu's width for this page: folded on the floor (the Overview) unless you always keep it open.
+function navFor(name) {
+  let pref = ''; try { pref = localStorage.getItem('halberd-nav') || ''; } catch (x) {}
+  const root = document.documentElement, floor = name === 'overview';
+  root.classList.toggle('onfloor', floor);
+  root.classList.toggle('navwide', pref === 'wide' || (pref !== 'narrow' && !floor));
+  railLabel();
 }
 buildRail();
 
@@ -2717,6 +2738,7 @@ async function route() {
   const [, rawName = 'agent', rawArg, sub] = location.hash.split('/');
   const name = rawName.split('?')[0] || 'agent', arg = rawArg?.split('?')[0];
   document.body.classList.toggle('tvmode', name === 'tv'); if (name !== 'tv') tvStop();
+  navFor(ROUTES[name] ? name : 'overview');
   if (!state.data && !['connect', 'account', 'factories', 'factory'].includes(name)) return startPage();
   try { await (ROUTES[name] || CMD.overview)(arg && decodeURIComponent(arg), sub);
     if (['robot', 'line', 'machine', 'plan'].includes(name)) renderShell(name === 'robot' ? decodeURIComponent(arg || '') : name === 'machine' ? `m:${decodeURIComponent(arg || '')}` : null);
