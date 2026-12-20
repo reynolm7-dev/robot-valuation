@@ -2606,7 +2606,10 @@ function jumpItems() {
     ...notesOf().slice(0, 60).map(n => ({ label: n.text.length > 70 ? `${n.text.slice(0, 70)}…` : n.text, hint: `Note on ${subjectName(n.subject)} by ${n.by}`, href: subjectLink(n.subject), key: `${n.text} ${n.by} ${subjectName(n.subject)} note` })),
     ...(state.data.activity || []).filter(x => x.kind === 'comment').slice(0, 50).map(x => ({ label: x.what.length > 70 ? `${x.what.slice(0, 70)}…` : x.what, hint: `Comment by ${x.who}`,
       href: x.subject?.startsWith('job:') ? `#/job/${encodeURIComponent(x.subject.slice(4))}` : x.subject?.startsWith('robot:') ? `#/robot/${encodeURIComponent(x.subject.slice(6))}/timeline` : '#/timeline', key: `${x.what} ${x.who} comment` })),
-    ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label }))];
+    ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label })),
+    // Actions: the things people most often come to do.
+    ...[['Make a task', '#/tasks', 'add new task todo'], ['Start a new conversation with Halberd', '#/agent/new', 'agent chat ask new'], ['Show the floor plan', '#/map?view=plan', 'plan drawing widths'], ['Read the last 24 hours', '#/timeline', 'events timeline log today'], ['Report a problem or add a note', '#/notes', 'note problem known decision']]
+      .map(([label, href, k]) => ({ label, hint: 'Action', href, key: `${label} ${k}` }))];
 }
 // The skip link moves focus to the page without touching the address (the hash is the router's).
 document.addEventListener('click', e => { const k = e.target.closest('.skip'); if (!k) return; e.preventDefault(); const h = $('page').querySelector('h1') || $('main'); h.tabIndex = -1; h.focus(); });
@@ -2615,13 +2618,16 @@ function openJump() {
   let dlg = $('jump');
   if (!dlg) {
     dlg = document.createElement('dialog'); dlg.id = 'jump'; dlg.className = 'jumpdlg';
-    dlg.innerHTML = `<form method="dialog" class="jumpform"><label for="jumpQ" class="sr">Robot or page</label>
-<input id="jumpQ" role="combobox" aria-expanded="true" aria-controls="jumpList" aria-autocomplete="list" autocomplete="off" placeholder="Robot, serial or page">
+    dlg.innerHTML = `<form method="dialog" class="jumpform"><label for="jumpQ" class="sr">Find a robot, area, page or action, or ask a question</label>
+<input id="jumpQ" role="combobox" aria-expanded="true" aria-controls="jumpList" aria-autocomplete="list" autocomplete="off" placeholder="Robot, area, page, action or a question">
 <ul id="jumpList" role="listbox" aria-label="Matches"></ul><p class="muted small">Arrows to choose, Enter to go, Esc to close.</p></form>`;
     document.body.append(dlg);
     let sel = 0, list = [];
     const draw = () => { const q = $('jumpQ').value.trim().toLowerCase();
-      list = jumpItems().filter(x => !q || q.split(/\s+/).every(w => x.key.toLowerCase().includes(w))).slice(0, 8); sel = Math.min(sel, Math.max(0, list.length - 1));
+      list = jumpItems().filter(x => !q || q.split(/\s+/).every(w => x.key.toLowerCase().includes(w))).slice(0, 8);
+      // Anything typed can also go to Halberd as a question, which opens a conversation beside the evidence.
+      const raw = $('jumpQ').value.trim(); if (raw.length > 2) list.push({ label: `Ask Halberd: ${raw.length > 60 ? `${raw.slice(0, 60)}…` : raw}`, hint: 'Question', href: `#/agent?q=${encodeURIComponent(raw.slice(0, 300))}` });
+      sel = Math.min(sel, Math.max(0, list.length - 1));
       $('jumpList').innerHTML = list.length ? list.map((x, i) => `<li role="option" id="jumpO${i}" aria-selected="${i === sel}"><a href="${x.href}">${esc(x.label)}</a><span class="muted small">${esc(x.hint)}</span></li>`).join('') : '<li class="muted">Nothing by that name.</li>';
       $('jumpQ').setAttribute('aria-activedescendant', list.length ? `jumpO${sel}` : ''); };
     const go = x => { dlg.close(); if (x) location.hash = x.href.slice(1); };
@@ -2647,7 +2653,10 @@ addEventListener('keydown', e => {
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
 const CMD = commandPages({ anNav, state, page, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage, busy, say, saveSettings, openJump, siteLog: () => siteLog(), tlNow: () => tlNow(),
-  taskCounts: () => { const kit = agentKit(); const v = workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }); return { open: v.open.length, approval: v.approval.length }; } });
+  taskCounts: () => { const kit = agentKit(); const v = workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }); return { open: v.open.length, approval: v.approval.length }; },
+  // The Tasks store, for the floor's card and panel (F3): the same list Tasks shows, saved the same way.
+  workView: () => { const kit = agentKit(); return workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }); },
+  work: () => state.data.settings.work || [], saveWork: (list, note) => saveList(state.data, 'work', list, note), myName });
 // Old addresses keep working: each opens the section it now belongs to.
 const to = h => () => { location.replace(h); };
 // The count beside Tasks in the sidebar: suggestions waiting for approval.

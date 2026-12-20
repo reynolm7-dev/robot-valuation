@@ -63,15 +63,32 @@ export function approve(items, s, { by, now, owner = '', due = '' }) {
   return trim([t, ...items.filter(i => i.key !== s.key)]);
 }
 
-export function dismiss(items, s, { by, now }) {
-  return trim([{ id: newId(now), key: s.key, title: clean(s.title, 160), source: 'halberd', by: clean(by, 80), at: now, state: 'dismissed', closedAt: now }, ...items.filter(i => i.key !== s.key)]);
+// reason: why it was dismissed, in the person's words (kept with the entry, shown on Tasks under Done).
+export function dismiss(items, s, { by, now, reason = '' }) {
+  const why = clean(reason, 160);
+  return trim([{ id: newId(now), key: s.key, title: clean(s.title, 160), source: 'halberd', by: clean(by, 80), at: now, state: 'dismissed', closedAt: now, ...(why ? { reason: why } : {}) }, ...items.filter(i => i.key !== s.key)]);
 }
 
-export function addTask(items, { title, owner = '', due = '', href = null }, { by, now }) {
+// issue: the floor issue the task is for (engine/issues.js id, "robot:check"), so the task can be followed until the
+// readings no longer show it (fixedTasks).
+export function addTask(items, { title, owner = '', due = '', href = null, issue = '' }, { by, now }) {
   const t = clean(title, 160);
   if (!t) throw new Error('A task needs a title.');
+  const is = clean(issue, 160);
   return trim([{ id: newId(now), title: t, href, source: 'person', by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80),
-    due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '' }, ...items]);
+    due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(is ? { issue: is } : {}) }, ...items]);
+}
+
+// The open task made for each issue still on the floor, by issue id.
+export function tasksByIssue(items) {
+  return new Map(items.filter(i => i.state === 'open' && i.issue).map(i => [i.issue, i]));
+}
+// Open tasks made for an issue that the readings no longer show: ready for someone to confirm and close. issueIds: the
+// ids of every issue on the floor now. A task made in the last hour is left alone, so a reading that flickers does not
+// call it fixed straight away.
+export function fixedTasks(items, issueIds, now) {
+  const on = new Set(issueIds);
+  return items.filter(i => i.state === 'open' && i.issue && !on.has(i.issue) && now - i.at >= 3600);
 }
 
 export function closeTask(items, id, { by, now }) {

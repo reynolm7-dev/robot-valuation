@@ -22,7 +22,9 @@ import { KINDS as MKINDS } from './engine/machines.js';
 import { spark, hbars as barList, lineChart } from './charts.js';
 import { floorLayout, areaKind } from './engine/layout.js';
 import { rankIssues } from './engine/issues.js';
-import { floorView } from './floor-view.js';
+import { floorView, anchorOf } from './floor-view.js';
+import { addTask, approve, dismiss, closeTask, tasksByIssue, fixedTasks } from './engine/work.js';
+import { mountSim, unmountSim } from './sim-panel.js';
 
 let H = null;   // helpers from app.js, set once by commandPages()
 const DAY = 86400;
@@ -80,12 +82,14 @@ function machineList() {
 }
 function fleetEnd(fleet) { return fleet?.hours?.length ? Math.max(...fleet.hours.map(x => x.from)) + 3600 : null; }
 // The few figures the demo's control panel compares before and after an action: robots working, the production plan.
+// An order is late when the plan says so, or when the line is stopped (rate 0, lateness unknown) with parts still to make.
+const lateRow = r => r.late || (r.late == null && r.left > 0);
 export function simSummary() {
   const all = allRows(), robots = all.rows, end = H.dataEnd() || fleetEnd(all.fleet);
   const lr = H.state.robots.length ? lineRate(end) : { rate: null, factor: 1 };
   const plan = lr.rate != null ? orderPlan(end, lr.rate, H.state.site).S : null;
   return { working: robots.filter(r => r.status === 'Working').length, total: robots.length, act: robots.filter(r => r.level === 'act').length,
-    late: plan ? plan.rows.filter(r => r.late).length : null, orders: plan ? plan.rows.length : null, factor: lr.factor ?? 1 };
+    late: plan ? plan.rows.filter(lateRow).length : null, orders: plan ? plan.rows.length : null, factor: lr.factor ?? 1 };
 }
 // Every row for the last 7 days (the arms' own analysis week), plus the period the fleet's rows cover.
 export function allRows() {
@@ -342,7 +346,8 @@ function bindProdChart(D) {
 // The factory itself is the home (design direction, doc 25; plan, doc 26 F2): a horizon bar with the site, the shift,
 // the lenses and Ask or jump; one line of key figures, each opening its full view; the floor, with a mark over each
 // robot that needs someone; Needs you in the margin; and the day's events along the bottom.
-const ovView = { sel: null, plan: false };
+// sel: the robot or machine selected on the floor (its card shows); panel: its full panel docked on the right.
+const ovView = { sel: null, plan: false, panel: false };
 const LENSES = [['overview', 'Overview'], ['fleet', 'Fleet'], ['production', 'Production'], ['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials']];
 // The horizon bar, shared with the lenses as they move onto the floor (F4).
 function horizon(cur, { title, where, plan = null }) {
@@ -396,36 +401,155 @@ function overviewPage() {
   const others = [];
   const dShort = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' });
   const { S: plan } = orderPlan(end, lineRate(end).rate, state.site);
-  for (const r of plan.rows.filter(r => r.late)) others.push({ sev: r.due - end < 7 * DAY ? 'crit' : 'warn', href: '#/production', title: `Order late: ${r.name}`, fact: r.end ? `Finishes ${dShort(r.end)}, due ${dShort(r.due)}` : `Does not fit the next three weeks, due ${dShort(r.due)}` });
+  for (const r of plan.rows.filter(lateRow)) others.push({ sev: r.due - end < 7 * DAY ? 'crit' : 'warn', href: '#/production', title: `Order late: ${r.name}`, fact: r.end ? `Finishes ${dShort(r.end)}, due ${dShort(r.due)}` : `Does not fit the next three weeks, due ${dShort(r.due)}` });
   for (const L of lines.filter(L => L.share != null && L.share < 0.95)) others.push({ sev: L.share < 0.85 ? 'crit' : 'warn', href: '#/production', title: `Under target: ${L.id}`, fact: `${num(L.done)} of ${num(L.target)} units in 7 days` });
   const MK = { crit: '<path class="fv-mk crit" d="M0 -7l7 7-7 7-7-7z"/>', warn: '<path class="fv-mk warn" d="M0 -7l7 11.2h-14z"/>', attn: '<circle class="fv-mk attn" r="5"/>' };
   const mkSvg = sev => `<svg class="nymk" viewBox="-10 -10 20 20" width="18" height="18" aria-hidden="true">${MK[sev]}</svg>`;
   const SEV = { crit: 'Act now', warn: 'Watch', attn: 'Service due' };
-  const needList = issues.length || others.length ? `<ul class="nylist">${issues.map(i => `<li><button type="button" class="nyi" data-pick="${esc(i.subject)}">${mkSvg(i.sev)}<span><b>${esc(names[i.subject] || i.name)}</b><span>${esc(i.title)}</span><span class="small muted">${esc(i.fact)}</span></span><span class="vh">, ${SEV[i.sev]}</span></button></li>`).join('')}
-${others.map(i => `<li><a class="nyi" href="${i.href}">${mkSvg(i.sev)}<span><b>${esc(i.title)}</b><span class="small muted">${esc(i.fact)}</span></span><span class="vh">, ${SEV[i.sev]}</span></a></li>`).join('')}</ul>`
-    : learnNote(robots) ? `<p class="small">${learnNote(robots)}</p>` : '<p class="small">Nothing needs you. Every robot is at its normal, every line is at target and every order finishes on time.</p>';
-  const margin = () => ovView.sel ? mapPanel(all, ovView.sel) : `<h2>Needs you</h2>${needList}`;
   const { layout } = mapItems(all);
-  const floor = () => floorView(layout, { issues, sel: ovView.sel, mode: ovView.plan ? 'plan' : 'live', names, label: ovView.plan ? 'Floor plan' : 'Factory floor' });
+  const floorSvg = floorView(layout, { issues, sel: ovView.sel, mode: ovView.plan ? 'plan' : 'live', names, label: ovView.plan ? 'Floor plan' : 'Factory floor' });
+  const every = [...robots, ...all.machines], byId = new Map(every.map(r => [r.id, r]));
+  if (ovView.sel && !byId.has(ovView.sel)) { ovView.sel = null; ovView.panel = false; }
+  const qsel = new URLSearchParams(location.hash.split('?')[1] || '').get('sel'); if (qsel && byId.has(qsel) && ovView.qsel !== qsel) { ovView.sel = qsel; ovView.panel = false; } ovView.qsel = qsel;
+  const issueOf = id => issues.find(i => i.subject === id) || null;
+  const now = () => Math.floor(Date.now() / 1000);
+  const work = () => { try { return H.work?.() || []; } catch { return []; } };
+  let sugg = []; try { sugg = (H.workView?.().approval || []).slice(0, 3); } catch { /* suggestions are extra */ }
+  // Needs you: the floor's issues, tasks the readings now show as fixed, Halberd's suggestions, then late orders and lines.
+  const needHtml = () => { const items = work(), byIssue = tasksByIssue(items), fixed = fixedTasks(items, issues.map(i => i.id), now());
+    const list = issues.length || others.length ? `<ul class="nylist">${issues.map(i => `<li><button type="button" class="nyi" data-pick="${esc(i.subject)}">${mkSvg(i.sev)}<span><b>${esc(names[i.subject] || i.name)}</b><span>${esc(i.title)}</span><span class="small muted">${esc(i.fact)}${byIssue.has(i.id) ? ', task open' : ''}</span></span><span class="vh">, ${SEV[i.sev]}</span></button></li>`).join('')}
+${others.map(i => `<li><a class="nyi" href="${i.href}">${mkSvg(i.sev)}<span><b>${esc(i.title)}</b><span class="small muted">${esc(i.fact)}</span></span><span class="vh">, ${SEV[i.sev]}</span></a></li>`).join('')}</ul>`
+      : learnNote(robots) ? `<p class="small">${learnNote(robots)}</p>` : '<p class="small">Nothing needs you. Every robot is at its normal, every line is at target and every order finishes on time.</p>';
+    const fx = fixed.length ? `<h3 class="nyh">The readings say fixed</h3><ul class="nylist nyfix">${fixed.map(t => `<li><span><b>${esc(t.title)}</b><span class="small muted">The readings no longer show this. Close the task if the work is done.</span></span><button type="button" class="secondary nyclose" data-closetask="${esc(t.id)}">Close task</button></li>`).join('')}</ul>` : '';
+    const sg = sugg.filter(x => !items.some(i => i.key === x.key));
+    const sh = sg.length ? `<h3 class="nyh">Halberd suggests</h3><ul class="nylist nysugg">${sg.map((x, k) => `<li class="nys" data-sk="${k}"><p class="nyst"><b>${esc(x.title)}</b></p>
+<div class="nyswhy" id="nysWhy${k}" hidden><p class="small">${esc(x.action || x.detail || 'From the findings on this robot.')}</p>${x.detail && x.action ? `<p class="small muted">${esc(x.detail)}</p>` : ''}</div>
+<div class="nysact"><button type="button" class="secondary nysok" data-sok="${k}">Accept</button><button type="button" class="quiet nysedit" data-sedit="${k}">Change</button><button type="button" class="quiet nysno" data-sno="${k}">Dismiss</button><button type="button" class="linkbtn nyswhyb" aria-expanded="false" aria-controls="nysWhy${k}" data-swhy="${k}">Why</button></div></li>`).join('')}</ul>
+<p class="small muted nysnote">Accepting makes a task for a person on Tasks. Nothing is sent to a machine.</p>` : '';
+    ovView.sugg = sg;
+    return `<h2>Needs you</h2>${list}${fx}${sh}`; };
+  // The card beside the selected robot on the floor: the reading, Halberd's explanation with its basis, the main action and Why.
+  const kindWord = r => r.kind === 'machine' ? 'Machine' : KINDS[r.kind] || 'Robot';
+  const taskFor = i => i ? tasksByIssue(work()).get(i.id) || null : null;
+  const mainAct = (r, i, cls) => { const t = taskFor(i);
+    return t ? `<a class="${cls}done" href="#/tasks">Task open: ${esc(t.title.length > 48 ? `${t.title.slice(0, 48)}…` : t.title)}</a>`
+      : `<button type="button" class="${cls}" data-mk="${esc(r.id)}">${i?.sev === 'attn' ? 'Book the service' : 'Make a task'}</button>`; };
+  const cardHtml = () => { const r = byId.get(ovView.sel); if (!r || ovView.panel) return '';
+    const i = issueOf(r.id), a = anchorOf(floorSvg, r.id) || { x: 0.5, y: 0.5 }, left = a.x > 0.62;
+    return `<section class="fcard${left ? ' fcl' : ''}" id="ovCard" aria-labelledby="ovCardH" style="left:${(a.x * 100).toFixed(2)}%;top:${(a.y * 100).toFixed(2)}%">
+<button type="button" class="fcclose" id="ovCardX" aria-label="Close the card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<p class="fckind small muted">${esc(kindWord(r))}${r.area ? `, ${esc(r.area)}` : ''}${simTag(r)}</p><h3 id="ovCardH">${esc(r.name)}</h3>
+${i ? `<p class="fcfact">${mkSvg(i.sev)}<span><b>${esc(i.title)}</b><span class="small">${esc(i.fact)}</span></span></p>${i.explain ? `<p class="small fcwhy">${esc(i.explain)}${i.basis ? ` <span class="muted">Basis: ${esc(i.basis)}</span>` : ''}</p>` : ''}`
+      : `<p class="fcfact"><span><b>${esc(r.status || 'No reading')}</b>${r.task ? `<span class="small">${esc(r.task)}</span>` : ''}</span></p><p class="small muted fcwhy">At its normal: nothing needs you here.</p>`}
+<div class="fcact">${i ? mainAct(r, i, 'fcmain') : ''}<button type="button" class="${i ? 'quiet' : 'secondary'} fcmore" id="ovCardWhy" aria-expanded="false" aria-controls="ovMargin">${i ? 'Why' : 'Details'}</button></div></section>`; };
+  // The panel, docked on the right: the evidence, the explanation, the actions and, in a demo, the simulated controls.
+  const panelHtml = () => { const r = byId.get(ovView.sel); if (!r) return '';
+    const i = issueOf(r.id), t = taskFor(i), M = modelOf(), L = i?.consequence?.kind === 'line' ? lines.find(x => x.id === i.consequence.id) : null;
+    const f = (r.findings || []).filter(x => (x.level === 'act' || x.level === 'watch') && x.check !== i?.title).slice(0, 3);
+    return `<div class="fphead"><div><p class="small muted">${esc(kindWord(r))}${r.area ? `, ${esc(r.area)}` : ''}${simTag(r)}</p><h2 id="ovPanelH" tabindex="-1">${esc(r.name)}</h2></div>
+<button type="button" class="secondary fpback" id="ovPanelX">Back to the floor</button></div>
+${i ? `<div class="fpissue"><p class="fcfact">${mkSvg(i.sev)}<span><b>${esc(i.title)}</b><span class="small">${esc(i.fact)}</span></span></p>
+${i.explain ? `<h3>Why Halberd says so</h3><p class="small">${esc(i.explain)}</p>` : ''}${i.basis ? `<p class="small muted">Basis: ${esc(i.basis)}</p>` : ''}
+${L ? `<p class="small fpcons">It feeds ${esc(L.id)}: ${num(L.done)} of ${num(L.target)} units in 7 days${L.share != null ? `, ${pc(L.share)} of target` : ''}.</p>` : ''}
+<div class="fcact">${mainAct(r, i, 'fpmain')}</div>${t ? '<p class="small muted">The task stays on Tasks, and shows here as fixed once the readings no longer show this.</p>' : '<p class="small muted">A task goes on Tasks for a person to pick up. Nothing is sent to the machine.</p>'}</div>` : '<p class="small">At its normal: nothing needs you here.</p>'}
+<h3>The last 14 days</h3>${historyChart(M, r.id, end, 14)}
+<dl class="pdl"><dt>Now</dt><dd>${r.status ? `<span class="stat ${STATUS_SIG[r.status]}">${sigIcon(STATUS_SIG[r.status])}${esc(r.status)}</span>` : '<span class="muted">n/a</span>'}${r.task ? `<span class="small muted">${esc(r.task)}</span>` : ''}</dd>
+${r.battery != null ? `<dt>Battery</dt><dd>${Math.round(r.battery)}%</dd>` : ''}<dt>Utilisation, 7 days</dt><dd>${pc(r.utilisation)}</dd>${r.done != null ? `<dt>${r.kind === 'arm' ? 'Cycles' : 'Tasks'}, 7 days</dt><dd>${num(r.done)}</dd>` : ''}</dl>
+${f.length ? `<h3>Also found</h3><ul class="pfind">${f.map(x => `<li class="${x.level}"><b>${esc(x.check)}</b><span class="small muted">${esc(x.detail || '')}</span></li>`).join('')}</ul>` : ''}
+${r.kind !== 'machine' ? '<div id="ovSim" class="fpsim"></div>' : ''}
+<p class="prow"><a class="btn secondary" href="${r.href}">Open its record</a></p>`; };
   const shift = shiftAt(end), where = `${esc(state.data.name || 'Your site')}${shift ? `, ${esc(shift)} shift` : ''}, at ${esc(H.when(end * 1000))}`;
   let log = []; try { log = H.siteLog?.() || []; } catch { /* the strip is extra */ }
   H.page(`${horizon('overview', { title: 'Overview', where, plan: ovView.plan })}
 <div class="kfigs" role="group" aria-label="Key figures">${figs}</div>
-<div class="floorhome"><div class="floorbox" id="ovFloor">${floor()}${ovView.plan ? '<p class="small muted floornote">The floor as a drawing, with each area\'s width.</p>' : ''}</div>
-<aside class="nymargin" id="ovMargin" aria-live="polite">${margin()}</aside></div>
-${dayStrip(log, end, tz)}`, 'overview', 'wide');
-  const pick = id => { ovView.sel = id && ovView.sel !== id ? id : null;
-    document.querySelectorAll('#ovFloor .fv-item').forEach(x => { const on = x.dataset.id === ovView.sel; x.classList.toggle('sel', on); x.setAttribute('aria-pressed', on); });
-    document.getElementById('ovMargin').innerHTML = margin(); bindMargin(); };
-  const bindMargin = () => document.querySelectorAll('#ovMargin [data-pick]').forEach(b => b.onclick = () => { pick(b.dataset.pick); document.querySelector(ovView.sel ? '#ovMargin h3' : '#ovMargin .nyi')?.focus?.(); });
-  document.querySelectorAll('#ovFloor .fv-item').forEach(g => { g.onclick = () => pick(g.dataset.id); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(g.dataset.id); } }; });
+<div class="floorhome${ovView.panel && ovView.sel ? ' paneled' : ''}" id="ovHome"><div class="floorbox" id="ovFloor">${floorSvg}${cardHtml()}${ovView.plan ? '<p class="small muted floornote">The floor as a drawing, with each area\'s width.</p>' : ''}</div>
+<aside class="nymargin" id="ovMargin" aria-live="polite">${ovView.panel && ovView.sel ? panelHtml() : needHtml()}</aside></div>
+${dayStrip(log, end, tz)}`, 'overview', 'wide', '#ovFloor');
+  // Redraw the selection, the card and the margin in place (the floor itself does not change).
+  const items = () => [...document.querySelectorAll('#ovFloor .fv-item')];
+  const paint = (focus = null) => {
+    items().forEach(x => { const on = x.dataset.id === ovView.sel; x.classList.toggle('sel', on); x.setAttribute('aria-pressed', on); });
+    document.getElementById('ovCard')?.remove();
+    const c = cardHtml(); if (c) document.getElementById('ovFloor').insertAdjacentHTML('beforeend', c);
+    const paneled = !!(ovView.panel && ovView.sel);
+    document.getElementById('ovHome').classList.toggle('paneled', paneled);
+    if (!paneled) unmountSim();
+    document.getElementById('ovMargin').innerHTML = paneled ? panelHtml() : needHtml();
+    bind();
+    if (focus) document.querySelector(focus)?.focus({ preventScroll: !focus.startsWith('#ovPanel') });
+  };
+  const pick = (id, focus) => { const was = ovView.sel; ovView.sel = id && ovView.sel !== id ? id : null; ovView.panel = false;
+    paint(focus ?? (ovView.sel ? '#ovCard .fcmain, #ovCard .fcmore' : was ? `#ovFloor .fv-item[data-id="${CSS.escape(was)}"]` : null)); };
+  const openPanel = () => { if (!ovView.sel) return; ovView.panel = true; paint('#ovPanelH'); };
+  const closePanel = () => { ovView.panel = false; paint('#ovCardWhy'); };
+  // Undo for what the floor just did to Tasks: a bar at the foot of the screen, for ten seconds.
+  const undoBar = (text, undo) => { document.getElementById('undoBar')?.remove(); clearTimeout(ovView.undoT);
+    const b = document.createElement('div'); b.id = 'undoBar'; b.className = 'undobar'; b.setAttribute('role', 'status');
+    b.innerHTML = `<span>${esc(text)}</span><button type="button" class="undobtn">Undo</button>`; document.body.append(b);
+    b.querySelector('button').onclick = async () => { b.remove(); try { await undo(); paint(); } catch (e) { H.say(e.message, true); } };
+    ovView.undoT = setTimeout(() => b.remove(), 10000); addEventListener('hashchange', () => b.remove(), { once: true }); };
+  const save = async (list, note) => { await H.saveWork(list, note); };
+  const makeTask = async id => { const r = byId.get(id), i = issueOf(id); if (!r) return;
+    const title = `${r.name}: ${i ? `${i.title}. ${i.fact}` : 'check it'}`.slice(0, 160);
+    let list; try { list = addTask(work(), { title, href: r.href, issue: i?.id || '' }, { by: H.myName?.() || 'You', now: now() }); } catch (e) { H.say(e.message, true); return; }
+    const tid = list[0].id;
+    try { await save(list, `Made a task from the floor: ${title}`); } catch (e) { H.say(e.message, true); return; }
+    paint(ovView.panel ? '.fpmaindone' : '.fcmaindone');
+    undoBar(`Task made: ${title}`, () => save(work().filter(x => x.id !== tid), `Took back the task ${title}`)); };
+  const bind = () => {
+    document.querySelectorAll('#ovMargin [data-pick]').forEach(b => b.onclick = () => pick(b.dataset.pick));
+    document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => makeTask(b.dataset.mk));
+    const x = document.getElementById('ovCardX'); if (x) x.onclick = () => pick(null);
+    const w = document.getElementById('ovCardWhy'); if (w) w.onclick = openPanel;
+    const px = document.getElementById('ovPanelX'); if (px) px.onclick = closePanel;
+    if (document.getElementById('ovSim')) mountSim('ovSim', ovView.sel);
+    document.querySelectorAll('[data-closetask]').forEach(b => b.onclick = async () => { const t = work().find(y => y.id === b.dataset.closetask); if (!t) return;
+      try { await save(closeTask(work(), t.id, { by: H.myName?.() || 'You', now: now() }), `Closed the task ${t.title}: the readings no longer show it`); } catch (e) { H.say(e.message, true); return; }
+      paint('#ovMargin h2'); H.say(`Closed: ${t.title}`); });
+    // Suggestions: Why opens the evidence; Accept makes the task; Change edits it first; Dismiss asks why.
+    const sg = ovView.sugg || [], li = k => document.querySelector(`.nys[data-sk="${k}"]`);
+    document.querySelectorAll('[data-swhy]').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', on); document.getElementById(`nysWhy${b.dataset.swhy}`).hidden = !on; });
+    const accept = async (s, title) => { const t = { ...s, title: title || s.title };
+      try { await save(approve(work(), t, { by: H.myName?.() || 'You', now: now() }), `Accepted a suggestion: ${t.title}`); } catch (e) { H.say(e.message, true); return; }
+      paint('#ovMargin h2'); undoBar(`Task made: ${t.title}`, () => save(work().filter(i => i.key !== s.key), `Took back the task ${t.title}`)); };
+    document.querySelectorAll('[data-sok]').forEach(b => b.onclick = () => accept(sg[+b.dataset.sok]));
+    document.querySelectorAll('[data-sedit]').forEach(b => b.onclick = () => { const k = +b.dataset.sedit, s = sg[k], el = li(k);
+      el.querySelector('.nysact').outerHTML = `<form class="nysform"><label for="nysT${k}" class="small">The task</label><input id="nysT${k}" maxlength="160" value="${esc(s.title)}"><div class="nysact"><button type="submit" class="secondary nysok">Accept as changed</button><button type="button" class="quiet nyscancel">Cancel</button></div></form>`;
+      const fm = el.querySelector('form'), inp = fm.querySelector('input'); inp.focus(); inp.select();
+      fm.onsubmit = e => { e.preventDefault(); const v = inp.value.trim(); if (!v) { inp.setAttribute('aria-invalid', 'true'); return; } accept(s, v); };
+      fm.querySelector('.nyscancel').onclick = () => paint(`[data-sedit="${k}"]`); });
+    document.querySelectorAll('[data-sno]').forEach(b => b.onclick = () => { const k = +b.dataset.sno, s = sg[k], el = li(k);
+      el.querySelector('.nysact').outerHTML = `<form class="nysform"><fieldset><legend class="small">Why dismiss it?</legend>${['Already handled', 'Not a problem here', 'Not now'].map((w, j) => `<label class="nysr"><input type="radio" name="nysR${k}" value="${w}"${j ? '' : ' checked'}> ${w}</label>`).join('')}
+<label class="nysr"><input type="radio" name="nysR${k}" value=""> Something else</label><input class="nysother" maxlength="160" aria-label="Your reason" placeholder="Your reason"></fieldset><div class="nysact"><button type="submit" class="secondary nysno">Dismiss</button><button type="button" class="quiet nyscancel">Cancel</button></div></form>`;
+      const fm = el.querySelector('form'); fm.querySelector('input').focus();
+      fm.onsubmit = async e => { e.preventDefault(); const pickd = fm.querySelector('input[type=radio]:checked')?.value, reason = pickd || fm.querySelector('.nysother').value.trim() || 'No reason given';
+        try { await save(dismiss(work(), s, { by: H.myName?.() || 'You', now: now(), reason }), `Dismissed a suggestion: ${s.title} (${reason})`); } catch (er) { H.say(er.message, true); return; }
+        paint('#ovMargin h2'); undoBar(`Dismissed: ${s.title}`, () => save(work().filter(i => i.key !== s.key), `Brought back the suggestion ${s.title}`)); };
+      fm.querySelector('.nyscancel').onclick = () => paint(`[data-sno="${k}"]`); });
+    // Keep the card inside the floor's box.
+    const c = document.getElementById('ovCard'), box = document.getElementById('ovFloor');
+    if (c && getComputedStyle(c).position === 'absolute') { const cr = c.getBoundingClientRect(), br = box.getBoundingClientRect();
+      if (cr.top < br.top + 8) c.style.top = `${(parseFloat(c.style.top) + (br.top + 8 - cr.top) / br.height * 100).toFixed(2)}%`;
+      else if (cr.bottom > br.bottom - 8) c.style.top = `${(parseFloat(c.style.top) - (cr.bottom - br.bottom + 8) / br.height * 100).toFixed(2)}%`; }
+  };
+  // The floor: select with a click, Enter or Space; arrow keys move to the nearest robot or machine that way.
+  const near = (from, key) => { const R = e => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, o = R(from);
+    const dir = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[key]; let best = null, bs = Infinity;
+    for (const e of items()) { if (e === from) continue; const p = R(e), dx = p.x - o.x, dy = p.y - o.y, along = dx * dir[0] + dy * dir[1]; if (along <= 4) continue;
+      const score = along + 2.5 * Math.abs(dx * dir[1] - dy * dir[0]); if (score < bs) { bs = score; best = e; } }
+    return best; };
+  items().forEach(g => { g.onclick = () => pick(g.dataset.id); g.onkeydown = e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(g.dataset.id); }
+    else if (e.key.startsWith('Arrow')) { const n = near(g, e.key); if (n) { e.preventDefault(); n.focus(); } } }; });
   document.querySelectorAll('.tsmark').forEach(m => { const go = () => { const id = m.dataset.tl; if (id && document.querySelector(`#ovFloor .fv-item[data-id="${CSS.escape(id)}"]`)) { ovView.sel = null; pick(id); } else location.hash = m.dataset.href.slice(1); };
     m.onclick = go; m.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
-  bindMargin();
+  bind();
   document.getElementById('hzAsk').onclick = () => H.openJump?.();
   document.getElementById('hzPlan').onclick = () => { ovView.plan = !ovView.plan; overviewPage(); };
-  ovView.pick = pick;
-  if (!ovView.esc) { ovView.esc = true; addEventListener('keydown', e => { if (e.key === 'Escape' && ovView.sel && location.hash.startsWith('#/overview') && !document.querySelector('dialog[open]')) ovView.pick(null); }); }
+  Object.assign(ovView, { pick, closePanel });
+  // Escape steps back: from the panel to the card, from the card to the floor (focus returns to the robot).
+  if (!ovView.esc) { ovView.esc = true; addEventListener('keydown', e => { if (e.key !== 'Escape' || !location.hash.startsWith('#/overview') || document.querySelector('dialog[open]')) return;
+    if (ovView.panel && ovView.sel) { e.preventDefault(); ovView.closePanel(); } else if (ovView.sel) { e.preventDefault(); ovView.pick(null); } }); }
 }
 
 // ---- Fleet ---------------------------------------------------------------------------------------------------------
@@ -1177,7 +1301,8 @@ function areaRows(all) {
 function mapPage() {
   if (noData('map', 'Map')) return;
   const all = allRows();
-  const qs = new URLSearchParams(location.hash.split('?')[1] || '').get('sel'); if (qs) mapView.sel = qs;
+  const qp = new URLSearchParams(location.hash.split('?')[1] || ''), qs = qp.get('sel'); if (qs) mapView.sel = qs;
+  if (['floor', 'plan'].includes(qp.get('view'))) mapView.view = qp.get('view');
   const plan = mapView.view === 'plan' || mapView.edit, own = siteAreas(all).own;
   const key = mapView.by === 'status' ? [['m-ok', 'Working'], ['m-blue', 'Charging'], ['m-watch', 'Idle'], ['m-act', 'Fault'], ['m-none', 'Offline or not reporting']] : [['m-ok', 'OK'], ['m-watch', 'Watch'], ['m-act', 'Act now'], ['m-none', 'Learning']];
   const ar = areaRows(all), every = [...all.rows, ...all.machines], { act: nAct, watch: nWatch } = levelCounts(all);
@@ -1297,12 +1422,12 @@ const mrow = (k, v, b) => `<tr><th scope="row">${defLink(k)}</th><td class="n">$
 const machineStatus = id => { const x = H.machineRows().find(y => `m:${y.m.id}` === id); return x ? (x.a ? `${LEVEL[H.machineLevel(x.a)]}: ${H.machineNote(x.a)}` : 'Learning its normal') : 'n/a'; };
 // Availability and utilisation each day for 28 days, from the same model hours as the figures above. A day with no
 // planned time has no availability, so the line breaks there rather than dropping to zero.
-function historyChart(M, id, end) {
+function historyChart(M, id, end, days = 28) {
   const tz = H.state.site.timezone, pts = [];
-  for (let k = 27; k >= 0; k--) { const a = dayStartOf(end - 1 - k * DAY), f = factsOf(M, { asset: id }, { from: a, to: Math.min(a + DAY, end) }), d = new Date(a * 1000);
+  for (let k = days - 1; k >= 0; k--) { const a = dayStartOf(end - 1 - k * DAY), f = factsOf(M, { asset: id }, { from: a, to: Math.min(a + DAY, end) }), d = new Date(a * 1000);
     pts.push({ label: d.toLocaleDateString('en-IE', { timeZone: tz, day: 'numeric', month: 'short' }), long: d.toLocaleDateString('en-IE', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'short' }), av: f.sums.plannedHours ? f.availability : null, ut: f.sums.clockHours ? f.utilisation : null }); }
   return lineChart({ points: pts, series: [{ key: 'av', label: 'Availability', cls: 'c-a' }, { key: 'ut', label: METRIC_DEFS.utilisation.name, cls: 'c-b' }], fmt: v => `${Math.round(v * 100)}%`, yMin: 0, yMax: 1,
-    aria: `Availability and utilisation each day, last 28 days`, caption: 'Availability is of planned (shift) time; utilisation is of every hour. Hover a day for its figures.' });
+    aria: `Availability and utilisation each day, last ${days} days`, caption: 'Availability is of planned (shift) time; utilisation is of every hour. Hover a day for its figures.' });
 }
 const EV_LABEL = { maintenance: 'Maintenance', fault: 'Fault', safety: 'Safety', program: 'Program' };
 // One asset's identity, performance, maintenance, money and intelligence, all from the unified model and the same

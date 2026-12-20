@@ -180,3 +180,62 @@
 /* A paper halo, so a name stays legible where it crosses the area behind */
 .fv-name, .fv-dim text { paint-order: stroke; stroke: #f4ecdb; stroke-width: 9px; stroke-linejoin: round }
 .fv.plan .fv-name, .fv.plan .fv-dim text { stroke: #f8f2e4 }
+
+/* F3: the card beside the selected robot, the docked panel, suggestions, Undo ------------------------------------- */
+.floorhome { transition: grid-template-columns .28s ease }
+.floorhome.paneled { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px) }
+.floorbox { position: relative }
+.fcard { position: absolute; z-index: 3; width: min(300px, 46%); transform: translate(22px, -50%); padding: 12px 14px 12px; background: var(--surface-raised); border: 1px solid var(--rule-strong); box-shadow: var(--shadow-dialog); color: var(--ink) }
+.fcard.fcl { transform: translate(calc(-100% - 22px), -50%) }
+/* the hairline from the card to the robot */
+.fcard::before { content: ""; position: absolute; top: 50%; left: -22px; width: 22px; border-top: 1px solid var(--rule-strong) }
+.fcard.fcl::before { left: auto; right: -22px }
+.fcard h3 { font-family: var(--font-head); font-size: var(--fs-h3); margin: 0 24px 6px 0; line-height: 1.15 }
+.fckind { margin: 0 24px 2px 0 }
+.fcclose { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; background: none; border: 0; color: var(--ink-muted); cursor: pointer }
+.fcclose svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.8; fill: none }
+.fcclose:hover { color: var(--ink); background: var(--accent-wash) }
+.fcfact { display: grid; grid-template-columns: 22px 1fr; gap: 6px; margin: 0 0 6px }
+.fcfact > span { display: flex; flex-direction: column; gap: 1px }
+.fcfact:not(:has(svg)) { grid-template-columns: 1fr }
+.fcwhy { margin: 0 0 10px; color: var(--ink) }
+.fcact { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px }
+.fcmaindone, .fpmaindone { font-size: var(--fs-small); font-weight: 600; color: var(--st-ok) }
+.fpissue { border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); padding: 10px 0 8px; margin: 0 0 12px }
+.fphead { display: flex; justify-content: space-between; align-items: start; gap: 10px; margin-bottom: 10px }
+.fphead h2 { margin: 0 }
+.fphead h2:focus { outline: none }
+.fphead h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+.fpback { white-space: nowrap }
+.nymargin h3 { font-family: var(--font-head); font-size: var(--fs-lead); margin: 14px 0 6px }
+.fpcons { padding-left: 10px; border-left: 2px solid var(--st-act) }
+.fpsim .ctxctl { margin-top: 12px; border-top: 1px solid var(--hairline); padding-top: 4px }
+.fpsim .ctxctl h3 { display: flex; align-items: center; gap: 8px }
+.nymargin .fv-chart, .nymargin svg.lc { max-width: 100% }
+.nyh { font-size: var(--fs-body) !important }
+.nyfix li, .nysugg li { display: grid; gap: 6px; padding: 10px 2px }
+.nyfix li { grid-template-columns: 1fr auto; align-items: center }
+.nyfix li > span { display: flex; flex-direction: column; font-size: var(--fs-small) }
+.nyst { margin: 0; font-size: var(--fs-small) }
+.nyswhy p { margin: 0 0 4px }
+.nysact { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.nysnote { margin: 6px 0 0 }
+.nysform { display: grid; gap: 6px }
+.nysform fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 4px }
+.nysform input:not([type=radio]) { width: 100% }
+.nysr { font-size: var(--fs-small); display: flex; gap: 6px; align-items: center }
+.ctxconfirm { border: 1px solid var(--st-act); padding: 10px 12px; margin: 8px 0 10px; background: var(--surface) }
+.ctxconfirm p { margin: 0 0 8px; font-size: var(--fs-small) }
+.undobar { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 95; display: flex; align-items: center; gap: 14px; max-width: min(560px, calc(100vw - 32px)); padding: 10px 10px 10px 16px; background: var(--ink); color: var(--ground); font-size: var(--fs-small) }
+.undobar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.undobtn { flex: none; background: none; border: 1px solid currentColor; color: inherit; padding: 6px 12px; font: 600 var(--fs-small)/1 var(--font-sans); cursor: pointer; min-height: 32px }
+.undobtn:hover { background: color-mix(in srgb, var(--ground) 14%, transparent) }
+@media (max-width: 760px) { .undobar { bottom: calc(84px + env(safe-area-inset-bottom, 0px)) } }
+/* On a narrow screen the card sits under the floor instead of over it */
+@media (max-width: 720px) {
+  .fcard, .fcard.fcl { position: relative; transform: none; width: auto; margin-top: 8px; left: auto !important; top: auto !important }
+  .fcard::before { display: none }
+}
+@media (prefers-reduced-motion: reduce) { .floorhome { transition: none } }
+/* With the panel docked, the floor stays in view while the panel scrolls */
+@media (min-width: 1001px) { .floorhome.paneled .floorbox { position: sticky; top: 16px } }

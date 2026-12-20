@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suggestionsFrom, followupsFrom, workView, approve, dismiss, addTask, closeTask, reopenTask, madeBy, suggestionKey, WORK_MAX } from './work.mjs';
+import { suggestionsFrom, followupsFrom, workView, approve, dismiss, addTask, closeTask, reopenTask, madeBy, suggestionKey, WORK_MAX, tasksByIssue, fixedTasks } from './work.mjs';
 
 const now = 1_800_000_000;
 const ins = [{ kind: 'priority', title: 'Line A is 12% below target', action: 'Check the docking station.', href: '#/fleet/AMR-008' },
@@ -67,4 +67,26 @@ test('a suggestion a decision covers is held back with the known ones', () => {
   const sug = [{ key: 'a', title: 'A' }, { key: 'c', title: 'C', decided: { text: 'decided' } }];
   const v = workView({ suggestions: sug });
   assert.deepEqual(v.approval.map(s => s.key), ['a']); assert.deepEqual(v.known.map(s => s.key), ['c']);
+});
+
+test('a task made for a floor issue is followed until the readings no longer show it', () => {
+  const now = 1_800_000_000;
+  let items = addTask([], { title: 'H-014: check the gripper', issue: 'H-014:Gripper' }, { by: 'You', now });
+  assert.equal(items[0].issue, 'H-014:Gripper');
+  assert.equal(tasksByIssue(items).get('H-014:Gripper').title, 'H-014: check the gripper');
+  // Still on the floor, or gone but made only minutes ago: not ready to close.
+  assert.deepEqual(fixedTasks(items, ['H-014:Gripper'], now + 7200), []);
+  assert.deepEqual(fixedTasks(items, [], now + 600), []);
+  assert.equal(fixedTasks(items, [], now + 7200).length, 1);
+  items = closeTask(items, items[0].id, { by: 'You', now: now + 7300 });
+  assert.equal(tasksByIssue(items).size, 0);
+  assert.deepEqual(fixedTasks(items, [], now + 9000), []);
+  // A task with no issue is never offered as fixed.
+  assert.deepEqual(fixedTasks(addTask([], { title: 'Tidy the cell' }, { by: 'You', now }), [], now + 9000), []);
+});
+
+test('a dismissed suggestion keeps the reason given', () => {
+  const s = { key: 'h:watch::x', title: 'X' };
+  assert.equal(dismiss([], s, { by: 'You', now: 1, reason: '  Already handled  ' })[0].reason, 'Already handled');
+  assert.equal('reason' in dismiss([], s, { by: 'You', now: 1 })[0], false);
 });
