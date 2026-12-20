@@ -1,5 +1,18 @@
 # Brain
 
+## Plans
+- [[plans/01-richer-factory-notes/overview]]
+- [[plans/01-richer-factory-notes/phase-1-fact-type]]
+- [[plans/01-richer-factory-notes/phase-2-storage]]
+- [[plans/01-richer-factory-notes/phase-3-panel]]
+- [[plans/01-richer-factory-notes/phase-4-goals-in-brief]]
+- [[plans/01-richer-factory-notes/phase-5-known-problems]]
+- [[plans/01-richer-factory-notes/phase-6-cite-in-answers]]
+- [[plans/01-richer-factory-notes/phase-7-decisions]]
+- [[plans/01-richer-factory-notes/phase-8-demo-notes]]
+- [[plans/01-richer-factory-notes/phase-9-docs]]
+- [[plans/index]]
+
 ## Principles
 - [[principles]]
 - [[principles/boundary-discipline]]
@@ -14,19 +27,19 @@
 - [[principles/migrate-callers-then-delete-legacy-apis]]
 - [[principles/never-block-on-the-human]]
 - [[principles/outcome-oriented-execution]]
+- [[principles/prove-it-works]]
 - [[principles/redesign-from-first-principles]]
 - [[principles/serialize-shared-state-mutations]]
 - [[principles/subtract-before-you-add]]
-- [[principles/prove-it-works]]
 
-## Plans
-- [[plans/index]]
-
-## Notes
-- [[monitor-ursim]]
-- [[site-layout]]
-- [[metrics]]
-- [[intelligence-economics]]
-- [[supabase-outbound-requests]]
-- [[design-system]]
+## Other
 - [[connectors]]
+- [[design-system]]
+- [[factory-notes]]
+- [[intelligence-economics]]
+- [[metrics]]
+- [[monitor-ursim]]
+- [[principles]]
+- [[site-layout]]
+- [[supabase-outbound-requests]]
+
