@@ -96,7 +96,9 @@ export function connectionsPage(H, keep = null) {
   const connOf = a => r.list.find(c => c.quality.includes(a))?.name || '';
   const hooks = data.settings.hooks || {};
 
-  page(`${pageHead({ title: 'Connections', sub: 'What Halberd reads from, what it may do, and whether it is real.',
+  const W = H.words || (n => String(n)), live = count('live'), plan = count('planned'), nI = count('attention'), pl = (n, a, b) => n === 1 ? a : b;
+  const cLead = `${demo ? 'Everything here is simulated in your browser.' : `${W(live, true)} ${pl(live, 'connection is', 'connections are')} live.`} ${nI ? `${W(nI, true)} ${pl(nI, 'needs', 'need')} attention` : 'None needs attention'}${plan ? `, and ${W(plan)} ${pl(plan, 'is', 'are')} planned` : ''}.`;
+  page(`${pageHead({ title: 'Connections', lead: cLead, sub: 'What Halberd reads from, what it may do, and whether it is real.',
     status: demo ? '<span class="cxtag">Demo data, simulated</span>' : '', actions: '<a class="btn" href="#/connect">Add connection</a>' })}
 ${demo ? `<div class="banner info">${sigIcon('info')}<p>This is a demo. Robot and machine data is simulated in your browser, so no connection here is Live.${fleet ? ' Humanoids and mobile robots are shown for illustration: Halberd reads Universal Robots arms only today.' : ''}</p></div>` : ''}
 <div class="cards c1"><div><h2>Connections</h2>

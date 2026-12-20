@@ -81,8 +81,39 @@ function ask(text, ok, { danger = true } = {}) {
   });
 }
 // A record's header: a link back, the title with its status beside it, and its actions top right.
-const pageHead = ({ back, title, sub = '', status = '', actions = '' }) => `<div class="phead">${back ? `<p class="pback"><a href="${back[0]}">${esc(back[1])}</a></p>` : ''}
-<div class="phrow"><div class="phtitle"><h1>${esc(title)}</h1>${status}</div>${actions ? `<div class="phacts">${actions}</div>` : ''}</div>${sub ? `<p class="muted phsub">${sub}</p>` : ''}</div>`;
+// Top-level pages carry faint golden-section construction lines (drawn once a session in the Venetian look) and may
+// open with a one-sentence lead: what is happening and what needs attention, from the page's own figures.
+// Five open construction drawings, one per page (no closed boxes): a golden spiral, a perspective floor after Uccello,
+// two overlapping circles, compass rays after Leonardo's notebooks, and a triangle in three circles.
+const GEOS = (() => {
+  const W = 440, H = 272, f = v => +v.toFixed(1), L = (a, b, c, d, k = '') => `<line${k} x1="${f(a)}" y1="${f(b)}" x2="${f(c)}" y2="${f(d)}"/>`, C = (x, y, r, k = '') => `<circle${k} cx="${f(x)}" cy="${f(y)}" r="${f(r)}"/>`, S = ' class="soft"';
+  const spiral = (() => { let x = 0, y = 0, w = W, h = H, d = 'M 0 ' + H; const out = [];
+    for (let k = 0; k < 9; k++) { const dir = k % 4;
+      if (dir === 0) { const a = h; d += ` A ${f(a)} ${f(a)} 0 0 1 ${f(x + a)} ${f(y)}`; out.push(L(x + a, y, x + a, y + h, S)); x += a; w -= a; }
+      else if (dir === 1) { const a = w; d += ` A ${f(a)} ${f(a)} 0 0 1 ${f(x + w)} ${f(y + a)}`; y += a; h -= a; }
+      else if (dir === 2) { const a = h; d += ` A ${f(a)} ${f(a)} 0 0 1 ${f(x + w - a)} ${f(y + h)}`; w -= a; }
+      else { const a = w; d += ` A ${f(a)} ${f(a)} 0 0 1 ${f(x)} ${f(y + h - a)}`; h -= a; } }
+    return `<path d="${d}"/>${out.slice(0, 2).join('')}${L(0, H, W, 0, S)}${C(W * .618, H * .382, 6)}`; })();
+  const persp = (() => { const vx = 300, vy = 96; let o = L(0, vy, W, vy);
+    for (let k = -4; k <= 6; k++) o += L(vx, vy, vx + k * 80, H + 40, k % 2 ? S : '');
+    for (const t of [.18, .38, .62, 1]) o += L(0, vy + (H - vy) * t, W, vy + (H - vy) * t, S);
+    return o + C(vx, vy, 4); })();
+  const vesica = `${C(170, 136, 110)}${C(270, 136, 110)}${L(220, 0, 220, H, S)}${L(40, 136, 400, 136, S)}${C(220, 136, 160, S)}${C(220, 136, 4)}`;
+  const rays = (() => { const cx = W - 20, cy = H - 20; let o = '';
+    for (const r of [60, 130, 210, 300]) o += `<path${r === 130 ? S : ''} d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx} ${cy - r}"/>`;
+    for (let k = 0; k <= 6; k++) { const a = Math.PI + k * Math.PI / 12; o += L(cx, cy, cx + 320 * Math.cos(a), cy + 320 * Math.sin(a), k % 2 ? S : ''); }
+    return o + C(cx, cy, 5); })();
+  const trine = (() => { const cx = 250, cy = 150, R = 70, pts = [0, 1, 2].map(k => [cx + R * Math.cos(-Math.PI / 2 + k * 2 * Math.PI / 3), cy + R * Math.sin(-Math.PI / 2 + k * 2 * Math.PI / 3)]);
+    return pts.map(([x, y]) => C(x, y, R)).join('') + `<path${S} d="M ${pts.map(p => p.map(f).join(' ')).join(' L ')} Z"/>` + C(cx, cy, R * 2, S) + L(cx, 0, cx, H, S); })();
+  return [spiral, persp, vesica, rays, trine].map(g => `<svg class="geo" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">${g.replace(/<(line|path|circle)/g, '<$1 pathLength="1"')}</svg>`);
+})();
+const GEO_OF = { Overview: 0, Map: 1, Fleet: 3, Production: 1, Maintenance: 4, Safety: 2, Financials: 0, Intelligence: 2, Tasks: 3, Connections: 4, Routines: 3, Reports: 2, Settings: 4, Agent: 0 };
+const geoFor = title => GEOS[GEO_OF[title] ?? [...String(title)].reduce((n, c) => n + c.charCodeAt(0), 0) % GEOS.length];
+const pageHead = ({ back, title, titleHtml = '', lead = '', sub = '', status = '', actions = '' }) => `<div class="phead${back ? '' : ' ptop'}">${back ? `<p class="pback"><a href="${back[0]}">${esc(back[1])}</a></p>` : geoFor(title)}
+<div class="phrow"><div class="phtitle"><h1>${titleHtml || esc(title)}</h1>${status}</div>${actions ? `<div class="phacts">${actions}</div>` : ''}</div>${lead ? `<p class="plead">${lead}</p>` : ''}${sub ? `<p class="muted phsub">${sub}</p>` : ''}</div>`;
+// Small counts as words for lead sentences ("Two need action now"); larger ones stay as figures.
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const words = (n, cap = false) => { const w = n >= 0 && n < WORDS.length && Number.isInteger(n) ? WORDS[n] : num(n); return cap ? w[0].toUpperCase() + w.slice(1) : w; };
 const busy = async (btn, fn) => { if (btn) btn.disabled = true; try { await fn(); } catch (e) { say(e.message, true); } finally { if (btn) btn.disabled = false; } };
 const show = v => ['signInView', 'setPasswordView', 'appView'].forEach(x => { $(x).hidden = x !== v; });
 // keep: a selector whose element should stay where it is on screen (switching a robot's sections keeps the section
@@ -90,6 +121,8 @@ const show = v => ['signInView', 'setPasswordView', 'appView'].forEach(x => { $(
 const page = (html, tab, cls = '', keep = null) => {
   const anchor = keep && document.querySelector(keep), y = anchor ? anchor.getBoundingClientRect().top : null;
   $('page').innerHTML = html;
+  // The construction lines draw once per session; after that they are simply there.
+  if (!document.documentElement.dataset.geo && /class="phead ptop/.test(html)) { document.documentElement.dataset.geo = 'drawing'; setTimeout(() => { document.documentElement.dataset.geo = 'done'; }, 2600); }
   $('page').className = cls;
   document.body.classList.toggle('wideapp', cls === 'wide');
   // Older pages sit under the section of the command centre they belong to.
@@ -2388,7 +2421,9 @@ function rulesPage(id) {
   const rules = rulesOf(), s = state.data.settings, month = rules.length ? fireRules(rules, ruleCtx(30)) : [];
   const count = r => month.filter(f => f.rule.id === r.id).length, last = r => month.find(f => f.rule.id === r.id);
   const fired = ruleFirings().slice(0, 12);
-  page(`${pageHead({ title: 'Routines', sub: 'Work Halberd does on its own: when something happens on the line and it matches what you set, Halberd tells people, with a to-do, a note on the timeline, a chat post, a work order or an email. Routines never send anything to a machine.',
+  const on = rules.filter(r => r.on !== false).length, wk = ruleFirings().length;
+  const rLead = rules.length ? `${words(on, true)} of ${words(rules.length)} ${rules.length === 1 ? 'routine is' : 'routines are'} on, and they went off ${wk === 1 ? 'once' : `${words(wk)} times`} in the last 7 days.` : 'No routines yet. Start from one below.';
+  page(`${pageHead({ title: 'Routines', lead: rLead, sub: 'Work Halberd does on its own: when something happens on the line and it matches what you set, Halberd tells people, with a to-do, a note on the timeline, a chat post, a work order or an email. Routines never send anything to a machine.',
     actions: `<a class="btn" href="#/rules/new" id="newRule">New routine</a>` })}
 <div class="tablewrap"><table class="ruletable"><caption class="vh">Routines on this site</caption>
 <thead><tr><th scope="col">On</th><th scope="col">Routine</th><th scope="col">Last 30 days</th></tr></thead><tbody>
@@ -2626,7 +2661,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const CMD = commandPages({ anNav, state, page, pageHead, esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage, busy, say, saveSettings });
+const CMD = commandPages({ anNav, state, page, pageHead, words, esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage, busy, say, saveSettings });
 // Old addresses keep working: each opens the section it now belongs to.
 const to = h => () => { location.replace(h); };
 // The count beside Tasks in the sidebar: suggestions waiting for approval.
@@ -2659,8 +2694,8 @@ function planJob(text) {
   if (best && best[0] > 0) { state.ruleDraft = structuredClone({ id: newRuleId(), on: true, ...best[1] }); location.hash = '#/rules/new'; return best[1].name; }
   location.hash = '#/rules'; return null;
 }
-const AG = { page, pageHead, esc, mark, state, say, saveList, myName, busy, extras: agentExtras, planJob, confirm: ask, facts: { list: factsOf, save: saveFact, edit: editFact, close: closeFact, reopen: reopenFact, remove: deleteFact }, siteKey: () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site') };
-const ROUTES = { tasks: () => { const kit = agentKit(); workPage({ state, page, pageHead, say, saveList, myName, kit, rows: kit.rows, siteKey: AG.siteKey, busy }); }, agent: a => { const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }, investigation: id => { const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, connections: () => connectionsPage({ state, page, pageHead, say, ask }), account: accountPage, factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id }), handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
+const AG = { page, pageHead, words, esc, mark, state, say, saveList, myName, busy, extras: agentExtras, planJob, confirm: ask, facts: { list: factsOf, save: saveFact, edit: editFact, close: closeFact, reopen: reopenFact, remove: deleteFact }, siteKey: () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site') };
+const ROUTES = { tasks: () => { const kit = agentKit(); workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, siteKey: AG.siteKey, busy }); }, agent: a => { const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }, investigation: id => { const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: accountPage, factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id }), handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;

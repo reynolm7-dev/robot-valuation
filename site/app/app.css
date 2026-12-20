@@ -1592,3 +1592,4 @@ a.kpi.kc { color: var(--ink) }
 .railgrp { display: contents }
 .railx, .railsub, .railfold { display: none }
 .top .lockup { display: none }
+.phead .geo { display: none }

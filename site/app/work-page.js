@@ -61,7 +61,7 @@ export function markWaiting(n) {
   el.closest('a')?.setAttribute('aria-label', n ? `Tasks, ${n} waiting for approval` : 'Tasks');
 }
 
-export function workPage({ state, page, pageHead, say, saveList, myName, kit, rows, siteKey, busy }) {
+export function workPage({ state, page, pageHead, words = n => String(n), say, saveList, myName, kit, rows, siteKey, busy }) {
   const v = workState({ state, kit, rows, siteKey });
   markWaiting(v.approval.length);
   const items = () => state.data.settings.work || [];
@@ -90,7 +90,9 @@ ${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted"
   const group = (id, title, list, row, empty) => `<section class="wk-grp" aria-labelledby="${id}"><h2 id="${id}">${title} <span class="wk-n">${list.length}</span></h2>
 <ul class="wk-list">${list.length ? list.map(row).join('') : `<li class="wk-empty muted">${empty}</li>`}</ul></section>`;
 
-  page(`${pageHead({ title: 'Tasks', sub: 'Work for people. Halberd suggests tasks from what it finds; a person approves, owns and closes each one. Nothing here is sent to a machine.',
+  const nA = v.approval.length, nO = v.open.length, pl = (n, a, b) => n === 1 ? a : b;
+  const tLead = `${nA ? `${words(nA, true)} ${pl(nA, 'suggestion waits', 'suggestions wait')} for your approval` : 'Nothing waits for your approval'}, and ${words(nO)} ${pl(nO, 'task is', 'tasks are')} open.`;
+  page(`${pageHead({ title: 'Tasks', lead: tLead, sub: 'Work for people. Halberd suggests tasks from what it finds; a person approves, owns and closes each one. Nothing here is sent to a machine.',
     actions: '<button type="button" class="btn" id="wkAddBtn" aria-expanded="false" aria-controls="wkAdd">Add a task</button>' })}
 <form id="wkAdd" class="wk-add" hidden><label>What needs doing <input name="title" maxlength="160" required autocomplete="off"></label>
 <label>Owner <input name="owner" maxlength="80" autocomplete="off" placeholder="Name or team"></label><label>Due <input name="due" type="date"></label>

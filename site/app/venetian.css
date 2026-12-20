@@ -435,3 +435,28 @@
 [data-look="venetian"] .printcard:hover b, [data-look="venetian"] .tmpl:hover b { text-decoration: underline; text-underline-offset: 3px }
 [data-look="venetian"] .printcard:hover, [data-look="venetian"] .tmpl:hover { border-top-color: var(--accent); background: transparent }
 [data-look="venetian"] .tmpl { display: grid; align-content: start; justify-items: start; gap: 4px; min-height: 0 }
+
+/* 14. Page openings: construction lines and a lead sentence (borrowed from geometric construction drawings) */
+[data-look="venetian"] .phead.ptop { position: relative; isolation: isolate; overflow: hidden; padding-top: 12px; padding-bottom: 8px }
+[data-look="venetian"] .phead .geo { display: block; position: absolute; top: 4px; bottom: 4px; right: 0; height: calc(100% - 8px); width: min(440px, 38%); z-index: -1; pointer-events: none }
+[data-look="venetian"] .phead .geo * { fill: none; stroke: var(--gold-mark); stroke-width: .8; vector-effect: non-scaling-stroke; opacity: .5 }
+[data-look="venetian"] .phead .geo .soft { opacity: .25 }
+[data-look="venetian"][data-geo="drawing"] .phead .geo * { stroke-dasharray: 1; stroke-dashoffset: 1; animation: geo-draw 2.2s cubic-bezier(.2,.6,.2,1) forwards }
+[data-look="venetian"][data-geo="drawing"] .phead .geo :nth-child(2) { animation-delay: .2s }
+[data-look="venetian"][data-geo="drawing"] .phead .geo :nth-child(3) { animation-delay: .3s }
+[data-look="venetian"][data-geo="drawing"] .phead .geo :nth-child(4) { animation-delay: .45s }
+[data-look="venetian"][data-geo="drawing"] .phead .geo :nth-child(n+5) { animation-delay: .6s }
+@keyframes geo-draw { to { stroke-dashoffset: 0 } }
+@media (prefers-reduced-motion: reduce) { [data-look="venetian"] .phead .geo * { animation: none !important; stroke-dasharray: none !important } }
+[data-look="venetian"] .phead h1 i { font-style: italic; font-weight: 500; color: var(--accent) }
+[data-look="venetian"] .plead { display: flow-root; max-width: 30em; margin: 14px 0 4px; font: 500 22px/1.4 var(--font-head); font-variant-numeric: lining-nums; color: var(--ink); text-wrap: pretty }
+[data-look="venetian"] .plead::first-letter { float: left; font: 600 68px/.8 var(--font-head); color: var(--accent); padding: 6px 10px 0 0 }
+[data-look="venetian"] .plead + .phsub { margin-top: 6px; font-size: var(--fs-small) }
+[data-look="venetian"] .plead a { color: inherit; text-decoration-color: var(--rule-strong); text-underline-offset: 4px }
+@media (max-width: 900px) { [data-look="venetian"] .phead .geo { width: 46%; opacity: .7 } }
+@media (max-width: 560px) {
+  [data-look="venetian"] .phead .geo { display: none }
+  [data-look="venetian"] .plead { font-size: 19px }
+  [data-look="venetian"] .plead::first-letter { font-size: 54px }
+}
+.plead { margin: 8px 0 4px; font-size: var(--fs-lead) }

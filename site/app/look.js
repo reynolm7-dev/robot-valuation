@@ -1,7 +1,7 @@
 /* The app's look. Venetian stone is the default since the redesign's phase 4 (December 2026). ?look=classic brings
    back the charcoal and brass look on this device for a while; ?look=venetian or ?look=off returns to the default. */
 (function () {
-  var FONTS = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500..700&family=Source+Sans+3:wght@400..700&display=swap';
+  var FONTS = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500..700;1,500&family=Source+Sans+3:wght@400..700&display=swap';
   var look = 'venetian', nav = '';
   try {
     var q = new URLSearchParams(location.search).get('look');
