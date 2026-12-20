@@ -1,6 +1,6 @@
 # Halberd colour system: Venetian stone (proposal, December 2026)
 
-Status: **proposed, not built**. This is the documented colour system for the redesign's phase 3, written before any implementation. It replaces the charcoal-and-brass tokens only when the redesign is approved. The research behind it is in [README.md](README.md) and [board.html](board.html).
+Status: **built as a preview (phase 3, 20 December 2026)** in `site/app/venetian.css`. It applies wherever `data-look="venetian"` is set: always on the design system page (`#/system`), and across the app on a device that opened it with `?look=venetian` (`?look=off` turns it off). The charcoal-and-brass look stays the default until the rollout in phase 4. The research behind it is in [README.md](README.md) and [board.html](board.html).
 
 Direction: *Venetian Renaissance meets modern industrial intelligence.* Warm light grounds, restrained Venetian blue, sophisticated neutral surfaces, fine separators. The paintings give the relationships between colours, never pictures for the interface.
 

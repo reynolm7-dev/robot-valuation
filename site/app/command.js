@@ -1101,7 +1101,7 @@ function mapPanel(all) {
   if (!r) {
     const need = [...all.rows, ...all.machines].filter(x => x.level === 'act' || x.level === 'watch').sort((a, b) => (a.level === 'act' ? 0 : 1) - (b.level === 'act' ? 0 : 1));
     return `<h3>Needs attention</h3>${need.length ? `<ul class="pneed">${need.map(x => { const top = (x.findings || []).find(f => f.level === x.level);
-      return `<li class="${x.level}"><button type="button" data-pick="${esc(x.id)}"><span class="lvl ${x.level}">${H.mark(x.level)}${LEVEL[x.level]}</span><b>${esc(x.name)}</b>${top ? `<span class="small muted">${esc(top.check)}</span>` : ''}</button></li>`; }).join('')}</ul>` : learnNote(all.rows) ? `<p class="small">${learnNote(all.rows)}</p>` : `<p><span class="lvl ok">${H.mark('ok')}OK</span> Every robot and machine is at its normal.</p>`}
+      return `<li class="${x.level}"><button type="button" class="pick" data-pick="${esc(x.id)}"><span class="lvl ${x.level}">${H.mark(x.level)}${LEVEL[x.level]}</span><b>${esc(x.name)}</b>${top ? `<span class="small muted">${esc(top.check)}</span>` : ''}</button></li>`; }).join('')}</ul>` : learnNote(all.rows) ? `<p class="small">${learnNote(all.rows)}</p>` : `<p><span class="lvl ok">${H.mark('ok')}OK</span> Every robot and machine is at its normal.</p>`}
 <p class="small muted cardfoot">Select one here or on the plan, or tab to it and press Enter, to see what it is doing and how it is.</p>`;
   }
   const f = (r.findings || []).filter(x => x.level === 'act' || x.level === 'watch');

@@ -263,3 +263,28 @@ No calculations, data or routes were changed.
 - One asset address.
 - Tooltips in place of `title`.
 - Folding the older pages' layouts into the shared panels.
+
+## Venetian stone (redesign phase 3, 20 December 2026)
+
+The redesign's design system is built as a preview beside the current one. Nothing changes for anyone who has not
+turned it on.
+
+- **Tokens and components:** `site/app/venetian.css`, loaded last. Every rule is scoped to `[data-look="venetian"]`,
+  so the file does nothing until that attribute is set. It maps the old token names (`--ground`, `--brass`, `--sig-*`,
+  `--map-*`, `--font-head` and so on) to the new palette, so every existing page takes the look without page changes.
+- **Turning it on:** `site/app/look.js` reads `?look=venetian` or `?look=off`, remembers the choice on the device and
+  loads the two fonts (Cormorant Garamond and Source Sans 3, variable, from Google Fonts) only when the look is on.
+  In the look, light is the default and `data-theme="vault"` is night.
+- **The reference page:** `#/system` always renders in the new look and documents it: rules, colour (light and night),
+  type, the halberd mark, space and motion, provenance labels, the figure strip, the needs-attention list with its side
+  panel, the open table, charts, controls and status. A button on the page turns the preview on or off for the app.
+- **New components:** `.v-sec` (section header), `.v-figures` (figure strip), `.prov` (observed, simulated,
+  predicted, suggestion), `.v-todo` (needs attention), `.v-side` (the side panel), `.v-record`, `.v-table`, `.v-bar`
+  and `.v-mark`. The mark is also `site/brand/halberd-mark.svg`.
+- **What it changes on existing components:** panels lose their frames (a title, a rule and space instead), the KPI and
+  metric strips become figure strips, tables lose their frame and column lines, issue lists become open rows,
+  buttons turn Venetian blue with a 4 px radius, and the rail, header and outliner sit on the page.
+- **Known gaps for phase 4:** the Agent page keeps its own note palette (`agent.css`), charts still scale their
+  labels with their width, and the header still uses the Grenze Gotisch wordmark.
+- **Checks:** every text colour passes WCAG AA on ground, surface and sunken in both themes; `npm test` and
+  `npm run check:site` pass with the current default look.

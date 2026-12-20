@@ -316,7 +316,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
 // Runs after each render and whenever a page fills in a part later (the line summary, traced parts, a robot tab).
 function frameSections(root = $('page')) {
   const parents = new Set([...root.querySelectorAll('h2')].map(h => h.parentElement)
-    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead, .ag-note, .ag-side, .ax')));
+    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead, .ag-note, .ag-side, .ax, .v-sec, .v-side')));
   for (const p of parents) {
     let win = null;
     for (const el of [...p.children]) {
@@ -2662,8 +2662,10 @@ const ROUTES = { tasks: () => { const kit = agentKit(); workPage({ state, page, 
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;
-  const label = () => { const light = root.dataset.theme === 'porcelain'; btn.textContent = light ? 'Dark' : 'Light'; btn.setAttribute('aria-label', light ? 'Switch to the dark theme' : 'Switch to the light theme'); };
-  btn.onclick = () => { root.dataset.theme = root.dataset.theme === 'porcelain' ? 'vault' : 'porcelain'; try { localStorage.setItem('assay-theme', root.dataset.theme); } catch (x) {} label(); };
+  // In the Venetian preview light is the default and only an explicit "vault" is dark.
+  const isLight = () => root.dataset.look === 'venetian' ? root.dataset.theme !== 'vault' : root.dataset.theme === 'porcelain';
+  const label = () => { const light = isLight(); btn.textContent = light ? 'Dark' : 'Light'; btn.setAttribute('aria-label', light ? 'Switch to the dark theme' : 'Switch to the light theme'); };
+  btn.onclick = () => { root.dataset.theme = isLight() ? 'vault' : 'porcelain'; try { localStorage.setItem('assay-theme', root.dataset.theme); } catch (x) {} label(); };
   label();
 }
 bindTheme();

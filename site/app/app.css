@@ -10,7 +10,7 @@ a { color: var(--ink) }
 .top .plate .crest { fill: var(--accent) }
 .top nav { display: flex; gap: 16px; align-items: center; font-size: var(--fs-body) }
 main { padding-top: 32px; padding-bottom: 64px }
-h1 { font: 700 clamp(34px, 4vw, 48px)/1.05 "Grenze", Georgia, serif; margin: 0 0 12px }
+h1 { font: 700 clamp(34px, 4vw, 48px)/1.05 var(--font-head); margin: 0 0 12px }
 h2 { font: 600 var(--fs-h2)/1.2 var(--font-display); letter-spacing: .01em; margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--ink) }
 h3 { font: 600 var(--fs-lead)/1.3 var(--font-sans); margin: 0 0 6px }
 p { margin: 0 0 12px; max-width: 70ch }
@@ -180,7 +180,7 @@ tbody tr:has(.rowlink):hover { background: var(--surface-sunken) }
 
 /* ---- Robots: the factory floor ------------------------------------------------------------------------------------ */
 .wideapp .top .in, .wideapp main { max-width: 1360px }
-.wideapp .fhead h1, .fpanel h2, .cellcard h3 { font-family: "Grenze", Georgia, serif; text-transform: none; letter-spacing: 0 }
+.wideapp .fhead h1, .fpanel h2, .cellcard h3 { font-family: var(--font-head); text-transform: none; letter-spacing: 0 }
 .wideapp .fhead h1 { font-size: clamp(34px, 4vw, 52px); line-height: 1.05; font-weight: 700; margin-bottom: 8px }
 .fgrid2 { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 20px }
 .fcells { grid-area: cells; display: grid; gap: 12px }
@@ -191,7 +191,7 @@ tbody tr:has(.rowlink):hover { background: var(--surface-sunken) }
 .fpbar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px }
 .fpbar h2 { margin: 0 }
 .fbig { margin: 0 0 8px; color: var(--ink-muted) }
-.fbig b { display: block; font: 700 var(--fs-display)/1 "Barlow Condensed", sans-serif; color: var(--ink); font-variant-numeric: tabular-nums }
+.fbig b { display: block; font: 700 var(--fs-display)/1 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums }
 
 .cellcard { display: block; color: var(--ink); text-decoration: none; background: var(--surface); border: 1px solid var(--hairline); border-left: 4px solid var(--steel); padding: 14px 16px }
 .cellcard:hover { border-color: var(--rule-strong); border-left-color: inherit }
@@ -201,7 +201,7 @@ tbody tr:has(.rowlink):hover { background: var(--surface-sunken) }
 .cellcard h3 { margin: 0; font-size: var(--fs-h2); line-height: 24px; font-weight: 600 }
 .cellcard p { margin: 2px 0 0 }
 .ccbig { margin-top: 10px !important; color: var(--ink-muted); font-size: var(--fs-table) }
-.ccbig b { font: 700 var(--fs-metric)/1 "Barlow Condensed", sans-serif; color: var(--ink); margin-right: 6px; font-variant-numeric: tabular-nums }
+.ccbig b { font: 700 var(--fs-metric)/1 var(--font-display); color: var(--ink); margin-right: 6px; font-variant-numeric: tabular-nums }
 .ccstats { display: grid; grid-template-columns: auto auto 1fr; gap: 12px; margin: 10px 0; padding: 10px 0; border-block: 1px solid var(--hairline) }
 .ccstats div { min-width: 0 } .ccstats dt { font-size: var(--fs-micro); color: var(--ink-muted) } .ccstats dd { margin: 0; font-weight: 600; font-size: var(--fs-table); font-variant-numeric: tabular-nums }
 .ccflags { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-table) }
@@ -241,15 +241,15 @@ svg.floor { display: block; width: 100%; height: auto; max-height: 520px; overfl
 .floor .fl-tag line { stroke: var(--ink-muted); stroke-width: 1 } .floor .fl-tag circle { fill: var(--ink-muted) }
 .floor .fl-tag.lv-watch line { stroke: var(--sig-watch) } .floor .fl-tag.lv-watch circle { fill: var(--sig-watch) }
 .floor .fl-tag.lv-act line { stroke: var(--flagged) } .floor .fl-tag.lv-act circle { fill: var(--flagged) }
-.floor .fl-name { font: 600 var(--fs-lead) "Grenze", Georgia, serif; fill: var(--ink) }
-.floor .fl-note { font: 500 var(--fs-small) "Barlow", sans-serif; fill: var(--ink-muted) }
+.floor .fl-name { font: 600 var(--fs-lead) var(--font-head); fill: var(--ink) }
+.floor .fl-note { font: 500 var(--fs-small) var(--font-sans); fill: var(--ink-muted) }
 .floor .fl-tag.lv-watch .fl-note { fill: var(--sig-watch) } .floor .fl-tag.lv-act .fl-note { fill: var(--flagged) }
-.floor .fl-bn { font: 600 var(--fs-small) "Barlow", sans-serif; fill: var(--ink) }
+.floor .fl-bn { font: 600 var(--fs-small) var(--font-sans); fill: var(--ink) }
 
 svg.timeline { display: block; width: 100%; height: auto }
-.timeline .tl-day { font: 500 var(--fs-small) "Barlow", sans-serif; fill: var(--ink-muted) }
+.timeline .tl-day { font: 500 var(--fs-small) var(--font-sans); fill: var(--ink-muted) }
 .timeline .tl-rule { stroke: var(--hairline); stroke-width: 1 }
-.timeline .tl-name { font: 600 var(--fs-table) "Barlow", sans-serif; fill: var(--ink) }
+.timeline .tl-name { font: 600 var(--fs-table) var(--font-sans); fill: var(--ink) }
 .timeline .tl-shift { fill: color-mix(in srgb, var(--steel) calc(var(--v) * 100%), var(--surface-sunken, #0a0a0b)) }
 .timeline .tl-stop { fill: var(--flagged); stroke: var(--surface); stroke-width: 1 }
 .timeline a:hover .tl-stop, .timeline a:focus-visible .tl-stop { fill: var(--select) }
@@ -340,7 +340,7 @@ button.achip { cursor: pointer; font: inherit; font-size: var(--fs-table) }
 .fpanel, .vpanel { border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px }
 .vpanel { background: var(--surface); min-width: 0 }
 .vphead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 12px; padding: 14px 18px; background: var(--surface-sunken); border-bottom: 1px solid var(--rule-strong) }
-.vphead h2 { margin: 0; padding: 0; border: 0; font: 700 var(--fs-metric-s)/1.05 "Grenze", Georgia, serif; text-transform: none; letter-spacing: 0 }
+.vphead h2 { margin: 0; padding: 0; border: 0; font: 700 var(--fs-metric-s)/1.05 var(--font-head); text-transform: none; letter-spacing: 0 }
 .vphead .spec { margin: 4px 0 0; font: var(--fs-small)/1.4 var(--font-mono); color: var(--ink-muted) }
 .vphead .btn { min-height: 40px; padding: 0 12px; font-size: var(--fs-table); white-space: nowrap }
 .vptabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--hairline); padding: 0 10px }
@@ -376,7 +376,7 @@ button.achip { cursor: pointer; font: inherit; font-size: var(--fs-table) }
 /* ---- Every page after the shell: sections as framed windows with a header band, ledger tables, panel tabs ---- */
 .win { background: var(--surface); border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px; margin: 20px 0 0; min-width: 0 }
 .winhead { background: color-mix(in srgb, var(--surface) 93%, var(--ink)); border-bottom: 1px solid var(--rule-strong); padding: 10px 18px }
-.winhead h2 { margin: 0 !important; padding: 0; border: 0; font: 700 var(--fs-h2)/1.2 "Grenze", Georgia, serif; text-transform: none; letter-spacing: 0 }
+.winhead h2 { margin: 0 !important; padding: 0; border: 0; font: 700 var(--fs-h2)/1.2 var(--font-head); text-transform: none; letter-spacing: 0 }
 .winbody { padding: 16px 18px 4px; min-width: 0 }
 .winbody > :last-child { margin-bottom: 14px }
 .win table, .win figure, .win .tiles, .win .bars, .win .heat { background: var(--ground) }
@@ -411,13 +411,13 @@ kbd { font: 500 var(--fs-micro)/1 Barlow, system-ui, sans-serif; border: 1px sol
 :root { --font-mono: Barlow, system-ui, sans-serif }
 code, .code, textarea, .share { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace }
 td.num, .stats dd, .fig .v, .tipkv, .bars .val, .heat, .outliner .n, .chip, .ccstats dd, .vphead .spec, .tick, .lab { font-variant-numeric: tabular-nums }
-h2 { font-family: "Grenze", Georgia, serif; font-weight: 700; text-transform: none; letter-spacing: 0 }
+h2 { font-family: var(--font-head); font-weight: 700; text-transform: none; letter-spacing: 0 }
 .card.robot h3, .tile .lv, .rtabs a, .fig .v .lvl, .tiph, .achip .w, .outliner h2, .outliner h3, .vptabs a, .vpstatus,
 .as-btn, .as-hallmark__mark { text-transform: none; letter-spacing: 0 }
 th { font-weight: 600; font-size: var(--fs-small) }
 .fig .v { font-weight: 600 }
 .achip .w, .outliner h3, .vpstatus, .fig .v .lvl, .tile .lv { font-family: var(--font-sans) }
-.outliner h2, .tiph { font-family: "Grenze", Georgia, serif; font-weight: 700; font-size: var(--fs-lead) }
+.outliner h2, .tiph { font-family: var(--font-head); font-weight: 700; font-size: var(--fs-lead) }
 /* Status chips pinned over the cells in the live 3D view */
 .f3dwrap { position: relative }
 .f3dmarks { position: absolute; inset: 0; pointer-events: none; overflow: hidden }
@@ -634,7 +634,7 @@ details.why:not([open]) { padding-bottom: 10px }
 .flinks .fresh { color: var(--ink-muted) }
 .printset { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 0 0 18px }
 .printcard { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px; background: var(--surface); color: var(--ink); text-decoration: none }
-.printcard b { font: 700 var(--fs-lead)/1.2 "Grenze", Georgia, serif }
+.printcard b { font: 700 var(--fs-lead)/1.2 var(--font-head) }
 .printcard span { font-size: var(--fs-table); color: var(--ink-muted) }
 .printcard:hover { border-color: var(--ink) }
 
@@ -733,7 +733,7 @@ body.tvmode .shell main { max-width: none; margin: 0; padding: clamp(12px, 2vw, 
 .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 16px }
 .app { display: grid; grid-template-rows: auto 1fr auto; gap: 6px; padding: 16px; background: var(--surface); border: 1px solid var(--rule-strong); outline: 1px solid var(--hairline); outline-offset: -5px; color: var(--ink); text-decoration: none }
 .app:hover { border-color: var(--ink) }
-.apph { display: flex; justify-content: space-between; gap: 10px; align-items: baseline } .apph b { font: 700 var(--fs-lead)/1.2 "Grenze", Georgia, serif }
+.apph { display: flex; justify-content: space-between; gap: 10px; align-items: baseline } .apph b { font: 700 var(--fs-lead)/1.2 var(--font-head) }
 .appst { font-size: var(--fs-small); color: var(--ink-muted); white-space: nowrap } .appst.on { color: var(--sig-ok); font-weight: 600 }
 .appgo { justify-self: start; font: 600 var(--fs-small)/1 var(--font-sans); padding: 8px 10px; border: 1px solid var(--rule-strong); margin-top: 4px }
 @media (max-width: 720px) {
@@ -852,11 +852,11 @@ button.danger { background: var(--flagged); border-color: var(--flagged); color:
 .tmpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px }
 .tmpl { display: grid; gap: 6px; text-align: left; padding: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong); font: inherit; cursor: pointer }
 .tmpl:hover, .tmpl:focus-visible { border-color: var(--select) }
-.tmpl b { font: 700 var(--fs-lead)/1.2 "Grenze", Georgia, serif }
+.tmpl b { font: 700 var(--fs-lead)/1.2 var(--font-head) }
 .ruleform { display: grid; gap: 16px; max-width: 640px }
 .ruleform > label, .rstep label:not(.chk) { display: grid; gap: 4px }
 .rstep { display: grid; gap: 12px; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--rule-strong); border-left: 3px solid var(--info); background: var(--surface) }
-.rstep legend { padding: 0 6px; font: 700 var(--fs-lead)/1 "Grenze", Georgia, serif }
+.rstep legend { padding: 0 6px; font: 700 var(--fs-lead)/1 var(--font-head) }
 .rstep p { margin: 0 }
 .rrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
 .rchecks { display: flex; flex-wrap: wrap; gap: 6px 16px }
@@ -877,7 +877,7 @@ button.danger { background: var(--flagged); border-color: var(--flagged); color:
 .kpi:first-child { border-left: 0 }
 a.kpi:hover, a.kpi:focus-visible { background: var(--surface-sunken) }
 .kpil { font: 600 var(--fs-table)/1.2 var(--font-sans); color: var(--ink-muted) }
-.kpiv { font: 700 var(--fs-metric-s)/1 "Grenze", Georgia, serif; font-variant-numeric: tabular-nums }
+.kpiv { font: 700 var(--fs-metric-s)/1 var(--font-head); font-variant-numeric: tabular-nums }
 .kpis2 { font-size: var(--fs-small); line-height: 18px; color: var(--ink-muted) }
 .kpis2 .delta { margin-left: 4px }
 .delta.flat { color: var(--ink-muted); font-weight: 500 }
@@ -965,7 +965,7 @@ a.kpi:hover, a.kpi:focus-visible { background: var(--surface-sunken) }
 
 /* ---- Level rows of self-contained cards: every card in a row is the same height, nothing spills ---------------- */
 .sechead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 28px 0 0 }
-.sechead h2.plainh { margin: 0; font: 700 var(--fs-h2)/1.2 "Grenze", Georgia, serif; border: 0; padding: 0 }
+.sechead h2.plainh { margin: 0; font: 700 var(--fs-h2)/1.2 var(--font-head); border: 0; padding: 0 }
 .cards { display: grid; gap: 16px; margin-top: 12px; align-items: stretch; grid-template-columns: minmax(0, 1fr) }
 .cards.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 .cards.c21 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) }
@@ -1044,7 +1044,7 @@ dialog.fixdlg .fixopt input { width: auto; min-height: 0; margin: 0; flex: none 
 .kpis .kpi.ok { box-shadow: inset 0 3px 0 var(--sig-ok) } .kpis .kpi.watch { box-shadow: inset 0 3px 0 var(--sig-watch) } .kpis .kpi.act { box-shadow: inset 0 3px 0 var(--sig-act) }
 .kpi p { margin: 0 }
 .kpi .kk { font: 600 var(--fs-table)/1.2 var(--font-sans); color: var(--ink-muted) }
-.kpi .kv { font: 700 var(--fs-metric)/1 "Grenze", Georgia, serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+.kpi .kv { font: 700 var(--fs-metric)/1 var(--font-head); font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
 .kpi .ks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: 600 var(--fs-small)/1.3 var(--font-sans) }
 .kpi .ks .kn { font-weight: 500; color: var(--ink-muted) }
 .kpi .khow { font-size: var(--fs-small); line-height: 1.4; color: var(--ink-muted) }
@@ -1055,7 +1055,7 @@ dialog.fixdlg .fixopt input { width: auto; min-height: 0; margin: 0; flex: none 
 .kinds a { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; padding: 12px 14px; background: var(--ground); color: var(--ink); text-decoration: none; height: 100% }
 .kinds a:hover { background: var(--surface-sunken) }
 .kinds .kname { font: 600 var(--fs-body)/1.2 var(--font-display); letter-spacing: .03em }
-.kinds .kcount { font: 700 var(--fs-metric-s)/1 "Grenze", Georgia, serif }
+.kinds .kcount { font: 700 var(--fs-metric-s)/1 var(--font-head) }
 .kinds .kstate, .kinds .small { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-small) }
 .kinds .kstate .mark { width: 15px; height: 15px; margin-right: 4px }
 .alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
@@ -1115,7 +1115,7 @@ table.mini { font-size: var(--fs-table) } table.mini .n { text-align: right; fon
 .listbar .srch { flex: 1 1 260px; max-width: 420px } .listbar .srch input { width: 100% }
 
 .nowc { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px }
-.nowc li { gap: 8px; font-size: var(--fs-body) } .nowc b { font: 700 var(--fs-h2)/1 "Grenze", Georgia, serif; color: var(--ink) } .nowc span { color: var(--ink-muted); font-weight: 500 }
+.nowc li { gap: 8px; font-size: var(--fs-body) } .nowc b { font: 700 var(--fs-h2)/1 var(--font-head); color: var(--ink) } .nowc span { color: var(--ink-muted); font-weight: 500 }
 .kpis + .cards .minih, .win .minih { margin-top: 14px }
 .obar { display: inline-block; width: 64px; height: 8px; margin-right: 8px; background: var(--surface-sunken); border: 1px solid var(--hairline); vertical-align: 0 }
 .obar i { display: block; height: 100%; background: var(--sig-ok) } .obar.watch i { background: var(--sig-watch) } .obar.act i { background: var(--sig-act) }
@@ -1168,7 +1168,7 @@ table.ftable td:first-child > a { display: inline-flex; align-items: center; gap
 .metric:hover { background: var(--surface-sunken) } .metric:hover .mk { color: var(--ink) }
 .metric:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
 .metric .mk { font: 600 var(--fs-table)/1.2 var(--font-sans); color: var(--ink-muted) }
-.metric .mv { font: 700 var(--fs-display)/1 "Grenze", Georgia, serif; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap }
+.metric .mv { font: 700 var(--fs-display)/1 var(--font-head); font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap }
 .metric .mv small { font: 500 var(--fs-table)/1 var(--font-sans); color: var(--ink-muted) }
 .metric .mfoot { display: flex; align-items: end; justify-content: space-between; gap: 10px; align-self: end }
 .metric .delta { font: 500 var(--fs-small)/1.3 var(--font-sans); color: var(--ink-muted); display: inline-flex; align-items: center; gap: 4px }
@@ -1372,7 +1372,7 @@ a.sname { display: inline-flex; align-items: center; gap: 6px; white-space: nowr
 /* Rail groups: Monitor, Manage, Understand, Money, Settings. */
 .railsep { display: block; width: 28px; height: 1px; margin: 6px auto; background: var(--hairline) }
 @media (max-width: 1100px) { .railsep { display: none } }
-p.sechead { font: 700 var(--fs-metric-s)/1.2 "Grenze", Georgia, serif; color: var(--ink); margin: 28px 0 4px }
+p.sechead { font: 700 var(--fs-metric-s)/1.2 var(--font-head); color: var(--ink); margin: 28px 0 4px }
 .anfilters { margin: 12px 0 4px }
 /* Day 1 email: the text to copy, in the body face so it reads like the email it becomes. */
 textarea.mailtext { width: 100%; font: var(--fs-body)/1.5 var(--font-sans); margin-top: 12px; resize: vertical }
@@ -1387,9 +1387,9 @@ textarea.mailtext { width: 100%; font: var(--fs-body)/1.5 var(--font-sans); marg
 .vlab { font: 500 var(--fs-small)/1 var(--font-sans); color: var(--ink-muted) }
 .planmap .pstat { font: 700 var(--fs-micro) var(--font-sans) } .planmap .pstat.act { fill: var(--sig-act) } .planmap .pstat.watch { fill: var(--sig-watch) }
 .pneed { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px }
-.pneed button { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; text-align: left; align-items: baseline; min-height: 44px; padding: 8px 10px; background: transparent; color: var(--ink); border: 1px solid var(--hairline); border-left: 3px solid var(--sig-watch); font: 400 var(--fs-table)/1.3 var(--font-sans) }
+.pneed li button { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; text-align: left; align-items: baseline; min-height: 44px; padding: 8px 10px; background: transparent; color: var(--ink); border: 1px solid var(--hairline); border-left: 3px solid var(--sig-watch); font: 400 var(--fs-table)/1.3 var(--font-sans) }
 .pneed li.act button { border-left-color: var(--sig-act) }
-.pneed button:hover { border-color: var(--rule-strong) }
+.pneed li button:hover { border-color: var(--rule-strong) }
 .pneed .lvl { grid-row: span 2; display: inline-flex; gap: 6px; align-items: center; font-weight: 600 }
 .pneed .small { grid-column: 2 }
 .prow { display: flex; flex-wrap: wrap; gap: 8px }
