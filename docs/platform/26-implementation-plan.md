@@ -2,6 +2,32 @@
 
 Stage 6 of the design discovery. It turns the approved direction ([25-design-direction.md](25-design-direction.md)) and the approved home-screen prototype into build phases for the app in `site/app/`, with the engine in `monitor/`.
 
+## Checked against the full redesign brief
+
+The founder re-sent the full redesign brief on 20 Dec 2026, after this plan was first written. Its Phases 1 and 2 were already done:
+
+| Brief phase | Status | Where |
+|---|---|---|
+| 1. Audit: routes, pages, stack, state, data, demo | Done | [23-redesign-baseline.md](23-redesign-baseline.md) |
+| 2. Research: three palettes, logo studies, library evaluation, directions | Done; the palette was later replaced by Uccello tempera in the discovery | [24-redesign-architecture.md](24-redesign-architecture.md), `docs/design-references/renaissance/` |
+| 3 and 4. Design system and rebuild (Venetian look) | Shipped | Commits dd7b72e to 2984265 |
+| 5. Simulated controls | Part 1 shipped | bd568ad |
+| Discovery and direction | Done | [25-design-direction.md](25-design-direction.md) |
+
+Four parts of the first draft of this plan conflicted with the brief's acceptance criteria. They are corrected below.
+
+1. **Main headings are kept (criterion 14).** The lenses carry today's section and page names instead of new ones: Overview, Fleet, Production, Maintenance, Safety and Financials. The five sections (Agent, Tasks, Factory, Records, Settings) stay as the minimal expandable navigation. Intelligence is kept as the full list of findings and is not removed.
+2. **The overview shows the 4 to 6 key indicators.** They appear as one quiet line of figures in plain type, with no boxes, and each one opens its full view. Everything else appears when you select something.
+3. **The demo's simulated controls stay (brief section 8).** In the mixed-fleet demo, the card and panel carry the controls from doc 24 section 6: start and stop, assign task, parameters, availability, maintenance request, schedule, and accept recommendation. Each is labelled Simulated and recorded in the action history. On real sites the same place offers Make task for people, and `controlAdapter('real')` keeps refusing.
+4. **Libraries follow doc 24's evaluation.**
+   - Motion's vanilla `animate()` is vendored (about 3 KB). It is the one animation library; anything simpler uses CSS.
+   - The Lucide icons we use are copied into one SVG sprite.
+   - uPlot loads lazily, only for long time series.
+   - No Recharts, since the app is not React, and no map library, since the floor is not geographic.
+   - Doc 24's performance budgets apply, measured in every phase.
+
+The palette follows the founder's later choice in the discovery: Uccello tempera, with lapis and dusty blue as its Venetian blues and muted green as its blue-green. It stays predominantly light.
+
 ## Rules for every phase
 
 - **Small, shippable steps.** Each phase ends with `npm test`, `node tools/build-site.mjs`, `npm run check:site` and a browser walk-through at 1440, 1024, 768 and 390 px. Then it is committed and pushed. Pushing to `main` deploys the live site, so every phase must leave the app working.
@@ -46,14 +72,13 @@ There are no visible changes in this phase.
 
 ### F2. The new home: horizon bar, floor, Needs you, timeline (size L)
 
-- The horizon bar replaces the left rail (`buildRail`, `RAIL_GROUPS` in `app.js`, and `index.html`). It holds:
-  - Halberd
-  - the site and shift
-  - the lenses Live, Money, Maintenance and Safety, plus Plan
-  - Ask or jump (⌘K)
-  - a small menu for the rooms
-- A new `#/floor` route becomes the home. `#/overview`, `#/map` and `#/today` redirect to it.
-- The page has no KPI cards: "Needs you" sits in the margin, and the timeline strip runs along the bottom (built from `timeline-ui.js`).
+- **Navigation:** the five-section expandable sidebar stays: Agent, Tasks, Factory, Records, Settings. On the floor it starts collapsed to a thin strip, so the floor gets the width.
+- **Horizon bar:** holds the site and shift, the lenses (named after today's pages: Overview, Fleet, Production, Maintenance, Safety, Financials), Plan, and Ask or jump (⌘K).
+- **Overview becomes the floor.** The Overview heading stays, and `#/map` opens the same floor, full screen.
+- **No KPI cards:**
+  - One line of 4 to 6 key indicators in plain type: robots working, output against plan, availability, lost output today, open tasks. Each figure opens its full view.
+  - "Needs you" sits in the margin.
+  - The timeline strip runs along the bottom, built from `timeline-ui.js`.
 - Clicking a mark selects it on the floor. The page openings and the drop-cap lead are removed from the home.
 
 ### F3. Card, panel and command bar (size M)
@@ -61,15 +86,22 @@ There are no visible changes in this phase.
 - **Card:** attached to the robot, with the reading, Halberd's explanation with its basis, the main action and Why.
 - **Panel:** docks on the right and the floor glides aside, keeping the consequence in view. It shows the evidence chart (from `charts.js`), the explanation, the actions and what the task does.
 - **Actions create tasks** in the existing Tasks store (`work-page.js`, `agentKit`), with Undo. The task is tracked until the readings confirm it.
+- **Mixed-fleet demo controls:** the card and panel also carry the simulated controls from doc 24 section 6. Each one is labelled Simulated, consequential ones show what will change before they apply, and each can be undone. They are recorded in the action history, and their effects reach every page through `sim.mjs`.
+  - The existing side panel (`sim-panel.js`) moves into this panel.
+- **Recommendations:** they appear on the floor once, and Why expands their evidence. You can accept them (in the demo, a simulated action; on a real site, a task), dismiss them with a reason, or change them before accepting.
 - **Command bar:** joins today's Jump to and the Agent's ask. It finds robots, areas, lenses, rooms and actions, and a question opens a conversation beside the evidence.
 - **Keyboard:** Escape steps back, arrow keys move between marks, and focus always returns to where you were.
 
 ### F4. Lenses and their full views (size M)
 
-- **Money:** lost output per area, from `economics.mjs` and `business.mjs`. Its full view is today's Financials page.
+- **Financials:** lost output per area, from `economics.mjs` and `business.mjs`. Its full view is today's Financials page.
 - **Maintenance:** service-due notes. Its full view is today's Maintenance page.
 - **Safety:** arm zones and the day's stops. Its full view is today's Safety page.
-- **Live:** its full views are today's Fleet and Production pages.
+- **Fleet and Production:** robot states, and output against plan by area. Their full views are today's Fleet and Production pages.
+- **Every full view is rebuilt in the new system:**
+  - open sections, with no grids of identical cards
+  - tables in a light frame with hairlines
+  - charts from `charts.js`, with uPlot where the series is long.
 - **Lens switch:** a crossfade of no more than 250 ms, and the selection is kept.
 
 ### F5. Robot workspace: Machine, Day, Record (size L)
@@ -87,18 +119,19 @@ There are no visible changes in this phase.
 
 - Plan, or pressing and holding on empty floor, turns the floor into lapis on parchment in under 0.5 s. A live view stays in the corner and shows any new critical fault.
 - Drag changes the proposal. Try runs `planmodel.mjs` against tonight and shows the result in dashed italic. Make task sends the plan for review and assignment.
-- The phase 5 simulated controls move here, which finishes task #110:
-  - Stop, speed and Move to front become proposal actions.
+- **Plans for the whole floor:** moving robots, changing the schedule and changing a workflow are drawn as proposals here. Single-robot controls stay on the card (F3).
+- **Finishing task #110:**
+  - Move to front on orders.
   - `.simtag` becomes the dashed provenance style.
-  - `orderFirst` is removed if it is still unused.
+  - `orderFirst` is either used for the schedule or removed.
 - Planning is not offered on phones.
 
-### F7. Rooms and clean-up (size M)
+### F7. Remaining pages and clean-up (size M)
 
-- **Rooms behind the small menu:** Reports, Conversations (today's Agent page, still opening on a new conversation), Connections, Routines and Settings.
-- **Intelligence:** the page is removed. Its findings now live as marks and annotations, and `#/intelligence` redirects to the floor.
+- **Remaining pages, rebuilt in the new system under their current sections and headings:** Agent (still opening on a new conversation), Tasks, Reports, Connections, Routines and Settings.
+- **Intelligence:** kept as the full list of findings, which are the same issues shown as marks on the floor. Each finding opens its robot on the floor.
 - **Factory Workspace:** gets the drawing look as the fleet design workspace's first step. Adding robots, cells and routes comes later, as its own piece of work.
-- **Old code:** the rail, section tabs, breadcrumbs that no longer apply, and unused CSS are deleted.
+- **Old code:** section tabs and breadcrumbs that no longer apply, the old floor and map drawings, and unused CSS are deleted. The expandable sidebar stays.
 
 ### F8. Phone, accessibility, performance and QA (size M)
 
@@ -110,7 +143,13 @@ This phase is also phase 6 QA.
   - every mark has an ink edge and a shape
   - the contrast check covers both looks.
 - **Keyboard and screen readers:** a full keyboard walk-through, and screen reader names for every mark and robot.
-- **Performance budgets:** the home is interactive within 1.5 s on a mid laptop, and selection responds within 100 ms.
+- **Performance budgets** (doc 24 section 7), measured in every phase:
+  - LCP 2.5 s or less on a mid phone
+  - INP 200 ms or less
+  - CLS 0.05 or less
+  - start-up JavaScript 180 KB or less
+  - selection on the floor within 100 ms.
+- **The brief's 18 acceptance criteria and six evaluation criteria:** checked page by page against the baseline in doc 23, so no capability is silently removed.
 - **The old looks:** decide whether venetian and classic stay. This goes with open decision 1, the dark theme.
 - **Docs:** update the design system docs (`10-design-system.md` and the in-app System page) to the new components.
 
