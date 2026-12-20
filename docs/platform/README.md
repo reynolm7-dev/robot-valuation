@@ -22,6 +22,7 @@ public repository.
 16. [Halberd Connect product requirements](16-connect-prd.md) and [capability audit](16-capability-audit.md)
 17. [Technical roadmap: Halberd Connect and the five layers](17-technical-roadmap.md)
 25. [Design direction: the factory is the interface](25-design-direction.md)
+26. [Implementation plan for the new direction](26-implementation-plan.md)
 
 ## Changelog
 
