@@ -1,6 +1,7 @@
 // The online view: every feature, for the signed-in user's sites or for the demo factory. Pages are hash routes:
 //   #/overview  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
+import { initSim, simActions, resetSim } from './sim-panel.js';
 import { systemPage } from './system-page.js';
 import { factoryWorkspacePage } from './factory-workspace.js';
 import { agentPage, agentOff } from './agent-page.js';
@@ -152,10 +153,12 @@ const RAIL_GROUPS = [
   { key: 'records', label: 'Records', pages: [['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials'], ['reports', 'Reports']] },
   { key: 'setup', label: 'Settings', pages: [['connections', 'Connections'], ['rules', 'Routines'], ['settings', 'Settings']] },
 ];
+// Agent opens on a new conversation; the shift brief and past threads are in its own list.
+const pageHref = k => k === 'agent' ? '#/agent/new' : `#/${k}`;
 const groupOf = rail => RAIL_GROUPS.find(g => g.pages.some(([k]) => k === rail));
 function sectionTabs(rail, group) {
   if (!state.data || !group || group.pages.length < 2) return;
-  const html = `<nav class="sectabs" aria-label="${esc(group.label)}">${group.pages.map(([k, t]) => `<a href="#/${k}"${k === rail ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>`;
+  const html = `<nav class="sectabs" aria-label="${esc(group.label)}">${group.pages.map(([k, t]) => `<a href="${pageHref(k)}"${k === rail ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>`;
   const bc = $('page').querySelector(':scope > nav[aria-label="Breadcrumb"]');
   if (bc) bc.insertAdjacentHTML('afterend', html); else $('page').insertAdjacentHTML('afterbegin', html);
 }
@@ -2661,7 +2664,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const CMD = commandPages({ anNav, state, page, pageHead, words, esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage, busy, say, saveSettings });
+const CMD = commandPages({ anNav, state, page, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage, busy, say, saveSettings });
 // Old addresses keep working: each opens the section it now belongs to.
 const to = h => () => { location.replace(h); };
 // The count beside Tasks in the sidebar: suggestions waiting for approval.
@@ -2719,7 +2722,7 @@ function buildRail() {
     const g = RAIL_GROUPS.find(x => x.key === a.dataset.tab); if (!g) continue;
     const wrap = document.createElement('div'); wrap.className = 'railgrp'; wrap.dataset.group = g.key;
     a.before(wrap); wrap.append(a);
-    if (g.pages.length > 1) wrap.insertAdjacentHTML('beforeend', `<button type="button" class="railx" aria-expanded="false" aria-controls="rs-${g.key}" aria-label="${esc(g.label)}: show its pages"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg></button><ul class="railsub" id="rs-${g.key}">${g.pages.map(([k, t]) => `<li><a href="#/${k}" data-page="${k}">${esc(t)}</a></li>`).join('')}</ul>`);
+    if (g.pages.length > 1) wrap.insertAdjacentHTML('beforeend', `<button type="button" class="railx" aria-expanded="false" aria-controls="rs-${g.key}" aria-label="${esc(g.label)}: show its pages"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg></button><ul class="railsub" id="rs-${g.key}">${g.pages.map(([k, t]) => `<li><a href="${pageHref(k)}" data-page="${k}">${esc(t)}</a></li>`).join('')}</ul>`);
   }
   nav.insertAdjacentHTML('beforeend', `<button type="button" class="railfold" id="railFold"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span></span></button>`);
   nav.addEventListener('click', e => { const x = e.target.closest('.railx'); if (x) { const g = x.closest('.railgrp'); railOpen(g, !g.classList.contains('open')); } });
@@ -2760,6 +2763,9 @@ function fillPicker(selected) {
     location.href = `./${keepPage()}`; if (!isDemo) location.reload(); };
 }
 
+// The context panel and, in a demo, its simulated controls (sim-panel.js). Started once the data is in.
+let simStarted = false;
+function startSim(demo) { if (simStarted) return; simStarted = true; initSim({ state, demo, key: AG.siteKey(), rerender: route, nameOf }); }
 async function start() {
   const back = takeSessionFromUrl();
   if (back?.type === 'recovery') { show('setPasswordView'); return; }
@@ -2775,6 +2781,7 @@ async function start() {
     page(`<h1>Demo factory</h1><p class="muted">Making six weeks of data for three robots and the machines around them…</p>${loadingHtml('Making the demo data')}`, 'home');
     await yieldPaint();
     useData(demoData(demoFactory));
+    startSim(true);
     if (signedIn) { try { state.sites = await listSites(); } catch {} fillPicker('demo'); }
     addEventListener('hashchange', route); return route();
   }
@@ -2788,6 +2795,7 @@ async function start() {
     fillPicker(site.id);
     page(`<h1>${esc(site.name)}</h1><p class="muted">Loading six weeks of hourly summaries…</p>`, 'home');
     useData(await loadSite(site));
+    startSim(false);
   } else fillPicker(null);
   addEventListener('hashchange', route);
   route();

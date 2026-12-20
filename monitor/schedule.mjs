@@ -11,9 +11,11 @@ const HOUR = 3600;
 
 // orders: [{ id, name, left, due (seconds or null), started }]. Started orders keep their place at the front.
 // Returns { rows: [{ ...order, start, end, late, lateH }], hours: [{ at, id, parts }], lastHour, extraHours }.
-export function schedule(orders, { now, rate, cfg, horizonDays = 21 }) {
+// first: order ids a person moved to the front, in that order; they go ahead of everything else.
+export function schedule(orders, { now, rate, cfg, horizonDays = 21, first = [] }) {
+  const rank = o => { const k = first.indexOf(o.id); return k < 0 ? Infinity : k; };
   const queue = [...orders].filter(o => o.left > 0)
-    .sort((a, b) => (b.started ? 1 : 0) - (a.started ? 1 : 0) || (a.due ?? Infinity) - (b.due ?? Infinity) || String(a.name).localeCompare(String(b.name)));
+    .sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)) || (b.started ? 1 : 0) - (a.started ? 1 : 0) || (a.due ?? Infinity) - (b.due ?? Infinity) || String(a.name).localeCompare(String(b.name)));
   const rows = [], hours = [];
   if (!(rate > 0)) return { rows: queue.map(o => ({ ...o, start: null, end: null, late: null, lateH: null })), hours, extraHours: null };
   let t = Math.ceil(now / HOUR) * HOUR, k = 0, room = 0, cur = null;

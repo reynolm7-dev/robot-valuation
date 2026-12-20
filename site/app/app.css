@@ -1593,3 +1593,33 @@ a.kpi.kc { color: var(--ink) }
 .railx, .railsub, .railfold { display: none }
 .top .lockup { display: none }
 .phead .geo { display: none }
+
+/* Context panel (sim-panel.js): a drawer beside the page with the selected robot and, in a demo, its simulated controls */
+.ctxp { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100vw); z-index: 60; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--rule-strong, var(--hairline)); box-shadow: -18px 0 40px -28px rgba(0, 0, 0, .35); padding: 20px 24px 28px; animation: ctx-in .22s cubic-bezier(.2, .7, .2, 1) }
+@keyframes ctx-in { from { transform: translateX(24px); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .ctxp { animation: none } }
+.ctxhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline) }
+.ctxhead h2 { margin: 2px 0 0; font-size: var(--fs-h2) }
+.ctxkind { margin: 0; font-size: var(--fs-small); color: var(--ink-muted) }
+.ctxclose { width: 44px; height: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; background: transparent; border: 1px solid var(--hairline); border-radius: 50%; color: var(--ink) }
+.ctxclose svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8 }
+.ctxfacts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 16px 0 }
+.ctxfacts dt { font-size: var(--fs-micro); color: var(--ink-muted) } .ctxfacts dd { margin: 2px 0 0; display: grid; gap: 2px }
+.ctxst { font-weight: 600 } .ctxst.st-working { color: var(--sig-ok) } .ctxst.st-fault { color: var(--sig-act) } .ctxst.st-idle { color: var(--sig-watch) } .ctxst.st-stopped, .ctxst.st-offline { color: var(--ink-muted) }
+.ctxfind { list-style: none; margin: 0 0 16px; padding: 0 } .ctxfind li { display: grid; gap: 2px; padding: 8px 0 8px 12px; border-left: 2px solid var(--sig-watch); margin-bottom: 6px } .ctxfind li.act { border-left-color: var(--sig-act) }
+.ctxctl { border-top: 1px solid var(--hairline); padding-top: 14px }
+.ctxctl h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: var(--fs-lead) }
+.ctxrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 }
+.ctxrow input { flex: 1; min-width: 0 }
+.ctxbig { min-width: 120px }
+.ctxfield { display: grid; gap: 6px; margin: 12px 0; border: 0; padding: 0; font-size: var(--fs-small); color: var(--ink-muted) }
+.ctxfield legend { padding: 0; margin-bottom: 6px }
+.ctxreqs, .ctxlog { list-style: none; margin: 8px 0; padding: 0 } .ctxreqs li, .ctxlog li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--hairline); font-size: var(--fs-small) }
+.ctxnote { min-height: 1.4em; margin: 10px 0; font-size: var(--fs-small); color: var(--ink) }
+.ctxnote:not(:empty) { padding: 8px 0 8px 12px; border-left: 2px solid var(--accent, var(--sig-blue)) }
+.ctxh { font-size: var(--fs-body); margin: 16px 0 2px }
+.ctxfoot { margin-top: 20px }
+.ctxro { margin-top: 16px }
+.ctllog { margin-top: 28px } .ctllog h2 { display: flex; align-items: center; gap: 10px }
+.prov { display: inline-flex; align-items: center; gap: 5px; font: 600 var(--fs-micro)/1 var(--font-sans); color: var(--ink-muted); white-space: nowrap }
+.prov.simulated::before { content: ""; width: 8px; height: 8px; border: 1.5px dashed currentColor; border-radius: 1px; box-sizing: border-box }

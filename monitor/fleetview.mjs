@@ -24,7 +24,7 @@ export function fleetRows(fleet, { from, to }) {
 // than one that ran an hour.
 export function fleetSummary(rows) {
   const w = (k, by = 'sched') => { const t = rows.reduce((n, r) => n + (r[k] != null && r[by] ? r[by] : 0), 0); return t ? rows.reduce((n, r) => n + (r[k] != null && r[by] ? r[k] * r[by] : 0), 0) / t : null; };
-  const active = r => !['Offline', 'Fault'].includes(r.status) && r.level !== 'act';
+  const active = r => !['Offline', 'Fault', 'Stopped'].includes(r.status) && r.level !== 'act';
   const kinds = ['humanoid', 'amr', 'arm', 'machine'].map(kind => {
     const rs = rows.filter(r => r.kind === kind);
     return rs.length ? { kind, label: KIND_PLURAL[kind] || 'Machines', n: rs.length, active: rs.filter(active).length, working: rs.filter(r => r.status === 'Working').length, act: rs.filter(r => r.level === 'act').length, watch: rs.filter(r => r.level === 'watch').length } : null;
