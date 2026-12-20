@@ -1,0 +1,122 @@
+/* Halberd, tempera (design direction, doc 25; plan, doc 26 F1). Uccello's palette over the Venetian components:
+   parchment ground, warm ink, lapis for what you can act on, muted tempera greens, and vermilion kept for faults
+   alone. look.js sets data-palette="tempera" by default; ?look=stone keeps the Venetian stone palette.
+
+   1. Tokens, day      2. The floor drawing (floor-view.js)      3. The floor, at night */
+
+/* ---------------------------------------------------------------------------------------------------------------
+   1. Tokens, day
+   --------------------------------------------------------------------------------------------------------------- */
+:root[data-look="venetian"][data-palette="tempera"]:not([data-theme="vault"]) {
+  --ground: #f4ecdb;           /* parchment */
+  --surface: #fbf7ee;
+  --surface-sunken: #efe5d1;
+  --surface-raised: #fdfaf3;
+  --nav: var(--ground);
+  --hairline: #ddd1b9;
+  --rule-strong: #b19e7e;
+  --ink: #2f251e;              /* iron-gall ink */
+  --ink-muted: #6a5b4b;
+
+  --accent: #2b4590;           /* lapis */
+  --on-accent: #fbf7ee;
+  --accent-hover: #213774;
+  --accent-wash: color-mix(in srgb, #2b4590 8%, transparent);
+  --select: var(--accent); --on-select: #fbf7ee;
+  --select-wash: color-mix(in srgb, #2b4590 7%, transparent);
+  --focus: #2b4590;
+  --support: #55683f;          /* terre verte */
+  --gold: #765a1c;
+  --gold-mark: #9a7a2c;
+  --terracotta: #a8552f;
+  --info: #3d5a8c;
+  --seq: #3d5a8c;
+  --brass: var(--gold); --on-brass: #fbf7ee; --brass-wash: #efe3c8; --steel: #5b5f62;
+  --verified: var(--gold); --flagged: #c0262d;
+
+  /* Status: vermilion only for act now and faults */
+  --st-ok: #4c6a3a; --st-watch: #8a5a12; --st-act: #c0262d; --st-info: #3d5a8c; --st-off: #6b625a;
+
+  /* Chart series, in this order, never cycled */
+  --series-1: #3d5a8c; --series-2: #b08a3a; --series-3: #5f7f6a; --series-4: #a8552f;
+
+  --map-floor: #ece0c5; --map-floor-s: #cbb68e; --map-floor-e: #d9c6a0; --map-grid: #d6c5a2;
+  --map-area: #f2e8d2; --map-area-s: #cbb68e; --map-area-e: #d9c6a0; --map-edge: #2b4590; --map-ink: #2f251e;
+
+  --shadow-dialog: 0 1px 2px rgba(47, 37, 30, .05), 0 12px 32px rgba(47, 37, 30, .07);
+  --shadow-float: 0 1px 2px rgba(47, 37, 30, .05), 0 8px 24px rgba(47, 37, 30, .06);
+  --shadow-lift: 0 1px 3px rgba(47, 37, 30, .06);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   2. The floor drawing. A sheet of parchment in both themes: it is a painting of the floor, not a panel.
+   --------------------------------------------------------------------------------------------------------------- */
+.fv { display: block; width: 100%; height: auto; background: #f4ecdb; color: #3b2a22; --fv-line: #3b2a22; border-radius: 2px; }
+.fv.plan { --fv-line: #2b4590; background: #f8f2e4 }
+.fv .f { stroke: var(--fv-line); stroke-width: .7; stroke-linejoin: round; transition: fill 400ms var(--ease, ease), stroke 400ms var(--ease, ease) }
+.fv.plan .f { stroke-width: .9 }
+
+/* Materials: top, left, right faces */
+.fv .floor0 { fill: #ece0c5 } .fv .floor1 { fill: #d9c6a0 } .fv .floor2 { fill: #cbb68e }
+.fv .wall0 { fill: #d6c19b } .fv .wall1 { fill: #c7af86 } .fv .wall2 { fill: #b99f76 }
+.fv .mach0 { fill: #b39a82 } .fv .mach1 { fill: #9c8470 } .fv .mach2 { fill: #8a7462 }
+.fv .arm0 { fill: #cfab62 } .fv .arm1 { fill: #b8964f } .fv .arm2 { fill: #a48443 }
+.fv .amr0 { fill: #93a26c } .fv .amr1 { fill: #7f8f5b } .fv .amr2 { fill: #6f7e4f }
+.fv .hum0 { fill: #7b90ab } .fv .hum1 { fill: #687d98 } .fv .hum2 { fill: #5a6d87 }
+.fv .rack0 { fill: #d8c39b } .fv .rack1 { fill: #c4ae86 } .fv .rack2 { fill: #b39c76 }
+.fv .chg0 { fill: #a9a291 } .fv .chg1 { fill: #97907f } .fv .chg2 { fill: #878070 }
+.fv .chg .floor0 { fill: #e6dcc6 }
+/* An arm's links: a dark outline, then the gold inside it */
+.fv .arml { fill: none; stroke-width: 6.5; stroke-linecap: round }
+.fv .arm0s { fill: none; stroke: #cfab62; stroke-width: 4.6; stroke-linecap: round; transition: stroke 400ms }
+.fv.plan :is(.floor0, .wall0, .mach0, .arm0, .amr0, .hum0, .rack0, .chg0) { fill: #f7f0e0 }
+.fv.plan :is(.floor1, .wall1, .mach1, .arm1, .amr1, .hum1, .rack1, .chg1) { fill: #ece3cf }
+.fv.plan :is(.floor2, .wall2, .mach2, .arm2, .amr2, .hum2, .rack2, .chg2) { fill: #e2d7c0 }
+.fv.plan .arm0s { stroke: #f7f0e0 }
+
+/* Ground: long orthogonals to the sheet's edge */
+.fv-ground line { stroke: #b9a37c; opacity: .5 }
+.fv-ground .g1 { stroke-width: .35 } .fv-ground .g5 { stroke-width: .7 }
+.fv.plan .fv-ground line { stroke: #8fa0c8; opacity: .45 }
+.fv-hatch { fill: url(#fvHatch); opacity: .7 }
+.fv-hl { stroke: #9a5a3a; stroke-width: .8 }
+
+/* Names and dimensions */
+.fv-name { font-family: var(--font-head, Georgia, serif); font-size: 22px; font-weight: 600; fill: var(--fv-line); opacity: .78 }
+.fv-dim line { stroke: #2b4590; stroke-width: .7 }
+.fv-dim text { font-family: var(--font-sans, sans-serif); font-size: 12px; fill: #2b4590 }
+
+/* The marks: shape and colour together */
+.fv-mk { stroke: #3b2a22; stroke-width: 1.3 }
+.fv-mk.crit { fill: #c8242b }
+.fv-mk.warn { fill: #b5603e; stroke-width: 1.2 }
+.fv-mk.attn { fill: #fbf6ea; stroke: #9a7a2c; stroke-width: 1.8 }
+.fv-stem { stroke: #3b2a22; stroke-width: .8 }
+
+/* Items: the hit area is invisible; the ring and the lances show only on the selected one */
+.fv-item { cursor: pointer; outline: none }
+.fv-hit { fill: transparent }
+.fv-ring { fill: none; stroke: #2b4590; stroke-width: 1.4; opacity: 0 }
+.fv-lance line { stroke: #3b2a22; stroke-width: .6; stroke-dasharray: 1 5; opacity: 0 }
+.fv-item.sel .fv-ring, .fv-item:focus-visible .fv-ring { opacity: 1 }
+.fv-item:focus-visible .fv-ring { stroke-dasharray: 3 2 }
+.fv-item.sel .fv-lance line { opacity: .7 }
+.fv-item:hover .f { stroke-width: 1.1 }
+.fv-item.off .f { opacity: .55 }
+/* With one selected, everything else steps back */
+.fv:has(.fv-item.sel) .fv-item:not(.sel) { opacity: .55 }
+.fv:has(.fv-item.sel) .fv-item:not(.sel) .fv-mk { opacity: 1 }
+
+@media (prefers-reduced-motion: reduce) { .fv .f, .fv .arm0s { transition: none } }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   3. At night the sheet stays parchment, softened so it does not glare
+   --------------------------------------------------------------------------------------------------------------- */
+[data-theme="vault"] .fv { filter: brightness(.86) saturate(.9) }
+
+/* The floor's key */
+.fkey .fvkey { vertical-align: -3px; margin-right: 6px }
+.fkey .fvs { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border: 1px solid #3b2a22 }
+.fvs-arm { background: #cfab62 } .fvs-amr { background: #93a26c } .fvs-humanoid { background: #7b90ab } .fvs-machine { background: #b39a82 }
+/* One thin frame round the floor, not two */
+.floorwrap .mapwrap { outline: 0; padding: 0; background: none; border-color: var(--hairline) }

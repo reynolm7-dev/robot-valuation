@@ -22,7 +22,7 @@ const write = (rel, text) => { mkdirSync(dirname(join(OUT, rel)), { recursive: t
 
 // The app runs the same analysis code as the monitor (monitor/*.mjs, pure modules with no Node imports at load), so
 // the browser and the weekly report can't disagree. Copied as .js, which every host serves as JavaScript.
-const ENGINE = ['business', 'sim', 'factnotes', "rules", "render", "shifts", "wear", "stops", "energy", "risk", "analyse", "line", "parts", "service-record", "sha256", "demo-site", 'insights', 'machines', 'timeline', 'automations', 'scorecard', 'money', 'fixes', 'notes', 'fleet', 'fleetview', 'costs', 'intel', 'planner', 'schedule', 'dayone', 'anomaly', 'explain', 'economics', 'ask', 'metrics', 'model', 'connections', 'work', 'brief'];
+const ENGINE = ['business', 'sim', 'factnotes', "rules", "render", "shifts", "wear", "stops", "energy", "risk", "analyse", "line", "parts", "service-record", "sha256", "demo-site", 'insights', 'machines', 'timeline', 'automations', 'scorecard', 'money', 'fixes', 'notes', 'fleet', 'fleetview', 'costs', 'intel', 'planner', 'schedule', 'dayone', 'anomaly', 'explain', 'economics', 'ask', 'metrics', 'model', 'connections', 'work', 'brief', 'layout', 'issues', 'planmodel'];
 for (const m of ENGINE) {
   const code = readFileSync(join(ROOT, "monitor", m + ".mjs"), "utf8");
   if (/^import .* from ['"]node:/m.test(code)) throw new Error(`monitor/${m}.mjs imports a Node module at load; the browser can't run it`);

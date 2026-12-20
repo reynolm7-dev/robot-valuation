@@ -1,13 +1,16 @@
-/* The app's look. Venetian stone is the default since the redesign's phase 4 (December 2026). ?look=classic brings
-   back the charcoal and brass look on this device for a while; ?look=venetian or ?look=off returns to the default. */
+/* The app's look. The Venetian components with Uccello's tempera palette are the default (design direction, doc 25).
+   ?look=stone keeps the Venetian stone palette on this device; ?look=classic brings back the charcoal and brass look;
+   ?look=venetian or ?look=off returns to the default. */
 (function () {
   var FONTS = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500..700;1,500&family=Source+Sans+3:wght@400..700&display=swap';
-  var look = 'venetian', nav = '';
+  var look = 'venetian', palette = 'tempera', nav = '';
   try {
     var q = new URLSearchParams(location.search).get('look');
-    if (q === 'classic') localStorage.setItem('halberd-look', 'classic');
+    if (q === 'classic' || q === 'stone') localStorage.setItem('halberd-look', q);
     else if (q === 'venetian' || q === 'off') localStorage.removeItem('halberd-look');
-    if (localStorage.getItem('halberd-look') === 'classic') look = 'classic';
+    var kept = localStorage.getItem('halberd-look');
+    if (kept === 'classic') look = 'classic';
+    if (kept === 'stone') palette = 'stone';
     nav = localStorage.getItem('halberd-nav') || '';
   } catch (e) {}
   window.halberdFonts = function () {
@@ -18,7 +21,7 @@
   };
   var root = document.documentElement;
   if (look === 'venetian') {
-    root.dataset.look = 'venetian'; window.halberdFonts();
+    root.dataset.look = 'venetian'; root.dataset.palette = palette; window.halberdFonts();
     var ic = document.querySelector('link[rel="icon"]'); if (ic) ic.href = '../brand/halberd-mark.svg';
   }
   if (nav !== 'narrow') root.classList.add('navwide');

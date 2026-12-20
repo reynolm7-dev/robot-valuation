@@ -153,6 +153,11 @@ This phase is also phase 6 QA.
 - **The old looks:** decide whether venetian and classic stay. This goes with open decision 1, the dark theme.
 - **Docs:** update the design system docs (`10-design-system.md` and the in-app System page) to the new components.
 
+## Progress
+
+- **F0 done (20 Dec 2026).** `monitor/layout.mjs` (the floor plan and where each robot stands; the generated plan for sites without one), `monitor/issues.mjs` (one ranked list, critical, warning and attention, with fact apart from explanation) and `monitor/planmodel.mjs` (Try's rates, always marked simulated), with tests. The Map page's placement now runs on `layout.mjs`.
+- **F1 done (20 Dec 2026).** `site/app/tempera.css` is the default palette over the Venetian components (`?look=stone` keeps the stone palette). `site/app/floor-view.js` draws the isometric tempera floor with marks by shape, selection ring and lances, and a plan mode in lapis; it replaced the Map page's 3D drawing, and Floor is now the Map's first view, with the panel beside it. Tested in `monitor/floorview.test.mjs` on the mixed-fleet and generated layouts. `floor.js` stays until F2 moves the Overview onto the floor.
+
 ## Order and checkpoints
 
 F0 and F1 can go out together, since nothing changes for users until F2. After F2 and F3, the new home replaces the old one. That is the first point where I'll ask you to look at the live site. F4 to F7 follow in order, each one live when done. F8 closes the work.
