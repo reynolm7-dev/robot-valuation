@@ -1,0 +1,185 @@
+{
+  "type": {
+    "family": {
+      "head": {
+        "$value": [
+          "Cormorant Garamond",
+          "Georgia",
+          "serif"
+        ],
+        "$type": "fontFamily",
+        "$description": "Headings, figures in the page lead, page titles. Weights 500 to 700.",
+        "$extensions": {
+          "brand": {
+            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (loaded 500-700); site/app/venetian.css --font-head",
+            "confidence": "high"
+          }
+        }
+      },
+      "body": {
+        "$value": [
+          "Source Sans 3",
+          "system-ui",
+          "sans-serif"
+        ],
+        "$type": "fontFamily",
+        "$description": "Body, data, controls, labels.",
+        "$extensions": {
+          "brand": {
+            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (loaded 400-700); site/app/venetian.css --font-sans",
+            "confidence": "high"
+          }
+        }
+      },
+      "mono": {
+        "$value": [
+          "IBM Plex Mono",
+          "monospace"
+        ],
+        "$type": "fontFamily",
+        "$description": "Seen once (a figure label); not part of the look.",
+        "$extensions": {
+          "brand": {
+            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs)",
+            "confidence": "low"
+          }
+        }
+      }
+    },
+    "size": {
+      "micro": {
+        "$value": "12px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css --fs-micro",
+            "confidence": "high"
+          }
+        }
+      },
+      "small": {
+        "$value": "13px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css --fs-small",
+            "confidence": "high"
+          }
+        }
+      },
+      "table": {
+        "$value": "14px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css --fs-table",
+            "confidence": "high"
+          }
+        }
+      },
+      "body": {
+        "$value": "15px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css --fs-body",
+            "confidence": "high"
+          }
+        }
+      },
+      "lead": {
+        "$value": "17px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css --fs-lead",
+            "confidence": "high"
+          }
+        }
+      },
+      "h3": {
+        "$value": "21px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css --fs-h3",
+            "confidence": "high"
+          }
+        }
+      },
+      "h2": {
+        "$value": "26px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css --fs-h2",
+            "confidence": "high"
+          }
+        }
+      },
+      "metric-s": {
+        "$value": "28px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css --fs-metric-s",
+            "confidence": "high"
+          }
+        }
+      },
+      "metric": {
+        "$value": "33px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css --fs-metric",
+            "confidence": "high"
+          }
+        }
+      },
+      "display": {
+        "$value": "41px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css --fs-display",
+            "confidence": "high"
+          }
+        }
+      }
+    },
+    "weight": {
+      "regular": {
+        "$value": 400,
+        "$type": "fontWeight",
+        "$extensions": {
+          "brand": {
+            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs)",
+            "confidence": "high"
+          }
+        }
+      },
+      "semibold": {
+        "$value": 600,
+        "$type": "fontWeight",
+        "$description": "Emphasis and headings.",
+        "$extensions": {
+          "brand": {
+            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs)",
+            "confidence": "high"
+          }
+        }
+      },
+      "bold": {
+        "$value": 700,
+        "$type": "fontWeight",
+        "$extensions": {
+          "brand": {
+            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs)",
+            "confidence": "medium"
+          }
+        }
+      }
+    }
+  }
+}

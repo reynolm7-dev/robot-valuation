@@ -1,0 +1,148 @@
+{
+  "layout": {
+    "space": {
+      "1": {
+        "$value": "4px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/brand/assay.css --space-1; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
+            "confidence": "medium"
+          }
+        }
+      },
+      "2": {
+        "$value": "8px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/brand/assay.css --space-2; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
+            "confidence": "medium"
+          }
+        }
+      },
+      "3": {
+        "$value": "12px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/brand/assay.css --space-3; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
+            "confidence": "medium"
+          }
+        }
+      },
+      "4": {
+        "$value": "16px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/brand/assay.css --space-4; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
+            "confidence": "medium"
+          }
+        }
+      },
+      "6": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/brand/assay.css --space-6; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
+            "confidence": "medium"
+          }
+        }
+      },
+      "8": {
+        "$value": "32px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/brand/assay.css --space-8; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
+            "confidence": "medium"
+          }
+        }
+      },
+      "12": {
+        "$value": "48px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/brand/assay.css --space-12; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
+            "confidence": "medium"
+          }
+        }
+      }
+    },
+    "radius": {
+      "xs": {
+        "$value": "2px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css --radius-xs",
+            "confidence": "high"
+          }
+        }
+      },
+      "sm": {
+        "$value": "4px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (most used)",
+            "confidence": "high"
+          }
+        }
+      },
+      "md": {
+        "$value": "8px",
+        "$type": "dimension",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/venetian.css",
+            "confidence": "medium"
+          }
+        }
+      }
+    },
+    "border": {
+      "hairline": {
+        "$value": {
+          "color": "{color.line.hairline}",
+          "width": "1px",
+          "style": "solid"
+        },
+        "$type": "border",
+        "$extensions": {
+          "brand": {
+            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs)",
+            "confidence": "high"
+          }
+        }
+      }
+    },
+    "grid": {
+      "gutter": {
+        "$value": "16px",
+        "$type": "dimension",
+        "$description": "Side gutter on phones.",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/system.css (phone)",
+            "confidence": "medium"
+          }
+        }
+      },
+      "measure": {
+        "$value": "760px",
+        "$type": "dimension",
+        "$description": "Reading width of lists and text blocks.",
+        "$extensions": {
+          "brand": {
+            "source": "site/app/tempera.css .ws-act",
+            "confidence": "medium"
+          }
+        }
+      }
+    }
+  }
+}
