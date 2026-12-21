@@ -161,3 +161,30 @@
   .hm-rengrid{grid-template-columns:1fr;padding-top:48px;padding-bottom:56px}
   .hm-renart{top:auto;bottom:-40px;right:-30%;width:120%;transform:none;opacity:.12}
 }
+
+/* What it connects to: the chain drawn in lapis line on parchment (tools/make-connect-art.mjs); labels are HTML */
+.hm-chain{margin:8px 0 0}
+.hm-chain ol{list-style:none;margin:0;padding:0}
+.hc-node{display:grid;grid-template-columns:96px 1fr;gap:18px;align-items:center}
+.hc-node b,.hc-outs b{display:block;font:600 22px/1.15 var(--font-display);color:var(--ink)}
+.hc-node span:not(.hc-art),.hc-outs span:not(.hc-art){display:block;margin-top:4px;font-size:15px;line-height:1.45;color:var(--ink-muted)}
+.hc-art{display:block}.hc-art svg{display:block;width:96px;height:auto;overflow:visible}
+.hc-art.sm svg{width:64px}
+.hc-link{position:relative;margin-left:47px;padding:10px 0 10px 66px;min-height:44px;display:flex;align-items:center}
+.hc-link::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid var(--brass)}
+.hc-link::after{content:"";position:absolute;left:-4px;bottom:-2px;border:4.5px solid transparent;border-top:7px solid var(--brass);border-bottom:0}
+.hc-link span{font:italic 500 17px/1.2 var(--font-display);color:var(--brass)}
+.hc-outs{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:6px;padding-top:14px;border-top:1px solid var(--hairline)}
+.hc-outs b{font-size:19px;margin-top:6px}
+.hm-chain figcaption{margin-top:18px;font-size:13px;line-height:1.5;color:var(--ink-muted)}
+.hm-chain .fl{fill:var(--surface-sunken);stroke:var(--brass);stroke-width:1.1;stroke-linejoin:round}
+.hm-chain .fr{fill:#e2d5b8;stroke:var(--brass);stroke-width:1.1;stroke-linejoin:round}
+.hm-chain .ft{fill:var(--surface);stroke:var(--brass);stroke-width:1.1;stroke-linejoin:round}
+.hm-chain .in{fill:none;stroke:var(--brass);stroke-width:.8;stroke-linejoin:round}
+.hm-chain .in2{fill:var(--brass);stroke:none;opacity:.75}
+.hm-chain .ln{fill:none;stroke:var(--brass);stroke-width:.8;stroke-linecap:round}
+.hm-chain .led{fill:var(--watch)}
+.hm-chain .rg{fill:var(--surface);stroke:var(--brass);stroke-width:1.1}.hm-chain .rg2{fill:none;stroke:var(--brass);stroke-width:.5;stroke-dasharray:2 4}
+.hm-chain .mk{fill:var(--brass)}.hm-chain .mg{fill:var(--watch)}
+[data-theme="vault"] .hm-chain .fr{fill:#3a3027}
+@media (max-width:560px){.hc-node{grid-template-columns:72px 1fr;gap:14px}.hc-art svg{width:72px}.hc-link{margin-left:35px;padding-left:50px}.hc-outs{grid-template-columns:1fr;gap:14px}.hc-outs > div{display:grid;grid-template-columns:72px 1fr;column-gap:14px;align-items:center}.hc-outs .hc-art{grid-row:span 2}.hc-outs b{margin-top:0}}

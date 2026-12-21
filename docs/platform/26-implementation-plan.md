@@ -206,4 +206,4 @@ The public site (home, legal pages, sample weekly report) moved to the approved 
 parchment ground, Cormorant Garamond headings and wordmark, Source Sans 3 for text, lapis buttons, ochre marks, open
 columns with hairlines, and lapis line drawings of the arm, mobile robot and humanoid (`tools/make-plate.mjs` now also
 writes `plate-amr.svg` and `plate-humanoid.svg`). Light is the default everywhere; Dark is the opt-in ("vault").
-Brand check of the home page: 53 Drifting before, 92 On brand after. Left: redraw the connection diagram in the kit.
+Brand check of the home page: 53 Drifting before, 92 On brand after. The connection diagram is now an inline lapis drawing with live labels (`tools/make-connect-art.mjs`).

@@ -84,7 +84,7 @@ Check: judged; the Saint George idea shows through perspective, the diagonal, fl
 ## Gaps
 
 - **The paintings' own colours.** The Paris Uccello measured off every token (sources/uccello-paris.colour.json, closest ΔE 9); the London Uccello's sampled palette (docs/design-references/renaissance/colour-system.md) comes closest at ink, ΔE 4.8, then ochre and hairline near ΔE 7.6. The tokens are lighter screen colours named for the pigments, not samples. Raphael's Washington painting has not been measured: Wikimedia Commons was rate-limiting downloads on 21 Dec 2026; its file is linked in sources.md.
-- **The public website's connection diagram.** The site moved to the kit on 21 Dec 2026 at the owner's word (checks/2026-12-21-public-home-restyled.json, 92 On brand, from 53). The one older piece left is the grey connection diagram raster (site/img/diagrams/connect-*), which still uses the old type.
+- **The public website.** Moved to the kit on 21 Dec 2026 at the owner's word (checks/2026-12-21-public-home-restyled.json). The connection diagram is now drawn in the page (tools/make-connect-art.mjs).
 - **Logo.** No rule for the crest and wordmark's size, place or clear space; a logo file or a decision fills it.
 - **Future art.** The owner plans detailed art from Higgsfield when there is budget; its palette joins the kit once a few pieces exist.
 - **Social posts and ads.** None yet, so no frame sizes or margins for social; six posts would fill it.
