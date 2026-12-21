@@ -32,7 +32,7 @@ function plateOf(art, P, plate) {
 }
 
 // ---- Humanoid ------------------------------------------------------------------------------------------------------
-export function humanoid({ width = 760, height = 900, pad = 28, azimuth = 40 } = {}) {
+export function humanoid({ width = 760, height = 900, pad = 28, azimuth = 40, label = 'H-014' } = {}) {
   const plate = { x: -86, y: -64, w: 172, d: 128, r: 6 };
   const pts = [...k.boxCorners(plate, -14, 0), [0, 0, 330], [-60, 0, 290], [60, 0, 290]];
   const P = k.fitProjection(pts, width, height, { pad, azimuth });
@@ -99,7 +99,7 @@ export function humanoid({ width = 760, height = 900, pad = 28, azimuth = 40 } =
     t.push(L(vents.join(''), { tone: 'lo' }));
     t.push(fillOf(art, [[-14, fy, 246], [14, fy, 246], [14, fy, 250], [-14, fy, 250]], 'lf-glass'));         // status bar
     t.push(D([[-9, fy, 248], [-3, fy, 248], [3, fy, 248]], { size: 0.7, tone: 'hi', className: 'hm-led' }));
-    t.push(k.faceTextSvg(k.sideMatrix([-17, fy], 211, P, 'left'), 'H-014', { size: 3, tone: 'mid' }));
+    t.push(k.faceTextSvg(k.sideMatrix([-17, fy], 211, P, 'left'), label, { size: 3, tone: 'mid' }));
     // shoulder yokes either side, which the shoulder drums turn in
     t.push(box(31, -10, 9, 20, 252, 20, 'mid', { r: 2, bevel: 0.6 }));
     t.push(rod([0, 0, 273], Z, 6.5, 12, 'mid'));
@@ -121,7 +121,9 @@ export function humanoid({ width = 760, height = 900, pad = 28, azimuth = 40 } =
   };
   // Far to near: the far arm and leg (x -), the pelvis and torso, then the near leg and arm (x +).
   out.push('<g class="hm-body">', arm(-46, -1), leg(-20), pelvis(), leg(20), torso(), head(), arm(46, 1), '</g>');
-  return { svg: out.join(''), P };
+  // Callout points, in the order of HUMANOID_JOINTS (it faces +y, so its left is -x), then the battery behind the chest.
+  const anchors = [[-29, 0, 170], [29, 0, 170], [-33, 0, 98], [33, 0, 98], [-57, 0, 262], [57, 0, 262], [0, 20, 240]];
+  return { svg: out.join(''), P, anchors };
 }
 export function humanoidFigure(opts = {}) {
   const { width = 760, height = 900 } = opts;
@@ -129,7 +131,7 @@ export function humanoidFigure(opts = {}) {
 }
 
 // ---- Mobile robot --------------------------------------------------------------------------------------------------
-export function amr({ width = 960, height = 720, pad = 28, azimuth = 34 } = {}) {
+export function amr({ width = 960, height = 720, pad = 28, azimuth = 34, label = 'AMR-008' } = {}) {
   const plate = { x: -150, y: -96, w: 300, d: 192, r: 6 };
   const pts = [...k.boxCorners(plate, -14, 0), [-20, -26, 130], [96, 60, 110]];
   const P = k.fitProjection(pts, width, height, { pad, azimuth });
@@ -168,7 +170,7 @@ export function amr({ width = 960, height = 720, pad = 28, azimuth = 34 } = {}) 
   out.push(faceOf(art, [[-70, fy, z0 + 16], [-30, fy, z0 + 16], [-30, fy, z0 + 32], [-70, fy, z0 + 32]], { tone: 'mid' }));
   out.push(L([z0 + 27.5, z0 + 24, z0 + 20.5].map(z => k.segment([-66, fy, z], [z === z0 + 20.5 ? -44 : -34, fy, z], P)).join(''), { tone: 'lo', free: true }));
   out.push(D([[-80, fy, z0 + 10], [92, fy, z0 + 10], [-80, fy, z0 + 42], [92, fy, z0 + 42]], { size: 0.45 }));
-  out.push(k.faceTextSvg(k.sideMatrix([-66, fy], z0 + 34.5, P, 'left'), 'AMR-008', { size: 3.2, tone: 'mid' }));
+  out.push(k.faceTextSvg(k.sideMatrix([-66, fy], z0 + 34.5, P, 'left'), label, { size: 3.2, tone: 'mid' }));
   // Front (+x) face: the safety scanner in a cut-out at the corner, an e-stop, two headlight windows.
   out.push(fillOf(art, [[fx, -30, z0 + 22], [fx, 30, z0 + 22], [fx, 30, z0 + 32], [fx, -30, z0 + 32]], 'lf-glass'));
   out.push(faceOf(art, [[fx, -30, z0 + 22], [fx, 30, z0 + 22], [fx, 30, z0 + 32], [fx, -30, z0 + 32]], { tone: 'mid' }));
@@ -198,7 +200,9 @@ export function amr({ width = 960, height = 720, pad = 28, azimuth = 34 } = {}) 
   for (const x of [-22, 4, 30]) out.push(turned([x, 4, tz + 24], Z, [[0, 9], [14, 9], [14.6, 8.2, 1], [15, 4], [21, 4], [21.4, 3.4, 1]], 'hi'));
   out.push(L(k.planOutline(k.insetPlan(tote, 1.4), tz + 40, P), { tone: 'mid' }));
   out.push('</g>');
-  return { svg: out.join(''), P };
+  // Callout points, in the order of the workspace's mobile robot parts: battery gauge, front scanner, drive wheel, dock contacts.
+  const anchors = [[54, fy, z0 + 26], [fx - 8, fy - 8, zt + 6], [6, fy, 13], [-128, 13, 21]];
+  return { svg: out.join(''), P, anchors };
 }
 export function amrFigure(opts = {}) {
   const { width = 960, height = 720 } = opts;

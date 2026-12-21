@@ -291,3 +291,112 @@ body.lensview #page > .sectabs { display: none }
   .lensrow { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none }
   .lensrow-l { flex-wrap: nowrap; gap: 18px; white-space: nowrap }
 }
+
+/* ---- F5: the robot workspace (workspace.js). Machine, Day and Record views of one robot or machine. ---- */
+.ws-lead { max-width: 46em; margin: 6px 0 2px; font: 500 20px/1.4 var(--font-head); color: var(--ink) }
+.ws-maker { margin: 2px 0 0 }
+.ws-views { display: flex; gap: 28px; margin: 14px 0 18px; border-bottom: 1px solid var(--hairline) }
+.ws-v { padding: 8px 0 7px; color: var(--ink-muted); text-decoration: none; font-size: 15px; border-bottom: 2px solid transparent; margin-bottom: -1px }
+.ws-v:hover { color: var(--ink) }
+.ws-v[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent) }
+.ws-h2 { margin: 28px 0 8px }
+/* Machine: a parchment sheet with the robot in lapis ink; the readout beside it. */
+.ws-machine { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr); gap: 28px; align-items: start }
+.ws-machine.nodraw { grid-template-columns: 1fr }
+.ws-draw { margin: 0 }
+.ws-ink { --ws-lapis: #243a86; --ws-verm: #c8242b; background: #f3ead6; border: 1px solid color-mix(in srgb, var(--ws-lapis) 45%, transparent);
+  background-image: linear-gradient(color-mix(in srgb, #243a86 7%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, #243a86 7%, transparent) 1px, transparent 1px); background-size: 28px 28px;
+  --anatomy-paper: #f3ead6; --anatomy-card: #f3ead6; --anatomy-face: #f3ead6; --anatomy-top: #f7f0e0;
+  --anatomy-shade-0: #f1e8d4; --anatomy-shade-1: #eee4cd; --anatomy-shade-2: #ebe0c7; --anatomy-shade-3: #e8dcc1; --anatomy-weight: .9px;
+  --anatomy-lit-top: #dfe4f1; --anatomy-lit-shade: #ccd4ea; --anatomy-hi: #243a86; --anatomy-mid: #4b5fa2; --anatomy-lo: #8290c0; --anatomy-faint: #bcc3dc;
+  --anatomy-lit: #243a86; --anatomy-dot: #243a86; --anatomy-halo: #cdb98f; --anatomy-halo-opacity: .35; --anatomy-text: #2f251e; --anatomy-strong: #243a86 }
+.ws-ink .lf-glass { fill: #e5e3e8 }
+.ws-ink .iso-svg { display: block }
+.ws-draw figcaption { margin-top: 6px; color: var(--ink-muted) }
+.ws-call { cursor: pointer; outline: none }
+.ws-call .ws-ldr, .ws-call path { fill: none; stroke: #243a86; stroke-width: .7; vector-effect: non-scaling-stroke }
+.ws-call .ws-ring { fill: none; stroke: #243a86; stroke-width: 1.2; vector-effect: non-scaling-stroke }
+.ws-call .ws-cn { font: 600 19px var(--font-body, sans-serif); fill: #2f251e }
+.ws-call .ws-cv { font: 18px var(--font-body, sans-serif); fill: #243a86; font-variant-numeric: tabular-nums }
+.ws-call .ws-hit { fill: transparent; stroke: none; pointer-events: all }
+.ws-call.lv-watch .ws-ring { stroke: #9a6a12; stroke-dasharray: 3 2; stroke-width: 1.6 }
+.ws-call.lv-watch .ws-cv { fill: #8a5a12 }
+.ws-call.lv-act .ws-ring { stroke: #c8242b; stroke-width: 1.8 }
+.ws-call.lv-act path { stroke: #c8242b; stroke-width: .9 }
+.ws-call.lv-act .ws-cv { fill: #c8242b }
+.ws-hatch { fill: url(#wsHatch) }
+.ws-hl { stroke: #c8242b; stroke-width: 1.1 }
+.ws-call.on .ws-ring { stroke-width: 2.6 }
+.ws-call.on .ws-cn { text-decoration: underline; text-underline-offset: 3px }
+.ws-call:hover .ws-cn { text-decoration: underline; text-underline-offset: 3px }
+.ws-call:focus-visible .ws-ring { stroke: var(--focus); stroke-width: 3 }
+.ws-read { position: sticky; top: 76px }
+.ws-rk { margin: 0; color: var(--ink-muted); font-size: var(--fs-small) }
+.ws-rh { margin: 2px 0 6px }
+.ws-rv { margin: 0 0 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px }
+.ws-rv b { font: 500 34px/1.1 var(--font-head); font-variant-numeric: lining-nums tabular-nums }
+.ws-rv span { color: var(--ink-muted); font-size: var(--fs-small) }
+.ws-note { font-family: var(--font-head); font-size: 16px; margin: 10px 0 }
+.ws-hist, .ws-msvg, .ws-bsvg { display: block; width: 100%; height: auto; overflow: visible }
+.ws-norm { stroke: var(--ink-muted); stroke-width: 1; stroke-dasharray: 4 3 }
+.ws-lim { stroke: var(--st-act); stroke-width: 1; stroke-dasharray: 5 3 }
+.ws-ll { font-size: 11px; fill: var(--ink-muted) }
+.ws-pl { fill: none; stroke: var(--ink); stroke-width: 1.6 }
+.ws-pt { fill: var(--surface); stroke: var(--ink); stroke-width: 1.2 }
+.ws-pt.over { fill: var(--st-act); stroke: var(--st-act) }
+.ws-ax { font-size: 11px; fill: var(--ink-muted) }
+.ws-plist { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px }
+.ws-pb { border: 1px solid var(--hairline); background: var(--surface); padding: 6px 10px; cursor: pointer }
+.ws-pb[aria-pressed="true"] { border-color: var(--accent) }
+/* Day: the day picker, the bands and their key, the measurement and the events. */
+.ws-dayhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 12px }
+.ws-dnav { width: 36px; height: 36px; border: 1px solid var(--hairline); background: var(--surface); color: var(--ink); font-size: 18px; cursor: pointer }
+.ws-dnav:disabled { opacity: .4; cursor: default }
+.ws-dsel select { min-height: 36px }
+.ws-dsum { margin: 0 0 0 8px; color: var(--ink-muted) }
+.ws-bands { margin: 18px 0 6px }
+.ws-b { stroke: var(--surface); stroke-width: .5 }
+.st-work { fill: #5e7a3c; background: #5e7a3c }
+.st-idle { fill: #d8c79a; background: #d8c79a }
+.st-charge { fill: #6f86b8; background: #6f86b8 }
+.st-blocked { fill: #c79a3e; background: #c79a3e }
+.st-starved { fill: #a8842f; background: #a8842f }
+.st-fault { fill: #c8242b; background: #c8242b }
+.st-maint { fill: #a8552f; background: #a8552f }
+.st-off { fill: none; stroke: var(--rule-strong) !important; stroke-dasharray: 2 2; background: transparent; outline: 1px dashed var(--rule-strong); outline-offset: -1px }
+.ws-tk { stroke: var(--rule-strong); stroke-width: 1 }
+.ws-key { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--fs-small) }
+.ws-key i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px }
+.ws-ev path { fill: var(--ink-muted); stroke: var(--surface); stroke-width: 1; cursor: pointer }
+.ws-ev.lv-watch path { fill: #8a5a12 }
+.ws-ev.lv-act path { fill: var(--st-act) }
+.ws-ev.on path { stroke: var(--ink); stroke-width: 1.6 }
+.ws-cur { stroke: var(--ink); stroke-width: 1.4 }
+.ws-meas { margin: 22px 0 4px }
+.ws-mk { margin: 0 0 6px }
+.ws-evlist { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--hairline) }
+.ws-evlist li { border-bottom: 1px solid var(--hairline) }
+.ws-eb { display: grid; grid-template-columns: 64px 1fr; gap: 12px; width: 100%; text-align: left; padding: 9px 4px; background: none; border: 0; color: var(--ink); cursor: pointer; font: inherit }
+.ws-eb:hover { background: var(--accent-wash) }
+.ws-eb[aria-pressed="true"] { background: var(--select-wash); box-shadow: inset 3px 0 0 var(--accent) }
+.ws-eb.lv-act .ws-et { color: var(--st-act); font-weight: 600 }
+.ws-eb .small { display: block }
+.ws-et { font-variant-numeric: tabular-nums; color: var(--ink-muted) }
+/* Record */
+.ws-rnav { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0 0 14px; font-size: var(--fs-small) }
+.ws-rnav a { color: var(--ink-muted); text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent }
+.ws-rnav a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink) }
+.ws-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; margin: 0 0 18px }
+.ws-dl dt { color: var(--ink-muted) }
+.ws-dl dd { margin: 0 }
+@media (max-width: 900px) {
+  .ws-machine { grid-template-columns: 1fr }
+  .ws-read { position: static }
+}
+@media (max-width: 560px) {
+  .ws-views { gap: 22px }
+  .ws-call .ws-cn { font-size: 26px }
+  .ws-call .ws-cv { font-size: 24px }
+  .ws-dsum { margin: 4px 0 0; flex-basis: 100% }
+  .ws-ax, .ws-ll { font-size: 20px }
+}

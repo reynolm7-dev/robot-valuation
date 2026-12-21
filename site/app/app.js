@@ -34,7 +34,7 @@ import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './e
 import { floorSvg, weekTimeline, machineOf } from './floor.js';
 import { downtime, weekStats, weekOnWeek, goals, lostHours, REASONS, programLog, serviceDue, serviceIcs } from './engine/insights.js';
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
-import { byMachine, analyseMachine, machinePeriod } from './engine/machines.js';
+import { byMachine, analyseMachine, machinePeriod, KINDS as MACHINE_KINDS } from './engine/machines.js';
 import { todayOutput, wins, jobProgress, partsBetween, cycleStarts, signoffCheck, trialScore, explore, MEASURES, jobsFromCsv } from './engine/business.js';
 import { eventLog, timelineFor, dayKey } from './engine/timeline.js';
 import { timelineHtml } from './timeline-ui.js';
@@ -42,7 +42,9 @@ import { robotMoney, siteMoney } from './engine/money.js';
 import { econTable } from './engine/economics.js';
 import { HEADLINE, METRICS, STATES, tally, fleetTally, addTallies, headline, change, signedOff, robotState } from './engine/scorecard.js';
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
-import { machinesTable, machinePage, machineLevel, machineNote, machineHref } from './machines-ui.js';
+import { machinesTable, machineSections, machineLevel, machineNote, machineHref } from './machines-ui.js';
+import { armParts, armSlots, armEvents, machineParts, machineSlots, machineEvents } from './engine/workspace.js';
+import { workspaceHtml, bindWorkspace, dayStartIn } from './workspace.js';
 import { commandPages, profileHtml, agentKit } from './command.js';
 
 const $ = id => document.getElementById(id);
@@ -638,30 +640,32 @@ function wireCauses() {
 }
 const replayLink = s => s.id == null ? '' : `<a href="${replayHref(s)}">Watch in 3D</a>`;
 
-// ---- One robot -----------------------------------------------------------------------------------------------------
+// ---- One robot: its workspace (Machine, Day, Record; workspace.js) -------------------------------------------------
+// The sections the robot page had before the workspace, and where they went, so old links land in the right place.
+const ROBOT_OLD = { health: 'machine', profile: 'day', production: 'day', wear: 'maintenance', energy: 'faults', records: 'reports' };
+const wsParts = r => (r._ws?.n === r.hours.length ? r._ws : (r._ws = { n: r.hours.length, parts: armParts(r.hours), slots: armSlots(r.hours), events: armEvents(r.hours) }));
+const makerNote = model => /^UR\d/i.test(model || '') ? `${model} is a Universal Robots model. Universal Robots is a trademark of its owner; Halberd is not affiliated with or endorsed by it.` : '';
 async function robotPage(serial, sub) {
   const r = state.robots.find(x => x.serial === serial);
-  if (!r) return page('<p>That robot isn\'t on this site. <a href="#/robots">All robots</a></p>', 'robots');
-  // Moving between this robot's sections: no "working it out" page in between, so the page doesn't jump.
-  const same = !!document.querySelector(`.rtabs[data-serial="${CSS.escape(serial)}"]`);
-  if (!same) page(`${pageHead({ back: ['#/robots', 'All robots'], title: nameOf(r) })}${loadingHtml()}`, 'robots');
+  if (!r) return page('<p>That robot isn\'t on this site. <a href="#/fleet">All robots</a></p>', 'robots');
+  const base = `#/robot/${encodeURIComponent(r.serial)}`;
+  if (ROBOT_OLD[sub]) { history.replaceState(null, '', `${base}/${ROBOT_OLD[sub]}`); sub = ROBOT_OLD[sub]; }
+  // Moving between this robot's views: no "working it out" page in between, so the page doesn't jump.
+  const same = !!document.querySelector(`.ws-views[data-id="${CSS.escape(serial)}"]`);
+  if (!same) page(`${pageHead({ back: ['#/fleet', 'Fleet'], title: nameOf(r) })}${loadingHtml()}`, 'robots');
   await settle();
   const a = analysis(r);
   const spec = esc([r.robot?.model, r.serial && `serial ${r.serial}`, r.robot?.software].filter(Boolean).join(', '));
-  const base = `#/robot/${encodeURIComponent(r.serial)}`;
-  const acts = `<a class="btn secondary" href="${base}/timeline">Comment</a>${a?.stops?.length ? `<a class="btn" href="${base}/energy">Note a cause</a>` : ''}`;
-  const head = pageHead({ back: ['#/robots', 'All robots'], title: nameOf(r), sub: spec, actions: acts,
-    status: a?.now ? `<span class="badge lvl ${worst(a.findings)}">${mark(worst(a.findings))} ${LEVEL[worst(a.findings)]}</span>` : '<span class="badge lvl learning">Learning</span>' });
-  if (!a?.now) return page(`${head}<p>Still learning this robot's normal. Findings, shifts, wear and energy appear once it has 3 days of data.</p>`, 'robots');
-  const lvl = worst(a.findings), site = state.site, j = a.charts.joint;
-  const rep = repeatedLines(a.stops);
-  // A site's reports name their robot in the title ("…, serial 20235300101"); one without a serial can only be placed
-  // when the site has a single robot.
+  const acts = `<a class="btn secondary" href="${base}/timeline">Comment</a>${a?.stops?.length ? `<a class="btn secondary" href="${base}/faults">Note a cause</a>` : ''}`;
+  const lvl = a?.now ? worst(a.findings) : 'learning';
+  const head = pageHead({ back: ['#/fleet', 'Fleet'], title: nameOf(r), sub: spec, actions: acts,
+    status: a?.now ? `<span class="badge lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}</span>` : '<span class="badge lvl learning">Learning</span>' });
+  const site = state.site, j = a?.charts?.joint ?? 0;
+  const rep = a?.now ? repeatedLines(a.stops) : [];
   const reports = state.data.reports.filter(x => reportRobot(x) === r.serial);
-  const T = [['health', 'Health'], ['profile', 'Profile'], ['production', 'Production'], ['wear', 'Wear and parts'], ['energy', 'Energy and stops'], ['records', 'Reports'], ['timeline', 'Timeline'], ['notes', 'Notes']];
-  const tab = T.some(([k]) => k === sub) ? sub : 'health';
-  const bc = a.base?.meanCurrent?.[j], nc = a.now?.meanCurrent?.[j];
-  const gauge = tab === 'health' && bc > 0 && nc > 0 ? comparator({ joint: JOINTS[j], base: bc, now: nc, limits: LIMITS.currentRise }) : null;
+  const bc = a?.base?.meanCurrent?.[j], nc = a?.now?.meanCurrent?.[j];
+  const gauge = a?.now && bc > 0 && nc > 0 ? comparator({ joint: JOINTS[j], base: bc, now: nc, limits: LIMITS.currentRise }) : null;
+  const learning = '<p>Still learning this robot\'s normal. Findings, shifts, wear and energy appear once it has 3 days of data.</p>';
   const body = {
     health: () => `${gauge ? `<h2>${esc(JOINTS[j])} joint against its normal</h2>${gauge.html}` : ''}<h2>Findings this week</h2>
 <div class="tablewrap"><table><tr><th>Check</th><th>Status</th><th>Detail</th></tr>
@@ -693,15 +697,28 @@ ${(() => { const dn = insightsOf(r)?.down; return dn ? `<h2>Where the time went<
     timeline: () => `<h2>Timeline</h2><p class="muted small">What happened to this robot, newest first: stops and the causes found, service, alerts, changes and comments.</p><div id="tlBox"></div>`,
     records: () => `<h2>Weekly reports</h2>
 ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">${x.soFar ? 'This week so far' : `Week to ${esc(x.week_ending)}`}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
-  };
-  page(`${head}
-<p class="verdict">${lvl === 'ok' ? 'Nothing needs attention this week.' : 'Something changed against its normal. See Health.'}</p>
-<nav class="rtabs" data-serial="${esc(r.serial)}" aria-label="Robot sections">${T.map(([k, label]) => `<a href="${base}/${k}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
-<section class="rtab" aria-label="${T.find(([k]) => k === tab)[1]}">${body[tab]()}</section>`, 'robots', '', same ? '.rtabs' : null);
-  if (gauge) gauge.mount(document.querySelector('.rtab'));
-  if (tab === 'timeline') drawTimeline($('tlBox'), `robot:${r.serial}`);
-  if (tab === 'notes') bindNotes(() => robotPage(serial, 'notes'));
-  if (tab === 'health' && $('cmpWith')) {
+  };  const W = wsParts(r), live = !!a?.now;
+  const m = { id: r.serial, kind: 'arm', name: nameOf(r), base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: dayStartIn(site.timezone),
+    parts: W.parts, slots: W.slots, events: W.events, workWord: 'Producing', makerNote: makerNote(r.robot?.model),
+    drawNote: 'A drawing of a six-joint arm of this kind, not a picture of this one.',
+    lead: !live ? 'Still learning this robot\'s normal.' : lvl === 'ok' ? 'Nothing needs attention this week.' : `Something changed against its normal: ${esc(a.findings.filter(f => f.level === lvl).map(f => f.check.toLowerCase()).slice(0, 2).join(' and '))}.`,
+    machineHtml: () => live ? `<h2 class="ws-h2">How it is this week</h2>${body.health()}` : learning,
+    dayHtml: () => live ? `<h2 class="ws-h2">This week by shift</h2>${body.production()}<h2 class="ws-h2">Over the weeks</h2>${body.profile()}` : '',
+    record: {
+      maintenance: ['Maintenance', () => live ? body.wear() : learning],
+      faults: ['Faults and stops', () => live ? body.energy().replace(/^[\s\S]*?(<h2>Stops this week<\/h2>)/, '$1') : learning],
+      costs: ['Energy and costs', () => live ? (renderEnergy(a.power, site.raw.priceEurPerKwh) || '<p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>') : learning],
+      config: ['Configuration', () => `<dl class="ws-dl"><dt>Model</dt><dd>${esc(r.robot?.model || 'n/a')}</dd><dt>Serial</dt><dd>${esc(r.serial)}</dd><dt>Software</dt><dd>${esc(r.robot?.software || 'n/a')}</dd><dt>Payload</dt><dd>${r.hours.at(-1)?.summary?.payloadKg != null ? `${r.hours.at(-1).summary.payloadKg} kg` : 'n/a'}</dd></dl>${programsHtml(r)}`],
+      notes: ['Notes', body.notes], timeline: ['Timeline', body.timeline], reports: ['Reports', body.records] },
+    after: (view, k) => {
+      if (k === 'machine' || view === 'machine') { if (gauge) gauge.mount(document.querySelector('#wsBody')); bindCompare(); }
+      if (k === 'timeline') drawTimeline($('tlBox'), `robot:${r.serial}`);
+      if (k === 'notes') bindNotes(() => robotPage(serial, 'notes'));
+      if (k === 'maintenance' && $('svcIcs')) $('svcIcs').onclick = () => downloadService([r]);
+      if (k === 'faults') { wireCauses(); const csv = $('stopsCsv'); if (csv) csv.onclick = e => { e.preventDefault(); downloadStops(r); }; }
+    } };
+  function bindCompare() {
+    if (!$('cmpWith')) return;
     // Drawn at the width it has, so its labels stay readable on a phone instead of shrinking with the picture.
     const cw = () => Math.min(640, ($('cmpOut').clientWidth || 640) > 900 ? 640 : ($('cmpOut').clientWidth || 640) - 26);
     const show = () => { const o = state.robots.find(x => x.serial === $('cmpWith').value), b = o && analysis(o);
@@ -711,8 +728,9 @@ ${compareChart('Joint current while moving against each robot\'s normal', [[`${n
 <p class="muted small">Each joint is the one whose current changed most on that robot. Above the line is higher than that robot's normal.</p>`; };
     $('cmpWith').onchange = show;
   }
-  if (tab === 'wear' && $('svcIcs')) $('svcIcs').onclick = () => downloadService([r]);
-  if (tab === 'energy') { wireCauses(); const csv = $('stopsCsv'); if (csv) csv.onclick = e => { e.preventDefault(); downloadStops(r); }; }
+  const draw = () => { page(`${head}${workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(r.serial)}"`)}`, 'robots', 'wide', document.querySelector('.ws-views') ? '.ws-views' : null);
+    bindWorkspace(m, sub, draw); };
+  draw();
 }
 
 // Program log: each run of a loaded program with its numbers, newest first, and the latest change against the run before.
@@ -770,11 +788,28 @@ function lineInsights() {
 ${state.robots.length > 1 ? '<p><a class="btn secondary" href="#/explore">See the robots side by side</a></p>' : ''}
 ${state.machines.length ? `<h2>Machines on the line</h2><p>Blocked means the machine after it wasn't taking parts; waiting for parts means the one before it didn't keep up. Together they show where flow stops between machines.</p>${machinesTable(machineRows(), mark)}` : ''}`;
 }
-function machineRoute(id) {
+function machineRoute(id, sub) {
   const x = machineRows().find(y => y.m.id === id);
-  if (!x) return page('<p>That machine isn\'t on this site. <a href="#/robots">Back to the factory</a></p>', 'robots');
-  page(machinePage(x.m, x.a, mark) + profileHtml(`m:${id}`) + `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`, 'robots');
-  bindNotes(() => machineRoute(id));
+  if (!x) return page('<p>That machine isn\'t on this site. <a href="#/fleet">Back to the fleet</a></p>', 'robots');
+  const { m: M, a } = x, base = `#/machine/${encodeURIComponent(id)}`, sec = machineSections(M, a, mark), site = state.site;
+  const W = (M._ws?.n === M.hours.length ? M._ws : (M._ws = { n: M.hours.length, parts: machineParts(M, M.hours), slots: machineSlots(M.hours), events: machineEvents(M.hours) }));
+  const l = machineLevel(a), kind = MACHINE_KINDS[M.machine.kind]?.label || M.machine.kind;
+  const head = pageHead({ back: ['#/fleet', 'Fleet'], title: M.machine.name, sub: esc([kind, M.machine.model].filter(Boolean).join(', ')),
+    status: `<span class="badge lvl ${l}">${mark(l)} ${LEVEL[l] || 'Learning'}</span>` });
+  const m = { id: `m:${id}`, kind: 'machine', machine: M.machine, name: M.machine.name, base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: dayStartIn(site.timezone),
+    parts: W.parts, slots: W.slots, events: W.events, workWord: 'Running',
+    drawNote: `A drawing of a ${/^[A-Z]{2}/.test(kind) ? kind : kind.toLowerCase()} of this kind, not a picture of this one.`,
+    lead: !a?.now ? 'Still learning this machine\'s normal.' : l === 'ok' ? `Running normally: ${esc(machineNote(a))}.` : `Needs a look: ${esc(machineNote(a))}.`,
+    machineHtml: () => `<h2 class="ws-h2">How it is this week</h2>${sec.findings.replace('<h2>Findings this week</h2>', '')}${sec.signals}`,
+    dayHtml: () => `${sec.time ? `<h2 class="ws-h2">This week</h2>${sec.time.replace('<h2>Where its time went</h2>', '')}` : ''}<h2 class="ws-h2">Over the weeks</h2>${profileHtml(`m:${id}`)}`,
+    record: {
+      faults: ['Alarms', () => sec.alarms || '<p class="muted">No alarms recorded yet.</p>'],
+      config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(kind)}</dd><dt>Model</dt><dd>${esc(M.machine.model || 'n/a')}</dd><dt>Reads</dt><dd>State, cycles, alarms and its signals, once an hour</dd></dl>`],
+      notes: ['Notes', () => `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`] },
+    after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); } };
+  const draw = () => { page(`${head}${workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(m.id)}"`)}`, 'robots', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(m.id)}"]`) ? '.ws-views' : null);
+    bindWorkspace(m, sub, draw); };
+  draw();
 }
 // ---- Notes from the floor: what people know about a robot or machine, pinned with the signals from that moment.
 const notesOf = () => state.data.settings.notes || [];

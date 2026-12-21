@@ -29,6 +29,14 @@ ${list.map(({ m, a }) => { const l = machineLevel(a), n = a?.now;
 <td class="num" data-label="Alarms">${n ? n.alarms.length : 'n/a'}</td></tr>`; }).join('')}</table></div>`;
 }
 
+// The same page in pieces, for the robot workspace: findings, where its time went, alarms and signal charts.
+export function machineSections(m, a, mark) {
+  if (!a?.now) return { learning: true, findings: '<p>Still learning this machine\'s normal. Its findings appear once it has 3 days of data.</p>', time: '', alarms: '', signals: '' };
+  const html = machinePage(m, a, mark);
+  const cut = (from, to) => { const i = html.indexOf(from); if (i < 0) return ''; const j = to ? html.indexOf(to, i + from.length) : -1; return html.slice(i, j < 0 ? undefined : j); };
+  return { findings: cut('<h2>Findings this week</h2>', '<h2>Where its time went</h2>'), time: cut('<h2>Where its time went</h2>', '<h2>Alarms this week</h2>'),
+    alarms: cut('<h2>Alarms this week</h2>', '<h2>Signals against its normal</h2>'), signals: cut('<h2>Signals against its normal</h2>') };
+}
 // A machine's own page: findings, where its time went, its alarms and a chart for each signal against its normal.
 export function machinePage(m, a, mark) {
   const k = KINDS[m.machine.kind] || { label: m.machine.kind, cycleWord: 'cycle' };

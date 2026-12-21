@@ -495,6 +495,22 @@ const FIGS = {
   lathe: { draw: a => a.lathe(30), box: [[-30, -52, 0], [46, -12, 42]], title: 'CNC lathe', caption: 'The turning centre the robot tends: door window, chip tray and the control pendant on its side.' },
   mill: { draw: a => a.mill(30), box: [[-30, -54, 0], [42, -12, 78]], title: 'Machining centre', caption: 'The milling centre the robot tends: spindle housing and motor on the roof, chip conveyor out of its side.' },
 };
+// The machine drawn on its plate, for the robot workspace: the SVG body, the projection and a point over the machine
+// for its signal callouts.
+export function machineDrawing(machine, { W = 640, H = 340 } = {}) {
+  const key = machine.kind === 'cnc' ? (/lathe/i.test(machine.name) ? 'lathe' : 'mill') : machine.kind;
+  const F = FIGS[key]; if (!F) return null;
+  const [[x0, y0], [x1, y1, zt]] = F.box;
+  const plate = { x: x0 - 8, y: y0 - 6, w: x1 - x0 + 16, d: y1 - y0 + 12, r: 4 };
+  const P = k.fitProjection([...k.boxCorners(plate, -7, 0), [x0, y0, zt], [x1, y1, zt]], W, H, { pad: 26, azimuth: 66 });
+  const a = artKit(P);
+  const base = `<path class="iso-halo" d="${k.haloOf(plate, -7, 7, P)}"/>`
+    + a.S(k.slabOf(plate, -4, 4, P, 6, 1.2), { tone: 'mid', className: 'lf-pallet' })
+    + a.L(k.planOutline(k.insetPlan(plate, 3), 0, P), { tone: 'lo' })
+    + a.D(k.corners(plate, 6).map(([x, y]) => [x, y, 0]), { size: 0.5 });
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return { svg: base + F.draw(a), P, title: F.title, caption: F.caption, anchors: [[cx, cy, zt * 0.8], [cx + (x1 - x0) * 0.3, cy, zt * 0.5], [cx - (x1 - x0) * 0.3, cy, zt * 0.5]] };
+}
 export function machineFigure(machine, { readout = '' } = {}) {
   const key = machine.kind === 'cnc' ? (/lathe/i.test(machine.name) ? 'lathe' : 'mill') : machine.kind;
   const F = FIGS[key]; if (!F) return '';

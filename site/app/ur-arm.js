@@ -175,7 +175,9 @@ export function urArm({ width = 960, height = 900, pad = 28, azimuth = 52 } = {}
   for (const [x, y] of [[fp.x + 3, fp.y + 3], [fp.x + fp.w - 3, fp.y + fp.d - 3]]) stand.push(vcyl(x, y, 0.8, top + 1.6, 2.4, 'hi', { crease: 'none' }));
   stand.push(turned([wx, wy, top + 1.6], up, [[0, 4.4], [3, 4.4], [3.4, 3.8, 1], [3.6, 2.6], [7.6, 2.6], [8, 2.2, 1]], 'hi'));
   out.splice(standAt, 0, stand.join(''));
-  return { svg: out.join(''), P, tool: [wx, wy], tfz: tf0[2] };
+  // Where each joint sits, in world units, for callouts drawn over the figure (the robot workspace): base to wrist 3.
+  const jointAt = [add(B, up, 14), at3(J2, 10), at3(J3, 11), j4c, j5c, add(j6c, up, -4)];
+  return { svg: out.join(''), P, tool: [wx, wy], tfz: tf0[2], anchors: jointAt };
 }
 
 export function urArmFigure(opts = {}) {
