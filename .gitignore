@@ -17,3 +17,4 @@ tools/imagegen/out/
 tools/imagegen/private/
 .shots/
 .claude/skills/brand-check/.venv/
+__pycache__/
