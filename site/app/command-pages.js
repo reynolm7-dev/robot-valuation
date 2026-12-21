@@ -23,6 +23,7 @@ import { floorLayout, areaKind } from './engine/layout.js';
 import { rankIssues } from './engine/issues.js';
 import { floorView, anchorOf } from './floor-view.js';
 import { FLOOR_ART_CREDIT } from './floor-art.js';
+import { stillMap, stillFits, STILL_CREDIT } from './still-map.js';
 import { moveLayout, tryPlan } from './engine/planmodel.js';
 import { addTask, approve, dismiss, closeTask, tasksByIssue, fixedTasks } from './engine/work.js';
 import { mountSim, unmountSim, simDo } from './sim-panel.js';
@@ -781,8 +782,13 @@ function floorKey(all) {
 function mapFloor(all) {
   const { layout } = mapItems(all);
   const names = Object.fromEntries([...all.rows, ...all.machines].map(r => [r.id, r.name]));
-  const svg = floorView(layout, { issues: floorIssues(all), sel: mapView.sel, names, label: 'Factory floor' });
-  return svg + (svg.includes('#fa-') ? `<p class="small muted fvcredit">${FLOOR_ART_CREDIT}</p>` : '');
+  // The mixed-fleet demo has a still picture of its plant; the drawn floor stays one click away.
+  const still = H.state.data.demo && stillFits(layout), pic = still && mapView.still !== false;
+  const opts = { issues: floorIssues(all), sel: mapView.sel, names, label: 'Factory floor' };
+  const svg = pic ? stillMap(layout, opts) : floorView(layout, opts);
+  const note = pic ? STILL_CREDIT : svg.includes('#fa-') ? FLOOR_ART_CREDIT : '';
+  const tog = still ? ` <button type="button" class="linkbtn stilltog" id="mapStill">${pic ? 'Show the drawn floor' : 'Show the picture'}</button>` : '';
+  return svg + (note || tog ? `<p class="small muted fvcredit">${note}${tog}</p>` : '');
 }
 // The floor as a 2D plan, metres to the right and down: work areas, the charging zone, a restricted zone round each
 // arm (its reach), the mobile robots' routes, and every robot and machine as a marked shape. Selecting one opens the
@@ -902,6 +908,7 @@ ${mapView.edit ? '' : `<div class="cards c21"><div><h2>Areas by utilisation</h2>
     b.setAttribute('aria-pressed', on); document.querySelector('.planmap')?.classList.toggle(`off-${k}`, !on); });
   for (const id of ['mapEdit2']) { const b = document.getElementById(id); if (b) b.onclick = () => { mapView.edit = true; mapView.draft = draftFrom(all); mapView.sel = null; mapPage(); }; }
   if (mapView.edit) return editorInit(all);
+  const st = document.getElementById('mapStill'); if (st) st.onclick = () => { mapView.still = mapView.still === false; mapPage(); };
   bindPicks(all);
 }
 // Selecting on the plan or in the panel's list: one selection, shown in both.

@@ -219,3 +219,7 @@ Brand check of the home page: 53 Drifting before, 92 On brand after. The connect
 ## SimReady equipment on the factory floor (21 Dec 2026)
 
 The floor view (home and Map page) now draws real equipment where an honest model exists, traced from NVIDIA SimReady Assets (CC BY 4.0) by `tools/simready/art.cjs`: conveyors (roller conveyor), welding stations (with cables) and the racks in store areas. CNC machines and palletisers stay as drawn boxes. The paths live in `site/img/drawn/floor-art.svg`, fetched once and placed with `<use>`, so start-up JS stays at 153 KB gzipped (budget 180). A credit line sits under the floor whenever a drawing shows. Checked on the machine-shop, packing and welding demos; 277 tests pass.
+
+## Still picture for the mixed-fleet demo map (21 Dec 2026)
+
+The Map page's floor for the mixed-fleet demo (`?demo=mixed`) now shows a still picture of the plant (`site/img/still/mixed-fleet.webp`, generated in ChatGPT from prompt 7 in `brand-check/halberd/prompts/chatgpt-art.md`) with the live marks laid over it at hand-placed points (`site/app/still-map.js`). Selecting works as on the drawn floor, and a link under it switches back to the drawn floor. The caption says it is an AI-generated illustration of the simulated plant, not to scale. Known gap: the picture shows people at the assembly benches and in Stores, where the demo has humanoid robots; to be regenerated.

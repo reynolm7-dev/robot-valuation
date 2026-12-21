@@ -659,3 +659,6 @@ kbd { font-family: var(--font-sans); font-size: 12px }
 .fv.plan .fva { --fva: #f7f0e0 }
 .fv .off .fva { opacity: .55 }
 .fvcredit { margin: 6px 0 0; font-size: 12px }
+.fv.still { background: var(--parchment, #F4ECDB) } .fv.still .still-area { font-family: var(--font-display, serif); font-size: 26px; fill: var(--ink, #2F251E); paint-order: stroke; stroke: rgba(244,236,219,.85); stroke-width: 6px; stroke-linejoin: round }
+.fv.still .still-it .fv-ring { fill: none; stroke: transparent; stroke-width: 4 } .fv.still .still-it:hover .fv-ring, .fv.still .still-it:focus-visible .fv-ring { stroke: var(--lapis, #2B4590); stroke-dasharray: 8 6 } .fv.still .still-it.sel .fv-ring { stroke: var(--lapis, #2B4590); stroke-dasharray: none }
+.fv.still .fv-hit { fill: transparent } .fv.still .fv-stem { stroke: var(--ink, #2F251E); stroke-width: 2 } .stilltog { margin-left: 8px; background: none; border: 0; padding: 0; color: var(--lapis, #2B4590); text-decoration: underline; cursor: pointer; font: inherit }
