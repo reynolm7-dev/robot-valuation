@@ -18,7 +18,7 @@
       "class": "match"
     },
     {
-      "hex": "#6A656B",
+      "hex": "#6B656B",
       "share": 0.023,
       "nearest": "color.ink-muted",
       "nearest_hex": "#6A5B4B",
@@ -26,11 +26,11 @@
       "class": "off"
     },
     {
-      "hex": "#DBD3C4",
-      "share": 0.019,
+      "hex": "#DBD3C3",
+      "share": 0.018,
       "nearest": "color.hairline",
       "nearest_hex": "#DDD1B9",
-      "delta_e": 3.4,
+      "delta_e": 3.0,
       "class": "close"
     },
     {

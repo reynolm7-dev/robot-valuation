@@ -15,12 +15,12 @@ Every page against the approved kit (brand-check/halberd), scored with brandchec
 | system | 97 | On brand | 95 | #F1EEE7 68% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
 | robot-day | 97 | On brand | 95 | #F4ECDB 91% | 0% | 3 drawings or charts, drawn background art | 0 | 0 |
 | machine | 97 | On brand | 96 | #F4ECDB 94% | 0% | 3 drawings or charts, drawn background art | 0 | 0 |
-| intelligence | 97 | On brand | 95 | #F4ECDB 90% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |
-| public-home | 98 | On brand | 97 | #F4ECDB 90% | 0% | 11 drawings or charts | 0 | 0 |
+| intelligence | 97 | On brand | 94 | #F4ECDB 90% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |
+| public-home | 98 | On brand | 98 | #F4ECDB 90% | 0% | 12 drawings or charts | 0 | 0 |
 | public-sample-report | 98 | On brand | 98 | #F4ECDB 72% | 0% | 2 drawings or charts | 0 | 0 |
 | sign-in | 98 | On brand | 99 | #F4ECDB 82% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |
 | overview | 98 | On brand | 97 | #F4ECDB 85% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
-| tasks | 98 | On brand | 97 | #F4ECDB 96% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| tasks | 98 | On brand | 97 | #F4ECDB 95% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
 | fleet | 98 | On brand | 98 | #F4ECDB 94% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
 | production | 98 | On brand | 97 | #F4ECDB 94% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
 | maintenance | 98 | On brand | 99 | #F4ECDB 95% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |
@@ -35,7 +35,7 @@ Every page against the approved kit (brand-check/halberd), scored with brandchec
 | shifts | 98 | On brand | 97 | #F4ECDB 91% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
 | connections | 98 | On brand | 97 | #F4ECDB 88% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
 | reports | 98 | On brand | 98 | #F4ECDB 95% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
-| parts | 98 | On brand | 97 | #F4ECDB 81% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| parts | 98 | On brand | 97 | #F4ECDB 80% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |
 | settings | 98 | On brand | 98 | #F4ECDB 89% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
 | connect | 98 | On brand | 97 | #F4ECDB 96% | 0% | 6 drawings or charts, drawn background art | 0 | 0 |
 | robot-maintenance | 98 | On brand | 99 | #F4ECDB 90% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |

@@ -3,26 +3,26 @@
   "palette": [
     {
       "hex": "#F4ECDB",
-      "share": 0.943,
+      "share": 0.941,
       "nearest": "color.parchment",
       "nearest_hex": "#F4ECDB",
       "delta_e": 0.0,
       "class": "match"
     },
     {
-      "hex": "#DDD1B9",
+      "hex": "#DDD1BA",
       "share": 0.016,
       "nearest": "color.hairline",
       "nearest_hex": "#DDD1B9",
-      "delta_e": 0.0,
+      "delta_e": 0.4,
       "class": "match"
     },
     {
-      "hex": "#7F3F43",
-      "share": 0.016,
+      "hex": "#803F43",
+      "share": 0.015,
       "nearest": "color.vermilion",
       "nearest_hex": "#C0262D",
-      "delta_e": 14.8,
+      "delta_e": 14.5,
       "class": "off"
     },
     {
@@ -34,16 +34,16 @@
       "class": "off"
     },
     {
-      "hex": "#E7DFD0",
-      "share": 0.007,
+      "hex": "#E8E0D0",
+      "share": 0.008,
       "nearest": "color.parchment",
       "nearest_hex": "#F4ECDB",
-      "delta_e": 2.9,
+      "delta_e": 2.6,
       "class": "match"
     },
     {
       "hex": "#BDB3A4",
-      "share": 0.006,
+      "share": 0.005,
       "nearest": "color.hairline",
       "nearest_hex": "#DDD1B9",
       "delta_e": 8.2,
@@ -59,9 +59,9 @@
     }
   ],
   "shares": {
-    "match": 0.968,
+    "match": 0.969,
     "close": 0.0,
-    "off": 0.032
+    "off": 0.031
   },
   "color_token_score": 97,
   "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."

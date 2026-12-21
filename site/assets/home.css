@@ -188,3 +188,9 @@
 .hm-chain .mk{fill:var(--brass)}.hm-chain .mg{fill:var(--watch)}
 [data-theme="vault"] .hm-chain .fr{fill:#3a3027}
 @media (max-width:560px){.hc-node{grid-template-columns:72px 1fr;gap:14px}.hc-art svg{width:72px}.hc-link{margin-left:35px;padding-left:50px}.hc-outs{grid-template-columns:1fr;gap:14px}.hc-outs > div{display:grid;grid-template-columns:72px 1fr;column-gap:14px;align-items:center}.hc-outs .hc-art{grid-row:span 2}.hc-outs b{margin-top:0}}
+
+/* The factory floor around the robot, traced from NVIDIA SimReady 3D models (tools/simready) */
+.hm-floor.wrap{margin-top:72px;margin-bottom:0}
+.hm-floor img{display:block;width:100%;height:auto;opacity:.8}
+.hm-floor figcaption{font-size:12px;color:var(--ink-muted);margin-top:8px}
+.hm-floor figcaption a{color:inherit}

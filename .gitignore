@@ -19,3 +19,5 @@ tools/imagegen/private/
 .claude/skills/brand-check/.venv/
 __pycache__/
 brand-check/halberd/checks/sweep-*/shots/
+tools/simready/raw/
+tools/simready/*.json.big

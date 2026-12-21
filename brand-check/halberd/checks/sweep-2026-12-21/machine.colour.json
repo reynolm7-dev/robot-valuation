@@ -18,11 +18,11 @@
       "class": "close"
     },
     {
-      "hex": "#9F9890",
+      "hex": "#9E9790",
       "share": 0.022,
       "nearest": "color.hairline",
       "nearest_hex": "#DDD1B9",
-      "delta_e": 16.7,
+      "delta_e": 17.2,
       "class": "off"
     }
   ],

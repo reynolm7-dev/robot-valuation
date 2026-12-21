@@ -3,7 +3,7 @@
   "palette": [
     {
       "hex": "#F4ECDB",
-      "share": 0.829,
+      "share": 0.83,
       "nearest": "color.parchment",
       "nearest_hex": "#F4ECDB",
       "delta_e": 0.0,
@@ -26,11 +26,11 @@
       "class": "close"
     },
     {
-      "hex": "#6D6C71",
-      "share": 0.026,
+      "hex": "#6C6B71",
+      "share": 0.025,
       "nearest": "color.ink-muted",
       "nearest_hex": "#6A5B4B",
-      "delta_e": 13.2,
+      "delta_e": 13.4,
       "class": "off"
     },
     {
@@ -45,7 +45,7 @@
   "shares": {
     "match": 0.925,
     "close": 0.049,
-    "off": 0.026
+    "off": 0.025
   },
   "color_token_score": 95,
   "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."

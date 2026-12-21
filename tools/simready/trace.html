@@ -1,0 +1,118 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#fff">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+// Traces a triangle mesh into a hidden-line isometric drawing: creases, silhouettes and open edges,
+// with what is hidden removed against a depth buffer. Returns SVG path data.
+import * as THREE from 'three';
+window.trace = async (url, o = {}) => {
+  const { az = 45, el = 35.264, crease = 32, W = 900, R = 2400, minLen = 1.2 } = o;
+  // url: one mesh, or a scene [{url, at:[x,z], turn:deg, lift}] with each part stood on the floor
+  const parts = Array.isArray(url) ? url : [{ url }], Pa = [], Ta = [];
+  for (const part of parts) {
+    const d = await (await fetch(part.url)).json(), base = Pa.length / 3, n = d.p.length / 3;
+    let minY = 1e9, cx = 0, cz = 0; for (let i = 0; i < n; i++) { minY = Math.min(minY, d.p[3*i+1]); cx += d.p[3*i]; cz += d.p[3*i+2]; }
+    cx /= n; cz /= n; const th = (part.turn || 0) * Math.PI / 180, co = Math.cos(th), si = Math.sin(th), [ax, az2] = part.at || [0, 0];
+    for (let i = 0; i < n; i++) { const x = d.p[3*i] - (part.at ? cx : 0), z = d.p[3*i+2] - (part.at ? cz : 0);
+      Pa.push(x * co + z * si + ax, d.p[3*i+1] - (part.at ? minY : 0) + (part.lift || 0), -x * si + z * co + az2); }
+    for (const t of d.t) Ta.push(t + base);
+  }
+  const P = Float32Array.from(Pa), T = Uint32Array.from(Ta);
+  // weld coincident vertices so neighbours share edges
+  const q = 1e-4, key = new Map(), remap = new Uint32Array(P.length / 3), V = [];
+  for (let i = 0; i < remap.length; i++) {
+    const k = Math.round(P[3*i]/q) + ',' + Math.round(P[3*i+1]/q) + ',' + Math.round(P[3*i+2]/q);
+    let j = key.get(k); if (j === undefined) { j = V.length / 3; key.set(k, j); V.push(P[3*i], P[3*i+1], P[3*i+2]); }
+    remap[i] = j;
+  }
+  const nv = V.length / 3, F = new Uint32Array(T.length);
+  for (let i = 0; i < T.length; i++) F[i] = remap[T[i]];
+  // camera
+  const box = new THREE.Box3(); const pos = new THREE.BufferAttribute(new Float32Array(V), 3); box.setFromBufferAttribute(pos);
+  const c = box.getCenter(new THREE.Vector3()), rad = box.getBoundingSphere(new THREE.Sphere()).radius;
+  const a = az * Math.PI / 180, e = el * Math.PI / 180;
+  const dir = new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a));
+  const cam = new THREE.OrthographicCamera(-rad, rad, rad, -rad, 0.01, rad * 4);
+  cam.position.copy(c).addScaledVector(dir, rad * 2); cam.lookAt(c); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  // fit the frame to the projected bounds
+  const v = new THREE.Vector3(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (let i = 0; i < nv; i++) { v.fromArray(V, 3*i).project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+  const pad = 0.02; cam.left = -rad * (1 - (x0 + 1) + pad) ; // recompute exactly below
+  cam.left = x0 * rad - pad * rad; cam.right = x1 * rad + pad * rad; cam.bottom = y0 * rad - pad * rad; cam.top = y1 * rad + pad * rad; cam.updateProjectionMatrix();
+  const aspect = (cam.right - cam.left) / (cam.top - cam.bottom);
+  const RW = aspect >= 1 ? R : Math.round(R * aspect), RH = aspect >= 1 ? Math.round(R / aspect) : R;
+  // depth pass
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', pos); geo.setIndex(new THREE.BufferAttribute(F, 1));
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+    vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'void main(){float d=gl_FragCoord.z;vec3 e=fract(d*vec3(1.,255.,65025.));e-=e.yzz*vec3(1./255.,1./255.,0.);gl_FragColor=vec4(e,1.);}' });
+  const scene = new THREE.Scene(); scene.add(new THREE.Mesh(geo, mat));
+  const r = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, antialias: false }); r.setPixelRatio(1); r.setSize(RW, RH); r.setClearColor(0xffffff, 1);
+  r.render(scene, cam);
+  const gl = r.getContext(), px = new Uint8Array(RW * RH * 4); gl.readPixels(0, 0, RW, RH, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const depth = new Float32Array(RW * RH);
+  for (let i = 0; i < depth.length; i++) depth[i] = px[4*i] / 255 + px[4*i+1] / 65025 + px[4*i+2] / 16581375;
+  // edges: crease, open, silhouette
+  const fn = new Float32Array(F.length), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+  for (let f = 0; f < F.length / 3; f++) {
+    A.fromArray(V, 3*F[3*f]); B.fromArray(V, 3*F[3*f+1]); C.fromArray(V, 3*F[3*f+2]);
+    const n = B.sub(A).cross(C.sub(A)); const l = n.length() || 1; fn[3*f] = n.x / l; fn[3*f+1] = n.y / l; fn[3*f+2] = n.z / l;
+  }
+  const edges = new Map();
+  for (let f = 0; f < F.length / 3; f++) for (let k = 0; k < 3; k++) {
+    let i = F[3*f+k], j = F[3*f+(k+1)%3]; if (i === j) continue; if (i > j) [i, j] = [j, i];
+    const id = i * nv + j, ex = edges.get(id); if (ex) ex.push(f); else edges.set(id, [f]);
+  }
+  const cosC = Math.cos(crease * Math.PI / 180), fdot = f => fn[3*f]*dir.x + fn[3*f+1]*dir.y + fn[3*f+2]*dir.z;
+  const keep = [];
+  for (const [id, fs] of edges) {
+    const i = Math.floor(id / nv), j = id - i * nv;
+    if (fs.length === 1) { keep.push(i, j, 2); continue; }
+    if (fs.length > 2) { keep.push(i, j, 1); continue; }
+    const [f, g] = fs, dot = fn[3*f]*fn[3*g] + fn[3*f+1]*fn[3*g+1] + fn[3*f+2]*fn[3*g+2];
+    const sil = Math.sign(fdot(f)) !== Math.sign(fdot(g));
+    if (sil) keep.push(i, j, 2); else if (Math.abs(dot) < cosC) keep.push(i, j, 1);
+  }
+  // visibility by sampling against the depth buffer
+  const toPx = (i) => { v.fromArray(V, 3*i).project(cam); return [(v.x + 1) / 2 * RW, (1 - (v.y + 1) / 2) * RH, v.z * 0.5 + 0.5]; };
+  const s = W / RW, eps = 0.0015, out = { 1: [], 2: [] };
+  const vis = (x, y, z) => { const X = Math.round(x), Y = RH - 1 - Math.round(y); let m = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = X + dx, yy = Y + dy; if (xx < 0 || yy < 0 || xx >= RW || yy >= RH) { m = 1; continue; } m = Math.max(m, depth[yy * RW + xx]); }
+    return z <= m + eps; };
+  for (let k = 0; k < keep.length; k += 3) {
+    const p = toPx(keep[k]), q2 = toPx(keep[k+1]), L = Math.hypot(q2[0]-p[0], q2[1]-p[1]); if (L * s < 0.25) continue;
+    const n = Math.max(2, Math.ceil(L / 1.5)); let run = null;
+    for (let t = 0; t <= n; t++) {
+      const u = t / n, x = p[0] + (q2[0]-p[0]) * u, y = p[1] + (q2[1]-p[1]) * u, z = p[2] + (q2[2]-p[2]) * u;
+      if (vis(x, y, z)) { if (!run) run = [x, y]; run[2] = x; run[3] = y; }
+      else if (run) { out[keep[k+2]].push(run); run = null; }
+    }
+    if (run) out[keep[k+2]].push(run);
+  }
+  const tol = o.tol ?? 0.35;
+  const rdp = (pts, e) => { if (pts.length < 3) return pts; const [ax, ay] = pts[0], [bx, by] = pts[pts.length - 1]; let dm = 0, im = 0;
+    for (let i = 1; i < pts.length - 1; i++) { const [px2, py2] = pts[i], L = Math.hypot(bx - ax, by - ay) || 1e-9, dd = Math.abs((bx - ax) * (ay - py2) - (ax - px2) * (by - ay)) / L; if (dd > dm) { dm = dd; im = i; } }
+    return dm > e ? rdp(pts.slice(0, im + 1), e).slice(0, -1).concat(rdp(pts.slice(im), e)) : [pts[0], pts[pts.length - 1]]; };
+  // join runs into polylines and drop specks
+  const fmt = n => (Math.round(n * s * 10) / 10).toString();
+  const path = segs => {
+    const ends = new Map(), kk = (x, y) => fmt(x) + ',' + fmt(y), used = new Uint8Array(segs.length);
+    segs.forEach((g, i) => { for (const e of [kk(g[0], g[1]), kk(g[2], g[3])]) { const l = ends.get(e); if (l) l.push(i); else ends.set(e, [i]); } });
+    let dstr = '';
+    for (let i = 0; i < segs.length; i++) {
+      if (used[i]) continue; used[i] = 1; let pts = [kk(segs[i][0], segs[i][1]), kk(segs[i][2], segs[i][3])];
+      for (const front of [false, true]) for (;;) {
+        const endK = front ? pts[0] : pts[pts.length - 1], nx = (ends.get(endK) || []).find(j => !used[j]); if (nx === undefined) break;
+        used[nx] = 1; const g = segs[nx], a1 = kk(g[0], g[1]), b1 = kk(g[2], g[3]), other = a1 === endK ? b1 : a1;
+        if (front) pts.unshift(other); else pts.push(other);
+      }
+      pts = rdp(pts.map(t => t.split(',').map(Number)), tol).map(t => t[0] + ',' + t[1]);
+      let len = 0; for (let m = 1; m < pts.length; m++) { const [ax, ay] = pts[m-1].split(',').map(Number), [bx, by] = pts[m].split(',').map(Number); len += Math.hypot(bx-ax, by-ay); }
+      if (len < minLen) continue;
+      dstr += 'M' + pts.join('L');
+    }
+    return dstr;
+  };
+  return { w: Math.round(RW * s), h: Math.round(RH * s), fine: path(out[1]), bold: path(out[2]), tris: F.length / 3, edges: keep.length / 3 };
+};
+window.ready = true;
+</script>

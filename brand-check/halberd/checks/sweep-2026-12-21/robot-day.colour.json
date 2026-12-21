@@ -18,35 +18,35 @@
       "class": "match"
     },
     {
-      "hex": "#5A595A",
-      "share": 0.021,
+      "hex": "#5A595B",
+      "share": 0.024,
       "nearest": "color.ink-muted",
       "nearest_hex": "#6A5B4B",
-      "delta_e": 10.1,
+      "delta_e": 10.6,
       "class": "off"
     },
     {
-      "hex": "#CCC1AD",
-      "share": 0.02,
+      "hex": "#CCC1AE",
+      "share": 0.019,
       "nearest": "color.hairline",
       "nearest_hex": "#DDD1B9",
-      "delta_e": 4.1,
+      "delta_e": 4.3,
       "class": "close"
     },
     {
-      "hex": "#7E7772",
-      "share": 0.018,
+      "hex": "#827973",
+      "share": 0.015,
       "nearest": "color.ink-muted",
       "nearest_hex": "#6A5B4B",
-      "delta_e": 11.9,
+      "delta_e": 12.4,
       "class": "off"
     },
     {
-      "hex": "#60764B",
-      "share": 0.007,
+      "hex": "#61744F",
+      "share": 0.008,
       "nearest": "color.terre-verte",
       "nearest_hex": "#55683F",
-      "delta_e": 5.1,
+      "delta_e": 4.8,
       "class": "close"
     }
   ],

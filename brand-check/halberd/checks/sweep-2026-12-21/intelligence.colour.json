@@ -3,66 +3,66 @@
   "palette": [
     {
       "hex": "#F4ECDB",
-      "share": 0.896,
+      "share": 0.899,
       "nearest": "color.parchment",
       "nearest_hex": "#F4ECDB",
       "delta_e": 0.0,
       "class": "match"
     },
     {
-      "hex": "#8C9174",
-      "share": 0.033,
+      "hex": "#8B9074",
+      "share": 0.032,
       "nearest": "color.terre-verte",
       "nearest_hex": "#55683F",
-      "delta_e": 18.6,
+      "delta_e": 18.3,
       "class": "off"
     },
     {
-      "hex": "#597348",
+      "hex": "#597449",
       "share": 0.021,
       "nearest": "color.terre-verte",
       "nearest_hex": "#55683F",
-      "delta_e": 4.1,
+      "delta_e": 4.5,
       "class": "close"
     },
     {
-      "hex": "#5C514C",
-      "share": 0.02,
-      "nearest": "color.ink-muted",
-      "nearest_hex": "#6A5B4B",
-      "delta_e": 6.5,
-      "class": "close"
-    },
-    {
-      "hex": "#DFD7C4",
-      "share": 0.017,
+      "hex": "#DED7C3",
+      "share": 0.018,
       "nearest": "color.hairline",
       "nearest_hex": "#DDD1B9",
-      "delta_e": 2.5,
+      "delta_e": 2.7,
       "class": "match"
     },
     {
-      "hex": "#BCBAA6",
-      "share": 0.012,
-      "nearest": "color.hairline",
-      "nearest_hex": "#DDD1B9",
-      "delta_e": 7.7,
+      "hex": "#5A4F47",
+      "share": 0.018,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 5.8,
       "class": "close"
     },
     {
-      "hex": "#F9F4E8",
+      "hex": "#BAB9A5",
+      "share": 0.011,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 8.3,
+      "class": "off"
+    },
+    {
+      "hex": "#F9F3E8",
       "share": 0.001,
       "nearest": "color.vellum",
       "nearest_hex": "#FBF7EE",
-      "delta_e": 1.4,
+      "delta_e": 1.3,
       "class": "match"
     }
   ],
   "shares": {
-    "match": 0.914,
-    "close": 0.053,
-    "off": 0.033
+    "match": 0.918,
+    "close": 0.039,
+    "off": 0.043
   },
-  "color_token_score": 95,
+  "color_token_score": 94,
   "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
 }

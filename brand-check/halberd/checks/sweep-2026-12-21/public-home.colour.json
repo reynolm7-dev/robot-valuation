@@ -3,7 +3,7 @@
   "palette": [
     {
       "hex": "#F4ECDB",
-      "share": 0.895,
+      "share": 0.904,
       "nearest": "color.parchment",
       "nearest_hex": "#F4ECDB",
       "delta_e": 0.0,
@@ -11,34 +11,34 @@
     },
     {
       "hex": "#FAF6ED",
-      "share": 0.04,
+      "share": 0.038,
       "nearest": "color.vellum",
       "nearest_hex": "#FBF7EE",
       "delta_e": 0.2,
       "class": "match"
     },
     {
-      "hex": "#E9E0CF",
-      "share": 0.036,
+      "hex": "#E8DFCD",
+      "share": 0.033,
       "nearest": "color.parchment",
       "nearest_hex": "#F4ECDB",
-      "delta_e": 2.6,
+      "delta_e": 2.9,
       "class": "match"
     },
     {
-      "hex": "#7C7675",
-      "share": 0.028,
+      "hex": "#7A7473",
+      "share": 0.025,
       "nearest": "color.ink-muted",
       "nearest_hex": "#6A5B4B",
-      "delta_e": 12.7,
+      "delta_e": 12.1,
       "class": "off"
     }
   ],
   "shares": {
-    "match": 0.972,
+    "match": 0.975,
     "close": 0.0,
-    "off": 0.028
+    "off": 0.025
   },
-  "color_token_score": 97,
+  "color_token_score": 98,
   "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
 }

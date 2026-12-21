@@ -900,7 +900,8 @@ In place of ${esc(f.get('replace'))}, the line would make ${t.change == null ? '
 let partsResult = null;
 function partsPage() {
   const d = state.data, blob = t => URL.createObjectURL(new Blob([t], { type: 'text/csv' }));
-  page(`<h1>Parts and quality</h1>
+  page(`<figure class="side-art"><img src="../img/drawn/rack-simready.svg" alt="" width="760" height="878" loading="lazy"><figcaption>Drawn from <a href="https://huggingface.co/datasets/nvidia/simready-assets">NVIDIA SimReady Assets</a>, CC BY 4.0, redrawn as line art.</figcaption></figure>
+<h1>Parts and quality</h1>
 <p class="lead">Which robot made each part and how it was behaving then, and whether rejects go with a robot signal. From the CSV files your MES, PLC or inspection already export.</p>
 <div class="tablewrap"><table><tr><th>File</th><th>Columns</th></tr>
 <tr><td>Parts log</td><td><code>part_id, cell, start, end</code>, times like 2027-01-12T10:31:05Z</td></tr>

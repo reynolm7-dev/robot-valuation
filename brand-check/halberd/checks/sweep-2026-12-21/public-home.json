@@ -13,7 +13,7 @@
     },
     "imagery": {
       "token_score": 90,
-      "saw": "11 drawings or charts"
+      "saw": "12 drawings or charts"
     },
     "copy": {
       "token_score": 95,
@@ -60,9 +60,9 @@
     ],
     "categories": {
       "color": {
-        "score": 97,
+        "score": 98,
         "rules": null,
-        "tokens": 97,
+        "tokens": 98,
         "must_failed": false
       },
       "typography": {
