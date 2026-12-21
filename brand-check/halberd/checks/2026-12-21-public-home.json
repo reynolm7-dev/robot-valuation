@@ -1,0 +1,198 @@
+{
+  "asset": "Public home page, live, 1440 wide, full page (assets/public-home-full.png)",
+  "asset_quality": "clear",
+  "color_compare": "2026-12-21-public-home.colour.json",
+  "categories": {
+    "typography": {
+      "token_score": 30,
+      "saw": "Hero headline is Cormorant Garamond, but by text it is 85% Barlow, 14% Grenze (logo, nav, every heading after the hero) and 1% Cormorant"
+    },
+    "layout": {
+      "token_score": 55,
+      "saw": "Generous margins and a clear measure; the steps, robots and connections sections are framed in boxed cards; the photo beside "What it connects to" was blank in the full-page capture, probably because it loads lazily"
+    },
+    "imagery": {
+      "token_score": 75,
+      "saw": "Hero is the isometric line-drawn floor on a grid, on brand; robot tiles are dark 3D renders on charcoal, not lapis line drawings"
+    },
+    "copy": {
+      "token_score": 85,
+      "saw": "Plain, calm, sentence case, verb-first buttons, no never-list words, humanoids and mobile robots say 'support in development', makers carry a no-affiliation note"
+    }
+  },
+  "rules": [
+    {
+      "id": "R1",
+      "category": "color",
+      "weight": "must",
+      "result": "fail",
+      "saw": "Largest colour is charcoal #1B1D20 at 72.5% (\u0394E 9.5 from ink); parchment only in the hero (13%)",
+      "fix": "Put the whole page on parchment #F4ECDB with vellum #FBF7EE for raised areas; turn the charcoal header, sections and footer light, as the hero already is"
+    },
+    {
+      "id": "R2",
+      "category": "color",
+      "weight": "must",
+      "result": "pass",
+      "saw": "No vermilion or other red anywhere on the page"
+    },
+    {
+      "id": "R3",
+      "category": "color",
+      "weight": "should",
+      "result": "partial",
+      "saw": "Hero buttons are lapis, but the second section's main button and the trial button are amber #F9A800, and amber tags mark 'Today' and step numbers",
+      "fix": "Make every primary button lapis #2B4590; use ochre #8A5A12 text for small marks such as 'Today', no amber fills"
+    },
+    {
+      "id": "R4",
+      "category": "typography",
+      "weight": "must",
+      "result": "fail",
+      "saw": "Three families: Barlow body, Grenze headings and logo, Cormorant only in the hero headline",
+      "fix": "Headings and the wordmark in Cormorant Garamond 500 to 700, all other text in Source Sans 3; drop Barlow and Grenze"
+    },
+    {
+      "id": "R5",
+      "category": "copy",
+      "weight": "should",
+      "result": "pass",
+      "saw": "Sentence case throughout, no all-caps eyebrows, no arrows on buttons"
+    },
+    {
+      "id": "R6",
+      "category": "layout",
+      "weight": "should",
+      "result": "partial",
+      "saw": "Steps, robot types and connections sit in framed dark boxes; the hero and final section are open",
+      "fix": "Replace the four step boxes and three robot boxes with open columns split by #DDD1B9 hairlines"
+    },
+    {
+      "id": "R7",
+      "category": "layout",
+      "weight": "should",
+      "result": "pass",
+      "saw": "Body text light on charcoal and dark on parchment, both well above 4.5:1; captions about 13 px"
+    },
+    {
+      "id": "R8",
+      "category": "copy",
+      "weight": "must",
+      "result": "pass",
+      "saw": "Briefing card stamped 'Simulated'; the steps say 'An example from the demo factory. Simulated data'"
+    },
+    {
+      "id": "R9",
+      "category": "imagery",
+      "weight": "should",
+      "result": "partial",
+      "saw": "Hero drawing is precise line work; the robot tiles are shaded renders on dark grounds",
+      "fix": "Swap the three robot tiles for the lapis line drawings used in the app (arm, mobile robot, humanoid) on parchment"
+    },
+    {
+      "id": "R10",
+      "category": "copy",
+      "weight": "must",
+      "result": "pass",
+      "saw": "Humanoids and mobile robots: 'support in development'; no read-only claim; 'Maker names describe compatibility only. Halberd is not affiliated with them.'"
+    },
+    {
+      "id": "R11",
+      "category": "imagery",
+      "weight": "should",
+      "result": "pass",
+      "saw": "No reproduced paintings; the hero carries the idea through perspective and a calm composition"
+    }
+  ],
+  "result": {
+    "asset": "Public home page, live, 1440 wide, full page (assets/public-home-full.png)",
+    "overall": 53,
+    "band": "Drifting",
+    "confidence": "High",
+    "confidence_reasons": [
+      "approved kit, measured colour, clear asset"
+    ],
+    "categories": {
+      "color": {
+        "score": 34,
+        "rules": 50,
+        "tokens": 18,
+        "must_failed": true
+      },
+      "typography": {
+        "score": 15,
+        "rules": 0,
+        "tokens": 30,
+        "must_failed": true
+      },
+      "layout": {
+        "score": 65,
+        "rules": 75,
+        "tokens": 55,
+        "must_failed": false
+      },
+      "imagery": {
+        "score": 75,
+        "rules": 75,
+        "tokens": 75,
+        "must_failed": false
+      },
+      "copy": {
+        "score": 92,
+        "rules": 100,
+        "tokens": 85,
+        "must_failed": false
+      }
+    },
+    "weights_used": {
+      "color": 25,
+      "typography": 20,
+      "layout": 20,
+      "imagery": 20,
+      "copy": 15
+    },
+    "failed": [
+      {
+        "id": "R1",
+        "category": "color",
+        "weight": "must",
+        "result": "fail",
+        "saw": "Largest colour is charcoal #1B1D20 at 72.5% (\u0394E 9.5 from ink); parchment only in the hero (13%)",
+        "fix": "Put the whole page on parchment #F4ECDB with vellum #FBF7EE for raised areas; turn the charcoal header, sections and footer light, as the hero already is"
+      },
+      {
+        "id": "R3",
+        "category": "color",
+        "weight": "should",
+        "result": "partial",
+        "saw": "Hero buttons are lapis, but the second section's main button and the trial button are amber #F9A800, and amber tags mark 'Today' and step numbers",
+        "fix": "Make every primary button lapis #2B4590; use ochre #8A5A12 text for small marks such as 'Today', no amber fills"
+      },
+      {
+        "id": "R4",
+        "category": "typography",
+        "weight": "must",
+        "result": "fail",
+        "saw": "Three families: Barlow body, Grenze headings and logo, Cormorant only in the hero headline",
+        "fix": "Headings and the wordmark in Cormorant Garamond 500 to 700, all other text in Source Sans 3; drop Barlow and Grenze"
+      },
+      {
+        "id": "R6",
+        "category": "layout",
+        "weight": "should",
+        "result": "partial",
+        "saw": "Steps, robot types and connections sit in framed dark boxes; the hero and final section are open",
+        "fix": "Replace the four step boxes and three robot boxes with open columns split by #DDD1B9 hairlines"
+      },
+      {
+        "id": "R9",
+        "category": "imagery",
+        "weight": "should",
+        "result": "partial",
+        "saw": "Hero drawing is precise line work; the robot tiles are shaded renders on dark grounds",
+        "fix": "Swap the three robot tiles for the lapis line drawings used in the app (arm, mobile robot, humanoid) on parchment"
+      }
+    ],
+    "scored": "2026-12-21"
+  }
+}
