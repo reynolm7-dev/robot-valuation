@@ -8,10 +8,10 @@ const BASE = process.argv[2] || 'http://localhost:8765/';
 const URL = `${BASE}app/?demo=mixed#/overview`;
 const KB = n => Math.round(n / 1024 * 10) / 10;
 const BUDGET = { lcp: 2500, cls: 0.05, inp: 200, select: 100, tick: 8, jsStart: 180, jsModule: 60, css: 35, fonts: 4, fontKB: 120, requests: 30 };
-// Where the app is still over a budget, it may not get worse than it measured after bundling (21 Dec 2026).
-// Lower these as the app's two large modules (app.js, command.js) are split by page.
+// Ceilings: how far a figure may drift before the check fails. The JS ceilings sit just above what the page-split build
+// measured (21 Dec 2026), so a change that pulls a page back into start-up fails here.
 // The largest paint is reported, not enforced: on a throttled run it depends on the machine.
-const CEILING = { jsStart: 255, jsModule: 108, css: 52, requests: 24, lcp: Infinity };
+const CEILING = { jsStart: 160, jsModule: 56, css: 52, requests: 30, lcp: Infinity };
 
 (async () => {
   const b = await chromium.launch();

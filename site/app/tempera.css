@@ -410,18 +410,19 @@ body.lensview #page > .sectabs { display: none }
   .ws-ax, .ws-ll { font-size: 20px }
 }
 
-/* Sign-in: the brand plate beside the card. The plate is drawn on parchment, so it keeps its own ground in both themes. */
+/* Sign-in: the brand drawing as a faint ground in the empty half beside the card, fading out at its edges. */
 .auth.plated { grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); align-items: center; justify-items: stretch; gap: clamp(28px, 6vw, 88px); max-width: 1120px; margin: 0 auto; padding: 16px 0 40px }
-.authplate { margin: 0; justify-self: end; width: min(100%, 520px) }
-.authplate img { width: 100%; height: auto; display: block; box-shadow: 0 1px 2px rgba(60, 40, 10, .12), 0 22px 48px -26px rgba(60, 40, 10, .4); background: #f2e8d2 }
+.authplate { margin: 0 -8% 0 -14%; pointer-events: none; opacity: .3; -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent); mask-image: radial-gradient(closest-side, #000 62%, transparent) }
+.authplate img { width: 100%; height: auto; display: block }
+[data-theme="vault"] .authplate { opacity: .14; filter: invert(1) hue-rotate(180deg) }
 .authmotto { font-family: var(--font-head); font-size: clamp(32px, 3.6vw, 48px); line-height: 1.04; color: var(--ink); letter-spacing: -.01em; margin: 0 0 12px; max-width: 18ch; text-wrap: balance }
 .authline { color: var(--ink-muted); font-size: var(--fs-lead, 18px); line-height: 1.45; margin: 0 0 24px; max-width: 40ch }
 .authside { display: grid }
 .authside .authcard { max-width: none }
 @media (max-width: 900px) {
   .auth.plated { grid-template-columns: 1fr; max-width: 520px; padding-top: 8px; gap: 20px }
-  .authplate { justify-self: stretch; width: 100%; aspect-ratio: 16 / 10; overflow: hidden }
-  .authplate img { height: 100%; object-fit: cover; object-position: 50% 52% }
+  .auth.plated { position: relative; isolation: isolate }
+  .authplate { position: absolute; inset: -20px -30% auto auto; width: 110%; margin: 0; opacity: .14; z-index: -1 }
     .authmotto { font-size: 30px }
 }
 
@@ -557,3 +558,21 @@ body.lensview #page > .sectabs { display: none }
 @media (max-width: 720px) { [data-look="venetian"] .rail a[aria-current] { box-shadow: inset 0 -3px 0 var(--accent) } }
 /* The rail's tabs are not links in running text: only the current one is blue */
 [data-look="venetian"] .rail a:not([aria-current]) { color: var(--ink-muted) }
+
+/* The brand drawing as a faint ground in the app's empty space: a large copy fixed low on the right behind the page, and a
+   small arm at the foot of the sidebar. Both sit under everything that has its own ground, so they only show in blank
+   space. Wide screens only; quieter and inverted in the dark theme. */
+@media (min-width: 900px) {
+  [data-palette="tempera"] body, [data-look="venetian"] body { isolation: isolate }
+  [data-palette="tempera"] body::before, [data-look="venetian"] body::before {
+    content: ""; position: fixed; z-index: -1; right: -6vw; bottom: -8vh; width: min(62vw, 980px); aspect-ratio: 1; pointer-events: none;
+    background: url("../img/drawn/plate-ground.svg") no-repeat right bottom / contain; opacity: .07;
+    -webkit-mask-image: radial-gradient(closest-side at 62% 62%, #000 45%, transparent); mask-image: radial-gradient(closest-side at 62% 62%, #000 45%, transparent) }
+  /* On body, not the sidebar: the sidebar is a containing block, so a fixed child would sit at its far end. */
+  [data-look="venetian"] body:has(.rail:not([hidden]))::after {
+    content: ""; position: fixed; left: 0; bottom: 10px; width: 84px; aspect-ratio: 760 / 700; pointer-events: none; z-index: 0;
+    background: url("../img/drawn/plate-arm.svg") no-repeat center bottom / 90% auto; opacity: .22 }
+  [data-look="venetian"].navwide body:has(.rail:not([hidden]))::after { width: 200px; bottom: 16px }
+  [data-look="venetian"][data-theme="vault"] body::before, [data-look="venetian"][data-theme="vault"] body:has(.rail:not([hidden]))::after { filter: invert(1) hue-rotate(180deg); opacity: .05 }
+}
+@media print { body::before, body::after { display: none !important } }

@@ -138,11 +138,12 @@
   @keyframes hmFeed{from{transform:translateY(-20px);opacity:0}to{transform:none;opacity:1}}
 }
 
-/* The renaissance band: the brand plate on parchment, the same in both themes. Lapis ink, Cormorant headings, as in
+/* The renaissance band: parchment with the brand drawing as a faint ground, the same in both themes. Lapis ink, Cormorant headings, as in
    the app. It opens the page; the briefing hero follows on the site's own ground. */
 .hm-ren{--rp:#f2e8d2;--ri:#2f251e;--rm:#5d5145;--rl:#243a86;background:var(--rp);color:var(--ri);border-bottom:1px solid #d9caa6;
   background-image:linear-gradient(rgba(36,58,134,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(36,58,134,.05) 1px,transparent 1px);background-size:32px 32px}
-.hm-rengrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:clamp(32px,6vw,88px);align-items:center;padding-top:64px;padding-bottom:72px}
+.hm-ren{position:relative;overflow:hidden}
+.hm-rengrid{position:relative;display:grid;grid-template-columns:minmax(0,600px);padding-top:96px;padding-bottom:104px}
 .hm-ren h1{font:600 clamp(46px,6.2vw,84px)/1 "Cormorant Garamond",Georgia,serif;letter-spacing:-.012em;color:var(--ri);max-width:11em;text-wrap:balance}
 .hm-renline{margin-top:24px !important;font-size:20px;line-height:1.5;color:var(--rm);max-width:31em}
 .hm-rbtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:1px solid var(--rl);background:var(--rl);color:#fff;font:600 16px/1 var(--font-sans);text-decoration:none;border-radius:2px;transition:background-color .12s linear}
@@ -151,10 +152,11 @@
 .hm-rbtn.ghost:hover{background:rgba(36,58,134,.07);color:var(--rl)}
 .hm-rbtn:focus-visible{outline:2px solid var(--rl);outline-offset:3px}
 .hm-renfine{margin-top:18px !important;font-size:14px;line-height:1.5;color:var(--rm)}
-.hm-plate{margin:0}
-.hm-plate img{display:block;width:100%;height:auto;box-shadow:0 1px 2px rgba(60,40,10,.14),0 26px 54px -28px rgba(60,40,10,.45)}
-
+/* The drawing sits in the empty half of the band as a faint ground, fading out before it reaches the words. */
+.hm-renart{position:absolute;top:50%;right:max(-120px,calc(50% - 800px));width:min(56vw,820px);transform:translateY(-50%);pointer-events:none;opacity:.34;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 30%,#000 82%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 30%,#000 82%,transparent 100%)}
+.hm-renart img{display:block;width:100%;height:auto}
 @media (max-width:900px){
-  .hm-rengrid{grid-template-columns:1fr;padding-top:40px;padding-bottom:48px}
-  .hm-plate{max-width:440px}
+  .hm-rengrid{grid-template-columns:1fr;padding-top:48px;padding-bottom:56px}
+  .hm-renart{top:auto;bottom:-40px;right:-30%;width:120%;transform:none;opacity:.12}
 }

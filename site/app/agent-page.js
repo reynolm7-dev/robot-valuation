@@ -15,7 +15,8 @@ import { noteSummary } from './engine/brief.js';
 import { KINDS, compareGoals, dueForReview } from './engine/factnotes.js';
 import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
 
-export const agentOff = () => new URLSearchParams(location.search).get('agent') === 'off';
+import { agentOff } from './agent-flag.js';
+export { agentOff };
 
 const CHIPS = [['today', "What's happening today?"], ['output', 'Why is output down?'], ['maintenance', 'What maintenance comes first?'], ['downtime', 'How much did downtime cost?']];
 const JOBS_SHOWN = 3;
