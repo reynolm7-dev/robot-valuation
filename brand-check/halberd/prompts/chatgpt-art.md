@@ -66,6 +66,26 @@ Size: 2048 x 2048, tileable.
 A seamless tileable pattern: a perspective floor of square tiles drawn in fine lapis blue lines on a parchment ground, like the construction drawing under a Renaissance panel, with faint compass arcs and ruled guide lines. Very low contrast. No objects, no figures.
 ```
 
+## 7. Still map of the mixed-fleet demo
+
+Size: 2400 x 1350 (wide). Where: the app's Map page for the mixed-fleet demo, as a still picture behind or instead of the live floor until it is redrawn by hand. The app adds the area names and status marks on top, so the picture must have no text. It is an illustration of the simulated demo plant and is labelled as such, not live data.
+
+Use this prompt on its own, without the shared style block: it is a drawing, not a tempera panel.
+
+```
+A still map of a small factory, drawn as a true isometric architect's plate (30 degree angles, no perspective, no vanishing point), seen from above at the front corner. Ink and wash drawing on parchment #F4ECDB: umber #2F251E outlines, flat washes of floor #ECE0C5 and ochre #8A5A12, fine lapis blue #2B4590 construction lines, terre verte #55683F only on a few plants by the doors. In the manner of a Renaissance architectural drawing, like the perspective studies of Uccello: precise, ruled, calm.
+
+The plant is six rectangular floor areas on a faint square grid, each a low raised platform with a thin wall on its back two edges, laid out in two rows with wide aisles between them:
+Back row, left to right: a machining area (wide) with a lathe and a milling machine, each tended by an industrial robot arm with six joints on a round pedestal. Then the first assembly line: a long workbench with two two-legged humanoid robots working at it, plain and faceless, with no logos. Then a dispatch area (narrower): a short roller conveyor ending at a robot arm stacking boxes onto a wooden pallet, with a finished pallet beside it.
+Front row, left to right: a stores area with three tall steel shelving racks of cardboard boxes and plastic totes, one humanoid robot carrying a tote, and two low wheeled mobile robots (flat carts about knee height) loaded with boxes. Then the second assembly line: the same long workbench with two humanoid robots. Then a charging area: three floor charging docks against the back wall, one with a mobile robot parked on it.
+Faint dashed lanes on the aisle floor show the mobile robots' routes from stores to both assembly lines and to dispatch.
+
+Every machine is drawn small, correct and to the same scale, like furniture on a plan. Even, shadowless daylight. Lots of empty parchment around the plant. No people other than the robots.
+Do not include: any text, letters, numbers, labels, logos, legends, compass, scale bar or frame; perspective; photorealism; 3D render look; glossy plastic; neon; sci-fi machines.
+```
+
+If it comes back crowded, ask for "fewer boxes and more empty floor". If the robots come out as toys, ask for "real industrial robots, drawn like engineering drawings".
+
 ## After generating
 
 Send the PNGs back. Before anything goes on the site, they are converted to WebP, run through the brand check, and labelled as AI-generated images in the manner of Uccello and Raphael. Images where a machine is wrong (extra joints, melted parts) or text has crept in are redone, not used.
