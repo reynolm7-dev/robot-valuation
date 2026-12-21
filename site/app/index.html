@@ -46,7 +46,14 @@
 <main id="main" tabindex="-1">
   <div id="msg" class="msg" role="status" hidden></div>
 
-  <section id="signInView" class="auth" hidden>
+  <section id="signInView" class="auth plated" hidden>
+    <figure class="authplate">
+      <img src="../img/drawn/plate.svg" width="1200" height="1500" alt="An engraved plate in blue ink on parchment: a robot arm at its station, a mobile robot and a humanoid on one ruled floor, inside a Vitruvian circle and square.">
+      <figcaption class="authlegend">Plate I, the autonomous works. A, an arm at its station. B, a mobile robot. C, a humanoid. D, a mazzocchio, the ring Uccello drew to study perspective. Mobile robot and humanoid support is in development.</figcaption>
+    </figure>
+    <div class="authside">
+    <p class="authmotto">The renaissance of manufacturing.</p>
+    <p class="authline">Infrastructure for autonomous systems: every robot and machine on the floor, read, recorded and put to work from one place.</p>
     <div class="authcard">
       <div id="signInPane">
         <h1 tabindex="-1">Sign in</h1>
@@ -73,6 +80,7 @@
       </div>
     </div>
     <p class="authalt">Just looking? <a href="?demo=1#/overview">Open the demo factory</a>. No sign-in needed.</p>
+    </div>
   </section>
 
   <section id="setPasswordView" class="auth" hidden>

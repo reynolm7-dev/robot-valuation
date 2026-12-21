@@ -26,7 +26,7 @@
 .hm-arm{position:absolute;left:-60px;bottom:-40px;width:560px;height:auto;opacity:.2;pointer-events:none}
 [data-theme="porcelain"] .hm-arm{opacity:.07}
 .hm-herogrid{position:relative;display:grid;grid-template-columns:1fr 1.05fr;gap:56px;align-items:center;padding-top:72px;padding-bottom:80px}
-.hm-hero h1{font-size:clamp(44px,6vw,76px);max-width:11em;text-wrap:balance}
+.hm-hero h1,.hm-hero h2{font-size:clamp(36px,4.6vw,58px);max-width:11em;text-wrap:balance}
 .hm-lede{margin-top:20px !important;font-size:20px;line-height:1.5;color:var(--ink-muted);max-width:30em}
 
 /* The briefing slip */
@@ -136,4 +136,25 @@
 }
 @media (prefers-reduced-motion:no-preference) and (max-width:900px){
   @keyframes hmFeed{from{transform:translateY(-20px);opacity:0}to{transform:none;opacity:1}}
+}
+
+/* The renaissance band: the brand plate on parchment, the same in both themes. Lapis ink, Cormorant headings, as in
+   the app. It opens the page; the briefing hero follows on the site's own ground. */
+.hm-ren{--rp:#f2e8d2;--ri:#2f251e;--rm:#5d5145;--rl:#243a86;background:var(--rp);color:var(--ri);border-bottom:1px solid #d9caa6;
+  background-image:linear-gradient(rgba(36,58,134,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(36,58,134,.05) 1px,transparent 1px);background-size:32px 32px}
+.hm-rengrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:clamp(32px,6vw,88px);align-items:center;padding-top:64px;padding-bottom:72px}
+.hm-ren h1{font:600 clamp(46px,6.2vw,84px)/1 "Cormorant Garamond",Georgia,serif;letter-spacing:-.012em;color:var(--ri);max-width:11em;text-wrap:balance}
+.hm-renline{margin-top:24px !important;font-size:20px;line-height:1.5;color:var(--rm);max-width:31em}
+.hm-rbtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:1px solid var(--rl);background:var(--rl);color:#fff;font:600 16px/1 var(--font-sans);text-decoration:none;border-radius:2px;transition:background-color .12s linear}
+.hm-rbtn:hover{background:#1b2c68;color:#fff}
+.hm-rbtn.ghost{background:transparent;color:var(--rl)}
+.hm-rbtn.ghost:hover{background:rgba(36,58,134,.07);color:var(--rl)}
+.hm-rbtn:focus-visible{outline:2px solid var(--rl);outline-offset:3px}
+.hm-renfine{margin-top:18px !important;font-size:14px;line-height:1.5;color:var(--rm)}
+.hm-plate{margin:0}
+.hm-plate img{display:block;width:100%;height:auto;box-shadow:0 1px 2px rgba(60,40,10,.14),0 26px 54px -28px rgba(60,40,10,.45)}
+.hm-plate figcaption{margin-top:12px;font:italic 500 15px/1.45 "Cormorant Garamond",Georgia,serif;color:var(--rm)}
+@media (max-width:900px){
+  .hm-rengrid{grid-template-columns:1fr;padding-top:40px;padding-bottom:48px}
+  .hm-plate{max-width:440px}
 }

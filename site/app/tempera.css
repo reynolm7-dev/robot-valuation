@@ -400,3 +400,20 @@ body.lensview #page > .sectabs { display: none }
   .ws-dsum { margin: 4px 0 0; flex-basis: 100% }
   .ws-ax, .ws-ll { font-size: 20px }
 }
+
+/* Sign-in: the brand plate beside the card. The plate is drawn on parchment, so it keeps its own ground in both themes. */
+.auth.plated { grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); align-items: center; justify-items: stretch; gap: clamp(28px, 6vw, 88px); max-width: 1120px; margin: 0 auto; padding: 16px 0 40px }
+.authplate { margin: 0; justify-self: end; width: min(100%, 520px) }
+.authplate img { width: 100%; height: auto; display: block; box-shadow: 0 1px 2px rgba(60, 40, 10, .12), 0 22px 48px -26px rgba(60, 40, 10, .4); background: #f2e8d2 }
+.authlegend { font-style: italic; font-size: 13px; line-height: 1.5; color: var(--ink-muted); margin-top: 12px; max-width: 60ch }
+.authmotto { font-family: var(--font-head); font-size: clamp(32px, 3.6vw, 48px); line-height: 1.04; color: var(--ink); letter-spacing: -.01em; margin: 0 0 12px; max-width: 18ch; text-wrap: balance }
+.authline { color: var(--ink-muted); font-size: var(--fs-lead, 18px); line-height: 1.45; margin: 0 0 24px; max-width: 40ch }
+.authside { display: grid }
+.authside .authcard { max-width: none }
+@media (max-width: 900px) {
+  .auth.plated { grid-template-columns: 1fr; max-width: 520px; padding-top: 8px; gap: 20px }
+  .authplate { justify-self: stretch; width: 100%; aspect-ratio: 16 / 10; overflow: hidden }
+  .authplate img { height: 100%; object-fit: cover; object-position: 50% 52% }
+  .authlegend { display: none }
+  .authmotto { font-size: 30px }
+}
