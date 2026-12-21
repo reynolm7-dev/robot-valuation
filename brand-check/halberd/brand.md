@@ -1,6 +1,6 @@
 # Halberd
 
-Halberd is the factory's record and its eyes on the floor: robot and machine monitoring for small and mid-sized manufacturers, in a light tempera look (parchment, iron-gall ink, lapis, terre verte, vermilion for faults). This kit covers the app; see Gaps for the public website.
+Halberd is the factory's record and its eyes on the floor: robot and machine monitoring for small and mid-sized manufacturers, in a light tempera look (parchment, iron-gall ink, lapis, terre verte, vermilion for faults). This kit covers the app and the public website.
 
 ## Lineage
 
@@ -84,7 +84,7 @@ Check: judged; the Saint George idea shows through perspective, the diagonal, fl
 ## Gaps
 
 - **The paintings' own colours.** The Paris Uccello measured off every token (sources/uccello-paris.colour.json, closest ΔE 9); the London Uccello's sampled palette (docs/design-references/renaissance/colour-system.md) comes closest at ink, ΔE 4.8, then ochre and hairline near ΔE 7.6. The tokens are lighter screen colours named for the pigments, not samples. Raphael's Washington painting has not been measured: Wikimedia Commons was rate-limiting downloads on 21 Dec 2026; its file is linked in sources.md.
-- **The public website is on the old look.** sources/public-home.png and public-site-styles.json show charcoal `#1B1D20` (26% of the home page), Barlow and Grenze and amber `#F9A800`. It would fail R1 and R4. The owner's word on whether the site moves to the tempera look fills this.
+- **The public website's connection diagram.** The site moved to the kit on 21 Dec 2026 at the owner's word (checks/2026-12-21-public-home-restyled.json, 92 On brand, from 53). The one older piece left is the grey connection diagram raster (site/img/diagrams/connect-*), which still uses the old type.
 - **Logo.** No rule for the crest and wordmark's size, place or clear space; a logo file or a decision fills it.
 - **Future art.** The owner plans detailed art from Higgsfield when there is budget; its palette joins the kit once a few pieces exist.
 - **Social posts and ads.** None yet, so no frame sizes or margins for social; six posts would fill it.

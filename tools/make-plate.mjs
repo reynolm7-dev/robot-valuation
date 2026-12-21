@@ -120,3 +120,9 @@ writeFileSync('site/img/drawn/plate-arm.svg', asvg + '\n');
 console.log('site/img/drawn/plate-arm.svg', (asvg.length / 1024).toFixed(0), 'KB');
 writeFileSync('site/img/drawn/plate.svg', svg + '\n');
 console.log('site/img/drawn/plate.svg', (svg.length / 1024).toFixed(0), 'KB');
+// The mobile robot and the humanoid alone in the same ink, for the public site's robot types (brand kit R9).
+for (const [name, d, w, h] of [['amr', amr({ width: 960, height: 720, pad: 28, azimuth: 34, label: '' }), 960, 720], ['humanoid', humanoid({ width: 760, height: 900, pad: 28, azimuth: 40, label: '' }), 760, 900]]) {
+  const s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" class="iso iso-svg" aria-hidden="true"><style>${ISO_CSS}${INK}</style>${fig(d, 0, 0, w, h)}</svg>`;
+  writeFileSync(`site/img/drawn/plate-${name}.svg`, s + '\n');
+  console.log(`site/img/drawn/plate-${name}.svg`, (s.length / 1024).toFixed(0), 'KB');
+}

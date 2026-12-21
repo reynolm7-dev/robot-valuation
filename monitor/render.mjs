@@ -78,23 +78,23 @@ export function renderReport({ robot, base, now, recorded, note = '', charts = [
   const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
   return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=Grenze:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
 <style>
-  :root { --ground:#e6e7e5; --surface:#fff; --ink:#000; --muted:#4f5256; --rule:#c4c6c3; --strong:#74777b; --flag:#8f2a0a; --watch:#8a5d00; --ok:#4a5866; --band:#d9dad7; --track:#e6e7e5 }
+  :root { --ground:#f4ecdb; --surface:#fbf7ee; --ink:#2f251e; --muted:#6a5b4b; --rule:#ddd1b9; --strong:#b9aa8c; --flag:#c0262d; --watch:#8a5a12; --ok:#55683f; --band:#ece0c5; --track:#ece0c5 }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ground:#000; --surface:#121314; --ink:#f0f0ee; --muted:#9a9da1; --rule:#2a2c2f; --strong:#5e6165; --flag:#ff6b3d; --watch:#f9a800; --ok:#8b98a5; --band:#1d1f21; --track:#08090a } }
   :root[data-theme="dark"] { --ground:#000; --surface:#121314; --ink:#f0f0ee; --muted:#9a9da1; --rule:#2a2c2f; --strong:#5e6165; --flag:#ff6b3d; --watch:#f9a800; --ok:#8b98a5; --band:#1d1f21; --track:#08090a }
   * { box-sizing:border-box }
-  body { margin:0; background:var(--ground); color:var(--ink); font:400 15px/1.45 Barlow, Arial, sans-serif }
+  body { margin:0; background:var(--ground); color:var(--ink); font:400 15px/1.45 "Source Sans 3", Arial, sans-serif }
   main { max-width:820px; margin:0 auto; padding:32px 16px 48px }
-  h1 { font:700 38px/1.05 Grenze, Georgia, serif; margin:0 0 8px }
-  h2 { font:600 23px/1.2 Grenze, Georgia, serif; margin:32px 0 10px; border-bottom:1px solid var(--strong); padding-bottom:4px }
+  h1 { font:700 38px/1.05 "Cormorant Garamond", Georgia, serif; margin:0 0 8px }
+  h2 { font:600 23px/1.2 "Cormorant Garamond", Georgia, serif; margin:32px 0 10px; border-bottom:1px solid var(--strong); padding-bottom:4px }
   p { margin:0 0 8px; max-width:68ch }
   .muted { color:var(--muted) }
   .note { border:1.5px solid var(--strong); padding:10px 12px; margin:16px 0 }
-  .verdict { font:600 22px/1.25 Barlow, sans-serif; margin:16px 0 }
+  .verdict { font:600 22px/1.25 "Source Sans 3", Arial, sans-serif; margin:16px 0 }
   table { width:100%; border-collapse:collapse; background:var(--surface) }
   th, td { border:1px solid var(--rule); padding:7px 10px; text-align:left; vertical-align:top }
-  th { font:600 13px/1.3 Barlow, Arial, sans-serif; color:var(--muted) }
+  th { font:600 13px/1.3 "Source Sans 3", Arial, sans-serif; color:var(--muted) }
   td.num { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap }
   .lvl { font-weight:600; white-space:nowrap }
   .lvl.act { color:var(--flag) }
@@ -103,15 +103,15 @@ export function renderReport({ robot, base, now, recorded, note = '', charts = [
   figure { margin:16px 0; background:var(--surface); border:1px solid var(--rule); padding:10px 12px }
   figcaption { font-weight:600; margin-bottom:4px }
   svg { width:100%; height:auto; display:block }
-  .grid { stroke:var(--rule); stroke-width:1 } .tick, .lab { fill:var(--muted); font:12px Barlow, Arial, sans-serif; font-variant-numeric:tabular-nums }
+  .grid { stroke:var(--rule); stroke-width:1 } .tick, .lab { fill:var(--muted); font:12px "Source Sans 3", Arial, sans-serif; font-variant-numeric:tabular-nums }
   .band { fill:var(--band) } .line { fill:none; stroke:var(--ink); stroke-width:2 } .dot { fill:var(--ink); stroke:var(--surface); stroke-width:2 }
   .lvl.watch { color:var(--watch) }
   .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:1px; background:var(--rule); border:1px solid var(--rule); margin:12px 0 }
   .tile { background:var(--surface); padding:14px 16px; border-top:4px solid var(--tone,var(--ok)); --tone:var(--ok) }
   .tile.watch { --tone:var(--watch) } .tile.act { --tone:var(--flag) }
   .tile .k { font-size:13px; color:var(--muted) }
-  .tile .v { display:block; font:700 40px/1 "Barlow Condensed", Arial Narrow, sans-serif; margin:6px 0 4px }
-  .tile .lv { font:600 14px/1 Barlow, sans-serif; color:var(--tone) }
+  .tile .v { display:block; font:700 40px/1 "Cormorant Garamond", Georgia, serif; margin:6px 0 4px }
+  .tile .lv { font:600 14px/1 "Source Sans 3", Arial, sans-serif; color:var(--tone) }
   .tile p { font-size:14px; margin:6px 0 0; color:var(--muted) }
   .oks { list-style:none; padding:0; margin:8px 0 0; display:flex; flex-wrap:wrap; gap:6px 18px; font-size:14px }
   .oks li::before { content:"✓ "; color:var(--ok); font-weight:600 }
@@ -121,22 +121,22 @@ export function renderReport({ robot, base, now, recorded, note = '', charts = [
   .bars .bar i { position:absolute; inset:0 auto 0 0; background:var(--tone,var(--ok)) }
   .bars .bar b { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--strong) }
   .bars li.watch { --tone:var(--watch) } .bars li.act { --tone:var(--flag) }
-  .bars .val { font:500 14px/1.2 Barlow, sans-serif; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap }
+  .bars .val { font:500 14px/1.2 "Source Sans 3", Arial, sans-serif; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap }
   .bars .sub { display:block; font-size:12px; color:var(--muted) }
-  .heat { display:grid; gap:2px; margin:12px 0; font:500 13px/1 Barlow, sans-serif; font-variant-numeric:tabular-nums }
+  .heat { display:grid; gap:2px; margin:12px 0; font:500 13px/1 "Source Sans 3", Arial, sans-serif; font-variant-numeric:tabular-nums }
   .heat div { padding:8px 6px; background:var(--surface); text-align:center; white-space:nowrap }
-  .heat .h { white-space:normal; line-height:1.2; background:transparent; color:var(--muted); text-align:left; font-family:Barlow, sans-serif; font-size:13px }
+  .heat .h { white-space:normal; line-height:1.2; background:transparent; color:var(--muted); text-align:left; font-family:"Source Sans 3", Arial, sans-serif; font-size:13px }
   .heat .c { background:color-mix(in srgb, var(--ok) calc(var(--p) * 100%), var(--surface)); color:var(--ink) }
   .heat .c.hi { color:var(--surface) }
   .heat .none { color:var(--muted) }
-  .big { font:700 34px/1 "Barlow Condensed", Arial Narrow, sans-serif }
-  footer { margin-top:32px; border-top:1px solid var(--rule); padding-top:8px; font:13px/1.4 Barlow, sans-serif; color:var(--muted) }
+  .big { font:700 34px/1 "Cormorant Garamond", Georgia, serif }
+  footer { margin-top:32px; border-top:1px solid var(--rule); padding-top:8px; font:13px/1.4 "Source Sans 3", Arial, sans-serif; color:var(--muted) }
   /* Paper: always the light palette, even when the screen is dark; the robot and week run along the top of every page
      and the page number along the bottom; a heading never ends a page and charts and tables don't split. */
   @page { size:A4; margin:16mm 14mm 16mm;
-    @top-left { content:"${cssStr(`Halberd. ${title}`)}"; font:11px Barlow, Arial, sans-serif; color:#4f5256 }
-    @top-right { content:"${cssStr(robotName || 'Robot')}"; font:11px Barlow, Arial, sans-serif; color:#4f5256 }
-    @bottom-right { content:"Page " counter(page) " of " counter(pages); font:11px Barlow, Arial, sans-serif; color:#4f5256 } }
+    @top-left { content:"${cssStr(`Halberd. ${title}`)}"; font:11px "Source Sans 3", Arial, sans-serif; color:#4f5256 }
+    @top-right { content:"${cssStr(robotName || 'Robot')}"; font:11px "Source Sans 3", Arial, sans-serif; color:#4f5256 }
+    @bottom-right { content:"Page " counter(page) " of " counter(pages); font:11px "Source Sans 3", Arial, sans-serif; color:#4f5256 } }
   @media print {
     :root, :root[data-theme="dark"], :root:not([data-theme="light"]) { --ground:#fff; --surface:#fff; --ink:#000; --muted:#4f5256; --rule:#c4c6c3; --strong:#74777b; --flag:#8f2a0a; --watch:#8a5d00; --ok:#4a5866; --band:#e9eae8; --track:#e6e7e5 }
     body { background:#fff; font-size:13px } main { max-width:none; padding:0 }

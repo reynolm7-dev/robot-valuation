@@ -1,0 +1,44 @@
+{
+  "asset": "brand-check/halberd/checks/assets/public-home-full-restyled.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.89,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#FBF7EF",
+      "share": 0.047,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 0.5,
+      "class": "match"
+    },
+    {
+      "hex": "#E9E3D6",
+      "share": 0.037,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 2.5,
+      "class": "match"
+    },
+    {
+      "hex": "#958E88",
+      "share": 0.027,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 20.0,
+      "class": "off"
+    }
+  ],
+  "shares": {
+    "match": 0.973,
+    "close": 0.0,
+    "off": 0.027
+  },
+  "color_token_score": 97,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

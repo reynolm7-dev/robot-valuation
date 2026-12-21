@@ -887,8 +887,8 @@ const ROUTES = { tasks: () => { const kit = agentKit(); workPage({ state, page, 
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;
-  // In the Venetian preview light is the default and only an explicit "vault" is dark.
-  const isLight = () => root.dataset.look === 'venetian' ? root.dataset.theme !== 'vault' : root.dataset.theme === 'porcelain';
+  // Light is the default (brand kit R1); only an explicit "vault" is dark.
+  const isLight = () => root.dataset.theme !== 'vault';
   const label = () => { const light = isLight(); btn.textContent = light ? 'Dark' : 'Light'; btn.setAttribute('aria-label', light ? 'Switch to the dark theme' : 'Switch to the light theme'); };
   btn.onclick = () => { root.dataset.theme = isLight() ? 'vault' : 'porcelain'; try { localStorage.setItem('assay-theme', root.dataset.theme); } catch (x) {} label(); };
   label();

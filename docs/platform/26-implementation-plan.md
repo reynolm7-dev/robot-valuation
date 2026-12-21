@@ -199,3 +199,11 @@ The Machine view of a robot or machine now ends with the activity of the latest 
 ### What we suggest, on the robot record (21 Dec 2026)
 
 The Machine view of a robot or machine lists what Halberd suggests for it: the site's suggestions about it and its own Watch and Act now findings, shown once each. Investigate makes the suggestion a task for a person (the same as Approve on Tasks); Dismiss asks why (already handled, not a problem here, not now, or the person's words) and can be undone. They use the same keys and the same stored `work` list as Tasks, so a decision taken on either page holds on both. Open tasks about the asset show as "Being looked into". Nothing is sent to the machine.
+
+## Public site on the brand kit (21 Dec 2026)
+
+The public site (home, legal pages, sample weekly report) moved to the approved brand kit (`brand-check/halberd`):
+parchment ground, Cormorant Garamond headings and wordmark, Source Sans 3 for text, lapis buttons, ochre marks, open
+columns with hairlines, and lapis line drawings of the arm, mobile robot and humanoid (`tools/make-plate.mjs` now also
+writes `plate-amr.svg` and `plate-humanoid.svg`). Light is the default everywhere; Dark is the opt-in ("vault").
+Brand check of the home page: 53 Drifting before, 92 On brand after. Left: redraw the connection diagram in the kit.
