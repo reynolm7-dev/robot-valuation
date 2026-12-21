@@ -1205,6 +1205,14 @@ table.ftable.ctable td .ctask { display: none }
 .planmap .plabel { font: 500 var(--fs-micro) var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--surface-sunken); stroke-width: 3px }
 .planmap .passet:hover .pm, .planmap .passet:focus-visible .pm { stroke: var(--ink) }
 .planmap .passet.sel .pm { stroke: var(--select); stroke-width: 3 }
+.planmap .pflow { fill: none; stroke: var(--sig-ok); stroke-width: 2.5; stroke-linejoin: round } .planmap .pflowa { fill: var(--sig-ok) }
+.planmap.off-robots .lyr-robots, .planmap.off-machines .lyr-machines, .planmap.off-areas .lyr-areas, .planmap.off-flow .lyr-flow, .planmap.off-routes .lyr-routes, .planmap.off-reach .lyr-reach, .planmap.off-labels .plabel, .planmap.off-labels .pstat { display: none }
+.maplayers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px }
+.maplayers .mlayer { min-height: 36px; padding: 0 12px; border: 1px solid var(--rule-strong); background: transparent; color: var(--ink-muted); font: 500 var(--fs-small) var(--font-sans); cursor: pointer }
+.maplayers .mlayer[aria-pressed="true"] { color: var(--ink); background: var(--surface); border-color: var(--ink) }
+.maplayers .mlayer[aria-pressed="true"]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; background: var(--select); vertical-align: 1px }
+.maplayers .mlcount { margin-left: 6px; color: var(--ink-muted); font-variant-numeric: tabular-nums }
+@media (pointer: coarse) { .maplayers .mlayer { min-height: 44px } }
 .planmap .pscale line { stroke: var(--ink-muted) } .planmap .pscale text { font: 500 var(--fs-micro) var(--font-sans); fill: var(--ink-muted) }
 .mpanel { border: 1px solid var(--rule-strong); background: var(--surface); padding: 16px }
 .mpanel h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: var(--fs-h2) }

@@ -786,6 +786,22 @@ function mapFloor(all) {
 // arm (its reach), the mobile robots' routes, and every robot and machine as a marked shape. Selecting one opens the
 // panel beside the plan.
 const PLAN_FILL = { Working: 'p-ok', Charging: 'p-blue', Idle: 'p-watch', Stopped: 'p-none', Fault: 'p-act', Offline: 'p-none' }, PLAN_HEALTH = { ok: 'p-ok', watch: 'p-watch', act: 'p-act', learning: 'p-none' };
+// Layers of the plan a person can switch off, remembered in this browser. Hidden with a class on the plan, so a switch
+// doesn't redraw it.
+const LAYERS = [['robots', 'Robots'], ['machines', 'Machines'], ['areas', 'Areas'], ['flow', 'Product flow'], ['routes', 'Routes'], ['reach', 'Robot reach'], ['labels', 'Names']];
+const LKEY = 'halberd.mapLayers';
+let layersOff = (() => { try { return new Set(JSON.parse(localStorage.getItem(LKEY) || '[]')); } catch { return new Set(); } })();
+const layerOn = k => !layersOff.has(k);
+function layerCounts(all) {
+  const { items } = mapItems(all), placed = items.filter(it => it.x != null), s = H.state.data.settings;
+  const at = new Set(placed.flatMap(it => [it.r.id, it.r.serial]).filter(Boolean)), seq = (s.line || []).filter(id => at.has(id));
+  return { robots: placed.filter(it => it.r.kind !== 'machine').length, machines: placed.filter(it => it.r.kind === 'machine').length, areas: mapItems(all).areas.length,
+    flow: seq.slice(1).filter((b, k) => { const p = s.lineOf?.[seq[k]], q = s.lineOf?.[b]; return !p || !q || p === q; }).length, routes: all.rows.filter(r => r.kind === 'amr').length, reach: placed.filter(it => it.r.kind === 'arm').length, labels: null };
+}
+function layerBar(all) {
+  const n = layerCounts(all);
+  return `<div class="maplayers" role="group" aria-labelledby="mlLab"><span class="vlab" id="mlLab">Show</span>${LAYERS.filter(([k]) => n[k] !== 0).map(([k, w]) => `<button type="button" class="mlayer" data-layer="${k}" aria-pressed="${layerOn(k)}">${w}${n[k] ? `<span class="mlcount">${n[k]}</span>` : ''}</button>`).join('')}</div>`;
+}
 function mapPlan(all) {
   const { areas, A, items } = mapItems(all);
   const minX = Math.min(...areas.map(a => a.x)) - 2, minY = Math.min(...areas.map(a => a.y)) - 2, maxX = Math.max(...areas.map(a => a.x + a.w)) + 2, maxY = Math.max(...areas.map(a => a.y + a.h)) + 2;
@@ -798,6 +814,14 @@ function mapPlan(all) {
   const centre = id => A[id] ? [A[id].x + A[id].w / 2, A[id].y + A[id].h / 2] : null;
   const routes = all.rows.filter(r => r.kind === 'amr').map(r => { const R = all.fleet?.robots.find(x => x.id === r.id), a = centre(R?.area), b = centre(R?.to); if (!a || !b || R.area === R.to) return '';
     return `<polyline class="proute${r.level === 'act' ? ' bad' : ''}" marker-end="url(#parrow)" points="${X(a[0])},${Y(a[1])} ${X(b[0])},${Y(a[1])} ${X(b[0])},${Y(b[1])}"><title>${esc(r.name)}: ${esc(R.task)}</title></polyline>`; }).join('');
+  // Product flow: the line's stations in order (settings.line), an arrow from each to the next where both stand on the plan.
+  const at = Object.fromEntries(items.filter(it => it.x != null).flatMap(it => [[it.r.id, it], [it.r.serial, it]].filter(([k]) => k)));
+  const seq = (H.state.data.settings.line || []).map(id => at[id]).filter(Boolean);
+  // Drawn square, along then down, like a conveyor, and stopped short of each mark.
+  const lineOf = H.state.data.settings.lineOf || {}, sameLine = (a, b) => { const p = lineOf[a.r.serial] || lineOf[a.r.id], q = lineOf[b.r.serial] || lineOf[b.r.id]; return !p || !q || p === q; };
+  const flow = seq.slice(1).map((b, k) => { const a = seq[k], t = 20 / K, sx = Math.sign(b.x - a.x), sy = Math.sign(b.y - a.y); if (!sameLine(a, b)) return '';
+    const pts = sx && sy ? [[a.x + sx * t, a.y], [b.x, a.y], [b.x, b.y - sy * t]] : sx ? [[a.x + sx * t, a.y], [b.x - sx * t, b.y]] : [[a.x, a.y + sy * t], [b.x, b.y - sy * t]];
+    return `<polyline class="pflow" marker-end="url(#pflowh)" points="${pts.map(([x, y]) => `${X(x)},${Y(y)}`).join(' ')}"><title>Product flow: ${esc(a.r.name)} to ${esc(b.r.name)}</title></polyline>`; }).join('');
   const fill = r => mapView.by === 'status' ? PLAN_FILL[r.status] || PLAN_HEALTH[r.level] : PLAN_HEALTH[r.level] || 'p-none';
   const mark = (r, x, y) => { const c = fill(r);
     if (r.kind === 'arm') return `<circle class="pm ${c}" cx="${x}" cy="${y}" r="13"/><line class="pmi" x1="${x}" y1="${y}" x2="${+x + 9}" y2="${+y - 7}"/>`;
@@ -806,10 +830,10 @@ function mapPlan(all) {
     return `<rect class="pm ${c}" x="${+x - 22}" y="${+y - 15}" width="44" height="30"/><rect class="pmi" x="${+x - 14}" y="${+y - 7}" width="16" height="10"/>`; };
   const assets = items.filter(it => it.x != null).map(({ r, x, y }) => { const px = X(x), py = Y(y), label = r.name.replace(/^[^:]*:\s*/, '');
     const say = `${r.name}, ${r.kind === 'machine' ? 'machine' : KINDS[r.kind]}${r.status ? `, ${r.status}` : ''}, ${LEVEL[r.level]}`;
-    return `<g class="passet${mapView.sel === r.id ? ' sel' : ''}" data-id="${esc(r.id)}" tabindex="0" role="button" aria-label="${esc(say)}" aria-pressed="${mapView.sel === r.id}"><title>${esc(say)}</title>${mark(r, px, py)}${r.level === 'act' || r.level === 'watch' ? H.mark(r.level).replace('<svg ', `<svg x="${(+px + 10).toFixed(1)}" y="${(+py - 26).toFixed(1)}" width="16" height="16" `) : ''}<text class="plabel" x="${px}" y="${(+py + 30).toFixed(1)}" text-anchor="middle">${esc(label)}</text>${r.level === 'act' || r.level === 'watch' ? `<text class="pstat ${r.level}" x="${px}" y="${(+py + 44).toFixed(1)}" text-anchor="middle">${LEVEL[r.level]}</text>` : ''}</g>`; }).join('');
-  return `<svg class="planmap" viewBox="-1 -1 ${(W + 2).toFixed(0)} ${(Hh + 2).toFixed(0)}" role="group" aria-label="Floor plan: ${items.length} robots and machines in ${areas.length} areas. Select one for its details.">
-<defs><marker id="parrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="parrowh"/></marker><pattern id="phatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" class="phatchl"/></pattern></defs>
-<rect class="pfloor" x="0" y="0" width="${W.toFixed(0)}" height="${Hh.toFixed(0)}"/><g class="pgrid">${grid}</g>${zones}${reach}${routes}${assets}
+    return `<g class="passet ${r.kind === 'machine' ? 'lyr-machines' : 'lyr-robots'}${mapView.sel === r.id ? ' sel' : ''}" data-id="${esc(r.id)}" tabindex="0" role="button" aria-label="${esc(say)}" aria-pressed="${mapView.sel === r.id}"><title>${esc(say)}</title>${mark(r, px, py)}${r.level === 'act' || r.level === 'watch' ? H.mark(r.level).replace('<svg ', `<svg x="${(+px + 10).toFixed(1)}" y="${(+py - 26).toFixed(1)}" width="16" height="16" `) : ''}<text class="plabel" x="${px}" y="${(+py + 30).toFixed(1)}" text-anchor="middle">${esc(label)}</text>${r.level === 'act' || r.level === 'watch' ? `<text class="pstat ${r.level}" x="${px}" y="${(+py + 44).toFixed(1)}" text-anchor="middle">${LEVEL[r.level]}</text>` : ''}</g>`; }).join('');
+  return `<svg class="planmap${mapView.edit ? '' : LAYERS.filter(([k]) => !layerOn(k)).map(([k]) => ` off-${k}`).join('')}" viewBox="-1 -1 ${(W + 2).toFixed(0)} ${(Hh + 2).toFixed(0)}" role="group" aria-label="Floor plan: ${items.length} robots and machines in ${areas.length} areas. Select one for its details.">
+<defs><marker id="parrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="parrowh"/></marker><marker id="pflowh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="pflowa"/></marker><pattern id="phatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" class="phatchl"/></pattern></defs>
+<rect class="pfloor" x="0" y="0" width="${W.toFixed(0)}" height="${Hh.toFixed(0)}"/><g class="pgrid">${grid}</g><g class="lyr-areas">${zones}</g><g class="lyr-reach">${reach}</g><g class="lyr-flow">${flow}</g><g class="lyr-routes">${routes}</g>${assets}
 <g class="pscale" transform="translate(${(W - 5 * K - 14).toFixed(0)} ${(Hh - 14).toFixed(0)})"><line x1="0" x2="${5 * K}" y1="0" y2="0"/><line x1="0" x2="0" y1="-4" y2="4"/><line x1="${5 * K}" x2="${5 * K}" y1="-4" y2="4"/><text x="${(5 * K / 2).toFixed(0)}" y="-6" text-anchor="middle">5 m</text></g></svg>`;
 }
 // The panel for the selected robot or machine: what it is doing and how it is, with a link to its record.
@@ -861,7 +885,7 @@ ${plan ? `<div class="vgroup"><span class="vlab" id="vlBy">Colour by</span><div 
   const mpLead = mapView.edit ? '' : `${nwc(robs)} ${pl(robs, 'robot', 'robots')}${all.machines.length ? ` and ${nw(all.machines.length)} ${pl(all.machines.length, 'machine', 'machines')}` : ''} across ${nw(ar.length)} ${pl(ar.length, 'area', 'areas')}.${busy ? ` ${esc(busy.a.id)} is the busiest, at ${pc(busy.util)} utilisation.` : ''}`;
   H.page(`${H.pageHead({ title: 'Map', lead: mpLead, sub: mapView.edit ? 'Draw your floor: the areas, and where each arm and machine stands. The plan updates as you type.' : plan ? 'Where every robot is and how it is, on the floor plan. Select one for its details.' : 'Where every robot is and how it is, on the floor. Select one for its details.', actions: tabs })}
 ${mapView.edit ? '' : summary}
-<div class="planwrap${mapView.edit ? ' editing' : ''}${plan ? '' : ' floorwrap'}"><div class="mapwrap" id="mapPlan">${plan ? mapPlan(all) : mapFloor(all)}</div><aside class="mpanel" id="mapPanel" aria-live="polite">${mapView.edit ? mapEditor(all) : mapPanel(all)}</aside></div>
+${plan && !mapView.edit ? layerBar(all) : ''}<div class="planwrap${mapView.edit ? ' editing' : ''}${plan ? '' : ' floorwrap'}"><div class="mapwrap" id="mapPlan">${plan ? mapPlan(all) : mapFloor(all)}</div><aside class="mpanel" id="mapPanel" aria-live="polite">${mapView.edit ? mapEditor(all) : mapPanel(all)}</aside></div>
 ${plan ? `<p class="tkey mkey">${key.map(([c, w]) => `<span><i class="${c}"></i>${w}</span>`).join('')}${all.fleet ? '<span><i class="m-route"></i>Mobile robot route</span>' : ''}${plan ? `${all.rows.some(r => r.kind === 'arm') ? '<span><i class="k-reach"></i>Restricted: arm reach</span>' : ''}<span><i class="k-work"></i>Work area</span>${siteAreas(all).areas.some(a => areaKind(a) === 'charging') ? '<span><i class="k-charge"></i>Charging</span>' : ''}` : ''}</p>` : floorKey(all)}
 
 ${mapView.edit ? '' : `<div class="cards c21"><div><h2>Areas by utilisation</h2>${bars}<p class="small muted cardfoot">Robots only, busiest first: ${esc(HEADLINE.utilisation.how.charAt(0).toLowerCase() + HEADLINE.utilisation.how.slice(1))}</p></div>
@@ -870,6 +894,10 @@ ${mapView.edit ? '' : `<div class="cards c21"><div><h2>Areas by utilisation</h2>
 <p class="small muted"><a href="#/line">Line simulation and 3D plan of the arm cells</a></p>`}`, 'map', 'wide');
   document.querySelectorAll('[data-by]').forEach(b => b.onclick = () => { mapView.by = b.dataset.by; mapPage(); });
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { mapView.view = b.dataset.view; mapPage(); });
+  document.querySelectorAll('[data-layer]').forEach(b => b.onclick = () => { const k = b.dataset.layer, on = !layerOn(k);
+    if (on) layersOff.delete(k); else layersOff.add(k);
+    try { localStorage.setItem(LKEY, JSON.stringify([...layersOff])); } catch { /* the choice lasts this visit */ }
+    b.setAttribute('aria-pressed', on); document.querySelector('.planmap')?.classList.toggle(`off-${k}`, !on); });
   for (const id of ['mapEdit2']) { const b = document.getElementById(id); if (b) b.onclick = () => { mapView.edit = true; mapView.draft = draftFrom(all); mapView.sel = null; mapPage(); }; }
   if (mapView.edit) return editorInit(all);
   bindPicks(all);

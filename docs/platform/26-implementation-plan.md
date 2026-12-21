@@ -187,3 +187,7 @@ F0 and F1 can go out together, since nothing changes for users until F2. After F
 - The public website images (task #112) stay a separate task.
 - Real robot control.
 - The full fleet design workspace (adding robots, cells and routes).
+
+### Map layers (21 Dec 2026)
+
+The Plan view of the Map has a row of layer switches: Robots, Machines, Areas, Product flow, Routes, Robot reach and Names, each with its count; a layer with nothing in it is left out. A switch hides its layer with a class on the plan, without a redraw, and the choice is remembered in the browser. Product flow is new: an arrow from each station of the site's line (settings `line`) to the next, drawn square like a conveyor, and only between stations of the same line (settings `lineOf`). Floor view and the plan editor are unchanged.
