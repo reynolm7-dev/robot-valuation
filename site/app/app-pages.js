@@ -3,6 +3,7 @@ import { initSim, simActions, resetSim } from './sim-panel.js';
 import { workPage, workState, markWaiting, assetSuggestions } from './work-page.js';
 import { approve as approveWork, dismiss as dismissWork } from './engine/work.js';
 import './tip.js';
+import { chainHtml } from './connect-art.js';
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
@@ -1209,6 +1210,7 @@ function connectPage() {
   const signedIn = !!session();
   page(`${state.data ? '<p><a href="#/settings">Back to settings</a></p>' : ''}<h1>Connect a robot</h1>
 <p class="lead">A small program on a PC in the factory reads the robot over the network and sends one summary an hour. Nothing is installed on the robot and its program isn't changed.</p>
+${chainHtml('')}
 <h2>What you need</h2>
 <ul class="steps"><li>A Universal Robots e-Series or CB3 arm on the factory network.</li><li>A Windows or Linux PC on the same network that stays on (an old office PC is fine).</li><li>Ports 30004 and 29999 open from that PC to the robot. They usually are.</li></ul>
 ${signedIn ? `<h2>1. Add your site</h2>

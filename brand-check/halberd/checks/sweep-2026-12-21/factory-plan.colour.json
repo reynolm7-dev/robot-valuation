@@ -1,0 +1,44 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-21/shots/factory-plan.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.873,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#FBF7EE",
+      "share": 0.105,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#ACA7A2",
+      "share": 0.022,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 13.4,
+      "class": "off"
+    },
+    {
+      "hex": "#FDFCF8",
+      "share": 0.0,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 2.6,
+      "class": "match"
+    }
+  ],
+  "shares": {
+    "match": 0.978,
+    "close": 0.0,
+    "off": 0.022
+  },
+  "color_token_score": 98,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

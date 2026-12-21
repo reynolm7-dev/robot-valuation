@@ -1,0 +1,36 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-21/shots/mobile-robot.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.956,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#E1D6C1",
+      "share": 0.023,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 1.6,
+      "class": "match"
+    },
+    {
+      "hex": "#8E8685",
+      "share": 0.021,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 18.5,
+      "class": "off"
+    }
+  ],
+  "shares": {
+    "match": 0.979,
+    "close": 0.0,
+    "off": 0.021
+  },
+  "color_token_score": 98,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

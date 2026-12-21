@@ -34,6 +34,7 @@ const CHECKS = [
   ["every page, both widths, both themes", ["tools/checks/sweep.cjs", BASE]],
   ["Factory Workspace create, edit and save", ["tools/checks/factory-workspace.cjs", BASE]],
   ["performance budgets on the demo overview", ["tools/checks/budgets.cjs", BASE]],
+  ["brand kit on every page (fails a page under 85, On brand)", ["tools/checks/brand-sweep.cjs", BASE, "--fail-under", "85"]],
 ];
 const failed = [];
 for (const [name, args] of CHECKS) {

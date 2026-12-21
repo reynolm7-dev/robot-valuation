@@ -1,0 +1,49 @@
+# Brand sweep, 2026-12-21
+
+Every page against the approved kit (brand-check/halberd), scored with brandcheck.py. Average 98.
+
+| Page | Score | Band | Colour | Largest colour | Off-kit type | Imagery | Label issues | Under 12 px |
+|---|---|---|---|---|---|---|---|---|
+| public-privacy | 96 | On brand | 98 | #F4ECDB 97% | 0% | No drawing on the page | 0 | 0 |
+| robot | 96 | On brand | 91 | #F4ECDB 78% | 0% | 10 drawings or charts, drawn background art | 0 | 0 |
+| agent | 97 | On brand | 96 | #F4ECDB 89% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| plan | 97 | On brand | 95 | #F4ECDB 83% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
+| line | 97 | On brand | 95 | #F4ECDB 83% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
+| today | 97 | On brand | 96 | #F4ECDB 95% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |
+| apps | 97 | On brand | 95 | #F4ECDB 58% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| explore | 97 | On brand | 96 | #F4ECDB 90% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |
+| system | 97 | On brand | 95 | #F1EEE7 68% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
+| robot-day | 97 | On brand | 95 | #F4ECDB 91% | 0% | 3 drawings or charts, drawn background art | 0 | 0 |
+| machine | 97 | On brand | 96 | #F4ECDB 94% | 0% | 3 drawings or charts, drawn background art | 0 | 0 |
+| intelligence | 97 | On brand | 95 | #F4ECDB 90% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |
+| public-home | 98 | On brand | 97 | #F4ECDB 90% | 0% | 11 drawings or charts | 0 | 0 |
+| public-sample-report | 98 | On brand | 98 | #F4ECDB 72% | 0% | 2 drawings or charts | 0 | 0 |
+| sign-in | 98 | On brand | 99 | #F4ECDB 82% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |
+| overview | 98 | On brand | 97 | #F4ECDB 85% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
+| tasks | 98 | On brand | 97 | #F4ECDB 96% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| fleet | 98 | On brand | 98 | #F4ECDB 94% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| production | 98 | On brand | 97 | #F4ECDB 94% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
+| maintenance | 98 | On brand | 99 | #F4ECDB 95% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |
+| safety | 98 | On brand | 99 | #F4ECDB 96% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
+| financials | 98 | On brand | 97 | #F4ECDB 92% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| map | 98 | On brand | 98 | #F4ECDB 84% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |
+| periods | 98 | On brand | 97 | #F4ECDB 94% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |
+| jobs | 98 | On brand | 97 | #F4ECDB 93% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| timeline | 98 | On brand | 98 | #F4ECDB 92% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| scorecard | 98 | On brand | 97 | #F4ECDB 95% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| rules | 98 | On brand | 98 | #F4ECDB 96% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| shifts | 98 | On brand | 97 | #F4ECDB 91% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| connections | 98 | On brand | 97 | #F4ECDB 88% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| reports | 98 | On brand | 98 | #F4ECDB 95% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
+| parts | 98 | On brand | 97 | #F4ECDB 81% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| settings | 98 | On brand | 98 | #F4ECDB 89% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| connect | 98 | On brand | 97 | #F4ECDB 96% | 0% | 6 drawings or charts, drawn background art | 0 | 0 |
+| robot-maintenance | 98 | On brand | 99 | #F4ECDB 90% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| robot-faults | 98 | On brand | 98 | #F4ECDB 94% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| robot-costs | 98 | On brand | 98 | #F4ECDB 87% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| robot-timeline | 98 | On brand | 98 | #F4ECDB 89% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| mixed-overview | 98 | On brand | 97 | #F4ECDB 86% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
+| humanoid | 98 | On brand | 98 | #F4ECDB 96% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
+| mobile-robot | 98 | On brand | 98 | #F4ECDB 96% | 0% | 2 drawings or charts, drawn background art | 0 | 0 |
+| factories | 98 | On brand | 98 | #F4ECDB 95% | 0% | 0 drawings or charts, drawn background art | 0 | 0 |
+| factory-plan | 98 | On brand | 98 | #F4ECDB 87% | 0% | 1 drawings or charts, drawn background art | 0 | 0 |

@@ -1,0 +1,36 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-21/shots/machine.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.941,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#E5DDCF",
+      "share": 0.037,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 3.5,
+      "class": "close"
+    },
+    {
+      "hex": "#9F9890",
+      "share": 0.022,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 16.7,
+      "class": "off"
+    }
+  ],
+  "shares": {
+    "match": 0.941,
+    "close": 0.037,
+    "off": 0.022
+  },
+  "color_token_score": 96,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

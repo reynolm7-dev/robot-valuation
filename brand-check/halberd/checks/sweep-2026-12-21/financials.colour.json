@@ -1,0 +1,52 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-21/shots/financials.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.917,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#FBF7EE",
+      "share": 0.033,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#5A5558",
+      "share": 0.019,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 10.7,
+      "class": "off"
+    },
+    {
+      "hex": "#DDD2BC",
+      "share": 0.018,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 0.8,
+      "class": "match"
+    },
+    {
+      "hex": "#B6AC9D",
+      "share": 0.014,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 10.0,
+      "class": "off"
+    }
+  ],
+  "shares": {
+    "match": 0.968,
+    "close": 0.0,
+    "off": 0.032
+  },
+  "color_token_score": 97,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}
