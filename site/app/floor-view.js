@@ -25,8 +25,10 @@ export const MARKS = {
 // layout: { areas: [{ id, x, y, w, h, kind }], items: [{ id, kind, area, x, y, asset? }] }
 // opts: { issues, sel, mode: 'live' | 'plan', names: { id: label }, label,
 //   notes: { areaId: { text, tone: 'act'|'watch'|'ok'|'' } } a line under each area's name (a lens's figure for it),
-//   zones: draw each arm's restricted reach on the floor (the Safety lens), dim: ids a lens leaves in the background }
-export function floorView(layout, { issues = [], sel = null, mode = 'live', names = {}, label = 'Factory floor', notes = {}, zones = false, dim = [] } = {}) {
+//   zones: draw each arm's restricted reach on the floor (the Safety lens), dim: ids a lens leaves in the background,
+//   from: { id: { x, y } } in plan mode, robots a proposal moves: a dashed ring where each stood and a dashed line to
+//   where it would go }
+export function floorView(layout, { issues = [], sel = null, mode = 'live', names = {}, label = 'Factory floor', notes = {}, zones = false, dim = [], from = {} } = {}) {
   const { areas, items } = layout;
   if (!areas.length) return '';
   const minX = Math.min(...areas.map(a => a.x)), minY = Math.min(...areas.map(a => a.y));
@@ -85,7 +87,7 @@ export function floorView(layout, { issues = [], sel = null, mode = 'live', name
     // The lances: two dotted lines through the selected robot along the floor's axes, as Uccello drew to his focus.
     const lances = [[1, 0], [0, 1]].map(([dx, dy]) => { const p1 = P(it.x - dx * 60, it.y - dy * 60, FL), p2 = P(it.x + dx * 60, it.y + dy * 60, FL); return `<line x1="${f1(p1[0])}" y1="${f1(p1[1])}" x2="${f1(p2[0])}" y2="${f1(p2[1])}"/>`; }).join('');
     const ring = P(it.x, it.y, FL);
-    return { d: d + 0.01, svg: `<g class="fv-item passet${sel === it.id ? ' sel' : ''}${off ? ' off' : ''}${dimmed.has(it.id) ? ' bg' : ''}" data-id="${esc(it.id)}" data-in="${esc(it.area)}" tabindex="0" role="button" aria-pressed="${sel === it.id}" aria-label="${esc(say)}"><title>${esc(say)}</title><g class="fv-lance">${lances}</g><ellipse class="fv-ring" cx="${f1(ring[0])}" cy="${f1(ring[1])}" rx="${f1(1.1 * u * S * C)}" ry="${f1(1.1 * u * S * SN)}"/>${solid(it.kind, it.x, it.y)}${is ? `<line class="fv-stem" x1="${f1(t[0])}" y1="${f1(t[1] - 4)}" x2="${f1(t[0])}" y2="${f1(t[1] - 15)}"/>${MARKS[is.sev](t[0], t[1] - 22)}` : ''}<circle class="fv-hit" cx="${f1(c[0])}" cy="${f1(c[1] - 6)}" r="18"/></g>` };
+    return { d: d + 0.01, svg: `<g class="fv-item passet${sel === it.id ? ' sel' : ''}${from[it.id] ? ' moved' : ''}${off ? ' off' : ''}${dimmed.has(it.id) ? ' bg' : ''}" data-id="${esc(it.id)}" data-in="${esc(it.area)}" tabindex="0" role="button" aria-pressed="${sel === it.id}" aria-label="${esc(say)}"><title>${esc(say)}</title><g class="fv-lance">${lances}</g><ellipse class="fv-ring" cx="${f1(ring[0])}" cy="${f1(ring[1])}" rx="${f1(1.1 * u * S * C)}" ry="${f1(1.1 * u * S * SN)}"/>${solid(it.kind, it.x, it.y)}${is ? `<line class="fv-stem" x1="${f1(t[0])}" y1="${f1(t[1] - 4)}" x2="${f1(t[0])}" y2="${f1(t[1] - 15)}"/>${MARKS[is.sev](t[0], t[1] - 22)}` : ''}<circle class="fv-hit" cx="${f1(c[0])}" cy="${f1(c[1] - 6)}" r="18"/></g>` };
   })].sort((p, q) => p.d - q.d).map(x => x.svg).join('');
 
   // Area names, after everything so nothing covers them: an area with nothing in front of it is named under its left front
@@ -104,10 +106,14 @@ export function floorView(layout, { issues = [], sel = null, mode = 'live', name
     dims += `<g class="fv-dim"><line x1="${f1(p1[0])}" y1="${f1(p1[1])}" x2="${f1(p2[0])}" y2="${f1(p2[1])}"/>${[p1, p2].map(p => `<line x1="${f1(p[0])}" y1="${f1(p[1] - 5)}" x2="${f1(p[0])}" y2="${f1(p[1] + 5)}"/>`).join('')}<text x="${f1(m[0])}" y="${f1(m[1] + 26)}" text-anchor="middle">${+a.w.toFixed(1)} m</text></g>`;
   }
 
+  // A proposal's moves: where each robot stood, as a dashed ring, and a dashed lapis line to its new place.
+  const ghosts = mode === 'plan' ? Object.entries(from).map(([id, o]) => { const it = items.find(x => x.id === id); if (!it || o.x == null) return '';
+    const a = P(o.x, o.y, FL), b = P(it.x, it.y, FL);
+    return `<g class="fv-move"><ellipse cx="${f1(a[0])}" cy="${f1(a[1])}" rx="${f1(1.1 * u * S * C)}" ry="${f1(1.1 * u * S * SN)}"/><line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}"/><circle cx="${f1(b[0])}" cy="${f1(b[1])}" r="3"/></g>`; }).join('') : '';
   const n = items.length;
   return `<svg class="fv${mode === 'plan' ? ' plan' : ''}" viewBox="0 0 ${W} ${f1(H + (mode === 'plan' ? 30 : 0))}" role="group" aria-label="${esc(label)}: ${n} robot${n === 1 ? '' : 's'} and machine${n === 1 ? '' : 's'} in ${areas.length} area${areas.length === 1 ? '' : 's'}${issues.length ? `, ${issues.length} need${issues.length === 1 ? 's' : ''} someone` : ''}. Select one for its details.">
 <defs><pattern id="fvHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" class="fv-hl"/></pattern></defs>
-<g class="fv-ground">${ground}</g><g class="fv-scene">${slabs}${zoneSvg ? `<g class="fv-zones">${zoneSvg}</g>` : ''}${things}</g><g class="fv-over">${labels}${dims}</g></svg>`;
+<g class="fv-ground">${ground}</g><g class="fv-scene">${slabs}${ghosts ? `<g class="fv-moves">${ghosts}</g>` : ''}${zoneSvg ? `<g class="fv-zones">${zoneSvg}</g>` : ''}${things}</g><g class="fv-over">${labels}${dims}</g></svg>`;
 }
 
 // Where an item's mark sits in the drawing, as a share of the drawing's width and height: for placing an HTML card

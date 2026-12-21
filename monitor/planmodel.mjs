@@ -33,3 +33,28 @@ export function tryPlan(items, moves = {}, needs = {}) {
     .sort((p, q) => (q.to - q.from) - (p.to - p.from));
   return { before, after, changes, simulated: true };
 }
+
+// Where moved robots stand in a proposal: each moved item goes to a free spot in its new area, on a grid of about
+// 2.4 m, away from what already stands there. Returns a new layout (items copied) and, for each moved item, the spot it
+// came from, so the floor can draw the move as a dashed line from the old place to the new one.
+// layout: { areas, items: [{ id, area, x, y, kind }] }   moves: { [id]: areaId }
+export function moveLayout(layout, moves = {}) {
+  const areas = layout.areas || [], byArea = Object.fromEntries(areas.map(a => [a.id, a]));
+  const from = {}, items = layout.items.map(it => ({ ...it }));
+  const taken = items.filter(it => !moves[it.id] || moves[it.id] === it.area).map(it => [it.x, it.y]);
+  for (const it of items) {
+    const to = moves[it.id], a = byArea[to];
+    if (!a || to === it.area) continue;
+    const gap = 2.4, cols = Math.max(1, Math.floor((a.w - 1) / gap)), rows = Math.max(1, Math.floor((a.h - 1) / gap));
+    let spot = null;
+    for (let r = 0; r < rows && !spot; r++) for (let c = 0; c < cols && !spot; c++) {
+      const x = a.x + (a.w - (cols - 1) * gap) / 2 + c * gap, y = a.y + (a.h - (rows - 1) * gap) / 2 + r * gap;
+      if (taken.every(([tx, ty]) => tx == null || Math.hypot(tx - x, ty - y) > gap * 0.8)) spot = [x, y];
+    }
+    spot ||= [a.x + a.w / 2, a.y + a.h / 2];
+    from[it.id] = { x: it.x, y: it.y, area: it.area };
+    Object.assign(it, { area: to, x: spot[0], y: spot[1] });
+    taken.push(spot);
+  }
+  return { layout: { ...layout, items }, from };
+}

@@ -405,7 +405,6 @@ body.lensview #page > .sectabs { display: none }
 .auth.plated { grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); align-items: center; justify-items: stretch; gap: clamp(28px, 6vw, 88px); max-width: 1120px; margin: 0 auto; padding: 16px 0 40px }
 .authplate { margin: 0; justify-self: end; width: min(100%, 520px) }
 .authplate img { width: 100%; height: auto; display: block; box-shadow: 0 1px 2px rgba(60, 40, 10, .12), 0 22px 48px -26px rgba(60, 40, 10, .4); background: #f2e8d2 }
-.authlegend { font-style: italic; font-size: 13px; line-height: 1.5; color: var(--ink-muted); margin-top: 12px; max-width: 60ch }
 .authmotto { font-family: var(--font-head); font-size: clamp(32px, 3.6vw, 48px); line-height: 1.04; color: var(--ink); letter-spacing: -.01em; margin: 0 0 12px; max-width: 18ch; text-wrap: balance }
 .authline { color: var(--ink-muted); font-size: var(--fs-lead, 18px); line-height: 1.45; margin: 0 0 24px; max-width: 40ch }
 .authside { display: grid }
@@ -414,6 +413,39 @@ body.lensview #page > .sectabs { display: none }
   .auth.plated { grid-template-columns: 1fr; max-width: 520px; padding-top: 8px; gap: 20px }
   .authplate { justify-self: stretch; width: 100%; aspect-ratio: 16 / 10; overflow: hidden }
   .authplate img { height: 100%; object-fit: cover; object-position: 50% 52% }
-  .authlegend { display: none }
-  .authmotto { font-size: 30px }
+    .authmotto { font-size: 30px }
 }
+
+/* F6 planning: the floor as a drawing, robots dragged between areas, the proposal in the margin, the live inset. */
+.floorbox.planin .fv { animation: plIn .32s ease-out }
+@keyframes plIn { from { opacity: .35; filter: saturate(1.6) } to { opacity: 1; filter: none } }
+.floorbox.planning .fv-item:not([data-id^="m:"]) { cursor: grab; touch-action: none }
+.fv-item.dragging { cursor: grabbing; opacity: .85 }
+.fv-item.dragging .fv-ring { stroke: #243a86; stroke-dasharray: 4 3; opacity: 1 }
+.fv.plan .fv-area.drop .floor0 { fill: #dfe4f1 }
+.fv.plan .fv-area.drop .f { stroke: #243a86; stroke-width: 1.4 }
+.fv-moves ellipse { fill: none; stroke: #243a86; stroke-width: 1.2; stroke-dasharray: 5 4; opacity: .8 }
+.fv-moves line { stroke: #243a86; stroke-width: 1.4; stroke-dasharray: 6 5 }
+.fv-moves circle { fill: #243a86 }
+.fv-item.moved .fv-ring { stroke: #243a86; opacity: .9 }
+.plinset { position: absolute; top: 12px; right: 12px; max-width: 250px; background: var(--surface, #fbf7ee); border: 1px solid var(--hairline); padding: 10px 12px; box-shadow: 0 1px 3px rgba(40, 30, 10, .08); z-index: 3 }
+.plinset p { margin: 0 0 6px }
+.plil { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body) }
+.plil .nymk { flex: none }
+.plnew { color: #c8242b; font-weight: 700 }
+.plback { margin-top: 4px; min-height: 36px }
+.plpick { display: grid; gap: 8px; margin: 12px 0 4px }
+.plpick p { margin: 0 }
+.plto { display: grid; gap: 4px; font-size: var(--fs-small) }
+.plmoves { list-style: none; margin: 6px 0 12px; padding: 0; display: grid; gap: 6px }
+.plmoves li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; border-bottom: 1px solid var(--hairline); padding-bottom: 6px; font-size: var(--fs-small) }
+.plact { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px }
+.pltried { border: 1px dashed #243a86; padding: 10px 12px; margin: 0 0 12px; font-family: var(--font-head); font-style: italic; font-size: 17px; line-height: 1.4; color: #2b3a72 }
+.pltried ul { margin: 6px 0 0; padding-left: 18px }
+.pltried .pltl { margin: 0; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.pltried .prov { font-style: normal }
+.pltried:focus { outline: 2px solid #243a86; outline-offset: 2px }
+.plnote { margin-top: 4px }
+.simtag.prov { margin-left: 6px }
+@media (max-width: 899px) { .hzplan { display: none } }
+.plinset .nymk { width: 16px; height: 16px; flex: none }

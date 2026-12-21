@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { simState, applySim, rateFactor, orderFirst, describeAction, controlAdapter } from './sim.mjs';
+import { simState, applySim, rateFactor, describeAction, controlAdapter } from './sim.mjs';
 
 const rows = [
   { id: 'A', status: 'Working', task: 'Fit brackets', level: 'ok', findings: [] },
@@ -45,10 +45,9 @@ test('the line runs at its slowest step, and a stop stops it', () => {
   assert.equal(rateFactor(['A'], simState([{ type: 'stop', asset: 'Z', at: 1 }])), 1);
 });
 
-test('orders moved to the front come first, latest move first', () => {
-  const o = [{ id: 'x' }, { id: 'y' }, { id: 'z' }];
+test('orders moved to the front come first in the order list the schedule reads, latest move first', () => {
   const S = simState([{ type: 'prioritise', job: 'z', at: 1 }, { type: 'prioritise', job: 'y', at: 2 }]);
-  assert.deepEqual(orderFirst(o, S).map(r => r.id), ['y', 'z', 'x']);
+  assert.deepEqual(S.order, ['y', 'z']);
 });
 
 test('the log reads in plain words', () => {

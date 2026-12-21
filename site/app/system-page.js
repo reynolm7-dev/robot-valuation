@@ -77,7 +77,7 @@ ${TYPE.map(([n, t, x]) => `<div class="typerow"><code>${n}<br><span>${t}</span><
 <p class="small muted">A scale on a 1.25 ratio: 13, 15, 17, 21, 26, 33, 41. Numbers that are compared use tabular figures.</p></section>
 
 <section aria-labelledby="dsMark"><div class="v-sec"><h2 id="dsMark">The mark</h2><p>The halberd drawn alone: a crescent blade, a back fluke and a gold collar. The crest shield stays for reports and the seal.</p></div>
-<div class="dsmarks"><span class="dsm1">${MARK}</span><span class="dsm2">${MARK}<b>Halberd</b><small>Factory</small></span><span class="dsm3">${MARK}</span></div></section>
+<div class="dsmarks"><span class="dsm1">${MARK}</span><span class="dsm2">${MARK}<b>Halberd</b></span><span class="dsm3">${MARK}</span></div></section>
 
 <section aria-labelledby="dsSpace"><div class="v-sec"><h2 id="dsSpace">Space and shape</h2><p>A 4 px base. Controls have a 4 px radius, floating surfaces 8 px. Lines are 1 px.</p></div>
 ${SPACE.map(n => `<div class="spacer"><i style="width:var(--space-${n})"></i><code>--space-${n}</code></div>`).join('')}

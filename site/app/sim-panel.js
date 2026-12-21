@@ -61,6 +61,9 @@ function undo() {
   S.actions = S.actions.slice(0, -1); save(S.actions); H.state.sim = simState(S.actions); H.rerender();
   lastNote = `Undone. ${consequence(before, simSummary(), null)}`.trim(); render(true);
 }
+// For pages that record a demo action themselves (Move to the front on Production): applies it like the panel does
+// and returns the sentence saying what changed.
+export function simDo(action) { if (!S || !H.state.sim) return ''; const before = simSummary(); dispatch(action); return consequence(before, simSummary(), action); }
 export function resetSim() { S.actions = []; save([]); H.state.sim = simState([]); H.rerender(); if (openId) render(); }
 
 // What the action changed elsewhere in the demo, in one or two sentences, from the same figures the pages show.

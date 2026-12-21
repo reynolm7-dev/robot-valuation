@@ -23,8 +23,9 @@ import { spark, hbars as barList, lineChart } from './charts.js';
 import { floorLayout, areaKind } from './engine/layout.js';
 import { rankIssues } from './engine/issues.js';
 import { floorView, anchorOf } from './floor-view.js';
+import { moveLayout, tryPlan } from './engine/planmodel.js';
 import { addTask, approve, dismiss, closeTask, tasksByIssue, fixedTasks } from './engine/work.js';
-import { mountSim, unmountSim } from './sim-panel.js';
+import { mountSim, unmountSim, simDo } from './sim-panel.js';
 import { humanoidParts, amrParts, fleetSlots, fleetEvents } from './engine/workspace.js';
 import { workspaceHtml, bindWorkspace } from './workspace.js';
 
@@ -207,7 +208,7 @@ const kindIcon = k => `<svg class="kic" viewBox="0 0 24 24" aria-hidden="true">$
   amr: '<rect x="3" y="9" width="18" height="8"/><path d="M5 9V6.5h14V9"/><circle cx="7" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/>',
   arm: '<path d="M4 21h10M7 21v-4h4v4M9 17l3-8 7-3M19 6v4"/><rect x="10.5" y="7.5" width="3" height="3"/>',
   machine: '<rect x="3" y="6" width="18" height="13"/><rect x="6" y="9" width="8" height="7"/><path d="M17 9v2M17 13v2"/>' }[k] || ''}</svg>`;
-const simTag = r => r.simulated ? '<span class="simtag">Simulated</span>' : '';
+const simTag = r => r.simulated ? ' <span class="prov simulated simtag">Simulated</span>' : '';
 // word: false for a figure that has no good or bad (a count, a cost): it then gets no colour either.
 // Said instead of "every robot is at its normal" while a robot's normal is still being learned (its first 3 days).
 function learnNote(rows) {
@@ -355,7 +356,9 @@ function bindProdChart(D) {
 // the lenses and Ask or jump; one line of key figures, each opening its full view; the floor, with a mark over each
 // robot that needs someone; Needs you in the margin; and the day's events along the bottom.
 // sel: the robot or machine selected on the floor (its card shows); panel: its full panel docked on the right.
-const ovView = { sel: null, plan: false, panel: false };
+const ovView = { sel: null, plan: false, panel: false, moves: {}, tried: null, planCrit: null };
+// Planning needs room to drag and a pointer; phones keep the live floor.
+const planRoom = () => matchMedia('(min-width: 900px)').matches;
 const LENSES = [['overview', 'Overview'], ['fleet', 'Fleet'], ['production', 'Production'], ['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials']];
 // The horizon bar, shared with the lenses as they move onto the floor (F4).
 // lens: on the floor, the lens shown; the lenses are then buttons that change the floor in place. Elsewhere they link to
@@ -497,7 +500,12 @@ function overviewPage() {
   const lp = new URLSearchParams(location.hash.split('?')[1] || '').get('lens');
   if (lp != null || !ovView.lens) ovView.lens = LENSES.some(([k]) => k === lp) ? lp : 'overview';
   const L = lensOf(ovView.lens, { all, layout, issues, others, lines, end, byId, mkSvg });
-  const floorSvg = floorView(layout, { issues: L.issues, sel: ovView.sel, mode: ovView.plan ? 'plan' : 'live', names, label: ovView.plan ? 'Floor plan' : `Factory floor${L.word ? `, ${L.word}` : ''}`, notes: L.notes, zones: L.zones, dim: L.dim });
+  // Plan: the floor as a lapis drawing with the proposal's moves drawn on it. Marks leave the drawing; the live inset keeps them.
+  if (ovView.plan && !planRoom()) ovView.plan = false;
+  const planOn = ovView.plan;
+  for (const id of Object.keys(ovView.moves)) if (!layout.items.some(i => i.id === id) || !layout.areas.some(a => a.id === ovView.moves[id])) delete ovView.moves[id];
+  const PL = planOn ? moveLayout(layout, ovView.moves) : null;
+  const floorSvg = floorView(planOn ? PL.layout : layout, { issues: planOn ? [] : L.issues, sel: ovView.sel, mode: planOn ? 'plan' : 'live', names, label: planOn ? 'Floor plan' : `Factory floor${L.word ? `, ${L.word}` : ''}`, notes: planOn ? {} : L.notes, zones: !planOn && L.zones, dim: planOn ? [] : L.dim, from: PL?.from || {} });
   if (ovView.sel && !byId.has(ovView.sel)) { ovView.sel = null; ovView.panel = false; }
   const qsel = new URLSearchParams(location.hash.split('?')[1] || '').get('sel'); if (qsel && byId.has(qsel) && ovView.qsel !== qsel) { ovView.sel = qsel; ovView.panel = false; } ovView.qsel = qsel;
   const issueOf = id => L.issues.find(i => i.subject === id) || null;
@@ -517,14 +525,29 @@ ${others.map(i => `<li><a class="nyi" href="${i.href}">${mkSvg(i.sev)}<span><b>$
 <p class="small muted nysnote">Accepting makes a task for a person on Tasks. Nothing is sent to a machine.</p>` : '';
     ovView.sugg = sg;
     return `<h2>Needs you</h2>${list}${fx}${sh}`; };
-  const marginHtml = () => L.margin ? L.margin() : needHtml();
+  // The plan's margin: the robot picked, the moves so far, Try and Make task. Try's result is simulated and drawn dashed.
+  const crit = issues.filter(i => i.sev === 'crit');
+  const planHtml = () => { const mv = Object.entries(ovView.moves), r = byId.get(ovView.sel), it = r && PL.layout.items.find(i => i.id === r.id);
+    const T = ovView.tried;
+    const tryHtml = T ? `<div class="pltried"><p class="pltl"><span class="prov simulated">Simulated</span> What the moves would do to each area, against the robots it has now</p>
+${T.changes.length ? `<ul>${T.changes.map(c => `<li><b>${esc(c.area)}</b> ${pc(c.from)} to ${pc(c.to)} of what it needs${c.to < c.from ? ', short' : ''}</li>`).join('')}</ul>` : '<p>No area would change: the robots moved can do the same work where they go.</p>'}</div>` : '';
+    return `<h2>Plan</h2><p class="small">Drag a robot to another area, or pick one and choose its area here. Try works out what the moves would do; Make task sends the plan to a person to review.</p>
+${r && it && r.kind !== 'machine' ? `<div class="plpick"><p><b>${esc(r.name)}</b> <span class="small muted">in ${esc(it.area)}</span></p><label class="plto">Move to <select id="plTo">${layout.areas.map(a => `<option value="${esc(a.id)}"${a.id === it.area ? ' selected' : ''}>${esc(a.id)}</option>`).join('')}</select></label></div>`
+      : r ? `<p class="small muted">${esc(r.name)} is a machine and stays where it is. Pick a robot to move it.</p>` : '<p class="small muted">Select a robot on the drawing to move it.</p>'}
+<h3 class="nyh">This plan</h3>${mv.length ? `<ul class="plmoves">${mv.map(([id, to]) => `<li><span><b>${esc(names[id] || id)}</b> from ${esc(PL.from[id]?.area || '')} to ${esc(to)}</span><button type="button" class="linkbtn plundo" data-unmove="${esc(id)}">Take back</button></li>`).join('')}</ul>` : '<p class="small muted">No changes yet.</p>'}
+<div class="plact"><button type="button" class="secondary pltry" id="plTry"${mv.length ? '' : ' disabled'}>Try</button><button type="button" class="plmk" id="plTask"${mv.length ? '' : ' disabled'}>Make task</button>${mv.length ? '<button type="button" class="quiet plclear" id="plClear">Clear</button>' : ''}</div>
+${tryHtml}<p class="small muted plnote">A plan is a proposal for people to review. Nothing is sent to a robot.</p>`; };
+  const insetHtml = () => { if (!planOn) return ''; const seen = ovView.planCrit || new Set();
+    return `<div class="plinset" role="status" aria-live="polite"><p class="plil"><b>Live</b> ${crit.length ? `${mkSvg('crit')}${num(crit.length)} to act on now` : 'nothing to act on now'}</p>
+${crit.slice(0, 3).map(i => `<p class="small plii">${!seen.has(i.id) ? '<b class="plnew">New</b> ' : ''}${esc(names[i.subject] || i.name)}: ${esc(i.title)}</p>`).join('')}<button type="button" class="secondary plback" id="plBack">Back to live</button></div>`; };
+  const marginHtml = () => planOn ? planHtml() : L.margin ? L.margin() : needHtml();
   // The card beside the selected robot on the floor: the reading, Halberd's explanation with its basis, the main action and Why.
   const kindWord = r => r.kind === 'machine' ? 'Machine' : KINDS[r.kind] || 'Robot';
   const taskFor = i => i ? tasksByIssue(work()).get(i.id) || null : null;
   const mainAct = (r, i, cls) => { const t = taskFor(i);
     return t ? `<a class="${cls}done" href="#/tasks">Task open: ${esc(t.title.length > 48 ? `${t.title.slice(0, 48)}…` : t.title)}</a>`
       : `<button type="button" class="${cls}" data-mk="${esc(r.id)}">${i?.sev === 'attn' ? 'Book the service' : 'Make a task'}</button>`; };
-  const cardHtml = () => { const r = byId.get(ovView.sel); if (!r || ovView.panel) return '';
+  const cardHtml = () => { const r = byId.get(ovView.sel); if (!r || ovView.panel || planOn) return '';
     const i = issueOf(r.id), a = anchorOf(floorSvg, r.id) || { x: 0.5, y: 0.5 }, left = a.x > 0.62;
     return `<section class="fcard${left ? ' fcl' : ''}" id="ovCard" aria-labelledby="ovCardH" style="left:${(a.x * 100).toFixed(2)}%;top:${(a.y * 100).toFixed(2)}%">
 <button type="button" class="fcclose" id="ovCardX" aria-label="Close the card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -552,7 +575,7 @@ ${r.kind !== 'machine' ? '<div id="ovSim" class="fpsim"></div>' : ''}
   let log = []; try { log = H.siteLog?.() || []; } catch { /* the strip is extra */ }
   H.page(`${horizon('overview', { title: 'Overview', where, plan: ovView.plan, lens: ovView.lens })}
 <div class="kfigs" role="group" aria-label="Key figures">${figs}</div>
-<div class="floorhome${ovView.panel && ovView.sel ? ' paneled' : ''}" id="ovHome"><div class="floorbox${ovView.fadeIn ? ' lensin' : ''}" id="ovFloor">${floorSvg}${cardHtml()}${ovView.plan ? '<p class="small muted floornote">The floor as a drawing, with each area\'s width.</p>' : L.key ? `<p class="small muted floornote">${L.key}</p>` : ''}</div>
+<div class="floorhome${ovView.panel && ovView.sel ? ' paneled' : ''}" id="ovHome"><div class="floorbox${ovView.fadeIn ? ' lensin' : ''}${ovView.planIn ? ' planin' : ''}${planOn ? ' planning' : ''}" id="ovFloor">${floorSvg}${cardHtml()}${insetHtml()}${planOn ? '<p class="small muted floornote">The floor as a drawing, with each area\'s width. Drag a robot to another area to propose a move.</p>' : L.key ? `<p class="small muted floornote">${L.key}</p>` : ''}</div>
 <aside class="nymargin" id="ovMargin" aria-live="polite">${ovView.panel && ovView.sel ? panelHtml() : marginHtml()}</aside></div>
 ${dayStrip(log, end, tz)}`, 'overview', 'wide', '#ovFloor');
   // Redraw the selection, the card and the margin in place (the floor itself does not change).
@@ -586,7 +609,32 @@ ${dayStrip(log, end, tz)}`, 'overview', 'wide', '#ovFloor');
     try { await save(list, `Made a task from the floor: ${title}`); } catch (e) { H.say(e.message, true); return; }
     paint(ovView.panel ? '.fpmaindone' : '.fcmaindone');
     undoBar(`Task made: ${title}`, () => save(work().filter(x => x.id !== tid), `Took back the task ${title}`)); };
+  // Planning: moves change the proposal and redraw the floor; Try simulates; Make task hands the plan to people.
+  const setMove = (id, to) => { const orig = layout.items.find(i => i.id === id)?.area; if (!to || to === orig) delete ovView.moves[id]; else ovView.moves[id] = to;
+    ovView.tried = null; ovView.sel = id; overviewPage(); document.querySelector(`#ovFloor .fv-item[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); };
+  const setPlan = on => { ovView.plan = on; ovView.tried = null; if (on) { ovView.planCrit = new Set(crit.map(i => i.id)); ovView.panel = false; }
+    ovView.planIn = !matchMedia('(prefers-reduced-motion: reduce)').matches; overviewPage(); ovView.planIn = false;
+    document.getElementById(on ? 'ovMargin' : 'hzPlan')?.querySelector?.('h2')?.setAttribute('tabindex', '-1');
+    (on ? document.querySelector('#ovMargin h2') : document.getElementById('hzPlan'))?.focus({ preventScroll: true }); };
+  const bindPlan = () => {
+    const to = document.getElementById('plTo'); if (to) to.onchange = () => setMove(ovView.sel, to.value);
+    document.querySelectorAll('[data-unmove]').forEach(b => b.onclick = () => setMove(b.dataset.unmove, null));
+    const cl = document.getElementById('plClear'); if (cl) cl.onclick = () => { ovView.moves = {}; ovView.tried = null; overviewPage(); document.getElementById('plTry')?.focus(); };
+    const tr = document.getElementById('plTry'); if (tr) tr.onclick = () => {
+      const its = layout.items.filter(i => i.kind !== 'machine').map(i => { const st = byId.get(i.id)?.status || i.asset?.status || '';
+        return { id: i.id, area: i.area, rate: st === 'Offline' || st === 'Stopped' ? 0 : 1, charging: st === 'Charging' }; });
+      ovView.tried = tryPlan(its, ovView.moves); paint('.pltried'); document.querySelector('.pltried')?.setAttribute('tabindex', '-1'); document.querySelector('.pltried')?.focus(); };
+    const mk = document.getElementById('plTask'); if (mk) mk.onclick = async () => { const mv = Object.entries(ovView.moves); if (!mv.length) return;
+      const title = `Plan: ${mv.map(([id, a]) => `move ${names[id] || id} to ${a}`).join('; ')}`.slice(0, 160);
+      let list; try { list = addTask(work(), { title, href: '#/overview' }, { by: H.myName?.() || 'You', now: now() }); } catch (e) { H.say(e.message, true); return; }
+      const tid = list[0].id, keep = { ...ovView.moves };
+      try { await save(list, `Made a task from a plan: ${title}`); } catch (e) { H.say(e.message, true); return; }
+      ovView.moves = {}; ovView.tried = null; overviewPage();
+      undoBar(`Task made: ${title}`, async () => { await save(work().filter(x => x.id !== tid), `Took back the task ${title}`); ovView.moves = keep; overviewPage(); }); };
+    const bk = document.getElementById('plBack'); if (bk) bk.onclick = () => setPlan(false);
+  };
   const bind = () => {
+    bindPlan();
     document.querySelectorAll('#ovMargin [data-pick]').forEach(b => b.onclick = () => pick(b.dataset.pick));
     document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => makeTask(b.dataset.mk));
     const x = document.getElementById('ovCardX'); if (x) x.onclick = () => pick(null);
@@ -628,14 +676,35 @@ ${dayStrip(log, end, tz)}`, 'overview', 'wide', '#ovFloor');
     for (const e of items()) { if (e === from) continue; const p = R(e), dx = p.x - o.x, dy = p.y - o.y, along = dx * dir[0] + dy * dir[1]; if (along <= 4) continue;
       const score = along + 2.5 * Math.abs(dx * dir[1] - dy * dir[0]); if (score < bs) { bs = score; best = e; } }
     return best; };
-  items().forEach(g => { g.onclick = () => pick(g.dataset.id); g.onkeydown = e => {
+  // In plan mode a robot can be dragged to another area: it follows the pointer, the area under it lights, and letting
+  // go there adds the move to the plan. A short press without moving still selects it.
+  const fsvg = document.querySelector('#ovFloor svg.fv');
+  if (planOn && fsvg) items().forEach(g => { if (byId.get(g.dataset.id)?.kind === 'machine') return;
+    g.addEventListener('pointerdown', e => { if (e.button) return; const id = g.dataset.id, sx = e.clientX, sy = e.clientY, k = 1 / (fsvg.getScreenCTM()?.a || 1); let moving = false, over = null;
+      const mv = ev => { const dx = ev.clientX - sx, dy = ev.clientY - sy; if (!moving && Math.hypot(dx, dy) < 6) return;
+        if (!moving) { moving = true; g.classList.add('dragging'); try { g.setPointerCapture(e.pointerId); } catch { /* fine without */ } }
+        g.setAttribute('transform', `translate(${(dx * k).toFixed(1)} ${(dy * k).toFixed(1)})`);
+        const el = document.elementsFromPoint(ev.clientX, ev.clientY).map(x => x.closest?.('.fv-area')).find(Boolean) || null;
+        if (el !== over) { over?.classList.remove('drop'); over = el; over?.classList.add('drop'); } };
+      const up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+        if (!moving) return; ovView.dragged = true; setTimeout(() => { ovView.dragged = false; }, 0);
+        const to = over?.dataset.area; over?.classList.remove('drop'); g.removeAttribute('transform'); g.classList.remove('dragging');
+        if (to) setMove(id, to); };
+      g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up); }); });
+  // Pressing and holding on empty floor opens planning, as the Plan button does.
+  if (!planOn && fsvg && planRoom()) fsvg.addEventListener('pointerdown', e => { if (e.button || e.target.closest('.fv-item')) return; const sx = e.clientX, sy = e.clientY;
+    const t = setTimeout(() => { off(); setPlan(true); }, 650);
+    const cancel = ev => { if (ev.type !== 'pointermove' || Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) off(); };
+    const off = () => { clearTimeout(t); fsvg.removeEventListener('pointermove', cancel); fsvg.removeEventListener('pointerup', cancel); fsvg.removeEventListener('pointerleave', cancel); };
+    fsvg.addEventListener('pointermove', cancel); fsvg.addEventListener('pointerup', cancel); fsvg.addEventListener('pointerleave', cancel); });
+  items().forEach(g => { g.onclick = () => { if (ovView.dragged) return; pick(g.dataset.id); }; g.onkeydown = e => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(g.dataset.id); }
     else if (e.key.startsWith('Arrow')) { const n = near(g, e.key); if (n) { e.preventDefault(); n.focus(); } } }; });
   document.querySelectorAll('.tsmark').forEach(m => { const go = () => { const id = m.dataset.tl; if (id && document.querySelector(`#ovFloor .fv-item[data-id="${CSS.escape(id)}"]`)) { ovView.sel = null; pick(id); } else location.hash = m.dataset.href.slice(1); };
     m.onclick = go; m.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   bind();
   document.getElementById('hzAsk').onclick = () => H.openJump?.();
-  document.getElementById('hzPlan').onclick = () => { ovView.plan = !ovView.plan; overviewPage(); };
+  document.getElementById('hzPlan').onclick = () => setPlan(!ovView.plan);
   // A lens changes what the floor shows, in place: drawn at once and faded in over 120 ms (about 240 ms in all on the
   // mixed demo), the selection kept.
   document.querySelectorAll('[data-lens]').forEach(b => b.onclick = () => { const k = b.dataset.lens; if (k === ovView.lens) return;
@@ -644,10 +713,10 @@ ${dayStrip(log, end, tz)}`, 'overview', 'wide', '#ovFloor');
     b.setAttribute('aria-pressed', 'true'); document.querySelectorAll('[data-lens]').forEach(x => x !== b && x.setAttribute('aria-pressed', 'false'));
     requestAnimationFrame(swap); });
   if (ovView.fadeIn) document.getElementById('ovMargin').classList.add('lensin');
-  Object.assign(ovView, { pick, closePanel });
+  Object.assign(ovView, { pick, closePanel, setPlan });
   // Escape steps back: from the panel to the card, from the card to the floor (focus returns to the robot).
   if (!ovView.esc) { ovView.esc = true; addEventListener('keydown', e => { if (e.key !== 'Escape' || !location.hash.startsWith('#/overview') || document.querySelector('dialog[open]')) return;
-    if (ovView.panel && ovView.sel) { e.preventDefault(); ovView.closePanel(); } else if (ovView.sel) { e.preventDefault(); ovView.pick(null); } }); }
+    if (ovView.panel && ovView.sel) { e.preventDefault(); ovView.closePanel(); } else if (ovView.sel) { e.preventDefault(); ovView.pick(null); } else if (ovView.plan) { e.preventDefault(); ovView.setPlan(false); } }); }
 }
 
 // ---- Fleet ---------------------------------------------------------------------------------------------------------
@@ -1114,15 +1183,17 @@ ${kpi({ word: false, id: 'pLate', k: 'Open orders', v: num(open.length), sub: la
 <div><h2>Output by robot, 7 days</h2><ul class="pareto2 hbars">${outRows.map(o => `<li><a href="${o.r.href}" data-tip="${esc(o.r.name)}">${kindIcon(o.r.kind)}${esc(o.r.name)}</a><span class="pbar"><i class="t-neutral" style="width:${(o.v / oMax * 100).toFixed(1)}%"></i></span><b>${num(o.v)}<span class="small muted"> ${o.unit}</span></b></li>`).join('')}</ul><p class="small muted cardfoot">Largest first. Arms count cycles, mobile robots and humanoids tasks.</p></div></div>
 <div class="cards c1"><div><h2>Suggested schedule</h2>${gantt}
 <p class="small muted cardfoot">Open orders laid over your planned shift hours at the line rate, earliest due date first, orders already started first. ${late.length && S.extraHours ? `<b>${late.length} order${late.length > 1 ? 's' : ''} would finish late.</b> About ${num(S.extraHours)} more planned hours at this rate would bring ${late.length > 1 ? 'them' : 'it'} in on time, for example an extra shift before the due date. ` : ''}A suggestion: Halberd does not change what the robots run.</p></div></div>
-<div class="cards c1"><div><h2>Orders</h2>${jobs.length ? `<div class="tablewrap"><table class="ftable ctable"><thead><tr><th>Order</th><th class="n">Quantity</th><th>Made</th><th>Suggested start</th><th>Suggested finish</th><th>Due</th><th>On this plan</th></tr></thead><tbody>
+<div class="cards c1"><div><h2>Orders</h2>${jobs.length ? `<div class="tablewrap"><table class="ftable ctable"><thead><tr><th>Order</th><th class="n">Quantity</th><th>Made</th><th>Suggested start</th><th>Suggested finish</th><th>Due</th><th>On this plan</th>${H.state.sim ? '<th><span class="vh">Order</span></th>' : ''}</tr></thead><tbody>
 ${jobs.slice().sort((p, q) => (byId[p.job.id]?.start ?? Infinity) - (byId[q.job.id]?.start ?? Infinity)).map(j => { const r = byId[j.job.id];
   return `<tr><td><a href="#/job/${encodeURIComponent(j.job.id)}"><b>${esc(j.job.name)}</b></a><span class="small muted ctask2">${esc(j.job.customer || '')}</span></td><td class="n">${num(j.p.qty || 0)}</td>
 <td><span class="obar ${j.p.status === 'behind' ? 'act' : ''}" role="img" aria-label="${pc(j.p.share)} made"><i style="width:${Math.min(100, (j.p.share || 0) * 100).toFixed(0)}%"></i></span>${num(j.p.made || 0)} <span class="small muted">${pc(j.p.share)}</span></td>
-<td>${r ? esc(dayT(r.start)) : '<span class="muted">n/a</span>'}</td><td>${r?.end ? esc(dayT(r.end)) : j.p.status === 'done' ? esc(dayT(j.p.eta)) : '<span class="muted">n/a</span>'}</td><td>${esc(day(dueOf(j)))}</td><td>${stat(j)}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="small muted">No orders yet. <a href="#/jobs">Add your orders on Jobs</a> to see a suggested schedule.</p>'}</div></div>
+<td>${r ? esc(dayT(r.start)) : '<span class="muted">n/a</span>'}</td><td>${r?.end ? esc(dayT(r.end)) : j.p.status === 'done' ? esc(dayT(j.p.eta)) : '<span class="muted">n/a</span>'}</td><td>${esc(day(dueOf(j)))}</td><td>${stat(j)}</td>${H.state.sim ? `<td>${j.p.status !== 'done' && (H.state.sim.order || [])[0] !== j.job.id ? `<button type="button" class="quiet ofront" data-front="${esc(j.job.id)}">Move to the front</button>` : (H.state.sim.order || [])[0] === j.job.id ? '<span class="small muted">First</span>' : ''}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>${H.state.sim ? '<p class="small muted cardfoot"><span class="prov simulated">Simulated</span> In the demo, Move to the front puts an order first on the suggested plan. It changes the plan here, not what any robot runs.</p>' : ''}` : '<p class="small muted">No orders yet. <a href="#/jobs">Add your orders on Jobs</a> to see a suggested schedule.</p>'}</div></div>
 <div class="cards c1"><div><h2>Production records</h2><div class="tablewrap"><table class="ftable ctable"><thead><tr><th>Day</th><th class="n">Finished</th><th class="n">${esc(D.targetName)}</th><th class="n">Against target</th><th class="n">${all.fleet ? 'Cycles and tasks' : 'Robot cycles'}</th><th class="n">Uptime</th></tr></thead><tbody>
 ${recs.map(({ d, g }) => { const sh = d.target ? d.out / d.target : null, sg = d.partial ? 'none' : sigOf(sh, 0.95, 0.85); return `<tr><td><a href="#/explore">${esc(day(d.a))}</a>${d.partial ? ' <span class="small muted">so far</span>' : ''}</td><td class="n">${num(d.out)} <span class="small muted">${D.unit}</span></td><td class="n">${d.target ? num(d.target) : 'n/a'}</td><td class="n">${sh != null ? (d.partial ? `<span class="muted">${pc(sh)}</span>` : `<span class="stat ${sg}">${sigIcon(sg)}${pc(sh)}</span>`) : 'n/a'}</td><td class="n">${num(d.done)}</td><td class="n">${pc(g?.uptime)}</td></tr>`; }).join('')}</tbody></table></div>
 <p class="small muted cardfoot">Working days of the last two weeks, newest first. Today is counted so far, with no status until the day ends. Uptime as on the scorecard: running over planned hours, every robot.</p></div></div>`, 'production', 'wide');
   bindProdChart(D);
+  document.querySelectorAll('[data-front]').forEach(b => b.onclick = () => { const id = b.dataset.front, name = jobs.find(j => j.job.id === id)?.job.name || id;
+    const note = simDo({ type: 'prioritise', job: id }); H.say(`${name} moved to the front of the plan. ${note}`.trim()); });
 }
 
 // ---- Financials ----------------------------------------------------------------------------------------------------

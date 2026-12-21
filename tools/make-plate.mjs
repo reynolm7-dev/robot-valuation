@@ -2,7 +2,7 @@
 // parchment. An arm, a mobile robot and a humanoid stand on one floor, inside a Vitruvian circle and square, with a
 // mazzocchio (the faceted ring Uccello drew to study perspective) as the emblem. All the geometry is our own: no
 // reproduction of any artwork. Text stays out of the drawing (an image cannot load the page's fonts); the page sets the
-// title and the legend for letters A to D.
+// title.
 // Run from the repo root: node tools/make-plate.mjs
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { ISO_CSS } from '../site/app/vendor/iso-kit.js';
@@ -90,7 +90,6 @@ function scale(x0, y0, w, n) {
   return `<g>${out.join('')}</g>`;
 }
 const shadow = (x, y, rx, ry) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#plHatch)" opacity=".7"/>`;
-const letter = (ch, x, y, tx, ty) => `<path d="M${x} ${y}L${tx} ${ty}" stroke="${L}" stroke-width=".6" opacity=".7"/><circle cx="${x}" cy="${y}" r="2.4" fill="${L}"/><text class="pl-l" x="${tx}" y="${ty}" text-anchor="middle" dy="${ty < y ? -6 : 26}">${ch}</text>`;
 
 const defs = `<defs><pattern id="plHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><path d="M0 0V7" stroke="${L}" stroke-width=".8"/></pattern>
 <filter id="plGrain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 .45  0 0 0 0 .36  0 0 0 0 .22  0 0 0 .16 0"/></filter>
@@ -106,7 +105,6 @@ const body = [
   fig(bot, 70, 1000, 470, 352),
   mazzocchio(236, 214, 100, 28, 1.0), rose(W - 196, 200, 78),
   scale(300, 1408, 600, 10),
-  letter('A', 780, 545, 885, 470), letter('B', 260, 1140, 150, 1050), letter('C', 1012, 935, 1090, 860), letter('D', 236, 310, 236, 376),
   `<rect width="${W}" height="${H}" fill="url(#plVig)"/><rect width="${W}" height="${H}" filter="url(#plGrain)"/>`,
 ];
 const svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" class="iso iso-svg" role="img" aria-label="An engraved plate in blue ink on parchment: a robot arm at its station, a mobile robot and a humanoid on one ruled floor, inside a Vitruvian circle and square, with a faceted perspective ring and a compass rose in the corners."><style>${ISO_CSS}${INK}</style>${defs}${body.join('\n')}</svg>`;

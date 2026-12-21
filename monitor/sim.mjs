@@ -64,13 +64,6 @@ export function rateFactor(ids, S) {
   return f;
 }
 
-// Orders in the order a person set: those moved to the front first, the rest as they were.
-export function orderFirst(orders, S) {
-  if (!S || !S.order?.length) return orders;
-  const rank = id => { const k = S.order.indexOf(id); return k < 0 ? Infinity : k; };
-  return [...orders].sort((a, b) => rank(a.id) - rank(b.id));
-}
-
 // One line of the control log, in plain words.
 export function describeAction(a, nameOf = id => id) {
   const who = nameOf(a.asset || '');

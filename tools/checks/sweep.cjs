@@ -83,6 +83,7 @@ async function check(p, label) {
     // 3b. the mixed fleet: humanoids and mobile robots beside the arms, in every command centre section
     errs.length = 0;
     await p.goto(BASE + 'app/?demo=mixed#/overview'); await p.waitForSelector('.fv', { timeout: 30000 }); await check(p, `${tag} mixed overview`); n++;
+    if (w > 900) { await p.click('#hzPlan'); await p.waitForSelector('.fv.plan', { timeout: 30000 }); await check(p, `${tag} mixed planning`); n++; await p.click('#plBack'); await p.waitForSelector('.fv:not(.plan)'); }
     for (const [h, sel] of [['fleet', '#fleetRows tr'], ['fleet/H-014', '.ws-call'], ['fleet/AMR-008', '.ws-call'], ['fleet/H-014/day', '.ws-bsvg'], ['machine/x-lathe', '.ws-call'], ['worklog', '#taskList table'], ['tasks', '#wkApprove'], ['production', '#pFin'], ['maintenance', '.ftable'], ['intelligence', '.heatmap'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, 'mixed ' + h);
     await tab('#/map', '.mapwrap svg', 'mixed map');
     await tab('#/agent', '#agForm [data-ask]', 'mixed agent, asking');
