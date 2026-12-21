@@ -75,10 +75,17 @@ figure { margin: 0; background: var(--surface); border: 1px solid var(--hairline
 figcaption { font-weight: 600; margin-bottom: 4px }
 svg { width: 100%; height: auto; display: block }
 .grid line, line.grid { stroke: var(--hairline); stroke-width: 1 }
-.tick, .lab { fill: var(--ink-muted); font: var(--fs-micro) var(--font-mono) }
-.band { fill: var(--ground) }
-.line { fill: none; stroke: var(--ink); stroke-width: 2 }
-.dot { fill: var(--ink); stroke: var(--surface); stroke-width: 2 }
+.tick, .lab { fill: var(--ink-muted); color: var(--ink-muted); font: var(--fs-micro) var(--font-mono) }
+/* chart(): the drawing stretches to its box, strokes keep their width, and the words are HTML beside it */
+.cplot { position: relative; height: 132px; margin: 26px 4px 8px 46px }
+.cplot svg { position: absolute; inset: 0; height: 100%; overflow: visible }
+.cplot path, .cplot polyline { fill: none; vector-effect: non-scaling-stroke; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.cplot .grid { stroke: var(--hairline); stroke-width: 1; stroke-linecap: butt } .cplot .band { fill: var(--ground) }
+.cplot .ring { stroke: var(--surface); stroke-width: 12 } .cplot .dot { stroke-width: 8 }
+.cplot span, .axis { white-space: nowrap; line-height: 1.2 } .cplot span { position: absolute }
+.cplot .tick { right: 100%; margin-right: 10px; transform: translateY(-50%) } .cplot .lab { bottom: 100%; margin: 0 0 6px 6px }
+.axis { margin: 0 0 0 46px; color: var(--ink-muted); font-size: var(--fs-micro) }
+@media (max-width: 560px) { .cplot .ring { display: none } .cplot .dot { stroke-width: 5 } }
 
 /* Line simulation bars */
 .bar { display: flex; height: 14px; background: var(--ground); border: 1px solid var(--hairline); min-width: 160px; margin-bottom: 4px }
@@ -123,6 +130,7 @@ code, .code { font-family: var(--font-mono); font-size: var(--fs-table) }
 .bars .sub { display: block; font-size: var(--fs-micro); color: var(--muted) }
 .heat { display: grid; gap: 2px; margin: 12px 0; font: 500 var(--fs-micro)/1 var(--font-mono) }
 .heat div { padding: 8px 6px; background: var(--surface); text-align: center; white-space: nowrap }
+.heat .hr { display: contents }
 .heat .h { white-space: normal; line-height: 1.2; background: transparent; color: var(--muted); text-align: left; font-family: var(--font-sans); font-size: var(--fs-small) }
 .heat .c { background: color-mix(in srgb, var(--ok) calc(var(--p) * 100%), var(--surface)); color: var(--ink) }
 .heat .c.hi { color: var(--surface) }
@@ -388,8 +396,7 @@ kbd { font: 500 var(--fs-micro)/1 Barlow, system-ui, sans-serif; border: 1px sol
 code, .code, textarea, .share { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace }
 td.num, .stats dd, .fig .v, .tipkv, .bars .val, .heat, .outliner .n, .chip, .ccstats dd, .vphead .spec, .tick, .lab { font-variant-numeric: tabular-nums }
 h2 { font-family: var(--font-head); font-weight: 700; text-transform: none; letter-spacing: 0 }
-.card.robot h3, .tile .lv, .rtabs a, .fig .v .lvl, .tiph, .achip .w, .outliner h2, .outliner h3, .vptabs a, .vpstatus,
-.as-btn, .as-hallmark__mark { text-transform: none; letter-spacing: 0 }
+.card.robot h3, .tile .lv, .rtabs a, .fig .v .lvl, .tiph, .achip .w, .outliner h2, .outliner h3, .vptabs a, .vpstatus { text-transform: none; letter-spacing: 0 }
 th { font-weight: 600; font-size: var(--fs-small) }
 .fig .v { font-weight: 600 }
 .achip .w, .outliner h3, .vpstatus, .fig .v .lvl, .tile .lv { font-family: var(--font-sans) }

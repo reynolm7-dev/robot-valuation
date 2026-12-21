@@ -1,82 +1,75 @@
-"""Draws the Halberd logo as SVG files. Run: python3 tools/halberd-logo.py path/to/GrenzeGotisch-Bold.ttf
+"""Draws the Halberd logo as SVG files. Run from the repo root: python3 tools/halberd-logo.py  (needs: pip install fonttools brotli)
 
-Three marks, each in four inks (brass, the site's accent, for dark grounds; forge, the first orange; ink for light grounds
-and print; bone for photographs):
-  halberd-crest-*.svg     a heater shield with a halberd cut through it, inside a thin inner border (64 x 72)
-  halberd-wordmark-*.svg  "Halberd" drawn from Grenze Gotisch Bold outlines, so it never depends on a font loading
-  halberd-lockup-*.svg    the crest beside the wordmark, for headers and documents
+  halberd-logo.svg   the halberd beside the name, in ink with the lapis and ochre mark, for light backgrounds
+  halberd-mark.svg   the halberd alone, for small spaces
+  Each also comes as -on-dark, for dark backgrounds, and as -ink, in one colour for print and stamps.
 
-The wordmark comes from Grenze Gotisch (Renata Polastri and Omnibus-Type, SIL Open Font License 1.1), which allows
-drawing a logo from its outlines. Needs: pip install fonttools
-Writes to brand-kit/brand/ and copies the forge crest to site/brand/ for the favicon.
+The mark is the header's own drawing (site/_parts/mark.html). The name is drawn from the outlines of Cormorant Garamond
+SemiBold (the Cormorant Project Authors, SIL Open Font License 1.1), so a logo file never waits for a font.
+Writes to brand-kit/brand/, and the mark to site/brand/halberd-mark.svg.
 """
-import sys, pathlib
+import pathlib, re
 from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
 from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.transformPen import TransformPen
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-KIT, SITE = ROOT / "brand-kit" / "brand", ROOT / "site" / "brand"
-INKS = {"brass": "#f9a800", "forge": "#e8823a", "ink": "#16171b", "bone": "#f4f0e8"}
+KIT, SITE = ROOT / "brand-kit" / "brand", ROOT / "site"
+FONT = SITE / "brand" / "fonts" / "cormorant-garamond-latin.woff2"
+# name, the halberd's blue, its two gold bands, the word (brand/assay.css: the light theme, the dark theme, ink alone)
+INKS = [("", "#2B4590", "#8A5A12", "#2F251E"), ("-on-dark", "#9DB1E8", "#E0B46A", "#F4ECDB"), ("-ink", "#2F251E", "#2F251E", "#2F251E")]
 
-# ---- The crest: a shield, a halberd cut out of it, a thin inner border cut out too ----------------------------
-SHIELD = "M4 4H60V31C60 50 47 62 32 70C17 62 4 50 4 31Z"
-INNER = "M7.5 7.5H56.5V31C56.5 47.5 45 58 32 65.5C19 58 7.5 47.5 7.5 31Z"   # drawn as a 1.4 stroke
-HALBERD = [
-    "M32 9L34.6 17H29.4Z",                                   # spike
-    "M30.6 16.5H33.4V68H30.6Z",                              # shaft
-    "M33.4 18.5L45 15C50.5 20.5 50.5 31.5 45 37L33.4 33.5Z",  # axe blade, curved edge to the right
-    "M30.6 21L20 17.5L23.5 23.5L30.6 27Z",                    # back hook
-    "M29.2 35.5H34.8V38H29.2Z",                              # collar
-]
+part = (SITE / "_parts" / "mark.html").read_text()
+BLUE = "".join(re.findall(r'<path d="([^"]+)"', part))
+GOLD = re.search(r'class="g" d="([^"]+)"', part).group(1)
 
-def crest_body(ink, uid):
-    cut = "".join(f'<path d="{d}" fill="#000"/>' for d in HALBERD)
-    return (f'<mask id="{uid}"><path d="{SHIELD}" fill="#fff"/><path d="{INNER}" fill="none" stroke="#000" stroke-width="1.4"/>{cut}</mask>'
-            f'<path d="{SHIELD}" fill="{ink}" mask="url(#{uid})"/>')
+def mark(blue, gold): return f'<path fill="{blue}" d="{BLUE}"/><path fill="{gold}" d="{GOLD}"/>'
 
-def crest(ink):
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 72" width="64" height="72" role="img" aria-label="Halberd"><title>Halberd</title>{crest_body(ink, "c")}</svg>\n'
+def kern(font, left, right):
+    """The font's own spacing between two letters: the first pair rule that covers them."""
+    gpos = font["GPOS"].table
+    looks = {i for fr in gpos.FeatureList.FeatureRecord if fr.FeatureTag == "kern" for i in fr.Feature.LookupListIndex}
+    for i in sorted(looks):
+        for sub in gpos.LookupList.Lookup[i].SubTable:
+            sub = getattr(sub, "ExtSubTable", sub)
+            if sub.LookupType != 2 or left not in sub.Coverage.glyphs: continue
+            if sub.Format == 1:
+                for pair in sub.PairSet[sub.Coverage.glyphs.index(left)].PairValueRecord:
+                    if pair.SecondGlyph == right: return getattr(pair.Value1, "XAdvance", 0) or 0
+            else:
+                a, b = sub.ClassDef1.classDefs.get(left, 0), sub.ClassDef2.classDefs.get(right, 0)
+                v = sub.Class1Record[a].Class2Record[b].Value1
+                if v is not None and getattr(v, "XAdvance", 0): return v.XAdvance
+    return 0
 
-# ---- The wordmark: glyph outlines from the font, kerned by its advance widths -----------------------------------
-def wordmark_path(font_path, text="Halberd"):
-    f = TTFont(font_path)
-    gs, cmap, hmtx = f.getGlyphSet(), f.getBestCmap(), f["hmtx"]
-    upm, asc = f["head"].unitsPerEm, f["hhea"].ascent
-    pen, x = SVGPathPen(gs), 0
+def word(text="Halberd", weight=600):
+    font = instantiateVariableFont(TTFont(FONT), {"wght": weight})
+    glyphs, cmap, widths = font.getGlyphSet(), font.getBestCmap(), font["hmtx"]
+    pen, box, x, last = SVGPathPen(glyphs, ntos=lambda v: f"{v:.1f}".rstrip("0").rstrip(".")), BoundsPen(glyphs), 0, None
     for ch in text:
         g = cmap[ord(ch)]
-        gs[g].draw(TransformPen(pen, (1, 0, 0, -1, x, asc)))   # flip y: fonts go up, SVG goes down
-        x += hmtx[g][0]
-    # Tight box: measure with a bounds pen
-    from fontTools.pens.boundsPen import BoundsPen
-    bp, x2 = BoundsPen(gs), 0
-    for ch in text:
-        g = cmap[ord(ch)]; gs[g].draw(TransformPen(bp, (1, 0, 0, -1, x2, asc))); x2 += hmtx[g][0]
-    x0, y0, x1, y1 = bp.bounds
-    return pen.getCommands(), (x0, y0, x1 - x0, y1 - y0), upm
+        if last: x += kern(font, last, g)
+        for p in (pen, box): glyphs[g].draw(TransformPen(p, (1, 0, 0, -1, x, 0)))   # the baseline is y = 0; fonts go up, SVG goes down
+        x, last = x + widths[g][0], g
+    return pen.getCommands(), box.bounds, font["OS/2"].sCapHeight
 
-def main(font_path):
+def svg(w, h, body): return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:g} {h:g}" width="{w:g}" height="{h:g}" role="img" aria-label="Halberd"><title>Halberd</title>{body}</svg>\n'
+
+def main():
+    d, (x0, y0, x1, y1), cap = word()
+    # As in the header: letters at 27 px beside a mark 31 px tall. In the drawing the word is set at 60 units to the em.
+    em = 60; s = em / 1000; k = em * 31 / 27 / 72
+    # The mark's own ink runs from x 19.5 to 51.5 and y 3 to 69 of its 64 x 72 box; the word starts a third of an em after it.
+    mw, mh = 32 * k, 66 * k; gap = em * .2; W, H = round(mw + gap + (x1 - x0) * s, 1), round(mh, 1)
+    base = H / 2 + cap * s / 2   # the capital's middle on the mark's middle
     KIT.mkdir(parents=True, exist_ok=True)
-    d, (bx, by, bw, bh), upm = wordmark_path(font_path)
-    for name, ink in INKS.items():
-        (KIT / f"halberd-crest-{name}.svg").write_text(crest(ink))
-        pad = bh * 0.04
-        (KIT / f"halberd-wordmark-{name}.svg").write_text(
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{bx - pad:.0f} {by - pad:.0f} {bw + 2 * pad:.0f} {bh + 2 * pad:.0f}" '
-            f'width="{(bw + 2 * pad) / 10:.0f}" height="{(bh + 2 * pad) / 10:.0f}" role="img" aria-label="Halberd"><title>Halberd</title>'
-            f'<path d="{d}" fill="{ink}"/></svg>\n')
-        # Lockup: crest as tall as the wordmark's box, a gap of a quarter of that, then the word.
-        s = bh / 72                                  # crest scale so its 72 units match the word's height
-        gap = bh * 0.28
-        cw = 64 * s
-        W, H = cw + gap + bw, bh
-        (KIT / f"halberd-lockup-{name}.svg").write_text(
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W:.0f} {H:.0f}" width="{W / 10:.0f}" height="{H / 10:.0f}" role="img" aria-label="Halberd"><title>Halberd</title>'
-            f'<g transform="scale({s:.4f})">{crest_body(ink, "l")}</g>'
-            f'<path transform="translate({cw + gap - bx:.1f} {-by:.1f})" d="{d}" fill="{ink}"/></svg>\n')
-    for name in ("forge", "brass"): (SITE / f"halberd-crest-{name}.svg").write_text((KIT / f"halberd-crest-{name}.svg").read_text())
-    print("Wrote", len(INKS) * 3, "files to", KIT.relative_to(ROOT), "and the forge and brass crests to", SITE.relative_to(ROOT))
+    for name, blue, gold, ink in INKS:
+        (KIT / f"halberd-logo{name}.svg").write_text(svg(W, H, f'<g transform="translate({-19.5 * k:.2f} {-3 * k:.2f}) scale({k:.4f})">{mark(blue, gold)}</g>'
+            f'<path fill="{ink}" transform="translate({mw + gap - x0 * s:.2f} {base:.2f}) scale({s:g})" d="{d}"/>'))
+        (KIT / f"halberd-mark{name}.svg").write_text(svg(64, 72, mark(blue, gold)))
+    (SITE / "brand" / "halberd-mark.svg").write_text((KIT / "halberd-mark.svg").read_text())
+    print(f"6 files in {KIT.relative_to(ROOT)}, and the mark in site/brand; the logo is {W:g} x {H:g}")
 
-if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "GrenzeGotisch-Bold.ttf")
+if __name__ == "__main__": main()

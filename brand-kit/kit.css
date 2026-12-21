@@ -1,0 +1,14 @@
+/* The brand kit page only. The page itself is in the site's frame, with the site's styles. */
+.kit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 24px;align-items:end}
+.kit figure{display:flex;flex-direction:column;justify-content:flex-end;gap:12px}
+.kit .wide{grid-column:1/-1}
+.kit figcaption{color:var(--ink-muted);font-size:15px;line-height:1.45}
+.kit figcaption a{margin-right:6px;color:var(--ink)}
+.kit .dark img{padding:16px;background:#231c16}
+.kit .photos figcaption b,.kit figcaption span{display:block}
+.inks i{display:inline-block;width:20px;height:20px;margin-right:10px;border:1px solid var(--rule-strong);border-radius:50%;vertical-align:-5px}
+.faces > div{padding:18px 0;border-top:1px solid var(--rule-strong)}
+.faces dt{font-weight:600;font-size:34px;line-height:1.1}
+.faces .serif{font-family:var(--font-display);font-size:42px}
+.faces dd{margin-top:8px;color:var(--ink-muted)}
+@media (max-width:700px){.kit{grid-template-columns:repeat(2,minmax(0,1fr))}}

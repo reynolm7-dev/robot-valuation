@@ -108,7 +108,7 @@
 .iso{--anatomy-page:#f2e8d2;--anatomy-paper:#f2e8d2;--anatomy-card:#f2e8d2;--anatomy-face:#f2e8d2;--anatomy-top:#f7f0e0;
 --anatomy-shade-0:#efe5cf;--anatomy-shade-1:#ebe0c7;--anatomy-shade-2:#e7dbc0;--anatomy-shade-3:#e2d5b8;--anatomy-weight:1px;
 --anatomy-lit-top:#dfe4f1;--anatomy-lit-shade:#ccd4ea;--anatomy-hi:#243a86;--anatomy-mid:#4b5fa2;--anatomy-lo:#8290c0;--anatomy-faint:#bcc3dc;
---anatomy-lit:#243a86;--anatomy-dot:#243a86;--anatomy-halo:#cdb98f;--anatomy-halo-opacity:.35;--anatomy-text:#2f251e;--anatomy-strong:#243a86}
+--anatomy-lit:#243a86;--anatomy-dot:#243a86;--anatomy-halo:#2f251e;--anatomy-halo-opacity:.11;--anatomy-text:#2f251e;--anatomy-strong:#243a86}
 .ur-body,.hm-body{--anatomy-top:#f7f0e0;--anatomy-shade-0:#efe5cf;--anatomy-shade-1:#ebe0c7;--anatomy-shade-2:#e7dbc0;--anatomy-shade-3:#e2d5b8;--anatomy-paper:#f2e8d2}
 .lf-glass{fill:#e3e2e6;stroke:none}.ur-led circle,.hm-led circle,.hm-eye circle{fill:#c8242b}
 .pl-c{fill:none;stroke:#243a86;stroke-width:.7;opacity:.42}.pl-cc{fill:none;stroke:#243a86;stroke-width:.5;opacity:.28;stroke-dasharray:2 5}

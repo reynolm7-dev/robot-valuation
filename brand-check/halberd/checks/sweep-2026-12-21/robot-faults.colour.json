@@ -10,11 +10,11 @@
       "class": "match"
     },
     {
-      "hex": "#7A736E",
-      "share": 0.023,
+      "hex": "#7A736D",
+      "share": 0.024,
       "nearest": "color.ink-muted",
       "nearest_hex": "#6A5B4B",
-      "delta_e": 10.5,
+      "delta_e": 10.3,
       "class": "off"
     },
     {
@@ -43,9 +43,9 @@
     }
   ],
   "shares": {
-    "match": 0.977,
+    "match": 0.976,
     "close": 0.0,
-    "off": 0.023
+    "off": 0.024
   },
   "color_token_score": 98,
   "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."

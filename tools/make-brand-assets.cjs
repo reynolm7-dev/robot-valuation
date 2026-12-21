@@ -1,48 +1,35 @@
-// Makes the downloadable brand files listed in the brand kit (brand-kit/press.html, not published with the site): PNG
-// logos and images for social profiles, drawn from the Halberd SVGs in brand-kit/brand/ and the drawn UR arm in
-// site/img/drawn/ur-arm.svg (tools/make-hero-arm.mjs). Run from the repo root: node tools/make-brand-assets.cjs
+// Makes the pictures listed on the brand kit page (brand-kit/press.html, not published): the logo as PNG for documents and
+// slides, the profile picture and the LinkedIn banner. The SVG logos come from tools/halberd-logo.py, the painting from
+// site/img/still. Run from the repo root: node tools/make-brand-assets.cjs   (needs Playwright)
 const { chromium } = require('playwright');
-const fs = require('fs');
-const BRAND = 'brand-kit/brand';
-const read = f => fs.readFileSync(`${BRAND}/${f}`, 'utf8');
-// Resize an SVG to a target width, keeping its aspect ratio; returns [svg, width, height]
-const sized = (svg, w) => {
-  const [, ow, oh] = svg.match(/width="(\d+(?:\.\d+)?)" height="(\d+(?:\.\d+)?)"/);
-  const h = Math.round(w * oh / ow);
-  return [svg.replace(/width="[\d.]+" height="[\d.]+"/, `width="${w}" height="${h}"`), w, h];
-};
-const dataUri = f => 'data:image/svg+xml;base64,' + fs.readFileSync(f).toString('base64');
+const { dataUri, mark, shoot, svg } = require('./brand-files.cjs');
+const KIT = 'brand-kit/brand';
 
 (async () => {
-  const b = await chromium.launch(); const p = await b.newPage();
-  const shot = async (out, w, h, body, bg = 'transparent') => {
-    await p.setViewportSize({ width: w, height: h });
-    await p.setContent(`<!doctype html><html><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@600;700&family=Barlow:wght@400;500&display=block">
-      <style>html,body{margin:0;width:${w}px;height:${h}px;background:${bg};overflow:hidden}svg,img{display:block}</style></head><body>${body}</body></html>`, { waitUntil: 'networkidle' });
-    await p.evaluate(() => document.fonts.ready);
-    await p.waitForTimeout(300);
-    await p.screenshot({ path: out, omitBackground: bg === 'transparent' });
-  };
-  fs.mkdirSync(`${BRAND}/png`, { recursive: true });
-  // Logos as PNG for documents, slides and email, on a transparent background
-  const sets = { lockup: [['ink', 'bone', 'brass'], 1600], wordmark: [['ink', 'brass'], 1200], crest: [['ink', 'brass'], 512] };
-  for (const [kind, [colours, width]] of Object.entries(sets)) for (const c of colours) {
-    const [svg, w, h] = sized(read(`halberd-${kind}-${c}.svg`), width);
-    await shot(`${BRAND}/png/halberd-${kind}-${c}.png`, w, h, svg);
+  const browser = await chromium.launch(), page = await browser.newPage();
+
+  // Logos, on a transparent ground
+  for (const [name, width] of [['logo', 1600], ['mark', 512]]) for (const ink of ['', '-on-dark', '-ink']) {
+    const [, w, h] = svg(`${KIT}/halberd-${name}${ink}.svg`).match(/width="([\d.]+)" height="([\d.]+)"/), height = Math.round(width * h / w);
+    await shoot(page, { width, height, clear: true, out: `${KIT}/png/halberd-${name}${ink}.png`, html: svg(`${KIT}/halberd-${name}${ink}.svg`), css: 'svg{width:100%;height:100%}' });
   }
 
-  // Social profiles: a square picture and a LinkedIn page banner (1584 x 396)
-  fs.mkdirSync(`${BRAND}/social`, { recursive: true });
-  const [crest] = sized(read('halberd-crest-brass.svg'), 240);
-  await shot(`${BRAND}/social/profile-400.png`, 400, 400,
-    `<div style="width:400px;height:400px;display:grid;place-items:center;background:#000">${crest}</div>`, '#000');
-  const [small] = sized(read('halberd-lockup-brass.svg'), 250);
-  await shot(`${BRAND}/social/linkedin-banner.png`, 1584, 396, `
-    <div style="position:relative;width:1584px;height:396px;background:#000;color:#f0f0ee;font-family:Barlow,sans-serif">
-      <div style="position:absolute;left:420px;top:62px">${small}</div>
-      <div style="position:absolute;left:420px;top:136px;font:700 72px/1 Grenze,serif;width:620px">The service behind your robots.</div>
-      <div style="position:absolute;left:420px;top:300px;font:400 24px/32px Barlow,sans-serif;color:#9a9da1">Weekly health reports on the Universal Robots arms you already have.</div>
-      <img src="${dataUri('site/img/drawn/ur-arm.svg')}" style="position:absolute;right:36px;top:8px;height:380px;width:auto" alt="">
-    </div>`, '#000');
-  await b.close(); console.log('brand assets written');
-})();
+  // The profile picture: the same halberd as the app icon, a little smaller, because LinkedIn may crop it to a circle
+  await shoot(page, { width: 400, height: 400, out: `${KIT}/social/profile-400.png`,
+    html: `<svg viewBox="0 0 64 64" width="400" height="400"><rect width="64" height="64" fill="#F4ECDB"/><g transform="translate(32 31.5) scale(1.1) translate(-35.5 -22)">${mark}</g></svg>` });
+
+  // The LinkedIn banner, 1584 x 396. LinkedIn covers the bottom left corner with the profile picture, so the words start
+  // at 420 px. The same words as the site's link preview.
+  await shoot(page, { width: 1584, height: 396, out: `${KIT}/social/linkedin-banner.png`,
+    css: `body{background:#F4ECDB;color:#2F251E;font-family:"Source Sans 3"}
+      .art{position:absolute;right:0;top:0;width:680px;height:396px;background:url(${dataUri('site/img/still/hero-saint-george.webp')}) right -84px/1289px auto no-repeat}
+      .art::before{content:"";position:absolute;inset:0 auto 0 0;width:220px;background:linear-gradient(90deg,#F4ECDB,rgba(244,236,219,0))}
+      .by{position:absolute;right:14px;bottom:12px;padding:2px 8px;background:rgba(244,236,219,.88);color:#6A5B4B;font-size:14px;line-height:1.4}
+      .words{position:absolute;left:420px;top:0;height:396px;display:flex;flex-direction:column;justify-content:center}
+      .words svg{width:168px;height:auto;margin-left:-3px}
+      h1{margin-top:30px;font:600 66px/1 "Cormorant Garamond";letter-spacing:-.012em}
+      p{margin-top:18px;color:#6A5B4B;font-size:24px;line-height:1.3}`,
+    html: `<div class="art"></div><div class="words">${svg(`${KIT}/halberd-logo.svg`)}<h1>The renaissance<br>of manufacturing.</h1><p>Your robots, briefed before the shift starts.</p></div><span class="by">Illustration made with AI</span>` });
+
+  await browser.close(); console.log(`8 pictures written to ${KIT}/`);
+})().catch(e => { console.error(e.message); process.exit(1); });

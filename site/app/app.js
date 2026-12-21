@@ -451,7 +451,7 @@ function startPage() {
   page(`<h1>Welcome to Halberd</h1>
 <p class="lead">Start planning a factory, or connect equipment at a site that is already operating.</p>
 <div class="choices"><div class="panel"><h2 class="plain">Plan a factory</h2><p>Build a persistent factory brief: product, demand, production process and operating assumptions. You can start before buying your first machine.</p><a class="btn" href="#/factories">Open Factory Workspaces</a></div>
-<div class="panel"><h2 class="plain">Connect an operating site</h2><p>Connect a Universal Robots arm and begin collecting read-only operational data.</p><a class="btn secondary" href="#/connect">Connect a robot</a></div>
+<div class="panel"><h2 class="plain">Connect an operating site</h2><p>Connect a Universal Robots arm. A small PC beside it reads the controller, and your first figures arrive within the hour.</p><a class="btn secondary" href="#/connect">Connect a robot</a></div>
 <div class="panel"><h2 class="plain">Explore the demo</h2><p>See the monitoring dashboard using simulated factory data. No real factory is shown.</p><a class="btn secondary" href="?demo=1#/overview">Open the demo factory</a></div></div>`, '');
 }
 

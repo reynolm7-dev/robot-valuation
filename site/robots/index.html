@@ -1,0 +1,59 @@
+<!--page
+title: Robots Halberd reads: Universal Robots arms today
+description: What Halberd reads from a Universal Robots arm: cycles, joints, stops, grip and wear. Mobile robots and humanoids are in development, and other makes are planned.
+share: Robots Halberd reads
+nav: robots
+styles: robots
+-->
+<div class="wrap top">
+  <h1>Arms today. Mobile robots and humanoids next.</h1>
+  <p class="lede">Every robot is scored the same way: output, uptime, faults and what each task costs. Universal Robots arms come first.</p>
+</div>
+
+<div class="wrap first">
+  <ol class="fleet">
+    <li><div class="pic"><img src="/img/drawn/plate-arm.svg" alt="A UR-style cobot on its pedestal beside its control box, drawn in blue ink" width="760" height="700" decoding="async"></div><!--status ur--><h2>Arms</h2><p>Universal Robots CB3 and <span class="nb">e-Series</span>.</p></li>
+    <li><div class="pic"><img src="/img/drawn/plate-amr.svg" alt="A mobile robot carrying a tote beside its dock, drawn in blue ink" width="960" height="720" decoding="async"></div><!--status mobile--><h2>Mobile robots</h2><p>Battery, routes, missions and time at the dock.</p></li>
+    <li><div class="pic"><img src="/img/drawn/plate-humanoid.svg" alt="A humanoid robot on a floor plate, drawn in blue ink" width="760" height="900" decoding="async"></div><!--status humanoid--><h2>Humanoids</h2><p>Joint heat, battery, tasks done and tasks failed.</p></li>
+  </ol>
+  <p class="note">The drawings are Halberd's own, not any maker's robot.</p>
+</div>
+
+<section class="sec" aria-labelledby="armTitle">
+  <div class="wrap split">
+    <div>
+      <h2 id="armTitle">What it reads from an arm</h2>
+      <p>The arm's controller already keeps these readings. Halberd takes them ten times a second and works out each hour.</p>
+    </div>
+    <dl class="rows">
+      <div><dt>Cycles</dt><dd>How many, how long each one takes, and how much of the shift the robot spent producing.</dd></div>
+      <div><dt>Joints</dt><dd>The current each joint draws and how hot it runs, against its own normal.</dd></div>
+      <div><dt>Stops</dt><dd>When and why it stopped, with the minute before and the minute after kept in detail.</dd></div>
+      <div><dt>Grip</dt><dd>How long the gripper takes, and the vacuum at each pick, once we know which signals your program uses.</dd></div>
+      <div><dt>Wear and spares</dt><dd>Which joint is drifting, how fast, and the part to order before it is needed.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="nextTitle">
+  <div class="wrap split">
+    <h2 id="nextTitle">Mobile robots and humanoids</h2>
+    <div class="text">
+      <p>Support is in development, and no real one is connected yet. The aim is one record for the whole floor, so a mobile robot's missions and an arm's cycles can be read side by side.</p>
+      <p>You can see how that would look in the mixed demo factory, where arms, mobile robots and humanoids share one floor. Its data is simulated.</p>
+      <div class="btns"><a class="btn ghost" href="/app/?demo=mixed#/overview">Open the mixed demo factory</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="otherTitle">
+  <div class="wrap split">
+    <h2 id="otherTitle">Other makes, and machines</h2>
+    <div class="text">
+      <p>FANUC, ABB and KUKA controllers are planned. OPC UA and MQTT are in testing, for line controllers, machines and sensors. <a href="/connections/">See everything it connects to</a></p>
+      <p>If yours isn't there, <a href="mailto:{{contact}}?subject=A%20robot%20you%20don%27t%20read%20yet">tell us which robots you run</a>. It helps us decide what comes next.</p>
+      <p class="note">Maker names describe compatibility only. Halberd is not affiliated with them.</p>
+    </div>
+  </div>
+</section>
+<!--part try-->

@@ -3,7 +3,7 @@
   "palette": [
     {
       "hex": "#F4ECDB",
-      "share": 0.576,
+      "share": 0.564,
       "nearest": "color.parchment",
       "nearest_hex": "#F4ECDB",
       "delta_e": 0.0,
@@ -19,7 +19,7 @@
     },
     {
       "hex": "#5F698B",
-      "share": 0.017,
+      "share": 0.016,
       "nearest": "color.lapis",
       "nearest_hex": "#2B4590",
       "delta_e": 14.4,
@@ -34,19 +34,27 @@
       "class": "off"
     },
     {
-      "hex": "#DCD6CD",
+      "hex": "#DBD6CC",
       "share": 0.014,
-      "nearest": "color.parchment",
-      "nearest_hex": "#F4ECDB",
-      "delta_e": 5.8,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 5.6,
       "class": "close"
     },
     {
-      "hex": "#ADB0BE",
+      "hex": "#ECE6DB",
+      "share": 0.012,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 2.7,
+      "class": "match"
+    },
+    {
+      "hex": "#ACB0BD",
       "share": 0.009,
       "nearest": "color.hairline",
       "nearest_hex": "#DDD1B9",
-      "delta_e": 19.5,
+      "delta_e": 19.1,
       "class": "off"
     }
   ],

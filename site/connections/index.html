@@ -1,0 +1,90 @@
+<!--page
+title: Connections: one network cable, nothing on the robot
+description: How Halberd connects to a robot, what it connects to today, and what your IT team needs to know: ports, addresses, how much data leaves and what stays on site.
+share: How Halberd connects
+nav: connections
+styles: connect
+-->
+<div class="wrap top">
+  <h1>One network cable. Nothing installed on the robot.</h1>
+  <p class="lede">A small PC beside the robot reads its controller and sends Halberd one summary an hour. The robot's program isn't changed.</p>
+</div>
+
+<div class="wrap first">
+  <h2 class="sr">From the robot to your team</h2>
+  <figure class="route" aria-label="How Halberd connects: from the robot's controller by one network cable to a small PC on your network, then one summary an hour to Halberd, and on to your team">
+    <ol>
+      <li><span class="side">On your network</span>
+        <div class="pic"><span class="hc-art"><!--part art-controller--></span><span class="hop" aria-hidden="true">One cable</span></div>
+        <div class="text2"><h3>The robot's controller</h3><p>It already keeps every joint, cycle, stop and alarm.</p><span class="hop">One network cable</span></div></li>
+      <li><span class="side"></span>
+        <div class="pic pc"><span class="hc-art"><!--part art-pc--></span><span class="hop" aria-hidden="true">One summary an hour</span></div>
+        <div class="text2"><h3>A small PC beside it</h3><p>It reads the controller ten times a second and keeps the raw readings on site. Yours, or one we lend.</p><span class="hop">One summary an hour</span></div></li>
+      <li><span class="side">Outside</span>
+        <div class="pic"><span class="hc-art"><!--part art-halberd--></span></div>
+        <div class="text2"><h3>Halberd</h3><p>It learns each robot's own normal and checks every hour against it. Its database is in Ireland.</p></div></li>
+      <li><span class="side"></span>
+        <div class="pic"><span class="outs"><span class="hc-art"><!--part art-screen--></span><span class="hc-art"><!--part art-report--></span><span class="hc-art"><!--part art-message--></span></span></div>
+        <div class="text2"><h3>Your team</h3><p>The app, a weekly report, and alerts by chat, email or work order.</p></div></li>
+    </ol>
+  </figure>
+</div>
+
+<section class="sec" aria-labelledby="listTitle">
+  <div class="wrap split">
+    <div>
+      <h2 id="listTitle">What it connects to</h2>
+      <p>One make of robot today. The rest are marked with where they stand.</p>
+    </div>
+    <div>
+      <dl class="rows st">
+        <div><dt>Universal Robots</dt><dd>CB3 and <span class="nb">e-Series</span> controllers</dd><dd><!--status ur--></dd></div>
+        <div><dt>OPC UA</dt><dd>Line controllers and machines that publish it</dd><dd><!--status opcua--></dd></div>
+        <div><dt>MQTT</dt><dd>Sensors and gateways already on your network</dd><dd><!--status mqtt--></dd></div>
+        <div><dt>FANUC</dt><dd>Robot controllers</dd><dd><!--status fanuc--></dd></div>
+        <div><dt>ABB</dt><dd>Robot controllers</dd><dd><!--status abb--></dd></div>
+        <div><dt>KUKA</dt><dd>Robot controllers</dd><dd><!--status kuka--></dd></div>
+      </dl>
+      <p class="note">Maker names describe compatibility only. Halberd is not affiliated with them.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="it" aria-labelledby="itTitle">
+  <div class="wrap split">
+    <div>
+      <h2 id="itTitle">For your IT team</h2>
+      <p>The monitor makes three connections, all of them outgoing from its PC. Nothing connects in.</p>
+    </div>
+    <div>
+      <table class="tbl stack ports">
+        <thead><tr><th scope="col">From the PC to</th><th scope="col">Port</th><th scope="col">What travels</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">The robot's controller</th><td data-label="Port">TCP&nbsp;30004</td><td data-label="What travels">Joint currents, temperatures, speeds and states, ten times a second</td></tr>
+          <tr><th scope="row">The robot's controller</th><td data-label="Port">TCP&nbsp;29999</td><td data-label="What travels">Model and serial number at the start, and the name of the program once a minute</td></tr>
+          <tr><th scope="row">Halberd's database, in Ireland</th><td data-label="Port">TCP&nbsp;443</td><td data-label="What travels">A summary every hour and two minutes of data around each stop, over HTTPS</td></tr>
+        </tbody>
+      </table>
+      <ul class="facts">
+        <li>No port is opened to the outside. No VPN, no remote desktop.</li>
+        <li>About 1 MB a day leaves the site for each robot: robot data only, no camera, no program and no files from your network.</li>
+        <li>Raw readings stay on the PC, compressed, in at most 2 GB. The oldest are deleted first.</li>
+        <li>If the internet drops, summaries wait on the PC and go when it is back.</li>
+        <li>The PC needs Node.js 20 or later and 2 GB of free disk.</li>
+        <li>On an <span class="nb">e-Series</span> robot the remote interfaces must be allowed: Settings, Security, Services.</li>
+      </ul>
+      <p class="note">A setup check tests the robot, the PC and the upload in about ten seconds, and says what to change if one of them fails.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="offTitle">
+  <div class="wrap split">
+    <h2 id="offTitle">No network?</h2>
+    <div class="text">
+      <p>A weekly file works too. The PC reads the robot in the same way and keeps its files on site. Once a week someone sends us the folder, on a USB stick or as a zip, and you get the weekly report.</p>
+      <p>Alerts and the morning briefing need the hourly connection.</p>
+    </div>
+  </div>
+</section>
+<!--part try-->

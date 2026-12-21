@@ -5,15 +5,15 @@
   "categories": {
     "typography": {
       "token_score": 100,
-      "saw": "Families by text: Source Sans 3 87%, Cormorant Garamond 13%"
+      "saw": "Families by text: Source Sans 3 89%, Cormorant Garamond 11%"
     },
     "layout": {
       "token_score": 95,
       "saw": "0 text runs under 12 px"
     },
     "imagery": {
-      "token_score": 90,
-      "saw": "1 drawings or charts, drawn background art"
+      "token_score": 60,
+      "saw": "Raster images: signin-saint-george.webp"
     },
     "copy": {
       "token_score": 95,
@@ -46,13 +46,14 @@
       "id": "R9",
       "category": "imagery",
       "weight": "should",
-      "result": "pass",
-      "saw": "No stock or raster images"
+      "result": "partial",
+      "saw": "Raster images rather than drawings: signin-saint-george.webp",
+      "fix": "Replace with lapis line drawings"
     }
   ],
   "result": {
     "asset": "sign-in (app/), 1440 wide, full page, sweep 2026-12-21",
-    "overall": 98,
+    "overall": 85,
     "band": "On brand",
     "confidence": "Medium",
     "confidence_reasons": [
@@ -60,9 +61,9 @@
     ],
     "categories": {
       "color": {
-        "score": 99,
+        "score": 78,
         "rules": null,
-        "tokens": 99,
+        "tokens": 78,
         "must_failed": false
       },
       "typography": {
@@ -78,9 +79,9 @@
         "must_failed": false
       },
       "imagery": {
-        "score": 95,
-        "rules": 100,
-        "tokens": 90,
+        "score": 55,
+        "rules": 50,
+        "tokens": 60,
         "must_failed": false
       },
       "copy": {
@@ -97,7 +98,16 @@
       "imagery": 20,
       "copy": 15
     },
-    "failed": [],
+    "failed": [
+      {
+        "id": "R9",
+        "category": "imagery",
+        "weight": "should",
+        "result": "partial",
+        "saw": "Raster images rather than drawings: signin-saint-george.webp",
+        "fix": "Replace with lapis line drawings"
+      }
+    ],
     "scored": "2026-12-21"
   }
 }

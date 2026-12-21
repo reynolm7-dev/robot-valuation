@@ -60,9 +60,9 @@
     ],
     "categories": {
       "color": {
-        "score": 98,
+        "score": 99,
         "rules": null,
-        "tokens": 98,
+        "tokens": 99,
         "must_failed": false
       },
       "typography": {

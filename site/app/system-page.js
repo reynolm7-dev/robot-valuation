@@ -47,7 +47,6 @@ const side = t => `<header><div><span class="prov ${t.prov}">${PROV[t.prov]}</sp
 <p class="small muted">Example values. Nothing changes until a person approves it.</p>`;
 
 export function systemPage({ page, pageHead }) {
-  window.halberdFonts?.();
   const on = document.documentElement.dataset.look === 'venetian';
   const pts = [['Mon', .82, .74], ['Tue', .85, .76], ['Wed', .79, .71], ['Thu', .88, .8], ['Fri', .86, .78], ['Sat', .84, .77], ['Sun', .87, .79]].map(([day, a, b]) => ({ day, label: day, a, b }));
   page(`<div class="ds" data-look="venetian">

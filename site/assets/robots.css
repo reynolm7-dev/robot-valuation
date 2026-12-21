@@ -1,0 +1,21 @@
+/* Robots only: the three kinds on one lapis line, solid as far as the arm and dashed on to the two still in development.
+   The line passes behind each drawing where its floor plate is widest, a quarter of the drawing's width up. */
+.fleet{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px;padding:0}
+.fleet li{display:grid;grid-row:span 4;grid-template-rows:subgrid;justify-items:start}
+.fleet .pic{align-self:end;width:100%;margin-bottom:22px}
+.fleet img{position:relative;width:100%}
+.fleet .pic::after{content:"";display:block;margin:-25% -28px 25% 0;border-top:2px dashed var(--brass)}
+.fleet li:first-child .pic::after{border-top-style:solid}
+@media (min-width:761px){
+  .fleet li:nth-child(2) .pic::after{margin-right:calc(-100% - 28px)}   /* one dashed line under both, so the dashes stay even */
+  .fleet li:last-child .pic::after{border:0}
+}
+.fleet h2{margin-top:12px;font-size:28px}
+.fleet p{max-width:19em;margin-top:6px;color:var(--ink-muted)}
+@media (max-width:760px){
+  .fleet{grid-template-columns:minmax(0,1fr);gap:44px}
+  .fleet li{display:block}
+  .fleet .pic{margin-bottom:14px}
+  .fleet img{width:min(100%,320px);margin-inline:auto}
+  .fleet .pic::after{margin:calc(min(100%,320px)*-.25) 0 calc(min(100%,320px)*.25)}
+}

@@ -14,7 +14,7 @@ const f = (n) => Math.round(n * 10) / 10;
 const INK = `.iso{--anatomy-page:${PAPER};--anatomy-paper:${PAPER};--anatomy-card:${PAPER};--anatomy-face:${PAPER};--anatomy-top:#f7f0e0;
 --anatomy-shade-0:#efe5cf;--anatomy-shade-1:#ebe0c7;--anatomy-shade-2:#e7dbc0;--anatomy-shade-3:#e2d5b8;--anatomy-weight:1px;
 --anatomy-lit-top:#dfe4f1;--anatomy-lit-shade:#ccd4ea;--anatomy-hi:${L};--anatomy-mid:#4b5fa2;--anatomy-lo:#8290c0;--anatomy-faint:#bcc3dc;
---anatomy-lit:${L};--anatomy-dot:${L};--anatomy-halo:#cdb98f;--anatomy-halo-opacity:.35;--anatomy-text:#2f251e;--anatomy-strong:${L}}
+--anatomy-lit:${L};--anatomy-dot:${L};--anatomy-halo:#2f251e;--anatomy-halo-opacity:.11;--anatomy-text:#2f251e;--anatomy-strong:${L}}
 .ur-body,.hm-body{--anatomy-top:#f7f0e0;--anatomy-shade-0:#efe5cf;--anatomy-shade-1:#ebe0c7;--anatomy-shade-2:#e7dbc0;--anatomy-shade-3:#e2d5b8;--anatomy-paper:${PAPER}}
 .lf-glass{fill:#e3e2e6;stroke:none}.ur-led circle,.hm-led circle,.hm-eye circle{fill:${VERM}}
 .pl-c{fill:none;stroke:${L};stroke-width:.7;opacity:.42}.pl-cc{fill:none;stroke:${L};stroke-width:.5;opacity:.28;stroke-dasharray:2 5}

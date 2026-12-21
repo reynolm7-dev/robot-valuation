@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{page.title}}</title>
+<meta name="description" content="{{page.description}}">
+<!--part robots-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'">
+<!--part tags-->
+<script src="/assets/theme.js"></script>
+<link rel="preload" as="font" type="font/woff2" href="/brand/fonts/cormorant-garamond-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/brand/fonts/source-sans-3-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<!--part styles-->
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+  <a class="logo" href="/" aria-label="Halberd home"><!--part mark--><b>Halberd</b></a>
+  <button class="menuBtn" id="menuBtn" type="button" popovertarget="siteNav">Menu</button>
+  <nav class="nav" id="siteNav" aria-label="Main" popover>
+    <!--part nav-->
+  </nav>
+</div></header>
+<main id="main" class="{{page.class}}">
+<!--part main-->
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <div class="footCols">
+      <div class="footLead"><a class="logo" href="/" aria-label="Halberd home"><!--part mark--><b>Halberd</b></a>
+        <p>Your robots, briefed before the shift starts.</p>
+        <button class="themeBtn" id="themeBtn" type="button" hidden>Use the dark theme</button></div>
+      <nav class="footNav" aria-label="Footer">
+      <!--part footer-->
+      </nav>
+    </div>
+    <div class="fine">
+      <p>© {{build.year}} Halberd, Dublin, Ireland.</p>
+      <p>Halberd compares a robot with its own normal and points to where to look. It is not a safety function or an engineering inspection, and it does not replace the maintenance the manufacturer recommends. Maker names describe compatibility only. Halberd is not affiliated with them.</p>
+    </div>
+  </div>
+</footer>
+<script src="/assets/site.js" defer></script>
+<!--part scripts-->
+</body>
+</html>

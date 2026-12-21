@@ -1,0 +1,5 @@
+/* Free trial only: the four steps across the page, and the plain questions. */
+.track.wide span{max-width:17em}
+.qa{border-top:1px solid var(--rule-strong)}
+.qa dt{padding-top:17px;font:600 24px/1.2 var(--font-display)}
+.qa dd{max-width:42em;margin-top:6px;padding-bottom:18px;border-bottom:1px solid var(--hairline);color:var(--ink-muted)}

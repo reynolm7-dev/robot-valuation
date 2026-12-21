@@ -44,6 +44,7 @@ async function check(p, label) {
       await go('', `${tag} home`);
       ok(!(await p.locator('#siteNav').isVisible()), `${tag}: nav hidden behind menu`);
       await p.click('#menuBtn'); ok(await p.locator('#siteNav').isVisible(), `${tag}: menu opens the nav`);
+      await p.keyboard.press('Escape'); ok(!(await p.locator('#siteNav').isVisible()), `${tag}: Escape closes the menu`);
     }
     // 3. the app's demo factory: every tab, a robot, the line tools, parts and a report
     errs.length = 0;
@@ -94,9 +95,10 @@ async function check(p, label) {
     ok(!(await p.evaluate(() => { location.hash = '#/overview'; return new Promise(r => setTimeout(() => r(!!document.querySelector('#agentDock, #askForm')), 400)); })), `${tag}: no Ask box outside the Agent page`);
     ok(!errs.length, `${tag} mixed fleet: no errors ${errs.join(' | ')}`);
 
-    // 4. the trial buttons open an email
+    // 4. the trial button leads to the trial page, whose own buttons open an email
     await go('', `${tag} home`);
-    for (const id of ['trialCta', 'trialCta2', 'termsLink'])
+    await p.click('#trialCta'); await p.waitForURL(/\/trial\/$/); ok(await p.locator('h1').isVisible(), `${tag}: the trial button opens the trial page`);
+    for (const id of ['trialCta2', 'termsLink'])
       ok(/^mailto:/.test(await p.getAttribute('#' + id, 'href')), `${tag}: ${id} opens an email`);
     await ctx.close();
   }

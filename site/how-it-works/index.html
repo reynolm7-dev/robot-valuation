@@ -1,0 +1,67 @@
+<!--page
+title: How Halberd works: from a reading to a job done
+description: Halberd learns each robot's own normal in three days, checks every hour against it and says when something drifts. Follow one gripper through four weeks: noticed, fixed, checked, and caught again.
+share: How Halberd works
+nav: how
+styles: how
+scripts: chart
+-->
+<div class="wrap top">
+  <h1>From a reading to a job done</h1>
+  <p class="lede">Halberd learns what normal looks like for each robot, then tells you when something moves away from it, early enough to plan the work. Here is one gripper over four weeks.</p>
+</div>
+
+<div class="wrap grip first">
+  <figure aria-labelledby="gripTitle">
+    <div class="gripHead">
+      <h2 id="gripTitle">Grip time on Cell 1, hour by hour</h2>
+      <output id="gripNow" for="gripHour" aria-live="off"><span class="when">{{grip.last.when}}</span><span class="lvl {{grip.last.key}}">{{grip.last.level}}</span><b>{{grip.last.ms}} ms</b></output>
+    </div>
+<!--part grip-chart-->
+    <figcaption>Simulated data from the demo factory, worked out by the same code that reads a real robot. Grip time runs from the signal that closes the gripper to the signal that says it has the part.</figcaption>
+  </figure>
+  <ol class="moments">
+    <li><h3>It notices</h3><p class="when">{{grip.notice.text}}</p><p>Grip time is {{grip.watchRise}} over normal and staying there. Halberd marks it Watch and suggests a look at the gripper's air or fingers.</p></li>
+    <li><h3>It speaks up</h3><p class="when">{{grip.over.text}}</p><p>Past {{grip.act}} ms it turns to Act now. The job waits for someone on the team to approve it.</p></li>
+    <li><h3>You fix it</h3><p class="when">{{grip.repair.text}}</p><p>Maintenance replaces a sticking air regulator: {{grip.hours}} hours and {{grip.parts}} of parts.</p></li>
+    <li><h3>It checks the repair</h3><p class="when">{{grip.proof.text}}</p><p>After {{grip.ran}} running hours grip time is {{grip.after}} ms, back to normal. The job is marked “{{grip.verdict}}”.</p></li>
+    <li><h3>It sees it come back</h3><p class="when">{{grip.back.text}}</p><p>Over {{grip.watch}} ms again. This time you know {{grip.daysAhead}} days before Act now, so it goes in the week's plan.</p></li>
+  </ol>
+  <details class="more"><summary>See the readings as a table</summary><!--part grip-table--></details>
+</div>
+
+<section class="sec" aria-labelledby="checksTitle">
+  <div class="wrap split">
+    <div>
+      <h2 id="checksTitle">What it checks</h2>
+      <p>The first three days set each robot's own normal. After that, every hour is compared with it. Until then only temperatures and safety stops are checked.</p>
+    </div>
+    <div>
+<!--part checks-->
+      <p class="note">These are starting values, to be tuned on your robots. They are not the manufacturer's limits. Cycle time and joint current are compared in hours with ten cycles or more.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="getTitle">
+  <div class="wrap split">
+    <h2 id="getTitle">What you get</h2>
+    <dl class="rows">
+      <div><dt>A morning briefing</dt><dd>One page before the first shift: what the robots made, what it cost you, and the few jobs worth doing today. <a href="/app/?demo=1#/agent">Read one in the demo</a></dd></div>
+      <div><dt>A weekly report</dt><dd>Each robot against its own normal: cycles, currents, stops, wear and the spares to order. <a href="/monitoring/sample-report.html">See a sample report</a></dd></div>
+      <div><dt>Alerts</dt><dd>By email, team chat or work order, when a joint's current, a joint's heat or its safety stops reach Act now. You can add rules for the other checks.</dd></div>
+      <div><dt>A record</dt><dd>Every reading, stop, repair and note in one place, for each robot.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="peopleTitle">
+  <div class="wrap split">
+    <h2 id="peopleTitle">Your team decides</h2>
+    <div class="text">
+      <p>Halberd suggests. A person on your team decides. Nothing becomes a task until someone approves it, and every suggestion shows the reading that led to it.</p>
+      <p>It is an early warning. It is not a safety function, and it doesn't replace the checks the manufacturer recommends.</p>
+    </div>
+  </div>
+</section>
+<!--part try-->

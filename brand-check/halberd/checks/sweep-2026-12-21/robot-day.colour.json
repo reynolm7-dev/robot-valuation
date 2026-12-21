@@ -3,7 +3,7 @@
   "palette": [
     {
       "hex": "#F4ECDB",
-      "share": 0.907,
+      "share": 0.906,
       "nearest": "color.parchment",
       "nearest_hex": "#F4ECDB",
       "delta_e": 0.0,
@@ -11,49 +11,49 @@
     },
     {
       "hex": "#FBF7EE",
-      "share": 0.027,
+      "share": 0.029,
       "nearest": "color.vellum",
       "nearest_hex": "#FBF7EE",
       "delta_e": 0.0,
       "class": "match"
     },
     {
-      "hex": "#5A595B",
-      "share": 0.024,
-      "nearest": "color.ink-muted",
-      "nearest_hex": "#6A5B4B",
-      "delta_e": 10.6,
-      "class": "off"
-    },
-    {
-      "hex": "#CCC1AE",
+      "hex": "#817973",
       "share": 0.019,
-      "nearest": "color.hairline",
-      "nearest_hex": "#DDD1B9",
-      "delta_e": 4.3,
-      "class": "close"
-    },
-    {
-      "hex": "#827973",
-      "share": 0.015,
       "nearest": "color.ink-muted",
       "nearest_hex": "#6A5B4B",
       "delta_e": 12.4,
       "class": "off"
     },
     {
-      "hex": "#61744F",
-      "share": 0.008,
+      "hex": "#CCC2AF",
+      "share": 0.018,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 4.1,
+      "class": "close"
+    },
+    {
+      "hex": "#595858",
+      "share": 0.018,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 9.7,
+      "class": "off"
+    },
+    {
+      "hex": "#61754E",
+      "share": 0.009,
       "nearest": "color.terre-verte",
       "nearest_hex": "#55683F",
-      "delta_e": 4.8,
+      "delta_e": 4.9,
       "class": "close"
     }
   ],
   "shares": {
-    "match": 0.934,
+    "match": 0.935,
     "close": 0.027,
-    "off": 0.039
+    "off": 0.038
   },
   "color_token_score": 95,
   "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."

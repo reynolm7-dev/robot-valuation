@@ -1,0 +1,92 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-21/shots/public-about.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.87,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#E6C391",
+      "share": 0.022,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 9.6,
+      "class": "off"
+    },
+    {
+      "hex": "#594A42",
+      "share": 0.019,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 7.2,
+      "class": "close"
+    },
+    {
+      "hex": "#E3D0B2",
+      "share": 0.017,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 3.0,
+      "class": "match"
+    },
+    {
+      "hex": "#B29169",
+      "share": 0.016,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 18.6,
+      "class": "off"
+    },
+    {
+      "hex": "#3C2D1F",
+      "share": 0.016,
+      "nearest": "color.ink",
+      "nearest_hex": "#2F251E",
+      "delta_e": 4.8,
+      "class": "close"
+    },
+    {
+      "hex": "#F2E5CF",
+      "share": 0.014,
+      "nearest": "color.floor",
+      "nearest_hex": "#ECE0C5",
+      "delta_e": 2.4,
+      "class": "match"
+    },
+    {
+      "hex": "#826E58",
+      "share": 0.014,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 7.9,
+      "class": "close"
+    },
+    {
+      "hex": "#CCB798",
+      "share": 0.012,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 7.3,
+      "class": "close"
+    },
+    {
+      "hex": "#F5F6FA",
+      "share": 0.0,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 6.4,
+      "class": "close"
+    }
+  ],
+  "shares": {
+    "match": 0.901,
+    "close": 0.061,
+    "off": 0.038
+  },
+  "color_token_score": 94,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

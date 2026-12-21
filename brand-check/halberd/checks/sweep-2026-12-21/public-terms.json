@@ -1,0 +1,103 @@
+{
+  "asset": "public-terms (terms.html), 1440 wide, full page, sweep 2026-12-21",
+  "asset_quality": "clear",
+  "color_compare": "public-terms.colour.json",
+  "categories": {
+    "typography": {
+      "token_score": 100,
+      "saw": "Families by text: Source Sans 3 96%, Cormorant Garamond 4%"
+    },
+    "layout": {
+      "token_score": 95,
+      "saw": "0 text runs under 12 px"
+    },
+    "imagery": {
+      "token_score": 70,
+      "saw": "No drawing on the page"
+    },
+    "copy": {
+      "token_score": 95,
+      "saw": "0 uppercase, 0 letter-spaced, 0 middle-dot, 0 arrow-button labels"
+    }
+  },
+  "rules": [
+    {
+      "id": "R4",
+      "category": "typography",
+      "weight": "must",
+      "result": "pass",
+      "saw": "Cormorant Garamond and Source Sans 3 only"
+    },
+    {
+      "id": "R5",
+      "category": "copy",
+      "weight": "should",
+      "result": "pass",
+      "saw": "Sentence case, quiet labels"
+    },
+    {
+      "id": "R7",
+      "category": "layout",
+      "weight": "should",
+      "result": "pass",
+      "saw": "No text under 12 px"
+    },
+    {
+      "id": "R9",
+      "category": "imagery",
+      "weight": "should",
+      "result": "pass",
+      "saw": "No stock or raster images"
+    }
+  ],
+  "result": {
+    "asset": "public-terms (terms.html), 1440 wide, full page, sweep 2026-12-21",
+    "overall": 96,
+    "band": "On brand",
+    "confidence": "Medium",
+    "confidence_reasons": [
+      "the kit is not approved yet"
+    ],
+    "categories": {
+      "color": {
+        "score": 98,
+        "rules": null,
+        "tokens": 98,
+        "must_failed": false
+      },
+      "typography": {
+        "score": 100,
+        "rules": 100,
+        "tokens": 100,
+        "must_failed": false
+      },
+      "layout": {
+        "score": 98,
+        "rules": 100,
+        "tokens": 95,
+        "must_failed": false
+      },
+      "imagery": {
+        "score": 85,
+        "rules": 100,
+        "tokens": 70,
+        "must_failed": false
+      },
+      "copy": {
+        "score": 98,
+        "rules": 100,
+        "tokens": 95,
+        "must_failed": false
+      }
+    },
+    "weights_used": {
+      "color": 25,
+      "typography": 20,
+      "layout": 20,
+      "imagery": 20,
+      "copy": 15
+    },
+    "failed": [],
+    "scored": "2026-12-21"
+  }
+}

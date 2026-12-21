@@ -1,0 +1,74 @@
+{
+  "name": "Halberd",
+  "contact": "reynolm7@tcd.ie",
+  "mail": {
+    "trial": {
+      "subject": "Free monitoring trial",
+      "lines": ["Robot (model and rough age):", "What it does:", "Company and town:", "A good time for a 15-minute call:"]
+    },
+    "terms": {
+      "subject": "Monitoring trial terms",
+      "lines": ["Please send me the one-page trial terms."]
+    }
+  },
+
+  "nav": [
+    { "id": "how", "text": "How it works", "href": "/how-it-works/" },
+    { "id": "robots", "text": "Robots", "href": "/robots/" },
+    { "id": "connections", "text": "Connections", "href": "/connections/" },
+    { "id": "demo", "text": "Demo", "href": "/app/?demo=1#/agent" },
+    { "id": "signin", "text": "Sign in", "href": "/app/" }
+  ],
+  "cta": { "id": "trial", "text": "Start a free trial", "href": "/trial/" },
+  "footer": [
+    {
+      "title": "Product",
+      "links": [
+        { "id": "how", "text": "How it works", "href": "/how-it-works/" },
+        { "id": "robots", "text": "Robots", "href": "/robots/" },
+        { "id": "connections", "text": "Connections", "href": "/connections/" },
+        { "id": "sample", "text": "Sample report", "href": "/monitoring/sample-report.html" }
+      ]
+    },
+    {
+      "title": "Try it",
+      "links": [
+        { "id": "trial", "text": "Free trial", "href": "/trial/" },
+        { "text": "Demo factory", "href": "/app/?demo=1#/agent" },
+        { "text": "Sign in", "href": "/app/" }
+      ]
+    },
+    {
+      "title": "Company",
+      "links": [
+        { "id": "about", "text": "About", "href": "/about/" },
+        { "id": "privacy", "text": "Privacy", "href": "/privacy.html" },
+        { "id": "terms", "text": "Terms", "href": "/terms.html" }
+      ]
+    }
+  ],
+
+  "status": {
+    "ur": "today",
+    "opcua": "testing",
+    "mqtt": "testing",
+    "fanuc": "planned",
+    "abb": "planned",
+    "kuka": "planned",
+    "mobile": "development",
+    "humanoid": "development"
+  },
+  "statusWords": {
+    "today": "Today",
+    "testing": "In testing",
+    "planned": "Planned",
+    "development": "Support in development"
+  },
+
+  "banned": [
+    { "pattern": "read[- ]only", "why": "Halberd is not described as read-only (brand kit, rule R10)" },
+    { "pattern": "never sends? (?:a |any )?(?:robot|command)", "why": "we don't promise it never commands robots (brand kit, rule R10)" },
+    { "pattern": "\\bshopify\\b|\\bpit crew\\b", "why": "neither name is used on the site (brand kit, rule R10)" },
+    { "pattern": "\\brevolutionary\\b|\\bseamless|\\bAI-powered\\b|\\bgame-changing\\b", "why": "it isn't in Halberd's voice (brand kit, Voice)" }
+  ]
+}

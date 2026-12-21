@@ -26,11 +26,11 @@
       "class": "close"
     },
     {
-      "hex": "#837E7D",
+      "hex": "#827D7C",
       "share": 0.026,
       "nearest": "color.ink-muted",
       "nearest_hex": "#6A5B4B",
-      "delta_e": 15.4,
+      "delta_e": 15.1,
       "class": "off"
     }
   ],

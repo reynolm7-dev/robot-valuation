@@ -1,13 +1,13 @@
 {
   "id": "app/",
-  "name": "Halberd: robot health monitoring",
+  "name": "Halberd",
   "short_name": "Halberd",
-  "description": "Weekly health reports for the robots in your factory. Read-only: we never send a robot a command.",
+  "description": "Your robots, briefed before the shift starts: output, what it cost, and the jobs worth doing today.",
   "start_url": "app/",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#f4ecdb",
+  "theme_color": "#f4ecdb",
   "icons": [
     { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },

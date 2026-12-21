@@ -1,0 +1,66 @@
+/* How it works only: one gripper's four weeks, and the five moments that matter, numbered on the line. The numbers are a
+   real sequence, and each one matches a paragraph under the chart. */
+.gripHead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 32px}
+.gripHead h2{max-width:none;font:600 20px/1.3 var(--font-sans)}
+#gripNow{display:flex;align-items:baseline;gap:14px;font-variant-numeric:tabular-nums lining-nums}
+#gripNow b{min-width:3.5em;font-size:20px;text-align:right}
+#gripNow .when{color:var(--ink-muted)}
+
+.plot{position:relative;height:clamp(250px,30vw,340px);margin-top:22px;border-bottom:1px solid var(--rule-strong);cursor:crosshair;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.plot path{fill:none;vector-effect:non-scaling-stroke}
+.weeks{stroke:var(--hairline)}
+.lv.ok{stroke:var(--rule-strong)}.lv.watch{stroke:var(--watch)}.lv.act{stroke:var(--flagged)}
+.reading{stroke:var(--brass);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.lab{position:absolute;left:0;display:flex;align-items:center;gap:7px;padding:2px 8px 2px 0;color:var(--ink);font-size:15px;line-height:1.3;transform:translateY(-100%);pointer-events:none}
+.lab.ok{transform:translateY(7px)}
+.ev{position:absolute;width:0;height:0;pointer-events:none}
+.ev::before{content:"";position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--ground)}
+.ev b,.moments li::before{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--ground);font:600 15px/1 var(--font-sans)}
+.ev b{position:absolute;left:-13px;top:-42px}
+.ev.down b{top:16px}
+.cursor{position:absolute;top:0;bottom:0;width:0;border-left:1px solid var(--ink);pointer-events:none}
+.cursor::after{content:"";position:absolute;left:-7px;top:calc(var(--y)*1% - 6px);width:9px;height:9px;border:2px solid var(--ground);border-radius:50%;background:var(--ink)}
+.plot input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+.ring{position:absolute;inset:-6px;border-radius:4px;pointer-events:none}
+.plot input:focus-visible + .ring{outline:2px solid var(--focus)}
+.weekRow{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);padding:0;color:var(--ink-muted);font-size:15px}
+.weekRow li{padding:8px 0 0 8px}
+.grip figcaption{max-width:46em;margin-top:14px;color:var(--ink-muted);font-size:15px;line-height:1.5}
+
+.moments{list-style:none;counter-reset:m;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:32px 28px;margin-top:44px;padding:0}
+.moments li{counter-increment:m}
+.moments li::before{content:counter(m);margin-bottom:14px}
+.moments h3{font-size:24px}
+.moments p{margin-top:8px;font-size:16px;line-height:1.5}
+.moments .when{margin-top:4px;color:var(--ink-muted);font-size:15px}
+.grip .more{margin-top:28px}
+.grip .more .tbl{max-width:640px}
+.checks td:nth-child(n+3){white-space:nowrap}
+@media (max-width:700px){
+  .tbl.stack.checks tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+  .tbl.stack.checks th,.tbl.stack.checks td:nth-child(2){grid-column:1/-1}
+  .tbl.stack.checks td{margin-top:0}
+  .tbl.stack.checks td[data-label]{grid-template-columns:auto 1fr;gap:8px}
+}
+
+@media (max-width:1000px){
+  .moments{grid-template-columns:minmax(0,1fr);gap:0}
+  .moments li{position:relative;padding:0 0 26px 44px}
+  .moments li::before{position:absolute;left:0;top:1px}
+}
+@media (max-width:760px){
+  #gripNow{flex-wrap:wrap;gap:0 12px}
+  #gripNow b{order:-2;min-width:0;text-align:left}
+  #gripNow .lvl{order:-1}
+  #gripNow .when{width:100%}
+  .weekRow li{padding-left:6px}
+}
+
+/* The line draws itself once, left to right, and each numbered moment appears as the line reaches it. */
+@media (prefers-reduced-motion:no-preference){
+  .run{animation:run 1.8s cubic-bezier(.35,.1,.35,1) .25s both}
+  .ev{animation:pop .25s ease-out calc(.25s + var(--x)*.0185s) both}
+  @keyframes run{from{clip-path:inset(-10px 100% -10px 0)}to{clip-path:inset(-10px -10px -10px 0)}}
+  @keyframes pop{from{opacity:0}}
+}

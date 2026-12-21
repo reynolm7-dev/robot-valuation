@@ -5,7 +5,7 @@
   "categories": {
     "typography": {
       "token_score": 100,
-      "saw": "Families by text: Source Sans 3 97%, Cormorant Garamond 3%, IBM Plex Mono 0%"
+      "saw": "Families by text: Source Sans 3 95%, Cormorant Garamond 5%, IBM Plex Mono 0%"
     },
     "layout": {
       "token_score": 95,
@@ -60,9 +60,9 @@
     ],
     "categories": {
       "color": {
-        "score": 98,
+        "score": 97,
         "rules": null,
-        "tokens": 98,
+        "tokens": 97,
         "must_failed": false
       },
       "typography": {

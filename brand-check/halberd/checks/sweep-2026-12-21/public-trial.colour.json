@@ -1,0 +1,92 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-21/shots/public-trial.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.972,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#31478A",
+      "share": 0.006,
+      "nearest": "color.lapis",
+      "nearest_hex": "#2B4590",
+      "delta_e": 1.4,
+      "class": "match"
+    },
+    {
+      "hex": "#6A5B4B",
+      "share": 0.005,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#D2C9BA",
+      "share": 0.004,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 3.8,
+      "class": "close"
+    },
+    {
+      "hex": "#B2A899",
+      "share": 0.004,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 11.1,
+      "class": "off"
+    },
+    {
+      "hex": "#8F8477",
+      "share": 0.004,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 16.1,
+      "class": "off"
+    },
+    {
+      "hex": "#332922",
+      "share": 0.003,
+      "nearest": "color.ink",
+      "nearest_hex": "#2F251E",
+      "delta_e": 1.3,
+      "class": "match"
+    },
+    {
+      "hex": "#76695B",
+      "share": 0.003,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 5.2,
+      "class": "close"
+    },
+    {
+      "hex": "#FCFDFE",
+      "share": 0.0,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 5.1,
+      "class": "close"
+    },
+    {
+      "hex": "#E9ECF4",
+      "share": 0.0,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 8.7,
+      "class": "off"
+    }
+  ],
+  "shares": {
+    "match": 0.985,
+    "close": 0.007,
+    "off": 0.008
+  },
+  "color_token_score": 99,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

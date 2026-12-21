@@ -3,7 +3,7 @@
   "palette": [
     {
       "hex": "#F4ECDB",
-      "share": 0.865,
+      "share": 0.87,
       "nearest": "color.parchment",
       "nearest_hex": "#F4ECDB",
       "delta_e": 0.0,
@@ -18,25 +18,25 @@
       "class": "match"
     },
     {
-      "hex": "#E0D8C9",
-      "share": 0.023,
-      "nearest": "color.hairline",
-      "nearest_hex": "#DDD1B9",
-      "delta_e": 3.7,
-      "class": "close"
-    },
-    {
-      "hex": "#6B6460",
+      "hex": "#69625D",
       "share": 0.021,
       "nearest": "color.ink-muted",
       "nearest_hex": "#6A5B4B",
-      "delta_e": 6.9,
+      "delta_e": 6.2,
+      "class": "close"
+    },
+    {
+      "hex": "#DED6C7",
+      "share": 0.018,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 3.5,
       "class": "close"
     }
   ],
   "shares": {
-    "match": 0.956,
-    "close": 0.044,
+    "match": 0.961,
+    "close": 0.039,
     "off": 0.0
   },
   "color_token_score": 98,

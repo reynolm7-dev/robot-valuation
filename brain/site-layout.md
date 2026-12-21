@@ -1,11 +1,19 @@
-# Site layout (since 7 Dec 2026)
+# Site layout
 
-- The published site (`site/`) is monitoring only: landing, sample report, brand assets, privacy, terms.
+- The published site (`site/`) is Halberd's public pages and the app. Since 21 Dec 2026 every public page is only its
+  content; `tools/compose-site.mjs` puts it in the frame (`site/_layout.html`, `site/_site.json`, `site/_parts/`).
+  How to add a page: `site/README.md`. Figures and charts on the pages come from `tools/site-figures.mjs`.
+- `npm run dev` builds and serves `dist/` at 127.0.0.1:8130, live after each rebuild. Don't rebuild while
+  `tools/checks/` runs against it.
+- Our font files are Latin subsets: no U+2011 (non-breaking hyphen). Use `<span class="nb">` round "e-Series".
+- Lists of rows (`.rows`, `.rows.st`, `.rows.st-long`) pick their columns from their own width with container queries, so
+  the same list works in a half column and on a phone. Don't add window breakpoints for them.
+- Words over a painting: measure them against the pixels behind, not against the token. The home hero keeps its small
+  text inside `--words`, the part of the window where the veil is solid.
 - The marketplace, valuation desk, task finder (`server/`, `api/`) and price tools were deleted on 7 Dec 2026. They
   are in git history (commit 3365228). Don't bring them back unless asked.
-- The build injects preview tags at the page's `<link rel="icon">`: every published page needs one, or the build fails.
-- Python's `http.server` keeps serving a deleted `dist/` after a rebuild: restart it before taking screenshots, and
-  write each screenshot to a new file name (a re-read of the same path can show the old image).
+- The build adds preview tags at the app pages' `<link rel="icon">`: each of them needs one, or the build fails.
+- Write each screenshot to a new file name: a re-read of the same path can show the old image.
 
 ## The app's command centre (since 13 Dec 2026)
 
@@ -46,7 +54,6 @@
   `tally` for the window. Learning robots still get no findings, and the panel says so with `learnNote`.
 - The weekly report's headline verdict must cover the wear trend and spares, not just this week's findings
   (`wearVerdict` in `monitor/wear.mjs`, passed to `renderReport`): a spare due within a week is Act now.
-  The 404 inlines the Halberd lockup from `brand-kit/brand/` at build time; it used to carry the old ASSAY mark.
 
 ## Connections (since 16 Dec 2026)
 

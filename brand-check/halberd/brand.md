@@ -84,7 +84,7 @@ Check: judged; the Saint George idea shows through perspective, the diagonal, fl
 ## Gaps
 
 - **The paintings' own colours.** The Paris Uccello measured off every token (sources/uccello-paris.colour.json, closest ΔE 9); the London Uccello's sampled palette (docs/design-references/renaissance/colour-system.md) comes closest at ink, ΔE 4.8, then ochre and hairline near ΔE 7.6. The tokens are lighter screen colours named for the pigments, not samples. Raphael's Washington painting has not been measured: Wikimedia Commons was rate-limiting downloads on 21 Dec 2026; its file is linked in sources.md.
-- **The public website.** Moved to the kit on 21 Dec 2026 at the owner's word (checks/2026-12-21-public-home-restyled.json). The connection diagram is now drawn in the page (tools/make-connect-art.mjs).
-- **Logo.** No rule for the crest and wordmark's size, place or clear space; a logo file or a decision fills it.
+- **The public website.** Moved to the kit on 21 Dec 2026 at the owner's word (checks/2026-12-21-public-home-restyled.json). On the same day it got one shared frame and pages of its own for How it works, Robots, Connections, Free trial and About (site/README.md).
+- **Logo.** The mark and wordmark exist as files since 21 Dec 2026 (brand-kit/brand/halberd-logo*.svg, halberd-mark*.svg: lapis, on dark, ink). Still no rule for their smallest size, place or clear space.
 - **Future art.** The owner plans detailed art from Higgsfield when there is budget; its palette joins the kit once a few pieces exist.
 - **Social posts and ads.** None yet, so no frame sizes or margins for social; six posts would fill it.

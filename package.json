@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test monitor/*.test.mjs monitor/connectors/*.test.mjs",
+    "test": "node --test monitor/*.test.mjs monitor/connectors/*.test.mjs tools/*.test.mjs",
     "build": "node tools/build-site.mjs",
+    "dev": "node tools/build-site.mjs && node tools/serve.mjs",
     "check:site": "node tools/build-site.mjs && node tools/checks/run-all.mjs"
   },
   "engines": {

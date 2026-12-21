@@ -1,0 +1,86 @@
+/* How Halberd connects: the drawings from site/app/connect-art.js in lapis line with parchment faces, down the page on
+   the home page (.hm-chain, the same figure as the app's Connect page) and across it on Connections (.route). */
+.hc-art{display:block}
+.hc-art svg{width:96px;height:auto;overflow:visible}
+.hc-art.sm svg{width:64px}
+.hc-art .fl{fill:var(--surface-sunken);stroke:var(--brass);stroke-width:1.1;stroke-linejoin:round}
+.hc-art .fr{fill:#e2d5b8;stroke:var(--brass);stroke-width:1.1;stroke-linejoin:round}
+.hc-art .ft{fill:var(--surface);stroke:var(--brass);stroke-width:1.1;stroke-linejoin:round}
+.hc-art .in{fill:none;stroke:var(--brass);stroke-width:.8;stroke-linejoin:round}
+.hc-art .in2{fill:var(--brass);opacity:.75}
+.hc-art .ln{fill:none;stroke:var(--brass);stroke-width:.8;stroke-linecap:round}
+.hc-art .led{fill:var(--watch)}
+.hc-art .rg{fill:var(--surface);stroke:var(--brass);stroke-width:1.1}
+.hc-art .rg2{fill:none;stroke:var(--brass);stroke-width:.5}
+.hc-art .mk{fill:var(--brass)}.hc-art .mg{fill:var(--watch)}
+[data-theme="vault"] .hc-art .fr{fill:#3a3027}
+
+.hm-chain ol{list-style:none;padding:0}
+.hc-node{display:grid;grid-template-columns:96px minmax(0,1fr);gap:18px;align-items:center}
+.hc-node b,.hc-outs b{display:block;font:600 24px/1.15 var(--font-display)}
+.hc-node span:not(.hc-art),.hc-outs span:not(.hc-art){display:block;margin-top:4px;color:var(--ink-muted);font-size:16px;line-height:1.45}
+.hc-link{position:relative;display:flex;align-items:center;min-height:46px;margin-left:47px;padding:10px 0 10px 67px}
+.hc-link::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid var(--brass)}
+.hc-link span{color:var(--ink);font:italic 500 19px/1.2 var(--font-display)}
+.hc-outs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding-top:16px;border-top:2px solid var(--brass)}
+.hc-outs b{margin-top:8px;font-size:21px}
+.hm-chain figcaption{margin-top:20px;color:var(--ink-muted);font-size:15px;line-height:1.5}
+@media (max-width:600px){
+  .hc-node{grid-template-columns:72px minmax(0,1fr);gap:14px}
+  .hc-node .hc-art svg{width:72px}
+  .hc-link{margin-left:35px;padding-left:51px}
+  .hc-outs{grid-template-columns:minmax(0,1fr);gap:16px}
+  .hc-outs > div{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:14px;align-items:center}
+  .hc-outs .hc-art{grid-row:span 2}
+  .hc-outs b{margin-top:0}
+}
+
+/* Connections: the same journey on one line, with the edge of the customer's network drawn as a fence. The line runs
+   behind the drawings, 60px above the foot of their row; the negative margins put each drawing's own edge on the text's. */
+.route ol{list-style:none;padding:0}
+.route li{position:relative}
+.route h3{font-size:25px}
+.route li p{margin-top:6px;color:var(--ink-muted);font-size:16px;line-height:1.5}
+.route .hop{display:block;color:var(--ink);font:italic 500 19px/1.2 var(--font-display)}
+.route .side{color:var(--ink-muted);font-size:15px;line-height:1.4}
+.route .outs{display:flex}
+.route svg{max-width:none}
+@media (min-width:861px){
+  .route ol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.05fr)}
+  .route li{display:grid;grid-template-rows:28px 140px auto;align-content:start;padding-right:28px}
+  .route li:nth-child(3){padding-left:28px;border-left:1px solid var(--rule-strong)}
+  .route li:last-child{padding-right:0}
+  .route .pic{position:relative;display:flex;align-items:flex-end;height:140px}
+  .route .pic .hc-art{position:relative;z-index:1}
+  .route .pic svg{width:auto;height:132px;margin-left:-41px}
+  .route .pc svg{height:104px;margin:0 0 6px -26px}
+  .route li:nth-child(3) svg{height:118px;margin-left:-20px}
+  .route .outs svg{width:100px;height:auto;margin:0 12px 14px -27px}
+  .route .pic::before{content:"";position:absolute;left:0;right:-28px;bottom:60px;border-top:2px solid var(--brass)}
+  .route li:nth-child(2) .pic::before{right:-57px}
+  .route li:last-child .pic::before{right:auto;width:190px}
+  .route .hop{position:absolute;left:68px;bottom:69px;white-space:nowrap}
+  .route .pc .hop{left:92px}
+  .route .text2{padding-top:14px}
+  .route .text2 .hop{display:none}
+}
+@media (min-width:861px) and (max-width:1080px){.route .hop{white-space:normal}.route .outs svg{width:84px;margin-right:6px}.route li:last-child .pic::before{width:150px}}
+/* Narrow: the line runs down the page behind the drawings, and the three things the team gets sit in a row at its foot. */
+@media (max-width:860px){
+  .route li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:0 18px;padding-bottom:28px}
+  .route li:not(:last-child)::before{content:"";position:absolute;left:39px;top:0;bottom:0;border-left:2px solid var(--brass)}
+  .route li:first-child::before{top:60px}
+  .route .side{grid-column:2;padding-bottom:14px}
+  .route .side:empty{display:none}
+  .route li:nth-child(3) .side{padding-top:12px}
+  .route li:nth-child(3){border-top:1px solid var(--rule-strong)}
+  .route .hc-art{position:relative;z-index:1}
+  .route .pic{grid-column:1}
+  .route .pic svg{width:80px;height:auto}
+  .route .hop{margin-top:12px}
+  .route .pic .hop{display:none}
+  .route li:last-child{padding-bottom:0}
+  .route li:last-child .pic{grid-column:1/-1}
+  .route .outs{gap:12px}
+  .route li:last-child .text2{grid-column:1/-1;margin-top:10px}
+}

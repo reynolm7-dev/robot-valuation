@@ -159,8 +159,8 @@ export function renderProduction(p, cfg) {
     + `<span class="val">${pc(r.producingShare)}<span class="sub">${h1(r.producingHours)} of ${r.hours} h</span></span></li>`;
   const days = [...new Set(p.instances.map(i => i.day))];
   const cell = (d, k) => { const i = p.instances.find(x => x.day === d && x.shift === k);
-    if (!i || i.producingShare == null) return '<div class="c none" style="--p:0">none</div>';
-    return `<div class="c${i.producingShare >= 0.6 ? ' hi' : ''}" style="--p:${i.producingShare.toFixed(2)}" title="${n(i)} ${count.toLowerCase()}">${pc(i.producingShare)}</div>`; };
+    if (!i || i.producingShare == null) return '<div class="c none" role="cell" style="--p:0">none</div>';
+    return `<div class="c${i.producingShare >= 0.6 ? ' hi' : ''}" role="cell" style="--p:${i.producingShare.toFixed(2)}" title="${n(i)} ${count.toLowerCase()}">${pc(i.producingShare)}</div>`; };
   return `<h2>Production by shift</h2>
 ${lines.map(l => `<p>${l}</p>`).join('\n')}
 <ul class="bars" aria-label="Share of each shift spent producing">
@@ -169,8 +169,8 @@ ${cfg.shifts.map((s, k) => bar(`${label(k)}, ${hh(s.from)} to ${hh(s.to)}`, p.sh
 ${speedCol ? `<p class="muted">Speed against ${cfg.target} s target: the target cycle time against the real time per cycle while producing.</p>` : ''}
 <h2>Production by day</h2>
 <div class="heat" style="grid-template-columns:minmax(76px,auto) repeat(${cfg.shifts.length},minmax(0,1fr))" role="table" aria-label="Share of each shift spent producing, by day">
-<div class="h"></div>${cfg.shifts.map((_, k) => `<div class="h">${esc(label(k))}</div>`).join('')}
-${days.map(d => `<div class="h">${dayName(d)}</div>${cfg.shifts.map((_, k) => cell(d, k)).join('')}`).join('\n')}
+<div class="hr" role="row"><div class="h" role="cell"></div>${cfg.shifts.map((_, k) => `<div class="h" role="columnheader">${esc(label(k))}</div>`).join('')}</div>
+${days.map(d => `<div class="hr" role="row"><div class="h" role="rowheader">${dayName(d)}</div>${cfg.shifts.map((_, k) => cell(d, k)).join('')}</div>`).join('\n')}
 </div>
 <p class="muted">Darker means more of the shift spent producing. Producing means the program was running with no safety stop, out of every clock hour in the shift, including hours the robot was switched off. Times are ${esc(cfg.timezone)}.${cfg.partsPerCycle ? ` Parts are estimated at ${cfg.partsPerCycle} a cycle.` : ''}</p>`;
 }

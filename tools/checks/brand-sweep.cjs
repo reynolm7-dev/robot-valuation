@@ -21,7 +21,9 @@ fs.mkdirSync(path.join(OUT, 'shots'), { recursive: true });
 // Every page people land on. Demo data, so the checks see full pages; one mixed-fleet page set for the other robots.
 const A = 'app/?demo=1#/', M = 'app/?demo=mixed#/';
 const PAGES = [
-  ['public-home', ''], ['public-privacy', 'privacy.html'], ['public-sample-report', 'monitoring/sample-report.html'],
+  ['public-home', ''], ['public-how', 'how-it-works/'], ['public-robots', 'robots/'], ['public-connections', 'connections/'],
+  ['public-trial', 'trial/'], ['public-about', 'about/'], ['public-privacy', 'privacy.html'], ['public-terms', 'terms.html'],
+  ['public-sample-report', 'monitoring/sample-report.html'],
   ['sign-in', 'app/'],
   ['overview', A + 'overview'], ['agent', A + 'agent'], ['tasks', A + 'tasks'], ['fleet', A + 'fleet'], ['production', A + 'production'],
   ['maintenance', A + 'maintenance'], ['safety', A + 'safety'], ['financials', A + 'money'], ['map', A + 'map'], ['plan', A + 'plan'],

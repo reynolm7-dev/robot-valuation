@@ -35,7 +35,7 @@ export function insights(ctx) {
   const spare = rows.filter(r => r.sched && r.idle / r.sched > 0.2 && r.level !== 'act').sort((a, b) => b.idle / b.sched - a.idle / a.sched);
   if (spare.length) out.push({ kind: 'opportunity', sev: 'attn', at: spare[0].id, title: `${spare.map(r => r.name).join(' and ')} ${spare.length > 1 ? 'have' : 'has'} spare time`, href: spare[0].href,
     detail: `Idle ${spare.map(r => `${pc(r.idle / r.sched)} (${h1(r.idle)})`).join(' and ')} of the time they were scheduled.`,
-    action: 'Give them work from the busiest station, or a second task in the late shift.',
+    action: `Give ${spare.length > 1 ? 'them' : 'it'} work from the busiest station, or a second task in the late shift.`,
     evidence: spare.map(r => ({ label: `${r.name} idle`, value: `${pc(r.idle / r.sched)} of scheduled time`, basis: 'measured', href: r.href })),
     impact: { text: `${h1(spare.reduce((n, r) => n + r.idle, 0))} of robot time free for more work.`, basis: 'measured' } });
   const order = { priority: 0, maintenance: 1, opportunity: 2 };

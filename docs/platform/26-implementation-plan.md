@@ -206,14 +206,14 @@ The public site (home, legal pages, sample weekly report) moved to the approved 
 parchment ground, Cormorant Garamond headings and wordmark, Source Sans 3 for text, lapis buttons, ochre marks, open
 columns with hairlines, and lapis line drawings of the arm, mobile robot and humanoid (`tools/make-plate.mjs` now also
 writes `plate-amr.svg` and `plate-humanoid.svg`). Light is the default everywhere; Dark is the opt-in ("vault").
-Brand check of the home page: 53 Drifting before, 92 On brand after. The connection diagram is now an inline lapis drawing with live labels (`tools/make-connect-art.mjs`).
+Brand check of the home page: 53 Drifting before, 92 On brand after. The connection diagram is now an inline lapis drawing with live labels (`site/app/connect-art.js`).
 
 ## The whole app on the brand kit (21 Dec 2026)
 
 - `tools/checks/brand-sweep.cjs` checks 43 pages against the kit: the public pages, sign-in, every app route in the demo, the robot tabs and the mixed demo (humanoid, mobile robot, machine). Per page it reads colour from a screenshot with the brand-check skill, and reads fonts, uppercase, letter spacing, middle dots, arrow buttons, text under 12 px and drawings from the page itself. It writes findings and `summary.md` to `brand-check/halberd/checks/sweep-<date>/`; the screenshots stay local (ignored).
 - It runs in `tools/checks/run-all.mjs` and fails any page under 85 (On brand). Monospace inside code, pre, textarea and pasted share text is allowed: that is code, not voice.
 - First run: average 89, robot page 75. Fixes: figure corner labels, isometric face text and keys moved from IBM Plex Mono caps to Source Sans 3 at 12 px; chart labels pointed at `--font-sans` (they named an undefined `--font-body` and fell back to generic sans-serif); chart legends and axes raised to 12 px.
-- The connection chain drawing now lives in `site/app/connect-art.js`. The home page figure is regenerated from it (`tools/make-connect-art.mjs`) and the app's Connect a robot page uses the same drawing.
+- The connection chain drawing now lives in `site/app/connect-art.js`. The public Connections page draws it at build time (`chainHtml` in `tools/site-figures.mjs`) and the app's Connect a robot page uses the same drawing.
 - Now: average 98, lowest 96 (robot page, where colour is 91 because charts carry more ink).
 
 ## SimReady equipment on the factory floor (21 Dec 2026)

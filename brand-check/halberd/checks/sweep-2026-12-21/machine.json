@@ -52,7 +52,7 @@
   ],
   "result": {
     "asset": "machine (app/?demo=mixed#/machine/x-lathe), 1440 wide, full page, sweep 2026-12-21",
-    "overall": 97,
+    "overall": 98,
     "band": "On brand",
     "confidence": "Medium",
     "confidence_reasons": [
@@ -60,9 +60,9 @@
     ],
     "categories": {
       "color": {
-        "score": 96,
+        "score": 98,
         "rules": null,
-        "tokens": 96,
+        "tokens": 98,
         "must_failed": false
       },
       "typography": {

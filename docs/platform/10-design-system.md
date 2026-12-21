@@ -291,7 +291,7 @@ turned it on.
 
 ## Venetian stone becomes the default (redesign phase 4, 20 December 2026)
 
-- **Default look.** `site/app/look.js` sets `data-look="venetian"` on the app unless the device chose the classic look (`?look=classic`, or the button on `#/system`; stored as `halberd-look`). Light is the default; Dark sets `data-theme="vault"`. The favicon becomes `site/brand/halberd-mark.svg`.
+- **Default look.** `site/app/look.js` sets `data-look="venetian"` on the app unless the device chose the classic look (`?look=classic`, or the button on `#/system`; stored as `halberd-look`). Light is the default; Dark sets `data-theme="vault"`. The favicon is the same mark on every page since 21 December 2026.
 - **Header lockup.** The halberd mark with "Halberd" in Cormorant and "Factory" below it replaces the plate in the app header.
 - **Expandable sidebar.** At 1280 px and wider the rail opens into a 224 px sidebar: the five groups with labels, a chevron on each group that shows its pages, the current page marked with a blue bar. "Fold the menu" folds it back to icons (stored as `halberd-nav`). Narrower screens keep the icon rail and the phone bar; the section tabs show only when the sidebar does not.
 - **Agent page.** Brass became the accent; the factory notes sit on stone with no paper edge.
