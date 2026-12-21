@@ -131,7 +131,7 @@ for (const f of pages) {
   const url = SITE + rel.replace(/index\.html$/, "");
   // A link-preview card made for this page (tools/make-share-cards.cjs), or the general one
   const slug = rel === "index.html" ? "home" : rel.replace(/(\/index)?\.html$/, "").replace(/\//g, "-");
-  const card = existsSync(join(OUT, "img/share", slug + ".png")) ? `img/share/${slug}.png` : "img/share.png";
+  const card = existsSync(join(OUT, "img/share", slug + ".jpg")) ? `img/share/${slug}.jpg` : "img/share.jpg";
   const tags = [
     !html.includes('property="og:title"') && `<meta property="og:title" content="${attr(title.replace(/: Halberd$/, ""))}">`,
     !html.includes('property="og:description"') && desc && `<meta property="og:description" content="${desc}">`,
@@ -140,7 +140,7 @@ for (const f of pages) {
     `<meta property="og:url" content="${url}">`,
     `<meta property="og:image" content="${SITE}${card}">`,
     `<meta property="og:image:width" content="1200">`, `<meta property="og:image:height" content="630">`,
-    `<meta property="og:image:alt" content="${card === "img/share.png" ? "Halberd: weekly health reports for the robots in your factory." : attr(title.replace(/: Halberd$/, "")) + ", on Halberd"}">`,
+    `<meta property="og:image:alt" content="${card === "img/share.jpg" ? "Halberd, the renaissance of manufacturing: Saint George on horseback in a factory hall of robot arms. Illustration made with AI." : attr(title.replace(/: Halberd$/, "")) + ", on Halberd"}">`,
     `<meta name="twitter:card" content="summary_large_image">`,
     `<link rel="icon" href="${up}img/favicon-32.png" sizes="32x32" type="image/png">`,
     `<link rel="icon" href="${up}img/favicon.svg" type="image/svg+xml">`,
