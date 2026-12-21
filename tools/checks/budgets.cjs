@@ -8,10 +8,10 @@ const BASE = process.argv[2] || 'http://localhost:8765/';
 const URL = `${BASE}app/?demo=mixed#/overview`;
 const KB = n => Math.round(n / 1024 * 10) / 10;
 const BUDGET = { lcp: 2500, cls: 0.05, inp: 200, select: 100, tick: 8, jsStart: 180, jsModule: 60, css: 35, fonts: 4, fontKB: 120, requests: 30 };
-// Where the app is still over a budget, it may not get worse than it measured on 21 Dec 2026 (the F8 baseline).
-// Bundling and splitting the code is the way to the budget (docs/platform/26, F8); lower these as it lands.
-// The largest paint is reported, not enforced, until then: on a throttled run it depends on the machine.
-const CEILING = { jsStart: 440, jsModule: 100, css: 65, requests: 86, lcp: Infinity };
+// Where the app is still over a budget, it may not get worse than it measured after bundling (21 Dec 2026).
+// Lower these as the app's two large modules (app.js, command.js) are split by page.
+// The largest paint is reported, not enforced: on a throttled run it depends on the machine.
+const CEILING = { jsStart: 255, jsModule: 108, css: 52, requests: 24, lcp: Infinity };
 
 (async () => {
   const b = await chromium.launch();
@@ -59,7 +59,7 @@ const CEILING = { jsStart: 440, jsModule: 100, css: 65, requests: 86, lcp: Infin
     ['Floor selection (ms)', select < 0 ? 'no card' : Math.round(select), BUDGET.select],
     ['Longest frame or timer callback (ms)', Math.round(m.tick * 10) / 10, BUDGET.tick],
     ['Start-up JS (KB gzipped)', KB(sum(js)), BUDGET.jsStart, 'jsStart'],
-    ['Largest module (KB gzipped)', KB(Math.max(0, ...js.map(x => x.gz))), BUDGET.jsModule, 'jsModule'],
+    ['Largest file (KB gzipped)', KB(Math.max(0, ...js.map(x => x.gz))), BUDGET.jsModule, 'jsModule'],
     ['CSS (KB gzipped)', KB(sum(css)), BUDGET.css, 'css'],
     ['Font files', fonts.length, BUDGET.fonts],
     ['Fonts (KB)', KB(fonts.reduce((s, x) => s + x.raw, 0)), BUDGET.fontKB],
@@ -70,7 +70,7 @@ const CEILING = { jsStart: 440, jsModule: 100, css: 65, requests: 86, lcp: Infin
     const ok = typeof v === 'number' && v <= max, cap = key ? CEILING[key] : max, held = typeof v === 'number' && v <= cap;
     if (!held) bad++; else if (!ok) over++;
     console.log(`${ok ? 'ok   ' : held ? 'over ' : 'WORSE'} ${name}: ${v} (budget ${max}${!ok && held && cap !== Infinity ? `, no worse than ${cap}` : ''})`); }
-  if (big.length) console.log('Modules over budget:', big.map(x => `${x.url.split('/').pop()} ${KB(x.gz)} KB`).join(', '));
+  if (big.length) console.log('Files over budget:', big.map(x => `${x.url.split('/').pop()} ${KB(x.gz)} KB`).join(', '));
   if (process.env.BUDGET_DETAIL) for (const x of start.sort((a, c) => c.gz - a.gz)) console.log(`  ${KB(x.gz)} KB ${x.type} ${x.url.replace(BASE, '')}`);
   console.log(bad ? `${bad} figure${bad === 1 ? '' : 's'} got worse than allowed` : over ? `No figure got worse; ${over} still over budget` : 'All budgets met');
   process.exit(bad ? 1 : 0);

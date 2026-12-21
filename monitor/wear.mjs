@@ -8,7 +8,8 @@
 import { fromWire, JOINTS, LIMITS } from './rules.mjs';
 
 const DAY = 86400, WEEK = 7 * DAY;
-const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+// A typed array sorts numbers without a comparator call per pair.
+const median = a => { const s = Float64Array.from(a).sort(), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 
 // Least squares through (x, y). Returns slope, intercept and r² (how well a straight line fits, 0 to 1).
 export function fitLine(points) {

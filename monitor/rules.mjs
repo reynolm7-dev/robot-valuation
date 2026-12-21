@@ -21,7 +21,8 @@ export const LIMITS = {
 const PLAYING = 2, RUNNING = 7, NORMAL = 1;
 const MOVING_RAD_S = 0.01, SAME_POSE_RAD = 0.02;
 
-const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+// A typed array sorts numbers without a comparator call per pair: several times faster on long lists of cycles.
+const median = a => { const s = Float64Array.from(a).sort(), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const isMoving = s => s.actual_qd.some(v => Math.abs(v) > MOVING_RAD_S);
 const samePose = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < SAME_POSE_RAD);
@@ -164,10 +165,17 @@ export function toWire(s) {
     cycles: s.cycles.map(c => [r3(c.start), r3(c.seconds), ...c.meanCurrent.map(r3)]),
   };
 }
+// The two medians are worked out when first read: most callers merge many hours and take the medians of the merge,
+// so working them out for every hour made the app's start slow (docs/platform/26, after F8).
 export function fromWire(w) {
   const cycles = w.cycles.map(([start, seconds, ...meanCurrent]) => ({ start, seconds, meanCurrent }));
-  return { ...w, cycles, cycleSeconds: median(cycles.map(c => c.seconds)),
-    meanCurrent: JOINTS.map((_, j) => median(cycles.map(c => c.meanCurrent[j]).filter(v => v != null))) };
+  const s = { ...w, cycles };
+  const lazy = (key, make) => Object.defineProperty(s, key, { enumerable: true, configurable: true,
+    get() { const v = make(); Object.defineProperty(s, key, { value: v, enumerable: true, writable: true, configurable: true }); return v; },
+    set(v) { Object.defineProperty(s, key, { value: v, enumerable: true, writable: true, configurable: true }); } });
+  lazy('cycleSeconds', () => median(cycles.map(c => c.seconds)));
+  lazy('meanCurrent', () => JOINTS.map((_, j) => median(cycles.map(c => c.meanCurrent[j]).filter(v => v != null))));
+  return s;
 }
 
 const level = (value, [watch, act], lowerIsWorse = false) =>

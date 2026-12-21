@@ -4,6 +4,7 @@
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { spawn } from "node:child_process";
+import { gzipSync } from "node:zlib";
 import path from "node:path";
 
 const DIST = path.resolve("dist");
@@ -18,7 +19,10 @@ const server = createServer(async (req, res) => {
   try { if ((await stat(file)).isDirectory()) file = path.join(file, "index.html"); } catch {}
   try {
     let body = await readFile(file);
-    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" }).end(body);
+    const type = TYPES[path.extname(file)] || "application/octet-stream", headers = { "content-type": type };
+    // Compressed as GitHub Pages serves it, so the performance budgets see real transfer sizes.
+    if (/text|javascript|json|svg|xml/.test(type) && /gzip/.test(req.headers["accept-encoding"] || "")) { body = gzipSync(body); headers["content-encoding"] = "gzip"; }
+    res.writeHead(200, headers).end(body);
   } catch {
     res.writeHead(404, { "content-type": "text/html" }).end(await readFile(path.join(DIST, "404.html")).catch(() => "Not found"));
   }

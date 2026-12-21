@@ -4,7 +4,7 @@
 //   /monitoring/sample-report.html   a sample weekly report
 // The brand kit (brand-kit/) is built beside it into dist-brand-kit/ with the same styles and photos, and never published.
 //   /privacy.html  /terms.html
-// Run: node tools/build-site.mjs   (no dependencies; works for GitHub Pages, Cloudflare Pages or Netlify)
+// Run: node tools/build-site.mjs   (needs `npm ci` for esbuild; works for GitHub Pages, Cloudflare Pages or Netlify)
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, statSync, existsSync } from "node:fs";
 import { join, dirname, extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +29,36 @@ for (const m of ENGINE) {
   write(`app/engine/${m}.js`, code.replace(/from '\.\/([\w-]+)\.mjs'/g, (_, n) => {
     if (!ENGINE.includes(n)) throw new Error(`monitor/${m}.mjs imports ${n}.mjs, which isn't in the app's engine list`);
     return `from './${n}.js'`; }));
+}
+
+// The app is bundled (docs/platform/26, after F8): each page's modules become one minified file, and pages opened
+// later load as separate chunks, so the overview starts with a few requests instead of about 80. esbuild runs here
+// only; nothing from it ships but the bundles. The source modules are removed from dist/ once bundled.
+{
+  // The engine's command-line entry points import node: modules dynamically; they never run in the browser.
+  const { build } = await import("esbuild");
+  const APP = join(OUT, "app"), ENTRIES = ["app.js", "replay.js", "shared.js"];
+  const res = await build({ metafile: true, entryPoints: ENTRIES.map(f => join(APP, f)), bundle: true, splitting: true, format: "esm", minify: !process.env.NO_MINIFY,
+    target: "es2022", external: ["node:*"], outdir: APP, allowOverwrite: true, entryNames: "[name]", chunkNames: "chunks/[name]-[hash]", logLevel: "warning" });
+  if (process.env.BUNDLE_META) writeFileSync(process.env.BUNDLE_META, JSON.stringify(res.metafile));   // for size analysis
+  // The chunks each page needs at start are named in its HTML with modulepreload, so the browser fetches them alongside
+  // the entry instead of after it.
+  for (const [entry, html] of [["app.js", "index.html"], ["replay.js", "replay.html"], ["shared.js", "shared.html"]]) {
+    const out = res.metafile.outputs[`dist/app/${entry}`];
+    const pre = out.imports.filter(i => i.kind === "import-statement").map(i => `<link rel="modulepreload" href="${i.path.replace("dist/app/", "")}">`).join("\n");
+    const f = join(APP, html), text = readFileSync(f, "utf8"), tag = `<script type="module" src="${entry}"></script>`;
+    if (!text.includes(tag)) throw new Error(`app/${html} no longer loads ${entry} as expected`);
+    writeFileSync(f, text.replace(tag, `${pre}\n${tag}`));
+  }
+  // The app's stylesheets are minified too (the CSS budget in doc 24 §7); nothing is lowered for older browsers.
+  const { transform } = await import("esbuild");
+  for (const f of readdirSync(APP).filter(f => f.endsWith(".css")))
+    writeFileSync(join(APP, f), (await transform(readFileSync(join(APP, f), "utf8"), { loader: "css", minify: !process.env.NO_MINIFY })).code);
+  const keep = new Set([...ENTRIES, "look.js"]);
+  const prune = d => readdirSync(d).forEach(f => { const p = join(d, f);
+    if (statSync(p).isDirectory()) { if (f !== "chunks") { prune(p); if (!readdirSync(p).length) rmSync(p, { recursive: true }); } }
+    else if (extname(f) === ".js" && !(d === APP && keep.has(f))) rmSync(p); });
+  prune(APP);
 }
 
 // Host files: no Jekyll processing on GitHub Pages; a branded 404; security headers where the host supports them.
@@ -153,7 +183,7 @@ write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
   for (const f of all.filter(f => extname(f) === ".html" && !f.endsWith("404.html"))) {
     const html = readFileSync(f, "utf8").replace(/((?:href|src)=")([^"?#:]+\.(?:css|js))"/g, (m, a, url) => {
       const target = resolve(dirname(f), url);
-      if (!target.startsWith(OUT) || !existsSync(target)) return m;
+      if (!target.startsWith(OUT) || !existsSync(target) || url.includes("chunks/")) return m;   // chunk names carry their own hash
       return `${a}${url}?v=${createHash("sha256").update(readFileSync(target)).digest("hex").slice(0, 8)}"`;
     });
     writeFileSync(f, html);

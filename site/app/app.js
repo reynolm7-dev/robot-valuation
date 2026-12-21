@@ -3,12 +3,12 @@
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { initSim, simActions, resetSim } from './sim-panel.js';
 // Pages few people open load when first visited, to keep the start small (docs/platform/24 §7).
-const lazyPage = (file, name) => async (...a) => (await import(file))[name](...a);
-const systemPage = lazyPage('./system-page.js', 'systemPage');
-const factoryWorkspacePage = lazyPage('./factory-workspace.js', 'factoryWorkspacePage');
+const lazyPage = (load, name) => async (...a) => (await load())[name](...a);
+const systemPage = lazyPage(() => import('./system-page.js'), 'systemPage');
+const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'factoryWorkspacePage');
 import { agentPage, agentOff } from './agent-page.js';
 import { workPage, workState, markWaiting } from './work-page.js';
-const connectionsPage = lazyPage('./connections-page.js', 'connectionsPage');
+const connectionsPage = lazyPage(() => import('./connections-page.js'), 'connectionsPage');
 import './tip.js';
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
@@ -29,8 +29,6 @@ import { JOINTS, LIMITS } from './engine/rules.js';
 import { checkFix, fixLabel } from './engine/fixes.js';
 import { noteSignals, signalsLine, searchNotes, ruleSuggestions, suggestedRule } from './engine/notes.js';
 import { KINDS as FACT_KINDS, makeFact, closeProblem, reopenProblem } from './engine/factnotes.js';
-import { comparator } from './figures.js';
-import { lineFigure } from './line-figure.js';
 import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy, UR_MODELS } from './engine/line.js';
 import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
 import { floorSvg, weekTimeline, machineOf } from './floor.js';
@@ -46,8 +44,8 @@ import { HEADLINE, METRICS, STATES, tally, fleetTally, addTallies, headline, cha
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machineSections, machineLevel, machineNote, machineHref } from './machines-ui.js';
 import { armParts, armSlots, armEvents, machineParts, machineSlots, machineEvents } from './engine/workspace.js';
-import { workspaceHtml, bindWorkspace, dayStartIn } from './workspace.js';
 import { commandPages, profileHtml, agentKit } from './command.js';
+import { art, loadArt } from './art.js';
 
 const $ = id => document.getElementById(id);
 const here = location.origin + location.pathname;
@@ -462,7 +460,7 @@ function planHtml(rows, { bn, sim, s, href, lenses = true }) {
   const cells = rows.map(({ r, a }, i) => ({ name: nameOf(r), href: href(r), level: lvlOf(a), kind: machineOf(nameOf(r)), bottleneck: bn?.station === nameOf(r),
     note: get ? (vals[i] == null ? 'No figure yet' : say(vals[i], { r, a })) : a?.now ? (lvlOf(a) === 'ok' ? noteOf(a) : `${LEVEL[lvlOf(a)]}: ${noteOf(a)}`) : noteOf(a),
     lens: get ? bin(vals[i]) : undefined }));
-  const drawn = cells.length <= 5 ? lineFigure(cells, { parts: sim?.parts, hours: s.hoursPerWeek || 40 }) : null;
+  const drawn = cells.length <= 5 ? art.lineFigure(cells, { parts: sim?.parts, hours: s.hoursPerWeek || 40 }) : null;
   const fig = drawn ? drawn.html : floorSvg(cells, { motion: !matchMedia('(prefers-reduced-motion: reduce)').matches });
   const ext = (v, i) => say(v, rows[i]);
   const key = get && known.length ? `<p class="lenskey small"><span class="lsw" aria-hidden="true">${[0, 1, 2, 3, 4].map(b => `<i class="ln-${b}"></i>`).join('')}</span>
@@ -666,7 +664,7 @@ async function robotPage(serial, sub) {
   const rep = a?.now ? repeatedLines(a.stops) : [];
   const reports = state.data.reports.filter(x => reportRobot(x) === r.serial);
   const bc = a?.base?.meanCurrent?.[j], nc = a?.now?.meanCurrent?.[j];
-  const gauge = a?.now && bc > 0 && nc > 0 ? comparator({ joint: JOINTS[j], base: bc, now: nc, limits: LIMITS.currentRise }) : null;
+  const gauge = a?.now && bc > 0 && nc > 0 ? art.comparator({ joint: JOINTS[j], base: bc, now: nc, limits: LIMITS.currentRise }) : null;
   const learning = '<p>Still learning this robot\'s normal. Findings, shifts, wear and energy appear once it has 3 days of data.</p>';
   const body = {
     health: () => `${gauge ? `<h2>${esc(JOINTS[j])} joint against its normal</h2>${gauge.html}` : ''}<h2>Findings this week</h2>
@@ -700,7 +698,7 @@ ${(() => { const dn = insightsOf(r)?.down; return dn ? `<h2>Where the time went<
     records: () => `<h2>Weekly reports</h2>
 ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">${x.soFar ? 'This week so far' : `Week to ${esc(x.week_ending)}`}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
   };  const W = wsParts(r), live = !!a?.now;
-  const m = { id: r.serial, kind: 'arm', name: nameOf(r), base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: dayStartIn(site.timezone),
+  const m = { id: r.serial, kind: 'arm', name: nameOf(r), base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: art.dayStartIn(site.timezone),
     parts: W.parts, slots: W.slots, events: W.events, workWord: 'Producing', makerNote: makerNote(r.robot?.model),
     drawNote: 'A drawing of a six-joint arm of this kind, not a picture of this one.',
     lead: !live ? 'Still learning this robot\'s normal.' : lvl === 'ok' ? 'Nothing needs attention this week.' : `Something changed against its normal: ${esc(a.findings.filter(f => f.level === lvl).map(f => f.check.toLowerCase()).slice(0, 2).join(' and '))}.`,
@@ -730,8 +728,8 @@ ${compareChart('Joint current while moving against each robot\'s normal', [[`${n
 <p class="muted small">Each joint is the one whose current changed most on that robot. Above the line is higher than that robot's normal.</p>`; };
     $('cmpWith').onchange = show;
   }
-  const draw = () => { page(`${head}${workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(r.serial)}"`)}`, 'robots', 'wide', document.querySelector('.ws-views') ? '.ws-views' : null);
-    bindWorkspace(m, sub, draw); };
+  const draw = () => { page(`${head}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(r.serial)}"`)}`, 'robots', 'wide', document.querySelector('.ws-views') ? '.ws-views' : null);
+    art.bindWorkspace(m, sub, draw); };
   draw();
 }
 
@@ -798,7 +796,7 @@ function machineRoute(id, sub) {
   const l = machineLevel(a), kind = MACHINE_KINDS[M.machine.kind]?.label || M.machine.kind;
   const head = pageHead({ back: ['#/fleet', 'Fleet'], title: M.machine.name, sub: esc([kind, M.machine.model].filter(Boolean).join(', ')),
     status: `<span class="badge lvl ${l}">${mark(l)} ${LEVEL[l] || 'Learning'}</span>` });
-  const m = { id: `m:${id}`, kind: 'machine', machine: M.machine, name: M.machine.name, base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: dayStartIn(site.timezone),
+  const m = { id: `m:${id}`, kind: 'machine', machine: M.machine, name: M.machine.name, base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: art.dayStartIn(site.timezone),
     parts: W.parts, slots: W.slots, events: W.events, workWord: 'Running',
     drawNote: `A drawing of a ${/^[A-Z]{2}/.test(kind) ? kind : kind.toLowerCase()} of this kind, not a picture of this one.`,
     lead: !a?.now ? 'Still learning this machine\'s normal.' : l === 'ok' ? `Running normally: ${esc(machineNote(a))}.` : `Needs a look: ${esc(machineNote(a))}.`,
@@ -809,8 +807,8 @@ function machineRoute(id, sub) {
       config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(kind)}</dd><dt>Model</dt><dd>${esc(M.machine.model || 'n/a')}</dd><dt>Reads</dt><dd>State, cycles, alarms and its signals, once an hour</dd></dl>`],
       notes: ['Notes', () => `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`] },
     after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); } };
-  const draw = () => { page(`${head}${workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(m.id)}"`)}`, 'robots', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(m.id)}"]`) ? '.ws-views' : null);
-    bindWorkspace(m, sub, draw); };
+  const draw = () => { page(`${head}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(m.id)}"`)}`, 'robots', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(m.id)}"]`) ? '.ws-views' : null);
+    art.bindWorkspace(m, sub, draw); };
   draw();
 }
 // ---- Notes from the floor: what people know about a robot or machine, pinned with the signals from that moment.
@@ -2725,6 +2723,8 @@ function planJob(text) {
   location.hash = '#/rules'; return null;
 }
 const AG = { page, pageHead, words, esc, mark, state, say, saveList, myName, busy, extras: agentExtras, planJob, confirm: ask, facts: { list: factsOf, save: saveFact, edit: editFact, close: closeFact, reopen: reopenFact, remove: deleteFact }, siteKey: () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site') };
+// Routes that draw the 3D workspace, the line figure or a gauge (art.js).
+const ART_ROUTES = new Set(['robots', 'robot', 'line', 'plan', 'machine', 'compare']);
 const ROUTES = { tasks: () => { const kit = agentKit(); workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, siteKey: AG.siteKey, busy }); }, agent: a => { const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }, investigation: id => { const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: analyticsPage, ...CMD, today: homePage, notes: notesPage, money: moneyPage, scorecard: scorecardPage, rules: rulesPage, timeline: timelinePage, job: jobPage, explore: explorePage, home: to('#/overview'), jobs: jobsPage, apps: appsPage, shifts: shiftsPage, compare: () => { location.replace('#/explore'); }, tv: tvPage, why: whyPage, robots: robotsPage, robot: robotPage, line: linePage, plan: () => { location.replace('#/line'); }, weeks: weeksRoute, parts: partsPage, reports: reportsPage, report: reportPage, settings: settingsPage, connect: connectPage, connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: accountPage, factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id, demo: !!state.data?.demo, page, pageHead }), handover: handoverPage, journal: weeksRoute, history: weeksRoute, month: monthPage, trial: trialPage, dayone: dayOnePage, machine: machineRoute, system: () => systemPage({ page, pageHead, mark }) };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
@@ -2784,7 +2784,8 @@ async function route() {
   document.body.classList.toggle('tvmode', name === 'tv'); if (name !== 'tv') tvStop();
   navFor(ROUTES[name] ? name : 'overview');
   if (!state.data && !['connect', 'account', 'factories', 'factory'].includes(name)) return startPage();
-  try { await (ROUTES[name] || CMD.overview)(arg && decodeURIComponent(arg), sub);
+  try { if (ART_ROUTES.has(name) || (name === 'fleet' && arg)) await loadArt();
+    await (ROUTES[name] || CMD.overview)(arg && decodeURIComponent(arg), sub);
     lensRow(name, arg);
     // The old ledger and outliner belong to the Robots and Line pages only; every other page (the robot and machine
     // workspaces included) has its own heading, so they are hidden there rather than left over from the last page.

@@ -14,7 +14,8 @@ import { renderNotes } from './notes.mjs';
 
 const DAY = 86400;
 const day = t => new Date(t * 1000).toISOString().slice(0, 10);
-const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+// A typed array sorts numbers without a comparator call per pair.
+const median = a => { const s = Float64Array.from(a).sort(), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 const t = h => Date.parse(h.periodFrom) / 1000;
 
 // The baseline (first `baselineDays` of data) and the 7 days to `weekEnding` (a date, default: the latest data).

@@ -12,7 +12,8 @@
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.45.4",
-    "aedes": "1.2.0"
+    "aedes": "1.2.0",
+    "esbuild": "0.28.2"
   },
   "dependencies": {
     "mqtt": "5.16.1",
