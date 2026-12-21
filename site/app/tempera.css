@@ -391,6 +391,22 @@ body.lensview #page > .sectabs { display: none }
 .ws-eb.lv-act .ws-et { color: var(--st-act); font-weight: 600 }
 .ws-eb .small { display: block }
 .ws-et { font-variant-numeric: tabular-nums; color: var(--ink-muted) }
+/* Machine: the latest day's activity, dots on a line. */
+.ws-act { margin: 28px 0 8px; max-width: 760px }
+.ws-acth { font-size: 20px; margin: 0 0 10px }
+.ws-actl { list-style: none; padding: 0; margin: 0; position: relative }
+.ws-actl::before { content: ""; position: absolute; left: 6px; top: 14px; bottom: 14px; width: 1px; background: var(--rule-strong) }
+.ws-actl:has(> li:only-child)::before { display: none }
+.ws-actl li { position: relative; padding-left: 26px }
+.ws-actl li::before { content: ""; position: absolute; left: 1px; top: 14px; width: 11px; height: 11px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--ink-muted) }
+.ws-actl li.lv-watch::before { border-color: #8a5a12; background: #f0dfb4 }
+.ws-actl li.lv-act::before { border-color: var(--st-act); background: var(--st-act) }
+.ws-acta { display: grid; grid-template-columns: 56px 1fr; gap: 12px; padding: 8px 6px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--hairline) }
+.ws-acta:hover { background: var(--accent-wash) }
+.ws-acta:hover b { text-decoration: underline; text-underline-offset: 3px }
+.ws-acta .small { display: block }
+.ws-actl li.lv-act .ws-et { color: var(--st-act); font-weight: 600 }
+@media (pointer: coarse) { .ws-acta { min-height: 44px } }
 /* Record */
 .ws-rnav { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0 0 14px; font-size: var(--fs-small) }
 .ws-rnav a { color: var(--ink-muted); text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent }

@@ -191,3 +191,7 @@ F0 and F1 can go out together, since nothing changes for users until F2. After F
 ### Map layers (21 Dec 2026)
 
 The Plan view of the Map has a row of layer switches: Robots, Machines, Areas, Product flow, Routes, Robot reach and Names, each with its count; a layer with nothing in it is left out. A switch hides its layer with a class on the plan, without a redraw, and the choice is remembered in the browser. Product flow is new: an arrow from each station of the site's line (settings `line`) to the next, drawn square like a conveyor, and only between stations of the same line (settings `lineOf`). Floor view and the plan editor are unchanged.
+
+### Robot activity list (21 Dec 2026)
+
+The Machine view of a robot or machine now ends with the activity of the latest day that had any (looking back a week): its events newest first, as dots on a line, coloured by level. Each opens the Day view on that day with the event picked. Simulated data is labelled.

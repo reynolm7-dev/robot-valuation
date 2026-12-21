@@ -116,7 +116,21 @@ function machineView(m, st) {
 <figcaption class="small">${esc(m.drawNote || 'A drawing of the kind of machine, not of this one.')} ${m.sim ? 'Readings are simulated.' : `Latest reading ${esc(clock(m.parts[0]?.points.at(-1)?.[0] || 0, m.tz))}.`}</figcaption></figure>` : '';
   return `<div class="ws-machine${D ? '' : ' nodraw'}">${fig}<aside class="ws-read" id="wsRead" aria-live="polite">${readoutHtml(m, sel)}</aside></div>
 ${m.parts.length && !D ? `<ul class="ws-plist">${m.parts.map(p => `<li><button type="button" class="ws-pb lv-${p.level}" data-part="${esc(p.key)}" aria-pressed="${p.key === st.part}">${esc(p.name)} <b>${esc(fmt(p, p.now))}</b></button></li>`).join('')}</ul>` : ''}
+${activityHtml(m)}
 ${m.machineHtml ? m.machineHtml() : ''}`;
+}
+// The events of the latest day that had any, newest first, as dots on a line. Each opens the Day view at that event.
+function activityHtml(m) {
+  if (!m.events?.length || !m.slots?.length) return '';
+  // The latest day with something in it, looking back a week at most.
+  const days = daysOf(m.slots, m.dayStartOf).slice(0, 7);
+  const day = days.find(d => eventsIn(m.events, d).length) ?? days[0];
+  if (day == null) return '';
+  const evs = eventsIn(m.events, day), shown = evs.map((e, n) => [e, n]).reverse().slice(0, 8);
+  const head = `<h2 class="ws-acth">Activity on ${esc(dayName(day, m.tz))}${m.sim ? ' <span class="prov simulated">Simulated</span>' : ''}</h2>`;
+  if (!evs.length) return `<section class="ws-act" aria-label="Activity">${head}<p class="muted small">Nothing happened outside the normal run of the day.</p></section>`;
+  return `<section class="ws-act" aria-label="Activity">${head}<ol class="ws-actl">${shown.map(([e, n]) => `<li class="lv-${e.level}"><a class="ws-acta" href="${m.base}/day" data-actday="${day}" data-actev="${n}"><span class="ws-et">${esc(clock(e.at, m.tz))}</span><span><b>${esc(e.title)}</b>${e.detail ? `<span class="small muted">${esc(e.detail)}</span>` : ''}</span></a></li>`).join('')}</ol>
+${evs.length > shown.length ? `<p class="small"><a class="ws-actmore" href="${m.base}/day" data-actday="${day}">All ${evs.length} events that day</a></p>` : ''}</section>`;
 }
 
 // ---- Day ----------------------------------------------------------------------------------------------------------
@@ -195,6 +209,8 @@ export function bindWorkspace(m, sub, rerender) {
       g.addEventListener('click', () => choose(g.dataset.part));
       g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(g.dataset.part); } });
     });
+    // An activity item opens the Day view on that day with its event picked.
+    root.querySelectorAll('[data-actday]').forEach(a => a.addEventListener('click', () => { st.day = Number(a.dataset.actday); st.ev = a.dataset.actev != null ? Number(a.dataset.actev) : null; }));
   }
   if (view === 'day') {
     const days = daysOf(m.slots, m.dayStartOf);
