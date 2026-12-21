@@ -445,9 +445,9 @@ body.lensview #page > .sectabs { display: none }
 
 /* Sign-in: the brand drawing as a faint ground in the empty half beside the card, fading out at its edges. */
 .auth.plated { grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); align-items: center; justify-items: stretch; gap: clamp(28px, 6vw, 88px); max-width: 1120px; margin: 0 auto; padding: 16px 0 40px }
-.authplate { margin: 0 -8% 0 -14%; pointer-events: none; opacity: .3; -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent); mask-image: radial-gradient(closest-side, #000 62%, transparent) }
-.authplate img { width: 100%; height: auto; display: block }
-[data-theme="vault"] .authplate { opacity: .14; filter: invert(1) hue-rotate(180deg) }
+.authpaint { margin: 0; position: relative; height: min(calc(100vh - 140px), 760px); min-height: 520px; overflow: hidden; border: 1px solid var(--hairline) }
+.authpaint img { width: 100%; height: 100%; object-fit: cover; object-position: center 72%; display: block }
+.authpaint figcaption { position: absolute; right: 10px; bottom: 8px; padding: 2px 8px; background: rgba(244,236,219,.85); color: var(--ink-muted); font-size: 12px; line-height: 1.4 }
 .authmotto { font-family: var(--font-head); font-size: clamp(32px, 3.6vw, 48px); line-height: 1.04; color: var(--ink); letter-spacing: -.01em; margin: 0 0 12px; max-width: 18ch; text-wrap: balance }
 .authline { color: var(--ink-muted); font-size: var(--fs-lead, 18px); line-height: 1.45; margin: 0 0 24px; max-width: 40ch }
 .authside { display: grid }
@@ -455,7 +455,8 @@ body.lensview #page > .sectabs { display: none }
 @media (max-width: 900px) {
   .auth.plated { grid-template-columns: 1fr; max-width: 520px; padding-top: 8px; gap: 20px }
   .auth.plated { position: relative; isolation: isolate }
-  .authplate { position: absolute; inset: -20px -30% auto auto; width: 110%; margin: 0; opacity: .14; z-index: -1 }
+  .authpaint { height: auto; min-height: 0; aspect-ratio: 4 / 3 }
+  .authpaint img { object-position: center 82% }
     .authmotto { font-size: 30px }
 }
 

@@ -223,3 +223,7 @@ The floor view (home and Map page) now draws real equipment where an honest mode
 ## Still picture for the mixed-fleet demo map (21 Dec 2026)
 
 The Map page's floor for the mixed-fleet demo (`?demo=mixed`) now shows a still picture of the plant (`site/img/still/mixed-fleet.webp`, generated in ChatGPT from prompt 7 in `brand-check/halberd/prompts/chatgpt-art.md`) with the live marks laid over it at hand-placed points (`site/app/still-map.js`). Selecting works as on the drawn floor, and a link under it switches back to the drawn floor. The caption says it is an AI-generated illustration of the simulated plant, not to scale. Known gap: the picture shows people at the assembly benches and in Stores, where the demo has humanoid robots; to be regenerated.
+
+## Landing and sign-in paintings (21 Dec 2026)
+
+The owner's ChatGPT paintings from prompts 1 and 2 replace the faint drawings: the landing band shows Saint George and the cable dragon behind the headline, with a parchment veil on the left for the words; the sign-in page shows George reading a report beside a robot arm, next to the form. Both are WebP with a phone size, and captioned as made with AI in the manner of Uccello and Raphael.
