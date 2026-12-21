@@ -112,7 +112,29 @@ window.trace = async (url, o = {}) => {
     }
     return dstr;
   };
-  return { w: Math.round(RW * s), h: Math.round(RH * s), fine: path(out[1]), bold: path(out[2]), tris: F.length / 3, edges: keep.length / 3 };
+  // Silhouette: the depth buffer's covered pixels, traced as closed outlines (marching squares on a coarser grid).
+  const g = Math.max(2, Math.round(RW / (W * 1.0))), GW = Math.ceil(RW / g) + 1, GH = Math.ceil(RH / g) + 1, on = new Uint8Array(GW * GH);
+  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) if (depth[y * RW + x] < 0.999) on[Math.floor((RH - 1 - y) / g + 0.5) * GW + Math.floor(x / g + 0.5)] = 1;
+  const at = (x, y) => x < 0 || y < 0 || x >= GW || y >= GH ? 0 : on[y * GW + x], segs2 = [];
+  for (let y = -1; y < GH; y++) for (let x = -1; x < GW; x++) {
+    const c = at(x, y) * 8 + at(x + 1, y) * 4 + at(x + 1, y + 1) * 2 + at(x, y + 1); if (!c || c === 15) continue;
+    const T2 = [x + .5, y], R2 = [x + 1, y + .5], B2 = [x + .5, y + 1], L2 = [x, y + .5];
+    const tab = { 1: [[L2, B2]], 2: [[B2, R2]], 3: [[L2, R2]], 4: [[T2, R2]], 5: [[L2, T2], [B2, R2]], 6: [[T2, B2]], 7: [[L2, T2]], 8: [[L2, T2]], 9: [[T2, B2]], 10: [[T2, R2], [L2, B2]], 11: [[T2, R2]], 12: [[L2, R2]], 13: [[B2, R2]], 14: [[L2, B2]] }[c];
+    for (const [a1, b1] of tab) segs2.push([a1[0] * g, a1[1] * g, b1[0] * g, b1[1] * g]);
+  }
+  const ends2 = new Map(), k2 = (x, y) => Math.round(x * 2) + ',' + Math.round(y * 2), used2 = new Uint8Array(segs2.length);
+  segs2.forEach((sg, i) => { for (const e of [k2(sg[0], sg[1]), k2(sg[2], sg[3])]) { const l = ends2.get(e); if (l) l.push(i); else ends2.set(e, [i]); } });
+  let sil = '';
+  for (let i = 0; i < segs2.length; i++) { if (used2[i]) continue; used2[i] = 1; const loop = [[segs2[i][0], segs2[i][1]], [segs2[i][2], segs2[i][3]]];
+    for (;;) { const e = loop[loop.length - 1], nx = (ends2.get(k2(e[0], e[1])) || []).find(j => !used2[j]); if (nx === undefined) break; used2[nx] = 1; const sg = segs2[nx];
+      loop.push(k2(sg[0], sg[1]) === k2(e[0], e[1]) ? [sg[2], sg[3]] : [sg[0], sg[1]]); }
+    if (loop.length < 4) continue; const lp = loop.map(([x, y]) => [x * s, y * s]); let fi = 0, fd = 0; lp.forEach(([x, y], i) => { const dd = Math.hypot(x - lp[0][0], y - lp[0][1]); if (dd > fd) { fd = dd; fi = i; } });
+    if (fd < 1.5) continue; const sp = rdp(lp.slice(0, fi + 1), 0.6).slice(0, -1).concat(rdp(lp.slice(fi), 0.6)); if (sp.length < 3) continue;
+    sil += 'M' + sp.map(([x, y]) => (Math.round(x * 10) / 10) + ',' + (Math.round(y * 10) / 10)).join('L') + 'Z'; }
+  // Scale and anchor: output units per metre along a ground axis, and where the footprint's centre on the floor lands.
+  const fc = new THREE.Vector3(c.x, box.min.y, c.z).project(cam);
+  const ppm = W / (cam.right - cam.left);
+  return { w: Math.round(RW * s), h: Math.round(RH * s), fine: path(out[1]), bold: path(out[2]), sil, ppm, ax: (fc.x + 1) / 2 * RW * s, ay: (1 - (fc.y + 1) / 2) * RH * s, tris: F.length / 3, edges: keep.length / 3 };
 };
 window.ready = true;
 </script>

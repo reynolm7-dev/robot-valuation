@@ -22,6 +22,7 @@ import { spark, hbars as barList, lineChart } from './charts.js';
 import { floorLayout, areaKind } from './engine/layout.js';
 import { rankIssues } from './engine/issues.js';
 import { floorView, anchorOf } from './floor-view.js';
+import { FLOOR_ART_CREDIT } from './floor-art.js';
 import { moveLayout, tryPlan } from './engine/planmodel.js';
 import { addTask, approve, dismiss, closeTask, tasksByIssue, fixedTasks } from './engine/work.js';
 import { mountSim, unmountSim, simDo } from './sim-panel.js';
@@ -780,7 +781,8 @@ function floorKey(all) {
 function mapFloor(all) {
   const { layout } = mapItems(all);
   const names = Object.fromEntries([...all.rows, ...all.machines].map(r => [r.id, r.name]));
-  return floorView(layout, { issues: floorIssues(all), sel: mapView.sel, names, label: 'Factory floor' });
+  const svg = floorView(layout, { issues: floorIssues(all), sel: mapView.sel, names, label: 'Factory floor' });
+  return svg + (svg.includes('#fa-') ? `<p class="small muted fvcredit">${FLOOR_ART_CREDIT}</p>` : '');
 }
 // The floor as a 2D plan, metres to the right and down: work areas, the charging zone, a restricted zone round each
 // arm (its reach), the mobile robots' routes, and every robot and machine as a marked shape. Selecting one opens the

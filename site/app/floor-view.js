@@ -6,7 +6,12 @@
 // it renders in the page and in a Node test alike. Colours come from classes in tempera.css. Selection is a class on
 // the item (.sel), so the page can change it without drawing the floor again.
 
+import { FLOOR_ART, FLOOR_ART_SRC } from './floor-art.js';
+
 const C = Math.cos(Math.PI / 6), SN = 0.5;
+// Traced equipment drawings (floor-art.js) replace the block solid for machines whose type has one, and the racks in
+// stores. Each is drawn larger than life like the robots: this many times its real size in the floor's units.
+const ART_SCALE = { conveyor: 1.4, welder: 2.7, rack: 0.6 };
 const W = 1200;                          // the drawing's width in viewBox units
 const KIND = { machine: 'mach', arm: 'arm', amr: 'amr', humanoid: 'hum' };
 const KIND_WORD = { machine: 'machine', arm: 'robot arm', amr: 'mobile robot', humanoid: 'humanoid' };
@@ -44,8 +49,15 @@ export function floorView(layout, { issues = [], sel = null, mode = 'live', name
 
   const box = (m, x, y, w, d, h, z = 0) => `<polygon class="f ${m}1" points="${pts([P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)])}"/><polygon class="f ${m}2" points="${pts([P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)])}"/><polygon class="f ${m}0" points="${pts([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)])}"/>`;
   const FL = 0.22 * u;      // the height of an area's floor slab
+  // A traced drawing: its footprint centre placed on the floor at (x, y, z). True isometric like the floor, so only a
+  // scale: a ground axis is ppm units long in the drawing and S floor units per metre here, foreshortened by sqrt(2/3).
+  const artK = key => u * S * (ART_SCALE[key] || 1) / (Math.sqrt(2 / 3) * FLOOR_ART[key].ppm);
+  const artAt = (key, x, y, z) => { const A = FLOOR_ART[key], k = artK(key), p = P(x, y, z);
+    return `<use href="${FLOOR_ART_SRC}#fa-${key}" class="fva fva-${key}" transform="translate(${f1(p[0] - A.ax * k)} ${f1(p[1] - A.ay * k)}) scale(${k.toFixed(4)})"/>`; };
+  const artOf = it => it.kind === 'machine' && FLOOR_ART[it.asset?.type] && it.asset.type !== 'rack' ? it.asset.type : null;
   // Each kind from a few blocks, in drawing units scaled by u and centred on the item's spot.
-  const solid = (kind, cx, cy) => {
+  const solid = (kind, cx, cy, art) => {
+    if (art) return artAt(art, cx, cy, FL);
     const k = KIND[kind] || 'mach', s = v => v * u, x = cx - s(0.45), y = cy - s(0.35), z = FL;
     const bx = (m, dx, dy, w, d, h, dz = 0) => box(m, x + s(dx), y + s(dy), s(w), s(d), s(h), z + s(dz));
     if (k === 'mach') { const a = P(x + s(1.5), y + s(0.25), z + s(0.85)), c = P(x + s(1.5), y + s(0.8), z + s(0.4));
@@ -56,7 +68,7 @@ export function floorView(layout, { issues = [], sel = null, mode = 'live', name
     const f = P(cx, cy, z), hip = P(cx, cy, z + s(0.62)), sh = P(cx, cy, z + s(1.05)), hd = P(cx, cy, z + s(1.3));
     return `<polygon class="f hum1" points="${pts([[f[0] - 4, f[1]], [f[0] + 4, f[1]], [hip[0] + 4, hip[1]], [hip[0] - 4, hip[1]]])}"/><polygon class="f hum0" points="${pts([[hip[0] - 6, hip[1]], [hip[0] + 6, hip[1]], [sh[0] + 7, sh[1]], [sh[0] - 7, sh[1]]])}"/><circle class="f hum0" cx="${f1(hd[0])}" cy="${f1(hd[1])}" r="5.2"/>`;
   };
-  const topOf = it => P(it.x, it.y, FL + u * ({ humanoid: 1.3, machine: 1.05, arm: 1.25, amr: 0.34 }[it.kind] ?? 1));
+  const topOf = it => artOf(it) ? (p => [p[0], p[1] - FLOOR_ART[artOf(it)].ay * artK(artOf(it))])(P(it.x, it.y, FL)) : P(it.x, it.y, FL + u * ({ humanoid: 1.3, machine: 1.05, arm: 1.25, amr: 0.34 }[it.kind] ?? 1));
 
   // Ground: Uccello's long orthogonals, running past the floor to the edges of the sheet, every 5 m a stronger line.
   const step = S * u < 18 ? 5 : 1;
@@ -71,7 +83,7 @@ export function floorView(layout, { issues = [], sel = null, mode = 'live', name
   const fixtures = [];
   for (const a of areas) {
     if (a.kind === 'charging') { const n = Math.max(2, Math.min(6, Math.floor(a.w / (1.25 * u)))); for (let k = 0; k < n; k++) fixtures.push({ d: a.x + a.y, svg: box('chg', a.x + (k + 0.5) * a.w / n - 0.4 * u, a.y + 0.3 * u, 0.8 * u, 0.4 * u, FL + 0.15 * u) }); }
-    else if (/store|stock|warehouse/i.test(a.id)) { const n = Math.max(1, Math.min(4, Math.floor(a.w / (1.9 * u)))); for (let k = 0; k < n; k++) fixtures.push({ d: a.x + a.y, svg: box('rack', a.x + (k + 0.3) * a.w / n, a.y + 0.25 * u, 1.2 * u, 0.6 * u, FL + 0.95 * u) }); }
+    else if (/store|stock|warehouse/i.test(a.id)) { const n = Math.max(1, Math.min(4, Math.floor(a.w / (1.9 * u)))); for (let k = 0; k < n; k++) fixtures.push({ d: a.x + a.y, svg: artAt('rack', a.x + (k + 0.5) * a.w / n, a.y + 0.75 * u, FL) }); }
   }
 
   const issueOf = Object.fromEntries([...issues].reverse().map(i => [i.subject, i]));
@@ -87,7 +99,7 @@ export function floorView(layout, { issues = [], sel = null, mode = 'live', name
     // The lances: two dotted lines through the selected robot along the floor's axes, as Uccello drew to his focus.
     const lances = [[1, 0], [0, 1]].map(([dx, dy]) => { const p1 = P(it.x - dx * 60, it.y - dy * 60, FL), p2 = P(it.x + dx * 60, it.y + dy * 60, FL); return `<line x1="${f1(p1[0])}" y1="${f1(p1[1])}" x2="${f1(p2[0])}" y2="${f1(p2[1])}"/>`; }).join('');
     const ring = P(it.x, it.y, FL);
-    return { d: d + 0.01, svg: `<g class="fv-item passet${sel === it.id ? ' sel' : ''}${from[it.id] ? ' moved' : ''}${off ? ' off' : ''}${dimmed.has(it.id) ? ' bg' : ''}" data-id="${esc(it.id)}" data-in="${esc(it.area)}" tabindex="0" role="button" aria-pressed="${sel === it.id}" aria-label="${esc(say)}"><title>${esc(say)}</title><g class="fv-lance">${lances}</g><ellipse class="fv-ring" cx="${f1(ring[0])}" cy="${f1(ring[1])}" rx="${f1(1.1 * u * S * C)}" ry="${f1(1.1 * u * S * SN)}"/>${solid(it.kind, it.x, it.y)}${is ? `<line class="fv-stem" x1="${f1(t[0])}" y1="${f1(t[1] - 4)}" x2="${f1(t[0])}" y2="${f1(t[1] - 15)}"/>${MARKS[is.sev](t[0], t[1] - 22)}` : ''}<circle class="fv-hit" cx="${f1(c[0])}" cy="${f1(c[1] - 6)}" r="18"/></g>` };
+    return { d: d + 0.01, svg: `<g class="fv-item passet${sel === it.id ? ' sel' : ''}${from[it.id] ? ' moved' : ''}${off ? ' off' : ''}${dimmed.has(it.id) ? ' bg' : ''}" data-id="${esc(it.id)}" data-in="${esc(it.area)}" tabindex="0" role="button" aria-pressed="${sel === it.id}" aria-label="${esc(say)}"><title>${esc(say)}</title><g class="fv-lance">${lances}</g><ellipse class="fv-ring" cx="${f1(ring[0])}" cy="${f1(ring[1])}" rx="${f1(1.1 * u * S * C)}" ry="${f1(1.1 * u * S * SN)}"/>${solid(it.kind, it.x, it.y, artOf(it))}${is ? `<line class="fv-stem" x1="${f1(t[0])}" y1="${f1(t[1] - 4)}" x2="${f1(t[0])}" y2="${f1(t[1] - 15)}"/>${MARKS[is.sev](t[0], t[1] - 22)}` : ''}<circle class="fv-hit" cx="${f1(c[0])}" cy="${f1(c[1] - 6)}" r="18"/></g>` };
   })].sort((p, q) => p.d - q.d).map(x => x.svg).join('');
 
   // Area names, after everything so nothing covers them: an area with nothing in front of it is named under its left front

@@ -215,3 +215,7 @@ Brand check of the home page: 53 Drifting before, 92 On brand after. The connect
 - First run: average 89, robot page 75. Fixes: figure corner labels, isometric face text and keys moved from IBM Plex Mono caps to Source Sans 3 at 12 px; chart labels pointed at `--font-sans` (they named an undefined `--font-body` and fell back to generic sans-serif); chart legends and axes raised to 12 px.
 - The connection chain drawing now lives in `site/app/connect-art.js`. The home page figure is regenerated from it (`tools/make-connect-art.mjs`) and the app's Connect a robot page uses the same drawing.
 - Now: average 98, lowest 96 (robot page, where colour is 91 because charts carry more ink).
+
+## SimReady equipment on the factory floor (21 Dec 2026)
+
+The floor view (home and Map page) now draws real equipment where an honest model exists, traced from NVIDIA SimReady Assets (CC BY 4.0) by `tools/simready/art.cjs`: conveyors (roller conveyor), welding stations (with cables) and the racks in store areas. CNC machines and palletisers stay as drawn boxes. The paths live in `site/img/drawn/floor-art.svg`, fetched once and placed with `<use>`, so start-up JS stays at 153 KB gzipped (budget 180). A credit line sits under the floor whenever a drawing shows. Checked on the machine-shop, packing and welding demos; 277 tests pass.

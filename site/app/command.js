@@ -23,6 +23,7 @@ import { spark, hbars as barList, lineChart } from './charts.js';
 import { floorLayout, areaKind } from './engine/layout.js';
 import { rankIssues } from './engine/issues.js';
 import { floorView, anchorOf } from './floor-view.js';
+import { FLOOR_ART_CREDIT } from './floor-art.js';
 import { moveLayout, tryPlan } from './engine/planmodel.js';
 import { addTask, approve, dismiss, closeTask, tasksByIssue, fixedTasks } from './engine/work.js';
 import { mountSim, unmountSim, simDo } from './sim-panel.js';
@@ -78,7 +79,7 @@ function armRows() {
 }
 function machineList() {
   return H.machineRows().map(x => { const level = x.a ? H.machineLevel(x.a) : 'learning';
-    return { id: `m:${x.m.id}`, name: x.m.machine.name, kind: 'machine', level, note: x.a ? H.machineNote(x.a) : 'Learning its normal', href: H.machineHref(x.m.id), findings: [] }; });
+    return { id: `m:${x.m.id}`, name: x.m.machine.name, kind: 'machine', type: x.m.machine.kind, level, note: x.a ? H.machineNote(x.a) : 'Learning its normal', href: H.machineHref(x.m.id), findings: [] }; });
 }
 export function fleetEnd(fleet) { return fleet?.hours?.length ? Math.max(...fleet.hours.map(x => x.from)) + 3600 : null; }
 // The few figures the demo's control panel compares before and after an action: robots working, the production plan.
@@ -479,7 +480,7 @@ ${r.kind !== 'machine' ? '<div id="ovSim" class="fpsim"></div>' : ''}
   let log = []; try { log = H.siteLog?.() || []; } catch { /* the strip is extra */ }
   H.page(`${horizon('overview', { title: 'Overview', where, plan: ovView.plan, lens: ovView.lens })}
 <div class="kfigs" role="group" aria-label="Key figures">${figs}</div>
-<div class="floorhome${ovView.panel && ovView.sel ? ' paneled' : ''}" id="ovHome"><div class="floorbox${ovView.fadeIn ? ' lensin' : ''}${ovView.planIn ? ' planin' : ''}${planOn ? ' planning' : ''}" id="ovFloor">${floorSvg}${cardHtml()}${insetHtml()}${planOn ? '<p class="small muted floornote">The floor as a drawing, with each area\'s width. Drag a robot to another area to propose a move.</p>' : L.key ? `<p class="small muted floornote">${L.key}</p>` : ''}</div>
+<div class="floorhome${ovView.panel && ovView.sel ? ' paneled' : ''}" id="ovHome"><div class="floorbox${ovView.fadeIn ? ' lensin' : ''}${ovView.planIn ? ' planin' : ''}${planOn ? ' planning' : ''}" id="ovFloor">${floorSvg}${cardHtml()}${insetHtml()}${planOn ? '<p class="small muted floornote">The floor as a drawing, with each area\'s width. Drag a robot to another area to propose a move.</p>' : L.key ? `<p class="small muted floornote">${L.key}</p>` : ''}${floorSvg.includes('#fa-') ? `<p class="small muted fvcredit">${FLOOR_ART_CREDIT}</p>` : ''}</div>
 <aside class="nymargin" id="ovMargin" aria-live="polite">${ovView.panel && ovView.sel ? panelHtml() : marginHtml()}</aside></div>
 ${dayStrip(log, end, tz)}`, 'overview', 'wide', '#ovFloor');
   // Redraw the selection, the card and the margin in place (the floor itself does not change).

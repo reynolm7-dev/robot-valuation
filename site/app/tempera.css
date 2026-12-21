@@ -650,3 +650,12 @@ kbd { font-family: var(--font-sans); font-size: 12px }
 .side-art figcaption { font-size: 12px; color: var(--ink-muted); line-height: 1.4; margin-top: 6px }
 .side-art figcaption a { color: inherit }
 @media (max-width: 720px) { .side-art { display: none } }
+
+/* Traced equipment on the floor (floor-art.js, from NVIDIA SimReady). The drawing's paths style themselves from these
+   variables, since rules don't reach inside a <use>: --fva is the silhouette's tone, --fv-line the line colour. */
+.fv .fva-rack { --fva: #d8c39b }
+.fv .fva-conveyor { --fva: #c9b394 }
+.fv .fva-welder { --fva: #b39a82 }
+.fv.plan .fva { --fva: #f7f0e0 }
+.fv .off .fva { opacity: .55 }
+.fvcredit { margin: 6px 0 0; font-size: 12px }
