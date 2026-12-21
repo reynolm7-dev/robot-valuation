@@ -2,11 +2,13 @@
 //   #/overview  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { initSim, simActions, resetSim } from './sim-panel.js';
-import { systemPage } from './system-page.js';
-import { factoryWorkspacePage } from './factory-workspace.js';
+// Pages few people open load when first visited, to keep the start small (docs/platform/24 §7).
+const lazyPage = (file, name) => async (...a) => (await import(file))[name](...a);
+const systemPage = lazyPage('./system-page.js', 'systemPage');
+const factoryWorkspacePage = lazyPage('./factory-workspace.js', 'factoryWorkspacePage');
 import { agentPage, agentOff } from './agent-page.js';
 import { workPage, workState, markWaiting } from './work-page.js';
-import { connectionsPage } from './connections-page.js';
+const connectionsPage = lazyPage('./connections-page.js', 'connectionsPage');
 import './tip.js';
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';

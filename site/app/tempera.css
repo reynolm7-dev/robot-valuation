@@ -231,11 +231,16 @@
 .undobtn { flex: none; background: none; border: 1px solid currentColor; color: inherit; padding: 6px 12px; font: 600 var(--fs-small)/1 var(--font-sans); cursor: pointer; min-height: 32px }
 .undobtn:hover { background: color-mix(in srgb, var(--ground) 14%, transparent) }
 @media (max-width: 760px) { .undobar { bottom: calc(84px + env(safe-area-inset-bottom, 0px)) } }
-/* On a narrow screen the card sits under the floor instead of over it */
+/* On a phone, Needs you comes first and the floor below it; the card opens as a sheet above the tab bar */
 @media (max-width: 720px) {
-  .fcard, .fcard.fcl { position: relative; transform: none; width: auto; margin-top: 8px; left: auto !important; top: auto !important }
+  .floorhome #ovMargin { order: -1 }
+  .fcard, .fcard.fcl { position: fixed; z-index: 45; left: 0 !important; right: 0; top: auto !important; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: 52vh; overflow-y: auto; transform: none; padding: 14px 16px 16px; border-width: 1px 0 0; animation: fcUp .2s ease-out }
   .fcard::before { display: none }
+  .fcard .fcclose { min-width: 44px; min-height: 44px }
+  body:has(#ovCard) .undobar { bottom: calc(60px + 52vh + env(safe-area-inset-bottom, 0px)) }
 }
+@keyframes fcUp { from { transform: translateY(24px); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .fcard { animation: none !important } }
 @media (prefers-reduced-motion: reduce) { .floorhome { transition: none } }
 /* With the panel docked, the floor stays in view while the panel scrolls */
 @media (min-width: 1001px) { .floorhome.paneled .floorbox { position: sticky; top: 16px } }
@@ -275,7 +280,7 @@ body.lensview #page .kpis { display: flex !important; flex-wrap: wrap; gap: 18px
 body.lensview #page .kpis .kpi { border: 0 !important; padding: 0 !important; background: none; box-shadow: none; display: grid; grid-template-columns: auto auto auto; align-items: baseline; column-gap: 8px; min-width: 0 }
 body.lensview #page .kpis .kpi .kv { grid-row: 1; margin: 0 }
 body.lensview #page .kpis .kpi .kk { grid-row: 1; margin: 0; color: var(--ink-muted); font-size: var(--fs-small) }
-body.lensview #page .kpis .kpi .kq { grid-row: 1; position: static; width: 20px; height: 20px; font-size: 11px; opacity: .7 }
+body.lensview #page .kpis .kpi .kq { grid-row: 1; position: static; width: 20px; height: 20px; font-size: 12px }
 body.lensview #page .kpis .kpi .ks { grid-column: 1 / -1; margin: 2px 0 0; font-size: var(--fs-small) }
 body.lensview #page .kpis .kpi:is(.ok, .watch, .act, .info)::before { left: 0 !important; top: -6px }
 body.lensview #page .fsec { margin: 18px 0 6px }
@@ -489,7 +494,7 @@ body.lensview #page > .sectabs { display: none }
 .fw-create-form label { min-width: 0; color: #243a86 }
 .fw-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px 28px }
 .fw-card { display: grid; gap: 4px; padding: 12px 0 14px; border-top: 1px solid var(--rule-strong); color: var(--ink); text-decoration: none }
-.fw-card b { font: 600 20px/1.2 var(--font-head); color: #243a86 }
+.fw-card b { font: 600 20px/1.2 var(--font-head); color: var(--accent) }
 .fw-card:hover b { text-decoration: underline; text-underline-offset: 3px }
 .fw-card-foot { font-size: 13px; color: var(--ink-muted) }
 .fw-empty { border-top: 1px dashed var(--rule-strong); padding: 16px 0; max-width: 620px }
@@ -535,3 +540,12 @@ body.lensview #page > .sectabs { display: none }
   .fw-create-form, .fw-fields, .fw-repeat-row, .fw-assumption-row { grid-template-columns: 1fr }
   .fw-savebar { align-items: stretch; flex-direction: column }
 }
+
+/* 8. Phone header: one line. Jump to stays on the page (Ask or jump); planning is not offered on a phone */
+.top .tools > a, .top .tools > button { white-space: nowrap }
+@media (max-width: 560px) { .top #jumpBtn, .top #factoriesLink { display: none } }
+/* Contrast fixes found by the F8 sweep: the 3D plate's small labels, and white on the light vermilion in the dark theme */
+.iso-plate-corner, .iso-key { color: var(--ink-muted) }
+[data-theme="vault"] button.danger:not(.secondary) { color: #1b1512 }
+.dsfloormarks dt { display: flex; align-items: center; gap: 8px }
+.dsmk { flex: none; width: 24px; height: 24px; overflow: visible }

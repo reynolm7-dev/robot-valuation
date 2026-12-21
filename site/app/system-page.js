@@ -1,13 +1,14 @@
-// The design system, live: Venetian stone (redesign phase 3). Every token and component is rendered with the app's
+// The design system, live: Uccello tempera over the Venetian components (docs 25 and 26). Every token and component is rendered with the app's
 // own CSS and helpers, so this page cannot drift from what the pages use. It always shows the new look, whether or not
 // the rest of the app is in preview. Example values are labelled as examples; none come from a factory.
 import { sigIcon, kpi } from './command.js';
 import { lineChart, spark } from './charts.js';
+import { MARKS } from './floor-view.js';
 
-const STONE = [['Ground', '--ground', 'The page'], ['Surface', '--surface', 'What floats: menus, dialogs, the side panel'],
+const STONE = [['Parchment', '--ground', 'The page'], ['Surface', '--surface', 'What floats: menus, dialogs, the side panel'],
   ['Sunken', '--surface-sunken', 'Wells, bars at rest, totals'], ['Separator', '--hairline', 'The fine line between groups and rows'],
-  ['Rule', '--rule-strong', 'Under a section title and a table head'], ['Ink', '--ink', 'Text'], ['Ink muted', '--ink-muted', 'Captions, labels, units']];
-const ROLES = [['Venetian blue', '--accent', 'Actions, links, focus, the current page'], ['Verdigris', '--support', 'Suggestions and gains'],
+  ['Rule', '--rule-strong', 'Under a section title and a table head'], ['Iron-gall ink', '--ink', 'Text'], ['Ink muted', '--ink-muted', 'Captions, labels, units']];
+const ROLES = [['Lapis', '--accent', 'Actions, links, focus, the current page'], ['Terre verte', '--support', 'Suggestions and gains'],
   ['Gold', '--gold-mark', 'The crest and one highlight a screen'], ['Terracotta', '--terracotta', 'Charts and drawings only, never a status']];
 const STATUS = [['OK', '--st-ok', 'Square'], ['Watch', '--st-watch', 'Triangle'], ['Act now', '--st-act', 'Octagon'], ['Info', '--st-info', 'Diamond'], ['Off', '--st-off', 'Open circle']];
 const SERIES = [['Ultramarine', '--series-1'], ['Lead-tin gold', '--series-2'], ['Verdigris', '--series-3'], ['Terracotta', '--series-4']];
@@ -50,22 +51,23 @@ export function systemPage({ page, pageHead }) {
   const on = document.documentElement.dataset.look === 'venetian';
   const pts = [['Mon', .82, .74], ['Tue', .85, .76], ['Wed', .79, .71], ['Thu', .88, .8], ['Fri', .86, .78], ['Sat', .84, .77], ['Sun', .87, .79]].map(([day, a, b]) => ({ day, label: day, a, b }));
   page(`<div class="ds" data-look="venetian">
-${pageHead({ title: 'Design system', sub: 'Venetian stone: the tokens and components Halberd Factory is built with. Every value on this page is an example, not from any factory.' })}
+${pageHead({ title: 'Design system', sub: 'Uccello tempera: the tokens and components Halberd is built with. Every value on this page is an example, not from any factory.' })}
 <p class="dspreview">${on ? 'This is the look of the whole app. The classic charcoal and brass look is still available on this device for a while.' : 'This device is using the classic look. This page shows the current one.'}
 <button type="button" class="small secondary" id="dsLook">${on ? 'Use the classic look' : 'Use the current look'}</button></p>
 
-<section aria-labelledby="dsRules"><div class="v-sec"><h2 id="dsRules">Rules</h2><p>Venetian Renaissance meets modern industrial intelligence: the restraint, light and proportion of the paintings, never the paintings themselves.</p></div>
+<section aria-labelledby="dsRules"><div class="v-sec"><h2 id="dsRules">Rules</h2><p>The factory is the interface. The floor is drawn the way Uccello drew perspective: a ruled floor, solid figures, and one mark where a person is needed. The paintings set the restraint and the palette, never the content.</p></div>
 <dl class="v-record dsrules">
-<dt>Light first</dt><dd>Warm stone grounds. Night is the same palette after dark, never a different brand.</dd>
+<dt>Light first</dt><dd>Parchment grounds. Night is the same palette after dark, never a different brand.</dd>
 <dt>Separators before boxes</dt><dd>Groups sit on the page, divided by a fine line and space. Only what floats gets a surface and a soft shadow.</dd>
-<dt>Blue means act</dt><dd>Venetian blue is for actions, links, focus and the current page. Gold is the crest and at most one highlight. Terracotta is never a status.</dd>
+<dt>Blue means act</dt><dd>Lapis is for actions, links, focus and the current page. Vermilion is kept for faults and act now alone. Gold is the crest and the attention ring.</dd>
 <dt>Every screen answers three questions</dt><dd>What is happening, what needs attention, and what can I do about it.</dd>
-<dt>Every figure says where it comes from</dt><dd>Observed, simulated, predicted or a suggestion, with its own mark.</dd>
+<dt>Every figure says where it comes from</dt><dd>Measured facts in plain type, inferred and predicted in italic with their basis, simulated with a dashed mark.</dd>
+<dt>Lead with what went well</dt><dd>Output and wins first; then what needs someone.</dd>
 <dt>People approve</dt><dd>Anything with consequences waits for a person. Halberd never moves a machine.</dd>
 </dl></section>
 
 <section aria-labelledby="dsColour"><div class="v-sec"><h2 id="dsColour">Colour</h2><p>About 60% ground and surface, 30% stone neutrals, 10% blue and status. Every text colour passes WCAG AA on every surface, ink passes AAA.</p></div>
-<h3>Stone</h3><ul class="swatches">${STONE.map(swatch).join('')}</ul>
+<h3>Grounds and ink</h3><ul class="swatches">${STONE.map(swatch).join('')}</ul>
 <h3>Roles</h3><ul class="swatches">${ROLES.map(swatch).join('')}</ul>
 <h3>Status</h3><ul class="swatches">${STATUS.map(swatch).join('')}</ul>
 <h3>Chart series, in this order</h3><ul class="swatches">${SERIES.map(([n, t]) => swatch([n, t, 'Series'])).join('')}</ul>
@@ -88,6 +90,10 @@ ${SPACE.map(n => `<div class="spacer"><i style="width:var(--space-${n})"></i><co
 <dt><span class="prov simulated">Simulated</span></dt><dd>Made by the demo or a what-if. Never mixed with observed data.</dd>
 <dt><span class="prov predicted">Predicted</span></dt><dd>Worked out from the trend. Shows its basis and how sure it is.</dd>
 <dt><span class="prov suggestion">Suggestion</span></dt><dd>Something Halberd's rules propose. Cites its data and waits for a person.</dd></dl></section>
+
+<section aria-labelledby="dsMarks"><div class="v-sec"><h2 id="dsMarks">Marks on the floor</h2><p>Only what needs a person carries a mark. Each has its own shape and an ink edge, so it reads without colour, and its name is read out with the robot's.</p></div>
+<dl class="v-record dsfloormarks">${[['crit', 'Act now', 'A vermilion diamond: a fault, or a reading past its limit.'], ['warn', 'Watch', 'A terracotta triangle: drifting, or due soon.'], ['attn', 'Worth a look', 'A gold ring: spare time or an opportunity.']].map(([k, w, d]) => `<dt><svg class="dsmk" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">${MARKS[k](12, k === 'warn' ? 13.5 : 12)}</svg> ${w}</dt><dd>${d}</dd>`).join('')}</dl>
+<p class="small muted">On a phone, Needs you comes first and the floor below it; a robot's card opens as a sheet above the tab bar.</p></section>
 
 <section aria-labelledby="dsFig"><div class="v-sec"><h2 id="dsFig">Figure strip</h2><p>Four to six figures that answer what is happening. No boxes; a short mark above a figure gives its status.</p></div>
 <dl class="v-figures">
