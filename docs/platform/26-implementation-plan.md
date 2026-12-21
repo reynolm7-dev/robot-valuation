@@ -195,3 +195,7 @@ The Plan view of the Map has a row of layer switches: Robots, Machines, Areas, P
 ### Robot activity list (21 Dec 2026)
 
 The Machine view of a robot or machine now ends with the activity of the latest day that had any (looking back a week): its events newest first, as dots on a line, coloured by level. Each opens the Day view on that day with the event picked. Simulated data is labelled.
+
+### What we suggest, on the robot record (21 Dec 2026)
+
+The Machine view of a robot or machine lists what Halberd suggests for it: the site's suggestions about it and its own Watch and Act now findings, shown once each. Investigate makes the suggestion a task for a person (the same as Approve on Tasks); Dismiss asks why (already handled, not a problem here, not now, or the person's words) and can be undone. They use the same keys and the same stored `work` list as Tasks, so a decision taken on either page holds on both. Open tasks about the asset show as "Being looked into". Nothing is sent to the machine.

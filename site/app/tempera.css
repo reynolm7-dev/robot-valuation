@@ -391,6 +391,23 @@ body.lensview #page > .sectabs { display: none }
 .ws-eb.lv-act .ws-et { color: var(--st-act); font-weight: 600 }
 .ws-eb .small { display: block }
 .ws-et { font-variant-numeric: tabular-nums; color: var(--ink-muted) }
+/* Machine: what Halberd suggests, with Investigate and Dismiss. */
+.sg { margin: 28px 0 8px; max-width: 760px }
+.sg-list { list-style: none; padding: 0; margin: 10px 0 0; border-top: 1px solid var(--hairline) }
+.sg-item { padding: 12px 4px 12px 14px; border-bottom: 1px solid var(--hairline); box-shadow: inset 3px 0 0 var(--rule-strong) }
+.sg-item.lv-watch { box-shadow: inset 3px 0 0 #8a5a12 }
+.sg-item.lv-act { box-shadow: inset 3px 0 0 var(--st-act) }
+.sg-item.sg-open { box-shadow: inset 3px 0 0 var(--accent) }
+.sg-t { margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px }
+.sg-item p.small { margin: 0 0 6px }
+.sg-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
+.sg-form fieldset { border: 0; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center }
+.sg-form legend { padding: 0; margin-bottom: 4px }
+.sg-r { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-small); white-space: nowrap }
+.sg-r input { width: auto; min-height: 0; margin: 0; padding: 0; flex: none; border-radius: 50% }
+.sg-other { flex: 1 1 220px; max-width: 360px }
+.sg-undo { margin: 8px 0 0 }
+@media (pointer: coarse) { .sg-acts button, .sg-r { min-height: 44px } }
 /* Machine: the latest day's activity, dots on a line. */
 .ws-act { margin: 28px 0 8px; max-width: 760px }
 .ws-acth { font-size: 20px; margin: 0 0 10px }

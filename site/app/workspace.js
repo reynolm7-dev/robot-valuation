@@ -116,6 +116,7 @@ function machineView(m, st) {
 <figcaption class="small">${esc(m.drawNote || 'A drawing of the kind of machine, not of this one.')} ${m.sim ? 'Readings are simulated.' : `Latest reading ${esc(clock(m.parts[0]?.points.at(-1)?.[0] || 0, m.tz))}.`}</figcaption></figure>` : '';
   return `<div class="ws-machine${D ? '' : ' nodraw'}">${fig}<aside class="ws-read" id="wsRead" aria-live="polite">${readoutHtml(m, sel)}</aside></div>
 ${m.parts.length && !D ? `<ul class="ws-plist">${m.parts.map(p => `<li><button type="button" class="ws-pb lv-${p.level}" data-part="${esc(p.key)}" aria-pressed="${p.key === st.part}">${esc(p.name)} <b>${esc(fmt(p, p.now))}</b></button></li>`).join('')}</ul>` : ''}
+${m.suggestHtml ? m.suggestHtml() : ''}
 ${activityHtml(m)}
 ${m.machineHtml ? m.machineHtml() : ''}`;
 }

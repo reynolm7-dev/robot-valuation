@@ -1,6 +1,7 @@
 // Pages split out of app.js so they load on first visit, not at start-up. Shared helpers stay in app.js.
 import { initSim, simActions, resetSim } from './sim-panel.js';
-import { workPage, workState, markWaiting } from './work-page.js';
+import { workPage, workState, markWaiting, assetSuggestions } from './work-page.js';
+import { approve as approveWork, dismiss as dismissWork } from './engine/work.js';
 import './tip.js';
 import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
@@ -375,11 +376,12 @@ ${(() => { const dn = insightsOf(r)?.down; return dn ? `<h2>Where the time went<
     timeline: () => `<h2>Timeline</h2><p class="muted small">What happened to this robot, newest first: stops and the causes found, service, alerts, changes and comments.</p><div id="tlBox"></div>`,
     records: () => `<h2>Weekly reports</h2>
 ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">${x.soFar ? 'This week so far' : `Week to ${esc(x.week_ending)}`}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
-  };  const W = wsParts(r), live = !!a?.now;
+  };  const W = wsParts(r), live = !!a?.now; let sg = null;
   const m = { id: r.serial, kind: 'arm', name: nameOf(r), base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: art.dayStartIn(site.timezone),
     parts: W.parts, slots: W.slots, events: W.events, workWord: 'Producing', makerNote: makerNote(r.robot?.model),
     drawNote: 'A drawing of a six-joint arm of this kind, not a picture of this one.',
     lead: !live ? 'Still learning this robot\'s normal.' : lvl === 'ok' ? 'Nothing needs attention this week.' : `Something changed against its normal: ${esc(a.findings.filter(f => f.level === lvl).map(f => f.check.toLowerCase()).slice(0, 2).join(' and '))}.`,
+    suggestHtml: () => (sg = suggestBlock(r.serial)).html,
     machineHtml: () => live ? `<h2 class="ws-h2">How it is this week</h2>${body.health()}` : learning,
     dayHtml: () => live ? `<h2 class="ws-h2">This week by shift</h2>${body.production()}<h2 class="ws-h2">Over the weeks</h2>${body.profile()}` : '',
     record: {
@@ -389,7 +391,7 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
       config: ['Configuration', () => `<dl class="ws-dl"><dt>Model</dt><dd>${esc(r.robot?.model || 'n/a')}</dd><dt>Serial</dt><dd>${esc(r.serial)}</dd><dt>Software</dt><dd>${esc(r.robot?.software || 'n/a')}</dd><dt>Payload</dt><dd>${r.hours.at(-1)?.summary?.payloadKg != null ? `${r.hours.at(-1).summary.payloadKg} kg` : 'n/a'}</dd></dl>${programsHtml(r)}`],
       notes: ['Notes', body.notes], timeline: ['Timeline', body.timeline], reports: ['Reports', body.records] },
     after: (view, k) => {
-      if (k === 'machine' || view === 'machine') { if (gauge) gauge.mount(document.querySelector('#wsBody')); bindCompare(); }
+      if (k === 'machine' || view === 'machine') { if (gauge) gauge.mount(document.querySelector('#wsBody')); bindCompare(); if (sg) bindSuggest(r.serial, sg.v, () => robotPage(serial, sub)); }
       if (k === 'timeline') drawTimeline($('tlBox'), `robot:${r.serial}`);
       if (k === 'notes') bindNotes(() => robotPage(serial, 'notes'));
       if (k === 'maintenance' && $('svcIcs')) $('svcIcs').onclick = () => downloadService([r]);
@@ -470,6 +472,7 @@ function machineRoute(id, sub) {
   if (!x) return page('<p>That machine isn\'t on this site. <a href="#/fleet">Back to the fleet</a></p>', 'robots');
   const { m: M, a } = x, base = `#/machine/${encodeURIComponent(id)}`, sec = machineSections(M, a, mark), site = state.site;
   const W = (M._ws?.n === M.hours.length ? M._ws : (M._ws = { n: M.hours.length, parts: machineParts(M, M.hours), slots: machineSlots(M.hours), events: machineEvents(M.hours) }));
+  let sg = null;
   const l = machineLevel(a), kind = MACHINE_KINDS[M.machine.kind]?.label || M.machine.kind;
   const head = pageHead({ back: ['#/fleet', 'Fleet'], title: M.machine.name, sub: esc([kind, M.machine.model].filter(Boolean).join(', ')),
     status: `<span class="badge lvl ${l}">${mark(l)} ${LEVEL[l] || 'Learning'}</span>` });
@@ -477,16 +480,53 @@ function machineRoute(id, sub) {
     parts: W.parts, slots: W.slots, events: W.events, workWord: 'Running',
     drawNote: `A drawing of a ${/^[A-Z]{2}/.test(kind) ? kind : kind.toLowerCase()} of this kind, not a picture of this one.`,
     lead: !a?.now ? 'Still learning this machine\'s normal.' : l === 'ok' ? `Running normally: ${esc(machineNote(a))}.` : `Needs a look: ${esc(machineNote(a))}.`,
+    suggestHtml: () => (sg = suggestBlock(id, 'machine')).html,
     machineHtml: () => `<h2 class="ws-h2">How it is this week</h2>${sec.findings.replace('<h2>Findings this week</h2>', '')}${sec.signals}`,
     dayHtml: () => `${sec.time ? `<h2 class="ws-h2">This week</h2>${sec.time.replace('<h2>Where its time went</h2>', '')}` : ''}<h2 class="ws-h2">Over the weeks</h2>${profileHtml(`m:${id}`)}`,
     record: {
       faults: ['Alarms', () => sec.alarms || '<p class="muted">No alarms recorded yet.</p>'],
       config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(kind)}</dd><dt>Model</dt><dd>${esc(M.machine.model || 'n/a')}</dd><dt>Reads</dt><dd>State, cycles, alarms and its signals, once an hour</dd></dl>`],
       notes: ['Notes', () => `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`] },
-    after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); } };
+    after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); if (view === 'machine' && sg) bindSuggest(id, sg.v, () => machineRoute(id, sub)); } };
   const draw = () => { page(`${head}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(m.id)}"`)}`, 'robots', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(m.id)}"]`) ? '.ws-views' : null);
     art.bindWorkspace(m, sub, draw); };
   draw();
+}
+// What Halberd suggests for one robot or machine, on its record's Machine view. Investigate makes the suggestion a task
+// for a person (the same as Approve on Tasks); Dismiss asks why and keeps the answer. Nothing is sent to the machine.
+let lastDismissed = null;
+const nowS = () => Math.floor(Date.now() / 1000);
+// "Cell 3: deburr and pack: safety stops" as "Safety stops": the page already names the robot.
+const sgTitle = t => { const s = t.slice(t.lastIndexOf(': ') + 1).trim() || t; return s[0].toUpperCase() + s.slice(1); };
+function suggestBlock(id, noun = 'robot') {
+  const kit = agentKit(), items = state.data.settings.work || [], v = assetSuggestions(kit, items, id);
+  const undo = lastDismissed && lastDismissed.id === id ? `<p class="sg-undo small" role="status">Dismissed: ${esc(sgTitle(lastDismissed.s.title))}. <button type="button" class="linkbtn sg-undob">Undo</button></p>` : '';
+  const sug = (s, k) => `<li class="sg-item lv-${s.level || 'watch'}" data-sg="${k}"><p class="sg-t"><b>${esc(sgTitle(s.title))}</b>${s.level ? ` <span class="lvl ${s.level}">${mark(s.level)} ${LEVEL[s.level]}</span>` : ''}</p>
+${s.action ? `<p class="small">${esc(s.action)}</p>` : ''}
+<div class="sg-acts"><button type="button" class="secondary sg-inv" data-sginv="${k}">Investigate</button><button type="button" class="quiet sg-no" data-sgno="${k}">Dismiss</button></div></li>`;
+  const task = t => `<li class="sg-item sg-open"><p class="sg-t"><b>${esc(sgTitle(t.title))}</b> <span class="small muted">Being looked into</span></p>
+<p class="small muted">Task opened by ${esc(t.by || 'someone')}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} <a href="#/tasks">Open Tasks</a></p></li>`;
+  const none = kit.agentOff ? 'Halberd is paused, so it is not suggesting anything.' : v.open.length || v.pending.length ? '' : 'Nothing to suggest. Every check on it is at its normal or already decided.';
+  return { v, html: `<section class="sg" aria-labelledby="sgH"><h2 class="ws-h2" id="sgH">What we suggest</h2>
+<p class="small muted">Investigate makes it a task for a person, listed on Tasks. Nothing is sent to the ${noun}.</p>${undo}
+${v.pending.length || v.open.length ? `<ul class="sg-list">${v.pending.map(sug).join('')}${v.open.map(task).join('')}</ul>` : ''}${none ? `<p class="muted">${none}</p>` : ''}</section>` };
+}
+function bindSuggest(id, v, redraw) {
+  const box = document.querySelector('.sg'); if (!box) return;
+  const items = () => state.data.settings.work || [], save = (list, note) => saveList(state.data, 'work', list, note);
+  box.querySelectorAll('[data-sginv]').forEach(b => b.onclick = () => { const s = v.pending[+b.dataset.sginv];
+    busy(b, async () => { try { await save(approveWork(items(), s, { by: myName(), now: nowS() }), `Investigating Halberd's suggestion: ${s.title}`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
+      lastDismissed = null; say('Made it a task. Set an owner and a due date on Tasks.'); redraw(); }); });
+  box.querySelectorAll('[data-sgno]').forEach(b => b.onclick = () => { const k = b.dataset.sgno, s = v.pending[+k], li = b.closest('.sg-item');
+    li.querySelector('.sg-acts').outerHTML = `<form class="sg-form"><fieldset><legend class="small">Why dismiss it?</legend>${['Already handled', 'Not a problem here', 'Not now'].map((w, j) => `<label class="sg-r"><input type="radio" name="sgR${k}" value="${w}"${j ? '' : ' checked'}> ${w}</label>`).join('')}
+<label class="sg-r"><input type="radio" name="sgR${k}" value=""> Something else</label><input class="sg-other" maxlength="160" aria-label="Your reason" placeholder="Your reason"></fieldset><div class="sg-acts"><button type="submit" class="secondary sg-no">Dismiss</button><button type="button" class="quiet sg-cancel">Cancel</button></div></form>`;
+    const f = li.querySelector('.sg-form'); f.querySelector('input[type=radio]').focus();
+    f.querySelector('.sg-cancel').onclick = () => redraw();
+    f.onsubmit = e => { e.preventDefault(); const pick = f.querySelector('input[type=radio]:checked')?.value, reason = (pick || f.querySelector('.sg-other').value || 'Something else').trim();
+      busy(f.querySelector('[type=submit]'), async () => { try { await save(dismissWork(items(), s, { by: myName(), now: nowS(), reason }), `Dismissed a suggestion: ${s.title} (${reason})`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
+        lastDismissed = { id, s }; redraw(); document.querySelector('.sg-undob')?.focus(); }); }; });
+  const u = box.querySelector('.sg-undob');
+  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(items().filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${s.title}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); redraw(); }); };
 }
 // What Halberd measured when the note was pinned, in words.
 const noteSig = n => n.machineState ? `${n.machineState.level === 'ok' ? 'Normal' : LEVEL[n.machineState.level]}: ${n.machineState.note}` : signalsLine(n.signals);

@@ -124,3 +124,27 @@ ${group('wkDone', 'Done', v.done, doneRow, 'Nothing closed yet.')}
   document.querySelectorAll('[data-reopen]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.reopen);
     busy(el, async () => { await save(reopenTask(items(), t.id), `Reopened the task ${t.title}`.slice(0, 120)); say('Reopened.'); redraw(); }); });
 }
+
+// What Halberd suggests for one robot or machine (its record's Machine view): the site's suggestions about it and its own
+// Watch and Act now findings, with the same keys as on Tasks, so a decision taken on either page holds on both.
+// id: the asset's id (a robot's serial, a machine's id). Returns the suggestions still waiting and its open tasks.
+export function assetSuggestions(kit, items, id) {
+  if (!id) return { pending: [], open: [] };
+  const enc = encodeURIComponent(id), base = h => String(h || '').split('?')[0];
+  const about = h => { const b = base(h); return b.endsWith(`/${enc}`) || b.includes(`/${enc}/`); };
+  const row = (kit.actx?.rows || []).find(r => r.id === id);
+  const open = items.filter(i => i.state === 'open' && about(i.href));
+  if (kit.agentOff) return { pending: [], open };
+  const fromList = suggestionsFrom(kit.list).filter(s => about(s.href));
+  const fromChecks = row ? (row.findings || []).filter(f => f.level === 'watch' || f.level === 'act')
+    .map(f => ({ kind: 'watch', level: f.level, title: `${row.name}: ${String(f.check).toLowerCase()}`, action: f.detail || '', detail: '', href: row.href || null }))
+    .map(s => ({ ...s, key: suggestionKey(s) })) : [];
+  // A check the site's list already speaks of is shown once, as the list's suggestion with the check's level.
+  const said = (s, c) => s.title.toLowerCase().includes(c.title.slice(c.title.lastIndexOf(': ') + 2));
+  const list = fromList.map(s => { const c = fromChecks.find(x => said(s, x)); return c ? { ...s, level: c.level } : s; });
+  const checks = fromChecks.filter(c => !fromList.some(s => said(s, c)));
+  const decided = new Set(items.map(i => i.key).filter(Boolean)), seen = new Set();
+  const pending = [...list, ...checks].filter(s => !decided.has(s.key) && !seen.has(s.key) && seen.add(s.key))
+    .sort((a, b) => (b.level === 'act') - (a.level === 'act'));
+  return { pending, open };
+}
