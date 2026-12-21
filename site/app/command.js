@@ -492,8 +492,6 @@ function overviewPage() {
   const { S: plan } = orderPlan(end, lineRate(end).rate, state.site);
   for (const r of plan.rows.filter(lateRow)) others.push({ sev: r.due - end < 7 * DAY ? 'crit' : 'warn', href: '#/production', title: `Order late: ${r.name}`, fact: r.end ? `Finishes ${dShort(r.end)}, due ${dShort(r.due)}` : `Does not fit the next three weeks, due ${dShort(r.due)}` });
   for (const L of lines.filter(L => L.share != null && L.share < 0.95)) others.push({ sev: L.share < 0.85 ? 'crit' : 'warn', href: '#/production', title: `Under target: ${L.id}`, fact: `${num(L.done)} of ${num(L.target)} units in 7 days` });
-  const MK = { crit: '<path class="fv-mk crit" d="M0 -7l7 7-7 7-7-7z"/>', warn: '<path class="fv-mk warn" d="M0 -7l7 11.2h-14z"/>', attn: '<circle class="fv-mk attn" r="5"/>' };
-  const mkSvg = sev => `<svg class="nymk" viewBox="-10 -10 20 20" width="18" height="18" aria-hidden="true">${MK[sev]}</svg>`;
   const SEV = { crit: 'Act now', warn: 'Watch', attn: 'Service due' };
   const { layout } = mapItems(all);
   const every = [...robots, ...all.machines], byId = new Map(every.map(r => [r.id, r]));
@@ -991,13 +989,18 @@ ${reliabilityHtml(all)}
 <div class="cards c2">${planned('Predicted failure dates', 'Halberd will give a date range for when a worn part is likely to fail, once enough robots have been followed to the failure. Today it flags the drift.')}${planned('Parts ordering', 'Order the part from the alert. Not built yet: today the alert names the part.')}</div>`, 'maintenance', 'wide');
 }
 
+// The floor's three marks (doc 25): attention a gold ring, warning a triangle, critical a diamond, each with an ink edge.
+const MK = { crit: '<path class="fv-mk crit" d="M0 -7l7 7-7 7-7-7z"/>', warn: '<path class="fv-mk warn" d="M0 -7l7 11.2h-14z"/>', attn: '<circle class="fv-mk attn" r="5"/>' };
+const mkSvg = sev => `<svg class="nymk" viewBox="-10 -10 20 20" width="18" height="18" aria-hidden="true">${MK[sev]}</svg>`;
+
 // ---- Intelligence --------------------------------------------------------------------------------------------------
 // An insight as a card: the problem, what the data shows (each figure with its kind), the impact, and the next step.
 const KIND_WORD = { priority: 'Output', maintenance: 'Maintenance', opportunity: 'Opportunity' };
-const icard = i => `<article class="icard ${i.kind}"><p class="ikind">${KIND_WORD[i.kind]}</p><h3>${esc(i.title)}</h3>
+const SEV_WORD = { crit: 'Act now', warn: 'Watch', attn: 'Worth a look' };
+const icard = i => `<article class="icard ${i.kind}${i.sev ? ` sev-${i.sev}` : ''}"><p class="ikind">${i.sev ? `${mkSvg(i.sev)}<span>${KIND_WORD[i.kind]}, ${SEV_WORD[i.sev].toLowerCase()}</span>` : KIND_WORD[i.kind]}</p><h3>${esc(i.title)}</h3>
 <p class="isec">What the data shows</p>${i.evidence?.length ? `<ul class="iev">${i.evidence.map(e => `<li><span>${e.href ? `<a href="${e.href}">${esc(e.label)}</a>` : esc(e.label)}</span><b>${esc(e.value)}</b>${basis(e.basis)}</li>`).join('')}</ul>` : `<p class="small">${esc(i.detail)}</p>`}
 ${i.impact ? `<p class="isec">Impact</p><p class="small">${esc(i.impact.text)} ${basis(i.impact.basis)}</p>` : ''}
-<p class="isec">Next step</p><p class="small iact">${esc(i.action)}</p>${i.href ? `<p class="small"><a href="${i.href}">Open the record</a></p>` : ''}</article>`;
+<p class="isec">Next step</p><p class="small iact">${esc(i.action)}</p>${i.at || i.href ? `<p class="small ilinks">${i.at ? `<a class="ifloor" href="#/overview?sel=${encodeURIComponent(i.at)}">See it on the floor</a>` : ''}${i.href ? `<a href="${i.href}">Open the record</a>` : ''}</p>` : ''}</article>`;
 const pcard = p => `<article class="icard predict"><p class="ikind">Prediction</p><h3>${esc(p.name)}: ${p.band} chance of a failure</h3>
 <p class="isec">Probability and timeframe</p><p class="pbig">About ${Math.round(p.p * 100)}% <span class="small muted">in the next 3 months</span> ${basis('estimated')}</p>
 <p class="isec">Evidence</p><p class="small">${p.drivers.length ? `Mostly from ${esc(p.drivers.join(' and '))}.` : 'No single driver stands out.'}</p>
@@ -1012,7 +1015,7 @@ function intelligencePage() {
   if (oldQ && new URLSearchParams(oldQ).get('q')) { location.replace(`#/agent?${oldQ}`); return; }
   const actN = A.list.filter(a => a.level === 'act').length;
   const iLead = `${list.length ? `${nwc(list.length)} ${pl(list.length, 'finding', 'findings')} worth knowing this week` : 'Nothing stands out this week'}${A.list.length ? `, and ${nw(A.list.length)} ${pl(A.list.length, 'day', 'days')} when a robot left its usual range` : ''}.`;
-  H.page(`${H.anNav('intelligence')}${H.pageHead({ title: 'Intelligence', lead: iLead, sub: 'What the data says this week, why, and what to do: findings, anything unusual, what changed and the trends behind it. Worked out from your own figures by fixed rules and stated methods, with no AI service, so every answer can be checked.' })}
+  H.page(`${H.pageHead({ title: 'Intelligence', lead: iLead, sub: 'What the data says this week, why, and what to do: findings, anything unusual, what changed and the trends behind it. Worked out from your own figures by fixed rules and stated methods, with no AI service, so every answer can be checked.' })}
 <div class="kpis">${['priority', 'maintenance', 'opportunity'].map(k => kpi({ word: false, id: `i${k}`, k: KIND_WORD[k], v: num(list.filter(i => i.kind === k).length), sub: '', sig: 'none', how: { priority: 'Lines short of target, and what held them up.', maintenance: 'Findings to act on about a robot\'s health.', opportunity: 'Robot time free for more work.' }[k] })).join('')}
 ${kpi({ word: false, id: 'iUnusual', k: 'Unusual', v: num(A.list.length), sub: actN ? `${actN} far from usual` : '', sig: 'none', how: 'Days when a robot\'s figures left their usual range, last 7 days.' })}
 ${kpi({ word: false, id: 'iPred', k: 'Predictions', v: num(preds.length), sub: basis('estimated'), sig: 'none', how: 'Robots with a raised chance of a failure in the next 3 months.' })}</div>
@@ -1654,7 +1657,7 @@ ${ev.slice(0, 12).map(e => `<tr><td data-label="When">${esc(dShort(e.t))}</td><t
 // Every metric Halberd shows: what it measures, its unit, how it is worked out, where the data comes from and its basis.
 function definitionsPage() {
   const groups = ['Operational', 'Financial'], LV = { asset: 'Asset', line: 'Line', site: 'Site' };
-  H.page(`${H.anNav ? H.anNav('definitions') : ''}${H.pageHead({ title: 'Metric definitions', sub: 'One definition for each figure, used on every page. Utilisation, availability and OEE measure different things: each says how.' })}
+  H.page(`${H.pageHead({ title: 'Metric definitions', sub: 'One definition for each figure, used on every page. Utilisation, availability and OEE measure different things: each says how.' })}
 ${groups.map(g => `<div class="cards c1"><div><h2>${g}</h2><div class="tablewrap"><table class="ftable stack-sm deftable"><thead><tr><th>Metric</th><th>What it measures</th><th>How it is worked out</th><th>Unit</th><th>Data</th><th>Levels</th><th>Basis</th></tr></thead><tbody>
 ${Object.entries(METRIC_DEFS).filter(([, d]) => d.group === g).map(([k, d]) => `<tr id="m-${k}"><th scope="row" data-label="Metric">${esc(d.name)}</th><td data-label="What it measures">${esc(d.what)}${d.not ? `<span class="small muted"> ${esc(d.not)}</span>` : ''}</td><td data-label="How">${esc(d.how)}</td><td data-label="Unit">${esc(d.unit)}</td><td data-label="Data">${esc(d.source)}</td><td data-label="Levels">${d.levels.map(l => LV[l]).join(', ')}</td><td data-label="Basis">${basis(d.basis)}</td></tr>`).join('')}
 </tbody></table></div></div></div>`).join('')}

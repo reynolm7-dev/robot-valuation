@@ -223,7 +223,6 @@ button.danger:not(.secondary):hover { background: color-mix(in srgb, var(--st-ac
 .kpi .kk { font: 600 var(--fs-small)/1.25 var(--font-sans); color: var(--ink-muted) }
 .kpi .kv { font: 700 var(--fs-metric)/1 var(--font-head) }
 .kpi .ks { font: 600 var(--fs-small)/1.3 var(--font-sans) }
-.kpi .khow { font-size: var(--fs-micro); line-height: 1.4 }
 
 /* ---------------------------------------------------------------------------------------------------------------
    7. Tables
@@ -236,8 +235,6 @@ td { font-size: var(--fs-table) }
 td.n, td.num, th.n, th.num { text-align: right }
 tfoot th, tfoot td { border-top: 2px solid var(--rule-strong); font-weight: 600 }
 table.dense { --cell-y: 5px; --cell-x: 8px }
-.tablewrap.sticky { max-height: min(70vh, 720px); overflow: auto }
-.tablewrap.sticky thead th { position: sticky; top: 0; z-index: 1 }
 tbody tr:hover > td { background: var(--select-wash) }
 tr[aria-selected="true"] > td, tr.hl > td { background: var(--select-wash) }
 a.rowlink { text-decoration: none } a.rowlink b { text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px }
@@ -334,8 +331,6 @@ dialog[open] { animation: hb-in var(--panel-ms) var(--ease) }
 /* Metric rows fill their width whatever the count (2 per row on a phone, set in app.css) */
 @media (min-width: 721px) { .kpis:not(.k4):not(.metrics) { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) } }
 /* Tabs inside a narrow side panel: the same underline, tighter, wrapping */
-.vptabs { flex-wrap: wrap; padding: 0 8px; border-bottom-color: var(--hairline) }
-.vptabs a { min-height: 40px; padding: 0 7px; font-size: var(--fs-small) }
 :is(.rtabs, .subnav, .vptabs) a { transition: color var(--ctl-ms) ease, border-color var(--ctl-ms) ease }
 /* Skip link: the first stop for keyboard users, visible only when focused */
 .skip { position: absolute; left: 8px; top: -60px; z-index: var(--z-toast); padding: 10px 14px; background: var(--surface-raised); color: var(--ink); border: 2px solid var(--focus) }

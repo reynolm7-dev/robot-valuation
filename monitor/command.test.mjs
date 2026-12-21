@@ -53,6 +53,9 @@ test('intelligence: the line, the hot knee and the spare time, and an answer to 
   assert.equal(ins[0].kind, 'priority'); assert.match(ins[0].title, /Assembly 2/); assert.match(ins[0].detail, /AMR-008/);
   assert.ok(ins.some(i => i.kind === 'maintenance' && /H-014/.test(i.title)));
   assert.ok(ins.some(i => i.kind === 'opportunity' && /H-021/.test(i.title)));
+  // Each finding names the robot it opens on the floor, and its mark.
+  assert.equal(ins.find(i => i.kind === 'maintenance').at, 'H-014'); assert.equal(ins[0].at, 'AMR-008');
+  assert.equal(ins.find(i => i.kind === 'opportunity').sev, 'attn');
   for (const q of QUESTIONS) { const a = answer(q.id, ctx); assert.ok(a?.text?.length > 20, q.id); }
   assert.match(answer('maintenance', ctx).text, /H-014/);
   assert.equal(matchQuestion('why did production drop today'), 'output');
