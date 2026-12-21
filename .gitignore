@@ -16,3 +16,4 @@ dist-brand-kit/
 tools/imagegen/out/
 tools/imagegen/private/
 .shots/
+.claude/skills/brand-check/.venv/

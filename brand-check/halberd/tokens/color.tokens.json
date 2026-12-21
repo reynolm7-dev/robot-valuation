@@ -1,242 +1,205 @@
 {
   "color": {
-    "$description": "Halberd, tempera look: parchment ground, iron-gall ink, lapis for what you can act on, terre verte for good, vermilion only for faults.",
-    "ground": {
-      "parchment": {
-        "$value": "#f4ecdb",
-        "$type": "color",
-        "$description": "The page. 98% of the app page area.",
-        "$extensions": {
-          "brand": {
-            "role": "ground",
-            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs); site/app/tempera.css --ground",
-            "confidence": "high"
-          }
-        }
+    "parchment": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9569,
+          0.9255,
+          0.8588
+        ],
+        "hex": "#F4ECDB"
       },
-      "surface": {
-        "$value": "#fbf7ee",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "ground",
-            "source": "site/app/tempera.css --surface",
-            "confidence": "high"
-          }
+      "$description": "The ground of every app page",
+      "$extensions": {
+        "brand": {
+          "role": "background",
+          "share": 0.846,
+          "source": "sources/app-*.png, 4 screenshots (colors): in 4 of 4; app-styles.json (live app, computed styles by area): 98% of page area; site/app/tempera.css --ground",
+          "confidence": "observed"
         }
+      }
+    },
+    "vellum": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9843,
+          0.9686,
+          0.9333
+        ],
+        "hex": "#FBF7EE"
       },
-      "sunken": {
-        "$value": "#efe5d1",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "ground",
-            "source": "site/app/tempera.css --surface-sunken",
-            "confidence": "high"
-          }
+      "$description": "Raised surfaces: inputs, cards that can be picked up",
+      "$extensions": {
+        "brand": {
+          "role": "background",
+          "share": 0.028,
+          "source": "sources/app-*.png, 4 screenshots (colors): in 4 of 4; site/app/tempera.css --surface",
+          "confidence": "observed"
         }
+      }
+    },
+    "floor": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9255,
+          0.8784,
+          0.7725
+        ],
+        "hex": "#ECE0C5"
       },
-      "raised": {
-        "$value": "#fdfaf3",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "ground",
-            "source": "site/app/tempera.css --surface-raised",
-            "confidence": "high"
-          }
+      "$description": "The isometric floor and the plan",
+      "$extensions": {
+        "brand": {
+          "role": "neutral",
+          "share": 0.054,
+          "source": "sources/app-*.png, 4 screenshots (colors): in 3 of 4; site/app/tempera.css --map-floor",
+          "confidence": "observed"
         }
+      }
+    },
+    "hairline": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8667,
+          0.8196,
+          0.7255
+        ],
+        "hex": "#DDD1B9"
       },
-      "floor": {
-        "$value": "#ece0c5",
-        "$type": "color",
-        "$description": "The floor drawing only.",
-        "$extensions": {
-          "brand": {
-            "role": "ground",
-            "source": "site/app/tempera.css --map-floor",
-            "confidence": "medium"
-          }
+      "$description": "Rules and dividers between rows and sections",
+      "$extensions": {
+        "brand": {
+          "role": "neutral",
+          "source": "app-styles.json (live app, computed styles by area): most-used border; site/app/tempera.css --hairline",
+          "confidence": "observed"
         }
       }
     },
     "ink": {
-      "text": {
-        "$value": "#2f251e",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "text",
-            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs); site/app/tempera.css --ink",
-            "confidence": "high"
-          }
-        }
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1843,
+          0.1451,
+          0.1176
+        ],
+        "hex": "#2F251E"
       },
-      "muted": {
-        "$value": "#6a5b4b",
-        "$type": "color",
-        "$description": "Most small text on the app.",
-        "$extensions": {
-          "brand": {
-            "role": "text",
-            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs); site/app/tempera.css --ink-muted",
-            "confidence": "high"
-          }
+      "$description": "Headings and body text (iron-gall ink)",
+      "$extensions": {
+        "brand": {
+          "role": "ink",
+          "source": "app-styles.json (live app, computed styles by area); site/app/tempera.css --ink",
+          "confidence": "observed"
         }
       }
     },
-    "line": {
-      "hairline": {
-        "$value": "#ddd1b9",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "line",
-            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs); site/app/tempera.css --hairline",
-            "confidence": "high"
-          }
-        }
+    "ink-muted": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.4157,
+          0.3569,
+          0.2941
+        ],
+        "hex": "#6A5B4B"
       },
-      "strong": {
-        "$value": "#b19e7e",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "line",
-            "source": "site/app/tempera.css --rule-strong",
-            "confidence": "high"
-          }
+      "$description": "Secondary and small text",
+      "$extensions": {
+        "brand": {
+          "role": "ink",
+          "source": "app-styles.json (live app, computed styles by area): most-used text colour; site/app/tempera.css --ink-muted",
+          "confidence": "observed"
         }
       }
     },
-    "accent": {
-      "lapis": {
-        "$value": "#2b4590",
-        "$type": "color",
-        "$description": "Links, buttons, focus, selection. About 10% of a screen at most.",
-        "$extensions": {
-          "brand": {
-            "role": "accent",
-            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs); site/app/tempera.css --accent",
-            "confidence": "high"
-          }
-        }
+    "lapis": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1686,
+          0.2706,
+          0.5647
+        ],
+        "hex": "#2B4590"
       },
-      "lapis-deep": {
-        "$value": "#213774",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "accent",
-            "source": "site/app/tempera.css --accent-hover",
-            "confidence": "high"
-          }
-        }
-      },
-      "lapis-ink": {
-        "$value": "#243a86",
-        "$type": "color",
-        "$description": "Line drawings of robots and plans.",
-        "$extensions": {
-          "brand": {
-            "role": "drawing",
-            "source": "site/app/tempera.css .ws-ink",
-            "confidence": "high"
-          }
+      "$description": "Links, buttons, focus, selection, and line drawings; never a ground",
+      "$extensions": {
+        "brand": {
+          "role": "primary",
+          "source": "app-styles.json (live app, computed styles by area): link text and borders; site/app/tempera.css --accent; docs/platform/25-design-direction.md",
+          "confidence": "stated"
         }
       }
     },
-    "support": {
-      "terre-verte": {
-        "$value": "#55683f",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "support",
-            "source": "site/app/tempera.css --support",
-            "confidence": "high"
-          }
-        }
+    "terre-verte": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.3333,
+          0.4078,
+          0.2471
+        ],
+        "hex": "#55683F"
       },
-      "gold": {
-        "$value": "#765a1c",
-        "$type": "color",
-        "$description": "Verified marks and small ornament, never a ground.",
-        "$extensions": {
-          "brand": {
-            "role": "support",
-            "source": "site/app/tempera.css --gold",
-            "confidence": "medium"
-          }
-        }
-      },
-      "terracotta": {
-        "$value": "#a8552f",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "support",
-            "source": "site/app/tempera.css --terracotta",
-            "confidence": "medium"
-          }
+      "$description": "Good news: at its normal, wins, product flow",
+      "$extensions": {
+        "brand": {
+          "role": "secondary",
+          "source": "site/app/tempera.css --support, --st-ok; docs/platform/25-design-direction.md",
+          "confidence": "stated"
         }
       }
     },
-    "status": {
-      "ok": {
-        "$value": "#4c6a3a",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "status",
-            "source": "site/app/tempera.css --st-ok",
-            "confidence": "high"
-          }
-        }
+    "ochre": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.5412,
+          0.3529,
+          0.0706
+        ],
+        "hex": "#8A5A12"
       },
-      "watch": {
-        "$value": "#8a5a12",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "status",
-            "source": "site/app/tempera.css --st-watch",
-            "confidence": "high"
-          }
+      "$description": "Watch: something to keep an eye on",
+      "$extensions": {
+        "brand": {
+          "role": "accent",
+          "source": "site/app/tempera.css --st-watch",
+          "confidence": "stated"
         }
+      }
+    },
+    "vermilion": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.7529,
+          0.149,
+          0.1765
+        ],
+        "hex": "#C0262D"
       },
-      "act": {
-        "$value": "#c0262d",
-        "$type": "color",
-        "$description": "Vermilion: faults and Act now only.",
-        "$extensions": {
-          "brand": {
-            "role": "status",
-            "source": "site/app/tempera.css --st-act",
-            "confidence": "high"
-          }
-        }
-      },
-      "info": {
-        "$value": "#3d5a8c",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "status",
-            "source": "site/app/tempera.css --st-info",
-            "confidence": "high"
-          }
-        }
-      },
-      "off": {
-        "$value": "#6b625a",
-        "$type": "color",
-        "$extensions": {
-          "brand": {
-            "role": "status",
-            "source": "site/app/tempera.css --st-off",
-            "confidence": "high"
-          }
+      "$description": "Faults and Act now only",
+      "$extensions": {
+        "brand": {
+          "role": "accent",
+          "source": "site/app/tempera.css --st-act; docs/platform/25-design-direction.md (vermilion only for faults)",
+          "confidence": "stated"
         }
       }
     }

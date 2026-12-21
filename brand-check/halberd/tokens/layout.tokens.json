@@ -1,146 +1,105 @@
 {
-  "layout": {
-    "space": {
-      "1": {
-        "$value": "4px",
-        "$type": "dimension",
-        "$extensions": {
-          "brand": {
-            "source": "site/brand/assay.css --space-1; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
-            "confidence": "medium"
-          }
-        }
+  "space": {
+    "xs": {
+      "$type": "dimension",
+      "$value": {
+        "value": 4,
+        "unit": "px"
       },
-      "2": {
-        "$value": "8px",
-        "$type": "dimension",
-        "$extensions": {
-          "brand": {
-            "source": "site/brand/assay.css --space-2; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
-            "confidence": "medium"
-          }
-        }
-      },
-      "3": {
-        "$value": "12px",
-        "$type": "dimension",
-        "$extensions": {
-          "brand": {
-            "source": "site/brand/assay.css --space-3; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
-            "confidence": "medium"
-          }
-        }
-      },
-      "4": {
-        "$value": "16px",
-        "$type": "dimension",
-        "$extensions": {
-          "brand": {
-            "source": "site/brand/assay.css --space-4; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
-            "confidence": "medium"
-          }
-        }
-      },
-      "6": {
-        "$value": "24px",
-        "$type": "dimension",
-        "$extensions": {
-          "brand": {
-            "source": "site/brand/assay.css --space-6; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
-            "confidence": "medium"
-          }
-        }
-      },
-      "8": {
-        "$value": "32px",
-        "$type": "dimension",
-        "$extensions": {
-          "brand": {
-            "source": "site/brand/assay.css --space-8; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
-            "confidence": "medium"
-          }
-        }
-      },
-      "12": {
-        "$value": "48px",
-        "$type": "dimension",
-        "$extensions": {
-          "brand": {
-            "source": "site/brand/assay.css --space-12; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (8, 4, 16 px most used)",
-            "confidence": "medium"
-          }
+      "$description": "Smallest gap",
+      "$extensions": {
+        "brand": {
+          "source": "site/brand/assay.css --space-1; app-styles.json",
+          "confidence": "observed"
         }
       }
     },
-    "radius": {
-      "xs": {
-        "$value": "2px",
-        "$type": "dimension",
-        "$extensions": {
-          "brand": {
-            "source": "site/app/venetian.css --radius-xs",
-            "confidence": "high"
-          }
-        }
+    "sm": {
+      "$type": "dimension",
+      "$value": {
+        "value": 8,
+        "unit": "px"
       },
-      "sm": {
-        "$value": "4px",
-        "$type": "dimension",
-        "$extensions": {
-          "brand": {
-            "source": "site/app/venetian.css; Live app, #/overview, read 21 Dec 2026 (read-site.mjs) (most used)",
-            "confidence": "high"
-          }
-        }
-      },
-      "md": {
-        "$value": "8px",
-        "$type": "dimension",
-        "$extensions": {
-          "brand": {
-            "source": "site/app/venetian.css",
-            "confidence": "medium"
-          }
+      "$description": "Gap inside a group, the most-used spacing",
+      "$extensions": {
+        "brand": {
+          "source": "app-styles.json: 8 px most used",
+          "confidence": "observed"
         }
       }
     },
-    "border": {
-      "hairline": {
-        "$value": {
-          "color": "{color.line.hairline}",
-          "width": "1px",
-          "style": "solid"
-        },
-        "$type": "border",
-        "$extensions": {
-          "brand": {
-            "source": "Live app, #/overview, read 21 Dec 2026 (read-site.mjs)",
-            "confidence": "high"
-          }
+    "md": {
+      "$type": "dimension",
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      },
+      "$description": "Gap between groups; phone side gutter",
+      "$extensions": {
+        "brand": {
+          "source": "site/app/system.css",
+          "confidence": "observed"
         }
       }
     },
-    "grid": {
-      "gutter": {
-        "$value": "16px",
-        "$type": "dimension",
-        "$description": "Side gutter on phones.",
-        "$extensions": {
-          "brand": {
-            "source": "site/app/system.css (phone)",
-            "confidence": "medium"
-          }
-        }
+    "lg": {
+      "$type": "dimension",
+      "$value": {
+        "value": 28,
+        "unit": "px"
       },
-      "measure": {
-        "$value": "760px",
-        "$type": "dimension",
-        "$description": "Reading width of lists and text blocks.",
-        "$extensions": {
-          "brand": {
-            "source": "site/app/tempera.css .ws-act",
-            "confidence": "medium"
-          }
+      "$description": "Gap between sections",
+      "$extensions": {
+        "brand": {
+          "source": "site/app/tempera.css .ws-act, .sg",
+          "confidence": "observed"
+        }
+      }
+    }
+  },
+  "radius": {
+    "sm": {
+      "$type": "dimension",
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      },
+      "$description": "Buttons and inputs",
+      "$extensions": {
+        "brand": {
+          "source": "app-styles.json: most-used radius; venetian.css --radius-sm",
+          "confidence": "observed"
+        }
+      }
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      },
+      "$description": "The largest corner used",
+      "$extensions": {
+        "brand": {
+          "source": "venetian.css --radius-md",
+          "confidence": "observed"
+        }
+      }
+    }
+  },
+  "measure": {
+    "text": {
+      "$type": "dimension",
+      "$value": {
+        "value": 760,
+        "unit": "px"
+      },
+      "$description": "Reading width of text and lists",
+      "$extensions": {
+        "brand": {
+          "relative": "about 55% of a 1440 wide screen",
+          "source": "site/app/tempera.css .ws-act",
+          "confidence": "observed"
         }
       }
     }

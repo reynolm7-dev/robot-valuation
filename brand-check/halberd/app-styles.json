@@ -1,0 +1,317 @@
+{
+ "url": "https://reynolm7-dev.github.io/robot-valuation/app/?demo=1#/overview",
+ "read": "2026-12-21T15:45:05.819Z",
+ "title": "Your robots: Halberd",
+ "text": [
+  {
+   "value": "#6a5b4b",
+   "weight": 776
+  },
+  {
+   "value": "#2f251e",
+   "weight": 511
+  },
+  {
+   "value": "#2b4590",
+   "weight": 249
+  },
+  {
+   "value": "#3b2a22",
+   "weight": 26
+  }
+ ],
+ "fill": [
+  {
+   "value": "#f4ecdb",
+   "weight": 875264
+  },
+  {
+   "value": "#fbf7ee",
+   "weight": 9632
+  },
+  {
+   "value": "#fdfaf3",
+   "weight": 6166
+  },
+  {
+   "value": "#efe5d1",
+   "weight": 988
+  }
+ ],
+ "border": [
+  {
+   "value": "#ddd1b9",
+   "weight": 5763
+  },
+  {
+   "value": "#2b4590",
+   "weight": 133
+  },
+  {
+   "value": "#b19e7e",
+   "weight": 21
+  }
+ ],
+ "fonts": [
+  {
+   "value": "Source Sans 3",
+   "weight": 1462
+  },
+  {
+   "value": "Cormorant Garamond",
+   "weight": 99
+  },
+  {
+   "value": "IBM Plex Mono",
+   "weight": 1
+  }
+ ],
+ "sizes": [
+  {
+   "value": "13px",
+   "weight": 1022
+  },
+  {
+   "value": "15px",
+   "weight": 300
+  },
+  {
+   "value": "14px",
+   "weight": 125
+  },
+  {
+   "value": "12px",
+   "weight": 31
+  },
+  {
+   "value": "22px",
+   "weight": 26
+  },
+  {
+   "value": "21px",
+   "weight": 25
+  },
+  {
+   "value": "17px",
+   "weight": 17
+  },
+  {
+   "value": "26px",
+   "weight": 8
+  },
+  {
+   "value": "25px",
+   "weight": 7
+  },
+  {
+   "value": "11.96px",
+   "weight": 1
+  }
+ ],
+ "weights": [
+  {
+   "value": "400",
+   "weight": 1124
+  },
+  {
+   "value": "600",
+   "weight": 377
+  },
+  {
+   "value": "700",
+   "weight": 56
+  },
+  {
+   "value": "500",
+   "weight": 5
+  }
+ ],
+ "radius": [
+  {
+   "value": "4px",
+   "weight": 12
+  },
+  {
+   "value": "2px",
+   "weight": 2
+  }
+ ],
+ "spacing": [
+  {
+   "value": "8px",
+   "weight": 19
+  },
+  {
+   "value": "1px",
+   "weight": 18
+  },
+  {
+   "value": "6px",
+   "weight": 12
+  },
+  {
+   "value": "10px",
+   "weight": 11
+  },
+  {
+   "value": "2px",
+   "weight": 7
+  },
+  {
+   "value": "4px",
+   "weight": 6
+  },
+  {
+   "value": "5px",
+   "weight": 5
+  },
+  {
+   "value": "16px",
+   "weight": 3
+  },
+  {
+   "value": "12px 28px",
+   "weight": 2
+  },
+  {
+   "value": "6px 18px",
+   "weight": 1
+  },
+  {
+   "value": "24px",
+   "weight": 1
+  },
+  {
+   "value": "2px 0px",
+   "weight": 1
+  },
+  {
+   "value": "2px 18px",
+   "weight": 1
+  },
+  {
+   "value": "20px",
+   "weight": 1
+  }
+ ],
+ "vars": {
+  "--ground": "#f4ecdb",
+  "--surface": "#fbf7ee",
+  "--surface-sunken": "#efe5d1",
+  "--ink": "#2f251e",
+  "--ink-muted": "#6a5b4b",
+  "--hairline": "#ddd1b9",
+  "--rule-strong": "#b19e7e",
+  "--brass": "#765a1c",
+  "--on-brass": "#fbf7ee",
+  "--brass-wash": "#efe3c8",
+  "--steel": "#5b5f62",
+  "--verified": "#765a1c",
+  "--flagged": "#c0262d",
+  "--focus": "#2b4590",
+  "--shadow-dialog": "0 1px 2px rgba(47, 37, 30, .05), 0 12px 32px rgba(47, 37, 30, .07)",
+  "--space-1": "4px",
+  "--space-2": "8px",
+  "--space-3": "12px",
+  "--space-4": "16px",
+  "--space-6": "24px",
+  "--space-8": "32px",
+  "--space-12": "48px",
+  "--space-18": "72px",
+  "--radius-xs": "2px",
+  "--radius-sm": "4px",
+  "--radius-md": "8px",
+  "--radius-pill": "999px",
+  "--font-display": "\"Source Sans 3\", \"Source Sans Pro\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+  "--font-sans": "\"Source Sans 3\", \"Source Sans Pro\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+  "--font-mono": "\"Source Sans 3\", \"Source Sans Pro\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+  "--muted": "#6a5b4b",
+  "--rule": "#ddd1b9",
+  "--strong": "#b19e7e",
+  "--flag": "#c0262d",
+  "--watch": "#8a5a12",
+  "--ok": "#5b5f62",
+  "--track": "#efe5d1",
+  "--sig-ok": "#4c6a3a",
+  "--sig-watch": "#8a5a12",
+  "--sig-act": "#c0262d",
+  "--sig-blue": "#3d5a8c",
+  "--sig-none": "#6b625a",
+  "--sig-idle": "#765a1c",
+  "--map-floor": "#ece0c5",
+  "--map-floor-s": "#cbb68e",
+  "--map-floor-e": "#d9c6a0",
+  "--map-grid": "#d6c5a2",
+  "--map-area": "#f2e8d2",
+  "--map-area-s": "#cbb68e",
+  "--map-area-e": "#d9c6a0",
+  "--map-edge": "#2b4590",
+  "--map-ink": "#2f251e",
+  "--surface-raised": "#fdfaf3",
+  "--nav": "#f4ecdb",
+  "--accent": "#2b4590",
+  "--on-accent": "#fbf7ee",
+  "--accent-hover": "#213774",
+  "--select": "#2b4590",
+  "--on-select": "#fbf7ee",
+  "--select-wash": "color-mix(in srgb, #2b4590 7%, transparent)",
+  "--info": "#3d5a8c",
+  "--seq": "#3d5a8c",
+  "--arc": "#f9a800",
+  "--st-ok": "#4c6a3a",
+  "--st-watch": "#8a5a12",
+  "--st-act": "#c0262d",
+  "--st-info": "#3d5a8c",
+  "--st-off": "#6b625a",
+  "--series-1": "#3d5a8c",
+  "--series-2": "#b08a3a",
+  "--series-3": "#5f7f6a",
+  "--series-target": "#6a5b4b",
+  "--font-head": "\"Cormorant Garamond\", Georgia, \"Times New Roman\", serif",
+  "--fs-micro": "12px",
+  "--fs-small": "13px",
+  "--fs-table": "14px",
+  "--fs-body": "15px",
+  "--fs-lead": "17px",
+  "--fs-h2": "26px",
+  "--fs-metric-s": "28px",
+  "--fs-metric": "33px",
+  "--fs-display": "41px",
+  "--lh-text": "1.5",
+  "--lh-display": "1.1",
+  "--space-5": "20px",
+  "--cell-y": "8px",
+  "--cell-x": "10px",
+  "--panel-pad": "16px",
+  "--header-h": "60px",
+  "--rail-w": "88px",
+  "--outliner-w": "264px",
+  "--content-max": "1600px",
+  "--gutter": "24px",
+  "--z-sticky": "5",
+  "--z-rail": "20",
+  "--z-tip": "30",
+  "--z-sheet": "40",
+  "--z-dialog": "70",
+  "--z-bar": "80",
+  "--z-toast": "90",
+  "--ctl-h": "40px",
+  "--ctl-h-s": "32px",
+  "--ctl-ms": ".14s",
+  "--panel-ms": ".22s",
+  "--ease": "cubic-bezier(.2, 0, 0, 1)",
+  "--accent-wash": "color-mix(in srgb, #2b4590 8%, transparent)",
+  "--support": "#55683f",
+  "--gold": "#765a1c",
+  "--gold-mark": "#9a7a2c",
+  "--terracotta": "#a8552f",
+  "--shadow-float": "0 1px 2px rgba(47, 37, 30, .05), 0 8px 24px rgba(47, 37, 30, .06)",
+  "--shadow-lift": "0 1px 3px rgba(47, 37, 30, .06)",
+  "--series-4": "#a8552f"
+ },
+ "loaded": [
+  "Cormorant Garamond 500 700 normal",
+  "Source Sans 3 400 700 normal",
+  "IBM Plex Mono 500 normal"
+ ]
+}

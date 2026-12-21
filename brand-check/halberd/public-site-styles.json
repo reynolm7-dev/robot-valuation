@@ -1,0 +1,314 @@
+{
+ "url": "https://reynolm7-dev.github.io/robot-valuation/",
+ "read": "2026-12-21T15:44:59.080Z",
+ "title": "Halberd: the renaissance of manufacturing",
+ "text": [
+  {
+   "value": "#aab0b6",
+   "weight": 2106
+  },
+  {
+   "value": "#f2f2ef",
+   "weight": 721
+  },
+  {
+   "value": "#55595e",
+   "weight": 345
+  },
+  {
+   "value": "#5d5145",
+   "weight": 240
+  },
+  {
+   "value": "#1b1d20",
+   "weight": 146
+  },
+  {
+   "value": "#000000",
+   "weight": 64
+  },
+  {
+   "value": "#2f251e",
+   "weight": 33
+  },
+  {
+   "value": "#f9a800",
+   "weight": 33
+  },
+  {
+   "value": "#243a86",
+   "weight": 21
+  },
+  {
+   "value": "#ffffff",
+   "weight": 18
+  },
+  {
+   "value": "#ecebe5",
+   "weight": 12
+  },
+  {
+   "value": "#8a5d00",
+   "weight": 9
+  },
+  {
+   "value": "#2f6b2a",
+   "weight": 4
+  }
+ ],
+ "fill": [
+  {
+   "value": "#f2e8d2",
+   "weight": 866880
+  },
+  {
+   "value": "#1b1d20",
+   "weight": 506555
+  },
+  {
+   "value": "#25282c",
+   "weight": 471213
+  },
+  {
+   "value": "#ecebe5",
+   "weight": 299679
+  },
+  {
+   "value": "#141618",
+   "weight": 58869
+  },
+  {
+   "value": "#f9a800",
+   "weight": 24730
+  },
+  {
+   "value": "#243a86",
+   "weight": 7553
+  }
+ ],
+ "border": [
+  {
+   "value": "#3b3f45",
+   "weight": 5240
+  },
+  {
+   "value": "#f2f2ef",
+   "weight": 1016
+  },
+  {
+   "value": "#cfcdc4",
+   "weight": 924
+  },
+  {
+   "value": "#6f747b",
+   "weight": 903
+  },
+  {
+   "value": "#1b1d20",
+   "weight": 761
+  },
+  {
+   "value": "#f9a800",
+   "weight": 449
+  },
+  {
+   "value": "#243a86",
+   "weight": 364
+  },
+  {
+   "value": "#8a5d00",
+   "weight": 72
+  }
+ ],
+ "fonts": [
+  {
+   "value": "Barlow",
+   "weight": 3223
+  },
+  {
+   "value": "Grenze",
+   "weight": 496
+  },
+  {
+   "value": "Cormorant Garamond",
+   "weight": 33
+  }
+ ],
+ "sizes": [
+  {
+   "value": "13px",
+   "weight": 625
+  },
+  {
+   "value": "14px",
+   "weight": 610
+  },
+  {
+   "value": "15.5px",
+   "weight": 508
+  },
+  {
+   "value": "19px",
+   "weight": 371
+  },
+  {
+   "value": "15px",
+   "weight": 364
+  },
+  {
+   "value": "17px",
+   "weight": 319
+  },
+  {
+   "value": "20px",
+   "weight": 305
+  },
+  {
+   "value": "14.5px",
+   "weight": 188
+  },
+  {
+   "value": "16px",
+   "weight": 144
+  },
+  {
+   "value": "46px",
+   "weight": 111
+  },
+  {
+   "value": "24px",
+   "weight": 78
+  },
+  {
+   "value": "58px",
+   "weight": 45
+  },
+  {
+   "value": "84px",
+   "weight": 33
+  },
+  {
+   "value": "26px",
+   "weight": 29
+  }
+ ],
+ "weights": [
+  {
+   "value": "400",
+   "weight": 2911
+  },
+  {
+   "value": "600",
+   "weight": 552
+  },
+  {
+   "value": "700",
+   "weight": 289
+  }
+ ],
+ "radius": [
+  {
+   "value": "2px",
+   "weight": 2
+  }
+ ],
+ "spacing": [
+  {
+   "value": "8px",
+   "weight": 13
+  },
+  {
+   "value": "5px",
+   "weight": 11
+  },
+  {
+   "value": "12px",
+   "weight": 10
+  },
+  {
+   "value": "24px",
+   "weight": 8
+  },
+  {
+   "value": "16px",
+   "weight": 8
+  },
+  {
+   "value": "10px",
+   "weight": 7
+  },
+  {
+   "value": "96px",
+   "weight": 5
+  },
+  {
+   "value": "4px",
+   "weight": 4
+  },
+  {
+   "value": "26px",
+   "weight": 4
+  },
+  {
+   "value": "20px",
+   "weight": 4
+  },
+  {
+   "value": "32px",
+   "weight": 3
+  },
+  {
+   "value": "56px",
+   "weight": 3
+  },
+  {
+   "value": "14px",
+   "weight": 3
+  },
+  {
+   "value": "11px",
+   "weight": 3
+  }
+ ],
+ "vars": {
+  "--ground": "#1b1d20",
+  "--surface": "#25282c",
+  "--surface-sunken": "#141618",
+  "--ink": "#f2f2ef",
+  "--ink-muted": "#aab0b6",
+  "--hairline": "#3b3f45",
+  "--rule-strong": "#6f747b",
+  "--brass": "#f9a800",
+  "--on-brass": "#000000",
+  "--brass-wash": "#2d2614",
+  "--steel": "#8b98a5",
+  "--verified": "#f9a800",
+  "--flagged": "#ff6b3d",
+  "--focus": "#f9a800",
+  "--shadow-dialog": "0 0 0 1px #6f747b",
+  "--space-1": "4px",
+  "--space-2": "8px",
+  "--space-3": "12px",
+  "--space-4": "16px",
+  "--space-6": "24px",
+  "--space-8": "32px",
+  "--space-12": "48px",
+  "--space-18": "72px",
+  "--radius-xs": "0",
+  "--radius-sm": "0",
+  "--radius-md": "0",
+  "--radius-pill": "0",
+  "--font-display": "\"Barlow Condensed\", \"Barlow Condensed Fallback\", \"Arial Narrow\", sans-serif",
+  "--font-sans": "\"Barlow\", \"Barlow Fallback\", \"Helvetica Neue\", Arial, sans-serif",
+  "--font-mono": "\"IBM Plex Mono\", ui-monospace, \"SFMono-Regular\", Menlo, monospace",
+  "--steel-grain": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='320'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0016 .62' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .78 0 0 0 0 .8 0 0 0 0 .83 .17 0 0 0 -.045'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E\")"
+ },
+ "loaded": [
+  "Barlow 400 normal",
+  "Barlow 600 normal",
+  "Grenze 600 normal",
+  "Grenze 700 normal",
+  "Barlow Fallback normal normal",
+  "Cormorant Garamond 500 700 normal"
+ ]
+}

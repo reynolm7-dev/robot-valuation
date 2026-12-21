@@ -1,0 +1,252 @@
+{
+  "url": "https://reynolm7-dev.github.io/robot-valuation/app/",
+  "read": "2026-12-21",
+  "title": "Your robots: Halberd",
+  "stylesheets_read": [
+    "https://reynolm7-dev.github.io/robot-valuation/brand/assay.css?v=e200a9e2",
+    "https://reynolm7-dev.github.io/robot-valuation/app/app.css?v=ebad06a5",
+    "https://reynolm7-dev.github.io/robot-valuation/app/iso.css?v=1800b7c4",
+    "https://reynolm7-dev.github.io/robot-valuation/app/system.css?v=2d827df3",
+    "https://reynolm7-dev.github.io/robot-valuation/app/agent.css?v=1daec26d",
+    "https://reynolm7-dev.github.io/robot-valuation/app/venetian.css?v=814fd09f",
+    "https://reynolm7-dev.github.io/robot-valuation/app/tempera.css?v=b3dca8d4"
+  ],
+  "stylesheets_failed": [],
+  "colors": [
+    {
+      "hex": "#000000",
+      "uses": 40,
+      "share": 0.09
+    },
+    {
+      "hex": "#243A86",
+      "uses": 28,
+      "share": 0.063
+    },
+    {
+      "hex": "#F3EAD6",
+      "uses": 20,
+      "share": 0.045
+    },
+    {
+      "hex": "#FFFFFF",
+      "uses": 17,
+      "share": 0.038
+    },
+    {
+      "hex": "#C8242B",
+      "uses": 12,
+      "share": 0.027
+    },
+    {
+      "hex": "#FAF8F4",
+      "uses": 10,
+      "share": 0.023
+    },
+    {
+      "hex": "#2B4590",
+      "uses": 9,
+      "share": 0.02
+    },
+    {
+      "hex": "#131313",
+      "uses": 7,
+      "share": 0.016
+    },
+    {
+      "hex": "#1E2630",
+      "uses": 7,
+      "share": 0.016
+    },
+    {
+      "hex": "#3B2A22",
+      "uses": 6,
+      "share": 0.014
+    },
+    {
+      "hex": "#8DB0DD",
+      "uses": 6,
+      "share": 0.014
+    },
+    {
+      "hex": "#FBF7EE",
+      "uses": 6,
+      "share": 0.014
+    },
+    {
+      "hex": "#8A5A12",
+      "uses": 6,
+      "share": 0.014
+    },
+    {
+      "hex": "#11151A",
+      "uses": 6,
+      "share": 0.014
+    },
+    {
+      "hex": "#D9C6A0",
+      "uses": 6,
+      "share": 0.014
+    },
+    {
+      "hex": "#ECE8DF",
+      "uses": 6,
+      "share": 0.014
+    },
+    {
+      "hex": "#ECE0C5",
+      "uses": 6,
+      "share": 0.014
+    },
+    {
+      "hex": "#24497A",
+      "uses": 5,
+      "share": 0.011
+    },
+    {
+      "hex": "#A8552F",
+      "uses": 5,
+      "share": 0.011
+    },
+    {
+      "hex": "#CFAB62",
+      "uses": 5,
+      "share": 0.011
+    },
+    {
+      "hex": "#F9A800",
+      "uses": 4,
+      "share": 0.009
+    },
+    {
+      "hex": "#2F251E",
+      "uses": 4,
+      "share": 0.009
+    },
+    {
+      "hex": "#3D5A8C",
+      "uses": 4,
+      "share": 0.009
+    },
+    {
+      "hex": "#CBB68E",
+      "uses": 4,
+      "share": 0.009
+    },
+    {
+      "hex": "#1B1D20",
+      "uses": 4,
+      "share": 0.009
+    },
+    {
+      "hex": "#9AA5B1",
+      "uses": 4,
+      "share": 0.009
+    },
+    {
+      "hex": "#E6E6E6",
+      "uses": 4,
+      "share": 0.009
+    },
+    {
+      "hex": "#D6CFC2",
+      "uses": 4,
+      "share": 0.009
+    },
+    {
+      "hex": "#8A5D00",
+      "uses": 3,
+      "share": 0.007
+    },
+    {
+      "hex": "#A8842F",
+      "uses": 3,
+      "share": 0.007
+    }
+  ],
+  "font_families": [
+    {
+      "family": "\"Barlow Fallback\"",
+      "uses": 1
+    },
+    {
+      "family": "\"Barlow Condensed Fallback\"",
+      "uses": 1
+    },
+    {
+      "family": "IBM Plex Mono,ui-monospace,Menlo,monospace",
+      "uses": 1
+    }
+  ],
+  "font_faces": [
+    "Barlow Condensed Fallback",
+    "Barlow Fallback"
+  ],
+  "google_fonts": [
+    "Barlow"
+  ],
+  "variables": {
+    "--ground": "#1b1d20",
+    "--surface": "#25282c",
+    "--surface-sunken": "#141618",
+    "--ink": "#f2f2ef",
+    "--ink-muted": "#aab0b6",
+    "--hairline": "#3b3f45",
+    "--rule-strong": "#6f747b",
+    "--brass": "#f9a800",
+    "--on-brass": "#000000",
+    "--brass-wash": "#2d2614",
+    "--steel": "#8b98a5",
+    "--verified": "#f9a800",
+    "--flagged": "#ff6b3d",
+    "--focus": "#f9a800",
+    "--font-display": "\"Barlow Condensed\", \"Barlow Condensed Fallback\", \"Arial Narrow\", sans-serif",
+    "--font-sans": "\"Barlow\", \"Barlow Fallback\", \"Helvetica Neue\", Arial, sans-serif",
+    "--font-mono": "\"IBM Plex Mono\", ui-monospace, \"SFMono-Regular\", Menlo, monospace",
+    "--sig-ok": "#5fbf8a",
+    "--sig-watch": "#f2b233",
+    "--sig-act": "#ff6b4a",
+    "--sig-blue": "#4d9bff",
+    "--sig-idle": "#a58a52",
+    "--map-floor": "#10213d",
+    "--map-floor-s": "#0a162a",
+    "--map-floor-e": "#0d1b33",
+    "--map-grid": "#1d3a66",
+    "--map-area": "#17335f",
+    "--map-area-s": "#0f2445",
+    "--map-area-e": "#132b52",
+    "--map-edge": "#4d8ae6",
+    "--map-ink": "#cfe0ff",
+    "--anatomy-page": "#0b0b0b",
+    "--anatomy-card": "#131313",
+    "--anatomy-text": "#a3a3a3",
+    "--anatomy-strong": "#e6e6e6",
+    "--anatomy-muted": "#6e6e6e",
+    "--anatomy-paper": "#131313",
+    "--anatomy-face": "#1b1b1b",
+    "--anatomy-top": "#1c1c1c",
+    "--anatomy-shade-0": "#0f0f0f",
+    "--anatomy-shade-1": "#121212",
+    "--anatomy-shade-2": "#151515",
+    "--anatomy-shade-3": "#181818",
+    "--anatomy-lit-top": "#262626",
+    "--anatomy-lit-shade": "#1d1d1d",
+    "--anatomy-hi": "#d4d4d4",
+    "--anatomy-mid": "#6a6a6a",
+    "--anatomy-lo": "#3e3e3e",
+    "--anatomy-faint": "#2a2a2a",
+    "--anatomy-lit": "#ffffff",
+    "--anatomy-halo": "#050505",
+    "--anatomy-dot": "#e6e6e6",
+    "--anatomy-red": "#ff6b6b",
+    "--anatomy-green": "#6be0a0",
+    "--anatomy-blue": "#6b9bff",
+    "--anatomy-mono": "ui-monospace,\"SF Mono\",Menlo,Consolas,monospace",
+    "--anatomy-lift": "inset 0 1px 0 0 #ffffff,0 0 0 1px #0000000f,0 1px 1px -.5px #0000000a,0 3px 3px -1.5px #0000000a,0 6px 6px -3px #0000000a,0 12px 12px -6px #0000000a",
+    "--surface-raised": "#2e3237",
+    "--on-accent": "#000",
+    "--accent-hover": "#ffc23d"
+  },
+  "theme_color": "#000000",
+  "note": "Counts are uses in the CSS, not area on the page. A colour enters the tokens only if it is used often or seen on the page."
+}
