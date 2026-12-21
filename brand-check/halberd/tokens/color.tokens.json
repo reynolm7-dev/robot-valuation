@@ -17,7 +17,8 @@
           "role": "background",
           "share": 0.846,
           "source": "sources/app-*.png, 4 screenshots (colors): in 4 of 4; app-styles.json (live app, computed styles by area): 98% of page area; site/app/tempera.css --ground",
-          "confidence": "observed"
+          "confidence": "observed",
+          "lineage": "The ground of tempera panels and manuscripts"
         }
       }
     },
@@ -38,7 +39,8 @@
           "role": "background",
           "share": 0.028,
           "source": "sources/app-*.png, 4 screenshots (colors): in 4 of 4; site/app/tempera.css --surface",
-          "confidence": "observed"
+          "confidence": "observed",
+          "lineage": "Prepared calfskin, the finest ground"
         }
       }
     },
@@ -99,7 +101,8 @@
         "brand": {
           "role": "ink",
           "source": "app-styles.json (live app, computed styles by area); site/app/tempera.css --ink",
-          "confidence": "observed"
+          "confidence": "observed",
+          "lineage": "Iron-gall ink, the draughtsman\u2019s line"
         }
       }
     },
@@ -139,7 +142,8 @@
         "brand": {
           "role": "primary",
           "source": "app-styles.json (live app, computed styles by area): link text and borders; site/app/tempera.css --accent; docs/platform/25-design-direction.md",
-          "confidence": "stated"
+          "confidence": "stated",
+          "lineage": "Ultramarine from lapis lazuli: the Virgin\u2019s and the sky\u2019s blue in Raphael and Uccello"
         }
       }
     },
@@ -159,7 +163,8 @@
         "brand": {
           "role": "secondary",
           "source": "site/app/tempera.css --support, --st-ok; docs/platform/25-design-direction.md",
-          "confidence": "stated"
+          "confidence": "stated",
+          "lineage": "Green earth, the tempera underpaint and Uccello\u2019s meadows"
         }
       }
     },
@@ -179,7 +184,8 @@
         "brand": {
           "role": "accent",
           "source": "site/app/tempera.css --st-watch",
-          "confidence": "stated"
+          "confidence": "stated",
+          "lineage": "Yellow ochre, the earth of the ground and the armour\u2019s shadows"
         }
       }
     },
@@ -199,7 +205,8 @@
         "brand": {
           "role": "accent",
           "source": "site/app/tempera.css --st-act; docs/platform/25-design-direction.md (vermilion only for faults)",
-          "confidence": "stated"
+          "confidence": "stated",
+          "lineage": "The dragon\u2019s red: the wounds and the beast in Uccello\u2019s Saint George"
         }
       }
     }

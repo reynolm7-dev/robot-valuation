@@ -1,8 +1,8 @@
 {
   "brand": "halberd",
   "name": "Halberd",
-  "approved": false,
-  "approved_on": null,
+  "approved": true,
+  "approved_on": "2026-12-21",
   "updated": "2026-12-21",
   "format": "DTCG 2025.10"
 }

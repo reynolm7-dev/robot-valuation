@@ -1,0 +1,108 @@
+{
+  "asset": "docs/design-references/renaissance/images/uccello-st-george-paris.jpg",
+  "palette": [
+    {
+      "hex": "#4B282A",
+      "share": 0.12,
+      "nearest": "color.ink",
+      "nearest_hex": "#2F251E",
+      "delta_e": 13.0,
+      "class": "off"
+    },
+    {
+      "hex": "#6C3737",
+      "share": 0.116,
+      "nearest": "color.vermilion",
+      "nearest_hex": "#C0262D",
+      "delta_e": 17.6,
+      "class": "off"
+    },
+    {
+      "hex": "#5F2F32",
+      "share": 0.116,
+      "nearest": "color.ink",
+      "nearest_hex": "#2F251E",
+      "delta_e": 17.0,
+      "class": "off"
+    },
+    {
+      "hex": "#391317",
+      "share": 0.115,
+      "nearest": "color.ink",
+      "nearest_hex": "#2F251E",
+      "delta_e": 14.2,
+      "class": "off"
+    },
+    {
+      "hex": "#7F4D49",
+      "share": 0.097,
+      "nearest": "color.vermilion",
+      "nearest_hex": "#C0262D",
+      "delta_e": 15.3,
+      "class": "off"
+    },
+    {
+      "hex": "#694C48",
+      "share": 0.08,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 11.0,
+      "class": "off"
+    },
+    {
+      "hex": "#9C6965",
+      "share": 0.068,
+      "nearest": "color.vermilion",
+      "nearest_hex": "#C0262D",
+      "delta_e": 16.8,
+      "class": "off"
+    },
+    {
+      "hex": "#915451",
+      "share": 0.066,
+      "nearest": "color.vermilion",
+      "nearest_hex": "#C0262D",
+      "delta_e": 13.1,
+      "class": "off"
+    },
+    {
+      "hex": "#9C7B74",
+      "share": 0.065,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 17.6,
+      "class": "off"
+    },
+    {
+      "hex": "#7B6662",
+      "share": 0.065,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 9.2,
+      "class": "off"
+    },
+    {
+      "hex": "#B29589",
+      "share": 0.059,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 18.7,
+      "class": "off"
+    },
+    {
+      "hex": "#8E323A",
+      "share": 0.033,
+      "nearest": "color.vermilion",
+      "nearest_hex": "#C0262D",
+      "delta_e": 11.2,
+      "class": "off"
+    }
+  ],
+  "shares": {
+    "match": 0.0,
+    "close": 0.0,
+    "off": 1.0
+  },
+  "color_token_score": 0,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

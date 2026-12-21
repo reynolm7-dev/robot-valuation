@@ -9,3 +9,6 @@ One line each: what it is, where it came from, the date read.
 - `site/app/tempera.css` and `site/app/venetian.css`, the app's tokens, 21 Dec 2026.
 - `docs/platform/25-design-direction.md`, the owner's design decisions, Dec 2026.
 - The owner's standing rules for copy, claims and the frontend, Dec 2026.
+- Paolo Uccello, *Saint George and the Dragon*, Musée Jacquemart-André, Paris, c. 1430 to 1435: local copy in docs/design-references/renaissance/images/uccello-st-george-paris.jpg (public domain, PD-Art), measured with `compare` (sources/uccello-paris.colour.json), 21 Dec 2026.
+- Paolo Uccello, *Saint George and the Dragon*, National Gallery, London, c. 1470: palette sampled earlier in docs/design-references/renaissance/colour-system.md; file https://commons.wikimedia.org/wiki/File:Paolo_Uccello_Heiliger_Georg_und_der_Drachen_1_470.jpg (public domain, PD-Art). Download rate-limited on 21 Dec 2026.
+- Raphael, *Saint George and the Dragon*, National Gallery of Art, Washington, c. 1506: https://commons.wikimedia.org/wiki/File:Raphael_-_Saint_George_and_the_Dragon_-_Google_Art_Project.jpg (public domain). Not yet downloaded or measured (rate-limited, 21 Dec 2026). Named by the owner as a lead reference, 21 Dec 2026.

@@ -2,6 +2,14 @@
 
 Halberd is the factory's record and its eyes on the floor: robot and machine monitoring for small and mid-sized manufacturers, in a light tempera look (parchment, iron-gall ink, lapis, terre verte, vermilion for faults). This kit covers the app; see Gaps for the public website.
 
+## Lineage
+
+Halberd is the renaissance of manufacturing, and its house picture is Saint George and the Dragon: the knight against the beast, as the factory against its faults. Two paintings lead.
+
+- **Paolo Uccello, *Saint George and the Dragon*** (National Gallery, London, c. 1470; an earlier version in the Musée Jacquemart-André, Paris, c. 1430 to 1435). Uccello gives Halberd its geometry: a floor laid out in perspective like a measured plan, the lance as one hard diagonal from the knight to the dragon's eye, flat fields of dusty colour, and a few saturated figures against them. In the app: the isometric floor, the fine red line from a fault to its consequence, flat tempera grounds with saturated robot bodies.
+- **Raphael, *Saint George and the Dragon*** (National Gallery of Art, Washington, c. 1506; a smaller version in the Louvre, Paris, c. 1503 to 1505). Raphael gives Halberd its calm: a clear composition, an open landscape, the danger drawn small and certain, everything in its place. In the app: open layouts with few boxes, one thing to look at, a calm tone even when something is wrong.
+- **The pigments.** The tokens are named for the painters' materials: parchment and vellum for the ground, iron-gall ink, lapis (ultramarine) for what you can act on, terre verte for good news, ochre for watch, and vermilion, the dragon's red, for faults alone. The names and their roles come from the paintings; the exact colours are lighter and were set for screens (see Gaps).
+
 ## Rules
 
 **R1 · The ground is parchment.** must
@@ -44,6 +52,10 @@ Check: judged; no generic placeholder shapes, no stock or cartoon people, no cop
 Why: the owner's claim rules.
 Check: judged; no claim that Halberd monitors humanoids or AMRs today ("support in development"); no "read-only" claim and no promise it never commands robots; no "Shopify" or "pit crew"; a real maker's name carries a no-affiliation note.
 
+**R11 · Renaissance by its geometry, never by copies.** should
+Why: the brand comes from Uccello's and Raphael's Saint George and the Dragon (see Lineage); the owner's rule is never to embed reproductions of artworks in the product, and the rejected drawn remake (21 Dec 2026) showed that pastiche does not land.
+Check: judged; the Saint George idea shows through perspective, the diagonal, flat fields with one saturated figure, the pigment palette and a calm composition. A reproduced painting, a costumed knight, a cartoon dragon or a faux-antique texture inside the product fails.
+
 ## Layout
 
 - Left aligned, one column of reading text up to 760 px; the floor or the drawing takes the width beside or above it (sources/app-overview.png, app-robot-record.png).
@@ -53,6 +65,8 @@ Check: judged; no claim that Halberd monitors humanoids or AMRs today ("support 
 
 ## Imagery
 
+- Composition from the two Saint Georges: one hard diagonal (Uccello's lance) from the cause to the thing it hits; the problem drawn small and exact (Raphael's dragon), never a scene of alarm.
+- Perspective as structure: the floor reads as a measured plan in perspective, like Uccello's meadow laid out in fields.
 - Fine lapis line drawings of robots and machines on a faint grid, like a draughtsman's plate (app-robot-record.png).
 - An isometric model of the factory floor in flat dusty tempera colours (app-overview.png).
 - Plans drawn in ink with dimensions (app-map.png).
@@ -60,6 +74,7 @@ Check: judged; no claim that Halberd monitors humanoids or AMRs today ("support 
 
 ## Voice
 
+- The story under the words: Saint George and the dragon. The factory is the hero, the fault is the dragon, Halberd is the weapon in its hand. Told through what the factory did, never as knights and dragons in the copy.
 - Plain, specific and calm, from the factory's side: what happened, what it cost or saved, what to do next.
 - Lead with output and wins, then the to-dos with their payoff.
 - Buttons start with a verb and say what happens: "Make it a task", "Dismiss", "Add a task".
@@ -68,6 +83,7 @@ Check: judged; no claim that Halberd monitors humanoids or AMRs today ("support 
 
 ## Gaps
 
+- **The paintings' own colours.** The Paris Uccello measured off every token (sources/uccello-paris.colour.json, closest ΔE 9); the London Uccello's sampled palette (docs/design-references/renaissance/colour-system.md) comes closest at ink, ΔE 4.8, then ochre and hairline near ΔE 7.6. The tokens are lighter screen colours named for the pigments, not samples. Raphael's Washington painting has not been measured: Wikimedia Commons was rate-limiting downloads on 21 Dec 2026; its file is linked in sources.md.
 - **The public website is on the old look.** sources/public-home.png and public-site-styles.json show charcoal `#1B1D20` (26% of the home page), Barlow and Grenze and amber `#F9A800`. It would fail R1 and R4. The owner's word on whether the site moves to the tempera look fills this.
 - **Logo.** No rule for the crest and wordmark's size, place or clear space; a logo file or a decision fills it.
 - **Future art.** The owner plans detailed art from Higgsfield when there is budget; its palette joins the kit once a few pieces exist.
