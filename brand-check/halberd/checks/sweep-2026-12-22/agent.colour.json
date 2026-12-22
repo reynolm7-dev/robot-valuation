@@ -1,0 +1,60 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-22/shots/agent.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.868,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#FBF7EE",
+      "share": 0.058,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#E7E1D2",
+      "share": 0.027,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 2.6,
+      "class": "match"
+    },
+    {
+      "hex": "#CFC5B2",
+      "share": 0.024,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 3.4,
+      "class": "close"
+    },
+    {
+      "hex": "#68656A",
+      "share": 0.023,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 12.1,
+      "class": "off"
+    },
+    {
+      "hex": "#FEFEFE",
+      "share": 0.0,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 4.5,
+      "class": "close"
+    }
+  ],
+  "shares": {
+    "match": 0.953,
+    "close": 0.024,
+    "off": 0.023
+  },
+  "color_token_score": 97,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

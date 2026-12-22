@@ -1,0 +1,68 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-22/shots/sign-in.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.618,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#FBF7EE",
+      "share": 0.125,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#B8A07D",
+      "share": 0.07,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 13.6,
+      "class": "off"
+    },
+    {
+      "hex": "#DCBB8E",
+      "share": 0.068,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 9.6,
+      "class": "off"
+    },
+    {
+      "hex": "#634D37",
+      "share": 0.067,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 5.8,
+      "class": "close"
+    },
+    {
+      "hex": "#E8C695",
+      "share": 0.051,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 9.1,
+      "class": "off"
+    },
+    {
+      "hex": "#FEFEFE",
+      "share": 0.0,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 4.5,
+      "class": "close"
+    }
+  ],
+  "shares": {
+    "match": 0.744,
+    "close": 0.067,
+    "off": 0.189
+  },
+  "color_token_score": 78,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

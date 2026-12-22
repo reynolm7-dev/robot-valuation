@@ -9,7 +9,7 @@ People can read, add, edit and close goals, known problems and decisions from th
 
 ## Changes
 - `site/app/agent-page.js`: `knowHtml` lists notes grouped by kind, with an "Add a note" form (kind, text, subject, and the fields for that kind).
-- `site/app/agent.css`: `.ax-fact*` styles.
+- `site/app/app.css`, Agent part: `.ax-fact*` styles (a file of its own until 22 Dec 2026).
 
 ## Data structures
 None new.

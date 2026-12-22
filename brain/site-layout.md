@@ -36,7 +36,7 @@
 - Don't add a `top` class to a card row: `.top` is the site header's class.
 - Charts are inline SVG inside `<div class="tline">`. Draw them in a viewBox about 1000 wide so the text keeps its size
   once it is scaled to the card. Every mark is a link (`<a>` with a `<title>`) to the record behind it.
-- Status is always `sigIcon` with a word (`stat` or `ptag2`). Figures say whether they are measured, calculated,
+- Status is always `mark(level)` (`site/app/marks.js`) with its word. Figures say whether they are measured, calculated,
   estimated or projected with `basis(k)` (Financials, Intelligence). On Safety, colour is kept for emergency stops.
 - The Safety page's checks only cover what Halberd can see in its own data and settings. Don't add any check it
   can't verify, such as risk assessments or training.
@@ -48,8 +48,8 @@
   name), so charging docks and restricted zones don't depend on how an area is named. The floor plan editor saves to
   settings `areas` (name, kind, x, y, w, h) and `place` (robot or machine key to area name). Mobile robots and humanoids
   still stand where their own software says. While editing, `mapView.draft` drives the plan, so the preview is live.
-- `table.stack-sm` hides its `thead` (or a first row of `th`) on phones. Hiding plain `tr:first-child` used to drop
-  the first data row from any table that has a `thead`.
+- `table.stack-sm` reads as a list on phones: the first cell heads its row, and every other cell stands beside its own
+  heading, which `headTables()` in `app.js` writes from the table's head.
 - A robot that is still learning has no `outcome`, so `armRows` works out uptime and utilisation from the canonical
   `tally` for the window. Learning robots still get no findings, and the panel says so with `learnNote`.
 - The weekly report's headline verdict must cover the wear trend and spares, not just this week's findings
@@ -63,7 +63,7 @@
   `gateway.connectors`. Webhooks are Needs setup unless settings `hooks` has them (never in a demo).
 - The equipment list is kept in localStorage per site (`halberd.equipment.<site id>`): the Factory Workspace has no
   equipment store and is not linked to a monitoring site.
-- Plain `<button>` with no class picks up the brass primary style: give filter buttons `ktab` (or another segmented class).
+- A plain `<button>` with no class is the solid main action: put filter buttons in a `.seg` group.
 
 ## Agent-first sidebar (since 17 Dec 2026)
 
@@ -72,9 +72,11 @@
   in `command.js`). Old in-app links to `#/tasks?robot=` were changed to `#/worklog`.
 - A `section` with an `h2` gets the `win` frame on wide pages, so don't give a list inside it its own border.
 - Breadcrumbs take the section name from the rail link's text nodes only, so a count badge (`.railn`) stays out.
-- The Agent page (`site/app/agent-page.js`) is a two-column desk on the `wide` layout: `.ag-note` (paper colours in its
-  own `--p*` variables, white in the light theme) and `.ag-side` (Ask Halberd). Both are excluded from the `win` frames in
-  `frameSections`. Its jobs come from `jobSuggestions(kit)` in `work-page.js`, the same list as Tasks and the rail count:
-  insights first, then Watch findings only up to three. A plain `<button>` with no class gets the primary style from
-  `system.css` (`button:not([class])`), so give note buttons a class.
+- The Agent page (`site/app/agent-page.js`, classes `ax-*`) is left out of the `win` frames in `frameSections`.
+  Its jobs come from `jobSuggestions(kit)` in `work-page.js`, the same list as Tasks and the rail count:
+  insights first, then Watch findings only up to three. A plain `<button>` with no class gets the primary style, so give
+  note buttons a class.
+- A drawing or chart with links or buttons inside takes `role="group"`, not `role="img"`: a screen reader stops at an image
+  and never reaches what is in it. Panels inside `main` are `<div role="region" aria-label="…">`, not `<aside>`. A heading
+  that has to keep its look but not its level takes `aria-level`.
 - Rules are called Routines in the interface; code, routes (`#/rules`) and the `rules` settings key keep the old name.

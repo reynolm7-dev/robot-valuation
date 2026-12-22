@@ -4,6 +4,7 @@
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
 const BASE = process.argv[2] || 'http://localhost:8130/';
 const DIST = path.join(__dirname, '..', '..', 'dist');
+const ONLY = process.env.SWEEP_ONLY;   // one part alone, such as phone-vault, to run the four parts side by side
 let fails = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } else if (process.env.VERBOSE) console.log('ok   ' + m); };
 
 // every built page except the offline 404 and the brand kit's raw files
@@ -20,7 +21,8 @@ const BAD_TEXT = /\bNaN\b|\bundefined\b|\[object Object\]/;
 async function check(p, label) {
   const t = await p.evaluate(() => document.body.innerText);
   const m = t.match(BAD_TEXT); ok(!m, `${label}: no "${m ? m[0] : 'NaN/undefined'}" on the page` + (m ? ` (…${t.slice(Math.max(0, m.index - 40), m.index + 20).replace(/\s+/g, ' ')}…)` : ''));
-  const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  // Against the screen, not innerWidth: a phone's window grows to fit a page that is too wide, so the two always match.
+  const over = await p.evaluate(vw => document.documentElement.scrollWidth - vw, p.viewportSize().width);
   ok(over <= 0, `${label}: no sideways scroll` + (over > 0 ? ` (${over}px over)` : ''));
 }
 
@@ -28,6 +30,7 @@ async function check(p, label) {
   const b = await chromium.launch(); let n = 0;
   const views = [['desktop', 1440, 900], ['phone', 390, 844]], themes = ['vault', 'porcelain'];
   for (const [vp, w, h] of views) for (const theme of themes) {
+    if (ONLY && ONLY !== `${vp}-${theme}`) continue;
     const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: vp === 'phone', hasTouch: vp === 'phone' });
     await ctx.addInitScript(t => { try { localStorage.setItem('assay-theme', t); } catch (e) {} window.print = () => {}; }, theme);
     const p = await ctx.newPage(); const errs = [];
@@ -54,6 +57,7 @@ async function check(p, label) {
     await tab('#/today', '#hout .rtot', 'today');
     await tab('#/periods', '.anline', 'periods');
     for (const [h, sel] of [['overview', '.fv'], ['fleet', '#fleetRows tr'], ['worklog', '.planned'], ['tasks', '.wk-grp'], ['production', '.ftable'], ['map', '.mapwrap svg'], ['maintenance', '.ftable'], ['intelligence', '.otable'], ['financials', '.ftable'], ['safety', '.kpis'], ['dayone', '#d1Text']]) await tab('#/' + h, sel, h);
+    await p.evaluate(() => { location.hash = '#/map'; }); await p.click('#mapEdit2'); await p.waitForSelector('#planForm'); await check(p, `${tag} demo floor plan editor`); n++;
     await tab('#/money', '.moneytable', 'money');
     await tab('#/jobs', '.jobtable', 'jobs');
     await tab('#/timeline', '.tlfilter', 'timeline');
@@ -78,12 +82,19 @@ async function check(p, label) {
     await tab('#/reports', '#page table a', 'reports');
     await p.click('#page table a'); await p.waitForSelector('#printReport');
     await tab('#/settings', '#settingsForm', 'settings');
+    // A tick box takes its own click: the working days once lay over each other, so Monday's click changed Tuesday.
+    const astray = await p.evaluate(() => [...document.querySelectorAll('#settingsForm input[type="checkbox"]')].filter(x => { x.scrollIntoView({ block: 'center' }); const r = x.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== x; }).map(x => `${x.name} ${x.value}`));
+    ok(!astray.length, `${tag} settings: every tick box takes its own click ${astray.join(', ')}`);
     await p.click('#settingsForm button'); await p.waitForSelector('#msg:not([hidden])');
     await tab('#/connect', '#page h1', 'connect');
     ok(!errs.length, `${tag} demo factory: no errors ${errs.join(' | ')}`);
     // 3b. the mixed fleet: humanoids and mobile robots beside the arms, in every command centre section
     errs.length = 0;
     await p.goto(BASE + 'app/?demo=mixed#/overview'); await p.waitForSelector('.fv', { timeout: 30000 }); await check(p, `${tag} mixed overview`); n++;
+    // What needs you opens its details at a readable width: on a phone they were once squeezed to nothing beside the floor.
+    await p.click('.nylist .nyi'); await p.click('#ovCardWhy'); await p.waitForSelector('#ovPanelH');
+    const wide = await p.evaluate(() => document.getElementById('ovMargin').clientWidth); ok(wide >= 280, `${tag} mixed overview: details open at a readable width (${wide}px)`);
+    await check(p, `${tag} mixed overview, details`); n++; await p.click('.fpback');
     if (w > 900) { await p.click('#hzPlan'); await p.waitForSelector('.fv.plan', { timeout: 30000 }); await check(p, `${tag} mixed planning`); n++; await p.click('#plBack'); await p.waitForSelector('.fv:not(.plan)'); }
     for (const [h, sel] of [['fleet', '#fleetRows tr'], ['fleet/H-014', '.ws-call'], ['fleet/AMR-008', '.ws-call'], ['fleet/H-014/day', '.ws-bsvg'], ['machine/x-lathe', '.ws-call'], ['worklog', '#taskList table'], ['tasks', '#wkApprove'], ['production', '#pFin'], ['maintenance', '.ftable'], ['intelligence', '.heatmap'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, 'mixed ' + h);
     await tab('#/map', '.mapwrap svg', 'mixed map');
@@ -103,6 +114,6 @@ async function check(p, label) {
     await ctx.close();
   }
   await b.close();
-  console.log(`${n} page views across ${pages.length} pages, ${views.length} widths, ${themes.length} themes`);
+  console.log(`${n} page views across ${pages.length} pages, ${ONLY || `${views.length} widths, ${themes.length} themes`}`);
   console.log(fails ? `\n${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 })();

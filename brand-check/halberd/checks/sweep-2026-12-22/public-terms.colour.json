@@ -1,0 +1,100 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-22/shots/public-terms.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.96,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#DDD2BC",
+      "share": 0.007,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 0.8,
+      "class": "match"
+    },
+    {
+      "hex": "#30261F",
+      "share": 0.007,
+      "nearest": "color.ink",
+      "nearest_hex": "#2F251E",
+      "delta_e": 0.3,
+      "class": "match"
+    },
+    {
+      "hex": "#675C52",
+      "share": 0.005,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 2.9,
+      "class": "match"
+    },
+    {
+      "hex": "#ADA496",
+      "share": 0.004,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 12.4,
+      "class": "off"
+    },
+    {
+      "hex": "#CAC1B2",
+      "share": 0.004,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 5.1,
+      "class": "close"
+    },
+    {
+      "hex": "#3C4057",
+      "share": 0.004,
+      "nearest": "color.lapis",
+      "nearest_hex": "#2B4590",
+      "delta_e": 13.1,
+      "class": "off"
+    },
+    {
+      "hex": "#91877B",
+      "share": 0.003,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 17.3,
+      "class": "off"
+    },
+    {
+      "hex": "#7E7468",
+      "share": 0.003,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 9.6,
+      "class": "off"
+    },
+    {
+      "hex": "#E5DDCD",
+      "share": 0.003,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 3.3,
+      "class": "close"
+    },
+    {
+      "hex": "#FFFFFF",
+      "share": 0.0,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 4.6,
+      "class": "close"
+    }
+  ],
+  "shares": {
+    "match": 0.978,
+    "close": 0.007,
+    "off": 0.015
+  },
+  "color_token_score": 98,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

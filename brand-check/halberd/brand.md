@@ -25,7 +25,7 @@ Why: lapis marks links, buttons, focus and selection (app-styles.json); 60-30-10
 Check: measured; lapis and its tints cover under 10% of the asset, and never a ground block.
 
 **R4 · Two typefaces: Cormorant Garamond and Source Sans 3.** must
-Why: the redesign chose them and dropped Grenze and Barlow (app-styles.json loaded fonts; venetian.css).
+Why: the redesign chose them and dropped Grenze and Barlow (app-styles.json loaded fonts; site/brand/assay.css).
 Check: judged; headings consistent with a high-contrast Garamond, everything else with a humanist sans. A third family, a blackletter, or a geometric or condensed sans fails.
 
 **R5 · Sentence case and quiet labels.** should
@@ -68,7 +68,7 @@ Check: judged; the Saint George idea shows through perspective, the diagonal, fl
 - Composition from the two Saint Georges: one hard diagonal (Uccello's lance) from the cause to the thing it hits; the problem drawn small and exact (Raphael's dragon), never a scene of alarm.
 - Perspective as structure: the floor reads as a measured plan in perspective, like Uccello's meadow laid out in fields.
 - Fine lapis line drawings of robots and machines on a faint grid, like a draughtsman's plate (app-robot-record.png).
-- An isometric model of the factory floor in flat dusty tempera colours (app-overview.png).
+- An isometric model of the factory floor: real equipment and our own machines, modelled in 3D and painted in the kit's dusty tempera colours, with one light and soft shadows (tools/floor-art/, 22 Dec 2026).
 - Plans drawn in ink with dimensions (app-map.png).
 - No photographs inside the app; art from Higgsfield is planned (see Gaps).
 

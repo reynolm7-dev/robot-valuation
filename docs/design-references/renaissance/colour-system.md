@@ -1,6 +1,6 @@
 # Halberd colour system: Venetian stone (proposal, December 2026)
 
-Status: **the app's default look (phase 4, 20 December 2026)**, in `site/app/venetian.css`. `look.js` sets `data-look="venetian"` on every app page. The old charcoal-and-brass look stays available for a while on a device that opens the app with `?look=classic` (or picks it on the design system page); `?look=venetian` goes back. The research behind it is in [README.md](README.md) and [board.html](board.html).
+Status: **history.** These colours were the app's look for a day (phase 4, 20 December 2026), before Uccello's parchment and lapis. The colours in use are in `site/brand/assay.css`, approved in `brand-check/halberd/`. The research behind this page is in [README.md](README.md) and [board.html](board.html).
 
 Direction: *Venetian Renaissance meets modern industrial intelligence.* Warm light grounds, restrained Venetian blue, sophisticated neutral surfaces, fine separators. The paintings give the relationships between colours, never pictures for the interface.
 

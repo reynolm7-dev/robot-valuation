@@ -1,0 +1,52 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-22/shots/robot-faults.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.937,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#6F6865",
+      "share": 0.024,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 8.1,
+      "class": "off"
+    },
+    {
+      "hex": "#E2D9C7",
+      "share": 0.018,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 2.9,
+      "class": "match"
+    },
+    {
+      "hex": "#C5BAA8",
+      "share": 0.015,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 6.1,
+      "class": "close"
+    },
+    {
+      "hex": "#FBF6ED",
+      "share": 0.007,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 0.5,
+      "class": "match"
+    }
+  ],
+  "shares": {
+    "match": 0.962,
+    "close": 0.015,
+    "off": 0.024
+  },
+  "color_token_score": 97,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

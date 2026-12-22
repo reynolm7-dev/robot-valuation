@@ -1,3 +1,5 @@
+import { footprint } from './layout.mjs';
+
 // What Try works out when someone draws a plan on the floor: each area's rate as what its robots can do against what
 // it needs. Simulated, always: it never mixes with readings, and its results are shown dashed and labelled.
 //
@@ -34,27 +36,31 @@ export function tryPlan(items, moves = {}, needs = {}) {
   return { before, after, changes, simulated: true };
 }
 
-// Where moved robots stand in a proposal: each moved item goes to a free spot in its new area, on a grid of about
-// 2.4 m, away from what already stands there. Returns a new layout (items copied) and, for each moved item, the spot it
+// Where moved robots stand in a proposal: each moved item goes to a spot in its new area clear of what already stands
+// there, the nearest to the middle; when there is none, to the one it covers least from. Items with a picture take its
+// room (layout.mjs), others 2.4 m round them. Returns a new layout (items copied) and, for each moved item, the spot it
 // came from, so the floor can draw the move as a dashed line from the old place to the new one.
-// layout: { areas, items: [{ id, area, x, y, kind }] }   moves: { [id]: areaId }
+// layout: { areas, items: [{ id, area, x, y, kind, pic?, run? }], props?, k? }   moves: { [id]: areaId }
 export function moveLayout(layout, moves = {}) {
-  const areas = layout.areas || [], byArea = Object.fromEntries(areas.map(a => [a.id, a]));
+  const k = layout.k || 1, byArea = Object.fromEntries((layout.areas || []).map(a => [a.id, a]));
+  const room = (it, x = it.x, y = it.y) => (it.pic ? footprint({ ...it, x, y }, k) : { x0: x - 1.2, y0: y - 1.2, x1: x + 1.2, y1: y + 1.2 });
   const from = {}, items = layout.items.map(it => ({ ...it }));
-  const taken = items.filter(it => !moves[it.id] || moves[it.id] === it.area).map(it => [it.x, it.y]);
+  const taken = [...items.filter(it => it.x != null && (!byArea[moves[it.id]] || moves[it.id] === it.area)), ...(layout.props || [])].map(it => room(it));
   for (const it of items) {
     const to = moves[it.id], a = byArea[to];
     if (!a || to === it.area) continue;
-    const gap = 2.4, cols = Math.max(1, Math.floor((a.w - 1) / gap)), rows = Math.max(1, Math.floor((a.h - 1) / gap));
-    let spot = null;
-    for (let r = 0; r < rows && !spot; r++) for (let c = 0; c < cols && !spot; c++) {
-      const x = a.x + (a.w - (cols - 1) * gap) / 2 + c * gap, y = a.y + (a.h - (rows - 1) * gap) / 2 + r * gap;
-      if (taken.every(([tx, ty]) => tx == null || Math.hypot(tx - x, ty - y) > gap * 0.8)) spot = [x, y];
+    const r = room(it, 0, 0), step = 0.4 * k, edge = 0.3 * k;
+    const lo = [a.x + edge - r.x0, a.y + edge - r.y0], hi = [a.x + a.w - edge - r.x1, a.y + a.h - edge - r.y1], mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
+    const line = i => (hi[i] <= lo[i] ? [mid[i]] : Array.from({ length: Math.floor((hi[i] - lo[i]) / step) + 1 }, (_, n) => lo[i] + n * step));
+    let best = null;
+    for (const y of line(1)) for (const x of line(0)) {
+      const b = room(it, x, y), hit = taken.reduce((n, t) => n + Math.max(0, Math.min(b.x1, t.x1) - Math.max(b.x0, t.x0)) * Math.max(0, Math.min(b.y1, t.y1) - Math.max(b.y0, t.y0)), 0);
+      const cost = hit * 1000 + Math.hypot(x - mid[0], y - mid[1]);
+      if (!best || cost < best.cost - 1e-9) best = { cost, x, y };
     }
-    spot ||= [a.x + a.w / 2, a.y + a.h / 2];
     from[it.id] = { x: it.x, y: it.y, area: it.area };
-    Object.assign(it, { area: to, x: spot[0], y: spot[1] });
-    taken.push(spot);
+    Object.assign(it, { area: to, x: best.x, y: best.y });
+    taken.push(room(it));
   }
   return { layout: { ...layout, items }, from };
 }

@@ -1,6 +1,7 @@
 // HTML for the analysis in engine/insights.js: downtime by cause, OEE, week on week, and the journal of goals.
 // Plain functions of their data; app.js works the data out and places the HTML.
 import { esc } from './api.js';
+import { mark } from './marks.js';
 import { HEADLINE } from './engine/scorecard.js';
 
 const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
@@ -69,7 +70,7 @@ export function journalHtml(entries) {
   return `<p class="lead">Goals set from this week's findings, one for each check that isn't OK. Each is checked against the latest day of data and ticked off when it's met. <b>${met} of ${all.length}</b> met.</p>
 ${entries.filter(e => e.goals.length).map(e => `<section class="jentry"><h2><a href="${e.href}">${esc(e.name)}</a></h2>
 <ul class="goals">${e.goals.map(g => `<li class="${g.met ? 'met' : ''}">
-<svg class="mark ${g.met ? 'ok' : 'open'}" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="16" height="16"/>${g.met ? '<path d="M6 10l3 3 5-6"/>' : ''}</svg>
+${mark(g.met ? 'ok' : 'todo')}
 <div><b>${esc(g.title)}</b><span class="vh">${g.met ? ', met' : ', not met yet'}</span>
 <div class="gbar" role="progressbar" aria-label="${esc(g.title)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(g.progress * 100)}"><span style="width:${(g.progress * 100).toFixed(1)}%"></span></div>
 <p class="small">${esc(g.detail)}</p></div></li>`).join('')}</ul></section>`).join('')}`;

@@ -4,6 +4,7 @@
 // the page. On a real site the panel shows the robot and says that Halberd does not command machines.
 import { simState, describeAction, controlAdapter, SPEEDS } from './engine/sim.js';
 import { allRows, simSummary } from './command.js';
+import { mark } from './marks.js';
 
 let S = null, H = null, openId = null, lastNote = '', host = null, pending = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -109,14 +110,14 @@ function render(keepFocus = false, focusIn = false) {
 <button type="button" class="ctxclose" id="ctxClose" aria-label="Close the panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <dl class="ctxfacts"><div><dt>Now</dt><dd><span class="ctxst st-${esc((r.status || 'Offline').toLowerCase())}">${esc(r.status || 'Offline')}</span>${r.task ? `<span class="small muted">${esc(r.task)}</span>` : ''}</dd></div>
 <div><dt>Health</dt><dd>${esc(lvlWord)}</dd></div><div><dt>Utilisation, 7 days</dt><dd>${pc(r.utilisation)}</dd></div>${r.battery != null ? `<div><dt>Battery</dt><dd>${Math.round(r.battery)}%</dd></div>` : ''}</dl>
-${f.length ? `<ul class="ctxfind">${f.map(x => `<li class="${x.level}"><b>${esc(x.check)}</b><span class="small muted">${esc(x.detail || '')}</span></li>`).join('')}</ul>` : ''}`;
+${f.length ? `<ul class="ctxfind">${f.map(x => `<li>${mark(x.level)}<b>${esc(x.check)}</b><span class="small muted">${esc(x.detail || '')}</span></li>`).join('')}</ul>` : ''}`;
   p.innerHTML = `${head}
 ${demo ? `<section class="ctxctl" aria-labelledby="ctxCtlH"><h3 id="ctxCtlH">Controls <span class="prov simulated">Simulated</span></h3>
 <p class="small muted">A demo: these change what this demo shows, in this browser. Nothing is sent to a machine.</p>
 ${confirmHtml}<div class="ctxrow"><button type="button" class="${a.running ? 'secondary' : ''} ctxbig" data-do="${a.running ? 'stop' : 'start'}">${a.running ? 'Stop' : 'Start'}</button>
 <button type="button" class="quiet" data-do="${a.available ? 'unavailable' : 'available'}">${a.available ? 'Take out of service' : 'Return to service'}</button></div>
 ${tasks.length > 1 ? `<label class="ctxfield">Task<select id="ctxTask">${tasks.map(t => `<option value="${esc(t)}"${(a.task || own) === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}
-<fieldset class="ctxfield ctxspeed"><legend>Speed</legend><div class="ktabs">${SPEEDS.map(v => `<button type="button" class="ktab${a.speed === v ? ' on' : ''}" aria-pressed="${a.speed === v}" data-speed="${v}">${Math.round(v * 100)}%</button>`).join('')}</div></fieldset>
+<fieldset class="ctxfield ctxspeed"><legend>Speed</legend><div class="seg">${SPEEDS.map(v => `<button type="button" aria-pressed="${a.speed === v}" data-speed="${v}">${Math.round(v * 100)}%</button>`).join('')}</div></fieldset>
 <form class="ctxfield ctxreq" id="ctxReq"><label for="ctxReqNote">Request maintenance</label><div class="ctxrow"><input id="ctxReqNote" maxlength="120" placeholder="What needs a look, for example: gripper loose"><button type="submit" class="secondary">Request</button></div></form>
 ${reqs.length ? `<ul class="ctxreqs">${reqs.map(q => `<li><span>${esc(q.note || 'Maintenance requested')} <span class="small muted">${esc(ago(q.at))}</span></span><button type="button" class="linkbtn" data-close="${esc(q.id)}">Close</button></li>`).join('')}</ul>` : ''}
 <p class="ctxnote" role="status" aria-live="polite">${esc(lastNote)}${lastNote && S.actions.length ? ' <button type="button" class="linkbtn" id="ctxUndo">Undo</button>' : ''}</p>

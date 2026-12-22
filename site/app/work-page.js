@@ -70,12 +70,12 @@ export function workPage({ state, page, pageHead, words = n => String(n), say, s
   const assetOpts = rows.map(r => `<option value="${esc(r.href || '')}">${esc(r.name)}</option>`).join('');
 
   const sugRow = (s, k) => `<li class="wk-row"><div class="wk-main"><p class="wk-t">${esc(s.title)}</p>
-<p class="small">${esc(s.action)}</p><p class="small muted"><span class="wk-tag halberd">Suggested by Halberd</span>${s.href ? ` <a href="${esc(s.href)}">See the evidence</a>` : ''}</p></div>
+<p class="small">${esc(s.action)}</p><p class="small muted">Suggested by Halberd.${s.href ? ` <a href="${esc(s.href)}">See the evidence</a>` : ''}</p></div>
 <div class="wk-acts"><details class="wk-approve"><summary class="btn small">Approve</summary>
 <form data-approve="${k}" class="wk-form"><label>Owner <input name="owner" maxlength="80" autocomplete="off" placeholder="Name or team"></label><label>Due <input name="due" type="date"></label><button type="submit" class="small">Make it a task</button></form></details>
-<button type="button" class="secondary small" data-dismiss="${k}">Dismiss</button></div></li>`;
+<button type="button" class="quiet small" data-dismiss="${k}">Dismiss</button></div></li>`;
   const taskRow = t => `<li class="wk-row"><div class="wk-main"><p class="wk-t">${t.href ? `<a href="${esc(t.href)}">${esc(t.title)}</a>` : esc(t.title)}</p>
-${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted"><span class="wk-tag ${t.source === 'halberd' ? 'halberd' : 'person'}">${esc(madeBy(t))}</span> ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} ${dueText(t.due)}</p></div>
+${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted">${esc(madeBy(t))}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} ${dueText(t.due)}</p></div>
 <div class="wk-acts"><button type="button" class="secondary small" data-close="${esc(t.id)}">Mark done</button></div></li>`;
   const knownRow = s => { const n = s.known || s.decided;
     const by = `${esc(n.by || 'someone')}, ${esc(when(n.at * 1000))}`, stop = t => /[.!?]$/.test(t) ? t : `${t}.`;

@@ -3,6 +3,11 @@
 December 2026, Phase 2. This puts the approved UI audit (`09-ui-audit.md`, sections C and D) into the app. The system
 lives in the code and is shown live in the app at `#/system`; this file explains it.
 
+> **Since 22 December 2026 the last section is the one that holds: [One stylesheet, one look](#one-stylesheet-one-look-22-december-2026).**
+> The sections before it are the history of how the look got there. The files they name (`system.css`, `iso.css`,
+> `agent.css`, `venetian.css`, `tempera.css`, `look.js`) are gone; their rules are in `site/app/app.css`.
+> The short version for building a page is [figma/design-system-rules.md](figma/design-system-rules.md).
+
 - **One file of tokens and shared components:** `site/app/system.css`, loaded after `app.css` and `iso.css`.
 - **Page layouts and page-only parts** stay in `site/app/app.css`.
 - **Brand surfaces and fonts** stay in `site/brand/assay.css`, shared with the public website.
@@ -311,3 +316,15 @@ The current system. Plan and decisions: [25-design-direction.md](25-design-direc
 - **Planning (F6) and Factory Workspace (F7).** In plan mode the painting becomes a drawing: area widths, robots you can drag to propose a move. Factory Workspace draws the planned line as stations on a lapis-ruled sheet, with the slowest step ringed in gold.
 - **Checks (F8).** A text contrast sweep of 16 routes in light and dark (WCAG AA, with opacity and layered backgrounds resolved) found and fixed four failures. A scripted keyboard walk reaches every control, with a visible focus ring, and opens and closes the card from the floor. `tools/checks/budgets.cjs` runs in `npm run check:site` and measures doc 24's budgets on the demo overview on a throttled phone. Layout shift, interaction, floor selection and frame time are within budget. Start-up JavaScript, request count, CSS and the largest paint are not: the app loads about 80 unbundled modules. The check fails if any of them gets worse than the F8 baseline, and the way to the budget is in doc 26.
 - **Still kept on purpose.** The Venetian stone palette (`?look=stone`) and the classic look (`?look=classic`) remain as device choices until the founder decides to retire them. The Robots and Line pages keep their 3D view and line what-if tools.
+
+## One stylesheet, one look (22 December 2026)
+
+- **One file.** `site/app/app.css` holds every rule for the app, over the brand sheet `site/brand/assay.css`. It replaces six sheets that corrected each other. It runs in one order: tokens, base, frame, sign-in, controls, statuses, shared parts, charts, drawings, then one part per page. A rule belongs with the part it styles, once.
+- **One look, light and dark.** The classic and stone looks, their switch (`look.js`, `?look=`) and the button on `#/system` are retired. Light parchment is the default; Dark is `data-theme="vault"`.
+- **One set of marks.** `site/app/marks.js`: square OK, triangle Watch, octagon Act now, and quieter ones for information, no data, learning and to do. The floor's marks are the same shapes, larger and with an ink edge. What a robot is doing is a coloured dot and a word, kept apart from its health.
+- **One of each control.** Buttons (solid, outlined, text), one switch (`.seg`) for every choice of view or filter, underlined tabs for pages.
+- **One figure row.** `kpi()` and `kpis()` in `site/app/kpi.js`: the number, its label, then its state or a line of context. How a figure is worked out sits behind the (i).
+- **One table.** Hairlines, figures on the right. On a phone a table marked `stack-sm` reads as a list: the first cell heads the row and every other cell stands beside its own heading. `headTables()` in `app.js` writes those headings from the table's head, for rows that arrive later too.
+- **The floor is made of pictures.** Machines, robots and the hall are modelled and rendered from code in `tools/floor-art/`, painted for the live floor and in line for planning. The Map page has the plan from straight above as well (`site/app/plan-view.js`).
+- **The menu's niche.** A small picture of a robot arm in a stone niche stands at the foot of the menu, made with the same tools. It only shows where the menu leaves room.
+- **Still on their own styles:** printed reports and the standalone robot report, the TV board's capitals, and most charts, whose labels shrink with the chart on a phone.

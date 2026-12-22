@@ -38,7 +38,7 @@ const CEILING = { jsStart: 160, jsModule: 56, css: 52, requests: 30, lcp: Infini
   await p.goto(URL, { waitUntil: 'load' });
   await p.waitForSelector('#ovFloor .fv-item');
   await p.waitForTimeout(2500);
-  const start = got.slice();
+  const start = got.slice(), lcp = await p.evaluate(() => window.__lcp);   // read before the taps below scroll the page
 
   // Floor selection: a tap on a robot until its card is on screen.
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -47,13 +47,13 @@ const CEILING = { jsStart: 160, jsModule: 56, css: 52, requests: 30, lcp: Infini
     requestAnimationFrame(() => requestAnimationFrame(() => res(document.getElementById('ovCard') ? performance.now() - t : -1))); }));
   await p.locator('#ovFloor .fv-item[data-id="AMR-008"] .fv-hit').first().tap({ force: true }).catch(() => {});
   await p.waitForTimeout(800);
-  const m = await p.evaluate(() => ({ lcp: window.__lcp, cls: window.__cls, inp: window.__inp, tick: window.__tick }));
+  const m = await p.evaluate(() => ({ cls: window.__cls, inp: window.__inp, tick: window.__tick }));
   await b.close();
 
   const js = start.filter(x => x.type === 'script' || /\.m?js(\?|$)/.test(x.url)), css = start.filter(x => x.type === 'stylesheet' || /\.css(\?|$)/.test(x.url)), fonts = start.filter(x => x.type === 'font' || /\.woff2?(\?|$)/.test(x.url));
   const sum = a => a.reduce((s, x) => s + x.gz, 0), big = js.filter(x => x.gz / 1024 > BUDGET.jsModule);
   const rows = [
-    ['Largest paint (ms)', Math.round(m.lcp), BUDGET.lcp, 'lcp'],
+    ['Largest paint (ms)', Math.round(lcp), BUDGET.lcp, 'lcp'],
     ['Layout shift', Math.round(m.cls * 1000) / 1000, BUDGET.cls],
     ['Slowest interaction (ms)', Math.round(m.inp), BUDGET.inp],
     ['Floor selection (ms)', select < 0 ? 'no card' : Math.round(select), BUDGET.select],

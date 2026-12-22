@@ -29,4 +29,6 @@
 - [[intelligence-economics]]
 - [[supabase-outbound-requests]]
 - [[design-system]]
+- [[app-css-traps]]
+- [[floor-pictures]]
 - [[connectors]]

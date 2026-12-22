@@ -1,0 +1,103 @@
+{
+  "asset": "mixed-overview (app/?demo=mixed#/overview), 1440 wide, full page, sweep 2026-12-22",
+  "asset_quality": "clear",
+  "color_compare": "mixed-overview.colour.json",
+  "categories": {
+    "typography": {
+      "token_score": 100,
+      "saw": "Families by text: Source Sans 3 93%, Cormorant Garamond 7%, ui-monospace 0%"
+    },
+    "layout": {
+      "token_score": 95,
+      "saw": "0 text runs under 12 px"
+    },
+    "imagery": {
+      "token_score": 90,
+      "saw": "80 drawings or charts, drawn background art"
+    },
+    "copy": {
+      "token_score": 95,
+      "saw": "0 uppercase, 0 letter-spaced, 0 middle-dot, 0 arrow-button labels"
+    }
+  },
+  "rules": [
+    {
+      "id": "R4",
+      "category": "typography",
+      "weight": "must",
+      "result": "pass",
+      "saw": "Cormorant Garamond and Source Sans 3 only"
+    },
+    {
+      "id": "R5",
+      "category": "copy",
+      "weight": "should",
+      "result": "pass",
+      "saw": "Sentence case, quiet labels"
+    },
+    {
+      "id": "R7",
+      "category": "layout",
+      "weight": "should",
+      "result": "pass",
+      "saw": "No text under 12 px"
+    },
+    {
+      "id": "R9",
+      "category": "imagery",
+      "weight": "should",
+      "result": "pass",
+      "saw": "No stock or raster images"
+    }
+  ],
+  "result": {
+    "asset": "mixed-overview (app/?demo=mixed#/overview), 1440 wide, full page, sweep 2026-12-22",
+    "overall": 97,
+    "band": "On brand",
+    "confidence": "Medium",
+    "confidence_reasons": [
+      "the kit is not approved yet"
+    ],
+    "categories": {
+      "color": {
+        "score": 93,
+        "rules": null,
+        "tokens": 93,
+        "must_failed": false
+      },
+      "typography": {
+        "score": 100,
+        "rules": 100,
+        "tokens": 100,
+        "must_failed": false
+      },
+      "layout": {
+        "score": 98,
+        "rules": 100,
+        "tokens": 95,
+        "must_failed": false
+      },
+      "imagery": {
+        "score": 95,
+        "rules": 100,
+        "tokens": 90,
+        "must_failed": false
+      },
+      "copy": {
+        "score": 98,
+        "rules": 100,
+        "tokens": 95,
+        "must_failed": false
+      }
+    },
+    "weights_used": {
+      "color": 25,
+      "typography": 20,
+      "layout": 20,
+      "imagery": 20,
+      "copy": 15
+    },
+    "failed": [],
+    "scored": "2026-12-22"
+  }
+}

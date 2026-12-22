@@ -9,42 +9,28 @@ const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'f
 import { workPage, workState, markWaiting } from './work-page.js';
 const connectionsPage = lazyPage(() => import('./connections-page.js'), 'connectionsPage');
 import './tip.js';
-import { session, signIn, signOut, signUp, resetPassword, takeSessionFromUrl, setPassword, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, saveTodo, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
+import { mark } from './marks.js';
+import { kpi, kpis, kspark } from './kpi.js';
+export { mark };
+import { session, signIn, signUp, resetPassword, takeSessionFromUrl, setPassword, esc, when } from './api.js';
+import { DEMOS, demoData, listSites, loadSite, saveSettings, saveList, saveTodo, logActivity } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
-import { siteSettings, shiftAt, localHour, WEEKDAYS } from './engine/shifts.js';
-import { fromWire } from './engine/rules.js';
-import { dayOneEmail } from './engine/dayone.js';
-import { renderHandover } from './handover.js';
-import { renderMonthly } from './monthly.js';
-import { renderTrial, trialLines } from './trial.js';
-import { alertEmail } from './alert-preview.js';
-import { chart } from './engine/render.js';
-import { renderProduction } from './engine/shifts.js';
-import { renderWear } from './engine/wear.js';
-import { renderEnergy } from './engine/energy.js';
-import { repeatedLines, repeatedStops, stopStory, sinceFix } from './engine/stops.js';
-import { JOINTS, LIMITS } from './engine/rules.js';
+import { siteSettings, shiftAt, localHour } from './engine/shifts.js';
+import { trialLines } from './trial.js';
+import { stopStory } from './engine/stops.js';
 import { checkFix, fixLabel } from './engine/fixes.js';
-import { noteSignals, signalsLine, searchNotes, ruleSuggestions, suggestedRule } from './engine/notes.js';
 import { KINDS as FACT_KINDS, makeFact, closeProblem, reopenProblem } from './engine/factnotes.js';
-import { stationProfile, bottleneck, simulate, whatIf, planCell, tryBeforeYouBuy, UR_MODELS } from './engine/line.js';
-import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
-import { floorSvg, weekTimeline, machineOf } from './floor.js';
-import { downtime, weekStats, weekOnWeek, goals, lostHours, REASONS, programLog, serviceDue, serviceIcs } from './engine/insights.js';
-import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
-import { byMachine, analyseMachine, machinePeriod, KINDS as MACHINE_KINDS } from './engine/machines.js';
-import { todayOutput, wins, jobProgress, partsBetween, cycleStarts, signoffCheck, trialScore, explore, MEASURES, jobsFromCsv } from './engine/business.js';
-import { eventLog, timelineFor, dayKey } from './engine/timeline.js';
-import { timelineHtml } from './timeline-ui.js';
-import { robotMoney, siteMoney } from './engine/money.js';
-import { econTable } from './engine/economics.js';
-import { HEADLINE, METRICS, STATES, tally, fleetTally, addTallies, headline, change, signedOff, robotState } from './engine/scorecard.js';
-import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
-import { machinesTable, machineSections, machineLevel, machineNote, machineHref } from './machines-ui.js';
-import { armParts, armSlots, armEvents, machineParts, machineSlots, machineEvents } from './engine/workspace.js';
-import { commandPages, profileHtml, agentKit } from './command.js';
-import { art, loadArt } from './art.js';
+import { stationProfile, bottleneck, simulate } from './engine/line.js';
+import { parseCsv, traceParts, qualityLink } from './engine/parts.js';
+import { downtime, weekStats, weekOnWeek, goals, lostHours, serviceDue } from './engine/insights.js';
+import { byMachine, analyseMachine } from './engine/machines.js';
+import { wins, jobProgress, partsBetween, cycleStarts, trialScore } from './engine/business.js';
+import { eventLog } from './engine/timeline.js';
+import { HEADLINE, tally, fleetTally, addTallies, headline, change, signedOff } from './engine/scorecard.js';
+import { TEMPLATES, describeRule, fireRules, newRuleId } from './engine/automations.js';
+import { machineLevel, machineNote, machineHref } from './machines-ui.js';
+import { commandPages, agentKit } from './command.js';
+import { loadArt } from './art.js';
 
 export const $ = id => document.getElementById(id);
 export const here = location.origin + location.pathname;
@@ -229,26 +215,9 @@ function qualityFor(r, a) {
   const q = qualityLink(src.recs.filter(x => x.start >= a.start && x.start < a.end), src.rows);
   return q.parts ? q : null;
 }
-function togglePin(serial) {
-  const p = pinned(), i = p.indexOf(serial);
-  if (i < 0) p.push(serial); else p.splice(i, 1);
-  try { localStorage.setItem(pinKey(), JSON.stringify(p)); } catch {}
-}
-// A pinned robot's trend: the figure that moved most against last week, better or worse.
-function trendOf(r) {
-  const m = insightsOf(r)?.wow?.moved;
-  if (!m) return { cls: 'flat', text: 'Steady against last week' };
-  return { cls: m.better ? 'good' : 'bad', text: `${m.better ? 'Better' : 'Worse'}: ${m.label.toLowerCase()} ${m.fmt(m.now)} against ${m.fmt(m.last)}` };
-}
-const TREND = { good: '<path d="M6 2l4 6H2z"/>', bad: '<path d="M6 10l4-6H2z"/>', flat: '<path d="M2 6h8" stroke-width="2"/>' };
 
 // ---- The shell: the few figures that matter in a ledger along the top, what needs you as chips under it, and an
 // outliner of every robot by status down the side. Every figure opens a tooltip that says how it was worked out.
-const MARK = { ok: '<rect x="2" y="2" width="16" height="16"/><path d="M6 10l3 3 5-6"/>',
-  watch: '<path d="M10 2l8.5 15.5h-17z"/><path d="M10 8v4.5M10 14.5v1.5"/>',
-  act: '<path d="M6.5 1.5h7l5 5v7l-5 5h-7l-5-5v-7z"/><path d="M6 10h8"/>',
-  learning: '<rect x="2" y="2" width="16" height="16" stroke-dasharray="3 3"/>' };
-export const mark = l => `<svg class="mark ${l}" viewBox="0 0 20 20" aria-hidden="true">${MARK[l]}</svg>`;
 export const lvlOf = a => a?.now ? worst(a.findings) : 'learning';
 export const LEVEL_OF = { ...LEVEL, learning: 'Learning' };
 export const noteOf = a => { if (!a?.now) return 'Learning its normal'; const f = a.findings.filter(x => x.level !== 'ok');
@@ -304,7 +273,7 @@ export function renderShell(sel = null) {
   const act = chips('act'), watch = chips('watch'), fold = act.length + watch.length > 3 && watch.length > 1;
   const watchBtn = `<button type="button" class="achip watch more" id="watchMore" aria-expanded="${state.watchOpen ? 'true' : 'false'}" aria-controls="watchChips">${mark('watch')}<span class="w">${LEVEL.watch}</span><span>${state.watchOpen ? 'Hide' : 'Show'} ${watch.length} to keep an eye on</span></button>`;
   const needs = fold ? [...act, watchBtn, `<span class="watchset" id="watchChips"${state.watchOpen ? '' : ' hidden'}>${watch.join('')}</span>`] : [...act, ...watch];
-  L.innerHTML = `<div class="figs">${figs}</div><div class="needs"><span class="k">To do</span>${needs.join('') || '<span class="muted">Nothing this week.</span>'}</div>`;
+  L.innerHTML = `<div class="figs">${figs}</div><div class="needs" role="region" aria-label="To do"><span class="k">To do</span>${needs.join('') || '<span class="muted">Nothing this week.</span>'}</div>`;
   const wb = $('watchMore'); if (wb) wb.onclick = () => { state.watchOpen = !state.watchOpen; renderShell(sel); $('watchMore')?.focus(); };
   L.hidden = false;
   O.hidden = true;   // the command centre keeps the ledger and drops the outliner: Fleet lists every robot
@@ -315,7 +284,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
 // Runs after each render and whenever a page fills in a part later (the line summary, traced parts, a robot tab).
 export function frameSections(root = $('page')) {
   const parents = new Set([...root.querySelectorAll('h2')].map(h => h.parentElement)
-    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead, .ag-note, .ag-side, .ax, .v-sec, .v-side, .tstrip, .nymargin')));
+    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead, .ax, .v-sec, .v-side, .tstrip, .nymargin')));
   for (const p of parents) {
     let win = null;
     for (const el of [...p.children]) {
@@ -329,7 +298,28 @@ export function frameSections(root = $('page')) {
     }
   }
 }
-new MutationObserver(() => { if (!framing) { framing = true; try { frameSections(); } finally { framing = false; } } })
+// A table's headings go in a <thead>, and each sits over its column the way the cells do: figures on the right.
+function headTables(root = $('page')) {
+  for (const t of root.querySelectorAll('table:not([data-head])')) {
+    t.dataset.head = '';
+    const top = t.rows[0];
+    if (!t.tHead && top?.cells.length > 1 && [...top.cells].every(c => c.tagName === 'TH')) t.createTHead().append(top);
+    const head = t.tHead?.rows[0], row = head && [...t.tBodies].flatMap(b => [...b.rows]).find(r => r.cells.length === head.cells.length);
+    if (row) [...head.cells].forEach((c, k) => c.classList.toggle('n', row.cells[k].matches('.n, .num')));
+  }
+  // On a phone a stack-sm table reads as a list (app.css), so each cell carries its own heading, whenever rows arrive.
+  for (const r of root.querySelectorAll('table.stack-sm > :not(thead) > tr:not([data-l])')) {
+    r.dataset.l = '';
+    const heads = r.closest('table').tHead?.rows[0].cells; let at = 0;
+    for (const c of r.cells) { const h = heads?.[at]; if (at && h && !c.dataset.label && !h.querySelector('.vh')) c.dataset.label = h.textContent.trim(); at += c.colSpan; }
+  }
+}
+// A chart wider than its place scrolls sideways. It then takes focus, so the arrow keys can move it.
+function reachCharts(root = $('page')) {
+  for (const c of root.querySelectorAll('.tline:not([tabindex])')) if (c.scrollWidth > c.clientWidth + 1 && !c.querySelector('a, button, [tabindex]')) {
+    c.tabIndex = 0; c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Chart, scrolls sideways'); }
+}
+new MutationObserver(() => { if (!framing) { framing = true; try { frameSections(); headTables(); reachCharts(); } finally { framing = false; } } })
   .observe(document.getElementById('page'), { childList: true, subtree: true });
 let framing = false;
 // A figure with its working: hover or focus shows it, a click or tap pins it, Escape closes it.
@@ -474,18 +464,6 @@ export const num = v => Math.round(v).toLocaleString('en-IE');
 export const ppc = () => state.site.partsPerCycle || 1;
 export const eurPart = () => +state.data.settings.eurPerPart > 0 ? +state.data.settings.eurPerPart : null;
 const eurStop = () => +state.data.settings.eurPerStoppedHour > 0 ? +state.data.settings.eurPerStoppedHour : null;
-function hourBars(byHour, tz) {
-  const W = 720, H = 150, top = 12, base = H - 20, bw = W / 24, max = Math.max(1, ...byHour.map(b => Math.max(b.parts || 0, b.last || 0)));
-  const y = v => base - (v / max) * (base - top);
-  const bars = byHour.map((b, k) => { const x = k * bw;
-    return `<g><title>${String(k).padStart(2, '0')}:00, ${b.parts == null ? 'still to come' : `${num(b.parts)} parts`}, last week ${num(b.last)}</title>
-<rect class="hlast" x="${x + 2}" y="${y(b.last)}" width="${bw - 4}" height="${base - y(b.last)}"/>
-${b.parts ? `<rect class="hnow" x="${x + 4}" y="${y(b.parts)}" width="${bw - 8}" height="${base - y(b.parts)}" rx="0"/>` : ''}
-<rect x="${x}" y="0" width="${bw}" height="${H}" fill="transparent"/></g>`; }).join('');
-  const ticks = [0, 6, 12, 18].map(h => `<text x="${h * bw + 2}" y="${H - 4}">${String(h).padStart(2, '0')}:00</text>`).join('');
-  return `<div class="hlegend"><span><i class="kn"></i>Today</span><span><i class="kl"></i>Same day last week</span></div>
-<svg class="hbars" viewBox="0 0 ${W} ${H}" role="img" aria-label="Parts made each hour today against the same day last week"><line x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}${ticks}</svg>`;
-}
 function setupSteps() {
   const s = state.data.settings;
   return [
@@ -556,7 +534,7 @@ function askFix(x) {
     d.showModal(); f.querySelector('input[name=what]').focus();
   });
 }
-export const fixStatus = c => `<span class="fixst ${c.status}">${esc(fixLabel(c))}</span>`;
+export const fixStatus = c => `<span class="fixst ${c.status}">${mark({ fixed: 'ok', better: 'watch', still: 'act' }[c.status] || 'learning')}${esc(fixLabel(c))}</span>`;
 const fixGain = (c, ep) => c.status === 'checking' || c.gain == null ? '' : c.gain > 0 ? `${num(c.gain)} more parts${ep ? ` (${eur(c.gain * ep)})` : ''} in the ${c.ran} running hours after, against the ${c.ran} before` : `No extra parts in the ${c.ran} running hours after`;
 // The latest fixes on Home, under the to-dos.
 function fixesMini(n = 2) {
@@ -597,7 +575,7 @@ ${setupHtml()}`, 'home'); }
 ${left && !setupHidden() ? `<div class="cards"><div class="sguide">${setupHtml(setup, { hide: true })}</div></div>` : ''}
 <div id="hout">${outputSection()}</div>
 <div class="sechead"><h2 class="plainh">Work</h2></div>
-<div class="cards c21"><div><h2>To do</h2>${todo.length ? `<ul class="todo">${todo.slice(0, 3).map((x, k) => `<li class="${x.l}${x.mark?.state === 'taken' ? ' taken' : ''}"><a href="${x.href}"><span class="tdmark">${x.l === 'task' ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14"/></svg>' : mark(x.l)}</span><span class="tdtext"><b>${esc(x.title)}</b>${x.pay ? `<span class="small muted">${esc(x.pay)}</span>` : ''}${x.mark?.state === 'taken' ? `<span class="small tdby">Taken by ${esc(x.mark.by)}, ${esc(when(x.mark.at * 1000))}</span>` : ''}</span><span class="tdgo">${esc(x.go)}</span></a>${x.key ? `<span class="tdacts">${x.mark?.state === 'taken' ? `<button type="button" class="linkbtn" data-todo="${k}" data-st="">Put back</button>` : `<button type="button" class="linkbtn" data-todo="${k}" data-st="taken">Take it</button>`}<button type="button" class="linkbtn" data-todo="${k}" data-st="done">Done</button></span>` : ''}</li>`).join('')}</ul>${todo.length > 3 ? `<p class="small muted">${todo.length - 3} more on the <a href="#/robots">Robots</a> page.</p>` : ''}` : '<p class="result">Nothing to do. Every robot is at its normal, and every job is on time.</p>'}${fixesMini()}</div>
+<div class="cards c21"><div><h2>To do</h2>${todo.length ? `<ul class="todo">${todo.slice(0, 3).map((x, k) => `<li class="${x.l}${x.mark?.state === 'taken' ? ' taken' : ''}"><a href="${x.href}"><span class="tdmark">${mark(x.l === 'task' ? 'todo' : x.l)}</span><span class="tdtext"><b>${esc(x.title)}</b>${x.pay ? `<span class="small muted">${esc(x.pay)}</span>` : ''}${x.mark?.state === 'taken' ? `<span class="small tdby">Taken by ${esc(x.mark.by)}, ${esc(when(x.mark.at * 1000))}</span>` : ''}</span><span class="btn secondary small tdgo">${esc(x.go)}</span></a>${x.key ? `<span class="tdacts">${x.mark?.state === 'taken' ? `<button type="button" class="linkbtn" data-todo="${k}" data-st="">Put back</button>` : `<button type="button" class="linkbtn" data-todo="${k}" data-st="taken">Take it</button>`}<button type="button" class="linkbtn" data-todo="${k}" data-st="done">Done</button></span>` : ''}</li>`).join('')}</ul>${todo.length > 3 ? `<p class="small muted">${todo.length - 3} more on the <a href="#/robots">Robots</a> page.</p>` : ''}` : '<p class="result">Nothing to do. Every robot is at its normal, and every job is on time.</p>'}${fixesMini()}</div>
 <div><h2>Jobs</h2>${jobs.length ? `<ul class="jobmini">${jobs.map(j => `<li><a href="#/job/${encodeURIComponent(j.job.id)}"><span><b>${esc(j.job.name)}</b> <span class="muted small">${esc(j.job.customer || '')}</span></span><span class="jst ${j.p.status}">${esc(j.p.note)}</span></a>${progressBar(j.p)}<span class="small muted">${num(j.p.made)} of ${num(j.p.qty)}${j.p.eta ? `, done about ${esc(dayOf(j.p.eta))}` : ''}${j.p.due ? `, due ${esc(dayOf(j.p.due))}` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">No open jobs. Add a customer order and Halberd tracks it from the robot\'s own count.</p>'}
 <p class="cardfoot"><a class="btn secondary" href="#/jobs">${jobs.length ? 'All jobs' : 'Add a job'}</a></p></div></div>
 <div class="sechead"><h2 class="plainh">This week</h2></div>
@@ -742,15 +720,11 @@ export function scoreTiles(days, { link = true, spark = false } = {}) {
   // Spark: the same number for each of the last `days` days (24 hours each, oldest first).
   const daily = spark ? Array.from({ length: days }, (_, k) => scoreFor(state.robots, 1, days - 1 - k, { factory: true })) : [];
   const raw = (k, h) => !h ? null : k === 'output' ? h.output : k === 'downtimeCost' ? (h.downtimeCost ?? h.lostHours) : h[k];
-  const line = k => { const v = daily.map(h => raw(k, h)), ok = v.filter(x => x != null); if (ok.length < 2) return '';
-    const lo = Math.min(...ok), hi = Math.max(...ok), W = 96, H = 26, X = i => 1 + i / (v.length - 1) * (W - 4), Y = x => H - 3 - (hi > lo ? (x - lo) / (hi - lo) : 0.5) * (H - 6);
-    const pts = v.map((x, i) => x == null ? null : [X(i), Y(x)]).filter(Boolean);
-    return `<svg class="kspark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts.map(q => q.map(z => z.toFixed(1)).join(',')).join(' ')}"/><circle cx="${pts.at(-1)[0].toFixed(1)}" cy="${pts.at(-1)[1].toFixed(1)}" r="2.5"/></svg>`; };
   const sub = { output: 'parts made', uptime: 'of planned hours running, all robots', oee: now.oeeWithQuality ? 'availability, speed and quality' : 'without quality: no sign-offs yet', downtimeCost: now.downtimeCost != null ? 'of output not made in planned hours' : 'planned hours not running', utilisation: 'of all hours running' };
-  // Number and label on one line, the trend line beside them, the change on a second line. What each figure means is in
-  // the tile's tooltip (the whole tile is the link); only the OEE caveat stays on the tile.
-  return `<div class="kpis">${Object.entries(HEADLINE).map(([k, m]) => { const d = scoreDelta(now, before, k), note = k === 'oee' && !now.oeeWithQuality ? esc(sub.oee) : '';
-    return `<${link ? `a href="#/scorecard/${k}"` : 'div'} class="kpi kc ksc" data-tip="${esc(`${sub[k][0].toUpperCase()}${sub[k].slice(1)}. ${m.how}`)}"><span class="kv">${esc(scoreVal(k, now))}</span><span class="kk">${esc(m.label)}</span>${spark ? line(k) : ''}${d || note ? `<span class="ks">${[note, d && deltaLine(d)].filter(Boolean).join(', ')}</span>` : ''}</${link ? 'a' : 'div'}>`; }).join('')}</div>`;
+  // What each figure means is in its tooltip; only the OEE caveat stays on the tile.
+  return kpis(Object.entries(HEADLINE).map(([k, m]) => { const d = scoreDelta(now, before, k), note = k === 'oee' && !now.oeeWithQuality ? esc(sub.oee) : '';
+    return kpi({ k: esc(m.label), v: esc(scoreVal(k, now)), href: link ? `#/scorecard/${k}` : null, spark: spark ? kspark(daily.map(h => raw(k, h))) : '',
+      sub: [note, d && deltaLine(d)].filter(Boolean).join(', '), how: `${sub[k][0].toUpperCase()}${sub[k].slice(1)}. ${m.how}` }); }));
 }
 // ---- Rules: when this happens, if this holds, then do this (engine/automations.js) ----------------------------------
 // The app works out every rule for to-dos and the timeline; supabase/rules.sql sends a check rule's chat, work order
@@ -814,7 +788,7 @@ function openJump() {
       // Anything typed can also go to Halberd as a question, which opens a conversation beside the evidence.
       const raw = $('jumpQ').value.trim(); if (raw.length > 2) list.push({ label: `Ask Halberd: ${raw.length > 60 ? `${raw.slice(0, 60)}…` : raw}`, hint: 'Question', href: `#/agent?q=${encodeURIComponent(raw.slice(0, 300))}` });
       sel = Math.min(sel, Math.max(0, list.length - 1));
-      $('jumpList').innerHTML = list.length ? list.map((x, i) => `<li role="option" id="jumpO${i}" aria-selected="${i === sel}"><a href="${x.href}">${esc(x.label)}</a><span class="muted small">${esc(x.hint)}</span></li>`).join('') : '<li class="muted">Nothing by that name.</li>';
+      $('jumpList').innerHTML = list.length ? list.map((x, i) => `<li role="presentation"><a role="option" id="jumpO${i}" aria-selected="${i === sel}" tabindex="-1" href="${x.href}"><span>${esc(x.label)}</span><span class="muted small">${esc(x.hint)}</span></a></li>`).join('') : '<li class="muted">Nothing by that name.</li>';
       $('jumpQ').setAttribute('aria-activedescendant', list.length ? `jumpO${sel}` : ''); };
     const go = x => { dlg.close(); if (x) location.hash = x.href.slice(1); };
     $('jumpQ').oninput = () => { sel = 0; draw(); };
@@ -909,7 +883,7 @@ function buildRail() {
     a.before(wrap); wrap.append(a);
     if (g.pages.length > 1) wrap.insertAdjacentHTML('beforeend', `<button type="button" class="railx" aria-expanded="false" aria-controls="rs-${g.key}" aria-label="${esc(g.label)}: show its pages"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg></button><ul class="railsub" id="rs-${g.key}">${g.pages.map(([k, t]) => `<li><a href="${pageHref(k)}" data-page="${k}">${esc(t)}</a></li>`).join('')}</ul>`);
   }
-  nav.insertAdjacentHTML('beforeend', `<button type="button" class="railfold" id="railFold"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span></span></button>`);
+  nav.insertAdjacentHTML('beforeend', `<button type="button" class="railfold" id="railFold"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span></span></button><div class="railart" aria-hidden="true"><i></i></div>`);
   nav.addEventListener('click', e => { const x = e.target.closest('.railx'); if (x) { const g = x.closest('.railgrp'); railOpen(g, !g.classList.contains('open')); } });
   const fold = $('railFold'), root = document.documentElement;
   const label = () => { const wide = root.classList.contains('navwide'); fold.querySelector('span').textContent = wide ? 'Fold the menu' : ''; fold.setAttribute('aria-label', wide ? 'Fold the menu to icons' : 'Open the menu'); fold.setAttribute('aria-expanded', String(wide)); };
@@ -952,7 +926,7 @@ async function route() {
 }
 
 // The five lenses' full views (doc 26 F4): a row of the lenses at the top, the current one marked, and a way back to the
-// same lens on the floor. Their figures are open type, not tiles (tempera.css, body.lensview).
+// same lens on the floor. Their figures are open type, not tiles (app.css, body.lensview).
 const LENS_PAGES = [['fleet', 'Fleet'], ['production', 'Production'], ['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials']];
 function lensRow(name, arg) {
   const on = !arg && LENS_PAGES.some(([k]) => k === name) && !!state.data;

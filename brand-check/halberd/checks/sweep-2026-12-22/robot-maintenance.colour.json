@@ -1,0 +1,60 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-22/shots/robot-maintenance.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.925,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#ECE0C5",
+      "share": 0.027,
+      "nearest": "color.floor",
+      "nearest_hex": "#ECE0C5",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#6F6152",
+      "share": 0.021,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 2.2,
+      "class": "match"
+    },
+    {
+      "hex": "#CFC5B3",
+      "share": 0.018,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 3.6,
+      "class": "close"
+    },
+    {
+      "hex": "#E7E0D3",
+      "share": 0.006,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 3.0,
+      "class": "close"
+    },
+    {
+      "hex": "#FBF6ED",
+      "share": 0.004,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 0.5,
+      "class": "match"
+    }
+  ],
+  "shares": {
+    "match": 0.977,
+    "close": 0.023,
+    "off": 0.0
+  },
+  "color_token_score": 99,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

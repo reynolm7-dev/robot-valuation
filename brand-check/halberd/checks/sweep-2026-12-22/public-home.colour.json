@@ -1,0 +1,68 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-22/shots/public-home.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.84,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#FBF6ED",
+      "share": 0.039,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 0.5,
+      "class": "match"
+    },
+    {
+      "hex": "#EEE2CB",
+      "share": 0.03,
+      "nearest": "color.floor",
+      "nearest_hex": "#ECE0C5",
+      "delta_e": 1.5,
+      "class": "match"
+    },
+    {
+      "hex": "#80694F",
+      "share": 0.025,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 7.1,
+      "class": "close"
+    },
+    {
+      "hex": "#A98F6F",
+      "share": 0.024,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 18.6,
+      "class": "off"
+    },
+    {
+      "hex": "#40383C",
+      "share": 0.022,
+      "nearest": "color.ink",
+      "nearest_hex": "#2F251E",
+      "delta_e": 9.3,
+      "class": "off"
+    },
+    {
+      "hex": "#CDB99E",
+      "share": 0.021,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 6.6,
+      "class": "close"
+    }
+  ],
+  "shares": {
+    "match": 0.909,
+    "close": 0.045,
+    "off": 0.046
+  },
+  "color_token_score": 94,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}

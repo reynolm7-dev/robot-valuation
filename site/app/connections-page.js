@@ -2,7 +2,7 @@
 // state, what Halberd may do, data quality for each asset, and the equipment list import. The working-out is in
 // engine/connections.js (monitor/connections.mjs); this file only draws it. docs/platform/15-agent-first-redesign.md 4.6, 4.7.
 import { connections, filterConnections, parseEquipmentCsv, equipmentSummary, QUALITY, CHECKS } from './engine/connections.js';
-import { sigIcon } from './command.js';
+import { mark } from './marks.js';
 import { esc, when } from './api.js';
 
 // State: shape, colour class and what it means (shown as a tooltip on the word).
@@ -21,8 +21,8 @@ const SUPPORT = {
 const FILTERS = [['all', 'All'], ['live', 'Live'], ['attention', 'Needs attention'], ['planned', 'Planned']];
 const view = { filter: 'all', preview: null, text: '' };
 
-const stateHtml = s => { const x = STATE[s]; return `<span class="status ${x.cls}" tabindex="0" data-tip="${esc(x.tip)}">${sigIcon(x.sig)}${esc(s)}</span>`; };
-const supportHtml = sp => { const x = SUPPORT[sp.level]; return `<span class="status ${x.cls}">${sigIcon(x.sig)}${esc(sp.label)}</span><span class="small muted cxnote">${esc(sp.note)}</span>`; };
+const stateHtml = s => { const x = STATE[s]; return `<span class="status ${x.cls}" tabindex="0" data-tip="${esc(x.tip)}">${mark(x.sig)}${esc(s)}</span>`; };
+const supportHtml = sp => { const x = SUPPORT[sp.level]; return `<span class="status ${x.cls}">${mark(x.sig)}${esc(sp.label)}</span><span class="small muted cxnote">${esc(sp.note)}</span>`; };
 const list = (names, n = 6) => names.length <= n ? names.join(', ') : `${names.slice(0, n).join(', ')} and ${names.length - n} more`;
 
 // The equipment list, kept in this browser for each site.
@@ -53,8 +53,8 @@ function lastData(c) {
 function qualityCell(c) {
   if (!c.quality.length) return '<span class="muted">Nothing to check</span>';
   const bad = c.quality.filter(x => x.issues.length).length;
-  return bad ? `<span class="status watch">${sigIcon('watch')}${bad} of ${c.quality.length} ${c.quality.length === 1 ? 'asset' : 'assets'} with problems</span>`
-    : `<span class="status ok">${sigIcon('ok')}All ${c.quality.length} clean</span>`;
+  return bad ? `<span class="status watch">${mark('watch')}${bad} of ${c.quality.length} ${c.quality.length === 1 ? 'asset' : 'assets'} with problems</span>`
+    : `<span class="status ok">${mark('ok')}All ${c.quality.length} clean</span>`;
 }
 function rowHtml(c) {
   const assets = c.assets.length ? `<span class="small">${c.assetsFrom === 'equipment list' ? 'From your equipment list: ' : ''}${esc(list(c.assets))}</span>` : '';
@@ -65,13 +65,13 @@ function rowHtml(c) {
 
 function previewHtml(p) {
   if (!p) return '';
-  if (p.errors.length) return `<div class="banner act" role="alert">${sigIcon('act')}<div><p><b>This list can't be imported.</b></p><ul class="cxerr">${p.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div></div>`;
+  if (p.errors.length) return `<div class="banner act" role="alert">${mark('act')}<div><p><b>This list can't be imported.</b></p><ul class="cxerr">${p.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div></div>`;
   const s = equipmentSummary(p.rows);
   return `<p class="cxsum" role="status">${s.total} ${s.total === 1 ? 'row' : 'rows'}: ${s.ok} ready${s.errors ? `, ${s.errors} to fix` : ''}. Of those ready, ${s.supported} supported, ${s.planned} planned, ${s.none} not yet supported.</p>
 <div class="tablewrap"><table class="ftable stack-sm cxtable"><thead><tr><th scope="col">Row</th><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Maker and model</th><th scope="col">Line and area</th><th scope="col">Protocol</th><th scope="col">Halberd connection</th></tr></thead>
 <tbody>${p.rows.map(r => `<tr${r.errors.length ? ' class="cxbad"' : ''}><td data-label="Row" class="n">${r.line}</td><td data-label="Name">${r.name ? esc(r.name) : '<span class="muted">None</span>'}</td><td data-label="Kind">${esc(r.kind)}</td>
 <td data-label="Maker and model">${esc([r.maker, r.model].filter(Boolean).join(' '))}</td><td data-label="Line and area">${esc([r.lineName, r.area].filter(Boolean).join(', '))}</td><td data-label="Protocol">${esc(r.protocol)}</td>
-<td data-label="Halberd connection">${r.errors.length ? `<span class="status act">${sigIcon('act')}Fix this row</span><span class="small cxnote">${esc(r.errors.join('. '))}.</span>` : supportHtml(r.support)}</td></tr>`).join('')}</tbody></table></div>
+<td data-label="Halberd connection">${r.errors.length ? `<span class="status act">${mark('act')}Fix this row</span><span class="small cxnote">${esc(r.errors.join('. '))}.</span>` : supportHtml(r.support)}</td></tr>`).join('')}</tbody></table></div>
 <div class="row cxacts"><button type="button" id="eqKeep"${s.ok ? '' : ' disabled'}>Keep ${s.ok} ${s.ok === 1 ? 'machine' : 'machines'}</button><button type="button" class="secondary" id="eqCancel">Discard preview</button>${s.errors ? `<span class="small muted">Rows to fix are left out. Fix them in the spreadsheet and import again.</span>` : ''}</div>`;
 }
 
@@ -100,9 +100,9 @@ export function connectionsPage(H, keep = null) {
   const cLead = `${demo ? 'Everything here is simulated in your browser.' : `${W(live, true)} ${pl(live, 'connection is', 'connections are')} live.`} ${nI ? `${W(nI, true)} ${pl(nI, 'needs', 'need')} attention` : 'None needs attention'}${plan ? `, and ${W(plan)} ${pl(plan, 'is', 'are')} planned` : ''}.`;
   page(`${pageHead({ title: 'Connections', lead: cLead, sub: 'What Halberd reads from, what it may do, and whether it is real.',
     status: demo ? '<span class="prov simulated">Simulated</span>' : '', actions: '<a class="btn" href="#/connect">Add connection</a>' })}
-${demo ? `<div class="banner info">${sigIcon('info')}<p>This is a demo. Robot and machine data is simulated in your browser, so no connection here is Live.${fleet ? ' Humanoids and mobile robots are shown for illustration: Halberd reads Universal Robots arms only today.' : ''}</p></div>` : ''}
+${demo ? `<div class="banner info">${mark('info')}<p>This is a demo. Robot and machine data is simulated in your browser, so no connection here is Live.${fleet ? ' Humanoids and mobile robots are shown for illustration: Halberd reads Universal Robots arms only today.' : ''}</p></div>` : ''}
 <div class="cards c1"><div><h2>Connections</h2>
-<div class="seg cxfilter" role="group" aria-label="Show connections">${FILTERS.map(([k, l]) => `<button type="button" class="ktab" data-cxf="${k}" aria-pressed="${view.filter === k}">${l}<span class="tcount">${count(k)}</span></button>`).join('')}</div>
+<div class="seg cxfilter" role="group" aria-label="Show connections">${FILTERS.map(([k, l]) => `<button type="button" data-cxf="${k}" aria-pressed="${view.filter === k}">${l}<span class="tcount">${count(k)}</span></button>`).join('')}</div>
 ${shown.length ? `<div class="tablewrap"><table class="ftable stack-sm cxtable"><thead><tr><th scope="col">Connection</th><th scope="col">State</th><th scope="col">Last data</th><th scope="col">Halberd may</th><th scope="col">Data quality</th></tr></thead>
 <tbody>${shown.map(rowHtml).join('')}</tbody></table></div>`
     : `<div class="empty"><b>${view.filter === 'live' ? 'No live connections.' : view.filter === 'planned' ? 'Nothing planned.' : 'Nothing needs attention.'}</b> ${view.filter === 'live' && demo ? 'This is a demo: its data is simulated, never live.' : view.filter === 'live' ? 'Connect a robot to see data arrive here.' : ''} <button type="button" class="linkbtn" data-cxf="all">Show all connections</button></div>`}
@@ -110,15 +110,15 @@ ${shown.length ? `<div class="tablewrap"><table class="ftable stack-sm cxtable">
 <div class="cards c2"><div><h2>Data quality</h2>
 <p class="small muted">Checked for every asset: <b>${CHECKS.missing}</b>, no readings in the last ${QUALITY.windowHours} hours; <b>${CHECKS.stale}</b>, the last reading is older than ${QUALITY.staleHours} hours; <b>${CHECKS.range}</b>, values no machine can give in the last ${QUALITY.rangeDays} days; <b>${CHECKS.duplicate}</b>, two assets with one id or name, or two readings for one hour.${demo ? ' On a demo, freshness is judged against the end of the simulated data, and cells that are off between shifts are not counted as stale.' : ''}</p>
 ${issues.length ? `<div class="tablewrap"><table class="ftable stack-sm cxtable"><thead><tr><th scope="col">Asset</th><th scope="col">Connection</th><th scope="col">Check</th><th scope="col">What Halberd sees</th></tr></thead>
-<tbody>${issues.map(({ a, i }) => `<tr><td data-label="Asset"><b>${esc(a.name)}</b></td><td data-label="Connection">${esc(connOf(a))}</td><td data-label="Check"><span class="status ${i.check === 'missing' ? 'act' : 'watch'}">${sigIcon(i.check === 'missing' ? 'act' : 'watch')}${esc(CHECKS[i.check])}</span></td><td data-label="What Halberd sees">${esc(i.text)}</td></tr>`).join('')}</tbody></table></div>`
+<tbody>${issues.map(({ a, i }) => `<tr><td data-label="Asset"><b>${esc(a.name)}</b></td><td data-label="Connection">${esc(connOf(a))}</td><td data-label="Check"><span class="status ${i.check === 'missing' ? 'act' : 'watch'}">${mark(i.check === 'missing' ? 'act' : 'watch')}${esc(CHECKS[i.check])}</span></td><td data-label="What Halberd sees">${esc(i.text)}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="empty"><b>No data problems${r.quality.length ? ` across ${r.quality.length} ${r.quality.length === 1 ? 'asset' : 'assets'}` : ''}.</b> ${r.quality.length ? `Every asset sent readings in the last ${QUALITY.windowHours} hours, none is stale, and no values are out of range or repeated.${demo ? ' The data checked is simulated.' : ''}` : 'No asset has sent data yet, so there is nothing to check. <a href="#/connect">Connect a robot</a>.'}</div>`}
 </div>
 <div><h2>Permissions</h2>
 <ul class="cxperm">
-<li>${sigIcon('ok')}<span><b>Read data</b><span class="small muted">Robot states, cycle times, stops, faults and joint data</span></span><span class="cxtag">On</span></li>
-<li>${sigIcon('ok')}<span><b>Record</b><span class="small muted">Notes, tasks and findings inside Halberd</span></span><span class="cxtag">On</span></li>
-<li>${sigIcon(!demo && (hooks.chat || hooks.workorder) ? 'ok' : 'none')}<span><b>Tell people</b><span class="small muted">Alerts, work orders and reports to channels you set up${demo ? '. Not in the demo' : hooks.chat || hooks.workorder ? '' : '. No channel set up yet'}</span></span><span class="cxtag">${!demo && (hooks.chat || hooks.workorder) ? 'On' : 'No channel'}</span></li>
-<li>${sigIcon('none').replace('class="sig none"', 'class="sig none plan"')}<span><b>Control equipment</b><span class="small muted">Not available. Needs a separate, explicitly authorised and safety-validated control system.</span></span><span class="cxtag">Not available</span></li>
+<li>${mark('ok')}<span><b>Read data</b><span class="small muted">Robot states, cycle times, stops, faults and joint data</span></span><span class="cxtag">On</span></li>
+<li>${mark('ok')}<span><b>Record</b><span class="small muted">Notes, tasks and findings inside Halberd</span></span><span class="cxtag">On</span></li>
+<li>${mark(!demo && (hooks.chat || hooks.workorder) ? 'ok' : 'none')}<span><b>Tell people</b><span class="small muted">Alerts, work orders and reports to channels you set up${demo ? '. Not in the demo' : hooks.chat || hooks.workorder ? '' : '. No channel set up yet'}</span></span><span class="cxtag">${!demo && (hooks.chat || hooks.workorder) ? 'On' : 'No channel'}</span></li>
+<li>${mark('none')}<span><b>Control equipment</b><span class="small muted">Not available. Needs a separate, explicitly authorised and safety-validated control system.</span></span><span class="cxtag">Not available</span></li>
 </ul>
 <p class="small muted">Halberd's connectors only read. Every action that leaves Halberd is in the <a href="#/timeline">activity log</a>.</p>
 </div></div>

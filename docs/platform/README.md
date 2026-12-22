@@ -26,6 +26,13 @@ public repository.
 
 ## Changelog
 
+### 22 December 2026: the floor in pictures, one stylesheet
+- The factory floor on Overview and Map is made of pictures modelled and rendered from code (`tools/floor-art/`), and the Map page has a plan from above.
+- The app has one stylesheet, `site/app/app.css`, and one look in light and dark. The classic and stone looks are retired.
+- One set of status marks, buttons, switches, figure rows and tables on every page. On phones, tables read as lists.
+- Fixed: in Settings, a tap on a working day changed the next day.
+- See the end of [26-implementation-plan.md](26-implementation-plan.md) and of [10-design-system.md](10-design-system.md).
+
 ### 16 December 2026: Connect requirements and capability audit
 - `16-connect-prd.md` sets the requirements for Halberd Connect's read-only first release: users, founder workflow,
   UR, OPC UA, MQTT and CSV connectors, the common state model, gateway targets and the phase 1 exit criteria.

@@ -32,7 +32,7 @@ const filesIn = (dir, out = []) => { for (const f of readdirSync(dir)) { const p
 
 // The app runs the same analysis code as the monitor (monitor/*.mjs, pure modules with no Node imports at load), so
 // the browser and the weekly report can't disagree. Copied as .js, which every host serves as JavaScript.
-const ENGINE = ['business', 'sim', 'factnotes', "rules", "render", "shifts", "wear", "stops", "energy", "risk", "analyse", "line", "parts", "service-record", "sha256", "demo-site", 'insights', 'machines', 'timeline', 'automations', 'scorecard', 'money', 'fixes', 'notes', 'fleet', 'fleetview', 'costs', 'intel', 'planner', 'schedule', 'dayone', 'anomaly', 'explain', 'economics', 'ask', 'metrics', 'model', 'connections', 'work', 'brief', 'layout', 'issues', 'planmodel', 'workspace'];
+const ENGINE = ['business', 'sim', 'factnotes', "rules", "render", "shifts", "wear", "stops", "energy", "risk", "analyse", "line", "parts", "service-record", "sha256", "demo-site", 'insights', 'machines', 'timeline', 'automations', 'scorecard', 'money', 'fixes', 'notes', 'fleet', 'fleetview', 'costs', 'intel', 'planner', 'schedule', 'dayone', 'anomaly', 'explain', 'economics', 'ask', 'metrics', 'model', 'connections', 'work', 'brief', 'stations', 'layout', 'issues', 'planmodel', 'workspace'];
 for (const m of ENGINE) {
   const code = readFileSync(join(ROOT, "monitor", m + ".mjs"), "utf8");
   if (/^import .* from ['"]node:/m.test(code)) throw new Error(`monitor/${m}.mjs imports a Node module at load; the browser can't run it`);
@@ -62,7 +62,7 @@ for (const m of ENGINE) {
   // The app's stylesheets are minified too (the CSS budget in doc 24 §7); nothing is lowered for older browsers.
   for (const f of readdirSync(APP).filter(f => f.endsWith(".css")))
     writeFileSync(join(APP, f), (await transform(readFileSync(join(APP, f), "utf8"), { loader: "css", minify: MINIFY })).code);
-  const keep = new Set([...ENTRIES, "look.js"]);
+  const keep = new Set([...ENTRIES, "menu.js"]);
   const prune = d => readdirSync(d).forEach(f => { const p = join(d, f);
     if (statSync(p).isDirectory()) { if (f !== "chunks") { prune(p); if (!readdirSync(p).length) rmSync(p, { recursive: true }); } }
     else if (extname(f) === ".js" && !(d === APP && keep.has(f))) rmSync(p); });

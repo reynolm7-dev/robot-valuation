@@ -4,6 +4,8 @@
 // site/app/system.css and site/app/app.css) and these components: six rail icons, Menu item (Default/Active, with
 // Label, Icon swap, Show count and Count properties), Button (Primary/Secondary), Status (OK/Watch/Act now with
 // square/triangle/octagon shapes), Figure tile and Task row.
+// Out of date since 22 Dec 2026: the app has one light look and a dark one. Before running it, take the colours from
+// site/brand/assay.css and the marks from site/app/marks.js.
 // Next step after this: a 1440x900 "Desktop demo, short menu" frame built from these components (see README item 8).
 
 const page = figma.createPage(); page.name = "Design items";

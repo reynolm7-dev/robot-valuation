@@ -6,6 +6,7 @@
 import * as k from './vendor/iso-kit.js';
 import { esc } from './api.js';
 import { artKit } from './machine-art.js';
+import { mark } from './marks.js';
 
 const SP = 150;                                    // cell pitch along the line
 const PLATE_H = 10, FOOT_H = 5;
@@ -209,14 +210,14 @@ export function lineFigure(cells, { parts, hours, W = 760, H = 300, fig = 'Fig 2
   const bn = cells.find(c => c.bottleneck);
   const label = `The line drawn as ${n} robot cells on one floor plate, in line order, with a conveyor carrying parts left to right in front. `
     + cells.map(c => `${c.name}: ${c.note}${c.bottleneck ? ', holds the line up' : ''}.`).join(' ');
-  const svg = k.figureSvg({ width: W, height: H, label, body });
+  const svg = k.figureSvg({ width: W, height: H, label, body }).replace('role="img"', 'role="group"');   // its stations are links
   const readout = parts != null ? `${parts.toLocaleString('en-IE')} parts in ${hours} h, simulated` : '';
   const keys = !withKeys ? [] : [
     ...(bn ? [{ mark: 'lit', label: `Lit arm: ${bn.name.split(':')[0]} holds the line up` }] : []),
     { mark: 'watch', label: 'Stack light middle: watch' },
     { mark: 'act', label: 'Stack light top: act now' },
   ];
-  const list = `<ol class="lf-list">${cells.map(c => `<li><a class="lv-${c.level}" href="${esc(c.href)}"><span class="dot ${c.level === 'learning' ? 'learning' : c.level}"></span><b>${esc(c.name)}</b><span class="muted">${esc(c.note)}</span>${c.bottleneck ? '<span class="lf-bn">Holds the line up</span>' : ''}</a></li>`).join('')}</ol>`;
+  const list = `<ol class="lf-list">${cells.map(c => `<li><a class="lv-${c.level}" href="${esc(c.href)}">${mark(c.level)}<b>${esc(c.name)}</b><span class="muted">${esc(c.note)}</span>${c.bottleneck ? '<span class="lf-bn">Holds the line up</span>' : ''}</a></li>`).join('')}</ol>`;
   const html = k.plateHtml({ fig, title, hint, readout, keys, caption, body: `<div class="iso-stage lf-stage">${svg}</div>` });
   return { html: `<div class="iso lf">${html}${withList ? list : ''}</div>`, mount: root => mountLine(root, P, belt) };
 }

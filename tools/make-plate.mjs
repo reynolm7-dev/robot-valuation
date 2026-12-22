@@ -114,7 +114,7 @@ const ground = [construction, floor, fig(arm, 262, 420, 760, 700), fig(man, 852,
 const gsvg = `<svg width="${W}" height="1160" viewBox="40 260 ${W - 40} 1160" xmlns="http://www.w3.org/2000/svg" class="iso iso-svg" aria-hidden="true"><style>${ISO_CSS}${INK}</style>${defs}${ground.join('\n')}</svg>`;
 writeFileSync('site/img/drawn/plate-ground.svg', gsvg + '\n');
 console.log('site/img/drawn/plate-ground.svg', (gsvg.length / 1024).toFixed(0), 'KB');
-// The arm alone in the same ink, for the foot of the app's sidebar.
+// The arm alone in the same ink, for the public site's robot types.
 const asvg = `<svg width="760" height="700" viewBox="0 0 760 700" xmlns="http://www.w3.org/2000/svg" class="iso iso-svg" aria-hidden="true"><style>${ISO_CSS}${INK}</style>${fig(arm, 0, 0, 760, 700)}</svg>`;
 writeFileSync('site/img/drawn/plate-arm.svg', asvg + '\n');
 console.log('site/img/drawn/plate-arm.svg', (asvg.length / 1024).toFixed(0), 'KB');

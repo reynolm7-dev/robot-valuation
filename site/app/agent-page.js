@@ -16,6 +16,7 @@ import { KINDS, compareGoals, dueForReview } from './engine/factnotes.js';
 import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
 
 import { agentOff } from './agent-flag.js';
+import { mark } from './marks.js';
 export { agentOff };
 
 const CHIPS = [['today', "What's happening today?"], ['output', 'Why is output down?'], ['maintenance', 'What maintenance comes first?'], ['downtime', 'How much did downtime cost?']];
@@ -33,7 +34,7 @@ const signed = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${n0(Math.abs(v))}`;
 const nowS = () => Math.floor(Date.now() / 1000);
 const shapeOf = kind => kind === 'opportunity' ? 'ok' : kind === 'watch' ? 'watch' : 'act';
 const TAG = { priority: 'Production', maintenance: 'Maintenance', opportunity: 'Opportunity', watch: 'Watch' };
-const shape = (k, label) => `<span class="ax-shape ${k}" role="img" aria-label="${label}"></span>`;
+const shape = (k, label) => `${mark(k)}<span class="vh">${label}: </span>`;
 const AV = '<span class="ax-av" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M12 5c3 0 6 1 7 3-1 2-4 3-7 3"/><path d="M12 5c-2 0-4 1-5 2.5C8 9 10 10 12 10"/></svg></span>';
 const ICON = {
   brief: '<path d="M4 5h16v11H9l-5 4z"/>',
@@ -110,7 +111,7 @@ function noteItem(H, n, subs) {
   const acts = [`<button type="button" class="linkbtn" data-fedit="${esc(n.id)}">Edit</button>`,
     n.kind === 'problem' ? `<button type="button" class="linkbtn" data-f${closed ? 'reopen' : 'close'}="${esc(n.id)}">${closed ? 'Reopen' : 'Close'}</button>` : '',
     `<button type="button" class="linkbtn" data-fdel="${esc(n.id)}">Delete</button>`].join('');
-  return `<li><p>${esc(n.text)}</p>${extra}<small>${n.source === 'demo' ? '<span class="ax-ex">Example note</span> ' : ''}${about}${esc(n.by || 'Someone')}, ${esc(dayMonth(n.at))}${closed ? `. Closed by ${esc(n.closedBy || 'someone')}, ${esc(dayMonth(n.closedAt))}` : ''}</small><span class="ax-facts-acts">${acts}</span></li>`;
+  return `<li><p>${esc(n.text)}</p>${extra}<small>${n.source === 'demo' ? '<span class="simtag">Example note</span> ' : ''}${about}${esc(n.by || 'Someone')}, ${esc(dayMonth(n.at))}${closed ? `. Closed by ${esc(n.closedBy || 'someone')}, ${esc(dayMonth(n.closedAt))}` : ''}</small><span class="ax-facts-acts">${acts}</span></li>`;
 }
 function formHtml(H, kit, n) {
   const esc = H.esc, subs = subjectsOf(H, kit), kind = n?.kind || 'problem', o = (v, t, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(t)}</option>`;
@@ -187,7 +188,7 @@ function bindFacts(H, kit, redraw) {
 function promptHtml(H, { big = false, inv = false, chips = true } = {}) {
   const ph = inv ? 'Ask a follow-up in this thread' : 'Ask about output, downtime, maintenance or costs';
   return `<form class="ax-prompt${big ? ' ax-big' : ''}" id="agForm">
-<div class="ax-modes" role="radiogroup" aria-label="What to do"><button type="button" class="ax-mode" role="radio" aria-checked="true" data-mode="ask">Ask</button><button type="button" class="ax-mode" role="radio" aria-checked="false" data-mode="plan">Plan a job</button></div>
+<div class="ax-modes seg" role="radiogroup" aria-label="What to do"><button type="button" class="ax-mode" role="radio" aria-checked="true" data-mode="ask">Ask</button><button type="button" class="ax-mode" role="radio" aria-checked="false" data-mode="plan">Plan a job</button></div>
 <div class="ax-box2"><label class="vh" for="agQ">Ask Halberd</label><input id="agQ" type="text" maxlength="240" autocomplete="off" placeholder="${ph}" data-ask-ph="${ph}"><button class="btn" type="submit" id="agGo">Ask</button></div>
 ${big ? '<p class="ax-hint">Halberd suggests tasks and routines. Nothing is sent or started until you approve it.</p>' : ''}
 ${chips ? `<div class="ax-chips">${CHIPS.map(([id, q]) => `<button type="button" class="ax-chip" data-ask="${id}">${H.esc(q)}</button>`).join('')}</div>` : ''}
@@ -209,7 +210,7 @@ function briefHtml(H, kit, jobs, open, known = []) {
     : `<div class="ax-win${d >= 0 ? '' : ' down'}"><b>${signed(d)}</b><span>units on the week before.${E?.lostUnits ? ` ${n0(E.lostUnits)} units were lost to faults and waiting.` : ''} <a href="#/intelligence">See where it came from</a></span></div>`;
   const shown = jobs.slice(0, JOBS_SHOWN);
   const card = (j, k) => `<li class="ax-card">${shape(shapeOf(j.kind), TAG[j.kind] || 'Job')}<div><strong>${esc(j.title)}</strong>${j.action ? `<p>${esc(j.action)}</p>` : ''}
-<div class="ax-acts"><button type="button" class="ax-yes" data-job-ok="${k}">Approve</button><button type="button" class="ax-no" data-job-no="${k}">Dismiss</button>${j.href ? `<a href="${esc(j.href)}">See the evidence</a>` : ''}</div></div></li>`;
+<div class="ax-acts"><button type="button" class="small ax-yes" data-job-ok="${k}">Approve</button><button type="button" class="quiet small ax-no" data-job-no="${k}">Dismiss</button>${j.href ? `<a href="${esc(j.href)}">See the evidence</a>` : ''}</div></div></li>`;
   const cards = shown.length ? `<ul class="ax-cards">${shown.map(card).join('')}</ul>${jobs.length > shown.length || open ? `<p class="ax-more"><a href="#/tasks">${jobs.length > shown.length ? `${jobs.length - shown.length} more waiting in Tasks` : 'Open Tasks'}</a>${open ? `, ${open} open task${open === 1 ? '' : 's'} with people` : ''}</p>` : ''}`
     : `<p class="ax-more">${kit.agentOff ? 'Halberd is paused, so it is not suggesting jobs.' : 'Nothing needs a decision. Every suggestion has been approved or dismissed.'}</p>`;
   return `<div class="ax-msg">${AV}<div><p class="ax-who"><b>Halberd</b>This week against last</p>
@@ -221,7 +222,7 @@ function turnHtml(H, kit, t, k, keep) {
   const you = `<div class="ax-msg you"><span class="ax-av you" aria-hidden="true">You</span><div><p class="ax-who"><b>You</b>${new Date(t.at || Date.now()).toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' })}</p><p class="ax-say">${H.esc(t.text)}</p></div></div>`;
   const body = t.id ? kit.answer(t.id, t.assetId) : '<p>Halberd answers questions about output, downtime, maintenance, costs, faults, lines and each asset by name, from this site\'s own data. It does not guess at others. Try one of the questions above.</p>';
   return `${you}<div class="ax-msg">${AV}<div><p class="ax-who"><b>Halberd</b>From this site's data</p><div class="answer ax-ans">${body}</div>
-${keep && t.id ? `<p class="ax-acts"><button type="button" class="ax-no" data-keep="${k}">Keep as a thread</button></p>` : ''}</div></div>`;
+${keep && t.id ? `<p class="ax-acts"><button type="button" class="quiet small ax-no" data-keep="${k}">Keep as a thread</button></p>` : ''}</div></div>`;
 }
 
 // ---- New conversation -----------------------------------------------------------------------------------------------
@@ -249,7 +250,7 @@ export function agentPage(H, kit, threadId = 'main') {
   const { jobs, open, known } = jobsFor(H, kit);
   markWaiting(jobs.length);
   const offNote = off ? `<div class="ag-off" role="status">${H.mark('watch')}<div><b>The agent is unavailable right now.</b><p class="muted">Questions are paused. Data, asset profiles, history, charts, alerts, tasks and reports all still work.</p></div></div>` : '';
-  const sim = H.state.data.demo ? '<span class="ax-sim">Simulated data</span>' : '';
+  const sim = H.state.data.demo ? '<span class="simtag">Simulated data</span>' : '';
 
   let mid;
   if (isNew) mid = off ? `<div class="ax-start">${offNote}</div>` : newHtml(H, kit, jobs);
@@ -267,7 +268,7 @@ ${offNote}${off ? '' : promptHtml(H, { inv })}
 ${turns.length && !inv ? '<p class="ax-clear"><button type="button" class="linkbtn" id="agClear">Clear your questions</button></p>' : ''}
 </div>`;
   }
-  H.page(`${kit.sim}<div class="ax">${sideHtml(H, ex, all, threadId)}${mid}${knowHtml(H, kit, ex, { sources: isNew })}</div>`, 'agent', 'wide');
+  H.page(`<div class="ax">${sideHtml(H, ex, all, threadId)}${mid}${knowHtml(H, kit, ex, { sources: isNew })}</div>`, 'agent', 'wide');
   if (!isNew && !inv) bindJobs(H, kit, jobs, threadId);
   bindFacts(H, kit, () => agentPage(H, kit, threadId));
   if (off) return;

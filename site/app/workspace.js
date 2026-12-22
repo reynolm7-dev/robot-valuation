@@ -11,7 +11,7 @@ import * as k from './vendor/iso-kit.js';
 import { urArm } from './ur-arm.js';
 import { humanoid, amr } from './fleet-art.js';
 import { machineDrawing } from './machine-art.js';
-import { STATES, STATE_WORD, daysOf, dayOf, eventsIn, firstPart } from './engine/workspace.js';
+import { STATES, daysOf, dayOf, eventsIn, firstPart } from './engine/workspace.js';
 import { esc } from './api.js';
 
 const DAY = 86400;
@@ -112,9 +112,9 @@ ${p.advice ? `<p class="ws-note"><i>${esc(p.advice)}</i></p>` : ''}
 function machineView(m, st) {
   const D = drawingOf(m), sel = m.parts.find(p => p.key === st.part) || firstPart(m.parts);
   if (sel) st.part = sel.key;
-  const fig = D ? `<figure class="ws-draw"><div class="iso ws-ink">${k.figureSvg({ width: D.W, height: D.H, label: `${m.name}, drawn, with ${m.parts.length} parts and their readings`, body: [D.svg, calloutsSvg(m, D, st.part)] })}</div>
+  const fig = D ? `<figure class="ws-draw"><div class="iso ws-ink">${k.figureSvg({ width: D.W, height: D.H, label: `${m.name}, drawn, with ${m.parts.length} parts and their readings`, body: [D.svg, calloutsSvg(m, D, st.part)] }).replace('role="img"', 'role="group"')}</div>
 <figcaption class="small">${esc(m.drawNote || 'A drawing of the kind of machine, not of this one.')} ${m.sim ? 'Readings are simulated.' : `Latest reading ${esc(clock(m.parts[0]?.points.at(-1)?.[0] || 0, m.tz))}.`}</figcaption></figure>` : '';
-  return `<div class="ws-machine${D ? '' : ' nodraw'}">${fig}<aside class="ws-read" id="wsRead" aria-live="polite">${readoutHtml(m, sel)}</aside></div>
+  return `<div class="ws-machine${D ? '' : ' nodraw'}">${fig}<div class="ws-read" id="wsRead" role="region" aria-label="The part you pick" aria-live="polite">${readoutHtml(m, sel)}</div></div>
 ${m.parts.length && !D ? `<ul class="ws-plist">${m.parts.map(p => `<li><button type="button" class="ws-pb lv-${p.level}" data-part="${esc(p.key)}" aria-pressed="${p.key === st.part}">${esc(p.name)} <b>${esc(fmt(p, p.now))}</b></button></li>`).join('')}</ul>` : ''}
 ${m.suggestHtml ? m.suggestHtml() : ''}
 ${activityHtml(m)}
@@ -186,7 +186,7 @@ ${m.dayHtml ? m.dayHtml() : ''}`;
 function recordView(m, sub) {
   const keys = Object.keys(m.record), cur = keys.includes(sub) ? sub : keys[0];
   return `<nav class="ws-rnav" aria-label="Record">${keys.map(kk => `<a href="${m.base}/${kk}"${kk === cur ? ' aria-current="page"' : ''}>${esc(m.record[kk][0])}</a>`).join('')}</nav>
-<section class="ws-rec" aria-label="${esc(m.record[cur][0])}">${m.record[cur][1]()}</section>`;
+<section class="ws-rec" aria-label="Record: ${esc(m.record[cur][0])}">${m.record[cur][1]()}</section>`;
 }
 
 // ---- The page -----------------------------------------------------------------------------------------------------

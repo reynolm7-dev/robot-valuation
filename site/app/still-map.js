@@ -3,7 +3,7 @@
 // scale, so each robot and machine has a hand-placed point on it, in the picture's own pixels (1672 x 941). Mobile
 // robots take the next free spot in the area their software reports. Pure: returns an SVG string; selection works as on
 // the drawn floor (class passet, data-id).
-import { MARKS } from './floor-view.js';
+import { MARKS } from './marks.js';
 
 const W = 1672, H = 941;
 export const STILL_SRC = '../img/still/mixed-fleet.webp';

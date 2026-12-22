@@ -1,7 +1,7 @@
 // The small isometric line drawings of how Halberd connects: the robot's control box, the small PC beside it, Halberd,
 // and the three places the result arrives (brand kit R9). Lapis line on parchment faces, like the plate. The drawings
 // carry no text: labels are HTML so they use the page's fonts. Used by the app's Connect page and, through the build
-// (tools/build-site.mjs), by the home page and Connections. Styles: site/assets/connect.css and site/app/tempera.css.
+// (tools/build-site.mjs), by the home page and Connections. Styles: site/assets/connect.css and site/app/app.css.
 const C = Math.cos(Math.PI / 6), S = Math.sin(Math.PI / 6), f = n => Math.round(n * 10) / 10;
 function iso(ox, oy) {
   const p = (x, y, z) => [f(ox + (x - y) * C), f(oy + (x + y) * S - z)];

@@ -1,0 +1,52 @@
+{
+  "asset": "/home/user/robot-valuation/brand-check/halberd/checks/sweep-2026-12-22/shots/fleet.png",
+  "palette": [
+    {
+      "hex": "#F4ECDB",
+      "share": 0.941,
+      "nearest": "color.parchment",
+      "nearest_hex": "#F4ECDB",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#FBF7EE",
+      "share": 0.018,
+      "nearest": "color.vellum",
+      "nearest_hex": "#FBF7EE",
+      "delta_e": 0.0,
+      "class": "match"
+    },
+    {
+      "hex": "#6A5E57",
+      "share": 0.017,
+      "nearest": "color.ink-muted",
+      "nearest_hex": "#6A5B4B",
+      "delta_e": 4.5,
+      "class": "close"
+    },
+    {
+      "hex": "#B7AB97",
+      "share": 0.013,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 9.9,
+      "class": "off"
+    },
+    {
+      "hex": "#DBD0BB",
+      "share": 0.011,
+      "nearest": "color.hairline",
+      "nearest_hex": "#DDD1B9",
+      "delta_e": 1.1,
+      "class": "match"
+    }
+  ],
+  "shares": {
+    "match": 0.97,
+    "close": 0.017,
+    "off": 0.013
+  },
+  "color_token_score": 98,
+  "note": "Photographs carry colours of their own: judge the off share on grounds, type and shapes."
+}
