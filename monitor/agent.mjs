@@ -137,7 +137,7 @@ export class Agent {
     else {
       const m = mergeSummaries(b.hours.map(fromWire));
       this.baseline = { ready: true, from: new Date(b.firstMs).toISOString(), to: new Date(endMs).toISOString(),
-        cycles: m?.cycles.length ?? 0, cycleSeconds: m?.cycleSeconds ?? null, meanCurrent: m?.meanCurrent ?? null,
+        cycles: m?.cycles.length ?? 0, cycleSeconds: m?.cycleSeconds ?? null, meanCurrent: m?.meanCurrent ?? null, productiveShare: m?.productiveShare ?? null,
         gripSeconds: m?.grips?.length ? median(m.grips) : null, vacuum: m?.vacuum?.length ? median(m.vacuum) : null };
       this.log(`baseline set from ${this.baseline.cycles} cycles`);
     }

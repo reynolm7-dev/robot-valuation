@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { demoSite, FACTORIES } from './demo-site.mjs';
 import { analyseRobot, byRobot } from './analyse.mjs';
 import { siteSettings } from './shifts.mjs';
-import { byMachine, analyseMachine, machinePeriod } from './machines.mjs';
+import { byMachine, analyseMachine, machinePeriod, machineDays } from './machines.mjs';
+import { dailyProblems } from './ledger.mjs';
 
 const NOW = Date.UTC(2026, 11, 8, 17) / 1000;
 const site = f => { const d = demoSite({ now: NOW, factory: f }); return { d, s: siteSettings(d.settings) }; };
@@ -58,3 +59,16 @@ test('a period adds up its states and works out the cycle time', () => {
   const p = machinePeriod([h], 0, Infinity);
   assert.equal(p.onMinutes, 60); assert.equal(p.share('running'), 0.75); assert.equal(p.cycleSeconds, 60); assert.equal(p.signals.spindleLoad, 50);
 });
+
+test('day by day, a machine\'s last day reads the same as its analysis now, and its problems have a first day', () => {
+  for (const f of Object.keys(FACTORIES)) for (const m of byMachine(site(f).d.machines)) {
+    const days = machineDays(m), a = analyseMachine(m), flagged = l => l.filter(x => x.level !== 'ok').map(x => x.check).sort();
+    assert.ok(days.length > 7, m.machine.name);
+    assert.ok(days.every((d, i) => i === 0 || d.at > days[i - 1].at), 'oldest first, no day twice');
+    assert.ok(days.at(-1).at < a.end, 'no day after the data ends');
+    assert.deepEqual(flagged(days.at(-1).findings), flagged(a.findings), `${f}: ${m.machine.name}`);
+    const open = dailyProblems(days, a.end).filter(e => e.open);
+    for (const c of flagged(a.findings).filter(x => x !== 'Service')) { const e = open.find(x => x.check === c); assert.ok(e, `${m.machine.name}: ${c} has a record`); assert.ok(e.from <= a.end && e.last <= a.end && e.days >= 1); }
+  }
+});
+test('a machine with no hours has no days', () => assert.deepEqual(machineDays({ hours: [], machine: { kind: 'cnc' } }), []));

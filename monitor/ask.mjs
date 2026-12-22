@@ -1,5 +1,5 @@
-// Ask Halberd: questions about the operation, answered from the site's own data by the engine's functions, with no AI
-// service. Every statement in an answer says what kind it is (fact, calculated, estimate, prediction, recommendation),
+// Questions about the operation, answered from the site's own data by the engine's functions, with no AI service.
+// george.mjs reads the question and holds the conversation; the analysis behind it is here. Every statement in an answer says what kind it is (fact, calculated, estimate, prediction, recommendation),
 // so a reader can tell a reading from a guess. When the data can't answer, the answer says so and names what is missing.
 //
 // A "note" line quotes the site's factory notes (goals, known problems, decisions) that bear on the question, with who
@@ -188,7 +188,7 @@ function askCore(id, ctx, assetId) {
       B('recommendation', `A second robot beside ${target.row.name}, or moving work off it, is where added capacity would show in output first. First check that waiting and faults on that station are already low.`),
       B('estimate', 'Try "Add a robot" under "Try a decision" on Financials to see the payback before you buy.')], next: [{ text: 'Try a decision', href: '#/financials' }] });
   }
-  return out({ enough: false, title: 'Not a question Halberd can answer yet', blocks: [B('fact', 'Halberd answers the questions listed above, and questions about an asset by its name.')] });
+  return out({ enough: false, title: 'Not a question I can answer yet', blocks: [B('fact', 'I answer the questions listed above, and questions about an asset by its name.')] });
 }
 
 // The figures each question is about, so a goal on one of them is compared in the answer.
@@ -202,7 +202,7 @@ const fig = (m, v) => fmtMetric(m, v).replace(/\.0(%| |$)/, '$1');
 // The notes that bear on an answer: for an asset, its own open problems, decisions and goals; for a topic, notes on the
 // site or on an asset the answer names, that share a word with the question and answer, and goals on the topic's
 // figures. At most two quoted notes and one goal comparison, placed before the recommendations.
-function withNotes(a, ctx, assetId) {
+export function withNotes(a, ctx, assetId) {
   const facts = (ctx.facts || []).filter(n => !(n.kind === 'problem' && n.status !== 'open'));
   if (!facts.length) return a;
   const rows = ctx.rows || [], named = new Set(a.blocks.map(b => b.href).filter(Boolean));
@@ -224,7 +224,7 @@ function withNotes(a, ctx, assetId) {
     const d = r && active.find(n => n.subject === `robot:${r.id}` && related(n, about, r.name));
     if (!d) return b;
     used.add(d.id);
-    return B('note', `Already decided in your notes: "${d.text}"${d.why ? ` Why: ${stop(d.why)}` : ''}${d.until ? ` To be looked at again on ${longDate(d.until)}.` : ''} Halberd would otherwise suggest: ${b.text}`, b.href, d);
+    return B('note', `Already decided in your notes: "${d.text}"${d.why ? ` Why: ${stop(d.why)}` : ''}${d.until ? ` To be looked at again on ${longDate(d.until)}.` : ''} I would otherwise suggest: ${b.text}`, b.href, d);
   };
   const ab = a.blocks.map(rewrite);
   const quoted = facts.filter(n => n.kind !== 'goal' && !used.has(n.id) && subjects.has(n.subject) && (assetId || related(n, textFor(n), nameOf(n.subject)))).slice(0, 2);

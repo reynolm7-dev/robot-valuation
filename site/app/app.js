@@ -535,7 +535,7 @@ function askFix(x) {
   });
 }
 export const fixStatus = c => `<span class="fixst ${c.status}">${mark({ fixed: 'ok', better: 'watch', still: 'act' }[c.status] || 'learning')}${esc(fixLabel(c))}</span>`;
-const fixGain = (c, ep) => c.status === 'checking' || c.gain == null ? '' : c.gain > 0 ? `${num(c.gain)} more parts${ep ? ` (${eur(c.gain * ep)})` : ''} in the ${c.ran} running hours after, against the ${c.ran} before` : `No extra parts in the ${c.ran} running hours after`;
+const fixGain = (c, ep) => c.status === 'checking' || c.gain == null ? '' : c.gain > 0 ? `${num(c.gain)} more parts${ep ? ` (${eur(c.gain * ep)})` : ''} in the ${c.ran} running hours after, from a faster pace` : `No extra parts in the ${c.ran} running hours after`;
 // The latest fixes on Home, under the to-dos.
 function fixesMini(n = 2) {
   const list = fixList().sort((a, b) => b.at - a.at).slice(0, n), ep = eurPart();

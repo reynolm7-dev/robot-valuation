@@ -146,7 +146,7 @@ export const CHECKS = [
   { key: 'currentRise', name: 'Joint current', what: 'What each joint draws while it moves', say: v => `${pct(v)} higher` },
   { key: 'temperatureC', name: 'Joint temperature', what: 'The hottest reading of any joint', say: v => `${v} °C` },
   { key: 'stopsPerHour', name: 'Safety stops', what: 'How often it stops, and whether the same cause keeps coming back', say: v => `${v} an hour` },
-  { key: 'productiveShare', name: 'Time producing', what: 'Share of switched-on time the program ran', say: v => `Under ${pct(v)}` },
+  { key: 'productiveShare', name: 'Time producing', what: 'Share of switched-on time the program ran. On Watch only when it is also lower than in the robot\'s first days', say: v => `Under ${pct(v)}` },
 ];
 export const checksHtml = () => `<table class="tbl stack checks"><thead><tr><th scope="col">Check</th><th scope="col">What it reads</th><th scope="col"><span class="lvl watch">Watch</span></th><th scope="col"><span class="lvl act">Act now</span></th></tr></thead><tbody>
 ${CHECKS.map(c => `<tr><th scope="row">${c.name}</th><td>${c.what}</td>${LIMITS[c.key].map((v, i) => `<td data-label="${i ? 'Act now' : 'Watch'}">${c.say(v)}</td>`).join('')}</tr>`).join('\n')}

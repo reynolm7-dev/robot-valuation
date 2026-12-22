@@ -17,6 +17,9 @@ export const LIMITS = {
   gripTimeRise: [0.25, 0.50],      // rise in median time from "grip" output to "gripped" input
   vacuumDrop: [0.10, 0.20],        // fall in median vacuum (analog input) at the moment of gripping
 };
+// A share of time producing under the watch limit is news only when it is also this far under the robot's own first days,
+// so a cell that has always waited a little for its machine isn't on Watch for good.
+export const PRODUCING_DROP = 0.03;
 
 const PLAYING = 2, RUNNING = 7, NORMAL = 1;
 const MOVING_RAD_S = 0.01, SAME_POSE_RAD = 0.02;
@@ -227,7 +230,8 @@ export function findings(baseline, now) {
     out.push({ check: 'Vacuum at pick', level: level(drop, LIMITS.vacuumDrop),
       detail: `${v.toFixed(2)} against ${baseVac.toFixed(2)} at baseline (${pct(-drop)}). Check the cups, filter and hoses.` });
   }
-  if (now.productiveShare != null) out.push({ check: 'Time producing', level: level(now.productiveShare, LIMITS.productiveShare, true),
+  const own = baseline?.productiveShare, busy = now.productiveShare == null ? null : level(now.productiveShare, LIMITS.productiveShare, true);
+  if (busy) out.push({ check: 'Time producing', level: busy === 'watch' && own != null && now.productiveShare > own - PRODUCING_DROP ? 'ok' : busy,
     detail: `Program running ${Math.round(now.productiveShare * 100)}% of powered time, ${now.programStops.length} program stop${now.programStops.length === 1 ? '' : 's'}` });
   return out;
 }

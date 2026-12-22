@@ -62,6 +62,14 @@ test('time producing drops when the program is stopped', () => {
   assert.equal(findings(null, now).find(x => x.check === 'Time producing').level, 'act');
 });
 
+test('time producing under 90% is on Watch only when it is lower than the robot\'s own first days', () => {
+  const at = share => ({ ...summarise(run({ t0: 100 })), productiveShare: share }), of = (own, share) => findings(own == null ? null : at(own), at(share)).find(x => x.check === 'Time producing').level;
+  assert.equal(of(0.89, 0.88), 'ok', 'it has always waited a little');
+  assert.equal(of(0.95, 0.88), 'watch');
+  assert.equal(of(0.76, 0.74), 'act', 'under 75% is Act now whatever its start was');
+  assert.equal(of(null, 0.88), 'watch', 'no baseline yet: the limit alone decides');
+});
+
 test('hourly chunks merge to the same answer as the whole period', () => {
   const all = run({ cycles: 12 });
   const whole = summarise(all);

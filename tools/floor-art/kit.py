@@ -150,6 +150,14 @@ class Model:
         """A box centred on (cx, cy), standing at height z."""
         return s.box(cx - w / 2, cy - d / 2, z, w, d, h, m, b, seg)
 
+    def cbox_on(s, p, up, face, w, d, h, m, b=.012):
+        """A box centred on p whose height runs along up and whose depth runs along face."""
+        up, face = Vector(up).normalized(), Vector(face).normalized()
+        side = up.cross(face).normalized()
+        o = s.box(-w / 2, -d / 2, -h / 2, w, d, h, m, b)
+        o.matrix_world = s.stack[-1] @ Matrix.Translation(p) @ Matrix(((side.x, face.x, up.x, 0), (side.y, face.y, up.y, 0), (side.z, face.z, up.z, 0), (0, 0, 0, 1)))
+        return o
+
     def prism(s, pts, axis, a, b, m, bev=.012):
         """A flat outline pushed along an axis from a to b. pts are (p, q) in the plane: x: (y, z), y: (x, z), z: (x, y)."""
         def P(p, t):

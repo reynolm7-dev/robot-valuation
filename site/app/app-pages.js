@@ -1625,7 +1625,7 @@ ${rows.map(({ f, r, c }) => `<tr><th scope="row"><a href="#/robot/${encodeURICom
 <dl class="defs">
 <dt>Halberd's check</dt><dd>Measured. The signal that raised the to-do, such as grip time, over the first 48 running hours after the fix, against the robot's own normal. It needs 24 running hours before it says anything.</dd>
 <dt>Fixed, checked</dt><dd>The signal is back to normal. Better, still flagged means it came down but not all the way. Still high puts the to-do back on Home.</dd>
-<dt>Parts gained</dt><dd>Measured. Parts made in those running hours after the fix, less the parts made in the same number of running hours just before it. Other changes in that time count too, so read it as a guide.</dd>
+<dt>Parts gained</dt><dd>Worked out from measured hours. Halberd compares the parts made in each producing hour after the fix with the producing hours before it, so time lost to something else, such as waiting for material, doesn't count for or against the fix.</dd>
 ${ep ? `<dt>Worth</dt><dd>Worked out. Parts gained times what a part is worth (€${ep.toFixed(2)}, from Settings).</dd>` : ''}
 </dl></div></div>`;
 }

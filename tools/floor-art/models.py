@@ -1422,9 +1422,11 @@ def floor(M):
 
 # ---- For the foot of the app's menu (--view front).
 @model
-def niche(M):
-    """A shell niche in a stone frame, as the trades of Florence had for their patrons, and in it a robot arm holding up a
-    finished part. Its face is on y = 0 and it stands on z = 0."""
+def george(M):
+    """George, Halberd's assistant, at the foot of the app's menu: a robot arm with a camera for an eye, in a shell niche in
+    a stone frame, with a shield in front. After Donatello's Saint George, carved for the niche of the armourers of
+    Florence. The niche's face is on y = 0 and it stands on z = 0. GEORGE=0 to 1 in the environment poses the arm, from at
+    rest (0) to looking at you with its eye lit (1)."""
     st, st2, wall = wmat('serena'), wmat('serena2'), mat(NICHE['wall'], mottle=.03, wash=.55)
     r, spring, n, deep = .60, 1.62, 72, .86
     M.stack.append(M.stack[-1] @ Matrix.Translation((0, 0, .14)))      # the ledge's foot is on the ground
@@ -1465,22 +1467,62 @@ def niche(M):
     # the sill it stands on
     M.box(-r - .27, -.2, -.075, 2 * r + .54, .34, .075, st, .008)
     M.box(-r - .22, -.15, -.13, 2 * r + .44, .2, .055, st2, .006)
-    # the arm on a turned drum, its tool up and a machined flange in its fingers
-    with M.at(-.06, .2, 0, 0, NICHE['k']):
+    # George on a turned drum, posed between at rest and awake
+    P = {k: (tuple(a + (b - a) * WAKE for a, b in zip(v, GEORGE_AWAKE[k])) if isinstance(v, tuple) else v + (GEORGE_AWAKE[k] - v) * WAKE) for k, v in GEORGE_REST.items()}
+    with M.at(-.06, .22, 0, 0, NICHE['k']):
         M.turned([(0, 0), (.2, 0), (.2, .035), (.172, .05), (.165, .07), (.165, .2), (.178, .215), (.195, .225), (.195, .25), (0, .25)], (0, 0, 0), (0, 0, 1), st2, 56, 30)
-        f = cobot(M, NICHE['flange'], NICHE['tip'], base=(0, 0, .25), k=NICHE['fat'])
-        o, t, n_, e = f
-        fingers(M, f, open_=.02)
-        c = o + t * (.225 + .125)
-        M.turned([(.05, -.018), (.14, -.018), (.14, .018), (.05, .018), (.05, -.018)], c, n_, 'brass', 48, 30)
-        M.turned([(.05, -.03), (.08, -.03), (.08, .035), (.05, .035), (.05, -.03)], c, n_, 'gold', 40, 30)
-        for i in range(6):
-            a = math.pi / 3 * i + .2
-            q = c + (t * math.cos(a) + e * math.sin(a)) * .11
-            M.cyl(q + n_ * .016, q + n_ * .022, .013, 'umber', c=.001, n=14)
+        o, t, n_, e = cobot(M, P['flange'], P['tip'], base=(0, 0, .25), k=NICHE['fat'])
+        a = rad(P['turn'])
+        eye(M, o, t, n_ * math.cos(a) + e * math.sin(a), P['light'])
+    with M.tilt((.34, 0, 0), (0, 1, 0), 7):
+        shield(M, .335, .07)
     M.stack.pop()
 
 
-NICHE = dict(wall='serena3', shell='tondo', k=1.04, flange=(.25, -.174, 1.42), tip=80, fat=1.45)
-if os.environ.get('NICHE'):
-    NICHE.update(eval(os.environ['NICHE']))
+def eye(M, o, t, look, light, q=1.17):
+    """A camera with a ring light, on the flange at o with the tool direction t, its lens along look. q: its size."""
+    s = t.cross(look).normalized()
+    M.cyl(o, o + t * .022, .052, 'umber', c=.003)
+    M.cbox_on(o + t * .05, t, look, .075, .07, .07, 'steel', .012)
+    c = o + t * (.073 + .152 * q)
+    R = .152 * q
+    P = lambda *pts: [(r * q, h * q) for r, h in pts]
+    # the housing: a round body, a brass bezel, a dark face with the lights set in it, and the lens
+    M.turned(P((.07, -.105), (.1, -.1), (.14, -.05), (.152, -.03), (.152, .026), (.144, .034), (0, .034)), c, look, 'ochre', 56, 34)
+    M.turned(P((.16, .012), (.164, .018), (.164, .036), (.152, .046), (.132, .046), (.132, .03)), c, look, 'brass', 56, 34)
+    M.turned(P((.132, .036), (.132, .04), (.074, .04), (.074, .036)), c, look, 'dark', 56, 34)
+    lamp = mat('lamp', rough=.4, emit=.2 + 2.6 * light, mottle=0, wash=0) if light > .3 else mat('stone', rough=.4, mottle=.02)
+    for i in range(12):
+        a = math.pi * 2 * (i + .5) / 12
+        at = c + (t * math.cos(a) + s * math.sin(a)) * .103 * q
+        M.cyl(at + look * .036 * q, at + look * .05 * q, .0172 * q, lamp, c=.004, n=18)
+    M.turned(P((.074, .03), (.074, .07), (.068, .078), (.06, .078), (.057, .066)), c, look, 'steel2', 48, 34)
+    M.turned(P(*[(.059 * math.cos(k * math.pi / 16), .058 + .03 * math.sin(k * math.pi / 16)) for k in range(9)]), c, look, mat('lapis' if light > .4 else 'glass', rough=.12, clear=1., mottle=0, wash=0, emit=.35 * light), 40, 60)
+    # a glint, so the eye is alive
+    M.ball(c + look * .088 * q + (t * .021 - s * .019) * q, .0105 * q, mat('gesso', emit=.6 + light, mottle=0, wash=0), n=14)
+
+
+def shield(M, x, y, h=.47, w=.36):
+    """George's shield, standing on its point: ivory with a plain cross and a brass rim."""
+    half = lambda v: w / 2 * (min(1, v / .5) ** .62 * (1 - .07 * max(0, v - .5) * 2))      # half its width, v up from the point
+    n = 26
+    out = [(half(i / n), i / n * h) for i in range(n + 1)]
+    a = half(1)
+    top = [(a * math.cos(math.pi * k / 16), h + .04 * math.sin(math.pi * k / 16)) for k in range(1, 16)]
+    P = [(px + x, pz + .014) for px, pz in out + top + [(-q, z) for q, z in out[::-1]][:-1]]
+    c, foot = .027, next(z for q, z in out if q > .05)
+    with M.tilt((x, y, 0), (1, 0, 0), -9):
+        M.prism(P, 'y', y - .018, y + .018, 'vellum', .006)
+        M.prism([(x - c, foot), (x + c, foot), (x + c, h + .045), (x - c, h + .045)], 'y', y - .026, y - .016, 'lapis', .003)
+        z0, z1 = h * .6, h * .6 + 2 * c
+        M.prism([(x - half(.62) + .01, z0), (x + half(.62) - .01, z0), (x + half(.74) - .01, z1), (x - half(.74) + .01, z1)], 'y', y - .0265, y - .0165, 'lapis', .003)
+        M.tube([(px, y - .016, pz) for px, pz in P], .0125, 'brass', smooth=False, closed=True)
+
+
+NICHE = dict(wall='serena3', shell='tondo', k=1.04, fat=1.45)
+GEORGE_REST = dict(flange=(.2, -.12, 1.15), tip=54., turn=-50., light=0.)
+GEORGE_AWAKE = dict(flange=(.13, -.19, 1.32), tip=82., turn=2., light=1.)
+WAKE = float(os.environ.get('GEORGE', 0))
+for _n, _d in (('NICHE', NICHE), ('REST', GEORGE_REST), ('AWAKE', GEORGE_AWAKE)):
+    if os.environ.get(_n):
+        _d.update(eval(os.environ[_n]))

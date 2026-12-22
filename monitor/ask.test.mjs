@@ -99,7 +99,7 @@ test('a recommendation that a current decision covers says what was decided inst
   const a = ask('maintenance', { ...ctx, now, facts: [dec('2027-03-01')] }).blocks;
   assert.ok(!a.some(b => b.kind === 'recommendation' && b.href === '#/x/AMR-008'));
   const n = a.find(b => b.kind === 'note' && /Already decided/.test(b.text));
-  assert.match(n.text, /^Already decided in your notes: "Keep the old battery until the spring order" Why: Budget\. To be looked at again on 1 March 2027\. Halberd would otherwise suggest: /);
+  assert.match(n.text, /^Already decided in your notes: "Keep the old battery until the spring order" Why: Budget\. To be looked at again on 1 March 2027\. I would otherwise suggest: /);
   const other = ask('maintenance', { ...ctx, now, facts: [{ ...dec(''), text: 'Paint the bay floor in March', why: '' }] }).blocks;
   assert.ok(other.some(b => b.kind === 'recommendation' && b.href === '#/x/AMR-008'), 'a decision on something else leaves the advice');
   const late = ask('asset', { ...ctx, now, facts: [dec('2027-01-01')] }, 'AMR-008').blocks.find(b => b.kind === 'note');

@@ -1,7 +1,7 @@
 # Packs the pictures render.py made into the sheets the app loads, and writes what the map needs to know about each.
 #
 #   python pack.py <pictures dir> [--top <dir of the same seen from above>] [--quality 82]
-#   python pack.py --niche <dir> <dir>
+#   python pack.py --george <dir>
 #
 # Sheets, by what is on a floor, so a page fetches only its own: hall (the arcade), tend, pack, join, fleet. Each is saved
 # four ways in site/img/floor/: painted and inked, full size (96 pixels a metre) and half size (-s), all with the same
@@ -10,8 +10,10 @@
 # on falls, its outline for clicks and the box it fills on the floor.
 # --top adds the sheet for the plan, everything seen from straight above with its shadow already under it: top.webp,
 # top-s.webp and site/app/floor-top.js.
-# --niche saves the picture at the foot of the app's menu, rendered at the open menu's size and the folded one's:
-# site/img/drawn/niche.webp and niche-s.webp.
+# --george packs George, Halberd's assistant, who stands in a niche at the foot of the app's menu. <dir> holds the six frames
+# of George waking, at the open menu's size (l0 to l5) and the folded one's (s0 to s5), and the close-up (face). Saved in
+# site/img/drawn/: george.webp and george-s.webp at rest, george-wake.webp and george-wake-s.webp with the other five
+# frames in a row, and george-face.webp, the head that stands beside what George says.
 import argparse
 import hashlib
 import json
@@ -225,12 +227,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('dir', nargs='?')
     ap.add_argument('--top')
-    ap.add_argument('--niche', nargs=2)
+    ap.add_argument('--george')
     ap.add_argument('--quality', type=int, default=82)
     o = ap.parse_args()
-    for d, t in zip(o.niche or (), ('', '-s')):
-        c = Cut('niche', Image.open(f'{d}/niche.png').convert('RGBA'), None, 0, 0).trim().img
-        print(f'niche{t}: {c.width}x{c.height}, {save(c, os.path.join(IMG, "..", "drawn", f"niche{t}.webp"), 86) / 1024:.1f} KB')
+    if o.george:
+        george(o.george)
     if not o.dir:
         return
     os.makedirs(IMG, exist_ok=True)
@@ -277,6 +278,28 @@ export const ART = {{
     print(f'{total / 1024:.0f} KB in all; {os.path.getsize(JS) / 1024:.1f} KB of data')
     if o.top:
         plan(o.top, o.quality)
+
+
+def george(d):
+    """George at rest, the waking frames in a row, all cut to one box so nothing shifts, and the head on its own."""
+    out = os.path.join(IMG, '..', 'drawn')
+    for size, tag in (('l', ''), ('s', '-s')):
+        ims = [Image.open(f'{d}/{size}{i}/george.png').convert('RGBA') for i in range(6)]
+        a = np.max([np.asarray(im)[..., 3] for im in ims], 0)
+        ys, xs = np.where(a > 2)
+        x0, y0, x1, y1 = int(xs.min()) // 2 * 2, int(ys.min()) // 2 * 2, int(xs.max()) + 1, int(ys.max()) + 1
+        w, h = (x1 - x0 + 1) // 2 * 2, (y1 - y0 + 1) // 2 * 2
+        cut = [im.crop((x0, y0, x0 + w, y0 + h)) for im in ims]
+        row = Image.new('RGBA', (w * 5, h), (0, 0, 0, 0))
+        for i, im in enumerate(cut[1:]):
+            row.paste(im, (i * w, 0))
+        a, b = save(cut[0], f'{out}/george{tag}.webp', 86), save(row, f'{out}/george-wake{tag}.webp', 80)
+        print(f'george{tag}: {w}x{h}, {a / 1024:.1f} KB at rest, {b / 1024:.1f} KB waking')
+    f = Image.open(f'{d}/face/george.png').convert('RGBA')
+    k = json.load(open(f'{d}/face/george.json'))['ppm'] / 300
+    x, y, r = 308 * k, 256 * k, 74 * k                       # the middle of the camera head, awake
+    f = f.crop((round(x - r), round(y - r), round(x + r), round(y + r))).resize((112, 112), Image.LANCZOS)
+    print(f'face: 112x112, {save(f, f"{out}/george-face.webp", 88) / 1024:.1f} KB')
 
 
 def ppm_of(d):

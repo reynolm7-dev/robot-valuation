@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MIXED_FLEET, fleetHours, fleetStats, fleetFindings, fleetNow, runtimeOf } from './fleet.mjs';
+import { MIXED_FLEET, fleetHours, fleetStats, fleetFindings, fleetDays, fleetNow, runtimeOf } from './fleet.mjs';
 
 const end = Date.parse('2026-12-11T22:00:00Z') / 1000, start = end - 6 * 7 * 86400;
 const local = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Dublin', hourCycle: 'h23', weekday: 'short', hour: '2-digit' });
@@ -47,4 +47,14 @@ test('the stories hold when the data ends on a weekend', () => {
   assert.equal(fleetFindings(R('H-014'), of2('H-014')).findings.find(x => x.check === 'Joint temperature').level, 'act');
   assert.equal(fleetFindings(R('AMR-008'), of2('AMR-008')).findings.find(x => x.check === 'Failed tasks').level, 'act');
   assert.ok(f.tasks.length > 1000);
+});
+
+test('day by day, a robot\'s last day reads the same as its checks now, from the fifth day on', () => {
+  for (const r of MIXED_FLEET) {
+    const h = of(r.id), days = fleetDays(r, h);
+    if (!h.length) { assert.deepEqual(days, []); continue; }
+    assert.ok(days[0].at >= h[0].from + 3 * 86400, r.id);
+    assert.ok(days.at(-1).at <= h.at(-1).from, `${r.id}: no day after the data ends`);
+    assert.deepEqual(days.at(-1).findings, fleetFindings(r, h).findings, r.id);
+  }
 });

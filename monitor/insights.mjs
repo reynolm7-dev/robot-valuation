@@ -3,7 +3,7 @@
 //   oee:        availability, speed and quality, only from what was measured
 //   weekStats / weekOnWeek: each week's key figures, and this week against last week and the weeks before
 //   goals:      the journal: one goal for each check that isn't OK, ticked off when the latest day of data meets it
-import { fromWire, mergeSummaries, LIMITS, JOINTS } from './rules.mjs';
+import { fromWire, mergeSummaries, LIMITS, PRODUCING_DROP, JOINTS } from './rules.mjs';
 import { stopStory, sinceFix } from './stops.mjs';
 
 const DAY = 86400, WEEK = 7 * DAY;
@@ -170,7 +170,7 @@ export function goals(a, { hours, events = [], causes = {} }) {
       out.push({ check: f.check, title: `${JOINTS[j]} joint current back to normal`, progress: toward(a.now.meanCurrent[j], v, target), met: v <= target,
         detail: `Latest day ${v.toFixed(2)} A while moving. The goal is ${target.toFixed(2)} A or less, within 15% of its normal ${b.toFixed(2)} A.` });
     } else if (f.check === 'Time producing' && day?.producing != null) {
-      const target = LIMITS.productiveShare[0];
+      const own = a.base?.productiveShare, target = own == null ? LIMITS.productiveShare[0] : Math.min(LIMITS.productiveShare[0], own - PRODUCING_DROP);
       out.push({ check: f.check, title: `Producing ${Math.round(target * 100)}% of the time it's on`, progress: toward(-a.now.productiveShare, -day.producing, -target), met: day.producing >= target,
         detail: `Latest day ${Math.round(day.producing * 100)}%. This week ${Math.round(a.now.productiveShare * 100)}%.` });
     } else if (f.check === 'Joint temperature' && day) {

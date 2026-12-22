@@ -95,6 +95,18 @@ export function machineFindings(kind, base, now) {
   return out;
 }
 
+// The checks as they stood on each day: the 7 days up to it against the machine's first days, so a problem has the day it
+// began. [{ at (the day's start), findings }], oldest first; the last day ends where the data does.
+export function machineDays(m, { baselineDays = 3, end = null } = {}) {
+  if (!m.hours.length) return [];
+  const first = t(m.hours[0]), last = end ?? t(m.hours.at(-1)) + 3600, baseEnd = first + baselineDays * DAY, base = machinePeriod(m.hours, first, baseEnd), out = [];
+  for (let at = Math.floor(baseEnd / DAY + 1) * DAY; at < last; at += DAY) {
+    const to = Math.min(last, at + DAY), now = machinePeriod(m.hours, Math.max(to - 7 * DAY, baseEnd), to);
+    if (now) out.push({ at, findings: machineFindings(m.machine.kind, base, now) });
+  }
+  return out;
+}
+
 // Everything for one machine: this week, its baseline, findings, and a point a day for each signal's chart.
 export function analyseMachine(m, { baselineDays = 3, end = null } = {}) {
   if (!m.hours.length) return null;

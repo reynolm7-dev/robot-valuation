@@ -146,6 +146,18 @@ export function fleetFindings(R, hours) {
   return { findings: out, health, level: n('act') ? 'act' : n('watch') ? 'watch' : 'ok' };
 }
 
+// The checks as they stood at the end of each day, so a problem has the day it began: [{ at, findings }], oldest first,
+// from the fifth day (the first three are its normal).
+export function fleetDays(R, hours) {
+  const out = []; if (!hours.length) return out;
+  const last = hours.at(-1).from + 3600;
+  for (let at = Math.floor(hours[0].from / DAY) * DAY + 4 * DAY, k = 0; at < last; at += DAY) {
+    while (k < hours.length && hours[k].from < at + DAY) k++;
+    out.push({ at, findings: fleetFindings(R, hours.slice(0, k)).findings });
+  }
+  return out;
+}
+
 // Hours of work from a full charge (0 to 100%), from hours that worked without charging. Median, so one odd hour
 // doesn't move it.
 export function runtimeOf(hours) {

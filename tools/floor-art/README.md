@@ -43,13 +43,18 @@ python pack.py /path/to/iso --top /path/to/top
 
 Name models after the folder to render only those. `--samples 16 --ss 2` is enough for a quick look. Use whole paths for the folders: a relative one lands inside this folder. Pack only a full set, because a sheet holds every picture of its group.
 
-The niche in the menu has its own two sizes, for the open and the folded menu:
+George, Halberd's assistant, stands in the niche at the foot of the menu. The picture has two sizes, for the open and the folded menu, and six poses, from at rest to looking at you, set by `GEORGE` (0 to 1):
 
 ```bash
-python render.py /path/to/niche/l niche --view front --samples 40 --ss 3 --ppm 121
-python render.py /path/to/niche/s niche --view front --samples 40 --ss 3 --ppm 65
-python pack.py --niche /path/to/niche/l /path/to/niche/s
+i=0; for w in 0 .15 .4 .65 .88 1; do
+  GEORGE=$w python render.py /path/to/george/l$i george --view front --samples 32 --ss 3 --ppm 121
+  GEORGE=$w python render.py /path/to/george/s$i george --view front --samples 32 --ss 3 --ppm 65
+  i=$((i+1)); done
+GEORGE=1 python render.py /path/to/george/face george --view front --samples 32 --ss 2 --ppm 300
+python pack.py --george /path/to/george
 ```
+
+The first pose is the picture you see. The other five are one strip that loads when someone first presses George. The close-up gives the head beside each answer.
 
 ## How the map uses them
 
