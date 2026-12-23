@@ -16,8 +16,9 @@ const idOf = s => issueKey(s).replace(/:service$/i, ':service');
 // issues: rankIssues(rows, { every: true }). orders, lines: [{ id, name?, sev, fact, href }]. services: followupsFrom()'s service
 // rows. rules: to-dos the site's rules made, [{ key, id? (the problem it is about), sev, title, fact, href }]. suggestions: those still
 // waiting. work: the tasks. checking: ids of problems whose repair is being checked. skip: ids someone closed as no problem.
-// now: seconds.
-export function inbox({ issues = [], orders = [], lines = [], services = [], rules = [], suggestions = [], work = [], checking = [], skip = [], info = [], now = 0 } = {}) {
+// standing: where the findings record has a problem (its id to the finding's state), when a page has read it; a problem nobody has
+// said anything about is new. now: seconds.
+export function inbox({ issues = [], orders = [], lines = [], services = [], rules = [], suggestions = [], work = [], checking = [], skip = [], standing = null, info = [], now = 0 } = {}) {
   const items = new Map(), put = it => { const id = idOf(it.id); if (!items.has(id)) items.set(id, { ...it, id }); };
   for (const i of issues) {
     const href = findingHref(i.id), said = href ? textFor(i.title, { cause: i.cause, detail: i.fact }) : null;
@@ -35,7 +36,8 @@ export function inbox({ issues = [], orders = [], lines = [], services = [], rul
   const out = { action: [], review: [], approval: [], hand: [], info }, taken = taskOn(work), inCheck = new Set(checking.map(idOf));
   const settled = new Map(work.filter(w => w.state === 'done' && w.issue && now - w.closedAt < 7 * DAY).map(w => [idOf(w.issue), w]));
   for (const i of [...items.values()].sort((a, b) => RANK[a.sev] - RANK[b.sev])) {
-    const task = taken(i.id), was = !i.check && settled.get(i.id);
+    const task = taken(i.id); if (findingHref(i.id)) i.stands = task ? 'approved' : inCheck.has(i.id) ? 'checking' : standing?.get(i.id) || 'new';
+    const was = !i.check && settled.get(i.id);
     if (task) out.hand.push({ ...i, task, owner: task.owner || '' });
     else if (inCheck.has(i.id)) out.hand.push({ ...i, checking: true, owner: '' });
     else if (was && !(RANK[i.sev] < RANK[was.sev || 'crit'])) continue;

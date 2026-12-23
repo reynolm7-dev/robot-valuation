@@ -1,0 +1,31 @@
+// The next step: the one main action for whatever needs a person, and the quiet ones beside it. The card on the floor, every
+// panel, Today, Tasks and the finding's own page ask here, so no two of them ask for different things. Approving, doing and
+// checking stay three steps: an approval asks for the repair to be recorded, and a recorded repair waits for Halberd's check.
+// Pure functions, no I/O.
+import { findingHref } from './steps.mjs';
+
+// What a finding asks for, by where it stands. A closed one asks for nothing.
+const PROBLEM = {
+  new: { do: 'answer', text: 'Say if it is a real problem' },
+  confirmed: { do: 'approve', text: 'Approve the repair' },
+  approved: { do: 'record', text: 'Record the repair' },
+  checking: { do: null, text: 'Halberd is checking the repair' },
+  still: { do: 'again', text: 'Decide again' },
+};
+export const problemStep = state => PROBLEM[state] || null;
+
+// x: an item of the inbox (inbox.mjs), or null for a robot or machine nothing is wrong with. href: that one's full record.
+// Returns { do, text, href?, more: [{ do, text, href? }] }. do says what pressing it does: answer, approve, record, take (make a
+// task), done, close, settle, dismiss, or open and again (go to href); null when there is nothing to press but to wait.
+export function nextStep(x, { href = null } = {}) {
+  if (!x) return { do: 'open', text: 'Open the full record', href, more: [] };
+  if (x.source === 'fixed') return { do: 'close', text: 'Close task', more: [] };
+  if (x.source === 'george') return { do: 'approve', text: 'Approve', more: [{ do: 'dismiss', text: 'Dismiss' }] };
+  const finding = findingHref(x.id);
+  if (finding) { const s = problemStep(x.stands || 'new') || PROBLEM.new;
+    return s.do === 'again' ? { ...s, href: finding, more: [] } : { ...s, more: [{ do: 'open', text: 'Open the finding', href: finding }] }; }
+  if (x.task) return { do: 'done', text: 'Mark done', more: [] };
+  if (x.source === 'service') return { do: 'take', text: 'Book the service', more: [{ do: 'settle', text: 'Done' }] };
+  if (x.source === 'order' || x.source === 'line') return { do: 'open', text: x.source === 'order' ? 'Open the order' : 'Open Production', href: x.href, more: [{ do: 'take', text: 'Make a task' }, { do: 'settle', text: 'Done' }] };
+  return { do: 'take', text: 'Make a task', more: x.source === 'rule' ? [{ do: 'settle', text: 'Done' }] : [] };
+}

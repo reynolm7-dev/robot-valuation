@@ -17,6 +17,7 @@
 // the record outlives the hourly data.
 import { fromWire } from './rules.mjs';
 import { textFor, issueKey, findingId, checkSlug } from './steps.mjs';
+import { problemStep } from './nextstep.mjs';
 import { stopStory } from './stops.mjs';
 import { signalEpisodes, stopEpisodes, flagged } from './episodes.mjs';
 import { checkFix, checkStops } from './fixes.mjs';
@@ -224,9 +225,10 @@ function fromStored(s, asset, eurPerPart) {
 // Halberd reads on. null once it is closed.
 export function nextOf(f) {
   const a = f.steps.approved, n = f.result?.need;
-  if (f.state === 'approved') return { who: 'them', do: 'record', text: 'Record the repair', owner: a?.owner || '', due: a?.due || '' };
+  const s = problemStep(f.state); if (!s) return null;
+  if (f.state === 'approved') return { who: 'them', ...s, owner: a?.owner || '', due: a?.due || '' };
   if (f.state === 'checking') return { who: 'halberd', do: null, text: `Halberd reads ${n} more running hour${n === 1 ? '' : 's'}` };
-  return { new: { who: 'you', do: 'answer', text: 'Say if it is a real problem' }, confirmed: { who: 'you', do: 'approve', text: 'Approve the repair' }, still: { who: 'you', do: 'again', text: 'Decide again: it is still there' } }[f.state] || null;
+  return { who: 'you', ...s, ...(f.state === 'still' && { text: `${s.text}: it is still there` }) };
 }
 
 // The record a link means: its id (or the one running that day, when its start has moved since the link was made), else the
