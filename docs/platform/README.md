@@ -27,7 +27,7 @@ public repository.
 ## Changelog
 
 ### 23 December 2026: George answers, and every problem has its own page
-Not on the live site yet: this work is on a branch.
+On the live site from 23 December 2026.
 - **George.** Press the robot at the foot of the menu, on any page, and ask in your own words. George answers from the site's
   own data, says of each line whether it is a fact, a calculation, a prediction, an estimate or a recommendation, and says
   so when it can't tell. It works from written rules, not a language model, and only suggests.
