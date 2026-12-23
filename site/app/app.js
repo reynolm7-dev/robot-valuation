@@ -9,8 +9,8 @@ const findingsPage = lazyPage(() => import('./findings-page.js'), 'findingsPage'
 const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'factoryWorkspacePage');
 import { workState, markWaiting, finishTask, takeOn } from './work-page.js';
 import { closeTask } from './engine/work.js';
-import { countsText, settle as settleItem } from './engine/inbox.js';
-import { issueKey } from './engine/steps.js';
+import { countsText, settle as settleItem, standingOf } from './engine/inbox.js';
+import { issueKey, findingHref } from './engine/steps.js';
 const workPage = lazyPage(() => import('./tasks-page.js'), 'workPage');
 const connectionsPage = lazyPage(() => import('./connections-page.js'), 'connectionsPage');
 import './tip.js';
@@ -482,26 +482,27 @@ function inboxMore() {
   const info = [...(why ? [{ id: 'reasons', title: `Give a reason for ${why} hour${why === 1 ? '' : 's'} that lost time`, fact: state.robots.length > 1 ? 'Shows where the time went on the Line page' : 'Shows where its time went, on its own page', href: '#/why' }] : []),
     ...(so && !signoffFor(so) ? [{ id: 'signoff', title: `Sign off ${spanName(so, state.site)}`, fact: `Halberd counted ${num(so.counted)} parts`, href: '#/shifts' }] : [])];
   const list = recordNow()?.list || [];
-  return { rules, info, standing: standingNow(list), checking: [...fixList().filter(f => fixCheck(f).status === 'checking').flatMap(f => f.checks.map(c => `${f.serial}:${c}`)), ...list.filter(f => f.state === 'checking').map(f => `${f.subject}:${f.check}`)] };
+  return { rules, info, standing: standingOf(list), checking: [...fixesBeingChecked(), ...list.filter(f => f.state === 'checking').map(f => `${f.subject}:${f.check}`)] };
 }
-// Where each problem stands, for its next step. An arm whose latest repair did not hold is known from its own hours. The rest
-// is what the findings record says of the problems still open, the newest of each, as its page does.
-function standingNow(list) {
-  const at = new Map(), last = new Map();
-  for (const f of fixList()) for (const c of f.checks) { const id = issueKey(`${f.serial}:${c}`); if (!(last.get(id)?.at > f.at)) last.set(id, f); }
-  for (const [id, f] of last) if (fixCheck(f).status === 'still') at.set(id, 'still');
-  for (const f of list.filter(f => f.open).sort((a, b) => a.from - b.from)) at.set(issueKey(`${f.subject}:${f.check}`), f.state);
-  return at;
-}
+// Repairs still being checked, as an arm's own hours tell it, before the findings record has loaded.
+const fixesBeingChecked = () => fixList().filter(f => fixCheck(f).status === 'checking').flatMap(f => f.checks.map(c => `${f.serial}:${c}`));
 // Problems someone has closed as no problem, or left as they are, while the readings still show them: the floor and the inbox
-// leave them out. The findings record says which, follows repairs on machines and mobile robots, and has what people answered.
-// It loads only on a site that has one of these, and the page is then drawn again, once, if that changes what it shows.
+// leave them out. The findings record says which, follows repairs, and says where each problem stands. It loads only on a
+// site where someone has answered a finding, recorded a repair or finished a task on one.
 let record = null, asking = null;
 function recordNow() {
   const s = state.data.settings;
-  if (!(s.findings || []).some(x => x.answer || x.left) && !(s.fixes || []).some(f => !state.robots.some(r => r.serial === f.serial))) return null;
-  if (!record) asking ||= import('./findings.js').then(m => { record = m; if (closedProblems().length || m.siteFindings().list.some(f => f.open && f.state !== 'new')) route(); }).catch(() => { asking = null; });
+  if (!(s.findings || []).some(x => x.answer || x.left) && !s.fixes?.length && !(s.work || []).some(w => w.state === 'done' && findingHref(w.issue))) return null;
+  if (!record) asking ||= import('./findings.js').then(m => { record = m; redrawFor(m.siteFindings().list); }).catch(() => { asking = null; });
   return record?.siteFindings() || null;
+}
+// The record has arrived: the page is drawn again if that changes it. Not over an open question, a field someone is in, unsaved
+// changes or an error just said; the next draw picks the record up.
+function redrawFor(list) {
+  const known = new Set(fixesBeingChecked().map(issueKey)), at = document.activeElement;
+  const news = closedProblems().length || [...standingOf(list).values()].some(x => x !== 'new' && x !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
+  const busyNow = state.dirty || !$('msg').hidden || document.querySelector('dialog[open]') || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'));
+  if (news && !busyNow) route();
 }
 function closedProblems() {
   const key = f => `${f.subject}:${f.check}`, list = recordNow()?.list || [], open = new Set(list.filter(f => f.open).map(key));

@@ -55,6 +55,9 @@ const listed = B => [...B.action, ...B.review, ...B.approval, ...B.hand];
 export const findItem = (B, id) => listed(B).find(i => i.id === idOf(id)) || null;
 export const itemOn = (B, subject) => listed(B).filter(i => i.subject === subject).sort((a, b) => RANK[a.sev] - RANK[b.sev])[0] || null;
 
+// Where each problem stands, from the findings record (ledger.mjs): its open records, the newest of each, as its page does.
+export const standingOf = records => new Map(records.filter(f => f.open).sort((a, b) => a.from - b.from).map(f => [idOf(`${f.subject}:${f.check}`), f.state]));
+
 // The counts as every page says them: "2 to act on, 3 to review, 1 to approve". Empty when nothing needs anyone.
 export const countsText = c => [[c.action, 'to act on'], [c.review, 'to review'], [c.approval, 'to approve']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(', ');
 

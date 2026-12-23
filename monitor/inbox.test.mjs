@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inbox, countsText, takeUp, settle, findItem, itemOn } from './inbox.mjs';
+import { inbox, countsText, takeUp, settle, findItem, itemOn, standingOf } from './inbox.mjs';
 import { rankIssues } from './issues.mjs';
 import { suggestionsFrom, checkSuggestions, followupsFrom, named, addTask, approve, closeTask, takeBack } from './work.mjs';
 import { findingHref, textFor } from './steps.mjs';
@@ -143,4 +143,12 @@ test('an item is found however a page words its id, and among what waits for app
   const B = inbox({ issues: rankIssues([], { service: [{ id: 'A2', hoursLeft: 40 }] }), suggestions: [spare], now });
   assert.equal(findItem(B, 'A2:Service').id, 'A2:service');
   assert.equal(findItem(B, spare.key).source, 'george');
+});
+
+test('where a problem stands is the newest open record of it, under the id the inbox uses', () => {
+  const r = (check, state, from, open = true) => ({ subject: 'R1', check, state, from, open });
+  const at = standingOf([r('Grip time', 'still', 200), r('Grip time', 'confirmed', 100), r('Cycle time', 'wrong', 300, false), r('Cycle time', 'approved', 50), r('Joint current', 'fixed', 10, false),
+    { subject: 'm:pal', check: 'Blocked by the next machine', state: 'checking', from: 1, open: true }, { subject: 'A1', check: 'service', state: 'new', from: 1, open: true }]);
+  assert.deepEqual([...at].sort(), [['A1:service', 'new'], ['R1:Cycle time', 'approved'], ['R1:Grip time', 'still'], ['m:pal:Blocked', 'checking']]);
+  assert.equal(standingOf([]).size, 0);
 });
