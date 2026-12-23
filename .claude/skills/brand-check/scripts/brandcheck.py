@@ -105,6 +105,12 @@ def delta_e(c1, c2) -> float:
 
 # ---------------------------------------------------------------- Pillow, installed on first use
 
+def in_own_env() -> bool:
+    """Is this Python the one in the skill's own environment? By its prefix: an environment's python is a link to the
+    computer's own, so the two resolve to the same file."""
+    return Path(sys.prefix).resolve() == (SKILL / ".venv").resolve()
+
+
 def need_pillow():
     try:
         from PIL import Image  # noqa: F401
@@ -112,12 +118,13 @@ def need_pillow():
     except ImportError:
         pass
     venv_py = SKILL / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    if venv_py.exists() and Path(sys.executable).resolve() == venv_py.resolve():
+    if in_own_env():
         stop("Pillow is missing from the skill's environment and could not be imported")
     if not venv_py.exists():
         print("Installing Pillow (reads colours out of images) into the skill's own folder, once.", file=sys.stderr)
         subprocess.run([sys.executable, "-m", "venv", str(SKILL / ".venv")], check=True)
-    subprocess.run([str(venv_py), "-m", "pip", "install", "--quiet", "pillow"], check=True)
+    if subprocess.run([str(venv_py), "-c", "import PIL"], capture_output=True).returncode != 0:
+        subprocess.run([str(venv_py), "-m", "pip", "install", "--quiet", "pillow"], check=True)
     os.execv(str(venv_py), [str(venv_py), __file__] + sys.argv[1:])
 
 

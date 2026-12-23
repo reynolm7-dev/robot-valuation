@@ -1,7 +1,8 @@
 // Runs every site check against the built site in dist/, served on a local port.
 // Run from the repo root after `npm run build`: node tools/checks/run-all.mjs
 // Needs Playwright with Chromium (CI installs it; see .github/workflows/pages.yml).
-// The checks run three at a time, each one's output printed when it ends. The timed one runs last, with nothing beside it.
+// The checks run three at a time, each one's output printed when it ends. The timed one and the 3D view, which needs the whole
+// processor where there is no graphics card, run last, one after the other.
 import { spawn } from "node:child_process";
 import { serve } from "../serve.mjs";
 
@@ -15,7 +16,10 @@ const CHECKS = [
   { name: "Factory Workspace create, edit and save", args: ["tools/checks/factory-workspace.cjs", BASE] },
   { name: "brand kit on every page (fails a page under 85, On brand)", args: ["tools/checks/brand-sweep.cjs", BASE, "--fail-under", "85"] },
 ];
-const TIMED = { name: "performance budgets on the demo overview", args: ["tools/checks/budgets.cjs", BASE] };
+const ALONE = [
+  { name: "performance budgets on the demo overview", args: ["tools/checks/budgets.cjs", BASE] },
+  { name: "the demo line in 3D, with and without a graphics card", args: ["tools/checks/live3d.cjs", BASE] },
+];
 
 const failed = [];
 async function run({ name, args, env }) {
@@ -27,7 +31,7 @@ async function run({ name, args, env }) {
 }
 const queue = [...CHECKS];
 await Promise.all([0, 1, 2].map(async () => { while (queue.length) await run(queue.shift()); }));
-await run(TIMED);
+for (const c of ALONE) await run(c);
 server.close();
 console.log(failed.length ? `\nFailed: ${failed.join(", ")}` : "\nAll site checks passed");
 process.exit(failed.length ? 1 : 0);

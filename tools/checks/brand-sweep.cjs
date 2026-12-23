@@ -3,19 +3,21 @@
 // For each page it takes a full-page screenshot, measures the colours with brandcheck.py compare (CIEDE2000 against the
 // kit's tokens), reads the type, labels and images from the DOM, writes a findings file per page and scores it with
 // brandcheck.py score. Then it prints one line per page and writes a summary.
-// Usage: node tools/checks/brand-sweep.cjs http://localhost:8765/ [--fail-under 70]
-// Output: brand-check/halberd/checks/sweep-<date>/ (findings, colour reads, screenshots) and summary.md there.
+// Usage: node tools/checks/brand-sweep.cjs http://localhost:8765/ [--fail-under 70] [--only overview,fleet] [--save]
+// Output: findings, colour reads, screenshots and summary.md, in a temporary folder. With --save they go to
+// brand-check/halberd/checks/sweep-<date>/, the record kept in the repo. A page whose colours can't be read fails the check.
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
-const fs = require('fs'); const path = require('path');
+const fs = require('fs'); const os = require('os'); const path = require('path');
 
 const BASE = (process.argv[2] || 'http://localhost:8765/').replace(/\/?$/, '/');
-const FAIL_UNDER = Number((process.argv.find((a, i) => process.argv[i - 1] === '--fail-under')) || 0);
+const after = flag => process.argv.find((a, i) => process.argv[i - 1] === flag);
+const FAIL_UNDER = Number(after('--fail-under') || 0), ONLY = after('--only')?.split(','), SAVE = process.argv.includes('--save');
 const ROOT = path.join(__dirname, '..', '..');
 const KIT = path.join(ROOT, 'brand-check', 'halberd');
 const BC = path.join(ROOT, '.claude', 'skills', 'brand-check', 'scripts', 'brandcheck.py');
 const DATE = new Date().toISOString().slice(0, 10);
-const OUT = path.join(KIT, 'checks', `sweep-${DATE}`);
+const OUT = SAVE ? path.join(KIT, 'checks', `sweep-${DATE}`) : fs.mkdtempSync(path.join(os.tmpdir(), 'halberd-brand-'));
 fs.mkdirSync(path.join(OUT, 'shots'), { recursive: true });
 
 // Every page people land on. Demo data, so the checks see full pages; one mixed-fleet page set for the other robots.
@@ -43,8 +45,8 @@ const run = (args) => execFileSync('python3', [BC, ...args], { encoding: 'utf8' 
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-  const rows = [];
-  for (const [name, url] of PAGES) {
+  const rows = [], unread = [];
+  for (const [name, url] of PAGES.filter(([n]) => !ONLY || ONLY.includes(n))) {
     const p = await ctx.newPage(); const errs = [];
     p.on('pageerror', e => errs.push(e.message));
     try { await p.goto(BASE + url, { waitUntil: 'networkidle', timeout: 30000 }); } catch (e) { errs.push('load: ' + e.message.split('\n')[0]); }
@@ -82,7 +84,10 @@ const run = (args) => execFileSync('python3', [BC, ...args], { encoding: 'utf8' 
 
     // Colour: measured.
     const colourFile = `${name}.colour.json`;
-    try { run(['compare', KIT, shot, '--out', path.join(OUT, colourFile)]); } catch (e) { errs.push('compare failed'); }
+    // An older reading is never used in its place.
+    fs.rmSync(path.join(OUT, colourFile), { force: true });
+    try { run(['compare', KIT, shot, '--out', path.join(OUT, colourFile)]); }
+    catch (e) { unread.push(name); console.log(`  ?  Not read    ${name}: ${String(e.stderr || e.message).trim().split('\n').at(-1)}`); continue; }
 
     // Type, layout, imagery, copy: read from the page.
     const total = Object.values(dom.fam).reduce((a, n) => a + n, 0) || 1;
@@ -121,13 +126,14 @@ const run = (args) => execFileSync('python3', [BC, ...args], { encoding: 'utf8' 
     console.log(`${String(m ? m[1] : '?').padStart(3)}  ${(m ? m[2].trim() : '?').padEnd(10)} colour ${String(colour.color_token_score).padStart(3)}  ${name.padEnd(20)} ${findings.categories.imagery.saw.slice(0, 50)}${errs.length ? '  ERR ' + errs[0] : ''}`);
   }
   await b.close();
+  if (unread.length) { console.log(`\nThe colours of ${unread.length} page${unread.length === 1 ? '' : 's'} could not be read: ${unread.join(', ')}`); process.exit(1); }
 
   const avg = Math.round(rows.reduce((a, r) => a + r.score, 0) / rows.length);
   const md = [`# Brand sweep, ${DATE}`, '', `Every page against the approved kit (brand-check/halberd), scored with brandcheck.py. Average ${avg}.`, '',
     '| Page | Score | Band | Colour | Largest colour | Off-kit type | Imagery | Label issues | Under 12 px |', '|---|---|---|---|---|---|---|---|---|',
     ...rows.sort((a, b) => a.score - b.score).map(r => `| ${r.name} | ${r.score} | ${r.band} | ${r.colour} | ${r.ground} | ${Math.round(r.fam * 100)}% | ${r.imagery} | ${r.r5} | ${r.r7} |`)].join('\n');
   fs.writeFileSync(path.join(OUT, 'summary.md'), md + '\n');
-  console.log(`\nAverage ${avg} over ${rows.length} pages. Summary: ${path.relative(ROOT, path.join(OUT, 'summary.md'))}`);
+  console.log(`\nAverage ${avg} over ${rows.length} pages. Summary: ${SAVE ? path.relative(ROOT, path.join(OUT, 'summary.md')) : path.join(OUT, 'summary.md')}`);
   const low = rows.filter(r => r.score < FAIL_UNDER);
   if (low.length) { console.log(`${low.length} pages under ${FAIL_UNDER}: ${low.map(r => r.name).join(', ')}`); process.exit(1); }
 })();

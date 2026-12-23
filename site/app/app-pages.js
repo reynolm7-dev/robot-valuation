@@ -4,6 +4,7 @@ import { assetSuggestions } from './work-page.js';
 import { approve as approveWork, dismiss as dismissWork } from './engine/work.js';
 import './tip.js';
 import { downloadFile, csvText } from './download.js';
+import { hasGraphicsCard } from './graphics.js';
 import { siteFindings } from './findings.js';
 import { findingHref } from './engine/steps.js';
 import { chainHtml } from './connect-art.js';
@@ -164,10 +165,12 @@ Plates coloured by ${phrase}: darker is more. ${(() => { const tl = ext(lo, vals
       if (drawn) drawn.mount(root);
       root.querySelectorAll('[data-lens]').forEach(btn => btn.onclick = () => { state.lens = btn.dataset.lens; const p = planHtml(rows, { bn, sim, s, href, lenses }); root.innerHTML = p.html; p.wire(); root.querySelector(`[data-lens="${state.lens}"]`)?.focus(); }); } };
 }
-// The demo factory's line: a live 3D simulation (Factory skill, site/app/factory.html) or the plan drawing.
+// The demo factory's line: a live 3D simulation (Factory skill, site/app/factory.html) or the plan drawing. It opens in 3D
+// only where a graphics card draws it.
 function floorView() {
-  let v = null; try { v = localStorage.getItem('halberd-floorview'); } catch (e) {}
-  if (v !== 'live' && v !== 'plan') v = matchMedia('(min-width: 900px) and (prefers-reduced-motion: no-preference)').matches ? 'live' : 'plan';
+  const card = hasGraphicsCard(); let v = null; try { v = localStorage.getItem('halberd-floorview'); } catch (e) {}
+  if (!card) document.querySelector('.f3dnote').insertAdjacentText('afterbegin', 'This browser has no graphics card to use, so the 3D view is slow here. ');
+  if (v !== 'live' && v !== 'plan') v = matchMedia('(min-width: 900px) and (prefers-reduced-motion: no-preference)').matches && card ? 'live' : 'plan';
   const set = view => {
     $('floorLive').hidden = view !== 'live'; $('floorPlan').hidden = view === 'live';
     document.querySelectorAll('.seg [data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
