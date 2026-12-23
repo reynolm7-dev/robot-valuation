@@ -280,7 +280,7 @@ approved, done, checked" stay separate steps, each with who and when (`monitor/l
 
 ### U1. One inbox, one name, one count (size M)
 
-**Built on the branch `claude/ux-inbox` on 23 Dec 2026, not live yet.**
+**On the live site since 23 Dec 2026.**
 
 `monitor/inbox.mjs` is pure and makes the list. `siteInbox()` in `site/app/command.js` gives it what the site knows. The
 Overview, Today, Tasks and the count in the menu all read that one list.
