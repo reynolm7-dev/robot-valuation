@@ -59,11 +59,12 @@ export function markWaiting(c) {
 
 // Someone takes on an item of the inbox, from any page: one task for it, saved at once. A problem nobody has confirmed yet asks
 // first whether it is real (repair.js), and both are saved as one change. Resolves { task }, { wrong: true } when it is no
-// problem after all, or null when the question was left.
-export async function takeOn(data, item, { by, owner = '', due = '', action = null }) {
+// problem after all, or null when the question was left. answer: what they already said ("wrong" from "Not a problem"); when the
+// finding was answered before, { answered: true }, and its own page has what can still be done.
+export async function takeOn(data, item, { by, owner = '', due = '', action = null, answer = '' }) {
   const problem = item.suggestion ? item.suggestion.issue : item.id;
-  const said = findingHref(problem) ? await (await import('./repair.js')).askReal({ ...item, id: problem }) : {};
-  if (!said) return null;
+  const said = findingHref(problem) ? await (await import('./repair.js')).askReal({ ...item, id: problem }, answer) : {};
+  if (!said || said.answered) return said;
   const title = item.name ? `${item.title}, ${item.name}` : item.title, robot = /^([A-Za-z0-9._-]{1,60}):/.exec(findingHref(problem) ? problem : '')?.[1];
   const work = said.wrong ? null : takeUp(data.settings.work || [], item, { by, now: nowS(), owner, due, action });
   await saveLists(data, { ...(said.findings && { findings: said.findings }), ...(work && { work }) }, `${said.wrong ? 'Not a problem' : said.findings ? 'Confirmed and approved' : item.suggestion ? 'Approved' : 'Took on'}: ${title}`.slice(0, 120), robot && robot !== 'm' ? `robot:${robot}` : null);

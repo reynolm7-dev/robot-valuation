@@ -29,7 +29,8 @@ export function inbox({ issues = [], orders = [], lines = [], services = [], rul
   for (const r of rules) put({ ...r, id: r.id || `rule:${r.key}`, source: 'rule' });
 
   const waits = [];
-  for (const s of suggestions) { const on = s.issue && items.get(idOf(s.issue)); if (on) on.suggestion ||= s; else waits.push(s); }
+  const closed = new Set(skip.map(idOf));
+  for (const s of suggestions) { const on = s.issue && items.get(idOf(s.issue)); if (on) on.suggestion ||= s; else if (!s.issue || !closed.has(idOf(s.issue))) waits.push(s); }
 
   const out = { action: [], review: [], approval: [], hand: [], info }, taken = taskOn(work), inCheck = new Set(checking.map(idOf));
   const settled = new Map(work.filter(w => w.state === 'done' && w.issue && now - w.closedAt < 7 * DAY).map(w => [idOf(w.issue), w]));

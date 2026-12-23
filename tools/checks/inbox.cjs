@@ -49,6 +49,16 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
   await li.locator('[data-st=taken]').click(); await q.locator('dialog input[value=wrong]').check(); await q.locator('dialog input[name=cause]').fill('We tested the stop'); await q.locator('dialog [type=submit]').click(); await q.waitForTimeout(900);
   ok(n(await counts(q)) === n(was) - 1, 'answered "not a problem": Today drops it', `${was} / ${await counts(q)}`);
   await q.reload(); await q.waitForSelector('#page h1'); await q.waitForTimeout(1200); await go(q, 'overview'); ok(!(await q.locator('#ovMargin').innerText()).includes(find) && await q.locator(`#ovMargin [data-pick="${SHOP}"]`).count() === 0, 'the Overview stays without it after a reload');
-  ok(!p.errs.length && !q.errs.length, 'no errors', [...p.errs, ...q.errs][0]);
+  // Every way of saying no on Tasks takes the item off the list and the count.
+  const t = await open('1'); await go(t, 'tasks');
+  ok(await t.locator('section[aria-labelledby=wkAction] [data-dismiss], section[aria-labelledby=wkReview] [data-dismiss]').count() === 0, 'only a suggestion can be dismissed; a listed problem stays until it is answered');
+  let had = n(await counts(t)); const pal = t.locator('.wk-row[data-item="m:m-pal:Alarms"]'), order = t.locator('.wk-row[data-item^="order:"]').first();
+  await pal.locator('[data-no]').click(); await t.waitForSelector('dialog[open] #realH');
+  ok(await t.locator('dialog input[value=wrong]').isChecked() && await t.locator('dialog input[name=cause]').isVisible(), '"Not a problem" asks why');
+  await t.locator('dialog input[name=cause]').fill('We ran out of pallets'); await t.locator('dialog [type=submit]').click(); await t.waitForTimeout(900);
+  ok(await pal.count() === 0 && n(await counts(t)) === --had, 'and takes a machine\'s problem off Tasks', await counts(t));
+  await order.locator('[data-settle]').click(); await t.waitForTimeout(500);
+  ok(await order.count() === 0 && n(await counts(t)) === --had, 'Done takes the late order off Tasks', await counts(t));
+  ok(!p.errs.length && !q.errs.length && !t.errs.length, 'no errors', [...p.errs, ...q.errs, ...t.errs][0]);
   await b.close(); console.log(bad ? `${bad} FAILED` : 'inbox: all fine'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

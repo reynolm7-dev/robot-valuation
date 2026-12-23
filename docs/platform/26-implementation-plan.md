@@ -300,7 +300,8 @@ Overview, Today, Tasks and the count in the menu all read that one list.
   `tasks-page.js`, which loads when it is opened. A new
   problem first asks "Is it a real problem?", and the answer and the task are saved as one change.
 - **An item leaves when what is under it changes.** "Not a problem" keeps the reason and takes the mark off the floor. Done on an
-  order or a line hides it for a week, or until it gets worse. "Put back" on a task returns its problem to the list.
+  order or a line hides it for a week, or until it gets worse. Dismiss is only for George's own suggestions, because
+  dismissing a suggestion says nothing about a problem. "Put back" on a task returns its problem to the list.
 - `settings.todo`, the separate marks Today kept, is no longer read or written.
 
 **Checked by** `monitor/inbox.test.mjs` and `tools/checks/inbox.cjs`, which is part of `npm run check:site`: the same counts on

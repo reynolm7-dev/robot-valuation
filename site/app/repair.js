@@ -58,9 +58,9 @@ export function askRepair(x) {
 
 // "Is it a real problem?": asked before anyone takes on a problem nobody has confirmed, wherever that happens. x: an item of the
 // inbox. Resolves {} when there is nothing to ask, { findings, wrong } with the answer still to be saved, or null when it was left.
-export function askReal(x) {
+export function askReal(x, answer = '') {
   const { list } = siteFindings(), f = findFinding(list, x.id);
-  if (!f || f.state !== 'new') return Promise.resolve({});
+  if (!f || f.state !== 'new') return Promise.resolve(answer ? { answered: true } : {});
   return new Promise(done => {
     const d = document.createElement('dialog'), more = { partly: 'What else is behind it?', wrong: 'Why is it not a problem?' }; d.className = 'askdlg fixdlg'; d.setAttribute('aria-labelledby', 'realH');
     d.innerHTML = `<form><h2 id="realH">Is it a real problem?</h2><p class="small muted">${esc(f.title)}, ${esc(f.name)}. ${esc(f.evidence)}. Someone who knows the robot decides.</p>
@@ -76,6 +76,7 @@ export function askReal(x) {
     form.onsubmit = e => { e.preventDefault(); const answer = form.answer.value;
       try { end({ findings: answerFinding(state.data.settings.findings || [], f, { answer, cause: more[answer] ? form.cause.value : '', by: myName(), now: nowS() }, list), wrong: answer === 'wrong' }); }
       catch (er) { d.querySelector('.fixerr').textContent = er.message; } };
-    d.showModal(); form.querySelector('input').focus();
+    d.showModal(); if (answer) { form.answer.value = answer; form.onchange(); }
+    form.querySelector(answer && more[answer] ? '#realWhy input' : 'input').focus();
   });
 }

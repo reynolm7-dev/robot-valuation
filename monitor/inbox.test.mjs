@@ -123,3 +123,9 @@ test('a problem says what was read, without the advice its next step already giv
   assert.equal(box.review[0].fact, '294 ms from grip to gripped against 210 ms in its first days (+40%).');
   assert.match(box.review[0].next, /^Check the gripper's air pressure/);
 });
+
+test('a suggestion about a problem somebody closed as no problem does not come back', () => {
+  const s = { key: 'fault:m:pal:Alarms', issue: 'm:pal:Alarms', title: 'It raises more alarms than normal', action: 'Find out why.' };
+  assert.equal(inbox({ suggestions: [s], now: 1 }).counts.approval, 1);
+  assert.equal(inbox({ suggestions: [s], skip: ['m:pal:Alarms'], now: 1 }).counts.total, 0);
+});

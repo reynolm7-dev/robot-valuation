@@ -9,6 +9,8 @@ One list says what needs a person: `monitor/inbox.mjs`, fed by `siteInbox()` in 
 - **A check's name for people is `sayCheck(f)`**, not `f.check`. Only the floor drawing and the tables of every check show `f.check`.
 - `closedProblems()` in `app.js` loads the findings record only when a site has an answer "not a problem", a finding left as it is,
   or a repair on something other than an arm. Then it draws the page again. The record must stay out of the start-up code.
+- **Every "no" must take the item off the list.** A listed problem gets "Not a problem", an order or a line "Done", and only George's own
+  suggestion "Dismiss". Dismissing the suggestion on a problem once said "Dismissed" and left the problem and the count where they were.
 - Traps met: `svg { width: 100% }` in `app.css` makes any mark outside a sized parent fill its row, so size `.nymk` where it is used.
   Counts and names passed every check while the marks were 440 px wide: look at a picture too.
 
