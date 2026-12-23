@@ -11,7 +11,7 @@ import { METRICS, BASE_DAYS, MIN_DAYS, WATCH_Z, ACT_Z, unusualDays } from './eng
 import { stopsLevel } from './engine/stops.js';
 import { economics, weakest, scenario, sensitivity, SCENARIOS } from './engine/economics.js';
 import { ask } from './engine/ask.js';
-import { yrs as sayYrs } from './engine/say.js';
+import { yrs as sayYrs, countedAt } from './engine/say.js';
 import { factsOf, maintenanceSpend } from './engine/model.js';
 import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
 import { hbars as barList } from './charts.js';
@@ -550,7 +550,7 @@ ${r.due ? `<line class="sc-due" x1="${xx(r.due)}" x2="${xx(r.due)}" y1="${y + 2}
   const recs = D.days.slice().reverse().map(d => ({ d, g: groupScore(d.a, Math.min(d.b, end)) }));
   const pLead = S.rows.length ? `${nwc(S.rows.length)} open ${pl(S.rows.length, 'order', 'orders')}: ${late.length ? `${nw(late.length)} would finish late on this plan.` : 'every one finishes on time on this plan.'}` : 'No open orders. Add one on Jobs to plan it.';
   H.page(`${H.pageHead({ title: 'Production', lead: pLead, sub: `Finished parts against target, what each robot did, and a suggested schedule for the open orders. Data to ${esc(dayT(end))}.`, actions: '<a class="btn secondary" href="#/jobs">Jobs</a><a class="btn secondary" href="#/parts">Parts and quality</a>' })}
-<div class="kpis">${kpi({ id: 'pFin', k: 'Finished parts, 7 days', v: x ? num(x.parts) : 'n/a', sub: x0?.parts ? `${x.parts >= x0.parts ? '+' : '−'}${Math.abs(Math.round((x.parts / x0.parts - 1) * 100))}% on the 7 days before` : '', how: `Counted once, at ${esc(out ? H.nameOf(out) : 'the last robot')}, the last robot on the line.` })}
+<div class="kpis">${kpi({ id: 'pFin', k: 'Finished parts, 7 days', v: x ? num(x.parts) : 'n/a', sub: x0?.parts ? `${x.parts >= x0.parts ? '+' : '−'}${Math.abs(Math.round((x.parts / x0.parts - 1) * 100))}% on the 7 days before` : '', how: `Counted once, at ${esc(out ? countedAt(H.nameOf(out), H.state.robots.length) : 'the last robot on the line')}.` })}
 ${kpi({ id: 'pCyc', k: 'Robot cycles, 7 days', v: num(cycles), sub: tasks ? `and ${num(tasks)} tasks` : '', how: 'Every arm\'s cycles. A part passes several robots, so this is more than finished parts.' })}
 ${kpi({ id: 'pRate', k: 'Line rate, 7 days', v: rate != null ? `${num(rate)} parts/h` : 'n/a', how: 'Finished parts per planned hour, with breaks and stops already in it. The schedule below uses it.' })}
 ${kpi({ id: 'pLate', k: 'Open orders', v: num(open.length), sub: late.length ? `<span class="stat act">${mark('act')}${late.length} late on this plan</span>` : open.length ? `<span class="stat ok">${mark('ok')}All on time on this plan</span>` : '', how: 'Orders not yet made, from Jobs.' })}</div>
@@ -732,7 +732,8 @@ function analysisHtml(all, ctx) {
 }
 function analysisFilters(all) {
   const kinds = new Set(all.rows.map(r => r.kind));
-  return `<div class="listbar anfilters"><div class="seg" role="group" aria-label="Robots">${KIND_TABS.filter(([k]) => k === 'all' || kinds.has(k)).map(([k, w]) => `<button type="button" data-ak="${k}" aria-pressed="${k === anView.k}">${w}</button>`).join('')}</div><div class="seg" role="group" aria-label="Period">${[7, 14, 28].map(n => `<button type="button" data-ap="${n}" aria-pressed="${n === anView.n}">${n} days</button>`).join('')}</div></div>`;
+  // A choice of kinds only where there is more than one kind.
+  return `<div class="listbar anfilters">${kinds.size < 2 ? '' : `<div class="seg" role="group" aria-label="Robots">${KIND_TABS.filter(([k]) => k === 'all' || kinds.has(k)).map(([k, w]) => `<button type="button" data-ak="${k}" aria-pressed="${k === anView.k}">${w}</button>`).join('')}</div>`}<div class="seg" role="group" aria-label="Period">${[7, 14, 28].map(n => `<button type="button" data-ap="${n}" aria-pressed="${n === anView.n}">${n} days</button>`).join('')}</div></div>`;
 }
 function analysisInit(all, ctx) {
   const tz = H.state.site.timezone, end = H.dataEnd() || fleetEnd(all.fleet);
@@ -878,7 +879,7 @@ function mapPage() {
 ${machs ? fig('#/fleet?kind=machine', num(machs), pl(machs, 'machine beside them', 'machines beside them'), 'CNC machines, conveyors, palletisers and welding sets that Halberd reads.') : ''}
 ${fig('#/maintenance', num(nAct), 'to act on now', `Robots and machines with a finding to act on now. ${nAct ? inAreas('act') : ''}`.trim(), nAct ? 'act' : '')}
 ${fig('#/maintenance', num(nWatch), 'to watch', `Robots and machines with a finding to watch. ${nWatch ? inAreas('watch') : ''}`.trim())}
-${busy ? fig('#/intelligence', esc(busy.a.id), `busiest area, ${pc(busy.util)} utilisation`, 'The area whose robots ran for the largest share of every hour, day and night, over the last 7 days.') : ''}</div>`;
+${busy && ranked.length > 1 ? fig('#/intelligence', esc(busy.a.id), `busiest area, ${pc(busy.util)} utilisation`, 'The area whose robots ran for the largest share of every hour, day and night, over the last 7 days.') : ''}</div>`;
   const tabs = mapView.edit ? '' : `<div class="vgroup"><span class="vlab" id="vlView">View</span><div class="seg" role="group" aria-labelledby="vlView">${views.map(([k, w]) => `<button type="button" data-view="${k}" aria-pressed="${k === view}">${w}</button>`).join('')}</div></div>
 ${plan ? `<div class="vgroup"><span class="vlab" id="vlBy">Colour by</span><div class="seg" role="group" aria-labelledby="vlBy">${[['health', 'Health'], ['status', 'What it is doing']].map(([k, w]) => `<button type="button" data-by="${k}" aria-pressed="${k === mapView.by}">${w}</button>`).join('')}</div></div>` : ''}`;
   const bars = ranked.length ? `<ul class="pareto2 hbars">${ranked.map(x => `<li><span>${esc(x.a.id)}</span>${x.util != null ? `<span class="pbar"><i class="t-neutral" style="width:${(x.util * 100).toFixed(1)}%"></i></span><b>${pc(x.util)}</b>` : '<span class="small muted">No hours yet</span><b></b>'}</li>`).join('')}</ul>` : '<p class="small muted">No robots with data in any area yet.</p>';
@@ -894,7 +895,7 @@ ${mapView.edit ? '' : mapKey(all, view)}${mapNote(all, view)}</div><div class="m
 ${mapView.edit ? '' : `<div class="cards c21"><div><h2>Areas by utilisation</h2>${bars}<p class="small muted cardfoot">Robots only, busiest first: ${esc(HEADLINE.utilisation.how.charAt(0).toLowerCase() + HEADLINE.utilisation.how.slice(1))}</p></div>
 <div><h2>The floor plan</h2><p>${own ? `Your plan: ${num(siteAreas(all).areas.length)} areas.` : 'Halberd drew this plan from your equipment list: a cell for each arm, in line order, and each machine in the cell whose name it shares.'}</p><p class="small muted">Mobile robots and humanoids stand in the area their own software reports. Arms and machines stand where you put them.</p><p class="cardfoot"><button type="button" class="secondary" id="mapEdit2">Edit the floor plan</button></p></div></div>
 <div class="cards c1"><div><h2>Every area</h2>${recs}</div></div>
-<p class="small muted"><a href="#/line">Line simulation and 3D plan of the arm cells</a></p>`}`, 'map', 'wide');
+${all.rows.filter(r => r.kind === 'arm').length > 1 ? '<p class="small muted"><a href="#/line">Compare the arm cells side by side</a></p>' : ''}`}`, 'map', 'wide');
   document.querySelectorAll('[data-by]').forEach(b => b.onclick = () => { mapView.by = b.dataset.by; mapPage(); });
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { mapView.view = b.dataset.view; mapPage(); });
   document.querySelectorAll('[data-layer]').forEach(b => b.onclick = () => { const k = b.dataset.layer, on = !layerOn(k);

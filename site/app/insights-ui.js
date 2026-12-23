@@ -26,7 +26,7 @@ ${all.map(tr).join('')}</table></div>`;
 }
 
 // The sentence over the downtime table: how much was lost, and how much of it the safety stops explain.
-export function downtimeLead(lostS, rows, who = 'The line') {
+export function downtimeLead(lostS, rows, who) {
   const stopS = rows.filter(r => r.kind === 'stop').reduce((n, r) => n + r.seconds, 0), reasonS = rows.filter(r => r.kind === 'reason').reduce((n, r) => n + r.seconds, 0);
   if (!lostS) return `<p>${esc(who)} lost no switched-on time this week.</p>`;
   return `<p>${esc(who)} lost <b>${mins(lostS)}</b> of switched-on time this week. Safety stops explain ${stopS ? `<b>${mins(stopS)}</b> of it (${pc(stopS / lostS)})` : 'none of it'}.

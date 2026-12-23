@@ -3,7 +3,7 @@
 // modal: the page behind stays in use, and the panel stays while you follow a link. app.js loads this on the first press.
 import { theDesk, hereNow, answerHtml, threads, saveThreads, addTurn, turnOf, FACE } from './george-kit.js';
 import { agentOff } from './agent-flag.js';
-import { state, $, yieldPaint } from './app.js';
+import { state, $, yieldPaint, ask as sure } from './app.js';
 import { esc } from './command.js';
 
 const SHOWN = 6;                             // questions from earlier today, above what George says now
@@ -22,8 +22,8 @@ export const isOpen = () => !!box && !box.hidden;
 function build() {
   box = document.createElement('section'); box.className = 'gp'; box.id = 'georgePanel'; box.hidden = true; box.tabIndex = -1;
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'gpName');
-  box.innerHTML = `<header class="gp-head">${FACE}<div><p class="gp-name" id="gpName">George</p><p class="gp-sub">Reads this site's data${state.data?.demo ? ' <span class="simtag">Simulated</span>' : ''}</p></div>
-<a class="gp-ib" href="#/agent" aria-label="Open George's page" data-tip="Open George's page">${ico('M14 4h6v6M20 4l-8 8M10 5H5v14h14v-5')}</a><button type="button" class="gp-ib" id="gpClose" aria-label="Close George" data-tip="Close George">${ico('M6 6l12 12M18 6L6 18')}</button></header>
+  box.innerHTML = `<div class="gp-head">${FACE}<div><p class="gp-name" id="gpName">George</p><p class="gp-sub">Reads this site's data${state.data?.demo ? ' <span class="simtag">Simulated</span>' : ''}</p></div>
+<a class="gp-ib" href="#/agent" aria-label="Open George's page" data-tip="Open George's page">${ico('M14 4h6v6M20 4l-8 8M10 5H5v14h14v-5')}</a><button type="button" class="gp-ib" id="gpClose" aria-label="Close George" data-tip="Close George">${ico('M6 6l12 12M18 6L6 18')}</button></div>
 <div class="gp-feed" id="gpFeed" role="log" aria-label="Conversation with George" tabindex="0"></div>
 <form class="gp-ask" id="gpForm"><label class="sr" for="gpQ">Ask George</label><input id="gpQ" type="text" maxlength="240" autocomplete="off" enterkeyhint="send" placeholder="Ask about a robot, an order or a cost"><button type="submit" class="btn">Ask</button></form>`;
   $('tabs').after(box); feed = $('gpFeed'); field = $('gpQ');
@@ -31,7 +31,7 @@ function build() {
   $('gpForm').onsubmit = e => { e.preventDefault(); ask(field.value); };
   feed.addEventListener('click', e => {
     const b = e.target.closest('[data-g]'); if (b) { const x = asks[+b.dataset.g]; ask(x.q, x, true); return; }
-    if (e.target.closest('#gpClear')) { const all = threads(); delete all.main; saveThreads(all); draw(); box.focus(); }
+    if (e.target.closest('#gpClear')) sure('Clear your questions? George\'s answers to them go too.', 'Clear questions').then(yes => { if (yes) { const all = threads(); delete all.main; saveThreads(all); draw(); } box.focus(); });
   });
   // A link in an answer opens its page behind the panel. On a phone the panel covers the page, so it makes way.
   box.addEventListener('click', e => { if (phone.matches && e.target.closest('a[href^="#"]')) closeGeorge(false); });

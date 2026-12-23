@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { ask, matchAsk, ASK, KIND_LABEL } from './ask.mjs';
 import { economics, weakest, scenario } from './economics.mjs';
 import { whatChanged } from './explain.mjs';
+import { countedAt } from './say.mjs';
 
 const row = (id, kind, work, o = {}) => ({ id, name: id, kind, href: `#/x/${id}`, sched: 4800, work, idle: 4800 - work, fault: 60, done: work, failed: 5, wh: work * 10, home: 'Assembly 1', availability: work / 4800, status: 'Working', findings: [], ...o });
 const rows = [row('H-011', 'humanoid', 4000), row('AMR-008', 'amr', 2500, { failed: 66, findings: [{ level: 'act', check: 'Battery health', detail: 'Holds 37% less.' }] }), row('ARM-1', 'arm', 3800)];
@@ -230,4 +231,9 @@ test('a robot\'s own answer tells an unusual day in plain words, once', () => {
   const D = 86400, day = 1797292800, odd = (metric, observed, expected) => ({ asset: { id: 'R1', name: 'R1', kind: 'arm' }, metric, label: metric, day, from: day, until: day, days: 1, observed, expected, z: 9, level: 'watch', means: '', text: 'Utilisation was 63% against an expected 90%, 9.2 times its usual spread' });
   const r = row('R1', 'arm', 3000), a = ask('asset', { ...money([r]), anom: { list: [odd('util', 0.63, 0.9), odd('output', 54, 78), odd('energy', 2.5, 2.1)], learning: [], checked: 1 }, tz: 'UTC' }, 'R1'), t = a.blocks.map(b => b.text);
   assert.ok(t.includes('It worked 63% of its planned time, against 90% usually, on Tuesday 15 December.'), t.join(' | ')); assert.doesNotMatch(said(a), /spread|Wh for each|planned hour/);
+});
+
+test('output is counted at the last robot on the line, and just at the robot when there is only one', () => {
+  assert.equal(countedAt('Cell 3', 3), 'Cell 3, the last robot on the line');
+  assert.equal(countedAt('Cell 3', 1), 'Cell 3');
 });

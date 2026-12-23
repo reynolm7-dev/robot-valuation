@@ -32,3 +32,7 @@
 - [[app-css-traps]]
 - [[floor-pictures]]
 - [[connectors]]
+- [[george]]
+- [[line-model]]
+- [[findings-record]]
+- [[checks]]

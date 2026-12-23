@@ -49,7 +49,7 @@ function arm(ox, oy, reach) {
     + J.map(([x, y], k) => `<circle class="fl-joint" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${k < 2 ? 5.2 : 4.2}"/>`).join('');
 }
 
-// cells: [{ name, href, level: 'ok'|'watch'|'act'|'learning', kind, note, bottleneck }]
+// cells: [{ name, href, level: 'ok'|'watch'|'act'|'learning', kind, note, bottleneck: what it does, 'holds the line up' }]
 export function floorSvg(cells, { motion = true } = {}) {
   const STEP = 170, W = 116;
   const out = [], marks = [];
@@ -84,7 +84,7 @@ export function floorSvg(cells, { motion = true } = {}) {
 <circle cx="${lx.toFixed(1)}" cy="${(ly - 4).toFixed(1)}" r="2.5"/>
 <text x="${(lx + 8).toFixed(1)}" y="${(top - 14).toFixed(1)}" class="fl-name">${esc(c.name)}</text>
 <text x="${(lx + 8).toFixed(1)}" y="${(top + 4).toFixed(1)}" class="fl-note">${esc(c.note)}</text>
-${c.bottleneck ? `<text x="${(lx + 8).toFixed(1)}" y="${(top + 21).toFixed(1)}" class="fl-bn">Holds the line up</text>` : ''}</g>`);
+${c.bottleneck ? `<text x="${(lx + 8).toFixed(1)}" y="${(top + 21).toFixed(1)}" class="fl-bn">${esc(c.bottleneck[0].toUpperCase() + c.bottleneck.slice(1))}</text>` : ''}</g>`);
   });
   // Fit the view to everything drawn, labels included.
   const corners = [];

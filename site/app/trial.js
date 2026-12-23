@@ -3,6 +3,7 @@
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n0 = v => Math.round(v).toLocaleString('en-IE');
 const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
+const moved = c => Math.round(c * 100) ? `${c > 0 ? '+' : '−'}${Math.abs(Math.round(c * 100))}%` : 'no change';
 const LEVEL = { act: 'Act now', watch: 'Watch' };
 const STATE = { new: 'New', confirmed: 'Confirmed', approved: 'Repair approved', checking: 'Checking the repair', still: 'Still there after a repair', fixed: 'Fixed, checked', gone: 'Back to normal', left: 'Left as it is' };
 
@@ -13,14 +14,14 @@ export function trialLines(s) {
     out.push(s.found.length ? `${s.found.length} problem${s.found.length === 1 ? '' : 's'} found that you can act on${sure ? `, ${sure} confirmed by your team` : ''}` : 'No problem found yet that you can act on'); }
   if (s.stops.recorded) out.push(`${s.stops.explained} of ${s.stops.recorded} stop records explained`);
   if (s.reasons.lost) out.push(`Reasons given for ${s.reasons.given} of ${s.reasons.lost} lost hours`);
-  if (s.parts) out.push(`${n0(s.parts.last)} parts in the last 7 days against ${n0(s.parts.first)} in the first${s.parts.change != null ? ` (${s.parts.change >= 0 ? '+' : '−'}${Math.abs(Math.round(s.parts.change * 100))}%)` : ''}`);
+  if (s.parts) out.push(`${n0(s.parts.last)} parts in the last 7 days against ${n0(s.parts.first)} in the first${s.parts.change != null ? ` (${moved(s.parts.change)})` : ''}`);
   return out;
 }
 
 // m: { site, timezone, demo, eurPerPart, score }
 export function renderTrial(m) {
   const s = m.score, found = s.found || [], day = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: m.timezone, day: 'numeric', month: 'short', year: 'numeric' });
-  const dp = (a, b) => { if (a == null || b == null) return 'n/a'; const d = Math.round(b * 100) - Math.round(a * 100); return d ? `${d > 0 ? '+' : '−'}${Math.abs(d)} points` : 'no change'; };
+  const dp = (a, b) => { if (a == null || b == null) return 'n/a'; const d = Math.round(b * 100) - Math.round(a * 100); return d ? `${d > 0 ? '+' : '−'}${Math.abs(d)} point${Math.abs(d) === 1 ? '' : 's'}` : 'no change'; };
   return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trial scorecard, ${esc(m.site)}</title>
 <style>body{margin:0;background:#fff;color:#000;font:14px/1.45 'Source Sans 3',Arial,sans-serif}main{max-width:820px;margin:0 auto;padding:24px 16px}
@@ -44,7 +45,7 @@ ${found.map(f => `<tr><td>${esc(f.title)}</td><td>${esc(f.name)}</td><td class="
 
 <h2>First week against last week</h2>
 ${s.parts ? `<div class="wrap"><table><thead><tr><th></th><th class="n">First 7 days</th><th class="n">Last 7 days</th><th class="n">Change</th></tr></thead><tbody>
-<tr><td>Parts made</td><td class="n">${n0(s.parts.first)}</td><td class="n">${n0(s.parts.last)}</td><td class="n">${s.parts.change == null ? 'n/a' : `${s.parts.change >= 0 ? '+' : '−'}${Math.abs(Math.round(s.parts.change * 100))}%`}</td></tr>
+<tr><td>Parts made</td><td class="n">${n0(s.parts.first)}</td><td class="n">${n0(s.parts.last)}</td><td class="n">${s.parts.change == null ? 'n/a' : moved(s.parts.change)}</td></tr>
 ${s.parts.eur != null ? `<tr><td>Output, at €${m.eurPerPart.toFixed(2)} a part</td><td class="n">€${n0(s.parts.first * m.eurPerPart)}</td><td class="n">€${n0(s.parts.last * m.eurPerPart)}</td><td class="n">${s.parts.eur >= 0 ? '+' : '−'}€${n0(Math.abs(s.parts.eur))}</td></tr>` : ''}
 <tr><td>Switched-on time spent producing</td><td class="n">${pc(s.producing.first)}</td><td class="n">${pc(s.producing.last)}</td><td class="n">${dp(s.producing.first, s.producing.last)}</td></tr>
 </tbody></table></div>

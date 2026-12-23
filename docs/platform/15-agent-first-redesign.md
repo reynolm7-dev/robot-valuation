@@ -241,7 +241,7 @@ Sources: [/docs/safety/modes-approvals](https://www.town.com/docs/safety/modes-a
 | Town Docs and Library | **Reports**: performance, downtime, maintenance, ROI and incident reports, with the agent beside them | Adopt | Halberd already makes reports. They gain a library and editing beside the agent. |
 | Approvals, modes, per-tool rules | **Approvals** for actions that leave Halberd (alerts, work orders, sent reports) | Adapt | Same levels. Machine control is not a level at all (see section 4.7). |
 | Group threads with other Townies | **Shared investigations** with teammates | Adapt, later | Useful once sites have several users. Not in the first build. |
-| Personal mascots, voice briefings, texting | n/a | Avoid | Off-brand for a factory tool. Texts for urgent items already exist as Act now alerts to chat. |
+| Personal mascots, voice briefings, texting | George (since 22 December 2026) | Adapt | The assistant has a name and a picture, because the founder asked for them. Voice and texting stay out: urgent items already go to chat as Act now alerts. |
 | Agent edits the user's own documents | n/a | Avoid | Reports are generated from data. The agent may draft text but not change figures. |
 | Memory learned silently from email | n/a | Avoid | Halberd learns only from connected equipment, settings and what people type into it. |
 | "Switch to auto mode" on an approval card | Only for routines that tell people | Adapt | Never for anything that reaches a machine. |

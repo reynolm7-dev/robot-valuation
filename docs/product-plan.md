@@ -33,8 +33,9 @@ Each word means exactly this, here, on the website and in the code.
 | **Stop** | Any time a robot that should be working isn't: protective stop, program stop, fault, or waiting for material |
 | **Baseline** | How a robot behaves when it's known to be healthy: its first days on Assay, or after a repair |
 | **Check** | One rule that compares a robot's recent readings with its baseline or with a limit |
-| **Finding** | The result of one check: **OK**, **Watch** (changed, keep an eye on it) or **Act now** (likely to cause a stop) |
-| **Alert** | An email (later a phone notification) sent when a finding turns to Act now |
+| **Check result** | What one check says now: **OK**, **Watch** (changed, keep an eye on it) or **Act now** (likely to cause a stop) |
+| **Finding** | One problem on one robot or machine, kept from the day it was found, through what was decided and done, to the checked result |
+| **Alert** | An email (later a phone notification) sent when a check result turns to Act now |
 | **Availability** | Share of planned time the cell was producing |
 | **Speed** | Ideal cycle time divided by actual cycle time |
 | **Quality** | Share of parts made that passed inspection |

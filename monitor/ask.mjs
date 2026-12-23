@@ -211,18 +211,27 @@ function askCore(id, ctx, assetId) {
       chart: { unit: '% of target', rows: s.map(L => ({ label: L.id, value: Math.round(L.share * 100) })) } });
   }
   if (id === 'invest') {
-    const necks = (E?.per || []).filter(x => x.bottleneck), busy = [...(E?.per || [])].filter(x => x.util != null).sort((a, b) => b.util - a.util);
-    const line = necks.find(x => (ctx.lines || []).some(L => L.id === x.row.home && L.share < 0.95)), target = line || busy[0];
+    const { x: target, line } = helpFirst(ctx);
     if (!target) return out({ enough: false, blocks: [B('fact', 'Not enough running data to say where capacity is short.')] });
     // The robot that sets the pace carries the busy figure the pages and George's other answers use.
     const pace = ctx.neck?.station === target.row.name ? `it is busy ${pc(ctx.neck.busyShare)} of its time` : `used ${pc(target.util)} of planned time`;
     if (one) return out({ blocks: [B('calculated', `${Nm(one)} worked ${pc(target.util)} of its planned time ${per}.`, one.href), B('recommendation', target.util >= 0.85 ? `There is little of its time left, so a faster cycle or a second robot beside it is where more output would come from.` : `Use the rest of its planned time first: that costs less than a second robot. Its waiting is on Financials, under lost time.`),
       B('estimate', 'Try "Add a robot" under "Try a decision" on Financials to see the payback before you buy.')], next: [{ text: 'Try a decision', href: '#/financials' }] });
     return out({ blocks: [B('calculated', line ? `${Nm(target.row)} sets the pace of ${target.row.home}, which is short of its target. It is used ${pc(target.util)} of planned time, the most of any robot there.` : `${Nm(target.row)} has the least spare time: ${pace}, more than any other robot.`, target.row.href),
-      B('recommendation', `A second robot beside ${nm(target.row)}, or moving work off it, is where added capacity would show in output first. First check that waiting and faults on that station are already low.`),
+      B('recommendation', `${!line && ctx.neck?.one === false ? `A second robot beside ${nm(target.row)} would add only to that job, because these robots work as separate cells.` : `A second robot beside ${nm(target.row)}, or moving work off it, is where added capacity would show in output first.`} First check that waiting and faults on that station are already low.`),
       B('estimate', 'Try "Add a robot" under "Try a decision" on Financials to see the payback before you buy.')], next: [{ text: 'Try a decision', href: '#/financials' }] });
   }
   return out({ enough: false, title: 'Not a question I can answer yet', blocks: [B('fact', 'I answer the questions listed above, and questions about an asset by its name.')] });
+}
+
+// The robot more capacity would help first: the one that sets the pace of a line short of its target (line: that line); on one
+// line of arms, the one that holds it up; otherwise the one with the least spare time. The arms' busy share (line.mjs) says
+// nothing of other kinds of robot, so where there are any it goes by the share of planned time each one used.
+export function helpFirst(ctx) {
+  const per = ctx.econ?.per || [], at = l => l.share ?? l.done / l.target;
+  for (const line of (ctx.lines || []).filter(l => l.target && at(l) < 0.95).sort((a, b) => at(a) - at(b))) { const x = per.find(v => v.bottleneck && v.row.home === line.id); if (x) return { x, line }; }
+  const named = per.find(x => x.row.name === ctx.neck?.station), held = named && (ctx.neck.one !== false || per.every(x => x.kind === 'arm')) ? named : null;
+  return { x: held || per.filter(x => x.util != null).sort((a, b) => b.util - a.util)[0] || null, line: null };
 }
 
 // The figures each question is about, so a goal on one of them is compared in the answer.

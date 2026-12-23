@@ -79,5 +79,7 @@ test('what a machine check says reads as a sentence, and a fall has a minus sign
   const c = said('conveyor', { share: { running: 0.7 } }, { share: { running: 0.65, blocked: 0.2, starved: 0.12 } });
   assert.equal(c.Blocked, 'For 20% of the time it was on, it was ready but the next machine wasn\'t taking parts. Look at the machine after it.');
   assert.equal(c['Waiting for parts'], 'For 12% of the time it was on, it waited for parts from the machine before it. Look at the machine before it.');
+  const alarms = { alarms: Array(12).fill(0), alarmsPerDay: 1.7, byCode: [{ text: 'Pallet dispenser empty', n: 12 }] }, rate = base => machineFindings('palletiser', { ...period({}), alarmsPerDay: base }, { ...period({}), ...alarms }).find(f => f.check === 'Alarms').detail;
+  assert.match(rate(0), /1\.7 a day against none in its first days/); assert.match(rate(0.5), /against 0\.5 in its first days/);
   assert.match(said('welder', { signals: { gasFlow: 14 } }, { signals: { gasFlow: 11.2 } })['Shielding gas flow'], /\(−20%\)/);
 });

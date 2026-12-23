@@ -177,7 +177,7 @@ function goalActual(g) { try {
     } catch { return null; } }
 export function askCtx(all, ctx) {
   const o = econOpts(all), rows = econRows(all), econ = economics(rows, o);
-  return { ...ctx, get facts() { return H.state.data.settings?.facts || []; }, noShifts: H.state.site.noShifts, wear: H.state.robots.map(r => { const w = H.analysis(r)?.trend; return { id: r.serial, name: H.nameOf(r), ready: !!w?.ready, steady: w?.steady }; }), goalActual, econ, weak: weakest(econ), changed: changedOf(all), anom: anomOf(all), util10: scenario(rows, 'util', 10, o) };
+  return { ...ctx, feeds: assetHours(all), get facts() { return H.state.data.settings?.facts || []; }, noShifts: H.state.site.noShifts, wear: H.state.robots.map(r => { const w = H.analysis(r)?.trend; return { id: r.serial, name: H.nameOf(r), ready: !!w?.ready, steady: w?.steady }; }), goalActual, econ, weak: weakest(econ), changed: changedOf(all), anom: anomOf(all), util10: scenario(rows, 'util', 10, o) };
 }
 // What kind of line a sentence in an answer is (the labels are engine/ask.js's own). With an address, the label is the way
 // to the evidence.
@@ -380,11 +380,11 @@ function overviewPage() {
   const out = lines.length ? (() => { const d = lines.reduce((n, L) => n + (L.done || 0), 0), t = lines.reduce((n, L) => n + (L.target || 0), 0); return t ? d / t : null; })() : (tot(wk, 'target') ? tot(wk, 'out') / tot(wk, 'target') : null);
   // The Tasks store's view, worked out once for the figure, Needs you and the suggestions.
   let wv = null; try { wv = H.workView?.() || null; } catch { /* a hint only */ }
-  const tasks = wv ? { open: wv.open.length, approval: wv.approval.length } : null;
+  const tasks = wv ? { open: wv.open.length, approval: wv.approval.length } : null; if (tasks) H.markWaiting?.(tasks.approval);
   const fig = (href, v, k, how, sig = '') => `<a class="kf${sig ? ` ${sig}` : ''}" href="${href}" data-tip="${esc(how)}"><b>${v}</b><span>${k}</span></a>`;
   const figs = [
     robotFig(fig, robots),
-    out != null ? fig('#/production', pc(out), lines.length ? 'output against target, 7 days' : 'parts against a normal week', lines.length ? 'Units from the last robot on each line against its target, over the last 7 days.' : 'Parts from the last robot on the line against its normal days.', sigOf(out, 0.95, 0.85) === 'act' ? 'act' : '') : '',
+    out != null ? fig('#/production', pc(out), lines.length ? 'output against target, 7 days' : 'parts against a normal week', lines.length ? 'Units from the last robot on each line against its target, over the last 7 days.' : robots.length > 1 ? 'Parts from the last robot on the line against its normal days.' : 'Its parts against its normal days.', sigOf(out, 0.95, 0.85) === 'act' ? 'act' : '') : '',
     G.uptime != null ? fig('#/intelligence', pc(G.uptime), 'uptime, 7 days', HEADLINE.uptime.how) : '',
     G.utilisation != null ? fig('#/intelligence', pc(G.utilisation), 'utilisation, 7 days', HEADLINE.utilisation.how) : '',
     tasks ? fig('#/tasks', num(tasks.open), `open task${tasks.open === 1 ? '' : 's'}${tasks.approval ? `, ${num(tasks.approval)} to approve` : ''}`, 'Tasks on the Tasks page that are not done yet, and suggestions waiting for your approval.') : '',

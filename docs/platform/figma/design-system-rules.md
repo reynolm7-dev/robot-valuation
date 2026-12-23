@@ -112,7 +112,7 @@ Routes are hashes (`#/agent`, `#/tasks`, `#/overview`) in `app.js`. Pages load w
 - Icons are inline SVG on a 24×24 viewBox, drawn in line with `stroke: currentColor`, `aria-hidden="true"`. There is no icon font or sprite. To bring one in from Figma: export it on 24×24, strip its colours and paste it in.
 - Status uses `mark()`, not icons.
 - The brand's mark and wordmark are in `site/brand/`. Favicons and app icons come from `node tools/make-icons.cjs`; don't edit the PNGs.
-- The floor's pictures and the menu's niche come from `tools/floor-art/`, the lapis line drawings in `site/img/drawn/` from `tools/make-plate.mjs` and `tools/simready/`.
+- The floor's pictures and George, the assistant at the foot of the menu, come from `tools/floor-art/`, the lapis line drawings in `site/img/drawn/` from `tools/make-plate.mjs` and `tools/simready/`.
 - The app and the public pages use pictures and drawings made in code, and two paintings made with AI that say so. The older photographs in `site/img/photo/` are not in use.
 - Download Figma assets into the right `site/img/` folder. Never link to them.
 

@@ -76,7 +76,7 @@ function knowHtml(H, kit, ex, { sources = false } = {}) {
   if (sources) return `<aside class="ax-know" aria-label="What George uses">${see}${facts}${coming}</aside>`;
   const rules = `<section class="ax-box"><h2>Routines <a href="#/rules">${ex.ruleCount ? 'All routines' : 'New routine'}</a></h2>${ex.rules.length ? `<ul class="ax-rows">${ex.rules.map(r => `<li><span>${esc(r.name)}<small>${esc(r.about)}</small></span><b class="ax-on${r.on ? ' on' : ''}">${r.on ? 'On' : 'Off'}</b></li>`).join('')}</ul>`
     : '<p class="ax-none">No routines yet. Plan a job above, or start from one on the Routines page.</p>'}</section>`;
-  const lib = ex.reports.length ? `<section class="ax-box"><h2>Reports <a href="#/reports">All</a></h2><ul class="ax-rows">${ex.reports.map(r => `<li><a href="${r.href}">${esc(r.title)}</a><small>${esc(r.when)}</small></li>`).join('')}</ul></section>` : '';
+  const lib = ex.reports.length ? `<section class="ax-box"><h2>Reports <a href="#/reports">All reports</a></h2><ul class="ax-rows">${ex.reports.map(r => `<li><a href="${r.href}">${esc(r.title)}</a><small>${esc(r.when)}</small></li>`).join('')}</ul></section>` : '';
   return `<aside class="ax-know" aria-label="What George knows">${facts}${coming}${rules}${lib}</aside>`;
 }
 
@@ -185,7 +185,7 @@ let asks = [];
 const askAttr = x => `data-ask="${asks.push(x) - 1}"`;
 const offer = H => list => `<ul class="gnext">${list.map(x => `<li><button type="button" class="gq" ${askAttr(x)}>${H.esc(x.q)}</button></li>`).join('')}</ul>`;
 function promptHtml(H, D, { big = false, inv = false } = {}) {
-  const ph = inv ? 'Ask a follow-up in this thread' : 'Ask about a robot, an order, a stop or a cost';
+  const ph = inv ? 'Ask a follow-up in this thread' : 'Ask about a robot, an order or a cost';
   return `<form class="ax-prompt${big ? ' ax-big' : ''}" id="agForm">
 <div class="ax-modes seg" role="radiogroup" aria-label="What to do"><button type="button" class="ax-mode" role="radio" aria-checked="true" data-mode="ask">Ask</button><button type="button" class="ax-mode" role="radio" aria-checked="false" data-mode="plan">Plan a job</button></div>
 <div class="ax-box2"><label class="vh" for="agQ">Ask George</label><input id="agQ" type="text" maxlength="240" autocomplete="off" enterkeyhint="send" placeholder="${ph}" data-ask-ph="${ph}"><button class="btn" type="submit" id="agGo">Ask</button></div>
@@ -306,7 +306,8 @@ ${turns.length && !inv ? '<p class="ax-clear"><button type="button" class="linkb
     now[id] = { title: t.text.replace(/\?$/, ''), at: Date.now(), turns: [t] }; saveThreads(now);
     location.hash = `#/investigation/${id}`; }; });
   const clear = document.getElementById('agClear');
-  if (clear) clear.onclick = () => { const now = threads(); delete now.main; saveThreads(now); agentPage(H, kit, threadId); };
+  if (clear) clear.onclick = async () => { if (H.confirm && !await H.confirm('Clear your questions? George\'s answers to them go too.', 'Clear questions')) return;
+    const now = threads(); delete now.main; saveThreads(now); agentPage(H, kit, threadId); };
   const close = document.getElementById('agClose');
   if (close) close.onclick = () => { const now = threads(); delete now[threadId]; saveThreads(now); H.say('Thread closed.'); location.hash = '#/agent'; };
   // A link from another page asks its question here once: #/agent?q=changed or ?q=asset&id=... by its name, or ?q= with

@@ -6,11 +6,12 @@ import { findFinding } from './engine/ledger.js';
 import { todayOutput, partsBetween, dayStart } from './engine/business.js';
 import { signedOff } from './engine/scorecard.js';
 import { nextDay } from './engine/schedule.js';
+import { downtime } from './engine/insights.js';
 import { navigationIntent } from './agent.js';
 import { hbars } from './charts.js';
 import { workState } from './work-page.js';
 import { state, analysis, nameOf, dataEnd, ppc, eurPart, outputRobot, lastShift, shellData, signoffFor, siteKey } from './app.js';
-import { agentKit, atag, esc, fleetEnd, floorIssues, safetyIncidents, orderPlan, lateRow, DAY } from './command.js';
+import { agentKit, atag, esc, fleetEnd, floorIssues, safetyIncidents, orderPlan, lateRow, modelOf, DAY } from './command.js';
 import { siteFindings, storiesOf } from './findings.js';
 
 export const FACE = '<img class="gface" src="../img/drawn/george-face.webp" width="112" height="112" alt="" decoding="async">';
@@ -44,11 +45,15 @@ export function desk(kit = agentKit()) {
   later(ctx, 'made', () => out && end ? made(out, end, tz) : null);
   later(ctx, 'orders', () => orders(end));
   later(ctx, 'neck', () => shellData().bn);
+  later(ctx, 'line', () => shellData().line);
   later(ctx, 'spares', () => state.robots.flatMap(r => (analysis(r)?.spares || []).map(x => ({ ...x, id: r.serial, name: nameOf(r), href: armHref(r) }))).sort((a, b) => a.weeksLeft - b.weeksLeft));
   later(ctx, 'safety', () => safetyIncidents(all));
   later(ctx, 'power', () => state.robots.map(r => { const p = analysis(r)?.power; return p && { ...p, id: r.serial, name: nameOf(r), href: armHref(r) }; }).filter(Boolean));
   later(ctx, 'quality', () => ({ ...signedOff(s.signoffs, end - 7 * DAY, end), days: 7 }));
   later(ctx, 'shift', () => { const sp = lastShift(), so = sp && signoffFor(sp); return sp && { name: state.site.noShifts ? null : sp.shift, from: sp.from, to: sp.to, parts: sp.counted, unit: 'part', good: so ? +so.good || 0 : null, scrap: so ? +so.scrap || 0 : null, by: so?.by }; });
+  // An arm's stops and the reasons given at the cell, as "Downtime by cause" counts them, and the machines' alarms.
+  ctx.alarmsIn = (from, to) => modelOf().events.filter(e => e.type === 'fault' && e.asset.startsWith('m:') && e.t >= from && e.t < to).map(e => ({ id: e.asset, what: e.kind, at: e.t, min: e.dur || 0 }));
+  ctx.downOf = (id, from, to = from + 7 * DAY) => { const r = state.robots.find(x => x.serial === id); return r ? downtime({ hours: r.hours, events: r.events, start: from, end: to, causes: s.causes || {}, reasons: s.reasons?.[id] }) : null; };
   // An arm's stops with what came just before each; a mobile robot's or humanoid's from the safety log.
   ctx.stopsOf = id => state.robots.some(r => r.serial === id) ? storiesOf(id) : ctx.safety.filter(e => e.id === id).map(e => ({ at: e.at, kind: e.what, seconds: null, signs: [] }));
 

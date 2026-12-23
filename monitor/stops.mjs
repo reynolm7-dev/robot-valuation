@@ -118,3 +118,13 @@ ${(() => { const cause = s => (s.id != null && causes[s.id]?.text) || ''; const 
 ${stories.map(s => `<tr><td class="num">${esc(when(s.at))}</td><td>${esc(s.kind)}</td><td class="num">${len(s.seconds)}</td><td>${esc(s.summary)}</td>${any ? `<td>${esc(cause(s)) || 'Not yet'}</td>` : ''}</tr>`).join('\n')}`; })()}
 </table></div>`;
 }
+
+// Stops on each date of the 7 x 24 hours up to `end` (seconds), which is what "the last 7 days" means everywhere else, so
+// the days add up to the count beside them. Unless the data ends at midnight that is 8 dates, the first and last of them
+// part days. `dayStart` gives the start of a moment's date in the factory's own time zone.
+export function stopDays(stops, end, dayStart) {
+  const from = end - 7 * 86400, days = [];
+  for (let t = dayStart(from); t < end; t = dayStart(t + 36 * 3600)) days.push({ t, n: 0 });   // 36 hours on is the next date, however long the day
+  for (const s of stops) if (s.at >= from && s.at < end) days.findLast(d => d.t <= s.at).n++;
+  return days;
+}

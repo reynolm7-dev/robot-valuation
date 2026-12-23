@@ -160,4 +160,9 @@ test('the trial scorecard says what was found in the record\'s words, and says n
   const html = renderTrial({ site: 'Trial site', timezone: 'Europe/Dublin', score: { ...s, found: [f] } });
   for (const w of ['The gripper is slow to close', 'Act now', 'Flagged in 102 of 102 running hours', 'Fixed, checked']) assert.ok(html.includes(w), w);
   assert.doesNotMatch(html, /undefined|NaN|null|googleapis/);
+  // A change of one is a point, and no change is said in words.
+  const t = o => renderTrial({ site: 'Trial site', timezone: 'Europe/Dublin', score: { ...s, found: [], ...o } }), P = (first, last) => ({ first, last, change: last / first - 1 });
+  const same = { first: 0.8, last: 0.8 }; assert.match(t({ parts: P(1000, 1200), producing: same }), /\+20%/); assert.doesNotMatch(t({ parts: P(1000, 1001), producing: same }), /[+−]0/);
+  assert.match(trialLines({ ...s, found: [], parts: P(1000, 1001) }).at(-1), /in the first \(no change\)$/);
+  assert.match(t({ parts: P(1000, 1200), producing: { first: 0.80, last: 0.81 } }), /\+1 point</); assert.match(t({ parts: P(1000, 1200), producing: { first: 0.80, last: 0.77 } }), /−3 points</);
 });

@@ -85,7 +85,7 @@ export function machineFindings(kind, base, now) {
   const rel = rate / Math.max(baseRate, 0.3);
   const top = now.byCode[0];
   out.push({ check: 'Alarms', level: now.alarms.length < 3 ? 'ok' : lvl(rel, MACHINE_LIMITS.alarmsPerDay),
-    detail: now.alarms.length ? `${now.alarms.length} this week, ${rate.toFixed(1)} a day against ${baseRate.toFixed(1)} in its first days. Most often: ${top.text} (${top.n})` : 'None' });
+    detail: now.alarms.length ? `${now.alarms.length} this week, ${rate.toFixed(1)} a day against ${+baseRate.toFixed(1) ? baseRate.toFixed(1) : 'none'} in its first days. Most often: ${top.text} (${top.n})` : 'None' });
   for (const sig of SIGNALS[kind] ?? []) {
     const b = base?.signals?.[sig.key], v = now.signals?.[sig.key];
     if (b == null || v == null || !b) continue;

@@ -1,0 +1,20 @@
+# Checking the app
+
+- `npm test` (about 20 s), `npm run build`, then `node tools/checks/run-all.mjs` (about four minutes, three checks at a time;
+  speed and the 3D view run alone at the end). Don't rebuild `dist/` while it runs.
+- Pushing any branch but `main` runs the same on GitHub ("Test") and publishes nothing. Only `main` publishes.
+- **GitHub's machine isn't this one:** no graphics card, slower, and its Python has no Pillow. Read its log, not only its tick: until 23 Dec 2026
+  the brand check there measured one page and quietly used old readings for the rest.
+- The 3D view opens by itself only where a graphics card draws it (`site/app/graphics.js`). Without one, a frame took up to
+  four seconds and the page froze.
+- The brand sweep writes to a temporary folder. `--save` keeps a dated record in `brand-check/`.
+- esbuild doesn't notice a name that was never imported. Open every page after moving code.
+- Read a page's heading with `#page h1`: the hidden sign-in form has an `h1` of its own.
+- See the app as a new customer does with `tools/checks/trial-backend.cjs`: signed in, one robot, no shifts set, at four
+  stages (no robot yet, day one, three weeks, settled). Most mistakes a demo hides show there.
+- That check also refuses words that need a second robot ("the last robot on the line", "all robots"). Use `countedAt`
+  (`say.mjs`) for where parts are counted, and `stopDays` (`stops.mjs`) for stops drawn by day, so bars and count agree.
+- Overflow, labels and sizes can be measured; a wrong period, a cut placeholder or "0.0" can't. Look at the pictures too.
+- A small link keeps its size and takes a press over a larger area: the `::after` rule beside `.linkbtn` in `app.css`.
+- A chart in a narrow column needs `class="tline fits"`, or it keeps its 640 px and scrolls.
+- Short dates have no comma after the weekday: "Fri 11 Dec, 08:00".

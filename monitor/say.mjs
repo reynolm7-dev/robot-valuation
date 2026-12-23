@@ -24,3 +24,6 @@ export const dayIn = (t, tz = 'UTC') => new Date(t * 1000).toLocaleDateString('e
 export const weekWords = (since, now, tz = 'UTC') => since != null && now && since > now - 7 * 86400 + 3600 ? `since ${dayIn(since, tz)}` : 'in the last 7 days';
 // A payback as people say it: in months when it is under a year.
 export const yrs = y => y < 1 ? `${Math.max(1, Math.round(y * 12))} month${Math.round(y * 12) > 1 ? 's' : ''}` : `${y.toFixed(1)} years`;
+
+// Where output is counted, in words. With one robot there is no line for it to be the last on.
+export const countedAt = (name, robots) => robots > 1 ? `${name}, the last robot on the line` : name;

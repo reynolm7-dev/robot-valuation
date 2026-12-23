@@ -26,6 +26,35 @@ public repository.
 
 ## Changelog
 
+### 23 December 2026: George answers, and every problem has its own page
+Not on the live site yet: this work is on a branch.
+- **George.** Press the robot at the foot of the menu, on any page, and ask in your own words. George answers from the site's
+  own data, says of each line whether it is a fact, a calculation, a prediction, an estimate or a recommendation, and says
+  so when it can't tell. It works from written rules, not a language model, and only suggests.
+- George answers a factory manager's questions: what is stopping us from meeting today's target, which robot costs the most
+  and which gives the best return, what to make tomorrow, what needs maintenance, where spare robots would help, why a named
+  day was low, what caused the lost time, which robots are under-used, and what another robot would add.
+- **Findings.** Each problem has a page of its own, from its first reading, through what was decided and done, to whether the
+  repair held. Closing a task asks what was done. The trial's page counts these findings.
+- **One set of money figures.** Financials and Money use the same costs, and an hour a robot runs counts as half an hour of a
+  person's work until the site says otherwise.
+- **Planned time.** An unattended shift counts only for the robots that run it. With no shifts set, planned time is the hours
+  a robot usually runs, not every hour on the clock.
+- **Late orders** are judged one way on every page.
+- **A month is a month.** Asked about this month, last month or November, George adds up that month for parts and lost time.
+  For anything else it says that it can only answer for the last 7 days.
+- **A site with one robot** is no longer told about "the last robot on the line", or sent to a page that needs two.
+- **Periods have one name each.** "7 days to today" counts whole dates with today so far; "the last 7 days" is 7 times 24
+  hours up to the latest reading.
+- On a phone, the small links in George's answers and on its page take a press over a larger area.
+- **The Line page** counts what the robots made and simulates only what a change would add. Robots whose counts differ are read
+  as separate cells; Settings can say that they are one line.
+- **Fixed:** a robot's page froze where there is no graphics card, because the 3D view opened by itself. It now opens by
+  itself only where a card draws it.
+- **Fixed:** on GitHub the brand check read colours from the first page only. It now reads every page.
+- The brain has notes on [George](../../brain/george.md), the [line model](../../brain/line-model.md), the
+  [findings record](../../brain/findings-record.md) and [checking the app](../../brain/checks.md).
+
 ### 22 December 2026: the floor in pictures, one stylesheet
 - The factory floor on Overview and Map is made of pictures modelled and rendered from code (`tools/floor-art/`), and the Map page has a plan from above.
 - The app has one stylesheet, `site/app/app.css`, and one look in light and dark. The classic and stone looks are retired.

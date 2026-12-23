@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { summarise, mergeSummaries, findings, toWire, fromWire, gripTimes } from './rules.mjs';
 import { energy, renderEnergy } from './energy.mjs';
-import { stopStory, renderStops, repeatedCauses, stopsFinding, stopsLevel } from './stops.mjs';
+import { stopStory, renderStops, repeatedCauses, stopsFinding, stopsLevel, stopDays } from './stops.mjs';
+import { dayStart } from './business.mjs';
 
 const Q = [0, -1.57, 1.57, -1.57, -1.57, 0];
 const sample = (t, extra = {}) => ({ timestamp: t, robot_mode: 7, safety_mode: 1, runtime_state: 2, speed_scaling: 1, payload: 1,
@@ -110,4 +111,20 @@ test('a week of stops is judged by its count or by the repeated cause, whichever
   assert.equal(stopsLevel(4, { check: 'Safety stops', level: 'act' }), 'act');
   assert.equal(stopsLevel(2, { check: 'Safety stops', level: 'watch' }), 'watch');
   assert.equal(stopsLevel(5, { check: 'Safety stops', level: 'ok' }), 'act', 'a calm check never hides five stops');
+});
+
+test('stops by day add up to the count beside them: the same 7 x 24 hours, on the factory\'s own dates', () => {
+  const at = s => Date.parse(s) / 1000, dublin = t => dayStart(t, 'Europe/Dublin'), end = at('2026-12-23T09:00:00Z');
+  const stops = ['2026-12-16T21:19:00Z', '2026-12-17T20:28:00Z', '2026-12-21T15:24:00Z', '2026-12-22T13:25:00Z'].map(x => ({ at: at(x) }));
+  const days = stopDays(stops, end, dublin);
+  assert.deepEqual(days.map(d => new Date(d.t * 1000).getUTCDate()), [16, 17, 18, 19, 20, 21, 22, 23], 'a week that ends at 09:00 touches 8 dates');
+  assert.deepEqual(days.map(d => d.n), [1, 1, 0, 0, 0, 1, 1, 0]);
+  assert.equal(days.reduce((t, d) => t + d.n, 0), stops.length);
+  // A stop from before those 7 days isn't counted, even on the first date.
+  assert.equal(stopDays([{ at: at('2026-12-16T08:59:00Z') }], end, dublin)[0].n, 0);
+  // Data that ends at midnight covers 7 whole days.
+  assert.equal(stopDays([], at('2026-12-23T00:00:00Z'), dublin).length, 7);
+  // In summer a stop after midnight in Dublin is still the evening before in UTC: it goes on the factory's date.
+  const july = stopDays([{ at: at('2026-07-14T23:30:00Z') }], at('2026-07-16T12:00:00Z'), dublin);
+  assert.equal(new Date((july.find(d => d.n).t + 43200) * 1000).getUTCDate(), 15);
 });

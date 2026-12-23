@@ -15,8 +15,10 @@ const PART = 8, PARTS_GAP = 46;
 
 const S = (paths, style) => k.solidSvg(paths, style);
 const L = (d, style) => k.lineSvg(d, style);
+const cap = s => s[0].toUpperCase() + s.slice(1);
 
-export function lineFigure(cells, { parts, hours, W = 760, H = 300, fig = 'Fig 2', title = 'The line', hint = 'Select a cell to open it', list: withList = true, keys: withKeys = true, caption } = {}) {
+// made: what the line made, in words, for the plate's readout. A cell's bottleneck is what it does: 'holds the line up'.
+export function lineFigure(cells, { made = '', W = 760, H = 300, fig = 'Fig 2', title = 'The line', hint = cells.length > 1 ? 'Select a cell to open it' : 'Select it to open its page', list: withList = true, keys: withKeys = true, caption } = {}) {
   const n = cells.length;
   const cxOf = i => (i - (n - 1) / 2) * SP;
   const PLATE = { x: -n * SP / 2 - 12, y: -68, w: n * SP + 24, d: 150, r: 8 };
@@ -201,7 +203,7 @@ export function lineFigure(cells, { parts, hours, W = 760, H = 300, fig = 'Fig 2
     const cx = cxOf(i);
     // each piece in its own group, in painter's order, so a page can assemble the cell piece by piece
     const step = svg => `<g class="lf-step">${svg}</g>`;
-    body.push(`<a class="lf-cell lv-${c.level}${c.lens !== undefined ? ` ln ln-${c.lens ?? 'none'}` : ''}" href="${esc(c.href)}" aria-label="${esc(`${c.name}. ${c.note}${c.bottleneck ? '. Holds the line up' : ''}`)}">`
+    body.push(`<a class="lf-cell lv-${c.level}${c.lens !== undefined ? ` ln ln-${c.lens ?? 'none'}` : ''}" href="${esc(c.href)}" aria-label="${esc(`${c.name}. ${c.note}${c.bottleneck ? `. ${cap(c.bottleneck)}` : ''}`)}">`
       + step(pallet(cx, i, c.name)) + step(guard(cx)) + step((draw[c.kind] || table)(cx)) + step(cobot(cx, !!(c.bottleneck || c.lit), TOOL[c.kind], c.kind === 'weldcell' ? weld?.socket : null)) + step(andon(cx, c.level)) + '</a>');
   }
   const belt = conveyor();
@@ -209,15 +211,15 @@ export function lineFigure(cells, { parts, hours, W = 760, H = 300, fig = 'Fig 2
 
   const bn = cells.find(c => c.bottleneck);
   const label = `The line drawn as ${n} robot cells on one floor plate, in line order, with a conveyor carrying parts left to right in front. `
-    + cells.map(c => `${c.name}: ${c.note}${c.bottleneck ? ', holds the line up' : ''}.`).join(' ');
+    + cells.map(c => `${c.name}: ${c.note}${c.bottleneck ? `, ${c.bottleneck}` : ''}.`).join(' ');
   const svg = k.figureSvg({ width: W, height: H, label, body }).replace('role="img"', 'role="group"');   // its stations are links
-  const readout = parts != null ? `${parts.toLocaleString('en-IE')} parts in ${hours} h, simulated` : '';
+  const readout = made;
   const keys = !withKeys ? [] : [
-    ...(bn ? [{ mark: 'lit', label: `Lit arm: ${bn.name.split(':')[0]} holds the line up` }] : []),
+    ...(bn ? [{ mark: 'lit', label: `Lit arm: ${bn.say || bn.name} ${bn.bottleneck}` }] : []),
     { mark: 'watch', label: 'Stack light middle: watch' },
     { mark: 'act', label: 'Stack light top: act now' },
   ];
-  const list = `<ol class="lf-list">${cells.map(c => `<li><a class="lv-${c.level}" href="${esc(c.href)}">${mark(c.level)}<b>${esc(c.name)}</b><span class="muted">${esc(c.note)}</span>${c.bottleneck ? '<span class="lf-bn">Holds the line up</span>' : ''}</a></li>`).join('')}</ol>`;
+  const list = `<ol class="lf-list">${cells.map(c => `<li><a class="lv-${c.level}" href="${esc(c.href)}">${mark(c.level)}<b>${esc(c.name)}</b><span class="muted">${esc(c.note)}</span>${c.bottleneck ? `<span class="lf-bn">${cap(c.bottleneck)}</span>` : ''}</a></li>`).join('')}</ol>`;
   const html = k.plateHtml({ fig, title, hint, readout, keys, caption, body: `<div class="iso-stage lf-stage">${svg}</div>` });
   return { html: `<div class="iso lf">${html}${withList ? list : ''}</div>`, mount: root => mountLine(root, P, belt) };
 }

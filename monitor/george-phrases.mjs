@@ -471,7 +471,7 @@ what are we losing to stoppages | downtime
 how much has downtime cost us | downtime
 are the robots paying for themselves | weakest,profit
 what does a part cost us | unitcost
-is the lathe pulling its weight | asset
+is the lathe pulling its weight | asset,underused
 could we get another robot in | invest,allocate
 where's the pinch point | invest
 who's looking at the palletiser | person
@@ -484,4 +484,30 @@ why's it red | problem,define
 where do I sign off the shift | shift
 what can we do to make more | improve,invest
 which jobs make us the most | profit
+which robot gives the best return | weakest
+which robot earns its keep the most | weakest
+what's our best performing investment | weakest
+which cobot paid off best | weakest
+which robot is making us the most money | weakest,profit
+which robots are underused | underused
+are any of the robots sitting idle | underused,allocate,fleet
+which cells aren't pulling their weight | underused,compare
+how well are the robots used | underused
+is cell 1 being used enough | underused
+why did downtime go up this week | downtime
+what's behind the extra downtime | downtime
+why are the robots standing so much | downtime
+what is causing the lost hours | downtime
+why was there more waiting this week | downtime
+why did output drop yesterday | output
+why was tuesday so bad | output
+what went wrong yesterday | output
+why did we make less on monday | output
+how come yesterday was slow | output
+what would another robot do for us | invest
+what if we put a second robot on cell 1 | invest
+how much extra would one more robot make | invest
+would an extra arm speed up the line | invest
+if we buy another cobot what do we gain | invest
+what would we get out of a second robot | invest
 `.trim().split('\n').map(l => { const [text, ids] = l.split(' | '); return { text, ids: ids.split(',') }; });

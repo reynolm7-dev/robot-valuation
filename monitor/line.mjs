@@ -1,13 +1,16 @@
 // A line of cells: F6 bottleneck finder, F15 what-if planner and F14 try before you buy. Pure functions.
 // A line is its stations in order, each with the hourly summaries of its robot (one site folder per robot).
 // The simulation is a step-by-step model of a serial line with buffers between stations, driven by each station's
-// real recorded cycle times and stops, so its answers come from how the line actually runs.
+// real recorded cycle times and stops, so its answers come from how the line actually runs. What a line makes is always
+// the count: the simulation only says by how much a change would move it. Robots that aren't one line (oneLine) are
+// separate cells, and a change at one of them is worked out from that cell alone.
 import { fromWire } from './rules.mjs';
 
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 
 // What each station did: cycle times, stops per producing hour, typical stop length, share of time producing.
-export function stationProfile(name, hours, { from = -Infinity, to = Infinity } = {}) {
+// week: its cycles from weekFrom on. onHours: how long it was switched on.
+export function stationProfile(name, hours, { from = -Infinity, to = Infinity, weekFrom = from } = {}) {
   const hs = hours.filter(h => h.summary?.samples).map(h => fromWire(h.summary)).filter(s => s.from >= from && s.from < to);
   const cycles = hs.flatMap(s => s.cycles.map(c => c.seconds));
   const powered = hs.reduce((t, s) => t + s.poweredMinutes, 0);
@@ -19,21 +22,72 @@ export function stationProfile(name, hours, { from = -Infinity, to = Infinity } 
   // spread evenly. stopsPerHour stays the real count, for showing.
   const lostS = Math.max(0, powered - producing) * 60, each = stops ? lostS / stops : Infinity;
   const downSeconds = hs.length ? Math.max(30, Math.min(each, 600)) : 60;
-  return { name, cycles, cycleSeconds: median(cycles), busyShare: powered ? producing / powered : null,
+  return { name, cycles, cycleSeconds: median(cycles), week: hs.reduce((n, s) => n + (s.from >= weekFrom ? s.cycles.length : 0), 0), onHours: powered / 60, busyShare: powered ? producing / powered : null,
     stopsPerHour: producing ? stops / (producing / 60) : 0, producingHours: producing / 60,
     stopSeconds: downSeconds, downPerHour: producing && lostS ? lostS / downSeconds / (producing / 60) : 0 };
 }
 
-// F6: in a line, the station that is producing most of the time while the others wait is the one holding it up.
+// Do the robots work as one line, every part passing each of them in turn? What the factory says in Settings (flow: 'line'
+// or 'cells'), or else their counts: on a line each robot does about as many cycles as the next one.
+export function oneLine(profiles, flow = null) {
+  const n = profiles.map(p => p.cycles.length), least = Math.min(...n);
+  if (n.length < 2 || !least) return false;
+  return flow ? flow === 'line' : Math.max(...n) <= least * 1.15;
+}
+
+// A site's robots, in the order parts pass them, over the same days: the last two weeks up to the end of the data, or since
+// the newest of them was connected. robots: [{ name, hours }]. weeks: how long that is. said: Settings says which it is.
+export function lineOf(robots, { end, flow = null, partsPerCycle = 1, days = 14 } = {}) {
+  const first = r => Math.min(Infinity, ...r.hours.filter(h => h.summary?.samples).map(h => Date.parse(h.periodFrom) / 1000)), begun = robots.map(first).filter(Number.isFinite);
+  const from = Math.max(end - days * 86400, ...begun), profiles = robots.map(r => stationProfile(r.name, r.hours, { from, to: end, weekFrom: Math.max(from, end - 7 * 86400) }));
+  return { one: oneLine(profiles, flow), said: !!flow, profiles, partsPerCycle, weeks: Math.max((end - from) / (7 * 86400), 1 / 7) };
+}
+
+// The stations of one line, as simulate() needs them. Every part passes every robot, so a robot's work on one part is its
+// cycle times its cycles over the parts the line made (the last robot counts those): half a cycle for a robot that takes
+// two parts at a time, and less of the line's clock for one that also runs when the others are off. And a robot on a line
+// stands still mostly because it waits for the others, which the simulation adds itself: only as much of its lost time
+// counts as its own as the busiest robot loses, the one that waits least. Checked against lines whose answer is known.
+export function asLine(profiles, { partsPerCycle = 1 } = {}) {
+  const last = profiles.at(-1), parts = last.cycles.length * partsPerCycle, loss = Math.min(0.99, 1 - Math.max(...profiles.map(p => p.busyShare ?? 0)));
+  return profiles.map(p => { const k = parts && p.cycles.length ? p.cycles.length / parts * hoursOver(last, p) : 1;
+    return { ...p, cycles: p.cycles.map(c => c * k), downPerHour: loss / (1 - loss) * 3600 / p.stopSeconds }; });
+}
+const hoursOver = (a, b) => a.onHours && b.onHours ? a.onHours / b.onHours : 1;
+
+// What a change would do in a week. change: { station, parallel } | { station, speed } | { station, lessDownS } |
+// { station, moreHours } | { remove: station } (the most any change there can add). On a line: in the line's parts, the
+// counted week times the change the simulation finds, and who sets the pace after a second robot (next). In separate cells:
+// in the cycles of that cell, and upTo says that a second robot adds as many again only if there is work for it. In euro
+// only where the count is of finished parts.
+export function tryChange(line, change, { hoursPerWeek = 80, eurPerPart = null } = {}) {
+  const { one, profiles, partsPerCycle = 1, weeks = 2 } = line, last = profiles.at(-1), at = profiles.find(p => p.name === (change.station ?? change.remove)) || last, seen = one || at === last;
+  const before = (one ? last : at).week * (seen ? partsPerCycle : 1);
+  const share = change.moreHours ? change.moreHours / (one ? hoursPerWeek : at.onHours / weeks)
+    : one ? Math.max(change.speed < 1 ? -1 : 0, whatIf(asLine(profiles, line), change, { hoursPerWeek: 80 }).change || 0)
+    : change.parallel ? change.parallel - 1 : change.speed ? change.speed - 1 : (change.lessDownS || 0) / 3600;
+  const ranked = profiles.filter(p => p.busyShare != null).sort((a, b) => b.busyShare - a.busyShare), next = one && change.parallel && ranked[0] === at ? ranked[1].busyShare > at.busyShare / change.parallel ? ranked[1] : at : null;
+  return { one, at: at.name, unit: seen ? 'part' : 'cycle', before, share, extra: before * share, upTo: !one && !!change.parallel, next, eurPerWeek: seen && eurPerPart != null ? before * share * eurPerPart : null };
+}
+
+// A planned cell (planCell) in place of a robot: its seconds are for one part, it works the hours that robot works and
+// stops as often, because a new arm doesn't end the jams and waits of the cell around it.
+export function tryPlanned(line, plan, { replace, eurPerPart = null } = {}) {
+  const { one, profiles, partsPerCycle = 1 } = line, at = profiles.find(p => p.name === replace), now = at.cycleSeconds * (one ? at.cycles.length / (profiles.at(-1).cycles.length * partsPerCycle) : 1);
+  return tryChange(line, { station: replace, speed: now / plan.cycleSeconds }, { eurPerPart });
+}
+
+// F6: in a line, the station that is producing most of the time while the others wait is the one holding it up. In separate
+// cells (one: false) it is the one with the least spare time, and holds up nobody but itself.
 // worth: { eurPerPart, partsPerWeek } to put a euro figure on speeding it up to match the next busiest station.
-export function bottleneck(profiles, { eurPerPart = null, partsPerWeek = null } = {}) {
+export function bottleneck(profiles, { eurPerPart = null, partsPerWeek = null, one = true } = {}) {
   const ranked = profiles.filter(p => p.busyShare != null).sort((a, b) => b.busyShare - a.busyShare);
   if (ranked.length < 2) return null;
   const [b, next] = ranked;
   // If the bottleneck were only as busy as the next station, the line could make this much more.
-  const gain = b.busyShare / Math.max(next.busyShare, 0.01) - 1;
-  const extraParts = partsPerWeek != null ? partsPerWeek * gain : null;
-  return { station: b.name, busyShare: b.busyShare, next: next.name, nextBusyShare: next.busyShare, gain,
+  const gain = one ? b.busyShare / Math.max(next.busyShare, 0.01) - 1 : null;
+  const extraParts = one && partsPerWeek != null ? partsPerWeek * gain : null;
+  return { one, station: b.name, busyShare: b.busyShare, next: next.name, nextBusyShare: next.busyShare, gain,
     extraPartsPerWeek: extraParts, eurPerWeek: extraParts != null && eurPerPart != null ? extraParts * eurPerPart : null };
 }
 

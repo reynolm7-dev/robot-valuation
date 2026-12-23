@@ -500,6 +500,13 @@ button, .btn { display: inline-flex; align-items: center; justify-content: cente
 :where(button, .btn).quiet, .linkbtn { padding: 0 4px; border-color: transparent; background: none; color: var(--accent); text-decoration: underline 1px; text-underline-offset: .2em }
 :where(button, .btn).quiet:hover, .linkbtn:hover { text-decoration-thickness: 2px }
 .linkbtn { min-height: 0; padding: 0 2px; border: 0; font: inherit }
+/* A small link or text button keeps its size on the page; the area around it that takes a press is larger. */
+:is(.linkbtn, a.basis, .ga-next a, .gans .hbars a, .ax-acts a, .ax-box :is(h2, li) a, .ax-know h2 a, .ax-fh a) { position: relative }
+:is(.linkbtn, a.basis, .ga-next a, .gans .hbars a, .ax-acts a, .ax-box :is(h2, li) a, .ax-know h2 a, .ax-fh a)::after { content: ""; position: absolute; inset: -4px -3px }
+@media (pointer: coarse) {
+  :is(.linkbtn, a.basis, .ga-next a, .gans .hbars a, .ax-acts a, .ax-box :is(h2, li) a, .ax-know h2 a, .ax-fh a)::after { inset: -14px -6px }
+  .ga-next { row-gap: 22px }
+}
 :where(button, .btn).danger { border-color: var(--st-act); background: var(--st-act); color: var(--on-act) }
 :where(button, .btn).danger:hover { border-color: color-mix(in srgb, var(--st-act) 85%, #000); background: color-mix(in srgb, var(--st-act) 85%, #000) }
 :where(button, .btn).danger.secondary { border-color: color-mix(in srgb, var(--st-act) 55%, transparent); background: transparent; color: var(--st-act) }
@@ -526,6 +533,7 @@ button, .btn { display: inline-flex; align-items: center; justify-content: cente
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 20px 0 }
 .choices .panel { max-width: none }
 .formgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px }
+.formgrid+.fnote { margin-top: 16px }
 .listbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; margin: 20px 0 8px; padding: 0 0 12px }
 .listbar label { display: grid; gap: 6px; font-size: var(--fs-table); color: var(--ink-muted) }
 .listbar .search { flex: 1 1 280px; max-width: 420px }
@@ -755,7 +763,7 @@ h2.plain { border: 0; margin-top: 0; padding: 0 }
 .bar span { display: block; height: 100% }
 .bar .busy { background: var(--ink) }
 .bar .starved { background: repeating-linear-gradient(45deg, var(--ink-muted) 0 2px, transparent 2px 6px) }
-.bar .blocked { background: var(--st-act) }
+.bar .blocked { background: var(--st-watch) }
 .inputs { align-items: flex-end; margin: 12px 0 }
 .inputs label { min-width: 160px }
 .inputs input, .inputs select { width: auto; min-width: 140px }
@@ -860,6 +868,7 @@ table.hist tr.tot td { font-weight: 600; border-top: 1px solid var(--rule-strong
   .fig .v .norm { display: none }
   .needs { display: block; padding: 0 }
   .needs>.k, .needs .achip.watch { display: none }
+  .needs>.muted { display: block; padding: 10px 16px }
 }
 details.why summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px }
 details.why summary::-webkit-details-marker { display: none }
@@ -1053,6 +1062,7 @@ p.sechead { font: 700 var(--fs-metric-s)/1.2 var(--font-display); font-variant-n
   .ablocks li { grid-template-columns: 1fr; gap: 2px }
 }
 .phsub { margin: 6px 0 0; font-size: var(--fs-lead) }
+.phsub .prov { margin-left: 6px }
 .small, .hint { font-size: var(--fs-small) }
 .n, .num { font-variant-numeric: tabular-nums }
 .delta { font-weight: 700; font-variant-numeric: tabular-nums }
@@ -1303,7 +1313,7 @@ svg.antrend .tgoodt { font: 500 var(--fs-micro) var(--font-sans); fill: var(--st
 .dbars .dneg { height: 12px; display: flex; background: var(--surface-sunken); justify-content: flex-end; border-right: 1px solid var(--ink-muted) }
 .dbars .dneg i, .dbars .dpos i { display: block; height: 100%; background: var(--ink-muted) }
 .dbars b { text-align: right; padding-left: 10px; font-variant-numeric: tabular-nums; white-space: nowrap }
-.dbars b small, .pareto2 b small { font-weight: 400; color: var(--ink-muted) }
+.dbars b small, .pareto2 b small { font-size: var(--fs-micro); font-weight: 400; color: var(--ink-muted) }
 .bspark { width: 120px; height: 28px; display: block }
 .bspark polyline { fill: none; stroke: var(--ink-muted); stroke-width: 1.5 }
 .bspark line.g { stroke: var(--rule-strong); stroke-dasharray: 3 3 }
@@ -1403,7 +1413,7 @@ svg.antrend .tgoodt { font: 500 var(--fs-micro) var(--font-sans); fill: var(--st
 }
 .f3dwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0 }
 .f3dnote { margin: 10px 0 0 }
-.figbtn { display: grid; gap: 2px; text-align: left; min-height: 0; padding: 7px 16px; background: none; color: var(--ink); border: 0; cursor: help; font: inherit }
+.figbtn { justify-content: start; display: grid; gap: 2px; text-align: left; min-height: 0; padding: 7px 16px; background: none; color: var(--ink); border: 0; cursor: help; font: inherit }
 .figbtn:hover, .fig.open .figbtn { background: var(--surface); color: var(--ink) }
 .f3dwrap { aspect-ratio: 16 / 10; background: var(--surface-sunken); border: 1px solid var(--hairline); position: relative }
 .f3dmarks { position: absolute; inset: 0; pointer-events: none; overflow: hidden }
@@ -2035,7 +2045,7 @@ body.lensview #page>.sectabs { display: none }
 .ax-day::before, .ax-day::after { content: ""; height: 1px; flex: 1; background: var(--hairline) }
 .ax-msg { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; scroll-margin-top: 16px }
 .ax-av { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--brass); background: var(--accent-wash); border-color: color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 50% }
-.ax-av.you { font: 600 11px var(--font-sans); color: var(--ink) }
+.ax-av.you { font: 600 var(--fs-micro) var(--font-sans); color: var(--ink) }
 .ax-who { margin: 0; font-size: var(--fs-small); color: var(--ink-muted) }
 .ax-who b { color: var(--ink); font-weight: 600; margin-right: 8px }
 .ax-say { margin: 2px 0 0; font-size: 17px; line-height: 1.5; max-width: 42em }

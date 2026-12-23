@@ -19,9 +19,10 @@ import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, shiftAt, spanName, localHour, workedShift } from './engine/shifts.js';
 import { trialLines } from './trial.js';
 import { stopStory } from './engine/stops.js';
+import { countedAt } from './engine/say.js';
 import { checkFix, fixLabel } from './engine/fixes.js';
 import { KINDS as FACT_KINDS, makeFact, closeProblem, reopenProblem } from './engine/factnotes.js';
-import { stationProfile, bottleneck, simulate } from './engine/line.js';
+import { lineOf, bottleneck } from './engine/line.js';
 import { parseCsv, traceParts, qualityLink } from './engine/parts.js';
 import { downtime, weekStats, weekOnWeek, goals, lostHours, serviceDue } from './engine/insights.js';
 import { byMachine, analyseMachine } from './engine/machines.js';
@@ -229,14 +230,10 @@ export const noteOf = a => { if (!a?.now) return 'Learning its normal'; const f 
 export function shellData() {
   if (state.shell) return state.shell;
   const s = state.data.settings, rows = state.robots.map(r => ({ r, a: analysis(r) }));
-  let sim = null, bn = null;
-  if (state.robots.length > 1) {
-    const since = Date.now() / 1000 - 14 * 86400;
-  const stations = state.robots.map(r => stationProfile(nameOf(r), r.hours, { from: since }));
-    sim = simulate(stations, { hours: s.hoursPerWeek || 40 });
-    bn = bottleneck(stations, { eurPerPart: s.eurPerPart, partsPerWeek: sim.parts });
-  }
-  return (state.shell = { rows, sim, bn });
+  // The robots as one line or as separate cells (line.mjs), and the one with the least spare time. What a line makes is the count.
+  const line = state.robots.length > 1 ? lineOf(state.robots.map(r => ({ name: nameOf(r), hours: r.hours })), { end: dataEnd(), flow: s.flow || null, partsPerCycle: ppc() }) : null;
+  const bn = line && bottleneck(line.profiles, { one: line.one, eurPerPart: eurPart(), partsPerWeek: line.profiles.at(-1).week * ppc() });
+  return (state.shell = { rows, line, bn });
 }
 export function renderShell(sel = null) {
   const L = $('ledger'), O = $('outliner');
@@ -244,7 +241,7 @@ export function renderShell(sel = null) {
   // The ledger and outliner are for moving between robots and machines, so they show only on those pages. Everywhere
   // else the page gets the full width, and Home says what needs doing in its own words.
   if (!['robots', 'line', 'plan'].includes((location.hash.split('/')[1] || '').split('?')[0])) { L.hidden = O.hidden = true; return; }
-  const { rows, sim, bn } = shellData(), s = state.data.settings, hours = s.hoursPerWeek || 40;
+  const { rows } = shellData();
   const open = r => `#/robots/${encodeURIComponent(r.serial)}`;
   const by = l => rows.filter(x => lvlOf(x.a) === l);
   const fig = (id, k, v, tip) => `<div class="fig"><button type="button" class="figbtn" aria-describedby="${id}" aria-expanded="false"><span class="k">${k}</span><span class="v">${v}</span></button><div class="tip" role="tooltip" id="${id}">${tip}</div></div>`;
@@ -483,7 +480,7 @@ function todoItems() {
   for (const x of machineRows().filter(y => y.a && machineLevel(y.a) === 'act'))
     items.push({ l: 'act', title: `Look at ${x.m.machine.name}: ${machineNote(x.a)}`, pay: '', href: machineHref(x.m.id), go: 'Open', key: `m:${x.m.id}`, subject: 'site' });
   const why = state.robots.reduce((n, r) => n + whyHours(r).filter(h => state.data.settings.reasons?.[r.serial]?.[h.from] == null).length, 0);
-  if (why) items.push({ l: 'task', title: `Give a reason for ${why} hour${why === 1 ? '' : 's'} that lost time`, pay: 'Shows where the time went on the Line page', href: '#/why', go: 'Give reasons' });
+  if (why) items.push({ l: 'task', title: `Give a reason for ${why} hour${why === 1 ? '' : 's'} that lost time`, pay: state.robots.length > 1 ? 'Shows where the time went on the Line page' : 'Shows where its time went, on its own page', href: '#/why', go: 'Give reasons' });
   const end = dataEnd(), sv = state.robots.map(r => ({ r, s: serviceOf(r) })).filter(x => x.s?.dueAt && x.s.dueAt - end < 14 * 86400);
   for (const x of sv) items.push({ l: x.s.overdue ? 'act' : 'task', title: `${x.s.overdue ? 'Service overdue' : 'Book the service'} for ${nameOf(x.r)}`, pay: x.s.overdue ? `${num(-x.s.left)} hours past the interval` : `Due about ${dayOf(x.s.dueAt)}`, href: `#/robot/${encodeURIComponent(x.r.serial)}/wear`, go: 'See service', key: `svc:${x.r.serial}`, subject: `robot:${x.r.serial}` });
   for (const j of jobRows().filter(j => j.p.status === 'behind'))
@@ -574,7 +571,9 @@ ${trial ? `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off
 // The output panel on Home: one period at a time (picked at its top), with the total against the period before, the
 // parts over time, the breakdown into good and scrap, the split by shift and the robots that ran longest.
 const homeView = { period: 'today' };
-export const PERIODS = { today: 'Today', yesterday: 'Yesterday', 7: 'Last 7 days', 30: 'Last 30 days' };
+// These count whole dates, with today so far. "The last 7 days" on the other pages is the 7 x 24 hours to the latest data,
+// so the two never share a name.
+export const PERIODS = { today: 'Today', yesterday: 'Yesterday', 7: '7 days to today', 30: '30 days to today' };
 export function periodSpan(p) {
   const end = dataEnd(), ds = dayStartOf(end), D = 86400, tz = state.site.timezone;
   const wd = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'long' });
@@ -615,7 +614,7 @@ function outputSection() {
 <div class="cards c211"><div><h2>Parts made</h2><div class="rtot"><span class="hbig">${num(parts)}</span><span class="hunit">parts</span>${ep ? `<span class="rval">${eur(parts * ep)}</span>` : ''}</div>
 <p class="small">${delta}</p>
 ${bs.some(b => b.parts) ? railBars(bs, `Parts made each ${sp.step}, ${PERIODS[p].toLowerCase()}`, { W: 600, H: 170 }) : '<p class="small muted">No parts counted in this period.</p>'}
-<p class="small muted cardfoot">Counted at ${esc(nameOf(out))}, the last robot on the line${n > 1 ? `, ${n} parts a cycle` : ''}.${ep ? ` Valued at €${ep.toFixed(2)} a part.` : ' <a href="#/settings">Say what a part is worth</a> to see euro.'}</p></div>
+<p class="small muted cardfoot">Counted at ${esc(countedAt(nameOf(out), state.robots.length))}${n > 1 ? `, ${n} parts a cycle` : ''}.${ep ? ` Valued at €${ep.toFixed(2)} a part.` : ' <a href="#/settings">Say what a part is worth</a> to see euro.'}</p></div>
 <div><h2>Breakdown</h2><dl class="hkv"><dt>Counted by Halberd</dt><dd>${num(parts)}</dd>
 <dt>Scrap at sign-off</dt><dd>${q ? `−${num(q.scrap)}` : '<a href="#/shifts">None yet</a>'}</dd>
 <dt class="rtotal">Good parts</dt><dd class="rtotal">${num(parts - (q?.scrap || 0))}</dd></dl>
@@ -808,7 +807,7 @@ const CMD = commandPages({ state, page, pageHead, words, simLog: () => simAction
   taskCounts: () => { const kit = agentKit(); const v = workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }); return { open: v.open.length, approval: v.approval.length }; },
   // The Tasks store, for the floor's card and panel (F3): the same list Tasks shows, saved the same way.
   workView: () => { const kit = agentKit(); return workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }); },
-  work: () => state.data.settings.work || [], saveWork: (list, note) => saveList(state.data, 'work', list, note), myName });
+  markWaiting, work: () => state.data.settings.work || [], saveWork: (list, note) => saveList(state.data, 'work', list, note), myName });
 // Old addresses keep working: each opens the section it now belongs to.
 export const to = h => () => { location.replace(h); };
 // The count beside Tasks in the sidebar: suggestions waiting for approval.
@@ -821,7 +820,7 @@ function agentExtras(kit) {
   const pace = kit.actx.econ?.per?.find(x => x.bottleneck);
   if (pace) facts.push(['Sets the pace', pace.row.name, 'Worked out from cycle times']);
   if (s.service?.everyHours) facts.push(['Service', `Every ${num(s.service.everyHours)} hours switched on`, 'From Settings']);
-  if (eurPart()) facts.push(['Part value', `€${eurPart()}`, 'You set this in Settings']);
+  if (eurPart()) facts.push(['Part value', `€${eurPart().toFixed(2)}`, 'You set this in Settings']);
   const machines = state.machines?.length || 0, end = dataEnd();
   const sources = [[`Robot hourly summaries, ${state.robots.length} robot${state.robots.length === 1 ? '' : 's'}`, end ? `Latest ${when(end * 1000)}` : 'No data yet', state.robots.length ? 'ok' : 'watch']];
   if (machines) sources.push([`Machine summaries, ${machines} machine${machines === 1 ? '' : 's'}`, 'Hourly', 'ok']);

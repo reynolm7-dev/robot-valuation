@@ -1,8 +1,8 @@
 // The app as a trial customer sees it: one robot, no machines, no orders and nothing typed into Settings, which no demo
 // factory shows. Four stages (the account before any robot, the day after connecting, three weeks in, and settings filled
 // in), on a desktop and a phone. Fails on a page error, a page with no heading, a value that isn't one ("NaN", "undefined",
-// "Invalid Date"), a plural for one ("1 robots"), a computer's date (2026-12-22), sideways scrolling, or a George who
-// doesn't open, answer or close. Nothing leaves this computer (trial-backend.cjs answers for the database).
+// "Invalid Date"), a plural for one ("1 robots"), a computer's date (2026-12-22), sideways scrolling, words that need a
+// second robot ("the last robot on the line"), or a George who doesn't open, answer or close. Nothing leaves this computer (trial-backend.cjs answers for the database).
 // Run against a served site: node tools/checks/trial-site.cjs http://localhost:8130/
 const { chromium } = require('playwright'); const { STAGES, signIn } = require('./trial-backend.cjs');
 const BASE = process.argv[2] || 'http://localhost:8130/', ONLY = process.env.TRIAL_ONLY;   // one stage alone
@@ -11,7 +11,9 @@ let fails = 0, views = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' +
 const PAGES = ['overview', 'agent', 'agent/new', 'tasks', 'map', 'fleet', 'production', 'findings', 'finding/20225300417%3ASafety%20stops', 'maintenance', 'safety', 'intelligence', 'financials', 'money', 'line', 'today', 'periods', 'jobs', 'timeline',
   'scorecard', 'rules', 'apps', 'connections', 'explore', 'reports', 'parts', 'settings', 'connect', 'worklog', 'dayone', 'notes', 'why', 'robots', 'definitions'];
 const BAD = [/\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b/, /(?<![\d.,])1 (?:robots|machines|orders|jobs|parts|days|hours|weeks|minutes|stops|findings|tasks|checks|reports|notes|alerts|times|people|things)\b|\ball 1\b/i, /\b20\d\d-\d\d-\d\d\b/];
-const bad = t => { for (const re of BAD) { const m = re.exec(t); if (m) return `"${m[0]}" in "${t.slice(Math.max(0, m.index - 50), m.index + 40).replace(/\s+/g, ' ').trim()}"`; } return ''; };
+// With one robot there is no line, no total beside its own figure, and the Line page only says that it needs two robots.
+const ALONE = /last robot (?:on|in) the line|(?<!last one )\bon the line\b|\bthe Line page\b|\btwo robots\b(?! or more)|\ball (?:the )?robots\b|\bsum of the rows\b|\bbusiest area\b/i, ALONE_OK = ['line', 'connect'];
+const bad = (t, list = BAD) => { for (const re of list) { const m = re.exec(t); if (m) return `"${m[0]}" in "${t.slice(Math.max(0, m.index - 50), m.index + 40).replace(/\s+/g, ' ').trim()}"`; } return ''; };
 
 async function visit(b, stage, phone) {
   const w = phone ? 390 : 1280, tag = `${stage}, ${phone ? 'phone' : 'desktop'}`, errs = [];
@@ -23,8 +25,15 @@ async function visit(b, stage, phone) {
     // Drawn once the page has a heading and nothing in it is still being fetched or worked out.
     await p.waitForFunction(() => { const m = document.querySelector('main'); return m?.querySelector('h1') && !m.querySelector('[aria-busy="true"], .loading, .skel'); }).catch(() => {}); await p.waitForTimeout(160);
     const r = await p.evaluate(vw => ({ h1: document.querySelector('main h1')?.innerText.trim(), text: document.body.innerText, over: document.documentElement.scrollWidth - vw }), w); views++;
-    ok(r.h1, `${tag} ${page}: has a heading`); ok(!bad(r.text), `${tag} ${page}: ${bad(r.text)}`); ok(r.over <= 0, `${tag} ${page}: ${r.over}px too wide`);
+    ok(r.h1, `${tag} ${page}: has a heading`); ok(!bad(r.text), `${tag} ${page}: ${bad(r.text)}`);
+    if (!ALONE_OK.includes(page)) ok(!bad(r.text, [ALONE]), `${tag} ${page}, for one robot: ${bad(r.text, [ALONE])}`);
+    const drawn = /Stops per day[^:]*: (\d+)/.exec(r.text), said = /\nStops\n(\d+)/.exec(r.text); if (drawn && said) ok(drawn[1] === said[1], `${tag} ${page}: ${said[1]} stops, but ${drawn[1]} drawn by day`); ok(r.over <= 0, `${tag} ${page}: ${r.over}px too wide`);
     if (errs.length) { ok(false, `${tag} ${page}: ${errs.join(' | ').slice(0, 300)}`); errs.length = 0; }
+  }
+  // The page asking why the program stopped names the page that then shows where the time went: that page has to show it.
+  if (stage === 'trial' || stage === 'settled') {
+    await p.evaluate(() => { location.hash = '#/why'; }); await p.click('main .lead a'); const went = p.locator('main h2', { hasText: 'Where the time went' });
+    ok(await went.first().waitFor({ timeout: 4000 }).then(() => true, () => false), `${tag}: "The robot's own page" shows where the time went`);
   }
   // George: opens on any page, says something about this site, answers what was typed, and closes.
   await p.evaluate(() => { location.hash = '#/overview'; }); await p.waitForTimeout(200); await p.click(phone ? '.railask' : '.gniche'); await p.waitForSelector('#gpNow');

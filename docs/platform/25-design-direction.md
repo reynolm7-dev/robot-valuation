@@ -14,7 +14,7 @@ Halberd opens on the live factory, painted as an isometric tempera floor. Proble
 - The factory is the interface; decisions are the entry points into action.
 - The factory shows you what is happening. Halberd explains why, predicts what happens next and helps you decide what to do.
 - Always present, rarely intrusive.
-- Signature, not persona.
+- Signature, not persona. (Changed on 22 December 2026: the assistant now has a name and a picture, George. See decision 10.)
 
 Product principles:
 
@@ -38,7 +38,7 @@ Product principles:
 7. Still floor plus timeline: changes animate once; the timeline replays the past and previews simulated plans (dashed).
 8. Lenses plus rooms: Live, Money, Maintenance and Safety are lenses on the floor, each with a full view; Reports, Connections and Settings sit behind a small menu; a command bar reaches everything.
 9. AI is always present, rarely intrusive: ambient, contextual and conversational levels. No permanent chat sidebar, no AI text everywhere, no recommendations without evidence, no auto-executing consequential actions.
-10. Signature, not persona: no name, avatar or sparkle icon.
+10. Signature, not persona: no name, avatar or sparkle icon. **Reversed by the founder on 22 December 2026:** the assistant is George, a small robot arm in a stone niche at the foot of the menu, after Saint George. George opens when pressed and stays shut otherwise, so decision 9 still holds. There is still no sparkle icon. George answers from written rules on the site's own data, says what each line rests on, and only suggests.
 11. Uccello tempera palette: dusty flat fields for the floor, full saturation for robot bodies and marks, robot types told apart by body colour.
 12. The vermilion intervention: a mark, a fine red line to the consequence, hatching, and tonal emphasis. Attention is a gold annotation, warning a terracotta triangle with an ink edge, critical vermilion.
 13. Robot workspace as Machine, then Day, then Record, with linked selection.
