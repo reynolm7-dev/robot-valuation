@@ -242,3 +242,155 @@ The owner's ChatGPT paintings from prompts 1 and 2 replace the faint drawings: t
 - **Fixed on the way.** In Settings, a tap on a working day changed the next day, because the tick boxes lay over each other. `tools/checks/sweep.cjs` now checks that each one takes its own tap.
 - **For everyone.** axe was run on 89 pages and states, in both themes, at 1440 and 390: about 400 faults a run came down to one kind, since fixed. Drawings and charts with links inside can now be reached by a screen reader, the demo bar and the side panels are named regions, text on the heat map reads on every tint, and a chart that scrolls sideways takes keyboard focus.
 - **Measured on the Overview, phone:** 27 requests, 151.6 KB of scripts and 36.4 KB of styles at the start (was 48.7 KB of styles). The largest paint is still over its budget and is the next thing to work on for speed.
+
+## Connected work: from "Needs you" to a checked repair (23 Dec 2026)
+
+Status: proposed. Nothing in this section is built until the Progress list says so.
+
+F0 to F8 made the factory the interface. This part makes the work connect: a manager sees what needs them, acts on it and
+sees the result, on one path. It extends the pages that exist. It is not a second redesign, and it adds no second navigation.
+
+### What a walk through the app showed
+
+On 23 December 2026 one demo problem (Cell 3, protective stops after a current jump on the elbow) was followed through the app at 1440 px.
+
+- **Three lists of the same thing.** `needHtml` in `site/app/command.js` (Overview), `todoItems` in `site/app/app.js` (Today) and
+  `workState` in `site/app/work-page.js` (Tasks) each work out what needs a person. They read different sources and keep their
+  marks apart (`settings.todo` and `settings.work`). The Overview listed 6 problems, Findings 6, and the Tasks badge said 2.
+- **Two names.** Findings uses the title from `textFor` in `monitor/steps.mjs`. The other pages show the check's name, "Safety stops".
+- **Seven pages, three ways in.** Only Findings, the robot panel and the robot's record link straight to the finding.
+- **Nine presses** from the Overview to a recorded repair.
+- **A step can be skipped.** Approving on Tasks marks a new finding approved, though nobody said the problem is real.
+
+### Keep unchanged
+
+The factory floor as the centre of the Overview, the parchment and lapis kit, George, the five menu groups (George, Tasks,
+Factory, Records, Settings), the six lenses, planning, all four demos, every route and every existing record. "Found, confirmed,
+approved, done, checked" stay separate steps, each with who and when (`monitor/ledger.mjs`).
+
+### Rules for these phases, on top of the ones above
+
+- **Only real sources.** An inbox source, a record type or an approval kind appears when its data exists. No empty stock,
+  purchasing or quality pages, and no sample items on a real site.
+- **Approve means one thing.** Approving a suggestion makes a task for a person. It never spends money, changes a schedule or
+  touches a machine.
+- **Start-up size.** `app.js`, `command.js` and `work-page.js` are start-up code, so nothing they import may pull in `ledger.mjs`,
+  `findings.js` or `repair.js` (load those on demand). The limit stays 180 KB.
+- **Test first.** Each new rule starts with a failing test in `monitor/`.
+
+### U1. One inbox, one name, one count (size M)
+
+**New `monitor/inbox.mjs`, pure.** `inbox({ issues, orders, lines, work, suggestions, followups, todos, now })` returns
+`{ action, review, approval, info, counts }`. An item is
+`{ id, source, group, sev, title, subject, name, fact, href, act: { label, kind }, owner, at }`.
+
+| Group | What goes in it |
+|---|---|
+| Needs action | Act now problems, orders that will be late, overdue service |
+| Needs review | Watch problems, lines under target, service due, repairs the readings say are fixed |
+| For approval | George's suggestions with no problem of their own in the list |
+| Good to know | Reasons to give, shifts to sign off, wins. Never counted as needing anyone |
+
+- Sources on day one: fleet and machine checks, production, service, George, routines. `monitor/issues.mjs` keeps ranking.
+- One item per problem. A suggestion about a problem already listed joins that item (`issueKey`), and a problem somebody has taken
+  shows its owner.
+- Titles come from `textFor`, so "It keeps stopping after a current jump on the elbow" reads the same on every page.
+- An item leaves when what is under it changes, not when it is read. Dismissing asks for a reason.
+
+**Change:** `command.js` (`needHtml` draws the groups, with the three counts above the list), `app.js` (`todoItems` reads the inbox),
+`work-page.js` (`workState`, `markWaiting`), `command-pages.js` (Maintenance, Safety and Intelligence link to the finding), `tools/build-site.mjs` (`ENGINE` list).
+
+**Accepted when:**
+- `monitor/inbox.test.mjs`: the same problem from three sources gives one item; the counts equal the items; a taken problem names its owner; an empty site gives no items; one robot works.
+- For all four demos, the Overview, Today and Tasks show the same counts, checked in the browser.
+- All seven pages use the same title for the Cell 3 problem and lead to its finding in one press.
+- Approving a suggestion about a new problem first asks if the problem is real.
+
+### U2. The same next step in every card and panel (size M)
+
+**New `monitor/nextstep.mjs`, pure.** `nextStep(item)` gives the one main action and the quiet ones for a robot, a machine, an order, a
+task or a finding. The card, the panel and the full page all ask it, so they can't disagree.
+
+| Record | Shows | Main action |
+|---|---|---|
+| Robot or machine with a problem | State, two figures, the problem | Say if it is real, then the step after |
+| Robot or machine without one | State, output, next service | Open the full record |
+| Order | Progress, due, likely finish | Open the order |
+| Task | Owner, due, stage | The next stage |
+| Finding | Evidence, what it cost | The step it is waiting for |
+
+Keep card, then panel, then page. Modules keep their own content; only the head and the actions are shared.
+
+**Change:** `command.js` (`mainAct`, card and panel), `command-pages.js`, `findings-page.js`, `work-page.js`. The question, the approval and the
+repair form open in the panel, loaded on demand.
+
+**Accepted when:** the walk above takes six presses or fewer, without leaving the Overview; each panel has one solid button; Escape
+closes it and focus returns to what opened it; the same holds on a phone.
+
+### U3. Every stage of a job (size M)
+
+A task stores facts, and its stage follows from them, so a stage can't claim something nobody recorded.
+
+| Stage | Follows from |
+|---|---|
+| New | Suggested, or added and not approved |
+| Approved | `approved: { at, by }` |
+| Assigned | It has an owner |
+| In progress | `started: { at, by }` |
+| Awaiting verification | Reported done, and the readings have not settled it |
+| Completed | The readings held, or a person checked it |
+
+- **Change:** `monitor/work.mjs` (`stageOf`, `startTask`, `checkTask`, plus priority, checklist, safety note and parts used), `work-page.js`
+  (one list with a stage filter), `repair.js` (asks if the machine was tested).
+- Jobs tied to a problem are checked by the readings (`fixes.mjs`). Other jobs are checked by a person, or completed at once when no check was asked for.
+- Tasks saved before this keep their meaning: open stays open, done is Completed.
+- **Watch the size.** Settings hold at most 64,000 bytes and 60 tasks, so photos and documents wait for file storage.
+
+**Accepted when:** unit tests cover every move and refuse the ones that skip a step; old saved tasks read right; a job goes from New
+to Completed without leaving Tasks; "done" never reads as "checked".
+
+### U4. Approvals with rules (size M)
+
+**New `monitor/approvals.mjs`, pure.** `levelOf(kind, { eur }, rules)` gives one of three levels.
+
+| Level | What it covers now |
+|---|---|
+| Automatic | Sorting faults, writing reports, reminders, updating records |
+| Needs approval | Repairs, and later spending, schedules and people's time |
+| Not offered | Machine settings, safety settings, any command to a machine |
+
+- An unknown kind needs approval. Nothing in the third group can be approved in Halberd, by anyone.
+- A request shows what, why, what it affects, cost and effect with their basis, the evidence, who may approve, and earlier decisions.
+  The actions are Approve, Reject and Request changes; the last two ask why.
+- **Change:** `work-page.js`, `command.js`, `findings-page.js`, one approval form in place of three.
+
+**Accepted when:** tests cover each level, the money limit at its edge and an unknown kind; the three places that approve use one form; no text says a machine will act.
+
+Until U6 every member of a site may approve, and the form says so. A limit nobody enforces must not look like a control.
+
+### U5. One history (size S)
+
+**New `monitor/history.mjs`, pure:** joins findings, tasks, repairs and the activity log into one list for a robot, an order, a task or a
+finding: what happened, who, when, and whether a person or Halberd recorded it. Shown in the panel and on each record, replacing the separate lists.
+
+**Accepted when:** the Cell 3 problem shows found, confirmed, approved, assigned, repaired and checked, in order, in every place, and nothing is listed twice.
+
+The live log keeps the last 200 changes, 120 characters each, for a robot, an order or the site. Keeping more needs U6.
+
+### U6. Team, roles and lasting approvals (size L, changes the live database)
+
+Settings are saved whole, so when two people save at once the last one wins, and any member can write any of them. That is fine for one
+person and not for approvals. So tasks and approvals move to tables of their own, with invites, roles (owner, manager, technician, viewer), spending limits and row-level security.
+
+- **Change:** a new file in `supabase/`, `site/app/data.js`, Settings. Each change to the live database needs the founder's go-ahead.
+- **Accepted when:** `supabase/tests/` shows that a technician can't approve, a manager can't go over their limit, nobody can edit a past decision, no site can read another's, and two people working at once lose nothing.
+
+### U7. New modules, each when it is real
+
+Stock and spares, purchasing, quality inspections and changes to operating cost. Each joins the inbox, the panel, the approvals and
+the history through the four modules above, and gets a menu entry only when a factory can use it.
+
+### Order
+
+U1 and U2 first: they need no new data. U3 next, before approvals, because a decision needs a job to act on and one person runs each site today.
+U4 and U5 follow. U6 comes before a second person joins a site. Each phase is shown on a branch first and goes live when the founder says so.
