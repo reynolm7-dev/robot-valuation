@@ -455,8 +455,11 @@ function answer(turn, ctx = {}) {
     B('say', 'What I can do is suggest the job. When someone approves it, it becomes a task with an owner and a due date.')], next: [{ text: 'Open Tasks', href: '#/tasks' }], follow: [askable('first'), askable('fleet')] });
 
   if (id === 'task') {
-    const f = openOnes[0];
-    return wrap(out({ q: asset ? `Give someone the job on ${name(asset)}` : QUESTIONS.task, finding: f?.id || null, blocks: [B('say', f ? `Open the finding "${low(f.title)}" and press Approve the repair: it becomes a task with an owner and a due date.` : 'I suggest a job from what I find, and it becomes a task once a person approves it. You can also write your own on Tasks.'),
+    // The buttons are the ones on the finding's own page, stage by stage (findings-page.js, ACT).
+    const f = openOnes[0], it = f && `Open the finding "${low(f.title)}"`, task = 'press Approve the repair: it becomes a task with an owner and a due date.', has = f?.steps.approved?.owner;
+    const how = f && ({ new: `${it}, say it is a real problem and press Save the answer. Then ${task}`, still: `The last repair did not hold. ${it} and ${task}`, checking: 'The repair is done, and Halberd is checking whether it held. There is nothing to hand over now.',
+      approved: `It is a task already: ${has ? `${cap(has)} has it` : 'the repair is approved, with nobody named'}. When it is done, open the finding "${low(f.title)}" and press Record the repair.` }[f.state] || `${it} and ${task}`);
+    return wrap(out({ q: asset ? `Give someone the job on ${name(asset)}` : QUESTIONS.task, finding: f?.id || null, blocks: [B('say', how || 'I suggest a job from what I find, and it becomes a task once a person approves it. You can also write your own on Tasks.'),
       B('say', 'I don\'t make or send tasks myself.')], next: [f ? { text: 'Open the finding', href: page(f) } : { text: 'Open Tasks', href: '#/tasks' }], follow: [askable('first'), askable('found')] }));
   }
 

@@ -1150,3 +1150,12 @@ test('which robot stopped most is about its stops, and which are stopped is abou
   for (const q of ['Which robot stopped most this week?', 'Which robot stopped the most?', 'Which robot has stopped most often?', 'Which robot stops the most?']) assert.equal(u(q)?.id, 'stops', q);
   for (const q of ['Which robots are stopped?', 'Are any robots stopped?', 'Which robots are working?']) assert.equal(u(q)?.id, 'fleet', q);
 });
+
+test('how to give someone the job names the button the finding shows at that moment', () => {
+  const f = findings.find(x => x.subject === C3 && x.open); assert.equal(f.state, 'new');
+  const at = (state, steps = {}) => say(first('task', { ...full, findings: [{ ...f, state, steps: { ...f.steps, ...steps } }] }, { assetId: C3 }));
+  assert.match(at('new'), /say it is a real problem and press Save the answer\. Then press Approve the repair: it becomes a task/);
+  assert.match(at('confirmed'), /^Open the finding "[^"]+" and press Approve the repair: it becomes a task/); assert.match(at('still'), /the last repair did not hold.* press Approve the repair/i);
+  assert.match(at('approved', { approved: { at: NOW - DAY, by: 'Ana', owner: 'Maintenance' } }), /^It is a task already: .*Maintenance has it.* press Record the repair/); assert.doesNotMatch(at('approved', { approved: { at: NOW - DAY, by: 'Ana' } }), /Approve the repair/);
+  assert.match(at('checking'), /^The repair is done/); assert.doesNotMatch(at('checking'), /Approve the repair/);
+});
