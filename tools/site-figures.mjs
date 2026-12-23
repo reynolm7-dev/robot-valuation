@@ -1,6 +1,6 @@
 // The figures on the public pages, worked out from the demo factory by the product's own code (monitor/), so nothing is
 // typed by hand and a page can't claim something the product doesn't say. Pure functions, no files and no network.
-//   briefing()      the home page's example briefing: output, units lost, unusual readings and three jobs
+//   briefing()      the home page's example briefing: parts made, hours lost, unusual readings and three jobs
 //   gripStory()     one gripper on Cell 1 over four weeks: slowing down, repaired, checked, and slowing again
 //   chartHtml(), tableHtml()   that story as the chart on How it works, and as a table
 //   checksHtml()    what Halberd checks and when it speaks up, from the limits in monitor/rules.mjs
@@ -10,10 +10,11 @@ import { demoSite } from '../monitor/demo-site.mjs';
 import { analyseRobot, byRobot, weeklyReport } from '../monitor/analyse.mjs';
 import { siteSettings } from '../monitor/shifts.mjs';
 import { buildModel, feedHours } from '../monitor/model.mjs';
-import { whatChanged } from '../monitor/explain.mjs';
 import { economics } from '../monitor/economics.mjs';
 import { anomalies } from '../monitor/anomaly.mjs';
 import { insights } from '../monitor/intel.mjs';
+import { jobProgress, partsBetween } from '../monitor/business.mjs';
+import { orderBook, pace } from '../monitor/schedule.mjs';
 import { checkFix, fixLabel } from '../monitor/fixes.mjs';
 import { LIMITS } from '../monitor/rules.mjs';
 import { esc } from './compose-site.mjs';
@@ -58,11 +59,14 @@ export function briefing(now = MONDAY) {
     return { id: r.serial, name: data.settings.robots[r.serial].name, kind: 'arm', sched, work: sum(h => h.work || 0), idle: Math.max(0, sched - sum(h => h.planned ? h.work || 0 : 0)),
       done, parts: done * (site.partsPerCycle || 1), findings: a.findings, level };
   });
-  const c = whatChanged(feed, { from: end - WEEK, to: end }, { from: end - 2 * WEEK, to: end - WEEK });
-  const found = insights({ rows, lines: [], period: 'in the last 7 days' }).map(i => ({ title: i.title, text: i.action, act: i.kind === 'maintenance' }));
+  const opts = { now: end, partsPerCycle: site.partsPerCycle || 1, cfg: site };
+  const jobs = (data.settings.jobs || []).map(job => { const r = robots.find(x => x.serial === job.robot); return { job, r, p: jobProgress(job, r.hours, opts) }; });
+  const orders = { rows: orderBook(jobs, { now: end, paceOf: r => pace(r.hours, opts) }).S.rows, now: end };
+  const found = insights({ rows, lines: [], period: 'in the last 7 days', orders, tz: site.timezone }).map(i => ({ title: i.title, text: i.action, act: i.kind === 'maintenance' }));
   const watch = rows.flatMap(r => r.findings.filter(f => f.level === 'watch').map(f => ({ title: `${r.name}: ${f.check.toLowerCase()}`, text: f.detail, act: false })));
   const grip = rows.flatMap(r => r.findings).find(f => f.check === 'Grip time');
-  return { gain: signed(c.total.now - c.total.before), lost: n0(economics(rows, { days: 7 }).lostUnits), odd: n0(anomalies(feed, clock(site.timezone).dayStart).list.length),
+  const made = (a, b) => partsBetween(robots.at(-1).hours, a, b, opts.partsPerCycle);
+  return { gain: signed(made(end - WEEK, end) - made(end - 2 * WEEK, end - WEEK)), lost: n0(economics(rows, { days: 7 }).lostMin / 60), odd: n0(anomalies(feed, clock(site.timezone).dayStart).list.length),
     jobs: [...found, ...watch.slice(0, Math.max(0, 3 - found.length))].slice(0, 3), gripRise: grip.detail.match(/\+(\d+%)/)[1] };
 }
 // "Cell 1: lathe tending: grip time" reads better on a printed slip as "Cell 1, lathe tending: grip time".

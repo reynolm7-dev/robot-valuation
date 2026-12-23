@@ -104,11 +104,12 @@ export function matchDecision(s, list = [], { subject = 'site', name = '', now }
   return activeDecisions(list, subject, now).find(d => related(d, text, name)) || null;
 }
 
-// Whether a note shares a real word with some text (the same test as matchProblem, without the subject).
-export function related(note, text, name = '') {
+// Whether a note shares a real word with some text (the same test as matchProblem, without the subject). skip: beginnings
+// of words that don't count, for words that are in nearly every answer.
+export function related(note, text, name = '', skip = null) {
   const ignore = new Set((String(name).toLowerCase().match(/[a-z]+/g) || []));
   const mine = stems(text, ignore);
-  return [...stems(`${note.text} ${note.why || ''}`, ignore)].some(w => mine.has(w));
+  return [...stems(`${note.text} ${note.why || ''}`, ignore)].some(w => !skip?.has(w) && mine.has(w));
 }
 
 // ---- Decisions -------------------------------------------------------------------------------------------------------

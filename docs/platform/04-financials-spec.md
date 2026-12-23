@@ -12,13 +12,15 @@ calculated, estimated or projected. Every assumption is shown, and the factory c
 | Life | 8, 6 and 5 years | Settings, costs | Estimate |
 | Value left at the end of its life (residual) | 20%, 15% and 10% of the price | Settings, costs | Estimate |
 | Upkeep and software a year | per kind (see `TYPICAL`) | Settings, costs | Estimate |
-| People whose work it does | 1, 0.5 and 1 | Settings, costs | Estimate |
+| Share of a person's work it does | 0.5 for every kind: one operator often loads two machines, and nights were rarely staffed, so a running hour is not a paid hour saved | Money (one robot), then Settings (its kind) | Estimate until entered |
 | Labour cost | €32 an hour with employer's costs | Settings | Estimate |
 | Finance rate | 0% (bought outright) | Settings | The factory's own |
 | Energy price | €0.28/kWh | Settings | The factory's own |
 | Margin per finished part | none | Settings (€ per part) | The factory's own |
 | € per stopped hour | none | Settings | The factory's own; wins when given |
 | Running hours, energy, cycles and tasks, stops | from the robots | – | Measured |
+
+**One set of figures.** What a factory enters for one robot on Money (what the cell cost, the share of a person's work it does, its other running costs) wins over the figures for its kind, on every page and in George's answers: `figuresOf` in `monitor/costs.mjs`, `moneyFigs` in `site/app/command.js`. There is one labour rate, `settings.labourEurPerHour`.
 
 ## 4.2 The economics of one asset (`monitor/economics.mjs`)
 

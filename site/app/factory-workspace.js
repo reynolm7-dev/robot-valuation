@@ -88,7 +88,7 @@ const exampleTag = w => w.example ? ' <span class="prov simulated">Example</span
 function listMarkup(workspaces, { pageHead, demo }) {
   const n = workspaces.length;
   return `${pageHead({ title: 'Factory workspaces', lead: n ? `${n === 1 ? 'One factory plan' : `${n} factory plans`}, drawn before anything is bought or connected.` : 'Plan a factory before anything is bought or connected.',
-    sub: demo ? 'In the demo, plans stay in this tab until you reload. Signed in, they are private to you and the people you invite.' : 'Your plans are private to you and the people you invite.' })}
+    sub: demo ? 'In the demo, plans stay in this tab until you reload. Signed in, they are private to your account.' : 'Your plans are private to your account.' })}
   <section class="fw-sheet fw-create"><div><h2>Start a factory plan</h2><p class="muted">The product, the production process and what the plan assumes, drawn as you go.</p></div>
     <form id="fwCreate" class="fw-create-form"><label>Factory or project name<input name="name" maxlength="120" minlength="2" placeholder="For example, Northstar Robotics" required></label><button type="submit" class="btn fw-go">Start the plan</button></form>
   </section>

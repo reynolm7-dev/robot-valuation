@@ -5,6 +5,7 @@ import { initSim, simActions, resetSim } from './sim-panel.js';
 // Pages few people open load when first visited, to keep the start small (docs/platform/24 §7).
 const lazyPage = (load, name) => async (...a) => (await load())[name](...a);
 const systemPage = lazyPage(() => import('./system-page.js'), 'systemPage');
+const findingsPage = lazyPage(() => import('./findings-page.js'), 'findingsPage'), findingPage = lazyPage(() => import('./findings-page.js'), 'findingPage');
 const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'factoryWorkspacePage');
 import { workPage, workState, markWaiting } from './work-page.js';
 const connectionsPage = lazyPage(() => import('./connections-page.js'), 'connectionsPage');
@@ -15,7 +16,7 @@ export { mark };
 import { session, signIn, signUp, resetPassword, takeSessionFromUrl, setPassword, esc, when } from './api.js';
 import { DEMOS, demoData, listSites, loadSite, saveSettings, saveList, saveTodo, logActivity } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
-import { siteSettings, shiftAt, localHour } from './engine/shifts.js';
+import { siteSettings, shiftAt, spanName, localHour, workedShift } from './engine/shifts.js';
 import { trialLines } from './trial.js';
 import { stopStory } from './engine/stops.js';
 import { checkFix, fixLabel } from './engine/fixes.js';
@@ -25,12 +26,15 @@ import { parseCsv, traceParts, qualityLink } from './engine/parts.js';
 import { downtime, weekStats, weekOnWeek, goals, lostHours, serviceDue } from './engine/insights.js';
 import { byMachine, analyseMachine } from './engine/machines.js';
 import { wins, jobProgress, partsBetween, cycleStarts, trialScore } from './engine/business.js';
+import { orderBook, pace } from './engine/schedule.js';
+import { rateFactor } from './engine/sim.js';
 import { eventLog } from './engine/timeline.js';
 import { HEADLINE, tally, fleetTally, addTallies, headline, change, signedOff } from './engine/scorecard.js';
 import { TEMPLATES, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machineLevel, machineNote, machineHref } from './machines-ui.js';
 import { commandPages, agentKit } from './command.js';
 import { loadArt } from './art.js';
+import { findIn } from './agent.js';
 
 export const $ = id => document.getElementById(id);
 export const here = location.origin + location.pathname;
@@ -106,13 +110,13 @@ addEventListener('hashchange', () => { focusNext = true; });
 ['pointerdown', 'keydown'].forEach(t => addEventListener(t, () => { focusNext = false; }, true));
 // The rail has five entries. Each holds one or more pages, shown as tabs under the breadcrumb.
 const RAIL_GROUPS = [
-  { key: 'agent', label: 'Agent', pages: [['agent', 'Agent'], ['intelligence', 'Intelligence']] },
+  { key: 'agent', label: 'George', pages: [['agent', 'George'], ['intelligence', 'Intelligence']] },
   { key: 'tasks', label: 'Tasks', pages: [['tasks', 'Tasks']] },
   { key: 'factory', label: 'Factory', pages: [['overview', 'Overview'], ['map', 'Map'], ['fleet', 'Fleet'], ['production', 'Production']] },
-  { key: 'records', label: 'Records', pages: [['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials'], ['reports', 'Reports']] },
+  { key: 'records', label: 'Records', pages: [['findings', 'Findings'], ['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials'], ['reports', 'Reports']] },
   { key: 'setup', label: 'Settings', pages: [['connections', 'Connections'], ['rules', 'Routines'], ['settings', 'Settings']] },
 ];
-// Agent opens on a new conversation; the shift brief and past threads are in its own list.
+// George's page opens on a new conversation; the shift brief and past threads are in its own list.
 const pageHref = k => k === 'agent' ? '#/agent/new' : `#/${k}`;
 const groupOf = rail => RAIL_GROUPS.find(g => g.pages.some(([k]) => k === rail));
 function sectionTabs(rail, group) {
@@ -349,7 +353,9 @@ function lastServiceOf(r) {
   return d ? Date.parse(`${d}T00:00:00Z`) / 1000 : null;
 }
 export const serviceOf = r => serviceDue({ hours: r.hours, everyHours: state.data.settings.service?.everyHours, lastService: lastServiceOf(r) });
-export const dayOf = t => new Date(t * 1000).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', ...(new Date(t * 1000).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+// A date kept as 2026-12-22, as people write it: Tue 22 Dec.
+export const isoDay = d => d ? dayOf(Date.parse(`${d}T12:00:00Z`) / 1000) : '';
+export const dayOf = t => new Date(t * 1000).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', ...(new Date(t * 1000).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }).replace(',', '');
 // ---- Notes from the floor: what people know about a robot or machine, pinned with the signals from that moment.
 export const notesOf = () => state.data.settings.notes || [];
 // Factory notes: goals, known problems and decisions, newest first, in the site settings (engine/factnotes.js).
@@ -392,12 +398,12 @@ function trialNote() {
   return `<p class="trialnote">Free trial: ${left} day${left === 1 ? '' : 's'} left. <a href="#/trial">See what Halberd has found so far</a></p>`;
 }
 // The trial scorecard, for Home and the printable page.
-export function trialData() {
+export function trialData(found = null) {
   const d = state.data, out = outputRobot();
   const reasonsGiven = state.robots.reduce((n, r) => n + whyHours(r).filter(h => d.settings.reasons?.[r.serial]?.[h.from] != null).length, 0);
   const lostHours = state.robots.reduce((n, r) => n + whyHours(r).length, 0);
   return trialScore({ robots: state.robots.map(r => ({ name: nameOf(r), hours: r.hours, events: r.events })), output: out?.hours || [], causes: d.settings.causes || {},
-    reasonsGiven, lostHours, now: dataEnd(), partsPerCycle: ppc(), eurPerPart: eurPart() });
+    reasonsGiven, lostHours, now: dataEnd(), partsPerCycle: ppc(), eurPerPart: eurPart(), found });
 }
 // ---- Shop-floor TV: every robot and machine on one screen, large enough to read across the floor ------------------------
 // A real site reloads its data every 5 minutes; the clock ticks every 30 seconds. The screen is kept awake
@@ -445,16 +451,6 @@ function startPage() {
 <div class="panel"><h2 class="plain">Explore the demo</h2><p>See the monitoring dashboard using simulated factory data. No real factory is shown.</p><a class="btn secondary" href="?demo=1#/overview">Open the demo factory</a></div></div>`, '');
 }
 
-// ---- Shift handover ---------------------------------------------------------------------------------------------------
-// A shift's span ending at `to`: back from the hour before `to` while the hours belong to the same shift and day (at most
-// a day). No shift at that hour: the 8 hours before.
-export function shiftSpan(to, site) {
-  const HOUR = 3600, cur = shiftAt(to - HOUR, site);
-  if (!cur) return { from: to - 8 * HOUR, to, shift: null };
-  let from = to - HOUR;
-  while (to - from < 24 * HOUR) { const p = shiftAt(from - HOUR, site); if (!p || p.shift !== cur.shift || p.day !== cur.day) break; from -= HOUR; }
-  return { from, to, shift: site.shifts[cur.shift].name };
-}
 // ---- Home: what the site made today and what it is worth, what to do next with what it pays, what went well ---------
 // Output is counted at the last robot on the line, whose cycles are finished parts. Every € figure is that count times
 // the site's own value of a part (Settings, Output and cost); without one the € figures are left out.
@@ -468,7 +464,7 @@ function setupSteps() {
   const s = state.data.settings;
   return [
     { done: state.robots.length > 0, text: 'Connect a robot', href: '#/connect', go: 'Connect a robot', why: 'Add your site, run the ten-second setup check on the factory PC, then start the monitor. It sends one summary an hour, read-only.' },
-    { done: !!s.shifts?.length, text: 'Set your shifts', href: '#/settings', go: 'Set shifts', why: 'Output, the handover sheet and the best-shift win all follow your shift times.' },
+    { done: !state.site.noShifts, text: 'Set your shifts', href: '#/settings/setShifts', go: 'Set shifts', why: 'Output, the handover sheet and the best-shift win all follow your shift times. Until then planned time is the hours each robot usually runs.' },
     { done: state.robots.length > 0 && state.robots.every(r => s.robots?.[r.serial]?.name), text: 'Name each robot', href: '#/settings', go: 'Name robots', why: 'Names like "Cell 3: deburr and pack" show everywhere instead of serial numbers.' },
     { done: +s.eurPerPart > 0, text: 'Say what a part is worth', href: '#/settings', go: 'Add part value', why: 'Turns parts into euro on this page, in the trial scorecard and in every report.' },
     { done: !!(s.hooks?.chat || s.hooks?.workorder) || !!state.data.demo, text: 'Send alerts to your team chat', href: '#/settings/setHooks', go: 'Add chat alerts', why: 'Act now alerts post to Teams, Slack or Google Chat, so they reach a phone straight away.' },
@@ -491,9 +487,9 @@ function todoItems() {
   const end = dataEnd(), sv = state.robots.map(r => ({ r, s: serviceOf(r) })).filter(x => x.s?.dueAt && x.s.dueAt - end < 14 * 86400);
   for (const x of sv) items.push({ l: x.s.overdue ? 'act' : 'task', title: `${x.s.overdue ? 'Service overdue' : 'Book the service'} for ${nameOf(x.r)}`, pay: x.s.overdue ? `${num(-x.s.left)} hours past the interval` : `Due about ${dayOf(x.s.dueAt)}`, href: `#/robot/${encodeURIComponent(x.r.serial)}/wear`, go: 'See service', key: `svc:${x.r.serial}`, subject: `robot:${x.r.serial}` });
   for (const j of jobRows().filter(j => j.p.status === 'behind'))
-    items.push({ l: 'act', title: `${j.job.name} for ${j.job.customer || 'a customer'} is behind`, pay: `${num(j.p.left)} parts to go${j.p.need ? `, ${num(j.p.need)} a day needed against ${num(j.p.rate || 0)}` : ''}${ep ? `, an order worth ${eur(j.job.qty * ep)}` : ''}`, href: `#/job/${encodeURIComponent(j.job.id)}`, go: 'Open job', key: `job:${j.job.id}`, subject: `job:${j.job.id}` });
+    items.push({ l: 'act', title: `${j.job.name} for ${j.job.customer || 'a customer'} will be late at this pace`, pay: `${num(j.p.left)} parts to go${j.p.need ? `, ${num(j.p.need)} a working day needed against ${num(j.p.rate || 0)}` : ''}${ep ? `, an order worth ${eur(j.job.qty * ep)}` : ''}`, href: `#/job/${encodeURIComponent(j.job.id)}`, go: 'Open job', key: `job:${j.job.id}`, subject: `job:${j.job.id}` });
   const so = lastShift();
-  if (so && !signoffFor(so)) items.push({ l: 'task', title: `Sign off the ${so.shift || 'last'} shift`, pay: `Halberd counted ${num(so.counted)} parts`, href: '#/shifts', go: 'Sign off' });
+  if (so && !signoffFor(so)) items.push({ l: 'task', title: `Sign off ${spanName(so, state.site)}`, pay: `Halberd counted ${num(so.counted)} parts`, href: '#/shifts', go: 'Sign off' });
   // To-dos from the site's rules, from the last week: one per rule, subject and day.
   for (const x of ruleFirings().filter(f => ruleHas(f.rule, 'todo'))) {
     const who = x.rule.then.find(a => a.type === 'todo').who;
@@ -514,25 +510,8 @@ export const fixList = () => (state.data.settings.fixes || []).filter(f => state
 const fixFor = (key, mark) => fixList().filter(f => f.key === key && f.at >= mark.at - 60).sort((a, b) => b.at - a.at)[0] || null;
 const fixChecks = new WeakMap();
 export function fixCheck(f) {
-  if (!fixChecks.has(f)) { const r = state.robots.find(y => y.serial === f.serial); fixChecks.set(f, checkFix(r?.hours || [], f, { partsPerCycle: ppc() })); }
+  if (!fixChecks.has(f)) { const r = state.robots.find(y => y.serial === f.serial); fixChecks.set(f, checkFix(r?.hours || [], f, { partsPerCycle: ppc(), stories: (r?.events || []).map(stopStory) })); }
   return fixChecks.get(f);
-}
-const FIX_WHAT = ['Adjusted or reset', 'Replaced a part', 'Cleaned', 'Changed the program', 'Something else'];
-// Asks what was done before a robot to-do is marked done. Resolves { what, note }, or null if cancelled.
-function askFix(x) {
-  return new Promise(done => {
-    const d = document.createElement('dialog'); d.className = 'askdlg fixdlg';
-    d.innerHTML = `<form method="dialog"><h2>What did you do?</h2><p class="small muted">${esc(x.title)}. Halberd then checks ${esc(x.checks.map(c => c.toLowerCase()).join(' and '))} over the next day of running and says if the fix held.</p>
-<fieldset><legend class="small">What was done</legend>${FIX_WHAT.map((w, k) => `<label class="fixopt"><input type="radio" name="what" value="${esc(w)}"${k === 0 ? ' checked' : ''}> ${esc(w)}</label>`).join('')}</fieldset>
-<label>Note (optional) <input name="note" maxlength="120" placeholder="For example: air regulator replaced"></label>
-<div class="askrow"><button type="button" class="secondary" value="no">Cancel</button><button type="submit" value="yes">Mark done</button></div></form>`;
-    document.body.append(d);
-    const f = d.querySelector('form'), end = v => { d.close(); d.remove(); done(v); };
-    d.querySelector('button.secondary').onclick = () => end(null);
-    f.onsubmit = e => { e.preventDefault(); end({ what: f.what.value, note: f.note.value.trim().slice(0, 120) }); };
-    d.addEventListener('cancel', e => { e.preventDefault(); end(null); });
-    d.showModal(); f.querySelector('input[name=what]').focus();
-  });
 }
 export const fixStatus = c => `<span class="fixst ${c.status}">${mark({ fixed: 'ok', better: 'watch', still: 'act' }[c.status] || 'learning')}${esc(fixLabel(c))}</span>`;
 const fixGain = (c, ep) => c.status === 'checking' || c.gain == null ? '' : c.gain > 0 ? `${num(c.gain)} more parts${ep ? ` (${eur(c.gain * ep)})` : ''} in the ${c.ran} running hours after, from a faster pace` : `No extra parts in the ${c.ran} running hours after`;
@@ -547,12 +526,13 @@ function fixesMini(n = 2) {
 export const myName = () => state.data.demo ? 'You' : (session()?.email || '').split('@')[0].slice(0, 40) || 'Someone';
 async function markTodo(x, st) {
   const by = myName(), at = Math.floor(Date.now() / 1000);
-  const fix = st === 'done' && x.checks?.length ? await askFix(x) : null;
+  // A robot's problem asks what was done and saves the answer (repair.js); then its to-do is marked.
+  const fix = st === 'done' && x.checks?.length ? await (await import('./repair.js')).askRepair({ title: x.title, serial: x.serial, checks: x.checks, l: x.l, key: x.key, ok: 'Mark done' }) : null;
   if (st === 'done' && x.checks?.length && !fix) return false;
-  await saveTodo(state.data, x.key, st ? { state: st, by, at, l: x.l } : null);
-  if (fix) await saveList(state.data, 'fixes', [{ id: `${x.serial}-${at}`, key: x.key, serial: x.serial, checks: x.checks, l: x.l, what: fix.what, note: fix.note, by, at }, ...(state.data.settings.fixes || [])]);
-  await logActivity(state.data, `${st === 'taken' ? 'Took on' : st === 'done' ? 'Done' : 'Put back'}: ${x.title}${fix ? `. ${fix.what}${fix.note ? `: ${fix.note}` : ''}` : ''}`, x.subject || null);
-  say(st === 'taken' ? 'Taken. Everyone on the site sees it is yours.' : fix ? 'Marked done. Halberd checks the fix over the next day of running.' : st === 'done' ? 'Marked done. It comes back if it gets worse.' : 'Put back on the list.');
+  await saveTodo(state.data, x.key, st ? { state: st, by, at: fix?.at || at, l: x.l } : null);
+  if (fix) return true;
+  await logActivity(state.data, `${st === 'taken' ? 'Took on' : st === 'done' ? 'Done' : 'Put back'}: ${x.title}`, x.subject || null);
+  say(st === 'taken' ? 'Taken. Everyone on the site sees it is yours.' : st === 'done' ? 'Marked done. It comes back if it gets worse.' : 'Put back on the list.');
   return true;
 }
 function homePage() {
@@ -581,11 +561,13 @@ ${left && !setupHidden() ? `<div class="cards"><div class="sguide">${setupHtml(s
 <div class="sechead"><h2 class="plainh">This week</h2></div>
 <div class="cards c3"><div><h2>Wins this week</h2>${w.length ? `<ul class="wins">${w.map(x => `<li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><b>${esc(x.title)}</b><span class="small muted">${esc(x.detail)}</span></span></li>`).join('')}</ul>` : '<p class="small muted">Wins show here as the weeks build up: a best shift, more parts than last week, days without a safety stop.</p>'}</div>
 <div><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
-${trial ? `<div><h2>Since Halberd started</h2><p class="small muted">Week ${trial.week}, from ${esc(dayOf(trial.start))}.</p><ul class="hlist">${trialLines(trial).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small cardfoot"><a href="#/trial">Trial scorecard</a></p></div>` : `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>`}</div>
+${trial ? `<div><h2>Since Halberd started</h2><p class="small muted">Week ${trial.week}, from ${esc(dayOf(trial.start))}.</p><ul class="hlist"><li id="trialFound" hidden></li>${trialLines(trial).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small cardfoot"><a href="#/trial">Trial scorecard</a></p></div>` : `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>`}</div>
 <div class="cards ${trial ? 'c2' : 'c1'}"><div><h2>What happened</h2>${happenedHtml(5)}<p class="small cardfoot"><a href="#/timeline">See the timeline</a></p></div>
 ${trial ? `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>` : ''}</div>`, 'home', 'wide');
   document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => busy(b, async () => { if (await markTodo(todo[+b.dataset.todo], b.dataset.st || null)) homePage(); }));
   bindRail();
+  // What was found comes from the findings record, which loads after the page is up.
+  if (trial) import('./findings.js').then(m => { const li = $('trialFound'); if (li) { li.textContent = trialLines({ ...trial, found: m.siteFindings().trial.findings })[0]; li.hidden = false; } }).catch(() => { /* the other lines still stand */ });
   if ($('hideSetup')) $('hideSetup').onclick = () => { try { localStorage.setItem(setupKey(), '1'); } catch {} homePage(); say('Setup guide hidden. Settings still has every step.'); };
   renderShell();
 }
@@ -616,7 +598,7 @@ function outputSection() {
   const prev = first <= sp.prev[0] + 3600 ? partsBetween(out.hours, sp.prev[0], sp.prev[1], n) : null;
   const delta = prev ? `<span class="delta ${parts >= prev ? 'up' : 'down'}">${parts >= prev ? '+' : '−'}${Math.abs(Math.round((parts / prev - 1) * 100))}%</span> against ${esc(sp.vs)} (${num(prev)} parts)` : `Nothing to set it against yet: no data for ${esc(sp.vs)}.`;
   const hm = t => new Date(t * 1000).toLocaleTimeString('en-IE', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
-  const dd = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' });
+  const dd = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
   const bs = sp.step === 'hour'
     ? Array.from({ length: 24 }, (_, k) => { const a = sp.from + k * 3600, v = a < sp.to ? partsBetween(out.hours, a, Math.min(sp.to, a + 3600), n) : null;
         return { parts: v, tip: `${hm(a)}, ${v == null ? 'still to come' : `${num(v)} parts`}`, tick: k % 6 === 0 ? hm(a) : '' }; })
@@ -625,7 +607,7 @@ function outputSection() {
   const q = signedOff(state.data.settings.signoffs, sp.from, sp.to);
   // Parts by shift, from each cycle's start hour; cycles outside every shift go under "Outside shifts".
   const by = new Map();
-  if (site.shifts.length) for (const s of cycleStarts(out.hours, sp.from, sp.to)) { const at = shiftAt(Math.floor(s / 3600) * 3600, site), k = at ? site.shifts[at.shift].name : 'Outside shifts'; by.set(k, (by.get(k) || 0) + n); }
+  if (!site.noShifts) for (const s of cycleStarts(out.hours, sp.from, sp.to)) { const at = shiftAt(Math.floor(s / 3600) * 3600, site), k = at ? site.shifts[at.shift].name : 'Outside shifts'; by.set(k, (by.get(k) || 0) + n); }
   const shifts = [...by].sort((a, b) => b[1] - a[1]), hrs = (sp.to - sp.from) / 3600;
   const run = state.robots.map(r => ({ r, h: r.hours.filter(h => { const a = Date.parse(h.periodFrom) / 1000; return a >= sp.from && a < sp.to; })
     .reduce((t, h) => t + (h.summary?.productiveShare || 0) * (h.summary?.poweredMinutes || 0) / 60, 0) })).sort((a, b) => b.h - a.h).slice(0, 3);
@@ -638,7 +620,7 @@ ${bs.some(b => b.parts) ? railBars(bs, `Parts made each ${sp.step}, ${PERIODS[p]
 <dt>Scrap at sign-off</dt><dd>${q ? `−${num(q.scrap)}` : '<a href="#/shifts">None yet</a>'}</dd>
 <dt class="rtotal">Good parts</dt><dd class="rtotal">${num(parts - (q?.scrap || 0))}</dd></dl>
 <p class="small muted cardfoot">${q ? `Scrap from ${q.shifts} shift sign-off${q.shifts === 1 ? '' : 's'} in this period.` : 'No shift signed off in this period, so no scrap is taken off.'}</p></div>
-<div><h2>Where it ran</h2><h3 class="minih">By shift</h3>${!site.shifts.length ? '<p class="small muted"><a href="#/settings">Set your shifts</a> to split output by shift.</p>' : shifts.length ? `<ul class="rlist">${shifts.map(([k, v]) => `<li><span>${esc(k)}</span><b>${num(v)} <span class="small muted">${Math.round(v / parts * 100)}%</span></b></li>`).join('')}</ul>` : '<p class="small muted">No parts counted in this period.</p>'}
+<div><h2>Where it ran</h2><h3 class="minih">By shift</h3>${site.noShifts ? '<p class="small muted"><a href="#/settings/setShifts">Set your shifts</a> to split output by shift.</p>' : shifts.length ? `<ul class="rlist">${shifts.map(([k, v]) => `<li><span>${esc(k)}</span><b>${num(v)} <span class="small muted">${Math.round(v / parts * 100)}%</span></b></li>`).join('')}</ul>` : '<p class="small muted">No parts counted in this period.</p>'}
 <h3 class="minih">Longest running</h3><ul class="rlist">${run.map(x => `<li><span><a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a></span><b>${x.h.toFixed(1)} h${hrs > 0 ? ` <span class="small muted">${Math.round(x.h / hrs * 100)}%</span>` : ''}</b></li>`).join('')}</ul></div></div>`;
 }
 function bindRail() {
@@ -671,18 +653,25 @@ export function siteLog() {
     .sort((a, b) => b.at - a.at);
 }
 // ---- Jobs: customer orders tracked from the robot's own cycle count ----------------------------------------------
-export function jobRows() {
-  const end = dataEnd(), out = outputRobot();
-  return (state.data.settings.jobs || []).map(job => {
-    const r = state.robots.find(x => x.serial === job.robot) || out;
-    return { job, r, p: r ? jobProgress(job, r.hours, { now: end, partsPerCycle: ppc() }) : { made: 0, qty: +job.qty || 0, share: 0, status: 'waiting', note: 'No robot' } };
-  });
+// Every order laid over the coming planned hours, each at the robot that counts it (engine/schedule.js). Every page, the to-dos
+// and George read this one plan, so they all say the same orders are late. In the demo a simulated stop or speed changes it.
+let plan = { key: [], value: null };
+export function orderPlan() {
+  const opts = { now: dataEnd(), partsPerCycle: ppc(), cfg: state.site }, list = state.data.settings.jobs || [], key = [state.robots, list, state.site, state.sim, opts.now, opts.partsPerCycle];
+  if (plan.value && key.every((v, i) => v === plan.key[i])) return plan.value;
+  const out = outputRobot(), line = rateFactor(state.robots.map(r => r.serial), state.sim);
+  const jobs = list.map(job => { const r = state.robots.find(x => x.serial === job.robot) || out; return { job, r, p: r ? jobProgress(job, r.hours, opts) : { made: 0, qty: +job.qty || 0, share: 0, status: 'waiting', note: 'No robot' } }; });
+  return (plan = { key, value: orderBook(jobs, { now: opts.now, first: state.sim?.order || [], paceOf: r => { const x = pace(r.hours, opts); return { ...x, rate: x.rate == null ? null : x.rate * line }; } }) }).value;
 }
+export const jobRows = () => [...orderPlan().jobs];
 // ---- Shift sign-off: the team's own count of good parts and scrap, set against Halberd's, kept as the record -------
-export function lastShift() {
-  const end = dataEnd(), out = outputRobot(); if (!out || !end) return null;
-  const cur = shiftSpan(end, state.site), sp = shiftSpan(cur.from, state.site);
-  return { ...sp, key: `${new Date(sp.from * 1000).toISOString().slice(0, 13)}|${sp.shift || ''}`, counted: partsBetween(out.hours, sp.from, sp.to, ppc()) };
+// The shift to sign off and hand over: the last one that ran before now. null until a whole shift has been recorded (within
+// an hour: a robot is rarely connected on the stroke of a shift).
+export function lastShift(now = dataEnd()) {
+  const out = outputRobot(); if (!out || !now) return null;
+  const since = Math.min(...out.hours.map(h => Date.parse(h.periodFrom) / 1000)) - 3600;
+  const sp = workedShift(now, state.site, { since, made: (a, b) => partsBetween(out.hours, a, b, ppc()) });
+  return sp && { ...sp, key: `${new Date(sp.from * 1000).toISOString().slice(0, 13)}|${sp.shift || ''}` };
 }
 export const signoffFor = sp => (state.data.settings.signoffs || []).find(x => x.key === sp.key);
 export function scoreFor(robots, days, back = 0, { factory = false } = {}) {
@@ -755,20 +744,21 @@ const happenedHtml = n => { const log = siteLog().slice(0, n), tz = state.site.t
     : '<p class="small muted">Stops, causes found, jobs, sign-offs and comments show here as they happen.</p>'; };
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Design system: colours, type and components', '#/system'], ['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks: work for people, and what Halberd suggests', '#/tasks'], ['Work log: what each robot was asked to do', '#/worklog'], ['Production', '#/production'], ['Map', '#/map'], ['Maintenance', '#/maintenance'], ['Intelligence: findings, predictions, trends, OEE, analytics and Ask Halberd', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Connections: what Halberd reads from, data quality and the equipment list', '#/connections'], ['Apps: rules, keys, exports and tools', '#/apps'], ['Routines: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial'], ['Day 1 email for a trial', '#/dayone'], ['Factory workspaces: plan a factory before it is built', '#/factories']];
+  const pages = [['Design system: colours, type and components', '#/system'], ['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks: work for people, and what George suggests', '#/tasks'], ['Work log: what each robot was asked to do', '#/worklog'], ['Production', '#/production'], ['Map', '#/map'], ['Findings: every problem found, and what came of it', '#/findings'], ['Maintenance', '#/maintenance'], ['Intelligence: what changed, predictions, trends, OEE and analytics', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Connections: what Halberd reads from, data quality and the equipment list', '#/connections'], ['Apps: rules, keys, exports and tools', '#/apps'], ['Routines: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial'], ['Day 1 email for a trial', '#/dayone'], ['Factory workspaces: plan a factory before it is built', '#/factories']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     // Humanoids and mobile robots from the fleet feed, and the areas of the floor plan.
     ...(state.data.fleet?.robots || []).map(R => ({ label: R.id, hint: [{ humanoid: 'Humanoid', amr: 'Mobile robot' }[R.kind] || R.kind, [R.maker, R.model].filter(Boolean).join(' '), R.area].filter(Boolean).join(', '), href: `#/fleet/${encodeURIComponent(R.id)}`, key: `${R.id} ${R.kind} ${R.maker || ''} ${R.model || ''} ${R.area || ''} ${R.kind === 'amr' ? 'mobile robot' : ''}` })),
     ...[...new Set((state.data.fleet?.robots || []).map(R => R.area).filter(Boolean))].map(A => ({ label: A, hint: 'Area on the map', href: '#/map', key: `${A} area` })),
     ...state.machines.map(({ m }) => ({ label: m.machine.name, hint: m.machine.model || m.machine.kind, href: machineHref(m.id), key: `${m.machine.name} ${m.machine.kind}` })),
     ...(state.data.settings.jobs || []).map(j => ({ label: j.name, hint: ['Job', j.customer].filter(Boolean).join(', '), href: `#/job/${encodeURIComponent(j.id)}`, key: `${j.name} ${j.customer || ''} job order` })),
-    ...state.data.reports.filter(x => x.id && !x.soFar).slice(0, 30).map(x => ({ label: x.title || `Week to ${x.week_ending}`, hint: 'Report', href: `#/report/${encodeURIComponent(x.id)}`, key: `${x.title || ''} ${x.week_ending || ''} report` })),
+    ...state.data.reports.filter(x => x.id && !x.soFar).slice(0, 30).map(x => ({ label: x.title || `Week to ${isoDay(x.week_ending)}`, hint: 'Report', href: `#/report/${encodeURIComponent(x.id)}`, key: `${x.title || ''} ${x.week_ending || ''} report` })),
     ...notesOf().slice(0, 60).map(n => ({ label: n.text.length > 70 ? `${n.text.slice(0, 70)}…` : n.text, hint: `Note on ${subjectName(n.subject)} by ${n.by}`, href: subjectLink(n.subject), key: `${n.text} ${n.by} ${subjectName(n.subject)} note` })),
     ...(state.data.activity || []).filter(x => x.kind === 'comment').slice(0, 50).map(x => ({ label: x.what.length > 70 ? `${x.what.slice(0, 70)}…` : x.what, hint: `Comment by ${x.who}`,
       href: x.subject?.startsWith('job:') ? `#/job/${encodeURIComponent(x.subject.slice(4))}` : x.subject?.startsWith('robot:') ? `#/robot/${encodeURIComponent(x.subject.slice(6))}/timeline` : '#/timeline', key: `${x.what} ${x.who} comment` })),
+    ...(state.jumpFound || []).map(f => ({ label: f.title, hint: `Finding on ${f.name}`, href: `#/finding/${encodeURIComponent(f.id)}`, key: `${f.title} ${f.name} ${f.check} finding problem` })),
     ...pages.map(([label, href]) => ({ label, hint: 'Page', href, key: label })),
     // Actions: the things people most often come to do.
-    ...[['Make a task', '#/tasks', 'add new task todo'], ['Start a new conversation with Halberd', '#/agent/new', 'agent chat ask new'], ['Show the floor plan', '#/map?view=plan', 'plan drawing widths'], ['Read the last 24 hours', '#/timeline', 'events timeline log today'], ['Report a problem or add a note', '#/notes', 'note problem known decision']]
+    ...[['Make a task', '#/tasks', 'add new task todo'], ['Start a new conversation with George', '#/agent/new', 'agent assistant chat ask new'], ['Show the floor plan', '#/map?view=plan', 'plan drawing widths'], ['Read the last 24 hours', '#/timeline', 'events timeline log today'], ['Report a problem or add a note', '#/notes', 'note problem known decision']]
       .map(([label, href, k]) => ({ label, hint: 'Action', href, key: `${label} ${k}` }))];
 }
 // The skip link moves focus to the page without touching the address (the hash is the router's).
@@ -784,22 +774,24 @@ function openJump() {
     document.body.append(dlg);
     let sel = 0, list = [];
     const draw = () => { const q = $('jumpQ').value.trim().toLowerCase();
-      list = jumpItems().filter(x => !q || q.split(/\s+/).every(w => x.key.toLowerCase().includes(w))).slice(0, 8);
-      // Anything typed can also go to Halberd as a question, which opens a conversation beside the evidence.
-      const raw = $('jumpQ').value.trim(); if (raw.length > 2) list.push({ label: `Ask Halberd: ${raw.length > 60 ? `${raw.slice(0, 60)}…` : raw}`, hint: 'Question', href: `#/agent?q=${encodeURIComponent(raw.slice(0, 300))}` });
+      list = findIn(q, jumpItems()).slice(0, 8);
+      // Anything typed can also go to George as a question, answered in the corner of the page you are on.
+      const raw = $('jumpQ').value.trim(); if (raw.length > 2) list.push({ label: `Ask George: ${raw.length > 60 ? `${raw.slice(0, 60)}…` : raw}`, hint: 'Question', href: `#/agent?q=${encodeURIComponent(raw.slice(0, 240))}`, ask: raw.slice(0, 240) });
       sel = Math.min(sel, Math.max(0, list.length - 1));
       $('jumpList').innerHTML = list.length ? list.map((x, i) => `<li role="presentation"><a role="option" id="jumpO${i}" aria-selected="${i === sel}" tabindex="-1" href="${x.href}"><span>${esc(x.label)}</span><span class="muted small">${esc(x.hint)}</span></a></li>`).join('') : '<li class="muted">Nothing by that name.</li>';
       $('jumpQ').setAttribute('aria-activedescendant', list.length ? `jumpO${sel}` : ''); };
-    const go = x => { dlg.close(); if (x) location.hash = x.href.slice(1); };
+    const go = x => { dlg.close(); if (x?.ask) askGeorge($('jumpBtn'), { text: x.ask }); else if (x) location.hash = x.href.slice(1); };
     $('jumpQ').oninput = () => { sel = 0; draw(); };
     $('jumpQ').onkeydown = e => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % Math.max(1, list.length); draw(); }
       else if (e.key === 'Enter') { e.preventDefault(); go(list[sel]); } };
-    $('jumpList').onclick = e => { const a = e.target.closest('a'); if (a) { e.preventDefault(); go({ href: a.getAttribute('href') }); } };
+    $('jumpList').onclick = e => { const a = e.target.closest('a'); if (a) { e.preventDefault(); go(list[+a.id.slice(5)]); } };
     dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
     dlg.draw = draw;
   }
   $('jumpQ').value = ''; dlg.draw(); dlg.showModal(); $('jumpQ').focus();
+  // The findings are worked out by code that loads when first needed; they join the list a moment later.
+  import('./findings.js').then(m => { state.jumpFound = m.siteFindings().list.filter(f => f.open); dlg.draw(); }).catch(() => { /* the rest of the list still works */ });
 }
 // ⌘K or Ctrl+K opens the same list from anywhere, as the horizon bar's Ask or jump does.
 addEventListener('keydown', e => {
@@ -812,7 +804,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const CMD = commandPages({ state, page, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, jobRows, whyHours, home: homePage, busy, say, saveSettings, openJump, siteLog: () => siteLog(), tlNow: () => tlNow(),
+const CMD = commandPages({ state, page, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, orderPlan, whyHours, home: homePage, busy, say, saveSettings, openJump, siteLog: () => siteLog(), tlNow: () => tlNow(),
   taskCounts: () => { const kit = agentKit(); const v = workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }); return { open: v.open.length, approval: v.approval.length }; },
   // The Tasks store, for the floor's card and panel (F3): the same list Tasks shows, saved the same way.
   workView: () => { const kit = agentKit(); return workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }); },
@@ -822,10 +814,10 @@ export const to = h => () => { location.replace(h); };
 // The count beside Tasks in the sidebar: suggestions waiting for approval.
 const waitingCount = kit => { try { markWaiting(workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }).approval.length); } catch { /* the count is a hint only */ } };
 const hh = h => `${String(h % 24).padStart(2, '0')}:00`;
-// What the Agent page's side columns show, all from this site's own settings and data.
+// What the side columns of George's page show, all from this site's own settings and data.
 function agentExtras(kit) {
   const s = state.data.settings || {}, sh = state.site.shifts || [], facts = [];
-  if (sh.length && !(sh.length === 1 && sh[0].name === 'All day')) facts.push(['Shifts', sh.map(x => `${x.name} ${hh(x.from)} to ${hh(x.to)}`).join(', '), 'From Settings']);
+  if (!state.site.noShifts) facts.push(['Shifts', sh.map(x => `${x.name} ${hh(x.from)} to ${hh(x.to)}`).join(', '), 'From Settings']);
   const pace = kit.actx.econ?.per?.find(x => x.bottleneck);
   if (pace) facts.push(['Sets the pace', pace.row.name, 'Worked out from cycle times']);
   if (s.service?.everyHours) facts.push(['Service', `Every ${num(s.service.everyHours)} hours switched on`, 'From Settings']);
@@ -833,14 +825,14 @@ function agentExtras(kit) {
   const machines = state.machines?.length || 0, end = dataEnd();
   const sources = [[`Robot hourly summaries, ${state.robots.length} robot${state.robots.length === 1 ? '' : 's'}`, end ? `Latest ${when(end * 1000)}` : 'No data yet', state.robots.length ? 'ok' : 'watch']];
   if (machines) sources.push([`Machine summaries, ${machines} machine${machines === 1 ? '' : 's'}`, 'Hourly', 'ok']);
-  sources.push(['Safety stops and faults', 'From the robot logs', 'ok']);
+  sources.push(['Safety stops and faults', state.robots.length ? 'From the robot logs' : 'No data yet', state.robots.length ? 'ok' : 'watch']);
   sources.push(['Shift sign-offs', (s.signoffs || []).length ? `${num(s.signoffs.length)} kept` : 'None yet', (s.signoffs || []).length ? 'ok' : 'watch']);
   return { facts, sources,
     rules: rulesOf().slice(0, 4).map(r => ({ name: r.name, on: r.on !== false, about: describe(r) })), ruleCount: rulesOf().length,
-    reports: [...state.data.reports].sort((a, b) => (a.week_ending < b.week_ending ? 1 : -1)).slice(0, 3).map(r => ({ href: `#/report/${encodeURIComponent(r.id)}`, title: r.title || `Week to ${r.week_ending}`, when: r.soFar ? 'So far' : r.week_ending })),
+    reports: [...state.data.reports].sort((a, b) => (a.week_ending < b.week_ending ? 1 : -1)).slice(0, 3).map(r => ({ href: `#/report/${encodeURIComponent(r.id)}`, title: r.title || `Week to ${isoDay(r.week_ending)}`, when: r.soFar ? 'So far' : isoDay(r.week_ending) })),
     reportCount: state.data.reports.length };
 }
-// "Plan a job" on the Agent page: Halberd can't turn free text into a routine yet, so it picks the closest routine to
+// "Plan a job" on George's page: free text can't be turned into a routine yet, so this picks the closest routine to
 // start from by the words in it and opens the routine editor with that draft. Nothing is saved until you save it.
 function planJob(text) {
   const words = String(text || '').toLowerCase().match(/[a-z]+/g) || [];
@@ -849,7 +841,9 @@ function planJob(text) {
   if (best && best[0] > 0) { state.ruleDraft = structuredClone({ id: newRuleId(), on: true, ...best[1] }); location.hash = '#/rules/new'; return best[1].name; }
   location.hash = '#/rules'; return null;
 }
-const AG = { page, pageHead, words, esc, mark, state, say, saveList, myName, busy, extras: agentExtras, planJob, confirm: ask, facts: { list: factsOf, save: saveFact, edit: editFact, close: closeFact, reopen: reopenFact, remove: deleteFact }, siteKey: () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site') };
+// What this browser keeps for a site is kept under this name.
+export const siteKey = () => isDemo ? `demo-${demoFactory}` : String(state.data?.id || state.data?.name || 'site');
+const AG = { page, pageHead, words, esc, mark, state, say, saveList, myName, busy, extras: agentExtras, planJob, confirm: ask, facts: { list: factsOf, save: saveFact, edit: editFact, close: closeFact, reopen: reopenFact, remove: deleteFact }, siteKey };
 // Routes that draw the 3D workspace, the line figure or a gauge (art.js).
 const ART_ROUTES = new Set(['robots', 'robot', 'line', 'plan', 'machine', 'compare']);
 // Pages that work something out first give way if the user has moved on in the meantime.
@@ -857,7 +851,8 @@ export const settle = async () => { const h = location.hash; await yieldPaint();
 export class Moved extends Error {}
 // Most pages live in app-pages.js, fetched the first time one of them opens.
 const AP = name => async (...a) => (await import('./app-pages.js'))[name](...a);
-const ROUTES = { tasks: () => { const kit = agentKit(); workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, siteKey: AG.siteKey, busy }); }, agent: async a => { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }, investigation: async id => { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: AP('analyticsPage'), ...CMD, today: homePage, notes: AP('notesPage'), money: AP('moneyPage'), scorecard: AP('scorecardPage'), rules: AP('rulesPage'), timeline: AP('timelinePage'), job: AP('jobPage'), explore: AP('explorePage'), home: to('#/overview'), jobs: AP('jobsPage'), apps: AP('appsPage'), shifts: AP('shiftsPage'), compare: () => { location.replace('#/explore'); }, tv: AP('tvPage'), why: AP('whyPage'), robots: AP('robotsPage'), robot: AP('robotPage'), line: AP('linePage'), plan: () => { location.replace('#/line'); }, weeks: AP('weeksRoute'), parts: AP('partsPage'), reports: AP('reportsPage'), report: AP('reportPage'), settings: AP('settingsPage'), connect: AP('connectPage'), connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: AP('accountPage'), factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id, demo: !!state.data?.demo, page, pageHead }), handover: AP('handoverPage'), journal: AP('weeksRoute'), history: AP('weeksRoute'), month: AP('monthPage'), trial: AP('trialPage'), dayone: AP('dayOnePage'), machine: AP('machineRoute'), system: () => systemPage({ page, pageHead, mark }) };
+async function georgePage(a) { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }
+const ROUTES = { findings: () => findingsPage(), finding: id => findingPage(id), tasks: () => { const kit = agentKit(); workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, siteKey: AG.siteKey, busy }); }, agent: georgePage, george: georgePage, investigation: async id => { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: AP('analyticsPage'), ...CMD, today: homePage, notes: AP('notesPage'), money: AP('moneyPage'), scorecard: AP('scorecardPage'), rules: AP('rulesPage'), timeline: AP('timelinePage'), job: AP('jobPage'), explore: AP('explorePage'), home: to('#/overview'), jobs: AP('jobsPage'), apps: AP('appsPage'), shifts: AP('shiftsPage'), compare: () => { location.replace('#/explore'); }, tv: AP('tvPage'), why: AP('whyPage'), robots: AP('robotsPage'), robot: AP('robotPage'), line: AP('linePage'), plan: () => { location.replace('#/line'); }, weeks: AP('weeksRoute'), parts: AP('partsPage'), reports: AP('reportsPage'), report: AP('reportPage'), settings: AP('settingsPage'), connect: AP('connectPage'), connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: AP('accountPage'), factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id, demo: !!state.data?.demo, page, pageHead }), handover: AP('handoverPage'), journal: AP('weeksRoute'), history: AP('weeksRoute'), month: AP('monthPage'), trial: AP('trialPage'), dayone: AP('dayOnePage'), machine: AP('machineRoute'), system: () => systemPage({ page, pageHead, mark }) };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;
@@ -868,6 +863,23 @@ function bindTheme() {
   label();
 }
 bindTheme();
+
+// George: the robot in the niche at the foot of the menu, and the first button of a phone's bar. Pressed on any page, George
+// answers beside it (george.js, loaded the first time; the robot starts to turn to you while it does). George's own page
+// has an ask box of its own, so a press there goes to that. from: what was pressed. question: { text } as typed, or
+// { q, id } from a link such as #/agent?q=changed.
+const GEORGE = ['', 'agent', 'george', 'investigation'], pageName = () => (location.hash.split('/')[1] || '').split('?')[0];
+export async function askGeorge(from, question = null) {
+  if (GEORGE.includes(pageName())) { if (question) location.hash = `#/agent?${new URLSearchParams(question.text ? { q: question.text } : question)}`; else $('agQ')?.focus(); return; }
+  const wake = on => document.querySelectorAll('[aria-controls="georgePanel"]').forEach(b => b.setAttribute('aria-expanded', String(on)));
+  wake(true);
+  try { await (await import('./george.js')).openGeorge({ from, question }); }
+  catch (e) { console.error(e); wake(false); say('George could not load. Check your connection, then press George again.', true); }
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[href^="#/agent?q="]'); if (!a || !state.data || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault(); askGeorge(a, Object.fromEntries(new URLSearchParams(a.hash.split('?')[1])));
+});
 
 // The sidebar: on wide screens each of the five sections lists its pages under it and opens and closes; the menu folds
 // to the icon rail and remembers that on this device. On narrow screens it stays the icon rail and the phone bar.
@@ -883,8 +895,10 @@ function buildRail() {
     a.before(wrap); wrap.append(a);
     if (g.pages.length > 1) wrap.insertAdjacentHTML('beforeend', `<button type="button" class="railx" aria-expanded="false" aria-controls="rs-${g.key}" aria-label="${esc(g.label)}: show its pages"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg></button><ul class="railsub" id="rs-${g.key}">${g.pages.map(([k, t]) => `<li><a href="${pageHref(k)}" data-page="${k}">${esc(t)}</a></li>`).join('')}</ul>`);
   }
-  nav.insertAdjacentHTML('beforeend', `<button type="button" class="railfold" id="railFold"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span></span></button><div class="railart" aria-hidden="true"><i></i></div>`);
-  nav.addEventListener('click', e => { const x = e.target.closest('.railx'); if (x) { const g = x.closest('.railgrp'); railOpen(g, !g.classList.contains('open')); } });
+  nav.insertAdjacentHTML('beforeend', `<button type="button" class="railfold" id="railFold"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span></span></button><div class="railgeorge"><button type="button" class="gniche" aria-haspopup="dialog" aria-expanded="false" aria-controls="georgePanel"><span class="gpic" aria-hidden="true"><i></i></span>Ask George</button></div>`);
+  nav.querySelector('[data-group="agent"]').insertAdjacentHTML('beforeend', '<button type="button" class="railask" aria-haspopup="dialog" aria-expanded="false" aria-controls="georgePanel"><span class="ic"><img src="../img/drawn/george-face.webp" width="112" height="112" alt="" loading="lazy" decoding="async"></span>George</button>');
+  nav.addEventListener('click', e => { const g = e.target.closest('[aria-controls="georgePanel"]'), P = $('georgePanel'); if (g) { if (P && !P.hidden) import('./george.js').then(m => m.closeGeorge()); else askGeorge(g); return; }
+    const x = e.target.closest('.railx'); if (x) { const g = x.closest('.railgrp'); railOpen(g, !g.classList.contains('open')); } });
   const fold = $('railFold'), root = document.documentElement;
   const label = () => { const wide = root.classList.contains('navwide'); fold.querySelector('span').textContent = wide ? 'Fold the menu' : ''; fold.setAttribute('aria-label', wide ? 'Fold the menu to icons' : 'Open the menu'); fold.setAttribute('aria-expanded', String(wide)); };
   // On the floor the menu starts folded so the floor gets the width; opening it there lasts until you leave the floor.
@@ -896,7 +910,7 @@ let railLabel = () => {};
 function navFor(name) {
   let pref = ''; try { pref = localStorage.getItem('halberd-nav') || ''; } catch (x) {}
   const root = document.documentElement, floor = name === 'overview';
-  root.classList.toggle('onfloor', floor);
+  root.classList.toggle('onfloor', floor); root.classList.toggle('withgeorge', GEORGE.includes(name));
   root.classList.toggle('navwide', pref === 'wide' || (pref !== 'narrow' && !floor));
   railLabel();
 }

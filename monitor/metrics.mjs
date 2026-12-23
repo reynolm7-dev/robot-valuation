@@ -10,7 +10,7 @@ const ASSET = ['asset'], ALL = ['asset', 'line', 'site'];
 // assumption such as a typical price), projected (scaled forward in time).
 export const METRIC_DEFS = {
   // ---- Operational ------------------------------------------------------------------------------------------------
-  availability: { group: 'Operational', name: 'Availability (shown as Uptime)', unit: '%', basis: 'calculated', levels: ALL, source: 'Hourly records and shifts in Settings',
+  availability: { group: 'Operational', name: 'Availability (shown as Uptime)', unit: '%', basis: 'calculated', levels: ALL, source: 'Hourly records, and shifts in Settings',
     what: 'How much of the planned time the asset was running.', how: HEADLINE.uptime.how,
     not: 'Not utilisation: availability counts only planned hours.' },
   utilisation: { group: 'Operational', name: 'Utilisation', unit: '%', basis: 'calculated', levels: ALL, source: 'Hourly records', what: 'How much of every hour on the clock the asset was running.', how: HEADLINE.utilisation.how,
@@ -46,7 +46,7 @@ export const METRIC_DEFS = {
   maintenanceCost: { group: 'Financial', name: 'Maintenance cost', unit: '€', basis: 'calculated', levels: ALL, source: 'Maintenance events and the labour rate in Settings', what: 'What recorded maintenance cost.',
     how: 'Hours of each maintenance event times the labour rate. Parts are added where a repair records them; otherwise labour only.' },
   energyCost: { group: 'Financial', name: 'Energy cost', unit: '€', basis: 'calculated', levels: ALL, source: 'Energy and the price per kWh in Settings', what: 'What the electricity cost.', how: 'kWh times the price per kWh.' },
-  labourSavings: { group: 'Financial', name: 'Labour value', unit: '€/year', basis: 'estimated', levels: ALL, source: 'Runtime, people a robot stands for, labour rate', what: 'The labour cost the asset\'s work stands for.', how: 'Running hours a year times the people it stands for times the labour rate.' },
+  labourSavings: { group: 'Financial', name: 'Labour value', unit: '€/year', basis: 'estimated', levels: ALL, source: 'Runtime, the share of a person\'s work the robot does, labour rate', what: 'What the asset\'s work would cost if people did it.', how: 'Running hours a year, times the share of a person\'s work it does (half, until the factory enters its own on Money), times the labour rate.' },
   costPerHour: { group: 'Financial', name: 'Cost per operating hour', unit: '€/h', basis: 'estimated', levels: ASSET, source: 'Annual cost and runtime', what: 'What an hour of running costs.', how: 'Annual cost over running hours a year.' },
   costPerCycle: { group: 'Financial', name: 'Cost per cycle', unit: '€', basis: 'estimated', levels: ASSET, source: 'Annual cost and cycles', what: 'What one cycle or task costs.', how: 'Annual cost over cycles or tasks a year.' },
   costPerUnit: { group: 'Financial', name: 'Cost per unit', unit: '€', basis: 'estimated', levels: ALL, source: 'Annual cost and volume', what: 'The robots\' share of the cost of a unit.', how: 'Annual cost over units a year. Excludes materials and people.' },

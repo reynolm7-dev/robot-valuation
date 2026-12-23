@@ -55,3 +55,9 @@ test('no trend before 4 weeks, or after the job changes', () => {
   assert.equal(t.ready, false);
   assert.match(renderWear(t, []), /the job changed/);
 });
+
+test('a joint that eased off shows its fall with a minus sign', () => {
+  const { hours, base, end } = run(42, -0.01);
+  const html = renderWear(wearTrend(hours, base, end), []);
+  assert.match(html, /−\d+%/); assert.doesNotMatch(html, />-\d+%/);
+});

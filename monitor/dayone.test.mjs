@@ -63,3 +63,21 @@ test('the email fills what the data gives and leaves the rest in brackets', () =
   assert.match(e.text, /\[who gets alerts\]/); assert.match(e.text, /\[day and time\]/); assert.match(e.text, /\[link\]/);
   assert.doesNotMatch(e.text, /undefined|NaN|null/);
 });
+
+test('with no shifts set, the email counts clock hours and never calls a quiet night planned time lost', () => {
+  const none = siteSettings({ timezone: 'Europe/Dublin' }), robot = { name: 'Cell 2', model: 'UR10e', serial: '9' };
+  // From 15:00 on Monday: runs until 22:00, still until 06:00, then all of Tuesday until 22:00.
+  const two = Array.from({ length: 33 }, (_, i) => { const h = (15 + i) % 24, on = h >= 6 && h < 22; return hour(T0 + i * H, on ? 0.9 : 0, { n: on ? 60 : 0 }); });
+  const early = dayOneEmail({ robot, hours: two.slice(0, 20), cfg: none, now: T0 + 20 * H });
+  assert.match(early.text, /- Producing: 10\.8 of the 20 hours read so far/);
+  assert.match(early.text, /It stood still for 8 hours in a row, from 22:00 to 06:00\. If that is outside your shifts, send me your shift times and Halberd will count only those hours\./);
+  const day = dayOneEmail({ robot, hours: two, cfg: none, now: T0 + 33 * H });
+  assert.equal(day.window.kind, 'day');
+  assert.match(day.text, /Here's its first full day, Tue 15 Dec, midnight to midnight:/);
+  assert.match(day.text, /- Producing: 14\.4 of 24 hours/);
+  for (const e of [early, day]) assert.doesNotMatch(e.text, /planned/, 'nobody has typed a plan');
+  // A robot that never stood still for long: its hours of running, not a share of a plan nobody typed.
+  const busy = dayOneEmail({ robot, hours: Array.from({ length: 20 }, (_, i) => hour(T0 + i * H, 0.9)), cfg: none, now: T0 + 20 * H });
+  assert.match(busy.text, /\nIt made 1,200 cycles in the 18 hours it was producing\.\n/);
+  assert.equal(day.facts.plannedHours, null);
+});

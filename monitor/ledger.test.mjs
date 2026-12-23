@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ledger, totals, trialCount, ledgerRows, findFinding, findingId, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, sameFinding, dailyProblems, textFor, sureness, STATES, STEPS, FINDINGS_MAX } from './ledger.mjs';
+import { ledger, totals, trialCount, ledgerRows, findFinding, findingId, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, sameFinding, dailyProblems, sureness, nextOf, STATES, STEPS, FINDINGS_MAX } from './ledger.mjs';
+import { textFor } from './steps.mjs';
 import { addTask, closeTask } from './work.mjs';
 
 // One robot, hours in a row: 'normal' cycles of 60 s, slow ones of 66 s. The check's own level is set by hand, so each
@@ -147,6 +148,11 @@ test('a link finds its record by id, by the floor\'s name for the issue, or by t
   assert.equal(findFinding(list, 'R1:Grip time'), list[0]);
   assert.equal(findFinding(list, 'R1:grip-time:20270101'), list[0]);
   assert.equal(findFinding(list, 'R2:Grip time'), null);
+  // It came back on the 10th: a link to the first one opens the first one, even when its start has moved a day or two.
+  const hs = [...story().slice(0, 152), ...span(10, { level: 'act', cycle: 66 }, 152)], two = ledger({ arms: [arm(hs)], now: end(hs), fixes: [fix] }), first = two.find(f => !f.open), again = two.find(f => f.open);
+  assert.equal(two.length, 2); assert.equal(first.id, id); assert.equal(findFinding(two, 'R1:grip-time:20270108'), first, 'a day while it lasted');
+  assert.equal(findFinding(two, 'R1:grip-time:20270106'), first, 'the day before it began');
+  assert.equal(findFinding(two, 'R1:grip-time:20270201'), again); assert.equal(findFinding(two, 'R1:Grip time'), again);
 });
 
 test('machines are judged day by day and are not priced', () => {
@@ -185,4 +191,59 @@ test('how sure it is depends on how many of the running hours showed it', () => 
   assert.equal(sureness({ hours: 8, judged: 20, act: 0 }), 'likely');
   assert.equal(sureness({ hours: 8, judged: 100, act: 8 }), 'clear');
   assert.equal(sureness({ stops: [1, 2, 3] }), 'likely');
+});
+
+test('a link in the floor\'s own words finds the record of a blocked machine', () => {
+  const f = { id: 'm:conv:blocked:20261220', subject: 'm:conv', check: 'Blocked', open: true, from: 1 };
+  assert.equal(findFinding([f], 'm:conv:Blocked by the next machine'), f);
+  assert.equal(findFinding([f], 'm:conv:Blocked'), f);
+});
+
+test('a finding asks for one thing at a time, and says of whom', () => {
+  const hs = story().slice(0, 102), issue = 'R1:Grip time', next = (o, h = hs) => nextOf(one(h, o));
+  assert.deepEqual(next(), { who: 'you', do: 'answer', text: 'Say if it is a real problem' });
+  const said = answerFinding([], one(hs), { answer: 'right', ...by });
+  assert.deepEqual(next({ stored: said }), { who: 'you', do: 'approve', text: 'Approve the repair' });
+  const work = addTask([], { title: 'Check the gripper', owner: 'Maintenance', due: '2027-01-11', issue }, by);
+  assert.deepEqual(next({ work }), { who: 'them', do: 'record', text: 'Record the repair', owner: 'Maintenance', due: '2027-01-11' });
+  assert.deepEqual(next({ fixes: [fix] }, story().slice(0, 112)), { who: 'halberd', do: null, text: 'Halberd reads 14 more running hours' });
+  assert.deepEqual(next({ fixes: [fix] }, [...hs, ...span(60, { level: 'act', cycle: 66 }, 102)]), { who: 'you', do: 'again', text: 'Decide again: it is still there' });
+  assert.equal(next({ fixes: [fix] }, story()), null, 'a repair that held asks for nothing');
+  assert.equal(next({ stored: leaveFinding([], one(hs), { why: 'New gripper comes in March', ...by }) }), null);
+});
+
+test('a repair recorded with its task closed says what was done, once', () => {
+  const issue = 'R1:Grip time', work = addTask([], { title: 'Check the gripper', issue }, by);
+  const f = one(story(), { work: closeTask(work, work[0].id, { by: 'Maintenance', now: repairAt }), fixes: [{ ...fix, task: work[0].id }] });
+  assert.equal(f.repairs.length, 1); assert.equal(f.steps.done.what, 'Replaced a part'); assert.equal(f.steps.done.note, 'New regulator');
+  // Done in the morning, written down in the evening: the task closes later than the repair, and it is still one repair.
+  const later = one(story(), { work: closeTask(work, work[0].id, { by: 'Maintenance', now: repairAt + 9 * HOUR }), fixes: [{ ...fix, task: work[0].id }] });
+  assert.equal(later.repairs.length, 1); assert.equal(later.steps.done.at, repairAt);
+});
+
+test('a machine\'s repair is kept with what was done, and its task is found by the name the floor uses', () => {
+  const day = (i, level) => ({ at: T0 + i * DAY, findings: [{ check: 'Blocked', level, detail: 'For 12% of the time' }] });
+  const days = [...Array.from({ length: 4 }, (_, i) => day(i, 'ok')), ...Array.from({ length: 5 }, (_, i) => day(4 + i, 'watch')), ...Array.from({ length: 4 }, (_, i) => day(9 + i, 'ok'))];
+  const others = d => [{ id: 'm:conv', name: 'Conveyor', kind: 'machine', days: d }], at = T0 + 9 * DAY - 6 * HOUR;
+  const asked = addTask([], { title: 'Clear the outfeed', owner: 'Cell lead', issue: 'm:conv:Blocked by the next machine' }, { by: 'You', now: T0 + 8 * DAY });
+  assert.equal(ledger({ others: others(days.slice(0, 9)), work: asked, now: T0 + 9 * DAY })[0].state, 'approved');
+  const f = ledger({ others: others(days), fixes: [{ serial: 'm:conv', checks: ['Blocked'], l: 'watch', what: 'Adjusted or reset', note: 'Belt height', by: 'Cell lead', at }], now: T0 + 13 * DAY })[0];
+  assert.equal(f.state, 'fixed'); assert.equal(f.steps.done.what, 'Adjusted or reset'); assert.equal(f.steps.checked.status, 'fixed');
+});
+
+test('a machine\'s repair belongs to the problem it came after, not to the one before it', () => {
+  const lv = [...'ooooWWWoooWWW'].map((c, i) => ({ at: T0 + i * DAY, findings: [{ check: 'Alarms', level: c === 'W' ? 'watch' : 'ok', detail: '' }] }));
+  const at = T0 + 12.5 * DAY, list = ledger({ others: [{ id: 'm:pal', name: 'Palletiser', kind: 'machine', days: lv }], fixes: [{ serial: 'm:pal', checks: ['Alarms'], l: 'watch', what: 'Cleaned', by: 'Ana', at }], now: T0 + 13 * DAY });
+  assert.deepEqual(list.map(f => [f.state, f.repairs.length]), [['checking', 1], ['gone', 0]]);
+});
+
+test('after a repair that did not hold, approving another one asks for the work again', () => {
+  const issue = 'R1:Grip time', hs = [...story().slice(0, 102), ...span(60, { level: 'act', cycle: 66 }, 102)];
+  let work = addTask([], { title: 'Check the gripper', owner: 'Maintenance', issue }, by);
+  work = closeTask(work, work[0].id, { by: 'Maintenance', now: repairAt });
+  assert.equal(one(hs, { work, fixes: [{ ...fix, task: work[0].id }] }).state, 'still');
+  work = addTask(work, { title: 'Replace the gripper', owner: 'Integrator', issue }, { by: 'Plant manager', now: end(hs) - HOUR });
+  const f = one(hs, { work, fixes: [{ ...fix, task: work[1].id }] });
+  assert.equal(f.state, 'approved'); assert.equal(f.steps.approved.owner, 'Integrator'); assert.equal(f.repairs.length, 1, 'the first repair stays on the record');
+  assert.equal(nextOf(f).do, 'record');
 });

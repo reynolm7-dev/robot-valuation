@@ -70,7 +70,7 @@ export function sparesForecast(trend, spares = [], { marginWeeks = 1 } = {}) {
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // Rounded before the sign is chosen, so a rise of 0.3% reads 0%, not +0%.
-const pct = x => { const n = Math.round(x * 100); return `${n > 0 ? '+' : ''}${n === 0 ? 0 : n}%`; };
+const pct = x => { const n = Math.round(x * 100); return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}%`; };
 const weeks = w => w < 1 ? 'under a week' : `about ${Math.round(w)} week${Math.round(w) === 1 ? '' : 's'}`;
 
 // The wear trend's contribution to a report's overall verdict, so the headline can't say "nothing needs

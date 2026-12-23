@@ -16,6 +16,7 @@
 // a repair). Only what a person says is stored, in the site settings as `findings`, with a small copy of the readings so
 // the record outlives the hourly data.
 import { fromWire } from './rules.mjs';
+import { textFor, issueKey, findingId, checkSlug } from './steps.mjs';
 import { stopStory } from './stops.mjs';
 import { signalEpisodes, stopEpisodes, flagged } from './episodes.mjs';
 import { checkFix, checkStops } from './fixes.mjs';
@@ -24,10 +25,7 @@ export const FINDINGS_MAX = 40;
 const DAY = 86400, HOUR = 3600, RANK = { ok: 0, watch: 1, act: 2 };
 const t = h => Date.parse(h.periodFrom) / 1000;
 const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
-const low = s => s ? s[0].toLowerCase() + s.slice(1) : s;
-const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const ymd = at => new Date(at * 1000).toISOString().slice(0, 10).replace(/-/g, '');
-export const findingId = (subject, check, from) => `${subject}:${slug(check)}:${ymd(from)}`;
+export { findingId };
 
 // Where a finding stands. open: still asks something of someone, or of Halberd.
 export const STATES = {
@@ -42,40 +40,6 @@ export const STATES = {
   wrong: { label: 'Not a problem', open: false, says: 'The factory looked and says it is not a problem.' },
 };
 export const STEPS = ['found', 'confirmed', 'approved', 'done', 'checked'];
-
-// ---- What each check means: a title, why it matters and the practical next step ----------------------------------------
-const CURRENT = / joint current$/;
-const SAFETY = { current: j => `Look at what the ${low(j || 'arm')} meets just before it stops: a fixture, a part out of place or a cable.`,
-  speed: () => 'Find out who steps in and why, and move that work so they don\'t need to.', hot: () => 'Give the hot joint slower moves or a short rest, and check the air around the robot.' };
-const TEXT = {
-  'Cycle time': { title: 'Cycles are slower than normal', why: 'Each part takes longer than this robot\'s normal, so the cell makes fewer parts in the same hours.',
-    next: 'Watch one full cycle and look for a wait on a sensor, a gripper or a door.' },
-  'Joint temperature': { title: 'A joint is running hot', why: 'A hot joint wears its grease faster, and the arm stops itself when a joint passes its limit.',
-    next: 'Check the air around the robot, and give that joint slower moves or a short rest in the hot hours.' },
-  'Grip time': { title: 'The gripper is slow to close', why: 'Every cycle waits for the gripper, and a slow grip can be the first sign of lost air or worn fingers.',
-    next: 'Check the gripper\'s air pressure, regulator and hoses, then its fingers.' },
-  'Vacuum at pick': { title: 'The vacuum is weaker at the pick', why: 'A weak vacuum drops parts before it fails outright.', next: 'Check the cups, the filter and the hoses, and change worn cups.' },
-  'Time producing': { title: 'It is producing for less of its time', why: 'The robot is on but working less, so the cell makes fewer parts.',
-    next: 'Give each lost hour a reason and see what it waited for most.' },
-  'Battery health': { title: 'The battery runs out sooner', why: 'It works fewer hours on a charge, so it spends more of the shift charging.', next: 'Plan a battery change, and share its work out until then.' },
-  'Failed tasks': { title: 'More of its tasks fail', why: 'Each failed task is done again or left for someone, and the line it feeds waits.', next: 'Look at the most common reason first, where it happens.' },
-  'Time running': { title: 'The machine runs for less of its time', why: 'The machine is on but running less than in its first days.', next: 'Look at what it was doing in the hours it wasn\'t running.' },
-  Blocked: { title: 'It waits for the next machine', why: 'It is ready but the machine after it isn\'t taking parts.', next: 'Look at the machine after it.' },
-  'Waiting for parts': { title: 'It waits for parts', why: 'It is ready but nothing arrives from the machine before it.', next: 'Look at the machine before it.' },
-  Alarms: { title: 'It raises more alarms than normal', why: 'Each alarm stops the machine until someone clears it.', next: 'Start with the alarm that comes up most.' },
-};
-const SIGNS = { current: j => `a current jump on the ${low(j || 'joint')}`, speed: () => 'someone slows it down', hot: () => 'a joint gets hot' };
-export function textFor(check, { cause = null, stops = 0, detail = '' } = {}) {
-  if (check === 'Safety stops') return { title: cause ? `It keeps stopping after ${SIGNS[cause.sign]?.(cause.joint) || 'the same sign'}` : 'It stops more than normal',
-    why: 'Each stop ends the cycle and needs a person to clear it. The same sign before each one points to one cause.', next: SAFETY[cause?.sign]?.(cause?.joint) || 'Read what each stop had just before it, and find the cause once.' };
-  if (CURRENT.test(check)) { const j = check.replace(CURRENT, ''); return { title: `The ${low(j)} joint draws more current`,
-    why: 'The joint uses more current to do the same work. A worn gearbox, a dragging brake, a heavier payload or a stiff cable can show this way first.',
-    next: 'Check the payload set in the program and the cable at that joint. If both are right, ask your integrator to inspect the joint.' }; }
-  if (TEXT[check]) return TEXT[check];
-  // A machine's own signal (spindle load, motor current): its check already ends with what to look at.
-  const advice = String(detail).match(/\(([+−-]?\d+%)\)\.\s*(.+)$/)?.[2];
-  return { title: `${check} is away from normal`, why: 'It has moved away from the machine\'s own first days, which is often the first sign of wear.', next: advice || 'Look at it before the next shift.' };
-}
 
 // ---- What was seen --------------------------------------------------------------------------------------------------------
 // How sure the readings are that something changed. It says nothing about the cause: that is known once someone looks.
@@ -166,18 +130,15 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
       const later = eps.filter(x => x.check === e.check && x.from > e.from && sameCause(x, e)).sort((p, q) => p.from - q.from)[0];
       const to = later ? later.from : Infinity;
       const s = take(a.id, e), tasks = tasksFor(work, a.id, e, to);
-      const done = [...mine.filter(f => f.checks?.includes(e.check) && f.at >= e.from && f.at < to && (e.open || f.at <= e.last + 14 * DAY)).map(f => ({ at: f.at, by: f.by, what: f.what, note: f.note || '', labourH: f.labourH ?? null, partsEur: f.partsEur ?? null, l: f.l })),
-        ...tasks.filter(w => w.state === 'done').map(w => ({ at: w.closedAt, by: w.closedBy, what: 'Task closed', note: w.title, l: e.worst }))].sort((p, q) => p.at - q.at);
-      const last = done.at(-1), fix = last && { ...last, checks: [e.check], from: e.from };
+      const done = repairsOf(mine, tasks, e, to), last = done.at(-1), fix = last && { ...last, checks: [e.check], from: e.from };
       const result = !fix ? null : e.cause ? checkStops(a.hours, stories, fix, e.cause) : checkFix(a.hours, fix, { partsPerCycle });
       const lost = lostParts(a, e, partsPerCycle);
       const perHour = a.base?.cycleSeconds ? HOUR / a.base.cycleSeconds * partsPerCycle : null;
       out.push(build({ subject: a.id, name: a.name, area: a.area, kind: 'arm', e, s, tasks, done, result, lost, perHour, eurPerPart }));
     }
   }
-  for (const o of others) for (const e of dailyProblems(o.days, now)) {
-    const s = take(o.id, e), tasks = tasksFor(work, o.id, e, Infinity);
-    const done = tasks.filter(w => w.state === 'done').map(w => ({ at: w.closedAt, by: w.closedBy, what: 'Task closed', note: w.title, l: e.worst }));
+  for (const o of others) for (const [k, e, eps] of dailyProblems(o.days, now).map((e, k, eps) => [k, e, eps])) {
+    const to = eps.slice(k + 1).find(x => x.check === e.check)?.from ?? Infinity, s = take(o.id, e), tasks = tasksFor(work, o.id, e, to), done = repairsOf(fixes.filter(f => f.serial === o.id), tasks, e, to);
     out.push(build({ subject: o.id, name: o.name, area: o.area, kind: o.kind, e, s, tasks, done, result: dailyResult(o.days, e, done.at(-1)), lost: null, perHour: null, eurPerPart }));
   }
   // Records whose readings have dropped out of the hourly data keep what was stored with them.
@@ -191,7 +152,14 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
   return out.sort((a, b) => (b.open - a.open) || (a.open ? RANK[b.level] - RANK[a.level] || order[a.state] - order[b.state] : 0) || b.from - a.from);
 }
 const sameCause = (x, y) => !x.cause || !y.cause || (x.cause.sign === y.cause.sign && x.cause.joint === y.cause.joint);
-const tasksFor = (work, id, e, to) => work.filter(w => w.issue === `${id}:${e.check}` && w.state !== 'dismissed' && (w.closedAt || w.at) >= e.from && w.at < to && (e.open || w.at <= e.last + 14 * DAY)).sort((p, q) => p.at - q.at);
+const tasksFor = (work, id, e, to) => work.filter(w => issueKey(w.issue) === `${id}:${e.check}` && w.state !== 'dismissed' && (w.closedAt || w.at) >= e.from && w.at < to && (e.open || w.at <= e.last + 14 * DAY)).sort((p, q) => p.at - q.at);
+// Every repair recorded for a problem, oldest first: what someone wrote down, and tasks closed without a word. A task
+// closed as its repair was written down is that repair, not a second one.
+function repairsOf(mine, tasks, e, to) {
+  const told = mine.filter(f => f.checks?.includes(e.check) && f.at >= e.from && f.at < to && (e.open || f.at <= e.last + 14 * DAY));
+  return [...told.map(f => ({ at: f.at, by: f.by, what: f.what, note: f.note || '', labourH: f.labourH ?? null, partsEur: f.partsEur ?? null, l: f.l })),
+    ...tasks.filter(w => w.state === 'done' && !told.some(f => f.task === w.id || Math.abs(f.at - w.closedAt) < HOUR)).map(w => ({ at: w.closedAt, by: w.closedBy, what: 'Task closed', note: w.title, l: e.worst }))].sort((p, q) => p.at - q.at);
+}
 // A machine's repair is judged on whole days: two normal days after it, or it is still there.
 function dailyResult(days, e, fix) {
   if (!fix) return null;
@@ -201,7 +169,7 @@ function dailyResult(days, e, fix) {
 
 function build({ subject, name, area, kind, e, s, tasks, done, result, lost, perHour, eurPerPart }) {
   const text = textFor(e.check, { cause: e.cause, stops: e.stops?.length, detail: e.detail });
-  const go = tasks[0] || null, fix = done.at(-1) || null;
+  const go = tasks.at(-1) || null, fix = done.at(-1) || null;
   const steps = {
     found: { at: e.found, by: 'Halberd' },
     confirmed: s?.answer && s.answer !== 'wrong' ? { at: s.at, by: s.by, note: s.cause || '', partly: s.answer === 'partly' } : null,
@@ -211,8 +179,10 @@ function build({ subject, name, area, kind, e, s, tasks, done, result, lost, per
   };
   // A repair that held for its two days of running, with the reading flagged again since: it came back.
   const back = result?.status === 'fixed' && e.open && e.last > (result.to ?? 0);
+  // Approved again after a repair that was recorded: the work is asked for once more.
+  const again = !!fix && go?.state === 'open' && go.at > fix.at;
   const state = s?.answer === 'wrong' ? 'wrong' : s?.left ? 'left'
-    : result ? (result.status === 'checking' ? 'checking' : result.status === 'fixed' && !back ? 'fixed' : 'still')
+    : again ? 'approved' : result ? (result.status === 'checking' ? 'checking' : result.status === 'fixed' && !back ? 'fixed' : 'still')
     : !e.open ? 'gone' : go && go.state === 'open' ? 'approved' : steps.confirmed ? 'confirmed' : 'new';
   const eur = v => v == null || !(eurPerPart > 0) ? null : Math.round(v * eurPerPart);
   const parts = lost ? Math.round(lost.parts) : null, gain = state === 'fixed' && result?.gain > 0 ? result.gain : null;
@@ -250,14 +220,24 @@ function fromStored(s, asset, eurPerPart) {
     stake: null, left: s.left || null, wrong: s.answer === 'wrong' ? { why: s.cause || '', by: s.by, at: s.at } : null, same: s.same || null, stored: s, old: true };
 }
 
-// The record a link means: its id, else the one that asks for something on that robot and check ("robot:check", as the
-// floor's issues are named), else the latest on them.
+// What a finding asks for next, one thing at a time, and of whom: a decision (you), the work (them) or nothing yet, while
+// Halberd reads on. null once it is closed.
+export function nextOf(f) {
+  const a = f.steps.approved, n = f.result?.need;
+  if (f.state === 'approved') return { who: 'them', do: 'record', text: 'Record the repair', owner: a?.owner || '', due: a?.due || '' };
+  if (f.state === 'checking') return { who: 'halberd', do: null, text: `Halberd reads ${n} more running hour${n === 1 ? '' : 's'}` };
+  return { new: { who: 'you', do: 'answer', text: 'Say if it is a real problem' }, confirmed: { who: 'you', do: 'approve', text: 'Approve the repair' }, still: { who: 'you', do: 'again', text: 'Decide again: it is still there' } }[f.state] || null;
+}
+
+// The record a link means: its id (or the one running that day, when its start has moved since the link was made), else the
+// one that asks for something on that robot and check ("robot:check", as the floor's issues are named), else the latest.
 export function findFinding(list, id) {
   const exact = list.find(f => f.id === id); if (exact) return exact;
   const i = String(id).lastIndexOf(':'), dated = /^\d{8}$/.test(id.slice(i + 1)), key = dated ? id.slice(0, i) : id, j = key.lastIndexOf(':');
-  const subject = key.slice(0, j), check = slug(key.slice(j + 1));
-  const mine = list.filter(f => f.subject === subject && slug(f.check) === check);
-  return mine.find(f => f.open) || mine.sort((a, b) => b.from - a.from)[0] || null;
+  // The app says 'Blocked by the next machine' for a machine's check Blocked.
+  const subject = key.slice(0, j), check = checkSlug(key.slice(j + 1)).replace(/^blocked-by-the-next-machine$/, 'blocked');
+  const mine = list.filter(f => f.subject === subject && checkSlug(f.check) === check).sort((a, b) => b.from - a.from), day = dated && Date.parse(id.slice(i + 1).replace(/(....)(..)(..)/, '$1-$2-$3')) / 1000;
+  return (dated && mine.find(f => f.from < day + 2 * DAY && f.last > day - DAY)) || mine.find(f => f.open) || mine[0] || null;
 }
 
 // ---- What people say about a finding: each returns a new list to save ---------------------------------------------------------

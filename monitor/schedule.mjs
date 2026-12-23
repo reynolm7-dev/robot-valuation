@@ -2,23 +2,26 @@
 // earliest due date first, so the site sees when each order should finish and which will be late. Pure functions,
 // no I/O. Nothing here changes what a robot runs: the plan is for people to read and decide on.
 //
-// The rate is finished parts per planned hour over the last 7 days at the last robot on the line (the same tally as
-// the scorecard), so breaks, stops and slow cycles are already in it. Planned hours are the shifts on their working
-// days (shifts.mjs); with no shifts every hour counts.
-import { plannedAt } from './shifts.mjs';
+// The rate is finished parts per planned hour over the last 7 days at the robot that counts the order (the same tally as
+// the scorecard), so breaks, stops and slow cycles are already in it. Planned hours are the shifts that robot works, on
+// their working days (shifts.mjs); with no shifts, the hours it usually runs.
+import { plannedAt, localHour, shiftAt, shiftsFor } from './shifts.mjs';
+import { tally } from './scorecard.mjs';
+import { partsBetween } from './business.mjs';
 
-const HOUR = 3600;
+const HOUR = 3600, DAY = 86400;
 
 // orders: [{ id, name, left, due (seconds or null), started }]. Started orders keep their place at the front.
-// Returns { rows: [{ ...order, start, end, late, lateH }], hours: [{ at, id, parts }], lastHour, extraHours }.
-// first: order ids a person moved to the front, in that order; they go ahead of everything else.
-export function schedule(orders, { now, rate, cfg, horizonDays = 21, first = [] }) {
+// Returns { rows: [{ ...order, start, end, late, lateH, extra }], hours: [{ at, id, parts }], extraHours }.
+// first: order ids a person moved to the front, in that order; they go ahead of everything else. The plan runs three weeks, or
+// two past the last due date. An order that still doesn't fit is late when it was due inside the plan; otherwise nobody can say.
+export function schedule(orders, { now, rate, cfg, horizonDays = planDays(orders, now), first = [] }) {
   const rank = o => { const k = first.indexOf(o.id); return k < 0 ? Infinity : k; };
   const queue = [...orders].filter(o => o.left > 0)
     .sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)) || (b.started ? 1 : 0) - (a.started ? 1 : 0) || (a.due ?? Infinity) - (b.due ?? Infinity) || String(a.name).localeCompare(String(b.name)));
   const rows = [], hours = [];
   if (!(rate > 0)) return { rows: queue.map(o => ({ ...o, start: null, end: null, late: null, lateH: null })), hours, extraHours: null };
-  let t = Math.ceil(now / HOUR) * HOUR, k = 0, room = 0, cur = null;
+  let t = Math.ceil(now / HOUR) * HOUR, room = 0, cur = null;
   const stop = now + horizonDays * 86400;
   for (const o of queue) {
     let left = o.left, start = null;
@@ -30,28 +33,85 @@ export function schedule(orders, { now, rate, cfg, horizonDays = 21, first = [] 
       hours.push({ at: cur, id: o.id, parts: take });
       if (left <= 0) { const end = cur + (1 - room / rate) * HOUR; rows.push(finish(o, start, end)); }
     }
-    if (left > 0) rows.push({ ...o, start, end: null, late: true, lateH: null, beyond: true });
-    k++;
+    if (left > 0) rows.push({ ...o, start, end: null, late: Number.isFinite(o.due) && o.due < stop ? true : null, lateH: null, beyond: true });
   }
-  // Extra planned hours that would bring the last late order in on time, at the same rate: the hours of work past
-  // its due date, counted as working hours, not clock hours.
-  const lateRows = rows.filter(r => r.late && Number.isFinite(r.due));
-  const extraHours = lateRows.length ? Math.max(...lateRows.map(r => hours.filter(h => h.at >= r.due && rows.findIndex(x => x.id === h.id) <= rows.indexOf(r)).length)) : 0;
-  return { rows, hours, extraHours };
+  // Extra planned hours that would bring a late order in on time, at the same rate: the hours of work past its due
+  // date, on it and the orders ahead of it, counted as working hours, not clock hours. extraHours: enough for all of them.
+  rows.forEach((r, k) => { const upTo = new Set(rows.slice(0, k + 1).map(x => x.id)); r.extra = r.late && Number.isFinite(r.due) ? hours.filter(h => h.at >= r.due && upTo.has(h.id)).length : 0; });
+  return { rows, hours, extraHours: Math.max(0, ...rows.map(r => r.extra)) };
 }
+const planDays = (orders, now) => Math.min(180, Math.max(21, ...orders.filter(o => o.left > 0 && Number.isFinite(o.due)).map(o => (o.due - now) / DAY + 14)));
 function finish(o, start, end) {
   const late = Number.isFinite(o.due) && end > o.due;
   return { ...o, start, end, late, lateH: late ? (end - o.due) / HOUR : 0 };
 }
 
-// The orders the demo factories run, placed around the end of their data so they read the same on every visit.
-export function demoJobs(end, { perDay }) {
-  const day = 86400, d = n => new Date((end + n * day) * 1000).toISOString().slice(0, 10), r = n => Math.round(n * perDay / 50) * 50;
-  return [
-    { id: 'demo-j1', name: 'Flange housings', customer: 'Customer A', qty: r(5), start: `${d(-4)}T06:00`, due: d(2) },
-    { id: 'demo-j2', name: 'Bearing caps', customer: 'Customer B', qty: r(2.5), start: `${d(1)}T06:00`, due: d(5) },
-    { id: 'demo-j3', name: 'Mounting brackets', customer: 'Customer C', qty: r(1.6), start: `${d(1)}T06:00`, due: d(4) },
-    { id: 'demo-j4', name: 'Shaft collars', customer: 'Customer A', qty: r(3), start: `${d(2)}T06:00`, due: d(10) },
-    { id: 'demo-j5', name: 'Cover plates', customer: 'Customer D', qty: r(4), start: `${d(-12)}T06:00`, due: d(-6) },
-  ];
+// The parts an hour the open orders ask for: for each due date, the parts due by then over the planned hours left until it.
+// The highest of those is the pace to keep, and tight is the order that sets it. An order past its date can't be saved by a
+// faster line, but its parts still go ahead of the others. rows: [{ name, left, due }]. need is null when no order has a date.
+export function paceNeeded(rows, { now, cfg }) {
+  const dated = rows.filter(r => r.left > 0 && Number.isFinite(r.due)).sort((a, b) => a.due - b.due);
+  let need = null, tight = null, parts = 0, hours = 0, t = Math.ceil(now / HOUR) * HOUR;
+  for (const r of dated) {
+    parts += r.left; for (; t < r.due; t += HOUR) if (plannedAt(t, cfg)) hours++;
+    if (r.due > now && hours && (need == null || parts / hours > need)) { need = parts / hours; tight = r.name; }
+  }
+  return { need, tight };
+}
+// What to make on the next day with planned hours, order by order, read from schedule()'s plan S. null without a plan.
+export function nextDay(S, { now, timezone }) {
+  const date = t => localHour(t, timezone).date, today = date(now), k = S.hours.findIndex(h => date(h.at) > today), first = S.hours[k]; if (!first) return null;
+  const parts = new Map(), that = date(first.at); for (let i = k; i < S.hours.length && date(S.hours[i].at) === that; i++) { const h = S.hours[i]; parts.set(h.id, (parts.get(h.id) || 0) + h.parts); }
+  return { at: first.at, rows: [...parts].map(([id, n]) => { const r = S.rows.find(x => x.id === id); return { name: r.name, parts: Math.round(n), due: r.due, end: r.end, late: !!r.late }; }) };
+}
+
+// What one robot gives an order: the shifts it works (cfg), its finished parts per planned hour over the last 7 days (rate, null
+// before it has run a planned hour) and the planned hours in one of its working days (day).
+export function pace(hours, { now, cfg, partsPerCycle = 1 }) {
+  const own = shiftsFor(hours, cfg), x = tally([{ hours }], { from: now - 7 * DAY, to: now, cfg: own, partsPerCycle }), days = new Set(); let n = 0;
+  for (let t = Math.ceil(now / HOUR) * HOUR, k = 0; k < 7 * 24; k++, t += HOUR) if (plannedAt(t, own)) { n++; days.add(shiftAt(t, own)?.day ?? localHour(t, own?.timezone).date); }
+  return { cfg: own, rate: x?.plannedHours ? x.parts / x.plannedHours : null, day: days.size ? n / days.size : 0 };
+}
+
+// Every order judged by one plan, so all pages say the same ones are late. Orders counted at one robot wait for each other;
+// orders at different robots don't. jobs: [{ job, r (the robot that counts it, or null), p: jobProgress() }]. paceOf(r): pace(), with
+// the rate changed if something says so (the demo's controls). Returns the jobs with p judged by the plan (p.before: parts of other
+// orders that go first), the open ones, how many can't be planned because nothing counts them yet, and S: { rows, hours,
+// extraHours, pace: { rate, need, tight } }, the pace being that of the robot nearest its limit.
+export function orderBook(jobs, { now, paceOf, first = [] }) {
+  const isOpen = j => j.p.status !== 'done' && j.p.status !== 'bad', queues = new Map(), judged = new Map(), left = j => Math.max(0, (j.p.qty || 0) - (j.p.made || 0));
+  for (const j of jobs) if (j.r && isOpen(j)) queues.set(j.r, [...(queues.get(j.r) || []), j]);
+  const S = { rows: [], hours: [], extraHours: null, pace: { rate: null, need: null, tight: null } }; let load = -Infinity;
+  for (const [r, list] of queues) {
+    const { rate, cfg, day } = paceOf(r), due = j => Number.isFinite(j.p.due) ? j.p.due : null;
+    if (rate == null) { for (const j of list) judged.set(j, { ...j.p, left: left(j), rate: null, eta: null, need: null, status: 'waiting', note: j.p.started ? 'No parts counted yet' : 'Not started' }); continue; }
+    const plan = schedule(list.map(j => ({ id: j.job.id, name: j.job.name, left: left(j), due: due(j), started: j.p.made > 0 })), { now, rate, cfg, first });
+    S.rows.push(...plan.rows); S.hours.push(...plan.hours); if (plan.extraHours != null) S.extraHours = Math.max(S.extraHours ?? 0, plan.extraHours);
+    const want = paceNeeded(plan.rows, { now, cfg }), full = want.need == null ? -1 : rate > 0 ? want.need / rate : Infinity;
+    if (full > load) { load = full; S.pace = { rate, ...want }; }
+    let ahead = 0;
+    for (const x of plan.rows) {
+      const j = list.find(y => y.job.id === x.id), hours = plannedUntil(x.due, now, cfg), late = isLate(x), stopped = !(rate > 0), before = ahead; ahead += x.left;
+      judged.set(j, { ...j.p, left: x.left, before, eta: x.end, rate: rate * day, need: hours ? ahead / hours * day : null, paced: true,
+        status: late ? 'behind' : j.p.started && !stopped && !x.beyond ? 'ontime' : 'waiting',
+        note: stopped && (late || j.p.started) ? 'Nothing is being made' : late ? 'Late at this pace' : x.beyond ? 'Past the end of the plan' : !j.p.started ? 'Not started' : x.due == null ? 'No due date' : 'On time' });
+    }
+  }
+  S.hours.sort((a, b) => a.at - b.at);
+  const out = jobs.map(j => judged.has(j) ? { ...j, p: judged.get(j) } : j.p.status === 'done' ? { ...j, p: { ...j.p, rate: null } } : j);
+  return { jobs: out, open: out.filter(isOpen), uncounted: out.filter(j => isOpen(j) && !j.p.paced).length, S };
+}
+// Late in the plan, or no finish in sight for an order with a date: the line is stopped, or its date has passed.
+export const isLate = x => x.late === true || (x.late == null && x.left > 0 && x.due != null && !x.beyond && x.end == null);
+const plannedUntil = (due, now, cfg) => { let n = 0; for (let t = Math.ceil(now / HOUR) * HOUR; t < (due ?? 0); t += HOUR) if (plannedAt(t, cfg)) n++; return n; };
+
+// The orders a demo factory runs, sized from the robot that counts them, so that on any day one is done, one is running and on
+// time, one will be a little late and one is on time after it. They follow each other: no part is counted for two of them.
+export function demoJobs(hours, { now, cfg, partsPerCycle = 1, robot }) {
+  const P = pace(hours, { now, cfg, partsPerCycle }), iso = t => new Date(t * 1000).toISOString(), six = n => Math.floor((now + n * DAY) / DAY) * DAY + 6 * HOUR;
+  const can = n => (P.rate || 0) * plannedUntil(Math.floor((now + n * DAY) / DAY) * DAY + DAY, now, P.cfg), to50 = v => Math.max(50, Math.round(v / 50) * 50);
+  const run = partsBetween(hours, six(-3), now, partsPerCycle), first = to50(run + can(3) * 0.7), second = to50(can(5) * 1.1 - (first - run)), third = to50(can(12) * 0.85 - (first - run) - second);
+  const job = (id, name, no, qty, start, due) => ({ id, name, customer: `Order ${no}`, qty, robot, start: iso(start).slice(0, 16), due: iso(now + due * DAY).slice(0, 10) });
+  return [job('j1', 'Pump housings', 1038, to50(partsBetween(hours, six(-9), now - 4 * DAY, partsPerCycle) * 0.95 - 25), six(-9), -3), job('j2', 'Valve bodies', 1042, first, six(-3), 3),
+    job('j3', 'Bearing caps', 1047, second, six(1), 5), job('j4', 'Motor flanges', 1051, third, six(5), 12)];
 }

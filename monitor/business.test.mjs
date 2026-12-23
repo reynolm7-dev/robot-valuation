@@ -71,7 +71,7 @@ test('a job: on time, behind, done and waiting', () => {
   assert.equal(late.status, 'behind'); assert.ok(late.need > late.rate);
   const done = jobProgress({ qty: 100, start: iso(D), due: '2026-12-12' }, h, { now });
   assert.equal(done.status, 'done'); assert.equal(done.made, 100); assert.equal(done.eta, D + 99 * 60);
-  assert.equal(jobProgress({ qty: 10, start: iso(now + 86400) }, h, { now }).status, 'waiting');
+  const wait = jobProgress({ qty: 10, start: iso(now + 86400) }, h, { now }); assert.equal(wait.status, 'waiting'); assert.equal(wait.started, false); assert.equal(on.started, true); assert.equal(done.started, true);
   assert.equal(jobProgress({ qty: 0, start: iso(D) }, h, { now }).status, 'bad');
 });
 
@@ -86,10 +86,10 @@ test('explore: parts by day and by shift, time producing, a definition with each
   const day = explore([{ hours: h }], { measure: 'parts', by: 'day', from: D, to: D + 2 * 86400, cfg, eurPerPart: 2 });
   assert.deepEqual(day.rows.map(r => r.value), [960, 0]); assert.equal(day.total, 960); assert.equal(day.how, MEASURES.parts.how);
   const sh = explore([{ hours: h }], { measure: 'parts', by: 'shift', from: D, to: D + 86400, cfg });
-  assert.deepEqual(sh.rows.map(r => [r.label, r.value]), [['2026-12-07 Early', 480], ['2026-12-07 Late', 480]]);
+  assert.deepEqual(sh.rows.map(r => [r.label, r.value]), [['Mon 7 Dec, Early', 480], ['Mon 7 Dec, Late', 480]]);
   const pr = explore([{ hours: h }], { measure: 'producing', by: 'day', from: D, to: D + 86400, cfg });
   assert.equal(Math.round(pr.rows[0].value * 100), 67);   // 16 of 24 hours
-  assert.equal(explore([{ hours: h }], { measure: 'value', by: 'week', from: D, to: D + 86400, cfg, eurPerPart: 2 }).rows[0].label, 'Week of 2026-12-07');
+  assert.equal(explore([{ hours: h }], { measure: 'value', by: 'week', from: D, to: D + 86400, cfg, eurPerPart: 2 }).rows[0].label, 'Week of 7 Dec');
 });
 test('jobs from an ERP export: loose headers, two date styles, problems listed', () => {
   const csv = 'Item;Order no;Qty;Due date\r\nValve bodies;1060;"1,200";14/12/2026\nCaps;1061;0;2026-12-20\nFlanges;1062;300;next week\n';
@@ -100,7 +100,7 @@ test('jobs from an ERP export: loose headers, two date styles, problems listed',
 });
 
 import { trialScore } from './business.mjs';
-test('trial scorecard: findings that lasted, stops explained, first week against last', () => {
+test('trial scorecard: the findings from the record, stops explained, first week against last', () => {
   const S = Date.parse('2026-11-02T00:00:00Z') / 1000, now = S + 21 * 86400;
   const hour = (at, { cycles = 0, prod = 0.9, finds = [], stops = 0 } = {}) => ({ periodFrom: new Date(at * 1000).toISOString(),
     summary: { poweredMinutes: 60, productiveShare: prod, cycles: Array.from({ length: cycles }, (_, i) => [at + i * 60, 60]), stops: Array.from({ length: stops }, () => ({ at, kind: 'Protective stop' })) },
@@ -112,14 +112,52 @@ test('trial scorecard: findings that lasted, stops explained, first week against
       finds: d === 1 ? [{ check: 'Time producing', level: 'act' }] : d === 2 && h < 10 ? [{ check: 'Grip time', level: h === 9 ? 'act' : 'watch', detail: 'slow' }] : d === 5 && h === 8 ? [{ check: 'Cycle time', level: 'watch' }] : [] }));
   }
   const s = trialScore({ robots: [{ name: 'Cell 3', hours, events: [{ id: 7 }, { id: 8 }] }], output: hours, causes: { 7: { text: 'guard opened' } },
-    reasonsGiven: 4, lostHours: 5, now, partsPerCycle: 2, eurPerPart: 1.5 });
+    reasonsGiven: 4, lostHours: 5, now, partsPerCycle: 2, eurPerPart: 1.5, found: [{ id: 'one' }] });
   assert.equal(s.week, 3); assert.equal(s.comparable, true);
-  assert.deepEqual(s.found.map(f => [f.check, f.level, f.hours]), [['Grip time', 'act', 2]]);   // the one-hour Cycle time blip is left out
+  // What counts as a finding is the record's to say (ledger.mjs, trialCount): hours flagged twice are not one.
+  assert.deepEqual(s.found, [{ id: 'one' }]);
   assert.deepEqual(s.stops, { safety: 1, recorded: 2, explained: 1 });
   assert.equal(s.parts.first, 7 * 8 * 40 * 2); assert.equal(s.parts.last, 7 * 8 * 50 * 2);
   assert.equal(s.parts.eur, Math.round((s.parts.last - s.parts.first) * 1.5));
   assert.ok(Math.abs(s.producing.first - 0.8) < 1e-9 && Math.abs(s.producing.last - 0.9) < 1e-9);
   const early = trialScore({ robots: [{ name: 'Cell 3', hours: hours.slice(0, 40) }], output: hours, now: S + 5 * 86400 });
-  assert.equal(early.comparable, false); assert.equal(early.parts, null); assert.equal(early.week, 1);
+  assert.equal(early.found, null); assert.equal(early.comparable, false); assert.equal(early.parts, null); assert.equal(early.week, 1);
   assert.equal(trialScore({ robots: [], now }), null);
+});
+
+test('an order is due at the end of that day at the site, in summer time too', () => {
+  const now = Date.parse('2026-07-06T09:00:00Z') / 1000, due = tz => jobProgress({ qty: 10, start: '2026-07-10T06:00', due: '2026-07-10' }, [], { now, cfg: tz && { timezone: tz } }).due;
+  const day = (t, timeZone) => new Date(t * 1000).toLocaleDateString('en-CA', { timeZone });
+  for (const tz of ['Europe/Dublin', 'Europe/Berlin', 'America/New_York', 'Pacific/Auckland']) { assert.equal(day(due(tz), tz), '2026-07-10', tz); assert.equal(day(due(tz) + 1, tz), '2026-07-11', tz); }
+  assert.equal(due(null), Date.parse('2026-07-10T23:59:59Z') / 1000);
+});
+
+test('explore labels read as dates people use, and keep the full date for a spreadsheet', () => {
+  const cfg = siteSettings({ timezone: 'Europe/Dublin', shifts: [{ name: 'Early', from: '06:00', to: '14:00' }] }), from = Date.parse('2026-12-07T06:00:00Z') / 1000;
+  const first = by => explore([{ hours: [] }], { measure: 'parts', by, from, to: from + 3600, cfg }).rows[0];
+  assert.deepEqual([first('hour').label, first('hour').iso], ['Mon 7 Dec, 06:00', '2026-12-07 06:00']);
+  assert.deepEqual([first('day').label, first('day').iso], ['Mon 7 Dec', '2026-12-07']);
+  assert.deepEqual([first('shift').label, first('shift').iso], ['Mon 7 Dec, Early', '2026-12-07 Early']);
+  assert.deepEqual([first('week').label, first('week').iso], ['Week of 7 Dec', '2026-12-07']);
+});
+
+import { onFactoryClock } from './business.mjs';
+test("a time typed on the factory's clock is kept as that moment, summer and winter", () => {
+  assert.equal(onFactoryClock('2026-07-06T08:00', 'Europe/Dublin'), '2026-07-06T07:00Z');
+  assert.equal(onFactoryClock('2026-12-07T08:00', 'Europe/Dublin'), '2026-12-07T08:00Z');
+  assert.equal(onFactoryClock('2026-07-06T08:00', 'America/New_York'), '2026-07-06T12:00Z');
+  assert.equal(onFactoryClock('2026-07-06T07:00Z', 'Europe/Dublin'), '2026-07-06T07:00Z');
+  assert.equal(onFactoryClock('', 'Europe/Dublin'), '');
+});
+
+import { trialLines, renderTrial } from '../site/app/trial.js';
+test('the trial scorecard says what was found in the record\'s words, and says nothing about it until the record is read', () => {
+  const f = { name: 'Cell 1', title: 'The gripper is slow to close', worst: 'act', from: Date.parse('2026-12-07T06:00:00Z') / 1000, evidence: 'Flagged in 102 of 102 running hours', state: 'fixed', open: false, steps: { confirmed: { at: 1 } } };
+  const s = { start: Date.parse('2026-11-25T00:00:00Z') / 1000, days: 27, week: 4, stops: { safety: 0, recorded: 0, explained: 0 }, reasons: { given: 0, lost: 0 }, parts: null, producing: null, found: null };
+  assert.deepEqual(trialLines(s), []);
+  assert.deepEqual(trialLines({ ...s, found: [f] }), ['1 problem found that you can act on, 1 confirmed by your team']);
+  assert.deepEqual(trialLines({ ...s, found: [] }), ['No problem found yet that you can act on']);
+  const html = renderTrial({ site: 'Trial site', timezone: 'Europe/Dublin', score: { ...s, found: [f] } });
+  for (const w of ['The gripper is slow to close', 'Act now', 'Flagged in 102 of 102 running hours', 'Fixed, checked']) assert.ok(html.includes(w), w);
+  assert.doesNotMatch(html, /undefined|NaN|null|googleapis/);
 });

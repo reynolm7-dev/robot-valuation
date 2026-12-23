@@ -2,10 +2,9 @@
 // Both give the same shape, so every page works the same way on either:
 //   { id, name, demo, settings (raw site.json), hours, events, reports: [{ id, title, week_ending }], alerts, repairs }
 import { rest, rpc } from './api.js';
-import { demoSite, FACTORIES, demoFacts } from './engine/demo-site.js';
+import { demoSite, FACTORIES, demoFacts, withExamples } from './engine/demo-site.js';
 import { weeklyReport, byRobot } from './engine/analyse.js';
 import { siteSettings } from './engine/shifts.js';
-import { partsBetween } from './engine/business.js';
 import { noteSignals } from './engine/notes.js';
 
 const DAY = 86400e3;
@@ -34,26 +33,10 @@ export function demoData(factory = 'shop') {
   }
   // Alerts go out for the same checks as on a real site: joint current, joint temperature, safety stops.
   const alerts = d.hours.flatMap(h => (h.findings || []).filter(f => f.level === 'act' && /joint current|temperature|Safety stops/.test(f.check)).map(f => ({ at: h.periodFrom, robot: h.robot.serial, check: f.check })));
-  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, fleet: d.fleet, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || demoJobs(d), signoffs: demoKept(factory, 'signoffs') || [], todo: demoKeptObj(factory, 'todo'), rules: demoKept(factory, 'rules') || DEMO_RULES, fixes: demoKept(factory, 'fixes') || d.fixes || [], notes: demoKept(factory, 'notes') || demoNotes(d), work: demoKept(factory, 'work') || [], facts: demoKept(factory, 'facts') || demoFacts(factory, Math.max(...d.hours.map(h => Date.parse(h.periodFrom) / 1000)) + 3600) }, activity: demoKept(factory, 'activity') || [], hours: d.hours, events: d.events, reports,
+  demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, fleet: d.fleet, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || d.settings.jobs || [], signoffs: demoKept(factory, 'signoffs') || [], todo: demoKeptObj(factory, 'todo'), rules: demoKept(factory, 'rules') || DEMO_RULES, fixes: withExamples(demoKept(factory, 'fixes'), d.fixes), notes: demoKept(factory, 'notes') || demoNotes(d), work: withExamples(demoKept(factory, 'work'), d.work), findings: withExamples(demoKept(factory, 'findings'), d.findings), facts: demoKept(factory, 'facts') || demoFacts(factory, Math.max(...d.hours.map(h => Date.parse(h.periodFrom) / 1000)) + 3600) }, activity: demoKept(factory, 'activity') || [], hours: d.hours, events: d.events, reports,
     alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: factory === 'shop' ? d.partsCsv : null, qualityCsv: factory === 'shop' ? d.qualityCsv : null };
   made.set(factory, demo);
   return demo;
-}
-// The demo's customer jobs, sized from its own counts so one is done, one is on time, one is behind and one starts
-// tomorrow: counted at the last robot on the line, the one whose cycles are finished parts.
-function demoJobs(d) {
-  const serial = d.settings.line?.at(-1) || d.hours[0]?.robot?.serial, hours = d.hours.filter(h => h.robot.serial === serial);
-  const end = Math.max(...hours.map(h => Date.parse(h.periodTo || h.periodFrom) / 1000)), day = 86400, p = d.settings.partsPerCycle || 1;
-  const iso = t => new Date(t * 1000).toISOString().slice(0, 10), at = t => new Date(t * 1000).toISOString().slice(0, 16);
-  const per = partsBetween(hours, end - 7 * day, end, p) / 7, round = v => Math.max(50, Math.round(v / 50) * 50);
-  const start = t => Math.floor(t / day) * day + 6 * 3600;
-  const s1 = start(end - 9 * day), s2 = start(end - 3 * day), s3 = start(end - 2 * day);
-  return [
-    { id: 'j1', name: 'Pump housings', customer: 'Order 1038', qty: round(partsBetween(hours, s1, end - 4 * day, p) * 0.95), robot: serial, start: at(s1), due: iso(end - 3 * day) },
-    { id: 'j2', name: 'Valve bodies', customer: 'Order 1042', qty: round(partsBetween(hours, s2, end, p) + per * 3), robot: serial, start: at(s2), due: iso(end + 6 * day) },
-    { id: 'j3', name: 'Bearing caps', customer: 'Order 1047', qty: round(partsBetween(hours, s3, end, p) + per * 7), robot: serial, start: at(s3), due: iso(end + 3 * day) },
-    { id: 'j4', name: 'Motor flanges', customer: 'Order 1051', qty: round(per * 2), robot: serial, start: at(start(end + day)), due: iso(end + 5 * day) },
-  ];
 }
 // Notes people left in the demo machine shop: two on Cell 1's gripper as it slows this week, so the Notes page offers
 // a rule, and one on Cell 2. Each is pinned with the signals Halberd measured around then, as a real note would be.
@@ -79,11 +62,13 @@ function demoKeptObj(f, k) { try { const v = JSON.parse(localStorage.getItem(KEP
 function demoKept(f, k) { try { const v = JSON.parse(localStorage.getItem(KEPT(f, k))); return Array.isArray(v) ? v : null; } catch { return null; } }
 // Customer jobs and shift sign-offs, kept in the site settings with the rest (at most 30 jobs and 60 sign-offs, so the
 // settings stay small). In the demo they're kept in this browser.
-export async function saveList(data, key, list, note = null, subject = null) {
-  const max = { jobs: 30, signoffs: 60, rules: 20, fixes: 30, notes: 100, work: 60, facts: 60 }[key];
-  if (!max) throw new Error(`Unknown list ${key}`);
-  const raw = { ...data.settings, [key]: list.slice(0, max) };
-  if (data.demo) { try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); } catch { /* private window */ } data.settings = raw; }
+const LISTS = { jobs: 30, signoffs: 60, rules: 20, fixes: 30, notes: 100, work: 60, facts: 60, findings: 40 };
+export const saveList = (data, key, list, note = null, subject = null) => saveLists(data, { [key]: list }, note, subject);
+// Several lists saved as one change ({ [key]: list }), so a repair and the task it closes can't come apart.
+export async function saveLists(data, lists, note = null, subject = null) {
+  const raw = { ...data.settings };
+  for (const [key, list] of Object.entries(lists)) { if (!LISTS[key]) throw new Error(`Unknown list ${key}`); raw[key] = list.slice(0, LISTS[key]); }
+  if (data.demo) { for (const key of Object.keys(lists)) try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); } catch { /* private window */ } data.settings = raw; }
   else await saveSettings(data, raw);
   await logActivity(data, note, subject);
 }

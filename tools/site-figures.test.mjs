@@ -10,10 +10,12 @@ const BAD = /NaN|undefined|null|\[object/;
 test('the example briefing leads with output and has three jobs waiting', () => {
   const b = briefing();
   assert.match(b.gain, /^\+[\d,]+$/); assert.match(b.lost, /^[\d,]+$/); assert.match(b.odd, /^\d+$/); assert.match(b.gripRise, /^\d+%$/);
+  assert.ok(+b.gain.replace(/\D/g, '') < 1500, 'finished parts, not every robot\'s cycles added up');
   assert.equal(b.jobs.length, 3); assert.equal(b.jobs.filter(j => j.act).length, 1); assert.ok(b.jobs[0].act, 'the urgent job comes first');
   assert.ok(b.jobs.some(j => /grip time/.test(j.title)), 'the gripper that How it works follows is on the slip');
   const html = jobsHtml(b);
-  assert.doesNotMatch(html, BAD); assert.match(html, /<strong>Cell 1, lathe tending: grip time<\/strong>/); assert.match(html, /<strong>Cell 2, mill tending has spare time<\/strong><p>Give it work/);
+  assert.doesNotMatch(html, BAD); assert.match(html, /<strong>Cell 1, lathe tending: grip time<\/strong>/); assert.match(html, /<strong>Bearing caps will be late at this pace<\/strong><p>Plan about \d+ more running hours before/);
+  assert.ok(!b.jobs.some(j => /spare time/.test(j.title)), 'a night shift a robot never runs is not its spare time');
 });
 
 test('the gripper story runs in order: notice, act, repair, check, return', () => {

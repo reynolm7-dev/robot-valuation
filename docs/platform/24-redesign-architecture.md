@@ -82,7 +82,7 @@ Requested by the founder on 20 Dec 2026 for the demo. Demo only (`?demo=`), labe
 | Simulate a fault | Asset goes to fault; protective stop or alarm event; task blocked; act-now finding; brief and Tasks updated |
 | Simulate recovery | Asset back to working; downtime recorded; follow-up task to note the cause |
 | Change the production schedule | Order finish dates, late orders, suggested schedule, labour and cost figures |
-| Accept or dismiss a recommendation | The suggested action runs as a simulated action, or is recorded as dismissed with a reason |
+| Approve or dismiss a suggestion | The suggested action runs as a simulated action, or is recorded as dismissed with a reason |
 
 Every simulated action needs a confirm step when it is consequential (stop, fault, schedule change), shows what will change before it is applied, can be undone within the session, and appears in the action history on the asset and in Records.
 

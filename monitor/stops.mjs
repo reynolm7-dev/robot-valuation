@@ -80,7 +80,14 @@ export function stopsFinding(finding, stories, causes = {}) {
   const advice = noted.length
     ? `Cause noted for ${noted.length === stories.length ? (stories.length === 1 ? 'it' : 'all of them') : `${noted.length} of them`}: ${causes[noted[0].id].text.replace(/\.$/, '')}. ${since.same ? `${since.same} more with the same sign since, so the fix hasn't held yet.` : 'None with the same sign since.'}`
     : top.sign === 'current' ? 'Likely a collision or a jam that keeps happening: find the cause once.' : 'Find the cause once.';
-  return { ...finding, level, detail: `${finding.detail}, with ${cause}. ${advice}`, ...(noted.length ? { causeNoted: true } : {}) };
+  return { ...finding, level, cause: { sign: top.sign, ...(top.joint ? { joint: top.joint } : {}) }, detail: `${finding.detail}, with ${cause}. ${advice}`, ...(noted.length ? { causeNoted: true } : {}) };
+}
+
+// How serious a week of stops on one robot is: by their number, or by the robot's own Safety stops check where that is worse,
+// because one cause that keeps coming back matters at fewer stops. null when neither has anything to say.
+export function stopsLevel(n, finding = null) {
+  const count = n >= 5 ? 'act' : n >= 3 ? 'watch' : null, check = ['watch', 'act'].includes(finding?.level) ? finding.level : null;
+  return count === 'act' || check === 'act' ? 'act' : count || check;
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -103,7 +110,7 @@ export function repeatedLines(stories) {
 // causes: notes people wrote once they found why a stop happened, keyed by the stop's id ({ text, at }).
 export function renderStops(stories, timezone = 'Europe/Dublin', causes = {}) {
   if (!stories.length) return '<h2>Stops this week</h2>\n<p>None recorded.</p>';
-  const when = t => new Date(t * 1000).toLocaleString('en-IE', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const when = t => new Date(t * 1000).toLocaleString('en-IE', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
   return `<h2>Stops this week</h2>
 ${repeatedLines(stories).map(t => `<p>${t}</p>`).join('\n')}
 ${(() => { const cause = s => (s.id != null && causes[s.id]?.text) || ''; const any = stories.some(cause);

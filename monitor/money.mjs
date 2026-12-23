@@ -6,6 +6,9 @@
 //   it does while it runs, what an hour of that work costs, and other running costs a month (service contract, tools).
 // Worked out: labour saved, energy cost, net saving. Estimated: the rate for a year, payback and the paid-back date,
 //   which assume the robot keeps running as it did in the period.
+// A figure nobody has entered is the typical one for that kind of robot (costs.mjs), the same as on Financials, and is
+//   named in `typical` so the page can say so. Only the day it went in has no typical answer.
+import { figuresOf, LABOUR_EUR_PER_HOUR, EUR_PER_KWH } from './costs.mjs';
 
 const YEAR = 365 * 86400, MONTH = YEAR / 12;
 const start = h => Date.parse(h.periodFrom) / 1000;
@@ -25,22 +28,25 @@ export function measured(hours, from, to) {
 }
 
 // One robot over [from, to). fig: the entered figures for it ({ price, since: 'YYYY-MM-DD', people, runEurPerMonth });
-// site: { labourEurPerHour, eurPerKwh }. now: the end of the data, for the paid-back date.
-export function robotMoney(hours, { from, to, fig = {}, site = {}, partsPerCycle = 1, now = to }) {
-  const m = measured(hours, from, to), span = to - from;
-  const people = +fig.people > 0 ? +fig.people : null, rate = +site.labourEurPerHour > 0 ? +site.labourEurPerHour : null;
+// site: { labourEurPerHour, eurPerKwh }. kind: its kind's row of econTable(), for the figures nobody entered; without it
+// they stay unknown. now: the end of the data, for the paid-back date.
+export function robotMoney(hours, { from, to, fig = {}, site = {}, kind = null, partsPerCycle = 1, now = to }) {
+  const m = measured(hours, from, to), span = to - from, c = kind && figuresOf(kind, fig), pos = v => +v > 0 ? +v : null;
+  const people = pos(fig.people) ?? c?.people ?? null, rate = pos(site.labourEurPerHour) ?? (c && LABOUR_EUR_PER_HOUR), kwhEur = pos(site.eurPerKwh) ?? (c && EUR_PER_KWH);
   const labour = people && rate ? m.runHours * people * rate : null;
-  const energy = m.kwh != null && +site.eurPerKwh > 0 ? m.kwh * +site.eurPerKwh : null;
-  const other = +fig.runEurPerMonth > 0 ? +fig.runEurPerMonth * span / MONTH : 0;
+  const energy = m.kwh != null && kwhEur ? m.kwh * kwhEur : null;
+  const other = c ? (c.upkeepPerYear + c.softwarePerYear) * span / YEAR : +fig.runEurPerMonth > 0 ? +fig.runEurPerMonth * span / MONTH : 0;
   const net = labour == null ? null : labour - (energy || 0) - other;
   const perYear = net == null || span <= 0 ? null : net * YEAR / span;
-  const price = +fig.price > 0 ? +fig.price : null;
+  const price = pos(fig.price) ?? (c ? c.price * (1 + (c.installPct || 0)) : null);
   const paybackYears = price && perYear > 0 ? price / perYear : null;
   const since = /^\d{4}-\d{2}-\d{2}$/.test(fig.since || '') ? Date.parse(fig.since + 'T00:00:00Z') / 1000 : null;
   const paidBackAt = paybackYears != null && since != null ? since + paybackYears * YEAR : null;
   const paidShare = paybackYears != null && since != null ? Math.max(0, Math.min(1, (now - since) / (paybackYears * YEAR))) : null;
   const parts = m.cycles * (partsPerCycle || 1);
-  return { ...m, parts, labour, energy, other, net, perYear, price, paybackYears, since, paidBackAt, paidShare,
+  const typical = !c ? [] : [c.typical.price && 'what a robot costs', c.typical.people && "the share of a person's work it does", !pos(site.labourEurPerHour) && 'an hour of labour',
+    c.typical.run && 'running costs', energy != null && !pos(site.eurPerKwh) && 'the price of electricity'].filter(Boolean);
+  return { ...m, parts, labour, energy, other, net, perYear, price, paybackYears, since, paidBackAt, paidShare, people, typical,
     runCostPerPart: parts ? ((energy || 0) + other) / parts : null, missing: [!people && 'people', !rate && 'labour rate', !price && 'price', since == null && 'start date'].filter(Boolean) };
 }
 

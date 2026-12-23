@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suggestionsFrom, followupsFrom, workView, approve, dismiss, addTask, closeTask, reopenTask, madeBy, suggestionKey, WORK_MAX, tasksByIssue, fixedTasks } from './work.mjs';
+import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, approve, dismiss, addTask, closeTask, takeBack, recordRepair, reopenTask, madeBy, suggestionKey, WORK_MAX, taskOn, fixedTasks } from './work.mjs';
 
 const now = 1_800_000_000;
 const ins = [{ kind: 'priority', title: 'Line A is 12% below target', action: 'Check the docking station.', href: '#/fleet/AMR-008' },
@@ -16,7 +16,7 @@ test('suggestions wait for approval until approved or dismissed, and keep their 
   assert.equal(v.approval.length, 0);
   assert.equal(v.open.length, 1);
   assert.equal(v.open[0].owner, 'Maintenance');
-  assert.equal(madeBy(v.open[0]), 'Suggested by Halberd, approved by Ana');
+  assert.equal(madeBy(v.open[0]), 'Suggested by George, approved by Ana');
   const later = suggestionsFrom([{ ...ins[0], title: 'Line A is 14% below target' }, ins[1]]);
   assert.equal(later[0].key, sug[0].key);
   assert.equal(workView({ items, suggestions: later }).approval.length, 0);
@@ -73,13 +73,13 @@ test('a task made for a floor issue is followed until the readings no longer sho
   const now = 1_800_000_000;
   let items = addTask([], { title: 'H-014: check the gripper', issue: 'H-014:Gripper' }, { by: 'You', now });
   assert.equal(items[0].issue, 'H-014:Gripper');
-  assert.equal(tasksByIssue(items).get('H-014:Gripper').title, 'H-014: check the gripper');
+  assert.equal(taskOn(items)('H-014:Gripper').title, 'H-014: check the gripper');
   // Still on the floor, or gone but made only minutes ago: not ready to close.
   assert.deepEqual(fixedTasks(items, ['H-014:Gripper'], now + 7200), []);
   assert.deepEqual(fixedTasks(items, [], now + 600), []);
   assert.equal(fixedTasks(items, [], now + 7200).length, 1);
   items = closeTask(items, items[0].id, { by: 'You', now: now + 7300 });
-  assert.equal(tasksByIssue(items).size, 0);
+  assert.equal(taskOn(items)('H-014:Gripper'), null);
   assert.deepEqual(fixedTasks(items, [], now + 9000), []);
   // A task with no issue is never offered as fixed.
   assert.deepEqual(fixedTasks(addTask([], { title: 'Tidy the cell' }, { by: 'You', now }), [], now + 9000), []);
@@ -89,4 +89,103 @@ test('a dismissed suggestion keeps the reason given', () => {
   const s = { key: 'h:watch::x', title: 'X' };
   assert.equal(dismiss([], s, { by: 'You', now: 1, reason: '  Already handled  ' })[0].reason, 'Already handled');
   assert.equal('reason' in dismiss([], s, { by: 'You', now: 1 })[0], false);
+});
+
+test('a robot\'s own findings become suggestions that say what to do, with the reading behind them', () => {
+  const row = { name: 'Cell 1: lathe tending', href: '#/robots/1', findings: [
+    { check: 'Grip time', level: 'watch', detail: '267 ms from grip to gripped against 210 ms at baseline (+27%). Check the gripper\'s air or fingers.' },
+    { check: 'Safety stops', level: 'act', detail: '4 protective stops', cause: { sign: 'current', joint: 'Elbow' } }, { check: 'Cycle time', level: 'ok', detail: 'Normal' }] };
+  const [grip, ...rest] = checkSuggestions(row);
+  assert.equal(rest.length, 0, 'Watch only, unless asked for more');
+  assert.equal(grip.title, 'Cell 1: lathe tending: grip time'); assert.equal(grip.level, 'watch'); assert.equal(grip.href, '#/robots/1');
+  assert.equal(grip.action, 'Check the gripper\'s air pressure, regulator and hoses, then its fingers.'); assert.match(grip.detail, /^267 ms/);
+  assert.equal(grip.key, suggestionKey({ kind: 'watch', title: 'Cell 1: lathe tending: grip time', href: '#/robots/1' }), 'one dismissed before stays dismissed');
+  assert.deepEqual(checkSuggestions(row, ['watch', 'act']).map(s => s.level), ['watch', 'act']);
+  assert.match(checkSuggestions(row, ['act'])[0].action, /^Look at what the elbow meets/);
+  assert.deepEqual(checkSuggestions(null), []);
+});
+
+test('approving a suggestion that comes from a check is approving that finding', () => {
+  const row = { id: 'R1', name: 'Cell 1', href: '#/robots/1', findings: [{ check: 'Grip time', level: 'act', detail: '' }] };
+  const s = checkSuggestions(row, ['act'])[0]; assert.equal(s.issue, 'R1:Grip time');
+  assert.equal(approve([], s, { by: 'Ana', now })[0].issue, 'R1:Grip time');
+  const [i] = suggestionsFrom([{ kind: 'maintenance', title: 'Cell 1: grip time', href: '#/robots/1', issue: 'R1:Grip time' }]);
+  assert.equal(i.issue, 'R1:Grip time');
+  assert.equal(taskOn(approve([], i, { by: 'Ana', now }))('R1:Grip time').by, 'Ana');
+  assert.equal('issue' in approve([], { key: 'k', title: 'Line A is short' }, { by: 'Ana', now })[0], false, 'a suggestion about a line has none');
+});
+
+test('an approval can be taken back, and the problem is then free to be suggested again', () => {
+  const s = { key: 'k', title: 'Cell 1: grip time', issue: 'R1:Grip time' };
+  let items = approve(addTask([], { title: 'Tidy the cell' }, { by: 'Ana', now }), s, { by: 'Ana', now });
+  items = takeBack(items, 'R1:Grip time');
+  assert.deepEqual(items.map(i => i.title), ['Tidy the cell']);
+  assert.equal(workView({ items, suggestions: [s], now }).approval.length, 1);
+  // Work already done stays on the record.
+  const done = closeTask(approve([], s, { by: 'Ana', now }), 'x', { by: 'Ben', now }).map(i => ({ ...i, state: 'done', closedBy: 'Ben', closedAt: now }));
+  assert.equal(takeBack(done, 'R1:Grip time').length, 1);
+});
+
+test('writing down a repair closes its tasks in the same step, whatever page it is done on', () => {
+  let work = addTask([], { title: 'Check the gripper', action: 'Look at the air line', issue: 'R1:Grip time' }, { by: 'Ana', now });
+  assert.equal(work[0].action, 'Look at the air line');
+  work = addTask(work, { title: 'Clear the outfeed', issue: 'm:c:Blocked by the next machine' }, { by: 'Ana', now });
+  const r = recordRepair({ work, fixes: [{ id: 'old' }] }, { serial: 'R1', checks: ['Grip time'], l: 'act', what: 'Replaced a part', note: '  New   regulator ', at: now + 3600, labourH: '1.5', partsEur: '40' }, { by: 'Ben', now: now + 7200 });
+  assert.deepEqual(r.fixes.map(f => f.id), [`R1-${now + 3600}`, 'old']);
+  assert.deepEqual((({ id, ...f }) => f)(r.fixes[0]), { serial: 'R1', checks: ['Grip time'], l: 'act', what: 'Replaced a part', note: 'New regulator', by: 'Ben', at: now + 3600, labourH: 1.5, partsEur: 40, task: work[1].id });
+  assert.deepEqual(r.work.map(i => [i.issue, i.state]), [['m:c:Blocked by the next machine', 'open'], ['R1:Grip time', 'done']]);
+  assert.equal(r.work[1].closedBy, 'Ben'); assert.equal(r.work[1].closedAt, now + 7200);
+  const m = recordRepair({ work, fixes: [] }, { serial: 'm:c', checks: ['Blocked'], what: 'Cleaned', at: now }, { by: 'Ben', now });
+  assert.equal(m.work[0].state, 'done', 'the floor\'s longer name for the check is the same problem'); assert.equal('labourH' in m.fixes[0], false, 'nothing typed, nothing stored');
+});
+
+test('a repair needs to say what was done, at a time that can be true', () => {
+  const list = { work: [], fixes: [] }, fix = { serial: 'R1', checks: ['Grip time'], what: 'Cleaned', at: now }, by = { by: 'Ben', now };
+  assert.throws(() => recordRepair(list, { ...fix, what: '' }, by), /what was done/i);
+  assert.throws(() => recordRepair(list, { ...fix, at: now + 3600 }, by), /has not happened yet/);
+  assert.throws(() => recordRepair(list, { ...fix, at: NaN }, by), /when it was done/i);
+  assert.throws(() => recordRepair(list, { ...fix, after: now + 60 }, by), /before the problem began/);
+  assert.throws(() => recordRepair(list, { ...fix, partsEur: '-5' }, by), /0 or more/);
+});
+
+test('a finding someone already has in hand is not suggested again, whichever page they took it from', () => {
+  const s = { key: 'h:maintenance:x', title: 'Cell 1: grip time', issue: 'R1:Grip time' }, other = { key: 'h:watch:y', title: 'Cell 2', issue: 'R2:Cycle time' };
+  const items = addTask([], { title: 'From the floor', issue: 'R1:Grip time' }, { by: 'Ana', now });
+  assert.deepEqual(workView({ items, suggestions: [s, other], now }).approval.map(x => x.key), ['h:watch:y']);
+  // The floor calls a machine's check "Blocked by the next machine"; the record calls it "Blocked".
+  const m = addTask([], { title: 'Outfeed', issue: 'm:c:Blocked' }, { by: 'Ana', now });
+  assert.equal(workView({ items: m, suggestions: [{ key: 'k', title: 'C', issue: 'm:c:Blocked by the next machine' }], now }).approval.length, 0);
+});
+
+test('a problem that comes back is suggested again: done work counts for a week, a dismissal for a month', () => {
+  const s = { key: 'h:maintenance:x', title: 'Cell 1: grip time', issue: 'R1:Grip time' }, DAY = 86400, seen = (items, at) => workView({ items, suggestions: [s], now: at }).approval.length;
+  const done = closeTask(approve([], s, { by: 'Ana', now }), approve([], s, { by: 'Ana', now })[0].id, { by: 'Ben', now });
+  const closed = [{ ...approve([], s, { by: 'Ana', now })[0], state: 'done', closedBy: 'Ben', closedAt: now + DAY }];
+  assert.equal(done.length, 1); assert.equal(seen(closed, now + 2 * DAY), 0); assert.equal(seen(closed, now + 9 * DAY), 1);
+  const no = dismiss([], s, { by: 'Ana', now, reason: 'Known' });
+  assert.equal(no[0].issue, 'R1:Grip time'); assert.equal(seen(no, now + 20 * DAY), 0); assert.equal(seen(no, now + 31 * DAY), 1);
+  assert.equal(seen(approve([], s, { by: 'Ana', now }), now + 90 * DAY), 0, 'an open task holds until it is closed');
+});
+
+test('a task made on a machine\'s record is the floor\'s task too, though the floor words the check its own way', () => {
+  const now = 1_800_000_000, items = addTask([], { title: 'Clear the outfeed', issue: 'm:c:Blocked' }, { by: 'Ana', now });
+  assert.equal(taskOn(items)('m:c:Blocked by the next machine')?.title, 'Clear the outfeed');
+  assert.equal(taskOn(items)('m:c:Alarms'), null);
+  // While the floor still shows it, an hour later, nobody is told the readings say it is fixed.
+  assert.deepEqual(fixedTasks(items, ['m:c:Blocked by the next machine'], now + 7200), []);
+  assert.equal(fixedTasks(items, ['m:c:Alarms'], now + 7200).length, 1);
+});
+
+test('a robot\'s page shows its open tasks and only what nobody has taken on, wherever the work was started', () => {
+  const items = [{ id: 'a', state: 'open', at: now, title: 'From the floor', href: '#/robots/R1', issue: 'R1:Grip time' }, { id: 'b', state: 'open', at: now, title: 'From its finding', href: '#/finding/R1%3Agrip-time%3A20261207', issue: 'R1:Safety stops' },
+    { id: 'c', state: 'open', at: now, title: 'By hand', href: '#/robots/R1' }, { id: 'd', state: 'open', at: now, title: 'Another robot', href: '#/robots/R10', issue: 'R10:Grip time' }, { id: 'e', state: 'done', at: now, closedAt: now, href: '#/robots/R1', issue: 'R1:Cycle time' }];
+  const s = (issue, href = `#/robots/${issue.split(':')[0]}`) => ({ key: `k:${issue}`, title: `Cell 1: ${issue.split(':').at(-1).toLowerCase()}`, issue, href });
+  const w = workOn('R1', { items, suggestions: [s('R1:Grip time'), s('R1:Cycle time'), s('R10:Battery')], checks: [{ ...s('R1:Vacuum at pick'), level: 'watch' }, { ...s('R1:Joint temperature'), level: 'act' }], now });
+  assert.deepEqual(w.open.map(t => t.id), ['a', 'b', 'c']);
+  assert.deepEqual(w.pending.map(x => x.issue), ['R1:Joint temperature', 'R1:Vacuum at pick'], 'act now first; the problems in hand are not asked twice');
+  // A check the site's list already speaks of is shown once, as the list says it, with how bad the check is.
+  const one = workOn('R1', { items: [], suggestions: [{ ...s('R1:Grip time'), title: 'Check the gripper on Cell 1: grip time' }], checks: [{ ...s('R1:Grip time'), level: 'act' }], now });
+  assert.equal(one.pending.length, 1); assert.deepEqual([one.pending[0].title, one.pending[0].level], ['Check the gripper on Cell 1: grip time', 'act']);
+  // A machine's tasks are named by the machine's own id and linked to its page.
+  assert.deepEqual(workOn('m:pal', { items: [{ id: 'p', state: 'open', at: now, href: '#/machine/pal' }, { id: 'q', state: 'open', at: now, href: '#/finding/x', issue: 'm:pal:Alarms' }], now }).open.map(t => t.id), ['p', 'q']);
 });

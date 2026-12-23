@@ -104,3 +104,12 @@ test('a decision in force holds back a suggestion on the same robot until its re
   assert.equal(matchDecision({ title: 'Cell 2: gripper slow' }, [d], { subject: 'robot:R2', name: 'Cell 2', now }), null, 'no word in common');
   assert.equal(matchDecision(s, [d], { subject: 'robot:R2', name: 'Cell 2', now: Date.parse('2027-03-11T09:00:00Z') / 1000 }), null, 'review date passed');
 });
+
+test('words that are in nearly every answer can be left out when a note is matched', async () => {
+  const { related } = await import('./factnotes.mjs');
+  const n = { text: 'Mobile robots charge in the break, not between runs', why: 'Charging between runs left Assembly 2 waiting for parts' };
+  const said = 'About 900 units of time were lost to faults and waiting';
+  assert.equal(related(n, said), true);
+  assert.equal(related(n, said, '', new Set(['wait'])), false);
+  assert.equal(related(n, 'AMR-008 spent four hours charging', '', new Set(['wait'])), true);
+});

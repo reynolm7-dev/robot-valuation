@@ -84,25 +84,42 @@ export function wins({ output, robots = [], cfg, now, partsPerCycle = 1, eurPerP
 
 // One customer job, tracked from counted cycles since it started. job: { qty, start, due } with start and due as ISO
 // dates or date-times. The rate is the average of the last 3 days with the job running, so a quiet weekend lowers it.
-export function jobProgress(job, hours, { now, partsPerCycle = 1 }) {
+// What one order has had made, and how it goes judged on its own over clock hours. The pages judge it in the queue instead,
+// over the hours the robot is planned to run: orderBook in schedule.mjs.
+// The last second of a calendar day at the site. In summer that is an hour before the same second in UTC.
+export function dayEnd(date, timezone) {
+  const noon = Date.parse(`${date}T12:00:00Z`) / 1000;
+  for (const k of timezone ? [0, -1, 1] : []) { const from = dayStart(noon + k * DAY, timezone); if (localHour(from + HOUR, timezone).date === date) return dayStart(from + 36 * HOUR, timezone) - 1; }
+  return noon + 12 * HOUR - 1;
+}
+
+// A time typed on the factory's own clock ("2026-07-06T08:00"), written as a moment that says its zone, so it is the same
+// moment wherever it is read. A time that already says its zone, or is no time at all, comes back as it is.
+export function onFactoryClock(text, timezone) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text)) return text;
+  const clock = Date.parse(`${text}Z`), ahead = t => Date.parse(`${new Date(t).toLocaleString('sv-SE', { timeZone: timezone }).replace(' ', 'T')}Z`) - t;
+  return `${new Date(clock - ahead(clock - ahead(clock))).toISOString().slice(0, 16)}Z`;
+}
+
+export function jobProgress(job, hours, { now, partsPerCycle = 1, cfg = null }) {
   const zoned = s => /(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s}Z`;   // job times without a zone are UTC
-  const start = Date.parse(zoned(String(job.start || ''))) / 1000, due = job.due ? Date.parse(job.due.length <= 10 ? `${job.due}T23:59:59Z` : job.due) / 1000 : null;
+  const start = Date.parse(zoned(String(job.start || ''))) / 1000, due = job.due ? job.due.length <= 10 ? dayEnd(job.due, cfg?.timezone) : Date.parse(job.due) / 1000 : null;
   const qty = Math.max(0, Math.round(+job.qty || 0));
   if (!Number.isFinite(start) || !qty) return { made: 0, qty, share: 0, rate: null, eta: null, status: 'bad', note: 'Needs a quantity and a start' };
-  if (start > now) return { made: 0, qty, share: 0, rate: null, eta: null, due, status: 'waiting', note: 'Not started' };
+  if (start > now) return { made: 0, qty, share: 0, rate: null, eta: null, due, started: false, status: 'waiting', note: 'Not started' };
   const made = Math.min(qty, partsBetween(hours, start, now, partsPerCycle));
   const span = Math.min(3 * DAY, now - start);
   const rate = span > HOUR ? partsBetween(hours, now - span, now, partsPerCycle) / span * DAY : null;   // parts a day
   if (made >= qty) {
     const doneAt = cycleStarts(hours, start, now)[Math.ceil(qty / (partsPerCycle || 1)) - 1] ?? now;
-    return { made, qty, share: 1, rate, eta: doneAt, due, status: 'done', note: due && doneAt > due ? 'Done, late' : 'Done' };
+    return { made, qty, share: 1, rate, eta: doneAt, due, started: true, status: 'done', note: due && doneAt > due ? 'Done, late' : 'Done' };
   }
   const left = qty - made, eta = rate > 0 ? now + left / rate * DAY : null;
   const status = due == null ? 'ontime' : eta == null ? (now > due ? 'behind' : 'waiting') : eta > due ? 'behind' : 'ontime';
   const note = eta == null ? 'No parts counted in the last 3 days' : status === 'behind' ? 'Behind' : 'On time';
   // Parts a day needed from now to make the due date.
   const need = due && due > now ? left / ((due - now) / DAY) : null;
-  return { made, qty, share: made / qty, rate, eta, due, need, left, status, note };
+  return { made, qty, share: made / qty, rate, eta, due, need, left, started: true, status, note };
 }
 
 // A shift sign-off checked against the count: the gap between what the team counted and what the robot cycled.
@@ -125,15 +142,17 @@ export const MEASURES = {
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 
 // Groups: [{ key, label, from }] in time order. by: 'hour' | 'day' | 'shift' | 'week' (weeks start on Monday).
+// Each row carries a label to read ("Mon 7 Dec, Early") and iso, the same with the full date, for a spreadsheet.
+const dayName = (date, week = true) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-IE', { timeZone: 'UTC', ...(week && { weekday: 'short' }), day: 'numeric', month: 'short' }).replace(',', '');
 export function explore(robots, { measure = 'parts', by = 'day', from, to, cfg, partsPerCycle = 1, eurPerPart = null }) {
   const m = MEASURES[measure]; if (!m) throw new Error(`Unknown measure ${measure}`);
   const tz = cfg?.timezone || 'Europe/Dublin', groups = new Map();
   const keyOf = h0 => {
     const { date, hour } = localHour(h0, tz);
-    if (by === 'hour') return { key: `${date} ${String(hour).padStart(2, '0')}`, label: `${date} ${String(hour).padStart(2, '0')}:00` };
-    if (by === 'shift') { const s = cfg && shiftAt(h0, cfg); return s ? { key: `${s.day}|${s.shift}`, label: `${s.day} ${cfg.shifts[s.shift].name}` } : null; }
-    if (by === 'week') { const d = new Date(`${date}T12:00:00Z`), back = (d.getUTCDay() + 6) % 7; const mon = new Date(d - back * DAY * 1000).toISOString().slice(0, 10); return { key: mon, label: `Week of ${mon}` }; }
-    return { key: date, label: date };
+    if (by === 'hour') { const h = String(hour).padStart(2, '0'); return { key: `${date} ${h}`, label: `${dayName(date)}, ${h}:00`, iso: `${date} ${h}:00` }; }
+    if (by === 'shift') { const s = cfg && shiftAt(h0, cfg); const n = s && cfg.shifts[s.shift].name; return s ? { key: `${s.day}|${s.shift}`, label: `${dayName(s.day)}, ${n}`, iso: `${s.day} ${n}` } : null; }
+    if (by === 'week') { const d = new Date(`${date}T12:00:00Z`), back = (d.getUTCDay() + 6) % 7; const mon = new Date(d - back * DAY * 1000).toISOString().slice(0, 10); return { key: mon, label: `Week of ${dayName(mon, false)}`, iso: mon }; }
+    return { key: date, label: dayName(date), iso: date };
   };
   for (let h0 = Math.floor(from / HOUR) * HOUR; h0 < to; h0 += HOUR) {
     const k = keyOf(h0); if (!k) continue;
@@ -152,7 +171,7 @@ export function explore(robots, { measure = 'parts', by = 'day', from, to, cfg, 
   const p = partsPerCycle || 1;
   const val = g => ({ parts: g.cycles.length * p, value: eurPerPart > 0 ? g.cycles.length * p * eurPerPart : null,
     producing: g.hours ? g.prod / g.hours : null, on: g.on, stops: g.stops, cycle: median(g.cycles), energy: g.whKnown ? g.wh / 1000 : null })[measure];
-  const rows = [...groups.values()].sort((a, b) => a.from - b.from).map(g => ({ key: g.key, label: g.label, from: g.from, value: val(g) }));
+  const rows = [...groups.values()].sort((a, b) => a.from - b.from).map(g => ({ key: g.key, label: g.label, iso: g.iso, from: g.from, value: val(g) }));
   const vals = rows.map(r => r.value).filter(v => v != null);
   const total = m.sum ? vals.reduce((a, b) => a + b, 0) : null;
   return { measure, ...m, by, rows, total, mean: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
@@ -195,26 +214,13 @@ export function jobsFromCsv(text, { now = Date.now() / 1000 } = {}) {
 
 // The trial scorecard: what Halberd found and what moved since the first week, for the owner deciding whether to keep
 // it. robots: [{ name, hours, events }]; output: the hours that count parts (the last robot on the line); causes: the
-// site's stop causes by event id; reasonsGiven and lostHours as on Home. Findings are a robot's check that reached Watch
-// or Act now in at least 2 hourly summaries, so a one-hour blip doesn't count; Time producing is left out, as lost hours
-// cover it. The first and last weeks are compared only
-// once there are 14 days, so they don't overlap. Nothing here claims Halberd caused a change.
-export function trialScore({ robots = [], output = [], causes = {}, reasonsGiven = 0, lostHours = 0, now, partsPerCycle = 1, eurPerPart = null }) {
+// site's stop causes by event id; reasonsGiven and lostHours as on Home; found: the findings that count, from the record
+// (trialCount in ledger.mjs), or null when the caller hasn't read it. The first and last weeks are compared only once
+// there are 14 days, so they don't overlap. Nothing here claims Halberd caused a change.
+export function trialScore({ robots = [], output = [], causes = {}, reasonsGiven = 0, lostHours = 0, now, partsPerCycle = 1, eurPerPart = null, found = null }) {
   const all = robots.flatMap(r => r.hours);
   if (!all.length) return null;
   const start = Math.min(...all.map(t)), days = (now - start) / DAY;
-  const found = [];
-  for (const r of robots) {
-    const by = new Map();
-    for (const h of r.hours) for (const f of h.findings || []) {
-      if ((f.level !== 'act' && f.level !== 'watch') || f.check === 'Time producing') continue;   // lost time is counted as lost hours
-      const k = f.check, cur = by.get(k) || { robot: r.name, check: k, level: 'watch', first: t(h), hours: 0, detail: f.detail };
-      cur.hours++; if (f.level === 'act') cur.level = 'act';
-      by.set(k, cur);
-    }
-    found.push(...[...by.values()].filter(x => x.hours >= 2));
-  }
-  found.sort((a, b) => (a.level === b.level ? 0 : a.level === 'act' ? -1 : 1) || a.first - b.first);
   const safetyStops = all.reduce((n, h) => n + (h.summary?.stops?.length || 0), 0);
   const events = robots.flatMap(r => r.events || []);
   const explained = events.filter(e => e.id != null && causes[e.id]).length;

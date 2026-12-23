@@ -3,7 +3,7 @@
 Uptime, utilisation and OEE come only from `monitor/scorecard.mjs`. Do not work them out anywhere else.
 
 - `tally(robots, { from, to, cfg })` covers the arms. `fleetTally` covers mobile robots and humanoids and returns the same shape. `addTallies` sums tallies for a group, and `headline(x)` turns a tally into the numbers.
-- Planned hours are the shifts in Settings, on their working days (`days` on a shift; `plannedAt` in shifts.mjs). With no shifts set, every hour counts.
+- Planned hours are the shifts in Settings, on their working days (`days` on a shift; `plannedAt` in shifts.mjs). With no shifts set, a robot's planned hours are the hours of the week it usually runs (`usualHours` in shifts.mjs), never every hour on the clock.
 - A robot's planned and clock hours start at its first recorded hour (`hoursFrom` in scorecard.mjs). Hours before monitoring began are not downtime: on a real site they would otherwise read as days of stoppage.
 - Uptime = running / planned. It is the A in OEE.
 - Utilisation = running / every clock hour.

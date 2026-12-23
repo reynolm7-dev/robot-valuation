@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { demoSite, FACTORIES } from './demo-site.mjs';
 import { analyseRobot, byRobot } from './analyse.mjs';
 import { siteSettings } from './shifts.mjs';
-import { byMachine, analyseMachine, machinePeriod, machineDays } from './machines.mjs';
+import { byMachine, analyseMachine, machineFindings, machinePeriod, machineDays } from './machines.mjs';
 import { dailyProblems } from './ledger.mjs';
 
 const NOW = Date.UTC(2026, 11, 8, 17) / 1000;
@@ -72,3 +72,12 @@ test('day by day, a machine\'s last day reads the same as its analysis now, and 
   }
 });
 test('a machine with no hours has no days', () => assert.deepEqual(machineDays({ hours: [], machine: { kind: 'cnc' } }), []));
+
+test('what a machine check says reads as a sentence, and a fall has a minus sign', () => {
+  const period = o => ({ share: s => o.share?.[s] ?? 0, alarmsPerDay: 0, alarms: [], byCode: [], signals: o.signals || {} });
+  const said = (kind, base, now) => Object.fromEntries(machineFindings(kind, period(base), period(now)).map(f => [f.check, f.detail]));
+  const c = said('conveyor', { share: { running: 0.7 } }, { share: { running: 0.65, blocked: 0.2, starved: 0.12 } });
+  assert.equal(c.Blocked, 'For 20% of the time it was on, it was ready but the next machine wasn\'t taking parts. Look at the machine after it.');
+  assert.equal(c['Waiting for parts'], 'For 12% of the time it was on, it waited for parts from the machine before it. Look at the machine before it.');
+  assert.match(said('welder', { signals: { gasFlow: 14 } }, { signals: { gasFlow: 11.2 } })['Shielding gas flow'], /\(−20%\)/);
+});

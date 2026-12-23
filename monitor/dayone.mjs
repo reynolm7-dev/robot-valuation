@@ -1,10 +1,11 @@
 // The day 1 email of a trial (docs/customer-success.md, offer/trial-emails.md), filled from the robot's own data.
 // Health checks start on day 3, so day 1 carries the trial: one honest summary of the first full shift and one
-// sentence on the most surprising number. Every number comes from the hourly summaries; nothing is guessed. Fields
+// sentence on the most surprising number. Every number comes from the hourly summaries; nothing is guessed. A site that
+// hasn't typed its shifts has no plan, so its email counts clock hours and asks for the shift times. Fields
 // the data can't give (the contact's name, who gets alerts, a call slot) stay as [brackets] for the sender to fill.
 
 import { tally, headline } from './scorecard.mjs';
-import { localHour, shiftAt, plannedAt } from './shifts.mjs';
+import { localHour, shiftAt, plannedAt, shiftsFor } from './shifts.mjs';
 
 const HOUR = 3600, DAY = 86400;
 const t = h => Date.parse(h.periodFrom) / 1000;
@@ -45,15 +46,16 @@ export function dayOneFacts(hours, cfg, win, partsPerCycle = cfg.partsPerCycle |
   const kinds = new Map(); for (const s of stops) kinds.set(s.kind, (kinds.get(s.kind) || 0) + 1);
   const cycles = inWin.flatMap(h => (h.summary?.cycles || []).map(c => Array.isArray(c) ? c[1] : c.seconds));
   const byHour = new Map(inWin.map(h => [Math.floor(t(h) / HOUR) * HOUR, h.summary]));
-  const run = s => s ? (s.productiveShare || 0) * (s.poweredMinutes || 0) / 60 : 0;
+  const run = s => s ? (s.productiveShare || 0) * (s.poweredMinutes || 0) / 60 : 0, plan = cfg.noShifts ? null : shiftsFor(hours, cfg);
   const slots = []; for (let h = win.from; h < win.to; h += HOUR) {
     const at = shiftAt(h, cfg), name = at ? cfg.shifts[at.shift].name : null;
-    slots.push({ at: h, run: run(byHour.get(h)), planned: plannedAt(h, cfg), unattended: !!name && cfg.unattended.has(name), shift: name });
+    slots.push({ at: h, run: run(byHour.get(h)), planned: !!plan && plannedAt(h, plan), unattended: !!name && cfg.unattended.has(name), shift: name });
   }
   const un = slots.filter(s => s.unattended && s.planned), staffed = slots.filter(s => !s.unattended && s.planned);
   const sum = xs => xs.reduce((a, s) => a + s.run, 0);
   return {
-    plannedHours: x.plannedHours, producingHours: x.runningPlannedHours, uptime: hd.uptime, runningHours: x.runningHours,
+    plannedHours: plan ? x.plannedHours : null, producingHours: plan ? x.runningPlannedHours : x.runningHours, uptime: plan ? hd.uptime : null, runningHours: x.runningHours,
+    clockHours: Math.round((win.to - win.from) / HOUR), noPlan: !plan,
     cycles: x.cycles, parts: cfg.partsPerCycle > 1 ? x.parts : null, medianCycle: median(cycles), target: cfg.target,
     stops: stops.length, stopKinds: [...kinds], stopTimes: stops.map(s => s.at), programStops,
     unattended: un.length ? { hours: un.length, producing: sum(un), shifts: [...new Set(un.map(s => s.shift))] } : null,
@@ -79,14 +81,14 @@ export function surprise(f, tz) {
     return `The program stopped ${f.programStops} times, about once every ${plural(Math.max(1, every), 'minute')} it was producing.`;
   }
   let run = null, cur = null;
-  for (const s of f.slots) { if (s.planned && s.run < 0.1) { cur = cur ? { ...cur, n: cur.n + 1 } : { at: s.at, n: 1 }; if (!run || cur.n > run.n) run = cur; } else cur = null; }
-  if (run && run.n >= 2) return `It stood still for ${run.n} planned hours in a row, from ${hh(localHour(run.at, tz).hour)} to ${hh(localHour(run.at, tz).hour + run.n)}.`;
+  for (const s of f.slots) { if ((s.planned || f.noPlan) && s.run < 0.1) { cur = cur ? { ...cur, n: cur.n + 1 } : { at: s.at, n: 1 }; if (!run || cur.n > run.n) run = cur; } else cur = null; }
+  if (run && run.n >= 2) return `It stood still for ${run.n} ${f.noPlan ? '' : 'planned '}hours in a row, from ${hh(localHour(run.at, tz).hour)} to ${hh(localHour(run.at, tz).hour + run.n)}.${f.noPlan ? ' If that is outside your shifts, send me your shift times and Halberd will count only those hours.' : ''}`;
   if (f.target && f.medianCycle) {
     const d = f.medianCycle / f.target - 1;
     if (Math.abs(d) >= 0.1) return `Its middle cycle took ${h1(f.medianCycle)} seconds, ${Math.round(Math.abs(d) * 100)}% ${d > 0 ? 'slower' : 'faster'} than your target of ${h1(f.target)}.`;
   }
   if (f.uptime != null) return `It was producing for ${Math.round(f.uptime * 100)}% of its planned hours.`;
-  return `It made ${f.cycles.toLocaleString('en-IE')} cycles in ${h1(f.runningHours)} hours of producing.`;
+  return `It made ${f.cycles.toLocaleString('en-IE')} cycles in the ${h1(f.runningHours)} hours it was producing.`;
 }
 
 // The email. robot: { name, model, serial }. opts: firstName, alertsTo, callSlot, link (all optional; missing ones
@@ -103,7 +105,7 @@ export function dayOneEmail({ robot, hours, cfg, now, firstName, alertsTo, callS
     ? `${f.stops ? f.stopKinds.map(([k, n]) => plural(n, k.toLowerCase())).join(', ') : 'no safety stops'}${f.programStops ? `, and the program stopped ${f.programStops === 1 ? 'once' : `${f.programStops} times`}` : ''}`
     : 'none';
   const lines = [
-    f.plannedHours ? `- Producing: ${h1(f.producingHours)} of ${plural(f.plannedHours, 'planned hour')} (${Math.round((f.uptime || 0) * 100)}%)` : `- Producing: ${h1(f.runningHours)} hours`,
+    f.plannedHours ? `- Producing: ${h1(f.producingHours)} of ${plural(f.plannedHours, 'planned hour')} (${Math.round((f.uptime || 0) * 100)}%)` : f.noPlan ? `- Producing: ${h1(f.producingHours)} of ${win.kind === 'hours' ? `the ${plural(f.clockHours, 'hour')} read so far` : plural(f.clockHours, 'hour')}` : `- Producing: ${h1(f.runningHours)} hours`,
     `- Cycles: ${f.cycles.toLocaleString('en-IE')}${f.parts != null ? ` (${f.parts.toLocaleString('en-IE')} parts)` : ''}`,
     `- Stops: ${stopLine}`,
     f.medianCycle ? `- Cycle time: ${h1(f.medianCycle)} seconds in the middle of the range${f.target ? ` (your target is ${h1(f.target)})` : ''}` : null,
@@ -114,7 +116,7 @@ export function dayOneEmail({ robot, hours, cfg, now, firstName, alertsTo, callS
   const text = [
     `Hi ${b(firstName, 'first name')},`, '',
     `Halberd has been reading ${robot.name}${id ? ` (${id})` : ''} since ${time(t0)} on ${day(t0)}.`, '',
-    `Here's its ${win.kind === 'hours' ? win.label : `first full ${what}, the ${win.label}`}:`, '',
+    `Here's its ${win.kind === 'hours' ? win.label : `first full ${what}, ${win.kind === 'shift' ? 'the ' : ''}${win.label}`}:`, '',
     ...lines, '',
     sentence, '',
     'What happens next:', '',

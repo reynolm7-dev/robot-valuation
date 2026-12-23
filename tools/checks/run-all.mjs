@@ -1,23 +1,33 @@
 // Runs every site check against the built site in dist/, served on a local port.
 // Run from the repo root after `npm run build`: node tools/checks/run-all.mjs
 // Needs Playwright with Chromium (CI installs it; see .github/workflows/pages.yml).
+// The checks run three at a time, each one's output printed when it ends. The timed one runs last, with nothing beside it.
 import { spawn } from "node:child_process";
 import { serve } from "../serve.mjs";
 
 const server = await serve(), BASE = server.url;
 
+const view = (part, name) => ({ name: `every page: ${name}`, args: ["tools/checks/sweep.cjs", BASE], env: { SWEEP_ONLY: part } });
 const CHECKS = [
-  ["every page, both widths, both themes", ["tools/checks/sweep.cjs", BASE]],
-  ["Factory Workspace create, edit and save", ["tools/checks/factory-workspace.cjs", BASE]],
-  ["performance budgets on the demo overview", ["tools/checks/budgets.cjs", BASE]],
-  ["brand kit on every page (fails a page under 85, On brand)", ["tools/checks/brand-sweep.cjs", BASE, "--fail-under", "85"]],
+  view("desktop-vault", "desktop, dark"), view("desktop-porcelain", "desktop, light"), view("phone-vault", "phone, dark"), view("phone-porcelain", "phone, light"),
+  { name: "a trial customer's site at four stages, with George", args: ["tools/checks/trial-site.cjs", BASE] },
+  { name: "a finding from its first reading to the checked repair", args: ["tools/checks/findings.cjs", BASE] },
+  { name: "Factory Workspace create, edit and save", args: ["tools/checks/factory-workspace.cjs", BASE] },
+  { name: "brand kit on every page (fails a page under 85, On brand)", args: ["tools/checks/brand-sweep.cjs", BASE, "--fail-under", "85"] },
 ];
+const TIMED = { name: "performance budgets on the demo overview", args: ["tools/checks/budgets.cjs", BASE] };
+
 const failed = [];
-for (const [name, args] of CHECKS) {
-  console.log(`\n== ${name}`);
-  const code = await new Promise(r => spawn(process.execPath, args, { stdio: "inherit" }).on("exit", r));
+async function run({ name, args, env }) {
+  const out = [], from = Date.now(), child = spawn(process.execPath, args, { env: { ...process.env, ...env } });
+  child.stdout.on("data", d => out.push(d)); child.stderr.on("data", d => out.push(d));
+  const code = await new Promise(r => child.on("close", r));
+  console.log(`\n== ${name} (${Math.round((Date.now() - from) / 1000)} s)\n${Buffer.concat(out).toString().trimEnd()}`);
   if (code !== 0) failed.push(name);
 }
+const queue = [...CHECKS];
+await Promise.all([0, 1, 2].map(async () => { while (queue.length) await run(queue.shift()); }));
+await run(TIMED);
 server.close();
 console.log(failed.length ? `\nFailed: ${failed.join(", ")}` : "\nAll site checks passed");
 process.exit(failed.length ? 1 : 0);

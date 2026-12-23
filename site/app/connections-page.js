@@ -10,7 +10,7 @@ const STATE = {
   Live: { sig: 'ok', cls: 'ok', tip: 'Data arriving now. The last reading time is shown.' },
   Simulated: { sig: 'info', cls: 'info', tip: 'Demo data made in the browser. Not from a real machine.' },
   Disconnected: { sig: 'act', cls: 'act', tip: 'Was live, then stopped. Check the factory PC and the network.' },
-  'Needs setup': { sig: 'none', cls: 'off', tip: 'A connector Halberd has, not set up for this site yet.' },
+  'Needs setup': { word: 'Not set up', sig: 'none', cls: 'off', tip: 'A connector Halberd has, not set up for this site yet.' },
   Planned: { sig: 'none', cls: 'off plan', tip: 'A connector Halberd does not have yet. Shown so the list is complete, never as available.' },
 };
 const SUPPORT = {
@@ -18,10 +18,10 @@ const SUPPORT = {
   planned: { sig: 'none', cls: 'off plan' },
   none: { sig: 'none', cls: 'off' },
 };
-const FILTERS = [['all', 'All'], ['live', 'Live'], ['attention', 'Needs attention'], ['planned', 'Planned']];
+const FILTERS = [['all', 'All'], ['live', 'Live'], ['attention', 'Needs attention'], ['setup', 'Not set up'], ['planned', 'Planned']];
 const view = { filter: 'all', preview: null, text: '' };
 
-const stateHtml = s => { const x = STATE[s]; return `<span class="status ${x.cls}" tabindex="0" data-tip="${esc(x.tip)}">${mark(x.sig)}${esc(s)}</span>`; };
+const stateHtml = s => { const x = STATE[s]; return `<span class="status ${x.cls}" tabindex="0" data-tip="${esc(x.tip)}">${mark(x.sig)}${esc(x.word || s)}</span>`; };
 const supportHtml = sp => { const x = SUPPORT[sp.level]; return `<span class="status ${x.cls}">${mark(x.sig)}${esc(sp.label)}</span><span class="small muted cxnote">${esc(sp.note)}</span>`; };
 const list = (names, n = 6) => names.length <= n ? names.join(', ') : `${names.slice(0, n).join(', ')} and ${names.length - n} more`;
 
@@ -54,7 +54,7 @@ function qualityCell(c) {
   if (!c.quality.length) return '<span class="muted">Nothing to check</span>';
   const bad = c.quality.filter(x => x.issues.length).length;
   return bad ? `<span class="status watch">${mark('watch')}${bad} of ${c.quality.length} ${c.quality.length === 1 ? 'asset' : 'assets'} with problems</span>`
-    : `<span class="status ok">${mark('ok')}All ${c.quality.length} clean</span>`;
+    : `<span class="status ok">${mark('ok')}${c.quality.length === 1 ? 'No problems' : `All ${c.quality.length} clean`}</span>`;
 }
 function rowHtml(c) {
   const assets = c.assets.length ? `<span class="small">${c.assetsFrom === 'equipment list' ? 'From your equipment list: ' : ''}${esc(list(c.assets))}</span>` : '';
@@ -96,8 +96,10 @@ export function connectionsPage(H, keep = null) {
   const connOf = a => r.list.find(c => c.quality.includes(a))?.name || '';
   const hooks = data.settings.hooks || {};
 
-  const W = H.words || (n => String(n)), live = count('live'), plan = count('planned'), nI = count('attention'), pl = (n, a, b) => n === 1 ? a : b;
-  const cLead = `${demo ? 'Everything here is simulated in your browser.' : `${W(live, true)} ${pl(live, 'connection is', 'connections are')} live.`} ${nI ? `${W(nI, true)} ${pl(nI, 'needs', 'need')} attention` : 'None needs attention'}${plan ? `, and ${W(plan)} ${pl(plan, 'is', 'are')} planned` : ''}.`;
+  const W = H.words || (n => String(n)), live = count('live'), plan = count('planned'), nI = count('attention'), nS = count('setup'), pl = (n, a, b) => n === 1 ? a : b;
+  const need = nI ? `${W(nI, demo)} ${pl(nI, 'needs', 'need')} attention` : `${demo ? 'Nothing' : 'nothing'} needs attention`;
+  const rest = [nS && `${W(nS, true)}${live ? ' more' : ''} can be set up`, plan && `${W(plan, !nS)} ${pl(plan, 'is', 'are')} planned`].filter(Boolean).join(', and ');
+  const cLead = `${demo ? `Everything here is simulated in your browser. ${need}` : `${W(live, true)} ${pl(live, 'connection is', 'connections are')} live${live || nI ? ` and ${need}` : ''}`}.${rest ? ` ${rest}.` : ''}`;
   page(`${pageHead({ title: 'Connections', lead: cLead, sub: 'What Halberd reads from, what it may do, and whether it is real.',
     status: demo ? '<span class="prov simulated">Simulated</span>' : '', actions: '<a class="btn" href="#/connect">Add connection</a>' })}
 ${demo ? `<div class="banner info">${mark('info')}<p>This is a demo. Robot and machine data is simulated in your browser, so no connection here is Live.${fleet ? ' Humanoids and mobile robots are shown for illustration: Halberd reads Universal Robots arms only today.' : ''}</p></div>` : ''}
@@ -105,7 +107,7 @@ ${demo ? `<div class="banner info">${mark('info')}<p>This is a demo. Robot and m
 <div class="seg cxfilter" role="group" aria-label="Show connections">${FILTERS.map(([k, l]) => `<button type="button" data-cxf="${k}" aria-pressed="${view.filter === k}">${l}<span class="tcount">${count(k)}</span></button>`).join('')}</div>
 ${shown.length ? `<div class="tablewrap"><table class="ftable stack-sm cxtable"><thead><tr><th scope="col">Connection</th><th scope="col">State</th><th scope="col">Last data</th><th scope="col">Halberd may</th><th scope="col">Data quality</th></tr></thead>
 <tbody>${shown.map(rowHtml).join('')}</tbody></table></div>`
-    : `<div class="empty"><b>${view.filter === 'live' ? 'No live connections.' : view.filter === 'planned' ? 'Nothing planned.' : 'Nothing needs attention.'}</b> ${view.filter === 'live' && demo ? 'This is a demo: its data is simulated, never live.' : view.filter === 'live' ? 'Connect a robot to see data arrive here.' : ''} <button type="button" class="linkbtn" data-cxf="all">Show all connections</button></div>`}
+    : `<div class="empty"><b>${view.filter === 'live' ? 'No live connections.' : view.filter === 'planned' ? 'Nothing planned.' : view.filter === 'setup' ? 'Every connector Halberd has is set up.' : 'Nothing needs attention.'}</b> ${view.filter === 'live' && demo ? 'This is a demo: its data is simulated, never live.' : view.filter === 'live' ? 'Connect a robot to see data arrive here.' : ''} <button type="button" class="linkbtn" data-cxf="all">Show all connections</button></div>`}
 </div></div>
 <div class="cards c2"><div><h2>Data quality</h2>
 <p class="small muted">Checked for every asset: <b>${CHECKS.missing}</b>, no readings in the last ${QUALITY.windowHours} hours; <b>${CHECKS.stale}</b>, the last reading is older than ${QUALITY.staleHours} hours; <b>${CHECKS.range}</b>, values no machine can give in the last ${QUALITY.rangeDays} days; <b>${CHECKS.duplicate}</b>, two assets with one id or name, or two readings for one hour.${demo ? ' On a demo, freshness is judged against the end of the simulated data, and cells that are off between shifts are not counted as stale.' : ''}</p>

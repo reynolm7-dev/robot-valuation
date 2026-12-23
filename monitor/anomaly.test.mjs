@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dailyOf, detect, anomalies, robust, METRICS } from './anomaly.mjs';
+import { dailyOf, detect, anomalies, robust, unusualDays, METRICS } from './anomaly.mjs';
 
 const DAY = 86400, dayOf = t => Math.floor(t / DAY) * DAY;
 // One record a day: utilisation u, `units` done, `failed` failed, a 30 s cycle unless given.
@@ -53,4 +53,42 @@ test('too little history says learning and flags nothing', () => {
 
 test('every metric has a label, a direction and a floor', () => {
   for (const M of Object.values(METRICS)) { assert.ok(M.label && (M.bad === 1 || M.bad === -1)); assert.ok(M.floor(10) > 0); }
+});
+
+// A figure for each planned hour, and the power each unit takes, move with how long the day was: only like days compare.
+const full20 = () => Array.from({ length: 20 }, (_, i) => rec(i, 0.8 + wobble(i)));
+
+test('a morning that has hardly started is not read as a drop', () => {
+  const r = detect({ id: 'A' }, dailyOf([...full20(), rec(20, 0.2, { planned: 60, units: 10, failed: 0, wh: 40 })], dayOf));
+  assert.deepEqual(r.anomalies.map(a => a.metric), []);
+  assert.equal(r.status.util, 'ok', 'the full days before it were still checked');
+});
+
+test('a warm-up hour does not look like a robot that draws more power', () => {
+  const r = detect({ id: 'A' }, dailyOf([...full20(), rec(20, 0.8, { planned: 60, units: 50, failed: 0, wh: 500 })], dayOf));
+  assert.deepEqual(r.anomalies.map(a => a.metric), []);
+});
+
+test('a short Sunday is compared with other short days, never with a full one', () => {
+  const hours = Array.from({ length: 42 }, (_, i) => i % 7 === 6 ? rec(i, 0.4, { planned: 120, units: 40, failed: 0 }) : rec(i, 0.8 + wobble(i)));
+  assert.equal(detect({ id: 'A' }, dailyOf(hours, dayOf)).anomalies.length, 0);
+});
+
+test('a slightly shorter day still counts, and a real drop on it is flagged', () => {
+  const r = detect({ id: 'A' }, dailyOf([...full20(), rec(20, 0.5, { planned: 440 })], dayOf));
+  assert.ok(r.anomalies.some(a => a.metric === 'util'));
+});
+
+test('a robot arm is not asked about charging', () => {
+  const D = 86400, h = (d, work) => Array.from({ length: 8 }, (_, k) => ({ t: d * D + (8 + k) * 3600, planned: 60, work, units: 60 })), hours = Array.from({ length: 21 }, (_, d) => h(d, d === 20 ? 10 : 50)).flat();
+  const of = kind => anomalies([{ asset: { id: 'A', name: 'A', kind }, hours }], t => Math.floor(t / D) * D).list.find(x => x.metric === 'util').means;
+  assert.equal(of('arm'), 'Less of its planned time was spent working: look at waiting and stops that day.');
+  assert.equal(of('amr'), 'Less of its planned time was spent working: look at waiting, faults and charging that day.');
+});
+
+test('three readings out of range on one day are one unusual day', () => {
+  const at = (asset, day) => ({ asset: { id: asset }, day });
+  assert.equal(unusualDays([at('A', 5 * DAY), at('A', 5 * DAY), at('A', 5 * DAY)]), 1);
+  assert.equal(unusualDays([at('A', 5 * DAY), at('B', 5 * DAY), at('B', 6 * DAY)]), 2, 'the same day at two robots is still one day');
+  assert.equal(unusualDays([]), 0);
 });

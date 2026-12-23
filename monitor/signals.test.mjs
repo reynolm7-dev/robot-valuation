@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { summarise, mergeSummaries, findings, toWire, fromWire, gripTimes } from './rules.mjs';
 import { energy, renderEnergy } from './energy.mjs';
-import { stopStory, renderStops, repeatedCauses, stopsFinding } from './stops.mjs';
+import { stopStory, renderStops, repeatedCauses, stopsFinding, stopsLevel } from './stops.mjs';
 
 const Q = [0, -1.57, 1.57, -1.57, -1.57, 0];
 const sample = (t, extra = {}) => ({ timestamp: t, robot_mode: 7, safety_mode: 1, runtime_state: 2, speed_scaling: 1, payload: 1,
@@ -29,7 +29,8 @@ test('grip time and vacuum are measured, and a slow gripper is flagged', () => {
   const slow = summarise(grips(0.4, 0.6), null, cfg);
   const f = findings(mergeSummaries([base]), slow);
   assert.equal(f.find(x => x.check === 'Grip time').level, 'act');       // +100%
-  assert.equal(f.find(x => x.check === 'Vacuum at pick').level, 'act');  // -25%
+  assert.equal(f.find(x => x.check === 'Vacuum at pick').level, 'act');
+  assert.match(f.find(x => x.check === 'Vacuum at pick').detail, /\(−25%\)/);
   // The agent's reduced baseline holds single values.
   assert.equal(findings({ gripSeconds: 0.2, vacuum: 0.8 }, slow).find(x => x.check === 'Grip time').level, 'act');
 });
@@ -74,6 +75,7 @@ test('stop stories name a current jump, and repeats are grouped', () => {
   // A current jump on the same joint before three stops raises the weekly finding to Act now, whatever the hourly rate.
   const quiet = { check: 'Safety stops', level: 'ok', detail: '3 protective stops' };
   const raised = stopsFinding(quiet, [s, s, s]);
+  assert.equal(raised.cause.sign, 'current'); assert.ok(raised.cause.joint, 'the finding names its cause, so the next step can say where to look');
   assert.equal(raised.level, 'act');
   assert.match(raised.detail, /^3 protective stops, with a current jump on the elbow before each one\. Likely a collision/);
   assert.equal(stopsFinding(quiet, [s, s]), quiet);
@@ -100,4 +102,12 @@ test('the Safety stops finding quotes the newest cause noted for this week\'s st
   assert.match(noted.detail, /Cause noted for 2 of them: Box flap caught the gripper\. 1 more with the same sign since, so the fix hasn't held yet\./);
   const held = stopsFinding(f, stories, { s3: { text: 'Fixture moved', at: 9 } });
   assert.match(held.detail, /Fixture moved\. None with the same sign since\./);
+});
+
+test('a week of stops is judged by its count or by the repeated cause, whichever is worse', () => {
+  assert.equal(stopsLevel(2), null); assert.equal(stopsLevel(3), 'watch'); assert.equal(stopsLevel(4), 'watch'); assert.equal(stopsLevel(5), 'act');
+  // Four stops with the same current jump before each is Act now on the robot's own record, so it is everywhere.
+  assert.equal(stopsLevel(4, { check: 'Safety stops', level: 'act' }), 'act');
+  assert.equal(stopsLevel(2, { check: 'Safety stops', level: 'watch' }), 'watch');
+  assert.equal(stopsLevel(5, { check: 'Safety stops', level: 'ok' }), 'act', 'a calm check never hides five stops');
 });

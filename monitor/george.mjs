@@ -15,22 +15,32 @@
 //
 // ctx: ask.mjs's ctx plus, all optional (an answer that needs a missing one says what is missing):
 //   site { name, demo, robots, machines }, tz, now, findings (ledger.mjs), issues (issues.mjs, ranked), waiting (jobs to
-//   approve), made { today, yesterday, week, before, unit, eurPerPart, day }, orders { rows, extraHours, done },
+//   approve), made { today { parts, last, lastDay, day }, yesterday, week, before, unit, eurPerPart }, orders { rows,
+//   extraHours, done, rate, need, tight, next, uncounted },
 //   spares [{ id, name, href, joint, part, weeksLeft, leadTimeWeeks, orderInWeeks, urgent, priceEur }], safety [{ at, id,
-//   type, what }], stopsOf(id) → stop stories, power [{ id, name, href, kwh, eur, perPartWh, basePerPartWh, unit }],
+//   type, what }], neck (line.mjs bottleneck), stopsOf(id) → stop stories, power [{ id, name, href, kwh, eur, perPartWh, basePerPartWh, unit }],
 //   quality { good, scrap, days }, shift { name, from, to, parts, unit, good, scrap, by }
-import { ask, withNotes, KIND_LABEL } from './ask.mjs';
+import { ask, withNotes, sayName, modelOnly, oddly, overlap, noEcho, dayIn, yrs, KIND_LABEL } from './ask.mjs';
+import { shareNote } from './costs.mjs';
 import { METRIC_DEFS, fmtMetric } from './metrics.mjs';
 import { findFinding, SURE } from './ledger.mjs';
+import { PHRASES } from './george-phrases.mjs';
+import { readingOf } from './steps.mjs';
 
 const DAY = 86400;
-const n0 = v => Math.round(v).toLocaleString('en-IE'), eur = v => `€${n0(v)}`, pc = v => `${Math.round(v * 100)}%`;
+const n0 = v => Math.round(v).toLocaleString('en-IE'), eur = v => `${v < 0 ? '−' : ''}€${n0(Math.abs(v))}`, pc = v => `${Math.round(v * 100)}%`;
 const pl = (n, one, many = `${one}s`) => `${n0(n)} ${n === 1 ? one : many}`;
 // At the start of a sentence, small counts are words: "Three findings are open".
 const NINE = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'], Pl = (n, one, many = `${one}s`) => `${NINE[n] || n0(n)} ${n === 1 ? one : many}`;
 const low = s => s ? s[0].toLowerCase() + s.slice(1) : s, cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const B = (kind, text, href) => ({ kind, text, ...(href ? { href } : {}) });
 const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const list = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
+// "a protective stop", "an emergency stop"; anything else as it is.
+// A safety event with its robot: "a protective stop on Cell 3", "a person inside the safety field of AMR-008".
+const aStop = (x, on) => x.type === 'zone' ? `a person inside the safety field of ${on}` : `${/stop$/i.test(x.what) ? `${/^[aeiou]/i.test(x.what) ? 'an' : 'a'} ` : ''}${low(x.what)} on ${on}`;
+// What a finding reads now, in the words the suggested jobs use too (engine/steps.js).
+const reading = (f, alt = '') => readingOf(f?.now || f?.fact || alt, f);
 
 // ---- Reading the question ---------------------------------------------------------------------------------------------------
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
@@ -48,13 +58,14 @@ const KNOWN = new Set(`today yesterday tomorrow week month shift shifts parts pa
 offline stopped stopping stops stop idle waiting downtime lost cost costs money worth price expensive spare spares repair repaired repairs fixed service maintenance overdue energy power electricity quality scrap reject rejects defects
 findings finding found problem problems issue issues wrong broken unusual strange first urgent important attention priority approved approve confirmed temperature current gripper vacuum battery joint cycle utilisation availability performance
 throughput payback return investment safety emergency protective safeguard mean means explain calculated measured shoulder elbow wrist happening changed different compared bottleneck capacity palletiser conveyor lathe welding baseline normal
-verified credited estimated routine routines saved savings working uptime fault faults failures failed health handover`.split(/\s+/));
+verified credited estimated routine routines saved savings working uptime fault faults failures failed health handover material materials allocate available profit profits
+profitable profitability manufacture equipment improve increase inventory margin margins`.split(/\s+/));
 const PLAIN = new Set(`a about above after again against all also am an and another any anything are arent around as at away back be because been before being best better between both but buy by called came can cannot come could day days did do does doing done
 down each early either else even ever every everyone everything fast faster few fewer for from get gets getting give given go goes going gone good got great had happen happened has have having he hello help her here hey hi high him his hour hours how
 i if in into is it its just keep know last late later least less let like likely line lines little long look looking low made make many matter may maybe me mean might minute more most much must my name need needs never new next night no nobody not
 nothing now number of off ok okay old on once only open or other our out over own past pay people per please put question quick quickly quite really right same saw say see seem seen send set she should show since slow slower small so some someone
 something soon sort start started still such sure take talk tell than thank thanks that the their them then there these they thing things think this those though time times to together told too took top try turn two type under until up us use used
-using very want was way we well went were what when where which while who whole why will with within without word words work works worked world worst would year years yes yet you your joke weather story poem president football play music write
+using very want was waste wasted wasting way we well went were what when where which while who whole why will with within without word words work works worked world worst would year years yes yet you your joke weather story poem president football play music write
 wrote read reads real robotic start-up price stock share shares tesla cloud news date birthday love hate sing game games recipe cook dinner lunch film movie book song`.split(/\s+/));
 function near(a, b, max) {   // edits between two words, counting two letters swapped as one; over max is max + 1
   if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -93,10 +104,18 @@ export function whichAsset(text, rows = []) {
   const take = (r, n) => { const m = has(n); if (m && n.length > form.length) { best = r; form = n; at = m; } };
   const bots = rows.filter(r => r.kind !== 'machine'), shortOf = r => { const n = tidy(r.name), i = n.search(SHORT); return i >= 3 ? n.slice(0, i).trim() : null; };
   const count = (list, k) => list.filter(r => shortOf(r) === k).length;
-  for (const r of rows) {
-    take(r, tidy(r.name)); take(r, tidy(r.id));
-    const s = shortOf(r); if (s && (r.kind === 'machine' ? count(rows, s) === 1 : count(bots, s) === 1)) take(r, s);
+  for (const r of rows) { take(r, tidy(r.name)); take(r, tidy(r.id)); }
+  if (!best) for (const r of rows) { const m = modelOnly(r); if (m && rows.filter(x => modelOnly(x) === m).length === 1) take(r, tidy(m)); }
+  // Several share a short name: the words beside it say which ("the infeed conveyor on Line A", "the CNC mill at Cell 2").
+  if (!best) for (const s of new Set(rows.map(shortOf).filter(Boolean))) {
+    const m = has(s), group = m ? rows.filter(r => shortOf(r) === s) : []; if (group.length < 2) continue;
+    const said = new Set(`${t.slice(0, m.index)} ${t.slice(m.index + m[0].length)}`.match(/[a-z]{3,}/g) || []), wordsOf = r => tidy(r.name).slice(s.length).match(/[a-z]{3,}/g) || [];
+    const score = group.map(r => ({ r, n: wordsOf(r).filter(w => said.has(w)).length + (said.has(wordsOf(r).at(-1)) ? 0.5 : 0) })).sort((a, b) => b.n - a.n);
+    if (!(score[0].n > score[1].n)) continue;
+    const ws = wordsOf(score[0].r).map(esc).join('|'), p = new RegExp(`(?:\\bthe )?(?:\\b(?:${ws}) )+(?:robot |machine )?(?:(?:on|at|in|of|for|from|by) )?(?:the )?${esc(s)}(?![a-z0-9])|\\b${esc(s)}(?:'s)?:? (?:the )?(?:(?:${ws})(?: |$))+`).exec(t);
+    best = score[0].r; form = p ? p[0].trim() : m[2]; at = p ? { index: p.index, 1: '' } : m; break;
   }
+  if (!best) for (const r of rows) { const s = shortOf(r); if (s && (r.kind === 'machine' ? count(rows, s) === 1 : count(bots, s) === 1)) take(r, s); }
   if (!best) for (const m of t.matchAll(/\b([a-z]{1,7})[\s-]?0*(\d{1,4})\b/g)) {
     const k = m[1] + +m[2], r = rows.filter(x => key(x.id) === k || key(x.name) === k || (shortOf(x) && key(shortOf(x)) === k && (x.kind !== 'machine' || count(rows, shortOf(x)) === 1)));
     if (r.length === 1) { best = r[0]; form = m[0]; at = { index: m.index, 0: m[0], 1: '' }; break; }
@@ -123,45 +142,61 @@ const TALK = [
   { id: 'help', q: 'What can you do?', p: [[8, /\bwhat (?:can|do|could) (?:you|i) (?:do|ask|answer|know|help)\b|\bwhat can i ask\b/], [8, /\bpoint of (?:you|this)\b|\bwhat are you for\b|\bwhat (?:is|are) (?:this|you) good (?:for|at)\b/], [6, /^help(?: me)?$|\bhow do i use\b|\bhow (?:do|does) (?:you|this|halberd) work\b(?! (?:that|it|this) out)|\bwhat (?:questions|things) can\b/]] },
   { id: 'reads', q: 'Where do your answers come from?', p: [[8, /\bhow (?:do|did) you (?:work|get|figure|calculate) (?:that|it|this)(?: out)?\b/], [8, /\bhow do you know\b|\bhow (?:accurate|reliable) (?:are|is)\b|\bwhere d(?:o|oes|id) (?:you|your|the|this|that|these|it)\b.*\b(?:come|get|from)\b|\bwhat (?:data|do you read|are you reading)\b|\bcan i trust\b|\bis (?:this|that|it) (?:real|accurate|right|true|simulated)\b|\b(?:data|numbers?|figures?|readings?)\b.*\b(?:real|live|accurate|right|true|simulated|correct|fake|made up|reliable)\b|\bis (?:this|it|that) (?:live|up to date|current)\b|\bhow (?:old|fresh|recent|up to date)\b|\blast (?:read|reading|update|updated)\b/], [4, /\byour (?:source|sources|data)\b/]] },
   { id: 'todo', q: 'What should we do about it?', p: [[9, /\bdo about\b/], [8, /\b(?:do|done) (?:about|with|for) (?:it|this|that|them|@asset)\b|\bhow (?:do|can|could|should) (?:i|we|you) (?:fix|solve|sort|stop|repair) (?:it|this|that|them|@asset)\b|\bhow (?:do|can|could|should) (?:i|we|you) (?:fix|solve|sort|repair)\b/], [6, /^(?:and |so |ok |okay )?(?:what now|now what|then what|what next|next step|next steps|what is next|what do (?:i|we) do|what should (?:i|we) do)(?: now)?\??$/], [6, /\bwhat (?:is|would be) the (?:next step|fix|solution)\b|\bwhat would you do\b|\bwhat do you (?:suggest|recommend|advise)\b/]] },
-  { id: 'task', q: 'How do I give someone the job?', p: [[12, /\b(?:make|create|add|raise|log|give me|write|open) (?:me )?(?:an? |another |the )?(?:new )?(?:task|job|ticket|work order)\b|\b(?:assign|hand|give|pass)\b.*\bto (?:maintenance|the team|someone|somebody|the fitter|the lads|engineering)\b/]] },
+  { id: 'task', q: 'How do I give someone the job?', p: [[12, /\b(?:make|create|add|raise|log|give me|write|open) (?:me )?(?:an? |another |the )?(?:new )?(?:task|job|ticket|work order)\b|\b(?:assign|hand|give|pass)\b.*\bto (?:maintenance|the team|someone|somebody|the fitter|the lads|engineering)\b/], [10, /\b(?:give|hand|assign|pass)\b.*\b(?:job|task|work)\b/]] },
   { id: 'send', q: 'Can you send or order things?', p: [[10, /^(?:(?:can|could|will|would) you |please )*(?:order (?:me|us|an?|the|some|more|another)|buy|book|call|ring|e-?mail|send|text|print|phone|remind|message|notify|tell)\b(?! me (?:about|what|how|why|when|if|which|a joke))/]] },
   { id: 'since', q: 'When did it start?', p: [[8, /\bsince when\b|\bwhen did (?:it|that|this|@asset) (?:start|begin|first|happen)\b|\bhow long (?:has|have|is) (?:it|this|that|@asset)\b.*/]] },
   { id: 'sure', q: 'How sure are you?', p: [[8, /\bhow (?:sure|certain|confident)\b|\bare you (?:sure|certain|confident|right)\b|^really\??$|\bhow do you know (?:it|that) is\b|\bguess(?:ing|work)?\b/]] },
   { id: 'person', q: 'Who is on it?', p: [[8, /\b(?:has|did|is|have) (?:anyone|anybody|someone|somebody|no ?one|nobody)\b.*\b(?:look|looked|looking|fix|fixed|fixing|on|check|checked|checking|working|assigned|seen|started)\b/], [8, /\bdid (?:maintenance|the lads|the team|they|he|she|engineering)\b.*\b(?:do|fix|look|check|get to|sort)\b/], [8, /\bwho (?:approved|fixed|did|confirmed|repaired|decided|owns|has|looked|closed|signed|changed)\b(?! the most)|\bwho is (?:on|doing|fixing|working on|looking)\b/]] },
-  { id: 'first', q: 'What should I do first?', p: [[8, /\bwhat (?:should|do|must|can) (?:i|we) (?:need to |have to )?(?:do|look at|fix|start with|check|work on|tackle|sort)\b.*\b(?:first|next|today|now|this morning)\b/], [7, /\bwhere (?:should|do|would) (?:i|we|you) (?:start|begin|look)\b|\bmost (?:important|urgent)\b|\bpriorit\w*\b|\bneeds? (?:me|us|my|our|attention|someone|looking at|a look|doing)\b|\bneeds? to be done\b|\banything (?:urgent|i should know|to do|for me)\b|\bwhat is urgent\b|\bwhat matters\b|\bneeds? (?:work|fixing|help|care)\b|\bworr(?:y|ied|ying)\b|\bkeep an eye on\b|\blook out for\b|\bbiggest (?:problem|issue|worry|risk)\b/], [8, /\bneed to know\b|\bplan for (?:today|the day|this morning)\b|\bwhere (?:do|should) i (?:need to )?(?:be|go)\b|\bif you were me\b|\bwhat would you (?:look at|check|fix|tackle|start with|do first)\b/], [5, /\bwhat (?:should|do|does) (?:i|we|they|the (?:fitter|fitters|lads|team|crew|technician|engineer)) (?:do|look at|fix|worry about|bring|check|start with|work on)\b/]] },
-  { id: 'repair', q: 'Did the last repair work?', p: [[9, /\b(?:is|are|still)\b.*\bhold(?:ing)?\b(?!.*\bback\b)|\b(?:fixing|repairing|replacing|changing)\b.*\b(?:get|got|give|gave|save|saved|bring|brought|worth)\b/], [9, /\b(?:after|since) (?:the|that|our|this|its) (?:repair|fix|service|work|new)\b/], [8, /\b(?:did|has|have|was|is)\b.*\b(?:repair|repairs|fix|fixes|fixed|repaired|replacement)\b.*\b(?:work|worked|working|hold|held|holding|help|helped|fixed|worth|good)\b/], [7, /\b(?:repair|repairs|fix|fixes|regulator)\b.*\b(?:worth|save|saved|give|gave|result|results|bring|brought|work|worked)\b/], [6, /\bhow much (?:did|have|has|do) (?:it|that|you|we|halberd|this|the (?:last )?(?:repair|fix)).*\b(?:save|saved|worth|gain|gained|make|made us)\b|\bwhat (?:did|have|has) (?:you|halberd|it)\b.*\b(?:save|saved|gain|gained|worth)\b/], [6, /\bis it fixed\b|\bdid it (?:work|help|hold)\b|\blast (?:repair|fix)\b/], [7, /\bdid\b.*\b(?:help|work|pay off|make (?:a|any) difference|do any good|make it better)\b/]] },
+  { id: 'first', q: 'What should I do first?', p: [[7, /\bneeds? (?:sorting|seeing to|dealing with)\b/], [8, /\bwhat (?:should|do|must|can) (?:i|we) (?:need to |have to )?(?:do|look at|fix|start with|check|work on|tackle|sort)\b.*\b(?:first|next|today|now|this morning)\b/], [7, /\bwhere (?:should|do|would) (?:i|we|you) (?:start|begin|look)\b|\bmost (?:important|urgent)\b|\bpriorit\w*\b|\bneeds? (?:me|us|my|our|attention|someone|looking at|a look|doing)\b|\bneeds? to be done\b|\banything (?:urgent|i should know|to do|for me)\b|\bwhat is urgent\b|\bwhat matters\b|\bneeds? (?:work|fixing|help|care)\b|\bworr(?:y|ied|ying)\b|\bkeep an eye on\b|\blook out for\b|\bbiggest (?:problem|issue|worry|risk)\b/], [8, /\bneed to know\b|\bplan for (?:today|the day|this morning)\b|\bwhere (?:do|should) i (?:need to )?(?:be|go)\b|\bif you were me\b|\bwhat would you (?:look at|check|fix|tackle|start with|do first)\b/], [5, /\bwhat (?:should|do|does) (?:i|we|they|the (?:fitter|fitters|lads|team|crew|technician|engineer)) (?:do|look at|fix|worry about|bring|check|start with|work on)\b/]] },
+  { id: 'repair', q: 'Did the last repair work?', p: [[9, /\b(?:did|has|was)\b.*\b(?:sort(?:ed)? it|worth (?:changing|replacing|fixing|repairing|doing))\b/], [9, /\b(?:is|are|still)\b.*\bhold(?:ing)?\b(?!.*\bback\b)|\b(?:fixing|repairing|replacing|changing)\b.*\b(?:get|got|give|gave|save|saved|bring|brought|worth)\b/], [9, /\b(?:after|since) (?:the|that|our|this|its) (?:repair|fix|service|work|new)\b/], [8, /\b(?:did|has|have|was|is)\b.*\b(?:repair|repairs|fix|fixes|fixed|repaired|replacement)\b.*\b(?:work|worked|working|hold|held|holding|help|helped|fixed|worth|good)\b/], [7, /\b(?:repair|repairs|fix|fixes|regulator)\b.*\b(?:worth|save|saved|give|gave|result|results|bring|brought|work|worked)\b/], [6, /\bhow much (?:did|have|has|do) (?:it|that|you|we|halberd|this|the (?:last )?(?:repair|fix)).*\b(?:save|saved|worth|gain|gained|make|made us)\b|\bwhat (?:did|have|has) (?:you|halberd|it)\b.*\b(?:save|saved|gain|gained|worth)\b/], [6, /\bis it fixed\b|\bdid it (?:work|help|hold)\b|\blast (?:repair|fix)\b/], [7, /\bdid\b.*\b(?:help|work|pay off|make (?:a|any) difference|do any good|make it better)\b/]] },
   { id: 'worth', q: 'What is it costing us?', p: [[8, /\bwhat (?:is|was|does|did|will|has) (?:it|this|that)(?: been)? (?:cost|costing|worth)\b|\bhow much (?:is|does|did|has|was) (?:it|this|that)\b.*\b(?:cost|costing|costs|worth|lose|losing|lost)\b/], [6, /@asset.*\b(?:costing|cost)\b.*\bus\b(?!.*\byear\b)|\bis (?:it|@asset) worth (?:fixing|doing|it|repairing)\b|\bworth (?:fixing|repairing) @asset\b/], [9, /\b(?:would|could|do|will) (?:i|we) (?:save|gain|get back|lose)\b|\bif (?:i|we) (?:fix|fixed|repair|repaired|sort|sorted|leave|left|ignore|ignored)\b/]] },
   { id: 'problem', q: 'What is wrong with it?', p: [[8, /\bwhat(?: is| are|'s)? (?:is )?(?:wrong|the matter|up|the problem|the issue|happening|going on)\b.*(?:@asset|\bit\b|\bthis\b|\bthat\b)/], [8, /\bwhy (?:is|does|are|has|was)\b.*@asset\b.*\b(?:slow|slower|red|amber|flagged|marked|bad|down|hot|watch|act|late|behind|up|high|higher|rising|low|lower|dropping)\b|\bwhy (?:is|are|does|has)\b.*\b(?:slow|slower|red|amber|flagged|bad|down|hot|up|high|higher|rising|low|lower|dropping)\b.*@asset|\bwhy (?:is|was) (?:it|this|that) (?:slow|slower|red|amber|flagged|marked|down|hot)\b/], [5, /@asset.*\b(?:wrong|problem|problems|issue|issues|broken|trouble|faulty)\b|\b(?:problem|problems|issue|issues|trouble|wrong)\b.*@asset/]] },
-  { id: 'stops', q: 'What stopped this week?', p: [[8, /\b(?:someone|somebody|people|anyone|anybody|person|who is)\b.*\b(?:walk|walking|walks|stepping|stepped|going|getting) (?:into|in to|too close|near)\b/], [8, /\bwhy (?:did|does|do|is|has|have|was)\b.*\b(?:stop|stops|stopped|stopping|halt|halted|trip|tripping|tripped)\b/], [6, /\b(?:safety|protective|safeguard|emergency|e) ?stops?\b|\be-stops?\b/], [5, /\b(?:how many|how often|when|any|which|what)\b.*\b(?:stops|stopped|stop)\b/], [8, /\bkeeps? (?:on )?(?:stopping|tripping|cutting out|faulting|jamming)\b|\btripp(?:ed|ing)\b|\bcut(?:s|ting)? out\b/], [6, /@asset.*\bstopp(?:ed|ing)\b/], [4, /\bstopping\b|\bstops\b|\bsafety (?:events?|incidents?)\b|\bis (?:it|everyone|the floor) safe\b|\bhow safe\b/]] },
-  { id: 'orders', q: 'Will the orders go out on time?', p: [[10, /\bdue out\b|\bgoing out\b|\b(?:take on|fit in|squeeze in|room for|time for)\b.*\b(?:job|jobs|order|orders|work|more)\b|\bovertime\b|\bextra hours\b|\b(?:work|run|open|come in) (?:on )?(?:saturdays?|sundays?|the weekend|weekends?|late)\b/], [8, /\borders?\b.*\b(?:late|time|due|finish|finished|done|ready|behind|ship|out|go)\b|\b(?:late|due|ship|shipping|deliver|delivery|deadline|deadlines)\b.*\borders?\b/], [6, /\bon time\b|\bdeadlines?\b|\bdeliver(?:y|ies)?\b|\bcustomers?\b.*\b(?:wait|get|order|late)\b|\bwaiting (?:on|for) (?:us|parts from us)\b|\blate\b.*\bcustomers?\b|\blate orders?\b|\b(?:going to be|running|be) late\b/], [5, /@order/], [5, /\bschedule\b/], [4, /\borders?\b/]] },
-  { id: 'spares', q: 'Which spare parts should we order?', p: [[9, /\bneeds? (?:replacing|changing|swapping|a new)\b|\blead times?\b|\bhow long (?:has|have)\b.*\b(?:got|left)\b|\bspares?\b|\bspare parts?\b/], [8, /\b(?:order|buy|stock|need|needs)\b.*\b(?:parts?|gearbox|bearing|cups?|filter|joint|grease)\b(?!.*\bper\b)|\bparts? (?:to|should|do) .*\b(?:order|buy|stock)\b|\bwhat (?:should|do) (?:i|we) (?:order|buy|stock)\b|\bstock(?:ed|ing)?\b|\bin stock\b/], [8, /\bhow long (?:will|would|until|before|has|have|does)\b.*\b(?:last|left|fails?|goes|wears?)\b|\bwear(?:s|ing)?(?: out)?\b|\bworn\b|\bwhen will\b.*\b(?:joint|gearbox|elbow|shoulder|wrist|base|cups?|gripper|battery)\b/]] },
-  { id: 'made', q: 'How many parts did we make?', p: [[9, /\bg[eo]t through\b|\bparts? (?:per|an|a|every) (?:hour|minute|shift|day)\b|\b(?:rate|speed|pace) (?:at the moment|right now|now|today)\b|\btoday's (?:parts|output|count|numbers)\b/], [8, /\bhit\b.*\b(?:number|numbers|target|targets|plan)\b/], [5, /\b(?:target|targets|goal|goals)\b/], [8, /\bhow (?:many|much)\b.*(?:\b(?:parts?|units?|pieces?|cycles?|did we|have we|are we|we)\b|@asset).*\b(?:make|made|making|produce|produced|producing|do|done|output|get out|got out|finish|finished|turn out|turned out|run|ran|ship|shipped)\b|\bhow (?:many|much) (?:parts?|units?|pieces?|output|production)\b(?!.*\b(?:lost|lose|scrap|bad|reject|order|spare|wait|energy)\b)/], [6, new RegExp(`\\b(?:parts?|units?|output|production|made|make|produced)\\b.*\\b${WHEN}\\b(?!.*\\b(?:down|drop|fell|why)\\b)`)], [7, new RegExp(`\\b(?:numbers?|figures?|count|total|totals)\\b.*\\b${WHEN}\\b`)], [7, /^how (?:is|was) (?:the )?(?:production|output)\b/], [5, /\bon (?:track|target|plan|schedule)\b|\bto plan\b|\bhit(?:ting)? (?:the |our )?target\b|\bahead\b/]] },
+  { id: 'stops', q: 'What stopped this week?', p: [[12, /\b(?:did|has|have|was)\b.*\b(?:anyone|anybody|someone|somebody)\b.*\b(?:near|close to|too close)\b/], [8, /\b(?:someone|somebody|people|anyone|anybody|person|who is)\b.*\b(?:walk|walking|walks|stepping|stepped|going|getting) (?:into|in to|too close|near)\b/], [8, /\bwhy (?:did|does|do|is|has|have|was)\b.*\b(?:stop|stops|stopped|stopping|halt|halted|trip|tripping|tripped)\b/], [6, /\b(?:safety|protective|safeguard|emergency|e) ?stops?\b|\be-stops?\b/], [5, /\b(?:how many|how often|when|any|which|what)\b.*\b(?:stops|stopped|stop)\b/], [8, /\bkeeps? (?:on )?(?:stopping|tripping|cutting out|faulting|jamming)\b|\btripp(?:ed|ing)\b|\bcut(?:s|ting)? out\b/], [6, /@asset.*\bstopp(?:ed|ing)\b/], [4, /\bstopping\b|\bstops\b|\bsafety (?:events?|incidents?)\b|\bis (?:it|everyone|the floor) safe\b|\bhow safe\b/]] },
+  { id: 'orders', q: 'Will the orders go out on time?', p: [[10, /\bwill\b.*\b(?:make it|be ready|be done|be out)\b.*\b(?:for|by|on)\b/], [10, /\bdue out\b|\bgoing out\b|\b(?:take on|fit in|squeeze in|room for|time for)\b.*\b(?:job|jobs|order|orders|work|more)\b|\bovertime\b|\bextra hours\b|\b(?:work|run|open|come in) (?:on )?(?:saturdays?|sundays?|the weekend|weekends?|late)\b/], [8, /\borders?\b.*\b(?:late|time|due|finish|finished|done|ready|behind|ship|out|go)\b|\b(?:late|due|ship|shipping|deliver|delivery|deadline|deadlines)\b.*\borders?\b/], [6, /\bon time\b|\bdeadlines?\b|\bdeliver(?:y|ies)?\b|\bcustomers?\b.*\b(?:wait|get|order|late)\b|\bwaiting (?:on|for) (?:us|parts from us)\b|\blate\b.*\bcustomers?\b|\blate orders?\b|\b(?:going to be|running|be) late\b/], [5, /@order/], [5, /\bschedule\b/], [4, /\borders?\b/]] },
+  { id: 'spares', q: 'Which spare parts should we order?', p: [[9, /\border in\b/], [9, /\bneeds? (?:replacing|changing|swapping|a new)\b|\blead times?\b|\bhow long (?:has|have)\b.*\b(?:got|left)\b|\bspares?\b|\bspare parts?\b/], [8, /\b(?:order|buy|stock|need|needs)\b.*\b(?:parts?|gearbox|bearing|cups?|filter|joint|grease)\b(?!.*\bper\b)|\bparts? (?:to|should|do) .*\b(?:order|buy|stock)\b|\bwhat (?:should|do) (?:i|we) (?:order|buy|stock)\b|\bstock(?:ed|ing)?\b|\bin stock\b/], [8, /\bhow long (?:will|would|until|before|has|have|does)\b.*\b(?:last|left|fails?|goes|wears?)\b|\bwear(?:s|ing)?(?: out)?\b|\bworn\b|\bwhen will\b.*\b(?:joint|gearbox|elbow|shoulder|wrist|base|cups?|gripper|battery)\b/]] },
+  { id: 'made', q: 'How many parts did we make?', p: [[9, /\bhow many\b.*\b(?:knock(?:ed)? out|got done|get done|get off)\b|\bwhere are we for\b/], [9, /\bg[eo]t through\b|\bparts? (?:per|an|a|every) (?:hour|minute|shift|day)\b|\b(?:rate|speed|pace) (?:at the moment|right now|now|today)\b|\btoday's (?:parts|output|count|numbers)\b/], [8, /\bhit\b.*\b(?:number|numbers|target|targets|plan)\b/], [5, /\b(?:target|targets|goal|goals)\b/], [8, /\bhow (?:many|much)\b.*(?:\b(?:parts?|units?|pieces?|cycles?|did we|have we|are we|we)\b|@asset).*\b(?:make|made|making|produce|produced|producing|do|done|output|get out|got out|finish|finished|turn out|turned out|run|ran|ship|shipped)\b|\bhow (?:many|much) (?:parts?|units?|pieces?|output|production)\b(?!.*\b(?:lost|lose|scrap|bad|reject|order|spare|wait|energy)\b)/], [6, new RegExp(`\\b(?:parts?|units?|output|production|made|make|produced)\\b.*\\b${WHEN}\\b(?!.*\\b(?:down|drop|fell|why)\\b)`)], [7, new RegExp(`\\b(?:numbers?|figures?|count|total|totals)\\b.*\\b${WHEN}\\b`)], [7, /^how (?:is|was) (?:the )?(?:production|output)\b/], [5, /\bon (?:track|target|plan|schedule)\b|\bto plan\b|\bhit(?:ting)? (?:the |our )?target\b|\bahead\b/]] },
   { id: 'fleet', q: 'Which robots are working?', p: [[8, /\b(?:which|what|how many|are any|is any|any|are all|are the|is every|all)\b.*\b(?:robots?|machines?|cells?|arms?|anything|everything)\b.*\b(?:working|running|offline|stopped|idle|down|off|not working|up|on|charging|available)\b/], [7, /\bis (?:everything|anything|the line|the factory|the floor|all) (?:running|working|ok|okay|fine|up|down|offline|stopped|on)\b|\banything (?:down|offline|stopped|off)\b|\bwhat is (?:running|stopped|down|offline|idle|working|charging)\b|\bhow many robots?\b|\b(?:disconnected|lost connection|not connected|not reporting|gone quiet)\b|\brobots?\b.*\b(?:offline|stopped|working|running|idle)\b/]] },
-  { id: 'power', q: 'How much energy do the robots use?', p: [[8, /\b(?:energy|electricity|electric|kwh|kilowatt|consumption)\b/], [8, /\b(?:use|uses|used|using|draw|draws|drawing)\b.*\bpower\b/], [6, /\bhow much power\b|\bpower (?:use|usage|bill|cost)\b/]] },
+  { id: 'power', q: 'How much energy do the robots use?', p: [[8, /\bwast\w+\b.*\bpower\b/], [8, /\b(?:energy|electricity|electric|kwh|kilowatt|consumption)\b/], [8, /\b(?:use|uses|used|using|draw|draws|drawing)\b.*\bpower\b/], [6, /\bhow much power\b|\bpower (?:use|usage|bill|cost)\b/]] },
   { id: 'quality', q: 'How good is our quality?', p: [[8, /\b(?:quality|yield|scrap|scrapped|rejects?|rejected|defects?|defective|rework)\b/], [14, /\b(?:good|bad|scrap|scrapped|rejected|defective|faulty|wasted) (?:parts?|units?|pieces?|ones)\b/], [6, /\bfirst time right\b/]] },
-  { id: 'shift', q: 'How did the last shift go?', p: [[8, /\b(?:last|previous|night|early|late|day|morning|evening|this|other)(?: night's)? shift\b|\bhand ?over\b|\bhanding over\b/], [4, /\bshifts?\b/], [8, /\bcrew\b|\bteam before\b|\bovernight\b|\b(?:good|bad|quiet|busy) night\b/], [10, /\bsign(?:ed)?[ -]?offs?\b/], [6, /\blast night\b(?!.*\b(?:stop|stopped)\b)/]] },
+  { id: 'shift', q: 'How did the last shift go?', p: [[8, /\b(?:how|what)\b.*\b(?:nights|days|earlies|lates)\b.*\b(?:get on|go|do|leave)\b/], [8, /\b(?:last|previous|night|early|late|day|morning|evening|this|other)(?: night's)? shift\b|\bhand ?over\b|\bhanding over\b/], [4, /\bshifts?\b/], [8, /\bcrew\b|\bteam before\b|\bovernight\b|\b(?:good|bad|quiet|busy) night\b/], [10, /\bsign(?:ed)?[ -]?offs?\b/], [6, /\blast night\b(?!.*\b(?:stop|stopped)\b)/]] },
   { id: 'found', q: 'What have you found?', p: [[8, /\bout of (?:it|this|halberd|you)\b|\bworth (?:having|paying for)\b|\bwhat (?:has|have) (?:halberd|you|it) (?:done|given|brought)\b/], [8, /\bwhat (?:have|has|did|do) (?:you|halberd|george) (?:found|find|spot|spotted|notice|noticed|see|seen|caught|catch|flag|flagged)\b/], [7, /\bfindings?\b/], [5, /\b(?:any|what|which|open|new|how many|list)\b.*\b(?:problems?|issues?|warnings?|alerts?|alarms?|faults?)\b(?!.*\bmost\b)/], [6, /\beverything\b.*\bopen\b|\b(?:what|which|all)\b.*\bopen\b(?!.*\border)/], [5, /\bwhat is (?:broken|broke|faulty|playing up|acting up)\b/], [6, /\b(?:gone|went|going|go) wrong\b|\bbad news\b|\bhurting us\b/], [8, /\b(?:you|halberd|george|it)\b.*\b(?:find|found|catch|caught|spot|spotted|notice|noticed)\b/], [6, /\bgood news\b|\bwins\b/], [4, /\bwhat is wrong\b|\banything wrong\b|\bproblems?\b/]] },
-  { id: 'due', q: 'When is the next service?', p: [[9, /\b(?:when|next|due|overdue|how long until|soon)\b.*\b(?:service|serviced|servicing)\b|\bservice\b.*\b(?:due|when|next|overdue|soon)\b/], [5, /\boverdue\b/]] },
+  { id: 'due', q: 'When is the next service?', p: [[9, /\bdue (?:a |for )?(?:grease|greasing|oil|check|calibration)\b/], [9, /\b(?:when|next|due|overdue|how long until|soon)\b.*\b(?:service|serviced|servicing)\b|\bservice\b.*\b(?:due|when|next|overdue|soon)\b/], [5, /\boverdue\b/]] },
   { id: 'define', q: 'What does that mean?', p: [[14, /\bdifference between\b/], [7, /\bwhat (?:does|do|is|are)\b.*\b(?:mean|means|stand for|meaning)\b|\bmeaning of\b|\bdefine\b|\bdefinition of\b|\bexplain\b|\bhow (?:is|are|do you|does)\b.*\b(?:worked out|work out|calculated|calculate|measured|measure)\b/]] },
+  // The questions a factory manager asks, about more than one record at once.
+  { id: 'target', q: "What is stopping us from meeting today's target?", p: [[16, /\b(?:stopping|preventing|keeping|blocking|holding)\b.*\b(?:us|we)\b.*\b(?:targets?|plan|numbers?|goals?|schedule)\b|\bin the way of\b/], [20, /\bbetween us and\b|\bwhy\b.*\b(?:miss|missing|missed|cannot|not (?:we )?(?:going to )?(?:be )?(?:mak(?:e|ing)|hitting|hit|meeting|meet|reaching|reach|on))\b.*\b(?:targets?|plan|numbers?|goals?)\b/], [12, /\b(?:will|are) we\b.*\b(?:meet|make|making|reach|reaching|miss|missing)\b.*\b(?:targets?|goals?|numbers?)\b|\bwill we get there\b|\bshort\b.*\btoday\b/]] },
+  { id: 'tomorrow', q: 'What should we make tomorrow?', p: [[16, /^(?!.*\b(?:did|made)\b).*\b(?:what|which)\b.*\b(?:make|making|manufacture|produce|producing|run|running|build|building|work on|start|be on|put on|goes? on)\b.*\b(?:tomorrow|next shift|next week|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/], [16, /\bwhat (?:should|will|must|does|do) (?:the )?(?:next |morning |early |late |night |day )?shift (?:make|run|build|start|produce|work on)\b/], [12, /\bplan\b.*\btomorrow\b|\btomorrow(?:'s)?\b.*\b(?:plan|jobs?|orders?|schedule|work)\b|\bwhat is (?:on|next) (?:for )?tomorrow\b/], [12, /\b(?:what|which)\b.*\b(?:jobs?|orders?|parts?)\b.*\bnext\b|\b(?:which|what) (?:part|job|order)s? .*\bfirst\b|\bup next\b|\bwhat order\b.*\bjobs\b|\b(?:jobs?|orders?)\b.*\btomorrow\b/]] },
+  { id: 'materials', q: "Do we have enough material for next week's orders?", p: [[18, /\bmaterials?\b|\braw (?:stock|parts)\b|\bbar stock\b|\bstock levels?\b|\binventory\b|\bstock\b.*\b(?:orders?|next week|jobs?)\b|\b(?:our|the) stock\b/], [16, /\b(?:enough|run out of|running out of|short of|low on|out of|order|buy|need)\b.*\b(?:stock|steel|aluminium|metal|bars?|sheet|film|boxes|cartons|cardboard|wire|blanks|castings|pallets)\b/], [14, /\bin (?:the )?(?:stores?|warehouse)\b|\bwe (?:running )?(?:low|short)(?: on| of)?$|\b(?:arrived|been delivered|turned up)\b/]] },
+  { id: 'allocate', q: 'Where should we use the robots with spare time?', p: [[18, /\bwhere\b(?!.*\b(?:another|new|extra|second|more)\b.{0,12}\brobot).*\b(?:allocat\w*|assign|deploy|redeploy|put|place|move|use|share|send)\b.*\b(?:robots?|arms?|cobots?)\b/], [18, /\b(?:allocat\w*|redeploy|deploy|share out)\b.*\b(?:robots?|arms?|cobots?)\b|\b(?:spare|idle) (?:robots?|arms?|cobots?)\b/], [14, /\bspare (?:time|capacity)\b|\b(?:available|free) robots?\b|\bnothing to do\b|\b(?:sitting|standing) idle\b|\buse\b.*\brobots?\b.*\bbetter\b/], [16, /\b(?:can|could|should) (?:i|we) (?:move|swap|shift)\b.*\b(?:robots?|arms?|cobots?|work)\b|\bwhich\b.*\b(?:robots?|arms?|cells?)\b.*\b(?:take on|do|handle|take)\b.*\bmore\b/]] },
+  { id: 'profit', q: 'Which lines earn the most?', p: [[18, /\bprofit(?:s|able|ability)?\b|\bmargins?\b/], [14, /\b(?:which|what)\b.*\b(?:lines?|products?|parts?|orders?|jobs?|customers?)\b.*\b(?:earns?|makes? (?:us )?(?:the most )?money|worth the most|(?:pays?|makes?|earns?) (?:us )?(?:the )?(?:best|most))\b|\b(?:which|what)\b.*\bworth (?:doing|running|taking)\b|\bwhat do we (?:earn|make) (?:per|on|from|for)\b/]] },
+  { id: 'improve', q: 'What would make the factory more profitable?', p: [[24, /\b(?:increase|improve|raise|boost|grow|more|better)\b.*\bprofit(?:s|able|ability)?\b/], [18, /^(?!.*\bif\b).*\bwhat (?:changes?|improvements?|would|could)\b.*\b(?:increase|improve|raise)\b/], [14, /\bhow (?:can|could|do|should|would) (?:i|we)\b.*\b(?:make more money|save|earn more|improve|do better|(?:cut|reduce|lower|bring down)\b.*\bcosts?)\b|\bwhere (?:can|could|should) (?:i|we) (?:save|cut|improve|gain)\b|\bearn more\b|\bmore money\b|\bhow (?:can|could|do|should|would) (?:i|we)\b.*\b(?:increase|raise|boost|grow)\b|\bways? to (?:save|cut|make|earn|improve|increase)\b/], [14, /\bbiggest (?:win|wins|saving|savings|opportunit\w+|gain|gains|difference|impact|effect)\b|\bquick wins?\b|\bwhat (?:should|could|can|would) (?:i|we|you) change\b/]] },
   // The analysis questions, answered by ask.mjs.
   { id: 'today', q: "What's happening in the factory today?", p: [[8, /\bcraic\b|\bdid i miss\b|\bhave i missed\b|^(?:is )?(?:all|everything) (?:good|ok|okay|well|fine|grand)$|^how (?:is|are) (?:she|he|they|things) (?:running|doing|going|looking|getting on)\b|\bwhat is the (?:story|score|state of play|situation|latest|news)\b|\bwalking into\b|\b(?:tell|show) (?:my|the) (?:boss|manager|owner|director)\b|\bfor the (?:monday |morning |weekly )?meeting\b|\bbring me up to (?:date|speed)\b|\bfill me in\b/], [6, /\b(?:happening|briefing|brief me|summary|summarise|sum (?:it )?up|overview|status|update me|catch me up|what is new|any news)\b/], [6, /\bhow (?:are|is) (?:we|things|it|everything|the factory|the site|the floor|business|today) ?(?:doing|going|looking)?\b|\bhow (?:was|is) (?:today|yesterday|the day|the week)\b|\bwhat is going on\b/]] },
   { id: 'changed', q: 'What changed against last week?', p: [[8, /\bis (?:this|the) (?:week|month) (?:any )?(?:better|worse|up|down)\b|\btrend(?:s|ing)?\b|\b(?:getting|going) (?:better|worse)\b(?!.*@asset)/], [8, /\b(?:beat|better|worse|more|less|fewer|up|down)\b.*\b(?:than |on |against )?last week\b/], [7, /\bchanged\b|\bwhat (?:is|are) changing\b|\b(?:any|the|recent|big|biggest|main) changes?\b|\bdifferent\b|\bcompared?\b.*\b(?:week|before|month)\b|\b(?:against|than|versus|vs|since) last week\b/]] },
   { id: 'output', q: 'Why is output down?', p: [[9, /\bwhy\b.*\b(?:output|production|throughput|we|parts|numbers)\b.*\b(?:down|drop\w*|fall\w*|fell|fewer|less|lower|declin\w*|decreas\w*|slow\w*|behind|low|short|under)\b/], [7, /\b(?:output|production|throughput)\b.*\b(?:down|drop\w*|fall\w*|fell|fewer|less|lower|declin\w*|decreas\w*|behind|low)\b/], [6, /\b(?:behind|under|below|missed|missing) (?:the |our )?(?:target|plan)\b|\bwhat is slowing us\b/]] },
+  { id: 'saved', q: 'What do the robots save us?', p: [[15, /\bhow (?:much|many)\b(?!.*\b(?:could|can|would|should|if|energy|power|you)\b).*\bsav(?:e|es|ed|ing|ings)\b/], [15, /(?:\b(?:robots?|arms?|cobots?|they)|@asset)\b.*\bsav(?:e|es|ed|ing)\b/], [15, /\b(?:labour|labor|wages?)\b.{0,20}\bsav\w+\b|\b(?:net|total|weekly|our) savings?\b/], [12, /\b(?:robots?|arms?|cobots?)\b.*\bworth\b.*\b(?:wages?|labour|labor)\b/]] },
   { id: 'unitcost', q: 'What is our cost per unit?', p: [[14, /\b(?:cost|costs|price)\b.*\b(?:per|a|each|every|one)\b.{0,8}\b(?:unit|part|piece|cycle)\b|\b(?:unit|part) costs?\b/]] },
-  { id: 'cost', q: 'Which robot costs us the most?', p: [[7, /\b(?:which|what)\b.*\b(?:costs?|costing|expensive|dearest)\b|\bmost expensive\b|\brunning costs?\b/], [4, /\bcosts?\b|\bspend(?:ing)?\b|\bmoney\b/]] },
-  { id: 'weakest', q: 'Which assets are not paying back?', p: [[9, /\bwhich\b.*\b(?:replace|get rid of|retire|scrap|sell|drop)\b/], [8, /\broi\b|\bpay(?:ing|s)? (?:us )?back\b|\bpayback\b|\bpaid back\b|\breturn on\b|\bnot worth\b|\bwaste of money\b|\bearning\b/]] },
-  { id: 'downtime', q: 'How much output did we lose to downtime?', p: [[12, /\bdamage in (?:euro|money)\b|\bdown in (?:money|euro)\b|\bhow much (?:are|have) we (?:down|lost|losing)\b/], [8, /\bdowntime\b|\blost (?:output|parts|time|hours|production|money)\b|\b(?:lost|lose|losing)\b.*\b(?:output|parts|time|money|production|stops?|waiting|faults?)\b/], [7, /\bhow (?:much|long|many)\b.*\b(?:lost|lose|losing|waiting|idle|not running|not working)\b/], [14, /\bstop(?:s|ping|ped)?\b.*\b(?:cost|costs|costing)\b|\b(?:cost|costs|costing)\b.*\bstops?\b/], [12, /\b(?:cost|costing|losing|lose|lost|wast\w+)\b.*\btime\b|\btime\b.*\b(?:lost|wasted)\b/]] },
+  { id: 'cost', q: 'Which robot costs us the most?', p: [[20, /\bdrain\b/], [7, /\b(?:which|what)\b.*\b(?:costs?|costing|expensive|dearest)\b|\bmost expensive\b|\brunning costs?\b/], [4, /\bcosts?\b|\bspend(?:ing)?\b|\bmoney\b/]] },
+  { id: 'weakest', q: 'Which assets are not paying back?', p: [[9, /\bpay(?:ing)? for (?:themselves|itself)\b/], [9, /\bwhich\b.*\b(?:replace|get rid of|retire|scrap|sell|drop)\b/], [8, /\broi\b|\bpay(?:ing|s)? (?:us )?back\b|\bpayback\b|\bpaid back\b|\breturn on\b|\bnot worth\b|\bwaste of money\b|\bearning\b/]] },
+  { id: 'downtime', q: 'How much output did we lose to downtime?', p: [[14, /\bstoppages?\b/], [12, /\bdamage in (?:euro|money)\b|\bdown in (?:money|euro)\b|\bhow much (?:are|have) we (?:down|lost|losing)\b/], [8, /\bdowntime\b|\blost (?:output|parts|time|hours|production|money)\b|\b(?:lost|lose|losing)\b.*\b(?:output|parts|time|money|production|stops?|waiting|faults?)\b/], [7, /\bhow (?:much|long|many)\b.*\b(?:lost|lose|losing|waiting|idle|not running|not working)\b/], [14, /\bstop(?:s|ping|ped)?\b.*\b(?:cost|costs|costing)\b|\b(?:cost|costs|costing)\b.*\bstops?\b|\bwhere (?:are|do) we (?:losing|lose)\b|\bwhere is the waste\b/], [12, /\b(?:cost|costing|losing|lose|lost|wast\w+)\b.*\btime\b|\btime\b.*\b(?:lost|wast(?:ed|ing))\b/]] },
   { id: 'faults', q: 'Which assets have the most faults?', p: [[8, /\b(?:most|many|which|what)\b.*\b(?:faults?|failures?|fails?|failed|failing|errors?|breaks? down|breakdowns?)\b/], [5, /\bfaults?\b|\bfailures?\b|\bfailed tasks?\b|\berrors?\b/]] },
   { id: 'unusual', q: 'Is anything unusual?', p: [[8, /\bunusual\b|\banomal\w+\b|\bstrange\b|\bodd\b|\bweird\b|\babnormal\b|\bout of the ordinary\b/]] },
-  { id: 'maintenance', q: 'What maintenance comes first?', p: [[7, /\bmaintenance\b|\bmaintain\b|\bservicing\b|\binspect\w*\b|\bupkeep\b|\boverhaul\b|\brepairs? (?:first|needed|to do)\b/], [4, /\bservice\b|\brepairs?\b/]] },
+  { id: 'maintenance', q: 'What maintenance comes first?', p: [[7, /\bmaintenance\b|\bmaintain\b|\bservicing\b|\binspect\w*\b|\bupkeep\b|\boverhaul\b|\brepairs? (?:first|needed|to do)\b|\bneeds? (?:a |an |the )?(?:mechanic|fitter|technician|engineer|servicing)\b/], [4, /\bservice\b|\brepairs?\b/]] },
   { id: 'util10', q: 'What if utilisation went up 10%?', p: [[8, /\bwhat if\b|\bif (?:we|utilisation|i)\b.*\b(?:more|up|increased?|10)\b|\butilisation\b.*\b(?:up|more|increase|raise)\b/]] },
   { id: 'compare', q: 'How do the robots compare?', p: [[9, /\b(?:which|what)\b.*\b(?:robot|machine|cell|arm)s?\b.*\b(?:best|worst|weakest|strongest|top|bottom|slowest|fastest|busiest|least)\b|\b(?:best|worst|top|weakest|busiest|slowest|fastest) (?:robot|machine|cell|arm|performer)\b|\bcompare\b.*\b(?:robots?|cells?|arms?|machines?)\b|\brank\b|\bhow do the (?:robots|cells) compare\b/]] },
   { id: 'line', q: 'Which line is doing worst?', p: [[8, /\b(?:which|what|worst|best) (?:line|area)\b|\blines?\b.*\b(?:worst|behind|best|slowest|furthest)\b/]] },
-  { id: 'invest', q: 'Where should we add a robot?', p: [[8, /\b(?:add|buy|get|need|another|new|second|extra)\b.{0,12}\b(?:robot|arm|cobot)\b|\bbottleneck\b|\bcapacity\b|\bslowest (?:robot|cell|step)\b|\bwhat (?:is )?holding (?:us|the line) back\b|\bweakest link\b|\bslow(?:s|ing)\b.*\b(?:line|us|production|things)\b|\b(?:can|could) we\b.*\b(?:faster|quicker|more)\b|\bmake more\b/]] },
+  { id: 'invest', q: 'Where should we add a robot?', p: [[8, /\bpinch point\b/], [8, /\b(?:add|buy|get|need|another|new|second|extra)\b.{0,12}\b(?:robot|arm|cobot)\b|\bbottleneck\b|\bcapacity\b|\bslowest (?:robot|cell|step)\b|\bwhat (?:is )?holding (?:us|the line) back\b|\bweakest link\b|\bslow(?:s|ing)\b.*\b(?:line|us|production|things)\b|\b(?:can|could) we\b.*\b(?:faster|quicker|more)\b|\bmake more\b/]] },
 ];
 const GREET = /^(?:hi|hello|hey|hiya|howya|good (?:morning|afternoon|evening|day)|morning|afternoon|evening)(?: (?:there|george|all|again))*[.?]*$|^how are you(?: today| doing| george)*\??$/;
 const THANKS = /^(?:ok |okay |great |perfect |lovely |brilliant )?(?:thanks|thank you|thank you very much|cheers|ta|nice one|good job|well done|great|perfect|brilliant|got it|ok|okay|grand|good)(?: (?:george|a lot|so much|for that|that is all|that is great|very much))*[.!]*$/;
+// The questions a factory manager asks most, offered on George's page. Materials is left out: Halberd sees no stock yet.
+// more: what takes the place of a question the site can't answer yet.
+export const STARTERS = [{ title: 'Today', ids: ['target', 'first', 'maintenance'], more: ['made', 'fleet', 'stops'] }, { title: 'The week ahead', ids: ['orders', 'tomorrow', 'allocate'], more: ['invest', 'spares'] }, { title: 'Money', ids: ['saved', 'cost', 'improve'], more: ['profit', 'downtime', 'power'] }];
 export const QUESTIONS = Object.fromEntries([...TALK.map(t => [t.id, t.q]), ['hello', 'Hello'], ['thanks', 'Thanks']]);
+// The questions that compare robots, as they read where there is only one. n: what people call it.
+const ONE_Q = { fleet: n => `Is ${n} working?`, cost: n => `What does ${n} cost us?`, weakest: n => `Is ${n} paying back?`, saved: n => `What does ${n} save us?`, faults: n => `What faults did ${n} have?`, allocate: n => `Does ${n} have spare time?`, invest: () => 'Should we add a robot?', power: n => `How much energy does ${n} use?` };
+// A question in the words that fit a site. rows: its robots and machines.
+export function questionOn(id, rows = []) { const bots = rows.filter(r => r.kind !== 'machine'); return bots.length === 1 && ONE_Q[id] ? ONE_Q[id](sayName(bots[0], rows)) : QUESTIONS[id]; }
+const fits = (list, rows) => list.map(f => f.q === QUESTIONS[f.id] ? { ...f, q: questionOn(f.id, rows) } : f);
 // Questions about one robot or machine; and those that are about "it": the subject of the last answer, or of the page.
 const ON_ASSET = new Set(['problem', 'todo', 'since', 'sure', 'person', 'repair', 'worth', 'stops', 'spares', 'made', 'due', 'power', 'task', 'define']);
 const ABOUT_IT = new Set(['problem', 'todo', 'since', 'sure', 'person', 'worth']);
@@ -208,8 +243,11 @@ export function understand(text, { rows = [], orders = [], last = null, here = n
     const r = rows.find(x => x.id === last.subject); if (last.finding) return { go: `#/finding/${encodeURIComponent(last.finding)}`, id: null, assetId: last.subject || null }; if (r) return { go: r.href, id: null, assetId: r.id };
   }
   const more = /^(?:and|what about|how about|and what about|same for|and for|or)\b/.test(q);
-  const it = /\b(?:it|its|that|this|here|he|she|him|them)\b/.test(q), thisOne = /\b(?:this|here)\b(?: (?:robot|machine|cell|one|arm))?/.test(q) && !/\bthis (?:week|month|morning|shift|year|afternoon|evening)\b/.test(q);
-  const subject = row?.id || (thisOne && here?.assetId) || (it && last?.subject) || (it && here?.assetId) || null;
+  // "This week" is a time, not the robot on the page.
+  const plain = q.replace(/\bthis (?:week|month|morning|shift|year|afternoon|evening|time)\b/g, ' '), thisOne = /\b(?:this|here)\b/.test(plain);
+  // Where there is only one robot, "it" and "the robot" are that one before anything has been asked.
+  const only = rows.length === 1 ? rows[0].id : null, named = only && /\b(?:the|our|my) (?:robot|arm|cobot)\b/.test(plain), it = named || /\b(?:it|its|that|this|here|he|she|him|them)\b/.test(plain);
+  const subject = row?.id || (thisOne && here?.assetId) || (it && last?.subject) || (it && here?.assetId) || ((named || /\b(?:it|its|that|him|them)\b/.test(plain)) && only) || null;
   const mk = (id, o = {}) => ({ id, assetId: ON_ASSET.has(id) || id === 'asset' ? subject : row?.id || null, ...(o.about ? { about: o.about } : {}), ...(order ? { order } : {}) });
   // Short follow-ups: "why?", "and Cell 2?".
   if (/^(?:but |and |so )?(?:why|how come|why is that|why so|why not|for what reason|what caused (?:it|that|this)|what is causing (?:it|that|this)|reason)$/.test(q) || (/^why\b/.test(q) && q.split(' ').length <= 4 && it && !row && last)) {
@@ -229,6 +267,8 @@ export function understand(text, { rows = [], orders = [], last = null, here = n
   if (alone && ['volume', 'throughput'].includes(fig) && whenIn(q)) return mk('made', { about: whenIn(q) });
   if (best === 'define' || (alone && !(/our|my|the/.test(term[1] || '') && ['quality', 'power', 'downtime', 'unitcost', 'weakest', 'stops', 'found'].includes(best)))) {
     if (fig) return mk('define', { about: fig }); if (word) return mk('define', { about: word });
+    // "What does that mean?" after an answer about a problem asks for its reasons.
+    if (best === 'define' && !row && it) return last?.finding && last.subject ? { id: 'problem', assetId: last.subject, about: 'why' } : { id: 'define', assetId: null };
     if (best === 'define') best = null;
   }
   if (!best && fig && (row || /\b(?:our|we|what|how|is)\b/.test(q) || q.split(' ').length <= 3)) return mk('define', { about: fig });
@@ -237,15 +277,22 @@ export function understand(text, { rows = [], orders = [], last = null, here = n
   if (row) {
     if (best === 'cannot' || best === 'orders') return mk(best);
     if (['first', 'found', 'maintenance', 'faults', 'unusual'].includes(best)) return mk('problem');
-    if (best === 'cost' || best === 'weakest' || best === 'unitcost') return { id: 'asset', assetId: row.id, about: 'cost' };
+    if (['cost', 'weakest', 'unitcost', 'profit', 'saved'].includes(best)) return { id: 'asset', assetId: row.id, about: 'cost' };
+    if (['target', 'tomorrow', 'materials', 'allocate', 'improve'].includes(best)) return { id: best, assetId: null };
     if (best && ON_ASSET.has(best)) return mk(best, { about: best === 'made' ? whenIn(q) : null });
     if (fig && /\b(?:how|what)\b/.test(q)) return mk('define', { about: fig });
     return { id: 'asset', assetId: row.id };
   }
   if (!best) return n0Words(q) && it && subject ? { id: 'asset', assetId: subject } : null;
+  // "It" on a robot's page, or after an answer about one, is that robot, unless the words name the whole site.
+  if (subject && /\b(?:it|its|(?:this|that) (?:one|robot|machine|arm))\b/.test(plain) && !/\b(?:factory|site|floor|plant|shop|whole|everything|everyone)\b/.test(q)) {
+    if (best === 'today') return { id: 'asset', assetId: subject };
+    if (['found', 'maintenance', 'faults', 'unusual'].includes(best)) return { id: 'problem', assetId: subject };
+    if (['cost', 'weakest', 'unitcost', 'profit', 'saved'].includes(best)) return { id: 'asset', assetId: subject, about: 'cost' };
+  }
   // "What is wrong with it?" with nothing to be "it" is a question about the whole floor.
   if (best === 'todo' || best === 'problem') return { id: subject ? best : best === 'todo' ? 'first' : 'found', assetId: subject };
-  if (ABOUT_IT.has(best) && !subject) return best === 'worth' ? { id: 'downtime', assetId: null } : best === 'person' ? { id: 'found', assetId: null, about: 'person' } : best === 'sure' ? { id: 'reads', assetId: null } : null;
+  if (ABOUT_IT.has(best) && !subject) return best === 'worth' ? { id: 'downtime', assetId: null } : best === 'person' ? { id: 'found', assetId: null, about: 'person' } : best === 'sure' ? { id: 'reads', assetId: null } : best === 'since' ? { id: 'since', assetId: null } : null;
   if (best === 'stops' && it && subject) return { id: 'stops', assetId: subject };
   if (best === 'made') return mk('made', { about: whenIn(q) || (/\bon (?:track|target|plan)\b|\bto plan\b/.test(q) ? 'plan' : null) });
   return mk(best);
@@ -255,36 +302,98 @@ const n0Words = q => q.split(' ').length <= 6;
 
 // ---- Answering -----------------------------------------------------------------------------------------------------------------
 const askable = (id, assetId = null, q = null, about = null) => ({ id, assetId, ...(about ? { about } : {}), q: q || QUESTIONS[id] });
-const shortName = n => { const i = String(n).search(SHORT); return i >= 3 ? n.slice(0, i) : n; };
-// The name people use for it: "Cell 3" for "Cell 3: deburr and pack", unless a machine or another robot shares it.
-export function sayName(row, rows = []) {
-  if (!row) return 'it';
-  const s = shortName(row.name); return s !== row.name && rows.filter(r => shortName(r.name) === s && (r.kind !== 'machine' || row.kind === 'machine')).length === 1 ? s : row.name;
+
+// A site's first weeks. What a question needs before its answer means anything: a connected robot, that robot's normal (its
+// first 3 days), or whole weeks. Anything not listed can be answered from the first hour.
+const HOUR = 3600, NEEDS = { first: 3, found: 3, problem: 3, todo: 3, since: 3, sure: 3, person: 3, worth: 3, repair: 3, maintenance: 3, cost: 7, unitcost: 7, weakest: 7, compare: 7, util10: 7, improve: 7, invest: 7, allocate: 7, unusual: 7, changed: 14, output: 14, spares: 28 };
+const AFTER = { 3: 'after its first 3 days', 7: 'after its first full week', 14: 'after its first two full weeks', 28: 'after its first 4 weeks' }, NO_DATA = new Set(['hello', 'thanks', 'who', 'help', 'reads', 'cannot', 'task', 'send', 'define', 'materials']);
+const WHY = { unusual: 'I compare each day with at least 5 working days before it.', invest: 'I judge how busy a robot is over one full week.', allocate: 'I judge how busy a robot is over one full week.', compare: 'I compare robots over one full week.', 14: 'I compare one full week with the week before it.', 28: 'Wear in a joint only shows over 4 weeks or more.', 7: 'I work out costs from one full week of hours.' };
+// Said in place of "at its normal" for a robot in its first 3 days. list: the ones still being learned; all: everything here.
+function learning(list, all, tz) {
+  if (!list.length) return '';
+  const until = Math.max(0, ...list.map(r => r.learnUntil || 0)), whole = list.length === all.length, names = list.slice(0, 3).map(r => sayName(r, all));
+  const who = list.length > 3 ? `${pl(list.length, 'robot')}` : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return `I'm still learning what normal looks like for ${who}${whole ? ', so it is too early to call anything a problem' : ''}. Findings ${whole ? '' : `on ${list.length === 1 ? 'it' : 'them'} `}start ${until ? `on ${dayIn(until, tz)}` : 'after 3 days of data'}.`;
+}
+// A robot connected less than a full week ago has no week to price or compare.
+const isNew = (r, now) => r?.since != null && !!now && r.since > now - 7 * DAY + HOUR;
+
+// The questions to offer first on this site: the groups in STARTERS, with only what it can answer now, in words that fit it.
+// A target needs a target or orders to measure against, and earnings need more than one robot to set side by side.
+const SUITS = { target: c => (c.lines || []).some(l => l.target) || c.orders?.rows?.length > 0, profit: c => (c.rows || []).filter(r => r.kind !== 'machine').length > 1 };
+export function starters(ctx = {}) {
+  const all = [...(ctx.rows || []), ...(ctx.machines || [])], young = all.every(r => r.level === 'learning');
+  if (!all.length) return [{ title: 'Before the first robot', asks: ['help', 'reads', 'who'].map(id => askable(id)) }];
+  const can = id => SUITS[id] ? SUITS[id](ctx) : !(young && NEEDS[id] === 3) && !!reply({ id, assetId: null }, ctx)?.enough;
+  return STARTERS.map(g => { const ids = []; for (const id of [...g.ids, ...g.more]) if (ids.length < 3 && can(id)) ids.push(id); return { title: g.title, asks: ids.map(id => askable(id, null, questionOn(id, all))) }; }).filter(g => g.asks.length);
 }
 
+// A cell, line or robot asked for by a number this site doesn't have, as people write it: "Cell 9", "H-099". Its robots,
+// machines, areas, lines and orders are known, and so is a number that counts something ("8 hours", "10% more"). null: none.
+const STRAY = /\b(cell|line|station|robot|machine|arm|cobot|conveyor|lathe|mill|press|h|amr)[ -]?(\d{1,4})\b(?! ?(?:%|percent|parts?|pieces?|units?|cycles?|hours?|days?|weeks?|shifts?|minutes?|times|more|or)\b| ?%)/;
+export function stray(text, ctx = {}) {
+  const all = [...(ctx.rows || []), ...(ctx.machines || [])], m = STRAY.exec(tidy(text)); if (!m || !all.length || whichAsset(text, all).row) return null;
+  const known = [...all.flatMap(r => [r.name, r.id, r.area, r.home, r.line]), ...(ctx.lines || []).map(l => l.id), ...(ctx.orders?.rows || []).map(o => o.name)].filter(Boolean), same = new RegExp(`(?:^|[^a-z])${m[1]}[ -]?0*${+m[2]}(?![0-9])`);
+  return known.some(n => same.test(tidy(n))) ? null : /^(?:h|amr)$/.test(m[1]) ? `${m[1].toUpperCase()}-${m[2]}` : `${cap(m[1])} ${+m[2]}`;
+}
+
+// An answer, with what a reader needs to know about the time behind it: that there is no robot yet, that it is too early, that
+// a new robot isn't in it, or that no shifts are set so planned time is worked out from the hours a robot runs.
 export function reply(turn, ctx = {}) {
+  const a = framed(turn, ctx), all = [...(ctx.rows || []), ...(ctx.machines || [])], gone = a && turn.text && !turn.assetId && !NO_DATA.has(turn.id) ? stray(turn.text, ctx) : null, bots = all.filter(r => r.kind !== 'machine');
+  if (gone) a.blocks = [B('say', `There is no ${gone} on this site, so this is about ${bots.length === 1 ? sayName(bots[0], all) : 'all of its robots'}.`), ...a.blocks];
+  return a && { ...a, q: a.q && a.q === QUESTIONS[a.id] ? questionOn(a.id, all) : a.q, follow: fits(a.follow || [], all) };
+}
+function framed(turn, ctx) {
+  const id = turn?.id, rows = ctx.rows || [], all = [...rows, ...(ctx.machines || [])], tz = ctx.tz || 'UTC', bots = rows.filter(r => r.kind !== 'machine'), asset = turn?.assetId ? all.find(r => r.id === turn.assetId) : null;
+  const plainly = o => ({ id, period: '', enough: false, next: [], follow: [], subject: null, finding: null, q: QUESTIONS[id] || '', ...o });
+  if (QUESTIONS[id] && !NO_DATA.has(id) && !all.length) return plainly({ blocks: [B('fact', `No robot is connected yet, so I have nothing to read. Connect one and I can answer this ${AFTER[NEEDS[id]] || 'from its first hour'}.`)], next: [{ text: 'Connect a robot', href: '#/connect' }], follow: [askable('help'), askable('reads'), askable('who')] });
+  const need = id === 'asset' && turn.about === 'cost' ? 7 : NEEDS[id] > 3 ? NEEDS[id] : 0, from = asset?.since ?? ctx.since;
+  if (need && from != null && ctx.now && from > ctx.now - need * DAY + HOUR && !(bots.length === 1 && ['compare', 'weakest'].includes(id))) {
+    const who = asset || (all.length === 1 ? all[0] : null);
+    return plainly({ q: id === 'asset' ? `What does ${sayName(asset, all)} cost us?` : QUESTIONS[id], subject: asset?.id || null, blocks: [B('fact', `It is too early to say. ${WHY[id] || WHY[need]}`), B('fact', `${who ? cap(sayName(who, all)) : 'The first robot'} was connected on ${dayIn(from, tz)}. Ask me again from ${dayIn(from + need * DAY, tz)}.`)], follow: [askable('made'), askable('fleet'), askable(need === 7 ? 'downtime' : 'found')] });
+  }
+  const a = answer(turn, ctx); if (!a?.enough) return a;
+  const more = [], next = a.next || [], fresh = ['cost', 'unitcost', 'weakest', 'util10', 'improve', 'invest', 'allocate', 'compare'].includes(id) ? bots.filter(r => isNew(r, ctx.now)) : [];
+  if (fresh.length) more.push(B('fact', fresh.length === 1 ? `${cap(sayName(fresh[0], all))} isn't in this yet: it was connected on ${dayIn(fresh[0].since, tz)}, and I need a full week.` : `${n0(fresh.length)} robots connected in the last week aren't in this yet: I need a full week.`, fresh[0].href));
+  const planned = ctx.noShifts && id !== 'shift' && a.blocks.some(b => /\bplanned (?:time|hours)\b|\bits plan\b|\bOEE\b|\bfaults and waiting\b/i.test(b.text));
+  if (planned) more.push(B('say', `No shifts are set, so ${bots.length === 1 ? 'its planned time is the hours it usually runs' : 'planned time is the hours each robot usually runs'}.`));
+  return more.length ? { ...a, blocks: [...a.blocks, ...more], next: planned ? [...next, { text: 'Set your shifts', href: '#/settings' }] : next } : a;
+}
+function answer(turn, ctx = {}) {
   const rows = ctx.rows || [], machines = ctx.machines || [], all = [...rows, ...machines], tz = ctx.tz || 'UTC';
+  const bots = rows.filter(r => r.kind !== 'machine'), one = bots.length === 1 ? bots[0] : null, young = all.filter(r => r.level === 'learning');
   const id = turn?.id, asset = turn?.assetId ? all.find(r => r.id === turn.assetId) || null : null, F = ctx.findings || null;
-  const day = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+  const day = t => dayIn(t, tz);
   const dshort = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
   const clock = t => new Date(t * 1000).toLocaleTimeString('en-IE', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
   const name = r => sayName(r, all), per = ctx.period || 'in the last 7 days', page = f => `#/finding/${encodeURIComponent(f.id)}`;
-  const out = o => ({ id, period: '', enough: true, blocks: [], next: [], follow: [], subject: asset?.id || null, finding: null, q: QUESTIONS[id] || '', ...o });
+  const Name = r => cap(name(r)), rowOf = s => all.find(r => r.id === s);
+  // An answer. A line that was already said in it is left out.
+  const out = o => { const said = new Set(); return { id, period: '', enough: true, next: [], follow: [], subject: asset?.id || null, finding: null, q: QUESTIONS[id] || '', ...o, blocks: (o.blocks || []).filter(b => b && !said.has(b.text) && said.add(b.text)) }; };
   const mine = asset && F ? F.filter(f => f.subject === asset.id) : [], openOnes = mine.filter(f => f.open);
-  const lead = f => `${name(all.find(r => r.id === f.subject) || { name: f.name })}: ${low(f.title)}.`;
+  const lead = f => `${Name(rowOf(f.subject) || { name: f.name })}: ${low(f.title)}.`;
+  // One thing that needs someone, with its record when there is one: who it is, what it is and what was read.
+  const look = i => { const g = F ? findFinding(F, i.id) : null, r = rowOf(i.subject), service = /^service/i.test(i.title), due = !r?.service ? low(i.fact || i.title) : r.service.overdue ? 'its service is overdue' : `service due in about ${pl(Math.round(r.service.hours), 'running hour')}`;
+    return { i, g, r, service, who: name(r || { name: i.name }), what: service ? due.replace(/\.$/, '') : low(g ? g.title : i.title), read: service ? '' : reading(g, i.fact), href: g ? page(g) : r?.href }; };
+  // Parts so far today, and how that compares with the same time a week ago.
+  const soFar = M => { const T = M.today; return T ? [B('fact', `${Pl(T.parts, M.unit || 'part')} so far today${M.eurPerPart > 0 ? `, worth ${eur(T.parts * M.eurPerPart)}` : ''}.`, '#/production'), ...(T.last ? [B('calculated', `That is ${Math.abs(T.parts / T.last - 1) < 0.005 ? 'level with' : `${pc(Math.abs(T.parts / T.last - 1))} ${T.parts > T.last ? 'more' : 'fewer'} than`} the same time last ${T.day || 'week'}.`)] : [])] : []; };
   const sure = f => f.sure === 'clear' ? 'The change in the readings is clear' : f.sure === 'likely' ? 'The readings have likely changed' : 'It is early: only a few readings show it';
   const stage = f => ({ new: 'Nobody has confirmed it yet.', confirmed: `${f.steps.confirmed?.by || 'Someone'} confirmed it. No repair is approved yet.`,
     approved: `${f.steps.approved?.by || 'Someone'} approved the repair on ${f.steps.approved ? dshort(f.steps.approved.at) : 'an earlier day'}${f.steps.approved?.owner ? ` and ${f.steps.approved.owner} has it` : ''}. Nobody has marked it done.`,
     checking: `${f.steps.done?.by || 'Someone'} marked it done on ${f.steps.done ? dshort(f.steps.done.at) : 'an earlier day'}. I need ${pl(f.result?.need || 1, 'more running hour')} to check it.`,
     still: 'It was repaired, but the readings still show it.' })[f.state] || '';
   const wrap = a => asset ? withNotes(a, ctx, asset.id) : a;
+  // Nothing to report: said of the robots whose normal is known, and which ones are still being learned.
+  const learn = list => { const t = learning(list, all, tz); return t ? [B('fact', t)] : []; }, calm = text => young.length && young.length === all.length ? learn(young) : [B('fact', text), ...learn(young)];
+  const known = all.filter(r => !young.includes(r)), kinds = machines.length ? ['robot and machine', 'robots and machines'] : ['robot', 'robots'], these = l => l.length === 1 ? name(l[0]) : pl(l.length, ...kinds);
 
   if (id === 'hello') {
     const o = opening(ctx, null);
     return out({ q: 'Hello', blocks: [B('say', `Hello. ${o.text}`)], follow: o.ask });
   }
   if (id === 'thanks') return out({ q: 'Thanks', blocks: [B('say', 'You\'re welcome.')] });
-  if (id === 'who') return out({ blocks: [B('say', 'I\'m George, Halberd\'s assistant. I read what the robots and machines on this site record, and I answer from it.'),
+  if (id === 'who') return out({ blocks: [B('say', `I'm George, Halberd's assistant. I read what the ${machines.length ? 'robots and machines on this site record' : one ? 'robot on this site records' : 'robots on this site record'}, and I answer from it.`),
     B('say', 'I work from built-in rules and sums. I\'m not a language model, so when the data can\'t answer something I say so.'),
     B('say', 'I can suggest a job, but a person approves it. I can\'t start, stop or change a machine.'),
     B('say', 'The name is Saint George\'s. The armourers of Florence had him carved for a niche with his shield, which is why I stand in one.')], follow: [askable('help'), askable('reads')] });
@@ -292,8 +401,9 @@ export function reply(turn, ctx = {}) {
     B('say', 'Today: parts made, which robots are working, whether the orders go out on time and how the last shift went.'),
     B('say', 'Problems: what I found, what to do first, why a robot stopped and whether a repair worked.'),
     B('say', 'Money: what a robot costs, what stopped time costs and what a repair gave back.'),
+    B('say', 'Planning: what to make tomorrow, where a robot has spare time and what would earn more.'),
     B('say', 'Any robot or machine by its name, and what a figure such as OEE means.')], follow: [askable('first'), askable('found'), askable('orders')] });
-  if (id === 'reads') return out({ blocks: [B('say', 'Each robot is read 10 times a second and kept as one summary an hour. Machines send an hourly summary too.'),
+  if (id === 'reads') return out({ blocks: [B('say', `Each robot is read 10 times a second and kept as one summary an hour.${machines.length ? ' Machines send an hourly summary too.' : ''}`),
     B('say', 'A robot\'s normal is its own first 3 days. I compare the last 7 days with that.'),
     B('say', 'Every line I give says what it is. A fact was read, calculated is worked out from readings, and an estimate has a price or a typical value in it.'),
     ...(ctx.site?.demo ? [B('say', 'This is the demo factory, so all of its data is simulated.')] : [])],
@@ -316,24 +426,29 @@ export function reply(turn, ctx = {}) {
     if (turn.about === 'cost' && asset.kind !== 'machine') { const a = ask('asset', ctx, asset.id), money = a.blocks.filter(b => b.kind === 'estimate'); if (money.length) return wrap(out({ q: `What does ${name(asset)} cost us?`, blocks: money, next: [{ text: 'Open Financials', href: '#/financials' }], follow: [askable('cost'), askable('worth', asset.id, `What are its problems costing?`)] })); }
     const f = openOnes[0], blocks = [], r = asset, st = String(r.status || '').toLowerCase();
     const s = r.kind === 'machine' ? (r.level === 'act' || r.level === 'watch' ? 'needs a look' : r.level === 'learning' ? 'is still being learned' : 'is at its normal') : st ? `is ${st}` : 'is not reporting';
-    blocks.push(B('fact', `${r.name} ${s}${openOnes.length ? `, with ${openOnes.length === 1 ? 'one thing' : `${openOnes.length} things`} to look at` : r.kind === 'machine' ? '' : ' and every check is at its normal'}.`, r.href));
+    blocks.push(B('fact', `${Name(r)} ${s}${openOnes.length ? `, with ${openOnes.length === 1 ? 'one thing' : `${openOnes.length} things`} to look at` : r.kind === 'machine' || r.level === 'learning' ? '' : ' and every check is at its normal'}.`, r.href));
     if (r.availability != null) blocks.push(B('calculated', `It ran for ${pc(r.availability)} of its planned time ${per}${r.oee != null ? `, with an OEE of ${pc(r.oee)}` : ''}.`));
-    if (f) { blocks.push(B('fact', `${f.title}. ${f.now || f.fact}`, page(f))); for (const g of openOnes.slice(1, 3)) blocks.push(B('fact', `${g.title}.`, page(g))); blocks.push(B('recommendation', f.next, page(f))); }
+    if (f) { blocks.push(B('fact', `${f.title}. ${reading(f)}`, page(f))); for (const g of openOnes.slice(1, 3)) blocks.push(B('fact', `${g.title}.`, page(g))); blocks.push(B('recommendation', f.next, page(f))); }
+    if (r.level === 'learning') blocks.push(...learn([r]));
     if (r.service?.days != null) blocks.push(B('prediction', r.service.overdue ? 'Its service is overdue.' : `Its next service is due in about ${pl(r.service.days, 'working day')}.`, '#/maintenance'));
     return wrap(out({ q: `How is ${name(r)} doing?`, period: '', blocks, finding: f?.id || null, next: [{ text: `Open ${name(r)}`, href: r.href }],
-      follow: f ? [askable('todo', r.id), askable('worth', r.id), askable('since', r.id)] : [askable('made', r.id, `How many parts did ${name(r)} make?`), askable('due', r.id, `When is its next service?`)] }));
+      follow: f ? [askable('todo', r.id), askable('worth', r.id), askable('since', r.id)] : r.kind === 'machine' ? [askable('first'), askable('fleet')] : [askable('made', r.id, `How much did ${name(r)} make?`), askable('due', r.id, 'When is its next service?')] }));
   }
   if (['problem', 'todo', 'since', 'sure', 'person', 'worth'].includes(id)) {
-    if (!asset) return out({ enough: false, blocks: [B('say', 'Which robot or machine do you mean? Use its name, like "What is wrong with Cell 3?"')], follow: [askable('first'), askable('found')] });
+    // Nothing to be "it": offer what is open by name, so one press asks it properly.
+    if (!asset) { const seen = new Set(), some = (F || []).filter(f => f.open && rowOf(f.subject) && !seen.has(f.subject) && seen.add(f.subject)).slice(0, 3), Q = { problem: 'What is wrong with', todo: 'What should we do about', since: 'When did it start on', sure: 'How sure are you about', person: 'Who is on', worth: 'What is it costing us on' }[id];
+      return out({ enough: false, blocks: [B('say', `Which robot or machine do you mean? ${some.length ? 'These have something open.' : 'Use its name in the question.'}`)], follow: some.length ? some.map(f => askable(id, f.subject, `${Q} ${name(rowOf(f.subject))}?`)) : [askable('first'), askable('found')] }); }
     const f = openOnes[0] || mine.find(x => x.state === 'fixed') || mine[0], q = { problem: `What is wrong with ${name(asset)}?`, todo: `What should we do about ${name(asset)}?`, since: `When did it start on ${name(asset)}?`, sure: `How sure are you about ${name(asset)}?`, person: `Who is on ${name(asset)}?`, worth: `What is it costing us on ${name(asset)}?` }[id];
+    if (!f && id === 'sure') return answer({ id: 'reads' }, ctx);
     if (!f || (id === 'problem' && !openOnes.length)) {
-      const an = (ctx.anom?.list || []).filter(a => a.asset.id === asset.id), checked = F ? 'every check is at its normal' : 'no check is flagged';
-      return wrap(out({ q, blocks: [B('fact', `Nothing I can see: ${checked}.`, asset.href), ...an.slice(0, 2).map(a => B('calculated', `One thing is unusual for it: ${a.text}`, asset.href)), ...(f ? [B('fact', `The last one was "${low(f.title)}", ${f.state === 'fixed' ? 'which was repaired and checked' : 'which went back to normal'}.`, page(f))] : [])],
+      const an = id === 'problem' ? noEcho(ctx.anom?.list || []).filter(a => a.asset.id === asset.id) : [], checked = F ? 'every check is at its normal' : 'no check is flagged', lost = id === 'worth' ? (ctx.econ?.lost || []).find(x => x.row.id === asset.id) : null;
+      const none = { problem: `Nothing I can see: ${checked}.`, todo: `Nothing needs doing on ${name(asset)}: ${checked}.`, since: `Nothing is open on ${name(asset)}: ${checked}.`, person: `Nothing is open on ${name(asset)}, so there is no job for anyone.`, worth: `Nothing is open on ${name(asset)}, so there is no problem to price.` }[id];
+      return wrap(out({ q, blocks: [...(asset.level === 'learning' ? learn([asset]) : [B('fact', none, asset.href)]), ...(lost?.lostMin >= 6 ? [B('calculated', `It lost ${(lost.lostMin / 60).toFixed(1)} h to faults and waiting ${per}.`, asset.href)] : []), ...an.slice(0, 2).map(a => B('calculated', `${a.days > 1 ? `For ${n0(a.days)} days from ${day(a.from + DAY / 2)}` : `On ${day(a.day + DAY / 2)}`} it ${oddly(a, asset.kind === 'arm')}.`, asset.href)), ...(f ? [B('fact', `The last one was "${low(f.title)}", ${f.state === 'fixed' ? 'which was repaired and checked' : 'which went back to normal'}.`, page(f))] : [])],
         next: [{ text: `Open ${name(asset)}`, href: asset.href }], follow: [askable('asset', asset.id, `How is ${name(asset)} doing?`), askable('first')] }));
     }
     const more = openOnes.length > 1 ? [B('fact', `It has ${pl(openOnes.length - 1, 'other open finding')}: ${openOnes.slice(1, 3).map(g => low(g.title)).join('; ')}.`, page(openOnes[1]))] : [];
     const base = { q, finding: f.id, next: [{ text: 'Open the finding', href: page(f) }] };
-    if (id === 'problem') return wrap(out({ ...base, blocks: [B('fact', `${f.title}. ${f.now || f.fact}`, page(f)), B('calculated', `It began on ${day(f.from)}${f.cut ? ' or before' : ''}. ${f.evidence}. ${sure(f)}; what causes it isn't known until someone looks.`),
+    if (id === 'problem') return wrap(out({ ...base, blocks: [B('fact', `${f.title}. ${reading(f)}`, page(f)), B('calculated', `It began on ${day(f.from)}${f.cut ? ' or before' : ''}. ${f.evidence}. ${sure(f)}; what causes it isn't known until someone looks.`),
       B('recommendation', `${f.next} ${f.why}`, page(f)), ...(stage(f) ? [B('fact', stage(f))] : []), ...more], follow: [askable('todo', asset.id), askable('worth', asset.id), ...(f.check === 'Safety stops' ? [askable('stops', asset.id, 'When did it stop?')] : [askable('sure', asset.id)])] }));
     if (id === 'todo') return wrap(out({ ...base, blocks: [...(f.open ? [B('recommendation', f.next, page(f))] : [B('fact', f.state === 'fixed' ? 'Nothing now: it was repaired and checked.' : 'Nothing now: it went back to normal.', page(f))]), ...(f.open && stage(f) ? [B('fact', stage(f))] : []),
       ...(f.open && ['new', 'confirmed', 'still'].includes(f.state) ? [B('say', 'Open the finding to confirm it and give someone the job. When they mark it done, I check the hours after it.')] : []), ...more], follow: [askable('worth', asset.id), askable('sure', asset.id), askable('first', null, 'What else needs doing?')] }));
@@ -353,23 +468,23 @@ export function reply(turn, ctx = {}) {
 
   // ---- What to do, what was found, what a repair did ------------------------------------------------------------------------------
   if (id === 'first') {
-    const I = ctx.issues || [], top = I[0], f = top && F ? findFinding(F, top.id) : null, W = ctx.waiting || [];
-    const text = i => { const g = F ? findFinding(F, i.id) : null, r = all.find(x => x.id === i.subject); return `${name(r || { name: i.name })}: ${low(g ? g.title : i.title)}.`; };
-    if (!top) return out({ blocks: [B('fact', `Nothing needs anyone: every check on ${pl(all.length, 'robot and machine', 'robots and machines')} is at its normal.`), ...(W.length ? [B('fact', `${pl(W.length, 'suggested job')} ${W.length === 1 ? 'waits' : 'wait'} for someone to approve ${W.length === 1 ? 'it' : 'them'}.`, '#/tasks')] : [])], follow: [askable('made'), askable('due')] });
-    const r = all.find(x => x.id === top.subject);
-    return out({ subject: top.subject, finding: f?.id || null, blocks: [B('recommendation', `Start with ${name(r || { name: top.name })}: ${low(f ? f.title : top.title)}.`, f ? page(f) : r?.href), B('fact', f?.now || f?.fact || top.fact, r?.href), ...(f ? [B('recommendation', f.next, page(f))] : []),
-      ...(f && f.state !== 'new' && stage(f) ? [B('fact', stage(f))] : []), ...I.slice(1, 4).map(i => B('fact', `Then ${text(i)}`, F && findFinding(F, i.id) ? page(findFinding(F, i.id)) : all.find(x => x.id === i.subject)?.href)),
-      ...(W.length ? [B('fact', `${pl(W.length, 'suggested job')} ${W.length === 1 ? 'waits' : 'wait'} for someone to approve ${W.length === 1 ? 'it' : 'them'}.`, '#/tasks')] : [])],
-      next: [{ text: 'Open Findings', href: '#/findings' }], follow: [askable('worth', top.subject, `What is ${name(r || { name: top.name })} costing us?`), askable('since', top.subject), askable('found')] });
+    const I = (ctx.issues || []).map(look), W = ctx.waiting || [], jobs = W.length ? [B('fact', `${Pl(W.length, 'suggested job')} ${W.length === 1 ? 'waits' : 'wait'} for someone to approve ${W.length === 1 ? 'it' : 'them'}.`, '#/tasks')] : [];
+    if (!I.length) return out({ blocks: [...calm(`Nothing needs anyone: every check on ${these(known)} is at its normal.`), ...jobs], follow: [askable('made'), askable('due')] });
+    const [x, ...rest] = I, f = x.g;
+    return out({ subject: x.i.subject, finding: f?.id || null, blocks: [B('recommendation', `Start with ${x.who}: ${x.what}.`, x.href), ...(x.read ? [B('fact', x.read, x.href)] : []), ...(f ? [B('recommendation', f.next, page(f))] : []), ...(f && f.state !== 'new' && stage(f) ? [B('fact', stage(f))] : []),
+      ...rest.slice(0, 3).map(y => B('fact', `Then ${y.who}: ${y.what}.`, y.href)), ...(rest.length > 3 ? [B('fact', `And ${n0(rest.length - 3)} more.`, '#/findings')] : []), ...jobs, ...learn(young)],
+      next: [{ text: 'Open Findings', href: '#/findings' }], follow: [x.service ? askable('due', x.i.subject, `When is the next service for ${x.who}?`) : askable('worth', x.i.subject, `What is ${x.who} costing us?`), x.service ? askable('orders') : askable('since', x.i.subject, `When did it start on ${x.who}?`), askable('found')] });
   }
   if (id === 'found') {
     if (!F) return out({ enough: false, blocks: [B('fact', 'There is no findings record yet: it starts after a robot\'s first 3 days.')], follow: [askable('today')] });
     const open = F.filter(f => f.open), fixed = F.filter(f => f.state === 'fixed'), won = fixed.find(f => f.value.verified?.parts > 0);
-    const blocks = [B('fact', open.length ? `${Pl(open.length, 'finding')} ${open.length === 1 ? 'is' : 'are'} open on ${pl(new Set(open.map(f => f.subject)).size, 'robot or machine', 'robots and machines')}${fixed.length ? `, and ${fixed.length === 1 ? 'one repair has' : `${fixed.length} repairs have`} been checked and held` : ''}.` : fixed.length ? `Nothing is open. ${Pl(fixed.length, 'repair')} ${fixed.length === 1 ? 'has' : 'have'} been checked and held.` : 'Nothing: every check is at its normal.', '#/findings')];
-    if (won) blocks.push(B('calculated', `The repair on ${name(all.find(r => r.id === won.subject) || { name: won.name })} gave back about ${pl(won.value.verified.parts, 'part')}${won.value.verified.eur ? `, worth ${eur(won.value.verified.eur)},` : ''} in the ${n0(won.value.verified.hours)} running hours after it.`, page(won)));
+    if (!open.length && !fixed.length) return out({ blocks: turn.about === 'person' ? [...calm('Nothing is open: every check is at its normal.'), ...(known.length ? [B('say', 'So there is no job for anyone.')] : [])] : calm('Nothing: every check is at its normal.'), next: [{ text: 'Open Findings', href: '#/findings' }], follow: [askable('made'), askable('downtime')] });
+    const blocks = [B('fact', open.length ? `${Pl(open.length, 'finding')} ${open.length === 1 ? 'is' : 'are'} open${new Set(open.map(f => f.subject)).size > 1 ? ` on ${pl(new Set(open.map(f => f.subject)).size, 'robot or machine', 'robots and machines')}` : ''}${fixed.length ? `, and ${fixed.length === 1 ? 'one repair has' : `${fixed.length} repairs have`} been checked and held` : ''}.` : fixed.length ? `Nothing is open. ${Pl(fixed.length, 'repair')} ${fixed.length === 1 ? 'has' : 'have'} been checked and held.` : '', '#/findings')];
+    if (won) blocks.push(B('calculated', `The repair on ${name(rowOf(won.subject) || { name: won.name })} gave back about ${pl(won.value.verified.parts, 'part')}${won.value.verified.eur ? `, worth ${eur(won.value.verified.eur)},` : ''} in the ${n0(won.value.verified.hours)} running hours after it.`, page(won)));
     if (turn.about === 'person') { const on = open.filter(f => f.steps.approved); blocks.push(...(on.length ? on.slice(0, 4).map(f => B('fact', `${lead(f)} ${stage(f)}`, page(f))) : [B('fact', 'Nobody has taken one on yet.')])); }
     else blocks.push(...open.slice(0, 4).map(f => B('fact', `${lead(f)} ${f.evidence}.`, page(f))));
-    if (open.length > 4) blocks.push(B('fact', `And ${n0(open.length - 4)} more.`, '#/findings'));
+    if (open.length > 4 && turn.about !== 'person') blocks.push(B('fact', `And ${n0(open.length - 4)} more.`, '#/findings'));
+    blocks.push(...learn(young));
     return out({ blocks, subject: open[0]?.subject || null, finding: open[0]?.id || null, next: [{ text: 'Open Findings', href: '#/findings' }], follow: [askable('first'), askable('repair'), askable('downtime')] });
   }
   if (id === 'repair') {
@@ -392,139 +507,275 @@ export function reply(turn, ctx = {}) {
     if (asset && asset.kind === 'machine') return reply({ id: 'problem', assetId: asset.id }, ctx);
     if (asset && ctx.stopsOf) {
       const s = ctx.stopsOf(asset.id).filter(x => x.at > end - 7 * DAY && !/program/i.test(x.kind)).sort((a, b) => b.at - a.at), f = openOnes.find(x => x.check === 'Safety stops');
-      if (!s.length) return wrap(out({ q, period: 'in the last 7 days', blocks: [B('fact', `${name(asset)} had no safety stops in the last 7 days.`, asset.href)], follow: [askable('asset', asset.id, `How is ${name(asset)} doing?`), askable('downtime')] }));
+      if (!s.length) return wrap(out({ q, period: per, blocks: [B('fact', `${Name(asset)} had no safety stops ${per}.`, asset.href)], follow: [askable('asset', asset.id, `How is ${name(asset)} doing?`), askable('downtime')] }));
       const secs = s.map(x => x.seconds).filter(v => v != null), known = secs.length ? ` They took ${n0(secs.reduce((a, b) => a + b, 0))} seconds in all.` : '';
-      return wrap(out({ q, period: 'in the last 7 days', finding: f?.id || null, blocks: [...(f ? [B('fact', `${f.title}: ${f.fact.replace(/\.\s.*$/, '')}.`, page(f))] : [B('fact', `${name(asset)} stopped ${s.length === 1 ? 'once' : `${n0(s.length)} times`}. No one sign comes up each time.`, asset.href)]),
+      return wrap(out({ q, period: per, finding: f?.id || null, blocks: [...(f ? [B('fact', `${f.title}: ${f.fact.replace(/\.\s.*$/, '')}.`, page(f))] : [B('fact', `${Name(asset)} stopped ${s.length === 1 ? 'once' : `${n0(s.length)} times`}.${s.length > 1 && s.some(x => x.signs?.length) ? ' No one sign comes up each time.' : ''}`, asset.href)]),
         B('fact', `The last was on ${day(s[0].at)} at ${clock(s[0].at)}.${known}`), ...(s[0].signs?.length ? [B('calculated', `Just before it: ${s[0].signs.map(x => x.text).join('; ')}.`)] : []), ...(f ? [B('recommendation', f.next, page(f))] : [])],
         next: [{ text: f ? 'Open the finding' : `Open ${name(asset)}`, href: f ? page(f) : asset.href }], follow: [askable('worth', asset.id), askable('todo', asset.id), askable('downtime')] }));
     }
     const S = (ctx.safety || []).filter(e => e.at > end - 7 * DAY);
     if (!ctx.safety) return ask('downtime', ctx);
-    if (!S.length) return out({ q, period: 'in the last 7 days', blocks: [B('fact', 'No safety stops and nobody in a safety field in the last 7 days.', '#/safety')], follow: [askable('fleet'), askable('downtime')] });
+    // An alarm stops a machine as a safety stop stops a robot.
+    const loud = machines.filter(m => m.alarms?.n).sort((a, b) => b.alarms.n - a.alarms.n), others = loud.slice(1).reduce((n, m) => n + m.alarms.n, 0), A0 = loud[0]?.alarms;
+    const alarms = loud.length ? [B('fact', `${Name(loud[0])} raised ${Pl(A0.n, 'alarm').toLowerCase()}${A0.top ? `${A0.n === 1 ? ':' : A0.topN === A0.n ? ', all' : ', most often'} "${A0.top}"` : ''}.${others ? ` ${NINE[others] || n0(others)} more came from ${loud.length === 2 ? 'another machine' : 'other machines'}.` : ''}`, loud[0].href)] : [];
+    if (!S.length) return out({ q, period: per, blocks: [B('fact', `No safety stops and nobody in a safety field ${per}.`, '#/safety'), ...alarms], follow: [askable(alarms.length ? 'faults' : 'fleet'), askable('downtime')] });
     const by = new Map(); for (const e of S) by.set(e.id, (by.get(e.id) || 0) + 1);
     const rank = [...by].sort((a, b) => b[1] - a[1]), top = all.find(r => r.id === rank[0][0]), f = F?.find(x => x.open && x.check === 'Safety stops');
-    return out({ q, period: 'in the last 7 days', subject: top?.id || null, finding: f?.id || null, blocks: [B('fact', `${Pl(S.length, 'safety event')}: ${rank.slice(0, 4).map(([k, n]) => `${n0(n)} on ${name(all.find(r => r.id === k) || { name: k })}`).join(', ')}.`, '#/safety'),
-      B('fact', `The last was ${low(S[0].what)} on ${name(all.find(r => r.id === S[0].id) || { name: S[0].name || S[0].id })}, ${day(S[0].at)} at ${clock(S[0].at)}.`), ...(f ? [B('calculated', `${lead(f)} ${f.evidence}.`, page(f)), B('recommendation', f.next, page(f))] : [])], next: [{ text: 'Open Safety', href: '#/safety' }], follow: [...(top ? [askable('stops', top.id, `Why does ${name(top)} stop?`)] : []), askable('downtime')] });
+    return out({ q, period: per, subject: top?.id || null, finding: f?.id || null, blocks: [B('fact', rank.length === 1 ? `${Pl(S.length, 'safety event')} on ${name(top || { name: rank[0][0] })}.` : `${Pl(S.length, 'safety event')}: ${rank.slice(0, 4).map(([k, n]) => `${n0(n)} on ${name(all.find(r => r.id === k) || { name: k })}`).join(', ')}.`, '#/safety'),
+      B('fact', `${S.length === 1 ? 'It' : 'The last'} was ${aStop(S[0], name(all.find(r => r.id === S[0].id) || { name: S[0].name || S[0].id }))}, ${day(S[0].at)} at ${clock(S[0].at)}.`), ...(f ? [B('calculated', `${lead(f)} ${f.evidence}.`, page(f)), B('recommendation', f.next, page(f))] : []), ...alarms], next: [{ text: 'Open Safety', href: '#/safety' }], follow: [...(top ? [askable('stops', top.id, `Why does ${name(top)} stop?`)] : []), askable('downtime')] });
   }
   if (id === 'fleet') {
     const bots = rows.filter(r => r.kind !== 'machine'); if (!bots.length) return out({ enough: false, blocks: [B('fact', 'No robot is connected yet.')], next: [{ text: 'Connect a robot', href: '#/connect' }] });
     const on = bots.filter(r => r.status === 'Working'), rest = new Map(); for (const r of bots) if (r.status !== 'Working') rest.set(r.status || 'Offline', [...(rest.get(r.status || 'Offline') || []), name(r)]);
     const bad = machines.filter(m => m.level === 'act' || m.level === 'watch');
-    return out({ period: 'at the last reading', blocks: [B('fact', on.length === bots.length ? `All ${n0(bots.length)} robots are working.` : `${n0(on.length)} of ${pl(bots.length, 'robot')} ${on.length === 1 ? 'is' : 'are'} working.`, '#/fleet'), ...[...rest].map(([s, l]) => B('fact', `${s}: ${l.slice(0, 6).join(', ')}${l.length > 6 ? ` and ${n0(l.length - 6)} more` : ''}.`)),
+    return out({ period: 'at the last reading', blocks: [B('fact', one ? `${Name(one)} is ${low(one.status || 'Offline')}.` : on.length === bots.length ? `All ${n0(bots.length)} robots are working.` : `${n0(on.length)} of ${pl(bots.length, 'robot')} ${on.length === 1 ? 'is' : 'are'} working.`, '#/fleet'), ...(one ? [] : [...rest]).map(([s, l]) => B('fact', `${s}: ${l.slice(0, 6).join(', ')}${l.length > 6 ? ` and ${n0(l.length - 6)} more` : ''}.`)),
       ...(machines.length ? [B('fact', bad.length ? `${n0(bad.length)} of ${pl(machines.length, 'machine')} ${bad.length === 1 ? 'needs' : 'need'} a look: ${bad.slice(0, 4).map(name).join(', ')}.` : `${machines.length === 1 ? 'The machine is' : `All ${n0(machines.length)} machines are`} at ${machines.length === 1 ? 'its' : 'their'} normal.`)] : [])],
       next: [{ text: 'Open Fleet', href: '#/fleet' }], follow: [askable('first'), askable('made'), askable('downtime')] });
   }
   if (id === 'compare') {
-    const L = rows.filter(r => r.kind !== 'machine' && (r.oee ?? r.availability) != null).map(r => ({ r, v: r.oee ?? r.availability })).sort((a, b) => b.v - a.v), what = rows.some(r => r.oee != null) ? 'OEE' : 'uptime';
+    if (one) return out({ enough: false, blocks: [B('fact', 'There is only one robot here, so there is nothing to compare it with.')], follow: [askable('asset', one.id, `How is ${name(one)} doing?`), askable('changed')] });
+    const L = bots.filter(r => (r.oee ?? r.availability) != null && !isNew(r, ctx.now)).map(r => ({ r, v: r.oee ?? r.availability })).sort((a, b) => b.v - a.v), what = rows.some(r => r.oee != null) ? 'OEE' : 'uptime';
     if (L.length < 2) return out({ enough: false, blocks: [B('fact', 'There are not two robots with a full week to compare yet.')], follow: [askable('fleet')] });
     const [a, z] = [L[0], L.at(-1)], mid = L.slice(1, -1);
-    return out({ period: per, subject: z.r.id, blocks: [B('calculated', `${name(a.r)} did best, with ${what === 'OEE' ? 'an OEE' : 'an uptime'} of ${pc(a.v)}. ${name(z.r)} did worst, at ${pc(z.v)}.`, z.r.href), ...(mid.length ? [B('calculated', `Between them: ${mid.slice(0, 4).map(x => `${name(x.r)} ${pc(x.v)}`).join(', ')}${mid.length > 4 ? ` and ${n0(mid.length - 4)} more` : ''}.`)] : []),
+    if (a.v - z.v <= 0.02) return out({ period: per, blocks: [B('calculated', `They are level: every robot is within 2 points, from ${pc(z.v)} to ${pc(a.v)} ${what}.`, '#/fleet')], next: [{ text: 'Open Fleet', href: '#/fleet' }], follow: [askable('define', null, what === 'OEE' ? 'What is OEE?' : 'What is uptime?', what === 'OEE' ? 'oee' : 'availability'), askable('cost'), askable('downtime')] });
+    return out({ period: per, subject: z.r.id, blocks: [B('calculated', `${Name(a.r)} did best, with ${what === 'OEE' ? 'an OEE' : 'an uptime'} of ${pc(a.v)}. ${Name(z.r)} did worst, at ${pc(z.v)}.`, z.r.href), ...(mid.length ? [B('calculated', `Between them: ${mid.slice(0, 4).map(x => `${name(x.r)} ${pc(x.v)}`).join(', ')}${mid.length > 4 ? ` and ${n0(mid.length - 4)} more` : ''}.`)] : []),
       ...(F?.some(f => f.open && f.subject === z.r.id) ? [B('fact', `Open on ${name(z.r)}: ${low(F.find(f => f.open && f.subject === z.r.id).title)}.`, page(F.find(f => f.open && f.subject === z.r.id)))] : [])],
       next: [{ text: 'Open Fleet', href: '#/fleet' }], follow: [askable('problem', z.r.id, `What is wrong with ${name(z.r)}?`), askable('define', null, 'What is OEE?', 'oee'), askable('cost')] });
   }
   if (id === 'made') {
     const M = ctx.made, w = turn.about; if (asset) {
       const x = ctx.changed?.byAsset?.find(a => a.asset.id === asset.id);
-      if (!x) return out({ enough: false, q: `How much did ${name(asset)} make?`, blocks: [B('fact', `${name(asset)} has no two full weeks of parts to count yet.`, asset.href)], follow: [askable('made')] });
-      return wrap(out({ q: `How much did ${name(asset)} make?`, period: 'in the last 7 days', blocks: [B('fact', `${n0(x.now)} units, ${Math.abs(x.diff) < 1 ? 'the same as' : `${n0(Math.abs(x.diff))} ${x.diff > 0 ? 'more' : 'fewer'} than`} the week before.`, asset.href)], next: [{ text: `Open ${name(asset)}`, href: asset.href }], follow: [askable('made', null, 'And the whole site?'), askable('changed')] }));
+      if (!x) return out({ enough: false, q: `How much did ${name(asset)} make?`, blocks: [B('fact', `${Name(asset)} has no two full weeks of parts to count yet.`, asset.href)], follow: [askable('made')] });
+      return wrap(out({ q: `How much did ${name(asset)} make?`, period: per, blocks: [B('fact', `${pl(x.now, asset.kind === 'arm' ? 'cycle' : 'task')}, ${Math.abs(x.diff) < 1 ? 'the same as' : `${n0(Math.abs(x.diff))} ${x.diff > 0 ? 'more' : 'fewer'} than`} the week before.`, asset.href)], next: [{ text: `Open ${name(asset)}`, href: asset.href }], follow: [askable('made', null, 'And the whole site?'), askable('changed')] }));
     }
     if (!M) { const a = ask(ctx.lines?.length ? 'line' : 'changed', ctx); return { ...a, q: QUESTIONS.made, follow: [askable('output'), askable('orders')], subject: null, finding: null }; }
-    const unit = M.unit || 'part', worth = v => v != null && M.eurPerPart > 0 ? `, worth ${eur(v * M.eurPerPart)}` : '', T = M.today, blocks = [];
-    const today = () => T && [B('fact', `${Pl(T.parts, unit)} so far today${worth(T.parts)}.`, '#/production'), ...(T.last ? [B('calculated', `That is ${Math.abs(T.parts / T.last - 1) < 0.005 ? 'level with' : `${pc(Math.abs(T.parts / T.last - 1))} ${T.parts > T.last ? 'more' : 'fewer'} than`} the same time last ${T.day || 'week'}.`)] : [])];
+    const unit = M.unit || 'part', worth = v => v != null && M.eurPerPart > 0 ? `, worth ${eur(v * M.eurPerPart)}` : '', blocks = [];
     const yest = () => M.yesterday && [B('fact', `${Pl(M.yesterday.parts, unit)} yesterday${worth(M.yesterday.parts)}.`, '#/production'), ...(M.yesterday.last ? [B('calculated', `The same day a week earlier made ${n0(M.yesterday.last)}.`)] : [])];
-    const week = () => M.week != null && [B('fact', `${Pl(M.week, unit)} in the last 7 days${worth(M.week)}.`, '#/production'), ...(M.before ? [B('calculated', `That is ${n0(Math.abs(M.week - M.before))} ${M.week >= M.before ? 'more' : 'fewer'} than the 7 days before (${n0(M.before)}).`)] : [])];
+    const week = () => M.week != null && [B('fact', `${Pl(M.week, unit)} ${per}${worth(M.week)}.`, '#/production'), ...(M.before ? [B('calculated', `That is ${n0(Math.abs(M.week - M.before))} ${M.week >= M.before ? 'more' : 'fewer'} than the 7 days before (${n0(M.before)}).`)] : [])];
     const lines = (ctx.lines || []).filter(L => L.target).map(L => B('fact', `${L.id}: ${n0(L.done)} of ${n0(L.target)}, ${pc(L.share)} of target ${per}.`));
-    blocks.push(...((w === 'yesterday' ? yest() : w === 'lastweek' ? M.before != null && [B('fact', `${Pl(M.before, unit)} in the 7 days before this week${worth(M.before)}.`, '#/production')] : w === 'week' ? week() : null) || [...(today() || []), ...(week() || [])]), ...lines);
+    blocks.push(...((w === 'yesterday' ? yest() : w === 'lastweek' ? M.before != null && [B('fact', `${Pl(M.before, unit)} in the 7 days before this week${worth(M.before)}.`, '#/production')] : w === 'week' ? week() : null) || [...soFar(M), ...(week() || [])]), ...lines);
     if (!blocks.length) return out({ enough: false, blocks: [B('fact', 'No parts counted yet.')] });
     if (w === 'plan' && ctx.orders?.rows?.length) { const late = ctx.orders.rows.filter(o => o.late).length; blocks.push(B('prediction', late ? `${Pl(late, 'order')} would finish late at this pace.` : 'Every open order finishes on time at this pace.', '#/production')); }
     return out({ q: w === 'yesterday' ? 'How many parts did we make yesterday?' : w === 'week' ? 'How many parts did we make this week?' : w === 'plan' ? 'Are we on plan?' : 'How many parts have we made today?', blocks, next: [{ text: 'Open Production', href: '#/production' }],
       follow: [askable('changed'), askable('orders'), w === 'week' ? askable('downtime') : askable('made', null, 'And this week?', 'week')] });
   }
   if (id === 'orders') {
-    const O = ctx.orders; if (!O?.rows?.length) return out({ enough: false, blocks: [B('fact', O?.done ? 'Every order entered here is finished.' : 'No orders are entered, so I can\'t say when one will finish.')], next: [{ text: 'Add an order', href: '#/production' }], follow: [askable('made')] });
+    const O = ctx.orders; if (!O?.rows?.length) return out({ enough: false, blocks: [B('fact', O?.uncounted ? 'No robot is counting parts yet, so I can\'t say when an order will finish.' : O?.done ? 'Every order entered here is finished.' : 'No orders are entered, so I can\'t say when one will finish.')], next: [{ text: 'Add an order', href: '#/production' }], follow: [askable('made')] });
+    const still = O.rate != null && !(O.rate > 0);   // the line makes nothing now, so there is no pace to judge by
     const rowsO = turn.order ? O.rows.filter(o => o.name.toLowerCase() === turn.order.toLowerCase()) : O.rows, late = O.rows.filter(o => o.late);
-    const line = o => `${o.name}: ${o.end ? `finishes ${dshort(o.end)}` : 'does not fit the next three weeks'}${o.due ? `, due ${dshort(o.due)}` : ', no due date'}${o.left ? `, ${n0(o.left)} still to make` : ''}.`;
+    const line = o => `${o.name}: ${[o.end ? `finishes ${dshort(o.end)}` : still ? '' : 'no finish date at this pace', o.due ? `due ${dshort(o.due)}` : 'no due date', o.left ? `${n0(o.left)} still to make` : ''].filter(Boolean).join(', ')}.`;
     if (turn.order && !rowsO.length) return out({ q: `Will ${turn.order} be on time?`, blocks: [B('fact', `${turn.order} is finished or no longer open.`, '#/production')], follow: [askable('orders')] });
-    return out({ q: turn.order ? `Will ${turn.order} be on time?` : QUESTIONS.orders, period: 'at the line\'s pace over the last 7 days', blocks: [turn.order ? B('prediction', `${rowsO[0].late ? 'No, at this pace it finishes late.' : 'Yes, at this pace.'} ${line(rowsO[0])}`, '#/production')
+    return out({ q: turn.order ? `Will ${turn.order} be on time?` : QUESTIONS.orders, period: still ? '' : 'at the line\'s pace over the last 7 days', blocks: [turn.order ? B('prediction', `${still ? 'Nothing is being made, so it has no finish date.' : rowsO[0].late ? 'No, at this pace it finishes late.' : 'Yes, at this pace.'} ${line(rowsO[0])}`, '#/production')
+      : still ? B('fact', 'No: nothing is being made, so no open order has a finish date.', '#/production')
       : B('prediction', late.length ? `${n0(late.length)} of ${pl(O.rows.length, 'open order')} would finish late at this pace.` : `Yes: ${O.rows.length === 1 ? 'the open order finishes' : `all ${n0(O.rows.length)} open orders finish`} on time at this pace.`, '#/production'),
-      ...(turn.order ? [] : O.rows.slice(0, 5).map(o => B('prediction', line(o)))), ...((turn.order ? rowsO[0].late : late.length) && O.extraHours ? [B('recommendation', `About ${pl(Math.ceil(O.extraHours), 'extra hour')} of running would bring ${late.length === 1 ? 'it' : 'them'} in on time.`, '#/production')] : [])],
+      ...(turn.order ? [] : O.rows.slice(0, 5).map(o => B(still ? 'fact' : 'prediction', line(o)))), ...((turn.order ? rowsO[0].late : late.length) && O.extraHours ? [B('recommendation', `About ${pl(Math.ceil(O.extraHours), 'extra hour')} of running would bring ${late.length === 1 ? 'it' : 'them'} in on time.`, '#/production')] : [])],
       next: [{ text: 'Open Production', href: '#/production' }], follow: [askable('made'), askable('invest', null, 'What is holding the line back?')] });
   }
   if (id === 'spares') {
-    const S = ctx.spares; if (!S?.length) return out({ blocks: [B('calculated', 'Nothing to order: no joint is on course to reach its limit.', '#/maintenance')], follow: [askable('due'), askable('maintenance')] });
+    const S = ctx.spares, W = (ctx.wear || []).filter(w => !asset || w.id === asset.id), moving = W.filter(w => !w.ready && w.steady === false);
+    if (!S?.length && W.length && !W.some(w => w.ready)) return out({ enough: false, q: asset ? `Does ${name(asset)} need spare parts?` : QUESTIONS.spares, blocks: [B('fact', moving.length ? `I can't tell: a joint's wear only shows while the job stays the same, and ${moving.length === 1 ? `${name(rowOf(moving[0].id) || moving[0])}'s cycle time has` : 'the cycle times have'} moved by more than 10%.` : 'I can\'t tell yet: wear in a joint only shows over 4 weeks or more.')], follow: [askable('due'), askable('maintenance')] });
+    if (!S?.length) return out({ blocks: [B('calculated', 'Nothing to order: no joint is on course to reach its limit.', '#/maintenance')], follow: [askable('due'), askable('maintenance')] });
     const wk = w => w < 1 ? 'under a week' : `about ${pl(Math.round(w), 'week')}`, own = asset ? S.filter(s => s.id === asset.id) : S, x = own[0];
     if (!x) return out({ q: `Does ${name(asset)} need spare parts?`, blocks: [B('calculated', `Nothing to order for ${name(asset)}: no joint on it is on course to reach its limit.`, asset.href)], follow: [askable('spares'), askable('due')] });
-    return out({ subject: x.id, blocks: [...own.slice(0, 4).flatMap(s => [B('prediction', `${s.part} for ${s.name}: at its current rise the ${low(s.joint)} joint reaches its limit in ${wk(s.weeksLeft)}.`, s.href),
-      ...(s.leadTimeWeeks != null ? [B('recommendation', `${s.urgent ? 'Order it now' : `Order it in ${wk(s.orderInWeeks)}`}: it takes ${pl(s.leadTimeWeeks, 'week')} to arrive${s.priceEur ? ` and costs about ${eur(s.priceEur)}` : ''}.`, '#/maintenance')] : [])])], next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('problem', x.id, `What is wrong with ${name(all.find(r => r.id === x.id) || { name: x.name })}?`), askable('due')] });
+    return out({ subject: x.id, blocks: [...own.slice(0, 4).flatMap(s => [B('prediction', `${Name(rowOf(s.id) || { name: s.name })}: its ${low(s.joint)} joint is on course to reach its limit in ${wk(s.weeksLeft)}.`, s.href),
+      ...(s.leadTimeWeeks != null ? [B('recommendation', `Order the spare ${s.urgent ? 'now' : `in ${wk(s.orderInWeeks)}`}: ${s.part}. It takes ${pl(s.leadTimeWeeks, 'week')} to arrive${s.priceEur ? ` and costs about ${eur(s.priceEur)}` : ''}.`, '#/maintenance')] : [B('recommendation', 'No delivery time is recorded for that spare. Ask the supplier, then add it under Spare parts in Settings, and I can say when to order.', '#/settings')])])], next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('problem', x.id, `What is wrong with ${name(all.find(r => r.id === x.id) || { name: x.name })}?`), askable('due')] });
   }
   if (id === 'due') {
     const D = (asset ? [asset] : rows).filter(r => r.service && (r.service.overdue || r.service.days != null)).sort((a, b) => (a.service.overdue ? -1 : a.service.days) - (b.service.overdue ? -1 : b.service.days));
     if (!D.length) return out({ enough: false, blocks: [B('fact', asset ? `No service interval is set for ${name(asset)}.` : 'No service interval is set.')], next: [{ text: 'Set the service interval', href: '#/settings' }], follow: [askable('maintenance')] });
-    return out({ q: asset ? `When is ${name(asset)}'s next service?` : QUESTIONS.due, blocks: D.slice(0, 5).map(r => B('prediction', r.service.overdue ? `${r.name}: overdue by ${pl(Math.round(Math.abs(r.service.hours)), 'running hour')}.` : `${r.name}: in about ${pl(r.service.days, 'working day')} (${pl(Math.round(r.service.hours), 'running hour')}).`, r.href)), next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('maintenance'), askable('spares')] });
+    return out({ q: asset ? `When is the next service for ${name(asset)}?` : QUESTIONS.due, blocks: D.slice(0, 5).map(r => B('prediction', r.service.overdue ? `${Name(r)}: overdue by ${pl(Math.round(Math.abs(r.service.hours)), 'running hour')}.` : `${Name(r)}: in about ${pl(r.service.days, 'working day')} (${pl(Math.round(r.service.hours), 'running hour')}).`, r.href)), next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('maintenance'), askable('spares')] });
   }
   if (id === 'power') {
-    const P = (ctx.power || []).filter(p => !asset || p.id === asset.id); if (!P.length) return out({ enough: false, blocks: [B('fact', asset ? `${name(asset)} doesn't report its energy.` : 'No robot here reports its energy.')], follow: [askable('cost')] });
+    // Each arm's own total for the period, which a new robot has before its normal is known; the comparison needs that normal.
+    const read = ctx.power || [], priced = read.find(p => p.eur != null && p.kwh > 0), rate = priced ? priced.eur / priced.kwh : null, total = (p, kwh) => ({ ...p, kwh, eur: rate == null ? null : kwh * rate });
+    const P = [...read.map(p => rowOf(p.id)?.wh > 0 ? total(p, rowOf(p.id).wh / 1000) : p), ...rows.filter(r => r.kind === 'arm' && r.wh > 0 && !read.some(p => p.id === r.id)).map(r => total({ id: r.id, name: r.name, href: r.href }, r.wh / 1000))].filter(p => !asset || p.id === asset.id); if (!P.length) return out({ enough: false, blocks: [B('fact', asset ? `${Name(asset)} doesn't report its energy.` : 'No robot here reports its energy.')], follow: [askable('cost')] });
     const kwh = P.reduce((n, p) => n + p.kwh, 0), e = P.some(p => p.eur != null) ? P.reduce((n, p) => n + (p.eur || 0), 0) : null, up = P.filter(p => p.perPartWh && p.basePerPartWh).map(p => ({ p, d: p.perPartWh / p.basePerPartWh - 1 })).sort((a, b) => b.d - a.d)[0];
-    return out({ period: 'in the last 7 days', blocks: [B('fact', `${P.length === 1 ? name(P[0]) : `The ${n0(P.length)} robot arms`} used ${kwh.toFixed(0)} kWh${e != null ? `, about ${eur(e)} of electricity` : ''}.`), ...(P.length > 1 ? [B('fact', P.sort((a, b) => b.kwh - a.kwh).slice(0, 4).map(p => `${name(p)} ${p.kwh.toFixed(0)} kWh`).join(', ') + '.')] : []),
-      ...(up && Math.abs(up.d) >= 0.03 ? [B('calculated', `${name(up.p)} takes ${up.p.perPartWh.toFixed(1)} Wh for each ${up.p.unit}, ${pc(Math.abs(up.d))} ${up.d > 0 ? 'more' : 'less'} than in its first days.`, up.p.href)] : []), B('say', 'That is the arms only. The machines around them need their own meter.')], follow: [askable('cost'), askable('unitcost')] });
+    return out({ period: per, blocks: [B('fact', `${P.length === 1 ? Name(rowOf(P[0].id) || P[0]) : `The ${n0(P.length)} robot arms`} used ${kwh.toFixed(0)} kWh${e != null ? `, about ${eur(e)} of electricity` : ''}.`), ...(P.length > 1 ? [B('fact', `${cap(list([...P].sort((a, b) => b.kwh - a.kwh).slice(0, 4).map(p => `${name(rowOf(p.id) || p)} ${p.kwh.toFixed(0)} kWh`)))}.`)] : []),
+      ...(up && Math.abs(up.d) >= 0.03 ? [B('calculated', `${Name(rowOf(up.p.id) || up.p)} takes ${up.p.perPartWh.toFixed(1)} Wh for each ${up.p.unit}, ${pc(Math.abs(up.d))} ${up.d > 0 ? 'more' : 'less'} than in its first days.`, up.p.href)] : []), B('say', one ? 'That is the robot only. The machines around it need their own meter.' : 'That is the arms only. The machines around them need their own meter.')], follow: [askable('cost'), askable('unitcost')] });
   }
   if (id === 'quality') {
     const Q = ctx.quality; if (!Q || !(Q.good + Q.scrap)) return out({ enough: false, blocks: [B('fact', 'No shift has been signed off this week, so I have no count of good and scrap parts.')], next: [{ text: 'Sign off a shift', href: '#/shifts' }], follow: [askable('made'), askable('shift')] });
-    return out({ period: 'in the last 7 days', blocks: [B('fact', `${(Q.good / (Q.good + Q.scrap) * 100).toFixed(1)}% good: ${n0(Q.good)} good and ${n0(Q.scrap)} scrapped.`, '#/shifts'), B('say', 'Those are your team\'s own counts from the shift sign-offs, and tasks done first time on mobile robots.')], next: [{ text: 'Open shift sign-off', href: '#/shifts' }], follow: [askable('shift'), askable('found')] });
+    return out({ period: per, blocks: [B('fact', `${(Q.good / (Q.good + Q.scrap) * 100).toFixed(1)}% good: ${n0(Q.good)} good and ${n0(Q.scrap)} scrapped.`, '#/shifts'), B('say', 'Those are your team\'s own counts from the shift sign-offs.')], next: [{ text: 'Open shift sign-off', href: '#/shifts' }], follow: [askable('shift'), askable('found')] });
   }
   if (id === 'shift') {
     const S = ctx.shift; if (!S) return out({ enough: false, blocks: [B('fact', 'No shift has finished yet.')], next: [{ text: 'Open Shifts', href: '#/shifts' }] });
     const stops = (ctx.safety || []).filter(e => e.at >= S.from && e.at < S.to).length;
+    if (ctx.noShifts) return out({ q: 'How did the last shift go?', period: day(S.from), blocks: [B('fact', `No shifts are set, so I can only tell you about the day. ${one ? Name(one) : 'The site'} made ${pl(S.parts, S.unit || 'part')}.`, '#/production'), B('fact', stops ? `${Pl(stops, 'safety event')} happened that day.` : 'It had no safety stops.', '#/safety')], next: [{ text: 'Set your shifts', href: '#/settings' }], follow: [askable('first'), askable('made')] });
     return out({ q: 'How did the last shift go?', period: `${S.name ? `${S.name}, ` : ''}${dshort(S.from)}, ${clock(S.from)} to ${clock(S.to)}`, blocks: [B('fact', `${S.name ? `The ${S.name.toLowerCase()} shift` : 'The last shift'} made ${pl(S.parts, S.unit || 'part')}.`, '#/shifts'), B('fact', stops ? `${Pl(stops, 'safety event')} happened in it.` : 'It had no safety stops.', '#/safety'),
       S.good != null ? B('fact', `${S.by || 'Someone'} signed it off with ${n0(S.good)} good and ${n0(S.scrap)} scrapped.`) : B('recommendation', 'It isn\'t signed off yet. Enter the good and scrap counts so quality is right.', '#/shifts')], next: [{ text: 'Open Shifts', href: '#/shifts' }], follow: [askable('first'), askable('made')] });
   }
   if (id === 'define') {
-    const m = METRIC_DEFS[turn.about], w = WORDS[turn.about]; if (!m && !w) return unknown(ctx);
+    const m = METRIC_DEFS[turn.about], w = WORDS[turn.about]; if (!m && !w) return out({ enough: false, blocks: [B('say', 'Which word or figure do you mean? You can ask about any on the page.')], follow: [askable('define', null, 'What is OEE?', 'oee'), askable('define', null, 'What is uptime?', 'availability'), askable('define', null, 'What do Watch and Act now mean?', 'levels')] });
     if (w) return out({ q: `What does "${w.name}" mean?`, blocks: [B('say', w.text)], follow: [askable('found'), askable('reads')] });
     const nm = m.name.replace(' (shown as Uptime)', ''), label = turn.about === 'availability' ? 'Uptime' : nm; let v = null;
     if (ctx.goalActual && (!asset || asset.kind !== 'machine')) v = ctx.goalActual({ subject: asset ? `robot:${asset.id}` : 'site', metric: turn.about, per: 'week' });
     const f = v != null && Number.isFinite(v) ? fmtMetric(turn.about, v).replace(/\.0(%| |$)/, '$1') : null;
-    return out({ q: asset ? `What is ${name(asset)}'s ${low(label)}?` : `What is ${label === 'OEE' ? label : low(label)}?`, period: f ? per : '', blocks: [...(f ? [B(m.basis === 'measured' ? 'fact' : m.basis === 'calculated' ? 'calculated' : 'estimate', `${label} ${asset ? `on ${name(asset)}` : 'across the site'} is ${f} ${per}.`)] : []), B('say', m.what), B('say', `How: ${low(m.how)}`), ...(m.not ? [B('say', m.not)] : [])],
+    return out({ q: asset ? `What is the ${label === 'OEE' ? label : low(label)} on ${name(asset)}?` : `What is ${label === 'OEE' ? label : low(label)}?`, period: f ? per : '', blocks: [...(f ? [B(m.basis === 'measured' ? 'fact' : m.basis === 'calculated' ? 'calculated' : 'estimate', `${label}${asset ? ` on ${name(asset)}` : one ? '' : ' across the site'} is ${f} ${per}.`)] : []), B('say', m.what), B('say', `How: ${low(m.how)}`), ...(m.not ? [B('say', m.not)] : [])],
       next: [{ text: 'See every definition', href: `#/definitions#m-${turn.about}` }], follow: turn.about === 'oee' ? [askable('define', null, 'What is uptime?', 'availability'), askable('downtime')] : [askable('define', null, 'What is OEE?', 'oee'), askable('today')] });
   }
 
-  // ---- The analysis answers ----------------------------------------------------------------------------------------------------------
-  if (id === 'today') {
-    const T = ctx.made?.today, a = ask('today', ctx), first = T ? reply({ id: 'made' }, ctx).blocks.slice(0, 2) : [], f = (ctx.issues || [])[0], g = f && F ? findFinding(F, f.id) : null;
-    return { ...a, blocks: [...first, ...a.blocks], subject: f?.subject || null, finding: g?.id || null, follow: [askable('first'), askable('orders'), askable('found')] };
+  // ---- The questions a factory manager asks ----------------------------------------------------------------------------------------
+  // Maintenance starts from the same ranked list as "first", so both name the same job. A service that is due is said once.
+  if (id === 'maintenance' && ctx.issues) {
+    const WAITS = { Blocked: 'waits for the next machine', Waiting: 'waits for parts' }, waits = y => WAITS[/^(?:Blocked|Waiting)/.exec(y.i.title)?.[0]];
+    const L = ctx.issues.map(look), held = L.filter(waits), fix = L.filter(x => !x.service && !waits(x)), soon = new Set(L.filter(x => x.service).map(x => x.i.subject)), [x, ...rest] = fix;
+    const due = rows.filter(r => r.service && (r.service.overdue || r.service.days != null)).sort((a, b) => (soon.has(b.id) - soon.has(a.id)) || (a.service.overdue ? -1 : a.service.days) - (b.service.overdue ? -1 : b.service.days)).slice(0, 3);
+    return withNotes(out({ subject: x?.i.subject || null, finding: x?.g?.id || null, blocks: [...(x ? [B('recommendation', `Start with ${x.who}: ${x.what}.`, x.href), ...(x.read ? [B('fact', x.read, x.href)] : []), ...(x.g ? [B('recommendation', x.g.next, page(x.g))] : [])] : calm(`Nothing needs repair now${held.length ? '.' : ': no check is flagged.'}`)),
+      ...rest.slice(0, 3).map(y => B('fact', `Then ${y.who}: ${y.what}.`, y.href)), ...(rest.length > 3 ? [B('fact', `And ${n0(rest.length - 3)} more.`, '#/findings')] : []),
+      ...(held.length ? [B('fact', `Not a repair: ${list(held.slice(0, 3).map(y => `${y.who} ${waits(y)}`))}.`, held[0].href)] : []),
+      ...(due.length ? [B('prediction', `Next services: ${list(due.map(r => r.service.overdue ? `${name(r)} is overdue` : `${name(r)} in about ${pl(Math.round(r.service.days), 'working day')}`))}.`, '#/maintenance')] : [])],
+      next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('due'), askable('spares'), askable('found')] }), ctx, x?.i.subject || null);
   }
+  // A short briefing: what was made, who is working, what needs someone, the orders and a repair that held.
+  if (id === 'today' && (ctx.made?.today || ctx.issues)) {
+    const I = (ctx.issues || []).map(look), x = I[0], O = ctx.orders?.rows || [], late = O.filter(o => o.late).length, bots = rows.filter(r => r.kind !== 'machine'), on = bots.filter(r => r.status === 'Working').length;
+    const won = (F || []).filter(f => f.state === 'fixed' && f.value.verified?.parts > 0 && f.steps.done).sort((a, b) => b.steps.done.at - a.steps.done.at)[0];
+    return out({ period: ctx.now ? `up to ${clock(ctx.now)}` : '', subject: x?.i.subject || null, finding: x?.g?.id || null, blocks: [...(ctx.made?.today ? soFar(ctx.made) : []),
+      ...(bots.length ? [B('fact', one ? `${Name(one)} is ${low(one.status || 'Offline')}.` : on === bots.length ? `All ${n0(bots.length)} robots are working.` : `${n0(on)} of ${pl(bots.length, 'robot')} ${on === 1 ? 'is' : 'are'} working.`, '#/fleet')] : []),
+      ...(ctx.issues ? x ? [B('recommendation', `${Pl(I.length, 'thing')} ${I.length === 1 ? 'needs' : 'need'} someone. Start with ${x.who}: ${x.what}.`, x.href)] : calm('Nothing on the floor needs anyone.') : []),
+      ...(O.length ? [B('prediction', late ? `${n0(late)} of ${pl(O.length, 'open order')} would finish late at this pace.` : `${O.length === 1 ? 'The open order finishes' : `All ${n0(O.length)} open orders finish`} on time at this pace.`, '#/production')] : []),
+      ...(won ? [B('calculated', `The repair on ${name(rowOf(won.subject) || { name: won.name })} has held, and gave back about ${pl(won.value.verified.parts, 'part')}${won.value.verified.eur ? ` (${eur(won.value.verified.eur)})` : ''} so far.`, page(won))] : [])],
+      next: [{ text: 'Open Overview', href: '#/overview' }], follow: [askable('first'), askable(O.length ? 'orders' : 'changed'), askable('found')] });
+  }
+  // Unusual days: one bad day for most of the floor is told once, and a robot's drop in working time is not told again as
+  // fewer parts from the same days.
+  if (id === 'unusual' && ctx.anom?.list?.length) {
+    const L = ctx.anom.list, util = L.filter(a => a.metric === 'util'), A = noEcho(L);
+    const bots = rows.filter(r => r.kind !== 'machine').length, same = util.map(a => util.filter(b => overlap(a, b))).sort((p, q) => q.length - p.length)[0] || [], whole = same.length >= 3 && same.length >= bots * 0.6, at = t => day(t + DAY / 2), N = a => rowOf(a.asset.id) || a.asset;
+    const rest = whole ? A.filter(a => !same.includes(a)) : A, top = rest[0], k = whole ? 3 : 4;
+    return out({ period: per, subject: top?.asset.id || null, blocks: [...(whole ? [B('calculated', `On ${at(same[0].day)} ${same.length === bots ? `all ${n0(bots)} robots` : `${n0(same.length)} of ${n0(bots)} robots`} worked less of their planned time than usual: ${list(same.slice(0, 4).map(a => `${name(N(a))} ${pc(a.observed)} against ${pc(a.expected)}`))}.`, '#/intelligence'),
+        B('recommendation', 'When most of the robots drop on one day, look outside them: the material, the people or the line.')] : []),
+      ...rest.slice(0, k).map(a => B('calculated', `${Name(N(a))} ${oddly(a, N(a).kind === 'arm')}, ${a.days > 1 ? `${n0(a.days)} days in a row from ${at(a.from)}` : `on ${at(a.day)}`}.`, N(a).href)), ...(rest.length > k ? [B('fact', `And ${n0(rest.length - k)} more.`, '#/intelligence')] : []), ...(top ? [B('recommendation', `For ${name(N(top))}: ${low(top.means.replace(/^[^:]*:\s*/, ''))}`, N(top).href)] : [])],
+      next: [{ text: 'See every one on Intelligence', href: '#/intelligence' }], follow: [askable('first'), askable('found'), askable('changed')] });
+  }
+  // This week against last week, counted in finished parts. A unit in the split by robot is one cycle or task.
+  const M7 = ctx.made?.week != null && ctx.made.before > 0 ? ctx.made : null, d7 = M7 ? M7.week - M7.before : 0, u7 = M7?.unit || 'part';
+  if (id === 'changed' && M7) { const a = ask('changed', ctx), moved = a.enough && a.blocks.length > 1;
+    return out({ period: 'this week against the week before', chart: a.chart, blocks: [B('fact', `${Pl(M7.week, u7)} in the last 7 days, ${Math.abs(d7 / M7.before) < 0.005 ? 'level with' : `${pc(Math.abs(d7 / M7.before))} ${d7 > 0 ? 'more' : 'fewer'} than`} the 7 days before (${n0(M7.before)}).`, '#/production'),
+      ...(!moved ? [] : one ? a.blocks.slice(1).map(b => ({ ...b, text: one.kind === 'arm' ? b.text.replace(/ units\.$/, ' cycles.') : b.text })) : [B('say', 'Robot by robot, a unit is one cycle or task, so a part that passes through two robots counts twice.'), ...a.blocks])], next: a.next, follow: [askable('output'), askable('downtime'), askable('orders')] }); }
+  if (id === 'output' && M7 && !(ctx.lines || []).some(L => L.target)) {
+    const fell = one ? null : (ctx.changed?.byAsset || []).filter(a => a.diff <= -1).sort((a, b) => a.diff - b.diff)[0], r = fell && (rowOf(fell.asset.id) || fell.asset), f = fell && F?.find(x => x.open && x.subject === fell.asset.id);
+    return out({ period: 'this week against the week before', subject: r?.id || null, finding: f?.id || null, blocks: [B('fact', d7 >= 0 ? `Output isn't down: ${pl(M7.week, u7)} in the last 7 days, ${d7 < 1 ? 'the same as' : `${n0(d7)} more than`} the 7 days before.` : `Output is down ${pc(-d7 / M7.before)}: ${pl(M7.week, u7)} in the last 7 days, ${n0(-d7)} fewer than the 7 days before.`, '#/production'),
+      ...(r ? [B('calculated', `${Name(r)} fell the most: ${n0(-fell.diff)} fewer ${r.kind === 'arm' ? 'cycles' : 'tasks'} than the week before.`, r.href)] : []), ...(f ? [B('fact', `Open on ${name(r)}: ${low(f.title)}.`, page(f)), B('recommendation', f.next, page(f))] : []), B('recommendation', 'Add a line target in Settings, to see when output is short of what you need.', '#/settings')],
+      next: [{ text: 'Add a line target in Settings', href: '#/settings' }], follow: [askable('downtime'), askable('target'), askable('changed')] });
+  }
+  if (id === 'cost') { const a = ask('cost', ctx), lost = [...(ctx.econ?.per || [])].filter(x => x.lostMin > 0).sort((p, q) => q.lostMin - p.lostMin)[0];
+    return { ...a, subject: null, finding: null, blocks: [...a.blocks, ...(a.enough && lost ? [B('calculated', one ? `It lost ${(lost.lostMin / 60).toFixed(1)} hours to faults and waiting ${per}.` : `${Name(lost.row)} lost the most time to faults and waiting: ${(lost.lostMin / 60).toFixed(1)} hours ${per}.`, lost.row.href)] : []), ...(a.enough && machines.length ? [B('say', 'Those are the robots. No costs are recorded for the machines beside them.')] : [])], follow: [askable('unitcost'), askable('weakest'), askable('improve')] }; }
+  const neck = ctx.neck ? all.find(r => r.name === ctx.neck.station) || null : null;
+  if (id === 'target') {
+    const T = ctx.made?.today, O = ctx.orders, u = ctx.made?.unit || 'part', x = (ctx.issues || []).map(look)[0], L = (ctx.lines || []).filter(l => l.target), ends = T?.last != null && T.lastDay > T.last ? T.parts + T.lastDay - T.last : null;
+    const own = neck && (ctx.issues || []).map(look).find(y => y.i.subject === neck.id && !y.service);   // what is open on the robot that sets the pace
+    const blocks = [...(T ? soFar(ctx.made) : []), ...(ends ? [B('prediction', `If the rest of the day goes like last ${T.day || 'week'}, today ends at about ${pl(ends, u)}.`, '#/production')] : []),
+      ...(O?.need > 0 && O.rate > 0 ? [B('calculated', `The open orders need about ${pl(Math.ceil(O.need), u)} an hour to go out on time${O.tight ? `, because of ${O.tight}` : ''}. The line makes about ${n0(O.rate)}, so it is ${O.need > O.rate * 1.02 ? 'behind' : 'on pace'}.`, '#/production')] : []),
+      ...L.filter(l => l.done < l.target * 0.95).slice(0, 3).map(l => B('fact', `${l.id} made ${n0(l.done)} of ${n0(l.target)} units ${per}, ${pc(l.done / l.target)} of its target.`, '#/production')),
+      ...(L.length && L.every(l => l.done >= l.target * 0.95) ? [B('fact', `${L.length === 1 ? `${L[0].id} is` : `All ${n0(L.length)} lines are`} within 5% of target ${per}.`, '#/production')] : []),
+      ...(neck ? [B('calculated', `${Name(neck)} sets the pace: it is busy ${pc(ctx.neck.busyShare)} of its time${one ? '' : ', more than any other robot'}${own && own.i !== x?.i ? `, and ${own.what}` : ''}.`, neck.href)] : []), ...(x ? [B('recommendation', `Look at ${x.who} first: ${x.what}.`, x.href), ...(x.g ? [B('recommendation', x.g.next, page(x.g))] : [])] : [])];
+    if (!blocks.length) return out({ enough: false, blocks: [B('fact', 'No parts are counted yet, so I can\'t measure today against a target.')], follow: [askable('fleet'), askable('first')] });
+    return out({ period: ctx.now ? `up to ${clock(ctx.now)}` : '', subject: x?.i.subject || null, finding: x?.g?.id || null, blocks: [...blocks, ...(L.length ? [] : [B('say', O?.rows?.length ? 'No daily target is set here, so I measure against what the open orders need.' : 'No target is set here. Add a line target in Settings and I can measure against it.')])], next: [{ text: 'Open Production', href: '#/production' }], follow: [askable('orders'), askable('first'), askable('tomorrow')] });
+  }
+  if (id === 'tomorrow') {
+    const O = ctx.orders, N = O?.next; if (O?.uncounted) return out({ enough: false, blocks: [B('fact', 'No robot is counting parts yet, so I can\'t plan the orders.')], follow: [askable('orders'), askable('fleet')] });
+    if (!O?.rows?.length) return out({ enough: false, blocks: [B('fact', 'No orders are entered, so I can\'t say what is needed next.')], next: [{ text: 'Add an order', href: '#/production' }], follow: [askable('made'), askable('first')] });
+    if (!N?.rows?.length) return out({ enough: false, blocks: [B('fact', 'I have no running hours to plan the next working day from.')], follow: [askable('orders'), askable('fleet')] });
+    return out({ period: 'at the line\'s pace over the last 7 days', blocks: [B('prediction', `On ${day(N.at)}: ${N.rows.map(o => `${n0(o.parts)} ${o.name}`).join(', then ')}.`, '#/production'), ...N.rows.map(o => B('prediction', `${o.name}: ${o.due ? `due ${dshort(o.due)}` : 'no due date'}, ${o.end ? `finishes ${dshort(o.end)}` : 'does not fit the next three weeks'}${o.late ? ', which is late at this pace' : ''}.`)),
+      B('say', 'I put the order already started first, then the earliest due date.'), B('recommendation', 'I don\'t know your material or your changeover times, so check both before you fix the plan.')], next: [{ text: 'Open Production', href: '#/production' }], follow: [askable('orders'), askable('materials'), askable('allocate')] });
+  }
+  if (id === 'materials') { const R = (ctx.orders?.rows || []).filter(o => o.left > 0);
+    return out({ enough: false, blocks: [B('fact', 'I can\'t tell: no material or stock is recorded in Halberd.'), ...(R.length ? [B('fact', `Still to make: ${list(R.slice(0, 4).map(o => `${n0(o.left)} ${o.name}`))}.`, '#/production')] : []), B('say', 'To answer it I would need what each part is made from, what you have in stock and what is on order.'), B('say', 'The only parts I follow are the robots\' own spares.')], follow: [askable('orders'), askable('spares'), askable('tomorrow')] }); }
+  if (id === 'allocate') {
+    const bots = rows.filter(r => r.kind !== 'machine' && r.sched > 0 && !isNew(r, ctx.now)), idle = r => (r.idle || 0) / r.sched, bad = new Set((ctx.issues || []).filter(i => i.sev === 'crit').map(i => i.subject)); if (!bots.length) return out({ enough: false, blocks: [B('fact', 'No robot has planned hours yet, so I can\'t see its spare time.')], follow: [askable('fleet')] });
+    // Work only moves between robots of one kind, and never onto one that needs a look.
+    const spare = bots.filter(r => idle(r) > 0.2 && r.id !== neck?.id).sort((a, b) => idle(b) - idle(a)), poorly = r => r.level === 'act' || bad.has(r.id), free = spare.filter(r => !poorly(r)).slice(0, 4);
+    const sick = spare.filter(poorly).slice(0, 2).map(r => ({ r, x: (ctx.issues || []).map(look).find(y => y.i.subject === r.id && !y.service) })), to = neck && free.find(r => r.kind === neck.kind);
+    return out({ period: per, blocks: [...(neck ? [B('calculated', `Help would show first at ${name(neck)}: it sets the pace, busy ${pc(ctx.neck.busyShare)} of its time.`, neck.href)] : []),
+      free.length ? B('calculated', `Spare time: ${list(free.map(r => `${name(r)} ${n0(r.idle / 60)} hours (${pc(idle(r))} of its plan)`))}.`, '#/fleet') : B('calculated', one ? `${Name(one)} has little spare time: it is idle for ${pc(idle(one))} of its planned hours.` : 'No healthy robot has much spare time: each is idle for less than a fifth of its planned hours.', '#/fleet'),
+      ...sick.map(({ r, x }) => B('fact', `${Name(r)} has spare time, but look at it first${x ? `: ${x.what}` : ''}.`, x?.href || r.href)),
+      ...(to ? [B('recommendation', `Try moving some work from ${name(neck)} to ${name(to)}.`, to.href)] : neck && free.length ? [B('recommendation', `None of those does the same kind of work as ${name(neck)}, so help there means a faster cycle or another robot.`, '#/line')] : free.length ? [B('recommendation', one ? 'Give it a second job in those hours, or a longer run of this one.' : `Start with ${name(free[0])}: give it work that waits elsewhere.`, free[0].href)] : []),
+      ...(free.length ? [B('say', bots.some(r => r.kind === 'arm') ? 'Someone has to check the reach, the gripper and the guarding before a robot takes on another job.' : 'Someone has to check that the job suits the robot and is safe before it takes on another one.')] : [])], next: [{ text: 'Open Fleet', href: '#/fleet' }], follow: [askable('invest'), askable('tomorrow'), askable('improve')] });
+  }
+  // The figures Financials opens with, so the two never disagree: a saving is worked out from the two figures as they are shown.
+  if (id === 'saved') {
+    const c = ctx.cost, R = c?.per || []; if (!R.length) return out({ enough: false, blocks: [B('fact', 'No running hours yet, so there is no saving to work out.')], next: [{ text: 'Open Financials', href: '#/financials' }], follow: [askable('fleet'), askable('reads')] });
+    const net = x => Math.round(x.labourEur) - Math.round(x.cost), n = net(c), who = one ? Name(one) : 'The robots', it = one ? 'it' : 'them', by = [...R].sort((a, b) => net(b) - net(a)), note = shareNote(R);
+    return out({ period: per, blocks: [B('estimate', n >= 0 ? `${who} saved about ${eur(n)}: ${eur(c.labourEur)} of labour, less ${eur(c.cost)} to own and run ${it}.` : `${who} cost about ${eur(-n)} more than ${one ? 'it' : 'they'} saved: ${eur(c.cost)} to own and run ${it}, against ${eur(c.labourEur)} of labour.`, '#/financials'),
+      ...(note ? [B('estimate', note, '#/money')] : []), ...(by.length > 1 ? [B('estimate', `${Name(by[0].row)} saved the most, about ${eur(net(by[0]))}, and ${name(by.at(-1).row)} the least, about ${eur(net(by.at(-1)))}.`, by[0].row.href)] : []),
+      ...(ctx.econ?.payback > 0 ? [B('estimate', `At this pace ${one ? 'it pays' : 'they pay'} for ${one ? 'itself' : 'themselves'} in about ${yrs(ctx.econ.payback)}.`, '#/financials')] : [])], next: [{ text: 'Open Financials', href: '#/financials' }], follow: [askable('cost'), askable('improve'), askable('weakest')] });
+  }
+  if (id === 'profit') { const E = ctx.econ, M = ctx.made, v = M?.week > 0 && M.eurPerPart > 0 ? M.week * M.eurPerPart : null, R = [...(E?.per || [])].sort((a, b) => b.ret - a.ret);
+    return out({ enough: false, period: per, blocks: [B('fact', 'I can\'t rank lines by profit: no selling price, material cost or labour is recorded for each product or line.'), ...(v ? [B('estimate', `As a whole, the site made ${pl(M.week, M.unit || 'part')} worth about ${eur(v)}, at €${M.eurPerPart.toFixed(2)} each.${E?.cost > 0 ? ` ${one ? 'The robot costs' : 'The robots cost'} about ${eur(E.cost * 7 / 365)} to own and run in the same week.` : ''}`, '#/financials')] : []),
+      ...(R.length > 1 ? [B('estimate', `By robot, set against what the same work would cost in labour, ${name(R[0].row)} returns the most, about ${eur(R[0].ret)} a year, and ${name(R.at(-1).row)} the least, about ${eur(R.at(-1).ret)}.`, '#/financials')] : []), ...(ctx.lines || []).filter(L => L.target).slice(0, 3).map(L => B('fact', `${L.id} made ${pc(L.done / L.target)} of its target.`, '#/production')),
+      B('say', 'To rank them I would need each product\'s price, its material cost and the labour it takes. Halberd has no place for those yet.')], next: [{ text: 'Open Financials', href: '#/financials' }], follow: [askable('improve'), askable('weakest'), askable('cost')] }); }
+  if (id === 'improve') {
+    const C = [], w = ctx.weak?.[0], x = (ctx.issues || []).map(look)[0], up = ctx.util10?.ok ? (ctx.util10.after.ret - ctx.util10.before.ret) / 52 : 0, start = x ? [B('recommendation', `Start with ${x.who}: ${x.what}.`, x.href)] : [];
+    for (const f of F || []) if (f.open && f.value.estimated?.eur > 0) C.push({ eur: f.value.estimated.eur / Math.max(1, (f.last - f.from) / DAY) * 7, text: `Fix ${name(rowOf(f.subject) || { name: f.name })}, where ${low(f.title)}`, href: page(f) });
+    if (neck && ctx.neck.eurPerWeek > 0) C.push({ eur: ctx.neck.eurPerWeek, text: `Speed up ${name(neck)}, which sets the pace`, href: neck.href });
+    if (up > 0) C.push({ eur: up, text: one ? `Keep ${name(one)} working 10% more of its planned time` : 'Keep the robots working 10% more of their planned time', href: '#/financials' });
+    if (w && w.medRet - w.x.ret > Math.abs(w.medRet) * 0.05) C.push({ eur: (w.medRet - w.x.ret) / 52, text: `Bring ${name(w.x.row)} up to the return of the others`, href: w.x.row.href });
+    const most = Math.max(0, ...C.map(c => c.eur)), best = C.filter(c => c.eur >= Math.max(1, most * 0.05)).sort((a, b) => b.eur - a.eur).slice(0, 3); if (!best.length) return out({ enough: false, blocks: [B('fact', 'I can\'t price a change yet: that needs a full week of running hours and a value per part in Settings.'), ...start], next: [{ text: 'Open Settings', href: '#/settings' }], follow: [askable('first'), askable('downtime')] });
+    return out({ period: 'worked out from the last 7 days', subject: x?.i.subject || null, finding: x?.g?.id || null, blocks: [...best.map(c => B('estimate', `${c.text}: about ${eur(c.eur)} a week.`, c.href)), B('say', best.length > 1 ? 'They overlap, so don\'t add them up, and none counts the cost of making the change.' : 'That doesn\'t count the cost of making the change.'), ...start], next: [{ text: 'Try a decision on Financials', href: '#/financials' }], follow: [askable('util10'), askable('invest'), askable('first')] });
+  }
+
+  // ---- The analysis answers ----------------------------------------------------------------------------------------------------------
+  if (id === 'today') return { ...ask('today', ctx), subject: null, finding: null, follow: [askable('first'), askable('orders'), askable('found')] };
   const FOLLOW = { changed: ['output', 'downtime', 'orders'], output: ['downtime', 'first', 'invest'], cost: ['unitcost', 'weakest'], weakest: ['cost', 'util10'], downtime: ['first', 'faults', 'invest'], faults: ['first', 'maintenance'], unusual: ['first', 'found'],
     maintenance: ['due', 'spares'], unitcost: ['cost', 'power'], util10: ['invest', 'downtime'], line: ['output', 'orders'], invest: ['util10', 'weakest'] };
   if (FOLLOW[id]) { const a = ask(id, ctx, turn.assetId); return { ...a, subject: turn.assetId || null, finding: null, follow: FOLLOW[id].map(k => askable(k)) }; }
   return unknown(ctx);
 }
 
-// Words that point towards a question without settling it, for "Did you mean".
-const NEAR = { first: 'do priority job jobs today important help', found: 'problem wrong fault broken bad list open', repair: 'fix fixed worked saved result benefit value worth', stops: 'stop stopped safety halt gate guard person trip', orders: 'order customer late job finish deliver friday week booked', spares: 'spare buy stock joint bearing belt oil grease filter supplier',
-  made: 'make parts output count target number rate many', fleet: 'robot robots running working on offline online connected', power: 'energy electric power bill carbon', quality: 'good bad scrap defect inspection measure tolerance', shift: 'shift night day team people operator hours', due: 'service next when hours', today: 'today news update summary now morning report',
-  changed: 'change week month trend history before', cost: 'cost price money euro spend budget lease', weakest: 'return investment profit payback worth buy', downtime: 'time lost waiting idle minutes', maintenance: 'maintenance maintain inspect clean lubricate check', invest: 'more faster robot capacity add buy new speed', compare: 'best worst compare rank slow fast', define: 'mean what word figure oee uptime formula', reads: 'data real source sensor read', task: 'task job assign send remind email report' };
+// The questions closest to one George can't place, by the words it shares with the phrasings in george-phrases.mjs. This is
+// only for "Did you mean": tried as a way to answer, it was wrong as often as it was right. Words that are in nearly every
+// question count for nothing alone; a pair of words counts when one of them says something.
+const COMMON = new Set('the a an of to is are be do does did we i you it that this our my your in on at for and or so me us with have has had was were will would can could should what which how who when where why there tell something'.split(' '));
+const stem = w => w.replace(/(?:ing|ed|es|s|ly)$/, '').replace(/(.)\1$/, '$1');
+const OFFER = { problem: 'found', todo: 'first', worth: 'downtime', person: 'found', asset: 'fleet' }, NEVER = new Set(['hello', 'thanks', 'who', 'cannot', 'since', 'sure', 'send', 'null', 'go']);
+const marksOf = q => { const w = tidy(q).match(/[a-z0-9]+/g) || [], m = new Map(), add = (k, v) => m.set(k, (m.get(k) || 0) + v);
+  w.forEach((x, i) => { const said = !COMMON.has(x); if (said) add(stem(x), 1); if (i && (said || !COMMON.has(w[i - 1]))) add(`${stem(w[i - 1])} ${stem(x)}`, 0.7); }); return m; };
+let book = null;   // the phrasings as marks, worked out the first time they are needed
+function lookup() {
+  const list = PHRASES.map(p => ({ id: OFFER[p.ids[0]] || p.ids[0], m: marksOf(p.text) })), in_ = new Map(); for (const p of list) for (const k of p.m.keys()) in_.set(k, (in_.get(k) || 0) + 1);
+  const rare = k => Math.log(1 + list.length / (in_.get(k) || 0.5)), size = m => Math.sqrt([...m].reduce((n, [k, v]) => n + (v * rare(k)) ** 2, 0)) || 1;
+  for (const p of list) p.n = size(p.m); return { list, rare, size };
+}
 export function closest(text, n = 3) {
-  const w = new Set((tidy(text).match(/[a-z]{3,}/g) || []).filter(x => !/^(?:the|and|what|which|how|who|when|where|why|are|you|for|can|could|would|does|did|with|this|that|there|our|your)$/.test(x)).flatMap(x => [x, x.replace(/(?:ing|ed|es|s)$/, '')]));
-  return Object.entries(NEAR).map(([id, k]) => [id, k.split(' ').filter(x => w.has(x)).length]).filter(([, s]) => s).sort((a, b) => b[1] - a[1]).slice(0, n).map(([id]) => id);
+  book ||= lookup(); const m = marksOf(text), size = book.size(m), by = new Map();
+  for (const p of book.list) { let s = 0; for (const [k, v] of m) if (p.m.has(k)) s += v * p.m.get(k) * book.rare(k) ** 2; if (s) by.set(p.id, [...(by.get(p.id) || []), s / size / p.n]); }
+  const rank = [...by].map(([id, c]) => [id, c.sort((a, b) => b - a).slice(0, 3).reduce((t, v, i) => t + v / (1 + i), 0)]).sort((a, b) => b[1] - a[1]);
+  // Nothing near enough, or much nearer to the things George shouldn't answer: no suggestion.
+  const near = rank.filter(([id]) => !NEVER.has(id)), not = rank.find(([id]) => id === 'null')?.[1] || 0;
+  return !near.length || near[0][1] < 0.2 || not > near[0][1] * 2 ? [] : near.slice(0, n).map(([id]) => id);
 }
 // A question George can't place, or one outside what the data holds: say so, and offer the closest it can answer.
 export function unknown(ctx = {}, text = '') {
-  const near = closest(text), ids = [...new Set([...near, 'first', ctx.made ? 'made' : 'today', 'help'])].slice(0, 3);
+  const gone = stray(text, ctx);
+  if (gone) {
+    const all = [...(ctx.rows || []), ...(ctx.machines || [])], bots = all.filter(r => r.kind !== 'machine'), of = bots.length ? bots : all, names = of.map(r => sayName(r, all)), shown = names.slice(0, of.length > 6 ? 5 : 6), rest = names.length - shown.length;
+    return { id: null, q: '', period: '', enough: false, blocks: [B('say', `There is no ${gone} on this site. ${of.length === 1 ? `Its one ${bots.length ? 'robot' : 'machine'} is ${names[0]}.${modelOnly(of[0]) ? ' Give it the name you use in Settings and I will know it by that.' : ''}` : `Its ${bots.length ? 'robots' : 'machines'} are ${rest ? `${shown.join(', ')} and ${rest} more` : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`}.`}`)],
+      next: of.some(modelOnly) ? [{ text: 'Name your robots in Settings', href: '#/settings/setRobots' }] : [], follow: of.slice(0, 3).map(r => askable('asset', r.id, `How is ${sayName(r, all)} doing?`)), subject: null, finding: null };
+  }
+  const asked = tidy(text).replace(/[?.]+$/, ''), near = closest(text).filter(k => tidy(QUESTIONS[k] || '').replace(/[?.]+$/, '') !== asked), ids = [...new Set([...near, 'first', ctx.made ? 'made' : 'today', 'help', 'found'])].filter(k => tidy(QUESTIONS[k]).replace(/[?.]+$/, '') !== asked).slice(0, 3);
   return { id: null, q: '', period: '', enough: false, blocks: [B('say', near.length ? 'I\'m not sure what you mean. Did you mean one of these?' : 'I can\'t answer that from this site\'s data. I know about its robots, machines, parts, orders, repairs and costs.')], next: [], subject: null, finding: null, follow: ids.map(k => askable(k)) };
 }
 
 // What George says when first pressed on a page, and three questions that fit it. here: { assetId, finding }.
 export function opening(ctx = {}, here = null) {
+  const o = firstWords(ctx, here);
+  return { ...o, ask: fits(o.ask, [...(ctx.rows || []), ...(ctx.machines || [])]) };
+}
+function firstWords(ctx, here) {
   const all = [...(ctx.rows || []), ...(ctx.machines || [])], F = ctx.findings || [], r = here?.assetId ? all.find(x => x.id === here.assetId) : null, N = r && sayName(r, all);
   if (r) {
     const open = F.filter(f => f.subject === r.id && f.open);
     if (open.length) return { text: `You're looking at ${N}. ${open[0].title}.`, ask: [askable('problem', r.id, `What is wrong with ${N}?`), askable('todo', r.id), askable('worth', r.id)] };
-    return { text: `You're looking at ${N}. Every check is at its normal.`, ask: [askable('asset', r.id, `How is ${N} doing?`), r.kind === 'machine' ? askable('first') : askable('made', r.id, `How much did ${N} make?`), askable('fleet')] };
+    return { text: `You're looking at ${N}. ${r.level === 'learning' ? learning([r], all, ctx.tz || 'UTC') : 'Every check is at its normal.'}`, ask: [askable('asset', r.id, `How is ${N} doing?`), r.kind === 'machine' ? askable('first') : askable('made', r.id, `How much did ${N} make?`), askable('fleet')] };
   }
-  const T = ctx.made?.today, unit = ctx.made?.unit || 'part', n = (ctx.issues || []).length, bits = [];
+  if (!all.length) return { text: 'No robot is connected yet. Once one is, I can tell you what it makes from its first hour, and what is wrong with it after its first 3 days.', ask: [askable('help'), askable('reads'), askable('who')] };
+  const T = ctx.made?.today, unit = ctx.made?.unit || 'part', n = (ctx.issues || []).length, bits = [], young = all.filter(x => x.level === 'learning');
   if (T?.parts) bits.push(`${Pl(T.parts, unit)} so far today${T.last ? `, ${Math.abs(T.parts / T.last - 1) < 0.005 ? 'level with' : `${pc(Math.abs(T.parts / T.last - 1))} ${T.parts > T.last ? 'more' : 'fewer'} than`} this time last ${T.day || 'week'}` : ''}.`);
   else { const d = ctx.changed?.byAsset?.length ? Math.round(ctx.changed.total.now - ctx.changed.total.before) : null; if (d) bits.push(`Output is ${d > 0 ? 'up' : 'down'} ${n0(Math.abs(d))} units on last week.`); }
-  bits.push(n ? `${Pl(n, 'thing')} on the floor ${n === 1 ? 'needs' : 'need'} someone.` : all.length ? 'Nothing on the floor needs anyone.' : 'No robot is connected yet.');
-  return { text: bits.join(' '), ask: [askable(n ? 'first' : 'today'), askable(ctx.orders?.rows?.length ? 'orders' : 'changed'), askable(F.some(f => f.steps?.done) ? 'repair' : F.length ? 'found' : 'downtime')] };
+  if (n) bits.push(`${Pl(n, 'thing')} on the floor ${n === 1 ? 'needs' : 'need'} someone.`); else if (young.length < all.length) bits.push('Nothing on the floor needs anyone.');
+  if (young.length) bits.push(learning(young, all, ctx.tz || 'UTC'));
+  const old = ctx.since == null || !ctx.now || ctx.since <= ctx.now - 14 * DAY + HOUR;
+  return { text: bits.join(' '), ask: [askable(n ? 'first' : 'today'), askable(ctx.orders?.rows?.length ? 'orders' : old ? 'changed' : 'made'), askable(F.some(f => f.steps?.done) ? 'repair' : F.length ? 'found' : 'downtime')] };
 }
-export { KIND_LABEL };
+export { KIND_LABEL, sayName };

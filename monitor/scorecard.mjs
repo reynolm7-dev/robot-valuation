@@ -2,9 +2,10 @@
 // output, uptime, OEE, downtime cost and utilisation. Pure functions over the hourly summaries, so the Home page,
 // the scorecard and its drill-downs all give the same number for the same robots and period.
 //
-// Planned time is the hours inside the site's shifts (Settings); with no shifts set, every hour is planned.
+// Planned time is the hours inside the site's shifts (Settings); with no shifts set, the hours each robot usually runs. An unattended
+// shift is planned only for the robots that run it (shiftsFor in shifts.mjs).
 // Every number comes from what the robots recorded and what the site entered. Nothing is estimated from outside.
-import { plannedAt } from './shifts.mjs';
+import { plannedAt, shiftsFor } from './shifts.mjs';
 import { stopStory } from './stops.mjs';
 
 const HOUR = 3600;
@@ -14,7 +15,7 @@ const quantile = (a, q) => { if (!a.length) return null; const s = [...a].sort((
 // The definitions, as shown beside each number. Keep the wording in step with the arithmetic below.
 export const HEADLINE = {
   output: { label: 'Output', unit: 'parts', how: 'Cycles the robots completed, times parts a cycle (Settings). For the factory, counted at the last robot on the line, so a part is not counted twice.' },
-  uptime: { label: 'Uptime', unit: '%', how: 'Hours running, as a share of planned hours. Running is the program running for an arm, and working on a task for a mobile robot or humanoid. Planned hours are the hours inside your shifts, on their working days (Settings); with no shifts set, every hour counts. This is the availability part of OEE.' },
+  uptime: { label: 'Uptime', unit: '%', how: 'Hours running, as a share of planned hours. Running is the program running for an arm, and working on a task for a mobile robot or humanoid. Planned hours are the hours inside your shifts, on their working days (Settings); until you set shifts, they are the hours of the week each robot usually runs. This is the availability part of OEE.' },
   oee: { label: 'OEE', unit: '%', how: 'Availability times performance times quality. Availability is uptime. Performance is the work done at the ideal pace over the hours running: for an arm, cycles times the ideal cycle (your target cycle in Settings, or else the quickest quarter of its own cycles in the period); for a mobile robot or humanoid, tasks against the quickest quarter of its own hourly pace. Quality is good parts over all parts from shift sign-offs or linked inspection results, and tasks done first time for a mobile robot or humanoid; without either, OEE is shown without quality and says so.' },
   downtimeCost: { label: 'Downtime cost', unit: '€', how: 'Planned hours the program was not running, times what the factory says an hour of stopped line costs (Settings). Without that figure: the same hours, times the parts an hour the robot makes while running, times the value of a part (Settings). For the factory it is counted at the last robot on the line, like output, since one stopped robot stops the parts that leave the line. It is output not made, not a bill: it leaves out labour and repair costs.' },
   utilisation: { label: 'Utilisation', unit: '%', how: 'Hours running, as a share of every hour in the period, day and night, weekdays and weekends. The room left on the clock, where uptime is measured against your shifts.' },
@@ -33,16 +34,18 @@ function hoursFrom(from, to, cfg) {
   };
   return { planned: new Set(planned), count };
 }
+// The same for each robot, by the shifts that robot works; worked out once for each set of shifts.
+function hoursEach(from, to, cfg) { const had = new Map(); return hours => { const own = shiftsFor(hours, cfg); if (!had.has(own)) had.set(own, hoursFrom(from, to, own)); return had.get(own); }; }
 
 // One robot (or several, added together) over [from, to). cfg from siteSettings(); signoffs from Settings.
 // Returns the parts the five numbers are made of, then the numbers.
 export function tally(robots, { from, to, cfg, partsPerCycle = 1 }) {
-  const { planned, count } = hoursFrom(from, to, cfg);
+  const of = hoursEach(from, to, cfg);
   let plannedHours = 0, clockHours = 0;
   let cycles = 0, running = 0, runningPlanned = 0, idealS = 0, robotsWithData = 0, safetyStops = 0, wh = 0, whKnown = false;
   const restarts = [];
   for (const r of robots) {
-    const own = [], hs = (r.hours || []).filter(h => { const x = t(h); return x >= from && x < to; });
+    const { planned, count } = of(r.hours), own = [], hs = (r.hours || []).filter(h => { const x = t(h); return x >= from && x < to; });
     if (hs.length) robotsWithData++;
     const c = count(firstOf((r.hours || []).map(t))); plannedHours += c.planned; clockHours += c.clock;
     for (const h of hs) for (const c of h.summary?.cycles || []) own.push(Array.isArray(c) ? c[1] : c.seconds);
@@ -64,11 +67,11 @@ export function tally(robots, { from, to, cfg, partsPerCycle = 1 }) {
 // minutes and counts; see fleet.mjs). robots: [{ hours }], one entry a robot. Running is the minutes spent working on
 // a task; output is tasks done; quality comes from tasks done first time.
 export function fleetTally(robots, { from, to, cfg }) {
-  const { planned, count } = hoursFrom(from, to, cfg);
+  const of = hoursEach(from, to, cfg);
   let plannedHours = 0, clockHours = 0;
   let running = 0, runningPlanned = 0, cycles = 0, good = 0, scrap = 0, idealS = 0, robotsWithData = 0, safetyStops = 0, wh = 0, whKnown = false;
   for (const r of robots) {
-    const hs = (r.hours || []).filter(h => h.from >= from && h.from < to);
+    const { planned, count } = of(r.hours), hs = (r.hours || []).filter(h => h.from >= from && h.from < to);
     if (hs.length) robotsWithData++;
     const c = count(firstOf((r.hours || []).map(h => h.from))); plannedHours += c.planned; clockHours += c.clock;
     const pace = hs.filter(h => h.work > 0 && h.done + h.failed > 0).map(h => h.work * 60 / (h.done + h.failed));

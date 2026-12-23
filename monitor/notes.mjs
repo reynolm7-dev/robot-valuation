@@ -80,7 +80,7 @@ export function renderNotes(notes, serial, start, end, tz = 'Europe/Dublin') {
   const mine = notes.filter(n => n.subject === `robot:${serial}` && n.at >= start && n.at < end).sort((a, b) => a.at - b.at);
   if (!mine.length) return '';
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const when = at => new Date(at * 1000).toLocaleString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const when = at => new Date(at * 1000).toLocaleString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
   return `<h2>Notes from the floor</h2>
 <p class="muted">What people on the site noted about this robot this week, with what Halberd measured around then.</p>
 <ul>${mine.map(n => `<li><b>${esc(n.text)}</b> <span class="muted">${esc(n.by)}, ${esc(when(n.at))}. ${esc(signalsLine(n.signals))}.</span></li>`).join('')}</ul>`;

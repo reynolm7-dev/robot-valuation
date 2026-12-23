@@ -11,6 +11,8 @@
 import { findings, fromWire, mergeSummaries } from './rules.mjs';
 import { MIXED_FLEET, MIXED_AREAS, fleetHours } from './fleet.mjs';
 import { demoJobs } from './schedule.mjs';
+import { siteSettings } from './shifts.mjs';
+import { textFor, findingId } from './steps.mjs';
 
 const HOUR = 3600, DAY = 86400, WEEK = 7 * DAY;
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; }; }
@@ -118,7 +120,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
   const end = Math.floor(now / HOUR) * HOUR, start = end - weeks * WEEK;
   const local = new Intl.DateTimeFormat('en-GB', { timeZone: F.settings.timezone, hourCycle: 'h23', weekday: 'short', hour: '2-digit' });
   const at = t => { const p = Object.fromEntries(local.formatToParts(new Date(t * 1000)).map(x => [x.type, x.value])); return { wd: p.weekday, h: +p.hour }; };
-  const hours = [], events = [], parts = [], quality = [], fixes = [];
+  const hours = [], events = [], parts = [], quality = [], fixes = [], work = [], said = [];
   for (const R of ROBOTS) {
     const rand = rng(+R.serial.slice(-5));
     const robot = { model: R.model, serial: R.serial, software: 'PolyScope 5.15' };
@@ -139,8 +141,17 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
     const mine = [];
     // An earlier gripper slowdown, fixed on a weekday morning `at` days before the end (the first slot from 08:00).
     const fixAt = R.gripFix ? slots.find(x => x.t >= end - R.gripFix.at * DAY && x.h >= 8 && x.h < 14)?.t : null;
-    if (fixAt) fixes.push({ id: `demo-fix-${R.serial}`, key: `r:${R.serial}`, serial: R.serial, checks: ['Grip time'], l: 'act', what: 'Replaced a part',
-      note: 'The gripper\'s air regulator was sticking. Replaced it.', by: 'Maintenance', at: fixAt, labourH: 1.5, partsEur: 165 });
+    // That finding is the demo's finished example: the cell lead confirmed it and the plant manager approved the repair the
+    // working day before. Roles, never names.
+    if (fixAt) {
+      const seen = slots.filter(x => x.h === 9 && x.t < fixAt - 12 * HOUR).at(-1).t + 40 * 60, id = findingId(R.serial, 'Grip time', seen), day = id.split(':').at(-1), text = textFor('Grip time');
+      const name = F.settings.robots?.[R.serial]?.name || R.serial, demo = true, task = `demo-task-${R.serial}-${day}`;
+      said.push({ id, robot: R.serial, check: 'Grip time', from: seen, answer: 'right', by: 'Cell lead', at: seen, demo });
+      work.push({ id: task, title: `${text.title}, ${name}`, action: text.next, href: `#/finding/${encodeURIComponent(id)}`, source: 'person', by: 'Plant manager', at: seen + 95 * 60, state: 'done', owner: 'Maintenance',
+        due: new Date(fixAt * 1000).toISOString().slice(0, 10), issue: `${R.serial}:Grip time`, closedBy: 'Maintenance', closedAt: fixAt, demo });
+      fixes.push({ id: `demo-fix-${R.serial}-${day}`, key: `r:${R.serial}`, serial: R.serial, checks: ['Grip time'], l: 'act', what: 'Replaced a part',
+        note: 'The gripper\'s air regulator was sticking. Replaced it.', by: 'Maintenance', at: fixAt, labourH: 1.5, partsEur: 165, task, demo });
+    }
     // The program loaded: two part programs swapped each week, and, on the robot whose stops start in the last week,
     // a revised program loaded at the start of that week (the stops follow the change).
     const slug = (F.settings.robots?.[R.serial]?.name || R.model).replace(/^[^:]*:\s*/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -205,13 +216,21 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
   events.forEach((e, i) => { e.id = factory === 'shop' ? `demo-${i}` : `${factory}-${i}`; });
   const machines = F.machines.flatMap(M => machineHours(M, { start, end, weeks, at }));
   const csv = rows => rows.map(r => r.map(v => /[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v).join(',')).join('\n') + '\n';
+  const counts = F.settings.line?.at(-1) || ROBOTS.at(-1).serial;   // the robot whose cycles are finished parts
   const fleet = F.fleet ? { robots: F.fleet, ...fleetHours(F.fleet, { start, end, at }) } : null;
   return {
-    name: F.name, factory: factory in FACTORIES ? factory : 'shop', settings: { ...F.settings, jobs: demoJobs(end, { perDay: 3600 / ROBOTS.at(-1).cycle * 16 * 0.85 }) }, hours, events, machines, fleet,
-    partsCsv: csv([['part_id', 'cell', 'start', 'end'], ...parts]), qualityCsv: csv([['part_id', 'result', 'reason'], ...quality]), fixes,
+    name: F.name, factory: factory in FACTORIES ? factory : 'shop', settings: { ...F.settings, jobs: demoJobs(hours.filter(h => h.robot.serial === counts), { now: Math.max(...hours.map(h => Date.parse(h.periodTo) / 1000)), cfg: siteSettings(F.settings), partsPerCycle: F.settings.partsPerCycle || 1, robot: counts }) }, hours, events, machines, fleet,
+    partsCsv: csv([['part_id', 'cell', 'start', 'end'], ...parts]), qualityCsv: csv([['part_id', 'result', 'reason'], ...quality]), fixes, work, findings: said,
     repairs: F.repairs ? Object.fromEntries(Object.entries(F.repairs).map(([k, list]) => [k, list.map(({ daysIn, ...x }) => ({ date: new Date((start + daysIn * DAY) * 1000).toISOString().slice(0, 10), ...x }))]))
       : { [ROBOTS[1].serial]: [{ date: new Date((start + 9 * DAY) * 1000).toISOString().slice(0, 10), what: 'Annual service: brakes tested, firmware updated to 5.15', by: 'Integrator' }] },
   };
+}
+
+// What someone did in the demo (kept in their browser) with the demo's own examples: those follow the day the demo is
+// opened, so last week's make room for today's, and one someone changed today stays changed.
+export function withExamples(kept, examples = []) {
+  if (!kept) return examples;
+  return [...kept.filter(x => !(x.demo || /^demo-/.test(x.id)) || examples.some(e => e.id === x.id)), ...examples.filter(e => !kept.some(x => x.id === e.id))];
 }
 
 // 60 s before the stop and 40 s after, 5 readings a second, with joint angles so the stop can be replayed in 3D.

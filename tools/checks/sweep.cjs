@@ -56,7 +56,7 @@ async function check(p, label) {
     const tab = async (hash, sel, label) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 30000 }); await p.waitForTimeout(150); await check(p, `${tag} demo ${label}`); n++; };
     await tab('#/today', '#hout .rtot', 'today');
     await tab('#/periods', '.anline', 'periods');
-    for (const [h, sel] of [['overview', '.fv'], ['fleet', '#fleetRows tr'], ['worklog', '.planned'], ['tasks', '.wk-grp'], ['production', '.ftable'], ['map', '.mapwrap svg'], ['maintenance', '.ftable'], ['intelligence', '.otable'], ['financials', '.ftable'], ['safety', '.kpis'], ['dayone', '#d1Text']]) await tab('#/' + h, sel, h);
+    for (const [h, sel] of [['overview', '.fv'], ['fleet', '#fleetRows tr'], ['worklog', '.planned'], ['tasks', '.wk-grp'], ['production', '.ftable'], ['map', '.mapwrap svg'], ['findings', '#fdRows tr'], ['finding/20225300417%3ASafety%20stops', '#fdTrace svg'], ['maintenance', '.ftable'], ['intelligence', '.otable'], ['financials', '.ftable'], ['safety', '.kpis'], ['dayone', '#d1Text']]) await tab('#/' + h, sel, h);
     await p.evaluate(() => { location.hash = '#/map'; }); await p.click('#mapEdit2'); await p.waitForSelector('#planForm'); await check(p, `${tag} demo floor plan editor`); n++;
     await tab('#/money', '.moneytable', 'money');
     await tab('#/jobs', '.jobtable', 'jobs');
@@ -96,14 +96,18 @@ async function check(p, label) {
     const wide = await p.evaluate(() => document.getElementById('ovMargin').clientWidth); ok(wide >= 280, `${tag} mixed overview: details open at a readable width (${wide}px)`);
     await check(p, `${tag} mixed overview, details`); n++; await p.click('.fpback');
     if (w > 900) { await p.click('#hzPlan'); await p.waitForSelector('.fv.plan', { timeout: 30000 }); await check(p, `${tag} mixed planning`); n++; await p.click('#plBack'); await p.waitForSelector('.fv:not(.plan)'); }
-    for (const [h, sel] of [['fleet', '#fleetRows tr'], ['fleet/H-014', '.ws-call'], ['fleet/AMR-008', '.ws-call'], ['fleet/H-014/day', '.ws-bsvg'], ['machine/x-lathe', '.ws-call'], ['worklog', '#taskList table'], ['tasks', '#wkApprove'], ['production', '#pFin'], ['maintenance', '.ftable'], ['intelligence', '.heatmap'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, 'mixed ' + h);
+    for (const [h, sel] of [['fleet', '#fleetRows tr'], ['fleet/H-014', '.ws-call'], ['fleet/AMR-008', '.ws-call'], ['fleet/H-014/day', '.ws-bsvg'], ['machine/x-lathe', '.ws-call'], ['worklog', '#taskList table'], ['tasks', '#wkApprove'], ['production', '#pFin'], ['findings', '#fdRows tr'], ['finding/H-014%3AJoint%20temperature', '#fdTrace svg'], ['maintenance', '.ftable'], ['intelligence', '.heatmap'], ['financials', '.ftable'], ['safety', '.kpis']]) await tab('#/' + h, sel, 'mixed ' + h);
     await tab('#/map', '.mapwrap svg', 'mixed map');
     await tab('#/intelligence', '.icard .ifloor', 'mixed intelligence');
     await tab('#/factories', '#fwCreate', 'mixed factory workspaces');
     await tab('#/factories/example', '.fw-flow', 'mixed factory plan, drawn');
     await tab('#/agent', '#agForm [data-ask]', 'mixed agent, asking');
     await p.click('#agForm [data-ask]'); await p.waitForSelector('.ax-ans'); await check(p, `${tag} mixed answer`); n++;
-    ok(!(await p.evaluate(() => { location.hash = '#/overview'; return new Promise(r => setTimeout(() => r(!!document.querySelector('#agentDock, #askForm')), 400)); })), `${tag}: no Ask box outside the Agent page`);
+    // George waits in the corner: shut until pressed, then answers on the page you are on, and shuts again.
+    await p.evaluate(() => { location.hash = '#/overview'; }); await p.waitForTimeout(400); ok(!(await p.isVisible('#georgePanel')), `${tag}: George is shut until pressed`);
+    await p.click(vp === 'phone' ? '.railask' : '.gniche'); await p.waitForSelector('#gpNow .gq'); await check(p, `${tag} mixed George, opened`); n++;
+    await p.click('#gpNow .gq'); await p.waitForSelector('.gt .gans'); await check(p, `${tag} mixed George, answering`); n++;
+    await p.keyboard.press('Escape'); await p.waitForTimeout(350); ok(!(await p.isVisible('#georgePanel')), `${tag}: Escape shuts George`); ok(p.url().endsWith('#/overview'), `${tag}: George leaves you on the page you were on`);
     ok(!errs.length, `${tag} mixed fleet: no errors ${errs.join(' | ')}`);
 
     // 4. the trial button leads to the trial page, whose own buttons open an email

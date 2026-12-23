@@ -65,7 +65,7 @@ export function machinePeriod(hours, from, to) {
 }
 
 const lvl = (v, [w, a]) => v >= a ? 'act' : v >= w ? 'watch' : 'ok';
-const pct = x => `${x > 0 ? '+' : ''}${Math.round(x * 100)}%`;
+const pct = x => { const n = Math.round(x * 100); return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}%`; };
 
 // The checks for one machine this week against its first `baselineDays`, in the same shape as a robot's findings.
 export function machineFindings(kind, base, now) {
@@ -78,7 +78,7 @@ export function machineFindings(kind, base, now) {
     if (v == null || (kind !== 'conveyor' && v < 0.02)) continue;
     const l = lvl(v, MACHINE_LIMITS[`${s}Share`]);
     out.push({ check: s === 'blocked' ? 'Blocked' : 'Waiting for parts', level: l,
-      detail: `${Math.round(v * 100)}% of the time it was on ${s === 'blocked' ? 'ready but the next machine wasn\'t taking parts' : 'waiting for parts from the one before'}${l !== 'ok' ? (s === 'blocked' ? '. Look at the machine after it.' : '. Look at the machine before it.') : ''}` });
+      detail: `For ${Math.round(v * 100)}% of the time it was on, it ${s === 'blocked' ? 'was ready but the next machine wasn\'t taking parts' : 'waited for parts from the machine before it'}${l !== 'ok' ? (s === 'blocked' ? '. Look at the machine after it.' : '. Look at the machine before it.') : ''}` });
   }
   const baseRate = base?.alarmsPerDay ?? 0, rate = now.alarmsPerDay;
   // Against at least 0.3 a day, so a machine with no alarms in its first days isn't flagged for its first one or two.

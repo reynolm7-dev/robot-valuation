@@ -11,6 +11,9 @@ import { insights } from './intel.mjs';
 import { METRICS } from './anomaly.mjs';
 import { KINDS, related, activeDecisions } from './factnotes.mjs';
 import { fmtMetric, METRIC_DEFS } from './metrics.mjs';
+import { shareWords } from './costs.mjs';
+import { yrs, shortName, modelOnly, sayName, dayIn, weekWords } from './say.mjs';
+export { yrs, shortName, modelOnly, sayName, dayIn, weekWords };
 
 export const KIND_LABEL = { fact: 'Fact', calculated: 'Calculated', estimate: 'Estimate', prediction: 'Prediction', recommendation: 'Recommendation', note: 'Note' };
 export const ASK = [
@@ -29,9 +32,20 @@ export const ASK = [
   { id: 'invest', q: 'Where should we add a robot?', keys: ['add', 'invest', 'buy', 'another', 'new', 'capacity', 'bottleneck'] },
 ];
 
-const pc = v => `${Math.round(v * 100)}%`, n0 = v => Math.round(v).toLocaleString('en-IE'), eur = v => `€${n0(v)}`, h1 = m => `${(m / 60).toFixed(1)} h`;
+const pc = v => `${Math.round(v * 100)}%`, n0 = v => Math.round(v).toLocaleString('en-IE'), eur = v => `${v < 0 ? '−' : ''}€${n0(Math.abs(v))}`, h1 = m => `${(m / 60).toFixed(1)} h`;
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const B = (kind, text, href, note) => ({ kind, text, ...(href ? { href } : {}), ...(note ? { by: note.by || 'Someone', at: note.at } : {}) });
 const robots = rows => rows.filter(r => r.kind !== 'machine');
+// A return worth naming: below nothing, or 5% under the median it is compared with. Its text, as the rest of a sentence.
+const stands = w => !!w && (w.x.ret < 0 || (w.medRet != null && w.x.ret < w.medRet * 0.95));
+const back = w => w.text.replace(/^Annual return (−?€\d+(?:,\d{3})*)/, '$1 a year');
+
+// An unusual day in plain words, after a robot's name or "it". A day with less work shows three
+// times: as time worked, as units made, and as energy a unit, since the same idle power is shared by fewer. noEcho keeps the first.
+const ODD = { util: a => `worked ${pc(a.observed)} of its planned time, against ${pc(a.expected)} usually`, cycle: (a, arm) => `took ${a.observed.toFixed(1)} s for each ${arm ? 'cycle' : 'task'}, against ${a.expected.toFixed(1)} s usually`, fail: a => `failed ${(a.observed * 100).toFixed(1)}% of its tasks, against ${(a.expected * 100).toFixed(1)}% usually`,
+  energy: a => `used ${a.observed.toFixed(1)} Wh for each unit, against ${a.expected.toFixed(1)} Wh usually`, output: a => `made ${a.observed.toFixed(1)} units a planned hour, against ${a.expected.toFixed(1)} usually` };
+export const oddly = (a, arm) => ODD[a.metric](a, arm), overlap = (a, b) => a.from <= b.until && b.from <= a.until;
+export const noEcho = L => L.filter(a => !['output', 'energy'].includes(a.metric) || !L.some(b => b.metric === 'util' && b.asset.id === a.asset.id && overlap(a, b) && (b.observed < b.expected) === (a.metric === 'energy' ? a.observed > a.expected : a.observed < a.expected)));
 
 // The closest question to what someone typed, and any asset it names. Returns { id, assetId } or null.
 // The asset a question names: its full name, its id, or its short name (the part before a colon or dash, as "Cell 3"
@@ -61,25 +75,31 @@ export function matchAsk(text, rows = []) {
   return best ? { id: best, assetId: asset?.id || null } : null;
 }
 
+// How a robot's labour is counted, and how many of the robots stand at a typical price rather than their own.
+const counted = x => `counting each hour it runs as ${shareWords(x.people)} of a person's work`, guessed = per => per.filter(x => x.typical?.price).length;
 function askCore(id, ctx, assetId) {
-  const per = ctx.period || 'in the last 7 days', E = ctx.econ;
+  const per = ctx.period || 'in the last 7 days', E = ctx.econ, everyone = [...(ctx.rows || []), ...(ctx.machines || [])];
+  const nm = r => sayName(r, everyone), Nm = r => cap(nm(r));
+  // A sentence from another module, with the names people use in place of the full ones.
+  const told = t => cap([...everyone].filter(r => r.name && nm(r) !== r.name).sort((a, b) => b.name.length - a.name.length).reduce((s, r) => s.split(r.name).join(nm(r)), t)).replace(/([.!?] )the /g, '$1The ');
   const out = (o) => ({ id, period: per, enough: true, blocks: [], next: [], ...o, q: o.q || ASK.find(x => x.id === id)?.q || o.title });
-  const rows = robots(ctx.rows || []);
+  // one: the only robot here, so nothing is ranked against others.
+  const rows = robots(ctx.rows || []), one = rows.length === 1 ? rows[0] : null, lostOf = E?.lost || E?.per || [];
   if (id === 'asset') {
     const r = rows.find(x => x.id === assetId); if (!r) return out({ title: 'That asset', enough: false, blocks: [B('fact', 'No asset by that name on this site.')] });
     const x = E?.per.find(p => p.row.id === r.id), an = (ctx.anom?.list || []).filter(a => a.asset.id === r.id);
-    const blocks = [B('fact', `${r.name} is ${String(r.status || 'not reporting').toLowerCase()}${r.area ? ` in ${r.area}` : ''}.`, r.href)];
+    const blocks = [B('fact', `${Nm(r)} is ${String(r.status || 'not reporting').toLowerCase()}${r.area ? ` in ${r.area}` : ''}.`, r.href)];
     if (r.availability != null) blocks.push(B('calculated', `Uptime ${pc(r.availability)} of planned time${r.oee != null ? `, OEE ${pc(r.oee)}` : ''} ${per}.`));
     for (const f of (r.findings || []).filter(f => f.level !== 'ok').slice(0, 3)) blocks.push(B('fact', `${f.check}: ${f.detail}`, r.href));
-    for (const a of an.slice(0, 2)) blocks.push(B('calculated', `Unusual: ${a.text}`, r.href));
-    if (x) blocks.push(B('estimate', `About ${eur(x.cost)} a year to own and run; the work it does is worth about ${eur(x.labour)} in labour, so its annual return is ${eur(x.ret)}${x.payback ? ` and it pays back in ${x.payback.toFixed(1)} years` : ''}.`));
-    return out({ q: `How is ${r.name} doing?`, title: r.name, blocks, next: [{ text: `Open ${r.name}`, href: r.href }] });
+    for (const a of noEcho(an).slice(0, 2)) blocks.push(B('calculated', `It ${oddly(a, r.kind === 'arm')}, ${a.days > 1 ? `for ${a.days} days from` : 'on'} ${dayIn(a.from + 43200, ctx.tz)}.`, r.href));
+    if (x) blocks.push(B('estimate', `About ${eur(x.cost)} a year to own and run. It saves about ${eur(x.labour)} a year in labour, ${counted(x)}, so its annual return is ${eur(x.ret)}${x.payback ? ` and it pays back in about ${yrs(x.payback)}` : ''}.`));
+    return out({ q: `How is ${nm(r)} doing?`, title: r.name, blocks, next: [{ text: `Open ${nm(r)}`, href: r.href }] });
   }
   // The briefing: the first lines of what changed, downtime, maintenance and anything unusual, in that order.
   if (id === 'today') {
     const first = (k, kinds, n = 1) => askCore(k, ctx).blocks.filter(b => kinds.includes(b.kind)).slice(0, n);
     const C = ctx.changed, maint = askCore('maintenance', ctx).blocks;
-    const blocks = [...(C?.byAsset?.length ? [B('fact', C.text[0])] : []), ...(ctx.econ?.per?.length ? first('downtime', ['calculated']) : []),
+    const blocks = [...(C?.byAsset?.length ? [B('fact', C.text[0])] : []), ...(lostOf.length ? first('downtime', ['calculated']) : []),
       ...maint.filter(b => b.kind === 'fact').slice(0, 2), ...first('unusual', ['calculated']), ...maint.filter(b => b.kind === 'recommendation')];
     return out({ blocks: blocks.length ? blocks : [B('fact', 'No running hours yet, so there is nothing to brief on.')], enough: blocks.length > 0,
       next: [{ text: 'Open Overview', href: '#/overview' }, { text: 'Open Maintenance', href: '#/maintenance' }] });
@@ -87,7 +107,7 @@ function askCore(id, ctx, assetId) {
   if (id === 'changed') {
     const C = ctx.changed; if (!C || !C.byAsset.length) return out({ enough: false, blocks: [B('fact', 'There are not two full weeks of data yet, so there is nothing to compare.')] });
     const top = C.byAsset.filter(a => Math.abs(a.diff) >= 1).slice(0, 6);
-    return out({ period: 'this week against the week before', blocks: [B('fact', C.text[0]), ...C.text.slice(1).map(t => B('calculated', t))],
+    return out({ period: 'this week against the week before', blocks: [B('fact', C.text[0]), ...C.text.slice(1).map(t => B('calculated', told(t)))],
       chart: { unit: 'units', signed: true, rows: top.map(a => ({ label: a.asset.name, value: a.diff, href: a.asset.href })) },
       next: [{ text: 'See the change by cause on Intelligence', href: '#/intelligence' }] });
   }
@@ -99,11 +119,11 @@ function askCore(id, ctx, assetId) {
       if (!C || !C.byAsset.length) return out({ enough: false, blocks: [B('fact', 'There is no line target on this site, so "down" can only be measured against last week.')], next: [{ text: 'Add a line target in Settings', href: '#/settings' }] });
       // Not down: say so first, then what moved, what time was lost and what it is worth, and what to do next.
       const fell = C.byAsset.filter(a => a.diff <= -1).sort((a, b) => a.diff - b.diff)[0];
-      const lost = E?.per?.length ? askCore('downtime', ctx).blocks.slice(0, 2) : [];
+      const lost = lostOf.length ? askCore('downtime', ctx).blocks.slice(0, 2) : [];
       return out({ blocks: [B('fact', `Output has not fallen. ${C.text[0]}`), B('fact', 'There is no line target on this site, so "down" can only be measured against last week.'),
-        ...C.text.slice(1).map(t => B('calculated', t)), ...lost,
-        B('recommendation', 'Add a line target, so Halberd can tell when output is actually short.', '#/settings'),
-        ...(fell ? [B('recommendation', `Look at ${fell.asset.name}: it made ${n0(-fell.diff)} fewer units than the week before.`, fell.asset.href)] : [])],
+        ...C.text.slice(1).map(t => B('calculated', told(t))), ...lost,
+        B('recommendation', 'Add a line target, to see when output is actually short.', '#/settings'),
+        ...(fell ? [B('recommendation', `Look at ${nm(fell.asset)}: it made ${n0(-fell.diff)} fewer units than the week before.`, fell.asset.href)] : [])],
         chart: { unit: 'units', signed: true, rows: C.byAsset.filter(a => Math.abs(a.diff) >= 1).slice(0, 6).map(a => ({ label: a.asset.name, value: a.diff, href: a.asset.href })) },
         next: [{ text: 'Add a line target in Settings', href: '#/settings' }, { text: 'See the change by cause on Intelligence', href: '#/intelligence' }] });
     }
@@ -115,62 +135,72 @@ function askCore(id, ctx, assetId) {
   if (id === 'cost') {
     if (!E?.per.length) return out({ enough: false, blocks: [B('fact', 'No running hours yet, so there is nothing to cost.')] });
     const top = [...E.per].sort((a, b) => b.cost - a.cost).slice(0, 5);
-    return out({ blocks: [B('estimate', `${top[0].row.name} costs the most: about ${eur(top[0].cost)} a year to own and run (depreciation, finance, upkeep, software and power), €${top[0].perHour?.toFixed(2) ?? 'n/a'} a running hour.`, top[0].row.href),
-      B('estimate', 'Prices are typical for each kind of robot until you add your own in Settings.'), ...(ctx.weak?.[0] ? [B('calculated', `The weakest return is ${ctx.weak[0].x.row.name}'s: ${ctx.weak[0].text}`, ctx.weak[0].x.row.href)] : [])],
+    return out({ blocks: [B('estimate', `${Nm(top[0].row)} costs ${one ? '' : 'the most: '}about ${eur(top[0].cost)} a year to own and run (depreciation, finance, upkeep, software and power), €${top[0].perHour?.toFixed(2) ?? 'n/a'} a running hour.`, top[0].row.href),
+      ...(guessed(E.per) ? [B('estimate', guessed(E.per) === E.per.length ? 'Prices are typical for each kind of robot until you enter your own on Money.' : 'Some prices are typical for the kind of robot, until you enter your own on Money.', '#/money')] : []), ...(stands(ctx.weak?.[0]) ? [B('calculated', `${Nm(ctx.weak[0].x.row)} has the weakest return: ${back(ctx.weak[0])}`, ctx.weak[0].x.row.href)] : [])],
       chart: { unit: '€ a year', rows: top.map(x => ({ label: x.row.name, value: Math.round(x.cost), href: x.row.href })) }, next: [{ text: 'Open Financials', href: '#/financials' }] });
   }
   if (id === 'weakest') {
-    const W = ctx.weak || []; if (!W.length) return out({ enough: false, blocks: [B('fact', 'Ranking needs at least two assets with running hours.')] });
-    const neg = E.per.filter(x => x.ret < 0);
-    return out({ blocks: [B('estimate', neg.length ? `${neg.length} asset${neg.length > 1 ? 's' : ''} cost more a year than the labour ${neg.length > 1 ? 'they do' : 'it does'}: ${neg.map(x => x.row.name).join(', ')}.` : 'Every asset returns more than it costs a year, at the typical prices.'),
-      ...W.slice(0, 3).map(w => B('calculated', `${w.x.row.name}: ${w.text}`, w.x.row.href)), B('recommendation', `Start with ${W[0].x.row.name}: ${W[0].reasons[0] ? `it ${W[0].reasons[0]}` : 'look at what it is used for'}.`, W[0].x.row.href)],
+    const W = ctx.weak || [], x1 = one && E?.per[0];
+    if (one) return out({ enough: !!x1, blocks: [B('fact', 'There is only one robot here, so there is none to rank it against.'), ...(x1 ? [B('estimate', `By itself: about ${eur(x1.cost)} a year to own and run, and it saves about ${eur(x1.labour)} a year in labour, ${counted(x1)}.`, one.href)] : [])], next: [{ text: 'Open Financials', href: '#/financials' }] });
+    if (!W.length) return out({ enough: false, blocks: [B('fact', 'Ranking needs at least two assets with running hours.')] });
+    const neg = E.per.filter(x => x.ret < 0), odd = W.filter(stands).slice(0, 3);
+    return out({ blocks: [B('estimate', neg.length ? `${neg.length} asset${neg.length > 1 ? 's' : ''} cost more a year than the labour ${neg.length > 1 ? 'they do' : 'it does'}: ${neg.map(x => nm(x.row)).join(', ')}.` : `Every robot saves more than it costs a year${guessed(E.per) ? ', at typical prices' : ''}.`),
+      ...(odd.length ? odd.map(w => B('calculated', `${Nm(w.x.row)}: ${back(w)}`, w.x.row.href)) : [B('fact', 'None stands out: each returns about as much as the others.')]),
+      ...(odd[0]?.reasons[0] ? [B('recommendation', `Start with ${nm(odd[0].x.row)}: it ${odd[0].reasons[0]}.`, odd[0].x.row.href)] : [])],
       chart: { unit: '€ a year', signed: true, rows: W.map(w => ({ label: w.x.row.name, value: Math.round(w.x.ret), href: w.x.row.href })) }, next: [{ text: 'See every asset\'s economics', href: '#/financials' }] });
   }
   if (id === 'downtime') {
-    if (!E?.per.length) return out({ enough: false, blocks: [B('fact', 'No running hours yet.')] });
-    const lost = [...E.per].filter(x => x.lostUnits >= 1).sort((a, b) => b.lostUnits - a.lostUnits);
-    const priced = E.lostEur != null;
-    return out({ blocks: [B('calculated', `About ${n0(E.lostUnits)} units' worth of time was lost to faults and waiting ${per}: minutes lost times each asset's units per running minute.`),
-      priced ? B('estimate', `Priced where demand went unmet, that is about ${eur(E.lostEur)}. Output lost where the line still met its target is counted at €0.`) : B('fact', 'It is not priced: add a margin per part and line targets in Settings, or your own figure per stopped hour.'),
-      ...(lost[0] ? [B('calculated', `${lost[0].row.name} lost the most: ${n0(lost[0].lostUnits)} units, ${h1(lost[0].lostMin)}. ${lost[0].lostNote}`, lost[0].row.href)] : [])],
+    if (!E || !(E.per.length || E.young?.length)) return out({ enough: false, blocks: [B('fact', 'No running hours yet.')] });
+    const lost = [...lostOf].filter(x => x.lostUnits >= 1).sort((a, b) => b.lostUnits - a.lostUnits);
+    const short = E.unpriced ? (ctx.lines || []).filter(L => L.target && L.done < L.target) : [];
+    const price = short.length ? B('fact', `${short.map(L => `${L.id} is ${n0(L.target - L.done)} units short of its target`).join(', and ')}, and no margin per part is set, so I can't price it.`, '#/settings')
+      : E.lostEur > 0 ? B('estimate', `Priced where demand went unmet, that is about ${eur(E.lostEur)}. Output lost where the line still met its target is counted at €0.`)
+      : E.lostEur === 0 ? B('estimate', 'It cost no sales: every line still met its target.') : B('fact', 'It is not priced: add a margin per part and line targets in Settings, or your own figure per stopped hour.', '#/settings');
+    return out({ blocks: [B('calculated', `About ${n0(E.lostUnits)} units' worth of time${one ? `, ${h1(E.lostMin)},` : ''} was lost to faults and waiting ${per}.`), price,
+      ...(lost[0] && !one ? [B('calculated', `${Nm(lost[0].row)} lost the most: ${n0(lost[0].lostUnits)} units, ${h1(lost[0].lostMin)}.${/^Not priced/.test(lost[0].lostNote) ? '' : ` ${lost[0].lostNote}`}`, lost[0].row.href)] : [])],
       chart: { unit: 'units', rows: lost.slice(0, 6).map(x => ({ label: x.row.name, value: Math.round(x.lostUnits), href: x.row.href })) }, next: [{ text: 'Downtime by cause', href: '#/intelligence' }] });
   }
   if (id === 'faults') {
-    const by = rows.filter(r => (r.failed || 0) + (r.fault || 0) + (r.estop || 0) > 0).map(r => ({ r, n: (r.failed || 0) || (r.estop || 0), fault: r.fault || 0 })).sort((a, b) => b.n - a.n || b.fault - a.fault).slice(0, 6);
-    if (!by.length) return out({ blocks: [B('fact', `No faults or failed tasks recorded ${per}.`)] });
-    const t = ctx.tasks;
-    return out({ blocks: [B('fact', `${by[0].r.name} had the most: ${n0(by[0].n)} ${by[0].r.kind === 'arm' ? 'stops' : 'failed tasks'}${by[0].fault ? ` and ${h1(by[0].fault)} of faults` : ''} ${per}.`, by[0].r.href),
+    // Robots by their stops or failed tasks, and the machines beside them by their alarms.
+    const by = [...rows.filter(r => (r.failed || 0) + (r.fault || 0) + (r.estop || 0) > 0).map(r => ({ r, n: (r.failed || 0) || (r.estop || 0), word: r.kind === 'arm' ? 'stop' : 'failed task', fault: r.fault || 0 })),
+      ...(ctx.machines || []).filter(m => m.alarms?.n).map(m => ({ r: m, n: m.alarms.n, word: 'alarm', fault: 0, top: m.alarms }))].sort((a, b) => b.n - a.n || b.fault - a.fault).slice(0, 6);
+    if (!by.length) return out({ blocks: [B('fact', `No faults, alarms or failed tasks recorded ${per}.`)] });
+    const t = ctx.tasks, count = x => `${n0(x.n)} ${x.word}${x.n === 1 ? '' : 's'}`, [first, next] = by;
+    return out({ blocks: [B('fact', `${Nm(first.r)} had ${everyone.length === 1 ? '' : 'the most: '}${count(first)}${first.fault ? ` and ${h1(first.fault)} of faults` : ''} ${per}.`, first.r.href),
+      ...(first.top?.top ? [B('fact', first.n === 1 ? `It was "${first.top.top}".` : first.top.topN === first.n ? `All were "${first.top.top}".` : `Most often: "${first.top.top}" (${n0(first.top.topN)} of ${n0(first.n)}).`)] : []), ...(next && first.r.kind === 'machine' ? [B('fact', `Next: ${nm(next.r)}, ${count(next)}.`, next.r.href)] : []),
       ...(t?.reasons?.length ? [B('fact', `The most common reason across the site: ${t.reasons[0][0].toLowerCase()} (${n0(t.reasons[0][1])} times).`)] : []),
-      ...(t?.repeated?.length ? [B('recommendation', `${t.repeated[0].id} failed the same way ${t.repeated[0].n} times in two days: look at that first.`)] : [])],
+      ...(t?.repeated?.length ? [B('recommendation', `${Nm(rows.find(r => r.id === t.repeated[0].id) || { name: t.repeated[0].id })} failed the same way ${t.repeated[0].n} times in two days: look at that first.`)] : [])],
       chart: { unit: 'count', rows: by.map(x => ({ label: x.r.name, value: x.n, href: x.r.href })) }, next: [{ text: 'Open Tasks', href: '#/tasks' }] });
   }
   if (id === 'unusual') {
     const A = ctx.anom; if (!A) return out({ enough: false, blocks: [B('fact', 'No history to check yet.')] });
-    if (!A.list.length) return out({ blocks: [B('calculated', `Nothing unusual: every asset's last 7 days were within its usual range, checked against its previous 14 working days.`), ...(A.learning.length ? [B('fact', `${A.learning.length} asset${A.learning.length > 1 ? 's have' : ' has'} too little history to check yet.`)] : [])] });
-    return out({ blocks: [...A.list.slice(0, 4).map(a => B('calculated', `${a.asset.name}, ${a.label.toLowerCase()}: ${a.text}`, a.asset.href)), B('recommendation', A.list[0].means)],
+    const few = A.learning.length, some = A.learning.map(k => everyone.find(r => r.id === (k.id ?? k))).filter(Boolean), who = few === 1 && some[0] ? `${Nm(some[0])} has` : `${few} robot${few > 1 ? 's have' : ' has'}`;
+    if (few && few >= A.checked) return out({ enough: false, blocks: [B('fact', `It is too early to say. ${who} fewer than 5 working days to compare a day with.`)] });
+    if (!A.list.length) return out({ blocks: [B('calculated', `Nothing unusual: ${one ? `the last 7 days of ${nm(one)}` : 'the last 7 days of every robot'} were within the usual range, checked against up to 14 working days before them.`), ...(few ? [B('fact', `${who} too little history to check yet.`)] : [])] });
+    return out({ blocks: [...A.list.slice(0, 4).map(a => B('calculated', `${Nm(a.asset)}, ${a.label.toLowerCase()}: ${a.text}`, a.asset.href)), B('recommendation', A.list[0].means)],
       chart: { unit: 'times its usual spread', rows: A.list.slice(0, 6).map(a => ({ label: `${a.asset.name}: ${METRICS[a.metric].label.toLowerCase()}`, value: +a.z.toFixed(1), href: a.asset.href })) }, next: [{ text: 'Every anomaly on Intelligence', href: '#/intelligence' }] });
   }
   if (id === 'maintenance') {
-    const need = rows.flatMap(r => (r.findings || []).filter(f => f.level !== 'ok').map(f => ({ r, f }))).sort((a, b) => (a.f.level === 'act' ? 0 : 1) - (b.f.level === 'act' ? 0 : 1));
+    const need = rows.flatMap(r => (r.findings || []).filter(f => f.level !== 'ok' && !(f.check === 'Service' && r.service)).map(f => ({ r, f }))).sort((a, b) => (a.f.level === 'act' ? 0 : 1) - (b.f.level === 'act' ? 0 : 1));
     const due = rows.filter(r => r.service && r.service.days != null).sort((a, b) => a.service.days - b.service.days).slice(0, 3);
     if (!need.length && !due.length) return out({ blocks: [B('fact', 'Nothing needs maintenance now.')] });
-    return out({ blocks: [...need.slice(0, 4).map(x => B('fact', `${x.r.name}, ${x.f.check.toLowerCase()}: ${x.f.detail}`, x.r.href)),
-      ...due.map(r => B('prediction', `${r.name}: service due in about ${n0(r.service.days)} working days (${n0(r.service.hours)} running hours), at its current pace.`, r.href)),
-      ...(need[0] ? [B('recommendation', `First: ${need[0].r.name}, because it is ${need[0].f.level === 'act' ? 'Act now' : 'on Watch'}.`, need[0].r.href)] : [])], next: [{ text: 'Open Maintenance', href: '#/maintenance' }] });
+    return out({ blocks: [...need.slice(0, 4).map(x => B('fact', `${Nm(x.r)}, ${x.f.check.toLowerCase()}: ${x.f.detail}`, x.r.href)),
+      ...due.map(r => B('prediction', `${Nm(r)}: service due in about ${n0(r.service.days)} working days (${n0(r.service.hours)} running hours), at its current pace.`, r.href)),
+      ...(need[0] ? [B('recommendation', `First: ${nm(need[0].r)}, because it is ${need[0].f.level === 'act' ? 'marked Act now' : 'on Watch'}.`, need[0].r.href)] : [])], next: [{ text: 'Open Maintenance', href: '#/maintenance' }] });
   }
   if (id === 'unitcost') {
     if (!E?.perUnit) return out({ enough: false, blocks: [B('fact', 'No units counted yet, so there is no cost per unit.')] });
     const per2 = [...E.per].filter(x => x.perUnit != null).sort((a, b) => b.perUnit - a.perUnit);
-    return out({ blocks: [B('estimate', `About €${E.perUnit.toFixed(3)} of robot cost per unit (cycle or task) across the site: the annual cost of every asset over the units they make a year.`),
-      B('fact', 'This is the robots\' share only. Materials, people and overheads are not in it.'), ...(per2[0] ? [B('estimate', `Highest: ${per2[0].row.name} at €${per2[0].perUnit.toFixed(3)} a unit.`, per2[0].row.href)] : [])],
+    return out({ blocks: [B('estimate', one ? `About €${E.perUnit.toFixed(3)} of robot cost per unit (cycle or task): its annual cost over the units it makes a year.` : `About €${E.perUnit.toFixed(3)} of robot cost per unit (cycle or task) across the site: the annual cost of every asset over the units they make a year.`),
+      B('fact', 'This is the robots\' share only. Materials, people and overheads are not in it.'), ...(per2[0] && !one ? [B('estimate', `Highest: ${nm(per2[0].row)} at €${per2[0].perUnit.toFixed(3)} a unit.`, per2[0].row.href)] : [])],
       chart: { unit: '€ a unit', decimals: 3, rows: per2.slice(0, 6).map(x => ({ label: x.row.name, value: +x.perUnit.toFixed(3), href: x.row.href })) } });
   }
   if (id === 'util10') {
     const S = ctx.util10; if (!S?.ok) return out({ enough: false, blocks: [B('fact', 'No running hours yet to project from.')] });
-    const d = k => S.after[k] - S.before[k];
+    const d = k => S.after[k] - S.before[k], was = S.before.payback ? yrs(S.before.payback) : null, will = S.after.payback ? yrs(S.after.payback) : null;
     return out({ period: 'projected for a year, from this week', blocks: [B('prediction', `About ${n0(d('units'))} more units a year (${pc(d('units') / Math.max(1, S.before.units))} more), capped where a robot would pass its planned hours.`),
-      B('estimate', `The annual return rises by about ${eur(d('ret'))}, to ${eur(S.after.ret)}${S.after.payback ? `, and payback moves from ${S.before.payback?.toFixed(1) ?? 'n/a'} to ${S.after.payback.toFixed(1)} years` : ''}.`),
-      B('recommendation', 'Where the extra time is: the robots with the most waiting first. Try other changes under "Try a decision" on Financials.')],
+      B('estimate', `The annual return rises by about ${eur(d('ret'))}, to ${eur(S.after.ret)}${!will || was === will ? '' : was ? `, and payback moves from about ${was} to about ${will}` : `, and it would pay back in about ${will}`}.`),
+      B('recommendation', `${one ? 'The extra time has to come out of its waiting and its stops.' : 'Where the extra time is: the robots with the most waiting first.'} Try other changes under "Try a decision" on Financials.`)],
       next: [{ text: 'Try a decision', href: '#/financials' }] });
   }
   if (id === 'line') {
@@ -182,10 +212,14 @@ function askCore(id, ctx, assetId) {
   }
   if (id === 'invest') {
     const necks = (E?.per || []).filter(x => x.bottleneck), busy = [...(E?.per || [])].filter(x => x.util != null).sort((a, b) => b.util - a.util);
-    const target = necks.find(x => (ctx.lines || []).some(L => L.id === x.row.home && L.share < 0.95)) || busy[0];
+    const line = necks.find(x => (ctx.lines || []).some(L => L.id === x.row.home && L.share < 0.95)), target = line || busy[0];
     if (!target) return out({ enough: false, blocks: [B('fact', 'Not enough running data to say where capacity is short.')] });
-    return out({ blocks: [B('calculated', `${target.row.name} has the least spare time${target.bottleneck ? `: it sets the pace of ${target.row.home}` : ''} (used ${pc(target.util)} of planned time).`, target.row.href),
-      B('recommendation', `A second robot beside ${target.row.name}, or moving work off it, is where added capacity would show in output first. First check that waiting and faults on that station are already low.`),
+    // The robot that sets the pace carries the busy figure the pages and George's other answers use.
+    const pace = ctx.neck?.station === target.row.name ? `it is busy ${pc(ctx.neck.busyShare)} of its time` : `used ${pc(target.util)} of planned time`;
+    if (one) return out({ blocks: [B('calculated', `${Nm(one)} worked ${pc(target.util)} of its planned time ${per}.`, one.href), B('recommendation', target.util >= 0.85 ? `There is little of its time left, so a faster cycle or a second robot beside it is where more output would come from.` : `Use the rest of its planned time first: that costs less than a second robot. Its waiting is on Financials, under lost time.`),
+      B('estimate', 'Try "Add a robot" under "Try a decision" on Financials to see the payback before you buy.')], next: [{ text: 'Try a decision', href: '#/financials' }] });
+    return out({ blocks: [B('calculated', line ? `${Nm(target.row)} sets the pace of ${target.row.home}, which is short of its target. It is used ${pc(target.util)} of planned time, the most of any robot there.` : `${Nm(target.row)} has the least spare time: ${pace}, more than any other robot.`, target.row.href),
+      B('recommendation', `A second robot beside ${nm(target.row)}, or moving work off it, is where added capacity would show in output first. First check that waiting and faults on that station are already low.`),
       B('estimate', 'Try "Add a robot" under "Try a decision" on Financials to see the payback before you buy.')], next: [{ text: 'Try a decision', href: '#/financials' }] });
   }
   return out({ enough: false, title: 'Not a question I can answer yet', blocks: [B('fact', 'I answer the questions listed above, and questions about an asset by its name.')] });
@@ -194,14 +228,18 @@ function askCore(id, ctx, assetId) {
 // The figures each question is about, so a goal on one of them is compared in the answer.
 const TOPIC_METRICS = { today: ['oee', 'volume', 'availability'], changed: ['volume', 'throughput'], output: ['volume', 'throughput', 'oee'], line: ['volume', 'oee'],
   downtime: ['downtime', 'availability', 'lostProduction'], faults: ['failures', 'faultTime'], maintenance: ['maintenanceTime', 'failures'],
-  unitcost: ['costPerUnit'], cost: ['costPerHour', 'opex'], util10: ['utilisation'], weakest: ['roi', 'payback'], invest: ['utilisation'] };
+  unitcost: ['costPerUnit'], cost: ['costPerHour', 'opex'], util10: ['utilisation'], weakest: ['roi', 'payback'], invest: ['utilisation'],
+  made: ['volume', 'throughput'], stops: ['failures'], quality: ['quality'], power: ['energy', 'energyPerUnit'], fleet: ['availability'], compare: ['oee', 'availability'] };
+// Beginnings of words that are in nearly every answer, so sharing one says nothing about a note.
+const COMMON = 'robo mobi part unit asse smal runs runn wait left curr orde chan keep need work made betw only'.split(' '), SKIP = new Set(COMMON), SITE_SKIP = new Set([...COMMON, 'stop']);
 const stop = t => /[.!?]$/.test(t) ? t : `${t}.`;
 const longDate = d => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const fig = (m, v) => fmtMetric(m, v).replace(/\.0(%| |$)/, '$1');
 
-// The notes that bear on an answer: for an asset, its own open problems, decisions and goals; for a topic, notes on the
-// site or on an asset the answer names, that share a word with the question and answer, and goals on the topic's
-// figures. At most two quoted notes and one goal comparison, placed before the recommendations.
+// The notes that bear on an answer. How a robot is, or what is wrong with it: its own open problems, decisions and goals.
+// Any other question: notes on the site, or on a robot the answer names, whose own words (not the reason given) share a real
+// word with it, and goals on the question's figures. At most two quoted notes and one goal comparison, placed before the
+// recommendations, or after the first job when the answer opens with one.
 export function withNotes(a, ctx, assetId) {
   const facts = (ctx.facts || []).filter(n => !(n.kind === 'problem' && n.status !== 'open'));
   if (!facts.length) return a;
@@ -209,12 +247,12 @@ export function withNotes(a, ctx, assetId) {
   const subjects = new Set(assetId ? [`robot:${assetId}`] : ['site', ...rows.filter(r => r.href && named.has(r.href)).map(r => `robot:${r.id}`)]);
   const nameOf = sub => rows.find(r => `robot:${r.id}` === sub)?.name || '';
   const text = `${a.q} ${a.blocks.map(b => b.text).join(' ')}`;
-  const topic = TOPIC_METRICS[a.id] || [];
-  const goals = facts.filter(n => n.kind === 'goal' && subjects.has(n.subject) && (assetId || topic.includes(n.metric)));
+  const topic = TOPIC_METRICS[a.id] || [], whole = assetId && ['asset', 'problem'].includes(a.id) && !a.about;
+  const goals = facts.filter(n => n.kind === 'goal' && subjects.has(n.subject) && (whole || topic.includes(n.metric)));
   // A note on a robot is weighed against the question and the lines about that robot only, so a word elsewhere in a
-  // long answer does not pull it in.
+  // long answer does not pull it in. An answer about one robot is all about it.
   const hrefOf = sub => rows.find(r => `robot:${r.id}` === sub)?.href;
-  const textFor = n => n.subject === 'site' ? text : `${a.q} ${a.blocks.filter(b => b.href && b.href === hrefOf(n.subject)).map(b => b.text).join(' ')}`;
+  const textFor = n => n.subject === 'site' || assetId ? text : `${a.q} ${a.blocks.filter(b => b.href && b.href === hrefOf(n.subject)).map(b => b.text).join(' ')}`;
   // A recommendation on a robot that an active decision already covers (same robot, a word in common) is not repeated
   // as advice: the answer says what was decided and why, and keeps the suggestion for when it is looked at again.
   const now = ctx.now ?? Math.floor(Date.now() / 1000), active = activeDecisions(facts, null, now), used = new Set();
@@ -227,17 +265,19 @@ export function withNotes(a, ctx, assetId) {
     return B('note', `Already decided in your notes: "${d.text}"${d.why ? ` Why: ${stop(d.why)}` : ''}${d.until ? ` To be looked at again on ${longDate(d.until)}.` : ''} I would otherwise suggest: ${b.text}`, b.href, d);
   };
   const ab = a.blocks.map(rewrite);
-  const quoted = facts.filter(n => n.kind !== 'goal' && !used.has(n.id) && subjects.has(n.subject) && (assetId || related(n, textFor(n), nameOf(n.subject)))).slice(0, 2);
+  const quoted = facts.filter(n => n.kind !== 'goal' && !used.has(n.id) && subjects.has(n.subject) && (whole || related({ text: n.text }, textFor(n), nameOf(n.subject), n.subject === 'site' ? SITE_SKIP : SKIP))).slice(0, 2);
   const add = [];
   const g = goals[0];
   if (g) {
     const v = ctx.goalActual ? ctx.goalActual(g) : null, name = METRIC_DEFS[g.metric]?.name.replace(' (shown as Uptime)', '') || g.metric;
     add.push(B('note', `Goal in your notes: "${g.text}"`, null, g));
-    if (v != null && Number.isFinite(v)) add.push(B('calculated', `${name} ${nameOf(g.subject) ? `on ${nameOf(g.subject)} ` : ''}is ${fig(g.metric, v)} against the goal of ${fig(g.metric, g.target)}${['volume', 'failures', 'downtime'].includes(g.metric) ? ` a ${g.per}` : ''}.`));
+    const at = nameOf(g.subject) ? ` on ${sayName(rows.find(r => `robot:${r.id}` === g.subject), [...rows, ...(ctx.machines || [])])}` : '';
+    if (v != null && Number.isFinite(v)) add.push(B('calculated', `${g.metric === 'failures' ? `There ${Math.round(v) === 1 ? 'was' : 'were'} ${fig(g.metric, v)} failure${Math.round(v) === 1 ? '' : 's'}${at}` : `${name}${at} is ${fig(g.metric, v)}`} against the goal of ${fig(g.metric, g.target)}${['volume', 'failures', 'downtime'].includes(g.metric) ? ` a ${g.per}` : ''}.`));
   }
   for (const n of quoted) add.push(B('note', `${KINDS[n.kind].label} in your notes: "${n.text}"${n.kind === 'decision' && n.why ? ` Why: ${stop(n.why)}` : ''}${n.kind === 'decision' && !active.includes(n) ? ` It was to be looked at again on ${longDate(n.until)}.` : ''}`, null, n));
   if (!add.length && !used.size) return a;
-  const k = ab.findIndex(b => b.kind === 'recommendation');
+  let k = ab.findIndex(b => b.kind === 'recommendation');
+  if (k === 0) while (k < ab.length && (k === 0 || ab[k].kind === 'recommendation' || (ab[k].href && ab[k].href === ab[0].href))) k++;
   const blocks = k < 0 ? [...ab, ...add] : [...ab.slice(0, k), ...add, ...ab.slice(k)];
   return { ...a, blocks };
 }

@@ -19,7 +19,10 @@ Each statement Halberd makes has one of five kinds, shown as a tag:
 **Method.**
 
 1. For each asset and each metric, work out one value per working day: a day with planned or powered time. Days with
-   no planned time are left out, not counted as zero.
+   no planned time are left out, not counted as zero. A figure that moves with the length of the day (utilisation, output
+   for each planned hour, energy for each unit) is only compared with days planned for about the same time, within 20%: a
+   morning half way through, or a Sunday with two hours of an unattended night shift, isn't a drop, and a warm-up hour
+   isn't a robot drawing more power.
 2. The baseline is the previous 14 working days. At least 5 are needed, otherwise the metric is "Not enough history"
    and nothing is flagged.
 3. The expected value is the baseline's median. The spread is 1.4826 × the median absolute deviation (MAD), which is
@@ -42,7 +45,7 @@ Each statement Halberd makes has one of five kinds, shown as a tag:
 | Cycle or task time | running seconds ÷ cycles or tasks | 3% of expected |
 | Failure rate | failed ÷ (done + failed) | 0.5 points |
 | Energy per unit | Wh ÷ cycles or tasks | 4% of expected |
-| Output per planned hour | cycles or tasks ÷ planned hours (a rate, so a day still in progress isn't read as a drop) | 5% of expected |
+| Output per planned hour | cycles or tasks ÷ planned hours | 5% of expected |
 
 **Each anomaly shows:**
 - the asset (linked);
@@ -70,8 +73,8 @@ against the previous one.
   (cycle time). Each cause is worked out as minutes lost × the asset's units per running minute. What isn't explained
   is shown as "Other", never hidden.
 - **The drivers:** the two or three largest contributors, said in a sentence with links. For example: "Output fell
-  271 units (−5%). AMR-008 accounts for 180 of them: it failed 66 deliveries, most at the docking station, and the
-  humanoids on Assembly 2 waited 23.7 h for parts."
+  271 units (−5%). AMR-008 accounts for 180 units of the fall, most of it from more time lost to faults." When the largest
+  cause is under half of it, the sentence says "the largest part" and not "most".
 - **Rule:** explanations show what moved together and how much. They say "accounts for" and "came with", never
   "caused", unless a stop's recorded reason says so.
 

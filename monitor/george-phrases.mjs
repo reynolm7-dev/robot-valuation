@@ -1,6 +1,8 @@
-# What people might type to George, written without looking at the patterns, and the answers that fit ("null": not a
-# question for George; "go": opens a page). george.test.mjs reads every line. When someone asks something George misreads, add the line
-# here with the answer it should get, then widen the pattern in george.mjs.
+// Things people type to George, and the question (or questions) that fit: `text | id[,id]`. null: nothing George should
+// answer. Written before the patterns they test, by thinking of how a plant manager, a cell lead or a fitter would say it.
+// george.test.mjs checks every line, and George's "Did you mean" looks here for the closest wording (closest() in george.mjs).
+// When someone asks something George didn't understand, add the line here first, then widen a pattern in george.mjs.
+export const PHRASES = `
 morning! whats the story today | today
 right george what am I walking into | today,first
 is the line running | fleet
@@ -341,3 +343,145 @@ acknowledge the alarm on the palletiser | cannot,problem,asset,found
 order me a gripper | send
 remind me tomorrow | send
 whats teh problm with cel 3 | problem
+what's stopping us hitting the number today | target
+why are we short today | target,output
+why can't we make the plan today | target
+what's holding us back from today's target | target,invest
+are we going to miss today's number | target,made,orders
+what's in the way of today's target | target
+will we get there today | target,made,orders
+what do we need to do to hit target today | target,made,first
+why are we not going to hit the target | target
+which machine costs the most | cost
+what's eating our money | cost,downtime,improve
+which robots are losing us money | cost,weakest,downtime
+where is the money going | cost,downtime
+what's our most expensive machine | cost
+what should I run tomorrow | tomorrow
+what are we making tomorrow | tomorrow
+what job goes on next | tomorrow
+what's up next on the line | tomorrow
+what order do we run the jobs in | tomorrow,orders
+what should the morning shift make | tomorrow
+plan tomorrow for me | tomorrow
+what should be on the line on Monday | tomorrow
+which order should we start next | tomorrow
+have we got enough steel for next week | materials
+will we run out of material | materials
+do we have stock for the orders | materials
+how much material is left | materials
+are we short of anything for next week's orders | materials,orders
+what materials do we need | materials
+do I need to order more bar | materials,spares
+when does the next delivery of material come | materials
+what's in the stores | materials
+which equipment is due maintenance | maintenance,due
+what needs servicing | maintenance,due
+what needs fixing | first,maintenance,found
+which machine needs a mechanic | first,maintenance,found
+what should the fitter do this week | first,maintenance
+where would a spare robot help most | allocate,invest
+which robots have nothing to do | allocate,fleet
+can I move a robot to another cell | allocate,cannot
+where should the idle robots go | allocate
+who has spare capacity | allocate
+which robot could take on more work | allocate
+how do I use the robots better | allocate,improve
+where should I put the spare cobot | allocate,invest
+which line makes the most money | profit
+what's our most profitable product | profit
+which parts make us money | profit
+what's the margin on each order | profit
+are we making a profit | profit
+which customer is worth the most | profit
+how do we make more money | improve
+what would make the biggest difference | improve,first
+how can I improve the factory | improve
+how much labour did the robots save | saved
+what have the robots saved us this week | saved
+are the robots saving us money | saved
+what is our net saving | saved
+how much money are the robots saving | saved
+what are the robots worth to us in wages | saved
+how many hours of work did the robots save | saved
+where can we save | improve
+what should we change | improve,first
+how do I cut costs | improve,cost
+what's the best thing to do to earn more | improve
+where are we losing the most | downtime,improve,cost
+how can we get more out of the robots | improve,invest,allocate
+what's keeping us from today's numbers | target
+what is between us and the target | target
+why won't we make target | target
+how far off target are we | target,made
+which robot is the biggest drain on money | cost,weakest,improve,downtime
+what are the robots costing us | cost
+which kit is costing us the most | cost
+what do I put on the machines tomorrow morning | tomorrow
+what should we be making next week | tomorrow
+give me tomorrow's schedule | tomorrow
+what do we start with tomorrow | tomorrow
+which job first tomorrow | tomorrow,first
+what's the running order | tomorrow,orders
+is there enough aluminium | materials
+do we need to order material | materials
+how's our stock looking | materials
+what are we low on | materials,spares
+have the castings arrived | materials
+what's due for maintenance | maintenance,due
+what should maintenance do first | maintenance,first
+where can I use a robot better | allocate
+which cells have capacity | allocate,invest
+what could cell 1 be doing instead | allocate,asset
+which product makes the most profit | profit
+what do we earn per part | profit,unitcost
+which line pays best | profit
+is line A worth running | profit,line,asset
+which jobs are worth doing | profit
+what would you change | improve,first,todo
+how do we increase output | improve,invest
+what's the quickest way to save money | improve
+how could we be more profitable | improve
+where's the waste | improve,downtime
+how do we get costs down | improve,cost
+how are we getting on this morning | today,made
+what needs sorting before lunch | first
+which robot should I worry about | first,compare,found
+anything come up overnight | found,today,shift,first
+how did nights get on | shift
+is cell 1 behaving | asset
+what's cell 3 doing | asset,problem
+is the gripper on cell 1 still slow | problem,asset,repair
+did the regulator sort it | repair
+was it worth changing the regulator | repair
+how many did we knock out today | made
+where are we for the week | made,today
+will bearing caps make it for Friday | orders
+what's going to be late | orders
+can we take another order | orders
+what are we running tomorrow | tomorrow
+which part do we do first in the morning | tomorrow,first
+got enough material for the big order | materials
+do we need to buy castings | materials
+what's due a grease | due,maintenance,spares
+when's cell 2 getting serviced | due
+what do I need to order in | spares,materials
+how long before that shoulder goes | spares,since
+what are we losing to stoppages | downtime
+how much has downtime cost us | downtime
+are the robots paying for themselves | weakest,profit
+what does a part cost us | unitcost
+is the lathe pulling its weight | asset
+could we get another robot in | invest,allocate
+where's the pinch point | invest
+who's looking at the palletiser | person
+has anyone had a look at cell 3 | person
+are we wasting power | power,downtime
+how do you work out uptime | define
+what's a protective stop | define
+did anyone get near the robot | stops
+why's it red | problem,define
+where do I sign off the shift | shift
+what can we do to make more | improve,invest
+which jobs make us the most | profit
+`.trim().split('\n').map(l => { const [text, ids] = l.split(' | '); return { text, ids: ids.split(',') }; });

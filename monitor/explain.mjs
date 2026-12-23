@@ -26,8 +26,12 @@ export function splitAsset(hours, now, before) {
 }
 
 // assets: [{ asset: { id, name, href }, hours }]. now and before: { from, to }.
+// An asset whose hours start after the earlier period does (within an hour) has no whole period to compare: it is left out
+// and listed in fresh, so that connecting a robot is never told as output going up.
 export function whatChanged(assets, now, before) {
-  const rows = assets.map(x => ({ asset: x.asset, ...splitAsset(x.hours, now, before) })).filter(r => r.now.planned || r.before.planned);
+  const first = x => Math.min(...x.hours.map(h => h.t)), fresh = [], old = [];
+  for (const x of assets) (x.hours.length && first(x) > before.from + 3600 ? fresh : old).push(x);
+  const rows = old.map(x => ({ asset: x.asset, ...splitAsset(x.hours, now, before) })).filter(r => r.now.planned || r.before.planned);
   const tot = rows.reduce((o, r) => ({ now: o.now + r.now.units, before: o.before + r.before.units }), { now: 0, before: 0 });
   const diff = tot.now - tot.before, rel = tot.before ? diff / tot.before : null;
   const byCause = Object.keys(CAUSES).map(k => ({ cause: k, label: CAUSES[k], units: rows.reduce((n, r) => n + r.parts[k], 0) }))
@@ -35,21 +39,27 @@ export function whatChanged(assets, now, before) {
   const byAsset = rows.map(r => ({ asset: r.asset, now: r.now.units, before: r.before.units, diff: r.diff,
     top: Object.entries(r.parts).filter(([, v]) => Math.sign(v) === Math.sign(r.diff) && Math.abs(v) >= 0.5).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0] || null, parts: r.parts, nowH: r.now, beforeH: r.before }))
     .sort((p, q) => Math.abs(q.diff) - Math.abs(p.diff));
-  return { total: { ...tot, diff, rel }, byAsset, byCause, text: sentences({ diff, rel }, byAsset, byCause) };
+  return { total: { ...tot, diff, rel }, byAsset, byCause, fresh: fresh.map(x => ({ asset: x.asset, since: first(x) })), text: [...sentences({ diff, rel }, byAsset, byCause, fresh), ...(rows.length ? fresh.map(x => `${x.asset.name} was connected during these two weeks, so it is left out.`) : [])] };
 }
 
 const n0 = v => Math.round(Math.abs(v)).toLocaleString('en-IE');
-function sentences(t, byAsset, byCause) {
-  if (!byAsset.length) return ['No planned time in either period, so there is nothing to compare.'];
+// What a rise or a fall came with, in words: [when it added units, when it took them away].
+const CAME = { planned: ['more planned hours', 'fewer planned hours'], fault: ['less time lost to faults', 'more time lost to faults'], wait: ['less time waiting for work', 'more time waiting for work'],
+  charge: ['less time charging', 'more time charging'], maint: ['less time on upkeep', 'more time on upkeep'], other: ['less other lost time', 'more other lost time'], speed: ['running faster', 'running slower'] };
+export const came = (cause, up) => CAME[cause][up ? 0 : 1];
+function sentences(t, byAsset, byCause, fresh) {
+  if (!byAsset.length) return [fresh.length ? `${fresh.length === 1 ? fresh[0].asset.name : 'Every robot'} was connected during these two weeks, so there is no full week before this one to compare with.` : 'No planned time in either period, so there is nothing to compare.'];
   if (Math.abs(t.diff) < 1) return ['Output was the same in both periods.'];
   const up = t.diff > 0, out = [`Output ${up ? 'rose' : 'fell'} ${n0(t.diff)} units${t.rel != null ? ` (${up ? '+' : '−'}${Math.abs(Math.round(t.rel * 100))}%)` : ''}.`];
+  const c = byCause.find(x => Math.sign(x.units) === Math.sign(t.diff));
+  // With one robot there is nothing to share the change between: its cause is all there is to say.
+  if (byAsset.length === 1) return c ? [...out, `${Math.abs(c.units) >= Math.abs(t.diff) / 2 ? 'Most' : 'The largest part'} of the ${up ? 'rise' : 'fall'} came with ${came(c.cause, up)}: ${n0(c.units)} units.`] : out;
   const movers = byAsset.filter(a => Math.sign(a.diff) === Math.sign(t.diff)).slice(0, 2);
   for (const m of movers) {
-    out.push(`${m.asset.name} accounts for ${n0(m.diff)} units of the ${up ? 'rise' : 'fall'}${m.top ? `, most through ${CAUSES[m.top[0]].toLowerCase()} (${m.top[1] > 0 ? '+' : '−'}${n0(m.top[1])} units)` : ''}.`);
+    out.push(`${m.asset.name} accounts for ${n0(m.diff)} units of the ${up ? 'rise' : 'fall'}${m.top ? `, ${Math.abs(m.top[1]) >= Math.abs(m.diff) / 2 ? 'most of it' : 'the largest part'} from ${came(m.top[0], up)}` : ''}.`);
   }
   const against = byAsset.filter(a => Math.sign(a.diff) === -Math.sign(t.diff)).reduce((n, a) => n + a.diff, 0);
   if (Math.abs(against) >= 1) out.push(`Other robots went the other way by ${n0(against)} units, so the total moved less than these.`);
-  const c = byCause.find(x => Math.sign(x.units) === Math.sign(t.diff));
-  if (c) out.push(`Across every asset, ${c.label.toLowerCase()} came with the largest part of the change: ${c.units > 0 ? '+' : '−'}${n0(c.units)} units.`);
+  if (c) out.push(`Across every asset, the largest part of the ${up ? 'rise' : 'fall'} came with ${came(c.cause, up)}: ${n0(c.units)} units.`);
   return out;
 }

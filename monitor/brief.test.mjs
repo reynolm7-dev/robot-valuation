@@ -53,3 +53,22 @@ test('decisions past their review date are named in the note', async () => {
   assert.equal(reviewSentence([{ text: 'A' }, { text: 'B' }]), 'Two decisions are due to be looked at again, starting with "A".');
   assert.match(noteSummary({ changed: null, reviews: [{ text: 'A' }] }), /One decision is due to be looked at again: "A"\. Nothing is waiting/);
 });
+
+test('leads with finished parts when the site counts them, not with every robot\'s cycles added up', () => {
+  const last = (diff, top) => ({ total: { now: 15390, before: 13207 }, byAsset: [asset('Cell 1', 811, ['speed', 700]), { ...asset('Cell 3', diff, top), asset: { id: 'c3', name: 'Cell 3' } }] });
+  const note = (week, before, diff, top) => noteSummary({ changed: last(diff, top), made: { week, before, id: 'c3' } });
+  assert.equal(note(6229, 5317, 912, ['wait', 800]), 'You made 6,229 parts in the last 7 days, 912 more than the week before, most of it from less time waiting for work. Nothing is waiting for your approval.');
+  assert.match(note(5000, 5300, -300, ['fault', -100]), /^You made 5,000 parts in the last 7 days, 300 fewer than the week before, the largest part from more time lost to faults\. /, 'a third is not "most"');
+  assert.match(note(6000, 6010, -10, ['wait', -10]), /^You made 6,000 parts in the last 7 days, level with the week before\. Nothing/);
+  assert.match(note(6229, 5317, -40, ['wait', -50]), /, 912 more than the week before\. Nothing/, 'no cause that points the other way');
+  assert.match(note(6229, 5317, 912, null), /, 912 more than the week before\. Nothing/);
+  assert.match(noteSummary({ changed: null, made: { week: 900, before: null, id: 'c3' } }), /^There is not a full week to compare yet/);
+  assert.match(noteSummary({ changed: last(912, null) }), /^Output is up 2,183 units on last week/, 'a site where no robot counts finished parts still gets its units');
+});
+
+test('before there are two weeks to compare, the note says what it does know', () => {
+  const early = '608 parts so far today. I\'m still learning what normal looks like for Cell 2. Findings start on Thursday 24 December.';
+  assert.equal(noteSummary({ changed: null, early }), `${early} Nothing is waiting for your approval.`);
+  assert.match(noteSummary({ changed: null, early, waiting: [{ title: 'Cell 2: safety stops' }] }), /24 December\. One job is waiting for your approval: Cell 2: safety stops\.$/);
+  assert.match(noteSummary({ changed: null }), /^There is not a full week to compare yet/);
+});

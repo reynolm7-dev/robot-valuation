@@ -143,7 +143,7 @@ export function fireRules(rules, ctx) {
       for (const [, e] of byDay) if (e.n >= w.count) push(r, { at: e.last, subjectKey: rb.serial, subject: `robot:${rb.serial}`, title: `${rb.name} stopped ${e.n} times in a day`, detail: `The rule is set at ${w.count}` });
     }
     if (w.type === 'job') for (const j of jobs) if (j.p?.status === 'behind')
-      push(r, { at: now, subjectKey: j.job.id, subject: `job:${j.job.id}`, title: `${j.job.name} is behind`, detail: j.p.left != null ? `${Number(j.p.left).toLocaleString('en-IE')} parts to go` : '' });
+      push(r, { at: now, subjectKey: j.job.id, subject: `job:${j.job.id}`, title: `${j.job.name} will be late at this pace`, detail: j.p.left != null ? `${Number(j.p.left).toLocaleString('en-IE')} parts to go` : '' });
     if (w.type === 'service') for (const s of service.filter(x => okRobot(x.serial) && x.dueAt))
       if (s.overdue || s.dueAt - now <= w.days * 86400) push(r, { at: now, subjectKey: s.serial, subject: `robot:${s.serial}`, title: s.overdue ? `${s.name}: service overdue` : `${s.name}: service due`, detail: '' });
     if (w.type === 'shift') for (const s of signoffs) {

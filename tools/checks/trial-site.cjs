@@ -1,0 +1,43 @@
+// The app as a trial customer sees it: one robot, no machines, no orders and nothing typed into Settings, which no demo
+// factory shows. Four stages (the account before any robot, the day after connecting, three weeks in, and settings filled
+// in), on a desktop and a phone. Fails on a page error, a page with no heading, a value that isn't one ("NaN", "undefined",
+// "Invalid Date"), a plural for one ("1 robots"), a computer's date (2026-12-22), sideways scrolling, or a George who
+// doesn't open, answer or close. Nothing leaves this computer (trial-backend.cjs answers for the database).
+// Run against a served site: node tools/checks/trial-site.cjs http://localhost:8130/
+const { chromium } = require('playwright'); const { STAGES, signIn } = require('./trial-backend.cjs');
+const BASE = process.argv[2] || 'http://localhost:8130/', ONLY = process.env.TRIAL_ONLY;   // one stage alone
+let fails = 0, views = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } };
+
+const PAGES = ['overview', 'agent', 'agent/new', 'tasks', 'map', 'fleet', 'production', 'findings', 'finding/20225300417%3ASafety%20stops', 'maintenance', 'safety', 'intelligence', 'financials', 'money', 'line', 'today', 'periods', 'jobs', 'timeline',
+  'scorecard', 'rules', 'apps', 'connections', 'explore', 'reports', 'parts', 'settings', 'connect', 'worklog', 'dayone', 'notes', 'why', 'robots', 'definitions'];
+const BAD = [/\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b/, /(?<![\d.,])1 (?:robots|machines|orders|jobs|parts|days|hours|weeks|minutes|stops|findings|tasks|checks|reports|notes|alerts|times|people|things)\b|\ball 1\b/i, /\b20\d\d-\d\d-\d\d\b/];
+const bad = t => { for (const re of BAD) { const m = re.exec(t); if (m) return `"${m[0]}" in "${t.slice(Math.max(0, m.index - 50), m.index + 40).replace(/\s+/g, ' ').trim()}"`; } return ''; };
+
+async function visit(b, stage, phone) {
+  const w = phone ? 390 : 1280, tag = `${stage}, ${phone ? 'phone' : 'desktop'}`, errs = [];
+  const ctx = await b.newContext({ viewport: { width: w, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce' }); await signIn(ctx, await STAGES[stage]());
+  const p = await ctx.newPage(); p.setDefaultTimeout(10000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  await p.goto(`${BASE}app/#/overview`, { waitUntil: 'networkidle' });
+  for (const page of PAGES) {
+    await p.evaluate(h => { document.querySelector('main')?.setAttribute('data-was', ''); location.hash = h; }, `#/${page}`);
+    // Drawn once the page has a heading and nothing in it is still being fetched or worked out.
+    await p.waitForFunction(() => { const m = document.querySelector('main'); return m?.querySelector('h1') && !m.querySelector('[aria-busy="true"], .loading, .skel'); }).catch(() => {}); await p.waitForTimeout(160);
+    const r = await p.evaluate(vw => ({ h1: document.querySelector('main h1')?.innerText.trim(), text: document.body.innerText, over: document.documentElement.scrollWidth - vw }), w); views++;
+    ok(r.h1, `${tag} ${page}: has a heading`); ok(!bad(r.text), `${tag} ${page}: ${bad(r.text)}`); ok(r.over <= 0, `${tag} ${page}: ${r.over}px too wide`);
+    if (errs.length) { ok(false, `${tag} ${page}: ${errs.join(' | ').slice(0, 300)}`); errs.length = 0; }
+  }
+  // George: opens on any page, says something about this site, answers what was typed, and closes.
+  await p.evaluate(() => { location.hash = '#/overview'; }); await p.waitForTimeout(200); await p.click(phone ? '.railask' : '.gniche'); await p.waitForSelector('#gpNow');
+  const hello = await p.innerText('#gpNow'); ok(hello.length > 40 && !bad(hello), `${tag} George opens: ${bad(hello) || hello.slice(0, 80)}`);
+  for (const q of ['What should I do first?', 'How many parts did we make?', 'What do the robots save us?']) {
+    const n = await p.locator('.gt').count(); await p.fill('#gpQ', q); await p.keyboard.press('Enter'); await p.waitForFunction(k => document.querySelectorAll('.gt').length > k, n);
+    const a = await p.innerText('.gt:last-child .gans'); ok(a.length > 20 && !bad(a), `${tag} George on "${q}": ${bad(a) || a.slice(0, 80)}`);
+  }
+  await p.keyboard.press('Escape'); await p.waitForTimeout(350); ok(!(await p.isVisible('#georgePanel')), `${tag}: Escape closes George`); ok(!errs.length, `${tag} George: ${errs.join(' | ').slice(0, 300)}`); await ctx.close();
+}
+
+(async () => {
+  const b = await chromium.launch(), todo = Object.keys(STAGES).filter(s => !ONLY || s === ONLY).flatMap(s => [[s, false], [s, true]]);
+  await Promise.all([0, 1, 2].map(async () => { while (todo.length) { const [s, phone] = todo.shift(); await visit(b, s, phone).catch(e => ok(false, `${s}, ${phone ? 'phone' : 'desktop'}: ${e.message.split('\n')[0]}`)); } }));
+  await b.close(); console.log(fails ? `${fails} failed` : `trial site: ${views} views, all fine`); process.exit(fails ? 1 : 0);
+})();

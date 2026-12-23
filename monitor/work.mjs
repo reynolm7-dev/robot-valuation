@@ -1,11 +1,13 @@
 // Tasks for people (doc 15, section 4.3): one list in four groups.
-//   Needs your approval: what Halberd suggests from the findings, until someone approves or dismisses it. Suggestions
-//   that match an open known problem in the factory notes are listed as already known instead.
+//   Needs your approval: what George, Halberd's assistant, suggests from the findings, until someone approves or
+//   dismisses it. Suggestions that match an open known problem in the factory notes are listed as already known instead.
 //   Open: work a person owns, either approved from a suggestion or added by a person.
 //   Follow-ups: what comes due on its own (service) and investigations nobody has looked at for a week.
 //   Done: closed work, with who closed it and when.
-// Halberd only suggests. Approving a suggestion makes it a task for a person; nothing is sent to a machine.
+// George only suggests. Approving a suggestion makes it a task for a person; nothing is sent to a machine.
 // Stored items live in the site settings as `work` (in the browser for the demo). Pure functions, no DOM.
+
+import { textFor, readingOf, issueKey } from './steps.mjs';
 
 export const WORK_MAX = 60;
 const DAY = 86400;
@@ -16,7 +18,14 @@ export const suggestionKey = s => `h:${s.kind || 'note'}:${s.href || ''}:${Strin
 
 // From the engine's insights() list to suggestions.
 export function suggestionsFrom(insights = []) {
-  return insights.map(i => ({ key: suggestionKey(i), kind: i.kind, title: i.title, action: i.action || '', detail: i.detail || '', href: i.href || null }));
+  return insights.map(i => ({ key: suggestionKey(i), kind: i.kind, title: i.title, action: i.action || '', detail: i.detail || '', href: i.href || null, ...(i.issue && { issue: i.issue }) }));
+}
+
+// A robot's own findings as suggestions: the problem, the next step (engine/steps.js) and the reading that shows it.
+export function checkSuggestions(row, levels = ['watch']) {
+  return (row?.findings || []).filter(f => levels.includes(f.level)).map(f => { const said = textFor(f.check, { cause: f.cause, detail: f.detail });
+    const s = { kind: 'watch', level: f.level, title: `${row.name}: ${String(f.check).toLowerCase()}`, action: said.next, detail: readingOf(f.detail, said), href: row.href || null, ...(row.id && { issue: `${row.id}:${f.check}` }) };
+    return { ...s, key: suggestionKey(s) }; });
 }
 
 // Service coming due within 14 days or overdue, and investigations untouched for 7 days.
@@ -37,14 +46,35 @@ export function followupsFrom({ rows = [], investigations = [], now }) {
   return out.sort((a, b) => a.sort - b.sort);
 }
 
-export function workView({ items = [], suggestions = [], followups = [] }) {
-  const known = new Set(items.map(i => i.key).filter(Boolean));
+// Whether a suggestion is already in someone's hands: approved, dismissed, or its problem taken on from another page (the
+// floor or the finding itself). Work that was done counts for a week and a dismissal for a month, so a problem that comes
+// back is suggested again. now: seconds; without it every entry counts.
+export function inHand(items, now = null) {
+  const on = items.filter(i => i.state === 'open' || now == null || now - (i.closedAt || i.at) < (i.state === 'done' ? 7 : 30) * DAY);
+  const keys = new Set(on.map(i => i.key).filter(Boolean)), issues = new Set(on.filter(i => i.issue).map(i => issueKey(i.issue)));
+  return s => keys.has(s.key) || (!!s.issue && issues.has(issueKey(s.issue)));
+}
+
+export function workView({ items = [], suggestions = [], followups = [], now = null }) {
+  const known = inHand(items, now);
   // A suggestion that matches an open known problem in the factory notes (s.known) is already known: it is listed on
   // its own with the note, and does not wait for approval. So is one that a decision still in force covers (s.decided).
-  const fresh = suggestions.filter(s => !known.has(s.key)), approval = fresh.filter(s => !s.known && !s.decided), already = fresh.filter(s => s.known || s.decided);
+  const fresh = suggestions.filter(s => !known(s)), approval = fresh.filter(s => !s.known && !s.decided), already = fresh.filter(s => s.known || s.decided);
   const open = items.filter(i => i.state === 'open').sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : b.at - a.at);
   const done = items.filter(i => i.state === 'done').sort((a, b) => b.closedAt - a.closedAt).slice(0, 30);
   return { approval, known: already, open, followups, done };
+}
+
+// The work on one robot or machine: its open tasks, made on its page, on the floor or on a finding's own page, and what
+// George suggests for it that nobody has taken on or decided, the most urgent first. suggestions: the site's list; checks:
+// its own checks as suggestions (checkSuggestions). A check the list already speaks of is shown once, as the list says it.
+export function workOn(id, { items = [], suggestions = [], checks = [], now = null }) {
+  const at = encodeURIComponent(id.replace(/^m:/, '')), path = h => String(h || '').split('?')[0];
+  const about = x => x.issue ? x.issue.startsWith(`${id}:`) : path(x.href).endsWith(`/${at}`) || path(x.href).includes(`/${at}/`);
+  const mine = suggestions.filter(about), same = (s, c) => s.issue && c.issue ? issueKey(s.issue) === issueKey(c.issue) : s.title.toLowerCase().includes(c.title.slice(c.title.lastIndexOf(': ') + 2));
+  const list = [...mine.map(s => { const c = checks.find(x => same(s, x)); return c ? { ...s, level: c.level } : s; }), ...checks.filter(c => !mine.some(s => same(s, c)))];
+  const known = inHand(items, now), seen = new Set();
+  return { open: items.filter(i => i.state === 'open' && about(i)), pending: list.filter(s => !known(s) && !seen.has(s.key) && seen.add(s.key)).sort((a, b) => (b.level === 'act') - (a.level === 'act')) };
 }
 
 // Keeps the list under WORK_MAX: open tasks stay; the oldest closed and dismissed entries go first.
@@ -59,40 +89,67 @@ const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 export function approve(items, s, { by, now, owner = '', due = '' }) {
   const t = { id: newId(now), key: s.key, title: clean(s.title, 160), action: clean(s.action, 300), href: s.href || null, source: 'halberd',
-    by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80), due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '' };
+    by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80), due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(s.issue && { issue: clean(s.issue, 160) }) };
   return trim([t, ...items.filter(i => i.key !== s.key)]);
 }
 
 // reason: why it was dismissed, in the person's words (kept with the entry, shown on Tasks under Done).
 export function dismiss(items, s, { by, now, reason = '' }) {
   const why = clean(reason, 160);
-  return trim([{ id: newId(now), key: s.key, title: clean(s.title, 160), source: 'halberd', by: clean(by, 80), at: now, state: 'dismissed', closedAt: now, ...(why ? { reason: why } : {}) }, ...items.filter(i => i.key !== s.key)]);
+  return trim([{ id: newId(now), key: s.key, title: clean(s.title, 160), source: 'halberd', by: clean(by, 80), at: now, state: 'dismissed', closedAt: now, ...(why ? { reason: why } : {}), ...(s.issue && { issue: clean(s.issue, 160) }) }, ...items.filter(i => i.key !== s.key)]);
 }
 
 // issue: the floor issue the task is for (engine/issues.js id, "robot:check"), so the task can be followed until the
 // readings no longer show it (fixedTasks).
-export function addTask(items, { title, owner = '', due = '', href = null, issue = '' }, { by, now }) {
+// action: what to do, when the title says what is wrong.
+export function addTask(items, { title, action = '', owner = '', due = '', href = null, issue = '' }, { by, now }) {
   const t = clean(title, 160);
   if (!t) throw new Error('A task needs a title.');
-  const is = clean(issue, 160);
-  return trim([{ id: newId(now), title: t, href, source: 'person', by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80),
+  const is = clean(issue, 160), act = clean(action, 300);
+  return trim([{ id: newId(now), title: t, ...(act && { action: act }), href, source: 'person', by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80),
     due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(is ? { issue: is } : {}) }, ...items]);
 }
 
-// The open task made for each issue still on the floor, by issue id.
-export function tasksByIssue(items) {
-  return new Map(items.filter(i => i.state === 'open' && i.issue).map(i => [i.issue, i]));
+// Whose open task a problem is: returns a function from the problem's id, as the floor or the record words it, to its task.
+export function taskOn(items) {
+  const open = new Map(items.filter(i => i.state === 'open' && i.issue).map(i => [issueKey(i.issue), i]));
+  return issue => open.get(issueKey(issue)) || null;
 }
 // Open tasks made for an issue that the readings no longer show: ready for someone to confirm and close. issueIds: the
 // ids of every issue on the floor now. A task made in the last hour is left alone, so a reading that flickers does not
 // call it fixed straight away.
 export function fixedTasks(items, issueIds, now) {
-  const on = new Set(issueIds);
-  return items.filter(i => i.state === 'open' && i.issue && !on.has(i.issue) && now - i.at >= 3600);
+  const on = new Set(issueIds.map(issueKey));
+  return items.filter(i => i.state === 'open' && i.issue && !on.has(issueKey(i.issue)) && now - i.at >= 3600);
 }
 
 export function closeTask(items, id, { by, now }) {
   return items.map(i => i.id === id && i.state === 'open' ? { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now } : i);
+}
+
+// The open tasks made for one problem, whichever page made them.
+const openOn = (items, issue) => items.filter(i => i.state === 'open' && i.issue && issueKey(i.issue) === issueKey(issue));
+// Takes an approval back before any work is done: its task goes, and the problem is free to be suggested again.
+export function takeBack(items, issue) { const gone = new Set(openOn(items, issue)); return items.filter(i => !gone.has(i)); }
+
+// Writes down a repair and closes the tasks made for it, as one step, so what was done is never lost behind a closed task.
+// r: { serial, checks, l (how bad it was), what, note, labourH, partsEur, at (when it was done), after (when the problem
+// began), key }. Returns the new { work, fixes }, both to be saved together.
+export function recordRepair({ work = [], fixes = [] }, r, { by, now }) {
+  const what = clean(r.what, 60), at = Math.round(Number(r.at));
+  if (!what) throw new Error('Say what was done.');
+  if (r.at == null || r.at === '' || !Number.isFinite(at)) throw new Error('Say when it was done.');
+  if (at > now + 300) throw new Error('That time has not happened yet. Give the time the repair was done.');
+  if (r.after != null && at < r.after) throw new Error('That is before the problem began. Give the time the repair was done.');
+  const more = {};
+  for (const [k, max, say] of [['labourH', 1000, 'hours of work'], ['partsEur', 1e6, 'cost of the parts']]) {
+    if (r[k] == null || r[k] === '') continue;
+    const v = Number(r[k]); if (!Number.isFinite(v) || v < 0 || v > max) throw new Error(`Give the ${say} as a number, 0 or more.`);
+    more[k] = v;
+  }
+  const mine = r.checks.flatMap(c => openOn(work, `${r.serial}:${c}`)), ids = new Set(mine.map(i => i.id));
+  return { work: work.map(i => ids.has(i.id) ? { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now } : i),
+    fixes: [{ id: `${r.serial}-${at}`, serial: r.serial, checks: r.checks, what, note: clean(r.note, 120), by: clean(by, 80), at, ...(r.key && { key: r.key }), ...(r.l && { l: r.l }), ...more, ...(mine[0] && { task: mine[0].id }) }, ...fixes] };
 }
 
 export function reopenTask(items, id) {
@@ -100,4 +157,4 @@ export function reopenTask(items, id) {
 }
 
 // Who made a task, as the row says it: suggestions and real assignments never look the same.
-export const madeBy = t => t.source === 'halberd' ? `Suggested by Halberd, approved by ${t.by || 'someone'}` : `Assigned by ${t.by || 'someone'}`;
+export const madeBy = t => t.source === 'halberd' ? `Suggested by George, approved by ${t.by || 'someone'}` : `Assigned by ${t.by || 'someone'}`;

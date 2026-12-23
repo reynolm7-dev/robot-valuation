@@ -61,7 +61,7 @@ ${part('Rules', 'Rules', 'The factory is the interface: a measured floor in pers
 <dt>A shape and a word</dt><dd>Status is never colour alone: a square for OK, a triangle for Watch, an octagon for Act now.</dd>
 <dt>Dashed means not real, or not yet</dt><dd>Simulated, planned and estimated things carry a dashed mark and say so.</dd>
 <dt>Lead with what went well</dt><dd>Output and wins first, then what needs someone and what it pays.</dd>
-<dt>People approve</dt><dd>Halberd suggests; a person decides, and nothing is sent to a machine.</dd>
+<dt>People approve</dt><dd>George suggests; a person decides, and nothing is sent to a machine.</dd>
 </dl>`)}
 
 ${part('Colour', 'Colour', 'Named after the painters’ pigments. Text is at least 4.5 to 1 against its ground, and ink on parchment is 12.7 to 1.', `<h3>Grounds, lines and ink</h3>${swatches(GROUND)}

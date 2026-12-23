@@ -4,6 +4,7 @@
 
 import { METRIC_DEFS, fmtMetric } from './metrics.mjs';
 import { ADDITIVE } from './factnotes.mjs';
+import { came } from './explain.mjs';
 
 const n0 = v => Math.round(v).toLocaleString('en-IE');
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
@@ -46,10 +47,23 @@ export function reviewSentence(due = []) {
     : `${count(due.length)} decisions are due to be looked at again, starting with "${due[0].text}".`;
 }
 
-export function noteSummary({ changed, waiting = [], goals = [], reviews = [] }) {
+// Finished parts this week against the week before, and why the robot that counts them made more or fewer.
+function partsSentence({ week, before, id }, C) {
+  const d = Math.round(week - before), said = `You made ${n0(week)} parts in the last 7 days`;
+  if (Math.abs(d) < before * 0.005 || !d) return `${said}, level with the week before.`;
+  const a = C?.byAsset?.find(x => x.asset.id === id), t = a && Math.sign(a.diff) === Math.sign(d) ? a.top : null;
+  const why = t ? `, ${Math.abs(t[1]) >= Math.abs(a.diff) / 2 ? 'most of it' : 'the largest part'} from ${came(t[0], d > 0)}` : '';
+  return `${said}, ${n0(Math.abs(d))} ${d > 0 ? 'more' : 'fewer'} than the week before${why}.`;
+}
+
+// made: { week, before, id }, the finished parts of the last 7 days and of the 7 before, counted at the robot with this id.
+// Without it the note falls back to every robot's units, which count one part once at each robot it passes.
+// early: what can be said before there are two weeks to compare (George's opening words).
+export function noteSummary({ changed, made = null, early = '', waiting = [], goals = [], reviews = [] }) {
   const out = [];
   const C = changed;
-  if (C?.byAsset?.length) {
+  if (made?.before) out.push(partsSentence(made, C));
+  else if (C?.byAsset?.length) {
     const d = Math.round(C.total.now - C.total.before);
     if (d === 0) out.push('Output is level with last week.');
     else {
@@ -58,7 +72,7 @@ export function noteSummary({ changed, waiting = [], goals = [], reviews = [] })
       const where = lead ? `, most of it ${d > 0 ? 'from' : 'at'} ${lead.asset.name}${how ? ` (${how})` : ''}` : '';
       out.push(`Output is ${d > 0 ? 'up' : 'down'} ${n0(Math.abs(d))} units on last week${where}.`);
     }
-  } else out.push('There is not a full week to compare yet, so this note starts with what needs a decision.');
+  } else out.push(early || 'There is not a full week to compare yet, so this note starts with what needs a decision.');
   const g = goalSentence(goals); if (g) out.push(g);
   const r = reviewSentence(reviews); if (r) out.push(r);
   if (waiting.length) {

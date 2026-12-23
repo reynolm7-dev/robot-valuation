@@ -178,11 +178,12 @@ export function connections({ data, now = Date.now() / 1000, equipment = [], q =
   return { list: out, quality, problems, ref, demo, byId };
 }
 
-// The filters on the Connections page: All, Live, Needs attention (disconnected, not set up, or an asset with a
-// data-quality problem) and Planned.
+// The filters on the Connections page: All, Live, Needs attention (disconnected, or an asset with a data-quality problem),
+// Not set up (built, and nobody has turned it on: a choice, not a fault) and Planned.
 export function filterConnections(list, filter) {
   if (filter === 'live') return list.filter(c => c.state === 'Live');
-  if (filter === 'attention') return list.filter(c => c.state === 'Disconnected' || c.state === 'Needs setup' || c.quality.some(x => x.issues.length));
+  if (filter === 'attention') return list.filter(c => c.state === 'Disconnected' || c.quality.some(x => x.issues.length));
+  if (filter === 'setup') return list.filter(c => c.state === 'Needs setup');
   if (filter === 'planned') return list.filter(c => c.state === 'Planned');
   return list;
 }

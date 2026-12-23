@@ -41,7 +41,16 @@ export function siteSettings(raw = {}) {
   for (const n of unattended) if (!shifts.some(s => s.name === n)) throw new Error(`unattended shift "${n}" isn't in the shift list`);
   const target = raw.targetCycleSeconds > 0 ? +raw.targetCycleSeconds : null;
   const partsPerCycle = raw.partsPerCycle > 0 ? +raw.partsPerCycle : null;
-  return { timezone, shifts, byHour, unattended, target, partsPerCycle, raw };
+  // noShifts: nothing is typed in, so ALL_DAY stands in for the shifts and nothing on a page should call it one.
+  return { timezone, shifts, noShifts: !raw.shifts?.length, byHour, unattended, target, partsPerCycle, raw };
+}
+
+// What to call a shift to sign off or hand over: "the Early shift", or its date where no shifts are typed in and it is a
+// whole day. sp: { shift, from } as shiftSpan and workedShift give it.
+export function spanName(sp, cfg) {
+  if (!sp?.shift) return 'the last 8 hours';
+  if (!cfg.noShifts) return `the ${sp.shift} shift`;
+  return new Date(sp.from * 1000).toLocaleDateString('en-IE', { timeZone: cfg.timezone, weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
 }
 
 // The factory's local date and hour at time t (seconds).
@@ -70,15 +79,81 @@ export function shiftAt(t, cfg) {
   const day = s.to <= s.from && s.to !== 24 && hour < s.to ? localHour(t - (hour + 1) * HOUR, cfg.timezone).date : date;
   if (!s.days) return { shift: k, day };
   // A shift with working days: still named on other days (an hour run then counts towards it), but not planned.
-  return { shift: k, day, worked: s.days.includes(WEEKDAYS[(new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7]) };
+  return { shift: k, day, worked: s.days.includes(WEEKDAYS[weekday(day)]) };
 }
+// The day of the week a date falls on, 0 for Monday.
+const DAYS = new Map();
+function weekday(date) { let w = DAYS.get(date); if (w == null) DAYS.set(date, w = (new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7); return w; }
 
 // Whether the hour starting at t is planned production time: inside a shift, on one of its working days.
-// With no shifts in Settings every hour is planned.
+// With no shifts in Settings, the hours the robot usually runs (shiftsFor below); with no robot to go by, every hour.
 export function plannedAt(t, cfg) {
-  if (!cfg || !cfg.raw?.shifts?.length) return true;
+  if (!cfg || !cfg.raw?.shifts?.length) { if (!cfg?.usual) return true; const { date, hour } = localHour(t, cfg.timezone); return cfg.usual[weekday(date)][hour]; }
   const at = shiftAt(t, cfg);
   return !!at && at.worked !== false;
+}
+
+// The site's shifts as one robot works them. hours: an arm's hourly summaries, or a fleet robot's or machine's hours.
+// An unattended shift is planned for a robot only once it has run an hour or more in one: on a floor where one cell runs through
+// the night, the night isn't lost time for the others. Its hours still belong to the shift.
+// With no shifts in Settings, the plan is the hours of the week the robot usually runs. Returns cfg itself when nothing changes.
+const runs = new WeakMap();
+export function shiftsFor(hours, cfg) {
+  const set = !!cfg?.raw?.shifts?.length;
+  if (!cfg || !hours?.length || (set && !cfg.unattended?.size)) return cfg;
+  const had = runs.get(hours); if (had?.cfg === cfg && had.n === hours.length) return had.own;
+  const list = hours.map(h => ({ t: h.from ?? Date.parse(h.periodFrom) / 1000, m: h.summary ? (h.summary.productiveShare || 0) * (h.summary.poweredMinutes || 0) : h.work || 0 }));
+  const own = set ? staffedOnly(list, cfg) : { ...cfg, usual: usualHours(list, cfg.timezone) };
+  runs.set(hours, { cfg, n: hours.length, own }); return own;
+}
+function staffedOnly(list, cfg) {
+  const mins = new Map();
+  for (const { t, m } of list) {
+    if (!(m > 0)) continue;
+    const at = shiftAt(t, cfg); if (at && cfg.unattended.has(cfg.shifts[at.shift].name)) { const k = `${at.shift}|${at.day}`; mins.set(k, (mins.get(k) || 0) + m); }
+  }
+  const worked = new Set([...mins].filter(([, m]) => m >= 60).map(([k]) => +k.split('|')[0])), idle = k => cfg.unattended.has(cfg.shifts[k].name) && !worked.has(k);
+  return cfg.shifts.some((_, k) => idle(k)) ? { ...cfg, shifts: cfg.shifts.map((s, k) => idle(k) ? { ...s, days: [] } : s) } : cfg;
+}
+// The hours of the week a robot usually runs, as [weekday][hour]. An hour is usual when the robot ran in it at least half the
+// times it was recorded: that hour of that weekday once it has come round three times, and until then that hour on every weekday
+// the robot works. So an afternoon it stood still stays planned, and a single Saturday of overtime doesn't make Saturdays planned.
+function usualHours(list, timezone) {
+  const ms = list.map(x => x.m).filter(m => m > 0), least = Math.min(10, median(ms) / 2), week = () => WEEKDAYS.map(() => Array(24).fill(0));
+  const seen = week(), ran = week(), dates = new Map(); let last = null;
+  for (const { t, m } of list) {
+    const { date, hour } = localHour(t, timezone), w = weekday(date), on = m > 0 && m >= least; seen[w][hour]++; if (on) ran[w][hour]++;
+    dates.set(date, dates.get(date) || on); if (!last || date > last) last = date;
+  }
+  // A weekday is worked when the robot ran on half of them or more. Today doesn't count against it before the robot has started,
+  // and a weekday not seen yet goes with the working week.
+  const works = WEEKDAYS.map((_, w) => { const d = [...dates].filter(([x, on]) => weekday(x) === w && (on || x !== last)); return d.length ? d.filter(([, on]) => on).length * 2 >= d.length : ms.length > 0 && w < 5; });
+  const sum = (a, h) => a.reduce((n, day, w) => n + (works[w] ? day[h] : 0), 0), half = (n, of) => n > 0 && n * 2 >= of;
+  return WEEKDAYS.map((_, w) => Array.from({ length: 24 }, (_, h) => seen[w][h] >= 3 ? half(ran[w][h], seen[w][h]) : works[w] && half(sum(ran, h), sum(seen, h))));
+}
+// A shift's span ending at `to`: back from the hour before `to` while the hours belong to the same shift and day (at most a
+// day). No shift at that hour: the 8 hours before.
+export function shiftSpan(to, cfg) {
+  const cur = shiftAt(to - HOUR, cfg);
+  if (!cur) return { from: to - 8 * HOUR, to, shift: null };
+  let from = to - HOUR;
+  while (to - from < 24 * HOUR) { const p = shiftAt(from - HOUR, cfg); if (!p || p.shift !== cur.shift || p.day !== cur.day) break; from -= HOUR; }
+  return { from, to, shift: cfg.shifts[cur.shift].name };
+}
+// The last shift that ran before now, as its span and what was made in it: the one to hand over and sign off. A shift nobody
+// attends, or one on its day off, only counts when something was made. made(from, to) counts the parts; since is where the
+// data starts, so nobody is asked about a shift from before the robot was connected. null when there is none in 8 days.
+export function workedShift(now, cfg, { made, since = 0 }) {
+  const stop = Math.max(now - 8 * 86400, since), here = shiftAt(now, cfg), before = shiftAt(now - HOUR, cfg);
+  // In the middle of a shift, look before it. When one has just ended, or none is running, start from now.
+  let at = here && before && here.shift === before.shift && here.day === before.day ? shiftSpan(now, cfg).from : now;
+  while (at > stop) {
+    if (!shiftAt(at - HOUR, cfg)) { at -= HOUR; continue; }   // a gap between shifts
+    const s = shiftSpan(at, cfg), counted = made(s.from, s.to); if (s.from < since) return null;
+    if (counted > 0 || (shiftAt(s.from, cfg).worked !== false && !cfg.unattended.has(s.shift))) return { ...s, counted };
+    at = s.from;
+  }
+  return null;
 }
 
 const empty = () => ({ hours: 0, monitoredMinutes: 0, producingHours: 0, cycleSeconds: [], safetyStops: 0, programStops: 0 });
@@ -139,7 +214,7 @@ export function productionByShift(hours, start, end, cfg) {
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const h1 = v => v == null ? 'n/a' : v.toFixed(1);
 const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
-const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '');
 const hh = h => `${String(h % 24).padStart(2, '0')}:00`;
 
 // The weekly report's section on production. p: productionByShift's result.

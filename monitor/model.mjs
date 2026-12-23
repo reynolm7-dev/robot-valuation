@@ -4,7 +4,7 @@
 // (sumsOf), and the arithmetic is the scorecard's (tally, fleetTally, headline) and metrics.mjs (derive).
 // docs/platform/08-foundation.md.
 import { tally, fleetTally, signedOff } from './scorecard.mjs';
-import { plannedAt } from './shifts.mjs';
+import { plannedAt, shiftsFor } from './shifts.mjs';
 import { byMachine } from './machines.mjs';
 import { addSums, derive, emptySums } from './metrics.mjs';
 
@@ -23,11 +23,11 @@ export function buildModel({ data, robots = [], site }) {
 
   // Hours in one shape, minutes and units, from an asset's first record to the end of the site's data. Hours with no
   // record after the first are planned but silent: down, as the scorecard counts them.
-  const fill = (first, recs) => {
-    const out = [];
+  const fill = (first, recs, ran = null) => {
+    const out = [], cfg = shiftsFor(ran, site);
     if (first == null) return out;
     for (let t = Math.floor(first / HOUR) * HOUR; t < end; t += HOUR) {
-      const r = recs.get(t), planned = plannedAt(t, site) ? 60 : 0;
+      const r = recs.get(t), planned = plannedAt(t, cfg) ? 60 : 0;
       out.push(r ? { ...r, planned } : { t, planned, work: 0, units: 0, failed: 0, wh: null, cycSec: 0, cycN: 0, fault: 0, wait: 0, charge: 0, maint: 0, silent: true });
     }
     return out;
@@ -47,7 +47,7 @@ export function buildModel({ data, robots = [], site }) {
         events.push({ t: s.at ?? t, asset: id, type: 'safety', cat: es ? 'estop' : pr ? 'program' : 'guard', kind: es ? 'Emergency stop' : s.kind || 'Protective stop', source: 'robot safety system', dur: null, unit: 'min', quality: 'no duration', failure: true }); }
     }
     for (const e of r.events || []) if (/program/i.test(e.kind || '')) events.push({ t: e.at, asset: id, type: 'program', kind: 'Program change', source: 'robot controller', dur: null, unit: 'min', quality: 'ok' });
-    hours.set(id, fill(r.hours.length ? tOf(r.hours[0]) : null, recs));
+    hours.set(id, fill(r.hours.length ? tOf(r.hours[0]) : null, recs, r.hours));
   }
   for (const R of fleet?.robots || []) {
     assets.push({ id: R.id, kind: R.kind, name: R.name || R.id, maker: R.maker || null, model: R.model || null, area: R.area || null, line: lineOf(R.id, R.area), source,
@@ -63,7 +63,7 @@ export function buildModel({ data, robots = [], site }) {
       for (let i = 0; i < (h.zone || 0); i++) events.push({ t: h.from, asset: R.id, type: 'safety', cat: 'zone', kind: 'Restricted zone entry', source: 'robot safety system', dur: null, unit: 'min', quality: 'hour' });
     }
     const first = fleet.hours.find(h => h.id === R.id)?.from ?? null;
-    hours.set(R.id, fill(first, recs));
+    hours.set(R.id, fill(first, recs, fleet.hours.filter(h => h.id === R.id)));
   }
   // Repairs people recorded (Settings: fixes), with the labour hours and parts where they were entered.
   for (const f of S.fixes || []) if (f.serial && f.at) events.push({ t: f.at, asset: f.serial, type: 'maintenance', kind: f.what || 'Repair', source: f.by || 'recorded by the team', dur: f.labourH != null ? f.labourH * 60 : null,
@@ -87,7 +87,7 @@ export function buildModel({ data, robots = [], site }) {
     }
     assets.push({ id, kind: 'machine', machineKind: m.machine?.kind || null, name: m.machine?.name || m.id, maker: null, model: m.machine?.model || null,
       area: place[m.id] || null, line: S.lineOf?.[m.id] || S.lineOf?.[id] || MAIN_LINE, source, installed: m.hours.length ? tOf(m.hours[0]) : null, feed: 'machine', raw: { hours: fh }, machine: m });
-    hours.set(id, fill(m.hours.length ? tOf(m.hours[0]) : null, recs));
+    hours.set(id, fill(m.hours.length ? tOf(m.hours[0]) : null, recs, fh));
   }
   events.sort((a, b) => a.t - b.t);
 

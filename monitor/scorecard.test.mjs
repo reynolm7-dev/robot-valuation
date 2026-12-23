@@ -30,16 +30,20 @@ test('the five numbers follow their definitions', () => {
   assert.equal(t45.performance, 240 * 45 / (6 * 3600));
 });
 
-test('with no shifts set every hour is planned; robots add up', () => {
+// A day of three shifts, for the tests where every hour is planned.
+const CLOCK = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Round the clock', from: '00:00', to: '24:00' }] });
+
+test('with no shifts set the hours each robot usually runs are planned; robots add up', () => {
   const cfg = siteSettings({ timezone: 'UTC' });
   const x = tally([robot('1'), robot('2', 4)], { from: T0, to: T0 + 86400, cfg });
-  assert.equal(x.plannedHours, 48); assert.equal(x.runningHours, 9); assert.equal(x.robotsWithData, 2);
-  assert.equal(headline(x).uptime, 9 / 48);
+  assert.equal(x.plannedHours, 8 + 4); assert.equal(x.clockHours, 48); assert.equal(x.runningHours, 9); assert.equal(x.robotsWithData, 2);
+  assert.equal(headline(x).uptime, 9 / 12);
+  const all = tally([robot('1'), robot('2', 4)], { from: T0, to: T0 + 86400, cfg: CLOCK }); assert.equal(all.plannedHours, 48); assert.equal(headline(all).uptime, 9 / 48);
   assert.equal(headline(tally([], { from: T0, to: T0 + 86400, cfg })).uptime, null);
 });
 
 test('hours before a robot\'s first recorded hour are not planned, and a robot never seen adds none', () => {
-  const cfg = siteSettings({ timezone: 'UTC' });
+  const cfg = CLOCK;
   const fresh = { serial: 'new', hours: robot('x').hours.slice(1) };          // first hour at 06:00
   const x = tally([fresh], { from: T0, to: T0 + 86400, cfg });
   assert.equal(x.plannedHours, 18); assert.equal(x.clockHours, 18); assert.equal(headline(x).uptime, 6 / 18);
@@ -115,4 +119,12 @@ test('the demo factory: the group number is the robots added up, whichever way i
   const x = tally(robots, { from, to: end, cfg });
   assert.ok(x.plannedHours / robots.length > 80 && x.plannedHours / robots.length < 168);
   assert.ok(group.utilisation < group.uptime);
+});
+
+test('a night shift nobody attends isn\'t downtime for the robots that never run it', () => {
+  const cfg = siteSettings({ timezone: 'UTC', unattended: ['Night'], shifts: [{ name: 'Day', from: '06:00', to: '14:00' }, { name: 'Night', from: '22:00', to: '06:00' }] });
+  const span = { from: T0, to: T0 + 86400, cfg }, day = robot('1'), both = { ...robot('2'), hours: [...robot('2').hours, { periodFrom: new Date((T0 + 22 * H) * 1000).toISOString(), summary: { poweredMinutes: 60, productiveShare: 1, cycles: [] } }] };
+  assert.equal(tally([day], span).plannedHours, 8); assert.equal(headline(tally([day], span)).uptime, 0.75); assert.equal(headline(tally([day], span)).lostHours, 2);
+  assert.equal(tally([both], span).plannedHours, 16); assert.equal(tally([day, both], span).plannedHours, 24, 'each robot by its own hours');
+  assert.equal(fleetTally([{ hours: [{ from: T0 - 86400 }, { from: T0 + 7 * H, work: 60, done: 10, failed: 0 }] }], span).plannedHours, 8);
 });

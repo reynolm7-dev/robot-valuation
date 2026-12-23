@@ -92,12 +92,14 @@ test('dataQuality flags an id reported by two feeds', () => {
   assert.ok(q.every(a => a.issues.some(i => i.check === 'duplicate')));
 });
 
-test('filters: all, live, needs attention, planned', () => {
+test('filters: all, live, needs attention, not set up, planned', () => {
   const r = connections({ data: { settings: {}, hours: hoursUpTo('A1', NOW) }, now: NOW });
   assert.equal(filterConnections(r.list, 'all').length, r.list.length);
   assert.deepEqual(filterConnections(r.list, 'live').map(c => c.kind), ['ur-rtde']);
   assert.deepEqual(filterConnections(r.list, 'planned').map(c => c.kind), ['opcua', 'mqtt']);
-  assert.ok(filterConnections(r.list, 'attention').every(c => c.state === 'Needs setup'));
+  assert.deepEqual(filterConnections(r.list, 'attention'), [], 'nothing here is broken');
+  const setup = filterConnections(r.list, 'setup');
+  assert.ok(setup.length > 0 && setup.every(c => c.state === 'Needs setup'));
 });
 
 test('equipment support: UR via RTDE supported, OPC UA and MQTT planned, the rest not yet', () => {
