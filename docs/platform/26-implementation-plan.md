@@ -280,31 +280,30 @@ approved, done, checked" stay separate steps, each with who and when (`monitor/l
 
 ### U1. One inbox, one name, one count (size M)
 
-**New `monitor/inbox.mjs`, pure.** `inbox({ issues, orders, lines, work, suggestions, followups, todos, now })` returns
-`{ action, review, approval, info, counts }`. An item is
-`{ id, source, group, sev, title, subject, name, fact, href, act: { label, kind }, owner, at }`.
+**Built on the branch `claude/ux-inbox` on 23 Dec 2026, not live yet.**
 
-| Group | What goes in it |
-|---|---|
-| Needs action | Act now problems, orders that will be late, overdue service |
-| Needs review | Watch problems, lines under target, service due, repairs the readings say are fixed |
-| For approval | George's suggestions with no problem of their own in the list |
-| Good to know | Reasons to give, shifts to sign off, wins. Never counted as needing anyone |
+`monitor/inbox.mjs` is pure and makes the list. `siteInbox()` in `site/app/command.js` gives it what the site knows. The
+Overview, Today, Tasks and the count in the menu all read that one list.
 
-- Sources on day one: fleet and machine checks, production, service, George, routines. `monitor/issues.mjs` keeps ranking.
-- One item per problem. A suggestion about a problem already listed joins that item (`issueKey`), and a problem somebody has taken
-  shows its owner.
-- Titles come from `textFor`, so "It keeps stopping after a current jump on the elbow" reads the same on every page.
-- An item leaves when what is under it changes, not when it is read. Dismissing asks for a reason.
+| Group | What goes in it | Counted |
+|---|---|---|
+| To act on | Act now problems, orders late within a week, lines under 85% of target, overdue service | Yes |
+| To review | Watch problems, orders late further out, lines under 95%, service due within 14 days, rules' to-dos, tasks whose problem has gone | Yes |
+| To approve | George's suggestions that are about no problem in the list | Yes |
+| In hand | A problem somebody has taken, with who, or whose repair Halberd is checking | No |
+| When there is time | Reasons to give, a shift to sign off | No |
 
-**Change:** `command.js` (`needHtml` draws the groups, with the three counts above the list), `app.js` (`todoItems` reads the inbox),
-`work-page.js` (`workState`, `markWaiting`), `command-pages.js` (Maintenance, Safety and Intelligence link to the finding), `tools/build-site.mjs` (`ENGINE` list).
+- **One item per problem.** A suggestion about a listed problem joins that item, and so does a note about it in the factory notes.
+- **One name.** `sayCheck()` in `monitor/steps.mjs` names a check as its finding is named. The drawing of the floor and the
+  tables of every check keep the check's short name.
+- **One way to take a problem on.** `takeOn()` in `work-page.js` is behind Approve, Make a task, Investigate and Take it. A new
+  problem first asks "Is it a real problem?", and the answer and the task are saved as one change.
+- **An item leaves when what is under it changes.** "Not a problem" keeps the reason and takes the mark off the floor. Done on an
+  order or a line hides it for a week, or until it gets worse. "Put back" on a task returns its problem to the list.
+- `settings.todo`, the separate marks Today kept, is no longer read or written.
 
-**Accepted when:**
-- `monitor/inbox.test.mjs`: the same problem from three sources gives one item; the counts equal the items; a taken problem names its owner; an empty site gives no items; one robot works.
-- For all four demos, the Overview, Today and Tasks show the same counts, checked in the browser.
-- All seven pages use the same title for the Cell 3 problem and lead to its finding in one press.
-- Approving a suggestion about a new problem first asks if the problem is real.
+**Checked by** `monitor/inbox.test.mjs` and `tools/checks/inbox.cjs`, which is part of `npm run check:site`: the same counts on
+all four demos, one name and a link to the finding on eight pages, and the question before a new problem is approved.
 
 ### U2. The same next step in every card and panel (size M)
 

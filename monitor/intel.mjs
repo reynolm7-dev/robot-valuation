@@ -23,7 +23,7 @@ export function insights(ctx) {
     const on = rows.filter(r => r.home === L.id);
     const waiting = on.reduce((n, r) => n + (r.idle || 0), 0);
     const feeder = rows.filter(r => r.kind === 'amr' && r.failed && (r.fails?.['Docking failed'] || r.fails?.['Path blocked'])).sort((a, b) => b.failed - a.failed)[0];
-    out.push({ kind: 'priority', sev: L.share < 0.85 ? 'crit' : 'warn', at: (feeder || on[0])?.id, title: `${L.id} is ${pc(1 - L.share)} below target`, href: on[0]?.href,
+    out.push({ kind: 'priority', sev: L.share < 0.85 ? 'crit' : 'warn', at: (feeder || on[0])?.id, issue: `line:${L.id}`, title: `${L.id} is ${pc(1 - L.share)} below target`, href: on[0]?.href,
       detail: `${n0(L.done)} of ${n0(L.target)} units ${ctx.period || ''}.${waiting ? ` Its robots waited ${h1(waiting)} for work.` : ''}${feeder ? ` ${feeder.name} failed ${feeder.failed} deliveries, most of them ${Object.entries(feeder.fails).sort((a, b) => b[1] - a[1])[0][0].toLowerCase()}.` : ''}`,
       action: feeder ? `Check ${feeder.name}'s docking station at ${L.id}, and send another mobile robot on its route meanwhile.` : `Look at what ${L.id}'s robots were waiting for.`,
       evidence: [{ label: 'Made', value: `${n0(L.done)} of ${n0(L.target)} units`, basis: 'measured' }, ...(waiting ? [{ label: 'Robots waiting for work', value: h1(waiting), basis: 'measured' }] : []),
@@ -32,7 +32,7 @@ export function insights(ctx) {
   }
   // Act now findings about the health of a robot, or of a machine beside it.
   for (const r of [...rows, ...(ctx.machines || [])]) for (const f of r.findings || []) if (f.level === 'act' && f.check !== 'Failed tasks')
-    { const said = textFor(f.check, { cause: f.cause, detail: f.detail }), read = readingOf(f.detail, said); out.push({ kind: 'maintenance', sev: 'crit', at: r.id, issue: `${r.id}:${f.check}`, title: `${r.name}: ${f.check.toLowerCase()}`, detail: read, href: r.href,
+    { const said = textFor(f.check, { cause: f.cause, detail: f.detail }), read = readingOf(f.detail, said); out.push({ kind: 'maintenance', sev: 'crit', at: r.id, issue: `${r.id}:${f.check}`, title: `${r.name}: ${f.check.toLowerCase()}`, says: said.title, name: r.name, detail: read, href: r.href,
       action: said.next,
       evidence: [{ label: f.check, value: read, basis: 'measured', href: r.href }],
       impact: { text: r.kind === 'machine' ? 'If it stops, everything that goes through it waits.' : r.done ? `If it stops, its ${n0(r.done)} ${r.kind === 'arm' ? 'cycles' : 'tasks'} a week fall to the rest of the line.` : 'If it stops, its work falls to the rest of the line.', basis: 'calculated' } }); }
@@ -40,7 +40,7 @@ export function insights(ctx) {
   const day = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: ctx.tz, weekday: 'short', day: 'numeric', month: 'short' }).replace(',', ''), now = ctx.orders?.now;
   for (const o of (ctx.orders?.rows || []).filter(isLate).slice(0, 3)) {
     const past = o.due <= now, more = Math.max(1, o.extra || 0);
-    out.push({ kind: 'order', sev: o.due - now <= 7 * 86400 ? 'crit' : 'warn', title: `${o.name} will be late at this pace`, href: `#/job/${encodeURIComponent(o.id)}`,
+    out.push({ kind: 'order', sev: o.due - now <= 7 * 86400 ? 'crit' : 'warn', issue: `order:${o.id}`, title: `${o.name} will be late at this pace`, href: `#/job/${encodeURIComponent(o.id)}`,
       detail: o.end ? `It would finish on ${day(o.end)} and ${past ? 'was' : 'is'} due on ${day(o.due)}.` : o.beyond ? `It is due on ${day(o.due)} and would finish long after that.` : `Nothing is being made, and it ${past ? 'was' : 'is'} due on ${day(o.due)}.`,
       action: past ? `Agree a new date: it was due on ${day(o.due)}.` : !o.end ? o.beyond ? 'Add running hours, or agree a new date.' : 'Find what stops the line, or agree a new date.' : `Plan about ${more} more running hour${more === 1 ? '' : 's'} before ${day(o.due)}, or agree a new date.`,
       evidence: [{ label: 'Still to make', value: `${n0(o.left)} parts`, basis: 'measured' }, ...(o.end ? [{ label: 'Would finish', value: day(o.end), basis: 'projected' }] : []), { label: past ? 'Was due' : 'Due', value: day(o.due), basis: 'measured' }],

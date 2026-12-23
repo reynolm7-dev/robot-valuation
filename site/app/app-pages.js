@@ -1,12 +1,12 @@
 // Pages split out of app.js so they load on first visit, not at start-up. Shared helpers stay in app.js.
 import { kpi, kpis, kspark } from './kpi.js';
-import { assetSuggestions } from './work-page.js';
-import { approve as approveWork, dismiss as dismissWork } from './engine/work.js';
+import { assetSuggestions, takeOn, itemOf } from './work-page.js';
+import { dismiss as dismissWork, named } from './engine/work.js';
 import './tip.js';
 import { downloadFile, csvText } from './download.js';
 import { hasGraphicsCard } from './graphics.js';
 import { siteFindings } from './findings.js';
-import { findingHref } from './engine/steps.js';
+import { findingHref, sayCheck } from './engine/steps.js';
 import { chainHtml } from './connect-art.js';
 import { session, signOut, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
 import { listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
@@ -87,7 +87,7 @@ function panelHtml(r, a) {
   const last = a.latest, quiet = last && Date.now() - Date.parse(last.periodTo || last.periodFrom) > 2 * 3600e3 && !state.data.demo;
   const report = state.data.reports.find(x => x.soFar && x.serial === r.serial) || state.data.reports.filter(x => reportRobot(x) === r.serial).sort((x, y) => (x.week_ending < y.week_ending ? 1 : -1))[0];
   return `${head}<div class="vpbody">
-<p class="vpstatus lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}${flags.length ? `: ${esc(flags.map(f => f.check.toLowerCase()).join(', '))}` : ''}</p>
+<p class="vpstatus lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}</p>
 <p class="ccbig" data-tip="${esc(HEADLINE.uptime.how)}"><b>${pc(insightsOf(r)?.oee?.uptime)}</b> uptime: running in planned hours, last 7 days</p>
 <dl class="ccstats"><div><dt>Cycles</dt><dd>${a.now.cycles.length.toLocaleString('en-IE')}</dd></div><div><dt>Stops</dt><dd>${a.stops.length}</dd></div>
 <div><dt>Wear</dt><dd>${!a.trend.ready ? 'Learning' : w ? `${esc(w.name)}, ${weeks(w.weeksLeft)}` : 'Steady'}</dd></div></dl>
@@ -96,7 +96,7 @@ ${quiet ? '<p class="small"><b>No data for 2 hours: check the monitor PC is on.<
 ${(() => { const [p, q] = programsOf(r); return p && q && p.from >= a.start ? `<p class="small">Program changed to ${esc(p.name ?? 'none')} on ${esc(dayOf(p.from))}. <a href="${base}/production">See how each version ran</a></p>` : ''; })()}
 ${(() => { const n = whyHours(r).filter(h => state.data.settings.reasons?.[r.serial]?.[h.from] == null).length;
   return n >= 3 ? `<p class="small">${n} hours this week lost 10 minutes or more with no reason given. <a href="#/why/${encodeURIComponent(r.serial)}">Give reasons</a></p>` : ''; })()}
-${flags.length ? flags.map(f => `<div class="vpfind"><h3 class="lvl ${f.level}">${mark(f.level)} ${esc(f.check)}</h3><p>${esc(f.detail)}</p>
+${flags.length ? flags.map(f => `<div class="vpfind"><h3 class="lvl ${f.level}">${mark(f.level)} ${esc(sayCheck(f))}</h3><p>${esc(f.detail)}</p>
 <details class="why"><summary class="k">Why George says so</summary><p>${whyOf(f)}</p></details>${findingHref(`${r.serial}:${f.check}`) ? `<p class="small"><a href="${esc(findingHref(`${r.serial}:${f.check}`))}">Open the finding</a></p>` : ''}</div>`).join('')
   : '<p>Nothing needs attention this week. Every check is within this robot\'s normal.</p>'}
 ${report ? `<p><a href="#/report/${encodeURIComponent(report.id)}">${report.soFar ? 'Open this week\'s report so far' : `Open the report for the week to ${esc(isoDay(report.week_ending))}`}</a></p>` : ''}</div>`;
@@ -347,7 +347,7 @@ async function robotPage(serial, sub) {
   const body = {
     health: () => `${gauge ? `<h2>${esc(JOINTS[j])} joint against its normal</h2>${gauge.html}` : ''}<h2>Findings this week</h2>
 <div class="tablewrap"><table><tr><th>Check</th><th>Status</th><th>Detail</th></tr>
-${a.findings.map(f => `<tr><td>${esc(f.check)}</td><td class="lvl ${f.level}">${mark(f.level)} ${LEVEL[f.level]}</td><td>${esc(f.detail)}</td></tr>`).join('')}</table></div>
+${a.findings.map(f => `<tr><td>${(f.level === 'act' || f.level === 'watch') && findingHref(`${r.serial}:${f.check}`) ? `<a href="${esc(findingHref(`${r.serial}:${f.check}`))}">${esc(sayCheck(f))}</a>` : esc(f.check)}</td><td class="lvl ${f.level}">${mark(f.level)} ${LEVEL[f.level]}</td><td>${esc(f.detail)}</td></tr>`).join('')}</table></div>
 <h2>This week against last</h2>${wowHtml(insightsOf(r)?.wow)}
 <h2>Trends</h2>
 <div class="charts">${chart('Cycle time, seconds (median each day)', 's', a.charts.cycle, a.baseEnd, { fromZero: true, span: 'One point a day' })}
@@ -379,7 +379,7 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
   const m = { id: r.serial, kind: 'arm', name: nameOf(r), base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: art.dayStartIn(site.timezone),
     parts: W.parts, slots: W.slots, events: W.events, workWord: 'Producing', makerNote: makerNote(r.robot?.model),
     drawNote: 'A drawing of a six-joint arm of this kind, not a picture of this one.',
-    lead: !live ? 'Still learning this robot\'s normal.' : lvl === 'ok' ? 'Nothing needs attention this week.' : `Something changed against its normal: ${esc(a.findings.filter(f => f.level === lvl).map(f => f.check.toLowerCase()).slice(0, 2).join(' and '))}.`,
+    lead: !live ? 'Still learning this robot\'s normal.' : lvl === 'ok' ? 'Nothing needs attention this week.' : `${a.findings.filter(f => f.level === lvl).map(f => esc(sayCheck(f))).slice(0, 2).join('. ')}.`,
     suggestHtml: () => (sg = suggestBlock(r.serial)).html,
     machineHtml: () => live ? `<h2 class="ws-h2">How it is this week</h2>${body.health()}` : learning,
     dayHtml: () => live ? `<h2 class="ws-h2">This week by shift</h2>${body.production()}<h2 class="ws-h2">Over the weeks</h2>${body.profile()}` : '',
@@ -495,8 +495,8 @@ function machineRoute(id, sub) {
 // for a person (the same as Approve on Tasks); Dismiss asks why and keeps the answer. Nothing is sent to the machine.
 let lastDismissed = null;
 const nowS = () => Math.floor(Date.now() / 1000);
-// "Cell 3: deburr and pack: safety stops" as "Safety stops": the page already names the robot.
-const sgTitle = t => { const s = t.slice(t.lastIndexOf(': ') + 1).trim() || t; return s[0].toUpperCase() + s.slice(1); };
+// What a suggestion or a task says, without the robot's name: the page already names it. x: { title, says? }.
+const sgTitle = (x, name) => { const t = x.says || x.title, s = (name && t.endsWith(`, ${name}`) ? t.slice(0, -name.length - 2) : name && t.startsWith(`${name}: `) ? t.slice(name.length + 2) : t).trim() || t; return s[0].toUpperCase() + s.slice(1); };
 // How many findings this robot or machine has had, and the way to them.
 function findingsLine(id, noun) {
   const mine = siteFindings().list.filter(f => f.subject === id), open = mine.filter(f => f.open).length, shut = mine.length - open;
@@ -504,11 +504,12 @@ function findingsLine(id, noun) {
 }
 function suggestBlock(id, noun = 'robot') {
   const kit = agentKit(), items = state.data.settings.work || [], v = assetSuggestions(kit, items, id);
-  const undo = lastDismissed && lastDismissed.id === id ? `<p class="sg-undo small" role="status">Dismissed: ${esc(sgTitle(lastDismissed.s.title))}. <button type="button" class="linkbtn sg-undob">Undo</button></p>` : '';
-  const sug = (s, k) => `<li class="sg-item lv-${s.level || 'watch'}" data-sg="${k}"><p class="sg-t"><b>${esc(sgTitle(s.title))}</b>${s.level ? ` <span class="lvl ${s.level}">${mark(s.level)} ${LEVEL[s.level]}</span>` : ''}</p>
+  const name = [...kit.all.rows, ...kit.all.machines].find(r => r.id === id)?.name || '';
+  const undo = lastDismissed && lastDismissed.id === id ? `<p class="sg-undo small" role="status">Dismissed: ${esc(sgTitle(lastDismissed.s, name))}. <button type="button" class="linkbtn sg-undob">Undo</button></p>` : '';
+  const sug = (s, k) => `<li class="sg-item lv-${s.level || 'watch'}" data-sg="${k}"><p class="sg-t"><b>${esc(sgTitle(s, name))}</b>${s.level ? ` <span class="lvl ${s.level}">${mark(s.level)} ${LEVEL[s.level]}</span>` : ''}</p>
 ${s.action ? `<p class="small">${esc(s.action)}</p>` : ''}${s.detail ? `<p class="small muted">${esc(s.detail)}</p>` : ''}
 <div class="sg-acts"><button type="button" class="secondary sg-inv" data-sginv="${k}">Investigate</button><button type="button" class="quiet sg-no" data-sgno="${k}">Dismiss</button>${findingHref(s.issue) ? `<a class="sg-find small" href="${esc(findingHref(s.issue))}">Open the finding</a>` : ''}</div></li>`;
-  const task = t => `<li class="sg-item sg-open"><p class="sg-t"><b>${esc(sgTitle(t.title))}</b> <span class="small muted">Being looked into</span></p>
+  const task = t => `<li class="sg-item sg-open"><p class="sg-t"><b>${esc(sgTitle(t, name))}</b> <span class="small muted">Being looked into</span></p>
 <p class="small muted">Task opened by ${esc(t.by || 'someone')}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} <a href="#/tasks">Open Tasks</a></p></li>`;
   const none = kit.agentOff ? 'George is paused, so nothing is suggested here.' : v.open.length || v.pending.length ? '' : 'Nothing to suggest. Every check on it is at its normal or already decided.';
   return { v, html: `<section class="sg" aria-labelledby="sgH"><h2 class="ws-h2" id="sgH">What George suggests</h2>
@@ -519,18 +520,18 @@ function bindSuggest(id, v, redraw) {
   const box = document.querySelector('.sg'); if (!box) return;
   const items = () => state.data.settings.work || [], save = (list, note) => saveList(state.data, 'work', list, note);
   box.querySelectorAll('[data-sginv]').forEach(b => b.onclick = () => { const s = v.pending[+b.dataset.sginv];
-    busy(b, async () => { try { await save(approveWork(items(), s, { by: myName(), now: nowS() }), `Investigating George's suggestion: ${s.title}`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
-      lastDismissed = null; say('Made it a task. Set an owner and a due date on Tasks.'); redraw(); }); });
+    busy(b, async () => { let got; try { got = await takeOn(state.data, itemOf(s), { by: myName() }); } catch (er) { say(er.message, true); return; } if (!got) return;
+      lastDismissed = null; say(got.wrong ? 'Saved. It is closed, with your reason.' : 'Made it a task. Set an owner and a due date on Tasks.'); redraw(); }); });
   box.querySelectorAll('[data-sgno]').forEach(b => b.onclick = () => { const k = b.dataset.sgno, s = v.pending[+k], li = b.closest('.sg-item');
     li.querySelector('.sg-acts').outerHTML = `<form class="sg-form"><fieldset><legend class="small">Why dismiss it?</legend>${['Already handled', 'Not a problem here', 'Not now'].map((w, j) => `<label class="sg-r"><input type="radio" name="sgR${k}" value="${w}"${j ? '' : ' checked'}> ${w}</label>`).join('')}
 <label class="sg-r"><input type="radio" name="sgR${k}" value=""> Something else</label><input class="sg-other" maxlength="160" aria-label="Your reason" placeholder="Your reason"></fieldset><div class="sg-acts"><button type="submit" class="secondary sg-no">Dismiss</button><button type="button" class="quiet sg-cancel">Cancel</button></div></form>`;
     const f = li.querySelector('.sg-form'); f.querySelector('input[type=radio]').focus();
     f.querySelector('.sg-cancel').onclick = () => redraw();
     f.onsubmit = e => { e.preventDefault(); const pick = f.querySelector('input[type=radio]:checked')?.value, reason = (pick || f.querySelector('.sg-other').value || 'Something else').trim();
-      busy(f.querySelector('[type=submit]'), async () => { try { await save(dismissWork(items(), s, { by: myName(), now: nowS(), reason }), `Dismissed a suggestion: ${s.title} (${reason})`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
+      busy(f.querySelector('[type=submit]'), async () => { try { await save(dismissWork(items(), s, { by: myName(), now: nowS(), reason }), `Dismissed a suggestion: ${named(s)} (${reason})`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
         lastDismissed = { id, s }; redraw(); document.querySelector('.sg-undob')?.focus(); }); }; });
   const u = box.querySelector('.sg-undob');
-  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(items().filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${s.title}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); redraw(); }); };
+  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(items().filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); redraw(); }); };
 }
 // What Halberd measured when the note was pinned, in words.
 const noteSig = n => n.machineState ? `${n.machineState.level === 'ok' ? 'Normal' : LEVEL[n.machineState.level]}: ${n.machineState.note}` : signalsLine(n.signals);

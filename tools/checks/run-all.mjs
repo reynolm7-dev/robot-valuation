@@ -13,6 +13,7 @@ const CHECKS = [
   view("desktop-vault", "desktop, dark"), view("desktop-porcelain", "desktop, light"), view("phone-vault", "phone, dark"), view("phone-porcelain", "phone, light"),
   { name: "a trial customer's site at four stages, with George", args: ["tools/checks/trial-site.cjs", BASE] },
   { name: "a finding from its first reading to the checked repair", args: ["tools/checks/findings.cjs", BASE] },
+  { name: "one inbox: the same counts, names and way in on every page", args: ["tools/checks/inbox.cjs", BASE] },
   { name: "Factory Workspace create, edit and save", args: ["tools/checks/factory-workspace.cjs", BASE] },
   { name: "brand kit on every page (fails a page under 85, On brand)", args: ["tools/checks/brand-sweep.cjs", BASE, "--fail-under", "85"] },
 ];

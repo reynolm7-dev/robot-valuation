@@ -1,0 +1,63 @@
+// The inbox: everything on the site that needs a person, once each. The Overview, Today, Tasks and the count in the menu all
+// read this one list, so they name a problem the same way and give the same number.
+//   action    needs someone now: act-now problems, orders late within a week, lines far behind, service overdue
+//   review    worth a look: watch problems, lines behind, service coming due, tasks whose problem has gone
+//   approval  what George suggests that is about no problem already listed
+//   hand      someone has it, or a repair is being checked: shown with who, not counted
+//   info      good to know, never counted
+// An item leaves when what is under it changes, not when it is read. Pure functions, no I/O.
+import { textFor, readingOf, findingHref, issueKey } from './steps.mjs';
+import { taskOn, fixedTasks, approve, addTask, closeTask, named } from './work.mjs';
+
+const DAY = 86400, RANK = { crit: 0, warn: 1, attn: 2 };
+// One id for one thing, however a page words it ("A1:Service" and "A1:service").
+const idOf = s => issueKey(s).replace(/:service$/i, ':service');
+
+// issues: rankIssues(rows, { every: true }). orders, lines: [{ id, name?, sev, fact, href }]. services: followupsFrom()'s service
+// rows. rules: to-dos the site's rules made, [{ key, id? (the problem it is about), sev, title, fact, href }]. suggestions: those still
+// waiting. work: the tasks. checking: ids of problems whose repair is being checked. skip: ids someone closed as no problem.
+// now: seconds.
+export function inbox({ issues = [], orders = [], lines = [], services = [], rules = [], suggestions = [], work = [], checking = [], skip = [], info = [], now = 0 } = {}) {
+  const items = new Map(), put = it => { const id = idOf(it.id); if (!items.has(id)) items.set(id, { ...it, id }); };
+  for (const i of issues) {
+    const href = findingHref(i.id), said = href ? textFor(i.title, { cause: i.cause, detail: i.fact }) : null;
+    put({ id: i.id, source: /:service$/i.test(i.id) ? 'service' : 'check', sev: i.sev, subject: i.subject, name: i.name, title: i.says || i.title, next: said?.next || '', fact: said ? readingOf(i.fact, said) : i.fact, href, check: i.title });
+  }
+  for (const o of orders) put({ ...o, id: `order:${o.id}`, source: 'order', title: 'The order will be late' });
+  for (const l of lines) put({ ...l, id: `line:${l.id}`, source: 'line', name: l.name || l.id, title: 'It is behind its target' });
+  for (const s of services) if (s.subject) put({ id: `${s.subject}:service`, source: 'service', sev: s.overdue ? 'crit' : 'attn', subject: s.subject, name: s.name, title: s.overdue ? 'Service overdue' : 'Service due', fact: s.detail, href: s.href });
+  for (const r of rules) put({ ...r, id: r.id || `rule:${r.key}`, source: 'rule' });
+
+  const waits = [];
+  for (const s of suggestions) { const on = s.issue && items.get(idOf(s.issue)); if (on) on.suggestion ||= s; else waits.push(s); }
+
+  const out = { action: [], review: [], approval: [], hand: [], info }, taken = taskOn(work), inCheck = new Set(checking.map(idOf));
+  const settled = new Map(work.filter(w => w.state === 'done' && w.issue && now - w.closedAt < 7 * DAY).map(w => [idOf(w.issue), w]));
+  for (const i of [...items.values()].sort((a, b) => RANK[a.sev] - RANK[b.sev])) {
+    const task = taken(i.id), was = !i.check && settled.get(i.id);
+    if (task) out.hand.push({ ...i, task, owner: task.owner || '' });
+    else if (inCheck.has(i.id)) out.hand.push({ ...i, checking: true, owner: '' });
+    else if (was && !(RANK[i.sev] < RANK[was.sev || 'crit'])) continue;
+    else out[i.sev === 'crit' ? 'action' : 'review'].push(i);
+  }
+  for (const t of fixedTasks(work, [...items.keys(), ...skip], now)) out.review.push({ id: `fixed:${t.id}`, source: 'fixed', sev: 'ok', name: '', title: t.title, fact: 'The readings no longer show this. Close the task if the work is done.', href: t.href, task: t });
+  for (const s of waits) out.approval.push({ id: s.key, source: 'george', sev: 'idea', name: '', title: named(s), next: s.action, fact: s.detail, href: findingHref(s.issue) || s.href, suggestion: s });
+  const n = k => out[k].length;
+  return { ...out, counts: { action: n('action'), review: n('review'), approval: n('approval'), hand: n('hand'), total: n('action') + n('review') + n('approval') } };
+}
+
+// The counts as every page says them: "2 to act on, 3 to review, 1 to approve". Empty when nothing needs anyone.
+export const countsText = c => [[c.action, 'to act on'], [c.review, 'to review'], [c.approval, 'to approve']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(', ');
+
+const titleOf = i => i.name ? `${i.title}, ${i.name}` : i.title;
+// Someone takes an item on: one task for it. action: what they will do, when they changed what was suggested.
+export function takeUp(work, item, { by, now, owner = '', due = '', action = null }) {
+  const s = item.suggestion, what = action ?? (s?.action || item.next || '');
+  if (s) return approve(work, { ...s, says: null, title: titleOf(item), action: what, href: item.href, issue: s.issue || null }, { by, now, owner, due });
+  return addTask(work, { title: titleOf(item), action: what, owner, due, href: item.href, issue: item.id, sev: item.sev }, { by, now });
+}
+// Marks an order, a line, a service or a rule's to-do as dealt with, without a task in between.
+export function settle(work, item, { by, now }) {
+  const list = takeUp(work, { ...item, suggestion: null }, { by, now });
+  return closeTask(list, list[0].id, { by, now });
+}

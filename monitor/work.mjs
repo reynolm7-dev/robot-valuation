@@ -9,6 +9,9 @@
 
 import { textFor, readingOf, issueKey } from './steps.mjs';
 
+// A suggestion as people read it: a problem is named as its finding names it, with its robot after it.
+export const named = s => s.says ? `${s.says}, ${s.name}` : s.title;
+
 export const WORK_MAX = 60;
 const DAY = 86400;
 
@@ -18,13 +21,13 @@ export const suggestionKey = s => `h:${s.kind || 'note'}:${s.href || ''}:${Strin
 
 // From the engine's insights() list to suggestions.
 export function suggestionsFrom(insights = []) {
-  return insights.map(i => ({ key: suggestionKey(i), kind: i.kind, title: i.title, action: i.action || '', detail: i.detail || '', href: i.href || null, ...(i.issue && { issue: i.issue }) }));
+  return insights.map(i => ({ key: suggestionKey(i), kind: i.kind, title: i.title, action: i.action || '', detail: i.detail || '', href: i.href || null, ...(i.issue && { issue: i.issue }), ...(i.says && { says: i.says, name: i.name }) }));
 }
 
 // A robot's own findings as suggestions: the problem, the next step (engine/steps.js) and the reading that shows it.
 export function checkSuggestions(row, levels = ['watch']) {
   return (row?.findings || []).filter(f => levels.includes(f.level)).map(f => { const said = textFor(f.check, { cause: f.cause, detail: f.detail });
-    const s = { kind: 'watch', level: f.level, title: `${row.name}: ${String(f.check).toLowerCase()}`, action: said.next, detail: readingOf(f.detail, said), href: row.href || null, ...(row.id && { issue: `${row.id}:${f.check}` }) };
+    const s = { kind: 'watch', level: f.level, title: `${row.name}: ${String(f.check).toLowerCase()}`, says: said.title, name: row.name, action: said.next, detail: readingOf(f.detail, said), href: row.href || null, ...(row.id && { issue: `${row.id}:${f.check}` }) };
     return { ...s, key: suggestionKey(s) }; });
 }
 
@@ -35,7 +38,7 @@ export function followupsFrom({ rows = [], investigations = [], now }) {
   for (const r of rows) {
     const s = r.service;
     if (!s || !(s.overdue || (s.days != null && s.days <= 14))) continue;
-    out.push({ key: `svc:${r.href || r.name}`, title: s.overdue ? `${r.name}: service overdue` : `${r.name}: service due in about ${s.days} day${s.days === 1 ? '' : 's'}`,
+    out.push({ key: `svc:${r.href || r.name}`, subject: r.id || null, name: r.name, overdue: !!s.overdue, title: s.overdue ? `${r.name}: service overdue` : `${r.name}: service due in about ${s.days} day${s.days === 1 ? '' : 's'}`,
       detail: `${Math.round(s.hours)} h of work ${s.overdue ? 'past' : 'left before'} the service interval.`, href: r.href || null, source: 'engine', sort: s.overdue ? -1 : s.days });
   }
   for (const v of investigations) {
@@ -88,7 +91,7 @@ const newId = now => `w${now.toString(36)}${Math.random().toString(36).slice(2, 
 const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 export function approve(items, s, { by, now, owner = '', due = '' }) {
-  const t = { id: newId(now), key: s.key, title: clean(s.title, 160), action: clean(s.action, 300), href: s.href || null, source: 'halberd',
+  const t = { id: newId(now), key: s.key, title: clean(named(s), 160), action: clean(s.action, 300), href: s.href || null, source: 'halberd',
     by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80), due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(s.issue && { issue: clean(s.issue, 160) }) };
   return trim([t, ...items.filter(i => i.key !== s.key)]);
 }
@@ -96,18 +99,18 @@ export function approve(items, s, { by, now, owner = '', due = '' }) {
 // reason: why it was dismissed, in the person's words (kept with the entry, shown on Tasks under Done).
 export function dismiss(items, s, { by, now, reason = '' }) {
   const why = clean(reason, 160);
-  return trim([{ id: newId(now), key: s.key, title: clean(s.title, 160), source: 'halberd', by: clean(by, 80), at: now, state: 'dismissed', closedAt: now, ...(why ? { reason: why } : {}), ...(s.issue && { issue: clean(s.issue, 160) }) }, ...items.filter(i => i.key !== s.key)]);
+  return trim([{ id: newId(now), key: s.key, title: clean(named(s), 160), source: 'halberd', by: clean(by, 80), at: now, state: 'dismissed', closedAt: now, ...(why ? { reason: why } : {}), ...(s.issue && { issue: clean(s.issue, 160) }) }, ...items.filter(i => i.key !== s.key)]);
 }
 
 // issue: the floor issue the task is for (engine/issues.js id, "robot:check"), so the task can be followed until the
 // readings no longer show it (fixedTasks).
 // action: what to do, when the title says what is wrong.
-export function addTask(items, { title, action = '', owner = '', due = '', href = null, issue = '' }, { by, now }) {
+export function addTask(items, { title, action = '', owner = '', due = '', href = null, issue = '', sev = '' }, { by, now }) {
   const t = clean(title, 160);
   if (!t) throw new Error('A task needs a title.');
   const is = clean(issue, 160), act = clean(action, 300);
   return trim([{ id: newId(now), title: t, ...(act && { action: act }), href, source: 'person', by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80),
-    due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(is ? { issue: is } : {}) }, ...items]);
+    due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(is ? { issue: is } : {}), ...(sev && { sev }) }, ...items]);
 }
 
 // Whose open task a problem is: returns a function from the problem's id, as the floor or the record words it, to its task.

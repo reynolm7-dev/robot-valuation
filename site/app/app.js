@@ -7,14 +7,16 @@ const lazyPage = (load, name) => async (...a) => (await load())[name](...a);
 const systemPage = lazyPage(() => import('./system-page.js'), 'systemPage');
 const findingsPage = lazyPage(() => import('./findings-page.js'), 'findingsPage'), findingPage = lazyPage(() => import('./findings-page.js'), 'findingPage');
 const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'factoryWorkspacePage');
-import { workPage, workState, markWaiting } from './work-page.js';
+import { workPage, workState, markWaiting, finishTask, takeOn } from './work-page.js';
+import { closeTask } from './engine/work.js';
+import { countsText, settle as settleItem } from './engine/inbox.js';
 const connectionsPage = lazyPage(() => import('./connections-page.js'), 'connectionsPage');
 import './tip.js';
 import { mark } from './marks.js';
 import { kpi, kpis, kspark } from './kpi.js';
 export { mark };
 import { session, signIn, signUp, resetPassword, takeSessionFromUrl, setPassword, esc, when } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, saveSettings, saveList, saveTodo, logActivity } from './data.js';
+import { DEMOS, demoData, listSites, loadSite, saveSettings, saveList } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, shiftAt, spanName, localHour, workedShift } from './engine/shifts.js';
 import { trialLines } from './trial.js';
@@ -33,7 +35,7 @@ import { eventLog } from './engine/timeline.js';
 import { HEADLINE, tally, fleetTally, addTallies, headline, change, signedOff } from './engine/scorecard.js';
 import { TEMPLATES, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machineLevel, machineNote, machineHref } from './machines-ui.js';
-import { commandPages, agentKit } from './command.js';
+import { commandPages, agentKit, siteInbox } from './command.js';
 import { loadArt } from './art.js';
 import { findIn } from './agent.js';
 
@@ -468,43 +470,33 @@ function setupSteps() {
     { done: +s.service?.everyHours > 0, text: 'Add the service interval', href: '#/settings', go: 'Add interval', why: 'Halberd then says when each robot\'s service falls due, by hours switched on, and adds it to your calendar.' },
   ];
 }
-function todoItems() {
-  const items = [], { rows } = shellData(), ep = eurPart();
-  const weekParts = r => insightsOf(r)?.wow?.rows.find(m => m.key === 'parts')?.now;
-  for (const l of ['act', 'watch']) for (const x of rows.filter(y => lvlOf(y.a) === l)) {
-    const p = weekParts(x.r), f = x.a.findings.filter(y => y.level === l);
-    items.push({ l, title: `${l === 'act' ? 'Look at' : 'Keep an eye on'} ${nameOf(x.r)}: ${f.map(y => y.check.toLowerCase()).slice(0, 2).join(', ')}`,
-      pay: p && ep ? `${eur(p * ep)} of parts a week runs through this cell` : p ? `${num(p)} parts a week run through this cell` : '',
-      href: `#/robots/${encodeURIComponent(x.r.serial)}`, go: 'Open', key: `r:${x.r.serial}`, subject: `robot:${x.r.serial}`, serial: x.r.serial, checks: f.map(y => y.check) });
-  }
-  for (const x of machineRows().filter(y => y.a && machineLevel(y.a) === 'act'))
-    items.push({ l: 'act', title: `Look at ${x.m.machine.name}: ${machineNote(x.a)}`, pay: '', href: machineHref(x.m.id), go: 'Open', key: `m:${x.m.id}`, subject: 'site' });
-  const why = state.robots.reduce((n, r) => n + whyHours(r).filter(h => state.data.settings.reasons?.[r.serial]?.[h.from] == null).length, 0);
-  if (why) items.push({ l: 'task', title: `Give a reason for ${why} hour${why === 1 ? '' : 's'} that lost time`, pay: state.robots.length > 1 ? 'Shows where the time went on the Line page' : 'Shows where its time went, on its own page', href: '#/why', go: 'Give reasons' });
-  const end = dataEnd(), sv = state.robots.map(r => ({ r, s: serviceOf(r) })).filter(x => x.s?.dueAt && x.s.dueAt - end < 14 * 86400);
-  for (const x of sv) items.push({ l: x.s.overdue ? 'act' : 'task', title: `${x.s.overdue ? 'Service overdue' : 'Book the service'} for ${nameOf(x.r)}`, pay: x.s.overdue ? `${num(-x.s.left)} hours past the interval` : `Due about ${dayOf(x.s.dueAt)}`, href: `#/robot/${encodeURIComponent(x.r.serial)}/wear`, go: 'See service', key: `svc:${x.r.serial}`, subject: `robot:${x.r.serial}` });
-  for (const j of jobRows().filter(j => j.p.status === 'behind'))
-    items.push({ l: 'act', title: `${j.job.name} for ${j.job.customer || 'a customer'} will be late at this pace`, pay: `${num(j.p.left)} parts to go${j.p.need ? `, ${num(j.p.need)} a working day needed against ${num(j.p.rate || 0)}` : ''}${ep ? `, an order worth ${eur(j.job.qty * ep)}` : ''}`, href: `#/job/${encodeURIComponent(j.job.id)}`, go: 'Open job', key: `job:${j.job.id}`, subject: `job:${j.job.id}` });
-  const so = lastShift();
-  if (so && !signoffFor(so)) items.push({ l: 'task', title: `Sign off ${spanName(so, state.site)}`, pay: `Halberd counted ${num(so.counted)} parts`, href: '#/shifts', go: 'Sign off' });
-  // To-dos from the site's rules, from the last week: one per rule, subject and day.
-  for (const x of ruleFirings().filter(f => ruleHas(f.rule, 'todo'))) {
-    const who = x.rule.then.find(a => a.type === 'todo').who;
-    items.push({ l: x.rule.when.type === 'check' && x.rule.when.level === 'act' ? 'act' : 'task', title: x.title, pay: `From the rule ${x.rule.name}${who ? `, for ${who}` : ''}${x.detail ? `. ${x.detail}` : ''}`,
-      href: subjectHref(x.subject), go: 'Open', key: `rule:${x.key}`, subject: x.subject });
-  }
-  const rank = { act: 0, task: 1, watch: 2 };
-  // What people have done with each one: taken on (stays, with who), or done (hidden for 7 days, or until it gets worse).
-  // A robot to-do marked done with a fix stays hidden while the fix is being checked, and comes back if it didn't hold.
-  const marks = state.data.settings.todo || {}, now = Math.floor(Date.now() / 1000), worse = (l, was) => l === 'act' && was !== 'act';
-  return items.map(x => { const mark = x.key ? marks[x.key] : null, fix = mark?.state === 'done' ? fixFor(x.key, mark) : null, c = fix && fixCheck(fix);
-    return { ...x, mark, fix, still: c?.status === 'still', ...(c?.status === 'still' && { pay: `Still high after the fix on ${dayOf(fix.at)}. ${x.pay}`.trim() }) }; })
-    .filter(x => x.still || !(x.mark?.state === 'done' && !worse(x.l, x.mark.l) && (now - x.mark.at < 7 * 86400 || (x.fix && fixCheck(x.fix).status === 'checking'))))
-    .sort((a, b) => rank[a.l] - rank[b.l]);
+// What the inbox needs that only this file knows: to-dos from the site's rules (one per rule, subject and day, from the last
+// week), problems whose repair is being checked, and what is good to know but asks for nobody.
+function inboxMore() {
+  const rules = ruleFirings().filter(f => ruleHas(f.rule, 'todo')).map(x => { const w = x.rule.when, who = x.rule.then.find(a => a.type === 'todo').who;
+    return { key: x.key, id: w.type === 'check' && w.check && x.subject.startsWith('robot:') ? `${x.subject.slice(6)}:${w.check}` : '', sev: w.type === 'check' && w.level === 'act' ? 'crit' : 'attn', name: '', title: x.title,
+      fact: `From the rule ${x.rule.name}${who ? `, for ${who}` : ''}${x.detail ? `. ${x.detail}` : ''}`, href: subjectHref(x.subject) }; });
+  const why = state.robots.reduce((n, r) => n + whyHours(r).filter(h => state.data.settings.reasons?.[r.serial]?.[h.from] == null).length, 0), so = lastShift();
+  const info = [...(why ? [{ id: 'reasons', title: `Give a reason for ${why} hour${why === 1 ? '' : 's'} that lost time`, fact: state.robots.length > 1 ? 'Shows where the time went on the Line page' : 'Shows where its time went, on its own page', href: '#/why' }] : []),
+    ...(so && !signoffFor(so) ? [{ id: 'signoff', title: `Sign off ${spanName(so, state.site)}`, fact: `Halberd counted ${num(so.counted)} parts`, href: '#/shifts' }] : [])];
+  return { rules, info, checking: [...fixList().filter(f => fixCheck(f).status === 'checking').flatMap(f => f.checks.map(c => `${f.serial}:${c}`)), ...(recordNow()?.list || []).filter(f => f.state === 'checking').map(f => `${f.subject}:${f.check}`)] };
 }
-// Verified fixed: what was done for each robot to-do, and Halberd's check of the same signal in the hours after.
+// Problems someone has closed as no problem, or left as they are, while the readings still show them: the floor and the inbox
+// leave them out. The findings record says which, and follows repairs on machines and mobile robots. It loads only on a site
+// that has either, and the page is then drawn again.
+let record = null, asking = null;
+function recordNow() {
+  const s = state.data.settings;
+  if (!(s.findings || []).some(x => x.answer === 'wrong' || x.left) && !(s.fixes || []).some(f => !state.robots.some(r => r.serial === f.serial))) return null;
+  if (!record) asking ||= import('./findings.js').then(m => { record = m; if (closedProblems().length || m.siteFindings().list.some(f => f.state === 'checking')) route(); }).catch(() => { asking = null; });
+  return record?.siteFindings() || null;
+}
+function closedProblems() {
+  const key = f => `${f.subject}:${f.check}`, list = recordNow()?.list || [], open = new Set(list.filter(f => f.open).map(key));
+  return list.filter(f => (f.state === 'wrong' || f.state === 'left') && f.seen && !open.has(key(f))).map(key);
+}
+// Verified fixed: what was done for each problem, and Halberd's check of the same signal in the hours after.
 export const fixList = () => (state.data.settings.fixes || []).filter(f => state.robots.some(r => r.serial === f.serial));
-const fixFor = (key, mark) => fixList().filter(f => f.key === key && f.at >= mark.at - 60).sort((a, b) => b.at - a.at)[0] || null;
 const fixChecks = new WeakMap();
 export function fixCheck(f) {
   if (!fixChecks.has(f)) { const r = state.robots.find(y => y.serial === f.serial); fixChecks.set(f, checkFix(r?.hours || [], f, { partsPerCycle: ppc(), stories: (r?.events || []).map(stopStory) })); }
@@ -521,15 +513,21 @@ function fixesMini(n = 2) {
 }
 // Who is doing this, for "Taken by": the name part of the signed-in email, or You in the demo.
 export const myName = () => state.data.demo ? 'You' : (session()?.email || '').split('@')[0].slice(0, 40) || 'Someone';
+// Today's list: the first three of the inbox, with what can be done about each beside it.
+const TODO = { crit: 'act', warn: 'watch', attn: 'todo', ok: 'ok', idea: 'todo' };
+function todoHtml(B) {
+  const main = [...B.action, ...B.review, ...B.approval], more = main.length - 3;
+  return `<h2>Needs you</h2>${main.length ? `<p class="small nycount" data-inbox="${countsText(B.counts)}">${countsText(B.counts)}</p><ul class="todo">${main.slice(0, 3).map((x, k) => `<li class="${TODO[x.sev]}"><a href="${esc(x.href || '#/tasks')}"><span class="tdmark">${mark(TODO[x.sev])}</span><span class="tdtext"><b>${esc(x.name ? `${x.title}, ${x.name}` : x.title)}</b>${x.fact ? `<span class="small muted">${esc(x.fact)}</span>` : ''}</span><span class="btn secondary small tdgo">Open</span></a><span class="tdacts">${x.source === 'fixed' ? '' : `<button type="button" class="linkbtn" data-todo="${k}" data-st="taken">Take it</button>`}<button type="button" class="linkbtn" data-todo="${k}" data-st="done">Done</button></span></li>`).join('')}</ul>${more > 0 ? `<p class="small muted"><a href="#/tasks">${num(more)} more on Tasks</a></p>` : ''}`
+    : `<p class="result">${B.hand.length ? 'Nothing new. Someone has everything that needs doing.' : 'Nothing to do. Every robot is at its normal, and every job is on time.'}</p>`}${B.hand.length ? `<p class="small muted"><a href="#/tasks">${num(B.hand.length)} in hand</a></p>` : ''}${B.info.length ? `<h3 class="minih">When there is time</h3><ul class="tdinfo">${B.info.map(i => `<li><a href="${i.href}">${esc(i.title)}</a><span class="small muted">${esc(i.fact)}</span></li>`).join('')}</ul>` : ''}`;
+}
+// Taking one on makes a task in this person's name; Done says what was done, where a repair can be checked. True when saved.
 async function markTodo(x, st) {
-  const by = myName(), at = Math.floor(Date.now() / 1000);
-  // A robot's problem asks what was done and saves the answer (repair.js); then its to-do is marked.
-  const fix = st === 'done' && x.checks?.length ? await (await import('./repair.js')).askRepair({ title: x.title, serial: x.serial, checks: x.checks, l: x.l, key: x.key, ok: 'Mark done' }) : null;
-  if (st === 'done' && x.checks?.length && !fix) return false;
-  await saveTodo(state.data, x.key, st ? { state: st, by, at: fix?.at || at, l: x.l } : null);
-  if (fix) return true;
-  await logActivity(state.data, `${st === 'taken' ? 'Took on' : st === 'done' ? 'Done' : 'Put back'}: ${x.title}`, x.subject || null);
-  say(st === 'taken' ? 'Taken. Everyone on the site sees it is yours.' : st === 'done' ? 'Marked done. It comes back if it gets worse.' : 'Put back on the list.');
+  const by = myName(), at = Math.floor(Date.now() / 1000), work = () => state.data.settings.work || [];
+  if (st === 'taken') { const got = await takeOn(state.data, x, { by, owner: by }); if (got) say(got.wrong ? 'Saved. It is closed, with your reason.' : 'It is yours, and on Tasks.'); return !!got; }
+  if (x.source === 'fixed') return finishTask(x.task, () => saveList(state.data, 'work', closeTask(work(), x.task.id, { by, now: at }), `Closed the task ${x.title}`.slice(0, 120)));
+  if (x.source === 'check') { const cut = x.id.lastIndexOf(':'); return !!await (await import('./repair.js')).askRepair({ title: `${x.title}, ${x.name}`, serial: x.id.slice(0, cut), checks: [x.check], ok: 'Mark done' }); }
+  if (x.source === 'george') { const got = await takeOn(state.data, x, { by, owner: by }); if (!got || got.wrong) return !!got; await saveList(state.data, 'work', closeTask(work(), got.task.id, { by, now: at }), `Done: ${x.title}`.slice(0, 120)); return true; }
+  await saveList(state.data, 'work', settleItem(work(), x, { by, now: at }), `Done: ${x.title}${x.name ? `, ${x.name}` : ''}`.slice(0, 120), x.source === 'order' ? `job:${x.id.slice(6)}` : null);
   return true;
 }
 function homePage() {
@@ -542,7 +540,7 @@ ${setupHtml()}`, 'home'); }
   const lost = state.robots.reduce((n, r) => n + whyHours(r).length, 0);
   const w = wins({ output: out.hours, robots: state.robots.map(r => ({ name: nameOf(r), hours: r.hours })), cfg: state.site, now: end, partsPerCycle: ppc(), eurPerPart: ep, reasonsGiven, lostHours: lost });
   const trial = trialData();
-  const todo = todoItems(), jobs = jobRows().filter(j => j.p.status !== 'done').slice(0, 3);
+  const B = siteInbox(), todo = [...B.action, ...B.review, ...B.approval], jobs = jobRows().filter(j => j.p.status !== 'done').slice(0, 3);
   const next = state.robots.map(r => ({ r, s: serviceOf(r) })).filter(x => x.s?.dueAt).sort((a, b) => a.s.dueAt - b.s.dueAt)[0];
   const hr = +new Date(end * 1000).toLocaleString('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' });
   const hello = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
@@ -552,7 +550,7 @@ ${setupHtml()}`, 'home'); }
 ${left && !setupHidden() ? `<div class="cards"><div class="sguide">${setupHtml(setup, { hide: true })}</div></div>` : ''}
 <div id="hout">${outputSection()}</div>
 <div class="sechead"><h2 class="plainh">Work</h2></div>
-<div class="cards c21"><div><h2>To do</h2>${todo.length ? `<ul class="todo">${todo.slice(0, 3).map((x, k) => `<li class="${x.l}${x.mark?.state === 'taken' ? ' taken' : ''}"><a href="${x.href}"><span class="tdmark">${mark(x.l === 'task' ? 'todo' : x.l)}</span><span class="tdtext"><b>${esc(x.title)}</b>${x.pay ? `<span class="small muted">${esc(x.pay)}</span>` : ''}${x.mark?.state === 'taken' ? `<span class="small tdby">Taken by ${esc(x.mark.by)}, ${esc(when(x.mark.at * 1000))}</span>` : ''}</span><span class="btn secondary small tdgo">${esc(x.go)}</span></a>${x.key ? `<span class="tdacts">${x.mark?.state === 'taken' ? `<button type="button" class="linkbtn" data-todo="${k}" data-st="">Put back</button>` : `<button type="button" class="linkbtn" data-todo="${k}" data-st="taken">Take it</button>`}<button type="button" class="linkbtn" data-todo="${k}" data-st="done">Done</button></span>` : ''}</li>`).join('')}</ul>${todo.length > 3 ? `<p class="small muted">${todo.length - 3} more on the <a href="#/robots">Robots</a> page.</p>` : ''}` : '<p class="result">Nothing to do. Every robot is at its normal, and every job is on time.</p>'}${fixesMini()}</div>
+<div class="cards c21"><div>${todoHtml(B)}${fixesMini()}</div>
 <div><h2>Jobs</h2>${jobs.length ? `<ul class="jobmini">${jobs.map(j => `<li><a href="#/job/${encodeURIComponent(j.job.id)}"><span><b>${esc(j.job.name)}</b> <span class="muted small">${esc(j.job.customer || '')}</span></span><span class="jst ${j.p.status}">${esc(j.p.note)}</span></a>${progressBar(j.p)}<span class="small muted">${num(j.p.made)} of ${num(j.p.qty)}${j.p.eta ? `, done about ${esc(dayOf(j.p.eta))}` : ''}${j.p.due ? `, due ${esc(dayOf(j.p.due))}` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">No open jobs. Add a customer order and Halberd tracks it from the robot\'s own count.</p>'}
 <p class="cardfoot"><a class="btn secondary" href="#/jobs">${jobs.length ? 'All jobs' : 'Add a job'}</a></p></div></div>
 <div class="sechead"><h2 class="plainh">This week</h2></div>
@@ -561,7 +559,8 @@ ${left && !setupHidden() ? `<div class="cards"><div class="sguide">${setupHtml(s
 ${trial ? `<div><h2>Since Halberd started</h2><p class="small muted">Week ${trial.week}, from ${esc(dayOf(trial.start))}.</p><ul class="hlist"><li id="trialFound" hidden></li>${trialLines(trial).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small cardfoot"><a href="#/trial">Trial scorecard</a></p></div>` : `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>`}</div>
 <div class="cards ${trial ? 'c2' : 'c1'}"><div><h2>What happened</h2>${happenedHtml(5)}<p class="small cardfoot"><a href="#/timeline">See the timeline</a></p></div>
 ${trial ? `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>` : ''}</div>`, 'home', 'wide');
-  document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => busy(b, async () => { if (await markTodo(todo[+b.dataset.todo], b.dataset.st || null)) homePage(); }));
+  markWaiting(B.counts);
+  document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => busy(b, async () => { if (await markTodo(todo[+b.dataset.todo], b.dataset.st)) homePage(); }));
   bindRail();
   // What was found comes from the findings record, which loads after the page is up.
   if (trial) import('./findings.js').then(m => { const li = $('trialFound'); if (li) { li.textContent = trialLines({ ...trial, found: m.siteFindings().trial.findings })[0]; li.hidden = false; } }).catch(() => { /* the other lines still stand */ });
@@ -804,14 +803,13 @@ addEventListener('keydown', e => {
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
 const CMD = commandPages({ state, page, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, orderPlan, whyHours, home: homePage, busy, say, saveSettings, openJump, siteLog: () => siteLog(), tlNow: () => tlNow(),
-  taskCounts: () => { const kit = agentKit(); const v = workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }); return { open: v.open.length, approval: v.approval.length }; },
-  // The Tasks store, for the floor's card and panel (F3): the same list Tasks shows, saved the same way.
-  workView: () => { const kit = agentKit(); return workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }); },
+  // The Tasks store and the rest of what the inbox is made from (command.js siteInbox), saved the way Tasks saves it.
+  workView: kit => workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }), inboxMore, closedProblems,
   markWaiting, work: () => state.data.settings.work || [], saveWork: (list, note) => saveList(state.data, 'work', list, note), myName });
 // Old addresses keep working: each opens the section it now belongs to.
 export const to = h => () => { location.replace(h); };
-// The count beside Tasks in the sidebar: suggestions waiting for approval.
-const waitingCount = kit => { try { markWaiting(workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }).approval.length); } catch { /* the count is a hint only */ } };
+// The count beside Tasks in the menu: everything in the inbox that needs someone.
+const waitingCount = kit => { try { markWaiting(siteInbox(kit).counts); } catch { /* the count is a hint only */ } };
 const hh = h => `${String(h % 24).padStart(2, '0')}:00`;
 // What the side columns of George's page show, all from this site's own settings and data.
 function agentExtras(kit) {
@@ -851,7 +849,7 @@ export class Moved extends Error {}
 // Most pages live in app-pages.js, fetched the first time one of them opens.
 const AP = name => async (...a) => (await import('./app-pages.js'))[name](...a);
 async function georgePage(a) { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }
-const ROUTES = { findings: () => findingsPage(), finding: id => findingPage(id), tasks: () => { const kit = agentKit(); workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, siteKey: AG.siteKey, busy }); }, agent: georgePage, george: georgePage, investigation: async id => { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: AP('analyticsPage'), ...CMD, today: homePage, notes: AP('notesPage'), money: AP('moneyPage'), scorecard: AP('scorecardPage'), rules: AP('rulesPage'), timeline: AP('timelinePage'), job: AP('jobPage'), explore: AP('explorePage'), home: to('#/overview'), jobs: AP('jobsPage'), apps: AP('appsPage'), shifts: AP('shiftsPage'), compare: () => { location.replace('#/explore'); }, tv: AP('tvPage'), why: AP('whyPage'), robots: AP('robotsPage'), robot: AP('robotPage'), line: AP('linePage'), plan: () => { location.replace('#/line'); }, weeks: AP('weeksRoute'), parts: AP('partsPage'), reports: AP('reportsPage'), report: AP('reportPage'), settings: AP('settingsPage'), connect: AP('connectPage'), connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: AP('accountPage'), factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id, demo: !!state.data?.demo, page, pageHead }), handover: AP('handoverPage'), journal: AP('weeksRoute'), history: AP('weeksRoute'), month: AP('monthPage'), trial: AP('trialPage'), dayone: AP('dayOnePage'), machine: AP('machineRoute'), system: () => systemPage({ page, pageHead, mark }) };
+const ROUTES = { findings: () => findingsPage(), finding: id => findingPage(id), tasks: () => { const kit = agentKit(); workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, box: siteInbox, busy }); }, agent: georgePage, george: georgePage, investigation: async id => { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: AP('analyticsPage'), ...CMD, today: homePage, notes: AP('notesPage'), money: AP('moneyPage'), scorecard: AP('scorecardPage'), rules: AP('rulesPage'), timeline: AP('timelinePage'), job: AP('jobPage'), explore: AP('explorePage'), home: to('#/overview'), jobs: AP('jobsPage'), apps: AP('appsPage'), shifts: AP('shiftsPage'), compare: () => { location.replace('#/explore'); }, tv: AP('tvPage'), why: AP('whyPage'), robots: AP('robotsPage'), robot: AP('robotPage'), line: AP('linePage'), plan: () => { location.replace('#/line'); }, weeks: AP('weeksRoute'), parts: AP('partsPage'), reports: AP('reportsPage'), report: AP('reportPage'), settings: AP('settingsPage'), connect: AP('connectPage'), connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: AP('accountPage'), factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id, demo: !!state.data?.demo, page, pageHead }), handover: AP('handoverPage'), journal: AP('weeksRoute'), history: AP('weeksRoute'), month: AP('monthPage'), trial: AP('trialPage'), dayone: AP('dayOnePage'), machine: AP('machineRoute'), system: () => systemPage({ page, pageHead, mark }) };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;

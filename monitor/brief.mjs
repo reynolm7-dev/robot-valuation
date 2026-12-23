@@ -77,8 +77,8 @@ export function noteSummary({ changed, made = null, early = '', waiting = [], go
   const r = reviewSentence(reviews); if (r) out.push(r);
   if (waiting.length) {
     const first = waiting.length > 1 ? `: start with ${inSentence(waiting[0].title)}` : `: ${inSentence(waiting[0].title)}`;
-    out.push(`${count(waiting.length)} job${waiting.length > 1 ? 's are' : ' is'} waiting for your approval${first}.`);
-  } else out.push('Nothing is waiting for your approval.');
+    out.push(`George suggests ${count(waiting.length).toLowerCase()} job${waiting.length > 1 ? 's' : ''}${first}.`);
+  } else out.push('No job is suggested right now.');
   return out.join(' ');
 }
 

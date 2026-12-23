@@ -72,16 +72,6 @@ export async function saveLists(data, lists, note = null, subject = null) {
   else await saveSettings(data, raw);
   await logActivity(data, note, subject);
 }
-// What people did with each to-do: { [key]: { state: 'taken' | 'done', by, at, l } }, in the site settings. Entries older
-// than 30 days are dropped. In the demo they're kept in this browser.
-export async function saveTodo(data, key, entry) {
-  const todo = { ...(data.settings.todo || {}) }, cut = Math.floor(Date.now() / 1000) - 30 * 86400;
-  if (entry) todo[key] = entry; else delete todo[key];
-  for (const [k, v] of Object.entries(todo)) if (!(v?.at >= cut)) delete todo[k];
-  const raw = { ...data.settings, todo };
-  if (data.demo) { try { localStorage.setItem(KEPT(data.factory, 'todo'), JSON.stringify(todo)); } catch { /* private window */ } data.settings = raw; return; }
-  await saveSettings(data, raw);
-}
 // The activity log: who changed what, and the comments people leave on a robot, a job or the site, newest first
 // (supabase/activity.sql). The server records who and when; no one can edit an entry, and only its author can delete a
 // comment. A change is saved even if noting it fails. In the demo it is all kept in this browser.

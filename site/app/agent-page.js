@@ -10,8 +10,9 @@
 // task for a person and nothing is sent to a machine.
 // With ?agent=off George is treated as unavailable: questions pause and no jobs are suggested.
 import { theDesk, answerHtml, threads, saveThreads, addTurn, turnOf, FACE } from './george-kit.js';
-import { workView, approve, dismiss } from './engine/work.js';
-import { jobSuggestions, markWaiting } from './work-page.js';
+import { workView, dismiss, named } from './engine/work.js';
+import { jobSuggestions, markWaiting, takeOn, itemOf } from './work-page.js';
+import { siteInbox } from './command.js';
 import { noteSummary } from './engine/brief.js';
 import { KINDS, compareGoals, dueForReview } from './engine/factnotes.js';
 import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
@@ -199,7 +200,7 @@ function knownHtml(H, known) {
   if (!known.length) return '';
   const esc = H.esc;
   return `<div class="ax-known"><p class="ax-kh">${known.some(s => s.decided) ? 'Already known or decided' : 'Already known'}</p><ul>${known.map(s => { const n = s.known || s.decided;
-    return `<li><strong>${esc(s.title)}</strong><span>${s.known ? 'In your notes' : 'Decided in your notes'}: "${esc(n.text)}" (${esc(n.by || 'someone')}, ${esc(dayMonth(n.at))}).${s.href ? ` <a href="${esc(s.href)}">See the evidence</a>` : ''}</span></li>`; }).join('')}</ul></div>`;
+    return `<li><strong>${esc(named(s))}</strong><span>${s.known ? 'In your notes' : 'Decided in your notes'}: "${esc(n.text)}" (${esc(n.by || 'someone')}, ${esc(dayMonth(n.at))}).${s.href ? ` <a href="${esc(s.href)}">See the evidence</a>` : ''}</span></li>`; }).join('')}</ul></div>`;
 }
 function briefHtml(H, D, kit, jobs, open, known = []) {
   const C = kit.actx.changed, E = kit.actx.econ, esc = H.esc, S = D.ctx.site, early = D.opening(null).text;
@@ -212,12 +213,12 @@ function briefHtml(H, D, kit, jobs, open, known = []) {
   const win = d == null ? `<div class="ax-win"><b>${from ? `From ${dayMonth(from)}` : 'Not yet'}</b><span>I can compare a full week with the week before it.</span></div>`
     : `<div class="ax-win${d >= 0 ? '' : ' down'}"><b>${signed(d)}</b><span>${counted ? 'parts' : 'units'} on the week before.${E?.lostMin >= 60 ? ` The robot${S.robots === 1 ? '' : 's'} lost ${n0(E.lostMin / 60)} hours to faults and waiting.` : ''} <a href="#/intelligence">See where it came from</a></span></div>`;
   const shown = jobs.slice(0, JOBS_SHOWN);
-  const card = (j, k) => `<li class="ax-card">${shape(shapeOf(j.kind), TAG[j.kind] || 'Job')}<div><strong>${esc(j.title)}</strong>${j.action ? `<p>${esc(j.action)}</p>` : ''}${j.detail ? `<p class="muted">${esc(j.detail)}</p>` : ''}
+  const card = (j, k) => `<li class="ax-card">${shape(shapeOf(j.kind), TAG[j.kind] || 'Job')}<div><strong>${esc(named(j))}</strong>${j.action ? `<p>${esc(j.action)}</p>` : ''}${j.detail ? `<p class="muted">${esc(j.detail)}</p>` : ''}
 <div class="ax-acts"><button type="button" class="small ax-yes" data-job-ok="${k}">Approve</button><button type="button" class="quiet small ax-no" data-job-no="${k}">Dismiss</button>${j.href ? `<a href="${esc(j.href)}">See the evidence</a>` : ''}</div></div></li>`;
   const cards = shown.length ? `<ul class="ax-cards">${shown.map(card).join('')}</ul>${jobs.length > shown.length || open ? `<p class="ax-more"><a href="#/tasks">${jobs.length > shown.length ? `${jobs.length - shown.length} more waiting in Tasks` : 'Open Tasks'}</a>${open ? `, ${open} open task${open === 1 ? '' : 's'} with people` : ''}</p>` : ''}`
     : kit.agentOff ? '<p class="ax-more">George is paused, so no jobs are suggested.</p>' : open ? `<p class="ax-more"><a href="#/tasks">Open Tasks</a>, ${open} open task${open === 1 ? '' : 's'} with people</p>` : '';
   return `<div class="ax-msg">${AV}<div><p class="ax-who"><b>George</b>${d == null ? 'So far' : 'This week against last'}</p>
-<p class="ax-say">${greeting()}. ${esc(noteSummary({ changed: C, made: M, early: d == null ? early : '', waiting: jobs, goals: goalsNow(H, kit), reviews: H.facts ? dueForReview(H.facts.list(), nowS()) : [] }))}</p>${win}${cards}${knownHtml(H, known)}
+<p class="ax-say">${greeting()}. ${esc(noteSummary({ changed: C, made: M, early: d == null ? early : '', waiting: jobs.map(j => ({ ...j, title: named(j) })), goals: goalsNow(H, kit), reviews: H.facts ? dueForReview(H.facts.list(), nowS()) : [] }))}</p>${win}${cards}${knownHtml(H, known)}
 ${shown.length ? '<p class="ax-fine">Approving makes a task for a person; nothing is sent to a machine.</p>' : ''}</div></div>`;
 }
 
@@ -235,7 +236,7 @@ function newHtml(H, D, jobs) {
 <div class="ax-hello">${FACE}<div><h1 id="axNewH">What do you want to know or get done?</h1>
 <p class="ax-lede">I'm George, Halberd's assistant. ${esc(o.text)}</p></div></div>
 ${promptHtml(H, D, { big: true })}
-${first ? `<a class="ax-opt" href="#/tasks"><strong>${shape(shapeOf(first.kind), 'Waiting')}${esc(first.title)}</strong><small>${esc(first.action || 'Waiting for a decision')}</small></a>` : ''}
+${first ? `<a class="ax-opt" href="#/tasks"><strong>${shape(shapeOf(first.kind), 'Waiting')}${esc(named(first))}</strong><small>${esc(first.action || 'Waiting for a decision')}</small></a>` : ''}
 <div class="ax-asks">${D.starters().map(g => `<div><h2>${esc(g.title)}</h2><ul>${g.asks.map(x => `<li><button type="button" class="ax-q" ${askAttr(x)}>${esc(x.q)}</button></li>`).join('')}</ul></div>`).join('')}</div>
 </div>`;
 }
@@ -247,7 +248,7 @@ export function agentPage(H, kit, threadId = 'main') {
   if (inv && !thread) { location.replace('#/agent'); return; }
   const turns = thread?.turns || []; asks = [];
   const { jobs, open, known } = jobsFor(H, kit);
-  markWaiting(jobs.length);
+  markWaiting(siteInbox(kit).counts);
   const offNote = off ? `<div class="ag-off" role="status">${H.mark('watch')}<div><b>George is paused right now.</b><p class="muted">Questions are paused. Data, asset profiles, history, charts, alerts, tasks and reports all still work.</p></div></div>` : '';
   const sim = H.state.data.demo ? '<span class="simtag">Simulated data</span>' : '';
 
@@ -328,7 +329,7 @@ function bindJobs(H, kit, jobs, threadId) {
   const save = (list, note) => H.saveList(H.state.data, 'work', list, note);
   const after = msg => { H.say(msg); agentPage(H, kit, threadId); document.querySelector('.ax-cards button, .ax-more')?.focus?.(); };
   document.querySelectorAll('[data-job-ok]').forEach(b => b.onclick = () => { const s = jobs[+b.dataset.jobOk];
-    H.busy(b, async () => { await save(approve(items(), s, { by: H.myName(), now: nowS() }), `Approved George's suggestion: ${s.title}`.slice(0, 120)); after('Approved. It is an open task now; set its owner and due date in Tasks.'); }); });
+    H.busy(b, async () => { const got = await takeOn(H.state.data, itemOf(s), { by: H.myName() }); if (got) after(got.wrong ? 'Saved. It is closed, with your reason.' : 'Approved. It is an open task now; set its owner and due date in Tasks.'); }); });
   document.querySelectorAll('[data-job-no]').forEach(b => b.onclick = () => { const s = jobs[+b.dataset.jobNo];
-    H.busy(b, async () => { await save(dismiss(items(), s, { by: H.myName(), now: nowS() }), `Dismissed George's suggestion: ${s.title}`.slice(0, 120)); after('Dismissed. George will not suggest it again while it stays the same.'); }); });
+    H.busy(b, async () => { await save(dismiss(items(), s, { by: H.myName(), now: nowS() }), `Dismissed George's suggestion: ${named(s)}`.slice(0, 120)); after('Dismissed. George will not suggest it again while it stays the same.'); }); });
 }

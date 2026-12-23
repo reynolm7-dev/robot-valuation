@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { textFor, readingOf , findingHref } from './steps.mjs';
+import { textFor, readingOf , findingHref, sayCheck } from './steps.mjs';
 import { insights } from './intel.mjs';
 import { checkSuggestions } from './work.mjs';
 
@@ -18,6 +18,13 @@ test('a reading is said on its own, without the advice the next step already giv
   // What is not advice stays: the alarm that comes up most is part of the reading.
   assert.match(readingOf('12 this week, 1.7 a day against 0.0 in its first days. Most often: Pallet dispenser empty (12)', textFor('Alarms')), /Most often: Pallet dispenser empty \(12\)\.$/);
   assert.equal(readingOf(''), ''); assert.equal(readingOf(null), '');
+});
+
+test('a check is called what its finding is called, and a check that is fine or a service keeps its own name', () => {
+  assert.equal(sayCheck({ level: 'act', check: 'Safety stops', cause: { sign: 'current', joint: 'Elbow' }, detail: '' }), 'It keeps stopping after a current jump on the elbow');
+  assert.equal(sayCheck({ level: 'watch', check: 'Grip time' }), 'The gripper is slow to close');
+  assert.equal(sayCheck({ level: 'ok', check: 'Grip time' }), 'Grip time');
+  assert.equal(sayCheck({ level: 'watch', check: 'Service' }), 'Service');
 });
 
 test('a suggested job never says its advice twice', () => {

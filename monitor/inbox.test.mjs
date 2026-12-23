@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { inbox, countsText, takeUp, settle } from './inbox.mjs';
+import { rankIssues } from './issues.mjs';
+import { suggestionsFrom, checkSuggestions, followupsFrom, named, addTask, approve, closeTask, takeBack } from './work.mjs';
+import { findingHref, textFor } from './steps.mjs';
+
+const now = 1_800_000_000, DAY = 86400;
+const stops = { level: 'act', check: 'Safety stops', detail: '6 protective stops in 7 days', cause: { sign: 'current', joint: 'Elbow' } };
+const cell3 = { id: 'R3', name: 'Cell 3', level: 'act', href: '#/robots/R3', findings: [stops] };
+const cell1 = { id: 'R1', name: 'Cell 1', level: 'watch', href: '#/robots/R1', findings: [{ level: 'watch', check: 'Grip time', detail: 'Grip time up 12%' }] };
+const issues = rankIssues([cell3, cell1], { every: true });
+const job = { ...suggestionsFrom([{ kind: 'maintenance', title: 'Cell 3: safety stops', action: 'Look at the fixture.', issue: 'R3:Safety stops', href: '#/robots/R3' }])[0] };
+const spare = { key: 'h:opportunity:x', kind: 'opportunity', title: 'Cell 2 has spare time', action: 'Give it a second job.', href: '#/robots/R2' };
+const late = { id: 'J1', name: 'Housings', sev: 'crit', fact: 'Finishes Thu 7 Jan, due Mon 4 Jan', href: '#/job/J1' };
+const short = { id: 'Line A', sev: 'warn', fact: '90 of 100 units in 7 days', href: '#/production' };
+const all = b => [...b.action, ...b.review, ...b.approval];
+
+test('the same problem from three sources is one item', () => {
+  const b = inbox({ issues, suggestions: [job], rules: [{ key: 'r1', id: 'R3:Safety stops', sev: 'crit', title: 'Cell 3: safety stops', href: '#/robot/R3' }], now });
+  const on = all(b).filter(i => i.subject === 'R3' || /R3/.test(i.id));
+  assert.equal(on.length, 1);
+  assert.equal(on[0].suggestion.key, job.key);
+  assert.equal(b.approval.length, 0, 'its suggestion does not wait a second time');
+});
+
+test('a problem is called what its finding is called, and leads to it', () => {
+  const [i] = inbox({ issues, now }).action;
+  assert.equal(i.title, textFor('Safety stops', { cause: stops.cause }).title);
+  assert.equal(i.title, 'It keeps stopping after a current jump on the elbow');
+  assert.deepEqual([i.name, i.href], ['Cell 3', findingHref('R3:Safety stops')]);
+});
+
+test('what asks for action now, what to look at and what to approve are apart, and the counts are the items', () => {
+  const b = inbox({ issues, orders: [late], lines: [short], suggestions: [job, spare], now });
+  assert.deepEqual(b.action.map(i => i.id), ['R3:Safety stops', 'order:J1']);
+  assert.deepEqual(b.review.map(i => i.id), ['R1:Grip time', 'line:Line A']);
+  assert.deepEqual(b.approval.map(i => i.suggestion.key), [spare.key]);
+  assert.deepEqual(b.counts, { action: 2, review: 2, approval: 1, hand: 0, total: 5 });
+  assert.equal(all(b).length, b.counts.total);
+  assert.equal(countsText(b.counts), '2 to act on, 2 to review, 1 to approve');
+  assert.equal(countsText({ action: 0, review: 1, approval: 0 }), '1 to review');
+  assert.equal(countsText(inbox({ now }).counts), '');
+});
+
+test('a robot with two problems has two items', () => {
+  const two = { ...cell3, findings: [stops, { level: 'watch', check: 'Grip time', detail: 'Up 12%' }] };
+  const b = inbox({ issues: rankIssues([two], { every: true }), now });
+  assert.deepEqual([b.action.length, b.review.length], [1, 1]);
+});
+
+test('a problem somebody has taken is in hand, with their name, and no longer counted', () => {
+  const work = addTask([], { title: 'Look at the fixture', owner: 'Ana', issue: 'R3:Safety stops' }, { by: 'Tom', now });
+  const b = inbox({ issues, work, now });
+  assert.equal(b.action.length, 0);
+  assert.deepEqual(b.hand.map(i => [i.id, i.owner]), [['R3:Safety stops', 'Ana']]);
+  assert.equal(b.counts.total, 1);
+  assert.equal(inbox({ issues, work: addTask([], { title: 'x', issue: 'R3:Safety stops' }, { by: 'Tom', now }), now }).hand[0].owner, '', 'nobody named');
+});
+
+test('a repair being checked is in hand, not asked for again', () => {
+  const b = inbox({ issues, checking: ['R3:Safety stops'], now });
+  assert.deepEqual([b.action.length, b.hand[0].checking], [0, true]);
+});
+
+test('a task whose problem the readings no longer show asks to be closed', () => {
+  const work = addTask([], { title: 'Look at the fixture', issue: 'R9:Grip time' }, { by: 'Tom', now: now - DAY });
+  const b = inbox({ issues: [], work, now });
+  assert.equal(b.review.length, 1);
+  assert.deepEqual([b.review[0].source, b.review[0].task.id], ['fixed', work[0].id]);
+});
+
+test('service comes once, whether the floor or the plan says so, and overdue asks for action', () => {
+  const services = followupsFrom({ rows: [{ id: 'A1', name: 'Arm 1', href: '#/robots/A1', service: { overdue: true, hours: 30 } }, { id: 'A2', name: 'Arm 2', href: '#/robots/A2', service: { days: 5, hours: 40 } }], now });
+  const b = inbox({ issues: rankIssues([], { service: [{ id: 'A2', hoursLeft: 40 }] }), services, now });
+  assert.deepEqual(b.action.map(i => i.id), ['A1:service']);
+  assert.deepEqual(b.review.map(i => i.id), ['A2:service']);
+});
+
+test('an order marked done stays away for a week, or until it gets worse', () => {
+  const warn = { ...late, sev: 'warn' }, item = inbox({ orders: [warn], now }).review[0], work = settle([], item, { by: 'Tom', now });
+  assert.equal(inbox({ orders: [warn], work, now: now + DAY }).counts.total, 0);
+  assert.equal(inbox({ orders: [late], work, now: now + DAY }).counts.total, 1);
+  assert.equal(inbox({ orders: [warn], work, now: now + 8 * DAY }).counts.total, 1);
+});
+
+test('taking an item on makes one task for it, in George\'s name when he suggested it', () => {
+  const b = inbox({ issues, orders: [late], suggestions: [job], now });
+  const [w] = takeUp([], b.action[0], { by: 'Tom', now, owner: 'Ana', due: '2027-02-01' });
+  assert.deepEqual([w.title, w.action, w.issue, w.owner, w.due, w.source], ['It keeps stopping after a current jump on the elbow, Cell 3', 'Look at the fixture.', 'R3:Safety stops', 'Ana', '2027-02-01', 'halberd']);
+  const [o] = takeUp([], b.action[1], { by: 'Tom', now, action: 'Ring them.' });
+  assert.deepEqual([o.issue, o.action, o.source, findingHref(o.issue)], ['order:J1', 'Ring them.', 'person', null]);
+  const mine = takeUp([], b.action[1], { by: 'Tom', now });
+  assert.equal(inbox({ orders: [late], work: mine, now }).hand.length, 1);
+  assert.equal(inbox({ orders: [late], work: takeBack(mine, 'order:J1'), now }).action.length, 1);
+});
+
+test('good to know is never counted, an empty site has no items and one robot works', () => {
+  const info = [{ id: 'reasons', title: 'Give a reason for 3 hours', href: '#/why' }];
+  const b = inbox({ info, now });
+  assert.deepEqual([b.info, b.counts.total], [info, 0]);
+  assert.deepEqual(inbox().counts, { action: 0, review: 0, approval: 0, hand: 0, total: 0 });
+  assert.equal(inbox({ issues: rankIssues([cell1], { every: true }), now }).counts.total, 1);
+});
+
+test('a problem answered "not a problem" leaves the floor and the inbox; the next one on the robot takes its place', () => {
+  const two = { ...cell3, findings: [stops, { level: 'watch', check: 'Grip time', detail: 'Up 12%' }] }, skip = ['R3:Safety stops'];
+  assert.deepEqual(rankIssues([two], { skip }).map(i => [i.id, i.sev]), [['R3:Grip time', 'warn']]);
+  assert.equal(rankIssues([cell3], { skip }).length, 0);
+  assert.equal(rankIssues([{ ...cell3, status: 'Fault' }], { skip })[0].title, 'In fault');
+});
+
+test('a suggestion about a problem is named as the finding is, and keeps its key', () => {
+  const [s] = checkSuggestions(cell1);
+  assert.equal(named(s), 'The gripper is slow to close, Cell 1');
+  assert.equal(named(spare), spare.title);
+  assert.equal(approve([], s, { by: 'Tom', now })[0].title, named(s));
+  assert.equal(closeTask(approve([], s, { by: 'Tom', now }), 'none', { by: 'x', now })[0].state, 'open');
+});
+
+test('a problem says what was read, without the advice its next step already gives', () => {
+  const box = inbox({ issues: [{ id: 'R1:Grip time', subject: 'R1', name: 'Cell 1', title: 'Grip time', sev: 'warn', fact: '294 ms from grip to gripped against 210 ms at baseline (+40%). Check the gripper\'s air or fingers.' }] });
+  assert.equal(box.review[0].fact, '294 ms from grip to gripped against 210 ms in its first days (+40%).');
+  assert.match(box.review[0].next, /^Check the gripper's air pressure/);
+});

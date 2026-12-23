@@ -958,7 +958,8 @@ dialog.askdlg p { margin: 0 0 18px; font-size: var(--fs-body); line-height: 1.45
 .badge { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--fs-body)/1 var(--font-sans); white-space: nowrap }
 .todo li { border-top: 1px solid var(--hairline); position: relative }
 .todo .tdacts { display: flex; gap: 14px; padding: 0 0 10px 36px; margin-top: -4px; font-size: var(--fs-table) }
-.todo .tdby { color: var(--st-info) }
+.tdinfo { list-style: none; margin: 0; padding: 0 }
+.tdinfo li { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--hairline) }
 .switch input { width: 20px; height: 20px; margin: 0 }
 .ruleform>label, .rstep label:not(.chk) { display: grid; gap: 4px }
 .delta.flat { color: var(--ink-muted); font-weight: 500 }
@@ -1920,9 +1921,10 @@ a.mdef { text-decoration: underline dotted }
 .nymargin h3 { font-family: var(--font-display); font-variant-numeric: lining-nums; font-size: var(--fs-lead); margin: 14px 0 6px }
 .nymargin .fv-chart, .nymargin svg.lc { max-width: 100% }
 .nyh { font-size: var(--fs-body) !important }
-.nyfix li, .nysugg li { display: grid; gap: 6px; padding: 10px 2px }
-.nyfix li { grid-template-columns: 1fr auto; align-items: center }
-.nyfix li>span { display: flex; flex-direction: column; font-size: var(--fs-small) }
+.nyfixed, .nysugg li { display: grid; gap: 6px; padding: 10px 2px }
+.nyfixed { grid-template-columns: 1fr auto; align-items: center }
+.nyfixed>span { display: flex; flex-direction: column; font-size: var(--fs-small) }
+.nycount { margin: 0 0 4px; color: var(--ink-muted) }
 .nyst { margin: 0; font-size: var(--fs-small) }
 .nyst span { display: block; margin-top: 2px }
 .nyswhy p { margin: 0 0 4px }
@@ -2187,6 +2189,7 @@ body.lensview #page>.sectabs { display: none }
 .wk-row p { margin: 0 }
 .wk-row .wk-main { display: grid; gap: 4px }
 .wk-t { font-weight: 600 }
+.win .wk-t .nymk { display: inline-block; width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -4px }
 .wk-row.done .wk-t { color: var(--ink-muted); font-weight: 500 }
 .wk-empty { padding: 12px 0 }
 .wk-acts { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end }
@@ -2194,7 +2197,7 @@ body.lensview #page>.sectabs { display: none }
 .wk-approve { position: relative }
 .wk-approve>summary { list-style: none; cursor: pointer }
 .wk-approve>summary::-webkit-details-marker { display: none }
-.wk-approve[open]>summary { background: var(--accent-hover) }
+.wk-approve[open]>summary:not(.secondary) { background: var(--accent-hover) }
 .wk-form { display: grid; gap: 8px }
 .wk-approve .wk-form { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; width: 280px; padding: 16px; border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-float), 0 0 0 1px var(--hairline) }
 .wk-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 16px; align-items: end; margin-top: 16px; padding: 16px 0; border-block: 1px solid var(--hairline) }

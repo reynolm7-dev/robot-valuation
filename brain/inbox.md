@@ -1,0 +1,15 @@
+# The inbox
+
+One list says what needs a person: `monitor/inbox.mjs`, fed by `siteInbox()` in `site/app/command.js`.
+
+- **Never count or list problems on a page by itself.** Read `siteInbox()`; the Overview, Today, Tasks and the menu count must agree.
+  `tools/checks/inbox.cjs` fails when they don't.
+- **Taking a problem on goes through `takeOn()`** in `work-page.js`, from every page. It asks "Is it a real problem?" when nobody has
+  said, so a finding can't be approved before it is confirmed.
+- **A check's name for people is `sayCheck(f)`**, not `f.check`. Only the floor drawing and the tables of every check show `f.check`.
+- `closedProblems()` in `app.js` loads the findings record only when a site has an answer "not a problem", a finding left as it is,
+  or a repair on something other than an arm. Then it draws the page again. The record must stay out of the start-up code.
+- Traps met: `svg { width: 100% }` in `app.css` makes any mark outside a sized parent fill its row, so size `.nymk` where it is used.
+  Counts and names passed every check while the marks were 440 px wide: look at a picture too.
+
+See [[findings-record]], [[site-layout]], [[app-css-traps]].

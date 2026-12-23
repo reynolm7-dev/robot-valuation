@@ -9,8 +9,9 @@ export const issueKey = s => String(s || '').replace(/:Blocked by the next machi
 // A finding's own id: its problem and the day it began ("R1:grip-time:20261207").
 export const checkSlug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const findingId = (subject, check, from) => `${subject}:${checkSlug(check)}:${new Date(from * 1000).toISOString().slice(0, 10).replace(/-/g, '')}`;
-// The page of the finding a problem belongs to. A service that is due, or a robot in fault with nothing read, has none.
-export const findingHref = issue => !issue || /:(service|status)$/i.test(issue) ? null : `#/finding/${encodeURIComponent(issueKey(issue))}`;
+// The page of the finding a problem belongs to. A service that is due, a robot in fault with nothing read, an order, a line
+// or a rule's to-do has none.
+export const findingHref = issue => !issue || /^(order|line|rule):|:(service|status)$/i.test(issue) ? null : `#/finding/${encodeURIComponent(issueKey(issue))}`;
 
 const CURRENT = / joint current$/;
 const SAFETY = { current: j => `Look at what the ${low(j || 'arm')} meets just before it stops: a fixture, a part out of place or a cable.`,
@@ -58,3 +59,6 @@ export function readingOf(detail, text = {}) {
     .filter((x, i) => !i || !(TELL.test(x) || text?.next?.includes(x) || text?.why?.includes(x)));
   return s.length ? `${cap(s.join('. '))}.` : '';
 }
+
+// A check as people read it: a problem is called what its finding is called; anything else keeps the check's name.
+export const sayCheck = f => (f.level === 'act' || f.level === 'watch') && !/^service$/i.test(f.check) ? textFor(f.check, { cause: f.cause, detail: f.detail }).title : f.check;

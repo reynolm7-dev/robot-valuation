@@ -35,4 +35,5 @@
 - [[george]]
 - [[line-model]]
 - [[findings-record]]
+- [[inbox]]
 - [[checks]]
