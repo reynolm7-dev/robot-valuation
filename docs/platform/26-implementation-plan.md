@@ -392,5 +392,5 @@ the history through the four modules above, and gets a menu entry only when a fa
 
 ### Order
 
-U1 and U2 first: they need no new data. U3 next, before approvals, because a decision needs a job to act on and one person runs each site today.
+U1 and U2 first: they need no new data. U3 next, before approvals, because a decision needs a job to act on and a trial starts with one person on the site.
 U4 and U5 follow. U6 comes before a second person joins a site. Each phase is shown on a branch first and goes live when the founder says so.
