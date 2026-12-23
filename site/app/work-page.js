@@ -1,20 +1,14 @@
-// Tasks (#/tasks): work for people, in four groups (doc 15, section 4.3). The working-out is in engine/work.js
-// (monitor/work.mjs); this file draws it. George only suggests: approving makes a task for a person, nothing is sent to
-// a machine. Stored in the site settings as `work` (in this browser for the demo), with every change in the activity log.
+// Tasks: what the Tasks page and the other pages share. The list of work, the count in the menu, and taking a problem on, the
+// same way from every page. The working-out is in engine/work.js and engine/inbox.js; the page itself is tasks-page.js, which
+// loads when it is opened. George only suggests: approving makes a task for a person, nothing is sent to a machine. Stored in
+// the site settings as `work` (in this browser for the demo), with every change in the activity log.
 import { matchProblem, matchDecision } from './engine/factnotes.js';
 import { findingHref, issueKey } from './engine/steps.js';
-import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, dismiss, addTask, closeTask, takeBack, reopenTask, madeBy, named } from './engine/work.js';
+import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn } from './engine/work.js';
 import { takeUp, countsText } from './engine/inbox.js';
 import { saveLists } from './data.js';
-import { mkSvg } from './marks.js';
-import { esc, when } from './api.js';
-
-// A YYYY-MM-DD date as "14 January 2027".
-const longDay = d => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 const nowS = () => Math.floor(Date.now() / 1000);
-const dueText = d => { if (!d) return ''; const t = Date.parse(`${d}T23:59:59`), late = t < Date.now();
-  return `<span class="${late ? 'wk-late' : ''}">Due ${esc(new Date(`${d}T12:00:00`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' }))}${late ? ', late' : ''}</span>`; };
 
 // Investigations kept in this browser by George's page, with when each was last touched (seconds).
 function investigations(siteKey) {
@@ -88,7 +82,7 @@ export function bindReason(el, save, cancel) {
 }
 
 // Where a task or a suggestion leads: to its finding when it is about a problem Halberd found, else to what it names.
-const leads = t => /^#\/finding\//.test(t.href || '') ? t.href : findingHref(t.issue) || t.href;
+export const leads = t => /^#\/finding\//.test(t.href || '') ? t.href : findingHref(t.issue) || t.href;
 
 // Finishing a task made for a robot's problem asks what was done (repair.js), so Halberd can check it; any other task just
 // closes. Resolves false when the question was left.
@@ -96,84 +90,6 @@ export async function finishTask(t, close) {
   if (!findingHref(t.issue)) { await close(); return true; }
   const is = issueKey(t.issue), cut = is.lastIndexOf(':'), { askRepair } = await import('./repair.js');
   return !!await askRepair({ title: t.title, serial: is.slice(0, cut), checks: [is.slice(cut + 1)], nothing: true, ok: 'Mark done' });
-}
-
-export function workPage({ state, page, pageHead, words = n => String(n), say, saveList, myName, kit, rows, box, busy }) {
-  const B = box(kit), v = B.view, wait = [...B.action, ...B.review, ...B.approval];
-  markWaiting(B.counts);
-  const items = () => state.data.settings.work || [];
-  const save = (list, note) => saveList(state.data, 'work', list, note);
-  const who = myName();
-  const assetOpts = rows.map(r => `<option value="${esc(r.href || '')}">${esc(r.name)}</option>`).join('');
-
-  const SAY = { crit: 'Act now', warn: 'Watch', attn: 'Due soon' };
-  // A problem someone already wrote about in the factory notes carries the note where it stands, not a second time below.
-  const noteOn = new Map(v.known.filter(s => s.issue).map(s => [issueKey(s.issue), s])), listed = new Set([...wait, ...B.hand].map(i => i.id)), known = v.known.filter(s => !s.issue || !listed.has(issueKey(s.issue)));
-  const noteLine = i => { const s = noteOn.get(i.id), n = s && (s.known || s.decided); return n ? `<p class="small muted">${s.known ? 'In your factory notes' : 'Decided in your factory notes'}: "${esc(n.text)}"${n.by ? ` (${esc(n.by)})` : ''}. <a href="#/notes">Open notes</a></p>` : ''; };
-  const itemRow = i => { const k = wait.indexOf(i), title = esc(i.name ? `${i.title}, ${i.name}` : i.title), href = i.href && esc(i.href);
-    return `<li class="wk-row" data-item="${esc(i.id)}"><div class="wk-main"><p class="wk-t">${SAY[i.sev] ? `${mkSvg(i.sev)}<span class="vh">${SAY[i.sev]}: </span>` : ''}${href ? `<a href="${href}">${title}</a>` : title}</p>
-${i.source === 'fixed' ? '' : i.suggestion?.action || i.next ? `<p class="small">${esc(i.suggestion?.action || i.next)}</p>` : ''}${i.fact ? `<p class="small muted">${esc(i.fact)}${i.source === 'george' ? ' Suggested by George.' : ''}</p>` : ''}${noteLine(i)}</div>
-<div class="wk-acts">${i.source === 'fixed' ? `<button type="button" class="secondary small" data-close="${esc(i.task.id)}">Close task</button>` : `<details class="wk-approve"><summary class="btn small${B.review.includes(i) ? ' secondary' : ''}">${i.suggestion || i.next ? 'Approve' : 'Make a task'}</summary>
-<form data-approve="${k}" class="wk-form"><label>Owner <input name="owner" maxlength="80" autocomplete="off" placeholder="Name or team"></label><label>Due <input name="due" type="date"></label><button type="submit" class="small">Make it a task</button></form></details>${i.suggestion ? `
-<button type="button" class="quiet small" data-dismiss="${k}">Dismiss</button>` : ''}`}</div></li>`; };
-  const taskRow = t => `<li class="wk-row"><div class="wk-main"><p class="wk-t">${leads(t) ? `<a href="${esc(leads(t))}">${esc(t.title)}</a>` : esc(t.title)}</p>
-${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted">${esc(madeBy(t))}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} ${dueText(t.due)}</p></div>
-<div class="wk-acts"><button type="button" class="secondary small" data-close="${esc(t.id)}">Mark done</button>${t.issue ? `<button type="button" class="quiet small" data-back="${esc(t.id)}">Put back</button>` : ''}</div></li>`;
-  const knownRow = s => { const n = s.known || s.decided;
-    const by = `${esc(n.by || 'someone')}, ${esc(when(n.at * 1000))}`, stop = t => /[.!?]$/.test(t) ? t : `${t}.`;
-    const said = s.known ? `Already in the factory notes: "${esc(n.text)}" (${by}).` : `Decided in the factory notes (${by}): "${esc(n.text)}".${n.why ? ` Why: ${esc(stop(n.why))}` : ''}`;
-    const back = s.known ? 'George will suggest it again once the problem is closed in the notes.'
-      : n.until ? `George will suggest it again after the review date, ${esc(longDay(n.until))}, or if the decision is deleted.` : 'George will suggest it again if the decision is deleted or given a review date that passes.';
-    return `<li class="wk-row known"><div class="wk-main"><p class="wk-t">${esc(named(s))}</p>
-<p class="small">${said}</p><p class="small muted">${back}${leads(s) ? ` <a href="${esc(leads(s))}">See the evidence</a>` : ''}</p></div></li>`; };
-  const followRow = f => `<li class="wk-row"><div class="wk-main"><p class="wk-t">${f.href ? `<a href="${esc(f.href)}">${esc(f.title)}</a>` : esc(f.title)}</p><p class="small muted">${esc(f.detail)} ${f.source === 'investigation' ? '<span class="wk-tag engine">From your investigations</span>' : ''}</p></div></li>`;
-  const doneRow = t => `<li class="wk-row done"><div class="wk-main"><p class="wk-t">${findingHref(t.issue) ? `<a href="${esc(leads(t))}">${esc(t.title)}</a>` : esc(t.title)}</p><p class="small muted">Done by ${esc(t.closedBy || 'someone')}, ${esc(when(t.closedAt * 1000))}. ${esc(madeBy(t))}.</p></div>
-<div class="wk-acts"><button type="button" class="linkbtn" data-reopen="${esc(t.id)}">Reopen</button></div></li>`;
-  const group = (id, title, list, row, empty) => `<section class="wk-grp" aria-labelledby="${id}"><h2 id="${id}">${title} <span class="wk-n">${list.length}</span></h2>
-<ul class="wk-list">${list.length ? list.map(row).join('') : `<li class="wk-empty muted">${empty}</li>`}</ul></section>`;
-
-  const fixed = new Set(B.review.filter(i => i.source === 'fixed').map(i => i.task.id)), open = v.open.filter(t => !fixed.has(t.id)), nO = open.length;
-  const later = [...B.hand.filter(i => i.checking).map(i => ({ href: i.href, title: `${i.title}, ${i.name}`, detail: 'Halberd is checking the repair. Nothing to do until it has read enough hours.' })), ...v.followups.filter(f => !f.subject), ...B.info.map(i => ({ ...i, detail: i.fact }))];
-  const tLead = `${B.counts.total ? `<span data-inbox="${countsText(B.counts)}">${countsText(B.counts)}</span>` : 'Nothing needs you'}. ${nO ? words(nO, true) : 'No'} ${nO === 1 ? 'task is' : 'tasks are'} open.`;
-  page(`${pageHead({ title: 'Tasks', lead: tLead, sub: 'Everything that needs a person, once each. George suggests what to do; a person approves, owns and closes each task. Nothing here is sent to a machine.',
-    actions: '<button type="button" class="btn" id="wkAddBtn" aria-expanded="false" aria-controls="wkAdd">Add a task</button>' })}
-<form id="wkAdd" class="wk-add" hidden><label>What needs doing <input name="title" maxlength="160" required autocomplete="off"></label>
-<label>Owner <input name="owner" maxlength="80" autocomplete="off" placeholder="Name or team"></label><label>Due <input name="due" type="date"></label>
-<label>About <select name="href"><option value="">The whole site</option>${assetOpts}</select></label><div class="row"><button type="submit">Add task</button><button type="button" class="secondary" id="wkCancel">Cancel</button></div></form>
-${kit.agentOff ? '<p class="muted small">George is paused, so no new tasks are suggested. Tasks people added still show.</p>' : ''}
-${group('wkAction', 'To act on', B.action, itemRow, 'Nothing to act on now.')}
-${group('wkReview', 'To review', B.review, itemRow, 'Nothing to review.')}
-${group('wkApprove', 'To approve', B.approval, itemRow, 'Nothing else suggested. What George suggests about a problem stands with the problem, above.')}
-${known.length ? group('wkKnown', 'Already known or decided', known, knownRow, '') : ''}
-${group('wkOpen', 'Open', open, taskRow, 'No open tasks. Approve something above, or add a task.')}
-${group('wkFollow', 'When there is time', later, followRow, 'Nothing here: no repair being checked, no hour without a reason and no investigation left for a week.')}
-${group('wkDone', 'Done', v.done, doneRow, 'Nothing closed yet.')}
-<p class="small muted">Who made each task is shown on it: "Suggested by George" for a suggestion someone approved, "Assigned by" for a task a person added. The robot work log, what each robot was asked to do, is under <a href="#/worklog">Fleet, Work log</a>.</p>`, 'tasks', 'wide');
-
-  const addBtn = document.getElementById('wkAddBtn'), form = document.getElementById('wkAdd');
-  const toggle = open => { form.hidden = !open; addBtn.setAttribute('aria-expanded', String(open)); if (open) form.title.focus(); };
-  addBtn.onclick = () => toggle(form.hidden);
-  document.getElementById('wkCancel').onclick = () => { toggle(false); addBtn.focus(); };
-  const redraw = () => workPage({ state, page, pageHead, say, saveList, myName, kit, rows, box, words, busy });
-  form.onsubmit = e => { e.preventDefault(); const f = new FormData(form);
-    busy(form.querySelector('[type=submit]'), async () => {
-      try { await save(addTask(items(), { title: f.get('title'), owner: f.get('owner'), due: f.get('due'), href: f.get('href') || null }, { by: who, now: nowS() }), `Added the task ${String(f.get('title')).trim().slice(0, 80)}`); }
-      catch (x) { say(x.message, true); return; }
-      say('Task added.'); redraw(); }); };
-  document.querySelectorAll('[data-approve]').forEach(el => el.onsubmit = e => { e.preventDefault(); const i = wait[+el.dataset.approve], f = new FormData(el);
-    busy(el.querySelector('[type=submit]'), async () => { const got = await takeOn(state.data, i, { by: who, owner: f.get('owner'), due: f.get('due') }); if (!got) return;
-      say(got.wrong ? 'Saved. It is closed, with your reason.' : 'Approved. It is now an open task.'); redraw(); }); });
-  document.querySelectorAll('[data-dismiss]').forEach(el => el.onclick = () => { const k = +el.dataset.dismiss, i = wait[k], box = el.closest('.wk-acts');
-    box.outerHTML = `<div class="wk-acts">${reasonForm(k)}</div>`;
-    bindReason(document.querySelector(`[data-item="${CSS.escape(i.id)}"]`), async reason => { await save(dismiss(items(), i.suggestion, { by: who, now: nowS(), reason }), `Dismissed George's suggestion: ${i.title} (${reason})`.slice(0, 120));
-      say('Dismissed. George will not suggest it again for a month while it stays the same.'); redraw(); }, () => { redraw(); document.querySelector(`[data-dismiss="${k}"]`)?.focus(); }); });
-  document.querySelectorAll('[data-back]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.back);
-    busy(el, async () => { await save(takeBack(items(), t.issue), `Put back: ${t.title}`.slice(0, 120)); say('Put back. It needs someone again.'); redraw(); }); });
-  document.querySelectorAll('[data-close]').forEach(el => el.onclick = async () => { const t = items().find(i => i.id === el.dataset.close);
-    const done = await finishTask(t, () => busy(el, async () => { await save(closeTask(items(), t.id, { by: who, now: nowS() }), `Closed the task ${t.title}`.slice(0, 120)); say('Marked done.'); }));
-    if (done) redraw(); else el.focus(); });
-  document.querySelectorAll('[data-reopen]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.reopen);
-    busy(el, async () => { await save(reopenTask(items(), t.id), `Reopened the task ${t.title}`.slice(0, 120)); say('Reopened.'); redraw(); }); });
 }
 
 // What George suggests for one robot or machine (its record's Machine view): the site's suggestions about it and its own

@@ -296,7 +296,8 @@ Overview, Today, Tasks and the count in the menu all read that one list.
 - **One item per problem.** A suggestion about a listed problem joins that item, and so does a note about it in the factory notes.
 - **One name.** `sayCheck()` in `monitor/steps.mjs` names a check as its finding is named. The drawing of the floor and the
   tables of every check keep the check's short name.
-- **One way to take a problem on.** `takeOn()` in `work-page.js` is behind Approve, Make a task, Investigate and Take it. A new
+- **One way to take a problem on.** `takeOn()` in `work-page.js` is behind Approve, Make a task, Investigate and Take it. The Tasks page itself is in
+  `tasks-page.js`, which loads when it is opened. A new
   problem first asks "Is it a real problem?", and the answer and the task are saved as one change.
 - **An item leaves when what is under it changes.** "Not a problem" keeps the reason and takes the mark off the floor. Done on an
   order or a line hides it for a week, or until it gets worse. "Put back" on a task returns its problem to the list.
