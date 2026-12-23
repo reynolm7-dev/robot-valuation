@@ -514,7 +514,7 @@ ${dayStrip(log, end, tz)}</div>
     if (!got) return;
     if (got.wrong) { H.say('Saved. It is closed, with your reason.'); overviewPage(); return; }
     paint(ovView.panel ? '.fpmaindone' : '.fcmaindone');
-    undoBar(`Task made: ${got.task.title}`, () => save(work().filter(x => x.id !== got.task.id), `Took back the task ${got.task.title}`)); };
+    undoBar(`Task made: ${got.task.title}`, got.undo); };
   // Planning: moves change the proposal and redraw the floor; Try simulates; Make task hands the plan to people.
   const setMove = (id, to) => { const orig = layout.items.find(i => i.id === id)?.area; if (!to || to === orig) delete ovView.moves[id]; else ovView.moves[id] = to;
     ovView.tried = null; ovView.sel = id; overviewPage(); document.querySelector(`#ovFloor .fv-item[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); };
@@ -557,7 +557,7 @@ ${dayStrip(log, end, tz)}</div>
     // Change edits what to do; what it is about stays the task's title.
     const accept = async (x, text = null) => { let got; try { got = await takeOn(H.state.data, x, { by: H.myName(), action: text }); } catch (e) { H.say(e.message, true); return; }
       if (!got) return; if (got.wrong) { H.say('Saved. It is closed, with your reason.'); overviewPage(); return; }
-      paint('#ovMargin h2'); undoBar(`Task made: ${got.task.title}`, () => save(work().filter(i => i.id !== got.task.id), `Took back the task ${got.task.title}`)); };
+      paint('#ovMargin h2'); undoBar(`Task made: ${got.task.title}`, got.undo); };
     document.querySelectorAll('[data-sok]').forEach(b => b.onclick = () => accept(sg[+b.dataset.sok]));
     document.querySelectorAll('[data-sedit]').forEach(b => b.onclick = () => { const k = +b.dataset.sedit, s = sg[k], el = li(k);
       el.querySelector('.nysact').outerHTML = `<form class="nysform"><label for="nysT${k}" class="small">What to do</label><input id="nysT${k}" maxlength="300" value="${esc(s.next || s.title)}"><div class="nysact"><button type="submit" class="secondary nysok">Approve as changed</button><button type="button" class="quiet nyscancel">Cancel</button></div></form>`;
