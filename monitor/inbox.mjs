@@ -49,6 +49,12 @@ export function inbox({ issues = [], orders = [], lines = [], services = [], rul
   return { ...out, counts: { action: n('action'), review: n('review'), approval: n('approval'), hand: n('hand'), total: n('action') + n('review') + n('approval') } };
 }
 
+const listed = B => [...B.action, ...B.review, ...B.approval, ...B.hand];
+// What a page that draws one problem, robot or machine reads from the same list: the item with this id, or the worst one on
+// this subject (the first listed of equals). null when nothing is listed.
+export const findItem = (B, id) => listed(B).find(i => i.id === idOf(id)) || null;
+export const itemOn = (B, subject) => listed(B).filter(i => i.subject === subject).sort((a, b) => RANK[a.sev] - RANK[b.sev])[0] || null;
+
 // The counts as every page says them: "2 to act on, 3 to review, 1 to approve". Empty when nothing needs anyone.
 export const countsText = c => [[c.action, 'to act on'], [c.review, 'to review'], [c.approval, 'to approve']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(', ');
 

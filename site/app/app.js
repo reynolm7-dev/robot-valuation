@@ -10,6 +10,7 @@ const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'f
 import { workState, markWaiting, finishTask, takeOn } from './work-page.js';
 import { closeTask } from './engine/work.js';
 import { countsText, settle as settleItem } from './engine/inbox.js';
+import { issueKey } from './engine/steps.js';
 const workPage = lazyPage(() => import('./tasks-page.js'), 'workPage');
 const connectionsPage = lazyPage(() => import('./connections-page.js'), 'connectionsPage');
 import './tip.js';
@@ -472,7 +473,7 @@ function setupSteps() {
   ];
 }
 // What the inbox needs that only this file knows: to-dos from the site's rules (one per rule, subject and day, from the last
-// week), problems whose repair is being checked, and what is good to know but asks for nobody.
+// week), problems whose repair is being checked, where each problem stands, and what is good to know but asks for nobody.
 function inboxMore() {
   const rules = ruleFirings().filter(f => ruleHas(f.rule, 'todo')).map(x => { const w = x.rule.when, who = x.rule.then.find(a => a.type === 'todo').who;
     return { key: x.key, id: w.type === 'check' && w.check && x.subject.startsWith('robot:') ? `${x.subject.slice(6)}:${w.check}` : '', sev: w.type === 'check' && w.level === 'act' ? 'crit' : 'attn', name: '', title: x.title,
@@ -480,16 +481,26 @@ function inboxMore() {
   const why = state.robots.reduce((n, r) => n + whyHours(r).filter(h => state.data.settings.reasons?.[r.serial]?.[h.from] == null).length, 0), so = lastShift();
   const info = [...(why ? [{ id: 'reasons', title: `Give a reason for ${why} hour${why === 1 ? '' : 's'} that lost time`, fact: state.robots.length > 1 ? 'Shows where the time went on the Line page' : 'Shows where its time went, on its own page', href: '#/why' }] : []),
     ...(so && !signoffFor(so) ? [{ id: 'signoff', title: `Sign off ${spanName(so, state.site)}`, fact: `Halberd counted ${num(so.counted)} parts`, href: '#/shifts' }] : [])];
-  return { rules, info, checking: [...fixList().filter(f => fixCheck(f).status === 'checking').flatMap(f => f.checks.map(c => `${f.serial}:${c}`)), ...(recordNow()?.list || []).filter(f => f.state === 'checking').map(f => `${f.subject}:${f.check}`)] };
+  const list = recordNow()?.list || [];
+  return { rules, info, standing: standingNow(list), checking: [...fixList().filter(f => fixCheck(f).status === 'checking').flatMap(f => f.checks.map(c => `${f.serial}:${c}`)), ...list.filter(f => f.state === 'checking').map(f => `${f.subject}:${f.check}`)] };
+}
+// Where each problem stands, for its next step. An arm whose latest repair did not hold is known from its own hours. The rest
+// is what the findings record says of the problems still open, the newest of each, as its page does.
+function standingNow(list) {
+  const at = new Map(), last = new Map();
+  for (const f of fixList()) for (const c of f.checks) { const id = issueKey(`${f.serial}:${c}`); if (!(last.get(id)?.at > f.at)) last.set(id, f); }
+  for (const [id, f] of last) if (fixCheck(f).status === 'still') at.set(id, 'still');
+  for (const f of list.filter(f => f.open).sort((a, b) => a.from - b.from)) at.set(issueKey(`${f.subject}:${f.check}`), f.state);
+  return at;
 }
 // Problems someone has closed as no problem, or left as they are, while the readings still show them: the floor and the inbox
-// leave them out. The findings record says which, and follows repairs on machines and mobile robots. It loads only on a site
-// that has either, and the page is then drawn again.
+// leave them out. The findings record says which, follows repairs on machines and mobile robots, and has what people answered.
+// It loads only on a site that has one of these, and the page is then drawn again, once, if that changes what it shows.
 let record = null, asking = null;
 function recordNow() {
   const s = state.data.settings;
-  if (!(s.findings || []).some(x => x.answer === 'wrong' || x.left) && !(s.fixes || []).some(f => !state.robots.some(r => r.serial === f.serial))) return null;
-  if (!record) asking ||= import('./findings.js').then(m => { record = m; if (closedProblems().length || m.siteFindings().list.some(f => f.state === 'checking')) route(); }).catch(() => { asking = null; });
+  if (!(s.findings || []).some(x => x.answer || x.left) && !(s.fixes || []).some(f => !state.robots.some(r => r.serial === f.serial))) return null;
+  if (!record) asking ||= import('./findings.js').then(m => { record = m; if (closedProblems().length || m.siteFindings().list.some(f => f.open && f.state !== 'new')) route(); }).catch(() => { asking = null; });
   return record?.siteFindings() || null;
 }
 function closedProblems() {

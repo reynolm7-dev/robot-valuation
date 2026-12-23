@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inbox, countsText, takeUp, settle } from './inbox.mjs';
+import { inbox, countsText, takeUp, settle, findItem, itemOn } from './inbox.mjs';
 import { rankIssues } from './issues.mjs';
 import { suggestionsFrom, checkSuggestions, followupsFrom, named, addTask, approve, closeTask, takeBack } from './work.mjs';
 import { findingHref, textFor } from './steps.mjs';
@@ -128,4 +128,19 @@ test('a suggestion about a problem somebody closed as no problem does not come b
   const s = { key: 'fault:m:pal:Alarms', issue: 'm:pal:Alarms', title: 'It raises more alarms than normal', action: 'Find out why.' };
   assert.equal(inbox({ suggestions: [s], now: 1 }).counts.approval, 1);
   assert.equal(inbox({ suggestions: [s], skip: ['m:pal:Alarms'], now: 1 }).counts.total, 0);
+});
+
+test('a page finds an item by its id, and the worst one on a robot', () => {
+  const at = (check, sev) => ({ id: `R1:${check}`, subject: 'R1', name: 'Cell 1', sev, title: check, fact: '' });
+  const work = addTask([], { title: 'Check it', issue: 'R1:Grip time' }, { by: 'Ana', now });
+  const B = inbox({ issues: [at('Cycle time', 'warn'), at('Grip time', 'crit')], work, now });
+  assert.equal(itemOn(B, 'R1').id, 'R1:Grip time', 'the worst, even when someone has it');
+  assert.equal(findItem(B, 'R1:Cycle time').stands, 'new');
+  assert.equal(itemOn(B, 'R2'), null); assert.equal(findItem(B, 'nothing'), null);
+});
+
+test('an item is found however a page words its id, and among what waits for approval', () => {
+  const B = inbox({ issues: rankIssues([], { service: [{ id: 'A2', hoursLeft: 40 }] }), suggestions: [spare], now });
+  assert.equal(findItem(B, 'A2:Service').id, 'A2:service');
+  assert.equal(findItem(B, spare.key).source, 'george');
 });
