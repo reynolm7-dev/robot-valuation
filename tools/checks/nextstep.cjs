@@ -372,6 +372,43 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
     for (const demo of ['1', 'packing', 'welding', 'mixed']) { const d = await spare({ demo }); await go(d, 'agent'); const s = await text(d, '.ax-say'); ok(/George suggests (one job,|\w+ jobs, the first) (on .+ because [a-z]|because |about )|No job is/.test(s) && !/start with/.test(s), `${demo}: ${s.match(/George suggests.*/)?.[0] || s}`, s); await d.context().close(); }
   });
 
+  // Presses that overlap with a save on its way. A press is worked out when its turn comes, so none is lost, and no press makes a
+  // second open task for one problem.
+  const rows = async (s, g = 'wkOpen') => { await go(s, 'tasks'); return s.locator(`.wk-grp:has(#${g}) .wk-row .wk-t`).allInnerTexts(); }, noSave = s => s.context().route('**/rpc/monitor_save_settings', r => r.abort()), FIND = `finding/${encodeURIComponent(ISSUE)}`;
+  const answered = async s => { await go(s, FIND); await s.waitForSelector('#fdAnswer'); await s.check('#fdAnswer [value=right]'); await s.click('#fdAnswer [type=submit]'); await s.waitForSelector('#fdApprove'); };
+  await part('two saves at once', async () => {
+    const d = await slowSite(); await go(d, 'tasks'); await d.slow(); await d.click('#wkAddBtn'); await d.fill('#wkAdd [name=title]', 'Sweep up'); await d.click('#wkAdd [type=submit]'); await d.waitForTimeout(100);
+    await d.locator(`.wk-row[data-item="${ISSUE}"] .nstep`).click(); await d.click('dialog [data-answer=right]'); await d.waitForTimeout(4200); const t = await rows(d); ok(t.length === 2 && t.some(x => /Sweep up/.test(x)), 'a task added while another press saves: both are kept', t.join(' | ')); ok(!d.errs.length, 'no uncaught error', d.errs[0]);
+    await d.reload(); await d.waitForSelector('#page h1'); await wait(d); const again = await rows(d); ok(again.length === 2, 'and both are still there after a reload', again.join(' | ')); await d.context().close();
+    const f = await slowSite(); await go(f, 'tasks'); let n = 0; await f.context().route('**/rpc/monitor_save_settings', async r => { await new Promise(x => setTimeout(x, 700)); await (n++ ? r.fallback() : r.abort()); });
+    await f.click('#wkAddBtn'); await f.fill('#wkAdd [name=title]', 'Sweep up'); await f.click('#wkAdd [type=submit]'); await f.waitForTimeout(100); await f.locator(`.wk-row[data-item="${ISSUE}"] .nstep`).click(); await f.click('dialog [data-answer=right]'); await f.waitForTimeout(2600);
+    const k = await rows(f); ok(k.length === 1 && !/Sweep up/.test(k[0]), 'a save that fails does not hold up or undo the next', k.join(' | ')); await f.context().close();
+  });
+  await part('one open task for one problem', async () => {
+    const d = await slowSite(); await answered(d); await go(d, 'overview'); await wait(d); if (!(await d.locator('#ovCard').count())) await d.click(PICK); await d.slow(); await d.click('#ovCard .nstep'); await go(d, FIND); await d.waitForSelector('#fdApprove'); await d.waitForTimeout(2300);
+    await d.click('#fdApprove [type=submit]'); await d.waitForTimeout(2300); ok(/already/.test(await said(d)) && !/Approved\. It is now/.test(await said(d)), 'approved on the card meanwhile: the finding\'s own Approve says a task is already open', await said(d)); ok(!(await d.locator('#fdApprove').count()) && await d.locator('#fdRepair').count() === 1, 'and shows what is next');
+    const t = await rows(d); ok(t.length === 1, 'and there is one task', t.join(' | ')); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
+    const at = Math.floor(Date.now() / 1000), site = await STAGES.trial(), task = { by: 'x', issue: ISSUE, source: 'person' }; site.settings.work = [{ ...task, id: 'wB', title: 'Second task', at: at - 7200, state: 'open' }, { ...task, id: 'wA', title: 'First task', at: at - 9 * 86400, state: 'done', closedAt: at - 8 * 86400, closedBy: 'x' }];
+    const r = await spare({ trial: site }); await go(r, 'tasks'); await r.click('[data-reopen="wA"]'); await r.waitForTimeout(700); ok(/already an open task/.test(await said(r)), 'Reopen beside an open task says there is one', await said(r)); ok(await r.evaluate(() => document.activeElement.closest('.wk-row')?.innerText.includes('Second task')), 'and the focus is on it');
+    const o = await rows(r); ok(o.length === 1 && /Second/.test(o[0]), 'and the done one stays done', o.join(' | ')); await r.context().close();
+  });
+  await part('the finding\'s page after it was left', async () => {
+    const d = await slowSite(); await go(d, FIND); await d.waitForSelector('#fdAnswer'); await d.check('#fdAnswer [value=right]'); await d.slow(); await d.click('#fdAnswer [type=submit]'); await d.waitForTimeout(150); await leave(d, 'map'); const over = await mapStays(d);
+    ok(!over, 'an answer saved slowly on the finding\'s page is not drawn over the map', over); ok(/Saved as a real problem/.test(await said(d)), 'and it still says it is saved', await said(d)); await d.context().close();
+    const f = await slowSite(); await go(f, FIND); await f.waitForSelector('#fdAnswer'); await f.check('#fdAnswer [value=right]'); await f.context().route('**/rpc/monitor_save_settings', async r => { await new Promise(x => setTimeout(x, 900)); await r.abort(); }); await f.click('#fdAnswer [type=submit]'); await f.waitForTimeout(100); await leave(f, 'map'); await f.waitForTimeout(1600);
+    ok(/Not saved/.test(await said(f)), 'and one that fails after the page was left says so', await said(f)); await f.context().close();
+  });
+  // Two arms of the shop on their own have work that George suggests, for "Done" and "Dismiss".
+  const pair = async () => { const { demoSite } = await import('../../monitor/demo-site.mjs'), s = demoSite({ factory: 'shop' }), two = ['20235300101', '20235300102']; return { name: 'Trial site', settings: { eurPerPart: 3.5, shifts: s.settings?.shifts, timezone: 'Europe/Dublin' }, hours: s.hours.filter(h => two.includes(h.robot.serial)), events: s.events.filter(e => two.includes(e.robot?.serial)).slice(-40) }; };
+  await part('Done on something taken on meanwhile', async () => {
+    const d = await spare({ trial: await pair() }); await d.context().route('**/rpc/monitor_save_settings', async r => { await new Promise(x => setTimeout(x, 1500)); await r.fallback(); }); await d.locator('[data-sok]').first().click(); await d.waitForTimeout(100); await leave(d, 'today'); await d.waitForSelector('.todo li [data-todo^="h:"]'); await d.waitForTimeout(6000);
+    await d.locator('.todo li [data-todo^="h:"]').first().click(); await d.waitForTimeout(2600); ok(/Closed: /.test(await said(d)), '"Done" on Today says which task it closed', await said(d)); const o = await rows(d), done = await rows(d, 'wkDone'); ok(!o.length && done.length === 1, 'and that task is done, not open', `${o.join(' | ')} / ${done.join(' | ')}`); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
+  });
+  await part('Dismiss that is not saved', async () => {
+    const d = await spare({ trial: await pair() }); await go(d, 'tasks'); await noSave(d); await d.locator('[data-dismiss]').first().click(); await d.locator('.nysno[type=submit]').click(); await d.waitForTimeout(900);
+    ok(/Not saved/.test(await said(d)), 'Dismiss on Tasks says when it is not saved', await said(d)); ok(!d.errs.length, 'and nothing is left uncaught', d.errs[0]); await d.context().close();
+  });
+
   const errs = all.flatMap(x => x.errs); ok(!errs.length, 'no errors', errs[0]);
   await b.close(); console.log(bad ? `${bad} FAILED` : 'next step: all fine'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

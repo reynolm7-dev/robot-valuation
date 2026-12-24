@@ -508,7 +508,7 @@ ${dayStrip(log, end, tz)}</div>
     paint(focus ?? (ovView.sel ? '#ovCard .nstep:is(a, button), #ovCard .fcmore' : was ? `#ovFloor .fv-item[data-id="${CSS.escape(was)}"]` : null)); };
   const openPanel = () => { if (!ovView.sel) return; ovView.panel = true; paint('#ovPanelH'); };
   const closePanel = () => { ovView.panel = false; paint('#ovCardWhy'); };
-  const save = async (list, note) => { await H.saveWork(list, note); };
+  const save = (change, note) => H.saveWork(change, note);
   // "Not a problem" takes a mark off the floor, and a button that was behind may have: then the whole page is drawn again.
   const redrawn = got => ['wrong', 'settled'].includes(got?.did) ? overviewPage() : ovView.paint();
   // The card's or the panel's button (work-page.js runStep), then the same place drawn again, on its next button.
@@ -532,11 +532,10 @@ ${dayStrip(log, end, tz)}</div>
       ovView.tried = tryPlan(its, ovView.moves); paint('.pltried'); document.querySelector('.pltried')?.setAttribute('tabindex', '-1'); document.querySelector('.pltried')?.focus(); };
     const mk = document.getElementById('plTask'); if (mk) mk.onclick = async () => { const mv = Object.entries(ovView.moves); if (!mv.length) return;
       const title = `Plan: ${mv.map(([id, a]) => `move ${names[id] || id} to ${a}`).join('; ')}`.slice(0, 160);
-      let list; try { list = addTask(work(), { title, href: '#/overview' }, { by: H.myName?.() || 'You', now: now() }); } catch (e) { H.say(e.message, true); return; }
-      const tid = list[0].id, keep = { ...ovView.moves };
-      try { await save(list, `Made a task from a plan: ${title}`); } catch (e) { H.say(e.message, true); return; }
+      const keep = { ...ovView.moves }; let tid;
+      try { await save(l => { const next = addTask(l, { title, href: '#/overview' }, { by: H.myName?.() || 'You', now: now() }); tid = next[0].id; return next; }, `Made a task from a plan: ${title}`); } catch (e) { H.say(e.message, true); return; }
       ovView.moves = {}; ovView.tried = null; overviewPage();
-      undoBar(`Task made: ${title}`, async () => { await save(work().filter(x => x.id !== tid), `Took back the task ${title}`); ovView.moves = keep; overviewPage(); }, () => ovView.paint()); };
+      undoBar(`Task made: ${title}`, async () => { await save(l => l.filter(x => x.id !== tid), `Took back the task ${title}`); ovView.moves = keep; overviewPage(); }, () => ovView.paint()); };
     const bk = document.getElementById('plBack'); if (bk) bk.onclick = () => setPlan(false);
   };
   const bind = () => {
@@ -563,8 +562,8 @@ ${dayStrip(log, end, tz)}</div>
       fm.querySelector('.nyscancel').onclick = () => paint(`[data-sedit="${k}"]`); });
     document.querySelectorAll('[data-sno]').forEach(b => b.onclick = () => { const k = +b.dataset.sno, x = sg[k], el = li(k);
       el.querySelector('.nysact').outerHTML = reasonForm(k);
-      const again = ifHere(() => { paint('#ovMargin h2'); undoBar(`Dismissed: ${x.title}`, () => save(work().filter(i => i.key !== x.suggestion.key), `Brought back the suggestion ${x.title}`), () => ovView.paint()); });
-      bindReason(el, async reason => { try { await save(dismiss(work(), x.suggestion, { by: H.myName(), now: now(), reason }), `Dismissed George's suggestion: ${x.title} (${reason})`.slice(0, 120)); } catch (er) { H.say(er.message, true); return; }
+      const again = ifHere(() => { paint('#ovMargin h2'); undoBar(`Dismissed: ${x.title}`, () => save(l => l.filter(i => i.key !== x.suggestion.key), `Brought back the suggestion ${x.title}`), () => ovView.paint()); });
+      bindReason(el, async reason => { try { await save(l => dismiss(l, x.suggestion, { by: H.myName(), now: now(), reason }), `Dismissed George's suggestion: ${x.title} (${reason})`.slice(0, 120)); } catch (er) { H.say(er.message, true); return; }
         again(); }, () => paint(`[data-sno="${k}"]`)); });
     // Keep the card inside the floor's box.
     const c = document.getElementById('ovCard'), box = document.getElementById('ovFloor');
