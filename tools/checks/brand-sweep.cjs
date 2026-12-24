@@ -35,6 +35,7 @@ const PAGES = [
   ['stock', A + 'stock'],
   ['people', A + 'people'], ['people-safety', A + 'people/safety'], ['people-report', A + 'people/report/2026-12'],
   ['profit', A + 'profit'],
+  ['flow', A + 'flow'],
   ['system', A + 'system'], ['robot', A + 'robot/20235300102'], ['robot-day', A + 'robot/20235300102/day'],
   ['robot-maintenance', A + 'robot/20235300102/maintenance'], ['robot-faults', A + 'robot/20235300102/faults'],
   ['robot-costs', A + 'robot/20235300102/costs'], ['robot-timeline', A + 'robot/20235300102/timeline'],

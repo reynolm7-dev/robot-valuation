@@ -83,12 +83,12 @@ Each area: engine first with failing unit tests, then the page, then a browser c
 - [ ] **Done and sent:** marks an order finished, then sent
 
 ### 4. Flow (`flow.mjs`, `flow-page.js`)
-- [ ] **Route through the factory:** the steps each part takes and the cells that can do them (owns `part`)
-- [ ] **Output forecast:** where the shift and the week will end at this pace, with its range
-- [ ] **Work in progress:** what waits between stations and for how long, worked out from counts, saying how sure it is
-- [ ] **Replay a shift:** a past shift played back on the map
-- [ ] **Instructions and procedures:** the right instruction beside the job and the machine, as text or a link
-- [ ] **Links between things:** a robot's gripper, machine, line, orders and parts, on its record
+- [x] **Route through the factory:** the steps each part takes and the cells that can do them (owns `part`)
+- [x] **Output forecast:** where the shift and the week will end at this pace, with its range
+- [x] **Work in progress:** what waits between stations and for how long, worked out from counts, saying how sure it is
+- [x] **Replay a shift:** a past shift played back on the map
+- [x] **Instructions and procedures:** the right instruction beside the job and the machine, as text or a link
+- [x] **Links between things:** a robot's gripper, machine, line, orders and parts, on its record
 
 ### 5. Stock and purchasing (`stock.mjs`, `stock-page.js`)
 - [x] **Stock list, read in** from a CSV file, with a preview before it is saved
