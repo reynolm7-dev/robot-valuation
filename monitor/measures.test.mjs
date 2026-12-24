@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FIGURES, OPS, checkMeasure, measureValue, measureText, measureHow, tileText, cleanTiles, known } from './measures.mjs';
+import { FIGURES, OPS, checkMeasure, measureValue, measureText, measureHow, tileText, cleanTiles, known, figuresOf, coversOf } from './measures.mjs';
 
 const figs = { safetyEvents: 4, runtime: 200, volume: 1000, downtime: 50, availability: 0.8, failures: 0, energy: null, faultTime: 10 };
 
@@ -44,4 +44,18 @@ test('fault and upkeep time are not known where nothing reports them', () => {
   assert.deepEqual(known(f, ['arm']), { faultTime: null, maintenanceTime: null, runtime: 10 });
   assert.equal(known({ ...f, maintenanceTime: 2 }, ['arm']).maintenanceTime, 2);
   assert.deepEqual(known(f, ['arm', 'fleet']), f);
+});
+
+test('the site\'s fault time takes in its machines, and every figure that covers a part of the site says which', async () => {
+  const { demoSite } = await import('./demo-site.mjs'), { buildModel, factsOf } = await import('./model.mjs'), { byRobot } = await import('./analyse.mjs'), { siteSettings } = await import('./shifts.mjs');
+  for (const factory of ['shop', 'mixed']) {
+    const d = demoSite({ factory, now: Date.parse('2026-12-24T12:00:00Z') / 1000 }), M = buildModel({ data: { ...d, demo: true, machines: d.machines || [] }, robots: byRobot(d.hours, d.events), site: siteSettings(d.settings), fleet: d.fleet }), p = { from: M.site.end - 7 * 86400, to: M.site.end };
+    const { figures, covers, machines } = figuresOf(M, {}, p), each = M.assets.reduce((n, a) => n + factsOf(M, { asset: a.id }, p).faultTime, 0);
+    assert.ok(each > 0, `${factory} has faults`); assert.ok(Math.abs(figures.faultTime - each) < 1e-9, factory); assert.equal(machines, true);
+    assert.match(covers.faultTime, /^Covers the machines.* only: robot arms report their stops/);
+    assert.equal(figures.runtime, factsOf(M, {}, p).runtime, 'the other figures stay those of the robots');
+    assert.match(coversOf('', { a: 'faultTime', op: 'per', b: 'runtime' }, covers), /^Fault time: covers the machines/);
+    const arm = M.assets.find(a => a.feed === 'arm'), one = figuresOf(M, { asset: arm.id }, p);
+    assert.equal(one.figures.faultTime, null); assert.equal(one.covers.faultTime, undefined);
+  }
 });

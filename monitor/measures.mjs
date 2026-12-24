@@ -3,6 +3,7 @@
 // here. Nothing typed is ever run. The figures are those of metrics.mjs (derive), so a dashboard shows the same numbers as
 // the rest of the app. Only totals can be put together, and only subtracted or shared within one kind of total.
 import { METRIC_DEFS, fmtMetric } from './metrics.mjs';
+import { factsOf, sumsOf } from './model.mjs';
 
 // total: the kind of total it is, or null for a share or an average, which can be shown but not worked on.
 const F = (label, total = null, many = null, one = null) => ({ label, total, many, one });
@@ -69,6 +70,18 @@ export function known(figures, feeds) {
   if (!feeds.includes('fleet') && !(out.maintenanceTime > 0)) out.maintenanceTime = null;
   return out;
 }
+// The figures of the whole site or one asset, and which part of it a figure covers where that isn't all: { figures, covers }.
+// The site's figures are its robots', as on the scorecard, but its fault time is that of everything that reports one: a
+// machine's alarms stop work as much as a robot's fault.
+export function figuresOf(M, scope, period) {
+  const inside = M.assets.filter(a => !scope.asset || a.id === scope.asset), feeds = inside.map(a => a.feed), has = f => feeds.includes(f), figures = known(factsOf(M, scope, period), feeds), covers = {};
+  if (figures.faultTime != null && !scope.asset) figures.faultTime = sumsOf(M, { machines: true }, period).faultMin / 60;
+  const who = [has('machine') && 'the machines', has('fleet') && 'the mobile robots and humanoids'].filter(Boolean).join(' and ');
+  if (figures.faultTime != null && has('arm')) covers.faultTime = `Covers ${who} only: robot arms report their stops, not how long a fault lasted.`;
+  if (figures.maintenanceTime != null && (has('arm') || has('machine'))) covers.maintenanceTime = has('fleet') ? 'Covers upkeep the mobile robots and humanoids report, and repairs written down with the hours they took.' : 'Covers only repairs written down with the hours they took.';
+  return { figures, covers, machines: !scope.asset && has('machine') };
+}
+export const coversOf = (key, def, covers) => def ? [...new Set([covers[def.a] && `${FIGURES[def.a].label}: ${covers[def.a][0].toLowerCase()}${covers[def.a].slice(1)}`, covers[def.b] && `${FIGURES[def.b].label}: ${covers[def.b][0].toLowerCase()}${covers[def.b].slice(1)}`].filter(Boolean))].join(' ') : covers[key] || '';
 export const tileText = (key, figures) => figures[key] == null ? 'Not known' : fmtMetric(key, figures[key]);
 // The tiles of a saved dashboard that still mean something: a figure, or 'm:<id>' of a measure that exists.
 export function cleanTiles(tiles, measures = []) {
