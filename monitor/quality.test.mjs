@@ -46,6 +46,7 @@ test('an order\'s record adds up its checks, and a rate is only a percentage fro
   assert.equal(passText({ good: 199, checked: 200 }, 400), '99% good: 199 of 200 checked, of 400 made');
   assert.equal(passText({ good: 0, checked: 0 }, 400), 'None checked of 400 made');
   assert.equal(passText({ good: 3, checked: 3 }, null), '3 good of 3 checked');
+  assert.equal(passText({ good: 0, checked: 0 }, 0), 'None made yet');
 });
 test('rework comes back as good or as scrap, never more than was waiting', () => {
   const r = mend({ good: 5, scrap: 1, rework: 3 }, { good: 2, scrap: 1 });

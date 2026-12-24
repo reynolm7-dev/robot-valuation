@@ -3013,7 +3013,10 @@ body.tvmode .shell { display: block }
 .ql-hold .fderr { flex: 1 1 100%; order: 3; margin: 0 }
 .ql-batch { margin: 18px 0 0; padding-top: 6px; border-top: 1px solid var(--hairline) }
 .ql-batch:first-of-type { border-top: 0; margin-top: 8px }
-.ql-find { display: grid; gap: 6px; max-width: 320px }
+.ql-find { display: grid; gap: 6px; max-width: 320px; margin-bottom: 8px }
+.ql-bars { max-width: 720px }
+.ql td { vertical-align: top }
+@media (min-width: 561px) { .ql td>.quiet { margin-top: -9px } }
 .ql table .n { font-variant-numeric: lining-nums tabular-nums }
 .ql td.ql-acts { white-space: nowrap; text-align: right }
 .ql td.ql-acts button+button { margin-left: 12px }

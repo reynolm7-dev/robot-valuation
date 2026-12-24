@@ -89,7 +89,7 @@ export function record(inspections, order) {
 // Always how many were checked out of how many made. Under 20 checked, the counts and no percentage.
 export function passText({ good, checked }, made = null) {
   const of = made == null ? '' : ` of ${num(made)} made`;
-  if (!checked) return `None checked${of}`;
+  if (!checked) return made === 0 ? 'None made yet' : `None checked${of}`;
   const counts = `${num(good)} ${checked < 20 ? 'good ' : ''}of ${num(checked)} checked${of && `,${of}`}`;
   return checked < 20 ? counts : `${Math.floor(good / checked * 100)}% good: ${counts}`;
 }

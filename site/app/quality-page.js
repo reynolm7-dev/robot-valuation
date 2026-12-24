@@ -61,21 +61,23 @@ function ordersView() {
   const list = items(), inspections = of('inspection'), by = rows(), ids = [...new Set([...jobs().map(j => j.id), ...inspections.map(x => x.order)])];
   const table = ids.map(id => ({ id, x: by.get(id), job: jobs().find(j => j.id === id), r: record(inspections, id) }))
     .sort((a, b) => !!b.r.checked - !!a.r.checked);
-  const held = id => of('hold').some(h => h.open && h.about === `order:${id}`);
+  // An order is marked when it is on hold itself, or a batch recorded on it is.
+  const open = new Set(of('hold').filter(h => h.open).map(h => h.about));
+  const held = t => open.has(`order:${t.id}`) ? 'On hold' : t.r.batches.some(x => open.has(`batch:${x}`)) ? 'Batch on hold' : '';
   const reasons = [...table.flatMap(t => t.r.reasons).reduce((m, r) => m.set(r.why, (m.get(r.why) || 0) + r.n), new Map())].sort((a, b) => b[1] - a[1]).slice(0, 8);
   const waiting = table.filter(t => t.r.rework);
-  const row = t => `<tr><td><a class="rowlink" href="${orderHref(t.id)}"><b>${esc(t.job?.name || 'Order no longer on the list')}</b></a><span class="small muted ql-sub">${esc(t.job?.customer || '')}${held(t.id) ? ` ${status('watch', 'watch', 'On hold')}` : ''}</span></td>
+  const row = t => `<tr><td><a class="rowlink" href="${orderHref(t.id)}"><b>${esc(t.job?.name || 'Order no longer on the list')}</b></a><span class="small muted ql-sub">${esc(t.job?.customer || '')}${held(t) ? ` ${status('watch', 'watch', held(t))}` : ''}</span></td>
 <td>${esc(passText(t.r, made(t.x)))}</td><td class="n">${t.r.checked ? num(t.r.scrap) : '<span class="muted">Not checked</span>'}</td><td class="n">${t.r.rework ? num(t.r.rework) : ''}</td>
 <td>${t.r.reasons[0] ? `${esc(t.r.reasons[0].why)} <span class="muted">${num(t.r.reasons[0].n)}</span>` : ''}</td></tr>`;
   frame({ lead: leadText(list, inspections.length), actions: jobs().length ? '<a class="btn" href="#/quality/read">Read in results</a>' : '<a class="btn" href="#/jobs">Add an order first</a>',
     body: `${needsHtml(list)}<h2>Record by order</h2>${table.length ? `<table class="stack-sm"><thead><tr><th scope="col">Order</th><th scope="col">Good of checked, of made</th><th scope="col">Scrap</th><th scope="col">To rework</th><th scope="col">Main reason</th></tr></thead><tbody>${table.map(row).join('')}</tbody></table>`
       : '<p class="muted">No orders yet. Results are kept against an order, so add one on <a href="#/jobs">Orders</a> first.</p>'}
-${reasons.length ? `<h2>Why parts failed</h2><p class="small muted">Parts scrapped or sent to rework, across every order above, by the reason given.${waiting.length ? ` Still to rework: ${waiting.map(t => `<a href="${orderHref(t.id)}">${esc(t.job?.name || t.id)} ${num(t.r.rework)}</a>`).join(', ')}.` : ''}</p>${hbars(reasons.map(([label, value]) => ({ label, value })))}` : ''}` });
+${reasons.length ? `<h2>Why parts failed</h2><p class="small muted">Parts scrapped or sent to rework, across every order above, by the reason given.${waiting.length ? ` Still to rework: ${waiting.map(t => `<a href="${orderHref(t.id)}">${esc(t.job?.name || t.id)} ${num(t.r.rework)}</a>`).join(', ')}.` : ''}</p><div class="ql-bars">${hbars(reasons.map(([label, value]) => ({ label, value })))}</div>` : ''}` });
 }
 
 // ---- One order --------------------------------------------------------------------------------------------------------------
-function holdForm(about, id = 'qlHold') {
-  return `<details class="ql-more" id="${id}"><summary>Put on hold</summary><form data-hold="${esc(about)}"><label>Why is it on hold?<input name="why" maxlength="200" autocomplete="off" placeholder="For example: burrs found on the last tray"></label>${errLine}<div><button type="submit" class="secondary">Put on hold</button></div>
+function holdForm(about) {
+  return `<details class="ql-more"><summary>Put on hold</summary><form data-hold="${esc(about)}"><label>Why is it on hold?<input name="why" maxlength="200" autocomplete="off" placeholder="For example: burrs found on the last tray"></label>${errLine}<div><button type="submit" class="secondary">Put on hold</button></div>
 <p class="small muted">A hold is a note for people. It stops no machine and no order by itself.</p></form></details>`;
 }
 function holdsHtml(list) {
@@ -97,7 +99,9 @@ function wireHolds() {
 function orderView(id) {
   const job = jobs().find(j => j.id === id), r = record(of('inspection'), id), x = rows().get(id);
   if (!job && !r.list.length) return frame({ title: 'Order not found', back: ['#/quality', 'Quality'], lead: 'No order with that number is on the list, and nothing was checked against it.', body: '' });
-  const name = job?.name || 'Order no longer on the list', holds = of('hold').filter(h => h.about === `order:${id}`).sort((a, b) => b.open - a.open);
+  const name = job?.name || 'Order no longer on the list', mine = `order:${id}`;
+  // Its own holds, and those on a batch recorded on it.
+  const holds = of('hold').filter(h => h.about === mine || r.batches.some(b => h.about === `batch:${b}`)).sort((a, b) => b.open - a.open), ownOpen = holds.some(h => h.open && h.about === mine);
   const links = [...new Set(r.list.flatMap(i => i.links || []))], matched = r.list.find(i => i.links)?.matched;
   const figure = (w, v, says = '') => `<div><span class="small muted">${w}</span><b>${v}</b>${says ? `<span class="small muted">${says}</span>` : ''}</div>`;
   frame({ title: name, back: ['#/quality', 'Quality'], sub: esc([job?.customer, job && `${num(job.qty)} ordered`].filter(Boolean).join(', ')) + '.', lead: `${passText(r, made(x))}.`,
@@ -110,7 +114,7 @@ ${r.list.length ? `<h2>Checks</h2><table class="stack-sm"><thead><tr><th scope="
     `<tr><td>${esc(day(i.at))}</td><td class="n">${num(i.good)}</td><td class="n">${num(i.scrap)}</td><td class="n">${num(i.rework || 0)}</td><td>${i.batch ? esc(i.batch) : '<span class="muted">Not recorded</span>'}</td><td>${esc(i.by || 'Someone')}</td><td><button type="button" class="quiet" data-drop="${esc(i.id)}" aria-label="Remove the check of ${esc(day(i.at))}${i.batch ? `, batch ${esc(i.batch)}` : ''}">Remove</button></td></tr>`).join('')}</tbody></table>` : ''}
 ${job ? `<details class="ql-more"><summary>Add a check by hand</summary><form id="qlAdd"><div class="ql-three"><label>Good<input name="good" type="number" min="0" inputmode="numeric"></label><label>Scrap<input name="scrap" type="number" min="0" inputmode="numeric"></label><label>To rework<input name="rework" type="number" min="0" inputmode="numeric"></label></div>
 <div class="ql-two"><label>Reason for any that failed<input name="why" maxlength="80" autocomplete="off"></label><label>Material batch (optional)<input name="batch" maxlength="40" autocomplete="off"></label></div>${errLine}<div><button type="submit" class="secondary">Keep the check</button></div></form></details>
-${holds.some(h => h.open) ? '' : holdForm(`order:${id}`)}` : ''}
+${ownOpen ? '' : holdForm(mine)}` : ''}
 ${holdsHtml(holds.filter(h => !h.open))}` });
   wireHolds();
   onSubmit($('qlMend'), async fd => {
@@ -274,7 +278,7 @@ function traceView() {
     return `<section class="ql-batch" data-batch="${esc(b.name.toLowerCase())}"><h3>${esc(b.name)}</h3>${holds.some(h => h.open) ? holdsHtml(holds.filter(h => h.open)) : ''}
 ${b.orders.length ? `<table class="stack-sm"><thead><tr><th scope="col">Order</th><th scope="col">Customer or order number</th><th scope="col">Parts checked</th><th scope="col">Failed</th></tr></thead><tbody>${b.orders.map(o =>
       `<tr><td>${o.name ? `<a class="rowlink" href="${orderHref(o.id)}"><b>${esc(o.name)}</b></a>` : missing}</td><td>${o.customer ? esc(o.customer) : missing}</td><td class="n">${num(o.checked)}</td><td class="n">${num(o.scrap + o.rework)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No check records this batch, so no order can be traced to it.</p>'}
-${holds.some(h => h.open) ? '' : holdForm(`batch:${b.name}`, '')}${holdsHtml(holds.filter(h => !h.open))}</section>`; };
+${holds.some(h => h.open) ? '' : holdForm(`batch:${b.name}`)}${holdsHtml(holds.filter(h => !h.open))}</section>`; };
   frame({ view: 'trace', lead, body: `${t.batches.length ? `<label class="search ql-find">Find a batch<input type="search" id="qlQ" value="${esc(asked)}" autocomplete="off"></label>${t.batches.map(batch).join('')}<p class="muted" id="qlNone" hidden>No batch by that name was recorded.</p>` : ''}
 ${loose ? `<h2>Where the trace stops</h2><p>${num(loose)} checked ${pl(loose, 'part has', 'parts have')} no material batch recorded, on ${esc(t.untraced.map(o => o.name || 'an order no longer listed').join(', '))}. ${pl(loose, 'It', 'They')} could be from any batch.</p>` : ''}
 <p class="small muted">Only links that were recorded are shown. A check reaches an order; it does not show the order was delivered.</p>` });
