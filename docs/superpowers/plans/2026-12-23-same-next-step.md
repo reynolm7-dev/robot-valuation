@@ -47,7 +47,7 @@
 - Produces: `nextStep(item | null, { href }) -> { do, text, href?, more: [{ do, text, href? }] }`, where `do` is `answer | approve | record | take | done | close | settle | dismiss | open | again | null`; `problemStep(state)`; `inbox({ …, standing: Map<issueId, state> })`, which sets `item.stands`; `findItem(B, id)` and `itemOn(B, subject)` from `inbox.mjs`, each `-> item | null`.
 
 - [x] **Step 1: Write the failing tests for `nextStep` and `problemStep`, see them fail, write the rule** (49 tests pass across the three engine files)
-- [ ] **Step 2: Write the failing tests for the two lookups**
+- [x] **Step 2: Write the failing tests for the two lookups**
 
 ```js
 test('a page finds an item by its id, and the worst one on a robot', () => {
@@ -60,11 +60,12 @@ test('a page finds an item by its id, and the worst one on a robot', () => {
 });
 ```
 
-- [ ] **Step 3: Run `node --test monitor/inbox.test.mjs`.** Expected: FAIL, `itemOn` is not exported
-- [ ] **Step 4: Add `findItem` and `itemOn` to `monitor/inbox.mjs`.** Search `action`, `review`, `approval` and `hand`; `itemOn` sorts by severity, then list order; `findItem` normalises the id with the file's `idOf`
-- [ ] **Step 5: Pass `standing` from `inboxMore()` in `app.js`.** Keys are `issueKey` ids of open records from `recordNow()`. For robot arms, a latest repair whose `fixCheck(f).status` is `still` gives `still` without loading the record. `recordNow()` also loads the record when any stored finding has an `answer`, and redraws once when a state other than `new` arrives. A failed load leaves `standing` empty
-- [ ] **Step 6: Run `npm test` and `npm run build`.** Expected: 0 failures; the build reports that all links resolve
-- [ ] **Step 7: Commit** `Say where each problem stands, for the next step`
+- [x] **Step 3: Run `node --test monitor/inbox.test.mjs`.** Expected: FAIL, `itemOn` is not exported
+- [x] **Step 4: Add `findItem` and `itemOn` to `monitor/inbox.mjs`.** Search `action`, `review`, `approval` and `hand`; `itemOn` sorts by severity, then list order; `findItem` normalises the id with the file's `idOf`
+- [x] **Step 5: Pass `standing` from `inboxMore()` in `app.js`.** Keys are `issueKey` ids of open records from `recordNow()`. For robot arms, a latest repair whose `fixCheck(f).status` is `still` gives `still` without loading the record. `recordNow()` also loads the record when any stored finding has an `answer`, and redraws once when a state other than `new` arrives. A failed load leaves `standing` empty
+  Built without the `fixCheck` shortcut: `standing` comes only from the findings record. The shortcut could disagree with the finding's own page, both ways, and the card, the panel and that page must agree.
+- [x] **Step 6: Run `npm test` and `npm run build`.** Expected: 0 failures; the build reports that all links resolve
+- [x] **Step 7: Commit** `Say where each problem stands, for the next step`
 
 ### Task 2: One press to answer, and an undo that takes back both entries
 
@@ -75,15 +76,15 @@ test('a page finds an item by its id, and the worst one on a robot', () => {
 **Interfaces:**
 - Produces: `askReal(item, answer = '', { owner = '', due = '' } = {}) -> { findings, wrong, owner, due } | {} | { answered: true } | null`; `takeOn(…) -> { task, undo } | { wrong: true, undo } | { answered: true } | null`, with `undo: () => Promise<void>`.
 
-- [ ] **Step 1: Change `inbox.cjs` to the new dialog, and watch it fail.** Replace each `input[value=…]` choice with `dialog [data-answer=right|partly|wrong]`. The owner is typed in the dialog under "Set an owner and a due date". Keep every existing assertion except "and needs an answer", since there is no empty submit any more
-- [ ] **Step 2: Add the double press to `nextstep.cjs`**
+- [x] **Step 1: Change `inbox.cjs` to the new dialog, and watch it fail.** Replace each `input[value=…]` choice with `dialog [data-answer=right|partly|wrong]`. The owner is typed in the dialog under "Set an owner and a due date". Keep every existing assertion except "and needs an answer", since there is no empty submit any more
+- [x] **Step 2: Add the double press to `nextstep.cjs`**
 
 ```js
 await d.locator('dialog [data-answer=right]').dblclick(); await d.waitForTimeout(500);
 await go(d, 'tasks'); ok(await d.locator('.wk-grp:has(#wkOpen) .wk-row').count() === 1, 'a double press makes one task');
 ```
 
-- [ ] **Step 3: Rebuild the `askReal` dialog.** Heading `#realH` "Is it a real problem?", then the evidence, then "What would be done: " with `item.next` when there is one. Buttons:
+- [x] **Step 3: Rebuild the `askReal` dialog.** Heading `#realH` "Is it a real problem?", then the evidence, then "What would be done: " with `item.next` when there is one. Buttons:
 
 | Button | Look | Result |
 |---|---|---|
@@ -94,9 +95,9 @@ await go(d, 'tasks'); ok(await d.locator('.wk-grp:has(#wkOpen) .wk-row').count()
 | "Cancel" | Quiet | Resolves `null`, as Escape does |
 
   The heading takes focus on opening. A `details` holds the Owner and Due fields. Buttons are disabled after the first valid press
-- [ ] **Step 4: Return `undo` from `takeOn`.** It removes the new task by id and puts back that one finding's earlier stored entry (or removes the entry when there was none), in a single `saveLists`; other entries are left alone. The owner and due date from the dialog win over the caller's
-- [ ] **Step 5: Run `node tools/checks/inbox.cjs http://127.0.0.1:8130/` against a fresh build.** Expected: `inbox: all fine`
-- [ ] **Step 6: Commit** `Answer and approve in one press, and undo both`
+- [x] **Step 4: Return `undo` from `takeOn`.** It removes the new task by id and puts back that one finding's earlier stored entry (or removes the entry when there was none), in a single `saveLists`; other entries are left alone. The owner and due date from the dialog win over the caller's
+- [x] **Step 5: Run `node tools/checks/inbox.cjs http://127.0.0.1:8130/` against a fresh build.** Expected: `inbox: all fine`
+- [x] **Step 6: Commit** `Answer and approve in one press, and undo both`
 
 ### Task 3: The Overview card and panel
 
@@ -110,16 +111,16 @@ await go(d, 'tasks'); ok(await d.locator('.wk-grp:has(#wkOpen) .wk-row').count()
   - `stepHtml(step, id, { quiet = false, more = true } = {}) -> string`. The main action has class `nstep` and `data-next="<do>"` with `data-item="<id>"`; it is an `<a class="btn nstep">` when the step has an `href`, and `<p class="nstep nwait" role="status">` when `do` is null. `quiet` makes it `secondary`
   - `runStep(data, item, what, { by, owner = '' }) -> { did: 'task' | 'wrong' | 'repair' | 'nothing' | 'closed' | 'settled', text, undo? } | null`. `record` and `done` go through `finishTask`
 
-- [ ] **Step 1: Run `nextstep.cjs`.** Expected: FAIL, no `#ovCard .nstep` (seen)
-- [ ] **Step 2: Add the failing checks for Review Focus 2 to 5 to `nextstep.cjs`**
+- [x] **Step 1: Run `nextstep.cjs`.** Expected: FAIL, no `#ovCard .nstep` (seen)
+- [x] **Step 2: Add the failing checks for Review Focus 2 to 5 to `nextstep.cjs`**
   - Saving fails: on the practice customer (`trial-backend.cjs`, stage `trial`), abort the `monitor_save_settings` request and approve. An error message shows, `.nstep` is enabled and still reads "Say if it is a real problem"
   - Two problems: pick a robot with two in the mixed demo. The card names the worst, and "Also found" in the panel links to the other's finding
   - The record cannot load: abort `**/chunks/findings-*.js`, open the shop demo and press `.nstep`. The Overview is drawn, an error message shows, and there is no uncaught error
   - Long name: a robot named with 60 characters, at 390px. `#ovCard` has `scrollWidth <= clientWidth`
-- [ ] **Step 3: Write `stepHtml` and `runStep`, and use them in the card and the panel.** The card keeps "Why" (`#ovCardWhy`) as a quiet button; with no problem the main action is "Open the full record" and "Details" is quiet. The card shows "What to do: " with `item.next` when the step is `approve`. In the panel "Open its record" stays secondary
-- [ ] **Step 4: After a step, repaint in place and focus the new `.nstep`.** `did: 'task'` shows the undo bar with `undo`; `wrong` redraws the page. Remove `mainAct`, `makeTask` and the `fcmain`, `fpmain`, `fcmaindone` and `fpmaindone` classes from `command.js` and `app.css`
-- [ ] **Step 5: Run `nextstep.cjs`.** Expected: every line up to "One wording on every page" is `ok`, at 1440 and 390, including `6 presses to a recorded repair`
-- [ ] **Step 6: Commit** `One main button on the Overview's card and panel`
+- [x] **Step 3: Write `stepHtml` and `runStep`, and use them in the card and the panel.** The card keeps "Why" (`#ovCardWhy`) as a quiet button; with no problem the main action is "Open the full record" and "Details" is quiet. The card shows "What to do: " with `item.next` when the step is `approve`. In the panel "Open its record" stays secondary
+- [x] **Step 4: After a step, repaint in place and focus the new `.nstep`.** `did: 'task'` shows the undo bar with `undo`; `wrong` redraws the page. Remove `mainAct`, `makeTask` and the `fcmain`, `fpmain`, `fcmaindone` and `fpmaindone` classes from `command.js` and `app.css`
+- [x] **Step 5: Run `nextstep.cjs`.** Expected: every line up to "One wording on every page" is `ok`, at 1440 and 390, including `6 presses to a recorded repair`
+- [x] **Step 6: Commit** `One main button on the Overview's card and panel`
 
 ### Task 4: The other panels and records
 
@@ -130,8 +131,8 @@ await go(d, 'tasks'); ok(await d.locator('.wk-grp:has(#wkOpen) .wk-row').count()
 **Interfaces:**
 - Consumes: `stepHtml`, `runStep`, `itemOn`, `findItem`.
 
-- [ ] **Step 1: Run `nextstep.cjs`.** Expected: FAIL at `#vpanel .nstep`
-- [ ] **Step 2: Place the step on each surface**
+- [x] **Step 1: Run `nextstep.cjs`.** Expected: FAIL at `#vpanel .nstep`
+- [x] **Step 2: Place the step on each surface**
 
 | Surface | Item | Placement |
 |---|---|---|
@@ -142,9 +143,9 @@ await go(d, 'tasks'); ok(await d.locator('.wk-grp:has(#wkOpen) .wk-row').count()
 | Order | `findItem(B, 'order:<id>')` | Its own page does not offer "Open the order": it shows "Make a task" solid, then "Mark done". "Share with the customer" is secondary while the order is late, solid otherwise |
 | George's page | `findItem` on the suggestion's issue, else the suggestion | Replaces "Approve" on each card, secondary after the first |
 
-- [ ] **Step 3: Change the sentence above the record's suggestions** to "Approving makes a task for a person, listed on Tasks. Nothing is sent to the robot." (or "machine")
-- [ ] **Step 4: Run `nextstep.cjs`.** Expected: the map, robot, record and order lines are `ok`; Today and Tasks still fail
-- [ ] **Step 5: Commit** `The same next step on the map, records, orders and George's page`
+- [x] **Step 3: Change the sentence above the record's suggestions** to "Approving makes a task for a person, listed on Tasks. Nothing is sent to the robot." (or "machine")
+- [x] **Step 4: Run `nextstep.cjs`.** Expected: the map, robot, record and order lines are `ok`; Today and Tasks still fail
+- [x] **Step 5: Commit** `The same next step on the map, records, orders and George's page`
 
 ### Task 5: Today and Tasks
 
@@ -155,12 +156,12 @@ await go(d, 'tasks'); ok(await d.locator('.wk-grp:has(#wkOpen) .wk-row').count()
 **Interfaces:**
 - Consumes: `stepHtml(…, { quiet: true })`, `runStep`.
 
-- [ ] **Step 1: Run `nextstep.cjs`.** Expected: FAIL at `.todo … .nstep`
-- [ ] **Step 2: Today.** `.nstep` replaces "Take it" and passes `owner: myName()`, so the task is still in that person's name. "Done" (`[data-st=done]`) stays
-- [ ] **Step 3: Tasks, waiting rows.** `answer` is a plain `.nstep` that opens the question. `approve` and `take` keep the owner and due form in `details.wk-approve`, with `.nstep` on its `summary`. "Not a problem", "Dismiss" and "Done" stay as they are
-- [ ] **Step 4: Tasks, open rows.** A task about a problem reads "Record the repair"; any other reads "Mark done". Both keep `[data-close]`, and "Put back" stays
-- [ ] **Step 5: Run the three checks.** Expected: `next step: all fine`, `inbox: all fine`, and no failure in `findings.cjs`
-- [ ] **Step 6: Commit** `The same next step on Today and Tasks`
+- [x] **Step 1: Run `nextstep.cjs`.** Expected: FAIL at `.todo … .nstep`
+- [x] **Step 2: Today.** `.nstep` replaces "Take it" and passes `owner: myName()`, so the task is still in that person's name. "Done" (`[data-st=done]`) stays
+- [x] **Step 3: Tasks, waiting rows.** `answer` is a plain `.nstep` that opens the question. `approve` and `take` keep the owner and due form in `details.wk-approve`, with `.nstep` on its `summary`. "Not a problem", "Dismiss" and "Done" stay as they are
+- [x] **Step 4: Tasks, open rows.** A task about a problem reads "Record the repair"; any other reads "Mark done". Both keep `[data-close]`, and "Put back" stays
+- [x] **Step 5: Run the three checks.** Expected: `next step: all fine`, `inbox: all fine`, and no failure in `findings.cjs`
+- [x] **Step 6: Commit** `The same next step on Today and Tasks`
 
 ### Task 6: Prove it, write it down, push the branch
 
@@ -168,8 +169,8 @@ await go(d, 'tasks'); ok(await d.locator('.wk-grp:has(#wkOpen) .wk-row').count()
 - Modify: `tools/checks/run-all.mjs`, `docs/platform/26-implementation-plan.md` (U2), `brain/inbox.md`, `brain/index.md`
 - Create: `brain/next-step.md`
 
-- [ ] **Step 1: Add `nextstep.cjs` to `CHECKS` in `run-all.mjs`** as "the same next step on every page, six presses to a recorded repair"
-- [ ] **Step 2: Run `npm test`, `npm run build` and `npm run check:site`.** Expected: 0 failures and `All site checks passed`, with start-up under 160 KB
-- [ ] **Step 3: Look at the card, question, panel, Today and Tasks** at 1440 and 390, light and dark. Fix anything cut off, overlapping or out of line
-- [ ] **Step 4: Update the brief and `brain/`.** The brief records what was built and the dialog decision. `brain/next-step.md` says where the rule lives and that a new surface uses `stepHtml` and `runStep`
+- [x] **Step 1: Add `nextstep.cjs` to `CHECKS` in `run-all.mjs`** as "the same next step on every page, six presses to a recorded repair"
+- [x] **Step 2: Run `npm test`, `npm run build` and `npm run check:site`.** Expected: 0 failures and `All site checks passed`, with start-up under 160 KB
+- [x] **Step 3: Look at the card, question, panel, Today and Tasks** at 1440 and 390, light and dark. Fix anything cut off, overlapping or out of line
+- [x] **Step 4: Update the brief and `brain/`.** The brief records what was built and the dialog decision. `brain/next-step.md` says where the rule lives and that a new surface uses `stepHtml` and `runStep`
 - [ ] **Step 5: Commit, push `claude/ux-next-step`, and confirm GitHub's test run passes.** Then ask the owner about `main`

@@ -69,6 +69,27 @@ test('a robot in fault with nothing read has no finding, so it becomes a task', 
   assert.deepEqual([s.do, s.text, s.more], ['take', 'Make a task', []]);
 });
 
+test('a rule\'s to-do that no finding stands behind is made a task or marked done, whatever check it names', () => {
+  for (const id of ['R1:Any check', 'R1:Joint current', 'R1:Grip time']) {
+    const rules = [{ key: 'r|R1|d', id, sev: 'attn', title: 'Cell 1: Grip time at Watch', fact: 'From the rule Slow grip', href: '#/robot/R1' }], s = step({ issues: [], rules });
+    assert.deepEqual([s.do, s.text, s.more.map(x => x.do)], ['take', 'Make a task', ['settle']], id);
+    const work = addTask([], { title: 'Check it', issue: id }, by), t = step({ issues: [], rules, work });
+    assert.deepEqual([t.do, t.text], ['done', 'Mark done'], `${id}, once it is a task`);
+  }
+  const listed = step({ rules: [{ key: 'r', id: 'R1:Grip time', sev: 'attn', title: 'x' }] });
+  assert.equal(listed.do, 'answer', 'a problem the floor lists is the one that counts');
+});
+
+test('a task made from a mark only a lens draws is marked done: there is no finding to record a repair on', () => {
+  for (const what of ['safety', 'lost', 'request', 'service']) {
+    const task = addTask([], { title: 'Check it', issue: `R1:${what}` }, by)[0];
+    assert.equal(nextStep({ id: task.issue }).do, 'take', what);
+    assert.deepEqual([nextStep({ id: task.issue, task }).do, nextStep({ id: task.issue, task }).text], ['done', 'Mark done'], what);
+  }
+  const task = addTask([], { title: 'Check it', issue: 'R1:Safety stops' }, by)[0];
+  assert.equal(nextStep({ id: task.issue, task }).do, 'record', 'a real finding\'s task still asks for the repair');
+});
+
 test('a robot or machine at its normal opens its full record', () => {
   assert.deepEqual(nextStep(null, { href: '#/robot/R1' }), { do: 'open', text: 'Open the full record', href: '#/robot/R1', more: [] });
 });

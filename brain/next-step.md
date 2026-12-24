@@ -8,6 +8,12 @@ finding's own page (`nextOf()` in `ledger.mjs`).
   `onFloor` in `command.js`, for marks that only a lens draws.
 - **Bind `button[data-next]`**, not `[data-next]`: links carry it too.
 - **`dismiss`, `again` and `open` are the page's to handle.** `runStep` returns null for them. Dismiss needs `reasonForm()`.
+- **`isFinding(item)` in `steps.mjs` is the one test for "there is a finding behind this".** A rule's to-do and a task made from a
+  safety, lost output or request mark have none: they are marked done, and no repair is asked about.
+- **Look the item up again at the press**, and pass it even when it is null. `runStep` answers "settled" when the item no longer asks for
+  that step. `itemFor(B, task)` finds the item of an open task.
+- **Redraw after a save through `pressStep()` or `ifHere()`** (`command.js`). Someone may have gone to another page while it saved.
+- **A record's head has the step** (`record-head.js`, loaded with the drawings). Rows below a solid head button are quiet.
 - **One solid button in a panel.** In lists pass `quiet: true`, which draws the secondary button.
 - **Pass `button` to `runStep`.** It holds it with `aria-busy`, not `disabled`, so the question can give focus back.
 
@@ -15,10 +21,12 @@ Traps met while building it:
 
 - `standing` comes only from the findings record ([[findings-record]]). A shortcut through an arm's own repair check could
   disagree with the finding's page, both ways, so it went.
-- An `answer` press never approves. With nothing left to ask it saves nothing and says someone has answered. An approval must
-  come from a button that says approve.
-- A page with its own Undo removes the old bar after a later step. The old Undo would take back only half.
+- An `answer` press never approves. With nothing left to ask it saves nothing. It says someone has answered only when there is an
+  answer. An approval must come from a button that says approve.
+- The old Undo bar goes as the next step starts. It would take back only half. Today and Tasks have no Undo bar.
 - A double click's second press can land on whatever has taken the button's place. `runStep` drops it.
+- `frameSections()` moves an `h2`'s id to the window it makes. To focus such a heading use `#id h2`, or its section, with `tabindex="-1"`.
+- A redraw that is put right at once passes a check of the page's end state: `mapStays()` in the check watches every change.
 - To test "the record cannot load", block `{findings,repair}-*.js`: the record's code is in a shared chunk.
 
 Checked by `monitor/nextstep.test.mjs` and `tools/checks/nextstep.cjs`.

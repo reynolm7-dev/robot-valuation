@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inbox, countsText, takeUp, settle, findItem, itemOn, standingOf, checkingOf } from './inbox.mjs';
+import { inbox, countsText, takeUp, settle, findItem, itemOn, itemFor, standingOf, checkingOf } from './inbox.mjs';
 import { rankIssues } from './issues.mjs';
 import { suggestionsFrom, checkSuggestions, followupsFrom, named, addTask, approve, closeTask, takeBack } from './work.mjs';
 import { findingHref, textFor } from './steps.mjs';
@@ -174,4 +174,21 @@ test('once the findings record is read, it alone says which repairs are being ch
   const b = inbox({ issues, checking: checkingOf(record, asTold), standing: standingOf(record), now });
   assert.equal(findItem(b, 'R3:Safety stops').stands, 'new');
   assert.equal(findItem(b, 'R1:Grip time').stands, 'checking');
+});
+
+test('a rule does not bring back a problem somebody closed as no problem', () => {
+  const rule = { key: 'k', id: 'R1:Grip time', sev: 'attn', title: 'Cell 1: Grip time at Watch', fact: '', href: '#/robot/R1' };
+  assert.equal(inbox({ rules: [rule], now }).counts.total, 1);
+  assert.equal(inbox({ rules: [rule], skip: ['R1:Grip time'], now }).counts.total, 0);
+  assert.equal(inbox({ rules: [{ ...rule, id: '' }], skip: ['R1:Grip time'], now }).counts.total, 1, 'one about no problem stays');
+});
+
+test('a task is drawn from its own item, and stands for itself when the list has none', () => {
+  const [a, b] = ['First', 'Second'].map((title, k) => addTask([], { title, issue: 'R3:Safety stops' }, { by: 'Tom', now: now - k })[0]);
+  const own = itemFor(inbox({ issues, work: [a], now }), a);
+  assert.deepEqual([own.id, own.name, own.task.id], ['R3:Safety stops', 'Cell 3', a.id]);
+  const B = inbox({ issues, work: [a, b], now });
+  assert.deepEqual([a, b].map(t => itemFor(B, t).task.id), [a.id, b.id], 'two on one problem: each keeps its own');
+  const [loose] = addTask([], { title: 'Sweep up' }, { by: 'Tom', now });
+  assert.deepEqual([itemFor(B, loose).id, itemFor(B, loose).title, itemFor(B, loose).name], [loose.id, 'Sweep up', '']);
 });

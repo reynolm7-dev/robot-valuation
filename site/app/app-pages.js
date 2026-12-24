@@ -42,8 +42,8 @@ import { HEADLINE, METRICS, STATES, fleetTally, headline, change, signedOff, rob
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machineSections, machineLevel, machineNote } from './machines-ui.js';
 import { armParts, armSlots, armEvents, machineParts, machineSlots, machineEvents } from './engine/workspace.js';
-import { profileHtml, agentKit, learnNote, moneyFigs, ownCosts, basis, siteInbox, stepOn, whatHtml, pressStep } from './command.js';
-import { findItem, itemOn } from './engine/inbox.js';
+import { profileHtml, agentKit, learnNote, moneyFigs, ownCosts, basis, siteInbox, stepOn, whatHtml, pressStep, ifHere } from './command.js';
+import { findItem, itemOn, itemFor } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { art } from './art.js';
 import { doing } from './marks.js';
@@ -348,8 +348,9 @@ async function robotPage(serial, sub) {
   const spec = esc([r.robot?.model, r.serial && `serial ${r.serial}`, r.robot?.software].filter(Boolean).join(', '));
   const acts = `<a class="btn secondary" href="${base}/timeline">Comment</a>${a?.stops?.length ? `<a class="btn secondary" href="${base}/faults">Note a cause</a>` : ''}`;
   const lvl = a?.now ? worst(a.findings) : 'learning';
-  const head = pageHead({ back: ['#/fleet', 'Fleet'], title: nameOf(r), sub: spec, actions: acts,
-    status: a?.now ? `<span class="badge lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}</span>` : '<span class="badge lvl learning">Learning</span>' });
+  const N = art.headStep(r.serial, base);
+  const head = `${pageHead({ back: ['#/fleet', 'Fleet'], title: nameOf(r), lead: N.lead, sub: spec, actions: `${N.html}${acts}`,
+    status: a?.now ? `<span class="badge lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}</span>` : '<span class="badge lvl learning">Learning</span>' })}${N.what}`;
   const site = state.site, j = a?.charts?.joint ?? 0;
   const rep = a?.now ? repeatedLines(a.stops) : [];
   const reports = state.data.reports.filter(x => reportRobot(x) === r.serial);
@@ -391,8 +392,8 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
   const m = { id: r.serial, kind: 'arm', name: nameOf(r), base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: art.dayStartIn(site.timezone),
     parts: W.parts, slots: W.slots, events: W.events, workWord: 'Producing', makerNote: makerNote(r.robot?.model),
     drawNote: 'A drawing of a six-joint arm of this kind, not a picture of this one.',
-    lead: !live ? 'Still learning this robot\'s normal.' : lvl === 'ok' ? 'Nothing needs attention this week.' : `${a.findings.filter(f => f.level === lvl).map(f => esc(sayCheck(f))).slice(0, 2).join('. ')}.`,
-    suggestHtml: () => (sg = suggestBlock(r.serial)).html,
+    lead: N.lead ? '' : !live ? 'Still learning this robot\'s normal.' : lvl === 'ok' ? 'Nothing needs attention this week.' : `${a.findings.filter(f => f.level === lvl).map(f => esc(sayCheck(f))).slice(0, 2).join('. ')}.`,
+    suggestHtml: () => (sg = suggestBlock(r.serial, 'robot', N.solid)).html,
     machineHtml: () => live ? `<h2 class="ws-h2">How it is this week</h2>${body.health()}` : learning,
     dayHtml: () => live ? `<h2 class="ws-h2">This week by shift</h2>${body.production()}<h2 class="ws-h2">Over the weeks</h2>${body.profile()}` : '',
     record: {
@@ -420,7 +421,7 @@ ${compareChart('Joint current while moving against each robot\'s normal', [[`${n
     $('cmpWith').onchange = show;
   }
   const draw = () => { page(`${head}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(r.serial)}"`)}`, 'robots', 'wide', document.querySelector('.ws-views') ? '.ws-views' : null);
-    art.bindWorkspace(m, sub, draw); };
+    art.bindWorkspace(m, sub, draw); art.bindHead(r.serial, () => robotPage(serial, sub)); };
   draw();
 }
 
@@ -485,13 +486,14 @@ function machineRoute(id, sub) {
   const W = (M._ws?.n === M.hours.length ? M._ws : (M._ws = { n: M.hours.length, parts: machineParts(M, M.hours), slots: machineSlots(M.hours), events: machineEvents(M.hours) }));
   let sg = null;
   const l = machineLevel(a), kind = MACHINE_KINDS[M.machine.kind]?.label || M.machine.kind;
-  const head = pageHead({ back: ['#/fleet', 'Fleet'], title: M.machine.name, sub: esc([kind, M.machine.model].filter(Boolean).join(', ')),
-    status: `<span class="badge lvl ${l}">${mark(l)} ${LEVEL[l] || 'Learning'}</span>` });
+  const N = art.headStep(`m:${id}`, base);
+  const head = `${pageHead({ back: ['#/fleet', 'Fleet'], title: M.machine.name, lead: N.lead, sub: esc([kind, M.machine.model].filter(Boolean).join(', ')), actions: N.html,
+    status: `<span class="badge lvl ${l}">${mark(l)} ${LEVEL[l] || 'Learning'}</span>` })}${N.what}`;
   const m = { id: `m:${id}`, kind: 'machine', machine: M.machine, name: M.machine.name, base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: art.dayStartIn(site.timezone),
     parts: W.parts, slots: W.slots, events: W.events, workWord: 'Running',
     drawNote: `A drawing of a ${/^[A-Z]{2}/.test(kind) ? kind : kind.toLowerCase()} of this kind, not a picture of this one.`,
-    lead: !a?.now ? 'Still learning this machine\'s normal.' : l === 'ok' ? `Running normally: ${esc(machineNote(a))}.` : `Needs a look: ${esc(machineNote(a))}.`,
-    suggestHtml: () => (sg = suggestBlock(`m:${id}`, 'machine')).html,
+    lead: N.lead ? '' : !a?.now ? 'Still learning this machine\'s normal.' : l === 'ok' ? `Running normally: ${esc(machineNote(a))}.` : `Needs a look: ${esc(machineNote(a))}.`,
+    suggestHtml: () => (sg = suggestBlock(`m:${id}`, 'machine', N.solid)).html,
     machineHtml: () => `<h2 class="ws-h2">How it is this week</h2>${sec.findings.replace('<h2>Findings this week</h2>', '')}${sec.signals}`,
     dayHtml: () => `${sec.time ? `<h2 class="ws-h2">This week</h2>${sec.time.replace('<h2>Where its time went</h2>', '')}` : ''}<h2 class="ws-h2">Over the weeks</h2>${profileHtml(`m:${id}`)}`,
     record: {
@@ -500,11 +502,11 @@ function machineRoute(id, sub) {
       notes: ['Notes', () => `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`] },
     after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); if (view === 'machine' && sg) bindSuggest(`m:${id}`, sg, () => machineRoute(id, sub)); } };
   const draw = () => { page(`${head}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(m.id)}"`)}`, 'robots', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(m.id)}"]`) ? '.ws-views' : null);
-    art.bindWorkspace(m, sub, draw); };
+    art.bindWorkspace(m, sub, draw); art.bindHead(m.id, () => machineRoute(id, sub)); };
   draw();
 }
 // What George suggests for one robot or machine, on its record's Machine view. Each suggestion and open task has its next
-// step (engine/nextstep.js), the first one solid; Dismiss asks why and keeps the answer. Nothing is sent to the machine.
+// step (engine/nextstep.js), the first one solid unless the page's head has a solid one (loud); Dismiss asks why and keeps the answer. Nothing is sent to the machine.
 let lastDismissed = null;
 const nowS = () => Math.floor(Date.now() / 1000);
 // What a suggestion or a task says, without the robot's name: the page already names it. x: { title, says? }.
@@ -514,17 +516,16 @@ function findingsLine(id, noun) {
   const mine = siteFindings().list.filter(f => f.subject === id), open = mine.filter(f => f.open).length, shut = mine.length - open;
   return mine.length ? `<p class="small">Findings on this ${noun}: ${[open && `${open} open`, shut && `${shut} closed`].filter(Boolean).join(', ')}. <a href="#/findings?q=${encodeURIComponent(mine[0].name)}">See ${mine.length === 1 ? 'it' : 'them all'}</a></p>` : '';
 }
-function suggestBlock(id, noun = 'robot') {
+function suggestBlock(id, noun = 'robot', loud = false) {
   const kit = agentKit(), items = state.data.settings.work || [], v = assetSuggestions(kit, items, id);
   const name = [...kit.all.rows, ...kit.all.machines].find(r => r.id === id)?.name || '';
   // Each one's item of the inbox. One the list no longer has (done this week, or a task with no problem behind it) stands for itself.
   const B = siteInbox(kit), at = x => x && findItem(B, x);
   const forSug = s => ({ ...(at(s.issue) || at(s.key) || { ...itemOf(s), source: findingHref(s.issue) ? 'check' : 'george' }), suggestion: s });
-  const forTask = t => [...B.hand, ...B.review].find(i => i.task?.id === t.id) || { id: t.issue || t.id, name: '', title: t.title, task: t, ...(findingHref(t.issue) && { stands: 'approved' }) };
-  const acts = [...v.pending.map(forSug), ...v.open.map(forTask)];
-  let solid = false;
+  const acts = [...v.pending.map(forSug), ...v.open.map(t => itemFor(B, t))];
+  let solid = loud;
   const act = (item, k) => { const step = nextStep(item, { href: item.href }), quiet = solid; solid ||= !!step.do;
-    return { step, html: `${whatHtml(step, item)}<div class="sg-acts" data-act="${k}">${stepHtml(step, item.id, { quiet, more: false })}` }; };
+    return { step, html: `${item.suggestion?.action ? '' : whatHtml(step, item)}<div class="sg-acts" data-act="${k}">${stepHtml(step, item.id, { quiet, more: false })}` }; };
   const undo = lastDismissed && lastDismissed.id === id ? `<p class="sg-undo small" role="status">Dismissed: ${esc(sgTitle(lastDismissed.s, name))}. <button type="button" class="linkbtn sg-undob">Undo</button></p>` : '';
   const sug = (s, k) => { const { step, html } = act(acts[k], k), found = findingHref(s.issue); return `<li class="sg-item lv-${s.level || 'watch'}" data-sg="${k}"><p class="sg-t"><b>${esc(sgTitle(s, name))}</b>${s.level ? ` <span class="lvl ${s.level}">${mark(s.level)} ${LEVEL[s.level]}</span>` : ''}</p>
 ${s.action ? `<p class="small">${esc(s.action)}</p>` : ''}${s.detail ? `<p class="small muted">${esc(s.detail)}</p>` : ''}
@@ -534,19 +535,17 @@ ${html}<button type="button" class="quiet sg-no" data-sgno="${k}">Dismiss</butto
   const none = kit.agentOff ? 'George is paused, so nothing is suggested here.' : v.open.length || v.pending.length ? '' : 'Nothing to suggest. Every check on it is at its normal or already decided.';
   // Drawn before the return, so the first of them in the list is the one that is solid.
   const list = [...v.pending.map(sug), ...v.open.map(task)].join('');
-  return { v, items: acts, html: `<section class="sg" aria-labelledby="sgH"><h2 class="ws-h2" id="sgH">What George suggests</h2>
+  return { v, items: acts, html: `<section class="sg" aria-labelledby="sgH"><h2 class="ws-h2" id="sgH" tabindex="-1">What George suggests</h2>
 <p class="small muted">Approving makes a task for a person, listed on Tasks. Nothing is sent to the ${noun}.</p>${undo}
 ${list ? `<ul class="sg-list">${list}</ul>` : ''}${none ? `<p class="muted">${none}</p>` : ''}${findingsLine(id, noun)}</section>` };
 }
 function bindSuggest(id, { v }, redraw) {
   const box = document.querySelector('.sg'); if (!box) return;
-  const items = () => state.data.settings.work || [], save = (list, note) => saveList(state.data, 'work', list, note);
+  const again = ifHere(redraw), items = () => state.data.settings.work || [], save = (list, note) => saveList(state.data, 'work', list, note);
   box.querySelectorAll('.sg-acts button[data-next]').forEach(b => b.onclick = async () => {
     // The row's item as this press finds it. Two tasks on one problem share its id, so the row is found by its place.
-    const item = suggestBlock(id).items[+b.closest('.sg-acts').dataset.act];
-    if (item?.id !== b.dataset.item) return redraw();
-    if (!await pressStep(item, b, () => { lastDismissed = null; return redraw(); })) return;
-    (document.querySelector('.sg .nstep:is(a, button)') || document.querySelector('#sgH'))?.focus({ preventScroll: true }); });
+    if (!await pressStep(suggestBlock(id).items[+b.closest('.sg-acts').dataset.act], b, () => { lastDismissed = null; return redraw(); })) return;
+    (document.querySelector('.sg .nstep:is(a, button)') || document.querySelector('.sg h2'))?.focus({ preventScroll: true }); });
   box.querySelectorAll('[data-sgno]').forEach(b => b.onclick = () => { const k = b.dataset.sgno, s = v.pending[+k], li = b.closest('.sg-item');
     li.querySelector('.sg-acts').outerHTML = `<form class="sg-form"><fieldset><legend class="small">Why dismiss it?</legend>${['Already handled', 'Not a problem here', 'Not now'].map((w, j) => `<label class="sg-r"><input type="radio" name="sgR${k}" value="${w}"${j ? '' : ' checked'}> ${w}</label>`).join('')}
 <label class="sg-r"><input type="radio" name="sgR${k}" value=""> Something else</label><input class="sg-other" maxlength="160" aria-label="Your reason" placeholder="Your reason"></fieldset><div class="sg-acts"><button type="submit" class="secondary sg-no">Dismiss</button><button type="button" class="quiet sg-cancel">Cancel</button></div></form>`;
@@ -554,9 +553,9 @@ function bindSuggest(id, { v }, redraw) {
     f.querySelector('.sg-cancel').onclick = () => redraw();
     f.onsubmit = e => { e.preventDefault(); const pick = f.querySelector('input[type=radio]:checked')?.value, reason = (pick || f.querySelector('.sg-other').value || 'Something else').trim();
       busy(f.querySelector('[type=submit]'), async () => { try { await save(dismissWork(items(), s, { by: myName(), now: nowS(), reason }), `Dismissed a suggestion: ${named(s)} (${reason})`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
-        lastDismissed = { id, s }; redraw(); document.querySelector('.sg-undob')?.focus(); }); }; });
+        lastDismissed = { id, s }; again(); document.querySelector('.sg-undob')?.focus(); }); }; });
   const u = box.querySelector('.sg-undob');
-  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(items().filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); redraw(); }); };
+  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(items().filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); again(); }); };
 }
 // What Halberd measured when the note was pinned, in words.
 const noteSig = n => n.machineState ? `${n.machineState.level === 'ok' ? 'Normal' : LEVEL[n.machineState.level]}: ${n.machineState.note}` : signalsLine(n.signals);
