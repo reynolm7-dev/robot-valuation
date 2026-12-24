@@ -67,14 +67,14 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
   ok(await c.locator('dialog input[name=owner]').isVisible() && await c.locator('dialog input[name=owner]').inputValue() === 'Ben', 'an owner already typed is shown in the question');
 
   // A double press makes one task, and Undo takes back the task and the answer that came with it. On a phone's screen.
-  const u = await open('1', 390, true), had0 = await counts(u); await u.locator(`#ovMargin [data-pick="${SHOP}"]`).click(); await u.locator('#ovCard [data-mk]').click(); await u.waitForSelector('dialog[open] #realH');
+  const u = await open('1', 390, true), had0 = await counts(u); await u.locator(`#ovMargin [data-pick="${SHOP}"]`).click(); await u.locator('#ovCard .nstep').click(); await u.waitForSelector('dialog[open] #realH');
   const fits = () => u.evaluate(() => { const d = document.querySelector('dialog[open]'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= 390 && r.top >= 0 && r.bottom <= 844 && d.scrollHeight <= d.clientHeight + 1 && [...d.querySelectorAll('button, summary')].every(e => !e.getClientRects().length || e.getBoundingClientRect().height >= 44); });
   ok(await fits(), 'the question fits a phone, with presses 44px high');
   await u.locator('dialog [data-answer=partly]').click(); ok(await fits() && await u.locator('dialog [type=submit]').innerText() === 'Approve the repair', 'so does its second step'); await u.locator('dialog [data-back]').click();
   await u.locator('dialog [data-answer=right]').dblclick(); await u.waitForTimeout(500);
   await go(u, 'tasks'); ok(await u.locator('.wk-grp:has(#wkOpen) .wk-row').count() === 1, 'a double press makes one task');
   ok(!u.errs.length, 'no errors on the phone', u.errs[0]); await u.context().close();
-  const v = await open('1'); await v.locator(`#ovMargin [data-pick="${SHOP}"]`).click(); await v.locator('#ovCard [data-mk]').click(); await v.locator('dialog [data-answer=right]').click();
+  const v = await open('1'); await v.locator(`#ovMargin [data-pick="${SHOP}"]`).click(); await v.locator('#ovCard .nstep').click(); await v.locator('dialog [data-answer=right]').click();
   await v.locator('#undoBar button').click(); await v.waitForTimeout(500); ok(await counts(v) === had0, 'Undo returns the count', `${had0} / ${await counts(v)}`);
   await go(v, 'tasks'); ok(await v.locator('.wk-grp:has(#wkOpen) .wk-row').count() === 0, 'no task is left');
   await go(v, `finding/${encodeURIComponent(`${SHOP}:Safety stops`)}`); await v.waitForSelector('#fdSteps'); ok(await v.locator('#fdAnswer').count() === 1, 'and the finding is unanswered again');

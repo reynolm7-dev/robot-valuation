@@ -493,7 +493,7 @@ body.tvmode .gp { display: none }
 /* Buttons. A plain button or .btn is the main action: solid lapis. .secondary is outlined, .quiet and .linkbtn are text,
    .danger removes something, .small is for rows and tables. Every other kind sets its own look further down. */
 button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ctl-h); padding: 0 16px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); font: 600 var(--fs-body)/1 var(--font-sans); text-decoration: none; cursor: pointer; transition: background-color var(--ctl-ms) var(--ease), border-color var(--ctl-ms) var(--ease), color var(--ctl-ms) var(--ease) }
-:where(button:not([class]), button[class=""], button.small, .btn, .fcmain, .fpmain, .plmk):where(:not(.secondary, .quiet, .danger)):is(:hover, :active) { border-color: var(--accent-hover); background: var(--accent-hover) }
+:where(button:not([class]), button[class=""], button.small, .btn, button.nstep, .plmk):where(:not(.secondary, .quiet, .danger)):is(:hover, :active) { border-color: var(--accent-hover); background: var(--accent-hover) }
 :where(button, .btn).small { min-height: var(--ctl-h-s); padding: 0 12px; font-size: var(--fs-small) }
 :where(button, .btn).secondary { border-color: var(--rule-strong); background: transparent; color: var(--accent) }
 :where(button, .btn).secondary:is(:hover, :active) { border-color: var(--accent); background: var(--accent-wash) }
@@ -1906,7 +1906,7 @@ a.mdef { text-decoration: underline dotted }
 .fcard.fcl { transform: translate(calc(-100% - 22px), -50%) }
 .fcard::before { content: ""; position: absolute; top: 50%; left: -22px; width: 22px; border-top: 1px solid var(--rule-strong) }
 .fcard.fcl::before { left: auto; right: -22px }
-.fcard h3 { font-family: var(--font-display); font-variant-numeric: lining-nums; font-size: var(--fs-h3); margin: 0 24px 6px 0; line-height: 1.15 }
+.fcard h3 { overflow-wrap: anywhere; font-family: var(--font-display); font-variant-numeric: lining-nums; font-size: var(--fs-h3); margin: 0 24px 6px 0; line-height: 1.15 }
 .fckind { margin: 0 24px 2px 0 }
 .fcclose { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; background: none; border: 0; color: var(--ink-muted); cursor: pointer }
 .fcclose svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.8; fill: none }
@@ -1917,8 +1917,9 @@ a.mdef { text-decoration: underline dotted }
 .fcwhy { margin: 0 0 10px; color: var(--ink) }
 .fcact { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px }
 .fcact + p { margin-top: 10px }
-:is(.fcmain, .fpmain, .plmk) { white-space: nowrap }
-.fcmaindone, .fpmaindone { font-size: var(--fs-small); font-weight: 600; color: var(--st-ok) }
+.plmk { white-space: nowrap }
+.nwait { flex-basis: 100%; margin: 0; font-size: var(--fs-small); font-weight: 600 }
+.fcwhat { margin: 0 0 10px; font-weight: 600 }
 .fpissue { border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); padding: 10px 0 8px; margin: 0 0 12px }
 .fphead { display: flex; justify-content: space-between; align-items: start; gap: 10px; margin-bottom: 10px }
 .fphead h2 { margin: 0 }
@@ -1953,7 +1954,7 @@ a.mdef { text-decoration: underline dotted }
   .fcard, .fcard.fcl { position: fixed; z-index: 45; left: 0 !important; right: 0; top: auto !important; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: 52vh; overflow-y: auto; transform: none; padding: 14px 16px 16px; border-width: 1px 0 0; animation: fcUp .2s ease-out }
   .fcard::before { display: none }
   .fcard .fcclose { min-width: 44px; min-height: 44px }
-  body:has(#ovCard) .undobar { bottom: calc(60px + 52vh + env(safe-area-inset-bottom, 0px)) }
+  body:has(#ovCard) :is(.undobar, .toast) { bottom: calc(60px + 52vh + env(safe-area-inset-bottom, 0px)) }
 }
 @media (prefers-reduced-motion: reduce) {
   .fcard { animation: none !important }

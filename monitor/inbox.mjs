@@ -37,7 +37,7 @@ export function inbox({ issues = [], orders = [], lines = [], services = [], rul
   const settled = new Map(work.filter(w => w.state === 'done' && w.issue && now - w.closedAt < 7 * DAY).map(w => [idOf(w.issue), w]));
   for (const i of [...items.values()].sort((a, b) => RANK[a.sev] - RANK[b.sev])) {
     const task = taken(i.id); if (findingHref(i.id)) i.stands = task ? 'approved' : inCheck.has(i.id) ? 'checking' : standing?.get(i.id) || 'new';
-    const was = !i.check && settled.get(i.id);
+    const was = (!i.check || i.source === 'service') && settled.get(i.id);   // a service the floor ranks has a check's name too
     if (task) out.hand.push({ ...i, task, owner: task.owner || '' });
     else if (inCheck.has(i.id)) out.hand.push({ ...i, checking: true, owner: '' });
     else if (was && !(RANK[i.sev] < RANK[was.sev || 'crit'])) continue;

@@ -23,9 +23,10 @@ import { floorView, anchorOf, selectOn, floorSize, fitFloor, floorAbout } from '
 import { MARKS, doing, mkSvg, shape } from './marks.js';
 import { moveLayout, tryPlan } from './engine/planmodel.js';
 import { addTask, dismiss, closeTask, taskOn } from './engine/work.js';
-import { inbox, countsText } from './engine/inbox.js';
-import { findingHref, issueKey, sayCheck } from './engine/steps.js';
-import { finishTask, takeOn, reasonForm, bindReason } from './work-page.js';
+import { inbox, countsText, findItem, itemOn } from './engine/inbox.js';
+import { nextStep } from './engine/nextstep.js';
+import { findingHref, issueKey } from './engine/steps.js';
+import { finishTask, takeOn, stepHtml, runStep, reasonForm, bindReason } from './work-page.js';
 import { mountSim, unmountSim } from './sim-panel.js';
 
 export let H = null;   // helpers from app.js, set once by commandPages()
@@ -446,32 +447,41 @@ ${crit.slice(0, 3).map(i => `<p class="small plii">${!seen.has(i.id) ? '<b class
   const marginHtml = () => planOn ? planHtml() : L.margin ? L.margin() : needHtml();
   // The card beside the selected robot on the floor: the reading, George's explanation with its basis, the main action and Why.
   const kindWord = r => r.kind === 'machine' ? 'Machine' : KINDS[r.kind] || 'Robot';
-  const taskFor = i => i ? taskOn(work())(i.id) : null;
-  const mainAct = (r, i, cls) => { const t = taskFor(i);
-    return t ? `<a class="${cls}done" href="#/tasks">Task open: ${esc(t.title.length > 48 ? `${t.title.slice(0, 48)}…` : t.title)}</a>`
-      : `<button type="button" class="${cls}" data-mk="${esc(r.id)}">${i?.sev === 'attn' ? 'Book the service' : 'Make a task'}</button>`; };
+  // What the card and the panel say about one robot or machine, and its next step: the floor's mark with the inbox's item for
+  // it, or the worst the inbox lists for it. A mark that only a lens draws (money lost, a request) is not in the inbox, and
+  // keeps its own task.
+  const onFloor = r => { const B = siteInbox(kit), mark = issueOf(r.id), item = mark ? findItem(B, mark.id) : itemOn(B, r.id);
+    const lately = () => work().some(w => w.state === 'done' && w.issue && issueKey(w.issue).toLowerCase() === issueKey(mark.id).toLowerCase() && now() - w.closedAt < 7 * 86400);
+    if (item || !mark || lately()) return { B, i: mark || item, item, step: nextStep(item, { href: r.href }) };
+    const step = taskOn(work())(mark.id) ? { do: 'open', text: 'Open Tasks', href: '#/tasks', more: [] } : { do: 'take', text: mark.sev === 'attn' ? 'Book the service' : 'Make a task', more: [] };
+    return { B, i: mark, item: { id: mark.id, sev: mark.sev, name: r.name, title: mark.says || mark.title, next: mark.fact, href: r.href }, step }; };
+  const factHtml = (i, item) => { const href = item && findingHref(item.id), b = `<b>${esc(i.says || i.title)}</b>`;
+    return `<p class="fcfact">${mkSvg(i.sev)}<span>${href ? `<a href="${esc(href)}">${b}</a>` : b}<span class="small">${esc(i.fact)}</span></span></p>`; };
+  // What a press would approve, said beside the button, as no question opens for it.
+  const whatHtml = (step, item) => step.do === 'approve' && item.next ? `<p class="small fcwhat">What to do: ${esc(item.next)}</p>` : '';
   const cardHtml = () => { const r = byId.get(ovView.sel); if (!r || ovView.panel || planOn) return '';
-    const i = issueOf(r.id), a = anchorOf(floorSvg, r.id) || { x: 0.5, y: 0.5, half: 0 }, left = a.x > 0.55;
+    const { i, item, step } = onFloor(r), a = anchorOf(floorSvg, r.id) || { x: 0.5, y: 0.5, half: 0 }, left = a.x > 0.55;
     return `<section class="fcard${left ? ' fcl' : ''}" id="ovCard" aria-labelledby="ovCardH" style="left:${((a.x + (left ? -a.half : a.half)) * 100).toFixed(2)}%;top:${(a.y * 100).toFixed(2)}%">
 <button type="button" class="fcclose" id="ovCardX" aria-label="Close the card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 <p class="fckind small muted">${esc(kindWord(r))}${r.area ? `, ${esc(r.area)}` : ''}${simTag(r)}</p><h3 id="ovCardH" aria-level="2">${esc(r.name)}</h3>
-${i ? `<p class="fcfact">${mkSvg(i.sev)}<span>${findingHref(i.id) ? `<a href="${esc(findingHref(i.id))}"><b>${esc(i.says || i.title)}</b></a>` : `<b>${esc(i.says || i.title)}</b>`}<span class="small">${esc(i.fact)}</span></span></p>${i.explain ? `<p class="small fcwhy">${esc(i.explain)}${i.basis ? ` <span class="muted">Basis: ${esc(i.basis)}</span>` : ''}</p>` : ''}`
+${i ? `${factHtml(i, item)}${i.explain ? `<p class="small fcwhy">${esc(i.explain)}${i.basis ? ` <span class="muted">Basis: ${esc(i.basis)}</span>` : ''}</p>` : ''}${whatHtml(step, item)}`
       : `<p class="fcfact"><span><b>${esc(r.status || 'No reading')}</b>${r.task ? `<span class="small">${esc(r.task)}</span>` : ''}</span></p><p class="small muted fcwhy">At its normal: nothing needs you here.</p>`}
-<div class="fcact">${i ? mainAct(r, i, 'fcmain') : ''}<button type="button" class="${i ? 'quiet' : 'secondary'} fcmore" id="ovCardWhy" aria-expanded="false" aria-controls="ovMargin">${i ? 'Why' : 'Details'}</button></div></section>`; };
+<div class="fcact">${stepHtml(step, item?.id || r.id, { more: false })}<button type="button" class="quiet fcmore" id="ovCardWhy" aria-expanded="false" aria-controls="ovMargin">${i ? 'Why' : 'Details'}</button></div></section>`; };
   // The panel, docked on the right: the evidence, the explanation, the actions and, in a demo, the simulated controls.
   const panelHtml = () => { const r = byId.get(ovView.sel); if (!r) return '';
-    const i = issueOf(r.id), t = taskFor(i), M = modelOf(), L = i?.consequence?.kind === 'line' ? lines.find(x => x.id === i.consequence.id) : null;
-    const f = (r.findings || []).filter(x => (x.level === 'act' || x.level === 'watch') && x.check !== i?.title).slice(0, 3);
+    const { B, i, item, step } = onFloor(r), M = modelOf(), L = i?.consequence?.kind === 'line' ? lines.find(x => x.id === i.consequence.id) : null;
+    const f = [...B.action, ...B.review, ...B.hand].filter(x => x.subject === r.id && x.check && x.id !== item?.id).slice(0, 3);
+    const note = item?.task ? 'The task stays on Tasks, and shows here as fixed once the readings no longer show this.' : ['answer', 'approve', 'take'].includes(step.do) ? 'A task goes on Tasks for a person to pick up. Nothing is sent to the machine.' : '';
     return `<div class="fphead"><div><p class="small muted">${esc(kindWord(r))}${r.area ? `, ${esc(r.area)}` : ''}${simTag(r)}</p><h2 id="ovPanelH" tabindex="-1">${esc(r.name)}</h2></div>
 <button type="button" class="secondary fpback" id="ovPanelX">Back to the floor</button></div>
-${i ? `<div class="fpissue"><p class="fcfact">${mkSvg(i.sev)}<span>${findingHref(i.id) ? `<a href="${esc(findingHref(i.id))}"><b>${esc(i.says || i.title)}</b></a>` : `<b>${esc(i.says || i.title)}</b>`}<span class="small">${esc(i.fact)}</span></span></p>
+${i ? `<div class="fpissue">${factHtml(i, item)}
 ${i.explain ? `<h3>Why George says so</h3><p class="small">${esc(i.explain)}</p>` : ''}${i.basis ? `<p class="small muted">Basis: ${esc(i.basis)}</p>` : ''}
 ${L ? `<p class="small fpcons">It feeds ${esc(L.id)}: ${num(L.done)} of ${num(L.target)} units in 7 days${L.share != null ? `, ${pc(L.share)} of target` : ''}.</p>` : ''}
-<div class="fcact">${mainAct(r, i, 'fpmain')}${findingHref(i.id) ? `<a class="btn secondary fpfind" href="${esc(findingHref(i.id))}">Open the finding</a>` : ''}</div>${t ? '<p class="small muted">The task stays on Tasks, and shows here as fixed once the readings no longer show this.</p>' : '<p class="small muted">A task goes on Tasks for a person to pick up. Nothing is sent to the machine.</p>'}</div>` : '<p class="small">At its normal: nothing needs you here.</p>'}
+${whatHtml(step, item)}<div class="fcact">${step.href === r.href ? '' : stepHtml(step, item?.id || r.id)}</div>${note ? `<p class="small muted">${note}</p>` : ''}</div>` : '<p class="small">At its normal: nothing needs you here.</p>'}
 <h3>The last 14 days</h3>${historyChart(M, r.id, end, 14)}
 <dl class="pdl"><dt>Now</dt><dd>${r.status ? doing(r.status) : '<span class="muted">n/a</span>'}${r.task ? `<span class="small muted">${esc(r.task)}</span>` : ''}</dd>
 ${r.battery != null ? `<dt>Battery</dt><dd>${Math.round(r.battery)}%</dd>` : ''}<dt>Utilisation, 7 days</dt><dd>${pc(r.utilisation)}</dd>${r.done != null ? `<dt>${r.kind === 'arm' ? 'Cycles' : 'Tasks'}, 7 days</dt><dd>${num(r.done)}</dd>` : ''}</dl>
-${f.length ? `<h3>Also found</h3><ul class="pfind">${f.map(x => `<li>${mkSvg(x.level === 'act' ? 'crit' : 'warn')}<span>${findingHref(`${r.id}:${x.check}`) ? `<a href="${esc(findingHref(`${r.id}:${x.check}`))}"><b>${esc(sayCheck(x))}</b></a>` : `<b>${esc(sayCheck(x))}</b>`}<span class="small muted">${esc(x.detail || '')}</span></span></li>`).join('')}</ul>` : ''}
+${f.length ? `<h3>Also found</h3><ul class="pfind">${f.map(x => `<li>${mkSvg(x.sev)}<span>${x.href ? `<a href="${esc(x.href)}"><b>${esc(x.title)}</b></a>` : `<b>${esc(x.title)}</b>`}<span class="small muted">${esc(x.fact || '')}</span></span></li>`).join('')}</ul>` : ''}
 ${r.kind !== 'machine' ? '<div id="ovSim" class="fpsim"></div>' : ''}
 <p class="prow"><a class="btn secondary" href="${r.href}">Open its record</a></p>`; };
   const shift = shiftAt(end), where = `${esc(state.data.name || 'Your site')}${shift ? `, ${esc(shift)} shift` : ''}, at ${esc(H.when(end * 1000))}`;
@@ -497,24 +507,23 @@ ${dayStrip(log, end, tz)}</div>
     if (focus) document.querySelector(focus)?.focus({ preventScroll: !focus.startsWith('#ovPanel') });
   };
   const pick = (id, focus) => { const was = ovView.sel; ovView.sel = id && ovView.sel !== id ? id : null; ovView.panel = false;
-    paint(focus ?? (ovView.sel ? '#ovCard .fcmain, #ovCard .fcmore' : was ? `#ovFloor .fv-item[data-id="${CSS.escape(was)}"]` : null)); };
+    paint(focus ?? (ovView.sel ? '#ovCard .nstep:is(a, button), #ovCard .fcmore' : was ? `#ovFloor .fv-item[data-id="${CSS.escape(was)}"]` : null)); };
   const openPanel = () => { if (!ovView.sel) return; ovView.panel = true; paint('#ovPanelH'); };
   const closePanel = () => { ovView.panel = false; paint('#ovCardWhy'); };
   // Undo for what the floor just did to Tasks: a bar at the foot of the screen, for ten seconds.
   const undoBar = (text, undo) => { document.getElementById('undoBar')?.remove(); clearTimeout(ovView.undoT);
     const b = document.createElement('div'); b.id = 'undoBar'; b.className = 'undobar'; b.setAttribute('role', 'status');
     b.innerHTML = `<span>${esc(text)}</span><button type="button" class="undobtn">Undo</button>`; document.body.append(b);
-    b.querySelector('button').onclick = async () => { b.remove(); try { await undo(); paint(); } catch (e) { H.say(e.message, true); } };
+    b.querySelector('button').onclick = async () => { b.remove(); try { await undo(); ovView.paint(); } catch (e) { H.say(e.message, true); } };
     ovView.undoT = setTimeout(() => b.remove(), 10000); addEventListener('hashchange', () => b.remove(), { once: true }); };
   const save = async (list, note) => { await H.saveWork(list, note); };
-  // A problem nobody has confirmed yet asks first whether it is real (work-page.js takeOn).
-  const makeTask = async id => { const r = byId.get(id), i = issueOf(id); if (!r) return;
-    const B = siteInbox(kit), item = i && [...B.action, ...B.review].find(x => x.id === issueKey(i.id)) || { id: i?.id || '', sev: i?.sev, name: r.name, title: i ? i.says || i.title : 'Check it', next: i?.fact || '', href: r.href };
-    let got; try { got = await takeOn(H.state.data, item, { by: H.myName() }); } catch (e) { H.say(e.message, true); return; }
+  // The card's or the panel's button (work-page.js runStep), then the same place drawn again, on its next button.
+  const doStep = async button => { const r = byId.get(ovView.sel), item = r && onFloor(r).item; if (!item) return;
+    let got; try { got = await runStep(H.state.data, item, button.dataset.next, { by: H.myName(), button }); } catch (e) { H.say(e.message, true); return; }
     if (!got) return;
-    if (got.wrong) { H.say('Saved. It is closed, with your reason.'); overviewPage(); return; }
-    paint(ovView.panel ? '.fpmaindone' : '.fcmaindone');
-    undoBar(`Task made: ${got.task.title}`, got.undo); };
+    document.getElementById('undoBar')?.remove();   // an earlier Undo would now take back only half
+    if (got.did === 'wrong') { H.say(got.text); overviewPage(); } else { ovView.paint(); if (got.did === 'task') undoBar(got.text, got.undo); else if (got.text) H.say(got.text); }
+    (document.querySelector(`${ovView.panel ? '#ovMargin' : '#ovCard'} .nstep:is(a, button)`) || document.querySelector(ovView.panel ? '#ovPanelH' : '#ovCardWhy'))?.focus({ preventScroll: true }); };
   // Planning: moves change the proposal and redraw the floor; Try simulates; Make task hands the plan to people.
   const setMove = (id, to) => { const orig = layout.items.find(i => i.id === id)?.area; if (!to || to === orig) delete ovView.moves[id]; else ovView.moves[id] = to;
     ovView.tried = null; ovView.sel = id; overviewPage(); document.querySelector(`#ovFloor .fv-item[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); };
@@ -543,7 +552,7 @@ ${dayStrip(log, end, tz)}</div>
     bindPlan();
     document.querySelectorAll('#ovMargin [data-pick]').forEach(b => b.onclick = () => pick(b.dataset.pick));
     const more = document.getElementById('ovMore'); if (more) more.onclick = () => { const n = document.querySelectorAll('#ovMargin .nyi').length; ovView.more = true; paint(); document.querySelectorAll('#ovMargin .nyi')[n]?.focus({ preventScroll: true }); };
-    document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => makeTask(b.dataset.mk));
+    document.querySelectorAll('#ovHome button[data-next]').forEach(b => b.onclick = () => doStep(b));
     const x = document.getElementById('ovCardX'); if (x) x.onclick = () => pick(null);
     const w = document.getElementById('ovCardWhy'); if (w) w.onclick = openPanel;
     const px = document.getElementById('ovPanelX'); if (px) px.onclick = closePanel;
@@ -616,7 +625,7 @@ ${dayStrip(log, end, tz)}</div>
     b.setAttribute('aria-pressed', 'true'); document.querySelectorAll('[data-lens]').forEach(x => x !== b && x.setAttribute('aria-pressed', 'false'));
     requestAnimationFrame(swap); });
   if (ovView.fadeIn) document.getElementById('ovMargin').classList.add('lensin');
-  Object.assign(ovView, { pick, closePanel, setPlan });
+  Object.assign(ovView, { paint, pick, closePanel, setPlan });
   // Escape steps back: from the panel to the card, from the card to the floor (focus returns to the robot).
   if (!ovView.esc) { ovView.esc = true; addEventListener('keydown', e => { if (e.key !== 'Escape' || !location.hash.startsWith('#/overview') || document.querySelector('dialog[open]')) return;
     if (ovView.panel && ovView.sel) { e.preventDefault(); ovView.closePanel(); } else if (ovView.sel) { e.preventDefault(); ovView.pick(null); } else if (ovView.plan) { e.preventDefault(); ovView.setPlan(false); } }); }

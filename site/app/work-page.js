@@ -4,9 +4,10 @@
 // the site settings as `work` (in this browser for the demo), with every change in the activity log.
 import { matchProblem, matchDecision } from './engine/factnotes.js';
 import { findingHref, issueKey } from './engine/steps.js';
-import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn } from './engine/work.js';
-import { takeUp, countsText } from './engine/inbox.js';
+import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, closeTask } from './engine/work.js';
+import { takeUp, settle, countsText } from './engine/inbox.js';
 import { saveLists } from './data.js';
+import { esc } from './api.js';
 
 const nowS = () => Math.floor(Date.now() / 1000);
 
@@ -94,11 +95,11 @@ export function bindReason(el, save, cancel) {
 export const leads = t => /^#\/finding\//.test(t.href || '') ? t.href : findingHref(t.issue) || t.href;
 
 // Finishing a task made for a robot's problem asks what was done (repair.js), so Halberd can check it; any other task just
-// closes. Resolves false when the question was left.
+// closes. Resolves false when the question was left, else true, or what the question saved ({ nothing: true } for no repair).
 export async function finishTask(t, close) {
   if (!findingHref(t.issue)) { await close(); return true; }
   const is = issueKey(t.issue), cut = is.lastIndexOf(':'), { askRepair } = await import('./repair.js');
-  return !!await askRepair({ title: t.title, serial: is.slice(0, cut), checks: [is.slice(cut + 1)], nothing: true, ok: 'Mark done' });
+  return await askRepair({ title: t.title, serial: is.slice(0, cut), checks: [is.slice(cut + 1)], nothing: true, ok: 'Mark done' }) || false;
 }
 
 // What George suggests for one robot or machine (its record's Machine view): the site's suggestions about it and its own
@@ -108,4 +109,51 @@ export function assetSuggestions(kit, items, id) {
   if (!id) return { pending: [], open: [] };
   const on = kit.agentOff ? {} : { suggestions: suggestionsFrom(kit.list), checks: checkSuggestions([...kit.all.rows, ...kit.all.machines].find(r => r.id === id), ['watch', 'act']) };
   return workOn(id, { items, ...on, now: nowS() });
+}
+
+// The next step (engine/nextstep.js) as its buttons, the same on every page: the main one (.nstep), then the quiet ones beside
+// it. id: the item's. quiet: the main one is secondary, for lists. Nothing to press is said, not drawn as a button.
+export function stepHtml(step, id, { quiet = false, more = true } = {}) {
+  const one = (s, cls) => { const at = `data-next="${s.do}" data-item="${esc(id)}"`; return s.href ? `<a class="btn ${cls}" href="${esc(s.href)}" ${at}>${esc(s.text)}</a>` : `<button type="button" class="${cls}" ${at}>${esc(s.text)}</button>`; };
+  return (step.do ? one(step, quiet ? 'secondary nstep' : 'nstep') : `<p class="nstep nwait" role="status">${esc(step.text)}</p>`) + (more ? step.more.map(m => one(m, 'quiet nmore')).join('') : '');
+}
+
+// One step at a time. A double click's second click is dropped while a step runs and just after, so it can't answer the
+// question or press the button that has taken the first one's place.
+let running = false, ended = 0;
+addEventListener('click', e => { if (e.detail > 1 && (running || Date.now() - ended < 500)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
+// Carries out a step's press on an item of the inbox. what: its data-next. button: the one pressed, held until this settles.
+// Resolves { did, text, undo? } for the page to say and redraw: a task was made, it was closed as no problem (wrong), a repair
+// was recorded, nothing was done, a task or a line was closed, or someone had already answered (settled). null when a question
+// was left, another step is running, or the step is a link's. Rejects with words fit to show, having changed nothing.
+export async function runStep(data, item, what, { by, owner = '', button = null } = {}) {
+  if (running) return null;
+  running = true; button?.setAttribute('aria-busy', 'true'); button?.setAttribute('aria-disabled', 'true');   // not `disabled`, so a question can give focus back
+  const t = item.task, title = item.name ? `${item.title}, ${item.name}` : item.title, work = () => data.settings.work || [];
+  const save = (list, note, subject = null) => saveLists(data, { work: list }, note.slice(0, 120), subject);
+  try {
+    if (what === 'answer' || what === 'approve' || what === 'take') {
+      const got = await takeOn(data, item, { by, owner });
+      if (!got) return null;
+      if (got.answered) return { did: 'settled', text: 'Someone has already answered this. Its page shows what can still be done.' };
+      if (got.wrong) return { did: 'wrong', text: 'Saved. It is closed, with your reason.', undo: got.undo };
+      return { did: 'task', text: `Task made: ${got.task.title}`, undo: got.undo };
+    }
+    if (what === 'record' || what === 'done' || what === 'close') {
+      const got = await finishTask(t, () => save(closeTask(work(), t.id, { by, now: nowS() }), `Closed the task ${t.title}${what === 'close' ? ': the readings no longer show it' : ''}`));
+      if (!got) return null;
+      if (got.nothing) return { did: 'nothing', text: '' };   // the question has said what happened, as it has for a repair
+      return got === true ? { did: 'closed', text: `Closed: ${t.title}` } : { did: what === 'record' ? 'repair' : 'closed', text: '' };
+    }
+    if (what === 'settle') {
+      await save(settle(work(), item, { by, now: nowS() }), `Done: ${title}`, item.source === 'order' ? `job:${item.id.slice(6)}` : null);
+      return { did: 'closed', text: `Done: ${title}` };
+    }
+    return null;
+  } catch (e) {
+    // A request that never got there says only "Failed to fetch", in words that differ by browser.
+    if (e instanceof TypeError) throw new Error(/module/i.test(e.message) ? 'That could not be opened. Check the connection, then reload the page.' : 'Not saved. Check the connection and try again.');
+    throw e;
+  } finally { running = false; ended = Date.now(); button?.removeAttribute('aria-busy'); button?.removeAttribute('aria-disabled'); }
 }

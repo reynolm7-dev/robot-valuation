@@ -1,7 +1,7 @@
 // The same next step on every page (monitor/nextstep.mjs): a problem goes from the Overview to a recorded repair in six presses
 // or fewer without leaving it; the card, the panel, the map, the robot's pages, Today and Tasks word the step the same way; each
 // panel has one solid button; Escape steps back and focus returns. usage: node tools/checks/nextstep.cjs http://127.0.0.1:8130/
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'); const { STAGES, signIn } = require('./trial-backend.cjs');
 const L = process.argv[2] || 'http://127.0.0.1:8130/', SHOP = '20225300417', ISSUE = `${SHOP}:Safety stops`;
 let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c ? 'ok' : 'FAIL'}  ${m}${c ? '' : ` ${extra}`}`); };
 (async () => {
@@ -13,7 +13,8 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
   // Buttons and links drawn solid (the accent colour behind them) inside a panel.
   const solid = (p, sel) => p.evaluate(s => { const probe = document.createElement('i'); probe.style.background = 'var(--accent)'; document.body.append(probe); const a = getComputedStyle(probe).backgroundColor; probe.remove();
     return [...document.querySelectorAll(`${s} button, ${s} a, ${s} summary`)].filter(e => e.getClientRects().length && getComputedStyle(e).backgroundColor === a).map(e => e.innerText.trim()); }, sel);
-  const text = async (p, sel) => (await p.locator(sel).first().innerText()).trim();
+  // A missing element is one FAIL line, and the checks go on.
+  const text = async (p, sel) => { try { return (await p.locator(sel).first().innerText({ timeout: 2000 })).trim(); } catch { ok(false, `nothing at ${sel}`); return ''; } };
   const focus = p => p.evaluate(() => { const e = document.activeElement; return `${e.closest('#ovCard') ? 'card ' : e.closest('#ovMargin') ? 'panel ' : ''}${e.id || e.className?.baseVal || e.className || e.tagName}`; });
   const PICK = `#ovMargin [data-pick="${SHOP}"]`, READ = 'Say if it is a real problem', REC = 'Record the repair';
 
@@ -26,9 +27,72 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
     await p.click('#ovCard .nstep'); await press(() => p.click('dialog [data-answer=right]')); ok(await text(p, '#ovCard .nstep') === REC, `${t}: next, record the repair`); ok((await solid(p, '#ovCard')).join() === REC, `${t}: still one solid button`, await solid(p, '#ovCard'));
     await press(() => p.click('#ovCard .nstep')); await press(() => p.locator('dialog.fixdlg input[name=what]').first().check()); await press(() => p.click('dialog.fixdlg [type=submit]'));
     ok(/checking the repair/.test(await text(p, '#ovCard .nstep')) && !(await solid(p, '#ovCard')).length, `${t}: then there is nothing to press while Halberd checks`, await text(p, '#ovCard'));
+    ok(!(await p.locator('#undoBar').count()), `${t}: and no Undo is left that would take back only half`);
     ok(n <= 6, `${t}: ${n} presses to a recorded repair`); ok(await p.evaluate(() => location.hash) === '#/overview', `${t}: without leaving the Overview`);
     await go(p, `finding/${encodeURIComponent(ISSUE)}`); await p.waitForSelector('#fdSteps'); const is = await p.locator('#fdSteps > li').evaluateAll(e => e.map(x => `${x.dataset.step}:${x.dataset.is}`));
     ok(is.join() === 'found:done,confirmed:done,approved:done,done:done,checked:now', `${t}: the record keeps every step apart`, is.join()); }));
+
+  // What can go wrong. These windows are not in the last "no errors": the failures made here are logged by the browser.
+  const spare = async ({ width = 1440, demo = '1', trial = null, block = null } = {}) => { const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', hasTouch: width < 700 });
+    if (trial) await signIn(c, trial); if (block) await c.route(block, r => r.abort()); const p = await c.newPage(); p.errs = []; p.setDefaultTimeout(8000); p.on('pageerror', e => p.errs.push(e.message));
+    await p.goto(`${L}app/${trial ? '' : `?demo=${demo}`}#/overview`); await p.waitForSelector('#ovMargin .nyi'); await p.waitForTimeout(600); return p; };
+  const dialogs = p => p.locator('dialog[open]').count(), wait = p => p.waitForTimeout(500), part = async (name, fn) => { try { await fn(); } catch (e) { ok(false, name, e.message.split('\n')[0]); } };
+
+  // Saving fails (the practice customer, with no way to the database's save).
+  await part('saving fails', async () => {
+    const f = await spare({ trial: await STAGES.trial(), block: '**/rpc/monitor_save_settings' }); await f.click(PICK); await f.click('#ovCard .nstep'); await f.click('dialog [data-answer=right]'); await wait(f);
+    ok(await f.isVisible('#msg.bad') && /not saved/i.test(await text(f, '#msg')), 'a save that fails says so', await f.locator('#msg').textContent());
+    ok(await text(f, '#ovCard .nstep') === READ && await f.isEnabled('#ovCard .nstep') && await f.locator('#ovCard .nstep[aria-busy]').count() === 0 && !(await f.locator('#undoBar').count()), 'nothing changes, and the button works again', await text(f, '#ovCard'));
+    await f.click('#ovCard .nstep'); await wait(f); ok(await dialogs(f) === 1, 'pressing it asks again'); ok(!f.errs.length, 'and no uncaught error', f.errs[0]); await f.context().close();
+  });
+
+  // A robot with two problems: the card follows the worst, the other is one press away.
+  await part('two problems', async () => {
+    const m = await spare({ demo: 'mixed' }), OTHER = '#/finding/AMR-008%3AFailed%20tasks'; await m.click('#ovMargin [data-pick="AMR-008"]');
+    const worst = await text(m, '#ovCard .fcfact b'); ok(/battery/i.test(worst), 'two problems: the card names the worst', worst);
+    await m.click('#ovCardWhy'); ok(await m.locator(`#ovMargin .pfind a[href="${OTHER}"]`).count() === 1, '"Also found" links to the other\'s finding', await text(m, '#ovMargin'));
+    ok(await m.locator('#ovMargin .pfind li').count() === 1, 'and does not list the worst twice');
+    await m.click('#ovMargin .nstep'); await m.click('dialog [data-answer=right]'); await wait(m); ok(await text(m, '#ovMargin .nstep') === REC && await text(m, '#ovMargin .fpissue .fcfact b') === worst, 'the panel stays on that problem after approving', await text(m, '#ovMargin'));
+    ok(/panel .*nstep/.test(await focus(m)), 'and focus is on its new button', await focus(m)); ok(!m.errs.length, 'no uncaught error', m.errs[0]); await m.context().close();
+  });
+
+  // The findings record cannot load, nor the question that writes in it.
+  await part('the record cannot load', async () => {
+    const g = await spare({ block: '**/chunks/{findings,repair}-*.js' }); ok(await g.locator('#ovFloor .fv-item').count() > 0, 'without the findings record the Overview is still drawn');
+    await g.click(PICK); await g.click('#ovCard .nstep'); await wait(g); ok(await g.isVisible('#msg.bad') && /could not be opened/i.test(await text(g, '#msg')) && !(await dialogs(g)), 'and the main button says why it cannot go on', await g.locator('#msg').textContent());
+    ok(await g.isEnabled('#ovCard .nstep'), 'and can be pressed again'); ok(!g.errs.length, 'no uncaught error', g.errs[0]); await g.context().close();
+  });
+
+  // A 60-character robot name on a phone.
+  await part('a long name', async () => {
+    const NAME = 'Deburr-and-pack-cell-beside-the-loading-door-on-line-number2', long = await STAGES.trial(); long.settings = { robots: { [SHOP]: { name: NAME } } };
+    const n = await spare({ width: 390, trial: long }); await n.click(PICK); ok(NAME.length === 60 && await text(n, '#ovCardH') === NAME, 'a 60-character name is on the card', await text(n, '#ovCardH'));
+    const spill = await n.evaluate(() => { const c = document.getElementById('ovCard'), r = c.getBoundingClientRect(); return [c.scrollWidth - c.clientWidth, ...[...c.querySelectorAll('h3, button, a')].map(e => Math.round(e.getBoundingClientRect().right - r.right))].filter(x => x > 0); });
+    ok(!spill.length, 'and nothing runs off the card', spill.join()); await n.context().close();
+  });
+
+  // A double click makes one step: its second click does not land on the button that takes its place.
+  await part('a double click', async () => {
+    const d = await spare(); await d.click(PICK); await go(d, `finding/${encodeURIComponent(ISSUE)}`); await d.waitForSelector('#fdAnswer'); await d.check('#fdAnswer [value=right]'); await d.click('#fdAnswer [type=submit]'); await d.waitForSelector('#fdApprove');
+    await go(d, 'overview'); await d.waitForTimeout(500); if (!(await d.locator('#ovCard').count())) await d.click(PICK); ok(await text(d, '#ovCard .nstep') === 'Approve the repair' && /What to do: \S/.test(await text(d, '#ovCard')), 'confirmed: the card asks to approve, and says what', await text(d, '#ovCard'));
+    // A slow double click: by its second click the first has saved, and another button stands there.
+    await d.click('#ovCard .nstep'); await d.waitForTimeout(150); const at = await d.locator('#ovCard .nstep').boundingBox();
+    await d.mouse.move(at.x + 20, at.y + at.height / 2); await d.mouse.down({ clickCount: 2 }); await d.mouse.up({ clickCount: 2 }); await wait(d);
+    ok(await text(d, '#ovCard .nstep') === REC && !(await dialogs(d)), 'a double click approves once, and opens nothing more', `${await dialogs(d)} dialogs`);
+    ok(/card .*nstep/.test(await focus(d)), 'focus is on the new button', await focus(d)); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
+  });
+
+  // A service is booked, then marked done, or marked done from the panel at once. A mark only a lens draws keeps its own task.
+  await part('services and lens marks', async () => {
+    const s = await spare({ demo: 'mixed' }), pickOn = async p => { await p.evaluate(() => document.querySelector('#ovFloor .fv-item[data-id="AMR-005"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))); await p.waitForSelector('#ovCard'); };
+    await pickOn(s); ok(await text(s, '#ovCard .nstep') === 'Book the service', 'a service due is booked from the card', await text(s, '#ovCard'));
+    await s.click('#ovCard .nstep'); await wait(s); ok(await text(s, '#ovCard .nstep') === 'Mark done' && await s.locator('#undoBar').count() === 1, 'then marked done', await text(s, '#ovCard'));
+    await s.click('#ovCard .nstep'); await wait(s); ok(await text(s, '#ovCard .nstep') === 'Open the full record' && !(await s.locator('#undoBar').count()), 'which closes it', await text(s, '#ovCard')); await s.context().close();
+    const d = await spare({ demo: 'mixed' }); await pickOn(d); await d.click('#ovCardWhy'); await d.click('#ovMargin [data-next=settle]'); await wait(d);
+    ok(await d.locator('#ovMargin .nstep, #ovMargin [data-next]').count() === 0 && /Open its record/.test(await text(d, '#ovMargin')) && /panel ovPanelH/.test(await focus(d)), '"Done" in the panel settles it, and leaves one way to the record', await focus(d)); ok(!d.errs.length && !s.errs.length, 'no uncaught error', d.errs[0] || s.errs[0]); await d.context().close();
+    const l = await spare(); await go(l, 'overview?lens=safety'); await l.click(PICK); ok(await text(l, '#ovCard .nstep') === 'Make a task', 'a safety mark can still be made a task', await text(l, '#ovCard'));
+    await l.click('#ovCard .nstep'); await wait(l); ok(await text(l, '#ovCard .nstep') === 'Open Tasks', 'and then leads to it', await text(l, '#ovCard')); ok(!l.errs.length, 'no uncaught error', l.errs[0]); await l.context().close();
+  });
 
   // One wording on every page that shows the problem.
   const p = await open(), seen = {}; const word = async (h, sel) => { await go(p, h); seen[h] = await text(p, sel); };

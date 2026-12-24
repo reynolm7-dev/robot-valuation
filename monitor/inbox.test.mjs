@@ -84,6 +84,12 @@ test('an order marked done stays away for a week, or until it gets worse', () =>
   assert.equal(inbox({ orders: [warn], work, now: now + 8 * DAY }).counts.total, 1);
 });
 
+test('a service the floor ranks, with no plan to back it, also stays away once done', () => {
+  const floor = rankIssues([], { service: [{ id: 'A5', hoursLeft: 40 }] }), item = inbox({ issues: floor, now }).review[0];
+  assert.equal(item.source, 'service');
+  assert.equal(inbox({ issues: floor, work: settle([], item, { by: 'Tom', now }), now }).counts.total, 0);
+});
+
 test('taking an item on makes one task for it, in George\'s name when he suggested it', () => {
   const b = inbox({ issues, orders: [late], suggestions: [job], now });
   const [w] = takeUp([], b.action[0], { by: 'Tom', now, owner: 'Ana', due: '2027-02-01' });

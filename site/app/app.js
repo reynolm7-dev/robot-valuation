@@ -502,7 +502,10 @@ function redrawFor(list) {
   const known = new Set(fixesBeingChecked().map(issueKey)), at = document.activeElement;
   const news = closedProblems().length || [...standingOf(list).values()].some(x => x !== 'new' && x !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
   const busyNow = state.dirty || !$('msg').hidden || document.querySelector('dialog[open]') || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'));
-  if (news && !busyNow) route();
+  if (!news || busyNow) return;
+  // The button or heading someone was just handed keeps the focus.
+  const held = at.dataset?.item ? `.nstep[data-item="${CSS.escape(at.dataset.item)}"]` : at.id && `#${CSS.escape(at.id)}`;
+  route(); if (held) document.querySelector(held)?.focus({ preventScroll: true });
 }
 function closedProblems() {
   const key = f => `${f.subject}:${f.check}`, list = recordNow()?.list || [], open = new Set(list.filter(f => f.open).map(key));
