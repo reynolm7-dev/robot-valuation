@@ -5,20 +5,30 @@
 --
 --   owner       everything, including who is on the site, roles, invites, export and deletion
 --   manager     works the site and approves, up to a spending limit if the owner set one; makes API keys
---   technician  works the site: records, settings, comments. Cannot approve
+--   technician  works the site: records, settings, comments; says whether a finding is real; takes a repair on
 --   viewer      reads only
 --
 -- Who gets what when the file runs: the member who made the site becomes its owner and every other member a manager with
 -- no spending limit, so everyone can work as they do today. Where no member made the site, the longest-standing one is
--- the owner. A site is never left without an owner. The first person added to a site is its owner, later ones managers.
--- Halberd staff count as owners.
+-- the owner. The first person added to a site is its owner, later ones managers. Halberd staff count as owners. A site
+-- with members is never left without an owner: the only one cannot leave or be demoted, and if they delete their account
+-- the member with the highest role, then the longest-standing, becomes owner, and the activity log says so.
 --
 -- The checks are triggers, so they hold whichever function writes. They act on a signed-in user: the SQL editor and the
--- API (which has no user) are left as they were, and a key stops working when its maker may no longer make one.
+-- API (which has no user) are left as they were, and a key stops working when its maker may no longer make one. A key
+-- made before this file ran, by someone whose account has since been deleted, has no maker and still works. Run this
+-- before or after to see those, and revoke any you don't know:
+--   select s.name as site, k.id, k.name, k.scope, k.created_at from public.monitor_api_keys k
+--     join public.monitor_sites s on s.id = k.site_id where k.created_by is null and k.revoked_at is null order by 1, 2;
 --
--- Approvals are checked in two places: records of kind 'approval' (amount against the limit), and the site's settings,
--- where a finding answered yes and a repair task carry no amount (monitor_team_yeses), so only someone who may approve
--- without a limit can add one.
+-- Approvals. Saying a finding is real, or partly, is not one, and nor is a repair task you give yourself. Saying a problem
+-- is not one, leaving it, and approving a repair for someone else (or for nobody named) need an owner or a manager. A
+-- manager with a limit gives the cost: a number "eur" on the task in the settings, or on a record of kind 'approval'.
+--
+-- NOT HIDDEN: the chat and work order webhook addresses are part of the site's settings, which every member reads whole,
+-- viewers too (the column grant in sites.sql). Hiding them from technicians and viewers means keeping them somewhere
+-- else and changing what reads them (alerts.sql, the API and the app), which this file does not do. Only the export
+-- leaves them out.
 
 begin;
 
@@ -57,17 +67,42 @@ revoke all on function public.monitor_team_new_member() from public, anon, authe
 drop trigger if exists monitor_team_new_member on public.monitor_site_members;
 create trigger monitor_team_new_member before insert on public.monitor_site_members for each row execute function public.monitor_team_new_member();
 
--- The last owner stays, whoever asks and however: a function, the SQL editor, or an account being deleted. The site's row
--- is locked so two owners can't leave at the same moment. A site being deleted takes its members with it.
+-- An entry about the team in the activity log. It does not go through the log's 30 a minute or the role check, so a full
+-- log never stops a role change, a removal, an invite or an export, and each is recorded.
+create or replace function public.monitor_team_log(p_site uuid, p_what text, p_who text default null) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform set_config('halberd.team_log', 'on', true);
+  insert into public.monitor_activity (site_id, user_id, who, what)
+  values (p_site, case when p_who is null then auth.uid() end, coalesce(p_who, public.monitor_member_name()), left(p_what, 500));
+  perform set_config('halberd.team_log', '', true);
+end $$;
+revoke all on function public.monitor_team_log(uuid, text, text) from public, anon, authenticated;
+
+-- The only owner cannot leave or be demoted, by a function or in the SQL editor. Deleting an account is never refused: the
+-- member with the highest role, then the longest-standing, takes over. The site's row is locked so two owners can't leave
+-- at the same moment. A site being deleted takes its members with it.
 create or replace function public.monitor_team_keeps_owner() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare v_name text;
+declare v_name text; v_next uuid; v_gone boolean;
 begin
   if old.role = 'owner' and (tg_op = 'DELETE' or new.role <> 'owner') then
     select s.name into v_name from public.monitor_sites s where s.id = old.site_id for no key update;
-    if found and not exists (select 1 from public.monitor_site_members m where m.site_id = old.site_id and m.user_id <> old.user_id and m.role = 'owner') then
-      raise exception 'the only owner of % cannot leave, be demoted or delete their account: make someone else an owner first, or delete the site', v_name
-        using errcode = '22023';
+    -- An account deleted in the same statement no longer counts, though its membership may not have gone yet.
+    if found and not exists (select 1 from public.monitor_site_members m join auth.users u on u.id = m.user_id
+        where m.site_id = old.site_id and m.user_id <> old.user_id and m.role = 'owner') then
+      v_gone := not exists (select 1 from auth.users u where u.id = old.user_id);
+      if not v_gone then
+        raise exception 'the only owner of % cannot leave or be demoted: make someone else an owner first, or delete the site', v_name using errcode = '22023';
+      end if;
+      select m.user_id into v_next from public.monitor_site_members m join auth.users u on u.id = m.user_id
+        where m.site_id = old.site_id and m.user_id <> old.user_id
+        order by array_position(array['manager', 'technician', 'viewer'], m.role), m.added_at, m.user_id limit 1;
+      if v_next is not null then
+        update public.monitor_site_members m set role = 'owner', approve_limit = null where m.site_id = old.site_id and m.user_id = v_next;
+        perform public.monitor_team_log(old.site_id, 'The only owner deleted their account: '
+          || (select coalesce(nullif(left(split_part(u.email, '@', 1), 40), ''), 'Someone') from auth.users u where u.id = v_next) || ' is now the owner', 'Halberd');
+      end if;
     end if;
   end if;
   if tg_op = 'DELETE' then return old; end if;
@@ -173,7 +208,7 @@ begin
       if v_limit is not null then
         -- An amount that isn't known is not nought.
         if jsonb_typeof(new.body -> 'eur') is distinct from 'number' then
-          raise exception 'this approval has no amount, so it cannot be checked against your limit of % euro: an owner can approve it', v_limit using errcode = '22023';
+          raise exception 'give the cost: an approval with no amount cannot be checked against your limit of % euro. An owner can approve it without one', v_limit using errcode = '22023';
         end if;
         v_eur := abs((new.body ->> 'eur')::numeric);
         if v_eur > v_limit then raise exception 'this is over your limit of % euro: an owner can approve it', v_limit using errcode = '42501'; end if;
@@ -189,28 +224,37 @@ drop trigger if exists monitor_team_records on public.monitor_records;
 create trigger monitor_team_records before insert or delete or update of body on public.monitor_records
   for each row execute function public.monitor_team_records();
 
--- The yeses kept in a site's settings, one line each: a finding answered yes (or partly), and an open repair task, which
--- is one George suggested or one made for a problem on a robot or machine. To-dos, orders, lines and services are not.
-create or replace function public.monitor_team_yeses(p jsonb) returns setof text
+-- What in a site's settings only an owner or a manager may add. Not a problem, and leave it, one line each.
+drop function if exists public.monitor_team_yeses(jsonb);
+create or replace function public.monitor_team_closings(p jsonb) returns setof text
 language sql immutable set search_path = '' as $$
-  select 'finding ' || coalesce(x ->> 'id', x::text)
-    from jsonb_array_elements(case when jsonb_typeof(p -> 'findings') = 'array' then p -> 'findings' else '[]' end) x
-   where x ->> 'answer' in ('right', 'partly')
-  union all
-  select 'task ' || coalesce(x ->> 'id', x::text) || ' ' || coalesce(x ->> 'issue', '')
+  select c.what || ' ' || coalesce(x ->> 'id', x::text)
+    from jsonb_array_elements(case when jsonb_typeof(p -> 'findings') = 'array' then p -> 'findings' else '[]' end) x,
+      lateral (values ('wrong', x ->> 'answer' = 'wrong'), ('left', jsonb_typeof(x -> 'left') = 'object')) c(what, is_so)
+   where c.is_so
+$$;
+revoke all on function public.monitor_team_closings(jsonb) from public, anon, authenticated;
+
+-- A repair approved for someone else: an open task George suggested, or one made for a problem on a robot or machine,
+-- whose owner is not the person saving. To-dos, orders, lines and services are not. The line changes with the owner or the
+-- cost, so passing a task on or raising its cost is checked again.
+create or replace function public.monitor_team_repairs(p jsonb, p_me text) returns table (line text, eur jsonb)
+language sql immutable set search_path = '' as $$
+  select coalesce(x ->> 'id', x::text) || ' ' || coalesce(x ->> 'issue', '') || ' ' || lower(btrim(coalesce(x ->> 'owner', ''))) || ' ' || coalesce(x ->> 'eur', ''), x -> 'eur'
     from jsonb_array_elements(case when jsonb_typeof(p -> 'work') = 'array' then p -> 'work' else '[]' end) x
    where x ->> 'state' = 'open' and (x ->> 'source' = 'halberd' or (x ->> 'issue') !~ '^(order|line|rule):|:service$')
+     and lower(btrim(coalesce(x ->> 'owner', ''))) <> lower(p_me)
 $$;
-revoke all on function public.monitor_team_yeses(jsonb) from public, anon, authenticated;
+revoke all on function public.monitor_team_repairs(jsonb, text) from public, anon, authenticated;
 
 -- Settings and test messages, comments and the log, and private links: not for viewers. API keys: owners and managers.
 -- A change made by another trigger (a member's keys and links ending) is not theirs to be checked.
 create or replace function public.monitor_team_change() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare v_row jsonb; v_site uuid; v_role text;
+declare v_row jsonb; v_site uuid; v_role text; v_limit numeric; v_me text; v_task record;
 begin
   if tg_op = 'DELETE' then v_row := to_jsonb(old); else v_row := to_jsonb(new); end if;
-  if pg_trigger_depth() = 1 then
+  if pg_trigger_depth() = 1 and not (tg_table_name = 'monitor_activity' and coalesce(current_setting('halberd.team_log', true), '') = 'on') then
     if tg_table_name = 'monitor_sites' then v_site := (v_row ->> 'id')::uuid;
     elsif tg_table_name = 'monitor_shares' then select r.site_id into v_site from public.monitor_reports r where r.id = (v_row ->> 'report_id')::bigint;
     else v_site := (v_row ->> 'site_id')::uuid;
@@ -218,14 +262,28 @@ begin
     if v_site is not null then
       perform public.monitor_team_allow(v_site, case when tg_table_name = 'monitor_api_keys' then array['owner', 'manager'] else array['owner', 'manager', 'technician'] end);
     end if;
-    -- A new yes in the settings has no amount, so it needs someone who may approve without a limit.
-    if tg_table_name = 'monitor_sites' and auth.uid() is not null
-       and exists (select public.monitor_team_yeses(to_jsonb(new) -> 'settings') except select public.monitor_team_yeses(to_jsonb(old) -> 'settings')) then
+    if tg_table_name = 'monitor_sites' and auth.uid() is not null then
       v_role := public.monitor_role(v_site);
-      if v_role = 'manager' and exists (select 1 from public.monitor_site_members m where m.site_id = v_site and m.user_id = auth.uid() and m.approve_limit is not null) then
-        raise exception 'this approval has no amount, so it cannot be checked against your limit: an owner can approve it' using errcode = '42501';
-      elsif v_role not in ('owner', 'manager') then
-        raise exception 'your role on this site cannot approve: ask an owner or a manager' using errcode = '42501';
+      if v_role in ('technician', 'manager') then
+        if v_role = 'manager' then
+          select m.approve_limit into v_limit from public.monitor_site_members m where m.site_id = v_site and m.user_id = auth.uid();
+        elsif exists (select public.monitor_team_closings(to_jsonb(new) -> 'settings') except select public.monitor_team_closings(to_jsonb(old) -> 'settings')) then
+          raise exception 'only an owner or a manager can say a problem is not one, or leave it as it is' using errcode = '42501';
+        end if;
+        v_me := public.monitor_member_name();
+        for v_task in select n.line, n.eur from public.monitor_team_repairs(to_jsonb(new) -> 'settings', v_me) n
+            where n.line not in (select o.line from public.monitor_team_repairs(to_jsonb(old) -> 'settings', v_me) o) loop
+          if v_role = 'technician' then
+            raise exception 'approving a repair for someone else needs an owner or a manager: to take it on yourself, give yourself (%) as its owner', v_me using errcode = '42501';
+          elsif v_limit is not null then
+            -- An amount that isn't known is not nought.
+            if jsonb_typeof(v_task.eur) is distinct from 'number' then
+              raise exception 'give the cost of this repair: without it, it cannot be checked against your limit of % euro. An owner can approve it without one', v_limit using errcode = '22023';
+            elsif abs((v_task.eur #>> '{}')::numeric) > v_limit then
+              raise exception 'this is over your limit of % euro: an owner can approve it', v_limit using errcode = '42501';
+            end if;
+          end if;
+        end loop;
       end if;
     end if;
   end if;
@@ -271,16 +329,16 @@ begin
 end $$;
 revoke all on function public.monitor_owner_gate(uuid) from public, anon, authenticated;
 
+-- p_limit: what a manager may approve up to, in euro. Null means no limit, and is how an owner gives or restores that.
 create or replace function public.monitor_set_role(p_site uuid, p_user uuid, p_role text, p_limit numeric default null) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform public.monitor_owner_gate(p_site);
   if p_role is null or p_role not in ('owner', 'manager', 'technician', 'viewer') then raise exception 'no such role' using errcode = '22023'; end if;
-  if p_role = 'manager' and p_limit is null then raise exception 'say up to what amount a manager may approve' using errcode = '22023'; end if;
   update public.monitor_site_members m set role = p_role, approve_limit = case when p_role = 'manager' then p_limit end
     where m.site_id = p_site and m.user_id = p_user;
   if not found then raise exception 'they are not on this site' using errcode = '22023'; end if;
-  perform public.monitor_log_activity(p_site, 'Changed a member''s role to ' || p_role);
+  perform public.monitor_team_log(p_site, 'Changed a member''s role to ' || p_role);
 end $$;
 revoke all on function public.monitor_set_role(uuid, uuid, text, numeric) from public, anon;
 grant execute on function public.monitor_set_role(uuid, uuid, text, numeric) to authenticated;
@@ -294,20 +352,20 @@ begin
     if not public.is_site_member(p_site) then raise exception 'no such site' using errcode = '42501'; end if;
   end if;
   delete from public.monitor_site_members m where m.site_id = p_site and m.user_id = p_user;
-  if found and p_user is distinct from auth.uid() then perform public.monitor_log_activity(p_site, 'Removed a member'); end if;
+  if found then perform public.monitor_team_log(p_site, case when p_user = auth.uid() then 'Left the site' else 'Removed a member' end); end if;
 end $$;
 revoke all on function public.monitor_remove_member(uuid, uuid) from public, anon;
 grant execute on function public.monitor_remove_member(uuid, uuid) to authenticated;
 
 -- ---- Invites --------------------------------------------------------------------------------------------------------
--- An owner makes a code and passes it on. It is shown once, works once, and runs out; only its hash is kept.
+-- An owner makes a code and passes it on. It is shown once, works once, and runs out; only its hash is kept. A manager's
+-- code with no p_limit makes a manager with no limit.
 create or replace function public.monitor_create_invite(p_site uuid, p_role text, p_limit numeric default null, p_days int default 7) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_raw text := upper(left(replace(gen_random_uuid()::text, '-', ''), 20)); v_until timestamptz; v_id bigint;
 begin
   perform public.monitor_owner_gate(p_site);
   if p_role is null or p_role not in ('owner', 'manager', 'technician', 'viewer') then raise exception 'no such role' using errcode = '22023'; end if;
-  if p_role = 'manager' and p_limit is null then raise exception 'say up to what amount a manager may approve' using errcode = '22023'; end if;
   if p_days is null or p_days not between 1 and 14 then raise exception 'a code lasts 1 to 14 days' using errcode = '22023'; end if;
   if (select count(*) from public.monitor_invites i where i.site_id = p_site and i.used_at is null and i.expires_at > now()) >= 20 then
     raise exception 'there are 20 codes waiting: cancel one first' using errcode = '54000';
@@ -316,7 +374,7 @@ begin
   insert into public.monitor_invites (site_id, code_sha256, role, approve_limit, created_by, expires_at)
   values (p_site, encode(sha256(convert_to(v_raw, 'UTF8')), 'hex'), p_role, case when p_role = 'manager' then p_limit end, auth.uid(), v_until)
   returning id into v_id;
-  perform public.monitor_log_activity(p_site, 'Made an invite code for a ' || p_role);
+  perform public.monitor_team_log(p_site, 'Made an invite code for a ' || p_role);
   return jsonb_build_object('id', v_id, 'code', regexp_replace(v_raw, '(.{5})(?=.)', '\1-', 'g'), 'expires_at', extract(epoch from v_until)::bigint);
 end $$;
 revoke all on function public.monitor_create_invite(uuid, text, numeric, int) from public, anon;
@@ -375,7 +433,7 @@ create or replace function public.monitor_export_site(p_site uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   perform public.monitor_owner_gate(p_site);
-  perform public.monitor_log_activity(p_site, 'Exported the site''s data');
+  perform public.monitor_team_log(p_site, 'Exported the site''s data');
   return jsonb_build_object(
     'exported_at', now(),
     'site', (select (to_jsonb(s) - 'token_sha256') #- '{settings,hooks}' from public.monitor_sites s where s.id = p_site),
@@ -414,7 +472,12 @@ begin
     'records', (select count(*) from public.monitor_records x where x.site_id = p_site),
     'reports', (select count(*) from public.monitor_reports x where x.site_id = p_site),
     'activity', (select count(*) from public.monitor_activity x where x.site_id = p_site),
-    'api_keys', (select count(*) from public.monitor_api_keys x where x.site_id = p_site and x.revoked_at is null));
+    'api_keys', (select count(*) from public.monitor_api_keys x where x.site_id = p_site and x.revoked_at is null),
+    'alerts', (select count(*) from public.monitor_alerts x where x.site_id = p_site),
+    'share_links', (select count(*) from public.monitor_shares x join public.monitor_reports r on r.id = x.report_id where r.site_id = p_site)
+      + (select count(*) from public.monitor_job_shares x where x.site_id = p_site),
+    'invites', (select count(*) from public.monitor_invites x where x.site_id = p_site),
+    'record_history', (select count(*) from public.monitor_record_log x where x.site_id = p_site));
 end $$;
 revoke all on function public.monitor_delete_preview(uuid) from public, anon;
 grant execute on function public.monitor_delete_preview(uuid) to authenticated;
