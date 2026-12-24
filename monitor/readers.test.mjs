@@ -44,6 +44,18 @@ test('hours before the first upload are not expected, and a silent reader is mis
   assert.equal(r.gaps[0].from, T + 2 * DAY + 6 * H);
 });
 
+test('a long weekend the plan allows for is not silence; planned hours missed after it are', () => {
+  // Four days a week: every planned hour arrives, the last on Thursday at 14:00.
+  const short = siteSettings({ shifts: [{ name: 'Day', from: '06:00', to: '14:00', days: ['Mon', 'Tue', 'Wed', 'Thu'] }] });
+  const hours = [0, 1, 2, 3].flatMap(d => Array.from({ length: 8 }, (_, h) => file(T + d * DAY + (6 + h) * H)));
+  const at = now => received({ robots: robot(hours), cfg: short, now, days: 7, grace: 0 });
+  const monday = at(T + 7 * DAY + 6 * H);   // before the first planned hour of the week is over
+  assert.equal(monday.robots[0].silent, false);
+  assert.deepEqual(attention({ received: monday }), []);
+  assert.equal(at(T + 7 * DAY + 9 * H).robots[0].silent, true);
+  assert.equal(at(T + 30 * DAY).robots[0].silent, true);
+});
+
 test('the hour just finished is given time to arrive', () => {
   const r = received({ robots: robot(week().slice(0, -1)), cfg, now: T + DAY + 14 * H + 60, days: 7 }).robots[0];
   assert.equal(r.missing, 0);

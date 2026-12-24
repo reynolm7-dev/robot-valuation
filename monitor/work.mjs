@@ -104,13 +104,14 @@ export function dismiss(items, s, { by, now, reason = '' }) {
 
 // issue: the floor issue the task is for (engine/issues.js id, "robot:check"), so the task can be followed until the
 // readings no longer show it (fixedTasks).
-// action: what to do, when the title says what is wrong.
-export function addTask(items, { title, action = '', owner = '', due = '', href = null, issue = '', sev = '' }, { by, now }) {
+// action: what to do, when the title says what is wrong. eur: what the repair will cost, which a manager with a spending
+// limit has to give (supabase/team.sql).
+export function addTask(items, { title, action = '', owner = '', due = '', href = null, issue = '', sev = '', eur = '' }, { by, now }) {
   const t = clean(title, 160);
   if (!t) throw new Error('A task needs a title.');
-  const is = clean(issue, 160), act = clean(action, 300);
+  const is = clean(issue, 160), act = clean(action, 300), cost = String(eur ?? '').trim() === '' ? NaN : Number(eur);
   return trim([{ id: newId(now), title: t, ...(act && { action: act }), href, source: 'person', by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80),
-    due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(is ? { issue: is } : {}), ...(sev && { sev }) }, ...items]);
+    due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(is ? { issue: is } : {}), ...(sev && { sev }), ...(cost >= 0 && cost < Infinity && { eur: cost }) }, ...items]);
 }
 
 // Whose open task a problem is: returns a function from the problem's id, as the floor or the record words it, to its task.

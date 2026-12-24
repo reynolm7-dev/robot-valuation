@@ -121,7 +121,7 @@ function stepsHtml(f) {
 
 // The form that approves a repair, for a finding just confirmed and for one whose repair didn't hold.
 const approveForm = f => `<form id="fdApprove"><label>What to do<textarea name="action" rows="3" maxlength="300" required>${esc(f.next)}</textarea></label>
-<div class="fdtwo"><label>Who (optional)<input name="owner" maxlength="80" autocomplete="off" placeholder="Maintenance"></label><label>By when (optional)<input name="due" type="date"></label></div>
+<div class="fdtwo"><label>Who (optional)<input name="owner" maxlength="80" autocomplete="off" placeholder="Maintenance"></label><label>By when (optional)<input name="due" type="date"></label><label>Cost in euro (optional)<input name="eur" type="number" min="0" step="any" inputmode="decimal"></label></div>
 <p class="fderr" role="alert"></p><button type="submit">Approve the repair</button><p class="small muted">This makes a task for a person on Tasks. Nothing is sent to the robot.</p></form>`;
 const leaveForm = `<form id="fdLeave" hidden><label>Why leave it?<input name="why" maxlength="200" autocomplete="off" placeholder="For example: new gripper ordered for March"></label><p class="fderr" role="alert"></p><div class="fdrow"><button type="submit" class="secondary">Leave it as it is</button><button type="button" class="quiet" id="fdLeaveNo">Cancel</button></div></form>`;
 const others = (...list) => `<p class="fdothers">${list.filter(Boolean).map(([id, w]) => `<button type="button" class="quiet" id="${id}">${w}</button>`).join('')}</p>`;
@@ -220,7 +220,7 @@ function wire(f) {
     form('fdAnswer', d => { const answer = d.get('answer'); return save('findings', answerFinding(kept(), f, { answer, cause: ask[answer] ? d.get('cause') : '', ...by() }, all), { right: 'Confirmed', partly: 'Partly confirmed', wrong: 'Not a problem' }[answer], answer === 'wrong' ? 'Saved. It is closed, with your reason.' : 'Saved as a real problem. Next, approve a repair.'); }); };
   answering();
   form('fdApprove', d => { if (!String(d.get('action')).trim()) throw new Error('Say what to do, in a few words.');
-    return save('work', addTask(work(), { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), href: hrefOf(f), issue: issueOf(f) }, by()), 'Approved a repair', 'Approved. It is now a task on Tasks.'); });
+    return save('work', addTask(work(), { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), eur: d.get('eur'), href: hrefOf(f), issue: issueOf(f) }, by()), 'Approved a repair', 'Approved. It is now a task on Tasks.'); });
   form('fdLeave', d => save('findings', leaveFinding(kept(), f, { why: d.get('why'), ...by() }, all), 'Left as it is', 'Saved. It is closed, with your reason.'));
   form('fdWorthForm', d => save('findings', worthFinding(kept(), f, { eur: d.get('eur'), how: d.get('how'), ...by() }, all), 'Gave its worth', 'Saved. This is your own figure, kept apart from Halberd\'s.'));
   form('fdCredit', d => { if (d.get('share') === '') throw new Error('Choose a share first.'); return save('findings', creditFinding(kept(), f, { share: d.get('share'), ...by() }, all), 'Credited a share', 'Saved.'); });

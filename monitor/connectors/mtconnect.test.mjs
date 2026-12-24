@@ -130,12 +130,17 @@ test('the gateway can make one', async () => {
   assert.equal(c.kind, 'mtconnect');
 });
 
-test('a rate or limit that would hammer the agent is an error at start', async () => {
+test('a rate or limit that would hammer the agent stops that connector alone, and is said', async () => {
   const url = 'http://host:5000';
   for (const more of [{ pollMs: 0 }, { pollMs: 999 }, { pollMs: 'fast' }, { pollMs: '2000' }, { pollMs: Infinity }, { timeoutMs: 0 }, { timeoutMs: 'x' }, { count: 0 }, { count: 2.5 }, { count: 100000 }, { maxBytes: 0 }, { maxBytes: 'big' }]) {
     assert.ok(checkMtConnectConfig({ url, ...more }).length, JSON.stringify(more));
   }
   assert.deepEqual(checkMtConnectConfig({ url, pollMs: 1000, timeoutMs: 5000, count: 500, maxBytes: 2_000_000 }), []);
   const { createConnector } = await import('../gateway.mjs');
-  await assert.rejects(createConnector({ kind: 'mtconnect', id: 'mill', url, pollMs: 0 }, { log: () => {} }), /pollMs/);
+  // One wrong CNC entry must not stop the robot and the other readers on the same PC.
+  const said = [], bad = await createConnector({ kind: 'mtconnect', id: 'mill', url, pollMs: 0 }, { log: m => said.push(m) });
+  assert.match(said.join(), /mill.*pollMs/);
+  await bad.connect();   // asks the agent nothing and sets no timer
+  assert.equal(bad.health().state, 'needs-setup');
+  assert.equal(bad.timer, undefined);
 });

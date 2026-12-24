@@ -232,8 +232,8 @@ ${mine.length && canKeep() ? `<p><button type="button" id="rdEqKeep">Keep ${mine
 
 // ---- Team -----------------------------------------------------------------------------------------------------------
 // Who can do what is shown only where the database enforces it (supabase/team.sql).
-const CAN = [['Owner', 'Everything, including who is on the site, roles, invites, export and deletion'], ['Manager', 'Works the site, approves (up to a limit if the owner set one), makes API keys'],
-  ['Technician', 'Works the site: records, settings and comments. Cannot approve'], ['Viewer', 'Reads only']];
+const CAN = [['Owner', 'Everything, including who is on the site, roles, invites, export and deletion'], ['Manager', 'Works the site, says a problem is not one or leaves it, approves repairs (up to a limit if the owner set one), makes API keys'],
+  ['Technician', 'Works the site: records, settings and comments. Says whether a finding is real and takes repairs on. Cannot approve them for someone else'], ['Viewer', 'Reads only']];
 const NO_ROLES = 'Everyone you add can do everything, so add only people you\'d trust with all of it.';
 async function teamView() {
   const data = state.data;
@@ -252,7 +252,7 @@ async function teamView() {
   return { lead: you ? `You are ${you.role === 'owner' ? 'an owner' : `a ${esc(you.role)}`} of this site. ${words(members.length, true)} ${pl(members.length, 'person is', 'people are')} on it.` : `${words(members.length, true)} ${pl(members.length, 'person is', 'people are')} on this site.`,
     body: `${sec('rdTeam', 'Who is on the site', table(['Person', 'Role', 'May approve up to'], members.map(m => row([`<b>${esc(m.name)}</b>${m.you ? ' (you)' : ''}`, esc(cap(m.role)), may(m)])), 'rd-team'))}
 ${sec('rdRoles', 'What each role can do', `${table(['Role', 'Can'], CAN.map(([r, c]) => row([`<b>${r}</b>`, c])), 'rd-roles')}
-<p class="small muted">A spending limit is checked against the amount on an approval. Confirming a finding or approving a repair task carries no amount, so a manager with a limit asks an owner for those.</p>`)}` };
+<p class="small muted">Saying a finding is real is not an approval, and nor is a repair task you give yourself, under your own name as its owner. A manager with a limit gives the cost when approving a repair for someone else, on the finding's page under Approve the repair; without a cost, an owner approves it.</p>`)}` };
 }
 
 // ---- The page -------------------------------------------------------------------------------------------------------

@@ -195,7 +195,8 @@ The OPC UA and MQTT connectors need their libraries: run `npm ci --omit=dev` in 
   `qos`, `format` (`json` with `fields`, each a dotted `path`; or `plain`: a number, true/false or text), the asset
   (`assetId`, or `assetFrom`: which level of the topic names it) and an optional `timestampPath`.
 - **mtconnect**: `url` of the machine's agent (`http://` or `https://`), optional `device` name, `pollMs`, `timeoutMs`,
-  `maxBytes`, `count`. `connectors/mtconnect-sim.mjs` is a made-up agent to try it on; no real machine has been read.
+  `maxBytes`, `count`. A wrong value leaves that connector needing setup, said at start; the others run.
+  `connectors/mtconnect-sim.mjs` is a made-up agent to try it on; no real machine has been read.
 
 Passwords never go in the config file: `passwordEnv` names an environment variable that holds it, and a config with a
 `password` key is refused.

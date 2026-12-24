@@ -7,8 +7,9 @@ import { shiftsFor, plannedAt } from './shifts.mjs';
 import { SAFETY_MODE } from './rules.mjs';
 
 const H = 3600, DAY = 86400;
-// Longer than this without a reading is silence, whatever the plan says: three days covers a weekend.
-const SILENT_S = 72 * H;
+// Silence is over three days without a reading in which planned time was missed, so a long weekend is not one. After a
+// week, in which any weekly pattern comes round, it is silence whatever the plan says.
+const SILENT_S = 72 * H, SURELY_S = 7 * DAY;
 // A file holds readings when it has a summary. One without says the reader ran and read nothing.
 const read = hours => hours.filter(f => f.summary);
 const hourOf = f => Math.floor(Date.parse(f.periodFrom) / 1000 / H) * H;
@@ -25,9 +26,11 @@ export function received({ robots, cfg, now, days = 7, grace = 1 }) {
     const upTo = list => list.map(endOf).filter(t => t <= now + 300).reduce((a, t) => a == null || t > a ? t : a, null);
     const first = files.size ? Math.min(...files.keys()) : null, lastAt = upTo(read(r.hours)), lastFile = upTo(r.hours);
     const emptyAt = lastFile != null && (lastAt == null || lastFile > lastAt) ? lastFile : null;
-    const silent = lastAt == null || to - lastAt > SILENT_S;
     // With no shifts set, the usual hours are learned from hours that were read: an hour with no reading teaches nothing.
-    const own = shiftsFor(read(r.hours), cfg), from = first == null ? to : Math.max(to - days * DAY, first);
+    const own = shiftsFor(read(r.hours), cfg);
+    const missed = () => { for (let t = Math.ceil(lastAt / H) * H; t < to; t += H) if (plannedAt(t, own)) return true; return false; };
+    const silent = lastAt == null || to - lastAt > SILENT_S && (to - lastAt > SURELY_S || missed());
+    const from = first == null ? to : Math.max(to - days * DAY, first);
     const n = { expected: 0, arrived: 0, empty: 0, missing: 0 }, gaps = [];
     let open = null;
     for (let t = from; t < to; t += H) {

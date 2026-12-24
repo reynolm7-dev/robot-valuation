@@ -16,9 +16,12 @@ Engine: `monitor/readers.mjs`, `monitor/limits.mjs`. Reader for CNC: `monitor/co
 - app.js wraps each `h2` and what follows in a `.win` frame and moves the h2's id to it: wrap sections in a `div`, and give
   focus back in a microtask, after the frames are on.
 - A record field called `at` is overwritten by the record's saved time (records.js). The routine uses `time`.
-- A manager's limit is checked on the amount in the approval record, as the browser sends it. A yes in the settings
-  (`findings` answered right or partly, an open repair task) has no amount: `monitor_team_yeses` lets only someone without
-  a limit add one. A new kind of approval kept in settings must be added there.
-- team.sql: the last-owner, keys-and-links and new-member rules are triggers on `monitor_site_members`; one that fires
-  from another trigger skips the role check (`pg_trigger_depth`).
+- team.sql: saying a finding is real or partly, and a repair task you give yourself (owner is the part of your email before
+  the @), are not approvals. Not a problem, leave it, and a repair for someone else or nobody need an owner or manager
+  (`monitor_team_closings`, `monitor_team_repairs`); a limited manager gives `eur` on the task. A new kind of approval
+  kept in settings must be added there.
+- team.sql entries in the activity log go through `monitor_team_log`, which skips the 30 a minute and the role check. A
+  triggered change skips the role check too (`pg_trigger_depth`).
+- Not hidden: every member, viewers too, reads the webhook addresses in the site settings.
+- Silent is over 3 days with planned time missed, or over 7 days whatever the plan.
 - A file with no readings is not a reading: `lastAt`, usual hours and "all arrived" go by files with a summary.

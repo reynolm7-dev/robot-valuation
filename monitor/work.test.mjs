@@ -39,6 +39,13 @@ test('people add, close and reopen tasks, and the row says who assigned it', () 
   assert.equal(v.open[0].closedBy, undefined);
 });
 
+test('a repair keeps the cost typed for it, and no cost is not nought', () => {
+  const cost = eur => addTask([], { title: 'Re-teach', eur }, { by: 'Ana', now })[0].eur;
+  assert.equal(cost('120.5'), 120.5);
+  assert.equal(cost('0'), 0);
+  for (const none of ['', null, undefined, 'about 100', '-5']) assert.equal(cost(none), undefined, String(none));
+});
+
 test('follow-ups: service due soon or overdue, and investigations left for a week', () => {
   const rows = [{ name: 'Cell 1', href: '#/robot/1', service: { overdue: true, hours: 12, days: 0 } },
     { name: 'Cell 2', href: '#/robot/2', service: { overdue: false, hours: 80, days: 5 } },
