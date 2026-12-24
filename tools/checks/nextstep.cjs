@@ -269,6 +269,109 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
   });
   await go(q, 'overview'); await q.evaluate(() => { const has = new Set([...document.querySelectorAll('#ovMargin [data-pick]')].map(e => e.dataset.pick)); [...document.querySelectorAll('#ovFloor .fv-item')].find(e => !has.has(e.dataset.id) && !/Act now|Watch|Service|due/i.test(e.getAttribute('aria-label'))).dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await q.waitForSelector('#ovCard');
   ok((await solid(q, '#ovCard')).join() === 'Open the full record', 'one at its normal opens its record', await solid(q, '#ovCard'));
+  // ---- What the last review found ------------------------------------------------------------------------------------------
+  // Saves that take their time, so someone can move on before one is done. slow(): from now on, each takes this long.
+  const slowSite = async () => { const s = await spare({ trial: await STAGES.trial() }); s.slow = (ms = 1500) => s.context().route('**/rpc/monitor_save_settings', async r => { await new Promise(x => setTimeout(x, ms)); await r.fallback(); }); return s; };
+  // Whether any other page was drawn over the map in the time given: one is enough, even if the map is put back at once.
+  const mapStays = async (s, ms = 2300) => { await s.waitForFunction(() => document.querySelector('#page h1')?.textContent === 'Map'); return s.evaluate(t => new Promise(done => { let over = ''; const see = () => { const h = document.querySelector('#page h1')?.textContent; if (h !== 'Map') over ||= h || 'nothing'; }, o = new MutationObserver(see); o.observe(document.getElementById('page'), { childList: true, subtree: true }); setTimeout(() => { see(); o.disconnect(); done(over); }, t); }), ms); };
+  const leave = (s, h) => s.evaluate(x => { location.hash = `#/${x}`; }, h), openTasks = async s => { await go(s, 'tasks'); return s.locator('.wk-grp:has(#wkOpen) .wk-row').count(); };
+  const said = s => s.evaluate(() => [...document.querySelectorAll('#toast, #msg')].map(e => e.textContent).join(' ')), no = async s => { await s.waitForSelector('dialog[open] #realH'); if (await s.locator('dialog [data-answer=wrong]').isVisible()) await s.click('dialog [data-answer=wrong]'); await s.fill('dialog [name=cause]', 'We tested it'); await s.click('dialog [type=submit]'); await s.waitForTimeout(1200); };
+
+  // "No, not a problem" takes the question off the record and George's page too.
+  await part('no, on a record', async () => {
+    const d = await spare(), opening = async () => { await go(d, 'agent'); return text(d, '.ax-say'); }, was = await opening(), name = await d.locator(`.ax-cards [data-item="${ISSUE}"], .ax-known`).count();
+    await go(d, `robot/${SHOP}/machine`); const row = `.sg [data-item="${ISSUE}"]`; ok(await d.locator(row).count() > 0 && name > 0, 'the record suggests something for the problem', await text(d, '.sg'));
+    await d.click(`${row}.nstep`); await no(d);
+    ok(await d.locator(`#page [data-item="${ISSUE}"]`).count() === 0 && await d.locator('.sg .nstep[data-next=answer]').count() === 0, 'answered "No", the record asks no more', await text(d, '.sg'));
+    ok(await d.evaluate(() => document.activeElement !== document.body), 'and focus has somewhere to go', await focus(d));
+    // The palletiser's record: its only suggestion goes, and the heading takes the focus.
+    await go(d, 'machine/m-pal/machine'); await d.locator('.sg .nstep').first().click(); await no(d); ok(await d.locator('.sg .nstep').count() === 0 && await d.evaluate(() => document.activeElement.matches('.sg h2')), 'with nothing left to suggest, focus goes to the heading', await focus(d));
+    const now = await opening(); ok(/palletiser/i.test(was) && !/palletiser/i.test(await text(d, '.ax-say')) && !(await d.locator('.ax-thread', { hasText: 'more alarms than normal' }).count()), 'George\'s page drops it from its cards and its count', `${was} / ${now}`);
+    ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
+  });
+  await part('focus after George\'s last card', async () => {
+    const d = await spare(); await go(d, 'agent'); for (let k = 0; k < 9 && await d.locator('[data-job-no]').count(); k++) { await d.locator('[data-job-no]').first().click(); await d.waitForTimeout(400); }
+    ok(!(await d.locator('.ax-card').count()) && await d.evaluate(() => document.activeElement !== document.body && !!document.activeElement.closest('.ax-thread')), 'every card dismissed, focus stays in the thread', await focus(d)); await d.context().close();
+  });
+
+  // A rule's to-do has no finding behind it: it is made a task or marked done, and a "No" about its problem takes it away.
+  await part('a rule\'s to-do', async () => {
+    const d = await spare(), grip = '.wk-row[data-item$=":Grip time"]', any = '.wk-row[data-item$=":Any check"]'; await go(d, 'tasks'); ok(await d.locator(grip).count() === 1, 'the slow gripper is on Tasks');
+    await d.click(`${grip} [data-no]`); await no(d); ok(await d.locator(grip).count() === 0, 'answered "No", the demo\'s rule does not put it back', (await d.locator(grip).allInnerTexts()).join());
+    await d.evaluate(() => localStorage.setItem('halberd.demo.rules.shop', JSON.stringify([{ id: 'any00001', name: 'Any trouble', on: true, when: { type: 'check', check: 'Any check', level: 'watch' }, if: {}, then: [{ type: 'todo', who: 'Maintenance' }] }]))); await d.reload(); await d.waitForSelector('#wkAction'); await wait(d);
+    const n = await d.locator(any).count(); ok(n > 0 && await text(d, `${any} .nstep`) === 'Make a task' && await d.locator(`${any} [data-settle]`).count() === n && !(await d.locator(`${any} [data-no]`).count()), 'a rule on any check adds a to-do to make a task of, or mark done', (await d.locator(any).allInnerTexts()).join());
+    await d.locator(`${any} summary`).first().click(); await d.locator(`${any} [type=submit]`).first().click(); await wait(d); const mine = '.wk-grp:has(#wkOpen) .wk-row'; ok(await d.locator(mine).count() === 1 && await text(d, `${mine} .nstep`) === 'Mark done', 'taken on, it is marked done', await text(d, mine));
+    await d.click(`${mine} .nstep`); await wait(d); ok(!(await dialogs(d)) && await d.locator(mine).count() === 0, 'which asks nothing about a repair', `${await dialogs(d)} dialogs`); const left = await d.locator(any).count();
+    if (left) { await d.locator(`${any} [data-settle]`).first().click(); await wait(d); } ok(await d.locator(any).count() === Math.max(0, left - 1), '"Done" takes one off the list'); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
+  });
+  await part('a task from a lens\'s mark', async () => {
+    const d = await spare(); await go(d, 'overview?lens=safety'); await d.click(PICK); await d.click('#ovCard .nstep'); await wait(d); await go(d, 'tasks'); const mine = '.wk-grp:has(#wkOpen) .wk-row';
+    ok(await text(d, `${mine} .nstep`) === 'Mark done', 'a task from a safety mark is marked done', await text(d, mine)); await d.click(`${mine} .nstep`); await wait(d); ok(!(await dialogs(d)) && await d.locator(mine).count() === 0, 'with no question about a repair'); await d.context().close();
+  });
+
+  // Someone moves on while a save is under way: the page they are on now stays, and only the count in the menu changes.
+  await part('leaving Today and Tasks during a save', async () => {
+    for (const [h, sel] of [['today', `.todo li:has(a[href*="${SHOP}"]) .nstep`], ['tasks', `.wk-row[data-item="${ISSUE}"] .nstep`]]) { const d = await slowSite(); await go(d, h); const n = await text(d, '#railTasksN'); await d.click(sel); await d.waitForSelector('dialog[open] #realH'); await d.slow(); await d.click('dialog [data-answer=right]');
+      await leave(d, 'map'); const over = await mapStays(d, 2600); ok(!over && await d.locator('#mapPanel').count() === 1 && !d.errs.length, `left ${h} for the map: the map stays`, d.errs[0] || over);
+      ok(await d.evaluate(() => document.getElementById('railTasksN').textContent) !== n && /Task made/.test(await said(d)), 'what was done is said, and the menu\'s count follows', await said(d)); await d.context().close(); }
+    // Every other save on Tasks.
+    const d = await slowSite(); await go(d, 'tasks'); await d.slow();
+    const go2 = async (what, press) => { await go(d, 'tasks'); await press(); await d.waitForTimeout(150); await leave(d, 'map'); const over = await mapStays(d); ok(!over, `left Tasks after ${what}: the map stays`, over); };
+    await go2('adding a task', async () => { await d.click('#wkAddBtn'); await d.fill('#wkAdd [name=title]', 'Sweep up'); await d.click('#wkAdd [type=submit]'); });
+    await go2('closing one', () => d.locator('.wk-grp:has(#wkOpen) [data-close]').first().click()); await go2('reopening it', () => d.locator('[data-reopen]').first().click());
+    if (await (await go(d, 'tasks'), d.locator('[data-dismiss]')).count()) await go2('dismissing', async () => { await d.locator('[data-dismiss]').first().click(); await d.locator('.nysno[type=submit]').click(); });
+    await go2('saying it is no problem', async () => { await d.locator('[data-no]').first().click(); await d.fill('dialog [name=cause]', 'Tested'); await d.click('dialog [type=submit]'); });
+    ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
+  });
+  await part('leaving after Dismiss', async () => {
+    for (const [h, press] of [[`robot/${SHOP}/machine`, async d => { await d.locator('[data-sgno]').first().click(); await d.click('.sg-form [type=submit]'); }], ['agent', d => d.locator('[data-job-no]').first().click()]]) { const d = await slowSite(); await go(d, h); await d.slow(); await press(d); await d.waitForTimeout(150);
+      await leave(d, 'map'); const over = await mapStays(d); ok(!over && !d.errs.length, `dismissed on ${h}, then left: the map stays`, d.errs[0] || over); await d.context().close(); }
+  });
+  await part('another lens during a save', async () => {
+    const d = await slowSite(); await d.click(PICK); await d.click('#ovCard .nstep'); await d.waitForSelector('dialog[open] #realH'); await d.slow(); await d.click('dialog [data-answer=right]'); await leave(d, 'overview?lens=maintenance'); await d.waitForTimeout(2600);
+    ok(await d.locator('#undoBar').count() === 1 && await text(d, '#ovCard .nstep') === REC, 'the Overview is drawn again, with Undo', await text(d, '#ovMargin')); await d.context().close();
+  });
+
+  // A page drawn before a save was done has buttons that are behind: they say so, and never make a second task.
+  await part('stale buttons', async () => {
+    const confirmed = async () => { const d = await slowSite(); await go(d, `finding/${encodeURIComponent(ISSUE)}`); await d.waitForSelector('#fdAnswer'); await d.check('#fdAnswer [value=right]'); await d.click('#fdAnswer [type=submit]'); await d.waitForSelector('#fdApprove'); await go(d, 'overview'); await wait(d); if (!(await d.locator('#ovCard').count())) await d.click(PICK); return d; };
+    const APP = 'Approve the repair', MOVED = /changed since/;
+    for (const [h, press] of [[`map?sel=${SHOP}`, d => d.click('#mapPanel .nstep')], ['tasks', async d => { const r = `.wk-row[data-item="${ISSUE}"]`; await d.click(`${r} summary`); await d.click(`${r} [type=submit]`); }], [`robots/${SHOP}`, d => d.click('#vpanel .nstep')], [`robot/${SHOP}/machine`, d => d.locator('.sg .nstep').first().click()]]) {
+      const d = await confirmed(); ok(await text(d, '#ovCard .nstep') === APP, `${h}: confirmed, so the card asks to approve`); await d.slow(); await d.click('#ovCard .nstep'); await go(d, h); await d.waitForTimeout(2300); await press(d); await d.waitForTimeout(2300);
+      ok(MOVED.test(await said(d)), `${h}: approved already, its own Approve says things have changed`, await said(d)); const n = await openTasks(d); ok(n === 1, `${h}: and there is one task`, `${n}`); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close(); }
+    const u = await confirmed(); await u.click('#ovCard .nstep'); await u.waitForSelector('#undoBar'); await u.slow(); await u.click('#undoBar button'); await go(u, `map?sel=${SHOP}`); ok(await text(u, '#mapPanel .nstep') === REC, 'Undo is still being saved, so the map asks for the repair'); await u.waitForTimeout(2300); await u.click('#mapPanel .nstep'); await wait(u);
+    ok(MOVED.test(await said(u)) && !/undefined/.test(await said(u)) && !(await dialogs(u)), 'taken back, "Record the repair" says things have changed', await said(u)); ok(await text(u, '#mapPanel .nstep') === APP, 'and the button is put right', await text(u, '#mapPanel')); await u.context().close();
+  });
+
+  // An arm's and a machine's record asks in its head, where it is seen without scrolling, and nowhere else as loudly.
+  await part('the head of a record', async () => {
+    for (const w of [1440, 390]) { const d = await spare({ width: w });
+      for (const h of [`robot/${SHOP}/machine`, 'machine/m-pal']) { await go(d, h); await wait(d); const at = await d.locator('#page .phead .nstep').first().boundingBox().catch(() => null), bar = await d.evaluate(() => Math.min(innerHeight, ...[...document.querySelectorAll('#tabs')].map(e => e.getBoundingClientRect()).filter(r => r.top > innerHeight / 2).map(r => r.top)));
+        ok((await solid(d, '#page .phead')).join() === READ && at && at.y >= 0 && at.y + at.height <= bar, `${w}px ${h}: one solid button in the head, seen without scrolling`, `${await solid(d, '#page .phead')} ${JSON.stringify(at)} ${bar}`); ok(!(await solid(d, '.sg')).length && await d.locator('.sg button.nstep').count() > 0, `${w}px ${h}: and what George suggests is secondary`, await solid(d, '.sg'));
+        ok(await d.evaluate(w0 => document.documentElement.scrollWidth <= w0 && [...document.querySelectorAll('.phead a, .phead button')].every(e => { const r = e.getBoundingClientRect(); return r.right <= w0 && (w0 > 700 || !e.matches('button, .btn') || Math.round(r.height) >= 44); }), w), `${w}px ${h}: nothing runs off, and presses are 44px high`); }
+      await go(d, `robot/${SHOP}/machine`); await wait(d); ok(/Comment/.test(await text(d, '.phead')) && /Note a cause/.test(await text(d, '.phead')), 'Comment and Note a cause stay');
+      await d.click('#page .phead .nstep'); await d.click('dialog [data-answer=right]'); await d.waitForTimeout(700); ok(await text(d, '#page .phead .nstep') === REC && await d.evaluate(() => !!document.activeElement.closest('.phead') && document.activeElement.matches('.nstep')), `${w}px: it goes on to the next step, with focus on it`, await focus(d)); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close(); }
+    const m = await spare({ demo: 'mixed' }); await go(m, 'robot/20235300901'); await wait(m); ok(!(await m.locator('#page .phead .nstep').count()), 'one at its normal has none in its head', await text(m, '#page .phead')); await m.context().close();
+  });
+
+  // What to do is said once, on the record and on George's cards.
+  await part('what to do, once', async () => {
+    const d = await spare(); await go(d, `finding/${encodeURIComponent('m:m-pal:Alarms')}`); await d.waitForSelector('#fdAnswer'); await d.check('#fdAnswer [value=right]'); await d.click('#fdAnswer [type=submit]'); await d.waitForSelector('#fdApprove');
+    for (const [h, li] of [['machine/m-pal/machine', '.sg-item'], ['agent', '.ax-card']]) { await go(d, h); await wait(d); const row = d.locator(li).filter({ has: d.locator('[data-next=approve]') }).first(), t = await row.innerText(); ok((t.match(/keeps coming up|comes up most/g) || []).length === 1, `${h}: what would be done is said once`, t); }
+    await d.context().close();
+  });
+
+  // The old Undo goes as the next step starts. A fast double click on "Not a problem" opens one question.
+  await part('Undo and a double click', async () => {
+    const d = await spare(); await d.click(PICK); await d.click('#ovCard .nstep'); await d.click('dialog [data-answer=right]'); await d.waitForSelector('#undoBar'); await d.click('#ovCard .nstep'); await d.waitForSelector('dialog.fixdlg[open]'); ok(!(await d.locator('#undoBar').count()), 'the repair is being asked for: the old Undo has gone'); await d.context().close();
+    const t = await spare(); await go(t, 'tasks'); await t.locator('[data-no]').first().dblclick(); await wait(t); ok(await dialogs(t) === 1, 'a double click on "Not a problem" opens one question', `${await dialogs(t)}`); ok(!t.errs.length, 'no uncaught error', t.errs[0]); await t.context().close();
+  });
+
+  // George's opening line is a sentence in every demo.
+  await part('George\'s opening line', async () => {
+    for (const demo of ['1', 'packing', 'welding', 'mixed']) { const d = await spare({ demo }); await go(d, 'agent'); const s = await text(d, '.ax-say'); ok(/George suggests (one job,|\w+ jobs, the first) (on .+ because [a-z]|because |about )|No job is/.test(s) && !/start with/.test(s), `${demo}: ${s.match(/George suggests.*/)?.[0] || s}`, s); await d.context().close(); }
+  });
+
   const errs = all.flatMap(x => x.errs); ok(!errs.length, 'no errors', errs[0]);
   await b.close(); console.log(bad ? `${bad} FAILED` : 'next step: all fine'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
