@@ -5,7 +5,7 @@ const n0 = v => Math.round(v).toLocaleString('en-IE');
 const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
 const moved = c => Math.round(c * 100) ? `${c > 0 ? '+' : '−'}${Math.abs(Math.round(c * 100))}%` : 'no change';
 const LEVEL = { act: 'Act now', watch: 'Watch' };
-const STATE = { new: 'New', confirmed: 'Confirmed', approved: 'Repair approved', checking: 'Checking the repair', still: 'Still there after a repair', fixed: 'Fixed, checked', gone: 'Back to normal', left: 'Left as it is' };
+export const STATE = { new: 'New', confirmed: 'Confirmed', approved: 'Repair approved', checking: 'Checking the repair', still: 'Still there after a repair', fixed: 'Fixed, checked', gone: 'Back to normal', back: 'Came back after a repair', left: 'Left as it is', wrong: 'Not a problem' };
 
 // What the scorecard says in a few lines, shared by the Home card and the page.
 export function trialLines(s) {

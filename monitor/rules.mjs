@@ -201,6 +201,8 @@ export const MIN_CYCLES = 10, MIN_GRIPS = 10;
 // entries and carry no `baseline`, so nothing is read into them. An idle robot is cool and doesn't stop, so an hour with no
 // cycle says nothing about its temperature or its stops. Time producing is judged whenever the robot is switched on.
 export const idle = h => h.summary?.cycles?.length === 0;
+// An hour counts as running when the robot sent data and finished at least one cycle in it.
+export const ran = h => h.summary?.samples > 0 && h.summary.cycles?.length > 0;
 export function judgedNormal(h, check) {
   const s = h.summary;
   if (!h.baseline || !s) return false;

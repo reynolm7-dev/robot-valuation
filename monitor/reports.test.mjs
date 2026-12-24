@@ -93,7 +93,7 @@ test('the demo shop: the repaired finding says whether it held', () => {
   // The demo's gripper is repaired, holds its two days, and is slow again a week later: that is not a repair that held.
   assert.ok(r.found.some(f => /^Did not hold: it came back on /.test(f.held)));
   assert.match(r.headline, /did not hold/);
-  assert.ok(r.worth.some(w => w.kind === 'verified' && /running hours after the repair/.test(w.how)));
+  assert.ok(!r.worth.some(w => w.kind === 'verified'), 'and what it gained in those two days is not called verified');
   assert.doesNotMatch(htmlText(renderPilot(r, meta)), /NaN|undefined|\[object/);
 });
 
@@ -158,7 +158,7 @@ test('stops older than the event readings held are not called patternless', () =
   const r = pilotReport({ robots: robotWith(hours), window: trialWindow({ first: T0, now: T0 + 21 * DAY }), now: T0 + 21 * DAY, eventsFrom: T0 + 7 * DAY });
   const s = r.missed.join(' ');
   assert.match(s, /1 safety stop before 14 December 2026 could not be checked for a shared sign/);
-  assert.match(s, /1 safety stop since then was recorded and made no finding/);
+  assert.match(s, /1 safety stop was recorded since 14 December 2026 and made no finding/);
 });
 
 test('a robot with no readings in the weeks is named, never counted as none', () => {
@@ -178,18 +178,18 @@ const report = (hours, findings, now = T0 + hours.length * HOUR, more = {}) => p
 const run = (days, isSlow, extra = () => ({})) => Array.from({ length: days * 24 }, (_, i) => isSlow(i) ? hour(i, { seconds: 36, findings: slow, ...extra(i) }) : hour(i, { findings: [{ check: 'Cycle time', level: 'ok', detail: '' }], ...extra(i) }));
 const stopAt = i => ({ id: i, at: T0 + i * HOUR + 30, kind: 'Protective stop', seconds: 40, samples: [], robot: { serial: 'A1' } });
 const stopFinding = () => ({ id: 'A1:safety-stops:x', robot: 'A1', check: 'Safety stops', from: T0 + 3 * DAY, answer: 'right', by: 'Ann', at: T0 + 6 * DAY,
-  snap: { found: T0 + 5 * DAY, last: T0 + 5 * DAY, worst: 'act', state: 'confirmed', fact: '3 stops', sure: 'likely', evidence: '3 stops with the same sign', parts: 4, seconds: 120 } });
+  snap: { found: T0 + 5 * DAY, last: T0 + 5 * DAY, worst: 'act', state: 'confirmed', fact: '3 stops', sure: 'likely', evidence: '3 stops with the same sign', cause: { kind: 'Protective stop', sign: 'current', joint: 'Elbow' }, parts: 4, seconds: 120 } });
 
 test('a kept finding whose readings are gone keeps its repair and its working, and is never called back to normal', () => {
   const fixes = [{ serial: 'A1', checks: ['Safety stops'], at: T0 + 7 * DAY, what: 'Fixture tightened', by: 'Ben' }], hours = run(24, () => false);
   const list = record(hours, { stored: [stopFinding()], fixes });
-  assert.equal(list[0].state, 'unheld');
+  assert.equal(list[0].state, 'fixed');
   const r = report(hours, list), s = htmlText(renderPilot(r, meta));
   assert.match(r.found[0].repaired, /Fixture tightened/);
-  assert.match(r.found[0].held, /no longer held/);
-  assert.match(s, /1 repair is recorded, and none has been shown to hold yet/);
+  assert.match(r.found[0].held, /^Held: normal over the 96 running hours checked after it/);
+  assert.match(s, /1 repair is recorded, 1 has held/);
   assert.match(s, /Kept from when it was answered\. 120 seconds stopped, over this robot's normal cycle, is 4 parts not made/);
-  assert.doesNotMatch(s, /back to normal|No repair is recorded|slower than/);
+  assert.doesNotMatch(s, /back to normal|No repair is recorded|slower than|no longer held/);
   const older = stopFinding(); delete older.snap.seconds;
   assert.match(htmlText(renderPilot(report(hours, record(hours, { stored: [older] })), meta)), /working behind it is no longer held/);
 });
@@ -228,6 +228,7 @@ test('findings that ran together may share a cause, and three are not called rea
   const s = htmlText(renderPilot(r, meta));
   assert.match(s, /Findings 1, 2 and 3 on Cell 1 ran over the same days and may share one cause/);
   assert.match(s, /three separate ones are not yet shown/);
+  assert.match(r.headline, /found 3 findings you can act on, which may share one cause\. /, 'the headline says no more than the body');
 });
 
 test('the losses and the evidence stop at the end of the report\'s days', () => {
@@ -264,10 +265,58 @@ test('what only became clear, or was only read, after the report\'s days is not 
   const r = report(late.hours, list);
   assert.equal(r.found.length + r.other.length, 0);
   assert.match(r.missed.join(' '), /1 problem that began in these days was only clear after them/);
+  assert.match(r.headline, /found no problem you can act on\. .*1 problem became clear after these days\.$/);
+  assert.match(report(late.hours, list.map(f => ({ ...f, from: T0 + 29 * DAY }))).missed.join(' '), /1 problem began after these days/);
   const stopped3 = late.hours.map((h, i) => [26, 27].some(d => d * 24 === i) ? { ...h, summary: { ...h.summary, stops: [{ at: T0 + i * HOUR + 30, kind: 'Protective stop' }] } } : h);
   assert.doesNotMatch(report(stopped3, list).missed.join(' '), /made no finding/);
   const early = stories.map((s, k) => ({ ...s, at: T0 + [22, 23, 24][k] * DAY })).concat({ ...stories[0], id: 'z', at: T0 + 30 * DAY });
   const more = ledger({ arms: [{ id: 'A1', name: 'Cell 1', hours: late.hours, events: [], stories: early, weekly: [{ check: 'Safety stops', level: 'watch', detail: '4 protective stops' }], base: { cycleSeconds: 30 } }], now: T0 + 34 * DAY });
   const [f] = report(late.hours, more).found;
   assert.match(f.fact + ' ' + f.evidence, /^3 stops with the same sign 3 stops with the same sign$/);
+});
+
+// ---- The first days, and answers older than what is held ----------------------------------------------------------------
+const signed = days => days.map((d, k) => ({ id: `s${k}`, at: T0 + d * DAY + 30, kind: 'Protective stop', seconds: 40, signs: [{ kind: 'current', joint: 'Elbow' }] }));
+const withStops = (hours, stops) => hours.map(h => { const from = Date.parse(h.periodFrom) / 1000, own = stops.filter(s => s.at >= from && s.at < from + HOUR).map(s => ({ at: s.at, kind: s.kind })); return own.length ? { ...h, summary: { ...h.summary, stops: own } } : h; });
+const learningHours = n => Array.from({ length: n }, (_, i) => ({ ...hour(i), baseline: 'building', findings: [] }));
+
+test('before three days it lists what it found, asks only about that, and denies nothing it holds', () => {
+  const none = report(learningHours(48), []), quiet = htmlText(renderPilot(none, meta));
+  assert.match(none.headline, /still learning what is normal, which takes three days\. Until then only safety stops and joint temperature are judged, and nothing has been found in them\.$/);
+  assert.match(quiet, /Nothing yet\. Safety stops and joint temperature are judged from the first hour/);
+  assert.doesNotMatch(none.next.join(' '), /Finding \d/);
+  const stops = signed([0.5, 1, 1.5]), hours = withStops(learningHours(48), stops), now = T0 + 2 * DAY;
+  const list = ledger({ arms: [{ id: 'A1', name: 'Cell 1', hours, events: [], stories: stops, weekly: [], base: null }], now }), r = report(hours, list), s = htmlText(renderPilot(r, meta));
+  assert.match(r.headline, /are judged\. Halberd found 1 problem you can act on so far\. The factory has confirmed none yet; no repair is recorded\.$/);
+  assert.match(s, /1\. [^.]*\(Cell 1\) Seen/); assert.match(s, /Finding 1, Cell 1: say if it is a real problem/);
+  assert.doesNotMatch(s, /a normal cycle of/); assert.doesNotMatch(s, /Nothing yet|nothing can be called|Findings start|undefined|NaN/);
+});
+
+test('a finding answered long ago and never repaired is still asked about, with what is known', () => {
+  const stops = signed([4, 5, 6]), full = withStops(run(7, () => false), stops), list = ledger({ arms: [{ id: 'A1', name: 'Cell 1', hours: full, events: [], stories: stops, weekly: [], base: { cycleSeconds: 30 } }], now: T0 + 7 * DAY });
+  const stored = answerFinding([], list[0], { answer: 'right', by: 'Ann', now: T0 + 7 * DAY }), hours = full.slice(0, 6 * 24 + 5), now = T0 + 21 * DAY;
+  const old = ledger({ arms: [{ id: 'A1', name: 'Cell 1', hours, events: [], stories: [], stopsSince: T0 + 7 * DAY, weekly: [], base: { cycleSeconds: 30 } }], now, stored });
+  const r = report(hours, old, now, { eventsFrom: T0 + 7 * DAY }), s = htmlText(renderPilot(r, meta));
+  assert.match(r.found[0].held, /^The readings it was seen in are no longer held\. There are too few days of readings since then/);
+  assert.match(r.next.join(' '), /Finding 1, Cell 1: approve the repair/);
+  assert.doesNotMatch(s, /back to normal|3 safety stops before/);
+});
+
+test('an earlier finding shows its year, and one still open is asked about', () => {
+  const f = { id: 'o', subject: 'A1', name: 'Cell 1', check: 'Grip time', title: 'The gripper is slow to close', state: 'confirmed', open: true, old: true, waits: { held: false, again: false, need: 24 }, from: T0 - 300 * DAY, last: T0 - 299 * DAY, found: T0 - 300 * DAY, sure: 'clear', why: 'w', next: 'Check the air.', fact: 'f', evidence: 'e', repairs: [], result: null, value: {}, stored: {}, steps: { confirmed: { at: T0 - 299 * DAY, by: 'Ann', note: '' } } };
+  const r = report(run(40, () => false), [f]), s = htmlText(renderPilot(r, meta));
+  assert.match(s, /10 February 2026/); assert.match(r.older[0].stands, /Ann, 11 February 2026.*no longer held/);
+  assert.match(r.next.join(' '), /Earlier finding, Cell 1, the gripper is slow to close: approve the repair\. Check the air\./);
+});
+
+test('stops outside a finding are counted against all the stops there were', () => {
+  const at = [2, 3, ...Array.from({ length: 48 }, (_, i) => 96 + i)], hours = Array.from({ length: 10 * 24 }, (_, i) => hour(i, { stops: at.includes(i) ? [{ at: T0 + i * HOUR + 5, kind: 'Protective stop' }] : [] }));
+  const rate = { id: 'A1:r', subject: 'A1', name: 'Cell 1', check: 'Safety stops', title: 'It stops more than normal', from: T0 + 4 * DAY, last: T0 + 6 * DAY, found: T0 + 4 * DAY, state: 'new', open: true, sure: 'clear', why: 'w', next: 'n', fact: 'f', evidence: 'e', repairs: [], result: null, value: {}, stops: null, steps: {}, stored: null };
+  assert.match(report(hours, [rate]).missed.join(' '), /2 of the 50 safety stops recorded made no finding\./);
+});
+
+test('an old figure whose normal is no longer held reads as a sentence', () => {
+  const s = { id: 'A1:cycle-time:x', robot: 'A1', check: 'Cycle time', from: T0 + 2 * DAY, answer: 'right', by: 'Ann', at: T0 + 4 * DAY, snap: { found: T0 + 2 * DAY, last: T0 + 4 * DAY, worst: 'watch', state: 'confirmed', fact: 'slow', sure: 'clear', evidence: 'Flagged in 48 of 48 running hours', parts: 576, slower: 0.2 } };
+  const hours = run(20, () => false), r = report(hours, record(hours, { stored: [s] }));
+  assert.match(r.worth[0].how, /ran 20% slower than normal, which is 576 parts not made/); assert.match(r.found[0].held, /^The readings went back to normal with no repair recorded/);
 });

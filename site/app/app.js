@@ -489,7 +489,7 @@ function inboxMore() {
   const info = [...(why ? [{ id: 'reasons', title: `Give a reason for ${why} hour${why === 1 ? '' : 's'} that lost time`, fact: state.robots.length > 1 ? 'Shows where the time went on the Line page' : 'Shows where its time went, on its own page', href: '#/why' }] : []),
     ...(so && !signoffFor(so) ? [{ id: 'signoff', title: `Sign off ${spanName(so, state.site)}`, fact: `Halberd counted ${num(so.counted)} parts`, href: '#/shifts' }] : [])];
   const list = recordNow()?.list;
-  return { rules, info, standing: standingOf(list || []), checking: checkingOf(list, fixesBeingChecked()) };
+  return { rules, info, standing: standingOf(list || []), checking: checkingOf(list, fixesBeingChecked()), kept: list ? record.stillOpen() : [] };
 }
 // Repairs still being checked, as an arm's own hours tell it, before the findings record has loaded.
 const fixesBeingChecked = () => fixList().filter(f => fixCheck(f).status === 'checking').flatMap(f => f.checks.map(c => `${f.serial}:${c}`));
@@ -507,7 +507,7 @@ function recordNow() {
 // changes or an error just said; the next draw picks the record up.
 function redrawFor(list) {
   const known = new Set(fixesBeingChecked().map(issueKey)), at = document.activeElement;
-  const stands = standingOf(list), news = closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || [...known].some(k => stands.get(k) !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
+  const stands = standingOf(list), news = closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || list.some(f => f.returned) || [...known].some(k => stands.get(k) !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
   const busyNow = state.dirty || !$('msg').hidden || document.querySelector('dialog[open]') || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'));
   if (!news || busyNow) return;
   // The button or heading someone was just handed keeps the focus.
@@ -523,7 +523,7 @@ export const fixList = () => (state.data.settings.fixes || []).filter(f => state
 const fixChecks = new WeakMap();
 export function fixCheck(f) {
   if (!fixChecks.has(f)) { const r = state.robots.find(y => y.serial === f.serial); fixChecks.set(f, checkFix(r?.hours || [], f, { partsPerCycle: ppc(), stories: (r?.events || []).map(stopStory) })); }
-  return fixChecks.get(f);
+  const c = fixChecks.get(f); return recordNow() && record.cameBack(f) ? { ...c, status: 'back', gain: null } : c;
 }
 export const fixStatus = c => `<span class="fixst ${c.status}">${mark({ fixed: 'ok', better: 'watch', still: 'act' }[c.status] || 'learning')}${esc(fixLabel(c))}</span>`;
 const fixGain = (c, ep) => c.status === 'checking' || c.gain == null ? '' : c.gain > 0 ? `${num(c.gain)} more parts${ep ? ` (${eur(c.gain * ep)})` : ''} in the ${c.ran} running hours after, from a faster pace` : `No extra parts in the ${c.ran} running hours after`;

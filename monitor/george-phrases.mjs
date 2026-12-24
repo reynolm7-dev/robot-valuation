@@ -356,6 +356,8 @@ why can't we make the plan today | target
 what's holding us back from today's target | target,invest
 are we going to miss today's number | target,made,orders
 what's in the way of today's target | target
+what did you find in the way of problems | found
+can you email me the pilot report | send
 will we get there today | target,made,orders
 what do we need to do to hit target today | target,made,first
 why are we not going to hit the target | target

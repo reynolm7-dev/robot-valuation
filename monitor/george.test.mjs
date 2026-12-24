@@ -8,7 +8,7 @@ import { economics, weakest, scenario } from './economics.mjs';
 import { costs } from './costs.mjs';
 import { whatChanged } from './explain.mjs';
 import { bottleneck, tryChange } from './line.mjs';
-import { ledger } from './ledger.mjs';
+import { ledger, keptOpen } from './ledger.mjs';
 
 const bots = [['20235300101', 'Cell 1: lathe tending', 'arm'], ['20235300102', 'Cell 2: mill tending', 'arm'], ['20225300417', 'Cell 3: deburr and pack', 'arm'], ['H-014', 'H-014', 'humanoid'], ['AMR-008', 'AMR-008', 'amr']];
 const rows = [...bots.map(([id, name, kind]) => ({ id, name, kind, href: `#/x/${id}` })),
@@ -1167,4 +1167,21 @@ test('asked for a report, George offers the pages that make one and writes nothi
   assert.equal(hrefs(now - 28 * 86400)[0], '#/dashboards/pilot');
   assert.equal(hrefs(now - 90 * 86400)[0], '#/dashboards/note');
   assert.equal(reply({ id: 'report', assetId: null }, {}).enough, false);
+});
+
+test('George says of a repair and of an old finding only what the record knows', () => {
+  const f = findings.find(x => x.subject === C1 && x.steps.done), at = (id, over, o = {}) => say(first(id, { ...full, findings: [{ ...f, ...over }], issues: [], ...o }, { assetId: C1 }));
+  assert.match(at('repair', { state: 'fixed', open: false, returned: null, result: { status: 'fixed', ran: 48, need: 0 } }), /^Yes, it held: grip time was back to normal in the 48 running hours/);
+  assert.match(at('repair', { state: 'fixed', open: false, returned: null, result: { status: 'fixed', ran: null, need: 0 } }), /back to normal in the running hours I checked after it/);
+  const back = { state: 'back', open: false, returned: { at: NOW - HOUR }, result: { status: 'fixed', ran: 48, need: 0 }, value: { ...f.value, verified: null } };
+  assert.match(at('repair', back), /^No, it didn't last: grip time was back to normal in the 48 running hours I checked after it, then the problem came back\./); assert.doesNotMatch(at('repair', back), /Yes|gave back/);
+  assert.match(at('todo', back), /repaired and came back later/); assert.doesNotMatch(at('problem', back), /back to normal/);
+  assert.match(at('repair', { state: 'checking', open: true, returned: null, result: { status: 'checking', ran: 0, need: null } }), /^Too early to say\. I need readings from after it/);
+  assert.match(at('todo', { state: 'left', open: false, left: { why: 'x', by: 'Ann', at: NOW } }), /Ann decided to leave it as it is/);
+  // Confirmed long ago, never repaired, and not enough read since: still named, with why.
+  const kept = { state: 'confirmed', open: true, old: true, returned: null, result: null, waits: { held: false, again: false, need: 13 }, steps: { found: f.steps.found, confirmed: { at: NOW - 20 * DAY, by: 'Ann', note: '' } } };
+  for (const id of ['problem', 'todo', 'asset']) assert.match(at(id, kept), /no longer held\. Halberd needs about 13 more running hours/, id);
+  assert.match(say(first('found', { ...full, findings: [{ ...f, ...kept }] })), /^One finding is open\. .*no longer held/);
+  const list = [{ ...f, ...kept }], issues = keptOpen(list, () => 'x');
+  const go = say(first('first', { ...full, findings: list, issues })); assert.match(go, /^Start with Cell 1/); assert.match(go, /no longer held/); assert.match(go, /Ann confirmed it/);
 });

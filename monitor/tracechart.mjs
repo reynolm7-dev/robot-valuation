@@ -56,8 +56,10 @@ export function traceChart(t, f, { width = 640, timezone = 'UTC' } = {}) {
   }
   // The time it was flagged, behind everything, named at its start; then each repair, across the drawing.
   const whole = (at, k) => line ? at : days.find(q => at >= q.at && at < q.end)?.[k] ?? at;   // columns are whole days, so their shading is too
-  const a = x(whole(Math.max(t.from, f.from), 'at')), b = x(f.open ? (line ? t.to : x1) : whole(Math.min(t.to, f.last - 1), 'end')), room = W - R - a > 150;
-  const band = `<rect class="tflag ${f.worst === 'act' ? 'act' : 'watch'}" x="${n1(a)}" y="${T - 8}" width="${n1(Math.max(2, b - a))}" height="${H - T - B + 8}"/><text class="tflagt" x="${n1(room ? a : Math.max(b, L + 150))}" y="13" text-anchor="${room ? 'start' : 'end'}">Flagged ${f.open ? `since ${esc(dayName(f.from))}` : `${esc(dayName(f.from))} to ${esc(dayName(f.last - 1))}`}</text>`;
+  // One the readings no longer show (f.waits) was flagged until it was last seen; before the days drawn there is nothing to shade.
+  const on = f.open && !f.waits, past = !on && f.last <= t.from;
+  const a = x(whole(Math.max(t.from, f.from), 'at')), b = past ? a : x(on ? (line ? t.to : x1) : whole(Math.min(t.to, f.last - 1), 'end')), room = W - R - a > 150;
+  const band = `${past ? '' : `<rect class="tflag ${f.worst === 'act' ? 'act' : 'watch'}" x="${n1(a)}" y="${T - 8}" width="${n1(Math.max(2, b - a))}" height="${H - T - B + 8}"/>`}<text class="tflagt" x="${n1(room ? a : Math.max(b, L + 150))}" y="13" text-anchor="${room ? 'start' : 'end'}">Flagged ${on ? `since ${esc(dayName(f.from))}` : `${esc(dayName(f.from))} to ${esc(dayName(f.last - 1))}`}</text>`;
   const fixed = t.repairs.map(r => { const c = x(r.at), end = W - R - c < 130; return `<g class="trep"><line x1="${n1(c)}" x2="${n1(c)}" y1="${T - 14}" y2="${H - B}"/><path d="M${n1(c)} ${T - 19}l4.5 5-4.5 5-4.5-5z"/><text x="${n1(end ? c - 9 : c + 9)}" y="${T - 10}" text-anchor="${end ? 'end' : 'start'}">Repaired ${esc(dayName(r.at))}</text></g>`; }).join('');
   // Every so many days are named, counted back from the last one whose name still fits before the edge.
   const every = Math.max(1, Math.ceil(days.length / ((W - L - R) / (small ? 58 : 66)))), tick = q => line ? Math.max(L, x(q.at)) : (x(q.at) + x(q.end)) / 2, fits = days.filter(q => tick(q) + dayShort(q.at).length * (line ? 6.4 : 3.2) <= W);

@@ -4,14 +4,12 @@
 //   hours: the robot's hourly summary files ({ periodFrom, summary }), any order
 //   fix:   { at (unix s), checks: ['Grip time', ...], l: 'act' | 'watch', from } — what was flagged when it was marked
 //          done; from (optional) is when the problem began, so normal hours before it don't count as "before the fix"
-import { fromWire, mergeSummaries, findings } from './rules.mjs';
-import { stopEpisodes } from './episodes.mjs';
+import { fromWire, mergeSummaries, findings, ran as running } from './rules.mjs';
+import { stopEpisodes, said, flagged, CLOSES, STOPS } from './episodes.mjs';
 
 const DAY = 86400;
 const t = h => Date.parse(h.periodFrom) / 1000;
 const RANK = { ok: 0, watch: 1, act: 2 };
-// An hour counts as running when the robot sent data and finished at least one cycle in it.
-const running = h => h.summary?.samples > 0 && h.summary.cycles?.length > 0;
 // The hours a robot spent producing in a list of summaries: switched on and with its program running.
 export const producingHours = list => list.reduce((m, h) => m + (h.summary?.productiveShare ?? 0) * (h.summary?.poweredMinutes ?? 0), 0) / 60;
 const MIN_BEFORE = 8;   // running hours before the fix (a shift) needed to know the pace then
@@ -31,23 +29,72 @@ export function checkFix(hours, fix, opts = {}) {
   return { ...sig, status, need: status === 'checking' ? Math.max(stops.need, sig.need) : 0, checks: [...(stops.checks || []), ...(sig.checks || [])], again: stops.again };
 }
 
+const sameStop = cause => s => s.kind === cause.kind && (s.signs || []).some(x => x.kind === cause.sign && (cause.joint == null || x.joint === cause.joint));
+// Stops of this kind the hours tell of from before `since`, when the readings around a stop (its sign) are no longer held.
+const unread = (hours, cause, since) => since == null ? [] : hours.flatMap(h => (h.summary?.stops || []).map(s => ({ kind: s.kind, at: s.at ?? t(h) }))).filter(s => s.kind === cause.kind && s.at < since).map(s => s.at);
+
 // Safety stops are judged by their sign, not by how many there are an hour: four in a week is a low rate, and a quiet
 // day proves little. Halberd waits until three more stops with that sign would have been due at the old rate.
 //   stories: stopStory() of each stop; fix: { at, from } (from: when the repeated stops began); cause: { kind, sign, joint? }
-export function checkStops(hours, stories, fix, cause) {
-  const all = hours.filter(running).sort((a, b) => t(a) - t(b));
-  const same = s => s.kind === cause.kind && s.signs.some(x => x.kind === cause.sign && (cause.joint == null || x.joint === cause.joint));
-  const ranBefore = Math.max(1, all.filter(h => t(h) >= fix.from - 3600 && t(h) < fix.at).length), n = Math.max(1, stories.filter(s => same(s) && s.at >= fix.from && s.at <= fix.at).length);
-  const wait = Math.min(96, Math.max(24, Math.ceil(3 * ranBefore / n)));
-  const after = all.filter(h => t(h) >= fix.at).slice(0, wait), to = after.length ? t(after.at(-1)) + 3600 : fix.at;
-  const again = stories.filter(s => same(s) && s.at > fix.at && s.at <= to).length;
-  const few = again / Math.max(1, after.length) < n / ranBefore / 2;
+//   since (optional): from when the stories are held; n (optional): how many such stops were seen before the repair, when
+//   some of them no longer are. A stop of this kind after the repair whose sign isn't held proves nothing either way, so
+//   the hours are then counted from when signs are held, and the result says so (unread).
+export function checkStops(hours, stories, fix, cause, { since = null, n: seen = 0 } = {}) {
+  const all = hours.filter(running).sort((a, b) => t(a) - t(b)), same = sameStop(cause);
+  const ranBefore = Math.max(1, all.filter(h => t(h) >= fix.from - 3600 && t(h) < fix.at).length), n = Math.max(1, seen, stories.filter(s => same(s) && s.at >= fix.from && s.at <= fix.at).length);
+  const wait = Math.min(96, Math.max(24, Math.ceil(3 * ranBefore / n))), hoursFrom = at => all.filter(h => t(h) >= at).slice(0, wait), endOf = list => list.length ? t(list.at(-1)) + 3600 : fix.at;
+  let start = fix.at, after = hoursFrom(start);
+  const blind = unread(hours, cause, since).some(at => at > fix.at && at <= endOf(after));
+  if (blind) { start = since; after = hoursFrom(start); }
+  const to = endOf(after), again = stories.filter(s => same(s) && s.at > fix.at && s.at <= to).length;
+  const few = again / Math.max(1, after.length) < n / ranBefore / 2, more = blind && { unread: true };
   // Two more with the same sign is an answer already; none, or one, needs the full wait.
-  if (after.length < wait && (again < 2 || few)) return { status: 'checking', ran: after.length, need: wait - after.length, again };
+  if (after.length < wait && (again < 2 || few)) return { status: 'checking', ran: after.length, need: wait - after.length, again, ...more };
   const status = !again ? 'fixed' : few ? 'better' : 'still';
-  return { status, ran: after.length, need: 0, from: after.length ? t(after[0]) : fix.at, to, again, gain: null,
+  return { status, ran: after.length, need: 0, from: after.length ? t(after[0]) : fix.at, to, again, gain: null, ...more,
     checks: [{ check: 'Safety stops', level: !again ? 'ok' : status === 'better' || cause.sign !== 'current' ? 'watch' : 'act',
       detail: again ? `${again} more stop${again === 1 ? '' : 's'} with the same sign in the ${after.length} running hours after` : `No more stops with that sign in the ${after.length} running hours after` }] };
+}
+
+// Whether a problem has gone, told from what is held after it was last seen: by the same running a finding needs to close
+// (episodes.mjs), and for the checks judged on a whole week by the last week's readings, once a day of running is in them.
+//   a: { hours, stories, stopsSince, base }; last: when it was last seen; to: judged up to then.
+// Returns { normal, last, at, need }: last moves on when it was seen again; at: when it was called normal; need: running
+// hours still wanted, or null when it is days without a stop that are wanted.
+export function wentAway(a, { check, cause = null, last }, to = Infinity) {
+  const hs = a.hours.filter(h => t(h) >= last && t(h) < to).sort((p, q) => t(p) - t(q)), ranIn = (x, y) => hs.filter(h => running(h) && t(h) >= x && t(h) < y).length;
+  if (check === 'Safety stops' && cause) {
+    const end = Math.min(to, hs.length ? t(hs.at(-1)) + 3600 : last), at = s => s.at > last && s.at < end, gap = STOPS.days * DAY;
+    const seen = (a.stories || []).filter(s => sameStop(cause)(s) && at(s)).map(s => s.at), marks = [...seen, ...unread(hs, cause, a.stopsSince).filter(x => x > last && x < end)].sort((p, q) => p - q);
+    let from = last, was = last;
+    for (const x of [...marks, end]) { if (x - from > gap && ranIn(from, x) >= CLOSES) return { normal: true, last: was, at: x, need: 0 }; from = x; if (seen.includes(x)) was = x; }
+    const quiet = marks.at(-1) ?? last;
+    return { normal: false, last: was, at: null, need: end - quiet > gap ? Math.max(1, CLOSES - ranIn(quiet, end)) : null };
+  }
+  if (check === 'Time producing' || check === 'Safety stops') {
+    const end = hs.length ? t(hs.at(-1)) + 3600 : last, week = hs.filter(h => h.summary?.samples && t(h) >= end - 7 * DAY), n = week.filter(running).length;
+    if (n < CLOSES) return { normal: false, last, at: null, need: CLOSES - n };
+    const f = findings(a.base, mergeSummaries(week.map(h => fromWire(h.summary)))).find(x => x.check === check), bad = flagged(f);
+    return { normal: !bad, last: bad ? end : last, at: bad ? null : end, need: bad ? null : 0 };
+  }
+  let n = 0;
+  for (const h of hs) {
+    const f = said(h, check); if (!f) continue;
+    if (flagged(f)) { n = 0; last = t(h) + 3600; } else if (++n >= CLOSES) return { normal: true, last, at: t(h) + 3600, need: 0 };
+  }
+  return { normal: false, last, at: null, need: CLOSES - n };
+}
+
+// One repair of one problem, however old: { at, from, l, checks: [check] }. A repair older than the first three days held, or
+// inside them, can't be compared with them, so it is judged by what each hour after it said.
+export function checkRepair(a, fix, { cause = null, seen = 0, partsPerCycle = 1 } = {}) {
+  const [check] = fix.checks;
+  if (check === 'Safety stops' && cause) return checkStops(a.hours, a.stories || [], fix, cause, { since: a.stopsSince ?? null, n: seen });
+  const first = Math.min(...a.hours.filter(running).map(t));
+  if (fix.at >= first + 3 * DAY || check === 'Time producing' || check === 'Safety stops') return checkFix(a.hours, fix, { partsPerCycle });
+  const w = wentAway(a, { check, last: fix.at }), after = a.hours.filter(h => running(h) && t(h) >= fix.at && said(h, check)).length;
+  if (w.normal) return { status: 'fixed', ran: CLOSES, need: 0, to: w.at, gain: null };
+  return after >= 2 * CLOSES ? { status: 'still', ran: after, need: 0, to: w.last, gain: null } : { status: 'checking', ran: CLOSES - w.need, need: w.need };
 }
 
 function checkSignals(hours, fix, { baselineDays = 3, minHours = 24, windowHours = 48, partsPerCycle = 1 } = {}) {
@@ -82,6 +129,7 @@ function checkSignals(hours, fix, { baselineDays = 3, minHours = 24, windowHours
 
 // What the app says about a fix, in a few words.
 export function fixLabel(c) {
+  if (c.status === 'back') return 'Came back';
   if (!c) return '';
   if (c.status === 'checking') return `Checking: ${c.need} more running hour${c.need === 1 ? '' : 's'} needed`;
   return { fixed: 'Fixed, checked', better: 'Better, still flagged', still: c.again ? 'Still happening' : 'Still high' }[c.status];

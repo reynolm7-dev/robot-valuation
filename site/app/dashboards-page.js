@@ -4,12 +4,12 @@
 // records, so on a real site they appear once its database can hold them; the reports need nothing kept.
 import { page, pageHead, state, say, words, nameOf, analysis, dataEnd, ppc, eurPart, busy, ask } from './app.js';
 import { esc } from './api.js';
-import { siteFindings } from './findings.js';
+import { siteFindings, stopsSince } from './findings.js';
 import { modelOf } from './command.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord } from './records.js';
 import { factsOf } from './engine/model.js';
 import { pilotReport, renderPilot, trialWindow, normalSheet, renderNormal, weeklyNote, productRows } from './engine/reports.js';
-import { FIGURES, OPS, whatOf, checkMeasure, measureText, measureHow, tileText, cleanTiles, known } from './engine/measures.js';
+import { FIGURES, OPS, whatOf, checkMeasure, measureText, measureHow, tileText, cleanTiles, figuresOf, coversOf } from './engine/measures.js';
 
 const $ = id => document.getElementById(id);
 const DAY = 86400;
@@ -25,8 +25,6 @@ const trialNow = () => trialWindow({ first: firstHour(), now: clock(), demo: !!s
 // Today on a real site, so a silent robot doesn't stop the clock; the demo ends where its data does.
 const clock = () => state.data.demo ? dataEnd() : Math.max(dataEnd(), Date.now() / 1000);
 const silentLine = () => clock() - dataEnd() > DAY ? `No readings since ${day(dataEnd())}. Nothing after that is counted.` : '';
-// The app keeps the readings around a stop for 14 days, and at most 40 of them.
-const eventsFrom = () => { if (state.data.demo) return null; const all = state.robots.flatMap(r => r.events); return Math.max(Date.now() / 1000 - 14 * DAY, all.length >= 40 ? Math.min(...all.map(e => e.at)) : 0); };
 const meta = () => ({ site: state.data.name, timezone: state.site.timezone, demo: !!state.data.demo, made: Date.now() / 1000, fonts: new URL('../brand/fonts/', location.href).href });
 const simulated = () => state.data.demo ? '<span class="prov simulated">Simulated</span>' : '';
 const head = o => pageHead({ status: simulated(), ...o });
@@ -51,11 +49,11 @@ function figuresFor(days, asset = '') {
   const M = modelOf(), to = dataEnd(), from = clock() - days * DAY, scope = asset && M.assets.some(a => a.id === asset) ? { asset } : {};
   // No reading in the period is no figure, never 0.
   const heard = state.robots.some(r => (!scope.asset || r.serial === asset) && r.hours.some(h => Date.parse(h.periodFrom) / 1000 >= from && h.summary?.samples));
-  return { figures: heard ? known(factsOf(M, scope, { from, to }), M.assets.filter(a => !scope.asset || a.id === scope.asset).map(a => a.feed)) : {}, heard, from, to, have: Math.max(0, Math.min(days, Math.ceil((to - Math.max(from, firstHour() ?? to)) / DAY))) };
+  return { ...(heard ? figuresOf(M, scope, { from, to }) : { figures: {}, covers: {}, machines: false }), heard, from, to, have: Math.max(0, Math.min(days, Math.ceil((to - Math.max(from, firstHour() ?? to)) / DAY))) };
 }
 const waitingLine = () => {
   const ids = new Set(state.robots.map(r => r.serial)), n = siteFindings().list.filter(f => ids.has(f.subject) && (f.state === 'new' || f.state === 'still')).length;
-  return n ? `${cap(pl(n, 'finding'))} ${n === 1 ? 'waits' : 'wait'} for your answer. <a href="#/findings">Open Findings</a>` : state.robots.some(r => { const a = analysis(r); return a?.now && !a.learning; }) ? 'No finding waits for your answer.' : 'Halberd is still learning what is normal, so there are no findings yet.';
+  return n ? `${cap(pl(n, 'finding'))} ${n === 1 ? 'waits' : 'wait'} for your answer. <a href="#/findings">Open Findings</a>` : siteFindings().list.length || state.robots.some(r => { const a = analysis(r); return a?.now && !a.learning; }) ? 'No finding waits for your answer.' : 'Halberd is still learning what is normal, so there are no findings yet.';
 };
 
 // A measure's value with its unit in words: the number large, the words under it.
@@ -66,10 +64,10 @@ function dashboardView(keep) {
   const data = state.data, measures = recordsOf(data, 'measure-def'), board = recordsOf(data, 'dashboard').find(d => d.id === 'main') || { id: 'main', ...START };
   const tiles = cleanTiles(board.tiles, measures), days = board.days === 30 ? 30 : 7;
   if (!state.robots.length) return draw(`${head({ title: 'Dashboards' })}${tabs('')}${connect}`);
-  const { figures, have, heard } = figuresFor(days, board.asset);
+  const { figures, covers, machines, have, heard } = figuresFor(days, board.asset), part = (t, m) => { const c = coversOf(t, m, covers); return c && ` ${esc(c)}`; };
   const tile = (t, i) => {
     const m = t.startsWith('m:') && measures.find(x => x.id === t.slice(2)), label = m ? m.name : FIGURES[t].label;
-    return `<li class="da-tile"><span class="da-label">${esc(label)}</span>${valueHtml(m ? measureText(m, figures) : tileText(t, figures))}<span class="da-how">${esc(m ? measureHow(m) : whatOf(t))}${t === 'mttr' && !data.demo ? ' On your site, restart times are known for the last 14 days only.' : ''}</span>
+    return `<li class="da-tile"><span class="da-label">${esc(label)}</span>${valueHtml(m ? measureText(m, figures) : tileText(t, figures))}<span class="da-how">${esc(m ? measureHow(m) : whatOf(t))}${t === 'mttr' && !data.demo ? ' On your site, restart times are known for the last 14 days only.' : ''}${part(t, m)}</span>
 ${view.edit ? `<span class="da-move"><button type="button" class="quiet" data-da-move="${i}" data-da-by="-1"${i ? '' : ' disabled'} aria-label="Move ${esc(label)} earlier">Earlier</button><button type="button" class="quiet" data-da-move="${i}" data-da-by="1"${i < tiles.length - 1 ? '' : ' disabled'} aria-label="Move ${esc(label)} later">Later</button><button type="button" class="quiet" data-da-off="${i}" aria-label="Remove ${esc(label)}">Remove</button></span>` : ''}</li>`;
   };
   const off = [...Object.entries(FIGURES).map(([k, f]) => [k, f.label]), ...measures.map(m => [`m:${m.id}`, m.name])].filter(([k]) => !tiles.includes(k));
@@ -77,7 +75,7 @@ ${view.edit ? `<span class="da-move"><button type="button" class="quiet" data-da
 <div class="da-bar"><div class="seg" role="group" aria-label="Period">${[7, 30].map(n => `<button type="button" data-da-days="${n}" aria-pressed="${n === days}">${n} days</button>`).join('')}</div>
 ${state.robots.length > 1 ? `<label class="da-pick">For <select id="daAsset"><option value="">The whole site</option>${state.robots.map(r => `<option value="${esc(r.serial)}"${r.serial === board.asset ? ' selected' : ''}>${esc(nameOf(r))}</option>`).join('')}</select></label>` : ''}
 <button type="button" class="secondary" id="daEdit" aria-pressed="${view.edit}">${view.edit ? 'Finish changing' : 'Change the dashboard'}</button></div>
-<p class="small muted">${heard ? `The last ${pl(have, 'day')} of readings${have < days ? ', which is all there is' : ''}, up to ${esc(day(dataEnd()))}.` : 'No readings in this period, so nothing is known about it.'} ${esc(silentLine())}</p>
+<p class="small muted">${heard ? `The last ${pl(have, 'day')} of readings${have < days ? ', which is all there is' : ''}, up to ${esc(day(dataEnd()))}.` : 'No readings in this period, so nothing is known about it.'} ${esc(silentLine())}${machines ? ' The whole site means its robots. Its machines count only in Fault time.' : ''}</p>
 ${tiles.length ? `<ul class="da-tiles">${tiles.map(tile).join('')}</ul>` : '<p class="empty"><b>Nothing on the dashboard.</b> Press Change the dashboard and add a figure.</p>'}
 ${view.edit ? `<div class="da-add"><label>Add a figure <select id="daAdd">${off.map(([k, t]) => `<option value="${esc(k)}">${esc(t)}</option>`).join('')}</select></label><button type="button" id="daAddBtn"${off.length && tiles.length < 12 ? '' : ' disabled'}>Add it</button></div>` : ''}`, keep);
 
@@ -95,12 +93,12 @@ ${view.edit ? `<div class="da-add"><label>Add a figure <select id="daAdd">${off.
 
 // ---- Your measures ------------------------------------------------------------------------------------------------------
 function measuresView(keep) {
-  const data = state.data, list = recordsOf(data, 'measure-def'), d = view.draft, f = state.robots.length ? figuresFor(30).figures : {};
+  const data = state.data, list = recordsOf(data, 'measure-def'), d = view.draft, { figures: f, covers } = state.robots.length ? figuresFor(30) : { figures: {}, covers: {} }, part = m => { const c = coversOf('', m, covers); return c && ` ${c}`; };
   const options = (now, entries) => entries.map(([k, t]) => `<option value="${k}"${k === now ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const totals = Object.entries(FIGURES).filter(([, x]) => x.total).map(([k, x]) => [k, x.label]);
   draw(`${head({ title: 'Your measures', lead: list.length ? `${cap(pl(list.length, 'measure'))} of your own, over the last 30 days.` : 'Make a figure of your own from two Halberd already has.' })}${tabs('measures')}
 ${list.length ? `<table class="stack-sm da-table"><thead><tr><th scope="col">Measure</th><th scope="col">Last 30 days</th><th scope="col">How it is worked out</th></tr></thead><tbody>
-${list.map(m => `<tr><td><b>${esc(m.name)}</b><br><button type="button" class="linkbtn" data-da-del="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">Remove</button></td><td>${esc(measureText(m, f))}</td><td>${esc(measureHow(m))}</td></tr>`).join('')}</tbody></table>` : ''}
+${list.map(m => `<tr><td><b>${esc(m.name)}</b><br><button type="button" class="linkbtn" data-da-del="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">Remove</button></td><td>${esc(measureText(m, f))}</td><td>${esc(measureHow(m))}${esc(part(m))}</td></tr>`).join('')}</tbody></table>` : ''}
 <h2>Make a measure</h2>
 <form id="daForm" class="da-form" novalidate>
 <label>Name <input name="name" maxlength="60" value="${esc(d.name)}" autocomplete="off"></label>
@@ -115,7 +113,7 @@ ${list.map(m => `<tr><td><b>${esc(m.name)}</b><br><button type="button" class="l
 
   const form = $('daForm');
   const preview = () => { Object.assign(view.draft, Object.fromEntries(new FormData(form))); const e = checkMeasure({ ...view.draft, name: view.draft.name || 'x' });
-    $('daPreview').textContent = e || `${measureHow(view.draft.name ? view.draft : { ...view.draft, name: 'x' })} Over the last 30 days: ${measureText({ ...view.draft, name: 'x' }, f)}.`; };
+    $('daPreview').textContent = e || `${measureHow(view.draft.name ? view.draft : { ...view.draft, name: 'x' })} Over the last 30 days: ${measureText({ ...view.draft, name: 'x' }, f)}.${part(view.draft)}`; };
   form.oninput = form.onchange = preview; preview();
   form.onsubmit = e => { e.preventDefault(); preview(); view.error = checkMeasure(view.draft) || '';
     if (view.error) { measuresView('.da-tabs'); return document.querySelector(view.draft.name.trim() ? '#daForm [name=a]' : '#daForm [name=name]').focus(); }
@@ -159,7 +157,7 @@ function pilotView() {
   const w = trialNow();
   if (w.stage === 'none') return draw(`${head({ back, title: 'Pilot report' })}${connect}`);
   const r = pilotReport({ robots: robots(), findings: siteFindings().list, window: w, now: dataEnd(), eurPerPart: eurPart(), partsPerCycle: ppc(), timezone: state.site.timezone,
-    eventsFrom: eventsFrom(), normal: Object.fromEntries(state.robots.map(x => [x.serial, analysis(x)?.base?.cycleSeconds || null])) });
+    eventsFrom: stopsSince(), normal: Object.fromEntries(state.robots.map(x => [x.serial, analysis(x)?.base?.cycleSeconds || null])) });
   const unsaid = r.found.filter(x => x.state === 'new').length;
   sheet('Pilot report', unsaid ? `${cap(pl(unsaid, 'finding'))} in this report ${unsaid === 1 ? 'has' : 'have'} no answer from you yet. <a href="#/findings">Answer before you print</a>` : 'Read it through, then print it or save it as a PDF.', renderPilot(r, meta()));
 }
