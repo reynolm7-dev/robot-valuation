@@ -2984,7 +2984,51 @@ body.tvmode .shell { display: block }
 
 /* end Stock */
 /* Quality */
-
+.ql-sub { display: block }
+.ql-needs { list-style: none; margin: 0; padding: 0 }
+.ql-needs li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--hairline) }
+.ql-needs li:last-child { border-bottom: 0 }
+.ql-needs li>div { display: grid; gap: 2px }
+.ql-needs li>svg { width: 14px; height: 14px; min-width: 0; margin-top: 5px }
+.ql-needs .rowlink { padding: 10px 0; margin: -10px 0 }
+.ql form { max-width: 760px }
+.ql-form { max-width: 520px }
+.ql-two, .ql-three { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end }
+.ql-three { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.ql-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px }
+.ql form.ql-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; margin: 12px 0 }
+.ql-inline label { flex: 0 1 220px }
+.ql-inline .fderr { flex: 1 1 100%; margin: 0 }
+.ql-more { margin: 10px 0 }
+.ql-more>summary { min-height: 44px; display: list-item; line-height: 44px; cursor: pointer; color: var(--accent); font-weight: 600 }
+.ql-more>:not(summary) { margin-top: 6px }
+.ql-more form p { margin: 0 }
+.ql-figs { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 4px 0 12px }
+.ql-figs>div { display: grid }
+.ql-figs b { font: 600 var(--fs-metric-s)/1.2 var(--font-display); font-variant-numeric: lining-nums tabular-nums }
+.ql-hold { margin: 0 0 12px }
+.ql-hold p { margin: 0 0 8px }
+.ql-hold form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px }
+.ql-hold form label { flex: 1 1 260px; max-width: 420px }
+.ql-hold .fderr { flex: 1 1 100%; order: 3; margin: 0 }
+.ql-batch { margin: 18px 0 0; padding-top: 6px; border-top: 1px solid var(--hairline) }
+.ql-batch:first-of-type { border-top: 0; margin-top: 8px }
+.ql-find { display: grid; gap: 6px; max-width: 320px }
+.ql table .n { font-variant-numeric: lining-nums tabular-nums }
+.ql td.ql-acts { white-space: nowrap; text-align: right }
+.ql td.ql-acts button+button { margin-left: 12px }
+.ql tr.ql-on>td { background: var(--accent-wash) }
+.ql-num { max-width: 520px }
+.ql-dot { fill: var(--data) }
+.ql-out { fill: var(--ink); stroke: var(--surface); stroke-width: 1.5 }
+.ql-trend { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 2 4 }
+.ql-trendt { font: 600 var(--fs-micro) var(--font-sans); fill: var(--ink) }
+@media (max-width: 560px) {
+  .ql-three, .ql-two { grid-template-columns: minmax(0, 1fr) }
+  .ql td.ql-acts { text-align: left }
+  .ql table.stack-sm>tbody>tr.ql-on>td { background: none }
+  .ql table.stack-sm>tbody>tr.ql-on { background: var(--accent-wash) }
+}
 /* end Quality */
 /* Profit */
 

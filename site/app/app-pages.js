@@ -962,6 +962,7 @@ function partsPage() {
   ${d.partsCsv ? `<p class="small">Download the demo files to see their columns: <a href="${blob(d.partsCsv)}" download="demo-parts.csv">parts log</a>, <a href="${blob(d.qualityCsv)}" download="demo-inspection.csv">inspection results</a>.</p>` : ''}
   <p class="muted small">The files are read in your browser. They aren't uploaded.</p>
 </form>
+${d.demo || d.keeps ? '<p class="small">A trace here isn\'t kept. <a href="#/quality/read">Keep inspection results by order on Quality</a>.</p>' : ''}
 <div id="partsOut"></div>`, 'parts');
   const run = (partsText, qualityText, serial) => {
     const r = state.robots.find(x => x.serial === serial);
