@@ -360,7 +360,7 @@ function lastServiceOf(r) {
   const d = set || rep;
   return d ? Date.parse(`${d}T00:00:00Z`) / 1000 : null;
 }
-export const serviceOf = r => serviceDue({ ...state.data.settings.service, hours: r.hours, lastService: lastServiceOf(r) });   // hours, months, cycles
+export const serviceOf = r => serviceDue({ ...state.data.settings.service, hours: r.hours, lastService: lastServiceOf(r), today: state.data.demo ? dataEnd() : Date.now() / 1000 });   // hours, months, cycles
 // A date kept as 2026-12-22, as people write it: Tue 22 Dec.
 export const isoDay = d => d ? dayOf(Date.parse(`${d}T12:00:00Z`) / 1000) : '';
 export const dayOf = t => new Date(t * 1000).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', ...(new Date(t * 1000).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }).replace(',', '');
@@ -579,7 +579,7 @@ ${setupHtml()}`, 'home'); }
   const w = wins({ output: out.hours, robots: state.robots.map(r => ({ name: nameOf(r), hours: r.hours })), cfg: state.site, now: end, partsPerCycle: ppc(), eurPerPart: ep, reasonsGiven, lostHours: lost });
   const trial = trialData();
   const B = siteInbox(), todo = [...B.action, ...B.review, ...B.approval], jobs = jobRows().filter(j => j.p.status !== 'done').slice(0, 3);
-  const next = state.robots.map(r => ({ r, s: serviceOf(r) })).filter(x => x.s?.dueAt).sort((a, b) => a.s.dueAt - b.s.dueAt)[0];
+  const next = state.robots.map(r => ({ r, s: serviceOf(r) })).filter(x => x.s?.dueAt).sort((a, b) => a.s.dueAt - b.s.dueAt)[0] || state.robots.map(r => ({ r, s: serviceOf(r) })).find(x => x.s?.unknown);
   const hr = +new Date(end * 1000).toLocaleString('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' });
   const hello = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
   const setup = setupSteps(), left = setup.filter(x => !x.done).length;
@@ -593,7 +593,7 @@ ${left && !setupHidden() ? `<div class="cards"><div class="sguide">${setupHtml(s
 <p class="cardfoot"><a class="btn secondary" href="#/jobs">${jobs.length ? 'All jobs' : 'Add a job'}</a></p></div></div>
 <div class="sechead"><h2 class="plainh">This week</h2></div>
 <div class="cards c3"><div><h2>Wins this week</h2>${w.length ? `<ul class="wins">${w.map(x => `<li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><b>${esc(x.title)}</b><span class="small muted">${esc(x.detail)}</span></span></li>`).join('')}</ul>` : '<p class="small muted">Wins show here as the weeks build up: a best shift, more parts than last week, days without a safety stop.</p>'}</div>
-<div><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${next.s.says ? esc(next.s.says) : `${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one`}.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
+<div><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : next.s.unknown ? 'no date yet' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${next.s.says ? esc(next.s.says) : `${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one`}.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
 ${trial ? `<div><h2>Since Halberd started</h2><p class="small muted">Week ${trial.week}, from ${esc(dayOf(trial.start))}.</p><ul class="hlist"><li id="trialFound" hidden></li>${trialLines(trial).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small cardfoot"><a href="#/trial">Trial scorecard</a></p></div>` : `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>`}</div>
 <div class="cards ${trial ? 'c2' : 'c1'}"><div><h2>What happened</h2>${happenedHtml(5)}<p class="small cardfoot"><a href="#/timeline">See the timeline</a></p></div>
 ${trial ? `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>` : ''}</div>`, 'home', 'wide');

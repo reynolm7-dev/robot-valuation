@@ -34,6 +34,8 @@ test('what needs someone: one person only, nobody, and a skill running out', () 
   assert.match(cell.fact, /Set up: Setter, early shift\. Repair: Fitter/);
   assert.match(a.find(x => x.id === 'people:only:m-mill').title, /Nobody can run, set up or repair/);
   assert.match(a.find(x => x.id === 'people:until:p2:A1').fact, /5 January 2027/);
+  assert.deepEqual([cell.step, cell.form], ['Choose who learns it', 'team']);
+  const run = a.find(x => x.id === 'people:until:p2:A1'); assert.deepEqual([run.step, run.form, run.key], ['Change the date', 'person', 'p2']);
   for (const x of a) assert.equal(x.source, 'people');
   assert.deepEqual(attention({ people: [], assets, today }), []);
 });

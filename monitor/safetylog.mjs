@@ -39,21 +39,24 @@ export const LIMITS = [
   { key: 'payloadKg', label: 'Payload', unit: 'kg', seen: 'the highest payload the robot\'s program reported in an hour. It is the setting, not a weighing' },
   { key: 'tempC', label: 'Joint temperature', unit: '°C', seen: 'the hottest any joint read' },
   { key: 'hoursPerDay', label: 'Hours switched on a day', unit: 'h', seen: 'the average over the last 14 days of readings' },
-  { key: 'ratedHours', label: 'Rated working hours', unit: 'h', seen: 'hours switched on that Halberd has counted. Hours before its first reading are not in it' },
+  { key: 'ratedHours', label: 'Rated working hours', unit: 'h', seen: 'hours switched on in the readings held only, not over the robot\'s life' },
 ];
-const positive = v => { const n = Number(String(v ?? '').trim()); return Number.isFinite(n) && n > 0 ? n : null; };
+const positive = (v, label) => { const t = String(v ?? '').trim(); if (!t) return null; const n = Number(t);
+  if (!(Number.isFinite(n) && n > 0)) throw new Error(`${label} must be above zero, or left empty.`); return n; };
 export function cleanLife(f) {
-  const limits = {}; for (const l of LIMITS) { const n = positive(f[l.key] ?? f.limits?.[l.key]); if (n != null) limits[l.key] = n; }
+  const limits = {}; for (const l of LIMITS) { const n = positive(f[l.key] ?? f.limits?.[l.key], l.label); if (n != null) limits[l.key] = n; }
   return { asset: need(text(f.asset, 80), 'Choose the machine.'), installed: optional(f.installed, 'the installed date'), warranty: optional(f.warranty, 'the end of the warranty'),
     retired: optional(f.retired, 'the retired date'), limits };
 }
 
 // ---- The maker's limits against what the readings show ------------------------------------------------------------------------
 export function limitRows(limits = {}, hours = []) {
-  const t = h => Date.parse(h.periodFrom) / 1000, on = h => (h.summary?.poweredMinutes || 0) / 60;
+  const t = h => Date.parse(h.periodFrom) / 1000, on = h => (h.summary?.poweredMinutes || 0) / 60, iso = s => new Date(s * 1000).toISOString().slice(0, 10);
   const max = list => list.length ? Math.max(...list) : null;
   const end = max(hours.map(t)), recent = end == null ? [] : hours.filter(h => t(h) > end - 14 * DAY);
-  const days = recent.length ? Math.max(1, Math.round((end - Math.min(...recent.map(t))) / DAY)) : 0;
+  const from = end == null ? null : Math.min(...hours.map(t)), recentFrom = end == null ? null : Math.min(...recent.map(t));
+  // The days the last readings cover, to the end of the last hour: a day and a half is 1.5, never rounded down to 1.
+  const days = recent.length ? Math.max(1, (end + 3600 - recentFrom) / DAY) : 0;
   const total = hours.reduce((n, h) => n + on(h), 0);
   const seen = {
     payloadKg: max(hours.map(h => h.summary?.payloadKg).filter(v => v > 0)),
@@ -62,8 +65,10 @@ export function limitRows(limits = {}, hours = []) {
     ratedHours: hours.length ? total : null,
   };
   return LIMITS.map(l => { const limit = limits[l.key] ?? null, s = seen[l.key] == null ? null : Math.round(seen[l.key] * 10) / 10;
-    const state = s == null ? 'no-reading' : limit == null ? 'no-limit' : s > limit ? 'over' : s >= limit * 0.9 ? 'near' : 'within';
-    return { ...l, limit, says: l.seen, seen: s, state }; });
+    // Hours held are only part of a life, so under its rating says nothing; over it does.
+    const state = s == null ? 'no-reading' : limit == null ? 'no-limit' : s > limit ? 'over' : l.key === 'ratedHours' ? 'partial' : s >= limit * 0.9 ? 'near' : 'within';
+    const start = l.key === 'hoursPerDay' ? recentFrom : from;
+    return { ...l, limit, says: l.seen, seen: s, state, from: s == null ? null : iso(start), to: s == null ? null : iso(end) }; });
 }
 
 // ---- Assessments and warranties ------------------------------------------------------------------------------------------------
@@ -82,15 +87,30 @@ export function safetyCounts(events = []) {
   return { stops: n('guard') + n('estop'), estops: n('estop'), zone: n('zone') };
 }
 export const monthOf = (at, tz) => new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit' }).format(new Date(at * 1000));
-export function monthReport({ month, tz = 'Europe/Dublin', today, events = [], assets = [], incidents = [], assessments = [], acceptance = [], tooling = [] }) {
+// '2026-12-01', '-02', '-03' and '-10' read "1 to 3 and 10 December".
+function daysSay(days) {
+  const runs = [];
+  for (const d of days) if (runs.length && addDays(runs.at(-1)[1], 1) === d) runs.at(-1)[1] = d; else runs.push([d, d]);
+  const n = d => +d.slice(8), parts = runs.map(([a, b]) => a === b ? `${n(a)}` : `${n(a)} to ${n(b)}`);
+  return days.length ? `${parts.length < 2 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`} ${longDate(days[0]).split(' ')[1]}` : '';
+}
+// readings: { [asset id]: ['YYYY-MM-DD', …] }, the days each robot has readings. A month with none has no figures (counts is
+// null): no reading is not the same as no stop.
+export function monthReport({ month, tz = 'Europe/Dublin', today, events = [], assets = [], readings = {}, incidents = [], assessments = [], acceptance = [], tooling = [] }) {
   const first = `${month}-01`, last = addDays(`${addDays(first, 40).slice(0, 7)}-01`, -1), inMonth = d => d >= first && d <= last;
-  const mine = events.filter(e => monthOf(e.at, tz) === month), at = today < last ? today : last;
+  const at = today < last ? today : last;
+  const held = id => [...new Set(readings[id].filter(d => d >= first && d <= at))];
+  const days = [...new Set(Object.keys(readings).flatMap(held))].sort(), name = id => assets.find(a => a.id === id)?.name || id;
+  const cover = { days: days.length, of: at < first ? 0 : +at.slice(8), says: daysSay(days),
+    short: days.length ? Object.keys(readings).map(id => ({ id, name: name(id), days: held(id).length })).filter(x => x.days < days.length) : [] };
+  const mine = days.length ? events.filter(e => monthOf(e.at, tz) === month) : [];
   const byAsset = assets.map(a => ({ id: a.id, name: a.name, ...safetyCounts(mine.filter(e => e.id === a.id)) })).filter(x => x.stops || x.zone)
     .sort((a, b) => b.stops + b.zone - a.stops - a.zone);
   const newest = (a, b) => b.date.localeCompare(a.date);
-  return { month, first, last, at, counts: safetyCounts(mine), byAsset,
-    // What happened in the month, and what was still open from before it.
-    incidents: incidents.filter(i => inMonth(i.date) || (i.date < first && (!i.closed || i.closed >= first))).sort(newest),
+  return { month, first, last, at, cover, counts: days.length ? safetyCounts(mine) : null, byAsset,
+    incidents: incidents.filter(i => inMonth(i.date)).sort(newest),
+    // Open from before the month and still open at its end: listed apart, not counted in it.
+    carried: incidents.filter(i => i.date < first && (!i.closed || i.closed > at)).sort(newest),
     overdue: [...latestAssessments(assessments.filter(a => a.date <= at)).values()].filter(a => a.review < at),
     reviewed: assessments.filter(a => inMonth(a.date)).sort(newest), acceptance: acceptance.filter(a => inMonth(a.date)).sort(newest),
     tooling: tooling.filter(a => inMonth(a.date)).sort(newest) };
@@ -99,13 +119,14 @@ export function monthReport({ month, tz = 'Europe/Dublin', today, events = [], a
 // ---- What needs someone (items monitor/inbox.mjs takes) -------------------------------------------------------------------------
 export function attention({ incidents = [], assessments = [], life = [], assets = [], today }) {
   const name = id => assets.find(a => a.id === id)?.name || id || 'The site', out = [];
-  const put = (id, asset, title, fact, next, href) => out.push({ id: `people:${id}`, source: 'people', sev: 'warn', name: name(asset), title, fact, next, href });
+  // step, form and key: the one thing the page's button offers, the form it opens and on what.
+  const put = (id, asset, title, fact, next, href, step, form, key) => out.push({ id: `people:${id}`, source: 'people', sev: 'warn', name: name(asset), title, fact, next, href, step, form, key });
   for (const i of incidents) if (!i.closed) put(`incident:${i.id}`, i.asset, i.kind === 'incident' ? 'An incident is open' : 'A near miss is open',
-    `${longDate(i.date)}: ${i.what}`, i.changed ? 'Close it, if nothing more is to be done.' : 'Look into it and write what changed.', '#/people/safety');
+    `${longDate(i.date)}: ${i.what}`, i.changed ? 'Close it, if nothing more is to be done.' : 'Look into it and write what changed.', '#/people/safety', i.changed ? 'Close it' : 'Look into it', 'incident', i.id);
   for (const a of latestAssessments(assessments).values()) { const s = reviewState(a, today); if (s === 'ok') continue;
     put(`review:${a.asset}`, a.asset, s === 'overdue' ? 'Risk assessment past its review date' : 'Risk assessment due for review',
-      `Review date ${longDate(a.review)}.`, 'Have it reviewed, then add the new one.', '#/people/safety'); }
+      `Review date ${longDate(a.review)}.`, 'Have it reviewed, then add the new one.', '#/people/safety', 'Add the review', 'assessment', a.asset); }
   for (const l of life) if (l.warranty && !l.retired && l.warranty >= today && l.warranty <= addDays(today, SOON))
-    put(`warranty:${l.asset}`, l.asset, 'Warranty ends soon', `It ends ${longDate(l.warranty)}.`, 'Raise any open fault with the supplier first.', `#/people/machines/${encodeURIComponent(l.asset)}`);
+    put(`warranty:${l.asset}`, l.asset, 'Warranty ends soon', `It ends ${longDate(l.warranty)}.`, 'Raise any open fault with the supplier first.', `#/people/machines/${encodeURIComponent(l.asset)}`, 'Open the record', null, l.asset);
   return out;
 }

@@ -49,11 +49,11 @@ export function attention({ people = [], assets = [], today }) {
       const facts = [...one.map(k => `${cap(k)}: ${row.by[k][0].name}`), ...none.map(k => `${cap(k)}: nobody`)];
       out.push({ id: `people:only:${asset.id}`, source: 'people', sev: 'warn', name: asset.name,
         title: [one.length && `Only one person can ${orList(one)}`, none.length && `${one.length ? 'nobody' : 'Nobody'} can ${orList(none)}`].filter(Boolean).join(', and ') + ' it',
-        fact: `${facts.join('. ')}.`, next: 'Choose who learns it next.', href: '#/people' });
+        fact: `${facts.join('. ')}.`, next: 'Choose who learns it next.', href: '#/people', step: 'Choose who learns it', form: 'team', key: asset.id });
     }
     const soon = new Map(SKILLS.flatMap(k => row.by[k].filter(x => x.soon).map(x => [x.id, x])));
     for (const x of soon.values()) out.push({ id: `people:until:${x.id}:${asset.id}`, source: 'people', sev: 'warn', name: asset.name,
-      title: 'Training runs out soon', fact: `${x.name}, until ${longDate(x.until)}.`, next: 'Book the refresher, then change the date.', href: '#/people' });
+      title: 'Training runs out soon', fact: `${x.name}, until ${longDate(x.until)}.`, next: 'Book the refresher, then change the date.', href: '#/people', step: 'Change the date', form: 'person', key: x.id });
   }
   return out;
 }

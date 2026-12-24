@@ -15,7 +15,7 @@ const tz = () => state.site?.timezone || 'Europe/Dublin';
 const assetsOf = () => { const a = allRows(); return [...a.rows, ...a.machines].map(r => ({ id: r.id, name: r.name, kind: r.kind, href: r.href })); };
 const endOf = () => dataEnd() || fleetEnd(state.data.fleet) || Date.now() / 1000;
 // Today: the end of the demo's data, or the day it is at the factory.
-const todayOf = () => new Intl.DateTimeFormat('sv-SE', { timeZone: tz() }).format(new Date(state.data.demo ? endOf() * 1000 : Date.now()));
+const todayOf = () => dayIn(state.data.demo ? endOf() : Date.now() / 1000);
 const short = d => d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
 const monthName = m => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-IE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const load = assets => loadRecords(state.data, KINDS, state.data.demo ? demoRecords(state.data.factory, assets, endOf()) : {});
@@ -24,6 +24,7 @@ const subjectOf = asset => asset?.kind === 'arm' ? `robot:${asset.id}` : 'site';
 
 const field = (label, name, value = '', attrs = '') => `<label>${label} <input name="${name}" value="${esc(value)}"${attrs.includes('type=') ? '' : ' type="text"'} ${attrs}></label>`;
 const dateField = (label, name, value = '', attrs = '') => field(label, name, value, `type="date" ${attrs}`);
+const dayIn = t => new Intl.DateTimeFormat('sv-SE', { timeZone: tz() }).format(new Date(t * 1000));
 const assetSelect = (assets, value = '', label = 'Machine or cell', first = 'Choose one') => `<label>${label} <select name="asset"><option value="">${first}</option>${assets.map(a => `<option value="${esc(a.id)}"${a.id === value ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>`;
 const formHtml = (id, title, body, submit) => `<form class="pe-form" data-form="${id}" hidden aria-label="${esc(title)}"><p class="pe-ft">${esc(title)}</p>${body}<div class="row pe-acts"><button type="submit">${submit}</button><button type="button" class="secondary" data-cancel="${id}">Cancel</button></div></form>`;
 const table = (heads, rows, cls = '') => `<div class="tablewrap"><table class="ftable stack-sm ${cls}"><thead><tr>${heads.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
@@ -31,12 +32,14 @@ const status = (level, word) => `<span class="status ${level === 'ok' ? 'ok' : l
 
 // Opening, filling and saving the forms inside `root`. forms: { [id]: { fill(key, form), save(formData, form, key) } }.
 function bindForms(root, forms, redraw) {
+  const head = solid => document.querySelector('.phacts button[data-open]')?.classList.toggle('secondary', !solid);
   const open = (id, key = '') => {
+    root.querySelectorAll('form[data-form]').forEach(x => { x.hidden = true; }); head(false);
     const f = root.querySelector(`[data-form="${id}"]`); f.reset(); f.dataset.key = key; f.hidden = false; forms[id].fill?.(key, f);
     f.querySelector('input:not([type="hidden"]), select, textarea')?.focus(); f.scrollIntoView({ block: 'nearest' });
   };
   root.querySelectorAll('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open, b.dataset.key));
-  root.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { const f = b.closest('form'), key = f.dataset.key; f.hidden = true;
+  root.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { const f = b.closest('form'), key = f.dataset.key; f.hidden = true; head(true);
     (root.querySelector(`[data-open="${b.dataset.cancel}"][data-key="${CSS.escape(key)}"]`) || root.querySelector(`[data-open="${b.dataset.cancel}"]`))?.focus(); });
   root.querySelectorAll('form[data-form]').forEach(f => f.onsubmit = e => { e.preventDefault(); const id = f.dataset.form;
     busy(f.querySelector('[type=submit]'), async () => { const done = await forms[id].save(new FormData(f), f, f.dataset.key); if (done === false) return;
@@ -52,7 +55,7 @@ function needsOf(assets, today) {
 const NEEDS_FIRST = 6;
 function needsHtml(needs, more) {
   if (!needs.length) return '';
-  const item = n => `<li><a href="${esc(n.href)}">${mark('watch')}<span><b>${esc(n.title)}</b> <span class="muted">${esc(n.name)}</span><span class="small muted pe-sub">${esc(n.fact)} ${esc(n.next)}</span></span></a></li>`;
+  const item = (n, i) => `<li><a href="${esc(n.href)}">${mark('watch')}<span><b>${esc(n.title)}</b> <span class="muted">${esc(n.name)}</span><span class="small muted pe-sub">${esc(n.fact)} ${esc(n.next)}</span></span></a><button type="button" class="secondary small" data-need="${i}" aria-label="${esc(`${n.step}: ${n.name}`)}">${n.step}</button></li>`;
   return `<section class="pe-need" aria-labelledby="peNeed"><h2 id="peNeed">Needs someone <span class="pe-n">${needs.length}</span></h2><ul>${needs.slice(0, more ? needs.length : NEEDS_FIRST).map(item).join('')}</ul>${!more && needs.length > NEEDS_FIRST ? `<p><button type="button" class="linkbtn" id="peMore">Show all ${needs.length}</button></p>` : ''}</section>`;
 }
 function leadOf(needs, empty) {
@@ -63,6 +66,14 @@ function leadOf(needs, empty) {
     [n('people:only:'), 'machine short of a second person', 'machines short of a second person'], [n('people:until:'), 'training running out', 'trainings running out'], [n('people:warranty:'), 'warranty ending', 'warranties ending']]
     .filter(x => x[0]).map(([k, one, many], i) => `${words(k, !i)} ${k === 1 ? one : many}`);
   return `${bits.length < 2 ? bits[0] : `${bits.slice(0, -1).join(', ')} and ${bits.at(-1)}`}.`;
+}
+
+// A row's one next step: the form it names, opened on the view that has it.
+function takeStep(n) {
+  const root = document.getElementById('page');
+  if (n.form === 'team') { const h = root.querySelector('#peTeam h2, h2#peTeam'); h?.focus({ preventScroll: true }); h?.scrollIntoView({ block: 'center' }); return; }
+  root.querySelector(`[data-open="${n.form}"]${n.form === 'assessment' ? '' : `[data-key="${CSS.escape(n.key)}"]`}`)?.click();
+  if (n.form === 'assessment') { const s = root.querySelector('[data-form="assessment"] [name=asset]'); if (s) s.value = n.key; }
 }
 
 // ---- The team ----------------------------------------------------------------------------------------------------------------------
@@ -84,7 +95,7 @@ function peopleView(assets, today) {
 <div class="pe-skills">${assets.map(skillRow).join('')}</div><p class="small muted">Keep to what is here. No notes on how anyone works, and nothing about health.</p>`, 'Save');
   return `<div class="cards c1"><div><h2>Who can do what</h2>${!people.length ? '<p class="empty"><b>No one is listed yet.</b> Add a name or a role and tick what they can do.</p>'
     : table(['Machine', 'Run', 'Set up', 'Repair'], rows.map(r => `<tr><td data-label="Machine"><b>${esc(r.asset.name)}</b></td>${SKILLS.map(k => `<td data-label="${k[0].toUpperCase() + k.slice(1)}">${whoCell(r.by[k], r.listed)}</td>`).join('')}</tr>`), 'pe-cover')}</div></div>
-<div class="cards c1"><div><h2>The team</h2>${form}${people.length ? table(['Name or role', 'Can', '<span class="vh">Actions</span>'], people.map(p => `<tr><td data-label="Name or role"><b>${esc(p.name)}</b></td><td data-label="Can">${canText(p, assets)}</td>
+<div class="cards c1"><div><h2 id="peTeam" tabindex="-1">The team</h2>${form}${people.length ? table(['Name or role', 'Can', '<span class="vh">Actions</span>'], people.map(p => `<tr><td data-label="Name or role"><b>${esc(p.name)}</b></td><td data-label="Can">${canText(p, assets)}</td>
 <td class="pe-rowacts"><button type="button" class="linkbtn" data-open="person" data-key="${esc(p.id)}" aria-label="Edit ${esc(p.name)}">Edit</button><button type="button" class="linkbtn" data-remove="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">Remove</button></td></tr>`), 'pe-team') : ''}
 <p class="small muted">A skill past its date no longer counts above. Halberd keeps nothing else about anyone.</p></div></div>`;
 }
@@ -141,7 +152,10 @@ ${tests.length ? `<ul class="pe-list">${tests.map(t => testRow(t, assets)).join(
 function bindSafety(root, assets, redraw) {
   const asset = id => assets.find(a => a.id === id);
   bindForms(root, {
-    incident: { fill: (id, f) => { const i = all('incident').find(x => x.id === id); if (i) put(f, i); },
+    incident: { fill: (id, f) => { const i = all('incident').find(x => x.id === id), list = f.elements.asset;
+        list.querySelectorAll('[data-gone]').forEach(o => o.remove());
+        if (i?.asset && !asset(i.asset)) { const o = new Option('A machine no longer listed', i.asset); o.dataset.gone = ''; list.append(o); }
+        if (i) put(f, i); },
       save: async (fd, f, id) => { const was = all('incident').find(x => x.id === id), x = cleanIncident(Object.fromEntries(fd));
         await saveRecord(state.data, 'incident', { id: id || newId(), rev: was?.rev, ...x }, { note: `${id ? 'Updated' : 'Recorded'} ${x.kind === 'incident' ? 'an incident' : 'a near miss'}${x.asset ? `: ${nameIn(assets, x.asset)}` : ''}`, subject: subjectOf(asset(x.asset)) }); } },
     assessment: { save: async fd => { const x = cleanAssessment(Object.fromEntries(fd));
@@ -160,10 +174,11 @@ function serviceLine(robot) {
   const sv = robot && serviceOf(robot);
   if (!robot) return 'Not counted for this machine';
   if (!sv) return 'No interval set. <a href="#/settings">Set one in Settings</a>';
-  const last = sv.fromService ? `Last ${esc(short(new Date(sv.since * 1000).toISOString().slice(0, 10)))}. ` : 'No service date recorded. ';
-  return last + (sv.says ? esc(sv.says) : sv.overdue ? `Due now, ${Math.round(-sv.left).toLocaleString('en-IE')} hours past` : `${Math.round(sv.left).toLocaleString('en-IE')} hours switched on left of ${Math.round(sv.everyHours).toLocaleString('en-IE')}`);
+  const day = s => esc(short(new Date(s * 1000).toISOString().slice(0, 10))), ask = ' <a href="#/settings">Enter the last service</a>';
+  const last = sv.fromService ? `Last ${day(sv.since)}. ` : `No service date recorded${sv.says ? '' : `, so hours are counted from the first reading held, ${day(sv.since)}`}. `;
+  return last + (sv.says ? `${esc(sv.says)}.` : sv.overdue ? `Due now, ${Math.round(-sv.left).toLocaleString('en-IE')} hours past.` : `${Math.round(sv.left).toLocaleString('en-IE')} hours switched on left of ${Math.round(sv.everyHours).toLocaleString('en-IE')}.`) + (sv.note ? ` ${esc(sv.note)}.` : '') + (sv.unknown || sv.note ? ask : '');
 }
-const LIMIT_STATE = { over: ['watch', 'Over the limit'], near: ['watch', 'Within 10% of it'], within: ['ok', 'Under it'], 'no-limit': ['none', 'No limit typed'], 'no-reading': ['none', 'No reading yet'] };
+const LIMIT_STATE = { over: ['watch', 'Over the limit'], near: ['watch', 'Within 10% of it'], within: ['ok', 'Under it'], partial: ['none', 'Part of its life only'], 'no-limit': ['none', 'No limit typed'], 'no-reading': ['none', 'No reading yet'] };
 function machineHtml(asset) {
   const life = lifeOf(asset.id), robot = state.robots.find(r => r.serial === asset.id), today = todayOf();
   const log = all('tooling').filter(t => t.asset === asset.id).sort((a, b) => b.date.localeCompare(a.date));
@@ -172,12 +187,15 @@ function machineHtml(asset) {
 ${robot ? `<fieldset class="pe-grid"><legend>Limits from the maker's papers for this robot. Leave empty what you do not have.</legend>${LIMITS.map(l => field(`${l.label}, ${l.unit}`, l.key, '', 'type="number" min="0" step="any" inputmode="decimal"')).join('')}</fieldset>` : ''}`, 'Save');
   const logForm = formHtml('tooling', 'A change to tooling or settings', `<div class="pe-grid">${dateField('Day', 'date', today, 'required')}${field('What was changed', 'what', '', 'maxlength="160" required autocomplete="off" placeholder="Gripper fingers, payload setting"')}${field('From', 'from', '', 'maxlength="80" autocomplete="off"')}${field('To', 'to', '', 'maxlength="80" autocomplete="off"')}${field('Who changed it', 'who', '', 'maxlength="60" autocomplete="off" placeholder="A role or a name"')}</div>`, 'Save');
   const rows = robot ? limitRows(life?.limits, robot.hours) : [];
+  const assessed = latestAssessments(all('assessment')).get(asset.id), test = all('acceptance').filter(t => t.asset === asset.id).sort((a, b) => b.date.localeCompare(a.date))[0];
   return `<div class="pe-rec"><h2>Life record</h2><p class="pe-bar"><button type="button" class="secondary" data-open="life" data-key="">${life ? 'Change the life record' : 'Start the life record'}</button></p>${lifeForm}
 <dl class="pe-dl">${dd('Installed', or(life?.installed))}${dd('Warranty', life?.warranty ? `${life.warranty < today ? 'Ended' : 'Ends'} ${esc(short(life.warranty))}` : or(null))}${dd('Service', serviceLine(robot))}${dd('Retired', life?.retired ? or(life.retired) : 'In use')}</dl>
-${robot ? `<h2>Maker's limits</h2>${table(['Figure', 'Limit typed', 'From the readings', 'State'], rows.map(r => `<tr><td data-label="Figure"><b>${r.label}</b><span class="small muted pe-sub">${esc(r.says[0].toUpperCase() + r.says.slice(1))}.</span></td><td data-label="Limit typed">${r.limit == null ? '<span class="muted">None</span>' : `${r.limit.toLocaleString('en-IE')} ${r.unit}`}</td><td data-label="From the readings">${r.seen == null ? '<span class="muted">None</span>' : `${r.seen.toLocaleString('en-IE')} ${r.unit}`}</td><td data-label="State">${status(...LIMIT_STATE[r.state])}</td></tr>`), 'pe-limits')}
+${robot ? `<h2>Maker's limits</h2>${table(['Figure', 'Limit typed', 'From the readings', 'State'], rows.map(r => `<tr><td data-label="Figure"><b>${r.label}</b><span class="small muted pe-sub">${esc(r.says[0].toUpperCase() + r.says.slice(1))}.</span></td><td data-label="Limit typed">${r.limit == null ? '<span class="muted">None</span>' : `${r.limit.toLocaleString('en-IE')} ${r.unit}`}</td><td data-label="From the readings">${r.seen == null ? '<span class="muted">None</span>' : `${r.seen.toLocaleString('en-IE')} ${r.unit}<span class="small muted pe-sub">${esc(short(r.from))} to ${esc(short(r.to))}</span>`}</td><td data-label="State">${status(...LIMIT_STATE[r.state])}</td></tr>`), 'pe-limits')}
 <p class="small muted">${state.data.demo && life?.demo ? 'The limits here are examples, not any maker\'s figures. ' : ''}A limit is what someone typed. Halberd holds no maker's figures and does not judge whether the robot is safe.</p>` : ''}
 <h2>Tooling and settings log</h2><p class="pe-bar"><button type="button" class="secondary" data-open="tooling" data-key="">Add a change</button></p>${logForm}
-${log.length ? table(['Day', 'What changed', 'From', 'To', 'Who'], log.map(t => `<tr><td data-label="Day">${esc(short(t.date))}</td><td data-label="What changed"><b>${esc(t.what)}</b></td><td data-label="From">${esc(t.from)}</td><td data-label="To">${esc(t.to)}</td><td data-label="Who">${esc(t.who)}</td></tr>`)) : '<p class="empty">No changes written down yet.</p>'}</div>`;
+${log.length ? table(['Day', 'What changed', 'From', 'To', 'Who'], log.map(t => `<tr><td data-label="Day">${esc(short(t.date))}</td><td data-label="What changed"><b>${esc(t.what)}</b></td><td data-label="From">${esc(t.from)}</td><td data-label="To">${esc(t.to)}</td><td data-label="Who">${esc(t.who)}</td></tr>`)) : '<p class="empty">No changes written down yet.</p>'}
+<h2>Safety records</h2><dl class="pe-dl">${dd('Risk assessment', assessed ? `${esc(assessed.ref)}, review by ${esc(short(assessed.review))}${reviewState(assessed, today) === 'overdue' ? ', past its date' : ''}` : '<span class="muted">None recorded</span>')}${dd('Acceptance test', test ? `${test.passed ? 'Passed' : 'Not passed'} ${esc(short(test.date))}, signed by ${esc(test.signed)}` : '<span class="muted">None recorded</span>')}</dl>
+<p><a href="#/people/safety">All safety records</a></p></div>`;
 }
 function bindMachine(root, asset, redraw) {
   bindForms(root, {
@@ -212,22 +230,31 @@ function monthsOf() {
   for (let t = first; t < endOf(); t += 28 * DAY) set.add(monthOf(t, tz()));
   return [...set].sort().reverse();
 }
+// The days each robot has readings, in the factory's time zone.
+function readingDays() {
+  const out = Object.fromEntries(state.robots.map(r => [r.serial, r.hours.map(h => dayIn(Date.parse(h.periodFrom) / 1000))]));
+  for (const h of state.data.fleet?.hours || []) (out[h.id] ||= []).push(dayIn(h.from));
+  return out;
+}
 function reportView(assets, month, today) {
-  const events = safetyIncidents(allRows()), end = endOf(), at = Math.max(dataEnd() || 0, allRows().span?.to || 0) || end;
-  const r = monthReport({ month, tz: tz(), today, events, assets, incidents: all('incident'), assessments: all('assessment'), acceptance: all('acceptance'), tooling: all('tooling') });
+  const events = safetyIncidents(allRows()), at = Math.max(dataEnd() || 0, allRows().span?.to || 0) || endOf();
+  const r = monthReport({ month, tz: tz(), today, events, assets, readings: readingDays(), incidents: all('incident'), assessments: all('assessment'), acceptance: all('acceptance'), tooling: all('tooling') });
   // The same seven days the Safety page shows, so the two can be held side by side.
-  const week = monthOf(at, tz()) === month ? safetyCounts(events.filter(e => e.at >= at - 7 * DAY && e.at < at)) : null;
-  const first = state.robots.length ? Math.min(...state.robots.map(x => Date.parse(x.hours[0]?.periodFrom) / 1000).filter(Number.isFinite)) : null;
-  const firstDay = first ? new Date(first * 1000).toISOString().slice(0, 10) : null;
-  const covered = [firstDay && firstDay > r.first ? `Readings start ${longDate(firstDay)}.` : '', r.last >= today ? `The month is not over: counted to ${longDate(today)}.` : ''].filter(Boolean).join(' ');
+  const week = r.counts && monthOf(at, tz()) === month ? safetyCounts(events.filter(e => e.at >= at - 7 * DAY && e.at < at)) : null;
+  const c = r.cover, over = r.last < today ? '' : ` The month is not over: counted to ${longDate(today)}.`;
+  const covered = !c.days ? `No readings for this month are held, so it has no stop figures.${over}`
+    : `Readings on ${c.says}${c.days < c.of ? `: ${c.days} of ${c.of} days. Stops are counted on those days only` : ''}.${c.short.length ? ` Fewer days for ${c.short.map(x => `${x.name} (${x.days})`).join(', ')}.` : ''}${over}`;
   const fig = (v, k) => `<div><b>${v}</b><span>${k}</span></div>`, sec = (title, rows, empty) => `<h2 class="plain">${title}</h2>${rows.length ? `<ul>${rows.join('')}</ul>` : `<p class="muted">${empty}</p>`}`;
   const who = id => esc(nameIn(assets, id));
+  const incident = i => { const later = i.closed && i.closed > r.at, open = !i.closed || later;
+    return `<li><b>${KIND[i.kind] || 'Incident'}, ${who(i.asset)}, ${esc(short(i.date))}.</b> ${esc(i.what)} ${later ? `Open at the end of the month, closed ${esc(short(i.closed))}. ` : ''}${i.changed ? `Changed: ${esc(i.changed)}` : 'What changed is not written yet.'} ${later ? '' : open ? 'Open.' : 'Closed.'}</li>`; };
   return `<article class="pe-report"><h2 class="plain pe-rt">${esc(monthName(month))}</h2>
 <p class="small muted">${esc(state.data.name || 'This site')}. ${state.data.demo ? 'Simulated readings and example records. ' : ''}${esc(covered)}</p>
-<div class="pe-figs">${fig(r.counts.stops, 'safety stops, protective and emergency')}${fig(r.counts.estops, 'of them emergency stops')}${r.counts.zone ? fig(r.counts.zone, 'zone entries') : ''}${fig(r.incidents.length, 'incidents and near misses')}</div>
+<div class="pe-figs">${r.counts ? `${fig(r.counts.stops, 'safety stops, protective and emergency')}${fig(r.counts.estops, 'of them emergency stops')}${r.counts.zone ? fig(r.counts.zone, 'zone entries') : ''}` : ''}${fig(r.incidents.length, 'incidents and near misses this month')}</div>
 ${week ? `<p class="small">In the last 7 days of readings, as on the <a href="#/safety">Safety page</a>: ${week.stops} safety ${week.stops === 1 ? 'stop' : 'stops'}, ${week.estops} of them emergency.</p>` : ''}
-${r.byAsset.length ? table(['Where', 'Safety stops', 'Emergency', 'Zone entries'], r.byAsset.map(x => `<tr><td data-label="Where">${esc(x.name)}</td><td class="n" data-label="Safety stops">${x.stops}</td><td class="n" data-label="Emergency">${x.estops}</td><td class="n" data-label="Zone entries">${x.zone}</td></tr>`)) : '<p class="muted">No safety stops in the readings for this month.</p>'}
-${sec('Incidents and near misses', r.incidents.map(i => `<li><b>${KIND[i.kind] || 'Incident'}, ${who(i.asset)}, ${esc(short(i.date))}.</b> ${esc(i.what)} ${i.changed ? `Changed: ${esc(i.changed)}` : 'What changed is not written yet.'} ${i.closed && i.closed <= r.last ? 'Closed.' : 'Open.'}</li>`), 'None recorded.')}
+${!r.counts ? '' : r.byAsset.length ? table(['Where', 'Safety stops', 'Emergency', 'Zone entries'], r.byAsset.map(x => `<tr><td data-label="Where">${esc(x.name)}</td><td class="n" data-label="Safety stops">${x.stops}</td><td class="n" data-label="Emergency">${x.estops}</td><td class="n" data-label="Zone entries">${x.zone}</td></tr>`)) : '<p class="muted">No safety stops in the readings held for this month.</p>'}
+${sec('Incidents and near misses', r.incidents.map(incident), 'None recorded this month.')}
+${r.carried.length ? sec('Still open from earlier months', r.carried.map(incident), '') : ''}
 ${sec('Risk assessments past their review date', r.overdue.map(a => `<li>${who(a.asset)}: review was due ${esc(short(a.review))}.</li>`), 'None of those recorded is past its date.')}
 ${sec('Assessments made and tests signed', [...r.reviewed.map(a => `<li>${who(a.asset)}: risk assessment made ${esc(short(a.date))}, review by ${esc(short(a.review))}.</li>`), ...r.acceptance.map(t => `<li>${who(t.asset)}: acceptance test ${t.passed ? 'passed' : 'not passed'}, ${esc(short(t.date))}, signed by ${esc(t.signed)}.</li>`)], 'None this month.')}
 ${sec('Tooling and settings changes', r.tooling.map(t => `<li>${who(t.asset)}, ${esc(short(t.date))}: ${esc(t.what)}${t.from || t.to ? `, ${esc(t.from || 'not noted')} to ${esc(t.to || 'not noted')}` : ''}.</li>`), 'None logged this month.')}
@@ -236,7 +263,7 @@ ${sec('Tooling and settings changes', r.tooling.map(t => `<li>${who(t.asset)}, $
 
 // ---- The page ---------------------------------------------------------------------------------------------------------------------
 const TABS = [['', 'People'], ['safety', 'Safety records'], ['machines', 'Machines\' records']];
-let showAll = false;
+let showAll = false, step = null;   // step: a row's next step, waiting for its view to be drawn
 export async function modulePage(arg, sub) {
   const data = state.data, view = ['safety', 'machines', 'report'].includes(arg) ? arg : '', id = sub && decodeURIComponent(sub.split('?')[0]);
   const assets = assetsOf();
@@ -269,7 +296,10 @@ ${view === '' ? needsHtml(needs, showAll) : ''}
 <div id="peBody">${view === 'safety' ? safetyView(assets, today) : view === 'machines' ? machinesView(assets, today) : peopleView(assets, today)}</div>`, 'people', 'wide', keep);
     const root = document.getElementById('page'), redraw = f => { draw(f, '.subnav'); queueMicrotask(() => document.querySelector(f)?.focus()); };
     if (view === '') bindPeople(root, assets, redraw); else if (view === 'safety') bindSafety(root, assets, redraw);
+    root.querySelectorAll('[data-need]').forEach(b => b.onclick = () => { const n = needs[+b.dataset.need];
+      if (!n.form) location.hash = n.href; else if (n.form === 'team' || n.form === 'person') takeStep(n); else { step = n; location.hash = n.href; } });
     const more = document.getElementById('peMore'); if (more) more.onclick = () => { showAll = true; draw(null, '.subnav'); document.querySelector('.pe-need a')?.focus(); };
   };
   draw();
+  if (step) { const n = step; step = null; setTimeout(() => takeStep(n)); }
 }

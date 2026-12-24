@@ -31,7 +31,7 @@ test('an acceptance test needs its checks and who signed; one failed check fails
 test('tooling and life records are tidied and checked', () => {
   assert.equal(cleanTooling({ asset: 'A1', date: '2026-12-01', what: 'Payload setting', from: '4 kg', to: '5 kg', who: 'Setter' }).to, '5 kg');
   assert.throws(() => cleanTooling({ asset: '', date: '2026-12-01', what: 'x' }), /machine/i);
-  const l = cleanLife({ asset: 'A1', installed: '2025-03-01', warranty: '', retired: '', payloadKg: '12.5', tempC: '', hoursPerDay: '16', ratedHours: 'abc' });
+  const l = cleanLife({ asset: 'A1', installed: '2025-03-01', warranty: '', retired: '', payloadKg: '12.5', tempC: '', hoursPerDay: '16', ratedHours: '' });
   assert.deepEqual(l, { asset: 'A1', installed: '2025-03-01', warranty: null, retired: null, limits: { payloadKg: 12.5, hoursPerDay: 16 } });
 });
 
@@ -44,6 +44,16 @@ test('typed limits against the loads and hours the readings show; nothing is mad
   assert.equal(by.hoursPerDay.seen, 18); assert.equal(by.hoursPerDay.state, 'over');
   assert.equal(by.tempC.seen, 41); assert.equal(by.tempC.state, 'no-limit');
   assert.equal(by.ratedHours.seen, 36);
+  // Every figure names the period it was read over, and a part of a life is never called under its rating.
+  assert.deepEqual([by.payloadKg.from, by.payloadKg.to], ['2026-12-01', '2026-12-02']);
+  assert.equal(limitRows({ ratedHours: 35000 }, hours).find(r => r.key === 'ratedHours').state, 'partial');
+  assert.equal(limitRows({ ratedHours: 20 }, hours).find(r => r.key === 'ratedHours').state, 'over');
+  // A day and a half of readings, all switched on, is 24 hours a day and no more.
+  const full = hours.slice(0, 36).map(h => ({ ...h, summary: { poweredMinutes: 60 } }));
+  assert.equal(limitRows({}, full).find(r => r.key === 'hoursPerDay').seen, 24);
+  assert.equal(limitRows({}, full.slice(0, 5)).find(r => r.key === 'hoursPerDay').seen, 5);
+  assert.throws(() => cleanLife({ asset: 'A1', payloadKg: '0' }), /above zero/);
+  assert.throws(() => cleanLife({ asset: 'A1', tempC: '-4' }), /above zero/);
   assert.equal(limitRows({ tempC: 45 }, hours).find(r => r.key === 'tempC').state, 'near');
   assert.equal(limitRows({ payloadKg: 10 }, []).find(r => r.key === 'payloadKg').state, 'no-reading');
 });
@@ -52,13 +62,22 @@ test('the month is counted from the same incidents the Safety page counts', () =
   const at = s => Date.parse(s) / 1000, events = [{ id: 'A1', type: 'guard', at: at('2026-11-30T23:30:00Z') }, { id: 'A1', type: 'guard', at: at('2026-12-02T10:00:00Z') },
     { id: 'A2', type: 'estop', at: at('2026-12-03T10:00:00Z') }, { id: 'A2', type: 'zone', at: at('2026-12-03T11:00:00Z') }];
   assert.deepEqual(safetyCounts(events), { stops: 3, estops: 1, zone: 1 });
-  const r = monthReport({ month: '2026-12', tz: 'Europe/Dublin', today, events, assets,
+  const readings = { A1: ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-10', '2026-11-30'], A2: ['2026-12-03'] };
+  const all = { tz: 'Europe/Dublin', today, events, assets, readings,
     incidents: [{ date: '2026-12-10', kind: 'near-miss', what: 'x', closed: null }, { date: '2026-10-01', what: 'old open', closed: null }, { date: '2026-10-02', what: 'old closed', closed: '2026-10-03' }],
-    assessments: [{ asset: 'A2', ref: 'b', date: '2025-12-01', review: '2026-12-01' }], acceptance: [{ date: '2026-12-05', asset: 'A1', passed: true }], tooling: [{ date: '2026-11-05', asset: 'A1', what: 'x' }] });
+    assessments: [{ asset: 'A2', ref: 'b', date: '2025-12-01', review: '2026-12-01' }], acceptance: [{ date: '2026-12-05', asset: 'A1', passed: true }], tooling: [{ date: '2026-11-05', asset: 'A1', what: 'x' }] };
+  const r = monthReport({ month: '2026-12', ...all });
   assert.deepEqual(r.counts, { stops: 2, estops: 1, zone: 1 });
   assert.deepEqual(r.byAsset.map(x => [x.id, x.stops, x.estops]), [['A2', 1, 1], ['A1', 1, 0]]);
-  assert.deepEqual(r.incidents.map(x => x.what), ['x', 'old open']);
+  // Open ones from earlier months stand apart and are not in the month's figure.
+  assert.deepEqual(r.incidents.map(x => x.what), ['x']); assert.deepEqual(r.carried.map(x => x.what), ['old open']);
   assert.equal(r.overdue.length, 1); assert.equal(r.acceptance.length, 1); assert.equal(r.tooling.length, 0);
+  // Which days have readings, and which robot has fewer of them.
+  assert.equal(r.cover.days, 4); assert.equal(r.cover.of, 24); assert.equal(r.cover.says, '1 to 3 and 10 December');
+  assert.deepEqual(r.cover.short.map(x => [x.id, x.days]), [['A2', 1]]);
+  // A month with no readings has no figures at all: not zeros.
+  const none = monthReport({ month: '2026-01', ...all });
+  assert.equal(none.counts, null); assert.deepEqual(none.byAsset, []); assert.equal(none.cover.days, 0);
 });
 
 test('what needs someone: an open incident, a review past or near, a warranty about to end', () => {
@@ -67,4 +86,5 @@ test('what needs someone: an open incident, a review past or near, a warranty ab
   assert.deepEqual(a.map(x => x.id), ['people:incident:i1', 'people:review:A2', 'people:warranty:A1']);
   assert.match(a[1].title, /past its review date/);
   assert.ok(a.every(x => x.source === 'people' && x.sev === 'warn' && x.href.startsWith('#/people')));
+  assert.deepEqual(a.map(x => [x.step, x.form, x.key]), [['Look into it', 'incident', 'i1'], ['Add the review', 'assessment', 'A2'], ['Open the record', null, 'A1']]);
 });

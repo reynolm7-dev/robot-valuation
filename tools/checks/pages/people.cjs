@@ -18,6 +18,16 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(/need|open|review|person/i.test(await text('.plead')), `${width}: the lead says what needs someone`, await text('.plead'));
     ok(await p.locator('.pe-need li').count() >= 3 && await p.locator('.pe-cover tbody tr').count() >= 3, `${width}: needs and who can do what are listed`);
     await fits('People');
+    const solid = () => p.evaluate(() => [...document.querySelectorAll('#page button:not(.secondary):not(.linkbtn), #page .btn:not(.secondary)')].filter(x => x.offsetParent && !x.closest('[hidden]')).map(x => x.textContent));
+    ok(await p.locator('.pe-need li > button').count() === await p.locator('.pe-need li').count(), `${width}: every row has its next step`);
+    ok((await solid()).length === 1, `${width}: one solid button`, await solid());
+    await p.locator('.pe-need [data-need]', { hasText: 'Choose who learns it' }).first().click();
+    ok(await p.evaluate(() => !!document.activeElement?.closest('#peTeam')), `${width}: choosing who learns it goes to the team`);
+    await p.locator('.pe-need [data-need]', { hasText: 'Look into it' }).first().click();
+    await p.waitForSelector('form[data-form="incident"]:not([hidden])');
+    ok(await p.inputValue('form[data-form="incident"] [name=what]') !== '', `${width}: "Look into it" opens that incident`);
+    ok((await solid()).length === 1, `${width}: one solid button with a form open`, await solid());
+    await go('#/people', '.pe-need');
     await p.click('.phacts [data-open="person"]');
     await p.fill('form[data-form="person"] [name=name]', 'Apprentice, early shift');
     await p.locator('form[data-form="person"] input[type=checkbox]').first().check();
@@ -47,6 +57,9 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     const nums = tile.map(t => +(t.match(/^\d+/)?.[0] ?? 0));
     ok(m && +m[1] === nums[0] && +m[2] === nums[1], `${width}: the report's last 7 days match the Safety page`, `${m?.slice(1)} against ${nums}`);
     await fits('the report');
+    const empty = await p.evaluate(async () => { location.hash = '#/people/report/2026-01'; await new Promise(r => setTimeout(r, 600)); return document.querySelector('.pe-report').innerText; });
+    ok(/No readings for this month/.test(empty) && !/safety stops?, protective|No safety stops/.test(empty), `${width}: a month without readings prints no stop figures`, empty.slice(0, 300));
+    await p.goBack(); await p.waitForSelector('.pe-report');
     await p.emulateMedia({ media: 'print' });
     ok(!await p.locator('header.top').isVisible() && await p.locator('.pe-report').isVisible(), `${width}: printing keeps the report and drops the app's frame`);
     await p.emulateMedia({ media: 'screen' });
@@ -60,6 +73,12 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await fits('the robot\'s record');
     await go('#/people/machines', '#peBody table'); await fits('Machines\' records');
     await p.click('#peBody tbody a'); await p.waitForSelector('#peMachine .pe-dl'); await fits('one machine');
+    await go('#/settings', '#settingsForm [name=serviceMonths]');
+    await p.fill('#settingsForm [name=serviceMonths]', '6'); await p.fill('#settingsForm [name=serviceEvery]', ''); await p.click('#settingsForm .savebar button');
+    await p.waitForTimeout(800);
+    await go('#/robot/20235300101/maintenance', '#svcIcs');
+    const svc = await text('#page');
+    ok(/Enter the last service/.test(svc) && /No due date/.test(svc) && !/NaN|undefined|Invalid/.test(svc), `${width}: months with no last service ask for it and show no date`);
     for (const f of ['packing', 'welding', 'mixed']) {
       await p.goto(`${BASE}app/?demo=${f}#/people`); await p.waitForSelector('.pe-cover', { timeout: 20000 });
       ok(await p.locator('.pe-need li').count() >= 2, `${width}: ${f} has examples`); await fits(f);
