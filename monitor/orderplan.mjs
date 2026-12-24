@@ -45,25 +45,29 @@ export function dailyRates(hours, { now, cfg, partsPerCycle = 1 }) {
   return { low: at(0.25), high: at(0.75), days: rates.length };
 }
 
+const secs = text => Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(text) ? text : `${text}Z`) / 1000;
+// Parts an order's count shows at the cell it is on now: all of them, less those made before it was moved.
+const here = p => p.made - (p.carried || 0);
+
 // The planned minutes a part has really taken on each cell: from each finished order, its planned time from its start to
 // its last part, over its quantity. rows: the order book's jobs. An order with no cell of its own, or one that started
 // before the readings do, can't be measured. overlap: another order at that cell ran over the same hours, so the same
 // parts counted for both and the figure is lower than the truth.
 export function measured(rows, { cfg }) {
-  const span = x => [Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(x.job.start) ? x.job.start : `${x.job.start}Z`) / 1000, x.p.eta];
+  const span = x => [secs(x.job.start), x.p.eta];
   const done = rows.filter(x => x.p.status === 'done' && x.r && x.r.serial === x.job.robot && x.r.hours.length), by = new Map();
   for (const x of done) {
     const [a, b] = span(x), first = Math.min(...x.r.hours.map(h => Date.parse(h.periodFrom) / 1000));
     if (a < first) continue;
-    const secs = plannedSecs(a, b, shiftsFor(x.r.hours, cfg));
-    if (!(secs > 0)) continue;
-    const minutes = secs / 60 / x.p.qty, key = `${x.r.serial}|${partKey(x.job.name)}`;
-    const overlap = rows.some(y => y !== x && y.job.robot === x.job.robot && y.p.made > 0 && (([c, d]) => c < b && (d == null || y.p.status !== 'done' || d > a))(span(y)));
+    const took = plannedSecs(a, b, shiftsFor(x.r.hours, cfg)), parts = x.p.qty - (x.p.carried || 0);
+    if (!(took > 0) || !(parts > 0)) continue;
+    const minutes = took / 60 / parts, key = `${x.r.serial}|${partKey(x.job.name)}`;
+    const overlap = rows.some(y => y !== x && y.job.robot === x.job.robot && here(y.p) > 0 && (([c, d]) => c < b && (d == null || y.p.status !== 'done' || d > a))(span(y)));
     const g = by.get(key) || { serial: x.r.serial, part: x.job.name, key: partKey(x.job.name), orders: 0, parts: 0, secs: 0, low: Infinity, high: 0, overlap: false };
-    g.orders++; g.parts += x.p.qty; g.secs += secs; g.low = Math.min(g.low, minutes); g.high = Math.max(g.high, minutes); g.overlap ||= overlap;
+    g.orders++; g.parts += parts; g.secs += took; g.low = Math.min(g.low, minutes); g.high = Math.max(g.high, minutes); g.overlap ||= overlap;
     by.set(key, g);
   }
-  return [...by.values()].map(({ secs, ...g }) => ({ ...g, minutes: secs / 60 / g.parts }));
+  return [...by.values()].map(({ secs: took, ...g }) => ({ ...g, minutes: took / 60 / g.parts }));
 }
 
 // How close an open order is to being late, from the plan's own figures. late: over = planned hours past the due date.
@@ -97,7 +101,7 @@ export function bestPaying(open, { parts, eurPerPart, rateOf }) {
 export function cellsFor(name, { rows, cells, parts = [], times = [], job = { name } }) {
   const key = partKey(name), part = partOf(job, parts), on = new Set((part?.route || []).map(s => s.station));
   return cells.map(c => ({ ...c,
-    made: rows.some(x => x.job.robot === c.serial && partKey(x.job.name) === key && x.p.made > 0),
+    made: rows.some(x => partKey(x.job.name) === key && (x.job.robot === c.serial && here(x.p) > 0 || x.job.before?.some(b => b.robot === c.serial && b.made > 0))),
     route: on.has(c.serial),
     minutes: times.find(t => t.serial === c.serial && t.key === key)?.minutes ?? null }))
     .sort((a, b) => b.made - a.made || b.route - a.route || (a.free ?? Infinity) - (b.free ?? Infinity));
@@ -129,11 +133,43 @@ export function promise(trial, { jobs, book, from, cfg, days = 120 }) {
   return null;
 }
 
-// An order moved to another cell by a person. Parts already counted stay with the old cell's record; the order becomes
-// what is left, counted at the new cell from now, so no part is counted twice.
-export function moveJob(job, { to, made, now }) {
-  if (!(made > 0)) return { ...job, robot: to };
-  return { ...job, robot: to, qty: job.qty - made, start: `${new Date(now * 1000).toISOString().slice(0, 16)}Z`, moved: [...(job.moved || []), { from: job.robot, made, at: now }] };
+// An order moved to another cell by a person. Its quantity never changes: `before` keeps what was made on each earlier cell
+// and until when, and it counts at the new cell from `start`, which is now or later, so no earlier part there is counted.
+export function moveJob(job, { to, made, now, start = now, from = job.robot }) {
+  const had = job.before || [], here = Math.max(0, made - had.reduce((n, b) => n + b.made, 0));
+  let before = [...had, { robot: from, made: here, until: now }];
+  if (before.length > 6) before = [{ ...before[1], made: before[0].made + before[1].made }, ...before.slice(2)];
+  return { ...job, robot: to, start: `${new Date(Math.ceil(Math.max(start, now) / 60) * 60000).toISOString().slice(0, 16)}Z`, before };
+}
+// When an order moved to a cell can start there. min: after every order the cell is still making (now when none).
+// start: its turn in that cell's plan, which is what is offered. null when the cell is making an order whose finish
+// nobody can say. rows: the plan's jobs now; jobs: the list; book: the plan of another list.
+export function moveTurn(job, { to, rows, jobs, book, now, from }) {
+  const me = rows.find(x => x.job.id === job.id), making = rows.filter(x => x.r?.serial === to && x.job.id !== job.id && x.p.status !== 'done' && x.p.status !== 'bad' && here(x.p) > 0);
+  if (making.some(x => x.p.eta == null)) return null;
+  const planned = !(me.p.made > 0) && secs(job.start) > now ? secs(job.start) : now;   // an order not yet due to start waits for its day
+  const min = Math.ceil(Math.max(now, ...making.map(x => x.p.eta)) / 60) * 60, at = Math.max(min, planned);
+  const moved = moveJob(job, { to, made: me.p.made, now, start: at, from }), turn = book(jobs.map(j => j.id === job.id ? moved : j)).S.rows.find(r => r.id === job.id)?.start;
+  return { min, start: Math.ceil(Math.max(at, turn ?? at) / 60) * 60 };
+}
+
+// Why a finished order can't be marked sent: an open quality hold, or holds that could not be read. null when it can.
+export function sendBlock(id, { holds, unread }) {
+  if (unread) return { unread: true };
+  const hold = holds.find(h => h.about === `order:${id}` && h.open);
+  return hold ? { why: hold.why } : null;
+}
+
+// Whether an order has a customer link still running, from the activity log (the links themselves can't be listed).
+// null when the log is full, so an older link can't be ruled out.
+export function customerLink(activity, id, now) {
+  for (const a of activity) {
+    if (a.subject !== `job:${id}`) continue;
+    if (/^Ended the customer links/.test(a.what)) return false;
+    const days = /^Shared .* with the customer for (\d+) days/.exec(a.what)?.[1];
+    if (days && a.at + days * DAY > now) return true;
+  }
+  return activity.length >= 300 ? null : false;
 }
 
 // Planned hours since a cell last counted a part. null when it never has.
@@ -148,11 +184,13 @@ export function stoppedFor(hours, { now, cfg, partsPerCycle = 1 }) {
 }
 export const STOPPED_AFTER = 4;   // planned hours with no part before a cell is called stopped
 
-// The list with a new order in front, kept to 30 as the settings are: finished ones make room, never an open one.
-export function addOrder(list, job, isDone) {
-  const out = [job, ...list];
-  for (let i = out.length - 1; out.length > 30 && i > 0; i--) if (isDone(out[i])) out.splice(i, 1);
-  return out.length > 30 ? null : out;
+// The list with a new order in front, kept to 30 as the settings are. Sent orders make room first, then other finished
+// ones, never an open one. dropped: what went, to be said. null when all 30 are open.
+export function addOrder(list, job, isDone, isSent = j => !!j.sent) {
+  const out = [job, ...list], dropped = [];
+  for (const goes of [j => isDone(j) && isSent(j), isDone])
+    for (let i = out.length - 1; out.length > 30 && i > 0; i--) if (goes(out[i])) dropped.push(...out.splice(i, 1));
+  return out.length > 30 ? null : { list: out, dropped };
 }
 
 // What needs a person here. Late orders are already in the inbox (command.js), so they are not repeated.

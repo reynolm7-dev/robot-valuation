@@ -166,3 +166,16 @@ test('the trial scorecard says what was found in the record\'s words, and says n
   assert.match(trialLines({ ...s, found: [], parts: P(1000, 1001) }).at(-1), /in the first \(no change\)$/);
   assert.match(t({ parts: P(1000, 1200), producing: { first: 0.80, last: 0.81 } }), /\+1 point</); assert.match(t({ parts: P(1000, 1200), producing: { first: 0.80, last: 0.77 } }), /−3 points</);
 });
+
+test('parts made on earlier cells stay on an order that was moved; one with none reads as before', () => {
+  const at = Date.parse('2026-12-07T12:00:00Z') / 1000, hours = hoursOf(at - 6 * 3600, at);   // a part a minute
+  const job = { qty: 5000, start: '2026-12-07T10:00', before: [{ robot: 'R', made: 2400, until: at - 7200 }] };
+  const p = jobProgress(job, hours, { now: at });
+  assert.deepEqual([p.made, p.qty, p.left, p.carried, p.started], [2520, 5000, 2480, 2400, true]);
+  const soon = jobProgress({ ...job, start: '2026-12-08T10:00' }, hours, { now: at });
+  assert.deepEqual([soon.made, soon.share, soon.started, soon.status], [2400, 0.48, true, 'waiting']);
+  assert.equal(jobProgress({ ...job, qty: 2450 }, hours, { now: at }).eta, Date.parse('2026-12-07T10:49:00Z') / 1000, 'done on the 50th part here');
+  assert.equal(jobProgress({ ...job, before: [{ made: 9e9 }, { made: -5 }, { made: 'x' }] }, hours, { now: at }).made, 5000, 'never past the order');
+  const { before, ...plain } = job;
+  assert.deepEqual(Object.keys(jobProgress(plain, hours, { now: at })), ['made', 'qty', 'share', 'rate', 'eta', 'due', 'need', 'left', 'started', 'status', 'note']);
+});

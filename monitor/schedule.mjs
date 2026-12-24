@@ -25,6 +25,8 @@ export function schedule(orders, { now, rate, cfg, horizonDays = planDays(orders
   const stop = now + horizonDays * 86400;
   for (const o of queue) {
     let left = o.left, start = null;
+    // o.from: a moved order's new start. Nothing of it is made before then.
+    if (o.from > (room > 0 ? cur + (1 - room / rate) * HOUR : t)) { cur = Math.floor(o.from / HOUR) * HOUR; t = cur + HOUR; room = plannedAt(cur, cfg) ? rate * (1 - (o.from - cur) / HOUR) : 0; }
     while (left > 0 && t < stop) {
       if (room <= 0) { while (t < stop && !plannedAt(t, cfg)) t += HOUR; if (t >= stop) break; room = rate; cur = t; t += HOUR; }
       const take = Math.min(left, room);
@@ -85,7 +87,7 @@ export function orderBook(jobs, { now, paceOf, first = [] }) {
   for (const [r, list] of queues) {
     const { rate, cfg, day } = paceOf(r), due = j => Number.isFinite(j.p.due) ? j.p.due : null;
     if (rate == null) { for (const j of list) judged.set(j, { ...j.p, left: left(j), rate: null, eta: null, need: null, status: 'waiting', note: j.p.started ? 'No parts counted yet' : 'Not started' }); continue; }
-    const plan = schedule(list.map(j => ({ id: j.job.id, name: j.job.name, left: left(j), due: due(j), started: j.p.made > 0 })), { now, rate, cfg, first });
+    const plan = schedule(list.map(j => ({ id: j.job.id, name: j.job.name, left: left(j), due: due(j), started: j.p.made > (j.p.carried || 0), from: j.p.from })), { now, rate, cfg, first });
     S.rows.push(...plan.rows); S.hours.push(...plan.hours); if (plan.extraHours != null) S.extraHours = Math.max(S.extraHours ?? 0, plan.extraHours);
     const want = paceNeeded(plan.rows, { now, cfg }), full = want.need == null ? -1 : rate > 0 ? want.need / rate : Infinity;
     if (full > load) { load = full; S.pace = { rate, ...want }; }

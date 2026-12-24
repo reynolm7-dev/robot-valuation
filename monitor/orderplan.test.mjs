@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { finishAt, plannedSpare, dailyRates, measured, margin, priceOf, bestPaying, cellsFor, slips, promise, moveJob, stoppedFor, addOrder, trialOrder, attention } from './orderplan.mjs';
+import { finishAt, plannedSpare, dailyRates, measured, margin, priceOf, bestPaying, cellsFor, slips, promise, moveJob, moveTurn, sendBlock, customerLink, stoppedFor, addOrder, trialOrder, attention } from './orderplan.mjs';
 import { orderBook, pace } from './schedule.mjs';
 import { jobProgress } from './business.mjs';
 import { siteSettings } from './shifts.mjs';
@@ -94,11 +94,83 @@ test('what moves when an order is added, and the earliest date to promise makes 
   assert.equal(promise({ ...trial, robot: 'none' }, { jobs, book, from: now, cfg }), null);
 });
 
-test('moving an order keeps what was made and counts the rest at the new cell', () => {
-  const job = { id: 'a', name: 'A', qty: 1000, robot: 'R', start: '2026-12-14T06:00', due: '2026-12-30' };
-  const moved = moveJob(job, { to: 'Q', made: 300, now });
-  assert.equal(moved.robot, 'Q'); assert.equal(moved.qty, 700); assert.equal(moved.start, `${iso(now)}Z`); assert.deepEqual(moved.moved, [{ from: 'R', made: 300, at: now }]);
-  assert.equal(moveJob(moved, { to: 'R', made: 0, now: now + D }).start, moved.start, 'nothing made: only the cell changes');
+// Two cells at 100 parts a planned hour. Q is busy with B; A is moved there from R.
+const R2 = { serial: 'R', hours: making(MON, now, 100) }, Q2 = { serial: 'Q', hours: making(MON, now, 100) };
+const later = at => [R2, { serial: 'Q', hours: making(MON, at, 100) }];
+const bookAt = (jobs, at = now, robots = [R2, Q2]) => orderBook(rowsOf(jobs, robots, at), { now: at, paceOf: r => pace(r.hours, { now: at, cfg }) });
+const byId = (k, id) => k.jobs.find(j => j.job.id === id);
+const running = { id: 'b', name: 'B', qty: 3000, robot: 'Q', start: iso(now - 8 * H), due: date(now + 4 * D) };
+
+test('a moved order keeps its quantity, and what was made earlier still counts', () => {
+  const job = { id: 'a', name: 'A', qty: 5000, robot: 'R', start: iso(now - 24 * H - 8 * H - 2 * D), due: date(now + 9 * D) };
+  const made = jobProgress(job, R2.hours, { now }).made, moved = moveJob(job, { to: 'Q', made, now, start: now + 30 });
+  assert.equal(moved.qty, 5000); assert.equal(moved.robot, 'Q'); assert.deepEqual(moved.before, [{ robot: 'R', made, until: now }]);
+  assert.equal(moved.start, `${iso(now + 60)}Z`, 'rounded up to the next minute');
+  const p = jobProgress(moved, Q2.hours, { now: now + H });
+  assert.equal(p.made, made); assert.equal(p.qty, 5000); assert.equal(p.left, 5000 - made); assert.equal(p.share, made / 5000);
+  const wait = jobProgress(moveJob(job, { to: 'Q', made, now, start: now + 2 * D }), Q2.hours, { now });
+  assert.deepEqual([wait.made, wait.share, wait.started, wait.status, wait.from], [made, made / 5000, true, 'waiting', now + 2 * D]);
+  assert.equal(moveJob(job, { to: 'Q', made, now, start: now - 9 * D }).start, `${iso(now)}Z`, 'never in the past');
+});
+
+test('an order moved before anything was made counts none of the new cell\'s earlier parts', () => {
+  const c = { id: 'c', name: 'C', qty: 600, robot: 'R', start: iso(MON + 10 * D), due: date(now + 4 * D) };
+  const moved = moveJob(c, { to: 'Q', made: 0, now, start: now });
+  const p = jobProgress(moved, Q2.hours, { now });
+  assert.equal(p.made, 0); assert.notEqual(p.status, 'done'); assert.equal(moved.qty, 600);
+});
+
+test('moved to a busy cell, it starts after the order being made there, and the parts stay apart', () => {
+  const a = { id: 'a', name: 'A', qty: 5000, robot: 'R', start: iso(now - 8 * H), due: date(now + 1 * D) };
+  const was = bookAt([a, running]), turn = moveTurn(a, { to: 'Q', rows: was.jobs, jobs: [a, running], book: j => bookAt(j), now, from: 'R' });
+  assert.equal(turn.min, byId(was, 'b').p.eta, 'after B'); assert.ok(turn.start >= turn.min);
+  const moved = moveJob(a, { to: 'Q', made: byId(was, 'a').p.made, now, start: turn.start }), after = bookAt([moved, running]);
+  assert.equal(byId(after, 'b').p.eta, byId(was, 'b').p.eta, 'B is not pushed back, though A has parts made and an earlier date');
+  const at = now + 2 * D - 4 * H, then = bookAt([moved, running], at, later(at));
+  assert.equal(byId(then, 'a').p.made, byId(was, 'a').p.made, 'B\'s parts are not counted to A while A waits');
+});
+
+test('the plan does not finish a moved order before the moment it starts', () => {
+  const c = { id: 'c', name: 'C', qty: 600, robot: 'R', start: iso(MON + 10 * D), due: date(now + 9 * D) };
+  const start = now + 3 * D - 8 * H, k = bookAt([moveJob(c, { to: 'Q', made: 0, now, start })]);   // Thursday 06:00
+  assert.equal(byId(k, 'c').p.eta, start + 6 * H);
+  assert.equal(k.S.rows[0].start, start);
+});
+
+test('with the new cell stopped, the moment it is free is not known', () => {
+  const still = j => orderBook(rowsOf(j, [R2, Q2]), { now, paceOf: r => ({ ...pace(r.hours, { now, cfg }), rate: r.serial === 'Q' ? 0 : 100 }) });
+  const c = { id: 'c', name: 'C', qty: 600, robot: 'R', start: iso(now + H), due: '' }, k = still([c, running]);
+  assert.equal(moveTurn(c, { to: 'Q', rows: k.jobs, jobs: [c, running], book: still, now, from: 'R' }), null);
+});
+
+test('moving again adds only what that cell made, and the record of earlier cells is bounded', () => {
+  let job = { id: 'a', name: 'A', qty: 100, robot: 'R', start: iso(now - H), due: '' };
+  for (let i = 1; i <= 9; i++) job = moveJob(job, { to: `C${i}`, made: i * 2, now: now + i * H, start: now + i * H });
+  assert.ok(job.before.length <= 6); assert.equal(job.before.reduce((n, b) => n + b.made, 0), 18); assert.equal(job.qty, 100);
+});
+
+test('a moved order measures and marks each cell by its own parts only', () => {
+  const job = { id: 'a', name: 'A', qty: 1000, robot: 'R', start: iso(MON + 7 * D), before: [{ robot: 'Q', made: 200, until: MON + 7 * D }] };
+  const rows = rowsOf([job]), m = measured(rows, { cfg });
+  assert.equal(m[0].parts, 800); assert.ok(Math.abs(m[0].minutes - 0.6) < 0.01);
+  const cells = [{ serial: 'R', name: 'R', free: now }, { serial: 'Q', name: 'Q', free: now }];
+  const waiting = rowsOf([{ ...job, start: iso(now + D) }]);
+  assert.deepEqual(cellsFor('A', { rows: waiting, cells }).map(c => [c.serial, c.made]), [['Q', true], ['R', false]]);
+});
+
+test('an order on hold, or whose holds could not be read, cannot be sent', () => {
+  assert.deepEqual(sendBlock('a', { holds: [], unread: false }), null);
+  assert.deepEqual(sendBlock('a', { holds: [{ about: 'order:a', open: true, why: 'Burr' }], unread: false }), { why: 'Burr' });
+  assert.deepEqual(sendBlock('a', { holds: [], unread: true }), { unread: true });
+});
+
+test('whether an order has a customer link, as far as the activity log shows', () => {
+  const e = (at, what) => ({ at, what, subject: 'job:a' });
+  assert.equal(customerLink([e(now - D, 'Shared A with the customer for 30 days')], 'a', now), true);
+  assert.equal(customerLink([e(now - H, 'Ended the customer links to A'), e(now - D, 'Shared A with the customer for 30 days')], 'a', now), false);
+  assert.equal(customerLink([e(now - 40 * D, 'Shared A with the customer for 30 days')], 'a', now), false);
+  assert.equal(customerLink([], 'a', now), false);
+  assert.equal(customerLink(Array(300).fill({ at: now, what: 'x', subject: 'site' }), 'a', now), null, 'a full log cannot rule it out');
 });
 
 test('a cell that has counted nothing for planned hours is stopped; nights and weekends are not', () => {
@@ -108,11 +180,12 @@ test('a cell that has counted nothing for planned hours is stopped; nights and w
   assert.equal(stoppedFor([], { now, cfg }), null);
 });
 
-test('adding an order keeps the list to thirty without dropping an open one', () => {
-  const list = Array.from({ length: 30 }, (_, i) => ({ id: `${i}` }));
+test('adding an order keeps the list to thirty: sent orders make room first, never an open one, and it says which', () => {
+  const list = Array.from({ length: 30 }, (_, i) => ({ id: `${i}`, name: `N${i}` }));
   assert.equal(addOrder(list, { id: 'n' }, () => false), null);
-  const out = addOrder(list, { id: 'n' }, j => j.id === '29');
-  assert.equal(out.length, 30); assert.equal(out[0].id, 'n'); assert.ok(!out.some(j => j.id === '29'));
+  const out = addOrder(list, { id: 'n' }, j => j.id === '29' || j.id === '3', j => j.id === '3');
+  assert.equal(out.list.length, 30); assert.equal(out.list[0].id, 'n'); assert.deepEqual(out.dropped.map(j => j.id), ['3']);
+  assert.deepEqual(addOrder(list, { id: 'n' }, j => j.id === '29').dropped.map(j => j.id), ['29']);
 });
 
 test('what needs a person: a stopped cell with orders on it, and finished orders not yet sent', () => {
