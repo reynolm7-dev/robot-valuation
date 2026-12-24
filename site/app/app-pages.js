@@ -1433,7 +1433,7 @@ function jobPage(id) {
 <div id="jobShare" hidden></div>
 <div class="recgrid"><div class="recmain">
 <div><h2>Progress</h2>${progressBar(p)}
-<p class="small">${num(p.made)} of ${num(p.qty)} made.${p.rate ? ` ${esc(nameOf(r))} makes about ${num(p.rate)} a working day, over the last 7 days.` : ''}${p.before ? ` ${num(p.before)} parts of other orders go first.` : ''}${p.status === 'behind' && p.need ? ` To make the due date it would need ${num(p.need)} a working day${p.before ? ', for all of them together' : ''}.` : ''}</p></div>
+<p class="small">${num(p.made)} of ${num(p.qty)} made.${p.rate ? ` ${esc(nameOf(r))} makes about ${num(p.rate)} a working day, over the last 7 days.` : ''}${p.before ? ` ${num(p.before)} parts of other orders go first.` : ''}${p.status === 'behind' && p.need ? ` To make the due date it would need ${num(p.need)} a working day${p.from > dataEnd() ? ' from its start' : p.before ? ', for all of them together' : ''}.` : ''}</p></div>
 <h2>Timeline</h2><div id="tlBox"></div></div>
 <aside class="recside hcell" aria-label="Job details"><h2>Details</h2><dl class="hkv">
 <dt>Counted at</dt><dd>${r ? `<a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a>` : 'No robot'}</dd>
@@ -1515,7 +1515,7 @@ ${state.robots.length > 1 ? `<label>Counted at <select name="robot">${state.robo
     $('jobRows').innerHTML = shown.length ? shown.map(({ job, r, p }) => `<tr><td class="ck"><input type="checkbox" data-jsel="${esc(job.id)}" aria-label="Select ${esc(job.name)}"></td><td><a class="reclink" href="#/job/${encodeURIComponent(job.id)}"><b>${esc(job.name)}</b></a><span class="small muted">${esc(job.customer || '')}${r && state.robots.length > 1 ? `, ${esc(nameOf(r))}` : ''}</span></td>
 <td>${progressBar(p)}<span class="small">${num(p.made)} of ${num(p.qty)}</span></td><td class="n">${p.rate ? num(p.rate) : '<span class="muted">n/a</span>'}</td>
 <td>${p.eta ? esc(dayOf(p.eta)) : '<span class="muted">n/a</span>'}</td><td>${p.due ? esc(dayOf(p.due)) : '<span class="muted">None</span>'}</td>
-<td><span class="jst ${p.status}">${esc(p.note)}</span>${p.status === 'behind' && p.need ? `<span class="small muted">${num(p.need)} a working day needed</span>` : ''}</td>
+<td><span class="jst ${p.status}">${esc(p.note)}</span>${p.status === 'behind' && p.need ? `<span class="small muted">${num(p.need)} a working day needed${p.from > dataEnd() ? ' from its start' : ''}</span>` : ''}</td>
 <td class="jobacts"><button type="button" class="secondary small" data-share="${esc(job.id)}" aria-label="Share ${esc(job.name)} with the customer">Share</button></td></tr>`).join('')
       : `<tr><td colspan="8" class="muted">${rows.length ? (q ? `No jobs match "${esc(q)}".` : 'No jobs in this view.') : 'No jobs yet. Add your first customer order below.'}</td></tr>`;
     const sel = () => [...document.querySelectorAll('[data-jsel]:checked')].map(c => rows.find(x => x.job.id === c.dataset.jsel).job);

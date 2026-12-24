@@ -71,11 +71,13 @@ export function measured(rows, { cfg }) {
 }
 
 // How close an open order is to being late, from the plan's own figures. late: over = planned hours past the due date.
-// Else spare = planned hours to spare, and falls = the share the rate can drop before it is late. null without a finish or a date.
+// Else spare = planned hours to spare, and falls = the share the rate can drop before it is late. Hours before its date that a moved
+// order in front of it will take are not to spare. null without a finish or a date.
 export function margin({ p }, { cfg }) {
   if (p.eta == null || p.due == null) return null;
   if (p.status === 'behind') return { late: true, over: plannedSpare(p.due, p.eta, cfg) };
-  return { late: false, spare: plannedSpare(p.eta, p.due, cfg), falls: p.need > 0 && p.rate > 0 ? Math.max(0, 1 - p.need / p.rate) : null };
+  const need = p.least ?? p.need;
+  return { late: false, spare: Math.max(0, plannedSpare(p.eta, p.due, cfg) - Math.ceil(p.reserved || 0)), falls: need > 0 && p.rate > 0 ? Math.max(0, 1 - need / p.rate) : null };
 }
 
 // What one part is worth: the price on the part record, else the site's own figure for a finished part. Never a guess.

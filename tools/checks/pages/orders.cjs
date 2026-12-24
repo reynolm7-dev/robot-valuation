@@ -29,6 +29,9 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(/what-if/.test(await p.textContent('.od-say')), `${at}: best paying first says it is a what-if`); await fits('best paying');
     await p.click('[data-odsort="due"]');
 
+    await go('#/production', 'h2:has-text("Suggested schedule")');
+    ok(!/A moved order/.test(await p.textContent('#page')), `${at}: nothing is said of moved orders before one is moved`);
+
     await go('#/orders/try', '#odForm');
     await p.fill('#odForm [name=name]', 'Rush brackets'); await p.fill('#odForm [name=qty]', '900');
     await p.click('#odForm [type=submit]'); await p.waitForSelector('.od-promise');

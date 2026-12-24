@@ -40,9 +40,9 @@ export function insights(ctx) {
   const day = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: ctx.tz, weekday: 'short', day: 'numeric', month: 'short' }).replace(',', ''), now = ctx.orders?.now;
   for (const o of (ctx.orders?.rows || []).filter(isLate).slice(0, 3)) {
     const past = o.due <= now, more = Math.max(1, o.extra || 0);
-    out.push({ kind: 'order', sev: o.due - now <= 7 * 86400 ? 'crit' : 'warn', issue: `order:${o.id}`, title: `${o.name} will be late at this pace`, href: `#/job/${encodeURIComponent(o.id)}`,
+    out.push({ kind: 'order', sev: o.due - now <= 7 * 86400 ? 'crit' : 'warn', issue: `order:${o.id}`, title: `${o.name} will be late${!past && tooLate(o) ? '' : ' at this pace'}`, href: `#/job/${encodeURIComponent(o.id)}`,
       detail: o.end ? `It would finish on ${day(o.end)} and ${past ? 'was' : 'is'} due on ${day(o.due)}.` : o.beyond ? `It is due on ${day(o.due)} and would finish long after that.` : `Nothing is being made, and it ${past ? 'was' : 'is'} due on ${day(o.due)}.`,
-      action: past ? `Agree a new date: it was due on ${day(o.due)}.` : tooLate(o) ? 'It can\'t start before its due date. Start it earlier, or agree a new date.' : !o.end ? o.beyond ? 'Add running hours, or agree a new date.' : 'Find what stops the line, or agree a new date.' : `Plan about ${more} more running hour${more === 1 ? '' : 's'} before ${day(o.due)}, or agree a new date.`,
+      action: past ? `Agree a new date: it was due on ${day(o.due)}.` : tooLate(o) ? 'It can\'t start before its due date, so agree a new date.' : !o.end ? o.beyond ? 'Add running hours, or agree a new date.' : 'Find what stops the line, or agree a new date.' : `Plan about ${more} more running hour${more === 1 ? '' : 's'} before ${day(o.due)}, or agree a new date.`,
       evidence: [{ label: 'Still to make', value: `${n0(o.left)} parts`, basis: 'measured' }, ...(o.end ? [{ label: 'Would finish', value: day(o.end), basis: 'projected' }] : []), { label: past ? 'Was due' : 'Due', value: day(o.due), basis: 'measured' }],
       impact: { text: `The last of its ${n0(o.left)} parts would be made after the date you agreed.`, basis: 'projected' } });
   }

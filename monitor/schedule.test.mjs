@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { schedule, demoJobs, paceNeeded, nextDay, orderBook, pace } from './schedule.mjs';
+import { margin } from './orderplan.mjs';
 import { jobProgress } from './business.mjs';
 import { demoSite } from './demo-site.mjs';
 import { siteSettings } from './shifts.mjs';
@@ -122,7 +123,7 @@ test('an order held to a later start holds back only itself: orders behind it us
   const s = plan([{ id: 'c', name: 'C', left: 2000, due: at(9) }]);
   assert.deepEqual([...span(s, 'c'), row(s, 'c').late], [MON, at(2) + 4 * H, false]);
   assert.deepEqual(span(s, 'a'), [at(7), at(7) + 8 * H]);
-  assert.deepEqual(s.rows.map(r => r.id), ['a', 'c'], 'rows stay in queue order');
+  assert.deepEqual(s.rows.map(r => r.id), ['a', 'c'], 'rows stay in the order of the queue');
   assert.deepEqual(s.hours.map(h => h.at), s.hours.map(h => h.at).sort((a, b) => a - b));
   // One too big for the gap (4,000 parts) is split round the held order, which is not pushed.
   const big = plan([{ id: 'c', name: 'C', left: 4100, due: at(9) }]);
@@ -137,17 +138,115 @@ test('an order held to a later start holds back only itself: orders behind it us
   assert.deepEqual([row(s, 'c').split, row(big, 'c').split, row(big, 'a').split], [undefined, ['A'], undefined], 'only the split order says so');
 });
 
-test('a held order goes in front of the first order due later, so another\'s first counted part changes nothing for it', () => {
-  const at = n => MON + n * 86400, a = { id: 'a', name: 'A', left: 800, due: at(8), from: at(7) }, c = { id: 'c', name: 'C', left: 4100, due: at(14) };
-  const ends = s => Object.fromEntries(s.rows.map(r => [r.id, r.end]));
-  const before = schedule([a, c], { now: MON, rate: 100, cfg }), after = schedule([a, { ...c, left: 4000, started: true }], { now: MON + H, rate: 100, cfg });
-  assert.deepEqual(ends(after), ends(before));
-  assert.equal(after.rows.find(r => r.id === 'a').late, false);
-  // A started order due earlier than the held one still goes first; a later-due started one goes behind it.
-  const ids = more => schedule([a, c, ...more], { now: MON, rate: 100, cfg }).rows.map(r => r.id);
-  assert.deepEqual(ids([{ id: 's', name: 'S', left: 100, due: at(3), started: true }]), ['s', 'a', 'c']);
-  assert.deepEqual(ids([{ id: 't', name: 'T', left: 100, due: at(30), started: true }]), ['a', 't', 'c']);
-  assert.deepEqual(ids([{ id: 'u', name: 'U', left: 100, due: null }]), ['a', 'c', 'u']);
+// Orders at 100 an hour from Monday 7 Dec 06:00, eight planned hours a day. day(n): the date n days on, at 06:00.
+const day = n => MON + n * 86400, ord = (id, left, due, more = {}) => ({ id, name: id.toUpperCase(), left, due: due == null ? null : eod(day(due)), ...more });
+const planOf = (list, now = MON, more = {}) => { const s = schedule(list, { now, rate: 100, cfg, ...more }); return { s, row: id => s.rows.find(r => r.id === id), of: id => s.hours.filter(h => h.id === id).map(h => [h.at, Math.round(h.parts * 1e4) / 1e4]) }; };
+const unmoved = o => { const { from, ...rest } = o; return rest; };
+
+test('an order due before a moved one, or on the same day, keeps its hours, started or not', () => {
+  // S is being made and due late, U is urgent and waits behind it, A is moved to start on Friday.
+  const s = ord('s', 3800, 14, { started: true }), u = ord('u', 1000, 7), a = ord('a', 800, 9, { from: day(4) });
+  const was = planOf([s, unmoved(a), u]), now = planOf([s, a, u]);
+  assert.deepEqual(now.of('u'), was.of('u')); assert.deepEqual([now.row('u').end, now.row('u').late], [day(7) + 8 * H, false]);
+  assert.deepEqual([now.row('a').start, now.row('a').end, now.row('a').late], [day(4), day(8) + 2 * H, false], 'the earliest hours from its start that U does not keep');
+  assert.deepEqual([now.row('s').end, now.row('s').late, now.row('s').split], [day(8) + 8 * H, false, ['A', 'U']], 'the one due later is split round both');
+  assert.equal(planOf([s, a, { ...u, started: true }]).row('u').late, false);
+  // The same day counts as due first.
+  const same = ord('z', 1600, 9), b = [ord('m', 2400, 9, { from: day(1) }), same]; assert.deepEqual(planOf(b).of('z'), planOf(b.map(unmoved)).of('z'));
+});
+
+test('another order counting its first part changes nothing for a moved one while all runs to plan', () => {
+  const a = ord('a', 800, 7, { from: day(7) }), c = ord('c', 4100, 14), ends = p => p.s.rows.map(r => [r.id, r.end]).sort();
+  const before = planOf([a, c]), after = planOf([a, { ...c, left: 4000, started: true }], MON + H);
+  assert.deepEqual(ends(after), ends(before)); assert.deepEqual([after.row('a').end, after.row('a').late, after.row('c').split], [day(7) + 8 * H, false, ['A']]);
+});
+
+// Random queues, always the same ones. dates: false gives every order its own due date.
+const eod = t => Math.floor(t / 86400) * 86400 + 86399, random = (seed, dates = true) => { let v = seed * 7919 + 1; const rnd = () => (v = v * 16807 % 2147483647) / 2147483647; rnd();
+  const now = MON + Math.floor(rnd() * 14 * 86400), rate = seed % 3 ? 100 : rnd() * 300 + 3, days = Array.from({ length: 25 }, (_, i) => i).sort(() => rnd() - 0.5);
+  const list = Array.from({ length: 1 + Math.floor(rnd() * 6) }, (_, i) => ({ id: `o${i}`, name: `O${i}`, left: Math.ceil(rnd() * 4000), due: rnd() < 0.85 ? eod(now + (dates ? Math.floor(rnd() * 8) * 3 : days[i]) * 86400) : null, started: rnd() < 0.2, ...(rnd() < 0.45 && { from: now + Math.floor(rnd() * 8 * 1440) * 60 }) }));
+  if (!dates) list.filter(o => o.due == null).slice(1).forEach((o, i) => { o.due = eod(now + (30 + i) * 86400); });
+  for (const o of list) if (o.from) o.started = false;
+  return { now, rate, list }; };
+
+test('with nothing moved, the plan is the plain walk through the queue', () => {
+  // The rule before orders could be moved: one order after the other, each hour filled before the next.
+  const plain = (orders, { now, rate }) => { const inf = o => o.due ?? Infinity, queue = [...orders].sort((a, b) => (b.started ? 1 : 0) - (a.started ? 1 : 0) || inf(a) - inf(b) || a.name.localeCompare(b.name)), hours = [], rows = [];
+    let t = Math.ceil(now / H) * H, room = 0, cur = null; const stop = now + Math.max(21, ...orders.map(o => o.due == null ? 0 : (o.due - now) / 86400 + 14)) * 86400;
+    for (const o of queue) { let left = o.left, start = null, end = null;
+      while (left > 0 && t < stop) { if (room <= 0) { while (t < stop && ((t / H) % 24 < 6 || (t / H) % 24 >= 14 || new Date(t * 1000).getUTCDay() % 6 === 0)) t += H; if (t >= stop) break; room = rate; cur = t; t += H; }
+        const take = Math.min(left, room); start ??= cur + (1 - room / rate) * H; left -= take; room -= take; hours.push({ at: cur, id: o.id, parts: take }); if (left <= 0) end = cur + (1 - room / rate) * H; }
+      rows.push([o.id, start, end]); }
+    return { hours, rows }; };
+  for (let n = 1; n <= 300; n++) { const { now, rate, list } = random(n), orders = list.map(unmoved), s = schedule(orders, { now, rate, cfg }), want = plain(orders, { now, rate });
+    assert.deepEqual(s.hours, want.hours, `queue ${n}`); assert.deepEqual(s.rows.map(r => [r.id, r.start, r.end]), want.rows, `queue ${n}`); assert.ok(s.rows.every(r => !('split' in r || 'gap' in r || 'reserved' in r))); }
+});
+
+test('whatever is moved: no hour given twice or over the rate, nothing before a start, and nobody due by then finishes later', () => {
+  const works = t => (t / H) % 24 >= 6 && (t / H) % 24 < 14 && new Date(t * 1000).getUTCDay() % 6 > 0, key = (s, id) => JSON.stringify(s.hours.filter(h => h.id === id).map(h => [h.at, Math.round(h.parts * 1e4)]));
+  for (let n = 1; n <= 300; n++) { const { now, rate, list } = random(n), s = schedule(list, { now, rate, cfg }), full = new Map(), got = new Map(), due = o => o.due ?? Infinity;
+    for (const h of s.hours) { assert.ok(works(h.at), `queue ${n}: planned hours only`); assert.ok(h.parts > 1e-7); full.set(h.at, (full.get(h.at) || 0) + h.parts); got.set(h.id, (got.get(h.id) || 0) + h.parts); }
+    for (const p of full.values()) assert.ok(p <= rate + 1e-6, `queue ${n}: ${p} in an hour at ${rate}`);
+    for (const r of s.rows) { if (r.end != null) assert.ok(Math.abs(got.get(r.id) - r.left) < 1e-6, `queue ${n}: every part planned once`);
+      if (r.from > now && r.start != null) { assert.ok(r.start >= r.from - 0.001, `queue ${n}: starts early`); assert.ok(!s.hours.some(h => h.id === r.id && h.at + H <= r.from)); } }
+    for (const m of list.filter(o => o.from > now)) { const back = schedule(list.map(o => o === m ? unmoved(o) : o), { now, rate, cfg });
+      for (const o of list) if (o !== m && (o.from > now ? due(o) < due(m) : due(o) <= due(m))) assert.equal(key(s, o.id), key(back, o.id), `queue ${n}: ${o.id} keeps its hours when ${m.id} is moved`); } }
+});
+
+test('run to plan hour by hour, a moved order keeps its hours until the first moved one starts', () => {
+  for (let n = 1; n <= 150; n++) { const { now: t0, rate, list } = random(n, false), now = Math.ceil(t0 / H) * H, held = list.filter(o => o.from > now); if (!held.length) continue;
+    const horizonDays = 60, first = schedule(list, { now, rate, cfg, horizonDays }), until = Math.min(...held.map(o => o.from));
+    for (let t = now + H; t < until; t += 5 * H) { const made = id => first.hours.filter(h => h.id === id && h.at < t).reduce((a, h) => a + h.parts, 0);
+      const s = schedule(list.map(o => ({ ...o, left: o.left - made(o.id) < 1e-6 ? 0 : o.left - made(o.id), started: o.started || made(o.id) > 0 })), { now: t, rate, cfg, horizonDays: horizonDays - (t - now) / 86400 });
+      for (const m of held) { const a = first.rows.find(r => r.id === m.id), b = s.rows.find(r => r.id === m.id); assert.ok(a.end === b.end || Math.abs(a.end - b.end) < 1, `queue ${n}, ${(t - now) / H} h on: ${m.id} ends ${a.end}, then ${b.end}`); } } }
+});
+
+test('moved orders without a date, on the same date, past their start, or put first by a person', () => {
+  // No date: due after every dated order, so all of those keep their hours, and other undated ones do too.
+  const c = ord('c', 1200, 4), none = planOf([ord('a', 400, null, { from: day(1) + 6 * H }), c, ord('z', 800, null)]);
+  assert.deepEqual([none.row('c').end, none.row('a').start, none.row('z').start, none.row('a').end], [day(1) + 4 * H, day(1) + 6 * H, day(2), day(3) + 2 * H]);
+  // Two on the same date: the one that can start first goes first, the other takes the hours it leaves.
+  const two = planOf([ord('a', 800, 9, { from: day(2) + 2 * H }), ord('b', 800, 9, { from: day(2) })]);
+  assert.deepEqual(['b', 'a'].map(id => [two.row(id).start, two.row(id).end]), [[day(2), day(2) + 8 * H], [day(3), day(3) + 8 * H]]);
+  // Its start has come: an order like any other.
+  const past = [ord('a', 800, 9, { from: MON }), ord('d', 800, 3), c]; assert.deepEqual(planOf(past).s.hours, planOf(past.map(unmoved)).s.hours);
+  // Put first by a person, it goes in front of every order from its start on, and is still not made before it.
+  const put = planOf([ord('a', 800, 9, { from: day(1) }), ord('d', 1600, 3)], MON, { first: ['a'] });
+  assert.deepEqual([put.row('a').start, put.row('a').end, put.row('d').start, put.row('d').end], [day(1), day(1) + 8 * H, MON, day(2) + 8 * H]);
+  // Nothing is being made: no plan, moved or not.
+  assert.deepEqual(schedule([ord('a', 800, 9, { from: day(1) }), c], { now: MON, rate: 0, cfg }).rows.map(r => [r.id, r.end]), [['c', null], ['a', null]]);
+});
+
+test('a cell without shifts plans a moved order in the hours it usually runs', () => {
+  const now = MON + 14 * 86400, usual = t => (t / H) % 24 >= 7 && (t / H) % 24 < 19 && new Date(t * 1000).getUTCDay() % 6 > 0, hours = making(MON, now, 100, usual), own = pace(hours, { now, cfg: siteSettings({ timezone: 'UTC' }) });
+  const s = schedule([{ id: 'a', name: 'A', left: 300, due: now + 9 * 86400, from: now + 86400 }, { id: 'c', name: 'C', left: 2000, due: now + 14 * 86400 }], { now, rate: 100, cfg: own.cfg }), row = id => s.rows.find(r => r.id === id);
+  assert.ok(s.hours.every(h => usual(h.at))); assert.deepEqual([row('a').start, row('a').end], [now + 86400 + H, now + 86400 + 4 * H]); assert.deepEqual([row('c').start, row('c').end, row('c').split], [now + H, now + 86400 + 12 * H, ['A']]);
+});
+
+test('what a moved order needs a working day counts the hours from its start, not the ones before it', () => {
+  const book = list => { const k = orderBook(list.map(o => ({ job: { id: o.id, name: o.name }, r: 'R', p: { status: 'waiting', qty: o.left, made: 0, due: o.due, from: o.from, started: false } })), { now: MON, paceOf: () => ({ rate: 100, cfg, day: 8 }) }); return { S: k.S, p: id => k.jobs.find(j => j.job.id === id).p }; };
+  // 2,000 to make from Monday week, due that same day: eight hours, so 2,000 that day against the 800 the cell makes.
+  const a = ord('a', 2000, 7, { from: day(7) }), alone = book([a]); assert.deepEqual([alone.p('a').status, alone.p('a').need, alone.S.pace], ['behind', 2000, { rate: 100, need: 250, tight: 'A' }]);
+  // Work done in the hours before its start asks nothing more of it; work it waits for after its start does.
+  const gap = book([a, ord('c', 2000, 9)]); assert.deepEqual([gap.p('a').before, gap.p('a').need, gap.S.pace.need], [2000, 2000, 250]);
+  const kept = book([a, ord('u', 4400, 6)]); assert.deepEqual([kept.p('a').status, kept.p('a').need], ['behind', 2400]);
+  // From the middle of an hour, only the rest of it counts.
+  assert.ok(Math.abs(book([{ ...a, from: day(7) + 4.5 * H }]).p('a').need - 2000 / 3.5 * 8) < 1e-6);
+  // A late one never needs less than the cell makes.
+  for (let n = 1; n <= 200; n++) { const { now, rate, list } = random(n, false), k = orderBook(list.map(o => ({ job: { id: o.id, name: o.name }, r: 'R', p: { status: 'waiting', qty: o.left, made: 0, due: o.due, from: o.from } })), { now, paceOf: () => ({ rate, cfg, day: 8 }) });
+    for (const j of k.jobs) if (j.p.status === 'behind' && j.p.need != null) assert.ok(j.p.need > j.p.rate - 1e-6, `queue ${n}: ${j.job.id} needs ${j.p.need} against ${j.p.rate}`); }
+});
+
+test('an order that can\'t start before another\'s date asks nothing of that date', () => {
+  const rows = [{ name: 'A', left: 800, due: day(2), from: day(7) }, { name: 'B', left: 400, due: day(1) + 8 * H }, { name: 'C', left: 400, due: day(3) }];
+  assert.deepEqual(paceNeeded(rows, { now: MON, cfg }), { need: 800 / 24, tight: 'C' });
+});
+
+test('an order made before a moved one that goes in front of it says how far the rate may really fall', () => {
+  const a = ord('a', 800, 8, { from: day(7) }), c = ord('c', 2000, 9), k = orderBook([a, c].map(o => ({ job: { id: o.id, name: o.name }, r: 'R', p: { status: 'waiting', qty: o.left, made: 0, due: o.due, from: o.from } })), { now: MON, paceOf: () => ({ rate: 100, cfg, day: 8 }) }), m = margin(k.jobs[1], { cfg });
+  assert.equal(m.spare, 36); assert.ok(Math.abs(m.falls - (1 - 2800 / 64 / 100)) < 1e-9);   // 64 planned hours to its date, 20 for it and 8 for A
+  const late = (rate, now) => schedule([a, c], { now, rate, cfg }).rows.find(r => r.id === 'c').late; assert.deepEqual([late(44, MON), late(43, MON)], [false, true]);
+  assert.deepEqual([late(100, day(4) + 4 * H), late(100, day(4) + 5 * H)], [false, true], 'stopped for 36 hours, then for 37');
 });
 
 test('parts ahead of an order, and the pace it needs, count only what the plan makes before it finishes', () => {
