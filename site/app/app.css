@@ -2068,7 +2068,7 @@ body.lensview #page>.sectabs { display: none }
 .ax-card>.smk { margin-top: 6px }
 .ax-card p { margin: 2px 0 0; color: var(--ink-muted); font-size: var(--fs-small) }
 .ax-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0 }
-.ax-acts a { font-size: var(--fs-small); margin-left: 4px }
+.ax-acts a:not(.btn) { font-size: var(--fs-small); margin-left: 4px }
 .ax-more, .ax-fine { margin: 8px 0 0; font-size: var(--fs-small); color: var(--ink-muted) }
 .ax-ans { margin-top: 6px }
 .ax-ans .gnext { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)) }
@@ -2569,7 +2569,7 @@ textarea.mailtext { width: 100%; font: var(--fs-body)/1.5 var(--font-sans); marg
 .sg-item { padding: 12px 0; border-bottom: 1px solid var(--hairline) }
 .sg-t { margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px }
 .sg-item p.small { margin: 0 0 6px }
-.sg-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
+.sg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px }
 .sg-form fieldset { border: 0; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center }
 .sg-form legend { padding: 0; margin-bottom: 4px }
 .sg-r { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-small); white-space: nowrap }

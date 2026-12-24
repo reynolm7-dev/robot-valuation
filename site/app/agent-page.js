@@ -1,7 +1,7 @@
 // George's page (#/agent): where the app opens. Three columns (stacked on a phone):
 //   Left: New conversation, the shift brief, links to Routines, Floor notes and Reports, and the open threads.
 //   Middle: the prompt at the top (Ask, or Plan a job), then the thread. In the shift brief George writes first: what
-//   changed this week, then each job waiting for a decision as a card with Approve and Dismiss (the same as on Tasks).
+//   changed this week, then each job waiting for a decision as a card with its next step and Dismiss (the same as on Tasks).
 //   Right: Factory notes (goals, known problems and decisions people write, plus what Settings says), service coming
 //   up, routines and the latest reports.
 // #/agent/new is a new conversation: one prompt and three ways to start. Asking there starts a thread of its own.
@@ -11,8 +11,11 @@
 // With ?agent=off George is treated as unavailable: questions pause and no jobs are suggested.
 import { theDesk, answerHtml, threads, saveThreads, addTurn, turnOf, FACE } from './george-kit.js';
 import { workView, dismiss, named } from './engine/work.js';
-import { jobSuggestions, markWaiting, takeOn, itemOf } from './work-page.js';
-import { siteInbox } from './command.js';
+import { jobSuggestions, markWaiting, itemOf, stepHtml } from './work-page.js';
+import { siteInbox, whatHtml, pressStep } from './command.js';
+import { findItem } from './engine/inbox.js';
+import { nextStep } from './engine/nextstep.js';
+import { findingHref } from './engine/steps.js';
 import { noteSummary } from './engine/brief.js';
 import { KINDS, compareGoals, dueForReview } from './engine/factnotes.js';
 import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
@@ -194,6 +197,12 @@ ${big ? '<p class="ax-hint">George suggests tasks and routines. Nothing is sent 
 </form>`;
 }
 
+// A suggestion's item of the inbox: the problem it is about, else itself. One the list no longer has stands for itself.
+function jobItem(B, s) {
+  const found = (s.issue && findItem(B, s.issue)) || findItem(B, s.key) || { ...itemOf(s), source: findingHref(s.issue) ? 'check' : 'george' };
+  return { ...found, suggestion: s };
+}
+
 // ---- The thread ---------------------------------------------------------------------------------------------------
 // Findings that match an open known problem, or that a decision still in force covers: shown with the note, not as jobs to approve.
 function knownHtml(H, known) {
@@ -213,8 +222,12 @@ function briefHtml(H, D, kit, jobs, open, known = []) {
   const win = d == null ? `<div class="ax-win"><b>${from ? `From ${dayMonth(from)}` : 'Not yet'}</b><span>I can compare a full week with the week before it.</span></div>`
     : `<div class="ax-win${d >= 0 ? '' : ' down'}"><b>${signed(d)}</b><span>${counted ? 'parts' : 'units'} on the week before.${E?.lostMin >= 60 ? ` The robot${S.robots === 1 ? '' : 's'} lost ${n0(E.lostMin / 60)} hours to faults and waiting.` : ''} <a href="#/intelligence">See where it came from</a></span></div>`;
   const shown = jobs.slice(0, JOBS_SHOWN);
-  const card = (j, k) => `<li class="ax-card">${shape(shapeOf(j.kind), TAG[j.kind] || 'Job')}<div><strong>${esc(named(j))}</strong>${j.action ? `<p>${esc(j.action)}</p>` : ''}${j.detail ? `<p class="muted">${esc(j.detail)}</p>` : ''}
-<div class="ax-acts"><button type="button" class="small ax-yes" data-job-ok="${k}">Approve</button><button type="button" class="quiet small ax-no" data-job-no="${k}">Dismiss</button>${j.href ? `<a href="${esc(j.href)}">See the evidence</a>` : ''}</div></div></li>`;
+  // Each card's next step (engine/nextstep.js), the first solid. "See the evidence" goes when the step leads to the same page.
+  const B = siteInbox(kit); let solid = false;
+  const act = j => { const item = jobItem(B, j), step = nextStep(item, { href: item.href }), quiet = solid; solid ||= !!step.do;
+    return { what: whatHtml(step, item), html: stepHtml(step, item.id, { quiet, more: false }), same: step.href === j.href }; };
+  const card = (j, k) => { const { what, html, same } = act(j); return `<li class="ax-card">${shape(shapeOf(j.kind), TAG[j.kind] || 'Job')}<div><strong>${esc(named(j))}</strong>${j.action ? `<p>${esc(j.action)}</p>` : ''}${j.detail ? `<p class="muted">${esc(j.detail)}</p>` : ''}
+${what}<div class="ax-acts" data-job="${k}">${html}<button type="button" class="quiet small ax-no" data-job-no="${k}">Dismiss</button>${j.href && !same ? `<a href="${esc(j.href)}">See the evidence</a>` : ''}</div></div></li>`; };
   const cards = shown.length ? `<ul class="ax-cards">${shown.map(card).join('')}</ul>${jobs.length > shown.length || open ? `<p class="ax-more"><a href="#/tasks">${jobs.length > shown.length ? `${jobs.length - shown.length} more waiting in Tasks` : 'Open Tasks'}</a>${open ? `, ${open} open task${open === 1 ? '' : 's'} with people` : ''}</p>` : ''}`
     : kit.agentOff ? '<p class="ax-more">George is paused, so no jobs are suggested.</p>' : open ? `<p class="ax-more"><a href="#/tasks">Open Tasks</a>, ${open} open task${open === 1 ? '' : 's'} with people</p>` : '';
   return `<div class="ax-msg">${AV}<div><p class="ax-who"><b>George</b>${d == null ? 'So far' : 'This week against last'}</p>
@@ -321,15 +334,16 @@ ${turns.length && !inv ? '<p class="ax-clear"><button type="button" class="linkb
   }
 }
 
-// Approve and Dismiss in the brief do what they do on Tasks: the decision is saved with the site (in this browser for
+// A card's step and Dismiss in the brief do what they do on Tasks: the decision is saved with the site (in this browser for
 // the demo), with a line in the activity log. Approving here leaves the owner and due date to be set on Tasks.
 function bindJobs(H, kit, jobs, threadId) {
   if (!H.saveList) return;
   const items = () => H.state.data.settings?.work || [];
   const save = (list, note) => H.saveList(H.state.data, 'work', list, note);
   const after = msg => { H.say(msg); agentPage(H, kit, threadId); document.querySelector('.ax-cards button, .ax-more')?.focus?.(); };
-  document.querySelectorAll('[data-job-ok]').forEach(b => b.onclick = () => { const s = jobs[+b.dataset.jobOk];
-    H.busy(b, async () => { const got = await takeOn(H.state.data, itemOf(s), { by: H.myName() }); if (got) after(got.wrong ? 'Saved. It is closed, with your reason.' : 'Approved. It is an open task now; set its owner and due date in Tasks.'); }); });
+  document.querySelectorAll('.ax-cards button[data-next]').forEach(b => b.onclick = async () => { const s = jobs[+b.closest('.ax-acts').dataset.job];
+    if (!await pressStep(jobItem(siteInbox(), s), b, () => agentPage(H, kit, threadId))) return;
+    document.querySelector('.ax-cards .nstep:is(a, button), .ax-more a')?.focus({ preventScroll: true }); });
   document.querySelectorAll('[data-job-no]').forEach(b => b.onclick = () => { const s = jobs[+b.dataset.jobNo];
     H.busy(b, async () => { await save(dismiss(items(), s, { by: H.myName(), now: nowS() }), `Dismissed George's suggestion: ${named(s)}`.slice(0, 120)); after('Dismissed. George will not suggest it again while it stays the same.'); }); });
 }

@@ -1,6 +1,6 @@
 // Pages split out of app.js so they load on first visit, not at start-up. Shared helpers stay in app.js.
 import { kpi, kpis, kspark } from './kpi.js';
-import { assetSuggestions, takeOn, itemOf } from './work-page.js';
+import { assetSuggestions, itemOf, stepHtml } from './work-page.js';
 import { dismiss as dismissWork, named } from './engine/work.js';
 import './tip.js';
 import { downloadFile, csvText } from './download.js';
@@ -42,7 +42,9 @@ import { HEADLINE, METRICS, STATES, fleetTally, headline, change, signedOff, rob
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machineSections, machineLevel, machineNote } from './machines-ui.js';
 import { armParts, armSlots, armEvents, machineParts, machineSlots, machineEvents } from './engine/workspace.js';
-import { profileHtml, agentKit, learnNote, moneyFigs, ownCosts, basis } from './command.js';
+import { profileHtml, agentKit, learnNote, moneyFigs, ownCosts, basis, siteInbox, stepOn, whatHtml, pressStep } from './command.js';
+import { findItem, itemOn } from './engine/inbox.js';
+import { nextStep } from './engine/nextstep.js';
 import { art } from './art.js';
 import { doing } from './marks.js';
 
@@ -79,15 +81,17 @@ ${x.n ? `<text x="${(xx + bw / 2).toFixed(1)}" y="${(H - h - 3).toFixed(1)}" tex
 
 function panelHtml(r, a) {
   const lvl = lvlOf(a), base = `#/robot/${encodeURIComponent(r.serial)}`, name = esc(nameOf(r));
+  const { item, step, html } = stepOn(r.serial, base), next = `<div class="vpnext">${item ? whatHtml(step, item) : ''}${html}</div>`;
   const head = `<div class="vphead"><div><h2>${name}</h2><p class="spec">${esc([r.robot?.model, r.serial && `serial ${r.serial}`].filter(Boolean).join(', '))}</p></div>
-<a class="btn secondary" href="${base}">Open full record</a></div>`;
-  if (!a?.now) return `${head}<div class="vpbody"><p class="vpstatus">${mark('learning')} Learning its normal</p><p>Findings start after 3 days of data.</p></div>`;
+${step.href === base ? '' : `<a class="btn secondary" href="${base}">Open full record</a>`}</div>`;
+  if (!a?.now) return `${head}<div class="vpbody"><p class="vpstatus">${mark('learning')} Learning its normal</p>${next}<p>Findings start after 3 days of data.</p></div>`;
   const flags = a.findings.filter(f => f.level !== 'ok').sort((x, y) => (x.level === 'act' ? 0 : 1) - (y.level === 'act' ? 0 : 1));
   const w = a.trend.joints.filter(j => j.weeksLeft != null).sort((x, y) => x.weeksLeft - y.weeksLeft)[0];
   const last = a.latest, quiet = last && Date.now() - Date.parse(last.periodTo || last.periodFrom) > 2 * 3600e3 && !state.data.demo;
   const report = state.data.reports.find(x => x.soFar && x.serial === r.serial) || state.data.reports.filter(x => reportRobot(x) === r.serial).sort((x, y) => (x.week_ending < y.week_ending ? 1 : -1))[0];
   return `${head}<div class="vpbody">
 <p class="vpstatus lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}</p>
+${next}
 <p class="ccbig" data-tip="${esc(HEADLINE.uptime.how)}"><b>${pc(insightsOf(r)?.oee?.uptime)}</b> uptime: running in planned hours, last 7 days</p>
 <dl class="ccstats"><div><dt>Cycles</dt><dd>${a.now.cycles.length.toLocaleString('en-IE')}</dd></div><div><dt>Stops</dt><dd>${a.stops.length}</dd></div>
 <div><dt>Wear</dt><dd>${!a.trend.ready ? 'Learning' : w ? `${esc(w.name)}, ${weeks(w.weeksLeft)}` : 'Steady'}</dd></div></dl>
@@ -111,7 +115,7 @@ async function robotsPage(serial) {
   // Already on the plan: only the panel and the outliner change, so the drawing and the 3D view stay as they are.
   const pick = rows => rows.find(x => x.r.serial === serial) || [...rows].sort((x, y) => ORDER.indexOf(lvlOf(x.a)) - ORDER.indexOf(lvlOf(y.a)))[0];
   if (serial && $('vpanel') && state.shell) {
-    const x = pick(state.shell.rows); $('vpanel').innerHTML = panelHtml(x.r, x.a); $('vpanel').setAttribute('aria-label', nameOf(x.r));
+    const x = pick(state.shell.rows); $('vpanel').innerHTML = panelHtml(x.r, x.a); $('vpanel').setAttribute('aria-label', nameOf(x.r)); bindVpanel(x.r, x.a);
     focus3d(x.r);
     renderShell(x.r.serial); return;
   }
@@ -138,9 +142,17 @@ async function robotsPage(serial) {
   <div class="fpanel"><h2>Alerts emailed</h2>${d.alerts.length ? `<ul class="attn">${d.alerts.slice(0, 4).map(al => `<li><span>${esc(al.subject)}</span><span class="muted small">${esc(when(al.sent_at))}</span></li>`).join('')}</ul>` : '<p class="small muted">None yet. An email goes out when a check reaches Act now.</p>'}</div>
   </div>
 </section></div>`, 'robots', 'wide');
-  plan.wire();
+  plan.wire(); bindVpanel(sel.r, sel.a);
   if (d.demo && d.factory === 'shop') floorView();
   renderShell(sel.r.serial);
+}
+// The robot panel's next step, then the panel drawn again on the one after.
+function bindVpanel(r, a) {
+  document.querySelectorAll('#vpanel button[data-next]').forEach(b => b.onclick = async () => {
+    if (!await pressStep(itemOn(siteInbox(), r.serial), b, () => { $('vpanel').innerHTML = panelHtml(r, a); bindVpanel(r, a); })) return;
+    const to = document.querySelector('#vpanel .nstep:is(a, button)') || document.querySelector('#vpanel h2');
+    if (to.tagName === 'H2') to.tabIndex = -1;
+    to.focus({ preventScroll: true }); });
 }
 // What the robots are together: one line, or cells beside each other.
 const floorName = (rows, line) => rows.length < 2 ? 'The cell' : line?.one ? 'The line' : 'The cells';
@@ -390,7 +402,7 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
       config: ['Configuration', () => `<dl class="ws-dl"><dt>Model</dt><dd>${esc(r.robot?.model || 'n/a')}</dd><dt>Serial</dt><dd>${esc(r.serial)}</dd><dt>Software</dt><dd>${esc(r.robot?.software || 'n/a')}</dd><dt>Payload</dt><dd>${r.hours.at(-1)?.summary?.payloadKg != null ? `${r.hours.at(-1).summary.payloadKg} kg` : 'n/a'}</dd></dl>${programsHtml(r)}`],
       notes: ['Notes', body.notes], timeline: ['Timeline', body.timeline], reports: ['Reports', body.records] },
     after: (view, k) => {
-      if (k === 'machine' || view === 'machine') { if (gauge) gauge.mount(document.querySelector('#wsBody')); bindCompare(); if (sg) bindSuggest(r.serial, sg.v, () => robotPage(serial, sub)); }
+      if (k === 'machine' || view === 'machine') { if (gauge) gauge.mount(document.querySelector('#wsBody')); bindCompare(); if (sg) bindSuggest(r.serial, sg, () => robotPage(serial, sub)); }
       if (k === 'timeline') drawTimeline($('tlBox'), `robot:${r.serial}`);
       if (k === 'notes') bindNotes(() => robotPage(serial, 'notes'));
       if (k === 'maintenance' && $('svcIcs')) $('svcIcs').onclick = () => downloadService([r]);
@@ -486,13 +498,13 @@ function machineRoute(id, sub) {
       faults: ['Alarms', () => sec.alarms || '<p class="muted">No alarms recorded yet.</p>'],
       config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(kind)}</dd><dt>Model</dt><dd>${esc(M.machine.model || 'n/a')}</dd><dt>Reads</dt><dd>State, cycles, alarms and its signals, once an hour</dd></dl>`],
       notes: ['Notes', () => `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`] },
-    after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); if (view === 'machine' && sg) bindSuggest(`m:${id}`, sg.v, () => machineRoute(id, sub)); } };
+    after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); if (view === 'machine' && sg) bindSuggest(`m:${id}`, sg, () => machineRoute(id, sub)); } };
   const draw = () => { page(`${head}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(m.id)}"`)}`, 'robots', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(m.id)}"]`) ? '.ws-views' : null);
     art.bindWorkspace(m, sub, draw); };
   draw();
 }
-// What George suggests for one robot or machine, on its record's Machine view. Investigate makes the suggestion a task
-// for a person (the same as Approve on Tasks); Dismiss asks why and keeps the answer. Nothing is sent to the machine.
+// What George suggests for one robot or machine, on its record's Machine view. Each suggestion and open task has its next
+// step (engine/nextstep.js), the first one solid; Dismiss asks why and keeps the answer. Nothing is sent to the machine.
 let lastDismissed = null;
 const nowS = () => Math.floor(Date.now() / 1000);
 // What a suggestion or a task says, without the robot's name: the page already names it. x: { title, says? }.
@@ -505,23 +517,34 @@ function findingsLine(id, noun) {
 function suggestBlock(id, noun = 'robot') {
   const kit = agentKit(), items = state.data.settings.work || [], v = assetSuggestions(kit, items, id);
   const name = [...kit.all.rows, ...kit.all.machines].find(r => r.id === id)?.name || '';
+  // Each one's item of the inbox. One the list no longer has (done this week, or a task with no problem behind it) stands for itself.
+  const B = siteInbox(kit), at = x => x && findItem(B, x);
+  const forSug = s => ({ ...(at(s.issue) || at(s.key) || { ...itemOf(s), source: findingHref(s.issue) ? 'check' : 'george' }), suggestion: s });
+  const forTask = t => [...B.hand, ...B.review].find(i => i.task?.id === t.id) || { id: t.issue || t.id, name: '', title: t.title, task: t, ...(findingHref(t.issue) && { stands: 'approved' }) };
+  const acts = [...v.pending.map(forSug), ...v.open.map(forTask)];
+  let solid = false;
+  const act = item => { const step = nextStep(item, { href: item.href }), quiet = solid; solid ||= !!step.do;
+    return { step, html: `${whatHtml(step, item)}<div class="sg-acts">${stepHtml(step, item.id, { quiet, more: false })}` }; };
   const undo = lastDismissed && lastDismissed.id === id ? `<p class="sg-undo small" role="status">Dismissed: ${esc(sgTitle(lastDismissed.s, name))}. <button type="button" class="linkbtn sg-undob">Undo</button></p>` : '';
-  const sug = (s, k) => `<li class="sg-item lv-${s.level || 'watch'}" data-sg="${k}"><p class="sg-t"><b>${esc(sgTitle(s, name))}</b>${s.level ? ` <span class="lvl ${s.level}">${mark(s.level)} ${LEVEL[s.level]}</span>` : ''}</p>
+  const sug = (s, k) => { const { step, html } = act(acts[k]), found = findingHref(s.issue); return `<li class="sg-item lv-${s.level || 'watch'}" data-sg="${k}"><p class="sg-t"><b>${esc(sgTitle(s, name))}</b>${s.level ? ` <span class="lvl ${s.level}">${mark(s.level)} ${LEVEL[s.level]}</span>` : ''}</p>
 ${s.action ? `<p class="small">${esc(s.action)}</p>` : ''}${s.detail ? `<p class="small muted">${esc(s.detail)}</p>` : ''}
-<div class="sg-acts"><button type="button" class="secondary sg-inv" data-sginv="${k}">Investigate</button><button type="button" class="quiet sg-no" data-sgno="${k}">Dismiss</button>${findingHref(s.issue) ? `<a class="sg-find small" href="${esc(findingHref(s.issue))}">Open the finding</a>` : ''}</div></li>`;
-  const task = t => `<li class="sg-item sg-open"><p class="sg-t"><b>${esc(sgTitle(t, name))}</b> <span class="small muted">Being looked into</span></p>
-<p class="small muted">Task opened by ${esc(t.by || 'someone')}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} <a href="#/tasks">Open Tasks</a></p></li>`;
+${html}<button type="button" class="quiet sg-no" data-sgno="${k}">Dismiss</button>${found && step.href !== found ? `<a class="sg-find small" href="${esc(found)}">Open the finding</a>` : ''}</div></li>`; };
+  const task = (t, k) => `<li class="sg-item sg-open"><p class="sg-t"><b>${esc(sgTitle(t, name))}</b> <span class="small muted">Being looked into</span></p>
+<p class="small muted">Task opened by ${esc(t.by || 'someone')}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} <a href="#/tasks">Open Tasks</a></p>${act(acts[v.pending.length + k]).html}</div></li>`;
   const none = kit.agentOff ? 'George is paused, so nothing is suggested here.' : v.open.length || v.pending.length ? '' : 'Nothing to suggest. Every check on it is at its normal or already decided.';
-  return { v, html: `<section class="sg" aria-labelledby="sgH"><h2 class="ws-h2" id="sgH">What George suggests</h2>
-<p class="small muted">Investigate makes it a task for a person, listed on Tasks. Nothing is sent to the ${noun}.</p>${undo}
-${v.pending.length || v.open.length ? `<ul class="sg-list">${v.pending.map(sug).join('')}${v.open.map(task).join('')}</ul>` : ''}${none ? `<p class="muted">${none}</p>` : ''}${findingsLine(id, noun)}</section>` };
+  // Drawn before the return, so the first of them in the list is the one that is solid.
+  const list = [...v.pending.map(sug), ...v.open.map(task)].join('');
+  return { v, items: acts, html: `<section class="sg" aria-labelledby="sgH"><h2 class="ws-h2" id="sgH">What George suggests</h2>
+<p class="small muted">Approving makes a task for a person, listed on Tasks. Nothing is sent to the ${noun}.</p>${undo}
+${list ? `<ul class="sg-list">${list}</ul>` : ''}${none ? `<p class="muted">${none}</p>` : ''}${findingsLine(id, noun)}</section>` };
 }
-function bindSuggest(id, v, redraw) {
+function bindSuggest(id, { v }, redraw) {
   const box = document.querySelector('.sg'); if (!box) return;
   const items = () => state.data.settings.work || [], save = (list, note) => saveList(state.data, 'work', list, note);
-  box.querySelectorAll('[data-sginv]').forEach(b => b.onclick = () => { const s = v.pending[+b.dataset.sginv];
-    busy(b, async () => { let got; try { got = await takeOn(state.data, itemOf(s), { by: myName() }); } catch (er) { say(er.message, true); return; } if (!got) return;
-      lastDismissed = null; say(got.wrong ? 'Saved. It is closed, with your reason.' : 'Made it a task. Set an owner and a due date on Tasks.'); redraw(); }); });
+  box.querySelectorAll('.sg-acts button[data-next]').forEach(b => b.onclick = async () => {
+    const item = suggestBlock(id).items.find(x => x.id === b.dataset.item);   // as this press finds it
+    if (!await pressStep(item, b, () => { lastDismissed = null; return redraw(); })) return;
+    (document.querySelector('.sg .nstep:is(a, button)') || document.querySelector('#sgH'))?.focus({ preventScroll: true }); });
   box.querySelectorAll('[data-sgno]').forEach(b => b.onclick = () => { const k = b.dataset.sgno, s = v.pending[+k], li = b.closest('.sg-item');
     li.querySelector('.sg-acts').outerHTML = `<form class="sg-form"><fieldset><legend class="small">Why dismiss it?</legend>${['Already handled', 'Not a problem here', 'Not now'].map((w, j) => `<label class="sg-r"><input type="radio" name="sgR${k}" value="${w}"${j ? '' : ' checked'}> ${w}</label>`).join('')}
 <label class="sg-r"><input type="radio" name="sgR${k}" value=""> Something else</label><input class="sg-other" maxlength="160" aria-label="Your reason" placeholder="Your reason"></fieldset><div class="sg-acts"><button type="submit" class="secondary sg-no">Dismiss</button><button type="button" class="quiet sg-cancel">Cancel</button></div></form>`;
@@ -1398,9 +1421,13 @@ function jobPage(id) {
   const row = jobRows().find(x => x.job.id === id);
   if (!row) return page('<p>That job isn\'t on this site any more. <a href="#/jobs">All jobs</a></p>', 'jobs');
   const { job, r, p } = row;
+  // Its next step while it is late. This page is what "Open the order" opens, so the step after that one is the main one here.
+  const lateItem = () => findItem(siteInbox(), `order:${job.id}`), item = lateItem();
+  let step = item && nextStep(item, { href: `#/job/${encodeURIComponent(job.id)}` });
+  if (step?.do === 'open') step = { ...step.more[0], more: step.more.slice(1) };
   page(`${pageHead({ back: ['#/jobs', 'All jobs'], title: job.name, sub: esc([job.customer, `${num(p.qty)} parts`].filter(Boolean).join(', ')),
     status: `<span class="badge jst ${p.status}">${esc(p.note)}</span>`,
-    actions: `<button type="button" class="secondary" id="jobDel">Remove</button><button type="button" id="jobShareBtn">Share with the customer</button>` })}
+    actions: `<button type="button" class="secondary" id="jobDel">Remove</button><button type="button"${item ? ' class="secondary"' : ''} id="jobShareBtn">Share with the customer</button>${step ? stepHtml(step, item.id) : ''}` })}
 <div id="jobShare" hidden></div>
 <div class="recgrid"><div class="recmain">
 <div><h2>Progress</h2>${progressBar(p)}
@@ -1415,6 +1442,9 @@ function jobPage(id) {
 </aside></div>`, 'jobs');
   drawTimeline($('tlBox'), `job:${job.id}`);
   $('jobShareBtn').onclick = () => shareBox(job);
+  document.querySelectorAll('#page .phead button[data-next]').forEach(b => b.onclick = async () => {
+    if (!await pressStep(lateItem(), b, () => jobPage(id))) return;
+    (document.querySelector('#page .phead .nstep:is(a, button)') || $('jobShareBtn'))?.focus({ preventScroll: true }); });
   $('jobDel').onclick = () => removeJobs([job], () => { location.hash = '#/jobs'; });
 }
 

@@ -16,7 +16,7 @@ export function timelineHtml(entries, { subject = null, tz = 'UTC', where = fals
   const pick = (KINDS.find(k => k[0] === kind) || KINDS[0])[2], list = entries.filter(pick), page = list.slice(0, shown);
   const post = subject ? `<form class="tlpost" id="tlPost"><label for="tlText">Add a comment</label>
 <textarea id="tlText" name="text" rows="2" maxlength="500" required placeholder="${subject.startsWith('job:') ? 'Customer moved the due date to Friday' : subject.startsWith('robot:') ? 'Changed the gripper pads after the 14:00 stop' : 'Audit on Friday: keep the cells tidy'}"></textarea>
-<div class="tlpostrow"><span class="small muted">${demo ? 'In the demo, comments stay in this browser.' : 'Everyone on this site sees it.'}</span><button type="submit">Post comment</button></div></form>` : '';
+<div class="tlpostrow"><span class="small muted">${demo ? 'In the demo, comments stay in this browser.' : 'Everyone on this site sees it.'}</span><button type="submit"${subject.startsWith('job:') ? ' class="secondary"' : ''}>Post comment</button></div></form>` : '';
   const filter = where ? `<div class="seg tlfilter" role="group" aria-label="Show">${KINDS.map(([k, label]) => `<button type="button" data-tlkind="${k}" aria-pressed="${k === kind}">${label}</button>`).join('')}</div>` : '';
   const item = e => `<li class="tl">${mark(MARK[e.tone] || (e.kind === 'comment' ? 'info' : 'none'))}
 <div class="tlbody">${e.kind === 'comment' ? `<blockquote class="tlnote">${esc(e.title)}</blockquote>` : `<p class="tltitle">${esc(e.title)}${TONE[e.tone] ? `<span class="vh">, ${TONE[e.tone]}</span>` : ''}</p>`}

@@ -457,8 +457,6 @@ ${crit.slice(0, 3).map(i => `<p class="small plii">${!seen.has(i.id) ? '<b class
     return { B, i: mark, item: { id: mark.id, sev: mark.sev, name: r.name, title: mark.says || mark.title, next: mark.fact, href: r.href }, step }; };
   const factHtml = (i, item) => { const href = item && findingHref(item.id), b = `<b>${esc(i.says || i.title)}</b>`;
     return `<p class="fcfact">${mkSvg(i.sev)}<span>${href ? `<a href="${esc(href)}">${b}</a>` : b}<span class="small">${esc(i.fact)}</span></span></p>`; };
-  // What a press would approve, said beside the button, as no question opens for it.
-  const whatHtml = (step, item) => step.do === 'approve' && item.next ? `<p class="small fcwhat">What to do: ${esc(item.next)}</p>` : '';
   const cardHtml = () => { const r = byId.get(ovView.sel); if (!r || ovView.panel || planOn) return '';
     const { i, item, step } = onFloor(r), a = anchorOf(floorSvg, r.id) || { x: 0.5, y: 0.5, half: 0 }, left = a.x > 0.55;
     return `<section class="fcard${left ? ' fcl' : ''}" id="ovCard" aria-labelledby="ovCardH" style="left:${((a.x + (left ? -a.half : a.half)) * 100).toFixed(2)}%;top:${(a.y * 100).toFixed(2)}%">
@@ -510,19 +508,10 @@ ${dayStrip(log, end, tz)}</div>
     paint(focus ?? (ovView.sel ? '#ovCard .nstep:is(a, button), #ovCard .fcmore' : was ? `#ovFloor .fv-item[data-id="${CSS.escape(was)}"]` : null)); };
   const openPanel = () => { if (!ovView.sel) return; ovView.panel = true; paint('#ovPanelH'); };
   const closePanel = () => { ovView.panel = false; paint('#ovCardWhy'); };
-  // Undo for what the floor just did to Tasks: a bar at the foot of the screen, for ten seconds.
-  const undoBar = (text, undo) => { document.getElementById('undoBar')?.remove(); clearTimeout(ovView.undoT);
-    const b = document.createElement('div'); b.id = 'undoBar'; b.className = 'undobar'; b.setAttribute('role', 'status');
-    b.innerHTML = `<span>${esc(text)}</span><button type="button" class="undobtn">Undo</button>`; document.body.append(b);
-    b.querySelector('button').onclick = async () => { b.remove(); try { await undo(); ovView.paint(); } catch (e) { H.say(e.message, true); } };
-    ovView.undoT = setTimeout(() => b.remove(), 10000); addEventListener('hashchange', () => b.remove(), { once: true }); };
   const save = async (list, note) => { await H.saveWork(list, note); };
   // The card's or the panel's button (work-page.js runStep), then the same place drawn again, on its next button.
   const doStep = async button => { const r = byId.get(ovView.sel), item = r && onFloor(r).item; if (!item) return;
-    let got; try { got = await runStep(H.state.data, item, button.dataset.next, { by: H.myName(), button }); } catch (e) { H.say(e.message, true); return; }
-    if (!got) return;
-    document.getElementById('undoBar')?.remove();   // an earlier Undo would now take back only half
-    if (got.did === 'wrong') { H.say(got.text); overviewPage(); } else { ovView.paint(); if (got.did === 'task') undoBar(got.text, got.undo); else if (got.text) H.say(got.text); }
+    if (!await pressStep(item, button, got => got?.did === 'wrong' ? overviewPage() : ovView.paint())) return;
     (document.querySelector(`${ovView.panel ? '#ovMargin' : '#ovCard'} .nstep:is(a, button)`) || document.querySelector(ovView.panel ? '#ovPanelH' : '#ovCardWhy'))?.focus({ preventScroll: true }); };
   // Planning: moves change the proposal and redraw the floor; Try simulates; Make task hands the plan to people.
   const setMove = (id, to) => { const orig = layout.items.find(i => i.id === id)?.area; if (!to || to === orig) delete ovView.moves[id]; else ovView.moves[id] = to;
@@ -545,7 +534,7 @@ ${dayStrip(log, end, tz)}</div>
       const tid = list[0].id, keep = { ...ovView.moves };
       try { await save(list, `Made a task from a plan: ${title}`); } catch (e) { H.say(e.message, true); return; }
       ovView.moves = {}; ovView.tried = null; overviewPage();
-      undoBar(`Task made: ${title}`, async () => { await save(work().filter(x => x.id !== tid), `Took back the task ${title}`); ovView.moves = keep; overviewPage(); }); };
+      undoBar(`Task made: ${title}`, async () => { await save(work().filter(x => x.id !== tid), `Took back the task ${title}`); ovView.moves = keep; overviewPage(); }, () => ovView.paint()); };
     const bk = document.getElementById('plBack'); if (bk) bk.onclick = () => setPlan(false);
   };
   const bind = () => {
@@ -566,7 +555,7 @@ ${dayStrip(log, end, tz)}</div>
     // Change edits what to do; what it is about stays the task's title.
     const accept = async (x, text = null) => { let got; try { got = await takeOn(H.state.data, x, { by: H.myName(), action: text }); } catch (e) { H.say(e.message, true); return; }
       if (!got) return; if (got.wrong) { H.say('Saved. It is closed, with your reason.'); overviewPage(); return; }
-      paint('#ovMargin h2'); undoBar(`Task made: ${got.task.title}`, got.undo); };
+      paint('#ovMargin h2'); undoBar(`Task made: ${got.task.title}`, got.undo, () => ovView.paint()); };
     document.querySelectorAll('[data-sok]').forEach(b => b.onclick = () => accept(sg[+b.dataset.sok]));
     document.querySelectorAll('[data-sedit]').forEach(b => b.onclick = () => { const k = +b.dataset.sedit, s = sg[k], el = li(k);
       el.querySelector('.nysact').outerHTML = `<form class="nysform"><label for="nysT${k}" class="small">What to do</label><input id="nysT${k}" maxlength="300" value="${esc(s.next || s.title)}"><div class="nysact"><button type="submit" class="secondary nysok">Approve as changed</button><button type="button" class="quiet nyscancel">Cancel</button></div></form>`;
@@ -576,7 +565,7 @@ ${dayStrip(log, end, tz)}</div>
     document.querySelectorAll('[data-sno]').forEach(b => b.onclick = () => { const k = +b.dataset.sno, x = sg[k], el = li(k);
       el.querySelector('.nysact').outerHTML = reasonForm(k);
       bindReason(el, async reason => { try { await save(dismiss(work(), x.suggestion, { by: H.myName(), now: now(), reason }), `Dismissed George's suggestion: ${x.title} (${reason})`.slice(0, 120)); } catch (er) { H.say(er.message, true); return; }
-        paint('#ovMargin h2'); undoBar(`Dismissed: ${x.title}`, () => save(work().filter(i => i.key !== x.suggestion.key), `Brought back the suggestion ${x.title}`)); }, () => paint(`[data-sno="${k}"]`)); });
+        paint('#ovMargin h2'); undoBar(`Dismissed: ${x.title}`, () => save(work().filter(i => i.key !== x.suggestion.key), `Brought back the suggestion ${x.title}`), () => ovView.paint()); }, () => paint(`[data-sno="${k}"]`)); });
     // Keep the card inside the floor's box.
     const c = document.getElementById('ovCard'), box = document.getElementById('ovFloor');
     if (c && getComputedStyle(c).position === 'absolute') { const cr = c.getBoundingClientRect(), br = box.getBoundingClientRect();
@@ -685,6 +674,35 @@ export function siteInbox(kit = agentKit()) {
     fact: r.end ? `Finishes ${day(r.end)}, due ${day(r.due)}` : `${plan.pace.rate > 0 ? 'Does not fit the plan' : 'Nothing is being made'}, due ${day(r.due)}` }));
   const lines = kit.lines.filter(L => L.share != null && L.share < 0.95).map(L => ({ id: L.id, sev: L.share < 0.85 ? 'crit' : 'warn', href: '#/production', fact: `${num(L.done)} of ${num(L.target)} units in 7 days` }));
   return { ...inbox({ issues: floorIssues(all, true), orders, lines, services: view.followups.filter(f => f.subject), suggestions: view.approval, work: H.work(), ...more, skip: H.closedProblems(), now: Math.floor(Date.now() / 1000) }), view, orders };
+}
+// ---- The next step, as every page places it ------------------------------------------------------------------------
+// The one main step for a robot or machine, as its panels and record draw it. href: its full record.
+export function stepOn(id, href) {
+  const item = itemOn(siteInbox(), id), step = nextStep(item, { href });
+  return { item, step, html: stepHtml(step, item?.id || id, { more: false }) };
+}
+// What a press would approve, said beside the button, as no question opens for it.
+export const whatHtml = (step, item) => step.do === 'approve' && item.next ? `<p class="small fcwhat">What to do: ${esc(item.next)}</p>` : '';
+// Undo for what a page just did to Tasks: a bar at the foot of the screen, for ten seconds. redraw: the page, once it is taken back.
+let undoT = 0;
+function undoBar(text, undo, redraw) {
+  document.getElementById('undoBar')?.remove(); clearTimeout(undoT);
+  const b = document.createElement('div'); b.id = 'undoBar'; b.className = 'undobar'; b.setAttribute('role', 'status');
+  b.innerHTML = `<span>${esc(text)}</span><button type="button" class="undobtn">Undo</button>`; document.body.append(b);
+  b.querySelector('button').onclick = async () => { b.remove(); try { await undo(); H.markWaiting(siteInbox().counts); await redraw(); } catch (e) { H.say(e.message, true); } };
+  undoT = setTimeout(() => b.remove(), 10000); addEventListener('hashchange', () => b.remove(), { once: true });
+}
+// A press on a step's button, from any page (work-page.js runStep): say why it failed, or draw the page again, then offer
+// Undo for a new task and say the rest. item: as it stands at the press. redraw: told what was done. Resolves that, or null.
+export async function pressStep(item, button, redraw) {
+  if (!item) return null;
+  let got; try { got = await runStep(H.state.data, item, button.dataset.next, { by: H.myName(), button }); } catch (e) { H.say(e.message, true); return null; }
+  if (!got) return null;
+  document.getElementById('undoBar')?.remove();   // an earlier Undo would now take back only half
+  H.markWaiting(siteInbox().counts);
+  await redraw(got);
+  if (got.did === 'task') undoBar(got.text, got.undo, redraw); else if (got.text) H.say(got.text);
+  return got;
 }
 // Pages the app routes to. helpers: everything from app.js this module draws with.
 // ---- Asset profile and metric definitions (unified model) ------------------------------------------------------

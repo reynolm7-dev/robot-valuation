@@ -505,7 +505,7 @@ function redrawFor(list) {
   if (!news || busyNow) return;
   // The button or heading someone was just handed keeps the focus.
   const held = at.dataset?.item ? `.nstep[data-item="${CSS.escape(at.dataset.item)}"]` : at.id && `#${CSS.escape(at.id)}`;
-  route(); if (held) document.querySelector(held)?.focus({ preventScroll: true });
+  route().then(() => { if (held) document.querySelector(held)?.focus({ preventScroll: true }); });   // some pages draw after a load
 }
 function closedProblems() {
   const key = f => `${f.subject}:${f.check}`, list = recordNow()?.list || [], open = new Set(list.filter(f => f.open).map(key));

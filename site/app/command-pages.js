@@ -28,7 +28,8 @@ import { art } from './art.js';
 
 import { shareNote } from './engine/costs.js';
 import { findingHref, sayCheck } from './engine/steps.js';
-import { H, DAY, esc, pc, num, hrs, LEVEL, sigOf, fleetEnd, allRows, groupScore, ownCosts, costsOf, moneyFigs, labourRate, ctxOf, modelOf, econOpts, econRows, askCtx, atag, dShort, kindIcon, simTag, learnNote, word, timeBars, planned, dayStartOf, daily, safetyIncidents, safeMark, dueOf, orderPlan, lineRate, lateRow, basis, mapView, mapItems, floorIssues, defLink, profileHtml, tooNew, robotFig, allWell, nw, nwc, pl } from './command.js';
+import { itemOn } from './engine/inbox.js';
+import { H, DAY, esc, pc, num, hrs, LEVEL, sigOf, fleetEnd, allRows, groupScore, ownCosts, costsOf, moneyFigs, labourRate, ctxOf, modelOf, econOpts, econRows, askCtx, atag, dShort, kindIcon, simTag, learnNote, word, timeBars, planned, dayStartOf, daily, siteInbox, stepOn, whatHtml, pressStep, safetyIncidents, safeMark, dueOf, orderPlan, lineRate, lateRow, basis, mapView, mapItems, floorIssues, defLink, profileHtml, tooNew, robotFig, allWell, nw, nwc, pl } from './command.js';
 
 const eur2 = v => v == null ? 'n/a' : `€${v.toFixed(2)}`;
 // Act now and Watch are counted over assets (robots and machines), the same on every page: Overview, Map, Fleet.
@@ -209,9 +210,14 @@ ${kpi({ id: 'pTasks', k: 'Tasks done', v: num(r.done), sub: `${num(r.failed)} fa
       config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(KINDS[r.kind])}</dd><dt>Model</dt><dd>${esc([r.maker, r.model].filter(Boolean).join(' ') || 'n/a')}</dd><dt>Works in</dt><dd>${esc(r.home || r.area || 'n/a')}</dd><dt>Task</dt><dd>${esc(r.task || 'n/a')}</dd></dl>`],
       tasks: ['Tasks', () => `${taskTable(t.list.slice(0, 20), false)}<p class="small"><a href="#/worklog?robot=${encodeURIComponent(id)}">Every task</a></p>`] } };
   r._ws = W;
-  const head = H.pageHead({ back: ['#/fleet', 'Fleet'], title: r.name, status: `<span class="lvl ${r.level}">${mark(r.level)}${LEVEL[r.level]}</span>${simTag(r)}`, sub: `${esc(KINDS[r.kind])}${r.maker || r.model ? `, ${esc([r.maker, r.model].filter(Boolean).join(' '))}` : ''}. Works in ${esc(r.home || r.area)}.` });
-  const draw = () => { H.page(`${head}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(id)}"`)}`, 'fleet', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(id)}"]`) ? '.ws-views' : null);
-    art.bindWorkspace(m, sub, draw); };
+  // The head has the next step when something is wrong with it; worked out at each draw.
+  const head = () => { const { item, step, html } = stepOn(id, base);
+    return H.pageHead({ back: ['#/fleet', 'Fleet'], title: r.name, status: `<span class="lvl ${r.level}">${mark(r.level)}${LEVEL[r.level]}</span>${simTag(r)}`, actions: item ? html : '', sub: `${esc(KINDS[r.kind])}${r.maker || r.model ? `, ${esc([r.maker, r.model].filter(Boolean).join(' '))}` : ''}. Works in ${esc(r.home || r.area)}.${item && step.do === 'approve' && item.next ? ` What to do: ${esc(item.next)}` : ''}` }); };
+  const draw = () => { H.page(`${head()}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(id)}"`)}`, 'fleet', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(id)}"]`) ? '.ws-views' : null);
+    art.bindWorkspace(m, sub, draw);
+    document.querySelectorAll('#page .phead button[data-next]').forEach(b => b.onclick = async () => {
+      if (!await pressStep(itemOn(siteInbox(), id), b, () => profilePage(id, sub))) return;
+      (document.querySelector('#page .phead .nstep:is(a, button)') || document.querySelector('#page .ws-views [aria-current]'))?.focus({ preventScroll: true }); }); };
   draw();
 }
 
@@ -846,7 +852,7 @@ function mapPanel(all, sel = mapView.sel) {
     return `<h2>Needs you</h2>${list.length ? `<ul class="nylist">${few.map(item).join('')}</ul>${rest ? `<p><button type="button" class="linkbtn" id="mapMore">Show ${num(rest)} more</button></p>` : ''}` : learnNote(all.rows) ? `<p class="small">${learnNote(all.rows)}</p>` : `<p><span class="lvl ok">${mark('ok')}OK</span> Every robot and machine is at its normal.</p>`}
 <p class="small muted">Select one here or on the map to see what it is doing and how it is.</p>`;
   }
-  const f = (r.findings || []).filter(x => x.level === 'act' || x.level === 'watch');
+  const f = (r.findings || []).filter(x => x.level === 'act' || x.level === 'watch'), { item, step, html } = stepOn(r.id, r.href);
   return `<h2 tabindex="-1">${esc(r.name)}</h2><p class="small muted">${esc(r.kind === 'machine' ? 'Machine' : KINDS[r.kind])}${r.maker ? `, ${esc([r.maker, r.model].filter(Boolean).join(' '))}` : ''}${simTag(r)}</p>
 <dl class="pdl"><dt>Now</dt><dd>${r.status ? doing(r.status) : '<span class="muted">n/a</span>'}${r.task ? `<span class="small muted">${esc(r.task)}</span>` : ''}</dd>
 <dt>Area</dt><dd>${esc(r.area || r.home || 'n/a')}</dd>
@@ -855,7 +861,7 @@ ${r.battery != null ? `<dt>Battery</dt><dd>${Math.round(r.battery)}%</dd>` : ''}
 ${r.done != null ? `<dt>${r.kind === 'arm' ? 'Cycles' : 'Tasks'}, 7 days</dt><dd>${num(r.done)}</dd>` : ''}
 <dt>Health</dt><dd><span class="lvl ${r.level}">${mark(r.level)}${LEVEL[r.level]}</span></dd></dl>
 ${f.length ? `<ul class="pfind">${f.slice(0, 3).map(x => `<li>${mkSvg(x.level === 'act' ? 'crit' : 'warn')}<span>${findingHref(`${r.id}:${x.check}`) ? `<a href="${esc(findingHref(`${r.id}:${x.check}`))}"><b>${esc(sayCheck(x))}</b></a>` : `<b>${esc(sayCheck(x))}</b>`}<span class="small muted">${esc(x.detail || '')}</span></span></li>`).join('')}</ul>` : '<p class="small muted">No findings: at its normal.</p>'}
-<p class="prow"><a class="btn secondary" href="${r.href}">Open its record</a>${H.state.sim && r.kind !== 'machine' ? ` <button type="button" class="secondary" data-asset="${esc(r.id)}">Controls</button>` : ''} <button type="button" class="secondary" data-pick="">Back to the list</button></p>`;
+${item ? whatHtml(step, item) : ''}<p class="prow">${html}${step.href === r.href ? '' : ` <a class="btn secondary" href="${r.href}">Open its record</a>`}${H.state.sim && r.kind !== 'machine' ? ` <button type="button" class="secondary" data-asset="${esc(r.id)}">Controls</button>` : ''} <button type="button" class="secondary" data-pick="">Back to the list</button></p>`;
 }
 // Each area with what stands in it: robots, machines, their health, and the robots' utilisation over 7 days.
 function areaRows(all) {
@@ -915,6 +921,10 @@ function bindPicks(all) {
     selectOn(document.querySelector('#mapPlan svg'), mapView.sel);
     document.getElementById('mapPanel').innerHTML = mapPanel(all); bindPanel(); };
   const bindPanel = () => { document.querySelectorAll('#mapPanel [data-pick]').forEach(b => b.onclick = () => { pick(b.dataset.pick); document.querySelector(b.dataset.pick ? '#mapPanel h2' : '#mapPanel button')?.focus?.(); });
+    document.querySelectorAll('#mapPanel button[data-next]').forEach(b => b.onclick = async () => { const id = mapView.sel;
+      // Not a problem takes a mark off the floor, so the whole page is drawn again.
+      if (!await pressStep(itemOn(siteInbox(), id), b, got => { if (got?.did === 'wrong') return mapPage(); document.getElementById('mapPanel').innerHTML = mapPanel(all); bindPanel(); })) return;
+      (document.querySelector('#mapPanel .nstep:is(a, button)') || document.querySelector('#mapPanel h2'))?.focus(); });
     const more = document.getElementById('mapMore'); if (more) more.onclick = () => { const n = document.querySelectorAll('#mapPanel .nyi').length; mapView.more = true; document.getElementById('mapPanel').innerHTML = mapPanel(all); bindPanel(); document.querySelectorAll('#mapPanel .nyi')[n]?.focus(); }; };
   document.querySelectorAll('.passet').forEach(g => { g.onclick = () => pick(g.dataset.id); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(g.dataset.id); } }; });
   bindPanel();

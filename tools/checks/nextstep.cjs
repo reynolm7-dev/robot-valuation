@@ -135,8 +135,10 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
   await go(p, 'map'); await p.click(`#mapPanel [data-pick="${SHOP}"]`); await p.waitForTimeout(200); seen.map = await text(p, '#mapPanel .nstep'); ok((await solid(p, '#mapPanel')).length === 1, 'the map panel has one solid button', await solid(p, '#mapPanel'));
   ok(Object.values(seen).every(x => x === READ), 'every page asks for the same next step', JSON.stringify(seen));
   // From the map panel, as from the card: approve, then record.
+  await part('from the map panel', async () => {
   await p.click('#mapPanel .nstep'); await p.click('dialog [data-answer=right]'); await p.waitForTimeout(400); ok(await text(p, '#mapPanel .nstep') === REC, 'the map panel goes on to the next step', await text(p, '#mapPanel'));
   for (const [h, sel] of [[`robots/${SHOP}`, '#vpanel .nstep'], [`robot/${SHOP}/machine`, '.sg .nstep'], ['tasks', '.wk-grp:has(#wkOpen) .nstep']]) { await go(p, h); ok(await text(p, sel) === REC, `${h} too`, await text(p, sel)); }
+  });
 
   // Undo takes back the approval and the answer that came with it.
   const u = await open(); await u.click(PICK); await u.click('#ovCard .nstep'); await u.click('dialog [data-answer=right]'); await u.waitForSelector('#undoBar'); await u.click('#undoBar button'); await u.waitForTimeout(400);
@@ -149,8 +151,34 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
   const q = await open(); await q.click(PICK); await q.click('#ovCard .nstep'); await q.click('dialog [data-answer=wrong]'); await q.click('dialog [type=submit]'); ok(/Say why/.test(await text(q, 'dialog .fixerr')), '"No" needs a reason'); await q.click('dialog [data-back]'); ok(await q.isVisible('dialog [data-answer=right]'), 'and can be taken back');
   await q.click('dialog [data-answer=partly]'); await q.fill('dialog [name=cause]', 'A loose cable'); await q.click('dialog [type=submit]'); await q.waitForTimeout(400); ok(await text(q, '#ovCard .nstep') === REC, '"Partly" keeps the cause and approves');
   // An order, and a robot at its normal.
+  // The order's own page, opened directly: make a task, finish it, and then sharing is the main thing again.
+  await part('an order\'s page', async () => {
+    const d = await open(); await go(d, 'tasks'); const id = (await d.locator('[data-item^="order:"]').first().getAttribute('data-item')).slice(6); await go(d, `job/${encodeURIComponent(id)}`);
+    ok((await solid(d, '#page')).join() === 'Make a task', 'a late order\'s page asks for a task, once', await solid(d, '#page')); ok(!/Open the order/.test(await text(d, '#page')), 'and does not offer to open itself');
+    await d.click('#page .nstep'); await d.waitForTimeout(400); ok(await text(d, '#page .nstep') === 'Mark done' && await d.locator('#undoBar').count() === 1 && /nstep/.test(await focus(d)), 'then to finish it, with Undo, and focus on it', await focus(d));
+    await d.click('#page .nstep'); await d.waitForTimeout(400); await d.mouse.move(0, 0); await d.waitForTimeout(300); ok((await solid(d, '#page')).join() === 'Share with the customer' && !(await d.locator('#page .nstep').count()), 'and with nothing left, sharing is the main button', await solid(d, '#page'));
+  });
+  // A mobile robot's record, and the panels of one at its normal.
+  await part('records in the mixed demo', async () => {
+    const m = await open('mixed'), calm = await m.evaluate(() => [...document.querySelectorAll('#ovFloor .fv-item')].find(e => /^AMR-/.test(e.dataset.id) && !/Act now|Watch|Service|due/i.test(e.getAttribute('aria-label'))).dataset.id);
+    await go(m, 'fleet/AMR-008'); ok((await solid(m, '#page .phead')).length === 1, 'a mobile robot with a problem has one solid button in its head', await solid(m, '#page .phead'));
+    await m.click('#page .phead .nstep'); await m.click('dialog [data-answer=right]'); await m.waitForTimeout(500); ok(await m.locator('#page .phead .nstep[data-item="AMR-008:Failed tasks"]').count() === 1 && (await solid(m, '#page .phead')).length === 1 && /nstep/.test(await focus(m)), 'answered, its head moves to the other problem that needs someone', await text(m, '#page .phead'));
+    await go(m, `fleet/${calm}`); ok(!(await solid(m, '#page .phead')).length && !(await m.locator('#page .phead .nstep').count()), 'one with no problem has none', await solid(m, '#page .phead'));
+    await go(m, `map?sel=${calm}`); ok((await solid(m, '#mapPanel')).join() === 'Open the full record' && !/Open its record/.test(await text(m, '#mapPanel')), 'on the map, one way to its record', await text(m, '#mapPanel'));
+    await go(m, 'robots/20235300901'); ok((await solid(m, '#vpanel')).join() === 'Open the full record' && (await text(m, '#vpanel')).match(/full record/gi).length === 1, 'and in the robot panel', await text(m, '#vpanel'));
+  });
+  // George's page.
+  await part('George\'s page', async () => {
+    const d = await open(), tasks = async () => { await go(d, 'tasks'); return d.locator('.wk-grp:has(#wkOpen) .wk-row').count(); }, before = await tasks(); await go(d, 'agent');
+    const cards = await d.locator('.ax-card').count(); ok(cards > 1 && (await solid(d, '.ax-cards')).length === 1 && await d.locator('.ax-cards [data-job-no]').count() === cards, 'George\'s cards: one solid button among them, each can be dismissed', await solid(d, '.ax-cards'));
+    await d.locator('.ax-card .nstep').first().click(); await d.waitForTimeout(200); if (await dialogs(d)) await d.click('dialog [data-answer=right]'); await d.waitForTimeout(500);
+    ok(await d.locator('#undoBar').count() === 1, 'approving there offers Undo', await text(d, '.ax-thread'));
+    ok(await tasks() === before + 1, 'and makes one task');
+  });
+  await part('a late order, from Tasks', async () => {
   await go(q, 'tasks'); const o = q.locator('[data-item^="order:"]').first(); ok((await o.locator('.nstep').innerText()).trim() === 'Open the order', 'a late order opens'); await o.locator('.nstep').click(); await q.waitForSelector('#jobShareBtn'); await q.waitForTimeout(200);
   ok((await solid(q, '#page')).join() === 'Make a task', 'and its own page asks for the next step, once', await solid(q, '#page')); await q.click('#page .nstep'); await q.waitForTimeout(400); ok(await text(q, '#page .nstep') === 'Mark done', 'which is then to finish it');
+  });
   await go(q, 'overview'); await q.evaluate(() => { const has = new Set([...document.querySelectorAll('#ovMargin [data-pick]')].map(e => e.dataset.pick)); [...document.querySelectorAll('#ovFloor .fv-item')].find(e => !has.has(e.dataset.id) && !/Act now|Watch|Service|due/i.test(e.getAttribute('aria-label'))).dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await q.waitForSelector('#ovCard');
   ok((await solid(q, '#ovCard')).join() === 'Open the full record', 'one at its normal opens its record', await solid(q, '#ovCard'));
   const errs = all.flatMap(x => x.errs); ok(!errs.length, 'no errors', errs[0]);
