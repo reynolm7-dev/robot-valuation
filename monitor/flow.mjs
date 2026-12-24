@@ -159,7 +159,7 @@ export function waiting({ parts, stations, now, cfg, flow = null }) {
       const x = a.hours.get(t), y = b.hours.get(t);
       if (!x && !y) { if (plannedAt(t, cfg)) gaps++; continue; }
       // In a long stop one missing hour is shown as a gap, not a reason to drop the whole count.
-      if (!x || !y) { if (long) { if (plannedAt(t, cfg)) gaps++; } else missed[x ? 1 : 0]++; continue; }
+      if (!x || !y) { if (long) { if (plannedAt(t, ownShifts(x ? b : a, cfg))) gaps++; } else missed[x ? 1 : 0]++; continue; }
       w = Math.max(0, w + x.n - y.n); made += y.n; n++;
     }
     const k = missed[0] ? 0 : 1;
