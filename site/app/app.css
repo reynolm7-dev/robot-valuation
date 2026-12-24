@@ -2983,7 +2983,7 @@ body.tvmode .shell { display: block }
 .fl .ftable tbody th { text-align: left; vertical-align: top }
 .fl .ftable td { vertical-align: top }
 .fl-how { margin-top: 8px }
-.fl-how summary { min-height: 44px; display: flex; align-items: center; cursor: pointer }
+.fl-how summary, .fl-also summary { padding: 12px 0; cursor: pointer }
 .fl-how p { max-width: 70ch }
 .fl-why { max-width: 70ch; padding-left: 18px }
 .fl-why li { margin: 0 0 6px }
@@ -3005,7 +3005,6 @@ body.tvmode .shell { display: block }
 .fl-row .fl-wide { flex-basis: 100% }
 .fl-min input { width: 130px }
 .fl-also { flex: 1 1 100% }
-.fl-also summary { min-height: 44px; display: flex; align-items: center; cursor: pointer }
 .fl-also div { display: flex; flex-wrap: wrap; gap: 4px 16px }
 .fl-also label.check { min-height: 44px }
 .fl-bar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-end; margin: 0 0 var(--space-4) }

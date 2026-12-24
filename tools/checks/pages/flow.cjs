@@ -14,7 +14,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.goto(`${BASE}app/?demo=1#/flow`); await p.waitForSelector('.fl-out', { timeout: 15000 });
     ok(/At this pace .+ parts|No working hours|Needs two days/.test(await p.locator('.plead').innerText()), `${width}: the page opens on the forecast`);
     ok(await p.locator('.fl-out tbody tr').count() === 3, `${width}: each robot has a forecast`);
-    ok(/At least this many|can't be worked out/.test(await p.locator('.fl').innerText()), `${width}: what waits is shown or explained`);
+    ok(await p.locator('.fl section:nth-of-type(2) :is(tbody tr, .fl-why li, .empty)').count() > 0, `${width}: what waits is shown or explained`);
     ok(await p.locator('#page h1').count() === 1, `${width}: one heading`); await fits('the output view');
 
     await go('#/flow/parts', '.fl-parts');

@@ -57,8 +57,10 @@ export function weekOf(now, timezone) {
 // the planned hours of the last 28 days. The range is what 8 in 10 stretches of that many planned hours really made, so a
 // robot that varies gets a wide one. An hour with no reading counts as nothing made, as on the scorecard.
 export const HISTORY_DAYS = 28, ENOUGH_HOURS = 16;
+// The shifts as one station works them: an unattended shift it never runs isn't one of its own.
+export const ownShifts = (station, cfg) => station.raw ? shiftsFor(station.raw, cfg) : cfg;
 export function forecast(station, { now, span, cfg }) {
-  const own = station.raw ? shiftsFor(station.raw, cfg) : cfg;
+  const own = ownShifts(station, cfg);
   const first = Math.min(...station.hours.keys());
   let made = 0, left = 0, gaps = 0; const past = [];
   if (span) for (let t = hourOf(span.from); t < span.to; t += HOUR) {
@@ -100,12 +102,13 @@ export const MATCH = 0.15, CLOSE = 0.05, MATCH_DAYS = 14;
 // (scrap, parts moved by hand and what was already there at the start are not in the counts). hours: that many at the pace of
 // the station they wait for. sure: 'fairly' when the two counts agreed within 5% over 14 days, 'rough' within 15%; above that
 // they aren't passing the same parts and why says so. flow: settings.flow.
-export function waiting({ parts, stations, now, cfg, span = shiftNow(now, cfg), flow = null }) {
+export function waiting({ parts, stations, now, cfg, flow = null }) {
   const by = new Map(stations.map(s => [s.id, s])), name = id => by.get(id)?.name || id;
-  // The shift running now, or else the last one that ran.
-  const since = span?.running ? span : lastSpan(stations, now, cfg);
   return linkPairs(parts).map(pair => {
-    const out = { from: pair.from, to: pair.to, fromName: name(pair.from), toName: name(pair.to), parts: pair.parts, atLeast: null, hours: null, sure: null, why: null, since: since?.from ?? null, until: since ? Math.min(since.to, now) : null };
+    // The shift running now, or else the last one both of them ran.
+    const two = [by.get(pair.from), by.get(pair.to)];
+    const since = two.every(x => x?.hours.size) ? shiftsBack(two, { now, cfg }).find(s => two.every(x => [...x.hours.keys()].some(t => t >= s.from && t < s.to))) : null;
+    const out = { from: pair.from, to: pair.to, fromName: name(pair.from), toName: name(pair.to), parts: pair.parts, atLeast: null, hours: null, sure: null, why: null, since: since?.from ?? null, until: since?.to ?? null };
     const no = why => ({ ...out, why });
     if (flow === 'cells') return no('Settings says these are separate cells, so parts don\'t pass from one to the other');
     const a = by.get(pair.from), b = by.get(pair.to);
@@ -117,7 +120,7 @@ export function waiting({ parts, stations, now, cfg, span = shiftNow(now, cfg), 
     if (!na || !nb) return no(`${!na ? a.name : b.name} has no counts in the last ${MATCH_DAYS} days`);
     const apart = Math.abs(na - nb) / Math.max(na, nb);
     if (apart > MATCH) return no(`In ${MATCH_DAYS} days ${a.name} counted ${na.toLocaleString('en-IE')} and ${b.name} ${nb.toLocaleString('en-IE')}: they aren't passing the same parts one for one`);
-    if (!since) return no('No shift has run yet');
+    if (!since) return no('There is no recent shift with readings from both');
     let w = 0, made = 0, n = 0;
     for (let t = since.from; t < out.until; t += HOUR) {
       const x = a.hours.get(t), y = b.hours.get(t);
@@ -125,14 +128,9 @@ export function waiting({ parts, stations, now, cfg, span = shiftNow(now, cfg), 
       if (!x || !y) return no(`There is no reading from ${!x ? a.name : b.name} for part of this shift`);
       w = Math.max(0, w + x.n - y.n); made += y.n; n++;
     }
-    if (!n) return no('Neither station has a reading for this shift');
     const rate = made / n;
     return { ...out, atLeast: Math.round(w), hours: rate ? w / rate : null, sure: apart <= CLOSE ? 'fairly' : 'rough' };
   });
-}
-function lastSpan(stations, now, cfg) {
-  const s = shiftsBack(stations, { now, cfg, days: 8 })[0];
-  return s && { from: s.from, to: s.to };
 }
 
 // With no parts yet, the order in Settings (settings.line, and lineOf where there are two) is the route to count along.

@@ -58,21 +58,21 @@ test('what waits is counted only where one station feeds one other', () => {
 });
 
 test('waiting is at least what went in and did not come out since the shift started', () => {
-  const now = mon + 14 * DAY + 11 * H, span = shiftNow(now, cfg);
+  const now = mon + 14 * DAY + 11 * H;
   const a = series(k => k >= 80 ? 12 : 10, mon, now, 'a'), b = series(() => 10, mon, now, 'b');
-  const [w] = waiting({ parts: [part('p', 'a', 'b')], stations: [a, b], now, cfg, span });
+  const [w] = waiting({ parts: [part('p', 'a', 'b')], stations: [a, b], now, cfg });
   assert.equal(w.atLeast, 6); assert.equal(w.sure, 'fairly'); assert.ok(Math.abs(w.hours - 0.6) < 0.01);
-  const cells = waiting({ parts: [part('p', 'a', 'b')], stations: [a, b], now, cfg, span, flow: 'cells' });
+  const cells = waiting({ parts: [part('p', 'a', 'b')], stations: [a, b], now, cfg, flow: 'cells' });
   assert.match(cells[0].why, /separate cells/); assert.equal(cells[0].atLeast, null);
 });
 
 test('waiting is not known when counts differ too much, or an hour has no reading', () => {
-  const now = mon + 14 * DAY + 11 * H, span = shiftNow(now, cfg), parts = [part('p', 'a', 'b')];
+  const now = mon + 14 * DAY + 11 * H, parts = [part('p', 'a', 'b')];
   const a = series(() => 10, mon, now, 'a');
-  assert.match(waiting({ parts, stations: [a, series(() => 5, mon, now, 'b')], now, cfg, span })[0].why, /one for one/);
+  assert.match(waiting({ parts, stations: [a, series(() => 5, mon, now, 'b')], now, cfg })[0].why, /one for one/);
   const gap = series(() => 10, mon, now, 'b'); gap.hours.delete(mon + 14 * DAY + 9 * H);
-  assert.match(waiting({ parts, stations: [a, gap], now, cfg, span })[0].why, /no reading/);
-  assert.match(waiting({ parts, stations: [a, { id: 'b', name: 'B', hours: new Map() }], now, cfg, span })[0].why, /no counts/);
+  assert.match(waiting({ parts, stations: [a, gap], now, cfg })[0].why, /no reading/);
+  assert.match(waiting({ parts, stations: [a, { id: 'b', name: 'B', hours: new Map() }], now, cfg })[0].why, /no counts/);
 });
 
 test('past shifts are listed newest first, and an hour is told in words', () => {
@@ -119,7 +119,7 @@ test('the demo shows what waits in three factories and says why not in the weldi
     const data = demoSite({ factory, now }), c = siteSettings(data.settings), by = new Map();
     for (const h of data.hours) by.set(h.robot.serial, [...(by.get(h.robot.serial) || []), h]);
     const stations = [...[...by].map(([id, hs]) => robotSeries(id, id, hs)), ...data.machines.reduce((m, h) => m.set(h.machine.id, [...(m.get(h.machine.id) || []), h]), new Map())].map(x => Array.isArray(x) ? machineSeries(x[0], x[0], x[1]) : x);
-    const list = waiting({ parts: demoParts(data), stations, now, cfg: c, span: shiftNow(now, c) }), known = list.filter(x => x.atLeast != null);
+    const list = waiting({ parts: demoParts(data), stations, now, cfg: c }), known = list.filter(x => x.atLeast != null);
     if (factory === 'welding') { assert.equal(known.length, 0); assert.ok(list.every(x => x.why)); }
     else assert.ok(known.length >= 1, `${factory}: ${list.map(x => x.why)}`);
   }
@@ -145,4 +145,21 @@ test('the demo instructions are valid and point at things the factory has', () =
     const ids = new Set([...data.hours.map(h => `station:${h.robot.serial}`), ...data.machines.map(m => `station:${m.machine.id}`), ...demoParts(data).map(p => `part:${p.id}`)]);
     for (const x of demoInstructions(data, 1e9)) { assert.ok(ids.has(x.about), `${factory}: ${x.about}`); assert.deepEqual(checkInstruction(x).errors, []); }
   }
+});
+
+import { ownShifts } from './flow.mjs';
+
+test('a robot that does not work an unattended shift is forecast for its own next shift', () => {
+  const c = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Day', from: '08:00', to: '16:00' }, { name: 'Night', from: '22:00', to: '06:00' }], unattended: ['Night'] });
+  const hours = Array.from({ length: 48 }, (_, k) => mon + k * H).filter(t => new Date(t * 1000).getUTCHours() >= 8 && new Date(t * 1000).getUTCHours() < 16)
+    .map(t => ({ periodFrom: new Date(t * 1000).toISOString(), summary: { samples: 1, productiveShare: 0.9, poweredMinutes: 60, cycles: [[t, 1]] } }));
+  const own = ownShifts(robotSeries('a', 'A', hours), c), next = shiftNow(mon + 2 * DAY + 23 * H, own);
+  assert.deepEqual([next.name, next.running], ['Day', false]);
+});
+
+test('what waits is read from the last shift both stations ran, not a night neither worked', () => {
+  const c = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Day', from: '08:00', to: '16:00' }, { name: 'Night', from: '22:00', to: '06:00' }] });
+  const now = mon + 14 * DAY + 23 * H, a = series(() => 10, mon, now, 'a'), b = series(() => 10, mon, now, 'b');
+  const [w] = waiting({ parts: [part('p', 'a', 'b')], stations: [a, b], now, cfg: c });
+  assert.equal(w.atLeast, 0); assert.equal(w.since, mon + 14 * DAY + 8 * H);
 });
