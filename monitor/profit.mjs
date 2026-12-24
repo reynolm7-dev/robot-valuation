@@ -13,6 +13,7 @@ import { cycleStarts } from './business.mjs';
 const HOUR = 3600, DAY = 86400;
 const start = h => h.from ?? Date.parse(h.periodFrom) / 1000;
 const num = v => +v > 0 ? +v : 0, cents = v => Math.round(v * 100) / 100;
+const count = v => v.toLocaleString('en-IE', { maximumFractionDigits: 1 });
 const sum = (xs, f) => xs.reduce((n, x) => n + f(x), 0);
 const eur = (v, dp = 0) => `€${v.toLocaleString('en-IE', { minimumFractionDigits: dp, maximumFractionDigits: dp })}`;
 const hrs = v => `${v.toLocaleString('en-IE', { maximumFractionDigits: v < 10 ? 1 : 0 })} h`;
@@ -32,6 +33,26 @@ export function monthSpend(rec) {
   return { total: sum(COSTS, ([k]) => num(rec[k])), shared: cents(sum(COSTS.filter(([k]) => k !== 'materials'), ([k]) => num(rec[k])) * share / 100), share };
 }
 export const monthBefore = (months, ym) => [...months].filter(m => m.month <= ym).sort((a, b) => b.month.localeCompare(a.month))[0] || null;
+const monthAfter = (ym, k = 1) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 1 + k, 1)).toISOString().slice(0, 7);
+// The month "Add a month" starts at: the first one not entered, from the earliest entered; with none, the last month.
+export function newMonth(months, now) {
+  const have = new Set(months.map(m => m.month));
+  let ym = [...have].sort()[0] || monthAfter(monthOf(now), -1);
+  while (have.has(ym)) ym = monthAfter(ym);
+  return ym;
+}
+// The record to save for a month. shown: what each field of the form held when it was drawn. A field left as it was
+// changes nothing that is kept; only one the person emptied takes a kept figure away.
+export function monthRecord(was, month, typed, shown) {
+  const rec = { ...was, id: was?.id || `cost-${month}`, month };
+  for (const k of [...COSTS.map(c => c[0]), 'share']) {
+    const v = String(typed[k] ?? '');
+    if (v === String(shown[k] ?? '')) continue;
+    if (v === '') delete rec[k]; else rec[k] = +v;
+  }
+  return rec;
+}
+const andList = L => L.length < 2 ? L.join('') : `${L.slice(0, -1).join(', ')} and ${L.at(-1)}`;
 
 // ---- Orders ----------------------------------------------------------------------------------------------------
 // The clock hours one cell was on an order: planned hours, and hours outside its shifts in which it still ran.
@@ -114,31 +135,38 @@ export function costOrders(orders, ctx) {
       let planned = 0, running = 0;
       for (const s of c.slices) { const part_ = s.frac / Math.max(1, used.get(`${c.r.serial}|${s.t}`)); planned += part_; running += part_ * s.run; }
       out.planned += planned; out.running += running;
+      if (c.r !== own && lastHour(c.r) < o.to - SILENT) out.missing.push(`No reading from ${c.r.name} since ${day(lastHour(c.r))}: its planned hours after that are charged as if it was on the order`);
       const rate = rates[c.r.serial];
       if (rate?.perHour == null) { out.missing.push(`Robot costs for ${c.r.name}`); continue; }
       out.lines.push({ key: `robot:${c.r.serial}`, label: c.r.name, eur: cents(planned * rate.perHour), basis: rate.typical ? 'estimated' : 'calculated',
         working: `${hrs(planned)} on this order (ran ${hrs(running)}) × ${eur(rate.perHour, 2)} a planned hour, the Financials figure${rate.typical ? ', from typical robot costs' : ''}` });
     }
-    // Material: what was recorded as used on this order, or else what the part says each one needs, times the parts made.
-    const recorded = moves.filter(m => m.order === job.id && (m.why === 'used' || m.why === 'waste'));
-    const needs = recorded.length ? recorded.map(m => ({ item: m.item, qty: Math.abs(+m.qty || 0) })) : (part?.material || []).map(m => ({ item: m.item, qty: num(m.qty) * made }));
-    if (!needs.length) out.missing.push('Material: none is entered for this part');
-    else {
+    // Material: what the part says each one needs, times the parts made. What was recorded as used on the order replaces
+    // that for the items it names; what was recorded as waste comes on top.
+    const logged = why => { const by = new Map(); for (const m of moves) if (m.order === job.id && m.why === why) by.set(m.item, (by.get(m.item) || 0) + Math.abs(+m.qty || 0)); return by; };
+    const asUsed = logged('used'), waste = logged('waste'), recipe = new Map();
+    for (const m of part?.material || []) recipe.set(m.item, (recipe.get(m.item) || 0) + num(m.qty) * made);
+    if (!recipe.size && !asUsed.size) out.missing.push('Material: none is entered for this part');
+    const needs = [...new Set([...recipe.keys(), ...asUsed.keys(), ...waste.keys()])].map(item => ({ item, base: asUsed.get(item) ?? recipe.get(item) ?? 0, waste: waste.get(item) || 0, logged: asUsed.has(item) }))
+      .map(n => ({ ...n, qty: n.base + n.waste }));
+    if (needs.length) {
       let total = 0; const said = [];
       for (const n of needs) {
         const item = items.find(i => i.id === n.item);
         if (item?.cost == null || item.cost === '') { const m = `Material: no cost for ${item?.name || 'one item'}`; if (!out.missing.includes(m)) out.missing.push(m); continue; }
-        total += n.qty * +item.cost; said.push(`${n.qty.toLocaleString('en-IE', { maximumFractionDigits: 1 })} ${item.name} × ${eur(+item.cost, 2)}`);
+        total += n.qty * +item.cost; said.push(`${count(n.qty)} ${item.name} × ${eur(+item.cost, 2)}${n.waste ? ` (${count(n.waste)} recorded as waste)` : ''}`);
       }
-      if (said.length) out.lines.push({ key: 'material', label: 'Material', eur: cents(total), basis: 'calculated', working: `${said.join(', ')}. ${recorded.length ? 'Quantities recorded as used on this order.' : `What the part needs, for the ${made.toLocaleString('en-IE')} parts made.`}` });
+      if (said.length) out.lines.push({ key: 'material', label: 'Material', eur: cents(total), basis: 'calculated', working: `${said.join(', ')}. ${[needs.some(n => n.logged) && `Recorded as used on this order: ${andList(needs.filter(n => n.logged).map(n => items.find(i => i.id === n.item)?.name || 'one item'))}.`,
+        needs.some(n => !n.logged && n.base) && `What the part needs, for the ${made.toLocaleString('en-IE')} parts made.`].filter(Boolean).join(' ')}` });
     }
     const month = monthBefore(months, monthOf(o.to));
     if (month && !(cellHoursAMonth > 0)) out.missing.push('Wages, rent and other factory costs: no planned hours on the cells to share them over');
     else if (month) {
-      const m = monthSpend(month), rate = m.shared / cellHoursAMonth;
-      out.lines.push({ key: 'factory', label: 'Wages, rent and other factory costs', eur: cents(out.planned * rate), basis: 'calculated',
+      const m = monthSpend(month), rate = m.shared / cellHoursAMonth, shared = COSTS.filter(([k]) => k !== 'materials'), blank = shared.filter(([k]) => month[k] === undefined || month[k] === '');
+      if (blank.length) out.missing.push(`${andList(blank.map(([, l], i) => i ? l.toLowerCase() : l))}: not entered for ${monthName(month.month)}`);
+      if (blank.length < shared.length) out.lines.push({ key: 'factory', label: 'Wages, rent and other factory costs', eur: cents(out.planned * rate), basis: 'calculated',
         working: `${hrs(out.planned)} of cell time × ${eur(rate, 2)} an hour: ${eur(m.shared)} for ${monthName(month.month)}${m.share < 100 ? ` (${m.share}% of the month's costs)` : ''} over ${hrs(cellHoursAMonth)} planned on the cells in a month` });
-    } else out.missing.push('Wages, rent and other factory costs: no month entered');
+    } else out.missing.push(`Wages, rent and other factory costs: no month entered for ${monthName(monthOf(o.to))} or earlier`);
     for (const s of part?.route || []) if (s.station && !robots.some(r => r.serial === s.station)) out.missing.push(`Machine time on ${stations[s.station] || 'a machine'}: machine costs aren't entered`);
     out.cost = cents(sum(out.lines, l => l.eur));
     out.perPart = out.cost / made;
@@ -161,6 +189,15 @@ function group(orders, keyOf) {
 }
 export const byProduct = orders => group(orders, o => o.name);
 export const byLine = (orders, lines) => lines.length ? group(orders, o => lines.includes(o.line) ? o.line : null) : [];
+// What the parts page says first. A part with no price has nothing to set its cost against, and is never called fine.
+export function partsLead(products) {
+  if (!products.length) return 'Nothing has been made against an order yet, so there is no cost a part to go by.';
+  const low = products.filter(p => p.left != null && p.left < 0), none = products.filter(p => p.left == null).length;
+  const rest = none ? ` ${none === 1 ? 'One part has' : `${none} parts have`} no price to compare with.` : '';
+  if (low.length) return `${low.length === 1 ? `${low[0].name} is` : `${low.length} parts are`} priced below what ${low.length === 1 ? 'it has' : 'they have'} cost to make.${rest}`;
+  if (none === products.length) return 'No part has a price, so there is no price to compare its cost with.';
+  return none ? `Of the parts with a price, none is priced below what it has cost, as far as costs are counted.${rest}` : 'Every part made so far is priced at or above what it has cost, as far as costs are counted.';
+}
 // The least to charge for a part made before: what the counted costs came to for each one, rounded up to a cent.
 export const floorPrice = p => p.made > 0 ? Math.ceil(p.cost / p.made * 100 - 1e-6) / 100 : null;
 
@@ -193,24 +230,25 @@ export function agreementNow(a, now) {
 }
 
 // ---- The next robot --------------------------------------------------------------------------------------------
-// What each present robot ran a week, over its last four weeks of readings (fewer if it is newer).
+// What each present robot ran a week, over its last four weeks of readings (fewer if it is newer). A robot with less
+// than a full week of them has no yearly figure, as on Financials.
 export function weeklyRun(robots, end) {
   return robots.flatMap(r => {
     if (!r.hours.length) return [];
     // A silent robot is counted up to its last reading: days with none are not days it stood still.
     const to = end - lastHour(r) > SILENT ? Math.ceil(lastHour(r) / DAY) * DAY : end, from = Math.max(Math.floor(firstHour(r) / DAY) * DAY, to - 28 * DAY), days = (to - from) / DAY;
-    if (days < 1) return [];
+    if (to - firstHour(r) < 7 * DAY - HOUR) return [];
     const m = measured(r.hours, from, to), weeks = [];
     for (let at = to; at - 7 * DAY >= from; at -= 7 * DAY) weeks.push(measured(r.hours, at - 7 * DAY, at).runHours);
     return [{ serial: r.serial, name: r.name, runHours: m.runHours, kwh: m.kwh, days, from, to, hoursWeek: m.runHours / days * 7, weeks }];
   });
 }
 // Low, middle and high: another robot run as much as the one here that ran least, the middle one and the one that ran most.
-// With one robot, its quietest, middle and busiest week. The sum is the Money page's: the work it stands in for, less its
+// With one robot, its quietest, middle and busiest week; under three weeks of readings it has one case, not three. The sum is the Money page's: the work it stands in for, less its
 // electricity and running costs, against what it costs. null without a robot to go by.
 export function nextRobot(run, { price = 0, people = 0, rate = 0, runEurPerMonth = 0, eurPerKwh = 0 } = {}) {
   if (!run.length) return null;
-  const one = run.length === 1 && run[0].weeks.length > 1;
+  const one = run.length === 1 && run[0].weeks.length >= 3, single = run.length === 1 && !one;
   const list = one ? run[0].weeks.map(h => ({ name: run[0].name, hoursWeek: h })) : [...run];
   list.sort((a, b) => a.hoursWeek - b.hoursWeek);
   const measuredKwh = run.filter(x => x.kwh != null), hoursWithKwh = sum(measuredKwh, x => x.runHours), kwhAnHour = hoursWithKwh ? sum(measuredKwh, x => x.kwh) / hoursWithKwh : null;
@@ -218,17 +256,27 @@ export function nextRobot(run, { price = 0, people = 0, rate = 0, runEurPerMonth
     const hoursYear = x.hoursWeek * 365 / 7, labour = hoursYear * people * rate, energy = hoursYear * (kwhAnHour || 0) * eurPerKwh, other = runEurPerMonth * 12, cash = labour - energy - other;
     return { from: x.name, hoursWeek: x.hoursWeek, hoursYear, labour, energy, other, cash, payback: price > 0 && cash > 0 ? price / cash : null };
   };
-  return { low: at(list[0]), mid: at(list[(list.length - 1) >> 1]), high: at(list.at(-1)), kwhAnHour, oneRobot: run.length === 1 };
+  return { low: at(list[0]), mid: at(list[(list.length - 1) >> 1]), high: at(list.at(-1)), kwhAnHour, oneRobot: run.length === 1, single };
 }
 // What a robot returned against what was expected of it (cash freed a year, low, middle and high).
 export function caseResult(expected, actual) {
   const v = actual?.perYear, { low, mid, high } = expected || {};
   if (v == null || mid == null) return null;
+  if (low === high) return { against: v < low ? 'below the case' : v > high ? 'above the case' : 'at the case', short: v < low };
   return { against: v < low ? 'below the low case' : v > high ? 'above the high case' : v < mid ? 'between the low and middle case' : 'between the middle and high case', short: v < low };
 }
 
+// The period a plan is set against: from the robot's first reading to where Money ends (the site's last reading).
+export function planSpan(robots, serial) {
+  const r = robots.find(x => x.serial === serial); if (!r?.hours.length) return null;
+  const to = Math.max(...robots.map(lastHour)), first = Math.min(...robots.map(firstHour)), from = firstHour(r), last = lastHour(r), whole = from - first < DAY;
+  // A robot there from the start is counted over Money's own period, so the two show the same figures.
+  return { from: whole ? first : from, to, whole, quiet: to - last > SILENT ? last : null, enough: last - from >= 7 * DAY - HOUR };
+}
+
 // ---- First-hour setup ------------------------------------------------------------------------------------------
-// The settings with the form's answers in them. Everything the form doesn't show is kept as it was.
+// The settings with the form's answers in them. Everything the form doesn't show is kept as it was. A labour rate the
+// person did not touch is not in ans: the one already saved stays, the older money.labourEurPerHour included.
 // ans: { shifts: [{ was, name, from, to, days }], eurPerStoppedHour, labourEurPerHour, people: { [serial]: share or null } }.
 // figs: each robot's figures as the pages use them now (command.js moneyFigs), so saving a share keeps its price and date.
 export function setupSettings(raw, ans, figs) {
@@ -237,12 +285,14 @@ export function setupSettings(raw, ans, figs) {
     const name = String(s.name || '').trim(); if (!name) continue;
     if (!s.from || !s.to) throw new Error(`Choose when ${name} starts and ends, then save again.`);
     if (!s.days?.length) throw new Error(`Tick at least one working day for ${name}, then save again.`);
-    shifts.push({ name, from: s.from, to: s.to, ...(s.days.length < 7 ? { days: s.days } : {}) });
+    const { days: _days, ...old } = (raw.shifts || []).find(x => x.name === s.was) || {};
+    shifts.push({ ...old, name, from: s.from, to: s.to, ...(s.days.length < 7 ? { days: s.days } : {}) });
     if ((raw.unattended || []).includes(s.was)) unattended.push(name);
   }
   if (shifts.length) out.shifts = shifts; else delete out.shifts;
   if (unattended.length || raw.unattended) out.unattended = unattended;
-  for (const k of ['eurPerStoppedHour', 'labourEurPerHour']) if (num(ans[k])) out[k] = +ans[k]; else delete out[k];
+  const labour = ans.labourEurPerHour === undefined ? raw.labourEurPerHour ?? raw.money?.labourEurPerHour : ans.labourEurPerHour;
+  for (const [k, v] of [['eurPerStoppedHour', ans.eurPerStoppedHour], ['labourEurPerHour', labour]]) if (num(v)) out[k] = +v; else delete out[k];
   const robots = structuredClone(figs.robots || {}); let changed = false;
   for (const [serial, v] of Object.entries(ans.people || {})) {
     const was = robots[serial]?.people ?? null, now = num(v) || null;
@@ -261,11 +311,11 @@ export function setupSettings(raw, ans, figs) {
 export function attention({ orders = [], agreements = [], months = [], now }) {
   const out = [], add = (id, name, title, fact, next, href) => out.push({ id: `profit:${id}`, source: 'profit', sev: 'warn', name, title, fact, next, href });
   for (const o of orders) if (o.left < 0) add(`order:${o.id}`, o.name, `${o.name} is costing more than its price`,
-    `${o.made.toLocaleString('en-IE')} parts made, ${eur(-o.left)} short of what they cost${o.status === 'done' ? '' : ' so far'}.`, 'Check its price against the floor price.', `#/profit/order/${encodeURIComponent(o.id)}`);
+    `${o.made.toLocaleString('en-IE')} parts made, ${eur(-o.left)} short of what they cost${o.status === 'done' ? '' : ' so far'}.`, 'Look at the price.', `#/profit/order/${encodeURIComponent(o.id)}`);
   for (const a of agreements) {
     const x = agreementNow(a, now);
     if (x && x.daysLeft >= 0 && x.daysLeft <= 90) add(`agreement:${a.id}`, a.name, `${a.name} ends in ${x.daysLeft} days`,
-      `The ${a.kind} ends on ${day(Date.parse(x.endsAt) / 1000)}${num(a.final) ? `, with ${eur(num(a.final))} due at the end` : ''}.`, 'Decide what happens to the equipment when it ends.', '#/profit/costs');
+      `The ${a.kind} ends on ${day(Date.parse(x.endsAt) / 1000)}${num(a.final) ? `, with ${eur(num(a.final))} due at the end` : ''}.`, `Look at the ${a.kind === 'loan' ? 'loan' : 'lease'}.`, '#/profit/costs');
   }
   const d = new Date(now * 1000), last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
   if ((months.length || orders.length) && !months.some(m => m.month === last)) add(`month:${last}`, monthName(last), `${monthName(last)}'s factory costs aren't in`,

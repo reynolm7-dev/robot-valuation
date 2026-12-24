@@ -17,6 +17,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(await p.locator('#page h1').count() === 1, `${width}: one heading`);
     ok((await p.locator('.pf-orders tbody tr').count()) >= 2, `${width}: the finished and the running order are costed`);
     await fits('orders');
+    ok((await p.locator('.pf-needs a').allInnerTexts()).every(t => /^(Look at the (price|lease|loan)|Enter the month)$/.test(t)), `${width}: each need has a short next step`);
     await p.click('.pf-orders tbody a'); await p.waitForSelector('.pf-lines');
     const lines = await text();
     ok(/a planned hour, the Financials figure/.test(lines) && /Material/.test(lines) && /factory costs/.test(lines) && /Left over/.test(lines), `${width}: an order shows its working`);
@@ -30,6 +31,12 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
 
     await go('#/profit/costs', '.pf-add summary');
     await p.click('.pf-add summary >> nth=0');
+    ok(await p.inputValue('#pfMonth [name=month]') === '2026-12' && await p.inputValue('#pfMonth [name=wages]') === '', `${width}: Add a month starts at the first one not entered`);
+    await p.fill('#pfMonth [name=month]', '2026-11');
+    ok(await p.inputValue('#pfMonth [name=wages]') === '13800' && /Change November/.test(await p.locator('.pf-add summary >> nth=0').innerText()), `${width}: a month that exists loads its figures`);
+    await p.fill('#pfMonth [name=other]', '950'); await p.click('#pfMonth button'); await p.waitForFunction(() => /€950/.test(document.querySelector('.pf-months').innerText));
+    ok(/€13,800/.test(await text()) && /€2,600/.test(await text()), `${width}: saving it keeps what was not touched`);
+    await p.click('.pf-add summary >> nth=0');
     await p.fill('#pfMonth [name=month]', '2026-09'); await p.fill('#pfMonth [name=wages]', '12345'); await p.click('#pfMonth button');
     await p.waitForFunction(() => /€12,345/.test(document.querySelector('#page').innerText));
     await p.click('.pf-add summary >> nth=1');
@@ -41,6 +48,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
 
     await go('#/profit/next', '#pfNext');
     const before = await p.locator('#pfOut').innerText();
+    ok(await p.inputValue('#pfNext [name=price]') === '' && !/Pays for itself/.test(before) && (await p.locator('#pfLead').textContent()) === '' && await p.locator('#pfKeep').isHidden(), `${width}: no payback or headline before the person's own quote`);
     await p.fill('#pfNext [name=price]', '90000');
     ok(before !== await p.locator('#pfOut').innerText() && /years/.test(await p.locator('#pfLead').innerText()), `${width}: the next robot follows what is typed`);
     await p.fill('#pfKeep [name=name]', 'Cell four'); await p.click('#pfKeep button');

@@ -3003,6 +3003,7 @@ body.tvmode .shell { display: block }
 .pf-add summary { display: list-item; min-height: 44px; padding: 12px 0; box-sizing: border-box; cursor: pointer; color: var(--accent); font-weight: 600 }
 .pf-cases th[scope="row"] { text-align: left; font-weight: 500 }
 .pf-keep { align-items: end; margin: 16px 0 }
+.pf-keep[hidden] { display: none }
 .pf-keep label { min-width: 240px }
 .pf-caselist { list-style: none; margin: 0; padding: 0; max-width: 900px }
 .pf-case { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--hairline) }

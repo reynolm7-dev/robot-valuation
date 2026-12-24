@@ -6,10 +6,14 @@
 Rules:
 - A robot's cost an hour is `costsOf(rows).per[].perHour`, the Financials figure, times the planned hours each cell was on
   the order (plus hours it ran outside its shifts). An hour two orders share is split. Never work a second rate out here.
-- A returned figure for a robot is `robotMoney` since the first reading, the same as Money, "Since Halberd started".
-- Order cost = robot time + material (stock moves `used`/`waste` for the order, else the part's recipe times parts made)
-  + the month's costs other than materials, shared over the cells' planned hours in a month. Missing ones go in `missing`.
-- Price: the part's, else `eurPerPart` from Settings. No price, no profit.
+- A returned figure for a robot is `robotMoney` from its first reading to Money's end, the site's last reading (`planSpan`).
+- Order cost = robot time + material (the part's recipe times parts made; `used` moves replace it for the items they
+  name, `waste` moves add) + the month's costs other than materials, shared over the cells' planned hours in a month.
+  Missing ones go in `missing`, a blank field of an entered month included.
+- Price: the part's, else `eurPerPart` from Settings. No price, no profit, and say there is none to compare with.
+- "Add a month" starts at the first month not entered. A field left as drawn changes nothing kept (`monthRecord`).
+- Next robot: a full week of readings first; one robot under three weeks has one case. No payback or headline until
+  the person types their own quote: an earlier what-if page was hidden for running on guessed numbers.
 - Lease and loan payments are not added to orders (the robot's hour already spreads its price).
 - The setup form writes `money.robots` only when a share changed, so a demo keeps its "made up" note until then.
 

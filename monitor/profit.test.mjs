@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { siteSettings } from './shifts.mjs';
-import { partFor, costOrders, byProduct, byLine, floorPrice, monthBefore, monthSpend, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, demoCosting, attention, shareParts, monthHours } from './profit.mjs';
+import { partFor, costOrders, byProduct, byLine, floorPrice, monthBefore, monthSpend, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, demoCosting, attention, shareParts, monthHours, newMonth, monthRecord, partsLead, planSpan } from './profit.mjs';
 
 const H = 3600, DAY = 86400, iso = t => new Date(t * 1000).toISOString();
 const T0 = Date.parse('2026-12-07T00:00:00Z') / 1000;   // a Monday
@@ -54,9 +54,14 @@ test('profit shows only where there is a price: the part\'s, or else the value o
   assert.equal(s.revenue, 400); assert.equal(s.priceFrom, 'setting');
 });
 
-test('material recorded as used on the order replaces what the part says it needs', () => {
+test('material recorded as used replaces only what it names, and waste adds to the use', () => {
   const [o] = costOrders([order], ctx({ moves: [{ order: 'j1', item: 'i1', qty: 300, why: 'used' }, { order: 'j1', item: 'i1', qty: 10, why: 'waste' }, { order: 'j1', item: 'i1', qty: 1000, why: 'received' }] }));
   const m = o.lines.find(l => l.key === 'material'); assert.equal(m.eur, 155); assert.match(m.working, /recorded/);
+  const big = { ...part, material: [{ item: 'i1', qty: 2 }, { item: 'i2', qty: 1 }] }, two = [{ ...items[0], cost: 5 }, { id: 'i2', name: 'Seal', cost: 1 }];
+  const line = moves => costOrders([order], ctx({ parts: [big], items: two, moves })).find(Boolean).lines.find(l => l.key === 'material');
+  assert.equal(line([{ order: 'j1', item: 'i1', qty: 3, why: 'waste' }]).eur, 1115);   // 200 x 5 + 100 x 1 of the recipe, and the 3 wasted
+  assert.match(line([{ order: 'j1', item: 'i1', qty: 3, why: 'waste' }]).working, /3 recorded as waste/);
+  assert.equal(line([{ order: 'j1', item: 'i1', qty: 150, why: 'used' }]).eur, 850);    // the blanks as used, the seals still from the part
 });
 
 test('orders that share a cell for an hour share its cost, so no hour is charged twice', () => {
@@ -99,8 +104,9 @@ test('a loan\'s monthly payment is worked out from the contract; a lease\'s is t
 });
 
 test('the next robot: a low, middle and high case from the hours the present ones ran', () => {
-  const run = weeklyRun([...robots, { serial: 'c', name: 'Cell 3', hours: hoursOf(5, 0.75), cfg }], T0 + 7 * DAY);
-  assert.deepEqual(run.map(x => Math.round(x.hoursWeek)), [20, 20, 30]);
+  const weeks = (name, share) => ({ serial: name, name, hours: hoursOf(14, share), cfg });
+  const run = weeklyRun([weeks('Cell 1', 0.5), weeks('Cell 2', 0.5), weeks('Cell 3', 0.75)], T0 + 14 * DAY);
+  assert.deepEqual(run.map(x => Math.round(x.hoursWeek)), [28, 28, 42]);
   const n = nextRobot(run, { price: 20000, people: 0.5, rate: 30, runEurPerMonth: 100, eurPerKwh: 0.3 });
   assert.equal(n.mid.hoursWeek, run[1].hoursWeek); assert.equal(n.low.from, 'Cell 1'); assert.equal(n.high.from, 'Cell 3');
   const h = n.high.hoursYear, kwhAnHour = run.reduce((t, x) => t + x.kwh, 0) / run.reduce((t, x) => t + x.runHours, 0);
@@ -128,7 +134,7 @@ test('the setup form fills its settings and keeps every one it does not show', (
   assert.equal(out.eurPerStoppedHour, 90); assert.equal(out.labourEurPerHour, 31);
   assert.deepEqual(out.money.robots, { b: { price: 7 }, a: { people: 1 } });   // figs are what the pages use now; a cleared share goes back to typical
   assert.equal(out.eurPerPart, 3); assert.deepEqual(out.hooks, raw.hooks); assert.deepEqual(out.costs, raw.costs);
-  const bare = setupSettings({}, { shifts: [], eurPerStoppedHour: null, labourEurPerHour: null, people: {} }, { robots: {} });
+  const bare = setupSettings({}, { shifts: [], eurPerStoppedHour: null, people: {} }, { robots: {} });
   assert.deepEqual(bare, {});
   assert.throws(() => setupSettings({}, { shifts: [{ name: 'A', from: '', to: '14:00', days: ['Mon'] }], people: {} }, { robots: {} }), /A starts and ends/);
   assert.throws(() => setupSettings({}, { shifts: [{ name: 'A', from: '06:00', to: '14:00', days: [] }], people: {} }, { robots: {} }), /working day/);
@@ -145,6 +151,7 @@ test('what needs a person: an order below cost, an agreement near its end, costs
   const orders = [{ id: 'j1', name: 'Bearing caps', left: -40, made: 10, status: 'done' }];
   const out = attention({ orders, agreements: [{ id: 'g', name: 'Cell 1 lease', kind: 'lease', monthly: 100, months: 12, first: '2026-02-01' }], months: [{ month: '2026-09', wages: 1 }], now: Date.parse('2026-12-10T00:00:00Z') / 1000 });
   assert.deepEqual(out.map(x => x.id), ['profit:order:j1', 'profit:agreement:g', 'profit:month:2026-11']);
+  assert.deepEqual(out.map(x => x.next).slice(0, 2), ['Look at the price.', 'Look at the lease.']);
   assert.ok(out.every(x => x.source === 'profit' && x.sev === 'warn' && x.title && x.fact && x.next && x.href.startsWith('#/profit')));
   assert.deepEqual(attention({ orders: [], agreements: [], months: [{ month: '2026-11' }], now: Date.parse('2026-12-10T00:00:00Z') / 1000 }), []);
 });
@@ -176,6 +183,90 @@ test('the cells\' hours in a month come from their shifts, however few readings 
 });
 
 test('a silent robot\'s week is what it ran while it was sending, not nothing since', () => {
-  const [r] = weeklyRun([robots[0]], T0 + 60 * DAY);
-  assert.ok(r.hoursWeek > 19, String(r.hoursWeek));
+  const [r] = weeklyRun([{ ...robots[0], hours: hoursOf(10) }], T0 + 60 * DAY);
+  assert.ok(r.hoursWeek > 27, String(r.hoursWeek));
+});
+
+test('a new month starts at the first one not entered yet', () => {
+  const now = Date.parse('2026-12-24T12:00:00Z') / 1000, m = (...l) => l.map(month => ({ month }));
+  assert.equal(newMonth([], now), '2026-11');
+  assert.equal(newMonth(m('2026-11', '2026-10'), now), '2026-12');
+  assert.equal(newMonth(m('2026-09', '2026-11'), now), '2026-10');
+  assert.equal(newMonth(m('2026-11', '2026-12'), now), '2027-01');
+});
+
+test('saving a month never drops a kept figure the person did not clear', () => {
+  const was = { id: 'cost-2026-11', month: '2026-11', wages: 1000, rent: 200, share: 50, rev: 3 };
+  // The blank form, saved for a month that exists: only what was typed changes.
+  const blank = { wages: '', rent: '', materials: '', outside: '', other: '', share: '100' };
+  assert.deepEqual(monthRecord(was, '2026-11', { ...blank, other: '70' }, blank), { ...was, other: 70 });
+  // The month's own figures in the form, one cleared and one changed there.
+  const shown = { ...blank, wages: '1000', rent: '200', share: '50' };
+  assert.deepEqual(monthRecord(was, '2026-11', { ...shown, rent: '', wages: '1100', outside: '0' }, shown), { id: was.id, month: '2026-11', wages: 1100, outside: 0, share: 50, rev: 3 });
+  assert.deepEqual(monthRecord(undefined, '2026-12', { ...blank, rent: '10' }, blank), { id: 'cost-2026-12', month: '2026-12', rent: 10 });
+});
+
+test('a blank field in an entered month is named as not counted', () => {
+  const [o] = costOrders([order], ctx({ months: [{ month: '2026-11', rent: 200 }] }));
+  assert.match(o.missing.join('|'), /Wages, outside work and other: not entered for November 2026/);
+  const [z] = costOrders([order], ctx({ months: [{ month: '2026-11', wages: 100, rent: 0, outside: 0, other: 0 }] }));
+  assert.deepEqual(z.missing, []);
+  const [none] = costOrders([order], ctx({ months: [{ month: '2026-11', materials: 50 }] }));
+  assert.ok(!none.lines.some(l => l.key === 'factory'));
+  assert.match(none.missing.join(), /not entered for November 2026/);
+});
+
+test('an order older than the first month entered says which months would count', () => {
+  const [o] = costOrders([order], ctx({ months: [{ month: '2027-01', wages: 1 }] }));
+  assert.match(o.missing.join(), /no month entered for December 2026 or earlier/);
+});
+
+test('a cell on the route that has stopped sending is named', () => {
+  const quiet = [{ ...robots[0], hours: hoursOf(1) }, { ...robots[1], hours: hoursOf(20) }];
+  const [o] = costOrders([{ ...order, to: T0 + 12 * DAY }], ctx({ robots: quiet }));
+  assert.match(o.missing.join(), /No reading from Cell 1 since/);
+});
+
+test('a part with no price is never said to be priced at or above its cost', () => {
+  const p = (name, left) => ({ name, left });
+  assert.match(partsLead([p('A', null)]), /no price to compare/);
+  assert.doesNotMatch(partsLead([p('A', null), p('B', 5)]), /Every part|at or above/);
+  assert.match(partsLead([p('A', null), p('B', 5)]), /no price to compare/);
+  assert.match(partsLead([p('A', -1), p('B', 5)]), /^A is priced below/);
+  assert.match(partsLead([p('B', 5)]), /Every part made so far is priced at or above/);
+  assert.match(partsLead([]), /Nothing has been made/);
+});
+
+test('the next robot waits for a full week of readings, as Financials does', () => {
+  assert.deepEqual(weeklyRun([{ ...robots[0], hours: hoursOf(1) }], T0 + DAY), []);
+  assert.deepEqual(weeklyRun([robots[0]], T0 + 5 * DAY), []);
+  assert.equal(weeklyRun([robots[0]], T0 + 7 * DAY + 8 * H).length, 1);
+});
+
+test('one robot under three weeks gives one case, not three of the same', () => {
+  const short = nextRobot(weeklyRun([{ ...robots[0], hours: hoursOf(14) }], T0 + 14 * DAY), { price: 1000, people: 1, rate: 30 });
+  assert.equal(short.single, true);
+  assert.equal(short.low.hoursWeek, short.high.hoursWeek);
+  const long = nextRobot(weeklyRun([{ ...robots[0], hours: hoursOf(21) }], T0 + 21 * DAY), { price: 1000, people: 1, rate: 30 });
+  assert.equal(long.single, false);
+  assert.equal(caseResult({ low: 5, mid: 5, high: 5 }, { perYear: 5 }).against, 'at the case');
+});
+
+test('plan against result ends where Money ends', () => {
+  const late = [{ serial: 'a', hours: hoursOf(5) }, { serial: 'b', hours: hoursOf(14) }];
+  const a = planSpan(late, 'a'), b = planSpan(late, 'b');
+  assert.equal(a.to, T0 + 13 * DAY + 16 * H); assert.equal(a.to, b.to);
+  assert.equal(a.quiet, T0 + 4 * DAY + 16 * H); assert.equal(b.quiet, null);
+  assert.equal(a.enough, false); assert.equal(b.enough, true);
+  assert.equal(b.whole, true); assert.equal(b.from, T0 + 8 * H);
+});
+
+test('setup keeps the older labour rate, and every setting it does not show', () => {
+  const raw = { money: { labourEurPerHour: 40, note: 1 }, shifts: [{ name: 'Day', from: '08:00', to: '16:00', crew: 4, days: ['Mon'] }] };
+  const same = { was: 'Day', name: 'Day', from: '08:00', to: '16:00', days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
+  const kept = setupSettings(raw, { shifts: [same], people: {} }, { robots: {} });   // the rate's field untouched: not answered
+  assert.equal(kept.labourEurPerHour, 40); assert.deepEqual(kept.money, { note: 1 });
+  assert.deepEqual(kept.shifts, [{ name: 'Day', from: '08:00', to: '16:00', crew: 4 }]);
+  const cleared = setupSettings(raw, { shifts: [same], people: {}, labourEurPerHour: '' }, { robots: {} });
+  assert.equal(cleared.labourEurPerHour, undefined); assert.deepEqual(cleared.money, { note: 1 });
 });
