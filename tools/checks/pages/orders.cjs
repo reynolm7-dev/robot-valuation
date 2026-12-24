@@ -22,7 +22,10 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(/open orders? will be late|on time/.test(await p.textContent('.plead')), `${at}: the page opens with one plain sentence`);
     await fits('the list');
     const before = await stored();
+    const pressed = () => p.$$eval('[data-odsort]', bs => bs.map(b => b.getAttribute('aria-pressed')).join());
+    ok(await pressed() === 'true,false', `${at}: the list says it is by due date`, await pressed());
     await p.click('[data-odsort="pay"]'); await p.waitForSelector('.od-say');
+    ok(await pressed() === 'false,true', `${at}: and then best paying`, await pressed());
     ok(/what-if/.test(await p.textContent('.od-say')), `${at}: best paying first says it is a what-if`); await fits('best paying');
     await p.click('[data-odsort="due"]');
 

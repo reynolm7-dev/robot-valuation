@@ -149,6 +149,15 @@ test('moving again adds only what that cell made, and the record of earlier cell
   assert.ok(job.before.length <= 6); assert.equal(job.before.reduce((n, b) => n + b.made, 0), 18); assert.equal(job.qty, 100);
 });
 
+test('moving a waiting order again does not keep the first move\'s wait, but does keep the day it was due to start', () => {
+  const j = { id: 'c', name: 'C', qty: 600, robot: 'R', start: iso(now - H), due: '' };
+  const once = moveJob(j, { to: 'Q', made: 0, now, start: now + 5 * D });
+  const t = moveTurn(once, { to: 'S', rows: [{ job: once, p: { made: 0 } }], jobs: [once], book: () => ({ S: { rows: [] } }), now, from: 'Q' });
+  assert.deepEqual([t.min, t.start], [now, now]);
+  const day = now + 3 * D, ahead = { ...j, start: iso(day) }, moved = moveJob(ahead, { to: 'Q', made: 0, now, start: day + 2 * D });
+  assert.equal(moveTurn(moved, { to: 'S', rows: [{ job: moved, p: { made: 0 } }], jobs: [moved], book: () => ({ S: { rows: [] } }), now, from: 'Q' }).start, day);
+});
+
 test('a moved order measures and marks each cell by its own parts only', () => {
   const job = { id: 'a', name: 'A', qty: 1000, robot: 'R', start: iso(MON + 7 * D), before: [{ robot: 'Q', made: 200, until: MON + 7 * D }] };
   const rows = rowsOf([job]), m = measured(rows, { cfg });

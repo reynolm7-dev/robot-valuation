@@ -114,3 +114,24 @@ test('the next working day\'s parts, order by order, skipping the weekend', () =
   const fri = at('2027-01-22T20:00:00Z'), M = nextDay(schedule([orders[1]], { now: fri, rate: 10, cfg: TWO }), { now: fri, timezone: 'UTC' }); assert.equal(new Date(M.at * 1000).toISOString().slice(0, 10), '2027-01-25');
   assert.equal(nextDay(schedule(orders, { now, rate: null, cfg: TWO }), { now, timezone: 'UTC' }), null);
 });
+
+test('an order held to a later start holds back only itself: orders behind it use the free hours before it', () => {
+  const at = n => MON + n * 86400, held = { id: 'a', name: 'A', left: 800, due: at(8), from: at(7) };   // Monday next, 06:00
+  const plan = more => schedule([held, ...more], { now: MON, rate: 100, cfg });
+  const row = (s, id) => s.rows.find(r => r.id === id), span = (s, id) => [row(s, id).start, row(s, id).end];
+  const s = plan([{ id: 'c', name: 'C', left: 2000, due: at(9) }]);
+  assert.deepEqual([...span(s, 'c'), row(s, 'c').late], [MON, at(2) + 4 * H, false]);
+  assert.deepEqual(span(s, 'a'), [at(7), at(7) + 8 * H]);
+  assert.deepEqual(s.rows.map(r => r.id), ['a', 'c'], 'rows stay in queue order');
+  assert.deepEqual(s.hours.map(h => h.at), s.hours.map(h => h.at).sort((a, b) => a - b));
+  // One too big for the gap (4,000 parts) is split round the held order, which is not pushed.
+  const big = plan([{ id: 'c', name: 'C', left: 4100, due: at(9) }]);
+  assert.deepEqual([...span(big, 'a'), ...span(big, 'c')], [at(7), at(7) + 8 * H, MON, at(8) + H]);
+  assert.equal(big.hours.filter(h => h.id === 'c' && h.at < at(7)).reduce((n, h) => n + h.parts, 0), 4000);
+  // A start in the middle of an hour leaves the first part of that hour to the next order.
+  const half = schedule([{ ...held, from: MON + H / 2 }, { id: 'c', name: 'C', left: 100, due: at(9) }], { now: MON, rate: 100, cfg });
+  assert.deepEqual([...span(half, 'a'), ...span(half, 'c')], [MON + H / 2, at(1) + H / 2, MON, at(1) + H]);
+  // Late after the split: the extra hours don't count the held order's work when it can't start before that date.
+  const tight = plan([{ id: 'c', name: 'C', left: 4100, due: at(5) }, { id: 'z', name: 'Z', left: 1, due: at(20) }]);
+  assert.equal(tight.rows.find(r => r.id === 'c').extra, 1);
+});

@@ -170,7 +170,7 @@ function mainView(g, sort) {
   const done = g.rows.filter(x => x.p.status === 'done'), sent = done.filter(x => x.job.sent), waiting = done.filter(x => !x.job.sent);
   const bad = g.rows.filter(x => x.p.status === 'bad');
   return `${stoppedNotes(g)}
-${g.open.length ? `<div class="od-head"><h2>Open orders</h2>${can ? `<div class="seg" role="group" aria-label="Order the list">${[['due', 'By due date'], ['pay', 'Best paying']].map(([k, t]) => `<button type="button" data-odsort="${k}" aria-pressed="${view.sort === k}">${t}</button>`).join('')}</div>` : ''}</div>
+${g.open.length ? `<div class="od-head"><h2>Open orders</h2>${can ? `<div class="seg" role="group" aria-label="Order the list">${[['due', 'By due date'], ['pay', 'Best paying']].map(([k, t]) => `<button type="button" data-odsort="${k}" aria-pressed="${sort === k}">${t}</button>`).join('')}</div>` : ''}</div>
 ${note}<div class="tablewrap"><table class="ftable stack-sm od-table"><thead><tr><th scope="col">Order</th><th scope="col" class="n">Left to make</th><th scope="col">Finishes</th><th scope="col">Due</th><th scope="col">On this plan</th>${paying ? '<th scope="col">What-if: run in this order</th>' : ''}</tr></thead><tbody>${shown.map(row).join('')}</tbody></table></div>${priceNote}` : ''}
 ${waiting.length ? `<h2>Made, not yet sent</h2><ul class="od-done">${waiting.map(x => doneRow(g, x)).join('')}</ul>` : ''}
 ${sent.length ? `<details class="od-sent"><summary>${words(sent.length, true)} sent</summary><ul class="od-done">${sent.map(x => doneRow(g, x)).join('')}</ul></details>` : ''}

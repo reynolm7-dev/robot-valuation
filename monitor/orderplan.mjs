@@ -135,11 +135,12 @@ export function promise(trial, { jobs, book, from, cfg, days = 120 }) {
 
 // An order moved to another cell by a person. Its quantity never changes: `before` keeps what was made on each earlier cell
 // and until when, and it counts at the new cell from `start`, which is now or later, so no earlier part there is counted.
+// notBefore: the day an order was due to start, kept when it is first moved before that day.
 export function moveJob(job, { to, made, now, start = now, from = job.robot }) {
   const had = job.before || [], here = Math.max(0, made - had.reduce((n, b) => n + b.made, 0));
   let before = [...had, { robot: from, made: here, until: now }];
   if (before.length > 6) before = [{ ...before[1], made: before[0].made + before[1].made }, ...before.slice(2)];
-  return { ...job, robot: to, start: `${new Date(Math.ceil(Math.max(start, now) / 60) * 60000).toISOString().slice(0, 16)}Z`, before };
+  return { ...job, ...(!had.length && secs(job.start) > now && { notBefore: job.start }), robot: to, start: `${new Date(Math.ceil(Math.max(start, now) / 60) * 60000).toISOString().slice(0, 16)}Z`, before };
 }
 // When an order moved to a cell can start there. min: after every order the cell is still making (now when none).
 // start: its turn in that cell's plan, which is what is offered. null when the cell is making an order whose finish
@@ -147,7 +148,8 @@ export function moveJob(job, { to, made, now, start = now, from = job.robot }) {
 export function moveTurn(job, { to, rows, jobs, book, now, from }) {
   const me = rows.find(x => x.job.id === job.id), making = rows.filter(x => x.r?.serial === to && x.job.id !== job.id && x.p.status !== 'done' && x.p.status !== 'bad' && here(x.p) > 0);
   if (making.some(x => x.p.eta == null)) return null;
-  const planned = !(me.p.made > 0) && secs(job.start) > now ? secs(job.start) : now;   // an order not yet due to start waits for its day
+  // An order not yet due to start waits for its day. Once moved, `start` is the last move's time, so the day is notBefore.
+  const day = job.before ? secs(job.notBefore) : me.p.made > 0 ? NaN : secs(job.start), planned = day > now ? day : now;
   const min = Math.ceil(Math.max(now, ...making.map(x => x.p.eta)) / 60) * 60, at = Math.max(min, planned);
   const moved = moveJob(job, { to, made: me.p.made, now, start: at, from }), turn = book(jobs.map(j => j.id === job.id ? moved : j)).S.rows.find(r => r.id === job.id)?.start;
   return { min, start: Math.ceil(Math.max(at, turn ?? at) / 60) * 60 };

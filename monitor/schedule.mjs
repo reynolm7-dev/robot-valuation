@@ -21,25 +21,32 @@ export function schedule(orders, { now, rate, cfg, horizonDays = planDays(orders
     .sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)) || (b.started ? 1 : 0) - (a.started ? 1 : 0) || (a.due ?? Infinity) - (b.due ?? Infinity) || String(a.name).localeCompare(String(b.name)));
   const rows = [], hours = [];
   if (!(rate > 0)) return { rows: queue.map(o => ({ ...o, start: null, end: null, late: null, lateH: null })), hours, extraHours: null };
-  let t = Math.ceil(now / HOUR) * HOUR, room = 0, cur = null;
+  // Each order, in queue order, takes the earliest planned time still free. o.from is a moved order's new start: nothing of
+  // it is made before then, and the time before stays free for the orders behind it, which may be split: what they can
+  // make before that moment, then the moved order, then the rest of theirs. So a later start holds back only that order.
+  // free: an hour's parts still to be had, as pieces { room, top } (top: where in the hour, in parts, the piece ends).
+  const free = new Map(), pieces = h => free.get(h) ?? (plannedAt(h, cfg) ? [{ room: rate, top: rate }] : []);
   const stop = now + horizonDays * 86400;
+  let head = Math.ceil(now / HOUR) * HOUR;
   for (const o of queue) {
-    let left = o.left, start = null;
-    // o.from: a moved order's new start. Nothing of it is made before then.
-    if (o.from > (room > 0 ? cur + (1 - room / rate) * HOUR : t)) { cur = Math.floor(o.from / HOUR) * HOUR; t = cur + HOUR; room = plannedAt(cur, cfg) ? rate * (1 - (o.from - cur) / HOUR) : 0; }
-    while (left > 0 && t < stop) {
-      if (room <= 0) { while (t < stop && !plannedAt(t, cfg)) t += HOUR; if (t >= stop) break; room = rate; cur = t; t += HOUR; }
-      const take = Math.min(left, room);
-      if (start == null) start = cur + (1 - room / rate) * HOUR;
-      left -= take; room -= take;
-      hours.push({ at: cur, id: o.id, parts: take });
-      if (left <= 0) { const end = cur + (1 - room / rate) * HOUR; rows.push(finish(o, start, end)); }
+    let left = o.left, start = null, end = null;
+    while (head < stop && !pieces(head).length) { free.set(head, []); head += HOUR; }
+    for (let h = o.from > head ? Math.floor(o.from / HOUR) * HOUR : head; left > 0 && h < stop; h += HOUR) {
+      const at = o.from > h ? rate * (o.from - h) / HOUR : 0, rest = [];
+      for (let { room, top } of pieces(h)) {
+        if (left > 0 && at > top - room) { if (at >= top) { rest.push({ room, top }); continue; } rest.push({ room: room - (top - at), top: at }); room = top - at; }
+        const take = Math.min(left, room), pos = () => h + (1 - (room + (rate - top)) / rate) * HOUR;
+        if (take > 0) { start ??= pos(); left -= take; room -= take; hours.push({ at: h, id: o.id, parts: take }); if (left <= 0) end = pos(); }
+        if (room > 0) rest.push({ room, top });
+      }
+      free.set(h, h + HOUR < stop ? rest : []);
     }
-    if (left > 0) rows.push({ ...o, start, end: null, late: Number.isFinite(o.due) && o.due < stop ? true : null, lateH: null, beyond: true });
+    rows.push(left > 0 ? { ...o, start, end: null, late: Number.isFinite(o.due) && o.due < stop ? true : null, lateH: null, beyond: true } : finish(o, start, end));
   }
+  hours.sort((a, b) => a.at - b.at);
   // Extra planned hours that would bring a late order in on time, at the same rate: the hours of work past its due
   // date, on it and the orders ahead of it, counted as working hours, not clock hours. extraHours: enough for all of them.
-  rows.forEach((r, k) => { const upTo = new Set(rows.slice(0, k + 1).map(x => x.id)); r.extra = r.late && Number.isFinite(r.due) ? hours.filter(h => h.at >= r.due && upTo.has(h.id)).length : 0; });
+  rows.forEach((r, k) => { const upTo = new Set(rows.slice(0, k + 1).filter(x => x === r || !(x.from >= r.due)).map(x => x.id)); r.extra = r.late && Number.isFinite(r.due) ? hours.filter(h => h.at >= r.due && upTo.has(h.id)).length : 0; });
   return { rows, hours, extraHours: Math.max(0, ...rows.map(r => r.extra)) };
 }
 const planDays = (orders, now) => Math.min(180, Math.max(21, ...orders.filter(o => o.left > 0 && Number.isFinite(o.due)).map(o => (o.due - now) / DAY + 14)));

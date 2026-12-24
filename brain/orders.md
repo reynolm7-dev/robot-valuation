@@ -10,7 +10,9 @@
   orders with a cell of their own.
 - **Moving an order** never changes `qty`. `before` keeps what each earlier cell made; `jobProgress` adds it on.
   `start` is now or later, after anything the new cell is still making (`moveTurn`), and `schedule` makes nothing of a
-  moved order before it. "Started" in the queue means made at the cell it is on now, so a moved order waits its turn.
+  moved order before it. That holds back only the moved order: the orders behind it use the free hours first, split
+  round it if need be. A day the order was due to start is kept in `notBefore` when it is first moved (`start` then
+  says the move). "Started" in the queue means made at the cell it is on now, so a moved order waits its turn.
 - **Customer links** count in the database (`supabase/jobs.sql`), which knows nothing of `before`: after a move they show
   only the new cell's parts. The move says so first. Fix the SQL with the next database change.
 - **Today on a real site** is the clock, not the last reading; a cell with no recent readings is "not known", not stopped.
