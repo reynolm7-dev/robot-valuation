@@ -15,7 +15,7 @@ export const findingHref = issue => !issue || /^(order|line|rule):|:(service|sta
 
 // Whether an item of the inbox is a finding, to be answered and repaired, or only something to do. A rule's to-do is not one,
 // even when it names a check: the check's own problem is listed by itself, or nobody needs to answer it.
-export const isFinding = i => i.source !== 'rule' && !!findingHref(i.id);
+export const isFinding = i => i.source !== 'rule' && String(i.id).includes(':') && !!findingHref(i.id);
 
 const CURRENT = / joint current$/;
 const SAFETY = { current: j => `Look at what the ${low(j || 'arm')} meets just before it stops: a fixture, a part out of place or a cable.`,

@@ -7,7 +7,6 @@
 // unchecked (done, not yet settled), pri (1 high, 3 low), steps [{ t, ok }], inOrder, tools, parts, safety, mins.
 // Tasks saved before this have none of these and keep their meaning: open stays open, done is Completed.
 // Also here: the filter on Tasks, which lives in the address. Pure functions, no DOM.
-import { approvalOf, doneBlock } from './work.mjs';
 import { findingHref, issueKey } from './steps.mjs';
 
 export const STAGES = [['new', 'New'], ['approved', 'Approved'], ['assigned', 'Assigned'], ['progress', 'In progress'], ['verify', 'Awaiting verification'], ['done', 'Completed']];
@@ -16,6 +15,9 @@ export const JOBS_BYTES = 30_000;
 const DETAIL = ['pri', 'steps', 'inOrder', 'tools', 'parts', 'safety', 'mins', 'check'];
 const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
+// Who approved a task. Adding one or approving a suggestion is that yes; only a task added as waiting (waits) has none until
+// someone presses Approve.
+export const approvalOf = t => t.approved || (t.waits ? null : { at: t.at, by: t.by });
 // verdict: what the readings say about a repair ('checking', 'fixed' or 'still'), or null when nothing is read.
 export function stageOf(t, verdict = null) {
   if (t.state === 'done') return !t.checked && t.unchecked && verdict !== 'fixed' ? 'verify' : 'done';
@@ -125,7 +127,6 @@ export function setDetail(items, id, input) {
   if (DETAIL.some(k => k in t) && JSON.stringify(next).length > JOBS_BYTES) throw new Error('There is no room for more detail. Make it shorter, or close some jobs first.');
   return next;
 }
-export { doneBlock };
 
 // ---- The filter on Tasks ---------------------------------------------------------------------------------------------
 export const FILTERS = {

@@ -27,6 +27,7 @@ export function askRepair(x) {
 <fieldset><legend class="vh">What was done</legend>${[...WHAT, ...(x.nothing ? [NOTHING] : [])].map(w => `<label class="fixopt"><input type="radio" name="what" value="${esc(w)}" required> ${esc(w)}</label>`).join('')}</fieldset>
 <label>Note (optional) <input name="note" maxlength="120" autocomplete="off" placeholder="For example: air regulator replaced"></label>
 <label>When it was done <input name="at" type="datetime-local" value="${opened}" max="${opened}" required></label>
+<label class="fixopt"><input type="checkbox" name="tested"> The machine was tested afterwards</label>
 <details class="fixmore"><summary>Add the hours and parts it took</summary><div class="fixcost"><label>Hours of work <input name="labourH" type="number" min="0" max="1000" step="0.25" inputmode="decimal"></label><label>Parts, € <input name="partsEur" type="number" min="0" step="0.01" inputmode="decimal"></label></div></details>
 <p class="fixerr" role="alert"></p>
 <div class="askrow"><button type="button" class="secondary">Cancel</button><button type="submit">${esc(x.ok || 'Record the repair')}</button></div></form>`;
@@ -36,7 +37,7 @@ export function askRepair(x) {
     d.querySelector('button.secondary').onclick = () => end(null);
     d.addEventListener('cancel', e => { e.preventDefault(); end(null); });
     // "Nothing was done" has no time and no cost.
-    f.onchange = () => { const none = f.what.value === NOTHING; for (const n of ['note', 'at', 'labourH', 'partsEur']) f[n].disabled = none; };
+    f.onchange = () => { const none = f.what.value === NOTHING; for (const n of ['note', 'at', 'tested', 'labourH', 'partsEur']) f[n].disabled = none; };
     f.onsubmit = async e => {
       e.preventDefault();
       const s = state.data.settings, now = nowS(), work = s.work || [], fixes = s.fixes || [], err = f.querySelector('.fixerr'); err.textContent = '';
@@ -47,7 +48,7 @@ export function askRepair(x) {
           end({ nothing: true }); say('Task closed. No repair is recorded.'); return;
         }
         const at = f.at.value === opened ? now : f.at.value ? Date.parse(onFactoryClock(f.at.value, tz)) / 1000 : NaN;
-        const next = recordRepair({ work, fixes }, { serial: x.serial, checks: x.checks, l: x.l || found[0]?.worst, what: f.what.value, note: f.note.value, labourH: f.labourH.value, partsEur: f.partsEur.value, at, after }, { by: myName(), now });
+        const next = recordRepair({ work, fixes }, { serial: x.serial, checks: x.checks, l: x.l || found[0]?.worst, what: f.what.value, note: f.note.value, labourH: f.labourH.value, partsEur: f.partsEur.value, tested: f.tested.checked, at, after }, { by: myName(), now });
         await saveLists(state.data, next, `Repaired: ${x.title}. ${f.what.value}${f.note.value.trim() ? `: ${f.note.value.trim()}` : ''}`, logSubject(x.serial));
         end({ at, what: f.what.value }); say('Recorded. Halberd now reads the running hours after it, and says whether it held.');
       } catch (x2) { err.textContent = plain(x2).message; go.removeAttribute('aria-busy'); }

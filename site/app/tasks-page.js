@@ -1,5 +1,6 @@
 // The Tasks page (#/tasks), loaded when it is first opened: everything in the inbox that needs a person, the open tasks and
-// what was done. What other pages share with it (taking on a problem, the count in the menu) is in work-page.js.
+// what was done. What other pages share with it (taking on a problem, the count in the menu) is in work-page.js. A task is a job
+// with a stage (engine/jobs.js): what it shows of one, and the filter, are in job-view.js.
 import { findingHref, isFinding, issueKey } from './engine/steps.js';
 import { dismiss, addTask, takeBack, reopenTask, madeBy, named } from './engine/work.js';
 import { countsText, settle, findItem, itemFor } from './engine/inbox.js';
@@ -8,6 +9,8 @@ import { mkSvg } from './marks.js';
 import { esc, when } from './api.js';
 import { ifHere } from './command.js';
 import { markWaiting, reasonForm, bindReason, leads, stepHtml, runStep } from './work-page.js';
+import { setDetail, approveJob, startJob, checkJob, tickStep, stageNote, byReadings, verdictOf, keepVerdicts, stepsLeft, filterKeys, parseFilter, filterQuery, passes } from './engine/jobs.js';
+import { stageLine, jobBlock, startedLine, detailFields, readDetail, filterBar } from './job-view.js';
 
 // A YYYY-MM-DD date as "14 January 2027".
 const longDay = d => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -15,10 +18,18 @@ const nowS = () => Math.floor(Date.now() / 1000);
 const dueText = d => { if (!d) return ''; const t = Date.parse(`${d}T23:59:59`), late = t < Date.now();
   return `<span class="${late ? 'wk-late' : ''}">Due ${esc(new Date(`${d}T12:00:00`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' }))}${late ? ', late' : ''}</span>`; };
 
+// The findings record, which says whether a repair held. It is asked for only when a finished task waits on it.
+let record = null, asking = null;
+
 export function workPage({ state, page, pageHead, words = n => String(n), say, saveList, myName, kit, rows, box, busy }) {
   const B = box(kit), v = B.view, wait = [...B.action, ...B.review, ...B.approval];
   markWaiting(B.counts);
-  const items = () => state.data.settings.work || [];
+  // Where the loaded readings start: a real site loads only its latest weeks, and a repair from before them is not judged.
+  const first = state.data.demo ? Infinity : (state.robots || []).reduce((m, r) => r.hours.reduce((n, h) => Math.min(n, Date.parse(h.periodFrom) / 1000), m), Infinity);
+  const since = Number.isFinite(first) ? first : null, found = record?.siteFindings().list || null;
+  const verdict = t => found && t.state === 'done' ? verdictOf(t, found, { since }) : null;
+  // What the readings have completed is written down with whatever this page saves next.
+  const items = () => found ? keepVerdicts(state.data.settings.work || [], found, { since }) : state.data.settings.work || [];
   const save = (list, note) => saveList(state.data, 'work', list, note);
   const who = myName();
   const assetOpts = rows.map(r => `<option value="${esc(r.href || '')}">${esc(r.name)}</option>`).join('');
@@ -44,9 +55,15 @@ ${i.source === 'fixed' ? '' : i.suggestion?.action || i.next ? `<p class="small"
   // An open task goes by its item's id (itemFor), so the focus can follow a problem from waiting to open. One about a finding
   // asks for the repair to be recorded; any other is marked done.
   const taskStep = t => { const i = itemFor(B, t); return closes(stepHtml(nextStep(i), i.id, { quiet: true, more: false }), t.id); };
-  const taskRow = t => `<li class="wk-row"><div class="wk-main"><p class="wk-t">${leads(t) ? `<a href="${esc(leads(t))}">${esc(t.title)}</a>` : esc(t.title)}</p>
-${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted">${esc(madeBy(t))}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} ${dueText(t.due)}</p></div>
-<div class="wk-acts">${taskStep(t)}${t.issue ? `<button type="button" class="quiet small" data-back="${esc(t.id)}">Put back</button>` : ''}</div></li>`;
+  // One main button to a row: a yes for a job that waits for one, else its next step. A job whose steps go in order has
+  // none until they are ticked, unless it is a repair, which is recorded as it happened.
+  const mainStep = t => { const left = stepsLeft(t);
+    if (t.waits) return `<button type="button" class="secondary nstep small" data-job-approve="${esc(t.id)}">Approve</button>`;
+    return t.inOrder && left && !isFinding(itemFor(B, t)) ? `<p class="nstep nwait small muted">${left} step${left === 1 ? '' : 's'} left</p>` : taskStep(t); };
+  const taskRow = t => `<li class="wk-row" data-task="${esc(t.id)}"><div class="wk-main"><p class="wk-t">${leads(t) ? `<a href="${esc(leads(t))}">${esc(t.title)}</a>` : esc(t.title)}</p>
+${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted">${stageLine(t)}${esc(madeBy(t))}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} ${dueText(t.due)}${startedLine(t)}</p>${jobBlock(t)}</div>
+<div class="wk-acts">${mainStep(t)}${t.waits || t.started ? '' : `<button type="button" class="quiet small" data-job-start="${esc(t.id)}">Start</button>`}${t.issue ? `<button type="button" class="quiet small" data-back="${esc(t.id)}">Put back</button>` : ''}</div>
+<details class="jb-edit"><summary>Edit the job</summary><form class="jb-fields" data-edit="${esc(t.id)}"><label>Owner <input name="owner" maxlength="80" autocomplete="off" value="${esc(t.owner || '')}"></label><label>Due <input name="due" type="date" value="${esc(t.due || '')}"></label>${detailFields(t)}<div class="jb-wide"><button type="submit" class="secondary small">Save the job</button></div></form></details></li>`;
   const knownRow = s => { const n = s.known || s.decided;
     const by = `${esc(n.by || 'someone')}, ${esc(when(n.at * 1000))}`, stop = t => /[.!?]$/.test(t) ? t : `${t}.`;
     const said = s.known ? `Already in the factory notes: "${esc(n.text)}" (${by}).` : `Decided in the factory notes (${by}): "${esc(n.text)}".${n.why ? ` Why: ${esc(stop(n.why))}` : ''}`;
@@ -55,27 +72,48 @@ ${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted"
     return `<li class="wk-row known"><div class="wk-main"><p class="wk-t">${esc(named(s))}</p>
 <p class="small">${said}</p><p class="small muted">${back}${leads(s) ? ` <a href="${esc(leads(s))}">See the evidence</a>` : ''}</p></div></li>`; };
   const followRow = f => `<li class="wk-row"><div class="wk-main"><p class="wk-t">${f.href ? `<a href="${esc(f.href)}">${esc(f.title)}</a>` : esc(f.title)}</p><p class="small muted">${esc(f.detail)} ${f.source === 'investigation' ? '<span class="wk-tag engine">From your investigations</span>' : ''}</p></div></li>`;
-  const doneRow = t => `<li class="wk-row done"><div class="wk-main"><p class="wk-t">${findingHref(t.issue) ? `<a href="${esc(leads(t))}">${esc(t.title)}</a>` : esc(t.title)}</p><p class="small muted">Done by ${esc(t.closedBy || 'someone')}, ${esc(when(t.closedAt * 1000))}. ${esc(madeBy(t))}.</p></div>
-<div class="wk-acts"><button type="button" class="linkbtn" data-reopen="${esc(t.id)}">Reopen</button></div></li>`;
+  // Done is not checked: each finished task says its stage and how it is known.
+  const tested = new Set((state.data.settings.fixes || []).filter(f => f.tested && f.task).map(f => f.task));
+  const doneText = t => { const note = stageNote(t, verdict(t), { since });
+    return `<p class="small muted">${stageLine(t, verdict(t))}${note ? `${esc(note)}. ` : ''}Done by ${esc(t.closedBy || 'someone')}, ${esc(when(t.closedAt * 1000))}. ${esc(madeBy(t))}.${t.steps?.length ? ` Checklist, ${t.steps.length - stepsLeft(t)} of ${t.steps.length} ticked.` : ''}${tested.has(t.id) ? ' Tested afterwards.' : ''}</p>`; };
+  const doneTitle = t => `<p class="wk-t">${findingHref(t.issue) ? `<a href="${esc(leads(t))}">${esc(t.title)}</a>` : esc(t.title)}</p>`;
+  const reopen = t => `<button type="button" class="linkbtn" data-reopen="${esc(t.id)}">Reopen</button>`;
+  const checkBtn = (t, cls) => `<button type="button" class="secondary small${cls}" data-job-check="${esc(t.id)}">Checked, it held</button>`;
+  // A person may settle a repair only when its readings are gone and can no longer do it.
+  const unread = t => t.unchecked && byReadings(t) && since && t.closedAt < since;
+  const doneRow = t => `<li class="wk-row done" data-task="${esc(t.id)}"><div class="wk-main">${doneTitle(t)}${doneText(t)}</div><div class="wk-acts">${unread(t) ? checkBtn(t, '') : ''}${reopen(t)}</div></li>`;
+  const checkRow = t => `<li class="wk-row done" data-task="${esc(t.id)}"><div class="wk-main">${doneTitle(t)}${doneText(t)}</div><div class="wk-acts">${checkBtn(t, ' nstep')}${reopen(t)}</div></li>`;
   const group = (id, title, list, row, empty) => `<section class="wk-grp" aria-labelledby="${id}"><h2 id="${id}" tabindex="-1">${title} <span class="wk-n">${list.length}</span></h2>
 <ul class="wk-list">${list.length ? list.map(row).join('') : `<li class="wk-empty muted">${empty}</li>`}</ul></section>`;
 
   const fixed = new Set(B.review.filter(i => i.source === 'fixed').map(i => i.task.id)), open = v.open.filter(t => !fixed.has(t.id)), nO = open.length;
+  const done = items().filter(t => t.state === 'done').sort((x, y) => y.closedAt - x.closedAt), toCheck = done.filter(t => t.unchecked && !byReadings(t));
   const later = [...B.hand.filter(i => i.checking).map(i => ({ href: i.href, title: `${i.title}, ${i.name}`, detail: 'Halberd is checking the repair. Nothing to do until it has read enough hours.' })), ...v.followups.filter(f => !f.subject), ...B.info.map(i => ({ ...i, detail: i.fact }))];
+  // The filter in the address (engine/jobs.js). Notes and what can wait are not work anyone holds, so a filter leaves them out.
+  const chosen = parseFilter(location.hash), filtered = Object.keys(chosen).length > 0;
+  const keep = list => filtered ? list.filter(x => passes(filterKeys(x, { now: nowS(), verdict: x.state ? verdict(x) : null }), chosen)) : list;
+  const closedList = done.filter(t => !toCheck.includes(t));
+  const act = keep(B.action), review = keep(B.review), approval = keep(B.approval), openList = keep(open), checkList = keep(toCheck), doneList = keep(closedList).slice(0, 30);
+  const people = [...new Set(items().map(t => t.owner).filter(Boolean))];
+  const shown = act.length + review.length + approval.length + openList.length + checkList.length + doneList.length, of = wait.length + nO + toCheck.length + Math.min(30, closedList.length);
+  const none = text => filtered ? 'Nothing here matches the filter.' : text;
   const tLead = `${B.counts.total ? `<span data-inbox="${countsText(B.counts)}">${countsText(B.counts)}</span>` : 'Nothing needs you'}. ${nO ? words(nO, true) : 'No'} ${nO === 1 ? 'task is' : 'tasks are'} open.`;
   page(`${pageHead({ title: 'Tasks', lead: tLead, sub: 'Everything that needs a person, once each. George suggests what to do; a person approves, owns and closes each task. Nothing here is sent to a machine.',
     actions: '<button type="button" class="btn" id="wkAddBtn" aria-expanded="false" aria-controls="wkAdd">Add a task</button>' })}
 <form id="wkAdd" class="wk-add" hidden><label>What needs doing <input name="title" maxlength="160" required autocomplete="off"></label>
 <label>Owner <input name="owner" maxlength="80" autocomplete="off" placeholder="Name or team"></label><label>Due <input name="due" type="date"></label>
-<label>About <select name="href"><option value="">The whole site</option>${assetOpts}</select></label><div class="row"><button type="submit">Add task</button><button type="button" class="secondary" id="wkCancel">Cancel</button></div></form>
+<label>About <select name="href"><option value="">The whole site</option>${assetOpts}</select></label>
+<details><summary>Priority, checklist, parts and safety</summary><div class="jb-fields">${detailFields()}<label class="jb-check jb-wide"><input type="checkbox" name="waits"> Needs approval before anyone starts</label></div></details><div class="row"><button type="submit">Add task</button><button type="button" class="secondary" id="wkCancel">Cancel</button></div></form>
 ${kit.agentOff ? '<p class="muted small">George is paused, so no new tasks are suggested. Tasks people added still show.</p>' : ''}
-${group('wkAction', 'To act on', B.action, itemRow, 'Nothing to act on now.')}
-${group('wkReview', 'To review', B.review, itemRow, 'Nothing to review.')}
-${group('wkApprove', 'To approve', B.approval, itemRow, 'Nothing else suggested. What George suggests about a problem stands with the problem, above.')}
-${known.length ? group('wkKnown', 'Already known or decided', known, knownRow, '') : ''}
-${group('wkOpen', 'Open', open, taskRow, 'No open tasks. Approve something above, or add a task.')}
-${group('wkFollow', 'When there is time', later, followRow, 'Nothing here: no repair being checked, no hour without a reason and no investigation left for a week.')}
-${group('wkDone', 'Done', v.done, doneRow, 'Nothing closed yet.')}
+${filterBar(chosen, people, shown, of)}
+${group('wkAction', 'To act on', act, itemRow, none('Nothing to act on now.'))}
+${group('wkReview', 'To review', review, itemRow, none('Nothing to review.'))}
+${group('wkApprove', 'To approve', approval, itemRow, none('Nothing else suggested. What George suggests about a problem stands with the problem, above.'))}
+${known.length && !filtered ? group('wkKnown', 'Already known or decided', known, knownRow, '') : ''}
+${group('wkOpen', 'Open', openList, taskRow, none('No open tasks. Approve something above, or add a task.'))}
+${toCheck.length ? group('wkVerify', 'To check', checkList, checkRow, none('')) : ''}
+${filtered ? '' : group('wkFollow', 'When there is time', later, followRow, 'Nothing here: no repair being checked, no hour without a reason and no investigation left for a week.')}
+${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
 <p class="small muted">Who made each task is shown on it: "Suggested by George" for a suggestion someone approved, "Assigned by" for a task a person added. The robot work log, what each robot was asked to do, is under <a href="#/worklog">Fleet, Work log</a>.</p>`, 'tasks', 'wide');
 
   const addBtn = document.getElementById('wkAddBtn'), form = document.getElementById('wkAdd');
@@ -89,7 +127,8 @@ ${group('wkDone', 'Done', v.done, doneRow, 'Nothing closed yet.')}
   const groupOf = el => el.closest('.wk-grp [id]').id;   // the window the row is in, named for its heading
   form.onsubmit = e => { e.preventDefault(); const f = new FormData(form);
     busy(form.querySelector('[type=submit]'), async () => {
-      try { await save(addTask(items(), { title: f.get('title'), owner: f.get('owner'), due: f.get('due'), href: f.get('href') || null }, { by: who, now: nowS() }), `Added the task ${String(f.get('title')).trim().slice(0, 80)}`); }
+      try { const list = addTask(items(), { title: f.get('title'), owner: f.get('owner'), due: f.get('due'), href: f.get('href') || null }, { by: who, now: nowS() });
+        await save(setDetail(list, list[0].id, { ...readDetail(form), waits: f.has('waits') }), `Added the task ${String(f.get('title')).trim().slice(0, 80)}`); }
       catch (x) { say(x.message, true); return; }
       say('Task added.'); redraw(); }); };
   // Every press that takes something on or finishes it (work-page.js runStep), on the item as it stands at the press.
@@ -97,7 +136,7 @@ ${group('wkDone', 'Done', v.done, doneRow, 'Nothing closed yet.')}
     let got; try { got = await runStep(state.data, t ? itemFor(B, t) : findItem(B, id), what, { by: who, button, ...more }); } catch (x) { say(x.message, true); return; }
     if (!got) return;
     const known = more?.answer && got.did === 'settled' && findItem(B, id); if (known) { location.hash = known.href; return; }   // answered before: closed on its own page
-    if (got.text) say(got.text);
+    if (got.did === 'closed' && t?.check) say('Marked done. It now waits for someone to check it.'); else if (got.text) say(got.text);
     after(id, group, got.task); };
   document.querySelectorAll('[data-approve]').forEach(el => el.onsubmit = e => { e.preventDefault(); const f = new FormData(el);
     press(el.querySelector('[type=submit]'), wait[+el.dataset.approve].id, el.closest('details').querySelector('summary').dataset.next, { owner: f.get('owner'), due: f.get('due') }); });
@@ -115,4 +154,33 @@ ${group('wkDone', 'Done', v.done, doneRow, 'Nothing closed yet.')}
     busy(el, async () => { await save(takeBack(items(), t.issue), `Put back: ${t.title}`.slice(0, 120)); say('Put back. It needs someone again.'); redraw(); }); });
   document.querySelectorAll('[data-reopen]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.reopen);
     busy(el, async () => { await save(reopenTask(items(), t.id), `Reopened the task ${t.title}`.slice(0, 120)); say('Reopened.'); redraw(); }); });
+
+  // A job's own moves (engine/jobs.js). Each saves one fact; a refusal says why and changes nothing. focus: where to put it.
+  const move = async (el, id, make, note, told, focus) => {
+    const t = items().find(x => x.id === id), group = groupOf(el);
+    try { await save(make(items()), `${note}: ${t?.title || ''}`.slice(0, 120)); } catch (x) { say(x.message, true); return false; }
+    if (told) say(told);
+    redraw(); queueMicrotask(() => (document.querySelector(focus) || document.querySelector(`[data-task="${CSS.escape(id)}"] :is(button, summary)`) || document.querySelector(`#${group} h2`))?.focus()); return true; };
+  const by = () => ({ by: who, now: nowS() }), main = id => `[data-close="${CSS.escape(id)}"], [data-job-approve="${CSS.escape(id)}"]`;
+  const press1 = (attr, name, fn) => document.querySelectorAll(`[${attr}]`).forEach(el => el.onclick = () => { const id = el.dataset[name]; busy(el, () => fn(el, id)); });
+  press1('data-job-approve', 'jobApprove', (el, id) => move(el, id, l => approveJob(l, id, by()), 'Approved', 'Approved.', main(id)));
+  press1('data-job-start', 'jobStart', (el, id) => move(el, id, l => startJob(l, id, by()), 'Started', 'Started.', main(id)));
+  press1('data-job-check', 'jobCheck', (el, id) => move(el, id, l => checkJob(l, id, by()), 'Checked', 'Checked. The job is completed.', `[data-reopen="${CSS.escape(id)}"]`));
+  document.querySelectorAll('[data-step]').forEach(el => el.onchange = async () => { const id = el.dataset.job, k = +el.dataset.step, on = el.checked;
+    el.disabled = true;
+    if (!await move(el, id, l => tickStep(l, id, k, by(), on), on ? 'Ticked a step of' : 'Took back a tick on', '', `[data-job="${CSS.escape(id)}"][data-step="${k}"]`)) { el.disabled = false; el.checked = !on; el.focus(); } });
+  document.querySelectorAll('[data-edit]').forEach(el => el.onsubmit = e => { e.preventDefault(); const id = el.dataset.edit, f = new FormData(el);
+    busy(el.querySelector('[type=submit]'), () => move(el, id, l => setDetail(l, id, { ...readDetail(el), owner: f.get('owner'), due: f.get('due') }), 'Changed the job', 'Saved.', `[data-task="${CSS.escape(id)}"] .jb-edit > summary`)); });
+  document.querySelectorAll('[data-filter]').forEach(el => el.onchange = () => { const k = el.dataset.filter; setFilter({ ...chosen, [k]: el.value }, `[data-filter="${k}"]`); });
+  const clear = document.getElementById('jbClear');
+  if (clear) clear.onclick = () => setFilter({}, '[data-filter=from]');
+
+  // The findings record arrives: drawn again, unless someone is in the middle of something, with the focus where it was.
+  if (!record && done.some(t => t.unchecked && byReadings(t))) asking ||= import('./findings.js').then(m => { record = m; const at = document.activeElement;
+    if (document.querySelector('dialog[open], #page details[open], #wkAdd:not([hidden])') || at?.matches('#page :is(input, select, textarea)') || !document.getElementById('msg').hidden) return;
+    const held = at?.dataset.item ? `.nstep[data-item="${CSS.escape(at.dataset.item)}"]` : at?.id && `#${CSS.escape(at.id)}`;
+    redraw(); if (held) queueMicrotask(() => document.querySelector(held)?.focus({ preventScroll: true })); }).catch(() => { asking = null; });
+  function setFilter(next, focus) {
+    history.replaceState(null, '', `${location.pathname}${location.search}#/tasks${filterQuery(next)}`);
+    redraw(); queueMicrotask(() => document.querySelector(focus)?.focus()); }
 }

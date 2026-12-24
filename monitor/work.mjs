@@ -127,19 +127,12 @@ export function fixedTasks(items, issueIds, now) {
   return items.filter(i => i.state === 'open' && i.issue && !on.has(issueKey(i.issue)) && now - i.at >= 3600);
 }
 
-// Who approved a task. Adding one or approving a suggestion is that yes; only a task added as waiting (waits) has none
-// until someone presses Approve (jobs.mjs).
-export const approvalOf = t => t.approved || (t.waits ? null : { at: t.at, by: t.by });
-// Why a task can't be marked done yet, or null: it is not approved, or its steps go in order and some are not ticked.
-export function doneBlock(t) {
-  if (!approvalOf(t)) return 'Approve the job before marking it done.';
-  const left = t.inOrder ? (t.steps || []).filter(s => !s.ok) : [];
-  return left.length ? `Tick the ${left.length === 1 ? 'last step' : `${left.length} steps left`} on Tasks first. Next: ${left[0].t}` : null;
-}
-// Done is not checked: a task that asked for a check is left unchecked until a person or the readings settle it.
+// Done is not checked: a task that asked for a check stays unchecked until a person settles it (jobs.mjs). A task added as
+// waiting for approval, or one whose steps go in order and are not all ticked, can't be marked done.
 export function closeTask(items, id, { by, now }) {
   return items.map(i => { if (i.id !== id || i.state !== 'open') return i;
-    const no = doneBlock(i); if (no) throw new Error(no);
+    const left = i.inOrder && i.steps?.find(s => !s.ok);
+    if (i.waits || left) throw new Error(i.waits ? 'Approve the job first.' : `Tick the steps on Tasks first. Next: ${left.t}`);
     return { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now, ...(i.check && { unchecked: true }) }; });
 }
 

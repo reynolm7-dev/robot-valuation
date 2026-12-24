@@ -93,3 +93,9 @@ test('a task made from a mark only a lens draws is marked done: there is no find
 test('a robot or machine at its normal opens its full record', () => {
   assert.deepEqual(nextStep(null, { href: '#/robot/R1' }), { do: 'open', text: 'Open the full record', href: '#/robot/R1', more: [] });
 });
+
+test('a task added by hand is marked done: there is no problem behind it to record a repair on', async () => {
+  const { itemFor } = await import('./inbox.mjs'), { addTask } = await import('./work.mjs');
+  const t = addTask([], { title: 'Sweep the outfeed' }, { by: 'Ana', now: 1 })[0];
+  assert.equal(nextStep(itemFor({ action: [], review: [], approval: [], hand: [] }, t)).text, 'Mark done');
+});
