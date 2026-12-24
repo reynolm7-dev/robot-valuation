@@ -42,7 +42,8 @@ import { HEADLINE, METRICS, STATES, fleetTally, headline, change, signedOff, rob
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machineSections, machineLevel, machineNote } from './machines-ui.js';
 import { armParts, armSlots, armEvents, machineParts, machineSlots, machineEvents } from './engine/workspace.js';
-import { profileHtml, agentKit, learnNote, moneyFigs, ownCosts, basis, siteInbox, stepOn, whatHtml, pressStep, ifHere } from './command.js';
+import { agentKit, learnNote, moneyFigs, ownCosts, basis, siteInbox, stepOn, whatHtml, pressStep, ifHere } from './command.js';
+import { profileHtml } from './profile.js';
 import { findItem, itemOn, itemFor } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { art } from './art.js';

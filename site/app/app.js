@@ -1,7 +1,7 @@
 // The online view: every feature, for the signed-in user's sites or for the demo factory. Pages are hash routes:
 //   #/overview  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
-import { initSim, simActions, resetSim } from './sim-panel.js';
+import { initSim, simActions, resetSim } from './sim.js';
 // Pages few people open load when first visited, to keep the start small (docs/platform/24 §7).
 const lazyPage = (load, name) => async (...a) => (await load())[name](...a);
 const systemPage = lazyPage(() => import('./system-page.js'), 'systemPage');

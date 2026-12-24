@@ -30,7 +30,8 @@ import { art } from './art.js';
 import { shareNote } from './engine/costs.js';
 import { findingHref, sayCheck } from './engine/steps.js';
 import { itemOn } from './engine/inbox.js';
-import { H, DAY, esc, pc, num, hrs, LEVEL, sigOf, fleetEnd, allRows, groupScore, ownCosts, costsOf, moneyFigs, labourRate, ctxOf, modelOf, econOpts, econRows, askCtx, atag, dShort, kindIcon, simTag, learnNote, word, timeBars, planned, dayStartOf, daily, siteInbox, stepOn, whatHtml, pressStep, safetyIncidents, safeMark, dueOf, orderPlan, lineRate, lateRow, basis, mapView, mapItems, floorIssues, defLink, profileHtml, tooNew, robotFig, allWell, nw, nwc, pl } from './command.js';
+import { H, DAY, esc, pc, num, hrs, LEVEL, sigOf, fleetEnd, allRows, groupScore, ownCosts, costsOf, moneyFigs, labourRate, ctxOf, modelOf, econOpts, econRows, askCtx, atag, dShort, kindIcon, simTag, learnNote, word, timeBars, planned, dayStartOf, daily, siteInbox, stepOn, whatHtml, pressStep, safetyIncidents, safeMark, dueOf, orderPlan, lineRate, lateRow, basis, mapView, mapItems, floorIssues, tooNew, robotFig, allWell, nw, nwc, pl } from './command.js';
+import { profileHtml, defLink } from './profile.js';
 
 const eur2 = v => v == null ? 'n/a' : `€${v.toFixed(2)}`;
 // Act now and Watch are counted over assets (robots and machines), the same on every page: Overview, Map, Fleet.
