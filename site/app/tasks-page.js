@@ -173,11 +173,11 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
     busy(el.querySelector('[type=submit]'), () => move(el, id, l => setDetail(l, id, { ...readDetail(el), owner: f.get('owner'), due: f.get('due') }), 'Changed the job', 'Saved.', `[data-task="${CSS.escape(id)}"] .jb-edit > summary`)); });
   document.querySelectorAll('[data-filter]').forEach(el => el.onchange = () => { const k = el.dataset.filter; setFilter({ ...chosen, [k]: el.value }, `[data-filter="${k}"]`); });
   const clear = document.getElementById('jbClear');
-  if (clear) clear.onclick = () => setFilter({}, '[data-filter=from]');
+  if (clear) clear.onclick = () => setFilter({}, '.jb-filterbox > summary');
 
   // The findings record arrives: drawn again, unless someone is in the middle of something, with the focus where it was.
   if (!record && done.some(t => t.unchecked && byReadings(t))) asking ||= import('./findings.js').then(m => { record = m; const at = document.activeElement;
-    if (document.querySelector('dialog[open], #page details[open], #wkAdd:not([hidden])') || at?.matches('#page :is(input, select, textarea)') || !document.getElementById('msg').hidden) return;
+    if (document.querySelector('dialog[open], #page details[open]:not(.jb-filterbox), #wkAdd:not([hidden])') || at?.matches('#page :is(input, select, textarea)') || !document.getElementById('msg').hidden) return;
     const held = at?.dataset.item ? `.nstep[data-item="${CSS.escape(at.dataset.item)}"]` : at?.id && `#${CSS.escape(at.id)}`;
     redraw(); if (held) queueMicrotask(() => document.querySelector(held)?.focus({ preventScroll: true })); }).catch(() => { asking = null; });
   function setFilter(next, focus) {

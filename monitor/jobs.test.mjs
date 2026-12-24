@@ -85,7 +85,7 @@ test('a step waits for the one before it when the job says so, and the job is no
   let l = one({}, { steps: 'Lock out\nFit\nTest', inOrder: true }); const id = l[0].id;
   assert.throws(() => tickStep(l, id, 1, by), /Lock out/);
   assert.throws(() => closeTask(l, id, by), /Next: Lock out/);
-  l = tickStep(l, id, 0, by); assert.equal(stageOf(l[0]), 'progress', 'ticking a step is work started'); assert.equal(stepsLeft(l[0]), 2);
+  l = tickStep(l, id, 0, by); assert.equal(stageOf(l[0]), 'progress', 'ticking a step is work started'); assert.equal(l[0].owner, 'Ana', 'and whoever ticks it has the job'); assert.equal(stepsLeft(l[0]), 2);
   l = tickStep(l, id, 1, by);
   assert.throws(() => tickStep(l, id, 0, by, false), /later/i);
   l = tickStep(l, id, 1, by, false); assert.equal(stepsLeft(l[0]), 2);

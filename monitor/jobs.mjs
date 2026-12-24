@@ -93,7 +93,7 @@ export const tickStep = (items, id, k, by, on = true) => change(items, id, t => 
     if (!on && t.steps.slice(k + 1).some(s => s.ok)) throw new Error('Take back the later steps first.');
   }
   const steps = t.steps.map((s, j) => j !== k ? s : on ? { t: s.t, ok: true } : { t: s.t });
-  return { ...t, steps, ...(on && !t.started && { started: stamp(by) }) };
+  return { ...t, steps, ...(on && !t.started && { started: stamp(by), owner: t.owner || clean(by.by, 80) }) };
 });
 
 // ---- The details of a job --------------------------------------------------------------------------------------------

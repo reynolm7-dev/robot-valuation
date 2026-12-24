@@ -2985,18 +2985,21 @@ body.tvmode .shell { display: block }
 .jb-facts dd { margin: 0 }
 .jb-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end }
 .jb-edit { grid-column: 1 / -1; min-width: 0 }
-.jb-edit>summary { display: flex; align-items: center; min-height: var(--ctl-h-s); width: fit-content; cursor: pointer; font-size: var(--fs-small); font-weight: 500 }
+.jb-edit>summary { display: list-item; line-height: var(--ctl-h-s); width: fit-content; cursor: pointer; font-size: var(--fs-small); font-weight: 500 }
 .jb-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; align-items: end; padding: 8px 0 }
 .wk-add .jb-fields label:first-child { grid-column: auto }
 .wk-add details { grid-column: 1 / -1 }
-.wk-add details>summary { display: flex; align-items: center; min-height: var(--ctl-h-s); width: fit-content; cursor: pointer; font-weight: 500 }
+.wk-add details>summary { display: list-item; line-height: var(--ctl-h-s); width: fit-content; cursor: pointer; font-weight: 500 }
 .jb-fields .jb-wide { grid-column: 1 / -1 }
 .jb-fields textarea { width: 100%; resize: vertical }
-.jb-filter { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; margin-top: 16px }
+.jb-filterbox { margin-top: 16px }
+.jb-filterbox>summary { display: list-item; line-height: var(--ctl-h-s); width: fit-content; cursor: pointer; font-weight: 500 }
+.jb-filter { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end }
 .jb-filter label { flex: 0 1 190px }
 .jb-filter p { margin: 0; min-height: var(--ctl-h); display: flex; align-items: center; gap: 8px }
 @media (max-width: 700px) {
-  .jb-step, .wk-add label.jb-check, .jb-fields label.jb-check, .jb-edit>summary, .wk-add details>summary, .jb-filter select, .jb-acts button { min-height: 44px }
+  .jb-step, .wk-add label.jb-check, .jb-fields label.jb-check, .jb-edit>summary, .wk-add details>summary, .jb-filterbox>summary, .jb-filter select, .jb-acts button { min-height: 44px }
+  .jb-edit>summary, .wk-add details>summary, .jb-filterbox>summary { line-height: 44px }
   .jb-acts { justify-content: flex-start }
   .jb-filter label { flex: 1 1 140px }
 }

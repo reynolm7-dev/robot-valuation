@@ -36,6 +36,6 @@ export function filterBar(chosen, people, shown, of) {
   const select = ([k, f]) => { const options = k === 'who' ? [...new Set([...people, ...(chosen.who && chosen.who !== '-' ? [chosen.who] : [])])].sort().map(n => [n, n]).concat(f.options) : f.options;
     return `<label>${f.label} <select data-filter="${k}"><option value="">${f.all}</option>${options.map(([v, w]) => `<option value="${esc(v)}"${chosen[k] === v ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>`; };
   const on = Object.keys(chosen).length > 0;
-  return `<div class="jb-filter" role="group" aria-label="Filter the list">${Object.entries(FILTERS).map(select).join('')}
-${on ? `<p class="small muted" role="status">Showing ${shown} of ${of}. <button type="button" class="linkbtn" id="jbClear">Show everything</button></p>` : ''}</div>`;
+  return `<details class="jb-filterbox"${on ? ' open' : ''}><summary>Filter the list</summary><div class="jb-filter">${Object.entries(FILTERS).map(select).join('')}
+${on ? `<p class="small muted" role="status">Showing ${shown} of ${of}. <button type="button" class="linkbtn" id="jbClear">Show everything</button></p>` : ''}</div></details>`;
 }

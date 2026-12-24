@@ -50,20 +50,20 @@ const JOB = 'Replace the pallet stop', PLAIN = 'Sweep the outfeed';
 
     // The filter.
     const all = await p.locator('.wk-grp .wk-row').count();
-    await p.selectOption('[data-filter=from]', 'people'); await wait();
+    await p.click('.jb-filterbox > summary'); await p.selectOption('[data-filter=from]', 'people'); await wait();
     ok(/from=people/.test(p.url()) && await p.evaluate(() => document.activeElement.matches('[data-filter=from]')), `${t} the filter is in the address, and focus stays`);
     ok(await p.locator('.wk-grp .wk-row').count() < all && await row('wkDone').count() === 1, `${t} it leaves the tasks people added`);
     await p.selectOption('[data-filter=who]', 'Ben'); await wait(); await reload();
     ok(/who=Ben/.test(p.url()) && await p.inputValue('[data-filter=who]') === 'Ben' && await row('wkDone').count() === 1 && !(await row('wkDone', PLAIN).count()), `${t} a link to a filtered list opens it`);
     await p.click('#jbClear'); await wait(); ok(!/\?.*from=/.test(p.url().split('#')[1]) && await p.locator('.wk-grp .wk-row').count() === all, `${t} and clearing shows everything`);
-    await p.selectOption('[data-filter=urgency]', 'now'); await wait();
+    await p.click('.jb-filterbox > summary'); await p.selectOption('[data-filter=urgency]', 'now'); await wait();
     ok(await p.locator('.wk-grp:has(#wkAction) .wk-row').count() > 0 && !(await row('wkDone', PLAIN).count()), `${t} urgency narrows it`);
     await p.click('#jbClear'); await wait();
 
     // A job with a long list on the screen: nothing runs off, and on a phone the targets are tall enough.
     await p.click('#wkAddBtn'); await p.fill('#wkAdd [name=title]', `${JOB} again`); await p.click('#wkAdd summary'); await p.fill('#wkAdd [name=steps]', 'One step with a fairly long description of what has to be done at the cell\nTwo'); await p.click('#wkAdd [type=submit]'); await wait();
-    await row('wkOpen', `${JOB} again`).locator('.jb-edit > summary').click();
-    const fit = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, small: innerWidth < 700 ? [...document.querySelectorAll('.jb-step, .jb-check, .jb-filter select, .jb-edit > summary, .jb-acts button')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 44).map(e => `${e.className} ${Math.round(e.getBoundingClientRect().height)}`) : [] }));
+    await row('wkOpen', `${JOB} again`).locator('.jb-edit > summary').click(); await p.click('.jb-filterbox > summary');
+    const fit = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, small: innerWidth < 700 ? [...document.querySelectorAll('.jb-step, .jb-check, .jb-filterbox > summary, .jb-filter select, .jb-edit > summary, .jb-acts button')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 44).map(e => `${e.className} ${Math.round(e.getBoundingClientRect().height)}`) : [] }));
     ok(fit.wide <= 0 && !fit.small.length, `${t} it fits, with targets 44px on a phone`, JSON.stringify(fit));
     ok(!errs.length, `${t} no errors`, errs.slice(0, 3).join(' | ')); await c.close();
   }));
