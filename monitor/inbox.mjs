@@ -7,7 +7,7 @@
 //   info      good to know, never counted
 // An item leaves when what is under it changes, not when it is read. Pure functions, no I/O.
 import { textFor, readingOf, findingHref, isFinding, issueKey } from './steps.mjs';
-import { taskOn, fixedTasks, approve, addTask, closeTask, named } from './work.mjs';
+import { taskOn, fixedTasks, approve, addTask, closeTask, named, openFor } from './work.mjs';
 
 const DAY = 86400, RANK = { crit: 0, warn: 1, attn: 2 };
 // One id for one thing, however a page words it ("A1:Service" and "A1:service").
@@ -72,8 +72,9 @@ export function takeUp(work, item, { by, now, owner = '', due = '', action = nul
   if (s) return approve(work, { ...s, says: null, title: titleOf(item), action: what, href: item.href, issue: s.issue || null }, { by, now, owner, due });
   return addTask(work, { title: titleOf(item), action: what, owner, due, href: item.href, issue: item.id, sev: item.sev }, { by, now });
 }
-// Marks an order, a line, a service or a rule's to-do as dealt with, without a task in between.
+// Marks an order, a line, a service or a rule's to-do as dealt with, without a task in between. One someone has a task for already
+// has that task closed.
 export function settle(work, item, { by, now }) {
-  const list = takeUp(work, { ...item, suggestion: null }, { by, now });
-  return closeTask(list, list[0].id, { by, now });
+  const has = openFor(work, { issue: item.id }), list = has ? work : takeUp(work, { ...item, suggestion: null }, { by, now });
+  return closeTask(list, (has || list[0]).id, { by, now });
 }

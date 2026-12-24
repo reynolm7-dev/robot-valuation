@@ -1,11 +1,12 @@
 // Where the app's data comes from: the signed-in user's sites in Supabase, or the simulated demo factory.
 // Both give the same shape, so every page works the same way on either:
 //   { id, name, demo, settings (raw site.json), hours, events, reports: [{ id, title, week_ending }], alerts, repairs }
-import { rest, rpc } from './api.js';
+import { rest, rpc, plain } from './api.js';
 import { demoSite, FACTORIES, demoFacts, withExamples } from './engine/demo-site.js';
 import { weeklyReport, byRobot } from './engine/analyse.js';
 import { siteSettings } from './engine/shifts.js';
 import { noteSignals } from './engine/notes.js';
+import { turns, onto } from './engine/turns.js';
 
 const DAY = 86400e3;
 
@@ -63,14 +64,23 @@ function demoKept(f, k) { try { const v = JSON.parse(localStorage.getItem(KEPT(f
 // Customer jobs and shift sign-offs, kept in the site settings with the rest (at most 30 jobs and 60 sign-offs, so the
 // settings stay small). In the demo they're kept in this browser.
 const LISTS = { jobs: 30, signoffs: 60, rules: 20, fixes: 30, notes: 100, work: 60, facts: 60, findings: 40 };
-export const saveList = (data, key, list, note = null, subject = null) => saveLists(data, { [key]: list }, note, subject);
-// Several lists saved as one change ({ [key]: list }), so a repair and the task it closes can't come apart.
+// Saves go one after another (inTurn). A press that changes a list gives a function: it gets the list as the save before it left it,
+// and returns the new one, or null when there is nothing to save after all. Resolves whether anything was saved.
+const inTurn = turns();
+export const saveList = (data, key, list, note = null, subject = null) => saveLists(data, typeof list === 'function' ? s => { const l = list(s[key] || []); return l && { [key]: l }; } : { [key]: list }, note, subject);
+// Several lists saved as one change ({ [key]: list }, or a function of the settings), so a repair and the task it closes can't come apart.
 export async function saveLists(data, lists, note = null, subject = null) {
+  const saved = await inTurn(() => keepLists(data, typeof lists === 'function' ? lists(data.settings) : lists));
+  if (saved) await logActivity(data, note, subject);
+  return saved;
+}
+async function keepLists(data, lists) {
+  if (!lists) return false;
   const raw = { ...data.settings };
   for (const [key, list] of Object.entries(lists)) { if (!LISTS[key]) throw new Error(`Unknown list ${key}`); raw[key] = list.slice(0, LISTS[key]); }
   if (data.demo) { for (const key of Object.keys(lists)) try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); } catch { /* private window */ } data.settings = raw; }
-  else await saveSettings(data, raw);
-  await logActivity(data, note, subject);
+  else await keep(data, raw);
+  return true;
 }
 // The activity log: who changed what, and the comments people leave on a robot, a job or the site, newest first
 // (supabase/activity.sql). The server records who and when; no one can edit an entry, and only its author can delete a
@@ -160,9 +170,12 @@ export async function reportHtml(data, id) {
   return r.html;
 }
 
-export async function saveSettings(data, raw) {
+// raw: worked out from data.settings as it is at the call. What a save on its way changes meanwhile is kept (onto).
+export function saveSettings(data, raw) { const was = data.settings; return inTurn(() => keep(data, onto(raw, was, data.settings))); }
+// A save that gets no answer in half a minute has failed, so it does not hold up the ones behind it.
+async function keep(data, raw) {
   siteSettings(raw);                       // throws a clear message on bad shifts or time zone
-  if (!data.demo) await rpc('monitor_save_settings', { p_site: data.id, p_settings: raw });
+  if (!data.demo) await rpc('monitor_save_settings', { p_site: data.id, p_settings: raw }, AbortSignal.timeout(30000)).catch(e => { throw plain(e); });
   data.settings = raw;
 }
 
@@ -174,21 +187,21 @@ function demoCauses() { try { return JSON.parse(localStorage.getItem(CAUSES)) ||
 // settings. Hours older than 8 days are dropped so the settings stay small. In the demo they're kept in this browser.
 const REASONS_KEY = f => `halberd.demo.reasons.${f}`;
 function demoReasons(f) { try { return JSON.parse(localStorage.getItem(REASONS_KEY(f))); } catch { return null; } }
-export async function saveReason(data, serial, hourFrom, index) {
+export const saveReason = (data, serial, hourFrom, index) => inTurn(async () => {
   const cut = Math.floor(Date.now() / 1000) - 8 * 86400, all = structuredClone(data.settings.reasons || {}), mine = all[serial] || {};
   if (index == null) delete mine[hourFrom]; else mine[hourFrom] = index;
   all[serial] = Object.fromEntries(Object.entries(mine).filter(([k]) => +k >= cut || data.demo));
   const raw = { ...data.settings, reasons: all };
   if (data.demo) { try { localStorage.setItem(REASONS_KEY(data.factory), JSON.stringify(all)); } catch { /* private window */ } data.settings = raw; return; }
-  await saveSettings(data, raw);
-}
-export async function saveCause(data, id, text) {
+  await keep(data, raw);
+});
+export const saveCause = (data, id, text) => inTurn(async () => {
   const causes = { ...(data.settings.causes || {}) }, t = String(text || '').trim().slice(0, 160);
   if (t) causes[id] = { text: t, at: Math.floor(Date.now() / 1000) }; else delete causes[id];
   const raw = { ...data.settings, causes: Object.fromEntries(Object.entries(causes).sort((a, b) => b[1].at - a[1].at).slice(0, 50)) };
   if (data.demo) { try { localStorage.setItem(CAUSES, JSON.stringify(raw.causes)); } catch { /* private window: lasts until reload */ } data.settings = raw; return; }
-  await saveSettings(data, raw);
-}
+  await keep(data, raw);
+});
 
 // Alerts to chat and work orders. Mirrors monitor_hook_host and monitor_chat_kind in supabase/alerts.sql.
 export function hookHost(url) {
