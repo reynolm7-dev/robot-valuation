@@ -12,8 +12,11 @@ Rules in `monitor/approvals.mjs` and `monitor/history.mjs`; the form is `site/ap
   (a finding's `robot:check`) so a history can find them.
 - Decisions are read back from where they are kept (records, tasks, findings), so a repair approved anywhere is listed
   without writing it twice.
+- The real-problem question (`askReal`) and a finding's page show the form's facts (`detailHtml(requestFor(…))`) beside
+  their own buttons, so a yes stays one press. On the finding page, changes are asked by editing "What to do".
 
 ## Traps
+- A request may give `current()`. When it is false at the press, nothing is saved: the item was dealt with meanwhile.
 - One event once: the same answer as a record and as a task or finding step within ten minutes is one entry, and an activity
   note that only says a listed step again is dropped. A new note the app writes for a step goes in `SAID` in `history.mjs`.
 - `loadRecords` keeps what it first read. In a demo `loadApprovals` reads again, so the examples are not lost when another
