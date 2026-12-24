@@ -231,17 +231,25 @@ export function agreementNow(a, now) {
 
 // ---- The next robot --------------------------------------------------------------------------------------------
 // What each present robot ran a week, over its last four weeks of readings (fewer if it is newer). A robot with less
-// than a full week of them has no yearly figure, as on Financials.
-export function weeklyRun(robots, end) {
+// than a full week of them has no yearly figure. As on Financials, the week is measured to the site's last reading, not to
+// today: days nobody sent anything are not days of readings. One that fell silent while others went on needs its own week.
+const siteEnd = robots => Math.max(...robots.map(lastHour));
+const fullWeek = (r, end) => r.hours.length > 0 && (end - lastHour(r) > SILENT ? lastHour(r) : end) - firstHour(r) >= 7 * DAY - HOUR;
+export function weeklyRun(robots) {
+  const end = siteEnd(robots);
   return robots.flatMap(r => {
-    if (!r.hours.length) return [];
+    if (!fullWeek(r, end)) return [];
     // A silent robot is counted up to its last reading: days with none are not days it stood still.
     const to = end - lastHour(r) > SILENT ? Math.ceil(lastHour(r) / DAY) * DAY : end, from = Math.max(Math.floor(firstHour(r) / DAY) * DAY, to - 28 * DAY), days = (to - from) / DAY;
-    if (to - firstHour(r) < 7 * DAY - HOUR) return [];
     const m = measured(r.hours, from, to), weeks = [];
     for (let at = to; at - 7 * DAY >= from; at -= 7 * DAY) weeks.push(measured(r.hours, at - 7 * DAY, at).runHours);
     return [{ serial: r.serial, name: r.name, runHours: m.runHours, kwh: m.kwh, days, from, to, hoursWeek: m.runHours / days * 7, weeks }];
   });
+}
+// The robots weeklyRun gives no case to, and why.
+export function leftOut(robots) {
+  const end = siteEnd(robots);
+  return robots.filter(r => !fullWeek(r, end)).map(r => ({ name: r.name, why: r.hours.length ? 'less than a full week of readings' : 'no reading from it yet' }));
 }
 // Low, middle and high: another robot run as much as the one here that ran least, the middle one and the one that ran most.
 // With one robot, its quietest, middle and busiest week; under three weeks of readings it has one case, not three. The sum is the Money page's: the work it stands in for, less its
@@ -301,7 +309,8 @@ export function setupSettings(raw, ans, figs) {
     const fig = { ...robots[serial] }; if (now) fig.people = now; else delete fig.people;
     if (Object.keys(fig).length) robots[serial] = fig; else delete robots[serial];
   }
-  if (changed) out.money = { ...raw.money, robots };
+  // A demo's other figures are still the made-up ones after a share is saved, and Money goes on saying so.
+  if (changed) out.money = { ...raw.money, robots, ...(ans.demo && !raw.money && { madeUp: true }) };
   if (out.money) { const { labourEurPerHour: _old, ...rest } = out.money; out.money = rest; }   // one labour rate, the same one Settings shows
   return out;
 }

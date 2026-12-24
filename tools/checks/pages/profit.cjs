@@ -32,7 +32,8 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await go('#/profit/costs', '.pf-add summary');
     await p.click('.pf-add summary >> nth=0');
     ok(await p.inputValue('#pfMonth [name=month]') === '2026-12' && await p.inputValue('#pfMonth [name=wages]') === '', `${width}: Add a month starts at the first one not entered`);
-    await p.fill('#pfMonth [name=month]', '2026-11');
+    await p.fill('#pfMonth [name=outside]', '77'); await p.fill('#pfMonth [name=month]', '2026-11');
+    ok(await p.inputValue('#pfMonth [name=outside]') === '77', `${width}: choosing a kept month keeps what was typed`);
     ok(await p.inputValue('#pfMonth [name=wages]') === '13800' && /Change November/.test(await p.locator('.pf-add summary >> nth=0').innerText()), `${width}: a month that exists loads its figures`);
     await p.fill('#pfMonth [name=other]', '950'); await p.click('#pfMonth button'); await p.waitForFunction(() => /€950/.test(document.querySelector('.pf-months').innerText));
     ok(/€13,800/.test(await text()) && /€2,600/.test(await text()), `${width}: saving it keeps what was not touched`);
@@ -61,6 +62,8 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.fill('#pfSetup [name=eurPerStoppedHour]', '140'); await p.fill('#pfSetup [name^=p_] >> nth=0', '1'); await p.click('#pfSetup button');
     await p.waitForFunction(() => /have what they need/.test(document.querySelector('#page').innerText));
     await fits('setup');
+    await go('#/money', '#moneyForm');
+    ok(/made up for the demo/.test(await text()), `${width}: Money still says its other figures are made up after a share is saved`);
     await go('#/settings', '#settingsForm');
     ok(await p.inputValue('#settingsForm [name=eurPerStoppedHour]') === '140' && await p.inputValue('#settingsForm [name=sname0]') === 'Early' && await p.inputValue('#settingsForm [name=eurPerPart]') === '3.5', `${width}: the answers are in Settings and the rest is kept`);
     ok(await p.locator('#page a[href="#/profit/setup"]').count() === 1, `${width}: Settings links to the short form`);

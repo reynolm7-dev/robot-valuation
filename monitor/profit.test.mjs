@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { siteSettings } from './shifts.mjs';
-import { partFor, costOrders, byProduct, byLine, floorPrice, monthBefore, monthSpend, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, demoCosting, attention, shareParts, monthHours, newMonth, monthRecord, partsLead, planSpan } from './profit.mjs';
+import { partFor, costOrders, byProduct, byLine, floorPrice, monthBefore, monthSpend, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, demoCosting, attention, shareParts, monthHours, newMonth, monthRecord, partsLead, planSpan, leftOut } from './profit.mjs';
 
 const H = 3600, DAY = 86400, iso = t => new Date(t * 1000).toISOString();
 const T0 = Date.parse('2026-12-07T00:00:00Z') / 1000;   // a Monday
@@ -105,8 +105,8 @@ test('a loan\'s monthly payment is worked out from the contract; a lease\'s is t
 
 test('the next robot: a low, middle and high case from the hours the present ones ran', () => {
   const weeks = (name, share) => ({ serial: name, name, hours: hoursOf(14, share), cfg });
-  const run = weeklyRun([weeks('Cell 1', 0.5), weeks('Cell 2', 0.5), weeks('Cell 3', 0.75)], T0 + 14 * DAY);
-  assert.deepEqual(run.map(x => Math.round(x.hoursWeek)), [28, 28, 42]);
+  const run = weeklyRun([weeks('Cell 1', 0.5), weeks('Cell 2', 0.5), weeks('Cell 3', 0.75)]);
+  assert.deepEqual(run.map(x => Math.round(x.hoursWeek)), [29, 29, 43]);   // to the last reading, part way through the fourteenth day
   const n = nextRobot(run, { price: 20000, people: 0.5, rate: 30, runEurPerMonth: 100, eurPerKwh: 0.3 });
   assert.equal(n.mid.hoursWeek, run[1].hoursWeek); assert.equal(n.low.from, 'Cell 1'); assert.equal(n.high.from, 'Cell 3');
   const h = n.high.hoursYear, kwhAnHour = run.reduce((t, x) => t + x.kwh, 0) / run.reduce((t, x) => t + x.runHours, 0);
@@ -183,7 +183,7 @@ test('the cells\' hours in a month come from their shifts, however few readings 
 });
 
 test('a silent robot\'s week is what it ran while it was sending, not nothing since', () => {
-  const [r] = weeklyRun([{ ...robots[0], hours: hoursOf(10) }], T0 + 60 * DAY);
+  const [r] = weeklyRun([{ ...robots[0], hours: hoursOf(10) }]);
   assert.ok(r.hoursWeek > 27, String(r.hoursWeek));
 });
 
@@ -238,16 +238,27 @@ test('a part with no price is never said to be priced at or above its cost', () 
 });
 
 test('the next robot waits for a full week of readings, as Financials does', () => {
-  assert.deepEqual(weeklyRun([{ ...robots[0], hours: hoursOf(1) }], T0 + DAY), []);
-  assert.deepEqual(weeklyRun([robots[0]], T0 + 5 * DAY), []);
-  assert.equal(weeklyRun([robots[0]], T0 + 7 * DAY + 8 * H).length, 1);
+  // Days with no reading never make up the week, however far off today is (Financials measures to the last reading).
+  const round = days => Array.from({ length: days * 24 }, (_, k) => ({ periodFrom: iso(T0 + k * H), summary: { productiveShare: 0.5, poweredMinutes: 60 } }));
+  assert.deepEqual(weeklyRun([{ ...robots[0], hours: round(4) }]), []);       // then almost three days silent
+  assert.deepEqual(weeklyRun([robots[0]]), []);                               // five weekdays, then almost three silent
+  assert.equal(weeklyRun([{ ...robots[0], hours: hoursOf(8) }]).length, 1);
+  assert.equal(weeklyRun([{ ...robots[0], hours: round(7) }])[0].days, 7);
+  // Among several, the week is measured to the site's last reading; one that fell silent needs a week of its own.
+  const long = { ...robots[0], serial: 'l', hours: round(14) };
+  assert.deepEqual(weeklyRun([long, { ...robots[1], hours: round(2) }]).map(x => x.serial), ['l']);
+});
+
+test('a robot left out of the next robot\'s cases is named, with why', () => {
+  const list = [{ ...robots[0], hours: hoursOf(14) }, { serial: 'n', name: 'Cell 9', hours: hoursOf(14).slice(-16) }, { serial: 'z', name: 'Cell 0', hours: [] }];
+  assert.deepEqual(leftOut(list), [{ name: 'Cell 9', why: 'less than a full week of readings' }, { name: 'Cell 0', why: 'no reading from it yet' }]);
 });
 
 test('one robot under three weeks gives one case, not three of the same', () => {
-  const short = nextRobot(weeklyRun([{ ...robots[0], hours: hoursOf(14) }], T0 + 14 * DAY), { price: 1000, people: 1, rate: 30 });
+  const short = nextRobot(weeklyRun([{ ...robots[0], hours: hoursOf(14) }]), { price: 1000, people: 1, rate: 30 });
   assert.equal(short.single, true);
   assert.equal(short.low.hoursWeek, short.high.hoursWeek);
-  const long = nextRobot(weeklyRun([{ ...robots[0], hours: hoursOf(21) }], T0 + 21 * DAY), { price: 1000, people: 1, rate: 30 });
+  const long = nextRobot(weeklyRun([{ ...robots[0], hours: hoursOf(22) }]), { price: 1000, people: 1, rate: 30 });
   assert.equal(long.single, false);
   assert.equal(caseResult({ low: 5, mid: 5, high: 5 }, { perYear: 5 }).against, 'at the case');
 });
@@ -269,4 +280,13 @@ test('setup keeps the older labour rate, and every setting it does not show', ()
   assert.deepEqual(kept.shifts, [{ name: 'Day', from: '08:00', to: '16:00', crew: 4 }]);
   const cleared = setupSettings(raw, { shifts: [same], people: {}, labourEurPerHour: '' }, { robots: {} });
   assert.equal(cleared.labourEurPerHour, undefined); assert.deepEqual(cleared.money, { note: 1 });
+});
+
+test('a share saved in a demo leaves the other made-up money figures marked as made up', () => {
+  const figs = { robots: { a: { price: 58000, people: 0.5 } } }, ans = { shifts: [], people: { a: 1 }, demo: true };
+  const out = setupSettings({}, ans, figs);
+  assert.equal(out.money.madeUp, true);
+  assert.equal(setupSettings(out, { ...ans, people: { a: 0.75 } }, out.money).money.madeUp, true);
+  assert.equal(setupSettings({ money: { robots: {} } }, ans, figs).money.madeUp, undefined);   // their own figures are saved already
+  assert.equal(setupSettings({}, { ...ans, demo: false }, figs).money.madeUp, undefined);
 });

@@ -10,7 +10,7 @@ import { loadRecords, recordsOf, saveRecord, removeRecord } from './records.js';
 import { econTable } from './engine/economics.js';
 import { robotMoney, measured } from './engine/money.js';
 import { WEEKDAYS } from './engine/shifts.js';
-import { COSTS, monthName, monthSpend, newMonth, monthRecord, shareParts, monthHours, costOrders, byProduct, byLine, partsLead, planSpan, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, demoCosting, attention } from './engine/profit.js';
+import { COSTS, monthName, monthSpend, newMonth, monthRecord, leftOut, shareParts, monthHours, costOrders, byProduct, byLine, partsLead, planSpan, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, demoCosting, attention } from './engine/profit.js';
 
 const $ = id => document.getElementById(id);
 const TABS = [['', 'Orders'], ['parts', 'Parts and lines'], ['costs', 'Costs and leases'], ['next', 'Next robot'], ['setup', 'Setup']];
@@ -180,7 +180,8 @@ ${field('deposit', 'Deposit, €')}${field('final', 'Due at the end, €')}${fie
   const form = $('pfMonth'), keys = [...COSTS.map(c => c[0]), 'share'];
   let loaded = !!edit;
   form.elements.month.onchange = () => { const kept = months.find(m => m.month === form.elements.month.value);
-    if (kept || loaded) for (const k of keys) { const i = form.elements[k]; i.defaultValue = kept?.[k] ?? (k === 'share' ? 100 : ''); i.value = i.defaultValue; }
+    // What the person typed stays in its field; the rest shows what is kept.
+    if (kept || loaded) for (const k of keys) { const i = form.elements[k], typed = i.value !== '' && i.value !== i.defaultValue ? i.value : null; i.defaultValue = kept?.[k] ?? (k === 'share' ? 100 : ''); i.value = typed ?? i.defaultValue; }
     loaded = !!kept; form.parentElement.querySelector('summary').textContent = kept ? `Change ${monthName(kept.month)}` : 'Add a month'; };
   form.onsubmit = e => { e.preventDefault(); const month = form.elements.month.value;
     if (!/^\d{4}-\d{2}$/.test(month)) return say('Give the month as year and month, like 2026-11.', true);
@@ -208,7 +209,7 @@ function sources() {
     rate: +(s.labourEurPerHour ?? s.money?.labourEurPerHour) > 0 ? 'Your labour rate.' : 'A typical figure, not one of yours.',
     runEurPerMonth: o.upkeepPerYear != null || o.softwarePerYear != null ? 'From robot costs in Settings, typical where you left one empty.' : 'A typical figure for upkeep and software.' };
 }
-function nextResult(run, v) {
+function nextResult(run, v, out = []) {
   const n = nextRobot(run, v);
   if (!n) return { n, ok: false, lead: 'A case needs a full week of readings from a robot you have.', html: '<div class="empty"><b>No robot has a full week of readings yet.</b> <a href="#/connect">Connect a robot</a></div>' };
   const quoted = v.price > 0, cases = n.single ? [['Case', n.mid]] : [['Low', n.low], ['Middle', n.mid], ['High', n.high]];
@@ -216,14 +217,16 @@ function nextResult(run, v) {
   const short = x => x == null ? 'never' : x.toFixed(1), range = n.single || short(n.high.payback) === short(n.low.payback) ? '' : `, between ${short(n.high.payback)} and ${short(n.low.payback)}`;
   const lead = !quoted ? '' : n.mid.payback == null ? `${n.single ? 'On the hours your robot ran' : 'At the middle case'} another robot would not pay for itself: it would cost more to run than the work it stands in for.`
     : `On the hours your ${n.oneRobot ? 'robot' : 'robots'} ran, another would pay for itself in about ${n.mid.payback.toFixed(1)} years${range}. It is an estimate.`;
-  const which = n.single ? 'One robot is connected, with under three weeks of readings, so there is one case.' : n.oneRobot ? 'One robot is connected, so the three cases are its quietest, middle and busiest week.' : 'The three cases are the robot that ran least, the middle one and the one that ran most.';
+  const only = out.length ? 'One robot has a full week of readings' : 'One robot is connected';
+  const without = out.map(x => ` ${esc(x.name)} is left out: ${x.why}.`).join('');
+  const which = n.single ? `${only}, and under three weeks of them, so there is one case.` : n.oneRobot ? `${only}, so the three cases are its quietest, middle and busiest week.` : 'The three cases are the robot that ran least, the middle one and the one that ran most.';
   return { n, ok: quoted, lead, html: `${table(['<span class="vh">Figure</span>', ...cases.map(([l]) => `#${l}`)], [
     row('Follows', c => `<span class="small">${esc(c.from)}</span>`), row('Running hours a week', c => num(c.hoursWeek), 'measured'),
     row('Paid work it stands in for, a year', c => eur(c.labour), 'estimated'), row('Electricity a year', c => n.kwhAnHour == null ? '<span class="muted">Not measured, not taken off</span>' : eur(c.energy), 'estimated'),
     row('Running costs a year', c => eur(c.other), 'estimated'), row('Cash freed a year', c => `<b>${eur(c.cash)}</b>`, 'projected'),
     ...(quoted ? [row('Pays for itself in', c => `<b>${years(c.payback)}</b>`, 'projected')] : [])], 'pf-cases')}
 ${quoted ? '' : '<p class="small">Type your own quote above to see how long a cell would take to pay for itself.</p>'}
-<p class="small muted">Paid work is running hours a year × ${v.people} paid hours for each × ${eur2(v.rate)}. ${n.kwhAnHour == null ? '' : `Electricity is the ${n.kwhAnHour.toFixed(2)} kWh your robots used for each running hour, at ${eur2(v.eurPerKwh)} a kWh (${+state.data.settings.priceEurPerKwh > 0 ? 'your price in Settings' : 'a typical price'}). `}${which} The sum is the one on <a href="#/money">Money</a>. Hours are from readings up to ${esc(isoDay(new Date(Math.min(...run.map(x => x.to)) * 1000 - 1000).toISOString().slice(0, 10)))}. It is an estimate from your own hours and figures, not financial advice.</p>` };
+<p class="small muted">Paid work is running hours a year × ${v.people} paid hours for each × ${eur2(v.rate)}. ${n.kwhAnHour == null ? '' : `Electricity is the ${n.kwhAnHour.toFixed(2)} kWh your robots used for each running hour, at ${eur2(v.eurPerKwh)} a kWh (${+state.data.settings.priceEurPerKwh > 0 ? 'your price in Settings' : 'a typical price'}). `}${which}${without} The sum is the one on <a href="#/money">Money</a>. Hours are from readings up to ${esc(isoDay(new Date(Math.min(...run.map(x => x.to)) * 1000 - 1000).toISOString().slice(0, 10)))}. It is an estimate from your own hours and figures, not financial advice.</p>` };
 }
 function actualOf(W, serial) {
   const r = state.robots.find(x => x.serial === serial); if (!r) return null;
@@ -242,7 +245,7 @@ ${a?.none ? `<p class="small">No reading from ${esc(nameOf(a.r))} yet, so there 
 <button type="button" class="linkbtn" data-drop="${esc(c.id)}">Remove<span class="vh"> ${esc(c.name)}</span></button></li>`;
 }
 function nextTab(W) {
-  const run = weeklyRun(W.robots, W.end), v = nextInputs(), r = nextResult(run, v), from = sources();
+  const run = weeklyRun(W.robots), out = leftOut(W.robots), v = nextInputs(), r = nextResult(run, v, out), from = sources();
   const input = (name, label, attrs, hint) => `<label>${label} <input name="${name}" type="number" min="0" ${attrs} value="${esc(v[name] || (name === 'price' ? '' : 0))}"><span class="small muted pf-ran">${hint}</span></label>`;
   show(`${head('next', `<span id="pfLead">${esc(r.lead)}</span>`, 'What another robot might return, worked out from the hours the ones you have really ran in up to their last four weeks of readings.')}
 <form id="pfNext" class="formgrid">${input('price', 'Your quote for the cell, fitted, €', 'step="1"', 'For example, a quote of sixty thousand euro is typed as 60000.')}${input('people', 'Paid hours it replaces for each hour it runs', 'step="0.05"', from.people)}
@@ -252,7 +255,7 @@ ${!own() ? cantKeep('A plan') : `${r.n ? `<form id="pfKeep" class="row pf-keep"$
 <h2>Plan against result</h2>
 ${W.cases.length ? `<ul class="pf-caselist">${W.cases.map(c => caseHtml(W, c)).join('')}</ul>` : '<div class="empty"><b>No plan kept yet.</b> Keep one, and when the robot is in, what it returned is set beside what was expected.</div>'}`}`);
   const read = () => { const f = new FormData($('pfNext')); return (view.next = { ...v, ...Object.fromEntries(['price', 'people', 'rate', 'runEurPerMonth'].map(k => [k, +f.get(k) || 0])) }); };
-  $('pfNext').oninput = () => { const out = nextResult(run, read()); $('pfOut').innerHTML = out.html; $('pfLead').textContent = out.lead; if ($('pfKeep')) $('pfKeep').hidden = !out.ok; };
+  $('pfNext').oninput = () => { const now = nextResult(run, read(), out); $('pfOut').innerHTML = now.html; $('pfLead').textContent = now.lead; if ($('pfKeep')) $('pfKeep').hidden = !now.ok; };
   $('pfNext').onsubmit = e => e.preventDefault();
   const again = focus => gather().then(w => { nextTab(w); document.querySelector(focus)?.focus(); });
   if ($('pfKeep')) $('pfKeep').onsubmit = e => { e.preventDefault(); const name = new FormData(e.target).get('name').trim(), x = read(), n = nextRobot(run, x);
@@ -302,7 +305,7 @@ ${state.robots.length ? '' : '<p class="small muted">Robots appear here once the
       raw = setupSettings(s, { shifts: shifts.map((_, k) => ({ was: f.get(`was${k}`), name: f.get(`sname${k}`), from: f.get(`sfrom${k}`), to: f.get(`sto${k}`), days: f.getAll(`sday${k}`) })),
         // A labour rate left as shown is not an answer: the saved one stays, and the typical one is not saved as theirs.
         eurPerStoppedHour: f.get('eurPerStoppedHour'), labourEurPerHour: pay.value === pay.defaultValue ? undefined : pay.value,
-        people: Object.fromEntries(state.robots.map(r => [r.serial, f.get(`p_${r.serial}`)])) }, figs);
+        people: Object.fromEntries(state.robots.map(r => [r.serial, f.get(`p_${r.serial}`)])), demo: !!state.data.demo }, figs);
     } catch (err) { return say(err.message, true); }
     busy(e.submitter, async () => { await saveSettings(state.data, raw); await logActivity(state.data, 'Saved the money setup answers'); useData(state.data); say('Saved. Every page now uses these.'); setupTab(); document.querySelector('h1')?.focus(); }); };
 }

@@ -12,7 +12,8 @@ Rules:
   Missing ones go in `missing`, a blank field of an entered month included.
 - Price: the part's, else `eurPerPart` from Settings. No price, no profit, and say there is none to compare with.
 - "Add a month" starts at the first month not entered. A field left as drawn changes nothing kept (`monthRecord`).
-- Next robot: a full week of readings first; one robot under three weeks has one case. No payback or headline until
+- Next robot: a full week of readings first, measured to the site's last reading, never to today; one robot under three
+  weeks has one case; a robot left out is named. No payback or headline until
   the person types their own quote: an earlier what-if page was hidden for running on guessed numbers.
 - Lease and loan payments are not added to orders (the robot's hour already spreads its price).
 - The setup form writes `money.robots` only when a share changed, so a demo keeps its "made up" note until then.
