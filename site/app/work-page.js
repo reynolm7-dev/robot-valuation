@@ -7,7 +7,7 @@ import { findingHref, issueKey } from './engine/steps.js';
 import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, closeTask } from './engine/work.js';
 import { takeUp, settle, countsText } from './engine/inbox.js';
 import { saveLists } from './data.js';
-import { esc } from './api.js';
+import { esc, plain } from './api.js';
 
 const nowS = () => Math.floor(Date.now() / 1000);
 
@@ -62,18 +62,21 @@ export function markWaiting(c) {
 // first whether it is real (repair.js), and both are saved as one change. Resolves { task, undo }, { wrong: true, undo } when it
 // is no problem after all, or null when the question was left. undo() takes back the task and the answer together, and throws
 // when that can't be saved. answer: what they already said ("wrong" from "Not a problem"); when the finding was answered
-// before, { answered: true }, and its own page has what can still be done.
-export async function takeOn(data, item, { by, owner = '', due = '', action = null, answer = '' }) {
+// before, { answered: true }, and its own page has what can still be done. asked: the press was for the question, so with
+// nothing left to ask it is { answered: true } too, and nothing is saved.
+export async function takeOn(data, item, { by, owner = '', due = '', action = null, answer = '', asked = false }) {
   const problem = item.suggestion ? item.suggestion.issue : item.id;
   const said = findingHref(problem) ? await (await import('./repair.js')).askReal({ ...item, id: problem, ...(action != null && { next: action }) }, answer, { owner, due }) : {};
   if (!said || said.answered) return said;
+  if (asked && !said.findings) return { answered: true };
   const title = item.name ? `${item.title}, ${item.name}` : item.title, robot = /^([A-Za-z0-9._-]{1,60}):/.exec(findingHref(problem) ? problem : '')?.[1];
   const work = said.wrong ? null : takeUp(data.settings.work || [], item, { by, now: nowS(), owner: said.owner || owner, due: said.due || due, action });
   // The answered finding's entry as it was, if there was one: what undo puts back.
   const answered = said.findings?.[0].id, before = (data.settings.findings || []).find(x => x.id === answered);
   const subject = robot && robot !== 'm' ? `robot:${robot}` : null, log = what => `${what}: ${title}`.slice(0, 120);
-  await saveLists(data, { ...(said.findings && { findings: said.findings }), ...(work && { work }) }, log(said.wrong ? 'Not a problem' : said.findings ? 'Confirmed and approved' : item.suggestion ? 'Approved' : 'Took on'), subject);
-  const undo = () => saveLists(data, {
+  const save = (...change) => saveLists(data, ...change).catch(e => { throw plain(e); });
+  await save({ ...(said.findings && { findings: said.findings }), ...(work && { work }) }, log(said.wrong ? 'Not a problem' : said.findings ? 'Confirmed and approved' : item.suggestion ? 'Approved' : 'Took on'), subject);
+  const undo = () => save({
     ...(work && { work: (data.settings.work || []).filter(t => t.id !== work[0].id) }),
     ...(answered && { findings: (data.settings.findings || []).flatMap(x => x.id !== answered ? [x] : before ? [before] : []) }),
   }, log(work ? 'Took back the task' : 'Took back the answer'), subject);
@@ -126,7 +129,9 @@ addEventListener('click', e => { if (e.detail > 1 && (running || Date.now() - en
 // Carries out a step's press on an item of the inbox. what: its data-next. button: the one pressed, held until this settles.
 // Resolves { did, text, undo? } for the page to say and redraw: a task was made, it was closed as no problem (wrong), a repair
 // was recorded, nothing was done, a task or a line was closed, or someone had already answered (settled). null when a question
-// was left, another step is running, or the step is a link's. Rejects with words fit to show, having changed nothing.
+// was left or another step is running. Rejects with words fit to show, having changed nothing. 'dismiss', 'again' and 'open'
+// are the caller's to handle and resolve null. Bind button[data-next], since links carry data-next too, and give nextStep the
+// href of the record it is about.
 export async function runStep(data, item, what, { by, owner = '', button = null } = {}) {
   if (running) return null;
   running = true; button?.setAttribute('aria-busy', 'true'); button?.setAttribute('aria-disabled', 'true');   // not `disabled`, so a question can give focus back
@@ -134,7 +139,7 @@ export async function runStep(data, item, what, { by, owner = '', button = null 
   const save = (list, note, subject = null) => saveLists(data, { work: list }, note.slice(0, 120), subject);
   try {
     if (what === 'answer' || what === 'approve' || what === 'take') {
-      const got = await takeOn(data, item, { by, owner });
+      const got = await takeOn(data, item, { by, owner, asked: what === 'answer' });
       if (!got) return null;
       if (got.answered) return { did: 'settled', text: 'Someone has already answered this. Its page shows what can still be done.' };
       if (got.wrong) return { did: 'wrong', text: 'Saved. It is closed, with your reason.', undo: got.undo };
@@ -151,9 +156,6 @@ export async function runStep(data, item, what, { by, owner = '', button = null 
       return { did: 'closed', text: `Done: ${title}` };
     }
     return null;
-  } catch (e) {
-    // A request that never got there says only "Failed to fetch", in words that differ by browser.
-    if (e instanceof TypeError) throw new Error(/module/i.test(e.message) ? 'That could not be opened. Check the connection, then reload the page.' : 'Not saved. Check the connection and try again.');
-    throw e;
-  } finally { running = false; ended = Date.now(); button?.removeAttribute('aria-busy'); button?.removeAttribute('aria-disabled'); }
+  } catch (e) { throw plain(e); }
+  finally { running = false; ended = Date.now(); button?.removeAttribute('aria-busy'); button?.removeAttribute('aria-disabled'); }
 }

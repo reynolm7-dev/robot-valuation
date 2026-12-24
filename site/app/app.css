@@ -512,9 +512,10 @@ button, .btn { display: inline-flex; align-items: center; justify-content: cente
 :where(button, .btn).danger.secondary { border-color: color-mix(in srgb, var(--st-act) 55%, transparent); background: transparent; color: var(--st-act) }
 :where(button, .btn).danger.secondary:hover { border-color: var(--st-act); background: color-mix(in srgb, var(--st-act) 10%, var(--surface)) }
 :where(button, .btn):is(:disabled, [aria-disabled="true"]):not([aria-busy="true"]) { border-color: var(--hairline); background: transparent; color: var(--ink-muted); cursor: not-allowed }
-:where(button, .btn)[aria-busy="true"] { position: relative; color: transparent !important; pointer-events: none }
-:where(button, .btn)[aria-busy="true"]::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid var(--on-accent); border-right-color: transparent; animation: hb-spin .8s linear infinite }
-.secondary[aria-busy="true"]::after { border-color: var(--ink); border-right-color: transparent }
+/* Busy: a spinner for the words. Not on a step's button while its question is open over it: nothing is being saved yet. */
+:where(button, .btn)[aria-busy="true"]:not(:where(body:has(dialog[open]) [data-next])) { position: relative; color: transparent !important; pointer-events: none }
+:where(button, .btn)[aria-busy="true"]:not(:where(body:has(dialog[open]) [data-next]))::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid var(--on-accent); border-right-color: transparent; animation: hb-spin .8s linear infinite }
+:is(.secondary, .quiet)[aria-busy="true"]::after { border-color: var(--ink); border-right-color: transparent }
 @media (prefers-reduced-motion: reduce) {
   :where(button, .btn)[aria-busy="true"]::after { animation: none; border-right-color: currentColor; opacity: .6 }
 }

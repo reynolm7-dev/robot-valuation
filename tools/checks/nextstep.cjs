@@ -94,6 +94,37 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
     await l.click('#ovCard .nstep'); await wait(l); ok(await text(l, '#ovCard .nstep') === 'Open Tasks', 'and then leads to it', await text(l, '#ovCard')); ok(!l.errs.length, 'no uncaught error', l.errs[0]); await l.context().close();
   });
 
+  // A button left over from before the findings record arrived still asks: the answer was given already, so nothing is made.
+  await part('a button that is behind', async () => {
+    const o = await spare(), c = o.context(); await go(o, `finding/${encodeURIComponent(ISSUE)}`); await o.waitForSelector('#fdAnswer'); await o.check('#fdAnswer [value=right]'); await o.click('#fdAnswer [type=submit]'); await o.waitForSelector('#fdApprove');
+    let arrive; const held = new Promise(r => { arrive = r; }); await c.route('**/chunks/findings-*.js', async r => { await held; await r.continue(); });
+    await o.evaluate(() => { location.hash = '#/overview'; }); await o.reload(); await o.waitForSelector('#ovMargin .nyi'); await wait(o); await o.click(PICK); ok(await text(o, '#ovCard .nstep') === READ, 'before the record arrives the card still asks', await text(o, '#ovCard'));
+    await o.click('#ovCard .nstep'); await wait(o); const tasks = () => o.evaluate(() => Object.entries(localStorage).filter(([k]) => /work/.test(k)).flatMap(([, v]) => [JSON.parse(v)].flat()).filter(t => /safety stops/i.test(t?.issue || '')).length);
+    ok(await tasks() === 0 && !(await o.locator('#undoBar').count()) && !(await dialogs(o)), 'pressing it approves nothing', `${await tasks()} tasks`); ok(/already answered/.test(await o.locator('#toast.on').textContent({ timeout: 1000 }).catch(() => '')), 'and says it was answered');
+    arrive(); await o.waitForTimeout(900); ok(await text(o, '#ovCard .nstep') === 'Approve the repair', 'then the button asks to approve', await text(o, '#ovCard')); ok(!o.errs.length, 'no uncaught error', o.errs[0]); await c.close();
+  });
+
+  // A lost connection, in the repair form and on Undo, is said in words. And a busy quiet button shows that it is busy.
+  await part('a lost connection after the question', async () => {
+    const trial = await STAGES.trial(), r = await spare({ trial }), c = r.context(), lost = () => c.route('**/rpc/monitor_save_settings', x => x.abort());
+    await r.click(PICK); await r.click('#ovCard .nstep'); await r.waitForSelector('dialog[open] #realH'); await wait(r); const behind = await r.evaluate(() => { const b = document.querySelector('#ovCard .nstep'); return [b.getAttribute('aria-busy'), getComputedStyle(b).color, getComputedStyle(b, '::after').content]; });
+    ok(behind[0] === 'true' && behind[1] !== 'rgba(0, 0, 0, 0)' && behind[2] === 'none', 'behind the question the button keeps its words, with no spinner', behind.join(' | '));
+    await r.click('dialog [data-answer=right]'); await r.waitForSelector('#undoBar'); await lost(); await r.click('#undoBar button'); await wait(r); ok(/Not saved\. Check the connection/.test(await text(r, '#msg')), 'a failed Undo says why', await r.locator('#msg').textContent());
+    await r.click('#ovCard .nstep'); await r.locator('dialog.fixdlg input[name=what]').first().check(); await r.click('dialog.fixdlg [type=submit]'); await wait(r); ok(/Not saved\. Check the connection/.test(await text(r, 'dialog .fixerr')), 'and so does the repair form', await text(r, 'dialog'));
+    ok(!r.errs.length, 'no uncaught error', r.errs[0]); await r.keyboard.press('Escape');
+    for (const theme of ['porcelain', 'vault']) { const spin = await r.evaluate(t => { document.documentElement.dataset.theme = t; const b = document.querySelector('#ovCardWhy'); b.setAttribute('aria-busy', 'true'); const s = getComputedStyle(b, '::after').borderTopColor, i = document.createElement('i'); i.style.color = 'var(--ink)'; document.body.append(i); const ink = getComputedStyle(i).color; i.remove(); b.removeAttribute('aria-busy'); return [s, ink]; }, theme);
+      ok(spin[0] === spin[1], `a busy quiet button's spinner shows, ${theme}`, spin.join(' | ')); }
+    await c.close();
+  });
+
+  // Only a request or a module that never arrived is put in other words; a mistake in the program is left as it is.
+  await part('the words for a lost connection', async () => {
+    const { plain } = await import('../../site/app/api.js'), say = m => plain(new TypeError(m)).message;
+    ok(['Failed to fetch', 'NetworkError when attempting to fetch resource.', 'Load failed'].every(m => /^Not saved/.test(say(m))), 'the three browsers\' words for a lost request');
+    ok(['Failed to fetch dynamically imported module: x.js', 'error loading dynamically imported module: x.js', 'Importing a module script failed.'].every(m => /could not be opened/.test(say(m))), 'and for a lost module');
+    const bug = new TypeError("Cannot read properties of undefined (reading 'module')"); ok(plain(bug) === bug, 'a programming error is not hidden');
+  });
+
   // One wording on every page that shows the problem.
   const p = await open(), seen = {}; const word = async (h, sel) => { await go(p, h); seen[h] = await text(p, sel); };
   await p.click(PICK); await p.click('#ovCardWhy'); await p.waitForSelector('#ovPanelH'); seen.panel = await text(p, '#ovMargin .nstep'); ok((await solid(p, '#ovMargin')).length === 1, 'the panel has one solid button', await solid(p, '#ovMargin'));

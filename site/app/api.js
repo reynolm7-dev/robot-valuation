@@ -58,5 +58,13 @@ export async function rest(path, { method = 'GET', body } = {}) {
 }
 export const rpc = (fn, args = {}) => rest(`rpc/${fn}`, { method: 'POST', body: args });
 
+// What to say when a request or a module never arrived: each browser has its own words for it. Any other error, a mistake in
+// the program among them, is handed back as it is.
+export function plain(e) {
+  if (!(e instanceof TypeError)) return e;
+  if (/dynamically imported module|^importing a module script failed/i.test(e.message)) return new Error('That could not be opened. Check the connection, then reload the page.');
+  return /^(failed to fetch$|networkerror when attempting to fetch|load failed|the network connection was lost|the internet connection appears to be offline)/i.test(e.message) ? new Error('Not saved. Check the connection and try again.') : e;
+}
+
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const when = t => new Date(t).toLocaleString('en-IE', { timeZone: 'Europe/Dublin', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');

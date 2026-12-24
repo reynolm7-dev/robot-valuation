@@ -3,7 +3,7 @@
 // made for it are closed in the same change, so Halberd's check of the repair always starts. Loaded when first needed.
 import { state, say, myName } from './app.js';
 import { saveLists } from './data.js';
-import { esc } from './api.js';
+import { esc, plain } from './api.js';
 import { recordRepair, takeBack } from './engine/work.js';
 import { onFactoryClock } from './engine/business.js';
 import { findFinding, answerFinding } from './engine/ledger.js';
@@ -50,7 +50,7 @@ export function askRepair(x) {
         const next = recordRepair({ work, fixes }, { serial: x.serial, checks: x.checks, l: x.l || found[0]?.worst, what: f.what.value, note: f.note.value, labourH: f.labourH.value, partsEur: f.partsEur.value, at, after }, { by: myName(), now });
         await saveLists(state.data, next, `Repaired: ${x.title}. ${f.what.value}${f.note.value.trim() ? `: ${f.note.value.trim()}` : ''}`, logSubject(x.serial));
         end({ at, what: f.what.value }); say('Recorded. Halberd now reads the running hours after it, and says whether it held.');
-      } catch (x2) { err.textContent = x2.message; go.removeAttribute('aria-busy'); }
+      } catch (x2) { err.textContent = plain(x2).message; go.removeAttribute('aria-busy'); }
     };
     d.showModal(); f.querySelector('input[name=what]').focus();
   });
