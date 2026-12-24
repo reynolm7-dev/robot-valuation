@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { levelOf, LEVELS, WHO, recordOf, noteOf, subjectFor, earlierOn, moneyLine, asksFor, waitingFor, decisions, sentBack, attention, demoApprovals } from './approvals.mjs';
+import { levelOf, LEVELS, WHO, recordOf, noteOf, subjectFor, earlierOn, moneyLine, asksFor, waitingFor, decisions, sentBack, attention, demoApprovals, requestFor, refOf } from './approvals.mjs';
 
 const NOW = 1_800_000_000;
 
@@ -98,4 +98,16 @@ test('each demo factory has examples of all three answers, from its own robots a
     for (const r of list) { assert.ok(r.at < NOW && r.by && r.title && r.id.startsWith('demo-')); assert.equal(r.demo, true); if (r.answer !== 'yes') assert.ok(r.why); if (r.eur != null) assert.ok(r.basis); }
   }
   assert.ok(demoApprovals({ factory: 'shop', robots: [], jobs: [], end: NOW }).length === 0);
+});
+
+test('the form is told what is asked, what it would do and what it costs, without making a figure up', () => {
+  const f = { id: '1:Joint current:20261201', subject: '1', kind: 'arm', name: 'Cell 1', area: 'Machining', check: 'Joint current', title: 'A joint is drawing more current', next: 'Look at the joint.', fact: 'Shoulder 18% above normal', evidence: 'Flagged in 30 of 40 running hours', value: { estimated: { parts: 40 } } };
+  const r = requestFor({ id: '1:Joint current', stands: 'confirmed' }, f);
+  assert.deepEqual([r.kind, r.title, r.subject, r.ref, r.eur], ['repair', 'A joint is drawing more current, Cell 1', 'robot:1', '1:Joint current', null]);
+  assert.match(r.basis, /written down when the repair is recorded/); assert.match(r.effect, /task for a person/); assert.match(r.effect, /40 parts/);
+  assert.deepEqual(r.affects, ['Cell 1', 'Machining']); assert.equal(r.evidence[0].href, '#/finding/1%3AJoint%20current%3A20261201'); assert.equal(levelOf(r.kind, r), 'ask');
+  const j = requestFor({ id: 'h:x', source: 'george', title: 'Move the job to Cell 2', next: 'Move it.', fact: 'Due Friday', href: '#/job/J1', suggestion: {} });
+  assert.deepEqual([j.kind, j.title, j.subject, j.ref, j.eur, j.basis], ['job', 'Move the job to Cell 2', 'job:J1', 'h:x', null, '']);
+  assert.equal(requestFor({ id: 'h:y', title: 't', href: '#/robot/9/timeline' }).subject, 'robot:9');
+  assert.equal(refOf({ id: 'h:z', suggestion: { issue: '1:Vacuum' } }), '1:Vacuum');
 });
