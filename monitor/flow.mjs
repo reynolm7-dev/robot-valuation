@@ -135,6 +135,13 @@ function lastSpan(stations, now, cfg) {
   return s && { from: s.from, to: s.to };
 }
 
+// With no parts yet, the order in Settings (settings.line, and lineOf where there are two) is the route to count along.
+export function lineRoute(settings = {}) {
+  const groups = new Map();
+  for (const id of settings.line || []) { const k = settings.lineOf?.[id] || ''; groups.set(k, [...(groups.get(k) || []), id]); }
+  return [...groups].filter(([, ids]) => ids.length > 1).map(([k, ids]) => ({ name: k || 'The line', route: ids.map(station => ({ station })) }));
+}
+
 // ---- Replay --------------------------------------------------------------------------------------------------------
 // The shifts with any reading in the last `days` days, newest first. A running shift ends where the data does.
 export function shiftsBack(stations, { now, cfg, days = 14 }) {

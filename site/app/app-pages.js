@@ -399,11 +399,12 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
       maintenance: ['Maintenance', () => live ? body.wear() : learning],
       faults: ['Faults and stops', () => live ? body.energy().replace(/^[\s\S]*?(<h2>Stops this week<\/h2>)/, '$1') : learning],
       costs: ['Energy and costs', () => live ? (renderEnergy(a.power, site.raw.priceEurPerKwh) || '<p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>') : learning],
-      config: ['Configuration', () => `<dl class="ws-dl"><dt>Model</dt><dd>${esc(r.robot?.model || 'n/a')}</dd><dt>Serial</dt><dd>${esc(r.serial)}</dd><dt>Software</dt><dd>${esc(r.robot?.software || 'n/a')}</dd><dt>Payload</dt><dd>${r.hours.at(-1)?.summary?.payloadKg != null ? `${r.hours.at(-1).summary.payloadKg} kg` : 'n/a'}</dd></dl>${programsHtml(r)}`],
+      config: ['Configuration', () => `<dl class="ws-dl"><dt>Model</dt><dd>${esc(r.robot?.model || 'n/a')}</dd><dt>Serial</dt><dd>${esc(r.serial)}</dd><dt>Software</dt><dd>${esc(r.robot?.software || 'n/a')}</dd><dt>Payload</dt><dd>${r.hours.at(-1)?.summary?.payloadKg != null ? `${r.hours.at(-1).summary.payloadKg} kg` : 'n/a'}</dd></dl>${programsHtml(r)}<div id="flLinks"></div>`],
       notes: ['Notes', body.notes], timeline: ['Timeline', body.timeline], reports: ['Reports', body.records] },
     after: (view, k) => {
       if (k === 'machine' || view === 'machine') { if (gauge) gauge.mount(document.querySelector('#wsBody')); bindCompare(); if (sg) bindSuggest(r.serial, sg, () => robotPage(serial, sub)); }
       if (k === 'timeline') drawTimeline($('tlBox'), `robot:${r.serial}`);
+      if ($('flLinks')) import('./flow-page.js').then(m => m.stationLinks($('flLinks'), r.serial));
       if (k === 'notes') bindNotes(() => robotPage(serial, 'notes'));
       if (k === 'maintenance' && $('svcIcs')) $('svcIcs').onclick = () => downloadService([r]);
       if (k === 'faults') { wireCauses(); const csv = $('stopsCsv'); if (csv) csv.onclick = e => { e.preventDefault(); downloadStops(r); }; }
@@ -496,9 +497,9 @@ function machineRoute(id, sub) {
     dayHtml: () => `${sec.time ? `<h2 class="ws-h2">This week</h2>${sec.time.replace('<h2>Where its time went</h2>', '')}` : ''}<h2 class="ws-h2">Over the weeks</h2>${profileHtml(`m:${id}`)}`,
     record: {
       faults: ['Alarms', () => sec.alarms || '<p class="muted">No alarms recorded yet.</p>'],
-      config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(kind)}</dd><dt>Model</dt><dd>${esc(M.machine.model || 'n/a')}</dd><dt>Reads</dt><dd>State, cycles, alarms and its signals, once an hour</dd></dl>`],
+      config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(kind)}</dd><dt>Model</dt><dd>${esc(M.machine.model || 'n/a')}</dd><dt>Reads</dt><dd>State, cycles, alarms and its signals, once an hour</dd></dl><div id="flLinks"></div>`],
       notes: ['Notes', () => `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`] },
-    after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); if (view === 'machine' && sg) bindSuggest(`m:${id}`, sg, () => machineRoute(id, sub)); } };
+    after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); if ($('flLinks')) import('./flow-page.js').then(m => m.stationLinks($('flLinks'), id)); if (view === 'machine' && sg) bindSuggest(`m:${id}`, sg, () => machineRoute(id, sub)); } };
   const draw = () => { page(`${head}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(m.id)}"`)}`, 'robots', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(m.id)}"]`) ? '.ws-views' : null);
     art.bindWorkspace(m, sub, draw); };
   draw();
@@ -1434,6 +1435,7 @@ function jobPage(id) {
 <div class="recgrid"><div class="recmain">
 <div><h2>Progress</h2>${progressBar(p)}
 <p class="small">${num(p.made)} of ${num(p.qty)} made.${p.rate ? ` ${esc(nameOf(r))} makes about ${num(p.rate)} a working day, over the last 7 days.` : ''}${p.before ? ` ${num(p.before)} parts of other orders go first.` : ''}${p.status === 'behind' && p.need ? ` To make the due date it would need ${num(p.need)} a working day${p.before ? ', for all of them together' : ''}.` : ''}</p></div>
+<div id="flJob"></div>
 <h2>Timeline</h2><div id="tlBox"></div></div>
 <aside class="recside hcell" aria-label="Job details"><h2>Details</h2><dl class="hkv">
 <dt>Counted at</dt><dd>${r ? `<a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a>` : 'No robot'}</dd>
@@ -1443,6 +1445,7 @@ function jobPage(id) {
 <dt>Parts a cycle</dt><dd>${ppc()}</dd></dl>
 </aside></div>`, 'jobs');
   drawTimeline($('tlBox'), `job:${job.id}`);
+  import('./flow-page.js').then(m => m.jobFlow($('flJob'), job));
   $('jobShareBtn').onclick = () => shareBox(job);
   document.querySelectorAll('#page .phead button[data-next]').forEach(b => b.onclick = async () => {
     if (!await pressStep(lateItem(), b, () => jobPage(id))) return;

@@ -44,3 +44,20 @@ const PARTS = {
 };
 export const partId = name => `part-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
 export const demoParts = data => (PARTS[data?.factory] || PARTS.shop).map(([name, route, material, price]) => ({ id: partId(name), name, route: route.map(s => ({ ...s })), material: material.map(m => ({ ...m })), price, by: 'Demo example' }));
+
+// Example instructions beside a station or a part. end: the demo's end of data (seconds); days count back from it.
+const NOTES = {
+  shop: [[`station:${D}`, 'Restarting after a safety stop', 'Check why it stopped before you restart. Note the cause on the robot\'s record.', 12],
+    [`station:${L}`, 'Changing the gripper fingers', 'Stop the program and move to the change position. Fit both fingers, then run one part by hand.', 30],
+    ['part:part-valve-bodies', 'Checks on every fiftieth piece', 'Bore diameter and port position. Write the sizes on the order sheet.', 8]],
+  packing: [['station:20245300511', 'Changing the vacuum cups', 'Change all cups together. Test the hold with one empty carton.', 14],
+    ['station:p-convB', 'Belt tension', 'Press the belt at the middle. It should give about a finger\'s width.', 25],
+    ['part:part-motor-flanges', 'Two inserts in each carton', 'One under the flanges and one on top.', 6]],
+  welding: [['station:20225300723', 'Clearing spatter from the fixture', 'Pause the program from the pendant before you reach in.', 9],
+    [`station:w-ps2`, 'Low gas pressure', 'Check the cylinder, then the hose joints with soapy water.', 16],
+    ['part:part-motor-flanges', 'Order of the welds', 'Bracket first, then the frame, then the finish welds.', 21]],
+  mixed: [['station:20235300902', 'Tool change on the mill', 'Change the tool when the machine asks. Reset its tool life count.', 11],
+    ['station:x-conv', 'Jam at dispatch', 'Stop the conveyor before you clear a jam.', 19],
+    ['part:part-bearing-caps', 'Deburr check', 'Run a finger round both holes of the first piece of each order.', 5]],
+};
+export const demoInstructions = (data, end) => (NOTES[data?.factory] || NOTES.shop).map(([about, title, text, days], k) => ({ id: `demo-instr-${data?.factory}-${k}`, about, title, text, link: '', by: 'Demo example', at: Math.floor(end - days * 86400) }));

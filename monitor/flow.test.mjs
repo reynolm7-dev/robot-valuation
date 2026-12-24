@@ -130,3 +130,19 @@ test('what needs a person: an hour of work or more waiting, and a route step wit
   assert.deepEqual(items.map(i => [i.id, i.source, i.sev]), [['flow:wait:a:b', 'flow', 'warn'], ['flow:route:p', 'flow', 'warn']]);
   assert.ok(items.every(i => i.title && i.fact && i.next && i.href.startsWith('#/flow')));
 });
+
+import { lineRoute } from './flow.mjs';
+import { demoInstructions } from './demo-parts.mjs';
+
+test('with no parts the order in Settings is the route, one for each line', () => {
+  assert.deepEqual(lineRoute({ line: ['a', 'b', 'c'], lineOf: { a: 'A', b: 'A', c: 'B' } }).map(p => [p.name, p.route.map(s => s.station)]), [['A', ['a', 'b']]]);
+  assert.deepEqual(lineRoute({}), []);
+});
+
+test('the demo instructions are valid and point at things the factory has', () => {
+  for (const factory of ['shop', 'packing', 'welding', 'mixed']) {
+    const data = demoSite({ factory, now: Date.parse('2026-12-23T11:00:00Z') / 1000 });
+    const ids = new Set([...data.hours.map(h => `station:${h.robot.serial}`), ...data.machines.map(m => `station:${m.machine.id}`), ...demoParts(data).map(p => `part:${p.id}`)]);
+    for (const x of demoInstructions(data, 1e9)) { assert.ok(ids.has(x.about), `${factory}: ${x.about}`); assert.deepEqual(checkInstruction(x).errors, []); }
+  }
+});
