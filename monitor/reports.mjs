@@ -103,6 +103,7 @@ export function pilotReport({ robots = [], findings = [], window, now, eurPerPar
   if (gone.length) missed.push(`${cap(pl(gone.length, 'change', 'changes'))} went back to normal before anyone agreed it was a problem.`);
   const silent = watched.filter(w => w.missing);
   if (silent.length) missed.push(`No readings for ${silent.map(w => `${num(w.missing)} of ${pl(w.clockHours, 'hour')} on ${w.name}`).join(', ')}. That is usual when a cell is switched off. If it was running then, a fault in those hours is not in this report.`);
+  for (const w of watched) if (window.to - w.last > DAY) missed.push(`No readings from ${w.name} since ${D.day(w.last)}. Check that the monitor's computer is on and connected.`);
   for (const w of watched) if (w.offlineMin) missed.push(`${w.name}: the monitor could not reach the robot for ${pl(w.offlineMin, 'minute')}.`);
   const stops = watched.reduce((n, w) => n + w.stops, 0), inFindings = mine.reduce((n, f) => n + (f.stops?.filter(s => s.at >= from && s.at < to).length || 0), 0);
   if (stops > inFindings) missed.push(`${inFindings ? `${num(stops - inFindings)} of the ${num(stops)} safety stops recorded are not part of any finding above` : `${cap(pl(stops, 'safety stop was', 'safety stops were'))} recorded and made no finding, so none repeated often enough with the same sign`}.`);
@@ -123,7 +124,7 @@ export function pilotReport({ robots = [], findings = [], window, now, eurPerPar
   const names = list(watched.map(w => w.name)), days = watched.length ? Math.round((to - Math.min(...watched.map(w => w.first))) / DAY) : 0;
   const confirmed = found.filter(x => mine.find(f => f.id === x.id).steps.confirmed).length, repaired = mine.filter(f => f.repairs.length).length, held = mine.filter(f => f.state === 'fixed').length;
   const span = window.stage === 'learning' ? pl(Math.max(1, Math.round((to - from) / HOUR)), 'hour') : pl(days, 'day');
-  const headline = window.stage === 'none' || !watched.length ? 'No robot has sent data yet, so there is nothing to report.'
+  const headline = window.stage === 'none' ? 'No robot has sent data yet, so there is nothing to report.' : !watched.length ? 'No readings arrived in these weeks, so there is nothing to report.'
     : window.stage === 'learning' ? `Halberd has watched ${names} for ${span} and is still learning what is normal. It takes three days, and nothing can be called a problem before then.`
     : `Halberd watched ${names} for ${span} and ${window.stage === 'running' ? 'has ' : ''}found ${found.length ? `${pl(found.length, 'problem')} you can act on` : 'no problem you can act on'}${window.stage === 'running' ? ' so far' : ''}. ` +
       (found.length ? `${confirmed === found.length ? (confirmed === 1 ? 'The factory has confirmed it' : 'The factory has confirmed all of them') : confirmed ? `The factory has confirmed ${confirmed} of them` : 'The factory has confirmed none yet'}; ${repaired ? `${pl(repaired, 'repair is', 'repairs are')} recorded and ${held ? `${held} ${held === 1 ? 'has' : 'have'} held` : 'none has been shown to hold yet'}` : 'no repair is recorded'}.` : 'Either nothing moved far enough from its normal, or what did was not clear enough to count.');

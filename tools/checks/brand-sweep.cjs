@@ -27,7 +27,7 @@ const PAGES = [
   ['public-trial', 'trial/'], ['public-about', 'about/'], ['public-privacy', 'privacy.html'], ['public-terms', 'terms.html'],
   ['public-sample-report', 'monitoring/sample-report.html'],
   ['sign-in', 'app/'],
-  ['overview', A + 'overview'], ['agent', A + 'agent'], ['tasks', A + 'tasks'], ['fleet', A + 'fleet'], ['production', A + 'production'],
+  ['overview', A + 'overview'], ['dashboards', A + 'dashboards'], ['pilot', A + 'dashboards/pilot'], ['agent', A + 'agent'], ['tasks', A + 'tasks'], ['fleet', A + 'fleet'], ['production', A + 'production'],
   ['findings', A + 'findings'], ['finding', A + 'finding/20225300417%3ASafety%20stops'], ['maintenance', A + 'maintenance'], ['safety', A + 'safety'], ['financials', A + 'money'], ['map', A + 'map'], ['plan', A + 'plan'],
   ['line', A + 'line'], ['today', A + 'today'], ['periods', A + 'periods'], ['jobs', A + 'jobs'], ['timeline', A + 'timeline'],
   ['scorecard', A + 'scorecard'], ['rules', A + 'rules'], ['shifts', A + 'shifts'], ['apps', A + 'apps'], ['connections', A + 'connections'],

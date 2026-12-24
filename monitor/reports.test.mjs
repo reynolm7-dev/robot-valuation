@@ -128,3 +128,10 @@ test('products compared are the programs each robot ran', () => {
   const rows = productRows(robotWith(hours), { from: T0, to: T0 + 2 * DAY, ppc: 2 });
   assert.deepEqual(rows.map(r => [r.product, r.parts, r.cycle, r.stops]), [['deburr', 2880, 30, 0], ['flange', 2880, 40, 1]]);
 });
+
+test('readings that stopped are said to have stopped, and the trial days go on', () => {
+  const hours = Array.from({ length: 10 * 24 }, (_, i) => hour(i));
+  const r = build(hours, { now: T0 + 20 * DAY });
+  assert.deepEqual([r.window.day, r.watched[0].missing], [20, 240]);
+  assert.match(r.missed.join(' '), /No readings from Cell 1 since 17 December 2026/);
+});

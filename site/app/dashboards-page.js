@@ -20,6 +20,8 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 const robots = () => state.robots.map(r => ({ id: r.serial, name: nameOf(r), model: r.robot?.model || '', hours: r.hours, partsPerCycle: ppc() }));
 const firstHour = () => { const t = state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : []); return t.length ? Math.min(...t) : null; };
 const day = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: state.site.timezone, day: 'numeric', month: 'long' });
+// A real trial's days go on by the clock even when readings stop, so the gap shows; the demo ends where its data does.
+const trialNow = () => trialWindow({ first: firstHour(), now: state.data.demo ? dataEnd() : Math.max(dataEnd(), Date.now() / 1000), demo: !!state.data.demo });
 const meta = () => ({ site: state.data.name, timezone: state.site.timezone, demo: !!state.data.demo, made: Date.now() / 1000 });
 const connect = '<p class="empty"><b>No robot is sending data yet.</b> This page is written from its readings. <a href="#/connect">Connect a robot</a></p>';
 
@@ -122,7 +124,7 @@ ${list.map(m => `<tr><td><b>${esc(m.name)}</b><br><button type="button" class="l
 
 // ---- Reports -------------------------------------------------------------------------------------------------------------
 function reportsView() {
-  const w = trialWindow({ first: firstHour(), now: dataEnd(), demo: !!state.data.demo });
+  const w = trialNow();
   const card = (href, name, says) => `<li><a href="${href}"><b>${name}</b></a><span>${says}</span></li>`;
   const pilot = w.stage === 'none' ? 'Written once a robot is sending data.' : w.stage === 'learning' ? 'Halberd is still learning what is normal, so it has little to say yet.'
     : w.recent ? 'What the last four weeks found, did and proved.' : w.stage === 'running' ? `Day ${w.day} of the trial: what has been found, done and proved so far.` : 'What the four weeks found, did and proved.';
@@ -145,7 +147,7 @@ function sheet(title, lead, html) {
   f.srcdoc = html; $('daPrint').onclick = () => f.contentWindow.print();
 }
 function pilotView() {
-  const w = trialWindow({ first: firstHour(), now: dataEnd(), demo: !!state.data.demo });
+  const w = trialNow();
   if (w.stage === 'none') return draw(`${pageHead({ back, title: 'Pilot report' })}${connect}`);
   const r = pilotReport({ robots: robots(), findings: siteFindings().list, window: w, now: dataEnd(), eurPerPart: eurPart(), partsPerCycle: ppc(), timezone: state.site.timezone,
     normal: Object.fromEntries(state.robots.map(x => [x.serial, analysis(x)?.base?.cycleSeconds || null])) });

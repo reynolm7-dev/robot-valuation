@@ -126,12 +126,12 @@ Each area: engine first with failing unit tests, then the page, then a browser c
 - [ ] **Acceptance tests** for a new cell, and who signed them
 
 ### 9. Dashboards and reports (`reports.mjs`, `measures.mjs`, `dashboards-page.js`)
-- [ ] **Pilot report:** what a trial found, did and proved in four weeks, to print, from the findings record; works on a real site
-- [ ] **What was normal:** each robot's normal after three days, on a sheet to agree and sign
-- [ ] **Weekly robot report** made by itself, and the **weekly note:** what improved, what needs a decision, what it was worth, shown in the app with its email text (no email is sent)
-- [ ] **Reports on request:** George offers one when asked
-- [ ] **Your own dashboard,** and **your own measures** from a safe list of figures and operations, no code
-- [ ] **Products and lines compared**
+- [x] **Pilot report:** what a trial found, did and proved in four weeks, to print, from the findings record; works on a real site
+- [x] **What was normal:** each robot's normal after three days, on a sheet to agree and sign
+- [x] **Weekly robot report** made by itself, and the **weekly note:** what improved, what needs a decision, what it was worth, shown in the app with its email text (no email is sent)
+- [x] **Reports on request:** George offers one when asked
+- [x] **Your own dashboard,** and **your own measures** from a safe list of figures and operations, no code
+- [x] **Products and lines compared**
 
 ### 10. Readers, alerts and team (`readers.mjs`, `limits.mjs`, `readers-page.js`, `supabase/team.sql`, `monitor/connectors/`)
 - [ ] **Readings received:** the share of expected readings that came from each robot; works on a real site
