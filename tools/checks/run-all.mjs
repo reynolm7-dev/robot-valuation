@@ -4,6 +4,7 @@
 // The checks run three at a time, each one's output printed when it ends. The timed one and the 3D view, which needs the whole
 // processor where there is no graphics card, run last, one after the other.
 import { spawn } from "node:child_process";
+import { readdirSync } from "node:fs";
 import { serve } from "../serve.mjs";
 
 const server = await serve(), BASE = server.url;
@@ -17,6 +18,8 @@ const CHECKS = [
   { name: "the same next step on every page, six presses to a recorded repair", args: ["tools/checks/nextstep.cjs", BASE] },
   { name: "Factory Workspace create, edit and save", args: ["tools/checks/factory-workspace.cjs", BASE] },
   { name: "brand kit on every page (fails a page under 85, On brand)", args: ["tools/checks/brand-sweep.cjs", BASE, "--fail-under", "85"] },
+  // One file for each of the newer pages.
+  ...readdirSync("tools/checks/pages").filter(f => f.endsWith(".cjs")).map(f => ({ name: `the ${f.slice(0, -4)} page`, args: [`tools/checks/pages/${f}`, BASE] })),
 ];
 const ALONE = [
   { name: "performance budgets on the demo overview", args: ["tools/checks/budgets.cjs", BASE] },

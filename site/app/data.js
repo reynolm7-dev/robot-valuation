@@ -137,6 +137,7 @@ export async function loadSite(site, { days = 42 } = {}) {
   ]);
   return { id: site.id, name: site.name, demo: false, active: site.active, settings: site.settings || {},
     hours: hours.map(r => r.body).filter(b => b?.periodFrom), events: events.map(r => ({ ...r.body, id: r.id })).filter(e => e?.at),
+    keeps: __KEEPS__,   // set by tools/build-site.mjs: whether the live database has supabase/records.sql
     reports, alerts, activity, repairs: site.settings?.repairs || {}, machines: [] };
 }
 

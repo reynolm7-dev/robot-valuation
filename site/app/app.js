@@ -14,6 +14,7 @@ import { nextStep } from './engine/nextstep.js';
 import { issueKey, findingHref } from './engine/steps.js';
 const workPage = lazyPage(() => import('./tasks-page.js'), 'workPage');
 const connectionsPage = lazyPage(() => import('./connections-page.js'), 'connectionsPage');
+import { modulesFor, moduleOf } from './modules.js';
 import './tip.js';
 import { mark } from './marks.js';
 import { kpi, kpis, kspark } from './kpi.js';
@@ -124,6 +125,11 @@ const RAIL_GROUPS = [
 ];
 // George's page opens on a new conversation; the shift brief and past threads are in its own list.
 const pageHref = k => k === 'agent' ? '#/agent/new' : `#/${k}`;
+// The newer pages (modules.js) this site can use join their section once its data is in.
+function addModules(data) {
+  for (const m of modulesFor(data)) { const g = RAIL_GROUPS.find(x => x.key === m.group); if (!g.pages.some(([k]) => k === m.key)) g.pages.push([m.key, m.label]); }
+  document.querySelectorAll('#tabs .railgrp').forEach(railPages);
+}
 const groupOf = rail => RAIL_GROUPS.find(g => g.pages.some(([k]) => k === rail));
 function sectionTabs(rail, group) {
   if (!state.data || !group || group.pages.length < 2) return;
@@ -149,7 +155,7 @@ export const loadingHtml = (what = 'Working it out') => `<div class="skel" role=
 export const yieldPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
 // ---- The site's data and analysis ---------------------------------------------------------------------------------
 export function useData(data) {
-  state.data = data;
+  state.data = data; addModules(data);
   const jb = $('jumpBtn'); if (jb) { jb.hidden = false; jb.onclick = openJump; }
   try { state.site = siteSettings(data.settings); } catch (e) { state.site = siteSettings({}); say(`Your site settings have a problem, so defaults are used: ${e.message}`, true); }
   state.robots = byRobot(data.hours, data.events);
@@ -917,13 +923,19 @@ function railOpen(g, open) {
   g.classList.toggle('open', open);
   g.querySelector('.railx')?.setAttribute('aria-expanded', String(open));
 }
+// The pages listed under a section, drawn again when some are added.
+function railPages(wrap) {
+  const g = RAIL_GROUPS.find(x => x.key === wrap.dataset.group); if (g.pages.length < 2 || wrap.querySelectorAll('.railsub a').length === g.pages.length) return;
+  wrap.querySelectorAll('.railx, .railsub').forEach(e => e.remove());
+  wrap.querySelector(':scope > a').insertAdjacentHTML('afterend', `<button type="button" class="railx" aria-expanded="false" aria-controls="rs-${g.key}" aria-label="${esc(g.label)}: show its pages"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg></button><ul class="railsub" id="rs-${g.key}">${g.pages.map(([k, t]) => `<li><a href="${pageHref(k)}" data-page="${k}">${esc(t)}</a></li>`).join('')}</ul>`);
+}
 function buildRail() {
   const nav = $('tabs'); if (!nav || nav.dataset.built) return; nav.dataset.built = '1';
   for (const a of [...nav.querySelectorAll(':scope > a[data-tab]')]) {
     const g = RAIL_GROUPS.find(x => x.key === a.dataset.tab); if (!g) continue;
     const wrap = document.createElement('div'); wrap.className = 'railgrp'; wrap.dataset.group = g.key;
     a.before(wrap); wrap.append(a);
-    if (g.pages.length > 1) wrap.insertAdjacentHTML('beforeend', `<button type="button" class="railx" aria-expanded="false" aria-controls="rs-${g.key}" aria-label="${esc(g.label)}: show its pages"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg></button><ul class="railsub" id="rs-${g.key}">${g.pages.map(([k, t]) => `<li><a href="${pageHref(k)}" data-page="${k}">${esc(t)}</a></li>`).join('')}</ul>`);
+    railPages(wrap);
   }
   nav.insertAdjacentHTML('beforeend', `<button type="button" class="railfold" id="railFold"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span></span></button><div class="railgeorge"><button type="button" class="gniche" aria-haspopup="dialog" aria-expanded="false" aria-controls="georgePanel"><span class="gpic" aria-hidden="true"><i></i></span>Ask George</button></div>`);
   nav.querySelector('[data-group="agent"]').insertAdjacentHTML('beforeend', '<button type="button" class="railask" aria-haspopup="dialog" aria-expanded="false" aria-controls="georgePanel"><span class="ic"><img src="../img/drawn/george-face.webp" width="112" height="112" alt="" loading="lazy" decoding="async"></span>George</button>');
@@ -946,6 +958,8 @@ function navFor(name) {
 }
 buildRail();
 
+// A page of modules.js, if this site can use it.
+const modulePage = name => { const m = moduleOf(name); return m && modulesFor(state.data).includes(m) && (async (...a) => (await m.load()).modulePage(...a)); };
 async function route() {
   // Leaving a form with unsaved changes asks first; staying puts the address back without redrawing the page.
   if (state.holdRoute) { state.holdRoute = false; return; }
@@ -958,10 +972,11 @@ async function route() {
   const [, rawName = 'agent', rawArg, sub] = location.hash.split('/');
   const name = rawName.split('?')[0] || 'agent', arg = rawArg?.split('?')[0];
   document.body.classList.toggle('tvmode', name === 'tv'); if (name !== 'tv') tvStop();
-  navFor(ROUTES[name] ? name : 'overview');
+  const added = !ROUTES[name] && modulePage(name);
+  navFor(ROUTES[name] || added ? name : 'overview');
   if (!state.data && !['connect', 'account', 'factories', 'factory'].includes(name)) return startPage();
   try { if (ART_ROUTES.has(name) || (name === 'fleet' && arg)) await loadArt();
-    await (ROUTES[name] || CMD.overview)(arg && decodeURIComponent(arg), sub);
+    await (ROUTES[name] || added || CMD.overview)(arg && decodeURIComponent(arg), sub);
     lensRow(name, arg);
     // The old ledger and outliner belong to the Robots and Line pages only; every other page (the robot and machine
     // workspaces included) has its own heading, so they are hidden there rather than left over from the last page.

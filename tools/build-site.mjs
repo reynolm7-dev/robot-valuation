@@ -33,6 +33,10 @@ const filesIn = (dir, out = []) => { for (const f of readdirSync(dir)) { const p
 // The app runs the same analysis code as the monitor (monitor/*.mjs, pure modules with no Node imports at load), so
 // the browser and the weekly report can't disagree. Copied as .js, which every host serves as JavaScript.
 const ENGINE = ['business', 'say', 'sim', 'factnotes', "rules", "render", "shifts", "wear", "stops", "energy", "risk", "analyse", "line", "parts", "service-record", "sha256", "demo-site", 'insights', 'machines', 'timeline', 'automations', 'scorecard', 'money', 'fixes', 'notes', 'fleet', 'fleetview', 'costs', 'intel', 'planner', 'schedule', 'dayone', 'anomaly', 'explain', 'economics', 'ask', 'metrics', 'model', 'connections', 'work', 'inbox', 'nextstep', 'brief', 'stations', 'layout', 'issues', 'planmodel', 'workspace', 'episodes', 'ledger', 'trace', 'tracechart', 'steps', 'george', 'george-phrases', 'why'];
+// Newer modules say so themselves: a first line of "// app engine" puts them in the app.
+for (const f of readdirSync(join(ROOT, "monitor"))) if (/^[a-z-]+\.mjs$/.test(f) && readFileSync(join(ROOT, "monitor", f), "utf8").startsWith("// app engine")) ENGINE.push(f.slice(0, -4));
+// Whether real sites can keep the newer pages' records. Turn it on once supabase/records.sql has been run on the live database.
+const KEEPS = process.env.HALBERD_KEEPS === "1";
 for (const m of ENGINE) {
   const code = readFileSync(join(ROOT, "monitor", m + ".mjs"), "utf8");
   if (/^import .* from ['"]node:/m.test(code)) throw new Error(`monitor/${m}.mjs imports a Node module at load; the browser can't run it`);
@@ -48,6 +52,7 @@ for (const m of ENGINE) {
   // The engine's command-line entry points import node: modules dynamically; they never run in the browser.
   const APP = join(OUT, "app"), ENTRIES = ["app.js", "replay.js", "shared.js"];
   const res = await build({ metafile: true, entryPoints: ENTRIES.map(f => join(APP, f)), bundle: true, splitting: true, format: "esm", minify: MINIFY,
+    define: { __KEEPS__: String(KEEPS) },
     target: "es2022", external: ["node:*"], outdir: APP, allowOverwrite: true, entryNames: "[name]", chunkNames: "chunks/[name]-[hash]", logLevel: "warning" });
   if (process.env.BUNDLE_META) writeFileSync(process.env.BUNDLE_META, JSON.stringify(res.metafile));   // for size analysis
   // The chunks each page needs at start are named in its HTML with modulepreload, so the browser fetches them alongside

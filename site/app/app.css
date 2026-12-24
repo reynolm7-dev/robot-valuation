@@ -2967,6 +2967,38 @@ body.tvmode .shell { display: block }
 .ag { max-width: 860px; margin: 0 auto }
 .ag h1 { margin-bottom: 4px }
 
+/* ---- The newer pages, one block each (modules.js) ------------------------------------------------------------------ */
+/* Tasks */
+
+/* end Tasks */
+/* Approvals */
+
+/* end Approvals */
+/* Orders */
+
+/* end Orders */
+/* Flow */
+
+/* end Flow */
+/* Stock */
+
+/* end Stock */
+/* Quality */
+
+/* end Quality */
+/* Profit */
+
+/* end Profit */
+/* People */
+
+/* end People */
+/* Dashboards */
+
+/* end Dashboards */
+/* Readers */
+
+/* end Readers */
+
 /* ---- Print --------------------------------------------------------------------------------------------------------- */
 @media print {
   body::before, body::after { display: none !important }
