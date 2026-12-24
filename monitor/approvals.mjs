@@ -47,6 +47,19 @@ export const earlierOn = (records, req, n = 3) => records.filter(r => same(r, re
 // What an item of the inbox asks of someone, when it is a yes: answer (is it real? yes approves the repair), approve, or
 // again (the repair did not hold). null for everything else.
 export function asksFor(item) { const step = nextStep(item).do; return ['answer', 'approve', 'again'].includes(step) ? step : null; }
+// The record an item of the inbox is about: its problem where it has one, else its own id.
+export const refOf = item => item.suggestion?.issue || item.id;
+// What the form (site/app/approval-form.js) is asked for one waiting item. f: its finding, when it is a problem Halberd found.
+export function requestFor(item, f = null) {
+  if (f) { const lost = f.value?.estimated?.parts;
+    return { kind: 'repair', title: `${f.title}, ${f.name}`, why: f.fact || f.evidence, affects: [f.name, f.area].filter(Boolean), eur: null, basis: 'Not known yet. It is written down when the repair is recorded',
+      effect: `${f.next} A yes makes a task for a person on Tasks.${lost > 0 ? ` About ${Math.round(lost).toLocaleString('en-IE')} parts have been lost so far, estimated from slower cycles or stops.` : ''}`,
+      evidence: [{ text: f.evidence, href: `#/finding/${encodeURIComponent(f.id)}` }], subject: f.kind === 'arm' ? `robot:${f.subject}` : 'site', ref: `${f.subject}:${f.check}` }; }
+  const [, kind, id] = /^#\/(job|robot|robots)\/([^/?]+)/.exec(item.href || '') || [];
+  return { kind: 'job', title: item.name ? `${item.title}, ${item.name}` : item.title, why: item.fact || '', affects: item.name || '', eur: null, basis: '',
+    effect: `${item.next ? `${item.next.replace(/\.?$/, '.')} ` : ''}A yes makes a task for a person on Tasks.`,
+    evidence: item.href ? [{ text: 'See what it is based on', href: item.href }] : [], subject: id ? `${kind === 'job' ? 'job' : 'robot'}:${decodeURIComponent(id)}` : 'site', ref: refOf(item) };
+}
 // The things waiting for a yes, each once, with the request for changes that still stands on it.
 export function waitingFor(items, records = []) {
   const seen = new Set(), out = [];
@@ -54,7 +67,7 @@ export function waitingFor(items, records = []) {
     const asks = asksFor(item);
     if (!asks || seen.has(item.id)) continue;
     seen.add(item.id);
-    const last = records.filter(r => r.ref && issueKey(r.ref) === issueKey(item.id)).sort((a, b) => b.at - a.at)[0];
+    const last = records.filter(r => r.ref && issueKey(r.ref) === issueKey(refOf(item))).sort((a, b) => b.at - a.at)[0];
     out.push({ item, asks, changes: last?.answer === 'changes' ? last : null });
   }
   return out;
@@ -100,23 +113,23 @@ export const attention = ({ records = [] } = {}) => sentBack(records).map(r => (
 const EXAMPLES = {
   shop: [['purchase', 'Buy a spare air regulator for the gripper on {a}', 0, 'yes', 3, 165, 'the price of the one fitted last time', 'Plant manager', ''],
     ['schedule', 'Run a Saturday shift to finish {job}', 1, 'no', 6, 640, 'eight hours of two people at the shop\'s rate', 'Plant manager', 'The weekday shifts can still make the date.'],
-    ['time', 'Stop {b} for half a day to look at its shoulder joint', 1, 'changes', 1, null, '', 'Cell lead', 'Do it on Friday after the late shift.']],
+    ['time', 'Stop {b} for half a day to look at its shoulder joint', 1, 'changes', 1, null, '', 'Cell lead', 'Do it on Friday after the late shift.', 'Its shoulder draws more current than in its first days.']],
   packing: [['purchase', 'Buy a set of vacuum cups for {a}', 0, 'yes', 4, 90, 'the supplier\'s list price', 'Line A lead', ''],
     ['schedule', 'Move {job} to the night shift', 2, 'no', 8, null, '', 'Shift manager', 'Nobody is trained to clear a jam on nights.'],
-    ['time', 'Train two more people to restart {b}', 1, 'changes', 2, 300, 'half a day of two people', 'Shift manager', 'Start with one person from each shift.']],
+    ['time', 'Train two more people to restart {b}', 1, 'changes', 2, 300, 'half a day of two people', 'Shift manager', 'Start with one person from each shift.', 'Only one person on each line can restart it.']],
   welding: [['purchase', 'Buy contact tips and a torch liner for {a}', 0, 'yes', 5, 120, 'the supplier\'s quote', 'Weld lead', ''],
     ['schedule', 'Run {job} on the night shift', 2, 'no', 9, null, '', 'Shop manager', 'Night shift has no one to change the torch tips.'],
-    ['time', 'Stop {b} for a day to move its fixture', 1, 'changes', 2, null, '', 'Shop manager', 'Wait until the frames order has gone out.']],
+    ['time', 'Stop {b} for a day to move its fixture', 1, 'changes', 2, null, '', 'Shop manager', 'Wait until the frames order has gone out.', 'The fixture is hard to reach, and people step into the guard.']],
   mixed: [['purchase', 'Buy a spare battery for a mobile robot', null, 'yes', 4, 1400, 'the maker\'s quote', 'Dispatch lead', ''],
     ['schedule', 'Charge the mobile robots between runs', null, 'no', 7, null, '', 'Plant manager', 'It left assembly waiting for parts.'],
-    ['time', 'Stop {b} for half a day to look at its shoulder joint', 1, 'changes', 1, null, '', 'Maintenance', 'Do it in the Monday upkeep slot.']],
+    ['time', 'Stop {b} for half a day to look at its shoulder joint', 1, 'changes', 1, null, '', 'Maintenance', 'Do it in the Monday upkeep slot.', 'Its shoulder draws more current than in its first days.']],
 };
 export function demoApprovals({ factory, robots = [], jobs = [], end }) {
   if (!robots.length) return [];
   const short = r => String(r?.name || '').split(':')[0];
-  return (EXAMPLES[factory] || []).map(([kind, text, k, answer, daysAgo, eur, basis, by, why], n) => {
+  return (EXAMPLES[factory] || []).map(([kind, text, k, answer, daysAgo, eur, basis, by, why, asked = ''], n) => {
     const robot = k == null ? null : robots[k % robots.length], job = jobs[0];
     const title = text.replace('{a}', short(robots[0])).replace('{b}', short(robots[1 % robots.length])).replace('{job}', job?.name || 'this week\'s orders');
-    return { id: `demo-approval-${factory}-${n}`, kind, title, subject: text.includes('{job}') && job ? `job:${job.id}` : robot ? `robot:${robot.serial}` : 'site', answer, why, eur, basis, by, at: Math.floor(end - daysAgo * 86400 - 3 * 3600), rev: 1, demo: true };
+    return { id: `demo-approval-${factory}-${n}`, kind, title, subject: text.includes('{job}') && job ? `job:${job.id}` : robot ? `robot:${robot.serial}` : 'site', answer, why, asked, eur, basis, by, at: Math.floor(end - daysAgo * 86400 - 3 * 3600), rev: 1, demo: true };
   });
 }

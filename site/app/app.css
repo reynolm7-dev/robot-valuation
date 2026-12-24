@@ -2972,7 +2972,34 @@ body.tvmode .shell { display: block }
 
 /* end Tasks */
 /* Approvals */
-
+.ap-sec { margin-top: 32px }
+.ap-sec h2:focus { outline: none }
+.ap-list, .ap-hist { list-style: none; margin: 0; padding: 0 }
+.ap-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 24px; align-items: start; padding: 14px 0; border-top: 1px solid var(--hairline) }
+.ap-list > li:first-child { border-top: 0 }
+.ap-main { max-width: 80ch }
+.ap-list p, .ap-hist p { margin: 0 0 4px }
+.ap-t { font-weight: 600 }
+.ap-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px }
+.ap-back { color: var(--st-watch) }
+.ap-table .ap-why2 { display: block; font-weight: 400 }
+.ap-facts { display: grid; grid-template-columns: minmax(8em, max-content) minmax(0, 1fr); gap: 8px 16px; margin: 14px 0; font-size: var(--fs-table); line-height: 1.45 }
+.ap-facts dt { color: var(--ink-muted) }
+.ap-facts dd { margin: 0; max-width: 72ch; overflow-wrap: anywhere }
+.ap-hist { max-width: 880px }
+.ap-hist > li { display: grid; grid-template-columns: 12em minmax(0, 1fr); gap: 4px 20px; padding: 12px 0; border-top: 1px solid var(--hairline) }
+.ap-hist > li:first-child { border-top: 0 }
+.ap-hist time { font-size: var(--fs-small); color: var(--ink-muted); font-variant-numeric: lining-nums tabular-nums }
+dialog.ap-dlg { width: min(560px, calc(100vw - 32px)) }
+dialog.ap-dlg h2 { font-size: var(--fs-h3) }
+dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
+@media (max-width: 720px) {
+  .ap-list > li, .ap-hist > li { grid-template-columns: minmax(0, 1fr) }
+  .ap-acts { justify-content: flex-start }
+  .ap-facts { grid-template-columns: minmax(0, 1fr); gap: 2px }
+  .ap-facts dd { margin-bottom: 10px }
+  dialog.ap-dlg .ap-row > button { flex: 1 1 40% }
+}
 /* end Approvals */
 /* Orders */
 
