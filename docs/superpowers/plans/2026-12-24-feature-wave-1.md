@@ -100,12 +100,12 @@ Each area: engine first with failing unit tests, then the page, then a browser c
 - [ ] **Robot parts in time:** drafts the request for a part that wear says is running out
 
 ### 6. Quality (`quality.mjs`, `quality-page.js`)
-- [ ] **Inspection results** read from a file, matched to the readings and kept
-- [ ] **Quality record:** good, scrap and the reasons for each order
-- [ ] **Certificates** with a warning a month before one runs out
-- [ ] **Inspection plans:** what to check, how often and against which limit
-- [ ] **Drift in measured sizes:** a chart, and a warning before a size leaves tolerance
-- [ ] **Failures and rework,** **batch trace** from material to customer, and **quality hold** that a named person clears
+- [x] **Inspection results** read from a file, matched to the readings and kept
+- [x] **Quality record:** good, scrap and the reasons for each order
+- [x] **Certificates** with a warning a month before one runs out
+- [x] **Inspection plans:** what to check, how often and against which limit
+- [x] **Drift in measured sizes:** a chart, and a warning before a size leaves tolerance
+- [x] **Failures and rework,** **batch trace** from material to customer, and **quality hold** that a named person clears
 
 ### 7. Profit (`profit.mjs`, `profit-page.js`)
 - [ ] **Cost of each order** from its hours and cells
