@@ -7,8 +7,11 @@
 - **Forecast** (not a what-if): made so far plus the planned hours left at the average planned hour of the last 28 days.
   "Likely" is the 10th to 90th percentile of past runs of that many planned hours. Each robot uses its own shifts.
 - **Waiting** is only counted where everything from one station goes to the next and nowhere else (from the parts'
-  routes, or `settings.line` when there are no parts), and the two counts agree within 15% over 14 days. It is "at
-  least": a running total of in less out since the shift began, never under nothing.
+  routes, or `settings.line` when there are no parts), and the two counts agreed within 15% over the 14 days before
+  the shift. It is "about N, by the counts", never a lower bound: scrap, parts moved by hand and counter error are not
+  in it. A station that made nothing gets no hours of work and still needs a person.
+- **No reading is never 0.** Gaps are counted and shown. The replay's plan gets copies of the assets without `status`,
+  so nothing of today shows on a past hour.
 - **Hourly data.** The replay steps by the hour; only stops and alarms have their own times.
 - **Records.** `part` (other pages read it; a step may carry `also`, the other stations that can do it) and
   `instruction` (`{ about: 'station:<id>' | 'part:<id>', title, text, link }`, https links only).

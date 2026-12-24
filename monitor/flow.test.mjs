@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { demoSite } from './demo-site.mjs';
-import { demoParts, DEMO_ITEMS } from './demo-parts.mjs';
+import { demoParts } from './demo-parts.mjs';
 
 test('every demo order has a part by its name, routed over stations the factory has', () => {
   for (const factory of ['shop', 'packing', 'welding', 'mixed']) {
@@ -12,7 +12,6 @@ test('every demo order has a part by its name, routed over stations the factory 
       assert.ok(p, `${factory}: ${job.name}`);
       assert.ok(p.route.some(s => s.station === job.robot), `${factory}: ${job.name} passes the robot that counts it`);
       for (const s of p.route) { assert.ok(stations.has(s.station), `${factory}: ${s.station}`); assert.ok(s.minutes > 0); for (const a of s.also || []) assert.ok(stations.has(a)); }
-      for (const m of p.material) assert.ok(DEMO_ITEMS[m.item], m.item);
     }
   }
 });
@@ -61,9 +60,9 @@ test('waiting is at least what went in and did not come out since the shift star
   const now = mon + 14 * DAY + 11 * H;
   const a = series(k => k >= 80 ? 12 : 10, mon, now, 'a'), b = series(() => 10, mon, now, 'b');
   const [w] = waiting({ parts: [part('p', 'a', 'b')], stations: [a, b], now, cfg });
-  assert.equal(w.atLeast, 6); assert.equal(w.sure, 'fairly'); assert.ok(Math.abs(w.hours - 0.6) < 0.01);
+  assert.equal(w.pile, 6); assert.equal(w.sure, 'fairly'); assert.ok(Math.abs(w.hours - 0.6) < 0.01);
   const cells = waiting({ parts: [part('p', 'a', 'b')], stations: [a, b], now, cfg, flow: 'cells' });
-  assert.match(cells[0].why, /separate cells/); assert.equal(cells[0].atLeast, null);
+  assert.match(cells[0].why, /separate cells/); assert.equal(cells[0].pile, null);
 });
 
 test('waiting is not known when counts differ too much, or an hour has no reading', () => {
@@ -71,7 +70,7 @@ test('waiting is not known when counts differ too much, or an hour has no readin
   const a = series(() => 10, mon, now, 'a');
   assert.match(waiting({ parts, stations: [a, series(() => 5, mon, now, 'b')], now, cfg })[0].why, /one for one/);
   const gap = series(() => 10, mon, now, 'b'); gap.hours.delete(mon + 14 * DAY + 9 * H);
-  assert.match(waiting({ parts, stations: [a, gap], now, cfg })[0].why, /no reading/);
+  assert.match(waiting({ parts, stations: [a, gap], now, cfg })[0].why, /No reading from B for 1 hour of this shift/);
   assert.match(waiting({ parts, stations: [a, { id: 'b', name: 'B', hours: new Map() }], now, cfg })[0].why, /no counts/);
 });
 
@@ -119,14 +118,14 @@ test('the demo shows what waits in three factories and says why not in the weldi
     const data = demoSite({ factory, now }), c = siteSettings(data.settings), by = new Map();
     for (const h of data.hours) by.set(h.robot.serial, [...(by.get(h.robot.serial) || []), h]);
     const stations = [...[...by].map(([id, hs]) => robotSeries(id, id, hs)), ...data.machines.reduce((m, h) => m.set(h.machine.id, [...(m.get(h.machine.id) || []), h]), new Map())].map(x => Array.isArray(x) ? machineSeries(x[0], x[0], x[1]) : x);
-    const list = waiting({ parts: demoParts(data), stations, now, cfg: c }), known = list.filter(x => x.atLeast != null);
+    const list = waiting({ parts: demoParts(data), stations, now, cfg: c }), known = list.filter(x => x.pile != null);
     if (factory === 'welding') { assert.equal(known.length, 0); assert.ok(list.every(x => x.why)); }
     else assert.ok(known.length >= 1, `${factory}: ${list.map(x => x.why)}`);
   }
 });
 
 test('what needs a person: an hour of work or more waiting, and a route step with no station', () => {
-  const items = attention({ waiting: [{ from: 'a', to: 'b', fromName: 'A', toName: 'B', atLeast: 90, hours: 1.5, sure: 'rough' }, { from: 'b', to: 'c', atLeast: 2, hours: 0.1 }], parts: [part('p', 'gone')], stations: [{ id: 'a' }] });
+  const items = attention({ waiting: [{ from: 'a', to: 'b', fromName: 'A', toName: 'B', pile: 90, hours: 1.5, sure: 'rough' }, { from: 'b', to: 'c', pile: 2, hours: 0.1 }], parts: [part('p', 'gone')], stations: [{ id: 'a' }] });
   assert.deepEqual(items.map(i => [i.id, i.source, i.sev]), [['flow:wait:a:b', 'flow', 'warn'], ['flow:route:p', 'flow', 'warn']]);
   assert.ok(items.every(i => i.title && i.fact && i.next && i.href.startsWith('#/flow')));
 });
@@ -161,5 +160,53 @@ test('what waits is read from the last shift both stations ran, not a night neit
   const c = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Day', from: '08:00', to: '16:00' }, { name: 'Night', from: '22:00', to: '06:00' }] });
   const now = mon + 14 * DAY + 23 * H, a = series(() => 10, mon, now, 'a'), b = series(() => 10, mon, now, 'b');
   const [w] = waiting({ parts: [part('p', 'a', 'b')], stations: [a, b], now, cfg: c });
-  assert.equal(w.atLeast, 0); assert.equal(w.since, mon + 14 * DAY + 8 * H);
+  assert.equal(w.pile, 0); assert.equal(w.since, mon + 14 * DAY + 8 * H);
+});
+
+// The fix round.
+const nowAt = mon + 14 * DAY + 12 * H;
+const stoppedB = () => series(k => k >= 80 ? 0 : 10, mon, nowAt, 'b');
+
+test('a station that made nothing this shift has work waiting with no hours, and it needs a person', () => {
+  const [w] = waiting({ parts: [part('p', 'a', 'b')], stations: [series(() => 10, mon, nowAt, 'a'), stoppedB()], now: nowAt, cfg });
+  assert.deepEqual([w.pile, w.hours, w.stalled], [40, null, true], w.why);
+  const [item] = attention({ waiting: [w], stations: [] });
+  assert.match(item.fact, /About 40 .*by the counts.*made nothing this shift/);
+  assert.doesNotMatch(item.fact, /at least|hours of work/i);
+});
+
+test('a step repeated on one station does not stop the count', () => {
+  assert.deepEqual(linkPairs([part('p', 'a', 'a', 'b', 'b')]).map(x => [x.from, x.to, x.split]), [['a', 'b', null]]);
+});
+
+test('a step another station can also do is not counted as one station feeding one other', () => {
+  const p = { name: 'p', route: [{ station: 'a' }, { station: 'b', also: ['c'] }] };
+  assert.ok(linkPairs([p])[0].split);
+});
+
+test('a shift with gaps says how many hours sent no reading, and none at all is no reading, not nothing made', () => {
+  const s = series(() => 10, mon, nowAt), span = shiftNow(nowAt, cfg);
+  s.hours.delete(mon + 14 * DAY + 9 * H);
+  const some = forecast(s, { now: nowAt, span, cfg });
+  assert.deepEqual([some.made, some.gaps, some.readings], [30, 1, 3]);
+  for (let t = span.from; t < nowAt; t += H) s.hours.delete(t);
+  const none = forecast(s, { now: nowAt, span, cfg });
+  assert.deepEqual([none.made, none.gaps, none.expected], [null, 4, null]); assert.match(none.why, /No reading/);
+  assert.equal(forecast({ id: 'x', hours: new Map() }, { now: nowAt, span, cfg }).made, null);
+});
+
+test('waiting says which station sent nothing, and counts the hours neither sent', () => {
+  const parts = [part('p', 'a', 'b')], a = series(() => 10, mon, nowAt, 'a'), b = series(() => 10, mon, nowAt, 'b');
+  for (const s of [a, b]) s.hours.delete(mon + 14 * DAY + 9 * H);
+  assert.equal(waiting({ parts, stations: [a, b], now: nowAt, cfg })[0].gaps, 1);
+  for (let t = mon + 14 * DAY + 8 * H; t < nowAt; t += H) b.hours.delete(t);
+  const [w] = waiting({ parts, stations: [a, b], now: nowAt, cfg });
+  assert.equal(w.pile, null); assert.match(w.why, /No reading from B in this shift/);
+});
+
+test('each demo part uses the Stock page\'s item and quantity', () => {
+  const want = { shop: [['st-housing', 1], ['st-valve', 1], ['st-bar', 0.04], ['st-flange', 1]], packing: [['st-c1', 1], ['st-c2', 1], ['st-c3', 0.1], ['st-c4', 0.25]],
+    welding: [['st-w1', 1], ['st-w2', 1], ['st-tube', 0.08], ['st-plate', 1]] };
+  want.mixed = want.shop;
+  for (const [factory, list] of Object.entries(want)) assert.deepEqual(demoParts({ factory }).map(p => p.material.map(m => [m.item, m.qty])), list.map(x => [x]), factory);
 });

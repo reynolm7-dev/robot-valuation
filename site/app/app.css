@@ -3013,7 +3013,7 @@ body.tvmode .shell { display: block }
 .fl-ctl { display: flex; flex-wrap: wrap; gap: 8px }
 .fl-slide { flex: 1 1 240px }
 .fl-slide input { width: 100%; min-height: 44px; accent-color: var(--accent) }
-.fl-replay { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr) }
+.fl-replay { display: grid; gap: var(--space-6); grid-template-columns: minmax(0, 1fr) }
 .fl-replay > div { min-width: 0 }
 .fl-replay h3 { margin-top: 0 }
 .fl-map .fv-item { cursor: default }

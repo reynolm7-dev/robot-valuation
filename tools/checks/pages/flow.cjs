@@ -44,6 +44,13 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.click('#flPlay'); ok(await p.locator('#flPlay').innerText() === 'Pause', `${width}: play`);
     await p.waitForFunction(t => document.getElementById('flTime').textContent !== t, second, { timeout: 8000 });
     await p.click('#flPlay'); ok(await p.locator('#flPlay').innerText() === 'Play', `${width}: pause`);
+    // Only the hour replayed: no status of today on any item, in its tooltip or as a fading.
+    const tips = await p.locator('#flMap [data-tip]').evaluateAll(els => els.map(e => `${e.dataset.tip} ${e.getAttribute('aria-label') || ''}`));
+    ok(tips.length > 0 && !tips.some(t => /\b(working|idle|offline|fault|stopped)\b/i.test(t.replace(/\d+ made.*/g, ''))) && await p.locator('#flMap [id^="pvPale"]').count() === 0, `${width}: the plan shows nothing from today`, tips.join(' | ').slice(0, 400));
+    if (width === 1440) {
+      const gap = await p.evaluate(() => { const [a, b] = document.querySelectorAll('.fl-replay > div'); return b.getBoundingClientRect().left - Math.max(a.getBoundingClientRect().right, a.querySelector('svg').getBoundingClientRect().right); });
+      ok(gap >= 20, `${width}: the plan and the table have a gap`, gap);
+    }
     ok(await p.locator('#flMap [tabindex]').count() === 0, `${width}: nothing in the drawing takes focus`); await fits('the replay');
 
     await go('#/robot/20235300101/config', '#flLinks .ws-dl');
