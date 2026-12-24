@@ -16,7 +16,7 @@ test('every demo order has a part by its name, routed over stations the factory 
   }
 });
 
-import { forecast, shiftNow, weekOf, linkPairs, waiting, shiftsBack, moment, momentText, checkInstruction, checkPart, partFor, linksOf, attention, robotSeries, machineSeries } from './flow.mjs';
+import { forecast, shiftNow, weekOf, linkPairs, waiting, shiftsBack, moment, momentText, checkInstruction, checkPart, partFor, linksOf, attention, headline, robotSeries, machineSeries } from './flow.mjs';
 import { siteSettings } from './shifts.mjs';
 
 const H = 3600, DAY = 86400;
@@ -256,4 +256,61 @@ test('a step another station can also do names it sensibly when that is the stat
   const p = { name: 'p', route: [{ station: 'a' }, { station: 'b', also: ['a'] }] };
   const [w] = waiting({ parts: [p], stations: both(() => 10, wed), now: wed, cfg });
   assert.doesNotMatch(w.why, /A also passes parts to A/); assert.match(w.why, /can also do the step after/);
+});
+
+// Fix round 3: a station that has started again, a stray part, and what the stop is said from.
+const stations = (fa, fb, end, round = false) => ['a', 'b'].map((id, k) => { const f = k ? fb : fa, m = new Map(); for (let t = mon; t < end; t += H) { const d = new Date(t * 1000), h = d.getUTCHours();
+  if (round || d.getUTCDay() % 6 && h >= 8 && h < 16) { const n = f(t); if (n != null) m.set(t, { n, share: 0.9, stops: [] }); } } return { id, name: id.toUpperCase(), hours: m }; });
+const rtc = siteSettings({ timezone: 'UTC', shifts: ['06:00', '14:00', '22:00'].map((from, k, all) => ({ name: `S${k}`, from, to: all[(k + 1) % 3] })) });
+const ten = () => 10, down = (from, to, other = 10) => t => t >= from && t < to ? 0 : other;
+
+test('after a stop of 1, 2 or 7 days the parts it held up are still waiting once the station runs again', () => {
+  for (const [days, back] of [[1, at(15)], [2, at(16)], [7, at(21)]]) for (const later of [2 * H, DAY, 4 * DAY, 9 * DAY]) {
+    let now = back + later; if (new Date(now * 1000).getUTCDay() % 6 === 0) now += 2 * DAY;
+    const [w, list] = judge(stations(ten, down(at(14), back), now), now);
+    const pile = (days === 7 ? 5 : days) * 80;
+    assert.deepEqual([w.pile, w.since, w.stalled, w.stopped], [pile, at(14), false, null], `${days} days, ${later / H} h: ${w.why}`);
+    assert.match(list[0].fact, new RegExp(`About ${pile} .*since .*21 Dec`));
+  }
+});
+
+test('round the clock too', () => {
+  for (const days of [1, 2, 7]) for (const later of [2 * H, DAY, 5 * DAY]) {
+    const back = at(14 + days), now = back + later, [w] = judge(stations(ten, down(at(14), back), now, true), now, rtc);
+    assert.deepEqual([w.pile, w.since], [days * 240, at(14)], `${days} days, ${later / H} h: ${w.why}`);
+  }
+});
+
+test('once the station has made the parts up, the count is from the shift again', () => {
+  const now = at(18, 12), [w, list] = judge(stations(ten, t => t >= at(14) && t < at(15) ? 0 : t >= at(15) && t < at(18) ? 14 : 10, now), now);
+  assert.deepEqual([w.pile, w.since, list.length], [0, at(18), 0], w.why);
+});
+
+test('one test part in a long stop does not hide it', () => {
+  for (const [stray, now] of [[at(16, 10), at(18, 12)], [at(18, 9), at(18, 14)]]) {
+    const [w, list] = judge(stations(ten, t => t === stray ? 1 : t >= at(14) ? 0 : 10, now), now);
+    assert.deepEqual([w.since, w.stopped?.since, w.stalled], [at(14), at(14), true], w.why);
+    assert.match(list[0]?.fact || '', /made next to nothing since .*21 Dec/);
+  }
+});
+
+test('stations that pass different parts are still found out, however often the second stands still', () => {
+  const now = at(18, 12), idle = share => t => (t / H % 10) < share ? 0 : 5;
+  assert.match(judge(stations(ten, idle(4), now), now)[0].why, /one for one/);
+  const [w] = judge(stations(ten, t => (t / H % 10) < 8 ? 0 : 10, now), now);
+  assert.equal(w.pile, null); assert.match(w.why, /can't be counted yet.*made nothing in \d+ of the \d+ hours/);
+});
+
+test('a station that mostly sent nothing is not said to have made nothing', () => {
+  const now = at(16, 12), [w, list] = judge(stations(ten, t => t === at(14, 15) ? 0 : t >= at(14, 15) ? null : 10, now), now);
+  assert.match(w.stopped.phrase, /sent no reading in most hours since .*21 Dec/);
+  assert.equal(list[0].title, 'No reading from B');
+  assert.doesNotMatch(`${list[0].fact} ${list[0].title} ${w.why}`, /made (next to )?nothing/);
+});
+
+test('with two stopped moves the longest is the one named first', () => {
+  const short = { pile: 200, stalled: true, stopped: { since: at(15) } }, longest = { pile: null, stopped: { since: at(9) } };
+  assert.equal(headline([{ pile: 900, hours: 90 }, short, longest]), longest);
+  assert.equal(headline([{ pile: 90, hours: 1.5 }, { pile: 900, hours: 9 }]).pile, 900);
+  assert.equal(headline([{ pile: 1, hours: 0.1 }]), undefined);
 });

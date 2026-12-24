@@ -105,38 +105,70 @@ export function linkPairs(parts) {
     : before.get(x.to).size > 1 ? { at: x.to, way: 'in', others: [...before.get(x.to)].filter(s => s !== x.from) } : null }));
 }
 export const MATCH = 0.15, CLOSE = 0.05, MATCH_DAYS = 14;
-// The unbroken run of hours up to now in which b made nothing: where a first made parts in it, and in how many hours it did.
-// An hour b sent nothing for doesn't end the run, but b must have reported none made at least once.
-function stopOf(a, b, now) {
-  let since = null, hours = 0; const first = Math.min(...b.hours.keys());
-  for (let t = hourOf(now) - HOUR; t >= first; t -= HOUR) {
-    const y = b.hours.get(t);
-    if (y?.n > 0) break;
-    if (y && a.hours.get(t)?.n > 0) { since = t; hours++; }
+// The runs of hours in which b made nothing, or no more than a stray test part, while a made parts. hours: how many a made
+// parts in; open: it reaches now. An hour b sent nothing for doesn't end a run, but only hours b did report start or count.
+function runsOf(a, b, pace, now) {
+  const out = []; let run = null;
+  for (const t of [...new Set([...a.hours.keys(), ...b.hours.keys()])].filter(t => t < hourOf(now)).sort((x, y) => x - y)) {
+    const x = a.hours.get(t), y = b.hours.get(t);
+    if (!y) continue;
+    // A stray part: one or two, and no more than a tenth of what a usually makes in an hour.
+    if (y.n > STRAY_PARTS || y.n * 10 > pace) { run = null; continue; }
+    if (x?.n > 0) { if (!run) out.push(run = { from: t, to: t, hours: 0, stray: 0, open: true }); run.hours++; run.to = t; }
+    if (run) run.stray += y.n;
   }
-  return since == null ? null : { since, hours };
+  for (const r of out) r.open = r === run;
+  return out;
 }
+// Where the parts a stop held up began, if b has not yet made them up: the balance of in less out, followed from the first
+// stop to now, has not been back to nothing since. null when it has.
+function heldSince(a, b, runs, now) {
+  if (!runs.length) return null;
+  let w = 0, since = null;
+  for (let t = runs[0].from; t < hourOf(now); t += HOUR) {
+    const x = a.hours.get(t), y = b.hours.get(t);
+    if (!x || !y) continue;
+    w = Math.max(0, w + x.n - y.n);
+    if (!w) since = null; else if (since == null && runs.some(r => t >= r.from && t <= r.to)) since = t;
+  }
+  return since;
+}
+const mean = list => list.length ? list.reduce((n, v) => n + v, 0) / list.length : 0;
 const dayTime = (t, timezone) => `${new Date(t * 1000).toLocaleDateString('en-GB', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short' })} at ${clock(t, timezone)}`;
 // What waits between each pair, by the counts. pile: parts into one less parts out of the next, hour by hour since the shift
 // began, never below nothing. It is an estimate: scrap, parts moved by hand, what was already there at the start and a counter
 // reading low or high are not in it. hours: that many at the pace of the station they wait for; null with stalled true when
 // that station made nothing. gaps: planned hours in the shift with no reading from either. sure: 'fairly' when the two counts
 // agreed within 5% over 14 days, 'rough' within 15%; above that they aren't passing the same parts and why says so.
-// A stop that began before the shift being judged is counted from where it began and kept out of that comparison. stopped:
-// { since, said, hours } for a run of STOP_HOURS or one that began before the shift, whether or not anything can be counted.
+// A run of STOP_HOURS in which b made nothing holds its parts up: they are counted from where it began until b has made them
+// up, for as long as the run is in the last 14 days. Such runs are left out of the 14-day comparison where it fails with
+// them in, unless they are more than two thirds of it. stopped: { since, said, phrase, silent, hours } for a stop that reaches
+// now and is STOP_HOURS long or began before the shift, whether or not anything can be counted.
 export function waiting({ parts, stations, now, cfg, flow = null }) {
   const by = new Map(stations.map(s => [s.id, s])), name = id => by.get(id)?.name || id, running = shiftNow(now, cfg);
   const ranIn = (x, s) => [...x.hours.keys()].some(t => t >= s.from && t < s.to && t < now);
   return linkPairs(parts).map(pair => {
     // The shift running now if either station has sent a reading in it, or else the last one both of them ran.
     const two = [by.get(pair.from), by.get(pair.to)], both = two.every(x => x?.hours.size);
-    let since = !both ? null : running?.running && two.some(x => ranIn(x, running)) ? { from: running.from, to: hourOf(now) }
+    const shift = !both ? null : running?.running && two.some(x => ranIn(x, running)) ? { from: running.from, to: hourOf(now) }
       : shiftsBack(two, { now, cfg }).find(s => two.every(x => ranIn(x, s)));
-    const stop = both ? stopOf(two[0], two[1], now) : null, long = !!stop && (!since || stop.since < since.from);
-    if (long) since = { from: stop.since, to: hourOf(now) };
-    const stopped = stop && (long || stop.hours >= STOP_HOURS) ? { ...stop, said: dayTime(stop.since, cfg.timezone) } : null;
+    const recent = x => [...x.hours].filter(([t]) => t >= now - MATCH_DAYS * DAY && t < now);
+    const runs = both ? runsOf(two[0], two[1], mean(recent(two[0]).map(([, h]) => h.n).filter(n => n > 0)), now) : [];
+    const stop = runs.find(r => r.open), stopLong = !!stop && (!shift || stop.from < shift.from);
+    const held = runs.filter(r => (r.hours >= STOP_HOURS && r.to >= now - MATCH_DAYS * DAY) || (r === stop && stopLong));
+    const from = both ? heldSince(two[0], two[1], held, now) : null;
+    // long: the count begins before the shift being judged, at the stop that held parts up.
+    const long = stopLong || (from != null && (!shift || from < shift.from));
+    const since = long ? { from: from ?? stop.from, to: hourOf(now) } : shift;
+    let stopped = null;
+    if (stop && (stopLong || stop.hours >= STOP_HOURS)) {
+      let sent = 0, none = 0;
+      for (let t = stop.from; t < hourOf(now); t += HOUR) if (two[1].hours.has(t)) sent++; else if (plannedAt(t, ownShifts(two[1], cfg))) none++;
+      const said = dayTime(stop.from, cfg.timezone), silent = none > sent;
+      stopped = { since: stop.from, hours: stop.hours, said, silent, phrase: silent ? `has sent no reading in most hours since ${said}` : `has made ${stop.stray ? 'next to ' : ''}nothing since ${said}` };
+    }
     const out = { from: pair.from, to: pair.to, fromName: name(pair.from), toName: name(pair.to), parts: pair.parts, pile: null, hours: null, stalled: false, gaps: 0, sure: null, why: null, stopped: null, long,
-      since: since?.from ?? null, until: since?.to ?? null, current: !!since && (long || !!running?.running && since.from === running.from) };
+      since: since?.from ?? null, until: since?.to ?? null, said: since ? dayTime(since.from, cfg.timezone) : null, current: !!since && (long || !!running?.running && since.from === running.from) };
     let no = why => ({ ...out, why });
     if (flow === 'cells') return no('Settings says these are separate cells, so parts don\'t pass from one to the other');
     const a = by.get(pair.from), b = by.get(pair.to);
@@ -145,14 +177,26 @@ export function waiting({ parts, stations, now, cfg, flow = null }) {
       if (pair.split.others.includes(pair.split.at)) return no(`${name(pair.split.at)} can also do the step ${pair.split.way === 'out' ? 'after' : 'before'} its own, so its count can't be split`);
       return no(`${name(pair.split.at)} also ${pair.split.way === 'out' ? (others.length ? `passes parts to ${others.join(' and ')}` : 'finishes some parts itself') : (others.length ? `takes parts from ${others.join(' and ')}` : 'takes parts straight from stock')}, so its count can't be split`); }
     // From here a count that can't be made still shows a stop.
-    if (stopped) { out.stopped = stopped; no = why => ({ ...out, why: `${b.name} has made nothing since ${stopped.said}. ${why}` }); }
-    let na = 0, nb = 0, matched = 0;
-    // The shift being judged is left out of the comparison: a station that has stopped is the thing to report, not a reason not to.
-    for (const [t, h] of a.hours) if (t >= now - MATCH_DAYS * DAY && t < (since?.from ?? now) && b.hours.has(t)) { const m = b.hours.get(t).n; na += h.n; nb += m; if (h.n || m) matched++; }
-    if (long && (matched < ENOUGH_HOURS || !na || !nb)) return no(`That leaves too few days in the last ${MATCH_DAYS} to check that the two pass the same parts`);
-    if (!na || !nb) return no(`${!na ? a.name : b.name} has no counts in the last ${MATCH_DAYS} days`);
-    const apart = Math.abs(na - nb) / Math.max(na, nb);
-    if (apart > MATCH) return no(`In ${MATCH_DAYS} days ${a.name} counted ${na.toLocaleString('en-IE')} and ${b.name} ${nb.toLocaleString('en-IE')}: they aren't passing the same parts one for one`);
+    if (stopped) { out.stopped = stopped; no = why => ({ ...out, why: `${b.name} ${stopped.phrase}. ${why}` }); }
+    // The shift being judged, and a stop that reaches back before it, are left out: a station that has stopped is the thing to
+    // report, not a reason not to. Earlier stops are left out only where the comparison fails with them in.
+    const cut = stopLong ? stop.from : shift?.from ?? now, all = { a: 0, b: 0, n: 0 }, clean = { a: 0, b: 0, n: 0 }; let out1 = 0;
+    for (const [t, h] of recent(a)) {
+      if (t >= cut || !b.hours.has(t)) continue;
+      const m = b.hours.get(t).n, stood = held.some(r => t >= r.from && t <= r.to);
+      for (const sum of stood ? [all] : [all, clean]) { sum.a += h.n; sum.b += m; if (h.n || m) sum.n++; }
+      if (stood && h.n) out1++;
+    }
+    const gap = x => x.a && x.b ? Math.abs(x.a - x.b) / Math.max(x.a, x.b) : 1;
+    let used = all, apart = gap(all);
+    if (apart > CLOSE && (out1 || stopLong)) {
+      const enough = clean.n >= ENOUGH_HOURS && out1 <= 2 * clean.n && clean.a && clean.b;
+      if (enough && gap(clean) < apart) { used = clean; apart = gap(clean); }
+      else if (!enough && apart > MATCH) return no(`It can't be counted yet: ${b.name} made nothing in ${out1} of the ${out1 + clean.n} hours ${a.name} made parts in the last ${MATCH_DAYS} days before this stop or shift, which leaves too few to check that the two pass the same parts`);
+    }
+    if (stopLong && used.n < ENOUGH_HOURS) return no(`It can't be counted yet: the stop leaves too few hours in the last ${MATCH_DAYS} days to check that the two pass the same parts`);
+    if (!used.a || !used.b) return no(`${!used.a ? a.name : b.name} has no counts in the last ${MATCH_DAYS} days`);
+    if (apart > MATCH) return no(`In ${MATCH_DAYS} days ${a.name} counted ${used.a.toLocaleString('en-IE')} and ${b.name} ${used.b.toLocaleString('en-IE')}: they aren't passing the same parts one for one`);
     if (!since) return no('There is no recent shift with readings from both');
     let w = 0, made = 0, n = 0, gaps = 0; const missed = [0, 0];
     for (let t = since.from; t < since.to; t += HOUR) {
@@ -165,8 +209,10 @@ export function waiting({ parts, stations, now, cfg, flow = null }) {
     const k = missed[0] ? 0 : 1;
     if (missed[0] || missed[1]) return no(`No reading from ${[a, b][k].name} ${[a, b].every(x => ranIn(x, since)) ? `for ${missed[k]} ${missed[k] === 1 ? 'hour' : 'hours'} of` : 'in'} this shift`);
     if (!n) return no('No reading in this shift');
-    const rate = made / n, pile = Math.round(w);
-    return { ...out, pile, gaps, hours: rate ? w / rate : null, stalled: !rate && pile > 0, sure: apart <= CLOSE ? 'fairly' : 'rough' };
+    // Held-up parts are turned into hours at b's usual pace, not at its pace through the stop.
+    const rate = long ? mean(recent(b).filter(([t, h]) => h.n > 0 && !held.some(r => t >= r.from && t <= r.to)).map(([, h]) => h.n)) : made / n, pile = Math.round(w);
+    const stalled = pile > 0 && (!!stopped || !made);
+    return { ...out, pile, gaps, hours: stalled || !rate ? null : w / rate, stalled, sure: apart <= CLOSE ? 'fairly' : 'rough' };
   });
 }
 
@@ -270,16 +316,22 @@ export function linksOf({ id, names, machines = [], line = [], parts = [], jobs 
 }
 
 // ---- What needs a person -------------------------------------------------------------------------------------------
-export const PILE_HOURS = 1, STOP_HOURS = 4;
+export const PILE_HOURS = 1, STOP_HOURS = 4, STRAY_PARTS = 2;
 export const piled = w => w.pile != null && (w.stalled || w.hours >= PILE_HOURS);
+// The one move to name first: the longest stop, or else the most work piled up.
+export function headline(list) {
+  return list.filter(w => w.stopped && (w.pile == null || piled(w))).sort((a, b) => a.stopped.since - b.stopped.since)[0]
+    || list.filter(piled).sort((a, b) => (b.stalled ? Infinity : b.hours) - (a.stalled ? Infinity : a.hours))[0];
+}
 export function attention({ waiting: list = [], parts = [], stations = [] }) {
   const here = new Set(stations.map(s => s.id));
   return [
-    ...list.filter(w => piled(w) || (w.pile == null && w.stopped)).map(w => { const idle = w.long || w.pile == null ? `made nothing since ${w.stopped.said}` : w.current === false ? 'made nothing in its last shift' : 'made nothing this shift';
+    ...list.filter(w => piled(w) || (w.pile == null && w.stopped)).map(w => { const idle = w.stopped && (w.long || w.stopped.silent || w.pile == null) ? w.stopped.phrase : w.current === false ? 'made nothing in its last shift' : 'made nothing this shift';
+      const held = w.long && !w.stopped ? `, counted since ${w.said} when it stood still` : '';
       return { id: `flow:wait:${w.from}:${w.to}`, source: 'flow', sev: 'warn', name: w.toName, href: '#/flow', next: `Look at what is holding ${w.toName}`,
-        ...(w.pile == null ? { title: `${w.toName} has stopped`, fact: `${w.toName} has ${idle}, while ${w.fromName} made parts. How many are waiting can't be counted` }
-          : { title: `Parts ${w.current === false ? 'were' : 'are'} piling up before ${w.toName}`,
-            fact: `About ${w.pile} waiting from ${w.fromName}, by the counts, ${w.stalled ? `and ${w.toName} has ${idle}` : `about ${w.hours.toFixed(1)} hours of work`}. Scrap, parts moved by hand, what was already waiting and counter error aren't in it` }) }; }),
+        ...(w.pile == null ? { title: w.stopped.silent ? `No reading from ${w.toName}` : `${w.toName} has stopped`, fact: `${w.toName} ${idle}, while ${w.fromName} made parts. How many are waiting can't be counted` }
+          : { title: w.stopped?.silent ? `No reading from ${w.toName}` : `Parts ${w.current === false ? 'were' : 'are'} piling up before ${w.toName}`,
+            fact: `About ${w.pile} waiting from ${w.fromName}, by the counts, ${w.stalled ? `and ${w.toName} ${idle}` : `about ${w.hours.toFixed(1)} hours of work${held}`}. Scrap, parts moved by hand, what was already waiting and counter error aren't in it` }) }; }),
     ...parts.filter(p => (p.route || []).some(s => !here.has(s.station))).map(p => ({ id: `flow:route:${p.id}`, source: 'flow', sev: 'warn', name: p.name, title: `The route for ${p.name} has a step with no station`,
       fact: 'A robot or machine on the route is no longer on this site', next: 'Change the route', href: '#/flow/parts' })),
   ];

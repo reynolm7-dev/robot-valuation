@@ -10,9 +10,10 @@
   routes, or `settings.line` when there are no parts), and the two counts agreed within 15% over the 14 days before
   the shift. It is "about N, by the counts", never a lower bound: scrap, parts moved by hand and counter error are not
   in it. A station that made nothing gets no hours of work and still needs a person.
-- **Long stops.** The unbroken hours up to now in which the next station reported nothing made are kept out of the 14-day
-  match and counted from where they began. If it can't be counted (too few days left, or counts that never agreed) the
-  stop is still shown and raised. Thresholds: `ENOUGH_HOURS`, `STOP_HOURS`.
+- **Stops.** `STOP_HOURS` or more in which the next station made nothing (a stray part of up to `STRAY_PARTS` doesn't
+  end it) while the one before made parts. What it held up is counted from where it began until it has been made up, for
+  14 days at most. Stops are left out of the 14-day match only where the match fails with them in, never more than two
+  thirds of it. A stop that can't be counted is still shown and raised; mostly silent hours are called no reading.
 - **No reading is never 0.** Gaps are counted and shown. The replay's plan gets copies of the assets without `status`,
   so nothing of today shows on a past hour.
 - **Hourly data.** The replay steps by the hour; only stops and alarms have their own times.
