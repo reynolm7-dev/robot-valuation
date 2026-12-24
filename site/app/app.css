@@ -3017,6 +3017,7 @@ body.tvmode .shell { display: block }
 .pf-ran { display: block; font-weight: 400 }
 @media (max-width: 720px) {
   .pf-cases th[scope="row"] { display: block }
+  .pf-shift>label:first-of-type { flex-basis: 100% }
 }
 /* end Profit */
 /* People */
