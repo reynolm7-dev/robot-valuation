@@ -91,13 +91,13 @@ Each area: engine first with failing unit tests, then the page, then a browser c
 - [ ] **Links between things:** a robot's gripper, machine, line, orders and parts, on its record
 
 ### 5. Stock and purchasing (`stock.mjs`, `stock-page.js`)
-- [ ] **Stock list, read in** from a CSV file, with a preview before it is saved
-- [ ] **Stock counts** by place, and what runs low
-- [ ] **Material check:** the coming weeks' orders against stock, and what runs short and when
-- [ ] **Material used by order,** and what was wasted
-- [ ] **Suppliers:** prices, delivery times and record of delivering on time
-- [ ] **Purchase requests and orders:** a request, a yes through `askApproval`, ordered by a person outside Halberd, then received
-- [ ] **Robot parts in time:** drafts the request for a part that wear says is running out
+- [x] **Stock list, read in** from a CSV file, with a preview before it is saved
+- [x] **Stock counts** by place, and what runs low
+- [x] **Material check:** the coming weeks' orders against stock, and what runs short and when
+- [x] **Material used by order,** and what was wasted
+- [x] **Suppliers:** prices, delivery times and record of delivering on time
+- [x] **Purchase requests and orders:** a request, a yes through `askApproval`, ordered by a person outside Halberd, then received
+- [x] **Robot parts in time:** drafts the request for a part that wear says is running out
 
 ### 6. Quality (`quality.mjs`, `quality-page.js`)
 - [x] **Inspection results** read from a file, matched to the readings and kept

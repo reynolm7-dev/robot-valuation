@@ -39,3 +39,4 @@
 - [[next-step]]
 - [[quality]]
 - [[checks]]
+- [[stock]]
