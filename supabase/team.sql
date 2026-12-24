@@ -86,7 +86,7 @@ revoke all on function public.monitor_team_log(uuid, text, text) from public, an
 -- at the same moment. A site being deleted takes its members with it.
 create or replace function public.monitor_team_keeps_owner() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare v_name text; v_next uuid; v_gone boolean;
+declare v_name text; v_next uuid; v_who text; v_gone boolean;
 begin
   if old.role = 'owner' and (tg_op = 'DELETE' or new.role <> 'owner') then
     select s.name into v_name from public.monitor_sites s where s.id = old.site_id for no key update;
@@ -97,13 +97,14 @@ begin
       if not v_gone then
         raise exception 'the only owner of % cannot leave or be demoted: make someone else an owner first, or delete the site', v_name using errcode = '22023';
       end if;
-      select m.user_id into v_next from public.monitor_site_members m join auth.users u on u.id = m.user_id
+      -- Locked, so someone deleting their account at the same moment is waited for and passed over, not half taken.
+      select m.user_id, coalesce(nullif(left(split_part(u.email, '@', 1), 40), ''), 'Someone') into v_next, v_who
+        from public.monitor_site_members m join auth.users u on u.id = m.user_id
         where m.site_id = old.site_id and m.user_id <> old.user_id
-        order by array_position(array['manager', 'technician', 'viewer'], m.role), m.added_at, m.user_id limit 1;
+        order by array_position(array['manager', 'technician', 'viewer'], m.role), m.added_at, m.user_id limit 1 for update of m;
       if v_next is not null then
         update public.monitor_site_members m set role = 'owner', approve_limit = null where m.site_id = old.site_id and m.user_id = v_next;
-        perform public.monitor_team_log(old.site_id, 'The only owner deleted their account: '
-          || (select coalesce(nullif(left(split_part(u.email, '@', 1), 40), ''), 'Someone') from auth.users u where u.id = v_next) || ' is now the owner', 'Halberd');
+        perform public.monitor_team_log(old.site_id, 'The only owner deleted their account: ' || v_who || ' is now the owner', 'Halberd');
       end if;
     end if;
   end if;
