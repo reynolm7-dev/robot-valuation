@@ -4,12 +4,13 @@
 import { state, say, myName } from './app.js';
 import { saveLists } from './data.js';
 import { esc, plain } from './api.js';
-import { recordRepair, takeBack } from './engine/work.js';
+import { recordRepair, takeBack, costOf } from './engine/work.js';
+import { myLimit, COST_FIELD } from './limit.js';
 import { onFactoryClock } from './engine/business.js';
 import { findFinding, answerFinding } from './engine/ledger.js';
 import { siteFindings } from './findings.js';
 import { detailHtml, loadApprovals, canKeep, keepAnswer, keepAfter } from './approval-form.js';
-import { requestFor, earlierOn, recordOf } from './engine/approvals.js';
+import { requestFor, withCost, earlierOn, recordOf } from './engine/approvals.js';
 
 const WHAT = ['Adjusted or reset', 'Replaced a part', 'Cleaned', 'Changed the program', 'Something else'], NOTHING = 'Nothing was done';
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -63,9 +64,10 @@ export function askRepair(x) {
 // "Is it a real problem?": asked before anyone takes on a problem nobody has confirmed, wherever that happens. One press answers:
 // "Yes" saves at once, the other two first ask for a few words. x: an item of the inbox. answer: what they already said, so it
 // opens on that answer's words. owner, due: what the page has already been given. Resolves { by } when there is nothing to ask:
-// who answered before, or '' (with past: true when an answer was given, as it can't be kept). Else { answer, wrong, owner, due, keep },
+// who answered before, or '' (with past: true when an answer was given, as it can't be kept). Else { answer, wrong, owner, due, eur, keep },
 // answer(findings) being the list with the answer in it, still to be saved, and keep(made) keeping the yes or no as the approval
-// form does, once it is saved. null when it was left, or changes were asked for (which is kept here).
+// form does, once it is saved. eur is asked only of someone with a spending limit. null when it was left, or changes were asked
+// for (which is kept here).
 export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
   const { list } = siteFindings(), f = findFinding(list, x.id);
   if (!f || f.state !== 'new') return Promise.resolve({ by: f?.stored?.answer ? f.stored.by || 'someone' : '', ...(answer && { past: true }) });
@@ -92,10 +94,11 @@ export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
           form.querySelectorAll('button').forEach(b => { b.disabled = true; });
           await keepAnswer(req, { answer: a, why: form.cause.value }); end(null); return say('Sent back. It stays on Approvals until someone approves or rejects it.'); }
         const said = { answer: a, cause: more[a] ? form.cause.value : '', by: myName(), now: nowS() }, answer = kept => answerFinding(kept, asKept(f, kept), said, list);
+        const eur = a === 'wrong' ? undefined : costOf(form.eur?.value);
         answer([]);   // says what is missing while the question is still open
         form.querySelectorAll('button').forEach(b => { b.disabled = true; });
         const why = more[a] ? form.cause.value : '';
-        end({ answer, wrong: a === 'wrong', owner: form.owner.value.trim(), due: form.due.value, keep: made => keepAfter(req, { answer: a === 'wrong' ? 'no' : 'yes', why, made }) });
+        end({ answer, wrong: a === 'wrong', owner: form.owner.value.trim(), due: form.due.value, eur, keep: made => keepAfter(withCost(req, eur), { answer: a === 'wrong' ? 'no' : 'yes', why, made }) });
       } catch (er) { form.querySelectorAll('button').forEach(b => { b.disabled = false; }); err.textContent = plain(er).message; }
     };
     form.noValidate = true;
@@ -105,6 +108,8 @@ export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
     d.addEventListener('cancel', e => { e.preventDefault(); end(null); });
     form.onsubmit = e => { e.preventDefault(); if (step) answered(step); };   // Enter in the owner's field answers nothing
     d.showModal(); if (more[answer]) show(answer); else d.querySelector('#realH').focus();
+    myLimit(state.data).then(n => { if (n == null || !d.isConnected) return;
+      const box = form.querySelector('details'); box.querySelector('.fixcost').insertAdjacentHTML('beforeend', COST_FIELD); box.querySelector('summary').textContent = 'Set an owner, a due date and the cost'; box.open = true; });
   });
 }
 // "Yes" approves a repair, so the facts the approval form gives are here too, closed until someone wants them.

@@ -136,6 +136,7 @@ ${savedHtml(saved)}
 </div></div>
 <div class="cards c1"><div><h2>Set up</h2>
 <ul class="cxlinks"><li><a href="#/connect">Connect a robot</a><span class="small muted">The monitor on a factory PC reads a Universal Robots arm and sends one summary an hour.</span></li>
+<li><a href="#/readers">Readers</a><span class="small muted">What has arrived from each robot and machine, and the gaps.</span></li>
 <li><a href="#/settings/setHooks">Chat and work order webhooks</a><span class="small muted">In Settings: where alerts and approved tasks go.</span></li>
 <li><a href="#/apps">Apps</a><span class="small muted">Rules, API keys, the TV board, exports and the other tools.</span></li></ul>
 </div></div>

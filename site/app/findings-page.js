@@ -11,7 +11,8 @@ import { machineHref } from './machines-ui.js';
 import { siteFindings, storiesOf } from './findings.js';
 import { askRepair, logSubject, asKept } from './repair.js';
 import { detailHtml, askApproval, canKeep, keepAfter } from './approval-form.js';
-import { requestFor, earlierOn, sentBack, decisions, whoCanApprove } from './engine/approvals.js';
+import { requestFor, withCost, earlierOn, sentBack, decisions, whoCanApprove } from './engine/approvals.js';
+import { myLimit, COST_FIELD } from './limit.js';
 import { downloadFile, csvText } from './download.js';
 import { findFinding, nextOf, STATES, STEPS, SURE, ANSWERS, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, ledgerRows } from './engine/ledger.js';
 import { addTask, takeBack, openFor } from './engine/work.js';
@@ -233,7 +234,7 @@ function wire(f) {
   const save = async (key, change, note, said, past = PAST.text, then = null) => { const ok = await saveList(state.data, key, change, `${note}: ${f.title}, ${f.name}`.slice(0, 120), logSubject(f.subject)); if (ok) await then?.(); again(ok ? said : past); };
   const asks = next => requestFor({ id: issueOf(f) }, { ...f, next });
   // A yes or a no is kept as the approval form keeps it. why: for a no, in the person's words.
-  const keep = (answer, why, made, next = f.next) => () => keepAfter(asks(next), { answer, why, made: made() });
+  const keep = (answer, why, made, next = f.next, eur = '') => () => keepAfter(withCost(asks(next), eur), { answer, why, made: made() });
   // What is wrong with a form is said beside it, or by the app when its page has been left.
   const form = (id, fn) => { const el = $(id); if (!el) return; el.noValidate = true;
     el.onsubmit = e => { e.preventDefault(); const err = el.querySelector('.fderr'); err.textContent = ''; const b = el.querySelector('[type=submit]'); b.disabled = true;
@@ -242,11 +243,12 @@ function wire(f) {
     const show = () => { const w = ask[el.answer.value]; box.hidden = !w; if (w) box.querySelector('span').textContent = w; }; el.onchange = show; show();
     form('fdAnswer', d => { const answer = d.get('answer'); return save('findings', l => !f.stored?.answer && asKept(f, l).stored?.answer ? null : answerFinding(l, asKept(f, l), { answer, cause: ask[answer] ? d.get('cause') : '', ...by() }, all), { right: 'Confirmed', partly: 'Partly confirmed', wrong: 'Not a problem' }[answer], answer === 'wrong' ? 'Saved. It is closed, with your reason.' : 'Saved as a real problem. Next, approve a repair.', PAST.text, answer === 'wrong' ? keep('no', d.get('cause'), () => `finding:${f.id}`) : null); }); };
   answering();
+  if ($('fdApprove')) myLimit(state.data).then(n => { if (n != null) $('fdApprove')?.querySelector('.fdtwo').insertAdjacentHTML('beforeend', COST_FIELD); });
   form('fdApprove', d => { if (!String(d.get('action')).trim()) throw new Error('Say what to do, in a few words.');
     let task;
     return save('work', l => { if (openFor(l, { issue: issueOf(f) })) return null;
-      const next = addTask(l, { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), href: hrefOf(f), issue: issueOf(f) }, by()); task = next[0].id; return next; },
-    'Approved a repair', 'Approved. It is now a task on Tasks.', 'There is already an open task for this. It is on Tasks.', keep('yes', '', () => `task:${task}`, String(d.get('action')))); });
+      const next = addTask(l, { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), eur: d.get('eur'), href: hrefOf(f), issue: issueOf(f) }, by()); task = next[0].id; return next; },
+    'Approved a repair', 'Approved. It is now a task on Tasks.', 'There is already an open task for this. It is on Tasks.', keep('yes', '', () => `task:${task}`, String(d.get('action')), d.get('eur'))); });
   form('fdLeave', d => save('findings', l => leaveFinding(l, asKept(f, l), { why: d.get('why'), ...by() }, all), 'Left as it is', 'Saved. It is closed, with your reason.', PAST.text, keep('no', d.get('why'), () => `finding:${f.id}`)));
   on('fdAsk', async () => { const open = () => !openFor(state.data.settings.work || [], { issue: issueOf(f) });
     if (await askApproval({ ...asks(f.next), open: 'changes', current: open })) again('Sent back. It stays until someone approves or rejects it.'); else $('fdAsk')?.focus(); });

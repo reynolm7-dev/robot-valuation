@@ -64,6 +64,9 @@ export function requestFor(item, f = null) {
     effect: `${item.next ? `${item.next.replace(/\.?$/, '.')} ` : ''}A yes makes a task for a person on Tasks.`,
     evidence: item.href ? [{ text: 'See what it is based on', href: item.href }] : [], subject: id ? `${kind === 'job' ? 'job' : 'robot'}:${decodeURIComponent(id)}` : 'site', ref: refOf(item) };
 }
+const TYPED = 'typed when it was approved';
+// The request with the cost someone typed as they approved it (asked of those with a spending limit).
+export const withCost = (req, eur) => eur == null || eur === '' ? req : { ...req, eur: +eur, basis: TYPED };
 // The things waiting for a yes, each once, with the request for changes that still stands on it. decided: decisions().
 export function waitingFor(items, records = [], decided = records) {
   const seen = new Set(), out = [], standing = sentBack(records, decided);
@@ -106,7 +109,7 @@ export function decisions({ records = [], work = [], findings = [], purchases = 
     if (!approves(w) || (no && w.source !== 'halberd')) continue;
     const f = w.issue && findingOf(w.issue, w.closedAt || w.at);
     add({ answer: no ? 'no' : 'yes', title: f ? titleOf(f) : w.title, ref: w.issue || w.key || w.id, about: f ? aboutF(f) : no ? null : { kind: 'task', id: w.id },
-      at: w.at, who: w.by, why: no ? w.reason || '' : '', kind: f ? 'repair' : 'job', made: [`task:${w.id}`] });
+      at: w.at, who: w.by, why: no ? w.reason || '' : '', kind: f ? 'repair' : 'job', made: [`task:${w.id}`], ...(w.eur != null && { eur: w.eur, basis: TYPED }) });
   }
   const tasks = [...out], near = (answer, ref, at) => tasks.some(d => d.answer === answer && issueKey(d.ref) === issueKey(ref) && Math.abs(d.at - at) <= NEAR);
   for (const f of findings) {
@@ -120,7 +123,7 @@ export function decisions({ records = [], work = [], findings = [], purchases = 
     if (r.partsEur == null && r.labourH == null) continue;
     const mine = out.filter(d => d.answer === 'yes' && d.ref && issueKey(d.ref) === issueKey(refF(f))).sort((a, b) => b.at - a.at), d = mine.find(x => x.at <= r.at + 86400) || mine.at(-1);
     if (!d) continue;
-    if (r.partsEur != null) Object.assign(d, { eur: (d.eur || 0) + r.partsEur, basis: RECORDED });
+    if (r.partsEur != null) Object.assign(d, { eur: (d.basis === RECORDED ? d.eur : 0) + r.partsEur, basis: RECORDED });
     if (r.labourH != null) d.hours = (d.hours || 0) + r.labourH;
   }
   for (const p of purchases) {

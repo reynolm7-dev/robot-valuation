@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { levelOf, LEVELS, whoCanApprove, recordOf, noteOf, subjectFor, earlierOn, moneyLine, asksFor, waitingFor, decisions, sentBack, attention, demoApprovals, requestFor, refOf } from './approvals.mjs';
+import { levelOf, LEVELS, whoCanApprove, recordOf, noteOf, subjectFor, earlierOn, moneyLine, asksFor, waitingFor, decisions, sentBack, attention, demoApprovals, requestFor, refOf, withCost } from './approvals.mjs';
 
 const NOW = 1_800_000_000;
 
@@ -172,4 +172,10 @@ test('a purchase request is decided by what Stock says of it', () => {
 test('a record says what its yes made', () => {
   assert.equal(recordOf(REQ, { answer: 'yes', made: 'task:t1' }).made, 'task:t1');
   assert.ok(!('made' in recordOf(REQ, { answer: 'yes' })));
+});
+test('a cost typed as it was approved is the cost of that decision', () => {
+  const [d] = decisions({ work: [task('t1', { eur: 250 })] });
+  assert.deepEqual([d.eur, d.basis], [250, 'typed when it was approved']);
+  assert.deepEqual([withCost({ eur: null, basis: 'x' }, '250').eur, withCost({ eur: null, basis: 'x' }, '250').basis], [250, 'typed when it was approved']);
+  assert.equal(withCost({ eur: null, basis: 'x' }, '').basis, 'x');
 });
