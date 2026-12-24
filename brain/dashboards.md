@@ -12,7 +12,12 @@
 - After 35 days (the app's `inTrial`; never the demo) the trial wording goes. Older answered findings are listed apart.
 - The headline counts days with readings. Findings that ran together on one robot may share a cause, and three are not
   called reached then. A repair that came back did not hold. Losses stop at the window's end.
-- A finding whose readings are no longer held is "Not known now", never "back to normal" (ledger.mjs).
+- An answered finding older than its readings is judged by what is held since, with the same running hours as a live one:
+  back to normal, or its repair held. Too little held: it keeps its state, stays open, and `waitsLine()` says why. A
+  repair kept as held isn't asked to prove it again (`fromStored`, `repairResult` in ledger.mjs).
+- "Did not hold: it came back" is `f.returned` (state `back`), set once in ledger.mjs. Read that; don't work it out again.
+- The site's fault time takes in its machines (`figuresOf` in measures.mjs); a figure that covers a part of the site says so.
+- `trial-backend.cjs` has a stage `answered`: two findings older than the 14 days of stops held. A demo finding has none.
 - The four worth figures stay apart. Estimated losses of two findings on one robot can overlap, and the report says so.
 - Printed pages are standalone HTML shown in a frame: black on white, table heads repeat, rows and findings don't split.
   Small-screen rules in them are `screen and`, or paper gets the phone layout.
