@@ -1119,6 +1119,7 @@ function settingsPage(to) {
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
 ${setupCheck(s)}
+<p class="small">New here? <a href="#/profit/setup">Fill the money figures on one short form</a>.</p>
 <div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setCosts">Robot costs</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/settings" data-to="setActivity">Activity</a><a href="#/connect">Connect a robot</a></nav>
 <div class="setmain"><form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>

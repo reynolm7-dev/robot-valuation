@@ -108,13 +108,13 @@ Each area: engine first with failing unit tests, then the page, then a browser c
 - [ ] **Failures and rework,** **batch trace** from material to customer, and **quality hold** that a named person clears
 
 ### 7. Profit (`profit.mjs`, `profit-page.js`)
-- [ ] **Cost of each order** from its hours and cells
-- [ ] **Floor price:** the least to charge for a part made before
-- [ ] **Whole-factory costs:** wages, rent, materials and outside work beside the robots' own
-- [ ] **Profit by order, product and line**
-- [ ] **Leases and loans** from the contract
-- [ ] **First-hour setup:** shifts, closed days, the cost of a stopped hour, the paid hours each robot replaced
-- [ ] **The next robot** and **plan against result:** cost and payback from the hours the first one really ran, then what it returned
+- [x] **Cost of each order** from its hours and cells
+- [x] **Floor price:** the least to charge for a part made before
+- [x] **Whole-factory costs:** wages, rent, materials and outside work beside the robots' own
+- [x] **Profit by order, product and line**
+- [x] **Leases and loans** from the contract
+- [x] **First-hour setup:** shifts, closed days, the cost of a stopped hour, the paid hours each robot replaced
+- [x] **The next robot** and **plan against result:** cost and payback from the hours the first one really ran, then what it returned
 
 ### 8. People and safety records (`people.mjs`, `safetylog.mjs`, `people-page.js`)
 - [ ] **Team and skills:** who can run, set up and repair each machine, and where only one person can

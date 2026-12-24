@@ -38,3 +38,4 @@
 - [[inbox]]
 - [[next-step]]
 - [[checks]]
+- [[profit]]

@@ -231,7 +231,7 @@ export function attention({ orders = [], agreements = [], months = [], now }) {
 const DEMO_MONTHS = { shop: [13800, 2600, 7900, 1300, 900], packing: [12400, 3100, 6200, 0, 1100], welding: [21800, 3400, 11800, 2600, 1500], mixed: [46000, 9500, 38000, 4200, 5200] };
 // For each of the four orders a demo runs, the price as a share of the factory's value of a part (null: use that value),
 // and its material as a share of it.
-const DEMO_PARTS = [[null, 0.46], [1.15, 0.55], [0.6, 0.5], [1.3, 0.62]];
+const DEMO_PARTS = [[null, 0.46], [0.66, 0.55], [0.6, 0.5], [1.3, 0.62]];
 export function demoCosting({ factory, end, jobs = [], robots = [], eurPerPart = 1 }) {
   const iso = t => new Date(t * 1000).toISOString().slice(0, 10), today = iso(end), parts = [], items = [];
   jobs.forEach((j, k) => {
