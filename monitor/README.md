@@ -171,6 +171,7 @@ connectors so far, all **read-only**:
 | `ur` | A Universal Robots arm, through the monitor above (`agent.mjs`, unchanged): hourly summaries, stop windows, raw data | none |
 | `opcua` | Configured nodes on an OPC UA server (a PLC, CNC or machine): browse, read and subscribe | `node-opcua` (MIT) |
 | `mqtt` | Configured topics on an MQTT broker, JSON or plain payloads | `mqtt` (MIT) |
+| `mtconnect` | A CNC machine's MTConnect agent: probe, current and sample, GET only. Tested against a simulated agent only | none |
 
 ```bash
 node monitor/gateway.mjs --config C:\halberd\gateway.json            # runs until stopped
@@ -193,6 +194,8 @@ The OPC UA and MQTT connectors need their libraries: run `npm ci --omit=dev` in 
   `certFile`, `keyFile`, `rejectUnauthorized`, default true) and `topics`: each a `topic` filter (`+` and `#` work),
   `qos`, `format` (`json` with `fields`, each a dotted `path`; or `plain`: a number, true/false or text), the asset
   (`assetId`, or `assetFrom`: which level of the topic names it) and an optional `timestampPath`.
+- **mtconnect**: `url` of the machine's agent (`http://` or `https://`), optional `device` name, `pollMs`, `timeoutMs`,
+  `maxBytes`, `count`. `connectors/mtconnect-sim.mjs` is a made-up agent to try it on; no real machine has been read.
 
 Passwords never go in the config file: `passwordEnv` names an environment variable that holds it, and a config with a
 `password` key is refused.
@@ -268,7 +271,7 @@ by Universal Robots A/S or the OPC Foundation.
 | `outbox.mjs` | Outbox folder and the upload to Supabase, with retries |
 | `gateway.mjs` | Halberd Connect: runs several read-only connectors through the outbox, with health. See "Connectors" |
 | `connectors/connector.mjs` | The connector interface, the reading shape, states and state tables, health, the read-only view. No Node imports |
-| `connectors/ur.mjs`, `opcua.mjs`, `mqtt.mjs` | The connectors. `ur.mjs` is a thin adapter around `agent.mjs` |
+| `connectors/ur.mjs`, `opcua.mjs`, `mqtt.mjs`, `mtconnect.mjs` | The connectors. `ur.mjs` is a thin adapter around `agent.mjs` |
 | `connectors/buffer.mjs` | Readings into the outbox, with a cap, and the upload with back-off |
 | `pull.mjs` | Halberd's side: downloads a site's uploads, or copies in an offline outbox |
 | `weekly.mjs` | Weekly report from hourly summaries (reads the site folder, then `analyse.mjs`) |

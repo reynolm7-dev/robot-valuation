@@ -1,6 +1,6 @@
 // Proves the robot connections are read-only (PRD SAF-1 and SAF-3): the RTDE client only sends the commands that set
 // up and start an output stream, the Dashboard helper refuses control commands before opening a connection, and no
-// file in the monitor folder sends motion programs.
+// file in the monitor folder sends motion programs. The MTConnect reader for CNC machines sends GET requests only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,6 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RtdeClient, SENDABLE } from './rtde.mjs';
 import { dashboard, READ_COMMANDS } from './dashboard.mjs';
+import { MtConnectConnector } from './connectors/mtconnect.mjs';
+import { simulatedAgent } from './connectors/mtconnect-sim.mjs';
 
 const listen = srv => new Promise(r => srv.listen(0, '127.0.0.1', () => r(srv.address().port)));
 const frame = (cmd, body = Buffer.alloc(0)) => {
@@ -85,6 +87,21 @@ test('the Dashboard helper refuses control commands without connecting', async (
   assert.equal(connections, 1);
   srv.close();
   for (const cmd of READ_COMMANDS) assert.ok(/^(get |is |PolyscopeVersion|robotmode|safety|programState|running|version)/.test(cmd), cmd);
+});
+
+test('the MTConnect reader only ever asks: GET of probe, current and sample', async () => {
+  const agent = await simulatedAgent({ bufferSize: 8 }), c = new MtConnectConnector({ id: 'mill', url: agent.url }, { log: () => {} });
+  await c.poll();
+  for (let i = 0; i < 20; i++) agent.add('PartCount', String(i));
+  await c.poll();   // sequences lost
+  agent.restart();
+  await c.poll();   // agent restarted
+  await c.close(); await agent.close();
+  assert.ok(agent.requests.length >= 4);
+  for (const r of agent.requests) assert.match(r, /^GET \/(probe|current|sample\?from=\d+&count=\d+)$/);
+  const src = fs.readFileSync(new URL('./connectors/mtconnect.mjs', import.meta.url), 'utf8');
+  assert.equal(src.match(/\bfetch\(/g).length, 1, 'one way out');
+  assert.doesNotMatch(src, /method:\s*['"`](?!GET\b)|\b(POST|PUT|PATCH|DELETE)\b|node:(net|http|https|dgram|child_process)/);
 });
 
 test('nothing in the monitor folder sends motion programs or control commands', () => {
