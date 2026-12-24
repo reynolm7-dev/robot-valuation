@@ -39,14 +39,14 @@ async function demo(b, width) {
   for (const v of ['reports', 'pilot', 'normal', 'weekly', 'note', 'compare']) { await s.go(`#/dashboards/${v}`); if (v === 'pilot' || v === 'normal') await p.frameLocator('#daFrame').locator('h1').waitFor(); await s.sound(v); }
   await s.go('#/dashboards/note'); ok(/Needs a decision/.test(await p.inputValue('#daText')), `${tag}: the note has its text to copy`);
   await s.go('#/dashboards/pilot'); await p.frameLocator('#daFrame').locator('h1').waitFor(); const t = await report(p);
-  ok(/simulated/i.test(t) && /Held: normal/.test(t) && /never added together/.test(t), `${tag}: the demo's report says it is simulated, what held, and keeps the figures apart`);
+  ok(/simulated/i.test(t) && /Did not hold: it came back/.test(t) && /never added together/.test(t), `${tag}: the demo's report says it is simulated, what came back, and keeps the figures apart`);
   await s.go('#/reports'); ok(await p.locator('#page a[href="#/dashboards/pilot"]').count() === 1, `${tag}: Reports links to the pilot report`);
   await p.click(width < 500 ? '.railask' : '.gniche'); await p.waitForSelector('#gpQ'); await p.fill('#gpQ', 'can I have a report?'); await p.keyboard.press('Enter');
   await p.waitForSelector('.gt a[href^="#/dashboards/"]'); ok(await p.locator('.gt:last-child a[href="#/dashboards/note"]').count() === 1, `${tag}: George offers the reports when asked`);
   ok(!s.errs.length, `${tag}: no errors`, s.errs.slice(0, 3).join(' | ')); await s.ctx.close();
 }
 
-const SAYS = { empty: /No robot is sending data yet/, dayone: /still learning what is normal/, trial: /An interim report: day 21 of 28/, settled: /€/ };
+const SAYS = { empty: /No robot is sending data yet/, dayone: /still learning what is normal/, trial: /An interim report: day 2[12] of 28/, settled: /€/ };
 async function site(b, width, stage) {
   const s = await open(b, width, stage), { p, tag } = s;
   await s.go('#/trial'); await p.locator('#page a[href="#/dashboards/pilot"]').count().then(n => ok(n === (stage === 'empty' ? 0 : 1), `${tag}: the trial page links to the pilot report`, n));

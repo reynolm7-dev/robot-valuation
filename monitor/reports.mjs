@@ -3,7 +3,8 @@
 // made of each program. They are written from what Halberd already has (the hourly summaries and the findings record,
 // ledger.mjs), and no figure is worked out a second way. The printed ones are standalone pages, black on white.
 // Pure: no I/O, and no price of Halberd anywhere.
-import { totals, trialCount, nextOf, TRIAL_FINDINGS, SURE, STATES } from './ledger.mjs';
+import { totals, trialCount, nextOf, lostParts, evidence, sureness, TRIAL_FINDINGS, SURE, STATES } from './ledger.mjs';
+import { said, flagged } from './episodes.mjs';
 import { LIMITS, PRODUCING_DROP, JOINTS } from './rules.mjs';
 import { programLog, weekStats, weekOnWeek } from './insights.mjs';
 
@@ -11,6 +12,8 @@ export const TRIAL_DAYS = 28;
 // The app loads 42 days of hours. A cell off over a long weekend can leave the oldest one held a few days inside that, so
 // from 38 days on the first days can't be trusted to be the trial's own.
 const HOUR = 3600, DAY = 24 * HOUR, HELD = 38 * DAY;
+// The app counts a site as in its trial for 35 days from its first reading (inTrial). The demo is the trial's example.
+const PAST = 35 * DAY;
 const at = h => Date.parse(h.periodFrom) / 1000;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c]));
 const num = v => Math.round(v).toLocaleString('en-IE');
@@ -27,21 +30,49 @@ const dates = tz => ({
 // Which days a pilot report covers. A real trial: the first four weeks from the first reading. The demo, and a site whose
 // first days are no longer held, show the last four weeks and say so.
 export function trialWindow({ first, now, demo = false }) {
-  if (first == null) return { stage: 'none', first: null, from: null, to: null, day: 0, recent: false };
-  const age = now - first, day = Math.max(1, Math.ceil(age / DAY));
-  if (age > TRIAL_DAYS * DAY && (demo || age >= HELD)) return { stage: 'done', first, from: now - TRIAL_DAYS * DAY, to: now, day, recent: true };
-  return { stage: age < 3 * DAY ? 'learning' : age < TRIAL_DAYS * DAY ? 'running' : 'done', first, from: first, to: Math.min(now, first + TRIAL_DAYS * DAY), day, recent: false };
+  if (first == null) return { stage: 'none', first: null, from: null, to: null, day: 0, left: TRIAL_DAYS, recent: false, past: false };
+  const age = now - first, day = Math.max(1, Math.ceil(age / DAY)), left = Math.max(0, Math.ceil(TRIAL_DAYS - age / DAY)), past = !demo && age >= PAST;
+  if (age > TRIAL_DAYS * DAY && (demo || age >= HELD)) return { stage: 'done', first, from: now - TRIAL_DAYS * DAY, to: now, day, left, recent: true, past };
+  return { stage: age < 3 * DAY ? 'learning' : age < TRIAL_DAYS * DAY ? 'running' : 'done', first, from: first, to: Math.min(now, first + TRIAL_DAYS * DAY), day, left, recent: false, past };
 }
 
-// What was watched for one robot inside the window: how long, how much of it arrived, and what it did.
-function watch(r, { from, to }, ppc) {
-  const own = (r.hours || []).filter(h => h.summary?.samples && at(h) >= from - 1 && at(h) < to).sort((a, b) => at(a) - at(b));
-  if (!own.length) return { id: r.id, name: r.name, model: r.model || '', first: null, last: null, days: 0, hours: 0, clockHours: 0, missing: 0, offlineMin: 0, poweredH: 0, producingH: 0, cycles: 0, parts: 0, stops: 0 };
-  const first = at(own[0]), last = at(own.at(-1)) + HOUR, clockHours = Math.round((to - first) / HOUR);
+// What was watched for one robot inside the window: how long, how much of it arrived, and what it did. days counts only
+// the days a reading arrived. learned: its readings reach past the three days its normal is learned from.
+function watch(r, { from, to }, ppc, D) {
+  const all = (r.hours || []).filter(h => h.summary?.samples && at(h) < to).sort((a, b) => at(a) - at(b)), own = all.filter(h => at(h) >= from - 1);
+  if (!own.length) return null;
+  const first = at(own[0]), last = at(own.at(-1)) + HOUR, clockHours = Math.max(own.length, Math.floor((to - first) / HOUR));   // the hour in progress isn't missing
   const sum = f => own.reduce((n, h) => n + f(h), 0), cycles = sum(h => h.summary.cycles?.length || 0);
-  return { id: r.id, name: r.name, model: r.model || '', first, last, days: Math.round((to - first) / DAY), hours: own.length, clockHours, missing: Math.max(0, clockHours - own.length),
+  return { id: r.id, name: r.name, model: r.model || '', first, last, days: new Set(own.map(h => D.day(at(h)))).size, learned: at(all.at(-1)) >= at(all[0]) + 3 * DAY, hours: own.length, clockHours, missing: clockHours - own.length,
     offlineMin: Math.round(sum(h => h.agent?.offlineMinutes || 0)), poweredH: sum(h => (h.summary.poweredMinutes || 0) / 60), producingH: sum(h => (h.summary.productiveShare || 0) * (h.summary.poweredMinutes || 0) / 60),
     cycles, parts: cycles * ppc, stops: sum(h => h.summary.stops?.length || 0) };
+}
+
+// A finding as far as the report's last day: readings after it are neither its evidence nor its loss.
+function within(f, r, to, { normal, partsPerCycle, eurPerPart }) {
+  if (f.old || !r || f.last <= to) return f;
+  const hours = r.hours.filter(h => h.summary && at(h) < to), judged = hours.filter(h => at(h) >= f.from && said(h, f.check)), hit = judged.filter(h => flagged(said(h, f.check)));
+  const e = { check: f.check, from: f.from, last: to, stops: f.stops?.filter(s => s.at < to) || null, days: null, hours: hit.length, judged: judged.length, act: hit.filter(h => said(h, f.check).level === 'act').length };
+  const lost = lostParts({ base: { cycleSeconds: normal }, hours }, e, partsPerCycle), parts = lost ? Math.round(lost.parts) : null;
+  return { ...f, last: to, stops: e.stops, sure: sureness(e), evidence: evidence(e), fact: e.stops ? evidence(e) : said(hit.at(-1) || {}, f.check)?.detail || f.fact,
+    value: { ...f.value, estimated: { parts, eur: parts != null && eurPerPart > 0 ? Math.round(parts * eurPerPart) : null, slower: lost?.slower ?? null, seconds: lost?.seconds ?? null } } };
+}
+// A repaired problem that was seen again: in the same record, or as a later one on the same check with the same cause.
+function returned(f, findings) {
+  const fix = f.repairs.at(-1);
+  if (!fix) return null;
+  if (f.back) return { at: null };
+  const later = findings.find(x => x.id === f.after);
+  return later && later.state !== 'wrong' && later.from >= fix.at && (!f.cause || !later.cause || (f.cause.sign === later.cause.sign && f.cause.joint === later.cause.joint)) ? { at: later.from } : null;
+}
+// Counted findings on one robot that ran over the same time may be signs of one cause.
+function overlaps(found) {
+  const groups = [];
+  for (const f of [...found].sort((a, b) => a.from - b.from)) {
+    const g = groups.find(x => x.robot === f.subject && f.from < x.last);
+    if (g) { g.last = Math.max(g.last, f.last); g.ids.push(f.id); } else groups.push({ robot: f.subject, last: f.last, ids: [f.id] });
+  }
+  return groups;
 }
 
 const who = by => by === 'You' ? 'you' : by || 'someone';
@@ -57,10 +88,15 @@ function repairedOf(f, D) {
   const a = f.steps.approved;
   return a ? `No repair is recorded. A repair was approved (${who(a.by)}, ${D.short(a.at)})${a.owner ? ` for ${a.owner}` : ''}.` : 'No repair is recorded.';
 }
-function heldOf(f) {
+function heldOf(f, { back, quiet, to, D }) {
   const r = f.result;
-  if (f.back) return 'Held at first, then the readings showed it again.';
-  if (!r) return f.state === 'gone' ? 'The readings went back to normal with no repair recorded.' : f.seen ? 'Still showing in the readings.' : 'Nothing to check.';
+  if (back) return back.at == null ? 'Did not hold: it held at first, then the readings showed it again.' : `Did not hold: it came back on ${D.day(back.at)}.`;
+  if (f.state === 'unheld' || (f.old && !r && f.repairs.length)) return 'Not known: the readings it was seen in are no longer held.';
+  if (!r) {
+    if (f.state === 'gone') return 'The readings went back to normal with no repair recorded.';
+    if (!f.seen) return 'Nothing to check.';
+    return quiet ? `Still showing when the readings stopped on ${D.day(quiet)}.` : f.last >= to ? 'Still showing at the end of these days.' : 'Still showing in the readings.';
+  }
   if (r.status === 'checking') return `Not known yet: ${pl(r.need, 'more running hour')} needed to check it.`;
   if (r.status === 'fixed') return `Held: ${r.ran ? `normal over the ${pl(r.ran, 'running hour')} checked after it` : 'back to normal'}.`;
   return r.status === 'better' ? 'Better, but the readings still show it.' : 'Did not hold: the readings still show it.';
@@ -69,9 +105,12 @@ function heldOf(f) {
 function worthOf(f, { eurPerPart, normal, D }) {
   const out = [], price = parts => eurPerPart > 0 ? ` ${num(parts)} × ${money2(eurPerPart)} a part = ${euro(parts * eurPerPart)}.` : '';
   const e = f.value.estimated;
-  if (e?.parts > 0) out.push({ kind: 'estimated', parts: e.parts, eur: e.eur, how: (e.seconds != null
-    ? `${pl(Math.round(e.seconds), 'second')} stopped, over a normal cycle of ${normal ? `${normal.toFixed(1)} s` : 'this robot'}, is ${pl(e.parts, 'part')} not made.`
-    : `The hours it was flagged ran ${Math.round((e.slower || 0) * 100)}% slower than the normal ${normal ? `${normal.toFixed(1)} s ` : ''}a cycle, which is ${pl(e.parts, 'part')} not made.`) + price(e.parts) });
+  // An old record was worked out against the normal held then, so today's is not quoted beside it.
+  const cycle = !f.old && normal ? `${normal.toFixed(1)} s` : '', kept = f.old ? 'Kept from when it was answered. ' : '';
+  if (e?.parts > 0) out.push({ kind: 'estimated', parts: e.parts, eur: e.eur, how: kept + (e.seconds != null
+    ? `${pl(Math.round(e.seconds), 'second')} stopped, over ${cycle ? `a normal cycle of ${cycle}` : 'this robot\'s normal cycle'}, is ${pl(e.parts, 'part')} not made.`
+    : e.slower != null ? `The hours it was flagged ran ${Math.round(e.slower * 100)}% slower than the normal ${cycle ? `${cycle} ` : ''}a cycle, which is ${pl(e.parts, 'part')} not made.`
+    : `${pl(e.parts, 'part')} not made. The working behind it is no longer held.`) + price(e.parts) });
   const c = f.value.confirmed;
   if (c) out.push({ kind: 'confirmed', parts: null, eur: c.eur, how: `The factory's own figure: ${c.how} (${who(c.by)}, ${D.short(c.at)}).` });
   const v = f.value.verified;
@@ -83,59 +122,84 @@ function worthOf(f, { eurPerPart, normal, D }) {
 
 // The pilot report as data. robots: [{ id, name, model, hours }]; findings: ledger()'s list; normal: { id: normal cycle seconds }.
 export function pilotReport({ robots = [], findings = [], window, now, eurPerPart = null, partsPerCycle = 1, normal = {}, eventsFrom = null, timezone = 'Europe/Dublin' }) {
-  const D = dates(timezone), ids = robots.map(r => r.id), { from, to } = window;
-  const watched = window.stage === 'none' ? [] : robots.map(r => watch(r, window, partsPerCycle)).filter(w => w.hours);
-  const mine = window.stage === 'none' ? [] : findings.filter(f => ids.includes(f.subject) && f.from < to && ((f.last ?? f.from) >= from || (window.recent && f.stored))).sort((a, b) => a.from - b.from);
+  const D = dates(timezone), ids = robots.map(r => r.id), { from, to, past } = window, none = window.stage === 'none';
+  const watched = none ? [] : robots.map(r => watch(r, window, partsPerCycle, D)).filter(Boolean);
+  const ours = none ? [] : findings.filter(f => ids.includes(f.subject));
+  // A problem that was only clear after the report's last day is not one of its findings.
+  const began = ours.filter(f => f.from < to && (f.last ?? f.from) >= from), after = began.filter(f => !f.old && f.found > to);
+  const mine = began.filter(f => !after.includes(f)).map(f => within(f, robots.find(r => r.id === f.subject), to, { normal: normal[f.subject], partsPerCycle, eurPerPart })).sort((a, b) => a.from - b.from);
   const count = trialCount(mine, ids), counted = new Set(count.findings.map(f => f.id));
-  const entry = (f, i) => ({ n: i + 1, id: f.id, title: f.title, robot: f.name, state: f.state, stateLabel: STATES[f.state].label, began: f.from, found: f.found, fact: f.fact, sure: SURE[f.sure], evidence: f.evidence,
-    why: f.why, next: f.next, said: saidOf(f, D), repaired: repairedOf(f, D), held: heldOf(f), worth: worthOf(f, { eurPerPart, normal: normal[f.subject], D }),
-    times: count.findings.find(x => x.id === f.id)?.times || 1 });
+  const back = new Map(mine.map(f => [f.id, returned(f, ours)]));
+  const entry = (f, i) => {
+    const w = watched.find(x => x.id === f.subject), quiet = w && to - w.last > DAY ? w.last : null;
+    const worth = worthOf(f, { eurPerPart, normal: normal[f.subject], D });
+    if (back.get(f.id)) for (const x of worth) if (x.kind === 'verified') x.how += ' The problem came back after this was measured.';
+    return { n: i + 1, id: f.id, subject: f.subject, title: f.title, robot: f.name, state: f.state, same: !!f.same, stateLabel: back.get(f.id) ? 'Came back' : STATES[f.state].label, began: f.from, found: f.found, fact: f.fact, sure: SURE[f.sure], evidence: f.evidence,
+      why: f.why, next: f.next, said: saidOf(f, D), repaired: repairedOf(f, D), held: heldOf(f, { back: back.get(f.id), quiet, to, D }), worth, times: count.findings.find(x => x.id === f.id)?.times || 1 };
+  };
   const found = mine.filter(f => counted.has(f.id)).map(entry);
   // Everything else: said to be no problem, the same problem again, or too little to count.
   const other = mine.filter(f => !counted.has(f.id)).map((f, i) => ({ ...entry(f, found.length + i),
     reason: f.wrong ? 'The factory says it is not a problem' : f.same || count.findings.some(x => x.subject === f.subject && x.check === f.check) ? 'The same problem again' : f.state === 'gone' && !f.steps.confirmed ? 'Back to normal before anyone agreed it was a problem' : 'Too few readings yet to count' }));
-  const all = [...found, ...other].sort((a, b) => a.n - b.n);
-  const worth = all.filter(x => x.state !== 'wrong').flatMap(x => x.worth.map(w => ({ ...w, n: x.n })));
+  const all = [...found, ...other].sort((a, b) => a.n - b.n), n = id => all.find(x => x.id === id)?.n;
+  // What was answered before these days: listed apart, outside the count and the worth.
+  const older = window.recent ? ours.filter(f => f.stored && (f.last ?? f.from) < from).sort((a, b) => a.from - b.from)
+    .map(f => ({ title: f.title, robot: f.name, began: f.from, stands: `${STATES[f.state].label}. ${saidOf(f, D)} ${repairedOf(f, D)}` })) : [];
+  const worth = all.filter(x => x.state !== 'wrong' && !x.same).flatMap(x => x.worth.map(w => ({ ...w, n: x.n })));
   const T = totals(mine);
+  const groups = overlaps(count.findings.map(c => mine.find(f => f.id === c.id))), shared = groups.filter(g => g.ids.length > 1).map(g => ({ robot: robots.find(r => r.id === g.robot).name, numbers: g.ids.map(n).sort((a, b) => a - b) }));
+  const reached = found.length >= TRIAL_FINDINGS && groups.length >= TRIAL_FINDINGS;
 
   // What was missed or wrong, as far as the record shows it.
-  const missed = [], wrong = mine.filter(f => f.state === 'wrong'), still = mine.filter(f => f.state === 'still'), gone = mine.filter(f => f.state === 'gone' && !f.steps.confirmed);
+  const missed = [], wrong = mine.filter(f => f.state === 'wrong'), still = mine.filter(f => f.state === 'still' || back.get(f.id)), gone = mine.filter(f => f.state === 'gone' && !f.steps.confirmed && !back.get(f.id)), unheld = mine.filter(f => f.state === 'unheld');
   if (wrong.length) missed.push(`${cap(pl(wrong.length, 'finding was', 'findings were'))} not a problem, the factory says. ${wrong.length === 1 ? 'It is' : 'They are'} listed above with the reason.`);
-  if (still.length) missed.push(`${cap(pl(still.length, 'repair', 'repairs'))} did not hold: ${list(still.map(f => `${f.name}, ${f.title.toLowerCase()}`))}.`);
-  if (gone.length) missed.push(`${cap(pl(gone.length, 'change', 'changes'))} went back to normal before anyone agreed it was a problem.`);
-  if (window.stage !== 'none') for (const x of robots) if (!watched.some(w => w.id === x.id)) missed.push(`No readings at all from ${x.name} in these weeks. Nothing is known about it.`);
+  if (still.length) missed.push(`${cap(pl(still.length, 'repair'))} did not hold: ${list(still.map(f => `${f.name}, ${f.title.toLowerCase()}`))}.`);
+  if (gone.length) missed.push(`${cap(pl(gone.length, 'change'))} went back to normal before anyone agreed it was a problem.`);
+  if (unheld.length) missed.push(`For ${pl(unheld.length, 'finding')} the readings are no longer held, so whether ${unheld.length === 1 ? 'it' : 'they'} still ${unheld.length === 1 ? 'happens' : 'happen'} is not known.`);
+  if (after.length) missed.push(`${cap(pl(after.length, 'problem'))} that began in these days ${after.length === 1 ? 'was' : 'were'} only clear after them. ${after.length === 1 ? 'It is' : 'They are'} not in this report, and ${after.length === 1 ? 'is' : 'are'} on the Findings page.`);
+  if (!none) for (const x of robots) if (!watched.some(w => w.id === x.id)) missed.push(`No readings at all from ${x.name} in these weeks. Nothing is known about it.`);
   const silent = watched.filter(w => w.missing);
   if (silent.length) missed.push(`No readings for ${silent.map(w => `${num(w.missing)} of ${pl(w.clockHours, 'hour')} on ${w.name}`).join(', ')}. That is usual when a cell is switched off. If it was running then, a fault in those hours is not in this report.`);
-  for (const w of watched) if (window.to - w.last > DAY) missed.push(`No readings from ${w.name} since ${D.day(w.last)}. Check that the monitor's computer is on and connected.`);
+  for (const w of watched) if (to - w.last > DAY) missed.push(`No readings from ${w.name} since ${D.day(w.last)}. Check that the monitor's computer is on and connected.`);
   for (const w of watched) if (w.offlineMin) missed.push(`${w.name}: the monitor could not reach the robot for ${pl(w.offlineMin, 'minute')}.`);
-  // A stop's own readings are what show a shared sign, and the app holds them for a short while only.
-  const since = Math.max(from ?? 0, eventsFrom ?? 0), older = since > from ? robots.reduce((n, r) => n + (r.hours || []).reduce((m, h) => m + (h.summary?.stops || []).filter(s => (s.at ?? at(h)) >= from && (s.at ?? at(h)) < since).length, 0), 0) : 0;
-  if (older) missed.push(`${cap(pl(older, 'safety stop'))} before ${D.day(since)} could not be checked for a shared sign: the app no longer holds the readings around ${older === 1 ? 'it' : 'them'}. A repeated-stop finding from then shows here only if someone answered it.`);
-  const stops = watched.reduce((n, w) => n + w.stops, 0) - older, inFindings = mine.reduce((n, f) => n + (f.stops?.filter(s => s.at >= since && s.at < to).length || 0), 0);
-  if (stops > inFindings) missed.push(inFindings ? `${num(stops - inFindings)} of the ${num(stops)} safety stops recorded${older ? ' since then' : ''} are not part of any finding above.`
-    : `${cap(pl(stops, 'safety stop'))}${older ? ' since then' : ''} ${stops === 1 ? 'was' : 'were'} recorded and made no finding, so none repeated often enough with the same sign.`);
+  // A stop's own readings are what show a shared sign, and the app holds them for a short while only. A finding about how
+  // often a robot stops takes in every stop in its time.
+  const since = Math.max(from ?? 0, eventsFrom ?? 0), often = mine.filter(f => f.check === 'Safety stops' && !f.stops && !f.old);
+  const stopsAt = robots.flatMap(r => (r.hours || []).flatMap(h => (h.summary?.stops || []).map(s => ({ id: r.id, at: s.at ?? at(h) })))).filter(s => s.at >= from && s.at < to);
+  const loose = stopsAt.filter(s => !often.some(f => f.subject === s.id && s.at >= f.from - HOUR && s.at <= f.last));
+  const older14 = loose.filter(s => s.at < since).length, recent = loose.length - older14;
+  const inFindings = mine.reduce((k, f) => k + (f.stops?.filter(s => s.at >= since && s.at < to).length || 0), 0);
+  if (older14) missed.push(`${cap(pl(older14, 'safety stop'))} before ${D.day(since)} could not be checked for a shared sign: the app no longer holds the readings around ${older14 === 1 ? 'it' : 'them'}. A repeated-stop finding from then shows here only if someone answered it.`);
+  if (recent > inFindings) missed.push(inFindings ? `${num(recent - inFindings)} of the ${num(recent)} safety stops recorded${older14 ? ' since then' : ''} are not part of any finding above.`
+    : `${cap(pl(recent, 'safety stop'))}${older14 ? ' since then' : ''} ${recent === 1 ? 'was' : 'were'} recorded and made no finding, so none repeated often enough with the same sign.`);
 
   // What to do next: whatever each open finding asks, then what the trial itself asks.
   const next = [];
-  for (const f of mine.filter(f => f.open && !f.same)) { const n = nextOf(f), i = all.find(x => x.id === f.id)?.n;
-    if (n) next.push(`Finding ${i}, ${f.name}: ${n.text.charAt(0).toLowerCase()}${n.text.slice(1)}${n.who === 'them' ? ` (${n.owner || 'nobody named'}${n.due ? `, by ${D.short(Date.parse(`${n.due}T12:00:00Z`) / 1000)}` : ''})` : ''}. ${f.next}`); }
-  const short = TRIAL_FINDINGS - found.length, left = TRIAL_DAYS - window.day;
+  for (const f of mine.filter(f => f.open && !f.same)) { const step = nextOf(f);
+    if (step) next.push(`Finding ${n(f.id)}, ${f.name}: ${step.text.charAt(0).toLowerCase()}${step.text.slice(1)}${step.who === 'them' ? ` (${step.owner || 'nobody named'}${step.due ? `, by ${D.short(Date.parse(`${step.due}T12:00:00Z`) / 1000)}` : ''})` : ''}. ${f.next}`); }
+  if (shared.length) next.push('Say which of the findings that ran at the same time are separate problems, and write it on this report.');
   if (window.stage === 'learning') next.push('Leave the monitor running. Findings start once it has three days of this robot\'s normal.');
-  else if (window.stage === 'running') next.push(`${left > 0 ? `${pl(left, 'day')} of the trial ${left === 1 ? 'is' : 'are'} left. ` : ''}Answer each new finding as it comes, so the week-four review has your view on every one.`);
-  else if (window.stage === 'done') {
-    if (short > 0) next.push(`The trial aims for at least ${TRIAL_FINDINGS} findings and has ${found.length}. Under the trial terms the same monitoring can continue free until there are three, if you wish.`);
-    next.push('Decide whether to stop or go on. Nothing renews by itself: going on needs a written agreement.');
+  else if (window.stage === 'running') next.push(`${window.left > 0 ? `${pl(window.left, 'day')} of the trial ${window.left === 1 ? 'is' : 'are'} left. ` : ''}Answer each new finding as it comes, so the week-four review has your view on every one.`);
+  else if (window.stage === 'done' && !past) {
+    if (found.length < TRIAL_FINDINGS) next.push(`The trial aims for at least ${TRIAL_FINDINGS} findings and has ${found.length}. Talk about what that means at the review.`);
+    next.push('Decide whether to stop or go on.');
   }
-  if (window.stage !== 'none' && !(eurPerPart > 0)) next.push('Say what a finished part is worth in Settings, and the parts figures will also show in euro.');
+  if (!none && !(eurPerPart > 0)) next.push('Say what a finished part is worth in Settings, and the parts figures will also show in euro.');
 
-  const names = list(watched.map(w => w.name)), days = watched.length ? Math.round((to - Math.min(...watched.map(w => w.first))) / DAY) : 0;
-  const confirmed = found.filter(x => mine.find(f => f.id === x.id).steps.confirmed).length, repaired = mine.filter(f => f.repairs.length).length, held = mine.filter(f => f.state === 'fixed').length;
-  const span = window.stage === 'learning' ? pl(Math.max(1, Math.round((to - from) / HOUR)), 'hour') : pl(days, 'day');
-  const headline = window.stage === 'none' ? 'No robot has sent data yet, so there is nothing to report.' : !watched.length ? 'No readings arrived in these weeks, so there is nothing to report.'
-    : window.stage === 'learning' ? `Halberd has watched ${names} for ${span} and is still learning what is normal. It takes three days, and nothing can be called a problem before then.`
-    : `Halberd watched ${names} for ${span} and ${window.stage === 'running' ? 'has ' : ''}found ${found.length ? `${pl(found.length, 'problem')} you can act on` : 'no problem you can act on'}${window.stage === 'running' ? ' so far' : ''}. ` +
-      (found.length ? `${confirmed === found.length ? (confirmed === 1 ? 'The factory has confirmed it' : 'The factory has confirmed all of them') : confirmed ? `The factory has confirmed ${confirmed} of them` : 'The factory has confirmed none yet'}; ${repaired ? `${pl(repaired, 'repair is', 'repairs are')} recorded and ${held ? `${held} ${held === 1 ? 'has' : 'have'} held` : 'none has been shown to hold yet'}` : 'no repair is recorded'}.` : 'Either nothing moved far enough from its normal, or what did was not clear enough to count.');
-  return { window, watched, found, other, worth, totals: T, missed, next, headline, needed: TRIAL_FINDINGS, eurPerPart };
+  // The headline counts the days a reading arrived, and claims nothing about a robot whose normal isn't learned yet.
+  const same = new Set(watched.map(w => w.days)).size === 1;
+  const seen = !watched.length ? '' : same ? `${list(watched.map(w => w.name))} on ${pl(watched[0].days, 'day')}` : list(watched.map(w => `${w.name} on ${pl(w.days, 'day')}`));
+  const learning = watched.filter(w => !w.learned), learned = watched.length > learning.length;
+  const confirmed = count.findings.filter(f => f.steps.confirmed).length, repaired = mine.filter(f => f.repairs.length).length;
+  const held = mine.filter(f => f.state === 'fixed' && !back.get(f.id)).length, failed = still.filter(f => f.repairs.length).length;
+  const repairs = !repaired ? 'no repair is recorded' : `${pl(repaired, 'repair is', 'repairs are')} recorded${held ? `, ${held} ${held === 1 ? 'has' : 'have'} held` : ''}${failed ? `, ${failed} did not hold` : ''}${!held && !failed ? ', and none has been shown to hold yet' : ''}`;
+  const headline = none ? 'No robot has sent data yet, so there is nothing to report.' : !watched.length ? 'No readings arrived in these weeks, so there is nothing to report.'
+    : window.stage === 'learning' ? `Halberd has readings from ${list(watched.map(w => w.name))} for ${pl(Math.max(...watched.map(w => w.hours)), 'hour')} and is still learning what is normal. It takes three days, and nothing can be called a problem before then.`
+    : !learned ? `Halberd has readings from ${seen} and has not yet learned what is normal. It takes three days, and nothing can be called a problem before then.`
+    : `Halberd watched ${seen} and ${window.stage === 'running' ? 'has ' : ''}found ${found.length ? `${pl(found.length, 'problem')} you can act on` : 'no problem you can act on'}${window.stage === 'running' ? ' so far' : ''}. ` +
+      (found.length ? `${confirmed === found.length ? (confirmed === 1 ? 'The factory has confirmed it' : 'The factory has confirmed all of them') : confirmed ? `The factory has confirmed ${confirmed} of them` : 'The factory has confirmed none yet'}; ${repairs}.` : 'Either nothing moved far enough from its normal, or what did was not clear enough to count.') +
+      (learning.length ? ` ${list(learning.map(w => w.name))} ${learning.length === 1 ? 'is' : 'are'} still being learned, so nothing is known yet about whether ${learning.length === 1 ? 'it is' : 'they are'} normal.` : '');
+  return { window, watched, found, other, older, shared, reached, worth, totals: T, missed, next, headline, needed: TRIAL_FINDINGS, eurPerPart };
 }
 
 // ---- The printed pages ------------------------------------------------------------------------------------------------
@@ -149,15 +213,18 @@ ul{margin:4px 0;padding-left:18px}li{margin:3px 0;break-inside:avoid}.write{bord
 .wrap{overflow-x:auto}footer{margin-top:18px;font-size:12px;color:#333;border-top:1px solid #999;padding-top:6px}
 @page{size:A4;margin:12mm}@media print{body{font-size:12px;line-height:1.32}main{padding:0;max-width:none}.wrap{overflow:visible}h1{font-size:26px}h2{font-size:17px;margin:12px 0 5px}h3{font-size:12.5px;margin:8px 0 1px}.lead{font-size:13.5px;margin:6px 0}p{margin:4px 0}th,td{padding:2px 8px 2px 0}.kv th{width:104px}li{margin:1px 0}.write{height:24px}footer{margin-top:10px}.small,th,.sign div{font-size:11px}}
 @media screen and (max-width:560px){.kv th{width:92px}.sign{grid-template-columns:1fr}table.stack thead{display:none}table.stack tr,table.stack td{display:block;border:0;padding:1px 0;text-align:left}table.stack tr{border-bottom:1px solid #999;padding:6px 0}table.stack td[data-l]:before{content:attr(data-l) ": ";font-weight:600}}`;
-const doc = (title, body) => `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${CSS}</style></head><body><main>${body}</main></body></html>`;
+// The brand's fonts, from the app that shows the page (m.fonts: their folder's address).
+const faces = url => !url ? '' : [['Cormorant Garamond', 'cormorant-garamond', '500 700'], ['Source Sans 3', 'source-sans-3', '400 700']]
+  .flatMap(([family, file, weight]) => ['latin', 'latin-ext'].map(set => `@font-face{font-family:'${family}';font-weight:${weight};src:url('${esc(url)}${file}-${set}.woff2') format('woff2')}`)).join('');
+const doc = (title, body, fonts) => `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${faces(fonts)}${CSS}</style></head><body><main>${body}</main></body></html>`;
 const table = (heads, rows, cls = '') => `<div class="wrap"><table class="stack${cls ? ` ${cls}` : ''}"><thead><tr>${heads.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td data-l="${heads[i]}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 const sign = whom => `<div class="sign"><div>Name, ${whom}</div><div>Signature</div><div>Date</div></div>`;
 const simulated = m => m.demo ? ' Example from the demo factory: all of its data is simulated.' : '';
 const SAID = { estimated: 'Estimated loss', confirmed: 'Confirmed by the factory', verified: 'Verified after a repair', credited: 'Credited to the finding' };
 const DETAIL = 8;
 
-const sameRobot = r => { const names = [...r.found, ...r.other].filter(x => x.state !== 'wrong' && x.worth.some(w => w.kind === 'estimated')).map(x => x.robot); return new Set(names).size < names.length; };
-const block = x => `<section class="block"><h3>${x.n}. ${esc(x.title)} · ${esc(x.robot)}</h3><table class="kv"><tbody>
+const sameRobot = r => { const names = [...r.found, ...r.other].filter(x => x.state !== 'wrong' && !x.same && x.worth.some(w => w.kind === 'estimated')).map(x => x.robot); return new Set(names).size < names.length; };
+const block = x => `<section class="block"><h3>${x.n}. ${esc(x.title)} (${esc(x.robot)})</h3><table class="kv"><tbody>
 <tr><th scope="row">Seen</th><td>Began ${esc(x.beganText)}. ${esc(x.fact)}${x.fact && !/\.$/.test(x.fact) ? '.' : ''} <span class="muted">${esc(x.sure)}: ${esc(x.evidence.charAt(0).toLowerCase() + x.evidence.slice(1))}.${x.times > 1 ? ` It opened ${x.times} times and counts once.` : ''}</span></td></tr>
 <tr><th scope="row">Why it matters</th><td>${esc(x.why)}</td></tr>
 <tr><th scope="row">The factory said</th><td>${esc(x.said)}</td></tr>
@@ -169,20 +236,23 @@ const block = x => `<section class="block"><h3>${x.n}. ${esc(x.title)} · ${esc(
 export function renderPilot(r, m) {
   const D = dates(m.timezone), W = r.window, when = x => ({ ...x, beganText: D.day(x.began) });
   const period = W.from == null ? '' : `${D.day(W.from)} to ${D.day(Math.max(W.from, W.to - 1))}`;
-  const note = !r.watched.length ? '' : W.recent ? ` This counts from ${D.day(W.from)}, the last four weeks. Earlier days are not in the figures, and a problem that ended before then is here only where someone answered it.` : W.stage === 'done' ? ' The first four weeks.' : ` An interim report: day ${W.day} of ${TRIAL_DAYS}.`;
+  const note = !r.watched.length ? '' : W.recent ? ` This counts from ${D.day(W.from)}, the last four weeks. Earlier days are not in the figures.` : W.stage === 'done' ? ' The first four weeks.' : ` An interim report: day ${W.day} of ${TRIAL_DAYS}.`;
   let body = `<h1>Pilot report</h1>
 <p><b>${esc(m.site)}</b>${period && r.watched.length ? `, ${esc(period)}.` : '.'}${esc(note)}${m.made ? ` Made on ${esc(D.day(m.made))}.` : ''}${simulated(m)}</p>
 <p class="lead">${esc(r.headline)}</p>`;
-  if (!r.watched.length) return doc(`Pilot report, ${m.site}`, body);
+  if (!r.watched.length) return doc(`Pilot report, ${m.site}`, body, m.fonts);
   body += `<h2>What was watched</h2>
 ${table(['Robot', 'Watched', 'Hours with readings', 'Switched on', 'Program running', 'Parts made', 'Safety stops'], r.watched.map(w => [`${esc(w.name)}${w.model && !w.name.includes(w.model) ? `<br><span class="small muted">${esc(w.model)}</span>` : ''}`,
     `${esc(D.short(w.first))} to ${esc(D.short(w.last - 1))}`, `${num(w.hours)} of ${num(w.clockHours)}`, pl(Math.round(w.poweredH), 'hour'), pl(Math.round(w.producingH), 'hour'), num(w.parts), num(w.stops)]))}
-<p class="small muted">Halberd only reads the robot: it sends no command and changes nothing on it. Each check compares the robot with its own first three days. A part is a cycle counted, times the parts a cycle.</p>`;
+<p class="small muted">${W.past ? 'In these weeks' : 'In this trial'} Halberd only read the robot: it sent no command and changed nothing on it. Each check compares the robot with its own first three days. A part is a cycle counted, times the parts a cycle.</p>`;
 
   body += `<h2>What was found</h2>`;
   if (W.stage === 'learning') body += '<p>Nothing yet. Findings start after the first three days.</p>';
   else {
-    body += `<p>The trial aims for at least ${r.needed} findings you can act on. ${r.found.length ? `There ${r.found.length === 1 ? 'is' : 'are'} ${r.found.length}.` : 'There are none.'}</p>`;
+    const many = r.found.length ? `There ${r.found.length === 1 ? 'is' : 'are'} ${r.found.length}` : 'There are none';
+    const one = r.shared.length && r.found.length >= r.needed && !r.reached;
+    body += `<p>${W.past ? `${many} in these weeks` : `The trial aims for at least ${r.needed} findings you can act on. ${many}`}${one && !W.past ? ' listed, but some may share one cause, so three separate ones are not yet shown' : ''}.</p>`;
+    if (r.shared.length) body += `<div class="block">${r.shared.map(g => `<p>Findings ${esc(list(g.numbers.map(String)))} on ${esc(g.robot)} ran over the same days and may share one cause.</p>`).join('')}<p>Are they separate problems? Say which, and who says so:</p><div class="write"></div></div>`;
     body += r.found.slice(0, DETAIL).map(x => block(when(x))).join('');
     const rest = r.found.slice(DETAIL);
     if (rest.length) body += `<h3>Further findings</h3>${table(['Finding', 'Robot', 'Where it stands'], rest.map(x => [`${x.n}. ${esc(x.title)}`, esc(x.robot), esc(x.stateLabel)]))}`;
@@ -196,12 +266,13 @@ ${table(['Robot', 'Watched', 'Hours with readings', 'Switched on', 'Program runn
       body += `<p class="small muted">The four kinds measure different things and are never added together.${sums.length ? ` Each kind on its own: ${esc(sums.join('; '))}.` : ''}${sameRobot(r) ? ' Two findings flagged in the same hours can count the same lost parts, so treat the estimated total as an upper guide.' : ''}${r.eurPerPart > 0 ? '' : ' No value of a part is set, so losses are in parts.'}</p>`;
     }
   }
+  if (r.older.length) body += `<h2>Earlier findings, not in these figures</h2>${table(['Finding', 'Robot', 'Began', 'Where it stands'], r.older.map(x => [esc(x.title), esc(x.robot), esc(D.short(x.began)), esc(x.stands)]))}`;
   body += `<h2>What was missed or wrong</h2>${r.missed.length ? `<ul>${r.missed.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>Nothing on record: no finding was marked wrong, no repair failed and no hour of readings is missing.</p>'}
 <div class="block"><p>Halberd sees only what the robot reports. A problem in the machine, the parts or around the cell may not show in it. Write here anything that stopped work and is not in this report.</p><div class="write"></div><div class="write"></div></div>
 <h2>What to do next</h2>${r.next.length ? `<ul>${r.next.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>Nothing is open.</p>'}
-<div class="block"><h2>Week-four review</h2>${sign('for the factory')}</div>
+<div class="block"><h2>${W.past ? 'Review' : 'Week-four review'}</h2>${sign('for the factory')}</div>
 <footer>Made by Halberd from the robot's hourly summaries, its stop records and what your team recorded. It is not an engineering inspection or a safety certificate, and it does not guarantee that a robot will not fail.</footer>`;
-  return doc(`Pilot report, ${m.site}`, body);
+  return doc(`Pilot report, ${m.site}`, body, m.fonts);
 }
 
 // ---- What was normal ----------------------------------------------------------------------------------------------------
@@ -236,36 +307,44 @@ ${table(['Check', 'Normal', 'Watch from', 'Act now from'], s.rows.map(r => [esc(
 <p><b>${esc(m.site)}</b>.${m.made ? ` Made on ${esc(D.day(m.made))}.` : ''}${simulated(m)}</p>
 <p class="lead">Halberd compares each robot with its own first three days of readings. These are the figures. If those days were not ordinary, the comparison is wrong from the start, so please check and sign.</p>
 ${sheets.length ? sheets.map(one).join('') : '<p>No robot has sent data yet.</p>'}
-<footer>Made by Halberd from the robot's hourly summaries. Watch and Act now are the limits Halberd's checks use.</footer>`);
+<footer>Made by Halberd from the robot's hourly summaries. Watch and Act now are the limits Halberd's checks use.</footer>`, m.fonts);
 }
 
 // ---- The weekly note ----------------------------------------------------------------------------------------------------
 // A week in a few lines, with the text someone can copy into their own email. Halberd sends nothing.
 export function weeklyNote({ findings = [], robots = [], now, site, timezone = 'Europe/Dublin', demo = false }) {
   const D = dates(timezone), since = now - 7 * DAY, ids = robots.map(r => r.id), mine = findings.filter(f => ids.includes(f.subject));
-  const improved = [], worse = [];
-  for (const f of mine) if (f.state === 'fixed' && f.steps.checked?.at >= since) improved.push({ text: `${f.name}: ${f.title.toLowerCase()} was repaired, and the repair held.`, id: f.id });
+  const improved = [], worse = [], apart = [];
+  for (const f of mine) if (f.state === 'fixed' && f.steps.checked?.at >= since && !returned(f, mine)) improved.push({ text: `${f.name}: ${f.title.toLowerCase()} was repaired, and the repair held.`, id: f.id });
     else if (f.state === 'gone' && f.last >= since) improved.push({ text: `${f.name}: ${f.title.toLowerCase()} went back to normal, with no repair recorded.`, id: f.id });
+  // Two weeks are compared only when they hold much the same hours of readings: a part week against a whole one isn't news.
+  let compared = 0, earlier = 0;
   for (const r of robots) {
+    const hours = from => r.hours.filter(h => h.summary?.samples && at(h) >= from && at(h) < from + 7 * DAY).length, now7 = hours(since), then = hours(since - 7 * DAY);
+    if (then) earlier++;
+    if (!then || !now7 || Math.min(now7, then) < 0.75 * Math.max(now7, then)) { if (then && now7) apart.push(r.name); continue; }
+    compared++;
     const w = weekOnWeek(weekStats(r.hours, { end: now, partsPerCycle: r.partsPerCycle || 1 }));
     for (const x of w?.rows || []) if (x.size >= 1 && x.better != null) (x.better ? improved : worse).push({ text: `${r.name}: ${x.label.toLowerCase()} ${x.fmt(x.now)}, against ${x.fmt(x.last)} the week before.` });
   }
   const decide = mine.filter(f => f.open && !f.same && nextOf(f)?.who === 'you').map(f => ({ text: `${f.name}: ${f.title.toLowerCase()}. ${nextOf(f).text}.`, what: `${f.name}: ${f.title.toLowerCase()}.`, step: nextOf(f).text, id: f.id }));
   const waiting = mine.filter(f => f.open && f.state === 'approved').map(f => ({ text: `${f.name}: ${f.title.toLowerCase()}. A repair is approved and not yet recorded as done.`, id: f.id }));
-  const worth = [];
-  const measured = mine.filter(f => f.value.verified && f.steps.checked?.at >= since), said = mine.filter(f => f.value.confirmed?.at >= since);
+  const worth = [], real = mine.filter(f => f.state !== 'wrong' && !f.same);   // as totals() leaves them out
+  const measured = real.filter(f => f.value.verified && f.steps.checked?.at >= since), agreed = real.filter(f => f.value.confirmed?.at >= since);
   for (const f of measured) worth.push(`Verified: ${f.value.verified.eur != null ? euro(f.value.verified.eur) : pl(f.value.verified.parts, 'part')} gained after the repair on ${f.name}.`);
-  for (const f of said) worth.push(`Confirmed by your team: ${euro(f.value.confirmed.eur)} on ${f.name} (${f.value.confirmed.how}).`);
+  for (const f of agreed) worth.push(`Confirmed by your team: ${euro(f.value.confirmed.eur)} on ${f.name} (${f.value.confirmed.how}).`);
   if (!worth.length) worth.push('Nothing was measured or confirmed this week.');
-  for (const f of mine.filter(f => f.open && f.value.estimated?.parts > 0)) worth.push(`Estimated, not measured: ${f.value.estimated.eur != null ? euro(f.value.estimated.eur) : pl(f.value.estimated.parts, 'part')} lost on ${f.name} since ${D.short(f.from)}.`);
-  const few = !robots.some(r => r.hours.some(h => at(h) < since)), heard = robots.some(r => r.hours.some(h => at(h) >= since && h.summary?.samples));
+  for (const f of real.filter(f => f.open && f.value.estimated?.parts > 0)) worth.push(`Estimated, not measured: ${f.value.estimated.eur != null ? euro(f.value.estimated.eur) : pl(f.value.estimated.parts, 'part')} lost on ${f.name} since ${D.short(f.from)}.`);
+  const heard = robots.some(r => r.hours.some(h => at(h) >= since && h.summary?.samples));
   const silent = robots.flatMap(r => { const last = Math.max(...r.hours.filter(h => h.summary?.samples).map(at)) + HOUR;
     return !Number.isFinite(last) ? [`No readings from ${r.name} yet.`] : now - last > DAY ? [`No readings from ${r.name} since ${D.day(last)}.`] : []; });
   const part = (title, rows, none) => `${title}\n${rows.length ? rows.map(x => `- ${x.text ?? x}`).join('\n') : none}`;
-  const none = !heard ? 'No readings this week, so nothing can be compared.' : few ? 'There is no earlier week to compare with yet.' : 'Nothing moved far enough to report.';
+  const unlike = 'the two weeks do not hold a similar number of hours of readings, so they are not compared';
+  if (compared && apart.length) silent.push(`${list(apart)}: ${unlike}.`);
+  const none = !heard ? 'No readings this week, so nothing can be compared.' : !earlier ? 'There is no earlier week to compare with yet.' : !compared ? `${cap(unlike)}.` : worse.length ? 'Nothing improved.' : 'Nothing moved far enough to report.';
   const subject = `${site}: week to ${D.day(now - 1)}`;
   const text = [`${subject}${demo ? ' (simulated demo data)' : ''}`,
-    ...(silent.length ? [part('No readings', silent)] : []),
+    ...(silent.length ? [part('Readings', silent)] : []),
     part('Needs a decision', decide, 'Nothing needs a decision.'),
     ...(waiting.length ? [part('Waiting for a repair', waiting)] : []),
     part('What improved', improved, none),

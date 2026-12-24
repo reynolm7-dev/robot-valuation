@@ -171,7 +171,11 @@ drop the speed on cell 3 | cannot
 put cell 1 in manual | cannot
 make me a task for cell 3 | task
 assign this to maintenance | task
-send me a report | report
+send me a report | send
+has the weekly report gone out | send
+did you send the report | send
+email the weekly report to the boss | send
+can you email me a report every week | send
 print the weekly report | report
 can I have a report for the owner | report
 where is the pilot report | report

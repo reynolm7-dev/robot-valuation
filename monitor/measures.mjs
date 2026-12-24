@@ -13,7 +13,7 @@ export const FIGURES = {
   faultTime: F('Fault time', 'hours', 'hours of faults', 'hour of faults'),
   maintenanceTime: F('Maintenance time', 'hours', 'hours of maintenance', 'hour of maintenance'),
   failures: F('Stops that interrupted work', 'events', 'stops', 'stop'),
-  safetyEvents: F('Safety events', 'events', 'stops', 'safety event'),
+  safetyEvents: F('Safety events', 'events', 'safety events', 'safety event'),
   energy: F('Energy used', 'kWh', 'kWh', 'kWh'),
   availability: F('Uptime'), utilisation: F('Utilisation'), performance: F('Performance'), quality: F('Quality'), oee: F('OEE'),
   cycleTime: F('Average cycle time'), throughput: F('Parts a running hour'), energyPerUnit: F('Energy a part'), mttr: F('Average time to restart'), mtbf: F('Running hours between stops'),
@@ -60,6 +60,14 @@ export function measureHow(def) {
   if (checkMeasure(def)) return 'This measure can no longer be worked out.';
   const a = FIGURES[def.a].label, b = FIGURES[def.b].label.toLowerCase(), op = OPS[def.op];
   return def.op === 'minus' ? `${a} less ${b}.` : def.op === 'share' ? `${a} as a share of ${b}.` : `${a} divided by ${b}${op.times > 1 ? `, per ${op.times.toLocaleString('en-IE')}` : ''}.`;
+}
+// Arms report stops, not how long a fault or upkeep took (metrics.mjs), so a total of nothing is not known for them.
+// feeds: how each asset in scope reports ('arm', 'fleet' or 'machine').
+export function known(figures, feeds) {
+  const out = { ...figures };
+  if (!feeds.some(f => f === 'fleet' || f === 'machine')) out.faultTime = null;
+  if (!feeds.includes('fleet') && !(out.maintenanceTime > 0)) out.maintenanceTime = null;
+  return out;
 }
 export const tileText = (key, figures) => figures[key] == null ? 'Not known' : fmtMetric(key, figures[key]);
 // The tiles of a saved dashboard that still mean something: a figure, or 'm:<id>' of a measure that exists.

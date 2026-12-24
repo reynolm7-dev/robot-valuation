@@ -37,6 +37,7 @@ export const STATES = {
   still: { label: 'Still there', open: true, says: 'The readings after the repair still show it, so it needs another decision.' },
   fixed: { label: 'Fixed, checked', open: false, says: 'The readings after the repair are back to normal.' },
   gone: { label: 'Back to normal', open: false, says: 'The readings went back to normal and no repair is recorded.' },
+  unheld: { label: 'Not known now', open: false, says: 'The readings it was seen in are no longer held, so whether it still happens is not known.' },
   left: { label: 'Left as it is', open: false, says: 'The factory decided to leave it.' },
   wrong: { label: 'Not a problem', open: false, says: 'The factory looked and says it is not a problem.' },
 };
@@ -143,7 +144,10 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
     out.push(build({ subject: o.id, name: o.name, area: o.area, kind: o.kind, e, s, tasks, done, result: dailyResult(o.days, e, done.at(-1)), lost: null, perHour: null, eurPerPart }));
   }
   // Records whose readings have dropped out of the hourly data keep what was stored with them.
-  for (const s of stored) if (!used.has(s)) out.push(fromStored(s, [...arms, ...others].find(x => x.id === s.robot), eurPerPart));
+  for (const s of stored) if (!used.has(s)) {
+    const to = Math.min(Infinity, ...[...out.map(f => [f.subject, f.check, f.from]), ...stored.map(x => [x.robot, x.check, x.from])].filter(([r, c, from]) => r === s.robot && c === s.check && from > s.from).map(x => x[2]));
+    out.push(fromStored(s, [...arms, ...others].find(x => x.id === s.robot), eurPerPart, { work, fixes, to }));
+  }
   // The same check on the same robot again: each record points at the one before and the one after it.
   for (const f of out) {
     const mine = out.filter(x => x.subject === f.subject && x.check === f.check).sort((a, b) => a.from - b.from), i = mine.indexOf(f);
@@ -206,17 +210,23 @@ function build({ subject, name, area, kind, e, s, tasks, done, result, lost, per
   return f;
 }
 
-function fromStored(s, asset, eurPerPart) {
+// A finding whose readings are no longer held: what was stored with it, and the tasks and repairs recorded since. What
+// was still going on when it was stored is not known now: nothing says it went back to normal.
+function fromStored(s, asset, eurPerPart, { work, fixes, to }) {
   const p = s.snap || {}, text = textFor(s.check, { cause: p.cause, detail: p.fact });
-  const state = s.answer === 'wrong' ? 'wrong' : s.left ? 'left' : p.state && !STATES[p.state].open ? p.state : 'gone';
+  const state = s.answer === 'wrong' ? 'wrong' : s.left ? 'left' : p.state && !STATES[p.state].open ? p.state : 'unheld';
+  const e = { check: s.check, from: s.from, last: p.last ?? s.from, open: state === 'unheld', worst: p.worst || 'watch' };
+  const tasks = tasksFor(work, s.robot, e, to), seen = repairsOf(fixes.filter(f => f.serial === s.robot), tasks, e, to), go = tasks.at(-1);
+  const repairs = p.done && !seen.some(r => Math.abs(r.at - p.done.at) < HOUR) ? [p.done, ...seen].sort((a, b) => a.at - b.at) : seen, fix = repairs.at(-1) || null;
+  const approved = p.approved || (go ? { at: go.at, by: go.by, owner: go.owner || '', due: go.due || '', task: go.id } : null);
   const verified = p.gain > 0 && state === 'fixed' ? { parts: p.gain, eur: eurPerPart > 0 ? Math.round(p.gain * eurPerPart) : null, hours: p.ran || null } : null;
   return { id: s.id, subject: s.robot, name: asset?.name || p.name || s.robot, area: asset?.area || null, kind: asset?.kind || 'arm', check: s.check, title: text.title, why: text.why, next: text.next,
     from: s.from, found: p.found ?? s.from, last: p.last ?? s.from, cut: false, level: 'ok', worst: p.worst || 'watch', fact: p.fact || '', now: '', seen: false, state, open: false, back: false, sure: p.sure || 'early', evidence: p.evidence || '',
     hours: null, judged: null, stops: null, cause: p.cause || null, days: null,
     steps: { found: { at: p.found ?? s.from, by: 'Halberd' }, confirmed: s.answer && s.answer !== 'wrong' ? { at: s.at, by: s.by, note: s.cause || '', partly: s.answer === 'partly' } : null,
-      approved: p.approved || null, done: p.done || null, checked: p.checked || null },
-    repairs: p.done ? [p.done] : [], result: p.checked ? { status: p.checked.status, need: 0, ran: p.ran ?? null, to: p.checked.at, gain: p.gain ?? null, again: null, checks: [] } : null, cost: null,
-    value: { estimated: p.parts == null ? null : { parts: p.parts, eur: eurPerPart > 0 ? Math.round(p.parts * eurPerPart) : null, slower: null, seconds: null }, confirmed: s.worth || null, verified,
+      approved, done: fix, checked: p.checked || null },
+    repairs, result: p.checked ? { status: p.checked.status, need: 0, ran: p.ran ?? null, to: p.checked.at, gain: p.gain ?? null, again: null, checks: [] } : null, cost: null,
+    value: { estimated: p.parts == null ? null : { parts: p.parts, eur: eurPerPart > 0 ? Math.round(p.parts * eurPerPart) : null, slower: p.slower ?? null, seconds: p.seconds ?? null }, confirmed: s.worth || null, verified,
       credited: verified?.eur != null && s.credit ? { ...s.credit, eur: Math.round(verified.eur * s.credit.share) } : null },
     stake: null, left: s.left || null, wrong: s.answer === 'wrong' ? { why: s.cause || '', by: s.by, at: s.at } : null, same: s.same || null, stored: s, old: true };
 }
@@ -244,7 +254,7 @@ export function findFinding(list, id) {
 
 // ---- What people say about a finding: each returns a new list to save ---------------------------------------------------------
 const snapOf = f => ({ name: clean(f.name, 60), found: f.found, last: f.last, worst: f.worst, state: f.state, fact: clean(f.fact, 160), sure: f.sure, evidence: clean(f.evidence, 60),
-  ...(f.cause && { cause: f.cause }), ...(f.value.estimated?.parts != null && { parts: f.value.estimated.parts }), ...(f.result?.gain != null && { gain: f.result.gain, ran: f.result.ran }),
+  ...(f.cause && { cause: f.cause }), ...(f.value.estimated?.parts != null && { parts: f.value.estimated.parts, ...(f.value.estimated.slower != null && { slower: f.value.estimated.slower }), ...(f.value.estimated.seconds != null && { seconds: f.value.estimated.seconds }) }), ...(f.result?.gain != null && { gain: f.result.gain, ran: f.result.ran }),
   ...(f.steps.approved && { approved: (({ task, ...x }) => x)(f.steps.approved) }), ...(f.steps.done && { done: { ...f.steps.done, note: clean(f.steps.done.note, 120) } }), ...(f.steps.checked && { checked: f.steps.checked }) });
 // Writes one person's entry, and refreshes the kept copy of the readings on every stored record we can still read.
 function put(list, f, change, all = []) {

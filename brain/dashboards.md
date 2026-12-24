@@ -9,6 +9,10 @@
   more (the app loads 42), show the last 28 days, say from when they count, and keep older answered findings.
 - A real site's "now" is today. No reading is never 0: say there are none. Stop events are held 14 days (40 at most), so
   older stops are reported as not checked for a shared sign.
+- After 35 days (the app's `inTrial`; never the demo) the trial wording goes. Older answered findings are listed apart.
+- The headline counts days with readings. Findings that ran together on one robot may share a cause, and three are not
+  called reached then. A repair that came back did not hold. Losses stop at the window's end.
+- A finding whose readings are no longer held is "Not known now", never "back to normal" (ledger.mjs).
 - The four worth figures stay apart. Estimated losses of two findings on one robot can overlap, and the report says so.
 - Printed pages are standalone HTML shown in a frame: black on white, table heads repeat, rows and findings don't split.
   Small-screen rules in them are `screen and`, or paper gets the phone layout.
