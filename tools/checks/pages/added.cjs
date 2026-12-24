@@ -15,6 +15,8 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
       ok(await p.locator(`#tabs a[data-page="${k}"]`).count() === 1, `${width}: ${label} is in the menu once`);
       await p.evaluate(h => { location.hash = h; }, `#/${k}`);
       await p.waitForFunction(k => document.querySelector(`#tabs a[data-page="${k}"][aria-current]`) && document.querySelector('#page h1'), k, { timeout: 8000 }).catch(() => ok(false, `${width}: ${label} opens`));
+      const seen = width > 1000 || await p.evaluate(() => { const r = document.querySelector('.sectabs'), a = r?.querySelector('[aria-current]'); if (!a) return false; const x = a.getBoundingClientRect(); return x.left >= 0 && x.right <= innerWidth; });
+      ok(seen, `${width}: ${label}'s tab is in view`);
       const s = await p.evaluate(() => ({ h: document.querySelectorAll('#page h1').length, wide: document.documentElement.scrollWidth - innerWidth }));
       ok(s.h === 1 && s.wide <= 0, `${width}: ${label} has one heading and fits`, JSON.stringify(s));
     }

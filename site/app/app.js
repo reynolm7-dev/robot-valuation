@@ -137,6 +137,9 @@ function sectionTabs(rail, group) {
   const html = `<nav class="sectabs" aria-label="${esc(group.label)}">${group.pages.map(([k, t]) => `<a href="${pageHref(k)}"${k === rail ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>`;
   const bc = $('page').querySelector(':scope > nav[aria-label="Breadcrumb"]');
   if (bc) bc.insertAdjacentHTML('afterend', html); else $('page').insertAdjacentHTML('afterbegin', html);
+  // On a phone the row is wider than the screen: bring the page you are on into view.
+  const row = $('page').querySelector('.sectabs'), on = row.querySelector('[aria-current]');
+  if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
 }
 function crumbs(rail, group) {
   if (!state.data || !rail) return;
