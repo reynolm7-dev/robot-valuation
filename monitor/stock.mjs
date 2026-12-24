@@ -254,9 +254,9 @@ export function attention({ items = [], moves = [], purchases = [], check = { ro
       r.state === 'late' ? 'Ask the supplier for an earlier date.' : asked(r.item.id) ? 'Move the open request on.' : 'Ask for more.', '#/stock/material');
   }
   for (const s of spares) if ((s.state === 'order' && s.orderInWeeks < 2) || s.state === 'nolead' || s.state === 'unlisted')
-    put(`spare:${s.part}`, s.state === 'order' && s.orderInWeeks < 1 ? 'crit' : 'warn', s.part, s.state === 'order' ? `${orderBy(s.orderInWeeks)}` : 'Its lead time is not known',
+    put(`spare:${s.part}`, s.state === 'order' && s.orderInWeeks < 1 ? 'crit' : 'warn', s.part, s.state === 'order' ? orderBy(s.orderInWeeks) : s.state === 'unlisted' ? 'It is not in the stock list' : 'Its delivery time is not known',
       `${s.joints.map(j => `${j.robot}, ${j.joint.toLowerCase()} joint`).join('; ')}: ${weeksText(s.weeksLeft)} to the wear limit.`,
-      s.state === 'order' ? 'Draft the request.' : s.state === 'nolead' ? 'Ask the supplier and type the lead time on the item.' : 'Add the part to the stock list.', '#/stock/buying');
+      s.state === 'order' ? 'Draft the request.' : s.state === 'nolead' ? 'Ask the supplier and type the delivery time on the item.' : 'Add the part to the stock list.', '#/stock/buying');
   for (const p of purchases) if (p.state === 'draft') put(`approve:${p.id}`, 'warn', p.name, 'A purchase request waits for a yes', `${amount(p.qty, p.unit)}${p.cost != null ? `, about ${money(p.qty * p.cost)}` : ''}.`, 'Approve or reject it.', '#/stock/buying');
   for (const p of purchases) if (p.state === 'ordered' && p.expected && p.expected < today) put(`late:${p.id}`, 'warn', p.name, 'The delivery is late', `${amount(stillToCome(p), p.unit)} was expected on ${dayText(p.expected)}.`, 'Ask the supplier, or mark what came.', '#/stock/buying');
   for (const i of items) if (L.get(i.id).low && !asked(i.id) && !out.some(x => x.id === `stock:short:${i.id}`))

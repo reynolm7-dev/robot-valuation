@@ -77,7 +77,7 @@ function needRow(F, n, first) {
   else if (kind === 'approve') act = `<button type="button" class="${cls}" data-approve="${esc(key)}">Review the request</button>`;
   else if (spare?.state === 'order') act = `<button type="button" class="${cls}" data-spare="${esc(key)}">Draft the request</button>`;
   else if (spare?.state === 'unlisted') act = `<button type="button" class="${cls}" data-addpart="${esc(key)}">Add the part</button>`;
-  else if (spare?.state === 'nolead') act = `<a class="btn ${cls}" href="#/stock/item/${encodeURIComponent(spare.item.id)}">Type the lead time</a>`;
+  else if (spare?.state === 'nolead') act = `<a class="btn ${cls}" href="#/stock/item/${encodeURIComponent(spare.item.id)}">Type the delivery time</a>`;
   else act = `<a class="btn ${cls}" href="${esc(n.href)}">${kind === 'late' ? 'Open Buying' : 'See the orders'}</a>`;
   return `<li>${mark('watch')}<div><p><b>${esc(n.name)}</b> <span>${esc(n.title)}</span></p><p class="small muted">${esc(n.fact)}</p></div>${act}</li>`;
 }
@@ -214,7 +214,7 @@ function requestRow(F, p, solid) {
 }
 function spareRow(s) {
   const who = s.joints.map(j => `${j.robot}, ${j.joint.toLowerCase()} joint`).join('; ');
-  const what = { have: 'In stock', coming: 'Asked for', order: orderBy(s.orderInWeeks), nolead: 'Lead time not known', unlisted: 'Not in the stock list' }[s.state];
+  const what = { have: 'In stock', coming: 'Asked for', order: orderBy(s.orderInWeeks), nolead: 'Delivery time not known', unlisted: 'Not in the stock list' }[s.state];
   return `<tr><td>${s.item ? itemLink(s.item) : `<b>${esc(s.part)}</b>`}<span class="small muted">${esc(who)}</span></td><td>${esc(weeksText(s.weeksLeft))}</td><td>${s.leadDays == null ? '<span class="muted">Not known</span>' : `${s.leadDays} days`}</td><td class="n">${qtyOrNot(s.onHand, s.item?.unit || 'pc')}</td>
 <td><span class="st-flag">${s.state === 'have' || s.state === 'coming' ? mark('ok') : mark('watch')}${esc(what)}</span>${s.state === 'unlisted' ? `<button type="button" class="linkbtn" data-addpart="${esc(s.part)}">Add the part</button>` : s.state === 'order' && s.orderInWeeks >= 2 ? `<button type="button" class="linkbtn" data-spare="${esc(s.part)}">Draft the request</button>` : ''}</td></tr>`;
 }
