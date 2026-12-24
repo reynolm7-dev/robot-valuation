@@ -66,15 +66,32 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
   }
   // A signed-in site, against the pretend backend: judged by today's clock, so three days of silence are three days of gap.
   const site = await STAGES.settled(), lastAt = Math.max(...site.hours.map(h => Date.parse(h.periodTo)));
-  const real = async (later, hours = site.hours, team = 404) => {
+  const real = async (later, hours = site.hours, team = 404, me = null) => {
     const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), errs = [];
-    await signIn(c, { ...site, hours });
-    await c.route('**/rpc/monitor_list_members', x => x.fulfill({ status: team, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
-      body: JSON.stringify({ message: team === 404 ? 'Could not find the function public.monitor_list_members(p_site) in the schema cache' : 'the database is busy' }) }));
+    const row = await signIn(c, { ...site, hours });
+    // me: who is asking, on a site that has roles.
+    await c.route('**/rpc/monitor_list_members', x => x.fulfill({ status: me ? 200 : team, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify(me ? [{ user_id: 'u1', name: 'customer', added_at: 1, you: true, approve_limit: null, ...me }] : { message: team === 404 ? 'Could not find the function public.monitor_list_members(p_site) in the schema cache' : 'the database is busy' }) }));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     await p.clock.setFixedTime(new Date(lastAt + later));
     await p.goto(`${BASE}app/#/readers`); await p.waitForSelector('#page .rd');
-    return { c, p, errs, text: () => p.locator('#page').innerText() };
+    return { c, p, errs, row, text: () => p.locator('#page').innerText() };
+  };
+  // A finding nobody has answered, confirmed on its page, so that the form to approve a repair shows.
+  const toApprove = async p => {
+    await p.goto(`${BASE}app/#/findings`); await p.waitForSelector('a.rowlink[href^="#/finding/"]');
+    for (const h of await p.$$eval('a.rowlink[href^="#/finding/"]', a => a.map(x => x.getAttribute('href')))) {
+      await p.evaluate(x => { location.hash = x; }, h); await p.waitForSelector('#fdAct');
+      if (!await p.locator('#fdAnswer').count()) continue;
+      await p.check('#fdAnswer input[value="right"]'); await p.click('#fdAnswer button[type=submit]');
+      await p.waitForSelector('#fdApprove'); await p.waitForTimeout(500); return true;
+    }
+    return false;
+  };
+  // The dialog that asks whether a problem is real, from the list on Tasks.
+  const asked = async p => {
+    await p.goto(`${BASE}app/#/tasks`); await p.waitForSelector('[data-next="answer"]');
+    await p.locator('[data-next="answer"]').first().click(); await p.waitForSelector('dialog.fixdlg[open]'); await p.waitForTimeout(500);
   };
   let r = await real(3 * 864e5);
   ok(/missing readings/.test(await r.text()), 'real: a silent reader shows its gap', (await r.text()).slice(0, 300));
@@ -95,5 +112,37 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
   const names = Object.values(site.settings.robots)[0].name;
   ok((await r.text()).includes(names) && !/Every planned hour/.test(await r.text()), 'real: a robot silent for longer than is loaded is still listed, not fine', (await r.text()).slice(0, 300));
   await r.c.close();
+  // The cost of a repair is asked only of someone with a spending limit. Without roles, and for an owner, as before.
+  for (const [who, me, field] of [['no roles', null, 0], ['owner', { role: 'owner' }, 0], ['manager with no limit', { role: 'manager' }, 0], ['manager with a limit', { role: 'manager', approve_limit: 500 }, 1]]) {
+    r = await real(36e5, site.hours, 404, me);
+    await asked(r.p);
+    ok(await r.p.locator('dialog.fixdlg input[name=eur]').count() === field, `${who}: the question ${field ? 'asks' : 'does not ask'} what it will cost`);
+    if (field) {
+      await r.p.fill('dialog.fixdlg input[name=eur]', 'about 100'); await r.p.click('dialog.fixdlg [data-answer="right"]');
+      ok(/cost as a number/.test(await r.p.locator('dialog.fixdlg .fixerr').innerText()), `${who}: the question refuses a figure that is not a number`);
+      await r.p.fill('dialog.fixdlg input[name=eur]', '75'); await r.p.click('dialog.fixdlg [data-answer="right"]');
+      await r.p.waitForFunction(() => !document.querySelector('dialog.fixdlg')); await r.p.waitForTimeout(500);
+      ok(r.row.settings.work?.[0]?.eur === 75, `${who}: the cost given in the question is saved with the task`, JSON.stringify(r.row.settings.work?.[0]));
+      // A fresh visit for the finding's page: the one finding nobody has answered is answered now.
+      ok(!r.errs.filter(e => !/404/.test(e)).length, `${who}: the question has no errors`, r.errs.slice(0, 3).join(' | '));
+      await r.c.close(); r = await real(36e5, site.hours, 404, me);
+    } else await r.p.click('dialog.fixdlg [data-cancel]');
+    ok(await toApprove(r.p), `${who}: a finding can be confirmed`);
+    ok(await r.p.locator('#fdApprove input[name=eur]').count() === field, `${who}: the finding ${field ? 'asks' : 'does not ask'} what it will cost`);
+    if (field) {
+      const before = (r.row.settings.work || []).length;
+      await r.p.fill('#fdApprove [name=eur]', '1,500'); await r.p.click('#fdApprove button[type=submit]'); await r.p.waitForTimeout(400);
+      ok(/cost as a number/.test(await r.p.locator('#fdApprove .fderr').innerText()) && (r.row.settings.work || []).length === before, `${who}: a figure that is not a number is refused and nothing is saved`);
+      await r.p.fill('#fdApprove [name=eur]', '120'); await r.p.click('#fdApprove button[type=submit]'); await r.p.waitForTimeout(800);
+      ok(r.row.settings.work?.[0]?.eur === 120, `${who}: the cost is saved with the task`, JSON.stringify(r.row.settings.work?.[0]));
+    }
+    // Who can read a webhook address is said where it is pasted and beside the roles.
+    await r.p.goto(`${BASE}app/#/settings`); await r.p.waitForSelector('[name=hookChat]');
+    ok(/Every member of this site can read these addresses/.test(await r.text()), `${who}: the form says who can read a webhook address`);
+    if (me) { await r.p.goto(`${BASE}app/#/readers/team`); await r.p.waitForSelector('.rd-roles');
+      ok(/Every member of the site can read the webhook addresses/.test(await r.text()), `${who}: the team tab says it too`); }
+    ok(!r.errs.filter(e => !/404/.test(e)).length, `${who}: no errors`, r.errs.slice(0, 3).join(' | '));
+    await r.c.close();
+  }
   await b.close(); console.log(bad ? `readers: ${bad} FAILED` : 'readers: all fine'); process.exit(bad ? 1 : 0);
 })();

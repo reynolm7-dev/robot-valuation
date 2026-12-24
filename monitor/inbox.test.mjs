@@ -94,6 +94,8 @@ test('taking an item on makes one task for it, in George\'s name when he suggest
   const b = inbox({ issues, orders: [late], suggestions: [job], now });
   const [w] = takeUp([], b.action[0], { by: 'Tom', now, owner: 'Ana', due: '2027-02-01' });
   assert.deepEqual([w.title, w.action, w.issue, w.owner, w.due, w.source], ['It keeps stopping after a current jump on the elbow, Cell 3', 'Look at the fixture.', 'R3:Safety stops', 'Ana', '2027-02-01', 'halberd']);
+  // A cost typed with it is kept, on George's suggestion and on any other item.
+  for (const item of [b.action[0], b.action[1]]) assert.equal(takeUp([], item, { by: 'Tom', now, eur: '40' })[0].eur, 40);
   const [o] = takeUp([], b.action[1], { by: 'Tom', now, action: 'Ring them.' });
   assert.deepEqual([o.issue, o.action, o.source, findingHref(o.issue)], ['order:J1', 'Ring them.', 'person', null]);
   const mine = takeUp([], b.action[1], { by: 'Tom', now });

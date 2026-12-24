@@ -70,7 +70,7 @@ export async function takeOn(data, item, { by, owner = '', due = '', action = nu
   if (!said || said.answered) return said;
   if (asked && !said.findings) return { answered: true };
   const title = item.name ? `${item.title}, ${item.name}` : item.title, robot = /^([A-Za-z0-9._-]{1,60}):/.exec(findingHref(problem) ? problem : '')?.[1];
-  const work = said.wrong ? null : takeUp(data.settings.work || [], item, { by, now: nowS(), owner: said.owner || owner, due: said.due || due, action });
+  const work = said.wrong ? null : takeUp(data.settings.work || [], item, { by, now: nowS(), owner: said.owner || owner, due: said.due || due, action, eur: said.eur });
   // The answered finding's entry as it was, if there was one: what undo puts back.
   const answered = said.findings?.[0].id, before = (data.settings.findings || []).find(x => x.id === answered);
   const subject = robot && robot !== 'm' ? `robot:${robot}` : null, log = what => `${what}: ${title}`.slice(0, 120);

@@ -252,7 +252,8 @@ async function teamView() {
   return { lead: you ? `You are ${you.role === 'owner' ? 'an owner' : `a ${esc(you.role)}`} of this site. ${words(members.length, true)} ${pl(members.length, 'person is', 'people are')} on it.` : `${words(members.length, true)} ${pl(members.length, 'person is', 'people are')} on this site.`,
     body: `${sec('rdTeam', 'Who is on the site', table(['Person', 'Role', 'May approve up to'], members.map(m => row([`<b>${esc(m.name)}</b>${m.you ? ' (you)' : ''}`, esc(cap(m.role)), may(m)])), 'rd-team'))}
 ${sec('rdRoles', 'What each role can do', `${table(['Role', 'Can'], CAN.map(([r, c]) => row([`<b>${r}</b>`, c])), 'rd-roles')}
-<p class="small muted">Saying a finding is real is not an approval, and nor is a repair task you give yourself, under your own name as its owner. A manager with a limit gives the cost when approving a repair for someone else, on the finding's page under Approve the repair; without a cost, an owner approves it.</p>`)}` };
+<p class="small muted">Every member of the site can read the webhook addresses in Settings, viewers too.</p>
+<p class="small muted">Saying a finding is real is not an approval, and nor is a repair task you give yourself, under your own name as its owner. A manager with a limit gives the cost when approving a repair for someone else, on the finding's page or in the question asking whether it is real; without a cost, an owner approves it.</p>`)}` };
 }
 
 // ---- The page -------------------------------------------------------------------------------------------------------

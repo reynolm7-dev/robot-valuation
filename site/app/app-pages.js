@@ -1177,6 +1177,7 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 </div>
 <p id="hookChatNote" class="small muted">Teams: a Workflows "post to a channel when a webhook request is received" address. Slack: an incoming webhook. Google Chat: a space webhook.</p>
 <p id="hookWoNote" class="small muted">Halberd posts JSON with a title, a description, priority "high", the robot and the checks. Most maintenance systems, or Zapier and Make, can turn that into a work order.</p>
+<p class="small muted">Every member of this site can read these addresses.</p>
 <p class="row"><button type="button" id="hookTest" class="secondary">Send a test</button></p>
 <div id="hookOut" aria-live="polite"></div>
 <p class="row savebar"><button>Save settings</button></p>

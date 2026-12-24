@@ -17,9 +17,11 @@ Engine: `monitor/readers.mjs`, `monitor/limits.mjs`. Reader for CNC: `monitor/co
   focus back in a microtask, after the frames are on.
 - A record field called `at` is overwritten by the record's saved time (records.js). The routine uses `time`.
 - team.sql: saying a finding is real or partly, and a repair task you give yourself (owner is the part of your email before
-  the @), are not approvals. Not a problem, leave it, and a repair for someone else or nobody need an owner or manager
-  (`monitor_team_closings`, `monitor_team_repairs`); a limited manager gives `eur` on the task. A new kind of approval
-  kept in settings must be added there.
+  the @), are not approvals. A technician and a limited manager have the findings and work lists compared entry by entry
+  (`monitor_team_lists`) and only what it lists goes through: a new key or flow that changes an existing entry is refused
+  until it is added there. A limited manager gives `eur` on a repair for someone else.
+- The cost field shows only where `myLimit` (site/app/limit.js) finds a limit: the finding page and the "Is it a real
+  problem?" dialog. Tasks and George have none; the refusal points to the finding's page.
 - team.sql entries in the activity log go through `monitor_team_log`, which skips the 30 a minute and the role check. A
   triggered change skips the role check too (`pg_trigger_depth`).
 - Not hidden: every member, viewers too, reads the webhook addresses in the site settings.

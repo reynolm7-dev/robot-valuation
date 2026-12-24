@@ -67,10 +67,10 @@ export const countsText = c => [[c.action, 'to act on'], [c.review, 'to review']
 
 const titleOf = i => i.name ? `${i.title}, ${i.name}` : i.title;
 // Someone takes an item on: one task for it. action: what they will do, when they changed what was suggested.
-export function takeUp(work, item, { by, now, owner = '', due = '', action = null }) {
+export function takeUp(work, item, { by, now, owner = '', due = '', action = null, eur }) {
   const s = item.suggestion, what = action ?? (s?.action || item.next || '');
-  if (s) return approve(work, { ...s, says: null, title: titleOf(item), action: what, href: item.href, issue: s.issue || null }, { by, now, owner, due });
-  return addTask(work, { title: titleOf(item), action: what, owner, due, href: item.href, issue: item.id, sev: item.sev }, { by, now });
+  if (s) return approve(work, { ...s, says: null, title: titleOf(item), action: what, href: item.href, issue: s.issue || null }, { by, now, owner, due, eur });
+  return addTask(work, { title: titleOf(item), action: what, owner, due, href: item.href, issue: item.id, sev: item.sev, eur }, { by, now });
 }
 // Marks an order, a line, a service or a rule's to-do as dealt with, without a task in between.
 export function settle(work, item, { by, now }) {
