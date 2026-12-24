@@ -68,7 +68,7 @@ test('waiting is what went in and did not come out since the shift started', () 
 test('waiting is not known when counts differ too much, or an hour has no reading', () => {
   const now = mon + 14 * DAY + 11 * H, parts = [part('p', 'a', 'b')];
   const a = series(() => 10, mon, now, 'a');
-  assert.match(waiting({ parts, stations: [a, series(() => 5, mon, now, 'b')], now, cfg })[0].why, /one for one/);
+  assert.match(waiting({ parts, stations: [a, series(() => 5, mon, now, 'b')], now, cfg })[0].why, /can't be told from the counts/);
   const gap = series(() => 10, mon, now, 'b'); gap.hours.delete(mon + 14 * DAY + 9 * H);
   assert.match(waiting({ parts, stations: [a, gap], now, cfg })[0].why, /No reading from B for 1 hour of this shift/);
   assert.match(waiting({ parts, stations: [a, { id: 'b', name: 'B', hours: new Map() }], now, cfg })[0].why, /no counts/);
@@ -240,7 +240,7 @@ test('round-the-clock shifts: a three day stop is counted', () => {
 
 test('two stations that do not pass the same parts still say so, and a long stop is still shown', () => {
   const [w, list] = judge(both(t => t >= at(14) ? 0 : 5, wed));
-  assert.equal(w.pile, null); assert.match(w.why, /made nothing since .*21 Dec.*one for one/);
+  assert.equal(w.pile, null); assert.match(w.why, /made nothing since .*21 Dec.*can't be told from the counts/);
   assert.match(list[0]?.fact || '', /B has made nothing since .*21 Dec/);
 });
 
@@ -296,7 +296,7 @@ test('one test part in a long stop does not hide it', () => {
 
 test('stations that pass different parts are still found out, however often the second stands still', () => {
   const now = at(18, 12), idle = share => t => (t / H % 10) < share ? 0 : 5;
-  assert.match(judge(stations(ten, idle(4), now), now)[0].why, /one for one/);
+  assert.match(judge(stations(ten, idle(4), now), now)[0].why, /can't be told from the counts/);
   const [w] = judge(stations(ten, t => (t / H % 10) < 8 ? 0 : 10, now), now);
   assert.equal(w.pile, null); assert.match(w.why, /can't be counted yet.*made nothing in \d+ of the \d+ hours/);
 });
@@ -313,4 +313,85 @@ test('with two stopped moves the longest is the one named first', () => {
   assert.equal(headline([{ pile: 900, hours: 90 }, short, longest]), longest);
   assert.equal(headline([{ pile: 90, hours: 1.5 }, { pile: 900, hours: 9 }]).pile, 900);
   assert.equal(headline([{ pile: 1, hours: 0.1 }]), undefined);
+});
+
+// Fix round 4: how sure the figure is, scrap, catching up alone, paces that differ, and a stop that drops out.
+const sat = t => { const d = new Date(t * 1000), h = d.getUTCHours(); return d.getUTCDay() === 6 && h >= 8 && h < 16; };
+const alone = (station, from, to, n) => { for (let t = from; t < to; t += H) if (sat(t)) station.hours.set(t, { n, share: 0.9, stops: [] }); return station; };
+
+test('fairly sure only with every hour counted: hours left out are said, with the reason, and the count is rough', () => {
+  const now = at(18, 12), [w, list] = judge(stations(ten, down(at(14), at(16)), now), now);
+  assert.deepEqual([w.pile, w.sure], [160, 'rough'], w.why);
+  assert.match(w.basis, /agreed within 5% .*Left out: 16 hours B stood still/);
+  assert.match(list[0].fact, /by a rough count/);
+  const idle = judge(stations(ten, t => new Date(t * 1000).getUTCHours() < 12 ? 0 : 10, at(18, 15)), at(18, 15))[0];
+  assert.equal(idle.sure, 'rough'); assert.match(idle.basis, /Left out: \d+ hours B stood still/);
+  const whole = judge(stations(ten, ten, now), now)[0];
+  assert.equal(whole.sure, 'fairly'); assert.doesNotMatch(whole.basis, /left out|no reading/i);
+});
+
+test('an hour either station sent nothing for makes the count rough, in the 14 days as in the shift', () => {
+  const now = at(18, 12), hole = t => t === at(15, 10) ? null : 10;
+  const [one] = judge(stations(ten, hole, now), now), [two] = judge(stations(hole, hole, now), now);
+  assert.equal(one.sure, 'rough'); assert.match(one.basis, /Left out: 1 hour with no reading from B/);
+  assert.equal(two.sure, 'rough'); assert.match(two.basis, /Neither sent a reading in 1 planned hour/);
+});
+
+test('with more hours left out than kept no count is claimed', () => {
+  const now = at(18, 12), [w] = judge(stations(ten, t => t >= at(9) && t < at(17) && new Date(t * 1000).getUTCHours() > 8 ? null : 10, now).map(s => { for (const t of s.hours.keys()) if (t < at(7)) s.hours.delete(t); return s; }), now);
+  assert.equal(w.pile, null); assert.match(w.why, /can't be counted yet.*42 hours with no reading from B.*more hours would be left out than kept/);
+  // One idle hour, then silence: what the silent hours held can't be known, so the ten parts of that hour aren't the figure.
+  const [s] = judge(stations(ten, t => t === at(14, 15) ? 0 : t >= at(14, 15) ? null : 10, at(16, 12)), at(16, 12));
+  assert.equal(s.pile, null); assert.match(s.why, /sent no reading in most hours since .*21 Dec/);
+});
+
+test('what ordinary scrap could explain raises no alert, and the alert says scrap still shows as waiting', () => {
+  let q = 0, acc = 0; const made = new Map();
+  for (let t = mon; t < at(26); t += H) { const d = new Date(t * 1000), h = d.getUTCHours(); if (!(d.getUTCDay() % 6 && h >= 8 && h < 16)) continue;
+    acc += 0.5; const bad = Math.floor(acc); acc -= bad; q += 10 - bad; const n = t >= at(14) && t < at(14, 12) ? 0 : Math.min(12, q); q -= n; made.set(t, n); }
+  for (const day of [18, 22, 25]) {
+    const now = at(day, 12), [w, list] = judge(stations(ten, t => made.get(t), now), now);
+    assert.ok(w.pile > 10, `${day}: ${w.pile} ${w.why}`); assert.deepEqual([w.scrap, list.length], [true, 0], `${day}: ${w.pile} of ${w.passed}`);
+  }
+  const now = at(15, 12), [, list] = judge(stations(ten, down(at(14), at(15)), now), now);
+  assert.match(list[0].fact, /Scrapped or hand-moved parts still show as waiting/);
+  assert.doesNotMatch(list[0].fact, /[Ss]crap.*aren't in it/);
+});
+
+test('parts the second station makes while the first is off or silent come off the figure', () => {
+  const now = at(21, 12), line = (from, to) => stations(ten, down(at(17), at(18)), now).map(s => s.id === 'b' ? alone(s, from, to, 10) : s);
+  const [w, list] = judge(line(at(19), at(20)), now);
+  assert.deepEqual([w.pile, w.since, list.length], [0, at(21), 0], w.why);
+  const [half] = judge(line(at(19), at(19, 12)), now);
+  assert.deepEqual([half.pile, half.since, half.sure], [40, at(17), 'rough'], half.why); assert.match(half.basis, /A sent nothing in 4 hours outside its planned hours/);
+  // Silent in its planned hours, while the other goes on.
+  const [quiet] = judge(stations(t => t >= at(17) && t < at(18) ? null : 10, down(at(16), at(17)), at(18, 12)), at(18, 12));
+  assert.deepEqual([quiet.pile, quiet.since], [0, at(18)], quiet.why);
+});
+
+test('a slower second station, or a first one that stopped, is not said to pass other parts', () => {
+  const now = at(18, 12), slow = judge(stations(ten, () => 6, now), now), buffer = judge(stations(down(at(9), at(14)), ten, now), now);
+  for (const [w, list] of [slow, buffer]) { assert.equal(w.pile, null); assert.doesNotMatch(w.why, /same parts/); assert.match(w.why, /can't be told from the counts/); assert.equal(list.length, 0); }
+  assert.match(slow[0].why, /paces differ.*piling up before B/); assert.match(buffer[0].why, /B may be working through parts that were already there/);
+  // Only an order of stations, no route anybody entered: there it stays possible.
+  const [w] = waiting({ parts: lineRoute({ line: ['a', 'b'] }), stations: stations(ten, () => 6, now), now, cfg });
+  assert.match(w.why, /may not pass the same parts/);
+});
+
+test('when a stop drops out after 14 days the row says the count starts again', () => {
+  const b = down(at(7), at(8)), before = judge(stations(ten, b, at(21, 12)), at(21, 12))[0], after = judge(stations(ten, b, at(22, 12)), at(22, 12))[0];
+  assert.deepEqual([before.pile, before.dropped], [80, null], before.why);
+  assert.equal(after.pile, 0); assert.match(after.dropped, /stop of Mon,? 14 Dec at 08:00 .*over 14 days.*no longer counted.*starts again from Tue,? 29 Dec at 08:00/);
+  const made = judge(stations(ten, t => t >= at(8) && t < at(10) ? 15 : b(t), at(23, 12)), at(23, 12))[0];
+  assert.deepEqual([made.pile, made.dropped], [0, null]);
+});
+
+test('a test part does not move the start of a stop at a slow station, and no sentence counts 0 of 0 hours', () => {
+  for (const rate of [4, 8, 12]) {
+    const now = at(18, 12), [w] = judge(stations(() => rate, t => t === at(16, 10) ? 1 : t >= at(14) ? 0 : rate, now), now);
+    assert.deepEqual([w.stopped?.since, w.since], [at(14), at(14)], `${rate}: ${w.why}`);
+  }
+  assert.equal(judge(stations(() => 4, () => 1, at(18, 12)), at(18, 12))[0].stopped, null, 'slow all the time is not a stop');
+  const now = at(1, 12), [w] = judge(stations(ten, t => t >= at(0, 13) ? 0 : 5, now), now);
+  assert.doesNotMatch(w.why, /\b0 (of|hours)/); assert.match(w.why, /too few/);
 });

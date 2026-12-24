@@ -7,13 +7,19 @@
 - **Forecast** (not a what-if): made so far plus the planned hours left at the average planned hour of the last 28 days.
   "Likely" is the 10th to 90th percentile of past runs of that many planned hours. Each robot uses its own shifts.
 - **Waiting** is only counted where everything from one station goes to the next and nowhere else (from the parts'
-  routes, or `settings.line` when there are no parts), and the two counts agreed within 15% over the 14 days before
-  the shift. It is "about N, by the counts", never a lower bound: scrap, parts moved by hand and counter error are not
-  in it. A station that made nothing gets no hours of work and still needs a person.
-- **Stops.** `STOP_HOURS` or more in which the next station made nothing (a stray part of up to `STRAY_PARTS` doesn't
-  end it) while the one before made parts. What it held up is counted from where it began until it has been made up, for
-  14 days at most. Stops are left out of the 14-day match only where the match fails with them in, never more than two
-  thirds of it. A stop that can't be counted is still shown and raised; mostly silent hours are called no reading.
+  routes, or `settings.line` when there are no parts). It is "about N, by the counts", in less out hour by hour. Scrap and
+  hand-moved parts are never taken off, and the page says so; a pile that `SCRAP` of the parts passed could explain
+  raises no alert. A station that made nothing gets no hours of work and still needs a person.
+- **How sure.** The counts are compared over the 14 days before the shift, or from 14 days before the stop the count starts
+  at. Stops are left out only where the counts are over 5% apart with them in. "Fairly" needs 5% with nothing left out
+  and no reading missing. No count when over 15% apart, under 16 hours, or more hours left out than kept.
+- **Never say two stations on an entered route pass different parts.** A slower one, or a buffer, looks the same in the
+  counts. Say the paces differ. Only an order from Settings (`line: true`) may be said to maybe not pass the same parts.
+- **Off or silent.** No reading outside a station's planned hours is off, so 0 made; inside them it is not known. What the
+  second station makes comes off either way (a Saturday of catching up).
+- **Stops.** `STOP_HOURS` or more in which the next station made nothing (a stray part doesn't end it) while the one before
+  made parts. What it held up is counted until made up, or until the stop is 14 days past; then the row says so. A stop
+  that can't be counted is still shown and raised; mostly silent hours are called no reading.
 - **No reading is never 0.** Gaps are counted and shown. The replay's plan gets copies of the assets without `status`,
   so nothing of today shows on a past hour.
 - **Hourly data.** The replay steps by the hour; only stops and alarms have their own times.

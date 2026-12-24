@@ -58,7 +58,7 @@ export function weekOf(now, timezone) {
 // robot that varies gets a wide one. An hour with no reading counts as nothing made, as on the scorecard.
 export const HISTORY_DAYS = 28, ENOUGH_HOURS = 16;
 // The shifts as one station works them: an unattended shift it never runs isn't one of its own.
-export const ownShifts = (station, cfg) => station.raw ? shiftsFor(station.raw, cfg) : cfg;
+export const ownShifts = (station, cfg) => shiftsFor(station.raw || [...station.hours].map(([from, h]) => ({ from, work: h.n > 0 ? 60 : 0 })), cfg);
 export function forecast(station, { now, span, cfg }) {
   const own = ownShifts(station, cfg);
   const first = Math.min(...station.hours.keys());
@@ -99,128 +99,128 @@ export function linkPairs(parts) {
     if (following !== s.station) add(after, s.station, following);
     for (const other of s.also || []) { if (prev) add(after, prev, other); if (following) add(before, following, other); }
     const next = following;
-    if (next && next !== s.station) { const k = `${s.station}>${next}`, x = pairs.get(k) || { from: s.station, to: next, parts: [] }; x.parts.push(p.name); pairs.set(k, x); }
+    if (next && next !== s.station) { const k = `${s.station}>${next}`, x = pairs.get(k) || { from: s.station, to: next, parts: [], line: !!p.line }; x.parts.push(p.name); pairs.set(k, x); }
   });
   return [...pairs.values()].map(x => ({ ...x, split: after.get(x.from).size > 1 ? { at: x.from, way: 'out', others: [...after.get(x.from)].filter(s => s !== x.to) }
     : before.get(x.to).size > 1 ? { at: x.to, way: 'in', others: [...before.get(x.to)].filter(s => s !== x.from) } : null }));
 }
-export const MATCH = 0.15, CLOSE = 0.05, MATCH_DAYS = 14;
+export const MATCH = 0.15, CLOSE = 0.05, MATCH_DAYS = 14, SCRAP = 0.05;
 // The runs of hours in which b made nothing, or no more than a stray test part, while a made parts. hours: how many a made
 // parts in; open: it reaches now. An hour b sent nothing for doesn't end a run, but only hours b did report start or count.
 function runsOf(a, b, pace, now) {
   const out = []; let run = null;
   for (const t of [...new Set([...a.hours.keys(), ...b.hours.keys()])].filter(t => t < hourOf(now)).sort((x, y) => x - y)) {
-    const x = a.hours.get(t), y = b.hours.get(t);
-    if (!y) continue;
-    // A stray part: one or two, and no more than a tenth of what a usually makes in an hour.
-    if (y.n > STRAY_PARTS || y.n * 10 > pace) { run = null; continue; }
-    if (x?.n > 0) { if (!run) out.push(run = { from: t, to: t, hours: 0, stray: 0, open: true }); run.hours++; run.to = t; }
-    if (run) run.stray += y.n;
+    const x = a.hours.get(t)?.n || 0, y = b.hours.get(t)?.n;
+    if (y == null) continue;
+    // A stray part: one in an hour, or two at a fast station, and in the whole run no more than a tenth of what a made.
+    if (y && (y > Math.min(STRAY_PARTS, Math.max(1, pace / 10)) || y * 4 > pace || ((run?.stray || 0) + y) * 10 > (run?.fed || 0) + x)) { run = null; continue; }
+    if (x && !run) out.push(run = { from: t, to: t, hours: 0, stray: 0, fed: 0 });
+    if (x) { run.hours++; run.fed += x; run.to = t; }
+    if (run) run.stray += y;
   }
   for (const r of out) r.open = r === run;
   return out;
 }
-// Where the parts a stop held up began, if b has not yet made them up: the balance of in less out, followed from the first
-// stop to now, has not been back to nothing since. null when it has.
-function heldSince(a, b, runs, now) {
-  if (!runs.length) return null;
-  let w = 0, since = null;
-  for (let t = runs[0].from; t < hourOf(now); t += HOUR) {
-    const x = a.hours.get(t), y = b.hours.get(t);
-    if (!x || !y) continue;
-    w = Math.max(0, w + x.n - y.n);
-    if (!w) since = null; else if (since == null && runs.some(r => t >= r.from && t <= r.to)) since = t;
-  }
-  return since;
-}
 const mean = list => list.length ? list.reduce((n, v) => n + v, 0) / list.length : 0;
 const dayTime = (t, timezone) => `${new Date(t * 1000).toLocaleDateString('en-GB', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short' })} at ${clock(t, timezone)}`;
-// What waits between each pair, by the counts. pile: parts into one less parts out of the next, hour by hour since the shift
-// began, never below nothing. It is an estimate: scrap, parts moved by hand, what was already there at the start and a counter
-// reading low or high are not in it. hours: that many at the pace of the station they wait for; null with stalled true when
-// that station made nothing. gaps: planned hours in the shift with no reading from either. sure: 'fairly' when the two counts
-// agreed within 5% over 14 days, 'rough' within 15%; above that they aren't passing the same parts and why says so.
-// A run of STOP_HOURS in which b made nothing holds its parts up: they are counted from where it began until b has made them
-// up, for as long as the run is in the last 14 days. Such runs are left out of the 14-day comparison where it fails with
-// them in, unless they are more than two thirds of it. stopped: { since, said, phrase, silent, hours } for a stop that reaches
-// now and is STOP_HOURS long or began before the shift, whether or not anything can be counted.
+const hrs = (n, what = '') => `${n} ${what}${n === 1 ? 'hour' : 'hours'}`;
+// What waits between each pair, by the counts.
+// 1. The count (pile) is parts into one less parts out of the next, hour by hour and never below nothing, since the shift
+//    began. A stop (STOP_HOURS or more in which b made nothing while a made parts, or one that began before the shift and still
+//    lasts) starts it earlier: at that stop, until b has made its parts up or the stop ended over 14 days ago (dropped says so).
+// 2. A station that sent nothing outside its planned hours was off and made nothing. In a planned hour it is not known: what b
+//    makes still comes off, what a makes isn't added.
+// 3. The two counts are compared over the 14 days before the shift, or from 14 days before the stop the count starts at. Hours
+//    with a reading missing are left out, and stops too where the counts are over 5% apart with them in.
+// 4. No count: over 15% apart, under ENOUGH_HOURS compared, or more hours left out than kept.
+// 5. sure: 'fairly' when within 5%, nothing left out and no reading missing; else 'rough'. basis says why, in words.
+// scrap: ordinary scrap (5% of the parts a made since) could explain it all; scrapped and hand-moved parts are never taken off.
+// hours: the pile at b's pace; null with stalled true when b made nothing. gaps: planned hours in the count with a reading missing.
+// stopped: { since, said, phrase, silent, hours } for a stop that reaches now, whether or not anything can be counted.
 export function waiting({ parts, stations, now, cfg, flow = null }) {
-  const by = new Map(stations.map(s => [s.id, s])), name = id => by.get(id)?.name || id, running = shiftNow(now, cfg);
+  const by = new Map(stations.map(s => [s.id, s])), name = id => by.get(id)?.name || id, running = shiftNow(now, cfg), end = hourOf(now), said = t => dayTime(t, cfg.timezone);
   const ranIn = (x, s) => [...x.hours.keys()].some(t => t >= s.from && t < s.to && t < now);
   return linkPairs(parts).map(pair => {
+    const a = by.get(pair.from), b = by.get(pair.to), two = [a, b], both = two.every(x => x?.hours.size);
     // The shift running now if either station has sent a reading in it, or else the last one both of them ran.
-    const two = [by.get(pair.from), by.get(pair.to)], both = two.every(x => x?.hours.size);
-    const shift = !both ? null : running?.running && two.some(x => ranIn(x, running)) ? { from: running.from, to: hourOf(now) }
+    const shift = !both ? null : running?.running && two.some(x => ranIn(x, running)) ? { from: running.from, to: end }
       : shiftsBack(two, { now, cfg }).find(s => two.every(x => ranIn(x, s)));
-    const recent = x => [...x.hours].filter(([t]) => t >= now - MATCH_DAYS * DAY && t < now);
-    const runs = both ? runsOf(two[0], two[1], mean(recent(two[0]).map(([, h]) => h.n).filter(n => n > 0)), now) : [];
-    const stop = runs.find(r => r.open), stopLong = !!stop && (!shift || stop.from < shift.from);
-    const held = runs.filter(r => (r.hours >= STOP_HOURS && r.to >= now - MATCH_DAYS * DAY) || (r === stop && stopLong));
-    const from = both ? heldSince(two[0], two[1], held, now) : null;
-    // long: the count begins before the shift being judged, at the stop that held parts up.
-    const long = stopLong || (from != null && (!shift || from < shift.from));
-    const since = long ? { from: from ?? stop.from, to: hourOf(now) } : shift;
+    const shiftFrom = shift?.from ?? end, edge = now - MATCH_DAYS * DAY, own = both ? two.map(x => ownShifts(x, cfg)) : [];
+    // Parts made in an hour: 0 when the station was off, null when it should have sent a reading and didn't.
+    const got = (k, t) => two[k].hours.get(t)?.n ?? (plannedAt(t, own[k]) ? null : 0), sent = (k, t) => two[k].hours.has(t);
+    const runs = both ? runsOf(a, b, mean([...a.hours].filter(([t, h]) => t >= edge && t < now && h.n > 0).map(([, h]) => h.n)), now) : [];
+    const stop = runs.find(r => r.open), stopLong = !!stop && stop.from < shiftFrom, stops = runs.filter(r => r.hours >= STOP_HOURS || (r === stop && stopLong));
+    const held = stops.filter(r => r.to >= edge), inside = (list, t) => list.some(r => t >= r.from && t <= r.to);
+    const balance = (w, t) => { const x = got(0, t), y = got(1, t); return y == null ? w : Math.max(0, w + (x ?? 0) - y); };
+    // Where the count starts: the first of these stops since when the balance has not been back to nothing, or the shift.
+    const startOf = list => { let w = 0, from = null; for (let t = list[0]?.from ?? end; t < end; t += HOUR) { if (from == null && !inside(list, t)) continue; w = balance(w, t); from = w ? from ?? t : null; } return Math.min(from ?? shiftFrom, shiftFrom); };
+    const from = startOf(held), long = from < shiftFrom, since = long ? { from, to: end } : shift, all = startOf(stops);
     let stopped = null;
     if (stop && (stopLong || stop.hours >= STOP_HOURS)) {
-      let sent = 0, none = 0;
-      for (let t = stop.from; t < hourOf(now); t += HOUR) if (two[1].hours.has(t)) sent++; else if (plannedAt(t, ownShifts(two[1], cfg))) none++;
-      const said = dayTime(stop.from, cfg.timezone), silent = none > sent;
-      stopped = { since: stop.from, hours: stop.hours, said, silent, phrase: silent ? `has sent no reading in most hours since ${said}` : `has made ${stop.stray ? 'next to ' : ''}nothing since ${said}` };
+      let some = 0, none = 0; for (let t = stop.from; t < end; t += HOUR) if (sent(1, t)) some++; else if (got(1, t) == null) none++;
+      stopped = { since: stop.from, hours: stop.hours, said: said(stop.from), silent: none > some, phrase: none > some ? `has sent no reading in most hours since ${said(stop.from)}` : `has made ${stop.stray ? 'next to ' : ''}nothing since ${said(stop.from)}` };
     }
-    const out = { from: pair.from, to: pair.to, fromName: name(pair.from), toName: name(pair.to), parts: pair.parts, pile: null, hours: null, stalled: false, gaps: 0, sure: null, why: null, stopped: null, long,
-      since: since?.from ?? null, until: since?.to ?? null, said: since ? dayTime(since.from, cfg.timezone) : null, current: !!since && (long || !!running?.running && since.from === running.from) };
+    const out = { from: pair.from, to: pair.to, fromName: name(pair.from), toName: name(pair.to), parts: pair.parts, pile: null, hours: null, stalled: false, gaps: 0, sure: null, basis: null, scrap: false, passed: 0, why: null, stopped: null, long,
+      dropped: since && all < from ? `The stop of ${said(all)} ended over ${MATCH_DAYS} days ago, so what it held up is no longer counted. The count starts again from ${said(from)}` : null,
+      since: since?.from ?? null, until: since?.to ?? null, said: since ? said(since.from) : null, current: !!since && (long || !!running?.running && since.from === running.from) };
     let no = why => ({ ...out, why });
     if (flow === 'cells') return no('Settings says these are separate cells, so parts don\'t pass from one to the other');
-    const a = by.get(pair.from), b = by.get(pair.to);
     for (const [x, id] of [[a, pair.from], [b, pair.to]]) if (!x?.hours.size) return no(`${name(id)} has no counts`);
     if (pair.split) { const others = pair.split.others.filter(s => s && s !== pair.split.at).map(name);
       if (pair.split.others.includes(pair.split.at)) return no(`${name(pair.split.at)} can also do the step ${pair.split.way === 'out' ? 'after' : 'before'} its own, so its count can't be split`);
       return no(`${name(pair.split.at)} also ${pair.split.way === 'out' ? (others.length ? `passes parts to ${others.join(' and ')}` : 'finishes some parts itself') : (others.length ? `takes parts from ${others.join(' and ')}` : 'takes parts straight from stock')}, so its count can't be split`); }
     // From here a count that can't be made still shows a stop.
     if (stopped) { out.stopped = stopped; no = why => ({ ...out, why: `${b.name} ${stopped.phrase}. ${why}` }); }
-    // The shift being judged, and a stop that reaches back before it, are left out: a station that has stopped is the thing to
-    // report, not a reason not to. Earlier stops are left out only where the comparison fails with them in.
-    const cut = stopLong ? stop.from : shift?.from ?? now, all = { a: 0, b: 0, n: 0 }, clean = { a: 0, b: 0, n: 0 }; let out1 = 0;
-    for (const [t, h] of recent(a)) {
-      if (t >= cut || !b.hours.has(t)) continue;
-      const m = b.hours.get(t).n, stood = held.some(r => t >= r.from && t <= r.to);
-      for (const sum of stood ? [all] : [all, clean]) { sum.a += h.n; sum.b += m; if (h.n || m) sum.n++; }
-      if (stood && h.n) out1++;
+    // The comparison. lost: hours one of them should have sent and didn't; off: hours one was off while the other made parts.
+    const start = Math.max(hourOf(Math.min(edge, ...held.map(r => r.from - MATCH_DAYS * DAY))), ...two.map(x => Math.min(...x.hours.keys())));
+    const every = { a: 0, b: 0, n: 0 }, clean = { a: 0, b: 0, n: 0 }, lost = [0, 0], off = [0, 0]; let stood = 0, neither = 0;
+    for (let t = start; t < end; t += HOUR) {
+      const x = got(0, t), y = got(1, t);
+      if (!sent(0, t) && !sent(1, t)) { if (x == null && y == null) neither++; continue; }
+      if (x == null || y == null) { lost[x == null ? 0 : 1]++; continue; }
+      if (!x && !y) continue;
+      if (!sent(0, t) || !sent(1, t)) off[sent(0, t) ? 1 : 0]++;
+      if (t >= shiftFrom) continue;
+      const still = inside(stops, t); if (still) stood++;
+      for (const sum of still ? [every] : [every, clean]) { sum.a += x; sum.b += y; sum.n++; }
     }
-    const gap = x => x.a && x.b ? Math.abs(x.a - x.b) / Math.max(x.a, x.b) : 1;
-    let used = all, apart = gap(all);
-    if (apart > CLOSE && (out1 || stopLong)) {
-      const enough = clean.n >= ENOUGH_HOURS && out1 <= 2 * clean.n && clean.a && clean.b;
-      if (enough && gap(clean) < apart) { used = clean; apart = gap(clean); }
-      else if (!enough && apart > MATCH) return no(`It can't be counted yet: ${b.name} made nothing in ${out1} of the ${out1 + clean.n} hours ${a.name} made parts in the last ${MATCH_DAYS} days before this stop or shift, which leaves too few to check that the two pass the same parts`);
-    }
-    if (stopLong && used.n < ENOUGH_HOURS) return no(`It can't be counted yet: the stop leaves too few hours in the last ${MATCH_DAYS} days to check that the two pass the same parts`);
-    if (!used.a || !used.b) return no(`${!used.a ? a.name : b.name} has no counts in the last ${MATCH_DAYS} days`);
-    if (apart > MATCH) return no(`In ${MATCH_DAYS} days ${a.name} counted ${used.a.toLocaleString('en-IE')} and ${b.name} ${used.b.toLocaleString('en-IE')}: they aren't passing the same parts one for one`);
+    const gap = x => x.a && x.b ? Math.abs(x.a - x.b) / Math.max(x.a, x.b) : 1, days = Math.max(1, Math.round((end - start) / DAY)), span = `${days} ${days === 1 ? 'day' : 'days'}`;
+    if (!every.a || (!every.b && !stood)) return no(`${!every.a ? a.name : b.name} has no counts in the last ${days === 1 ? 'day' : span} before this shift`);
+    const used = stood && gap(every) > CLOSE && gap(clean) <= gap(every) ? clean : every, apart = gap(used), left = used === clean ? stood : 0;
+    const missing = [0, 1].filter(k => lost[k]).map(k => `${hrs(lost[k])} with no reading from ${two[k].name}`), leftOut = [...(left ? [`${hrs(left)} ${b.name} stood still`] : []), ...missing].join(' and ');
+    if (used.n < ENOUGH_HOURS) return no(`It can't be counted yet: ${used.n ? `only ${hrs(used.n)}` : 'no hours'} of the last ${days === 1 ? 'day' : span} can be compared, too few to set one count against the other`);
+    if (left + lost[0] + lost[1] > used.n) return no(`It can't be counted yet: ${[...(left ? [`${b.name} made nothing in ${left} of the ${left + used.n} hours compared`] : []), ...(missing.length ? [`there are ${missing.join(' and ')}`] : [])].join(' and ')}, so more hours would be left out than kept`);
+    if (apart > MATCH) return no(`In ${span} ${a.name} counted ${used.a.toLocaleString('en-IE')} and ${b.name} ${used.b.toLocaleString('en-IE')}${leftOut && `, leaving out ${leftOut}`}. ${used.a > used.b ? `The paces differ: parts may be piling up before ${b.name}` : `The counts differ: ${b.name} may be working through parts that were already there`}, ${pair.line ? 'the two may not pass the same parts, ' : ''}or one count may be missing some. How many wait can't be told from the counts`);
     if (!since) return no('There is no recent shift with readings from both');
-    let w = 0, made = 0, n = 0, gaps = 0; const missed = [0, 0];
-    for (let t = since.from; t < since.to; t += HOUR) {
-      const x = a.hours.get(t), y = b.hours.get(t);
-      if (!x && !y) { if (plannedAt(t, cfg)) gaps++; continue; }
-      // In a long stop one missing hour is shown as a gap, not a reason to drop the whole count.
-      if (!x || !y) { if (long) { if (plannedAt(t, ownShifts(x ? b : a, cfg))) gaps++; } else missed[x ? 1 : 0]++; continue; }
-      w = Math.max(0, w + x.n - y.n); made += y.n; n++;
+    // The count itself. It runs on to now, so what either station made after its last shift is in it.
+    let w = 0, made = 0, n = 0, passed = 0, gaps = 0, unknown = 0; const missed = [0, 0];
+    for (let t = since.from; t < end; t += HOUR) {
+      const x = got(0, t), y = got(1, t), one = sent(0, t) !== sent(1, t);
+      if (one && t < since.to) missed[sent(0, t) ? 1 : 0]++;
+      if ((x == null || y == null) && (one || (x == null && y == null && t < since.to))) gaps++;
+      if (one && (x == null || y == null)) unknown++;
+      w = balance(w, t); if (y != null) passed += x || 0;
+      if (sent(1, t) && x != null) { made += y; n++; }
     }
     const k = missed[0] ? 0 : 1;
-    if (missed[0] || missed[1]) return no(`No reading from ${[a, b][k].name} ${[a, b].every(x => ranIn(x, since)) ? `for ${missed[k]} ${missed[k] === 1 ? 'hour' : 'hours'} of` : 'in'} this shift`);
+    if (!long && missed[k]) return no(`No reading from ${two[k].name} ${two.every(x => ranIn(x, since)) ? `for ${hrs(missed[k])} of` : 'in'} this shift`);
     if (!n) return no('No reading in this shift');
+    if (unknown > n) return no(`It can't be counted: since the count began, more hours are missing a reading (${unknown}) than have one from both (${n})`);
     // Held-up parts are turned into hours at b's usual pace, not at its pace through the stop.
-    const rate = long ? mean(recent(b).filter(([t, h]) => h.n > 0 && !held.some(r => t >= r.from && t <= r.to)).map(([, h]) => h.n)) : made / n, pile = Math.round(w);
-    const stalled = pile > 0 && (!!stopped || !made);
-    return { ...out, pile, gaps, hours: stalled || !rate ? null : w / rate, stalled, sure: apart <= CLOSE ? 'fairly' : 'rough' };
+    const rate = long ? mean([...b.hours].filter(([t, h]) => t >= start && t < end && h.n > 0 && !inside(stops, t)).map(([, h]) => h.n)) : made / n, pile = Math.round(w);
+    const stalled = pile > 0 && (!!stopped || !made), sure = apart <= CLOSE && !leftOut && !neither && !off[0] && !off[1] && !gaps ? 'fairly' : 'rough';
+    const basis = [`The two counts agreed within ${apart <= CLOSE ? 5 : 15}% over ${span}`, leftOut && `Left out: ${leftOut}`, neither && `Neither sent a reading in ${hrs(neither, 'planned ')}`,
+      ...[0, 1].map(k => off[k] && `${two[k].name} sent nothing in ${hrs(off[k])} outside its planned hours, taken as off`)].filter(Boolean).join('. ');
+    return { ...out, pile, gaps, passed, hours: stalled || !rate ? null : w / rate, stalled, sure, basis, scrap: pile > 0 && !stalled && pile <= SCRAP * passed };
   });
 }
 
-// With no parts yet, the order in Settings (settings.line, and lineOf where there are two) is the route to count along.
+// With no parts yet, the order in Settings (settings.line, and lineOf where there are two) is the route to count along. line: nobody
+// entered it for a part, so the two may not pass the same ones.
 export function lineRoute(settings = {}) {
   const groups = new Map();
   for (const id of settings.line || []) { const k = settings.lineOf?.[id] || ''; groups.set(k, [...(groups.get(k) || []), id]); }
-  return [...groups].filter(([, ids]) => ids.length > 1).map(([k, ids]) => ({ name: k || 'The line', route: ids.map(station => ({ station })) }));
+  return [...groups].filter(([, ids]) => ids.length > 1).map(([k, ids]) => ({ name: k || 'The line', line: true, route: ids.map(station => ({ station })) }));
 }
 
 // ---- Replay --------------------------------------------------------------------------------------------------------
@@ -317,7 +317,7 @@ export function linksOf({ id, names, machines = [], line = [], parts = [], jobs 
 
 // ---- What needs a person -------------------------------------------------------------------------------------------
 export const PILE_HOURS = 1, STOP_HOURS = 4, STRAY_PARTS = 2;
-export const piled = w => w.pile != null && (w.stalled || w.hours >= PILE_HOURS);
+export const piled = w => w.pile != null && (w.stalled || (w.hours >= PILE_HOURS && !w.scrap));
 // The one move to name first: the longest stop, or else the most work piled up.
 export function headline(list) {
   return list.filter(w => w.stopped && (w.pile == null || piled(w))).sort((a, b) => a.stopped.since - b.stopped.since)[0]
@@ -331,7 +331,7 @@ export function attention({ waiting: list = [], parts = [], stations = [] }) {
       return { id: `flow:wait:${w.from}:${w.to}`, source: 'flow', sev: 'warn', name: w.toName, href: '#/flow', next: `Look at what is holding ${w.toName}`,
         ...(w.pile == null ? { title: w.stopped.silent ? `No reading from ${w.toName}` : `${w.toName} has stopped`, fact: `${w.toName} ${idle}, while ${w.fromName} made parts. How many are waiting can't be counted` }
           : { title: w.stopped?.silent ? `No reading from ${w.toName}` : `Parts ${w.current === false ? 'were' : 'are'} piling up before ${w.toName}`,
-            fact: `About ${w.pile} waiting from ${w.fromName}, by the counts, ${w.stalled ? `and ${w.toName} ${idle}` : `about ${w.hours.toFixed(1)} hours of work${held}`}. Scrap, parts moved by hand, what was already waiting and counter error aren't in it` }) }; }),
+            fact: `About ${w.pile} waiting from ${w.fromName}, by ${w.sure === 'rough' ? 'a rough count' : 'the counts'}, ${w.stalled ? `and ${w.toName} ${idle}` : `about ${w.hours.toFixed(1)} hours of work${held}`}. Scrapped or hand-moved parts still show as waiting. What was already waiting before that isn't in it, and a counter can read low or high` }) }; }),
     ...parts.filter(p => (p.route || []).some(s => !here.has(s.station))).map(p => ({ id: `flow:route:${p.id}`, source: 'flow', sev: 'warn', name: p.name, title: `The route for ${p.name} has a step with no station`,
       fact: 'A robot or machine on the route is no longer on this site', next: 'Change the route', href: '#/flow/parts' })),
   ];
