@@ -69,7 +69,7 @@ function leadOf(needs, empty) {
 function whoCell(list, listed) {
   if (!listed) return '<span class="muted">Not filled in</span>';
   if (!list.length) return status('watch', 'Nobody');
-  const names = list.map(x => `${esc(x.name)}${x.soon ? ` <span class="small muted">until ${esc(short(x.until))}</span>` : ''}`).join('<br>');
+  const names = list.map(x => `<span class="pe-who">${esc(x.name)}${x.soon ? `, <span class="muted">until ${esc(short(x.until))}</span>` : ''}</span>`).join('');
   return list.length === 1 ? `${status('watch', 'One person')}<span class="pe-sub">${names}</span>` : names;
 }
 function canText(p, assets) {
@@ -201,7 +201,7 @@ export async function machineBlock(el, id) {
 function machinesView(assets, today) {
   const log = all('tooling');
   return `<div class="cards c1"><div><h2>Machines' records</h2>${table(['Machine', 'Installed', 'Warranty', 'Last change logged'], assets.map(a => { const l = lifeOf(a.id), last = log.filter(t => t.asset === a.id).sort((x, y) => y.date.localeCompare(x.date))[0], none = '<span class="muted">Not written</span>';
-    return `<tr><td data-label="Machine"><a href="#/people/machines/${encodeURIComponent(a.id)}"><b>${esc(a.name)}</b></a>${l?.retired ? ' <span class="small muted">Retired</span>' : ''}</td><td data-label="Installed">${l?.installed ? esc(short(l.installed)) : none}</td><td data-label="Warranty">${l?.warranty ? `${l.warranty < today ? 'Ended' : 'Ends'} ${esc(short(l.warranty))}` : none}</td><td data-label="Last change logged">${last ? `${esc(last.what)}<span class="small muted pe-sub">${esc(short(last.date))}</span>` : '<span class="muted">None</span>'}</td></tr>`; }))}
+    return `<tr><td data-label="Machine"><a class="pe-link" href="#/people/machines/${encodeURIComponent(a.id)}"><b>${esc(a.name)}</b></a>${l?.retired ? ' <span class="small muted">Retired</span>' : ''}</td><td data-label="Installed">${l?.installed ? esc(short(l.installed)) : none}</td><td data-label="Warranty">${l?.warranty ? `${l.warranty < today ? 'Ended' : 'Ends'} ${esc(short(l.warranty))}` : none}</td><td data-label="Last change logged">${last ? `${esc(last.what)}<span class="small muted pe-sub">${esc(short(last.date))}</span>` : '<span class="muted">None</span>'}</td></tr>`; }))}
 <p class="small muted">Each robot's record has the same pages under Tooling and life.</p></div></div>`;
 }
 
@@ -222,7 +222,7 @@ function reportView(assets, month, today) {
   const covered = [firstDay && firstDay > r.first ? `Readings start ${longDate(firstDay)}.` : '', r.last >= today ? `The month is not over: counted to ${longDate(today)}.` : ''].filter(Boolean).join(' ');
   const fig = (v, k) => `<div><b>${v}</b><span>${k}</span></div>`, sec = (title, rows, empty) => `<h2 class="plain">${title}</h2>${rows.length ? `<ul>${rows.join('')}</ul>` : `<p class="muted">${empty}</p>`}`;
   const who = id => esc(nameIn(assets, id));
-  return `<article class="pe-report"><h2 class="plain pe-rt">Safety report, ${esc(monthName(month))}</h2>
+  return `<article class="pe-report"><h2 class="plain pe-rt">${esc(monthName(month))}</h2>
 <p class="small muted">${esc(state.data.name || 'This site')}. ${state.data.demo ? 'Simulated readings and example records. ' : ''}${esc(covered)}</p>
 <div class="pe-figs">${fig(r.counts.stops, 'safety stops, protective and emergency')}${fig(r.counts.estops, 'of them emergency stops')}${r.counts.zone ? fig(r.counts.zone, 'zone entries') : ''}${fig(r.incidents.length, 'incidents and near misses')}</div>
 ${week ? `<p class="small">In the last 7 days of readings, as on the <a href="#/safety">Safety page</a>: ${week.stops} safety ${week.stops === 1 ? 'stop' : 'stops'}, ${week.estops} of them emergency.</p>` : ''}

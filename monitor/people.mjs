@@ -72,7 +72,7 @@ const STORY = {
   welding: [['near-miss', 1, 'arm', 'Weld spatter reached the walkway past the end of the screen.'],
     ['incident', 0, 'arm', 'A bracket fixture was loaded the wrong way round and the arm stopped against it.', 'The fixture now only seats one way.'],
     ['near-miss', 2, 'machine', 'A gas cylinder was left unchained beside the cell.', 'Added a chain point and a place for the spare.']],
-  mixed: [['near-miss', 0, 'fleet', 'A mobile robot and a hand pallet truck met at the blind corner by Stores.'],
+  mixed: [['near-miss', 0, 'mobile', 'A mobile robot and a hand pallet truck met at the blind corner by Stores.'],
     ['incident', 0, 'arm', 'A part stood proud in the lathe chuck and the arm pushed against it. The protective stop held.', 'Added a seated-part check before the door closes.'],
     ['near-miss', 0, 'machine', 'A charging lead was left across the aisle.', 'Moved the socket to the wall side.']],
 };
@@ -81,6 +81,7 @@ const PAYLOAD = { shop: [8, 8, 3], packing: [10, 25, 10], welding: [6, 6, 4], mi
 export function demoRecords(factory, assets, end) {
   const today = new Date(end * 1000).toISOString().slice(0, 10), day = n => addDays(today, n);
   const arms = assets.filter(a => a.kind === 'arm'), machines = assets.filter(a => a.kind === 'machine'), fleet = assets.filter(a => a.kind !== 'arm' && a.kind !== 'machine');
+  const mobile = fleet.filter(a => a.kind !== 'humanoid');
   const pick = (list, i) => (list.length ? list : arms)[i % (list.length || arms.length)];
   const demo = (id, body) => ({ id: `demo-${id}`, ...body, demo: true });
 
@@ -93,7 +94,7 @@ export function demoRecords(factory, assets, end) {
     demo('p4', { name: 'Cell lead, night shift', skills: assets.map(a => ({ asset: a.id, can: a === lone ? ['run'] : ['run', 'repair'], until: a === arms[0] ? day(19) : null })) }),
   ];
   const incident = (STORY[factory] || STORY.shop).map(([kind, i, of, what, changed], k) => demo(`i${k}`, { kind, date: day([-6, -23, -47][k]),
-    asset: pick({ arm: arms, machine: machines, fleet }[of], i).id, what, looked: changed ? 'Maintenance fitter' : '', changed: changed || '', closed: changed ? day([0, -20, -44][k]) : null }));
+    asset: pick({ arm: arms, machine: machines, mobile }[of], i).id, what, looked: changed ? 'Maintenance fitter' : '', changed: changed || '', closed: changed ? day([0, -20, -44][k]) : null }));
   const assessment = arms.slice(0, 3).map((a, i) => demo(`a${i}`, { asset: a.id, ref: `Cell risk assessment ${i + 1}, office file`, date: day([-165, -377, -344][i]), review: day([200, -12, 21][i]) }));
   const tooling = [
     [0, -9, 'Gripper fingers changed', 'Flat jaws', 'Serrated jaws'],

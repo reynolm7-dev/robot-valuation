@@ -2997,7 +2997,10 @@ body.tvmode .shell { display: block }
 .pe-need a:hover b { color: var(--accent); text-decoration: underline }
 .pe-need .smk { flex: none; margin-top: 4px }
 .pe-n { font: 400 var(--fs-small) var(--font-sans); color: var(--ink-muted); margin-left: 6px }
-.pe-sub { display: block }
+.pe-sub, .pe-who { display: block }
+.pe-team td:nth-child(2), .pe-cover td, .pe-limits td { white-space: normal }
+.pe-team td:nth-child(2) { width: 100% }
+@media (min-width: 721px) { .pe-team td:first-child { min-width: 180px } .pe-team td:last-child { padding-right: 12px } }
 .pe-item { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 12px 0 }
 .pe-item p { margin: 0 0 4px }
 .pe-item .status { margin-left: 8px }
@@ -3007,6 +3010,7 @@ body.tvmode .shell { display: block }
 .pe-rowacts button + button { margin-left: 12px }
 .pe-cover td, .pe-team td, .pe-limits td { vertical-align: top }
 .pe-bar { margin: 0 0 12px }
+@media (pointer: coarse) { .pe-link { display: inline-block; min-height: 44px; padding-block: 11px } }
 .pe-form { margin: 0 0 var(--space-6); padding: 16px; border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); max-width: 860px }
 .pe-form[hidden] { display: none }
 .pe-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0 }
@@ -3039,6 +3043,16 @@ body.tvmode .shell { display: block }
   body:has(.pe-report) :is(header.top, .demobar, .rail, .sectabs, .ledger, .outliner, .pe-month, .phacts, .pback, nav[aria-label="Breadcrumb"], .msg) { display: none !important }
   body:has(.pe-report) .shell { display: block }
   .pe-report { max-width: none; font-size: 12px }
+  body:has(.pe-report) h1 { font-size: 24px; margin: 0 }
+  body:has(.pe-report) .phead { margin: 0; padding: 0; min-height: 0 }
+  .pe-report h2 { margin: 12px 0 6px; font-size: 16px }
+  .pe-report p { margin: 0 0 6px; font-size: 12px }
+  .pe-report :is(th, td) { padding-block: 3px; font-size: 12px }
+  .pe-report ul { margin: 0 0 6px }
+  .pe-figs { padding: 6px 0; margin-bottom: 6px }
+  .pe-report :is(.win, .winbody, .tablewrap) { margin-block: 0; padding-block: 0 }
+  .pe-report p.muted:last-child { margin: 0 }
+  body:has(.pe-report) :is(#main, #page) { padding: 0; margin: 0; min-height: 0 }
   .pe-report li, .pe-report tr { break-inside: avoid }
 }
 /* end People */
