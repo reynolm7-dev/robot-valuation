@@ -6,7 +6,7 @@
 //          site they are listed only once the database can hold them (records.js, supabase/records.sql).
 export const MODULES = [
   { key: 'approvals', label: 'Approvals', group: 'tasks', load: () => import('./approvals-page.js') },
-  { key: 'orders', label: 'Orders', group: 'factory', load: () => import('./orders-page.js') },
+  { key: 'orders', label: 'Orders', group: 'factory', real: true, load: () => import('./orders-page.js') },
   { key: 'flow', label: 'Flow', group: 'factory', load: () => import('./flow-page.js') },
   { key: 'stock', label: 'Stock', group: 'records', load: () => import('./stock-page.js') },
   { key: 'quality', label: 'Quality', group: 'records', load: () => import('./quality-page.js') },

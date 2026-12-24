@@ -1485,7 +1485,7 @@ function jobsPage() {
   const value = ep ? open.reduce((n, x) => n + (x.p.qty - x.p.made) * ep, 0) : null;
   const end = dataEnd(), day = t => new Date(t * 1000).toISOString().slice(0, 10);
   const view = state.jobView ||= 'open';
-  page(`${pageHead({ title: 'Jobs', actions: '<a class="btn" href="#jobForm" id="addJobBtn">Add a job</a>' })}
+  page(`${pageHead({ title: 'Jobs', actions: '<a class="btn secondary" href="#/orders">Dates to promise</a><a class="btn" href="#jobForm" id="addJobBtn">Add a job</a>' })}
 <p class="lead">Customer orders, tracked from the robot's own cycle count. Halberd plans them one after another at the pace of the last 7 days, and says when each will be done and which would be late.</p>
 ${kpis([kpi({ k: 'Open jobs', v: open.length }), kpi({ k: 'Late at this pace', v: behind, flag: behind ? 'act' : null }), value != null && kpi({ k: 'Still to make', v: eur(value) })])}
 <div class="listframe">

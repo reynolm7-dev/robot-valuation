@@ -73,14 +73,14 @@ Each area: engine first with failing unit tests, then the page, then a browser c
 - [ ] The Approvals page: what waits, and every decision with who and when
 
 ### 3. Orders (`orderplan.mjs`, `orders-page.js`)
-- [ ] **Measured rates:** the real minutes a part takes on each cell, from finished orders
-- [ ] **Honest dates:** a finish date for each order, and what would make it late
-- [ ] **Rush orders:** try a new order first and see which dates slip, before saving it
-- [ ] **A date to promise:** the earliest date the plan can keep
-- [ ] **Which cell can take it:** cells that have made the part, with their next free hours
-- [ ] **When a robot stops:** the orders at risk and the cells that could take them; a person moves the job
-- [ ] **Best-paying order first,** offered beside due-date order when parts have a price
-- [ ] **Done and sent:** marks an order finished, then sent
+- [x] **Measured rates:** the real minutes a part takes on each cell, from finished orders
+- [x] **Honest dates:** a finish date for each order, and what would make it late
+- [x] **Rush orders:** try a new order first and see which dates slip, before saving it
+- [x] **A date to promise:** the earliest date the plan can keep
+- [x] **Which cell can take it:** cells that have made the part, with their next free hours
+- [x] **When a robot stops:** the orders at risk and the cells that could take them; a person moves the job
+- [x] **Best-paying order first,** offered beside due-date order when parts have a price
+- [x] **Done and sent:** marks an order finished, then sent
 
 ### 4. Flow (`flow.mjs`, `flow-page.js`)
 - [ ] **Route through the factory:** the steps each part takes and the cells that can do them (owns `part`)
