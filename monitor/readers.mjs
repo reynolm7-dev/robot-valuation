@@ -7,6 +7,10 @@ import { shiftsFor, plannedAt } from './shifts.mjs';
 import { SAFETY_MODE } from './rules.mjs';
 
 const H = 3600, DAY = 86400;
+// Longer than this without a reading is silence, whatever the plan says: three days covers a weekend.
+const SILENT_S = 72 * H;
+// A file holds readings when it has a summary. One without says the reader ran and read nothing.
+const read = hours => hours.filter(f => f.summary);
 const hourOf = f => Math.floor(Date.parse(f.periodFrom) / 1000 / H) * H;
 const endOf = f => Math.floor(Date.parse(f.periodTo || f.periodFrom) / 1000);
 
@@ -17,8 +21,13 @@ export function received({ robots, cfg, now, days = 7, grace = 1 }) {
   const rows = robots.map(r => {
     const files = new Map();
     for (const f of r.hours) { const t = hourOf(f); if (!files.get(t)?.summary) files.set(t, f); }
-    const first = files.size ? Math.min(...files.keys()) : null, lastAt = r.hours.length ? Math.max(...r.hours.map(endOf)) : null;
-    const own = shiftsFor(r.hours, cfg), from = first == null ? to : Math.max(to - days * DAY, first);
+    // Only what had arrived by now (with a little room for a factory clock that runs ahead).
+    const upTo = list => list.map(endOf).filter(t => t <= now + 300).reduce((a, t) => a == null || t > a ? t : a, null);
+    const first = files.size ? Math.min(...files.keys()) : null, lastAt = upTo(read(r.hours)), lastFile = upTo(r.hours);
+    const emptyAt = lastFile != null && (lastAt == null || lastFile > lastAt) ? lastFile : null;
+    const silent = lastAt == null || to - lastAt > SILENT_S;
+    // With no shifts set, the usual hours are learned from hours that were read: an hour with no reading teaches nothing.
+    const own = shiftsFor(read(r.hours), cfg), from = first == null ? to : Math.max(to - days * DAY, first);
     const n = { expected: 0, arrived: 0, empty: 0, missing: 0 }, gaps = [];
     let open = null;
     for (let t = from; t < to; t += H) {
@@ -34,21 +43,30 @@ export function received({ robots, cfg, now, days = 7, grace = 1 }) {
       else gaps.push(open = { from: t, to: t + H, hours: 1, kind });
     }
     for (const k of Object.keys(total)) total[k] += n[k];
-    return { serial: r.serial, name: r.name, ...n, share: n.expected ? n.arrived / n.expected : null, gaps, lastAt };
+    return { serial: r.serial, name: r.name, ...n, share: n.expected ? n.arrived / n.expected : null, gaps, lastAt, emptyAt, silent };
   });
   return { to, days, robots: rows, total: { ...total, share: total.expected ? total.arrived / total.expected : null } };
 }
 
 // The demo's readings all arrive. To show what a gap looks like, four planned hours of a day ago are taken out of a copy.
 export function exampleGap(hours, cfg, end) {
-  const own = shiftsFor(hours, cfg);
+  const own = shiftsFor(read(hours), cfg);
   const gone = new Set(hours.map(hourOf).filter(t => t < end - DAY && plannedAt(t, own)).sort((a, b) => a - b).slice(-4));
   return hours.filter(f => !gone.has(hourOf(f)));
 }
 
+// What a timed message about the day before would say. A robot with nothing to judge by is named, never passed as fine.
+export function sayDay({ robots, cfg, now }) {
+  const rows = received({ robots, cfg, now, days: 1, grace: 0 }).robots, known = rows.filter(x => !x.silent), quiet = rows.filter(x => x.silent);
+  const n = known.reduce((a, x) => a + x.missing + x.empty, 0);
+  const said = [n && `${n} ${n === 1 ? 'hour' : 'hours'} without readings`, quiet.length && `no readings from ${quiet.map(x => x.name).join(', ')}`].filter(Boolean);
+  return said.join(', and ') || (known.some(x => x.expected) ? 'every planned hour arrived' : 'no planned hour to check');
+}
+
 // What each robot's reader reported about itself over a period: its version, the files sent, how often it had to connect
-// again, the minutes it could not reach the robot, the files still waiting at its last upload and the stops it recorded.
-export function readerLog({ robots, events = [], from, to }) {
+// again, the minutes it could not reach the robot, the files still waiting at its last upload and the stops it counted in
+// its hourly figures (not the stop recordings, of which only the newest few are loaded).
+export function readerLog({ robots, from, to }) {
   return robots.map(r => {
     const files = r.hours.filter(f => hourOf(f) >= from && hourOf(f) < to).sort((a, b) => hourOf(a) - hourOf(b));
     // null where no file says: not known is not none.
@@ -56,7 +74,7 @@ export function readerLog({ robots, events = [], from, to }) {
     const versions = [...new Set(files.map(f => f.agent?.version).filter(Boolean))];
     return { serial: r.serial, name: r.name, version: versions.at(-1) ?? null, versions, files: files.length, reconnects: sum('reconnects'),
       offlineMinutes: sum('offlineMinutes'), waiting: files.at(-1)?.agent?.pending ?? null, lastAt: files.length ? endOf(files.at(-1)) : null,
-      stops: events.filter(e => e.robot?.serial === r.serial && e.at >= from && e.at < to).length };
+      stops: read(files).length ? read(files).reduce((n, f) => n + (f.summary.stops?.length || 0), 0) : null };
   });
 }
 
@@ -71,10 +89,10 @@ export function health(robots) {
 export function stopCodes({ events = [], files = [], nameOf = s => s }) {
   const out = events.map(e => {
     const s = (e.samples || []).find(x => x.timestamp >= e.at - 1 && x.safety_mode != null && x.safety_mode !== 1);
-    return { at: e.at, name: nameOf(e.robot?.serial), what: e.kind || SAFETY_MODE[s?.safety_mode] || 'Stop', code: s ? `Safety mode ${s.safety_mode}` : null };
+    return { at: e.at, machine: false, name: nameOf(e.robot?.serial), what: e.kind || SAFETY_MODE[s?.safety_mode] || 'Stop', code: s ? `Safety mode ${s.safety_mode}` : null };
   });
   for (const f of files) for (const r of f.readings || []) if (r.signal?.startsWith('condition') && (r.value === 'fault' || r.value === 'warning'))
-    out.push({ at: Math.floor(r.t / 1000), name: r.assetId, what: r.raw?.text || (r.value === 'fault' ? 'Fault' : 'Warning'), code: r.raw?.code || null });
+    out.push({ at: Math.floor(r.t / 1000), machine: true, name: r.assetId, what: r.raw?.text || (r.value === 'fault' ? 'Fault' : 'Warning'), code: r.raw?.code || null });
   return out.sort((a, b) => b.at - a.at);
 }
 
@@ -127,9 +145,9 @@ export function equipmentFromData(data) {
   return [...out.values()];
 }
 
-// What needs a person: a robot with readings missing in the period, or none at all in what was loaded.
+// What needs a person: a robot with readings missing in the period, or silent.
 export function attention({ received: r }) {
-  return (r?.robots || []).filter(x => x.missing + x.empty > 0 || x.lastAt == null).map(x => ({ id: `readers:${x.serial}`, source: 'readers', sev: 'warn', name: x.name,
-    title: 'Readings missing', fact: x.lastAt == null ? 'No readings in what Halberd has loaded' : `${x.missing + x.empty} ${x.missing + x.empty === 1 ? 'hour' : 'hours'} of planned time without readings in ${r.days} days`,
+  return (r?.robots || []).filter(x => x.missing + x.empty > 0 || x.silent).map(x => ({ id: `readers:${x.serial}`, source: 'readers', sev: 'warn', name: x.name,
+    title: 'Readings missing', fact: x.lastAt == null ? 'No readings in what Halberd has loaded' : x.silent ? `No readings for ${Math.floor((r.to - x.lastAt) / DAY)} days` : `${x.missing + x.empty} ${x.missing + x.empty === 1 ? 'hour' : 'hours'} of planned time without readings in ${r.days} days`,
     next: 'Check the factory PC, its network and the cable to the robot', href: '#/readers' }));
 }

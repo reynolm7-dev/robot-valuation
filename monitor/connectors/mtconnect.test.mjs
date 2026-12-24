@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { parseXml, parseDocument, MtConnectConnector, checkMtConnectConfig } from './mtconnect.mjs';
 import { simulatedAgent } from './mtconnect-sim.mjs';
 
-const make = (url, more = {}) => new MtConnectConnector({ id: 'mill', url, pollMs: 0, timeoutMs: 1000, ...more }, { log: () => {} });
+const make = (url, more = {}) => new MtConnectConnector({ id: 'mill', url, timeoutMs: 1000, ...more }, { log: () => {} });
 const collect = c => { const got = []; c.onData(r => got.push(r)); return got; };
 
 test('the XML reader reads what an agent sends and refuses the rest', () => {
@@ -103,15 +103,15 @@ test('slow, large, broken and redirected answers are refused and counted', async
 });
 
 test('it connects, keeps polling and stops when closed', async () => {
-  const agent = await simulatedAgent(), c = make(agent.url, { pollMs: 20 }), got = collect(c);
+  const agent = await simulatedAgent(), c = make(agent.url, { pollMs: 1000 }), got = collect(c);
   await c.connect();
   assert.ok(got.length);
   agent.add('PartCount', '99');
-  await new Promise(r => setTimeout(r, 120));
+  await new Promise(r => setTimeout(r, 1300));
   assert.equal(got.filter(r => r.signal === 'part_count').at(-1).value, 99);
   await c.close();
   const n = agent.requests.length;
-  await new Promise(r => setTimeout(r, 80));
+  await new Promise(r => setTimeout(r, 1300));
   assert.equal(agent.requests.length, n);
   await agent.close();
 });
@@ -128,4 +128,14 @@ test('the gateway can make one', async () => {
   const { createConnector } = await import('../gateway.mjs');
   const c = await createConnector({ kind: 'mtconnect', id: 'mill', url: 'http://127.0.0.1:1' }, { log: () => {} });
   assert.equal(c.kind, 'mtconnect');
+});
+
+test('a rate or limit that would hammer the agent is an error at start', async () => {
+  const url = 'http://host:5000';
+  for (const more of [{ pollMs: 0 }, { pollMs: 999 }, { pollMs: 'fast' }, { pollMs: '2000' }, { pollMs: Infinity }, { timeoutMs: 0 }, { timeoutMs: 'x' }, { count: 0 }, { count: 2.5 }, { count: 100000 }, { maxBytes: 0 }, { maxBytes: 'big' }]) {
+    assert.ok(checkMtConnectConfig({ url, ...more }).length, JSON.stringify(more));
+  }
+  assert.deepEqual(checkMtConnectConfig({ url, pollMs: 1000, timeoutMs: 5000, count: 500, maxBytes: 2_000_000 }), []);
+  const { createConnector } = await import('../gateway.mjs');
+  await assert.rejects(createConnector({ kind: 'mtconnect', id: 'mill', url, pollMs: 0 }, { log: () => {} }), /pollMs/);
 });

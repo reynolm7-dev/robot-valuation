@@ -80,6 +80,11 @@ export function checkMtConnectConfig(cfg) {
   if (!u || !/^https?:$/.test(u.protocol)) problems.push('"url" must be an http:// or https:// address of an MTConnect agent');
   else if (u.username || u.password) problems.push('"url" must not hold a user name or password');
   if (cfg.device != null && !/^[A-Za-z0-9_. -]{1,80}$/.test(cfg.device) || cfg.device === '.' || cfg.device === '..') problems.push('"device" is the device name the agent gives: letters, digits, spaces, . _ -');
+  // A rate or a limit that is not a sensible number is refused, not guessed at: a poll every 0 ms would hammer the agent.
+  for (const [key, min, max, unit] of [['pollMs', 1000, 3_600_000, ' milliseconds'], ['timeoutMs', 100, 60_000, ' milliseconds'], ['count', 1, 10_000, ''], ['maxBytes', 1000, 50_000_000, ' bytes']]) {
+    const v = cfg[key];
+    if (v !== undefined && !(Number.isInteger(v) && v >= min && v <= max)) problems.push(`"${key}" must be a whole number from ${min} to ${max}${unit}`);
+  }
   return problems;
 }
 

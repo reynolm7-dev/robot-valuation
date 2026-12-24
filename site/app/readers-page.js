@@ -6,12 +6,12 @@ import { page, pageHead, state, say, busy, num, words, nameOf, dataEnd } from '.
 import { mark } from './marks.js';
 import { esc, rest, rpc } from './api.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
-import { received, exampleGap, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, equipmentFromData } from './engine/readers.js';
-import { OWN_CHECKS, ROUTINE_SAYS, limitProblems, dryRun, actNowMoments, answersFrom, escalationProblems, escalate, routineProblems, routineRuns } from './engine/limits.js';
+import { received, sayDay, exampleGap, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, equipmentFromData } from './engine/readers.js';
+import { OWN_CHECKS, ROUTINE_SAYS, UPLOAD_S, limitProblems, dryRun, actNowMoments, answersFrom, escalationProblems, escalate, routineProblems, routineRuns } from './engine/limits.js';
 
 const DAY = 86400, $ = id => document.getElementById(id);
 const TABS = [['', 'Readings'], ['alerts', 'Alerts'], ['machines', 'Machines'], ['team', 'Team']];
-const view = { days: 7, gap: false, draft: null, esc: null, routine: null };
+const view = { days: 7, gap: false, draft: null, esc: null, routine: null, site: null };
 const tz = () => state.site.timezone;
 const fmt = (t, opts) => new Date(t * 1000).toLocaleString('en-IE', { timeZone: tz(), ...opts }).replace(/,/g, '');
 const when = t => fmt(t, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -76,11 +76,13 @@ function readingsView({ files, status, error }) {
   const demo = !!state.data.demo, at = now(), list = robots();
   if (view.gap && list.length) list[0] = { ...list[0], hours: exampleGap(list[0].hours, state.site, at) };
   const r = received({ robots: list, cfg: state.site, now: at, days: view.days, grace: demo ? 0 : 1 });
-  const short = r.robots.filter(x => x.missing + x.empty > 0), silent = r.robots.filter(x => x.lastAt == null), t = r.total;
+  const silent = r.robots.filter(x => x.silent), short = r.robots.filter(x => !x.silent && x.missing + x.empty > 0), t = r.total;
+  const gone = short.reduce((n, x) => n + x.missing + x.empty, 0);
+  const since = x => x.lastAt == null ? `in the last ${LOADED} days` : `since ${esc(when(x.lastAt))}`;
   const gaps = r.robots.flatMap(x => x.gaps.map(g => ({ ...g, name: x.name }))).sort((a, b) => b.from - a.from);
   const none = demo ? 'No readings yet.' : `No readings in the last ${LOADED} days, which is as far back as Halberd loads.`;
   const lead = !list.length ? none
-    : silent.length ? `${silent.length === 1 ? `${esc(silent[0].name)} has` : `${words(silent.length, true)} robots have`} sent nothing in the last ${LOADED} days${short.length ? `, and ${hrs(t.missing + t.empty)} are missing from the others` : ''}.`
+    : silent.length ? `${silent.length === 1 ? `${esc(silent[0].name)} has sent no readings ${since(silent[0])}` : `${words(silent.length, true)} robots have sent no readings for days`}${short.length ? `, and ${hrs(gone)} are missing from ${short.length === 1 ? esc(short[0].name) : 'others'}` : ''}.`
     : !t.expected ? `No planned hour has passed in the last ${view.days} days.`
       : !short.length ? `Every planned hour of the last ${view.days} days arrived from ${list.length === 1 ? 'your robot' : `all ${words(list.length)} robots`}.`
         : `${short.length === 1 ? `${esc(short[0].name)} is` : `${words(short.length, true)} robots are`} missing readings: ${hrs(t.missing + t.empty)} of ${num(t.expected)} planned in the last ${view.days} days.`;
@@ -91,7 +93,7 @@ function readingsView({ files, status, error }) {
     `<b>${esc(x.name)}</b>`,
     x.share == null ? `<span class="muted">${x.lastAt == null ? 'No readings' : 'No planned hours'}</span>` : `<span class="status ${x.arrived === x.expected ? 'ok' : 'watch'}">${mark(x.arrived === x.expected ? 'ok' : 'watch')}${Math.floor(x.share * 100)}%</span><span class="small muted">${num(x.arrived)} of ${num(x.expected)} planned hours</span>`,
     x.share == null ? '<span class="muted">Not known</span>' : x.missing + x.empty ? hrs(x.missing + x.empty) : 'None',
-    x.lastAt ? esc(when(x.lastAt)) : `<span class="muted">None in ${LOADED} days</span>`])), 'rd-receipts');
+    `${x.lastAt ? esc(when(x.lastAt)) : `<span class="muted">None in ${demo ? 'these files' : `${LOADED} days`}</span>`}${x.emptyAt ? `<span class="small muted">Files since hold no readings, the newest up to ${esc(when(x.emptyAt))}</span>` : ''}`])), 'rd-receipts');
 
   const gapList = gaps.length ? `<ul class="rd-list">${gaps.slice(0, 12).map(g => `<li><b>${esc(g.name)}</b><span>${esc(span(g.from, g.to))}</span><span class="small muted">${hrs(g.hours)} of planned time. ${g.kind === 'empty' ? 'The reader sent its file, with no readings from the robot in it.' : 'No file arrived.'}</span></li>`).join('')}</ul>${gaps.length > 12 ? `<p class="small muted">The newest 12 of ${gaps.length} gaps.</p>` : ''}`
     : '<p class="muted">No gaps.</p>';
@@ -102,18 +104,20 @@ function readingsView({ files, status, error }) {
 <dt>Last save from this page</dt><dd>${save ? save.ok ? `Worked, ${esc(when(save.at))}` : `<span class="status act">${mark('act')}Failed</span> ${esc(when(save.at))}: ${esc(save.why)}` : 'Nothing saved yet'}</dd>
 <dt>Reader version</dt><dd>${h.versions.length ? esc(h.versions.join(', ')) : demo ? 'None: no reader runs in a demo' : 'Not reported'}</dd></dl>`;
 
-  const log = readerLog({ robots: list, events: state.data.events, from: r.to - view.days * DAY, to: r.to });
-  const nil = '<span class="muted">Not reported</span>', stopsOf = x => x.files || x.stops ? num(x.stops) : nil;
+  const log = readerLog({ robots: list, from: r.to - view.days * DAY, to: r.to });
+  const nil = '<span class="muted">Not reported</span>', stopsOf = x => x.stops == null ? '<span class="muted">Not known</span>' : num(x.stops);
+  const oldest = Math.min(...list.flatMap(x => x.hours).map(h => Date.parse(h.periodFrom) / 1000).filter(at => at >= r.to - view.days * DAY));
   const seen = connectorsSeen(files);
   const starts = status.filter(s => s.agent || s.check).slice(0, 8);
   const logHtml = `<p class="small muted">One reader for each robot, named by the robot it reads. What each said about itself in the last ${view.days} days.</p>
-${table(['Reader of', 'Version', 'Files sent', 'Connected again', 'Minutes without the robot', view.days > STOP_DAYS ? `Stops, last ${STOP_DAYS} days` : 'Stops recorded'], log.map(x => row([`<b>${esc(x.name)}</b>`,
+${table(['Reader of', 'Version', 'Files sent', 'Connected again', 'Minutes without the robot', 'Stops recorded'], log.map(x => row([`<b>${esc(x.name)}</b>`,
     x.version ? esc(x.versions.join(', ')) : '<span class="muted">Not reported</span>', x.files ? num(x.files) : '<span class="muted">None</span>', x.reconnects == null ? nil : num(x.reconnects), x.offlineMinutes == null ? nil : num(x.offlineMinutes), stopsOf(x)])), 'rd-log')}
+${Number.isFinite(oldest) ? `<p class="small muted">Stops are counted from the hourly files, so no further back than ${esc(when(oldest))}.</p>` : ''}
 ${seen.length ? `<p class="fsec">Gateway connectors</p>${demo ? '' : '<p class="small muted">Counted in the newest 40 batches.</p>'}${table(['Connector', 'Kind', 'Batches', 'Readings', 'Newest'], seen.map(c => row([`<b>${esc(c.id)}</b>`, esc(KIND[c.kind] || c.kind), num(c.batches), num(c.readings), esc(when(c.last))])), 'rd-conn')}` : ''}
 ${starts.length ? `<p class="fsec">Starts and checks</p><ul class="rd-list">${starts.map(s => `<li><b>${s.check ? 'Setup check' : s.health ? 'Health report' : 'Reader started'}</b><span>${esc(when(s.received))}</span><span class="small muted">${s.agent?.version ? `Version ${esc(s.agent.version)}` : ''}</span></li>`).join('')}</ul>` : ''}`;
 
   const stops = stopCodes({ events: state.data.events, files, nameOf: s => { const x = state.robots.find(y => y.serial === s); return x ? nameOf(x) : s || 'Robot'; } });
-  const stopHtml = `${stops.length ? table(['When', 'Machine', 'What', 'Controller number'], stops.slice(0, 8).map(s => row([esc(when(s.at)), `<b>${esc(s.name)}</b>`, esc(s.what), s.code ? esc(s.code) : '<span class="muted">None: the safety mode did not change</span>'])), 'rd-stops') : `<p class="muted">No stop recordings in the last ${STOP_DAYS} days.</p>`}
+  const stopHtml = `${stops.length ? table(['When', 'Machine', 'What', 'Controller number'], stops.slice(0, 8).map(s => row([esc(when(s.at)), `<b>${esc(s.name)}</b>`, esc(s.what), s.code ? esc(s.code) : `<span class="muted">${s.machine ? 'No code given' : 'None: the safety mode did not change'}</span>`])), 'rd-stops') : `<p class="muted">No stop recordings in the last ${STOP_DAYS} days.</p>`}
 <p class="small muted">A robot reader records the controller's safety mode number (3 is a protective stop, 5 a safeguard stop). It does not read the codes in the robot's own error log. A CNC reader gives the machine's own code.${demo ? '' : ` Halberd loads stop recordings for the last ${STOP_DAYS} days, the newest 40 at most.`}</p>`;
 
   return { lead, body: `${error ? `<p class="banner">${mark('watch')} Gateway readings could not be loaded: ${esc(error)}</p>` : ''}
@@ -136,6 +140,8 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 const LVL = { watch: 'Watch', act: 'Act now', ok: 'OK' };
 const oneDp = v => v == null ? '' : num1(v);
 const num1 = v => (Math.round(v * 10) / 10).toLocaleString('en-IE');
+// Said beside a form's buttons: nothing is sent, and where what you keep goes.
+const dryNote = () => `<span class="small muted">A dry run: nothing is sent. ${!canKeep() ? 'This site cannot keep it yet.' : state.data.demo ? 'What you keep stays in this browser only.' : 'What you keep is saved with the site.'}</span>`;
 const boundsText = (c, watch, act) => [watch != null && `Watch ${c.below ? 'under' : 'from'} ${num1(watch)}`, act != null && `Act now ${c.below ? 'under' : 'from'} ${num1(act)}`].filter(Boolean).join(', ');
 const robotName = s => { const x = state.robots.find(y => y.serial === s); return x ? nameOf(x) : s || 'Every robot'; };
 
@@ -159,28 +165,30 @@ function alertsView() {
   const limitForm = `<form id="rdLimit" class="rd-form" novalidate><label>Check <select name="check">${Object.entries(OWN_CHECKS).map(([k, c]) => `<option value="${k}"${d.check === k ? ' selected' : ''}>${esc(c.label)}, ${esc(c.unit)}</option>`).join('')}</select></label>
 <label>Robot <select name="robot"><option value="">Every robot</option>${list.map(r => `<option value="${esc(r.serial)}"${d.robot === r.serial ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
 <label>Watch at <input name="watch" inputmode="decimal" autocomplete="off" value="${esc(d.watch ?? '')}"></label><label>Act now at <input name="act" inputmode="decimal" autocomplete="off" value="${esc(d.act ?? '')}"></label>
-<div class="rd-acts"><button type="submit" class="secondary" value="try">Try on past readings</button>${canKeep() ? '<button type="submit" value="keep">Keep limit</button>' : ''}</div></form>`;
+<div class="rd-acts"><button type="submit" class="secondary" value="try">Try on past readings</button>${canKeep() ? '<button type="submit" value="keep">Keep limit</button>' : ''}${dryNote()}</div></form>`;
   const dry = !read.length ? '<p class="muted">No readings in the last 14 days, so nothing can be said.</p>' : run.rows.length ? table(['When', 'Robot', 'Check', 'Reading', 'Would say', 'Which spoke'], run.rows.slice(0, 10).map(x => row([esc(when(x.at)), `<b>${esc(x.name)}</b>`, esc(x.label), `${oneDp(x.value)} ${esc(unitOf(x, x.value))}`,
     `<span class="status ${x.level}">${mark(x.level)}${LVL[x.level]}</span>`, SPOKE[x.spoke]])), 'rd-dry') : '<p class="muted">Neither your limits nor the built-in check for them would have said anything.</p>';
-  const limitsBody = `<p class="small muted">A limit changes when a person is told, never what a machine does. Nothing is sent yet: this shows what would have been said.${canKeep() ? '' : ' This site cannot keep limits yet, so try them here.'}</p>
+  const limitsBody = `<p class="small muted">A limit changes when a person is told, never what a machine does. This shows what would have been said.</p>
 ${keptList}${limitForm}
 <p class="fsec">What the last 14 days would have said${draft ? ', with the limit you are trying' : ''}</p>
 ${limits.length ? `${silent.length && read.length ? `<p class="small">No readings from ${silent.map(x => esc(x.name)).join(', ')}, so nothing is known about ${silent.length === 1 ? 'it' : 'them'}.</p>` : ''}<p class="small muted">${from ? `From readings since ${esc(when(from))}. ` : ''}Once a day for each robot and check. ${run.counts.yours} from your limit only, ${run.counts.both} from both, ${run.counts.builtin} from the built-in check only.</p>${dry}${run.rows.length > 10 ? `<p class="small muted">The newest 10 of ${run.rows.length}.</p>` : ''}` : '<p class="muted">Try or keep a limit to see it.</p>'}`;
 
   const steps = escal?.steps || [];
   const escForm = `<form id="rdEsc" class="rd-steps" novalidate>${[0, 1, 2].map(i => `<div class="rd-step"><label>${['Told first', 'Then', 'Then'][i]} <input name="who${i}" maxlength="60" autocomplete="off" value="${esc(steps[i]?.who ?? '')}" placeholder="${i ? 'Leave empty to stop here' : 'Name or team'}"></label>${i ? `<label>After minutes <input name="after${i}" inputmode="numeric" autocomplete="off" value="${esc(steps[i]?.after ?? '')}"></label>` : ''}</div>`).join('')}
-<div class="rd-acts"><button type="submit" class="secondary" value="try">Try on past alerts</button>${canKeep() ? '<button type="submit" class="secondary" value="keep">Keep these steps</button>' : ''}</div></form>`;
+<div class="rd-acts"><button type="submit" class="secondary" value="try">Try on past alerts</button>${canKeep() ? '<button type="submit" class="secondary" value="keep">Keep these steps</button>' : ''}${dryNote()}</div></form>`;
   const answers = answersFrom({ activity: data.activity || [], work: data.settings.work || [], serials: list.map(r => r.serial) });
   const told = steps.length && !escalationProblems(escal).length ? escalate({ alerts, steps, answers }) : [];
-  const escBody = `<p class="small muted">Who would be told when an Act now is not answered. An answer is the first note or task recorded about that robot.</p>${escForm}
+  const escBody = `<p class="small muted">Who would be told when an Act now is not answered. An answer is the first note or task recorded about that robot after that. An alert can go out once its hour has ended and the file is in, counted here as ${UPLOAD_S / 60} minutes after the hour.</p>${escForm}
 ${!steps.length ? '<p class="muted">Say who is told first to see it on past alerts.</p>' : !read.length ? '<p class="muted">No readings in the last 14 days, so there are no alerts to try this on.</p>' : !alerts.length ? '<p class="muted">Nothing reached Act now in the readings of the last 14 days.</p>'
-    : `<p class="small muted">${alerts.length} Act now ${pl(alerts.length, 'alert')} in the last 14 days. The newest ${Math.min(5, told.length)}:</p><ul class="rd-list">${told.slice(0, 5).map(a => `<li><b>${esc(a.check)}, ${esc(a.name)}</b><span>${esc(when(a.at))}. Would tell ${a.told.map((s, i) => `${esc(s.who)}${i ? ` at ${esc(fmt(s.at, { day: 'numeric' }) === fmt(a.at, { day: 'numeric' }) ? clock(s.at) : when(s.at))}` : ''}`).join(', then ')}.</span><span class="small muted">${a.answered ? `Answered ${esc(when(a.answered.at))}. ${esc(a.answered.what)}` : 'Nothing was recorded in answer.'}</span></li>`).join('')}</ul>`}`;
+    : `<p class="small muted">${alerts.length} Act now ${pl(alerts.length, 'alert')} in the last 14 days. The newest ${Math.min(5, told.length)}:</p><ul class="rd-list">${told.slice(0, 5).map(a => `<li><b>${esc(a.check)}, ${esc(a.name)}</b><span>${esc(when(a.from))}. Would tell ${a.told.map((s, i) => `${esc(s.who)}${i ? ` at ${esc(fmt(s.at, { day: 'numeric' }) === fmt(a.from, { day: 'numeric' }) ? clock(s.at) : when(s.at))}` : ''}`).join(', then ')}.</span><span class="small muted">${a.answered ? `Answered ${esc(when(a.answered.at))}. ${esc(a.answered.what)}` : 'Nothing was recorded in answer.'}</span></li>`).join('')}</ul>`}`;
 
   const rf = view.routine || {};
   const says = (what, t) => {
-    if (what === 'checks') { if (!hoursIn(t - DAY, t).length) return 'no readings to check'; const n = actNowMoments({ robots: list, limits, now: t, days: 1, tz: tz() }).length; return n ? `${n} Act now ${pl(n, 'alert')}` : 'nothing at Act now'; }
-    const x = received({ robots: list, cfg: state.site, now: t, days: 1, grace: 0 }).total, n = x.missing + x.empty;
-    return n ? `${hrs(n)} without readings` : x.expected ? 'every planned hour arrived' : 'no planned hour to check';
+    if (what === 'readings') return sayDay({ robots: list, cfg: state.site, now: t });
+    const unknown = list.filter(x => !x.hours.some(h => h.summary && Date.parse(h.periodFrom) / 1000 >= t - DAY && Date.parse(h.periodFrom) / 1000 < t)).map(x => x.name);
+    if (unknown.length === list.length) return 'no readings to check';
+    const n = actNowMoments({ robots: list, limits, now: t, days: 1, tz: tz() }).length;
+    return `${n ? `${n} Act now ${pl(n, 'alert')}` : 'nothing at Act now'}${unknown.length ? `, nothing known about ${unknown.join(', ')}` : ''}`;
   };
   const routineList = routines.length ? `<ul class="rd-list">${routines.map(r => { const runs = routineRuns({ routine: r, tz: tz(), now: at, days: 7 }); return `<li><b>${esc(r.time)} ${esc(r.days.join(' '))}, to ${esc(r.who)}</b><span>${esc(cap(ROUTINE_SAYS[r.what]))}${r.id ? '' : ' (being tried)'}</span>
 <span class="small muted">${runs.length ? `In the last 7 days it would have run ${runs.length} ${pl(runs.length, 'time')}: ${runs.slice(0, 3).map(t => `${esc(fmt(t, { weekday: 'short', day: 'numeric', month: 'short' }))}, ${esc(says(r.what, t))}`).join('. ')}.` : 'It would not have run in the last 7 days.'}${r.id ? ` <button type="button" class="linkbtn" data-drop="routine" data-id="${esc(r.id)}">Remove</button>` : ''}</span></li>`; }).join('')}</ul>` : '<p class="muted">None yet.</p>';
@@ -188,10 +196,10 @@ ${!steps.length ? '<p class="muted">Say who is told first to see it on past aler
 <label>For <input name="who" maxlength="60" autocomplete="off" value="${esc(rf.who || '')}" placeholder="Name or team"></label>
 <label>Says <select name="what">${Object.entries(ROUTINE_SAYS).map(([k, v]) => `<option value="${k}"${rf.what === k ? ' selected' : ''}>${esc(cap(v))}</option>`).join('')}</select></label>
 <fieldset class="rd-days"><legend>Days</legend>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w, i) => `<label class="check"><input type="checkbox" name="day" value="${w}"${(rf.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']).includes(w) ? ' checked' : ''}> ${w}</label>`).join('')}</fieldset>
-<div class="rd-acts"><button type="submit" class="secondary" value="try">Try it</button>${canKeep() ? '<button type="submit" class="secondary" value="keep">Keep routine</button>' : ''}</div></form>`;
+<div class="rd-acts"><button type="submit" class="secondary" value="try">Try it</button>${canKeep() ? '<button type="submit" class="secondary" value="keep">Keep routine</button>' : ''}${dryNote()}</div></form>`;
 
   return { lead, body: !list.length ? '<div class="empty"><b>Nothing to try yet.</b> <a href="#/connect">Connect a robot</a>.</div>'
-    : `${sec('rdLim', 'Your own limits', limitsBody)}${sec('rdEscH', 'When nobody answers', escBody)}${sec('rdRou', 'Timed routines', `<p class="small muted">A message at a set time. Shown as a dry run: Halberd sends nothing from here. Rules that send to chat or email are on <a href="#/rules">Routines</a>.</p>${routineList}${routineForm}`)}` };
+    : `${sec('rdLim', 'Your own limits', limitsBody)}${sec('rdEscH', 'When nobody answers', escBody)}${sec('rdRou', 'Timed routines', `<p class="small muted">A message at a set time. Shown as a dry run: Halberd sends nothing from here. Rules for chat and work orders are on <a href="#/rules">Routines</a>.</p>${routineList}${routineForm}`)}` };
 }
 
 // ---- Machines read by the gateway, and the equipment list -----------------------------------------------------------
@@ -210,42 +218,53 @@ function machinesView({ files, error }) {
   const none = what => `<div class="empty"><b>No ${what} readings.</b> They appear once the gateway on a factory PC is set up to read a machine and send what it reads. <a href="#/connections">See connections</a>.</div>`;
   const eqRows = eq.slice().sort((a, b) => a.name.localeCompare(b.name));
   return { lead, body: `${error ? `<p class="banner">${mark('watch')} Gateway readings could not be loaded: ${esc(error)}</p>` : ''}
+${demo ? '' : '<p class="small muted">From the newest 40 batches the gateway sent, so a machine that sends seldom may not be among them.</p>'}
 ${sec('rdOpc', 'OPC UA and MQTT', `${demo && gw.length ? '<p class="small muted"><span class="prov simulated">Simulated</span> Made from the demo\'s own machines. No server or broker is connected.</p>' : ''}${gw.length ? readingsTable(gw) : none('OPC UA or MQTT')}`)}
 ${sec('rdCnc', 'CNC machines, read through MTConnect', `<p class="small">The MTConnect reader only asks the machine's agent for its readings. It has been tested against a simulated machine only, never a real one.</p>
 ${demo && cnc.length ? '<p class="small muted"><span class="prov simulated">Simulated</span> Made from the demo\'s own CNC machines.</p>' : ''}${cnc.length ? readingsTable(cnc) : none('CNC')}
 <details class="rd-more"><summary>How to set it up</summary><p class="small">Add this to the gateway's configuration on the factory PC, with your agent's address:</p>
 <pre class="rd-code">{ "kind": "mtconnect", "id": "mill-1", "url": "http://&lt;agent address&gt;:5000", "device": "&lt;device name&gt;" }</pre></details>`)}
 ${sec('rdEq', 'Equipment list', `<p class="small muted">${demo ? 'Kept in this browser for the demo.' : canKeep() ? 'Kept with the site, so everyone on it sees the same list.' : 'This site cannot keep the list yet. It stays in the browser that read it in.'} Read a spreadsheet in on <a href="#/connections">Connections</a>.</p>
-${eqRows.length ? table(['Machine', 'Kind', 'Maker and model', 'Read through'], eqRows.map(e => row([`<b>${esc(e.name)}</b>`, esc(e.kind || ''), esc([e.maker, e.model].filter(Boolean).join(' ')), esc(e.protocol || '')])), 'rd-eq') : '<p class="muted">No machines on the list yet.</p>'}
+${eqRows.length ? table(['Machine', 'Kind', 'Maker and model', 'Read through', ...(canKeep() ? ['On the list'] : [])], eqRows.map(e => row([`<b>${esc(e.name)}</b>`, esc(e.kind || ''), esc([e.maker, e.model].filter(Boolean).join(' ')), esc(e.protocol || ''),
+    ...(canKeep() ? [`<button type="button" class="linkbtn" data-drop="equipment" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.name)}">Remove</button>`] : [])])), 'rd-eq') : '<p class="muted">No machines on the list yet.</p>'}
 ${mine.length && canKeep() ? `<p><button type="button" id="rdEqKeep">Keep ${mine.length} ${pl(mine.length, 'machine')} with the site</button></p><p class="small muted">From the list read in on Connections in this browser.</p>` : ''}`)}` };
 }
 
 // ---- Team -----------------------------------------------------------------------------------------------------------
 // Who can do what is shown only where the database enforces it (supabase/team.sql).
-const CAN = [['Owner', 'Everything, including who is on the site, invites, export and deletion'], ['Manager', 'Works the site, approves up to their limit, makes API keys'],
+const CAN = [['Owner', 'Everything, including who is on the site, roles, invites, export and deletion'], ['Manager', 'Works the site, approves (up to a limit if the owner set one), makes API keys'],
   ['Technician', 'Works the site: records, settings and comments. Cannot approve'], ['Viewer', 'Reads only']];
+const NO_ROLES = 'Everyone you add can do everything, so add only people you\'d trust with all of it.';
 async function teamView() {
   const data = state.data;
-  let members = null;
-  if (!data.demo) try { members = await rpc('monitor_list_members', { p_site: data.id }); } catch { /* team.sql is not on this database */ }
-  // An empty answer is not a member list: whoever is asking is always on it.
-  if (!members?.length) return { lead: 'Every member of a site can do everything today, including approving work and changing settings.',
-    body: `${sec('rdTeam', 'Roles', `<p>Owner, manager, technician and viewer roles, invites by a single-use code, spending limits, and export and deletion by the owner are written and tested. They are not switched on${data.demo ? ', and a demo has one person: you' : ' for this site'}.</p>
-<p class="small muted">Until they are, give access only to people you would trust with all of it. Ask Halberd to add or remove someone.</p>`)}` };
+  let members = null, failed = null;
+  if (!data.demo) try {
+    members = await rpc('monitor_list_members', { p_site: data.id });
+    // Whoever is asking is always on the list, so an empty answer is not one.
+    if (!members?.length) failed = 'the answer was empty';
+  } catch (e) { if (!/could not find the function/i.test(e.message)) failed = e.message; }
+  if (failed) return { lead: 'The team list could not be loaded.',
+    body: `<p class="banner">${mark('watch')} Who is on this site and what they may do is not known just now: ${esc(failed)}. Reload the page to try again.</p>` };
+  if (!members) return { lead: 'Roles aren\'t available yet.',
+    body: `${sec('rdTeam', 'Who can do what', `<p>${NO_ROLES}</p><p class="small muted">${data.demo ? 'A demo has one person: you.' : 'Ask Halberd to add or remove someone.'}</p>`)}` };
   const you = members.find(m => m.you);
+  const may = m => m.role === 'owner' ? 'Any amount' : m.role === 'manager' ? m.approve_limit == null ? 'No limit' : `€${num(m.approve_limit)}` : 'Cannot approve';
   return { lead: you ? `You are ${you.role === 'owner' ? 'an owner' : `a ${esc(you.role)}`} of this site. ${words(members.length, true)} ${pl(members.length, 'person is', 'people are')} on it.` : `${words(members.length, true)} ${pl(members.length, 'person is', 'people are')} on this site.`,
-    body: `${sec('rdTeam', 'Who is on the site', table(['Person', 'Role', 'May approve up to'], members.map(m => row([`<b>${esc(m.name)}</b>${m.you ? ' (you)' : ''}`, esc(m.role[0].toUpperCase() + m.role.slice(1)), m.role === 'owner' ? 'Any amount' : m.role === 'manager' ? `€${num(m.approve_limit || 0)}` : 'Cannot approve'])), 'rd-team'))}
-${sec('rdRoles', 'What each role can do', table(['Role', 'Can'], CAN.map(([r, c]) => row([`<b>${r}</b>`, c])), 'rd-roles'))}` };
+    body: `${sec('rdTeam', 'Who is on the site', table(['Person', 'Role', 'May approve up to'], members.map(m => row([`<b>${esc(m.name)}</b>${m.you ? ' (you)' : ''}`, esc(cap(m.role)), may(m)])), 'rd-team'))}
+${sec('rdRoles', 'What each role can do', `${table(['Role', 'Can'], CAN.map(([r, c]) => row([`<b>${r}</b>`, c])), 'rd-roles')}
+<p class="small muted">A spending limit is checked against the amount on an approval. Confirming a finding or approving a repair task carries no amount, so a manager with a limit asks an owner for those.</p>`)}` };
 }
 
 // ---- The page -------------------------------------------------------------------------------------------------------
 export async function modulePage(arg = '', sub, keepAt = null, focus = null) {
   const data = state.data, hash = location.hash, tab = TABS.some(t => t[0] === arg) ? arg : '';
+  // Something being tried belongs to the site it was tried on.
+  if (view.site !== data) Object.assign(view, { site: data, draft: null, esc: null, routine: null, gap: false });
   if (canKeep()) try { await loadRecords(data, KINDS, data.demo ? seed() : {}); } catch (e) { say(e.message, true); }
   const gateway = tab === '' || tab === 'machines' ? await gatewayFiles() : null;
   const v = tab === 'alerts' ? alertsView() : tab === 'machines' ? machinesView(gateway) : tab === 'team' ? await teamView() : readingsView(gateway);
   if (location.hash !== hash) return;
-  page(`${pageHead({ title: 'Readers', lead: v.lead, sub: 'The programs in your factory that read the machines and send what they read.', status: data.demo ? '<span class="prov simulated">Simulated</span>' : '',
+  page(`${pageHead({ title: 'Readers', lead: v.lead, sub: tab === '' || tab === 'machines' ? 'The programs in your factory that read the machines and send what they read.' : '', status: data.demo ? '<span class="prov simulated">Simulated</span>' : '',
     actions: '<a class="btn secondary" href="#/connections">Connections</a>' })}
 <nav class="subnav" aria-label="Readers">${TABS.map(([k, l]) => `<a href="#/readers${k ? `/${k}` : ''}"${k === tab ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
 <div class="rd">${v.body}</div>`, 'readers', 'wide', keepAt);
@@ -256,8 +275,8 @@ export async function modulePage(arg = '', sub, keepAt = null, focus = null) {
   document.querySelectorAll('[data-days]').forEach(b => b.onclick = () => { view.days = +b.dataset.days; redraw('#rdGot', `[data-days="${view.days}"]`); });
   if ($('rdGap')) $('rdGap').onclick = () => { view.gap = !view.gap; redraw('#rdGaps', '#rdGap'); };
   document.querySelectorAll('[data-drop]').forEach(b => b.onclick = () => busy(b, async () => {
-    const kind = b.dataset.drop;
-    if (await keep(() => removeRecord(data, kind, b.dataset.id, { note: kind === 'limit' ? 'Removed a limit' : 'Removed a timed routine' }), 'Removed.')) await redraw(kind === 'limit' ? '#rdLim' : '#rdRou', kind === 'limit' ? '#rdLim' : '#rdRou');
+    const kind = b.dataset.drop, [at, note] = { limit: ['#rdLim', 'Removed a limit'], routine: ['#rdRou', 'Removed a timed routine'], equipment: ['#rdEq', 'Removed a machine from the equipment list'] }[kind];
+    if (await keep(() => removeRecord(data, kind, b.dataset.id, { note }), 'Removed.')) await redraw(at, at);
   }));
 
   // A form is tried (kept on this page only) or kept (saved), by the button pressed.

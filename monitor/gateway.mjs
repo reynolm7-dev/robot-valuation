@@ -31,7 +31,7 @@ export async function createConnector(c, { site, dir, log, env }) {
   }
   if (c.kind === 'opcua') { const { OpcUaConnector } = await import('./connectors/opcua.mjs'); return new OpcUaConnector(c, { log, env }); }
   if (c.kind === 'mqtt') { const { MqttConnector } = await import('./connectors/mqtt.mjs'); return new MqttConnector(c, { log, env }); }
-  if (c.kind === 'mtconnect') { const { MtConnectConnector } = await import('./connectors/mtconnect.mjs'); return new MtConnectConnector(c, { log }); }
+  if (c.kind === 'mtconnect') { const { MtConnectConnector } = await import('./connectors/mtconnect.mjs'); const x = new MtConnectConnector(c, { log }); if (x.problems.length) throw new Error(`${x.id}: ${x.problems.join('; ')}`); return x; }
   throw new Error(`connector kind "${c.kind}" is not known (ur, opcua, mqtt, mtconnect)`);
 }
 

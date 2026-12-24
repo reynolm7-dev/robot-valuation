@@ -107,11 +107,14 @@ export function escalationProblems(e) {
   return [];
 }
 
-// Who would have been told about each alert, and when, up to the first recorded answer.
+// How long after an hour ends its file is usually in: the reader uploads as the hour closes and retries each minute.
+export const UPLOAD_S = 300;
+// Who would have been told about each alert, and when, up to the first recorded answer. An alert is named by the hour it
+// is in (at); it could first have gone out (from) once that hour had ended and its file had arrived.
 export function escalate({ alerts, steps, answers = [] }) {
   return alerts.map(a => {
-    const answered = answers.find(x => x.serial === a.serial && x.at > a.at) || null;
-    return { ...a, answered, told: steps.map(s => ({ who: s.who, at: a.at + s.after * 60 })).filter((s, i) => !i || !answered || s.at < answered.at) };
+    const from = a.at + 3600 + UPLOAD_S, answered = answers.find(x => x.serial === a.serial && x.at >= from) || null;
+    return { ...a, from, answered, told: steps.map(s => ({ who: s.who, at: from + s.after * 60 })).filter((s, i) => !i || !answered || s.at < answered.at) };
   });
 }
 

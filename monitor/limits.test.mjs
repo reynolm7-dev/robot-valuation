@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OWN_CHECKS, limitProblems, attention, dryRun, actNowMoments, answersFrom, escalationProblems, escalate, routineProblems, routineRuns } from './limits.mjs';
+import { OWN_CHECKS, limitProblems, attention, dryRun, actNowMoments, answersFrom, escalationProblems, escalate, UPLOAD_S, routineProblems, routineRuns } from './limits.mjs';
 
 const H = 3600, DAY = 86400, T = Date.UTC(2026, 11, 14) / 1000, tz = 'Europe/Dublin';
 const hour = (t, over = {}, findings = []) => ({ periodFrom: new Date(t * 1000).toISOString(), findings,
@@ -56,11 +56,11 @@ test('escalation stops telling people once somebody answers', () => {
   assert.ok(escalationProblems({ steps: [{ who: 'a', after: 0 }, { who: '', after: 10 }] }).length);
   assert.ok(escalationProblems({ steps: [{ who: 'a', after: 0 }, { who: 'b', after: 60 }, { who: 'c', after: 30 }] }).length);
   const alerts = [{ at: T, serial: 'A' }, { at: T + DAY, serial: 'A' }];
-  const answers = answersFrom({ activity: [{ at: T + 45 * 60, subject: 'robot:A', what: 'Looked at the gripper', who: 'Ann' }, { at: T + 60, subject: 'robot:B', what: 'x' }], work: [], serials: ['A'] });
+  const answers = answersFrom({ activity: [{ at: T + H + UPLOAD_S + 45 * 60, subject: 'robot:A', what: 'Looked at the gripper', who: 'Ann' }, { at: T + 60, subject: 'robot:B', what: 'x' }], work: [], serials: ['A'] });
   const [first, second] = escalate({ alerts, steps, answers });
   assert.deepEqual(first.told.map(s => s.who), ['Shift lead', 'Maintenance']);
   assert.match(first.answered.what, /gripper/);
-  assert.deepEqual(second.told.map(s => [s.who, s.at]), [['Shift lead', T + DAY], ['Maintenance', T + DAY + 30 * 60], ['Manager', T + DAY + 120 * 60]]);
+  assert.deepEqual(second.told.map(s => [s.who, s.at]), [['Shift lead', T + DAY + H + UPLOAD_S], ['Maintenance', T + DAY + H + UPLOAD_S + 30 * 60], ['Manager', T + DAY + H + UPLOAD_S + 120 * 60]]);
   assert.equal(second.answered, null);
 });
 
@@ -97,4 +97,14 @@ test('attention: only what your own limit caught in the last day, the built-in c
   const out = attention({ run, now: T + 3600 });
   assert.deepEqual(out.map(x => [x.id, x.sev, x.source, x.href]), [['readers:A:temperature', 'crit', 'readers', '#/readers/alerts']]);
   assert.equal(out[0].fact, 'Joint temperature reached 55 °C, past your limit');
+});
+
+test('escalation is counted from when the alert could first have gone out: the end of its hour and the upload', () => {
+  const steps = [{ who: 'Lead', after: 0 }, { who: 'Maintenance', after: 30 }];
+  const alerts = [{ at: T, serial: 'A', name: 'Cell 1', check: 'x' }];
+  // A note ten minutes into the hour is not an answer to an alert nobody has had yet.
+  const [a] = escalate({ alerts, steps, answers: [{ at: T + 600, serial: 'A', what: 'note' }] });
+  assert.equal(a.from, T + H + UPLOAD_S);
+  assert.equal(a.answered, null);
+  assert.deepEqual(a.told.map(x => x.at), [a.from, a.from + 1800]);
 });

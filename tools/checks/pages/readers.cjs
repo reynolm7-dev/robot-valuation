@@ -23,6 +23,9 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(!/\bwas off\b/i.test(await p.locator('#page').innerText()), `${width}: a gap never says a robot was off`);
 
     await p.click('.subnav a[href="#/readers/alerts"]'); await p.waitForSelector('#rdLimit');
+    ok((await p.locator('.rd form .rd-acts').allInnerTexts()).every(x => /nothing is sent/.test(x) && /this browser only/.test(x)), `${width}: each form says it is a dry run kept in this browser`);
+    ok(!/email/i.test(await p.locator('.rd').innerText()), `${width}: no email is promised`);
+    ok(!/programs in your factory/.test(await p.locator('#page').innerText()), `${width}: the line about readers is not on Alerts`);
     ok(/Your limit only|Both/.test(await p.locator('.rd-dry').innerText()), `${width}: the dry run says which spoke`);
     await p.selectOption('#rdLimit [name="check"]', 'producing'); await p.fill('#rdLimit [name="watch"]', '50'); await p.fill('#rdLimit [name="act"]', '80');
     await p.click('#rdLimit button[value="try"]'); await p.waitForTimeout(200);
@@ -44,8 +47,13 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.click('.rd-more summary');
     await fits('Machines');
     await p.click('.subnav a[href="#/readers/team"]'); await p.waitForSelector('#rdTeam');
-    ok(/can do everything/.test(await lead()) && await p.locator('.rd table').count() === 0, `${width}: no role is claimed where none is enforced`);
+    ok(/Roles aren't available yet/.test(await lead()) && /add only people you'd trust/.test(await p.locator('.rd').innerText()) && !/tested|SQL/.test(await p.locator('.rd').innerText()) && await p.locator('.rd table').count() === 0, `${width}: no role is claimed where none is enforced`);
     await fits('Team');
+    await p.click('.subnav a[href="#/readers/machines"]'); await p.waitForSelector('.rd-eq');
+    const n = await p.locator('.rd-eq tbody tr').count();
+    await p.locator('.rd-eq [data-drop]').first().click(); await p.waitForFunction(k => document.querySelectorAll('.rd-eq tbody tr').length === k - 1, n);
+    await p.reload(); await p.waitForSelector('.rd-eq');
+    ok(await p.locator('.rd-eq tbody tr').count() === n - 1, `${width}: a machine taken off the list stays off`);
     for (const f of ['packing', 'welding', 'mixed']) {
       await p.goto(`${BASE}app/?demo=${f}#/readers`); await p.waitForSelector('.rd-receipts');
       ok(await p.locator('.rd-receipts tbody tr').count() >= 3, `${width}: ${f} has its robots`);
@@ -58,9 +66,11 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
   }
   // A signed-in site, against the pretend backend: judged by today's clock, so three days of silence are three days of gap.
   const site = await STAGES.settled(), lastAt = Math.max(...site.hours.map(h => Date.parse(h.periodTo)));
-  const real = async (later, hours = site.hours) => {
+  const real = async (later, hours = site.hours, team = 404) => {
     const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), errs = [];
     await signIn(c, { ...site, hours });
+    await c.route('**/rpc/monitor_list_members', x => x.fulfill({ status: team, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify({ message: team === 404 ? 'Could not find the function public.monitor_list_members(p_site) in the schema cache' : 'the database is busy' }) }));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     await p.clock.setFixedTime(new Date(lastAt + later));
     await p.goto(`${BASE}app/#/readers`); await p.waitForSelector('#page .rd');
@@ -71,11 +81,16 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
   ok(/Halberd loads the last 42 days/.test(await r.text()), 'real: says from when it counts');
   ok(!/Show what a gap looks like|Simulated/.test(await r.text()), 'real: no examples');
   await r.p.click('.subnav a[href="#/readers/team"]'); await r.p.waitForSelector('#rdTeam');
-  ok(/can do everything/.test(await r.text()), 'real: no roles claimed where the database has none');
+  ok(/Roles aren't available yet/.test(await r.text()), 'real: no roles claimed where the database has none');
   await r.p.click('.subnav a[href="#/readers/machines"]'); await r.p.waitForSelector('#rdCnc');
   await r.p.click('.subnav a[href="#/readers/alerts"]'); await r.p.waitForSelector('#rdLimit');
   ok(await r.p.locator('button[value="keep"]').count() === 0, 'real: nothing offers to keep what cannot be kept');
-  ok(!r.errs.length, 'real: no errors', r.errs.slice(0, 3).join(' | ')); await r.c.close();
+  ok(!r.errs.filter(e => !/404/.test(e)).length, 'real: no errors', r.errs.slice(0, 3).join(' | ')); await r.c.close();
+  r = await real(5 * 864e5, site.hours, 500);
+  ok(/has sent no readings since/.test(await r.text()), 'real: long silence is said as silence', (await r.text()).slice(0, 300));
+  await r.p.click('.subnav a[href="#/readers/team"]'); await r.p.waitForFunction(() => /could not be loaded/.test(document.querySelector('#page .plead')?.textContent));
+  ok(!/can do everything|aren't available/.test(await r.text()), 'real: a failed load says it failed, not that there are no roles');
+  await r.c.close();
   r = await real(60 * 864e5, []);
   const names = Object.values(site.settings.robots)[0].name;
   ok((await r.text()).includes(names) && !/Every planned hour/.test(await r.text()), 'real: a robot silent for longer than is loaded is still listed, not fine', (await r.text()).slice(0, 300));

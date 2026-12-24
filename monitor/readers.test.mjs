@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { received, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, exampleGap, equipmentFromData, attention } from './readers.mjs';
+import { received, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, exampleGap, equipmentFromData, attention, sayDay } from './readers.mjs';
 import { siteSettings } from './shifts.mjs';
 
 const H = 3600, DAY = 86400, T = Date.UTC(2026, 11, 14) / 1000;   // a Monday, 00:00 UTC, the same as Dublin in December
@@ -55,7 +55,8 @@ test('a robot with no uploads has no share', () => {
 
 test('the reader log adds up what each reader reported', () => {
   const hours = week(); hours[3].agent = { version: '0.2.0', reconnects: 2, offlineMinutes: 12.5 }; hours.at(-1).agent.pending = 4;
-  const [r] = readerLog({ robots: robot(hours), events: [{ robot: { serial: 'A' }, at: T + DAY, kind: 'Protective stop' }], from: T, to: T + 2 * DAY });
+  hours[2].summary = { samples: 100, stops: [{ at: T, kind: 'Protective stop' }] };
+  const [r] = readerLog({ robots: robot(hours), from: T, to: T + 2 * DAY });
   assert.deepEqual([r.version, r.files, r.reconnects, r.offlineMinutes, r.waiting, r.stops], ['0.2.0', 16, 2, 12.5, 4, 1]);
   assert.equal(readerLog({ robots: robot([file(T, { agent: { offlineMinutes: 0 } })]), from: T, to: T + DAY })[0].version, null);
 });
@@ -128,4 +129,56 @@ test('a robot with nothing in what is loaded needs a person, and has no share', 
   const r = run([]);
   assert.equal(r.robots[0].share, null);
   assert.match(attention({ received: r })[0].fact, /No readings/);
+});
+
+test('stops are counted from the hourly files, which no limit on stop recordings cuts short', () => {
+  const stops = n => Array.from({ length: n }, (_, i) => ({ at: T + i, kind: 'Protective stop' }));
+  const hours = week().map(f => ({ ...f, summary: { samples: 100, stops: stops(8) } }));
+  assert.equal(readerLog({ robots: robot(hours), from: T, to: T + 2 * DAY })[0].stops, 128);
+  assert.equal(readerLog({ robots: robot(week().map(f => ({ ...f, summary: null }))), from: T, to: T + 2 * DAY })[0].stops, null);
+});
+
+test('the last reading is the last hour that held one; files since with none are named apart', () => {
+  const hours = [...week(), ...[2, 3].map(d => file(T + d * DAY + 6 * H, { summary: null }))];
+  const r = received({ robots: robot(hours), cfg, now: T + 4 * DAY, days: 7, grace: 0 }).robots[0];
+  assert.equal(r.lastAt, T + DAY + 14 * H);
+  assert.equal(r.emptyAt, T + 3 * DAY + 7 * H);
+});
+
+const none = siteSettings({});
+const worked = days => Array.from({ length: days }, (_, d) => d).filter(d => d % 7 < 5).flatMap(d => Array.from({ length: 8 }, (_, h) => file(T + d * DAY + (6 + h) * H, { summary: { samples: 100, productiveShare: 0.9, poweredMinutes: 60 } })));
+const unread = (from, days) => Array.from({ length: days * 24 }, (_, h) => file(from + h * H, { summary: null }));
+
+test('with no shifts set, hours without readings do not teach that the robot is not run', () => {
+  const hours = [...worked(14), ...unread(T + 14 * DAY, 20)];
+  const r = received({ robots: robot(hours), cfg: none, now: T + 34 * DAY, days: 7, grace: 0 }).robots[0];
+  assert.deepEqual([r.expected, r.arrived, r.empty, r.silent], [40, 0, 40, true]);
+});
+
+test('a robot that has never sent a reading is silent, not fine', () => {
+  const r = received({ robots: robot(unread(T, 20)), cfg: none, now: T + 20 * DAY, days: 7, grace: 0 });
+  assert.deepEqual([r.robots[0].lastAt, r.robots[0].silent, r.robots[0].arrived], [null, true, 0]);
+  assert.match(attention({ received: r })[0].fact, /No readings/);
+});
+
+test('long silence is silence even when no hour was expected', () => {
+  // One early-morning run a fortnight ago and nothing since: no usual hours to expect.
+  const hours = [file(T + 6 * H, { summary: { samples: 100, productiveShare: 0, poweredMinutes: 60 } })];
+  const r = received({ robots: robot(hours), cfg: none, now: T + 14 * DAY, days: 7, grace: 0 });
+  assert.equal(r.robots[0].silent, true);
+  assert.match(attention({ received: r })[0].fact, /No readings for 13 days/);
+  assert.equal(received({ robots: robot(worked(5)), cfg: none, now: T + 7 * DAY + 6 * H, days: 7, grace: 0 }).robots[0].silent, false, 'a weekend is not silence');
+});
+
+test('a timed routine never calls an unknown robot fine', () => {
+  const two = [...robot(week()), { serial: 'B', name: 'Cell 2', hours: [] }];
+  assert.equal(sayDay({ robots: two, cfg, now: T + 2 * DAY }), 'no readings from Cell 2');
+  assert.equal(sayDay({ robots: robot(week()), cfg, now: T + 2 * DAY }), 'every planned hour arrived');
+  assert.equal(sayDay({ robots: [...robot(week().slice(0, -2)), two[1]], cfg, now: T + 2 * DAY }), '2 hours without readings, and no readings from Cell 2');
+});
+
+test('a machine alarm with no code of its own is not put down to the safety mode', () => {
+  const [a] = stopCodes({ files: [{ readings: [{ signal: 'condition:x', value: 'fault', t: T * 1000, assetId: 'Mill' }] }] });
+  const [b] = stopCodes({ events: [{ at: T, robot: { serial: 'A' }, kind: 'Program stopped' }] });
+  assert.deepEqual([a.machine, a.code, b.machine, b.code], [true, null, false, null]);
 });
