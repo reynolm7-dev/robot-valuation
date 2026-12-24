@@ -2209,7 +2209,6 @@ body.lensview #page>.sectabs { display: none }
 .wk-approve { position: relative }
 .wk-approve>summary { list-style: none; cursor: pointer }
 .wk-approve>summary::-webkit-details-marker { display: none }
-.wk-approve[open]>summary:not(.secondary) { background: var(--accent-hover) }
 .wk-form { display: grid; gap: 8px }
 .wk-approve .wk-form { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; width: 280px; padding: 16px; border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-float), 0 0 0 1px var(--hairline) }
 .wk-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 16px; align-items: end; margin-top: 16px; padding: 16px 0; border-block: 1px solid var(--hairline) }

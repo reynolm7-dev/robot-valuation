@@ -138,6 +138,11 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
     await go(t, 'tasks'); ok(!(await solid(t, '.wk-list')).filter(Boolean).length, 'no solid button in a row of Tasks', await solid(t, '.wk-list'));   // a closed form's button has no words yet
     ok(await t.locator('.wk-row:has(.nstep)').evaluateAll(e => e.length > 0 && e.every(li => li.querySelectorAll('.nstep').length === 1)), 'one main button to a row');
     const order = at('.wk-row[data-item^="order:"]'); ok((await order.locator('summary').innerText()).trim() === 'Make a task', 'an order can still be made a task');
+    // Opened, with the pointer elsewhere: nothing in the row itself is filled (the form it opens has its own solid button).
+    await order.locator('summary').click(); await t.mouse.move(0, 0); await t.waitForTimeout(300);
+    const filled = await order.evaluate(li => { const i = document.createElement('i'); li.append(i); const is = ['var(--accent)', 'var(--accent-hover)'].map(c => { i.style.background = c; return getComputedStyle(i).backgroundColor; }); i.remove();
+      return [...li.querySelectorAll('.wk-acts > button, .wk-acts > a, summary')].filter(e => is.includes(getComputedStyle(e).backgroundColor)).map(e => e.innerText.trim()); });
+    ok(!filled.length, 'nor in a row whose form is open', filled.join()); await order.locator('summary').click();
     await order.locator('.nstep').click(); await t.waitForSelector('#jobShareBtn'); ok(/#\/job\//.test(t.url()), '"Open the order" opens it');
     await go(t, 'tasks'); await order.locator('summary').click(); await order.locator('input[name=owner]').fill('Ben'); await order.locator('[type=submit]').click(); await wait(t);
     ok(/Owner: Ben/.test(await text(t, `${open} .wk-row`)) && await text(t, `${open} .nstep`) === 'Mark done', 'an owner typed on the row goes into the task', await text(t, open));
@@ -154,6 +159,17 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
     await t.click(`${one} .nstep`); await wait(t); ok(await dialogs(t) === 1, 'a press opens one question', `${await dialogs(t)}`);
     await t.keyboard.press('Escape'); await wait(t); ok(!(await dialogs(t)) && await t.evaluate(() => document.activeElement.matches('.nstep[data-close]')), 'and leaving it returns focus', await focus(t));
     ok(!t.errs.length, 'no uncaught error', t.errs[0]); await t.context().close();
+  });
+
+  // A row left over from before the findings record arrived: its press saves nothing and says so, and the row then moves on.
+  await part('a row that is behind', async () => {
+    const o = await spare(), c = o.context(), row = `.wk-row[data-item="${ISSUE}"]`; await go(o, `finding/${encodeURIComponent(ISSUE)}`); await o.waitForSelector('#fdAnswer'); await o.check('#fdAnswer [value=right]'); await o.click('#fdAnswer [type=submit]'); await o.waitForSelector('#fdApprove');
+    let arrive; const held = new Promise(r => { arrive = r; }); await c.route('**/chunks/findings-*.js', async r => { await held; await r.continue(); });
+    await o.evaluate(() => { location.hash = '#/overview'; }); await o.reload(); await o.waitForSelector('#ovMargin .nyi'); await go(o, 'tasks'); ok(await text(o, `${row} .nstep`) === READ, 'before the record arrives the row still asks', await text(o, row));
+    const saved = () => o.evaluate(() => Object.entries(localStorage).filter(([k]) => /work|findings/.test(k)).sort().join()), was = await saved();
+    await o.click(`${row} .nstep`); await wait(o); ok(await saved() === was && !(await dialogs(o)), 'pressing it saves nothing', await saved());
+    ok(/already answered/.test(await o.locator('#toast.on').textContent({ timeout: 1000 }).catch(() => '')), 'and says it was answered');
+    arrive(); await o.waitForTimeout(900); ok(await text(o, `${row} summary.nstep`) === 'Approve the repair', 'then the row asks to approve', await text(o, row)); ok(!o.errs.length, 'no uncaught error', o.errs[0]); await c.close();
   });
 
   // One wording on every page that shows the problem.

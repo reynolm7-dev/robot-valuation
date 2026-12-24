@@ -501,7 +501,7 @@ function recordNow() {
 // changes or an error just said; the next draw picks the record up.
 function redrawFor(list) {
   const known = new Set(fixesBeingChecked().map(issueKey)), at = document.activeElement;
-  const stands = standingOf(list), news = closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || [...known].some(k => stands.get(k) === 'new') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
+  const stands = standingOf(list), news = closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || [...known].some(k => stands.get(k) !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
   const busyNow = state.dirty || !$('msg').hidden || document.querySelector('dialog[open]') || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'));
   if (!news || busyNow) return;
   // The button or heading someone was just handed keeps the focus.
