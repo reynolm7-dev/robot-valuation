@@ -138,16 +138,16 @@ test('attention: short, low, a robot part to order, a request waiting and a late
 });
 
 test('each demo factory has something running short, something covered by a delivery, and a request waiting', async () => {
-  const { demoStock, demoParts } = await import('./stock-demo.mjs');
+  const { demoStock } = await import('./stock-demo.mjs'), { demoParts } = await import('./demo-parts.mjs');
   const orders = [{ id: 'j1', name: 'Pump housings', left: 0 }, { id: 'j2', name: 'Valve bodies', left: 1783, made: 3767 }, { id: 'j3', name: 'Bearing caps', left: 3750 }, { id: 'j4', name: 'Motor flanges', left: 4100 }];
   for (const factory of ['shop', 'packing', 'welding', 'mixed']) {
     const s = demoStock({ factory, orders, now: T, spares: factory === 'shop' ? [{ joint: 'Shoulder', part: 'Shoulder unit', leadTimeWeeks: 4, priceEur: 3400 }] : [] });
-    const check = materialCheck({ orders, parts: demoParts(factory), items: s.item, moves: s['stock-move'], purchases: s.purchase });
+    const check = materialCheck({ orders, parts: demoParts({ factory }), items: s.item, moves: s['stock-move'], purchases: s.purchase });
     assert.deepEqual([check.unchecked, check.missing], [[], []]);
     assert.equal(check.rows.filter(r => r.state === 'short').length, 1, factory);
     assert.equal(check.rows.filter(r => r.state === 'covered').length, 1, factory);
     assert.equal(s.purchase.filter(p => p.state === 'draft').length, 1);
-    const u = usedByOrder({ moves: s['stock-move'], items: s.item, parts: demoParts(factory), orders });
+    const u = usedByOrder({ moves: s['stock-move'], items: s.item, parts: demoParts({ factory }), orders });
     assert.equal(u.rows.find(r => r.order === 'j2').used, u.rows.find(r => r.order === 'j2').expected, factory);
     assert.ok(s.item.every(i => s['stock-move'].some(m => m.item === i.id && m.why === 'count')), factory);
   }

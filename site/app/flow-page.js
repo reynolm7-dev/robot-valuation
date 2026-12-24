@@ -5,7 +5,6 @@ import { state, page, pageHead, say, ask, busy, myName, dataEnd, nameOf, ppc, nu
 import { esc } from './api.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord } from './records.js';
 import { robotSeries, machineSeries, shiftNow, weekOf, ownShifts, forecast, waiting, headline, lineRoute, shiftsBack, moment, momentText, clock, checkPart, checkInstruction, partFor, linksOf } from './engine/flow.js';
-import { demoParts, demoInstructions } from './engine/demo-parts.js';
 import { agentKit, mapItems } from './command.js';
 import { planView } from './plan-view.js';
 import { floorSize, fitFloor } from './floor-view.js';
@@ -14,17 +13,14 @@ import { floorSize, fitFloor } from './floor-view.js';
 const canSave = data => !!(data.demo || data.keeps);
 async function load() {
   const data = state.data; if (!canSave(data)) return;
-  // Another page may have read these without the examples, which would then stay missing: in a demo read them again.
-  if (data.demo && data.records) { delete data.records.part; delete data.records.instruction; }
-  await loadRecords(data, ['part', 'instruction'], data.demo ? { part: demoParts(data), instruction: demoInstructions(data, dataEnd()) } : {});
-  if (!data.demo) await loadRecords(data, ['item']);
+  await loadRecords(data, ['part', 'instruction', 'item']);
 }
 const parts = () => recordsOf(state.data, 'part');
 const notes = () => recordsOf(state.data, 'instruction');
 const series = () => [...state.robots.map(r => robotSeries(r.serial, nameOf(r), r.hours, ppc())),
   ...state.machines.map(({ m }) => machineSeries(m.id, m.machine.name, m.hours))];
 const names = () => Object.fromEntries(series().map(s => [s.id, s.name]));
-// Names come from Stock's records when they have been read; without them a part is shown without material names.
+// Names come from Stock's records.
 const items = () => Object.fromEntries((state.data.records?.item || []).map(i => [i.id, i.name]));
 const tz = () => state.site.timezone;
 const day = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz(), weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');

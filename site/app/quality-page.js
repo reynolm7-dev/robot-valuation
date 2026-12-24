@@ -7,7 +7,6 @@ import { pl } from './command.js';
 import { mark } from './marks.js';
 import { hbars } from './charts.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
-import { demoRecords } from './engine/quality-demo.js';
 import { readResults, inspectionsFrom, record, passText, certState, newHold, clearHold, drift, driftText, seriesOf, readSizes, fileKey, traceBatches, attention, aboutName, sizeChart, sizeText, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, AHEAD } from './engine/quality.js';
 
 const KINDS = ['inspection', 'hold', 'certificate', 'inspection-plan', 'measure'], BIG = 5 * 1024 * 1024, MOST = 5000;
@@ -315,8 +314,7 @@ ${loose ? `<h2>Where the trace stops</h2><p>${num(loose)} checked ${pl(loose, 'p
 
 export async function modulePage(arg, sub) {
   const data = state.data, at = location.hash;
-  const seed = data.demo && !data.records?.inspection ? demoRecords({ factory: data.factory, jobs: jobs(), hours: data.hours, partsCsv: data.partsCsv, qualityCsv: data.qualityCsv, end: dataEnd() }) : {};
-  await loadRecords(data, KINDS, seed);
+  await loadRecords(data, KINDS);
   if (location.hash !== at || state.data !== data) return;   // the person has moved on
   draw = arg === 'order' && sub ? () => orderView(decodeURIComponent(sub)) : arg === 'read' ? readView : arg === 'sizes' ? () => sizesView(sub && decodeURIComponent(sub))
     : arg === 'certificates' ? certsView : arg === 'trace' ? traceView : ordersView;

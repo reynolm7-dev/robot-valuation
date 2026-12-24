@@ -26,7 +26,6 @@
 - **Hourly data.** The replay steps by the hour; only stops and alarms have their own times.
 - **Records.** `part` (other pages read it; a step may carry `also`, the other stations that can do it) and
   `instruction` (`{ about: 'station:<id>' | 'part:<id>', title, text, link }`, https links only).
-- **Trap.** `loadRecords` reads a kind once. A page that reads `part` in a demo must pass `demoParts(data)` as its seed,
-  or the examples stay missing until reload. Flow reads its own two kinds again in a demo for this reason.
+- Its example parts and instructions are shared with Stock and Profit ([[demo-examples]]).
 - **Trap.** `frameSections` turns an `h2` and what follows into a framed section that takes the `h2`'s id. Don't write
   into an element by an `h2`'s id.

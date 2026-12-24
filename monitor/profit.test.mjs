@@ -140,9 +140,8 @@ test('the setup form fills its settings and keeps every one it does not show', (
   assert.throws(() => setupSettings({}, { shifts: [{ name: 'A', from: '06:00', to: '14:00', days: [] }], people: {} }, { robots: {} }), /working day/);
 });
 
-test('the demo brings its own examples for each factory, from its own orders and robots', () => {
-  const d = demoCosting({ factory: 'shop', end: Date.parse('2026-12-24T12:00:00Z') / 1000, jobs: [job, { id: 'j2', name: 'Valve bodies', robot: 'b' }], robots: [{ serial: 'a', cycle: 60 }, { serial: 'b', cycle: 30 }], eurPerPart: 3.5 });
-  assert.equal(d.parts.length, 2); assert.ok(d.parts.every(p => d.items.some(i => i.id === p.material[0].item)));
+test('the demo brings its own costs, agreements and plans, for its own robots', () => {
+  const d = demoCosting({ factory: 'shop', end: Date.parse('2026-12-24T12:00:00Z') / 1000, robots: [{ serial: 'a', cycle: 60 }, { serial: 'b', cycle: 30 }] });
   assert.deepEqual(d.cost.map(c => c.month), ['2026-11', '2026-10']);
   assert.equal(d.agreement.length, 2); assert.equal(d.case.length, 2); assert.equal(d.case.filter(c => c.robot === 'b').length, 1);
 });

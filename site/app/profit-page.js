@@ -10,7 +10,7 @@ import { loadRecords, recordsOf, saveRecord, removeRecord } from './records.js';
 import { econTable } from './engine/economics.js';
 import { robotMoney, measured } from './engine/money.js';
 import { WEEKDAYS } from './engine/shifts.js';
-import { COSTS, monthName, monthSpend, newMonth, monthRecord, leftOut, shareParts, monthHours, costOrders, byProduct, byLine, partsLead, planSpan, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, demoCosting, attention } from './engine/profit.js';
+import { COSTS, monthName, monthSpend, newMonth, monthRecord, leftOut, shareParts, monthHours, costOrders, byProduct, byLine, partsLead, planSpan, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, attention } from './engine/profit.js';
 
 const $ = id => document.getElementById(id);
 const TABS = [['', 'Orders'], ['parts', 'Parts and lines'], ['costs', 'Costs and leases'], ['next', 'Next robot'], ['setup', 'Setup']];
@@ -23,28 +23,13 @@ const own = () => state.data.demo || state.data.keeps;   // whether this site ca
 const table = (head, rows, cls = '') => `<div class="tablewrap"><table class="ftable stack-sm ${cls}"><thead><tr>${head.map(h => `<th scope="col"${h.startsWith('#') ? ' class="n"' : ''}>${h.replace(/^#/, '')}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 
 // ---- What the page works from ------------------------------------------------------------------------------------
-// part, item and stock-move are other pages' records. They are read without being held, so the page that owns them still
-// brings its own examples when it is opened.
-async function shared(data, kinds) {
-  const had = kinds.filter(k => data.records?.[k]);
-  await loadRecords(data, kinds);
-  const out = Object.fromEntries(kinds.map(k => [k, recordsOf(data, k)]));
-  for (const k of kinds) if (!had.includes(k)) delete data.records[k];
-  return out;
-}
 const lineOf = serial => state.data.settings.lineOf?.[serial] || null;
 async function gather() {
   // A real site's now is today, so a silent robot doesn't stop the clock; a demo's is the end of its data.
   const data = state.data, end = data.demo ? dataEnd() : Date.now() / 1000, robots = state.robots.map(r => ({ serial: r.serial, name: nameOf(r), hours: r.hours, cfg: state.site, line: lineOf(r.serial) }));
-  const jobs = jobRows(), demo = data.demo ? demoCosting({ factory: data.factory, end, jobs: jobs.map(j => j.job), robots, eurPerPart: +data.settings.eurPerPart || 1 }) : null;
-  let other = { part: [], item: [], 'stock-move': [] };
-  if (own()) {
-    await loadRecords(data, ['cost', 'agreement', 'case'], demo ? { cost: demo.cost, agreement: demo.agreement, case: demo.case } : {});
-    other = await shared(data, ['part', 'item', 'stock-move']);
-  }
-  // In a demo, a part or item nobody has made yet is the example one.
-  const fill = (saved, made, key) => [...saved, ...(made || []).filter(x => !saved.some(y => y[key] === x[key]))];
-  const parts = fill(other.part, demo?.parts, 'name'), items = fill(other.item, demo?.items, 'id');
+  const jobs = jobRows();
+  if (own()) await loadRecords(data, ['cost', 'agreement', 'case', 'part', 'item', 'stock-move']);
+  const parts = recordsOf(data, 'part'), items = recordsOf(data, 'item');
   // The cost of a robot's planned hour, as Financials has it.
   const all = state.robots.length ? allRows() : { rows: [] }, per = state.robots.length ? costsOf(all.rows).per : [];
   const rates = Object.fromEntries(per.map(x => [x.row.id, { perHour: x.perHour, typical: x.typical.price || x.typical.run }]));
@@ -54,7 +39,7 @@ async function gather() {
   const counted = jobs.map(j => { const from = at(j.job.start || ''); return { job: j.job, made: j.p.made || 0, status: j.p.status, from: from <= end ? from : null, to: j.p.status === 'done' ? j.p.eta : end }; });
   const orders = shareParts(counted, robots, ppc(), end);
   const stations = Object.fromEntries((data.machines || []).map(h => [h.machine?.id, h.machine?.name]));
-  const costed = costOrders(orders, { robots, rates, parts, items, moves: other['stock-move'], months, cellHoursAMonth, eurPerPart: +data.settings.eurPerPart || null, stations });
+  const costed = costOrders(orders, { robots, rates, parts, items, moves: recordsOf(data, 'stock-move'), months, cellHoursAMonth, eurPerPart: +data.settings.eurPerPart || null, stations });
   return { data, end, robots, orders: costed, months, agreements, cases, cellHoursAMonth, lines: [...new Set(Object.values(data.settings.lineOf || {}))] };
 }
 
@@ -160,7 +145,7 @@ ${months.length ? table(['Month', ...COSTS.map(([, l]) => `#${l}`), '#Total', '#
 <details class="pf-add"${edit || !months.length ? ' open' : ''}><summary>${edit ? `Change ${esc(monthName(edit.month))}` : 'Add a month'}</summary>
 <form id="pfMonth"><div class="formgrid">${field('month', 'Month', edit?.month || next, `type="month" required${edit ? ' readonly' : ''}`)}${COSTS.map(([k, l]) => field(k, `${l}, €`, edit?.[k] ?? '')).join('')}${field('share', 'Share the robot cells carry, %', edit?.share ?? 100, 'type="number" min="0" max="100" step="1"')}</div>
 <p class="small muted">Leave out what the robots themselves cost (their price, upkeep, software, power) and lease or loan payments for them: those are counted from <a href="#/financials">Financials</a>. Materials are kept for the record; an order's material comes from its parts. The share is for a factory where much of the work is done away from the robots.</p>
-<p class="row"><button>Save the month</button></p></form></details>
+<p class="small" id="pfOver" role="status"></p><p class="row"><button>Save the month</button></p></form></details>
 <h2>Leases and loans</h2>
 ${W.agreements.length ? table(['Name', '#A month', '#Paid by now', '#Still to pay', 'Ends', 'Remove'], ags, 'pf-agreements') : '<div class="empty"><b>No lease or loan entered.</b> Add one from its contract to see what is still to pay and when it ends.</div>'}
 <p class="small muted">Paid and still to pay are worked out from the dates, as if each payment was made on its day. Halberd doesn't see the payments.</p>
@@ -182,6 +167,8 @@ ${field('deposit', 'Deposit, €')}${field('final', 'Due at the end, €')}${fie
   form.elements.month.onchange = () => { const kept = months.find(m => m.month === form.elements.month.value);
     // What the person typed stays in its field; the rest shows what is kept.
     if (kept || loaded) for (const k of keys) { const i = form.elements[k], typed = i.value !== '' && i.value !== i.defaultValue ? i.value : null; i.defaultValue = kept?.[k] ?? (k === 'share' ? 100 : ''); i.value = typed ?? i.defaultValue; }
+    const over = kept ? COSTS.filter(([k]) => +kept[k] > 0 && form.elements[k].value !== '' && +form.elements[k].value !== +kept[k]).map(([k, l]) => `${l} is ${eur(+kept[k])} now`) : [];
+    $('pfOver').textContent = over.length ? `${monthName(kept.month)} already has figures, and saving replaces them with yours: ${over.join(', ')}.` : '';
     loaded = !!kept; form.parentElement.querySelector('summary').textContent = kept ? `Change ${monthName(kept.month)}` : 'Add a month'; };
   form.onsubmit = e => { e.preventDefault(); const month = form.elements.month.value;
     if (!/^\d{4}-\d{2}$/.test(month)) return say('Give the month as year and month, like 2026-11.', true);

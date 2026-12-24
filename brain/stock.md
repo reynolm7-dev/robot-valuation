@@ -19,6 +19,4 @@
 
 ## Traps
 
-- Parts belong to Flow. The page reads them and then drops `data.records.part`, so it does not keep a list without Flow's
-  examples. While no part has material, the demo uses `demoParts()`, whose item ids (`st-…`) are this area's. Flow's
-  example material must name those ids, or the demo's material check finds nothing to match.
+- Parts belong to Flow; Stock reads the material in each. In a demo both get the same examples ([[demo-examples]]).

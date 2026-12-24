@@ -2,7 +2,7 @@
 // saving at once can't undo each other's work, unlike the settings, which are saved whole. Loaded with the pages that use it.
 //   A record is { id, ...what the page keeps }; kind says which list it is in. by, at and rev are set when it is saved.
 // On a real site they are in the table of supabase/records.sql. In a demo they stay in this browser, on top of the example
-// records the page brings (seed), and nothing is sent anywhere.
+// records of examples.js, and nothing is sent anywhere.
 import { rpc } from './api.js';
 import { logActivity } from './data.js';
 import { sayWhoSaved, mergeSeed, refusal, FIXED } from './engine/records.js';
@@ -11,10 +11,14 @@ const KEY = data => `halberd.demo.records.${data.factory}`;
 const kept = data => { try { return JSON.parse(localStorage.getItem(KEY(data))) || {}; } catch { return {}; } };
 const mine = data => data.records ||= {};
 
-// The records of these kinds, read once and then held in data.records. seed: { [kind]: [record] }, the demo's examples.
+// The records of these kinds, read once and then held in data.records. seed: { [kind]: [record] }, examples only this page has.
 export async function loadRecords(data, kinds, seed = {}) {
   const want = kinds.filter(k => !mine(data)[k]); if (!want.length) return data.records;
-  if (data.demo) { const saved = kept(data); for (const k of want) data.records[k] = mergeSeed(seed[k] || [], saved[k] || {}); return data.records; }
+  if (data.demo) {
+    const made = await (await import('./examples.js')).examples(data, want), saved = kept(data);
+    for (const k of want) data.records[k] ||= mergeSeed(seed[k] || made[k] || [], saved[k] || {});
+    return data.records;
+  }
   const rows = await rpc('monitor_list_records', { p_site: data.id, p_kinds: want });
   for (const k of want) data.records[k] = rows.filter(r => r.kind === k).map(r => ({ ...r.body, id: r.id, by: r.by, at: r.at, rev: r.rev }));
   return data.records;

@@ -333,20 +333,11 @@ export function attention({ orders = [], agreements = [], months = [], now }) {
 }
 
 // ---- The demo's examples ---------------------------------------------------------------------------------------
-// Made-up figures for the four demo factories, sized from each one's own orders and value of a part. They are examples.
+// Made-up figures for the four demo factories. They are examples.
 const DEMO_MONTHS = { shop: [13800, 2600, 7900, 1300, 900], packing: [12400, 3100, 6200, 0, 1100], welding: [21800, 3400, 11800, 2600, 1500], mixed: [46000, 9500, 38000, 4200, 5200] };
-// For each of the four orders a demo runs, the price as a share of the factory's value of a part (null: use that value),
-// and its material as a share of it.
-const DEMO_PARTS = [[null, 0.46], [0.66, 0.55], [0.6, 0.5], [1.3, 0.62]];
-export function demoCosting({ factory, end, jobs = [], robots = [], eurPerPart = 1 }) {
-  const iso = t => new Date(t * 1000).toISOString().slice(0, 10), today = iso(end), parts = [], items = [];
-  jobs.forEach((j, k) => {
-    if (parts.some(p => p.name === j.name)) return;
-    const own = robots.find(r => r.serial === j.robot) || robots.at(-1), [p, m] = DEMO_PARTS[k % DEMO_PARTS.length];
-    items.push({ id: `demo-item-${k}`, name: `${j.name.toLowerCase()} blank`, unit: 'each', use: 'material', cost: cents(eurPerPart * m) });
-    parts.push({ id: `demo-part-${k}`, name: j.name, price: p == null ? null : cents(eurPerPart * p), material: [{ item: `demo-item-${k}`, qty: 1 }],
-      route: robots.filter(r => own && r.line === own.line).map(r => ({ station: r.serial, minutes: null })) });
-  });
+// The parts' prices and material are in demo-parts.mjs and stock-demo.mjs.
+export function demoCosting({ factory, end, robots = [] }) {
+  const iso = t => new Date(t * 1000).toISOString().slice(0, 10), today = iso(end);
   const d = new Date(end * 1000), back = k => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - k, 1)).toISOString().slice(0, 7);
   const [wages, rent, materials, outside, other] = DEMO_MONTHS[factory] || DEMO_MONTHS.shop;
   const cost = [1, 2].map(k => ({ id: `cost-${back(k)}`, month: back(k), wages: k === 1 ? wages : Math.round(wages * 0.97), rent, materials, outside, other, share: 100 }));
@@ -361,5 +352,5 @@ export function demoCosting({ factory, end, jobs = [], robots = [], eurPerPart =
   };
   const cases = [c('demo-case-next', 'One more cell', null, 60000, [45, 65, 85], addMonths(today, -1))];
   if (was) cases.push(c('demo-case-was', `${was.name}, before it went in`, was.serial, 64000, [50, 65, 80], addMonths(today, -15)));
-  return { parts, items, cost, agreement, case: cases };
+  return { cost, agreement, case: cases };
 }

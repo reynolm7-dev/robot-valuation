@@ -35,6 +35,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.fill('#pfMonth [name=outside]', '77'); await p.fill('#pfMonth [name=month]', '2026-11');
     ok(await p.inputValue('#pfMonth [name=outside]') === '77', `${width}: choosing a kept month keeps what was typed`);
     ok(await p.inputValue('#pfMonth [name=wages]') === '13800' && /Change November/.test(await p.locator('.pf-add summary >> nth=0').innerText()), `${width}: a month that exists loads its figures`);
+    ok(/^November( 2026)? already has figures, and saving replaces them with yours: Outside work is €1,300 now\.$/.test(await p.innerText('#pfOver')), `${width}: it says which kept figure the typed one replaces`);
     await p.fill('#pfMonth [name=other]', '950'); await p.click('#pfMonth button'); await p.waitForFunction(() => /€950/.test(document.querySelector('.pf-months').innerText));
     ok(/€13,800/.test(await text()) && /€2,600/.test(await text()), `${width}: saving it keeps what was not touched`);
     await p.click('.pf-add summary >> nth=0');

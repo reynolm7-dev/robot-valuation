@@ -6,7 +6,7 @@ import { page, pageHead, state, say, ask, busy, words, dataEnd, serviceOf } from
 import { allRows, safetyIncidents, fleetEnd } from './command.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
 import { serviceAsk } from './engine/insights.js';
-import { SKILLS, cleanPerson, coverage, attention as teamAttention, demoRecords } from './engine/people.js';
+import { SKILLS, cleanPerson, coverage, attention as teamAttention } from './engine/people.js';
 import { cleanIncident, cleanAssessment, cleanAcceptance, cleanTooling, cleanLife, latestAssessments, reviewState, limitRows, LIMITS, safetyCounts, monthReport, monthOf, attention as safetyAttention, longDate, machineChoices } from './engine/safetylog.js';
 import { mark } from './marks.js';
 import { esc } from './api.js';
@@ -19,7 +19,7 @@ const endOf = () => dataEnd() || fleetEnd(state.data.fleet) || Date.now() / 1000
 const todayOf = () => dayIn(state.data.demo ? endOf() : Date.now() / 1000);
 const short = d => d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
 const monthName = m => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-IE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const load = assets => loadRecords(state.data, KINDS, state.data.demo ? demoRecords(state.data.factory, assets, endOf()) : {});
+const load = () => loadRecords(state.data, KINDS);
 const all = kind => recordsOf(state.data, kind);
 const subjectOf = asset => asset?.kind === 'arm' ? `robot:${asset.id}` : 'site';
 
@@ -212,7 +212,7 @@ export async function machineBlock(el, id) {
   if (!el) return;
   try {
     const assets = assetsOf(), asset = assets.find(a => a.id === id); if (!asset) return;
-    await load(assets);
+    await load();
     const draw = focus => { if (!el.isConnected) return; el.innerHTML = machineHtml(asset); bindMachine(el, asset, draw); if (focus) el.querySelector(focus)?.focus(); };
     draw();
   } catch (e) { el.innerHTML = `<p class="muted">These records could not be read. ${esc(e.message)}</p>`; }
@@ -269,7 +269,7 @@ let showAll = false, step = null;   // step: a row's next step, waiting for its 
 export async function modulePage(arg, sub) {
   const data = state.data, view = ['safety', 'machines', 'report'].includes(arg) ? arg : '', id = sub && decodeURIComponent(sub.split('?')[0]);
   const assets = assetsOf();
-  await load(assets);
+  await load();
   if (state.data !== data) return;
   const draw = (focus, keep = null) => {
     const today = todayOf(), asset = view === 'machines' && id ? assets.find(a => a.id === id) : null, needs = needsOf(assets, today);

@@ -1,7 +1,7 @@
 // app engine
 // Example stock for the four demo factories: items, counts, moves, suppliers and purchase requests, sized from what each
 // factory's open orders still have to make, so every demo has one item running short, one delivery on its way, one request
-// waiting and a robot part to think about. The example parts stand in only while the Flow page has none (stock-page.js).
+// waiting and a robot part to think about. What one piece takes is in demo-parts.mjs too: the two say the same.
 const DAY = 86400;
 // For each order: its material and how much one piece takes. cover: the share of the need that is in stock.
 const item = (id, name, unit, place, supplier, cost, leadDays, more = {}) => ({ id, name, unit, use: 'material', min: null, place, supplier, cost, costBasis: 'paid', leadDays, ...more });
@@ -14,7 +14,8 @@ const MACHINING = {
   counts: { 'st-oil': 35, 'st-insert': 46 }, ask: ['st-oil', 100],
 };
 const EXAMPLES = {
-  shop: { ...MACHINING, spare: { name: null, other: ['Gripper finger pads', 4, 38] } },
+  // The shop's parts are small: its castings cost less than the mixed factory's.
+  shop: { ...MACHINING, items: MACHINING.items.map(i => ({ ...i, cost: { 'st-housing': 1.6, 'st-valve': 1.9 }[i.id] ?? i.cost })), spare: { name: null, other: ['Gripper finger pads', 4, 38] } },
   mixed: { ...MACHINING, spare: { name: null, other: ['Gripper finger pads', 4, 38] } },
   packing: {
     from: ['Example Cartons', 'Example Film', 'Example Labels'],
@@ -33,8 +34,6 @@ const EXAMPLES = {
     counts: { 'st-gas': 2, 'st-tip': 120 }, ask: ['st-gas', 6], spare: { name: null, other: ['Wire feed liner', 5, 24] },
   },
 };
-export const demoParts = factory => (EXAMPLES[factory] || EXAMPLES.shop).orders.map(([name, id, qty], k) => ({ id: `st-ex-${k}`, name, route: [], material: [{ item: id, qty }], price: null }));
-
 // orders: [{ id, name, left, made }], the factory's own. now: the end of the demo's data. spares: its settings' wear parts.
 export function demoStock({ factory, orders = [], now, spares = [] }) {
   const F = EXAMPLES[factory] || EXAMPLES.shop;
