@@ -67,24 +67,26 @@ function outputPage() {
   const one = !!shellData().line?.one, out = rows.at(-1), wait = waitingList(now, stations);
   const worst = w => w.stalled ? Infinity : w.hours || 0;
   const known = wait.filter(w => w.pile != null).sort((a, b) => worst(b) - worst(a)), unknown = wait.filter(w => w.pile == null);
-  const pile = known.find(piled);
+  const pile = known.find(piled), halted = unknown.filter(w => w.stopped);
   const span = out.span, what = span && `${span.running ? 'the' : 'the next'} ${shiftName(span)}`;
   const whenIs = x => !x ? '' : x.running ? `${shiftName(x)}, ends ${clock(x.to, tz())}` : `${shiftName(x)}, starts ${day(x.from)} at ${clock(x.from, tz())}`;
   const said = !span ? 'No working hours are planned, so there is nothing to forecast.'
     : out.shift.expected == null ? `${esc(out.s.name)}: ${esc(out.shift.why)}.`
       : `At this pace ${esc(out.s.name)} ends ${esc(what)} at about ${num(out.shift.expected)} parts${out.shift.low != null && out.shift.low !== out.shift.high ? `, likely ${num(out.shift.low)} to ${num(out.shift.high)}` : ''}.`;
-  const lead = `${said}${!pile ? '' : pile.current ? ` Parts are piling up before ${esc(pile.toName)}.` : ` Parts were piling up before ${esc(pile.toName)} at the end of its last shift.`}`;
+  const lead = `${said}${!pile ? (halted.length ? ` ${esc(halted[0].toName)} has made nothing since ${esc(halted[0].stopped.said)}.` : '') : pile.current ? ` Parts are piling up before ${esc(pile.toName)}.` : ` Parts were piling up before ${esc(pile.toName)} at the end of its last shift.`}`;
   const table = `<div class="tablewrap"><table class="ftable stack-sm fl-out"><thead><tr><th scope="col">Robot</th><th scope="col">Shift, now or next</th><th scope="col">Made so far</th><th scope="col">End of that shift</th><th scope="col">This week so far</th><th scope="col">End of this week</th></tr></thead>
 <tbody>${rows.map(r => `<tr><th scope="row"><a href="${stationLink(r.s.id)}">${esc(r.s.name)}</a></th><td>${esc(whenIs(r.span))}</td><td>${madeCell(r.shift)}</td><td>${ending(r.shift)}</td><td>${madeCell(r.week)}</td><td>${ending(r.week)}</td></tr>`).join('')}</tbody></table></div>`;
   const basis = `<details class="small muted fl-how"><summary>How these are worked out</summary><p>Parts are robot cycles${ppc() > 1 ? ` times ${ppc()} parts a cycle` : ''}. To what was made so far, Halberd adds the planned hours still to come at the average planned hour of the last 28 days. "Likely" is the range 8 in 10 past stretches of that many planned hours fell in, widened where needed to take in the forecast. With little history it rests on as few as 8 overlapping stretches. In the hours behind that average and the range, an hour with no reading counts as nothing made. Holidays, orders running out and new faults aren't known.</p></details>`;
   const lineSays = rows.length < 2 ? '' : `<p class="small muted">${one ? `These robots count as one line, so the line makes what ${esc(out.s.name)} counts. Don't add the rows together.` : 'These robots aren\'t one line, so each is forecast on its own and nothing is added up.'}</p>`;
   const waitRows = `<div class="tablewrap"><table class="ftable stack-sm"><thead><tr><th scope="col">Waiting for</th><th scope="col">Waiting, by the counts</th><th scope="col">Work waiting</th><th scope="col">How sure</th></tr></thead>
-<tbody>${known.map(w => `<tr><th scope="row"><a href="${stationLink(w.to)}">${esc(w.toName)}</a><span class="small muted">from ${esc(w.fromName)}, since ${esc(day(w.since))} ${clock(w.since, tz())}</span></th><td>${w.pile ? `<b>About ${num(w.pile)}</b> parts` : 'None that the counts show'}${w.gaps ? silent(w.gaps) : ''}</td><td>${w.stalled ? 'The station made nothing this shift' : w.pile ? `About ${hoursText(w.hours)}` : 'None'}</td><td>${w.sure === 'fairly' ? 'Fairly sure' : 'A rough count'}<span class="small muted">The two counts agreed within ${w.sure === 'fairly' ? 5 : 15}% over 14 days</span></td></tr>`).join('')}</tbody></table></div>
+<tbody>${known.map(w => `<tr><th scope="row"><a href="${stationLink(w.to)}">${esc(w.toName)}</a><span class="small muted">from ${esc(w.fromName)}, since ${esc(day(w.since))} ${clock(w.since, tz())}</span></th><td>${w.pile ? `<b>About ${num(w.pile)}</b> parts` : 'None that the counts show'}${w.gaps ? silent(w.gaps) : ''}</td><td>${w.stalled ? `The station ${w.long ? `has made nothing since ${esc(w.stopped.said)}` : w.current ? 'made nothing this shift' : 'made nothing in its last shift'}` : w.pile ? `About ${hoursText(w.hours)}` : 'None'}</td><td>${w.sure === 'fairly' ? 'Fairly sure' : 'A rough count'}<span class="small muted">The two counts agreed within ${w.sure === 'fairly' ? 5 : 15}% over 14 days</span></td></tr>`).join('')}</tbody></table></div>
 <p class="small muted">Parts into one station less parts out of the next, hour by hour, over the shift now running or the last one both worked. The counts leave out what was already waiting at its start, scrap, parts moved by hand and any counter that reads low or high.</p>`;
-  const why = unknown.length ? `<ul class="fl-why">${unknown.map(w => `<li><b>${esc(w.fromName)} to ${esc(w.toName)}.</b> ${esc(w.why)}.</li>`).join('')}</ul>` : '';
+  // A stopped station is said in the open, never folded away with the other moves that can't be counted.
+  const line = w => `<li><b>${esc(w.fromName)} to ${esc(w.toName)}.</b> ${esc(w.why)}.</li>`, rest = unknown.filter(w => !w.stopped);
+  const stops = halted.length ? `<ul class="fl-why">${halted.map(line).join('')}</ul>` : '', why = rest.length ? `<ul class="fl-why">${rest.map(line).join('')}</ul>` : '';
   const waitBody = !wait.length ? (canSave(data) ? `<div class="empty"><b>No move between stations is known yet.</b> Waiting is counted along a part's route. <a href="#/flow/parts">Add a part</a> with its steps.</div>` : '')
-    : known.length ? `${waitRows}${why ? `<details class="fl-how"><summary>${unknown.length === 1 ? 'One move where it can\'t be known' : `${words(unknown.length, true)} moves where it can't be known`}</summary>${why}</details>` : ''}`
-      : `<p>What waits can't be worked out here. It needs two stations where everything from one goes to the other, with counts that agree.</p>${why}`;
+    : known.length ? `${stops}${waitRows}${why ? `<details class="fl-how"><summary>${rest.length === 1 ? 'One move where it can\'t be known' : `${words(rest.length, true)} moves where it can't be known`}</summary>${why}</details>` : ''}`
+      : `<p>What waits can't be worked out here. It needs two stations where everything from one goes to the other, with counts that agree.</p>${stops}${why}`;
   draw('', { lead }, `<section><h2>Where the shift and week will end</h2>${table}${lineSays}${basis}</section>${waitBody && `<section><h2>Waiting between stations</h2>${waitBody}</section>`}`);
 }
 
@@ -98,7 +100,7 @@ function partsPage(focus = null) {
   const data = state.data, n = names(), list = [...parts()].sort((a, b) => a.name.localeCompare(b.name)), its = items(), named = Object.keys(its).length > 0;
   const lead = list.length ? `${words(list.length, true)} ${list.length === 1 ? 'part has' : 'parts have'} a route through the factory.` : 'No parts yet. A part is what you make and the steps it takes.';
   const table = list.length ? `<div class="tablewrap"><table class="ftable stack-sm fl-parts"><thead><tr><th scope="col">Part</th><th scope="col">Steps, in order</th>${named ? '<th scope="col">Material</th>' : ''}<th scope="col">Price a piece</th><th scope="col"><span class="vh">Actions</span></th></tr></thead>
-<tbody>${list.map(p => `<tr><th scope="row">${esc(p.name)}</th><td><ol class="fl-steps">${p.route.map(s => stepLine(s, n)).join('')}</ol></td>${named ? `<td>${p.material?.length ? p.material.map(m => its[m.item] ? `${esc(String(m.qty))} × ${esc(its[m.item])}` : '').filter(Boolean).join('<br>') : '<span class="muted">None listed</span>'}</td>` : ''}<td>${p.price == null ? '<span class="muted">Not set</span>' : `€${esc(Number(p.price).toFixed(2))}`}</td>
+<tbody>${list.map(p => `<tr><th scope="row">${esc(p.name)}</th><td><ol class="fl-steps">${p.route.map(s => stepLine(s, n)).join('')}</ol></td>${named ? `<td>${p.material?.length ? p.material.map(m => `${esc(String(m.qty))} × ${its[m.item] ? esc(its[m.item]) : 'an item not in Stock'}`).join('<br>') : '<span class="muted">None listed</span>'}</td>` : ''}<td>${p.price == null ? '<span class="muted">Not set</span>' : `€${esc(Number(p.price).toFixed(2))}`}</td>
 <td><button type="button" class="quiet small" data-edit="${esc(p.id)}">Edit<span class="vh"> ${esc(p.name)}</span></button></td></tr>`).join('')}</tbody></table></div>` : '';
   const byAbout = [...notes()].sort((a, b) => String(aboutName(a.about, n)).localeCompare(String(aboutName(b.about, n))) || a.title.localeCompare(b.title));
   const noteTable = byAbout.length ? `<ul class="fl-notes">${byAbout.map(x => `<li><div><span class="small muted">${esc(aboutName(x.about, n) || 'Something no longer on this site')}</span>${noteHtml(x)}</div>
@@ -258,12 +260,14 @@ export async function stationLinks(box, id) {
   const keeps = canSave(state.data), link = k => `<a href="${stationLink(k)}">${esc(n[k] || k)}</a>`;
   const row = (label, list, more = '') => list.length ? `<dt>${label}</dt><dd>${list.join(', ')}${more}</dd>` : keeps ? `<dt>${label}</dt><dd><span class="muted">None recorded</span></dd>` : '';
   const partIds = new Set(L.parts.map(p => `part:${p.id}`));
-  box.innerHTML = `<p class="fsec">Linked to</p><dl class="ws-dl">${L.robot ? `<dt>Gripper</dt><dd>${L.gripper ? `${L.gripper} <span class="muted">(from what its monitor measures)</span>` : '<span class="muted">Not known</span>'}</dd>` : ''}
+  const rows = `${L.robot ? `<dt>Gripper</dt><dd>${L.gripper ? `${L.gripper} <span class="muted">(from what its monitor measures)</span>` : '<span class="muted">Not known</span>'}</dd>` : ''}
 ${row(L.robot ? 'Machine' : 'Robot', L.machines.map(link), ' <span class="muted">(by name)</span>')}
 ${L.line.length ? row('Line', L.line.map(link), ' <span class="muted">(as listed in Settings)</span>') : keeps ? '<dt>Line</dt><dd><span class="muted">Not in a line</span></dd>' : ''}
 ${row('Takes parts from', L.previous.map(link))}${row('Passes parts to', L.next.map(link))}
 ${row('Parts', L.parts.map(p => `<a href="#/flow/parts">${esc(p.name)}</a>`))}
-${row('Orders', L.orders.map(j => `<a href="#/job/${encodeURIComponent(j.id)}">${esc(j.name)}</a>`))}</dl> ${canSave(state.data) ? `<p class="fsec">Instructions</p>${notesBlock(notes().filter(x => x.about === `station:${id}` || partIds.has(x.about)))}` : ''}`;
+${row('Orders', L.orders.map(j => `<a href="#/job/${encodeURIComponent(j.id)}">${esc(j.name)}</a>`))}`;
+  // With nothing to say, no heading either.
+  box.innerHTML = `${rows.trim() ? `<p class="fsec">Linked to</p><dl class="ws-dl">${rows}</dl> ` : ''}${canSave(state.data) ? `<p class="fsec">Instructions</p>${notesBlock(notes().filter(x => x.about === `station:${id}` || partIds.has(x.about)))}` : ''}`;
 }
 export async function jobFlow(box, job) {
   if (!canSave(state.data)) return;

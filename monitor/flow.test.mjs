@@ -56,7 +56,7 @@ test('what waits is counted only where one station feeds one other', () => {
   assert.ok(linkPairs([part('p', 'a', 'b'), part('q', 'b')])[0].split, 'a part that starts at b also feeds it');
 });
 
-test('waiting is at least what went in and did not come out since the shift started', () => {
+test('waiting is what went in and did not come out since the shift started', () => {
   const now = mon + 14 * DAY + 11 * H;
   const a = series(k => k >= 80 ? 12 : 10, mon, now, 'a'), b = series(() => 10, mon, now, 'b');
   const [w] = waiting({ parts: [part('p', 'a', 'b')], stations: [a, b], now, cfg });
@@ -209,4 +209,51 @@ test('each demo part uses the Stock page\'s item and quantity', () => {
     welding: [['st-w1', 1], ['st-w2', 1], ['st-tube', 0.08], ['st-plate', 1]] };
   want.mixed = want.shop;
   for (const [factory, list] of Object.entries(want)) assert.deepEqual(demoParts({ factory }).map(p => p.material.map(m => [m.item, m.qty])), list.map(x => [x]), factory);
+});
+
+// Fix round 2: a long stop must never drop out.
+const wed = mon + 16 * DAY + 12 * H, P = [part('p', 'a', 'b')];
+const at = (days, h = 8) => mon + days * DAY + h * H;
+const both = (fb, now, id) => [series(() => 10, mon, now, 'a'), (() => { const s = series(() => 10, mon, now, 'b'); for (const [t, h] of s.hours) h.n = fb(t); return s; })()];
+const judge = (stations, now = wed, c = cfg) => { const [w] = waiting({ parts: P, stations, now, cfg: c }); return [w, attention({ waiting: [w], stations: [] })]; };
+
+test('a stop of two full days and today is counted from where it began', () => {
+  const [w, list] = judge(both(t => t >= at(14) ? 0 : 10, wed));
+  assert.deepEqual([w.pile, w.stalled, w.since, w.stopped?.since], [200, true, at(14), at(14)], w.why);
+  assert.match(w.stopped.said, /21 Dec.*08:00/);
+  assert.match(list[0].fact, /About 200 .*made nothing since .*21 Dec.*already waiting.*counter/);
+});
+
+test('a stop of a week is counted from where it began', () => {
+  const [w, list] = judge(both(t => t >= at(9) ? 0 : 10, wed));
+  assert.deepEqual([w.pile, w.since, w.stopped?.since], [440, at(9), at(9)], w.why);
+  assert.equal(list.length, 1);
+});
+
+test('round-the-clock shifts: a three day stop is counted', () => {
+  const c = siteSettings({ timezone: 'UTC', shifts: ['06:00', '14:00', '22:00'].map((from, k, all) => ({ name: `S${k}`, from, to: all[(k + 1) % 3] })) });
+  const now = at(14, 12), line = (f, id) => { const m = new Map(); for (let t = mon; t < now; t += H) m.set(t, { n: f(t), share: 0.9, stops: [] }); return { id, name: id.toUpperCase(), hours: m }; };
+  const [w, list] = judge([line(() => 10, 'a'), line(t => t >= at(11, 12) ? 0 : 10, 'b')], now, c);
+  assert.deepEqual([w.pile, w.since], [720, at(11, 12)], w.why);
+  assert.equal(list.length, 1);
+});
+
+test('two stations that do not pass the same parts still say so, and a long stop is still shown', () => {
+  const [w, list] = judge(both(t => t >= at(14) ? 0 : 5, wed));
+  assert.equal(w.pile, null); assert.match(w.why, /made nothing since .*21 Dec.*one for one/);
+  assert.match(list[0]?.fact || '', /B has made nothing since .*21 Dec/);
+});
+
+test('a stop that leaves too few days to match them says so and still warns', () => {
+  for (const from of [at(1), mon]) {
+    const [w, list] = judge(both(t => t >= from ? 0 : 10, wed));
+    assert.equal(w.pile, null); assert.match(w.why, /made nothing since .*too few/i);
+    assert.equal(list.length, 1, w.why);
+  }
+});
+
+test('a step another station can also do names it sensibly when that is the station before', () => {
+  const p = { name: 'p', route: [{ station: 'a' }, { station: 'b', also: ['a'] }] };
+  const [w] = waiting({ parts: [p], stations: both(() => 10, wed), now: wed, cfg });
+  assert.doesNotMatch(w.why, /A also passes parts to A/); assert.match(w.why, /can also do the step after/);
 });
