@@ -5,6 +5,7 @@
 import { matchProblem, matchDecision } from './engine/factnotes.js';
 import { findingHref, issueKey } from './engine/steps.js';
 import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, closeTask } from './engine/work.js';
+import { nextStep } from './engine/nextstep.js';
 import { takeUp, settle, countsText } from './engine/inbox.js';
 import { saveLists } from './data.js';
 import { esc, plain } from './api.js';
@@ -20,16 +21,18 @@ function investigations(siteKey) {
   } catch { return []; }
 }
 
+const stillOpen = (kit, list) => { const no = new Set(kit.closed().map(issueKey)); return list.filter(s => !no.has(issueKey(s.issue))); };
 // What George suggests: the site's insights (lines short, Act now findings, orders that will be late, spare time), then the
 // robots' Watch findings to make three, so Tasks and the shift note on George's page always show the same jobs. Nothing while
 // George is off.
 // facts: the site's factory notes. A suggestion on the same robot as an open known problem, with a word in common,
 // carries that note as `known` (engine/factnotes.js matchProblem), so it is shown as already known. One that a decision
 // still in force covers carries it as `decided` (matchDecision) and is held back the same way until the review date.
+// One about a problem somebody closed as no problem is left out here and on the problem's own record (stillOpen).
 export function jobSuggestions(kit, facts = []) {
   if (kit.agentOff) return [];
-  const sugg = suggestionsFrom(kit.list);
-  const watch = (kit.actx?.rows || []).flatMap(r => checkSuggestions(r));
+  const sugg = stillOpen(kit, suggestionsFrom(kit.list));
+  const watch = stillOpen(kit, (kit.actx?.rows || []).flatMap(r => checkSuggestions(r)));
   // Watch findings only top the list up to three, as the old assistant's page did, so the list stays a short to-do list.
   const all = [...sugg, ...watch.filter(w => !sugg.some(s => s.key === w.key)).slice(0, Math.max(0, 3 - sugg.length))];
   const problems = facts.filter(f => f.kind === 'problem' && f.status === 'open');
@@ -61,14 +64,16 @@ export function markWaiting(c) {
 // Someone takes on an item of the inbox, from any page: one task for it, saved at once. A problem nobody has confirmed yet asks
 // first whether it is real (repair.js), and both are saved as one change. Resolves { task, undo }, { wrong: true, undo } when it
 // is no problem after all, or null when the question was left. undo() takes back the task and the answer together, and throws
-// when that can't be saved. answer: what they already said ("wrong" from "Not a problem"); when the finding was answered
-// before, { answered: true }, and its own page has what can still be done. asked: the press was for the question, so with
-// nothing left to ask it is { answered: true } too, and nothing is saved.
+// when that can't be saved. answer: what they already said ("wrong" from "Not a problem"). asked: the press was for the
+// question. With nothing left to ask either saves nothing and gives { past: true }, with who answered it before (by), if anyone
+// did. { past: true } too when someone already has a task for it: there is never a second one.
 export async function takeOn(data, item, { by, owner = '', due = '', action = null, answer = '', asked = false }) {
-  const problem = item.suggestion ? item.suggestion.issue : item.id;
-  const said = findingHref(problem) ? await (await import('./repair.js')).askReal({ ...item, id: problem, ...(action != null && { next: action }) }, answer, { owner, due }) : {};
-  if (!said || said.answered) return said;
-  if (asked && !said.findings) return { answered: true };
+  const s = item.suggestion, problem = s ? s.issue : item.id;
+  const said = findingHref(problem) ? await (await import('./repair.js')).askReal({ ...item, id: problem, next: action ?? (s?.action || item.next) }, answer, { owner, due }) : {};
+  if (!said || said.past) return said;
+  if (asked && !said.findings) return { ...said, past: true };
+  const same = x => issueKey(x).toLowerCase();
+  if (!said.wrong && (data.settings.work || []).some(t => t.state === 'open' && (t.issue && problem ? same(t.issue) === same(problem) : s && t.key === s.key))) return { past: true };
   const title = item.name ? `${item.title}, ${item.name}` : item.title, robot = /^([A-Za-z0-9._-]{1,60}):/.exec(findingHref(problem) ? problem : '')?.[1];
   const work = said.wrong ? null : takeUp(data.settings.work || [], item, { by, now: nowS(), owner: said.owner || owner, due: said.due || due, action });
   // The answered finding's entry as it was, if there was one: what undo puts back.
@@ -94,6 +99,9 @@ export function bindReason(el, save, cancel) {
   f.querySelector('.nyscancel').onclick = cancel;
 }
 
+// Which page someone is on: the address without its query, so another lens or another robot on the map is still the same page.
+export const where = () => location.hash.split('?')[0];
+
 // Where a task or a suggestion leads: to its finding when it is about a problem Halberd found, else to what it names.
 export const leads = t => /^#\/finding\//.test(t.href || '') ? t.href : findingHref(t.issue) || t.href;
 
@@ -110,7 +118,7 @@ export async function finishTask(t, close) {
 // id: the asset's id (a robot's serial, "m:" and a machine's id). Returns the suggestions still waiting and its open tasks.
 export function assetSuggestions(kit, items, id) {
   if (!id) return { pending: [], open: [] };
-  const on = kit.agentOff ? {} : { suggestions: suggestionsFrom(kit.list), checks: checkSuggestions([...kit.all.rows, ...kit.all.machines].find(r => r.id === id), ['watch', 'act']) };
+  const on = kit.agentOff ? {} : { suggestions: stillOpen(kit, suggestionsFrom(kit.list)), checks: stillOpen(kit, checkSuggestions([...kit.all.rows, ...kit.all.machines].find(r => r.id === id), ['watch', 'act'])) };
   return workOn(id, { items, ...on, now: nowS() });
 }
 
@@ -127,26 +135,31 @@ let running = false, ended = 0;
 addEventListener('click', e => { if (e.detail > 1 && (running || Date.now() - ended < 500)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
 // Carries out a step's press on an item of the inbox. what: its data-next. button: the one pressed, held until this settles.
-// Resolves { did, text, undo? } for the page to say and redraw: a task was made, it was closed as no problem (wrong), a repair
-// was recorded, nothing was done, a task or a line was closed, or someone had already answered (settled). null when a question
-// was left or another step is running. Rejects with words fit to show, having changed nothing. 'dismiss', 'again' and 'open'
-// are the caller's to handle and resolve null. Bind button[data-next], since links carry data-next too, and give nextStep the
-// href of the record it is about.
-export async function runStep(data, item, what, { by, owner = '', button = null } = {}) {
+// Resolves { did, text, undo?, task? } for the page to say and redraw: a task was made (task: its id), it was closed as no problem
+// (wrong), a repair was recorded, nothing was done, a task or a line was closed, or the button was behind (settled): the item is
+// gone or no longer asks for this, and nothing is saved. null when a question was left or another step is running. Rejects with
+// words fit to show, having changed nothing. 'dismiss', 'again' and 'open' are the caller's to handle and resolve null. Bind
+// button[data-next], since links carry data-next too, and give nextStep the href of the record it is about. item: null when the
+// page's list no longer has it. answer: "wrong" from a press on "Not a problem".
+const PAST = { did: 'settled', text: 'This has changed since the page was drawn. Nothing was saved.' };
+export async function runStep(data, item, what, { by, owner = '', due = '', action = null, answer = '', button = null } = {}) {
   if (running) return null;
+  const now = item && nextStep(item), has = [now, ...(now?.more || [])].some(s => s?.do === what), on = button?.dataset.item;
+  if (!(has || (item && what === 'answer')) || (on && on !== item.id) || (item.task && !(data.settings.work || []).some(x => x.id === item.task.id && x.state === 'open'))) return PAST;
   running = true; button?.setAttribute('aria-busy', 'true'); button?.setAttribute('aria-disabled', 'true');   // not `disabled`, so a question can give focus back
   const t = item.task, title = item.name ? `${item.title}, ${item.name}` : item.title, work = () => data.settings.work || [];
   const save = (list, note, subject = null) => saveLists(data, { work: list }, note.slice(0, 120), subject);
   try {
     if (what === 'answer' || what === 'approve' || what === 'take') {
-      const got = await takeOn(data, item, { by, owner, asked: what === 'answer' });
+      const got = await takeOn(data, item, { by, owner, due, action, answer, asked: what === 'answer' });
       if (!got) return null;
-      if (got.answered) return { did: 'settled', text: 'Someone has already answered this. Its page shows what can still be done.' };
+      if (got.past) return got.by ? { did: 'settled', text: 'Someone has already answered this. Its page shows what can still be done.' } : PAST;
       if (got.wrong) return { did: 'wrong', text: 'Saved. It is closed, with your reason.', undo: got.undo };
-      return { did: 'task', text: `Task made: ${got.task.title}`, undo: got.undo };
+      return { did: 'task', text: `Task made: ${got.task.title}`, task: got.task.id, undo: got.undo };
     }
     if (what === 'record' || what === 'done' || what === 'close') {
-      const got = await finishTask(t, () => save(closeTask(work(), t.id, { by, now: nowS() }), `Closed the task ${t.title}${what === 'close' ? ': the readings no longer show it' : ''}`));
+      const close = () => save(closeTask(work(), t.id, { by, now: nowS() }), `Closed the task ${t.title}${what === 'close' ? ': the readings no longer show it' : ''}`);
+      const got = what === 'done' ? (await close(), true) : await finishTask(t, close);   // "Mark done" asks about no repair
       if (!got) return null;
       if (got.nothing) return { did: 'nothing', text: '' };   // the question has said what happened, as it has for a repair
       return got === true ? { did: 'closed', text: `Closed: ${t.title}` } : { did: what === 'record' ? 'repair' : 'closed', text: '' };

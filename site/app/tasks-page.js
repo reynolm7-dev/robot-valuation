@@ -1,12 +1,13 @@
 // The Tasks page (#/tasks), loaded when it is first opened: everything in the inbox that needs a person, the open tasks and
 // what was done. What other pages share with it (taking on a problem, the count in the menu) is in work-page.js.
-import { findingHref, issueKey } from './engine/steps.js';
+import { findingHref, isFinding, issueKey } from './engine/steps.js';
 import { dismiss, addTask, takeBack, reopenTask, madeBy, named } from './engine/work.js';
-import { countsText, settle, findItem } from './engine/inbox.js';
+import { countsText, settle, findItem, itemFor } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { mkSvg } from './marks.js';
 import { esc, when } from './api.js';
-import { markWaiting, takeOn, reasonForm, bindReason, leads, stepHtml, runStep } from './work-page.js';
+import { ifHere } from './command.js';
+import { markWaiting, reasonForm, bindReason, leads, stepHtml, runStep } from './work-page.js';
 
 // A YYYY-MM-DD date as "14 January 2027".
 const longDay = d => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -39,11 +40,10 @@ export function workPage({ state, page, pageHead, words = n => String(n), say, s
   const itemRow = i => { const k = wait.indexOf(i), title = esc(i.name ? `${i.title}, ${i.name}` : i.title), href = i.href && esc(i.href);
     return `<li class="wk-row" data-item="${esc(i.id)}"><div class="wk-main"><p class="wk-t">${SAY[i.sev] ? `${mkSvg(i.sev)}<span class="vh">${SAY[i.sev]}: </span>` : ''}${href ? `<a href="${href}">${title}</a>` : title}</p>
 ${i.source === 'fixed' ? '' : i.suggestion?.action || i.next ? `<p class="small">${esc(i.suggestion?.action || i.next)}</p>` : ''}${i.fact ? `<p class="small muted">${esc(i.fact)}${i.source === 'george' ? ' Suggested by George.' : ''}</p>` : ''}${noteLine(i)}</div>
-<div class="wk-acts">${stepOf(i, k)}${i.source === 'fixed' ? '' : i.source === 'george' ? `<button type="button" class="quiet small" data-dismiss="${k}">Dismiss</button>` : findingHref(i.id) ? `<button type="button" class="quiet small" data-no="${k}">Not a problem</button>` : `<button type="button" class="quiet small" data-settle="${k}">Done</button>`}</div></li>`; };
-  // An open task goes by its item's id where it has one, so the focus can follow a problem from waiting to open. One about a
-  // problem asks for the repair to be recorded; any other is marked done.
-  const ids = new Map(B.hand.filter(i => i.task).map(i => [i.task.id, i.id]));
-  const taskStep = t => closes(stepHtml(nextStep(findingHref(t.issue) ? { id: t.issue, stands: 'approved' } : { task: t }), ids.get(t.id) || t.id, { quiet: true, more: false }), t.id);
+<div class="wk-acts">${stepOf(i, k)}${i.source === 'fixed' ? '' : i.source === 'george' ? `<button type="button" class="quiet small" data-dismiss="${k}">Dismiss</button>` : isFinding(i) ? `<button type="button" class="quiet small" data-no="${k}">Not a problem</button>` : `<button type="button" class="quiet small" data-settle="${k}">Done</button>`}</div></li>`; };
+  // An open task goes by its item's id (itemFor), so the focus can follow a problem from waiting to open. One about a finding
+  // asks for the repair to be recorded; any other is marked done.
+  const taskStep = t => { const i = itemFor(B, t); return closes(stepHtml(nextStep(i), i.id, { quiet: true, more: false }), t.id); };
   const taskRow = t => `<li class="wk-row"><div class="wk-main"><p class="wk-t">${leads(t) ? `<a href="${esc(leads(t))}">${esc(t.title)}</a>` : esc(t.title)}</p>
 ${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted">${esc(madeBy(t))}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} ${dueText(t.due)}</p></div>
 <div class="wk-acts">${taskStep(t)}${t.issue ? `<button type="button" class="quiet small" data-back="${esc(t.id)}">Put back</button>` : ''}</div></li>`;
@@ -82,7 +82,7 @@ ${group('wkDone', 'Done', v.done, doneRow, 'Nothing closed yet.')}
   const toggle = open => { form.hidden = !open; addBtn.setAttribute('aria-expanded', String(open)); if (open) form.title.focus(); };
   addBtn.onclick = () => toggle(form.hidden);
   document.getElementById('wkCancel').onclick = () => { toggle(false); addBtn.focus(); };
-  const redraw = () => workPage({ state, page, pageHead, say, saveList, myName, kit, rows, box, words, busy });
+  const redraw = ifHere(() => workPage({ state, page, pageHead, say, saveList, myName, kit, rows, box, words, busy }));   // not over a page opened while a save was under way
   // After a step: the same item's new button if it is still listed (or the task just made of it), else the group's heading.
   // Focus waits for the page's windows to be drawn (app.js frameSections), as moving a button there would drop it.
   const after = (id, group, task) => { redraw(); queueMicrotask(() => (document.querySelector(`.wk-list .nstep[data-item="${CSS.escape(id)}"]`) || (task && document.querySelector(`[data-close="${CSS.escape(task)}"]`)) || document.querySelector(`#${group} h2`))?.focus()); };
@@ -92,26 +92,23 @@ ${group('wkDone', 'Done', v.done, doneRow, 'Nothing closed yet.')}
       try { await save(addTask(items(), { title: f.get('title'), owner: f.get('owner'), due: f.get('due'), href: f.get('href') || null }, { by: who, now: nowS() }), `Added the task ${String(f.get('title')).trim().slice(0, 80)}`); }
       catch (x) { say(x.message, true); return; }
       say('Task added.'); redraw(); }); };
-  document.querySelectorAll('[data-approve]').forEach(el => el.onsubmit = e => { e.preventDefault(); const i = wait[+el.dataset.approve], f = new FormData(el), group = groupOf(el);
-    busy(el.querySelector('[type=submit]'), async () => { const got = await takeOn(state.data, i, { by: who, owner: f.get('owner'), due: f.get('due') }); if (!got) return;
-      say(got.wrong ? 'Saved. It is closed, with your reason.' : 'Approved. It is now an open task.'); after(i.id, group, got.task?.id); }); });
-  // The one handler of a row's button (work-page.js runStep). The item is taken as it stands at the press.
-  document.querySelectorAll('.wk-list button[data-next]').forEach(el => el.onclick = async () => { const id = el.dataset.item, group = groupOf(el), t = items().find(x => x.id === el.dataset.close && x.state === 'open');
-    const item = t ? { title: t.title, task: t } : findItem(box(kit), id);
-    if (item) { let got; try { got = await runStep(state.data, item, el.dataset.next, { by: who, button: el }); } catch (x) { say(x.message, true); return; }
-      if (!got) return;
-      if (got.text) say(got.text); }
-    after(id, group); });
+  // Every press that takes something on or finishes it (work-page.js runStep), on the item as it stands at the press.
+  const press = async (button, id, what, more) => { const group = groupOf(button), B = box(kit), t = button.dataset.close && items().find(x => x.id === button.dataset.close);
+    let got; try { got = await runStep(state.data, t ? itemFor(B, t) : findItem(B, id), what, { by: who, button, ...more }); } catch (x) { say(x.message, true); return; }
+    if (!got) return;
+    const known = more?.answer && got.did === 'settled' && findItem(B, id); if (known) { location.hash = known.href; return; }   // answered before: closed on its own page
+    if (got.text) say(got.text);
+    after(id, group, got.task); };
+  document.querySelectorAll('[data-approve]').forEach(el => el.onsubmit = e => { e.preventDefault(); const f = new FormData(el);
+    press(el.querySelector('[type=submit]'), wait[+el.dataset.approve].id, el.closest('details').querySelector('summary').dataset.next, { owner: f.get('owner'), due: f.get('due') }); });
+  document.querySelectorAll('.wk-list button[data-next]').forEach(el => el.onclick = () => press(el, el.dataset.item, el.dataset.next));
   document.querySelectorAll('[data-dismiss]').forEach(el => el.onclick = () => { const k = +el.dataset.dismiss, i = wait[k], box = el.closest('.wk-acts');
     box.outerHTML = `<div class="wk-acts">${reasonForm(k)}</div>`;
     bindReason(document.querySelector(`[data-item="${CSS.escape(i.id)}"]`), async reason => { await save(dismiss(items(), i.suggestion, { by: who, now: nowS(), reason }), `Dismissed George's suggestion: ${i.title} (${reason})`.slice(0, 120));
       say('Dismissed. George will not suggest it again for a month while it stays the same.'); redraw(); }, () => { redraw(); document.querySelector(`[data-dismiss="${k}"]`)?.focus(); }); });
   // A listed problem leaves when it is answered, an order, a line or a service when it is dealt with; only George's own suggestions
   // can be dismissed, because dismissing one says nothing about a problem.
-  document.querySelectorAll('[data-no]').forEach(el => el.onclick = async () => { const i = wait[+el.dataset.no];
-    try { const got = await takeOn(state.data, i, { by: who, answer: 'wrong' }); if (!got) { el.focus(); return; }
-      if (got.answered) { location.hash = i.href; return; }
-      say(got.wrong ? 'Saved. It is closed, with your reason.' : 'Approved. It is now an open task.'); redraw(); } catch (x) { say(x.message, true); } });
+  document.querySelectorAll('[data-no]').forEach(el => el.onclick = () => press(el, wait[+el.dataset.no].id, 'answer', { answer: 'wrong' }));
   document.querySelectorAll('[data-settle]').forEach(el => el.onclick = () => { const i = wait[+el.dataset.settle];
     busy(el, async () => { await saveList(state.data, 'work', settle(items(), i, { by: who, now: nowS() }), `Done: ${i.title}${i.name ? `, ${i.name}` : ''}`.slice(0, 120), i.source === 'order' ? `job:${i.id.slice(6)}` : null); say('Marked done.'); redraw(); }); });
   document.querySelectorAll('[data-back]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.back);
