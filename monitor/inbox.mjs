@@ -13,6 +13,10 @@ const DAY = 86400, RANK = { crit: 0, warn: 1, attn: 2 };
 // One id for one thing, however a page words it ("A1:Service" and "A1:service").
 const idOf = s => issueKey(s).replace(/:service$/i, ':service');
 
+// What was marked done in the last week, by the id of what it was about. It stays off the list unless it has got worse since.
+const doneLately = (work, now) => new Map(work.filter(w => w.state === 'done' && w.issue && now - w.closedAt < 7 * DAY).map(w => [idOf(w.issue), w]));
+const stillDone = (was, i) => !!was && !(RANK[i.sev] < RANK[was.sev || 'crit']);
+
 // issues: rankIssues(rows, { every: true }). orders, lines: [{ id, name?, sev, fact, href }]. services: followupsFrom()'s service
 // rows. rules: to-dos the site's rules made, [{ key, id? (the problem it is about), sev, title, fact, href }]. suggestions: those still
 // waiting. work: the tasks. checking: ids of problems whose repair is being checked. skip: ids someone closed as no problem.
@@ -32,13 +36,13 @@ export function inbox({ issues = [], orders = [], lines = [], services = [], rul
   for (const s of suggestions) { const on = s.issue && items.get(idOf(s.issue)); if (on) on.suggestion ||= s; else if (!s.issue || !closed.has(idOf(s.issue))) waits.push(s); }
 
   const out = { action: [], review: [], approval: [], hand: [], info }, taken = taskOn(work), inCheck = new Set(checking.map(idOf));
-  const settled = new Map(work.filter(w => w.state === 'done' && w.issue && now - w.closedAt < 7 * DAY).map(w => [idOf(w.issue), w]));
+  const settled = doneLately(work, now);
   for (const i of [...items.values()].sort((a, b) => RANK[a.sev] - RANK[b.sev])) {
     const task = taken(i.id); if (isFinding(i)) i.stands = task ? 'approved' : inCheck.has(i.id) ? 'checking' : standing?.get(i.id) || 'new';
     const was = (!i.check || i.source === 'service') && settled.get(i.id);   // a service the floor ranks has a check's name too
     if (task) out.hand.push({ ...i, task, owner: task.owner || '' });
     else if (inCheck.has(i.id)) out.hand.push({ ...i, checking: true, owner: '' });
-    else if (was && !(RANK[i.sev] < RANK[was.sev || 'crit'])) continue;
+    else if (stillDone(was, i)) continue;
     else out[i.sev === 'crit' ? 'action' : 'review'].push(i);
   }
   for (const t of fixedTasks(work, [...items.keys(), ...skip], now)) out.review.push({ id: `fixed:${t.id}`, source: 'fixed', sev: 'ok', name: '', title: t.title, fact: 'The readings no longer show this. Close the task if the work is done.', href: t.href, task: t });
@@ -73,8 +77,9 @@ export function takeUp(work, item, { by, now, owner = '', due = '', action = nul
   return addTask(work, { title: titleOf(item), action: what, owner, due, href: item.href, issue: item.id, sev: item.sev }, { by, now });
 }
 // Marks an order, a line, a service or a rule's to-do as dealt with, without a task in between. One someone has a task for already
-// has that task closed.
+// has that task closed. null when it was marked done meanwhile.
 export function settle(work, item, { by, now }) {
-  const has = openFor(work, { issue: item.id }), list = has ? work : takeUp(work, { ...item, suggestion: null }, { by, now });
+  const has = openFor(work, { issue: item.id }); if (!has && stillDone(doneLately(work, now).get(idOf(item.id)), item)) return null;
+  const list = has ? work : takeUp(work, { ...item, suggestion: null }, { by, now });
   return closeTask(list, (has || list[0]).id, { by, now });
 }

@@ -67,6 +67,8 @@ const LISTS = { jobs: 30, signoffs: 60, rules: 20, fixes: 30, notes: 100, work: 
 // Saves go one after another (inTurn). A press that changes a list gives a function: it gets the list as the save before it left it,
 // and returns the new one, or null when there is nothing to save after all. Resolves whether anything was saved.
 const inTurn = turns();
+// Whether a save is waiting or on its way, so leaving would lose it; and a wait until those have ended.
+export const saving = inTurn.busy, saved = () => inTurn(() => {});
 export const saveList = (data, key, list, note = null, subject = null) => saveLists(data, typeof list === 'function' ? s => { const l = list(s[key] || []); return l && { [key]: l }; } : { [key]: list }, note, subject);
 // Several lists saved as one change ({ [key]: list }, or a function of the settings), so a repair and the task it closes can't come apart.
 export async function saveLists(data, lists, note = null, subject = null) {
@@ -150,6 +152,15 @@ export async function loadSite(site, { days = 42 } = {}) {
     reports, alerts, activity, repairs: site.settings?.repairs || {}, machines: [] };
 }
 
+// The same site again as it is now, into the same data. Its settings are read in turn with the saves, so none is undone.
+export async function refreshSite(data) {
+  const { settings: _, ...next } = await loadSite(data);
+  await inTurn(async () => {
+    const [{ settings }] = await rest(`monitor_sites?select=settings&id=eq.${data.id}`, { signal: AbortSignal.timeout(30000) });
+    Object.assign(data, next, { settings: settings || {}, repairs: settings?.repairs || {} });
+  });
+}
+
 // What the Connect page shows while someone sets up: the latest setup check, when the monitor last started, and the first
 // hourly summary. Reads the status files the monitor and monitor/check.mjs upload.
 export async function setupStatus(siteId) {
@@ -170,8 +181,9 @@ export async function reportHtml(data, id) {
   return r.html;
 }
 
-// raw: worked out from data.settings as it is at the call. What a save on its way changes meanwhile is kept (onto).
-export function saveSettings(data, raw) { const was = data.settings; return inTurn(() => keep(data, onto(raw, was, data.settings))); }
+// raw: worked out from was, the settings as they stand at the call. A form gives the settings it was drawn from. What other saves
+// have changed since is kept (onto).
+export function saveSettings(data, raw, was = data.settings) { return inTurn(() => keep(data, onto(raw, was, data.settings))); }
 // A save that gets no answer in half a minute has failed, so it does not hold up the ones behind it.
 async function keep(data, raw) {
   siteSettings(raw);                       // throws a clear message on bad shifts or time zone

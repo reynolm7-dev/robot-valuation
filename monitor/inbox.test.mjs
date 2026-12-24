@@ -197,3 +197,11 @@ test('done on something a person already has closes their task, and makes no sec
   const o = { ...late, sev: 'warn' }, item = inbox({ orders: [o], now }).review[0], work = takeUp([], item, { by: 'Ana', now }), after = settle(work, item, { by: 'Tom', now: now + 5 });
   assert.deepEqual(after.map(t => [t.id, t.state, t.closedBy]), [[work[0].id, 'done', 'Tom']]);
 });
+
+test('marked done twice, the second finds it done: one entry, and nothing to save', () => {
+  const o = { ...late, sev: 'warn' }, item = inbox({ orders: [o], now }).review[0], once = settle([], item, { by: 'Ana', now });
+  assert.equal(settle(once, item, { by: 'Tom', now: now + 5 }), null);
+  assert.equal(settle(settle(takeUp([], item, { by: 'Ana', now }), item, { by: 'Ana', now }), item, { by: 'Tom', now: now + 5 }), null, 'nor when the first closed a task');
+  assert.equal(settle(once, { ...item, sev: 'crit' }, { by: 'Tom', now: now + 5 }).length, 2, 'but one that has got worse since is listed again, and can be');
+  assert.equal(settle(once, item, { by: 'Tom', now: now + 8 * DAY }).length, 2, 'and so is one done over a week ago');
+});
