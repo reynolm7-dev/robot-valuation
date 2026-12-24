@@ -30,7 +30,7 @@ const PAGES = [
   ['overview', A + 'overview'], ['agent', A + 'agent'], ['tasks', A + 'tasks'], ['fleet', A + 'fleet'], ['production', A + 'production'],
   ['findings', A + 'findings'], ['finding', A + 'finding/20225300417%3ASafety%20stops'], ['maintenance', A + 'maintenance'], ['safety', A + 'safety'], ['financials', A + 'money'], ['map', A + 'map'], ['plan', A + 'plan'],
   ['line', A + 'line'], ['today', A + 'today'], ['periods', A + 'periods'], ['jobs', A + 'jobs'], ['timeline', A + 'timeline'],
-  ['scorecard', A + 'scorecard'], ['rules', A + 'rules'], ['shifts', A + 'shifts'], ['apps', A + 'apps'], ['connections', A + 'connections'],
+  ['scorecard', A + 'scorecard'], ['rules', A + 'rules'], ['shifts', A + 'shifts'], ['apps', A + 'apps'], ['connections', A + 'connections'], ['stock', A + 'stock'],
   ['explore', A + 'explore'], ['reports', A + 'reports'], ['parts', A + 'parts'], ['settings', A + 'settings'], ['connect', A + 'connect'],
   ['system', A + 'system'], ['robot', A + 'robot/20235300102'], ['robot-day', A + 'robot/20235300102/day'],
   ['robot-maintenance', A + 'robot/20235300102/maintenance'], ['robot-faults', A + 'robot/20235300102/faults'],
