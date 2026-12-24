@@ -121,7 +121,7 @@ Each area: engine first with failing unit tests, then the page, then a browser c
 - [x] **Incidents and near misses:** what happened, who looked into it, what changed. Few personal details, and it says so
 - [x] **Risk assessments** beside each cell, with a review date
 - [x] **Safety report:** a month on one page, to print
-- [x] **Tooling and settings log,** **maker's limits** against real loads and hours, and the **life record** (installed, warranty, service, retired), on each robot's record
+- [ ] **Tooling and settings log,** **maker's limits** against real loads and hours, and the **life record** (installed, warranty, service, retired), on each robot's record (Done on the arms' records. Humanoid and mobile robot records have no block yet.)
 - [x] **Service by date or cycles** as well as hours
 - [x] **Acceptance tests** for a new cell, and who signed them
 

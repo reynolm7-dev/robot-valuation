@@ -16,3 +16,7 @@ Traps:
 - `records.js` keeps `at`, `by` and `rev` for itself: records here say `date` and `who`.
 - Service is one rule, `serviceDue` in `monitor/insights.mjs`: hours, months or cycles, whichever first. A date or cycles result has
   `says` and no hours; anything that prints hours must print `says` instead. With only hours set the result is unchanged.
+- A real site holds about 42 days of readings. Months need a last service date and are judged against today; cycles count only
+  when that date is inside the readings held; otherwise the result is `unknown`, with no due date. Order rows with `sortServices`.
+- No reading is not zero: the report's `counts` is null for a month without readings, and it names the days that have them.
+  A limit's figure carries the dates it was read over, and hours held are never "under" the rated life.
