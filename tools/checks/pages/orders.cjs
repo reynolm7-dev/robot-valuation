@@ -71,6 +71,8 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await go('#/job/j2', '.recmain');
     const [left, qty] = had.split(' of ').map(v => +v.replace(/,/g, '')), want = `${(qty - left).toLocaleString('en-IE')} of ${qty.toLocaleString('en-IE')} made`;
     ok((await p.textContent('.recmain')).includes(want), `${at}: Jobs reads ${want}`, (await p.textContent('.recmain')).slice(0, 120));
+    await go('#/production', 'h2:has-text("Suggested schedule")');
+    ok(/A moved order waits for its new start/.test(await p.textContent('#page')), `${at}: the schedule says how a moved order is placed`);
     await go('#/orders', '.od-table');
     const status = () => p.$$eval('[data-order]', rs => rs.map(r => `${r.dataset.order}:${r.querySelector('.jst').textContent.trim()}`).sort().join());
     const planned = await status(); await p.click('[data-odsort="pay"]'); await p.waitForSelector('.od-say');

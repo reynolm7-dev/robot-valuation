@@ -7,7 +7,7 @@ import { saveList } from './data.js';
 import { loadRecords } from './records.js';
 import { esc } from './api.js';
 import { mark } from './marks.js';
-import { pace } from './engine/schedule.js';
+import { pace, tooLate } from './engine/schedule.js';
 import { shiftsFor } from './engine/shifts.js';
 import { onFactoryClock } from './engine/business.js';
 import { rateFactor } from './engine/sim.js';
@@ -112,6 +112,7 @@ function marginText(g, x) {
   if (x.p.status === 'behind') {
     // The plan's own figures, as Production shows them: how late, and the extra planned hours that would save it.
     const r = x.plan || orderPlan().S.rows.find(y => y.id === x.job.id);
+    if (r && x.p.from > g.now && tooLate(r)) return 'Late: it can\'t start before its due date';
     return r?.lateH ? `Late by ${r.lateH < 24 ? `${Math.max(1, Math.round(r.lateH))} h` : `${(r.lateH / 24).toFixed(1)} days`}${r.extra ? `. ${hrs(r.extra)} more before its date would bring it in` : ''}` : m ? 'Past its date' : 'Its date has passed or nothing is being made';
   }
   if (!m) return '';

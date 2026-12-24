@@ -588,6 +588,12 @@ test('on a robot\'s own page "it" is that robot, in questions that would otherwi
   assert.equal(u('how are we doing this week?', { here }).assetId, null); assert.equal(u('what should I do first?', { here }).id, 'first');
 });
 
+test('extra hours are not offered for an order that cannot start before its date', () => {
+  const o = (name, noHours) => ({ name, left: 300, due: NOW + DAY, end: NOW + 3 * DAY, late: true, noHours }), ask = rows => say(reply({ id: 'orders' }, { ...full, orders: { rows, extraHours: rows.every(r => r.noHours) ? 0 : 6 } }));
+  assert.doesNotMatch(ask([o('A', true)]), /extra hour/);
+  assert.match(ask([o('A', true), o('B', false)]), /6 extra hours of running would bring one of them in on time/);
+});
+
 test('with the line stopped, orders say so instead of quoting a pace', () => {
   const due = NOW + 2 * DAY, rows = [{ name: 'Pump housing', left: 300, due, end: null, late: true }, { name: 'Flange order 2214', left: 90, due, end: null, late: true }];
   const a = say(reply({ id: 'orders' }, { ...full, orders: { rows, rate: 0, extraHours: null } }));

@@ -131,7 +131,33 @@ test('an order held to a later start holds back only itself: orders behind it us
   // A start in the middle of an hour leaves the first part of that hour to the next order.
   const half = schedule([{ ...held, from: MON + H / 2 }, { id: 'c', name: 'C', left: 100, due: at(9) }], { now: MON, rate: 100, cfg });
   assert.deepEqual([...span(half, 'a'), ...span(half, 'c')], [MON + H / 2, at(1) + H / 2, MON, at(1) + H]);
-  // Late after the split: the extra hours don't count the held order's work when it can't start before that date.
-  const tight = plan([{ id: 'c', name: 'C', left: 4100, due: at(5) }, { id: 'z', name: 'Z', left: 1, due: at(20) }]);
-  assert.equal(tight.rows.find(r => r.id === 'c').extra, 1);
+  // An order due before the held one goes ahead of it, gap or no gap.
+  const tight = plan([{ id: 'c', name: 'C', left: 4100, due: at(5) }]);
+  assert.deepEqual([tight.rows.map(r => r.id), row(tight, 'c').end, row(tight, 'a').start, row(tight, 'c').extra], [['c', 'a'], at(7) + H, at(7) + H, 1]);
+  assert.deepEqual([row(s, 'c').split, row(big, 'c').split, row(big, 'a').split], [undefined, ['A'], undefined], 'only the split order says so');
+});
+
+test('a held order goes in front of the first order due later, so another\'s first counted part changes nothing for it', () => {
+  const at = n => MON + n * 86400, a = { id: 'a', name: 'A', left: 800, due: at(8), from: at(7) }, c = { id: 'c', name: 'C', left: 4100, due: at(14) };
+  const ends = s => Object.fromEntries(s.rows.map(r => [r.id, r.end]));
+  const before = schedule([a, c], { now: MON, rate: 100, cfg }), after = schedule([a, { ...c, left: 4000, started: true }], { now: MON + H, rate: 100, cfg });
+  assert.deepEqual(ends(after), ends(before));
+  assert.equal(after.rows.find(r => r.id === 'a').late, false);
+  // A started order due earlier than the held one still goes first; a later-due started one goes behind it.
+  const ids = more => schedule([a, c, ...more], { now: MON, rate: 100, cfg }).rows.map(r => r.id);
+  assert.deepEqual(ids([{ id: 's', name: 'S', left: 100, due: at(3), started: true }]), ['s', 'a', 'c']);
+  assert.deepEqual(ids([{ id: 't', name: 'T', left: 100, due: at(30), started: true }]), ['a', 't', 'c']);
+  assert.deepEqual(ids([{ id: 'u', name: 'U', left: 100, due: null }]), ['a', 'c', 'u']);
+});
+
+test('parts ahead of an order, and the pace it needs, count only what the plan makes before it finishes', () => {
+  const at = n => MON + n * 86400, job = (id, left, due, from) => ({ job: { id, name: id.toUpperCase() }, r: 'R', p: { status: 'waiting', qty: left, made: 0, due, from, started: false } });
+  const book = list => Object.fromEntries(orderBook(list, { now: MON, paceOf: () => ({ rate: 100, cfg, day: 8 }) }).jobs.map(j => [j.job.id, j.p]));
+  const alone = book([job('c', 2000, at(9))]).c, both = book([job('a', 800, at(8), at(7)), job('c', 2000, at(9))]);
+  assert.deepEqual([both.c.before, both.c.need, both.c.eta], [0, alone.need, alone.eta]);
+  assert.equal(both.a.before, 2000);
+  assert.equal(book([job('a', 800, at(8), at(7)), job('c', 4100, at(9))]).c.before, 800, 'split round it: it is made before the rest');
+  // It can't start before its date: no extra hours before it would help, and no pace would.
+  const past = orderBook([job('a', 800, at(3), at(7))], { now: MON, paceOf: () => ({ rate: 100, cfg, day: 8 }) });
+  assert.deepEqual([past.jobs[0].p.status, past.jobs[0].p.need, past.S.rows[0].extra, past.S.extraHours, past.S.pace.need], ['behind', null, 0, 0, null]);
 });
