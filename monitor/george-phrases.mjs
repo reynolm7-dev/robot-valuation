@@ -171,8 +171,11 @@ drop the speed on cell 3 | cannot
 put cell 1 in manual | cannot
 make me a task for cell 3 | task
 assign this to maintenance | task
-send me a report | send
-print the weekly report | send
+send me a report | report
+print the weekly report | report
+can I have a report for the owner | report
+where is the pilot report | report
+where do we sign off what was normal | report
 set a reminder | null
 what is the meaning of life | null
 do you like football | null

@@ -699,6 +699,7 @@ function trialPage() {
   if (!score) return page('<p><a href="#/reports">Back to reports</a></p><h1>Trial scorecard</h1><p>No data yet. The scorecard starts with the first hourly summary.</p>', 'reports');
   page(`<p><a href="#/reports">Back to reports</a></p><h1>Trial scorecard</h1>
 <p class="lead">What Halberd found since it started, what your team explained, and the last week against the first. Print it, or save it as a PDF for whoever decides on keeping Halberd.</p>
+<p><a href="#/dashboards/pilot">Open the pilot report</a>: what the four weeks found, did and proved, with the factory's answers, on one or two pages.</p>
 <div class="row inputs"><button id="printTrial">Print or save as PDF</button></div>
 <iframe id="trialFrame" class="report" title="Trial scorecard" sandbox="allow-same-origin allow-modals"></iframe>`, 'reports');
   $('trialFrame').srcdoc = renderTrial({ site: state.data.name, timezone: state.site.timezone, demo: !!state.data.demo, eurPerPart: eurPart(), score });
@@ -1015,7 +1016,8 @@ function reportsPage() {
   const weeks = [...new Set(all.map(r => r.week_ending))].sort().reverse();
   page(`<h1>Reports</h1>
 <p class="lead">One report a robot a week: findings against its normal, production by shift, wear, energy and stops. ${state.data.demo ? 'In the demo they are made in your browser from the simulated data.' : 'Share one with your integrator through a private link that expires.'}</p>
-<div class="printset"><a class="printcard" href="#/handover"><b>Shift handover sheet</b><span>One page for the next shift: what needs looking at and the stops.</span></a>
+<div class="printset"><a class="printcard" href="#/dashboards/pilot"><b>Pilot report</b><span>What the trial found, what your team said, what was repaired and whether it held. To print.</span></a>
+<a class="printcard" href="#/handover"><b>Shift handover sheet</b><span>One page for the next shift: what needs looking at and the stops.</span></a>
 ${inTrial() ? '<a class="printcard" href="#/dayone"><b>Day 1 email</b><span>The first full shift written up for your trial contact, with the most surprising number picked out.</span></a>' : ''}
 ${inTrial() ? '<a class="printcard" href="#/trial"><b>Trial scorecard</b><span>For whoever decides on keeping Halberd: what it found since it started, and the last week against the first.</span></a>'
   : '<a class="printcard" href="#/month"><b>Monthly summary</b><span>One page for the owner: four weeks of output and what the lost time cost.</span></a>'}

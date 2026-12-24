@@ -2993,7 +2993,33 @@ body.tvmode .shell { display: block }
 
 /* end People */
 /* Dashboards */
-
+.da-bar, .da-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); margin: var(--space-4) 0 var(--space-2) }
+.da-pick, .da-add label { display: inline-flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 }
+.da-pick select, .da-add select { width: auto; max-width: 100% }
+.da-unit { margin-top: -4px; font-size: var(--fs-small) }
+.da-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 0 var(--space-6); margin: var(--space-3) 0; padding: 0; list-style: none }
+.da-tile { display: flex; flex-direction: column; gap: 4px; padding: var(--space-4) 0; border-top: 1px solid var(--hairline) }
+.da-label { font-weight: 600 }
+.da-value { font: 600 var(--fs-metric)/1.15 var(--font-display); font-variant-numeric: lining-nums tabular-nums }
+.da-how { font-size: var(--fs-small); color: var(--ink-muted) }
+.da-move { display: flex; flex-wrap: wrap; gap: var(--space-2) }
+.da-reports, .da-older { max-width: 760px; margin: var(--space-4) 0; padding: 0; list-style: none }
+.da-reports li { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 4px var(--space-5); align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline) }
+.da-reports a, .da-older a { display: inline-flex; align-items: center; min-height: 44px }
+.da-note { max-width: 760px; padding-left: 20px }
+.da-note a { display: inline-block; padding: 6px 0 }
+.da-text textarea { width: 100%; max-width: 760px; margin-bottom: var(--space-3) }
+.da-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3) var(--space-4); max-width: 900px }
+.da-form label { display: flex; flex-direction: column; gap: 4px }
+.da-form > p, .da-form > div { grid-column: 1 / -1; margin: 0 }
+.da-error:empty { display: none }
+.da-error { color: var(--st-act) }
+.da-table .n { text-align: right }
+.da-sheet { display: block; width: 100%; max-width: 860px; min-height: 400px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: #fff }
+@media (max-width: 700px) {
+  .da-reports li { grid-template-columns: minmax(0, 1fr) }
+  .da-table .n { text-align: left }
+}
 /* end Dashboards */
 /* Readers */
 

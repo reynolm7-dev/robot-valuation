@@ -1159,3 +1159,12 @@ test('how to give someone the job names the button the finding shows at that mom
   assert.match(at('approved', { approved: { at: NOW - DAY, by: 'Ana', owner: 'Maintenance' } }), /^It is a task already: .*Maintenance has it.* press Record the repair/); assert.doesNotMatch(at('approved', { approved: { at: NOW - DAY, by: 'Ana' } }), /Approve the repair/);
   assert.match(at('checking'), /^The repair is done/); assert.doesNotMatch(at('checking'), /Approve the repair/);
 });
+
+test('asked for a report, George offers the pages that make one and writes nothing', () => {
+  for (const q of ['make me a report', 'can we get the trial report', 'weekly note please', 'what was normal?']) assert.equal(u(q).id, 'report', q);
+  assert.notEqual(u('I want to report a near miss')?.id, 'report');
+  const now = Date.parse('2027-01-04T09:00:00Z') / 1000, hrefs = since => reply({ id: 'report', assetId: null }, { rows, now, since }).next.map(n => n.href);
+  assert.equal(hrefs(now - 28 * 86400)[0], '#/dashboards/pilot');
+  assert.equal(hrefs(now - 90 * 86400)[0], '#/dashboards/note');
+  assert.equal(reply({ id: 'report', assetId: null }, {}).enough, false);
+});
