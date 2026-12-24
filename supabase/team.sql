@@ -1,6 +1,14 @@
 -- Roles, invites, spending limits, and a site's data exported or deleted by its owner. NOT run on the live database:
 -- until it is, every member of a site can do everything.
 --
+-- NOT READY: DO NOT RUN. A technician, or a manager with a spending limit, can still get past the role check with a
+-- request made by hand, because answers, approvals and tasks are saved inside the settings as one text:
+--   1. moving the date in the kept copy ("snap") of an old "not a problem" makes it close a new problem;
+--   2. moving "closedAt" on an old task makes its approval cover a new problem;
+--   3. entries left out of a save are not compared, so a whole list can be emptied, and a page opened before a manager's
+--      answer erases it; a save it does refuse doesn't say to reload the page.
+-- First give answers, approvals and tasks records of their own, with one function per action that checks the role.
+--
 -- RUN supabase/records.sql FIRST. Without it this file stops and changes nothing. Safe to re-run.
 --
 --   owner       everything, including who is on the site, roles, invites, export and deletion
