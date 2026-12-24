@@ -8,9 +8,9 @@ import { mark } from './marks.js';
 import { saveSettings, logActivity } from './data.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord } from './records.js';
 import { econTable } from './engine/economics.js';
-import { robotMoney } from './engine/money.js';
+import { robotMoney, measured } from './engine/money.js';
 import { WEEKDAYS } from './engine/shifts.js';
-import { COSTS, monthName, monthSpend, costOrders, byProduct, byLine, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, demoCosting, attention } from './engine/profit.js';
+import { COSTS, SILENT, monthName, monthSpend, shareParts, monthHours, costOrders, byProduct, byLine, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, demoCosting, attention } from './engine/profit.js';
 
 const $ = id => document.getElementById(id);
 const TABS = [['', 'Orders'], ['parts', 'Parts and lines'], ['costs', 'Costs and leases'], ['next', 'Next robot'], ['setup', 'Setup']];
@@ -34,7 +34,8 @@ async function shared(data, kinds) {
 }
 const lineOf = serial => state.data.settings.lineOf?.[serial] || null;
 async function gather() {
-  const data = state.data, end = dataEnd() || Date.now() / 1000, robots = state.robots.map(r => ({ serial: r.serial, name: nameOf(r), hours: r.hours, cfg: state.site, line: lineOf(r.serial) }));
+  // A real site's now is today, so a silent robot doesn't stop the clock; a demo's is the end of its data.
+  const data = state.data, end = data.demo ? dataEnd() : Date.now() / 1000, robots = state.robots.map(r => ({ serial: r.serial, name: nameOf(r), hours: r.hours, cfg: state.site, line: lineOf(r.serial) }));
   const jobs = jobRows(), demo = data.demo ? demoCosting({ factory: data.factory, end, jobs: jobs.map(j => j.job), robots, eurPerPart: +data.settings.eurPerPart || 1 }) : null;
   let other = { part: [], item: [], 'stock-move': [] };
   if (own()) {
@@ -47,10 +48,11 @@ async function gather() {
   // The cost of a robot's planned hour, as Financials has it.
   const all = state.robots.length ? allRows() : { rows: [] }, per = state.robots.length ? costsOf(all.rows).per : [];
   const rates = Object.fromEntries(per.map(x => [x.row.id, { perHour: x.perHour, typical: x.typical.price || x.typical.run }]));
-  const cellHoursAMonth = all.rows.filter(r => r.kind === 'arm').reduce((n, r) => n + (r.sched || 0) / 60, 0) * 52 / 12;
+  const cellHoursAMonth = monthHours(robots, end);
   const months = recordsOf(data, 'cost'), agreements = recordsOf(data, 'agreement'), cases = recordsOf(data, 'case');
   const at = s => Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s}Z`) / 1000;
-  const orders = jobs.map(j => ({ job: j.job, made: j.p.made || 0, status: j.p.status, from: j.p.made > 0 ? at(j.job.start) : null, to: j.p.status === 'done' ? j.p.eta : end }));
+  const counted = jobs.map(j => { const from = at(j.job.start || ''); return { job: j.job, made: j.p.made || 0, status: j.p.status, from: from <= end ? from : null, to: j.p.status === 'done' ? j.p.eta : end }; });
+  const orders = shareParts(counted, robots, ppc(), end);
   const stations = Object.fromEntries((data.machines || []).map(h => [h.machine?.id, h.machine?.name]));
   const costed = costOrders(orders, { robots, rates, parts, items, moves: other['stock-move'], months, cellHoursAMonth, eurPerPart: +data.settings.eurPerPart || null, stations });
   return { data, end, robots, orders: costed, months, agreements, cases, cellHoursAMonth, lines: [...new Set(Object.values(data.settings.lineOf || {}))] };
@@ -82,16 +84,16 @@ function leadOf(W) {
   if (!W.orders.length) return { lead: 'Add an order and Halberd works out what it cost from the hours your robots spent on it.', needs };
   if (!priced.length) return { lead: 'No order has both a cost and a price yet.', needs };
   const who = priced.length === 1 ? 'The order with a price is' : priced.length === 2 ? 'Both orders with a price are' : `All ${words(priced.length)} orders with a price are`;
-  return { lead: `${who} priced above the costs counted.`, needs };
+  return { lead: `${who} priced above the costs counted${priced.some(o => o.missing.length) ? ', though not all costs are' : ''}.`, needs };
 }
 function ordersTab(W) {
   const { lead, needs } = leadOf(W), costed = W.orders.filter(o => o.cost != null), rest = W.orders.filter(o => o.cost == null);
   const lack = lacking(), missing = [...new Set(costed.flatMap(o => o.missing))];
-  const rows = costed.map(o => `<tr><td data-label="Order"><a href="${orderHref(o)}"><b>${esc(o.name)}</b></a><span class="small muted pf-sub">${esc(o.job.customer || '')}${o.job.customer ? ', ' : ''}${o.status === 'done' ? 'finished' : 'so far'}</span></td>
+  const rows = costed.map(o => `<tr><td data-label="Order"><a href="${orderHref(o)}"><b>${esc(o.name)}</b></a><span class="small muted pf-sub">${esc(o.job.customer || '')}${o.job.customer ? ', ' : ''}${o.status === 'done' ? 'finished' : 'so far'}</span>${o.shared.length ? `<span class="small muted pf-sub">Ran alongside ${esc(o.shared.join(', '))}: each part counted once</span>` : ''}</td>
 <td class="n" data-label="Parts made">${num(o.made)}</td><td class="n" data-label="Cost">${eur(o.cost)}${shortMissing(o.missing)}</td>
 <td class="n" data-label="Price of those parts">${o.revenue == null ? '<span class="muted">No price</span>' : eur(o.revenue)}</td><td class="n" data-label="Left over">${leftHtml(o)}</td></tr>`);
   show(`${head('', esc(lead), 'What each order cost, from the hours it took and the costs that are known, and what is left of its price.')}
-${needs.length ? `<ul class="rlist pf-needs">${needs.map(n => `<li>${mark('watch')}<span><b>${esc(n.title)}</b><span class="small muted pf-sub">${esc(n.fact)}</span></span><a href="${n.href}">${esc(n.next.replace(/\.$/, ''))}</a></li>`).join('')}</ul>` : ''}
+${needs.length ? `<ul class="rlist pf-needs">${needs.map(n => `<li>${mark('watch')}<span><b>${esc(n.title)}</b><span class="small muted pf-sub">${esc(n.fact)}</span></span><a class="btn secondary" href="${n.href}">${esc(n.next.replace(/\.$/, ''))}</a></li>`).join('')}</ul>` : ''}
 ${lack.length ? `<p class="small pf-note">The money figures still need ${esc(lack.join(', '))}. <a href="#/profit/setup">Fill them in one short form</a></p>` : ''}
 ${!state.robots.length ? '<div class="empty"><b>No robot has sent data yet.</b> Orders are costed from its hours. <a href="#/connect">Connect a robot</a></div>'
     : !W.orders.length ? '<div class="empty"><b>No orders yet.</b> Each order on Jobs is costed here once parts are counted for it. <a href="#/jobs">Add an order</a></div>'
@@ -108,7 +110,8 @@ function orderPage(W, id) {
   show(`${head('', esc(lead), '')}
 <p class="pback"><a href="#/profit">All orders</a></p><h2>${esc(o.name)}</h2>
 <p class="small muted">${esc(o.job.customer || 'No customer named')}. ${num(o.made)} of ${num(+o.job.qty || 0)} made${o.from ? `, from ${esc(isoDay(new Date(o.from * 1000).toISOString().slice(0, 10)))}` : ''}${o.status === 'done' && o.to ? ` to ${esc(isoDay(new Date(o.to * 1000).toISOString().slice(0, 10)))}` : ''}.</p>
-${o.cost == null ? '' : `<p class="small">${basis('measured')} ${h1(o.planned)} of planned cell time on this order, ${h1(o.running)} of it running.</p>
+${o.cost == null ? '' : `${o.shared.length ? `<p class="small">It ran alongside ${esc(o.shared.join(', '))} on the same robot. Each part is counted once, to the order that started first, so this can be fewer than Jobs shows.</p>` : ''}
+<p class="small">${basis('measured')} ${h1(o.planned)} of planned cell time on this order, ${h1(o.running)} of it running.</p>
 ${table(['Cost', 'How it is worked out', 'Kind', '#Amount'], [...lines, `<tr class="pf-total"><td data-label="Cost"><b>Counted cost</b></td><td></td><td></td><td class="n" data-label="Amount"><b>${eur(o.cost)}</b></td></tr>`,
   ...(o.revenue == null ? [] : [`<tr><td data-label="Cost"><b>Price</b></td><td data-label="How it is worked out">${num(o.made)} parts × ${eur2(o.price)}, ${o.priceFrom === 'part' ? 'the price on the part' : 'the value of a part in <a href="#/settings">Settings</a>'}</td><td class="small muted">Typed in</td><td class="n" data-label="Amount">${eur(o.revenue)}</td></tr>`,
     `<tr class="pf-total"><td data-label="Cost"><b>Left over</b></td><td data-label="How it is worked out">Price less the counted cost</td><td>${basis('calculated')}</td><td class="n" data-label="Amount"><b>${eur(o.left)}</b></td></tr>`])], 'pf-lines')}
@@ -129,6 +132,7 @@ function partsTab(W) {
   show(`${head('parts', esc(lead), 'By part, from the orders that have been costed. The least to charge is what the counted costs came to for each part made.')}
 ${products.length ? table(['Part', '#Cost a part', '#Least to charge', '#Price now', '#Left over'], rows) : '<div class="empty"><b>No part has been costed.</b> <a href="#/profit">See the orders</a></div>'}
 ${products.some(p => p.missing.length) ? `<p class="small muted">Not counted for some parts: ${esc([...new Set(products.flatMap(p => p.missing))].map(m => m.replace(/^./, c => c.toLowerCase())).join('; '))}. The least to charge leaves no room for profit or for scrap.</p>` : '<p class="small muted">The least to charge leaves no room for profit or for scrap.</p>'}
+${W.orders.some(o => o.cost == null && o.from != null) ? `<p class="small muted">Left out, as they can't be costed in full: ${esc(W.orders.filter(o => o.cost == null && o.from != null).map(o => o.name).join(', '))}. <a href="#/profit">See why</a></p>` : ''}
 ${lines.length ? `<p class="fsec">By line</p>${table(['Line', '#Orders', '#Parts made', '#Cost', '#Left over'], lines.map(l => `<tr><td data-label="Line"><b>${esc(l.name)}</b></td><td class="n" data-label="Orders">${l.orders}</td><td class="n" data-label="Parts made">${num(l.made)}</td><td class="n" data-label="Cost">${eur(l.cost)}</td><td class="n" data-label="Left over">${leftCell(l)}</td></tr>`))}
 <p class="small muted">An order belongs to the line of the robot that counts its parts.</p>` : ''}`);
 }
@@ -200,26 +204,29 @@ function nextResult(run, v) {
     : `On the hours your robots ran, another would pay for itself in about ${n.mid.payback.toFixed(1)} years${range}. It is an estimate.`;
   return { n, lead, html: `${table(['<span class="vh">Figure</span>', '#Low', '#Middle', '#High'], [
     row('Follows', c => `<span class="small">${esc(c.from)}</span>`), row('Running hours a week', c => num(c.hoursWeek), 'measured'),
-    row('Paid work it stands in for, a year', c => eur(c.labour), 'estimated'), row('Electricity a year', c => n.kwhAnHour == null ? '<span class="muted">Not measured</span>' : eur(c.energy), 'estimated'),
+    row('Paid work it stands in for, a year', c => eur(c.labour), 'estimated'), row('Electricity a year', c => n.kwhAnHour == null ? '<span class="muted">Not measured, not taken off</span>' : eur(c.energy), 'estimated'),
     row('Running costs a year', c => eur(c.other), 'estimated'), row('Cash freed a year', c => `<b>${eur(c.cash)}</b>`, 'projected'), row('Pays for itself in', c => `<b>${years(c.payback)}</b>`, 'projected')], 'pf-cases')}
-<p class="small muted">Paid work is running hours a year × ${v.people} paid hours for each × ${eur2(v.rate)}. Electricity is the kWh your robots used an hour at ${eur2(v.eurPerKwh)}. ${n.oneRobot ? 'One robot is connected, so the three cases are its quietest, middle and busiest week.' : 'The three cases are the robot that ran least, the middle one and the one that ran most.'} The sum is the one on <a href="#/money">Money</a>. It is an estimate from your own hours and figures, not financial advice.</p>` };
+<p class="small muted">Paid work is running hours a year × ${v.people} paid hours for each × ${eur2(v.rate)}. Electricity is the kWh your robots used an hour at ${eur2(v.eurPerKwh)}. ${n.oneRobot ? 'One robot is connected, so the three cases are its quietest, middle and busiest week.' : 'The three cases are the robot that ran least, the middle one and the one that ran most.'} The sum is the one on <a href="#/money">Money</a>. Hours are from readings up to ${esc(isoDay(new Date(Math.min(...run.map(x => x.to)) * 1000 - 1000).toISOString().slice(0, 10)))}. It is an estimate from your own hours and figures, not financial advice.</p>` };
 }
 function actualOf(W, serial) {
   const r = state.robots.find(x => x.serial === serial); if (!r) return null;
-  const figs = moneyFigs(), from = Math.min(...state.robots.flatMap(x => x.hours.length ? [Date.parse(x.hours[0].periodFrom) / 1000] : []));
-  return { r, days: (W.end - from) / 86400, x: robotMoney(r.hours, { from, to: W.end, fig: figs.robots?.[serial] || {}, site: { labourEurPerHour: figs.labourEurPerHour, eurPerKwh: +state.data.settings.priceEurPerKwh || null }, kind: typicalCell(), partsPerCycle: ppc(), now: W.end }) };
+  if (!r.hours.length) return { r, none: true };
+  // Counted over its own readings, first to last: days without any are not days it earned nothing.
+  const figs = moneyFigs(), starts = x => x.hours.map(h => Date.parse(h.periodFrom) / 1000), from = Math.min(...starts(r)), last = Math.max(...starts(r)) + 3600, to = W.end - last > SILENT ? last : W.end;
+  const whole = from - Math.min(...state.robots.flatMap(starts)) < 86400 && to === W.end;   // then it is Money's figure too
+  return { r, whole, from, to, days: (to - from) / 86400, x: robotMoney(r.hours, { from, to, fig: figs.robots?.[serial] || {}, site: { labourEurPerHour: figs.labourEurPerHour, eurPerKwh: +state.data.settings.priceEurPerKwh || null }, kind: typicalCell(), partsPerCycle: ppc(), now: to }) };
 }
 function caseHtml(W, c) {
-  const a = c.robot && actualOf(W, c.robot), res = a && caseResult(c.expected, a.x);
+  const a = c.robot && actualOf(W, c.robot), res = a?.x && a.days >= 7 && caseResult(c.expected, a.x), on = t => isoDay(new Date(t * 1000).toISOString().slice(0, 10));
   const expected = `Expected ${eur(c.expected.low)}, ${eur(c.expected.mid)} or ${eur(c.expected.high)} freed a year (low, middle, high) on a price of ${eur(c.price)}, noted ${date(c.madeOn)}.`;
   return `<li class="pf-case"><div><h3>${esc(c.name)}</h3><p class="small muted">${esc(expected)}</p>
-${a ? `<p>${res?.short ? mark('watch') : ''} <b>${res ? `${esc(firstUp(res.against))}.` : 'Too little to judge yet.'}</b> ${esc(nameOf(a.r))} is freeing ${eur(a.x.perYear || 0)} a year ${basis('projected')}, from ${num(a.days)} days of its hours; in those days it freed ${eur(a.x.net || 0)} ${basis(a.x.typical.length ? 'estimated' : 'calculated')}. The same figures as <a href="#/money">Money</a> since Halberd started.</p>`
+${a?.none ? `<p class="small">No reading from ${esc(nameOf(a.r))} yet, so there is nothing to set beside this.</p>` : a ? `<p>${res?.short ? mark('watch') : ''} <b>${res ? `${esc(firstUp(res.against))}.` : 'Less than a week of readings, too little to judge.'}</b> ${esc(nameOf(a.r))} ${res ? `is freeing ${eur(a.x.perYear || 0)} a year ${basis('projected')}. ` : ''}From ${esc(on(a.from))} to ${esc(on(a.to))} it freed ${eur(a.x.net || 0)} ${basis(a.x.typical.length ? 'estimated' : 'calculated')}, ${a.whole ? `the same figures as <a href="#/money">Money</a> since Halberd started` : 'counted over its own readings only'}.${state.data.demo ? '' : ' Halberd holds the last 42 days of readings here, so this is not the whole of its life.'}</p>`
     : `<p class="small"><label class="pf-inline">Not in yet. It went in as <select data-link="${esc(c.id)}"><option value="">Choose a robot</option>${state.robots.map(r => `<option value="${esc(r.serial)}">${esc(nameOf(r))}</option>`).join('')}</select></label></p>`}</div>
 <button type="button" class="linkbtn" data-drop="${esc(c.id)}">Remove<span class="vh"> ${esc(c.name)}</span></button></li>`;
 }
 function nextTab(W) {
   const run = weeklyRun(W.robots, W.end), v = nextInputs(), r = nextResult(run, v);
-  show(`${head('next', `<span id="pfLead">${esc(r.lead)}</span>`, 'What another robot might return, worked out from the hours the ones you have really ran in the last four weeks.')}
+  show(`${head('next', `<span id="pfLead">${esc(r.lead)}</span>`, 'What another robot might return, worked out from the hours the ones you have really ran in their last four weeks of readings.')}
 <form id="pfNext" class="formgrid">${field('price', 'What the cell would cost, fitted, €', v.price)}${field('people', 'Paid hours it replaces for each hour it runs', v.people, 'type="number" min="0" step="0.05"')}
 ${field('rate', 'An hour of that work, €', v.rate, 'type="number" min="0" step="0.5"')}${field('runEurPerMonth', 'Other running costs a month, €', v.runEurPerMonth)}</form>
 <p class="small muted">Starts from typical figures and your labour rate. Put in your own quote.</p>
@@ -246,7 +253,10 @@ ${W.cases.length ? `<ul class="pf-caselist">${W.cases.map(c => caseHtml(W, c)).j
 function setupTab() {
   const s = state.data.settings, figs = moneyFigs(), shifts = [...(s.shifts || []), {}];
   const hourOpts = v => (v ? '' : '<option value="" selected>--:--</option>') + Array.from({ length: 25 }, (_, h) => { const t = `${String(h).padStart(2, '0')}:00`; return `<option${t === v ? ' selected' : ''}>${t}</option>`; }).join('');
-  const lack = lacking(), ran = Object.fromEntries(allRows().rows.map(r => [r.id, (r.work || 0) / 60]));
+  const lack = lacking(), now = state.data.demo ? dataEnd() : Date.now() / 1000;
+  // What each robot ran in the last week of readings; none is said as none, never as 0.
+  const ran = Object.fromEntries(state.robots.map(r => { const m = measured(r.hours, now - 7 * 86400, now), first = r.hours.length ? Date.parse(r.hours[0].periodFrom) / 1000 : now;
+    return [r.serial, m.coveredHours ? { h: m.runHours, since: first > now - 7 * 86400 ? isoDay(new Date(first * 1000).toISOString().slice(0, 10)) : '' } : null]; }));
   show(`${head('setup', lack.length ? `The money figures still need ${esc(lack.join(', ').replace(/, ([^,]*)$/, ' and $1'))}.` : 'The money figures have what they need. Change an answer here at any time.',
     `Four answers, saved to your ${state.data.demo ? 'demo settings until you reload' : 'site\'s Settings'}. Every other setting stays as it is.`)}
 <form id="pfSetup">
@@ -261,12 +271,12 @@ ${shifts.map((x, k) => `<fieldset class="pf-shift"><legend class="vh">Shift ${k 
 <h2>What the robots replaced</h2>
 <div class="formgrid"><label>An hour of that work, € with employer's costs <input name="labourEurPerHour" type="number" min="0" step="0.5" value="${figs.labourEurPerHour ?? ''}" placeholder="32"></label></div>
 <p class="small muted">For each robot: how many paid hours it replaces for each hour it runs. Half an hour is 0.5; a full person standing at it is 1.</p>
-<div class="formgrid">${state.robots.map(r => { const p = figs.robots?.[r.serial]?.people, h = ran[r.serial] || 0; return `<label>${esc(nameOf(r))} <input name="p_${esc(r.serial)}" type="number" min="0" step="0.05" value="${p ?? ''}" placeholder="0.5" data-ran="${h}"><span class="small muted pf-ran"></span></label>`; }).join('')}</div>
+<div class="formgrid">${state.robots.map(r => { const p = figs.robots?.[r.serial]?.people, x = ran[r.serial]; return `<label>${esc(nameOf(r))} <input name="p_${esc(r.serial)}" type="number" min="0" step="0.05" value="${p ?? ''}" placeholder="0.5" data-ran="${x ? x.h : ''}" data-since="${esc(x?.since || '')}"><span class="small muted pf-ran"></span></label>`; }).join('')}</div>
 ${state.robots.length ? '' : '<p class="small muted">Robots appear here once their monitor sends data.</p>'}
 <p class="row"><button>Save the answers</button></p></form>
 <p class="small muted">The rest of the settings are on <a href="#/settings">Settings</a>, and each robot's price on <a href="#/money">Money</a>.</p>`);
   // The working: what the share comes to on the hours the robot really ran.
-  const working = i => { const v = +i.value || +i.placeholder; i.nextElementSibling.textContent = `It ran ${h1(+i.dataset.ran)} in the last 7 days: ${v} is ${num(+i.dataset.ran * v)} paid hours a week${i.value ? '' : ', the typical share'}.`; };
+  const working = i => { const v = +i.value || +i.placeholder; i.nextElementSibling.textContent = i.dataset.ran === '' ? 'No reading from it in the last 7 days.' : `It ran ${h1(+i.dataset.ran)} ${i.dataset.since ? `since its readings began on ${i.dataset.since}` : 'in the last 7 days'}: ${v} is ${num(+i.dataset.ran * v)} paid hours${i.dataset.since ? '' : ' a week'}${i.value ? '' : ', the typical share'}.`; };
   document.querySelectorAll('[data-ran]').forEach(i => { working(i); i.oninput = () => working(i); });
   $('pfSetup').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
     let raw;

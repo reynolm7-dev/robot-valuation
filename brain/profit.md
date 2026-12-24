@@ -14,6 +14,11 @@ Rules:
 - The setup form writes `money.robots` only when a share changed, so a demo keeps its "made up" note until then.
 
 Traps:
+- A real site holds 42 days of readings. An order that began before them is not costed at all (not costed low); a robot's
+  result says the dates it counts from. A robot silent over 3 days is counted to its last reading, and the page says so.
+- Orders on one robot at the same time would each count the same parts (`jobProgress`); `shareParts` counts each once, so
+  Profit can show fewer parts than Jobs for those orders, and says why. Their hours are split.
+- A month's planned cell hours come from the shifts (`monthHours`), not from however many readings there are.
 - `loadRecords` holds what it reads, so reading another page's kind (`part`, `item`, `stock-move`) without its seed would
   leave that page with no examples. `shared()` in the page drops what it did not find already held.
 - Demo parts, items, months, leases and plans are made by `demoCosting` from the factory's own orders.

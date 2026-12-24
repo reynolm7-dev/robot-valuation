@@ -8,6 +8,7 @@
 // A cost nobody entered is named in `missing`, never counted as nothing.
 import { plannedAt, shiftsFor } from './shifts.mjs';
 import { measured } from './money.mjs';
+import { cycleStarts } from './business.mjs';
 
 const HOUR = 3600, DAY = 86400;
 const start = h => h.from ?? Date.parse(h.periodFrom) / 1000;
@@ -51,6 +52,34 @@ const cellsOf = (job, part, robots) => {
   return robots.filter(r => ids.has(r.serial));
 };
 const firstHour = r => r.hours.length ? Math.min(...r.hours.map(start)) : Infinity;
+// The end of the last hour a robot sent: nothing after it is known.
+const lastHour = r => r.hours.length ? Math.max(...r.hours.map(start)) + HOUR : -Infinity;
+// Longer than a weekend with nothing sent: the robot is silent, not closed.
+export const SILENT = 3 * DAY;
+const ownOf = (job, robots) => robots.find(r => r.serial === job.robot) || robots.at(-1);
+
+// Orders counted at one robot at the same time would each count the same parts (jobProgress counts from each one's start).
+// Where that happens each part is counted once, to the order that started first until it has its quantity, and each says
+// which it shared with. Orders that don't overlap come back as they were.
+export function shareParts(orders, robots, partsPerCycle = 1, now = 0) {
+  const out = [...orders], per = partsPerCycle || 1;
+  for (const r of robots) {
+    const list = orders.map((o, k) => ({ o, k })).filter(({ o }) => o.made > 0 && o.from != null && ownOf(o.job, robots) === r).sort((a, b) => a.o.from - b.o.from);
+    const met = list.map((x, i) => list.filter((y, j) => i !== j && x.o.from < y.o.to && y.o.from < x.o.to).map(y => y.o.job.name));
+    if (!met.some(m => m.length)) continue;
+    const got = list.map(() => ({ n: 0, last: null }));
+    for (const at of cycleStarts(r.hours, list[0].o.from, now + 1)) {
+      const i = list.findIndex((x, j) => x.o.from <= at && got[j].n * per < (+x.o.job.qty || 0));
+      if (i >= 0) { got[i].n++; got[i].last = at; }
+    }
+    list.forEach(({ o, k }, i) => {
+      if (!met[i].length) return;
+      const qty = +o.job.qty || 0, made = Math.min(qty, got[i].n * per), done = made >= qty;
+      out[k] = { ...o, made, status: done ? 'done' : o.status === 'done' ? 'ontime' : o.status, to: done ? got[i].last : now, shared: met[i] };
+    });
+  }
+  return out;
+}
 
 // orders: [{ job, made, status, from, to }] (to: when the last part was counted, or now for one still running).
 // ctx: { robots: [{ serial, name, hours, cfg, line }] in line order, rates: { [serial]: { perHour, typical } }, parts, items,
@@ -59,7 +88,11 @@ const firstHour = r => r.hours.length ? Math.min(...r.hours.map(start)) : Infini
 // priceFrom, revenue, left, perPart, planned, running }. cost is null where the order can't be costed, and why says why.
 export function costOrders(orders, ctx) {
   const { robots, rates, parts = [], items = [], moves = [], months = [], cellHoursAMonth = 0, eurPerPart = null, stations = {} } = ctx;
-  const list = orders.map(o => ({ ...o, part: partFor(o.job, parts), live: o.made > 0 && o.from != null }));
+  // An order still running on a robot that has stopped sending is counted up to its last reading, and says so.
+  const list = orders.map(o => {
+    const own = ownOf(o.job, robots), seen = own ? lastHour(own) : -Infinity, silent = o.status !== 'done' && o.to - seen > SILENT;
+    return { ...o, part: partFor(o.job, parts), live: o.made > 0 && o.from != null, silent: silent ? { name: own.name, at: seen } : null, to: silent ? seen : o.to };
+  });
   const used = new Map();   // `${serial}|${hour}` -> the share of that hour the orders claim between them
   for (const o of list) {
     o.cells = cellsOf(o.job, o.part, robots).map(r => ({ r, slices: o.live ? slices(r, o.from, o.to) : [] }));
@@ -70,9 +103,13 @@ export function costOrders(orders, ctx) {
     const price = num(part?.price) || num(eurPerPart) || null;
     const out = { id: job.id, job, name: part?.name && job.part === part.id ? part.name : job.name, part, made, status: o.status, from: o.from, to: o.to, line: own?.line || null,
       price, priceFrom: num(part?.price) ? 'part' : price ? 'setting' : null, lines: [], missing: [], cost: null, revenue: null, left: null, perPart: null, planned: 0, running: 0 };
-    if (!o.live) return { ...out, why: 'Not started, so there is nothing to cost yet.' };
+    if (o.from == null) return { ...out, why: 'Not started, so there is nothing to cost yet.' };
+    // Before the readings first: an old order may have none of its parts left in them.
     const short = o.cells.find(c => o.from < firstHour(c.r) - HOUR);
+    if (!short && !o.live) return { ...out, why: 'No part counted for it yet, so there is nothing to cost.' };
     if (short || !o.cells.length) return { ...out, why: short ? `It began before Halberd's readings for ${short.r.name} start${Number.isFinite(firstHour(short.r)) ? ` on ${day(firstHour(short.r))}` : ''}, so its hours aren't all known.` : 'No robot counts this order.' };
+    if (o.silent) out.missing.push(`No reading from ${o.silent.name} since ${day(o.silent.at)}: its hours and parts after that aren't counted`);
+    out.shared = o.shared || [];
     for (const c of o.cells) {
       let planned = 0, running = 0;
       for (const s of c.slices) { const part_ = s.frac / Math.max(1, used.get(`${c.r.serial}|${s.t}`)); planned += part_; running += part_ * s.run; }
@@ -96,7 +133,8 @@ export function costOrders(orders, ctx) {
       if (said.length) out.lines.push({ key: 'material', label: 'Material', eur: cents(total), basis: 'calculated', working: `${said.join(', ')}. ${recorded.length ? 'Quantities recorded as used on this order.' : `What the part needs, for the ${made.toLocaleString('en-IE')} parts made.`}` });
     }
     const month = monthBefore(months, monthOf(o.to));
-    if (month && cellHoursAMonth > 0) {
+    if (month && !(cellHoursAMonth > 0)) out.missing.push('Wages, rent and other factory costs: no planned hours on the cells to share them over');
+    else if (month) {
       const m = monthSpend(month), rate = m.shared / cellHoursAMonth;
       out.lines.push({ key: 'factory', label: 'Wages, rent and other factory costs', eur: cents(out.planned * rate), basis: 'calculated',
         working: `${hrs(out.planned)} of cell time × ${eur(rate, 2)} an hour: ${eur(m.shared)} for ${monthName(month.month)}${m.share < 100 ? ` (${m.share}% of the month's costs)` : ''} over ${hrs(cellHoursAMonth)} planned on the cells in a month` });
@@ -126,6 +164,14 @@ export const byLine = (orders, lines) => lines.length ? group(orders, o => lines
 // The least to charge for a part made before: what the counted costs came to for each one, rounded up to a cent.
 export const floorPrice = p => p.made > 0 ? Math.ceil(p.cost / p.made * 100 - 1e-6) / 100 : null;
 
+// The hours planned on the cells in a month: a week of their shifts before `now`, times 52 over 12. From the shifts, so a
+// site with only a few days of readings doesn't come out with a few days' worth.
+export function monthHours(robots, now) {
+  let n = 0;
+  for (const r of robots) { const cfg = shiftsFor(r.hours, r.cfg); for (let t = Math.floor(now / HOUR) * HOUR - 7 * DAY, k = 0; k < 168; k++, t += HOUR) if (plannedAt(t, cfg)) n++; }
+  return n * 52 / 12;
+}
+
 // ---- Leases and loans ------------------------------------------------------------------------------------------
 const addMonths = (date, k) => { const [y, m, d] = date.split('-').map(Number), last = new Date(Date.UTC(y, m - 1 + k + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m - 1 + k, Math.min(d, last))).toISOString().slice(0, 10); };
 // a: the contract as typed: { kind: 'lease'|'loan', monthly, months, first: 'YYYY-MM-DD' (first payment), deposit, final,
@@ -151,11 +197,12 @@ export function agreementNow(a, now) {
 export function weeklyRun(robots, end) {
   return robots.flatMap(r => {
     if (!r.hours.length) return [];
-    const from = Math.max(Math.floor(firstHour(r) / DAY) * DAY, end - 28 * DAY), days = (end - from) / DAY;
+    // A silent robot is counted up to its last reading: days with none are not days it stood still.
+    const to = end - lastHour(r) > SILENT ? Math.ceil(lastHour(r) / DAY) * DAY : end, from = Math.max(Math.floor(firstHour(r) / DAY) * DAY, to - 28 * DAY), days = (to - from) / DAY;
     if (days < 1) return [];
-    const m = measured(r.hours, from, end), weeks = [];
-    for (let to = end; to - 7 * DAY >= from; to -= 7 * DAY) weeks.push(measured(r.hours, to - 7 * DAY, to).runHours);
-    return [{ serial: r.serial, name: r.name, runHours: m.runHours, kwh: m.kwh, days, hoursWeek: m.runHours / days * 7, weeks }];
+    const m = measured(r.hours, from, to), weeks = [];
+    for (let at = to; at - 7 * DAY >= from; at -= 7 * DAY) weeks.push(measured(r.hours, at - 7 * DAY, at).runHours);
+    return [{ serial: r.serial, name: r.name, runHours: m.runHours, kwh: m.kwh, days, from, to, hoursWeek: m.runHours / days * 7, weeks }];
   });
 }
 // Low, middle and high: another robot run as much as the one here that ran least, the middle one and the one that ran most.

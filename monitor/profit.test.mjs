@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { siteSettings } from './shifts.mjs';
-import { partFor, costOrders, byProduct, byLine, floorPrice, monthBefore, monthSpend, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, demoCosting, attention } from './profit.mjs';
+import { partFor, costOrders, byProduct, byLine, floorPrice, monthBefore, monthSpend, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, demoCosting, attention, shareParts, monthHours } from './profit.mjs';
 
 const H = 3600, DAY = 86400, iso = t => new Date(t * 1000).toISOString();
 const T0 = Date.parse('2026-12-07T00:00:00Z') / 1000;   // a Monday
@@ -147,4 +147,35 @@ test('what needs a person: an order below cost, an agreement near its end, costs
   assert.deepEqual(out.map(x => x.id), ['profit:order:j1', 'profit:agreement:g', 'profit:month:2026-11']);
   assert.ok(out.every(x => x.source === 'profit' && x.sev === 'warn' && x.title && x.fact && x.next && x.href.startsWith('#/profit')));
   assert.deepEqual(attention({ orders: [], agreements: [], months: [{ month: '2026-11' }], now: Date.parse('2026-12-10T00:00:00Z') / 1000 }), []);
+});
+
+test('an order older than the readings says so, even where no part of it is left in them', () => {
+  const [o] = costOrders([{ ...order, made: 0, from: T0 - 60 * DAY }], ctx());
+  assert.equal(o.cost, null); assert.match(o.why, /before Halberd's readings/);
+});
+
+test('two orders counted at one robot at the same time never count the same part twice', () => {
+  const cycles = hoursOf(2).map((h, k) => ({ ...h, summary: { ...h.summary, cycles: [[Date.parse(h.periodFrom) / 1000 + 60, 30], [Date.parse(h.periodFrom) / 1000 + 120, 30]] } }));   // 2 parts an hour, 32 in all
+  const two = [{ job: { id: 'x', name: 'A', qty: 10, robot: 'b' }, made: 10, status: 'done', from: T0, to: T0 + 12 * H }, { job: { id: 'y', name: 'B', qty: 40, robot: 'b' }, made: 32, status: 'ontime', from: T0 + 1, to: T0 + 3 * DAY }];
+  const [x, y] = shareParts(two, [{ serial: 'b', name: 'Cell 2', hours: cycles }], 1, T0 + 3 * DAY);
+  assert.equal(x.made, 10); assert.equal(y.made, 22);
+  assert.deepEqual(x.shared, ['B']); assert.deepEqual(y.shared, ['A']);
+  const apart = [two[0], { ...two[1], from: T0 + DAY }];
+  assert.deepEqual(shareParts(apart, [{ serial: 'b', hours: cycles }], 1, T0 + 3 * DAY), apart);
+});
+
+test('a running order on a robot that has gone silent is costed to its last reading, and says so', () => {
+  const [o] = costOrders([{ ...order, status: 'ontime', to: T0 + 20 * DAY }], ctx());
+  assert.equal(o.planned, 2 * 5 * 8 - 0);      // to the last reading on Friday 16:00, not to today
+  assert.match(o.missing.join(), /No reading from Cell 2 since/);
+});
+
+test('the cells\' hours in a month come from their shifts, however few readings there are', () => {
+  const days1 = robots.map(r => ({ ...r, hours: hoursOf(1) }));
+  assert.equal(Math.round(monthHours(days1, T0 + DAY)), Math.round(2 * 40 * 52 / 12));
+});
+
+test('a silent robot\'s week is what it ran while it was sending, not nothing since', () => {
+  const [r] = weeklyRun([robots[0]], T0 + 60 * DAY);
+  assert.ok(r.hoursWeek > 19, String(r.hoursWeek));
 });
