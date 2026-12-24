@@ -15,7 +15,7 @@ const times = (list, k) => list.map(v => Math.round(v * k));
 // built-in watch and act in the same unit. below: a lower value is the worse one. of(check): the built-in finding's name.
 export const OWN_CHECKS = {
   temperature: { label: 'Joint temperature', unit: '°C', max: 150, builtin: LIMITS.temperatureC, of: c => c === 'Joint temperature', value: s => Math.max(...s.maxTemperature) },
-  stops: { label: 'Safety stops', unit: 'stops an hour', max: 500, builtin: LIMITS.stopsPerHour, of: c => c === 'Safety stops', value: s => s.poweredMinutes > 0 ? s.stops.length / (s.poweredMinutes / 60) : null },
+  stops: { label: 'Safety stops', unit: 'stops in an hour', max: 500, builtin: LIMITS.stopsPerHour, of: c => c === 'Safety stops', value: s => s.poweredMinutes > 0 ? s.stops.length / (s.poweredMinutes / 60) : null },
   producing: { label: 'Time producing', unit: '% of powered time', below: true, max: 100, builtin: times(LIMITS.productiveShare, 100), of: c => c === 'Time producing', value: s => s.productiveShare == null ? null : s.productiveShare * 100 },
   cycle: { label: 'Cycle time', unit: '% slower than its first days', max: 500, builtin: times(LIMITS.cycleTimeRise, 100), of: c => c === 'Cycle time', value: (s, b) => s.cycles.length >= MIN_CYCLES ? rise(s.cycleSeconds, b?.cycleSeconds) : null },
   current: { label: 'Joint current', unit: '% above its first days', max: 500, builtin: times(LIMITS.currentRise, 100), of: c => / joint current$/.test(c),
@@ -114,7 +114,7 @@ export function escalate({ alerts, steps, answers = [] }) {
 export const ROUTINE_SAYS = { readings: 'readings missing in the day before', checks: 'robots at Act now in the day before' };
 export function routineProblems(r) {
   const out = [];
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(r?.at || '')) out.push('Give a time like 07:30');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(r?.time || '')) out.push('Give a time like 07:30');
   if (!Array.isArray(r?.days) || !r.days.length || r.days.some(d => !WEEKDAYS.includes(d))) out.push('Pick at least one day');
   if (!String(r?.who || '').trim() || r.who.length > 60) out.push('Say who it is for, up to 60 characters');
   if (!ROUTINE_SAYS[r?.what]) out.push('Pick what it says');
@@ -127,7 +127,7 @@ export function routineRuns({ routine, tz = 'Europe/Dublin', now, days = 7 }) {
   const onClock = t => { const p = Object.fromEntries(clock.formatToParts(new Date(t * 1000)).map(x => [x.type, x.value])); return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) / 1000; };
   const out = [];
   for (let k = days; k >= 0; k--) {
-    const date = localDay(now - k * DAY, tz), guess = Date.parse(`${date}T${routine.at}:00Z`) / 1000, t = guess - (onClock(guess) - guess);
+    const date = localDay(now - k * DAY, tz), guess = Date.parse(`${date}T${routine.time}:00Z`) / 1000, t = guess - (onClock(guess) - guess);
     const weekday = WEEKDAYS[(new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7];
     if (t > now - days * DAY && t <= now && routine.days.includes(weekday)) out.push(t);
   }

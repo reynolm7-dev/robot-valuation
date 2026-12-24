@@ -69,9 +69,9 @@ test('a task made about a robot counts as an answer', () => {
 });
 
 test('a timed routine lists the times it would have run, on the factory clock', () => {
-  const r = { at: '07:30', days: ['Mon', 'Wed'], who: 'Shift lead', what: 'readings' };
+  const r = { time: '07:30', days: ['Mon', 'Wed'], who: 'Shift lead', what: 'readings' };
   assert.deepEqual(routineProblems(r), []);
-  assert.ok(routineProblems({ ...r, at: '7.30' }).length);
+  assert.ok(routineProblems({ ...r, time: '7.30' }).length);
   assert.ok(routineProblems({ ...r, days: [] }).length);
   assert.deepEqual(routineRuns({ routine: r, tz, now: T + 7 * DAY, days: 7 }), [T + 2 * DAY + 7.5 * H, T + 7.5 * H]);
   // In summer Dublin is an hour ahead of UTC.
