@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addTask, approve, closeTask, recordRepair, reopenTask, workView, takeBack } from './work.mjs';
-import { STAGES, stageOf, stageNote, approveJob, assignJob, startJob, checkJob, tickStep, setDetail, detailOf, stepsLeft, verdictOf, filterKeys, parseFilter, filterQuery, passes, JOBS_BYTES } from './jobs.mjs';
+import { addTask, approve, closeTask, recordRepair, reopenTask, workView } from './work.mjs';
+import { STAGES, stageOf, stageNote, approveJob, assignJob, startJob, checkJob, tickStep, setDetail, detailOf, stepsLeft, verdictOf, keepVerdicts, filterKeys, parseFilter, filterQuery, passes, JOBS_BYTES } from './jobs.mjs';
 
 const now = 1_800_000_000, by = { by: 'Ana', now };
 const one = (extra = {}, detail = {}) => { const list = addTask([], { title: 'Clean the fixture', ...extra }, by); return setDetail(list, list[0].id, detail); };
@@ -125,4 +125,24 @@ test('the filter: by source, urgency, person and stage, and it lives in the addr
   assert.equal(passes({ from: 'robots', urgency: 'now', who: 'Tom B', stage: 'new' }, f), true);
   assert.equal(passes({ from: 'robots', who: '' }, { who: '-' }), true, '"-" asks for what nobody has');
   assert.equal(passes({ from: 'robots', who: 'Ana' }, { who: '-' }), false);
+});
+
+test('readings that are no longer loaded settle nothing, and a verdict once seen is kept', () => {
+  const t = { id: 'x', title: 'T', issue: 'R1:Grip time', state: 'done', closedAt: now, unchecked: true };
+  const record = [{ subject: 'R1', check: 'Grip time', from: now - 100, state: 'fixed', steps: { checked: { at: now + 500, status: 'fixed' } } }];
+  assert.equal(verdictOf(t, record, { since: now - 10 }), 'fixed');
+  assert.equal(verdictOf(t, record, { since: now + 10 }), null, 'a real site loads only its latest weeks: later hours do not answer for an earlier repair');
+  assert.match(stageNote(t, null, { since: now + 10 }), /no longer loaded/);
+  assert.equal(stageOf(t), 'verify');
+  const kept = keepVerdicts([t, { ...t, id: 'y', issue: 'R2:Grip time' }], record);
+  assert.deepEqual(kept[0].checked, { at: now + 500, by: 'Halberd', read: true }); assert.equal('unchecked' in kept[0], false);
+  assert.equal(stageOf(kept[0]), 'done'); assert.equal(stageNote(kept[0]), 'The readings held');
+  assert.equal(kept[1].unchecked, true);
+  const same = [{ ...t, issue: 'R2:Grip time' }]; assert.equal(keepVerdicts(same, record), same, 'nothing to keep, nothing changed');
+});
+
+test('a full list drops checked work before work that still waits for a check', () => {
+  let l = addTask([], { title: 'Waits' }, by); l = setDetail(l, l[0].id, { check: true }); l = closeTask(l, l[0].id, by);
+  for (let k = 0; k < 70; k++) { l = addTask(l, { title: `D${k}` }, { by: 'A', now: now + 1 + k }); l = closeTask(l, l[0].id, { by: 'A', now: now + 1 + k }); }
+  assert.ok(l.some(t => t.title === 'Waits'));
 });

@@ -84,7 +84,8 @@ export function workOn(id, { items = [], suggestions = [], checks = [], now = nu
 function trim(items) {
   if (items.length <= WORK_MAX) return items;
   const keep = items.filter(i => i.state === 'open');
-  const rest = items.filter(i => i.state !== 'open').sort((a, b) => (b.closedAt || b.at) - (a.closedAt || a.at));
+  // Work still waiting for its check is kept ahead of finished work.
+  const rest = items.filter(i => i.state !== 'open').sort((a, b) => !!b.unchecked - !!a.unchecked || (b.closedAt || b.at) - (a.closedAt || a.at));
   return [...keep, ...rest].slice(0, WORK_MAX);
 }
 const newId = now => `w${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;

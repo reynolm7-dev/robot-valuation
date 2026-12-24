@@ -22,23 +22,38 @@ export function stageOf(t, verdict = null) {
   return !approvalOf(t) ? 'new' : t.started ? 'progress' : t.owner ? 'assigned' : 'approved';
 }
 // How a finished task stands, in words. Empty when nothing was checked and no check was asked for.
-export function stageNote(t, verdict = null) {
+export function stageNote(t, verdict = null, { since = null } = {}) {
+  if (t.checked?.read) return 'The readings held';
   if (t.checked) return `Checked by ${t.checked.by || 'someone'}`;
   if (t.state !== 'done') return '';
   if (verdict === 'fixed') return 'The readings held';
   if (!t.unchecked) return '';
   if (verdict === 'still') return 'The readings still show it';
-  return byReadings(t) ? 'Halberd checks it from the readings' : 'Waiting for someone to check it';
+  if (!byReadings(t)) return 'Waiting for someone to check it';
+  return since && t.closedAt < since ? 'The readings from then are no longer loaded' : 'Halberd checks it from the readings';
 }
 // A task about a problem Halberd found is checked by the readings; any other by a person.
 export const byReadings = t => !!findingHref(t.issue);
 // What the findings record (ledger.mjs) says about the repair this task was closed for: the problem of its check that had
-// begun by then.
-export function verdictOf(t, findings = []) {
-  if (!t.issue) return null;
+// begun by then. since: where the loaded readings start (a real site loads only its latest weeks); a repair from before
+// that can't be judged from them.
+export function verdictOf(t, findings = [], { since = null } = {}) {
+  if (!t.issue || (since && t.closedAt < since)) return null;
   const f = findings.filter(x => issueKey(`${x.subject}:${x.check}`) === issueKey(t.issue) && x.from <= t.closedAt).sort((a, b) => b.from - a.from)[0];
   const status = f?.steps.checked?.status || (f?.state === 'checking' ? 'checking' : null);
   return status === 'better' ? 'still' : status;
+}
+// Writes onto each task the readings have completed that they held, so it stays completed once those readings are no
+// longer loaded. Gives back the same list when there is nothing to add; the caller saves it with its own next change.
+export function keepVerdicts(items, findings, opts = {}) {
+  let changed = false;
+  const out = items.map(t => {
+    if (t.state !== 'done' || !t.unchecked || verdictOf(t, findings, opts) !== 'fixed') return t;
+    const { unchecked, ...rest } = t; changed = true;
+    const f = findings.filter(x => issueKey(`${x.subject}:${x.check}`) === issueKey(t.issue) && x.from <= t.closedAt).sort((a, b) => b.from - a.from)[0];
+    return { ...rest, checked: { at: f.steps.checked?.at ?? t.closedAt, by: 'Halberd', read: true } };
+  });
+  return changed ? out : items;
 }
 
 // ---- The moves. Each records one fact and refuses to skip the one before it ------------------------------------------
