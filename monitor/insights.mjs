@@ -222,21 +222,42 @@ export function programLog(hours) {
     meanCycle: r.cycles ? r.cycleS / r.cycles : null, producingShare: r.poweredS ? r.producingS / r.poweredS : null, stops: r.stops })).reverse();
 }
 
-// Service due by running hours. everyHours comes from the site's own plan (the integrator's or the maker's), never
-// from Halberd. Counts the hours the robot was switched on since the last service (or since the monitor's first data),
-// and at the rate of the last 14 days of data says when the next one falls due. Times in seconds.
-export function serviceDue({ hours, everyHours, lastService = null, now = null }) {
-  if (!(everyHours > 0) || !hours?.length) return null;
+// Service due: by running hours, by months, by cycles, or any of these together, whichever falls first. The intervals come
+// from the site's own plan (the integrator's or the maker's), never from Halberd. Each is counted from the last service, or
+// from the monitor's first data, and at the rate of the last 14 days says when the next one falls due. Times in seconds.
+// With only hours set, or when hours fall first, the result is the hours one, as it always was. A date or a count of cycles
+// that falls first carries `says`, the sentence a page shows instead of its hours, and `days`.
+export function serviceDue({ hours, everyHours, everyMonths = 0, everyCycles = 0, lastService = null, now = null }) {
+  if (!(everyHours > 0 || everyMonths > 0 || everyCycles > 0) || !hours?.length) return null;
   const t = h => Date.parse(h.periodFrom) / 1000, sorted = [...hours].sort((a, b) => t(a) - t(b));
   const end = now ?? Date.parse(sorted.at(-1).periodTo || sorted.at(-1).periodFrom) / 1000;
-  const since = lastService != null ? lastService : t(sorted[0]);
-  const on = h => (h.summary?.poweredMinutes || 0) / 60;
-  const used = sorted.filter(h => t(h) >= since).reduce((n, h) => n + on(h), 0);
-  const recent = sorted.filter(h => t(h) >= end - 14 * 86400).reduce((n, h) => n + on(h), 0) / 14;   // hours a day
-  const left = everyHours - used;
-  const dueAt = left <= 0 ? end : recent > 0 ? end + left / recent * 86400 : null;
-  return { everyHours, since, fromService: lastService != null, used, left, perDay: recent, dueAt, overdue: left <= 0 };
+  const since = lastService != null ? lastService : t(sorted[0]), fromService = lastService != null;
+  // What has been used since, and a day of the last 14: switched-on hours, or cycles.
+  const count = (of, every) => { const used = sorted.filter(h => t(h) >= since).reduce((n, h) => n + of(h), 0);
+    const perDay = sorted.filter(h => t(h) >= end - 14 * 86400).reduce((n, h) => n + of(h), 0) / 14, left = every - used;
+    return { since, fromService, used, left, perDay, dueAt: left <= 0 ? end : perDay > 0 ? end + left / perDay * 86400 : null, overdue: left <= 0 }; };
+  const byHours = everyHours > 0 ? { everyHours, ...count(h => (h.summary?.poweredMinutes || 0) / 60, everyHours) } : null;
+  if (!(everyMonths > 0 || everyCycles > 0)) return byHours;
+  const days = dueAt => dueAt == null ? null : Math.max(0, Math.ceil((dueAt - end) / 86400)), n0 = v => Math.round(v).toLocaleString('en-IE');
+  const all = byHours ? [byHours] : [];
+  if (everyMonths > 0) {
+    const d = new Date(since * 1000), day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + Math.round(everyMonths));
+    d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+    const dueAt = d.getTime() / 1000, date = d.toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }), every = everyMonths === 1 ? 'every month' : `every ${everyMonths} months`;
+    all.push({ by: 'date', everyMonths, since, fromService, dueAt, overdue: dueAt <= end, days: days(dueAt), says: dueAt <= end ? `Past its date, ${date}, ${every}` : `Due by date on ${date}, ${every}` });
+  }
+  if (everyCycles > 0) {
+    const c = count(h => h.summary?.cycles?.length || 0, everyCycles);
+    all.push({ by: 'cycles', everyCycles, ...c, days: days(c.dueAt), says: c.overdue ? `${n0(-c.left)} cycles past the ${n0(everyCycles)} between services` : `${n0(c.left)} cycles left of ${n0(everyCycles)} between services` });
+  }
+  const when = x => x.dueAt ?? Infinity;
+  // Past due beats not yet; among those past, hours keep their say if they are one of them.
+  return all.sort((a, b) => b.overdue - a.overdue || (a.overdue ? 0 : when(a) - when(b)))[0];
 }
+export const hasService = s => ['everyHours', 'everyMonths', 'everyCycles'].some(k => +s?.[k] > 0);
+// The few fields of a due service that the lists, the inbox and George read.
+export const serviceRow = s => !s ? null : s.says ? { hours: null, days: s.days, every: null, overdue: s.overdue, says: s.says }
+  : { hours: Math.round(s.left), days: s.perDay ? Math.max(0, Math.round(s.left / s.perDay)) : null, every: s.everyHours, overdue: s.overdue };
 
 // A calendar file (.ics) with one all-day event per due service, for Outlook, Google Calendar or Apple Calendar.
 export function serviceIcs(items, { stamp = Date.now() / 1000 } = {}) {

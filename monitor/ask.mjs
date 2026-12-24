@@ -185,7 +185,7 @@ function askCore(id, ctx, assetId) {
     const due = rows.filter(r => r.service && r.service.days != null).sort((a, b) => a.service.days - b.service.days).slice(0, 3);
     if (!need.length && !due.length) return out({ blocks: [B('fact', 'Nothing needs maintenance now.')] });
     return out({ blocks: [...need.slice(0, 4).map(x => B('fact', `${Nm(x.r)}, ${x.f.check.toLowerCase()}: ${x.f.detail}`, x.r.href)),
-      ...due.map(r => B('prediction', `${Nm(r)}: service due in about ${n0(r.service.days)} working days (${n0(r.service.hours)} running hours), at its current pace.`, r.href)),
+      ...due.map(r => B('prediction', r.service.says ? `${Nm(r)}: ${r.service.says}.` : `${Nm(r)}: service due in about ${n0(r.service.days)} working days (${n0(r.service.hours)} running hours), at its current pace.`, r.href)),
       ...(need[0] ? [B('recommendation', `First: ${nm(need[0].r)}, because it is ${need[0].f.level === 'act' ? 'marked Act now' : 'on Watch'}.`, need[0].r.href)] : [])], next: [{ text: 'Open Maintenance', href: '#/maintenance' }] });
   }
   if (id === 'unitcost') {

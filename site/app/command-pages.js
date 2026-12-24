@@ -9,6 +9,7 @@ import { describeAction } from './engine/sim.js';
 import { HEADLINE, tally, fleetTally, addTallies, headline } from './engine/scorecard.js';
 import { METRICS, BASE_DAYS, MIN_DAYS, WATCH_Z, ACT_Z, unusualDays } from './engine/anomaly.js';
 import { stopsLevel } from './engine/stops.js';
+import { hasService } from './engine/insights.js';
 import { economics, weakest, scenario, sensitivity, SCENARIOS } from './engine/economics.js';
 import { ask } from './engine/ask.js';
 import { yrs as sayYrs, countedAt } from './engine/say.js';
@@ -355,7 +356,7 @@ function maintenancePage() {
     const ticks = [0, 7, 14, 21, 28].map(d => `<line class="g" x1="${x(d)}" x2="${x(d)}" y1="${T - 6}" y2="${Hh - 18}"/><text class="ax" x="${x(d)}" y="${Hh - 4}" text-anchor="middle">${d ? `${d} days` : 'Today'}</text>`).join('');
     const rowsSvg = list.map((r, k) => { const y = T + k * rowH + rowH / 2, d = r.service.overdue ? -1 : r.service.days, cls = r.service.overdue ? 'sv-over' : d != null && d <= 14 ? 'sv-soon' : 'sv-ok';
       const px = d == null ? null : d < 0 ? L + 8 : x(d);
-      return `<a href="${r.href}"><text class="rl" x="${L - 8}" y="${y + 4}" text-anchor="end">${esc(r.name.length > 20 ? `${r.name.slice(0, 19)}…` : r.name)}</text><line class="sv-track" x1="${L + 24}" x2="${W - R}" y1="${y}" y2="${y}"/>${px != null ? `<rect class="${cls}" x="${(px - 6).toFixed(1)}" y="${y - 6}" width="12" height="12" transform="rotate(45 ${px.toFixed(1)} ${y})"><title>${esc(`${r.name}: ${r.service.overdue ? 'overdue' : `due in about ${r.service.days} days`}, ${num(r.service.hours)} h of work left`)}</title></rect><text class="svt" x="${(px + 12).toFixed(1)}" y="${y + 4}">${r.service.overdue ? 'Overdue' : d > span ? `${d} days` : ''}</text>` : `<text class="svt" x="${L + 28}" y="${y + 4}">${num(r.service.hours)} h left</text>`}</a>`; }).join('');
+      return `<a href="${r.href}"><text class="rl" x="${L - 8}" y="${y + 4}" text-anchor="end">${esc(r.name.length > 20 ? `${r.name.slice(0, 19)}…` : r.name)}</text><line class="sv-track" x1="${L + 24}" x2="${W - R}" y1="${y}" y2="${y}"/>${px != null ? `<rect class="${cls}" x="${(px - 6).toFixed(1)}" y="${y - 6}" width="12" height="12" transform="rotate(45 ${px.toFixed(1)} ${y})"><title>${esc(r.service.says ? `${r.name}: ${r.service.says}` : `${r.name}: ${r.service.overdue ? 'overdue' : `due in about ${r.service.days} days`}, ${num(r.service.hours)} h of work left`)}</title></rect><text class="svt" x="${(px + 12).toFixed(1)}" y="${y + 4}">${r.service.overdue ? 'Overdue' : d > span ? `${d} days` : ''}</text>` : `<text class="svt" x="${L + 28}" y="${y + 4}">${r.service.says ? 'Not running lately' : `${num(r.service.hours)} h left`}</text>`}</a>`; }).join('');
     return `<div class="tline"><svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Service due over the next 30 days">${ticks}<line class="tl-nowline" x1="${L + 24}" x2="${L + 24}" y1="${T - 10}" y2="${Hh - 18}"/>${rowsSvg}</svg></div>
 <p class="pkey"><span><i class="k-sv sv-over"></i>Overdue</span><span><i class="k-sv sv-soon"></i>Due within 14 days</span><span><i class="k-sv sv-ok"></i>Later</span></p>`; })();
   // Health ranking: lowest first, as horizontal bars out of 100.
@@ -377,7 +378,7 @@ function maintenancePage() {
     return `<tr class="${sg === 'ok' ? '' : `ab-${sg}`}"><td><a href="${sn.href}">${kindIcon(sn.kind)}<b>${esc(sn.name)}</b></a>${sn.sim ? ' <span class="simtag">Simulated</span>' : ''}</td><td>${esc(sn.what)}</td><td>${spk(sn)}</td><td class="n">${esc(sn.fmt(sn.now))}</td><td class="n muted">${esc(sn.fmt(sn.act))}</td><td><span class="stat ${sg}">${mark(sg)}${sg === 'watch' && sn.rising ? 'Rising' : { ok: 'Normal', watch: 'Watch', act: 'Abnormal' }[sg]}</span></td></tr>`; }).join('');
   // Work orders George suggests: one for each finding to act on or watch, and one for each service due.
   const wo = [...acts.map(a => ({ pri: a.level, what: sayCheck(a), href: findingHref(`${a.row.id}:${a.check}`), r: a.row, detail: a.detail || '', by: a.level === 'act' ? 'Before the next shift' : 'This week', over: false })),
-    ...due.filter(r => r.service.overdue || (r.service.days != null && r.service.days <= 14)).map(r => ({ pri: r.service.overdue ? 'act' : 'watch', what: 'Service', r, detail: `Every ${num(r.service.every)} h. ${r.service.overdue ? 'Past its interval.' : `${num(r.service.hours)} h of work left.`}`, by: r.service.overdue ? 'Overdue' : `In about ${r.service.days} days`, over: r.service.overdue }))]
+    ...due.filter(r => r.service.overdue || (r.service.days != null && r.service.days <= 14)).map(r => ({ pri: r.service.overdue ? 'act' : 'watch', what: 'Service', r, detail: r.service.says ? `${r.service.says}.` : `Every ${num(r.service.every)} h. ${r.service.overdue ? 'Past its interval.' : `${num(r.service.hours)} h of work left.`}`, by: r.service.overdue ? 'Overdue' : `In about ${r.service.days} days`, over: r.service.overdue }))]
     .sort((p, q) => (p.pri === 'act' ? 0 : 1) - (q.pri === 'act' ? 0 : 1));
   const PRI = { act: 'Act now', watch: 'Watch' };
   const mA = wo.filter(w => w.pri === 'act').length, mW = wo.length - mA;
@@ -385,7 +386,7 @@ function maintenancePage() {
   H.page(`${H.pageHead({ title: 'Maintenance', lead: mLead, sub: 'What needs fixing, what is wearing, and when each robot is due a service.', actions: '<a class="btn secondary" href="#/notes">Notes from the floor</a>' })}
 <div class="kpis">${kpi({ flag: nAct ? 'act' : null, id: 'mAct', k: 'To act on now', v: num(nAct), how: 'Findings on robots and machines, from their own normal. All of them are in the work orders below.' })}
 ${kpi({ flag: acts.length - nAct ? 'watch' : null, id: 'mWatch', k: 'To watch', v: num(acts.length - nAct), how: 'Findings that are drifting from normal but do not need action before the next shift.' })}
-${kpi({ flag: overdue.length ? 'act' : null, id: 'mOver', k: 'Services overdue', v: num(overdue.length), sub: overdue.length ? esc(overdue.map(r => r.name).slice(0, 2).join(', ')) : '', how: 'Past the running hours set for their service.' })}
+${kpi({ flag: overdue.length ? 'act' : null, id: 'mOver', k: 'Services overdue', v: num(overdue.length), sub: overdue.length ? esc(overdue.map(r => r.name).slice(0, 2).join(', ')) : '', how: 'Past the hours, date or cycles set for their service.' })}
 ${kpi({ id: 'mSoon', k: 'Services due, 14 days', v: num(soon.length), how: 'Working days estimated from each robot\'s running hours last week.' })}</div>
 <div class="cards c75"><div><h2>Upcoming service</h2>${tl}<p class="small muted cardfoot">Days estimated from each robot's running hours last week. Select a robot for its record.</p></div>
 <div><h2>Health ranking</h2>${rank}<p class="small muted cardfoot">${rows.some(r => r.level === 'learning') ? `${num(rows.filter(r => r.level === 'learning').length)} still learning their normal, not ranked yet. ` : ''}Lowest first. Calculated out of 100: less 30 for each finding to act on, 12 for each to watch${all.fleet ? ', and up to 10 for failed tasks' : ''}.</p></div></div>
@@ -485,8 +486,8 @@ ${ids.map((id, k) => { const y = 22 + k * RH + RH / 2, e0 = tl.find(e => e.id ==
   const checks = [
     { ok: rules.some(r => /safety|stop/i.test(`${r.when?.check || ''} ${r.when?.type || ''}`)), text: 'A rule tells someone about safety stops', how: 'A chat message, work order or to-do when the Safety stops check goes off.', href: '#/rules', go: 'Add a rule' },
     { ok: untold === 0, text: 'Every stop in the last 7 days has a reason', how: untold ? `${num(untold)} stopped ${untold === 1 ? 'hour still has' : 'hours still have'} no reason given.` : 'Each stop has a cause recorded at the cell.', href: '#/why', go: 'Give reasons' },
-    { ok: +s.service?.everyHours > 0, text: 'A service interval is set', how: 'Halberd then says when each robot is due, by hours switched on.', href: '#/settings', go: 'Set the interval' },
-    { ok: +s.service?.everyHours > 0 && !overdue, text: 'No robot is overdue for service', how: !(+s.service?.everyHours > 0) ? 'Set the service interval first, then Halberd can check this.' : overdue ? `${num(overdue)} ${overdue === 1 ? 'robot is' : 'robots are'} past the interval.` : 'Every robot is inside its interval.', href: '#/maintenance', go: 'See maintenance' },
+    { ok: hasService(s.service), text: 'A service interval is set', how: 'Halberd then says when each robot is due, by hours switched on, months or cycles.', href: '#/settings', go: 'Set the interval' },
+    { ok: hasService(s.service) && !overdue, text: 'No robot is overdue for service', how: !hasService(s.service) ? 'Set the service interval first, then Halberd can check this.' : overdue ? `${num(overdue)} ${overdue === 1 ? 'robot is' : 'robots are'} past the interval.` : 'Every robot is inside its interval.', href: '#/maintenance', go: 'See maintenance' },
     { ok: !repeat, text: 'No robot is stopping again and again', how: repeat ? 'Repeated protective stops are under Needs a look.' : 'Stops are spread out, not repeating on one robot.', href: '#/why', go: 'See what came before' },
   ];
   const doneN = checks.filter(c => c.ok).length;

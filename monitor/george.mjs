@@ -417,7 +417,7 @@ function answer(turn, ctx = {}) {
   const mine = asset && F ? F.filter(f => f.subject === asset.id) : [], openOnes = mine.filter(f => f.open);
   const lead = f => `${Name(rowOf(f.subject) || { name: f.name })}: ${low(f.title)}.`;
   // One thing that needs someone, with its record when there is one: who it is, what it is and what was read.
-  const look = i => { const g = F ? findFinding(F, i.id) : null, r = rowOf(i.subject), service = /^service/i.test(i.title), due = !r?.service ? low(i.fact || i.title) : r.service.overdue ? 'its service is overdue' : `service due in about ${pl(Math.round(r.service.hours), 'running hour')}`;
+  const look = i => { const g = F ? findFinding(F, i.id) : null, r = rowOf(i.subject), service = /^service/i.test(i.title), due = !r?.service ? low(i.fact || i.title) : r.service.says ?? (r.service.overdue ? 'its service is overdue' : `service due in about ${pl(Math.round(r.service.hours), 'running hour')}`);
     return { i, g, r, service, who: name(r || { name: i.name }), what: service ? due.replace(/\.$/, '') : low(g ? g.title : i.title), read: service ? '' : reading(g, i.fact), href: g ? page(g) : r?.href }; };
   // Parts so far today, and how that compares with the same time a week ago.
   const soFar = M => { const T = M.today; return T ? [B('fact', `${Pl(T.parts, M.unit || 'part')} so far today${M.eurPerPart > 0 ? `, worth ${eur(T.parts * M.eurPerPart)}` : ''}.`, '#/production'), ...(T.last ? [B('calculated', `That is ${Math.abs(T.parts / T.last - 1) < 0.005 ? 'level with' : `${pc(Math.abs(T.parts / T.last - 1))} ${T.parts > T.last ? 'more' : 'fewer'} than`} the same time last ${T.day || 'week'}.`)] : [])] : []; };
@@ -476,7 +476,7 @@ function answer(turn, ctx = {}) {
     if (r.availability != null) blocks.push(B('calculated', `It ran for ${pc(r.availability)} of its planned time ${per}${r.oee != null ? `, with an OEE of ${pc(r.oee)}` : ''}.`));
     if (f) { blocks.push(B('fact', `${f.title}. ${reading(f)}`, page(f))); for (const g of openOnes.slice(1, 3)) blocks.push(B('fact', `${g.title}.`, page(g))); blocks.push(B('recommendation', f.next, page(f))); }
     if (r.level === 'learning') blocks.push(...learn([r]));
-    if (r.service?.days != null) blocks.push(B('prediction', r.service.overdue ? 'Its service is overdue.' : `Its next service is due in about ${pl(r.service.days, 'working day')}.`, '#/maintenance'));
+    if (r.service?.days != null) blocks.push(B('prediction', r.service.says ? `Its service: ${r.service.says}.` : r.service.overdue ? 'Its service is overdue.' : `Its next service is due in about ${pl(r.service.days, 'working day')}.`, '#/maintenance'));
     return wrap(out({ q: `How is ${name(r)} doing?`, period: '', blocks, finding: f?.id || null, next: [{ text: `Open ${name(r)}`, href: r.href }],
       follow: f ? [askable('todo', r.id), askable('worth', r.id), askable('since', r.id)] : r.kind === 'machine' ? [askable('first'), askable('fleet')] : [askable('made', r.id, `How much did ${name(r)} make?`), askable('due', r.id, 'When is its next service?')] }));
   }
@@ -641,7 +641,7 @@ function answer(turn, ctx = {}) {
   if (id === 'due') {
     const D = (asset ? [asset] : rows).filter(r => r.service && (r.service.overdue || r.service.days != null)).sort((a, b) => (a.service.overdue ? -1 : a.service.days) - (b.service.overdue ? -1 : b.service.days));
     if (!D.length) return out({ enough: false, blocks: [B('fact', asset ? `No service interval is set for ${name(asset)}.` : 'No service interval is set.')], next: [{ text: 'Set the service interval', href: '#/settings' }], follow: [askable('maintenance')] });
-    return out({ q: asset ? `When is the next service for ${name(asset)}?` : QUESTIONS.due, blocks: D.slice(0, 5).map(r => B('prediction', r.service.overdue ? `${Name(r)}: overdue by ${pl(Math.round(Math.abs(r.service.hours)), 'running hour')}.` : `${Name(r)}: in about ${pl(r.service.days, 'working day')} (${pl(Math.round(r.service.hours), 'running hour')}).`, r.href)), next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('maintenance'), askable('spares')] });
+    return out({ q: asset ? `When is the next service for ${name(asset)}?` : QUESTIONS.due, blocks: D.slice(0, 5).map(r => B('prediction', r.service.says ? `${Name(r)}: ${r.service.says}.` : r.service.overdue ? `${Name(r)}: overdue by ${pl(Math.round(Math.abs(r.service.hours)), 'running hour')}.` : `${Name(r)}: in about ${pl(r.service.days, 'working day')} (${pl(Math.round(r.service.hours), 'running hour')}).`, r.href)), next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('maintenance'), askable('spares')] });
   }
   if (id === 'power') {
     // Each arm's own total for the period, which a new robot has before its normal is known; the comparison needs that normal.
@@ -681,7 +681,7 @@ function answer(turn, ctx = {}) {
     return withNotes(out({ subject: x?.i.subject || null, finding: x?.g?.id || null, blocks: [...(x ? [B('recommendation', `Start with ${x.who}: ${x.what}.`, x.href), ...(x.read ? [B('fact', x.read, x.href)] : []), ...(x.g ? [B('recommendation', x.g.next, page(x.g))] : [])] : calm(`Nothing needs repair now${held.length ? '.' : ': no check is flagged.'}`)),
       ...rest.slice(0, 3).map(y => B('fact', `Then ${y.who}: ${y.what}.`, y.href)), ...(rest.length > 3 ? [B('fact', `And ${n0(rest.length - 3)} more.`, '#/findings')] : []),
       ...(held.length ? [B('fact', `Not a repair: ${list(held.slice(0, 3).map(y => `${y.who} ${waits(y)}`))}.`, held[0].href)] : []),
-      ...(due.length ? [B('prediction', `Next services: ${list(due.map(r => r.service.overdue ? `${name(r)} is overdue` : `${name(r)} in about ${pl(Math.round(r.service.days), 'working day')}`))}.`, '#/maintenance')] : [])],
+      ...(due.length ? [B('prediction', `Next services: ${list(due.map(r => r.service.says ? `${name(r)}: ${r.service.says}` : r.service.overdue ? `${name(r)} is overdue` : `${name(r)} in about ${pl(Math.round(r.service.days), 'working day')}`))}.`, '#/maintenance')] : [])],
       next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('due'), askable('spares'), askable('found')] }), ctx, x?.i.subject || null);
   }
   // A short briefing: what was made, who is working, what needs someone, the orders and a repair that held.

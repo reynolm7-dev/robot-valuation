@@ -39,7 +39,7 @@ export function followupsFrom({ rows = [], investigations = [], now }) {
     const s = r.service;
     if (!s || !(s.overdue || (s.days != null && s.days <= 14))) continue;
     out.push({ key: `svc:${r.href || r.name}`, subject: r.id || null, name: r.name, overdue: !!s.overdue, title: s.overdue ? `${r.name}: service overdue` : `${r.name}: service due in about ${s.days} day${s.days === 1 ? '' : 's'}`,
-      detail: `${Math.round(s.hours)} h of work ${s.overdue ? 'past' : 'left before'} the service interval.`, href: r.href || null, source: 'engine', sort: s.overdue ? -1 : s.days });
+      detail: s.says ? `${s.says}.` : `${Math.round(s.hours)} h of work ${s.overdue ? 'past' : 'left before'} the service interval.`, href: r.href || null, source: 'engine', sort: s.overdue ? -1 : s.days });
   }
   for (const v of investigations) {
     if (!(v.at && now - v.at >= 7 * DAY)) continue;

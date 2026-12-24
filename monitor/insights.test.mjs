@@ -130,3 +130,36 @@ test('service due counts switched-on hours since the last service and projects t
   assert.match(ics, /SUMMARY:Service due: Cell 1\\, lathe/);
   assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
 });
+
+test('service by months or cycles as well: whichever comes first, and hours alone stay as they were', async () => {
+  const { serviceDue, serviceRow, hasService } = await import('./insights.mjs');
+  const t0 = Date.parse('2026-01-01T00:00:00Z') / 1000, H = 3600;
+  const hours = Array.from({ length: 20 * 24 }, (_, k) => ({ periodFrom: new Date((t0 + k * H) * 1000).toISOString(), periodTo: new Date((t0 + (k + 1) * H) * 1000).toISOString(),
+    summary: { poweredMinutes: k % 24 < 10 ? 60 : 0, cycles: k % 24 < 10 ? [[0, 36], [36, 36]] : [] } }));
+  const end = t0 + 20 * 24 * H;
+  // Nothing new set: exactly the old result, with no new fields.
+  const old = serviceDue({ hours, everyHours: 300 });
+  assert.deepEqual(serviceDue({ hours, everyHours: 300, everyMonths: 0, everyCycles: null }), old);
+  assert.deepEqual(Object.keys(old).sort(), ['dueAt', 'everyHours', 'fromService', 'left', 'overdue', 'perDay', 'since', 'used']);
+  assert.deepEqual(serviceRow(old), { hours: 100, days: 10, every: 300, overdue: false });
+  // A date comes first.
+  const d = serviceDue({ hours, everyHours: 300, everyMonths: 1, lastService: Date.parse('2025-12-25T00:00:00Z') / 1000 });
+  assert.equal(d.by, 'date'); assert.equal(d.dueAt, Date.parse('2026-01-25T00:00:00Z') / 1000); assert.equal(d.days, 4);
+  assert.match(d.says, /Due by date on 25 January 2026, every month/);
+  assert.deepEqual(serviceRow(d), { hours: null, days: 4, every: null, overdue: false, says: d.says });
+  // Months alone, already past.
+  const p = serviceDue({ hours, everyMonths: 2, lastService: Date.parse('2025-10-01T00:00:00Z') / 1000 });
+  assert.ok(p.overdue); assert.equal(p.days, 0); assert.match(p.says, /Past its date, 1 December 2025/);
+  // The end of a month stays in the month it lands in.
+  assert.equal(serviceDue({ hours, everyMonths: 1, lastService: Date.parse('2026-01-31T00:00:00Z') / 1000 }).dueAt, Date.parse('2026-02-28T00:00:00Z') / 1000);
+  // Cycles: 20 a day, 400 done.
+  const c = serviceDue({ hours, everyHours: 5000, everyCycles: 500 });
+  assert.equal(c.by, 'cycles'); assert.equal(c.used, 400); assert.equal(c.left, 100);
+  assert.equal(c.days, Math.ceil(100 / (280 / 14)));
+  assert.match(c.says, /100 cycles left of 500/);
+  assert.match(serviceDue({ hours, everyCycles: 300 }).says, /100 cycles past the 300/);
+  // Hours first: the hours result, unchanged.
+  assert.deepEqual(serviceDue({ hours, everyHours: 300, everyMonths: 24 }), { ...old });
+  assert.ok(hasService({ everyMonths: 6 })); assert.ok(!hasService({})); assert.ok(!hasService(undefined));
+  assert.equal(serviceDue({ hours: [], everyMonths: 6 }), null);
+});
