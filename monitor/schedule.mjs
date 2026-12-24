@@ -18,9 +18,11 @@ const HOUR = 3600, DAY = 86400;
 // ahead, when given, is filled with each order's parts of other orders that the plan makes before it finishes.
 //
 // from is the start a person gave an order they moved. While it is still ahead:
-// 1. Every order is planned as if none had been moved: the queue is first, then started, then due, then name.
-// 2. The moved orders are taken by due date. Each order due no later than a moved one keeps exactly the hours it has without that
-//    move. The moved one takes the earliest planned hours from its start that those and the moved ones before it leave.
+// 1. Every order is planned as if none had been moved: the queue is first, then started, then due, then name. Only among orders due
+//    on the same date does the moved one go last, so that the others take the hours it was moved away from.
+// 2. The moved orders are taken by due date. Each order due before a moved one keeps exactly the hours it has without that move, and
+//    one due the same date has those or earlier ones. The moved one takes the earliest planned hours from its start that they and
+//    the moved ones before it leave.
 // 3. The orders due later share what is left, in the order of the queue, and may be split round it.
 // An order without a date is due after every order with one, and on the same date as the others without. Of two moved orders due on
 // the same date, the one that can start first is taken first, then by name. An order put first by a person counts as due before
@@ -31,7 +33,7 @@ const HOUR = 3600, DAY = 86400;
 // one but are made after it, before its due date.
 export function schedule(orders, { now, rate, cfg, horizonDays = planDays(orders, now), first = [], ahead }) {
   const rank = o => { const k = first.indexOf(o.id); return k < 0 ? Infinity : k; }, due = o => o.due ?? Infinity, less = (a, b) => a === b ? 0 : a - b;
-  const name = (a, b) => String(a.name).localeCompare(String(b.name)), queue = orders.filter(o => o.left > 0).sort((a, b) => less(rank(a), rank(b)) || (b.started ? 1 : 0) - (a.started ? 1 : 0) || less(due(a), due(b)) || name(a, b));
+  const name = (a, b) => String(a.name).localeCompare(String(b.name)), queue = orders.filter(o => o.left > 0).sort((a, b) => less(rank(a), rank(b)) || (b.started ? 1 : 0) - (a.started ? 1 : 0) || less(due(a), due(b)) || (a.from > now ? 1 : 0) - (b.from > now ? 1 : 0) || name(a, b));
   if (!(rate > 0)) return { rows: queue.map(o => ({ ...o, start: null, end: null, late: null, lateH: null })), hours: [], extraHours: null };
   const waits = queue.filter(o => o.from > now).sort((a, b) => less(rank(a), rank(b)) || less(due(a), due(b)) || a.from - b.from || name(a, b));
   const stop = now + horizonDays * DAY;

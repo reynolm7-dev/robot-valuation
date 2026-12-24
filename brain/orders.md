@@ -12,15 +12,16 @@
   `start` is now or later, after anything the new cell is still making (`moveTurn`), and `schedule` makes nothing of a
   moved order before it. While that start is ahead the plan is made in passes: first as if nothing were moved; then each
   moved order, by due date, takes the earliest hours from its start that orders due by the same date don't use (those keep
-  the hours they had); then the orders due later share the rest, split round it if need be (`row.split`). Don't go back to a
+  the hours they had, or get earlier ones when they are due the same date: a waiting order goes last of its date); then the orders due later share the rest, split round it if need be (`row.split`). Don't go back to a
   sort rule: three were tried, each broke another case. The full rule, with ties and orders without a date, is above
   `schedule`. "Parts ahead" counts what the plan makes first; `need` and `paceNeeded` count from the order's start; `tooLate`
   (starts on or after its date) gets no extra-hours or pace advice. A day the order was due to start is kept in `notBefore`
   when it is first moved (`start` then says the move). "Started" in the queue means made at the cell it is on now, so a moved
   order waits its turn.
-- **Known limits of the moved-order rule:** an order due the same day as a moved one, with a later name, keeps its place
-  behind the moved one's old hours, though they are free; and once a moved order starts, "started first" puts it and other
-  running work in front of an unstarted order due sooner.
+- **Known limits of the moved-order rule:** once a moved order has started it is an order like any other, and "started first"
+  holds for all of them, so it and other running work go in front of an unstarted order due sooner, which can turn late then.
+  Between its start and its first counted part it is not "started" yet, so running work goes in front of it and it can read
+  late until a reading shows a part.
 - **Customer links** count in the database (`supabase/jobs.sql`), which knows nothing of `before`: after a move they show
   only the new cell's parts. The move says so first. Fix the SQL with the next database change.
 - **Today on a real site** is the clock, not the last reading; a cell with no recent readings is "not known", not stopped.
