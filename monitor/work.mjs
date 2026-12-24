@@ -63,7 +63,7 @@ export function workView({ items = [], suggestions = [], followups = [], now = n
   // A suggestion that matches an open known problem in the factory notes (s.known) is already known: it is listed on
   // its own with the note, and does not wait for approval. So is one that a decision still in force covers (s.decided).
   const fresh = suggestions.filter(s => !known(s)), approval = fresh.filter(s => !s.known && !s.decided), already = fresh.filter(s => s.known || s.decided);
-  const open = items.filter(i => i.state === 'open').sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : b.at - a.at);
+  const open = items.filter(i => i.state === 'open').sort((a, b) => (a.pri || 2) - (b.pri || 2) || ((a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : b.at - a.at));
   const done = items.filter(i => i.state === 'done').sort((a, b) => b.closedAt - a.closedAt).slice(0, 30);
   return { approval, known: already, open, followups, done };
 }
@@ -126,8 +126,20 @@ export function fixedTasks(items, issueIds, now) {
   return items.filter(i => i.state === 'open' && i.issue && !on.has(issueKey(i.issue)) && now - i.at >= 3600);
 }
 
+// Who approved a task. Adding one or approving a suggestion is that yes; only a task added as waiting (waits) has none
+// until someone presses Approve (jobs.mjs).
+export const approvalOf = t => t.approved || (t.waits ? null : { at: t.at, by: t.by });
+// Why a task can't be marked done yet, or null: it is not approved, or its steps go in order and some are not ticked.
+export function doneBlock(t) {
+  if (!approvalOf(t)) return 'Approve the job before marking it done.';
+  const left = t.inOrder ? (t.steps || []).filter(s => !s.ok) : [];
+  return left.length ? `Tick the ${left.length === 1 ? 'last step' : `${left.length} steps left`} on Tasks first. Next: ${left[0].t}` : null;
+}
+// Done is not checked: a task that asked for a check is left unchecked until a person or the readings settle it.
 export function closeTask(items, id, { by, now }) {
-  return items.map(i => i.id === id && i.state === 'open' ? { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now } : i);
+  return items.map(i => { if (i.id !== id || i.state !== 'open') return i;
+    const no = doneBlock(i); if (no) throw new Error(no);
+    return { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now, ...(i.check && { unchecked: true }) }; });
 }
 
 // The open tasks made for one problem, whichever page made them.
@@ -151,12 +163,14 @@ export function recordRepair({ work = [], fixes = [] }, r, { by, now }) {
     more[k] = v;
   }
   const mine = r.checks.flatMap(c => openOn(work, `${r.serial}:${c}`)), ids = new Set(mine.map(i => i.id));
-  return { work: work.map(i => ids.has(i.id) ? { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now } : i),
+  if (r.tested) more.tested = true;
+  // A repair is always checked by the readings, so its tasks wait for them (jobs.mjs).
+  return { work: work.map(i => ids.has(i.id) ? { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now, unchecked: true } : i),
     fixes: [{ id: `${r.serial}-${at}`, serial: r.serial, checks: r.checks, what, note: clean(r.note, 120), by: clean(by, 80), at, ...(r.key && { key: r.key }), ...(r.l && { l: r.l }), ...more, ...(mine[0] && { task: mine[0].id }) }, ...fixes] };
 }
 
 export function reopenTask(items, id) {
-  return items.map(i => i.id === id && i.state === 'done' ? (({ closedBy, closedAt, ...rest }) => ({ ...rest, state: 'open' }))(i) : i);
+  return items.map(i => i.id === id && i.state === 'done' ? (({ closedBy, closedAt, checked, unchecked, ...rest }) => ({ ...rest, state: 'open' }))(i) : i);
 }
 
 // Who made a task, as the row says it: suggestions and real assignments never look the same.
