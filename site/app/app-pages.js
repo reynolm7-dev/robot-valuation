@@ -1124,6 +1124,7 @@ function settingsPage(to) {
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
 ${setupCheck(s)}
+<p class="small">New here? <a href="#/profit/setup">Fill the money figures on one short form</a>.</p>
 <div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setCosts">Robot costs</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/settings" data-to="setActivity">Activity</a><a href="#/connect">Connect a robot</a></nav>
 <div class="setmain"><form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>
@@ -1709,7 +1710,7 @@ function moneyPage() {
   page(`
 ${pageHead({ title: 'Money', sub: `What each robot saves while it runs, what it costs to run, and when it pays for itself, ${periodName}.`,
     actions: `<div class="anpick"><label>Period <select id="moneyDays">${[[30, 'Last 30 days'], [7, 'Last 7 days'], ['all', 'Since Halberd started']].map(([k, l]) => `<option value="${k}"${String(k) === String(moneyView.days) ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>` })}
-${state.data.demo && !state.data.settings.money ? '<p class="small muted">The prices, dates and labour figures here are made up for the demo factory. Change them under Your figures to try your own.</p>' : ''}
+${state.data.demo && (!state.data.settings.money || state.data.settings.money.madeUp) ? '<p class="small muted">The prices, dates and labour figures here are made up for the demo factory. Change them under Your figures to try your own.</p>' : ''}
 ${guess.length ? `<p class="small">These are estimates. Typical figures stand in for ${esc(andList(guess))} until you <a href="#moneyFigs" id="toFigs">enter your own</a>.</p>` : ''}
 ${kpis([kpi({ k: 'Labour saved', v: e(tot.labour), sub: `${B} ${num(tot.runHours)} running hours`, how: "Running hours times the share of a person's work each robot does, at what an hour of that work costs." }),
   kpi({ k: 'Cash freed', v: e(tot.net), sub: B, how: `Labour saved, less energy${tot.energy != null ? ` (${eur(tot.energy)})` : ''} and running costs (${eur(tot.other)}). What you paid for ${them} is counted in the payback.` }),

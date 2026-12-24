@@ -41,3 +41,4 @@
 - [[checks]]
 - [[stock]]
 - [[people]]
+- [[profit]]
