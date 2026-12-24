@@ -33,6 +33,7 @@ const PAGES = [
   ['scorecard', A + 'scorecard'], ['rules', A + 'rules'], ['shifts', A + 'shifts'], ['apps', A + 'apps'], ['connections', A + 'connections'],
   ['explore', A + 'explore'], ['reports', A + 'reports'], ['parts', A + 'parts'], ['quality', A + 'quality'], ['settings', A + 'settings'], ['connect', A + 'connect'],
   ['stock', A + 'stock'],
+  ['people', A + 'people'], ['people-safety', A + 'people/safety'], ['people-report', A + 'people/report/2026-12'],
   ['system', A + 'system'], ['robot', A + 'robot/20235300102'], ['robot-day', A + 'robot/20235300102/day'],
   ['robot-maintenance', A + 'robot/20235300102/maintenance'], ['robot-faults', A + 'robot/20235300102/faults'],
   ['robot-costs', A + 'robot/20235300102/costs'], ['robot-timeline', A + 'robot/20235300102/timeline'],

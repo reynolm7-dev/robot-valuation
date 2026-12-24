@@ -117,13 +117,13 @@ Each area: engine first with failing unit tests, then the page, then a browser c
 - [ ] **The next robot** and **plan against result:** cost and payback from the hours the first one really ran, then what it returned
 
 ### 8. People and safety records (`people.mjs`, `safetylog.mjs`, `people-page.js`)
-- [ ] **Team and skills:** who can run, set up and repair each machine, and where only one person can
-- [ ] **Incidents and near misses:** what happened, who looked into it, what changed. Few personal details, and it says so
-- [ ] **Risk assessments** beside each cell, with a review date
-- [ ] **Safety report:** a month on one page, to print
-- [ ] **Tooling and settings log,** **maker's limits** against real loads and hours, and the **life record** (installed, warranty, service, retired), on each robot's record
-- [ ] **Service by date or cycles** as well as hours
-- [ ] **Acceptance tests** for a new cell, and who signed them
+- [x] **Team and skills:** who can run, set up and repair each machine, and where only one person can
+- [x] **Incidents and near misses:** what happened, who looked into it, what changed. Few personal details, and it says so
+- [x] **Risk assessments** beside each cell, with a review date
+- [x] **Safety report:** a month on one page, to print
+- [ ] **Tooling and settings log,** **maker's limits** against real loads and hours, and the **life record** (installed, warranty, service, retired), on each robot's record (Done on the arms' records. Humanoid and mobile robot records have no block yet.)
+- [x] **Service by date or cycles** as well as hours
+- [x] **Acceptance tests** for a new cell, and who signed them
 
 ### 9. Dashboards and reports (`reports.mjs`, `measures.mjs`, `dashboards-page.js`)
 - [ ] **Pilot report:** what a trial found, did and proved in four weeks, to print, from the findings record; works on a real site

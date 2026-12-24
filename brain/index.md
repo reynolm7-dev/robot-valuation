@@ -40,3 +40,4 @@
 - [[quality]]
 - [[checks]]
 - [[stock]]
+- [[people]]

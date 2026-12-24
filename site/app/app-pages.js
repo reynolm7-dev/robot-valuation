@@ -28,7 +28,7 @@ import { noteSignals, signalsLine, searchNotes, ruleSuggestions, suggestedRule }
 import { simulate, asLine, tryChange, tryPlanned, planCell, UR_MODELS } from './engine/line.js';
 import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
 import { floorSvg, weekTimeline, machineOf } from './floor.js';
-import { downtime, weekStats, REASONS, programLog, serviceIcs } from './engine/insights.js';
+import { downtime, weekStats, REASONS, programLog, serviceIcs, hasService, serviceAsk, countedFrom } from './engine/insights.js';
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
 import { machinePeriod, KINDS as MACHINE_KINDS } from './engine/machines.js';
 import { partsBetween, cycleStarts, signoffCheck, explore, MEASURES, jobsFromCsv, onFactoryClock } from './engine/business.js';
@@ -290,16 +290,19 @@ function downloadStops(r) {
 }
 function serviceHtml(r) {
   const sv = serviceOf(r);
-  if (!sv) return `<h2>Next service</h2><p class="muted">Set how many hours switched on go between services in <a href="#/settings">Settings</a>, from your integrator's or Universal Robots' maintenance plan. Halberd then counts the hours and says when the next one is due.</p>`;
+  if (!sv) return `<h2>Next service</h2><p class="muted">Set how many hours switched on, months or cycles go between services in <a href="#/settings">Settings</a>, from your integrator's or Universal Robots' maintenance plan. Halberd then says when the next one is due.</p>`;
   const h = v => Math.round(v).toLocaleString('en-IE');
+  const cal = `<p class="row"><button type="button" class="secondary" id="svcIcs"${sv.dueAt ? '' : ' disabled'}>Add to calendar</button> <a href="#/settings">${serviceAsk(sv)}</a></p>`;
+  if (sv.says) return `<h2>Next service</h2><p class="ccbig"><b>${sv.overdue ? 'Due now' : sv.dueAt ? esc(dayOf(sv.dueAt)) : sv.unknown ? 'No due date' : 'Not running lately'}</b> ${esc(sv.says)}</p>
+${sv.note ? `<p>${esc(sv.note)}.</p>` : ''}${countedFrom(sv) ? `<p>Counted from the last service on ${esc(dayOf(sv.since))}.</p>` : ''}${cal}`;
   return `<h2>Next service</h2>
 <p class="ccbig"><b>${sv.overdue ? 'Due now' : sv.dueAt ? esc(dayOf(sv.dueAt)) : 'Not running lately'}</b> ${sv.overdue ? `${h(-sv.left)} hours past the ${h(sv.everyHours)}-hour interval` : `${h(sv.left)} hours switched on left of ${h(sv.everyHours)}`}</p>
 <p>${h(sv.used)} hours switched on since ${sv.fromService ? `the last service on ${esc(dayOf(sv.since))}` : `the monitor's first data on ${esc(dayOf(sv.since))} (no service date set)`}. Over the last 14 days it was on ${sv.perDay.toFixed(1)} hours a day${sv.dueAt && !sv.overdue ? ', so the date moves if the line runs more or less' : ''}.</p>
-<p class="row"><button type="button" class="secondary" id="svcIcs"${sv.dueAt ? '' : ' disabled'}>Add to calendar</button> <a href="#/settings">Change the interval or the last service date</a></p>`;
+${sv.note ? `<p>${esc(sv.note)}.</p>` : ''}${cal}`;
 }
 function downloadService(robots) {
   const items = robots.map(r => ({ r, sv: serviceOf(r) })).filter(x => x.sv?.dueAt).map(({ r, sv }) => ({ id: r.serial, dueAt: sv.dueAt,
-    title: `Service due: ${nameOf(r)}`, description: `${Math.round(sv.everyHours)}-hour service for ${nameOf(r)} (serial ${r.serial}), from Halberd. ${Math.round(sv.used)} hours switched on since ${sv.fromService ? 'the last service' : 'monitoring began'}. Check Halberd for the latest date.` }));
+    title: `Service due: ${nameOf(r)}`, description: sv.says ? `Service for ${nameOf(r)} (serial ${r.serial}), from Halberd. ${sv.says}.` : `${Math.round(sv.everyHours)}-hour service for ${nameOf(r)} (serial ${r.serial}), from Halberd. ${Math.round(sv.used)} hours switched on since ${sv.fromService ? 'the last service' : 'monitoring began'}. Check Halberd for the latest date.` }));
   if (!items.length) { say('No service dates yet. Set the service interval in Settings first.', true); return; }
   downloadFile(`halberd-service-${new Date().toISOString().slice(0, 10)}.ics`, serviceIcs(items), 'text/calendar;charset=utf-8');
   say(`Downloaded ${items.length} service date${items.length === 1 ? '' : 's'}. Open the file to add ${items.length === 1 ? 'it' : 'them'} to your calendar.`);
@@ -401,10 +404,12 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
       faults: ['Faults and stops', () => live ? body.energy().replace(/^[\s\S]*?(<h2>Stops this week<\/h2>)/, '$1') : learning],
       costs: ['Energy and costs', () => live ? (renderEnergy(a.power, site.raw.priceEurPerKwh) || '<p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>') : learning],
       config: ['Configuration', () => `<dl class="ws-dl"><dt>Model</dt><dd>${esc(r.robot?.model || 'n/a')}</dd><dt>Serial</dt><dd>${esc(r.serial)}</dd><dt>Software</dt><dd>${esc(r.robot?.software || 'n/a')}</dd><dt>Payload</dt><dd>${r.hours.at(-1)?.summary?.payloadKg != null ? `${r.hours.at(-1).summary.payloadKg} kg` : 'n/a'}</dd></dl>${programsHtml(r)}`],
+      logbook: ['Tooling and life', () => '<div id="peRobot"><p class="muted">Loading the records.</p></div>'],
       notes: ['Notes', body.notes], timeline: ['Timeline', body.timeline], reports: ['Reports', body.records] },
     after: (view, k) => {
       if (k === 'machine' || view === 'machine') { if (gauge) gauge.mount(document.querySelector('#wsBody')); bindCompare(); if (sg) bindSuggest(r.serial, sg, () => robotPage(serial, sub)); }
       if (k === 'timeline') drawTimeline($('tlBox'), `robot:${r.serial}`);
+      if (k === 'logbook') import('./people-page.js').then(m => m.machineBlock($('peRobot'), r.serial));
       if (k === 'notes') bindNotes(() => robotPage(serial, 'notes'));
       if (k === 'maintenance' && $('svcIcs')) $('svcIcs').onclick = () => downloadService([r]);
       if (k === 'faults') { wireCauses(); const csv = $('stopsCsv'); if (csv) csv.onclick = e => { e.preventDefault(); downloadStops(r); }; }
@@ -1019,7 +1024,7 @@ function reportsPage() {
 ${inTrial() ? '<a class="printcard" href="#/dayone"><b>Day 1 email</b><span>The first full shift written up for your trial contact, with the most surprising number picked out.</span></a>' : ''}
 ${inTrial() ? '<a class="printcard" href="#/trial"><b>Trial scorecard</b><span>For whoever decides on keeping Halberd: what it found since it started, and the last week against the first.</span></a>'
   : '<a class="printcard" href="#/month"><b>Monthly summary</b><span>One page for the owner: four weeks of output and what the lost time cost.</span></a>'}
-<a class="printcard" href="#" id="svcAll"><b>Service dates</b><span>A calendar file with when each robot's next service falls due, by hours switched on.</span></a>
+<a class="printcard" href="#" id="svcAll"><b>Service dates</b><span>A calendar file with when each robot's next service falls due, by hours switched on, months or cycles.</span></a>
 <a class="printcard" href="#/shifts"><b>Shift sign-offs</b><span>The team's count of good parts and scrap for each shift, against the robot's count, as CSV.</span></a>
 <a class="printcard" href="#/scorecard"><b>Scorecard</b><span>Output, uptime, OEE, downtime cost and utilisation for the factory and each robot, with how each is worked out.</span></a>
 <a class="printcard" href="#/explore"><b>Explore</b><span>Any measure for any robots by hour, day, shift or week, with how it is worked out. Save views and download as CSV.</span></a>
@@ -1138,10 +1143,12 @@ ${shifts.map((x, k) => `<tr><td><input name="sname${k}" value="${esc(x.name || '
 <label>Hours the line runs a week <input name="hoursPerWeek" type="number" min="1" max="168" value="${s.hoursPerWeek ?? ''}"></label>
 <label>The robots work as <select name="flow" aria-describedby="flowNote">${[['', 'Work it out from their counts'], ['line', 'One line: parts pass through every robot'], ['cells', 'Separate cells']].map(([v, t]) => `<option value="${v}"${(s.flow || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
 <label>Service every, hours switched on <input name="serviceEvery" type="number" min="0" step="1" value="${s.service?.everyHours ?? ''}" aria-describedby="svcNote"></label>
+<label>Service every, months <input name="serviceMonths" type="number" min="0" step="1" value="${s.service?.everyMonths ?? ''}" aria-describedby="svcNote"></label>
+<label>Service every, cycles <input name="serviceCycles" type="number" min="0" step="1" value="${s.service?.everyCycles ?? ''}" aria-describedby="svcNote"></label>
 </div>
 <p id="stopNote" class="small muted fnote"><b>An hour of stopped line:</b> your own figure for lost output, idle staff and late orders. Downtime cost uses it; without it, Halberd counts the parts not made at the value of a part.</p>
 <p id="flowNote" class="small muted fnote"><b>The robots work as:</b> on one line the slowest robot sets the pace for the others, so a change is worked out for the whole line. In separate cells it is worked out where it is made.</p>
-<p id="svcNote" class="small muted fnote"><b>Service every:</b> from your integrator's or Universal Robots' maintenance plan. Leave it empty if you don't service by hours.</p>
+<p id="svcNote" class="small muted fnote"><b>Service every:</b> from your integrator's or Universal Robots' maintenance plan. Fill in any of hours, months or cycles; the one that falls first counts. Leave them empty if you don't service by them.</p>
 <h2 id="setCosts">Robot costs</h2>
 <p class="muted">What your robots cost, for Financials and for George's answers. Empty fields use the typical figure shown. Your accountant or the robot's invoice has these.</p>
 <div class="tablewrap"><table class="stack-sm costtable"><tr><th>Kind</th><th>Price, €</th><th>Installation, % of price</th><th>Life, years</th><th>Value at the end, % of price</th><th>Upkeep a year, €</th><th>Software a year, €</th><th>People it does the work of</th></tr>
@@ -1243,7 +1250,7 @@ ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Ca
         if (Object.keys(o).length) costs[k] = o; }
       if (Object.keys(costs).length) raw.costs = costs; else delete raw.costs; }
     for (const r of state.robots) { const nm = f.get(`rname_${r.serial}`).trim(); raw.robots[r.serial] = nm ? { name: nm } : undefined; if (!nm) delete raw.robots[r.serial]; }
-    { const every = n('serviceEvery'); if (every > 0) raw.service = { everyHours: every }; else delete raw.service;
+    { const every = Object.fromEntries([['everyHours', 'serviceEvery'], ['everyMonths', 'serviceMonths'], ['everyCycles', 'serviceCycles']].map(([k, f]) => [k, n(f)]).filter(([, v]) => v > 0)); if (Object.keys(every).length) raw.service = every; else delete raw.service;
       const last = Object.fromEntries(state.robots.map(r => [r.serial, f.get(`rsvc_${r.serial}`)]).filter(([, v]) => /^\d{4}-\d{2}-\d{2}$/.test(v || '')));
       if (Object.keys(last).length) raw.serviceLast = last; else delete raw.serviceLast; }
     if (f.get('flow')) raw.flow = f.get('flow'); else delete raw.flow;
@@ -1910,7 +1917,7 @@ function appsPage() {
     { name: 'API keys', what: 'Read hours and stops into your own systems, and write reasons, causes and jobs back.', on: null, href: '#/settings/setApi', go: 'Manage keys' },
     { name: 'Shop-floor TV board', what: 'A full-screen board for a TV on the floor: every robot, its status and today\'s parts.', on: null, href: '#/tv', go: 'Open' },
     { name: 'Shift sign-off', what: 'Good parts and scrap counted by the team, set against the robot\'s count.', on: (s.signoffs || []).length > 0, href: '#/shifts', go: 'Open' },
-    { name: 'Service calendar', what: 'Each robot\'s next service as a calendar file for Outlook, Google or Apple Calendar.', on: +s.service?.everyHours > 0, href: '#/reports', go: 'Download' },
+    { name: 'Service calendar', what: 'Each robot\'s next service as a calendar file for Outlook, Google or Apple Calendar.', on: hasService(s.service), href: '#/reports', go: 'Download' },
     { name: 'Spreadsheet export', what: 'Every hour of every robot as CSV, for Excel or a BI tool.', on: null, href: '#/reports', go: 'Download' },
     { name: 'Parts and quality', what: 'Match inspection results to the robot cycle that made each part.', on: null, href: '#/parts', go: 'Open' },
     { name: 'Explore', what: 'Any measure for any robots by hour, day, shift or week, with how it is worked out. Save views; download as CSV.', on: null, href: '#/explore', go: 'Open' },
