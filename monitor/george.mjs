@@ -645,9 +645,13 @@ function answer(turn, ctx = {}) {
   if (id === 'due') {
     const D = (asset ? [asset] : rows).filter(r => r.service && (r.service.overdue || r.service.days != null)).sort((a, b) => (a.service.overdue ? -1 : a.service.days) - (b.service.overdue ? -1 : b.service.days));
     const U = undated(asset ? [asset] : rows);
+    // Hours alone, and nothing run in 14 days: there is an interval, but no pace to work a date out from.
+    const idle = (asset ? [asset] : rows).filter(r => r.service?.every && r.service.days == null && !r.service.overdue && !U.includes(r));
+    const still = [...Map.groupBy(idle, r => r.service.every)].map(([every, rs]) => B('fact', `${cap(list(rs.map(name)))}: serviced every ${n0(every)} hours, but ${rs.length === 1 ? 'it has' : 'they have'} not run in the last 14 days, so no date can be worked out.`, '#/maintenance'));
+    if (!D.length && still.length) return out({ enough: false, q: asset ? `When is the next service for ${name(asset)}?` : QUESTIONS.due, blocks: [...still, ...gaps(U)], next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('maintenance')] });
     if (!D.length && U.length) return out({ enough: false, q: asset ? `When is the next service for ${name(asset)}?` : QUESTIONS.due, blocks: gaps(U), next: [{ text: serviceAsk(U[0].service), href: '#/settings' }], follow: [askable('maintenance')] });
     if (!D.length) return out({ enough: false, blocks: [B('fact', asset ? `No service interval is set for ${name(asset)}.` : 'No service interval is set.')], next: [{ text: 'Set the service interval', href: '#/settings' }], follow: [askable('maintenance')] });
-    return out({ q: asset ? `When is the next service for ${name(asset)}?` : QUESTIONS.due, blocks: D.slice(0, 5).map(r => B('prediction', r.service.says ? `${Name(r)}: ${r.service.says}.` : r.service.overdue ? `${Name(r)}: overdue by ${pl(Math.round(Math.abs(r.service.hours)), 'running hour')}.` : `${Name(r)}: in about ${pl(r.service.days, 'day')} (${pl(Math.round(r.service.hours), 'running hour')}).`, r.href)).concat(gaps(U)), next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('maintenance'), askable('spares')] });
+    return out({ q: asset ? `When is the next service for ${name(asset)}?` : QUESTIONS.due, blocks: D.slice(0, 5).map(r => B('prediction', r.service.says ? `${Name(r)}: ${r.service.says}.` : r.service.overdue ? `${Name(r)}: overdue by ${pl(Math.round(Math.abs(r.service.hours)), 'running hour')}.` : `${Name(r)}: in about ${pl(r.service.days, 'day')} (${pl(Math.round(r.service.hours), 'running hour')}).`, r.href)).concat(still, gaps(U)), next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('maintenance'), askable('spares')] });
   }
   if (id === 'power') {
     // Each arm's own total for the period, which a new robot has before its normal is known; the comparison needs that normal.

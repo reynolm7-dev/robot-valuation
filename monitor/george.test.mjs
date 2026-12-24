@@ -1184,3 +1184,19 @@ test('a service that cannot be dated: George says the interval is set and names 
   const plain = say(asks({ ...all, issues: undefined }, 'maintenance'));
   assert.match(plain, /cannot be dated/); assert.doesNotMatch(plain, /Nothing needs maintenance now|working day/);
 });
+
+test('an hours interval and a robot that has not run for 14 days: George says so, never that no interval is set', async () => {
+  const { serviceDue, serviceRow } = await import('./insights.mjs');
+  const t0 = NOW - 40 * DAY, hours = Array.from({ length: 200 }, (_, k) => ({ periodFrom: new Date((t0 + k * HOUR) * 1000).toISOString(), summary: { poweredMinutes: 60 } }));
+  const idle = serviceRow(serviceDue({ hours, everyHours: 1000, now: NOW }));
+  assert.deepEqual(idle, { hours: 800, days: null, every: 1000, overdue: false });
+  const at = list => ({ rows: robots.map((r, k) => ({ ...r, service: list(k) })), machines, now: NOW, tz: 'UTC' }), due = (ctx, id = null) => reply({ id: 'due', assetId: id }, ctx);
+  for (const a of [due(at(() => idle)), due(at(() => idle), C1)]) {
+    assert.match(say(a), /every 1,000 hours/); assert.match(say(a), /not run in the last 14 days, so no date can be worked out/);
+    assert.doesNotMatch(say(a), /No service interval is set/);
+  }
+  assert.match(say(due(at(() => idle), C1)), /^Cell 1: /);
+  const some = say(due(at(k => k ? idle : { days: 12, hours: 90, every: 1000, overdue: false })));
+  assert.match(some, /Cell 1: in about 12 days/); assert.match(some, /Cell 2, .*not run in the last 14 days/);
+  assert.match(say(due(at(() => null))), /No service interval is set/);
+});

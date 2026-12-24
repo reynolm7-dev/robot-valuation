@@ -248,7 +248,7 @@ function reportView(assets, month, today) {
   const fig = (v, k) => `<div><b>${v}</b><span>${k}</span></div>`, sec = (title, rows, empty) => `<h2 class="plain">${title}</h2>${rows.length ? `<ul>${rows.join('')}</ul>` : `<p class="muted">${empty}</p>`}`;
   const who = id => esc(nameIn(assets, id));
   const incident = i => { const later = i.closed && i.closed > r.at, open = !i.closed || later;
-    return `<li><b>${KIND[i.kind] || 'Incident'}, ${who(i.asset)}, ${esc(short(i.date))}.</b> ${esc(i.what)} ${later ? `Open at the end of the month, closed ${esc(short(i.closed))}. ` : ''}${i.changed ? `Changed: ${esc(i.changed)}` : 'What changed is not written yet.'} ${later ? '' : open ? 'Open.' : 'Closed.'}</li>`; };
+    return `<li><b>${KIND[i.kind] || 'Incident'}, ${who(i.asset)}, ${esc(short(i.date))}.</b> ${esc(i.what)} ${later ? `Open at the end of the month, closed ${esc(short(i.closed))}. ` : ''}${i.changed ? `Changed: ${esc(i.changed)}` : 'What changed is not written yet.'} ${later ? '' : open ? 'Open.' : i.date < r.first ? `Closed ${esc(short(i.closed))}.` : 'Closed.'}</li>`; };
   return `<article class="pe-report"><h2 class="plain pe-rt">${esc(monthName(month))}</h2>
 <p class="small muted">${esc(state.data.name || 'This site')}. ${state.data.demo ? 'Simulated readings and example records. ' : ''}${esc(covered)}</p>
 <div class="pe-figs">${r.counts ? `${fig(r.counts.stops, 'safety stops, protective and emergency')}${fig(r.counts.estops, 'of them emergency stops')}${r.counts.zone ? fig(r.counts.zone, 'zone entries') : ''}` : ''}${fig(r.incidents.length, 'incidents and near misses this month')}</div>
@@ -256,6 +256,7 @@ ${week ? `<p class="small">In the last 7 days of readings, as on the <a href="#/
 ${!r.counts ? '' : r.byAsset.length ? table(['Where', 'Safety stops', 'Emergency', 'Zone entries'], r.byAsset.map(x => `<tr><td data-label="Where">${esc(x.name)}</td><td class="n" data-label="Safety stops">${x.stops}</td><td class="n" data-label="Emergency">${x.estops}</td><td class="n" data-label="Zone entries">${x.zone}</td></tr>`)) : '<p class="muted">No safety stops in the readings held for this month.</p>'}
 ${sec('Incidents and near misses', r.incidents.map(incident), 'None recorded this month.')}
 ${r.carried.length ? sec('Still open from earlier months', r.carried.map(incident), '') : ''}
+${r.closedNow.length ? sec('Closed this month', r.closedNow.map(incident), '') : ''}
 ${sec('Risk assessments past their review date', r.overdue.map(a => `<li>${who(a.asset)}: review was due ${esc(short(a.review))}.</li>`), 'None of those recorded is past its date.')}
 ${sec('Assessments made and tests signed', [...r.reviewed.map(a => `<li>${who(a.asset)}: risk assessment made ${esc(short(a.date))}, review by ${esc(short(a.review))}.</li>`), ...r.acceptance.map(t => `<li>${who(t.asset)}: acceptance test ${t.passed ? 'passed' : 'not passed'}, ${esc(short(t.date))}, signed by ${esc(t.signed)}.</li>`)], 'None this month.')}
 ${sec('Tooling and settings changes', r.tooling.map(t => `<li>${who(t.asset)}, ${esc(short(t.date))}: ${esc(t.what)}${t.from || t.to ? `, ${esc(t.from || 'not noted')} to ${esc(t.to || 'not noted')}` : ''}.</li>`), 'None logged this month.')}

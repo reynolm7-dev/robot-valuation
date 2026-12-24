@@ -71,6 +71,10 @@ test('the month is counted from the same incidents the Safety page counts', () =
   assert.deepEqual(r.byAsset.map(x => [x.id, x.stops, x.estops]), [['A2', 1, 1], ['A1', 1, 0]]);
   // Open ones from earlier months stand apart and are not in the month's figure.
   assert.deepEqual(r.incidents.map(x => x.what), ['x']); assert.deepEqual(r.carried.map(x => x.what), ['old open']);
+  // One from an earlier month that was closed in this one has its own short list; one closed before the month has none.
+  const shut = monthReport({ month: '2026-12', ...all, incidents: [...all.incidents, { date: '2026-11-20', what: 'shut now', closed: '2026-12-04' }, { date: '2026-12-02', what: 'same month', closed: '2026-12-03' }] });
+  assert.deepEqual(shut.closedNow.map(x => x.what), ['shut now']); assert.deepEqual(shut.carried.map(x => x.what), ['old open']);
+  assert.deepEqual(shut.incidents.map(x => x.what).sort(), ['same month', 'x']); assert.deepEqual(r.closedNow, []);
   assert.equal(r.overdue.length, 1); assert.equal(r.acceptance.length, 1); assert.equal(r.tooling.length, 0);
   // Which days have readings, and which robot has fewer of them.
   assert.equal(r.cover.days, 4); assert.equal(r.cover.of, 24); assert.equal(r.cover.says, '1 to 3 and 10 December');

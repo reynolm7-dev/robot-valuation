@@ -114,6 +114,8 @@ export function monthReport({ month, tz = 'Europe/Dublin', today, events = [], a
     incidents: incidents.filter(i => inMonth(i.date)).sort(newest),
     // Open from before the month and still open at its end: listed apart, not counted in it.
     carried: incidents.filter(i => i.date < first && (!i.closed || i.closed > at)).sort(newest),
+    // From before the month, closed during it.
+    closedNow: incidents.filter(i => i.date < first && i.closed >= first && i.closed <= at).sort(newest),
     overdue: [...latestAssessments(assessments.filter(a => a.date <= at)).values()].filter(a => a.review < at),
     reviewed: assessments.filter(a => inMonth(a.date)).sort(newest), acceptance: acceptance.filter(a => inMonth(a.date)).sort(newest),
     tooling: tooling.filter(a => inMonth(a.date)).sort(newest) };
