@@ -232,7 +232,7 @@ export function programLog(hours) {
 // page shows instead of its hours, and `days`; `note` is what is missing beside a result that does stand.
 export function serviceDue({ hours, everyHours, everyMonths = 0, everyCycles = 0, lastService = null, now = null, today = null }) {
   const dated = everyMonths > 0, cycled = everyCycles > 0;
-  if (!(everyHours > 0 || dated || cycled) || (!hours?.length && !(dated && lastService != null))) return null;
+  if (!(everyHours > 0 || dated || cycled) || (!hours?.length && !dated && !cycled)) return null;   // a date or cycles interval that is set is still set with no readings
   const t = h => Date.parse(h.periodFrom) / 1000, sorted = [...(hours || [])].sort((a, b) => t(a) - t(b));
   const end = now ?? (sorted.length ? Date.parse(sorted.at(-1).periodTo || sorted.at(-1).periodFrom) / 1000 : today);
   const first = sorted.length ? t(sorted[0]) : null, since = lastService != null ? lastService : first, fromService = lastService != null;
@@ -246,18 +246,21 @@ export function serviceDue({ hours, everyHours, everyMonths = 0, everyCycles = 0
   const long = s => new Date(s * 1000).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const missing = (by, says) => ({ by, since: lastService, fromService, dueAt: null, overdue: false, days: null, unknown: true, says });
   const all = byHours ? [byHours] : [];
-  if (dated && lastService == null) all.push(missing('date', `Enter the last service: the ${everyMonths}-month interval cannot be dated without it`));
+  if (dated && lastService == null) all.push(missing('date', `The last service is not known, so the ${everyMonths}-month interval cannot be dated. Enter the last service`));
   else if (dated) {
     const d = new Date(lastService * 1000), of = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + Math.round(everyMonths));
     d.setUTCDate(Math.min(of, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
     const dueAt = d.getTime() / 1000, overdue = dueAt <= day, every = everyMonths === 1 ? 'every month' : `every ${everyMonths} months`;
     all.push({ by: 'date', everyMonths, since, fromService, dueAt, overdue, days: days(dueAt), says: overdue ? `Past its date, ${long(dueAt)}, ${every}` : `Due by date on ${long(dueAt)}, ${every}` });
   }
-  if (cycled && sorted.length) {
+  if (cycled) {
     const cycles = h => h.summary?.cycles?.length || 0;
-    if (lastService == null || lastService < first) {
-      const held = `Cycles since the last service are not all here: ${n0(sorted.reduce((n, h) => n + cycles(h), 0))} counted since ${long(first)}`;
-      all.push(missing('cycles', lastService == null ? `${held}. Enter the last service` : held));
+    if (!sorted.length || lastService == null || lastService < first) {
+      // A service that is recorded is named; only one that is not is asked for.
+      const count = sorted.length ? n0(sorted.reduce((n, h) => n + cycles(h), 0)) : null;
+      all.push(missing('cycles', lastService == null
+        ? `${count == null ? 'No readings are held, so the cycles cannot be counted' : `Cycles since the last service are not all here: ${count} counted since ${long(first)}`}. Enter the last service`
+        : `The last service is recorded as ${long(lastService)}${count == null ? '. No readings are held, so the cycles since then cannot be counted' : `, before the readings held begin, so the cycles since then cannot be counted: ${count} counted since ${long(first)}`}`));
     } else {
       const c = count(cycles, everyCycles);
       all.push({ by: 'cycles', everyCycles, ...c, days: days(c.dueAt), says: c.overdue ? `${n0(-c.left)} cycles past the ${n0(everyCycles)} between services` : `${n0(c.left)} cycles left of ${n0(everyCycles)} between services` });
@@ -272,8 +275,12 @@ export function serviceDue({ hours, everyHours, everyMonths = 0, everyCycles = 0
 }
 export const hasService = s => ['everyHours', 'everyMonths', 'everyCycles'].some(k => +s?.[k] > 0);
 // The few fields of a due service that the lists, the inbox and George read.
-export const serviceRow = s => !s ? null : s.says ? { hours: null, days: s.days, every: null, overdue: s.overdue, says: s.says, ...(s.unknown && { unknown: true }) }
-  : { hours: Math.round(s.left), days: s.perDay ? Math.max(0, Math.round(s.left / s.perDay)) : null, every: s.everyHours, overdue: s.overdue, ...(s.note && { note: s.note }) };
+export const serviceRow = s => !s ? null : s.says ? { hours: null, days: s.days, every: null, overdue: s.overdue, says: s.says, ...(s.unknown && { unknown: true, ...(s.fromService && { fromService: true }) }) }
+  : { hours: Math.round(s.left), days: s.perDay ? Math.max(0, Math.round(s.left / s.perDay)) : null, every: s.everyHours, overdue: s.overdue, ...(s.note && { note: s.note, ...(s.fromService && { fromService: true }) }) };
+export const undated = rows => rows.filter(r => r.service && (r.service.unknown || r.service.note));
+// What a page offers beside a service, and whether its date or count really runs from the last service.
+export const serviceAsk = s => !(s.unknown || s.note) ? 'Change the interval or the last service date' : s.fromService ? 'Change the service' : 'Enter the last service';
+export const countedFrom = s => !!s.fromService && !s.unknown;
 // Rows with a service, the one to see to first: overdue ones, then by due date. With hours alone, by hours left, as before.
 export function sortServices(rows) {
   const byDate = rows.some(r => r.service.says || r.service.note), key = r => byDate ? r.service.days ?? 1e9 : r.service.hours;

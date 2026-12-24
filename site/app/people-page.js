@@ -5,8 +5,9 @@
 import { page, pageHead, state, say, ask, busy, words, dataEnd, serviceOf } from './app.js';
 import { allRows, safetyIncidents, fleetEnd } from './command.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
+import { serviceAsk } from './engine/insights.js';
 import { SKILLS, cleanPerson, coverage, attention as teamAttention, demoRecords } from './engine/people.js';
-import { cleanIncident, cleanAssessment, cleanAcceptance, cleanTooling, cleanLife, latestAssessments, reviewState, limitRows, LIMITS, safetyCounts, monthReport, monthOf, attention as safetyAttention, longDate } from './engine/safetylog.js';
+import { cleanIncident, cleanAssessment, cleanAcceptance, cleanTooling, cleanLife, latestAssessments, reviewState, limitRows, LIMITS, safetyCounts, monthReport, monthOf, attention as safetyAttention, longDate, machineChoices } from './engine/safetylog.js';
 import { mark } from './marks.js';
 import { esc } from './api.js';
 
@@ -154,7 +155,7 @@ function bindSafety(root, assets, redraw) {
   bindForms(root, {
     incident: { fill: (id, f) => { const i = all('incident').find(x => x.id === id), list = f.elements.asset;
         list.querySelectorAll('[data-gone]').forEach(o => o.remove());
-        if (i?.asset && !asset(i.asset)) { const o = new Option('A machine no longer listed', i.asset); o.dataset.gone = ''; list.append(o); }
+        for (const a of machineChoices(assets, i?.asset).filter(a => a.gone)) { const o = new Option(a.name, a.id); o.dataset.gone = ''; list.append(o); }
         if (i) put(f, i); },
       save: async (fd, f, id) => { const was = all('incident').find(x => x.id === id), x = cleanIncident(Object.fromEntries(fd));
         await saveRecord(state.data, 'incident', { id: id || newId(), rev: was?.rev, ...x }, { note: `${id ? 'Updated' : 'Recorded'} ${x.kind === 'incident' ? 'an incident' : 'a near miss'}${x.asset ? `: ${nameIn(assets, x.asset)}` : ''}`, subject: subjectOf(asset(x.asset)) }); } },
@@ -174,9 +175,9 @@ function serviceLine(robot) {
   const sv = robot && serviceOf(robot);
   if (!robot) return 'Not counted for this machine';
   if (!sv) return 'No interval set. <a href="#/settings">Set one in Settings</a>';
-  const day = s => esc(short(new Date(s * 1000).toISOString().slice(0, 10))), ask = ' <a href="#/settings">Enter the last service</a>';
-  const last = sv.fromService ? `Last ${day(sv.since)}. ` : `No service date recorded${sv.says ? '' : `, so hours are counted from the first reading held, ${day(sv.since)}`}. `;
-  return last + (sv.says ? `${esc(sv.says)}.` : sv.overdue ? `Due now, ${Math.round(-sv.left).toLocaleString('en-IE')} hours past.` : `${Math.round(sv.left).toLocaleString('en-IE')} hours switched on left of ${Math.round(sv.everyHours).toLocaleString('en-IE')}.`) + (sv.note ? ` ${esc(sv.note)}.` : '') + (sv.unknown || sv.note ? ask : '');
+  const day = s => esc(short(new Date(s * 1000).toISOString().slice(0, 10)));
+  const last = sv.unknown ? '' : sv.fromService ? `Last ${day(sv.since)}. ` : `No service date recorded${sv.says ? '' : `, so hours are counted from the first reading held, ${day(sv.since)}`}. `;
+  return last + (sv.says ? `${esc(sv.says)}.` : sv.overdue ? `Due now, ${Math.round(-sv.left).toLocaleString('en-IE')} hours past.` : `${Math.round(sv.left).toLocaleString('en-IE')} hours switched on left of ${Math.round(sv.everyHours).toLocaleString('en-IE')}.`) + (sv.note ? ` ${esc(sv.note)}.` : '') + (sv.unknown || sv.note ? ` <a href="#/settings">${serviceAsk(sv)}</a>` : '');
 }
 const LIMIT_STATE = { over: ['watch', 'Over the limit'], near: ['watch', 'Within 10% of it'], within: ['ok', 'Under it'], partial: ['none', 'Part of its life only'], 'no-limit': ['none', 'No limit typed'], 'no-reading': ['none', 'No reading yet'] };
 function machineHtml(asset) {

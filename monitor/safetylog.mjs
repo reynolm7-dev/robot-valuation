@@ -18,6 +18,9 @@ export function cleanIncident(f) {
   if (out.closed && !out.changed) throw new Error('Say what changed before closing it. "Nothing, and why" is an answer.');
   return out;
 }
+// The machines a form offers for a record already saved: the one it was written for stays, also when it is no longer listed.
+export const machineChoices = (assets, stored) => !stored || assets.some(a => a.id === stored) ? assets : [...assets, { id: stored, name: 'A machine no longer listed', gone: true }];
+
 export function cleanAssessment(f) {
   const out = { asset: need(text(f.asset, 80), 'Choose the machine or cell.'), ref: need(text(f.ref, 160), 'Say where the assessment is kept, or its number.'),
     date: date(f.date, 'the day it was made'), review: date(f.review, 'the review date') };

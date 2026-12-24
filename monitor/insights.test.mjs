@@ -132,7 +132,7 @@ test('service due counts switched-on hours since the last service and projects t
 });
 
 test('service by months or cycles as well: whichever comes first, and hours alone stay as they were', async () => {
-  const { serviceDue, serviceRow, hasService, sortServices } = await import('./insights.mjs');
+  const { serviceDue, serviceRow, hasService, sortServices, serviceAsk, countedFrom } = await import('./insights.mjs');
   const t0 = Date.parse('2026-01-01T00:00:00Z') / 1000, H = 3600, D = 86400, on = s => Date.parse(`${s}T00:00:00Z`) / 1000;
   const hours = Array.from({ length: 20 * 24 }, (_, k) => ({ periodFrom: new Date((t0 + k * H) * 1000).toISOString(), periodTo: new Date((t0 + (k + 1) * H) * 1000).toISOString(),
     summary: { poweredMinutes: k % 24 < 10 ? 60 : 0, cycles: k % 24 < 10 ? [[0, 36], [36, 36]] : [] } }));
@@ -170,13 +170,27 @@ test('service by months or cycles as well: whichever comes first, and hours alon
   for (const lastService of [t0 - 365 * D, null]) {
     const u = serviceDue({ hours, everyCycles: 100000, lastService });
     assert.equal(u.dueAt, null); assert.equal(u.days, null); assert.ok(u.unknown);
-    assert.match(u.says, /not all here: 400 counted since 1 January 2026/);
+    assert.match(u.says, /400 counted since 1 January 2026/);
     assert.doesNotMatch(u.says, /left/);
+    // Nothing is said to be counted from a service whose cycles cannot be counted.
+    assert.ok(!countedFrom(u));
   }
+  // A service that is recorded is named, with why its cycles cannot be counted, and is not asked for again.
+  const old365 = serviceDue({ hours, everyCycles: 100000, lastService: t0 - 365 * D });
+  assert.match(old365.says, /last service is recorded as 1 January 2025, before the readings held begin/);
+  assert.doesNotMatch(old365.says, /Enter the last service/);
+  assert.equal(serviceAsk(old365), 'Change the service');
+  assert.equal(serviceAsk(serviceDue({ hours, everyHours: 300, everyCycles: 100000, lastService: t0 - 365 * D })), 'Change the service');
+  assert.equal(serviceAsk(serviceDue({ hours, everyCycles: 100000 })), 'Enter the last service');
+  assert.equal(serviceAsk(serviceDue({ hours, everyHours: 300, everyMonths: 6 })), 'Enter the last service');
+  assert.equal(serviceAsk(d), 'Change the interval or the last service date');
+  assert.ok(countedFrom(d)); assert.ok(!countedFrom(serviceDue({ hours, everyMonths: 6 })));
+  // With no readings at all an interval that is set is still set: the result says what is missing.
+  assert.match(serviceDue({ hours: [], everyMonths: 6, today: end }).says, /6-month interval.*Enter the last service/);
+  assert.match(serviceDue({ hours: [], everyCycles: 100, lastService: t0, today: end }).says, /No readings are held/);
   // Hours first: the hours result, unchanged.
   assert.deepEqual(serviceDue({ hours, everyHours: 300, everyMonths: 24, lastService: t0 }), serviceDue({ hours, everyHours: 300, lastService: t0 }));
   assert.ok(hasService({ everyMonths: 6 })); assert.ok(!hasService({})); assert.ok(!hasService(undefined));
-  assert.equal(serviceDue({ hours: [], everyMonths: 6 }), null);
   assert.equal(serviceDue({ hours: [], everyHours: 6 }), null);
   // The timeline: by due date once a date or cycles are about; with hours alone, by hours left as before.
   const row = (name, hours, days, more = {}) => ({ name, service: { hours, days, overdue: false, ...more } });

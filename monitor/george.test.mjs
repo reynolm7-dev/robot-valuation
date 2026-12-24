@@ -1159,3 +1159,28 @@ test('how to give someone the job names the button the finding shows at that mom
   assert.match(at('approved', { approved: { at: NOW - DAY, by: 'Ana', owner: 'Maintenance' } }), /^It is a task already: .*Maintenance has it.* press Record the repair/); assert.doesNotMatch(at('approved', { approved: { at: NOW - DAY, by: 'Ana' } }), /Approve the repair/);
   assert.match(at('checking'), /^The repair is done/); assert.doesNotMatch(at('checking'), /Approve the repair/);
 });
+
+test('a service that cannot be dated: George says the interval is set and names the robots, never that none is set', () => {
+  const lost = { days: null, hours: null, every: null, overdue: false, unknown: true, says: 'The last service is not known, so the 6-month interval cannot be dated. Enter the last service' };
+  const at = list => robots.map((r, k) => ({ ...r, service: list(k) })), asks = (ctx, id, assetId = null) => reply({ id, assetId }, ctx);
+  const all = { rows: at(() => lost), machines, now: NOW, tz: 'UTC' };
+  for (const a of [asks(all, 'due'), asks(all, 'due', C1)]) {
+    assert.match(say(a), /6-month interval cannot be dated/);
+    assert.doesNotMatch(say(a), /No service interval is set|working day/);
+  }
+  assert.match(say(asks(all, 'due')), /Cell 1, Cell 2, .*AMR-008: The last service is not known/);
+  assert.match(say(asks(all, 'due', C1)), /^Cell 1: The last service is not known/);
+  // Some dated, some not: the dated ones are answered and the others named beside them.
+  const some = { ...all, rows: at(k => k ? lost : { days: 12, hours: 90, every: 300, overdue: false }) };
+  const a = say(asks(some, 'due'));
+  assert.match(a, /Cell 1: in about 12 days/); assert.match(a, /Cell 2, .*cannot be dated/);
+  // An hours result that stands, with the months beside it unknown.
+  const beside = { ...all, rows: at(() => ({ days: 12, hours: 90, every: 300, overdue: false, note: lost.says })) };
+  assert.match(say(asks(beside, 'due')), /6-month interval cannot be dated/);
+  // Asked about one robot, and about maintenance.
+  assert.match(say(asks(all, 'asset', C1)), /cannot be dated/);
+  const m = say(asks({ ...all, issues: [] }, 'maintenance'));
+  assert.match(m, /cannot be dated/); assert.doesNotMatch(m, /Nothing needs maintenance now/);
+  const plain = say(asks({ ...all, issues: undefined }, 'maintenance'));
+  assert.match(plain, /cannot be dated/); assert.doesNotMatch(plain, /Nothing needs maintenance now|working day/);
+});

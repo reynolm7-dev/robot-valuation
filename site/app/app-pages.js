@@ -28,7 +28,7 @@ import { noteSignals, signalsLine, searchNotes, ruleSuggestions, suggestedRule }
 import { simulate, asLine, tryChange, tryPlanned, planCell, UR_MODELS } from './engine/line.js';
 import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
 import { floorSvg, weekTimeline, machineOf } from './floor.js';
-import { downtime, weekStats, REASONS, programLog, serviceIcs, hasService } from './engine/insights.js';
+import { downtime, weekStats, REASONS, programLog, serviceIcs, hasService, serviceAsk, countedFrom } from './engine/insights.js';
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
 import { machinePeriod, KINDS as MACHINE_KINDS } from './engine/machines.js';
 import { partsBetween, cycleStarts, signoffCheck, explore, MEASURES, jobsFromCsv, onFactoryClock } from './engine/business.js';
@@ -292,9 +292,9 @@ function serviceHtml(r) {
   const sv = serviceOf(r);
   if (!sv) return `<h2>Next service</h2><p class="muted">Set how many hours switched on, months or cycles go between services in <a href="#/settings">Settings</a>, from your integrator's or Universal Robots' maintenance plan. Halberd then says when the next one is due.</p>`;
   const h = v => Math.round(v).toLocaleString('en-IE');
-  const cal = `<p class="row"><button type="button" class="secondary" id="svcIcs"${sv.dueAt ? '' : ' disabled'}>Add to calendar</button> <a href="#/settings">${sv.unknown || sv.note ? 'Enter the last service' : 'Change the interval or the last service date'}</a></p>`;
+  const cal = `<p class="row"><button type="button" class="secondary" id="svcIcs"${sv.dueAt ? '' : ' disabled'}>Add to calendar</button> <a href="#/settings">${serviceAsk(sv)}</a></p>`;
   if (sv.says) return `<h2>Next service</h2><p class="ccbig"><b>${sv.overdue ? 'Due now' : sv.dueAt ? esc(dayOf(sv.dueAt)) : sv.unknown ? 'No due date' : 'Not running lately'}</b> ${esc(sv.says)}</p>
-${sv.note ? `<p>${esc(sv.note)}.</p>` : ''}${sv.fromService ? `<p>Counted from the last service on ${esc(dayOf(sv.since))}.</p>` : ''}${cal}`;
+${sv.note ? `<p>${esc(sv.note)}.</p>` : ''}${countedFrom(sv) ? `<p>Counted from the last service on ${esc(dayOf(sv.since))}.</p>` : ''}${cal}`;
   return `<h2>Next service</h2>
 <p class="ccbig"><b>${sv.overdue ? 'Due now' : sv.dueAt ? esc(dayOf(sv.dueAt)) : 'Not running lately'}</b> ${sv.overdue ? `${h(-sv.left)} hours past the ${h(sv.everyHours)}-hour interval` : `${h(sv.left)} hours switched on left of ${h(sv.everyHours)}`}</p>
 <p>${h(sv.used)} hours switched on since ${sv.fromService ? `the last service on ${esc(dayOf(sv.since))}` : `the monitor's first data on ${esc(dayOf(sv.since))} (no service date set)`}. Over the last 14 days it was on ${sv.perDay.toFixed(1)} hours a day${sv.dueAt && !sv.overdue ? ', so the date moves if the line runs more or less' : ''}.</p>

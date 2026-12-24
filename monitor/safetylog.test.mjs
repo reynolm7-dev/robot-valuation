@@ -88,3 +88,12 @@ test('what needs someone: an open incident, a review past or near, a warranty ab
   assert.ok(a.every(x => x.source === 'people' && x.sev === 'warn' && x.href.startsWith('#/people')));
   assert.deepEqual(a.map(x => [x.step, x.form, x.key]), [['Look into it', 'incident', 'i1'], ['Add the review', 'assessment', 'A2'], ['Open the record', null, 'A1']]);
 });
+
+test('an incident keeps the machine it was written for, even when that machine is gone', async () => {
+  const { machineChoices, cleanIncident } = await import('./safetylog.mjs');
+  const listed = [{ id: 'A1', name: 'Cell 1' }];
+  assert.deepEqual(machineChoices(listed, 'A1'), listed); assert.deepEqual(machineChoices(listed, ''), listed);
+  const kept = machineChoices(listed, 'R9');
+  assert.deepEqual(kept.map(a => [a.id, a.name]), [['A1', 'Cell 1'], ['R9', 'A machine no longer listed']]);
+  assert.equal(cleanIncident({ kind: 'incident', date: '2026-12-01', what: 'x', asset: kept.at(-1).id }).asset, 'R9');
+});
