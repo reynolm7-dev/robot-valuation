@@ -36,6 +36,10 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f jobs.test.sql 2>&1 | tail -3
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../activity.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../activity.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f activity.test.sql 2>&1 | tail -3
+# team.sql before records.sql: stops with a plain message, having changed nothing.
+out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
+grep -q 'run supabase/records.sql first' <<<"$out" || { echo "team.sql without records.sql did not say so"; exit 1; }
+[ "$(psql -tAq -d "$DB" -c "select count(*) from information_schema.columns where table_name = 'monitor_site_members' and column_name = 'role'")" = 0 ] || { echo "team.sql half ran"; exit 1; }
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../records.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../records.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f records.test.sql 2>&1 | tail -3
