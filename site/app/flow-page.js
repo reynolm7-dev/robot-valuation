@@ -200,9 +200,9 @@ const STATE_WORD = { running: 'Running', waiting: 'Mostly waiting', stopped: 'St
 function replayPage() {
   const now = dataEnd(), stations = series(), shifts = shiftsBack(stations, { now, cfg: state.site });
   if (!shifts.length) return draw('replay', { lead: 'There is no shift to play back yet. One appears after a robot has sent readings during working hours.' }, '');
-  // Opens on the newest shift that most stations sent readings in: a night run by one cell is in the list, not in front.
+  // Opens on the newest shift that most stations sent readings in: a night run by one cell is in the list, not in front, and so is a shift only an hour old.
   const sent = s => stations.filter(x => [...x.hours.keys()].some(t => t >= s.from && t < s.to)).length;
-  if (!shifts.some(s => s.key === play.key)) { play.key = (shifts.find(s => sent(s) * 2 > stations.length) || shifts[0]).key; play.at = 0; }
+  if (!shifts.some(s => s.key === play.key)) { play.key = (shifts.find(s => s.to - s.from >= 7200 && sent(s) * 2 > stations.length) || shifts[0]).key; play.at = 0; }
   const span = shifts.find(s => s.key === play.key), hours = [];
   for (let t = span.from; t < span.to; t += 3600) hours.push(t);
   play.at = Math.min(play.at, hours.length - 1);
