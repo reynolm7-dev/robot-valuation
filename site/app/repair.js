@@ -33,16 +33,20 @@ export function askRepair(x) {
 <p class="fixerr" role="alert"></p>
 <div class="askrow"><button type="button" class="secondary">Cancel</button><button type="submit">${esc(x.ok || 'Record the repair')}</button></div></form>`;
     document.body.append(d);
-    const f = d.querySelector('form'), go = f.querySelector('[type=submit]'), end = v => { d.close(); d.remove(); done(v); };
+    const f = d.querySelector('form'), go = f.querySelector('[type=submit]'), stop = d.querySelector('button.secondary'), end = v => { d.close(); d.remove(); done(v); };
     f.noValidate = true;   // what is missing is said beside the form, in the same words every time
-    d.querySelector('button.secondary').onclick = () => end(null);
-    d.addEventListener('cancel', e => { e.preventDefault(); end(null); });
+    // It stays open while it saves: the repair is on its way, and pressing again would write it down twice. A browser lets a second
+    // Escape close a window whatever the page says, so it is opened again.
+    const saves = on => { stop.disabled = on; if (on) go.setAttribute('aria-busy', 'true'); else go.removeAttribute('aria-busy'); };
+    stop.onclick = () => end(null);
+    d.addEventListener('cancel', e => { e.preventDefault(); if (!stop.disabled) end(null); });
+    d.addEventListener('close', () => { if (d.isConnected && stop.disabled) d.showModal(); });
     // "Nothing was done" has no time and no cost.
     f.onchange = () => { const none = f.what.value === NOTHING; for (const n of ['note', 'at', 'labourH', 'partsEur']) f[n].disabled = none; };
     f.onsubmit = async e => {
-      e.preventDefault(); if (go.hasAttribute('aria-busy')) return;   // one press, one repair
+      e.preventDefault(); if (stop.disabled) return;   // one press, one repair
       const now = nowS(), err = f.querySelector('.fixerr'); err.textContent = '';
-      go.setAttribute('aria-busy', 'true');
+      saves(true);
       try {
         if (f.what.value === NOTHING) {
           await saveLists(state.data, s => ({ work: x.checks.reduce((l, c) => takeBack(l, `${x.serial}:${c}`), s.work || []) }), `Closed with nothing done: ${x.title}`, logSubject(x.serial));
@@ -52,7 +56,7 @@ export function askRepair(x) {
         const r = { serial: x.serial, checks: x.checks, l: x.l || found[0]?.worst, what: f.what.value, note: f.note.value, labourH: f.labourH.value, partsEur: f.partsEur.value, at, after };
         await saveLists(state.data, s => recordRepair({ work: s.work, fixes: s.fixes }, r, { by: myName(), now }), `Repaired: ${x.title}. ${f.what.value}${f.note.value.trim() ? `: ${f.note.value.trim()}` : ''}`, logSubject(x.serial));
         end({ at, what: f.what.value }); say('Recorded. Halberd now reads the running hours after it, and says whether it held.');
-      } catch (x2) { err.textContent = plain(x2).message; go.removeAttribute('aria-busy'); }
+      } catch (x2) { err.textContent = plain(x2).message; saves(false); }
     };
     d.showModal(); f.querySelector('input[name=what]').focus();
   });
