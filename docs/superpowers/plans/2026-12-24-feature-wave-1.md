@@ -59,11 +59,11 @@ An order is in `data.settings.jobs`. It is about a part when `job.part` is the p
 Each area: engine first with failing unit tests, then the page, then a browser check of its main journey at 1440 and 390, then its notes in `brain/<key>.md`. Order the work so the most useful lines come first; a line that can't be done honestly is left out and reported, not faked.
 
 ### 1. Jobs (`work.mjs`, `work-page.js`, `tasks-page.js`, `repair.js` askRepair)
-- [ ] **Job stages** (U3): New, Approved, Assigned, In progress, Awaiting verification, Completed, each following from a recorded fact; no skipped step; "done" never reads as "checked"; old tasks keep their meaning
-- [ ] **Checklist, parts and safety:** a checklist, tools, parts, a safety note and the expected time on a job
-- [ ] **Steps in order:** a step waits for the one before it when the job says so
-- [ ] **Priority** on tasks people add, and the list in that order
-- [ ] **Filter the inbox** on Tasks: by source, urgency and person, kept in the address
+- [x] **Job stages** (U3): New, Approved, Assigned, In progress, Awaiting verification, Completed, each following from a recorded fact; no skipped step; "done" never reads as "checked"; old tasks keep their meaning
+- [x] **Checklist, parts and safety:** a checklist, tools, parts, a safety note and the expected time on a job
+- [x] **Steps in order:** a step waits for the one before it when the job says so
+- [x] **Priority** on tasks people add, and the list in that order
+- [x] **Filter the inbox** on Tasks: by source, urgency and person, kept in the address
 
 ### 2. Approvals and history (`approvals.mjs`, `history.mjs`, `approvals-page.js`, `approval-form.js`, `repair.js` askReal, `findings-page.js`)
 - [ ] **One approval form** (U4): what, why, what it affects, cost and effect with their basis, evidence, who may decide, earlier decisions; Approve, Reject, Request changes, the last two asking why. The places that approve today use it, in the same number of presses
