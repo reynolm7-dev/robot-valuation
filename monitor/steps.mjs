@@ -9,9 +9,13 @@ export const issueKey = s => String(s || '').replace(/:Blocked by the next machi
 // A finding's own id: its problem and the day it began ("R1:grip-time:20261207").
 export const checkSlug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const findingId = (subject, check, from) => `${subject}:${checkSlug(check)}:${new Date(from * 1000).toISOString().slice(0, 10).replace(/-/g, '')}`;
-// The page of the finding a problem belongs to. A service that is due, a robot in fault with nothing read, an order, a line
-// or a rule's to-do has none.
-export const findingHref = issue => !issue || /^(order|line|rule):|:(service|status)$/i.test(issue) ? null : `#/finding/${encodeURIComponent(issueKey(issue))}`;
+// The page of the finding a problem belongs to. A service that is due, a robot in fault with nothing read, an order, a line, a
+// mark only a lens draws (a safety stop, lost output, a request) or a rule on several checks at once has none.
+export const findingHref = issue => !issue || /^(order|line|rule):|:(service|status|safety|lost|request|any check|joint current)$/i.test(issue) ? null : `#/finding/${encodeURIComponent(issueKey(issue))}`;
+
+// Whether an item of the inbox is a finding, to be answered and repaired, or only something to do. A rule's to-do is not one,
+// even when it names a check: the check's own problem is listed by itself, or nobody needs to answer it.
+export const isFinding = i => i.source !== 'rule' && !!findingHref(i.id);
 
 const CURRENT = / joint current$/;
 const SAFETY = { current: j => `Look at what the ${low(j || 'arm')} meets just before it stops: a fixture, a part out of place or a cable.`,

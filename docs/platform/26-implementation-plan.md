@@ -198,7 +198,7 @@ The Machine view of a robot or machine now ends with the activity of the latest 
 
 ### What we suggest, on the robot record (21 Dec 2026)
 
-The Machine view of a robot or machine lists what Halberd suggests for it: the site's suggestions about it and its own Watch and Act now findings, shown once each. Investigate makes the suggestion a task for a person (the same as Approve on Tasks); Dismiss asks why (already handled, not a problem here, not now, or the person's words) and can be undone. They use the same keys and the same stored `work` list as Tasks, so a decision taken on either page holds on both. Open tasks about the asset show as "Being looked into". Nothing is sent to the machine.
+The Machine view of a robot or machine lists what Halberd suggests for it: the site's suggestions about it and its own Watch and Act now findings, shown once each. Each has its next step (U2), such as "Say if it is a real problem" or "Approve the repair", and approving makes a task for a person, the same as on Tasks; Dismiss asks why (already handled, not a problem here, not now, or the person's words) and can be undone. They use the same keys and the same stored `work` list as Tasks, so a decision taken on either page holds on both. Open tasks about the asset show as "Being looked into". Nothing is sent to the machine.
 
 ## Public site on the brand kit (21 Dec 2026)
 
@@ -296,8 +296,8 @@ Overview, Today, Tasks and the count in the menu all read that one list.
 - **One item per problem.** A suggestion about a listed problem joins that item, and so does a note about it in the factory notes.
 - **One name.** `sayCheck()` in `monitor/steps.mjs` names a check as its finding is named. The drawing of the floor and the
   tables of every check keep the check's short name.
-- **One way to take a problem on.** `takeOn()` in `work-page.js` is behind Approve, Make a task, Investigate and Take it. The Tasks page itself is in
-  `tasks-page.js`, which loads when it is opened. A new
+- **One way to take a problem on.** `takeOn()` in `work-page.js` is behind every button that makes a task (the words are U2's), and it
+  never makes a second open task for one problem. The Tasks page itself is in `tasks-page.js`, which loads when it is opened. A new
   problem first asks "Is it a real problem?", and the answer and the task are saved as one change.
 - **An item leaves when what is under it changes.** "Not a problem" keeps the reason and takes the mark off the floor. Done on an
   order or a line hides it for a week, or until it gets worse. Dismiss is only for George's own suggestions, because
@@ -324,9 +324,10 @@ table, through `nextOf()` in `monitor/ledger.mjs`.
 | Still there after the repair | Decide again, on the finding |
 | George's suggestion | Approve |
 | A task whose problem has gone | Close task |
-| Any other task | Mark done |
+| Any other task, such as one made from a rule's to-do or from a mark only a lens draws | Mark done |
 | A service due | Book the service |
-| An order or a line | Open the order, or Open Production |
+| An order or a line | Open the order, or Open Production. A late order's own page shows "Make a task" |
+| A rule's to-do | Make a task, with "Done" beside it |
 | Anything else listed | Make a task |
 | A robot or machine with nothing wrong | Open the full record |
 
@@ -335,13 +336,20 @@ table, through `nextOf()` in `monitor/ledger.mjs`.
   Until the record has loaded, a problem with neither reads as new.
 - **One press answers the question.** "Yes, approve the repair" saves confirmed and approved as two entries in one change.
   "Partly" and "No, not a problem" ask for a few words first. No answer is chosen in advance. An owner and a due date can be set.
-- **A button that is behind approves nothing.** When "Say if it is a real problem" is pressed and someone has already answered,
-  nothing is saved and the page says so.
-- **Undo** takes back the task and the answer together. The Overview offers it for ten seconds.
+- **A button that is behind approves nothing.** The item is looked up again at each press. When it no longer asks for that step, nothing
+  is saved, the page says it has changed and is drawn again. "Someone has already answered this" is said only when there is an
+  answer, and only for answers this browser has loaded: one saved elsewhere since then is not seen until the site is read again.
+- **Undo** takes back the task and the answer together, for ten seconds. It is offered on the Overview, the map, the robots panel,
+  the records, orders and George's page, and goes when the next step starts. Today and Tasks have none; Tasks has "Put back".
+- **A page someone has moved to is not drawn over.** `ifHere()` in `command.js` draws a page again after a save only if it is still
+  the page shown. Another lens on the Overview is the same page.
+- **A "No" holds everywhere.** A problem closed as no problem leaves the list, the record's suggestions, George's cards and count, and
+  a rule does not bring it back.
 - **The question stayed a dialog over the page**, and so did the repair form. The plan had them in the panel. Escape, focus
   return and the phone layout already work in the dialog, and every page can use it.
 - **Pages that show the step:** the Overview's card and panel; the map, the robots panel, the robot, machine and mobile robot
   records, orders and George's page; Today and Tasks. Panels have one solid button. Lists use the secondary one.
+  A record has the step in its head, above the drawing, and what George suggests below it is then secondary.
 - A mark that only a lens draws is not in the inbox. It keeps "Make a task" or "Book the service", then "Open Tasks".
 
 **Checked by** `monitor/nextstep.test.mjs` and `tools/checks/nextstep.cjs`, which is part of `npm run check:site`: six presses or

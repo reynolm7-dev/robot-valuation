@@ -18,8 +18,13 @@ const HOW = { speed: ['running faster', 'running slower'], wait: ['waiting less 
 // "Cell 3: deburr and pack, safety stops"; a title with one colon or none stays as it is.
 const inSentence = t => { t = String(t); const i = t.lastIndexOf(': '); return t.indexOf(': ') < i ? `${t.slice(0, i)}, ${t.slice(i + 2)}` : t; };
 
+// Why a job is suggested, to follow "George suggests one job,". A finding says what is wrong and on what; an order, a line or
+// spare time has a title that is a sentence already; any other title is only named.
+const reason = j => j.says && j.name ? `on ${j.name} because ${/^[A-Z][^a-z ]/.test(j.says) ? j.says : j.says[0].toLowerCase() + j.says.slice(1)}`
+  : ['priority', 'order', 'opportunity'].includes(j.kind) ? `because ${j.title}` : `about ${inSentence(j.title)}`;
+
 // The note's opening sentence, from the change against last week and the jobs waiting. Pure, so it can be tested.
-// changed: explain() output or null; waiting: [{ title, kind }] in the order shown.
+// changed: explain() output or null; waiting: [{ title, kind, says?, name? }] in the order shown.
 const figName = m => m === 'availability' ? 'Uptime' : METRIC_DEFS[m]?.name || m;
 const midName = m => { const n = figName(m); return n === n.toUpperCase() ? n : n.toLowerCase(); };
 const fig = (m, v) => fmtMetric(m, v).replace(/\.0(%| |$)/, '$1');
@@ -76,8 +81,7 @@ export function noteSummary({ changed, made = null, early = '', waiting = [], go
   const g = goalSentence(goals); if (g) out.push(g);
   const r = reviewSentence(reviews); if (r) out.push(r);
   if (waiting.length) {
-    const first = waiting.length > 1 ? `: start with ${inSentence(waiting[0].title)}` : `: ${inSentence(waiting[0].title)}`;
-    out.push(`George suggests ${count(waiting.length).toLowerCase()} job${waiting.length > 1 ? 's' : ''}${first}.`);
+    out.push(`George suggests ${count(waiting.length).toLowerCase()} job${waiting.length > 1 ? 's, the first' : ','} ${reason(waiting[0])}.`);
   } else out.push('No job is suggested right now.');
   return out.join(' ');
 }

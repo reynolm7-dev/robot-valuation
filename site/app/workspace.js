@@ -7,6 +7,7 @@
 // The page that calls it (app.js for arms and machines, command.js for mobile robots and humanoids) brings a model:
 //   { id, kind, name, base, view, sub, level, statusHtml, actions, lead, sim, makerNote, parts, slots, events,
 //     dayStartOf, tz, machine, label, machineHtml, dayHtml, record: { key: [label, () => html] }, after }
+//   lead: empty when the head already says what is wrong (record-head.js).
 import * as k from './vendor/iso-kit.js';
 import { urArm } from './ur-arm.js';
 import { humanoid, amr } from './fleet-art.js';
@@ -195,7 +196,7 @@ export function viewOf(m, sub) { return sub === 'day' ? 'day' : m.record[sub] ? 
 export function workspaceHtml(m, sub) {
   const st = mine(m.id), view = viewOf(m, sub);
   const body = view === 'day' ? dayView(m, st) : view === 'record' ? recordView(m, sub) : machineView(m, st);
-  return `<p class="ws-lead">${m.lead}</p>${m.makerNote ? `<p class="small muted ws-maker">${esc(m.makerNote)}</p>` : ''}
+  return `${m.lead ? `<p class="ws-lead">${m.lead}</p>` : ''}${m.makerNote ? `<p class="small muted ws-maker">${esc(m.makerNote)}</p>` : ''}
 <nav class="ws-views" aria-label="Views of ${esc(m.name)}">${VIEWS.map(([kk, w]) => `<a href="${m.base}/${kk === 'record' ? Object.keys(m.record)[0] : kk}" class="ws-v"${kk === view ? ' aria-current="page"' : ''}>${w}</a>`).join('')}</nav>
 <div class="ws-body ws-${view}v" id="wsBody">${body}</div>`;
 }
