@@ -322,10 +322,10 @@ const alone = (station, from, to, n) => { for (let t = from; t < to; t += H) if 
 test('fairly sure only with every hour counted: hours left out are said, with the reason, and the count is rough', () => {
   const now = at(18, 12), [w, list] = judge(stations(ten, down(at(14), at(16)), now), now);
   assert.deepEqual([w.pile, w.sure], [160, 'rough'], w.why);
-  assert.match(w.basis, /agreed within 5% .*Left out: 16 hours B stood still/);
+  assert.match(w.basis, /agreed within 5% .*Left out of the comparison: 16 hours B stood still/);
   assert.match(list[0].fact, /by a rough count/);
   const idle = judge(stations(ten, t => new Date(t * 1000).getUTCHours() < 12 ? 0 : 10, at(18, 15)), at(18, 15))[0];
-  assert.equal(idle.sure, 'rough'); assert.match(idle.basis, /Left out: \d+ hours B stood still/);
+  assert.equal(idle.sure, 'rough'); assert.match(idle.basis, /Left out of the comparison: \d+ hours B stood still/);
   const whole = judge(stations(ten, ten, now), now)[0];
   assert.equal(whole.sure, 'fairly'); assert.doesNotMatch(whole.basis, /left out|no reading/i);
 });
@@ -333,7 +333,7 @@ test('fairly sure only with every hour counted: hours left out are said, with th
 test('an hour either station sent nothing for makes the count rough, in the 14 days as in the shift', () => {
   const now = at(18, 12), hole = t => t === at(15, 10) ? null : 10;
   const [one] = judge(stations(ten, hole, now), now), [two] = judge(stations(hole, hole, now), now);
-  assert.equal(one.sure, 'rough'); assert.match(one.basis, /Left out: 1 hour with no reading from B/);
+  assert.equal(one.sure, 'rough'); assert.match(one.basis, /Left out of the comparison: 1 hour with no reading from B/);
   assert.equal(two.sure, 'rough'); assert.match(two.basis, /Neither sent a reading in 1 planned hour/);
 });
 
@@ -394,4 +394,45 @@ test('a test part does not move the start of a stop at a slow station, and no se
   assert.equal(judge(stations(() => 4, () => 1, at(18, 12)), at(18, 12))[0].stopped, null, 'slow all the time is not a stop');
   const now = at(1, 12), [w] = judge(stations(ten, t => t >= at(0, 13) ? 0 : 5, now), now);
   assert.doesNotMatch(w.why, /\b0 (of|hours)/); assert.match(w.why, /too few/);
+});
+
+// Fix round 5: a stop that was made up brings no line, and what the missing hours do to the comparison and to the figure.
+// The second station works through what reaches it, at 12 an hour at most, with `scrap` of the first one's parts lost on the way.
+const chased = (scrap, off) => { let q = 0, acc = 0; const made = new Map(); for (let t = mon; t < at(35); t += H) { const d = new Date(t * 1000), h = d.getUTCHours(); if (!(d.getUTCDay() % 6 && h >= 8 && h < 16)) continue;
+  acc += 10 * scrap; const bad = Math.floor(acc + 1e-9); acc -= bad; q += 10 - bad; const n = off(t) ? 0 : Math.min(12, q); q -= n; made.set(t, n); } return t => made.get(t); };
+
+test('a stop that was made up brings no line when it is 14 days old, scrap or not', () => {
+  const half = t => t >= at(7) && t < at(7, 12), later = t => half(t) || (t >= at(16) && t < at(17));
+  for (const scrap of [0, 0.02, 0.05]) for (const [off, days] of [[half, [21, 22, 25, 30, 34]], [later, [21, 22, 25, 29]]]) for (const day of days) {
+    const now = at(day, 12), [w] = judge(stations(ten, chased(scrap, off), now), now);
+    assert.equal(w.dropped, null, `${scrap} day ${day}`);
+  }
+});
+
+test('the line names the stop that was never made up, not an earlier one that was', () => {
+  const off = t => t >= at(1) && t < at(1, 12), f = chased(0.02, off), now = at(23, 12);
+  const [w] = judge(stations(ten, t => t >= at(8) && t < at(9) ? 0 : t >= at(9) ? 10 : f(t), now), now);
+  assert.match(w.dropped || '', /^The stop of Tue,? 15 Dec at 08:00/);
+});
+
+test('hours with no reading are left out of the comparison, and what the next station made in them is said to come off', () => {
+  const now = at(18, 12), quiet = (from, to) => t => t >= from && t < to ? null : 10;
+  const [w] = judge(stations(quiet(at(17), at(17, 12)), down(at(16), at(17)), now), now);
+  assert.equal(w.pile, 40, w.why);
+  assert.match(w.basis, /Left out of the comparison: .*4 hours with no reading from A\. What B made in hours with no reading from A is still taken off what waits: 40 parts/);
+  const [all] = judge(stations(quiet(at(17), at(18)), down(at(16), at(17)), now), now);
+  assert.equal(all.pile, 0); assert.match(all.basis, /still taken off what waits: 80 parts/);
+  // Before the count began they took nothing off.
+  const [early] = judge(stations(quiet(at(15), at(15, 12)), ten, now), now);
+  assert.match(early.basis, /Left out of the comparison: 4 hours with no reading from A/); assert.doesNotMatch(early.basis, /taken off/);
+});
+
+test('a planned shift one station never sends a reading in is no reason to say the paces differ', () => {
+  const c = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Early', from: '06:00', to: '14:00' }, { name: 'Late', from: '14:00', to: '22:00' }] }), now = at(17, 18);
+  const line = (id, f) => { const m = new Map(); for (let t = mon; t < now; t += H) { const h = new Date(t * 1000).getUTCHours(), n = h < 6 || h >= 22 ? null : f(h); if (n != null) m.set(t, { n, share: 0.9, stops: [] }); } return { id, name: id.toUpperCase(), hours: m }; };
+  const [w] = judge([line('a', h => h < 14 ? 10 : null), line('b', () => 5)], now, c);
+  assert.equal(w.pile, null); assert.match(w.why, /A never sent a reading in the Late shift, so how many wait can't be told from the counts/);
+  assert.doesNotMatch(w.why, /paces|piling|already there/);
+  // Working both, the slower one is still said to be slower.
+  assert.match(judge([line('a', () => 10), line('b', () => 5)], now, c)[0].why, /paces differ/);
 });

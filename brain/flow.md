@@ -18,7 +18,8 @@
 - **Off or silent.** No reading outside a station's planned hours is off, so 0 made; inside them it is not known. What the
   second station makes comes off either way (a Saturday of catching up).
 - **Stops.** `STOP_HOURS` or more in which the next station made nothing (a stray part doesn't end it) while the one before
-  made parts. What it held up is counted until made up, or until the stop is 14 days past; then the row says so. A stop
+  made parts. What it held up is counted until made up, or until the stop is 14 days past; then the row says so, if it still
+  owed more than scrap explains. A stop
   that can't be counted is still shown and raised; mostly silent hours are called no reading.
 - **No reading is never 0.** Gaps are counted and shown. The replay's plan gets copies of the assets without `status`,
   so nothing of today shows on a past hour.
