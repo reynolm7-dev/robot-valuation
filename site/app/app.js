@@ -101,7 +101,8 @@ export const page = (html, tab, cls = '', keep = null) => {
   const group = groupOf(rail);
   document.querySelectorAll('#tabs a[data-tab]').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === group?.key));
   document.querySelectorAll('#tabs a[data-page]').forEach(a => a.toggleAttribute('aria-current', a.dataset.page === rail));
-  document.querySelectorAll('#tabs .railgrp').forEach(g => { if (g.dataset.group === group?.key) railOpen(g, true); });
+  document.querySelectorAll('#tabs .railgrp').forEach(g => { const here = g.dataset.group === group?.key;   // a section this opened closes when you leave it; one you opened stays
+    if (here && !g.classList.contains('open')) { railOpen(g, true); g.dataset.auto = '1'; } else if (!here && g.dataset.auto) { railOpen(g, false); delete g.dataset.auto; } });
   crumbs(rail, group);
   sectionTabs(rail, group);
   const after = y != null && document.querySelector(keep);
@@ -940,7 +941,7 @@ function buildRail() {
   nav.insertAdjacentHTML('beforeend', `<button type="button" class="railfold" id="railFold"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span></span></button><div class="railgeorge"><button type="button" class="gniche" aria-haspopup="dialog" aria-expanded="false" aria-controls="georgePanel"><span class="gpic" aria-hidden="true"><i></i></span>Ask George</button></div>`);
   nav.querySelector('[data-group="agent"]').insertAdjacentHTML('beforeend', '<button type="button" class="railask" aria-haspopup="dialog" aria-expanded="false" aria-controls="georgePanel"><span class="ic"><img src="../img/drawn/george-face.webp" width="112" height="112" alt="" loading="lazy" decoding="async"></span>George</button>');
   nav.addEventListener('click', e => { const g = e.target.closest('[aria-controls="georgePanel"]'), P = $('georgePanel'); if (g) { if (P && !P.hidden) import('./george.js').then(m => m.closeGeorge()); else askGeorge(g); return; }
-    const x = e.target.closest('.railx'); if (x) { const g = x.closest('.railgrp'); railOpen(g, !g.classList.contains('open')); } });
+    const x = e.target.closest('.railx'); if (x) { const g = x.closest('.railgrp'); delete g.dataset.auto; railOpen(g, !g.classList.contains('open')); } });
   const fold = $('railFold'), root = document.documentElement;
   const label = () => { const wide = root.classList.contains('navwide'); fold.querySelector('span').textContent = wide ? 'Fold the menu' : ''; fold.setAttribute('aria-label', wide ? 'Fold the menu to icons' : 'Open the menu'); fold.setAttribute('aria-expanded', String(wide)); };
   // On the floor the menu starts folded so the floor gets the width; opening it there lasts until you leave the floor.
