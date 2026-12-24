@@ -19,7 +19,7 @@ const idOf = s => issueKey(s).replace(/:service$/i, ':service');
 // standing: where the findings record has a problem (its id to the finding's state), when a page has read it; a problem nobody has
 // said anything about is new. now: seconds.
 export function inbox({ issues = [], orders = [], lines = [], services = [], rules = [], suggestions = [], work = [], checking = [], skip = [], standing = null, info = [], now = 0 } = {}) {
-  const items = new Map(), put = it => { const id = idOf(it.id); if (!items.has(id)) items.set(id, { ...it, id }); };
+  const items = new Map(), put = it => { const id = idOf(it.id); if (!items.has(id)) items.set(id, { ...it, id, nth: items.size }); };
   for (const i of issues) {
     const href = findingHref(i.id), said = href ? textFor(i.title, { cause: i.cause, detail: i.fact }) : null;
     put({ id: i.id, source: /:service$/i.test(i.id) ? 'service' : 'check', sev: i.sev, subject: i.subject, name: i.name, title: i.says || i.title, next: said?.next || '', fact: said ? readingOf(i.fact, said) : i.fact, href, check: i.title });
@@ -51,9 +51,9 @@ export function inbox({ issues = [], orders = [], lines = [], services = [], rul
 
 const listed = B => [...B.action, ...B.review, ...B.approval, ...B.hand];
 // What a page that draws one problem, robot or machine reads from the same list: the item with this id, or the worst one on
-// this subject (the first listed of equals). null when nothing is listed.
+// this subject (of equals the one that came in first, taken or not, as the floor marks it). null when nothing is listed.
 export const findItem = (B, id) => listed(B).find(i => i.id === idOf(id)) || null;
-export const itemOn = (B, subject) => listed(B).filter(i => i.subject === subject).sort((a, b) => RANK[a.sev] - RANK[b.sev])[0] || null;
+export const itemOn = (B, subject) => listed(B).filter(i => i.subject === subject).sort((a, b) => RANK[a.sev] - RANK[b.sev] || a.nth - b.nth)[0] || null;
 
 // Where each problem stands, from the findings record (ledger.mjs): its open records, the newest of each, as its page does.
 export const standingOf = records => new Map(records.filter(f => f.open).sort((a, b) => a.from - b.from).map(f => [idOf(`${f.subject}:${f.check}`), f.state]));

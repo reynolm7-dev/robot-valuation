@@ -689,18 +689,23 @@ function undoBar(text, undo, redraw) {
   document.getElementById('undoBar')?.remove(); clearTimeout(undoT);
   const b = document.createElement('div'); b.id = 'undoBar'; b.className = 'undobar'; b.setAttribute('role', 'status');
   b.innerHTML = `<span>${esc(text)}</span><button type="button" class="undobtn">Undo</button>`; document.body.append(b);
-  b.querySelector('button').onclick = async () => { b.remove(); try { await undo(); H.markWaiting(siteInbox().counts); await redraw(); } catch (e) { H.say(e.message, true); } };
+  b.querySelector('button').onclick = async () => { b.remove(); const at = location.hash;
+    try { await undo(); H.markWaiting(siteInbox().counts); if (location.hash === at) await redraw(); } catch (e) { H.say(e.message, true); } };
   undoT = setTimeout(() => b.remove(), 10000); addEventListener('hashchange', () => b.remove(), { once: true });
 }
 // A press on a step's button, from any page (work-page.js runStep): say why it failed, or draw the page again, then offer
 // Undo for a new task and say the rest. item: as it stands at the press. redraw: told what was done. Resolves that, or null.
+// null too when the page was left while it asked or saved: what was done is said, and the page now open is not drawn over.
 export async function pressStep(item, button, redraw) {
   if (!item) return null;
+  const at = location.hash;
   let got; try { got = await runStep(H.state.data, item, button.dataset.next, { by: H.myName(), button }); } catch (e) { H.say(e.message, true); return null; }
   if (!got) return null;
   document.getElementById('undoBar')?.remove();   // an earlier Undo would now take back only half
   H.markWaiting(siteInbox().counts);
-  await redraw(got);
+  // A redraw that waits to load can be overtaken too, and gives up with an error that is nothing to report.
+  if (location.hash === at) try { await redraw(got); } catch (e) { if (location.hash === at) H.say(e.message, true); }
+  if (location.hash !== at) { if (got.text) H.say(got.text); return null; }
   if (got.did === 'task') undoBar(got.text, got.undo, redraw); else if (got.text) H.say(got.text);
   return got;
 }

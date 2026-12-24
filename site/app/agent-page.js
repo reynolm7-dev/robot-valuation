@@ -222,10 +222,11 @@ function briefHtml(H, D, kit, jobs, open, known = []) {
   const win = d == null ? `<div class="ax-win"><b>${from ? `From ${dayMonth(from)}` : 'Not yet'}</b><span>I can compare a full week with the week before it.</span></div>`
     : `<div class="ax-win${d >= 0 ? '' : ' down'}"><b>${signed(d)}</b><span>${counted ? 'parts' : 'units'} on the week before.${E?.lostMin >= 60 ? ` The robot${S.robots === 1 ? '' : 's'} lost ${n0(E.lostMin / 60)} hours to faults and waiting.` : ''} <a href="#/intelligence">See where it came from</a></span></div>`;
   const shown = jobs.slice(0, JOBS_SHOWN);
-  // Each card's next step (engine/nextstep.js), the first solid. "See the evidence" goes when the step leads to the same page.
+  // Each card's next step (engine/nextstep.js), the first solid. One that only leads somewhere keeps a quiet "Make a task"
+  // beside it, so the suggestion can still be taken on here. "See the evidence" goes when the step leads to the same page.
   const B = siteInbox(kit); let solid = false;
   const act = j => { const item = jobItem(B, j), step = nextStep(item, { href: item.href }), quiet = solid; solid ||= !!step.do;
-    return { what: whatHtml(step, item), html: stepHtml(step, item.id, { quiet, more: false }), same: step.href === j.href }; };
+    return { what: whatHtml(step, item), html: stepHtml({ ...step, more: step.do === 'open' ? step.more.filter(m => m.do === 'take') : [] }, item.id, { quiet }), same: step.href === j.href }; };
   const card = (j, k) => { const { what, html, same } = act(j); return `<li class="ax-card">${shape(shapeOf(j.kind), TAG[j.kind] || 'Job')}<div><strong>${esc(named(j))}</strong>${j.action ? `<p>${esc(j.action)}</p>` : ''}${j.detail ? `<p class="muted">${esc(j.detail)}</p>` : ''}
 ${what}<div class="ax-acts" data-job="${k}">${html}<button type="button" class="quiet small ax-no" data-job-no="${k}">Dismiss</button>${j.href && !same ? `<a href="${esc(j.href)}">See the evidence</a>` : ''}</div></div></li>`; };
   const cards = shown.length ? `<ul class="ax-cards">${shown.map(card).join('')}</ul>${jobs.length > shown.length || open ? `<p class="ax-more"><a href="#/tasks">${jobs.length > shown.length ? `${jobs.length - shown.length} more waiting in Tasks` : 'Open Tasks'}</a>${open ? `, ${open} open task${open === 1 ? '' : 's'} with people` : ''}</p>` : ''}`

@@ -212,7 +212,7 @@ ${kpi({ id: 'pTasks', k: 'Tasks done', v: num(r.done), sub: `${num(r.failed)} fa
   r._ws = W;
   // The head has the next step when something is wrong with it; worked out at each draw.
   const head = () => { const { item, step, html } = stepOn(id, base);
-    return H.pageHead({ back: ['#/fleet', 'Fleet'], title: r.name, status: `<span class="lvl ${r.level}">${mark(r.level)}${LEVEL[r.level]}</span>${simTag(r)}`, actions: item ? html : '', sub: `${esc(KINDS[r.kind])}${r.maker || r.model ? `, ${esc([r.maker, r.model].filter(Boolean).join(' '))}` : ''}. Works in ${esc(r.home || r.area)}.${item && step.do === 'approve' && item.next ? ` What to do: ${esc(item.next)}` : ''}` }); };
+    return H.pageHead({ back: ['#/fleet', 'Fleet'], title: r.name, status: `<span class="lvl ${r.level}">${mark(r.level)}${LEVEL[r.level]}</span>${simTag(r)}`, actions: item ? html : '', lead: item ? esc(item.title) : '', sub: `${esc(KINDS[r.kind])}${r.maker || r.model ? `, ${esc([r.maker, r.model].filter(Boolean).join(' '))}` : ''}. Works in ${esc(r.home || r.area)}.${item && step.do === 'approve' && item.next ? ` What to do: ${esc(item.next)}` : ''}` }); };
   const draw = () => { H.page(`${head()}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(id)}"`)}`, 'fleet', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(id)}"]`) ? '.ws-views' : null);
     art.bindWorkspace(m, sub, draw);
     document.querySelectorAll('#page .phead button[data-next]').forEach(b => b.onclick = async () => {
@@ -860,8 +860,8 @@ ${r.battery != null ? `<dt>Battery</dt><dd>${Math.round(r.battery)}%</dd>` : ''}
 <dt>Utilisation, 7 days</dt><dd>${pc(r.utilisation)}</dd>
 ${r.done != null ? `<dt>${r.kind === 'arm' ? 'Cycles' : 'Tasks'}, 7 days</dt><dd>${num(r.done)}</dd>` : ''}
 <dt>Health</dt><dd><span class="lvl ${r.level}">${mark(r.level)}${LEVEL[r.level]}</span></dd></dl>
-${f.length ? `<ul class="pfind">${f.slice(0, 3).map(x => `<li>${mkSvg(x.level === 'act' ? 'crit' : 'warn')}<span>${findingHref(`${r.id}:${x.check}`) ? `<a href="${esc(findingHref(`${r.id}:${x.check}`))}"><b>${esc(sayCheck(x))}</b></a>` : `<b>${esc(sayCheck(x))}</b>`}<span class="small muted">${esc(x.detail || '')}</span></span></li>`).join('')}</ul>` : '<p class="small muted">No findings: at its normal.</p>'}
-${item ? whatHtml(step, item) : ''}<p class="prow">${html}${step.href === r.href ? '' : ` <a class="btn secondary" href="${r.href}">Open its record</a>`}${H.state.sim && r.kind !== 'machine' ? ` <button type="button" class="secondary" data-asset="${esc(r.id)}">Controls</button>` : ''} <button type="button" class="secondary" data-pick="">Back to the list</button></p>`;
+${f.length ? `<ul class="pfind">${f.slice(0, 3).map(x => { const to = findingHref(`${r.id}:${x.check}`), b = `<b>${esc(sayCheck(x))}</b>`; return `<li>${mkSvg(x.level === 'act' ? 'crit' : 'warn')}<span>${to && to !== step.href ? `<a href="${esc(to)}">${b}</a>` : b}<span class="small muted">${esc(x.detail || '')}</span></span></li>`; }).join('')}</ul>` : '<p class="small muted">No findings: at its normal.</p>'}
+${item ? whatHtml(step, item) : ''}<div class="prow">${html}${step.href === r.href ? '' : ` <a class="btn secondary" href="${r.href}">Open its record</a>`}${H.state.sim && r.kind !== 'machine' ? ` <button type="button" class="secondary" data-asset="${esc(r.id)}">Controls</button>` : ''} <button type="button" class="secondary" data-pick="">Back to the list</button></div>`;
 }
 // Each area with what stands in it: robots, machines, their health, and the robots' utilisation over 7 days.
 function areaRows(all) {

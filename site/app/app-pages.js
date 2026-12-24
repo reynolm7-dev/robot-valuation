@@ -101,7 +101,7 @@ ${(() => { const [p, q] = programsOf(r); return p && q && p.from >= a.start ? `<
 ${(() => { const n = whyHours(r).filter(h => state.data.settings.reasons?.[r.serial]?.[h.from] == null).length;
   return n >= 3 ? `<p class="small">${n} hours this week lost 10 minutes or more with no reason given. <a href="#/why/${encodeURIComponent(r.serial)}">Give reasons</a></p>` : ''; })()}
 ${flags.length ? flags.map(f => `<div class="vpfind"><h3 class="lvl ${f.level}">${mark(f.level)} ${esc(sayCheck(f))}</h3><p>${esc(f.detail)}</p>
-<details class="why"><summary class="k">Why George says so</summary><p>${whyOf(f)}</p></details>${findingHref(`${r.serial}:${f.check}`) ? `<p class="small"><a href="${esc(findingHref(`${r.serial}:${f.check}`))}">Open the finding</a></p>` : ''}</div>`).join('')
+<details class="why"><summary class="k">Why George says so</summary><p>${whyOf(f)}</p></details>${findingHref(`${r.serial}:${f.check}`) && findingHref(`${r.serial}:${f.check}`) !== step.href ? `<p class="small"><a href="${esc(findingHref(`${r.serial}:${f.check}`))}">Open the finding</a></p>` : ''}</div>`).join('')
   : '<p>Nothing needs attention this week. Every check is within this robot\'s normal.</p>'}
 ${report ? `<p><a href="#/report/${encodeURIComponent(report.id)}">${report.soFar ? 'Open this week\'s report so far' : `Open the report for the week to ${esc(isoDay(report.week_ending))}`}</a></p>` : ''}</div>`;
 }
@@ -523,14 +523,14 @@ function suggestBlock(id, noun = 'robot') {
   const forTask = t => [...B.hand, ...B.review].find(i => i.task?.id === t.id) || { id: t.issue || t.id, name: '', title: t.title, task: t, ...(findingHref(t.issue) && { stands: 'approved' }) };
   const acts = [...v.pending.map(forSug), ...v.open.map(forTask)];
   let solid = false;
-  const act = item => { const step = nextStep(item, { href: item.href }), quiet = solid; solid ||= !!step.do;
-    return { step, html: `${whatHtml(step, item)}<div class="sg-acts">${stepHtml(step, item.id, { quiet, more: false })}` }; };
+  const act = (item, k) => { const step = nextStep(item, { href: item.href }), quiet = solid; solid ||= !!step.do;
+    return { step, html: `${whatHtml(step, item)}<div class="sg-acts" data-act="${k}">${stepHtml(step, item.id, { quiet, more: false })}` }; };
   const undo = lastDismissed && lastDismissed.id === id ? `<p class="sg-undo small" role="status">Dismissed: ${esc(sgTitle(lastDismissed.s, name))}. <button type="button" class="linkbtn sg-undob">Undo</button></p>` : '';
-  const sug = (s, k) => { const { step, html } = act(acts[k]), found = findingHref(s.issue); return `<li class="sg-item lv-${s.level || 'watch'}" data-sg="${k}"><p class="sg-t"><b>${esc(sgTitle(s, name))}</b>${s.level ? ` <span class="lvl ${s.level}">${mark(s.level)} ${LEVEL[s.level]}</span>` : ''}</p>
+  const sug = (s, k) => { const { step, html } = act(acts[k], k), found = findingHref(s.issue); return `<li class="sg-item lv-${s.level || 'watch'}" data-sg="${k}"><p class="sg-t"><b>${esc(sgTitle(s, name))}</b>${s.level ? ` <span class="lvl ${s.level}">${mark(s.level)} ${LEVEL[s.level]}</span>` : ''}</p>
 ${s.action ? `<p class="small">${esc(s.action)}</p>` : ''}${s.detail ? `<p class="small muted">${esc(s.detail)}</p>` : ''}
 ${html}<button type="button" class="quiet sg-no" data-sgno="${k}">Dismiss</button>${found && step.href !== found ? `<a class="sg-find small" href="${esc(found)}">Open the finding</a>` : ''}</div></li>`; };
   const task = (t, k) => `<li class="sg-item sg-open"><p class="sg-t"><b>${esc(sgTitle(t, name))}</b> <span class="small muted">Being looked into</span></p>
-<p class="small muted">Task opened by ${esc(t.by || 'someone')}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} <a href="#/tasks">Open Tasks</a></p>${act(acts[v.pending.length + k]).html}</div></li>`;
+<p class="small muted">Task opened by ${esc(t.by || 'someone')}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} <a href="#/tasks">Open Tasks</a></p>${act(acts[v.pending.length + k], v.pending.length + k).html}</div></li>`;
   const none = kit.agentOff ? 'George is paused, so nothing is suggested here.' : v.open.length || v.pending.length ? '' : 'Nothing to suggest. Every check on it is at its normal or already decided.';
   // Drawn before the return, so the first of them in the list is the one that is solid.
   const list = [...v.pending.map(sug), ...v.open.map(task)].join('');
@@ -542,7 +542,9 @@ function bindSuggest(id, { v }, redraw) {
   const box = document.querySelector('.sg'); if (!box) return;
   const items = () => state.data.settings.work || [], save = (list, note) => saveList(state.data, 'work', list, note);
   box.querySelectorAll('.sg-acts button[data-next]').forEach(b => b.onclick = async () => {
-    const item = suggestBlock(id).items.find(x => x.id === b.dataset.item);   // as this press finds it
+    // The row's item as this press finds it. Two tasks on one problem share its id, so the row is found by its place.
+    const item = suggestBlock(id).items[+b.closest('.sg-acts').dataset.act];
+    if (item?.id !== b.dataset.item) return redraw();
     if (!await pressStep(item, b, () => { lastDismissed = null; return redraw(); })) return;
     (document.querySelector('.sg .nstep:is(a, button)') || document.querySelector('#sgH'))?.focus({ preventScroll: true }); });
   box.querySelectorAll('[data-sgno]').forEach(b => b.onclick = () => { const k = b.dataset.sgno, s = v.pending[+k], li = b.closest('.sg-item');

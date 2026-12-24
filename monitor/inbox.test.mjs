@@ -145,6 +145,14 @@ test('a page finds an item by its id, and the worst one on a robot', () => {
   assert.equal(itemOn(B, 'R2'), null); assert.equal(findItem(B, 'nothing'), null);
 });
 
+test('of two equal problems, the one that came first stays the one, even once it has a task', () => {
+  const at = check => ({ id: `R1:${check}`, subject: 'R1', name: 'Cell 1', sev: 'crit', title: check, fact: '' }), two = [at('Grip time'), at('Cycle time')];
+  assert.equal(itemOn(inbox({ issues: two, now }), 'R1').id, 'R1:Grip time');
+  const work = addTask([], { title: 'Check it', issue: 'R1:Grip time' }, { by: 'Ana', now }), B = inbox({ issues: two, work, now });
+  assert.equal(itemOn(B, 'R1').id, 'R1:Grip time');
+  assert.deepEqual([B.action.map(i => i.id), B.hand.map(i => i.id)], [['R1:Cycle time'], ['R1:Grip time']], 'the lists are as before');
+});
+
 test('an item is found however a page words its id, and among what waits for approval', () => {
   const B = inbox({ issues: rankIssues([], { service: [{ id: 'A2', hoursLeft: 40 }] }), suggestions: [spare], now });
   assert.equal(findItem(B, 'A2:Service').id, 'A2:service');

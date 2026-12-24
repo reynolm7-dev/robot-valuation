@@ -162,7 +162,9 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
   await part('records in the mixed demo', async () => {
     const m = await open('mixed'), calm = await m.evaluate(() => [...document.querySelectorAll('#ovFloor .fv-item')].find(e => /^AMR-/.test(e.dataset.id) && !/Act now|Watch|Service|due/i.test(e.getAttribute('aria-label'))).dataset.id);
     await go(m, 'fleet/AMR-008'); ok((await solid(m, '#page .phead')).length === 1, 'a mobile robot with a problem has one solid button in its head', await solid(m, '#page .phead'));
-    await m.click('#page .phead .nstep'); await m.click('dialog [data-answer=right]'); await m.waitForTimeout(500); ok(await m.locator('#page .phead .nstep[data-item="AMR-008:Failed tasks"]').count() === 1 && (await solid(m, '#page .phead')).length === 1 && /nstep/.test(await focus(m)), 'answered, its head moves to the other problem that needs someone', await text(m, '#page .phead'));
+    const head = () => text(m, '#page .phead'), BAT = 'The battery runs out sooner'; ok((await head()).includes(BAT), 'and says which problem the button is about', await head());
+    await m.click('#page .phead .nstep'); await m.click('dialog [data-answer=right]'); await m.waitForTimeout(500); ok(await m.locator('#page .phead .nstep[data-item="AMR-008:Battery health"]').count() === 1 && await text(m, '#page .phead .nstep') === REC && (await head()).includes(BAT) && /nstep/.test(await focus(m)), 'answered, its head stays on that problem and goes on to the next step', await head());
+    await go(m, 'map?sel=AMR-008'); ok(await m.locator('#mapPanel .nstep[data-item="AMR-008:Battery health"]').count() === 1, 'as the map does', await text(m, '#mapPanel'));
     await go(m, `fleet/${calm}`); ok(!(await solid(m, '#page .phead')).length && !(await m.locator('#page .phead .nstep').count()), 'one with no problem has none', await solid(m, '#page .phead'));
     await go(m, `map?sel=${calm}`); ok((await solid(m, '#mapPanel')).join() === 'Open the full record' && !/Open its record/.test(await text(m, '#mapPanel')), 'on the map, one way to its record', await text(m, '#mapPanel'));
     await go(m, 'robots/20235300901'); ok((await solid(m, '#vpanel')).join() === 'Open the full record' && (await text(m, '#vpanel')).match(/full record/gi).length === 1, 'and in the robot panel', await text(m, '#vpanel'));
@@ -174,6 +176,45 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
     await d.locator('.ax-card .nstep').first().click(); await d.waitForTimeout(200); if (await dialogs(d)) await d.click('dialog [data-answer=right]'); await d.waitForTimeout(500);
     ok(await d.locator('#undoBar').count() === 1, 'approving there offers Undo', await text(d, '.ax-thread'));
     ok(await tasks() === before + 1, 'and makes one task');
+  });
+  // A card whose step only leads somewhere can still be made a task, and the suggestion does not come back.
+  await part('George\'s cards that lead somewhere', async () => {
+    const d = await open('mixed'), tasks = async () => { await go(d, 'tasks'); return d.locator('.wk-grp:has(#wkOpen) .wk-row').count(); }, before = await tasks(); await go(d, 'agent');
+    const linked = () => d.locator('.ax-card:has(a.nstep)'), n = await linked().count(), title = await linked().first().locator('strong').innerText();
+    ok(n > 0 && await d.locator('.ax-card:has(a.nstep) button.nmore[data-next=take]').count() === n && await linked().first().locator('button.nmore').innerText() === 'Make a task', 'each has a quiet "Make a task"', await text(d, '.ax-cards'));
+    ok((await solid(d, '.ax-cards')).length === 1, 'and still one solid button', await solid(d, '.ax-cards'));
+    await linked().first().locator('button[data-next=take]').click(); await d.waitForTimeout(500);
+    ok(await d.locator('#undoBar').count() === 1 && !(await d.locator('.ax-cards').innerText()).includes(title), 'pressing it takes the card away, with Undo', title);
+    ok(await tasks() === before + 1 && await d.locator('.wk-grp:has(#wkApprove) .wk-row', { hasText: title }).count() === 0, 'one task, and Tasks does not suggest it again', title);
+    await go(d, 'agent'); ok(!(await d.locator('.ax-cards').innerText()).includes(title), 'nor does George\'s page', title);
+  });
+  // Nothing to press while a repair is checked: the panel's buttons stay in their row.
+  await part('the map panel while a repair is checked', async () => {
+    for (const w of [1440, 390]) { const d = await open('1', w); await go(d, `map?sel=${SHOP}`); await d.click('#mapPanel .nstep'); await d.click('dialog [data-answer=right]'); await d.waitForTimeout(500);
+      await d.click('#mapPanel .nstep'); await d.locator('dialog.fixdlg input[name=what]').first().check(); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(700);
+      ok(/checking the repair/.test(await text(d, '#mapPanel .nwait')), `${w}px: the map panel says it is being checked`);
+      const row = await d.evaluate(() => { const r = document.querySelector('#mapPanel .prow'), b = [...document.querySelectorAll('#mapPanel :is(a.btn, button):not([data-next])')].filter(e => !e.closest('.pfind')); return { n: b.length, inside: b.filter(e => e.parentElement === r).length, gap: r && getComputedStyle(r).columnGap }; });
+      ok(row.n === 3 && row.inside === 3 && row.gap === '8px', `${w}px: its three buttons stay in the row, with its gap`, JSON.stringify(row)); }
+  });
+  // Two open tasks on one problem: each row's button closes its own.
+  await part('two tasks on one problem', async () => {
+    const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), two = ['First', 'Second'].map((title, k) => ({ id: `w${k}`, title, href: `#/robots/${SHOP}`, source: 'person', by: 'You', at: Math.floor(Date.now() / 1000), state: 'open', owner: '', due: '', issue: `${SHOP}:service` }));
+    await c.addInitScript(t => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('halberd.demo.work.shop', JSON.stringify(t)); } }, two);
+    const d = await c.newPage(); d.errs = []; all.push(d); d.setDefaultTimeout(8000); d.on('pageerror', e => d.errs.push(e.message)); await d.goto(`${L}app/?demo=1#/robot/${SHOP}/machine`); await d.waitForSelector('.sg .sg-open');
+    await d.locator('.sg-open', { hasText: 'Second' }).locator('.nstep').click(); await d.waitForTimeout(600);
+    const left = await d.locator('.sg-open b').allInnerTexts(); ok(left.join() === 'First', 'the second row\'s button closes the second task', left.join());
+  });
+  // Leaving while a question is open: the save goes through, and the page left is not drawn over the one now open.
+  await part('leaving during a press', async () => {
+    for (const [demo, h, sel] of [['1', `robots/${SHOP}`, '#vpanel .nstep'], ['mixed', 'fleet/AMR-008', '#page .phead .nstep']]) { const d = await open(demo); d.errs.length = 0; await go(d, h); await d.click(sel); await d.waitForSelector('dialog[open] #realH');
+      await d.evaluate(() => { location.hash = '#/tasks'; }); await d.waitForTimeout(700); await d.click('dialog [data-answer=right]'); await d.waitForTimeout(800);
+      ok(await d.locator('#wkOpen').count() === 1 && !d.errs.length, `left ${h} for Tasks: Tasks stays, with no error`, `${d.errs[0] || await text(d, '#page h1')}`); }
+  });
+  // A repair that did not hold: the step is a link to the finding, and it is the only one in the panel.
+  await part('a repair that did not hold', async () => {
+    const d = await open(); await go(d, `map?sel=${SHOP}`); await d.click('#mapPanel .nstep'); await d.click('dialog [data-answer=right]'); await d.waitForTimeout(500);
+    await d.click('#mapPanel .nstep'); await d.locator('dialog.fixdlg input[name=what]').first().check(); await d.locator('dialog.fixdlg [name=at]').evaluate(e => { const t = new Date(Date.now() - 5 * 86400e3); e.value = new Date(t - t.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); }); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(900);
+    for (const [h, sel] of [[`map?sel=${SHOP}`, '#mapPanel'], [`robots/${SHOP}`, '#vpanel']]) { await go(d, h); const n = await d.locator(`${sel} a[href="#/finding/${encodeURIComponent(ISSUE)}"]`).count(); ok(await text(d, `${sel} .nstep`) === 'Decide again' && n === 1, `${sel}: one link to the finding`, `${n} links`); }
   });
   await part('a late order, from Tasks', async () => {
   await go(q, 'tasks'); const o = q.locator('[data-item^="order:"]').first(); ok((await o.locator('.nstep').innerText()).trim() === 'Open the order', 'a late order opens'); await o.locator('.nstep').click(); await q.waitForSelector('#jobShareBtn'); await q.waitForTimeout(200);
