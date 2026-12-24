@@ -57,7 +57,13 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.locator('.ap-table tbody a', { hasText: 'The gripper is slow to close' }).last().click(); await p.waitForSelector('.ap-hist');
     const all = await p.locator('.ap-hist li').evaluateAll(l => l.map(x => x.dataset.step));
     ok(all.join(' ') === 'found confirmed approved assigned repaired checked', `${width}: a finished repair reads from found to checked`, all.join(' '));
-    // A robot's, and the link to it from the finding's own page.
+    // The finding's own page: the same facts beside its yes, and the same history under its details.
+    await open();
+    await p.locator('.ap-table tbody a', { hasText: title }).first().click(); await p.waitForSelector('.ap-hist');
+    await p.evaluate(h => { location.hash = h; }, await p.locator('.phead .pback a').getAttribute('href')); await p.waitForSelector('#fdHistory .ap-hist');
+    ok(await p.locator('#fdHistory li').count() === steps.length, `${width}: the finding's page has the same history`);
+    await fits('the finding');
+    // A robot's history.
     await open('#/approvals/robot/20235300101');
     ok(await p.locator('.ap-hist li').count() > 3 && /^History of Cell 1/.test(await p.locator('#page h1').innerText()), `${width}: a robot has its history`);
     await fits('a robot\'s history');

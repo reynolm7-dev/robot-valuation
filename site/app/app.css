@@ -2990,6 +2990,7 @@ body.tvmode .shell { display: block }
 .ap-hist > li { display: grid; grid-template-columns: 12em minmax(0, 1fr); gap: 4px 20px; padding: 12px 0; border-top: 1px solid var(--hairline) }
 .ap-hist > li:first-child { border-top: 0 }
 .ap-hist time { font-size: var(--fs-small); color: var(--ink-muted); font-variant-numeric: lining-nums tabular-nums }
+#fdHistory .ap-hist > li { grid-template-columns: minmax(0, 1fr) }
 dialog.ap-dlg { width: min(560px, calc(100vw - 32px)) }
 dialog.ap-dlg h2 { font-size: var(--fs-h3) }
 dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }

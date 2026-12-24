@@ -1,6 +1,7 @@
 // The one form that asks a person to approve something. Every page that needs a yes calls askApproval and nothing else.
 //   request: { kind, title, why, affects, eur, basis, effect, evidence: [{ text, href }], subject }
-//            ref may also be given: the record it is about (a finding's "robot:check"), so its history can find the answer.
+//            ref may also be given: the record it is about (a finding's "robot:check"), so its history can find the answer;
+//            and current(), false once someone else has dealt with it, when nothing is saved.
 //   returns { answer: 'yes' | 'no' | 'changes', why } once it is saved, or null when nobody answered.
 // The answer is saved as an `approval` record (in a demo, or on a site that can keep records) and noted in the activity log.
 // A yes changes no machine and no order: the page that asked makes the task, or says a person may go ahead.
@@ -54,6 +55,7 @@ export async function askApproval(r) {
       err.textContent = '';
       try {
         const rec = recordOf(r, { answer, why: MORE[answer] ? form.why.value : '' }), note = noteOf(r, rec), subject = subjectFor(r.subject);
+        if (r.current && !r.current()) throw new Error('Someone has already dealt with this, so nothing is saved. Press Cancel to see where it stands.');
         saving = true; form.setAttribute('aria-busy', 'true');
         if (canKeep(data)) await saveRecord(data, 'approval', rec, { note, subject }); else await logActivity(data, note, subject);
         end({ answer, why: rec.why });

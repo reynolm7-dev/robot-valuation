@@ -3,12 +3,12 @@
 // them. A yes makes a task for a person, or says one may go ahead: nothing here changes a machine or an order.
 import { state, page, pageHead, words, say, busy, myName, nameOf } from './app.js';
 import { siteInbox, pressStep } from './command.js';
-import { stepHtml, takeOn } from './work-page.js';
+import { stepHtml } from './work-page.js';
 import { saveList } from './data.js';
 import { esc } from './api.js';
 import { siteFindings } from './findings.js';
 import { askApproval, loadApprovals, apDay } from './approval-form.js';
-import { decisions, waitingFor, sentBack, requestFor, ANSWERS, LEVELS, WHO } from './engine/approvals.js';
+import { decisions, waitingFor, sentBack, requestFor, asksFor, ANSWERS, LEVELS, WHO } from './engine/approvals.js';
 import { history, reach } from './engine/history.js';
 import { nextStep } from './engine/nextstep.js';
 import { findItem } from './engine/inbox.js';
@@ -63,11 +63,13 @@ ${done.length > shown.length ? `<p><button type="button" class="secondary" id="a
   document.querySelectorAll('.ap-list button[data-next]').forEach(b => b.onclick = async () => {
     if (await pressStep(findItem(siteInbox(), b.dataset.item), b, reload)) focusAfter(); });
   document.querySelectorAll('[data-detail]').forEach(b => b.onclick = async () => {
-    const item = findItem(siteInbox(), b.dataset.detail);
+    const id = b.dataset.detail, now = () => findItem(siteInbox(), id), item = now();
     if (!item) return reload();
-    const got = await askApproval(requestFor(item, findings.length ? findingFor(item) : null));
+    const got = await askApproval({ ...requestFor(item, findingFor(item)), current: () => { const x = now(); return !!x && asksFor(x) === 'approve'; } });
     if (!got) return;
-    await busy(b, () => carryOut(item, got));
+    // A yes is carried out as any other press is: never a second task, and it can be undone.
+    if (got.answer === 'yes') { if (await pressStep(now(), b, reload, { what: 'approve' })) focusAfter(); return; }
+    await busy(b, () => carryOut(now() || item, got));
     await reload(); focusAfter();
   });
   document.querySelectorAll('[data-again]').forEach(b => b.onclick = async () => {
@@ -79,11 +81,10 @@ ${done.length > shown.length ? `<p><button type="button" class="secondary" id="a
   if (keep) document.querySelector(keep)?.focus();
 }
 const findingFor = item => findFinding(siteFindings().list, item.id);
-// What an answer from the form does to the thing that was waiting. The answer itself is saved by the form.
+// What a no, or a request for changes, does to the thing that was waiting. The answer itself is saved by the form.
 async function carryOut(item, got) {
   const s = state.data.settings, title = item.name ? `${item.title}, ${item.name}` : item.title;
   if (got.answer === 'changes') return say('Sent back. It stays here until someone approves or rejects it.');
-  if (got.answer === 'yes') { const done = await takeOn(state.data, item, { by: myName() }); if (done?.task) say(`Task made: ${done.task.title}`); return; }
   const f = item.stands ? findingFor(item) : null;
   if (f) await saveList(state.data, 'findings', leaveFinding(s.findings || [], f, { why: got.why, by: myName(), now: nowS() }, siteFindings().list), `Left as it is: ${title}`.slice(0, 120));
   else if (item.suggestion) await saveList(state.data, 'work', dismiss(s.work || [], item.suggestion, { by: myName(), now: nowS(), reason: got.why }), `Rejected: ${title}`.slice(0, 120));

@@ -57,13 +57,13 @@ test('earlier decisions are those about the same thing, newest first', () => {
   assert.deepEqual(earlierOn(r, REQ, 1).map(x => x.id), ['d']);
 });
 test('what waits for a yes is what asks to be answered, approved or decided again', () => {
-  const items = [{ id: '1:Grip time', stands: 'new' }, { id: '1:Joint current', stands: 'confirmed' }, { id: '1:Vacuum', stands: 'approved' }, { id: '2:Vacuum', stands: 'still' }, { id: 'g', source: 'george' }, { id: '1:service', source: 'service' }, { id: '1:Grip time', stands: 'new' }];
+  const items = [{ id: '1:Grip time', stands: 'new' }, { id: '1:Cycle time', stands: 'confirmed' }, { id: '1:Vacuum', stands: 'approved' }, { id: '2:Vacuum', stands: 'still' }, { id: 'g', source: 'george' }, { id: '1:service', source: 'service' }, { id: '1:Grip time', stands: 'new' }];
   assert.deepEqual(items.map(asksFor), ['answer', 'approve', null, 'again', 'approve', null, 'answer']);
-  const w = waitingFor(items, [{ id: 'r', answer: 'changes', ref: '1:Joint current', why: 'Do it Friday', at: 9 }]);
-  assert.deepEqual(w.map(x => x.item.id), ['1:Grip time', '1:Joint current', '2:Vacuum', 'g']);
+  const w = waitingFor(items, [{ id: 'r', answer: 'changes', ref: '1:Cycle time', why: 'Do it Friday', at: 9 }]);
+  assert.deepEqual(w.map(x => x.item.id), ['1:Grip time', '1:Cycle time', '2:Vacuum', 'g']);
   assert.equal(w[1].changes.why, 'Do it Friday');
   // A later yes settles the request for changes.
-  assert.equal(waitingFor(items, [{ id: 'r', answer: 'changes', ref: '1:Joint current', at: 9 }, { id: 's', answer: 'yes', ref: '1:Joint current', at: 12 }])[1].changes, null);
+  assert.equal(waitingFor(items, [{ id: 'r', answer: 'changes', ref: '1:Cycle time', at: 9 }, { id: 's', answer: 'yes', ref: '1:Cycle time', at: 12 }])[1].changes, null);
 });
 
 const finding = { id: '1:Grip time:20261201', subject: '1', name: 'Cell 1', title: 'The gripper is slow', check: 'Grip time', state: 'approved', steps: { approved: { at: 1000, by: 'Plant manager', task: 't1' } } };

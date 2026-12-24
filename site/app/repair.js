@@ -8,6 +8,8 @@ import { recordRepair, takeBack } from './engine/work.js';
 import { onFactoryClock } from './engine/business.js';
 import { findFinding, answerFinding } from './engine/ledger.js';
 import { siteFindings } from './findings.js';
+import { detailHtml, loadApprovals } from './approval-form.js';
+import { requestFor, earlierOn } from './engine/approvals.js';
 
 const WHAT = ['Adjusted or reset', 'Replaced a part', 'Cleaned', 'Changed the program', 'Something else'], NOTHING = 'Nothing was done';
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -92,6 +94,15 @@ export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
     d.querySelector('[data-cancel]').onclick = () => end(null);
     d.addEventListener('cancel', e => { e.preventDefault(); end(null); });
     form.onsubmit = e => { e.preventDefault(); if (step) answered(step); };   // Enter in the owner's field answers nothing
+    addFacts(d, x, f);
     d.showModal(); if (more[answer]) show(answer); else d.querySelector('#realH').focus();
   });
+}
+// "Yes" approves a repair, so the facts the approval form gives are here too, closed until someone wants them.
+function addFacts(d, x, f) {
+  const req = requestFor(x, { ...f, next: x.next || f.next });
+  d.querySelector('#realWhy').insertAdjacentHTML('beforebegin', `<details class="fixmore ap-more"><summary>Cost, evidence and who can approve</summary><div>${detailHtml(req)}</div></details>`);
+  loadApprovals().then(list => { d.querySelector('.ap-more > div').innerHTML = detailHtml(req, earlierOn(list, req)); }).catch(() => {});   // earlier decisions are a help
+  // A link to the evidence leaves the question.
+  d.addEventListener('click', e => { if (e.target.closest('.ap-facts a')) d.dispatchEvent(new Event('cancel', { cancelable: true })); });
 }

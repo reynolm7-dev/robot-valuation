@@ -9,6 +9,8 @@ import { saveList } from './data.js';
 import { machineHref } from './machines-ui.js';
 import { siteFindings, storiesOf } from './findings.js';
 import { askRepair, logSubject } from './repair.js';
+import { detailHtml, loadApprovals } from './approval-form.js';
+import { requestFor, earlierOn, refOf, WHO } from './engine/approvals.js';
 import { downloadFile, csvText } from './download.js';
 import { findFinding, nextOf, STATES, STEPS, SURE, ANSWERS, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, ledgerRows } from './engine/ledger.js';
 import { addTask, takeBack } from './engine/work.js';
@@ -122,7 +124,8 @@ function stepsHtml(f) {
 // The form that approves a repair, for a finding just confirmed and for one whose repair didn't hold.
 const approveForm = f => `<form id="fdApprove"><label>What to do<textarea name="action" rows="3" maxlength="300" required>${esc(f.next)}</textarea></label>
 <div class="fdtwo"><label>Who (optional)<input name="owner" maxlength="80" autocomplete="off" placeholder="Maintenance"></label><label>By when (optional)<input name="due" type="date"></label></div>
-<p class="fderr" role="alert"></p><button type="submit">Approve the repair</button><p class="small muted">This makes a task for a person on Tasks. Nothing is sent to the robot.</p></form>`;
+<p class="fderr" role="alert"></p><button type="submit">Approve the repair</button><p class="small muted">This makes a task for a person on Tasks. Nothing is sent to the robot. ${esc(WHO)}</p></form>
+<p class="small ap-back" id="fdBack" hidden></p><details class="fixmore" id="fdFacts"><summary>Cost, evidence and who can approve</summary><div></div></details>`;
 const leaveForm = `<form id="fdLeave" hidden><label>Why leave it?<input name="why" maxlength="200" autocomplete="off" placeholder="For example: new gripper ordered for March"></label><p class="fderr" role="alert"></p><div class="fdrow"><button type="submit" class="secondary">Leave it as it is</button><button type="button" class="quiet" id="fdLeaveNo">Cancel</button></div></form>`;
 const others = (...list) => `<p class="fdothers">${list.filter(Boolean).map(([id, w]) => `<button type="button" class="quiet" id="${id}">${w}</button>`).join('')}</p>`;
 const answerForm = f => { const was = f.stored?.answer && f.stored.answer !== 'wrong' ? f.stored.answer : '';
@@ -163,7 +166,20 @@ function detailsHtml(f, list) {
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '', near = id => id && list.find(x => x.id === id), link = (x, w) => x ? `<li><a href="${hrefOf(x)}">${w}: ${esc(STATES[x.state].label)}</a><span class="small muted fdsub">${esc(began(x))}, lasted ${lasted(x)}</span></li>` : '';
   const spent = d => [d.labourH != null && `${d.labourH} h of work`, d.partsEur != null && `${eur(d.partsEur)} of parts`].filter(Boolean).join(', '), more = link(near(f.before), 'The time before') + link(near(f.after), 'It came back');
   return `<h2>Details</h2><dl class="hkv">${row(f.kind === 'machine' ? 'Machine' : 'Robot', `<a href="${robotHref(f)}">${esc(f.name)}</a>`)}${row('Check', esc(f.check))}${row('Began', esc(began(f)))}${row('Found', dShort(f.found))}${f.open && f.last >= end() - DAY / 2 ? '' : row('Last read', dShort(f.last - 1))}${row('How sure', esc(SURE[f.sure]))}</dl><p class="small muted fdhow">${esc(f.evidence)}. ${{ clear: 'The readings leave little doubt that something changed; what caused it is known once someone looks.', likely: 'Something probably changed. More hours will say.', early: 'A first sign. It may still pass.' }[f.sure]}</p>
-${f.repairs.length ? `<h3>${f.repairs.length > 1 ? 'Repairs tried' : 'The repair'}</h3><ul class="fdtried">${f.repairs.map(d => `<li>${repairOf(d)}<span class="small muted fdsub">${[dShort(d.at), d.by && esc(d.by === 'You' ? 'you' : d.by), spent(d)].filter(Boolean).join(', ')}</span></li>`).join('')}</ul>` : ''}${more ? `<h3>The same check on this robot</h3><ul class="fdtried">${more}</ul>` : ''}`;
+${f.repairs.length ? `<h3>${f.repairs.length > 1 ? 'Repairs tried' : 'The repair'}</h3><ul class="fdtried">${f.repairs.map(d => `<li>${repairOf(d)}<span class="small muted fdsub">${[dShort(d.at), d.by && esc(d.by === 'You' ? 'you' : d.by), spent(d)].filter(Boolean).join(', ')}</span></li>`).join('')}</ul>` : ''}${more ? `<h3>The same check on this robot</h3><ul class="fdtried">${more}</ul>` : ''}<div id="fdHistory"></div>`;
+}
+
+// Its parts from Approvals: what stands beside a yes, and its one history (engine/history.js). Both wait for the saved answers.
+async function approvalParts(f) {
+  const req = requestFor({ id: issueOf(f) }, f), facts = document.querySelector('#fdFacts > div'), box = $('fdHistory');
+  if (facts) facts.innerHTML = detailHtml(req);
+  const [records, A] = await Promise.all([loadApprovals().catch(() => []), import('./approvals-page.js')]);
+  if (!box.isConnected) return;   // drawn again, or left
+  box.innerHTML = `<h3>History</h3>${A.reachNote()}${A.historyHtml(A.historyOfSite({ finding: f.id }, records))}`;
+  if (!facts?.isConnected) return;
+  facts.innerHTML = detailHtml(req, earlierOn(records, req));
+  const last = records.filter(r => r.ref && r.ref === refOf({ id: req.ref })).sort((a, b) => b.at - a.at)[0];
+  if (last?.answer === 'changes') { $('fdBack').hidden = false; $('fdBack').textContent = `Changes asked by ${last.by === 'You' ? 'you' : last.by || 'someone'}: ${last.why}`; }
 }
 
 // What the drawing needs for each kind of robot or machine (engine/trace.js).
@@ -191,6 +207,7 @@ ${stepsHtml(f)}
 <div>${worthHtml(f)}</div></div>
 <div id="fdDetails" role="region" aria-label="Details">${detailsHtml(f, list)}</div></div>`, 'findings', 'wide', stay);
   frameSections();
+  approvalParts(f);
   if (t) drawTrace(t, f);
   $('fdGeorge').onclick = e => askGeorge(e.currentTarget);
   wire(f);
