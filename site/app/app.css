@@ -887,7 +887,7 @@ details.why:not([open]) { padding-bottom: 10px }
 .delta.down { color: var(--st-act) }
 .todo, .wins, .setup, .jobmini, .hlinks { list-style: none; margin: 0; padding: 0 }
 .todo li:first-child { border-top: 0 }
-.todo a { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 0; text-decoration: none }
+.todo li>a { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 0; text-decoration: none }
 .todo .tdtext { display: grid; gap: 2px }
 .todo .tdtext b { font-weight: 600 }
 .todo .tdgo { white-space: nowrap }
@@ -958,7 +958,9 @@ dialog.askdlg p { margin: 0 0 18px; font-size: var(--fs-body); line-height: 1.45
 .phacts { display: flex; flex-wrap: wrap; gap: 8px }
 .badge { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--fs-body)/1 var(--font-sans); white-space: nowrap }
 .todo li { border-top: 1px solid var(--hairline); position: relative }
-.todo .tdacts { display: flex; gap: 14px; padding: 0 0 10px 36px; margin-top: -4px; font-size: var(--fs-table) }
+.todo .tdacts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 0 0 10px 36px; margin-top: -4px; font-size: var(--fs-table) }
+.todo .tdacts .nstep { min-height: var(--ctl-h-s); padding: 0 12px; font-size: var(--fs-small) }
+.todo .tdacts .nmore { min-height: var(--ctl-h-s); font-size: var(--fs-small) }
 .tdinfo { list-style: none; margin: 0; padding: 0 }
 .tdinfo li { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--hairline) }
 .switch input { width: 20px; height: 20px; margin: 0 }
@@ -2202,6 +2204,7 @@ body.lensview #page>.sectabs { display: none }
 .wk-row.done .wk-t { color: var(--ink-muted); font-weight: 500 }
 .wk-empty { padding: 12px 0 }
 .wk-acts { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end }
+.wk-acts .nstep { min-height: var(--ctl-h-s); padding: 0 12px; font-size: var(--fs-small) }
 .wk-late { color: var(--st-act); font-weight: 600 }
 .wk-approve { position: relative }
 .wk-approve>summary { list-style: none; cursor: pointer }
@@ -2215,7 +2218,13 @@ body.lensview #page>.sectabs { display: none }
 @media (max-width: 720px) {
   .wk-row { grid-template-columns: 1fr }
   .wk-acts { justify-content: flex-start }
+  /* The form opens under the row's buttons, wherever in them its own button stands. */
+  .wk-acts { position: relative }
+  .wk-approve { position: static }
   .wk-approve .wk-form { left: 0; right: auto }
+}
+@media (pointer: coarse) {
+  .wk-acts :is(button, .btn), .todo .tdacts :is(button, .btn), .todo .tdgo { min-height: 44px }
 }
 .win .wk-list { border: 0; background: none }
 

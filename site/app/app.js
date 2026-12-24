@@ -7,9 +7,10 @@ const lazyPage = (load, name) => async (...a) => (await load())[name](...a);
 const systemPage = lazyPage(() => import('./system-page.js'), 'systemPage');
 const findingsPage = lazyPage(() => import('./findings-page.js'), 'findingsPage'), findingPage = lazyPage(() => import('./findings-page.js'), 'findingPage');
 const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'factoryWorkspacePage');
-import { workState, markWaiting, finishTask, takeOn } from './work-page.js';
+import { workState, markWaiting, finishTask, takeOn, stepHtml, runStep } from './work-page.js';
 import { closeTask } from './engine/work.js';
-import { countsText, settle as settleItem, standingOf } from './engine/inbox.js';
+import { countsText, settle as settleItem, standingOf, checkingOf, findItem } from './engine/inbox.js';
+import { nextStep } from './engine/nextstep.js';
 import { issueKey, findingHref } from './engine/steps.js';
 const workPage = lazyPage(() => import('./tasks-page.js'), 'workPage');
 const connectionsPage = lazyPage(() => import('./connections-page.js'), 'connectionsPage');
@@ -481,8 +482,8 @@ function inboxMore() {
   const why = state.robots.reduce((n, r) => n + whyHours(r).filter(h => state.data.settings.reasons?.[r.serial]?.[h.from] == null).length, 0), so = lastShift();
   const info = [...(why ? [{ id: 'reasons', title: `Give a reason for ${why} hour${why === 1 ? '' : 's'} that lost time`, fact: state.robots.length > 1 ? 'Shows where the time went on the Line page' : 'Shows where its time went, on its own page', href: '#/why' }] : []),
     ...(so && !signoffFor(so) ? [{ id: 'signoff', title: `Sign off ${spanName(so, state.site)}`, fact: `Halberd counted ${num(so.counted)} parts`, href: '#/shifts' }] : [])];
-  const list = recordNow()?.list || [];
-  return { rules, info, standing: standingOf(list), checking: [...fixesBeingChecked(), ...list.filter(f => f.state === 'checking').map(f => `${f.subject}:${f.check}`)] };
+  const list = recordNow()?.list;
+  return { rules, info, standing: standingOf(list || []), checking: checkingOf(list, fixesBeingChecked()) };
 }
 // Repairs still being checked, as an arm's own hours tell it, before the findings record has loaded.
 const fixesBeingChecked = () => fixList().filter(f => fixCheck(f).status === 'checking').flatMap(f => f.checks.map(c => `${f.serial}:${c}`));
@@ -500,7 +501,7 @@ function recordNow() {
 // changes or an error just said; the next draw picks the record up.
 function redrawFor(list) {
   const known = new Set(fixesBeingChecked().map(issueKey)), at = document.activeElement;
-  const news = closedProblems().length || [...standingOf(list).values()].some(x => x !== 'new' && x !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
+  const stands = standingOf(list), news = closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || [...known].some(k => stands.get(k) === 'new') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
   const busyNow = state.dirty || !$('msg').hidden || document.querySelector('dialog[open]') || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'));
   if (!news || busyNow) return;
   // The button or heading someone was just handed keeps the focus.
@@ -531,20 +532,35 @@ function fixesMini(n = 2) {
 export const myName = () => state.data.demo ? 'You' : (session()?.email || '').split('@')[0].slice(0, 40) || 'Someone';
 // Today's list: the first three of the inbox, with what can be done about each beside it.
 const TODO = { crit: 'act', warn: 'watch', attn: 'todo', ok: 'ok', idea: 'todo' };
+// One of them: its next step (engine/nextstep.js) on a secondary button, then Done. The row itself already opens what it is
+// about, so a step that is a link there has no "Open" beside it. A task whose problem has gone has only the one thing to do.
+function todoRow(x) {
+  const step = nextStep(x), more = step.more.filter(m => m.do === 'take');   // an order or a line can also be made a task here
+  return `<li class="${TODO[x.sev]}"><a href="${esc(x.href || '#/tasks')}"><span class="tdmark">${mark(TODO[x.sev])}</span><span class="tdtext"><b>${esc(x.name ? `${x.title}, ${x.name}` : x.title)}</b>${x.fact ? `<span class="small muted">${esc(x.fact)}</span>` : ''}</span>${step.href ? '' : '<span class="btn secondary small tdgo">Open</span>'}</a><span class="tdacts">${stepHtml({ ...step, more }, x.id, { quiet: true })}${x.source === 'fixed' ? '' : `<button type="button" class="linkbtn" data-todo="${esc(x.id)}" data-st="done">Done</button>`}</span></li>`;
+}
 function todoHtml(B) {
   const main = [...B.action, ...B.review, ...B.approval], more = main.length - 3;
-  return `<h2>Needs you</h2>${main.length ? `<p class="small nycount" data-inbox="${countsText(B.counts)}">${countsText(B.counts)}</p><ul class="todo">${main.slice(0, 3).map((x, k) => `<li class="${TODO[x.sev]}"><a href="${esc(x.href || '#/tasks')}"><span class="tdmark">${mark(TODO[x.sev])}</span><span class="tdtext"><b>${esc(x.name ? `${x.title}, ${x.name}` : x.title)}</b>${x.fact ? `<span class="small muted">${esc(x.fact)}</span>` : ''}</span><span class="btn secondary small tdgo">Open</span></a><span class="tdacts">${x.source === 'fixed' ? '' : `<button type="button" class="linkbtn" data-todo="${k}" data-st="taken">Take it</button>`}<button type="button" class="linkbtn" data-todo="${k}" data-st="done">Done</button></span></li>`).join('')}</ul>${more > 0 ? `<p class="small muted"><a href="#/tasks">${num(more)} more on Tasks</a></p>` : ''}`
+  return `<h2 id="todoH" tabindex="-1">Needs you</h2>${main.length ? `<p class="small nycount" data-inbox="${countsText(B.counts)}">${countsText(B.counts)}</p><ul class="todo">${main.slice(0, 3).map(todoRow).join('')}</ul>${more > 0 ? `<p class="small muted"><a href="#/tasks">${num(more)} more on Tasks</a></p>` : ''}`
     : `<p class="result">${B.hand.length ? 'Nothing new. Someone has everything that needs doing.' : 'Nothing to do. Every robot is at its normal, and every job is on time.'}</p>`}${B.hand.length ? `<p class="small muted"><a href="#/tasks">${num(B.hand.length)} in hand</a></p>` : ''}${B.info.length ? `<h3 class="minih">When there is time</h3><ul class="tdinfo">${B.info.map(i => `<li><a href="${i.href}">${esc(i.title)}</a><span class="small muted">${esc(i.fact)}</span></li>`).join('')}</ul>` : ''}`;
 }
-// Taking one on makes a task in this person's name; Done says what was done, where a repair can be checked. True when saved.
-async function markTodo(x, st) {
+// Done says what was done, where a repair can be checked. True when saved.
+async function markTodo(x) {
   const by = myName(), at = Math.floor(Date.now() / 1000), work = () => state.data.settings.work || [];
-  if (st === 'taken') { const got = await takeOn(state.data, x, { by, owner: by }); if (got) say(got.wrong ? 'Saved. It is closed, with your reason.' : 'It is yours, and on Tasks.'); return !!got; }
   if (x.source === 'fixed') return finishTask(x.task, () => saveList(state.data, 'work', closeTask(work(), x.task.id, { by, now: at }), `Closed the task ${x.title}`.slice(0, 120)));
   if (x.source === 'check') { const cut = x.id.lastIndexOf(':'); return !!await (await import('./repair.js')).askRepair({ title: `${x.title}, ${x.name}`, serial: x.id.slice(0, cut), checks: [x.check], ok: 'Mark done' }); }
   if (x.source === 'george') { const got = await takeOn(state.data, x, { by, owner: by }); if (!got || got.wrong) return !!got; await saveList(state.data, 'work', closeTask(work(), got.task.id, { by, now: at }), `Done: ${x.title}`.slice(0, 120)); return true; }
   await saveList(state.data, 'work', settleItem(work(), x, { by, now: at }), `Done: ${x.title}${x.name ? `, ${x.name}` : ''}`.slice(0, 120), x.source === 'order' ? `job:${x.id.slice(6)}` : null);
   return true;
+}
+// A row's next step (work-page.js runStep), a task made here being in this person's name; then the page drawn again, with the
+// focus on the same item's new button if it is still listed, else on the heading.
+async function doTodo(button) {
+  const id = button.dataset.item, x = findItem(siteInbox(), id);   // as it stands now, not as it was when the page was drawn
+  if (x) { let got; try { got = await runStep(state.data, x, button.dataset.next, { by: myName(), owner: myName(), button }); } catch (e) { say(e.message, true); return; }
+    if (!got) return;
+    if (got.text) say(got.text); }
+  // Focus waits for the page's windows to be drawn (frameSections), as moving a button or heading there would drop it.
+  homePage(); queueMicrotask(() => (document.querySelector(`.todo .nstep[data-item="${CSS.escape(id)}"]`) || document.querySelector('#todoH h2'))?.focus({ preventScroll: true }));
 }
 function homePage() {
   const d = state.data;
@@ -576,7 +592,8 @@ ${trial ? `<div><h2>Since Halberd started</h2><p class="small muted">Week ${tria
 <div class="cards ${trial ? 'c2' : 'c1'}"><div><h2>What happened</h2>${happenedHtml(5)}<p class="small cardfoot"><a href="#/timeline">See the timeline</a></p></div>
 ${trial ? `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>` : ''}</div>`, 'home', 'wide');
   markWaiting(B.counts);
-  document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => busy(b, async () => { if (await markTodo(todo[+b.dataset.todo], b.dataset.st)) homePage(); }));
+  document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => busy(b, async () => { if (await markTodo(todo.find(x => x.id === b.dataset.todo))) homePage(); }));
+  document.querySelectorAll('.todo button[data-next]').forEach(b => b.onclick = () => doTodo(b));
   bindRail();
   // What was found comes from the findings record, which loads after the page is up.
   if (trial) import('./findings.js').then(m => { const li = $('trialFound'); if (li) { li.textContent = trialLines({ ...trial, found: m.siteFindings().trial.findings })[0]; li.hidden = false; } }).catch(() => { /* the other lines still stand */ });

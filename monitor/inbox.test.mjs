@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inbox, countsText, takeUp, settle, findItem, itemOn, standingOf } from './inbox.mjs';
+import { inbox, countsText, takeUp, settle, findItem, itemOn, standingOf, checkingOf } from './inbox.mjs';
 import { rankIssues } from './issues.mjs';
 import { suggestionsFrom, checkSuggestions, followupsFrom, named, addTask, approve, closeTask, takeBack } from './work.mjs';
 import { findingHref, textFor } from './steps.mjs';
@@ -165,4 +165,13 @@ test('where a problem stands is the newest open record of it, under the id the i
     { subject: 'm:pal', check: 'Blocked by the next machine', state: 'checking', from: 1, open: true }, { subject: 'A1', check: 'service', state: 'new', from: 1, open: true }]);
   assert.deepEqual([...at].sort(), [['A1:service', 'new'], ['R1:Cycle time', 'approved'], ['R1:Grip time', 'still'], ['m:pal:Blocked', 'checking']]);
   assert.equal(standingOf([]).size, 0);
+});
+
+test('once the findings record is read, it alone says which repairs are being checked', () => {
+  // One repair over two checks: as the arm's own hours tell it, every one of them is still being checked.
+  const asTold = ['R3:Safety stops', 'R1:Grip time'], record = [{ subject: 'R3', check: 'Safety stops', open: true, state: 'new', from: now }, { subject: 'R1', check: 'Grip time', open: true, state: 'checking', from: now }];
+  assert.deepEqual(checkingOf(null, asTold), asTold, 'before it is read, the hours are all there is');
+  const b = inbox({ issues, checking: checkingOf(record, asTold), standing: standingOf(record), now });
+  assert.equal(findItem(b, 'R3:Safety stops').stands, 'new');
+  assert.equal(findItem(b, 'R1:Grip time').stands, 'checking');
 });

@@ -58,6 +58,10 @@ export const itemOn = (B, subject) => listed(B).filter(i => i.subject === subjec
 // Where each problem stands, from the findings record (ledger.mjs): its open records, the newest of each, as its page does.
 export const standingOf = records => new Map(records.filter(f => f.open).sort((a, b) => a.from - b.from).map(f => [idOf(`${f.subject}:${f.check}`), f.state]));
 
+// Which problems' repairs are being checked: what the findings record says once a page has read it, so the list agrees with the
+// finding's own page. asTold: every check of a repair still being judged by the arm's own hours, for before that.
+export const checkingOf = (records, asTold) => records ? records.filter(f => f.state === 'checking').map(f => `${f.subject}:${f.check}`) : asTold;
+
 // The counts as every page says them: "2 to act on, 3 to review, 1 to approve". Empty when nothing needs anyone.
 export const countsText = c => [[c.action, 'to act on'], [c.review, 'to review'], [c.approval, 'to approve']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(', ');
 

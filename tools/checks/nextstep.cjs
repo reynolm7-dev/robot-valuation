@@ -125,6 +125,37 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
     const bug = new TypeError("Cannot read properties of undefined (reading 'module')"); ok(plain(bug) === bug, 'a programming error is not hidden');
   });
 
+  // Today and Tasks: the same words on secondary buttons, one control for each thing, and rows that fit a phone.
+  await part('today and tasks', async () => {
+    const t = await spare(), at = sel => t.locator(sel).first(), shop = `.todo li:has(a[href*="${SHOP}"])`, open = '.wk-grp:has(#wkOpen)';
+    const unfit = (p, sel) => p.evaluate(s => [...document.querySelectorAll(s)].flatMap(li => { const right = li.getBoundingClientRect().right, b = [...li.querySelectorAll('button, .btn')].filter(e => e.checkVisibility());
+      return [...(li.scrollWidth > li.clientWidth || document.documentElement.scrollWidth > innerWidth ? ['sideways'] : []), ...b.filter(e => e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().right > right + 1).map(e => `${e.innerText} ${Math.round(e.getBoundingClientRect().height)}px`)]; }), sel);
+    const n = await spare({ width: 390 });
+    for (const [h, sel] of [['today', '.todo li'], ['tasks', '.wk-row']]) { await go(n, h); const no = await unfit(n, sel); ok(await n.locator(`${sel} .nstep`).count() > 0 && !no.length, `390px: ${h} rows fit, with buttons 44px high`, no.join()); }
+    await n.locator('.wk-row[data-item^="order:"] summary').first().click(); const box = await n.locator('.wk-approve[open] .wk-form').boundingBox(); ok(box.x >= 0 && box.x + box.width <= 390, '390px: the owner and due form opens on the screen', JSON.stringify(box));
+    await n.context().close();
+
+    await go(t, 'tasks'); ok(!(await solid(t, '.wk-list')).filter(Boolean).length, 'no solid button in a row of Tasks', await solid(t, '.wk-list'));   // a closed form's button has no words yet
+    ok(await t.locator('.wk-row:has(.nstep)').evaluateAll(e => e.length > 0 && e.every(li => li.querySelectorAll('.nstep').length === 1)), 'one main button to a row');
+    const order = at('.wk-row[data-item^="order:"]'); ok((await order.locator('summary').innerText()).trim() === 'Make a task', 'an order can still be made a task');
+    await order.locator('.nstep').click(); await t.waitForSelector('#jobShareBtn'); ok(/#\/job\//.test(t.url()), '"Open the order" opens it');
+    await go(t, 'tasks'); await order.locator('summary').click(); await order.locator('input[name=owner]').fill('Ben'); await order.locator('[type=submit]').click(); await wait(t);
+    ok(/Owner: Ben/.test(await text(t, `${open} .wk-row`)) && await text(t, `${open} .nstep`) === 'Mark done', 'an owner typed on the row goes into the task', await text(t, open));
+    ok(await t.evaluate(() => document.activeElement.matches('.nstep') && !!document.activeElement.closest('.wk-grp:has(#wkOpen)')), 'and focus is on its new button', await focus(t));
+    await t.keyboard.press('Enter'); await wait(t); ok(await t.locator(`${open} .nstep`).count() === 0 && await t.evaluate(() => !!document.activeElement.closest('#wkOpen') && document.activeElement.tagName === 'H2'), 'once closed, focus goes to the heading', await focus(t));
+
+    await go(t, 'today'); ok(!(await solid(t, '.todo')).length && !(await t.locator('.todo [data-st=taken]').count()), 'Today has no solid button and no second way to take one on', await solid(t, '.todo'));
+    ok(await text(t, `${shop} .nstep`) === READ && await t.locator(`${shop} [data-st=done]`).count() === 1, 'Today words the step, and keeps Done');
+    await t.click(`${shop} .nstep`); await t.waitForSelector('dialog[open] #realH'); await t.keyboard.press('Escape'); await wait(t); ok(await t.evaluate(() => document.activeElement.matches('.todo .nstep')), 'leaving the question, focus goes back', await focus(t));
+    await t.click(`${shop} .nstep`); await t.click('dialog [data-answer=right]'); await wait(t);
+    ok(!(await t.locator(shop).count()) && await t.evaluate(() => document.activeElement.textContent === 'Needs you'), 'answered, it leaves Today and focus goes to the heading', await focus(t));
+    await go(t, 'tasks'); const one = `${open} .wk-row`; ok(/Owner: You/.test(await text(t, one)), 'and the task is in their name', await text(t, one));
+    ok(await t.locator(`${one} .nstep[data-close]`).count() === 1 && await t.locator(`${one} [data-close]`).count() === 1 && await text(t, `${one} .nstep`) === REC, 'an open task about a problem has one button, to record the repair', await text(t, one));
+    await t.click(`${one} .nstep`); await wait(t); ok(await dialogs(t) === 1, 'a press opens one question', `${await dialogs(t)}`);
+    await t.keyboard.press('Escape'); await wait(t); ok(!(await dialogs(t)) && await t.evaluate(() => document.activeElement.matches('.nstep[data-close]')), 'and leaving it returns focus', await focus(t));
+    ok(!t.errs.length, 'no uncaught error', t.errs[0]); await t.context().close();
+  });
+
   // One wording on every page that shows the problem.
   const p = await open(), seen = {}; const word = async (h, sel) => { await go(p, h); seen[h] = await text(p, sel); };
   await p.click(PICK); await p.click('#ovCardWhy'); await p.waitForSelector('#ovPanelH'); seen.panel = await text(p, '#ovMargin .nstep'); ok((await solid(p, '#ovMargin')).length === 1, 'the panel has one solid button', await solid(p, '#ovMargin'));

@@ -31,13 +31,13 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
     const r = await p.evaluate(([w, sel]) => ({ name: document.body.innerText.toLowerCase().includes(w.toLowerCase()), link: [...document.querySelectorAll(sel)].some(a => a.getBoundingClientRect().height > 0) }), [find, LEADS]);
     ok(r.name && r.link, `${h}: the same name, and a link to the finding`, JSON.stringify(r)); }
 
-  // Approving a problem nobody has confirmed asks first, and saves both.
+  // Taking on a problem nobody has confirmed asks first, and saves both.
   await go(p, 'tasks'); const row = p.locator(`.wk-row[data-item="${SHOP}:Safety stops"]`), before = await counts(p);
-  await row.locator('.wk-approve>summary').click(); await row.locator('.wk-form [type=submit]').click();
-  await p.waitForSelector('dialog[open] #realH'); ok(await p.evaluate(() => document.activeElement.id) === 'realH', 'approving asks whether it is a real problem, and chooses no answer');
+  await row.locator('.nstep').click();
+  await p.waitForSelector('dialog[open] #realH'); ok(await p.evaluate(() => document.activeElement.id) === 'realH', 'its button asks whether it is a real problem, and chooses no answer');
   ok(/What would be done: /.test(await p.locator('dialog[open]').innerText()), 'and says what would be done');
   await p.keyboard.press('Escape'); await p.waitForTimeout(150); ok(await p.locator('dialog[open]').count() === 0 && await counts(p) === before, 'leaving the question changes nothing');
-  await row.locator('.wk-form [type=submit]').click(); await p.locator('dialog summary', { hasText: 'Set an owner and a due date' }).click(); await p.locator('dialog input[name=owner]').fill('Ana'); await p.locator('dialog [data-answer=right]').click(); await p.waitForTimeout(500);
+  await row.locator('.nstep').click(); await p.locator('dialog summary', { hasText: 'Set an owner and a due date' }).click(); await p.locator('dialog input[name=owner]').fill('Ana'); await p.locator('dialog [data-answer=right]').click(); await p.waitForTimeout(500);
   ok(await row.count() === 0 && /Ana/.test(await p.locator('section[aria-labelledby=wkOpen]').innerText()), 'then it is an open task with its owner');
   const n = s => (s.match(/\d+/g) || []).reduce((a, x) => a + +x, 0); ok(n(await counts(p)) === n(before) - 1, 'and one less needs someone', `${before} / ${await counts(p)}`);
   await go(p, 'overview'); ok(/With Ana/.test(await p.locator('#ovMargin').innerText()), 'the Overview shows who has it');
@@ -46,7 +46,7 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
 
   // No problem after all: it leaves every list, with the reason kept.
   const q = await open('1'), was = await counts(q); await go(q, 'today'); const li = q.locator('.todo li').filter({ hasText: find }).first();
-  await li.locator('[data-st=taken]').click(); await q.locator('dialog [data-answer=wrong]').click(); await q.locator('dialog input[name=cause]').fill('We tested the stop'); await q.locator('dialog [type=submit]').click(); await q.waitForTimeout(900);
+  await li.locator('.nstep').click(); await q.locator('dialog [data-answer=wrong]').click(); await q.locator('dialog input[name=cause]').fill('We tested the stop'); await q.locator('dialog [type=submit]').click(); await q.waitForTimeout(900);
   ok(n(await counts(q)) === n(was) - 1, 'answered "not a problem": Today drops it', `${was} / ${await counts(q)}`);
   await q.reload(); await q.waitForSelector('#page h1'); await q.waitForTimeout(1200); await go(q, 'overview'); ok(!(await q.locator('#ovMargin').innerText()).includes(find) && await q.locator(`#ovMargin [data-pick="${SHOP}"]`).count() === 0, 'the Overview stays without it after a reload');
   // Every way of saying no on Tasks takes the item off the list and the count.
@@ -61,11 +61,6 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
   ok(await pal.count() === 0 && n(await counts(t)) === --had, 'and takes a machine\'s problem off Tasks', await counts(t));
   await order.locator('[data-settle]').click(); await t.waitForTimeout(500);
   ok(await order.count() === 0 && n(await counts(t)) === --had, 'Done takes the late order off Tasks', await counts(t));
-  // What the Tasks page's own form was given is carried into the question.
-  const c = await open('1'); await go(c, 'tasks'); const cr = c.locator(`.wk-row[data-item="${SHOP}:Safety stops"]`);
-  await cr.locator('.wk-approve>summary').click(); await cr.locator('input[name=owner]').fill('Ben'); await cr.locator('.wk-form [type=submit]').click(); await c.waitForSelector('dialog[open] #realH');
-  ok(await c.locator('dialog input[name=owner]').isVisible() && await c.locator('dialog input[name=owner]').inputValue() === 'Ben', 'an owner already typed is shown in the question');
-
   // A double press makes one task, and Undo takes back the task and the answer that came with it. On a phone's screen.
   const u = await open('1', 390, true), had0 = await counts(u); await u.locator(`#ovMargin [data-pick="${SHOP}"]`).click(); await u.locator('#ovCard .nstep').click(); await u.waitForSelector('dialog[open] #realH');
   const fits = () => u.evaluate(() => { const d = document.querySelector('dialog[open]'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= 390 && r.top >= 0 && r.bottom <= 844 && d.scrollHeight <= d.clientHeight + 1 && [...d.querySelectorAll('button, summary')].every(e => !e.getClientRects().length || Math.round(e.getBoundingClientRect().height) >= 44); });   // 43.99997 is 44, seen while the dialog fades in
@@ -78,6 +73,6 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
   await v.locator('#undoBar button').click(); await v.waitForTimeout(500); ok(await counts(v) === had0, 'Undo returns the count', `${had0} / ${await counts(v)}`);
   await go(v, 'tasks'); ok(await v.locator('.wk-grp:has(#wkOpen) .wk-row').count() === 0, 'no task is left');
   await go(v, `finding/${encodeURIComponent(`${SHOP}:Safety stops`)}`); await v.waitForSelector('#fdSteps'); ok(await v.locator('#fdAnswer').count() === 1, 'and the finding is unanswered again');
-  ok(!p.errs.length && !q.errs.length && !t.errs.length && !c.errs.length && !v.errs.length, 'no errors', [...p.errs, ...q.errs, ...t.errs, ...c.errs, ...v.errs][0]);
+  ok(!p.errs.length && !q.errs.length && !t.errs.length && !v.errs.length, 'no errors', [...p.errs, ...q.errs, ...t.errs, ...v.errs][0]);
   await b.close(); console.log(bad ? `${bad} FAILED` : 'inbox: all fine'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
