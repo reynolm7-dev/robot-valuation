@@ -1,0 +1,134 @@
+// app engine
+// Readers: the small programs in the factory that read the machines and upload hourly summaries. Here, what arrived from
+// them: for each robot the hours its planned time expects against the files that came, the gaps with their times, and what
+// each reader reported about itself. Pure functions, no I/O. A missing hour is a missing reading and nothing more: it
+// never says the robot was off.
+import { shiftsFor, plannedAt } from './shifts.mjs';
+import { SAFETY_MODE } from './rules.mjs';
+
+const H = 3600, DAY = 86400;
+const hourOf = f => Math.floor(Date.parse(f.periodFrom) / 1000 / H) * H;
+const endOf = f => Math.floor(Date.parse(f.periodTo || f.periodFrom) / 1000);
+
+// robots: [{ serial, name, hours: summary files }]. cfg: siteSettings(). now: the moment to judge at, in seconds.
+// grace: hours just finished that are not yet expected, as a file is sent after its hour ends.
+export function received({ robots, cfg, now, days = 7, grace = 1 }) {
+  const to = (Math.floor(now / H) - grace) * H, total = { expected: 0, arrived: 0, empty: 0, missing: 0 };
+  const rows = robots.map(r => {
+    const files = new Map();
+    for (const f of r.hours) { const t = hourOf(f); if (!files.get(t)?.summary) files.set(t, f); }
+    const first = files.size ? Math.min(...files.keys()) : null, lastAt = r.hours.length ? Math.max(...r.hours.map(endOf)) : null;
+    const own = shiftsFor(r.hours, cfg), from = first == null ? to : Math.max(to - days * DAY, first);
+    const n = { expected: 0, arrived: 0, empty: 0, missing: 0 }, gaps = [];
+    let open = null;
+    for (let t = from; t < to; t += H) {
+      const f = files.get(t), planned = plannedAt(t, own);
+      // A file with readings ends a gap, planned or not: the reader was plainly there.
+      if (f?.summary) open = null;
+      if (!planned) continue;
+      n.expected++;
+      if (f?.summary) { n.arrived++; continue; }
+      const kind = f ? 'empty' : 'none';
+      n[f ? 'empty' : 'missing']++;
+      if (open?.kind === kind) { open.to = t + H; open.hours++; }
+      else gaps.push(open = { from: t, to: t + H, hours: 1, kind });
+    }
+    for (const k of Object.keys(total)) total[k] += n[k];
+    return { serial: r.serial, name: r.name, ...n, share: n.expected ? n.arrived / n.expected : null, gaps, lastAt };
+  });
+  return { to, days, robots: rows, total: { ...total, share: total.expected ? total.arrived / total.expected : null } };
+}
+
+// The demo's readings all arrive. To show what a gap looks like, four planned hours of a day ago are taken out of a copy.
+export function exampleGap(hours, cfg, end) {
+  const own = shiftsFor(hours, cfg);
+  const gone = new Set(hours.map(hourOf).filter(t => t < end - DAY && plannedAt(t, own)).sort((a, b) => a - b).slice(-4));
+  return hours.filter(f => !gone.has(hourOf(f)));
+}
+
+// What each robot's reader reported about itself over a period: its version, the files sent, how often it had to connect
+// again, the minutes it could not reach the robot, the files still waiting at its last upload and the stops it recorded.
+export function readerLog({ robots, events = [], from, to }) {
+  return robots.map(r => {
+    const files = r.hours.filter(f => hourOf(f) >= from && hourOf(f) < to).sort((a, b) => hourOf(a) - hourOf(b));
+    const sum = k => Math.round(files.reduce((n, f) => n + (+f.agent?.[k] || 0), 0) * 10) / 10;
+    const versions = [...new Set(files.map(f => f.agent?.version).filter(Boolean))];
+    return { serial: r.serial, name: r.name, version: versions.at(-1) ?? null, versions, files: files.length, reconnects: sum('reconnects'),
+      offlineMinutes: sum('offlineMinutes'), waiting: files.at(-1)?.agent?.pending ?? null, lastAt: files.length ? endOf(files.at(-1)) : null,
+      stops: events.filter(e => e.robot?.serial === r.serial && e.at >= from && e.at < to).length };
+  });
+}
+
+// Halberd's own health, from the uploads alone.
+export function health(robots) {
+  const latest = robots.map(r => r.hours.reduce((a, f) => !a || endOf(f) > endOf(a) ? f : a, null)).filter(Boolean);
+  return { lastUpload: latest.length ? Math.max(...latest.map(endOf)) : null, versions: [...new Set(latest.map(f => f.agent?.version).filter(Boolean))].sort() };
+}
+
+// Every stop and machine alarm with the controller's own number where the reader has it. A robot reader has the safety
+// mode number read over RTDE, not the codes of the robot's error log; an MTConnect reader has the condition's native code.
+export function stopCodes({ events = [], files = [], nameOf = s => s }) {
+  const out = events.map(e => {
+    const s = (e.samples || []).find(x => x.timestamp >= e.at - 1 && x.safety_mode != null && x.safety_mode !== 1);
+    return { at: e.at, name: nameOf(e.robot?.serial), what: e.kind || SAFETY_MODE[s?.safety_mode] || 'Stop', code: s ? `Safety mode ${s.safety_mode}` : null };
+  });
+  for (const f of files) for (const r of f.readings || []) if (r.signal?.startsWith('condition') && (r.value === 'fault' || r.value === 'warning'))
+    out.push({ at: Math.floor(r.t / 1000), name: r.assetId, what: r.raw?.text || (r.value === 'fault' ? 'Fault' : 'Warning'), code: r.raw?.code || null });
+  return out.sort((a, b) => b.at - a.at);
+}
+
+// The newest reading of each signal from the gateway's readings files.
+export function latestReadings(files) {
+  const seen = new Map();
+  for (const f of files) for (const r of f.readings || []) {
+    const k = `${f.connector?.id}|${r.assetId}|${r.signal}`, t = Math.floor(r.t / 1000);
+    if (seen.get(k)?.t > t) continue;
+    seen.set(k, { connector: f.connector?.id, kind: f.connector?.kind, asset: r.assetId, signal: r.signal, value: r.value, unit: r.unit ?? null, quality: r.quality || 'good', t });
+  }
+  return [...seen.values()].sort((a, b) => a.asset.localeCompare(b.asset) || a.signal.localeCompare(b.signal));
+}
+
+export function connectorsSeen(files) {
+  const out = new Map();
+  for (const f of files) {
+    const id = f.connector?.id; if (!id) continue;
+    const x = out.get(id) || { id, kind: f.connector.kind, batches: 0, readings: 0, last: 0 };
+    x.batches++; x.readings += f.count ?? f.readings?.length ?? 0; x.last = Math.max(x.last, Math.floor(Date.parse(f.to) / 1000) || 0);
+    out.set(id, x);
+  }
+  return [...out.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+// Example readings files for a demo's machines, from the last hour of each: CNC machines as an MTConnect reader would
+// send them, conveyors over MQTT, the rest over OPC UA. Simulated, and labelled so where shown.
+const UNIT = { spindleLoad: '%', motorCurrent: 'A', wireMotorA: 'A', gasFlow: 'l/min', layerSeconds: 's' };
+export function demoFiles(machines = []) {
+  const by = new Map();
+  for (const h of machines) (by.get(h.machine.id) || by.set(h.machine.id, []).get(h.machine.id)).push(h);
+  return [...by.values()].map(list => {
+    const last = list.reduce((a, h) => endOf(h) > endOf(a) ? h : a), m = last.machine, q = last.summary, t = endOf(last) * 1000;
+    const kind = m.kind === 'cnc' ? 'mtconnect' : m.kind === 'conveyor' ? 'mqtt' : 'opcua';
+    const read = (signal, value, extra = {}) => ({ assetId: m.name, t, signal, value, unit: UNIT[signal] ?? null, quality: 'good', ...extra });
+    const state = (q.states?.running ?? 0) >= (q.states?.idle ?? 0) ? 'running' : 'idle';
+    const alarm = list.flatMap(h => h.summary.alarms || []).filter(a => a.at * 1000 > t - 7 * DAY * 1000).sort((a, b) => a.at - b.at).at(-1);
+    const readings = [read('state', state), ...Object.entries(q.signals || {}).map(([k, v]) => read(k, v)), read('part_count', q.cycles),
+      ...(alarm ? [read('condition', 'warning', { t: Math.round(alarm.at * 1000), raw: { code: alarm.code, text: alarm.text } })] : [])];
+    return { v: 1, connector: { id: `${kind}-${m.id}`, kind }, from: new Date(t - H * 1000).toISOString(), to: new Date(t).toISOString(), count: readings.length, readings };
+  });
+}
+
+// The machines a site's data already names, for its equipment list.
+const KIND = { cnc: 'CNC machine', conveyor: 'Conveyor', palletiser: 'Palletiser', welder: 'Welder' };
+export function equipmentFromData(data) {
+  const out = new Map(), names = data.settings?.robots || {};
+  for (const h of data.hours || []) { const id = h.robot?.serial; if (id && !out.has(id)) out.set(id, { id, name: names[id]?.name || id, kind: 'Robot arm', maker: 'Universal Robots', model: h.robot.model || '', protocol: 'RTDE' }); }
+  for (const h of data.machines || []) { const m = h.machine; if (m && !out.has(m.id)) out.set(m.id, { id: m.id, name: m.name, kind: KIND[m.kind] || 'Machine', maker: '', model: m.model || '', protocol: m.kind === 'cnc' ? 'MTConnect' : m.kind === 'conveyor' ? 'MQTT' : 'OPC UA' }); }
+  return [...out.values()];
+}
+
+// What needs a person: a robot with readings missing in the period.
+export function attention({ received: r }) {
+  return (r?.robots || []).filter(x => x.missing + x.empty > 0).map(x => ({ id: `readers:${x.serial}`, source: 'readers', sev: 'warn', name: x.name,
+    title: 'Readings missing', fact: `${x.missing + x.empty} ${x.missing + x.empty === 1 ? 'hour' : 'hours'} of planned time without readings in ${r.days} days`,
+    next: 'Check the factory PC, its network and the cable to the robot', href: '#/readers' }));
+}

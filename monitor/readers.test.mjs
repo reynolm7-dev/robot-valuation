@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { received, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, exampleGap, equipmentFromData, attention } from './readers.mjs';
+import { siteSettings } from './shifts.mjs';
+
+const H = 3600, DAY = 86400, T = Date.UTC(2026, 11, 14) / 1000;   // a Monday, 00:00 UTC, the same as Dublin in December
+const cfg = siteSettings({ shifts: [{ name: 'Day', from: '06:00', to: '14:00', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] }] });
+const file = (t, extra = {}) => ({ periodFrom: new Date(t * 1000).toISOString(), periodTo: new Date((t + H) * 1000).toISOString(), summary: { samples: 100 }, agent: { version: '0.2.0', reconnects: 0, offlineMinutes: 0 }, ...extra });
+// Mon and Tue, 06:00 to 14:00.
+const week = () => [0, 1].flatMap(d => Array.from({ length: 8 }, (_, h) => file(T + d * DAY + (6 + h) * H)));
+const robot = hours => [{ serial: 'A', name: 'Cell 1', hours }];
+const run = hours => received({ robots: robot(hours), cfg, now: T + 2 * DAY, days: 7, grace: 0 });
+
+test('every planned hour that arrived counts', () => {
+  const r = run(week()).robots[0];
+  assert.deepEqual([r.expected, r.arrived, r.empty, r.missing, r.share, r.gaps.length], [16, 16, 0, 0, 1, 0]);
+  assert.equal(r.lastAt, T + DAY + 14 * H);
+});
+
+test('a gap is named with its times, and only planned hours are counted', () => {
+  const hours = week().filter(f => ![T + 10 * H, T + 11 * H, T + 12 * H].includes(Date.parse(f.periodFrom) / 1000));
+  const r = run(hours).robots[0];
+  assert.deepEqual([r.expected, r.arrived, r.missing], [16, 13, 3]);
+  assert.deepEqual(r.gaps, [{ from: T + 10 * H, to: T + 13 * H, hours: 3, kind: 'none' }]);
+  assert.equal(r.share, 13 / 16);
+});
+
+test('one outage across a night is one gap', () => {
+  const hours = week().filter(f => { const t = Date.parse(f.periodFrom) / 1000; return !(t >= T + 12 * H && t < T + DAY + 8 * H); });
+  const r = run(hours).robots[0];
+  assert.deepEqual(r.gaps, [{ from: T + 12 * H, to: T + DAY + 8 * H, hours: 4, kind: 'none' }]);
+});
+
+test('a file with no readings in it is told apart from no file', () => {
+  const hours = week().map(f => Date.parse(f.periodFrom) / 1000 === T + 7 * H ? { ...f, summary: null } : f);
+  const r = run(hours).robots[0];
+  assert.deepEqual([r.arrived, r.empty, r.missing], [15, 1, 0]);
+  assert.deepEqual(r.gaps, [{ from: T + 7 * H, to: T + 8 * H, hours: 1, kind: 'empty' }]);
+});
+
+test('hours before the first upload are not expected, and a silent reader is missing up to now', () => {
+  const r = received({ robots: robot(week().slice(8)), cfg, now: T + 3 * DAY, days: 7, grace: 0 }).robots[0];
+  assert.deepEqual([r.expected, r.arrived, r.missing], [16, 8, 8]);
+  assert.equal(r.gaps[0].from, T + 2 * DAY + 6 * H);
+});
+
+test('the hour just finished is given time to arrive', () => {
+  const r = received({ robots: robot(week().slice(0, -1)), cfg, now: T + DAY + 14 * H + 60, days: 7 }).robots[0];
+  assert.equal(r.missing, 0);
+});
+
+test('a robot with no uploads has no share', () => {
+  assert.equal(run([]).robots[0].share, null);
+});
+
+test('the reader log adds up what each reader reported', () => {
+  const hours = week(); hours[3].agent = { version: '0.2.0', reconnects: 2, offlineMinutes: 12.5 }; hours.at(-1).agent.pending = 4;
+  const [r] = readerLog({ robots: robot(hours), events: [{ robot: { serial: 'A' }, at: T + DAY, kind: 'Protective stop' }], from: T, to: T + 2 * DAY });
+  assert.deepEqual([r.version, r.files, r.reconnects, r.offlineMinutes, r.waiting, r.stops], ['0.2.0', 16, 2, 12.5, 4, 1]);
+  assert.equal(readerLog({ robots: robot([file(T, { agent: { offlineMinutes: 0 } })]), from: T, to: T + DAY })[0].version, null);
+});
+
+test('health is only what the uploads show', () => {
+  assert.deepEqual(health(robot(week())), { lastUpload: T + DAY + 14 * H, versions: ['0.2.0'] });
+  assert.deepEqual(health([]), { lastUpload: null, versions: [] });
+});
+
+test('each stop carries the controller number where the reader has it', () => {
+  const sample = (t, safety_mode) => ({ timestamp: t, safety_mode });
+  const events = [{ robot: { serial: 'A' }, at: T, kind: 'Protective stop', samples: [sample(T - 1, 1), sample(T, 3)] },
+    { robot: { serial: 'A' }, at: T + 60, kind: 'Program stopped', samples: [sample(T + 60, 1)] }];
+  const files = [{ connector: { id: 'mill', kind: 'mtconnect' }, readings: [{ assetId: 'mill', t: (T + 120) * 1000, signal: 'condition:c1', value: 'fault', raw: { code: 'T-204', text: 'Tool life reached' } },
+    { assetId: 'mill', t: (T + 130) * 1000, signal: 'condition:c1', value: 'normal', raw: {} }] }];
+  const s = stopCodes({ events, files, nameOf: () => 'Cell 1' });
+  assert.deepEqual(s.map(x => [x.name, x.what, x.code]), [['mill', 'Tool life reached', 'T-204'], ['Cell 1', 'Program stopped', null], ['Cell 1', 'Protective stop', 'Safety mode 3']]);
+});
+
+test('the latest reading of each signal, and which reader sent it', () => {
+  const files = [1, 2].map(n => ({ connector: { id: 'line-2', kind: 'mqtt' }, from: new Date((T + n) * 1000).toISOString(), to: new Date((T + n) * 1000).toISOString(), count: 1,
+    readings: [{ assetId: 'press', t: (T + n) * 1000, signal: 'speed', value: n, unit: 'rpm', quality: 'good' }] }));
+  assert.deepEqual(latestReadings(files).map(r => [r.asset, r.signal, r.value, r.kind, r.t]), [['press', 'speed', 2, 'mqtt', T + 2]]);
+  assert.deepEqual(connectorsSeen(files), [{ id: 'line-2', kind: 'mqtt', batches: 2, readings: 2, last: T + 2 }]);
+});
+
+test('the demo readers follow the demo machines and are the same each time', () => {
+  const hours = [{ machine: { id: 'm-mill', kind: 'cnc', name: 'Mill', model: 'x' }, periodFrom: new Date(T * 1000).toISOString(), periodTo: new Date((T + H) * 1000).toISOString(),
+    summary: { states: { running: 50, idle: 10 }, cycles: 30, signals: { spindleLoad: 55 }, alarms: [{ at: T + 5, code: 'T-204', text: 'Tool life reached' }] } },
+  { machine: { id: 'm-conv', kind: 'conveyor', name: 'Conveyor' }, periodFrom: new Date(T * 1000).toISOString(), periodTo: new Date((T + H) * 1000).toISOString(), summary: { states: { running: 1, idle: 59 }, cycles: 2, signals: { motorCurrent: 2 }, alarms: [] } }];
+  const files = demoFiles(hours);
+  assert.deepEqual(files.map(f => f.connector.kind), ['mtconnect', 'mqtt']);
+  assert.deepEqual(files, demoFiles(hours));
+  assert.equal(latestReadings(files).find(r => r.signal === 'state' && r.asset === 'Conveyor').value, 'idle');
+});
+
+test('an example gap takes planned hours out without touching the rest', () => {
+  const hours = week(), cut = exampleGap(hours, cfg, T + 2 * DAY);
+  assert.equal(hours.length, 16);
+  const r = run(cut).robots[0];
+  assert.ok(r.missing >= 3 && r.gaps.length === 1, JSON.stringify(r.gaps));
+});
+
+test('the equipment the demo already knows', () => {
+  const rows = equipmentFromData({ settings: { robots: { A: { name: 'Cell 1' } } }, hours: [{ robot: { serial: 'A', model: 'UR10e' } }],
+    machines: [{ machine: { id: 'm', kind: 'cnc', name: 'Mill', model: '3-axis' } }, { machine: { id: 'm', kind: 'cnc', name: 'Mill', model: '3-axis' } }] });
+  assert.deepEqual(rows.map(r => [r.id, r.name, r.kind, r.protocol]), [['A', 'Cell 1', 'Robot arm', 'RTDE'], ['m', 'Mill', 'CNC machine', 'MTConnect']]);
+});
+
+test('missing readings ask for a person, and never say a robot was off', () => {
+  const hours = week().filter(f => Date.parse(f.periodFrom) / 1000 !== T + 10 * H);
+  const [a] = attention({ received: run(hours) });
+  assert.deepEqual([a.id, a.source, a.sev, a.href], ['readers:A', 'readers', 'warn', '#/readers']);
+  assert.match(a.fact, /1 hour/);
+  assert.doesNotMatch(`${a.title} ${a.fact} ${a.next}`, /\boff\b/);
+  assert.deepEqual(attention({ received: run(week()) }), []);
+});
