@@ -167,8 +167,10 @@ export function pilotReport({ robots = [], findings = [], window, now, eurPerPar
   const since = Math.max(from ?? 0, eventsFrom ?? 0), often = mine.filter(f => f.check === 'Safety stops' && !f.stops && !f.old);
   const stopsAt = robots.flatMap(r => (r.hours || []).flatMap(h => (h.summary?.stops || []).map(s => ({ id: r.id, at: s.at ?? at(h) })))).filter(s => s.at >= from && s.at < to);
   const loose = stopsAt.filter(s => !often.some(f => f.subject === s.id && s.at >= f.from - HOUR && s.at <= f.last));
-  const older14 = loose.filter(s => s.at < since).length, recent = loose.length - older14;
-  const inFindings = mine.reduce((k, f) => k + (f.stops?.filter(s => s.at >= since && s.at < to).length || 0), 0);
+  const stopsIn = fs => fs.reduce((k, f) => k + (f.stops?.filter(s => s.at >= since && s.at < to).length || 0), 0);
+  // Stops of a problem that was only clear later are spoken for above.
+  const older14 = loose.filter(s => s.at < since).length, recent = loose.length - older14 - stopsIn(after);
+  const inFindings = stopsIn(mine);
   if (older14) missed.push(`${cap(pl(older14, 'safety stop'))} before ${D.day(since)} could not be checked for a shared sign: the app no longer holds the readings around ${older14 === 1 ? 'it' : 'them'}. A repeated-stop finding from then shows here only if someone answered it.`);
   if (recent > inFindings) missed.push(inFindings ? `${num(recent - inFindings)} of the ${num(recent)} safety stops recorded${older14 ? ' since then' : ''} are not part of any finding above.`
     : `${cap(pl(recent, 'safety stop'))}${older14 ? ' since then' : ''} ${recent === 1 ? 'was' : 'were'} recorded and made no finding, so none repeated often enough with the same sign.`);

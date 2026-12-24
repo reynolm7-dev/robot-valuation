@@ -264,6 +264,8 @@ test('what only became clear, or was only read, after the report\'s days is not 
   const r = report(late.hours, list);
   assert.equal(r.found.length + r.other.length, 0);
   assert.match(r.missed.join(' '), /1 problem that began in these days was only clear after them/);
+  const stopped3 = late.hours.map((h, i) => [26, 27].some(d => d * 24 === i) ? { ...h, summary: { ...h.summary, stops: [{ at: T0 + i * HOUR + 30, kind: 'Protective stop' }] } } : h);
+  assert.doesNotMatch(report(stopped3, list).missed.join(' '), /made no finding/);
   const early = stories.map((s, k) => ({ ...s, at: T0 + [22, 23, 24][k] * DAY })).concat({ ...stories[0], id: 'z', at: T0 + 30 * DAY });
   const more = ledger({ arms: [{ id: 'A1', name: 'Cell 1', hours: late.hours, events: [], stories: early, weekly: [{ check: 'Safety stops', level: 'watch', detail: '4 protective stops' }], base: { cycleSeconds: 30 } }], now: T0 + 34 * DAY });
   const [f] = report(late.hours, more).found;
