@@ -3229,7 +3229,30 @@ body.tvmode .shell { display: block }
 
 /* end Dashboards */
 /* Readers */
-
+.rd-sec { margin-top: 32px; min-width: 0 }
+.rd-period { margin-bottom: 8px }
+.rd table.ftable td .small { display: block }
+.rd-list { list-style: none; margin: 0 0 8px; padding: 0 }
+.rd-list li { display: grid; grid-template-columns: minmax(0, 14em) minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; align-items: baseline; padding: 10px 0 }
+.rd-list li+li { border-top: 1px solid var(--hairline) }
+.rd-facts { display: grid; grid-template-columns: minmax(0, 16em) minmax(0, 1fr); gap: 8px 16px; margin: 0 }
+.rd-facts dt { color: var(--ink-muted) }
+.rd-facts dd { margin: 0 }
+.rd-form { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px 16px; align-items: end; margin: 16px 0; padding: 16px 0; border-block: 1px solid var(--hairline) }
+.rd-steps { margin: 16px 0; padding: 16px 0; border-block: 1px solid var(--hairline); gap: 12px }
+.rd-step { display: grid; grid-template-columns: minmax(0, 20em) minmax(0, 10em); gap: 16px; align-items: end }
+.rd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; grid-column: 1 / -1 }
+.rd-days { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; border: 0; margin: 0; padding: 0 }
+.rd-days legend { font-weight: 500; padding: 0 0 4px }
+.rd-days label.check { min-height: var(--ctl-h-s) }
+.rd-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600 }
+.rd-code { font: var(--fs-small)/1.6 var(--font-code); white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px 16px; margin: 0; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--surface-sunken) }
+@media (max-width: 720px) {
+  .rd-list li, .rd-facts { grid-template-columns: minmax(0, 1fr); gap: 2px }
+  .rd-facts dd { margin-bottom: 8px }
+  .rd-step { grid-template-columns: minmax(0, 1fr) minmax(0, 8em) }
+  .rd .linkbtn { min-height: 44px }
+}
 /* end Readers */
 
 /* ---- Print --------------------------------------------------------------------------------------------------------- */

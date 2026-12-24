@@ -31,7 +31,8 @@ export async function createConnector(c, { site, dir, log, env }) {
   }
   if (c.kind === 'opcua') { const { OpcUaConnector } = await import('./connectors/opcua.mjs'); return new OpcUaConnector(c, { log, env }); }
   if (c.kind === 'mqtt') { const { MqttConnector } = await import('./connectors/mqtt.mjs'); return new MqttConnector(c, { log, env }); }
-  throw new Error(`connector kind "${c.kind}" is not known (ur, opcua, mqtt)`);
+  if (c.kind === 'mtconnect') { const { MtConnectConnector } = await import('./connectors/mtconnect.mjs'); const x = new MtConnectConnector(c, { log }); if (x.problems.length) log(`${x.id} needs setup and reads nothing until it is put right: ${x.problems.join('; ')}`); return x; }
+  throw new Error(`connector kind "${c.kind}" is not known (ur, opcua, mqtt, mtconnect)`);
 }
 
 export class Gateway {

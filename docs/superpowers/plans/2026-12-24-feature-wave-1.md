@@ -134,14 +134,14 @@ Each area: engine first with failing unit tests, then the page, then a browser c
 - [ ] **Products and lines compared**
 
 ### 10. Readers, alerts and team (`readers.mjs`, `limits.mjs`, `readers-page.js`, `supabase/team.sql`, `monitor/connectors/`)
-- [ ] **Readings received:** the share of expected readings that came from each robot; works on a real site
-- [ ] **OPC UA and MQTT** readings on a page, and the **equipment list** kept for the site
-- [ ] **CNC machines read directly:** a read-only MTConnect reader with a simulated machine to test against
-- [ ] **Reader identity and log:** which reader sent what, its version and its connections
-- [ ] **Error codes:** the controller's own number beside each stop where the reader has it
-- [ ] **Your own limits** on a check, **escalation** when nobody answers, and **timed routines,** shown as a dry run
-- [ ] **Roles, invites and keeping or deleting data:** SQL with row-level security and tests on a local database. Not run on the live one
-- [ ] **Halberd's own health**
+- [x] **Readings received:** the share of expected readings that came from each robot; works on a real site
+- [ ] **OPC UA and MQTT** readings on a page, and the **equipment list** kept for the site (partly: kept on a real site only once records.sql is run)
+- [x] **CNC machines read directly:** a read-only MTConnect reader with a simulated machine to test against
+- [x] **Reader identity and log:** which reader sent what, its version and its connections
+- [ ] **Error codes:** the controller's own number beside each stop where the reader has it (partly: safety mode number, not the error-log code)
+- [x] **Your own limits** on a check, **escalation** when nobody answers, and **timed routines,** shown as a dry run
+- [ ] **Roles, invites and keeping or deleting data:** SQL with row-level security and tests on a local database. Not run on the live one. (SQL and tests done; no screens for them)
+- [x] **Halberd's own health**
 
 ## Not in this wave, and why
 

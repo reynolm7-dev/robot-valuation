@@ -4,7 +4,8 @@
 import { state, say, myName } from './app.js';
 import { saveLists } from './data.js';
 import { esc, plain } from './api.js';
-import { recordRepair, takeBack } from './engine/work.js';
+import { recordRepair, takeBack, costOf } from './engine/work.js';
+import { myLimit, COST_FIELD } from './limit.js';
 import { onFactoryClock } from './engine/business.js';
 import { findFinding, answerFinding } from './engine/ledger.js';
 import { siteFindings } from './findings.js';
@@ -61,8 +62,9 @@ export function askRepair(x) {
 // "Is it a real problem?": asked before anyone takes on a problem nobody has confirmed, wherever that happens. One press answers:
 // "Yes" saves at once, the other two first ask for a few words. x: an item of the inbox. answer: what they already said, so it
 // opens on that answer's words. owner, due: what the page has already been given. Resolves { by } when there is nothing to ask:
-// who answered before, or '' (with past: true when an answer was given, as it can't be kept). Else { answer, wrong, owner, due },
-// answer(findings) being the list with the answer in it, still to be saved, or null when it was left.
+// who answered before, or '' (with past: true when an answer was given, as it can't be kept). Else { answer, wrong, owner, due, eur },
+// answer(findings) being the list with the answer in it, still to be saved, or null when it was left. eur is asked only of
+// someone with a spending limit.
 export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
   const { list } = siteFindings(), f = findFinding(list, x.id);
   if (!f || f.state !== 'new') return Promise.resolve({ by: f?.stored?.answer ? f.stored.by || 'someone' : '', ...(answer && { past: true }) });
@@ -84,9 +86,10 @@ export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
     const answered = a => {
       try {
         const said = { answer: a, cause: more[a] ? form.cause.value : '', by: myName(), now: nowS() }, answer = kept => answerFinding(kept, asKept(f, kept), said, list);
+        const eur = a === 'wrong' ? undefined : costOf(form.eur?.value);
         answer([]);   // says what is missing while the question is still open
         form.querySelectorAll('button').forEach(b => { b.disabled = true; });
-        end({ answer, wrong: a === 'wrong', owner: form.owner.value.trim(), due: form.due.value });
+        end({ answer, wrong: a === 'wrong', owner: form.owner.value.trim(), due: form.due.value, eur });
       } catch (er) { err.textContent = er.message; }
     };
     form.noValidate = true;
@@ -96,5 +99,7 @@ export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
     d.addEventListener('cancel', e => { e.preventDefault(); end(null); });
     form.onsubmit = e => { e.preventDefault(); if (step) answered(step); };   // Enter in the owner's field answers nothing
     d.showModal(); if (more[answer]) show(answer); else d.querySelector('#realH').focus();
+    myLimit(state.data).then(n => { if (n == null || !d.isConnected) return;
+      const box = form.querySelector('details'); box.querySelector('.fixcost').insertAdjacentHTML('beforeend', COST_FIELD); box.querySelector('summary').textContent = 'Set an owner, a due date and the cost'; box.open = true; });
   });
 }

@@ -54,6 +54,15 @@
           ] },
         { "topic": "factory/line2/oven-1/temperature", "format": "plain", "assetId": "oven-1", "signal": "temperature", "unit": "C" }
       ]
+    },
+    {
+      "kind": "mtconnect",
+      "id": "mill-1",
+      "url": "http://<agent address>:5000",
+      "device": "<device name>",
+      "pollMs": 2000,
+      "timeoutMs": 5000,
+      "staleAfterS": 120
     }
   ]
 }

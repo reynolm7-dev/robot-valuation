@@ -10,6 +10,7 @@ import { saveList } from './data.js';
 import { machineHref } from './machines-ui.js';
 import { siteFindings, storiesOf } from './findings.js';
 import { askRepair, logSubject, asKept } from './repair.js';
+import { myLimit, COST_FIELD } from './limit.js';
 import { downloadFile, csvText } from './download.js';
 import { findFinding, nextOf, STATES, STEPS, SURE, ANSWERS, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, ledgerRows } from './engine/ledger.js';
 import { addTask, takeBack, openFor } from './engine/work.js';
@@ -222,8 +223,9 @@ function wire(f) {
     const show = () => { const w = ask[el.answer.value]; box.hidden = !w; if (w) box.querySelector('span').textContent = w; }; el.onchange = show; show();
     form('fdAnswer', d => { const answer = d.get('answer'); return save('findings', l => !f.stored?.answer && asKept(f, l).stored?.answer ? null : answerFinding(l, asKept(f, l), { answer, cause: ask[answer] ? d.get('cause') : '', ...by() }, all), { right: 'Confirmed', partly: 'Partly confirmed', wrong: 'Not a problem' }[answer], answer === 'wrong' ? 'Saved. It is closed, with your reason.' : 'Saved as a real problem. Next, approve a repair.'); }); };
   answering();
+  if ($('fdApprove')) myLimit(state.data).then(n => { if (n != null) $('fdApprove')?.querySelector('.fdtwo').insertAdjacentHTML('beforeend', COST_FIELD); });
   form('fdApprove', d => { if (!String(d.get('action')).trim()) throw new Error('Say what to do, in a few words.');
-    return save('work', l => openFor(l, { issue: issueOf(f) }) ? null : addTask(l, { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), href: hrefOf(f), issue: issueOf(f) }, by()), 'Approved a repair', 'Approved. It is now a task on Tasks.', 'There is already an open task for this. It is on Tasks.'); });
+    return save('work', l => openFor(l, { issue: issueOf(f) }) ? null : addTask(l, { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), eur: d.get('eur'), href: hrefOf(f), issue: issueOf(f) }, by()), 'Approved a repair', 'Approved. It is now a task on Tasks.', 'There is already an open task for this. It is on Tasks.'); });
   form('fdLeave', d => save('findings', l => leaveFinding(l, asKept(f, l), { why: d.get('why'), ...by() }, all), 'Left as it is', 'Saved. It is closed, with your reason.'));
   form('fdWorthForm', d => save('findings', l => worthFinding(l, asKept(f, l), { eur: d.get('eur'), how: d.get('how'), ...by() }, all), 'Gave its worth', 'Saved. This is your own figure, kept apart from Halberd\'s.'));
   form('fdCredit', d => { if (d.get('share') === '') throw new Error('Choose a share first.'); return save('findings', l => creditFinding(l, asKept(f, l), { share: d.get('share'), ...by() }, all), 'Credited a share', 'Saved.'); });
