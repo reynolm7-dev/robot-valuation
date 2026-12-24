@@ -21,7 +21,12 @@ const robots = () => state.robots.map(r => ({ id: r.serial, name: nameOf(r), mod
 const firstHour = () => { const t = state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : []); return t.length ? Math.min(...t) : null; };
 const day = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: state.site.timezone, day: 'numeric', month: 'long' });
 // A real trial's days go on by the clock even when readings stop, so the gap shows; the demo ends where its data does.
-const trialNow = () => trialWindow({ first: firstHour(), now: state.data.demo ? dataEnd() : Math.max(dataEnd(), Date.now() / 1000), demo: !!state.data.demo });
+const trialNow = () => trialWindow({ first: firstHour(), now: clock(), demo: !!state.data.demo });
+// Today on a real site, so a silent robot doesn't stop the clock; the demo ends where its data does.
+const clock = () => state.data.demo ? dataEnd() : Math.max(dataEnd(), Date.now() / 1000);
+const silentLine = () => clock() - dataEnd() > DAY ? `No readings since ${day(dataEnd())}. Nothing after that is counted.` : '';
+// The app keeps the readings around a stop for 14 days, and at most 40 of them.
+const eventsFrom = () => { if (state.data.demo) return null; const all = state.robots.flatMap(r => r.events); return Math.max(Date.now() / 1000 - 14 * DAY, all.length >= 40 ? Math.min(...all.map(e => e.at)) : 0); };
 const meta = () => ({ site: state.data.name, timezone: state.site.timezone, demo: !!state.data.demo, made: Date.now() / 1000 });
 const connect = '<p class="empty"><b>No robot is sending data yet.</b> This page is written from its readings. <a href="#/connect">Connect a robot</a></p>';
 
@@ -41,12 +46,14 @@ const draw = (html, keep = null) => page(html, 'dashboards', '', keep);
 
 // The figures for the whole site or one robot, over the last days of data.
 function figuresFor(days, asset = '') {
-  const M = modelOf(), to = dataEnd(), from = to - days * DAY, scope = asset && M.assets.some(a => a.id === asset) ? { asset } : {};
-  return { figures: factsOf(M, scope, { from, to }), from, to, have: Math.min(days, Math.ceil((to - (firstHour() ?? to)) / DAY)) };
+  const M = modelOf(), to = dataEnd(), from = clock() - days * DAY, scope = asset && M.assets.some(a => a.id === asset) ? { asset } : {};
+  // No reading in the period is no figure, never 0.
+  const heard = state.robots.some(r => (!scope.asset || r.serial === asset) && r.hours.some(h => Date.parse(h.periodFrom) / 1000 >= from && h.summary?.samples));
+  return { figures: heard ? factsOf(M, scope, { from, to }) : {}, heard, from, to, have: Math.max(0, Math.min(days, Math.ceil((to - Math.max(from, firstHour() ?? to)) / DAY))) };
 }
 const waitingLine = () => {
   const ids = new Set(state.robots.map(r => r.serial)), n = siteFindings().list.filter(f => ids.has(f.subject) && (f.state === 'new' || f.state === 'still')).length;
-  return n ? `${cap(pl(n, 'finding'))} ${n === 1 ? 'waits' : 'wait'} for your answer. <a href="#/findings">Open Findings</a>` : 'No finding waits for your answer.';
+  return n ? `${cap(pl(n, 'finding'))} ${n === 1 ? 'waits' : 'wait'} for your answer. <a href="#/findings">Open Findings</a>` : state.robots.some(r => { const a = analysis(r); return a?.now && !a.learning; }) ? 'No finding waits for your answer.' : 'Halberd is still learning what is normal, so there are no findings yet.';
 };
 
 // A measure's value with its unit in words: the number large, the words under it.
@@ -57,10 +64,10 @@ function dashboardView(keep) {
   const data = state.data, measures = recordsOf(data, 'measure-def'), board = recordsOf(data, 'dashboard').find(d => d.id === 'main') || { id: 'main', ...START };
   const tiles = cleanTiles(board.tiles, measures), days = board.days === 30 ? 30 : 7;
   if (!state.robots.length) return draw(`${pageHead({ title: 'Dashboards' })}${tabs('')}${connect}`);
-  const { figures, have } = figuresFor(days, board.asset);
+  const { figures, have, heard } = figuresFor(days, board.asset);
   const tile = (t, i) => {
     const m = t.startsWith('m:') && measures.find(x => x.id === t.slice(2)), label = m ? m.name : FIGURES[t].label;
-    return `<li class="da-tile"><span class="da-label">${esc(label)}</span>${valueHtml(m ? measureText(m, figures) : tileText(t, figures))}<span class="da-how">${esc(m ? measureHow(m) : whatOf(t))}</span>
+    return `<li class="da-tile"><span class="da-label">${esc(label)}</span>${valueHtml(m ? measureText(m, figures) : tileText(t, figures))}<span class="da-how">${esc(m ? measureHow(m) : whatOf(t))}${t === 'mttr' && !data.demo ? ' On your site, restart times are known for the last 14 days only.' : ''}</span>
 ${view.edit ? `<span class="da-move"><button type="button" class="quiet" data-da-move="${i}" data-da-by="-1"${i ? '' : ' disabled'} aria-label="Move ${esc(label)} earlier">Earlier</button><button type="button" class="quiet" data-da-move="${i}" data-da-by="1"${i < tiles.length - 1 ? '' : ' disabled'} aria-label="Move ${esc(label)} later">Later</button><button type="button" class="quiet" data-da-off="${i}" aria-label="Remove ${esc(label)}">Remove</button></span>` : ''}</li>`;
   };
   const off = [...Object.entries(FIGURES).map(([k, f]) => [k, f.label]), ...measures.map(m => [`m:${m.id}`, m.name])].filter(([k]) => !tiles.includes(k));
@@ -68,7 +75,7 @@ ${view.edit ? `<span class="da-move"><button type="button" class="quiet" data-da
 <div class="da-bar"><div class="seg" role="group" aria-label="Period">${[7, 30].map(n => `<button type="button" data-da-days="${n}" aria-pressed="${n === days}">${n} days</button>`).join('')}</div>
 ${state.robots.length > 1 ? `<label class="da-pick">For <select id="daAsset"><option value="">The whole site</option>${state.robots.map(r => `<option value="${esc(r.serial)}"${r.serial === board.asset ? ' selected' : ''}>${esc(nameOf(r))}</option>`).join('')}</select></label>` : ''}
 <button type="button" class="secondary" id="daEdit" aria-pressed="${view.edit}">${view.edit ? 'Finish changing' : 'Change the dashboard'}</button></div>
-<p class="small muted">The last ${pl(have, 'day')} of readings${have < days ? ', which is all there is so far' : ''}, up to ${esc(day(dataEnd()))}.${data.demo ? ' Simulated data.' : ''}</p>
+<p class="small muted">${heard ? `The last ${pl(have, 'day')} of readings${have < days ? ', which is all there is' : ''}, up to ${esc(day(dataEnd()))}.` : 'No readings in this period, so nothing is known about it.'} ${esc(silentLine())}${data.demo ? ' Simulated data.' : ''}</p>
 ${tiles.length ? `<ul class="da-tiles">${tiles.map(tile).join('')}</ul>` : '<p class="empty"><b>Nothing on the dashboard.</b> Press Change the dashboard and add a figure.</p>'}
 ${view.edit ? `<div class="da-add"><label>Add a figure <select id="daAdd">${off.map(([k, t]) => `<option value="${esc(k)}">${esc(t)}</option>`).join('')}</select></label><button type="button" id="daAddBtn"${off.length && tiles.length < 12 ? '' : ' disabled'}>Add it</button></div>` : ''}`, keep);
 
@@ -150,12 +157,12 @@ function pilotView() {
   const w = trialNow();
   if (w.stage === 'none') return draw(`${pageHead({ back, title: 'Pilot report' })}${connect}`);
   const r = pilotReport({ robots: robots(), findings: siteFindings().list, window: w, now: dataEnd(), eurPerPart: eurPart(), partsPerCycle: ppc(), timezone: state.site.timezone,
-    normal: Object.fromEntries(state.robots.map(x => [x.serial, analysis(x)?.base?.cycleSeconds || null])) });
+    eventsFrom: eventsFrom(), normal: Object.fromEntries(state.robots.map(x => [x.serial, analysis(x)?.base?.cycleSeconds || null])) });
   const unsaid = r.found.filter(x => x.state === 'new').length;
   sheet('Pilot report', unsaid ? `${cap(pl(unsaid, 'finding'))} in this report ${unsaid === 1 ? 'has' : 'have'} no answer from you yet. <a href="#/findings">Answer before you print</a>` : 'Read it through, then print it or save it as a PDF.', renderPilot(r, meta()));
 }
 function normalView() {
-  const sheets = state.robots.map(r => normalSheet({ name: nameOf(r), hours: r.hours, analysis: analysis(r) })), n = sheets.filter(s => s.learned).length;
+  const sheets = state.robots.map(r => normalSheet({ name: nameOf(r), hours: r.hours, analysis: analysis(r), cut: !state.data.demo })), n = sheets.filter(s => s.learned).length;
   if (!sheets.length) return draw(`${pageHead({ back, title: 'What was normal' })}${connect}`);
   sheet('What was normal', n ? 'Print it, go through it with someone who runs the cell, and sign it.' : 'Halberd is still learning. It takes three days of readings.', renderNormal(sheets, meta()));
 }
@@ -163,7 +170,8 @@ function weeklyView() {
   const LEVEL = { act: 'Act now', watch: 'Watch' };
   const rows = state.robots.map(r => {
     const a = analysis(r), flagged = (a?.findings || []).filter(f => f.level !== 'ok'), top = flagged.find(f => f.level === 'act') || flagged[0];
-    const stands = !a?.now || a.learning ? 'Learning its normal' : top ? `${LEVEL[top.level]}: ${flagged.map(f => f.check.toLowerCase()).join(', ')}` : 'Every check at its normal';
+    const last = Math.max(0, ...r.hours.filter(h => h.summary?.samples).map(h => Date.parse(h.periodTo || h.periodFrom) / 1000));
+    const stands = clock() - last > DAY ? (last ? `No readings since ${day(last)}` : 'No readings yet') : !a?.now || a.learning ? 'Learning its normal' : top ? `${LEVEL[top.level]}: ${flagged.map(f => f.check.toLowerCase()).join(', ')}` : 'Every check at its normal';
     const id = `now|${r.serial}`, report = state.data.reports.find(x => x.id === id);
     return `<tr><td><b>${esc(nameOf(r))}</b></td><td>${esc(stands)}</td><td>${report ? `<a href="#/report/${encodeURIComponent(id)}">Week to ${esc(day(Date.parse(`${report.week_ending}T12:00:00Z`) / 1000))}</a>` : '<span class="muted">No week yet</span>'}</td></tr>`;
   }).join('');
@@ -174,11 +182,11 @@ ${older.length ? `<h2>Earlier weeks</h2><ul class="da-older">${older.map(x => `<
 }
 function noteView() {
   if (!state.robots.length) return draw(`${pageHead({ back, title: 'Weekly note' })}${connect}`);
-  const n = weeklyNote({ findings: siteFindings().list, robots: robots(), now: dataEnd(), site: state.data.name, timezone: state.site.timezone, demo: !!state.data.demo });
+  const n = weeklyNote({ findings: siteFindings().list, robots: robots(), now: clock(), site: state.data.name, timezone: state.site.timezone, demo: !!state.data.demo });
   const part = (title, rows, none) => `<h2>${title}</h2>${rows.length ? `<ul class="da-note">${rows.map(x => `<li>${x.id ? `<a href="#/finding/${encodeURIComponent(x.id)}">${esc(x.text)}</a>` : esc(x.text ?? x)}</li>`).join('')}</ul>` : `<p>${none}</p>`}`;
-  draw(`${pageHead({ back, title: 'Weekly note', lead: n.decide.length ? `${cap(pl(n.decide.length, 'thing'))} ${n.decide.length === 1 ? 'needs' : 'need'} a decision this week.` : 'Nothing needs a decision this week.', sub: `The week to ${esc(day(dataEnd() - 1))}.${state.data.demo ? ' Simulated data.' : ''}` })}
-${part('Needs a decision', n.decide, 'Nothing.')}${n.waiting.length ? part('Waiting for a repair', n.waiting, '') : ''}
-${part('What improved', n.improved, n.few ? 'There is no earlier week to compare with yet.' : 'Nothing moved far enough to report.')}${n.worse.length ? part('What got worse', n.worse, '') : ''}
+  draw(`${pageHead({ back, title: 'Weekly note', lead: n.decide.length ? `${cap(pl(n.decide.length, 'thing'))} ${n.decide.length === 1 ? 'needs' : 'need'} a decision this week.` : 'Nothing needs a decision this week.', sub: `The week to ${esc(day(clock() - 1))}.${state.data.demo ? ' Simulated data.' : ''}` })}
+${n.silent.length ? part('No readings', n.silent, '') : ''}${n.decide.length ? `<h2>Needs a decision</h2><ul class="da-need">${n.decide.map(x => `<li><span>${esc(x.what)}</span><a class="btn secondary" href="#/finding/${encodeURIComponent(x.id)}">${esc(x.step)}</a></li>`).join('')}</ul>` : part('Needs a decision', [], 'Nothing.')}${n.waiting.length ? part('Waiting for a repair', n.waiting, '') : ''}
+${part('What improved', n.improved, n.none)}${n.worse.length ? part('What got worse', n.worse, '') : ''}
 ${part('What it was worth', n.worth, '')}
 <h2>As text</h2><p class="small muted">To pass it on, copy it into a message of your own.</p>
 <label class="da-text"><span class="sr">The weekly note as text</span><textarea id="daText" rows="16" readonly>${esc(n.text)}</textarea></label>
@@ -189,18 +197,18 @@ ${part('What it was worth', n.worth, '')}
 // ---- Products and lines compared ----------------------------------------------------------------------------------------
 function compareView() {
   if (!state.robots.length) return draw(`${pageHead({ title: 'Compare' })}${tabs('compare')}${connect}`);
-  const to = dataEnd(), from = to - 28 * DAY, rows = productRows(robots(), { from, to, ppc: ppc() }), M = modelOf();
-  const lines = M.lines.length > 1 ? M.lines.map(L => ({ id: L.id, f: factsOf(M, { line: L.id }, { from, to }) })) : [];
+  const to = dataEnd(), from = clock() - 28 * DAY, rows = productRows(robots(), { from, to, ppc: ppc() }), M = modelOf();
+  const lines = M.lines.length > 1 ? M.lines.map(L => ({ id: L.id, f: factsOf(M, { line: L.id }, { from, to }) })).map(L => L.f.sums.runningHours > 0 ? L : { id: L.id, f: {} }) : [];
   const n0 = v => Math.round(v).toLocaleString('en-IE'), pc = v => v == null ? 'Not known' : `${Math.round(v * 100)}%`;
   const names = new Set(rows.map(r => r.product)).size;
   const lead = names ? `${cap(pl(new Set(rows.map(r => r.id)).size, 'robot'))} ran ${pl(names, 'program')} in the last four weeks.` : 'No program names are in the readings yet, so products can\'t be told apart.';
-  draw(`${pageHead({ title: 'Compare', lead: esc(lead), sub: state.data.demo ? 'Simulated data.' : '' })}${tabs('compare')}
+  draw(`${pageHead({ title: 'Compare', lead: esc(lead), sub: esc([silentLine(), state.data.demo ? 'Simulated data.' : ''].filter(Boolean).join(' ')) })}${tabs('compare')}
 ${rows.length ? `<h2>Products</h2><p class="small muted">A product here is the program the robot had loaded. Cycle times of different products differ by design, so compare a product with itself on another week, not with its neighbour.</p>
 <table class="stack-sm da-table"><thead><tr><th scope="col">Robot</th><th scope="col">Program</th><th scope="col" class="n">Hours loaded</th><th scope="col" class="n">Parts</th><th scope="col" class="n">Cycle time</th><th scope="col" class="n">Running, of time on</th><th scope="col" class="n">Safety stops</th></tr></thead><tbody>
 ${rows.map(r => `<tr><td>${esc(r.robot)}</td><td><b>${esc(r.product)}</b></td><td class="n">${n0(r.hours)}</td><td class="n">${n0(r.parts)}</td><td class="n">${r.cycle == null ? 'Not known' : `${r.cycle.toFixed(1)} s`}</td><td class="n">${pc(r.producing)}</td><td class="n">${n0(r.stops)}</td></tr>`).join('')}</tbody></table>` : ''}
 ${lines.length ? `<h2>Lines</h2><p class="small muted">The last four weeks. A line's parts are counted at its last robot.</p>
 <table class="stack-sm da-table"><thead><tr><th scope="col">Line</th><th scope="col" class="n">Parts</th><th scope="col" class="n">Uptime</th><th scope="col" class="n">OEE</th><th scope="col" class="n">Safety events</th></tr></thead><tbody>
-${lines.map(L => `<tr><td><b>${esc(L.id)}</b></td><td class="n">${n0(L.f.volume)}</td><td class="n">${pc(L.f.availability)}</td><td class="n">${pc(L.f.oee)}</td><td class="n">${n0(L.f.safetyEvents)}</td></tr>`).join('')}</tbody></table>`
+${lines.map(L => `<tr><td><b>${esc(L.id)}</b></td><td class="n">${L.f.volume == null ? 'Not known' : n0(L.f.volume)}</td><td class="n">${pc(L.f.availability)}</td><td class="n">${pc(L.f.oee)}</td><td class="n">${L.f.safetyEvents == null ? 'Not known' : n0(L.f.safetyEvents)}</td></tr>`).join('')}</tbody></table>`
     : '<h2>Lines</h2><p>This site has one line, so there is nothing to set beside it.</p>'}`);
 }
 

@@ -30,6 +30,7 @@ test('the trial is the first 28 days; the demo and a site past what the app hold
   const done = trialWindow({ first: T0, now: T0 + 33 * DAY });
   assert.deepEqual([done.stage, done.to, done.recent], ['done', T0 + 28 * DAY, false]);
   const long = trialWindow({ first: T0, now: T0 + 42 * DAY });
+  assert.equal(trialWindow({ first: T0, now: T0 + 37 * DAY }).recent, false);
   assert.deepEqual([long.from, long.to, long.recent], [T0 + 14 * DAY, T0 + 42 * DAY, true]);
   assert.equal(trialWindow({ first: T0, now: T0 + 33 * DAY, demo: true }).recent, true);
 });
@@ -134,4 +135,34 @@ test('readings that stopped are said to have stopped, and the trial days go on',
   const r = build(hours, { now: T0 + 20 * DAY });
   assert.deepEqual([r.window.day, r.watched[0].missing], [20, 240]);
   assert.match(r.missed.join(' '), /No readings from Cell 1 since 17 December 2026/);
+});
+
+test('past the 42 days a real site loads, the report says from when it counts and keeps what the record holds', () => {
+  const hours = Array.from({ length: 40 * 24 }, (_, i) => hour(i)), now = T0 + 40 * DAY;
+  assert.equal(trialWindow({ first: T0, now }).recent, true);
+  const robots = robotWith(hours), old = { id: 'A1:old', subject: 'A1', name: 'Cell 1', check: 'Grip time', title: 'The gripper is slow to close', state: 'gone', from: T0 - 9 * DAY, last: T0 - 8 * DAY, found: T0 - 9 * DAY, sure: 'clear', why: 'w', next: 'n', fact: 'f', evidence: 'Flagged in 9 hours', repairs: [], result: null, value: {}, stored: { id: 'A1:old' }, steps: { confirmed: { by: 'Ann', at: T0 - 8 * DAY } } };
+  const r = pilotReport({ robots, findings: [old], window: trialWindow({ first: T0, now }), now });
+  assert.equal(r.found.length, 1);
+  const s = htmlText(renderPilot(r, meta));
+  assert.match(s, /This counts from \d+ December 2026/);
+  assert.match(s, /only where someone answered/);
+});
+
+test('stops older than the event readings held are not called patternless', () => {
+  const stop = i => [{ at: T0 + i * HOUR + 5, kind: 'Protective stop' }];
+  const hours = Array.from({ length: 21 * 24 }, (_, i) => hour(i, { stops: i === 30 || i === 20 * 24 ? stop(i) : [] }));
+  const r = pilotReport({ robots: robotWith(hours), window: trialWindow({ first: T0, now: T0 + 21 * DAY }), now: T0 + 21 * DAY, eventsFrom: T0 + 7 * DAY });
+  const s = r.missed.join(' ');
+  assert.match(s, /1 safety stop before 14 December 2026 could not be checked for a shared sign/);
+  assert.match(s, /1 safety stop since then was recorded and made no finding/);
+});
+
+test('a robot with no readings in the weeks is named, never counted as none', () => {
+  const quiet = [...robotWith(Array.from({ length: 48 }, (_, i) => hour(i))), { id: 'B2', name: 'Cell 2', hours: [] }];
+  const r = pilotReport({ robots: quiet, window: trialWindow({ first: T0, now: T0 + 2 * DAY }), now: T0 + 2 * DAY });
+  assert.match(r.missed.join(' '), /No readings at all from Cell 2 in these weeks/);
+  const n = weeklyNote({ findings: [], robots: robotWith(Array.from({ length: 48 }, (_, i) => hour(i))), now: T0 + 30 * DAY, ...meta });
+  assert.match(n.text, /No readings from Cell 1 since 9 December 2026/);
+  assert.match(n.text, /nothing can be compared/);
+  assert.doesNotMatch(n.text, /Nothing moved far enough/);
 });
