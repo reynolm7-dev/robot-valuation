@@ -12,7 +12,7 @@
 import { theDesk, answerHtml, threads, saveThreads, addTurn, turnOf, FACE } from './george-kit.js';
 import { workView, dismiss, named } from './engine/work.js';
 import { jobSuggestions, markWaiting, itemOf, stepHtml } from './work-page.js';
-import { siteInbox, whatHtml, pressStep } from './command.js';
+import { siteInbox, whatHtml, pressStep, ifHere } from './command.js';
 import { findItem } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { findingHref } from './engine/steps.js';
@@ -226,7 +226,7 @@ function briefHtml(H, D, kit, jobs, open, known = []) {
   // beside it, so the suggestion can still be taken on here. "See the evidence" goes when the step leads to the same page.
   const B = siteInbox(kit); let solid = false;
   const act = j => { const item = jobItem(B, j), step = nextStep(item, { href: item.href }), quiet = solid; solid ||= !!step.do;
-    return { what: whatHtml(step, item), html: stepHtml({ ...step, more: step.do === 'open' ? step.more.filter(m => m.do === 'take') : [] }, item.id, { quiet }), same: step.href === j.href }; };
+    return { what: j.action ? '' : whatHtml(step, item), html: stepHtml({ ...step, more: step.do === 'open' ? step.more.filter(m => m.do === 'take') : [] }, item.id, { quiet }), same: step.href === j.href }; };
   const card = (j, k) => { const { what, html, same } = act(j); return `<li class="ax-card">${shape(shapeOf(j.kind), TAG[j.kind] || 'Job')}<div><strong>${esc(named(j))}</strong>${j.action ? `<p>${esc(j.action)}</p>` : ''}${j.detail ? `<p class="muted">${esc(j.detail)}</p>` : ''}
 ${what}<div class="ax-acts" data-job="${k}">${html}<button type="button" class="quiet small ax-no" data-job-no="${k}">Dismiss</button>${j.href && !same ? `<a href="${esc(j.href)}">See the evidence</a>` : ''}</div></div></li>`; };
   const cards = shown.length ? `<ul class="ax-cards">${shown.map(card).join('')}</ul>${jobs.length > shown.length || open ? `<p class="ax-more"><a href="#/tasks">${jobs.length > shown.length ? `${jobs.length - shown.length} more waiting in Tasks` : 'Open Tasks'}</a>${open ? `, ${open} open task${open === 1 ? '' : 's'} with people` : ''}</p>` : ''}`
@@ -276,7 +276,7 @@ export function agentPage(H, kit, threadId = 'main') {
     // scrolls to the new answer.
     const asked = turns.map((t, k) => turnHtml(H, D, t, k, { keep: !inv, last: k === turns.length - 1 })).join('');
     mid = `<div class="ax-thread" role="region" aria-labelledby="axH">
-<div class="ax-head"><div><h1 id="axH">${title}</h1><p>${sub}</p></div>${inv ? '<button type="button" class="secondary small" id="agClose">Close thread</button>' : sim}</div>
+<div class="ax-head"><div><h1 id="axH" tabindex="-1">${title}</h1><p>${sub}</p></div>${inv ? '<button type="button" class="secondary small" id="agClose">Close thread</button>' : sim}</div>
 ${offNote}${off ? '' : promptHtml(H, D, { inv })}
 <div class="ax-feed" id="agThread" aria-live="polite">${!inv ? `<div class="ax-day">${H.esc(today)}</div>${briefHtml(H, D, kit, jobs, open, known)}` : ''}${asked}</div>
 ${turns.length && !inv ? '<p class="ax-clear"><button type="button" class="linkbtn" id="agClear">Clear your questions</button></p>' : ''}
@@ -336,15 +336,14 @@ ${turns.length && !inv ? '<p class="ax-clear"><button type="button" class="linkb
 }
 
 // A card's step and Dismiss in the brief do what they do on Tasks: the decision is saved with the site (in this browser for
-// the demo), with a line in the activity log. Approving here leaves the owner and due date to be set on Tasks.
+// the demo), with a line in the activity log. "Is it a real problem?" can set an owner and a due date; an approval that asks nothing sets none.
 function bindJobs(H, kit, jobs, threadId) {
   if (!H.saveList) return;
   const items = () => H.state.data.settings?.work || [];
   const save = (list, note) => H.saveList(H.state.data, 'work', list, note);
-  const after = msg => { H.say(msg); agentPage(H, kit, threadId); document.querySelector('.ax-cards button, .ax-more')?.focus?.(); };
+  const redraw = () => { agentPage(H, kit, threadId); (document.querySelector('.ax-cards .nstep:is(a, button)') || document.querySelector('.ax-thread .ax-more a') || document.getElementById('axH'))?.focus({ preventScroll: true }); };
   document.querySelectorAll('.ax-cards button[data-next]').forEach(b => b.onclick = async () => { const s = jobs[+b.closest('.ax-acts').dataset.job];
-    if (!await pressStep(jobItem(siteInbox(), s), b, () => agentPage(H, kit, threadId))) return;
-    document.querySelector('.ax-cards .nstep:is(a, button), .ax-more a')?.focus({ preventScroll: true }); });
-  document.querySelectorAll('[data-job-no]').forEach(b => b.onclick = () => { const s = jobs[+b.dataset.jobNo];
-    H.busy(b, async () => { await save(dismiss(items(), s, { by: H.myName(), now: nowS() }), `Dismissed George's suggestion: ${named(s)}`.slice(0, 120)); after('Dismissed. George will not suggest it again while it stays the same.'); }); });
+    await pressStep(jobItem(siteInbox(), s), b, redraw); });
+  document.querySelectorAll('[data-job-no]').forEach(b => b.onclick = () => { const s = jobs[+b.dataset.jobNo], again = ifHere(redraw);
+    H.busy(b, async () => { await save(dismiss(items(), s, { by: H.myName(), now: nowS() }), `Dismissed George's suggestion: ${named(s)}`.slice(0, 120)); H.say('Dismissed. George will not suggest it again while it stays the same.'); again(); }); });
 }

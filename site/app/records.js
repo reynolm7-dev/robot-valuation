@@ -5,7 +5,7 @@
 // records the page brings (seed), and nothing is sent anywhere.
 import { rpc } from './api.js';
 import { logActivity } from './data.js';
-import { sayWhoSaved, mergeSeed } from './engine/records.js';
+import { sayWhoSaved, mergeSeed, refusal, FIXED } from './engine/records.js';
 
 const KEY = data => `halberd.demo.records.${data.factory}`;
 const kept = data => { try { return JSON.parse(localStorage.getItem(KEY(data))) || {}; } catch { return {}; } };
@@ -25,7 +25,8 @@ export const recordsOf = (data, kind) => mine(data)[kind] || [];
 // their name, and nothing is lost. Returns the record as saved.
 export async function saveRecord(data, kind, rec, { note = null, subject = null, by = 'You' } = {}) {
   const { id = newId(), by: _b, at: _a, rev = 0, ...body } = rec;
-  let out;
+  let out; const old = recordsOf(data, kind).find(r => r.id === id), no = refusal(old, { kind, id, body, rev });
+  if (no && data.demo) throw sayWhoSaved(new Error(no)); else if (/too long/.test(no)) throw new Error(no);
   if (data.demo) { out = { ...body, id, by, at: Math.floor(Date.now() / 1000), rev: rev + 1 }; const saved = kept(data); (saved[kind] ||= {})[id] = out; keep(data, saved); }
   else { try { const r = await rpc('monitor_save_record', { p_site: data.id, p_kind: kind, p_id: id, p_body: body, p_rev: rev }); out = { ...body, id, by: r.by, at: r.at, rev: r.rev }; } catch (e) { throw sayWhoSaved(e); } }
   mine(data)[kind] = [out, ...recordsOf(data, kind).filter(r => r.id !== id)];
@@ -34,7 +35,7 @@ export async function saveRecord(data, kind, rec, { note = null, subject = null,
 }
 export async function removeRecord(data, kind, id, { note = null, subject = null } = {}) {
   const was = recordsOf(data, kind).find(r => r.id === id);
-  if (data.demo) { const saved = kept(data); (saved[kind] ||= {})[id] = null; keep(data, saved); }
+  if (data.demo) { if (FIXED.includes(kind)) throw new Error('This record can’t be removed.'); const saved = kept(data); (saved[kind] ||= {})[id] = null; keep(data, saved); }
   else await rpc('monitor_remove_record', { p_site: data.id, p_kind: kind, p_id: id, p_rev: was?.rev || 0 }).catch(e => { throw sayWhoSaved(e); });
   mine(data)[kind] = recordsOf(data, kind).filter(r => r.id !== id);
   await logActivity(data, note, subject);

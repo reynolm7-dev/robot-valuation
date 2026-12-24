@@ -58,11 +58,12 @@ export function askRepair(x) {
 
 // "Is it a real problem?": asked before anyone takes on a problem nobody has confirmed, wherever that happens. One press answers:
 // "Yes" saves at once, the other two first ask for a few words. x: an item of the inbox. answer: what they already said, so it
-// opens on that answer's words. owner, due: what the page has already been given. Resolves {} when there is nothing to ask,
-// { findings, wrong, owner, due } with the answer still to be saved, or null when it was left.
+// opens on that answer's words. owner, due: what the page has already been given. Resolves { by } when there is nothing to ask:
+// who answered before, or '' (with past: true when an answer was given, as it can't be kept). Else { findings, wrong, owner, due }
+// with the answer still to be saved, or null when it was left.
 export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
   const { list } = siteFindings(), f = findFinding(list, x.id);
-  if (!f || f.state !== 'new') return Promise.resolve(answer ? { answered: true } : {});
+  if (!f || f.state !== 'new') return Promise.resolve({ by: f?.stored?.answer ? f.stored.by || 'someone' : '', ...(answer && { past: true }) });
   return new Promise(done => {
     const d = document.createElement('dialog'), more = { partly: ['What else is behind it?', 'Approve the repair'], wrong: ['Why is it not a problem?', 'Close it'] }; d.className = 'askdlg fixdlg'; d.setAttribute('aria-labelledby', 'realH');
     d.innerHTML = `<form><h2 id="realH" tabindex="-1">Is it a real problem?</h2><p class="small muted">${esc(f.title)}, ${esc(f.name)}. ${esc(f.evidence)}. Someone who knows the robot decides.</p>${x.next ? `<p>What would be done: ${esc(x.next)}</p>` : ''}

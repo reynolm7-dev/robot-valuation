@@ -39,7 +39,7 @@ import { eventLog } from './engine/timeline.js';
 import { HEADLINE, tally, fleetTally, addTallies, headline, change, signedOff } from './engine/scorecard.js';
 import { TEMPLATES, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machineLevel, machineNote, machineHref } from './machines-ui.js';
-import { commandPages, agentKit, siteInbox } from './command.js';
+import { commandPages, agentKit, siteInbox, ifHere } from './command.js';
 import { loadArt } from './art.js';
 import { findIn } from './agent.js';
 
@@ -101,7 +101,8 @@ export const page = (html, tab, cls = '', keep = null) => {
   const group = groupOf(rail);
   document.querySelectorAll('#tabs a[data-tab]').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === group?.key));
   document.querySelectorAll('#tabs a[data-page]').forEach(a => a.toggleAttribute('aria-current', a.dataset.page === rail));
-  document.querySelectorAll('#tabs .railgrp').forEach(g => { if (g.dataset.group === group?.key) railOpen(g, true); });
+  document.querySelectorAll('#tabs .railgrp').forEach(g => { const here = g.dataset.group === group?.key;   // a section this opened closes when you leave it; one you opened stays
+    if (here && !g.classList.contains('open')) { railOpen(g, true); g.dataset.auto = '1'; } else if (!here && g.dataset.auto) { railOpen(g, false); delete g.dataset.auto; } });
   crumbs(rail, group);
   sectionTabs(rail, group);
   const after = y != null && document.querySelector(keep);
@@ -136,6 +137,9 @@ function sectionTabs(rail, group) {
   const html = `<nav class="sectabs" aria-label="${esc(group.label)}">${group.pages.map(([k, t]) => `<a href="${pageHref(k)}"${k === rail ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>`;
   const bc = $('page').querySelector(':scope > nav[aria-label="Breadcrumb"]');
   if (bc) bc.insertAdjacentHTML('afterend', html); else $('page').insertAdjacentHTML('afterbegin', html);
+  // On a phone the row is wider than the screen: bring the page you are on into view.
+  const row = $('page').querySelector('.sectabs'), on = row.querySelector('[aria-current]');
+  if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
 }
 function crumbs(rail, group) {
   if (!state.data || !rail) return;
@@ -554,19 +558,20 @@ async function markTodo(x) {
   const by = myName(), at = Math.floor(Date.now() / 1000), work = () => state.data.settings.work || [];
   if (x.source === 'fixed') return finishTask(x.task, () => saveList(state.data, 'work', closeTask(work(), x.task.id, { by, now: at }), `Closed the task ${x.title}`.slice(0, 120)));
   if (x.source === 'check') { const cut = x.id.lastIndexOf(':'); return !!await (await import('./repair.js')).askRepair({ title: `${x.title}, ${x.name}`, serial: x.id.slice(0, cut), checks: [x.check], ok: 'Mark done' }); }
-  if (x.source === 'george') { const got = await takeOn(state.data, x, { by, owner: by }); if (!got || got.wrong) return !!got; await saveList(state.data, 'work', closeTask(work(), got.task.id, { by, now: at }), `Done: ${x.title}`.slice(0, 120)); return true; }
+  if (x.source === 'george') { const got = await takeOn(state.data, x, { by, owner: by }); if (!got?.task) return !!got; await saveList(state.data, 'work', closeTask(work(), got.task.id, { by, now: at }), `Done: ${x.title}`.slice(0, 120)); return true; }
   await saveList(state.data, 'work', settleItem(work(), x, { by, now: at }), `Done: ${x.title}${x.name ? `, ${x.name}` : ''}`.slice(0, 120), x.source === 'order' ? `job:${x.id.slice(6)}` : null);
   return true;
 }
 // A row's next step (work-page.js runStep), a task made here being in this person's name; then the page drawn again, with the
 // focus on the same item's new button if it is still listed, else on the heading.
 async function doTodo(button) {
-  const id = button.dataset.item, x = findItem(siteInbox(), id);   // as it stands now, not as it was when the page was drawn
-  if (x) { let got; try { got = await runStep(state.data, x, button.dataset.next, { by: myName(), owner: myName(), button }); } catch (e) { say(e.message, true); return; }
-    if (!got) return;
-    if (got.text) say(got.text); }
+  const id = button.dataset.item;
   // Focus waits for the page's windows to be drawn (frameSections), as moving a button or heading there would drop it.
-  homePage(); queueMicrotask(() => (document.querySelector(`.todo .nstep[data-item="${CSS.escape(id)}"]`) || document.querySelector('#todoH h2'))?.focus({ preventScroll: true }));
+  const again = ifHere(() => { homePage(); queueMicrotask(() => (document.querySelector(`.todo .nstep[data-item="${CSS.escape(id)}"]`) || document.querySelector('#todoH h2'))?.focus({ preventScroll: true })); });
+  let got; try { got = await runStep(state.data, findItem(siteInbox(), id), button.dataset.next, { by: myName(), owner: myName(), button }); } catch (e) { say(e.message, true); return; }   // as it stands now, not as it was when the page was drawn
+  if (!got) return;
+  if (got.text) say(got.text);
+  again();
 }
 function homePage() {
   const d = state.data;
@@ -598,7 +603,7 @@ ${trial ? `<div><h2>Since Halberd started</h2><p class="small muted">Week ${tria
 <div class="cards ${trial ? 'c2' : 'c1'}"><div><h2>What happened</h2>${happenedHtml(5)}<p class="small cardfoot"><a href="#/timeline">See the timeline</a></p></div>
 ${trial ? `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>` : ''}</div>`, 'home', 'wide');
   markWaiting(B.counts);
-  document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => busy(b, async () => { if (await markTodo(todo.find(x => x.id === b.dataset.todo))) homePage(); }));
+  document.querySelectorAll('[data-todo]').forEach(b => b.onclick = () => { const again = ifHere(homePage); busy(b, async () => { if (await markTodo(todo.find(x => x.id === b.dataset.todo))) again(); }); });
   document.querySelectorAll('.todo button[data-next]').forEach(b => b.onclick = () => doTodo(b));
   bindRail();
   // What was found comes from the findings record, which loads after the page is up.
@@ -940,7 +945,7 @@ function buildRail() {
   nav.insertAdjacentHTML('beforeend', `<button type="button" class="railfold" id="railFold"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg><span></span></button><div class="railgeorge"><button type="button" class="gniche" aria-haspopup="dialog" aria-expanded="false" aria-controls="georgePanel"><span class="gpic" aria-hidden="true"><i></i></span>Ask George</button></div>`);
   nav.querySelector('[data-group="agent"]').insertAdjacentHTML('beforeend', '<button type="button" class="railask" aria-haspopup="dialog" aria-expanded="false" aria-controls="georgePanel"><span class="ic"><img src="../img/drawn/george-face.webp" width="112" height="112" alt="" loading="lazy" decoding="async"></span>George</button>');
   nav.addEventListener('click', e => { const g = e.target.closest('[aria-controls="georgePanel"]'), P = $('georgePanel'); if (g) { if (P && !P.hidden) import('./george.js').then(m => m.closeGeorge()); else askGeorge(g); return; }
-    const x = e.target.closest('.railx'); if (x) { const g = x.closest('.railgrp'); railOpen(g, !g.classList.contains('open')); } });
+    const x = e.target.closest('.railx'); if (x) { const g = x.closest('.railgrp'); delete g.dataset.auto; railOpen(g, !g.classList.contains('open')); } });
   const fold = $('railFold'), root = document.documentElement;
   const label = () => { const wide = root.classList.contains('navwide'); fold.querySelector('span').textContent = wide ? 'Fold the menu' : ''; fold.setAttribute('aria-label', wide ? 'Fold the menu to icons' : 'Open the menu'); fold.setAttribute('aria-expanded', String(wide)); };
   // On the floor the menu starts folded so the floor gets the width; opening it there lasts until you leave the floor.

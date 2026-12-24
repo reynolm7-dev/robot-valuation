@@ -6,7 +6,7 @@
 //   hand      someone has it, or a repair is being checked: shown with who, not counted
 //   info      good to know, never counted
 // An item leaves when what is under it changes, not when it is read. Pure functions, no I/O.
-import { textFor, readingOf, findingHref, issueKey } from './steps.mjs';
+import { textFor, readingOf, findingHref, isFinding, issueKey } from './steps.mjs';
 import { taskOn, fixedTasks, approve, addTask, closeTask, named } from './work.mjs';
 
 const DAY = 86400, RANK = { crit: 0, warn: 1, attn: 2 };
@@ -27,16 +27,14 @@ export function inbox({ issues = [], orders = [], lines = [], services = [], rul
   for (const o of orders) put({ ...o, id: `order:${o.id}`, source: 'order', title: 'The order will be late' });
   for (const l of lines) put({ ...l, id: `line:${l.id}`, source: 'line', name: l.name || l.id, title: 'It is behind its target' });
   for (const s of services) if (s.subject) put({ id: `${s.subject}:service`, source: 'service', sev: s.overdue ? 'crit' : 'attn', subject: s.subject, name: s.name, title: s.overdue ? 'Service overdue' : 'Service due', fact: s.detail, href: s.href });
-  for (const r of rules) put({ ...r, id: r.id || `rule:${r.key}`, source: 'rule' });
-
-  const waits = [];
-  const closed = new Set(skip.map(idOf));
+  const waits = [], closed = new Set(skip.map(idOf));
+  for (const r of rules) if (!closed.has(idOf(r.id))) put({ ...r, id: r.id || `rule:${r.key}`, source: 'rule' });
   for (const s of suggestions) { const on = s.issue && items.get(idOf(s.issue)); if (on) on.suggestion ||= s; else if (!s.issue || !closed.has(idOf(s.issue))) waits.push(s); }
 
   const out = { action: [], review: [], approval: [], hand: [], info }, taken = taskOn(work), inCheck = new Set(checking.map(idOf));
   const settled = new Map(work.filter(w => w.state === 'done' && w.issue && now - w.closedAt < 7 * DAY).map(w => [idOf(w.issue), w]));
   for (const i of [...items.values()].sort((a, b) => RANK[a.sev] - RANK[b.sev])) {
-    const task = taken(i.id); if (findingHref(i.id)) i.stands = task ? 'approved' : inCheck.has(i.id) ? 'checking' : standing?.get(i.id) || 'new';
+    const task = taken(i.id); if (isFinding(i)) i.stands = task ? 'approved' : inCheck.has(i.id) ? 'checking' : standing?.get(i.id) || 'new';
     const was = (!i.check || i.source === 'service') && settled.get(i.id);   // a service the floor ranks has a check's name too
     if (task) out.hand.push({ ...i, task, owner: task.owner || '' });
     else if (inCheck.has(i.id)) out.hand.push({ ...i, checking: true, owner: '' });
@@ -54,6 +52,8 @@ const listed = B => [...B.action, ...B.review, ...B.approval, ...B.hand];
 // this subject (of equals the one that came in first, taken or not, as the floor marks it). null when nothing is listed.
 export const findItem = (B, id) => listed(B).find(i => i.id === idOf(id)) || null;
 export const itemOn = (B, subject) => listed(B).filter(i => i.subject === subject).sort((a, b) => RANK[a.sev] - RANK[b.sev] || a.nth - b.nth)[0] || null;
+// The item an open task belongs to. One the list no longer has, or a second task on one problem, stands for itself.
+export const itemFor = (B, t) => listed(B).find(i => i.task?.id === t.id) || { id: t.issue || t.id, name: '', title: t.title, task: t };
 
 // Where each problem stands, from the findings record (ledger.mjs): its open records, the newest of each, as its page does.
 export const standingOf = records => new Map(records.filter(f => f.open).sort((a, b) => a.from - b.from).map(f => [idOf(`${f.subject}:${f.check}`), f.state]));

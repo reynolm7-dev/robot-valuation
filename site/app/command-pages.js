@@ -210,14 +210,11 @@ ${kpi({ id: 'pTasks', k: 'Tasks done', v: num(r.done), sub: `${num(r.failed)} fa
       config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(KINDS[r.kind])}</dd><dt>Model</dt><dd>${esc([r.maker, r.model].filter(Boolean).join(' ') || 'n/a')}</dd><dt>Works in</dt><dd>${esc(r.home || r.area || 'n/a')}</dd><dt>Task</dt><dd>${esc(r.task || 'n/a')}</dd></dl>`],
       tasks: ['Tasks', () => `${taskTable(t.list.slice(0, 20), false)}<p class="small"><a href="#/worklog?robot=${encodeURIComponent(id)}">Every task</a></p>`] } };
   r._ws = W;
-  // The head has the next step when something is wrong with it; worked out at each draw.
-  const head = () => { const { item, step, html } = stepOn(id, base);
-    return H.pageHead({ back: ['#/fleet', 'Fleet'], title: r.name, status: `<span class="lvl ${r.level}">${mark(r.level)}${LEVEL[r.level]}</span>${simTag(r)}`, actions: item ? html : '', lead: item ? esc(item.title) : '', sub: `${esc(KINDS[r.kind])}${r.maker || r.model ? `, ${esc([r.maker, r.model].filter(Boolean).join(' '))}` : ''}. Works in ${esc(r.home || r.area)}.${item && step.do === 'approve' && item.next ? ` What to do: ${esc(item.next)}` : ''}` }); };
+  const head = () => { const N = art.headStep(id, base);
+    return `${H.pageHead({ back: ['#/fleet', 'Fleet'], title: r.name, status: `<span class="lvl ${r.level}">${mark(r.level)}${LEVEL[r.level]}</span>${simTag(r)}`, actions: N.html, lead: N.lead, sub: `${esc(KINDS[r.kind])}${r.maker || r.model ? `, ${esc([r.maker, r.model].filter(Boolean).join(' '))}` : ''}. Works in ${esc(r.home || r.area)}.` })}${N.what}`; };
   const draw = () => { H.page(`${head()}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(id)}"`)}`, 'fleet', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(id)}"]`) ? '.ws-views' : null);
     art.bindWorkspace(m, sub, draw);
-    document.querySelectorAll('#page .phead button[data-next]').forEach(b => b.onclick = async () => {
-      if (!await pressStep(itemOn(siteInbox(), id), b, () => profilePage(id, sub))) return;
-      (document.querySelector('#page .phead .nstep:is(a, button)') || document.querySelector('#page .ws-views [aria-current]'))?.focus({ preventScroll: true }); }); };
+    art.bindHead(id, () => profilePage(id, sub)); };
   draw();
 }
 

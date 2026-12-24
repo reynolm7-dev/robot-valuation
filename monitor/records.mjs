@@ -12,3 +12,13 @@ export function sayWhoSaved(e) {
   const who = /^changed by (.{1,40})$/.exec(e?.message || '')?.[1];
   return who ? new Error(`Not saved. ${who} changed this after you opened it. Reload the page to see their change, then make yours.`) : e;
 }
+// Why the database would refuse this save, or ''. A demo asks this too, so it keeps the same rules as supabase/records.sql.
+export const FIXED = ['approval', 'stock-move', 'acceptance'];   // added, never changed or removed
+export function refusal(old, { kind, id, body, rev = 0 }) {
+  if (!/^[a-z][a-z-]{1,30}$/.test(kind)) return `no such kind of record: ${kind}`;
+  if (!/^[A-Za-z0-9._:-]{1,80}$/.test(id)) return `this id can not be used: ${id}`;
+  if (new TextEncoder().encode(JSON.stringify(body)).length > 15000) return 'This is too long to keep as one record.';   // jsonb text has spaces, so a little under its 16,000
+  if (old && FIXED.includes(kind)) return 'this record can not be changed';
+  if (old && (old.rev || 0) !== rev) return `changed by ${old.by || 'someone'}`;
+  return !old && rev ? 'this record was removed' : '';
+}
