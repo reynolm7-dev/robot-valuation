@@ -541,7 +541,7 @@ ${list ? `<ul class="sg-list">${list}</ul>` : ''}${none ? `<p class="muted">${no
 }
 function bindSuggest(id, { v }, redraw) {
   const box = document.querySelector('.sg'); if (!box) return;
-  const again = ifHere(redraw), items = () => state.data.settings.work || [], save = (list, note) => saveList(state.data, 'work', list, note);
+  const again = ifHere(redraw), save = (change, note) => saveList(state.data, 'work', change, note);
   box.querySelectorAll('.sg-acts button[data-next]').forEach(b => b.onclick = async () => {
     // The row's item as this press finds it. Two tasks on one problem share its id, so the row is found by its place.
     if (!await pressStep(suggestBlock(id).items[+b.closest('.sg-acts').dataset.act], b, () => { lastDismissed = null; return redraw(); })) return;
@@ -552,10 +552,10 @@ function bindSuggest(id, { v }, redraw) {
     const f = li.querySelector('.sg-form'); f.querySelector('input[type=radio]').focus();
     f.querySelector('.sg-cancel').onclick = () => redraw();
     f.onsubmit = e => { e.preventDefault(); const pick = f.querySelector('input[type=radio]:checked')?.value, reason = (pick || f.querySelector('.sg-other').value || 'Something else').trim();
-      busy(f.querySelector('[type=submit]'), async () => { try { await save(dismissWork(items(), s, { by: myName(), now: nowS(), reason }), `Dismissed a suggestion: ${named(s)} (${reason})`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
+      busy(f.querySelector('[type=submit]'), async () => { try { await save(l => dismissWork(l, s, { by: myName(), now: nowS(), reason }), `Dismissed a suggestion: ${named(s)} (${reason})`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
         lastDismissed = { id, s }; again(); document.querySelector('.sg-undob')?.focus(); }); }; });
   const u = box.querySelector('.sg-undob');
-  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(items().filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); again(); }); };
+  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(l => l.filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); again(); }); };
 }
 // What Halberd measured when the note was pinned, in words.
 const noteSig = n => n.machineState ? `${n.machineState.level === 'ok' ? 'Normal' : LEVEL[n.machineState.level]}: ${n.machineState.note}` : signalsLine(n.signals);

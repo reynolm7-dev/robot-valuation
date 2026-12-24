@@ -3,15 +3,16 @@
 // confirmed, approved, done and checked are separate steps, each with who and when, so an approval never reads as a repair.
 // Approving makes a task for a person on Tasks; nothing is sent to a robot. An id is a finding's own, or "robot:check".
 import { state, page, pageHead, busy, say, num, eur, myName, dataEnd, isoDay, eurPart, analysis, trialData, askGeorge, frameSections } from './app.js';
-import { allRows, learnNote, dShort, fleetEnd, nw, nwc, pl, esc, LEVEL, DAY } from './command.js';
+import { allRows, learnNote, dShort, fleetEnd, nw, nwc, pl, esc, LEVEL, DAY, ifHere } from './command.js';
+import { PAST } from './work-page.js';
 import { mark } from './marks.js';
 import { saveList } from './data.js';
 import { machineHref } from './machines-ui.js';
 import { siteFindings, storiesOf } from './findings.js';
-import { askRepair, logSubject } from './repair.js';
+import { askRepair, logSubject, asKept } from './repair.js';
 import { downloadFile, csvText } from './download.js';
 import { findFinding, nextOf, STATES, STEPS, SURE, ANSWERS, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, ledgerRows } from './engine/ledger.js';
-import { addTask, takeBack } from './engine/work.js';
+import { addTask, takeBack, openFor } from './engine/work.js';
 import { readingOf } from './engine/steps.js';
 import { traceFor } from './engine/trace.js';
 import { traceChart } from './engine/tracechart.js';
@@ -207,27 +208,29 @@ function drawTrace(t, f) {
 
 // ---- What people say about it, saved ------------------------------------------------------------------------------------------------
 function wire(f) {
-  const kept = () => state.data.settings.findings || [], work = () => state.data.settings.work || [], all = siteFindings().list, by = () => ({ by: myName(), now: nowS() }), on = (id, fn) => { if ($(id)) $(id).onclick = fn; };
+  const all = siteFindings().list, by = () => ({ by: myName(), now: nowS() }), on = (id, fn) => { if ($(id)) $(id).onclick = fn; };
   // After a save the page is drawn again where it was, with the focus on what is asked next.
-  const again = said => { findingPage(f.id, '#fdAct'); const h = $('fdAct')?.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } if (said) say(said); };
-  const save = async (key, list, note, said) => { await saveList(state.data, key, list, `${note}: ${f.title}, ${f.name}`.slice(0, 120), logSubject(f.subject)); again(said); };
-  // What is wrong with a form is said beside it; anything else that fails is said by the app.
+  const draw = ifHere(() => { findingPage(f.id, '#fdAct'); const h = $('fdAct')?.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } });
+  const again = said => { draw(); if (said) say(said); };
+  // change: the list as it stands when this save's turn comes, to the new one, or to null when there is nothing to save (past says why).
+  const save = async (key, change, note, said, past = PAST.text) => again(await saveList(state.data, key, change, `${note}: ${f.title}, ${f.name}`.slice(0, 120), logSubject(f.subject)) ? said : past);
+  // What is wrong with a form is said beside it, or by the app when its page has been left.
   const form = (id, fn) => { const el = $(id); if (!el) return; el.noValidate = true;
     el.onsubmit = e => { e.preventDefault(); const err = el.querySelector('.fderr'); err.textContent = ''; const b = el.querySelector('[type=submit]'); b.disabled = true;
-      Promise.resolve().then(() => fn(new FormData(el), el)).catch(x => { err.textContent = x.message; el.querySelector('input:not([type=radio]), select, textarea')?.focus(); }).finally(() => { b.disabled = false; }); }; };
+      Promise.resolve().then(() => fn(new FormData(el), el)).catch(x => { if (!el.isConnected) return say(x.message, true); err.textContent = x.message; el.querySelector('input:not([type=radio]), select, textarea')?.focus(); }).finally(() => { b.disabled = false; }); }; };
   const answering = () => { const el = $('fdAnswer'); if (!el) return; const box = $('fdCause'), ask = { partly: 'What else is behind it?', wrong: 'Why is it not a problem?' };
     const show = () => { const w = ask[el.answer.value]; box.hidden = !w; if (w) box.querySelector('span').textContent = w; }; el.onchange = show; show();
-    form('fdAnswer', d => { const answer = d.get('answer'); return save('findings', answerFinding(kept(), f, { answer, cause: ask[answer] ? d.get('cause') : '', ...by() }, all), { right: 'Confirmed', partly: 'Partly confirmed', wrong: 'Not a problem' }[answer], answer === 'wrong' ? 'Saved. It is closed, with your reason.' : 'Saved as a real problem. Next, approve a repair.'); }); };
+    form('fdAnswer', d => { const answer = d.get('answer'); return save('findings', l => !f.stored?.answer && asKept(f, l).stored?.answer ? null : answerFinding(l, asKept(f, l), { answer, cause: ask[answer] ? d.get('cause') : '', ...by() }, all), { right: 'Confirmed', partly: 'Partly confirmed', wrong: 'Not a problem' }[answer], answer === 'wrong' ? 'Saved. It is closed, with your reason.' : 'Saved as a real problem. Next, approve a repair.'); }); };
   answering();
   form('fdApprove', d => { if (!String(d.get('action')).trim()) throw new Error('Say what to do, in a few words.');
-    return save('work', addTask(work(), { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), href: hrefOf(f), issue: issueOf(f) }, by()), 'Approved a repair', 'Approved. It is now a task on Tasks.'); });
-  form('fdLeave', d => save('findings', leaveFinding(kept(), f, { why: d.get('why'), ...by() }, all), 'Left as it is', 'Saved. It is closed, with your reason.'));
-  form('fdWorthForm', d => save('findings', worthFinding(kept(), f, { eur: d.get('eur'), how: d.get('how'), ...by() }, all), 'Gave its worth', 'Saved. This is your own figure, kept apart from Halberd\'s.'));
-  form('fdCredit', d => { if (d.get('share') === '') throw new Error('Choose a share first.'); return save('findings', creditFinding(kept(), f, { share: d.get('share'), ...by() }, all), 'Credited a share', 'Saved.'); });
+    return save('work', l => openFor(l, { issue: issueOf(f) }) ? null : addTask(l, { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), href: hrefOf(f), issue: issueOf(f) }, by()), 'Approved a repair', 'Approved. It is now a task on Tasks.', 'There is already an open task for this. It is on Tasks.'); });
+  form('fdLeave', d => save('findings', l => leaveFinding(l, asKept(f, l), { why: d.get('why'), ...by() }, all), 'Left as it is', 'Saved. It is closed, with your reason.'));
+  form('fdWorthForm', d => save('findings', l => worthFinding(l, asKept(f, l), { eur: d.get('eur'), how: d.get('how'), ...by() }, all), 'Gave its worth', 'Saved. This is your own figure, kept apart from Halberd\'s.'));
+  form('fdCredit', d => { if (d.get('share') === '') throw new Error('Choose a share first.'); return save('findings', l => creditFinding(l, asKept(f, l), { share: d.get('share'), ...by() }, all), 'Credited a share', 'Saved.'); });
   on('fdLeaveBtn', () => { $('fdLeave').hidden = false; $('fdLeave').why.focus(); });
   on('fdLeaveNo', () => { $('fdLeave').hidden = true; $('fdLeaveBtn').focus(); });
   on('fdChange', () => { $('fdAct').innerHTML = `<h2>Is it a real problem?</h2>${answerForm(f)}${others(['fdKeep', 'Keep the answer'])}`; answering(); on('fdKeep', () => again()); $('fdAnswer').querySelector(':checked, input').focus(); });
   on('fdRepair', async e => { const b = e.currentTarget, done = await askRepair({ title: `${f.title}, ${f.name}`, serial: f.subject, checks: [f.check], l: f.worst }); if (done) again(); else b.focus(); });
-  on('fdTakeBack', e => busy(e.currentTarget, () => save('work', takeBack(work(), issueOf(f)), 'Took back the approval', 'Taken back. The task is gone from Tasks.')));
-  on('fdReopen', e => busy(e.currentTarget, () => save('findings', reopenFinding(kept(), f, all), 'Opened again', 'Open again.')));
+  on('fdTakeBack', e => busy(e.currentTarget, () => save('work', l => { const left = takeBack(l, issueOf(f)); return left.length < l.length ? left : null; }, 'Took back the approval', 'Taken back. The task is gone from Tasks.')));
+  on('fdReopen', e => busy(e.currentTarget, () => save('findings', l => reopenFinding(l, asKept(f, l), all), 'Opened again', 'Open again.')));
 }

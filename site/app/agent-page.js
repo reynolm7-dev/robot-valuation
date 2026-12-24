@@ -339,11 +339,10 @@ ${turns.length && !inv ? '<p class="ax-clear"><button type="button" class="linkb
 // the demo), with a line in the activity log. "Is it a real problem?" can set an owner and a due date; an approval that asks nothing sets none.
 function bindJobs(H, kit, jobs, threadId) {
   if (!H.saveList) return;
-  const items = () => H.state.data.settings?.work || [];
-  const save = (list, note) => H.saveList(H.state.data, 'work', list, note);
+  const save = (change, note) => H.saveList(H.state.data, 'work', change, note);
   const redraw = () => { agentPage(H, kit, threadId); (document.querySelector('.ax-cards .nstep:is(a, button)') || document.querySelector('.ax-thread .ax-more a') || document.getElementById('axH'))?.focus({ preventScroll: true }); };
   document.querySelectorAll('.ax-cards button[data-next]').forEach(b => b.onclick = async () => { const s = jobs[+b.closest('.ax-acts').dataset.job];
     await pressStep(jobItem(siteInbox(), s), b, redraw); });
   document.querySelectorAll('[data-job-no]').forEach(b => b.onclick = () => { const s = jobs[+b.dataset.jobNo], again = ifHere(redraw);
-    H.busy(b, async () => { await save(dismiss(items(), s, { by: H.myName(), now: nowS() }), `Dismissed George's suggestion: ${named(s)}`.slice(0, 120)); H.say('Dismissed. George will not suggest it again while it stays the same.'); again(); }); });
+    H.busy(b, async () => { await save(l => dismiss(l, s, { by: H.myName(), now: nowS() }), `Dismissed George's suggestion: ${named(s)}`.slice(0, 120)); H.say('Dismissed. George will not suggest it again while it stays the same.'); again(); }); });
 }

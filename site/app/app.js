@@ -7,8 +7,8 @@ const lazyPage = (load, name) => async (...a) => (await load())[name](...a);
 const systemPage = lazyPage(() => import('./system-page.js'), 'systemPage');
 const findingsPage = lazyPage(() => import('./findings-page.js'), 'findingsPage'), findingPage = lazyPage(() => import('./findings-page.js'), 'findingPage');
 const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'factoryWorkspacePage');
-import { workState, markWaiting, finishTask, takeOn, stepHtml, runStep } from './work-page.js';
-import { closeTask } from './engine/work.js';
+import { workState, markWaiting, finishTask, takeOn, stepHtml, runStep, PAST } from './work-page.js';
+import { closeTask, openFor } from './engine/work.js';
 import { countsText, settle as settleItem, standingOf, checkingOf, findItem } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { issueKey, findingHref } from './engine/steps.js';
@@ -545,11 +545,15 @@ function todoHtml(B) {
 }
 // Done says what was done, where a repair can be checked. True when saved.
 async function markTodo(x) {
-  const by = myName(), at = Math.floor(Date.now() / 1000), work = () => state.data.settings.work || [];
-  if (x.source === 'fixed') return finishTask(x.task, () => saveList(state.data, 'work', closeTask(work(), x.task.id, { by, now: at }), `Closed the task ${x.title}`.slice(0, 120)));
+  const by = myName(), at = Math.floor(Date.now() / 1000), save = (change, note, subject) => saveList(state.data, 'work', change, note.slice(0, 120), subject);
+  // Someone may have it already, since the page was drawn: then their task is the one that is done.
+  const has = () => openFor(state.data.settings.work || [], x.suggestion || { issue: x.id }), past = () => { say(PAST.text); return true; };
+  if (!has() && !findItem(siteInbox(), x.id)) return past();
+  if (x.source === 'fixed') { const got = await finishTask(x.task, () => save(l => l.some(t => t.id === x.task.id && t.state === 'open') ? closeTask(l, x.task.id, { by, now: at }) : null, `Closed the task ${x.title}`)); return got === 'past' ? past() : !!got; }
   if (x.source === 'check') { const cut = x.id.lastIndexOf(':'); return !!await (await import('./repair.js')).askRepair({ title: `${x.title}, ${x.name}`, serial: x.id.slice(0, cut), checks: [x.check], ok: 'Mark done' }); }
-  if (x.source === 'george') { const got = await takeOn(state.data, x, { by, owner: by }); if (!got?.task) return !!got; await saveList(state.data, 'work', closeTask(work(), got.task.id, { by, now: at }), `Done: ${x.title}`.slice(0, 120)); return true; }
-  await saveList(state.data, 'work', settleItem(work(), x, { by, now: at }), `Done: ${x.title}${x.name ? `, ${x.name}` : ''}`.slice(0, 120), x.source === 'order' ? `job:${x.id.slice(6)}` : null);
+  if (x.source === 'george') { const got = has() ? { past: true } : await takeOn(state.data, x, { by, owner: by }), t = got?.past ? has() : got?.task; if (!got || got.wrong) return !!got;
+    if (!t) return past(); await save(l => closeTask(l, t.id, { by, now: at }), `Done: ${x.title}`); if (got.past) say(`Closed: ${t.title}`); return true; }
+  await save(l => settleItem(l, x, { by, now: at }), `Done: ${x.title}${x.name ? `, ${x.name}` : ''}`, x.source === 'order' ? `job:${x.id.slice(6)}` : null);
   return true;
 }
 // A row's next step (work-page.js runStep), a task made here being in this person's name; then the page drawn again, with the
@@ -839,7 +843,7 @@ addEventListener('keydown', e => {
 const CMD = commandPages({ state, page, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, orderPlan, whyHours, home: homePage, busy, say, saveSettings, openJump, siteLog: () => siteLog(), tlNow: () => tlNow(),
   // The Tasks store and the rest of what the inbox is made from (command.js siteInbox), saved the way Tasks saves it.
   workView: kit => workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }), inboxMore, closedProblems,
-  markWaiting, work: () => state.data.settings.work || [], saveWork: (list, note) => saveList(state.data, 'work', list, note), myName });
+  markWaiting, work: () => state.data.settings.work || [], saveWork: (change, note) => saveList(state.data, 'work', change, note), myName });
 // Old addresses keep working: each opens the section it now belongs to.
 export const to = h => () => { location.replace(h); };
 // The count beside Tasks in the menu: everything in the inbox that needs someone.

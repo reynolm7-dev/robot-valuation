@@ -13,6 +13,11 @@ finding's own page (`nextOf()` in `ledger.mjs`).
 - **Look the item up again at the press**, and pass it even when it is null. `runStep` answers "settled" when the item no longer asks for
   that step. `itemFor(B, task)` finds the item of an open task.
 - **Redraw after a save through `pressStep()` or `ifHere()`** (`command.js`). Someone may have gone to another page while it saved.
+- **Give `saveList`, `saveLists` a function, not a list.** One person's saves go one after another (`turns.mjs`), so the function gets the
+  list as the save before it left it. Return null when there is nothing to save after all: they then resolve false, and the page says why.
+  A plain list worked out at the press loses what a save on its way adds to the same list. Notes, jobs, rules and facts still pass one.
+- **Ask `openFor(work, { issue, key })` before making a task**, inside that function. It finds the open task for the same problem or
+  suggestion. `reopenTask` gives null beside an open one, `dismiss` refuses, and `settle` closes it.
 - **A record's head has the step** (`record-head.js`, loaded with the drawings). Rows below a solid head button are quiet.
 - **One solid button in a panel.** In lists pass `quiet: true`, which draws the secondary button.
 - **Pass `button` to `runStep`.** It holds it with `aria-busy`, not `disabled`, so the question can give focus back.
