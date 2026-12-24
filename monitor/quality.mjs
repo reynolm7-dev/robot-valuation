@@ -7,16 +7,19 @@
 //   hold             { about: 'order:<id>' or 'batch:<name>', why, open, clearedBy, clearedWhy, clearedAt, heldBy, heldAt }
 //   certificate      { name, covers, until: 'YYYY-MM-DD' }
 //   inspection-plan  { name, part, every (parts), aim, low, high, unit, ahead (parts) }
-//   measure          { plan, order, readings: [{ at, value }] }
+//   measure          { plan, order, file, n, readings: [{ at, value }] }   a long file is several of these, numbered n
+// records.sql takes at most 16,000 bytes a record: reasons are cut to 20 and measurements to 200 a record.
 import { parseCsv, traceParts, qualityLink } from './parts.mjs';
+import { jobProgress, partsBetween } from './business.mjs';
 
 const plural = (n, one, many = `${one}s`) => n === 1 ? one : many;
 const num = n => Math.round(n).toLocaleString('en-IE');
 
 // ---- Reading a file ------------------------------------------------------------------------------------------------------
 const RESULT = [[/^(pass|ok|good|yes)$/i, 'pass'], [/^(fail|reject|ng|no|scrap)$/i, 'fail'], [/^rework$/i, 'rework']];
-// quality: part_id, result, and optionally reason, batch, order. partsText (optional) and hours match the results to the readings.
-export function readResults(qualityText, { partsText = null, hours = [] } = {}) {
+// quality: part_id, result, and optionally reason, batch, order. partsText (optional) and hours match the results to the readings;
+// robot is that robot's name, which says which cell's row is its own when a part is logged on several.
+export function readResults(qualityText, { partsText = null, hours = [], robot = '' } = {}) {
   const raw = parseCsv(qualityText), problems = [], byId = new Map();
   if (!raw.length) throw new Error('The file has no results under its first row.');
   if (!('part_id' in raw[0]) || !('result' in raw[0])) throw new Error('The first row needs the columns part_id and result.');
@@ -29,7 +32,7 @@ export function readResults(qualityText, { partsText = null, hours = [] } = {}) 
   });
   const rows = [...byId.values()];
   if (!rows.length) throw new Error(`No row could be read. ${problems[0] || ''}`);
-  let traced = [], links = [];
+  const traced = new Map(), ends = new Map(); let untold = 0;
   if (partsText) {
     const good = parseCsv(partsText).filter((r, i) => {
       const ok = r.part_id && !Number.isNaN(Date.parse(r.start)) && !Number.isNaN(Date.parse(r.end));
@@ -37,13 +40,23 @@ export function readResults(qualityText, { partsText = null, hours = [] } = {}) 
       return ok;
     });
     if (!good.length) throw new Error('No row of the parts log could be read. It needs the columns part_id, cell, start and end.');
-    traced = traceParts(good, hours).filter(t => byId.has(t.part));
-    // Rework failed the first time, so it counts as a reject when looking for what goes with rejects.
-    const seen = traced.filter(t => t.cycles);
-    const q = qualityLink(seen, rows.map(r => ({ part_id: r.part_id, result: r.result === 'pass' ? 'pass' : 'fail', reason: r.reason })));
-    links = q.flagged.slice(0, 2).map(f => linkText(f, q));
+    const logged = new Map();
+    for (const t of traceParts(good, hours)) if (byId.has(t.part)) logged.set(t.part, [...(logged.get(t.part) || []), t]);
+    for (const [part, list] of logged) {
+      ends.set(part, Math.max(...list.map(t => t.end)));
+      const one = ownRow(list, robot);
+      if (one) traced.set(part, one); else untold++;
+    }
+    if (untold) problems.push(`${num(untold)} ${plural(untold, 'part is', 'parts are')} logged on more than one cell, and the cell names don't say which is this robot's, so ${plural(untold, 'it was', 'they were')} left out of the match.`);
   }
-  return { rows, problems, links, matched: traced.filter(t => t.cycles).length, ends: new Map(traced.map(t => [t.part, t.end])) };
+  return { rows, problems, traced, untold, log: !!partsText, matched: [...traced.values()].filter(t => t.cycles).length, ends };
+}
+// The parts log has one row a part a cell. A part's row for this robot: the only cell it was logged in, or else the cell the
+// robot is named after ("Cell 1" for "Cell 1: lathe", not for "Cell 10"). null when that can't be told.
+function ownRow(list, robot) {
+  const name = robot.toLowerCase(), named = c => !!c && name.startsWith(c.toLowerCase()) && !/[a-z0-9]/.test(name[c.length] || '');
+  const mine = new Set(list.map(t => t.cell)).size === 1 ? list : list.filter(t => named(t.cell));
+  return new Set(mine.map(t => t.cell)).size === 1 ? mine.reduce((a, b) => b.end > a.end ? b : a) : null;
 }
 // qualityLink's finding with the counts behind it: a side with fewer than 20 parts is never given as a percentage.
 function linkText(f, q) {
@@ -51,7 +64,15 @@ function linkText(f, q) {
   const say = (bad, of) => of < 20 ? `${num(bad)} of ${num(of)}` : `${Math.round(bad / of * 100)}% (${num(bad)} of ${num(of)})`;
   return `${say(f.n, side)} rejected when ${f.signal} was ${f.side} ${f.cut.toFixed(f.unit === 'A' ? 2 : 1)} ${f.unit}, against ${say(other, rest)} otherwise.`;
 }
-
+// What the readings say about one order's own parts: the links, or why none is given.
+function linkFor(read, rows) {
+  const seen = rows.map(r => read.traced.get(r.part_id)).filter(t => t?.cycles), ids = new Set(seen.map(t => t.part)), matched = seen.length;
+  // Rework failed the first time, so it counts as a reject when looking for what goes with rejects.
+  const q = qualityLink(seen, rows.filter(r => ids.has(r.part_id)).map(r => ({ part_id: r.part_id, result: r.result === 'pass' ? 'pass' : 'fail', reason: r.reason })));
+  if (q.flagged.length) return { matched, links: q.flagged.slice(0, 2).map(f => linkText(f, q)) };
+  return { matched, noLink: !matched ? "none of this order's parts could be matched to the readings" : matched < 20 ? `only ${matched} of this order's parts matched the readings, and it takes 20`
+    : q.fails < 5 ? 'fewer than 5 of its matched parts were rejected' : 'no reading differs enough between its rejected and passed parts' };
+}
 // A short mark of a file's content, so reading the same file a second time can be said.
 export const fileKey = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return `${s.length}-${(h >>> 0).toString(36)}`; };
 // The order a row names: its id, its name or its order reference ("1042" or "Order 1042"). null when none or several do.
@@ -69,15 +90,21 @@ export function inspectionsFrom(read, { jobs, order = null, batch = '', at, key 
     if (!groups.has(k)) groups.set(k, { job, batch: b, rows: [] });
     groups.get(k).rows.push(r);
   }
-  const records = [...groups.values()].map(({ job, batch: b, rows }) => {
-    const ends = rows.map(r => read.ends?.get(r.part_id)).filter(Boolean), of = x => rows.filter(r => r.result === x).length;
-    return { order: job.id, part: job.part || job.name, at: ends.length ? Math.floor(Math.max(...ends)) : at, good: of('pass'), scrap: of('fail'), rework: of('rework'),
-      reasons: tallyReasons(rows.filter(r => r.result !== 'pass').map(r => ({ why: r.reason || 'No reason given', n: 1 }))), batch: b, key,
-      ...(read.links?.length && { links: read.links, matched: read.matched }) };
+  const links = new Map(), all = [...groups.values()];
+  if (read.log) for (const { job } of all) if (!links.has(job.id)) links.set(job.id, linkFor(read, all.filter(g => g.job === job).flatMap(g => g.rows)));
+  const records = all.map(({ job, batch: b, rows }) => {
+    const ends = rows.map(r => read.ends.get(r.part_id)).filter(Boolean), of = x => rows.filter(r => r.result === x).length;
+    // The id follows from the file, the order and the batch, so keeping the same file again is the same record.
+    return { id: `ins-${key}-${fileKey(`${job.id}\n${b}`)}`, order: job.id, part: job.part || job.name, at: ends.length ? Math.floor(Math.max(...ends)) : at, good: of('pass'), scrap: of('fail'), rework: of('rework'),
+      reasons: capReasons(tallyReasons(rows.filter(r => r.result !== 'pass').map(r => ({ why: (r.reason || 'No reason given').slice(0, 80), n: 1 })))), batch: b.slice(0, 40), key,
+      ...links.get(job.id) };
   });
   return { records, problems };
 }
+// What is still to be saved of records whose ids follow from a file.
+export const missingFrom = (records, kept) => { const has = new Set(kept.map(x => x.id)); return records.filter(x => !has.has(x.id)); };
 const tallyReasons = list => [...list.reduce((m, r) => m.set(r.why, (m.get(r.why) || 0) + r.n), new Map())].map(([why, n]) => ({ why, n })).sort((a, b) => b.n - a.n || a.why.localeCompare(b.why));
+const capReasons = list => list.length <= 20 ? list : [...list.slice(0, 19), { why: 'Other reasons', n: list.slice(19).reduce((n, r) => n + r.n, 0) }];
 
 // ---- The record of an order ------------------------------------------------------------------------------------------------
 export function record(inspections, order) {
@@ -101,6 +128,16 @@ export function mend(rec, { good = 0, scrap = 0 }) {
   return { ...rec, good: (+rec.good || 0) + g, scrap: (+rec.scrap || 0) + s, rework: waiting - g - s, mended: (+rec.mended || 0) + g };
 }
 
+// Rework recorded across an order's checks, oldest first: the records that change, each whole.
+export function mendAll(list, { good = 0, scrap = 0 }) {
+  let g = Math.max(0, Math.round(+good || 0)), s = Math.max(0, Math.round(+scrap || 0));
+  mend({ rework: list.reduce((n, x) => n + (+x.rework || 0), 0) }, { good: g, scrap: s });   // refuses before anything is saved
+  return [...list].sort((a, b) => a.at - b.at).flatMap(x => {
+    const came = Math.min(g, +x.rework || 0), lost = Math.min(s, (+x.rework || 0) - came); g -= came; s -= lost;
+    return came || lost ? [mend(x, { good: came, scrap: lost })] : [];
+  });
+}
+
 // ---- Certificates ---------------------------------------------------------------------------------------------------------
 const dayNumber = iso => Math.floor(Date.parse(`${iso}T00:00:00Z`) / 86400000);
 // The same day a calendar month before, or that month's last day.
@@ -108,6 +145,13 @@ const monthBefore = iso => { const [y, m, d] = iso.split('-').map(Number), last 
 export function certState(cert, today) {
   const days = dayNumber(cert.until) - dayNumber(today);
   return { state: days < 0 ? 'expired' : today >= monthBefore(cert.until) ? 'soon' : 'ok', days };
+}
+
+// The form's fields over the record being changed (was), which keeps its id and version.
+export function certificateFrom({ name, covers = '', until }, was = {}) {
+  if (!String(name || '').trim()) throw new Error('Give the certificate a name.');
+  if (!until) throw new Error('Give the date it runs out.');
+  return { ...was, name: String(name).trim(), covers: String(covers).trim(), until };
 }
 
 // ---- Holds: a note for people. It stops nothing by itself. ------------------------------------------------------------------
@@ -150,15 +194,47 @@ export function driftText(d, plan) {
   if (d.state === 'few') return `${d.used} of the ${FEWEST} measurements needed to judge a trend.`;
   return 'Not measured yet.';
 }
-export const seriesOf = (measures, plan) => measures.filter(m => m.plan === plan).flatMap(m => m.readings || []).sort((a, b) => a.at - b.at);
+// Oldest first. Readings of one moment keep their file's order across its records, and one typed in comes after them.
+export const seriesOf = (measures, plan) => measures.filter(m => m.plan === plan).flatMap(m => (m.readings || []).map((r, i) => ({ r, saved: m.at || 0, file: String(m.file || ''), n: m.n || 0, i })))
+  .sort((a, b) => a.r.at - b.r.at || a.saved - b.saved || !a.file - !b.file || a.file.localeCompare(b.file) || a.n - b.n || a.i - b.i).map(x => x.r);
+const PER_RECORD = 200;
+export function measureRecords(readings, { plan, order = null, key }) {
+  return Array.from({ length: Math.ceil(readings.length / PER_RECORD) }, (_, n) => ({ id: `m-${key}-${fileKey(plan)}-${n + 1}`, plan, order, file: key, n: n + 1, readings: readings.slice(n * PER_RECORD, (n + 1) * PER_RECORD) }));
+}
+// Parts finished since `since` for this part's orders, each counted from its start to its due date, its last part or the next
+// order on the same robot, whichever comes first. null when that can't be told: no order, no robot, or an order past its date
+// that isn't finished and hasn't been followed by another.
+export function madeSince(part, since, { jobs = [], hoursOf, partsPerCycle = 1, cfg = null, now }) {
+  const mine = jobs.filter(j => (j.part || j.name) === part), startOf = j => Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(j.start) ? j.start : `${j.start}Z`) / 1000;
+  if (!mine.length) return null;
+  let total = 0;
+  for (const j of mine) {
+    const hours = hoursOf(j.robot), start = startOf(j);
+    if (!hours?.length || !Number.isFinite(start)) return null;
+    if (start >= now) continue;
+    const same = jobs.filter(o => o !== j && o.robot === j.robot);
+    if (same.some(o => startOf(o) === start && (o.part || o.name) !== part)) return null;
+    const p = jobProgress(j, hours, { now, partsPerCycle, cfg }), next = Math.min(...same.map(startOf).filter(t => t > start), Infinity);
+    if (p.status === 'bad') return null;
+    if (p.status !== 'done' && p.due && now > p.due && next > now && since < now) return null;
+    const to = Math.min(now, next, p.status === 'done' ? p.eta + 1 : Infinity, p.due || Infinity), from = Math.max(since, start);
+    if (to > from) total += partsBetween(hours, from, to, partsPerCycle);
+  }
+  return Math.round(total);
+}
 // value, and optionally at (date and time). Rows without a time take `at`, in the file's order.
 export function readSizes(text, { at = 0 } = {}) {
   const raw = parseCsv(text), problems = [];
   if (!raw.length || !('value' in raw[0])) throw new Error('The first row needs the column value, with one measurement on each row below it.');
+  const columns = Object.keys(raw[0]).length, lines = text.split(/\r\n?|\n/).filter(l => l.replace(/,/g, '').trim());
   const readings = raw.flatMap((r, i) => {
-    const v = r.value === '' ? NaN : Number(r.value), t = r.at ? Date.parse(r.at) / 1000 : at;
-    if (!Number.isFinite(v) || !Number.isFinite(t)) { problems.push(`Row ${i + 2}: ${Number.isFinite(v) ? `"${r.at}" isn't a date and time` : `"${r.value}" isn't a number`}, so it was left out.`); return []; }
-    return [{ at: Math.floor(t), value: v }];
+    const left = why => { problems.push(`Row ${i + 2}: ${why}, so it was left out.`); return []; };
+    // A decimal comma makes one column too many, and would otherwise be read as the number before it.
+    if ((lines[i + 1] || '').replace(/"[^"]*"/g, '').split(',').slice(columns).some(x => x.trim())) return left('it has more columns than the first row (write 10.01, not 10,01)');
+    const v = r.value === '' ? NaN : Number(r.value), t = !r.at ? at : /^\d{4}-\d\d-\d\d/.test(r.at) ? Date.parse(r.at) / 1000 : NaN;
+    if (!Number.isFinite(v) || Math.abs(v) > 1e9) return left(`"${r.value}" isn't a number`);
+    if (!Number.isFinite(t)) return left(`"${r.at}" isn't a date and time`);
+    return [{ at: Math.floor(t), value: Math.round(v * 1e9) / 1e9 }];
   }).sort((a, b) => a.at - b.at);
   return { readings, problems };
 }
@@ -183,7 +259,7 @@ export function attention({ plans = [], measures = [], certificates = [], holds 
     ...holds.filter(h => h.open).map(h => item(`hold:${h.id}`, 'warn', aboutName(h.about, jobs), 'Quality hold', h.why, 'Check the parts, then clear the hold or leave it on',
       h.about.startsWith('order:') ? `#/quality/order/${encodeURIComponent(h.about.slice(6))}` : '#/quality/trace')),
     ...plans.flatMap(p => { const d = drift(seriesOf(measures, p.id).map(r => r.value), p);
-      return d.state === 'out' || d.state === 'heading' ? [item(`size:${p.id}`, d.state === 'out' ? 'crit' : 'warn', p.part, `${p.name} ${d.state === 'out' ? 'is outside its limit' : 'is heading out'}`, driftText(d, p),
+      return d.state === 'out' || d.state === 'heading' ? [item(`size:${p.id}`, d.state === 'out' ? 'crit' : 'warn', jobs.find(j => (j.part || j.name) === p.part)?.name || p.part, `${p.name} ${d.state === 'out' ? 'is outside its limit' : 'is heading out'}`, driftText(d, p),
         d.state === 'out' ? 'Hold the parts since the last good check' : 'Check the tool, fixture or offset before the next parts', `#/quality/sizes/${encodeURIComponent(p.id)}`)] : []; }),
     ...certificates.map(c => ({ c, ...certState(c, today) })).filter(x => x.state !== 'ok').sort((a, b) => a.days - b.days).map(({ c, state, days }) =>
       item(`cert:${c.id}`, state === 'expired' ? 'crit' : 'warn', c.covers || c.name, c.name, state === 'expired' ? `It ran out on ${dayWords(c.until)}.` : days ? `It runs out in ${days} ${plural(days, 'day')}, on ${dayWords(c.until)}.` : 'It runs out today.', 'Arrange the renewal', '#/quality/certificates')),
@@ -202,7 +278,7 @@ export function sizeChart(readings, plan, { width = 640, timezone = 'UTC' } = {}
     `<tr><td>${esc(day(r.at))}</td><td class="n">${esc(sizeText(r.value, plan.unit))}</td><td>${outside(r.value, plan) ? '<b>Outside</b>' : 'Inside'}</td></tr>`).join('')}</tbody></table>`;
   if (!shown.length) return { svg: '', table: '' };
   const W = Math.round(Math.max(300, Math.min(920, width))), H = 240, T = 18, B = 28, R = 12;
-  const limits = [['Upper limit', plan.high, 'act'], ['Aim', plan.aim, 'normal'], ['Lower limit', plan.low, 'act']].filter(l => has(l[1])).map(([w, v, k]) => ({ w, v: +v, k }));
+  const limits = [['Upper limit', plan.high, 'ql-lim'], ['Aim', plan.aim, 'normal'], ['Lower limit', plan.low, 'ql-lim']].filter(l => has(l[1])).map(([w, v, k]) => ({ w, v: +v, k }));
   const L = Math.max(34, ...limits.map(l => `${l.w} ${sizeText(l.v, plan.unit)}`.length * 6.1 + 8));
   // Where the trend goes, as far as the limit: in measurements past the last one.
   const past = d.state === 'heading' && d.parts ? d.parts / (+plan.every || 1) : 0, slots = Math.max(1, shown.length - 1 + past);

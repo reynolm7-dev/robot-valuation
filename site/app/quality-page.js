@@ -7,16 +7,17 @@ import { pl } from './command.js';
 import { mark } from './marks.js';
 import { hbars } from './charts.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
-import { partsBetween } from './engine/business.js';
 import { demoRecords } from './engine/quality-demo.js';
-import { readResults, inspectionsFrom, record, passText, mend, certState, newHold, clearHold, drift, driftText, seriesOf, readSizes, fileKey, traceBatches, attention, aboutName, sizeChart, sizeText, AHEAD } from './engine/quality.js';
+import { readResults, inspectionsFrom, record, passText, certState, newHold, clearHold, drift, driftText, seriesOf, readSizes, fileKey, traceBatches, attention, aboutName, sizeChart, sizeText, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, AHEAD } from './engine/quality.js';
 
-const KINDS = ['inspection', 'hold', 'certificate', 'inspection-plan', 'measure'], BIG = 5 * 1024 * 1024;
+const KINDS = ['inspection', 'hold', 'certificate', 'inspection-plan', 'measure'], BIG = 5 * 1024 * 1024, MOST = 5000;
 const $ = id => document.getElementById(id), nowS = () => Math.floor(Date.now() / 1000), tz = () => state.site.timezone;
 const of = kind => recordsOf(state.data, kind), jobs = () => state.data.settings.jobs || [], enc = encodeURIComponent;
 const day = at => new Date(at * 1000).toLocaleDateString('en-IE', { timeZone: tz(), day: 'numeric', month: 'short' });
 const isoDate = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric' });
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: tz() });
+// A plan names its part as the order does: by the part's id where it has one, so it is shown by the order's name.
+const partName = part => jobs().find(j => (j.part || j.name) === part)?.name || part;
 const orderHref = id => `#/quality/order/${enc(id)}`, who = by => by === 'You' ? 'you' : by || 'someone';
 const rows = () => new Map(jobRows().map(x => [x.job.id, x]));
 const made = x => x?.p && x.p.status !== 'bad' ? x.p.made : null;
@@ -27,8 +28,7 @@ const reasonText = list => list.map(r => `${r.why} ${num(r.n)}`).join(', ');
 // ---- The frame every view shares -------------------------------------------------------------------------------------------
 const TABS = [['', 'Orders'], ['sizes', 'Sizes'], ['certificates', 'Certificates'], ['trace', 'Batch trace']];
 function frame({ view = '', lead, body, title = 'Quality', back, sub = '', actions = '' }) {
-  const sim = state.data.demo ? 'Example records, simulated.' : '';
-  page(`${pageHead({ title, back, lead: esc(lead), sub: [sub, sim].filter(Boolean).join(' '), actions })}
+  page(`${pageHead({ title, back, lead: esc(lead), sub, actions, status: state.data.demo ? '<span class="prov simulated">Simulated</span>' : '' })}
 ${back ? '' : `<nav class="subnav" aria-label="Quality views">${TABS.map(([k, w]) => `<a href="#/quality${k && `/${k}`}"${k === view ? ' aria-current="page" aria-selected="true"' : ''}>${w}</a>`).join('')}</nav>`}
 <div class="ql">${body}</div>`, 'quality', 'wide');
 }
@@ -43,6 +43,16 @@ function again(focus, toast) {
   scrollTo(0, y); const el = focus && document.querySelector(focus); if (el) { if (!el.matches('a, button, input, select, textarea, summary')) el.tabIndex = -1; el.focus(); }
   if (toast) say(toast);
 }
+// Saves the records of a file that are not kept yet. Their ids follow from the file, so pressing again after a failure saves
+// what is missing and never a second copy. On a real site the list is read again first: a save whose answer was lost is there.
+async function keepMissing(kind, records, note, subject) {
+  const d = state.data;
+  if (!d.demo) { const fresh = { ...d, records: {} }; await loadRecords(fresh, [kind]); d.records[kind] = fresh.records[kind]; }
+  const left = missingFrom(records, of(kind)); let done = 0;
+  try { for (const x of left) { await saveRecord(d, kind, x, { note: note(x, done), subject: subject?.(x), by: myName() }); done++; } }
+  catch (e) { throw new Error(`Saved ${num(done)} of ${num(left.length)}. ${e.message} Press again and only what is missing is saved.`); }
+  return left.length;
+}
 // A form's own place for what went wrong, so it is said beside the button that was pressed.
 const onSubmit = (form, fn) => { if (form) form.onsubmit = e => { e.preventDefault(); const err = form.querySelector('.fderr'); if (err) err.textContent = '';
   busy(e.submitter, async () => { try { await fn(new FormData(form), form); } catch (x) { if (!err) throw x; err.textContent = x.message; } }); }; };
@@ -53,9 +63,11 @@ function leadText(list, checked) {
   if (list.length) { const first = list[0];
     const what = first.id.startsWith('quality:hold:') ? `the hold on ${first.name}` : first.id.startsWith('quality:size:') ? `${first.title.replace(/^./, c => c.toLowerCase())} on ${first.name}` : `the ${first.title.replace(/^./, c => c.toLowerCase())}`;
     return list.length === 1 ? `One thing needs you: ${what}.` : `${words(list.length, true)} things need you. Start with ${what}.`; }
-  return checked ? 'Nothing is on hold, no size is heading out and no certificate runs out this month.' : 'Quality keeps the results of your checks, order by order. Read in a file of results to start.';
+  return checked ? 'Nothing is on hold, no size is heading out and no certificate runs out within a month.' : 'Quality keeps the results of your checks, order by order. Read in a file of results to start.';
 }
-const needsHtml = list => list.length ? `<h2>Needs you</h2><ul class="ql-needs">${list.map(i => `<li>${mark(i.sev === 'crit' ? 'act' : 'watch')}<div><a class="rowlink" href="${i.href}"><b>${esc(i.name)}: ${esc(i.title.replace(/^./, c => c.toLowerCase()))}</b></a><span class="small">${esc(i.fact)}</span><span class="small muted">${esc(i.next)}</span></div></li>`).join('')}</ul>` : '';
+const STEP = { hold: 'Look at the hold', size: 'Look at the sizes', cert: 'Look at the certificate' };
+// The first step is the one solid button in view; the header's is then secondary.
+const needsHtml = list => list.length ? `<h2>Needs you</h2><ul class="ql-needs">${list.map((i, k) => `<li>${mark(i.sev === 'crit' ? 'act' : 'watch')}<div><b>${esc(i.name)}: ${esc(i.title.replace(/^./, c => c.toLowerCase()))}</b><span class="small">${esc(i.fact)}</span><span class="small muted">${esc(i.next)}</span></div><a class="btn${k ? ' secondary' : ''}" href="${i.href}">${STEP[i.id.split(':')[1]]}</a></li>`).join('')}</ul>` : '';
 
 function ordersView() {
   const list = items(), inspections = of('inspection'), by = rows(), ids = [...new Set([...jobs().map(j => j.id), ...inspections.map(x => x.order)])];
@@ -66,10 +78,10 @@ function ordersView() {
   const held = t => open.has(`order:${t.id}`) ? 'On hold' : t.r.batches.some(x => open.has(`batch:${x}`)) ? 'Batch on hold' : '';
   const reasons = [...table.flatMap(t => t.r.reasons).reduce((m, r) => m.set(r.why, (m.get(r.why) || 0) + r.n), new Map())].sort((a, b) => b[1] - a[1]).slice(0, 8);
   const waiting = table.filter(t => t.r.rework);
-  const row = t => `<tr><td><a class="rowlink" href="${orderHref(t.id)}"><b>${esc(t.job?.name || 'Order no longer on the list')}</b></a><span class="small muted ql-sub">${esc(t.job?.customer || '')}${held(t) ? ` ${status('watch', 'watch', held(t))}` : ''}</span></td>
+  const row = t => `<tr><td><a class="rowlink" href="${orderHref(t.id)}"><b>${esc(t.job?.name || 'Order no longer on the list')}</b></a><span class="ql-of"><span class="small muted">${esc(t.job?.customer || '')}</span>${held(t) ? status('watch', 'watch', held(t)) : ''}</span></td>
 <td>${esc(passText(t.r, made(t.x)))}</td><td class="n">${t.r.checked ? num(t.r.scrap) : '<span class="muted">Not checked</span>'}</td><td class="n">${t.r.rework ? num(t.r.rework) : ''}</td>
 <td>${t.r.reasons[0] ? `${esc(t.r.reasons[0].why)} <span class="muted">${num(t.r.reasons[0].n)}</span>` : ''}</td></tr>`;
-  frame({ lead: leadText(list, inspections.length), actions: jobs().length ? '<a class="btn" href="#/quality/read">Read in results</a>' : '<a class="btn" href="#/jobs">Add an order first</a>',
+  frame({ lead: leadText(list, inspections.length), actions: `<a class="btn${list.length ? ' secondary' : ''}" href="${jobs().length ? '#/quality/read">Read in results' : '#/jobs">Add an order first'}</a>`,
     body: `${needsHtml(list)}<h2>Record by order</h2>${table.length ? `<table class="stack-sm"><thead><tr><th scope="col">Order</th><th scope="col">Good of checked, of made</th><th scope="col">Scrap</th><th scope="col">To rework</th><th scope="col">Main reason</th></tr></thead><tbody>${table.map(row).join('')}</tbody></table>`
       : '<p class="muted">No orders yet. Results are kept against an order, so add one on <a href="#/jobs">Orders</a> first.</p>'}
 ${reasons.length ? `<h2>Why parts failed</h2><p class="small muted">Parts scrapped or sent to rework, across every order above, by the reason given.${waiting.length ? ` Still to rework: ${waiting.map(t => `<a href="${orderHref(t.id)}">${esc(t.job?.name || t.id)} ${num(t.r.rework)}</a>`).join(', ')}.` : ''}</p><div class="ql-bars">${hbars(reasons.map(([label, value]) => ({ label, value })))}</div>` : ''}` });
@@ -102,14 +114,16 @@ function orderView(id) {
   const name = job?.name || 'Order no longer on the list', mine = `order:${id}`;
   // Its own holds, and those on a batch recorded on it.
   const holds = of('hold').filter(h => h.about === mine || r.batches.some(b => h.about === `batch:${b}`)).sort((a, b) => b.open - a.open), ownOpen = holds.some(h => h.open && h.about === mine);
-  const links = [...new Set(r.list.flatMap(i => i.links || []))], matched = r.list.find(i => i.links)?.matched;
+  // What each file read in said about this order's own parts, once a file.
+  const reads = [...new Map(r.list.filter(i => i.matched != null).map(i => [i.key, i])).values()];
   const figure = (w, v, says = '') => `<div><span class="small muted">${w}</span><b>${v}</b>${says ? `<span class="small muted">${says}</span>` : ''}</div>`;
-  frame({ title: name, back: ['#/quality', 'Quality'], sub: esc([job?.customer, job && `${num(job.qty)} ordered`].filter(Boolean).join(', ')) + '.', lead: `${passText(r, made(x))}.`,
-    body: `${holds.some(h => h.open) ? `<h2>Hold</h2>${holdsHtml(holds)}` : ''}
+  frame({ title: name, back: ['#/quality', 'Quality'], sub: job ? esc(`${[job.customer, `${num(job.qty)} ordered`].filter(Boolean).join(', ')}.`) : '', lead: `${passText(r, made(x))}.`,
+    body: `${holds.some(h => h.open) ? `<h2>Hold</h2>${holdsHtml(holds.filter(h => h.open))}` : ''}
 ${r.checked ? `<div class="ql-figs">${figure('Good', num(r.good), r.mended ? `${num(r.mended)} after rework` : '')}${figure('Scrap', num(r.scrap))}${figure('To rework', num(r.rework))}${figure('Checked', num(r.checked), made(x) == null ? 'Made count not known' : `of ${num(made(x))} made`)}</div>
 ${r.reasons.length ? `<p class="small">Reasons: ${esc(reasonText(r.reasons))}.</p>` : ''}` : '<p class="muted">Nothing checked yet. Read in a file of results, or add a check by hand below.</p>'}
 ${r.rework ? `<details class="ql-more"><summary>Say how the rework came out</summary><form id="qlMend"><div class="ql-two"><label>Came good<input name="good" type="number" min="0" max="${r.rework}" inputmode="numeric"></label><label>Scrapped<input name="scrap" type="number" min="0" max="${r.rework}" inputmode="numeric"></label></div>${errLine}<div><button type="submit" class="secondary">Save the rework</button></div></form></details>` : ''}
-${links.length ? `<h2>Seen in the robot's readings</h2>${links.map(l => `<p>${esc(l)}</p>`).join('')}<p class="small muted">From ${num(matched || 0)} parts matched to the readings. A likely cause to look at, not proof: check it on the cell before changing anything.</p>` : ''}
+${reads.length ? `<h2>Seen in the robot's readings</h2>${reads.map(i => i.links ? `${i.links.map(l => `<p>${esc(l)}</p>`).join('')}<p class="small muted">From ${num(i.matched)} of this order's parts matched to the readings, read in ${esc(day(i.at))}. A likely cause to look at, not proof: check it on the cell before changing anything.</p>`
+    : `<p class="small muted">No link is given for the results of ${esc(day(i.at))}: ${esc(i.noLink)}.</p>`).join('')}` : ''}
 ${r.list.length ? `<h2>Checks</h2><table class="stack-sm"><thead><tr><th scope="col">Checked</th><th scope="col">Good</th><th scope="col">Scrap</th><th scope="col">To rework</th><th scope="col">Material batch</th><th scope="col">Kept by</th><th scope="col"><span class="vh">Remove</span></th></tr></thead><tbody>${r.list.map(i =>
     `<tr><td>${esc(day(i.at))}</td><td class="n">${num(i.good)}</td><td class="n">${num(i.scrap)}</td><td class="n">${num(i.rework || 0)}</td><td>${i.batch ? esc(i.batch) : '<span class="muted">Not recorded</span>'}</td><td>${esc(i.by || 'Someone')}</td><td><button type="button" class="quiet" data-drop="${esc(i.id)}" aria-label="Remove the check of ${esc(day(i.at))}${i.batch ? `, batch ${esc(i.batch)}` : ''}">Remove</button></td></tr>`).join('')}</tbody></table>` : ''}
 ${job ? `<details class="ql-more"><summary>Add a check by hand</summary><form id="qlAdd"><div class="ql-three"><label>Good<input name="good" type="number" min="0" inputmode="numeric"></label><label>Scrap<input name="scrap" type="number" min="0" inputmode="numeric"></label><label>To rework<input name="rework" type="number" min="0" inputmode="numeric"></label></div>
@@ -118,12 +132,10 @@ ${ownOpen ? '' : holdForm(mine)}` : ''}
 ${holdsHtml(holds.filter(h => !h.open))}` });
   wireHolds();
   onSubmit($('qlMend'), async fd => {
-    let good = Math.max(0, Math.round(+fd.get('good') || 0)), scrap = Math.max(0, Math.round(+fd.get('scrap') || 0));
-    mend({ rework: r.rework }, { good, scrap });   // refuses before anything is saved
-    for (const i of [...r.list].reverse()) { if (!i.rework || (!good && !scrap)) continue;
-      const g = Math.min(good, i.rework), s = Math.min(scrap, i.rework - g); good -= g; scrap -= s;
-      await saveRecord(state.data, 'inspection', mend(i, { good: g, scrap: s }), { note: `Recorded rework on ${name}`, subject: `job:${id}`, by: myName() });
-    }
+    // From the records as they are now, each passed on whole with its own version.
+    const changed = mendAll(record(of('inspection'), id).list, { good: fd.get('good'), scrap: fd.get('scrap') });
+    try { for (const x of changed) await saveRecord(state.data, 'inspection', x, { note: `Recorded rework on ${name}`, subject: `job:${id}`, by: myName() }); }
+    catch (e) { again('h1'); say(`Not all of it was saved. ${e.message} The figures show what is still waiting.`, true); return; }
     again('h1', 'Saved.');
   });
   onSubmit($('qlAdd'), async fd => {
@@ -151,21 +163,27 @@ ${robots.length ? `<label>Robot the parts log is from<select name="robot">${robo
 ${errLine}<div class="ql-row"><button type="submit">Check the file</button>${d.partsCsv ? '<button type="button" class="secondary" id="qlDemo">Try the demo files</button>' : ''}</div></form><div id="qlPreview"></div>`}` });
   const preview = (qualityText, partsText, fd) => {
     const robot = robots.find(r => r.serial === fd.get('robot')), job = jobs().find(j => j.id === fd.get('order'));
-    const read = readResults(qualityText, { partsText, hours: robot?.hours || [] }), key = fileKey(qualityText);
+    const read = readResults(qualityText, { partsText, hours: robot?.hours || [], robot: robot ? nameOf(robot) : '' }), key = fileKey(qualityText);
     const out = inspectionsFrom(read, { jobs: jobs(), order: job?.id, batch: String(fd.get('batch') || ''), at: nowS(), key });
     if (!out.records.length) throw new Error(`Nothing to keep. ${out.problems[0] || ''}`);
-    const before = of('inspection').find(i => i.key === key), total = out.records.reduce((n, x) => n + x.good + x.scrap + x.rework, 0);
+    const left = missingFrom(out.records, of('inspection')), have = out.records.length - left.length, sum = list => list.reduce((n, x) => n + x.good + x.scrap + x.rework, 0);
+    // The same file read with another order or batch chosen is a different record, and would count the parts again.
+    const before = of('inspection').find(i => i.key === key && !out.records.some(x => x.id === i.id)), total = sum(left), nameFor = id => jobs().find(j => j.id === id).name;
+    const linked = [...new Map(out.records.filter(x => x.matched != null).map(x => [x.order, x])).values()];
     $('qlPreview').innerHTML = `<h2>What will be kept</h2>${before ? `<p class="msg bad">This file was already read in on ${esc(day(before.at))}. Keeping it again counts its parts twice.</p>` : ''}
+${have ? `<p class="msg">${left.length ? `${num(have)} of these ${pl(have, 'is', 'are')} already kept. Keeping saves only the rest.` : 'This file is already kept. There is nothing new to save.'}</p>` : ''}
 <table class="stack-sm"><thead><tr><th scope="col">Order</th><th scope="col">Material batch</th><th scope="col">Good</th><th scope="col">Scrap</th><th scope="col">To rework</th><th scope="col">Reasons</th></tr></thead><tbody>${out.records.map(x =>
-      `<tr><td>${esc(jobs().find(j => j.id === x.order).name)}</td><td>${x.batch ? esc(x.batch) : '<span class="muted">Not recorded</span>'}</td><td class="n">${num(x.good)}</td><td class="n">${num(x.scrap)}</td><td class="n">${num(x.rework)}</td><td>${esc(reasonText(x.reasons))}</td></tr>`).join('')}</tbody></table>
-${partsText ? `<p class="small">${num(read.matched)} of ${num(read.rows.length)} parts matched to the robot's readings.</p>${read.links.map(l => `<p class="small">${esc(l)} A likely cause to look at, not proof.</p>`).join('')}` : ''}
-${out.problems.length ? `<details class="ql-more" open><summary>${num(out.problems.length)} ${pl(out.problems.length, 'row needs', 'rows need')} a look</summary><ul class="small">${out.problems.slice(0, 20).map(p => `<li>${esc(p)}</li>`).join('')}${out.problems.length > 20 ? `<li>And ${num(out.problems.length - 20)} more.</li>` : ''}</ul></details>` : ''}
-<div class="ql-row"><button type="button" id="qlKeep">Keep ${num(total)} results</button></div>`;
+      `<tr><td>${esc(nameFor(x.order))}</td><td>${x.batch ? esc(x.batch) : '<span class="muted">Not recorded</span>'}</td><td class="n">${num(x.good)}</td><td class="n">${num(x.scrap)}</td><td class="n">${num(x.rework)}</td><td>${esc(reasonText(x.reasons))}</td></tr>`).join('')}</tbody></table>
+${partsText ? `<p class="small">${num(read.matched)} of ${num(read.rows.length)} parts matched to the robot's readings.</p>${linked.map(x => `<p class="small">${esc(nameFor(x.order))}: ${x.links ? `${esc(x.links.join(' '))} A likely cause to look at, not proof.` : `no link is given, because ${esc(x.noLink)}.`}</p>`).join('')}` : ''}
+${out.problems.length ? `<details class="ql-more" open><summary>${num(out.problems.length)} ${pl(out.problems.length, 'thing needs', 'things need')} a look</summary><ul class="small">${out.problems.slice(-20).map(p => `<li>${esc(p)}</li>`).join('')}${out.problems.length > 20 ? `<li>And ${num(out.problems.length - 20)} before these.</li>` : ''}</ul></details>` : ''}
+${left.length ? `<p class="fderr" role="alert" id="qlKeepErr"></p><div class="ql-row"><button type="button" id="qlKeep">${have ? `Keep the rest, ${num(total)} results` : `Keep ${num(total)} results`}</button></div>` : ''}`;
+    if (!left.length) return;
     // One solid button in view: the keeping is the next step now.
     $('qlRead').querySelector('button[type="submit"]').className = 'secondary';
     $('qlKeep').focus();
     $('qlKeep').onclick = e => busy(e.target, async () => {
-      for (const x of out.records) await saveRecord(d, 'inspection', { id: newId(), ...x }, { note: `Read in ${num(x.good + x.scrap + x.rework)} inspection results`, subject: `job:${x.order}`, by: myName() });
+      try { await keepMissing('inspection', out.records, x => `Read in ${num(x.good + x.scrap + x.rework)} inspection results`, x => `job:${x.order}`); }
+      catch (x) { $('qlKeepErr').textContent = x.message; return; }
       location.hash = out.records.length === 1 ? orderHref(out.records[0].order) : '#/quality';
       say(`Kept ${num(total)} results.`);
     });
@@ -176,9 +194,15 @@ ${out.problems.length ? `<details class="ql-more" open><summary>${num(out.proble
     for (const f of [q, p]) if (f?.size > BIG) throw new Error(`${f.name} is over 5 MB. Split it and read the parts in one at a time.`);
     preview(await q.text(), p?.size ? await p.text() : null, fd);
   });
+  // A change to anything makes the preview out of date. The robot follows the order chosen.
+  if ($('qlRead')) $('qlRead').onchange = e => {
+    $('qlPreview').innerHTML = ''; $('qlRead').querySelector('button[type="submit"]').className = '';
+    const f = e.currentTarget, robot = e.target.name === 'order' && jobs().find(j => j.id === e.target.value)?.robot;
+    if (f.robot && robots.some(r => r.serial === robot)) f.robot.value = robot;
+  };
   if ($('qlDemo')) $('qlDemo').onclick = e => busy(e.target, async () => {
     const f = $('qlRead'), running = jobRows().find(x => x.p.started && x.p.status !== 'done');
-    if (running) f.order.value = running.job.id;
+    if (running) { f.order.value = running.job.id; if (f.robot && running.job.robot) f.robot.value = running.job.robot; }
     preview(d.qualityCsv, d.partsCsv, new FormData(f));
   });
 }
@@ -186,30 +210,26 @@ ${out.problems.length ? `<details class="ql-more" open><summary>${num(out.proble
 // ---- Measured sizes ------------------------------------------------------------------------------------------------------------
 const SIZE = { out: ['act', 'act', 'Outside'], heading: ['watch', 'watch', 'Heading out'], steady: ['ok', 'ok', 'Steady'], few: ['none', 'off', 'Too few to say'], none: ['none', 'off', 'Not measured'] };
 const limitsText = p => p.low != null && p.high != null ? `${sizeText(p.low)} to ${sizeText(p.high, p.unit)}` : p.high != null ? `Up to ${sizeText(p.high, p.unit)}` : `At least ${sizeText(p.low, p.unit)}`;
-// Parts the order's robot has finished since the last measurement, so "every 25 parts" can be seen to be due.
-function since(plan, last) {
-  if (!last) return null;
-  const job = jobs().find(j => (j.part || j.name) === plan.part), r = job && state.robots.find(x => x.serial === job.robot);
-  return r ? Math.round(partsBetween(r.hours, last.at, dataEnd(), state.site.partsPerCycle || 1)) : null;
-}
+// Parts finished for the part's own orders since the last measurement, so "every 25 parts" can be seen to be due.
+const since = (plan, last) => last && madeSince(plan.part, last.at, { jobs: jobs(), hoursOf: s => state.robots.find(r => r.serial === s)?.hours, partsPerCycle: state.site.partsPerCycle || 1, cfg: state.site, now: dataEnd() });
 function sizesView(pick) {
   const plans = of('inspection-plan'), measures = of('measure');
-  const list = plans.map(p => { const s = seriesOf(measures, p.id), d = drift(s.map(r => r.value), p); return { p, s, d, since: since(p, s.at(-1)) }; })
+  const list = plans.map(p => { const s = seriesOf(measures, p.id), d = drift(s.map(r => r.value), p); return { p, s, d, since: since(p, s.at(-1)), part: partName(p.part) }; })
     .sort((a, b) => ['out', 'heading', 'few', 'none', 'steady'].indexOf(a.d.state) - ['out', 'heading', 'few', 'none', 'steady'].indexOf(b.d.state));
   const on = list.find(x => x.p.id === pick) || list[0], warn = list.filter(x => x.d.state === 'out' || x.d.state === 'heading');
   const lead = !list.length ? 'An inspection plan says what to measure, how often and between which limits. Halberd then watches the trend.'
-    : warn.length ? `${warn[0].p.name} on ${warn[0].p.part}: ${driftText(warn[0].d, warn[0].p).replace(/^./, c => c.toLowerCase())}` : 'No measured size is heading outside its limits.';
+    : warn.length ? `${warn[0].p.name} on ${warn[0].part}: ${driftText(warn[0].d, warn[0].p).replace(/^./, c => c.toLowerCase())}` : 'No measured size is heading outside its limits.';
   const parts = [...new Set(jobs().map(j => j.part || j.name))];
   frame({ view: 'sizes', lead, body: `${list.length ? `<h2>Inspection plan</h2><table class="stack-sm"><thead><tr><th scope="col">Check</th><th scope="col">How often</th><th scope="col">Limits</th><th scope="col">Last measured</th><th scope="col">Trend</th></tr></thead><tbody>${list.map(x =>
-    `<tr${x === on ? ' class="ql-on"' : ''}><td><a class="rowlink" href="#/quality/sizes/${enc(x.p.id)}"${x === on ? ' aria-current="true"' : ''}><b>${esc(x.p.name)}</b></a><span class="small muted ql-sub">${esc(x.p.part)}</span></td><td>Every ${num(x.p.every)} parts${x.since > x.p.every ? `<span class="small ql-sub">Due: ${num(x.since)} made since</span>` : ''}</td><td>${esc(limitsText(x.p))}</td>
+    `<tr${x === on ? ' class="ql-on"' : ''}><td><a class="rowlink" href="#/quality/sizes/${enc(x.p.id)}"${x === on ? ' aria-current="true"' : ''}><b>${esc(x.p.name)}</b></a><span class="small muted ql-sub">${esc(x.part)}</span></td><td>Every ${num(x.p.every)} parts${x.since > x.p.every ? `<span class="small ql-sub">Due: ${num(x.since)} made since</span>` : x.since === null ? '<span class="small muted ql-sub">Made since: can\'t be counted</span>' : ''}</td><td>${esc(limitsText(x.p))}</td>
 <td>${x.s.length ? `${esc(sizeText(x.s.at(-1).value, x.p.unit))}<span class="small muted ql-sub">${esc(day(x.s.at(-1).at))}</span>` : '<span class="muted">Not yet</span>'}</td><td>${status(...SIZE[x.d.state])}</td></tr>`).join('')}</tbody></table>` : ''}
-${on ? `<h2>${esc(on.p.name)}, ${esc(on.p.part)}</h2><p>${esc(driftText(on.d, on.p))}</p><div id="qlChart"></div>
+${on ? `<h2>${esc(on.p.name)}, ${esc(on.part)}</h2><p>${esc(driftText(on.d, on.p))}</p><div id="qlChart"></div>
 <p class="small muted">The rule: a straight line through the last 10 measurements. You are warned when it reaches a limit within ${num(on.p.ahead || AHEAD)} parts and moves more than the measurements scatter. It takes them to be ${num(on.p.every)} parts apart, as the plan says.</p>
 <form id="qlMeasure" class="ql-inline"><label>New measurement${on.p.unit ? ` (${esc(on.p.unit)})` : ''}<input name="value" type="number" step="any" inputmode="decimal"></label><button type="submit" class="secondary">Keep it</button>${errLine}</form>
 <details class="ql-more"><summary>Read measurements from a file</summary><form id="qlSizes"><label>CSV with a column <code>value</code>, and optionally <code>at</code><input name="file" type="file" accept=".csv,text/csv"></label>${errLine}<div><button type="submit" class="secondary">Read the file</button></div></form></details>
 <details class="ql-more" id="qlTableBox"><summary>Show as a table</summary><div id="qlTable"></div></details>
 <p><button type="button" class="quiet" id="qlDropPlan">Remove this check from the plan</button></p>` : ''}
-<details class="ql-more"${list.length ? '' : ' open'}><summary>Add a check to the plan</summary>${parts.length ? `<form id="qlPlan"><div class="ql-two"><label>What to measure<input name="name" maxlength="60" autocomplete="off" placeholder="Bore diameter"></label><label>Part<select name="part">${parts.map(p => `<option>${esc(p)}</option>`).join('')}</select></label></div>
+<details class="ql-more"${list.length ? '' : ' open'}><summary>Add a check to the plan</summary>${parts.length ? `<form id="qlPlan"><div class="ql-two"><label>What to measure<input name="name" maxlength="60" autocomplete="off" placeholder="Bore diameter"></label><label>Part<select name="part">${parts.map(p => `<option value="${esc(p)}">${esc(partName(p))}</option>`).join('')}</select></label></div>
 <div class="ql-three"><label>Lower limit<input name="low" type="number" step="any"></label><label>Aim<input name="aim" type="number" step="any"></label><label>Upper limit<input name="high" type="number" step="any"></label></div>
 <div class="ql-three"><label>Unit<input name="unit" maxlength="8" autocomplete="off" placeholder="mm"></label><label>Measure every (parts)<input name="every" type="number" min="1" value="25"></label><label>Warn this many parts ahead<input name="ahead" type="number" min="1" value="${AHEAD}"></label></div>${errLine}<div><button type="submit"${list.length ? ' class="secondary"' : ''}>Add to the plan</button></div></form>` : '<p>A check belongs to a part on an order. <a href="#/jobs">Add an order first</a>.</p>'}</details>` });
   onSubmit($('qlPlan'), async fd => {
@@ -225,14 +245,21 @@ ${on ? `<h2>${esc(on.p.name)}, ${esc(on.p.part)}</h2><p>${esc(driftText(on.d, on
   const chart = () => { const box = $('qlChart'); if (!box) return; const c = sizeChart(on.s, on.p, { width: box.clientWidth || 640, timezone: tz() });
     box.innerHTML = c.svg || '<p class="muted">Not measured yet.</p>'; $('qlTable').innerHTML = c.table || '<p class="muted">Nothing to list.</p>'; };
   chart();
-  const keep = (readings, focus) => saved('measure', { id: newId(), plan: on.p.id, order: jobs().find(j => (j.part || j.name) === on.p.part)?.id || null, readings },
-    `Measured ${on.p.name} on ${on.p.part}${readings.length > 1 ? `, ${readings.length} values` : `: ${sizeText(readings[0].value, on.p.unit)}`}`, null, focus);
-  onSubmit($('qlMeasure'), async fd => { const v = fd.get('value'); if (v === '' || !Number.isFinite(+v)) throw new Error('Type the measured value.'); await keep([{ at: nowS(), value: +v }], '#qlMeasure input'); });
+  const order = jobs().find(j => (j.part || j.name) === on.p.part)?.id || null, noteFor = n => `Measured ${on.p.name} on ${on.part}, ${n}`;
+  onSubmit($('qlMeasure'), async fd => {
+    const v = fd.get('value'); if (v === '' || !Number.isFinite(+v)) throw new Error('Type the measured value.');
+    await saved('measure', { id: newId(), plan: on.p.id, order, readings: [{ at: nowS(), value: +v }] }, noteFor(sizeText(+v, on.p.unit)), null, '#qlMeasure input');
+  });
   onSubmit($('qlSizes'), async fd => {
     const f = fd.get('file'); if (!f?.size) throw new Error('Choose the file first.');
     if (f.size > BIG) throw new Error('That file is over 5 MB.');
-    const r = readSizes(await f.text(), { at: nowS() }); if (!r.readings.length) throw new Error(`No measurement could be read. ${r.problems[0] || ''}`);
-    await keep(r.readings.slice(-500), 'h1'); if (r.problems.length) say(`Kept ${num(r.readings.length)}. ${r.problems.length} left out. ${r.problems[0]}`, true);
+    const text = await f.text(), r = readSizes(text, { at: nowS() }), readings = r.readings.slice(-MOST);
+    if (!readings.length) throw new Error(`No measurement could be read. ${r.problems[0] || ''}`);
+    const added = await keepMissing('measure', measureRecords(readings, { plan: on.p.id, order, key: fileKey(text) }), (x, k) => k ? null : noteFor(`${num(readings.length)} values`));
+    if (!added) throw new Error('That file is already kept, so nothing was added. A column at, with date and time, tells two files with the same values apart.');
+    again('h1', `Kept ${num(readings.length)} ${pl(readings.length, 'measurement', 'measurements')}.`);
+    const left = [r.readings.length > MOST && `Only the newest ${num(MOST)} of ${num(r.readings.length)} were kept.`, r.problems.length && `${num(r.problems.length)} ${pl(r.problems.length, 'row was', 'rows were')} left out. ${r.problems[0]}`].filter(Boolean);
+    if (left.length) say(left.join(' '), true);
   });
   $('qlDropPlan').onclick = async () => {
     if (!await ask(`Remove ${on.p.name} from the plan? Its measurements go with it, and it can't be undone.`, 'Remove the check')) return;
@@ -253,10 +280,9 @@ function certsView() {
 <details class="ql-more" id="qlCertBox"${list.length ? '' : ' open'}><summary>Add a certificate</summary><form id="qlCert"><input type="hidden" name="id"><div class="ql-three"><label>Name<input name="name" maxlength="80" autocomplete="off"></label><label>What or who it covers<input name="covers" maxlength="80" autocomplete="off"></label><label>Runs out on<input name="until" type="date"></label></div>${errLine}<div><button type="submit"${list.length ? ' class="secondary"' : ''}>Save the certificate</button></div></form></details>
 <p class="small muted">Halberd keeps the name and the date and reminds you. It holds no files, and it does not certify anything.</p>` });
   onSubmit($('qlCert'), async fd => {
-    const name = String(fd.get('name')).trim(), until = fd.get('until');
-    if (!name) throw new Error('Give the certificate a name.');
-    if (!until) throw new Error('Give the date it runs out.');
-    await saved('certificate', { id: fd.get('id') || newId(), name, covers: String(fd.get('covers')).trim(), until }, `Saved the certificate ${name}, runs out ${isoDate(until)}`, null, 'h1');
+    const was = of('certificate').find(x => x.id === fd.get('id'));
+    const c = certificateFrom({ name: fd.get('name'), covers: fd.get('covers'), until: fd.get('until') }, was || { id: newId() });
+    await saved('certificate', c, `Saved the certificate ${c.name}, runs out ${isoDate(c.until)}`, null, 'h1');
   });
   for (const b of document.querySelectorAll('[data-renew]')) b.onclick = () => { const c = of('certificate').find(x => x.id === b.dataset.renew), f = $('qlCert');
     $('qlCertBox').open = true; $('qlCertBox').querySelector('summary').textContent = `Change ${c.name}`;

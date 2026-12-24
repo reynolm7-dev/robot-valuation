@@ -12,11 +12,14 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     const go = async (hash, wait) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(wait, { timeout: 8000 }); };
     const fits = async what => { const s = await p.evaluate(() => ({ h: document.querySelectorAll('#page h1').length, wide: document.documentElement.scrollWidth })); ok(s.h === 1 && s.wide <= width, `${width}: ${what} has one heading and fits`, JSON.stringify(s)); };
     const text = sel => p.locator(sel).first().innerText();
-    const step = async (what, fn) => { try { await fn(); } catch (e) { ok(false, `${width}: ${what}`, e.message.split('\n')[0]); } };
+    const step = async (what, fn) => { try { await fn(); } catch (e) { ok(false, `${width}: ${what}`, e.message.split('\n').slice(0, 4).join(' | ')); } };
 
     await p.goto(`${BASE}app/?demo=1#/quality`); await p.waitForSelector('.ql-needs', { timeout: 15000 });
     ok(/things need you/.test(await text('.plead')), `${width}: opens on what needs a person`, await text('.plead'));
     ok(await p.locator('.ql-needs li').count() === 3, `${width}: a hold, a size and a certificate`);
+    ok(await p.locator('.phtitle .prov.simulated').count() === 1, `${width}: marked Simulated beside the title`);
+    ok((await p.locator('.ql-needs li>a.btn').allInnerTexts()).join() === 'Look at the hold,Look at the sizes,Look at the certificate', `${width}: each thing has its next step`);
+    ok(await p.locator('#page .btn:not(.secondary):visible, #page button:not([class]):visible').count() === 1, `${width}: one solid button`);
     ok(/checked, of [\d,]+ made/.test(await text('#page table')), `${width}: the record says checked of made`);
     await fits('the orders view');
 
@@ -42,14 +45,29 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
       await p.setInputFiles('#qlRead [name=quality]', { name: 'r.csv', mimeType: 'text/csv', buffer: Buffer.from('part_id,result,reason,batch\nZ1,pass,,Lot F7\nZ2,fail,Dent,Lot F7\nZ3,huh,,\n') });
       await p.selectOption('#qlRead [name=order]', 'j3'); await p.click('#qlRead button[type=submit]'); await p.waitForSelector('text=Keep 2 results');
       ok(/isn't pass, fail or rework/.test(await text('#qlPreview')), `${width}: a row that can't be read is named`);
+      await p.fill('#qlRead [name=batch]', 'B'); await p.locator('#qlRead [name=batch]').blur();
+      ok(await p.locator('#qlKeep').count() === 0, `${width}: a change clears the preview`);
+      await p.fill('#qlRead [name=batch]', ''); await p.locator('#qlRead [name=batch]').blur();
+      await p.click('#qlRead button[type=submit]'); await p.waitForSelector('#qlKeep');
       await p.click('#qlKeep'); await p.waitForSelector('td:text("Lot F7")');
       ok(/#\/quality\/order\/j3$/.test(p.url()), `${width}: keeping lands on the order`);
+      await go('#/quality/read', '#qlRead');
+      await p.setInputFiles('#qlRead [name=quality]', { name: 'r.csv', mimeType: 'text/csv', buffer: Buffer.from('part_id,result,reason,batch\nZ1,pass,,Lot F7\nZ2,fail,Dent,Lot F7\nZ3,huh,,\n') });
+      await p.selectOption('#qlRead [name=order]', 'j3'); await p.click('#qlRead button[type=submit]'); await p.waitForSelector('#qlPreview h2');
+      ok(/already kept/.test(await text('#qlPreview')) && await p.locator('#qlKeep').count() === 0, `${width}: the same file for the same order is not kept twice`);
     });
 
     await step('measured sizes', async () => {
       await go('#/quality/sizes', '#qlChart svg');
       ok(/upper limit/.test(await text('.plead')), `${width}: sizes open on the drift`, await text('.plead'));
       await fits('sizes');
+      const many = `value\n${Array.from({ length: 450 }, () => '32.001').join('\n')}\n10,01\n`;
+      await p.click('summary:text("Read measurements from a file")'); await p.setInputFiles('#qlSizes input', { name: 's.csv', mimeType: 'text/csv', buffer: Buffer.from(many) }); await p.click('#qlSizes button');
+      await p.waitForSelector('text=1 row was left out');
+      const kept = () => p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('halberd.demo.records.shop')).measure).filter(Boolean).map(x => x.readings.length).sort());
+      ok((await kept()).join() === '200,200,50', `${width}: a long file is kept as several records`, (await kept()).join());
+      await p.click('summary:text("Read measurements from a file")'); await p.setInputFiles('#qlSizes input', { name: 's.csv', mimeType: 'text/csv', buffer: Buffer.from(many) }); await p.click('#qlSizes button');
+      await p.waitForSelector('text=already kept'); ok((await kept()).length === 3, `${width}: and not a second time`);
       await p.fill('#qlMeasure input', '32.2'); await p.click('#qlMeasure button'); await p.waitForSelector('text=is outside the upper limit');
       await p.click('summary:text("Show as a table")'); ok(await p.locator('#qlTable b:text("Outside")').count() === 1, `${width}: the table marks it`);
       await p.reload(); await p.waitForSelector('text=is outside the upper limit', { timeout: 15000 }); ok(true, `${width}: the measurement survives a reload`);
@@ -60,7 +78,10 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
       ok(/renewing/.test(await text('.plead')), `${width}: the one running out is first`);
       await p.click('#qlCertBox summary'); await p.fill('#qlCert [name=name]', 'Test certificate'); await p.fill('#qlCert [name=covers]', 'Bench'); await p.fill('#qlCert [name=until]', '2030-01-01'); await p.click('#qlCert button');
       await p.waitForSelector('b:text("Test certificate")'); await fits('certificates');
-      await p.reload(); await p.waitForSelector('b:text("Test certificate")', { timeout: 15000 }); ok(true, `${width}: the certificate survives a reload`);
+      await p.click('[aria-label="Change Test certificate"]'); await p.fill('#qlCert [name=covers]', 'Bench 2'); await p.click('#qlCert button'); await p.waitForSelector('td:text("Bench 2")');
+      const rev = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('halberd.demo.records.shop')).certificate).find(c => c.name === 'Test certificate').rev);
+      ok(rev === 2 && await p.locator('b:text("Test certificate")').count() === 1, `${width}: a change is the same record, made from its version`, rev);
+      await p.reload(); await p.waitForSelector('td:text("Bench 2")', { timeout: 15000 }); ok(true, `${width}: the certificate survives a reload`);
     });
 
     await step('batch trace', async () => {

@@ -18,3 +18,11 @@ Kinds it owns: `inspection`, `hold`, `certificate`, `inspection-plan`, `measure`
 - Reading a file twice counts its parts twice. Each record keeps a mark of its file (`fileKey`) so the page can say so;
   files that only overlap are not noticed.
 - Scrap for an order is the sum of its `inspection` records, not one record.
+
+## Saving
+- An edit passes the kept record on whole, with its `rev`; without it the real database refuses the save. The demo
+  has no such check, so the browser check reads the `rev` itself.
+- Records made from a file have ids that follow from the file, so keeping it again saves only what is missing.
+- `records.sql` takes 16,000 bytes a record: reasons are cut to 20, a measurement file is split at 200 readings.
+- The parts log has a row a part a cell: count parts, and take the row of the robot's own cell.
+- A link to the readings is worked out per order, from that order's parts only.
