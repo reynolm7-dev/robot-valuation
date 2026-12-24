@@ -97,8 +97,9 @@ export function readStockCsv(text) {
       else out[c] = c === 'leadDays' ? Math.round(n) : n;
     }
     // A column headed category or type may name anything: only a word that plainly says which is taken.
-    if (/\b(spares?|robot|wear)\b/i.test(cell('use'))) out.use = 'spare';
-    else if (/\b(materials?|raw|consumables?)\b/i.test(cell('use'))) out.use = 'material';
+    const kind = cell('use').toLowerCase().split(/[^a-z]+/), says = re => kind.some(w => re.test(w));
+    if (says(/^(spare|robot|wear)s?$/)) out.use = 'spare';
+    else if (says(/^(material|raw|consumable)s?$/)) out.use = 'material';
     if (!out.name) errors.unshift('It has no name');
     else if (seen.has(out.name.toLowerCase())) errors.push(`${out.name} is also on row ${seen.get(out.name.toLowerCase())}`);
     else seen.set(out.name.toLowerCase(), row);
@@ -244,6 +245,8 @@ export function suppliers({ suppliers: records = [], items = [], purchases = [] 
 //   onHand, onOrder (everything asked for and not yet come), overdue, overdueSince, state }
 // state: have; coming (ordered, with a date not yet past, now in the site's time zone); overdue; undated (ordered, no date);
 // approved or draft (asked for, not ordered); uncounted; order (with a date to order by); nolead; unlisted (not in the list).
+// overdue, undated, approved and draft mean the open quantities cover the need. When they cover only part of it, the rest is
+// still to order (state order), and overdue and overdueSince say what to chase beside it.
 export function spareNeeds({ robots, settings = [], items, moves, purchases = [], now = 0, timezone = 'Europe/Dublin' }) {
   const L = levels(items, moves), out = new Map(), today = now ? dateOf(now, timezone) : '';
   const itemFor = part => items.find(i => i.use === 'spare' && same(i.name, part));
@@ -267,7 +270,7 @@ export function spareNeeds({ robots, settings = [], items, moves, purchases = []
     const undated = sum(p => p.state === 'ordered' && !p.expected), approved = sum(p => p.state === 'approved'), onOrder = sum(() => true);
     const enough = more => (onHand || 0) + more >= x.joints.length;
     // Only what has a date that hasn't passed is coming. Otherwise the row says how far its request has got.
-    const state = !item ? 'unlisted' : enough(0) ? 'have' : enough(dated) ? 'coming' : overdue > 0 ? 'overdue' : undated > 0 && enough(dated + undated) ? 'undated'
+    const state = !item ? 'unlisted' : enough(0) ? 'have' : enough(dated) ? 'coming' : overdue > 0 && enough(onOrder) ? 'overdue' : undated > 0 && enough(dated + undated) ? 'undated'
       : approved > 0 && enough(dated + undated + approved) ? 'approved' : open.length && enough(onOrder) ? 'draft' : onHand == null ? 'uncounted' : x.leadDays == null ? 'nolead' : 'order';
     const overdueSince = open.filter(p => p.state === 'ordered' && p.expected && p.expected < today).map(p => p.expected).sort()[0] || null;
     return { ...x, item, onHand, onOrder, overdue, overdueSince, state };

@@ -74,6 +74,12 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await go('#/stock', '.st-need');
     const needs = await text('#page .st-need');
     ok(/Overdue since/.test(needs) && !/The delivery is late/.test(needs) && /Chase it/.test(needs), `${width}: it needs you, once`, needs);
+    // Two joints need the same part: one overdue order leaves the other still to order.
+    await p.evaluate(() => { const all = JSON.parse(localStorage.getItem('halberd.demo.records.shop')); all.purchase['st-po-joint'].qty = 0.5; localStorage.setItem('halberd.demo.records.shop', JSON.stringify(all)); });
+    await p.reload(); await p.waitForSelector('#stList', { timeout: 15000 }); await go('#/stock/buying', '#stSpare');
+    const part = await text('#page table:has([data-chase])');
+    ok(/Order now/.test(part) && /overdue since/.test(part) && await p.locator('#page table [data-spare]').count() === 1 && await p.locator('#page table [data-chase]').count() === 1, `${width}: a partly overdue part asks for the rest and is chased`, part);
+    await fits('buying with a partly overdue part');
     for (const f of ['packing', 'welding', 'mixed']) {
       await p.goto(`${BASE}app/?demo=${f}#/stock`); await p.waitForSelector('#stList', { timeout: 15000 });
       ok(/runs short|need/.test(await text('#page .plead')), `${width}: the ${f} demo has something to show`, await text('#page .plead'));

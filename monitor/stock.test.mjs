@@ -244,3 +244,29 @@ test('an overdue robot part stays in what needs a person, once', () => {
 test('words for the kind are matched whole', () => {
   assert.deepEqual(readStockCsv('name,category\nA,Drawer slides\nB,Workwear\nC,Wear parts\nD,Consumables\nE,Spares').rows.map(r => r.use), [undefined, undefined, 'spare', 'material', 'spare']);
 });
+
+const twoWorn = [{ serial: 'a', name: 'Cell 1', trend }, { serial: 'b', name: 'Cell 2', trend }];
+const two = purchases => spareNeeds({ robots: twoWorn, settings: shoulder, items: [spare], moves: none, purchases, now: T })[0];
+
+test('an open quantity that covers only part of what is needed leaves the rest to be ordered', () => {
+  for (const p of [po('ordered', iso(T - 9 * DAY)), po('ordered'), po('draft'), po('approved'), po('ordered', iso(T + DAY))]) {
+    const s = two([p]);
+    assert.deepEqual([s.joints.length, s.state, s.orderInWeeks, s.onOrder], [2, 'order', 0, 1], `${p.state} ${p.expected}`);
+  }
+});
+test('the overdue quantity is still said beside the order for the rest, and keeps its late line', () => {
+  const purchases = [po('ordered', iso(T - 9 * DAY))], s = two(purchases);
+  assert.deepEqual([s.overdue, s.overdueSince], [1, iso(T - 9 * DAY)]);
+  const list = attention({ items: [spare], moves: none, purchases, spares: [s], now: T });
+  assert.deepEqual(list.map(x => [x.id, x.title]), [['stock:spare:Shoulder unit', 'Order now'], ['stock:late:p', 'The delivery is late']]);
+});
+test('a state stands alone only when the open quantities cover the need', () => {
+  assert.equal(two([po('ordered', iso(T - 9 * DAY), 'p', 2)]).state, 'overdue');
+  assert.equal(two([po('ordered', iso(T - 9 * DAY)), po('draft', null, 'd')]).state, 'overdue');
+  assert.equal(two([po('ordered', null, 'p', 2)]).state, 'undated');
+  assert.equal(two([po('approved', null, 'p', 2)]).state, 'approved');
+  assert.equal(two([po('draft', null, 'p', 2)]).state, 'draft');
+});
+test('kind words may be plural, or joined by a line or a hyphen', () => {
+  assert.deepEqual(readStockCsv('name,category\nA,Robots\nB,spare_parts\nC,wear-parts\nD,raw_materials\nE,Drawer-slides\nF,Workwear').rows.map(r => r.use), ['spare', 'spare', 'spare', 'material', undefined, undefined]);
+});
