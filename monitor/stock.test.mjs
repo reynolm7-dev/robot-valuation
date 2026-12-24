@@ -122,7 +122,7 @@ test('a robot part is ordered in time from the item’s lead time, never an inve
   assert.deepEqual([x.state, x.orderInWeeks, x.weeksLeft, x.joints[0].robot], ['order', 0, 4, 'Cell 2']);
   assert.equal(at([{ ...spare, leadDays: 7 }], { moves: counted0 }).orderInWeeks, 2);
   assert.equal(at([spare], { moves: [{ item: 'sh', why: 'count', qty: 1, at: T }] }).state, 'have');
-  assert.equal(at([spare], { purchases: [{ item: 'sh', qty: 1, state: 'ordered' }] }).state, 'coming');
+  assert.equal(at([spare], { purchases: [{ item: 'sh', qty: 1, state: 'ordered', expected: '2027-01-20' }] }).state, 'coming');
 });
 
 test('attention: short, low, a robot part to order, a request waiting and a late delivery', () => {
@@ -213,4 +213,34 @@ test('a spare nobody counted is not taken to be none', () => {
 });
 test('a kind column that names something else does not turn a robot part into material', () => {
   assert.deepEqual(readStockCsv('name,category\nA,Fasteners\nB,Raw material\nC,Robot spare').rows.map(r => r.use), [undefined, 'material', 'spare']);
+});
+
+const worn = [{ serial: 'a', name: 'Cell 2', trend }], shoulder = [{ joint: 'Shoulder', part: 'Shoulder unit' }], none = [{ item: 'sh', why: 'count', qty: 0, at: T }];
+const po = (state, expected = null, id = 'p', qty = 1) => ({ id, item: 'sh', name: 'Shoulder unit', unit: 'pc', qty, state, expected });
+const need = purchases => spareNeeds({ robots: worn, settings: shoulder, items: [spare], moves: none, purchases, now: T })[0];
+
+test('an overdue or undated delivery of a robot part is not coming', () => {
+  assert.equal(need([po('ordered', iso(T + DAY))]).state, 'coming');
+  assert.equal(need([po('ordered', iso(T))]).state, 'coming');
+  const late = need([po('ordered', iso(T - 9 * DAY))]);
+  assert.deepEqual([late.state, late.overdue, late.overdueSince], ['overdue', 1, iso(T - 9 * DAY)]);
+  assert.equal(need([po('ordered')]).state, 'undated');
+});
+test('a request nobody has ordered is not coming: it says which it is', () => {
+  assert.equal(need([po('draft')]).state, 'draft');
+  assert.equal(need([po('approved')]).state, 'approved');
+  assert.equal(need([po('draft', null, 'd'), po('approved', null, 'e')]).state, 'approved');
+  assert.equal(need([po('cancelled'), po('rejected')]).state, 'order');
+});
+test('an overdue robot part stays in what needs a person, once', () => {
+  const list = purchases => attention({ items: [spare], moves: none, purchases, spares: need(purchases) ? [need(purchases)] : [], now: T });
+  const late = list([po('ordered', iso(T - 9 * DAY), 'p'), po('ordered', iso(T - 2 * DAY), 'q')]);
+  assert.deepEqual(late.map(x => [x.id, x.sev, x.next]), [['stock:spare:Shoulder unit', 'crit', 'Chase it.']]);
+  assert.match(late[0].title, /^Overdue since /);
+  assert.deepEqual(list([po('draft')]).map(x => x.id), ['stock:approve:p']);
+  assert.deepEqual(list([po('approved')]).map(x => [x.id, x.title]), [['stock:spare:Shoulder unit', 'Approved, not ordered yet']]);
+  assert.deepEqual(list([po('ordered')]).map(x => [x.id, x.title]), [['stock:spare:Shoulder unit', 'Ordered, with no delivery date']]);
+});
+test('words for the kind are matched whole', () => {
+  assert.deepEqual(readStockCsv('name,category\nA,Drawer slides\nB,Workwear\nC,Wear parts\nD,Consumables\nE,Spares').rows.map(r => r.use), [undefined, undefined, 'spare', 'material', 'spare']);
 });

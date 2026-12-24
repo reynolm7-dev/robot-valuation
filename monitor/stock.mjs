@@ -97,8 +97,8 @@ export function readStockCsv(text) {
       else out[c] = c === 'leadDays' ? Math.round(n) : n;
     }
     // A column headed category or type may name anything: only a word that plainly says which is taken.
-    if (/spare|robot|wear/i.test(cell('use'))) out.use = 'spare';
-    else if (/material|raw|consumable/i.test(cell('use'))) out.use = 'material';
+    if (/\b(spares?|robot|wear)\b/i.test(cell('use'))) out.use = 'spare';
+    else if (/\b(materials?|raw|consumables?)\b/i.test(cell('use'))) out.use = 'material';
     if (!out.name) errors.unshift('It has no name');
     else if (seen.has(out.name.toLowerCase())) errors.push(`${out.name} is also on row ${seen.get(out.name.toLowerCase())}`);
     else seen.set(out.name.toLowerCase(), row);
@@ -241,10 +241,11 @@ export function suppliers({ suppliers: records = [], items = [], purchases = [] 
 // joint. The forecast is wear.mjs's own. The delivery time is the one typed on the item, else the one in the site's settings
 // (which the robot report uses), else none: never guessed. One row for each part:
 // { part, item, joints: [{ serial, robot, joint }], weeksLeft, leadDays, leadFrom: 'item', 'settings' or null, orderInWeeks,
-//   onHand, onOrder, state }
-// state: have, coming, uncounted, order (with a date to order by), nolead or unlisted (not in the stock list).
-export function spareNeeds({ robots, settings = [], items, moves, purchases = [] }) {
-  const L = levels(items, moves), out = new Map();
+//   onHand, onOrder (everything asked for and not yet come), overdue, overdueSince, state }
+// state: have; coming (ordered, with a date not yet past, now in the site's time zone); overdue; undated (ordered, no date);
+// approved or draft (asked for, not ordered); uncounted; order (with a date to order by); nolead; unlisted (not in the list).
+export function spareNeeds({ robots, settings = [], items, moves, purchases = [], now = 0, timezone = 'Europe/Dublin' }) {
+  const L = levels(items, moves), out = new Map(), today = now ? dateOf(now, timezone) : '';
   const itemFor = part => items.find(i => i.use === 'spare' && same(i.name, part));
   const list = settings.map(s => { const i = itemFor(s.part ?? `${s.joint} joint drive`); return { joint: s.joint, part: s.part, leadTimeWeeks: i?.leadDays != null ? i.leadDays / 7 : s.leadTimeWeeks ?? null, priceEur: i?.cost ?? null, from: i?.leadDays != null ? 'item' : s.leadTimeWeeks != null ? 'settings' : null }; });
   for (const r of robots) {
@@ -260,9 +261,16 @@ export function spareNeeds({ robots, settings = [], items, moves, purchases = []
     }
   }
   return [...out.values()].map(x => {
-    const item = itemFor(x.part) || null, onHand = item ? L.get(item.id).onHand : null, coming = item ? onOrder(purchases, item.id, ['draft', 'approved', 'ordered']) : 0;
-    const state = !item ? 'unlisted' : (onHand || 0) >= x.joints.length ? 'have' : (onHand || 0) + coming >= x.joints.length ? 'coming' : onHand == null ? 'uncounted' : x.leadDays == null ? 'nolead' : 'order';
-    return { ...x, item, onHand, onOrder: coming, state };
+    const item = itemFor(x.part) || null, onHand = item ? L.get(item.id).onHand : null;
+    const open = item ? purchases.filter(p => p.item === item.id && isOpen(p) && stillToCome(p) > 0) : [], sum = test => round(open.filter(test).reduce((n, p) => n + stillToCome(p), 0));
+    const overdue = sum(p => p.state === 'ordered' && p.expected && p.expected < today), dated = sum(p => p.state === 'ordered' && p.expected && p.expected >= today);
+    const undated = sum(p => p.state === 'ordered' && !p.expected), approved = sum(p => p.state === 'approved'), onOrder = sum(() => true);
+    const enough = more => (onHand || 0) + more >= x.joints.length;
+    // Only what has a date that hasn't passed is coming. Otherwise the row says how far its request has got.
+    const state = !item ? 'unlisted' : enough(0) ? 'have' : enough(dated) ? 'coming' : overdue > 0 ? 'overdue' : undated > 0 && enough(dated + undated) ? 'undated'
+      : approved > 0 && enough(dated + undated + approved) ? 'approved' : open.length && enough(onOrder) ? 'draft' : onHand == null ? 'uncounted' : x.leadDays == null ? 'nolead' : 'order';
+    const overdueSince = open.filter(p => p.state === 'ordered' && p.expected && p.expected < today).map(p => p.expected).sort()[0] || null;
+    return { ...x, item, onHand, onOrder, overdue, overdueSince, state };
   }).sort((a, b) => a.weeksLeft - b.weeksLeft);
 }
 export const weeksText = w => w < 1 ? 'under a week' : `about ${Math.round(w)} week${Math.round(w) === 1 ? '' : 's'}`;
@@ -281,13 +289,19 @@ export function attention({ items = [], moves = [], purchases = [], check = { ro
         r.undated > 0 && `${q(r.undated)} on order has no date, so it is not counted.`, order && `${order.name} is the first to go short.`].filter(Boolean).join(' '),
       r.state === 'late' ? 'Ask the supplier for an earlier date.' : r.overdue > 0 ? 'Chase the overdue delivery.' : r.undated > 0 ? 'Ask the supplier for a date.' : asked(r.item.id) ? 'Move the open request on.' : 'Ask for more.', '#/stock/material');
   }
-  const SPARE = { unlisted: ['It is not in the stock list', 'Add the part to the stock list.'], uncounted: ['It has not been counted', 'Count it.'], nolead: ['Its delivery time is not known', 'Ask the supplier and type the delivery time on the item.'] };
-  for (const s of spares) if ((s.state === 'order' && s.orderInWeeks < 2) || SPARE[s.state])
-    put(`spare:${s.part}`, s.state !== 'nolead' && s.orderInWeeks != null && s.orderInWeeks < 1 ? 'crit' : 'warn', s.part, SPARE[s.state]?.[0] || orderBy(s.orderInWeeks),
+  const SPARE = { unlisted: ['It is not in the stock list', 'Add the part to the stock list.'], uncounted: ['It has not been counted', 'Count it.'], nolead: ['Its delivery time is not known', 'Ask the supplier and type the delivery time on the item.'],
+    undated: ['Ordered, with no delivery date', 'Ask the supplier for a date.'], approved: ['Approved, not ordered yet', 'Place the order and mark it ordered.'] };
+  // A draft is left to its own "waits for a yes". The rest wait until the part is due to be ordered, or nobody can say when.
+  const due = s => s.orderInWeeks == null || s.orderInWeeks < 2;
+  const shown = spares.filter(s => s.state === 'overdue' || s.state === 'unlisted' || s.state === 'uncounted' || s.state === 'nolead' || ((s.state === 'undated' || s.state === 'approved') && due(s)) || (s.state === 'order' && s.orderInWeeks < 2));
+  for (const s of shown)
+    put(`spare:${s.part}`, s.state !== 'nolead' && s.orderInWeeks != null && s.orderInWeeks < 1 ? 'crit' : 'warn', s.part,
+      s.state === 'overdue' ? `Overdue since ${dayText(s.overdueSince)}` : SPARE[s.state]?.[0] || orderBy(s.orderInWeeks),
       `${s.joints.map(j => `${j.robot}, ${j.joint.toLowerCase()} joint`).join('; ')}: ${weeksText(s.weeksLeft)} to the wear limit.`,
-      SPARE[s.state]?.[1] || 'Draft the request.', '#/stock/buying');
+      s.state === 'overdue' ? 'Chase it.' : SPARE[s.state]?.[1] || 'Draft the request.', '#/stock/buying');
   for (const p of purchases) if (p.state === 'draft') put(`approve:${p.id}`, 'warn', p.name, 'A purchase request waits for a yes', `${amount(p.qty, p.unit)}${p.cost != null ? `, about ${money(p.qty * p.cost)}` : ''}.`, 'Approve or reject it.', '#/stock/buying');
-  for (const p of purchases) if (p.state === 'ordered' && p.expected && p.expected < today) put(`late:${p.id}`, 'warn', p.name, 'The delivery is late', `${amount(stillToCome(p), p.unit)} was expected on ${dayText(p.expected)}.`, 'Ask the supplier, or mark what came.', '#/stock/buying');
+  const chased = new Set(shown.filter(s => s.state === 'overdue').map(s => s.item.id));
+  for (const p of purchases) if (p.state === 'ordered' && p.expected && p.expected < today && !chased.has(p.item)) put(`late:${p.id}`, 'warn', p.name, 'The delivery is late', `${amount(stillToCome(p), p.unit)} was expected on ${dayText(p.expected)}.`, 'Ask the supplier, or mark what came.', '#/stock/buying');
   for (const i of items) if (L.get(i.id).low && !asked(i.id) && !out.some(x => x.id === `stock:short:${i.id}`))
     put(`low:${i.id}`, 'warn', i.name, 'It is below its minimum', `${amount(L.get(i.id).onHand, i.unit)} in stock, the minimum is ${amount(i.min, i.unit)}.`, 'Ask for more.', `#/stock/item/${i.id}`);
   return out;

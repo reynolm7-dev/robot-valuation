@@ -10,6 +10,7 @@
 - The material check takes what each order has left from `orderPlan()` and its dates from the plan's hours (`S.hours`).
   A delivery counts only once the request is marked ordered and has a date that has not passed. An overdue or undated
   one is shown, and the answer is what holds without it.
+- A robot part is "coming" only when ordered with a date that has not passed.
 - Uncounted or unlisted material is "not known", never "enough" (`coverText`).
 - A file may not change a kept item's unit.
 - A robot part's forecast is `wear.mjs`'s; its delivery time is the item's `leadDays`, else the settings' `leadTimeWeeks` (which

@@ -38,7 +38,7 @@ function figures({ parts, example }) {
   const moves = recordsOf(data, 'stock-move'), purchases = [...recordsOf(data, 'purchase')].sort((a, b) => b.at - a.at), orders = orderRows();
   const check = materialCheck({ orders, parts, items, moves, purchases, hours: orderPlan().S.hours, now, timezone: state.site.timezone });
   const robots = state.robots.map(r => ({ serial: r.serial, name: nameOf(r), trend: analysis(r)?.trend })).filter(r => r.trend);
-  const spares = spareNeeds({ robots, settings: data.settings.spares || [], items, moves, purchases });
+  const spares = spareNeeds({ robots, settings: data.settings.spares || [], items, moves, purchases, now, timezone: state.site.timezone });
   return { data, now, items, moves, purchases, orders, parts, example, check, spares, levels: levels(items, moves),
     suggested: suggestions({ items, moves, purchases, check }), needs: attention({ items, moves, purchases, check, spares, now, timezone: state.site.timezone }) };
 }
@@ -80,7 +80,7 @@ function needRow(F, n, first) {
   else if (spare?.state === 'unlisted') act = `<button type="button" class="${cls}" data-addpart="${esc(key)}">Add the part</button>`;
   else if (spare?.state === 'uncounted') act = `<a class="btn ${cls}" href="#/stock/item/${encodeURIComponent(spare.item.id)}">Count it</a>`;
   else if (spare?.state === 'nolead') act = `<a class="btn ${cls}" href="#/stock/item/${encodeURIComponent(spare.item.id)}">Type the delivery time</a>`;
-  else act = `<a class="btn ${cls}" href="${esc(n.href)}">${kind === 'late' ? 'Open Buying' : 'See the orders'}</a>`;
+  else act = `<a class="btn ${cls}" href="${esc(n.href)}">${spare?.state === 'overdue' ? 'Chase it' : kind === 'late' || kind === 'spare' ? 'Open Buying' : 'See the orders'}</a>`;
   return `<li>${mark('watch')}<div><p><b>${esc(n.name)}</b> <span>${esc(n.title)}</span></p><p class="small muted">${esc(n.fact)}</p></div>${act}</li>`;
 }
 function howWorkedOut(l, unit) {
@@ -168,7 +168,7 @@ function previewHtml(F) {
 const SAMPLE = 'name;unit;quantity;minimum;place;supplier;price;lead time (days);kind\nHex bolt M8;pc;400;150;Bin 4;Example Fixings;0,12;3;material\nGrease cartridge;pc;6;4;Spares shelf;Example Fixings;4,80;5;spare\n';
 function readView(F) {
   return `${pageHead({ back: ['#/stock', 'Stock'], title: 'Read in a list', status: simulated(), lead: 'Check what the file says before anything is saved.' })}
-<div class="st"><p class="small muted">A CSV file with a header row, split by commas or semicolons. A column for the name is needed. These are read too: unit, quantity, minimum, place, supplier, price, lead time (days) and kind. A point or comma groups thousands only when three figures follow it, one to three figures not starting with 0 come before it, and it is a point in a semicolon file or a comma otherwise. In every other case it is the decimal. Check the figures below. The file is read in your browser.</p>
+<div class="st"><p class="small muted">A CSV file with a header row, split by commas or semicolons. A column for the name is needed. These are read too: unit, quantity, minimum, place, supplier, price, lead time (days) and kind. A point or comma groups thousands only when three figures follow it, one to three figures not starting with 0 come before it, and it is a point in a semicolon file or a comma otherwise. In every other case it is the decimal. With both a point and a comma, the last one is the decimal. Check the figures below. The file is read in your browser.</p>
 <div class="st-in"><label>Choose a CSV file <input type="file" id="stFile" accept=".csv,text/csv,text/plain"></label><label>Or paste the rows<textarea id="stText" rows="6" spellcheck="false" placeholder="name;unit;quantity;minimum">${esc(view.text)}</textarea></label>
 <p class="row"><button type="button" class="${view.preview?.rows.length ? 'secondary' : ''}" id="stCheck">Check the list</button>${F.data.demo ? '<button type="button" class="quiet" id="stSample">Fill in a sample</button>' : ''}</p></div>
 <div id="stOut">${previewHtml(F)}</div></div>`;
@@ -183,7 +183,7 @@ function materialView(F) {
   const answer = r => r.state === 'uncounted' ? '<span class="muted">Not known. Count it first</span>' : r.state === 'ok' ? `${mark('ok')}Enough`
     : r.state === 'covered' ? `${mark('ok')}Enough with what comes by ${esc(dayText(r.expected))}${r.dateUnknown ? ', if it is not needed sooner' : ''}`
       : r.state === 'late' ? `${mark('watch')}Runs short ${esc(dayText(r.shortAt))}, before the delivery` : `${mark('watch')}Short ${q(r.short, r)}${r.shortAt ? ` from ${esc(dayText(r.shortAt))}` : ', date not known'}`;
-  const verdict = r => `<span class="st-flag">${answer(r)}</span>${notCounted(r) && r.state !== 'ok' && r.state !== 'uncounted' ? `<span class="small muted">Not counting ${notCounted(r)}</span>` : ''}`;
+  const verdict = r => `<span class="st-flag">${answer(r)}</span>${notCounted(r) ? `<span class="small muted">Not counting ${notCounted(r)}</span>` : ''}`;
   const table = check.rows.length ? `<div class="tablewrap"><table class="ftable stack-sm st-table"><thead><tr><th scope="col">Material</th><th scope="col" class="n">Orders need</th><th scope="col" class="n">In stock</th><th scope="col" class="n">On order</th><th scope="col">Will it last</th></tr></thead>
 <tbody>${check.rows.map(r => `<tr><td>${itemLink(r.item)}<span class="small muted">${r.orders.map(o => `${esc(o.name)}: ${esc(amount(o.qty, r.item.unit))}`).join('<br>')}</span></td><td class="n">${esc(amount(r.need, r.item.unit))}</td><td class="n">${qtyOrNot(r.onHand, r.item.unit)}</td>
 <td class="n">${r.onOrder ? esc(amount(r.onOrder, r.item.unit)) : '<span class="muted">Nothing</span>'}</td><td>${verdict(r)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><b>Nothing to check yet.</b> Give each part its material on <a href="#/flow">Flow</a>, and add the material to the stock list.</div>';
@@ -218,16 +218,18 @@ function requestRow(F, p, solid) {
 <form class="st-inline" data-got="${esc(p.id)}" novalidate><label>How much came, ${esc(p.unit)}${num('qty', rest)}</label><label>On<input type="date" name="on" value="${today}" max="${today}"></label><label>Price paid for one, €${num('cost', '', 'placeholder="If you know it"')}</label><button type="submit" class="${solid ? '' : 'secondary'}">Mark it received</button></form></div>
 <div class="st-acts"><button type="button" class="quiet" data-cancel="${esc(p.id)}">${came ? 'No more is coming' : 'Cancel it'}</button></div></li>`;
 }
-function spareRow(s) {
+function spareRow(s, purchases) {
   const who = s.joints.map(j => `${j.robot}, ${j.joint.toLowerCase()} joint`).join('; ');
-  const what = { have: 'In stock', coming: 'Asked for', uncounted: 'Not counted', order: orderBy(s.orderInWeeks), nolead: 'Delivery time not known', unlisted: 'Not in the stock list' }[s.state];
+  const late = s.state === 'overdue' && purchases.find(p => p.item === s.item.id && p.state === 'ordered' && p.expected === s.overdueSince);
+  const what = { have: 'In stock', coming: 'On the way', overdue: s.overdueSince && `Overdue since ${dayText(s.overdueSince)}`, undated: 'Ordered, no date', approved: 'Approved, not ordered', draft: 'Waiting for a yes', uncounted: 'Not counted', order: orderBy(s.orderInWeeks), nolead: 'Delivery time not known', unlisted: 'Not in the stock list' }[s.state];
   return `<tr><td>${s.item ? itemLink(s.item) : `<b>${esc(s.part)}</b>`}<span class="small muted">${esc(who)}</span></td><td>${esc(weeksText(s.weeksLeft))}</td><td>${s.leadDays == null ? '<span class="muted">Not known</span>' : `${s.leadDays} days${s.leadFrom === 'settings' ? '<span class="small muted">From Settings</span>' : ''}`}</td><td class="n">${qtyOrNot(s.onHand, s.item?.unit || 'pc')}</td>
-<td><span class="st-flag">${s.state === 'have' || s.state === 'coming' ? mark('ok') : mark('watch')}${esc(what)}</span>${s.state === 'unlisted' ? `<button type="button" class="linkbtn" data-addpart="${esc(s.part)}">Add the part</button>` : s.state === 'order' && s.orderInWeeks >= 2 ? `<button type="button" class="linkbtn" data-spare="${esc(s.part)}">Draft the request</button>` : ''}</td></tr>`;
+<td><span class="st-flag">${s.state === 'have' || s.state === 'coming' ? mark('ok') : mark('watch')}${esc(what)}</span>${late ? `<button type="button" class="linkbtn" data-chase="po-${esc(late.id)}">Chase it</button>` : s.state === 'unlisted' ? `<button type="button" class="linkbtn" data-addpart="${esc(s.part)}">Add the part</button>` : s.state === 'order' && s.orderInWeeks >= 2 ? `<button type="button" class="linkbtn" data-spare="${esc(s.part)}">Draft the request</button>` : ''}</td></tr>`;
 }
 function buyingView(F) {
   const by = s => F.purchases.filter(p => p.state === s), waiting = by('draft'), toOrder = by('approved'), coming = by('ordered'), closed = F.purchases.filter(p => ['received', 'rejected', 'cancelled'].includes(p.state));
+  const today = dateOf(F.now, state.site.timezone), isLate = p => !!p.expected && p.expected < today;
   const n = (list, one, many) => list.length && `${words(list.length)} ${list.length === 1 ? one : many}`;
-  const bits = [n(waiting, 'request waits for a yes', 'requests wait for a yes'), n(toOrder, 'is approved and to be ordered', 'are approved and to be ordered'), n(coming, 'delivery is on the way', 'deliveries are on the way')].filter(Boolean).join(', ');
+  const bits = [n(waiting, 'request waits for a yes', 'requests wait for a yes'), n(toOrder, 'is approved and to be ordered', 'are approved and to be ordered'), n(coming.filter(p => !isLate(p)), 'delivery is on the way', 'deliveries are on the way'), n(coming.filter(isLate), 'delivery is overdue', 'deliveries are overdue')].filter(Boolean).join(', ');
   const says = bits ? `${bits[0].toUpperCase()}${bits.slice(1)}.` : 'Nothing is being bought.';
   let solid = true;
   const group = (title, list) => list.length ? `<section><h2>${title}</h2><ul class="st-list">${list.map(p => { const row = requestRow(F, p, solid); solid = false; return row; }).join('')}</ul></section>` : '';
@@ -235,10 +237,10 @@ function buyingView(F) {
   const record = s => !s.judged ? (s.delivered ? 'No dates to judge by' : 'No deliveries recorded') : `${s.onTime} of ${s.judged} on time${s.worstLate ? `, the worst ${s.worstLate} ${s.worstLate === 1 ? 'day' : 'days'} late` : ''}`;
   const open = [...waiting, ...toOrder, ...coming].length;
   return frame(F, 'buying', `<p class="small muted">Halberd drafts and keeps the record. Nothing is sent to a supplier: a person places each order.</p>
-${group('Waiting for a yes', waiting)}${group('To order', toOrder)}${group('On the way', coming)}
+${group('Waiting for a yes', waiting)}${group('To order', toOrder)}${group('Ordered', coming)}
 ${F.suggested.length ? `<section><h2>Halberd suggests asking for</h2><ul class="st-list">${F.suggested.map((s, k) => `<li><div><p><b>${esc(amount(s.qty, s.item.unit))} of ${itemLink(s.item)}</b></p><p class="small muted">${esc(s.why)}</p></div><div class="st-acts"><button type="button" class="${open || k ? 'secondary' : ''}" data-draft="${esc(s.item.id)}">Draft the request</button></div></li>`).join('')}</ul></section>` : ''}
 ${!open && !F.suggested.length ? '<div class="empty"><b>Nothing to buy now.</b> A request can be drafted from any item on the Stock list.</div>' : ''}
-<section aria-labelledby="stSpare"><h2 id="stSpare">Robot parts in time</h2>${F.spares.length ? `<div class="tablewrap"><table class="ftable stack-sm st-table"><thead><tr><th scope="col">Part</th><th scope="col">Wear limit in</th><th scope="col">Delivery takes</th><th scope="col" class="n">In stock</th><th scope="col">What to do</th></tr></thead><tbody>${F.spares.map(spareRow).join('')}</tbody></table></div>
+<section aria-labelledby="stSpare"><h2 id="stSpare">Robot parts in time</h2>${F.spares.length ? `<div class="tablewrap"><table class="ftable stack-sm st-table"><thead><tr><th scope="col">Part</th><th scope="col">Wear limit in</th><th scope="col">Delivery takes</th><th scope="col" class="n">In stock</th><th scope="col">What to do</th></tr></thead><tbody>${F.spares.map(s => spareRow(s, F.purchases)).join('')}</tbody></table></div>
 <p class="small muted">From the wear forecast of each joint's current. The delivery time is the one typed on the item, or else the one in Settings that the robot report uses, with a week to spare.</p>` : '<div class="empty"><b>No joint is wearing towards its limit.</b> A part to order shows here when the wear forecast finds one.</div>'}</section>
 <section aria-labelledby="stSupH"><h2 id="stSupH">Suppliers</h2>${sups.length ? `<div class="tablewrap"><table class="ftable stack-sm st-table"><thead><tr><th scope="col">Supplier</th><th scope="col">Supplies, price and delivery time</th><th scope="col">Delivered on time</th></tr></thead>
 <tbody>${sups.map(s => `<tr><td><b>${esc(s.name)}</b>${s.note ? `<span class="small muted">${esc(s.note)}</span>` : ''}</td><td class="small">${s.items.length ? s.items.map(i => `${itemLink(i)}: ${i.cost == null ? 'no price' : `${esc(money(i.cost))} (${i.costBasis === 'paid' ? 'paid' : 'list'})`}, ${i.leadDays == null ? 'delivery time not known' : `${i.leadDays} days`}`).join('<br>') : '<span class="muted">No item names it</span>'}</td><td>${esc(record(s))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><b>No suppliers yet.</b> Name one on an item, or add it here.</div>'}
@@ -314,6 +316,8 @@ function bind(F, item) {
   onForm(byId('stAsk'), async f => { const q = typed(f.qty, 'How much'); if (!q) throw new Error('Type how much to ask for.'); await draftRequest(F, item, q, ''); });
   press('[data-spare]', b => { const s = F.spares.find(x => x.part === b.dataset.spare);
     return draftRequest(F, s.item, Math.max(1, s.joints.length - (s.onHand || 0) - s.onOrder), `${s.joints.map(j => `${j.robot}, ${j.joint.toLowerCase()} joint`).join('; ')}: ${weeksText(s.weeksLeft)} to the wear limit. Delivery takes ${s.leadDays} days${s.leadFrom === 'settings' ? ', as set in Settings' : ''}.`); });
+  // Chasing it is a person's call to the supplier: this goes to the request, where what came is marked.
+  all('[data-chase]', b => b.onclick = () => { const row = byId(b.dataset.chase); row?.scrollIntoView({ block: 'center' }); row?.querySelector('input')?.focus({ preventScroll: true }); });
   all('[data-addpart]', b => b.onclick = () => { view.newName = b.dataset.addpart; view.newUse = 'spare'; goTo('#/stock/new'); });
   press('[data-approve]', b => approve(F, find(b.dataset.approve)));
   press('[data-cancel]', async b => { const p = find(b.dataset.cancel); await savePurchase({ ...p, state: 'cancelled' }, `Closed a purchase request for ${p.name}`); say('Closed. It is under Finished requests.'); draw('.subnav a[aria-current]', true); });

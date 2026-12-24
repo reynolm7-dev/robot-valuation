@@ -64,6 +64,16 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(await p.locator('#page tr', { hasText: 'Hex bolt M8' }).count() === 1, `${width}: what was read in survives a reload`);
     await go('#/stock/new', '#stItem'); await fits('adding an item');
 
+    await p.evaluate(() => localStorage.setItem('halberd.demo.records.shop', JSON.stringify({ purchase: { 'st-po-joint': { id: 'st-po-joint', item: 'st-joint0', name: 'Shoulder unit', unit: 'pc', qty: 1, state: 'ordered', received: 0, expected: '2000-01-03', at: 1, rev: 1 } } })));
+    await p.goto(`${BASE}app/?demo=1#/stock/buying`); await p.reload(); await p.waitForSelector('#stSpare', { timeout: 15000 });
+    const spareText = await text('#page table:has([data-chase])');
+    ok(/Overdue since/.test(spareText) && !/On the way|Asked for/.test(spareText), `${width}: an overdue robot part is not called coming`, spareText);
+    ok(/one delivery is overdue/i.test(await text('#page .plead')), `${width}: the lead calls it overdue`, await text('#page .plead'));
+    await p.click('#page [data-chase]'); ok(await p.evaluate(() => !!document.activeElement.closest('#po-st-po-joint')), `${width}: chasing it goes to the request`);
+    await fits('buying with an overdue part'); if (SHOTS) await p.screenshot({ path: `${SHOTS}/spare-overdue-${width}.png`, fullPage: true });
+    await go('#/stock', '.st-need');
+    const needs = await text('#page .st-need');
+    ok(/Overdue since/.test(needs) && !/The delivery is late/.test(needs) && /Chase it/.test(needs), `${width}: it needs you, once`, needs);
     for (const f of ['packing', 'welding', 'mixed']) {
       await p.goto(`${BASE}app/?demo=${f}#/stock`); await p.waitForSelector('#stList', { timeout: 15000 });
       ok(/runs short|need/.test(await text('#page .plead')), `${width}: the ${f} demo has something to show`, await text('#page .plead'));
