@@ -7,10 +7,10 @@
 export const MODULES = [
   { key: 'approvals', label: 'Approvals', group: 'tasks', load: () => import('./approvals-page.js') },
   { key: 'orders', label: 'Orders', group: 'factory', load: () => import('./orders-page.js') },
-  { key: 'flow', label: 'Flow', group: 'factory', load: () => import('./flow-page.js') },
+  { key: 'flow', label: 'Flow', group: 'factory', load: () => import('./flow-page.js'), real: true },
   { key: 'stock', label: 'Stock', group: 'records', load: () => import('./stock-page.js') },
   { key: 'quality', label: 'Quality', group: 'records', load: () => import('./quality-page.js') },
-  { key: 'profit', label: 'Profit', group: 'records', load: () => import('./profit-page.js') },
+  { key: 'profit', label: 'Profit', group: 'records', load: () => import('./profit-page.js'), real: true },
   { key: 'people', label: 'People', group: 'records', load: () => import('./people-page.js') },
   { key: 'dashboards', label: 'Dashboards', group: 'agent', load: () => import('./dashboards-page.js') },
   { key: 'readers', label: 'Readers', group: 'setup', load: () => import('./readers-page.js') },

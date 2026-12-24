@@ -1,14 +1,14 @@
 // The online view: every feature, for the signed-in user's sites or for the demo factory. Pages are hash routes:
 //   #/overview  #/jobs  #/apps  #/shifts  #/robots  #/robot/<serial>  #/line  #/weeks  #/parts  #/reports  #/report/<id>  #/settings  #/connect  #/account
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
-import { initSim, simActions, resetSim } from './sim-panel.js';
+import { initSim, simActions, resetSim } from './sim.js';
 // Pages few people open load when first visited, to keep the start small (docs/platform/24 §7).
 const lazyPage = (load, name) => async (...a) => (await load())[name](...a);
 const systemPage = lazyPage(() => import('./system-page.js'), 'systemPage');
 const findingsPage = lazyPage(() => import('./findings-page.js'), 'findingsPage'), findingPage = lazyPage(() => import('./findings-page.js'), 'findingPage');
 const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'factoryWorkspacePage');
-import { workState, markWaiting, finishTask, takeOn, stepHtml, runStep } from './work-page.js';
-import { closeTask } from './engine/work.js';
+import { workState, markWaiting, finishTask, takeOn, stepHtml, runStep, PAST } from './work-page.js';
+import { closeTask, openFor } from './engine/work.js';
 import { countsText, settle as settleItem, standingOf, checkingOf, findItem } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { issueKey, findingHref } from './engine/steps.js';
@@ -30,7 +30,7 @@ import { checkFix, fixLabel } from './engine/fixes.js';
 import { KINDS as FACT_KINDS, makeFact, closeProblem, reopenProblem } from './engine/factnotes.js';
 import { lineOf, bottleneck } from './engine/line.js';
 import { parseCsv, traceParts, qualityLink } from './engine/parts.js';
-import { downtime, weekStats, weekOnWeek, goals, lostHours, serviceDue } from './engine/insights.js';
+import { downtime, weekStats, weekOnWeek, goals, lostHours, serviceDue, hasService } from './engine/insights.js';
 import { byMachine, analyseMachine } from './engine/machines.js';
 import { wins, jobProgress, partsBetween, cycleStarts, trialScore } from './engine/business.js';
 import { orderBook, pace } from './engine/schedule.js';
@@ -364,7 +364,7 @@ function lastServiceOf(r) {
   const d = set || rep;
   return d ? Date.parse(`${d}T00:00:00Z`) / 1000 : null;
 }
-export const serviceOf = r => serviceDue({ hours: r.hours, everyHours: state.data.settings.service?.everyHours, lastService: lastServiceOf(r) });
+export const serviceOf = r => serviceDue({ ...state.data.settings.service, hours: r.hours, lastService: lastServiceOf(r), today: state.data.demo ? dataEnd() : Date.now() / 1000 });   // hours, months, cycles
 // A date kept as 2026-12-22, as people write it: Tue 22 Dec.
 export const isoDay = d => d ? dayOf(Date.parse(`${d}T12:00:00Z`) / 1000) : '';
 export const dayOf = t => new Date(t * 1000).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', ...(new Date(t * 1000).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }).replace(',', '');
@@ -480,7 +480,7 @@ function setupSteps() {
     { done: state.robots.length > 0 && state.robots.every(r => s.robots?.[r.serial]?.name), text: 'Name each robot', href: '#/settings', go: 'Name robots', why: 'Names like "Cell 3: deburr and pack" show everywhere instead of serial numbers.' },
     { done: +s.eurPerPart > 0, text: 'Say what a part is worth', href: '#/settings', go: 'Add part value', why: 'Turns parts into euro on this page, in the trial scorecard and in every report.' },
     { done: !!(s.hooks?.chat || s.hooks?.workorder) || !!state.data.demo, text: 'Send alerts to your team chat', href: '#/settings/setHooks', go: 'Add chat alerts', why: 'Act now alerts post to Teams, Slack or Google Chat, so they reach a phone straight away.' },
-    { done: +s.service?.everyHours > 0, text: 'Add the service interval', href: '#/settings', go: 'Add interval', why: 'Halberd then says when each robot\'s service falls due, by hours switched on, and adds it to your calendar.' },
+    { done: hasService(s.service), text: 'Add the service interval', href: '#/settings', go: 'Add interval', why: 'Halberd then says when each robot\'s service falls due, by hours switched on, months or cycles, and adds it to your calendar.' },
   ];
 }
 // What the inbox needs that only this file knows: to-dos from the site's rules (one per rule, subject and day, from the last
@@ -555,11 +555,15 @@ function todoHtml(B) {
 }
 // Done says what was done, where a repair can be checked. True when saved.
 async function markTodo(x) {
-  const by = myName(), at = Math.floor(Date.now() / 1000), work = () => state.data.settings.work || [];
-  if (x.source === 'fixed') return finishTask(x.task, () => saveList(state.data, 'work', closeTask(work(), x.task.id, { by, now: at }), `Closed the task ${x.title}`.slice(0, 120)));
+  const by = myName(), at = Math.floor(Date.now() / 1000), save = (change, note, subject) => saveList(state.data, 'work', change, note.slice(0, 120), subject);
+  // Someone may have it already, since the page was drawn: then their task is the one that is done.
+  const has = () => openFor(state.data.settings.work || [], x.suggestion || { issue: x.id }), past = () => { say(PAST.text); return true; };
+  if (!has() && !findItem(siteInbox(), x.id)) return past();
+  if (x.source === 'fixed') { const got = await finishTask(x.task, () => save(l => l.some(t => t.id === x.task.id && t.state === 'open') ? closeTask(l, x.task.id, { by, now: at }) : null, `Closed the task ${x.title}`)); return got === 'past' ? past() : !!got; }
   if (x.source === 'check') { const cut = x.id.lastIndexOf(':'); return !!await (await import('./repair.js')).askRepair({ title: `${x.title}, ${x.name}`, serial: x.id.slice(0, cut), checks: [x.check], ok: 'Mark done' }); }
-  if (x.source === 'george') { const got = await takeOn(state.data, x, { by, owner: by }); if (!got?.task) return !!got; await saveList(state.data, 'work', closeTask(work(), got.task.id, { by, now: at }), `Done: ${x.title}`.slice(0, 120)); return true; }
-  await saveList(state.data, 'work', settleItem(work(), x, { by, now: at }), `Done: ${x.title}${x.name ? `, ${x.name}` : ''}`.slice(0, 120), x.source === 'order' ? `job:${x.id.slice(6)}` : null);
+  if (x.source === 'george') { const got = has() ? { past: true } : await takeOn(state.data, x, { by, owner: by }), t = got?.past ? has() : got?.task; if (!got || got.wrong) return !!got;
+    if (!t) return past(); await save(l => closeTask(l, t.id, { by, now: at }), `Done: ${x.title}`); if (got.past) say(`Closed: ${t.title}`); return true; }
+  await save(l => settleItem(l, x, { by, now: at }), `Done: ${x.title}${x.name ? `, ${x.name}` : ''}`, x.source === 'order' ? `job:${x.id.slice(6)}` : null);
   return true;
 }
 // A row's next step (work-page.js runStep), a task made here being in this person's name; then the page drawn again, with the
@@ -584,7 +588,7 @@ ${setupHtml()}`, 'home'); }
   const w = wins({ output: out.hours, robots: state.robots.map(r => ({ name: nameOf(r), hours: r.hours })), cfg: state.site, now: end, partsPerCycle: ppc(), eurPerPart: ep, reasonsGiven, lostHours: lost });
   const trial = trialData();
   const B = siteInbox(), todo = [...B.action, ...B.review, ...B.approval], jobs = jobRows().filter(j => j.p.status !== 'done').slice(0, 3);
-  const next = state.robots.map(r => ({ r, s: serviceOf(r) })).filter(x => x.s?.dueAt).sort((a, b) => a.s.dueAt - b.s.dueAt)[0];
+  const next = state.robots.map(r => ({ r, s: serviceOf(r) })).filter(x => x.s?.dueAt).sort((a, b) => a.s.dueAt - b.s.dueAt)[0] || state.robots.map(r => ({ r, s: serviceOf(r) })).find(x => x.s?.unknown);
   const hr = +new Date(end * 1000).toLocaleString('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' });
   const hello = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
   const setup = setupSteps(), left = setup.filter(x => !x.done).length;
@@ -598,7 +602,7 @@ ${left && !setupHidden() ? `<div class="cards"><div class="sguide">${setupHtml(s
 <p class="cardfoot"><a class="btn secondary" href="#/jobs">${jobs.length ? 'All jobs' : 'Add a job'}</a></p></div></div>
 <div class="sechead"><h2 class="plainh">This week</h2></div>
 <div class="cards c3"><div><h2>Wins this week</h2>${w.length ? `<ul class="wins">${w.map(x => `<li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span><b>${esc(x.title)}</b><span class="small muted">${esc(x.detail)}</span></span></li>`).join('')}</ul>` : '<p class="small muted">Wins show here as the weeks build up: a best shift, more parts than last week, days without a safety stop.</p>'}</div>
-<div><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
+<div><h2>Next service</h2>${next ? `<p><b>${esc(nameOf(next.r))}</b>, ${next.s.overdue ? 'overdue' : next.s.unknown ? 'no date yet' : `about ${esc(dayOf(next.s.dueAt))}`}</p><p class="small muted">${next.s.says ? esc(next.s.says) : `${num(next.s.used)} of ${num(next.s.everyHours)} hours switched on since the last one`}.</p>` : '<p class="small muted"><a href="#/settings">Add your service interval</a> and the next due date shows here.</p>'}</div>
 ${trial ? `<div><h2>Since Halberd started</h2><p class="small muted">Week ${trial.week}, from ${esc(dayOf(trial.start))}.</p><ul class="hlist"><li id="trialFound" hidden></li>${trialLines(trial).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="small cardfoot"><a href="#/trial">Trial scorecard</a></p></div>` : `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>`}</div>
 <div class="cards ${trial ? 'c2' : 'c1'}"><div><h2>What happened</h2>${happenedHtml(5)}<p class="small cardfoot"><a href="#/timeline">See the timeline</a></p></div>
 ${trial ? `<div><h2>Tools</h2><ul class="hlinks"><li><a href="#/shifts">Sign off a shift</a></li><li><a href="#/handover">Shift handover sheet</a></li><li><a href="#/why">Why the program stopped</a></li><li><a href="#/explore">Explore your data</a></li><li><a href="#/notes">Notes from the floor</a></li><li><a href="#/tv">Shop-floor TV board</a></li><li><a href="#/apps">All apps and connections</a></li></ul></div>` : ''}</div>`, 'home', 'wide');
@@ -849,7 +853,7 @@ addEventListener('keydown', e => {
 const CMD = commandPages({ state, page, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, orderPlan, whyHours, home: homePage, busy, say, saveSettings, openJump, siteLog: () => siteLog(), tlNow: () => tlNow(),
   // The Tasks store and the rest of what the inbox is made from (command.js siteInbox), saved the way Tasks saves it.
   workView: kit => workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }), inboxMore, closedProblems,
-  markWaiting, work: () => state.data.settings.work || [], saveWork: (list, note) => saveList(state.data, 'work', list, note), myName });
+  markWaiting, work: () => state.data.settings.work || [], saveWork: (change, note) => saveList(state.data, 'work', change, note), myName });
 // Old addresses keep working: each opens the section it now belongs to.
 export const to = h => () => { location.replace(h); };
 // The count beside Tasks in the menu: everything in the inbox that needs someone.
@@ -861,7 +865,7 @@ function agentExtras(kit) {
   if (!state.site.noShifts) facts.push(['Shifts', sh.map(x => `${x.name} ${hh(x.from)} to ${hh(x.to)}`).join(', '), 'From Settings']);
   const pace = kit.actx.econ?.per?.find(x => x.bottleneck);
   if (pace) facts.push(['Sets the pace', pace.row.name, 'Worked out from cycle times']);
-  if (s.service?.everyHours) facts.push(['Service', `Every ${num(s.service.everyHours)} hours switched on`, 'From Settings']);
+  if (hasService(s.service)) facts.push(['Service', `Every ${[s.service.everyHours && `${num(s.service.everyHours)} hours switched on`, s.service.everyMonths && `${s.service.everyMonths} months`, s.service.everyCycles && `${num(s.service.everyCycles)} cycles`].filter(Boolean).join(' or ')}`, 'From Settings']);
   if (eurPart()) facts.push(['Part value', `€${eurPart().toFixed(2)}`, 'You set this in Settings']);
   const machines = state.machines?.length || 0, end = dataEnd();
   const sources = [[`Robot hourly summaries, ${state.robots.length} robot${state.robots.length === 1 ? '' : 's'}`, end ? `Latest ${when(end * 1000)}` : 'No data yet', state.robots.length ? 'ok' : 'watch']];

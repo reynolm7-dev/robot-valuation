@@ -19,7 +19,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { RtdeClient } from './rtde.mjs';
 import { identify, dashboard, programName } from './dashboard.mjs';
-import { summarise, toWire, fromWire, mergeSummaries, findings, SAFETY_MODE } from './rules.mjs';
+import { summarise, toWire, fromWire, mergeSummaries, findings, SAFETY_MODE, MIN_CYCLES } from './rules.mjs';
 import { Outbox, supabasePoster } from './outbox.mjs';
 
 export const VERSION = '0.2.0';
@@ -31,7 +31,6 @@ const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, 
 // sharing one site token write the same name each hour, and Halberd keeps only the first (one name per site).
 const whoOf = (robot, host) => slug(String(robot?.serial || host || 'robot')).slice(0, 40) || 'robot';
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
-const MIN_CYCLES = 10;   // fewer cycles than this in an hour is too few to compare cycle time and currents
 const EVENT_FIELDS = ['timestamp', 'robot_mode', 'safety_mode', 'runtime_state', 'speed_scaling', 'actual_q', 'actual_qd', 'actual_current', 'joint_temperatures'];
 
 export class Agent {

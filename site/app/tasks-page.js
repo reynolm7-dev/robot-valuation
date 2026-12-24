@@ -2,13 +2,13 @@
 // what was done. What other pages share with it (taking on a problem, the count in the menu) is in work-page.js. A task is a job
 // with a stage (engine/jobs.js): what it shows of one, and the filter, are in job-view.js.
 import { findingHref, isFinding, issueKey } from './engine/steps.js';
-import { dismiss, addTask, takeBack, reopenTask, madeBy, named } from './engine/work.js';
+import { dismiss, addTask, takeBack, reopenTask, openFor, madeBy, named } from './engine/work.js';
 import { countsText, settle, findItem, itemFor } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { mkSvg } from './marks.js';
 import { esc, when } from './api.js';
 import { ifHere } from './command.js';
-import { markWaiting, reasonForm, bindReason, leads, stepHtml, runStep } from './work-page.js';
+import { markWaiting, reasonForm, bindReason, leads, stepHtml, runStep, PAST } from './work-page.js';
 import { setDetail, approveJob, startJob, checkJob, tickStep, stageNote, byReadings, verdictOf, keepVerdicts, stepsLeft, filterKeys, parseFilter, filterQuery, passes } from './engine/jobs.js';
 import { stageLine, jobBlock, startedLine, detailFields, readDetail, filterBar } from './job-view.js';
 
@@ -28,9 +28,10 @@ export function workPage({ state, page, pageHead, words = n => String(n), say, s
   const first = state.data.demo ? Infinity : (state.robots || []).reduce((m, r) => r.hours.reduce((n, h) => Math.min(n, Date.parse(h.periodFrom) / 1000), m), Infinity);
   const since = Number.isFinite(first) ? first : null, found = record?.siteFindings().list || null;
   const verdict = t => found && t.state === 'done' ? verdictOf(t, found, { since }) : null;
-  // What the readings have completed is written down with whatever this page saves next.
-  const items = () => found ? keepVerdicts(state.data.settings.work || [], found, { since }) : state.data.settings.work || [];
-  const save = (list, note) => saveList(state.data, 'work', list, note);
+  // What the readings have completed is written down in whatever this page saves next.
+  const kept = list => found ? keepVerdicts(list, found, { since }) : list;
+  const items = () => kept(state.data.settings.work || []);
+  const save = (change, note, subject) => saveList(state.data, 'work', l => change(kept(l)), note.slice(0, 120), subject);   // change: the list as it stands, to the new one
   const who = myName();
   const assetOpts = rows.map(r => `<option value="${esc(r.href || '')}">${esc(r.name)}</option>`).join('');
 
@@ -127,8 +128,9 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
   const groupOf = el => el.closest('.wk-grp [id]').id;   // the window the row is in, named for its heading
   form.onsubmit = e => { e.preventDefault(); const f = new FormData(form);
     busy(form.querySelector('[type=submit]'), async () => {
-      try { const list = addTask(items(), { title: f.get('title'), owner: f.get('owner'), due: f.get('due'), href: f.get('href') || null }, { by: who, now: nowS() });
-        await save(setDetail(list, list[0].id, { ...readDetail(form), waits: f.has('waits') }), `Added the task ${String(f.get('title')).trim().slice(0, 80)}`); }
+      const input = { ...readDetail(form), waits: f.has('waits') };
+      try { await save(l => { const list = addTask(l, { title: f.get('title'), owner: f.get('owner'), due: f.get('due'), href: f.get('href') || null }, { by: who, now: nowS() });
+        return setDetail(list, list[0].id, input); }, `Added the task ${String(f.get('title')).trim().slice(0, 80)}`); }
       catch (x) { say(x.message, true); return; }
       say('Task added.'); redraw(); }); };
   // Every press that takes something on or finishes it (work-page.js runStep), on the item as it stands at the press.
@@ -143,22 +145,24 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
   document.querySelectorAll('.wk-list button[data-next]').forEach(el => el.onclick = () => press(el, el.dataset.item, el.dataset.next));
   document.querySelectorAll('[data-dismiss]').forEach(el => el.onclick = () => { const k = +el.dataset.dismiss, i = wait[k], box = el.closest('.wk-acts');
     box.outerHTML = `<div class="wk-acts">${reasonForm(k)}</div>`;
-    bindReason(document.querySelector(`[data-item="${CSS.escape(i.id)}"]`), async reason => { await save(dismiss(items(), i.suggestion, { by: who, now: nowS(), reason }), `Dismissed George's suggestion: ${i.title} (${reason})`.slice(0, 120));
-      say('Dismissed. George will not suggest it again for a month while it stays the same.'); redraw(); }, () => { redraw(); document.querySelector(`[data-dismiss="${k}"]`)?.focus(); }); });
+    bindReason(document.querySelector(`[data-item="${CSS.escape(i.id)}"]`), reason => busy(null, async () => { await save(l => dismiss(l, i.suggestion, { by: who, now: nowS(), reason }), `Dismissed George's suggestion: ${i.title} (${reason})`);
+      say('Dismissed. George will not suggest it again for a month while it stays the same.'); redraw(); }), () => { redraw(); document.querySelector(`[data-dismiss="${k}"]`)?.focus(); }); });
   // A listed problem leaves when it is answered, an order, a line or a service when it is dealt with; only George's own suggestions
   // can be dismissed, because dismissing one says nothing about a problem.
   document.querySelectorAll('[data-no]').forEach(el => el.onclick = () => press(el, wait[+el.dataset.no].id, 'answer', { answer: 'wrong' }));
   document.querySelectorAll('[data-settle]').forEach(el => el.onclick = () => { const i = wait[+el.dataset.settle];
-    busy(el, async () => { await saveList(state.data, 'work', settle(items(), i, { by: who, now: nowS() }), `Done: ${i.title}${i.name ? `, ${i.name}` : ''}`.slice(0, 120), i.source === 'order' ? `job:${i.id.slice(6)}` : null); say('Marked done.'); redraw(); }); });
+    busy(el, async () => { await save(l => settle(l, i, { by: who, now: nowS() }), `Done: ${i.title}${i.name ? `, ${i.name}` : ''}`, i.source === 'order' ? `job:${i.id.slice(6)}` : null); say('Marked done.'); redraw(); }); });
   document.querySelectorAll('[data-back]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.back);
-    busy(el, async () => { await save(takeBack(items(), t.issue), `Put back: ${t.title}`.slice(0, 120)); say('Put back. It needs someone again.'); redraw(); }); });
+    busy(el, async () => { const back = t && await save(l => { const left = takeBack(l, t.issue); return left.length < l.length ? left : null; }, `Put back: ${t.title}`); say(back ? 'Put back. It needs someone again.' : PAST.text); redraw(); }); });
   document.querySelectorAll('[data-reopen]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.reopen);
-    busy(el, async () => { await save(reopenTask(items(), t.id), `Reopened the task ${t.title}`.slice(0, 120)); say('Reopened.'); redraw(); }); });
+    busy(el, async () => { const back = t && await save(l => reopenTask(l, t.id), `Reopened the task ${t.title}`), has = !back && t && openFor(items(), t);
+      say(back ? 'Reopened.' : has ? 'Not reopened. There is already an open task for this, under Open.' : PAST.text); redraw();
+      if (has) queueMicrotask(() => document.querySelector(`[data-close="${CSS.escape(has.id)}"]`)?.focus()); }); });
 
   // A job's own moves (engine/jobs.js). Each saves one fact; a refusal says why and changes nothing. focus: where to put it.
   const move = async (el, id, make, note, told, focus) => {
     const t = items().find(x => x.id === id), group = groupOf(el);
-    try { await save(make(items()), `${note}: ${t?.title || ''}`.slice(0, 120)); } catch (x) { say(x.message, true); return false; }
+    try { await save(make, `${note}: ${t?.title || ''}`); } catch (x) { say(x.message, true); return false; }
     if (told) say(told);
     redraw(); queueMicrotask(() => (document.querySelector(focus) || document.querySelector(`[data-task="${CSS.escape(id)}"] :is(button, summary)`) || document.querySelector(`#${group} h2`))?.focus()); return true; };
   const by = () => ({ by: who, now: nowS() }), main = id => `[data-close="${CSS.escape(id)}"], [data-job-approve="${CSS.escape(id)}"]`;
@@ -170,7 +174,8 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
     el.disabled = true;
     if (!await move(el, id, l => tickStep(l, id, k, by(), on), on ? 'Ticked a step of' : 'Took back a tick on', '', `[data-job="${CSS.escape(id)}"][data-step="${k}"]`)) { el.disabled = false; el.checked = !on; el.focus(); } });
   document.querySelectorAll('[data-edit]').forEach(el => el.onsubmit = e => { e.preventDefault(); const id = el.dataset.edit, f = new FormData(el);
-    busy(el.querySelector('[type=submit]'), () => move(el, id, l => setDetail(l, id, { ...readDetail(el), owner: f.get('owner'), due: f.get('due') }), 'Changed the job', 'Saved.', `[data-task="${CSS.escape(id)}"] .jb-edit > summary`)); });
+    const input = { ...readDetail(el), owner: f.get('owner'), due: f.get('due') };
+    busy(el.querySelector('[type=submit]'), () => move(el, id, l => setDetail(l, id, input), 'Changed the job', 'Saved.', `[data-task="${CSS.escape(id)}"] .jb-edit > summary`)); });
   document.querySelectorAll('[data-filter]').forEach(el => el.onchange = () => { const k = el.dataset.filter; setFilter({ ...chosen, [k]: el.value }, `[data-filter="${k}"]`); });
   const clear = document.getElementById('jbClear');
   if (clear) clear.onclick = () => setFilter({}, '.jb-filterbox > summary');

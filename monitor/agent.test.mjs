@@ -7,6 +7,7 @@ import http from 'node:http';
 import { Agent } from './agent.mjs';
 import { supabasePoster } from './outbox.mjs';
 import { fromWire, mergeSummaries, summarise } from './rules.mjs';
+import { signalEpisodes, CLOSES } from './episodes.mjs';
 
 const HOME = [0, -1.57, 1.57, -1.57, -1.57, 0], AWAY = [0.6, -1.2, 1.6, -1.97, -1.57, 0.6];
 // Same fake 10 Hz robot as rules.test.mjs, with wall-clock timestamps.
@@ -171,4 +172,26 @@ test('an unreadable outbox file is set aside instead of blocking the rest', asyn
   assert.equal(await a.outbox.flush(async (k, n) => { got.push(n); return 'ok'; }), 2);
   assert.deepEqual(got, ['summary-20270101T000000Z-x.json', 'summary-20270101T020000Z-x.json']);
   assert.ok(fs.existsSync(path.join(dir, 'rejected', 'summary-20270101T010000Z-x.json')));
+});
+
+// The monitor uploads only what an hour flagged, so the app has to tell "judged and normal" from "not judged" itself.
+test('a problem in the hours the monitor uploads closes once enough later hours were judged normal', () => {
+  const dir = tmp(), a = new Agent({ dir, site: 't', host: 'x', baselineDays: 200 / 86400 }, { log: () => {} });
+  let k = 0;
+  const hour = (amps = 1, cycles = 30) => {
+    const all = [...robot({ cycles, t0: 1_800_000_000 + 150 * k++, amps })];
+    all.forEach(s => a.ingest(s));
+    return JSON.parse(fs.readFileSync(path.join(dir, 'outbox', a.closeChunk(all.at(-1).timestamp * 1000 + 50))));
+  };
+  const hours = [hour(), hour()];
+  for (let i = 0; i < 8; i++) hours.push(hour(1.5));
+  const some = () => signalEpisodes(hours).find(e => e.check === 'Shoulder joint current');
+  assert.deepEqual([some().open, some().hours, some().judged], [true, 8, 8]);
+  for (let i = 0; i < 30; i++) hours.push(hour(1, 3));                        // too few cycles to compare currents: not judged
+  assert.deepEqual([some().open, some().judged], [true, 8]);
+  for (let i = 0; i < CLOSES - 1; i++) hours.push(hour());
+  assert.ok(hours.at(-1).findings.every(f => f.level !== 'ok'), 'the upload has no ok entry');
+  assert.equal(some().open, true);
+  hours.push(hour());
+  assert.equal(some().open, false);
 });
