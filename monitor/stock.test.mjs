@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { levels, readStockCsv, planImport, materialCheck, usedByOrder, suppliers, suggestions, received, orderText, spareNeeds, attention, stockValue } from './stock.mjs';
+import { levels, readStockCsv, planImport, materialCheck, usedByOrder, suppliers, suggestions, received, orderText, spareNeeds, attention, stockValue, coverText } from './stock.mjs';
 
 const DAY = 86400, T = Date.parse('2027-01-11T06:00:00Z') / 1000;
 const bar = { id: 'bar', name: 'Steel bar', unit: 'm', use: 'material', min: 20, place: 'Rack A', supplier: 'Example Metals', cost: 4, costBasis: 'paid', leadDays: 5 };
@@ -115,11 +115,12 @@ const spare = { id: 'sh', name: 'Shoulder unit', use: 'spare', unit: 'pc', leadD
 test('a robot part is ordered in time from the item’s lead time, never an invented one', () => {
   const site = [{ joint: 'Shoulder', part: 'Shoulder unit', leadTimeWeeks: 9 }], robots = [{ serial: 'a', name: 'Cell 2', trend }];
   const at = (items, more = {}) => spareNeeds({ robots, settings: site, items, moves: [], ...more })[0];
-  assert.deepEqual([at([]).state, at([]).part, at([]).leadDays], ['unlisted', 'Shoulder unit', null]);
-  assert.deepEqual([at([{ ...spare, leadDays: null }]).state, at([{ ...spare, leadDays: null }]).orderInWeeks], ['nolead', null]);
-  const x = at([spare]);
+  assert.deepEqual([at([]).state, at([]).part, at([]).leadDays], ['unlisted', 'Shoulder unit', 63]);
+  const none = spareNeeds({ robots, settings: [{ joint: 'Shoulder', part: 'Shoulder unit' }], items: [{ ...spare, leadDays: null }], moves: [{ item: 'sh', why: 'count', qty: 0, at: T }] })[0];
+  assert.deepEqual([none.state, none.orderInWeeks], ['nolead', null]);
+  const counted0 = [{ item: 'sh', why: 'count', qty: 0, at: T }], x = at([spare], { moves: counted0 });
   assert.deepEqual([x.state, x.orderInWeeks, x.weeksLeft, x.joints[0].robot], ['order', 0, 4, 'Cell 2']);
-  assert.equal(at([{ ...spare, leadDays: 7 }]).orderInWeeks, 2);
+  assert.equal(at([{ ...spare, leadDays: 7 }], { moves: counted0 }).orderInWeeks, 2);
   assert.equal(at([spare], { moves: [{ item: 'sh', why: 'count', qty: 1, at: T }] }).state, 'have');
   assert.equal(at([spare], { purchases: [{ item: 'sh', qty: 1, state: 'ordered' }] }).state, 'coming');
 });
@@ -127,8 +128,9 @@ test('a robot part is ordered in time from the item’s lead time, never an inve
 test('attention: short, low, a robot part to order, a request waiting and a late delivery', () => {
   const low = { ...bar, id: 'oil', name: 'Coolant', min: 10 };
   const check = materialCheck({ orders, parts, items: [bar, low], moves: [...counted(50), move('count', 3, T, { item: 'oil' })], hours });
+  const none = [{ item: 'sh', why: 'count', qty: 0, at: T }];
   const list = attention({ items: [bar, low, spare], moves: [...counted(50), move('count', 3, T, { item: 'oil' })], check, now: T,
-    spares: spareNeeds({ robots: [{ serial: 'a', name: 'Cell 2', trend }], settings: [{ joint: 'Shoulder', part: 'Shoulder unit' }], items: [spare], moves: [] }),
+    spares: spareNeeds({ robots: [{ serial: 'a', name: 'Cell 2', trend }], settings: [{ joint: 'Shoulder', part: 'Shoulder unit' }], items: [spare], moves: none }),
     purchases: [{ id: 'q', item: 'oil', name: 'Coolant', qty: 5, unit: 'l', state: 'draft' }, { id: 'r', item: 'x', name: 'Film', qty: 2, unit: 'rolls', state: 'ordered', expected: '2027-01-05' }] });
   assert.deepEqual(list.map(x => [x.id, x.sev]), [['stock:short:bar', 'crit'], ['stock:spare:Shoulder unit', 'crit'], ['stock:approve:q', 'warn'], ['stock:late:r', 'warn']]);
   assert.ok(list.every(x => x.source === 'stock' && x.title && x.fact && x.next && x.href.startsWith('#/stock')));
@@ -149,4 +151,66 @@ test('each demo factory has something running short, something covered by a deli
     assert.equal(u.rows.find(r => r.order === 'j2').used, u.rows.find(r => r.order === 'j2').expected, factory);
     assert.ok(s.item.every(i => s['stock-move'].some(m => m.item === i.id && m.why === 'count')), factory);
   }
+});
+
+const iso = t => new Date(t * 1000).toISOString().slice(0, 10);
+const need100 = [{ id: 'j1', name: 'Bearing caps', left: 1000 }];
+const ordered = expected => [{ id: 'po', item: 'bar', qty: 90, unit: 'm', name: 'Steel bar', state: 'ordered', expected }];
+
+test('an overdue delivery does not count as coming in time: it keeps its old date and the check says what holds without it', () => {
+  for (const h of [[], [{ at: T + DAY, id: 'j1', parts: 1000 }]]) {
+    const r = materialCheck({ orders: need100, parts, items: [bar], moves: counted(10), hours: h, purchases: ordered(iso(T - 9 * DAY)), now: T }).rows[0];
+    assert.deepEqual([r.state, r.short, r.overdue, r.overdueSince, r.expected, r.onOrder], ['short', 90, 90, iso(T - 9 * DAY), null, 90]);
+    const a = attention({ items: [bar], moves: counted(10), purchases: ordered(iso(T - 9 * DAY)), check: { rows: [r] }, now: T })[0];
+    assert.match(a.fact, /90 m was expected on .* and has not come, so it is not counted/);
+    assert.equal(a.next, 'Chase the overdue delivery.');
+  }
+});
+test('a delivery with no date is not counted and never gives a date', () => {
+  for (const h of [[], [{ at: T + DAY, id: 'j1', parts: 1000 }]]) {
+    const r = materialCheck({ orders: need100, parts, items: [bar], moves: counted(10), hours: h, purchases: ordered(null), now: T }).rows[0];
+    assert.deepEqual([r.state, r.short, r.undated, r.expected, r.shortAt], ['short', 90, 90, null, h.length ? T + DAY : null]);
+  }
+});
+test('a delivery that covers use the plan has no date for is marked so', () => {
+  const r = materialCheck({ orders: need100, parts, items: [bar], moves: counted(10), purchases: ordered(iso(T + DAY)), now: T }).rows[0];
+  assert.deepEqual([r.state, r.dateUnknown], ['covered', true]);
+});
+test('uncounted or unchecked material is not known, never enough', () => {
+  const ok = materialCheck({ orders: [orders[0]], parts, items: [bar], moves: counted(100), hours });
+  assert.equal(coverText(ok), 'What is in stock and on order covers the open orders.');
+  const not = materialCheck({ orders: [orders[0]], parts, items: [bar], moves: [], hours });
+  assert.equal(coverText(not), 'Not known whether stock covers the open orders: 1 material has not been counted.');
+  const some = materialCheck({ orders, parts, items: [bar], moves: counted(100), hours });
+  assert.equal(coverText(some), 'Not known whether stock covers the open orders: 1 order has no material listed.');
+  const both = materialCheck({ orders: [...orders, orders[1]], parts, items: [bar], moves: counted(5), hours });
+  assert.equal(coverText(both), '1 material runs short for the open orders. For the rest it is not known: 2 orders have no material listed.');
+  assert.match(coverText(materialCheck({ orders: [orders[0]], parts: [{ name: 'Bearing caps', material: [{ item: 'gone', qty: 1 }] }], items: [bar], moves: [] })), /^Not known .*not in the stock list/);
+  assert.equal(coverText(materialCheck({ orders: [], parts, items: [bar], moves: [] })), 'No open order needs material.');
+});
+test('a file that gives another unit than the kept item is refused for that row', () => {
+  const p = planImport(readStockCsv('name,unit,qty\nSteel bar,mm,5000\nsteel BAR 2,M,1').rows, [bar, { ...bar, id: 'b2', name: 'Steel bar 2' }]);
+  assert.equal(p.items.length, 1);
+  assert.equal(p.items[0].item.unit, 'm');
+  assert.match(p.rows[0].errors[0], /kept in m, the file says mm/);
+});
+test('a point or comma before three figures groups thousands only after 1 to 3 figures that are not 0', () => {
+  const semi = readStockCsv('name;qty;price\nX;0.125;0.125\nY;1.200;1234.567').rows;
+  assert.deepEqual(semi.map(r => [r.qty, r.cost]), [[0.125, 0.125], [1200, 1234.567]]);
+  const comma = readStockCsv('name,qty,price\nX,"0,125","1,200"\nY,"1234,567",1').rows;
+  assert.deepEqual(comma.map(r => [r.qty, r.cost]), [[0.125, 1200], [1234.567, 1]]);
+});
+test('a spare takes the delivery time on the item, else the one in Settings the robot report uses', () => {
+  const robots = [{ serial: 'a', name: 'Cell 2', trend }], settings = [{ joint: 'Shoulder', part: 'Shoulder unit', leadTimeWeeks: 2 }], moves = [{ item: 'sh', why: 'count', qty: 0, at: T }];
+  const own = spareNeeds({ robots, settings, items: [spare], moves })[0], set = spareNeeds({ robots, settings, items: [{ ...spare, leadDays: null }], moves })[0];
+  assert.deepEqual([own.leadDays, own.leadFrom, set.leadDays, set.leadFrom, set.state, set.orderInWeeks], [28, 'item', 14, 'settings', 'order', 1]);
+  assert.equal(spareNeeds({ robots, settings, items: [], moves })[0].leadDays, 14);
+});
+test('a spare nobody counted is not taken to be none', () => {
+  const s = spareNeeds({ robots: [{ serial: 'a', name: 'Cell 2', trend }], settings: [], items: [{ ...spare, name: 'Shoulder joint drive' }], moves: [] })[0];
+  assert.equal(s.state, 'uncounted');
+  assert.equal(attention({ spares: [s], now: T })[0].title, 'It has not been counted');
+});
+test('a kind column that names something else does not turn a robot part into material', () => {
+  assert.deepEqual(readStockCsv('name,category\nA,Fasteners\nB,Raw material\nC,Robot spare').rows.map(r => r.use), [undefined, 'material', 'spare']);
 });

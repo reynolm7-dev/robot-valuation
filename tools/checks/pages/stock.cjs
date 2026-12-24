@@ -42,6 +42,10 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.reload(); await p.waitForSelector('#stCount', { timeout: 15000 });
     ok(/^496 m in stock/.test(await text('#page .plead')), `${width}: the count and the waste survive a reload`);
 
+    await go('#/stock/buying', '#stSpare');
+    while (await p.locator('.st-list [data-cancel]').count()) { const n = await p.locator('.st-list [data-cancel]').count(); await p.locator('.st-list [data-cancel]').first().click(); await p.waitForFunction(n => document.querySelectorAll('.st-list [data-cancel]').length < n, n); }
+    const sugg = await p.locator('.st-list [data-draft]').count(), solid = await p.locator('#page .st button:not(.secondary):not(.quiet):not(.linkbtn):not(.qtip)').count();
+    ok(sugg >= 2 && solid === 1, `${width}: one solid button on Buying with several suggestions`, `${sugg} suggestions, ${solid} solid`);
     await go('#/stock/material', '#stMat'); await fits('material for orders');
     ok(/Enough|Short|Runs short/.test(await text('#page .st-table')), `${width}: each material has its answer`);
     await go('#/stock/count', '#stCounts'); await fits('the count sheet');
@@ -52,6 +56,10 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(/Left out\. It has no name/.test(await text('#stOut')) && /"two" is not a number/.test(await text('#stOut')), `${width}: bad rows are named with why`);
     await fits('reading a file in');
     await p.click('#stKeep'); await p.waitForSelector('#stList');
+    await go('#/stock/read', '#stCheck'); ok(await p.locator('#page .phead .prov.simulated').count() === 1, `${width}: the demo's other views say simulated`);
+    await p.fill('#stText', 'name,unit,qty\nHex bolt M8,box,3'); await p.click('#stCheck'); await p.waitForSelector('#stKeep');
+    ok(/kept in pc, the file says box/.test(await text('#stOut')) && await p.locator('#stKeep').isDisabled(), `${width}: another unit is refused`);
+    await go('#/stock', '#stList');
     await p.reload(); await p.waitForSelector('#stList', { timeout: 15000 });
     ok(await p.locator('#page tr', { hasText: 'Hex bolt M8' }).count() === 1, `${width}: what was read in survives a reload`);
     await go('#/stock/new', '#stItem'); await fits('adding an item');
