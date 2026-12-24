@@ -1,13 +1,13 @@
 // The Tasks page (#/tasks), loaded when it is first opened: everything in the inbox that needs a person, the open tasks and
 // what was done. What other pages share with it (taking on a problem, the count in the menu) is in work-page.js.
 import { findingHref, isFinding, issueKey } from './engine/steps.js';
-import { dismiss, addTask, takeBack, reopenTask, madeBy, named } from './engine/work.js';
+import { dismiss, addTask, takeBack, reopenTask, openFor, madeBy, named } from './engine/work.js';
 import { countsText, settle, findItem, itemFor } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { mkSvg } from './marks.js';
 import { esc, when } from './api.js';
 import { ifHere } from './command.js';
-import { markWaiting, reasonForm, bindReason, leads, stepHtml, runStep } from './work-page.js';
+import { markWaiting, reasonForm, bindReason, leads, stepHtml, runStep, PAST } from './work-page.js';
 
 // A YYYY-MM-DD date as "14 January 2027".
 const longDay = d => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -19,7 +19,7 @@ export function workPage({ state, page, pageHead, words = n => String(n), say, s
   const B = box(kit), v = B.view, wait = [...B.action, ...B.review, ...B.approval];
   markWaiting(B.counts);
   const items = () => state.data.settings.work || [];
-  const save = (list, note) => saveList(state.data, 'work', list, note);
+  const save = (change, note, subject) => saveList(state.data, 'work', change, note.slice(0, 120), subject);   // change: the list as it stands, to the new one
   const who = myName();
   const assetOpts = rows.map(r => `<option value="${esc(r.href || '')}">${esc(r.name)}</option>`).join('');
 
@@ -89,7 +89,7 @@ ${group('wkDone', 'Done', v.done, doneRow, 'Nothing closed yet.')}
   const groupOf = el => el.closest('.wk-grp [id]').id;   // the window the row is in, named for its heading
   form.onsubmit = e => { e.preventDefault(); const f = new FormData(form);
     busy(form.querySelector('[type=submit]'), async () => {
-      try { await save(addTask(items(), { title: f.get('title'), owner: f.get('owner'), due: f.get('due'), href: f.get('href') || null }, { by: who, now: nowS() }), `Added the task ${String(f.get('title')).trim().slice(0, 80)}`); }
+      try { await save(l => addTask(l, { title: f.get('title'), owner: f.get('owner'), due: f.get('due'), href: f.get('href') || null }, { by: who, now: nowS() }), `Added the task ${String(f.get('title')).trim().slice(0, 80)}`); }
       catch (x) { say(x.message, true); return; }
       say('Task added.'); redraw(); }); };
   // Every press that takes something on or finishes it (work-page.js runStep), on the item as it stands at the press.
@@ -104,15 +104,17 @@ ${group('wkDone', 'Done', v.done, doneRow, 'Nothing closed yet.')}
   document.querySelectorAll('.wk-list button[data-next]').forEach(el => el.onclick = () => press(el, el.dataset.item, el.dataset.next));
   document.querySelectorAll('[data-dismiss]').forEach(el => el.onclick = () => { const k = +el.dataset.dismiss, i = wait[k], box = el.closest('.wk-acts');
     box.outerHTML = `<div class="wk-acts">${reasonForm(k)}</div>`;
-    bindReason(document.querySelector(`[data-item="${CSS.escape(i.id)}"]`), async reason => { await save(dismiss(items(), i.suggestion, { by: who, now: nowS(), reason }), `Dismissed George's suggestion: ${i.title} (${reason})`.slice(0, 120));
-      say('Dismissed. George will not suggest it again for a month while it stays the same.'); redraw(); }, () => { redraw(); document.querySelector(`[data-dismiss="${k}"]`)?.focus(); }); });
+    bindReason(document.querySelector(`[data-item="${CSS.escape(i.id)}"]`), reason => busy(null, async () => { await save(l => dismiss(l, i.suggestion, { by: who, now: nowS(), reason }), `Dismissed George's suggestion: ${i.title} (${reason})`);
+      say('Dismissed. George will not suggest it again for a month while it stays the same.'); redraw(); }), () => { redraw(); document.querySelector(`[data-dismiss="${k}"]`)?.focus(); }); });
   // A listed problem leaves when it is answered, an order, a line or a service when it is dealt with; only George's own suggestions
   // can be dismissed, because dismissing one says nothing about a problem.
   document.querySelectorAll('[data-no]').forEach(el => el.onclick = () => press(el, wait[+el.dataset.no].id, 'answer', { answer: 'wrong' }));
   document.querySelectorAll('[data-settle]').forEach(el => el.onclick = () => { const i = wait[+el.dataset.settle];
-    busy(el, async () => { await saveList(state.data, 'work', settle(items(), i, { by: who, now: nowS() }), `Done: ${i.title}${i.name ? `, ${i.name}` : ''}`.slice(0, 120), i.source === 'order' ? `job:${i.id.slice(6)}` : null); say('Marked done.'); redraw(); }); });
+    busy(el, async () => { await save(l => settle(l, i, { by: who, now: nowS() }), `Done: ${i.title}${i.name ? `, ${i.name}` : ''}`, i.source === 'order' ? `job:${i.id.slice(6)}` : null); say('Marked done.'); redraw(); }); });
   document.querySelectorAll('[data-back]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.back);
-    busy(el, async () => { await save(takeBack(items(), t.issue), `Put back: ${t.title}`.slice(0, 120)); say('Put back. It needs someone again.'); redraw(); }); });
+    busy(el, async () => { const back = t && await save(l => { const left = takeBack(l, t.issue); return left.length < l.length ? left : null; }, `Put back: ${t.title}`); say(back ? 'Put back. It needs someone again.' : PAST.text); redraw(); }); });
   document.querySelectorAll('[data-reopen]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.reopen);
-    busy(el, async () => { await save(reopenTask(items(), t.id), `Reopened the task ${t.title}`.slice(0, 120)); say('Reopened.'); redraw(); }); });
+    busy(el, async () => { const back = t && await save(l => reopenTask(l, t.id), `Reopened the task ${t.title}`), has = !back && t && openFor(items(), t);
+      say(back ? 'Reopened.' : has ? 'Not reopened. There is already an open task for this, under Open.' : PAST.text); redraw();
+      if (has) queueMicrotask(() => document.querySelector(`[data-close="${CSS.escape(has.id)}"]`)?.focus()); }); });
 }

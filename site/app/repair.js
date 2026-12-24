@@ -14,6 +14,8 @@ import { requestFor, earlierOn } from './engine/approvals.js';
 const WHAT = ['Adjusted or reset', 'Replaced a part', 'Cleaned', 'Changed the program', 'Something else'], NOTHING = 'Nothing was done';
 const nowS = () => Math.floor(Date.now() / 1000);
 const clock = (t, timeZone) => new Date(t * 1000).toLocaleString('sv-SE', { timeZone }).slice(0, 16).replace(' ', 'T');
+// A finding with what people have said about it as the list has it now, not as it was when the page was drawn.
+export const asKept = (f, kept) => ({ ...f, stored: kept.find(x => x.id === (f.stored?.id || f.id)) });
 // Where the activity log files it: on the robot's timeline, or the site's for a machine.
 export const logSubject = serial => /^[A-Za-z0-9._-]{1,60}$/.test(serial) ? `robot:${serial}` : 'site';
 
@@ -40,17 +42,17 @@ export function askRepair(x) {
     // "Nothing was done" has no time and no cost.
     f.onchange = () => { const none = f.what.value === NOTHING; for (const n of ['note', 'at', 'labourH', 'partsEur']) f[n].disabled = none; };
     f.onsubmit = async e => {
-      e.preventDefault();
-      const s = state.data.settings, now = nowS(), work = s.work || [], fixes = s.fixes || [], err = f.querySelector('.fixerr'); err.textContent = '';
+      e.preventDefault(); if (go.hasAttribute('aria-busy')) return;   // one press, one repair
+      const now = nowS(), err = f.querySelector('.fixerr'); err.textContent = '';
       go.setAttribute('aria-busy', 'true');
       try {
         if (f.what.value === NOTHING) {
-          await saveLists(state.data, { work: x.checks.reduce((l, c) => takeBack(l, `${x.serial}:${c}`), work) }, `Closed with nothing done: ${x.title}`, logSubject(x.serial));
+          await saveLists(state.data, s => ({ work: x.checks.reduce((l, c) => takeBack(l, `${x.serial}:${c}`), s.work || []) }), `Closed with nothing done: ${x.title}`, logSubject(x.serial));
           end({ nothing: true }); say('Task closed. No repair is recorded.'); return;
         }
         const at = f.at.value === opened ? now : f.at.value ? Date.parse(onFactoryClock(f.at.value, tz)) / 1000 : NaN;
-        const next = recordRepair({ work, fixes }, { serial: x.serial, checks: x.checks, l: x.l || found[0]?.worst, what: f.what.value, note: f.note.value, labourH: f.labourH.value, partsEur: f.partsEur.value, at, after }, { by: myName(), now });
-        await saveLists(state.data, next, `Repaired: ${x.title}. ${f.what.value}${f.note.value.trim() ? `: ${f.note.value.trim()}` : ''}`, logSubject(x.serial));
+        const r = { serial: x.serial, checks: x.checks, l: x.l || found[0]?.worst, what: f.what.value, note: f.note.value, labourH: f.labourH.value, partsEur: f.partsEur.value, at, after };
+        await saveLists(state.data, s => recordRepair({ work: s.work, fixes: s.fixes }, r, { by: myName(), now }), `Repaired: ${x.title}. ${f.what.value}${f.note.value.trim() ? `: ${f.note.value.trim()}` : ''}`, logSubject(x.serial));
         end({ at, what: f.what.value }); say('Recorded. Halberd now reads the running hours after it, and says whether it held.');
       } catch (x2) { err.textContent = plain(x2).message; go.removeAttribute('aria-busy'); }
     };
@@ -61,8 +63,8 @@ export function askRepair(x) {
 // "Is it a real problem?": asked before anyone takes on a problem nobody has confirmed, wherever that happens. One press answers:
 // "Yes" saves at once, the other two first ask for a few words. x: an item of the inbox. answer: what they already said, so it
 // opens on that answer's words. owner, due: what the page has already been given. Resolves { by } when there is nothing to ask:
-// who answered before, or '' (with past: true when an answer was given, as it can't be kept). Else { findings, wrong, owner, due }
-// with the answer still to be saved, or null when it was left.
+// who answered before, or '' (with past: true when an answer was given, as it can't be kept). Else { answer, wrong, owner, due },
+// answer(findings) being the list with the answer in it, still to be saved, or null when it was left.
 export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
   const { list } = siteFindings(), f = findFinding(list, x.id);
   if (!f || f.state !== 'new') return Promise.resolve({ by: f?.stored?.answer ? f.stored.by || 'someone' : '', ...(answer && { past: true }) });
@@ -83,9 +85,10 @@ export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
       if (step) { [why.querySelector('span').textContent, go.textContent] = more[step]; form.cause.focus(); } };
     const answered = a => {
       try {
-        const findings = answerFinding(state.data.settings.findings || [], f, { answer: a, cause: more[a] ? form.cause.value : '', by: myName(), now: nowS() }, list);
+        const said = { answer: a, cause: more[a] ? form.cause.value : '', by: myName(), now: nowS() }, answer = kept => answerFinding(kept, asKept(f, kept), said, list);
+        answer([]);   // says what is missing while the question is still open
         form.querySelectorAll('button').forEach(b => { b.disabled = true; });
-        end({ findings, wrong: a === 'wrong', owner: form.owner.value.trim(), due: form.due.value });
+        end({ answer, wrong: a === 'wrong', owner: form.owner.value.trim(), due: form.due.value });
       } catch (er) { err.textContent = er.message; }
     };
     form.noValidate = true;

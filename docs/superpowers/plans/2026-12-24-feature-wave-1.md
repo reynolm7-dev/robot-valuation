@@ -83,47 +83,47 @@ Each area: engine first with failing unit tests, then the page, then a browser c
 - [ ] **Done and sent:** marks an order finished, then sent
 
 ### 4. Flow (`flow.mjs`, `flow-page.js`)
-- [ ] **Route through the factory:** the steps each part takes and the cells that can do them (owns `part`)
-- [ ] **Output forecast:** where the shift and the week will end at this pace, with its range
-- [ ] **Work in progress:** what waits between stations and for how long, worked out from counts, saying how sure it is
-- [ ] **Replay a shift:** a past shift played back on the map
-- [ ] **Instructions and procedures:** the right instruction beside the job and the machine, as text or a link
-- [ ] **Links between things:** a robot's gripper, machine, line, orders and parts, on its record
+- [x] **Route through the factory:** the steps each part takes and the cells that can do them (owns `part`)
+- [x] **Output forecast:** where the shift and the week will end at this pace, with its range
+- [x] **Work in progress:** what waits between stations and for how long, worked out from counts, saying how sure it is
+- [x] **Replay a shift:** a past shift played back on the map
+- [x] **Instructions and procedures:** the right instruction beside the job and the machine, as text or a link
+- [x] **Links between things:** a robot's gripper, machine, line, orders and parts, on its record
 
 ### 5. Stock and purchasing (`stock.mjs`, `stock-page.js`)
-- [ ] **Stock list, read in** from a CSV file, with a preview before it is saved
-- [ ] **Stock counts** by place, and what runs low
-- [ ] **Material check:** the coming weeks' orders against stock, and what runs short and when
-- [ ] **Material used by order,** and what was wasted
-- [ ] **Suppliers:** prices, delivery times and record of delivering on time
-- [ ] **Purchase requests and orders:** a request, a yes through `askApproval`, ordered by a person outside Halberd, then received
-- [ ] **Robot parts in time:** drafts the request for a part that wear says is running out
+- [x] **Stock list, read in** from a CSV file, with a preview before it is saved
+- [x] **Stock counts** by place, and what runs low
+- [x] **Material check:** the coming weeks' orders against stock, and what runs short and when
+- [x] **Material used by order,** and what was wasted
+- [x] **Suppliers:** prices, delivery times and record of delivering on time
+- [x] **Purchase requests and orders:** a request, a yes through `askApproval`, ordered by a person outside Halberd, then received
+- [x] **Robot parts in time:** drafts the request for a part that wear says is running out
 
 ### 6. Quality (`quality.mjs`, `quality-page.js`)
-- [ ] **Inspection results** read from a file, matched to the readings and kept
-- [ ] **Quality record:** good, scrap and the reasons for each order
-- [ ] **Certificates** with a warning a month before one runs out
-- [ ] **Inspection plans:** what to check, how often and against which limit
-- [ ] **Drift in measured sizes:** a chart, and a warning before a size leaves tolerance
-- [ ] **Failures and rework,** **batch trace** from material to customer, and **quality hold** that a named person clears
+- [x] **Inspection results** read from a file, matched to the readings and kept
+- [x] **Quality record:** good, scrap and the reasons for each order
+- [x] **Certificates** with a warning a month before one runs out
+- [x] **Inspection plans:** what to check, how often and against which limit
+- [x] **Drift in measured sizes:** a chart, and a warning before a size leaves tolerance
+- [x] **Failures and rework,** **batch trace** from material to customer, and **quality hold** that a named person clears
 
 ### 7. Profit (`profit.mjs`, `profit-page.js`)
-- [ ] **Cost of each order** from its hours and cells
-- [ ] **Floor price:** the least to charge for a part made before
-- [ ] **Whole-factory costs:** wages, rent, materials and outside work beside the robots' own
-- [ ] **Profit by order, product and line**
-- [ ] **Leases and loans** from the contract
-- [ ] **First-hour setup:** shifts, closed days, the cost of a stopped hour, the paid hours each robot replaced
-- [ ] **The next robot** and **plan against result:** cost and payback from the hours the first one really ran, then what it returned
+- [x] **Cost of each order** from its hours and cells
+- [x] **Floor price:** the least to charge for a part made before
+- [x] **Whole-factory costs:** wages, rent, materials and outside work beside the robots' own
+- [x] **Profit by order, product and line**
+- [x] **Leases and loans** from the contract
+- [x] **First-hour setup:** shifts, closed days, the cost of a stopped hour, the paid hours each robot replaced
+- [x] **The next robot** and **plan against result:** cost and payback from the hours the first one really ran, then what it returned
 
 ### 8. People and safety records (`people.mjs`, `safetylog.mjs`, `people-page.js`)
-- [ ] **Team and skills:** who can run, set up and repair each machine, and where only one person can
-- [ ] **Incidents and near misses:** what happened, who looked into it, what changed. Few personal details, and it says so
-- [ ] **Risk assessments** beside each cell, with a review date
-- [ ] **Safety report:** a month on one page, to print
-- [ ] **Tooling and settings log,** **maker's limits** against real loads and hours, and the **life record** (installed, warranty, service, retired), on each robot's record
-- [ ] **Service by date or cycles** as well as hours
-- [ ] **Acceptance tests** for a new cell, and who signed them
+- [x] **Team and skills:** who can run, set up and repair each machine, and where only one person can
+- [x] **Incidents and near misses:** what happened, who looked into it, what changed. Few personal details, and it says so
+- [x] **Risk assessments** beside each cell, with a review date
+- [x] **Safety report:** a month on one page, to print
+- [ ] **Tooling and settings log,** **maker's limits** against real loads and hours, and the **life record** (installed, warranty, service, retired), on each robot's record (Done on the arms' records. Humanoid and mobile robot records have no block yet.)
+- [x] **Service by date or cycles** as well as hours
+- [x] **Acceptance tests** for a new cell, and who signed them
 
 ### 9. Dashboards and reports (`reports.mjs`, `measures.mjs`, `dashboards-page.js`)
 - [ ] **Pilot report:** what a trial found, did and proved in four weeks, to print, from the findings record; works on a real site

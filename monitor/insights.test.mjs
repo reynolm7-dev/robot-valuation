@@ -130,3 +130,70 @@ test('service due counts switched-on hours since the last service and projects t
   assert.match(ics, /SUMMARY:Service due: Cell 1\\, lathe/);
   assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
 });
+
+test('service by months or cycles as well: whichever comes first, and hours alone stay as they were', async () => {
+  const { serviceDue, serviceRow, hasService, sortServices, serviceAsk, countedFrom } = await import('./insights.mjs');
+  const t0 = Date.parse('2026-01-01T00:00:00Z') / 1000, H = 3600, D = 86400, on = s => Date.parse(`${s}T00:00:00Z`) / 1000;
+  const hours = Array.from({ length: 20 * 24 }, (_, k) => ({ periodFrom: new Date((t0 + k * H) * 1000).toISOString(), periodTo: new Date((t0 + (k + 1) * H) * 1000).toISOString(),
+    summary: { poweredMinutes: k % 24 < 10 ? 60 : 0, cycles: k % 24 < 10 ? [[0, 36], [36, 36]] : [] } }));
+  const end = t0 + 20 * D;
+  // Nothing new set: exactly the old result, with no new fields, whatever day it is.
+  const old = serviceDue({ hours, everyHours: 300 });
+  assert.deepEqual(serviceDue({ hours, everyHours: 300, everyMonths: 0, everyCycles: null, today: end + 90 * D }), old);
+  assert.deepEqual(Object.keys(old).sort(), ['dueAt', 'everyHours', 'fromService', 'left', 'overdue', 'perDay', 'since', 'used']);
+  assert.deepEqual(serviceRow(old), { hours: 100, days: 10, every: 300, overdue: false });
+  // A date comes first.
+  const d = serviceDue({ hours, everyHours: 300, everyMonths: 1, lastService: on('2025-12-25') });
+  assert.equal(d.by, 'date'); assert.equal(d.dueAt, on('2026-01-25')); assert.equal(d.days, 4);
+  assert.match(d.says, /Due by date on 25 January 2026, every month/);
+  assert.deepEqual(serviceRow(d), { hours: null, days: 4, every: null, overdue: false, says: d.says });
+  // Judged against today, not the last reading: a robot silent since before the date is past it.
+  const quiet = serviceDue({ hours, everyMonths: 1, lastService: on('2025-12-25'), today: on('2026-03-01') });
+  assert.ok(quiet.overdue); assert.equal(quiet.days, 0); assert.match(quiet.says, /Past its date, 25 January 2026/);
+  assert.ok(serviceDue({ hours: [], everyMonths: 1, lastService: on('2025-12-25'), today: on('2026-03-01') }).overdue);
+  // No last service: months give no date, and ask for one.
+  const none = serviceDue({ hours, everyMonths: 6 });
+  assert.equal(none.dueAt, null); assert.equal(none.overdue, false); assert.equal(none.days, null); assert.ok(none.unknown);
+  assert.match(none.says, /Enter the last service/);
+  assert.deepEqual(serviceRow(none), { hours: null, days: null, every: null, overdue: false, says: none.says, unknown: true });
+  // With hours set too, the hours result stands and carries the request.
+  const both = serviceDue({ hours, everyHours: 300, everyMonths: 6 });
+  assert.equal(both.dueAt, old.dueAt); assert.match(both.note, /Enter the last service/); assert.equal(serviceRow(both).hours, 100);
+  // The end of a month stays in the month it lands in.
+  assert.equal(serviceDue({ hours, everyMonths: 1, lastService: on('2026-01-31') }).dueAt, on('2026-02-28'));
+  // Cycles count only when the last service is inside the readings held.
+  const c = serviceDue({ hours, everyHours: 5000, everyCycles: 500, lastService: t0 });
+  assert.equal(c.by, 'cycles'); assert.equal(c.used, 400); assert.equal(c.left, 100);
+  assert.equal(c.days, Math.ceil(100 / (280 / 14)));
+  assert.match(c.says, /100 cycles left of 500/);
+  assert.match(serviceDue({ hours, everyCycles: 300, lastService: t0 }).says, /100 cycles past the 300/);
+  for (const lastService of [t0 - 365 * D, null]) {
+    const u = serviceDue({ hours, everyCycles: 100000, lastService });
+    assert.equal(u.dueAt, null); assert.equal(u.days, null); assert.ok(u.unknown);
+    assert.match(u.says, /400 counted since 1 January 2026/);
+    assert.doesNotMatch(u.says, /left/);
+    // Nothing is said to be counted from a service whose cycles cannot be counted.
+    assert.ok(!countedFrom(u));
+  }
+  // A service that is recorded is named, with why its cycles cannot be counted, and is not asked for again.
+  const old365 = serviceDue({ hours, everyCycles: 100000, lastService: t0 - 365 * D });
+  assert.match(old365.says, /last service is recorded as 1 January 2025, before the readings held begin/);
+  assert.doesNotMatch(old365.says, /Enter the last service/);
+  assert.equal(serviceAsk(old365), 'Change the service');
+  assert.equal(serviceAsk(serviceDue({ hours, everyHours: 300, everyCycles: 100000, lastService: t0 - 365 * D })), 'Change the service');
+  assert.equal(serviceAsk(serviceDue({ hours, everyCycles: 100000 })), 'Enter the last service');
+  assert.equal(serviceAsk(serviceDue({ hours, everyHours: 300, everyMonths: 6 })), 'Enter the last service');
+  assert.equal(serviceAsk(d), 'Change the interval or the last service date');
+  assert.ok(countedFrom(d)); assert.ok(!countedFrom(serviceDue({ hours, everyMonths: 6 })));
+  // With no readings at all an interval that is set is still set: the result says what is missing.
+  assert.match(serviceDue({ hours: [], everyMonths: 6, today: end }).says, /6-month interval.*Enter the last service/);
+  assert.match(serviceDue({ hours: [], everyCycles: 100, lastService: t0, today: end }).says, /No readings are held/);
+  // Hours first: the hours result, unchanged.
+  assert.deepEqual(serviceDue({ hours, everyHours: 300, everyMonths: 24, lastService: t0 }), serviceDue({ hours, everyHours: 300, lastService: t0 }));
+  assert.ok(hasService({ everyMonths: 6 })); assert.ok(!hasService({})); assert.ok(!hasService(undefined));
+  assert.equal(serviceDue({ hours: [], everyHours: 6 }), null);
+  // The timeline: by due date once a date or cycles are about; with hours alone, by hours left as before.
+  const row = (name, hours, days, more = {}) => ({ name, service: { hours, days, overdue: false, ...more } });
+  assert.deepEqual(sortServices([row('a', 50, 3), row('b', 2, 40), row('c', 9, 1, { overdue: true })]).map(r => r.name), ['c', 'b', 'a']);
+  assert.deepEqual(sortServices([row('date', null, 300, { says: 'x' }), row('soon', 2, 1), row('none', null, null, { says: 'y', unknown: true })]).map(r => r.name), ['soon', 'date', 'none']);
+});

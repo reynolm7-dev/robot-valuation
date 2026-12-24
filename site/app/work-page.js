@@ -4,10 +4,10 @@
 // the site settings as `work` (in this browser for the demo), with every change in the activity log.
 import { matchProblem, matchDecision } from './engine/factnotes.js';
 import { findingHref, issueKey } from './engine/steps.js';
-import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, closeTask } from './engine/work.js';
+import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, closeTask, openFor } from './engine/work.js';
 import { nextStep } from './engine/nextstep.js';
 import { takeUp, settle, countsText } from './engine/inbox.js';
-import { saveLists } from './data.js';
+import { saveList, saveLists } from './data.js';
 import { esc, plain } from './api.js';
 
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -71,21 +71,24 @@ export async function takeOn(data, item, { by, owner = '', due = '', action = nu
   const s = item.suggestion, problem = s ? s.issue : item.id;
   const said = findingHref(problem) ? await (await import('./repair.js')).askReal({ ...item, id: problem, next: action ?? (s?.action || item.next) }, answer, { owner, due }) : {};
   if (!said || said.past) return said;
-  if (asked && !said.findings) return { ...said, past: true };
-  const same = x => issueKey(x).toLowerCase();
-  if (!said.wrong && (data.settings.work || []).some(t => t.state === 'open' && (t.issue && problem ? same(t.issue) === same(problem) : s && t.key === s.key))) return { past: true };
+  if (asked && !said.answer) return { ...said, past: true };
   const title = item.name ? `${item.title}, ${item.name}` : item.title, robot = /^([A-Za-z0-9._-]{1,60}):/.exec(findingHref(problem) ? problem : '')?.[1];
-  const work = said.wrong ? null : takeUp(data.settings.work || [], item, { by, now: nowS(), owner: said.owner || owner, due: said.due || due, action });
-  // The answered finding's entry as it was, if there was one: what undo puts back.
-  const answered = said.findings?.[0].id, before = (data.settings.findings || []).find(x => x.id === answered);
+  let task, answered, before;   // the finding's id, and its entry as it was, if there was one: what undo puts back
   const subject = robot && robot !== 'm' ? `robot:${robot}` : null, log = what => `${what}: ${title}`.slice(0, 120);
-  const save = (...change) => saveLists(data, ...change).catch(e => { throw plain(e); });
-  await save({ ...(said.findings && { findings: said.findings }), ...(work && { work }) }, log(said.wrong ? 'Not a problem' : said.findings ? 'Confirmed and approved' : item.suggestion ? 'Approved' : 'Took on'), subject);
-  const undo = () => save({
-    ...(work && { work: (data.settings.work || []).filter(t => t.id !== work[0].id) }),
-    ...(answered && { findings: (data.settings.findings || []).flatMap(x => x.id !== answered ? [x] : before ? [before] : []) }),
-  }, log(work ? 'Took back the task' : 'Took back the answer'), subject);
-  return said.wrong ? { wrong: true, undo } : { task: work[0], undo };
+  const save = (...change) => saveLists(data, ...change);
+  // Worked out from what stands when its turn comes: by then someone may have answered, or taken it on.
+  const saved = await save(now => {
+    const findings = said.answer?.(now.findings || []), work = now.work || []; answered = findings?.[0].id; before = (now.findings || []).find(x => x.id === answered);
+    if (before?.answer || (!said.wrong && openFor(work, { issue: problem, key: s?.key }))) return null;
+    const next = said.wrong ? null : takeUp(work, item, { by, now: nowS(), owner: said.owner || owner, due: said.due || due, action }); task = next?.[0];
+    return { ...(findings && { findings }), ...(next && { work: next }) };
+  }, log(said.wrong ? 'Not a problem' : said.answer ? 'Confirmed and approved' : item.suggestion ? 'Approved' : 'Took on'), subject);
+  if (!saved) return { past: true, by: before?.by };
+  const undo = () => save(now => ({
+    ...(task && { work: (now.work || []).filter(t => t.id !== task.id) }),
+    ...(answered && { findings: (now.findings || []).flatMap(x => x.id !== answered ? [x] : before ? [before] : []) }),
+  }), log(task ? 'Took back the task' : 'Took back the answer'), subject);
+  return said.wrong ? { wrong: true, undo } : { task, undo };
 }
 // A suggestion as an item of the inbox, for pages that list suggestions.
 export const itemOf = s => ({ id: s.issue || s.key, title: s.says || s.title, name: s.says ? s.name : '', next: s.action, fact: s.detail, href: findingHref(s.issue) || s.href, suggestion: s });
@@ -106,9 +109,9 @@ export const where = () => location.hash.split('?')[0];
 export const leads = t => /^#\/finding\//.test(t.href || '') ? t.href : findingHref(t.issue) || t.href;
 
 // Finishing a task made for a robot's problem asks what was done (repair.js), so Halberd can check it; any other task just
-// closes. Resolves false when the question was left, else true, or what the question saved ({ nothing: true } for no repair).
+// closes. Resolves false when the question was left, 'past' when it was closed meanwhile, else true, or what the question saved ({ nothing: true } for no repair).
 export async function finishTask(t, close) {
-  if (!findingHref(t.issue)) { await close(); return true; }
+  if (!findingHref(t.issue)) return await close() || 'past';
   const is = issueKey(t.issue), cut = is.lastIndexOf(':'), { askRepair } = await import('./repair.js');
   return await askRepair({ title: t.title, serial: is.slice(0, cut), checks: [is.slice(cut + 1)], nothing: true, ok: 'Mark done' }) || false;
 }
@@ -141,14 +144,14 @@ addEventListener('click', e => { if (e.detail > 1 && (running || Date.now() - en
 // words fit to show, having changed nothing. 'dismiss', 'again' and 'open' are the caller's to handle and resolve null. Bind
 // button[data-next], since links carry data-next too, and give nextStep the href of the record it is about. item: null when the
 // page's list no longer has it. answer: "wrong" from a press on "Not a problem".
-const PAST = { did: 'settled', text: 'This has changed since the page was drawn. Nothing was saved.' };
+export const PAST = { did: 'settled', text: 'This has changed since the page was drawn. Nothing was saved.' };
 export async function runStep(data, item, what, { by, owner = '', due = '', action = null, answer = '', button = null } = {}) {
   if (running) return null;
   const now = item && nextStep(item), has = [now, ...(now?.more || [])].some(s => s?.do === what), on = button?.dataset.item;
   if (!(has || (item && what === 'answer')) || (on && on !== item.id) || (item.task && !(data.settings.work || []).some(x => x.id === item.task.id && x.state === 'open'))) return PAST;
   running = true; button?.setAttribute('aria-busy', 'true'); button?.setAttribute('aria-disabled', 'true');   // not `disabled`, so a question can give focus back
-  const t = item.task, title = item.name ? `${item.title}, ${item.name}` : item.title, work = () => data.settings.work || [];
-  const save = (list, note, subject = null) => saveLists(data, { work: list }, note.slice(0, 120), subject);
+  const t = item.task, title = item.name ? `${item.title}, ${item.name}` : item.title;
+  const save = (change, note, subject = null) => saveList(data, 'work', change, note.slice(0, 120), subject);
   try {
     if (what === 'answer' || what === 'approve' || what === 'take') {
       const got = await takeOn(data, item, { by, owner, due, action, answer, asked: what === 'answer' });
@@ -158,14 +161,15 @@ export async function runStep(data, item, what, { by, owner = '', due = '', acti
       return { did: 'task', text: `Task made: ${got.task.title}`, task: got.task.id, undo: got.undo };
     }
     if (what === 'record' || what === 'done' || what === 'close') {
-      const close = () => save(closeTask(work(), t.id, { by, now: nowS() }), `Closed the task ${t.title}${what === 'close' ? ': the readings no longer show it' : ''}`);
-      const got = what === 'done' ? (await close(), true) : await finishTask(t, close);   // "Mark done" asks about no repair
+      const close = () => save(l => l.some(x => x.id === t.id && x.state === 'open') ? closeTask(l, t.id, { by, now: nowS() }) : null, `Closed the task ${t.title}${what === 'close' ? ': the readings no longer show it' : ''}`);
+      const got = what === 'done' ? await close() || 'past' : await finishTask(t, close);   // "Mark done" asks about no repair
       if (!got) return null;
+      if (got === 'past') return PAST;
       if (got.nothing) return { did: 'nothing', text: '' };   // the question has said what happened, as it has for a repair
       return got === true ? { did: 'closed', text: `Closed: ${t.title}` } : { did: what === 'record' ? 'repair' : 'closed', text: '' };
     }
     if (what === 'settle') {
-      await save(settle(work(), item, { by, now: nowS() }), `Done: ${title}`, item.source === 'order' ? `job:${item.id.slice(6)}` : null);
+      await save(l => settle(l, item, { by, now: nowS() }), `Done: ${title}`, item.source === 'order' ? `job:${item.id.slice(6)}` : null);
       return { did: 'closed', text: `Done: ${title}` };
     }
     return null;

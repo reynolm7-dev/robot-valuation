@@ -192,3 +192,8 @@ test('a task is drawn from its own item, and stands for itself when the list has
   const [loose] = addTask([], { title: 'Sweep up' }, { by: 'Tom', now });
   assert.deepEqual([itemFor(B, loose).id, itemFor(B, loose).title, itemFor(B, loose).name], [loose.id, 'Sweep up', '']);
 });
+
+test('done on something a person already has closes their task, and makes no second entry', () => {
+  const o = { ...late, sev: 'warn' }, item = inbox({ orders: [o], now }).review[0], work = takeUp([], item, { by: 'Ana', now }), after = settle(work, item, { by: 'Tom', now: now + 5 });
+  assert.deepEqual(after.map(t => [t.id, t.state, t.closedBy]), [[work[0].id, 'done', 'Tom']]);
+});

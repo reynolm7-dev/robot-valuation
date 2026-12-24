@@ -12,22 +12,19 @@ import { HEADLINE, tally, fleetTally, addTallies, headline, signedOff } from './
 import { anomalies } from './engine/anomaly.js';
 import { whatChanged } from './engine/explain.js';
 import { economics, weakest, scenario } from './engine/economics.js';
-import { buildModel, factsOf, historyOf, maintenanceSpend, feedHours } from './engine/model.js';
-import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
+import { buildModel, factsOf, feedHours } from './engine/model.js';
 import { ADDITIVE } from './engine/factnotes.js';
-import { KINDS as MKINDS } from './engine/machines.js';
-import { lineChart } from './charts.js';
 import { floorLayout } from './engine/layout.js';
 import { rankIssues } from './engine/issues.js';
 import { floorView, anchorOf, selectOn, floorSize, fitFloor, floorAbout } from './floor-view.js';
 import { MARKS, doing, mkSvg, shape } from './marks.js';
 import { moveLayout, tryPlan } from './engine/planmodel.js';
 import { addTask, dismiss, taskOn } from './engine/work.js';
+import { serviceRow } from './engine/insights.js';
 import { inbox, countsText, findItem, itemOn } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { findingHref, issueKey } from './engine/steps.js';
 import { stepHtml, runStep, where, reasonForm, bindReason } from './work-page.js';
-import { mountSim, unmountSim } from './sim-panel.js';
 
 export let H = null;   // helpers from app.js, set once by commandPages()
 export const DAY = 86400;
@@ -66,7 +63,7 @@ function armRows() {
       done: raw ? raw.done : (now?.cycles?.length || 0), parts: (raw ? raw.done : (now?.cycles?.length || 0)) * ppc, failed: 0, success: null,
       wh: inWeek.reduce((n, x) => n + (x.summary?.energyWh || 0), 0), estop: raw ? raw.stops : (now?.stops || []).length, learnUntil: a?.baseEnd ?? null, since: a?.first ?? null,
       health: null, level, findings: (a?.findings || []).map(f => ({ ...f })), note: H.noteOf(a),
-      service: s ? { hours: Math.round(s.left), days: s.perDay ? Math.max(0, Math.round(s.left / s.perDay)) : null, every: s.everyHours, overdue: s.overdue } : null,
+      service: serviceRow(s),
       down: ins?.down || null, href: `#/robots/${encodeURIComponent(r.serial)}`, simulated: false, seen: lastAt };
   });
 }
@@ -155,7 +152,7 @@ export function modelOf() {
 }
 const dataEndOf = all => fleetEnd(all.fleet) || H.dataEnd();
 const firstDay = all => { const t = [...all.rows, ...all.machines].map(r => r.since).filter(v => v != null); return t.length ? Math.min(...t) : null; };
-function anomOf(all) { return anomalies(assetHours(all), dayStartOf); }
+export function anomOf(all) { return anomalies(assetHours(all), dayStartOf); }
 function changedOf(all) { const end = dataEndOf(all); return whatChanged(assetHours(all), { from: end - 7 * DAY, to: end }, { from: end - 14 * DAY, to: end - 7 * DAY }); }
 export function econOpts(all) {
   const s = H.state.data.settings;
@@ -331,7 +328,7 @@ ${full('#/production', 'Production')}` };
   if (k === 'maintenance') {
     const reqs = (H.state.sim?.requests || []).filter(q => q.open);
     const marks = [];
-    for (const r of all.rows) { const sv = r.service; if (sv && (sv.overdue || (sv.days != null && sv.days <= 14))) marks.push({ id: `${r.id}:service`, subject: r.id, name: r.name, sev: sv.overdue ? 'warn' : 'attn', title: sv.overdue ? 'Service overdue' : 'Service due', fact: sv.overdue ? `${Math.round(sv.hours)} h past the service interval` : `Due in about ${sv.days} day${sv.days === 1 ? '' : 's'} (${Math.round(sv.hours)} running hours)`, explain: null, basis: 'The service interval in Settings and its running hours.', consequence: null }); }
+    for (const r of all.rows) { const sv = r.service; if (sv && (sv.overdue || (sv.days != null && sv.days <= 14))) marks.push({ id: `${r.id}:service`, subject: r.id, name: r.name, sev: sv.overdue ? 'warn' : 'attn', title: sv.overdue ? 'Service overdue' : 'Service due', fact: sv.says ?? (sv.overdue ? `${Math.round(sv.hours)} h past the service interval` : `Due in about ${sv.days} day${sv.days === 1 ? '' : 's'} (${Math.round(sv.hours)} running hours)`), explain: null, basis: 'The service interval in Settings and its running hours.', consequence: null }); }
     for (const i of issues.filter(i => i.sev === 'attn')) if (!marks.some(m => m.subject === i.subject)) marks.push(i);
     for (const q of reqs) if (!marks.some(m => m.subject === q.asset)) marks.push({ id: `${q.asset}:request`, subject: q.asset, name: q.asset, sev: 'warn', title: 'Maintenance requested', fact: q.note || 'Requested in the demo', explain: null, basis: 'A request made in this demo (simulated).', consequence: null });
     marks.sort((a, b) => sevRank[a.sev] - sevRank[b.sev]);
@@ -369,6 +366,9 @@ ${full('#/financials', 'Financials')}` };
   }
   return { issues, notes: {}, dim: [] };
 }
+// The panel's chart and the demo's controls load when a robot is first picked, so the Overview starts without them.
+let late = null;
+const loadLate = () => late ? Promise.resolve() : Promise.all([import('./profile.js'), import('./sim-panel.js')]).then(([a, b]) => { late = { historyChart: a.historyChart, mountSim: b.mountSim, unmountSim: b.unmountSim }; }).catch(() => {});
 function overviewPage() {
   const { state } = H;
   if (!state.robots.length && !state.data.fleet) return H.home();
@@ -476,7 +476,7 @@ ${i ? `<div class="fpissue">${factHtml(i, item)}
 ${i.explain ? `<h3>Why George says so</h3><p class="small">${esc(i.explain)}</p>` : ''}${i.basis ? `<p class="small muted">Basis: ${esc(i.basis)}</p>` : ''}
 ${L ? `<p class="small fpcons">It feeds ${esc(L.id)}: ${num(L.done)} of ${num(L.target)} units in 7 days${L.share != null ? `, ${pc(L.share)} of target` : ''}.</p>` : ''}
 ${whatHtml(step, item)}<div class="fcact">${step.href === r.href ? '' : stepHtml(step, item?.id || r.id)}</div>${note ? `<p class="small muted">${note}</p>` : ''}</div>` : '<p class="small">At its normal: nothing needs you here.</p>'}
-<h3>The last 14 days</h3>${historyChart(M, r.id, end, 14)}
+<h3>The last 14 days</h3><div id="ovHist">${late ? late.historyChart(M, r.id, end, 14) : ''}</div>
 <dl class="pdl"><dt>Now</dt><dd>${r.status ? doing(r.status) : '<span class="muted">n/a</span>'}${r.task ? `<span class="small muted">${esc(r.task)}</span>` : ''}</dd>
 ${r.battery != null ? `<dt>Battery</dt><dd>${Math.round(r.battery)}%</dd>` : ''}<dt>Utilisation, 7 days</dt><dd>${pc(r.utilisation)}</dd>${r.done != null ? `<dt>${r.kind === 'arm' ? 'Cycles' : 'Tasks'}, 7 days</dt><dd>${num(r.done)}</dd>` : ''}</dl>
 ${f.length ? `<h3>Also found</h3><ul class="pfind">${f.map(x => `<li>${mkSvg(x.sev)}<span>${x.href ? `<a href="${esc(x.href)}"><b>${esc(x.title)}</b></a>` : `<b>${esc(x.title)}</b>`}<span class="small muted">${esc(x.fact || '')}</span></span></li>`).join('')}</ul>` : ''}
@@ -499,16 +499,16 @@ ${dayStrip(log, end, tz)}</div>
     const c = cardHtml(); if (c) document.getElementById('ovFloor').insertAdjacentHTML('beforeend', c);
     const paneled = !!(ovView.panel && ovView.sel);
     document.getElementById('ovHome').classList.toggle('paneled', paneled);
-    if (!paneled) unmountSim();
+    if (!paneled) late?.unmountSim();
     document.getElementById('ovMargin').innerHTML = paneled ? panelHtml() : marginHtml();
     bind();
     if (focus) document.querySelector(focus)?.focus({ preventScroll: !focus.startsWith('#ovPanel') });
   };
-  const pick = (id, focus) => { const was = ovView.sel; ovView.sel = id && ovView.sel !== id ? id : null; ovView.panel = false;
+  const pick = (id, focus) => { loadLate(); const was = ovView.sel; ovView.sel = id && ovView.sel !== id ? id : null; ovView.panel = false;
     paint(focus ?? (ovView.sel ? '#ovCard .nstep:is(a, button), #ovCard .fcmore' : was ? `#ovFloor .fv-item[data-id="${CSS.escape(was)}"]` : null)); };
   const openPanel = () => { if (!ovView.sel) return; ovView.panel = true; paint('#ovPanelH'); };
   const closePanel = () => { ovView.panel = false; paint('#ovCardWhy'); };
-  const save = async (list, note) => { await H.saveWork(list, note); };
+  const save = (change, note) => H.saveWork(change, note);
   // "Not a problem" takes a mark off the floor, and a button that was behind may have: then the whole page is drawn again.
   const redrawn = got => ['wrong', 'settled'].includes(got?.did) ? overviewPage() : ovView.paint();
   // The card's or the panel's button (work-page.js runStep), then the same place drawn again, on its next button.
@@ -532,11 +532,10 @@ ${dayStrip(log, end, tz)}</div>
       ovView.tried = tryPlan(its, ovView.moves); paint('.pltried'); document.querySelector('.pltried')?.setAttribute('tabindex', '-1'); document.querySelector('.pltried')?.focus(); };
     const mk = document.getElementById('plTask'); if (mk) mk.onclick = async () => { const mv = Object.entries(ovView.moves); if (!mv.length) return;
       const title = `Plan: ${mv.map(([id, a]) => `move ${names[id] || id} to ${a}`).join('; ')}`.slice(0, 160);
-      let list; try { list = addTask(work(), { title, href: '#/overview' }, { by: H.myName?.() || 'You', now: now() }); } catch (e) { H.say(e.message, true); return; }
-      const tid = list[0].id, keep = { ...ovView.moves };
-      try { await save(list, `Made a task from a plan: ${title}`); } catch (e) { H.say(e.message, true); return; }
+      const keep = { ...ovView.moves }; let tid;
+      try { await save(l => { const next = addTask(l, { title, href: '#/overview' }, { by: H.myName?.() || 'You', now: now() }); tid = next[0].id; return next; }, `Made a task from a plan: ${title}`); } catch (e) { H.say(e.message, true); return; }
       ovView.moves = {}; ovView.tried = null; overviewPage();
-      undoBar(`Task made: ${title}`, async () => { await save(work().filter(x => x.id !== tid), `Took back the task ${title}`); ovView.moves = keep; overviewPage(); }, () => ovView.paint()); };
+      undoBar(`Task made: ${title}`, async () => { await save(l => l.filter(x => x.id !== tid), `Took back the task ${title}`); ovView.moves = keep; overviewPage(); }, () => ovView.paint()); };
     const bk = document.getElementById('plBack'); if (bk) bk.onclick = () => setPlan(false);
   };
   const bind = () => {
@@ -547,7 +546,8 @@ ${dayStrip(log, end, tz)}</div>
     const x = document.getElementById('ovCardX'); if (x) x.onclick = () => pick(null);
     const w = document.getElementById('ovCardWhy'); if (w) w.onclick = openPanel;
     const px = document.getElementById('ovPanelX'); if (px) px.onclick = closePanel;
-    if (document.getElementById('ovSim')) mountSim('ovSim', ovView.sel);
+    if (ovView.panel && ovView.sel) { if (!late) loadLate().then(ifHere(() => { if (late && ovView.panel && ovView.sel) paint(document.activeElement?.id === 'ovPanelH' ? '#ovPanelH' : null); }));
+      else if (document.getElementById('ovSim')) late.mountSim('ovSim', ovView.sel); }
     document.querySelectorAll('[data-closetask]').forEach(b => b.onclick = () => pressStep(findItem(siteInbox(kit), `fixed:${b.dataset.closetask}`), b, redrawn, { what: 'close' }));
     // Suggestions: Why opens the evidence; Approve makes the task; Change edits it first; Dismiss asks why.
     const sg = ovView.sugg || [], li = k => document.querySelector(`.nys[data-sk="${k}"]`);
@@ -562,8 +562,8 @@ ${dayStrip(log, end, tz)}</div>
       fm.querySelector('.nyscancel').onclick = () => paint(`[data-sedit="${k}"]`); });
     document.querySelectorAll('[data-sno]').forEach(b => b.onclick = () => { const k = +b.dataset.sno, x = sg[k], el = li(k);
       el.querySelector('.nysact').outerHTML = reasonForm(k);
-      const again = ifHere(() => { paint('#ovMargin h2'); undoBar(`Dismissed: ${x.title}`, () => save(work().filter(i => i.key !== x.suggestion.key), `Brought back the suggestion ${x.title}`), () => ovView.paint()); });
-      bindReason(el, async reason => { try { await save(dismiss(work(), x.suggestion, { by: H.myName(), now: now(), reason }), `Dismissed George's suggestion: ${x.title} (${reason})`.slice(0, 120)); } catch (er) { H.say(er.message, true); return; }
+      const again = ifHere(() => { paint('#ovMargin h2'); undoBar(`Dismissed: ${x.title}`, () => save(l => l.filter(i => i.key !== x.suggestion.key), `Brought back the suggestion ${x.title}`), () => ovView.paint()); });
+      bindReason(el, async reason => { try { await save(l => dismiss(l, x.suggestion, { by: H.myName(), now: now(), reason }), `Dismissed George's suggestion: ${x.title} (${reason})`.slice(0, 120)); } catch (er) { H.say(er.message, true); return; }
         again(); }, () => paint(`[data-sno="${k}"]`)); });
     // Keep the card inside the floor's box.
     const c = document.getElementById('ovCard'), box = document.getElementById('ovFloor');
@@ -713,57 +713,6 @@ export async function pressStep(item, button, redraw, { what = button.dataset.ne
   return got;
 }
 // Pages the app routes to. helpers: everything from app.js this module draws with.
-// ---- Asset profile and metric definitions (unified model) ------------------------------------------------------
-export const defLink = k => `<a class="mdef" href="#/definitions#m-${k}" data-tip="${esc(METRIC_DEFS[k].how)}">${esc(METRIC_DEFS[k].name)}</a>`;
-const mrow = (k, v, b) => `<tr><th scope="row">${defLink(k)}</th><td class="n">${esc(fmtMetric(k, v))}</td><td>${basis(b || METRIC_DEFS[k].basis)}</td></tr>`;
-// A machine's status word from its own checks (machines.mjs), as on the factory page.
-const machineStatus = id => { const x = H.machineRows().find(y => `m:${y.m.id}` === id); return x ? (x.a ? `${LEVEL[H.machineLevel(x.a)]}: ${H.machineNote(x.a)}` : 'Learning its normal') : 'n/a'; };
-// Availability and utilisation each day for 28 days, from the same model hours as the figures above. A day with no
-// planned time has no availability, so the line breaks there rather than dropping to zero.
-function historyChart(M, id, end, days = 28) {
-  const tz = H.state.site.timezone, pts = [];
-  for (let k = days - 1; k >= 0; k--) { const a = dayStartOf(end - 1 - k * DAY), f = factsOf(M, { asset: id }, { from: a, to: Math.min(a + DAY, end) }), d = new Date(a * 1000);
-    pts.push({ label: d.toLocaleDateString('en-IE', { timeZone: tz, day: 'numeric', month: 'short' }), long: d.toLocaleDateString('en-IE', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'short' }), av: f.sums.plannedHours ? f.availability : null, ut: f.sums.clockHours ? f.utilisation : null }); }
-  return lineChart({ points: pts, series: [{ key: 'av', label: 'Availability', cls: 'c-a' }, { key: 'ut', label: METRIC_DEFS.utilisation.name, cls: 'c-b' }], fmt: v => `${Math.round(v * 100)}%`, yMin: 0, yMax: 1,
-    aria: `Availability and utilisation each day, last ${days} days`, caption: 'Availability is of planned (shift) time; utilisation is of every hour. Hover a day for its figures.' });
-}
-const EV_LABEL = { maintenance: 'Maintenance', fault: 'Fault', safety: 'Safety', program: 'Program' };
-// One asset's identity, performance, maintenance, money and intelligence, all from the unified model and the same
-// economics as Financials. Shown on every asset page.
-export function profileHtml(id) {
-  const M = modelOf(), a = M.assets.find(x => x.id === id);
-  if (!a) return '';
-  const all = allRows(), end = M.site.end, wk = { from: end - 7 * DAY, to: end }, mo = { from: end - 28 * DAY, to: end };
-  const f = factsOf(M, { asset: id }, wk), f28 = factsOf(M, { asset: id }, mo);
-  const labour = labourRate(), sp = maintenanceSpend(M, { asset: id }, mo, { labour });
-  const ev = historyOf(M, id, { types: ['maintenance', 'fault', 'safety'], ...mo });
-  const E = economics(econRows(all), econOpts(all)), x = E.per.find(p => p.row.id === id);
-  const an = anomOf(all).list.filter(z => z.asset.id === id), row = all.rows.find(r => r.id === id);
-  const line = M.lines.find(L => L.id === a.line), first = M.hours.get(id)?.[0]?.t;
-  const dl = [['Asset ID', id], ['Type', a.kind === 'arm' ? 'Robot arm' : a.feed === 'machine' ? (MKINDS[a.machineKind]?.label || 'Machine') : KINDS[a.kind] || a.kind], ['Maker and model', [a.maker, a.model].filter(Boolean).join(' ') || 'n/a'],
-    ['Line', `${a.line}${line?.last === id ? ', sets its output' : ''}`], ['Area', a.area || 'n/a'], ['First record', first ? dShort(first) : 'n/a'],
-    ['Status', row?.status || (a.feed === 'machine' ? machineStatus(a.id) : 'n/a')], ['Data', a.source === 'simulated' ? 'Simulated demo data' : a.feed === 'machine' ? 'Connected machine' : 'Connected robot']];
-  const mtbf = f28.mtbf ?? f28.mtbfAtLeast;
-  return `<section class="aprofile" aria-labelledby="apHead"><p class="sechead" id="apHead" role="heading" aria-level="2">Asset profile</p>
-<p class="small muted">One record for this asset: every figure below comes from the same hours and events as Overview, Production, Intelligence and Financials. Hover a name for how it is worked out, or open <a href="#/definitions">every definition</a>.</p>
-<div class="cards c3"><div><h2>Identity</h2><dl class="apdl">${dl.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
-<div><h2>Performance, 7 days</h2><table class="mini aptable"><tbody>
-${mrow('availability', f.availability)}${mrow('utilisation', f.utilisation)}${mrow('oee', f.oee)}${mrow('runtime', f.runtime)}${mrow('downtime', f.downtime)}${mrow('throughput', f.throughput)}${mrow('cycleTime', f.cycleTime)}${mrow('energy', f.energy)}
-</tbody></table></div>
-<div><h2>Maintenance, 28 days</h2><table class="mini aptable"><tbody>
-${mrow('failures', f28.failures)}<tr><th scope="row">${defLink('mtbf')}</th><td class="n">${f28.mtbf == null ? `at least ${esc(fmtMetric('mtbf', mtbf))}` : esc(fmtMetric('mtbf', mtbf))}</td><td>${basis('calculated')}</td></tr>
-${mrow('mttr', f28.mttr)}${mrow('maintenanceTime', f28.maintenanceTime)}${mrow('maintenanceCost', sp.priced || sp.partsEur ? sp.total : null)}
-</tbody></table><p class="small muted cardfoot">${sp.events} maintenance event${sp.events === 1 ? '' : 's'}${sp.events > sp.priced ? `, ${sp.events - sp.priced} without recorded hours, so not priced` : ''}. Labour at €${labour} an hour.</p></div></div>
-<div class="cards c1"><div><h2>Performance history, 28 days</h2>${historyChart(M, id, end)}</div></div>
-<div class="cards c2"><div><h2>Money, a year</h2>${x ? `<table class="mini aptable"><tbody>${mrow('capex', x.capital)}${mrow('costPerHour', x.perHour)}${mrow('costPerUnit', x.perUnit)}${mrow('labourSavings', x.labour)}${mrow('roi', x.roi)}<tr><th scope="row">${defLink('payback')}</th><td class="n">${x.payback ? `${x.payback.toFixed(1)} years` : 'not within its life'}</td><td>${basis('projected')}</td></tr></tbody></table>
-<p class="small muted cardfoot">The same figures as <a href="#/financials">Financials</a>, from the last 7 days scaled to a year. ${x.typical.price ? 'The price is typical until you enter your own on' : 'The price is the one entered on'} <a href="#/money">Money</a>.</p>` : `<p class="small muted">${tooNew(E) || 'No cost profile for this kind of asset.'}</p>`}</div>
-<div><h2>Intelligence</h2>${an.length ? `<ul class="ablocks">${an.map(z => `<li>${atag('calculated')}<span>${esc(z.text)}</span></li>`).join('')}</ul>` : '<p class="small">Nothing unusual in the last 7 days against its own last 14 working days.</p>'}
-${(row?.findings || []).length ? `<p class="small">${row.findings.length} finding${row.findings.length > 1 ? 's' : ''} from its health checks: see Health above.</p>` : ''}<p class="small muted cardfoot">${a.feed === 'machine' ? 'This machine\'s own checks are in Findings above. ' : ''}<a href="#/agent?q=asset&id=${encodeURIComponent(id)}">Ask George about this ${a.feed === 'machine' ? 'machine' : 'robot'}</a></p></div></div>
-<div class="cards c1"><div><h2>Events, 28 days</h2>${ev.length ? `<div class="tablewrap"><table class="ftable stack-sm"><thead><tr><th>When</th><th>Type</th><th>What</th><th class="n">Length</th><th>Source</th></tr></thead><tbody>
-${ev.slice(0, 12).map(e => `<tr><td data-label="When">${esc(dShort(e.t))}</td><td data-label="Type">${esc(EV_LABEL[e.type] || e.type)}</td><td data-label="What">${esc(e.kind)}${e.partsEur ? `<span class="small muted"> Parts €${num(e.partsEur)}</span>` : ''}</td><td class="n" data-label="Length">${e.dur != null ? `${Math.round(e.dur)} min` : 'not recorded'}</td><td data-label="Source">${esc(e.source)}</td></tr>`).join('')}
-</tbody></table></div>${ev.length > 12 ? `<p class="small muted">The 12 newest of ${ev.length}.</p>` : ''}` : '<p class="small muted">No faults, safety events or maintenance in the last 28 days.</p>'}</div></div></section>`;
-}
-
 // The first of the key figures: how many robots are working, or what the only robot is doing.
 export const robotFig = (fig, robots) => robots.length === 1 ? fig('#/fleet', esc(robots[0].status || 'Offline'), esc(robots[0].name), 'What the robot was doing at the last reading.')
   : fig('#/fleet', `${num(robots.filter(r => r.status === 'Working').length)} of ${num(robots.length)}`, 'robots working', 'Robots doing a task or a cycle at the last reading.');

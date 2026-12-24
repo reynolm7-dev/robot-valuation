@@ -48,22 +48,24 @@ export async function setPassword(password) {
 }
 
 // GET from the REST API as the signed-in user (or as a visitor, for public functions).
-export async function rest(path, { method = 'GET', body } = {}) {
+export async function rest(path, { method = 'GET', body, signal } = {}) {
   const t = await token();
   const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { method, headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${t || SUPABASE_KEY}`,
-    'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+    'Content-Type': 'application/json' }, body: body && JSON.stringify(body), signal });
   if (r.status === 401) { save(null); throw new Error('Your sign-in has expired. Sign in again.'); }
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || `The server answered ${r.status}`);
   return r.status === 204 ? null : r.json();
 }
-export const rpc = (fn, args = {}) => rest(`rpc/${fn}`, { method: 'POST', body: args });
+export const rpc = (fn, args = {}, signal) => rest(`rpc/${fn}`, { method: 'POST', body: args, signal });
 
 // What to say when a request or a module never arrived: each browser has its own words for it. Any other error, a mistake in
 // the program among them, is handed back as it is.
 export function plain(e) {
+  const lost = () => new Error('Not saved. Check the connection and try again.');
+  if (e.name === 'TimeoutError') return lost();
   if (!(e instanceof TypeError)) return e;
   if (/dynamically imported module|^importing a module script failed/i.test(e.message)) return new Error('That could not be opened. Check the connection, then reload the page.');
-  return /^(failed to fetch$|networkerror when attempting to fetch|load failed|the network connection was lost|the internet connection appears to be offline)/i.test(e.message) ? new Error('Not saved. Check the connection and try again.') : e;
+  return /^(failed to fetch$|networkerror when attempting to fetch|load failed|the network connection was lost|the internet connection appears to be offline)/i.test(e.message) ? lost() : e;
 }
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

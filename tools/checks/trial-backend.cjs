@@ -10,12 +10,17 @@ const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods
 let made = null;
 const shop = async () => made ||= (await import('../../monitor/demo-site.mjs')).demoSite({ factory: 'shop' });
 // One robot of the demo shop, for its last `hours`, under a plain name and with the settings given. Each hour's findings are
-// judged again against this robot's own first 3 days here, as the monitor would: the demo's are judged against its first 3.
+// judged again against this robot's own first 3 days here, and uploaded in the monitor's own shape (agent.mjs): the
+// baseline it was judged against, and only what was flagged.
 async function one(serial, hours, settings = {}) {
   const d = await shop(), end = Math.max(...d.hours.map(h => Date.parse(h.periodFrom))) + HOUR, from = end - hours * HOUR, at = h => Date.parse(h.periodFrom);
-  const { findings, fromWire, mergeSummaries } = await import('../../monitor/rules.mjs'), mine = d.hours.filter(h => h.robot.serial === serial && at(h) >= from), full = hours * HOUR > LEARN;
+  const { findings, fromWire, mergeSummaries, MIN_CYCLES } = await import('../../monitor/rules.mjs'), mine = d.hours.filter(h => h.robot.serial === serial && at(h) >= from), full = hours * HOUR > LEARN;
   const base = full && mergeSummaries(mine.filter(h => at(h) < from + LEARN).map(h => fromWire(h.summary)));
-  return { name: 'Trial site', settings, hours: mine.map(h => ({ ...h, findings: full && at(h) >= from + LEARN ? findings(base, fromWire(h.summary)) : [] })),
+  const iso = ms => new Date(ms).toISOString(), upload = h => {
+    const ready = full && at(h) >= from + LEARN, s = fromWire(h.summary);
+    return { ...h, baseline: ready ? { from: iso(from), to: iso(from + LEARN) } : 'building', findings: findings(ready && s.cycles.length >= MIN_CYCLES ? base : null, s).filter(f => f.level !== 'ok') };
+  };
+  return { name: 'Trial site', settings, hours: mine.map(upload),
     events: d.events.filter(e => e.robot?.serial === serial && e.at * 1000 >= Math.max(from, end - 14 * DAY)).slice(-40) };   // an event's time is in seconds
 }
 const CELL2 = '20235300102', CELL3 = '20225300417';

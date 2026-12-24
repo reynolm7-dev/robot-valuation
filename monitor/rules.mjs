@@ -193,6 +193,23 @@ function stopCounts(stops) {
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
 }
 
+// Fewer than this in an hour is too few to compare: the monitor compares cycles and currents only from MIN_CYCLES on.
+export const MIN_CYCLES = 10, MIN_GRIPS = 10;
+
+// The monitor uploads only what an hour flagged (agent.mjs), so on an uploaded hour a check with no entry was judged and
+// found normal, if the hour could judge it, by the conditions the monitor and findings() use. Demo hours keep their ok
+// entries and carry no `baseline`, so nothing is read into them.
+export function judgedNormal(h, check) {
+  const s = h.summary;
+  if (!h.baseline || !s) return false;
+  if (check === 'Joint temperature' || check === 'Safety stops') return true;
+  if (check === 'Time producing') return s.productiveShare != null;
+  if (h.baseline === 'building' || !(s.cycles?.length >= MIN_CYCLES)) return false;
+  if (check === 'Grip time') return s.grips?.length >= MIN_GRIPS;
+  if (check === 'Vacuum at pick') return s.vacuum?.length >= MIN_GRIPS;
+  return check === 'Cycle time' || check === 'Joint currents' || / joint current$/.test(check);
+}
+
 // Compares a period against a baseline period from the same robot and program.
 export function findings(baseline, now) {
   const out = [];
@@ -220,12 +237,12 @@ export function findings(baseline, now) {
   // The baseline is either a summary (grips and vacuum as lists) or the agent's reduced baseline (single values).
   const baseGrip = baseline?.gripSeconds ?? (baseline?.grips?.length ? median(baseline.grips) : null);
   const baseVac = typeof baseline?.vacuum === 'number' ? baseline.vacuum : baseline?.vacuum?.length ? median(baseline.vacuum) : null;
-  if (baseGrip && now.grips?.length >= 10) {
+  if (baseGrip && now.grips?.length >= MIN_GRIPS) {
     const g = median(now.grips), rise = g / baseGrip - 1;
     out.push({ check: 'Grip time', level: level(rise, LIMITS.gripTimeRise),
       detail: `${(g * 1000).toFixed(0)} ms from grip to gripped against ${(baseGrip * 1000).toFixed(0)} ms at baseline (${pct(rise)}). Check the gripper's air or fingers.` });
   }
-  if (baseVac && now.vacuum?.length >= 10) {
+  if (baseVac && now.vacuum?.length >= MIN_GRIPS) {
     const v = median(now.vacuum), drop = 1 - v / baseVac;
     out.push({ check: 'Vacuum at pick', level: level(drop, LIMITS.vacuumDrop),
       detail: `${v.toFixed(2)} against ${baseVac.toFixed(2)} at baseline (${pct(-drop)}). Check the cups, filter and hoses.` });

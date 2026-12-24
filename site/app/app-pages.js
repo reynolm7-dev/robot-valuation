@@ -28,7 +28,7 @@ import { noteSignals, signalsLine, searchNotes, ruleSuggestions, suggestedRule }
 import { simulate, asLine, tryChange, tryPlanned, planCell, UR_MODELS } from './engine/line.js';
 import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
 import { floorSvg, weekTimeline, machineOf } from './floor.js';
-import { downtime, weekStats, REASONS, programLog, serviceIcs } from './engine/insights.js';
+import { downtime, weekStats, REASONS, programLog, serviceIcs, hasService, serviceAsk, countedFrom } from './engine/insights.js';
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
 import { machinePeriod, KINDS as MACHINE_KINDS } from './engine/machines.js';
 import { partsBetween, cycleStarts, signoffCheck, explore, MEASURES, jobsFromCsv, onFactoryClock } from './engine/business.js';
@@ -42,7 +42,8 @@ import { HEADLINE, METRICS, STATES, fleetTally, headline, change, signedOff, rob
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machineSections, machineLevel, machineNote } from './machines-ui.js';
 import { armParts, armSlots, armEvents, machineParts, machineSlots, machineEvents } from './engine/workspace.js';
-import { profileHtml, agentKit, learnNote, moneyFigs, ownCosts, basis, siteInbox, stepOn, whatHtml, pressStep, ifHere } from './command.js';
+import { agentKit, learnNote, moneyFigs, ownCosts, basis, siteInbox, stepOn, whatHtml, pressStep, ifHere } from './command.js';
+import { profileHtml } from './profile.js';
 import { findItem, itemOn, itemFor } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { art } from './art.js';
@@ -290,16 +291,19 @@ function downloadStops(r) {
 }
 function serviceHtml(r) {
   const sv = serviceOf(r);
-  if (!sv) return `<h2>Next service</h2><p class="muted">Set how many hours switched on go between services in <a href="#/settings">Settings</a>, from your integrator's or Universal Robots' maintenance plan. Halberd then counts the hours and says when the next one is due.</p>`;
+  if (!sv) return `<h2>Next service</h2><p class="muted">Set how many hours switched on, months or cycles go between services in <a href="#/settings">Settings</a>, from your integrator's or Universal Robots' maintenance plan. Halberd then says when the next one is due.</p>`;
   const h = v => Math.round(v).toLocaleString('en-IE');
+  const cal = `<p class="row"><button type="button" class="secondary" id="svcIcs"${sv.dueAt ? '' : ' disabled'}>Add to calendar</button> <a href="#/settings">${serviceAsk(sv)}</a></p>`;
+  if (sv.says) return `<h2>Next service</h2><p class="ccbig"><b>${sv.overdue ? 'Due now' : sv.dueAt ? esc(dayOf(sv.dueAt)) : sv.unknown ? 'No due date' : 'Not running lately'}</b> ${esc(sv.says)}</p>
+${sv.note ? `<p>${esc(sv.note)}.</p>` : ''}${countedFrom(sv) ? `<p>Counted from the last service on ${esc(dayOf(sv.since))}.</p>` : ''}${cal}`;
   return `<h2>Next service</h2>
 <p class="ccbig"><b>${sv.overdue ? 'Due now' : sv.dueAt ? esc(dayOf(sv.dueAt)) : 'Not running lately'}</b> ${sv.overdue ? `${h(-sv.left)} hours past the ${h(sv.everyHours)}-hour interval` : `${h(sv.left)} hours switched on left of ${h(sv.everyHours)}`}</p>
 <p>${h(sv.used)} hours switched on since ${sv.fromService ? `the last service on ${esc(dayOf(sv.since))}` : `the monitor's first data on ${esc(dayOf(sv.since))} (no service date set)`}. Over the last 14 days it was on ${sv.perDay.toFixed(1)} hours a day${sv.dueAt && !sv.overdue ? ', so the date moves if the line runs more or less' : ''}.</p>
-<p class="row"><button type="button" class="secondary" id="svcIcs"${sv.dueAt ? '' : ' disabled'}>Add to calendar</button> <a href="#/settings">Change the interval or the last service date</a></p>`;
+${sv.note ? `<p>${esc(sv.note)}.</p>` : ''}${cal}`;
 }
 function downloadService(robots) {
   const items = robots.map(r => ({ r, sv: serviceOf(r) })).filter(x => x.sv?.dueAt).map(({ r, sv }) => ({ id: r.serial, dueAt: sv.dueAt,
-    title: `Service due: ${nameOf(r)}`, description: `${Math.round(sv.everyHours)}-hour service for ${nameOf(r)} (serial ${r.serial}), from Halberd. ${Math.round(sv.used)} hours switched on since ${sv.fromService ? 'the last service' : 'monitoring began'}. Check Halberd for the latest date.` }));
+    title: `Service due: ${nameOf(r)}`, description: sv.says ? `Service for ${nameOf(r)} (serial ${r.serial}), from Halberd. ${sv.says}.` : `${Math.round(sv.everyHours)}-hour service for ${nameOf(r)} (serial ${r.serial}), from Halberd. ${Math.round(sv.used)} hours switched on since ${sv.fromService ? 'the last service' : 'monitoring began'}. Check Halberd for the latest date.` }));
   if (!items.length) { say('No service dates yet. Set the service interval in Settings first.', true); return; }
   downloadFile(`halberd-service-${new Date().toISOString().slice(0, 10)}.ics`, serviceIcs(items), 'text/calendar;charset=utf-8');
   say(`Downloaded ${items.length} service date${items.length === 1 ? '' : 's'}. Open the file to add ${items.length === 1 ? 'it' : 'them'} to your calendar.`);
@@ -400,11 +404,14 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
       maintenance: ['Maintenance', () => live ? body.wear() : learning],
       faults: ['Faults and stops', () => live ? body.energy().replace(/^[\s\S]*?(<h2>Stops this week<\/h2>)/, '$1') : learning],
       costs: ['Energy and costs', () => live ? (renderEnergy(a.power, site.raw.priceEurPerKwh) || '<p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>') : learning],
-      config: ['Configuration', () => `<dl class="ws-dl"><dt>Model</dt><dd>${esc(r.robot?.model || 'n/a')}</dd><dt>Serial</dt><dd>${esc(r.serial)}</dd><dt>Software</dt><dd>${esc(r.robot?.software || 'n/a')}</dd><dt>Payload</dt><dd>${r.hours.at(-1)?.summary?.payloadKg != null ? `${r.hours.at(-1).summary.payloadKg} kg` : 'n/a'}</dd></dl>${programsHtml(r)}`],
+      config: ['Configuration', () => `<dl class="ws-dl"><dt>Model</dt><dd>${esc(r.robot?.model || 'n/a')}</dd><dt>Serial</dt><dd>${esc(r.serial)}</dd><dt>Software</dt><dd>${esc(r.robot?.software || 'n/a')}</dd><dt>Payload</dt><dd>${r.hours.at(-1)?.summary?.payloadKg != null ? `${r.hours.at(-1).summary.payloadKg} kg` : 'n/a'}</dd></dl>${programsHtml(r)}<div id="flLinks"></div>`],
+      logbook: ['Tooling and life', () => '<div id="peRobot"><p class="muted">Loading the records.</p></div>'],
       notes: ['Notes', body.notes], timeline: ['Timeline', body.timeline], reports: ['Reports', body.records] },
     after: (view, k) => {
       if (k === 'machine' || view === 'machine') { if (gauge) gauge.mount(document.querySelector('#wsBody')); bindCompare(); if (sg) bindSuggest(r.serial, sg, () => robotPage(serial, sub)); }
       if (k === 'timeline') drawTimeline($('tlBox'), `robot:${r.serial}`);
+      if (k === 'logbook') import('./people-page.js').then(m => m.machineBlock($('peRobot'), r.serial));
+      if ($('flLinks')) import('./flow-page.js').then(m => m.stationLinks($('flLinks'), r.serial));
       if (k === 'notes') bindNotes(() => robotPage(serial, 'notes'));
       if (k === 'maintenance' && $('svcIcs')) $('svcIcs').onclick = () => downloadService([r]);
       if (k === 'faults') { wireCauses(); const csv = $('stopsCsv'); if (csv) csv.onclick = e => { e.preventDefault(); downloadStops(r); }; }
@@ -498,9 +505,9 @@ function machineRoute(id, sub) {
     dayHtml: () => `${sec.time ? `<h2 class="ws-h2">This week</h2>${sec.time.replace('<h2>Where its time went</h2>', '')}` : ''}<h2 class="ws-h2">Over the weeks</h2>${profileHtml(`m:${id}`)}`,
     record: {
       faults: ['Alarms', () => sec.alarms || '<p class="muted">No alarms recorded yet.</p>'],
-      config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(kind)}</dd><dt>Model</dt><dd>${esc(M.machine.model || 'n/a')}</dd><dt>Reads</dt><dd>State, cycles, alarms and its signals, once an hour</dd></dl>`],
+      config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(kind)}</dd><dt>Model</dt><dd>${esc(M.machine.model || 'n/a')}</dd><dt>Reads</dt><dd>State, cycles, alarms and its signals, once an hour</dd></dl><div id="flLinks"></div>`],
       notes: ['Notes', () => `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`] },
-    after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); if (view === 'machine' && sg) bindSuggest(`m:${id}`, sg, () => machineRoute(id, sub)); } };
+    after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); if ($('flLinks')) import('./flow-page.js').then(m => m.stationLinks($('flLinks'), id)); if (view === 'machine' && sg) bindSuggest(`m:${id}`, sg, () => machineRoute(id, sub)); } };
   const draw = () => { page(`${head}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(m.id)}"`)}`, 'robots', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(m.id)}"]`) ? '.ws-views' : null);
     art.bindWorkspace(m, sub, draw); art.bindHead(m.id, () => machineRoute(id, sub)); };
   draw();
@@ -541,7 +548,7 @@ ${list ? `<ul class="sg-list">${list}</ul>` : ''}${none ? `<p class="muted">${no
 }
 function bindSuggest(id, { v }, redraw) {
   const box = document.querySelector('.sg'); if (!box) return;
-  const again = ifHere(redraw), items = () => state.data.settings.work || [], save = (list, note) => saveList(state.data, 'work', list, note);
+  const again = ifHere(redraw), save = (change, note) => saveList(state.data, 'work', change, note);
   box.querySelectorAll('.sg-acts button[data-next]').forEach(b => b.onclick = async () => {
     // The row's item as this press finds it. Two tasks on one problem share its id, so the row is found by its place.
     if (!await pressStep(suggestBlock(id).items[+b.closest('.sg-acts').dataset.act], b, () => { lastDismissed = null; return redraw(); })) return;
@@ -552,10 +559,10 @@ function bindSuggest(id, { v }, redraw) {
     const f = li.querySelector('.sg-form'); f.querySelector('input[type=radio]').focus();
     f.querySelector('.sg-cancel').onclick = () => redraw();
     f.onsubmit = e => { e.preventDefault(); const pick = f.querySelector('input[type=radio]:checked')?.value, reason = (pick || f.querySelector('.sg-other').value || 'Something else').trim();
-      busy(f.querySelector('[type=submit]'), async () => { try { await save(dismissWork(items(), s, { by: myName(), now: nowS(), reason }), `Dismissed a suggestion: ${named(s)} (${reason})`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
+      busy(f.querySelector('[type=submit]'), async () => { try { await save(l => dismissWork(l, s, { by: myName(), now: nowS(), reason }), `Dismissed a suggestion: ${named(s)} (${reason})`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
         lastDismissed = { id, s }; again(); document.querySelector('.sg-undob')?.focus(); }); }; });
   const u = box.querySelector('.sg-undob');
-  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(items().filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); again(); }); };
+  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(l => l.filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); again(); }); };
 }
 // What Halberd measured when the note was pinned, in words.
 const noteSig = n => n.machineState ? `${n.machineState.level === 'ok' ? 'Normal' : LEVEL[n.machineState.level]}: ${n.machineState.note}` : signalsLine(n.signals);
@@ -961,6 +968,7 @@ function partsPage() {
   ${d.partsCsv ? `<p class="small">Download the demo files to see their columns: <a href="${blob(d.partsCsv)}" download="demo-parts.csv">parts log</a>, <a href="${blob(d.qualityCsv)}" download="demo-inspection.csv">inspection results</a>.</p>` : ''}
   <p class="muted small">The files are read in your browser. They aren't uploaded.</p>
 </form>
+${d.demo || d.keeps ? '<p class="small">A trace here isn\'t kept. <a href="#/quality/read">Keep inspection results by order on Quality</a>.</p>' : ''}
 <div id="partsOut"></div>`, 'parts');
   const run = (partsText, qualityText, serial) => {
     const r = state.robots.find(x => x.serial === serial);
@@ -1018,7 +1026,7 @@ function reportsPage() {
 ${inTrial() ? '<a class="printcard" href="#/dayone"><b>Day 1 email</b><span>The first full shift written up for your trial contact, with the most surprising number picked out.</span></a>' : ''}
 ${inTrial() ? '<a class="printcard" href="#/trial"><b>Trial scorecard</b><span>For whoever decides on keeping Halberd: what it found since it started, and the last week against the first.</span></a>'
   : '<a class="printcard" href="#/month"><b>Monthly summary</b><span>One page for the owner: four weeks of output and what the lost time cost.</span></a>'}
-<a class="printcard" href="#" id="svcAll"><b>Service dates</b><span>A calendar file with when each robot's next service falls due, by hours switched on.</span></a>
+<a class="printcard" href="#" id="svcAll"><b>Service dates</b><span>A calendar file with when each robot's next service falls due, by hours switched on, months or cycles.</span></a>
 <a class="printcard" href="#/shifts"><b>Shift sign-offs</b><span>The team's count of good parts and scrap for each shift, against the robot's count, as CSV.</span></a>
 <a class="printcard" href="#/scorecard"><b>Scorecard</b><span>Output, uptime, OEE, downtime cost and utilisation for the factory and each robot, with how each is worked out.</span></a>
 <a class="printcard" href="#/explore"><b>Explore</b><span>Any measure for any robots by hour, day, shift or week, with how it is worked out. Save views and download as CSV.</span></a>
@@ -1118,6 +1126,7 @@ function settingsPage(to) {
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
 ${setupCheck(s)}
+<p class="small">New here? <a href="#/profit/setup">Fill the money figures on one short form</a>.</p>
 <div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setCosts">Robot costs</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/settings" data-to="setActivity">Activity</a><a href="#/connect">Connect a robot</a></nav>
 <div class="setmain"><form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>
@@ -1137,10 +1146,12 @@ ${shifts.map((x, k) => `<tr><td><input name="sname${k}" value="${esc(x.name || '
 <label>Hours the line runs a week <input name="hoursPerWeek" type="number" min="1" max="168" value="${s.hoursPerWeek ?? ''}"></label>
 <label>The robots work as <select name="flow" aria-describedby="flowNote">${[['', 'Work it out from their counts'], ['line', 'One line: parts pass through every robot'], ['cells', 'Separate cells']].map(([v, t]) => `<option value="${v}"${(s.flow || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
 <label>Service every, hours switched on <input name="serviceEvery" type="number" min="0" step="1" value="${s.service?.everyHours ?? ''}" aria-describedby="svcNote"></label>
+<label>Service every, months <input name="serviceMonths" type="number" min="0" step="1" value="${s.service?.everyMonths ?? ''}" aria-describedby="svcNote"></label>
+<label>Service every, cycles <input name="serviceCycles" type="number" min="0" step="1" value="${s.service?.everyCycles ?? ''}" aria-describedby="svcNote"></label>
 </div>
 <p id="stopNote" class="small muted fnote"><b>An hour of stopped line:</b> your own figure for lost output, idle staff and late orders. Downtime cost uses it; without it, Halberd counts the parts not made at the value of a part.</p>
 <p id="flowNote" class="small muted fnote"><b>The robots work as:</b> on one line the slowest robot sets the pace for the others, so a change is worked out for the whole line. In separate cells it is worked out where it is made.</p>
-<p id="svcNote" class="small muted fnote"><b>Service every:</b> from your integrator's or Universal Robots' maintenance plan. Leave it empty if you don't service by hours.</p>
+<p id="svcNote" class="small muted fnote"><b>Service every:</b> from your integrator's or Universal Robots' maintenance plan. Fill in any of hours, months or cycles; the one that falls first counts. Leave them empty if you don't service by them.</p>
 <h2 id="setCosts">Robot costs</h2>
 <p class="muted">What your robots cost, for Financials and for George's answers. Empty fields use the typical figure shown. Your accountant or the robot's invoice has these.</p>
 <div class="tablewrap"><table class="stack-sm costtable"><tr><th>Kind</th><th>Price, €</th><th>Installation, % of price</th><th>Life, years</th><th>Value at the end, % of price</th><th>Upkeep a year, €</th><th>Software a year, €</th><th>People it does the work of</th></tr>
@@ -1242,7 +1253,7 @@ ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Ca
         if (Object.keys(o).length) costs[k] = o; }
       if (Object.keys(costs).length) raw.costs = costs; else delete raw.costs; }
     for (const r of state.robots) { const nm = f.get(`rname_${r.serial}`).trim(); raw.robots[r.serial] = nm ? { name: nm } : undefined; if (!nm) delete raw.robots[r.serial]; }
-    { const every = n('serviceEvery'); if (every > 0) raw.service = { everyHours: every }; else delete raw.service;
+    { const every = Object.fromEntries([['everyHours', 'serviceEvery'], ['everyMonths', 'serviceMonths'], ['everyCycles', 'serviceCycles']].map(([k, f]) => [k, n(f)]).filter(([, v]) => v > 0)); if (Object.keys(every).length) raw.service = every; else delete raw.service;
       const last = Object.fromEntries(state.robots.map(r => [r.serial, f.get(`rsvc_${r.serial}`)]).filter(([, v]) => /^\d{4}-\d{2}-\d{2}$/.test(v || '')));
       if (Object.keys(last).length) raw.serviceLast = last; else delete raw.serviceLast; }
     if (f.get('flow')) raw.flow = f.get('flow'); else delete raw.flow;
@@ -1433,6 +1444,7 @@ function jobPage(id) {
 <div class="recgrid"><div class="recmain">
 <div><h2>Progress</h2>${progressBar(p)}
 <p class="small">${num(p.made)} of ${num(p.qty)} made.${p.rate ? ` ${esc(nameOf(r))} makes about ${num(p.rate)} a working day, over the last 7 days.` : ''}${p.before ? ` ${num(p.before)} parts of other orders go first.` : ''}${p.status === 'behind' && p.need ? ` To make the due date it would need ${num(p.need)} a working day${p.before ? ', for all of them together' : ''}.` : ''}</p></div>
+<div id="flJob"></div>
 <h2>Timeline</h2><p class="small"><a href="#/approvals/job/${encodeURIComponent(job.id)}">What was approved for this order</a></p><div id="tlBox"></div></div>
 <aside class="recside hcell" aria-label="Job details"><h2>Details</h2><dl class="hkv">
 <dt>Counted at</dt><dd>${r ? `<a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a>` : 'No robot'}</dd>
@@ -1442,6 +1454,7 @@ function jobPage(id) {
 <dt>Parts a cycle</dt><dd>${ppc()}</dd></dl>
 </aside></div>`, 'jobs');
   drawTimeline($('tlBox'), `job:${job.id}`);
+  import('./flow-page.js').then(m => m.jobFlow($('flJob'), job));
   $('jobShareBtn').onclick = () => shareBox(job);
   document.querySelectorAll('#page .phead button[data-next]').forEach(b => b.onclick = async () => {
     if (!await pressStep(lateItem(), b, () => jobPage(id))) return;
@@ -1701,7 +1714,7 @@ function moneyPage() {
   page(`
 ${pageHead({ title: 'Money', sub: `What each robot saves while it runs, what it costs to run, and when it pays for itself, ${periodName}.`,
     actions: `<div class="anpick"><label>Period <select id="moneyDays">${[[30, 'Last 30 days'], [7, 'Last 7 days'], ['all', 'Since Halberd started']].map(([k, l]) => `<option value="${k}"${String(k) === String(moneyView.days) ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>` })}
-${state.data.demo && !state.data.settings.money ? '<p class="small muted">The prices, dates and labour figures here are made up for the demo factory. Change them under Your figures to try your own.</p>' : ''}
+${state.data.demo && (!state.data.settings.money || state.data.settings.money.madeUp) ? '<p class="small muted">The prices, dates and labour figures here are made up for the demo factory. Change them under Your figures to try your own.</p>' : ''}
 ${guess.length ? `<p class="small">These are estimates. Typical figures stand in for ${esc(andList(guess))} until you <a href="#moneyFigs" id="toFigs">enter your own</a>.</p>` : ''}
 ${kpis([kpi({ k: 'Labour saved', v: e(tot.labour), sub: `${B} ${num(tot.runHours)} running hours`, how: "Running hours times the share of a person's work each robot does, at what an hour of that work costs." }),
   kpi({ k: 'Cash freed', v: e(tot.net), sub: B, how: `Labour saved, less energy${tot.energy != null ? ` (${eur(tot.energy)})` : ''} and running costs (${eur(tot.other)}). What you paid for ${them} is counted in the payback.` }),
@@ -1909,7 +1922,7 @@ function appsPage() {
     { name: 'API keys', what: 'Read hours and stops into your own systems, and write reasons, causes and jobs back.', on: null, href: '#/settings/setApi', go: 'Manage keys' },
     { name: 'Shop-floor TV board', what: 'A full-screen board for a TV on the floor: every robot, its status and today\'s parts.', on: null, href: '#/tv', go: 'Open' },
     { name: 'Shift sign-off', what: 'Good parts and scrap counted by the team, set against the robot\'s count.', on: (s.signoffs || []).length > 0, href: '#/shifts', go: 'Open' },
-    { name: 'Service calendar', what: 'Each robot\'s next service as a calendar file for Outlook, Google or Apple Calendar.', on: +s.service?.everyHours > 0, href: '#/reports', go: 'Download' },
+    { name: 'Service calendar', what: 'Each robot\'s next service as a calendar file for Outlook, Google or Apple Calendar.', on: hasService(s.service), href: '#/reports', go: 'Download' },
     { name: 'Spreadsheet export', what: 'Every hour of every robot as CSV, for Excel or a BI tool.', on: null, href: '#/reports', go: 'Download' },
     { name: 'Parts and quality', what: 'Match inspection results to the robot cycle that made each part.', on: null, href: '#/parts', go: 'Open' },
     { name: 'Explore', what: 'Any measure for any robots by hour, day, shift or week, with how it is worked out. Save views; download as CSV.', on: null, href: '#/explore', go: 'Open' },

@@ -76,7 +76,7 @@ function knowHtml(H, kit, ex, { sources = false } = {}) {
   const see = sources ? `<section class="ax-box"><h2>What George can see</h2><ul class="ax-sees">${ex.sources.map(([t, s, k]) => `<li>${shape(k, k === 'ok' ? 'Coming in' : 'Not yet')}<span>${esc(t)}</span><small>${esc(s)}</small></li>`).join('')}</ul>
 <p class="ax-can">George reads this data only, and cannot move robots or change their settings.</p></section>` : '';
   const facts = notesHtml(H, kit, ex);
-  const coming = svc.length ? `<section class="ax-box"><h2>Coming up</h2><ul class="ax-rows">${svc.map(r => `<li><span><a href="${esc(r.href || '#/maintenance')}">${esc(r.name)}</a> service</span><small class="${r.service.overdue ? 'late' : ''}">${r.service.overdue ? 'Overdue' : `About ${r.service.days} working day${r.service.days === 1 ? '' : 's'}`}</small></li>`).join('')}</ul></section>` : '';
+  const coming = svc.length ? `<section class="ax-box"><h2>Coming up</h2><ul class="ax-rows">${svc.map(r => `<li><span><a href="${esc(r.href || '#/maintenance')}">${esc(r.name)}</a> service</span><small class="${r.service.overdue ? 'late' : ''}">${r.service.overdue ? 'Overdue' : `About ${r.service.days} day${r.service.days === 1 ? '' : 's'}`}</small></li>`).join('')}</ul></section>` : '';
   if (sources) return `<aside class="ax-know" aria-label="What George uses">${see}${facts}${coming}</aside>`;
   const rules = `<section class="ax-box"><h2>Routines <a href="#/rules">${ex.ruleCount ? 'All routines' : 'New routine'}</a></h2>${ex.rules.length ? `<ul class="ax-rows">${ex.rules.map(r => `<li><span>${esc(r.name)}<small>${esc(r.about)}</small></span><b class="ax-on${r.on ? ' on' : ''}">${r.on ? 'On' : 'Off'}</b></li>`).join('')}</ul>`
     : '<p class="ax-none">No routines yet. Plan a job above, or start from one on the Routines page.</p>'}</section>`;
@@ -339,11 +339,10 @@ ${turns.length && !inv ? '<p class="ax-clear"><button type="button" class="linkb
 // the demo), with a line in the activity log. "Is it a real problem?" can set an owner and a due date; an approval that asks nothing sets none.
 function bindJobs(H, kit, jobs, threadId) {
   if (!H.saveList) return;
-  const items = () => H.state.data.settings?.work || [];
-  const save = (list, note) => H.saveList(H.state.data, 'work', list, note);
+  const save = (change, note) => H.saveList(H.state.data, 'work', change, note);
   const redraw = () => { agentPage(H, kit, threadId); (document.querySelector('.ax-cards .nstep:is(a, button)') || document.querySelector('.ax-thread .ax-more a') || document.getElementById('axH'))?.focus({ preventScroll: true }); };
   document.querySelectorAll('.ax-cards button[data-next]').forEach(b => b.onclick = async () => { const s = jobs[+b.closest('.ax-acts').dataset.job];
     await pressStep(jobItem(siteInbox(), s), b, redraw); });
   document.querySelectorAll('[data-job-no]').forEach(b => b.onclick = () => { const s = jobs[+b.dataset.jobNo], again = ifHere(redraw);
-    H.busy(b, async () => { await save(dismiss(items(), s, { by: H.myName(), now: nowS() }), `Dismissed George's suggestion: ${named(s)}`.slice(0, 120)); H.say('Dismissed. George will not suggest it again while it stays the same.'); again(); }); });
+    H.busy(b, async () => { await save(l => dismiss(l, s, { by: H.myName(), now: nowS() }), `Dismissed George's suggestion: ${named(s)}`.slice(0, 120)); H.say('Dismissed. George will not suggest it again while it stays the same.'); again(); }); });
 }

@@ -1,39 +1,26 @@
 // The context panel and the demo's simulated controls. Selecting a robot anywhere (Overview, Fleet, the map) opens
 // this panel beside the page instead of leaving it: what the robot is doing, how it is, and, in a demo factory, the
-// controls. Every control writes to a log kept in this browser (engine/sim.js folds it into state); no command leaves
+// controls. It loads when it is first needed; sim.js keeps the log. Every control writes to a log kept in this browser (engine/sim.js folds it into state); no command leaves
 // the page. On a real site the panel shows the robot and says that Halberd does not command machines.
-import { simState, describeAction, controlAdapter, SPEEDS } from './engine/sim.js';
+import { simState, describeAction, SPEEDS } from './engine/sim.js';
+import { sim, save } from './sim.js';
 import { allRows, simSummary } from './command.js';
 import { mark } from './marks.js';
 
-let S = null, H = null, openId = null, lastNote = '', host = null, pending = null;
+let openId = null, lastNote = '', host = null, pending = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const KEY = () => `halberd-sim-${S.key}`;
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY()) || '[]'); } catch { return []; } };
-const save = a => { try { localStorage.setItem(KEY(), JSON.stringify(a)); } catch { /* private window: the demo still works for this visit */ } };
 const ago = t => { const s = Math.max(0, Date.now() / 1000 - t); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t * 1000).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' }); };
 
-// helpers: { state, demo, key, rerender, nameOf }
-export function initSim(helpers) {
-  H = helpers;
-  S = { key: helpers.key, actions: [], adapter: controlAdapter(helpers.demo ? 'simulated' : 'live') };
-  if (helpers.demo) { S.actions = load(); H.state.sim = simState(S.actions); } else H.state.sim = null;
-  document.addEventListener('click', e => {
-    const a = e.target.closest('[data-asset]');
-    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault(); openAsset(a.dataset.asset, a);
-  });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && openId && !host) closePanel(); });
-}
-export const simActions = () => S?.actions || [];
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && openId && !host) closePanel(); });
+sim.redraw = () => { if (openId) render(); };
 // The floor's panel (F3) carries the same controls: mountSim draws them into the element with id hostId, and every
 // change redraws the page and then the controls again, so what moved shows on the floor beside them.
 export function mountSim(hostId, id) { if (openId !== id || host !== hostId) { lastNote = ''; pending = null; } host = hostId; openId = id; render(); }
 export function unmountSim() { if (host) { host = null; openId = null; lastNote = ''; pending = null; } }
 // What one more action would change, from the same figures the pages show, without keeping it.
 function preview(a) {
-  const keep = H.state.sim, before = simSummary();
-  H.state.sim = simState([...S.actions, a]); const after = simSummary(); H.state.sim = keep;
+  const keep = sim.H.state.sim, before = simSummary();
+  sim.H.state.sim = simState([...sim.actions, a]); const after = simSummary(); sim.H.state.sim = keep;
   return consequence(before, after, a, true) || 'Nothing else on the plan would change.';
 }
 // Stopping a robot or taking it out of service changes the plan: say what would change first, then apply on a second press.
@@ -47,25 +34,24 @@ function ask(action) {
 }
 function dispatch(action) {
   const a = { ...action, at: Math.round(Date.now() / 1000), by: 'You' };
-  const res = S.adapter.send(a);
+  const res = sim.adapter.send(a);
   if (!res.ok) { lastNote = res.reason; render(); return; }
   const before = simSummary();
-  S.actions = [...S.actions, a]; save(S.actions); H.state.sim = simState(S.actions);
-  H.rerender();
+  sim.actions = [...sim.actions, a]; save(sim.actions); sim.H.state.sim = simState(sim.actions);
+  sim.H.rerender();
   const after = simSummary();
   lastNote = consequence(before, after, a);
   render(true);
 }
 function undo() {
-  if (!S.actions.length) return;
+  if (!sim.actions.length) return;
   const before = simSummary();
-  S.actions = S.actions.slice(0, -1); save(S.actions); H.state.sim = simState(S.actions); H.rerender();
+  sim.actions = sim.actions.slice(0, -1); save(sim.actions); sim.H.state.sim = simState(sim.actions); sim.H.rerender();
   lastNote = `Undone. ${consequence(before, simSummary(), null)}`.trim(); render(true);
 }
 // For pages that record a demo action themselves (Move to the front on Production): applies it like the panel does
 // and returns the sentence saying what changed.
-export function simDo(action) { if (!S || !H.state.sim) return ''; const before = simSummary(); dispatch(action); return consequence(before, simSummary(), action); }
-export function resetSim() { S.actions = []; save([]); H.state.sim = simState([]); H.rerender(); if (openId) render(); }
+export function simDo(action) { if (!sim.H?.state.sim) return ''; const before = simSummary(); dispatch(action); return consequence(before, simSummary(), action); }
 
 // What the action changed elsewhere in the demo, in one or two sentences, from the same figures the pages show.
 // would: said before the action applies (the question before Stop), so in the conditional.
@@ -82,10 +68,10 @@ function consequence(b, a, act, would = false) {
 
 function closePanel() {
   const p = document.getElementById('ctxPanel'); if (p) p.remove();
-  const from = S.from; openId = null; S.from = null; lastNote = '';
+  const from = sim.from; openId = null; sim.from = null; lastNote = '';
   if (from && document.contains(from)) from.focus();
 }
-export function openAsset(id, from) { openId = id; S.from = from || document.activeElement; lastNote = ''; render(false, true); }
+export function openAsset(id, from) { openId = id; sim.from = from || document.activeElement; lastNote = ''; render(false, true); }
 
 const TASKS = { humanoid: ['Fit brackets', 'Fasten covers', 'Move totes', 'Kit parts for Assembly 1'], amr: ['Deliver parts to Assembly 1', 'Deliver parts to Assembly 2', 'Move pallets to Dispatch', 'Return empty totes to Stores'], arm: [] };
 
@@ -96,9 +82,9 @@ function render(keepFocus = false, focusIn = false) {
   if (host && !p) return;
   if (!r) { if (p && !host) p.remove(); if (p && host) p.innerHTML = ''; openId = null; return; }
   if (!p) { p = document.createElement('aside'); p.id = 'ctxPanel'; p.className = 'ctxp'; p.setAttribute('aria-label', 'Selected robot'); document.body.appendChild(p); }
-  const demo = !!H.state.sim, a = H.state.sim?.assets[r.id] || { running: true, available: true, task: null, speed: 1 };
-  const reqs = (H.state.sim?.requests || []).filter(q => q.asset === r.id && q.open);
-  const hist = S.actions.filter(x => x.asset === r.id).slice().reverse();
+  const demo = !!sim.H.state.sim, a = sim.H.state.sim?.assets[r.id] || { running: true, available: true, task: null, speed: 1 };
+  const reqs = (sim.H.state.sim?.requests || []).filter(q => q.asset === r.id && q.open);
+  const hist = sim.actions.filter(x => x.asset === r.id).slice().reverse();
   const f = (r.findings || []).filter(x => x.level === 'act' || x.level === 'watch').slice(0, 3);
   const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
   const own = r.taskName || r.task || '', tasks = [...new Set([own, ...(TASKS[r.kind] || [])].filter(Boolean))];
@@ -120,7 +106,7 @@ ${tasks.length > 1 ? `<label class="ctxfield">Task<select id="ctxTask">${tasks.m
 <fieldset class="ctxfield ctxspeed"><legend>Speed</legend><div class="seg">${SPEEDS.map(v => `<button type="button" aria-pressed="${a.speed === v}" data-speed="${v}">${Math.round(v * 100)}%</button>`).join('')}</div></fieldset>
 <form class="ctxfield ctxreq" id="ctxReq"><label for="ctxReqNote">Request maintenance</label><div class="ctxrow"><input id="ctxReqNote" maxlength="120" placeholder="What needs a look, for example: gripper loose"><button type="submit" class="secondary">Request</button></div></form>
 ${reqs.length ? `<ul class="ctxreqs">${reqs.map(q => `<li><span>${esc(q.note || 'Maintenance requested')} <span class="small muted">${esc(ago(q.at))}</span></span><button type="button" class="linkbtn" data-close="${esc(q.id)}">Close</button></li>`).join('')}</ul>` : ''}
-<p class="ctxnote" role="status" aria-live="polite">${esc(lastNote)}${lastNote && S.actions.length ? ' <button type="button" class="linkbtn" id="ctxUndo">Undo</button>' : ''}</p>
+<p class="ctxnote" role="status" aria-live="polite">${esc(lastNote)}${lastNote && sim.actions.length ? ' <button type="button" class="linkbtn" id="ctxUndo">Undo</button>' : ''}</p>
 ${hist.length ? `<h3 class="ctxh">What you did</h3><ol class="ctxlog">${hist.slice(0, 8).map(x => `<li><span>${esc(describeAction(x, () => r.name))}</span><span class="small muted">${esc(ago(x.at))}</span></li>`).join('')}</ol>` : ''}
 </section>` : `<p class="small muted ctxro">Halberd reads from this robot. It does not send it commands.</p>`}
 ${host ? '' : `<p class="ctxfoot"><a class="btn secondary" href="${esc(r.href)}">Open its record</a></p>`}`;
