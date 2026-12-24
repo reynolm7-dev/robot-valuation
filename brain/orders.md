@@ -8,8 +8,12 @@
 - **Date to promise:** the first due date that, saved, the plan keeps without making another order late.
 - **Measured minutes:** planned shift time from a finished order's start to its last part, over its quantity. Only
   orders with a cell of their own.
-- **Moving an order** with parts made: the order becomes what is left, counted at the new cell from now (`moved` records
-  the rest), so no part is counted twice.
+- **Moving an order** never changes `qty`. `before` keeps what each earlier cell made; `jobProgress` adds it on.
+  `start` is now or later, after anything the new cell is still making (`moveTurn`), and `schedule` makes nothing of a
+  moved order before it. "Started" in the queue means made at the cell it is on now, so a moved order waits its turn.
+- **Customer links** count in the database (`supabase/jobs.sql`), which knows nothing of `before`: after a move they show
+  only the new cell's parts. The move says so first. Fix the SQL with the next database change.
+- **Today on a real site** is the clock, not the last reading; a cell with no recent readings is "not known", not stopped.
 - **Finished, then sent** are a person's presses (`finished`, `sent` on the job), offered only once the count is reached:
   the plan and Jobs know nothing of them. An open `hold` on `order:<id>` stops "Mark sent".
 

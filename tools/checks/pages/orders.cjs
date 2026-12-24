@@ -23,7 +23,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await fits('the list');
     const before = await stored();
     await p.click('[data-odsort="pay"]'); await p.waitForSelector('.od-say');
-    ok(/comparison only/.test(await p.textContent('.od-say')), `${at}: best paying first says it changes nothing`); await fits('best paying');
+    ok(/what-if/.test(await p.textContent('.od-say')), `${at}: best paying first says it is a what-if`); await fits('best paying');
     await p.click('[data-odsort="due"]');
 
     await go('#/orders/try', '#odForm');
@@ -53,6 +53,27 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.click('[data-odact="finish"]'); await p.waitForSelector('[data-odact="send"]'); await p.click('[data-odact="send"]'); await p.waitForSelector('.od-sent');
     await p.reload(); await p.waitForSelector('.od-sent');
     ok(/1|one/i.test(await p.textContent('.od-sent summary')), `${at}: finished and sent survive a reload`);
+
+    // An order already part made, moved: it keeps its quantity and what was made, on Orders and on Jobs.
+    await go('#/orders/j2', '.od-facts');
+    const reads = () => p.evaluate(() => [...document.querySelectorAll('.od-facts dd')].at(-1).textContent), had = await reads();
+    await p.locator('.od-more summary').click();
+    ok(await p.locator('[data-odwhen]').first().evaluate(e => e.value >= e.min), `${at}: the start offered is now or later`);
+    await p.locator('[data-odmove]').first().click(); const asked = await p.textContent('dialog[open] p');
+    ok(/counting there from/.test(asked) && /stay on the order/.test(asked), `${at}: the move says when it counts and what stays`, asked);
+    await p.locator('dialog[open] button').filter({ hasText: 'Move the order' }).click();
+    await p.waitForFunction(() => /made at .* until/.test(document.querySelector('.phsub')?.textContent || ''));
+    await p.reload(); await p.waitForSelector('.od-facts');
+    ok(await reads() === had, `${at}: a part-made order reads the same after a move`, `${had} then ${await reads()}`);
+    await go('#/job/j2', '.recmain');
+    const [left, qty] = had.split(' of ').map(v => +v.replace(/,/g, '')), want = `${(qty - left).toLocaleString('en-IE')} of ${qty.toLocaleString('en-IE')} made`;
+    ok((await p.textContent('.recmain')).includes(want), `${at}: Jobs reads ${want}`, (await p.textContent('.recmain')).slice(0, 120));
+    await go('#/orders', '.od-table');
+    const status = () => p.$$eval('[data-order]', rs => rs.map(r => `${r.dataset.order}:${r.querySelector('.jst').textContent.trim()}`).sort().join());
+    const planned = await status(); await p.click('[data-odsort="pay"]'); await p.waitForSelector('.od-say');
+    ok(await status() === planned, `${at}: best paying keeps the plan's own status`);
+    await go('#/jobs', '#jobRows tr'); await go('#/orders', '.od-table');
+    ok(await p.locator('.od-say').count() === 0, `${at}: the what-if does not stay on`);
 
     await go('#/orders/cells', '.od-cell');
     ok(await p.locator('.od-cell').count() >= 3 && /Measured from finished orders/.test(await p.textContent('#page')), `${at}: cells show their rate and what was measured`);

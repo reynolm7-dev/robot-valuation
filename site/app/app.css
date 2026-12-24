@@ -2979,6 +2979,7 @@ body.tvmode .shell { display: block }
 .od-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px }
 .od-head h2 { margin: 0 }
 .od-sub { display: block; font-weight: 400 }
+.od-when { max-width: 100%; min-height: var(--ctl-h-s) }
 .od-table td { vertical-align: top }
 .od-table .jst { display: inline-flex; gap: 6px; align-items: center }
 .od-sub .smk, .od-acts .smk, .od-stop .smk { margin-right: 6px }
@@ -2986,6 +2987,7 @@ body.tvmode .shell { display: block }
 .od-say, .od-basis, .od-limits, .od-body>p, .od-cell>p { max-width: 70ch }
 .od-note { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 16px }
 .od-note p { margin: 0 }
+.od-note { flex-wrap: wrap; align-items: center }
 .od-done { list-style: none; margin: 0; padding: 0 }
 .od-done li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-bottom: 1px solid var(--hairline) }
 .od-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
@@ -3001,6 +3003,7 @@ body.tvmode .shell { display: block }
 .od-slips { list-style: none; margin: 0; padding: 0 }
 .od-slips li { display: grid; grid-template-columns: 14px 1fr; gap: 8px; align-items: start; padding: 6px 0 }
 .od-result+h3 { margin-top: 28px }
+.od-result h3, .od-result .od-slips+h3 { margin-top: 24px }
 .od-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px }
 .od-save p { margin: 0 }
 .od-save { margin-bottom: 28px }
