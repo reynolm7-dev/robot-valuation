@@ -24,6 +24,8 @@
 -- Approvals. Saying a finding is real, or partly, is not one, and nor is a repair task you give yourself. Saying a problem
 -- is not one, leaving it, and approving a repair for someone else (or for nobody named) need an owner or a manager. A
 -- manager with a limit gives the cost: a number "eur" on the task in the settings, or on a record of kind 'approval'.
+-- A technician and a manager with a limit have the findings and work lists compared entry by entry, and only what is
+-- allowed goes through (monitor_team_lists).
 --
 -- NOT HIDDEN: the chat and work order webhook addresses are part of the site's settings, which every member reads whole,
 -- viewers too (the column grant in sites.sql). Hiding them from technicians and viewers means keeping them somewhere
@@ -224,34 +226,130 @@ drop trigger if exists monitor_team_records on public.monitor_records;
 create trigger monitor_team_records before insert or delete or update of body on public.monitor_records
   for each row execute function public.monitor_team_records();
 
--- What in a site's settings only an owner or a manager may add. Not a problem, and leave it, one line each.
+-- Who may not approve (a technician, and a manager with a limit) has the findings and work lists in the settings compared
+-- entry by entry, before and after, and only what is listed here goes through. Anything else new or changed is refused,
+-- whatever its shape, so nothing has to be named to be stopped.
 drop function if exists public.monitor_team_yeses(jsonb);
-create or replace function public.monitor_team_closings(p jsonb) returns setof text
-language sql immutable set search_path = '' as $$
-  select c.what || ' ' || coalesce(x ->> 'id', x::text)
-    from jsonb_array_elements(case when jsonb_typeof(p -> 'findings') = 'array' then p -> 'findings' else '[]' end) x,
-      lateral (values ('wrong', x ->> 'answer' = 'wrong'), ('left', jsonb_typeof(x -> 'left') = 'object')) c(what, is_so)
-   where c.is_so
-$$;
-revoke all on function public.monitor_team_closings(jsonb) from public, anon, authenticated;
+drop function if exists public.monitor_team_closings(jsonb);
+drop function if exists public.monitor_team_repairs(jsonb, text);
 
--- A repair approved for someone else: an open task George suggested, or one made for a problem on a robot or machine,
--- whose owner is not the person saving. To-dos, orders, lines and services are not. The line changes with the owner or the
--- cost, so passing a task on or raising its cost is checked again.
-create or replace function public.monitor_team_repairs(p jsonb, p_me text) returns table (line text, eur jsonb)
+create or replace function public.monitor_team_list(p jsonb) returns jsonb
+language sql immutable set search_path = '' as $$ select case when jsonb_typeof(p) = 'array' then p else '[]' end $$;
+revoke all on function public.monitor_team_list(jsonb) from public, anon, authenticated;
+
+-- The keys whose value differs between two entries.
+create or replace function public.monitor_team_changed(o jsonb, n jsonb) returns text[]
 language sql immutable set search_path = '' as $$
-  select coalesce(x ->> 'id', x::text) || ' ' || coalesce(x ->> 'issue', '') || ' ' || lower(btrim(coalesce(x ->> 'owner', ''))) || ' ' || coalesce(x ->> 'eur', ''), x -> 'eur'
-    from jsonb_array_elements(case when jsonb_typeof(p -> 'work') = 'array' then p -> 'work' else '[]' end) x
-   where x ->> 'state' = 'open' and (x ->> 'source' = 'halberd' or (x ->> 'issue') !~ '^(order|line|rule):|:service$')
-     and lower(btrim(coalesce(x ->> 'owner', ''))) <> lower(p_me)
+  select coalesce(array_agg(k), '{}') from (select jsonb_object_keys(coalesce(o, '{}')) union select jsonb_object_keys(n)) x(k)
+   where o -> k is distinct from n -> k
 $$;
-revoke all on function public.monitor_team_repairs(jsonb, text) from public, anon, authenticated;
+revoke all on function public.monitor_team_changed(jsonb, jsonb) from public, anon, authenticated;
+
+-- A finding closed by a person: answered not a problem, or left, in any shape the app would take as left.
+create or replace function public.monitor_team_closed(x jsonb) returns boolean
+language sql immutable set search_path = '' as $$
+  select coalesce(x ->> 'answer' = 'wrong', false) or coalesce(x -> 'left', 'null') not in ('null'::jsonb, 'false'::jsonb)
+$$;
+revoke all on function public.monitor_team_closed(jsonb) from public, anon, authenticated;
+
+-- A to-do, not a repair: no problem on a robot or machine behind it, and not one of George's.
+create or replace function public.monitor_team_todo(x jsonb) returns boolean
+language sql immutable set search_path = '' as $$
+  select x ->> 'source' is distinct from 'halberd' and (coalesce(jsonb_typeof(x -> 'issue'), 'null') = 'null'
+    or jsonb_typeof(x -> 'issue') = 'string' and x ->> 'issue' ~ '^(order|line|rule):|:service$')
+$$;
+revoke all on function public.monitor_team_todo(jsonb) from public, anon, authenticated;
+
+-- p_role: 'technician', or 'manager' with p_limit set. p_me: the name their work is saved under.
+create or replace function public.monitor_team_lists(p_old jsonb, p_new jsonb, p_role text, p_limit numeric, p_me text) returns void
+language plpgsql immutable set search_path = '' as $$
+declare
+  v_list text; o jsonb; n jsonb; ch text[]; a jsonb; v_old jsonb; v_new jsonb;
+  v_me text := lower(p_me); v_mine boolean; v_ok boolean;
+  c_closing constant text := 'only an owner or a manager can say a problem is not one, or leave it as it is';
+begin
+  foreach v_list in array array['findings', 'work'] loop
+    v_old := public.monitor_team_list(p_old -> v_list);
+    v_new := public.monitor_team_list(p_new -> v_list);
+    if p_new -> v_list is distinct from p_old -> v_list and coalesce(jsonb_typeof(p_new -> v_list), 'array') <> 'array' then
+      raise exception 'the % list must be a list', v_list using errcode = '22023';
+    end if;
+    if exists (select 1 from (select x.v ->> 'id' as id, count(*) as c from jsonb_array_elements(v_new) x(v) where x.v ->> 'id' is not null group by 1) d
+        where d.c > 1 and d.c > (select count(*) from jsonb_array_elements(v_old) y(v) where y.v ->> 'id' = d.id)) then
+      raise exception 'two entries in the % list have one id', v_list using errcode = '22023';
+    end if;
+    for n in select x.v from jsonb_array_elements(v_new) x(v) where not exists (select 1 from jsonb_array_elements(v_old) y(v) where y.v = x.v) loop
+      if jsonb_typeof(n) <> 'object' or n ->> 'id' is null then raise exception 'every entry in the % list needs an id', v_list using errcode = '22023'; end if;
+      o := null;
+      select y.v into o from jsonb_array_elements(v_old) y(v) where y.v ->> 'id' = n ->> 'id' limit 1;
+      ch := public.monitor_team_changed(o, n);
+
+      if v_list = 'findings' then
+        -- The kept copy of an approval (it outlives the readings) must be the one already there, or match a task.
+        a := n -> 'snap' -> 'approved';
+        if coalesce(jsonb_typeof(a), 'null') <> 'null' and a is distinct from o -> 'snap' -> 'approved' and not exists (
+            select 1 from jsonb_array_elements(public.monitor_team_list(p_old -> 'work') || public.monitor_team_list(p_new -> 'work')) t(v)
+             where coalesce(t.v ->> 'by', '') = coalesce(a ->> 'by', '') and coalesce(t.v ->> 'owner', '') = coalesce(a ->> 'owner', '') and t.v -> 'at' is not distinct from a -> 'at') then
+          raise exception 'a repair is recorded as approved only by approving it' using errcode = '42501';
+        end if;
+        continue when p_role <> 'technician';   -- a manager may close a problem, limit or not
+        if o is not null and ch && array['robot', 'check', 'from'] then
+          raise exception 'only an owner or a manager can change which problem an answer is about' using errcode = '42501';
+        end if;
+        if public.monitor_team_closed(n) then
+          -- Closed before and left as it was: only the kept copy and the figures beside it may move.
+          if o is null or not ch <@ array['snap', 'worth', 'credit', 'same'] then raise exception '%', c_closing using errcode = '42501'; end if;
+        elsif coalesce(n ->> 'answer', 'right') not in ('right', 'partly') then
+          raise exception 'a finding is answered right or partly: %', c_closing using errcode = '42501';
+        elsif ch && array['answer', 'cause', 'by', 'at'] and n ->> 'answer' is not null and lower(btrim(coalesce(n ->> 'by', p_me))) <> v_me then
+          raise exception 'an answer is saved under your own name (%)', p_me using errcode = '42501';
+        end if;
+        if exists (select 1 from unnest(array['worth', 'credit']) k where k = any(ch) and coalesce(jsonb_typeof(n -> k), 'null') <> 'null'
+            and lower(btrim(coalesce(n -> k ->> 'by', p_me))) <> v_me) then
+          raise exception 'a figure is saved under your own name (%)', p_me using errcode = '42501';
+        end if;
+        if n -> 'snap' ->> 'state' in ('wrong', 'left') and n -> 'snap' ->> 'state' is distinct from o -> 'snap' ->> 'state'
+           and not public.monitor_team_closed(n) and not public.monitor_team_closed(coalesce(o, '{}')) then
+          raise exception '%', c_closing using errcode = '42501';
+        end if;
+
+      else
+        v_mine := lower(btrim(coalesce(n ->> 'owner', ''))) = v_me;
+        -- A name they add or change must be their own.
+        if ('by' = any(ch) and lower(btrim(coalesce(n ->> 'by', p_me))) <> v_me)
+           or ('closedBy' = any(ch) and lower(btrim(coalesce(n ->> 'closedBy', p_me))) <> v_me) then
+          raise exception 'a task is saved under your own name (%)', p_me using errcode = '42501';
+        end if;
+        v_ok := case
+          -- New: a to-do, a dismissed suggestion, or a repair they take on themselves.
+          when o is null then public.monitor_team_todo(n) or coalesce(n ->> 'state' = 'dismissed', false) or (v_mine and coalesce(n ->> 'state' in ('open', 'done'), false))
+          when public.monitor_team_todo(o) and public.monitor_team_todo(n) then true
+          -- There before: marking it done or undoing that; and, when it ends up theirs, claiming it or moving its date.
+          else coalesce(o ->> 'state' in ('open', 'done') and n ->> 'state' in ('open', 'done'), false)
+            and (ch <@ array['state', 'closedBy', 'closedAt'] or v_mine and ch <@ array['state', 'closedBy', 'closedAt', 'owner', 'due'])
+        end;
+        if v_ok then continue; end if;
+        if p_role = 'technician' then
+          if v_mine then raise exception 'only an owner or a manager can change that on a task' using errcode = '42501'; end if;
+          raise exception 'approving a repair for someone else needs an owner or a manager. To take it on yourself, give yourself (%) as its owner on its finding''s page', p_me using errcode = '42501';
+        end if;
+        -- A manager with a limit. An amount that isn't known is not nought.
+        if jsonb_typeof(n -> 'eur') is distinct from 'number' then
+          raise exception 'give the cost of this repair on its finding''s page, under Approve the repair: without it, it cannot be checked against your limit of % euro. An owner can approve it without one', p_limit using errcode = '22023';
+        elsif abs((n ->> 'eur')::numeric) > p_limit then
+          raise exception 'this is over your limit of % euro: an owner can approve it', p_limit using errcode = '42501';
+        end if;
+      end if;
+    end loop;
+  end loop;
+end $$;
+revoke all on function public.monitor_team_lists(jsonb, jsonb, text, numeric, text) from public, anon, authenticated;
 
 -- Settings and test messages, comments and the log, and private links: not for viewers. API keys: owners and managers.
 -- A change made by another trigger (a member's keys and links ending) is not theirs to be checked.
 create or replace function public.monitor_team_change() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare v_row jsonb; v_site uuid; v_role text; v_limit numeric; v_me text; v_task record;
+declare v_row jsonb; v_site uuid; v_role text; v_limit numeric;
 begin
   if tg_op = 'DELETE' then v_row := to_jsonb(old); else v_row := to_jsonb(new); end if;
   if pg_trigger_depth() = 1 and not (tg_table_name = 'monitor_activity' and coalesce(current_setting('halberd.team_log', true), '') = 'on') then
@@ -264,26 +362,11 @@ begin
     end if;
     if tg_table_name = 'monitor_sites' and auth.uid() is not null then
       v_role := public.monitor_role(v_site);
-      if v_role in ('technician', 'manager') then
-        if v_role = 'manager' then
-          select m.approve_limit into v_limit from public.monitor_site_members m where m.site_id = v_site and m.user_id = auth.uid();
-        elsif exists (select public.monitor_team_closings(to_jsonb(new) -> 'settings') except select public.monitor_team_closings(to_jsonb(old) -> 'settings')) then
-          raise exception 'only an owner or a manager can say a problem is not one, or leave it as it is' using errcode = '42501';
-        end if;
-        v_me := public.monitor_member_name();
-        for v_task in select n.line, n.eur from public.monitor_team_repairs(to_jsonb(new) -> 'settings', v_me) n
-            where n.line not in (select o.line from public.monitor_team_repairs(to_jsonb(old) -> 'settings', v_me) o) loop
-          if v_role = 'technician' then
-            raise exception 'approving a repair for someone else needs an owner or a manager: to take it on yourself, give yourself (%) as its owner', v_me using errcode = '42501';
-          elsif v_limit is not null then
-            -- An amount that isn't known is not nought.
-            if jsonb_typeof(v_task.eur) is distinct from 'number' then
-              raise exception 'give the cost of this repair: without it, it cannot be checked against your limit of % euro. An owner can approve it without one', v_limit using errcode = '22023';
-            elsif abs((v_task.eur #>> '{}')::numeric) > v_limit then
-              raise exception 'this is over your limit of % euro: an owner can approve it', v_limit using errcode = '42501';
-            end if;
-          end if;
-        end loop;
+      if v_role = 'manager' then
+        select m.approve_limit into v_limit from public.monitor_site_members m where m.site_id = v_site and m.user_id = auth.uid();
+      end if;
+      if v_role = 'technician' or v_limit is not null then
+        perform public.monitor_team_lists(to_jsonb(old) -> 'settings', to_jsonb(new) -> 'settings', v_role, v_limit, public.monitor_member_name());
       end if;
     end if;
   end if;
