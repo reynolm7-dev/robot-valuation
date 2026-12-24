@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { history } from './history.mjs';
+import { history, reach } from './history.mjs';
 
 const T = 1_800_000_000, D = 86400, H = 3600;
 const F = { id: 'R3:Joint current:20270101', subject: 'R3', name: 'Cell 3', title: 'A joint is drawing more current', check: 'Joint current', from: T, found: T + H, evidence: 'Flagged in 30 of 40 running hours',
@@ -56,4 +56,12 @@ test('two tasks for one problem in two seasons stay with their own runs', () => 
 test('a finding left as it is, or called no problem, says so', () => {
   const left = history({ about: { finding: 'x' }, findings: [{ ...F, id: 'x', steps: { found: F.steps.found }, repairs: [], left: { why: 'New one ordered', by: 'Bo', at: T + D } }] });
   assert.deepEqual(steps(left), ['found', 'rejected']); assert.match(left[1].text, /New one ordered/);
+});
+test('on a real site the history says from when it is complete, never that nothing happened before', () => {
+  assert.equal(reach({ demo: true }), '');
+  const log = n => Array.from({ length: n }, (_, i) => ({ at: T - i * H }));
+  const short = reach({ readingsFrom: T - 40 * D, activity: log(5) });
+  assert.match(short, /readings here go back to 6 Dec 2026/); assert.match(short, /Earlier steps may be missing/); assert.doesNotMatch(short, /activity log holds|nothing happened/i);
+  assert.match(reach({ readingsFrom: T, activity: log(300) }), /activity log holds its last 300 entries, back to 2 Jan 2027/);
+  assert.match(reach({ activity: [] }), /no readings/);
 });

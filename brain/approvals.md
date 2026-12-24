@@ -19,3 +19,6 @@ Rules in `monitor/approvals.mjs` and `monitor/history.mjs`; the form is `site/ap
 - `loadRecords` keeps what it first read. In a demo `loadApprovals` reads again, so the examples are not lost when another
   page asked first.
 - On a real site without the records table the form's answer is only in the activity log.
+
+- A real site loads only weeks of readings and the latest of its log and lists: a history says from when it is complete
+  (`reach` in `history.mjs`), and never that nothing happened before.

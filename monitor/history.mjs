@@ -76,3 +76,12 @@ export function history({ about = {}, findings = [], work = [], fixes = [], acti
   }
   return [...out.map(({ keys, ...e }) => e), ...notes].sort((a, b) => a.at - b.at || RANK.indexOf(a.step) - RANK.indexOf(b.step));
 }
+
+// From when a history is complete. A real site loads only the latest weeks of readings and the latest of its log and lists,
+// so the history says where it starts from and never that nothing happened before. The demo holds everything it has.
+export function reach({ demo = false, readingsFrom = null, activity = [], limit = 300, tz = 'UTC' } = {}) {
+  if (demo) return '';
+  const on = at => new Date(at * 1000).toLocaleDateString('en-IE', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric' });
+  const log = activity.length >= limit ? ` The activity log holds its last ${limit} entries, back to ${on(Math.min(...activity.map(a => a.at)))}.` : '';
+  return `${readingsFrom ? `Problems are read from the robots' readings, and the readings here go back to ${on(readingsFrom)}.` : 'There are no readings here yet.'}${log} Only the latest tasks and repairs are kept. Earlier steps may be missing.`;
+}

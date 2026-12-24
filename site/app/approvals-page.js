@@ -9,7 +9,7 @@ import { esc } from './api.js';
 import { siteFindings } from './findings.js';
 import { askApproval, loadApprovals, apDay } from './approval-form.js';
 import { decisions, waitingFor, sentBack, requestFor, ANSWERS, LEVELS, WHO } from './engine/approvals.js';
-import { history } from './engine/history.js';
+import { history, reach } from './engine/history.js';
 import { nextStep } from './engine/nextstep.js';
 import { findItem } from './engine/inbox.js';
 import { findFinding, leaveFinding } from './engine/ledger.js';
@@ -40,7 +40,7 @@ function listPage(records, keep = null) {
   const row = ({ item, asks, changes }) => { const title = esc(item.name ? `${item.title}, ${item.name}` : item.title), step = nextStep(item);
     return `<li data-item="${esc(item.id)}"><div class="ap-main"><p class="ap-t">${item.href ? `<a href="${esc(item.href)}">${title}</a>` : title}</p>
 ${item.next ? `<p class="small">${esc(item.next)}</p>` : ''}${item.fact ? `<p class="small muted">${esc(item.fact)}</p>` : ''}${changes ? sentLine(changes) : ''}</div>
-<div class="ap-acts">${stepHtml(step, item.id, { quiet: true, more: false })}${asks === 'approve' ? `<button type="button" class="quiet" data-detail="${esc(item.id)}">See the detail</button>` : ''}</div></li>`; };
+<div class="ap-acts">${asks === 'approve' ? `<button type="button" class="quiet" data-detail="${esc(item.id)}">See the detail</button>` : ''}${stepHtml(step, item.id, { quiet: true, more: false })}</div></li>`; };
   const shown = done.slice(0, view.shown);
   page(`${pageHead({ title: 'Approvals', lead: esc(lead), sub: `A yes makes a task for a person, or says that one may go ahead. It never changes a machine or an order.${state.data.demo ? ' <span class="prov simulated">Simulated</span>' : ''}` })}
 <section class="ap-sec" aria-labelledby="apWaitH"><h2 id="apWaitH" tabindex="-1">Waiting for a yes</h2>
@@ -50,7 +50,7 @@ ${back.length ? `<section class="ap-sec" aria-labelledby="apBackH"><h2 id="apBac
 ${done.length ? `<div class="tablewrap"><table class="stack-sm ap-table"><thead><tr><th scope="col">What</th><th scope="col">Answer</th><th scope="col">Who</th><th scope="col">When</th><th scope="col" class="n">Cost</th></tr></thead>
 <tbody>${shown.map(d => `<tr><td>${d.about ? `<a href="${esc(hrefOf(d.about))}">${esc(d.title)}</a>` : esc(d.title)}${d.why ? `<span class="small muted ap-why2">${esc(d.why)}</span>` : ''}</td>
 <td>${esc(ANSWERS[d.answer])}</td><td>${esc(d.who === 'You' ? 'You' : d.who || 'Someone')}</td><td class="nw">${esc(apDay(d.at))}</td><td class="n">${d.eur == null ? '<span class="muted">Not given</span>' : `€${Math.round(d.eur).toLocaleString('en-IE')}${d.basis ? `<span class="small muted ap-why2">From ${esc(d.basis)}</span>` : ''}`}</td></tr>`).join('')}</tbody></table></div>
-${done.length > shown.length ? `<p><button type="button" class="secondary" id="apMore">Show ${words(Math.min(PER, done.length - shown.length))} more</button></p>` : ''}` : '<p class="muted">No decision has been recorded yet. Each yes and no is listed here with who gave it and when.</p>'}</section>
+${done.length > shown.length ? `<p><button type="button" class="secondary" id="apMore">Show ${words(Math.min(PER, done.length - shown.length))} more</button></p>` : ''}` : '<p class="muted">No decision is listed yet. Each yes and no shows here with who gave it and when.</p>'}</section>
 <section class="ap-sec" aria-labelledby="apRuleH"><h2 id="apRuleH">What needs a yes</h2>
 <dl class="ap-facts"><dt>${LEVELS.auto}</dt><dd>Sorting faults, writing reports, reminders and updating records, when they cost nothing.</dd>
 <dt>${LEVELS.ask}</dt><dd>Repairs, spending, schedule changes, people's time, and anything Halberd does not know.</dd>
@@ -96,9 +96,12 @@ export function historyOfSite(about, records) {
   const s = state.data.settings;
   return history({ about, findings: siteFindings().list, work: s.work || [], fixes: s.fixes || [], activity: state.data.activity || [], approvals: records, repairs: state.data.repairs || {} });
 }
+// From when the history above is complete, on a real site.
+export const reachNote = () => { const note = reach({ demo: !!state.data.demo, readingsFrom: state.robots.flatMap(r => r.hours.map(h => Date.parse(h.periodFrom) / 1000)).sort((a, b) => a - b)[0] ?? null, activity: state.data.activity || [], tz: state.site.timezone });
+  return note ? `<p class="small muted">${esc(note)}</p>` : ''; };
 // named: say what each step was about, for a robot's history, which holds several.
 export function historyHtml(events, { named = false } = {}) {
-  if (!events.length) return '<p class="muted">Nothing is recorded yet.</p>';
+  if (!events.length) return '<p class="muted">No step is listed for this yet.</p>';
   return `<ol class="ap-hist">${events.map(e => `<li data-step="${e.step}"><time datetime="${new Date(e.at * 1000).toISOString()}">${esc(stamp(e.at))}</time><div><p class="ap-t">${e.step === 'comment' ? `“${esc(e.text)}”` : esc(e.text)}</p>
 ${named && e.what && !e.text.includes(e.what) ? `<p class="small">${esc(e.what)}</p>` : ''}<p class="small muted">${e.halberd ? 'Recorded by Halberd' : `${e.step === 'comment' ? 'Comment by' : 'By'} ${esc(who(e.who))}`}${e.eur != null ? `. €${Math.round(e.eur).toLocaleString('en-IE')}${e.basis ? `, from ${esc(e.basis)}` : ''}` : ''}</p></div></li>`).join('')}</ol>`;
 }
@@ -109,7 +112,7 @@ function historyPage(kind, id, records) {
   const name = found ? `${found.title}, ${found.name}` : robot ? nameOf(robot) : job?.name || task?.title || '';
   const back = found ? [`#/finding/${encodeURIComponent(found.id)}`, 'The finding'] : robot ? [`#/robot/${encodeURIComponent(id)}`, name] : job ? [`#/job/${encodeURIComponent(id)}`, job.name] : ['#/approvals', 'Approvals'];
   const events = name ? historyOfSite(kind === 'job' ? { order: id } : { [kind]: found?.id || id }, records) : [];
-  page(`${pageHead({ back, title: name ? `History of ${name}` : 'History not found', lead: name ? esc(events.length ? `${words(events.length, true)} ${events.length === 1 ? 'thing is' : 'things are'} recorded, oldest first.` : 'Nothing is recorded yet.') : '',
+  page(`${pageHead({ back, title: name ? `History of ${name}` : 'History not found', lead: name ? esc(events.length ? `${words(events.length, true)} ${events.length === 1 ? 'step is' : 'steps are'} listed, oldest first.` : 'No step is listed for this yet.') : '',
     sub: name && state.data.demo ? '<span class="prov simulated">Simulated</span>' : '' })}
-${name ? historyHtml(events, { named: kind === 'robot' || kind === 'job' }) : '<p>Nothing on this site has that address. <a href="#/approvals">Open Approvals</a></p>'}`, 'approvals', 'wide');
+${name ? `${reachNote()}${historyHtml(events, { named: kind === 'robot' || kind === 'job' })}` : '<p>Nothing on this site has that address. <a href="#/approvals">Open Approvals</a></p>'}`, 'approvals', 'wide');
 }
