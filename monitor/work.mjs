@@ -7,7 +7,7 @@
 // George only suggests. Approving a suggestion makes it a task for a person; nothing is sent to a machine.
 // Stored items live in the site settings as `work` (in the browser for the demo). Pure functions, no DOM.
 
-import { textFor, readingOf, issueKey } from './steps.mjs';
+import { textFor, readingOf, issueKey, findingHref } from './steps.mjs';
 
 // A suggestion as people read it: a problem is named as its finding names it, with its robot after it.
 export const named = s => s.says ? `${s.says}, ${s.name}` : s.title;
@@ -68,13 +68,20 @@ export function workView({ items = [], suggestions = [], followups = [], now = n
   return { approval, known: already, open, followups, done };
 }
 
+// Whether a task or a suggestion is about this robot or machine: by its problem, or else by the page it names.
+export function isAbout(id) {
+  const at = encodeURIComponent(id.replace(/^m:/, '')), path = h => String(h || '').split('?')[0];
+  return x => x.issue ? x.issue.startsWith(`${id}:`) : path(x.href).endsWith(`/${at}`) || path(x.href).includes(`/${at}/`);
+}
+// Whether making this task was a person's approval: a suggestion taken up, a problem's repair, or one made from a request.
+// A task made to deal with an order or a service is only a task.
+export const approves = w => w.source === 'halberd' || !!findingHref(w.issue) || !!w.approval;
+
 // The work on one robot or machine: its open tasks, made on its page, on the floor or on a finding's own page, and what
 // George suggests for it that nobody has taken on or decided, the most urgent first. suggestions: the site's list; checks:
 // its own checks as suggestions (checkSuggestions). A check the list already speaks of is shown once, as the list says it.
 export function workOn(id, { items = [], suggestions = [], checks = [], now = null }) {
-  const at = encodeURIComponent(id.replace(/^m:/, '')), path = h => String(h || '').split('?')[0];
-  const about = x => x.issue ? x.issue.startsWith(`${id}:`) : path(x.href).endsWith(`/${at}`) || path(x.href).includes(`/${at}/`);
-  const mine = suggestions.filter(about), same = (s, c) => s.issue && c.issue ? issueKey(s.issue) === issueKey(c.issue) : s.title.toLowerCase().includes(c.title.slice(c.title.lastIndexOf(': ') + 2));
+  const about = isAbout(id), mine = suggestions.filter(about), same = (s, c) => s.issue && c.issue ? issueKey(s.issue) === issueKey(c.issue) : s.title.toLowerCase().includes(c.title.slice(c.title.lastIndexOf(': ') + 2));
   const list = [...mine.map(s => { const c = checks.find(x => same(s, x)); return c ? { ...s, level: c.level } : s; }), ...checks.filter(c => !mine.some(s => same(s, c)))];
   const known = inHand(items, now), seen = new Set();
   return { open: items.filter(i => i.state === 'open' && about(i)), pending: list.filter(s => !known(s) && !seen.has(s.key) && seen.add(s.key)).sort((a, b) => (b.level === 'act') - (a.level === 'act')) };

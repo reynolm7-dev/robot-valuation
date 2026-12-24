@@ -84,6 +84,7 @@ export async function takeOn(data, item, { by, owner = '', due = '', action = nu
     return { ...(findings && { findings }), ...(next && { work: next }) };
   }, log(said.wrong ? 'Not a problem' : said.answer ? 'Confirmed and approved' : item.suggestion ? 'Approved' : 'Took on'), subject);
   if (!saved) return { past: true, by: before?.by };
+  await said.keep?.(task ? `task:${task.id}` : `finding:${answered}`);   // the yes or no, kept once it is done
   const undo = () => save(now => ({
     ...(task && { work: (now.work || []).filter(t => t.id !== task.id) }),
     ...(answered && { findings: (now.findings || []).flatMap(x => x.id !== answered ? [x] : before ? [before] : []) }),

@@ -267,12 +267,15 @@ async function draftRequest(F, item, qty, why) {
 }
 async function approve(F, p) {
   const r = F.check.rows.find(x => x.item.id === p.item), needs = r?.orders.map(o => o.name).join(', ');
-  const answer = await askApproval({ kind: 'purchase', title: `Order ${amount(p.qty, p.unit)} of ${p.name}${p.supplier ? ` from ${p.supplier}` : ''}`,
+  const carry = async ({ answer, why }) => {
+    const next = answer === 'yes' ? { state: 'approved', approvedBy: myName(), approvedAt: Math.floor(Date.now() / 1000), said: '' } : { state: answer === 'no' ? 'rejected' : 'draft', said: why || '' };
+    await savePurchase({ ...p, ...next }, `${answer === 'yes' ? 'Approved' : answer === 'no' ? 'Rejected' : 'Asked for changes to'} a purchase request for ${p.name}`);
+    return answer === 'changes' ? '' : `purchase:${p.id}`;
+  };
+  const answer = await askApproval({ carry, ref: `purchase:${p.id}`, kind: 'purchase', title: `Order ${amount(p.qty, p.unit)} of ${p.name}${p.supplier ? ` from ${p.supplier}` : ''}`,
     why: `${p.why || 'Asked for by a person.'} ${costText(p)}. Halberd sends nothing: a person places the order.`, affects: needs ? `Orders: ${needs}` : 'No open order uses it', eur: p.cost == null ? null : round(p.qty * p.cost), basis: p.cost == null ? 'No price' : BASIS[p.costBasis] || 'typed in',
     effect: 'A yes marks the request approved. A person then places the order.', evidence: [{ text: 'The stock and every move behind it', href: `#/stock/item/${p.item}` }, { text: 'What the open orders need', href: '#/stock/material' }], subject: `purchase:${p.id}` });
   if (!answer) return draw(`[data-approve="${p.id}"]`, true);
-  const next = answer.answer === 'yes' ? { state: 'approved', approvedBy: myName(), approvedAt: Math.floor(Date.now() / 1000), said: '' } : answer.answer === 'no' ? { state: 'rejected', said: answer.why || '' } : { state: 'draft', said: answer.why || '' };
-  await savePurchase({ ...p, ...next }, `${answer.answer === 'yes' ? 'Approved' : answer.answer === 'no' ? 'Rejected' : 'Asked for changes to'} a purchase request for ${p.name}`);
   say(answer.answer === 'yes' ? 'Approved. Now place the order and mark it ordered.' : 'Saved.');
   if (ctx.arg === 'buying') draw(`#po-${p.id} summary`, true); else goTo('#/stock/buying');
 }

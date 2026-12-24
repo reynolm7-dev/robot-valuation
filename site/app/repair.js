@@ -8,8 +8,8 @@ import { recordRepair, takeBack } from './engine/work.js';
 import { onFactoryClock } from './engine/business.js';
 import { findFinding, answerFinding } from './engine/ledger.js';
 import { siteFindings } from './findings.js';
-import { detailHtml, loadApprovals } from './approval-form.js';
-import { requestFor, earlierOn } from './engine/approvals.js';
+import { detailHtml, loadApprovals, canKeep, keepAnswer, keepAfter } from './approval-form.js';
+import { requestFor, earlierOn, recordOf } from './engine/approvals.js';
 
 const WHAT = ['Adjusted or reset', 'Replaced a part', 'Cleaned', 'Changed the program', 'Something else'], NOTHING = 'Nothing was done';
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -63,17 +63,18 @@ export function askRepair(x) {
 // "Is it a real problem?": asked before anyone takes on a problem nobody has confirmed, wherever that happens. One press answers:
 // "Yes" saves at once, the other two first ask for a few words. x: an item of the inbox. answer: what they already said, so it
 // opens on that answer's words. owner, due: what the page has already been given. Resolves { by } when there is nothing to ask:
-// who answered before, or '' (with past: true when an answer was given, as it can't be kept). Else { answer, wrong, owner, due },
-// answer(findings) being the list with the answer in it, still to be saved, or null when it was left.
+// who answered before, or '' (with past: true when an answer was given, as it can't be kept). Else { answer, wrong, owner, due, keep },
+// answer(findings) being the list with the answer in it, still to be saved, and keep(made) keeping the yes or no as the approval
+// form does, once it is saved. null when it was left, or changes were asked for (which is kept here).
 export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
   const { list } = siteFindings(), f = findFinding(list, x.id);
   if (!f || f.state !== 'new') return Promise.resolve({ by: f?.stored?.answer ? f.stored.by || 'someone' : '', ...(answer && { past: true }) });
   return new Promise(done => {
-    const d = document.createElement('dialog'), more = { partly: ['What else is behind it?', 'Approve the repair'], wrong: ['Why is it not a problem?', 'Close it'] }; d.className = 'askdlg fixdlg'; d.setAttribute('aria-labelledby', 'realH');
+    const d = document.createElement('dialog'), more = { partly: ['What else is behind it?', 'Approve the repair'], wrong: ['Why is it not a problem?', 'Close it'], changes: ['What should change?', 'Send back'] }; d.className = 'askdlg fixdlg'; d.setAttribute('aria-labelledby', 'realH');
     d.innerHTML = `<form><h2 id="realH" tabindex="-1">Is it a real problem?</h2><p class="small muted">${esc(f.title)}, ${esc(f.name)}. ${esc(f.evidence)}. Someone who knows the robot decides.</p>${x.next ? `<p>What would be done: ${esc(x.next)}</p>` : ''}
 <details class="fixmore"${owner || due ? ' open' : ''}><summary>Set an owner and a due date</summary><div class="fixcost"><label>Owner <input name="owner" maxlength="80" autocomplete="off" value="${esc(owner)}"></label><label>Due <input name="due" type="date" value="${esc(due)}"></label></div></details>
 <label id="realWhy" hidden><span></span> <input name="cause" maxlength="200" autocomplete="off"></label><p class="fixerr" role="alert"></p>
-<div class="askrow askstack"><button type="button" data-answer="right">Yes, approve the repair</button><button type="button" class="secondary" data-answer="partly">Partly</button><button type="button" class="quiet" data-answer="wrong">No, not a problem</button>
+<div class="askrow askstack"><button type="button" data-answer="right">Yes, approve the repair</button><button type="button" class="secondary" data-answer="partly">Partly</button><button type="button" class="quiet" data-answer="wrong">No, not a problem</button>${canKeep(state.data) ? '<button type="button" class="quiet" data-answer="changes">Request changes</button>' : ''}
 <button type="submit" hidden></button><button type="button" class="quiet" data-back hidden>Back</button><button type="button" class="quiet" data-cancel>Cancel</button></div></form>`;
     document.body.append(d);
     const form = d.querySelector('form'), why = d.querySelector('#realWhy'), go = form.querySelector('[type=submit]'), back = form.querySelector('[data-back]'), err = d.querySelector('.fixerr');
@@ -81,15 +82,21 @@ export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
     let step = '';   // the answer whose words are being asked for, or '' while the three answers show
     const show = a => { step = more[a] ? a : ''; err.textContent = ''; why.hidden = go.hidden = back.hidden = !step;
       form.querySelectorAll('[data-answer]').forEach(b => { b.hidden = !!step; });
-      form.querySelector('details').hidden = step === 'wrong';   // no task is made, so there is nobody to give it to
+      form.querySelector('details').hidden = step === 'wrong' || step === 'changes';   // no task is made, so there is nobody to give it to
       if (step) { [why.querySelector('span').textContent, go.textContent] = more[step]; form.cause.focus(); } };
-    const answered = a => {
+    const req = addFacts(d, x, f);
+    const answered = async a => {
       try {
+        // Nothing about the problem changes: the request is kept, and shown until someone says yes or no.
+        if (a === 'changes') { recordOf(req, { answer: a, why: form.cause.value });
+          form.querySelectorAll('button').forEach(b => { b.disabled = true; });
+          await keepAnswer(req, { answer: a, why: form.cause.value }); end(null); return say('Sent back. It stays on Approvals until someone approves or rejects it.'); }
         const said = { answer: a, cause: more[a] ? form.cause.value : '', by: myName(), now: nowS() }, answer = kept => answerFinding(kept, asKept(f, kept), said, list);
         answer([]);   // says what is missing while the question is still open
         form.querySelectorAll('button').forEach(b => { b.disabled = true; });
-        end({ answer, wrong: a === 'wrong', owner: form.owner.value.trim(), due: form.due.value });
-      } catch (er) { err.textContent = er.message; }
+        const why = more[a] ? form.cause.value : '';
+        end({ answer, wrong: a === 'wrong', owner: form.owner.value.trim(), due: form.due.value, keep: made => keepAfter(req, { answer: a === 'wrong' ? 'no' : 'yes', why, made }) });
+      } catch (er) { form.querySelectorAll('button').forEach(b => { b.disabled = false; }); err.textContent = plain(er).message; }
     };
     form.noValidate = true;
     form.querySelectorAll('[data-answer]').forEach(b => b.onclick = () => (more[b.dataset.answer] ? show(b.dataset.answer) : answered(b.dataset.answer)));
@@ -97,7 +104,6 @@ export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
     d.querySelector('[data-cancel]').onclick = () => end(null);
     d.addEventListener('cancel', e => { e.preventDefault(); end(null); });
     form.onsubmit = e => { e.preventDefault(); if (step) answered(step); };   // Enter in the owner's field answers nothing
-    addFacts(d, x, f);
     d.showModal(); if (more[answer]) show(answer); else d.querySelector('#realH').focus();
   });
 }
@@ -105,7 +111,8 @@ export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
 function addFacts(d, x, f) {
   const req = requestFor(x, { ...f, next: x.next || f.next });
   d.querySelector('#realWhy').insertAdjacentHTML('beforebegin', `<details class="fixmore ap-more"><summary>Cost, evidence and who can approve</summary><div>${detailHtml(req)}</div></details>`);
-  loadApprovals().then(list => { d.querySelector('.ap-more > div').innerHTML = detailHtml(req, earlierOn(list, req)); }).catch(() => {});   // earlier decisions are a help
+  loadApprovals().then(list => { d.querySelector('.ap-more > div').innerHTML = detailHtml(req, earlierOn(list, req)); }).catch(() => { d.querySelector('.ap-more > div').innerHTML = detailHtml(req, [], true); });   // earlier decisions are a help
   // A link to the evidence leaves the question.
   d.addEventListener('click', e => { if (e.target.closest('.ap-facts a')) d.dispatchEvent(new Event('cancel', { cancelable: true })); });
+  return req;
 }

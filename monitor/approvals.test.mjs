@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { levelOf, LEVELS, WHO, recordOf, noteOf, subjectFor, earlierOn, moneyLine, asksFor, waitingFor, decisions, sentBack, attention, demoApprovals, requestFor, refOf } from './approvals.mjs';
+import { levelOf, LEVELS, whoCanApprove, recordOf, noteOf, subjectFor, earlierOn, moneyLine, asksFor, waitingFor, decisions, sentBack, attention, demoApprovals, requestFor, refOf } from './approvals.mjs';
 
 const NOW = 1_800_000_000;
 
@@ -18,7 +18,7 @@ test('the money limit: at it is still automatic, a cent over it needs a yes', ()
   assert.equal(levelOf('report', { eur: 1 }), 'ask');   // the rule as it stands: anything that costs money
   assert.equal(levelOf('command', { eur: 0 }, { limit: 1e9 }), 'never');
 });
-test('who may decide is said plainly: every member, until there are roles', () => { assert.match(WHO, /Every member of this site can approve/); assert.match(WHO, /no roles yet/); });
+test('who may decide is said plainly: every member, until there are roles', () => { assert.match(whoCanApprove(), /Every member of this site can approve/); assert.match(whoCanApprove(), /no roles yet/); });
 
 const REQ = { kind: 'purchase', title: 'Buy a spare regulator', why: 'The last one stuck', affects: 'Cell 1', eur: 165, basis: 'the supplier\'s price', effect: 'A person orders it', subject: 'robot:1', evidence: [] };
 test('a decision is saved with what was asked, what was answered and why', () => {
@@ -101,13 +101,75 @@ test('each demo factory has examples of all three answers, from its own robots a
 });
 
 test('the form is told what is asked, what it would do and what it costs, without making a figure up', () => {
-  const f = { id: '1:Joint current:20261201', subject: '1', kind: 'arm', name: 'Cell 1', area: 'Machining', check: 'Joint current', title: 'A joint is drawing more current', next: 'Look at the joint.', fact: 'Shoulder 18% above normal', evidence: 'Flagged in 30 of 40 running hours', value: { estimated: { parts: 40 } } };
-  const r = requestFor({ id: '1:Joint current', stands: 'confirmed' }, f);
-  assert.deepEqual([r.kind, r.title, r.subject, r.ref, r.eur], ['repair', 'A joint is drawing more current, Cell 1', 'robot:1', '1:Joint current', null]);
-  assert.match(r.basis, /written down when the repair is recorded/); assert.match(r.effect, /task for a person/); assert.match(r.effect, /40 parts/);
-  assert.deepEqual(r.affects, ['Cell 1', 'Machining']); assert.equal(r.evidence[0].href, '#/finding/1%3AJoint%20current%3A20261201'); assert.equal(levelOf(r.kind, r), 'ask');
+  const f = { id: '1:Elbow joint current:20261201', subject: '1', kind: 'arm', name: 'Cell 1', area: 'Machining', check: 'Elbow joint current', title: 'A joint is drawing more current', next: 'Look at the joint.', fact: 'Shoulder 18% above normal', evidence: 'Flagged in 30 of 40 running hours', value: { estimated: { parts: 40 } } };
+  const r = requestFor({ id: '1:Elbow joint current', stands: 'confirmed' }, f);
+  assert.deepEqual([r.kind, r.title, r.subject, r.ref, r.eur], ['repair', 'A joint is drawing more current, Cell 1', 'robot:1', '1:Elbow joint current', null]);
+  assert.match(r.basis, /written down when the repair is recorded/); assert.match(r.effect, /task for a person/); assert.match(r.why, /40 parts/); assert.doesNotMatch(r.effect, /parts/);
+  assert.deepEqual(r.affects, ['Cell 1', 'Machining']); assert.equal(r.evidence[0].href, '#/finding/1%3AElbow%20joint%20current%3A20261201'); assert.equal(levelOf(r.kind, r), 'ask');
   const j = requestFor({ id: 'h:x', source: 'george', title: 'Move the job to Cell 2', next: 'Move it.', fact: 'Due Friday', href: '#/job/J1', suggestion: {} });
   assert.deepEqual([j.kind, j.title, j.subject, j.ref, j.eur, j.basis], ['job', 'Move the job to Cell 2', 'job:J1', 'h:x', null, '']);
   assert.equal(requestFor({ id: 'h:y', title: 't', href: '#/robot/9/timeline' }).subject, 'robot:9');
   assert.equal(refOf({ id: 'h:z', suggestion: { issue: '1:Vacuum' } }), '1:Vacuum');
+});
+
+test('settings, programs and commands of a machine or its safety are never offered, however they are worded', () => {
+  for (const k of ['robot program', 'plc command', 'speed setting', 'safety limits', 'safety-zone', 'force limit']) assert.equal(levelOf(k), 'never', k);
+  for (const k of ['repair', 'purchase', 'job', 'schedule', 'time', 'report']) assert.notEqual(levelOf(k), 'never', k);
+});
+
+// Fix round 1: "Decided" is worked out from what really happened.
+const task = (id, more) => ({ id, source: 'person', state: 'open', by: 'Ann', at: 1000, issue: '1:Grip time', title: 'The gripper is slow, Cell 1', ...more });
+const yes = more => ({ id: 'r1', kind: 'repair', title: 'The gripper is slow, Cell 1', ref: '1:Grip time', answer: 'yes', by: 'Ann', at: 1001, made: 'task:t1', ...more });
+test('an approval whose task was undone, or never made, does not read as approved', () => {
+  assert.deepEqual(decisions({ records: [yes()], work: [] }), []);
+  assert.equal(decisions({ records: [yes()], work: [task('t1')] }).length, 1);
+});
+test('but one older than the tasks still kept is not taken for undone', () => {
+  const work = Array.from({ length: 60 }, (_, i) => ({ id: `n${i}`, source: 'person', state: 'done', title: 'x', at: 5000 + i }));
+  assert.equal(decisions({ records: [yes()], work }).length, 1);
+});
+test('two approvals of one problem are two entries, and one approval is one', () => {
+  const work = [task('t2', { by: 'Bo', at: 500000 }), task('t1', { state: 'done' })];
+  const f = { ...finding, steps: { approved: { at: 500000, by: 'Bo', task: 't2' } } };
+  assert.deepEqual(decisions({ work, findings: [f] }).map(d => d.who), ['Bo', 'Ann']);
+  // Its readings have gone, so the kept copy no longer names the task.
+  const gone = { ...finding, old: true, title: 'The gripper is slow to close', steps: { approved: { at: 1000, by: 'Ann' } } };
+  assert.equal(decisions({ work: [task('t1', { source: 'halberd' })], findings: [gone] }).length, 1);
+  assert.equal(decisions({ work: [], findings: [gone] }).length, 0);
+});
+test('a task made for an order or a service is nobody\'s approval', () => {
+  const work = [task('a', { issue: 'order:J1' }), task('b', { issue: '1:service' }), task('c', { issue: undefined })];
+  assert.deepEqual(decisions({ work }), []);
+  assert.equal(decisions({ work: [task('d', { issue: undefined, approval: true })] }).length, 1);
+});
+test('a cost recorded with the repair is shown as recorded', () => {
+  const f = { ...finding, repairs: [{ at: 2000, by: 'Bo', what: 'Replaced a part', partsEur: 165, labourH: 2 }] };
+  const [d] = decisions({ work: [task('t1', { state: 'done' })], findings: [f] });
+  assert.deepEqual([d.eur, d.hours, d.basis], [165, 2, 'the parts recorded with the repair']);
+});
+const back = more => ({ id: 'c1', kind: 'job', title: 'Move the job', ref: 'h:x', answer: 'changes', why: 'Do it Friday', by: 'Ann', at: 900, ...more });
+test('a request sent back is settled when the thing is approved anywhere', () => {
+  const work = [{ id: 't9', source: 'halberd', key: 'h:x', state: 'open', by: 'Ann', at: 1000, title: 'Move the job' }];
+  assert.equal(sentBack([back()], decisions({ records: [back()], work })).length, 0);
+  assert.equal(sentBack([back()], decisions({ records: [back()] })).length, 1);
+  // Asked for after that approval, it stands again.
+  assert.equal(sentBack([back({ at: 1100 })], decisions({ records: [back({ at: 1100 })], work })).length, 1);
+  assert.equal(waitingFor([{ id: 'h:x', source: 'george' }], [back()], decisions({ work }))[0].changes, null);
+});
+const po = more => ({ id: 'p1', item: 'i1', name: 'Regulator', unit: 'pc', qty: 2, cost: 50, state: 'draft', by: 'Ann', at: 800, ...more });
+test('a purchase request is decided by what Stock says of it', () => {
+  assert.deepEqual(decisions({ purchases: [po()] }), []);
+  const [d] = decisions({ purchases: [po({ state: 'ordered', approvedBy: 'Bo', approvedAt: 1000, at: 2000 })] });
+  assert.deepEqual([d.answer, d.who, d.at, d.eur, d.title], ['yes', 'Bo', 1000, 100, 'Order 2 pc of Regulator']);
+  assert.equal(decisions({ purchases: [po({ state: 'rejected', said: 'Too dear' })] })[0].why, 'Too dear');
+  // A yes on record with the request still a draft did not happen.
+  assert.deepEqual(decisions({ records: [yes({ made: 'purchase:p1', ref: 'purchase:p1' })], purchases: [po()] }), []);
+  const c = back({ ref: 'purchase:p1', title: 'Order 2 pc of Regulator' });
+  assert.equal(sentBack([c], decisions({ records: [c], purchases: [po()] })).length, 1);
+  assert.equal(sentBack([c], decisions({ records: [c], purchases: [po({ state: 'approved', approvedAt: 1000 })] })).length, 0);
+  assert.equal(attention({ records: [c], purchases: [po({ state: 'cancelled' })] }).length, 0);
+});
+test('a record says what its yes made', () => {
+  assert.equal(recordOf(REQ, { answer: 'yes', made: 'task:t1' }).made, 'task:t1');
+  assert.ok(!('made' in recordOf(REQ, { answer: 'yes' })));
 });

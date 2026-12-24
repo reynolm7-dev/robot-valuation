@@ -3,17 +3,17 @@ import assert from 'node:assert/strict';
 import { history, reach } from './history.mjs';
 
 const T = 1_800_000_000, D = 86400, H = 3600;
-const F = { id: 'R3:Joint current:20270101', subject: 'R3', name: 'Cell 3', title: 'A joint is drawing more current', check: 'Joint current', from: T, found: T + H, evidence: 'Flagged in 30 of 40 running hours',
+const F = { id: 'R3:Elbow joint current:20270101', subject: 'R3', name: 'Cell 3', title: 'A joint is drawing more current', check: 'Elbow joint current', from: T, found: T + H, evidence: 'Flagged in 30 of 40 running hours',
   steps: { found: { at: T + H, by: 'Halberd' }, confirmed: { at: T + D, by: 'Cell lead', note: '' }, approved: { at: T + D, by: 'Cell lead', owner: 'Maintenance', due: '2027-01-20', task: 't1' },
     done: { at: T + 3 * D, by: 'Maintenance', what: 'Replaced a part' }, checked: { at: T + 5 * D, by: 'Halberd', status: 'fixed' } },
   repairs: [{ at: T + 3 * D, by: 'Maintenance', what: 'Replaced a part', note: 'New bearing' }] };
-const work = [{ id: 't1', title: 'A joint is drawing more current, Cell 3', source: 'person', issue: 'R3:Joint current', by: 'Cell lead', at: T + D, owner: 'Maintenance', due: '2027-01-20', state: 'done', closedBy: 'Maintenance', closedAt: T + 3 * D }];
+const work = [{ id: 't1', title: 'A joint is drawing more current, Cell 3', source: 'person', issue: 'R3:Elbow joint current', by: 'Cell lead', at: T + D, owner: 'Maintenance', due: '2027-01-20', state: 'done', closedBy: 'Maintenance', closedAt: T + 3 * D }];
 const activity = [
   { at: T + D + 1, who: 'Cell lead', what: 'Confirmed and approved: A joint is drawing more current, Cell 3', kind: 'change', subject: 'robot:R3' },
   { at: T + 3 * D, who: 'Maintenance', what: 'Repaired: A joint is drawing more current, Cell 3. Replaced a part: New bearing', kind: 'change', subject: 'robot:R3' },
   { at: T + 4 * D, who: 'Ann', what: 'Still a bit warm on Friday', kind: 'comment', subject: 'robot:R3' },
 ];
-const approvals = [{ id: 'r', kind: 'repair', title: 'Repair Cell 3', ref: 'R3:Joint current', subject: 'robot:R3', answer: 'yes', by: 'Cell lead', at: T + D + 2, eur: 120, basis: 'a quote' }];
+const approvals = [{ id: 'r', kind: 'repair', title: 'Repair Cell 3', ref: 'R3:Elbow joint current', subject: 'robot:R3', answer: 'yes', by: 'Cell lead', at: T + D + 2, eur: 120, basis: 'a quote' }];
 const steps = list => list.map(e => e.step);
 
 test('the Cell 3 problem shows found, confirmed, approved, assigned, repaired and checked, in order, each once', () => {
@@ -50,7 +50,7 @@ test('an order: its approvals, tasks and notes, and no one else\'s', () => {
   assert.match(list[1].text, /Not needed/);
 });
 test('two tasks for one problem in two seasons stay with their own runs', () => {
-  const later = { ...F, id: 'R3:Joint current:20270301', from: T + 60 * D, found: T + 60 * D, steps: { found: { at: T + 60 * D, by: 'Halberd' } }, repairs: [] };
+  const later = { ...F, id: 'R3:Elbow joint current:20270301', from: T + 60 * D, found: T + 60 * D, steps: { found: { at: T + 60 * D, by: 'Halberd' } }, repairs: [] };
   assert.deepEqual(steps(history({ about: { finding: later.id }, findings: [F, later], work, activity, approvals })), ['found']);
 });
 test('a finding left as it is, or called no problem, says so', () => {
@@ -65,3 +65,29 @@ test('on a real site the history says from when it is complete, never that nothi
   assert.match(reach({ readingsFrom: T, activity: log(300) }), /activity log holds its last 300 entries, back to 2 Jan 2027/);
   assert.match(reach({ activity: [] }), /no readings/);
 });
+
+// Fix round 1.
+test('a task made for an order or a service is added, not approved', () => {
+  for (const issue of ['order:J1', 'R1:service']) {
+    const list = history({ about: { robot: 'R1', order: 'J1' }.robot && issue.startsWith('R1') ? { robot: 'R1' } : { order: 'J1' },
+      work: [{ id: 'w', title: 'Chase it', source: 'person', issue, href: issue.startsWith('R1') ? '#/robot/R1' : '#/job/J1', by: 'Ann', at: T, state: 'done', closedBy: 'Ann', closedAt: T }] });
+    assert.deepEqual(steps(list), ['task', 'closed'], issue);
+  }
+});
+test('a robot shows the work linked to it by address alone, and a machine its own', () => {
+  for (const [robot, href] of [['R1', '#/robots/R1'], ['R1', '#/robot/R1/timeline'], ['m:lathe', '#/machine/lathe']])
+    assert.deepEqual(steps(history({ about: { robot }, work: [{ id: 'w', title: 'Look at it', source: 'person', href, by: 'Ann', at: T, state: 'open' }] })), ['task'], href);
+});
+test('a machine shows the comments filed on it', () => {
+  assert.deepEqual(steps(history({ about: { robot: 'm:lathe' }, activity: [{ at: T, who: 'Ann', what: 'Noisy', kind: 'comment', subject: 'machine:lathe' }] })), ['comment']);
+});
+test('another repair within the hour is not taken for the same one', () => {
+  const fixes = [{ serial: 'R3', checks: ['Elbow joint current'], at: T + 3 * D, what: 'Replaced a part', by: 'M' }, { serial: 'R3', checks: ['Vacuum'], at: T + 3 * D + 1800, what: 'Cleaned', by: 'M', partsEur: 20 }];
+  const list = history({ about: { robot: 'R3' }, findings: [F], work, fixes }).filter(e => e.step === 'repaired');
+  assert.equal(list.length, 2); assert.equal(list[1].eur, 20); assert.equal(list[1].basis, 'the parts recorded with the repair');
+});
+test('a yes that made nothing, or was undone, is not listed as approved', () => {
+  const approvals = [{ id: 'r', title: 'Repair Cell 3', ref: 'R3:Elbow joint current', subject: 'robot:R3', answer: 'yes', by: 'C', at: T + D, made: 'task:gone' }];
+  assert.ok(!steps(history({ about: { robot: 'R3' }, findings: [{ ...F, steps: { found: F.steps.found }, repairs: [] }], approvals })).includes('approved'));
+});
+test('the note under a list of decisions says decisions', () => { assert.match(reach({ readingsFrom: T, what: 'decisions' }), /Earlier decisions may be missing/); });

@@ -10,8 +10,8 @@ import { saveList } from './data.js';
 import { machineHref } from './machines-ui.js';
 import { siteFindings, storiesOf } from './findings.js';
 import { askRepair, logSubject, asKept } from './repair.js';
-import { detailHtml, loadApprovals } from './approval-form.js';
-import { requestFor, earlierOn, refOf, WHO } from './engine/approvals.js';
+import { detailHtml, askApproval, canKeep, keepAfter } from './approval-form.js';
+import { requestFor, earlierOn, sentBack, decisions, whoCanApprove } from './engine/approvals.js';
 import { downloadFile, csvText } from './download.js';
 import { findFinding, nextOf, STATES, STEPS, SURE, ANSWERS, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, ledgerRows } from './engine/ledger.js';
 import { addTask, takeBack, openFor } from './engine/work.js';
@@ -125,9 +125,10 @@ function stepsHtml(f) {
 // The form that approves a repair, for a finding just confirmed and for one whose repair didn't hold.
 const approveForm = f => `<form id="fdApprove"><label>What to do<textarea name="action" rows="3" maxlength="300" required>${esc(f.next)}</textarea></label>
 <div class="fdtwo"><label>Who (optional)<input name="owner" maxlength="80" autocomplete="off" placeholder="Maintenance"></label><label>By when (optional)<input name="due" type="date"></label></div>
-<p class="fderr" role="alert"></p><button type="submit">Approve the repair</button><p class="small muted">This makes a task for a person on Tasks. Nothing is sent to the robot. ${esc(WHO)}</p></form>
+<p class="fderr" role="alert"></p><button type="submit">Approve the repair</button><p class="small muted">This makes a task for a person on Tasks. Nothing is sent to the robot. ${esc(whoCanApprove())}</p></form>
 <p class="small ap-back" id="fdBack" hidden></p><details class="fixmore" id="fdFacts"><summary>Cost, evidence and who can approve</summary><div></div></details>`;
 const leaveForm = `<form id="fdLeave" hidden><label>Why leave it?<input name="why" maxlength="200" autocomplete="off" placeholder="For example: new gripper ordered for March"></label><p class="fderr" role="alert"></p><div class="fdrow"><button type="submit" class="secondary">Leave it as it is</button><button type="button" class="quiet" id="fdLeaveNo">Cancel</button></div></form>`;
+const askBack = () => canKeep(state.data) && ['fdAsk', 'Request changes'];
 const others = (...list) => `<p class="fdothers">${list.filter(Boolean).map(([id, w]) => `<button type="button" class="quiet" id="${id}">${w}</button>`).join('')}</p>`;
 const answerForm = f => { const was = f.stored?.answer && f.stored.answer !== 'wrong' ? f.stored.answer : '';
   return `<form id="fdAnswer"><fieldset><legend class="vh">Is it a real problem?</legend>${Object.entries(ANSWERS).map(([k, w]) => `<label class="fixopt"><input type="radio" name="answer" value="${k}"${k === was ? ' checked' : ''}> ${esc(w)}</label>`).join('')}</fieldset>
@@ -137,13 +138,13 @@ const repairOf = d => d.what === 'Task closed' ? 'The task was closed without sa
 // What the finding asks for now: one question, one form or one thing to know.
 const ACT = {
   new: f => `<h2>Is it a real problem?</h2><p class="small muted">Someone who knows the robot decides. Halberd only says what the readings show.</p>${answerForm(f)}${others(['fdRepair', 'It is already repaired'])}`,
-  confirmed: f => `<h2>Approve a repair</h2>${approveForm(f)}${others(['fdLeaveBtn', 'Leave it as it is'], ['fdRepair', 'It is already repaired'], ['fdChange', 'Change the answer'])}${leaveForm}`,
+  confirmed: f => `<h2>Approve a repair</h2>${approveForm(f)}${others(askBack(), ['fdLeaveBtn', 'Leave it as it is'], ['fdRepair', 'It is already repaired'], ['fdChange', 'Change the answer'])}${leaveForm}`,
   approved: f => { const a = f.steps.approved, t = (state.data.settings.work || []).find(w => w.id === a.task);
     return `<h2>Repair it, then say what was done</h2><dl class="hkv fddl"><dt>What to do</dt><dd>${esc(t?.action || f.next)}</dd><dt>Who</dt><dd>${esc(a.owner || 'Nobody named')}</dd>${a.due ? `<dt>By</dt><dd>${esc(isoDay(a.due))}</dd>` : ''}</dl>
 <button type="button" id="fdRepair">Record the repair</button><p class="small muted">Halberd starts its check when the repair is recorded, not when it is approved.</p>${others(['fdTakeBack', 'Take back the approval'])}`; },
   checking: f => { const { ran, need } = f.result, all = ran + need;
     return `<h2>Halberd is checking the repair</h2><p>Nothing to do now. Halberd reads ${hoursOf(need)}${ran ? ' more' : ''}, then says whether it held.</p><div class="meter" role="progressbar" aria-label="Hours read after the repair" aria-valuemin="0" aria-valuemax="${Math.round(all)}" aria-valuenow="${Math.round(ran)}"><span style="width:${all ? (ran / all * 100).toFixed(1) : 0}%"></span></div><p class="small muted">${num(ran)} of ${hoursOf(all)} read</p>${others(['fdRepair', 'More was done to it'])}`; },
-  still: f => `<h2>The repair did not hold</h2><p>${repairOf(f.repairs.at(-1))}, on ${dShort(f.repairs.at(-1).at)}. The readings after it still show the problem, so look for another cause.</p>${approveForm(f)}${others(['fdLeaveBtn', 'Leave it as it is'], ['fdRepair', 'It is already repaired again'])}${leaveForm}`,
+  still: f => `<h2>The repair did not hold</h2><p>${repairOf(f.repairs.at(-1))}, on ${dShort(f.repairs.at(-1).at)}. The readings after it still show the problem, so look for another cause.</p>${approveForm(f)}${others(askBack(), ['fdLeaveBtn', 'Leave it as it is'], ['fdRepair', 'It is already repaired again'])}${leaveForm}`,
   fixed: f => { const v = f.value; return `<h2>Fixed, and checked</h2><p>${f.result?.ran ? `The readings stayed normal for ${hoursOf(f.result.ran)} after the repair.` : 'The readings went back to normal after the repair.'}${v.verified ? ` It gained ${parts(v.verified.parts)}.` : ''}</p>
 <form id="fdWorthForm"><h3>What was it worth to you?</h3><label>In euro<input name="eur" type="number" min="0" step="1" inputmode="decimal" value="${v.confirmed?.eur ?? ''}"></label><label>How you know<input name="how" maxlength="200" autocomplete="off" placeholder="For example: a Saturday shift not needed" value="${esc(v.confirmed?.how || '')}"></label><p class="fderr" role="alert"></p><button type="submit">${v.confirmed ? 'Change the figure' : 'Save the figure'}</button></form>
 ${v.verified?.eur != null ? `<form id="fdCredit"><h3>How much of the gain is down to Halberd?</h3><label><span class="vh">Share</span><select name="share"><option value="">Choose a share</option>${SHARES.map(([s, w]) => `<option value="${s}"${v.credited?.share === s ? ' selected' : ''}>${w}</option>`).join('')}</select></label><p class="fderr" role="alert"></p><button type="submit" class="secondary">Save the share</button></form>` : ''}`; },
@@ -165,22 +166,20 @@ ${figure('credited', v.credited ? eur(v.credited.eur) : null, v.credited ? `${sh
 }
 function detailsHtml(f, list) {
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '', near = id => id && list.find(x => x.id === id), link = (x, w) => x ? `<li><a href="${hrefOf(x)}">${w}: ${esc(STATES[x.state].label)}</a><span class="small muted fdsub">${esc(began(x))}, lasted ${lasted(x)}</span></li>` : '';
-  const spent = d => [d.labourH != null && `${d.labourH} h of work`, d.partsEur != null && `${eur(d.partsEur)} of parts`].filter(Boolean).join(', '), more = link(near(f.before), 'The time before') + link(near(f.after), 'It came back');
+  const more = link(near(f.before), 'The time before') + link(near(f.after), 'It came back');
   return `<h2>Details</h2><dl class="hkv">${row(f.kind === 'machine' ? 'Machine' : 'Robot', `<a href="${robotHref(f)}">${esc(f.name)}</a>`)}${row('Check', esc(f.check))}${row('Began', esc(began(f)))}${row('Found', dShort(f.found))}${f.open && f.last >= end() - DAY / 2 ? '' : row('Last read', dShort(f.last - 1))}${row('How sure', esc(SURE[f.sure]))}</dl><p class="small muted fdhow">${esc(f.evidence)}. ${{ clear: 'The readings leave little doubt that something changed; what caused it is known once someone looks.', likely: 'Something probably changed. More hours will say.', early: 'A first sign. It may still pass.' }[f.sure]}</p>
-${f.repairs.length ? `<h3>${f.repairs.length > 1 ? 'Repairs tried' : 'The repair'}</h3><ul class="fdtried">${f.repairs.map(d => `<li>${repairOf(d)}<span class="small muted fdsub">${[dShort(d.at), d.by && esc(d.by === 'You' ? 'you' : d.by), spent(d)].filter(Boolean).join(', ')}</span></li>`).join('')}</ul>` : ''}${more ? `<h3>The same check on this robot</h3><ul class="fdtried">${more}</ul>` : ''}<div id="fdHistory"></div>`;
+${more ? `<h3>The same check on this robot</h3><ul class="fdtried">${more}</ul>` : ''}<div id="fdHistory"></div>`;
 }
 
 // Its parts from Approvals: what stands beside a yes, and its one history (engine/history.js). Both wait for the saved answers.
 async function approvalParts(f) {
   const req = requestFor({ id: issueOf(f) }, f), facts = document.querySelector('#fdFacts > div'), box = $('fdHistory');
   if (facts) facts.innerHTML = detailHtml(req);
-  const [records, A] = await Promise.all([loadApprovals().catch(() => []), import('./approvals-page.js')]);
-  if (!box.isConnected) return;   // drawn again, or left
-  box.innerHTML = `<h3>History</h3>${A.reachNote()}${A.historyHtml(A.historyOfSite({ finding: f.id }, records))}`;
-  if (!facts?.isConnected) return;
+  const A = await import('./approvals-page.js'), records = await A.historyBlock(box, { finding: f.id });
+  if (!records || !facts?.isConnected) return;   // drawn again, or left
   facts.innerHTML = detailHtml(req, earlierOn(records, req));
-  const last = records.filter(r => r.ref && r.ref === refOf({ id: req.ref })).sort((a, b) => b.at - a.at)[0];
-  if (last?.answer === 'changes') { $('fdBack').hidden = false; $('fdBack').textContent = `Changes asked by ${last.by === 'You' ? 'you' : last.by || 'someone'}: ${last.why}`; }
+  const [asked] = sentBack(records, decisions({ records, work: state.data.settings.work || [], findings: [f] })).filter(r => r.ref === req.ref);
+  if (asked) { $('fdBack').hidden = false; $('fdBack').textContent = `Changes asked by ${asked.by === 'You' ? 'you' : asked.by || 'someone'}: ${asked.why}`; }
 }
 
 // What the drawing needs for each kind of robot or machine (engine/trace.js).
@@ -230,18 +229,27 @@ function wire(f) {
   const draw = ifHere(() => { findingPage(f.id, '#fdAct'); const h = $('fdAct')?.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } });
   const again = said => { draw(); if (said) say(said); };
   // change: the list as it stands when this save's turn comes, to the new one, or to null when there is nothing to save (past says why).
-  const save = async (key, change, note, said, past = PAST.text) => again(await saveList(state.data, key, change, `${note}: ${f.title}, ${f.name}`.slice(0, 120), logSubject(f.subject)) ? said : past);
+  // then: what to do once it is saved, before the page is drawn again.
+  const save = async (key, change, note, said, past = PAST.text, then = null) => { const ok = await saveList(state.data, key, change, `${note}: ${f.title}, ${f.name}`.slice(0, 120), logSubject(f.subject)); if (ok) await then?.(); again(ok ? said : past); };
+  const asks = next => requestFor({ id: issueOf(f) }, { ...f, next });
+  // A yes or a no is kept as the approval form keeps it. why: for a no, in the person's words.
+  const keep = (answer, why, made, next = f.next) => () => keepAfter(asks(next), { answer, why, made: made() });
   // What is wrong with a form is said beside it, or by the app when its page has been left.
   const form = (id, fn) => { const el = $(id); if (!el) return; el.noValidate = true;
     el.onsubmit = e => { e.preventDefault(); const err = el.querySelector('.fderr'); err.textContent = ''; const b = el.querySelector('[type=submit]'); b.disabled = true;
       Promise.resolve().then(() => fn(new FormData(el), el)).catch(x => { if (!el.isConnected) return say(x.message, true); err.textContent = x.message; el.querySelector('input:not([type=radio]), select, textarea')?.focus(); }).finally(() => { b.disabled = false; }); }; };
   const answering = () => { const el = $('fdAnswer'); if (!el) return; const box = $('fdCause'), ask = { partly: 'What else is behind it?', wrong: 'Why is it not a problem?' };
     const show = () => { const w = ask[el.answer.value]; box.hidden = !w; if (w) box.querySelector('span').textContent = w; }; el.onchange = show; show();
-    form('fdAnswer', d => { const answer = d.get('answer'); return save('findings', l => !f.stored?.answer && asKept(f, l).stored?.answer ? null : answerFinding(l, asKept(f, l), { answer, cause: ask[answer] ? d.get('cause') : '', ...by() }, all), { right: 'Confirmed', partly: 'Partly confirmed', wrong: 'Not a problem' }[answer], answer === 'wrong' ? 'Saved. It is closed, with your reason.' : 'Saved as a real problem. Next, approve a repair.'); }); };
+    form('fdAnswer', d => { const answer = d.get('answer'); return save('findings', l => !f.stored?.answer && asKept(f, l).stored?.answer ? null : answerFinding(l, asKept(f, l), { answer, cause: ask[answer] ? d.get('cause') : '', ...by() }, all), { right: 'Confirmed', partly: 'Partly confirmed', wrong: 'Not a problem' }[answer], answer === 'wrong' ? 'Saved. It is closed, with your reason.' : 'Saved as a real problem. Next, approve a repair.', PAST.text, answer === 'wrong' ? keep('no', d.get('cause'), () => `finding:${f.id}`) : null); }); };
   answering();
   form('fdApprove', d => { if (!String(d.get('action')).trim()) throw new Error('Say what to do, in a few words.');
-    return save('work', l => openFor(l, { issue: issueOf(f) }) ? null : addTask(l, { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), href: hrefOf(f), issue: issueOf(f) }, by()), 'Approved a repair', 'Approved. It is now a task on Tasks.', 'There is already an open task for this. It is on Tasks.'); });
-  form('fdLeave', d => save('findings', l => leaveFinding(l, asKept(f, l), { why: d.get('why'), ...by() }, all), 'Left as it is', 'Saved. It is closed, with your reason.'));
+    let task;
+    return save('work', l => { if (openFor(l, { issue: issueOf(f) })) return null;
+      const next = addTask(l, { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), href: hrefOf(f), issue: issueOf(f) }, by()); task = next[0].id; return next; },
+    'Approved a repair', 'Approved. It is now a task on Tasks.', 'There is already an open task for this. It is on Tasks.', keep('yes', '', () => `task:${task}`, String(d.get('action')))); });
+  form('fdLeave', d => save('findings', l => leaveFinding(l, asKept(f, l), { why: d.get('why'), ...by() }, all), 'Left as it is', 'Saved. It is closed, with your reason.', PAST.text, keep('no', d.get('why'), () => `finding:${f.id}`)));
+  on('fdAsk', async () => { const open = () => !openFor(state.data.settings.work || [], { issue: issueOf(f) });
+    if (await askApproval({ ...asks(f.next), open: 'changes', current: open })) again('Sent back. It stays until someone approves or rejects it.'); else $('fdAsk')?.focus(); });
   form('fdWorthForm', d => save('findings', l => worthFinding(l, asKept(f, l), { eur: d.get('eur'), how: d.get('how'), ...by() }, all), 'Gave its worth', 'Saved. This is your own figure, kept apart from Halberd\'s.'));
   form('fdCredit', d => { if (d.get('share') === '') throw new Error('Choose a share first.'); return save('findings', l => creditFinding(l, asKept(f, l), { share: d.get('share'), ...by() }, all), 'Credited a share', 'Saved.'); });
   on('fdLeaveBtn', () => { $('fdLeave').hidden = false; $('fdLeave').why.focus(); });
