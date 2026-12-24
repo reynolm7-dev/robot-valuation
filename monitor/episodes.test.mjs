@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { signalEpisodes, stopEpisodes, problems, OPENS, CLOSES, STOPS } from './episodes.mjs';
+import { judgedNormal, MIN_CYCLES } from './rules.mjs';
 
 // levels: one letter an hour, '.' ok, 'w' watch, 'a' act, ' ' an hour that couldn't judge it. Hours follow one another.
 const T0 = 1767225600, HOUR = 3600, DAY = 86400;
@@ -76,4 +77,25 @@ test('the same stops showing two signs are one record, by the clearer sign', () 
 test('problems joins both kinds, oldest first', () => {
   const event = d => ({ id: d, at: T0 + d * DAY, kind: 'Protective stop', samples: [] });
   assert.deepEqual(problems({ hours: hours('....wwww'), events: [event(0)], now: T0 + DAY }).map(e => e.check), ['Grip time']);
+});
+
+// An hour as the monitor uploads it: a ready baseline, the summary's cycles, and only what it flagged.
+const uploaded = (i, { findings = [], baseline = { from: 'a', to: 'b' }, cycles = MIN_CYCLES, grips, vacuum } = {}) => ({ periodFrom: new Date((T0 + i * HOUR) * 1000).toISOString(), baseline, findings,
+  summary: { cycles: Array(cycles).fill([0, 30]), productiveShare: 0.95, ...(grips && { grips: Array(grips).fill(0.2) }), ...(vacuum && { vacuum: Array(vacuum).fill(1) }) } });
+
+test('on an uploaded hour a check with no entry was normal only if the hour could judge it', () => {
+  const full = uploaded(0, { grips: 10, vacuum: 10 });
+  for (const check of ['Cycle time', 'Elbow joint current', 'Joint currents', 'Grip time', 'Vacuum at pick', 'Joint temperature']) assert.equal(judgedNormal(full, check), true, check);
+  for (const [why, h] of [['still learning', uploaded(0, { baseline: 'building' })], ['too few cycles', uploaded(0, { cycles: MIN_CYCLES - 1 })], ['no summary', { ...full, summary: null }], ['no baseline field', { ...full, baseline: undefined }]])
+    assert.equal(judgedNormal(h, 'Cycle time'), false, why);
+  assert.equal(judgedNormal(uploaded(0), 'Grip time'), false, 'no gripper');
+  assert.equal(judgedNormal(uploaded(0, { grips: 9 }), 'Grip time'), false);
+  assert.equal(judgedNormal(uploaded(0), 'Vacuum at pick'), false);
+});
+
+test('uploaded hours close a problem, and do not count a few scattered flags as all of them', () => {
+  const slow = [{ check: 'Cycle time', level: 'watch', detail: '' }];
+  const run = flags => signalEpisodes(Array.from({ length: 40 }, (_, i) => uploaded(i, { findings: flags.includes(i) ? slow : [] })));
+  assert.deepEqual(run([0, 1, 2, 3]).map(e => [e.open, e.hours, e.judged]), [[false, 4, 4]]);
+  assert.equal(run([0, 14, 27, 39]).length, 0);
 });
