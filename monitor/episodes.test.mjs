@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { signalEpisodes, stopEpisodes, problems, OPENS, CLOSES, STOPS } from './episodes.mjs';
+import { signalEpisodes, stopEpisodes, problems, tally, OPENS, CLOSES, STOPS } from './episodes.mjs';
+import { ledger, evidence } from './ledger.mjs';
 import { judgedNormal, MIN_CYCLES } from './rules.mjs';
 
 // levels: one letter an hour, '.' ok, 'w' watch, 'a' act, ' ' an hour that couldn't judge it. Hours follow one another.
@@ -98,4 +99,52 @@ test('uploaded hours close a problem, and do not count a few scattered flags as 
   const run = flags => signalEpisodes(Array.from({ length: 40 }, (_, i) => uploaded(i, { findings: flags.includes(i) ? slow : [] })));
   assert.deepEqual(run([0, 1, 2, 3]).map(e => [e.open, e.hours, e.judged]), [[false, 4, 4]]);
   assert.equal(run([0, 14, 27, 39]).length, 0);
+});
+
+// Five days a week, two shifts from 06:00 to 22:00, with the controller left on at night and over the weekend, from Monday
+// 5 January 2026. A joint runs hot every working afternoon, and stays hot for the first hour after the last shift.
+const MON = Date.parse('2026-01-05T00:00:00Z') / 1000, works = (d, hr) => d % 7 < 5 && hr >= 6 && hr < 22;
+const HOT = { check: 'Joint temperature', level: 'watch', detail: 'Hottest: Elbow at 64.0 °C' };
+const shifts = (days, hot = (d, hr) => d % 7 < 5 && hr >= 14 && hr < 23) => Array.from({ length: days * 24 }, (_, i) => { const d = Math.floor(i / 24), hr = i % 24, on = works(d, hr);
+  return { ...uploaded(0, { cycles: on ? 60 : 0, findings: hot(d, hr) ? [HOT] : [] }), periodFrom: new Date((MON + i * HOUR) * 1000).toISOString() }; })
+  .map(h => ({ ...h, summary: { ...h.summary, samples: 36000, minutes: 60, poweredMinutes: 60, stops: [], programStops: [], cycles: h.summary.cycles.map(() => [0, 30, 1, 1, 1, 1, 1, 1]), maxTemperature: Array(6).fill(h.findings.length ? 64 : 40) } }));
+
+test('a robot standing idle does not count as a normal temperature, so a joint hot every afternoon stays one finding', () => {
+  const eps = signalEpisodes(shifts(17));
+  assert.equal(eps.length, 1); assert.equal(eps[0].open, true);
+  // 13 working days of 16 hours; judged from the first hot hour (8 of the first day's) to the last one. 8 hot running hours a day.
+  assert.deepEqual([eps[0].hours, eps[0].judged, eps[0].idle], [13 * 8, 13 * 16 - 8, 13]);
+  assert.equal(evidence(eps[0]), 'Flagged in 104 of 200 running hours');
+  assert.equal(judgedNormal(uploaded(0, { cycles: 0 }), 'Joint temperature'), false);
+  assert.equal(judgedNormal(uploaded(0, { cycles: 0 }), 'Safety stops'), false, 'no stop in an idle hour says nothing about running');
+  assert.equal(judgedNormal(uploaded(0, { cycles: 1 }), 'Joint temperature'), true, 'one cycle is running');
+});
+
+test('it still closes after 24 hours of running at a normal temperature', () => {
+  const eps = signalEpisodes(shifts(12, (d, hr) => d < 5 && hr >= 14 && hr < 22));
+  assert.deepEqual(eps.map(e => [e.open, e.hours]), [[false, 40]]);
+});
+
+test('a repair on Friday is judged by the running hours after it, not by the idle weekend', () => {
+  const fri = MON + 4 * DAY + 21.5 * HOUR, fixes = [{ id: 'f', serial: 'A', checks: ['Joint temperature'], l: 'watch', at: fri, by: 'Ann', what: 'Fan cleaned', note: '' }];
+  const at = (days, hot) => ledger({ arms: [{ id: 'A', name: 'Cell 1', hours: shifts(days, hot), events: [], weekly: [], base: null }], fixes, now: MON + days * DAY });
+  const sunday = at(7); assert.deepEqual(sunday.map(f => [f.state, f.result.ran]), [['checking', 0]]);
+  // It held: 24 running hours after the repair are normal, on Tuesday.
+  const held = at(9, (d, hr) => d < 5 && hr >= 14 && hr < 22); assert.deepEqual(held.map(f => f.state), ['fixed']);
+  // It didn't: the same one finding, still there, and never "came back".
+  const not = at(9); assert.deepEqual(not.map(f => [f.state, f.back]), [['still', false]]);
+});
+
+test('hot only while standing idle: the evidence says so, and claims no running hours', () => {
+  const [e] = signalEpisodes(shifts(3, (d, hr) => hr < 5));
+  assert.deepEqual([e.hours, e.judged > 0, e.idle], [0, true, 15]);
+  assert.equal(evidence(e), 'Flagged in 15 hours while the robot was not running');
+});
+
+test('the share of a week counts running hours only, and for time producing the hours it was switched on', () => {
+  const hs = shifts(7), t = tally(hs, 'Joint temperature');
+  assert.deepEqual([t.hours, t.judged, t.idle], [40, 80, 5]);
+  const off = hs.map(h => ({ ...h, summary: { ...h.summary, productiveShare: h.summary.cycles.length ? 0.95 : 0 }, findings: h.summary.cycles.length ? [] : [{ check: 'Time producing', level: 'act', detail: '' }] })), p = tally(off, 'Time producing');
+  assert.deepEqual([p.hours, p.judged], [88, 168]);
+  assert.equal(evidence({ check: 'Time producing', ...p }), 'Flagged in 88 of 168 hours switched on');
 });

@@ -19,7 +19,7 @@ import { fromWire } from './rules.mjs';
 import { textFor, issueKey, findingId, checkSlug } from './steps.mjs';
 import { problemStep } from './nextstep.mjs';
 import { stopStory } from './stops.mjs';
-import { signalEpisodes, stopEpisodes, flagged, said } from './episodes.mjs';
+import { signalEpisodes, stopEpisodes, flagged, said, tally } from './episodes.mjs';
 import { checkFix, checkStops } from './fixes.mjs';
 
 export const FINDINGS_MAX = 40;
@@ -56,6 +56,8 @@ export function evidence(e) {
   const n = (v, w) => `${v} ${w}${v === 1 ? '' : 's'}`;
   if (e.stops) return `${n(e.stops.length, 'stop')} with the same sign`;
   if (e.days != null) return `Flagged on ${n(e.days, 'day')}`;
+  if (e.idle && e.check === 'Time producing') return `Flagged in ${e.hours} of ${n(e.judged, 'hour')} switched on`;
+  if (e.idle && !e.hours) return `Flagged in ${n(e.idle, 'hour')} while the robot was not running`;
   return e.judged ? `Flagged in ${e.hours} of ${n(e.judged, 'running hour')}` : 'Flagged this week';
 }
 
@@ -70,8 +72,8 @@ function armProblems(a, now) {
     if (open) { open.level = f.level; open.detail = f.detail; if (RANK[f.level] > RANK[open.worst] || !open.worstDetail) { open.worst = f.level; open.worstDetail = f.detail; } continue; }
     const week = a.hours.filter(h => t(h) >= now - 7 * DAY && said(h, f.check));
     const hit = week.filter(h => h.findings.some(x => x.check === f.check && flagged(x)));
-    const from = hit.length ? t(hit[0]) : now - 7 * DAY;
-    eps.push({ check: f.check, from, last: hit.length ? t(hit.at(-1)) + HOUR : now, found: from + HOUR, hours: hit.length, judged: week.length, act: hit.filter(h => h.findings.some(x => x.check === f.check && x.level === 'act')).length,
+    const from = hit.length ? t(hit[0]) : now - 7 * DAY, { hours, judged, act, idle } = tally(week, f.check);
+    eps.push({ check: f.check, from, last: hit.length ? t(hit.at(-1)) + HOUR : now, found: from + HOUR, hours, judged, act, ...(idle && { idle }),
       worst: f.level, worstDetail: f.detail, level: f.level, detail: f.detail, open: true, cut: false });
   }
   return { eps, stories };
