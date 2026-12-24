@@ -5,13 +5,14 @@ One list says what needs a person: `monitor/inbox.mjs`, fed by `siteInbox()` in 
 - **Never count or list problems on a page by itself.** Read `siteInbox()`; the Overview, Today, Tasks and the menu count must agree.
   `tools/checks/inbox.cjs` fails when they don't.
 - **Taking a problem on goes through `takeOn()`** in `work-page.js`, from every page. It asks "Is it a real problem?" when nobody has
-  said, so a finding can't be approved before it is confirmed.
+  said, so a finding can't be approved before it is confirmed. It returns an `undo()` that takes back the task and the answer.
+- **The button and its words are not the page's to choose.** See [[next-step]].
 - **A check's name for people is `sayCheck(f)`**, not `f.check`. Only the floor drawing and the tables of every check show `f.check`.
-- `closedProblems()` in `app.js` loads the findings record only when a site has an answer "not a problem", a finding left as it is,
-  or a repair on something other than an arm. Then it draws the page again. The record must stay out of the start-up code.
+- `recordNow()` in `app.js` loads the findings record only when a site has an answered or left finding, a recorded repair, or a
+  done task on a finding. `redrawFor()` then draws the page again if that changes it. The record must stay out of the start-up code.
 - **Every "no" must take the item off the list.** A listed problem gets "Not a problem", an order or a line "Done", and only George's own
   suggestion "Dismiss". Dismissing the suggestion on a problem once said "Dismissed" and left the problem and the count where they were.
 - Traps met: `svg { width: 100% }` in `app.css` makes any mark outside a sized parent fill its row, so size `.nymk` where it is used.
   Counts and names passed every check while the marks were 440 px wide: look at a picture too.
 
-See [[findings-record]], [[site-layout]], [[app-css-traps]].
+See [[next-step]], [[findings-record]], [[site-layout]], [[app-css-traps]].

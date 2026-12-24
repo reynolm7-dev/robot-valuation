@@ -245,7 +245,7 @@ The owner's ChatGPT paintings from prompts 1 and 2 replace the faint drawings: t
 
 ## Connected work: from "Needs you" to a checked repair (23 Dec 2026)
 
-Status: proposed. Nothing in this section is built until the Progress list says so.
+Status: proposed, except where a phase below says it is built.
 
 F0 to F8 made the factory the interface. This part makes the work connect: a manager sees what needs them, acts on it and
 sees the result, on one path. It extends the pages that exist. It is not a second redesign, and it adds no second navigation.
@@ -309,24 +309,44 @@ all four demos, one name and a link to the finding on eight pages, and the quest
 
 ### U2. The same next step in every card and panel (size M)
 
-**New `monitor/nextstep.mjs`, pure.** `nextStep(item)` gives the one main action and the quiet ones for a robot, a machine, an order, a
-task or a finding. The card, the panel and the full page all ask it, so they can't disagree.
+**Built on the branch `claude/ux-next-step`, 24 Dec 2026. Not yet on main.**
 
-| Record | Shows | Main action |
-|---|---|---|
-| Robot or machine with a problem | State, two figures, the problem | Say if it is real, then the step after |
-| Robot or machine without one | State, output, next service | Open the full record |
-| Order | Progress, due, likely finish | Open the order |
-| Task | Owner, due, stage | The next stage |
-| Finding | Evidence, what it cost | The step it is waiting for |
+`monitor/nextstep.mjs` is pure. `nextStep(item)` gives an item of the inbox its one main action and the quiet ones beside it.
+`stepHtml()` in `work-page.js` draws them and `runStep()` carries them out. The finding's own page takes its words from the same
+table, through `nextOf()` in `monitor/ledger.mjs`.
 
-Keep card, then panel, then page. Modules keep their own content; only the head and the actions are shared.
+| What it is | Main action |
+|---|---|
+| A new finding | Say if it is a real problem |
+| Confirmed | Approve the repair |
+| Approved, or a task made for it | Record the repair |
+| Repair recorded | Nothing to press: "Halberd is checking the repair" |
+| Still there after the repair | Decide again, on the finding |
+| George's suggestion | Approve |
+| A task whose problem has gone | Close task |
+| Any other task | Mark done |
+| A service due | Book the service |
+| An order or a line | Open the order, or Open Production |
+| Anything else listed | Make a task |
+| A robot or machine with nothing wrong | Open the full record |
 
-**Change:** `command.js` (`mainAct`, card and panel), `command-pages.js`, `findings-page.js`, `work-page.js`. The question, the approval and the
-repair form open in the panel, loaded on demand.
+- **Where a problem stands.** `standingOf()` in `monitor/inbox.mjs` takes it from the findings record alone, the newest open
+  record of each problem. In the list, an open task reads as approved and a repair being checked as checking, ahead of that.
+  Until the record has loaded, a problem with neither reads as new.
+- **One press answers the question.** "Yes, approve the repair" saves confirmed and approved as two entries in one change.
+  "Partly" and "No, not a problem" ask for a few words first. No answer is chosen in advance. An owner and a due date can be set.
+- **A button that is behind approves nothing.** When "Say if it is a real problem" is pressed and someone has already answered,
+  nothing is saved and the page says so.
+- **Undo** takes back the task and the answer together. The Overview offers it for ten seconds.
+- **The question stayed a dialog over the page**, and so did the repair form. The plan had them in the panel. Escape, focus
+  return and the phone layout already work in the dialog, and every page can use it.
+- **Pages that show the step:** the Overview's card and panel; the map, the robots panel, the robot, machine and mobile robot
+  records, orders and George's page; Today and Tasks. Panels have one solid button. Lists use the secondary one.
+- A mark that only a lens draws is not in the inbox. It keeps "Make a task" or "Book the service", then "Open Tasks".
 
-**Accepted when:** the walk above takes six presses or fewer, without leaving the Overview; each panel has one solid button; Escape
-closes it and focus returns to what opened it; the same holds on a phone.
+**Checked by** `monitor/nextstep.test.mjs` and `tools/checks/nextstep.cjs`, which is part of `npm run check:site`: six presses or
+fewer from the Overview to a recorded repair at desktop and phone width, one solid button in each panel, Escape and focus, and
+the same words on every page that shows the problem.
 
 ### U3. Every stage of a job (size M)
 
