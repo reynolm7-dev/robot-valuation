@@ -68,7 +68,7 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
 
   // A double press makes one task, and Undo takes back the task and the answer that came with it. On a phone's screen.
   const u = await open('1', 390, true), had0 = await counts(u); await u.locator(`#ovMargin [data-pick="${SHOP}"]`).click(); await u.locator('#ovCard .nstep').click(); await u.waitForSelector('dialog[open] #realH');
-  const fits = () => u.evaluate(() => { const d = document.querySelector('dialog[open]'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= 390 && r.top >= 0 && r.bottom <= 844 && d.scrollHeight <= d.clientHeight + 1 && [...d.querySelectorAll('button, summary')].every(e => !e.getClientRects().length || e.getBoundingClientRect().height >= 44); });
+  const fits = () => u.evaluate(() => { const d = document.querySelector('dialog[open]'), r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= 390 && r.top >= 0 && r.bottom <= 844 && d.scrollHeight <= d.clientHeight + 1 && [...d.querySelectorAll('button, summary')].every(e => !e.getClientRects().length || Math.round(e.getBoundingClientRect().height) >= 44); });   // 43.99997 is 44, seen while the dialog fades in
   ok(await fits(), 'the question fits a phone, with presses 44px high');
   await u.locator('dialog [data-answer=partly]').click(); ok(await fits() && await u.locator('dialog [type=submit]').innerText() === 'Approve the repair', 'so does its second step'); await u.locator('dialog [data-back]').click();
   await u.locator('dialog [data-answer=right]').dblclick(); await u.waitForTimeout(500);
