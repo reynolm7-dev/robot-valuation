@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OWN_CHECKS, limitProblems, dryRun, actNowMoments, answersFrom, escalationProblems, escalate, routineProblems, routineRuns } from './limits.mjs';
+import { OWN_CHECKS, limitProblems, attention, dryRun, actNowMoments, answersFrom, escalationProblems, escalate, routineProblems, routineRuns } from './limits.mjs';
 
 const H = 3600, DAY = 86400, T = Date.UTC(2026, 11, 14) / 1000, tz = 'Europe/Dublin';
 const hour = (t, over = {}, findings = []) => ({ periodFrom: new Date(t * 1000).toISOString(), findings,
@@ -77,4 +77,24 @@ test('a timed routine lists the times it would have run, on the factory clock', 
   // In summer Dublin is an hour ahead of UTC.
   const june = Date.UTC(2026, 5, 15) / 1000;
   assert.deepEqual(routineRuns({ routine: { ...r, days: ['Mon'] }, tz, now: june + DAY, days: 1 }), [june + 6.5 * H]);
+});
+
+test('a limit on a plain reading needs no first days', () => {
+  const r = [{ serial: 'A', name: 'Cell 1', hours: [hour(T, hot(55))] }];
+  assert.equal(dryRun({ robots: r, limits: [temp], now: T + DAY, days: 14, tz }).rows.length, 1);
+});
+
+test('for cycle time and current, the built-in word is the one the reader sent against its own normal', () => {
+  const cyc = seconds => ({ cycles: Array.from({ length: 12 }, (_, i) => [T + i * seconds, seconds, 1, 1, 1, 1, 1, 1]) });
+  const r = [{ serial: 'A', name: 'Cell 1', hours: [hour(T, cyc(10)), hour(T + 5 * DAY, cyc(10.5), [{ check: 'Cycle time', level: 'act' }])] }];
+  const [row] = dryRun({ robots: r, limits: [{ check: 'cycle', robot: '', watch: 3, act: 20 }], now: T + 6 * DAY, days: 3, tz }).rows;
+  assert.deepEqual([row.builtin, row.own, row.spoke], ['act', 'watch', 'both']);
+});
+
+test('attention: only what your own limit caught in the last day, the built-in check having said nothing', () => {
+  const row = (over) => ({ at: T, serial: 'A', name: 'Cell 1', check: 'temperature', label: 'Joint temperature', unit: '°C', value: 55, level: 'act', spoke: 'yours', ...over });
+  const run = { rows: [row(), row({ serial: 'B', spoke: 'both' }), row({ serial: 'C', at: T - 2 * DAY }), row({ at: T - 3600, level: 'watch' })] };
+  const out = attention({ run, now: T + 3600 });
+  assert.deepEqual(out.map(x => [x.id, x.sev, x.source, x.href]), [['readers:A:temperature', 'crit', 'readers', '#/readers/alerts']]);
+  assert.equal(out[0].fact, 'Joint temperature reached 55 °C, past your limit');
 });

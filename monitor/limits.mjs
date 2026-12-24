@@ -17,8 +17,8 @@ export const OWN_CHECKS = {
   temperature: { label: 'Joint temperature', unit: '°C', max: 150, builtin: LIMITS.temperatureC, of: c => c === 'Joint temperature', value: s => Math.max(...s.maxTemperature) },
   stops: { label: 'Safety stops', unit: 'stops in an hour', max: 500, builtin: LIMITS.stopsPerHour, of: c => c === 'Safety stops', value: s => s.poweredMinutes > 0 ? s.stops.length / (s.poweredMinutes / 60) : null },
   producing: { label: 'Time producing', unit: '% of powered time', below: true, max: 100, builtin: times(LIMITS.productiveShare, 100), of: c => c === 'Time producing', value: s => s.productiveShare == null ? null : s.productiveShare * 100 },
-  cycle: { label: 'Cycle time', unit: '% slower than its first days', max: 500, builtin: times(LIMITS.cycleTimeRise, 100), of: c => c === 'Cycle time', value: (s, b) => s.cycles.length >= MIN_CYCLES ? rise(s.cycleSeconds, b?.cycleSeconds) : null },
-  current: { label: 'Joint current', unit: '% above its first days', max: 500, builtin: times(LIMITS.currentRise, 100), of: c => / joint current$/.test(c),
+  cycle: { label: 'Cycle time', unit: '% slower than in the first 3 days loaded', max: 500, builtin: times(LIMITS.cycleTimeRise, 100), of: c => c === 'Cycle time', value: (s, b) => s.cycles.length >= MIN_CYCLES ? rise(s.cycleSeconds, b?.cycleSeconds) : null },
+  current: { label: 'Joint current', unit: '% above the first 3 days loaded', max: 500, builtin: times(LIMITS.currentRise, 100), of: c => / joint current$/.test(c),
     value: (s, b) => { if (s.cycles.length < MIN_CYCLES || !b?.meanCurrent) return null; const v = b.meanCurrent.map((x, j) => x >= 0.05 ? rise(s.meanCurrent[j], x) : null).filter(x => x != null); return v.length ? Math.max(...v) : null; } },
 };
 
@@ -50,10 +50,14 @@ export function dryRun({ robots, limits, now, days = 14, tz = 'Europe/Dublin' })
     const { base, until } = baselineOf(r.hours);
     for (const h of r.hours) {
       const at = Date.parse(h.periodFrom) / 1000;
-      if (!h.summary || at < now - days * DAY || at >= now || at < until) continue;
-      const s = fromWire(h.summary), built = findings(base, s);
+      if (!h.summary || at < now - days * DAY || at >= now) continue;
+      const s = fromWire(h.summary), again = findings(base, s);
       for (const [k, l] of applies) {
-        const c = OWN_CHECKS[k], value = c.value(s, base);
+        // Cycle time and current are compared with a robot's first days, so those days themselves say nothing. For these two the
+        // built-in word is what the reader sent, worked out against its own first days, which may be older than what is loaded.
+        const relative = k === 'cycle' || k === 'current';
+        if (relative && at < until) continue;
+        const c = OWN_CHECKS[k], value = c.value(s, base), built = relative && Array.isArray(h.findings) ? h.findings : again;
         if (value == null) continue;
         const own = levelOf(value, l.watch, l.act, c.below), builtin = built.filter(f => c.of(f.check)).reduce((a, f) => RANK[f.level] > RANK[a] ? f.level : a, 'ok');
         const level = RANK[own] > RANK[builtin] ? own : builtin;
@@ -132,4 +136,16 @@ export function routineRuns({ routine, tz = 'Europe/Dublin', now, days = 7 }) {
     if (t > now - days * DAY && t <= now && routine.days.includes(weekday)) out.push(t);
   }
   return [...new Set(out)].sort((a, b) => b - a);
+}
+
+// What needs a person: what your own limit caught in the last day. What a built-in check also said is a finding already.
+export function attention({ run, now }) {
+  const out = new Map();
+  for (const x of run?.rows || []) { // newest first, so the newest of each robot and check is kept
+    const id = `readers:${x.serial}:${x.check}`;
+    if (x.spoke !== 'yours' || x.at < now - DAY || out.has(id)) continue;
+    out.set(id, { id, source: 'readers', sev: x.level === 'act' ? 'crit' : 'warn', name: x.name, title: 'Past your limit',
+      fact: `${x.label} reached ${x.value} ${x.value === 1 ? x.unit.replace(/^stops/, 'stop') : x.unit}, past your limit`, next: 'Look at the robot and say whether the limit is right', href: '#/readers/alerts' });
+  }
+  return [...out.values()];
 }

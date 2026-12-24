@@ -19,8 +19,17 @@ const clock = t => fmt(t, { hour: '2-digit', minute: '2-digit' });
 const span = (a, b) => `${when(a)} to ${fmt(a, { day: 'numeric' }) === fmt(b, { day: 'numeric' }) ? clock(b) : when(b)}`;
 const pl = (n, one, many = `${one}s`) => n === 1 ? one : many;
 const hrs = n => `${num(n)} ${pl(n, 'hour')}`;
-const now = () => state.data.demo ? dataEnd() : Math.floor(Date.now() / 1000);
-const robots = () => state.robots.map(r => ({ serial: r.serial, name: nameOf(r), hours: r.hours }));
+// A real site is judged by today's clock, so a silent reader's gap keeps growing. It is the time the site's data was first
+// shown here: a tab left open does not fetch new uploads, and must not call them missing.
+const seenAt = new WeakMap();
+const now = () => { if (state.data.demo) return dataEnd(); if (!seenAt.has(state.data)) seenAt.set(state.data, Math.floor(Date.now() / 1000)); return seenAt.get(state.data); };
+// A real site loads 42 days of hours, so a robot silent for longer has none: it is still listed where Settings names it.
+const LOADED = 42, STOP_DAYS = 14;
+const robots = () => {
+  const out = state.robots.map(r => ({ serial: r.serial, name: nameOf(r), hours: r.hours }));
+  if (!state.data.demo) for (const [serial, x] of Object.entries(state.data.settings.robots || {})) if (!out.some(r => r.serial === serial)) out.push({ serial, name: x?.name || serial, hours: [] });
+  return out;
+};
 const table = (head, rows, cls = '') => `<div class="tablewrap"><table class="ftable stack-sm ${cls}"><thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 const row = cells => `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
 // app.js frames each h2 and what follows it (frameSections), moving the id to the frame.
@@ -67,9 +76,11 @@ function readingsView({ files, status, error }) {
   const demo = !!state.data.demo, at = now(), list = robots();
   if (view.gap && list.length) list[0] = { ...list[0], hours: exampleGap(list[0].hours, state.site, at) };
   const r = received({ robots: list, cfg: state.site, now: at, days: view.days, grace: demo ? 0 : 1 });
-  const short = r.robots.filter(x => x.missing + x.empty > 0), t = r.total;
+  const short = r.robots.filter(x => x.missing + x.empty > 0), silent = r.robots.filter(x => x.lastAt == null), t = r.total;
   const gaps = r.robots.flatMap(x => x.gaps.map(g => ({ ...g, name: x.name }))).sort((a, b) => b.from - a.from);
-  const lead = !list.length ? 'No readings yet. They appear here once a reader in your factory sends its first hour.'
+  const none = demo ? 'No readings yet.' : `No readings in the last ${LOADED} days, which is as far back as Halberd loads.`;
+  const lead = !list.length ? none
+    : silent.length ? `${silent.length === 1 ? `${esc(silent[0].name)} has` : `${words(silent.length, true)} robots have`} sent nothing in the last ${LOADED} days${short.length ? `, and ${hrs(t.missing + t.empty)} are missing from the others` : ''}.`
     : !t.expected ? `No planned hour has passed in the last ${view.days} days.`
       : !short.length ? `Every planned hour of the last ${view.days} days arrived from ${list.length === 1 ? 'your robot' : `all ${words(list.length)} robots`}.`
         : `${short.length === 1 ? `${esc(short[0].name)} is` : `${words(short.length, true)} robots are`} missing readings: ${hrs(t.missing + t.empty)} of ${num(t.expected)} planned in the last ${view.days} days.`;
@@ -78,9 +89,9 @@ function readingsView({ files, status, error }) {
   const usual = !state.site.raw?.shifts?.length;
   const receipts = table(['Robot', 'Received', 'Without readings', 'Last reading'], r.robots.map(x => row([
     `<b>${esc(x.name)}</b>`,
-    x.share == null ? '<span class="muted">No planned hours</span>' : `<span class="status ${x.arrived === x.expected ? 'ok' : 'watch'}">${mark(x.arrived === x.expected ? 'ok' : 'watch')}${Math.floor(x.share * 100)}%</span><span class="small muted">${num(x.arrived)} of ${num(x.expected)} planned hours</span>`,
-    x.missing + x.empty ? hrs(x.missing + x.empty) : 'None',
-    x.lastAt ? esc(when(x.lastAt)) : '<span class="muted">Never</span>'])), 'rd-receipts');
+    x.share == null ? `<span class="muted">${x.lastAt == null ? 'No readings' : 'No planned hours'}</span>` : `<span class="status ${x.arrived === x.expected ? 'ok' : 'watch'}">${mark(x.arrived === x.expected ? 'ok' : 'watch')}${Math.floor(x.share * 100)}%</span><span class="small muted">${num(x.arrived)} of ${num(x.expected)} planned hours</span>`,
+    x.share == null ? '<span class="muted">Not known</span>' : x.missing + x.empty ? hrs(x.missing + x.empty) : 'None',
+    x.lastAt ? esc(when(x.lastAt)) : `<span class="muted">None in ${LOADED} days</span>`])), 'rd-receipts');
 
   const gapList = gaps.length ? `<ul class="rd-list">${gaps.slice(0, 12).map(g => `<li><b>${esc(g.name)}</b><span>${esc(span(g.from, g.to))}</span><span class="small muted">${hrs(g.hours)} of planned time. ${g.kind === 'empty' ? 'The reader sent its file, with no readings from the robot in it.' : 'No file arrived.'}</span></li>`).join('')}</ul>${gaps.length > 12 ? `<p class="small muted">The newest 12 of ${gaps.length} gaps.</p>` : ''}`
     : '<p class="muted">No gaps.</p>';
@@ -92,24 +103,25 @@ function readingsView({ files, status, error }) {
 <dt>Reader version</dt><dd>${h.versions.length ? esc(h.versions.join(', ')) : demo ? 'None: no reader runs in a demo' : 'Not reported'}</dd></dl>`;
 
   const log = readerLog({ robots: list, events: state.data.events, from: r.to - view.days * DAY, to: r.to });
+  const nil = '<span class="muted">Not reported</span>', stopsOf = x => x.files || x.stops ? num(x.stops) : nil;
   const seen = connectorsSeen(files);
   const starts = status.filter(s => s.agent || s.check).slice(0, 8);
   const logHtml = `<p class="small muted">One reader for each robot, named by the robot it reads. What each said about itself in the last ${view.days} days.</p>
-${table(['Reader of', 'Version', 'Files sent', 'Connected again', 'Minutes without the robot', 'Stops recorded'], log.map(x => row([`<b>${esc(x.name)}</b>`,
-    x.version ? esc(x.versions.join(', ')) : '<span class="muted">Not reported</span>', num(x.files), num(x.reconnects), num(x.offlineMinutes), num(x.stops)])), 'rd-log')}
-${seen.length ? `<p class="fsec">Gateway connectors</p>${table(['Connector', 'Kind', 'Batches', 'Readings', 'Newest'], seen.map(c => row([`<b>${esc(c.id)}</b>`, esc(KIND[c.kind] || c.kind), num(c.batches), num(c.readings), esc(when(c.last))])), 'rd-conn')}` : ''}
+${table(['Reader of', 'Version', 'Files sent', 'Connected again', 'Minutes without the robot', view.days > STOP_DAYS ? `Stops, last ${STOP_DAYS} days` : 'Stops recorded'], log.map(x => row([`<b>${esc(x.name)}</b>`,
+    x.version ? esc(x.versions.join(', ')) : '<span class="muted">Not reported</span>', x.files ? num(x.files) : '<span class="muted">None</span>', x.reconnects == null ? nil : num(x.reconnects), x.offlineMinutes == null ? nil : num(x.offlineMinutes), stopsOf(x)])), 'rd-log')}
+${seen.length ? `<p class="fsec">Gateway connectors</p>${demo ? '' : '<p class="small muted">Counted in the newest 40 batches.</p>'}${table(['Connector', 'Kind', 'Batches', 'Readings', 'Newest'], seen.map(c => row([`<b>${esc(c.id)}</b>`, esc(KIND[c.kind] || c.kind), num(c.batches), num(c.readings), esc(when(c.last))])), 'rd-conn')}` : ''}
 ${starts.length ? `<p class="fsec">Starts and checks</p><ul class="rd-list">${starts.map(s => `<li><b>${s.check ? 'Setup check' : s.health ? 'Health report' : 'Reader started'}</b><span>${esc(when(s.received))}</span><span class="small muted">${s.agent?.version ? `Version ${esc(s.agent.version)}` : ''}</span></li>`).join('')}</ul>` : ''}`;
 
   const stops = stopCodes({ events: state.data.events, files, nameOf: s => { const x = state.robots.find(y => y.serial === s); return x ? nameOf(x) : s || 'Robot'; } });
-  const stopHtml = `${stops.length ? table(['When', 'Machine', 'What', 'Controller number'], stops.slice(0, 8).map(s => row([esc(when(s.at)), `<b>${esc(s.name)}</b>`, esc(s.what), s.code ? esc(s.code) : '<span class="muted">None: the safety mode did not change</span>'])), 'rd-stops') : '<p class="muted">No stops recorded.</p>'}
-<p class="small muted">A robot reader records the controller's safety mode number (3 is a protective stop, 5 a safeguard stop). It does not read the codes in the robot's own error log. A CNC reader gives the machine's own code.</p>`;
+  const stopHtml = `${stops.length ? table(['When', 'Machine', 'What', 'Controller number'], stops.slice(0, 8).map(s => row([esc(when(s.at)), `<b>${esc(s.name)}</b>`, esc(s.what), s.code ? esc(s.code) : '<span class="muted">None: the safety mode did not change</span>'])), 'rd-stops') : `<p class="muted">No stop recordings in the last ${STOP_DAYS} days.</p>`}
+<p class="small muted">A robot reader records the controller's safety mode number (3 is a protective stop, 5 a safeguard stop). It does not read the codes in the robot's own error log. A CNC reader gives the machine's own code.${demo ? '' : ` Halberd loads stop recordings for the last ${STOP_DAYS} days, the newest 40 at most.`}</p>`;
 
   return { lead, body: `${error ? `<p class="banner">${mark('watch')} Gateway readings could not be loaded: ${esc(error)}</p>` : ''}
 ${view.gap ? `<p class="banner info" role="status">Example only: four hours of ${esc(list[0].name)} are left out to show a gap. In the demo they did arrive.</p>` : ''}
 <div class="rd-sec"><h2 id="rdGot">Readings received</h2>
 <div class="seg rd-period" role="group" aria-label="Period">${[7, 28].map(d => `<button type="button" data-days="${d}" aria-pressed="${view.days === d}">${d} days</button>`).join('')}</div>
 ${receipts}
-<p class="small muted">Planned hours ${usual ? 'are the hours each robot usually runs, as no shifts are set in Settings' : 'come from the shifts in Settings'}, counted from the robot's first upload. A gap is a missing reading: it does not say whether the robot was running.</p></div>
+<p class="small muted">Planned hours ${usual ? 'are the hours each robot usually runs, as no shifts are set in Settings' : 'come from the shifts in Settings'}, counted from the robot's first upload that is loaded, up to ${esc(when(r.to))}.${demo ? '' : ` Halberd loads the last ${LOADED} days.`}${state.data.hours.length >= 20000 ? ' This site has more files than Halberd loads at once, so the newest may be left out: treat gaps with care.' : ''} A gap is a missing reading: it does not say whether the robot was running.</p></div>
 ${sec('rdGaps', 'Gaps', `${gapList}${demo ? `<p><button type="button" class="linkbtn" id="rdGap" aria-pressed="${view.gap}">${view.gap ? 'Take the example away' : 'Show what a gap looks like'}</button></p>` : ''}`)}
 ${sec('rdOwn', 'Halberd\'s own health', own)}
 ${sec('rdLog', 'Reader log', logHtml)}
@@ -119,6 +131,8 @@ const KIND = { opcua: 'OPC UA', mqtt: 'MQTT', mtconnect: 'MTConnect', ur: 'Unive
 
 // ---- Alerts: your own limits, escalation and timed routines, all as a dry run ---------------------------------------
 const SPOKE = { yours: 'Your limit only', 'built-in': 'Built-in check only', both: 'Both' };
+const unitOf = (c, v) => v === 1 ? c.unit.replace(/^stops/, 'stop') : c.unit;
+const cap = s => s[0].toUpperCase() + s.slice(1);
 const LVL = { watch: 'Watch', act: 'Act now', ok: 'OK' };
 const oneDp = v => v == null ? '' : num1(v);
 const num1 = v => (Math.round(v * 10) / 10).toLocaleString('en-IE');
@@ -131,23 +145,27 @@ function alertsView() {
   const run = dryRun({ robots: list, limits, now: at, days: 14, tz: tz() });
   const escal = view.esc || recordsOf(data, 'escalation')[0] || null;
   const alerts = actNowMoments({ robots: list, limits, now: at, days: 14, tz: tz() });
+  const hoursIn = (a, b) => list.flatMap(x => x.hours).filter(h => h.summary && Date.parse(h.periodFrom) / 1000 >= a && Date.parse(h.periodFrom) / 1000 < b);
+  const read = hoursIn(at - 14 * DAY, at), from = read.length ? Math.min(...read.map(h => Date.parse(h.periodFrom) / 1000)) : null;
+  const silent = list.filter(x => !x.hours.some(h => h.summary && Date.parse(h.periodFrom) / 1000 >= at - 14 * DAY));
   const routines = [...(view.routine ? [view.routine] : []), ...recordsOf(data, 'routine')];
   const lead = !list.length ? 'Your own limits are tried on past readings, so this page starts once a robot has sent some.'
     : !limits.length ? 'You have no limits of your own. The built-in checks are in force; try a limit to see what it would have told you.'
+      : !read.length ? 'No readings in the last 14 days, so there is nothing to try your limits on.'
       : `In the last 14 days your limits would have told you about ${run.counts.yours} ${pl(run.counts.yours, 'thing')} the built-in checks did not.`;
 
-  const keptList = kept.length ? `<ul class="rd-list">${kept.map(l => { const c = OWN_CHECKS[l.check]; return c ? `<li><b>${esc(c.label)}</b><span>${esc(boundsText(c, l.watch, l.act))} ${esc(c.unit)}. ${esc(robotName(l.robot))}.</span><span class="small muted">Built-in check stays: ${esc(boundsText(c, c.builtin[0], c.builtin[1]))}. <button type="button" class="linkbtn" data-drop="limit" data-id="${esc(l.id)}">Remove</button></span></li>` : ''; }).join('')}</ul>` : '<p class="muted">None yet.</p>';
+  const keptList = kept.length ? `<ul class="rd-list">${kept.map(l => { const c = OWN_CHECKS[l.check]; return c ? `<li><b>${esc(c.label)}</b><span>${esc(boundsText(c, l.watch, l.act))} ${esc(unitOf(c, l.act ?? l.watch))}. ${esc(robotName(l.robot))}.</span><span class="small muted">Built-in check stays: ${esc(boundsText(c, c.builtin[0], c.builtin[1]))}. <button type="button" class="linkbtn" data-drop="limit" data-id="${esc(l.id)}">Remove</button></span></li>` : ''; }).join('')}</ul>` : '<p class="muted">None yet.</p>';
   const d = draft || {};
   const limitForm = `<form id="rdLimit" class="rd-form" novalidate><label>Check <select name="check">${Object.entries(OWN_CHECKS).map(([k, c]) => `<option value="${k}"${d.check === k ? ' selected' : ''}>${esc(c.label)}, ${esc(c.unit)}</option>`).join('')}</select></label>
 <label>Robot <select name="robot"><option value="">Every robot</option>${list.map(r => `<option value="${esc(r.serial)}"${d.robot === r.serial ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
 <label>Watch at <input name="watch" inputmode="decimal" autocomplete="off" value="${esc(d.watch ?? '')}"></label><label>Act now at <input name="act" inputmode="decimal" autocomplete="off" value="${esc(d.act ?? '')}"></label>
 <div class="rd-acts"><button type="submit" class="secondary" value="try">Try on past readings</button>${canKeep() ? '<button type="submit" value="keep">Keep limit</button>' : ''}</div></form>`;
-  const dry = run.rows.length ? table(['When', 'Robot', 'Check', 'Reading', 'Would say', 'Which spoke'], run.rows.slice(0, 10).map(x => row([esc(when(x.at)), `<b>${esc(x.name)}</b>`, esc(x.label), `${oneDp(x.value)} ${esc(x.unit)}`,
+  const dry = !read.length ? '<p class="muted">No readings in the last 14 days, so nothing can be said.</p>' : run.rows.length ? table(['When', 'Robot', 'Check', 'Reading', 'Would say', 'Which spoke'], run.rows.slice(0, 10).map(x => row([esc(when(x.at)), `<b>${esc(x.name)}</b>`, esc(x.label), `${oneDp(x.value)} ${esc(unitOf(x, x.value))}`,
     `<span class="status ${x.level}">${mark(x.level)}${LVL[x.level]}</span>`, SPOKE[x.spoke]])), 'rd-dry') : '<p class="muted">Neither your limits nor the built-in check for them would have said anything.</p>';
   const limitsBody = `<p class="small muted">A limit changes when a person is told, never what a machine does. Nothing is sent yet: this shows what would have been said.${canKeep() ? '' : ' This site cannot keep limits yet, so try them here.'}</p>
 ${keptList}${limitForm}
 <p class="fsec">What the last 14 days would have said${draft ? ', with the limit you are trying' : ''}</p>
-${limits.length ? `<p class="small muted">Once a day for each robot and check. ${run.counts.yours} from your limit only, ${run.counts.both} from both, ${run.counts.builtin} from the built-in check only.</p>${dry}${run.rows.length > 10 ? `<p class="small muted">The newest 10 of ${run.rows.length}.</p>` : ''}` : '<p class="muted">Try or keep a limit to see it.</p>'}`;
+${limits.length ? `${silent.length && read.length ? `<p class="small">No readings from ${silent.map(x => esc(x.name)).join(', ')}, so nothing is known about ${silent.length === 1 ? 'it' : 'them'}.</p>` : ''}<p class="small muted">${from ? `From readings since ${esc(when(from))}. ` : ''}Once a day for each robot and check. ${run.counts.yours} from your limit only, ${run.counts.both} from both, ${run.counts.builtin} from the built-in check only.</p>${dry}${run.rows.length > 10 ? `<p class="small muted">The newest 10 of ${run.rows.length}.</p>` : ''}` : '<p class="muted">Try or keep a limit to see it.</p>'}`;
 
   const steps = escal?.steps || [];
   const escForm = `<form id="rdEsc" class="rd-steps" novalidate>${[0, 1, 2].map(i => `<div class="rd-step"><label>${['Told first', 'Then', 'Then'][i]} <input name="who${i}" maxlength="60" autocomplete="off" value="${esc(steps[i]?.who ?? '')}" placeholder="${i ? 'Leave empty to stop here' : 'Name or team'}"></label>${i ? `<label>After minutes <input name="after${i}" inputmode="numeric" autocomplete="off" value="${esc(steps[i]?.after ?? '')}"></label>` : ''}</div>`).join('')}
@@ -155,20 +173,20 @@ ${limits.length ? `<p class="small muted">Once a day for each robot and check. $
   const answers = answersFrom({ activity: data.activity || [], work: data.settings.work || [], serials: list.map(r => r.serial) });
   const told = steps.length && !escalationProblems(escal).length ? escalate({ alerts, steps, answers }) : [];
   const escBody = `<p class="small muted">Who would be told when an Act now is not answered. An answer is the first note or task recorded about that robot.</p>${escForm}
-${!steps.length ? '<p class="muted">Say who is told first to see it on past alerts.</p>' : !alerts.length ? '<p class="muted">Nothing reached Act now in the last 14 days.</p>'
-    : `<p class="small muted">${alerts.length} Act now ${pl(alerts.length, 'alert')} in the last 14 days. The newest ${Math.min(5, told.length)}:</p><ul class="rd-list">${told.slice(0, 5).map(a => `<li><b>${esc(a.name)}: ${esc(a.check)}</b><span>${esc(when(a.at))}. Would tell ${a.told.map((s, i) => `${esc(s.who)}${i ? ` at ${esc(fmt(s.at, { day: 'numeric' }) === fmt(a.at, { day: 'numeric' }) ? clock(s.at) : when(s.at))}` : ''}`).join(', then ')}.</span><span class="small muted">${a.answered ? `Answered ${esc(when(a.answered.at))}. ${esc(a.answered.what)}` : 'Nothing was recorded in answer.'}</span></li>`).join('')}</ul>`}`;
+${!steps.length ? '<p class="muted">Say who is told first to see it on past alerts.</p>' : !read.length ? '<p class="muted">No readings in the last 14 days, so there are no alerts to try this on.</p>' : !alerts.length ? '<p class="muted">Nothing reached Act now in the readings of the last 14 days.</p>'
+    : `<p class="small muted">${alerts.length} Act now ${pl(alerts.length, 'alert')} in the last 14 days. The newest ${Math.min(5, told.length)}:</p><ul class="rd-list">${told.slice(0, 5).map(a => `<li><b>${esc(a.check)}, ${esc(a.name)}</b><span>${esc(when(a.at))}. Would tell ${a.told.map((s, i) => `${esc(s.who)}${i ? ` at ${esc(fmt(s.at, { day: 'numeric' }) === fmt(a.at, { day: 'numeric' }) ? clock(s.at) : when(s.at))}` : ''}`).join(', then ')}.</span><span class="small muted">${a.answered ? `Answered ${esc(when(a.answered.at))}. ${esc(a.answered.what)}` : 'Nothing was recorded in answer.'}</span></li>`).join('')}</ul>`}`;
 
   const rf = view.routine || {};
   const says = (what, t) => {
-    if (what === 'checks') { const n = actNowMoments({ robots: list, limits, now: t, days: 1, tz: tz() }).length; return n ? `${n} Act now ${pl(n, 'alert')}` : 'nothing at Act now'; }
+    if (what === 'checks') { if (!hoursIn(t - DAY, t).length) return 'no readings to check'; const n = actNowMoments({ robots: list, limits, now: t, days: 1, tz: tz() }).length; return n ? `${n} Act now ${pl(n, 'alert')}` : 'nothing at Act now'; }
     const x = received({ robots: list, cfg: state.site, now: t, days: 1, grace: 0 }).total, n = x.missing + x.empty;
-    return n ? `${hrs(n)} without readings` : 'every planned hour arrived';
+    return n ? `${hrs(n)} without readings` : x.expected ? 'every planned hour arrived' : 'no planned hour to check';
   };
-  const routineList = routines.length ? `<ul class="rd-list">${routines.map(r => { const runs = routineRuns({ routine: r, tz: tz(), now: at, days: 7 }); return `<li><b>${esc(r.time)} ${esc(r.days.join(' '))}, to ${esc(r.who)}</b><span>${esc(ROUTINE_SAYS[r.what])}${r.id ? '' : ' (being tried)'}</span>
+  const routineList = routines.length ? `<ul class="rd-list">${routines.map(r => { const runs = routineRuns({ routine: r, tz: tz(), now: at, days: 7 }); return `<li><b>${esc(r.time)} ${esc(r.days.join(' '))}, to ${esc(r.who)}</b><span>${esc(cap(ROUTINE_SAYS[r.what]))}${r.id ? '' : ' (being tried)'}</span>
 <span class="small muted">${runs.length ? `In the last 7 days it would have run ${runs.length} ${pl(runs.length, 'time')}: ${runs.slice(0, 3).map(t => `${esc(fmt(t, { weekday: 'short', day: 'numeric', month: 'short' }))}, ${esc(says(r.what, t))}`).join('. ')}.` : 'It would not have run in the last 7 days.'}${r.id ? ` <button type="button" class="linkbtn" data-drop="routine" data-id="${esc(r.id)}">Remove</button>` : ''}</span></li>`; }).join('')}</ul>` : '<p class="muted">None yet.</p>';
   const routineForm = `<form id="rdRoutine" class="rd-form" novalidate><label>Time <input name="time" type="time" value="${esc(rf.time || '07:30')}"></label>
 <label>For <input name="who" maxlength="60" autocomplete="off" value="${esc(rf.who || '')}" placeholder="Name or team"></label>
-<label>Says <select name="what">${Object.entries(ROUTINE_SAYS).map(([k, v]) => `<option value="${k}"${rf.what === k ? ' selected' : ''}>${esc(v[0].toUpperCase() + v.slice(1))}</option>`).join('')}</select></label>
+<label>Says <select name="what">${Object.entries(ROUTINE_SAYS).map(([k, v]) => `<option value="${k}"${rf.what === k ? ' selected' : ''}>${esc(cap(v))}</option>`).join('')}</select></label>
 <fieldset class="rd-days"><legend>Days</legend>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w, i) => `<label class="check"><input type="checkbox" name="day" value="${w}"${(rf.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']).includes(w) ? ' checked' : ''}> ${w}</label>`).join('')}</fieldset>
 <div class="rd-acts"><button type="submit" class="secondary" value="try">Try it</button>${canKeep() ? '<button type="submit" class="secondary" value="keep">Keep routine</button>' : ''}</div></form>`;
 
@@ -188,7 +206,7 @@ function machinesView({ files, error }) {
   const gw = latest.filter(r => r.kind !== 'mtconnect'), cnc = latest.filter(r => r.kind === 'mtconnect');
   const eq = recordsOf(data, 'equipment'), mine = connectionsList(data).filter(r => !eq.some(e => e.name === r.name));
   const n = new Set(latest.map(r => r.asset)).size;
-  const lead = n ? `${demo ? 'Simulated readings' : 'Readings'} from ${words(n)} ${pl(n, 'machine')} beside the robot arms.` : 'No readings from other machines yet.';
+  const lead = error ? 'Readings from other machines could not be loaded, so none can be shown.' : n ? `${demo ? 'Simulated readings' : 'Readings'} from ${words(n)} ${pl(n, 'machine')} beside the robot arms.` : 'No readings from other machines yet.';
   const none = what => `<div class="empty"><b>No ${what} readings.</b> They appear once the gateway on a factory PC is set up to read a machine and send what it reads. <a href="#/connections">See connections</a>.</div>`;
   const eqRows = eq.slice().sort((a, b) => a.name.localeCompare(b.name));
   return { lead, body: `${error ? `<p class="banner">${mark('watch')} Gateway readings could not be loaded: ${esc(error)}</p>` : ''}
@@ -210,7 +228,8 @@ async function teamView() {
   const data = state.data;
   let members = null;
   if (!data.demo) try { members = await rpc('monitor_list_members', { p_site: data.id }); } catch { /* team.sql is not on this database */ }
-  if (!members) return { lead: 'Every member of a site can do everything today, including approving work and changing settings.',
+  // An empty answer is not a member list: whoever is asking is always on it.
+  if (!members?.length) return { lead: 'Every member of a site can do everything today, including approving work and changing settings.',
     body: `${sec('rdTeam', 'Roles', `<p>Owner, manager, technician and viewer roles, invites by a single-use code, spending limits, and export and deletion by the owner are written and tested. They are not switched on${data.demo ? ', and a demo has one person: you' : ' for this site'}.</p>
 <p class="small muted">Until they are, give access only to people you would trust with all of it. Ask Halberd to add or remove someone.</p>`)}` };
   const you = members.find(m => m.you);

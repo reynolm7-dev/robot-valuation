@@ -1,6 +1,7 @@
 // Readers (#/readers): readings received and their gaps, limits as a dry run that survives a reload, gateway readings and
 // the equipment list, and a team page that claims no roles. At 1440 and 390 wide, with no errors and no sideways scroll.
 const { chromium } = require('playwright');
+const { STAGES, signIn } = require('../trial-backend.cjs');
 const BASE = process.argv[2];
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 (async () => {
@@ -55,5 +56,29 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.goto(`${BASE}app/?demo=1#/connections`); await p.waitForSelector('.cxlinks a[href="#/readers"]');
     ok(!errs.length, `${width}: no errors`, errs.slice(0, 3).join(' | ')); await c.close();
   }
+  // A signed-in site, against the pretend backend: judged by today's clock, so three days of silence are three days of gap.
+  const site = await STAGES.settled(), lastAt = Math.max(...site.hours.map(h => Date.parse(h.periodTo)));
+  const real = async (later, hours = site.hours) => {
+    const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), errs = [];
+    await signIn(c, { ...site, hours });
+    const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await p.clock.setFixedTime(new Date(lastAt + later));
+    await p.goto(`${BASE}app/#/readers`); await p.waitForSelector('#page .rd');
+    return { c, p, errs, text: () => p.locator('#page').innerText() };
+  };
+  let r = await real(3 * 864e5);
+  ok(/missing readings/.test(await r.text()), 'real: a silent reader shows its gap', (await r.text()).slice(0, 300));
+  ok(/Halberd loads the last 42 days/.test(await r.text()), 'real: says from when it counts');
+  ok(!/Show what a gap looks like|Simulated/.test(await r.text()), 'real: no examples');
+  await r.p.click('.subnav a[href="#/readers/team"]'); await r.p.waitForSelector('#rdTeam');
+  ok(/can do everything/.test(await r.text()), 'real: no roles claimed where the database has none');
+  await r.p.click('.subnav a[href="#/readers/machines"]'); await r.p.waitForSelector('#rdCnc');
+  await r.p.click('.subnav a[href="#/readers/alerts"]'); await r.p.waitForSelector('#rdLimit');
+  ok(await r.p.locator('button[value="keep"]').count() === 0, 'real: nothing offers to keep what cannot be kept');
+  ok(!r.errs.length, 'real: no errors', r.errs.slice(0, 3).join(' | ')); await r.c.close();
+  r = await real(60 * 864e5, []);
+  const names = Object.values(site.settings.robots)[0].name;
+  ok((await r.text()).includes(names) && !/Every planned hour/.test(await r.text()), 'real: a robot silent for longer than is loaded is still listed, not fine', (await r.text()).slice(0, 300));
+  await r.c.close();
   await b.close(); console.log(bad ? `readers: ${bad} FAILED` : 'readers: all fine'); process.exit(bad ? 1 : 0);
 })();

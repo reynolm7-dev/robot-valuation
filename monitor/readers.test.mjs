@@ -113,3 +113,19 @@ test('missing readings ask for a person, and never say a robot was off', () => {
   assert.doesNotMatch(`${a.title} ${a.fact} ${a.next}`, /\boff\b/);
   assert.deepEqual(attention({ received: run(week()) }), []);
 });
+
+test('the reader log says nothing where nothing was reported, never 0', () => {
+  const [r] = readerLog({ robots: robot([]), from: T, to: T + DAY });
+  assert.deepEqual([r.files, r.reconnects, r.offlineMinutes, r.lastAt], [0, null, null, null]);
+});
+
+test('a silent reader\'s gap grows with the clock', () => {
+  const at = days => received({ robots: robot(week()), cfg, now: T + days * DAY, days: 7, grace: 0 }).robots[0].missing;
+  assert.deepEqual([at(2), at(3), at(4)], [0, 8, 16]);
+});
+
+test('a robot with nothing in what is loaded needs a person, and has no share', () => {
+  const r = run([]);
+  assert.equal(r.robots[0].share, null);
+  assert.match(attention({ received: r })[0].fact, /No readings/);
+});

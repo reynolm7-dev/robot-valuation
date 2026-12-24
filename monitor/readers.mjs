@@ -51,7 +51,8 @@ export function exampleGap(hours, cfg, end) {
 export function readerLog({ robots, events = [], from, to }) {
   return robots.map(r => {
     const files = r.hours.filter(f => hourOf(f) >= from && hourOf(f) < to).sort((a, b) => hourOf(a) - hourOf(b));
-    const sum = k => Math.round(files.reduce((n, f) => n + (+f.agent?.[k] || 0), 0) * 10) / 10;
+    // null where no file says: not known is not none.
+    const sum = k => { const v = files.map(f => f.agent?.[k]).filter(x => x != null); return v.length ? Math.round(v.reduce((n, x) => n + +x, 0) * 10) / 10 : null; };
     const versions = [...new Set(files.map(f => f.agent?.version).filter(Boolean))];
     return { serial: r.serial, name: r.name, version: versions.at(-1) ?? null, versions, files: files.length, reconnects: sum('reconnects'),
       offlineMinutes: sum('offlineMinutes'), waiting: files.at(-1)?.agent?.pending ?? null, lastAt: files.length ? endOf(files.at(-1)) : null,
@@ -126,9 +127,9 @@ export function equipmentFromData(data) {
   return [...out.values()];
 }
 
-// What needs a person: a robot with readings missing in the period.
+// What needs a person: a robot with readings missing in the period, or none at all in what was loaded.
 export function attention({ received: r }) {
-  return (r?.robots || []).filter(x => x.missing + x.empty > 0).map(x => ({ id: `readers:${x.serial}`, source: 'readers', sev: 'warn', name: x.name,
-    title: 'Readings missing', fact: `${x.missing + x.empty} ${x.missing + x.empty === 1 ? 'hour' : 'hours'} of planned time without readings in ${r.days} days`,
+  return (r?.robots || []).filter(x => x.missing + x.empty > 0 || x.lastAt == null).map(x => ({ id: `readers:${x.serial}`, source: 'readers', sev: 'warn', name: x.name,
+    title: 'Readings missing', fact: x.lastAt == null ? 'No readings in what Halberd has loaded' : `${x.missing + x.empty} ${x.missing + x.empty === 1 ? 'hour' : 'hours'} of planned time without readings in ${r.days} days`,
     next: 'Check the factory PC, its network and the cable to the robot', href: '#/readers' }));
 }
