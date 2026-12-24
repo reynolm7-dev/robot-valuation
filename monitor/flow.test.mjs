@@ -16,3 +16,117 @@ test('every demo order has a part by its name, routed over stations the factory 
     }
   }
 });
+
+import { forecast, shiftNow, weekOf, linkPairs, waiting, shiftsBack, moment, momentText, checkInstruction, checkPart, partFor, linksOf, attention, robotSeries, machineSeries } from './flow.mjs';
+import { siteSettings } from './shifts.mjs';
+
+const H = 3600, DAY = 86400;
+const cfg = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Day', from: '08:00', to: '16:00', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] }] });
+const mon = Date.parse('2026-12-07T00:00:00Z') / 1000;      // a Monday
+// A station that made f(hour number) in every planned hour from `from` to `to`.
+const series = (f, from, to, id = 'a') => { const m = new Map(); let k = 0; for (let t = from; t < to; t += H) { const d = new Date(t * 1000), h = d.getUTCHours(); if (d.getUTCDay() % 6 && h >= 8 && h < 16) { const n = f(k++); if (n != null) m.set(t, { n, share: 0.9, stops: [] }); } } return { id, name: id.toUpperCase(), hours: m }; };
+
+test('the shift now running, or the next one, and the week it falls in', () => {
+  const at = mon + 2 * DAY + 11 * H, s = shiftNow(at, cfg);
+  assert.deepEqual([s.from, s.to, s.running, s.name], [mon + 2 * DAY + 8 * H, mon + 2 * DAY + 16 * H, true, 'Day']);
+  const n = shiftNow(mon + 4 * DAY + 18 * H, cfg);
+  assert.deepEqual([n.from, n.running], [mon + 7 * DAY + 8 * H, false]);
+  assert.deepEqual(weekOf(at, 'UTC'), { from: mon, to: mon + 7 * DAY });
+});
+
+test('a steady robot is forecast at its pace with no spread', () => {
+  const now = mon + 14 * DAY + 11 * H, s = series(() => 10, mon, now);
+  const f = forecast(s, { now, span: shiftNow(now, cfg), cfg });
+  assert.deepEqual([f.made, f.left, f.expected, f.low, f.high], [30, 5, 80, 80, 80]);
+});
+
+test('uneven hours give a range round the forecast, and too little history gives none', () => {
+  const now = mon + 14 * DAY + 11 * H, s = series(k => [4, 16, 10, 10, 2, 18, 10, 10, 10, 10][k % 10], mon, now);
+  const f = forecast(s, { now, span: shiftNow(now, cfg), cfg });
+  assert.ok(f.low < f.expected && f.expected < f.high, JSON.stringify(f));
+  const young = forecast(series(() => 10, mon + 7 * DAY + 8 * H, mon + 7 * DAY + 11 * H), { now: mon + 7 * DAY + 11 * H, span: shiftNow(mon + 7 * DAY + 11 * H, cfg), cfg });
+  assert.equal(young.expected, null); assert.match(young.why, /two days/);
+});
+
+const part = (name, ...stations) => ({ id: name, name, route: stations.map(station => ({ station, minutes: 1 })) });
+
+test('what waits is counted only where one station feeds one other', () => {
+  assert.deepEqual(linkPairs([part('p', 'a', 'b', 'c')]).map(x => [x.from, x.to, x.split]), [['a', 'b', null], ['b', 'c', null]]);
+  const merged = linkPairs([part('p', 'a', 'c'), part('q', 'b', 'c')]);
+  assert.ok(merged.every(x => x.split));
+  assert.ok(linkPairs([part('p', 'a', 'b'), part('q', 'b')])[0].split, 'a part that starts at b also feeds it');
+});
+
+test('waiting is at least what went in and did not come out since the shift started', () => {
+  const now = mon + 14 * DAY + 11 * H, span = shiftNow(now, cfg);
+  const a = series(k => k >= 80 ? 12 : 10, mon, now, 'a'), b = series(() => 10, mon, now, 'b');
+  const [w] = waiting({ parts: [part('p', 'a', 'b')], stations: [a, b], now, cfg, span });
+  assert.equal(w.atLeast, 6); assert.equal(w.sure, 'fairly'); assert.ok(Math.abs(w.hours - 0.6) < 0.01);
+  const cells = waiting({ parts: [part('p', 'a', 'b')], stations: [a, b], now, cfg, span, flow: 'cells' });
+  assert.match(cells[0].why, /separate cells/); assert.equal(cells[0].atLeast, null);
+});
+
+test('waiting is not known when counts differ too much, or an hour has no reading', () => {
+  const now = mon + 14 * DAY + 11 * H, span = shiftNow(now, cfg), parts = [part('p', 'a', 'b')];
+  const a = series(() => 10, mon, now, 'a');
+  assert.match(waiting({ parts, stations: [a, series(() => 5, mon, now, 'b')], now, cfg, span })[0].why, /one for one/);
+  const gap = series(() => 10, mon, now, 'b'); gap.hours.delete(mon + 14 * DAY + 9 * H);
+  assert.match(waiting({ parts, stations: [a, gap], now, cfg, span })[0].why, /no reading/);
+  assert.match(waiting({ parts, stations: [a, { id: 'b', name: 'B', hours: new Map() }], now, cfg, span })[0].why, /no counts/);
+});
+
+test('past shifts are listed newest first, and an hour is told in words', () => {
+  const now = mon + 2 * DAY + 11 * H, a = series(() => 10, mon, now, 'a');
+  a.hours.get(mon + 2 * DAY + 9 * H).stops.push({ at: mon + 2 * DAY + 9 * H + 1440, kind: 'Protective stop' });
+  const list = shiftsBack([a], { now, cfg });
+  assert.deepEqual(list.map(s => s.from), [mon + 2 * DAY + 8 * H, mon + DAY + 8 * H, mon + 8 * H]);
+  assert.equal(list[0].to, now, 'a running shift ends where the data does');
+  const b = { id: 'b', name: 'B', hours: new Map() }, m = moment([a, b], mon + 2 * DAY + 9 * H);
+  assert.deepEqual(m.map(x => x.state), ['stopped', 'none']);
+  const text = momentText(m, mon + 2 * DAY + 9 * H, 'UTC');
+  assert.match(text, /09:00 to 10:00/); assert.match(text, /A made 10/); assert.match(text, /09:24/); assert.match(text, /No reading from B/);
+});
+
+test('an instruction takes words or an https link and nothing else', () => {
+  assert.deepEqual(checkInstruction({ about: 'station:a', title: 'Change the cups', text: 'Stop the cell first.' }).errors, []);
+  assert.equal(checkInstruction({ about: 'part:p', title: 'Drawing', link: 'https://example.com/d' }).rec.link, 'https://example.com/d');
+  for (const link of ['http://example.com', 'javascript:alert(1)', 'https://user:pw@example.com', 'not a link']) assert.ok(checkInstruction({ about: 'station:a', title: 'x', link }).errors.length, link);
+  assert.ok(checkInstruction({ about: 'station:a', title: 'x' }).errors.length);
+  assert.ok(checkInstruction({ about: 'somewhere', title: '', text: 'x' }).errors.length >= 2);
+});
+
+test('a part needs a name, a step with minutes, and keeps the shape others read', () => {
+  const ok = checkPart({ name: ' Brackets ', price: '', route: [{ station: 'a', minutes: '1.5', note: '' }, { station: '', minutes: '' }], material: [{ item: 'i', qty: '2' }, { item: '', qty: '' }] });
+  assert.deepEqual(ok.errors, []);
+  assert.deepEqual(ok.rec, { name: 'Brackets', route: [{ station: 'a', minutes: 1.5, note: '' }], material: [{ item: 'i', qty: 2 }], price: null });
+  assert.ok(checkPart({ name: '', route: [] }).errors.length >= 2);
+  assert.ok(checkPart({ name: 'x', price: '-1', route: [{ station: 'a', minutes: '0' }] }).errors.length >= 2);
+  assert.match(checkPart({ name: 'brackets', route: [{ station: 'a', minutes: 1 }] }, { parts: [{ id: '1', name: 'Brackets' }] }).errors[0], /already/);
+  assert.equal(partFor({ part: 'p2', name: 'x' }, [{ id: 'p2', name: 'y' }]).name, 'y');
+  assert.equal(partFor({ name: 'brackets ' }, [{ id: '1', name: 'Brackets' }]).id, '1');
+});
+
+test('the links of a robot: its gripper, machine, line, neighbours, parts and orders', () => {
+  const names = { r1: 'Cell 1: lathe tending', m1: 'Cell 1: CNC lathe', r2: 'Cell 2: mill tending', c: 'Outfeed conveyor' };
+  const L = linksOf({ id: 'r1', names, machines: ['m1', 'c'], line: ['r1', 'r2'], parts: [part('Shaft', 'r1', 'c')], jobs: [{ id: 'j', name: 'Shaft', robot: 'r2' }], hours: [{ summary: { grips: [0.2] } }] });
+  assert.equal(L.gripper, 'Gripper with fingers'); assert.deepEqual(L.machines, ['m1']); assert.deepEqual(L.line, ['r1', 'r2']);
+  assert.deepEqual(L.next, ['c']); assert.deepEqual(L.parts.map(p => p.name), ['Shaft']); assert.deepEqual(L.orders.map(o => o.id), ['j']);
+});
+
+test('the demo shows what waits in three factories and says why not in the welding shop', () => {
+  const now = Date.parse('2026-12-23T11:00:00Z') / 1000;
+  for (const factory of ['shop', 'packing', 'welding', 'mixed']) {
+    const data = demoSite({ factory, now }), c = siteSettings(data.settings), by = new Map();
+    for (const h of data.hours) by.set(h.robot.serial, [...(by.get(h.robot.serial) || []), h]);
+    const stations = [...[...by].map(([id, hs]) => robotSeries(id, id, hs)), ...data.machines.reduce((m, h) => m.set(h.machine.id, [...(m.get(h.machine.id) || []), h]), new Map())].map(x => Array.isArray(x) ? machineSeries(x[0], x[0], x[1]) : x);
+    const list = waiting({ parts: demoParts(data), stations, now, cfg: c, span: shiftNow(now, c) }), known = list.filter(x => x.atLeast != null);
+    if (factory === 'welding') { assert.equal(known.length, 0); assert.ok(list.every(x => x.why)); }
+    else assert.ok(known.length >= 1, `${factory}: ${list.map(x => x.why)}`);
+  }
+});
+
+test('what needs a person: an hour of work or more waiting, and a route step with no station', () => {
+  const items = attention({ waiting: [{ from: 'a', to: 'b', fromName: 'A', toName: 'B', atLeast: 90, hours: 1.5, sure: 'rough' }, { from: 'b', to: 'c', atLeast: 2, hours: 0.1 }], parts: [part('p', 'gone')], stations: [{ id: 'a' }] });
+  assert.deepEqual(items.map(i => [i.id, i.source, i.sev]), [['flow:wait:a:b', 'flow', 'warn'], ['flow:route:p', 'flow', 'warn']]);
+  assert.ok(items.every(i => i.title && i.fact && i.next && i.href.startsWith('#/flow')));
+});
