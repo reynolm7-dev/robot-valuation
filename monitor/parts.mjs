@@ -9,8 +9,8 @@ import { fromWire, JOINTS } from './rules.mjs';
 
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 
-// Small CSV reader: header row, commas, double quotes around fields that hold commas or quotes.
-export function parseCsv(text) {
+// Small CSV reader: header row, commas (or the separator given), double quotes around fields that hold it or quotes.
+export function parseCsv(text, sep = ',') {
   const rows = [];
   let row = [], field = '', quoted = false;
   for (let i = 0; i < text.length; i++) {
@@ -20,7 +20,7 @@ export function parseCsv(text) {
       else if (c === '"') quoted = false;
       else field += c;
     } else if (c === '"') quoted = true;
-    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === sep) { row.push(field); field = ''; }
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && text[i + 1] === '\n') i++;
       row.push(field); field = '';
