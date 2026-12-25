@@ -252,7 +252,7 @@ function replayPage() {
 const notesBlock = list => list.length ? `<ul class="fl-notes">${list.map(x => `<li><div>${noteHtml(x)}</div></li>`).join('')}</ul>` : '<p class="muted small">No instructions for this yet. <a href="#/flow/parts">Add one</a></p>';
 
 export async function stationLinks(box, id) {
-  await load(); if (!box.isConnected) return;
+  await load(); if (!box?.isConnected) return;   // no box: the page was left before this file arrived
   const n = names(), L = linksOf({ id, names: n, machines: state.machines.map(x => x.m.id), line: state.data.settings.line || [], parts: parts(), jobs: state.data.settings.jobs || [], hours: state.robots.find(r => r.serial === id)?.hours || [] });
   // On a site that can't keep records an empty row could never be filled, so it is left out.
   const keeps = canSave(state.data), link = k => `<a href="${stationLink(k)}">${esc(n[k] || k)}</a>`;
@@ -278,7 +278,7 @@ export async function taskNotes(boxes, tasks) {
 }
 export async function jobFlow(box, job) {
   if (!canSave(state.data)) return;
-  await load(); if (!box.isConnected) return;
+  await load(); if (!box?.isConnected) return;   // no box: the page was left before this file arrived
   const p = partFor(job, parts()), n = names();
   if (!p) { box.innerHTML = `<h2>Route and instructions</h2><p class="muted small">No part is called ${esc(job.name)}. <a href="#/flow/parts">Add it in Flow</a></p>`; return; }
   const about = new Set([`part:${p.id}`, ...p.route.map(s => `station:${s.station}`)]);
