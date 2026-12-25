@@ -188,14 +188,14 @@ export function findingPage(id, stay = null) {
     actions: '<button type="button" class="secondary" id="fdGeorge">Ask George about it</button>' })}
 ${stepsHtml(f)}
 <div class="fdgrid"><div class="fdact panel" id="fdAct" role="region" aria-label="What it asks for next">${ACT[f.state](f)}</div>
-<div class="fdmain"><div id="fdTrace"><h2>What the readings show</h2>${t ? '<div id="fdDraw"></div>' : `<p>${f.old ? 'These readings are older than the six weeks kept here. What was read then is above.' : 'There are too few readings to draw yet.'}</p>`}</div>
+<div class="fdmain"><div id="fdTrace"><h2>What the readings show</h2>${t ? '<div id="fdDraw"></div>' : `<p>${f.old ? 'These readings are older than the six weeks kept here. What was read then is above.' : f.open ? 'There are too few readings to draw yet.' : 'There are too few readings left from then to draw. What was read is above.'}</p>`}</div>
 <div class="fdwhy"><div><h2>Why it matters</h2><p>${esc(f.why)}${stake ? ` At its normal pace this robot makes about ${parts(stake.parts)} in 8 hours${stake.eur ? `, worth ${eur(stake.eur)}` : ''}.` : ''}</p></div><div><h2>Where to look first</h2><p>${esc(f.next)}</p></div></div>
 <div>${worthHtml(f)}</div></div>
 <div id="fdDetails" role="region" aria-label="Details">${detailsHtml(f, list)}</div></div>`, 'findings', 'wide', stay);
   frameSections();
-  if (t) drawTrace(t, f);
   $('fdGeorge').onclick = e => askGeorge(e.currentTarget);
   wire(f);
+  if (t) drawTrace(t, f);   // last, so a drawing that fails never leaves the forms dead
 }
 
 // The drawing at its column's own width, drawn again when that changes. The numbers behind it are a table, one a day.

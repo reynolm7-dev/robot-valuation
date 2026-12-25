@@ -20,7 +20,7 @@ import { mark } from './marks.js';
 import { kpi, kpis, kspark } from './kpi.js';
 export { mark };
 import { session, signIn, signUp, resetPassword, takeSessionFromUrl, setPassword, esc, when } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, saveSettings, saveList } from './data.js';
+import { DEMOS, demoData, listSites, loadSite, saveSettings, saveList, saving } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, shiftAt, spanName, localHour, workedShift } from './engine/shifts.js';
 import { trialLines } from './trial.js';
@@ -452,7 +452,8 @@ export function setDirty(on, save, discard) {
     document.body.append(bar); }
   $('saveBarSave').onclick = save; $('saveBarDiscard').onclick = discard; bar.hidden = false;
 }
-addEventListener('beforeunload', e => { if (state.dirty) e.preventDefault(); });
+// The same question while a save is waiting or on its way.
+addEventListener('beforeunload', e => { if (state.dirty || saving()) e.preventDefault(); });
 
 // ---- Start: signed in with no sites yet --------------------------------------------------------------------------------
 function startPage() {
@@ -563,8 +564,7 @@ async function markTodo(x) {
   if (x.source === 'check') { const cut = x.id.lastIndexOf(':'); return !!await (await import('./repair.js')).askRepair({ title: `${x.title}, ${x.name}`, serial: x.id.slice(0, cut), checks: [x.check], ok: 'Mark done' }); }
   if (x.source === 'george') { const got = has() ? { past: true } : await takeOn(state.data, x, { by, owner: by }), t = got?.past ? has() : got?.task; if (!got || got.wrong) return !!got;
     if (!t) return past(); await save(l => closeTask(l, t.id, { by, now: at }), `Done: ${x.title}`); if (got.past) say(`Closed: ${t.title}`); return true; }
-  await save(l => settleItem(l, x, { by, now: at }), `Done: ${x.title}${x.name ? `, ${x.name}` : ''}`, x.source === 'order' ? `job:${x.id.slice(6)}` : null);
-  return true;
+  return await save(l => settleItem(l, x, { by, now: at }), `Done: ${x.title}${x.name ? `, ${x.name}` : ''}`, x.source === 'order' ? `job:${x.id.slice(6)}` : null) || past();
 }
 // A row's next step (work-page.js runStep), a task made here being in this person's name; then the page drawn again, with the
 // focus on the same item's new button if it is still listed, else on the heading.
@@ -1012,15 +1012,16 @@ export function fillPicker(selected) {
   const opts = state.sites.map(s => `<option value="${s.id}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}</option>`).join('') + `<option value="demo"${isDemo ? ' selected' : ''}>Demo factory</option>`;
   pick.innerHTML = opts;
   $('sitePickWrap').hidden = !state.sites.length;
-  pick.onchange = () => { if (pick.value === 'demo') { location.href = `?demo=1${keepPage()}`; return; }
-    try { localStorage.setItem('assay-site', pick.value); } catch {}
-    location.href = `./${keepPage()}`; if (!isDemo) location.reload(); };
+  // The choice goes in the address and is kept by the page it opens (start), so staying here after all changes nothing.
+  pick.onchange = () => { location.href = pick.value === 'demo' ? `?demo=1${keepPage()}` : `./?site=${encodeURIComponent(pick.value)}${keepPage()}`; if (state.dirty || saving()) pick.value = selected; };
 }
 
 // The context panel and, in a demo, its simulated controls (sim-panel.js). Started once the data is in.
 let simStarted = false;
 function startSim(demo) { if (simStarted) return; simStarted = true; initSim({ state, demo, key: AG.siteKey(), rerender: route, nameOf }); }
 export async function start() {
+  const chosen = new URLSearchParams(location.search).get('site');
+  if (chosen) { try { localStorage.setItem('assay-site', chosen); } catch {} history.replaceState(null, '', location.pathname + location.hash); }
   const back = takeSessionFromUrl();
   if (back?.type === 'recovery') { show('setPasswordView'); return; }
   const signedIn = !!session();

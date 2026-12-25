@@ -57,6 +57,7 @@ function days(from, to, timezone) {
 }
 function count(f, list, isSame, names, w, timezone) {
   const out = days(w.from, w.to, timezone);
+  if (!out.length) return null;   // the stops that are kept begin after this finding ended
   for (const x of list) { const d = out.findLast(y => y.at <= x.at); if (d && x.at < w.to) d[isSame(x) ? 'same' : 'other']++; }
   return { form: 'count', step: 'day', names, days: out, from: w.from, to: w.to };
 }

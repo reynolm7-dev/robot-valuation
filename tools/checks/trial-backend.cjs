@@ -50,7 +50,7 @@ async function signIn(context, site) {
       return json([]);
     }
     if (path === 'rpc/monitor_save_settings') { row.settings = q.postDataJSON().p_settings; return json(null); }
-    if (path === 'rpc/monitor_log_activity') { activity.unshift({ at: new Date().toISOString(), who: 'customer@example.com', what: q.postDataJSON().p_what, subject: q.postDataJSON().p_subject }); return json(null); }
+    if (path === 'rpc/monitor_log_activity') { activity.unshift({ at: Math.floor(Date.now() / 1000), who: 'customer@example.com', what: q.postDataJSON().p_what, subject: q.postDataJSON().p_subject }); return json(null); }
     if (path === 'rpc/monitor_site_activity') return json(activity);
     if (path === 'rpc/monitor_email_ready') return json(true);
     return json([]);   // reports, alerts, workspaces and keys: none yet
