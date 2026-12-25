@@ -13,7 +13,10 @@ Rules in `monitor/approvals.mjs` and `monitor/history.mjs`; the form is `site/ap
 - Decisions are read back from where they are kept (records, tasks, findings), so a repair approved anywhere is listed
   without writing it twice.
 - The real-problem question (`askReal`) and a finding's page show the form's facts (`detailHtml(requestFor(…))`) beside
-  their own buttons, so a yes stays one press. On the finding page, changes are asked by editing "What to do".
+  their own buttons, so a yes stays one press. Both keep the answer through `keepAnswer`, as the form does, and both offer
+  "Request changes" where records can be kept.
+- The task or change is saved first and the record second. A record with `made` only adds its details to what it made,
+  so once that is undone it is not listed (`decisions`).
 
 ## Traps
 - A request may give `current()`. When it is false at the press, nothing is saved: the item was dealt with meanwhile.

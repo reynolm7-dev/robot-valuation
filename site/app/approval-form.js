@@ -56,7 +56,7 @@ export async function askApproval(r) {
 <p class="small muted">${never ? 'Halberd does not offer this, so nobody can approve it here. Settings and commands for a machine are changed at the machine.' : 'Your answer is written down. It does not change a machine or an order.'}</p>
 <label class="ap-why" hidden><span></span><input name="why" maxlength="160" autocomplete="off"></label><p class="fixerr" role="alert"></p>
 <div class="askrow ap-row">${never ? '<button type="button" class="secondary" data-cancel>Close</button>' : `<button type="button" class="quiet" data-cancel>Cancel</button><button type="button" class="quiet" data-back hidden>Back</button>
-${keeps ? '<button type="button" class="quiet" data-answer="changes">Request changes</button>' : ''}<button type="button" class="secondary" data-answer="no">Reject</button><button type="button" data-answer="yes">Approve</button><button type="submit" hidden></button>`}</div></form>`;
+${keeps ? '<button type="button" class="quiet" data-answer="changes" value="changes">Request changes</button>' : ''}<button type="button" class="secondary" data-answer="no" value="no">Reject</button><button type="button" data-answer="yes" value="yes">Approve</button><button type="submit" hidden></button>`}</div></form>`;
     document.body.append(d);
     const form = d.querySelector('form'), why = d.querySelector('.ap-why'), go = form.querySelector('[type=submit]'), back = form.querySelector('[data-back]'), err = d.querySelector('.fixerr');
     let step = '', saving = false, over = false;

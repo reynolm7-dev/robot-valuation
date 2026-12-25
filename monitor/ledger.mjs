@@ -153,7 +153,7 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
   return out.sort((a, b) => (b.open - a.open) || (a.open ? RANK[b.level] - RANK[a.level] || order[a.state] - order[b.state] : 0) || b.from - a.from);
 }
 const sameCause = (x, y) => !x.cause || !y.cause || (x.cause.sign === y.cause.sign && x.cause.joint === y.cause.joint);
-const tasksFor = (work, id, e, to) => work.filter(w => issueKey(w.issue) === `${id}:${e.check}` && w.state !== 'dismissed' && (w.closedAt || w.at) >= e.from && w.at < to && (e.open || w.at <= e.last + 14 * DAY)).sort((p, q) => p.at - q.at);
+const tasksFor = (work, id, e, to) => work.filter(w => issueKey(w.issue) === `${id}:${e.check}` && w.state !== 'dismissed' && w.at >= e.from && w.at < to && (e.open || w.at <= e.last + 14 * DAY)).sort((p, q) => p.at - q.at);
 // Every repair recorded for a problem, oldest first: what someone wrote down, and tasks closed without a word. A task
 // closed as its repair was written down is that repair, not a second one.
 function repairsOf(mine, tasks, e, to) {

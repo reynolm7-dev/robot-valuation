@@ -107,7 +107,7 @@ export function decisions({ records = [], work = [], findings = [], purchases = 
   for (const w of work) {
     const no = w.state === 'dismissed';
     if (!approves(w) || (no && w.source !== 'halberd')) continue;
-    const f = w.issue && findingOf(w.issue, w.closedAt || w.at);
+    const f = w.issue && findingOf(w.issue, w.at);
     add({ answer: no ? 'no' : 'yes', title: f ? titleOf(f) : w.title, ref: w.issue || w.key || w.id, about: f ? aboutF(f) : no ? null : { kind: 'task', id: w.id },
       at: w.at, who: w.by, why: no ? w.reason || '' : '', kind: f ? 'repair' : 'job', made: [`task:${w.id}`], ...(w.eur != null && { eur: w.eur, basis: TYPED }) });
   }

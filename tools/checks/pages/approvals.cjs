@@ -69,6 +69,61 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await fits('a robot\'s history');
     ok(!errs.length, `${width}: no errors`, errs.slice(0, 3).join(' | ')); await c.close();
   }
+  // "See the detail": the one form on a waiting item. Changes asked, then a yes, then the yes taken back.
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const c = await b.newContext({ viewport: { width, height } }), p = await c.newPage(), errs = [];
+    p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await p.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));
+    await p.goto(`${BASE}app/?demo=mixed#/approvals`); await p.waitForSelector('[data-detail]', { timeout: 20000 });
+    const dlg = p.locator('dialog.ap-dlg'), id = await p.locator('[data-detail]').first().getAttribute('data-detail');
+    const row = p.locator(`.ap-list li[data-item="${id}"]`), title = (await row.locator('.ap-t').innerText()).trim();
+    const listed = async answer => (await p.locator('.ap-table tbody tr').allInnerTexts()).filter(r => r.startsWith(title) && r.includes(answer)).length;
+    const more = async () => { while (await p.locator('#apMore').count()) await p.locator('#apMore').click(); };
+    await row.locator('[data-detail]').click(); await dlg.waitFor();
+    await dlg.getByRole('button', { name: 'Request changes' }).click(); await dlg.locator('input[name=why]').fill('Do it on Friday.');
+    await dlg.getByRole('button', { name: 'Send back' }).click(); await dlg.waitFor({ state: 'detached' });
+    await row.locator('.ap-back').waitFor();
+    ok(/Do it on Friday/.test(await row.innerText()) && await listed('Changes asked') === 1, `${width}: changes asked show on the waiting row and in Decided`);
+    await row.locator('[data-detail]').click(); await dlg.waitFor();
+    await dlg.getByRole('button', { name: 'Approve' }).click(); await dlg.waitFor({ state: 'detached' });
+    await row.waitFor({ state: 'detached' }); await p.locator('#undoBar').waitFor(); await more();
+    ok(!(await p.locator('#apBackH').locator('..').filter({ hasText: title }).count()), `${width}: once approved it is not still sent back`);
+    ok(await listed('Approved') === 1, `${width}: the yes is listed once`, await listed('Approved'));
+    await p.locator('#undoBar button').click(); await row.waitFor(); await more();
+    ok(await listed('Approved') === 0, `${width}: taken back, it no longer reads as approved`);
+    ok(/Do it on Friday/.test(await row.innerText()), `${width}: and the request for changes stands again`);
+    // Reject: the change first, then the answer.
+    await row.locator('[data-detail]').click(); await dlg.waitFor();
+    await dlg.getByRole('button', { name: 'Reject' }).click(); await dlg.locator('input[name=why]').fill('Not this month.');
+    await dlg.getByRole('button', { name: 'Reject' }).last().click(); await dlg.waitFor({ state: 'detached' });
+    await row.waitFor({ state: 'detached' }); await more();
+    ok(await listed('Rejected') === 1, `${width}: the no is listed once`);
+    ok(!errs.length, `${width}: the form: no errors`, errs.slice(0, 3).join(' | '));
+    // The real-problem question and the finding's page ask for changes too.
+    await p.goto(`${BASE}app/?demo=1#/approvals`); await p.waitForSelector('.ap-sec');
+    const q = p.locator('.ap-list li:has(button[data-next="answer"])').first(), qid = await q.getAttribute('data-item');
+    await q.locator('button[data-next="answer"]').click(); const real = p.locator('dialog.fixdlg'); await real.waitFor();
+    await real.getByRole('button', { name: 'Request changes' }).click(); await real.locator('input[name=cause]').fill('Look at the hose first.');
+    await real.getByRole('button', { name: 'Send back' }).click(); await real.waitFor({ state: 'detached' });
+    const qrow = p.locator(`.ap-list li[data-item="${qid}"]`); await qrow.locator('.ap-back').waitFor();
+    ok(/Look at the hose first/.test(await qrow.innerText()), `${width}: changes asked at the question show on the row`);
+    await qrow.locator('.ap-t a').click(); await p.waitForSelector('#fdAnswer');
+    await p.check('#fdAnswer input[value=right]'); await p.click('#fdAnswer [type=submit]'); await p.locator('#fdBack').waitFor();
+    await p.locator('#fdAsk').click(); await dlg.waitFor(); await dlg.locator('input[name=why]').fill('Order the part first.');
+    await dlg.getByRole('button', { name: 'Send back' }).click(); await dlg.waitFor({ state: 'detached' });
+    await p.locator('#fdBack', { hasText: 'Order the part first' }).waitFor();
+    await p.click('#fdApprove [type=submit]'); await p.locator('#fdHistory li[data-step="approved"]').waitFor();
+    ok(await p.locator('#fdHistory li[data-step="approved"]').count() === 1, `${width}: approved on the finding page, its history says so once`);
+    ok(await p.locator('#fdBack').isHidden(), `${width}: and nothing is still sent back there`);
+    // Machines and mobile robots have their history on their own pages.
+    for (const hash of ['machine/', 'fleet/']) {
+      await p.goto(`${BASE}app/?demo=mixed#/fleet`); await p.waitForSelector(`a[href^="#/${hash}"]`, { state: 'attached', timeout: 20000 });
+      const href = await p.locator(`a[href^="#/${hash}"]`).first().getAttribute('href');
+      await p.goto(`${BASE}app/?demo=mixed${href}/history`); await p.waitForSelector('#apRec h2', { timeout: 20000 });
+      ok(/History/.test(await p.locator('#apRec').innerText()), `${width}: ${hash.slice(0, -1)} has its history`);
+    }
+    ok(!errs.length, `${width}: the other places: no errors`, errs.slice(0, 3).join(' | ')); await c.close();
+  }
   // The other demo factories open with something decided.
   const c = await b.newContext(), p = await c.newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));

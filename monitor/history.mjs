@@ -19,7 +19,7 @@ const spent = r => ({ ...(r.partsEur != null && { eur: r.partsEur, basis: 'the p
 export function history({ about = {}, findings = [], work = [], fixes = [], activity = [], approvals = [], repairs = {} } = {}) {
   const issueOf = f => `${f.subject}:${f.check}`;
   // The run of a problem a task belongs to: the latest one that had begun when the task was last touched.
-  const runOf = w => findings.filter(f => w.issue && issueKey(w.issue) === issueKey(issueOf(f)) && (w.closedAt || w.at) >= (f.from ?? 0)).sort((a, b) => (b.from ?? 0) - (a.from ?? 0))[0] || null;
+  const runOf = w => findings.filter(f => w.issue && issueKey(w.issue) === issueKey(issueOf(f)) && w.at >= (f.from ?? 0)).sort((a, b) => (b.from ?? 0) - (a.from ?? 0))[0] || null;
   let { finding, robot, task, order } = about;
   if (task) { const w = work.find(x => x.id === task), f = w && runOf(w); if (f) { finding = f.id; task = null; } }
 

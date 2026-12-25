@@ -247,3 +247,9 @@ test('after a repair that did not hold, approving another one asks for the work 
   assert.equal(f.state, 'approved'); assert.equal(f.steps.approved.owner, 'Integrator'); assert.equal(f.repairs.length, 1, 'the first repair stays on the record');
   assert.equal(nextOf(f).do, 'record');
 });
+test('an old task reopened and closed with a repair does not approve a problem that began after it was approved', () => {
+  const hours = [...story(), ...span(30, { level: 'act', cycle: 66 }, 162)], then = T0 - 30 * DAY;
+  // Approved a month ago for an earlier trouble, reopened and closed while this one runs.
+  const work = [{ id: 'old', issue: 'R1:Grip time', title: 'x', by: 'Ann', at: then, state: 'done', closedBy: 'Bo', closedAt: end(hours) - HOUR }];
+  assert.equal(one(hours, { work }).steps.approved, null);
+});

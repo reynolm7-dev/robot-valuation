@@ -84,17 +84,18 @@ ${done.length > shown.length ? `<p><button type="button" class="secondary" id="a
   document.querySelectorAll('[data-detail]').forEach(b => b.onclick = async () => {
     const id = b.dataset.detail, now = () => findItem(siteInbox(), id), item = now();
     if (!item) return reload();
-    const req = requestFor(item, findingFor(item));
+    const req = requestFor(item, findingFor(item)), at = location.hash;
     const got = await askApproval({ ...req, current: () => { const x = now(); return !!x && asksFor(x) === 'approve'; },
       // A yes is carried out as any other press is: never a second task, and it can be undone.
       carry: async ({ answer, why }) => {
         if (answer === 'changes') return null;
         if (answer === 'no') return carryOut(now() || item, why, req);
-        const made = await pressStep(now(), b, () => {}, { what: 'approve' });
+        const made = await pressStep(now(), b, reload, { what: 'approve' });
         return made?.did === 'task' ? `task:${made.task}` : false;
       } });
     if (got?.answer === 'no') say('Rejected, with your reason.'); else if (got?.answer === 'changes') say('Sent back. It stays here until someone approves or rejects it.');
-    if (b.isConnected) { await reload(); focusAfter(); }
+    // Drawn again with the answer in it, unless the question was left or the page was.
+    if (got && location.hash === at) { await reload(); focusAfter(); }
   });
   document.querySelectorAll('[data-again]').forEach(b => b.onclick = async () => {
     const r = back.find(x => x.id === b.dataset.again);
