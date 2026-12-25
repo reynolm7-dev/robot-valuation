@@ -261,8 +261,13 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   });
   // A repair that did not hold: the step is a link to the finding, and it is the only one in the panel.
   await part('a repair that did not hold', async () => {
-    const d = await open(); await go(d, `map?sel=${SHOP}`); await d.click('#mapPanel .nstep'); await d.click('dialog [data-answer=right]'); await d.waitForTimeout(500);
-    await d.click('#mapPanel .nstep'); await d.locator('dialog.fixdlg input[name=what]').first().check(); await d.locator('dialog.fixdlg [name=at]').evaluate(e => { const t = new Date(Date.now() - 5 * 86400e3); e.value = new Date(t - t.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); }); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(900);
+    // The repair is dated the day after the problem began, read from its page: the demo's stops move with the clock and the
+    // weekday, and a repair older than the problem is rightly not this problem's.
+    const d = await open(); await go(d, `finding/${encodeURIComponent(ISSUE)}`); const day = (await d.locator('#page').innerText()).match(/Since (\w+ \d+ \w+)/)[1].replace(',', '');
+    const began = Array.from({ length: 15 }, (_, n) => Date.now() - n * 864e5).find(t => new Date(t).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '') === day);
+    await go(d, `map?sel=${SHOP}`); await d.click('#mapPanel .nstep'); await d.click('dialog [data-answer=right]'); await d.waitForTimeout(500);
+    await d.click('#mapPanel .nstep'); await d.locator('dialog.fixdlg input[name=what]').first().check(); await d.locator('dialog.fixdlg [name=at]').evaluate((e, day) => { e.dataset.day = day; }, began);
+    await d.locator('dialog.fixdlg [name=at]').evaluate(e => { const t = new Date(+e.dataset.day + 864e5); t.setHours(12, 0); e.value = new Date(t - t.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); }); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(900);
     for (const [h, sel] of [[`map?sel=${SHOP}`, '#mapPanel'], [`robots/${SHOP}`, '#vpanel']]) { await go(d, h); const n = await d.locator(`${sel} a[href="#/finding/${encodeURIComponent(ISSUE)}"]`).count(); ok(await text(d, `${sel} .nstep`) === 'Decide again' && n === 1, `${sel}: one link to the finding`, `${n} links`); }
   });
   await part('a late order, from Tasks', async () => {
