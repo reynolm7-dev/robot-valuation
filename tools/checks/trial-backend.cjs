@@ -72,4 +72,4 @@ async function signIn(context, site) {
   });
   return row;
 }
-module.exports = { STAGES, signIn, one };
+module.exports = { STAGES, signIn, one, shop };

@@ -1,17 +1,18 @@
 // The findings pages, walked the way a factory uses them. On a practice customer's site: open the list, say a finding is
 // real, approve a repair, close its task on Tasks and say what was done, and watch Halberd start checking; then the other
-// ways out (not a problem, left as it is, nothing was done). On the demo shop: the finished example, its four figures, the
+// ways out (not a problem, left as it is, nothing was done), and what a repair that held is worth. On the demo shop: the
+// example whose repair didn't last, the four figures, the
 // list's views, search and file, and the links George, the floor and the robots' pages give. Every step also checks what was
 // saved, where the focus went and that a phone fits. Nothing leaves this computer (trial-backend.cjs answers for the database).
 // Run against a served site: node tools/checks/findings.cjs http://localhost:8130/
-const { chromium } = require('playwright'); const { readFileSync } = require('node:fs'); const { STAGES, signIn } = require('./trial-backend.cjs');
+const { chromium } = require('playwright'); const { readFileSync } = require('node:fs'); const { STAGES, signIn, one, shop } = require('./trial-backend.cjs');
 const BASE = process.argv[2] || 'http://localhost:8130/', ONLY = process.env.FINDINGS_ONLY;
 let fails = 0, passed = 0; const ok = (c, m) => { if (c) passed++; else { console.log('FAIL ' + m); fails++; } };
 const BAD = /\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b|(?<![\d.,])1 (?:findings|hours|parts|stops|days|repairs|decisions|minutes)\b|\b20\d\d-\d\d-\d\d\b/;
 
-async function open(b, { stage = null, phone = false, demo = '1' } = {}) {
+async function open(b, { stage = null, site = null, phone = false, demo = '1' } = {}) {
   const w = phone ? 390 : 1280, errs = [], ctx = await b.newContext({ viewport: { width: w, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce', acceptDownloads: true });
-  const row = stage ? await signIn(ctx, await STAGES[stage]()) : (await ctx.addInitScript(() => localStorage.setItem('halberd-tour', 'done')), null);
+  const row = stage ? await signIn(ctx, site || await STAGES[stage]()) : (await ctx.addInitScript(() => localStorage.setItem('halberd-tour', 'done')), null);
   const p = await ctx.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   await p.goto(`${BASE}app/${stage ? '' : `?demo=${demo}`}#/overview`, { waitUntil: 'networkidle' });
   const tag = `${stage || `demo ${demo}`}${phone ? ', phone' : ''}`;
@@ -98,7 +99,16 @@ const WALKS = {
     await s.go('#/finding/nothing%3Ahere'); await s.sound('no such finding'); ok(await p.locator('main a[href="#/findings"]').count() >= 1, `${tag}: a dead link leads to the list`);
     await s.close();
   },
-  // The demo shop: the finished example, the four figures kept apart, and the list's tools.
+  // The demo's repaired gripper on a customer's site whose readings end before it slows again: the repair held, with its gain.
+  async held(b) {
+    const d = await shop(), site = await one('20235300101', 30 * 24, { eurPerPart: 3.5, fixes: d.fixes, work: d.work, findings: d.findings }), end = Date.parse(site.hours.at(-1).periodTo); site.hours = site.hours.filter(h => Date.parse(h.periodTo) < end - 8 * 864e5);
+    const s = await open(b, { stage: 'held', site }), { p, tag } = s; await s.go('#/findings'); await p.click('[data-fview=closed]'); await p.locator('#fdRows a', { hasText: 'gripper' }).last().click(); await p.waitForSelector('#fdSteps'); await s.sound('repaired record');
+    ok(/Fixed, checked/.test(await state(p)), `${tag}: it is fixed and checked`); const four = await p.$$eval('#fdWorth > *', l => l.map(x => x.innerText.replace(/\s+/g, ' '))); ok(four.length === 4 && /Verified.*€\d/.test(four[2]), `${tag}: the measured result has its own figure, got ${four[2]}`);
+    await p.fill('#fdWorthForm [name=eur]', '450'); await p.fill('#fdWorthForm [name=how]', 'One Saturday shift not needed'); await p.click('#fdWorthForm [type=submit]'); await p.waitForFunction(() => /€450/.test(document.querySelector('#fdWorth')?.innerText)); ok(/One Saturday shift/.test(await p.innerText('#fdWorth')), `${tag}: the factory's own figure stays apart, with how they know`);
+    await p.selectOption('#fdCredit [name=share]', '0.5'); await p.click('#fdCredit [type=submit]'); await p.waitForFunction(() => /Half/.test(document.querySelectorAll('#fdWorth > *')[3]?.innerText)); await s.sound('credited');
+    await s.close();
+  },
+  // The demo shop: the example whose repair didn't last, the four figures kept apart, and the list's tools.
   async demo(b) {
     const s = await open(b), { p, tag } = s; await s.go('#/findings'); await s.sound('list');
     const n = async k => +(await p.innerText(`[data-fview=${k}] .n`)), [o, c, a] = [await n('open'), await n('closed'), await n('all')]; ok(o + c === a && o >= 4 && c >= 1, `${tag}: ${o} open and ${c} closed make ${a}`);
@@ -110,11 +120,10 @@ const WALKS = {
     ok(await p.locator('.pager').count() === 1, `${tag}: the list says how many it shows`);
     // The finished one: every step has a name, and the check a measured result.
     await p.click('[data-fview=closed]'); await p.locator('#fdRows a', { hasText: 'gripper' }).last().click(); await p.waitForSelector('#fdSteps'); await s.sound('finished record');
-    ok(await steps(p) === 'found:done confirmed:done approved:done done:done checked:done', `${tag}: the finished example went through every step, got ${await steps(p)}`);
-    ok(/Fixed, checked/.test(await state(p)), `${tag}: it is fixed and checked`); ok(await p.locator('#fdTrace svg .trep').count() === 1, `${tag}: the repair is marked on the drawing`);
-    const four = await p.$$eval('#fdWorth > *', l => l.map(x => x.innerText.replace(/\s+/g, ' '))); ok(four.length === 4 && /Verified.*€\d/.test(four[2]), `${tag}: the measured result has its own figure, got ${four[2]}`);
-    await p.fill('#fdWorthForm [name=eur]', '450'); await p.fill('#fdWorthForm [name=how]', 'One Saturday shift not needed'); await p.click('#fdWorthForm [type=submit]'); await p.waitForFunction(() => /€450/.test(document.querySelector('#fdWorth')?.innerText)); ok(/One Saturday shift/.test(await p.innerText('#fdWorth')), `${tag}: the factory's own figure stays apart, with how they know`);
-    await p.selectOption('#fdCredit [name=share]', '0.5'); await p.click('#fdCredit [type=submit]'); await p.waitForFunction(() => /Half/.test(document.querySelectorAll('#fdWorth > *')[3]?.innerText)); await s.sound('credited');
+    ok(await steps(p) === 'found:done confirmed:done approved:done done:done checked:done', `${tag}: the example went through every step, got ${await steps(p)}`);
+    ok(/Came back/.test(await state(p)) && /did not last/.test(await p.innerText('#fdAct')), `${tag}: it says that the problem came back`); ok(await p.locator('#fdTrace svg .trep').count() === 1, `${tag}: the repair is marked on the drawing`);
+    const four = await p.$$eval('#fdWorth > *', l => l.map(x => x.innerText.replace(/\s+/g, ' '))); ok(four.length === 4 && /None yet The repair did not hold/.test(four[2]), `${tag}: no gain is counted from it, got ${four[2]}`);
+    await p.click('#fdAct a'); await p.waitForFunction(() => /New/.test(document.querySelector('#fdState')?.innerText)); await s.sound('the later finding');
     // The ways in: George, the floor and the robot's own page.
     await s.go('#/overview'); await p.click('.gniche'); await p.waitForSelector('#gpNow'); await p.fill('#gpQ', 'what is wrong with cell 1'); await p.keyboard.press('Enter'); await p.waitForSelector('.gans');
     const to = await p.$eval('.gans a[href^="#/finding/"]', x => x.getAttribute('href')).catch(() => null); ok(to, `${tag}: George links to the finding`); await p.keyboard.press('Escape');
