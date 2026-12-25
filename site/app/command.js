@@ -19,7 +19,7 @@ import { rankIssues } from './engine/issues.js';
 import { floorView, anchorOf, selectOn, floorSize, fitFloor, floorAbout } from './floor-view.js';
 import { MARKS, doing, mkSvg, shape } from './marks.js';
 import { moveLayout, tryPlan } from './engine/planmodel.js';
-import { addTask, dismiss, taskOn } from './engine/work.js';
+import { addTask, dismiss, taskOn, bringBack } from './engine/work.js';
 import { serviceRow } from './engine/insights.js';
 import { inbox, countsText, findItem, itemOn } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
@@ -562,7 +562,7 @@ ${dayStrip(log, end, tz)}</div>
       fm.querySelector('.nyscancel').onclick = () => paint(`[data-sedit="${k}"]`); });
     document.querySelectorAll('[data-sno]').forEach(b => b.onclick = () => { const k = +b.dataset.sno, x = sg[k], el = li(k);
       el.querySelector('.nysact').outerHTML = reasonForm(k);
-      const again = ifHere(() => { paint('#ovMargin h2'); undoBar(`Dismissed: ${x.title}`, () => save(l => l.filter(i => i.key !== x.suggestion.key), `Brought back the suggestion ${x.title}`), () => ovView.paint()); });
+      const again = ifHere(() => { paint('#ovMargin h2'); undoBar(`Dismissed: ${x.title}`, () => save(l => bringBack(l, x.suggestion.key), `Brought back the suggestion ${x.title}`), () => ovView.paint()); });
       bindReason(el, async reason => { try { await save(l => dismiss(l, x.suggestion, { by: H.myName(), now: now(), reason }), `Dismissed George's suggestion: ${x.title} (${reason})`.slice(0, 120)); } catch (er) { H.say(er.message, true); return; }
         again(); }, () => paint(`[data-sno="${k}"]`)); });
     // Keep the card inside the floor's box.

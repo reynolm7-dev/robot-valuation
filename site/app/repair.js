@@ -48,7 +48,7 @@ export function askRepair(x) {
       go.setAttribute('aria-busy', 'true');
       try {
         if (f.what.value === NOTHING) {
-          await saveLists(state.data, s => ({ work: x.checks.reduce((l, c) => takeBack(l, `${x.serial}:${c}`), s.work || []) }), `Closed with nothing done: ${x.title}`, logSubject(x.serial));
+          await saveLists(state.data, s => ({ work: takeBack(s.work || [], x.task) }), `Closed with nothing done: ${x.title}`, logSubject(x.serial));
           end({ nothing: true }); say('Task closed. No repair is recorded.'); return;
         }
         const at = f.at.value === opened ? now : f.at.value ? Date.parse(onFactoryClock(f.at.value, tz)) / 1000 : NaN;

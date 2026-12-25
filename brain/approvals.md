@@ -23,6 +23,9 @@ Rules in `monitor/approvals.mjs` and `monitor/history.mjs`; the form is `site/ap
 - One rule, `occurrenceOf` in `monitor/occurrence.mjs`, read by `decisions`, the history, the findings record and the
   inbox. An occurrence ends when the problem went back to normal, was answered or closed, or its repair was recorded.
   Where the records cannot show that one ended, it has not.
+- A start that only moves with the readings or the week is not an ending (`loose` runs in `ledger.mjs`: held by the
+  week's check alone; `began` is set only where the readings show a quiet week before).
+- Take back and Put back remove the one task pressed; undoing a dismissal removes the one dismissal (`bringBack`).
 - A yes belongs to its own occurrence: an older open task does not cover a problem that is back (`currentWork`), and a
   repair's cost goes on the approval of its occurrence or on none.
 - A decision is never replaced: deciding a suggestion again adds an entry. A suggestion's key (`h:…`) is never a

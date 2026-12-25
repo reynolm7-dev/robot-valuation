@@ -154,8 +154,10 @@ export function closeTask(items, id, { by, now }) {
 
 // The open tasks made for one problem, whichever page made them.
 const openOn = (items, issue) => items.filter(i => i.state === 'open' && i.issue && issueKey(i.issue) === issueKey(issue));
-// Takes an approval back before any work is done: its task goes, and the problem is free to be suggested again.
-export function takeBack(items, issue) { const gone = new Set(openOn(items, issue)); return items.filter(i => !gone.has(i)); }
+// Takes back the one approval pressed, before any work is done: its task goes. Another open task on the problem stays.
+export const takeBack = (items, id) => items.filter(i => !(i.id === id && i.state === 'open'));
+// Undoes the one dismissal just made (the newest of that suggestion). Every earlier decision on it stays.
+export function bringBack(items, key) { const x = items.find(i => i.key === key && i.state === 'dismissed'); return items.filter(i => i !== x); }
 
 // Writes down a repair and closes the tasks made for it, as one step, so what was done is never lost behind a closed task.
 // r: { serial, checks, l (how bad it was), what, note, labourH, partsEur, at (when it was done), after (when the problem

@@ -41,3 +41,12 @@ test('a moment belongs to the run it was in, and to one already there when the r
   const cut = [run(30, { id: 'c', cut: true })];
   assert.equal(runFor(3 * D, cut, occurrenceOf(KEY, { runs: cut }))?.id, 'c');
 });
+
+// A run only the week's check flags: its start moves a day forward each day, so it says nothing by itself.
+const loose = (from, more = {}) => run(from, { loose: true, last: 90 * D, ...more });
+for (const [name, runs, holds] of [
+  ['a start that only moves is not an end', [loose(20)], true],
+  ['nor beside the run that closed while the week\'s check still flagged it', [run(2, { last: 20 * D, open: false }), loose(14)], true],
+  ['back after that run had ended', [run(2, { last: 20 * D }), loose(30)], false],
+  ['back after a quiet week in the readings', [loose(40, { began: 30 * D })], false],
+]) test(`which occurrence: ${name}`, () => { const of = occurrenceOf(KEY, { runs }); assert.equal(of(5 * D) === of(90 * D), holds); });

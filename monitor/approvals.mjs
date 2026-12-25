@@ -124,7 +124,9 @@ export function decisions({ records = [], work = [], findings = [], purchases = 
   // What was recorded as spent on a repair belongs to the approval of its own occurrence, or to none.
   for (const f of findings) for (const r of f.repairs || []) {
     if (r.partsEur == null && r.labourH == null) continue;
-    const of = occ(refF(f)), d = out.filter(d => d.answer === 'yes' && d.ref && issueKey(d.ref) === issueKey(refF(f)) && of(d.at) === of(r.at)).sort((a, b) => b.at - a.at)[0];
+    // A repair that names the task it closed is that approval's, even when it was done shortly before the yes was noted.
+    const of = occ(refF(f)), mine = out.filter(d => d.answer === 'yes' && d.ref && issueKey(d.ref) === issueKey(refF(f))).sort((a, b) => b.at - a.at);
+    const d = mine.find(d => r.task && d.made.includes(`task:${r.task}`) && d.at >= r.at && d.at - r.at <= 86400) || mine.find(d => of(d.at) === of(r.at));
     if (!d) continue;
     if (r.partsEur != null) Object.assign(d, { eur: (d.basis === RECORDED ? d.eur : 0) + r.partsEur, basis: RECORDED });
     if (r.labourH != null) d.hours = (d.hours || 0) + r.labourH;
@@ -146,9 +148,11 @@ export function decisions({ records = [], work = [], findings = [], purchases = 
   return out.sort((a, b) => b.at - a.at);
 }
 
+export const gone = (r, suggested) => String(r.ref || '').startsWith('h:') && ![...suggested].includes(r.ref);
 // What in this area needs a person, for the inbox (engine/inbox.js). What waits for a first yes is in the inbox already, so
 // only requests sent back for changes are given here.
-export const attention = ({ records = [], work = [], findings = [], purchases = null } = {}) => sentBack(records, decisions({ records, work, findings, purchases: purchases || [] }), purchases).map(r => ({ id: `approvals:${r.id}`, source: 'approvals', sev: 'warn', name: '', title: `Sent back for changes: ${r.title}`,
+// suggested: the keys of the suggestions made now. One about a suggestion that is gone has nothing left for anyone to do.
+export const attention = ({ records = [], work = [], findings = [], purchases = null, suggested = [] } = {}) => sentBack(records, decisions({ records, work, findings, purchases: purchases || [] }), purchases).filter(r => !gone(r, suggested)).map(r => ({ id: `approvals:${r.id}`, source: 'approvals', sev: 'warn', name: '', title: `Sent back for changes: ${r.title}`,
   fact: `${r.by || 'Someone'}: ${r.why || 'No reason given'}`, next: 'Make the change and ask again', href: '#/approvals' }));
 
 // The demo's examples, from the factory's own robots and orders, dated back from the end of its data.

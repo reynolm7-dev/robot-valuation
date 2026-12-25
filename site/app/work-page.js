@@ -115,7 +115,7 @@ export const leads = t => /^#\/finding\//.test(t.href || '') ? t.href : findingH
 export async function finishTask(t, close) {
   if (!findingHref(t.issue)) return await close() || 'past';
   const is = issueKey(t.issue), cut = is.lastIndexOf(':'), { askRepair } = await import('./repair.js');
-  return await askRepair({ title: t.title, serial: is.slice(0, cut), checks: [is.slice(cut + 1)], nothing: true, ok: 'Mark done' }) || false;
+  return await askRepair({ title: t.title, serial: is.slice(0, cut), checks: [is.slice(cut + 1)], nothing: true, task: t.id, ok: 'Mark done' }) || false;
 }
 
 // What George suggests for one robot or machine (its record's Machine view): the site's suggestions about it and its own

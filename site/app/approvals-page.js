@@ -10,7 +10,7 @@ import { saveList } from './data.js';
 import { esc } from './api.js';
 import { siteFindings } from './findings.js';
 import { askApproval, loadApprovals, apDay, canKeep } from './approval-form.js';
-import { decisions, waitingFor, sentBack, requestFor, asksFor, subjectFor, ANSWERS, LEVELS, whoCanApprove } from './engine/approvals.js';
+import { decisions, waitingFor, sentBack, gone, requestFor, asksFor, subjectFor, ANSWERS, LEVELS, whoCanApprove } from './engine/approvals.js';
 import { history, reach } from './engine/history.js';
 import { nextStep } from './engine/nextstep.js';
 import { findItem, currentWork } from './engine/inbox.js';
@@ -50,7 +50,10 @@ function listPage(records) {
   const done = decisions({ records, work: s.work || [], findings, purchases });
   const waiting = waitingFor([...B.action, ...B.review, ...B.approval], records, done), listed = new Set(waiting.map(w => w.changes?.id));
   const back = sentBack(records, done, purchases).filter(r => !listed.has(r.id));
-  const n = waiting.length, changed = waiting.filter(w => w.changes).length + back.length;
+  // A request about a suggestion Halberd no longer makes has nothing left to decide.
+  const made = () => { const b = siteInbox(); return new Set([...b.action, ...b.review, ...b.approval, ...b.hand].flatMap(i => i.source === 'george' ? [i.id] : i.suggestion ? [i.suggestion.key] : [])); };
+  const offered = made();
+  const n = waiting.length, changed = waiting.filter(w => w.changes).length + back.filter(r => !gone(r, offered)).length;
   const lead = `${n ? `${words(n, true)} ${n === 1 ? 'thing waits' : 'things wait'} for your yes.` : 'Nothing waits for your yes.'}${changed ? ` ${words(changed, true)} ${changed === 1 ? 'was' : 'were'} sent back for changes.` : ''}`;
   const sentLine = r => `<p class="small ap-back">Changes asked by ${esc(who(r.by))}, ${esc(apDay(r.at))}: ${esc(r.why)}</p>`;
   const row = ({ item, asks, changes }) => { const title = esc(item.name ? `${item.title}, ${item.name}` : item.title), step = nextStep(item);
@@ -58,9 +61,6 @@ function listPage(records) {
 ${item.next ? `<p class="small">${esc(item.next)}</p>` : ''}${item.fact ? `<p class="small muted">${esc(item.fact)}</p>` : ''}${changes ? sentLine(changes) : ''}</div>
 <div class="ap-acts">${asks === 'approve' ? `<button type="button" class="quiet" data-detail="${esc(item.id)}">See the detail</button>` : ''}${stepHtml(step, item.id, { quiet: true, more: false })}</div></li>`; };
   const shown = done.slice(0, view.shown);
-  // A request about a suggestion Halberd no longer makes has nothing left to decide.
-  const made = () => { const b = siteInbox(); return new Set([...b.action, ...b.review, ...b.approval, ...b.hand].flatMap(i => i.source === 'george' ? [i.id] : i.suggestion ? [i.suggestion.key] : [])); };
-  const offered = made(), gone = (r, keys) => String(r.ref || '').startsWith('h:') && !keys.has(r.ref);
   page(`${pageHead({ title: 'Approvals', lead: esc(lead), sub: `A yes makes a task for a person, or says that one may go ahead. It never changes a machine or an order.${state.data.demo ? ' <span class="prov simulated">Simulated</span>' : ''}` })}
 <section class="ap-sec" aria-labelledby="apWaitH"><h2 id="apWaitH" tabindex="-1">Waiting for a yes</h2>
 ${n ? `<ul class="ap-list">${waiting.map(row).join('')}</ul>` : '<p class="muted">Repairs and jobs that need a yes show here, and on <a href="#/tasks">Tasks</a>.</p>'}</section>

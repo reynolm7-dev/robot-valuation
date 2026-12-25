@@ -202,3 +202,16 @@ test('a repair\'s cost goes on the approval of its own occurrence, or on none', 
   const second = { ...finding, id: '1:Grip time:again', from: 50 * D, last: 55 * D, steps: {}, repairs: [{ at: 52 * D, by: 'Bo', what: 'Replaced a part', partsEur: 300 }] };
   assert.deepEqual(decisions({ work: [t], findings: [first, second] }).map(d => [d.who, d.eur]), [['Ann', null]]);
 });
+test('a repair done shortly before its approval, naming the task, is that approval\'s cost', () => {
+  const t = task('t1', { at: 10000, state: 'done', closedAt: 11000 });
+  const f = { ...finding, from: 0, steps: {}, repairs: [{ at: 8200, by: 'Bo', what: 'Replaced a part', partsEur: 50, task: 't1' }] };
+  assert.equal(decisions({ work: [t], findings: [f] })[0].eur, 50);
+  // Named, but approved long before in another occurrence: on nobody's.
+  const later = { ...f, id: 'x', from: 50 * 86400, repairs: [{ ...f.repairs[0], at: 52 * 86400 }] };
+  assert.equal(decisions({ work: [t], findings: [{ ...f, repairs: [], last: 11000 }, later] })[0].eur, null);
+});
+test('a sent-back request about a suggestion that is gone asks nothing of anyone', () => {
+  const c = { id: 'c', title: 'Move it', ref: 'h:x', answer: 'changes', why: 'Friday', at: 5 };
+  assert.equal(attention({ records: [c] }).length, 0);
+  assert.equal(attention({ records: [c], suggested: ['h:x'] }).length, 1);
+});

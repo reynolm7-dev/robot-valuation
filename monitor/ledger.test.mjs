@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { ledger, totals, trialCount, ledgerRows, findFinding, findingId, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, sameFinding, dailyProblems, sureness, nextOf, STATES, STEPS, FINDINGS_MAX } from './ledger.mjs';
 import { textFor } from './steps.mjs';
 import { addTask, closeTask } from './work.mjs';
+import { currentWork } from './inbox.mjs';
 
 // One robot, hours in a row: 'normal' cycles of 60 s, slow ones of 66 s. The check's own level is set by hand, so each
 // test says exactly what was flagged and how fast the robot ran.
@@ -259,3 +260,20 @@ test('an approval given before the readings held now still counts where nothing 
   const f = ledger({ arms: [{ id: 'R1', name: 'R1', hours, events: [], weekly: [], base: { cycleSeconds: 60 } }], work: [yes], now: end(hours) }).find(x => x.check === 'Grip time');
   assert.deepEqual([f?.cut, f?.steps.approved?.by], [true, 'Ann']);
 });
+
+test('a problem only the week\'s check flags keeps its yes day after day, and asks again once it has gone and come back', () => {
+  const issue = 'R1:Grip time', DAYS = 46;
+  // Ten normal days, then one hour in five flagged: never enough for a run of its own. Ten normal days from day 25.
+  const bad = i => i % 5 === 0 && (i >= 240 && i < 600 || i >= 840);
+  const all = Array.from({ length: DAYS * 24 }, (_, i) => hour(i, bad(i) ? { level: 'watch', cycle: 66 } : {}));
+  const task = { id: 'w', issue, title: 'x', by: 'Ann', at: T0 + 11 * DAY, owner: 'Bo', state: 'open' };
+  const on = day => {
+    const hours = all.slice(0, day * 24), now = end(hours), week = hours.slice(-7 * 24).some((h, k) => bad(hours.length - Math.min(hours.length, 7 * 24) + k));
+    const list = ledger({ arms: [arm(hours, { weekly: week ? [{ check: 'Grip time', level: 'watch', detail: 'slow' }] : [] })], work: [task], now });
+    const open = list.find(f => f.open && f.check === 'Grip time');
+    return [day, open?.state, currentWork(list, [task]).length];
+  };
+  for (let day = 12; day <= 25; day++) assert.deepEqual(on(day), [day, 'approved', 1]);
+  for (let day = 36; day <= 45; day++) assert.deepEqual(on(day), [day, 'new', 0]);
+});
+test('a repair keeps the task it closed', () => { assert.equal(one(story(), { fixes: [{ ...fix, task: 'w1' }] }).repairs[0].task, 'w1'); });

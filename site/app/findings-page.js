@@ -261,6 +261,6 @@ function wire(f) {
   on('fdLeaveNo', () => { $('fdLeave').hidden = true; $('fdLeaveBtn').focus(); });
   on('fdChange', () => { $('fdAct').innerHTML = `<h2>Is it a real problem?</h2>${answerForm(f)}${others(['fdKeep', 'Keep the answer'])}`; answering(); on('fdKeep', () => again()); $('fdAnswer').querySelector(':checked, input').focus(); });
   on('fdRepair', async e => { const b = e.currentTarget, done = await askRepair({ title: `${f.title}, ${f.name}`, serial: f.subject, checks: [f.check], l: f.worst }); if (done) again(); else b.focus(); });
-  on('fdTakeBack', e => busy(e.currentTarget, () => save('work', l => { const mine = current(l), kept = takeBack(mine, issueOf(f)), left = l.filter(t => !mine.includes(t) || kept.includes(t)); return left.length < l.length ? left : null; }, 'Took back the approval', 'Taken back. The task is gone from Tasks.')));
+  on('fdTakeBack', e => busy(e.currentTarget, () => save('work', l => { const left = takeBack(l, f.steps.approved?.task); return left.length < l.length ? left : null; }, 'Took back the approval', 'Taken back. The task is gone from Tasks.')));
   on('fdReopen', e => busy(e.currentTarget, () => save('findings', l => reopenFinding(l, asKept(f, l), all), 'Opened again', 'Open again.')));
 }

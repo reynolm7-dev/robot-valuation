@@ -34,7 +34,9 @@ export function history({ about = {}, findings = [], work = [], fixes = [], acti
   const add = (at, step, text, what, who, more = {}) => { if (!Number.isFinite(at)) return null; const e = { at, step, text, what, who: who || '', halberd: who === 'Halberd', keys: [what], ...more }; out.push(e); return e; };
   for (const f of mineF) {
     const s = f.steps || {}, what = `${f.title}, ${f.name}`, sim = f.stored?.demo ? { demo: true } : {};
-    if (s.found) add(s.found.at, 'found', 'Found', what, 'Halberd', sim);
+    // Where the readings do not reach its start, only the kept copy can say when it was found.
+    const older = f.cut || (f.loose && !f.began), found = older ? f.stored?.snap?.found : f.loose ? f.began + 3600 : s.found?.at;
+    if (s.found) add(found, 'found', 'Found', what, 'Halberd', sim);
     if (s.confirmed) add(s.confirmed.at, 'confirmed', s.confirmed.partly ? said('Confirmed in part', s.confirmed.note) : said('Confirmed as a real problem', s.confirmed.note), what, s.confirmed.by);
     if (f.wrong) add(f.wrong.at, 'rejected', said('Marked as not a problem', f.wrong.why), what, f.wrong.by);
     if (f.left) add(f.left.at, 'rejected', said('Left as it is', f.left.why), what, f.left.by);
@@ -72,10 +74,6 @@ export function history({ about = {}, findings = [], work = [], fixes = [], acti
     if (onlyDetails(r, work, findings)) continue;
     add(r.at, step, step === 'approved' ? `Approved: ${r.title}` : said(`${step === 'rejected' ? 'Rejected' : 'Changes asked'}: ${r.title}`, r.why), r.title, r.by, more);
   }
-
-  // Already there when the readings start: it had been found by the time anyone approved it.
-  for (const f of mineF.filter(f => f.cut)) { const what = `${f.title}, ${f.name}`, found = out.find(e => e.step === 'found' && e.what === what), yes = out.filter(e => e.step === 'approved' && e.what === what).map(e => e.at);
-    if (found) found.at = Math.min(found.at, ...yes); }
 
   const told = a => SAID.test(a.what) && out.some(e => e.step !== 'comment' && e.step !== 'note' && Math.abs(e.at - a.at) <= 120 && e.keys.some(k => k && a.what.includes(String(k).slice(0, 30))));
   const notes = [];
