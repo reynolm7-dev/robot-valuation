@@ -111,7 +111,7 @@ function stepsHtml(f) {
     found: () => [f.evidence], confirmed: () => [s.confirmed.partly ? `Partly. Also behind it: ${s.confirmed.note}` : s.confirmed.note],
     approved: () => [[s.approved.owner && `For ${s.approved.owner}`, s.approved.due && `${s.approved.owner ? 'by' : 'By'} ${isoDay(s.approved.due)}`].filter(Boolean).join(', ')],
     done: () => [html(repairOf(s.done))],
-    checked: () => [s.checked.status === 'fixed' ? `${f.unsure ? 'Normal' : 'It held'}${f.result?.ran ? ` for ${hoursOf(f.result.ran)}` : ''}${f.returned ? ', then it came back' : ''}` : 'It was still there'] };
+    checked: () => [s.checked.status === 'fixed' ? `${f.unsure ? 'Normal' : 'It held'}${f.result?.ran ? ` for ${hoursOf(f.result.ran)}` : ''}${f.returned ? ', then it came back' : f.unsure ? ', not known after that' : ''}` : 'It was still there'] };
   return `<ol class="fdsteps" id="fdSteps">${STEPS.map((k, i) => {
     const is = k === now ? 'now' : k === stop ? 'stop' : cut >= 0 && i > cut ? 'none' : s[k] ? 'done' : 'none';
     const text = is === 'done' ? [`${dShort(s[k].at)}, ${s[k].by === 'You' ? 'you' : esc(s[k].by || 'someone')}`, ...tell[k]().filter(Boolean).map(x => x.html || esc(x))]
@@ -160,8 +160,8 @@ function worthHtml(f) {
   const lost = !e || e.parts == null ? (f.kind === 'arm' ? 'The pace before it isn\'t known' : 'Halberd can\'t count the parts a machine like this loses') : e.seconds != null ? `The robot stood still for ${spell(e.seconds)} in all`
     : e.slower >= 0.01 ? `Its cycles were ${Math.round(e.slower * 100)}% slower while it lasted` : 'Its cycles were no slower while it lasted';
   return `<h2>What it is worth</h2><div class="fdfour" id="fdWorth">${figure('estimated', lossOf(e), `${e?.eur > 0 && e.parts > 0 ? `${parts(e.parts)} lost. ` : ''}${lost}`)}
-${figure('confirmed', money(v.confirmed), v.confirmed ? `${esc(v.confirmed.how)}, ${esc(v.confirmed.by === 'You' ? 'you' : v.confirmed.by)}, ${dShort(v.confirmed.at)}` : S === 'fixed' ? 'Your own figure, once you give one' : 'Your own figure, once it is repaired')}
-${figure('verified', money(v.verified), v.verified ? `${v.verified.eur > 0 ? `${parts(v.verified.parts)} gained` : 'Gained'} in the ${hoursOf(v.verified.hours || 0)} after the repair, from a faster pace` : before || S === 'gone' ? 'Measured in the hours after a repair' : S === 'checking' ? 'Halberd is reading the hours after the repair' : S === 'still' || S === 'back' ? 'The repair did not hold' : S === 'fixed' ? 'The problem is gone. The pace didn\'t change, so there are no extra parts to count' : 'No repair to measure')}
+${figure('confirmed', money(v.confirmed), v.confirmed ? `${esc(v.confirmed.how)}, ${esc(v.confirmed.by === 'You' ? 'you' : v.confirmed.by)}, ${dShort(v.confirmed.at)}` : S === 'fixed' ? 'Your own figure, once you give one' : S === 'unsure' ? 'You gave none' : 'Your own figure, once it is repaired')}
+${figure('verified', money(v.verified), v.verified ? `${v.verified.eur > 0 ? `${parts(v.verified.parts)} gained` : 'Gained'} in the ${hoursOf(v.verified.hours || 0)} after the repair, from a faster pace` : before || S === 'gone' ? 'Measured in the hours after a repair' : S === 'checking' ? 'Halberd is reading the hours after the repair' : S === 'unsure' ? 'Nothing is counted while it is not known if the repair held' : S === 'still' || S === 'back' ? 'The repair did not hold' : S === 'fixed' ? 'The problem is gone. The pace didn\'t change, so there are no extra parts to count' : 'No repair to measure')}
 ${figure('credited', v.credited ? eur(v.credited.eur) : null, v.credited ? `${shareWord(v.credited.share)} of the verified gain, ${esc(v.credited.by === 'You' ? 'you' : v.credited.by)}, ${dShort(v.credited.at)}` : 'The share of the verified gain you put down to Halberd')}</div>${eurPart() || f.kind !== 'arm' ? '' : '<p class="small fdnote">Say what a finished part is worth to see these in euro. <a href="#/settings/setOutput">Set the value of a part</a></p>'}`;
 }
 function detailsHtml(f, list) {
@@ -190,14 +190,14 @@ export function findingPage(id, stay = null) {
     actions: '<button type="button" class="secondary" id="fdGeorge">Ask George about it</button>' })}
 ${stepsHtml(f)}
 <div class="fdgrid"><div class="fdact panel" id="fdAct" role="region" aria-label="What it asks for next">${ACT[f.state](f)}</div>
-<div class="fdmain"><div id="fdTrace"><h2>What the readings show</h2>${f.waits ? `<p id="fdWaits">${esc(waitsLine(f, dShort))}</p>` : ''}${t ? '<div id="fdDraw"></div>' : `<p>${f.old ? 'There is nothing left to draw: Halberd keeps the readings around a stop for 14 days and the rest for six weeks. What was read then is above.' : 'There are too few readings to draw yet.'}</p>`}</div>
+<div class="fdmain"><div id="fdTrace"><h2>What the readings show</h2>${f.waits ? `<p id="fdWaits">${esc(waitsLine(f, dShort))}</p>` : ''}${t ? '<div id="fdDraw"></div>' : `<p>${f.old ? 'There is nothing left to draw: Halberd keeps the readings around a stop for 14 days and the rest for six weeks. What was read then is above.' : f.open ? 'There are too few readings to draw yet.' : 'There are too few readings left from then to draw. What was read is above.'}</p>`}</div>
 <div class="fdwhy"><div><h2>Why it matters</h2><p>${esc(f.why)}${stake ? ` At its normal pace this robot makes about ${parts(stake.parts)} in 8 hours${stake.eur ? `, worth ${eur(stake.eur)}` : ''}.` : ''}</p></div><div><h2>Where to look first</h2><p>${esc(f.next)}</p></div></div>
 <div>${worthHtml(f)}</div></div>
 <div id="fdDetails" role="region" aria-label="Details">${detailsHtml(f, list)}</div></div>`, 'findings', 'wide', stay);
   frameSections();
-  if (t) drawTrace(t, f);
   $('fdGeorge').onclick = e => askGeorge(e.currentTarget);
   wire(f);
+  if (t) drawTrace(t, f);   // last, so a drawing that fails never leaves the forms dead
 }
 
 // The drawing at its column's own width, drawn again when that changes. The numbers behind it are a table, one a day.
