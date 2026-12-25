@@ -199,7 +199,7 @@ test('recent history is given up before anyone is refused, and a refusal names a
   const add = list => addTask(list, { title: 'More' }, at(100)), id = title => full.find(t => t.title === title).id;
   assert.ok(add(closeTask(full, id('Mine'), at(99))));
   assert.ok(add(checkJob(full, id('Checked by hand'), at(99))));
-  assert.ok(add(takeBack(reopenTask(full, id('R0')), 'R0:Grip time')));
+  assert.ok(add(takeBack(reopenTask(full, id('R0')), id('R0'))));
 });
 
 // A repair made at hour 102 on a fault flagged from hour 72.
