@@ -28,9 +28,10 @@ export function workPage({ state, page, pageHead, words = n => String(n), say, s
   // judged from them. What the readings say is the findings record's answer (engine/jobs.js verdictOf).
   const starts = new Map((state.robots || []).filter(r => r.hours.length).map(r => [r.serial, r.hours.reduce((n, h) => Math.min(n, Date.parse(h.periodFrom) / 1000), Infinity)]));
   const since = id => starts.get(id) ?? null, found = record?.siteFindings().list || null;
-  const verdict = t => found && t.state === 'done' && byReadings(t) ? verdictOf(t, found, { since }) || 'unknown' : null;
+  const read = { since, stopsSince: found ? record.stopsSince() : null };
+  const verdict = t => found && t.state === 'done' && byReadings(t) ? verdictOf(t, found, read) || 'unknown' : null;
   // What the readings have completed is written down in whatever this page saves next.
-  const kept = list => found ? keepVerdicts(list, found, { since }) : list;
+  const kept = list => found ? keepVerdicts(list, found, read) : list;
   const items = () => kept(state.data.settings.work || []);
   const save = (change, note, subject) => saveList(state.data, 'work', l => change(kept(l)), note.slice(0, 120), subject);   // change: the list as it stands, to the new one
   const who = myName();
@@ -151,8 +152,9 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
   document.querySelectorAll('.wk-list button[data-next]').forEach(el => el.onclick = () => press(el, el.dataset.item, el.dataset.next));
   document.querySelectorAll('[data-dismiss]').forEach(el => el.onclick = () => { const k = +el.dataset.dismiss, i = wait[k], box = el.closest('.wk-acts');
     box.outerHTML = `<div class="wk-acts">${reasonForm(k)}</div>`;
-    bindReason(document.querySelector(`[data-item="${CSS.escape(i.id)}"]`), reason => busy(null, async () => { await save(l => dismiss(l, i.suggestion, { by: who, now: nowS(), reason }), `Dismissed George's suggestion: ${i.title} (${reason})`);
-      say('Dismissed. George will not suggest it again for a month while it stays the same.'); redraw(); }), () => { redraw(); document.querySelector(`[data-dismiss="${k}"]`)?.focus(); }); });
+    bindReason(document.querySelector(`[data-item="${CSS.escape(i.id)}"]`), reason => busy(null, async () => { let lost = false; await save(l => { const now = nowS(), next = dismiss(l, i.suggestion, { by: who, now, reason });
+        lost = l.some(x => x.state === 'dismissed' && x.key !== i.suggestion.key && now - x.closedAt < 30 * 86400 && !next.some(y => y.id === x.id)); return next; }, `Dismissed George's suggestion: ${i.title} (${reason})`);
+      say(`Dismissed. George will not suggest it again for a month while it stays the same.${lost ? ' The list is full, so an older dismissal was dropped: George may suggest that one again.' : ''}`); redraw(); }), () => { redraw(); document.querySelector(`[data-dismiss="${k}"]`)?.focus(); }); });
   // A listed problem leaves when it is answered, an order, a line or a service when it is dealt with; only George's own suggestions
   // can be dismissed, because dismissing one says nothing about a problem.
   document.querySelectorAll('[data-no]').forEach(el => el.onclick = () => press(el, wait[+el.dataset.no].id, 'answer', { answer: 'wrong' }));
@@ -189,7 +191,7 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
   if (clear) clear.onclick = () => setFilter({}, '.jb-filterbox > summary');
 
   // The findings record arrives: drawn again, unless someone is in the middle of something, with the focus where it was.
-  if (!record && done.some(t => (t.unchecked || t.missed || t.checked?.read) && byReadings(t))) asking ||= import('./findings.js').then(m => { record = m; const at = document.activeElement;
+  if (!record && done.some(t => (t.unchecked || t.checked?.read) && byReadings(t))) asking ||= import('./findings.js').then(m => { record = m; const at = document.activeElement;
     if (document.querySelector('dialog[open], #page details[open]:not(.jb-filterbox), #wkAdd:not([hidden])') || at?.matches('#page :is(input, select, textarea)') || !document.getElementById('msg').hidden) return;
     const held = at?.dataset.item ? `.nstep[data-item="${CSS.escape(at.dataset.item)}"]` : at?.id && `#${CSS.escape(at.id)}`;
     redraw(); if (held) queueMicrotask(() => document.querySelector(held)?.focus({ preventScroll: true })); }).catch(() => { asking = null; });

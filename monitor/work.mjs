@@ -87,7 +87,7 @@ function trim(items) {
   if (items.length <= WORK_MAX) return items;
   const held = items.filter(i => i.state === 'open' || i.unchecked), at = i => i.closedAt || i.at;
   const kept = [...held, ...items.filter(i => !held.includes(i)).sort((a, b) => at(b) - at(a))].slice(0, WORK_MAX);
-  if (held.length > WORK_MAX || !kept.includes(items[0])) throw new Error(`The list is full: all ${WORK_MAX} places are open tasks or work waiting for a check. On Tasks, finish a task you added yourself, check a job under To check, or take one back (Put back, after Reopen if it is done), then try again.`);
+  if (held.length > WORK_MAX || !kept.includes(items[0])) throw new Error(`The list is full: all ${WORK_MAX} places are open tasks or work waiting for a check. On Tasks, finish a task you added yourself, press Checked, it held on a job (under To check or Done; the Stage filter shows older ones), or take one back (Put back, after Reopen if it is done), then try again.`);
   return kept;
 }
 const newId = now => `w${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;

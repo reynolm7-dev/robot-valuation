@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addTask, approve, closeTask, dismiss, takeBack, recordRepair, reopenTask, workView } from './work.mjs';
 import { STAGES, stageOf, stageNote, approveJob, startJob, checkJob, tickStep, setDetail, detailOf, stepsLeft, verdictOf, keepVerdicts, filterKeys, parseFilter, filterQuery, passes, JOBS_BYTES } from './jobs.mjs';
-import { ledger } from './ledger.mjs';
+import { ledger, answerFinding } from './ledger.mjs';
 
 const now = 1_800_000_000, by = { by: 'Ana', now };
 const one = (extra = {}, detail = {}) => { const list = addTask([], { title: 'Clean the fixture', ...extra }, by); return setDetail(list, list[0].id, detail); };
@@ -73,8 +73,8 @@ test('the readings\' answer for a task comes from the record of that problem', (
   for (const x of [unsure, f(now - 100, 'something new', 'fixed')]) assert.equal(verdictOf(t, [x]), 'unsure');
   assert.equal(verdictOf(t, [{ ...f(now - 100, 'fixed', 'fixed'), returned: { at: now } }]), 'still');
   const held = { ...t, checked: { at: now, by: 'Halberd', read: true } };
-  assert.equal(stageOf(held, 'unsure'), 'verify'); assert.equal(stageNote(held, 'unsure'), 'Not known if it held');
-  const [back] = keepVerdicts([held], [unsure]); assert.equal(back.checked, undefined); assert.equal(back.unchecked, true);
+  assert.equal(stageOf(held, 'unsure'), 'done'); assert.equal(stageNote(held, 'unsure'), 'The readings held');
+  assert.deepEqual(keepVerdicts([held], [unsure]), [held], 'what is saved is not undone by "can\'t tell"');
 });
 
 // The findings record itself, on made-up hours: 'bad' hours are flagged and run slow.
@@ -113,7 +113,7 @@ test('a normal learned from the faulty days never counts, and what was said is k
   const held = keepVerdicts(work, record([...span(0, 72, false), ...span(72, 102, true), ...span(102, 162, false)], work, fixes), { since: T0 });
   assert.equal(stageNote(held[0], null, { since: T0 + 200 * HOUR }), 'The readings held. Those readings are no longer loaded');
   // The record turns to still (it came back): the task stops saying it held, and says so for good.
-  const back = keepVerdicts(held, record([...span(0, 72, false), ...span(72, 102, true), ...span(102, 162, false)], held, fixes).map(x => ({ ...x, state: 'still' })), { since: T0 });
+  const back = keepVerdicts(held, record([...span(0, 72, false), ...span(72, 102, true), ...span(102, 162, false)], held, fixes).map(x => ({ ...x, returned: { at: null } })), { since: T0 });
   assert.equal(back[0].checked, undefined); assert.equal(back[0].missed, 'still'); assert.match(stageNote(back[0]), /did not hold/i);
   assert.equal('missed' in reopenTask(back, back[0].id)[0], false);
 });
@@ -195,7 +195,7 @@ test('recent history is given up before anyone is refused, and a refusal names a
   let full = addTask([], { title: 'Mine' }, at(0)); full = addTask(full, { title: 'Checked by hand' }, at(1)); full = setDetail(full, full[0].id, { check: true }); full = closeTask(full, full[0].id, at(2));
   for (let k = 0; k < 58; k++) { full = addTask(full, { title: `R${k}`, issue: `R${k}:Grip time` }, at(3 + k)); full = closeTask(full, full[0].id, at(3 + k)); }
   assert.equal(full.length, 60);
-  assert.throws(() => addTask(full, { title: 'More' }, at(100)), /finish a task you added.*To check.*Put back/is);
+  assert.throws(() => addTask(full, { title: 'More' }, at(100)), /finish a task you added.*under To check or Done.*Put back/is);
   const add = list => addTask(list, { title: 'More' }, at(100)), id = title => full.find(t => t.title === title).id;
   assert.ok(add(closeTask(full, id('Mine'), at(99))));
   assert.ok(add(checkJob(full, id('Checked by hand'), at(99))));
@@ -214,16 +214,13 @@ test('a failed repair stays failed when another is approved or the finding is le
   assert.equal(verdictOf(work[0], record(stillBad, work, fixes).map(x => ({ ...x, state: 'left' }))), 'still');
 });
 
-test('a saved "did not hold" is judged again while the readings are there, and kept when they are gone', () => {
+test('neither answer is saved before the first check is complete', () => {
   let { work, fixes } = failing();
-  const slow = [...good, ...span(72, 116, true)], early = keepVerdicts(work, record([...slow, ...span(116, 128, false)], work, fixes), { since: T0 });
-  assert.equal(early[0].missed, 'still', 'the first day says still');
-  const full = record([...slow, ...span(116, 160, false)], early, fixes);
-  assert.equal(full.find(x => x.repairs.length).state, 'fixed');
-  const kept = keepVerdicts(early, full, { since: T0 });
-  assert.equal(kept[0].checked?.read, true); assert.equal('missed' in kept[0], false); assert.equal(stageOf(kept[0]), 'done');
-  assert.equal(keepVerdicts(early, full, { since: T0 + 200 * HOUR }), early, 'gone: the saved one stands');
-  assert.equal(keepVerdicts(early, record([...slow, ...span(116, 128, false)], early, fixes), { since: T0 }), early, 'nothing new, nothing changed');
+  const slow = [...good, ...span(72, 116, true)], first = record([...slow, ...span(116, 128, false)], work, fixes);
+  assert.equal(verdictOf(work[0], first, { since: T0 }), 'still', 'the first day says still');
+  assert.equal(keepVerdicts(work, first, { since: T0 }), work);
+  const full = record([...slow, ...span(116, 160, false)], work, fixes);
+  assert.equal(keepVerdicts(work, full, { since: T0 })[0].checked?.read, true);
 });
 
 test('a repair the record can\'t judge is never saved as failed, whatever state it is in', () => {
@@ -232,8 +229,49 @@ test('a repair the record can\'t judge is never saved as failed, whatever state 
   assert.equal(f[0].state, 'still');
   assert.equal(verdictOf(work[0], f), 'unsure');
   assert.equal(keepVerdicts(work, f), work);
-  const [back] = keepVerdicts([{ ...work[0], unchecked: undefined, missed: 'still' }], f);
-  assert.equal('missed' in back, false); assert.equal(back.unchecked, true);
+});
+
+// One confirmed finding, read every day to day 90 as a real site loads it: hourly readings for 42 days, stops for 14.
+// Eight running hours a day, ten cycles an hour. The repair is on day 9 and Tasks is saved on every day after it is
+// written down.
+const D0 = Date.parse('2027-03-01T06:00:00Z') / 1000, DAYS = 86400;
+const stamped = at => new Date(at * 1000).toISOString();
+function shift(day, k, bad, stops) {
+  const from = D0 + day * DAYS + k * 3600, cycle = bad ? 396 : 360, cycles = Array.from({ length: bad ? 9 : 10 }, (_, i) => [from + i * cycle, cycle, 1, 5, 3, 1, 0.3, 0.2]);
+  return { periodFrom: stamped(from), periodTo: stamped(from + 3600), robot: { serial: 'R1' }, findings: [{ check: 'Grip time', level: bad ? 'act' : 'ok', detail: bad ? 'slow' : 'normal' }],
+    summary: { v: 1, from, to: from + 3600, minutes: 60, samples: 36000, poweredMinutes: 60, productiveShare: 0.9, stops: stops.filter(s => s.at >= from && s.at < from + 3600).map(s => ({ at: s.at, kind: s.kind })),
+      programStops: [], maxTemperature: [30, 30, 30, 30, 30, 30], payloadKg: 1, grips: cycles.map(() => bad ? 0.32 : 0.2), cycles } };
+}
+const halt = day => ({ at: D0 + day * DAYS + 600, kind: 'Protective stop', seconds: 30, signs: [{ kind: 'current', joint: 'Elbow' }], id: `s${day}` });
+function story(kind, lag) {
+  const stops = kind === 'stops' ? [4, 5, 6, 25, 26, 27].map(halt) : [], check = kind === 'stops' ? 'Safety stops' : 'Grip time', bad = day => kind !== 'stops' && day >= 4 && (day < 9 || kind === 'failed');
+  const all = Array.from({ length: 90 }, (_, day) => Array.from({ length: 8 }, (_, k) => shift(day, k, bad(day), stops))).flat();
+  const repairedAt = D0 + 9 * DAYS - 3600, written = repairedAt + lag;
+  let work = addTask([], { title: 'Repair', issue: `R1:${check}` }, { by: 'Ana', now: D0 + 8 * DAYS }), fixes = [], stored = [], stage = null, settled = null;
+  const seen = [];
+  for (let day = 8; day <= 90; day++) {
+    const now = D0 + day * DAYS + 12 * 3600, since = Math.max(D0, now - 42 * DAYS), stopsSince = now - 14 * DAYS;
+    const hours = all.filter(h => Date.parse(h.periodFrom) / 1000 >= since && Date.parse(h.periodTo) / 1000 <= now);
+    if (!fixes.length && now >= written) ({ work, fixes } = recordRepair({ work, fixes }, { serial: 'R1', checks: [check], l: 'act', what: 'Cleaned', at: repairedAt }, { by: 'Ana', now: written }));
+    const list = ledger({ arms: [{ id: 'R1', name: 'Cell 1', hours, events: [], weekly: [], base: { cycleSeconds: 360 }, stories: stops.filter(s => s.at >= stopsSince && s.at <= now), stopsSince, hoursSince: now - 42 * DAYS }], work, fixes, stored, now });
+    if (day === 8) stored = answerFinding([], list[0], { answer: 'right', cause: 'Loose', by: 'Ann', now }, list);
+    if (!fixes.length) continue;
+    const opts = { since: () => since, stopsSince };
+    work = keepVerdicts(work, list, opts);
+    const t = work[0], next = stageOf(t, verdictOf(t, list, opts) || 'unknown'), at = `${kind}, ${lag / 3600} h late, day ${day}`;
+    if (settled) assert.ok(next === stage || (stage === 'done' && next === 'missed'), `${at}: ${stage} became ${next}`);
+    if (settled) assert.ok(t.checked || t.missed, `${at}: the saved answer was lost`);
+    stage = next; if (t.checked || t.missed) { settled = true; seen.push(next); }
+  }
+  return { first: seen[0], last: seen.at(-1) };
+}
+
+test('once a repair is settled its answer only ever turns from held to did not hold, to day 90', () => {
+  for (const lag of [0, 8 * 3600, 3 * DAYS]) {
+    assert.deepEqual(story('held', lag), { first: 'done', last: 'done' }, `held, ${lag}`);
+    assert.deepEqual(story('failed', lag), { first: 'missed', last: 'missed' }, `failed, ${lag}`);
+    assert.deepEqual(story('stops', lag), { first: 'done', last: 'missed' }, `stops, ${lag}`);
+  }
 });
 
 test('a task saved before jobs stays Completed, and a reopened job forgets what it gave up', () => {

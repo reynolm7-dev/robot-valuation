@@ -22,11 +22,12 @@ const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 // someone presses Approve.
 export const approvalOf = t => t.approved || (t.waits ? null : { at: t.at, by: t.by });
 // verdict: what the findings record says about the repair the task was closed for (verdictOf), or null when nothing is read.
+// What has been saved (checked, missed) stands, whatever is read now; only an unsettled task follows the verdict.
 export function stageOf(t, verdict = null) {
   if (t.state === 'done') {
-    if (t.checked && !(t.checked.read && (missedBy(verdict) || verdict === 'unsure'))) return 'done';
+    if (t.checked) return 'done';
     if (t.missed || (t.unchecked && missedBy(verdict))) return 'missed';
-    return (t.unchecked && verdict !== 'fixed') || (t.checked?.read && verdict === 'unsure') ? 'verify' : 'done';   // a task from before jobs stays done
+    return t.unchecked && verdict !== 'fixed' ? 'verify' : 'done';   // a task from before jobs stays done
   }
   return !approvalOf(t) ? 'new' : t.started ? 'progress' : t.owner ? 'assigned' : 'approved';
 }
@@ -39,15 +40,13 @@ const startOf = (since, t) => typeof since === 'function' ? since(subjectOf(t.is
 export function stageNote(t, verdict = null, { since = null } = {}) {
   const first = startOf(since, t), gone = t.state === 'done' && !!first && t.closedAt < first;
   const kept = s => gone ? `${s}. Those readings are no longer loaded` : s;
-  if (t.missed === 'followed' || (t.state === 'done' && verdict === 'followed')) return 'Followed by another repair';
-  if (t.missed) return kept('Did not hold: the readings still showed it');
-  if (t.checked && !t.checked.read) return `Checked by ${t.checked.by || 'someone'}`;
-  if (t.state !== 'done') return '';
+  if (t.missed) return t.missed === 'followed' ? 'Followed by another repair' : kept('Did not hold: the readings still showed it');
+  if (t.checked) return t.checked.read ? kept('The readings held') : `Checked by ${t.checked.by || 'someone'}`;
+  if (t.state !== 'done' || !t.unchecked) return '';
+  if (verdict === 'followed') return 'Followed by another repair';
   if (verdict === 'still') return 'The readings still show it';
   if (verdict === 'unsure') return 'Not known if it held';
-  if (t.checked) return kept('The readings held');
   if (verdict === 'fixed') return 'The readings held';
-  if (!t.unchecked) return '';
   if (!byReadings(t)) return 'Waiting for someone to check it';
   if (gone) return 'The readings from then are no longer loaded';
   return verdict === 'unknown' ? 'The readings can\'t tell whether it held' : 'Halberd checks it from the readings';
@@ -69,34 +68,42 @@ function repairOf(t, findings) {
 // What the findings record (ledger.mjs) says about that repair. There is one rule for whether a repair held, and it is the
 // record's: 'fixed' is its finding standing as fixed, on readings that still hold the normal days from before the problem.
 // 'followed': a later repair was recorded, so this one is not what held. 'unknown': the record can't tell.
-export function verdictOf(t, findings = [], { since = null } = {}) {
-  const first = t.issue ? startOf(since, t) : null;
-  if (!t.issue || (first && t.closedAt < first)) return null;
-  const got = repairOf(t, findings);
-  if (!got) return null;
-  const { f, r } = got;
-  if (Math.abs(f.repairs.at(-1).at - r.at) >= HOUR) return 'followed';
-  // The record's words, on the last repair by its own result, whatever has been said or approved about the finding since.
-  // Can't tell comes first and is never a failure; so is a state this rule does not know.
+export const verdictOf = (t, findings = [], opts = {}) => judge(t, findings, opts).v;
+const FULL = 48;   // the running hours of the record's whole check of a signal (fixes.mjs); it first answers at 24
+// stopsSince: from when stops are loaded with their signs. back: the problem came back. final: the check is complete.
+function judge(t, findings, { since = null, stopsSince = null }) {
+  const got = t.issue && repairOf(t, findings);
+  if (!got) return { v: null };
+  const { f, r } = got, last = Math.abs(f.repairs.at(-1).at - r.at) < HOUR, stops = f.check === 'Safety stops';
+  if (last && (f.returned || f.state === 'back')) return { v: 'still', f, back: true };
+  // The hours right after the repair, and a stop's signs, must still be loaded.
+  const first = startOf(since, t), from = Math.max(first || 0, (stops && stopsSince) || 0);
+  if (from && Math.min(t.closedAt, r.at) < from) return { v: null };
+  if (!last) return { v: 'followed', f };
+  const x = f.result, final = !x || (x.need === 0 && (f.kind !== 'arm' || (stops && !!f.cause) || !x.checks?.length || x.ran >= FULL));
+  return { v: said(f, first), f, final };
+}
+// The record's words, on the last repair by its own result, whatever has been said or approved about the finding since.
+// Can't tell comes first and is never a failure; so is a state this rule does not know.
+function said(f, first) {
   if (f.unsure || f.state === 'unsure' || !KNOWN.includes(f.state)) return 'unsure';
   const result = f.steps.checked?.status;
-  if (f.returned || f.back || f.state === 'back' || f.state === 'still' || result === 'still' || result === 'better') return 'still';
+  if (f.back || f.state === 'still' || result === 'still' || result === 'better') return 'still';
   if (f.state === 'checking' || f.result?.status === 'checking') return 'checking';
   const normal = !f.cut && (!first || f.from >= first + BASE_DAYS * DAY);
   return (result === 'fixed' || f.state === 'fixed') && normal ? 'fixed' : 'unknown';
 }
-// Writes onto each finished task what that rule says of its repair, so it stays said once the readings are no longer
-// loaded. While they are, the record's present answer wins over a saved one. Gives back the same list when there is
-// nothing to change; the caller saves it with its own next change.
+// Writes onto a finished task how its repair came out, so it stays said once the readings are gone: only once the record's
+// check is complete, or the problem has come back. After that only "held" can change, to "did not hold", when the problem
+// comes back; nothing else the record says later undoes it. Gives back the same list when there is nothing to write.
 export function keepVerdicts(items, findings, opts = {}) {
   let changed = false;
   const out = items.map(t => {
-    if (t.state !== 'done' || !(t.unchecked || t.missed || t.checked?.read)) return t;
-    const v = verdictOf(t, findings, opts);
-    if (v == null || v === 'unknown' || (v === 'fixed' && t.checked) || (missedBy(v) && t.missed === v) || (!missedBy(v) && v !== 'fixed' && t.unchecked)) return t;
-    const { unchecked, checked, missed, ...rest } = t; changed = true;
-    if (missedBy(v)) return { ...rest, missed: v };
-    return v === 'fixed' ? { ...rest, checked: { at: repairOf(t, findings).f.steps.checked?.at ?? t.closedAt, by: 'Halberd', read: true } } : { ...rest, unchecked: true };
+    if (t.state !== 'done' || !(t.unchecked || t.checked?.read)) return t;
+    const { v, f, back, final } = judge(t, findings, opts);
+    if (t.checked ? !back : !(back || v === 'followed' || (final && (v === 'still' || v === 'fixed')))) return t;
+    const { unchecked, checked, ...rest } = t; changed = true;
+    return v === 'fixed' ? { ...rest, checked: { at: f.steps.checked?.at ?? t.closedAt, by: 'Halberd', read: true } } : { ...rest, missed: v };
   });
   return changed ? out : items;
 }
