@@ -157,7 +157,7 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
   // can be dismissed, because dismissing one says nothing about a problem.
   document.querySelectorAll('[data-no]').forEach(el => el.onclick = () => press(el, wait[+el.dataset.no].id, 'answer', { answer: 'wrong' }));
   document.querySelectorAll('[data-settle]').forEach(el => el.onclick = () => { const i = wait[+el.dataset.settle];
-    busy(el, async () => { await save(l => settle(l, i, { by: who, now: nowS() }), `Done: ${i.title}${i.name ? `, ${i.name}` : ''}`, i.source === 'order' ? `job:${i.id.slice(6)}` : null); say('Marked done.'); redraw(); }); });
+    busy(el, async () => { const done = await save(l => settle(l, i, { by: who, now: nowS() }), `Done: ${i.title}${i.name ? `, ${i.name}` : ''}`, i.source === 'order' ? `job:${i.id.slice(6)}` : null); say(done ? 'Marked done.' : PAST.text); redraw(); }); });
   document.querySelectorAll('[data-back]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.back);
     busy(el, async () => { const back = t && await save(l => { const left = takeBack(l, t.issue); return left.length < l.length ? left : null; }, `Put back: ${t.title}`); say(back ? 'Put back. It needs someone again.' : PAST.text); redraw(); }); });
   document.querySelectorAll('[data-reopen]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.reopen);

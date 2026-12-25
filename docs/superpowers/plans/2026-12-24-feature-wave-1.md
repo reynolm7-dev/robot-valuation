@@ -126,22 +126,22 @@ Each area: engine first with failing unit tests, then the page, then a browser c
 - [x] **Acceptance tests** for a new cell, and who signed them
 
 ### 9. Dashboards and reports (`reports.mjs`, `measures.mjs`, `dashboards-page.js`)
-- [ ] **Pilot report:** what a trial found, did and proved in four weeks, to print, from the findings record; works on a real site
-- [ ] **What was normal:** each robot's normal after three days, on a sheet to agree and sign
-- [ ] **Weekly robot report** made by itself, and the **weekly note:** what improved, what needs a decision, what it was worth, shown in the app with its email text (no email is sent)
-- [ ] **Reports on request:** George offers one when asked
-- [ ] **Your own dashboard,** and **your own measures** from a safe list of figures and operations, no code
-- [ ] **Products and lines compared**
+- [x] **Pilot report:** what a trial found, did and proved in four weeks, to print, from the findings record; works on a real site
+- [x] **What was normal:** each robot's normal after three days, on a sheet to agree and sign
+- [x] **Weekly robot report** made by itself, and the **weekly note:** what improved, what needs a decision, what it was worth, shown in the app with its email text (no email is sent)
+- [x] **Reports on request:** George offers one when asked
+- [x] **Your own dashboard,** and **your own measures** from a safe list of figures and operations, no code
+- [x] **Products and lines compared**
 
 ### 10. Readers, alerts and team (`readers.mjs`, `limits.mjs`, `readers-page.js`, `supabase/team.sql`, `monitor/connectors/`)
-- [ ] **Readings received:** the share of expected readings that came from each robot; works on a real site
-- [ ] **OPC UA and MQTT** readings on a page, and the **equipment list** kept for the site
-- [ ] **CNC machines read directly:** a read-only MTConnect reader with a simulated machine to test against
-- [ ] **Reader identity and log:** which reader sent what, its version and its connections
-- [ ] **Error codes:** the controller's own number beside each stop where the reader has it
-- [ ] **Your own limits** on a check, **escalation** when nobody answers, and **timed routines,** shown as a dry run
-- [ ] **Roles, invites and keeping or deleting data:** SQL with row-level security and tests on a local database. Not run on the live one
-- [ ] **Halberd's own health**
+- [x] **Readings received:** the share of expected readings that came from each robot; works on a real site
+- [ ] **OPC UA and MQTT** readings on a page, and the **equipment list** kept for the site (partly: kept on a real site only once records.sql is run)
+- [x] **CNC machines read directly:** a read-only MTConnect reader with a simulated machine to test against
+- [x] **Reader identity and log:** which reader sent what, its version and its connections
+- [ ] **Error codes:** the controller's own number beside each stop where the reader has it (partly: safety mode number, not the error-log code)
+- [x] **Your own limits** on a check, **escalation** when nobody answers, and **timed routines,** shown as a dry run
+- [ ] **Roles, invites and keeping or deleting data:** SQL with row-level security and tests on a local database. Not run on the live one. (SQL and tests done; no screens for them)
+- [x] **Halberd's own health**
 
 ## Not in this wave, and why
 

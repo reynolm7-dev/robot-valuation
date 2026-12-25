@@ -94,6 +94,8 @@ test('taking an item on makes one task for it, in George\'s name when he suggest
   const b = inbox({ issues, orders: [late], suggestions: [job], now });
   const [w] = takeUp([], b.action[0], { by: 'Tom', now, owner: 'Ana', due: '2027-02-01' });
   assert.deepEqual([w.title, w.action, w.issue, w.owner, w.due, w.source], ['It keeps stopping after a current jump on the elbow, Cell 3', 'Look at the fixture.', 'R3:Safety stops', 'Ana', '2027-02-01', 'halberd']);
+  // A cost typed with it is kept, on George's suggestion and on any other item.
+  for (const item of [b.action[0], b.action[1]]) assert.equal(takeUp([], item, { by: 'Tom', now, eur: '40' })[0].eur, 40);
   const [o] = takeUp([], b.action[1], { by: 'Tom', now, action: 'Ring them.' });
   assert.deepEqual([o.issue, o.action, o.source, findingHref(o.issue)], ['order:J1', 'Ring them.', 'person', null]);
   const mine = takeUp([], b.action[1], { by: 'Tom', now });
@@ -196,4 +198,21 @@ test('a task is drawn from its own item, and stands for itself when the list has
 test('done on something a person already has closes their task, and makes no second entry', () => {
   const o = { ...late, sev: 'warn' }, item = inbox({ orders: [o], now }).review[0], work = takeUp([], item, { by: 'Ana', now }), after = settle(work, item, { by: 'Tom', now: now + 5 });
   assert.deepEqual(after.map(t => [t.id, t.state, t.closedBy]), [[work[0].id, 'done', 'Tom']]);
+});
+
+test('marked done twice, the second finds it done: one entry, and nothing to save', () => {
+  const o = { ...late, sev: 'warn' }, item = inbox({ orders: [o], now }).review[0], once = settle([], item, { by: 'Ana', now });
+  assert.equal(settle(once, item, { by: 'Tom', now: now + 5 }), null);
+  assert.equal(settle(settle(takeUp([], item, { by: 'Ana', now }), item, { by: 'Ana', now }), item, { by: 'Tom', now: now + 5 }), null, 'nor when the first closed a task');
+  assert.equal(settle(once, { ...item, sev: 'crit' }, { by: 'Tom', now: now + 5 }).length, 2, 'but one that has got worse since is listed again, and can be');
+  assert.equal(settle(once, item, { by: 'Tom', now: now + 8 * DAY }).length, 2, 'and so is one done over a week ago');
+});
+
+test('an open finding the readings no longer flag stays in the list, once, until it is closed', () => {
+  const kept = [{ id: 'R5:Safety stops', subject: 'R5', name: 'Cell 5', sev: 'crit', title: 'Safety stops', says: 'It keeps stopping', next: 'Look at the fixture.', fact: 'The readings it was seen in are no longer held.' }, { id: 'R3:Safety stops', subject: 'R3', name: 'Cell 3', sev: 'crit', title: 'Safety stops', says: 'x', next: '', fact: '' }];
+  const b = inbox({ issues, kept, standing: new Map([['R5:Safety stops', 'confirmed']]), now }), i = b.action.find(x => x.subject === 'R5');
+  assert.deepEqual([i.title, i.href, i.stands, i.fact], ['It keeps stopping', findingHref('R5:Safety stops'), 'confirmed', kept[0].fact]);
+  assert.equal(all(b).filter(x => x.subject === 'R3').length, 1, 'one the floor flags too is listed once');
+  const work = addTask([], { title: 'x', issue: 'R5:Safety stops' }, { by: 'Ann', now });
+  assert.ok(inbox({ issues, kept, work, now }).hand.some(x => x.subject === 'R5'));
 });

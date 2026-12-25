@@ -20,7 +20,7 @@ import { mark } from './marks.js';
 import { kpi, kpis, kspark } from './kpi.js';
 export { mark };
 import { session, signIn, signUp, resetPassword, takeSessionFromUrl, setPassword, esc, when } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, saveSettings, saveList } from './data.js';
+import { DEMOS, demoData, listSites, loadSite, saveSettings, saveList, saving } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, shiftAt, spanName, localHour, workedShift } from './engine/shifts.js';
 import { trialLines } from './trial.js';
@@ -452,7 +452,8 @@ export function setDirty(on, save, discard) {
     document.body.append(bar); }
   $('saveBarSave').onclick = save; $('saveBarDiscard').onclick = discard; bar.hidden = false;
 }
-addEventListener('beforeunload', e => { if (state.dirty) e.preventDefault(); });
+// The same question while a save is waiting or on its way.
+addEventListener('beforeunload', e => { if (state.dirty || saving()) e.preventDefault(); });
 
 // ---- Start: signed in with no sites yet --------------------------------------------------------------------------------
 function startPage() {
@@ -493,12 +494,12 @@ function inboxMore() {
   const info = [...(why ? [{ id: 'reasons', title: `Give a reason for ${why} hour${why === 1 ? '' : 's'} that lost time`, fact: state.robots.length > 1 ? 'Shows where the time went on the Line page' : 'Shows where its time went, on its own page', href: '#/why' }] : []),
     ...(so && !signoffFor(so) ? [{ id: 'signoff', title: `Sign off ${spanName(so, state.site)}`, fact: `Halberd counted ${num(so.counted)} parts`, href: '#/shifts' }] : [])];
   const list = recordNow()?.list;
-  return { rules, info, standing: standingOf(list || []), checking: checkingOf(list, fixesBeingChecked()) };
+  return { rules, info, standing: standingOf(list || []), checking: checkingOf(list, fixesBeingChecked()), kept: list ? record.stillOpen() : [] };
 }
 // Repairs still being checked, as an arm's own hours tell it, before the findings record has loaded.
 const fixesBeingChecked = () => fixList().filter(f => fixCheck(f).status === 'checking').flatMap(f => f.checks.map(c => `${f.serial}:${c}`));
-// Problems someone has closed as no problem, or left as they are, while the readings still show them: the floor and the inbox
-// leave them out. The findings record says which, follows repairs, and says where each problem stands. It loads only on a
+// Problems someone has closed as no problem, or left as they are, while the readings still show them, and repaired ones only the
+// week's average still shows (lag): the floor and the inbox leave them out. The findings record says which, follows repairs, and says where each problem stands. It loads only on a
 // site where someone has answered a finding, recorded a repair or finished a task on one.
 let record = null, asking = null;
 function recordNow() {
@@ -511,7 +512,7 @@ function recordNow() {
 // changes or an error just said; the next draw picks the record up.
 function redrawFor(list) {
   const known = new Set(fixesBeingChecked().map(issueKey)), at = document.activeElement;
-  const stands = standingOf(list), news = closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || [...known].some(k => stands.get(k) !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
+  const stands = standingOf(list), news = closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || list.some(f => f.returned || f.unsure) || [...known].some(k => stands.get(k) !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
   const busyNow = state.dirty || !$('msg').hidden || document.querySelector('dialog[open]') || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'));
   if (!news || busyNow) return;
   // The button or heading someone was just handed keeps the focus.
@@ -520,14 +521,14 @@ function redrawFor(list) {
 }
 function closedProblems() {
   const key = f => `${f.subject}:${f.check}`, list = recordNow()?.list || [], open = new Set(list.filter(f => f.open).map(key));
-  return list.filter(f => (f.state === 'wrong' || f.state === 'left') && f.seen && !open.has(key(f))).map(key);
+  return list.filter(f => (f.lag || (f.state === 'wrong' || f.state === 'left') && f.seen) && !open.has(key(f))).map(key);
 }
 // Verified fixed: what was done for each problem, and Halberd's check of the same signal in the hours after.
 export const fixList = () => (state.data.settings.fixes || []).filter(f => state.robots.some(r => r.serial === f.serial));
 const fixChecks = new WeakMap();
 export function fixCheck(f) {
   if (!fixChecks.has(f)) { const r = state.robots.find(y => y.serial === f.serial); fixChecks.set(f, checkFix(r?.hours || [], f, { partsPerCycle: ppc(), stories: (r?.events || []).map(stopStory) })); }
-  return fixChecks.get(f);
+  const c = fixChecks.get(f), was = recordNow() && record.cameBack(f); return was ? { ...c, status: was, gain: null } : c;
 }
 export const fixStatus = c => `<span class="fixst ${c.status}">${mark({ fixed: 'ok', better: 'watch', still: 'act' }[c.status] || 'learning')}${esc(fixLabel(c))}</span>`;
 const fixGain = (c, ep) => c.status === 'checking' || c.gain == null ? '' : c.gain > 0 ? `${num(c.gain)} more parts${ep ? ` (${eur(c.gain * ep)})` : ''} in the ${c.ran} running hours after, from a faster pace` : `No extra parts in the ${c.ran} running hours after`;
@@ -563,8 +564,7 @@ async function markTodo(x) {
   if (x.source === 'check') { const cut = x.id.lastIndexOf(':'); return !!await (await import('./repair.js')).askRepair({ title: `${x.title}, ${x.name}`, serial: x.id.slice(0, cut), checks: [x.check], ok: 'Mark done' }); }
   if (x.source === 'george') { const got = has() ? { past: true } : await takeOn(state.data, x, { by, owner: by }), t = got?.past ? has() : got?.task; if (!got || got.wrong) return !!got;
     if (!t) return past(); await save(l => closeTask(l, t.id, { by, now: at }), `Done: ${x.title}`); if (got.past) say(`Closed: ${t.title}`); return true; }
-  await save(l => settleItem(l, x, { by, now: at }), `Done: ${x.title}${x.name ? `, ${x.name}` : ''}`, x.source === 'order' ? `job:${x.id.slice(6)}` : null);
-  return true;
+  return await save(l => settleItem(l, x, { by, now: at }), `Done: ${x.title}${x.name ? `, ${x.name}` : ''}`, x.source === 'order' ? `job:${x.id.slice(6)}` : null) || past();
 }
 // A row's next step (work-page.js runStep), a task made here being in this person's name; then the page drawn again, with the
 // focus on the same item's new button if it is still listed, else on the heading.
@@ -1012,15 +1012,16 @@ export function fillPicker(selected) {
   const opts = state.sites.map(s => `<option value="${s.id}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}</option>`).join('') + `<option value="demo"${isDemo ? ' selected' : ''}>Demo factory</option>`;
   pick.innerHTML = opts;
   $('sitePickWrap').hidden = !state.sites.length;
-  pick.onchange = () => { if (pick.value === 'demo') { location.href = `?demo=1${keepPage()}`; return; }
-    try { localStorage.setItem('assay-site', pick.value); } catch {}
-    location.href = `./${keepPage()}`; if (!isDemo) location.reload(); };
+  // The choice goes in the address and is kept by the page it opens (start), so staying here after all changes nothing.
+  pick.onchange = () => { location.href = pick.value === 'demo' ? `?demo=1${keepPage()}` : `./?site=${encodeURIComponent(pick.value)}${keepPage()}`; if (state.dirty || saving()) pick.value = selected; };
 }
 
 // The context panel and, in a demo, its simulated controls (sim-panel.js). Started once the data is in.
 let simStarted = false;
 function startSim(demo) { if (simStarted) return; simStarted = true; initSim({ state, demo, key: AG.siteKey(), rerender: route, nameOf }); }
 export async function start() {
+  const chosen = new URLSearchParams(location.search).get('site');
+  if (chosen) { try { localStorage.setItem('assay-site', chosen); } catch {} history.replaceState(null, '', location.pathname + location.hash); }
   const back = takeSessionFromUrl();
   if (back?.type === 'recovery') { show('setPasswordView'); return; }
   const signedIn = !!session();

@@ -13,17 +13,22 @@ const DAY = 86400, RANK = { crit: 0, warn: 1, attn: 2 };
 // One id for one thing, however a page words it ("A1:Service" and "A1:service").
 const idOf = s => issueKey(s).replace(/:service$/i, ':service');
 
+// What was marked done in the last week, by the id of what it was about. It stays off the list unless it has got worse since.
+const doneLately = (work, now) => new Map(work.filter(w => w.state === 'done' && w.issue && now - w.closedAt < 7 * DAY).map(w => [idOf(w.issue), w]));
+const stillDone = (was, i) => !!was && !(RANK[i.sev] < RANK[was.sev || 'crit']);
+
 // issues: rankIssues(rows, { every: true }). orders, lines: [{ id, name?, sev, fact, href }]. services: followupsFrom()'s service
 // rows. rules: to-dos the site's rules made, [{ key, id? (the problem it is about), sev, title, fact, href }]. suggestions: those still
 // waiting. work: the tasks. checking: ids of problems whose repair is being checked. skip: ids someone closed as no problem.
 // standing: where the findings record has a problem (its id to the finding's state), when a page has read it; a problem nobody has
-// said anything about is new. now: seconds.
-export function inbox({ issues = [], orders = [], lines = [], services = [], rules = [], suggestions = [], work = [], checking = [], skip = [], standing = null, info = [], now = 0 } = {}) {
+// said anything about is new. kept: open findings this week's readings no longer flag (ledger.mjs keptOpen()). now: seconds.
+export function inbox({ issues = [], orders = [], lines = [], services = [], rules = [], suggestions = [], work = [], checking = [], skip = [], standing = null, kept = [], info = [], now = 0 } = {}) {
   const items = new Map(), put = it => { const id = idOf(it.id); if (!items.has(id)) items.set(id, { ...it, id, nth: items.size }); };
   for (const i of issues) {
     const href = findingHref(i.id), said = href ? textFor(i.title, { cause: i.cause, detail: i.fact }) : null;
     put({ id: i.id, source: /:service$/i.test(i.id) ? 'service' : 'check', sev: i.sev, subject: i.subject, name: i.name, title: i.says || i.title, next: said?.next || '', fact: said ? readingOf(i.fact, said) : i.fact, href, check: i.title });
   }
+  for (const k of kept) put({ id: k.id, source: 'check', sev: k.sev, subject: k.subject, name: k.name, title: k.says, next: k.next, fact: k.fact, href: findingHref(k.id), check: k.title });
   for (const o of orders) put({ ...o, id: `order:${o.id}`, source: 'order', title: 'The order will be late' });
   for (const l of lines) put({ ...l, id: `line:${l.id}`, source: 'line', name: l.name || l.id, title: 'It is behind its target' });
   for (const s of services) if (s.subject) put({ id: `${s.subject}:service`, source: 'service', sev: s.overdue ? 'crit' : 'attn', subject: s.subject, name: s.name, title: s.overdue ? 'Service overdue' : 'Service due', fact: s.detail, href: s.href });
@@ -32,13 +37,13 @@ export function inbox({ issues = [], orders = [], lines = [], services = [], rul
   for (const s of suggestions) { const on = s.issue && items.get(idOf(s.issue)); if (on) on.suggestion ||= s; else if (!s.issue || !closed.has(idOf(s.issue))) waits.push(s); }
 
   const out = { action: [], review: [], approval: [], hand: [], info }, taken = taskOn(work), inCheck = new Set(checking.map(idOf));
-  const settled = new Map(work.filter(w => w.state === 'done' && w.issue && now - w.closedAt < 7 * DAY).map(w => [idOf(w.issue), w]));
+  const settled = doneLately(work, now);
   for (const i of [...items.values()].sort((a, b) => RANK[a.sev] - RANK[b.sev])) {
     const task = taken(i.id); if (isFinding(i)) i.stands = task ? 'approved' : inCheck.has(i.id) ? 'checking' : standing?.get(i.id) || 'new';
     const was = (!i.check || i.source === 'service') && settled.get(i.id);   // a service the floor ranks has a check's name too
     if (task) out.hand.push({ ...i, task, owner: task.owner || '' });
     else if (inCheck.has(i.id)) out.hand.push({ ...i, checking: true, owner: '' });
-    else if (was && !(RANK[i.sev] < RANK[was.sev || 'crit'])) continue;
+    else if (stillDone(was, i)) continue;
     else out[i.sev === 'crit' ? 'action' : 'review'].push(i);
   }
   for (const t of fixedTasks(work, [...items.keys(), ...skip], now)) out.review.push({ id: `fixed:${t.id}`, source: 'fixed', sev: 'ok', name: '', title: t.title, fact: 'The readings no longer show this. Close the task if the work is done.', href: t.href, task: t });
@@ -67,14 +72,15 @@ export const countsText = c => [[c.action, 'to act on'], [c.review, 'to review']
 
 const titleOf = i => i.name ? `${i.title}, ${i.name}` : i.title;
 // Someone takes an item on: one task for it. action: what they will do, when they changed what was suggested.
-export function takeUp(work, item, { by, now, owner = '', due = '', action = null }) {
+export function takeUp(work, item, { by, now, owner = '', due = '', action = null, eur }) {
   const s = item.suggestion, what = action ?? (s?.action || item.next || '');
-  if (s) return approve(work, { ...s, says: null, title: titleOf(item), action: what, href: item.href, issue: s.issue || null }, { by, now, owner, due });
-  return addTask(work, { title: titleOf(item), action: what, owner, due, href: item.href, issue: item.id, sev: item.sev }, { by, now });
+  if (s) return approve(work, { ...s, says: null, title: titleOf(item), action: what, href: item.href, issue: s.issue || null }, { by, now, owner, due, eur });
+  return addTask(work, { title: titleOf(item), action: what, owner, due, href: item.href, issue: item.id, sev: item.sev, eur }, { by, now });
 }
 // Marks an order, a line, a service or a rule's to-do as dealt with, without a task in between. One someone has a task for already
-// has that task closed.
+// has that task closed. null when it was marked done meanwhile.
 export function settle(work, item, { by, now }) {
-  const has = openFor(work, { issue: item.id }), list = has ? work : takeUp(work, { ...item, suggestion: null }, { by, now });
+  const has = openFor(work, { issue: item.id }); if (!has && stillDone(doneLately(work, now).get(idOf(item.id)), item)) return null;
+  const list = has ? work : takeUp(work, { ...item, suggestion: null }, { by, now });
   return closeTask(list, (has || list[0]).id, { by, now });
 }

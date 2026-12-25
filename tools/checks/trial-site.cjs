@@ -12,6 +12,7 @@ const PAGES = ['overview', 'agent', 'agent/new', 'tasks', 'map', 'fleet', 'produ
   'scorecard', 'rules', 'apps', 'connections', 'explore', 'reports', 'parts', 'settings', 'connect', 'worklog', 'dayone', 'notes', 'why', 'robots', 'definitions'];
 const BAD = [/\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b/, /(?<![\d.,])1 (?:robots|machines|orders|jobs|parts|days|hours|weeks|minutes|stops|findings|tasks|checks|reports|notes|alerts|times|people|things)\b|\ball 1\b/i, /\b20\d\d-\d\d-\d\d\b/];
 // With one robot there is no line, no total beside its own figure, and the Line page only says that it needs two robots.
+// The stage `answered` has two.
 const ALONE = /last robot (?:on|in) the line|(?<!last one )\bon the line\b|\bthe Line page\b|\btwo robots\b(?! or more)|\ball (?:the )?robots\b|\bsum of the rows\b|\bbusiest area\b/i, ALONE_OK = ['line', 'connect'];
 const bad = (t, list = BAD) => { for (const re of list) { const m = re.exec(t); if (m) return `"${m[0]}" in "${t.slice(Math.max(0, m.index - 50), m.index + 40).replace(/\s+/g, ' ').trim()}"`; } return ''; };
 
@@ -26,7 +27,7 @@ async function visit(b, stage, phone) {
     await p.waitForFunction(() => { const m = document.querySelector('main'); return m?.querySelector('h1') && !m.querySelector('[aria-busy="true"], .loading, .skel'); }).catch(() => {}); await p.waitForTimeout(160);
     const r = await p.evaluate(vw => ({ h1: document.querySelector('main h1')?.innerText.trim(), text: document.body.innerText, over: document.documentElement.scrollWidth - vw }), w); views++;
     ok(r.h1, `${tag} ${page}: has a heading`); ok(!bad(r.text), `${tag} ${page}: ${bad(r.text)}`);
-    if (!ALONE_OK.includes(page)) ok(!bad(r.text, [ALONE]), `${tag} ${page}, for one robot: ${bad(r.text, [ALONE])}`);
+    if (!ALONE_OK.includes(page) && stage !== 'answered') ok(!bad(r.text, [ALONE]), `${tag} ${page}, for one robot: ${bad(r.text, [ALONE])}`);
     const drawn = /Stops per day[^:]*: (\d+)/.exec(r.text), said = /\nStops\n(\d+)/.exec(r.text); if (drawn && said) ok(drawn[1] === said[1], `${tag} ${page}: ${said[1]} stops, but ${drawn[1]} drawn by day`); ok(r.over <= 0, `${tag} ${page}: ${r.over}px too wide`);
     if (errs.length) { ok(false, `${tag} ${page}: ${errs.join(' | ').slice(0, 300)}`); errs.length = 0; }
   }

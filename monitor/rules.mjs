@@ -198,17 +198,25 @@ export const MIN_CYCLES = 10, MIN_GRIPS = 10;
 
 // The monitor uploads only what an hour flagged (agent.mjs), so on an uploaded hour a check with no entry was judged and
 // found normal, if the hour could judge it, by the conditions the monitor and findings() use. Demo hours keep their ok
-// entries and carry no `baseline`, so nothing is read into them.
-export function judgedNormal(h, check) {
-  const s = h.summary;
-  if (!h.baseline || !s) return false;
-  if (check === 'Joint temperature' || check === 'Safety stops') return true;
+// entries and carry no `baseline`, so nothing is read into them. An idle robot is cool and doesn't stop, so an idle hour
+// says nothing about its temperature or its stops. Idle is no cycle found and the program not running: a robot that never
+// rests at one pose has no cycles the monitor can find, and works all the same. Time producing is judged whenever the robot is switched on.
+export const idle = h => h.summary?.cycles?.length === 0 && !(h.summary.productiveShare > 0);
+// The same, for a robot whose hours are held: once it shows a cycle in any of them, an hour with none is idle, whatever its program
+// did, because a program left running over the weekend only waits. hours: all that are held. Returns the test for one hour.
+export const idleOf = hours => hours.some(h => h.summary?.cycles?.length > 0) ? h => h.summary?.cycles?.length === 0 : idle;
+// An hour counts as running when the robot sent data and didn't stand still in it: the test for one hour, as idleOf().
+export const ranOf = hours => { const still = idleOf(hours); return h => h.summary?.samples > 0 && !!h.summary.cycles && !still(h); };
+// Whether an hour could have shown a problem on a check, so that showing none says something. cycles, grips: the least it takes, for
+// an hour judged alone; hours judged together need one of each.
+export const NEEDS_CYCLES = /^(Cycle time|Grip time|Vacuum at pick|Joint currents|.* joint current)$/;
+export function couldShow(h, check, still = idle, { cycles = MIN_CYCLES, grips = MIN_GRIPS } = {}) {
+  const s = h.summary; if (!s) return false;
   if (check === 'Time producing') return s.productiveShare != null;
-  if (h.baseline === 'building' || !(s.cycles?.length >= MIN_CYCLES)) return false;
-  if (check === 'Grip time') return s.grips?.length >= MIN_GRIPS;
-  if (check === 'Vacuum at pick') return s.vacuum?.length >= MIN_GRIPS;
-  return check === 'Cycle time' || check === 'Joint currents' || / joint current$/.test(check);
+  if (!NEEDS_CYCLES.test(check)) return !!s.cycles && !still(h);
+  return s.cycles?.length >= cycles && (check === 'Grip time' ? s.grips?.length >= grips : check === 'Vacuum at pick' ? s.vacuum?.length >= grips : true);
 }
+export const judgedNormal = (h, check) => !!h.baseline && !(h.baseline === 'building' && NEEDS_CYCLES.test(check)) && couldShow(h, check);
 
 // Compares a period against a baseline period from the same robot and program.
 export function findings(baseline, now) {

@@ -94,9 +94,19 @@ function trim(items) {
 const newId = now => `w${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
-export function approve(items, s, { by, now, owner = '', due = '' }) {
+// What a repair will cost, as typed: a plain number of euro, or nothing. A manager with a spending limit has to give it
+// (supabase/team.sql), so anything else is refused rather than dropped.
+export function costOf(v) {
+  const s = String(v ?? '').trim();
+  if (!s) return undefined;
+  if (!/^\d{1,9}(\.\d+)?$/.test(s)) throw new Error('Give the cost as a number in euro, such as 250 or 250.50, with no commas or signs.');
+  return Number(s);
+}
+
+export function approve(items, s, { by, now, owner = '', due = '', eur }) {
+  const cost = costOf(eur);
   const t = { id: newId(now), key: s.key, title: clean(named(s), 160), action: clean(s.action, 300), href: s.href || null, source: 'halberd',
-    by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80), due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(s.issue && { issue: clean(s.issue, 160) }) };
+    by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80), due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(s.issue && { issue: clean(s.issue, 160) }), ...(cost !== undefined && { eur: cost }) };
   return trim([t, ...items.filter(i => i.key !== s.key)]);
 }
 
@@ -109,13 +119,13 @@ export function dismiss(items, s, { by, now, reason = '' }) {
 
 // issue: the floor issue the task is for (engine/issues.js id, "robot:check"), so the task can be followed until the
 // readings no longer show it (fixedTasks).
-// action: what to do, when the title says what is wrong.
-export function addTask(items, { title, action = '', owner = '', due = '', href = null, issue = '', sev = '' }, { by, now }) {
+// action: what to do, when the title says what is wrong. eur: what the repair will cost (costOf).
+export function addTask(items, { title, action = '', owner = '', due = '', href = null, issue = '', sev = '', eur = '' }, { by, now }) {
   const t = clean(title, 160);
   if (!t) throw new Error('A task needs a title.');
-  const is = clean(issue, 160), act = clean(action, 300);
+  const is = clean(issue, 160), act = clean(action, 300), cost = costOf(eur);
   return trim([{ id: newId(now), title: t, ...(act && { action: act }), href, source: 'person', by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80),
-    due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(is ? { issue: is } : {}), ...(sev && { sev }) }, ...items]);
+    due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(is ? { issue: is } : {}), ...(sev && { sev }), ...(cost !== undefined && { eur: cost }) }, ...items]);
 }
 
 // Whose open task a problem is: returns a function from the problem's id, as the floor or the record words it, to its task.

@@ -1,9 +1,10 @@
 // The same next step on every page (monitor/nextstep.mjs): a problem goes from the Overview to a recorded repair in six presses
 // or fewer without leaving it; the card, the panel, the map, the robot's pages, Today and Tasks word the step the same way; each
-// panel has one solid button; Escape steps back and focus returns. usage: node tools/checks/nextstep.cjs http://127.0.0.1:8130/
+// panel has one solid button; Escape steps back and focus returns. usage: node tools/checks/nextstep.cjs http://127.0.0.1:8130/ [2/3]
+// 2/3 runs the second third of the named parts, so three can run side by side; without it every part runs.
 const { chromium } = require('playwright'); const { STAGES, signIn } = require('./trial-backend.cjs');
 const L = process.argv[2] || 'http://127.0.0.1:8130/', SHOP = '20225300417', ISSUE = `${SHOP}:Safety stops`;
-let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c ? 'ok' : 'FAIL'}  ${m}${c ? '' : ` ${extra}`}`); };
+let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c ? 'ok' : 'FAIL'}  ${m}${c ? '' : ` ${extra}`}`); };
 (async () => {
   const b = await chromium.launch(), all = [];
   const open = async (demo = '1', width = 1440) => { const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', hasTouch: width < 700 }), p = await c.newPage(); p.errs = []; p.setDefaultTimeout(8000); all.push(p);
@@ -34,9 +35,10 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
 
   // What can go wrong. These windows are not in the last "no errors": the failures made here are logged by the browser.
   const spare = async ({ width = 1440, demo = '1', trial = null, block = null } = {}) => { const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', hasTouch: width < 700 });
-    if (trial) await signIn(c, trial); if (block) await c.route(block, r => r.abort()); const p = await c.newPage(); p.errs = []; p.setDefaultTimeout(8000); p.on('pageerror', e => p.errs.push(e.message));
+    const row = trial && await signIn(c, trial); if (block) await c.route(block, r => r.abort()); const p = await c.newPage(); p.errs = []; p.row = row;   // row: the site as the pretend server has it
+    p.setDefaultTimeout(8000); p.on('pageerror', e => p.errs.push(e.message));
     await p.goto(`${L}app/${trial ? '' : `?demo=${demo}`}#/overview`); await p.waitForSelector('#ovMargin .nyi'); await p.waitForTimeout(600); return p; };
-  const dialogs = p => p.locator('dialog[open]').count(), wait = p => p.waitForTimeout(500), part = async (name, fn) => { try { await fn(); } catch (e) { ok(false, name, e.message.split('\n')[0]); } };
+  const dialogs = p => p.locator('dialog[open]').count(), wait = p => p.waitForTimeout(500), [K, N] = (process.argv[3] || '1/1').split('/').map(Number), part = async (name, fn) => { if (turn++ % N !== K - 1) return; try { await fn(); } catch (e) { ok(false, name, e.message.split('\n')[0]); } };
 
   // Saving fails (the practice customer, with no way to the database's save).
   await part('saving fails', async () => {
@@ -407,6 +409,75 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
   await part('Dismiss that is not saved', async () => {
     const d = await spare({ trial: await pair() }); await go(d, 'tasks'); await noSave(d); await d.locator('[data-dismiss]').first().click(); await d.locator('.nysno[type=submit]').click(); await d.waitForTimeout(900);
     ok(/Not saved/.test(await said(d)), 'Dismiss on Tasks says when it is not saved', await said(d)); ok(!d.errs.length, 'and nothing is left uncaught', d.errs[0]); await d.context().close();
+  });
+
+  // A form drawn before a save landed, a window closed while it saves, a second press, and leaving with a save on its way.
+  const kept = s => (s.row.settings.work || []).map(t => `${t.title}/${t.state}`), addOne = async (s, title) => { await s.click('#wkAddBtn'); await s.fill('#wkAdd [name=title]', title); await s.click('#wkAdd [type=submit]'); };
+  await part('Settings drawn before a save landed', async () => {
+    const d = await slowSite(); await go(d, 'tasks'); await d.slow(); await addOne(d, 'Sweep up'); await go(d, 'settings'); await d.waitForTimeout(2200); await d.fill('[name=priceEurPerKwh]', '0.31'); await d.locator('#settingsForm').evaluate(f => f.requestSubmit()); await d.waitForTimeout(2200);
+    ok(kept(d).join() === 'Sweep up/open' && d.row.settings.priceEurPerKwh === 0.31, 'saving Settings keeps a task saved since the form was drawn', `${kept(d)} ${d.row.settings.priceEurPerKwh}`);
+    await d.fill('[name=priceEurPerKwh]', ''); await d.locator('#settingsForm').evaluate(f => f.requestSubmit()); await d.waitForTimeout(2200); ok(d.row.settings.priceEurPerKwh === undefined && kept(d).length === 1, 'and a field put back as it was is saved too', `${d.row.settings.priceEurPerKwh}`);
+    await go(d, 'settings'); await d.fill('[name=labourEurPerHour]', '41'); await d.locator('#settingsForm').evaluate(f => f.requestSubmit()); await d.waitForTimeout(100); await leave(d, 'money'); await d.click('dialog[open] [value=yes]'); await d.waitForSelector('#moneyForm'); const was = await d.inputValue('#moneyForm [name=labour]'); await d.waitForTimeout(2200);
+    if (await d.locator('#moneyForm').count()) { await d.locator('#moneyForm').evaluate(f => f.requestSubmit()); await d.waitForTimeout(2200); ok(d.row.settings.labourEurPerHour === 41, 'nor does Money put back an old labour rate', `${was} ${d.row.settings.labourEurPerHour}`); } else ok(false, 'Money was left'); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
+  });
+  await part('a repair while it saves', async () => {
+    const at = Math.floor(Date.now() / 1000), site = await STAGES.trial(); site.settings.work = [{ id: 'w1', title: 'Safety stops', issue: ISSUE, source: 'person', by: 'x', at: at - 600, state: 'open' }];
+    const d = await spare({ trial: site }); await d.context().route('**/rpc/monitor_save_settings', async r => { await new Promise(x => setTimeout(x, 2500)); await r.fallback(); }); await go(d, 'tasks'); await d.locator('[data-close="w1"], .wk-row[data-item] .nstep').first().click(); await d.locator('dialog.fixdlg input[name=what]').nth(1).check(); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(200);
+    await d.locator('dialog.fixdlg .askrow .secondary').click({ force: true, timeout: 1000 }).catch(() => {}); for (let i = 0; i < 3; i++) { await d.keyboard.press('Escape'); await d.waitForTimeout(120); } ok(await dialogs(d) === 1, 'the repair\'s window stays open while it saves, whatever is pressed');
+    await d.waitForTimeout(3000); ok(!(await dialogs(d)) && (d.row.settings.fixes || []).length === 1 && kept(d).join() === 'Safety stops/done', 'then it closes, with one repair', `${(d.row.settings.fixes || []).length} ${kept(d)}`); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
+    const f = await spare(); await f.click(PICK); await f.click('#ovCard .nstep'); await f.click('dialog [data-answer=right]'); await wait(f); await f.click('#ovCard .nstep'); await f.waitForSelector('dialog.fixdlg[open]'); await f.keyboard.press('Escape'); await wait(f); ok(!(await dialogs(f)), 'Escape still closes it before it saves'); await f.context().close();
+  });
+  await part('a service marked done twice', async () => {
+    const site = await STAGES.trial(); site.settings.service = { everyHours: 60 }; const d = await spare({ trial: site }), n = []; d.on('request', r => { if (/monitor_log_activity/.test(r.url()) && r.method() === 'POST') n.push(1); }); await d.context().route('**/rpc/monitor_save_settings', async r => { await new Promise(x => setTimeout(x, 2000)); await r.fallback(); });
+    await go(d, 'today'); const id = await d.locator('.todo [data-todo$=":service"]').first().getAttribute('data-todo'); await d.click(`[data-todo="${id}"]`); await d.waitForTimeout(100); await go(d, 'tasks'); await d.locator(`.wk-row[data-item="${id}"]`).locator('[data-next=settle], [data-settle]').first().click(); await d.waitForTimeout(5500);
+    ok(kept(d).length === 1 && n.length === 1, 'done on Today, then on Tasks while it saves: one entry, one line in the log', `${kept(d)} ${n.length}`); ok(/changed since/.test(await said(d)), 'and the second press says it has changed', await said(d)); await d.context().close();
+  });
+  await part('leaving while a save is on its way', async () => {
+    const d = await slowSite(), asked = []; d.on('dialog', q => { asked.push(q.type()); q.dismiss(); }); const pick = v => d.evaluate(x => { const e = document.getElementById('sitePick'); e.value = x; e.dispatchEvent(new Event('change')); }, v);
+    await go(d, 'tasks'); await d.slow(); await addOne(d, 'Sweep up'); await d.waitForTimeout(100); await d.locator(`.wk-row[data-item="${ISSUE}"] .nstep`).click(); await d.click('dialog [data-answer=right]'); await d.waitForTimeout(100);
+    d.evaluate(() => location.reload()).catch(() => {}); await d.waitForTimeout(500); ok(asked.join() === 'beforeunload', 'a reload asks first', asked.join()); const mine = await d.evaluate(() => document.getElementById('sitePick')?.value); await pick('demo'); await d.waitForTimeout(500); ok(asked.length === 2, 'so does another factory', asked.join());
+    ok(!/demo=/.test(d.url()) && mine !== 'demo' && await d.evaluate(() => document.getElementById('sitePick')?.value) === mine, 'and staying leaves the factory as it was', d.url()); await d.waitForTimeout(3600); ok(kept(d).length === 2, 'both saves then land', kept(d).join()); await d.reload(); await d.waitForSelector('#page h1'); ok(asked.length === 2, 'and nothing is asked once they have', asked.join()); await d.context().close();
+    const two = await spare({ trial: await STAGES.trial() }), q = []; two.on('dialog', x => { q.push(1); x.accept(); }); await two.context().route('**/rest/v1/monitor_sites**', r => r.request().method() === 'OPTIONS' ? r.fallback() : r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify([two.row, { ...two.row, id: 'site-2', name: 'Second site' }]) }));
+    await two.reload(); await two.waitForSelector('#page h1'); await wait(two); await go(two, 'tasks'); await two.evaluate(() => { const e = document.getElementById('sitePick'); e.value = 'site-2'; e.dispatchEvent(new Event('change')); }); await two.waitForTimeout(2500); await two.waitForSelector('#page h1');
+    ok(!q.length && await two.evaluate(() => `${document.getElementById('sitePick').value} ${localStorage.getItem('assay-site')} ${location.search}${location.hash}`) === 'site-2 site-2 #/tasks', 'another factory still opens, on the same page, with nothing asked', `${q.length} ${two.url()}`); await two.context().close();
+  });
+  await part('the TV board\'s refresh', async () => {
+    const d = await spare({ trial: await STAGES.trial() }); await d.addInitScript(() => { const s = window.setInterval; window.setInterval = (f, ms, ...a) => s(f, ms === 3e5 ? 1200 : ms, ...a); }); await d.reload(); await d.waitForSelector('#page h1'); await wait(d);
+    await go(d, 'tasks'); await addOne(d, 'Sweep up'); await wait(d); await go(d, 'tv'); await d.waitForTimeout(3000); ok(await d.locator('#tvClock').count() === 1, 'the board is still there after a refresh'); await go(d, 'tasks'); await addOne(d, 'Second'); await wait(d); ok(kept(d).length === 2, 'what was saved before the TV board refreshed is kept by the next save', kept(d).join()); ok(!d.errs.length, 'no uncaught error', d.errs[0]);
+    await go(d, 'tv'); await d.context().route('**/rest/v1/monitor_uploads**', async r => { await new Promise(x => setTimeout(x, 900)); await r.fallback(); }); await d.waitForTimeout(1500); await leave(d, 'map'); const over = await mapStays(d, 2600); ok(!over, 'and a refresh that ends after the board was left is not drawn over the map', over); await d.context().close();
+  });
+  await part('Dismiss pressed twice', async () => {
+    const d = await spare({ trial: await pair() }), n = []; d.on('request', r => { if (/monitor_log_activity/.test(r.url()) && r.method() === 'POST') n.push(1); }); await go(d, 'tasks'); await d.context().route('**/rpc/monitor_save_settings', async r => { await new Promise(x => setTimeout(x, 800)); await r.fallback(); });
+    await d.locator('[data-dismiss]').first().click(); await d.locator('.nysno[type=submit]').evaluate(b => { b.click(); b.click(); }); await d.waitForTimeout(2600); ok(n.length === 1, 'Dismiss pressed twice is dismissed once', `${n.length}`); await d.context().close();
+  });
+
+  await part('a repair whose log line gets no answer', async () => {
+    const at = Math.floor(Date.now() / 1000), site = await STAGES.trial(); site.settings.work = [{ id: 'w1', title: 'Safety stops', issue: ISSUE, source: 'person', by: 'x', at: at - 600, state: 'open' }];
+    const d = await spare({ trial: site }); await d.context().route('**/rpc/monitor_log_activity', r => r.request().method() === 'POST' ? undefined : r.fallback()); await go(d, 'tasks'); await d.locator('[data-close="w1"], .wk-row[data-item] .nstep').first().click(); await d.locator('dialog.fixdlg input[name=what]').nth(1).check(); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(3000);
+    ok(!(await dialogs(d)) && (d.row.settings.fixes || []).length === 1, 'its window closes once it is saved', `${await dialogs(d)} ${(d.row.settings.fixes || []).length}`); ok(/Recorded/.test(await said(d)) && !/Not saved/.test(await said(d)), 'and it is said to be recorded', await said(d)); await d.context().close();
+  });
+  await part('a repair recorded on a timeline', async () => {
+    const at = Math.floor(Date.now() / 1000), site = await STAGES.trial(); site.settings.work = [{ id: 'w1', title: 'Safety stops', issue: ISSUE, source: 'person', by: 'x', at: at - 600, state: 'open' }];
+    const d = await spare({ trial: site }); await d.context().route('**/rpc/monitor_log_activity', async r => { await new Promise(x => setTimeout(x, 300)); await r.fallback(); }); await go(d, `robot/${SHOP}/timeline`);
+    await d.locator('#page .nstep').first().click(); await d.locator('dialog.fixdlg input[name=what]').nth(1).check(); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(1500);
+    ok(/Repaired: /.test(await text(d, '#page')), 'a repair recorded on a robot\'s timeline shows there at once', (await text(d, '#page')).slice(0, 300)); await d.context().close();
+  });
+  await part('leaving the TV board', async () => {
+    const d = await spare({ trial: await STAGES.trial() }), asked = []; d.on('dialog', q => { asked.push(q.type()); q.accept(); }); await d.addInitScript(() => { const s = window.setInterval; window.setInterval = (f, ms, ...a) => s(f, ms === 3e5 ? 800 : ms, ...a); }); await d.reload(); await d.waitForSelector('#page h1'); await wait(d);
+    let reads = 0; await d.context().route(/monitor_sites\?select=settings/, async r => { reads++; await new Promise(x => setTimeout(x, 3000)); await r.fallback().catch(() => {}); }); await go(d, 'tv'); await d.click('#page h1'); await d.waitForTimeout(1800); await d.reload(); ok(reads && !asked.length, 'nothing is asked while it only reads', `${reads} ${asked.join()}`); await d.context().close();
+  });
+  await part('Settings saved twice after another page', async () => {
+    const site = await STAGES.trial(); site.settings.labourEurPerHour = 35; const d = await spare({ trial: site }); await go(d, 'money'); await d.waitForSelector('#moneyForm'); await d.context().route('**/rpc/monitor_save_settings', async r => { await new Promise(x => setTimeout(x, 1200)); await r.fallback(); });
+    await d.fill('#moneyForm [name=labour]', '41'); await d.locator('#moneyForm').evaluate(f => f.requestSubmit()); await d.waitForTimeout(80); await go(d, 'settings'); const drew = await d.inputValue('#settingsForm [name=labourEurPerHour]'); await d.waitForTimeout(1500);
+    ok(await d.locator('#settingsForm').count() === 1, 'figures saved slowly on Money are not drawn over Settings'); ok(/Figures saved/.test(await said(d)), 'and are said to be saved', await said(d)); if (!(await d.locator('#settingsForm').count())) { await d.context().close(); return; }
+    const save = async v => { await d.fill('[name=priceEurPerKwh]', v); await d.locator('#settingsForm').evaluate(f => f.requestSubmit()); await d.waitForTimeout(1700); return `${d.row.settings.labourEurPerHour} ${d.row.settings.priceEurPerKwh}`; };
+    const one = await save('0.31'), two = await save('0.32'); ok(drew === '35' && one === '41 0.31' && two === '41 0.32', 'Settings saved twice keeps the labour rate set on Money', `${drew}, ${one}, ${two}`);
+    await d.fill('[name=hookChat]', 'https://hooks.slack.com/services/x'); await d.click('#hookTest'); await d.waitForTimeout(1700); const three = await save('0.33'); ok(three === '41 0.33' && d.row.settings.hooks?.chat, 'and so does a save after "Send a test"', three); await d.context().close();
+  });
+  await part('signing out with a save that fails', async () => {
+    const d = await spare({ trial: await STAGES.trial() }); d.on('dialog', q => q.accept()); await go(d, 'tasks'); let n = 0; await d.context().route('**/rpc/monitor_save_settings', async r => { n++; await new Promise(x => setTimeout(x, 1200)); await r.abort(); }); await addOne(d, 'Sweep up'); await d.waitForTimeout(80); await go(d, 'account'); await d.click('#signOut'); await d.waitForTimeout(2200);
+    const inn = () => d.evaluate(() => !!JSON.parse(localStorage.getItem('assay-session'))); ok(n === 1 && await d.locator('#signOut').count() === 1 && /press Sign out again/.test(await said(d)), 'it stays on the page and says a change was not saved', await said(d)); ok(await inn(), 'still signed in');
+    await d.evaluate(() => { window.stays = 1; }); if (await d.locator('#signOut').count()) await d.click('#signOut'); await d.waitForTimeout(1500); ok(!(await d.evaluate(() => window.stays)), 'pressing it again signs out'); await d.context().close();
   });
 
   const errs = all.flatMap(x => x.errs); ok(!errs.length, 'no errors', errs[0]);

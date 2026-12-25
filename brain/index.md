@@ -38,6 +38,7 @@
 - [[inbox]]
 - [[next-step]]
 - [[quality]]
+- [[dashboards]]
 - [[checks]]
 - [[jobs]]
 - [[stock]]
@@ -45,3 +46,4 @@
 - [[profit]]
 - [[flow]]
 - [[demo-examples]]
+- [[readers]]

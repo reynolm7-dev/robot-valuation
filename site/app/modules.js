@@ -12,8 +12,8 @@ export const MODULES = [
   { key: 'quality', label: 'Quality', group: 'records', load: () => import('./quality-page.js') },
   { key: 'profit', label: 'Profit', group: 'records', load: () => import('./profit-page.js'), real: true },
   { key: 'people', label: 'People', group: 'records', load: () => import('./people-page.js') },
-  { key: 'dashboards', label: 'Dashboards', group: 'agent', load: () => import('./dashboards-page.js') },
-  { key: 'readers', label: 'Readers', group: 'setup', load: () => import('./readers-page.js') },
+  { key: 'dashboards', label: 'Dashboards', group: 'agent', load: () => import('./dashboards-page.js'), real: true },
+  { key: 'readers', label: 'Readers', group: 'setup', real: true, load: () => import('./readers-page.js') },
 ];
 export const moduleOf = key => MODULES.find(m => m.key === key);
 // Which of them this site can use. records: whether its database can hold their records (data.keeps, set when the site loads).

@@ -9,7 +9,7 @@ import { siteFindings } from './findings.js';
 import { findingHref, sayCheck } from './engine/steps.js';
 import { chainHtml } from './connect-art.js';
 import { session, signOut, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
+import { listSites, reportHtml, saveSettings, saveCause, saveReason, saveList, saved, refreshSite, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot } from './engine/analyse.js';
 import { siteSettings, shiftAt, shiftSpan, spanName, localHour, WEEKDAYS } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
@@ -705,6 +705,7 @@ function trialPage() {
   if (!score) return page('<p><a href="#/reports">Back to reports</a></p><h1>Trial scorecard</h1><p>No data yet. The scorecard starts with the first hourly summary.</p>', 'reports');
   page(`<p><a href="#/reports">Back to reports</a></p><h1>Trial scorecard</h1>
 <p class="lead">What Halberd found since it started, what your team explained, and the last week against the first. Print it, or save it as a PDF for whoever decides on keeping Halberd.</p>
+<p><a href="#/dashboards/pilot">Open the pilot report</a>: what the four weeks found, did and proved, with the factory's answers, on one or two pages.</p>
 <div class="row inputs"><button id="printTrial">Print or save as PDF</button></div>
 <iframe id="trialFrame" class="report" title="Trial scorecard" sandbox="allow-same-origin allow-modals"></iframe>`, 'reports');
   $('trialFrame').srcdoc = renderTrial({ site: state.data.name, timezone: state.site.timezone, demo: !!state.data.demo, eurPerPart: eurPart(), score });
@@ -794,7 +795,7 @@ async function tvPage() {
   clearInterval(tvState.timer);
   if (!state.data.demo) tvState.timer = setInterval(async () => {
     if (!location.hash.startsWith('#/tv')) return tvStop();
-    try { const site = state.sites.find(x => x.id === state.data.id); if (site) { useData(await loadSite(site)); tvRender(); } } catch { /* keep the last board; try again next time */ }
+    try { await refreshSite(state.data); useData(state.data); if (location.hash.startsWith('#/tv')) tvRender(); } catch { /* keep the last board; try again next time */ }
   }, 5 * 60e3);
 }
 
@@ -1022,7 +1023,8 @@ function reportsPage() {
   const weeks = [...new Set(all.map(r => r.week_ending))].sort().reverse();
   page(`<h1>Reports</h1>
 <p class="lead">One report a robot a week: findings against its normal, production by shift, wear, energy and stops. ${state.data.demo ? 'In the demo they are made in your browser from the simulated data.' : 'Share one with your integrator through a private link that expires.'}</p>
-<div class="printset"><a class="printcard" href="#/handover"><b>Shift handover sheet</b><span>One page for the next shift: what needs looking at and the stops.</span></a>
+<div class="printset"><a class="printcard" href="#/dashboards/pilot"><b>Pilot report</b><span>What the trial found, what your team said, what was repaired and whether it held. To print.</span></a>
+<a class="printcard" href="#/handover"><b>Shift handover sheet</b><span>One page for the next shift: what needs looking at and the stops.</span></a>
 ${inTrial() ? '<a class="printcard" href="#/dayone"><b>Day 1 email</b><span>The first full shift written up for your trial contact, with the most surprising number picked out.</span></a>' : ''}
 ${inTrial() ? '<a class="printcard" href="#/trial"><b>Trial scorecard</b><span>For whoever decides on keeping Halberd: what it found since it started, and the last week against the first.</span></a>'
   : '<a class="printcard" href="#/month"><b>Monthly summary</b><span>One page for the owner: four weeks of output and what the lost time cost.</span></a>'}
@@ -1120,7 +1122,8 @@ function setupCheck(s) {
 <ul class="setlist">${items.map(([k, ok, to, why]) => `<li><span class="lvl ${ok ? 'ok' : 'watch'}">${mark(ok ? 'ok' : 'watch')} ${ok ? 'Set' : 'Missing'}</span> <a href="#/settings" data-to="${to}">${esc(k)}</a> <span class="small muted">${esc(why)}</span></li>`).join('')}</ul></div>`;
 }
 function settingsPage(to) {
-  const s = state.data.settings, shifts = [...(s.shifts || []), {}, {}, {}, {}].slice(0, 4), spares = [...(s.spares || []), {}, {}, {}].slice(0, 3);
+  let s = state.data.settings;   // what the form shows; after each save here, what it saved, so another page's change is not taken for its own
+  const shifts = [...(s.shifts || []), {}, {}, {}, {}].slice(0, 4), spares = [...(s.spares || []), {}, {}, {}].slice(0, 3);
   const hourOpts = v => (v ? '' : '<option value="" selected>--:--</option>') + Array.from({ length: 25 }, (_, h) => { const t = `${String(h).padStart(2, '0')}:00`; return `<option${t === v ? ' selected' : ''}>${t}</option>`; }).join('');
   const order = state.robots.map(r => r.serial);
   page(`<h1>Settings</h1>
@@ -1187,6 +1190,7 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 </div>
 <p id="hookChatNote" class="small muted">Teams: a Workflows "post to a channel when a webhook request is received" address. Slack: an incoming webhook. Google Chat: a space webhook.</p>
 <p id="hookWoNote" class="small muted">Halberd posts JSON with a title, a description, priority "high", the robot and the checks. Most maintenance systems, or Zapier and Make, can turn that into a work order.</p>
+<p class="small muted">Every member of this site can read these addresses.</p>
 <p class="row"><button type="button" id="hookTest" class="secondary">Send a test</button></p>
 <div id="hookOut" aria-live="polite"></div>
 <p class="row savebar"><button>Save settings</button></p>
@@ -1219,7 +1223,7 @@ ${state.data.demo ? '<p class="muted">In the demo, keys can\'t be made. Sign in 
     if (state.data.demo) { $('hookOut').innerHTML = `<p class="muted small">In the demo, nothing is sent. This is what Halberd would post.</p>
 ${p.chatBody ? `<div class="mailprev"><p class="small muted">To the ${({ slack: 'Slack', teams: 'Teams', gchat: 'Google Chat' })[p.kind]} channel</p><pre>${esc(JSON.stringify(p.chatBody, null, 2))}</pre></div>` : ''}
 ${hooks.workorder ? `<div class="mailprev"><p class="small muted">To the work order webhook</p><pre>${esc(JSON.stringify(p.workOrder, null, 2))}</pre></div>` : ''}`; return; }
-    busy(e.currentTarget, async () => { await saveSettings(state.data, { ...state.data.settings, hooks }); await logActivity(state.data, 'Changed where alerts go');
+    busy(e.currentTarget, async () => { await saveSettings(state.data, { ...state.data.settings, hooks }); s = { ...s, hooks }; await logActivity(state.data, 'Changed where alerts go');
       const n = await testHooks(state.data); say(n ? `Test sent to ${n === 2 ? 'the chat channel and the work order webhook' : hooks.chat ? 'the chat channel' : 'the work order webhook'}. The addresses are saved.` : 'Nothing was sent. Check the addresses and try again.', !n); });
   };
   document.querySelectorAll('.setnav a[data-to], .setcheck a[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
@@ -1261,7 +1265,7 @@ ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Ca
     for (let k = 0; k < 3; k++) { const joint = f.get(`pj${k}`); if (joint) raw.spares.push({ joint, part: f.get(`pp${k}`).trim() || `${joint} joint drive`, leadTimeWeeks: n(`pl${k}`), priceEur: n(`pe${k}`) }); }
     try { raw.hooks = hooksOf(f); } catch (err) { say(err.message, true); return; }
     if (!raw.hooks) delete raw.hooks;
-    busy(e.submitter || $('saveBarSave'), async () => { await saveSettings(state.data, raw); await logActivity(state.data, 'Saved the settings'); useData(state.data); setDirty(false); say('Settings saved. Every page now uses them.'); });
+    busy(e.submitter || $('saveBarSave'), async () => { await saveSettings(state.data, raw, s); s = raw; await logActivity(state.data, 'Saved the settings'); useData(state.data); setDirty(false); say('Settings saved. Every page now uses them.'); });
   };
   const markDirty = () => setDirty(true, () => $('settingsForm').requestSubmit(), () => { setDirty(false); settingsPage(); say('Changes discarded.'); });
   $('settingsForm').addEventListener('input', markDirty); $('settingsForm').addEventListener('change', markDirty);
@@ -1331,7 +1335,9 @@ function accountPage() {
   if (!s) return page('<h1>Account</h1><p>You\'re not signed in. <a href="./">Sign in</a></p>', '');
   page(`<h1>Account</h1><p>Signed in as <b>${esc(s.email || '')}</b>.</p><p class="row"><button id="signOut" class="secondary">Sign out</button></p>
 <h2>Delete your account</h2><p class="muted">Removes your sign-in and profile. Your factory's robot data stays with your factory.</p><button id="deleteAccount" class="secondary">Delete my account</button>`, '');
-  $('signOut').onclick = () => { signOut(); location.href = './'; };
+  $('signOut').onclick = e => busy(e.currentTarget, async () => {   // what is still saving needs the sign-in
+    if (!await saved()) return say('A change was not saved, so you are still signed in. Save it again, or press Sign out again to leave without it.', true);
+    signOut(); location.href = './'; });
   $('deleteAccount').onclick = async e => {
     if (!await ask('Delete your Halberd account? This removes your sign-in and profile and cannot be undone. Your factory\'s robot data stays with your factory.', 'Delete my account')) return;
     busy(e.target, async () => { await rpc('delete_my_account'); signOut(); location.href = './'; });
@@ -1686,7 +1692,7 @@ function fixesCard() {
   return `<div class="cards c21 moneycards"><div><h2 id="fixes">Gained from repairs</h2>
 <p class="fixtot"><span class="kpiv">${ep ? esc(eur(parts * ep)) : `${num(parts)} parts`}</span><span class="small muted">${ep ? `${num(parts)} more parts, ` : ''}from ${held.length} repair${held.length === 1 ? '' : 's'} that held, measured in the running hours after each one</span></p>
 <div class="tablewrap"><table class="antable fixtable stack-sm"><tr><th scope="col">Robot</th><th scope="col">Done</th><th scope="col">What was done</th><th scope="col">Halberd's check</th><th scope="col">Parts gained</th></tr>
-${rows.map(({ f, r, c }) => `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(f.serial)}">${esc(nameOf(r))}</a><span class="small muted">${esc(f.checks.join(', '))}</span></th><td data-label="Done">${esc(dayOf(f.at))}<span class="small muted">by ${esc(f.by)}</span></td><td data-label="What was done">${esc(f.what)}${f.note ? `<span class="small muted">${esc(f.note)}</span>` : ''}</td><td data-label="Halberd's check">${fixStatus(c)}${c.checks?.[0]?.detail && c.status !== 'fixed' ? `<span class="small muted">${esc(c.checks[0].detail.split('. ')[0])}</span>` : ''}</td><td data-label="Parts gained">${c.status === 'checking' || c.gain == null ? '<span class="muted">Not yet</span>' : c.gain > 0 ? `<b>${num(c.gain)}</b>${ep ? ` <span class="small muted">${esc(eur(c.gain * ep))}</span>` : ''}` : '<span class="muted">None measured</span>'}</td></tr>`).join('')}
+${rows.map(({ f, r, c }) => `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(f.serial)}">${esc(nameOf(r))}</a><span class="small muted">${esc(f.checks.join(', '))}</span></th><td data-label="Done">${esc(dayOf(f.at))}<span class="small muted">by ${esc(f.by)}</span></td><td data-label="What was done">${esc(f.what)}${f.note ? `<span class="small muted">${esc(f.note)}</span>` : ''}</td><td data-label="Halberd's check">${fixStatus(c)}${c.checks?.[0]?.detail && c.status !== 'fixed' ? `<span class="small muted">${esc(c.checks[0].detail.split('. ')[0])}</span>` : ''}</td><td data-label="Parts gained">${c.status === 'back' ? '<span class="muted">Did not last</span>' : c.status === 'checking' || c.gain == null ? '<span class="muted">Not yet</span>' : c.gain > 0 ? `<b>${num(c.gain)}</b>${ep ? ` <span class="small muted">${esc(eur(c.gain * ep))}</span>` : ''}` : '<span class="muted">None measured</span>'}</td></tr>`).join('')}
 </table></div></div>
 <div><h2>How a repair is checked</h2>
 <dl class="defs">
@@ -1697,6 +1703,7 @@ ${ep ? `<dt>Worth</dt><dd>Worked out. Parts gained times what a part is worth (â
 </dl></div></div>`;
 }
 function moneyPage() {
+  const drawn = state.data.settings;   // what the form below shows
   if (!state.robots.length) return page(`<h1>Money</h1><p>Money starts once a robot has sent its first hour.</p>`, 'reports');
   const figs = moneyFigs(), end = dataEnd(), D = 86400, first = Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity]));
   const from = moneyView.days === 'all' ? first : Math.max(first, end - moneyView.days * D), days = (end - from) / D;
@@ -1747,12 +1754,12 @@ ${state.robots.map(r => { const f = figs.robots?.[r.serial] || {}, s = esc(r.ser
 </dl></div></div>`, 'reports', 'wide');
   if ($('toFigs')) $('toFigs').onclick = ev => { ev.preventDefault(); $('moneyFigs').scrollIntoView({ block: 'start' }); $('moneyForm').elements.labour.focus({ preventScroll: true }); };
   $('moneyDays').onchange = ev => { moneyView.days = ev.target.value === 'all' ? 'all' : +ev.target.value; moneyPage(); $('moneyDays').focus(); };
-  $('moneyForm').onsubmit = ev => { ev.preventDefault(); const f = new FormData(ev.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
-    const money = { robots: {} }, { labourEurPerHour: _old, ...rest } = state.data.settings, rate = n('labour');   // one labour rate, the same one Settings shows
+  $('moneyForm').onsubmit = ev => { ev.preventDefault(); const again = ifHere(moneyPage), f = new FormData(ev.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
+    const money = { robots: {} }, { labourEurPerHour: _old, ...rest } = drawn, rate = n('labour');   // one labour rate, the same one Settings shows
     for (const r of state.robots) { const x = { price: n(`price_${r.serial}`), since: f.get(`since_${r.serial}`) || undefined, people: n(`people_${r.serial}`), runEurPerMonth: n(`run_${r.serial}`) };
       for (const k of Object.keys(x)) if (x[k] === undefined || Number.isNaN(x[k])) delete x[k];
       if (Object.keys(x).length) money.robots[r.serial] = x; }
-    busy(ev.submitter, async () => { await saveSettings(state.data, { ...rest, ...(rate > 0 && { labourEurPerHour: rate }), money }); await logActivity(state.data, 'Changed the money figures'); say('Figures saved. Money now uses them.'); moneyPage(); }); };
+    busy(ev.submitter, async () => { await saveSettings(state.data, { ...rest, ...(rate > 0 && { labourEurPerHour: rate }), money }, drawn); await logActivity(state.data, 'Changed the money figures'); say('Figures saved. Money now uses them.'); again(); }); };
 }
 
 // ---- Scorecard: the five headline numbers, for the factory and each robot, with how each is worked out ----------

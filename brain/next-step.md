@@ -16,6 +16,11 @@ finding's own page (`nextOf()` in `ledger.mjs`).
 - **Give `saveList`, `saveLists` a function, not a list.** One person's saves go one after another (`turns.mjs`), so the function gets the
   list as the save before it left it. Return null when there is nothing to save after all: they then resolve false, and the page says why.
   A plain list worked out at the press loses what a save on its way adds to the same list. Notes, jobs, rules and facts still pass one.
+- **A form gives `saveSettings` the settings it was drawn from**, as its third argument, and after each save what it saved.
+  Else it puts back what was saved since it was drawn. Building from `data.settings` at the press needs no third argument.
+- **Read a site again with `refreshSite(data)`**, never with `loadSite` on a site kept from before: that brings its old settings back.
+- **`saving()` says a save is waiting or on its way.** Leaving the page then asks first; signing out waits for `saved()`, which is
+  false when one failed. Anything else run in turn passes `false`, as `refreshSite` does.
 - **Ask `openFor(work, { issue, key })` before making a task**, inside that function. It finds the open task for the same problem or
   suggestion. `reopenTask` gives null beside an open one, `dismiss` refuses, and `settle` closes it.
 - **A record's head has the step** (`record-head.js`, loaded with the drawings). Rows below a solid head button are quiet.

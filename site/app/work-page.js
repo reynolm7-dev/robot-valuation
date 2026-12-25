@@ -80,7 +80,7 @@ export async function takeOn(data, item, { by, owner = '', due = '', action = nu
   const saved = await save(now => {
     const findings = said.answer?.(now.findings || []), work = now.work || []; answered = findings?.[0].id; before = (now.findings || []).find(x => x.id === answered);
     if (before?.answer || (!said.wrong && openFor(work, { issue: problem, key: s?.key }))) return null;
-    const next = said.wrong ? null : takeUp(work, item, { by, now: nowS(), owner: said.owner || owner, due: said.due || due, action }); task = next?.[0];
+    const next = said.wrong ? null : takeUp(work, item, { by, now: nowS(), owner: said.owner || owner, due: said.due || due, action, eur: said.eur }); task = next?.[0];
     return { ...(findings && { findings }), ...(next && { work: next }) };
   }, log(said.wrong ? 'Not a problem' : said.answer ? 'Confirmed and approved' : item.suggestion ? 'Approved' : 'Took on'), subject);
   if (!saved) return { past: true, by: before?.by };
@@ -97,8 +97,8 @@ export const itemOf = s => ({ id: s.issue || s.key, title: s.says || s.title, na
 export const reasonForm = k => `<form class="nysform"><fieldset><legend class="small">Why dismiss it?</legend>${['Already handled', 'Not a problem here', 'Not now'].map((w, j) => `<label class="nysr"><input type="radio" name="nysR${k}" value="${w}"${j ? '' : ' checked'}> ${w}</label>`).join('')}
 <label class="nysr"><input type="radio" name="nysR${k}" value=""> Something else</label><input class="nysother" maxlength="160" aria-label="Your reason" placeholder="Your reason"></fieldset><div class="nysact"><button type="submit" class="secondary nysno">Dismiss</button><button type="button" class="quiet nyscancel">Cancel</button></div></form>`;
 export function bindReason(el, save, cancel) {
-  const f = el.querySelector('.nysform'); f.querySelector('input').focus();
-  f.onsubmit = e => { e.preventDefault(); save(f.querySelector('input[type=radio]:checked')?.value || f.querySelector('.nysother').value.trim() || 'No reason given'); };
+  const f = el.querySelector('.nysform'), go = f.querySelector('.nysno'); f.querySelector('input').focus();
+  f.onsubmit = async e => { e.preventDefault(); go.disabled = true; try { await save(f.querySelector('input[type=radio]:checked')?.value || f.querySelector('.nysother').value.trim() || 'No reason given'); } finally { go.disabled = false; } };
   f.querySelector('.nyscancel').onclick = cancel;
 }
 
@@ -169,8 +169,7 @@ export async function runStep(data, item, what, { by, owner = '', due = '', acti
       return got === true ? { did: 'closed', text: `Closed: ${t.title}` } : { did: what === 'record' ? 'repair' : 'closed', text: '' };
     }
     if (what === 'settle') {
-      await save(l => settle(l, item, { by, now: nowS() }), `Done: ${title}`, item.source === 'order' ? `job:${item.id.slice(6)}` : null);
-      return { did: 'closed', text: `Done: ${title}` };
+      return await save(l => settle(l, item, { by, now: nowS() }), `Done: ${title}`, item.source === 'order' ? `job:${item.id.slice(6)}` : null) ? { did: 'closed', text: `Done: ${title}` } : PAST;
     }
     return null;
   } catch (e) { throw plain(e); }
