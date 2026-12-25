@@ -24,7 +24,7 @@
 //   (the week from there without `to`), alarmsIn(from, to) → [{ id, what, at, min }], the machines' alarms
 import { ask, helpFirst, withNotes, sayName, modelOnly, oddly, overlap, noEcho, dayIn, yrs, KIND_LABEL } from './ask.mjs';
 import { shareNote } from './costs.mjs';
-import { undated, serviceAsk } from './insights.mjs';
+import { undated, groupsOf, serviceAsk } from './insights.mjs';
 import { shortName } from './say.mjs';
 import { METRIC_DEFS, fmtMetric } from './metrics.mjs';
 import { findFinding, waitsLine, unsureLine, SURE } from './ledger.mjs';
@@ -415,7 +415,7 @@ function answer(turn, ctx = {}) {
   const name = r => sayName(r, all), per = ctx.period || 'in the last 7 days', page = f => `#/finding/${encodeURIComponent(f.id)}`;
   const Name = r => cap(name(r)), rowOf = s => all.find(r => r.id === s);
   // Services that cannot be dated, the robots named beside the reason they share.
-  const gaps = U => [...Map.groupBy(U, r => r.service.note || r.service.says)].map(([why, rs]) => B('fact', `${cap(list(rs.map(name)))}: ${why}.`, '#/maintenance'));
+  const gaps = U => [...groupsOf(U, r => r.service.note || r.service.says)].map(([why, rs]) => B('fact', `${cap(list(rs.map(name)))}: ${why}.`, '#/maintenance'));
   // An answer. A line that was already said in it is left out.
   const out = o => { const said = new Set(); return { id, period: '', enough: true, next: [], follow: [], subject: asset?.id || null, finding: null, q: QUESTIONS[id] || '', ...o, blocks: (o.blocks || []).filter(b => b && !said.has(b.text) && said.add(b.text)) }; };
   const mine = asset && F ? F.filter(f => f.subject === asset.id) : [], openOnes = mine.filter(f => f.open);
@@ -657,7 +657,7 @@ function answer(turn, ctx = {}) {
     const U = undated(asset ? [asset] : rows);
     // Hours alone, and nothing run in 14 days: there is an interval, but no pace to work a date out from.
     const idle = (asset ? [asset] : rows).filter(r => r.service?.every && r.service.days == null && !r.service.overdue && !U.includes(r));
-    const still = [...Map.groupBy(idle, r => r.service.every)].map(([every, rs]) => B('fact', `${cap(list(rs.map(name)))}: serviced every ${n0(every)} hours, but ${rs.length === 1 ? 'it has' : 'they have'} not run in the last 14 days, so no date can be worked out.`, '#/maintenance'));
+    const still = [...groupsOf(idle, r => r.service.every)].map(([every, rs]) => B('fact', `${cap(list(rs.map(name)))}: serviced every ${n0(every)} hours, but ${rs.length === 1 ? 'it has' : 'they have'} not run in the last 14 days, so no date can be worked out.`, '#/maintenance'));
     if (!D.length && still.length) return out({ enough: false, q: asset ? `When is the next service for ${name(asset)}?` : QUESTIONS.due, blocks: [...still, ...gaps(U)], next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('maintenance')] });
     if (!D.length && U.length) return out({ enough: false, q: asset ? `When is the next service for ${name(asset)}?` : QUESTIONS.due, blocks: gaps(U), next: [{ text: serviceAsk(U[0].service), href: '#/settings' }], follow: [askable('maintenance')] });
     if (!D.length) return out({ enough: false, blocks: [B('fact', asset ? `No service interval is set for ${name(asset)}.` : 'No service interval is set.')], next: [{ text: 'Set the service interval', href: '#/settings' }], follow: [askable('maintenance')] });

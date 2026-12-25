@@ -277,6 +277,8 @@ export const hasService = s => ['everyHours', 'everyMonths', 'everyCycles'].some
 // The few fields of a due service that the lists, the inbox and George read.
 export const serviceRow = s => !s ? null : s.says ? { hours: null, days: s.days, every: null, overdue: s.overdue, says: s.says, ...(s.unknown && { unknown: true, ...(s.fromService && { fromService: true }) }) }
   : { hours: Math.round(s.left), days: s.perDay ? Math.max(0, Math.round(s.left / s.perDay)) : null, every: s.everyHours, overdue: s.overdue, ...(s.note && { note: s.note, ...(s.fromService && { fromService: true }) }) };
+// A list sorted into groups by key(item), in the order the groups first appear. Map.groupBy does this, but not in browsers before 2024.
+export function groupsOf(list, key) { const m = new Map(); for (const x of list) { const k = key(x); if (m.has(k)) m.get(k).push(x); else m.set(k, [x]); } return m; }
 export const undated = rows => rows.filter(r => r.service && (r.service.unknown || r.service.note));
 // What a page offers beside a service, and whether its date or count really runs from the last service.
 export const serviceAsk = s => !(s.unknown || s.note) ? 'Change the interval or the last service date' : s.fromService ? 'Change the service' : 'Enter the last service';

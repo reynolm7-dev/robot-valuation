@@ -41,7 +41,7 @@ async function demo(b, width) {
   await s.go('#/dashboards/note'); ok(/Needs a decision/.test(await p.inputValue('#daText')), `${tag}: the note has its text to copy`);
   await s.go('#/dashboards/pilot'); await p.frameLocator('#daFrame').locator('h1').waitFor(); const t = await report(p);
   ok(/simulated/i.test(t) && /Did not hold: it came back/.test(t) && /never added together/.test(t), `${tag}: the demo's report says it is simulated, what came back, and keeps the figures apart`);
-  const F = await everyFinding(s); ok(!/repairs? held/.test(F.lead) && Object.keys(F.said).some(k => k.startsWith('Came back')), `${tag}: the Findings page doesn't count a repair that came back as one that held`, F.lead.slice(0, 200));
+  const F = await everyFinding(s); ok(/One repair held/.test(F.lead) && Object.keys(F.said).some(k => k.startsWith('Came back')), `${tag}: of the demo's two repairs, the Findings page counts only the one that held`, F.lead.slice(0, 200));
   await s.go('#/reports'); ok(await p.locator('#page a[href="#/dashboards/pilot"]').count() === 1, `${tag}: Reports links to the pilot report`);
   await p.click(width < 500 ? '.railask' : '.gniche'); await p.waitForSelector('#gpQ'); await p.fill('#gpQ', 'can I have a report?'); await p.keyboard.press('Enter');
   await p.waitForSelector('.gt a[href^="#/dashboards/"]'); ok(await p.locator('.gt:last-child a[href="#/dashboards/note"]').count() === 1, `${tag}: George offers the reports when asked`);

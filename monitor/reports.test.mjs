@@ -93,7 +93,9 @@ test('the demo shop: the repaired finding says whether it held', () => {
   // The demo's gripper is repaired, holds its two days, and is slow again a week later: that is not a repair that held.
   assert.ok(r.found.some(f => /^Did not hold: it came back on /.test(f.held)));
   assert.match(r.headline, /did not hold/);
-  assert.ok(!r.worth.some(w => w.kind === 'verified'), 'and what it gained in those two days is not called verified');
+  // Another robot's repair held. Only what that one gave back is called verified, never what the first gained in its two days.
+  assert.ok(r.found.some(f => /^Held: normal over /.test(f.held)), JSON.stringify(r.found.map(f => f.held)));
+  assert.equal(r.worth.filter(w => w.kind === 'verified').length, 1); assert.match(r.headline, /1 has held, 1 did not hold/);
   assert.doesNotMatch(htmlText(renderPilot(r, meta)), /NaN|undefined|\[object/);
 });
 
