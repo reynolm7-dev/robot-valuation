@@ -100,3 +100,11 @@ test('a long problem keeps an approval given before the readings held now', () =
   const saved = history({ about: { finding: f.id }, findings: [{ ...f, stored: { snap: { found: T - 9 * D } } }], work: w });
   assert.deepEqual([saved[0].step, saved[0].at], ['found', T - 9 * D]);
 });
+
+test('a stray flagged hour before a run does not move when it was found, unless the yes is older than that', () => {
+  const f = { ...F, from: T + 10 * D, found: T + 10 * D + H, began: T, steps: { found: { at: T + 10 * D + H, by: 'Halberd' } }, repairs: [] };
+  const found = x => history({ about: { finding: x.id }, findings: [x] }).filter(e => e.step === 'found').map(e => e.at);
+  assert.deepEqual([found(f), found({ ...f, began: null })], [[T + 10 * D + H], [T + 10 * D + H]]);
+  const yes = { ...f.steps, approved: { at: T + D, by: 'Ann', task: 't1' } };
+  assert.deepEqual([found({ ...f, steps: yes }), found({ ...f, began: null, steps: yes })], [[T + H], []]);
+});

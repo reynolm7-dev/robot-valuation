@@ -22,7 +22,7 @@ export function occurrenceOf(key, { runs = [], stored = [], work = [], fixes = [
   const ends = [...repaired, ...all.flatMap(r => [r.left?.at, r.wrong?.at].filter(Number.isFinite))];
   // A run already there when the readings start may be an earlier one carrying on, unless that one is known to have ended.
   // A kept copy knows only if it says so: it stops being read when the readings drop it, not when the problem stops.
-  for (const r of all) if (all.some(x => (x.cut || x.loose) && !x.old && x.from > r.last) && (!r.old || ['gone', 'fixed'].includes(r.stored?.snap?.state))) ends.push(r.last);
+  for (const r of all) if (all.some(x => (x.cut || x.loose || 'began' in x) && !x.old && x.from > r.last) && (!r.old || ['gone', 'fixed'].includes(r.stored?.snap?.state))) ends.push(r.last);
   const mine = work.filter(w => w.issue && issueKey(w.issue) === k);
   for (const w of mine) {
     if (w.state === 'dismissed') ends.push(w.at);
