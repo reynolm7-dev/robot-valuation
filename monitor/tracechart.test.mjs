@@ -81,3 +81,9 @@ test('stops by day are shaded by whole days, so a column is never half in and ha
   const c = draw(t, { f: { from: T0 + 5 * D + 15 * H, last: T0 + 9 * D } }), [, x, w] = c.svg.match(/class="tflag \w+" x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/).map(Number), day = (640 - 26 - 14) / 10;
   assert.ok(Math.abs(x - (26 + 5 * day)) < 0.2, `starts at ${x}, the day starts at ${26 + 5 * day}`); assert.ok(Math.abs(x + w - (640 - 14)) < 0.2);
 });
+
+test('a finding the readings no longer show is not drawn as flagged until today', () => {
+  const t = line(hours(T0 + 5 * D, 72, 210), { from: T0 + 5 * D, to: T0 + 8 * D }), gone = draw(t, { f: { waits: { held: false } } }), part = draw(line(hours(T0 + 8 * H, 160, 210)), { f: { waits: { held: true } } });
+  sound(gone); assert.doesNotMatch(gone.svg, /class="tflag /, 'nothing to shade: it ended before the days drawn'); assert.match(gone.svg, /Flagged Thu 3 Dec to Fri 4 Dec/);
+  assert.match(part.svg, /class="tflag /); assert.match(part.svg, /Flagged Thu 3 Dec to Fri 4 Dec/); assert.match(draw(t).svg, /Flagged since Thu 3 Dec/);
+});

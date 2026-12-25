@@ -38,6 +38,7 @@
 - [[inbox]]
 - [[next-step]]
 - [[quality]]
+- [[dashboards]]
 - [[checks]]
 - [[stock]]
 - [[people]]

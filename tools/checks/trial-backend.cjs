@@ -32,6 +32,21 @@ const STAGES = {
     shifts: [{ name: 'Early', from: '06:00', to: '14:00', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] }, { name: 'Late', from: '14:00', to: '22:00', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] }] }),
 };
 
+// Two robots, thirty days in, each with a finding someone answered about its repeated stops, older than the 14 days of stops
+// the app loads: Cell 3's was repaired, Cell 2's was confirmed and the robot has hardly run since, so nobody repaired it.
+STAGES.answered = async () => {
+  const S = (await STAGES.settled()).settings, a = await one(CELL3, 30 * 24, S), b = await one(CELL2, 30 * 24), { findingId } = await import('../../monitor/ledger.mjs');
+  // Counted in hours the robots worked, 16 a weekday, so a weekend never moves it: a stop on each of three days, then what came of it.
+  const from = h => Date.parse(h.periodFrom) / 1000, working = a.hours.filter(h => h.summary.cycles.length > 20).map(from), t = n => working[n];
+  const stops = (site, list) => list.map(n => { const h = site.hours.find(x => from(x) === t(n)), at = t(n) + 600; h.summary = { ...h.summary, stops: [...(h.summary.stops || []), { at, kind: 'Protective stop' }] }; return at; });
+  const answer = (serial, name, at, joint, said) => { const last = at.at(-1); return { id: findingId(serial, 'Safety stops', at[0]), robot: serial, check: 'Safety stops', from: at[0], answer: 'right', cause: '', by: 'Shift lead', at: said,
+    snap: { name, found: last, last, worst: 'act', state: 'confirmed', fact: '3 stops with the same sign', sure: 'likely', evidence: '3 stops with the same sign', cause: { kind: 'Protective stop', sign: 'current', joint }, parts: 4, seconds: 120 } }; };
+  b.hours = b.hours.filter(h => from(h) < t(150));
+  const three = answer(CELL3, 'Cell 3', stops(a, [100, 116, 132]), 'Base', t(136)), two = answer(CELL2, 'Cell 2', stops(b, [106, 122, 138]), 'Wrist 1', t(142));
+  return { name: 'Trial site', hours: [...a.hours, ...b.hours].sort((x, y) => Date.parse(x.periodFrom) - Date.parse(y.periodFrom)), events: a.events,
+    settings: { ...S, robots: { ...S.robots, [CELL2]: { name: 'Cell 2' } }, findings: [two, three], fixes: [{ id: 'fix-1', key: `r:${CELL3}`, serial: CELL3, checks: ['Safety stops'], l: 'act', what: 'Tightened or adjusted', note: 'The cable at the base was loose', by: 'Maintenance', at: t(144) }] } };
+};
+
 async function signIn(context, site) {
   const id = '11111111-2222-4333-8444-555555555555', row = { id, name: site.name, active: true, settings: structuredClone(site.settings) }, activity = [];
   await context.addInitScript(() => {
@@ -57,4 +72,4 @@ async function signIn(context, site) {
   });
   return row;
 }
-module.exports = { STAGES, signIn };
+module.exports = { STAGES, signIn, one, shop };

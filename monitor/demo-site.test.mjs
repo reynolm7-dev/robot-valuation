@@ -84,8 +84,9 @@ test('one finding in the machine shop shows the whole way, from the first readin
   for (const day of [0, 1, 2.6, 3.4, 5.9, 8.2, 10.5, 12.1]) {
     const x = demoSite({ now: Date.UTC(2026, 11, 8, 17) / 1000 + day * 86400 }), r = byRobot(x.hours, x.events).find(y => y.serial === '20235300101'), a = analyseRobot({ hours: r.hours, events: r.events, site });
     const list = ledger({ arms: [{ id: r.serial, name: 'Cell 1', hours: r.hours, events: r.events, weekly: a.findings, base: a.base }], work: x.work, fixes: x.fixes, stored: x.findings, now: Math.max(...r.hours.map(h => Date.parse(h.periodTo) / 1000)) });
-    const f = list.find(y => y.state === 'fixed'), at = STEPS.map(k => f?.steps[k]?.at);
-    assert.ok(f, `day ${day}: ${list.map(y => `${y.check} ${y.state}`)}`); assert.equal(f.check, 'Grip time');
+    // The repair held for its check, then the gripper slowed again: every step is there, and it is listed as one that came back.
+    const f = list.find(y => y.returned), at = STEPS.map(k => f?.steps[k]?.at);
+    assert.ok(f, `day ${day}: ${list.map(y => `${y.check} ${y.state}`)}`); assert.deepEqual([f.check, f.state, f.steps.checked.status, f.value.verified], ['Grip time', 'back', 'fixed', null]);
     assert.ok(at.every(t => t > 0), `day ${day}: a step is missing, ${at}`); assert.deepEqual([...at].sort((p, q) => p - q), at, `day ${day}: the steps are out of order`);
     assert.deepEqual([f.steps.confirmed.by, f.steps.approved.by, f.steps.approved.owner, f.steps.done.by], ['Cell lead', 'Plant manager', 'Maintenance', 'Maintenance']);
     assert.equal(list.filter(y => y.stored).length, 1, 'the answer is about this finding only');

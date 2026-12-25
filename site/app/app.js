@@ -494,12 +494,12 @@ function inboxMore() {
   const info = [...(why ? [{ id: 'reasons', title: `Give a reason for ${why} hour${why === 1 ? '' : 's'} that lost time`, fact: state.robots.length > 1 ? 'Shows where the time went on the Line page' : 'Shows where its time went, on its own page', href: '#/why' }] : []),
     ...(so && !signoffFor(so) ? [{ id: 'signoff', title: `Sign off ${spanName(so, state.site)}`, fact: `Halberd counted ${num(so.counted)} parts`, href: '#/shifts' }] : [])];
   const list = recordNow()?.list;
-  return { rules, info, standing: standingOf(list || []), checking: checkingOf(list, fixesBeingChecked()) };
+  return { rules, info, standing: standingOf(list || []), checking: checkingOf(list, fixesBeingChecked()), kept: list ? record.stillOpen() : [] };
 }
 // Repairs still being checked, as an arm's own hours tell it, before the findings record has loaded.
 const fixesBeingChecked = () => fixList().filter(f => fixCheck(f).status === 'checking').flatMap(f => f.checks.map(c => `${f.serial}:${c}`));
-// Problems someone has closed as no problem, or left as they are, while the readings still show them: the floor and the inbox
-// leave them out. The findings record says which, follows repairs, and says where each problem stands. It loads only on a
+// Problems someone has closed as no problem, or left as they are, while the readings still show them, and repaired ones only the
+// week's average still shows (lag): the floor and the inbox leave them out. The findings record says which, follows repairs, and says where each problem stands. It loads only on a
 // site where someone has answered a finding, recorded a repair or finished a task on one.
 let record = null, asking = null;
 function recordNow() {
@@ -512,7 +512,7 @@ function recordNow() {
 // changes or an error just said; the next draw picks the record up.
 function redrawFor(list) {
   const known = new Set(fixesBeingChecked().map(issueKey)), at = document.activeElement;
-  const stands = standingOf(list), news = closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || [...known].some(k => stands.get(k) !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
+  const stands = standingOf(list), news = closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || list.some(f => f.returned || f.unsure) || [...known].some(k => stands.get(k) !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
   const busyNow = state.dirty || !$('msg').hidden || document.querySelector('dialog[open]') || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'));
   if (!news || busyNow) return;
   // The button or heading someone was just handed keeps the focus.
@@ -521,14 +521,14 @@ function redrawFor(list) {
 }
 function closedProblems() {
   const key = f => `${f.subject}:${f.check}`, list = recordNow()?.list || [], open = new Set(list.filter(f => f.open).map(key));
-  return list.filter(f => (f.state === 'wrong' || f.state === 'left') && f.seen && !open.has(key(f))).map(key);
+  return list.filter(f => (f.lag || (f.state === 'wrong' || f.state === 'left') && f.seen) && !open.has(key(f))).map(key);
 }
 // Verified fixed: what was done for each problem, and Halberd's check of the same signal in the hours after.
 export const fixList = () => (state.data.settings.fixes || []).filter(f => state.robots.some(r => r.serial === f.serial));
 const fixChecks = new WeakMap();
 export function fixCheck(f) {
   if (!fixChecks.has(f)) { const r = state.robots.find(y => y.serial === f.serial); fixChecks.set(f, checkFix(r?.hours || [], f, { partsPerCycle: ppc(), stories: (r?.events || []).map(stopStory) })); }
-  return fixChecks.get(f);
+  const c = fixChecks.get(f), was = recordNow() && record.cameBack(f); return was ? { ...c, status: was, gain: null } : c;
 }
 export const fixStatus = c => `<span class="fixst ${c.status}">${mark({ fixed: 'ok', better: 'watch', still: 'act' }[c.status] || 'learning')}${esc(fixLabel(c))}</span>`;
 const fixGain = (c, ep) => c.status === 'checking' || c.gain == null ? '' : c.gain > 0 ? `${num(c.gain)} more parts${ep ? ` (${eur(c.gain * ep)})` : ''} in the ${c.ran} running hours after, from a faster pace` : `No extra parts in the ${c.ran} running hours after`;

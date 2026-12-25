@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkFix, fixLabel } from './fixes.mjs';
+import { checkFix, fixLabel, wentAway } from './fixes.mjs';
 import { hour } from './test-helpers.mjs';
 
 const H = 3600, t0 = Date.parse('2026-11-02T00:00:00Z') / 1000;
@@ -98,4 +98,18 @@ test('checkFix: a repair for stops and a signal is judged on both', () => {
   // Without the stop windows the older rate check still answers, as before.
   assert.equal(checkFix([...quiet, ...run(fixAt, 30)], stopFix).status, 'fixed');
   assert.equal(checkStops([...quiet, ...run(fixAt, 60)], four, { at: fixAt, from: four[0].at }, { kind: 'Protective stop', sign: 'current', joint: 'Elbow' }).status, 'fixed');
+});
+
+test('a repair is checked on a robot whose cycles are not found, by the hours its program ran', () => {
+  const T = Date.parse('2027-01-04T00:00:00Z') / 1000, at = i => new Date((T + i * 3600) * 1000).toISOString();
+  const hs = Array.from({ length: 8 * 24 }, (_, i) => { const hot = i >= 96 && i < 120; return { periodFrom: at(i), baseline: { from: 'a', to: 'b' }, findings: hot ? [{ check: 'Joint temperature', level: 'watch', detail: 'Hottest: Elbow at 64.0 °C' }] : [],
+    summary: { v: 1, from: T + i * 3600, to: T + (i + 1) * 3600, minutes: 60, samples: 36000, poweredMinutes: 60, productiveShare: 0.95, stops: [], programStops: [], maxTemperature: Array(6).fill(hot ? 64 : 40), payloadKg: 1, cycles: [] } }; });
+  assert.equal(checkFix(hs, { at: T + 120 * 3600, checks: ['Joint temperature'], l: 'watch', from: T + 96 * 3600 }).status, 'fixed');
+});
+
+test('time producing is not called normal again before the robot\'s normal is learned', () => {
+  const T = Date.parse('2027-01-04T00:00:00Z') / 1000, run = n => Array.from({ length: n }, (_, i) => ({ periodFrom: new Date((T + i * 3600) * 1000).toISOString(), findings: [],
+    summary: { v: 1, from: T + i * 3600, to: T + (i + 1) * 3600, minutes: 60, samples: 36000, poweredMinutes: 60, productiveShare: 0.95, stops: [], programStops: [], maxTemperature: Array(6).fill(40), payloadKg: 1, cycles: [[T + i * 3600, 30, 1, 1, 1, 1, 1, 1]] } }));
+  const at = n => wentAway({ hours: run(n), base: { productiveShare: 0.95 } }, { check: 'Time producing', last: T - 86400 });
+  assert.deepEqual([at(48).normal, at(48).need, at(80).normal], [false, null, true]);
 });

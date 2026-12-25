@@ -4,10 +4,10 @@
 // Signals (cycle time, joint current, temperature, grip, vacuum): a problem opens at the first of 4 flagged hours that
 // fall within 12 hours of running, and closes after 24 hours of running back at normal.
 // Safety stops: one stop is an event, not a problem. It becomes one when 3 stops within 7 days show the same sign
-// before them, and it closes when 7 days pass without another.
+// before them, and it closes when 7 days pass without another and the robot ran for 24 hours of them.
 // Time producing is left out: lost hours have their own page, where people give each one a reason.
 import { stopStory } from './stops.mjs';
-import { judgedNormal, idleOf } from './rules.mjs';
+import { judgedNormal, idleOf, ranOf } from './rules.mjs';
 
 export const OPENS = { hits: 4, within: 12 }, CLOSES = 24, STOPS = { hits: 3, days: 7 };
 const DAY = 86400, HOUR = 3600;
@@ -72,10 +72,11 @@ export function signalEpisodes(hours) {
   return out.map(({ i0, iLast, idle, ...e }) => idle ? { ...e, idle } : e).sort((a, b) => a.from - b.from);
 }
 
-// stories: stopStory() of each recorded stop, any order. now: seconds. Returns, oldest first:
+// stories: stopStory() of each recorded stop, any order. now: seconds. hours: the robot's hourly summaries, so that days it
+// stood still don't count as days without a stop. Returns, oldest first:
 //   { check: 'Safety stops', from, last, found, hours: null, stops, cause: { kind, sign, joint? }, worst, level, open, cut }
 // A current jump before the stops means something keeps being hit or jammed, so those are Act now; other signs are Watch.
-export function stopEpisodes(stories, now) {
+export function stopEpisodes(stories, now, hours = null) {
   const by = new Map(), out = [];
   for (const s of [...stories].sort((a, b) => a.at - b.at)) for (const x of s.signs || []) {
     if (x.kind === 'moving') continue;      // an arm is nearly always moving when it stops: not a cause
@@ -83,19 +84,19 @@ export function stopEpisodes(stories, now) {
     if (!by.has(key)) by.set(key, []);
     by.get(key).push(s);
   }
-  const gap = STOPS.days * DAY;
+  const gap = STOPS.days * DAY, runs = hours?.filter(ranOf(hours)).map(t), quiet = (a, b) => b - a > gap && (!runs || runs.filter(x => x >= a && x < b).length >= CLOSES);
   for (const [key, list] of by) {
     const [kind, sign, joint] = key.split('|'), level = sign === 'current' ? 'act' : 'watch';
     let ep = null, win = [];
     for (const s of list) {
-      if (ep && s.at - ep.last > gap) { ep.open = false; ep = null; win = []; }
+      if (ep && quiet(ep.last, s.at)) { ep.open = false; ep = null; win = []; }
       if (ep) { ep.stops.push(s); ep.last = s.at; continue; }
       win = [...win.filter(x => s.at - x.at <= gap), s];
       if (win.length < STOPS.hits) continue;
       ep = { check: 'Safety stops', from: win[0].at, last: s.at, found: s.at, hours: null, stops: win, cause: { kind, sign, ...(joint ? { joint } : {}) }, worst: level, level, open: true, cut: false };
       out.push(ep);
     }
-    if (ep && now - ep.last > gap) ep.open = false;
+    if (ep && quiet(ep.last, now)) ep.open = false;
   }
   // The same stops can show two signs (a current jump and a hot joint): keep one record of them, by the clearer sign.
   const kept = [];
@@ -109,5 +110,5 @@ export function stopEpisodes(stories, now) {
 // Every problem on one robot arm, oldest first. events: its recorded stop windows.
 export function problems({ hours = [], events = [], now }) {
   const stories = events.map(e => ({ ...stopStory(e), id: e.id ?? null }));
-  return [...signalEpisodes(hours), ...stopEpisodes(stories, now)].sort((a, b) => a.from - b.from);
+  return [...signalEpisodes(hours), ...stopEpisodes(stories, now, hours)].sort((a, b) => a.from - b.from);
 }

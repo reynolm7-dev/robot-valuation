@@ -207,3 +207,12 @@ test('marked done twice, the second finds it done: one entry, and nothing to sav
   assert.equal(settle(once, { ...item, sev: 'crit' }, { by: 'Tom', now: now + 5 }).length, 2, 'but one that has got worse since is listed again, and can be');
   assert.equal(settle(once, item, { by: 'Tom', now: now + 8 * DAY }).length, 2, 'and so is one done over a week ago');
 });
+
+test('an open finding the readings no longer flag stays in the list, once, until it is closed', () => {
+  const kept = [{ id: 'R5:Safety stops', subject: 'R5', name: 'Cell 5', sev: 'crit', title: 'Safety stops', says: 'It keeps stopping', next: 'Look at the fixture.', fact: 'The readings it was seen in are no longer held.' }, { id: 'R3:Safety stops', subject: 'R3', name: 'Cell 3', sev: 'crit', title: 'Safety stops', says: 'x', next: '', fact: '' }];
+  const b = inbox({ issues, kept, standing: new Map([['R5:Safety stops', 'confirmed']]), now }), i = b.action.find(x => x.subject === 'R5');
+  assert.deepEqual([i.title, i.href, i.stands, i.fact], ['It keeps stopping', findingHref('R5:Safety stops'), 'confirmed', kept[0].fact]);
+  assert.equal(all(b).filter(x => x.subject === 'R3').length, 1, 'one the floor flags too is listed once');
+  const work = addTask([], { title: 'x', issue: 'R5:Safety stops' }, { by: 'Ann', now });
+  assert.ok(inbox({ issues, kept, work, now }).hand.some(x => x.subject === 'R5'));
+});

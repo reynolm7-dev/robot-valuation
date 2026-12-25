@@ -172,7 +172,14 @@ put cell 1 in manual | cannot
 make me a task for cell 3 | task
 assign this to maintenance | task
 send me a report | send
-print the weekly report | send
+has the weekly report gone out | send
+did you send the report | send
+email the weekly report to the boss | send
+can you email me a report every week | send
+print the weekly report | report
+can I have a report for the owner | report
+where is the pilot report | report
+where do we sign off what was normal | report
 set a reminder | null
 what is the meaning of life | null
 do you like football | null
@@ -349,6 +356,8 @@ why can't we make the plan today | target
 what's holding us back from today's target | target,invest
 are we going to miss today's number | target,made,orders
 what's in the way of today's target | target
+what did you find in the way of problems | found
+can you email me the pilot report | send
 will we get there today | target,made,orders
 what do we need to do to hit target today | target,made,first
 why are we not going to hit the target | target

@@ -21,13 +21,14 @@ const stillDone = (was, i) => !!was && !(RANK[i.sev] < RANK[was.sev || 'crit']);
 // rows. rules: to-dos the site's rules made, [{ key, id? (the problem it is about), sev, title, fact, href }]. suggestions: those still
 // waiting. work: the tasks. checking: ids of problems whose repair is being checked. skip: ids someone closed as no problem.
 // standing: where the findings record has a problem (its id to the finding's state), when a page has read it; a problem nobody has
-// said anything about is new. now: seconds.
-export function inbox({ issues = [], orders = [], lines = [], services = [], rules = [], suggestions = [], work = [], checking = [], skip = [], standing = null, info = [], now = 0 } = {}) {
+// said anything about is new. kept: open findings this week's readings no longer flag (ledger.mjs keptOpen()). now: seconds.
+export function inbox({ issues = [], orders = [], lines = [], services = [], rules = [], suggestions = [], work = [], checking = [], skip = [], standing = null, kept = [], info = [], now = 0 } = {}) {
   const items = new Map(), put = it => { const id = idOf(it.id); if (!items.has(id)) items.set(id, { ...it, id, nth: items.size }); };
   for (const i of issues) {
     const href = findingHref(i.id), said = href ? textFor(i.title, { cause: i.cause, detail: i.fact }) : null;
     put({ id: i.id, source: /:service$/i.test(i.id) ? 'service' : 'check', sev: i.sev, subject: i.subject, name: i.name, title: i.says || i.title, next: said?.next || '', fact: said ? readingOf(i.fact, said) : i.fact, href, check: i.title });
   }
+  for (const k of kept) put({ id: k.id, source: 'check', sev: k.sev, subject: k.subject, name: k.name, title: k.says, next: k.next, fact: k.fact, href: findingHref(k.id), check: k.title });
   for (const o of orders) put({ ...o, id: `order:${o.id}`, source: 'order', title: 'The order will be late' });
   for (const l of lines) put({ ...l, id: `line:${l.id}`, source: 'line', name: l.name || l.id, title: 'It is behind its target' });
   for (const s of services) if (s.subject) put({ id: `${s.subject}:service`, source: 'service', sev: s.overdue ? 'crit' : 'attn', subject: s.subject, name: s.name, title: s.overdue ? 'Service overdue' : 'Service due', fact: s.detail, href: s.href });
