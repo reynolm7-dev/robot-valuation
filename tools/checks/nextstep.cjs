@@ -450,6 +450,29 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
     await d.locator('[data-dismiss]').first().click(); await d.locator('.nysno[type=submit]').evaluate(b => { b.click(); b.click(); }); await d.waitForTimeout(2600); ok(n.length === 1, 'Dismiss pressed twice is dismissed once', `${n.length}`); await d.context().close();
   });
 
+  await part('a repair whose log line gets no answer', async () => {
+    const at = Math.floor(Date.now() / 1000), site = await STAGES.trial(); site.settings.work = [{ id: 'w1', title: 'Safety stops', issue: ISSUE, source: 'person', by: 'x', at: at - 600, state: 'open' }];
+    const d = await spare({ trial: site }); await d.context().route('**/rpc/monitor_log_activity', r => r.request().method() === 'POST' ? undefined : r.fallback()); await go(d, 'tasks'); await d.locator('[data-close="w1"], .wk-row[data-item] .nstep').first().click(); await d.locator('dialog.fixdlg input[name=what]').nth(1).check(); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(1500);
+    ok(!(await dialogs(d)) && (d.row.settings.fixes || []).length === 1, 'its window closes once it is saved', `${await dialogs(d)} ${(d.row.settings.fixes || []).length}`); ok(/Recorded/.test(await said(d)) && !/Not saved/.test(await said(d)), 'and it is said to be recorded', await said(d)); await d.context().close();
+  });
+  await part('leaving the TV board', async () => {
+    const d = await spare({ trial: await STAGES.trial() }), asked = []; d.on('dialog', q => { asked.push(q.type()); q.accept(); }); await d.addInitScript(() => { const s = window.setInterval; window.setInterval = (f, ms, ...a) => s(f, ms === 3e5 ? 800 : ms, ...a); }); await d.reload(); await d.waitForSelector('#page h1'); await wait(d);
+    let reads = 0; await d.context().route(/monitor_sites\?select=settings/, async r => { reads++; await new Promise(x => setTimeout(x, 3000)); await r.fallback().catch(() => {}); }); await go(d, 'tv'); await d.click('#page h1'); await d.waitForTimeout(1800); await d.reload(); ok(reads && !asked.length, 'nothing is asked while it only reads', `${reads} ${asked.join()}`); await d.context().close();
+  });
+  await part('Settings saved twice after another page', async () => {
+    const site = await STAGES.trial(); site.settings.labourEurPerHour = 35; const d = await spare({ trial: site }); await go(d, 'money'); await d.waitForSelector('#moneyForm'); await d.context().route('**/rpc/monitor_save_settings', async r => { await new Promise(x => setTimeout(x, 1200)); await r.fallback(); });
+    await d.fill('#moneyForm [name=labour]', '41'); await d.locator('#moneyForm').evaluate(f => f.requestSubmit()); await d.waitForTimeout(80); await go(d, 'settings'); const drew = await d.inputValue('#settingsForm [name=labourEurPerHour]'); await d.waitForTimeout(1500);
+    ok(await d.locator('#settingsForm').count() === 1, 'figures saved slowly on Money are not drawn over Settings'); ok(/Figures saved/.test(await said(d)), 'and are said to be saved', await said(d)); if (!(await d.locator('#settingsForm').count())) { await d.context().close(); return; }
+    const save = async v => { await d.fill('[name=priceEurPerKwh]', v); await d.locator('#settingsForm').evaluate(f => f.requestSubmit()); await d.waitForTimeout(1700); return `${d.row.settings.labourEurPerHour} ${d.row.settings.priceEurPerKwh}`; };
+    const one = await save('0.31'), two = await save('0.32'); ok(drew === '35' && one === '41 0.31' && two === '41 0.32', 'Settings saved twice keeps the labour rate set on Money', `${drew}, ${one}, ${two}`);
+    await d.fill('[name=hookChat]', 'https://hooks.slack.com/services/x'); await d.click('#hookTest'); await d.waitForTimeout(1700); const three = await save('0.33'); ok(three === '41 0.33' && d.row.settings.hooks?.chat, 'and so does a save after "Send a test"', three); await d.context().close();
+  });
+  await part('signing out with a save that fails', async () => {
+    const d = await spare({ trial: await STAGES.trial() }); d.on('dialog', q => q.accept()); await go(d, 'tasks'); let n = 0; await d.context().route('**/rpc/monitor_save_settings', async r => { n++; await new Promise(x => setTimeout(x, 1200)); await r.abort(); }); await addOne(d, 'Sweep up'); await d.waitForTimeout(80); await go(d, 'account'); await d.click('#signOut'); await d.waitForTimeout(2200);
+    const inn = () => d.evaluate(() => !!JSON.parse(localStorage.getItem('assay-session'))); ok(n === 1 && await d.locator('#signOut').count() === 1 && /press Sign out again/.test(await said(d)), 'it stays on the page and says a change was not saved', await said(d)); ok(await inn(), 'still signed in');
+    await d.evaluate(() => { window.stays = 1; }); if (await d.locator('#signOut').count()) await d.click('#signOut'); await d.waitForTimeout(1500); ok(!(await d.evaluate(() => window.stays)), 'pressing it again signs out'); await d.context().close();
+  });
+
   const errs = all.flatMap(x => x.errs); ok(!errs.length, 'no errors', errs[0]);
   await b.close(); console.log(bad ? `${bad} FAILED` : 'next step: all fine'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

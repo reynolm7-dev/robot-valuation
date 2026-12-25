@@ -2,11 +2,11 @@
 // would put back what that one changed. Pure functions, no I/O.
 
 // Returns a function that runs what it is given once everything given before it has ended, well or badly. Its busy() says whether
-// anything is waiting or running.
+// a save is waiting or running, and failed() how many have failed. counts: false for something in turn that saves nothing.
 export function turns() {
-  let last = Promise.resolve(), n = 0;
-  const inTurn = fn => { n++; const run = last.then(fn).finally(() => { n--; }); last = run.catch(() => {}); return run; };
-  inTurn.busy = () => n > 0;
+  let last = Promise.resolve(), n = 0, bad = 0;
+  const inTurn = (fn, counts = true) => { n += counts; const run = last.then(fn).finally(() => { n -= counts; }); last = run.catch(() => { bad += counts; }); return run; };
+  inTurn.busy = () => n > 0; inTurn.failed = () => bad;
   return inTurn;
 }
 

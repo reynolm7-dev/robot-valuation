@@ -2,7 +2,7 @@
 // floor, Today or the finding's own page), and the one place its answer is saved. The repair is written down and the tasks
 // made for it are closed in the same change, so Halberd's check of the repair always starts. Loaded when first needed.
 import { state, say, myName } from './app.js';
-import { saveLists } from './data.js';
+import { saveLists, logActivity } from './data.js';
 import { esc, plain } from './api.js';
 import { recordRepair, takeBack } from './engine/work.js';
 import { onFactoryClock } from './engine/business.js';
@@ -43,18 +43,20 @@ export function askRepair(x) {
     d.addEventListener('close', () => { if (d.isConnected && stop.disabled) d.showModal(); });
     // "Nothing was done" has no time and no cost.
     f.onchange = () => { const none = f.what.value === NOTHING; for (const n of ['note', 'at', 'labourH', 'partsEur']) f[n].disabled = none; };
+    // Saved is saved: its line in the activity log is not waited for, and one that fails is not the repair failing.
+    const save = async (change, note) => { if (await saveLists(state.data, change)) logActivity(state.data, note, logSubject(x.serial)); };
     f.onsubmit = async e => {
       e.preventDefault(); if (stop.disabled) return;   // one press, one repair
       const now = nowS(), err = f.querySelector('.fixerr'); err.textContent = '';
       saves(true);
       try {
         if (f.what.value === NOTHING) {
-          await saveLists(state.data, s => ({ work: x.checks.reduce((l, c) => takeBack(l, `${x.serial}:${c}`), s.work || []) }), `Closed with nothing done: ${x.title}`, logSubject(x.serial));
+          await save(s => ({ work: x.checks.reduce((l, c) => takeBack(l, `${x.serial}:${c}`), s.work || []) }), `Closed with nothing done: ${x.title}`);
           end({ nothing: true }); say('Task closed. No repair is recorded.'); return;
         }
         const at = f.at.value === opened ? now : f.at.value ? Date.parse(onFactoryClock(f.at.value, tz)) / 1000 : NaN;
         const r = { serial: x.serial, checks: x.checks, l: x.l || found[0]?.worst, what: f.what.value, note: f.note.value, labourH: f.labourH.value, partsEur: f.partsEur.value, at, after };
-        await saveLists(state.data, s => recordRepair({ work: s.work, fixes: s.fixes }, r, { by: myName(), now }), `Repaired: ${x.title}. ${f.what.value}${f.note.value.trim() ? `: ${f.note.value.trim()}` : ''}`, logSubject(x.serial));
+        await save(s => recordRepair({ work: s.work, fixes: s.fixes }, r, { by: myName(), now }), `Repaired: ${x.title}. ${f.what.value}${f.note.value.trim() ? `: ${f.note.value.trim()}` : ''}`);
         end({ at, what: f.what.value }); say('Recorded. Halberd now reads the running hours after it, and says whether it held.');
       } catch (x2) { err.textContent = plain(x2).message; saves(false); }
     };
