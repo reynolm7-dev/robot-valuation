@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { nextStep, problemStep } from './nextstep.mjs';
 import { inbox } from './inbox.mjs';
 import { addTask } from './work.mjs';
+import { AREAS } from './steps.mjs';
 
 const NOW = Date.UTC(2027, 0, 20, 12) / 1000, by = { by: 'Ana', now: NOW };
 const issue = { id: 'R1:Grip time', subject: 'R1', name: 'Cell 1', sev: 'crit', title: 'Grip time', fact: 'Grip 0.52 s' };
@@ -98,4 +99,17 @@ test('a task added by hand is marked done: there is no problem behind it to reco
   const { itemFor } = await import('./inbox.mjs'), { addTask } = await import('./work.mjs');
   const t = addTask([], { title: 'Sweep the outfeed' }, { by: 'Ana', now: 1 })[0];
   assert.equal(nextStep(itemFor({ action: [], review: [], approval: [], hand: [] }, t)).text, 'Mark done');
+});
+
+test('an area\'s item opens its page, with a task beside it and no Done; with a task it is marked done', () => {
+  const item = { id: 'quality:hold:h1', source: 'quality', sev: 'crit', name: 'Lot 7', title: 'Parts are on hold', fact: '', next: '', href: '#/quality' };
+  const s = step({ issues: [], areas: [item] });
+  assert.deepEqual([s.do, s.text, s.href], ['open', 'Open Quality', '#/quality']);
+  assert.deepEqual(s.more, [{ do: 'take', text: 'Make a task' }]);
+  assert.equal(step({ issues: [], areas: [item], work: addTask([], { title: 'Look', issue: item.id }, by) }).do, 'done');
+});
+
+test('every area is called what its page is called', async () => {
+  const { MODULES } = await import('../site/app/modules.js');
+  for (const [k, label] of Object.entries(AREAS)) assert.equal(MODULES.find(m => m.key === k)?.label, label);
 });

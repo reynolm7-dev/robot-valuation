@@ -11,7 +11,7 @@ import { workState, markWaiting, finishTask, takeOn, stepHtml, runStep, PAST } f
 import { closeTask, openFor } from './engine/work.js';
 import { countsText, settle as settleItem, standingOf, checkingOf, findItem, currentWork } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
-import { issueKey, findingHref } from './engine/steps.js';
+import { issueKey, findingHref, areaOf } from './engine/steps.js';
 const workPage = lazyPage(() => import('./tasks-page.js'), 'workPage');
 const connectionsPage = lazyPage(() => import('./connections-page.js'), 'connectionsPage');
 import { modulesFor, moduleOf } from './modules.js';
@@ -505,19 +505,38 @@ let record = null, asking = null;
 function recordNow() {
   const s = state.data.settings;
   if (!(s.findings || []).some(x => x.answer || x.left) && !s.fixes?.length && !(s.work || []).some(w => w.state !== 'dismissed' && findingHref(w.issue))) return null;
-  if (!record) asking ||= import('./findings.js').then(m => { record = m; redrawFor(m.siteFindings().list); }).catch(() => { asking = null; });
+  if (!record) asking ||= arrive(import('./findings.js').then(m => { record = m; return recordNews(m.siteFindings().list); }).catch(() => { asking = null; }));
   return record?.siteFindings() || null;
 }
-// The record has arrived: the page is drawn again if that changes it. Not over an open question, a field someone is in, unsaved
-// changes or an error just said; the next draw picks the record up.
-function redrawFor(list) {
-  const known = new Set(fixesBeingChecked().map(issueKey)), at = document.activeElement;
-  const stands = standingOf(list), work = state.data.settings.work || [], news = currentWork(list, work).length < work.length || closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || list.some(f => f.returned || f.unsure) || [...known].some(k => stands.get(k) !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
-  const busyNow = state.dirty || !$('msg').hidden || document.querySelector('dialog[open]') || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'));
-  if (!news || busyNow) return;
-  // The button or heading someone was just handed keeps the focus.
-  const held = at.dataset?.item ? `.nstep[data-item="${CSS.escape(at.dataset.item)}"]` : at.id && `#${CSS.escape(at.id)}`;
-  route().then(() => { if (held) document.querySelector(held)?.focus({ preventScroll: true }); });   // some pages draw after a load
+// Whether the record says something the page did not know without it.
+function recordNews(list) {
+  const known = new Set(fixesBeingChecked().map(issueKey)), stands = standingOf(list), work = state.data.settings.work || [];
+  return currentWork(list, work).length < work.length || closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || list.some(f => f.returned || f.unsure) || [...known].some(k => stands.get(k) !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
+}
+// What loads after the first draw: the findings record and the newer areas (areas.js). Each says whether it brought news, and the
+// page is drawn again once for both; the second is not waited for longer than three seconds.
+let coming = 0, news = false;
+async function arrive(job) { coming++; news = await job || news; if (--coming) setTimeout(drawAgain, 3000); else drawAgain(); }
+// Not over an open question or form, a field someone is in, unsaved changes or an error just said; the next draw picks it up.
+function drawAgain() {
+  const at = document.activeElement;
+  if (!news) return; news = false;
+  if (state.dirty || !$('msg').hidden || document.querySelector('dialog[open], #page form:not([hidden]):is(#wkAdd, .nysform), #page details[open] > form') || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'))) return;
+  // The button or heading someone was just handed keeps the focus, and the page its place.
+  const held = at.dataset?.item ? `.nstep[data-item="${CSS.escape(at.dataset.item)}"]` : at.id && `#${CSS.escape(at.id)}`, y = scrollY, on = location.hash;
+  route().then(() => { if (location.hash !== on) return; scrollTo(0, y); if (held) document.querySelector(held)?.focus({ preventScroll: true }); });   // some pages draw after a load
+}
+// The newer areas' items, once for the site in view. A page that doesn't list the inbox only has the count in the menu changed.
+let areas = null, areasOf = null;
+const LISTS = /^#\/(overview|today|tasks|approvals)\b/;
+function askAreas() {
+  const data = state.data; if (areasOf === data) return; areasOf = data;
+  const all = () => { try { return JSON.stringify(siteInbox().counts); } catch { return ''; } };
+  arrive(new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 2000 }) : setTimeout(r, 300)).then(() => import('./areas.js')).then(async m => { await m.loadAreas(data);
+    if (state.data !== data) return false;
+    const was = all(); areas = m; if (was === all()) return false;
+    if (LISTS.test(location.hash)) return true;
+    waitingCount(); return false; }).catch(() => { areasOf = null; return false; }));
 }
 function closedProblems() {
   const key = f => `${f.subject}:${f.check}`, list = recordNow()?.list || [], open = new Set(list.filter(f => f.open).map(key));
@@ -547,7 +566,7 @@ const TODO = { crit: 'act', warn: 'watch', attn: 'todo', ok: 'ok', idea: 'todo' 
 // about, so a step that is a link there has no "Open" beside it. A task whose problem has gone has only the one thing to do.
 function todoRow(x) {
   const step = nextStep(x), more = step.more.filter(m => m.do === 'take');   // an order or a line can also be made a task here
-  return `<li class="${TODO[x.sev]}"><a href="${esc(x.href || '#/tasks')}"><span class="tdmark">${mark(TODO[x.sev])}</span><span class="tdtext"><b>${esc(x.name ? `${x.title}, ${x.name}` : x.title)}</b>${x.fact ? `<span class="small muted">${esc(x.fact)}</span>` : ''}</span>${step.href ? '' : '<span class="btn secondary small tdgo">Open</span>'}</a><span class="tdacts">${stepHtml({ ...step, more }, x.id, { quiet: true })}${x.source === 'fixed' ? '' : `<button type="button" class="linkbtn" data-todo="${esc(x.id)}" data-st="done">Done</button>`}</span></li>`;
+  return `<li class="${TODO[x.sev]}"><a href="${esc(x.href || '#/tasks')}"><span class="tdmark">${mark(TODO[x.sev])}</span><span class="tdtext"><b>${esc(x.name ? `${x.title}, ${x.name}` : x.title)}</b>${x.fact ? `<span class="small muted">${esc(x.fact)}</span>` : ''}</span>${step.href ? '' : '<span class="btn secondary small tdgo">Open</span>'}</a><span class="tdacts">${stepHtml({ ...step, more }, x.id, { quiet: true })}${x.source === 'fixed' || areaOf(x.id) ? '' : `<button type="button" class="linkbtn" data-todo="${esc(x.id)}" data-st="done">Done</button>`}</span></li>`;
 }
 function todoHtml(B) {
   const main = [...B.action, ...B.review, ...B.approval], more = main.length - 3;
@@ -856,7 +875,7 @@ addEventListener('keydown', e => {
 const CMD = commandPages({ state, page, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, orderPlan, whyHours, home: homePage, busy, say, saveSettings, openJump, siteLog: () => siteLog(), tlNow: () => tlNow(),
   // The Tasks store and the rest of what the inbox is made from (command.js siteInbox), saved the way Tasks saves it.
   workView: kit => workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }), inboxMore, closedProblems,
-  markWaiting, work: () => state.data.settings.work || [], saveWork: (change, note) => saveList(state.data, 'work', change, note), myName });
+  markWaiting, areas: input => areas?.areaItems(input) || {}, work: () => state.data.settings.work || [], saveWork: (change, note) => saveList(state.data, 'work', change, note), myName });
 // Old addresses keep working: each opens the section it now belongs to.
 export const to = h => () => { location.replace(h); };
 // The count beside Tasks in the menu: everything in the inbox that needs someone.
@@ -994,6 +1013,7 @@ async function route() {
     // workspaces included) has its own heading, so they are hidden there rather than left over from the last page.
     if (['line', 'plan'].includes(name)) renderShell(); else if (name !== 'robots') $('ledger').hidden = $('outliner').hidden = true;
   } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
+  if (state.data) askAreas();
 }
 
 // The five lenses' full views (doc 26 F4): a row of the lenses at the top, the current one marked, and a way back to the

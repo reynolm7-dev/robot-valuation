@@ -203,7 +203,7 @@ export function addOrder(list, job, isDone, isSent = j => !!j.sent) {
 export function attention({ cells = [], unsent = [] }) {
   return [
     ...cells.filter(c => c.stopped >= STOPPED_AFTER && c.orders.length).map(c => ({ id: `orders:stopped:${c.serial}`, source: 'orders', sev: 'crit', name: c.name, title: 'A cell with orders on it has stopped',
-      fact: `No part counted in ${c.stopped} planned hours. ${c.orders.join(', ')} ${c.orders.length === 1 ? 'is' : 'are'} waiting on it.`, next: 'See which cell could take the work', href: '#/orders/cells' })),
+      fact: `No part counted in ${c.stopped} planned hours. ${c.orders.join(', ')} ${c.orders.length === 1 ? 'is' : 'are'} waiting on it.`, next: 'See which cell could take the work', href: '#/orders/cells', same: [`${c.serial}:status`] })),
     ...unsent.map(j => ({ id: `orders:send:${j.id}`, source: 'orders', sev: 'warn', name: j.name, title: 'Finished, not marked sent', fact: 'The order was marked finished.', next: 'Mark it sent once it has left', href: `#/orders/${encodeURIComponent(j.id)}` })),
   ];
 }

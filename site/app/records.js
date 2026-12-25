@@ -11,7 +11,7 @@ const KEY = data => `halberd.demo.records.${data.factory}`;
 const kept = data => { try { return JSON.parse(localStorage.getItem(KEY(data))) || {}; } catch { return {}; } };
 const mine = data => data.records ||= {};
 
-// The records of these kinds, read once and then held in data.records. seed: { [kind]: [record] }, examples only this page has.
+// The records of these kinds, read once and then held in data.records; one read or saved meanwhile stays. seed: { [kind]: [record] }, examples only this page has.
 export async function loadRecords(data, kinds, seed = {}) {
   const want = kinds.filter(k => !mine(data)[k]); if (!want.length) return data.records;
   if (data.demo) {
@@ -20,7 +20,7 @@ export async function loadRecords(data, kinds, seed = {}) {
     return data.records;
   }
   const rows = await rpc('monitor_list_records', { p_site: data.id, p_kinds: want });
-  for (const k of want) data.records[k] = rows.filter(r => r.kind === k).map(r => ({ ...r.body, id: r.id, by: r.by, at: r.at, rev: r.rev }));
+  for (const k of want) data.records[k] ||= rows.filter(r => r.kind === k).map(r => ({ ...r.body, id: r.id, by: r.by, at: r.at, rev: r.rev }));
   return data.records;
 }
 // The same read again now, for what someone else may have changed since the page was opened: a hold, say. On a real site the lists

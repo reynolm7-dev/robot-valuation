@@ -347,12 +347,16 @@ export function headline(list) {
   return list.filter(w => w.stopped && (w.pile == null || piled(w))).sort((a, b) => a.stopped.since - b.stopped.since)[0]
     || list.filter(piled).sort((a, b) => (b.stalled ? Infinity : b.hours) - (a.stalled ? Infinity : a.hours))[0];
 }
+// same: the ids that say the same in the inbox. A stopped or silent station is one thing, however many feed it.
 export function attention({ waiting: list = [], parts = [], stations = [] }) {
-  const here = new Set(stations.map(s => s.id));
+  const here = new Set(stations.map(s => s.id)), told = new Map();
+  const same = w => { if (!w.stopped) return [`${w.from}:Blocked`, `m:${w.from}:Blocked`];
+    const before = told.get(w.to); if (!before) told.set(w.to, `flow:wait:${w.from}:${w.to}`);
+    return [...(before ? [before] : []), `readers:${w.to}`, `orders:stopped:${w.to}`, `${w.to}:status`, `m:${w.to}:status`]; };
   return [
     ...list.filter(w => piled(w) || (w.pile == null && w.stopped)).map(w => { const idle = w.stopped && (w.long || w.stopped.silent || w.pile == null) ? w.stopped.phrase : w.current === false ? 'made nothing in its last shift' : 'made nothing this shift';
       const held = w.long && !w.stopped ? `, counted since ${w.said} when it stood still` : '';
-      return { id: `flow:wait:${w.from}:${w.to}`, source: 'flow', sev: 'warn', name: w.toName, href: '#/flow', next: `Look at what is holding ${w.toName}`,
+      return { id: `flow:wait:${w.from}:${w.to}`, source: 'flow', sev: 'warn', name: w.toName, href: '#/flow', same: same(w), next: `Look at what is holding ${w.toName}`,
         ...(w.pile == null ? { title: w.stopped.silent ? `No reading from ${w.toName}` : `${w.toName} has stopped`, fact: `${w.toName} ${idle}, while ${w.fromName} made parts. How many are waiting can't be counted` }
           : { title: w.stopped?.silent ? `No reading from ${w.toName}` : `Parts ${w.current === false ? 'were' : 'are'} piling up before ${w.toName}`,
             fact: `About ${w.pile} waiting from ${w.fromName}, by ${w.sure === 'rough' ? 'a rough count' : 'the counts'}, ${w.stalled ? `and ${w.toName} ${idle}` : `about ${w.hours.toFixed(1)} hours of work${held}`}. Scrapped or hand-moved parts still show as waiting. What was already waiting before that isn't in it, and a counter can read low or high` }) }; }),

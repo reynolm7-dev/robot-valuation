@@ -142,13 +142,16 @@ export function routineRuns({ routine, tz = 'Europe/Dublin', now, days = 7 }) {
 }
 
 // What needs a person: what your own limit caught in the last day. What a built-in check also said is a finding already.
+// same: the built-in check's own ids for that robot, which the inbox may list already.
+const JOINT_CHECKS = ['Base', 'Shoulder', 'Elbow', 'Wrist 1', 'Wrist 2', 'Wrist 3'].map(j => `${j} joint current`);
 export function attention({ run, now }) {
   const out = new Map();
   for (const x of run?.rows || []) { // newest first, so the newest of each robot and check is kept
     const id = `readers:${x.serial}:${x.check}`;
     if (x.spoke !== 'yours' || x.at < now - DAY || out.has(id)) continue;
     out.set(id, { id, source: 'readers', sev: x.level === 'act' ? 'crit' : 'warn', name: x.name, title: 'Past your limit',
-      fact: `${x.label} reached ${x.value} ${x.value === 1 ? x.unit.replace(/^stops/, 'stop') : x.unit}, past your limit`, next: 'Look at the robot and say whether the limit is right', href: '#/readers/alerts' });
+      fact: `${x.label} reached ${x.value} ${x.value === 1 ? x.unit.replace(/^stops/, 'stop') : x.unit}, past your limit`, next: 'Look at the robot and say whether the limit is right', href: '#/readers/alerts',
+      same: (x.check === 'current' ? JOINT_CHECKS : [x.label]).map(c => `${x.serial}:${c}`) });
   }
   return [...out.values()];
 }

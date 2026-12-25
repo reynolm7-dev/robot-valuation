@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inbox, countsText, takeUp, settle, findItem, itemOn, itemFor, standingOf, checkingOf, currentWork } from './inbox.mjs';
+import { inbox, countsText, takeUp, settle, findItem, itemOn, itemFor, standingOf, checkingOf, currentWork, askAreas } from './inbox.mjs';
 import { rankIssues } from './issues.mjs';
 import { suggestionsFrom, checkSuggestions, followupsFrom, named, addTask, approve, closeTask, takeBack } from './work.mjs';
 import { findingHref, textFor } from './steps.mjs';
@@ -228,4 +228,55 @@ test('an old open task does not cover a problem that went away and began again, 
   assert.match(again.action[0].fact, /^Slow\. An earlier yes was for the time before, so this needs its own answer\.$/);
   const taken = takeUp(currentWork(records, work), again.action[0], { by: 'Ann', now: 90 * D });
   assert.equal(inbox({ issues, work: [taken[0], ...work], records, now: 90 * D }).hand[0].task.id, taken[0].id);
+});
+
+// ---- The areas' items (site/app/areas.js) ----
+const held = { id: 'quality:hold:h1', source: 'quality', sev: 'crit', name: 'Lot 7', title: 'Parts are on hold', fact: 'Bore too large', next: 'Decide what happens to them', href: '#/quality' };
+const low = { id: 'stock:low:tips', source: 'stock', sev: 'warn', name: 'Tips', title: 'It is below its minimum', fact: '3 in stock', next: 'Ask for more.', href: '#/stock/item/tips' };
+const ask = { id: 'stock:approve:p1', source: 'stock', sev: 'warn', name: 'Tips', title: 'A purchase request waits for a yes', fact: '20 pieces', next: 'Approve or reject it.', href: '#/stock/buying' };
+
+test('an area\'s items go in the same groups: act now, review, and a request that waits for a yes', () => {
+  const b = inbox({ areas: [low, ask, held], now });
+  assert.deepEqual([b.action, b.review, b.approval].map(g => g.map(i => i.id)), [[held.id], [low.id], [ask.id]]);
+  assert.equal(b.counts.total, 3);
+  assert.equal(b.action[0].source, 'quality'); assert.equal(b.action[0].href, '#/quality');
+  assert.equal(findingHref(held.id), null, 'not a finding');
+  assert.equal(inbox({ areas: [{ ...low, title: 'Tips are low' }], now }).review[0].name, '', 'a title that names it is not followed by the name again');
+});
+
+test('a task takes an area\'s item on, done keeps it off for a week unless it got worse', () => {
+  const work = takeUp([], inbox({ areas: [low], now }).review[0], { by: 'Ana', now });
+  const b = inbox({ areas: [low], work, now });
+  assert.deepEqual([b.counts.total, b.hand[0].id], [0, low.id]);
+  const done = closeTask(work, work[0].id, { by: 'Ana', now });
+  assert.equal(done[0].unchecked, undefined, 'no readings check it');
+  assert.equal(inbox({ areas: [low], work: done, now: now + DAY }).counts.total, 0);
+  assert.equal(inbox({ areas: [{ ...low, sev: 'crit' }], work: done, now: now + DAY }).counts.action, 1);
+  assert.equal(inbox({ areas: [low], work: done, now: now + 8 * DAY }).counts.total, 1);
+});
+
+test('a task for an area is called done with only when that area has answered', () => {
+  const work = takeUp([], low, { by: 'Ana', now: now - DAY });
+  assert.equal(inbox({ work, now }).review.length, 0, 'the area is not read yet, or could not be');
+  const [i] = inbox({ work, read: ['stock'], now }).review;
+  assert.equal(i.source, 'fixed'); assert.match(i.fact, /Stock no longer lists this/);
+});
+
+test('one thing is listed once: what the inbox has already wins over an area that says the same', () => {
+  const flow = { id: 'flow:wait:R1:R3', source: 'flow', sev: 'warn', name: 'Cell 3', title: 'Cell 3 has stopped', fact: '', next: '', href: '#/flow', same: ['readers:R3', 'orders:stopped:R3'] };
+  const gone = { id: 'readers:R3', source: 'readers', sev: 'warn', name: 'Cell 3', title: 'Readings missing', fact: '', next: '', href: '#/readers' };
+  assert.deepEqual(all(inbox({ areas: [gone, flow], now })).map(i => i.id), ['readers:R3']);
+  assert.deepEqual(all(inbox({ areas: [flow], now })).map(i => i.id), [flow.id], 'alone it is listed');
+  const own = { id: 'readers:R3:stops', source: 'readers', sev: 'crit', name: 'Cell 3', title: 'Past your limit', fact: '', next: '', href: '#/readers/alerts', same: ['R3:Safety stops'] };
+  assert.equal(all(inbox({ issues, areas: [own], now })).filter(i => /R3/.test(i.id)).length, 1);
+  assert.equal(all(inbox({ areas: [own], skip: ['R3:Safety stops'], now })).length, 0, 'someone said it is not a problem');
+  const back = { id: 'approvals:a1', source: 'approvals', sev: 'warn', name: '', title: 'Sent back for changes: x', fact: '', next: '', href: '#/approvals', same: [spare.key] };
+  assert.deepEqual(all(inbox({ suggestions: [spare], areas: [back], now })).map(i => i.source), ['george']);
+  const work = takeUp([], own, { by: 'Ana', now: now - DAY }), b = inbox({ issues, areas: [own], work, read: ['readers'], now });
+  assert.equal(b.hand.length, 1, 'one someone already has a task for stays with them'); assert.equal(b.review.filter(i => i.source === 'fixed').length, 0);
+});
+
+test('an area that fails leaves the others, and is not taken to have answered', () => {
+  const got = askAreas([{ key: 'stock', needs: () => [low] }, { key: 'people', needs: () => { throw new Error('no'); } }, { key: 'quality', needs: base => base() }], () => [held]);
+  assert.deepEqual(got, { areas: [low, held], read: ['stock', 'quality'] });
 });

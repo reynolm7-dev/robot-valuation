@@ -2,7 +2,7 @@
 // panel, Today, Tasks and the finding's own page ask here, so no two of them ask for different things. Approving, doing and
 // checking stay three steps: an approval asks for the repair to be recorded, and a recorded repair waits for Halberd's check.
 // Pure functions, no I/O.
-import { findingHref, isFinding } from './steps.mjs';
+import { findingHref, isFinding, areaOf, AREAS } from './steps.mjs';
 
 // What a finding asks for, by where it stands. A closed one asks for nothing.
 const PROBLEM = {
@@ -24,6 +24,8 @@ export function nextStep(x, { href = null } = {}) {
   if (isFinding(x)) { const finding = findingHref(x.id), s = problemStep(x.stands || (x.task ? 'approved' : 'new')) || PROBLEM.new;
     return s.do === 'again' ? { ...s, href: finding, more: [] } : { ...s, more: [{ do: 'open', text: 'Open the finding', href: finding }] }; }
   if (x.task) return { do: 'done', text: 'Mark done', more: [] };
+  // Only its own page says when an area's item is over, so it has no Done of its own.
+  if (areaOf(x.id)) return { do: 'open', text: `Open ${AREAS[areaOf(x.id)]}`, href: x.href, more: [{ do: 'take', text: 'Make a task' }] };
   if (x.source === 'service') return { do: 'take', text: 'Book the service', more: [{ do: 'settle', text: 'Done' }] };
   if (x.source === 'order' || x.source === 'line') return { do: 'open', text: x.source === 'order' ? 'Open the order' : 'Open Production', href: x.href, more: [{ do: 'take', text: 'Make a task' }, { do: 'settle', text: 'Done' }] };
   return { do: 'take', text: 'Make a task', more: x.source === 'rule' ? [{ do: 'settle', text: 'Done' }] : [] };

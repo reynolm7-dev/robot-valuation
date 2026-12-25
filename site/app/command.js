@@ -422,10 +422,9 @@ function overviewPage() {
     const part = (w, list) => list.length ? `<h3 class="nyh">${w}</h3><ul class="nylist">${list.map(row).join('')}</ul>` : '';
     const list = part('To act on', few.filter(i => B.action.includes(i))) + part('To review', few.filter(i => B.review.includes(i))) + (rest ? `<p class="nymore"><button type="button" class="linkbtn" id="ovMore">Show ${num(rest)} more</button></p>` : '');
     const sg = B.approval.slice(0, 3);
-    const sh = sg.length ? `<h3 class="nyh">To approve</h3><ul class="nylist nysugg">${sg.map((x, k) => `<li class="nys" data-sk="${k}"><p class="nyst"><b>${esc(x.next || x.title)}</b>${x.next ? `<span class="small muted">${esc(x.title)}</span>` : ''}</p>
+    const sh = sg.length ? `<h3 class="nyh">To approve</h3><ul class="nylist nysugg">${sg.map((x, k) => x.source !== 'george' ? row(x) : `<li class="nys" data-sk="${k}"><p class="nyst"><b>${esc(x.next || x.title)}</b>${x.next ? `<span class="small muted">${esc(x.title)}</span>` : ''}</p>
 <div class="nyswhy" id="nysWhy${k}" hidden><p class="small">${esc(x.fact || 'From the findings on this robot.')}</p></div>
-<div class="nysact"><button type="button" class="secondary nysok" data-sok="${k}">Approve</button><button type="button" class="quiet nysedit" data-sedit="${k}">Change</button><button type="button" class="quiet nysno" data-sno="${k}">Dismiss</button><button type="button" class="linkbtn nyswhyb" aria-expanded="false" aria-controls="nysWhy${k}" data-swhy="${k}">Why</button></div></li>`).join('')}</ul>
-<p class="small muted nysnote">George suggests; approving makes a task for a person. Nothing is sent to a machine.</p>` : '';
+<div class="nysact"><button type="button" class="secondary nysok" data-sok="${k}">Approve</button><button type="button" class="quiet nysedit" data-sedit="${k}">Change</button><button type="button" class="quiet nysno" data-sno="${k}">Dismiss</button><button type="button" class="linkbtn nyswhyb" aria-expanded="false" aria-controls="nysWhy${k}" data-swhy="${k}">Why</button></div></li>`).join('')}</ul>${sg.some(x => x.source === 'george') ? '\n<p class="small muted nysnote">George suggests; approving makes a task for a person. Nothing is sent to a machine.</p>' : ''}` : '';
     ovView.sugg = sg;
     const calm = main.length ? '' : learnNote(robots) ? `<p class="small">${learnNote(robots)}</p>` : B.hand.length ? '' : `<p class="small">${allWell(all, lines.length, orderPlan().S.rows.length)}</p>`;
     return `<h2>Needs you</h2>${B.counts.total ? `<p class="small nycount" data-inbox="${countsText(B.counts)}">${countsText(B.counts)}</p>` : ''}${calm}${list}${sh}${part('In hand', B.hand)}`; };
@@ -666,13 +665,14 @@ export function floorIssues(all, every = false) {
   return rankIssues([...all.rows, ...all.machines], { service, lines: H.state.data.settings.lines || [], skip: H.closedProblems(), every });
 }
 // The site's inbox (engine/inbox.js): the one list behind Needs you, Today, Tasks and the count in the menu. With it come the
-// Tasks view it was made from and the orders that will be late.
+// Tasks view it was made from and the orders that will be late. What the newer areas need someone for joins it once loaded (areas.js).
 export function siteInbox(kit = agentKit()) {
   const { all } = kit, view = H.workView(kit), more = H.inboxMore(), { S: plan } = H.orderPlan(), end = H.dataEnd() || fleetEnd(all.fleet), day = t => dShort(t);
   const orders = plan.rows.filter(lateRow).map(r => ({ id: r.id, name: r.name, sev: r.due - end < 7 * DAY ? 'crit' : 'warn', href: `#/job/${encodeURIComponent(r.id)}`,
     fact: r.end ? `Finishes ${day(r.end)}, due ${day(r.due)}` : `${plan.pace.rate > 0 ? 'Does not fit the plan' : 'Nothing is being made'}, due ${day(r.due)}` }));
   const lines = kit.lines.filter(L => L.share != null && L.share < 0.95).map(L => ({ id: L.id, sev: L.share < 0.85 ? 'crit' : 'warn', href: '#/production', fact: `${num(L.done)} of ${num(L.target)} units in 7 days` }));
-  return { ...inbox({ issues: floorIssues(all, true), orders, lines, services: view.followups.filter(f => f.subject), suggestions: view.approval, work: H.work(), ...more, skip: H.closedProblems(), now: Math.floor(Date.now() / 1000) }), view, orders };
+  const input = { issues: floorIssues(all, true), orders, lines, services: view.followups.filter(f => f.subject), suggestions: view.approval, work: H.work(), ...more, skip: H.closedProblems(), now: Math.floor(Date.now() / 1000) };
+  return { ...inbox({ ...input, ...H.areas(input) }), view, orders };
 }
 // ---- The next step, as every page places it ------------------------------------------------------------------------
 // The one main step for a robot or machine, as its panels and record draw it. href: its full record.

@@ -50,10 +50,11 @@ const same = (a, b) => (a.ref && b.ref ? issueKey(a.ref) === issueKey(b.ref) : f
 export const earlierOn = (records, req, n = 3) => records.filter(r => same(r, req) || (/^(robot|job):/.test(req.subject || '') && r.subject === req.subject)).sort((a, b) => b.at - a.at).slice(0, n);
 
 // What an item of the inbox asks of someone, when it is a yes: answer (is it real? yes approves the repair), approve, or
-// again (the repair did not hold). null for everything else.
-export function asksFor(item) { const step = nextStep(item).do; return ['answer', 'approve', 'again'].includes(step) ? step : null; }
+// again (the repair did not hold). open for a purchase request, answered on Stock. null for
+// everything else.
+export function asksFor(item) { const step = nextStep(item).do; if (step === 'open' && /^stock:approve:/.test(item.id)) return step; return ['answer', 'approve', 'again'].includes(step) ? step : null; }
 // The record an item of the inbox is about: its problem where it has one, else its own id.
-export const refOf = item => item.suggestion?.issue || item.id;
+export const refOf = item => (item.suggestion?.issue || item.id).replace(/^stock:approve:/, 'purchase:');
 // What the form (site/app/approval-form.js) is asked for one waiting item. f: its finding, when it is a problem Halberd found.
 export function requestFor(item, f = null) {
   if (f) { const lost = f.value?.estimated?.parts;
@@ -157,7 +158,8 @@ export const gone = (r, suggested) => String(r.ref || '').startsWith('h:') && ![
 // only requests sent back for changes are given here.
 // suggested: the keys of the suggestions made now. One about a suggestion that is gone has nothing left for anyone to do.
 export const attention = ({ records = [], work = [], findings = [], purchases = null, suggested = [] } = {}) => sentBack(records, decisions({ records, work, findings, purchases: purchases || [] }), purchases).filter(r => !gone(r, suggested)).map(r => ({ id: `approvals:${r.id}`, source: 'approvals', sev: 'warn', name: '', title: `Sent back for changes: ${r.title}`,
-  fact: `${r.by || 'Someone'}: ${r.why || 'No reason given'}`, next: 'Make the change and ask again', href: '#/approvals' }));
+  fact: `${r.by || 'Someone'}: ${r.why || 'No reason given'}`, next: 'Make the change and ask again', href: '#/approvals',
+  ...(r.ref && { same: [String(r.ref).replace(/^purchase:/, 'stock:approve:')] }) }));
 
 // The demo's examples, from the factory's own robots and orders, dated back from the end of its data.
 const EXAMPLES = {
