@@ -7,7 +7,7 @@
 // George only suggests. Approving a suggestion makes it a task for a person; nothing is sent to a machine.
 // Stored items live in the site settings as `work` (in the browser for the demo). Pure functions, no DOM.
 
-import { textFor, readingOf, issueKey } from './steps.mjs';
+import { textFor, readingOf, issueKey, findingHref } from './steps.mjs';
 
 // A suggestion as people read it: a problem is named as its finding names it, with its robot after it.
 export const named = s => s.says ? `${s.says}, ${s.name}` : s.title;
@@ -80,13 +80,16 @@ export function workOn(id, { items = [], suggestions = [], checks = [], now = nu
   return { open: items.filter(i => i.state === 'open' && about(i)), pending: list.filter(s => !known(s) && !seen.has(s.key) && seen.add(s.key)).sort((a, b) => (b.level === 'act') - (a.level === 'act')) };
 }
 
-// Keeps the list under WORK_MAX: open tasks stay; the oldest closed and dismissed entries go first.
+// Keeps the list under WORK_MAX. Open tasks stay, then what was just dismissed or closed (inHand's 30 and 7 days), then
+// finished work that still waits for a check; settled history goes first, oldest first. Nothing that waits, and nothing
+// just added, is ever dropped without saying: the change is refused instead.
 function trim(items) {
   if (items.length <= WORK_MAX) return items;
-  const keep = items.filter(i => i.state === 'open');
-  // Work still waiting for its check is kept ahead of finished work.
-  const rest = items.filter(i => i.state !== 'open').sort((a, b) => !!b.unchecked - !!a.unchecked || (b.closedAt || b.at) - (a.closedAt || a.at));
-  return [...keep, ...rest].slice(0, WORK_MAX);
+  const at = i => i.closedAt || i.at, now = Math.max(...items.map(at));
+  const rank = i => i.state === 'open' ? 0 : now - at(i) < (i.state === 'done' ? 7 : 30) * DAY ? 1 : i.unchecked ? 2 : 3;
+  const sorted = [...items].sort((a, b) => rank(a) - rank(b) || (rank(a) ? at(b) - at(a) : 0)), kept = sorted.slice(0, WORK_MAX);
+  if (sorted.slice(WORK_MAX).some(i => i.unchecked) || !kept.includes(items[0])) throw new Error('The list is full. On Tasks, finish or put back an open task, or check a finished job, then try again.');
+  return kept;
 }
 const newId = now => `w${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -138,7 +141,7 @@ export function closeTask(items, id, { by, now }) {
   return items.map(i => { if (i.id !== id || i.state !== 'open') return i;
     const left = i.inOrder && i.steps?.find(s => !s.ok);
     if (i.waits || left) throw new Error(i.waits ? 'Approve the job first.' : `Tick the steps on Tasks first. Next: ${left.t}`);
-    return { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now, ...(i.check && { unchecked: true }) }; });
+    return { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now, ...((i.check || findingHref(i.issue)) && { unchecked: true }) }; });
 }
 
 // The open tasks made for one problem, whichever page made them.
@@ -172,7 +175,7 @@ export function recordRepair({ work = [], fixes = [] }, r, { by, now }) {
 export function reopenTask(items, id) {
   const t = items.find(i => i.id === id && i.state === 'done');
   if (!t || openFor(items, t)) return null;
-  return items.map(i => i.id === id && i.state === 'done' ? (({ closedBy, closedAt, checked, unchecked, ...rest }) => ({ ...rest, state: 'open' }))(i) : i);
+  return items.map(i => i.id === id && i.state === 'done' ? (({ closedBy, closedAt, checked, unchecked, missed, ...rest }) => ({ ...rest, state: 'open' }))(i) : i);
 }
 
 // Who made a task, as the row says it: suggestions and real assignments never look the same.

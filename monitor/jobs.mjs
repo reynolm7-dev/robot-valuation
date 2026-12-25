@@ -1,59 +1,98 @@
 // app engine
 // A task as a job (doc 26, U3): its stage follows from facts recorded on it, so a stage can't claim what nobody recorded.
 //   New (added and waiting for approval), Approved, Assigned (it has an owner), In progress (someone started it, or ticked
-//   a step), Awaiting verification (reported done, and not settled), Completed (the readings held, a person checked it, or
-//   no check was asked for).
+//   a step), Awaiting verification (reported done, and not settled), Did not hold (the readings still show it, or another
+//   repair followed), Completed (the readings held, a person checked it, or no check was asked for).
+// Start is optional: an approved job can go straight to done, and no start time is made up for it.
 // A task may carry: waits (needs approval), approved, started and checked ({ at, by }), check (someone is to check it),
-// unchecked (done, not yet settled), pri (1 high, 3 low), steps [{ t, ok }], inOrder, tools, parts, safety, mins.
+// unchecked (done, not yet settled), missed ('still' or 'followed'), trimmed (details given up), pri (1 high, 3 low), steps [{ t, ok }], inOrder, tools, parts, safety, mins.
 // Tasks saved before this have none of these and keep their meaning: open stays open, done is Completed.
 // Also here: the filter on Tasks, which lives in the address. Pure functions, no DOM.
 import { findingHref, issueKey } from './steps.mjs';
 
-export const STAGES = [['new', 'New'], ['approved', 'Approved'], ['assigned', 'Assigned'], ['progress', 'In progress'], ['verify', 'Awaiting verification'], ['done', 'Completed']];
-// The whole list of tasks, with its details, stays under this: the site settings hold 64,000 bytes for everything.
-export const JOBS_BYTES = 30_000;
+export const STAGES = [['new', 'New'], ['approved', 'Approved'], ['assigned', 'Assigned'], ['progress', 'In progress'], ['verify', 'Awaiting verification'], ['missed', 'Did not hold'], ['done', 'Completed']];
+// The details of all jobs together stay under this: the site settings hold 64,000 bytes for everything.
+export const JOBS_BYTES = 12_000;
 const DETAIL = ['pri', 'steps', 'inOrder', 'tools', 'parts', 'safety', 'mins', 'check'];
+const GIVEN_UP = ['steps', 'inOrder', 'tools', 'parts', 'safety', 'mins'];   // what a finished job can give up to make room
+const detailBytes = list => new TextEncoder().encode(JSON.stringify(list.map(t => DETAIL.map(k => t[k])))).length;
 const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 // Who approved a task. Adding one or approving a suggestion is that yes; only a task added as waiting (waits) has none until
 // someone presses Approve.
 export const approvalOf = t => t.approved || (t.waits ? null : { at: t.at, by: t.by });
-// verdict: what the readings say about a repair ('checking', 'fixed' or 'still'), or null when nothing is read.
+// verdict: what the findings record says about the repair the task was closed for (verdictOf), or null when nothing is read.
 export function stageOf(t, verdict = null) {
-  if (t.state === 'done') return !t.checked && t.unchecked && verdict !== 'fixed' ? 'verify' : 'done';
+  if (t.state === 'done') {
+    if (t.checked && !(t.checked.read && (missedBy(verdict) || verdict === 'unsure'))) return 'done';
+    if (t.missed || (t.unchecked && missedBy(verdict))) return 'missed';
+    return verdict === 'unsure' || (t.unchecked && verdict !== 'fixed') ? 'verify' : 'done';
+  }
   return !approvalOf(t) ? 'new' : t.started ? 'progress' : t.owner ? 'assigned' : 'approved';
 }
-// How a finished task stands, in words. Empty when nothing was checked and no check was asked for.
+const missedBy = v => v === 'still' || v === 'followed';
+const subjectOf = issue => issue.slice(0, issue.lastIndexOf(':'));
+// since: where the loaded readings start, as a time or a function of the robot's id.
+const startOf = (since, t) => typeof since === 'function' ? since(subjectOf(t.issue || '')) : since;
+// How a finished task stands, in words. Empty when nothing was checked and no check was asked for. What was settled from
+// the readings stays said once they are no longer loaded, and says that they are gone.
 export function stageNote(t, verdict = null, { since = null } = {}) {
-  if (t.checked?.read) return 'The readings held';
-  if (t.checked) return `Checked by ${t.checked.by || 'someone'}`;
+  const first = startOf(since, t), gone = t.state === 'done' && !!first && t.closedAt < first;
+  const kept = s => gone ? `${s}. Those readings are no longer loaded` : s;
+  if (t.missed === 'followed' || (t.state === 'done' && verdict === 'followed')) return 'Followed by another repair';
+  if (t.missed) return kept('Did not hold: the readings still showed it');
+  if (t.checked && !t.checked.read) return `Checked by ${t.checked.by || 'someone'}`;
   if (t.state !== 'done') return '';
+  if (verdict === 'still') return 'The readings still show it';
+  if (verdict === 'unsure') return 'Not known if it held';
+  if (t.checked) return kept('The readings held');
   if (verdict === 'fixed') return 'The readings held';
   if (!t.unchecked) return '';
-  if (verdict === 'still') return 'The readings still show it';
   if (!byReadings(t)) return 'Waiting for someone to check it';
-  return since && t.closedAt < since ? 'The readings from then are no longer loaded' : 'Halberd checks it from the readings';
+  if (gone) return 'The readings from then are no longer loaded';
+  return verdict === 'unknown' ? 'The readings can\'t tell whether it held' : 'Halberd checks it from the readings';
 }
 // A task about a problem Halberd found is checked by the readings; any other by a person.
 export const byReadings = t => !!findingHref(t.issue);
-// What the findings record (ledger.mjs) says about the repair this task was closed for: the problem of its check that had
-// begun by then. since: where the loaded readings start (a real site loads only its latest weeks); a repair from before
-// that can't be judged from them.
-export function verdictOf(t, findings = [], { since = null } = {}) {
-  if (!t.issue || (since && t.closedAt < since)) return null;
-  const f = findings.filter(x => issueKey(`${x.subject}:${x.check}`) === issueKey(t.issue) && x.from <= t.closedAt).sort((a, b) => b.from - a.from)[0];
-  const status = f?.steps.checked?.status || (f?.state === 'checking' ? 'checking' : null);
-  return status === 'better' ? 'still' : status;
+
+const KNOWN = ['new', 'confirmed', 'approved', 'checking', 'fixed', 'gone', 'left', 'wrong'];   // the record's other states
+const HOUR = 3600, DAY = 86400, BASE_DAYS = 3;   // fixes.mjs takes its normal from the first 3 days of readings it is given
+// The finding that holds the repair this task was closed for, and that repair. A task closed as its repair was written
+// down has no entry of its own: it is the repair recorded in that hour.
+function repairOf(t, findings) {
+  const mine = findings.filter(f => issueKey(`${f.subject}:${f.check}`) === issueKey(t.issue)).sort((a, b) => b.from - a.from);
+  for (const is of [r => r.task === t.id, r => Math.abs(r.at - t.closedAt) < HOUR]) for (const f of mine) {
+    const r = f.repairs?.find(is); if (r) return { f, r };
+  }
+  return null;
 }
-// Writes onto each task the readings have completed that they held, so it stays completed once those readings are no
-// longer loaded. Gives back the same list when there is nothing to add; the caller saves it with its own next change.
+// What the findings record (ledger.mjs) says about that repair. There is one rule for whether a repair held, and it is the
+// record's: 'fixed' is its finding standing as fixed, on readings that still hold the normal days from before the problem.
+// 'followed': a later repair was recorded, so this one is not what held. 'unknown': the record can't tell.
+export function verdictOf(t, findings = [], { since = null } = {}) {
+  const first = t.issue ? startOf(since, t) : null;
+  if (!t.issue || (first && t.closedAt < first)) return null;
+  const got = repairOf(t, findings);
+  if (!got) return null;
+  const { f, r } = got;
+  if (Math.abs(f.repairs.at(-1).at - r.at) >= HOUR) return 'followed';
+  // Came back, or still there. A state this rule does not know, or a repair the record calls unsure, is never held.
+  if (f.returned || f.state === 'back' || f.state === 'still') return 'still';
+  if (f.unsure || !KNOWN.includes(f.state)) return 'unsure';
+  if (f.state === 'checking') return 'checking';
+  return f.state === 'fixed' && !f.cut && (!first || f.from >= first + BASE_DAYS * DAY) ? 'fixed' : 'unknown';
+}
+// Writes onto each finished task what that rule has said of its repair, so it stays said once the readings are no longer
+// loaded. Gives back the same list when there is nothing to add; the caller saves it with its own next change.
 export function keepVerdicts(items, findings, opts = {}) {
   let changed = false;
   const out = items.map(t => {
-    if (t.state !== 'done' || !t.unchecked || verdictOf(t, findings, opts) !== 'fixed') return t;
-    const { unchecked, ...rest } = t; changed = true;
-    const f = findings.filter(x => issueKey(`${x.subject}:${x.check}`) === issueKey(t.issue) && x.from <= t.closedAt).sort((a, b) => b.from - a.from)[0];
-    return { ...rest, checked: { at: f.steps.checked?.at ?? t.closedAt, by: 'Halberd', read: true } };
+    if (t.state !== 'done' || !(t.unchecked || t.checked?.read)) return t;
+    const v = verdictOf(t, findings, opts);
+    if (!missedBy(v) && !(v === 'fixed' && t.unchecked) && !(v === 'unsure' && t.checked)) return t;
+    const { unchecked, checked, ...rest } = t; changed = true;
+    if (v === 'unsure') return { ...rest, unchecked: true };
+    return missedBy(v) ? { ...rest, missed: v } : { ...rest, checked: { at: repairOf(t, findings).f.steps.checked?.at ?? t.closedAt, by: 'Halberd', read: true } };
   });
   return changed ? out : items;
 }
@@ -71,7 +110,6 @@ export const approveJob = (items, id, by) => change(items, id, t => {
   openOnly(t); if (approvalOf(t)) throw new Error('This job is already approved.');
   const { waits, ...rest } = t; return { ...rest, approved: stamp(by) };
 });
-export const assignJob = (items, id, owner) => change(items, id, t => { openOnly(t); return { ...t, owner: clean(owner, 80) }; });
 export const startJob = (items, id, by) => change(items, id, t => {
   openOnly(t); if (!approvalOf(t)) throw new Error('Approve the job before starting it.');
   if (t.started) throw new Error('This job is already started.');
@@ -111,20 +149,29 @@ export function detailOf(input = {}) {
   if (input.check) out.check = true;
   return out;
 }
-// Saves what a form holds on an open task. What the form doesn't hold is left as it is; a tick stays with its step.
+// Saves what a form holds on an open task. What the form doesn't hold is left as it is; each old tick goes to one step of
+// the same words, in order. Over the room, the oldest finished jobs give up their details; a smaller list is never refused.
 export function setDetail(items, id, input) {
-  const next = change(items, id, t => {
+  let next = change(items, id, t => {
     openOnly(t);
     const d = detailOf(input), out = { ...t };
     for (const k of DETAIL) if (k in input) { delete out[k]; if (k in d) out[k] = d[k]; }
-    if (out.steps && d.steps) out.steps = d.steps.map(s => t.steps?.some(x => x.ok && x.t === s.t) ? { ...s, ok: true } : s);
+    if (out.steps && d.steps) { const old = [...(t.steps || [])];
+      out.steps = d.steps.map(s => { const i = old.findIndex(x => x.t === s.t); return i >= 0 && old.splice(i, 1)[0].ok ? { ...s, ok: true } : s; }); }
     if ('owner' in input) out.owner = clean(input.owner, 80);
     if ('due' in input) out.due = /^\d{4}-\d{2}-\d{2}$/.test(input.due) ? input.due : '';
     if (input.waits && !t.approved && !t.started) out.waits = true;
     return out;
   });
-  const t = next.find(i => i.id === id);
-  if (DETAIL.some(k => k in t) && JSON.stringify(next).length > JOBS_BYTES) throw new Error('There is no room for more detail. Make it shorter, or close some jobs first.');
+  const over = () => detailBytes(next) > JOBS_BYTES && detailBytes(next) > detailBytes(items);
+  // Settled jobs first, then those still waiting; oldest first.
+  const finished = next.filter(t => t.state === 'done' && GIVEN_UP.some(k => k in t)).sort((a, b) => !!a.unchecked - !!b.unchecked || a.closedAt - b.closedAt);
+  for (const t of finished) {
+    if (!over()) break;
+    const out = { ...t, trimmed: true }; for (const k of GIVEN_UP) delete out[k];
+    next = next.map(i => i.id === t.id ? out : i);
+  }
+  if (over()) throw new Error('There is no room for more detail. Make this shorter, or finish another job that has a checklist first.');
   return next;
 }
 
