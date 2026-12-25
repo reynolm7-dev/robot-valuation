@@ -7,7 +7,7 @@
 // before them, and it closes when 7 days pass without another and the robot ran for 24 hours of them.
 // Time producing is left out: lost hours have their own page, where people give each one a reason.
 import { stopStory } from './stops.mjs';
-import { judgedNormal, idle, ran } from './rules.mjs';
+import { judgedNormal, idleOf, ran } from './rules.mjs';
 
 export const OPENS = { hits: 4, within: 12 }, CLOSES = 24, STOPS = { hits: 3, days: 7 };
 const DAY = 86400, HOUR = 3600;
@@ -27,12 +27,13 @@ export const said = (h, check) => h.findings?.find(f => f.check === check)
 
 // How many hours flagged a check, of those that judged it: { hours, judged, act, idle }. Both count running hours only, and
 // idle is how many more were flagged while the robot stood still. Time producing counts every hour switched on.
-export function tally(hours, check) {
+// still: idleOf() of all the robot's hours, where hours is only a part of them.
+export function tally(hours, check, still = idleOf(hours)) {
   const out = { hours: 0, judged: 0, act: 0, idle: 0 };
   for (const h of hours) {
     const f = said(h, check); if (!f) continue;
     if (f.level === 'act') out.act++;
-    if (idle(h)) { if (flagged(f)) out.idle++; if (check !== 'Time producing') continue; }
+    if (still(h)) { if (flagged(f)) out.idle++; if (check !== 'Time producing') continue; }
     out.judged++; if (flagged(f)) out.hours++;
   }
   return out;
@@ -46,7 +47,7 @@ export function tally(hours, check) {
 //   may have started earlier.
 export function signalEpisodes(hours) {
   const hs = hours.filter(h => h.findings?.length || (h.findings && h.baseline)).sort((a, b) => t(a) - t(b)), out = [];
-  const checks = new Set(hs.flatMap(h => h.findings.filter(flagged).map(f => f.check)));
+  const standing = idleOf(hours), checks = new Set(hs.flatMap(h => h.findings.filter(flagged).map(f => f.check)));
   for (const check of checks) {
     if (LEFT_OUT.has(check)) continue;
     let ep = null, hits = [], i = -1;
@@ -56,7 +57,8 @@ export function signalEpisodes(hours) {
     };
     for (const h of hs) {
       const f = said(h, check); if (!f) continue;
-      const at = t(h), still = idle(h); if (!still) i++;
+      const at = t(h), still = standing(h); if (still && !flagged(f)) continue;
+      if (!still) i++;
       if (ep && !flagged(f)) { if (i - ep.iLast >= CLOSES) { ep.open = false; out.push(ep); ep = null; hits = []; } continue; }
       if (!flagged(f)) continue;
       if (ep) { add(i, at, f, still); continue; }

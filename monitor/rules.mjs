@@ -202,6 +202,9 @@ export const MIN_CYCLES = 10, MIN_GRIPS = 10;
 // says nothing about its temperature or its stops. Idle is no cycle found and the program not running: a robot that never
 // rests at one pose has no cycles the monitor can find, and works all the same. Time producing is judged whenever the robot is switched on.
 export const idle = h => h.summary?.cycles?.length === 0 && !(h.summary.productiveShare > 0);
+// The same, for a robot whose hours are held: once it shows a cycle in any of them, an hour with none is idle, whatever its program
+// did, because a program left running over the weekend only waits. hours: all that are held. Returns the test for one hour.
+export const idleOf = hours => hours.some(h => h.summary?.cycles?.length > 0) ? h => h.summary?.cycles?.length === 0 : idle;
 // An hour counts as running when the robot sent data and didn't stand still in it.
 export const ran = h => h.summary?.samples > 0 && !!h.summary.cycles && !idle(h);
 export function judgedNormal(h, check) {
