@@ -287,6 +287,8 @@ test('each area names what says the same as its item', async () => {
   const cells = [{ serial: 'R3', name: 'Cell 3', stopped: 6, orders: ['Lids'] }], two = flow({ waiting: [{ from: 'R1', fromName: 'Cell 1', ...stop }, { from: 'R2', fromName: 'Cell 2', ...stop }] });
   assert.deepEqual(all(inbox({ areas: two, now })).map(i => i.id), ['flow:wait:R1:R3'], 'one stopped station, however many feed it');
   assert.deepEqual(all(inbox({ areas: [...orders({ cells }), ...two], now })).map(i => i.id), ['orders:stopped:R3'], 'the orders waiting on it make it act now');
+  const [pile] = flow({ waiting: [{ from: 'R1', fromName: 'Cell 1', to: 'm-conv', toName: 'Conveyor', pile: 90, hours: 6, sure: 'count' }] });
+  assert.ok(pile.same.includes('m:m-conv:Waiting for parts') && pile.same.includes('R1:Blocked'), 'the inbox never says that a machine waits for parts and that parts pile up before it');
   const [back] = approvals({ records: [{ id: 'a1', title: 'Order tips', answer: 'changes', why: 'Fewer', by: 'Ana', at: now, ref: 'purchase:p1' }], purchases: [{ id: 'p1', state: 'draft' }] });
   assert.deepEqual(all(inbox({ areas: [ask, back], now })).map(i => i.id), [ask.id], 'a purchase request sent back is still Stock\'s one request');
 });

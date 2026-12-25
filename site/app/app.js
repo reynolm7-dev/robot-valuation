@@ -3,7 +3,8 @@
 // The analysis is the monitor's own code (monitor/*.mjs, copied to engine/ by the build), run in the browser.
 import { initSim, simActions, resetSim } from './sim.js';
 // Pages few people open load when first visited, to keep the start small (docs/platform/24 §7).
-const lazyPage = (load, name) => async (...a) => (await load())[name](...a);
+// Once its code is here a page draws without waiting, so nothing can be opened between drawAgain's look at the page and the draw.
+const lazyPage = (load, name) => { let m; return (...a) => m ? m[name](...a) : load().then(x => (m = x)[name](...a)); };
 const systemPage = lazyPage(() => import('./system-page.js'), 'systemPage');
 const findingsPage = lazyPage(() => import('./findings-page.js'), 'findingsPage'), findingPage = lazyPage(() => import('./findings-page.js'), 'findingPage');
 const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'factoryWorkspacePage');

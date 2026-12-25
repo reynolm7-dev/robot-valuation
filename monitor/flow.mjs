@@ -347,10 +347,11 @@ export function headline(list) {
   return list.filter(w => w.stopped && (w.pile == null || piled(w))).sort((a, b) => a.stopped.since - b.stopped.since)[0]
     || list.filter(piled).sort((a, b) => (b.stalled ? Infinity : b.hours) - (a.stalled ? Infinity : a.hours))[0];
 }
-// same: the ids that say the same in the inbox. A stopped or silent station is one thing, however many feed it.
+// same: the ids that say the same in the inbox, or the opposite over another stretch of time (a week's waiting for parts and today's
+// pile), as one list can't say both. A stopped or silent station is one thing, however many feed it.
 export function attention({ waiting: list = [], parts = [], stations = [] }) {
   const here = new Set(stations.map(s => s.id)), told = new Map();
-  const same = w => { if (!w.stopped) return [`${w.from}:Blocked`, `m:${w.from}:Blocked`];
+  const same = w => { if (!w.stopped) return [`${w.from}:Blocked`, `m:${w.from}:Blocked`, `m:${w.to}:Waiting for parts`];
     const before = told.get(w.to); if (!before) told.set(w.to, `flow:wait:${w.from}:${w.to}`);
     return [...(before ? [before] : []), `readers:${w.to}`, `orders:stopped:${w.to}`, `${w.to}:status`, `m:${w.to}:status`]; };
   return [

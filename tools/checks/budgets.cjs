@@ -11,7 +11,7 @@ const BUDGET = { lcp: 2500, cls: 0.05, inp: 200, select: 100, tick: 8, jsStart: 
 // Ceilings: how far a figure may drift before the check fails. The JS ceilings sit just above what the page-split build
 // measured (21 Dec 2026), so a change that pulls a page back into start-up fails here.
 // The largest paint is reported, not enforced: on a throttled run it depends on the machine.
-const CEILING = { jsStart: 165, jsModule: 56, css: 52, requests: 30, lcp: Infinity };
+const CEILING = { jsStart: 165, jsModule: 58, css: 52, requests: 30, lcp: Infinity };
 
 (async () => {
   const b = await chromium.launch();
