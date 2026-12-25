@@ -8,6 +8,7 @@ import { robotSeries, machineSeries, shiftNow, weekOf, ownShifts, forecast, wait
 import { agentKit, mapItems } from './command.js';
 import { planView } from './plan-view.js';
 import { floorSize, fitFloor } from './floor-view.js';
+import { isAbout } from './engine/work.js';
 
 // ---- What every view reads -----------------------------------------------------------------------------------------
 const canSave = data => !!(data.demo || data.keeps);
@@ -265,6 +266,15 @@ ${row('Parts', L.parts.map(p => `<a href="#/flow/parts">${esc(p.name)}</a>`))}
 ${row('Orders', L.orders.map(j => `<a href="#/job/${encodeURIComponent(j.id)}">${esc(j.name)}</a>`))}`;
   // With nothing to say, no heading either.
   box.innerHTML = `${rows.trim() ? `<p class="fsec">Linked to</p><dl class="ws-dl">${rows}</dl> ` : ''}${canSave(state.data) ? `<p class="fsec">Instructions</p>${notesBlock(notes().filter(x => x.about === `station:${id}` || partIds.has(x.about)))}` : ''}`;
+}
+// The instructions beside a task: closed until asked for, and nothing at all when none is written for its robot or machine.
+export async function taskNotes(boxes, tasks) {
+  await load();
+  const written = notes().filter(x => x.about.startsWith('station:')).map(x => { const id = x.about.slice(8); return { x, id, about: isAbout(state.robots.some(r => r.serial === id) ? id : `m:${id}`) }; }), n = names();
+  for (const box of boxes) {
+    const t = tasks.find(w => w.id === box.dataset.instr), own = t ? written.filter(w => w.about(t)) : [];
+    if (own.length && box.isConnected) box.innerHTML = `<details class="small fl-task"><summary>${own.length === 1 ? 'Instruction' : `${own.length} instructions`} for ${esc(n[own[0].id] || 'this station')}</summary>${notesBlock(own.map(w => w.x))}</details>`;
+  }
 }
 export async function jobFlow(box, job) {
   if (!canSave(state.data)) return;

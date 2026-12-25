@@ -52,10 +52,12 @@ export function workPage({ state, page, pageHead, words = n => String(n), say, s
     if (step.do === 'approve' || step.do === 'take') return approveForm(i, k, step, 'secondary nstep');
     const main = stepHtml(step, i.id, { quiet: true, more: false });
     return i.source === 'fixed' ? closes(main, i.task.id) : main + (take ? approveForm(i, k, take, 'quiet nmore') : ''); };
+  // Filled once the instructions are read: those written for the robot or machine the job is about.
+  const slot = t => `<div data-instr="${esc(t.id)}"></div>`;
   const itemRow = i => { const k = wait.indexOf(i), title = esc(i.name ? `${i.title}, ${i.name}` : i.title), href = i.href && esc(i.href);
     const t = i.source === 'fixed' ? i.task : null;
     return `<li class="wk-row" data-item="${esc(i.id)}"${t ? ` data-task="${esc(t.id)}"` : ''}><div class="wk-main"><p class="wk-t">${SAY[i.sev] ? `${mkSvg(i.sev)}<span class="vh">${SAY[i.sev]}: </span>` : ''}${href ? `<a href="${href}">${title}</a>` : title}</p>
-${i.source === 'fixed' ? '' : i.suggestion?.action || i.next ? `<p class="small">${esc(i.suggestion?.action || i.next)}</p>` : ''}${i.fact ? `<p class="small muted">${esc(i.fact)}${i.source === 'george' ? ' Suggested by George.' : ''}</p>` : ''}${noteLine(i)}${t ? jobBlock(t) : ''}</div>
+${i.source === 'fixed' ? '' : i.suggestion?.action || i.next ? `<p class="small">${esc(i.suggestion?.action || i.next)}</p>` : ''}${i.fact ? `<p class="small muted">${esc(i.fact)}${i.source === 'george' ? ' Suggested by George.' : ''}</p>` : ''}${noteLine(i)}${t ? jobBlock(t) + slot(t) : ''}</div>
 <div class="wk-acts">${stepOf(i, k)}${i.source === 'fixed' ? '' : i.source === 'george' ? `<button type="button" class="quiet small" data-dismiss="${k}">Dismiss</button>` : isFinding(i) ? `<button type="button" class="quiet small" data-no="${k}">Not a problem</button>` : `<button type="button" class="quiet small" data-settle="${k}">Done</button>`}</div>${t ? editForm(t) : ''}</li>`; };
   // An open task goes by its item's id (itemFor), so the focus can follow a problem from waiting to open. One about a finding
   // asks for the repair to be recorded; any other is marked done.
@@ -67,7 +69,7 @@ ${i.source === 'fixed' ? '' : i.suggestion?.action || i.next ? `<p class="small"
     return t.inOrder && left && (i.source === 'fixed' || !isFinding(i)) ? `<p class="nstep nwait small muted">${left} step${left === 1 ? '' : 's'} left</p>` : taskStep(t); };
   const editForm = t => `<details class="jb-edit"><summary>Edit the job</summary><form class="jb-fields" data-edit="${esc(t.id)}"><label>Owner <input name="owner" maxlength="80" autocomplete="off" value="${esc(t.owner || '')}"></label><label>Due <input name="due" type="date" value="${esc(t.due || '')}"></label>${detailFields(t)}<div class="jb-wide"><button type="submit" class="secondary small">Save the job</button></div></form></details>`;
   const taskRow = t => `<li class="wk-row" data-task="${esc(t.id)}"><div class="wk-main"><p class="wk-t">${leads(t) ? `<a href="${esc(leads(t))}">${esc(t.title)}</a>` : esc(t.title)}</p>
-${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted">${stageLine(t)}${esc(madeBy(t))}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} ${dueText(t.due)}${startedLine(t)}</p>${jobBlock(t)}</div>
+${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted">${stageLine(t)}${esc(madeBy(t))}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} ${dueText(t.due)}${startedLine(t)}</p>${jobBlock(t)}${slot(t)}</div>
 <div class="wk-acts">${mainStep(t)}${t.waits || t.started ? '' : `<button type="button" class="quiet small" data-job-start="${esc(t.id)}">Start</button>`}${t.issue ? `<button type="button" class="quiet small" data-back="${esc(t.id)}">Put back</button>` : ''}</div>
 ${editForm(t)}</li>`;
   const knownRow = s => { const n = s.known || s.decided;
@@ -189,6 +191,9 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
   document.querySelectorAll('[data-filter]').forEach(el => el.onchange = () => { const k = el.dataset.filter; setFilter({ ...chosen, [k]: el.value }, `[data-filter="${k}"]`); });
   const clear = document.getElementById('jbClear');
   if (clear) clear.onclick = () => setFilter({}, '.jb-filterbox > summary');
+
+  const slots = [...document.querySelectorAll('[data-instr]')];
+  if (slots.length) import('./flow-page.js').then(m => m.taskNotes(slots, items())).catch(() => {});   // without them the job still reads as before
 
   // The findings record arrives: drawn again, unless someone is in the middle of something, with the focus where it was.
   if (!record && done.some(t => (t.unchecked || t.checked?.read) && byReadings(t))) asking ||= import('./findings.js').then(m => { record = m; const at = document.activeElement;

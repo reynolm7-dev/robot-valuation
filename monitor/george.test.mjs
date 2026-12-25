@@ -1207,6 +1207,14 @@ test('an hours interval and a robot that has not run for 14 days: George says so
   assert.match(say(due(at(() => null))), /No service interval is set/);
 });
 
+test('a cycles interval on a robot that has stood still: George gives the cycles left, never that no interval is set', () => {
+  const still = { days: null, hours: null, every: null, overdue: false, says: '99,568 cycles left of 100,000 between services' };
+  const at = list => ({ rows: robots.map((r, k) => ({ ...r, service: list(k) })), machines, now: NOW, tz: 'UTC' }), due = (ctx, id = null) => reply({ id: 'due', assetId: id }, ctx);
+  for (const a of [due(at(() => still)), due(at(() => still), C1)]) { assert.match(say(a), /Cell 1: 99,568 cycles left/); assert.doesNotMatch(say(a), /No service interval is set/); }
+  const some = say(due(at(k => k ? still : { days: 12, hours: 90, every: 1000, overdue: false })));
+  assert.match(some, /Cell 1: in about 12 days/); assert.match(some, /Cell 2: 99,568 cycles left/);
+});
+
 test('asked for a report, George offers the pages that make one and writes nothing', () => {
   for (const q of ['make me a report', 'can we get the trial report', 'weekly note please', 'what was normal?']) assert.equal(u(q).id, 'report', q);
   assert.notEqual(u('I want to report a near miss')?.id, 'report');

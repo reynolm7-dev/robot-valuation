@@ -23,6 +23,12 @@ const JOB = 'Replace the pallet stop', PLAIN = 'Sweep the outfeed';
     await row('wkOpen', PLAIN).locator('.nstep').click(); await wait();
     ok(await stage('wkDone', PLAIN) === 'Completed' && !(await row('wkDone', PLAIN).innerText()).match(/checked/i), `${t} one press completes it, and it does not say it was checked`);
 
+    // The instructions written for a robot stand beside a job about it, closed until asked for, and nowhere else.
+    const stop = p.locator('.wk-row', { hasText: 'It keeps stopping' }).first();
+    await stop.locator('.nstep').click(); await p.click('dialog[open] button:has-text("Yes, approve the repair")'); await p.waitForSelector('.fl-task summary');
+    await stop.locator('.fl-task summary').click(); ok(/Check why it stopped before you restart/.test(await stop.locator('.fl-task').innerText()), `${t} a job about Cell 3 carries Cell 3's instruction`);
+    ok(await p.locator('.fl-task').count() === 1, `${t} and no other job does`);
+
     await p.click('#wkAddBtn'); await p.fill('#wkAdd [name=title]', JOB); await p.click('#wkAdd summary');
     await p.selectOption('#wkAdd [name=pri]', '1'); await p.fill('#wkAdd [name=steps]', 'Isolate the air\nFit the new stop\nRun one part'); await p.check('#wkAdd [name=inOrder]');
     await p.fill('#wkAdd [name=parts]', 'Pallet stop'); await p.fill('#wkAdd [name=tools]', '5 mm hex key'); await p.fill('#wkAdd [name=mins]', '45'); await p.fill('#wkAdd [name=safety]', 'Isolate the air before opening');

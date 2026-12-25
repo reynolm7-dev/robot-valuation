@@ -658,6 +658,8 @@ function answer(turn, ctx = {}) {
     // Hours alone, and nothing run in 14 days: there is an interval, but no pace to work a date out from.
     const idle = (asset ? [asset] : rows).filter(r => r.service?.every && r.service.days == null && !r.service.overdue && !U.includes(r));
     const still = [...groupsOf(idle, r => r.service.every)].map(([every, rs]) => B('fact', `${cap(list(rs.map(name)))}: serviced every ${n0(every)} hours, but ${rs.length === 1 ? 'it has' : 'they have'} not run in the last 14 days, so no date can be worked out.`, '#/maintenance'));
+    // Counted in cycles, and no pace to date it from: what is left, robot by robot.
+    still.push(...(asset ? [asset] : rows).filter(r => r.service?.says && !r.service.every && r.service.days == null && !r.service.overdue && !U.includes(r)).slice(0, 5).map(r => B('fact', `${Name(r)}: ${r.service.says}.`, r.href)));
     if (!D.length && still.length) return out({ enough: false, q: asset ? `When is the next service for ${name(asset)}?` : QUESTIONS.due, blocks: [...still, ...gaps(U)], next: [{ text: 'Open Maintenance', href: '#/maintenance' }], follow: [askable('maintenance')] });
     if (!D.length && U.length) return out({ enough: false, q: asset ? `When is the next service for ${name(asset)}?` : QUESTIONS.due, blocks: gaps(U), next: [{ text: serviceAsk(U[0].service), href: '#/settings' }], follow: [askable('maintenance')] });
     if (!D.length) return out({ enough: false, blocks: [B('fact', asset ? `No service interval is set for ${name(asset)}.` : 'No service interval is set.')], next: [{ text: 'Set the service interval', href: '#/settings' }], follow: [askable('maintenance')] });
