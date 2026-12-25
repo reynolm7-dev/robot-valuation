@@ -118,8 +118,11 @@ const WALKS = {
     await p.fill('#fdQ', 'zzzz'); ok(/No findings match/.test(await p.innerText('#fdRows')), `${tag}: a search with no match says so`); await p.click('#fdRows .linkbtn'); ok(await p.locator('#fdRows tr').count() === o, `${tag}: and can be cleared`);
     const [file] = await Promise.all([p.waitForEvent('download'), p.click('#fdCsv')]), csv = readFileSync(await file.path(), 'utf8').trim().split('\r\n'); ok(csv.length === a + 1 && /Estimated EUR/.test(csv[0]) && /\.csv$/.test(file.suggestedFilename()), `${tag}: the file holds every finding (${csv.length - 1} of ${a})`);
     ok(await p.locator('.pager').count() === 1, `${tag}: the list says how many it shows`);
-    // The finished one: every step has a name, and the check a measured result.
-    await p.click('[data-fview=closed]'); await p.locator('#fdRows a', { hasText: 'gripper' }).last().click(); await p.waitForSelector('#fdSteps'); await s.sound('finished record');
+    // Two finished ones, each with a name on every step. One repair held, and what it gave back is measured; the other did not last.
+    const finished = async said => { await p.click('[data-fview=closed]'); await p.locator('#fdRows tr', { hasText: said }).filter({ hasText: 'gripper' }).locator('a').first().click(); await p.waitForSelector('#fdSteps'); };
+    await finished('Fixed, checked'); await s.sound('the repair that held');
+    ok(await steps(p) === 'found:done confirmed:done approved:done done:done checked:done' && /Verified.*€\d.*parts gained/.test((await p.innerText('#fdWorth')).replace(/\s+/g, ' ')), `${tag}: a repair that held shows what it gave back, got ${(await p.innerText('#fdWorth')).replace(/\s+/g, ' ')}`);
+    await s.go('#/findings'); await finished('Came back'); await s.sound('finished record');
     ok(await steps(p) === 'found:done confirmed:done approved:done done:done checked:done', `${tag}: the example went through every step, got ${await steps(p)}`);
     ok(/Came back/.test(await state(p)) && /did not last/.test(await p.innerText('#fdAct')), `${tag}: it says that the problem came back`); ok(await p.locator('#fdTrace svg .trep').count() === 1, `${tag}: the repair is marked on the drawing`);
     const four = await p.$$eval('#fdWorth > *', l => l.map(x => x.innerText.replace(/\s+/g, ' '))); ok(four.length === 4 && /None yet The repair did not hold/.test(four[2]), `${tag}: no gain is counted from it, got ${four[2]}`);
