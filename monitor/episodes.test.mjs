@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { signalEpisodes, stopEpisodes, problems, tally, OPENS, CLOSES, STOPS } from './episodes.mjs';
 import { ledger, evidence } from './ledger.mjs';
-import { judgedNormal, MIN_CYCLES } from './rules.mjs';
+import { judgedNormal, MIN_CYCLES, idle } from './rules.mjs';
 
 // levels: one letter an hour, '.' ok, 'w' watch, 'a' act, ' ' an hour that couldn't judge it. Hours follow one another.
 const T0 = 1767225600, HOUR = 3600, DAY = 86400;
@@ -81,8 +81,8 @@ test('problems joins both kinds, oldest first', () => {
 });
 
 // An hour as the monitor uploads it: a ready baseline, the summary's cycles, and only what it flagged.
-const uploaded = (i, { findings = [], baseline = { from: 'a', to: 'b' }, cycles = MIN_CYCLES, grips, vacuum } = {}) => ({ periodFrom: new Date((T0 + i * HOUR) * 1000).toISOString(), baseline, findings,
-  summary: { cycles: Array(cycles).fill([0, 30]), productiveShare: 0.95, ...(grips && { grips: Array(grips).fill(0.2) }), ...(vacuum && { vacuum: Array(vacuum).fill(1) }) } });
+const uploaded = (i, { findings = [], baseline = { from: 'a', to: 'b' }, cycles = MIN_CYCLES, share = cycles ? 0.95 : 0, grips, vacuum } = {}) => ({ periodFrom: new Date((T0 + i * HOUR) * 1000).toISOString(), baseline, findings,
+  summary: { cycles: Array(cycles).fill([0, 30]), productiveShare: share, ...(grips && { grips: Array(grips).fill(0.2) }), ...(vacuum && { vacuum: Array(vacuum).fill(1) }) } });
 
 test('on an uploaded hour a check with no entry was normal only if the hour could judge it', () => {
   const full = uploaded(0, { grips: 10, vacuum: 10 });
@@ -147,4 +147,14 @@ test('the share of a week counts running hours only, and for time producing the 
   const off = hs.map(h => ({ ...h, summary: { ...h.summary, productiveShare: h.summary.cycles.length ? 0.95 : 0 }, findings: h.summary.cycles.length ? [] : [{ check: 'Time producing', level: 'act', detail: '' }] })), p = tally(off, 'Time producing');
   assert.deepEqual([p.hours, p.judged], [88, 168]);
   assert.equal(evidence({ check: 'Time producing', ...p }), 'Flagged in 88 of 168 hours switched on');
+});
+
+// A robot that never comes to rest at one pose has no cycles the monitor can find, although its program runs.
+test('an hour with no cycle found but the program running is a running hour', () => {
+  const run = (n, hot) => Array.from({ length: n }, (_, i) => uploaded(i, { cycles: 0, share: 0.95, findings: hot(i) ? [HOT] : [] })), [e, ...more] = signalEpisodes(run(21 * 24, i => i < 24));
+  assert.deepEqual([more.length, e.open, e.hours, e.judged, e.idle], [0, false, 24, 24, undefined]);
+  assert.equal(evidence(e), 'Flagged in 24 of 24 running hours');
+  assert.equal(signalEpisodes(run(29 * 24, i => i % 168 === 0 && i < 672)).length, 0, 'four hot hours a week apart are no problem');
+  for (const check of ['Joint temperature', 'Safety stops']) assert.equal(judgedNormal(uploaded(0, { cycles: 0, share: 0.1 }), check), true, check);
+  for (const share of [0, null]) { const h = uploaded(0, { cycles: 0, share }); assert.equal(idle(h), true); assert.equal(judgedNormal(h, 'Joint temperature'), false); }
 });

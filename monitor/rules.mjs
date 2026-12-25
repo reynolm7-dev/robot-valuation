@@ -198,15 +198,16 @@ export const MIN_CYCLES = 10, MIN_GRIPS = 10;
 
 // The monitor uploads only what an hour flagged (agent.mjs), so on an uploaded hour a check with no entry was judged and
 // found normal, if the hour could judge it, by the conditions the monitor and findings() use. Demo hours keep their ok
-// entries and carry no `baseline`, so nothing is read into them. An idle robot is cool and doesn't stop, so an hour with no
-// cycle says nothing about its temperature or its stops. Time producing is judged whenever the robot is switched on.
-export const idle = h => h.summary?.cycles?.length === 0;
+// entries and carry no `baseline`, so nothing is read into them. An idle robot is cool and doesn't stop, so an idle hour
+// says nothing about its temperature or its stops. Idle is no cycle found and the program not running: a robot that never
+// rests at one pose has no cycles the monitor can find, and works all the same. Time producing is judged whenever the robot is switched on.
+export const idle = h => h.summary?.cycles?.length === 0 && !(h.summary.productiveShare > 0);
 // An hour counts as running when the robot sent data and finished at least one cycle in it.
 export const ran = h => h.summary?.samples > 0 && h.summary.cycles?.length > 0;
 export function judgedNormal(h, check) {
   const s = h.summary;
   if (!h.baseline || !s) return false;
-  if (check === 'Joint temperature' || check === 'Safety stops') return s.cycles?.length > 0;
+  if (check === 'Joint temperature' || check === 'Safety stops') return !!s.cycles && !idle(h);
   if (check === 'Time producing') return s.productiveShare != null;
   if (h.baseline === 'building' || !(s.cycles?.length >= MIN_CYCLES)) return false;
   if (check === 'Grip time') return s.grips?.length >= MIN_GRIPS;
