@@ -21,6 +21,13 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(orders.length === 3 && orders.every(([n, s]) => jobs.some(j => j[0] === n && j[1] === s)), `${at}: the same orders are late as on Jobs`, JSON.stringify({ jobs, orders }));
     ok(/open orders? will be late|on time/.test(await p.textContent('.plead')), `${at}: the page opens with one plain sentence`);
     await fits('the list');
+    // Quality's holds, on an order or on a batch its checks named, and its checks added up, read the same on both pages.
+    const held = await p.$$eval('[data-order]', rs => rs.filter(r => /On quality hold/.test(r.textContent)).map(r => r.dataset.order));
+    ok(held.length === 1, `${at}: the order on hold says so`, held.join());
+    if (held.length) { await go(`#/orders/${held[0]}`, '.od-facts'); ok(/On quality hold.*: /.test(await p.textContent('#page')), `${at}: its own page says why`);
+      const line = await p.locator('a:has-text("See the checks")').locator('..').textContent();
+      await go(`#/quality/order/${held[0]}`, '.ql-figs'); const lead = (await p.textContent('.plead')).trim().replace(/\.$/, ''); ok(line.includes(lead), `${at}: its checks read as on Quality`, `${line} / ${lead}`);
+      await go('#/orders', '.od-table'); }
     const before = await stored();
     const pressed = () => p.$$eval('[data-odsort]', bs => bs.map(b => b.getAttribute('aria-pressed')).join());
     ok(await pressed() === 'true,false', `${at}: the list says it is by due date`, await pressed());
@@ -56,14 +63,18 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(/Moved Rush brackets/.test(await stored()), `${at}: the move is in the activity log`);
 
     await go('#/orders', '.od-done');
-    await p.click('[data-odact="finish"]'); await p.waitForSelector('[data-odact="send"]'); await p.click('[data-odact="send"]'); await p.waitForSelector('.od-sent');
-    await p.reload(); await p.waitForSelector('.od-sent');
-    ok(/1|one/i.test(await p.textContent('.od-sent summary')), `${at}: finished and sent survive a reload`);
+    // Welding's finished order has a check that names a batch on hold, so it can be finished there but not sent.
+    const blocked = demo === 'welding';
+    await p.click('[data-odact="finish"]'); await p.waitForSelector('[data-odact="unfinish"]');
+    if (blocked) ok(!await p.locator('[data-odact="send"]').count() && /On quality hold, batch /.test(await p.textContent('.od-done')), `${at}: a batch on hold stops Mark sent`);
+    else { await p.click('[data-odact="send"]'); await p.waitForSelector('.od-sent'); }
+    await p.reload(); await p.waitForSelector(blocked ? '[data-odact="unfinish"]' : '.od-sent');
+    ok(blocked || /1|one/i.test(await p.textContent('.od-sent summary')), `${at}: finished${blocked ? '' : ' and sent'} survives a reload`);
 
     // An order already part made, moved: it keeps its quantity and what was made, on Orders and on Jobs.
     await go('#/orders/j2', '.od-facts');
     const reads = () => p.evaluate(() => [...document.querySelectorAll('.od-facts dd')].at(-1).textContent), had = await reads();
-    await p.locator('.od-more summary').click();
+    if (await p.locator('.od-more').count()) await p.locator('.od-more summary').click();   // not there when its part's route names every other cell
     ok(await p.locator('[data-odwhen]').first().evaluate(e => e.value >= e.min), `${at}: the start offered is now or later`);
     await p.locator('[data-odmove]').first().click(); const asked = await p.textContent('dialog[open] p');
     ok(/counting there from/.test(asked) && /stay on the order/.test(asked), `${at}: the move says when it counts and what stays`, asked);

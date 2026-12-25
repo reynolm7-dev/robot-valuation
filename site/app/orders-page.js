@@ -4,13 +4,14 @@
 // The sums are in engine/orderplan.js (monitor/orderplan.mjs).
 import { page, pageHead, state, orderPlan, dataEnd, ppc, eurPart, nameOf, outputRobot, say, ask, busy, words, num, dayOf, myName, tlNow, $ } from './app.js';
 import { saveList } from './data.js';
-import { loadRecords } from './records.js';
+import { loadRecords, recordsOf } from './records.js';
 import { esc } from './api.js';
 import { mark } from './marks.js';
 import { pace, tooLate } from './engine/schedule.js';
 import { shiftsFor } from './engine/shifts.js';
 import { onFactoryClock } from './engine/business.js';
 import { rateFactor } from './engine/sim.js';
+import { record, passText } from './engine/quality.js';
 import * as O from './engine/orderplan.js';
 
 const view = { draft: null };
@@ -28,25 +29,18 @@ const today = () => state.data.demo ? dataEnd() : tlNow();
 const firstReading = r => Math.min(...r.hours.map(h => Date.parse(h.periodFrom) / 1000));
 const lastReading = r => Math.max(0, ...r.hours.map(h => Date.parse(h.periodTo || h.periodFrom) / 1000));
 
-// The app's own plan, run on another list (and, for a comparison, with some orders moved to the front). The site is put
-// back before anything else can read it, so a trial is never seen elsewhere and never saved.
-function planWith(jobs, first = null) {
-  const d = state.data, was = d.settings, sim = state.sim;
-  d.settings = { ...was, jobs };
-  if (first) state.sim = { ...(sim || {}), order: first };
-  try { return orderPlan(); } finally { d.settings = was; state.sim = sim; }
-}
+// The app's own plan, run on another list (and, for a comparison, with some orders moved to the front). The site's own list
+// is never touched, so a trial is never seen elsewhere and never saved.
+const planWith = (jobs, first = null) => orderPlan({ jobs, first });
 const book = jobs => planWith(jobs);
 
-// Records other pages own. Read into a copy, so reading them here never stands in for that page's own first read. A kind
-// that can't be read comes back null: unknown, which is not the same as none.
+// Records other pages own (Quality's and Stock's). A kind that can't be read comes back null: unknown, which is not none.
 async function records() {
   const d = state.data;
-  if (!d.demo && !d.keeps) return { part: [], hold: [] };
-  const copy = { ...d, records: { ...(d.records || {}) } };
-  const read = kind => loadRecords(copy, [kind]).then(() => copy.records[kind] || []).catch(() => null);
-  const [part, hold] = await Promise.all([read('part'), read('hold')]);
-  return { part, hold };
+  if (!d.demo && !d.keeps) return { part: [], hold: [], inspection: [] };
+  const read = (...kinds) => loadRecords(d, kinds).then(() => kinds.map(k => recordsOf(d, k))).catch(() => kinds.map(() => null));
+  const [[part], [hold, inspection]] = await Promise.all([read('part'), read('hold', 'inspection')]);
+  return { part, hold, inspection };
 }
 
 // Everything the views share.
@@ -63,10 +57,11 @@ function gather(rec) {
   const times = O.measured(rows, { cfg }), daily = new Map();
   const cellOf = x => cells.find(c => c.r === x.r) || null;
   const dailyOf = c => { if (!daily.has(c)) daily.set(c, O.dailyRates(c.r.hours, { now, cfg, partsPerCycle: ppc() })); return daily.get(c); };
-  return { now, cfg, rows, open, cells, times, cellOf, dailyOf, factor, rec, parts: rec.part || [], holds: rec.hold || [], unread: rec.hold === null };
+  return { now, cfg, rows, open, cells, times, cellOf, dailyOf, factor, rec, parts: rec.part || [], holds: rec.hold || [], inspections: rec.inspection || [], unread: rec.hold === null };
 }
 const ownCell = (g, job) => g.cells.find(c => c.serial === job.robot) || null;
-const holdOn = (g, job) => g.holds.find(h => h.about === `order:${job.id}` && h.open) || null;
+const holdText = h => `On quality hold${h.batch ? `, batch ${esc(h.batch)}` : ''}: ${esc(String(h.why).replace(/\.$/, ''))}.`;
+const holdOn = (g, job) => { const b = O.sendBlock(job.id, g); return b?.why ? b : null; };
 // What this page could not read or has not heard, said above everything it works out.
 function unknowns(g) {
   const out = [];
@@ -184,18 +179,20 @@ function doneAct(g, x) {
   const { job } = x, block = O.sendBlock(job.id, g);
   if (job.sent) return `<span class="small muted">Sent ${esc(dayOf(job.sent.at))} by ${esc(job.sent.by)}</span> <button type="button" class="linkbtn" data-odact="unsend" data-id="${esc(job.id)}" aria-label="Undo sent for ${esc(job.name)}">Undo</button>`;
   if (!job.finished) return `<button type="button" class="secondary small" data-odact="finish" data-id="${esc(job.id)}" aria-label="Mark ${esc(job.name)} finished">Mark finished</button>`;
-  return `<span class="small muted">Marked finished ${esc(dayOf(job.finished.at))} by ${esc(job.finished.by)}</span> ${block ? `<span class="small">${mark('watch')}${block.unread ? 'Holds could not be read, so it can\'t be marked sent.' : `On quality hold: ${esc(block.why)}. <a href="#/quality">Quality</a>`}</span>` : `<button type="button" class="secondary small" data-odact="send" data-id="${esc(job.id)}" aria-label="Mark ${esc(job.name)} sent">Mark sent</button>`} <button type="button" class="linkbtn" data-odact="unfinish" data-id="${esc(job.id)}" aria-label="Undo finished for ${esc(job.name)}">Undo</button>`;
+  return `<span class="small muted">Marked finished ${esc(dayOf(job.finished.at))} by ${esc(job.finished.by)}</span> ${block ? `<span class="small">${mark('watch')}${block.unread ? 'Holds could not be read, so it can\'t be marked sent.' : `${holdText(block)} <a href="#/quality">Quality</a>`}</span>` : `<button type="button" class="secondary small" data-odact="send" data-id="${esc(job.id)}" aria-label="Mark ${esc(job.name)} sent">Mark sent</button>`} <button type="button" class="linkbtn" data-odact="unfinish" data-id="${esc(job.id)}" aria-label="Undo finished for ${esc(job.name)}">Undo</button>`;
 }
 const doneRow = (g, x) => `<li><span><a href="${link(x.job.id)}"><b>${esc(x.job.name)}</b></a><span class="small muted od-sub">${esc([x.job.customer, `${num(x.p.qty)} counted by ${dayOf(x.p.eta)}`, x.p.note === 'Done, late' && 'after its due date'].filter(Boolean).join(', '))}</span></span><span class="od-acts">${doneAct(g, x)}</span></li>`;
 
+// One order changed in the list as it stands when the save's turn comes; null, nothing saved, when it is no longer there.
+const changed = (id, turn) => now => now.some(j => j.id === id) ? now.map(j => j.id === id ? turn(j) : j) : null, GONE = 'That order is no longer on the list, so nothing was changed.';
 async function change(id, act) {
   const job = list().find(j => j.id === id);
   if (!job) return;
   const at = Math.floor(Date.now() / 1000), who = { at, by: myName() };
-  const next = act === 'finish' ? { ...job, finished: who } : act === 'send' ? { ...job, sent: who } : act === 'unsend' ? (({ sent, ...rest }) => rest)(job) : (({ finished, ...rest }) => rest)(job);
+  const turn = j => act === 'finish' ? { ...j, finished: who } : act === 'send' ? { ...j, sent: who } : act === 'unsend' ? (({ sent, ...rest }) => rest)(j) : (({ finished, ...rest }) => rest)(j);
   const note = { finish: `Marked ${job.name} finished`, send: `Marked ${job.name} sent`, unsend: `Took back "sent" on ${job.name}`, unfinish: `Took back "finished" on ${job.name}` }[act];
-  await saveList(state.data, 'jobs', list().map(j => j.id === id ? next : j), note.slice(0, 120), `job:${id}`);
-  say(`${note}.`);
+  const done = await saveList(state.data, 'jobs', changed(id, turn), note.slice(0, 120), `job:${id}`);
+  say(done ? `${note}.` : GONE, !done);
 }
 
 // ---- One order ----------------------------------------------------------------------------------------------------
@@ -204,6 +201,7 @@ function orderView(g, id) {
   if (!x) return page(`${pageHead({ back: ['#/orders', 'All orders'], title: 'Order not found' })}<p>That order isn't on this site any more.</p>`, 'orders');
   const { job, p } = x, c = g.cellOf(x), own = ownCell(g, job), open = p.status !== 'done' && p.status !== 'bad';
   const mine = g.times.find(t => t.serial === c?.serial && t.key === O.partKey(job.name));
+  const hold = holdOn(g, job), checks = record(g.inspections, job.id);   // every check of this order added up, as Quality does it
   const sent = job.sent ? 'Sent' : job.finished ? 'Marked finished' : '';
   let when = '';
   if (open) {
@@ -218,7 +216,7 @@ ${mine ? `<li>Its finished orders there measured ${mins(mine.minutes)} minutes a
   const cells = open ? O.cellsFor(job.name, { rows: g.rows, cells: g.cells, parts: g.parts, times: g.times, job }) : [];
   const others = cells.filter(k => k.serial !== c?.serial), able = others.filter(k => k.made || k.route);
   const turns = new Map(), turnOf = k => { if (!turns.has(k)) turns.set(k, O.moveTurn(job, { to: k.serial, rows: g.rows, jobs: list(), book, now: tlNow(), from: c?.serial })); return turns.get(k); };
-  const movedTo = (k, start) => O.moveJob(job, { to: k.serial, made: p.made, now: tlNow(), start, from: c?.serial });
+  const movedTo = (k, start, j = job) => O.moveJob(j, { to: k.serial, made: p.made, now: tlNow(), start, from: c?.serial });
   // What the plan would show if the order started at that cell then.
   const wouldFinish = (k, start) => {
     const moved = movedTo(k, start), after = planWith(list().map(j => j.id === job.id ? moved : j)).jobs;
@@ -238,6 +236,7 @@ ${others.length > able.length ? `<details class="od-more"><summary>${able.length
   page(`${pageHead({ back: ['#/orders', 'All orders'], title: job.name, status: `${badge(p)}${sim()}`, sub: esc([job.customer, `${num(p.qty)} parts`, c && `${own ? 'at' : 'no cell of its own, counted at'} ${c.name}`, moved, sent].filter(Boolean).join(', ')) })}
 <div class="od-body">${unknowns(g)}${shortCount(g, x)}${p.from > g.now ? `<p>Counting at ${esc(c?.name || 'its cell')} starts ${esc(clock(p.from))}.</p>` : ''}${when}${take}
 ${p.status === 'done' ? `<h2>Done and sent</h2><p>The count reached ${num(p.qty)} on ${esc(clock(p.eta))}.</p><p class="od-acts">${doneAct(g, x)}</p>` : open ? `<h2>Done and sent</h2><p class="muted">It can be marked finished once the count reaches ${num(p.qty)}.</p>` : ''}
+${hold && p.status !== 'done' ? `<p>${mark('watch')}${holdText(hold)}</p>` : ''}${checks.checked ? `<p>Quality: ${esc(passText(checks, p.made))}${checks.scrap ? `, ${num(checks.scrap)} scrapped` : ''}. <a href="#/quality/order/${enc(job.id)}">See the checks</a></p>` : ''}
 <p><a href="#/job/${enc(job.id)}">Open the order on Jobs</a> for its timeline and customer link.</p>${limits()}</div>`, 'orders');
   bindActs(() => orderView(gather(g.rec), id));
   // The moment in a row's box, when it is one the order can start at; else null.
@@ -253,8 +252,8 @@ ${p.status === 'done' ? `<h2>Done and sent</h2><p>The count reached ${num(p.qty)
     const linked = O.customerLink(state.data.activity || [], job.id, tlNow()), link = `${linked === null ? 'If you have shared a customer link for it, that link' : 'It has a customer link, which'} counts only parts from the new cell${p.made > 0 ? `: the ${num(p.made)} already made will drop off it, and it won't show the order done until ${to.name} has made all ${num(p.qty)}` : ''}. `;
     const text = `Move ${job.name} from ${from} to ${to.name}, counting there from ${clock(at)}? ${p.made > 0 ? `The ${num(p.made)} already made stay on the order, so it still reads ${num(p.made)} of ${num(p.qty)}.` : 'Nothing is made yet.'} ${linked === false ? '' : link}This changes the plan. Your team moves the work.`;
     if (!await ask(text, 'Move the order', { danger: false })) return;
-    await saveList(state.data, 'jobs', list().map(j => j.id === job.id ? movedTo(to, at) : j), `Moved ${job.name} from ${from} to ${to.name}`.slice(0, 120), `job:${job.id}`);
-    say(`Moved ${job.name} to ${to.name} on the plan.`); orderView(gather(g.rec), id); $('page').querySelector('h1')?.focus();
+    const done = await saveList(state.data, 'jobs', changed(job.id, j => movedTo(to, at, j)), `Moved ${job.name} from ${from} to ${to.name}`.slice(0, 120), `job:${job.id}`);
+    say(done ? `Moved ${job.name} to ${to.name} on the plan.` : GONE, !done); orderView(gather(g.rec), id); $('page').querySelector('h1')?.focus();
   }));
 }
 
@@ -336,9 +335,9 @@ function bindTry(g) {
     // Counting starts at its turn in the plan, so the parts of the order ahead of it aren't counted for it too.
     const start = Math.max(today(), planWith([{ ...trial, due }, ...list()]).S.rows.find(r => r.id === 'trial')?.start ?? g.now);
     const job = { id: `j${Date.now().toString(36)}`, name: d.name, customer: d.customer, qty: d.qty, robot: d.robot, start: `${new Date(start * 1000).toISOString().slice(0, 16)}Z`, due };
-    const next = O.addOrder(list(), job, j => g.rows.some(x => x.job === j && x.p.status === 'done'));
-    if (!next) return say('There are 30 open orders, the most Halberd keeps. Remove one on Jobs first.', true);
-    await saveList(state.data, 'jobs', next.list, `Added job ${job.name}, ${job.qty} parts`.slice(0, 120), `job:${job.id}`);
+    let next = null;
+    const added = await saveList(state.data, 'jobs', now => (next = O.addOrder(now, job, j => g.rows.some(x => x.job.id === j.id && x.p.status === 'done')))?.list, `Added job ${job.name}, ${job.qty} parts`.slice(0, 120), `job:${job.id}`);
+    if (!added) return say('There are 30 open orders, the most Halberd keeps. Remove one on Jobs first.', true);
     view.draft = null; say(`Added ${job.name}. Parts are counted from ${clock(start)}.${next.dropped.length ? ` To keep to 30, removed: ${next.dropped.map(j => `${j.name}${j.sent ? '' : ' (not marked sent)'}`).join(', ')}.` : ''}`); location.hash = link(job.id);
   });
 }

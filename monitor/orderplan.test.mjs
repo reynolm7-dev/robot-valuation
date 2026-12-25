@@ -171,6 +171,10 @@ test('an order on hold, or whose holds could not be read, cannot be sent', () =>
   assert.deepEqual(sendBlock('a', { holds: [], unread: false }), null);
   assert.deepEqual(sendBlock('a', { holds: [{ about: 'order:a', open: true, why: 'Burr' }], unread: false }), { why: 'Burr' });
   assert.deepEqual(sendBlock('a', { holds: [], unread: true }), { unread: true });
+  // A hold on a batch holds every order that had parts of it checked, whichever of its checks named the batch.
+  const inspections = [{ id: 'i1', order: 'a', at: 1, good: 5, batch: '' }, { id: 'i2', order: 'a', at: 2, good: 5, batch: 'M-7' }, { id: 'i3', order: 'b', at: 3, good: 5, batch: 'M-8' }], batch = { about: 'batch:M-7', open: true, why: 'Scratched' };
+  assert.deepEqual(sendBlock('a', { holds: [batch], inspections }), { why: 'Scratched', batch: 'M-7' }); assert.equal(sendBlock('b', { holds: [batch], inspections }), null);
+  assert.equal(sendBlock('a', { holds: [{ ...batch, open: false }], inspections }), null);
 });
 
 test('whether an order has a customer link, as far as the activity log shows', () => {

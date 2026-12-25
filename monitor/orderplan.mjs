@@ -4,10 +4,11 @@
 // handed in as `book`, so this page, Jobs, Production and George always agree. Pure functions, no I/O.
 import { plannedAt, localHour, shiftsFor } from './shifts.mjs';
 import { partsBetween } from './business.mjs';
+import { partFor } from './profit.mjs';
+import { holdsOf } from './quality.mjs';
 
 const HOUR = 3600, DAY = 86400;
 export const partKey = name => String(name || '').trim().toLowerCase();
-export const partOf = (job, parts = []) => parts.find(p => p.id === job.part) || parts.find(p => partKey(p.name) === partKey(job.name)) || null;
 
 // The same walk as schedule(): planned hours from the next whole hour, `rate` parts in each. null when it can't be said.
 export function finishAt(parts, rate, { now, cfg, horizonDays = 180 }) {
@@ -82,7 +83,7 @@ export function margin({ p }, { cfg }) {
 
 // What one part is worth: the price on the part record, else the site's own figure for a finished part. Never a guess.
 export function priceOf(job, parts, eurPerPart) {
-  const own = partOf(job, parts)?.price;
+  const own = partFor(job, parts)?.price;
   return own > 0 ? { eur: own, from: 'part' } : eurPerPart > 0 ? { eur: eurPerPart, from: 'site' } : null;
 }
 // The open orders, best paying first: euro a planned hour at their cell, then the most still to be earned. rateOf(row):
@@ -101,7 +102,7 @@ export function bestPaying(open, { parts, eurPerPart, rateOf }) {
 // Which cells can take a part: those an order shows have made it, and those on its route. Cells that have made it first,
 // then the soonest free. cells: [{ serial, name, free }]. times: measured().
 export function cellsFor(name, { rows, cells, parts = [], times = [], job = { name } }) {
-  const key = partKey(name), part = partOf(job, parts), on = new Set((part?.route || []).map(s => s.station));
+  const key = partKey(name), part = partFor(job, parts), on = new Set((part?.route || []).map(s => s.station));
   return cells.map(c => ({ ...c,
     made: rows.some(x => partKey(x.job.name) === key && (x.job.robot === c.serial && here(x.p) > 0 || x.job.before?.some(b => b.robot === c.serial && b.made > 0))),
     route: on.has(c.serial),
@@ -157,11 +158,12 @@ export function moveTurn(job, { to, rows, jobs, book, now, from }) {
   return { min, start: Math.ceil(Math.max(at, turn ?? at) / 60) * 60 };
 }
 
-// Why a finished order can't be marked sent: an open quality hold, or holds that could not be read. null when it can.
-export function sendBlock(id, { holds, unread }) {
+// Why a finished order can't be marked sent: an open quality hold on it or on a batch its checks named (quality.mjs), or holds or
+// checks that could not be read. null when it can.
+export function sendBlock(id, { holds, inspections = [], unread }) {
   if (unread) return { unread: true };
-  const hold = holds.find(h => h.about === `order:${id}` && h.open);
-  return hold ? { why: hold.why } : null;
+  const hold = holdsOf(holds, inspections, id).find(h => h.open);
+  return hold ? { why: hold.why, ...(hold.about.startsWith('batch:') && { batch: hold.about.slice(6) }) } : null;
 }
 
 // Whether an order has a customer link still running, from the activity log (the links themselves can't be listed).

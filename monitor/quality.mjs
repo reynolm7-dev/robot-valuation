@@ -113,6 +113,8 @@ export function record(inspections, order) {
   return { list, good, scrap, rework, mended: sum('mended'), checked: good + scrap + rework, reasons: tallyReasons(list.flatMap(x => x.reasons || [])),
     batches: [...new Set(list.map(x => x.batch).filter(Boolean))] };
 }
+// The holds an order is under: its own, and those on a batch one of its checks named. Open ones first.
+export const holdsOf = (holds, inspections, order) => { const batches = record(inspections, order).batches; return holds.filter(h => h.about === `order:${order}` || batches.some(b => h.about === `batch:${b}`)).sort((a, b) => b.open - a.open); };
 // Always how many were checked out of how many made. Under 20 checked, the counts and no percentage.
 export function passText({ good, checked }, made = null) {
   const of = made == null ? '' : ` of ${num(made)} made`;

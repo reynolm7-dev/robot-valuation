@@ -7,7 +7,7 @@ import { pl } from './command.js';
 import { mark } from './marks.js';
 import { hbars } from './charts.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
-import { readResults, inspectionsFrom, record, passText, certState, newHold, clearHold, drift, driftText, seriesOf, readSizes, fileKey, traceBatches, attention, aboutName, sizeChart, sizeText, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, AHEAD } from './engine/quality.js';
+import { readResults, inspectionsFrom, record, holdsOf, passText, certState, newHold, clearHold, drift, driftText, seriesOf, readSizes, fileKey, traceBatches, attention, aboutName, sizeChart, sizeText, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, AHEAD } from './engine/quality.js';
 
 const KINDS = ['inspection', 'hold', 'certificate', 'inspection-plan', 'measure'], BIG = 5 * 1024 * 1024, MOST = 5000;
 const $ = id => document.getElementById(id), nowS = () => Math.floor(Date.now() / 1000), tz = () => state.site.timezone;
@@ -112,7 +112,7 @@ function orderView(id) {
   if (!job && !r.list.length) return frame({ title: 'Order not found', back: ['#/quality', 'Quality'], lead: 'No order with that number is on the list, and nothing was checked against it.', body: '' });
   const name = job?.name || 'Order no longer on the list', mine = `order:${id}`;
   // Its own holds, and those on a batch recorded on it.
-  const holds = of('hold').filter(h => h.about === mine || r.batches.some(b => h.about === `batch:${b}`)).sort((a, b) => b.open - a.open), ownOpen = holds.some(h => h.open && h.about === mine);
+  const holds = holdsOf(of('hold'), of('inspection'), id), ownOpen = holds.some(h => h.open && h.about === mine);
   // What each file read in said about this order's own parts, once a file.
   const reads = [...new Map(r.list.filter(i => i.matched != null).map(i => [i.key, i])).values()];
   const figure = (w, v, says = '') => `<div><span class="small muted">${w}</span><b>${v}</b>${says ? `<span class="small muted">${says}</span>` : ''}</div>`;
