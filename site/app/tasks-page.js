@@ -24,10 +24,11 @@ let record = null, asking = null;
 export function workPage({ state, page, pageHead, words = n => String(n), say, saveList, myName, kit, rows, box, busy }) {
   const B = box(kit), v = B.view, wait = [...B.action, ...B.review, ...B.approval];
   markWaiting(B.counts);
-  // Where the loaded readings start: a real site loads only its latest weeks, and a repair from before them is not judged.
-  const first = state.data.demo ? Infinity : (state.robots || []).reduce((m, r) => r.hours.reduce((n, h) => Math.min(n, Date.parse(h.periodFrom) / 1000), m), Infinity);
-  const since = Number.isFinite(first) ? first : null, found = record?.siteFindings().list || null;
-  const verdict = t => found && t.state === 'done' ? verdictOf(t, found, { since }) : null;
+  // Where each robot's loaded readings start: a real site loads only its latest weeks, and a repair from before them is not
+  // judged from them. What the readings say is the findings record's answer (engine/jobs.js verdictOf).
+  const starts = new Map((state.robots || []).filter(r => r.hours.length).map(r => [r.serial, r.hours.reduce((n, h) => Math.min(n, Date.parse(h.periodFrom) / 1000), Infinity)]));
+  const since = id => starts.get(id) ?? null, found = record?.siteFindings().list || null;
+  const verdict = t => found && t.state === 'done' && byReadings(t) ? verdictOf(t, found, { since }) || 'unknown' : null;
   // What the readings have completed is written down in whatever this page saves next.
   const kept = list => found ? keepVerdicts(list, found, { since }) : list;
   const items = () => kept(state.data.settings.work || []);
@@ -45,26 +46,29 @@ export function workPage({ state, page, pageHead, words = n => String(n), say, s
   // order or a line leads to its page and can still be made a task.
   const approveForm = (i, k, s, cls) => `<details class="wk-approve"><summary class="btn small ${cls}" data-next="${s.do}" data-item="${esc(i.id)}">${esc(s.text)}</summary>
 <form data-approve="${k}" class="wk-form"><label>Owner <input name="owner" maxlength="80" autocomplete="off" placeholder="Name or team"></label><label>Due <input name="due" type="date"></label><button type="submit" class="small">Make it a task</button></form></details>`;
-  const stepOf = (i, k) => { const step = nextStep(i), take = step.more.find(m => m.do === 'take');
+  const stepOf = (i, k) => { if (i.source === 'fixed' && (i.task.waits || (i.task.inOrder && stepsLeft(i.task)))) return mainStep(i.task);
+    const step = nextStep(i), take = step.more.find(m => m.do === 'take');
     if (step.do === 'approve' || step.do === 'take') return approveForm(i, k, step, 'secondary nstep');
     const main = stepHtml(step, i.id, { quiet: true, more: false });
     return i.source === 'fixed' ? closes(main, i.task.id) : main + (take ? approveForm(i, k, take, 'quiet nmore') : ''); };
   const itemRow = i => { const k = wait.indexOf(i), title = esc(i.name ? `${i.title}, ${i.name}` : i.title), href = i.href && esc(i.href);
-    return `<li class="wk-row" data-item="${esc(i.id)}"><div class="wk-main"><p class="wk-t">${SAY[i.sev] ? `${mkSvg(i.sev)}<span class="vh">${SAY[i.sev]}: </span>` : ''}${href ? `<a href="${href}">${title}</a>` : title}</p>
-${i.source === 'fixed' ? '' : i.suggestion?.action || i.next ? `<p class="small">${esc(i.suggestion?.action || i.next)}</p>` : ''}${i.fact ? `<p class="small muted">${esc(i.fact)}${i.source === 'george' ? ' Suggested by George.' : ''}</p>` : ''}${noteLine(i)}</div>
-<div class="wk-acts">${stepOf(i, k)}${i.source === 'fixed' ? '' : i.source === 'george' ? `<button type="button" class="quiet small" data-dismiss="${k}">Dismiss</button>` : isFinding(i) ? `<button type="button" class="quiet small" data-no="${k}">Not a problem</button>` : `<button type="button" class="quiet small" data-settle="${k}">Done</button>`}</div></li>`; };
+    const t = i.source === 'fixed' ? i.task : null;
+    return `<li class="wk-row" data-item="${esc(i.id)}"${t ? ` data-task="${esc(t.id)}"` : ''}><div class="wk-main"><p class="wk-t">${SAY[i.sev] ? `${mkSvg(i.sev)}<span class="vh">${SAY[i.sev]}: </span>` : ''}${href ? `<a href="${href}">${title}</a>` : title}</p>
+${i.source === 'fixed' ? '' : i.suggestion?.action || i.next ? `<p class="small">${esc(i.suggestion?.action || i.next)}</p>` : ''}${i.fact ? `<p class="small muted">${esc(i.fact)}${i.source === 'george' ? ' Suggested by George.' : ''}</p>` : ''}${noteLine(i)}${t ? jobBlock(t) : ''}</div>
+<div class="wk-acts">${stepOf(i, k)}${i.source === 'fixed' ? '' : i.source === 'george' ? `<button type="button" class="quiet small" data-dismiss="${k}">Dismiss</button>` : isFinding(i) ? `<button type="button" class="quiet small" data-no="${k}">Not a problem</button>` : `<button type="button" class="quiet small" data-settle="${k}">Done</button>`}</div>${t ? editForm(t) : ''}</li>`; };
   // An open task goes by its item's id (itemFor), so the focus can follow a problem from waiting to open. One about a finding
   // asks for the repair to be recorded; any other is marked done.
   const taskStep = t => { const i = itemFor(B, t); return closes(stepHtml(nextStep(i), i.id, { quiet: true, more: false }), t.id); };
   // One main button to a row: a yes for a job that waits for one, else its next step. A job whose steps go in order has
   // none until they are ticked, unless it is a repair, which is recorded as it happened.
-  const mainStep = t => { const left = stepsLeft(t);
+  const mainStep = t => { const left = stepsLeft(t), i = itemFor(B, t);
     if (t.waits) return `<button type="button" class="secondary nstep small" data-job-approve="${esc(t.id)}">Approve</button>`;
-    return t.inOrder && left && !isFinding(itemFor(B, t)) ? `<p class="nstep nwait small muted">${left} step${left === 1 ? '' : 's'} left</p>` : taskStep(t); };
+    return t.inOrder && left && (i.source === 'fixed' || !isFinding(i)) ? `<p class="nstep nwait small muted">${left} step${left === 1 ? '' : 's'} left</p>` : taskStep(t); };
+  const editForm = t => `<details class="jb-edit"><summary>Edit the job</summary><form class="jb-fields" data-edit="${esc(t.id)}"><label>Owner <input name="owner" maxlength="80" autocomplete="off" value="${esc(t.owner || '')}"></label><label>Due <input name="due" type="date" value="${esc(t.due || '')}"></label>${detailFields(t)}<div class="jb-wide"><button type="submit" class="secondary small">Save the job</button></div></form></details>`;
   const taskRow = t => `<li class="wk-row" data-task="${esc(t.id)}"><div class="wk-main"><p class="wk-t">${leads(t) ? `<a href="${esc(leads(t))}">${esc(t.title)}</a>` : esc(t.title)}</p>
 ${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted">${stageLine(t)}${esc(madeBy(t))}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} ${dueText(t.due)}${startedLine(t)}</p>${jobBlock(t)}</div>
 <div class="wk-acts">${mainStep(t)}${t.waits || t.started ? '' : `<button type="button" class="quiet small" data-job-start="${esc(t.id)}">Start</button>`}${t.issue ? `<button type="button" class="quiet small" data-back="${esc(t.id)}">Put back</button>` : ''}</div>
-<details class="jb-edit"><summary>Edit the job</summary><form class="jb-fields" data-edit="${esc(t.id)}"><label>Owner <input name="owner" maxlength="80" autocomplete="off" value="${esc(t.owner || '')}"></label><label>Due <input name="due" type="date" value="${esc(t.due || '')}"></label>${detailFields(t)}<div class="jb-wide"><button type="submit" class="secondary small">Save the job</button></div></form></details></li>`;
+${editForm(t)}</li>`;
   const knownRow = s => { const n = s.known || s.decided;
     const by = `${esc(n.by || 'someone')}, ${esc(when(n.at * 1000))}`, stop = t => /[.!?]$/.test(t) ? t : `${t}.`;
     const said = s.known ? `Already in the factory notes: "${esc(n.text)}" (${by}).` : `Decided in the factory notes (${by}): "${esc(n.text)}".${n.why ? ` Why: ${esc(stop(n.why))}` : ''}`;
@@ -76,12 +80,12 @@ ${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted"
   // Done is not checked: each finished task says its stage and how it is known.
   const tested = new Set((state.data.settings.fixes || []).filter(f => f.tested && f.task).map(f => f.task));
   const doneText = t => { const note = stageNote(t, verdict(t), { since });
-    return `<p class="small muted">${stageLine(t, verdict(t))}${note ? `${esc(note)}. ` : ''}Done by ${esc(t.closedBy || 'someone')}, ${esc(when(t.closedAt * 1000))}. ${esc(madeBy(t))}.${t.steps?.length ? ` Checklist, ${t.steps.length - stepsLeft(t)} of ${t.steps.length} ticked.` : ''}${tested.has(t.id) ? ' Tested afterwards.' : ''}</p>`; };
+    return `<p class="small muted">${stageLine(t, verdict(t))}${note ? `${esc(note)}. ` : ''}Done by ${esc(t.closedBy || 'someone')}, ${esc(when(t.closedAt * 1000))}. ${esc(madeBy(t))}.${t.steps?.length ? ` Checklist, ${t.steps.length - stepsLeft(t)} of ${t.steps.length} ticked.` : ''}${tested.has(t.id) ? ' Tested afterwards.' : ''}${t.trimmed ? ' Its checklist and notes were dropped to make room.' : ''}</p>`; };
   const doneTitle = t => `<p class="wk-t">${findingHref(t.issue) ? `<a href="${esc(leads(t))}">${esc(t.title)}</a>` : esc(t.title)}</p>`;
   const reopen = t => `<button type="button" class="linkbtn" data-reopen="${esc(t.id)}">Reopen</button>`;
   const checkBtn = (t, cls) => `<button type="button" class="secondary small${cls}" data-job-check="${esc(t.id)}">Checked, it held</button>`;
-  // A person may settle a repair only when its readings are gone and can no longer do it.
-  const unread = t => t.unchecked && byReadings(t) && since && t.closedAt < since;
+  // A person may settle a repair only when the readings can't: none loaded, gone, or no answer in them.
+  const unread = t => t.unchecked && byReadings(t) && (!starts.size || t.closedAt < since(t.issue.slice(0, t.issue.lastIndexOf(':'))) || ['unknown', 'unsure'].includes(verdict(t)));
   const doneRow = t => `<li class="wk-row done" data-task="${esc(t.id)}"><div class="wk-main">${doneTitle(t)}${doneText(t)}</div><div class="wk-acts">${unread(t) ? checkBtn(t, '') : ''}${reopen(t)}</div></li>`;
   const checkRow = t => `<li class="wk-row done" data-task="${esc(t.id)}"><div class="wk-main">${doneTitle(t)}${doneText(t)}</div><div class="wk-acts">${checkBtn(t, ' nstep')}${reopen(t)}</div></li>`;
   const group = (id, title, list, row, empty) => `<section class="wk-grp" aria-labelledby="${id}"><h2 id="${id}" tabindex="-1">${title} <span class="wk-n">${list.length}</span></h2>
@@ -98,7 +102,9 @@ ${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted"
   const people = [...new Set(items().map(t => t.owner).filter(Boolean))];
   const shown = act.length + review.length + approval.length + openList.length + checkList.length + doneList.length, of = wait.length + nO + toCheck.length + Math.min(30, closedList.length);
   const none = text => filtered ? 'Nothing here matches the filter.' : text;
-  const tLead = `${B.counts.total ? `<span data-inbox="${countsText(B.counts)}">${countsText(B.counts)}</span>` : 'Nothing needs you'}. ${nO ? words(nO, true) : 'No'} ${nO === 1 ? 'task is' : 'tasks are'} open.`;
+  const many = (n, one, more) => n ? `${n} ${n === 1 ? one : more}` : '';
+  const needs = [B.counts.total ? `<span data-inbox="${countsText(B.counts)}">${countsText(B.counts)}</span>` : '', many(open.filter(t => t.waits).length, 'job waits for approval', 'jobs wait for approval'), many(toCheck.length, 'job waits for a check', 'jobs wait for a check')].filter(Boolean);
+  const tLead = `${needs.join('. ') || 'Nothing needs you'}. ${nO ? words(nO, true) : 'No'} ${nO === 1 ? 'task is' : 'tasks are'} open.`;
   page(`${pageHead({ title: 'Tasks', lead: tLead, sub: 'Everything that needs a person, once each. George suggests what to do; a person approves, owns and closes each task. Nothing here is sent to a machine.',
     actions: '<button type="button" class="btn" id="wkAddBtn" aria-expanded="false" aria-controls="wkAdd">Add a task</button>' })}
 <form id="wkAdd" class="wk-add" hidden><label>What needs doing <input name="title" maxlength="160" required autocomplete="off"></label>
@@ -164,7 +170,9 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
     const t = items().find(x => x.id === id), group = groupOf(el);
     try { await save(make, `${note}: ${t?.title || ''}`); } catch (x) { say(x.message, true); return false; }
     if (told) say(told);
-    redraw(); queueMicrotask(() => (document.querySelector(focus) || document.querySelector(`[data-task="${CSS.escape(id)}"] :is(button, summary)`) || document.querySelector(`#${group} h2`))?.focus()); return true; };
+    const half = [...document.querySelectorAll('.jb-edit[open]')].filter(d => !d.contains(el));   // half typed: kept over the redraw
+    redraw(); for (const d of half) document.querySelector(`[data-edit="${CSS.escape(d.firstElementChild.nextElementSibling.dataset.edit)}"]`)?.parentElement.replaceWith(d);
+    queueMicrotask(() => (document.querySelector(focus) || document.querySelector(`[data-task="${CSS.escape(id)}"] :is(button, summary)`) || document.querySelector(`#${group} h2`))?.focus()); return true; };
   const by = () => ({ by: who, now: nowS() }), main = id => `[data-close="${CSS.escape(id)}"], [data-job-approve="${CSS.escape(id)}"]`;
   const press1 = (attr, name, fn) => document.querySelectorAll(`[${attr}]`).forEach(el => el.onclick = () => { const id = el.dataset[name]; busy(el, () => fn(el, id)); });
   press1('data-job-approve', 'jobApprove', (el, id) => move(el, id, l => approveJob(l, id, by()), 'Approved', 'Approved.', main(id)));
@@ -181,7 +189,7 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
   if (clear) clear.onclick = () => setFilter({}, '.jb-filterbox > summary');
 
   // The findings record arrives: drawn again, unless someone is in the middle of something, with the focus where it was.
-  if (!record && done.some(t => t.unchecked && byReadings(t))) asking ||= import('./findings.js').then(m => { record = m; const at = document.activeElement;
+  if (!record && done.some(t => (t.unchecked || t.checked?.read) && byReadings(t))) asking ||= import('./findings.js').then(m => { record = m; const at = document.activeElement;
     if (document.querySelector('dialog[open], #page details[open]:not(.jb-filterbox), #wkAdd:not([hidden])') || at?.matches('#page :is(input, select, textarea)') || !document.getElementById('msg').hidden) return;
     const held = at?.dataset.item ? `.nstep[data-item="${CSS.escape(at.dataset.item)}"]` : at?.id && `#${CSS.escape(at.id)}`;
     redraw(); if (held) queueMicrotask(() => document.querySelector(held)?.focus({ preventScroll: true })); }).catch(() => { asking = null; });
