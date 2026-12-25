@@ -1,7 +1,7 @@
 // Flow (#/flow): where the shift and the week will end, what waits between stations, parts and their routes, instructions,
 // and a past shift played back on the floor plan. Also the small blocks on a robot's, machine's and order's own record.
 // The rules and arithmetic are in engine/flow.js (monitor/flow.mjs); this file only draws them.
-import { state, page, pageHead, say, ask, busy, myName, dataEnd, nameOf, ppc, num, shellData, words } from './app.js';
+import { state, page, pageHead, say, ask, busy, myName, dataEnd, ppc, num, shellData, words } from './app.js';
 import { esc } from './api.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord } from './records.js';
 import { KINDS, parts, series, waitingList } from './needs-flow.js';

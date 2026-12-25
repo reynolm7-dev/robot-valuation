@@ -701,13 +701,16 @@ export function siteLog() {
 // ---- Jobs: customer orders tracked from the robot's own cycle count ----------------------------------------------
 // Every order laid over the coming planned hours, each at the robot that counts it (engine/schedule.js). Every page, the to-dos
 // and George read this one plan, so they all say the same orders are late. In the demo a simulated stop or speed changes it.
+// trial: { jobs, first }, another list planned the same way, for a what-if. It is worked out apart: nothing kept or shown changes.
 let plan = { key: [], value: null };
-export function orderPlan() {
-  const opts = { now: dataEnd(), partsPerCycle: ppc(), cfg: state.site }, list = state.data.settings.jobs || [], key = [state.robots, list, state.site, state.sim, opts.now, opts.partsPerCycle];
-  if (plan.value && key.every((v, i) => v === plan.key[i])) return plan.value;
+export function orderPlan(trial = null) {
+  const opts = { now: dataEnd(), partsPerCycle: ppc(), cfg: state.site }, list = trial?.jobs || state.data.settings.jobs || [], key = [state.robots, list, state.site, state.sim, opts.now, opts.partsPerCycle];
+  if (!trial && plan.value && key.every((v, i) => v === plan.key[i])) return plan.value;
   const out = outputRobot(), line = rateFactor(state.robots.map(r => r.serial), state.sim);
   const jobs = list.map(job => { const r = state.robots.find(x => x.serial === job.robot) || out; return { job, r, p: r ? jobProgress(job, r.hours, opts) : { made: 0, qty: +job.qty || 0, share: 0, status: 'waiting', note: 'No robot' } }; });
-  return (plan = { key, value: orderBook(jobs, { now: opts.now, first: state.sim?.order || [], paceOf: r => { const x = pace(r.hours, opts); return { ...x, rate: x.rate == null ? null : x.rate * line }; } }) }).value;
+  const value = orderBook(jobs, { now: opts.now, first: trial?.first || state.sim?.order || [], paceOf: r => { const x = pace(r.hours, opts); return { ...x, rate: x.rate == null ? null : x.rate * line }; } });
+  if (!trial) plan = { key, value };
+  return value;
 }
 export const jobRows = () => [...orderPlan().jobs];
 // ---- Shift sign-off: the team's own count of good parts and scrap, set against Halberd's, kept as the record -------

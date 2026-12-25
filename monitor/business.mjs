@@ -106,20 +106,23 @@ export function jobProgress(job, hours, { now, partsPerCycle = 1, cfg = null }) 
   const start = Date.parse(zoned(String(job.start || ''))) / 1000, due = job.due ? job.due.length <= 10 ? dayEnd(job.due, cfg?.timezone) : Date.parse(job.due) / 1000 : null;
   const qty = Math.max(0, Math.round(+job.qty || 0));
   if (!Number.isFinite(start) || !qty) return { made: 0, qty, share: 0, rate: null, eta: null, status: 'bad', note: 'Needs a quantity and a start' };
-  if (start > now) return { made: 0, qty, share: 0, rate: null, eta: null, due, started: false, status: 'waiting', note: 'Not started' };
-  const made = Math.min(qty, partsBetween(hours, start, now, partsPerCycle));
+  // An order a person moved to another cell keeps what was made before it (`before`), and counts here from its new start.
+  // from: that start, so the plan (schedule.mjs) doesn't finish it any sooner.
+  const carried = Math.min(qty, (job.before || []).reduce((n, b) => n + Math.max(0, Math.floor(+b.made) || 0), 0)), moved = job.before && { carried, from: start };
+  if (start > now) return { made: carried, qty, share: carried / qty, rate: null, eta: null, due, started: carried > 0, status: 'waiting', note: 'Not started', ...moved };
+  const made = carried + Math.min(qty - carried, partsBetween(hours, start, now, partsPerCycle));
   const span = Math.min(3 * DAY, now - start);
   const rate = span > HOUR ? partsBetween(hours, now - span, now, partsPerCycle) / span * DAY : null;   // parts a day
   if (made >= qty) {
-    const doneAt = cycleStarts(hours, start, now)[Math.ceil(qty / (partsPerCycle || 1)) - 1] ?? now;
-    return { made, qty, share: 1, rate, eta: doneAt, due, started: true, status: 'done', note: due && doneAt > due ? 'Done, late' : 'Done' };
+    const doneAt = cycleStarts(hours, start, now)[Math.ceil((qty - carried) / (partsPerCycle || 1)) - 1] ?? now;
+    return { made, qty, share: 1, rate, eta: doneAt, due, started: true, status: 'done', note: due && doneAt > due ? 'Done, late' : 'Done', ...moved };
   }
   const left = qty - made, eta = rate > 0 ? now + left / rate * DAY : null;
   const status = due == null ? 'ontime' : eta == null ? (now > due ? 'behind' : 'waiting') : eta > due ? 'behind' : 'ontime';
   const note = eta == null ? 'No parts counted in the last 3 days' : status === 'behind' ? 'Behind' : 'On time';
   // Parts a day needed from now to make the due date.
   const need = due && due > now ? left / ((due - now) / DAY) : null;
-  return { made, qty, share: made / qty, rate, eta, due, need, left, started: true, status, note };
+  return { made, qty, share: made / qty, rate, eta, due, need, left, started: true, status, note, ...moved };
 }
 
 // A shift sign-off checked against the count: the gap between what the team counted and what the robot cycled.

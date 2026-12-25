@@ -3,7 +3,7 @@
 // (machineBlock). The rules are engine/people.js and engine/safetylog.js; this file draws them and saves what people write.
 // Halberd keeps records. It does not judge that a cell is safe.
 import { page, pageHead, state, say, ask, busy, words, dataEnd, serviceOf } from './app.js';
-import { allRows, safetyIncidents, fleetEnd } from './command.js';
+import { allRows, safetyIncidents } from './command.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
 import { serviceAsk } from './engine/insights.js';
 import { KINDS, tz, assetsOf, endOf, dayIn, todayOf, needsOf } from './needs-people.js';

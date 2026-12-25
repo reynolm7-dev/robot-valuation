@@ -166,6 +166,9 @@ test('two orders counted at one robot at the same time never count the same part
   const [x, y] = shareParts(two, [{ serial: 'b', name: 'Cell 2', hours: cycles }], 1, T0 + 3 * DAY);
   assert.equal(x.made, 10); assert.equal(y.made, 22);
   assert.deepEqual(x.shared, ['B']); assert.deepEqual(y.shared, ['A']);
+  // One that was moved here with 5 made elsewhere keeps those, and takes only what it still needs from this robot.
+  const [m, n] = shareParts([{ ...two[0], carried: 5 }, two[1]], [{ serial: 'b', name: 'Cell 2', hours: cycles }], 1, T0 + 3 * DAY);
+  assert.deepEqual([m.made, m.status, n.made], [10, 'done', 27]);
   const apart = [two[0], { ...two[1], from: T0 + DAY }];
   assert.deepEqual(shareParts(apart, [{ serial: 'b', hours: cycles }], 1, T0 + 3 * DAY), apart);
 });

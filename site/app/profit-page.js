@@ -1,17 +1,17 @@
 // Profit (#/profit): what each order cost and what is left of its price, the factory's own costs by month, leases and loans,
 // the next robot, and the four answers the money figures need. The arithmetic is in engine/profit.js (monitor/profit.mjs);
 // needs-profit.js gathers what it needs and this file draws it.
-import { page, pageHead, state, busy, say, eur, num, words, ask, useData, dataEnd, isoDay, nameOf, jobRows, ppc } from './app.js';
-import { allRows, costsOf, moneyFigs, ownCosts, basis, labourRate } from './command.js';
+import { page, pageHead, state, busy, say, eur, num, words, ask, useData, dataEnd, isoDay, nameOf, ppc } from './app.js';
+import { moneyFigs, ownCosts, basis, labourRate } from './command.js';
 import { esc } from './api.js';
 import { mark } from './marks.js';
 import { saveSettings, logActivity } from './data.js';
-import { loadRecords, recordsOf, saveRecord, removeRecord } from './records.js';
-import { KINDS, own, lineOf, figures, needs as needsOf } from './needs-profit.js';
+import { loadRecords, saveRecord, removeRecord } from './records.js';
+import { KINDS, own, figures, needs as needsOf } from './needs-profit.js';
 import { econTable } from './engine/economics.js';
 import { robotMoney, measured } from './engine/money.js';
 import { WEEKDAYS } from './engine/shifts.js';
-import { COSTS, monthName, monthSpend, newMonth, monthRecord, leftOut, shareParts, monthHours, costOrders, byProduct, byLine, partsLead, planSpan, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings } from './engine/profit.js';
+import { COSTS, monthName, monthSpend, newMonth, monthRecord, leftOut, byProduct, byLine, partsLead, planSpan, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings } from './engine/profit.js';
 
 const $ = id => document.getElementById(id);
 const TABS = [['', 'Orders'], ['parts', 'Parts and lines'], ['costs', 'Costs and leases'], ['next', 'Next robot'], ['setup', 'Setup']];

@@ -1,0 +1,37 @@
+# Orders (`#/orders`)
+
+`monitor/orderplan.mjs` (sums) and `site/app/orders-page.js`. Orders are `settings.jobs`.
+
+- **One judgement of late.** `orderBook` (schedule.mjs) decides, through `orderPlan()`. A trial (new order, best paying,
+  moving a cell) is that same plan run on another list, `orderPlan({ jobs, first })`, which reads the list it is given and keeps
+  nothing. Never write a second rule, and never swap the site's own list for a trial.
+- **Date to promise:** the first due date that, saved, the plan keeps without making another order late.
+- **Measured minutes:** planned shift time from a finished order's start to its last part, over its quantity. Only
+  orders with a cell of their own.
+- **Moving an order** never changes `qty`. `before` keeps what each earlier cell made; `jobProgress` adds it on.
+  `start` is now or later, after anything the new cell is still making (`moveTurn`), and `schedule` makes nothing of a
+  moved order before it. Until its first part is counted the plan is made in passes, and a start that has passed is taken as now: first as if nothing were moved; then each
+  moved order, by due date, takes the earliest hours from its start that orders due by the same date don't use (those keep
+  the hours they had, or get earlier ones when they are due the same date: a waiting order goes last of its date); then the orders due later share the rest, split round it if need be (`row.split`). Don't go back to a
+  sort rule: three were tried, each broke another case. The full rule, with ties and orders without a date, is above
+  `schedule`. "Parts ahead" counts what the plan makes first; `need` and `paceNeeded` count from the order's start; `tooLate`
+  (starts on or after its date) gets no extra-hours or pace advice. A day the order was due to start is kept in `notBefore`
+  when it is first moved (`start` then says the move). "Started" in the queue means made at the cell it is on now, so a moved
+  order waits its turn.
+- **Known limits:**
+  - The count starts a moved order by itself: whatever the cell makes after the start counts for it, whichever part it was.
+    From its first counted part "started first" holds, so it goes in front of an unstarted order due sooner, and a date promised to that order can turn late.
+  - Of two moved orders due the same day, the one with the earlier start goes first and can make the other later.
+  - `qty` stays the whole order after a move; what was made before is in `before`.
+  - Two orders counted at one cell at once count the same parts here and on Jobs. Only Profit counts them once (`shareParts`).
+  - No public holidays: any shift day is a working day.
+  - Extra hours for a late order are whole planned hours, so at a rate that isn't a round number they can be one hour out.
+- **Customer links** count in the database (`supabase/jobs.sql`), which knows nothing of `before`: after a move the shared link shows
+  only the new cell's parts. The move says so first. Fix the SQL with the next database change.
+- **Today on a real site** is the clock, not the last reading; a cell with no recent readings is "not known", not stopped.
+- **Finished, then sent** are a person's presses (`finished`, `sent` on the job), offered only once the count is reached:
+  the plan and Jobs know nothing of them. An open `hold` on the order, or on a batch any of its checks named, stops "Mark sent" (`holdsOf` in quality.mjs, which Quality uses too). Its checks are added up by Quality's `record`.
+
+## Traps
+- `part`, `hold` and `inspection` are read with `loadRecords`, whose examples (demos only) are shared. Holds and checks are
+  read in one call: if either can't be read, nothing can be marked sent.

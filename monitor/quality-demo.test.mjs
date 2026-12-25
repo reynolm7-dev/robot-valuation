@@ -15,3 +15,9 @@ test('each demo factory shows a size heading out, an open hold, a certificate ru
     assert.ok(record(r.inspection, jobs[1].id).checked > 20, factory);
   }
 });
+
+test('the examples stay with the demo\'s own orders when a person adds one or takes one away', () => {
+  const jobs = demoSite({ factory: 'packing', now: Date.parse('2026-12-24T12:00:00Z') }).settings.jobs, of = list => demoRecords({ factory: 'packing', jobs: list, end: 1798113600 }), was = of(jobs);
+  assert.deepEqual(of([{ id: 'jnew', name: 'Rush brackets', qty: 900 }, ...jobs]), was);
+  assert.ok(!of(jobs.filter(j => j.id !== jobs[0].id)).hold.some(h => h.about === `order:${jobs[2].id}`));
+});

@@ -70,6 +70,8 @@ test('an order that will be late is a job to approve: when it would finish, and 
   const ins = orders => insights({ rows: [], orders: { rows: orders, now: T }, tz: 'Europe/Dublin' }), [one, ...rest] = ins([order('j3', 'Bearing caps'), order('j4', 'Flanges', { late: false, extra: 0 })]);
   assert.equal(rest.length, 0); assert.equal(one.kind, 'order'); assert.equal(one.title, 'Bearing caps will be late at this pace'); assert.equal(one.href, '#/job/j3'); assert.equal(one.sev, 'crit', 'it is due within a week');
   assert.equal(ins([order('j9', 'Lids', { due: T + 12 * day, end: T + 13 * day })])[0].sev, 'warn'); assert.deepEqual(insights({ rows: [], orders: { rows: [order('q', 'Q', { late: null, beyond: true, end: null, due: T + 300 * day })], now: T } }), []);
+  const held = ins([order('h', 'Held', { from: T + day, due: T + 0.5 * day, end: T + 3 * day, extra: 0 })])[0];
+  assert.equal(held.action, 'It can\'t start before its due date, so agree a new date.'); assert.equal(held.title, 'Held will be late', 'its pace is not the cause');
   assert.equal(one.detail, 'It would finish on Mon 28 Dec and is due on Sun 27 Dec.'); assert.equal(one.action, 'Plan about 6 more running hours before Sun 27 Dec, or agree a new date.');
   assert.equal(ins([order('j3', 'Caps', { due: T + 9 * day, end: T + 10 * day, extra: 1 })])[0].action, 'Plan about 1 more running hour before Thu 31 Dec, or agree a new date.');
   // A stopped line has no finish to give, an order past its date can only be agreed again, and each order is its own job.
