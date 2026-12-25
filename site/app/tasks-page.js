@@ -112,7 +112,7 @@ ${group('wkDone', 'Done', v.done, doneRow, 'Nothing closed yet.')}
   document.querySelectorAll('[data-settle]').forEach(el => el.onclick = () => { const i = wait[+el.dataset.settle];
     busy(el, async () => { const done = await save(l => settle(l, i, { by: who, now: nowS() }), `Done: ${i.title}${i.name ? `, ${i.name}` : ''}`, i.source === 'order' ? `job:${i.id.slice(6)}` : null); say(done ? 'Marked done.' : PAST.text); redraw(); }); });
   document.querySelectorAll('[data-back]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.back);
-    busy(el, async () => { const back = t && await save(l => { const left = takeBack(l, t.issue); return left.length < l.length ? left : null; }, `Put back: ${t.title}`); say(back ? 'Put back. It needs someone again.' : PAST.text); redraw(); }); });
+    busy(el, async () => { const back = t && await save(l => { const left = takeBack(l, t.id); return left.length < l.length ? left : null; }, `Put back: ${t.title}`); say(back ? 'Put back. It needs someone again.' : PAST.text); redraw(); }); });
   document.querySelectorAll('[data-reopen]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.reopen);
     busy(el, async () => { const back = t && await save(l => reopenTask(l, t.id), `Reopened the task ${t.title}`), has = !back && t && openFor(items(), t);
       say(back ? 'Reopened.' : has ? 'Not reopened. There is already an open task for this, under Open.' : PAST.text); redraw();

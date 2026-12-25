@@ -210,7 +210,9 @@ ${kpi({ id: 'pTasks', k: 'Tasks done', v: num(r.done), sub: `${num(r.failed)} fa
       faults: ['Failed tasks', () => `${fails.length ? `<div class="tablewrap"><table class="mini"><thead><tr><th>Why it failed</th><th class="n">Times, 7 days</th></tr></thead><tbody>${fails.map(([w, n]) => `<tr><td>${esc(w)}</td><td class="n">${num(n)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No failed tasks in the last 7 days.</p>'}${taskTable(t.list.filter(x => !x.ok).slice(0, 12), false)}`],
       costs: ['Costs', () => `<dl class="ws-dl"><dt>Cost per task</dt><dd>${eur2(cost?.perTask)} <span class="small muted">estimate</span></dd><dt>To own and run</dt><dd>About ${eur2(cost?.perHour)} an hour</dd></dl>`],
       config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(KINDS[r.kind])}</dd><dt>Model</dt><dd>${esc([r.maker, r.model].filter(Boolean).join(' ') || 'n/a')}</dd><dt>Works in</dt><dd>${esc(r.home || r.area || 'n/a')}</dd><dt>Task</dt><dd>${esc(r.task || 'n/a')}</dd></dl>`],
-      tasks: ['Tasks', () => `${taskTable(t.list.slice(0, 20), false)}<p class="small"><a href="#/worklog?robot=${encodeURIComponent(id)}">Every task</a></p>`] } };
+      tasks: ['Tasks', () => `${taskTable(t.list.slice(0, 20), false)}<p class="small"><a href="#/worklog?robot=${encodeURIComponent(id)}">Every task</a></p>`],
+      history: ['History', () => '<div id="apRec"></div>'] },
+    after: (view, k) => { const box = k === 'history' && document.getElementById('apRec'); if (box) import('./approvals-page.js').then(m => m.historyBlock(box, { robot: id }, { named: true, title: '<h2>History</h2>' })); } };
   r._ws = W;
   const head = () => { const N = art.headStep(id, base);
     return `${H.pageHead({ back: ['#/fleet', 'Fleet'], title: r.name, status: `<span class="lvl ${r.level}">${mark(r.level)}${LEVEL[r.level]}</span>${simTag(r)}`, actions: N.html, lead: N.lead, sub: `${esc(KINDS[r.kind])}${r.maker || r.model ? `, ${esc([r.maker, r.model].filter(Boolean).join(' '))}` : ''}. Works in ${esc(r.home || r.area)}.` })}${N.what}`; };

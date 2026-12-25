@@ -37,6 +37,7 @@
 - [[findings-record]]
 - [[inbox]]
 - [[next-step]]
+- [[approvals]]
 - [[quality]]
 - [[dashboards]]
 - [[checks]]

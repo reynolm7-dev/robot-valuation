@@ -45,12 +45,14 @@ export function tally(hours, check, still = idleOf(hours)) {
 //   hours of judged: flagged hours among the running hours that judged the check since it began; idle: flagged hours the
 //   robot stood still in, where there are any; level, detail: the latest flagged hour; cut: it was already there when these hours begin, so it
 //   may have started earlier.
+//   began: only when hours were already flagged now and then before the run, never 24 normal ones in a row between them:
+//   the first of those, or null when they reach back to the start of these hours. It is one occurrence since then.
 export function signalEpisodes(hours) {
   const hs = hours.filter(h => h.findings?.length || (h.findings && h.baseline)).sort((a, b) => t(a) - t(b)), out = [];
   const standing = idleOf(hours), checks = new Set(hs.flatMap(h => h.findings.filter(flagged).map(f => f.check)));
   for (const check of checks) {
     if (LEFT_OUT.has(check)) continue;
-    let ep = null, hits = [], i = -1;
+    let ep = null, hits = [], i = -1, odd = null;
     const add = (i, at, f, still) => {
       ep[still ? 'idle' : 'hours']++; ep.last = at + HOUR; ep.judged = i - ep.i0 + 1; ep.iLast = i; ep.level = f.level; ep.detail = f.detail;
       if (RANK[f.level] > RANK[ep.worst] || (f.level === ep.worst && size(f.detail) >= size(ep.worstDetail))) { ep.worst = f.level; ep.worstDetail = f.detail; }
@@ -61,10 +63,12 @@ export function signalEpisodes(hours) {
       if (!still) i++;
       if (ep && !flagged(f)) { if (i - ep.iLast >= CLOSES) { ep.open = false; out.push(ep); ep = null; hits = []; } continue; }
       if (!flagged(f)) continue;
+      odd = odd && i - odd.last <= CLOSES ? { ...odd, last: i } : { i, at, last: i };
       if (ep) { add(i, at, f, still); continue; }
       hits = [...hits.filter(x => i - x.i < OPENS.within), { i, at, f, still }];
       if (hits.length < OPENS.hits) continue;
-      ep = { check, from: hits[0].at, found: at + HOUR, hours: 0, idle: 0, worst: 'ok', worstDetail: '', open: true, i0: hits[0].i + (hits[0].still ? 1 : 0), cut: hits[0].i < OPENS.hits };
+      ep = { check, from: hits[0].at, found: at + HOUR, hours: 0, idle: 0, worst: 'ok', worstDetail: '', open: true, i0: hits[0].i + (hits[0].still ? 1 : 0), cut: hits[0].i < OPENS.hits,
+        ...(odd.at < hits[0].at && { began: odd.i < OPENS.hits ? null : odd.at }) };
       for (const x of hits) add(x.i, x.at, x.f, x.still);
     }
     if (ep) out.push(ep);

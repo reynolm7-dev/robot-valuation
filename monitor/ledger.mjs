@@ -15,11 +15,12 @@
 // Everything that can be read from the site's data is worked out again each time (when it began, how long, the result of
 // a repair). Only what a person says is stored, in the site settings as `findings`, with a small copy of the readings so
 // the record outlives the hourly data.
+import { occurrenceOf } from './occurrence.mjs';
 import { fromWire, idleOf } from './rules.mjs';
 import { textFor, issueKey, findingId, checkSlug } from './steps.mjs';
 import { problemStep } from './nextstep.mjs';
 import { stopStory } from './stops.mjs';
-import { signalEpisodes, stopEpisodes, flagged, said, tally, STOPS } from './episodes.mjs';
+import { signalEpisodes, stopEpisodes, flagged, said, tally, STOPS, CLOSES } from './episodes.mjs';
 import { checkRepair, wentAway, maybeAgain } from './fixes.mjs';
 
 export const FINDINGS_MAX = 40;
@@ -70,6 +71,19 @@ export function evidence(e) {
   return e.judged ? `Flagged in ${e.hours} of ${n(e.judged, 'running hour')}` : 'Flagged this week';
 }
 
+// A problem only the week's check holds starts wherever the week does. When it really began shows only where the readings
+// have a week without it before this stretch, with a day of running at normal in that week. null when they do not.
+function beganAfterQuiet(hours, check) {
+  const held = hours.filter(h => said(h, check)).sort((a, b) => t(a) - t(b));
+  let began = null, last = held.length ? t(held[0]) : 0, normal = 0;
+  for (const h of held) {
+    if (!flagged(said(h, check))) { normal++; continue; }
+    if (t(h) - last >= 7 * DAY && normal >= CLOSES) began = t(h);
+    last = t(h); normal = 0;
+  }
+  return began;
+}
+
 // One arm's problems, oldest first: the hourly episodes, the repeated stops, and anything this week's check flags that
 // neither of them holds, so a robot that shows as Watch or Act now always has a record. A week goes on averaging in the hours
 // of a problem that has closed: that is the same one, not a new problem. Where someone answered or repaired it (told), lag says that
@@ -87,7 +101,7 @@ function armProblems(a, now, told = () => false) {
     const hit = week.filter(h => h.findings.some(x => x.check === f.check && flagged(x)));
     const from = hit.length ? t(hit[0]) : now - 7 * DAY, { hours, judged, act, idle } = tally(week, f.check, idleOf(a.hours));
     eps.push({ check: f.check, from, last: hit.length ? t(hit.at(-1)) + HOUR : now, found: from + HOUR, hours, judged, act, ...(idle && { idle }),
-      worst: f.level, worstDetail: f.detail, level: f.level, detail: f.detail, open: true, cut: false });
+      worst: f.level, worstDetail: f.detail, level: f.level, detail: f.detail, open: true, cut: false, loose: true, began: beganAfterQuiet(a.hours, f.check) });
   }
   return { eps, stories };
 }
@@ -146,11 +160,11 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
   };
   for (const a of arms) {
     const mine = fixes.filter(f => f.serial === a.id);
-    const { eps, stories } = armProblems(a, now, e => stored.some(s => s.robot === a.id && s.check === e.check && s.answer && s.from <= e.last && (s.snap?.last ?? s.from) >= e.from - DAY) || repairsOf(mine, tasksFor(work, a.id, e, Infinity), e, Infinity).length > 0);
+    const { eps, stories } = armProblems(a, now, e => stored.some(s => s.robot === a.id && s.check === e.check && s.answer && s.from <= e.last && (s.snap?.last ?? s.from) >= e.from - DAY) || repairsOf(mine, tasksFor(work, a.id, e, Infinity, { runs: [e], stored, fixes }), e, Infinity).length > 0);
     for (const e of eps) {
       const later = eps.filter(x => x.check === e.check && x.from > e.from && mayBe(x, e)).sort((p, q) => p.from - q.from)[0];
       const to = later ? later.from : Infinity;
-      const s = take(a.id, e, { ...a, stories }), began = Math.min(e.from, s?.from ?? Infinity), whole = { ...e, from: began }, tasks = tasksFor(work, a.id, whole, to);
+      const s = take(a.id, e, { ...a, stories }), began = Math.min(e.from, s?.from ?? Infinity), whole = { ...e, from: began }, tasks = tasksFor(work, a.id, whole, to, { runs: eps.filter(x => x.check === e.check), stored, fixes });
       const done = repairsOf(mine, tasks, whole, to), result = repairResult({ ...a, stories }, whole, s?.snap, done.at(-1), partsPerCycle);
       const lost = lostParts(a, e, partsPerCycle);
       const perHour = a.base?.cycleSeconds ? HOUR / a.base.cycleSeconds * partsPerCycle : null;
@@ -158,7 +172,7 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
     }
   }
   for (const o of others) for (const [k, e, eps] of dailyProblems(o.days, now).map((e, k, eps) => [k, e, eps])) {
-    const to = eps.slice(k + 1).find(x => x.check === e.check)?.from ?? Infinity, s = take(o.id, e), tasks = tasksFor(work, o.id, e, to), done = repairsOf(fixes.filter(f => f.serial === o.id), tasks, e, to);
+    const to = eps.slice(k + 1).find(x => x.check === e.check)?.from ?? Infinity, s = take(o.id, e), tasks = tasksFor(work, o.id, e, to, { runs: eps.filter(x => x.check === e.check), stored, fixes }), done = repairsOf(fixes.filter(f => f.serial === o.id), tasks, e, to);
     out.push(build({ subject: o.id, name: o.name, area: o.area, kind: o.kind, e, s, tasks, done, result: dailyResult(o.days, e, done.at(-1)), lost: null, perHour: null, eurPerPart }));
   }
   // Records whose readings have dropped out of the hourly data keep what was stored with them.
@@ -219,12 +233,15 @@ function repairResult(a, e, snap, fix, partsPerCycle) {
   // What came after a check that held, and whether the hours right after the repair were there to check.
   return { ...result, lost: !kept && fix.at < heldFrom(a), more: result.status === 'fixed' && e.check === 'Safety stops' ? maybeAgain(a, e.cause, result.to ?? fix.at) : null };
 }
-const tasksFor = (work, id, e, to) => work.filter(w => issueKey(w.issue) === `${id}:${e.check}` && w.state !== 'dismissed' && (w.closedAt || w.at) >= e.from && w.at < to && (e.open || w.at <= e.last + 14 * DAY)).sort((p, q) => p.at - q.at);
+function tasksFor(work, id, e, to, records) {
+  const of = occurrenceOf(`${id}:${e.check}`, { ...records, work });
+  return work.filter(w => issueKey(w.issue) === `${id}:${e.check}` && w.state !== 'dismissed' && (w.at >= e.from || of(w.at) === of(e.from)) && w.at < to && (e.open || w.at <= e.last + 14 * DAY)).sort((p, q) => p.at - q.at);
+}
 // Every repair recorded for a problem, oldest first: what someone wrote down, and tasks closed without a word. A task
 // closed as its repair was written down is that repair, not a second one.
 function repairsOf(mine, tasks, e, to) {
   const told = mine.filter(f => f.checks?.includes(e.check) && f.at >= e.from && f.at < to && (e.open || f.at <= e.last + 14 * DAY));
-  return [...told.map(f => ({ at: f.at, by: f.by, what: f.what, note: f.note || '', labourH: f.labourH ?? null, partsEur: f.partsEur ?? null, l: f.l })),
+  return [...told.map(f => ({ at: f.at, by: f.by, what: f.what, note: f.note || '', labourH: f.labourH ?? null, partsEur: f.partsEur ?? null, l: f.l, ...(f.task && { task: f.task }) })),
     ...tasks.filter(w => w.state === 'done' && !told.some(f => f.task === w.id || Math.abs(f.at - w.closedAt) < HOUR)).map(w => ({ at: w.closedAt, by: w.closedBy, what: 'Task closed', note: w.title, l: e.worst }))].sort((p, q) => p.at - q.at);
 }
 // A machine's repair is judged on whole days: two normal days after it, or it is still there.
@@ -256,7 +273,7 @@ function build({ subject, name, area, kind, e, s, began = e.from, tasks, done, r
   const verified = gain == null ? null : { parts: gain, eur: eur(gain), hours: result.ran };
   const f = {
     id: began < e.from ? s.id : findingId(subject, e.check, e.from), subject, name, area: area || null, kind, check: e.check, title: text.title, why: text.why, next: text.next,
-    from: began, found: e.found, last: e.last, cut: !!e.cut, level: e.open ? e.level : 'ok', worst: e.worst, fact: e.worstDetail || e.detail || (e.stops ? evidence(e) : ''), now: e.detail || '',
+    from: began, found: e.found, last: e.last, cut: !!e.cut, ...(e.loose && { loose: true }), ...('began' in e && { began: e.began }), level: e.open ? e.level : 'ok', worst: e.worst, fact: e.worstDetail || e.detail || (e.stops ? evidence(e) : ''), now: e.detail || '',
     seen: e.open, lag: !!e.lag, state, open: STATES[state].open, back, sure: sureness(e), evidence: evidence(e), hours: e.hours, judged: e.judged ?? null, stops: e.stops || null, cause: e.cause || null, days: e.days ?? null,
     steps, repairs: done, result: result ? { status: result.status, need: result.need, ran: result.ran, to: result.to ?? null, gain: result.gain ?? null, again: result.again ?? null, unread: !!result.unread, lost: !!result.lost, more: result.more || null, checks: result.checks || [] } : null,
     cost: fix && (fix.partsEur != null || fix.labourH != null) ? { eur: fix.partsEur ?? null, hours: fix.labourH ?? null } : null,

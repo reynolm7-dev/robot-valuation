@@ -66,11 +66,11 @@ Each area: engine first with failing unit tests, then the page, then a browser c
 - [ ] **Filter the inbox** on Tasks: by source, urgency and person, kept in the address
 
 ### 2. Approvals and history (`approvals.mjs`, `history.mjs`, `approvals-page.js`, `approval-form.js`, `repair.js` askReal, `findings-page.js`)
-- [ ] **One approval form** (U4): what, why, what it affects, cost and effect with their basis, evidence, who may decide, earlier decisions; Approve, Reject, Request changes, the last two asking why. The places that approve today use it, in the same number of presses
-- [ ] **Approval levels:** automatic, needs approval, not offered; an unknown kind needs approval; machine and safety settings are never offered
-- [ ] **Spending limits** as a rule, which says plainly that every member may approve until roles exist
-- [ ] **One history** (U5) for a robot, an order, a task and a finding: found, confirmed, approved, assigned, repaired, checked, in order, nothing twice, in the panel and on each record
-- [ ] The Approvals page: what waits, and every decision with who and when
+- [ ] **One approval form** (U4): what, why, what it affects, cost and effect with their basis, evidence, who may decide, earlier decisions; Approve, Reject, Request changes, the last two asking why. The places that approve today use it, in the same number of presses. Partly: the real-problem question and the finding page show the same facts but keep their own buttons
+- [x] **Approval levels:** automatic, needs approval, not offered; an unknown kind needs approval; machine and safety settings are never offered
+- [x] **Spending limits** as a rule, which says plainly that every member may approve until roles exist
+- [ ] **One history** (U5) for a robot, an order, a task and a finding: found, confirmed, approved, assigned, repaired, checked, in order, nothing twice, in the panel and on each record. Partly: not in the floor panel; robot and job records link to it, their own lists stay
+- [x] The Approvals page: what waits, and every decision with who and when
 
 ### 3. Orders (`orderplan.mjs`, `orders-page.js`)
 - [ ] **Measured rates:** the real minutes a part takes on each cell, from finished orders

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, approve, dismiss, addTask, closeTask, takeBack, recordRepair, reopenTask, openFor, madeBy, suggestionKey, WORK_MAX, taskOn, fixedTasks } from './work.mjs';
+import { findingHref } from './steps.mjs';
+import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, approve, dismiss, addTask, closeTask, takeBack, recordRepair, reopenTask, openFor, bringBack, madeBy, suggestionKey, WORK_MAX, taskOn, fixedTasks } from './work.mjs';
 
 const now = 1_800_000_000;
 const ins = [{ kind: 'priority', title: 'Line A is 12% below target', action: 'Check the docking station.', href: '#/fleet/AMR-008' },
@@ -130,12 +131,12 @@ test('approving a suggestion that comes from a check is approving that finding',
 test('an approval can be taken back, and the problem is then free to be suggested again', () => {
   const s = { key: 'k', title: 'Cell 1: grip time', issue: 'R1:Grip time' };
   let items = approve(addTask([], { title: 'Tidy the cell' }, { by: 'Ana', now }), s, { by: 'Ana', now });
-  items = takeBack(items, 'R1:Grip time');
+  items = takeBack(items, items[0].id);
   assert.deepEqual(items.map(i => i.title), ['Tidy the cell']);
   assert.equal(workView({ items, suggestions: [s], now }).approval.length, 1);
   // Work already done stays on the record.
   const done = closeTask(approve([], s, { by: 'Ana', now }), 'x', { by: 'Ben', now }).map(i => ({ ...i, state: 'done', closedBy: 'Ben', closedAt: now }));
-  assert.equal(takeBack(done, 'R1:Grip time').length, 1);
+  assert.equal(takeBack(done, done[0].id).length, 1, 'only an open task is taken back');
 });
 
 test('writing down a repair closes its tasks in the same step, whatever page it is done on', () => {
@@ -220,4 +221,14 @@ test('the open task for a suggestion is found by its problem, or by the suggesti
   assert.equal(openFor(closeTask(work, work[0].id, { by: 'Ana', now }), s), null);
   assert.equal(openFor(work, {}), null);
   assert.throws(() => dismiss(work, s, { by: 'Tom', now }), /already/, 'dismissing it does not take someone\'s task away');
+});
+test('a suggestion\'s key is never a problem\'s id', () => { assert.equal(findingHref('h:opportunity:#/fleet/H-021:h-# has spare time'), null); });
+test('taking back removes the one task pressed, not every task on the problem', () => {
+  const two = [{ id: 'new', issue: 'R1:Grip time', state: 'open' }, { id: 'old', issue: 'R1:Grip time', state: 'open' }];
+  assert.deepEqual(takeBack(two, 'old').map(i => i.id), ['new']);
+});
+test('bringing a suggestion back undoes the one dismissal and no earlier decision', () => {
+  const items = [{ id: 'c', key: 'k', state: 'dismissed' }, { id: 'b', key: 'k', state: 'done' }, { id: 'a', key: 'k', state: 'dismissed' }];
+  assert.deepEqual(bringBack(items, 'k').map(i => i.id), ['b', 'a']);
+  assert.deepEqual(bringBack([items[1]], 'k').map(i => i.id), ['b']);
 });

@@ -5,7 +5,7 @@
 //   real   true when it works on a real site from data Halberd already has. The rest keep records of their own, so on a real
 //          site they are listed only once the database can hold them (records.js, supabase/records.sql).
 export const MODULES = [
-  { key: 'approvals', label: 'Approvals', group: 'tasks', load: () => import('./approvals-page.js') },
+  { key: 'approvals', label: 'Approvals', group: 'tasks', real: true, load: () => import('./approvals-page.js') },
   { key: 'orders', label: 'Orders', group: 'factory', load: () => import('./orders-page.js') },
   { key: 'flow', label: 'Flow', group: 'factory', load: () => import('./flow-page.js'), real: true },
   { key: 'stock', label: 'Stock', group: 'records', load: () => import('./stock-page.js') },

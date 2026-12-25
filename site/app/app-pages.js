@@ -1,7 +1,7 @@
 // Pages split out of app.js so they load on first visit, not at start-up. Shared helpers stay in app.js.
 import { kpi, kpis, kspark } from './kpi.js';
 import { assetSuggestions, itemOf, stepHtml } from './work-page.js';
-import { dismiss as dismissWork, named } from './engine/work.js';
+import { dismiss as dismissWork, named, bringBack } from './engine/work.js';
 import './tip.js';
 import { downloadFile, csvText } from './download.js';
 import { hasGraphicsCard } from './graphics.js';
@@ -389,7 +389,7 @@ ${a.stops.map(s => `<tr><td class="num" data-label="When">${esc(when(s.at * 1000
 <p class="muted small">Once you find why a stop happened, note it here. It shows in this robot's weekly reports${state.data.demo ? ', and in the demo it stays in this browser' : ' for everyone on this site'}.</p>` : '<p class="muted">None recorded this week.</p>'}
 ${(() => { const dn = insightsOf(r)?.down; return dn ? `<h2>Where the time went</h2>${downtimeLead(dn.lostS, dn.rows, nameOf(r))}${paretoHtml(dn.rows, { lostS: dn.lostS })}` : ''; })()}`,
     notes: () => notesBlock(`robot:${r.serial}`),
-    timeline: () => `<h2>Timeline</h2><p class="muted small">What happened to this robot, newest first: stops and the causes found, service, alerts, changes and comments.</p><div id="tlBox"></div>`,
+    timeline: () => `<h2>Timeline</h2><p class="muted small">What happened to this robot, newest first: stops and the causes found, service, alerts, changes and comments.</p><div id="tlBox"></div><div id="apRec"></div>`,
     records: () => `<h2>Weekly reports</h2>
 ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">${x.soFar ? 'This week so far' : `Week to ${esc(isoDay(x.week_ending))}`}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
   };  const W = wsParts(r), live = !!a?.now; let sg = null;
@@ -409,7 +409,7 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
       notes: ['Notes', body.notes], timeline: ['Timeline', body.timeline], reports: ['Reports', body.records] },
     after: (view, k) => {
       if (k === 'machine' || view === 'machine') { if (gauge) gauge.mount(document.querySelector('#wsBody')); bindCompare(); if (sg) bindSuggest(r.serial, sg, () => robotPage(serial, sub)); }
-      if (k === 'timeline') drawTimeline($('tlBox'), `robot:${r.serial}`);
+      if (k === 'timeline') { drawTimeline($('tlBox'), `robot:${r.serial}`); recordHistory($('apRec'), { robot: r.serial }, true); }
       if (k === 'logbook') import('./people-page.js').then(m => m.machineBlock($('peRobot'), r.serial));
       if ($('flLinks')) import('./flow-page.js').then(m => m.stationLinks($('flLinks'), r.serial));
       if (k === 'notes') bindNotes(() => robotPage(serial, 'notes'));
@@ -506,8 +506,9 @@ function machineRoute(id, sub) {
     record: {
       faults: ['Alarms', () => sec.alarms || '<p class="muted">No alarms recorded yet.</p>'],
       config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(kind)}</dd><dt>Model</dt><dd>${esc(M.machine.model || 'n/a')}</dd><dt>Reads</dt><dd>State, cycles, alarms and its signals, once an hour</dd></dl><div id="flLinks"></div>`],
-      notes: ['Notes', () => `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`] },
-    after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); if ($('flLinks')) import('./flow-page.js').then(m => m.stationLinks($('flLinks'), id)); if (view === 'machine' && sg) bindSuggest(`m:${id}`, sg, () => machineRoute(id, sub)); } };
+      notes: ['Notes', () => `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`],
+      history: ['History', () => '<div id="apRec"></div>'] },
+    after: (view, k) => { if (k === 'history') recordHistory($('apRec'), { robot: `m:${id}` }, true); if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); if ($('flLinks')) import('./flow-page.js').then(m => m.stationLinks($('flLinks'), id)); if (view === 'machine' && sg) bindSuggest(`m:${id}`, sg, () => machineRoute(id, sub)); } };
   const draw = () => { page(`${head}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(m.id)}"`)}`, 'robots', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(m.id)}"]`) ? '.ws-views' : null);
     art.bindWorkspace(m, sub, draw); art.bindHead(m.id, () => machineRoute(id, sub)); };
   draw();
@@ -562,7 +563,7 @@ function bindSuggest(id, { v }, redraw) {
       busy(f.querySelector('[type=submit]'), async () => { try { await save(l => dismissWork(l, s, { by: myName(), now: nowS(), reason }), `Dismissed a suggestion: ${named(s)} (${reason})`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
         lastDismissed = { id, s }; again(); document.querySelector('.sg-undob')?.focus(); }); }; });
   const u = box.querySelector('.sg-undob');
-  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(l => l.filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); again(); }); };
+  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(l => bringBack(l, s.key), `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); again(); }); };
 }
 // What Halberd measured when the note was pinned, in words.
 const noteSig = n => n.machineState ? `${n.machineState.level === 'ok' ? 'Normal' : LEVEL[n.machineState.level]}: ${n.machineState.note}` : signalsLine(n.signals);
@@ -1432,6 +1433,8 @@ function timelinePage() {
 <div id="tlBox"></div>`, 'home');
   drawTimeline($('tlBox'), 'site');
 }
+// The one history of a record (approvals-page.js), in its box: found, approved, repaired and checked.
+const recordHistory = (box, about, named) => { if (box) import('./approvals-page.js').then(m => m.historyBlock(box, about, { named, title: '<h2>History</h2>' })); };
 // One job: its progress, its facts, and its timeline with comments.
 // When a job starts, in the factory's own time. A time without a zone is UTC, as in business.mjs.
 const startsAt = s => new Date(/(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s}Z`).toLocaleString('en-IE', { timeZone: state.site.timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
@@ -1451,6 +1454,7 @@ function jobPage(id) {
 <div><h2>Progress</h2>${progressBar(p)}
 <p class="small">${num(p.made)} of ${num(p.qty)} made.${p.rate ? ` ${esc(nameOf(r))} makes about ${num(p.rate)} a working day, over the last 7 days.` : ''}${p.before ? ` ${num(p.before)} parts of other orders go first.` : ''}${p.status === 'behind' && p.need ? ` To make the due date it would need ${num(p.need)} a working day${p.before ? ', for all of them together' : ''}.` : ''}</p></div>
 <div id="flJob"></div>
+<div id="apRec"></div>
 <h2>Timeline</h2><div id="tlBox"></div></div>
 <aside class="recside hcell" aria-label="Job details"><h2>Details</h2><dl class="hkv">
 <dt>Counted at</dt><dd>${r ? `<a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a>` : 'No robot'}</dd>
@@ -1460,6 +1464,7 @@ function jobPage(id) {
 <dt>Parts a cycle</dt><dd>${ppc()}</dd></dl>
 </aside></div>`, 'jobs');
   drawTimeline($('tlBox'), `job:${job.id}`);
+  recordHistory($('apRec'), { order: job.id }, true);
   import('./flow-page.js').then(m => m.jobFlow($('flJob'), job));
   $('jobShareBtn').onclick = () => shareBox(job);
   document.querySelectorAll('#page .phead button[data-next]').forEach(b => b.onclick = async () => {
