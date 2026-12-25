@@ -1,9 +1,10 @@
 // The same next step on every page (monitor/nextstep.mjs): a problem goes from the Overview to a recorded repair in six presses
 // or fewer without leaving it; the card, the panel, the map, the robot's pages, Today and Tasks word the step the same way; each
-// panel has one solid button; Escape steps back and focus returns. usage: node tools/checks/nextstep.cjs http://127.0.0.1:8130/
+// panel has one solid button; Escape steps back and focus returns. usage: node tools/checks/nextstep.cjs http://127.0.0.1:8130/ [2/3]
+// 2/3 runs the second third of the named parts, so three can run side by side; without it every part runs.
 const { chromium } = require('playwright'); const { STAGES, signIn } = require('./trial-backend.cjs');
 const L = process.argv[2] || 'http://127.0.0.1:8130/', SHOP = '20225300417', ISSUE = `${SHOP}:Safety stops`;
-let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c ? 'ok' : 'FAIL'}  ${m}${c ? '' : ` ${extra}`}`); };
+let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c ? 'ok' : 'FAIL'}  ${m}${c ? '' : ` ${extra}`}`); };
 (async () => {
   const b = await chromium.launch(), all = [];
   const open = async (demo = '1', width = 1440) => { const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', hasTouch: width < 700 }), p = await c.newPage(); p.errs = []; p.setDefaultTimeout(8000); all.push(p);
@@ -36,7 +37,7 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
   const spare = async ({ width = 1440, demo = '1', trial = null, block = null } = {}) => { const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', hasTouch: width < 700 });
     if (trial) await signIn(c, trial); if (block) await c.route(block, r => r.abort()); const p = await c.newPage(); p.errs = []; p.setDefaultTimeout(8000); p.on('pageerror', e => p.errs.push(e.message));
     await p.goto(`${L}app/${trial ? '' : `?demo=${demo}`}#/overview`); await p.waitForSelector('#ovMargin .nyi'); await p.waitForTimeout(600); return p; };
-  const dialogs = p => p.locator('dialog[open]').count(), wait = p => p.waitForTimeout(500), part = async (name, fn) => { try { await fn(); } catch (e) { ok(false, name, e.message.split('\n')[0]); } };
+  const dialogs = p => p.locator('dialog[open]').count(), wait = p => p.waitForTimeout(500), [K, N] = (process.argv[3] || '1/1').split('/').map(Number), part = async (name, fn) => { if (turn++ % N !== K - 1) return; try { await fn(); } catch (e) { ok(false, name, e.message.split('\n')[0]); } };
 
   // Saving fails (the practice customer, with no way to the database's save).
   await part('saving fails', async () => {
