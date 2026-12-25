@@ -1452,7 +1452,7 @@ function jobPage(id) {
 <div id="jobShare" hidden></div>
 <div class="recgrid"><div class="recmain">
 <div><h2>Progress</h2>${progressBar(p)}
-<p class="small">${num(p.made)} of ${num(p.qty)} made.${p.rate ? ` ${esc(nameOf(r))} makes about ${num(p.rate)} a working day, over the last 7 days.` : ''}${p.before ? ` ${num(p.before)} parts of other orders go first.` : ''}${p.status === 'behind' && p.need ? ` To make the due date it would need ${num(p.need)} a working day${p.before ? ', for all of them together' : ''}.` : ''}</p></div>
+<p class="small">${num(p.made)} of ${num(p.qty)} made.${p.rate ? ` ${esc(nameOf(r))} makes about ${num(p.rate)} a working day, over the last 7 days.` : ''}${p.before ? ` ${num(p.before)} parts of other orders go first.` : ''}${p.status === 'behind' && p.need ? ` To make the due date it would need ${num(p.need)} a working day${p.from > dataEnd() ? ' from its start' : p.before ? ', for all of them together' : ''}.` : ''}</p></div>
 <div id="flJob"></div>
 <div id="apRec"></div>
 <h2>Timeline</h2><div id="tlBox"></div></div>
@@ -1508,7 +1508,7 @@ function jobsPage() {
   const value = ep ? open.reduce((n, x) => n + (x.p.qty - x.p.made) * ep, 0) : null;
   const end = dataEnd(), day = t => new Date(t * 1000).toISOString().slice(0, 10);
   const view = state.jobView ||= 'open';
-  page(`${pageHead({ title: 'Jobs', actions: '<a class="btn" href="#jobForm" id="addJobBtn">Add a job</a>' })}
+  page(`${pageHead({ title: 'Jobs', actions: '<a class="btn secondary" href="#/orders">Dates to promise</a><a class="btn" href="#jobForm" id="addJobBtn">Add a job</a>' })}
 <p class="lead">Customer orders, tracked from the robot's own cycle count. Halberd plans them one after another at the pace of the last 7 days, and says when each will be done and which would be late.</p>
 ${kpis([kpi({ k: 'Open jobs', v: open.length }), kpi({ k: 'Late at this pace', v: behind, flag: behind ? 'act' : null }), value != null && kpi({ k: 'Still to make', v: eur(value) })])}
 <div class="listframe">
@@ -1538,7 +1538,7 @@ ${state.robots.length > 1 ? `<label>Counted at <select name="robot">${state.robo
     $('jobRows').innerHTML = shown.length ? shown.map(({ job, r, p }) => `<tr><td class="ck"><input type="checkbox" data-jsel="${esc(job.id)}" aria-label="Select ${esc(job.name)}"></td><td><a class="reclink" href="#/job/${encodeURIComponent(job.id)}"><b>${esc(job.name)}</b></a><span class="small muted">${esc(job.customer || '')}${r && state.robots.length > 1 ? `, ${esc(nameOf(r))}` : ''}</span></td>
 <td>${progressBar(p)}<span class="small">${num(p.made)} of ${num(p.qty)}</span></td><td class="n">${p.rate ? num(p.rate) : '<span class="muted">n/a</span>'}</td>
 <td>${p.eta ? esc(dayOf(p.eta)) : '<span class="muted">n/a</span>'}</td><td>${p.due ? esc(dayOf(p.due)) : '<span class="muted">None</span>'}</td>
-<td><span class="jst ${p.status}">${esc(p.note)}</span>${p.status === 'behind' && p.need ? `<span class="small muted">${num(p.need)} a working day needed</span>` : ''}</td>
+<td><span class="jst ${p.status}">${esc(p.note)}</span>${p.status === 'behind' && p.need ? `<span class="small muted">${num(p.need)} a working day needed${p.from > dataEnd() ? ' from its start' : ''}</span>` : ''}</td>
 <td class="jobacts"><button type="button" class="secondary small" data-share="${esc(job.id)}" aria-label="Share ${esc(job.name)} with the customer">Share</button></td></tr>`).join('')
       : `<tr><td colspan="8" class="muted">${rows.length ? (q ? `No jobs match "${esc(q)}".` : 'No jobs in this view.') : 'No jobs yet. Add your first customer order below.'}</td></tr>`;
     const sel = () => [...document.querySelectorAll('[data-jsel]:checked')].map(c => rows.find(x => x.job.id === c.dataset.jsel).job);

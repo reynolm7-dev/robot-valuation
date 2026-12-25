@@ -38,6 +38,7 @@
 - [[inbox]]
 - [[next-step]]
 - [[approvals]]
+- [[orders]]
 - [[quality]]
 - [[dashboards]]
 - [[checks]]

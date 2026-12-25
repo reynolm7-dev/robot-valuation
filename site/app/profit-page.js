@@ -36,7 +36,7 @@ async function gather() {
   const cellHoursAMonth = monthHours(robots, end);
   const months = recordsOf(data, 'cost'), agreements = recordsOf(data, 'agreement'), cases = recordsOf(data, 'case');
   const at = s => Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s}Z`) / 1000;
-  const counted = jobs.map(j => { const from = at(j.job.start || ''); return { job: j.job, made: j.p.made || 0, status: j.p.status, from: from <= end ? from : null, to: j.p.status === 'done' ? j.p.eta : end }; });
+  const counted = jobs.map(j => { const from = at(j.job.start || ''); return { job: j.job, made: j.p.made || 0, ...(j.p.carried && { carried: j.p.carried }), status: j.p.status, from: from <= end ? from : null, to: j.p.status === 'done' ? j.p.eta : end }; });
   const orders = shareParts(counted, robots, ppc(), end);
   const stations = Object.fromEntries((data.machines || []).map(h => [h.machine?.id, h.machine?.name]));
   const costed = costOrders(orders, { robots, rates, parts, items, moves: recordsOf(data, 'stock-move'), months, cellHoursAMonth, eurPerPart: +data.settings.eurPerPart || null, stations });

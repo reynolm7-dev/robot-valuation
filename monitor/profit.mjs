@@ -81,7 +81,7 @@ const ownOf = (job, robots) => robots.find(r => r.serial === job.robot) || robot
 
 // Orders counted at one robot at the same time would each count the same parts (jobProgress counts from each one's start).
 // Where that happens each part is counted once, to the order that started first until it has its quantity, and each says
-// which it shared with. Orders that don't overlap come back as they were.
+// which it shared with. Orders that don't overlap come back as they were. carried: parts of an order made before it was moved here.
 export function shareParts(orders, robots, partsPerCycle = 1, now = 0) {
   const out = [...orders], per = partsPerCycle || 1;
   for (const r of robots) {
@@ -90,12 +90,12 @@ export function shareParts(orders, robots, partsPerCycle = 1, now = 0) {
     if (!met.some(m => m.length)) continue;
     const got = list.map(() => ({ n: 0, last: null }));
     for (const at of cycleStarts(r.hours, list[0].o.from, now + 1)) {
-      const i = list.findIndex((x, j) => x.o.from <= at && got[j].n * per < (+x.o.job.qty || 0));
+      const i = list.findIndex((x, j) => x.o.from <= at && got[j].n * per < (+x.o.job.qty || 0) - (x.o.carried || 0));
       if (i >= 0) { got[i].n++; got[i].last = at; }
     }
     list.forEach(({ o, k }, i) => {
       if (!met[i].length) return;
-      const qty = +o.job.qty || 0, made = Math.min(qty, got[i].n * per), done = made >= qty;
+      const qty = +o.job.qty || 0, made = Math.min(qty, (o.carried || 0) + got[i].n * per), done = made >= qty;
       out[k] = { ...o, made, status: done ? 'done' : o.status === 'done' ? 'ontime' : o.status, to: done ? got[i].last : now, shared: met[i] };
     });
   }

@@ -634,13 +634,13 @@ function answer(turn, ctx = {}) {
   if (id === 'orders') {
     const O = ctx.orders; if (!O?.rows?.length) return out({ enough: false, blocks: [B('fact', O?.uncounted ? 'No robot is counting parts yet, so I can\'t say when an order will finish.' : O?.done ? 'Every order entered here is finished.' : 'No orders are entered, so I can\'t say when one will finish.')], next: [{ text: 'Add an order', href: '#/production' }], follow: [askable('made')] });
     const still = O.rate != null && !(O.rate > 0);   // the line makes nothing now, so there is no pace to judge by
-    const rowsO = turn.order ? O.rows.filter(o => o.name.toLowerCase() === turn.order.toLowerCase()) : O.rows, late = O.rows.filter(o => o.late);
+    const rowsO = turn.order ? O.rows.filter(o => o.name.toLowerCase() === turn.order.toLowerCase()) : O.rows, late = O.rows.filter(o => o.late), helped = late.filter(o => !o.noHours).length;   // noHours: it can't start before its date
     const line = o => `${o.name}: ${[o.end ? `finishes ${dshort(o.end)}` : still ? '' : 'no finish date at this pace', o.due ? `due ${dshort(o.due)}` : 'no due date', o.left ? `${n0(o.left)} still to make` : ''].filter(Boolean).join(', ')}.`;
     if (turn.order && !rowsO.length) return out({ q: `Will ${turn.order} be on time?`, blocks: [B('fact', `${turn.order} is finished or no longer open.`, '#/production')], follow: [askable('orders')] });
     return out({ q: turn.order ? `Will ${turn.order} be on time?` : QUESTIONS.orders, period: still ? '' : 'at the line\'s pace over the last 7 days', blocks: [turn.order ? B('prediction', `${still ? 'Nothing is being made, so it has no finish date.' : rowsO[0].late ? 'No, at this pace it finishes late.' : 'Yes, at this pace.'} ${line(rowsO[0])}`, '#/production')
       : still ? B('fact', 'No: nothing is being made, so no open order has a finish date.', '#/production')
       : B('prediction', late.length ? `${n0(late.length)} of ${pl(O.rows.length, 'open order')} would finish late at this pace.` : `Yes: ${O.rows.length === 1 ? 'the open order finishes' : `all ${n0(O.rows.length)} open orders finish`} on time at this pace.`, '#/production'),
-      ...(turn.order ? [] : O.rows.slice(0, 5).map(o => B(still ? 'fact' : 'prediction', line(o)))), ...((turn.order ? rowsO[0].late : late.length) && O.extraHours ? [B('recommendation', `About ${pl(Math.ceil(O.extraHours), 'extra hour')} of running would bring ${late.length === 1 ? 'it' : 'them'} in on time.`, '#/production')] : [])],
+      ...(turn.order ? [] : O.rows.slice(0, 5).map(o => B(still ? 'fact' : 'prediction', line(o)))), ...((turn.order ? rowsO[0].late && !rowsO[0].noHours : helped) && O.extraHours ? [B('recommendation', `About ${pl(Math.ceil(O.extraHours), 'extra hour')} of running would bring ${helped < late.length ? (helped === 1 ? 'one of them' : `${n0(helped)} of them`) : late.length === 1 ? 'it' : 'them'} in on time.`, '#/production')] : [])],
       next: [{ text: 'Open Production', href: '#/production' }], follow: [askable('made'), askable('invest', null, 'What is holding the line back?')] });
   }
   if (id === 'spares') {

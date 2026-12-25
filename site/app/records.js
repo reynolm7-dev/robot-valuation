@@ -23,6 +23,13 @@ export async function loadRecords(data, kinds, seed = {}) {
   for (const k of want) data.records[k] = rows.filter(r => r.kind === k).map(r => ({ ...r.body, id: r.id, by: r.by, at: r.at, rev: r.rev }));
   return data.records;
 }
+// The same read again now, for what someone else may have changed since the page was opened: a hold, say. On a real site the lists
+// are replaced once all have arrived; a failed read leaves them and says so. A demo has nobody else.
+export async function freshRecords(data, kinds) {
+  if (data.demo) return loadRecords(data, kinds);
+  const fresh = { ...data, records: {} }; await loadRecords(fresh, kinds);
+  return Object.assign(mine(data), fresh.records);
+}
 export const recordsOf = (data, kind) => mine(data)[kind] || [];
 
 // Saves one. note and subject go to the activity log, as with settings. Someone else having saved it first is refused with

@@ -5,7 +5,7 @@ import { understand, reply, opening, starters, unknown, tidy, QUESTIONS } from '
 import { findFinding } from './engine/ledger.js';
 import { todayOutput, partsBetween, dayStart } from './engine/business.js';
 import { signedOff } from './engine/scorecard.js';
-import { nextDay } from './engine/schedule.js';
+import { nextDay, tooLate } from './engine/schedule.js';
 import { downtime } from './engine/insights.js';
 import { navigationIntent } from './agent.js';
 import { hbars } from './charts.js';
@@ -31,7 +31,7 @@ function made(out, end, tz) {
 // next working day's parts. The same plan as the Production page.
 function orders(end) {
   const { jobs, uncounted, S } = orderPlan();
-  return { rows: S.rows.map(r => ({ name: r.name, left: r.left, due: r.due, end: r.end, late: lateRow(r) })), uncounted, extraHours: S.extraHours, done: jobs.filter(j => j.p.status === 'done').length, ...S.pace, next: nextDay(S, { now: end, timezone: state.site.timezone }) };
+  return { rows: S.rows.map(r => ({ name: r.name, left: r.left, due: r.due, end: r.end, late: lateRow(r), noHours: tooLate(r) })), uncounted, extraHours: S.extraHours, done: jobs.filter(j => j.p.status === 'done').length, ...S.pace, next: nextDay(S, { now: end, timezone: state.site.timezone }) };
 }
 
 // kit: agentKit() from command.js. Returns what George can do on this site right now.

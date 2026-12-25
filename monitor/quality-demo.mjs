@@ -21,7 +21,8 @@ const CERTS = {
 };
 
 export function demoRecords({ factory = 'shop', jobs = [], hours = [], partsCsv = null, qualityCsv = null, end }) {
-  const f = SIZES[factory] ? factory : 'shop', [done, running] = jobs, out = { inspection: [], hold: [], certificate: [], 'inspection-plan': [], measure: [] };
+  // The demo's own two orders by id, not by place: an order a person adds goes first in the list, and would take their checks.
+  const f = SIZES[factory] ? factory : 'shop', [done, running] = ['j1', 'j2'].map(id => jobs.find(j => j.id === id)), out = { inspection: [], hold: [], certificate: [], 'inspection-plan': [], measure: [] };
   const rec = (kind, id, by, at, body) => out[kind].push({ ...body, id: `demo-q-${id}`, by, at: Math.floor(at), rev: 1, demo: true });
   const day = n => new Date((end + n * DAY) * 1000).toISOString().slice(0, 10), [fault, other] = FAULTS[f];
   CERTS[f].forEach(([name, covers, days], i) => rec('certificate', `cert${i}`, 'Quality lead', end - (340 - days) * DAY, { name, covers, until: day(days) }));

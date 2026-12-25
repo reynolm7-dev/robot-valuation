@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readResults, inspectionsFrom, record, passText, mend, certState, newHold, clearHold, drift, seriesOf, readSizes, traceBatches, attention, sizeChart, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, fileKey } from './quality.mjs';
+import { readResults, inspectionsFrom, record, passText, mend, certState, newHold, clearHold, drift, seriesOf, readSizes, traceBatches, attention, sizeChart, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, fileKey, holdsOf } from './quality.mjs';
 
 const jobs = [{ id: 'j1', name: 'Pump housings', customer: 'Order 1038' }, { id: 'j2', name: 'Valve bodies', customer: 'Order 1042' }];
 const csv = 'part_id,result,reason,batch,order\nA,pass,,AL-1,1042\nB,FAIL,Burr,AL-1,\nC,rework,Scratch,AL-2,Valve bodies\nD,maybe,,,\n,pass,,,\nE,pass,,AL-1,Order 999\nA,fail,Burr,AL-1,1042\n';
@@ -196,4 +196,10 @@ test('the size chart draws the limits with words and keeps every value in a tabl
   assert.match(c.svg, /Upper limit<\/tspan> 10\.1 mm/); assert.match(c.svg, /Lower limit<\/tspan> 9\.9 mm/); assert.ok(!c.svg.includes('<Bore>'));
   assert.equal(c.table.match(/<tr>/g).length, 7); assert.match(c.table, /Outside/);
   assert.equal(c.svg.match(/class="ql-out"/g).length, 1);
+});
+
+test('the holds of an order are its own and those on a batch any of its checks named, open ones first', () => {
+  const inspections = [{ order: 'a', at: 1, batch: 'M-1' }, { order: 'a', at: 2, batch: 'M-2' }, { order: 'b', at: 2, batch: 'M-3' }];
+  const holds = [{ id: 1, about: 'order:a', open: false }, { id: 2, about: 'batch:M-2', open: true }, { id: 3, about: 'batch:M-3', open: true }, { id: 4, about: 'order:b', open: true }];
+  assert.deepEqual(holdsOf(holds, inspections, 'a').map(h => h.id), [2, 1]); assert.deepEqual(holdsOf(holds, [], 'c'), []);
 });
