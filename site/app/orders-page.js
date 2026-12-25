@@ -288,17 +288,19 @@ function resultHtml(g, d) {
   const want = d.due || p?.date;
   const run = first => { const after = planWith([{ ...trial, due: want }, ...list()], first ? ['trial'] : null); return { after, me: after.jobs.find(x => x.job.id === 'trial').p, moves: O.slips(g.rows, after.jobs) }; };
   const moveList = moves => moves.length ? `<ul class="od-slips">${moves.map(m => `<li>${m.newlyLate ? mark('act') : '<i></i>'}<span><b>${esc(m.name)}</b> ${m.was ? esc(dayOf(m.was)) : 'no date'} becomes ${m.now ? esc(dayOf(m.now)) : 'no date'}${m.newlyLate ? ', now late' : m.saved ? ', no longer late' : m.late ? ', still late' : ', still on time'}</span></li>`).join('')}</ul>` : '<p>No other order\'s finish date moves.</p>';
-  let asked = '';
+  // What saving it for the date to promise does to orders that are late already: none turns late, but one can get later.
+  const slip = p ? O.slips(g.rows, planWith([{ ...trial, due: p.date }, ...list()], null).jobs) : [], worse = slip.filter(m => m.late && !m.newlyLate && (m.now ?? Infinity) > (m.was ?? Infinity));
+  let asked = p && slip.length && d.due !== p.date ? `<h3>${d.due ? `What moves if you promise ${esc(dayName(p.date))}` : 'What it moves'}</h3>${moveList(slip)}` : '';
   if (d.due) {
     const a = run(false), b = run(true), onTime = x => x.me.eta != null && x.me.status !== 'behind';
-    asked = `<h3>For ${esc(dayName(d.due))}</h3><p>${a.me.eta ? `It would finish ${esc(dayOf(a.me.eta))}, ${onTime(a) ? 'in time' : 'too late'}.` : 'It would not fit the plan.'}</p>${moveList(a.moves)}
+    asked += `<h3>For ${esc(dayName(d.due))}</h3><p>${a.me.eta ? `It would finish ${esc(dayOf(a.me.eta))}, ${onTime(a) ? 'in time' : 'too late'}.` : 'It would not fit the plan.'}</p>${moveList(a.moves)}
 ${b.me.eta !== a.me.eta ? `<h3>If your team ran it first</h3><p>It would finish ${b.me.eta ? esc(dayOf(b.me.eta)) : 'outside the plan'}, ${onTime(b) ? 'in time' : 'too late'}. Saving does not do this: the plan keeps started orders first, then due date.</p>${moveList(b.moves)}` : ''}`;
   }
   const d2 = g.dailyOf(c), parts = (p?.before || 0) + d.qty;
   const rates = p ? [c.rate, me?.minutes ? 60 / me.minutes : null, d2 ? d2.low * g.factor : null, d2 ? d2.high * g.factor : null].filter(r => r > 0) : [];
   const ends = rates.map(r => O.finishAt(parts, r, { now: g.now, cfg: c.cfg })), lo = ends.filter(v => v != null).sort((a, b) => a - b);
   const span = lo.length && (dayOf(lo[0]) !== dayOf(lo.at(-1)) || ends.includes(null)) ? `${dayOf(lo[0])} to ${ends.includes(null) ? 'much later' : dayOf(lo.at(-1))}` : '';
-  return `<div class="od-result" role="status">${p ? `<p class="od-promise">Date to promise <b>${esc(dayName(p.date))}</b></p><p>The plan would finish it ${esc(clock(p.eta))}, and no other order turns late.</p>` : '<p class="od-promise"><b>No date in the next 120 days keeps every order on time.</b></p>'}
+  return `<div class="od-result" role="status">${p ? `<p class="od-promise">Date to promise <b>${esc(dayName(p.date))}</b></p><p>The plan would finish it ${esc(clock(p.eta))}, and no other order turns late.${worse.length ? ` ${worse.map(m => esc(m.name)).join(' and ')} ${worse.length === 1 ? 'is late already and would finish' : 'are late already and would finish'} later still.` : ''}</p>` : '<p class="od-promise"><b>No date in the next 120 days keeps every order on time.</b></p>'}
 ${p ? `<h3>How this is worked out</h3><ul class="od-basis"><li>${rateText(g, c)}</li>
 <li>${p.before ? `${num(p.before)} parts of other orders are ahead of it.` : 'Nothing is ahead of it.'} With its ${num(d.qty)}, that is ${hrs(Math.ceil(parts / c.rate))}.</li>
 <li>${me?.made ? me.minutes ? `Its finished orders here measured ${mins(me.minutes)} minutes a part.` : `${esc(c.name)} has made it, but no finished order measures it yet.` : `${esc(c.name)} has never made it: this uses its pace on other work.`}</li>

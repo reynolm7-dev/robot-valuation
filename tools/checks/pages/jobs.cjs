@@ -16,6 +16,10 @@ const JOB = 'Replace the pallet stop', PLAIN = 'Sweep the outfeed';
     const stage = async (g, title) => (await row(g, title).locator('.jb-stage').textContent()).trim();
     const reload = async () => { await p.reload(); await p.waitForSelector('.wk-grp'); await wait(); };
 
+    // The demo's two finished repairs read as the readings have it: one came back, one held.
+    const ended = await group('wkDone').locator('.wk-row').evaluateAll(rs => rs.map(r => `${/Cell \d/.exec(r.innerText)?.[0]}: ${r.querySelector('.jb-stage').textContent.trim()}`).sort());
+    ok(ended.join() === 'Cell 1: Did not hold,Cell 2: Completed', `${t} a repair that came back never reads Completed`, ended.join());
+
     // A plain job takes no more presses than it did: added, then marked done.
     await p.click('#wkAddBtn'); await p.fill('#wkAdd [name=title]', PLAIN); await p.click('#wkAdd [type=submit]'); await wait();
     ok(await stage('wkOpen', PLAIN) === 'Approved', `${t} a task a person adds is approved by adding it`);

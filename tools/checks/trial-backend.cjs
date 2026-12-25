@@ -68,8 +68,13 @@ async function signIn(context, site) {
     if (path === 'rpc/monitor_log_activity') { activity.unshift({ at: Math.floor(Date.now() / 1000), who: 'customer@example.com', what: q.postDataJSON().p_what, subject: q.postDataJSON().p_subject }); return json(null); }
     if (path === 'rpc/monitor_site_activity') return json(activity);
     if (path === 'rpc/monitor_email_ready') return json(true);
+    if (NOT_LIVE.has(path.replace('rpc/', ''))) return q.method() === 'OPTIONS' ? json(null) : route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: 'PGRST202', message: `Could not find the function public.${path.replace('rpc/', '')} in the schema cache` }) });
     return json([]);   // reports, alerts, workspaces and keys: none yet
   });
   return row;
 }
+// What only the files not yet run on the live database define: a customer's site is told there is no such function.
+const fs = require('fs'), SQL = `${__dirname}/../../supabase/`, WAITING = ['records.sql', 'team.sql'];
+const named = f => [...fs.readFileSync(SQL + f, 'utf8').matchAll(/function public\.(\w+)/g)].map(m => m[1]);
+const live = new Set(fs.readdirSync(SQL).filter(f => f.endsWith('.sql') && !WAITING.includes(f)).flatMap(named)), NOT_LIVE = new Set(WAITING.flatMap(named).filter(n => !live.has(n)));
 module.exports = { STAGES, signIn, one, shop };

@@ -38,7 +38,7 @@ function orders(end) {
 export function desk(kit = agentKit()) {
   const { all, actx } = kit, tz = state.site.timezone, end = dataEnd() || fleetEnd(all.fleet), out = outputRobot(), s = state.data.settings;
   const ctx = Object.defineProperties({}, Object.getOwnPropertyDescriptors(actx));
-  Object.assign(ctx, { site: { name: state.data.name, demo: !!state.data.demo, robots: all.rows.length, machines: all.machines.length }, tz, now: end, clock: Date.now() / 1000, rows: all.rows, machines: all.machines });
+  Object.assign(ctx, { site: { name: state.data.name, demo: !!state.data.demo, keeps: !!(state.data.demo || state.data.keeps), robots: all.rows.length, machines: all.machines.length }, tz, now: end, clock: Date.now() / 1000, rows: all.rows, machines: all.machines });
   later(ctx, 'findings', () => siteFindings().list);
   later(ctx, 'issues', () => { const now = floorIssues(all), kept = stillOpen().filter(k => !now.some(i => i.id === k.id)); return [...now, ...kept]; });
   later(ctx, 'waiting', () => workState({ state, kit, rows: kit.rows, siteKey }).approval);

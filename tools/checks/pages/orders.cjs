@@ -45,6 +45,10 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     const promised = await p.textContent('.od-promise b');
     ok(/\d/.test(promised), `${at}: a date to promise is given`, promised);
     ok(/minutes a part/.test(await p.textContent('.od-result .od-basis')), `${at}: it says what it is worked out from`);
+    // The shop has one order late already. A big one on its cell makes it later, and with no date typed that is still said.
+    if (demo === '1') { await p.fill('#odForm [name=qty]', '1500'); await p.selectOption('#odForm [name=robot]', '20225300417'); await p.click('#odForm [type=submit]'); await p.waitForFunction(() => /1,500/.test(document.querySelector('.od-basis')?.textContent));
+      ok(/is late already and would finish later still/.test(await p.textContent('.od-result')) && /still late/.test(await p.textContent('.od-slips')), `${at}: an order already late that gets later is named`, (await p.textContent('.od-result')).slice(0, 300));
+      await p.fill('#odForm [name=qty]', '900'); await p.click('#odForm [type=submit]'); await p.waitForFunction(() => !/1,500/.test(document.querySelector('.od-basis')?.textContent)); }
     await p.fill('#odForm [name=due]', '2026-01-01'); await p.fill('#odForm [name=due]', await p.evaluate(() => new Date(Date.now()).toISOString().slice(0, 10)));
     await p.click('#odForm [type=submit]'); await p.waitForSelector('.od-result h3 >> text=For');
     ok(await stored() === before, `${at}: trying an order saves nothing`); await fits('a tried order');

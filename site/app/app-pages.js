@@ -405,7 +405,7 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
       faults: ['Faults and stops', () => live ? body.energy().replace(/^[\s\S]*?(<h2>Stops this week<\/h2>)/, '$1') : learning],
       costs: ['Energy and costs', () => live ? (renderEnergy(a.power, site.raw.priceEurPerKwh) || '<p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>') : learning],
       config: ['Configuration', () => `<dl class="ws-dl"><dt>Model</dt><dd>${esc(r.robot?.model || 'n/a')}</dd><dt>Serial</dt><dd>${esc(r.serial)}</dd><dt>Software</dt><dd>${esc(r.robot?.software || 'n/a')}</dd><dt>Payload</dt><dd>${r.hours.at(-1)?.summary?.payloadKg != null ? `${r.hours.at(-1).summary.payloadKg} kg` : 'n/a'}</dd></dl>${programsHtml(r)}<div id="flLinks"></div>`],
-      logbook: ['Tooling and life', () => '<div id="peRobot"><p class="muted">Loading the records.</p></div>'],
+      ...((state.data.demo || state.data.keeps) && { logbook: ['Tooling and life', () => '<div id="peRobot"><p class="muted">Loading the records.</p></div>'] }),   // its records need supabase/records.sql
       notes: ['Notes', body.notes], timeline: ['Timeline', body.timeline], reports: ['Reports', body.records] },
     after: (view, k) => {
       if (k === 'machine' || view === 'machine') { if (gauge) gauge.mount(document.querySelector('#wsBody')); bindCompare(); if (sg) bindSuggest(r.serial, sg, () => robotPage(serial, sub)); }

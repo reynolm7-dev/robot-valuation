@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addTask, approve, closeTask, dismiss, takeBack, recordRepair, reopenTask, workView } from './work.mjs';
-import { STAGES, stageOf, stageNote, approveJob, startJob, checkJob, tickStep, setDetail, detailOf, stepsLeft, verdictOf, keepVerdicts, filterKeys, parseFilter, filterQuery, passes, JOBS_BYTES } from './jobs.mjs';
+import { STAGES, stageOf, stageLabel, stageNote, approveJob, startJob, checkJob, tickStep, setDetail, detailOf, stepsLeft, verdictOf, keepVerdicts, filterKeys, parseFilter, filterQuery, passes, JOBS_BYTES } from './jobs.mjs';
 import { ledger, answerFinding } from './ledger.mjs';
 
 const now = 1_800_000_000, by = { by: 'Ana', now };
@@ -279,8 +279,11 @@ test('once a repair is settled its answer only ever turns from held to did not h
   assert.deepEqual(story('spare', 0), { first: 'done', last: 'done' }, 'a second repair with nothing seen since the first does not undo it');
 });
 
-test('a task saved before jobs stays Completed, and a reopened job forgets what it gave up', () => {
+test('a task saved before jobs reads Done, never Completed: nobody asked whether its repair held, and a reopened job forgets what it gave up', () => {
   const old = { id: 'o', title: 'O', issue: 'R1:Grip time', state: 'done', closedAt: now };
   assert.equal(stageOf(old, 'unsure'), 'done');
+  assert.equal(stageLabel(old), 'Done');
+  assert.equal(stageLabel({ ...old, checked: { by: 'Ann', at: now } }), 'Completed'); assert.equal(stageLabel({ ...old, unchecked: true }, 'fixed'), 'Completed'); assert.equal(stageLabel({ ...old, unchecked: true }, 'still'), 'Did not hold');
+  assert.equal(stageLabel({ ...old, issue: undefined }), 'Completed', 'a task with nothing to check is simply completed');
   assert.equal('trimmed' in reopenTask([{ ...old, trimmed: true }], 'o')[0], false);
 });

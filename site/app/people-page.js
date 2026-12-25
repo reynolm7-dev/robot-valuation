@@ -209,7 +209,7 @@ function bindMachine(root, asset, redraw) {
 }
 // The block on a robot's own record (app-pages.js).
 export async function machineBlock(el, id) {
-  if (!el) return;
+  if (!el || !(state.data.demo || state.data.keeps)) return;
   try {
     const assets = assetsOf(), asset = assets.find(a => a.id === id); if (!asset) return;
     await load();

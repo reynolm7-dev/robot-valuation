@@ -6,11 +6,12 @@
 // Start is optional: an approved job can go straight to done, and no start time is made up for it.
 // A task may carry: waits (needs approval), approved, started and checked ({ at, by }), check (someone is to check it),
 // unchecked (done, not yet settled), missed ('still' or 'followed'), trimmed (details given up), pri (1 high, 3 low), steps [{ t, ok }], inOrder, tools, parts, safety, mins.
-// Tasks saved before this have none of these and keep their meaning: open stays open, done is Completed.
+// Tasks saved before this have none of these and keep their meaning: open stays open, done is done, and one about a finding reads Done, not Completed.
 // Also here: the filter on Tasks, which lives in the address. Pure functions, no DOM.
 import { findingHref, issueKey } from './steps.mjs';
 
 export const STAGES = [['new', 'New'], ['approved', 'Approved'], ['assigned', 'Assigned'], ['progress', 'In progress'], ['verify', 'Awaiting verification'], ['missed', 'Did not hold'], ['done', 'Completed']];
+const LABEL = Object.fromEntries(STAGES);
 // The details of all jobs together stay under this: the site settings hold 64,000 bytes for everything.
 export const JOBS_BYTES = 12_000;
 const DETAIL = ['pri', 'steps', 'inOrder', 'tools', 'parts', 'safety', 'mins', 'check'];
@@ -31,6 +32,8 @@ export function stageOf(t, verdict = null) {
   }
   return !approvalOf(t) ? 'new' : t.started ? 'progress' : t.owner ? 'assigned' : 'approved';
 }
+// The stage in words. A task about a finding, saved before jobs, was never asked whether its repair held: it is only Done.
+export const stageLabel = (t, verdict = null) => { const s = stageOf(t, verdict); return s === 'done' && t.issue && !t.checked && !t.unchecked ? 'Done' : LABEL[s]; };
 const missedBy = v => v === 'still' || v === 'followed';
 const subjectOf = issue => issue.slice(0, issue.lastIndexOf(':'));
 // since: where the loaded readings start, as a time or a function of the robot's id.

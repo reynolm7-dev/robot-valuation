@@ -91,6 +91,7 @@ test('one finding in the machine shop shows the whole way, from the first readin
     assert.deepEqual([f.steps.confirmed.by, f.steps.approved.by, f.steps.approved.owner, f.steps.done.by], ['Cell lead', 'Plant manager', 'Maintenance', 'Maintenance']);
     assert.equal(list.filter(y => y.stored).length, 1, 'the answer is about this finding only');
   }
+  assert.ok(demoSite({ now: Date.UTC(2026, 11, 8, 17) / 1000 }).work.every(t => t.unchecked), 'its finished repairs follow the readings on Tasks too');
   assert.equal(demoSite({ now: Date.UTC(2026, 11, 8, 17) / 1000, factory: 'packing' }).work.length, 0);
 });
 

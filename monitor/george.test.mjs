@@ -1244,3 +1244,9 @@ test('George says of a repair and of an old finding only what the record knows',
   const list = [{ ...f, ...kept }], issues = keptOpen(list, () => 'x');
   const go = say(first('first', { ...full, findings: list, issues })); assert.match(go, /^Start with Cell 1/); assert.match(go, /no longer held/); assert.match(go, /Ann confirmed it/);
 });
+
+test('where the site can keep stock and prices, George points to their pages and never says there is no place for them', () => {
+  const site = { ...(plan.site || {}), keeps: true }, stock = first('materials', { ...plan, site }), profit = first('profit', { ...plan, site });
+  assert.match(say(stock), /^I don't read the stock records yet\. The Stock page shows/); assert.doesNotMatch(say(stock), /no material or stock is recorded/); assert.ok(stock.next.some(n => n.href === '#/stock'));
+  assert.match(say(profit), /^I can't rank lines by profit: I don't read each part's price and material cost yet\./); assert.doesNotMatch(say(profit), /no place for|no selling price/); assert.ok(profit.next.some(n => n.href === '#/profit/parts'));
+});

@@ -149,7 +149,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
       const name = F.settings.robots?.[R.serial]?.name || R.serial, demo = true, task = `demo-task-${R.serial}-${day}`;
       said.push({ id, robot: R.serial, check: 'Grip time', from: seen, answer: 'right', by: 'Cell lead', at: seen, demo });
       work.push({ id: task, title: `${text.title}, ${name}`, action: text.next, href: `#/finding/${encodeURIComponent(id)}`, source: 'person', by: 'Plant manager', at: seen + 95 * 60, state: 'done', owner: 'Maintenance',
-        due: new Date(fixAt * 1000).toISOString().slice(0, 10), issue: `${R.serial}:Grip time`, closedBy: 'Maintenance', closedAt: fixAt, demo });
+        due: new Date(fixAt * 1000).toISOString().slice(0, 10), issue: `${R.serial}:Grip time`, closedBy: 'Maintenance', closedAt: fixAt, unchecked: true, demo });
       fixes.push({ id: `demo-fix-${R.serial}-${day}`, key: `r:${R.serial}`, serial: R.serial, checks: ['Grip time'], l: 'act', what: 'Replaced a part',
         note: R.gripFix.note, by: 'Maintenance', at: fixAt, labourH: R.gripFix.labourH, partsEur: R.gripFix.partsEur, task, demo });
     }

@@ -9,24 +9,26 @@ const BASE = process.argv[2] || 'http://localhost:8130/', ONLY = process.env.TRI
 let fails = 0, views = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } };
 
 const PAGES = ['overview', 'agent', 'agent/new', 'tasks', 'map', 'fleet', 'production', 'findings', 'finding/20225300417%3ASafety%20stops', 'maintenance', 'safety', 'intelligence', 'financials', 'money', 'line', 'today', 'periods', 'jobs', 'timeline',
-  'scorecard', 'rules', 'apps', 'connections', 'explore', 'reports', 'parts', 'settings', 'connect', 'worklog', 'dayone', 'notes', 'why', 'robots', 'definitions'];
+  'scorecard', 'rules', 'apps', 'connections', 'explore', 'reports', 'parts', 'settings', 'connect', 'worklog', 'dayone', 'notes', 'why', 'robots', 'definitions',
+  'orders', 'orders/try', 'orders/cells', 'approvals', 'flow', 'flow/parts', 'flow/replay', 'profit', 'profit/parts', 'profit/next', 'dashboards', 'dashboards/compare', 'readers', 'readers/alerts', 'readers/team', 'stock', 'quality', 'people', 'robot/20225300417/logbook'];
+const NOT_YET = /Could not find the function|could not be (?:read|loaded)/i;   // pages must not ask the live database for what it has not got
 const BAD = [/\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b/, /(?<![\d.,])1 (?:robots|machines|orders|jobs|parts|days|hours|weeks|minutes|stops|findings|tasks|checks|reports|notes|alerts|times|people|things)\b|\ball 1\b/i, /\b20\d\d-\d\d-\d\d\b/];
 // With one robot there is no line, no total beside its own figure, and the Line page only says that it needs two robots.
 // The stage `answered` has two.
-const ALONE = /last robot (?:on|in) the line|(?<!last one )\bon the line\b|\bthe Line page\b|\btwo robots\b(?! or more)|\ball (?:the )?robots\b|\bsum of the rows\b|\bbusiest area\b/i, ALONE_OK = ['line', 'connect'];
+const ALONE = /last robot (?:on|in) the line|(?<!last one )\bon the line\b|\bthe Line page\b|\btwo robots\b(?! or more)|\ball (?:the )?robots\b|\bsum of the rows\b|\bbusiest area\b/i, ALONE_OK = ['line', 'connect', 'robot/20225300417/logbook'];
 const bad = (t, list = BAD) => { for (const re of list) { const m = re.exec(t); if (m) return `"${m[0]}" in "${t.slice(Math.max(0, m.index - 50), m.index + 40).replace(/\s+/g, ' ').trim()}"`; } return ''; };
 
 async function visit(b, stage, phone) {
   const w = phone ? 390 : 1280, tag = `${stage}, ${phone ? 'phone' : 'desktop'}`, errs = [];
   const ctx = await b.newContext({ viewport: { width: w, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce' }); await signIn(ctx, await STAGES[stage]());
-  const p = await ctx.newPage(); p.setDefaultTimeout(10000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  const p = await ctx.newPage(); p.setDefaultTimeout(10000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/monitor_list_members/.test(m.location().url) && errs.push(m.text()));   // who is on the site is asked, and its absence is caught
   await p.goto(`${BASE}app/#/overview`, { waitUntil: 'networkidle' });
   for (const page of PAGES) {
     await p.evaluate(h => { document.querySelector('main')?.setAttribute('data-was', ''); location.hash = h; }, `#/${page}`);
     // Drawn once the page has a heading and nothing in it is still being fetched or worked out.
     await p.waitForFunction(() => { const m = document.querySelector('main'); return m?.querySelector('h1') && !m.querySelector('[aria-busy="true"], .loading, .skel'); }).catch(() => {}); await p.waitForTimeout(160);
     const r = await p.evaluate(vw => ({ h1: document.querySelector('main h1')?.innerText.trim(), text: document.body.innerText, over: document.documentElement.scrollWidth - vw }), w); views++;
-    ok(r.h1, `${tag} ${page}: has a heading`); ok(!bad(r.text), `${tag} ${page}: ${bad(r.text)}`);
+    ok(r.h1, `${tag} ${page}: has a heading`); ok(!bad(r.text), `${tag} ${page}: ${bad(r.text)}`); ok(!NOT_YET.test(r.text), `${tag} ${page}: ${NOT_YET.exec(r.text)?.[0]}`);
     if (!ALONE_OK.includes(page) && stage !== 'answered') ok(!bad(r.text, [ALONE]), `${tag} ${page}, for one robot: ${bad(r.text, [ALONE])}`);
     const drawn = /Stops per day[^:]*: (\d+)/.exec(r.text), said = /\nStops\n(\d+)/.exec(r.text); if (drawn && said) ok(drawn[1] === said[1], `${tag} ${page}: ${said[1]} stops, but ${drawn[1]} drawn by day`); ok(r.over <= 0, `${tag} ${page}: ${r.over}px too wide`);
     if (errs.length) { ok(false, `${tag} ${page}: ${errs.join(' | ').slice(0, 300)}`); errs.length = 0; }

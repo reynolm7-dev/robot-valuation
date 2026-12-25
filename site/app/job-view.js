@@ -1,10 +1,10 @@
 // What the Tasks page shows of a job (engine/jobs.js): its stage and priority, its checklist, tools, parts and safety note,
 // the fields that set them, and the filter at the head of the page. Markup only; tasks-page.js binds it.
-import { STAGES, stageOf, stepsLeft, byReadings, FILTERS } from './engine/jobs.js';
+import { stageOf, stageLabel, stepsLeft, byReadings, FILTERS } from './engine/jobs.js';
 import { esc, when } from './api.js';
 
-const LABEL = Object.fromEntries(STAGES), PRI = { 1: 'High priority', 3: 'Low priority' };
-export const stageLine = (t, verdict) => `<span class="jb-stage" data-stage="${stageOf(t, verdict)}">${LABEL[stageOf(t, verdict)]}</span>${t.state === 'open' && PRI[t.pri] ? `<span class="jb-pri${t.pri === 1 ? ' jb-high' : ''}">${PRI[t.pri]}</span>` : ''}`;
+const PRI = { 1: 'High priority', 3: 'Low priority' };
+export const stageLine = (t, verdict) => `<span class="jb-stage" data-stage="${stageOf(t, verdict)}">${stageLabel(t, verdict)}</span>${t.state === 'open' && PRI[t.pri] ? `<span class="jb-pri${t.pri === 1 ? ' jb-high' : ''}">${PRI[t.pri]}</span>` : ''}`;
 
 // The safety note, the checklist and what to bring. The ticks work on an open, approved job.
 export function jobBlock(t) {
