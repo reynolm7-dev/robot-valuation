@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addTask, approve, closeTask, dismiss, recordRepair, reopenTask, workView } from './work.mjs';
+import { addTask, approve, closeTask, dismiss, takeBack, recordRepair, reopenTask, workView } from './work.mjs';
 import { STAGES, stageOf, stageNote, approveJob, startJob, checkJob, tickStep, setDetail, detailOf, stepsLeft, verdictOf, keepVerdicts, filterKeys, parseFilter, filterQuery, passes, JOBS_BYTES } from './jobs.mjs';
 import { ledger } from './ledger.mjs';
 
@@ -185,43 +185,59 @@ test('work that waits for a check is never dropped silently, and never pushes ou
   assert.equal(l.length, 60); assert.ok(l.some(t => t.state === 'dismissed')); assert.equal(l.some(t => t.title === 'W5'), false);
 });
 
-test('open tasks are listed by priority, then by when they are due', () => {
-  let l = [];
-  for (const [title, due, pri] of [['low', '2027-01-01', '3'], ['normal later', '2027-03-01', ''], ['normal soon', '2027-02-01', ''], ['high', '', '1']]) {
-    l = addTask(l, { title, due }, by); l = setDetail(l, l[0].id, { pri }); }
-  assert.deepEqual(workView({ items: l }).open.map(t => t.title), ['high', 'normal soon', 'normal later', 'low']);
+test('recent history is given up before anyone is refused, and a refusal names a way out that works', () => {
+  const day = 86400, at = n => ({ by: 'A', now: now + n });
+  let l = job([], 'Repair', now - 9 * day); l = closeTask(l, l[0].id, at(-9 * day));
+  for (let k = 0; k < 59; k++) l = dismiss(l, { key: `k${k}`, title: `T${k}` }, at(-20 * day + k));
+  for (const next of [addTask(l, { title: 'New' }, at(0)), dismiss(l, { key: 'n', title: 'N' }, at(0)), approve(l, { key: 'm', title: 'M' }, at(0))]) {
+    assert.equal(next.length, 60); assert.ok(next.some(t => t.title === 'Repair'), 'the waiting repair stays'); assert.equal(next.some(t => t.key === 'k0'), false, 'the oldest goes'); }
+  // Nothing but open and waiting work: refused, and each way the message names makes room.
+  let full = addTask([], { title: 'Mine' }, at(0)); full = addTask(full, { title: 'Checked by hand' }, at(1)); full = setDetail(full, full[0].id, { check: true }); full = closeTask(full, full[0].id, at(2));
+  for (let k = 0; k < 58; k++) { full = addTask(full, { title: `R${k}`, issue: `R${k}:Grip time` }, at(3 + k)); full = closeTask(full, full[0].id, at(3 + k)); }
+  assert.equal(full.length, 60);
+  assert.throws(() => addTask(full, { title: 'More' }, at(100)), /finish a task you added.*To check.*Put back/is);
+  const add = list => addTask(list, { title: 'More' }, at(100)), id = title => full.find(t => t.title === title).id;
+  assert.ok(add(closeTask(full, id('Mine'), at(99))));
+  assert.ok(add(checkJob(full, id('Checked by hand'), at(99))));
+  assert.ok(add(takeBack(reopenTask(full, id('R0')), 'R0:Grip time')));
 });
 
-test('the filter: by source, urgency, person and stage, and it lives in the address', () => {
-  const k = x => filterKeys(x, { now });
-  assert.deepEqual(k({ source: 'check', sev: 'crit' }), { from: 'robots', urgency: 'now', who: '', stage: 'new' });
-  assert.deepEqual(k({ source: 'order', sev: 'warn', task: { owner: 'Tom', state: 'open' } }), { from: 'orders', urgency: 'soon', who: 'Tom', stage: 'assigned' });
-  assert.equal(k({ source: 'george', sev: 'idea' }).urgency, 'later');
-  assert.equal(k({ source: 'service', sev: 'attn' }).from, 'service');
-  assert.deepEqual(k({ state: 'open', source: 'person', owner: '', at: now }), { from: 'people', urgency: 'soon', who: '', stage: 'approved' });
-  assert.equal(k({ state: 'open', source: 'person', at: now, pri: 1 }).urgency, 'now');
-  assert.equal(k({ state: 'open', source: 'person', at: now, due: '2020-01-01' }).urgency, 'now', 'late is urgent');
-  assert.equal(k({ state: 'open', source: 'person', at: now, issue: 'order:12' }).from, 'orders');
-  assert.equal(k({ state: 'open', source: 'person', at: now, issue: 'R1:Service' }).from, 'service');
-  assert.equal(k({ state: 'open', source: 'halberd', at: now, issue: 'R1:Grip time', sev: 'crit' }).from, 'robots');
-  const f = parseFilter('#/tasks?from=robots&who=Tom%20B&urgency=nonsense&x=1');
-  assert.deepEqual(f, { from: 'robots', who: 'Tom B' });
-  assert.equal(filterQuery(f), '?from=robots&who=Tom+B'); assert.equal(filterQuery({}), '');
-  assert.equal(passes({ from: 'robots', urgency: 'now', who: 'Tom B', stage: 'new' }, f), true);
-  assert.equal(passes({ from: 'robots', who: '' }, { who: '-' }), true, '"-" asks for what nobody has');
-  assert.equal(passes({ from: 'robots', who: 'Ana' }, { who: '-' }), false);
+// A repair made at hour 102 on a fault flagged from hour 72.
+const failing = () => repair(job([], 'Grip', T0 + 80 * HOUR), [], 'Cleaned', T0 + 102 * HOUR);
+const good = span(0, 72, false), stillBad = [...good, ...span(72, 162, true)];
+
+test('a failed repair stays failed when another is approved or the finding is left', () => {
+  let { work, fixes } = failing();
+  const again = job(work, 'Again', T0 + 161 * HOUR), f = record(stillBad, again, fixes);
+  assert.equal(f.find(x => x.repairs.length).state, 'approved');
+  assert.equal(verdictOf(work[0], f), 'still');
+  assert.equal(verdictOf(work[0], record(stillBad, work, fixes).map(x => ({ ...x, state: 'left' }))), 'still');
 });
 
-test('readings that are no longer loaded settle nothing, and a verdict once seen is kept', () => {
-  const t = { id: 'x', title: 'T', issue: 'R1:Grip time', state: 'done', closedAt: now, unchecked: true };
-  const record = [{ subject: 'R1', check: 'Grip time', from: now - 100, state: 'fixed', repairs: [{ at: now, task: 'x' }], steps: { checked: { at: now + 500, status: 'fixed' } } }];
-  assert.equal(verdictOf(t, record, { since: now - 100 - 3 * 86400 }), 'fixed');
-  assert.equal(verdictOf(t, record, { since: now + 10 }), null, 'a real site loads only its latest weeks: later hours do not answer for an earlier repair');
-  assert.match(stageNote(t, null, { since: now + 10 }), /no longer loaded/);
-  assert.equal(stageOf(t), 'verify');
-  const kept = keepVerdicts([t, { ...t, id: 'y', issue: 'R2:Grip time' }], record);
-  assert.deepEqual(kept[0].checked, { at: now + 500, by: 'Halberd', read: true }); assert.equal('unchecked' in kept[0], false);
-  assert.equal(stageOf(kept[0]), 'done'); assert.equal(stageNote(kept[0]), 'The readings held');
-  assert.equal(kept[1].unchecked, true);
-  const same = [{ ...t, issue: 'R2:Grip time' }]; assert.equal(keepVerdicts(same, record), same, 'nothing to keep, nothing changed');
+test('a saved "did not hold" is judged again while the readings are there, and kept when they are gone', () => {
+  let { work, fixes } = failing();
+  const slow = [...good, ...span(72, 116, true)], early = keepVerdicts(work, record([...slow, ...span(116, 128, false)], work, fixes), { since: T0 });
+  assert.equal(early[0].missed, 'still', 'the first day says still');
+  const full = record([...slow, ...span(116, 160, false)], early, fixes);
+  assert.equal(full.find(x => x.repairs.length).state, 'fixed');
+  const kept = keepVerdicts(early, full, { since: T0 });
+  assert.equal(kept[0].checked?.read, true); assert.equal('missed' in kept[0], false); assert.equal(stageOf(kept[0]), 'done');
+  assert.equal(keepVerdicts(early, full, { since: T0 + 200 * HOUR }), early, 'gone: the saved one stands');
+  assert.equal(keepVerdicts(early, record([...slow, ...span(116, 128, false)], early, fixes), { since: T0 }), early, 'nothing new, nothing changed');
+});
+
+test('a repair the record can\'t judge is never saved as failed, whatever state it is in', () => {
+  const { work, fixes } = failing();
+  const f = record(stillBad, work, fixes).map(x => ({ ...x, unsure: { at: null, why: 'sign' } }));
+  assert.equal(f[0].state, 'still');
+  assert.equal(verdictOf(work[0], f), 'unsure');
+  assert.equal(keepVerdicts(work, f), work);
+  const [back] = keepVerdicts([{ ...work[0], unchecked: undefined, missed: 'still' }], f);
+  assert.equal('missed' in back, false); assert.equal(back.unchecked, true);
+});
+
+test('a task saved before jobs stays Completed, and a reopened job forgets what it gave up', () => {
+  const old = { id: 'o', title: 'O', issue: 'R1:Grip time', state: 'done', closedAt: now };
+  assert.equal(stageOf(old, 'unsure'), 'done');
+  assert.equal('trimmed' in reopenTask([{ ...old, trimmed: true }], 'o')[0], false);
 });

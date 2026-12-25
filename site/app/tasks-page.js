@@ -189,7 +189,7 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
   if (clear) clear.onclick = () => setFilter({}, '.jb-filterbox > summary');
 
   // The findings record arrives: drawn again, unless someone is in the middle of something, with the focus where it was.
-  if (!record && done.some(t => (t.unchecked || t.checked?.read) && byReadings(t))) asking ||= import('./findings.js').then(m => { record = m; const at = document.activeElement;
+  if (!record && done.some(t => (t.unchecked || t.missed || t.checked?.read) && byReadings(t))) asking ||= import('./findings.js').then(m => { record = m; const at = document.activeElement;
     if (document.querySelector('dialog[open], #page details[open]:not(.jb-filterbox), #wkAdd:not([hidden])') || at?.matches('#page :is(input, select, textarea)') || !document.getElementById('msg').hidden) return;
     const held = at?.dataset.item ? `.nstep[data-item="${CSS.escape(at.dataset.item)}"]` : at?.id && `#${CSS.escape(at.id)}`;
     redraw(); if (held) queueMicrotask(() => document.querySelector(held)?.focus({ preventScroll: true })); }).catch(() => { asking = null; });

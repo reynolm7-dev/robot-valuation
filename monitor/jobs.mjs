@@ -26,7 +26,7 @@ export function stageOf(t, verdict = null) {
   if (t.state === 'done') {
     if (t.checked && !(t.checked.read && (missedBy(verdict) || verdict === 'unsure'))) return 'done';
     if (t.missed || (t.unchecked && missedBy(verdict))) return 'missed';
-    return verdict === 'unsure' || (t.unchecked && verdict !== 'fixed') ? 'verify' : 'done';
+    return (t.unchecked && verdict !== 'fixed') || (t.checked?.read && verdict === 'unsure') ? 'verify' : 'done';   // a task from before jobs stays done
   }
   return !approvalOf(t) ? 'new' : t.started ? 'progress' : t.owner ? 'assigned' : 'approved';
 }
@@ -55,7 +55,7 @@ export function stageNote(t, verdict = null, { since = null } = {}) {
 // A task about a problem Halberd found is checked by the readings; any other by a person.
 export const byReadings = t => !!findingHref(t.issue);
 
-const KNOWN = ['new', 'confirmed', 'approved', 'checking', 'fixed', 'gone', 'left', 'wrong'];   // the record's other states
+const KNOWN = ['new', 'confirmed', 'approved', 'checking', 'fixed', 'still', 'back', 'gone', 'left', 'wrong'];   // the record's states, but unsure
 const HOUR = 3600, DAY = 86400, BASE_DAYS = 3;   // fixes.mjs takes its normal from the first 3 days of readings it is given
 // The finding that holds the repair this task was closed for, and that repair. A task closed as its repair was written
 // down has no entry of its own: it is the repair recorded in that hour.
@@ -76,23 +76,27 @@ export function verdictOf(t, findings = [], { since = null } = {}) {
   if (!got) return null;
   const { f, r } = got;
   if (Math.abs(f.repairs.at(-1).at - r.at) >= HOUR) return 'followed';
-  // Came back, or still there. A state this rule does not know, or a repair the record calls unsure, is never held.
-  if (f.returned || f.state === 'back' || f.state === 'still') return 'still';
-  if (f.unsure || !KNOWN.includes(f.state)) return 'unsure';
-  if (f.state === 'checking') return 'checking';
-  return f.state === 'fixed' && !f.cut && (!first || f.from >= first + BASE_DAYS * DAY) ? 'fixed' : 'unknown';
+  // The record's words, on the last repair by its own result, whatever has been said or approved about the finding since.
+  // Can't tell comes first and is never a failure; so is a state this rule does not know.
+  if (f.unsure || f.state === 'unsure' || !KNOWN.includes(f.state)) return 'unsure';
+  const result = f.steps.checked?.status;
+  if (f.returned || f.back || f.state === 'back' || f.state === 'still' || result === 'still' || result === 'better') return 'still';
+  if (f.state === 'checking' || f.result?.status === 'checking') return 'checking';
+  const normal = !f.cut && (!first || f.from >= first + BASE_DAYS * DAY);
+  return (result === 'fixed' || f.state === 'fixed') && normal ? 'fixed' : 'unknown';
 }
-// Writes onto each finished task what that rule has said of its repair, so it stays said once the readings are no longer
-// loaded. Gives back the same list when there is nothing to add; the caller saves it with its own next change.
+// Writes onto each finished task what that rule says of its repair, so it stays said once the readings are no longer
+// loaded. While they are, the record's present answer wins over a saved one. Gives back the same list when there is
+// nothing to change; the caller saves it with its own next change.
 export function keepVerdicts(items, findings, opts = {}) {
   let changed = false;
   const out = items.map(t => {
-    if (t.state !== 'done' || !(t.unchecked || t.checked?.read)) return t;
+    if (t.state !== 'done' || !(t.unchecked || t.missed || t.checked?.read)) return t;
     const v = verdictOf(t, findings, opts);
-    if (!missedBy(v) && !(v === 'fixed' && t.unchecked) && !(v === 'unsure' && t.checked)) return t;
-    const { unchecked, checked, ...rest } = t; changed = true;
-    if (v === 'unsure') return { ...rest, unchecked: true };
-    return missedBy(v) ? { ...rest, missed: v } : { ...rest, checked: { at: repairOf(t, findings).f.steps.checked?.at ?? t.closedAt, by: 'Halberd', read: true } };
+    if (v == null || v === 'unknown' || (v === 'fixed' && t.checked) || (missedBy(v) && t.missed === v) || (!missedBy(v) && v !== 'fixed' && t.unchecked)) return t;
+    const { unchecked, checked, missed, ...rest } = t; changed = true;
+    if (missedBy(v)) return { ...rest, missed: v };
+    return v === 'fixed' ? { ...rest, checked: { at: repairOf(t, findings).f.steps.checked?.at ?? t.closedAt, by: 'Halberd', read: true } } : { ...rest, unchecked: true };
   });
   return changed ? out : items;
 }

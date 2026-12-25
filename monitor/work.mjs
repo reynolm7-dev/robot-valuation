@@ -80,15 +80,14 @@ export function workOn(id, { items = [], suggestions = [], checks = [], now = nu
   return { open: items.filter(i => i.state === 'open' && about(i)), pending: list.filter(s => !known(s) && !seen.has(s.key) && seen.add(s.key)).sort((a, b) => (b.level === 'act') - (a.level === 'act')) };
 }
 
-// Keeps the list under WORK_MAX. Open tasks stay, then what was just dismissed or closed (inHand's 30 and 7 days), then
-// finished work that still waits for a check; settled history goes first, oldest first. Nothing that waits, and nothing
-// just added, is ever dropped without saying: the change is refused instead.
+// Keeps the list under WORK_MAX. Open tasks and finished work that still waits for a check stay; settled history (a
+// dismissal, a closed job with its verdict in) goes first, oldest first, however recent. Nothing that waits, and nothing
+// just added, is ever dropped: the change is refused instead, saying how to make room.
 function trim(items) {
   if (items.length <= WORK_MAX) return items;
-  const at = i => i.closedAt || i.at, now = Math.max(...items.map(at));
-  const rank = i => i.state === 'open' ? 0 : now - at(i) < (i.state === 'done' ? 7 : 30) * DAY ? 1 : i.unchecked ? 2 : 3;
-  const sorted = [...items].sort((a, b) => rank(a) - rank(b) || (rank(a) ? at(b) - at(a) : 0)), kept = sorted.slice(0, WORK_MAX);
-  if (sorted.slice(WORK_MAX).some(i => i.unchecked) || !kept.includes(items[0])) throw new Error('The list is full. On Tasks, finish or put back an open task, or check a finished job, then try again.');
+  const held = items.filter(i => i.state === 'open' || i.unchecked), at = i => i.closedAt || i.at;
+  const kept = [...held, ...items.filter(i => !held.includes(i)).sort((a, b) => at(b) - at(a))].slice(0, WORK_MAX);
+  if (held.length > WORK_MAX || !kept.includes(items[0])) throw new Error(`The list is full: all ${WORK_MAX} places are open tasks or work waiting for a check. On Tasks, finish a task you added yourself, check a job under To check, or take one back (Put back, after Reopen if it is done), then try again.`);
   return kept;
 }
 const newId = now => `w${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -185,7 +184,7 @@ export function recordRepair({ work = [], fixes = [] }, r, { by, now }) {
 export function reopenTask(items, id) {
   const t = items.find(i => i.id === id && i.state === 'done');
   if (!t || openFor(items, t)) return null;
-  return items.map(i => i.id === id && i.state === 'done' ? (({ closedBy, closedAt, checked, unchecked, missed, ...rest }) => ({ ...rest, state: 'open' }))(i) : i);
+  return items.map(i => i.id === id && i.state === 'done' ? (({ closedBy, closedAt, checked, unchecked, missed, trimmed, ...rest }) => ({ ...rest, state: 'open' }))(i) : i);
 }
 
 // Who made a task, as the row says it: suggestions and real assignments never look the same.
