@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { signalEpisodes, stopEpisodes, problems, tally, OPENS, CLOSES, STOPS } from './episodes.mjs';
 import { ledger, evidence } from './ledger.mjs';
-import { judgedNormal, MIN_CYCLES, idle } from './rules.mjs';
+import { judgedNormal, MIN_CYCLES, idle, idleOf } from './rules.mjs';
 
 // levels: one letter an hour, '.' ok, 'w' watch, 'a' act, ' ' an hour that couldn't judge it. Hours follow one another.
 const T0 = 1767225600, HOUR = 3600, DAY = 86400;
@@ -157,4 +157,15 @@ test('an hour with no cycle found but the program running is a running hour', ()
   assert.equal(signalEpisodes(run(29 * 24, i => i % 168 === 0 && i < 672)).length, 0, 'four hot hours a week apart are no problem');
   for (const check of ['Joint temperature', 'Safety stops']) assert.equal(judgedNormal(uploaded(0, { cycles: 0, share: 0.1 }), check), true, check);
   for (const share of [0, null]) { const h = uploaded(0, { cycles: 0, share }); assert.equal(idle(h), true); assert.equal(judgedNormal(h, 'Joint temperature'), false); }
+});
+
+// Five days a week from 06:00 to 22:00; at night and over the weekend the program is stopped, or left running to wait for a part.
+test('a robot that shows cycles is idle in an hour with none, also with its program left running', () => {
+  for (const share of [0, 1]) {
+    const hs = shifts(21, (d, hr) => d % 7 < 5 && hr >= 14 && hr < 22).map(h => (h.summary.cycles.length ? h : { ...h, summary: { ...h.summary, productiveShare: share } })), eps = signalEpisodes(hs);
+    assert.deepEqual(eps.map(e => [e.open, e.hours, e.judged]), [[true, 15 * 8, 15 * 16 - 8]], `program ${share ? 'left running' : 'stopped'}`);
+    assert.equal(idleOf(hs)(hs[0]), true); assert.equal(idleOf([hs[0]])(hs[0]), share === 0, 'with no cycle in any hour held, the program tells');
+    const week = hs.slice(14 * 24).filter(h => !h.summary.cycles.length || h.findings.length);
+    assert.deepEqual([tally(week, 'Joint temperature', idleOf(hs)).judged, tally(week.filter(h => !h.summary.cycles.length), 'Joint temperature', idleOf(hs)).judged], [40, 0]);
+  }
 });
