@@ -47,7 +47,7 @@ STAGES.answered = async () => {
     settings: { ...S, robots: { ...S.robots, [CELL2]: { name: 'Cell 2' } }, findings: [two, three], fixes: [{ id: 'fix-1', key: `r:${CELL3}`, serial: CELL3, checks: ['Safety stops'], l: 'act', what: 'Tightened or adjusted', note: 'The cable at the base was loose', by: 'Maintenance', at: t(144) }] } };
 };
 
-async function signIn(context, site) {
+async function signIn(context, site, { refuseTeam = false } = {}) {
   const id = '11111111-2222-4333-8444-555555555555', row = { id, name: site.name, active: true, settings: structuredClone(site.settings) }, activity = [];
   await context.addInitScript(() => {
     localStorage.setItem('assay-session', JSON.stringify({ access: 'test', refresh: 'test', expires: Date.now() + 36e5, email: 'customer@example.com' }));
@@ -68,7 +68,9 @@ async function signIn(context, site) {
     if (path === 'rpc/monitor_log_activity') { activity.unshift({ at: Math.floor(Date.now() / 1000), who: 'customer@example.com', what: q.postDataJSON().p_what, subject: q.postDataJSON().p_subject }); return json(null); }
     if (path === 'rpc/monitor_site_activity') return json(activity);
     if (path === 'rpc/monitor_email_ready') return json(true);
-    if (NOT_LIVE.has(path.replace('rpc/', ''))) return q.method() === 'OPTIONS' ? json(null) : route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: 'PGRST202', message: `Could not find the function public.${path.replace('rpc/', '')} in the schema cache` }) });
+    // Who is on the site is asked for on some pages and its refusal is caught, but the browser still notes it as an error: only a
+    // check that looks past that note (refuseTeam) has it refused as the live database does.
+    if (NOT_LIVE.has(path.replace('rpc/', '')) && (refuseTeam || path !== 'rpc/monitor_list_members')) return q.method() === 'OPTIONS' ? json(null) : route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: 'PGRST202', message: `Could not find the function public.${path.replace('rpc/', '')} in the schema cache` }) });
     return json([]);   // reports, alerts, workspaces and keys: none yet
   });
   return row;

@@ -20,7 +20,7 @@ const bad = (t, list = BAD) => { for (const re of list) { const m = re.exec(t); 
 
 async function visit(b, stage, phone) {
   const w = phone ? 390 : 1280, tag = `${stage}, ${phone ? 'phone' : 'desktop'}`, errs = [];
-  const ctx = await b.newContext({ viewport: { width: w, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce' }); await signIn(ctx, await STAGES[stage]());
+  const ctx = await b.newContext({ viewport: { width: w, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce' }); await signIn(ctx, await STAGES[stage](), { refuseTeam: true });
   const p = await ctx.newPage(); p.setDefaultTimeout(10000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/monitor_list_members/.test(m.location().url) && errs.push(m.text()));   // who is on the site is asked, and its absence is caught
   await p.goto(`${BASE}app/#/overview`, { waitUntil: 'networkidle' });
   for (const page of PAGES) {
