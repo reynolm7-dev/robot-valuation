@@ -15,7 +15,7 @@
 // Everything that can be read from the site's data is worked out again each time (when it began, how long, the result of
 // a repair). Only what a person says is stored, in the site settings as `findings`, with a small copy of the readings so
 // the record outlives the hourly data.
-import { fromWire } from './rules.mjs';
+import { fromWire, idleOf } from './rules.mjs';
 import { textFor, issueKey, findingId, checkSlug } from './steps.mjs';
 import { problemStep } from './nextstep.mjs';
 import { stopStory } from './stops.mjs';
@@ -73,7 +73,7 @@ function armProblems(a, now) {
     if (open) { open.level = f.level; open.detail = f.detail; if (RANK[f.level] > RANK[open.worst] || !open.worstDetail) { open.worst = f.level; open.worstDetail = f.detail; } continue; }
     const week = a.hours.filter(h => t(h) >= now - 7 * DAY && said(h, f.check));
     const hit = week.filter(h => h.findings.some(x => x.check === f.check && flagged(x)));
-    const from = hit.length ? t(hit[0]) : now - 7 * DAY, { hours, judged, act, idle } = tally(week, f.check);
+    const from = hit.length ? t(hit[0]) : now - 7 * DAY, { hours, judged, act, idle } = tally(week, f.check, idleOf(a.hours));
     eps.push({ check: f.check, from, last: hit.length ? t(hit.at(-1)) + HOUR : now, found: from + HOUR, hours, judged, act, ...(idle && { idle }),
       worst: f.level, worstDetail: f.detail, level: f.level, detail: f.detail, open: true, cut: false });
   }
