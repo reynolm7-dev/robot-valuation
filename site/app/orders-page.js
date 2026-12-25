@@ -4,7 +4,7 @@
 // The sums are in engine/orderplan.js (monitor/orderplan.mjs).
 import { page, pageHead, state, orderPlan, dataEnd, ppc, eurPart, nameOf, outputRobot, say, ask, busy, words, num, dayOf, myName, tlNow, $ } from './app.js';
 import { saveList } from './data.js';
-import { loadRecords, recordsOf } from './records.js';
+import { freshRecords, recordsOf } from './records.js';
 import { esc } from './api.js';
 import { mark } from './marks.js';
 import { pace, tooLate } from './engine/schedule.js';
@@ -34,11 +34,12 @@ const lastReading = r => Math.max(0, ...r.hours.map(h => Date.parse(h.periodTo |
 const planWith = (jobs, first = null) => orderPlan({ jobs, first });
 const book = jobs => planWith(jobs);
 
-// Records other pages own (Quality's and Stock's). A kind that can't be read comes back null: unknown, which is not none.
+// Records other pages own (Quality's and Stock's), read again each time: a hold put on since is on every page at once. A kind that
+// can't be read comes back null: unknown, which is not none.
 async function records() {
   const d = state.data;
   if (!d.demo && !d.keeps) return { part: [], hold: [], inspection: [] };
-  const read = (...kinds) => loadRecords(d, kinds).then(() => kinds.map(k => recordsOf(d, k))).catch(() => kinds.map(() => null));
+  const read = (...kinds) => freshRecords(d, kinds).then(() => kinds.map(k => recordsOf(d, k))).catch(() => kinds.map(() => null));
   const [[part], [hold, inspection]] = await Promise.all([read('part'), read('hold', 'inspection')]);
   return { part, hold, inspection };
 }
@@ -60,7 +61,7 @@ function gather(rec) {
   return { now, cfg, rows, open, cells, times, cellOf, dailyOf, factor, rec, parts: rec.part || [], holds: rec.hold || [], inspections: rec.inspection || [], unread: rec.hold === null };
 }
 const ownCell = (g, job) => g.cells.find(c => c.serial === job.robot) || null;
-const holdText = h => `On quality hold${h.batch ? `, batch ${esc(h.batch)}` : ''}: ${esc(String(h.why).replace(/\.$/, ''))}.`;
+const holdSays = h => `On quality hold${h.batch ? `, batch ${h.batch}` : ''}: ${String(h.why).replace(/\.$/, '')}.`, holdText = h => esc(holdSays(h)), UNREAD = 'Holds could not be read, so it can\'t be marked sent.';
 const holdOn = (g, job) => { const b = O.sendBlock(job.id, g); return b?.why ? b : null; };
 // What this page could not read or has not heard, said above everything it works out.
 function unknowns(g) {
@@ -179,15 +180,19 @@ function doneAct(g, x) {
   const { job } = x, block = O.sendBlock(job.id, g);
   if (job.sent) return `<span class="small muted">Sent ${esc(dayOf(job.sent.at))} by ${esc(job.sent.by)}</span> <button type="button" class="linkbtn" data-odact="unsend" data-id="${esc(job.id)}" aria-label="Undo sent for ${esc(job.name)}">Undo</button>`;
   if (!job.finished) return `<button type="button" class="secondary small" data-odact="finish" data-id="${esc(job.id)}" aria-label="Mark ${esc(job.name)} finished">Mark finished</button>`;
-  return `<span class="small muted">Marked finished ${esc(dayOf(job.finished.at))} by ${esc(job.finished.by)}</span> ${block ? `<span class="small">${mark('watch')}${block.unread ? 'Holds could not be read, so it can\'t be marked sent.' : `${holdText(block)} <a href="#/quality">Quality</a>`}</span>` : `<button type="button" class="secondary small" data-odact="send" data-id="${esc(job.id)}" aria-label="Mark ${esc(job.name)} sent">Mark sent</button>`} <button type="button" class="linkbtn" data-odact="unfinish" data-id="${esc(job.id)}" aria-label="Undo finished for ${esc(job.name)}">Undo</button>`;
+  return `<span class="small muted">Marked finished ${esc(dayOf(job.finished.at))} by ${esc(job.finished.by)}</span> ${block ? `<span class="small">${mark('watch')}${block.unread ? UNREAD : `${holdText(block)} <a href="#/quality">Quality</a>`}</span>` : `<button type="button" class="secondary small" data-odact="send" data-id="${esc(job.id)}" aria-label="Mark ${esc(job.name)} sent">Mark sent</button>`} <button type="button" class="linkbtn" data-odact="unfinish" data-id="${esc(job.id)}" aria-label="Undo finished for ${esc(job.name)}">Undo</button>`;
 }
-const doneRow = (g, x) => `<li><span><a href="${link(x.job.id)}"><b>${esc(x.job.name)}</b></a><span class="small muted od-sub">${esc([x.job.customer, `${num(x.p.qty)} counted by ${dayOf(x.p.eta)}`, x.p.note === 'Done, late' && 'after its due date'].filter(Boolean).join(', '))}</span></span><span class="od-acts">${doneAct(g, x)}</span></li>`;
+const doneRow = (g, x) => `<li><span><a href="${link(x.job.id)}"><b>${esc(x.job.name)}</b></a><span class="small muted od-sub">${esc([x.job.customer, `${num(x.p.qty)} counted by ${dayOf(x.p.eta)}`, x.p.note === 'Done, late' && 'after its due date'].filter(Boolean).join(', '))}${!x.job.finished && holdOn(g, x.job) ? `. ${holdText(holdOn(g, x.job))}` : ''}</span></span><span class="od-acts">${doneAct(g, x)}</span></li>`;
 
 // One order changed in the list as it stands when the save's turn comes; null, nothing saved, when it is no longer there.
 const changed = (id, turn) => now => now.some(j => j.id === id) ? now.map(j => j.id === id ? turn(j) : j) : null, GONE = 'That order is no longer on the list, so nothing was changed.';
-async function change(id, act) {
+async function change(id, act, rec) {
   const job = list().find(j => j.id === id);
   if (!job) return;
+  if (act === 'send') {   // someone may have put it on hold since the page was drawn
+    Object.assign(rec, await records());
+    const block = O.sendBlock(id, gather(rec)); if (block) return say(block.unread ? UNREAD : `${holdSays(block)} It isn't marked sent.`, true);
+  }
   const at = Math.floor(Date.now() / 1000), who = { at, by: myName() };
   const turn = j => act === 'finish' ? { ...j, finished: who } : act === 'send' ? { ...j, sent: who } : act === 'unsend' ? (({ sent, ...rest }) => rest)(j) : (({ finished, ...rest }) => rest)(j);
   const note = { finish: `Marked ${job.name} finished`, send: `Marked ${job.name} sent`, unsend: `Took back "sent" on ${job.name}`, unfinish: `Took back "finished" on ${job.name}` }[act];
@@ -236,9 +241,9 @@ ${others.length > able.length ? `<details class="od-more"><summary>${able.length
   page(`${pageHead({ back: ['#/orders', 'All orders'], title: job.name, status: `${badge(p)}${sim()}`, sub: esc([job.customer, `${num(p.qty)} parts`, c && `${own ? 'at' : 'no cell of its own, counted at'} ${c.name}`, moved, sent].filter(Boolean).join(', ')) })}
 <div class="od-body">${unknowns(g)}${shortCount(g, x)}${p.from > g.now ? `<p>Counting at ${esc(c?.name || 'its cell')} starts ${esc(clock(p.from))}.</p>` : ''}${when}${take}
 ${p.status === 'done' ? `<h2>Done and sent</h2><p>The count reached ${num(p.qty)} on ${esc(clock(p.eta))}.</p><p class="od-acts">${doneAct(g, x)}</p>` : open ? `<h2>Done and sent</h2><p class="muted">It can be marked finished once the count reaches ${num(p.qty)}.</p>` : ''}
-${hold && p.status !== 'done' ? `<p>${mark('watch')}${holdText(hold)}</p>` : ''}${checks.checked ? `<p>Quality: ${esc(passText(checks, p.made))}${checks.scrap ? `, ${num(checks.scrap)} scrapped` : ''}. <a href="#/quality/order/${enc(job.id)}">See the checks</a></p>` : ''}
+${hold && (p.status !== 'done' || !job.finished) ? `<p>${mark('watch')}${holdText(hold)}</p>` : ''}${checks.checked ? `<p>Quality: ${esc(passText(checks, p.made))}${checks.scrap ? `, ${num(checks.scrap)} scrapped` : ''}. <a href="#/quality/order/${enc(job.id)}">See the checks</a></p>` : ''}
 <p><a href="#/job/${enc(job.id)}">Open the order on Jobs</a> for its timeline and customer link.</p>${limits()}</div>`, 'orders');
-  bindActs(() => orderView(gather(g.rec), id));
+  bindActs(g.rec, () => orderView(gather(g.rec), id));
   // The moment in a row's box, when it is one the order can start at; else null.
   const chosen = k => { const box = document.querySelector(`[data-odwhen="${CSS.escape(k.serial)}"]`), at = Date.parse(onFactoryClock(box.value, state.site.timezone)) / 1000; return at >= Math.floor(turnOf(k).min / 60) * 60 ? at : null; };
   const tooSoon = k => `Choose ${boxTime(turnOf(k).min).replace('T', ' ')} or later: before then it is past, or ${k.name} is still making another order.`;
@@ -257,9 +262,9 @@ ${hold && p.status !== 'done' ? `<p>${mark('watch')}${holdText(hold)}</p>` : ''}
   }));
 }
 
-function bindActs(redraw) {
+function bindActs(rec, redraw) {
   document.querySelectorAll('[data-odact]').forEach(b => b.onclick = () => busy(b, async () => {
-    const id = b.dataset.id; await change(id, b.dataset.odact); redraw();
+    const id = b.dataset.id; await change(id, b.dataset.odact, rec); redraw();
     (document.querySelector(`[data-odact][data-id="${CSS.escape(id)}"]`) || $('page').querySelector('h1'))?.focus();
   }));
 }
@@ -373,6 +378,6 @@ export async function modulePage(arg, sub, sort = 'due') {
   page(`${head(g, at)}${at === 'try' ? tryView(g) : at === 'cells' ? cellsView(g) : mainView(g, sort)}`, 'orders');
   if (at === 'try') return bindTry(g);
   const redraw = () => modulePage(arg, sub, sort);
-  bindActs(redraw);
+  bindActs(rec, redraw);
   document.querySelectorAll('[data-odsort]').forEach(b => b.onclick = async () => { await modulePage(arg, sub, b.dataset.odsort); document.querySelector(`[data-odsort="${b.dataset.odsort}"]`)?.focus(); });
 }
