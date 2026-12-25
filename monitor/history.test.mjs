@@ -91,3 +91,9 @@ test('a yes that made nothing, or was undone, is not listed as approved', () => 
   assert.ok(!steps(history({ about: { robot: 'R3' }, findings: [{ ...F, steps: { found: F.steps.found }, repairs: [] }], approvals })).includes('approved'));
 });
 test('the note under a list of decisions says decisions', () => { assert.match(reach({ readingsFrom: T, what: 'decisions' }), /Earlier decisions may be missing/); });
+test('a long problem keeps an approval given before the readings held now', () => {
+  const f = { ...F, from: T + 3 * D, last: T + 60 * D, cut: true, steps: { found: { at: T + 3 * D, by: 'Halberd' }, approved: { at: T, by: 'Ann', task: 't1' }, checked: { at: T + 44 * D, by: 'Halberd', status: 'fixed' } },
+    repairs: [{ at: T + 42 * D, by: 'Bo', what: 'Replaced a part' }] };
+  const w = [{ ...work[0], by: 'Ann', at: T, owner: '', closedAt: T + 42 * D }];
+  assert.deepEqual(steps(history({ about: { finding: f.id }, findings: [f], work: w })), ['found', 'approved', 'repaired', 'checked']);
+});

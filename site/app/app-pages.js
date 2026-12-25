@@ -563,7 +563,7 @@ function bindSuggest(id, { v }, redraw) {
       busy(f.querySelector('[type=submit]'), async () => { try { await save(l => dismissWork(l, s, { by: myName(), now: nowS(), reason }), `Dismissed a suggestion: ${named(s)} (${reason})`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
         lastDismissed = { id, s }; again(); document.querySelector('.sg-undob')?.focus(); }); }; });
   const u = box.querySelector('.sg-undob');
-  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(l => l.filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); again(); }); };
+  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(l => { const x = l.find(i => i.key === s.key && i.state === 'dismissed'); return l.filter(i => i !== x); }, `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); again(); }); };
 }
 // What Halberd measured when the note was pinned, in words.
 const noteSig = n => n.machineState ? `${n.machineState.level === 'ok' ? 'Normal' : LEVEL[n.machineState.level]}: ${n.machineState.note}` : signalsLine(n.signals);

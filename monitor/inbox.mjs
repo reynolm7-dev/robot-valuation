@@ -7,6 +7,7 @@
 //   info      good to know, never counted
 // An item leaves when what is under it changes, not when it is read. Pure functions, no I/O.
 import { textFor, readingOf, findingHref, isFinding, issueKey } from './steps.mjs';
+import { occurrenceOf } from './occurrence.mjs';
 import { taskOn, fixedTasks, approve, addTask, closeTask, named, openFor } from './work.mjs';
 
 const DAY = 86400, RANK = { crit: 0, warn: 1, attn: 2 };
@@ -17,8 +18,9 @@ const idOf = s => issueKey(s).replace(/:service$/i, ':service');
 // rows. rules: to-dos the site's rules made, [{ key, id? (the problem it is about), sev, title, fact, href }]. suggestions: those still
 // waiting. work: the tasks. checking: ids of problems whose repair is being checked. skip: ids someone closed as no problem.
 // standing: where the findings record has a problem (its id to the finding's state), when a page has read it; a problem nobody has
-// said anything about is new. now: seconds.
-export function inbox({ issues = [], orders = [], lines = [], services = [], rules = [], suggestions = [], work = [], checking = [], skip = [], standing = null, info = [], now = 0 } = {}) {
+// said anything about is new. records: the findings record itself, to tell an old task from one for the problem as it is
+// now. now: seconds.
+export function inbox({ issues = [], orders = [], lines = [], services = [], rules = [], suggestions = [], work = [], checking = [], skip = [], standing = null, records = [], info = [], now = 0 } = {}) {
   const items = new Map(), put = it => { const id = idOf(it.id); if (!items.has(id)) items.set(id, { ...it, id, nth: items.size }); };
   for (const i of issues) {
     const href = findingHref(i.id), said = href ? textFor(i.title, { cause: i.cause, detail: i.fact }) : null;
@@ -31,10 +33,11 @@ export function inbox({ issues = [], orders = [], lines = [], services = [], rul
   for (const r of rules) if (!closed.has(idOf(r.id))) put({ ...r, id: r.id || `rule:${r.key}`, source: 'rule' });
   for (const s of suggestions) { const on = s.issue && items.get(idOf(s.issue)); if (on) on.suggestion ||= s; else if (!s.issue || !closed.has(idOf(s.issue))) waits.push(s); }
 
-  const out = { action: [], review: [], approval: [], hand: [], info }, taken = taskOn(work), inCheck = new Set(checking.map(idOf));
+  const out = { action: [], review: [], approval: [], hand: [], info }, current = currentWork(records, work), taken = taskOn(current), old = taskOn(work.filter(w => !current.includes(w))), inCheck = new Set(checking.map(idOf));
   const settled = new Map(work.filter(w => w.state === 'done' && w.issue && now - w.closedAt < 7 * DAY).map(w => [idOf(w.issue), w]));
   for (const i of [...items.values()].sort((a, b) => RANK[a.sev] - RANK[b.sev])) {
     const task = taken(i.id); if (isFinding(i)) i.stands = task ? 'approved' : inCheck.has(i.id) ? 'checking' : standing?.get(i.id) || 'new';
+    if (!task && old(i.id)) i.fact = [i.fact, 'An earlier yes was for the time before, so this needs its own answer'].filter(Boolean).join('. ');
     const was = (!i.check || i.source === 'service') && settled.get(i.id);   // a service the floor ranks has a check's name too
     if (task) out.hand.push({ ...i, task, owner: task.owner || '' });
     else if (inCheck.has(i.id)) out.hand.push({ ...i, checking: true, owner: '' });
@@ -57,6 +60,16 @@ export const itemFor = (B, t) => listed(B).find(i => i.task?.id === t.id) || { i
 
 // Where each problem stands, from the findings record (ledger.mjs): its open records, the newest of each, as its page does.
 export const standingOf = records => new Map(records.filter(f => f.open).sort((a, b) => a.from - b.from).map(f => [idOf(`${f.subject}:${f.check}`), f.state]));
+
+// The work without open tasks made for an earlier occurrence of a problem that is back: they do not cover it, and do not
+// stand in the way of a new yes. Every check for an open task on a problem reads this.
+export function currentWork(records, work) {
+  return work.filter(w => { if (w.state !== 'open' || !w.issue) return true;
+    const mine = records.filter(f => issueKey(`${f.subject}:${f.check}`) === issueKey(w.issue));
+    if (!mine.some(f => f.open)) return true;
+    const of = occurrenceOf(w.issue, { runs: mine, work });
+    return of(w.at) === of(Infinity); });
+}
 
 // Which problems' repairs are being checked: what the findings record says once a page has read it, so the list agrees with the
 // finding's own page. asTold: every check of a repair still being judged by the arm's own hours, for before that.

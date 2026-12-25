@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { findingHref } from './steps.mjs';
 import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, approve, dismiss, addTask, closeTask, takeBack, recordRepair, reopenTask, openFor, madeBy, suggestionKey, WORK_MAX, taskOn, fixedTasks } from './work.mjs';
 
 const now = 1_800_000_000;
@@ -221,3 +222,4 @@ test('the open task for a suggestion is found by its problem, or by the suggesti
   assert.equal(openFor(work, {}), null);
   assert.throws(() => dismiss(work, s, { by: 'Tom', now }), /already/, 'dismissing it does not take someone\'s task away');
 });
+test('a suggestion\'s key is never a problem\'s id', () => { assert.equal(findingHref('h:opportunity:#/fleet/H-021:h-# has spare time'), null); });

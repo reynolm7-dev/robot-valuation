@@ -15,6 +15,7 @@
 // Everything that can be read from the site's data is worked out again each time (when it began, how long, the result of
 // a repair). Only what a person says is stored, in the site settings as `findings`, with a small copy of the readings so
 // the record outlives the hourly data.
+import { occurrenceOf } from './occurrence.mjs';
 import { fromWire } from './rules.mjs';
 import { textFor, issueKey, findingId, checkSlug } from './steps.mjs';
 import { problemStep } from './nextstep.mjs';
@@ -130,7 +131,7 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
     for (const e of eps) {
       const later = eps.filter(x => x.check === e.check && x.from > e.from && sameCause(x, e)).sort((p, q) => p.from - q.from)[0];
       const to = later ? later.from : Infinity;
-      const s = take(a.id, e), tasks = tasksFor(work, a.id, e, to);
+      const s = take(a.id, e), tasks = tasksFor(work, a.id, e, to, { runs: eps.filter(x => x.check === e.check), stored, fixes });
       const done = repairsOf(mine, tasks, e, to), last = done.at(-1), fix = last && { ...last, checks: [e.check], from: e.from };
       const result = !fix ? null : e.cause ? checkStops(a.hours, stories, fix, e.cause) : checkFix(a.hours, fix, { partsPerCycle });
       const lost = lostParts(a, e, partsPerCycle);
@@ -139,7 +140,7 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
     }
   }
   for (const o of others) for (const [k, e, eps] of dailyProblems(o.days, now).map((e, k, eps) => [k, e, eps])) {
-    const to = eps.slice(k + 1).find(x => x.check === e.check)?.from ?? Infinity, s = take(o.id, e), tasks = tasksFor(work, o.id, e, to), done = repairsOf(fixes.filter(f => f.serial === o.id), tasks, e, to);
+    const to = eps.slice(k + 1).find(x => x.check === e.check)?.from ?? Infinity, s = take(o.id, e), tasks = tasksFor(work, o.id, e, to, { runs: eps.filter(x => x.check === e.check), stored, fixes }), done = repairsOf(fixes.filter(f => f.serial === o.id), tasks, e, to);
     out.push(build({ subject: o.id, name: o.name, area: o.area, kind: o.kind, e, s, tasks, done, result: dailyResult(o.days, e, done.at(-1)), lost: null, perHour: null, eurPerPart }));
   }
   // Records whose readings have dropped out of the hourly data keep what was stored with them.
@@ -153,7 +154,10 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
   return out.sort((a, b) => (b.open - a.open) || (a.open ? RANK[b.level] - RANK[a.level] || order[a.state] - order[b.state] : 0) || b.from - a.from);
 }
 const sameCause = (x, y) => !x.cause || !y.cause || (x.cause.sign === y.cause.sign && x.cause.joint === y.cause.joint);
-const tasksFor = (work, id, e, to) => work.filter(w => issueKey(w.issue) === `${id}:${e.check}` && w.state !== 'dismissed' && w.at >= e.from && w.at < to && (e.open || w.at <= e.last + 14 * DAY)).sort((p, q) => p.at - q.at);
+function tasksFor(work, id, e, to, records) {
+  const of = occurrenceOf(`${id}:${e.check}`, { ...records, work });
+  return work.filter(w => issueKey(w.issue) === `${id}:${e.check}` && w.state !== 'dismissed' && (w.at >= e.from || of(w.at) === of(e.from)) && w.at < to && (e.open || w.at <= e.last + 14 * DAY)).sort((p, q) => p.at - q.at);
+}
 // Every repair recorded for a problem, oldest first: what someone wrote down, and tasks closed without a word. A task
 // closed as its repair was written down is that repair, not a second one.
 function repairsOf(mine, tasks, e, to) {

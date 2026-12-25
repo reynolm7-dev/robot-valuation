@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { levelOf, LEVELS, whoCanApprove, recordOf, noteOf, subjectFor, earlierOn, moneyLine, asksFor, waitingFor, decisions, sentBack, attention, demoApprovals, requestFor, refOf, withCost } from './approvals.mjs';
+import { approve, dismiss, closeTask } from './work.mjs';
 
 const NOW = 1_800_000_000;
 
@@ -178,4 +179,26 @@ test('a cost typed as it was approved is the cost of that decision', () => {
   assert.deepEqual([d.eur, d.basis], [250, 'typed when it was approved']);
   assert.deepEqual([withCost({ eur: null, basis: 'x' }, '250').eur, withCost({ eur: null, basis: 'x' }, '250').basis], [250, 'typed when it was approved']);
   assert.equal(withCost({ eur: null, basis: 'x' }, '').basis, 'x');
+});
+
+const wk = over => ({ source: 'halberd', key: 'h:spare', title: 'H-021 has spare time', state: 'open', ...over });
+test('deciding the same suggestion again adds a line, and an earlier no stays', () => {
+  const s = { key: 'h:spare', title: 'H-021 has spare time', action: '' }, D = 86400;
+  let work = dismiss([], s, { by: 'Ann', now: 1000, reason: 'Keep it free' });
+  work = approve(work, s, { by: 'Bo', now: 1000 + 40 * D });
+  work = closeTask(work, work[0].id, { by: 'Bo', now: 1000 + 41 * D });
+  work = approve(work, s, { by: 'Cy', now: 1000 + 60 * D });
+  assert.deepEqual(decisions({ work }).map(d => [d.who, d.answer]), [['Cy', 'yes'], ['Bo', 'yes'], ['Ann', 'no']]);
+});
+test('a no stays after the finding is opened again, and an undone one does not', () => {
+  const no = { id: 'n', kind: 'repair', title: 'x', ref: '1:Grip time', answer: 'no', why: 'Not now', by: 'Ann', at: 1000, made: `finding:${finding.id}` };
+  const open = { ...finding, steps: {}, left: null, wrong: null };
+  assert.equal(decisions({ records: [no], findings: [{ ...open, stored: { id: finding.id } }] }).length, 1);
+  assert.equal(decisions({ records: [no], findings: [{ ...open, stored: null }] }).length, 0);
+});
+test('a repair\'s cost goes on the approval of its own occurrence, or on none', () => {
+  const D = 86400, t = task('t1', { at: D, state: 'done', closedAt: 2 * D });
+  const first = { ...finding, from: 0, last: 3 * D, steps: {}, repairs: [{ at: 2 * D, what: 'Task closed' }] };
+  const second = { ...finding, id: '1:Grip time:again', from: 50 * D, last: 55 * D, steps: {}, repairs: [{ at: 52 * D, by: 'Bo', what: 'Replaced a part', partsEur: 300 }] };
+  assert.deepEqual(decisions({ work: [t], findings: [first, second] }).map(d => [d.who, d.eur]), [['Ann', null]]);
 });

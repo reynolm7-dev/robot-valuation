@@ -16,6 +16,7 @@ import { myLimit, COST_FIELD } from './limit.js';
 import { downloadFile, csvText } from './download.js';
 import { findFinding, nextOf, STATES, STEPS, SURE, ANSWERS, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, ledgerRows } from './engine/ledger.js';
 import { addTask, takeBack, openFor } from './engine/work.js';
+import { currentWork } from './engine/inbox.js';
 import { readingOf } from './engine/steps.js';
 import { traceFor } from './engine/trace.js';
 import { traceChart } from './engine/tracechart.js';
@@ -232,6 +233,8 @@ function wire(f) {
   // change: the list as it stands when this save's turn comes, to the new one, or to null when there is nothing to save (past says why).
   // then: what to do once it is saved, before the page is drawn again.
   const save = async (key, change, note, said, past = PAST.text, then = null) => { const ok = await saveList(state.data, key, change, `${note}: ${f.title}, ${f.name}`.slice(0, 120), logSubject(f.subject)); if (ok) await then?.(); again(ok ? said : past); };
+  // Without open tasks made for an earlier occurrence, which do not stand for this one.
+  const current = l => currentWork(siteFindings().list, l);
   const asks = next => requestFor({ id: issueOf(f) }, { ...f, next });
   // A yes or a no is kept as the approval form keeps it. why: for a no, in the person's words.
   const keep = (answer, why, made, next = f.next, eur = '') => () => keepAfter(withCost(asks(next), eur), { answer, why, made: made() });
@@ -246,11 +249,11 @@ function wire(f) {
   if ($('fdApprove')) myLimit(state.data).then(n => { if (n != null) $('fdApprove')?.querySelector('.fdtwo').insertAdjacentHTML('beforeend', COST_FIELD); });
   form('fdApprove', d => { if (!String(d.get('action')).trim()) throw new Error('Say what to do, in a few words.');
     let task;
-    return save('work', l => { if (openFor(l, { issue: issueOf(f) })) return null;
+    return save('work', l => { if (openFor(current(l), { issue: issueOf(f) })) return null;
       const next = addTask(l, { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), eur: d.get('eur'), href: hrefOf(f), issue: issueOf(f) }, by()); task = next[0].id; return next; },
     'Approved a repair', 'Approved. It is now a task on Tasks.', 'There is already an open task for this. It is on Tasks.', keep('yes', '', () => `task:${task}`, String(d.get('action')), d.get('eur'))); });
   form('fdLeave', d => save('findings', l => leaveFinding(l, asKept(f, l), { why: d.get('why'), ...by() }, all), 'Left as it is', 'Saved. It is closed, with your reason.', PAST.text, keep('no', d.get('why'), () => `finding:${f.id}`)));
-  on('fdAsk', async () => { const open = () => !openFor(state.data.settings.work || [], { issue: issueOf(f) });
+  on('fdAsk', async () => { const open = () => !openFor(current(state.data.settings.work || []), { issue: issueOf(f) });
     if (await askApproval({ ...asks(f.next), open: 'changes', current: open })) again('Sent back. It stays until someone approves or rejects it.'); else $('fdAsk')?.focus(); });
   form('fdWorthForm', d => save('findings', l => worthFinding(l, asKept(f, l), { eur: d.get('eur'), how: d.get('how'), ...by() }, all), 'Gave its worth', 'Saved. This is your own figure, kept apart from Halberd\'s.'));
   form('fdCredit', d => { if (d.get('share') === '') throw new Error('Choose a share first.'); return save('findings', l => creditFinding(l, asKept(f, l), { share: d.get('share'), ...by() }, all), 'Credited a share', 'Saved.'); });
@@ -258,6 +261,6 @@ function wire(f) {
   on('fdLeaveNo', () => { $('fdLeave').hidden = true; $('fdLeaveBtn').focus(); });
   on('fdChange', () => { $('fdAct').innerHTML = `<h2>Is it a real problem?</h2>${answerForm(f)}${others(['fdKeep', 'Keep the answer'])}`; answering(); on('fdKeep', () => again()); $('fdAnswer').querySelector(':checked, input').focus(); });
   on('fdRepair', async e => { const b = e.currentTarget, done = await askRepair({ title: `${f.title}, ${f.name}`, serial: f.subject, checks: [f.check], l: f.worst }); if (done) again(); else b.focus(); });
-  on('fdTakeBack', e => busy(e.currentTarget, () => save('work', l => { const left = takeBack(l, issueOf(f)); return left.length < l.length ? left : null; }, 'Took back the approval', 'Taken back. The task is gone from Tasks.')));
+  on('fdTakeBack', e => busy(e.currentTarget, () => save('work', l => { const mine = current(l), kept = takeBack(mine, issueOf(f)), left = l.filter(t => !mine.includes(t) || kept.includes(t)); return left.length < l.length ? left : null; }, 'Took back the approval', 'Taken back. The task is gone from Tasks.')));
   on('fdReopen', e => busy(e.currentTarget, () => save('findings', l => reopenFinding(l, asKept(f, l), all), 'Opened again', 'Open again.')));
 }

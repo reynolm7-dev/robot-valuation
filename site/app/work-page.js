@@ -6,7 +6,7 @@ import { matchProblem, matchDecision } from './engine/factnotes.js';
 import { findingHref, issueKey } from './engine/steps.js';
 import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, closeTask, openFor } from './engine/work.js';
 import { nextStep } from './engine/nextstep.js';
-import { takeUp, settle, countsText } from './engine/inbox.js';
+import { takeUp, settle, countsText, currentWork } from './engine/inbox.js';
 import { saveList, saveLists } from './data.js';
 import { esc, plain } from './api.js';
 
@@ -76,10 +76,11 @@ export async function takeOn(data, item, { by, owner = '', due = '', action = nu
   let task, answered, before;   // the finding's id, and its entry as it was, if there was one: what undo puts back
   const subject = robot && robot !== 'm' ? `robot:${robot}` : null, log = what => `${what}: ${title}`.slice(0, 120);
   const save = (...change) => saveLists(data, ...change);
+  const records = findingHref(problem) ? (await import('./findings.js')).siteFindings().list : [];
   // Worked out from what stands when its turn comes: by then someone may have answered, or taken it on.
   const saved = await save(now => {
     const findings = said.answer?.(now.findings || []), work = now.work || []; answered = findings?.[0].id; before = (now.findings || []).find(x => x.id === answered);
-    if (before?.answer || (!said.wrong && openFor(work, { issue: problem, key: s?.key }))) return null;
+    if (before?.answer || (!said.wrong && openFor(currentWork(records, work), { issue: problem, key: s?.key }))) return null;
     const next = said.wrong ? null : takeUp(work, item, { by, now: nowS(), owner: said.owner || owner, due: said.due || due, action, eur: said.eur }); task = next?.[0];
     return { ...(findings && { findings }), ...(next && { work: next }) };
   }, log(said.wrong ? 'Not a problem' : said.answer ? 'Confirmed and approved' : item.suggestion ? 'Approved' : 'Took on'), subject);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inbox, countsText, takeUp, settle, findItem, itemOn, itemFor, standingOf, checkingOf } from './inbox.mjs';
+import { inbox, countsText, takeUp, settle, findItem, itemOn, itemFor, standingOf, checkingOf, currentWork } from './inbox.mjs';
 import { rankIssues } from './issues.mjs';
 import { suggestionsFrom, checkSuggestions, followupsFrom, named, addTask, approve, closeTask, takeBack } from './work.mjs';
 import { findingHref, textFor } from './steps.mjs';
@@ -198,4 +198,17 @@ test('a task is drawn from its own item, and stands for itself when the list has
 test('done on something a person already has closes their task, and makes no second entry', () => {
   const o = { ...late, sev: 'warn' }, item = inbox({ orders: [o], now }).review[0], work = takeUp([], item, { by: 'Ana', now }), after = settle(work, item, { by: 'Tom', now: now + 5 });
   assert.deepEqual(after.map(t => [t.id, t.state, t.closedBy]), [[work[0].id, 'done', 'Tom']]);
+});
+test('an old open task does not cover a problem that went away and began again, and a new yes can be given', () => {
+  const id = 'R3:Grip time', D = 86400, issues = [{ id, sev: 'crit', subject: 'R3', name: 'Cell 3', title: 'Grip time', fact: 'Slow' }];
+  const rec = (from, more) => ({ subject: 'R3', check: 'Grip time', from, last: from + D, ...more });
+  const work = [{ id: 'old', issue: id, title: 'x', state: 'open', at: 11 * D, owner: 'Bo' }];
+  const stayed = inbox({ issues, work, records: [rec(10 * D, { open: true, state: 'approved' })], now: 90 * D });
+  assert.equal(stayed.hand[0].stands, 'approved');
+  const records = [rec(10 * D, { open: false, state: 'gone' }), rec(40 * D, { open: true, state: 'new' })];
+  const again = inbox({ issues, work, records, standing: standingOf(records), now: 90 * D });
+  assert.deepEqual([again.counts.action, again.counts.hand, again.action[0].stands], [1, 0, 'new']);
+  assert.match(again.action[0].fact, /^Slow.*earlier yes was for the time before/);
+  const taken = takeUp(currentWork(records, work), again.action[0], { by: 'Ann', now: 90 * D });
+  assert.equal(inbox({ issues, work: [taken[0], ...work], records, now: 90 * D }).hand[0].task.id, taken[0].id);
 });

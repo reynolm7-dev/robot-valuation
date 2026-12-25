@@ -253,3 +253,9 @@ test('an old task reopened and closed with a repair does not approve a problem t
   const work = [{ id: 'old', issue: 'R1:Grip time', title: 'x', by: 'Ann', at: then, state: 'done', closedBy: 'Bo', closedAt: end(hours) - HOUR }];
   assert.equal(one(hours, { work }).steps.approved, null);
 });
+test('an approval given before the readings held now still counts where nothing since shows the problem ended', () => {
+  const issue = 'R1:Grip time', hours = [...span(96, { level: 'act', cycle: 66 })];
+  const yes = { id: 'w', issue, title: 'x', by: 'Ann', at: T0 - 3 * DAY, state: 'open' };
+  const f = ledger({ arms: [{ id: 'R1', name: 'R1', hours, events: [], weekly: [], base: { cycleSeconds: 60 } }], work: [yes], now: end(hours) }).find(x => x.check === 'Grip time');
+  assert.deepEqual([f?.cut, f?.steps.approved?.by], [true, 'Ann']);
+});

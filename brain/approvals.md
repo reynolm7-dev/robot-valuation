@@ -16,7 +16,23 @@ Rules in `monitor/approvals.mjs` and `monitor/history.mjs`; the form is `site/ap
   their own buttons, so a yes stays one press. Both keep the answer through `keepAnswer`, as the form does, and both offer
   "Request changes" where records can be kept.
 - The task or change is saved first and the record second. A record with `made` only adds its details to what it made,
-  so once that is undone it is not listed (`decisions`).
+  so once that is undone it is not listed (`decisions`). Opening a
+  finding again is not an undo: its answer stays listed.
+
+## Which occurrence a decision belongs to
+- One rule, `occurrenceOf` in `monitor/occurrence.mjs`, read by `decisions`, the history, the findings record and the
+  inbox. An occurrence ends when the problem went back to normal, was answered or closed, or its repair was recorded.
+  Where the records cannot show that one ended, it has not.
+- A yes belongs to its own occurrence: an older open task does not cover a problem that is back (`currentWork`), and a
+  repair's cost goes on the approval of its occurrence or on none.
+- A decision is never replaced: deciding a suggestion again adds an entry. A suggestion's key (`h:…`) is never a
+  problem's id.
+
+## Left on purpose
+- A finding's history keeps only its latest check of a repair.
+- Cards and Tasks approve in one press, with no separate approval record.
+- The form, the real-problem question and a finding's page are three forms that share one save.
+- The floor panel has no history.
 
 ## Traps
 - A request may give `current()`. When it is false at the press, nothing is saved: the item was dealt with meanwhile.

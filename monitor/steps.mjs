@@ -11,7 +11,7 @@ export const checkSlug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-'
 export const findingId = (subject, check, from) => `${subject}:${checkSlug(check)}:${new Date(from * 1000).toISOString().slice(0, 10).replace(/-/g, '')}`;
 // The page of the finding a problem belongs to. A service that is due, a robot in fault with nothing read, an order, a line, a
 // mark only a lens draws (a safety stop, lost output, a request) or a rule on several checks at once has none.
-export const findingHref = issue => !issue || /^(order|line|rule):|:(service|status|safety|lost|request|any check|joint current)$/i.test(issue) ? null : `#/finding/${encodeURIComponent(issueKey(issue))}`;
+export const findingHref = issue => !issue || /^(h|order|line|rule):|:(service|status|safety|lost|request|any check|joint current)$/i.test(issue) ? null : `#/finding/${encodeURIComponent(issueKey(issue))}`;
 
 // Whether an item of the inbox is a finding, to be answered and repaired, or only something to do. A rule's to-do is not one,
 // even when it names a check: the check's own problem is listed by itself, or nobody needs to answer it.

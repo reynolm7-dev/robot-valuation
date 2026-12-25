@@ -5,6 +5,7 @@
 import { nextStep } from './nextstep.mjs';
 import { issueKey } from './steps.mjs';
 import { approves, WORK_MAX } from './work.mjs';
+import { occurrenceOf, runFor } from './occurrence.mjs';
 
 export const LEVELS = { auto: 'Automatic', ask: 'Needs approval', never: 'Not offered' };
 const AUTO = new Set(['sort', 'report', 'reminder', 'record']);
@@ -92,16 +93,18 @@ export const sentBack = (records, decided = records, purchases = null) => record
 const NEAR = 600;   // one answer noted in two places is saved within this many seconds
 const RECORDED = 'the parts recorded with the repair';
 // Whether a record's yes or no is only the details of something kept elsewhere, which may since have been undone. Once
-// the task list is full, one older than all of it may simply have been dropped from the list, so it is believed.
-export const onlyDetails = (r, work) => !!r.made && r.answer !== 'changes' && !(work.length >= WORK_MAX && r.at < Math.min(...work.map(w => w.at)));
+// the task list is full, one older than all of it may simply have been dropped from the list, so it is believed. An
+// answer on a finding that was opened again was still given: only one whose finding's entry is gone was undone.
+export const onlyDetails = (r, work, findings = []) => !!r.made && r.answer !== 'changes' && !findings.some(f => `finding:${f.id}` === r.made && f.stored) && !(work.length >= WORK_MAX && r.at < Math.min(...work.map(w => w.at)));
 // Every decision, newest first, worked out from what really happened: the tasks a yes made, suggestions dismissed, findings
 // approved, left or called no problem, and Stock's purchase requests. An approval record adds its details to the one it
 // made, and is listed by itself only when nothing else keeps that answer. One decision is listed once.
 export function decisions({ records = [], work = [], findings = [], purchases = [] } = {}) {
   const out = [];
   const refF = f => `${f.subject}:${f.check}`;
+  const occ = ref => occurrenceOf(ref, { runs: findings, work });
   const findingOf = (ref, at) => { const mine = findings.filter(f => ref && issueKey(ref) === issueKey(refF(f)) || f.id === ref);
-    return mine.filter(f => (f.from ?? 0) <= at).sort((a, b) => (b.from ?? 0) - (a.from ?? 0))[0] || mine[0] || null; };
+    return mine.length ? runFor(at, mine, occ(refF(mine[0]))) || mine[0] : null; };
   const add = d => out.push({ eur: null, basis: '', why: '', made: [], ...d });
   const titleOf = f => `${f.title}, ${f.name}`, aboutF = f => ({ kind: 'finding', id: f.id });
   for (const w of work) {
@@ -118,10 +121,10 @@ export function decisions({ records = [], work = [], findings = [], purchases = 
     if (a && !(f.old && work.length < WORK_MAX) && !work.some(w => w.id === a.task) && !near('yes', ref, a.at)) add({ ...base, answer: 'yes', at: a.at, who: a.by });
     for (const x of [f.left, f.wrong]) if (x && !near('no', ref, x.at)) add({ ...base, answer: 'no', at: x.at, who: x.by, why: x.why });
   }
-  // What was recorded as spent on a repair belongs to the approval before it.
+  // What was recorded as spent on a repair belongs to the approval of its own occurrence, or to none.
   for (const f of findings) for (const r of f.repairs || []) {
     if (r.partsEur == null && r.labourH == null) continue;
-    const mine = out.filter(d => d.answer === 'yes' && d.ref && issueKey(d.ref) === issueKey(refF(f))).sort((a, b) => b.at - a.at), d = mine.find(x => x.at <= r.at + 86400) || mine.at(-1);
+    const of = occ(refF(f)), d = out.filter(d => d.answer === 'yes' && d.ref && issueKey(d.ref) === issueKey(refF(f)) && of(d.at) === of(r.at)).sort((a, b) => b.at - a.at)[0];
     if (!d) continue;
     if (r.partsEur != null) Object.assign(d, { eur: (d.basis === RECORDED ? d.eur : 0) + r.partsEur, basis: RECORDED });
     if (r.labourH != null) d.hours = (d.hours || 0) + r.labourH;
@@ -135,7 +138,7 @@ export function decisions({ records = [], work = [], findings = [], purchases = 
   for (const r of records) {
     const d = out.find(d => !d.record && d.answer === r.answer && (r.made ? d.made.includes(r.made) : same(d, r)) && Math.abs(d.at - r.at) <= NEAR);
     if (d) { Object.assign(d, { record: r.id, why: r.why || d.why, demo: r.demo }, r.eur != null && d.basis !== RECORDED && { eur: r.eur, basis: r.basis || '' }); continue; }
-    if (onlyDetails(r, work)) continue;
+    if (onlyDetails(r, work, findings)) continue;
     const f = r.ref && findingOf(r.ref, r.at), [kind, id] = String(r.subject || '').split(/:(.*)/);
     add({ record: r.id, answer: r.answer, title: r.title, ref: r.ref, at: r.at, who: r.by, why: r.why || '', eur: r.eur ?? null, basis: r.basis || '', kind: r.kind, demo: r.demo,
       about: f ? aboutF(f) : kind === 'robot' ? { kind: 'robot', id } : kind === 'job' ? { kind: 'job', id } : null });

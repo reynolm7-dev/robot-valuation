@@ -6,6 +6,7 @@
 import { issueKey } from './steps.mjs';
 import { isAbout, approves, WORK_MAX } from './work.mjs';
 import { onlyDetails } from './approvals.mjs';
+import { occurrenceOf, runFor } from './occurrence.mjs';
 
 const RANK = ['found', 'service', 'comment', 'note', 'confirmed', 'approved', 'rejected', 'changes', 'assigned', 'task', 'repaired', 'closed', 'checked'];
 // The notes the app writes as it saves a step. Only these can be a second telling of an event already listed.
@@ -18,8 +19,9 @@ const spent = r => ({ ...(r.partsEur != null && { eur: r.partsEur, basis: 'the p
 // about: { finding: id } | { robot: serial, or "m:<id>" } | { task: id } | { order: job id }
 export function history({ about = {}, findings = [], work = [], fixes = [], activity = [], approvals = [], repairs = {} } = {}) {
   const issueOf = f => `${f.subject}:${f.check}`;
-  // The run of a problem a task belongs to: the latest one that had begun when the task was last touched.
-  const runOf = w => findings.filter(f => w.issue && issueKey(w.issue) === issueKey(issueOf(f)) && w.at >= (f.from ?? 0)).sort((a, b) => (b.from ?? 0) - (a.from ?? 0))[0] || null;
+  // The run of a problem a task belongs to (occurrence.mjs).
+  const runOf = w => { if (!w.issue) return null; const mine = findings.filter(f => issueKey(w.issue) === issueKey(issueOf(f)));
+    return mine.length ? runFor(w.at, mine, occurrenceOf(w.issue, { runs: mine, work })) : null; };
   let { finding, robot, task, order } = about;
   if (task) { const w = work.find(x => x.id === task), f = w && runOf(w); if (f) { finding = f.id; task = null; } }
 
@@ -61,15 +63,19 @@ export function history({ about = {}, findings = [], work = [], fixes = [], acti
   const refs = new Set([...mineF.map(f => issueKey(issueOf(f))), ...mineW.filter(w => w.issue).map(w => issueKey(w.issue))]);
   for (const r of approvals) {
     const ref = r.ref ? issueKey(r.ref) : null;
-    const mine = one ? ref === issueKey(issueOf(one)) && r.at >= (one.from ?? 0) && runOf({ issue: r.ref, at: r.at })?.id === one.id
+    const mine = one ? ref === issueKey(issueOf(one)) && runOf({ issue: r.ref, at: r.at })?.id === one.id
       : robot ? r.subject === subject || String(r.ref || '').startsWith(`${robot}:`) : order ? r.subject === subject : task ? ref === task || mineW.some(w => w.title === r.title) || (!!ref && refs.has(ref)) : false;
     if (!mine) continue;
     const step = { yes: 'approved', no: 'rejected', changes: 'changes' }[r.answer], more = { ...(r.eur != null && { eur: r.eur, basis: r.basis || '' }), ...(r.demo && { demo: true }) };
     const twin = step !== 'changes' && out.find(e => e.step === step && Math.abs(e.at - r.at) <= 600);
     if (twin && (ref || r.made)) { Object.assign(twin, twin.basis?.startsWith('the parts') ? {} : more); twin.keys.push(r.title); continue; }
-    if (onlyDetails(r, work)) continue;
+    if (onlyDetails(r, work, findings)) continue;
     add(r.at, step, step === 'approved' ? `Approved: ${r.title}` : said(`${step === 'rejected' ? 'Rejected' : 'Changes asked'}: ${r.title}`, r.why), r.title, r.by, more);
   }
+
+  // Already there when the readings start: it had been found by the time anyone approved it.
+  for (const f of mineF.filter(f => f.cut)) { const what = `${f.title}, ${f.name}`, found = out.find(e => e.step === 'found' && e.what === what), yes = out.filter(e => e.step === 'approved' && e.what === what).map(e => e.at);
+    if (found) found.at = Math.min(found.at, ...yes); }
 
   const told = a => SAID.test(a.what) && out.some(e => e.step !== 'comment' && e.step !== 'note' && Math.abs(e.at - a.at) <= 120 && e.keys.some(k => k && a.what.includes(String(k).slice(0, 30))));
   const notes = [];

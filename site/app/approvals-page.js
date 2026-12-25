@@ -13,7 +13,7 @@ import { askApproval, loadApprovals, apDay, canKeep } from './approval-form.js';
 import { decisions, waitingFor, sentBack, requestFor, asksFor, subjectFor, ANSWERS, LEVELS, whoCanApprove } from './engine/approvals.js';
 import { history, reach } from './engine/history.js';
 import { nextStep } from './engine/nextstep.js';
-import { findItem } from './engine/inbox.js';
+import { findItem, currentWork } from './engine/inbox.js';
 import { findFinding, leaveFinding } from './engine/ledger.js';
 import { dismiss, addTask, openFor } from './engine/work.js';
 import { findingHref } from './engine/steps.js';
@@ -58,10 +58,13 @@ function listPage(records) {
 ${item.next ? `<p class="small">${esc(item.next)}</p>` : ''}${item.fact ? `<p class="small muted">${esc(item.fact)}</p>` : ''}${changes ? sentLine(changes) : ''}</div>
 <div class="ap-acts">${asks === 'approve' ? `<button type="button" class="quiet" data-detail="${esc(item.id)}">See the detail</button>` : ''}${stepHtml(step, item.id, { quiet: true, more: false })}</div></li>`; };
   const shown = done.slice(0, view.shown);
+  // A request about a suggestion Halberd no longer makes has nothing left to decide.
+  const made = () => { const b = siteInbox(); return new Set([...b.action, ...b.review, ...b.approval, ...b.hand].flatMap(i => i.source === 'george' ? [i.id] : i.suggestion ? [i.suggestion.key] : [])); };
+  const offered = made(), gone = (r, keys) => String(r.ref || '').startsWith('h:') && !keys.has(r.ref);
   page(`${pageHead({ title: 'Approvals', lead: esc(lead), sub: `A yes makes a task for a person, or says that one may go ahead. It never changes a machine or an order.${state.data.demo ? ' <span class="prov simulated">Simulated</span>' : ''}` })}
 <section class="ap-sec" aria-labelledby="apWaitH"><h2 id="apWaitH" tabindex="-1">Waiting for a yes</h2>
 ${n ? `<ul class="ap-list">${waiting.map(row).join('')}</ul>` : '<p class="muted">Repairs and jobs that need a yes show here, and on <a href="#/tasks">Tasks</a>.</p>'}</section>
-${back.length ? `<section class="ap-sec" aria-labelledby="apBackH"><h2 id="apBackH">Sent back for changes</h2><ul class="ap-list">${back.map(r => `<li><div class="ap-main"><p class="ap-t">${esc(r.title)}</p>${r.asked ? `<p class="small muted">${esc(r.asked)}</p>` : ''}${sentLine(r)}</div><div class="ap-acts">${/^purchase:/.test(r.ref || '') ? '<a class="btn secondary" href="#/stock/buying">Decide in Stock</a>' : `<button type="button" class="secondary" data-again="${esc(r.id)}">Decide again</button>`}</div></li>`).join('')}</ul></section>` : ''}
+${back.length ? `<section class="ap-sec" aria-labelledby="apBackH"><h2 id="apBackH">Sent back for changes</h2><ul class="ap-list">${back.map(r => `<li><div class="ap-main"><p class="ap-t">${esc(r.title)}</p>${r.asked ? `<p class="small muted">${esc(r.asked)}</p>` : ''}${sentLine(r)}</div><div class="ap-acts">${/^purchase:/.test(r.ref || '') ? '<a class="btn secondary" href="#/stock/buying">Decide in Stock</a>' : gone(r, offered) ? '<p class="small muted">No longer suggested. There is nothing to decide.</p>' : `<button type="button" class="secondary" data-again="${esc(r.id)}">Decide again</button>`}</div></li>`).join('')}</ul></section>` : ''}
 <section class="ap-sec" aria-labelledby="apDoneH"><h2 id="apDoneH">Decided</h2>${reachNote('decisions')}
 ${done.length ? `<div class="tablewrap"><table class="stack-sm ap-table"><thead><tr><th scope="col">What</th><th scope="col">Answer</th><th scope="col">Who</th><th scope="col">When</th><th scope="col" class="n">Cost</th></tr></thead>
 <tbody>${shown.map(d => { const to = d.about ? hrefOf(d.about) : d.href; return `<tr><td>${to ? `<a href="${esc(to)}">${esc(d.title)}</a>` : esc(d.title)}${d.why ? `<span class="small muted ap-why2">${esc(d.why)}</span>` : ''}</td>
@@ -101,7 +104,7 @@ ${done.length > shown.length ? `<p><button type="button" class="secondary" id="a
     const r = back.find(x => x.id === b.dataset.again);
     const got = await askApproval({ kind: r.kind, title: r.title, why: r.asked, eur: r.eur, basis: r.basis, effect: 'A yes makes a task for a person on Tasks.', subject: r.subject, ref: r.ref, evidence: [],
       // The same request may have been settled from another page meanwhile.
-      current: () => sentBack([r], decisions({ work: state.data.settings.work || [], findings: siteFindings().list })).length > 0,
+      current: () => !gone(r, made()) && sentBack([r], decisions({ work: state.data.settings.work || [], findings: siteFindings().list })).length > 0,
       carry: ({ answer }) => answer === 'yes' ? takeOnRequest(r) : null });
     if (!got) return;
     say(got.answer === 'yes' ? 'Approved. It is now a task on Tasks.' : 'Saved.'); await reload(); document.getElementById('apDoneH')?.scrollIntoView({ block: 'nearest' });
@@ -123,7 +126,7 @@ async function carryOut(item, why, req) {
 async function takeOnRequest(r) {
   const issue = findingHref(r.ref) ? r.ref : '', key = r.ref || `approval:${r.id}`, [, kind, at] = /^(robot|job):(.+)$/.exec(r.subject || '') || [];
   let id;
-  await saveList(state.data, 'work', l => { const has = openFor(l, { issue, key }); if (has) { id = has.id; return null; }
+  await saveList(state.data, 'work', l => { const has = openFor(currentWork(siteFindings().list, l), { issue, key }); if (has) { id = has.id; return null; }
     const [task, ...rest] = addTask(l, { title: r.title, action: `Changes asked: ${r.why}`, href: kind ? `#/${kind}/${encodeURIComponent(at)}` : null, issue }, { by: myName(), now: nowS() });
     id = task.id; return [{ ...task, key, approval: true }, ...rest]; }, `Approved: ${r.title}`.slice(0, 120), subjectFor(r.subject));
   return `task:${id}`;

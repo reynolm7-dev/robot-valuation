@@ -110,14 +110,14 @@ export function approve(items, s, { by, now, owner = '', due = '', eur }) {
   const cost = costOf(eur);
   const t = { id: newId(now), key: s.key, title: clean(named(s), 160), action: clean(s.action, 300), href: s.href || null, source: 'halberd',
     by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80), due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(s.issue && { issue: clean(s.issue, 160) }), ...(cost !== undefined && { eur: cost }) };
-  return trim([t, ...items.filter(i => i.key !== s.key)]);
+  return trim([t, ...items]);   // what was decided about it before stays
 }
 
 // reason: why it was dismissed, in the person's words (kept with the entry, shown on Tasks under Done).
 export function dismiss(items, s, { by, now, reason = '' }) {
   if (items.some(i => i.state === 'open' && i.key === s.key)) throw new Error('Someone has already taken this on. It is an open task on Tasks.');
   const why = clean(reason, 160);
-  return trim([{ id: newId(now), key: s.key, title: clean(named(s), 160), source: 'halberd', by: clean(by, 80), at: now, state: 'dismissed', closedAt: now, ...(why ? { reason: why } : {}), ...(s.issue && { issue: clean(s.issue, 160) }) }, ...items.filter(i => i.key !== s.key)]);
+  return trim([{ id: newId(now), key: s.key, title: clean(named(s), 160), source: 'halberd', by: clean(by, 80), at: now, state: 'dismissed', closedAt: now, ...(why ? { reason: why } : {}), ...(s.issue && { issue: clean(s.issue, 160) }) }, ...items]);
 }
 
 // issue: the floor issue the task is for (engine/issues.js id, "robot:check"), so the task can be followed until the

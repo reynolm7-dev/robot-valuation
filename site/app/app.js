@@ -9,7 +9,7 @@ const findingsPage = lazyPage(() => import('./findings-page.js'), 'findingsPage'
 const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'factoryWorkspacePage');
 import { workState, markWaiting, finishTask, takeOn, stepHtml, runStep, PAST } from './work-page.js';
 import { closeTask, openFor } from './engine/work.js';
-import { countsText, settle as settleItem, standingOf, checkingOf, findItem } from './engine/inbox.js';
+import { countsText, settle as settleItem, standingOf, checkingOf, findItem, currentWork } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { issueKey, findingHref } from './engine/steps.js';
 const workPage = lazyPage(() => import('./tasks-page.js'), 'workPage');
@@ -493,7 +493,7 @@ function inboxMore() {
   const info = [...(why ? [{ id: 'reasons', title: `Give a reason for ${why} hour${why === 1 ? '' : 's'} that lost time`, fact: state.robots.length > 1 ? 'Shows where the time went on the Line page' : 'Shows where its time went, on its own page', href: '#/why' }] : []),
     ...(so && !signoffFor(so) ? [{ id: 'signoff', title: `Sign off ${spanName(so, state.site)}`, fact: `Halberd counted ${num(so.counted)} parts`, href: '#/shifts' }] : [])];
   const list = recordNow()?.list;
-  return { rules, info, standing: standingOf(list || []), checking: checkingOf(list, fixesBeingChecked()) };
+  return { rules, info, records: list || [], standing: standingOf(list || []), checking: checkingOf(list, fixesBeingChecked()) };
 }
 // Repairs still being checked, as an arm's own hours tell it, before the findings record has loaded.
 const fixesBeingChecked = () => fixList().filter(f => fixCheck(f).status === 'checking').flatMap(f => f.checks.map(c => `${f.serial}:${c}`));
@@ -503,7 +503,7 @@ const fixesBeingChecked = () => fixList().filter(f => fixCheck(f).status === 'ch
 let record = null, asking = null;
 function recordNow() {
   const s = state.data.settings;
-  if (!(s.findings || []).some(x => x.answer || x.left) && !s.fixes?.length && !(s.work || []).some(w => w.state === 'done' && findingHref(w.issue))) return null;
+  if (!(s.findings || []).some(x => x.answer || x.left) && !s.fixes?.length && !(s.work || []).some(w => w.state !== 'dismissed' && findingHref(w.issue))) return null;
   if (!record) asking ||= import('./findings.js').then(m => { record = m; redrawFor(m.siteFindings().list); }).catch(() => { asking = null; });
   return record?.siteFindings() || null;
 }
@@ -511,7 +511,7 @@ function recordNow() {
 // changes or an error just said; the next draw picks the record up.
 function redrawFor(list) {
   const known = new Set(fixesBeingChecked().map(issueKey)), at = document.activeElement;
-  const stands = standingOf(list), news = closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || [...known].some(k => stands.get(k) !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
+  const stands = standingOf(list), work = state.data.settings.work || [], news = currentWork(list, work).length < work.length || closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || [...known].some(k => stands.get(k) !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
   const busyNow = state.dirty || !$('msg').hidden || document.querySelector('dialog[open]') || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'));
   if (!news || busyNow) return;
   // The button or heading someone was just handed keeps the focus.
@@ -557,7 +557,7 @@ function todoHtml(B) {
 async function markTodo(x) {
   const by = myName(), at = Math.floor(Date.now() / 1000), save = (change, note, subject) => saveList(state.data, 'work', change, note.slice(0, 120), subject);
   // Someone may have it already, since the page was drawn: then their task is the one that is done.
-  const has = () => openFor(state.data.settings.work || [], x.suggestion || { issue: x.id }), past = () => { say(PAST.text); return true; };
+  const has = () => openFor(currentWork(recordNow()?.list || [], state.data.settings.work || []), x.suggestion || { issue: x.id }), past = () => { say(PAST.text); return true; };
   if (!has() && !findItem(siteInbox(), x.id)) return past();
   if (x.source === 'fixed') { const got = await finishTask(x.task, () => save(l => l.some(t => t.id === x.task.id && t.state === 'open') ? closeTask(l, x.task.id, { by, now: at }) : null, `Closed the task ${x.title}`)); return got === 'past' ? past() : !!got; }
   if (x.source === 'check') { const cut = x.id.lastIndexOf(':'); return !!await (await import('./repair.js')).askRepair({ title: `${x.title}, ${x.name}`, serial: x.id.slice(0, cut), checks: [x.check], ok: 'Mark done' }); }
