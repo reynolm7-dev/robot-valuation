@@ -32,6 +32,7 @@ export function askRepair(x) {
 <fieldset><legend class="vh">What was done</legend>${[...WHAT, ...(x.nothing ? [NOTHING] : [])].map(w => `<label class="fixopt"><input type="radio" name="what" value="${esc(w)}" required> ${esc(w)}</label>`).join('')}</fieldset>
 <label>Note (optional) <input name="note" maxlength="120" autocomplete="off" placeholder="For example: air regulator replaced"></label>
 <label>When it was done <input name="at" type="datetime-local" value="${opened}" max="${opened}" required></label>
+<label class="fixopt"><input type="checkbox" name="tested"> The machine was tested afterwards</label>
 <details class="fixmore"><summary>Add the hours and parts it took</summary><div class="fixcost"><label>Hours of work <input name="labourH" type="number" min="0" max="1000" step="0.25" inputmode="decimal"></label><label>Parts, € <input name="partsEur" type="number" min="0" step="0.01" inputmode="decimal"></label></div></details>
 <p class="fixerr" role="alert"></p>
 <div class="askrow"><button type="button" class="secondary">Cancel</button><button type="submit">${esc(x.ok || 'Record the repair')}</button></div></form>`;
@@ -45,7 +46,7 @@ export function askRepair(x) {
     d.addEventListener('cancel', e => { e.preventDefault(); if (!stop.disabled) end(null); });
     d.addEventListener('close', () => { if (d.isConnected && stop.disabled) d.showModal(); });
     // "Nothing was done" has no time and no cost.
-    f.onchange = () => { const none = f.what.value === NOTHING; for (const n of ['note', 'at', 'labourH', 'partsEur']) f[n].disabled = none; };
+    f.onchange = () => { const none = f.what.value === NOTHING; for (const n of ['note', 'at', 'tested', 'labourH', 'partsEur']) f[n].disabled = none; };
     // Saved is saved: its line in the activity log gets two seconds, so the page drawn next shows it, and one that is late or fails
     // is not the repair failing.
     const save = async (change, note) => { if (await saveLists(state.data, change)) await Promise.race([logActivity(state.data, note, logSubject(x.serial)), new Promise(r => setTimeout(r, 2000))]); };
@@ -59,7 +60,7 @@ export function askRepair(x) {
           end({ nothing: true }); say('Task closed. No repair is recorded.'); return;
         }
         const at = f.at.value === opened ? now : f.at.value ? Date.parse(onFactoryClock(f.at.value, tz)) / 1000 : NaN;
-        const r = { serial: x.serial, checks: x.checks, l: x.l || found[0]?.worst, what: f.what.value, note: f.note.value, labourH: f.labourH.value, partsEur: f.partsEur.value, at, after };
+        const r = { serial: x.serial, checks: x.checks, l: x.l || found[0]?.worst, what: f.what.value, note: f.note.value, labourH: f.labourH.value, partsEur: f.partsEur.value, tested: f.tested.checked, at, after };
         await save(s => recordRepair({ work: s.work, fixes: s.fixes }, r, { by: myName(), now }), `Repaired: ${x.title}. ${f.what.value}${f.note.value.trim() ? `: ${f.note.value.trim()}` : ''}`);
         end({ at, what: f.what.value }); say('Recorded. Halberd now reads the running hours after it, and says whether it held.');
       } catch (x2) { err.textContent = plain(x2).message; saves(false); }

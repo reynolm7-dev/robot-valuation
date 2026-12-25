@@ -242,7 +242,7 @@ function tasksFor(work, id, e, to, records) {
 function repairsOf(mine, tasks, e, to) {
   const told = mine.filter(f => f.checks?.includes(e.check) && f.at >= e.from && f.at < to && (e.open || f.at <= e.last + 14 * DAY));
   return [...told.map(f => ({ at: f.at, by: f.by, what: f.what, note: f.note || '', labourH: f.labourH ?? null, partsEur: f.partsEur ?? null, l: f.l, ...(f.task && { task: f.task }) })),
-    ...tasks.filter(w => w.state === 'done' && !told.some(f => f.task === w.id || Math.abs(f.at - w.closedAt) < HOUR)).map(w => ({ at: w.closedAt, by: w.closedBy, what: 'Task closed', note: w.title, l: e.worst }))].sort((p, q) => p.at - q.at);
+    ...tasks.filter(w => w.state === 'done' && !told.some(f => f.task === w.id || Math.abs(f.at - w.closedAt) < HOUR)).map(w => ({ at: w.closedAt, by: w.closedBy, what: 'Task closed', note: w.title, l: e.worst, task: w.id }))].sort((p, q) => p.at - q.at);
 }
 // A machine's repair is judged on whole days: two normal days after it, or it is still there.
 function dailyResult(days, e, fix) {

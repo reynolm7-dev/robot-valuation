@@ -63,7 +63,7 @@ export function workView({ items = [], suggestions = [], followups = [], now = n
   // A suggestion that matches an open known problem in the factory notes (s.known) is already known: it is listed on
   // its own with the note, and does not wait for approval. So is one that a decision still in force covers (s.decided).
   const fresh = suggestions.filter(s => !known(s)), approval = fresh.filter(s => !s.known && !s.decided), already = fresh.filter(s => s.known || s.decided);
-  const open = items.filter(i => i.state === 'open').sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : b.at - a.at);
+  const open = items.filter(i => i.state === 'open').sort((a, b) => (a.pri || 2) - (b.pri || 2) || ((a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : b.at - a.at));
   const done = items.filter(i => i.state === 'done').sort((a, b) => b.closedAt - a.closedAt).slice(0, 30);
   return { approval, known: already, open, followups, done };
 }
@@ -87,12 +87,15 @@ export function workOn(id, { items = [], suggestions = [], checks = [], now = nu
   return { open: items.filter(i => i.state === 'open' && about(i)), pending: list.filter(s => !known(s) && !seen.has(s.key) && seen.add(s.key)).sort((a, b) => (b.level === 'act') - (a.level === 'act')) };
 }
 
-// Keeps the list under WORK_MAX: open tasks stay; the oldest closed and dismissed entries go first.
+// Keeps the list under WORK_MAX. Open tasks and finished work that still waits for a check stay; settled history (a
+// dismissal, a closed job with its verdict in) goes first, oldest first, however recent. Nothing that waits, and nothing
+// just added, is ever dropped: the change is refused instead, saying how to make room.
 function trim(items) {
   if (items.length <= WORK_MAX) return items;
-  const keep = items.filter(i => i.state === 'open');
-  const rest = items.filter(i => i.state !== 'open').sort((a, b) => (b.closedAt || b.at) - (a.closedAt || a.at));
-  return [...keep, ...rest].slice(0, WORK_MAX);
+  const held = items.filter(i => i.state === 'open' || i.unchecked), at = i => i.closedAt || i.at;
+  const kept = [...held, ...items.filter(i => !held.includes(i)).sort((a, b) => at(b) - at(a))].slice(0, WORK_MAX);
+  if (held.length > WORK_MAX || !kept.includes(items[0])) throw new Error(`The list is full: all ${WORK_MAX} places are open tasks or work waiting for a check. On Tasks, finish a task you added yourself, press Checked, it held on a job (under To check or Done; the Stage filter shows older ones), or take one back (Put back, after Reopen if it is done), then try again.`);
+  return kept;
 }
 const newId = now => `w${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -148,8 +151,13 @@ export function fixedTasks(items, issueIds, now) {
   return items.filter(i => i.state === 'open' && i.issue && !on.has(issueKey(i.issue)) && now - i.at >= 3600);
 }
 
+// Done is not checked: a task that asked for a check stays unchecked until a person settles it (jobs.mjs). A task added as
+// waiting for approval, or one whose steps go in order and are not all ticked, can't be marked done.
 export function closeTask(items, id, { by, now }) {
-  return items.map(i => i.id === id && i.state === 'open' ? { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now } : i);
+  return items.map(i => { if (i.id !== id || i.state !== 'open') return i;
+    const left = i.inOrder && i.steps?.find(s => !s.ok);
+    if (i.waits || left) throw new Error(i.waits ? 'Approve the job first.' : `Tick the steps on Tasks first. Next: ${left.t}`);
+    return { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now, ...((i.check || findingHref(i.issue)) && { unchecked: true }) }; });
 }
 
 // The open tasks made for one problem, whichever page made them.
@@ -175,7 +183,9 @@ export function recordRepair({ work = [], fixes = [] }, r, { by, now }) {
     more[k] = v;
   }
   const mine = r.checks.flatMap(c => openOn(work, `${r.serial}:${c}`)), ids = new Set(mine.map(i => i.id));
-  return { work: work.map(i => ids.has(i.id) ? { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now } : i),
+  if (r.tested) more.tested = true;
+  // A repair is always checked by the readings, so its tasks wait for them (jobs.mjs).
+  return { work: work.map(i => ids.has(i.id) ? { ...i, state: 'done', closedBy: clean(by, 80), closedAt: now, unchecked: true } : i),
     fixes: [{ id: `${r.serial}-${at}`, serial: r.serial, checks: r.checks, what, note: clean(r.note, 120), by: clean(by, 80), at, ...(r.key && { key: r.key }), ...(r.l && { l: r.l }), ...more, ...(mine[0] && { task: mine[0].id }) }, ...fixes] };
 }
 
@@ -183,7 +193,7 @@ export function recordRepair({ work = [], fixes = [] }, r, { by, now }) {
 export function reopenTask(items, id) {
   const t = items.find(i => i.id === id && i.state === 'done');
   if (!t || openFor(items, t)) return null;
-  return items.map(i => i.id === id && i.state === 'done' ? (({ closedBy, closedAt, ...rest }) => ({ ...rest, state: 'open' }))(i) : i);
+  return items.map(i => i.id === id && i.state === 'done' ? (({ closedBy, closedAt, checked, unchecked, missed, trimmed, ...rest }) => ({ ...rest, state: 'open' }))(i) : i);
 }
 
 // Who made a task, as the row says it: suggestions and real assignments never look the same.

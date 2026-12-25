@@ -41,6 +41,7 @@
 - [[quality]]
 - [[dashboards]]
 - [[checks]]
+- [[jobs]]
 - [[stock]]
 - [[people]]
 - [[profit]]
