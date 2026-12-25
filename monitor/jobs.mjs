@@ -101,7 +101,8 @@ export function keepVerdicts(items, findings, opts = {}) {
   const out = items.map(t => {
     if (t.state !== 'done' || !(t.unchecked || t.checked?.read)) return t;
     const { v, f, back, final } = judge(t, findings, opts);
-    if (t.checked ? !back : !(back || v === 'followed' || (final && (v === 'still' || v === 'fixed')))) return t;
+    // Back, and repaired again before anyone saved: the later repair hides the return, but the problem was seen after this one's check.
+    if (t.checked ? !(back || (v === 'followed' && f.last > t.checked.at)) : !(back || v === 'followed' || (final && (v === 'still' || v === 'fixed')))) return t;
     const { unchecked, checked, ...rest } = t; changed = true;
     return v === 'fixed' ? { ...rest, checked: { at: f.steps.checked?.at ?? t.closedAt, by: 'Halberd', read: true } } : { ...rest, missed: v };
   });

@@ -243,8 +243,10 @@ function shift(day, k, bad, stops) {
       programStops: [], maxTemperature: [30, 30, 30, 30, 30, 30], payloadKg: 1, grips: cycles.map(() => bad ? 0.32 : 0.2), cycles } };
 }
 const halt = day => ({ at: D0 + day * DAYS + 600, kind: 'Protective stop', seconds: 30, signs: [{ kind: 'current', joint: 'Elbow' }], id: `s${day}` });
+// kind 'twice': the stop is back on day 14, soon enough to be the same problem; 'spare': it is not. Either way a second repair is recorded on day 15, and
+// Tasks is not saved on day 14.
 function story(kind, lag) {
-  const stops = kind === 'stops' ? [4, 5, 6, 25, 26, 27].map(halt) : [], check = kind === 'stops' ? 'Safety stops' : 'Grip time', bad = day => kind !== 'stops' && day >= 4 && (day < 9 || kind === 'failed');
+  const again = kind === 'twice' || kind === 'spare', stops = ({ stops: [4, 5, 6, 25, 26, 27], twice: [6, 7, 8, 14], spare: [6, 7, 8] }[kind] || []).map(halt), check = stops.length ? 'Safety stops' : 'Grip time', bad = day => !stops.length && day >= 4 && (day < 9 || kind === 'failed');
   const all = Array.from({ length: 90 }, (_, day) => Array.from({ length: 8 }, (_, k) => shift(day, k, bad(day), stops))).flat();
   const repairedAt = D0 + 9 * DAYS - 3600, written = repairedAt + lag;
   let work = addTask([], { title: 'Repair', issue: `R1:${check}` }, { by: 'Ana', now: D0 + 8 * DAYS }), fixes = [], stored = [], stage = null, settled = null;
@@ -253,9 +255,10 @@ function story(kind, lag) {
     const now = D0 + day * DAYS + 12 * 3600, since = Math.max(D0, now - 42 * DAYS), stopsSince = now - 14 * DAYS;
     const hours = all.filter(h => Date.parse(h.periodFrom) / 1000 >= since && Date.parse(h.periodTo) / 1000 <= now);
     if (!fixes.length && now >= written) ({ work, fixes } = recordRepair({ work, fixes }, { serial: 'R1', checks: [check], l: 'act', what: 'Cleaned', at: repairedAt }, { by: 'Ana', now: written }));
+    if (again && fixes.length === 1 && day === 15) ({ work, fixes } = recordRepair({ work, fixes }, { serial: 'R1', checks: [check], l: 'act', what: 'Replaced a part', at: now - 3600 }, { by: 'Ana', now }));
     const list = ledger({ arms: [{ id: 'R1', name: 'Cell 1', hours, events: [], weekly: [], base: { cycleSeconds: 360 }, stories: stops.filter(s => s.at >= stopsSince && s.at <= now), stopsSince, hoursSince: now - 42 * DAYS }], work, fixes, stored, now });
     if (day === 8) stored = answerFinding([], list[0], { answer: 'right', cause: 'Loose', by: 'Ann', now }, list);
-    if (!fixes.length) continue;
+    if (!fixes.length || (again && day === 14)) continue;
     const opts = { since: () => since, stopsSince };
     work = keepVerdicts(work, list, opts);
     const t = work[0], next = stageOf(t, verdictOf(t, list, opts) || 'unknown'), at = `${kind}, ${lag / 3600} h late, day ${day}`;
@@ -272,6 +275,8 @@ test('once a repair is settled its answer only ever turns from held to did not h
     assert.deepEqual(story('failed', lag), { first: 'missed', last: 'missed' }, `failed, ${lag}`);
     assert.deepEqual(story('stops', lag), { first: 'done', last: 'missed' }, `stops, ${lag}`);
   }
+  assert.deepEqual(story('twice', 0), { first: 'done', last: 'missed' }, 'it came back and was repaired again before anyone saved');
+  assert.deepEqual(story('spare', 0), { first: 'done', last: 'done' }, 'a second repair with nothing seen since the first does not undo it');
 });
 
 test('a task saved before jobs stays Completed, and a reopened job forgets what it gave up', () => {
