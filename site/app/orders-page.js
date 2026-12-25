@@ -83,7 +83,7 @@ function rateText(g, c) {
   if (!c) return 'No cell to plan with.';
   if (c.real == null) return `There are no readings from ${esc(c.name)} in planned hours of the last 7 days, so there is no rate to plan with.`;
   if (!(c.real > 0)) return `${esc(c.name)} counted no parts in the last 7 days, so there is no rate to plan with.`;
-  const made = `${esc(c.name)} made ${num(c.real)} finished parts a planned hour over the last 7 days, or ${mins(60 / c.real)} minutes a part, stops included.`;
+  const made = `${esc(c.name)} made ${num(c.real)} finished parts a planned hour ${firstReading(c.r) > c.last - 7 * 86400 ? `since its first reading, ${esc(clock(firstReading(c.r)))}` : 'over the last 7 days'}, or ${mins(60 / c.real)} minutes a part, stops included.`;
   return g.factor === 1 ? made : `${made} ${g.factor ? `The demo's controls have the line at ${Math.round(g.factor * 100)}% of that pace, and the plan uses it.` : "The demo's controls have the line stopped, so the plan makes nothing."}`;
 }
 

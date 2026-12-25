@@ -84,6 +84,7 @@ function readingsView({ files, status, error }) {
   const lead = !list.length ? none
     : silent.length ? `${silent.length === 1 ? `${esc(silent[0].name)} has sent no readings ${since(silent[0])}` : `${words(silent.length, true)} robots have sent no readings for days`}${short.length ? `, and ${hrs(gone)} are missing from ${short.length === 1 ? esc(short[0].name) : 'others'}` : ''}.`
     : !t.expected ? `No planned hour has passed in the last ${view.days} days.`
+      : !short.length && r.robots.some(x => x.since) ? (list.length === 1 ? `Every planned hour since the first reading, ${esc(when(r.robots[0].since))}, arrived from your robot.` : `Every planned hour of the last ${view.days} days arrived from all ${words(list.length)} robots, each counted from its first reading.`)
       : !short.length ? `Every planned hour of the last ${view.days} days arrived from ${list.length === 1 ? 'your robot' : `all ${words(list.length)} robots`}.`
         : `${short.length === 1 ? `${esc(short[0].name)} is` : `${words(short.length, true)} robots are`} missing readings: ${hrs(t.missing + t.empty)} of ${num(t.expected)} planned in the last ${view.days} days.`;
   if (!list.length) return { lead, body: `<div class="empty"><b>Nothing has arrived.</b> A reader is the small program on a factory PC that reads a robot and sends one summary an hour. <a href="#/connect">Connect a robot</a>.</div>` };

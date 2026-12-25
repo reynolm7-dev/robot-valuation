@@ -46,7 +46,7 @@ export function received({ robots, cfg, now, days = 7, grace = 1 }) {
       else gaps.push(open = { from: t, to: t + H, hours: 1, kind });
     }
     for (const k of Object.keys(total)) total[k] += n[k];
-    return { serial: r.serial, name: r.name, ...n, share: n.expected ? n.arrived / n.expected : null, gaps, lastAt, emptyAt, silent };
+    return { serial: r.serial, name: r.name, ...n, share: n.expected ? n.arrived / n.expected : null, gaps, lastAt, emptyAt, silent, since: first != null && first > to - days * DAY ? first : null };   // since: connected within the days asked for
   });
   return { to, days, robots: rows, total: { ...total, share: total.expected ? total.arrived / total.expected : null } };
 }

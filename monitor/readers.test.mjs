@@ -194,3 +194,8 @@ test('a machine alarm with no code of its own is not put down to the safety mode
   const [b] = stopCodes({ events: [{ at: T, robot: { serial: 'A' }, kind: 'Program stopped' }] });
   assert.deepEqual([a.machine, a.code, b.machine, b.code], [true, null, false, null]);
 });
+
+test('a robot connected within the days asked for says since when; one connected before does not', () => {
+  const at = days => received({ robots: robot(week()), cfg, now: T + 2 * DAY, days, grace: 0 }).robots[0].since;
+  assert.equal(at(7), T + 6 * H); assert.equal(at(1), null);
+});
