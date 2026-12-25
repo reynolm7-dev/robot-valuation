@@ -74,6 +74,7 @@ export function wentAway(a, { check, cause = null, last }, to = Infinity) {
   if (check === 'Time producing' || check === 'Safety stops') {
     const end = hs.length ? t(hs.at(-1)) + 3600 : last, week = hs.filter(h => h.summary?.samples && t(h) >= end - 7 * DAY), n = week.filter(running).length;
     if (n < CLOSES) return { normal: false, last, at: null, need: CLOSES - n };
+    if (end - Math.min(...a.hours.map(t)) < 3 * DAY) return { normal: false, last, at: null, need: null };   // its normal isn't learned yet
     const f = findings(a.base, mergeSummaries(week.map(h => fromWire(h.summary)))).find(x => x.check === check), bad = flagged(f);
     return { normal: !bad, last: bad ? end : last, at: bad ? null : end, need: bad ? null : 0 };
   }

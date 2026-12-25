@@ -3,7 +3,7 @@
 // made of each program. They are written from what Halberd already has (the hourly summaries and the findings record,
 // ledger.mjs), and no figure is worked out a second way. The printed ones are standalone pages, black on white.
 // Pure: no I/O, and no price of Halberd anywhere.
-import { totals, trialCount, nextOf, lostParts, evidence, sureness, waitsLine, TRIAL_FINDINGS, SURE, STATES } from './ledger.mjs';
+import { totals, trialCount, nextOf, lostParts, evidence, sureness, waitsLine, UNSURE, TRIAL_FINDINGS, SURE, STATES } from './ledger.mjs';
 import { said, flagged, tally } from './episodes.mjs';
 import { LIMITS, PRODUCING_DROP, JOINTS } from './rules.mjs';
 import { programLog, weekStats, weekOnWeek } from './insights.mjs';
@@ -83,6 +83,7 @@ function repairedOf(f, D) {
 }
 function heldOf(f, { quiet, to, D }) {
   const r = f.result, back = f.returned;
+  if (f.unsure) return UNSURE;
   if (back) return back.at == null ? 'Did not hold: it held at first, then the readings showed it again.' : `Did not hold: it came back on ${D.day(back.at)}.`;
   if (f.waits) return waitsLine(f, D.day);
   if (!r) {
@@ -142,7 +143,7 @@ export function pilotReport({ robots = [], findings = [], window, now, eurPerPar
   const reached = found.length >= TRIAL_FINDINGS && groups.length >= TRIAL_FINDINGS;
 
   // What was missed or wrong, as far as the record shows it.
-  const missed = [], wrong = mine.filter(f => f.state === 'wrong'), still = mine.filter(f => f.state === 'still' || f.returned), gone = mine.filter(f => f.state === 'gone' && !f.steps.confirmed), unheld = mine.filter(f => f.waits && !f.waits.held && !f.waits.again);
+  const missed = [], wrong = mine.filter(f => f.state === 'wrong'), still = mine.filter(f => (f.state === 'still' && !f.unsure) || f.returned), gone = mine.filter(f => f.state === 'gone' && !f.steps.confirmed), unheld = mine.filter(f => f.waits && !f.waits.held && !f.waits.again);
   if (wrong.length) missed.push(`${cap(pl(wrong.length, 'finding was', 'findings were'))} not a problem, the factory says. ${wrong.length === 1 ? 'It is' : 'They are'} listed above with the reason.`);
   if (still.length) missed.push(`${cap(pl(still.length, 'repair'))} did not hold: ${list(still.map(f => `${f.name}, ${f.title.toLowerCase()}`))}.`);
   if (gone.length) missed.push(`${cap(pl(gone.length, 'change'))} went back to normal before anyone agreed it was a problem.`);
@@ -192,14 +193,14 @@ export function pilotReport({ robots = [], findings = [], window, now, eurPerPar
   const joined = groups.filter(g => g.ids.length > 1), inOne = joined.reduce((k, g) => k + g.ids.length, 0);
   const cause = !joined.length ? '' : joined.length > 1 ? ', some of which may share a cause' : inOne === found.length ? ', which may share one cause' : `, ${inOne} of which may share one cause`;
   const kind = f => [f.subject, f.check, f.cause?.sign, f.cause?.joint].join(), told = new Set(count.findings.map(kind)), extra = new Set([...after, ...beyond].filter(f => trialCount([f], ids).count).map(kind).filter(k => !told.has(k))).size;
-  const tells = `found ${found.length ? `${joined.length ? pl(found.length, 'finding') : pl(found.length, 'problem')} you can act on${cause}` : 'no problem you can act on'}`;
+  const tells = late => `found ${found.length ? `${joined.length ? pl(found.length, 'finding') : pl(found.length, 'problem')} you can act on${late}${cause}` : `no problem you can act on${late}`}`;
   const stands = ((found.length ? `${confirmed === found.length ? (confirmed === 1 ? 'The factory has confirmed it' : 'The factory has confirmed all of them') : confirmed ? `The factory has confirmed ${confirmed} of them` : 'The factory has confirmed none yet'}; ${repairs}.`
     : other.length ? `${cap(pl(other.length, 'thing was', 'things were'))} seen and not counted, for the reason given below.` : extra ? '' : 'Nothing moved far enough from its normal.') + (extra ? ` ${extra} ${found.length ? 'more' : pl(extra, 'problem').replace(/^\S+ /, '')} became clear after these days.` : '')).trim();
-  const soon = `Until then only safety stops and joint temperature are judged${found.length || other.length ? `. Halberd ${tells}${window.stage === 'done' ? '' : ' so far'}. ${stands}` : ', and nothing has been found in them.'}`;
+  const soon = `Until then only safety stops and joint temperature are judged${found.length || other.length ? `. Halberd ${tells(window.stage === 'done' ? '' : ' so far')}. ${stands}` : ', and nothing has been found in them.'}`;
   const headline = none ? 'No robot has sent data yet, so there is nothing to report.' : !watched.length ? 'No readings arrived in these weeks, so there is nothing to report.'
     : learningNow ? `Halberd has readings from ${list(watched.map(w => w.name))} for ${pl(Math.max(...watched.map(w => w.hours)), 'hour')} and is still learning what is normal, which takes three days. ${soon}`
     : !learned ? `Halberd has readings from ${seen} and has not yet learned what is normal, which takes three days. ${soon}`
-    : `Halberd watched ${seen} and ${window.stage === 'running' ? 'has ' : ''}${tells}${window.stage === 'running' ? ' so far' : ''}. ${stands}` +
+    : `Halberd watched ${seen} and ${window.stage === 'running' ? 'has ' : ''}${tells(window.stage === 'running' ? ' so far' : '')}. ${stands}` +
       (learning.length ? ` ${list(learning.map(w => w.name))} ${learning.length === 1 ? 'is' : 'are'} still being learned, so most checks have not started on ${learning.length === 1 ? 'it' : 'them'}.` : '');
   return { window, watched, found, other, older, shared, reached, worth, totals: T, missed, next, headline, needed: TRIAL_FINDINGS, eurPerPart };
 }

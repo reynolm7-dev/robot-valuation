@@ -358,3 +358,57 @@ test('the week after a repair still averages in the days before it, and that is 
   assert.deepEqual(run({ stored }).map(x => [x.state, x.lag]), [['gone', true]]);
   assert.equal(run({}).filter(x => x.open).length, 1, 'one nobody has answered goes on asking while the floor shows it');
 });
+
+// ---- When it came back, and when it only might have ---------------------------------------------------------------------------------
+const signless = (h, k) => ({ at: T0 + h * HOUR + 600 * (k + 1), kind: 'Safeguard stop', seconds: 30, signs: [], id: `n${h}.${k}` });
+const manyStops = [{ check: 'Safety stops', level: 'watch', detail: '3 safeguard stops' }];
+
+test('stops with no shared sign are not the repaired ones come back, nor joined to them', () => {
+  // The elbow stops of days 4 to 6, repaired on day 8 and held; from day 18 stops nobody can tell the cause of.
+  const stops = [...three, ...[18, 19, 20].flatMap(d => [0, 1, 2].map(k => signless(D(d), k)))], hours = span(D(21)).map((h, i) => (i >= D(18) && i % 24 === 0 ? { ...h, findings: manyStops } : h)), now = T0 + D(21) * HOUR;
+  const at = (stored, fixes) => ledger({ arms: [arm(hours, { stories: stops, weekly: manyStops })], now, stored, fixes, eurPerPart: 10 });
+  const list = at(keptAnswer, [tightened]), elbow = list.find(f => f.cause), other = list.find(f => !f.cause);
+  assert.deepEqual([list.length, elbow.state, elbow.returned, elbow.after, other.state, other.before], [2, 'fixed', null, null, 'new', null]);
+  assert.equal(repairCameBack(list, tightened), false);
+  // An answer about the elbow is not one about stops with no sign known, also while nothing showed the elbow back to normal.
+  const idle = [...span(D(6) + 2), ...span(10, {}, D(29))].map((h, i, a) => (i >= a.length - 3 ? { ...h, findings: manyStops } : h));
+  const apart = ledger({ arms: [arm(idle, { stories: stops.filter(s => !s.signs.length), stopsSince: T0 + D(16) * HOUR, weekly: manyStops })], now: T0 + D(30) * HOUR, stored: keptAnswer });
+  assert.deepEqual(apart.map(f => [f.state, !!f.cause]).sort(), [['confirmed', true], ['new', false]]);
+});
+
+test('stops with no sign known, seen again after a repair: neither come back nor held', () => {
+  const bad = i => (i >= D(4) && i < D(5)) || i >= D(8) - 4, hours = span(D(8)).map((h, i) => (bad(i) ? { ...h, findings: manyStops, summary: { ...h.summary, stops: [0, 1, 2].map(k => ({ at: T0 + i * HOUR + k * 600, kind: 'Safeguard stop' })) } } : h));
+  const fixed = { ...tightened, at: T0 + D(5) * HOUR }, [f] = ledger({ arms: [arm(hours, { weekly: manyStops })], now: T0 + D(8) * HOUR, fixes: [fixed] });
+  assert.deepEqual([f.cause, f.result.status, f.state, f.returned, f.unsure], [null, 'fixed', 'still', null, true]);
+  assert.equal(repairCameBack([f], fixed), false);
+});
+
+// Slow on days 5 to 8, repaired on day 8; slow again from day 33.
+const slowOn = (...spans) => d => span(D(d)).map((h, i) => (spans.some(([a, b]) => i >= D(a) && i < D(b)) ? hour(i, { level: 'act', cycle: 66 }) : h));
+const greased = { serial: 'R1', checks: ['Grip time'], l: 'act', at: T0 + D(8) * HOUR, what: 'Greased', by: 'Ben' };
+test('a repair that held stays held once the later finding is called not a problem, at any age', () => {
+  const hours = slowOn([5, 8], [33, 35]), at = (d, stored, from = 0) => ledger({ arms: [arm(hours(d).slice(D(from)))], now: T0 + D(d) * HOUR, stored, fixes: [greased], eurPerPart: 10 }), first = l => l.find(f => f.from < T0 + D(10) * HOUR), second = l => l.find(f => f !== first(l));
+  const l1 = at(35, []); assert.equal(first(l1).state, 'back');
+  const s1 = answerFinding([], first(l1), { answer: 'right', ...by }, l1); assert.equal(s1[0].snap.back, second(l1).from);
+  // Rejected: the first one held, and the copy kept with it says so too, so it can't go stale.
+  const l2 = at(35, s1), s2 = answerFinding(s1, second(l2), { answer: 'wrong', cause: 'New part, slower on purpose', ...by }, l2), kept = s2.find(x => x.id === first(l2).id);
+  assert.deepEqual([first(at(35, s2)).state, kept.snap.back, kept.snap.state], ['fixed', undefined, 'fixed']);
+  for (const list of [s2, s2.map(x => (x === kept ? s1[0] : x))]) { const f = first(at(60, list, 18)); assert.deepEqual([f.old, f.state, f.returned, f.value.verified.parts > 0], [true, 'fixed', null, true]); }
+  assert.equal(first(at(80, [kept], 38)).state, 'fixed', 'also when the later record and its readings are gone');
+  // Rejected when the first one's readings had gone already; and taken back, it is what came back again.
+  const l3 = at(60, s1, 18), s3 = answerFinding(s1, second(l3), { answer: 'wrong', cause: 'x', ...by }, l3), l4 = at(60, s3, 18);
+  assert.equal(first(l3).state, 'back'); assert.equal(s3.find(x => x.id === kept.id).snap.back, undefined); assert.equal(first(l4).state, 'fixed');
+  const s5 = reopenFinding(s3, second(l4), l4); assert.equal(s5.find(x => x.id === kept.id).snap.back, second(l4).from); assert.equal(first(at(60, s5, 18)).state, 'back');
+});
+
+test('a new problem joins an old finding only when the hours held reach back to when that one was last seen', () => {
+  const old = [{ id: 'R1:grip-time:20260301', robot: 'R1', check: 'Grip time', from: T0 - 280 * DAY, answer: 'right', by: 'Ann', at: T0 - 279 * DAY, cause: 'Worn cam', snap: { last: T0 - 275 * DAY, state: 'confirmed', parts: 100 } }];
+  for (const d of [46, 47, 48, 60]) {
+    const list = ledger({ arms: [arm(slowOn([5, 99])(d).slice(D(d - 42)))], now: T0 + D(d) * HOUR, stored: old }), now = list.find(f => f.seen);
+    assert.deepEqual([d, list.length, now.state, now.stored, now.from >= T0 + D(5) * HOUR], [d, 2, 'new', null, true]);
+    if (d > 46) { const o = list.find(f => f.old); assert.equal(o.last, T0 - 275 * DAY, 'the new readings are not the old one\'s'); assert.equal(waitsLine(o, () => 'x'), 'The readings it was seen in are no longer held. It was found again later, as a finding of its own.'); }
+  }
+  // Held from before it was last seen, with too little running between to call it normal: still one finding.
+  const near = [{ ...old[0], from: T0 + D(1) * HOUR, id: 'R1:grip-time:20270105', snap: { last: T0 + D(2) * HOUR, state: 'confirmed' } }], thin = [...span(D(2)), ...span(40, { level: 'act' }, D(9))];
+  const one = ledger({ arms: [arm(thin)], now: T0 + D(11) * HOUR, stored: near }); assert.deepEqual(one.map(f => [f.id, f.state]), [['R1:grip-time:20270105', 'confirmed']]);
+});

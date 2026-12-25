@@ -10,7 +10,7 @@ import { machineHref } from './machines-ui.js';
 import { siteFindings, storiesOf, stopsSince } from './findings.js';
 import { askRepair, logSubject } from './repair.js';
 import { downloadFile, csvText } from './download.js';
-import { findFinding, nextOf, waitsLine, STATES, STEPS, SURE, ANSWERS, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, ledgerRows } from './engine/ledger.js';
+import { findFinding, nextOf, waitsLine, UNSURE, STATES, STEPS, SURE, ANSWERS, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, ledgerRows } from './engine/ledger.js';
 import { addTask, takeBack } from './engine/work.js';
 import { readingOf } from './engine/steps.js';
 import { traceFor } from './engine/trace.js';
@@ -111,7 +111,7 @@ function stepsHtml(f) {
     found: () => [f.evidence], confirmed: () => [s.confirmed.partly ? `Partly. Also behind it: ${s.confirmed.note}` : s.confirmed.note],
     approved: () => [[s.approved.owner && `For ${s.approved.owner}`, s.approved.due && `${s.approved.owner ? 'by' : 'By'} ${isoDay(s.approved.due)}`].filter(Boolean).join(', ')],
     done: () => [html(repairOf(s.done))],
-    checked: () => [s.checked.status === 'fixed' ? `It held${f.result?.ran ? ` for ${hoursOf(f.result.ran)}` : ''}${f.returned ? ', then it came back' : ''}` : 'It was still there'] };
+    checked: () => [s.checked.status === 'fixed' ? `${f.unsure ? 'Normal' : 'It held'}${f.result?.ran ? ` for ${hoursOf(f.result.ran)}` : ''}${f.returned ? ', then it came back' : ''}` : 'It was still there'] };
   return `<ol class="fdsteps" id="fdSteps">${STEPS.map((k, i) => {
     const is = k === now ? 'now' : k === stop ? 'stop' : cut >= 0 && i > cut ? 'none' : s[k] ? 'done' : 'none';
     const text = is === 'done' ? [`${dShort(s[k].at)}, ${s[k].by === 'You' ? 'you' : esc(s[k].by || 'someone')}`, ...tell[k]().filter(Boolean).map(x => x.html || esc(x))]
@@ -141,7 +141,7 @@ const ACT = {
     // Nothing after the repair can be read yet: no count to show.
     if (need == null) return `<h2>Halberd is checking the repair</h2><p>Nothing to do now. Halberd has no readings from after the repair yet. Once it has, it says whether the repair held.</p>${others(['fdRepair', 'More was done to it'])}`;
     return `<h2>Halberd is checking the repair</h2><p>Nothing to do now. Halberd reads ${hoursOf(need)}${ran ? ' more' : ''}, then says whether it held.${late}</p><div class="meter" role="progressbar" aria-label="Hours read after the repair" aria-valuemin="0" aria-valuemax="${Math.round(all)}" aria-valuenow="${Math.round(ran)}"><span style="width:${all ? (ran / all * 100).toFixed(1) : 0}%"></span></div><p class="small muted">${num(ran)} of ${hoursOf(all)} read</p>${others(['fdRepair', 'More was done to it'])}`; },
-  still: f => `<h2>The repair did not hold</h2><p>${repairOf(f.repairs.at(-1))}, on ${dShort(f.repairs.at(-1).at)}. ${f.returned ? 'The problem went away, then came back' : 'The readings after it still show the problem'}, so look for another cause.</p>${approveForm(f)}${others(['fdLeaveBtn', 'Leave it as it is'], ['fdRepair', 'It is already repaired again'])}${leaveForm}`,
+  still: f => `<h2>${f.unsure ? 'It stops more than normal again' : 'The repair did not hold'}</h2><p>${repairOf(f.repairs.at(-1))}, on ${dShort(f.repairs.at(-1).at)}. ${f.unsure ? UNSURE : `${f.returned ? 'The problem went away, then came back' : 'The readings after it still show the problem'}, so look for another cause.`}</p>${approveForm(f)}${others(['fdLeaveBtn', 'Leave it as it is'], ['fdRepair', 'It is already repaired again'])}${leaveForm}`,
   fixed: f => { const v = f.value; return `<h2>Fixed, and checked</h2><p>${f.result?.ran ? `The readings stayed normal for ${hoursOf(f.result.ran)} after the repair.` : 'The readings went back to normal after the repair.'}${v.verified ? ` It gained ${parts(v.verified.parts)}.` : ''}</p>
 <form id="fdWorthForm"><h3>What was it worth to you?</h3><label>In euro<input name="eur" type="number" min="0" step="1" inputmode="decimal" value="${v.confirmed?.eur ?? ''}"></label><label>How you know<input name="how" maxlength="200" autocomplete="off" placeholder="For example: a Saturday shift not needed" value="${esc(v.confirmed?.how || '')}"></label><p class="fderr" role="alert"></p><button type="submit">${v.confirmed ? 'Change the figure' : 'Save the figure'}</button></form>
 ${v.verified?.eur != null ? `<form id="fdCredit"><h3>How much of the gain is down to Halberd?</h3><label><span class="vh">Share</span><select name="share"><option value="">Choose a share</option>${SHARES.map(([s, w]) => `<option value="${s}"${v.credited?.share === s ? ' selected' : ''}>${w}</option>`).join('')}</select></label><p class="fderr" role="alert"></p><button type="submit" class="secondary">Save the share</button></form>` : ''}`; },
@@ -165,7 +165,7 @@ ${figure('credited', v.credited ? eur(v.credited.eur) : null, v.credited ? `${sh
 }
 function detailsHtml(f, list) {
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '', near = id => id && list.find(x => x.id === id), link = (x, w) => x ? `<li><a href="${hrefOf(x)}">${w}: ${esc(STATES[x.state].label)}</a><span class="small muted fdsub">${esc(began(x))}, lasted ${lasted(x)}</span></li>` : '';
-  const spent = d => [d.labourH != null && `${d.labourH} h of work`, d.partsEur != null && `${eur(d.partsEur)} of parts`].filter(Boolean).join(', '), more = link(near(f.before), 'The time before') + link(near(f.after), 'It came back');
+  const spent = d => [d.labourH != null && `${d.labourH} h of work`, d.partsEur != null && `${eur(d.partsEur)} of parts`].filter(Boolean).join(', '), more = link(near(f.before), 'The time before') + link(near(f.after), f.returned || !f.steps.done ? 'It came back' : 'The time after');
   return `<h2>Details</h2><dl class="hkv">${row(f.kind === 'machine' ? 'Machine' : 'Robot', `<a href="${robotHref(f)}">${esc(f.name)}</a>`)}${row('Check', esc(f.check))}${row('Began', esc(began(f)))}${row('Found', dShort(f.found))}${f.open && f.last >= end() - DAY / 2 ? '' : row(f.waits ? 'Last seen' : 'Last read', dShort(f.last - 1))}${row('How sure', esc(SURE[f.sure]))}</dl><p class="small muted fdhow">${esc(f.evidence)}. ${{ clear: 'The readings leave little doubt that something changed; what caused it is known once someone looks.', likely: 'Something probably changed. More hours will say.', early: 'A first sign. It may still pass.' }[f.sure]}</p>
 ${f.repairs.length ? `<h3>${f.repairs.length > 1 ? 'Repairs tried' : 'The repair'}</h3><ul class="fdtried">${f.repairs.map(d => `<li>${repairOf(d)}<span class="small muted fdsub">${[dShort(d.at), d.by && esc(d.by === 'You' ? 'you' : d.by), spent(d)].filter(Boolean).join(', ')}</span></li>`).join('')}</ul>` : ''}${more ? `<h3>The same problem on this robot</h3><ul class="fdtried">${more}</ul>` : ''}`;
 }

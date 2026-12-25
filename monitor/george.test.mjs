@@ -1175,6 +1175,10 @@ test('George says of a repair and of an old finding only what the record knows',
   assert.match(at('repair', { state: 'fixed', open: false, returned: null, result: { status: 'fixed', ran: null, need: 0 } }), /back to normal in the running hours I checked after it/);
   const back = { state: 'back', open: false, returned: { at: NOW - HOUR }, result: { status: 'fixed', ran: 48, need: 0 }, value: { ...f.value, verified: null } };
   assert.match(at('repair', back), /^No, it didn't last: grip time was back to normal in the 48 running hours I checked after it, then the problem came back\./); assert.doesNotMatch(at('repair', back), /Yes|gave back/);
+  // Repeated stops with no sign known: nothing is said of a sign, nor that they came back or held.
+  const stops = { check: 'Safety stops', cause: null, returned: null, result: { status: 'fixed', ran: 48, need: 0 } }, unsure = { ...stops, state: 'still', open: true, unsure: true };
+  assert.match(at('repair', { ...stops, state: 'fixed', open: false }), /^Yes, it held: the robot stopped no more than normal in the 48 running hours/);
+  for (const id of ['repair', 'problem']) { assert.match(at(id, unsure), /can't say whether it is the same problem or whether the repair held/, id); assert.doesNotMatch(at(id, unsure), /came back|Yes, it held|that sign|did not hold/, id); }
   assert.match(at('todo', back), /repaired and came back later/); assert.doesNotMatch(at('problem', back), /back to normal/);
   assert.match(at('repair', { state: 'checking', open: true, returned: null, result: { status: 'checking', ran: 0, need: null } }), /^Too early to say\. I need readings from after it/);
   assert.match(at('todo', { state: 'left', open: false, left: { why: 'x', by: 'Ann', at: NOW } }), /Ann decided to leave it as it is/);

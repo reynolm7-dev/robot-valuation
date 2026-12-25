@@ -26,7 +26,7 @@ import { ask, helpFirst, withNotes, sayName, modelOnly, oddly, overlap, noEcho, 
 import { shareNote } from './costs.mjs';
 import { shortName } from './say.mjs';
 import { METRIC_DEFS, fmtMetric } from './metrics.mjs';
-import { findFinding, waitsLine, SURE } from './ledger.mjs';
+import { findFinding, waitsLine, UNSURE, SURE } from './ledger.mjs';
 import { PHRASES } from './george-phrases.mjs';
 import { readingOf } from './steps.mjs';
 import { lostTime, NO_REASON, OFF, dayBeside, dayNamed, dayAsked, daysTo, worstSpell, longAsked, monthSpan } from './why.mjs';
@@ -430,7 +430,7 @@ function answer(turn, ctx = {}) {
   const stage = f => ({ new: 'Nobody has confirmed it yet.', confirmed: `${f.steps.confirmed?.by || 'Someone'} confirmed it. No repair is approved yet.`,
     approved: `${f.steps.approved?.by || 'Someone'} approved the repair on ${f.steps.approved ? dshort(f.steps.approved.at) : 'an earlier day'}${f.steps.approved?.owner ? ` and ${f.steps.approved.owner} has it` : ''}. Nobody has marked it done.`,
     checking: `${f.steps.done?.by || 'Someone'} marked it done on ${f.steps.done ? dshort(f.steps.done.at) : 'an earlier day'}. ${needs(f)} to check it.`,
-    still: f.returned ? 'It was repaired and went away, then it came back.' : 'It was repaired, but the readings still show it.' })[f.state] || '';
+    still: f.unsure ? UNSURE : f.returned ? 'It was repaired and went away, then it came back.' : 'It was repaired, but the readings still show it.' })[f.state] || '';
   const wrap = a => asset ? withNotes(a, ctx, asset.id) : a;
   // Nothing to report: said of the robots whose normal is known, and which ones are still being learned.
   const learn = list => { const t = learning(list, all, tz); return t ? [B('fact', t)] : []; }, calm = text => young.length && young.length === all.length ? learn(young) : [B('fact', text), ...learn(young)];
@@ -462,7 +462,7 @@ function answer(turn, ctx = {}) {
   if (id === 'task') {
     // The buttons are the ones on the finding's own page, stage by stage (findings-page.js, ACT).
     const f = openOnes[0], it = f && `Open the finding "${low(f.title)}"`, task = 'press Approve the repair: it becomes a task with an owner and a due date.', has = f?.steps.approved?.owner;
-    const how = f && ({ new: `${it}, say it is a real problem and press Save the answer. Then ${task}`, still: `The last repair did not hold. ${it} and ${task}`, checking: 'The repair is done, and Halberd is checking whether it held. There is nothing to hand over now.',
+    const how = f && ({ new: `${it}, say it is a real problem and press Save the answer. Then ${task}`, still: `${f.unsure ? '' : 'The last repair did not hold. '}${it} and ${task}`, checking: 'The repair is done, and Halberd is checking whether it held. There is nothing to hand over now.',
       approved: `It is a task already: ${has ? `${cap(has)} has it` : 'the repair is approved, with nobody named'}. When it is done, open the finding "${low(f.title)}" and press Record the repair.` }[f.state] || `${it} and ${task}`);
     return wrap(out({ q: asset ? `Give someone the job on ${name(asset)}` : QUESTIONS.task, finding: f?.id || null, blocks: [B('say', how || 'I suggest a job from what I find, and it becomes a task once a person approves it. You can also write your own on Tasks.'),
       B('say', 'I don\'t make or send tasks myself.')], next: [f ? { text: 'Open the finding', href: page(f) } : { text: 'Open Tasks', href: '#/tasks' }], follow: [askable('first'), askable('found')] }));
@@ -548,9 +548,9 @@ function answer(turn, ctx = {}) {
     if (!f) return out({ q: asset ? `Did the repair on ${name(asset)} work?` : QUESTIONS.repair, blocks: [B('fact', `No repair is recorded${asset ? ` on ${name(asset)}` : ' yet'}, so there is nothing to check.`, asset?.href), B('say', 'When someone marks a job done, I read the running hours after it and say whether it held.')], next: [{ text: 'Open Tasks', href: '#/tasks' }], follow: [askable('first'), askable('found')] });
     const r = all.find(x => x.id === f.subject), d = f.steps.done, what = `${d.by || 'Someone'} ${d.what === 'Task closed' ? 'closed the job' : d.what === 'Replaced a part' ? 'replaced a part' : low(d.what || 'repaired it')} on ${name(r || { name: f.name })} on ${day(d.at)}${d.note ? `: ${low(d.note).replace(/\.$/, '')}` : ''}.`;
     const again = f.after && F.find(x => x.id === f.after && x.open), v = f.value.verified, blocks = [];
-    const res = f.result, stops = f.check === 'Safety stops', normal = `${stops ? 'there were no more stops with that sign' : `${low(f.check)} was back to normal`} in the ${res?.ran ? pl(res.ran, 'running hour') : 'running hours'} I checked after it`;
-    blocks.push(B('calculated', f.returned ? (res?.status === 'fixed' ? `No, it didn't last: ${normal}, then the problem came back.` : 'No. The problem came back after it.')
-      : res?.status === 'fixed' ? `Yes, it held: ${normal}.` : !res || res.status === 'checking' ? `Too early to say. ${needs(f)} before I can tell.` : stops ? 'No. The robot went on stopping with the same sign after it.' : `No. The readings after it still show ${low(f.check)} away from normal.`, page(f)));
+    const res = f.result, stops = f.check === 'Safety stops', normal = `${stops ? (f.cause ? 'there were no more stops with that sign' : 'the robot stopped no more than normal') : `${low(f.check)} was back to normal`} in the ${res?.ran ? pl(res.ran, 'running hour') : 'running hours'} I checked after it`;
+    blocks.push(B('calculated', f.unsure ? UNSURE : f.returned ? (res?.status === 'fixed' ? `No, it didn't last: ${normal}, then the problem came back.` : 'No. The problem came back after it.')
+      : res?.status === 'fixed' ? `Yes, it held: ${normal}.` : !res || res.status === 'checking' ? `Too early to say. ${needs(f)} before I can tell.` : stops ? `No. The robot went on stopping ${f.cause ? 'with the same sign' : 'more than normal'} after it.` : `No. The readings after it still show ${low(f.check)} away from normal.`, page(f)));
     blocks.push(B('fact', what, page(f)));
     if (v?.parts > 0) blocks.push(B('calculated', `The faster pace gave back about ${pl(v.parts, 'part')}${v.eur ? `, worth ${eur(v.eur)},` : ''} in those hours.${f.cost?.eur != null || f.cost?.hours != null ? ` The repair took ${[f.cost.hours != null ? `${f.cost.hours} hours of work` : '', f.cost.eur != null ? `${eur(f.cost.eur)} of parts` : ''].filter(Boolean).join(' and ')}.` : ''}`, page(f)));
     if (again) blocks.push(B('fact', `It has been flagged again since ${day(again.from)}, so look at it once more.`, page(again)));

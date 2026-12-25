@@ -220,6 +220,13 @@ test('a repair whose problem came back did not hold, in the entry, the headline 
   assert.match(r.missed.join(' '), /1 repair did not hold/);
 });
 
+test('stops with no sign known, flagged again after a repair, are said to be neither held nor come back', () => {
+  const flags = [{ check: 'Safety stops', level: 'watch', detail: '3 safeguard stops' }], hs = Array.from({ length: 8 * 24 }, (_, i) => ((i >= 96 && i < 120) || i >= 188 ? hour(i, { findings: flags, stops: [0, 1, 2].map(k => ({ at: T0 + i * HOUR + k * 600, kind: 'Safeguard stop' })) }) : hour(i)));
+  const now = T0 + 8 * DAY, fixes = [{ serial: 'A1', checks: ['Safety stops'], l: 'watch', at: T0 + 5 * DAY, what: 'Fixture tightened', by: 'Ben' }];
+  const findings = ledger({ arms: [{ id: 'A1', name: 'Cell 1', hours: hs, events: [], weekly: flags, base: { cycleSeconds: 30 } }], fixes, now }), r = pilotReport({ robots: robotWith(hs), findings, window: trialWindow({ first: T0, now }), now, normal: { A1: 30 } }), text = htmlText(renderPilot(r, meta));
+  assert.match(text, /No sign is known for these stops, so Halberd can't say whether it is the same problem or whether the repair held/); assert.doesNotMatch(text, /came back|did not hold|Held:/i); assert.match(r.headline, /none has been shown to hold yet/);
+});
+
 test('findings that ran together may share a cause, and three are not called reached', () => {
   const checks = ['Cycle time', 'Grip time', 'Vacuum at pick'];
   const hours = Array.from({ length: 30 * 24 }, (_, i) => hour(i, { findings: checks.map(check => ({ check, level: i >= 8 * 24 ? 'watch' : 'ok', detail: '' })) }));

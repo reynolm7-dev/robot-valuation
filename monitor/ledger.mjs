@@ -25,7 +25,10 @@ import { checkRepair, wentAway } from './fixes.mjs';
 export const FINDINGS_MAX = 40;
 const DAY = 86400, HOUR = 3600, RANK = { ok: 0, watch: 1, act: 2 };
 const t = h => Date.parse(h.periodFrom) / 1000;
-const sameCause = (x, y) => !x?.cause || !y?.cause || (x.cause.sign === y.cause.sign && x.cause.joint === y.cause.joint);
+// Stops are the same problem only when both show the same known sign: where a sign isn't known, neither is whether they are.
+// mayBe also takes in the ones that can't be told apart, where nothing is claimed by it.
+const mayBe = (x, y) => !x?.cause || !y?.cause || (x.cause.sign === y.cause.sign && x.cause.joint === y.cause.joint);
+const sameCause = (check, x, y) => check !== 'Safety stops' || (!!x?.cause && !!y?.cause && mayBe(x, y));
 const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 export { findingId };
 
@@ -131,9 +134,10 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
   const take = (subject, e, a = null) => {
     const id = findingId(subject, e.check, e.from), mine = stored.filter(x => !used.has(x) && x.robot === subject && x.check === e.check && x.from <= e.last), last = x => x.snap?.last ?? x.from;
     // The same record: its own id, or one on this check whose time overlaps (the start moves when old hours drop off), or
-    // one that was open and that nothing read since shows back to normal before this began.
+    // one that was open and that nothing read since shows back to normal before this began. The hours held must reach back to when
+    // that one was last seen: without them, whether it went away in between isn't known, and this is a finding of its own.
     const s = stored.find(x => x.id === id && !used.has(x)) || mine.find(x => last(x) >= e.from - DAY)
-      || (a && mine.find(x => !x.left && x.answer !== 'wrong' && !ended(x.snap) && sameCause(x.snap, e) && !wentAway(a, { check: x.check, cause: x.snap?.cause, last: last(x) }, e.from).normal));
+      || (a && mine.find(x => !x.left && x.answer !== 'wrong' && !ended(x.snap) && (sameCause(e.check, x.snap, e) || (!x.snap?.cause && !e.cause)) && Math.min(...a.hours.map(t)) <= last(x) && !wentAway(a, { check: x.check, cause: x.snap?.cause, last: last(x) }, e.from).normal));
     if (s) used.add(s);
     return s || null;
   };
@@ -141,7 +145,7 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
     const mine = fixes.filter(f => f.serial === a.id);
     const { eps, stories } = armProblems(a, now, e => stored.some(s => s.robot === a.id && s.check === e.check && s.answer && s.from <= e.last && (s.snap?.last ?? s.from) >= e.from - DAY) || repairsOf(mine, tasksFor(work, a.id, e, Infinity), e, Infinity).length > 0);
     for (const e of eps) {
-      const later = eps.filter(x => x.check === e.check && x.from > e.from && sameCause(x, e)).sort((p, q) => p.from - q.from)[0];
+      const later = eps.filter(x => x.check === e.check && x.from > e.from && mayBe(x, e)).sort((p, q) => p.from - q.from)[0];
       const to = later ? later.from : Infinity;
       const s = take(a.id, e, { ...a, stories }), began = Math.min(e.from, s?.from ?? Infinity), whole = { ...e, from: began }, tasks = tasksFor(work, a.id, whole, to);
       const done = repairsOf(mine, tasks, whole, to), result = repairResult({ ...a, stories }, whole, s?.snap, done.at(-1), partsPerCycle);
@@ -156,13 +160,13 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
   }
   // Records whose readings have dropped out of the hourly data keep what was stored with them.
   for (const s of stored) if (!used.has(s)) {
-    const later = [...out, ...stored.map(x => ({ subject: x.robot, check: x.check, from: x.from, cause: x.snap?.cause }))].filter(x => x.subject === s.robot && x.check === s.check && x.from > s.from && sameCause(x, s.snap));
-    out.push(fromStored(s, [...arms, ...others].find(x => x.id === s.robot), eurPerPart, { work, fixes, to: Math.min(Infinity, ...later.map(x => x.from)), partsPerCycle }));
+    const later = [...out, ...stored.map(x => ({ subject: x.robot, check: x.check, from: x.from, cause: x.snap?.cause }))].filter(x => x.subject === s.robot && x.check === s.check && x.from > s.from && mayBe(x, s.snap));
+    out.push(fromStored(s, [...arms, ...others].find(x => x.id === s.robot), eurPerPart, { work, fixes, to: Math.min(Infinity, ...later.map(x => x.from)), next: Math.min(Infinity, ...later.filter(x => sameCause(s.check, x, s.snap)).map(x => x.from)), partsPerCycle }));
   }
   // The same problem on the same robot again: each record points at the one before and the one after it. Stops with another
   // sign are another problem, so they are not the one that came back.
   for (const f of out) {
-    const mine = out.filter(x => x.subject === f.subject && x.check === f.check && sameCause(x, f)).sort((a, b) => a.from - b.from), i = mine.indexOf(f);
+    const mine = sameAs(f, out), i = mine.indexOf(f);
     f.before = mine[i - 1]?.id || null; f.after = mine[i + 1]?.id || null;
     cameBack(f, mine);
   }
@@ -170,11 +174,21 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
   return out.sort((a, b) => (b.open - a.open) || (a.open ? RANK[b.level] - RANK[a.level] || order[a.state] - order[b.state] : 0) || b.from - a.from);
 }
 // The one rule for a repair that didn't last: the same problem was seen again after it, in the same record or as a later one
-// with the same cause that nobody called wrong. returned: { at } (null: when isn't known), or null. A repair that came back
+// with the same cause that nobody called wrong. While the later one is known it decides; the copy kept with this one is read only
+// when it no longer is. It has no time limit, on purpose: that errs on the side of claiming less. returned: { at } (null: when isn't known), or null. A repair that came back
 // did not hold, so it gained nothing. The report, the Findings pages, George, the weekly note and the scorecard all read this.
+// Stops with no sign known that are flagged again after a check that held say neither that it held nor that it came back: unsure.
+const sameAs = (f, list) => list.filter(x => x.id === f.id || (x.subject === f.subject && x.check === f.check && sameCause(f.check, x, f))).sort((a, b) => a.from - b.from);
+function returnedOf(f, mine) {
+  const fix = f.steps.done; if (!fix) return null;
+  if (f.back) return f.unsure ? null : { at: null };
+  const later = mine.filter(x => x.from > f.from && x.from >= fix.at), real = later.find(x => x.state !== 'wrong'), kept = f.old && sameRepair(f.stored.snap, fix) ? f.stored.snap.back : undefined;
+  if (real) return { at: real.from };
+  return kept === undefined || (kept != null && later.some(x => x.from < kept + DAY && x.last >= kept)) ? null : { at: kept };
+}
 function cameBack(f, mine) {
-  const fix = f.steps.done, later = fix && mine.find(x => x.from > f.from && x.from >= fix.at && x.state !== 'wrong' && sameCause(x, f));
-  f.returned = !fix ? null : f.back ? { at: null } : later ? { at: later.from } : f.old && f.stored.snap?.back !== undefined && sameRepair(f.stored.snap, fix) ? { at: f.stored.snap.back } : null;
+  f.unsure = f.back && f.check === 'Safety stops' && !f.cause;
+  f.returned = returnedOf(f, mine);
   if (f.returned && (f.state === 'fixed' || f.state === 'checking')) Object.assign(f, { state: 'back', open: false, level: 'ok', value: { ...f.value, verified: null, credited: null } });
 }
 // The same rule for a repair as it was written down, for the lists that start from repairs.
@@ -243,14 +257,14 @@ function build({ subject, name, area, kind, e, s, began = e.from, tasks, done, r
 // A finding someone answered that the hours and stops held no longer show as one: what was stored with it, and the tasks and
 // repairs recorded since. What is held after it was last seen decides where it stands, where that is enough: back to normal,
 // or its repair checked. Where it isn't, it keeps the state people gave it, and stays open if it was; waits says why.
-function fromStored(s, asset, eurPerPart, { work, fixes, to, partsPerCycle }) {
+function fromStored(s, asset, eurPerPart, { work, fixes, to, next, partsPerCycle }) {
   const p = s.snap || {}, text = textFor(s.check, { cause: p.cause, detail: p.fact }), last = p.last ?? s.from, shut = ended(p);
   const a = asset?.days ? asset : asset?.hours ? { ...asset, stories: asset.stories || (asset.events || []).map(e => ({ ...stopStory(e), id: e.id ?? null })) } : null;
   const e = { check: s.check, from: s.from, last, open: !shut, worst: p.worst || 'watch', cause: p.cause || null };
   const tasks = tasksFor(work, s.robot, e, to), seen = repairsOf(fixes.filter(f => f.serial === s.robot), tasks, e, to), go = tasks.at(-1) || null;
   const repairs = p.done && !seen.some(r => Math.abs(r.at - p.done.at) < HOUR) ? [p.done, ...seen].sort((a, b) => a.at - b.at) : seen, fix = repairs.at(-1) || null;
   const result = repairResult(a, e, p, fix, partsPerCycle);
-  const since = !a ? { normal: false, last, need: null } : a.days ? dayAway(a.days, s.check, last) : wentAway(a, { check: s.check, cause: p.cause, last });
+  const since = !a ? { normal: false, last, need: null } : a.days ? dayAway(a.days, s.check, last) : wentAway(a, { check: s.check, cause: p.cause, last }, next);
   const confirmed = s.answer && s.answer !== 'wrong' ? { at: s.at, by: s.by, note: s.cause || '', partly: s.answer === 'partly' } : null, asked = go?.state === 'open' && (!fix || go.at > fix.at);
   const state = s.answer === 'wrong' ? 'wrong' : s.left ? 'left' : fix ? (asked ? 'approved' : !result || result.status === 'checking' ? 'checking' : result.status === 'fixed' ? 'fixed' : 'still')
     : shut || since.normal ? 'gone' : asked ? 'approved' : confirmed ? 'confirmed' : 'new';
@@ -262,7 +276,7 @@ function fromStored(s, asset, eurPerPart, { work, fixes, to, partsPerCycle }) {
   return { id: s.id, subject: s.robot, name: asset?.name || p.name || s.robot, area: asset?.area || null, kind: asset?.kind || 'arm', check: s.check, title: text.title, why: text.why, next: text.next,
     from: s.from, found: p.found ?? s.from, last: Math.max(last, since.last), cut: false, level: open ? p.worst || 'watch' : 'ok', worst: p.worst || 'watch', fact: p.fact || '', now: '', seen: false, state, open, back: false, sure: p.sure || 'early', evidence: p.evidence || '',
     hours: null, judged: null, stops: null, cause: p.cause || null, days: null,
-    waits: open && !fix ? { held: from == null ? !!a : last > from, again, need: since.need ?? null } : null,
+    waits: open && !fix ? { held: from == null ? !!a : last > from, again, need: since.need ?? null, later: next < Infinity } : null,
     steps: { found: { at: p.found ?? s.from, by: 'Halberd' }, confirmed, approved, done: fix, checked },
     repairs, result: result ? { status: result.status, need: result.need ?? 0, ran: result.ran ?? null, to: result.to ?? null, gain: result.gain ?? null, again: result.again ?? null, unread: !!result.unread, checks: result.checks || [] } : fix ? { status: 'checking', need: null, ran: 0, to: null, gain: null, again: null, checks: [] } : null, cost: null,
     value: { estimated: p.parts == null ? null : { parts: p.parts, eur: eurPerPart > 0 ? Math.round(p.parts * eurPerPart) : null, slower: p.slower ?? null, seconds: p.seconds ?? null }, confirmed: s.worth || null, verified,
@@ -279,10 +293,14 @@ function dayAway(days, check, last) {
 // the report. '' for any other. dateOf: how the reader writes a day.
 export function waitsLine(f, dateOf) {
   const w = f.waits; if (!w) return '';
+  if (w.later && !w.again) return `${w.held ? '' : 'The readings it was seen in are no longer held. '}It was found again later, as a finding of its own.`;
   const read = w.need ? `Halberd needs about ${w.need} more running hour${w.need === 1 ? '' : 's'} to say whether it still happens.` : 'There are too few days of readings since then to say whether it still happens.';
   if (w.again) return `${w.held ? '' : 'The readings it was first seen in are no longer held. '}It was seen again on ${dateOf(f.last - 1)}, so it isn't back to normal.`;
   return w.held ? `The readings since ${dateOf(f.last)} have not shown it, but there are too few to call it normal. ${read}` : `The readings it was seen in are no longer held. ${read}`;
 }
+
+// What is said of a repair of stops with no sign known, when the robot stops more than normal again (f.unsure).
+export const UNSURE = 'The robot stops more than normal again. No sign is known for these stops, so Halberd can\'t say whether it is the same problem or whether the repair held.';
 
 // Findings still open that this week's readings no longer flag, in the shape of the floor's issues (issues.mjs), so the inbox
 // and George go on naming them. One being checked asks nothing of anyone.
@@ -316,12 +334,19 @@ export function findFinding(list, id) {
 const snapOf = f => ({ name: clean(f.name, 60), found: f.found, last: f.last, worst: f.worst, state: f.state, fact: clean(f.fact, 160), sure: f.sure, evidence: clean(f.evidence, 60),
   ...(f.cause && { cause: f.cause }), ...(f.value.estimated?.parts != null && { parts: f.value.estimated.parts, ...(f.value.estimated.slower != null && { slower: f.value.estimated.slower }), ...(f.value.estimated.seconds != null && { seconds: f.value.estimated.seconds }) }), ...(f.result?.gain != null && { gain: f.result.gain, ran: f.result.ran }),
   ...(f.steps.approved && { approved: (({ task, ...x }) => x)(f.steps.approved) }), ...(f.steps.done && { done: { ...f.steps.done, note: clean(f.steps.done.note, 120) } }), ...(f.steps.checked && { checked: f.steps.checked }), ...(f.returned && { back: f.returned.at }) });
+// A kept copy says whether the repair came back by the answers as they are now, this one included, so it can't go stale.
+function copyOf(f, list, { back, ...snap } = {}) {
+  if (!f.steps.done) return { ...snap, ...(back !== undefined && { back }) };
+  const r = returnedOf(f, sameAs(f, list)), held = snap.state === 'fixed' || snap.state === 'checking' || snap.state === 'back';
+  return { ...snap, ...(held && { state: r ? 'back' : snap.checked?.status === 'fixed' ? 'fixed' : 'checking' }), ...(r && { back: r.at }) };
+}
 // Writes one person's entry, and refreshes the kept copy of the readings on every stored record we can still read.
 function put(list, f, change, all = []) {
   const old = list.find(x => x.id === f.stored?.id) || { id: f.id, robot: f.subject, check: f.check, from: f.from };
   const entry = { ...old, ...change, snap: snapOf(f) };
   for (const k of Object.keys(entry)) if (entry[k] === undefined) delete entry[k];
-  const rest = list.filter(x => x.id !== old.id).map(x => { const y = all.find(z => z.stored?.id === x.id && !z.old); return y ? { ...x, snap: snapOf(y) } : x; });
+  const now = all.map(z => (z.id !== f.id ? z : { ...z, state: entry.answer === 'wrong' ? 'wrong' : z.state === 'wrong' ? 'new' : z.state }));
+  const rest = list.filter(x => x.id !== old.id).map(x => { const y = now.find(z => z.stored?.id === x.id); return !y ? x : y.old ? { ...x, snap: copyOf(y, now, x.snap) } : { ...x, snap: copyOf(y, now, snapOf(y)) }; });
   return [entry, ...rest].slice(0, FINDINGS_MAX);
 }
 const who = by => clean(by, 80) || 'Someone';
