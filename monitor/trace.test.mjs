@@ -73,6 +73,11 @@ test('days the stop records do not reach are left out, not shown as days without
   assert.equal(x.days.length, 8); assert.ok(x.days[0].at <= began - 2 * DAY);
 });
 
+test('a closed stop finding older than the stop records has nothing to draw', () => {
+  const g = f({ check: 'Safety stops', cause: { kind: 'Protective stop', sign: 'speed' }, stops: [], open: false, last: began + 2 * DAY });
+  assert.equal(traceFor(g, { ...arm, now: began + 30 * DAY, stories: [], stopsSince: began + 16 * DAY }), null);
+});
+
 test('a machine is read once a day: its signal, its alarms, or the share of its time it waited', () => {
   const mh = (from, o) => ({ periodFrom: iso(from), machine: { id: 'mill', kind: 'cnc', name: 'Mill' }, summary: { minutes: 60, states: { running: 50, starved: 10, ...o.states }, cycles: 10, alarms: o.alarms || [], signals: { spindleLoad: o.load ?? 50 } } });
   const alarm = (from, code, text) => ({ at: from + 60, code, text, seconds: 40 });
