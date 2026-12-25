@@ -17,12 +17,23 @@ test('a fall names where it happened', () => {
 
 test('counts the jobs in words and says which comes first', () => {
   const s = noteSummary({ changed: changed(10, 10, [asset('Cell 1', 0, null)]), waiting: [{ title: 'Cell 3: deburr and pack: safety stops' }, { title: 'Cell 2: mill tending has spare time' }] });
-  assert.equal(s, 'Output is level with last week. George suggests two jobs: start with Cell 3: deburr and pack, safety stops.');
+  assert.equal(s, 'Output is level with last week. George suggests two jobs, the first about Cell 3: deburr and pack, safety stops.');
 });
 
 test('one job and no week to compare', () => {
-  const s = noteSummary({ changed: null, waiting: [{ title: 'Cell 2: mill tending has spare time' }] });
-  assert.equal(s, 'There is not a full week to compare yet, so this note starts with what needs a decision. George suggests one job: Cell 2: mill tending has spare time.');
+  const s = noteSummary({ changed: null, waiting: [{ kind: 'opportunity', title: 'Cell 2: mill tending has spare time' }] });
+  assert.equal(s, 'There is not a full week to compare yet, so this note starts with what needs a decision. George suggests one job, because Cell 2: mill tending has spare time.');
+});
+
+test('the job that comes first is said as a sentence, whatever it is about', () => {
+  const says = (...waiting) => noteSummary({ changed: null, early: 'So far.', waiting }).replace('So far. ', '');
+  const pal = { kind: 'maintenance', title: 'It raises more alarms than normal, End-of-line palletiser', says: 'It raises more alarms than normal', name: 'End-of-line palletiser' };
+  const order = { kind: 'order', title: 'Housings will be late at this pace' }, line = { kind: 'priority', title: 'Line A is 12% below target' };
+  assert.equal(says(pal), 'George suggests one job, on End-of-line palletiser because it raises more alarms than normal.');
+  assert.equal(says(pal, order), 'George suggests two jobs, the first on End-of-line palletiser because it raises more alarms than normal.');
+  assert.equal(says({ ...pal, says: 'The gripper is slow to close', name: 'Cell 1: load press' }), 'George suggests one job, on Cell 1: load press because the gripper is slow to close.');
+  assert.equal(says(order), 'George suggests one job, because Housings will be late at this pace.');
+  assert.equal(says(line, order), 'George suggests two jobs, the first because Line A is 12% below target.');
 });
 
 test('never invents a cause it was not given', () => {
@@ -69,6 +80,6 @@ test('leads with finished parts when the site counts them, not with every robot\
 test('before there are two weeks to compare, the note says what it does know', () => {
   const early = '608 parts so far today. I\'m still learning what normal looks like for Cell 2. Findings start on Thursday 24 December.';
   assert.equal(noteSummary({ changed: null, early }), `${early} No job is suggested right now.`);
-  assert.match(noteSummary({ changed: null, early, waiting: [{ title: 'Cell 2: safety stops' }] }), /24 December\. George suggests one job: Cell 2: safety stops\.$/);
+  assert.match(noteSummary({ changed: null, early, waiting: [{ title: 'Cell 2: safety stops' }] }), /24 December\. George suggests one job, about Cell 2: safety stops\.$/);
   assert.match(noteSummary({ changed: null }), /^There is not a full week to compare yet/);
 });

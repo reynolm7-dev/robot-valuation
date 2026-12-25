@@ -4,7 +4,8 @@
 //   Cell 1 (UR10e, lathe): runs a lights-out night shift; its gripper is slowing down this last week. It slowed once
 //     before, 18 to 12 days ago, with missed grips costing cycles, until Maintenance replaced its air regulator: the
 //     demo's checked fix (see fixes below).
-//   Cell 2 (UR10e, mill): the shoulder joint's current rises about 3% a week (wear), and it holds the line up.
+//   Cell 2 (UR10e, mill): the shoulder joint's current rises about 3% a week (wear), and it holds the line up. Its gripper
+//     slowed too, 27 to 21 days ago, until its fingers were replaced: the demo's repair that held.
 //   Cell 3 (UR5e, deburr and pack): repeated protective stops with an elbow current jump; slow hours make more rejects.
 //   Every site: the week before last lost most of a Tuesday and Wednesday to a material shortage, so week-on-week
 //   figures move.
@@ -31,8 +32,8 @@ export const DEMO_SETTINGS = {
 };
 
 const SHOP_ROBOTS = [
-  { serial: '20235300101', model: 'UR10e', cycle: 62, night: true, payload: 4.2, amps: [1.1, 5.2, 3.6, 0.8, 0.25, 0.2], watts: [310, 95], grip: true, gripFix: { from: 18, at: 12 } },
-  { serial: '20235300102', model: 'UR10e', cycle: 88, payload: 6.5, amps: [1.3, 6.1, 4.0, 0.9, 0.3, 0.2], watts: [330, 95], wear: 0.03, share: [0.9, 0.98] },
+  { serial: '20235300101', model: 'UR10e', cycle: 62, night: true, payload: 4.2, amps: [1.1, 5.2, 3.6, 0.8, 0.25, 0.2], watts: [310, 95], grip: true, slowsAgain: true, gripFix: { from: 18, at: 12, note: 'The gripper\'s air regulator was sticking. Replaced it.', labourH: 1.5, partsEur: 165 } },
+  { serial: '20235300102', model: 'UR10e', cycle: 88, payload: 6.5, amps: [1.3, 6.1, 4.0, 0.9, 0.3, 0.2], watts: [330, 95], wear: 0.03, share: [0.9, 0.98], grip: true, gripFix: { from: 27, at: 21, note: 'The gripper\'s fingers were worn and slipped on the part. Replaced both.', labourH: 1, partsEur: 90 } },
   { serial: '20225300417', model: 'UR5e', cycle: 41, payload: 1.2, amps: [0.5, 3.4, 2.3, 0.4, 0.1, 0.08], watts: [170, 70], vacuum: true, collisions: true, partsLog: true },
 ];
 
@@ -122,7 +123,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
   const at = t => { const p = Object.fromEntries(local.formatToParts(new Date(t * 1000)).map(x => [x.type, x.value])); return { wd: p.weekday, h: +p.hour }; };
   const hours = [], events = [], parts = [], quality = [], fixes = [], work = [], said = [];
   for (const R of ROBOTS) {
-    const rand = rng(+R.serial.slice(-5));
+    const rand = rng(+R.serial.slice(-5)), own = rng(+R.serial.slice(-5) + 1);
     const robot = { model: R.model, serial: R.serial, software: 'PolyScope 5.15' };
     // The hours this robot runs: weekdays on Early and Late, and Cell 1 also on weeknights.
     const slots = [];
@@ -141,7 +142,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
     const mine = [];
     // An earlier gripper slowdown, fixed on a weekday morning `at` days before the end (the first slot from 08:00).
     const fixAt = R.gripFix ? slots.find(x => x.t >= end - R.gripFix.at * DAY && x.h >= 8 && x.h < 14)?.t : null;
-    // That finding is the demo's finished example: the cell lead confirmed it and the plant manager approved the repair the
+    // That finding is one of the demo's finished examples: the cell lead confirmed it and the plant manager approved the repair the
     // working day before. Roles, never names.
     if (fixAt) {
       const seen = slots.filter(x => x.h === 9 && x.t < fixAt - 12 * HOUR).at(-1).t + 40 * 60, id = findingId(R.serial, 'Grip time', seen), day = id.split(':').at(-1), text = textFor('Grip time');
@@ -150,7 +151,7 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
       work.push({ id: task, title: `${text.title}, ${name}`, action: text.next, href: `#/finding/${encodeURIComponent(id)}`, source: 'person', by: 'Plant manager', at: seen + 95 * 60, state: 'done', owner: 'Maintenance',
         due: new Date(fixAt * 1000).toISOString().slice(0, 10), issue: `${R.serial}:Grip time`, closedBy: 'Maintenance', closedAt: fixAt, demo });
       fixes.push({ id: `demo-fix-${R.serial}-${day}`, key: `r:${R.serial}`, serial: R.serial, checks: ['Grip time'], l: 'act', what: 'Replaced a part',
-        note: 'The gripper\'s air regulator was sticking. Replaced it.', by: 'Maintenance', at: fixAt, labourH: 1.5, partsEur: 165, task, demo });
+        note: R.gripFix.note, by: 'Maintenance', at: fixAt, labourH: R.gripFix.labourH, partsEur: R.gripFix.partsEur, task, demo });
     }
     // The program loaded: two part programs swapped each week, and, on the robot whose stops start in the last week,
     // a revised program loaded at the start of that week (the stops follow the change).
@@ -166,15 +167,16 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
       // the scorecard has a real change to show: last week against the one before is better, and the daily lines dip.
       if (lastDays > 7 && lastDays <= 14 && !night && (wd === 'Tue' || wd === 'Wed')) share *= 0.62;
       const slow = R.vacuum && rand() < 0.15 ? 1.09 : 1;            // Cell 3: a worn fixture makes some hours slow
-      // Cell 1's earlier slowdown: grips take longer and missed grips are retried, up to 6% slower cycles at its worst.
+      // An earlier slowdown: grips take longer and missed grips are retried, up to 6% slower cycles at its worst.
       const ramp = fixAt && t < fixAt && lastDays <= R.gripFix.from ? Math.min(1, (R.gripFix.from - lastDays) / (R.gripFix.from - R.gripFix.at)) : 0;
       const cs = R.cycle * (1 + (rand() - 0.5) * 0.03) * slow * (1 + 0.06 * ramp);
-      const n = Math.max(1, Math.floor(HOUR * share / cs));
+      const n = Math.max(1, Math.floor(HOUR * share / cs)), draws = R.slowsAgain ? n : Math.max(1, Math.floor(HOUR * share / (cs / (1 + 0.06 * ramp))));
       const wear = R.wear ? 1 + R.wear * Math.max(0, weeksIn - 0.4) : 1;
       const cycles = [];
-      for (let i = 0; i < n; i++) {
-        const sec = cs * (1 + (rand() - 0.5) * 0.02);
-        cycles.push([r3(t + i * cs + 5), r3(sec), ...R.amps.map((a, j) => r3(a * (j === 1 ? wear : 1) * (1 + (rand() - 0.5) * 0.04)))]);
+      for (let i = 0; i < draws; i++) {   // as many draws as at its normal pace, so this story moves no other number of the demo
+        const sec = cs * (1 + (rand() - 0.5) * 0.02), c = [r3(t + i * cs + 5), r3(sec), ...R.amps.map((a, j) => r3(a * (j === 1 ? wear : 1) * (1 + (rand() - 0.5) * 0.04)))];
+        if (i >= n) continue;
+        cycles.push(c);
         if (R.partsLog && t >= end - 3 * DAY) {                          // the parts log covers Cell 3's last 3 days
           const id = `DP-${new Date((t + i * cs) * 1000).toISOString().slice(2, 10).replace(/-/g, '')}-${String(parts.length + 1).padStart(5, '0')}`;
           parts.push([id, 'Cell 3', new Date((t + i * cs + 5) * 1000).toISOString(), new Date((t + i * cs + 5 + sec) * 1000).toISOString()]);
@@ -193,7 +195,8 @@ export function demoSite({ now = Date.now() / 1000, weeks = 6, factory = 'shop' 
       // Power while moving follows the joints' current above idle: a wearing shoulder draws more, so the arm uses more.
       const amps = R.amps.reduce((x, y) => x + y, 0), pull = (amps + R.amps[1] * (wear - 1)) / amps;
       const [wOn, wIdle] = [R.watts[1] + (R.watts[0] - R.watts[1]) * pull, R.watts[1]];
-      const grips = R.grip ? cycles.map(() => r3((0.21 + 0.15 * ramp + (lastDays < 8 ? 0.13 * (8 - lastDays) / 8 : 0)) * (1 + (rand() - 0.5) * 0.08))) : null;
+      const vary = R.slowsAgain ? rand : own;
+      const grips = R.grip ? cycles.map(() => r3((0.21 + 0.15 * ramp + (R.slowsAgain && lastDays < 8 ? 0.13 * (8 - lastDays) / 8 : 0)) * (1 + (vary() - 0.5) * 0.08))) : null;
       const vac = R.vacuum ? cycles.map(() => r3(0.8 - 0.03 * weeksIn / weeks - (R.vacDrop || 0) * weeksIn / weeks + (rand() - 0.5) * 0.02)) : null;
       const heat = R.hot ? R.hot * weeksIn / weeks * (h >= 14 && h < 22 ? 1 : 0.55) : 0;
       const hot = [33, 36 + (R.wear ? 6 * weeksIn / weeks : 0) + heat, 35, 32, 31, 30].map(v => r3(v + (night ? -2 : 0) + rand() * 2));

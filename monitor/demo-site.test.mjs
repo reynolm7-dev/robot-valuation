@@ -83,14 +83,27 @@ test('one finding in the machine shop shows the whole way, from the first readin
   // Weekday mornings, nights and a Sunday: the demo is made for the hour it is opened.
   for (const day of [0, 1, 2.6, 3.4, 5.9, 8.2, 10.5, 12.1]) {
     const x = demoSite({ now: Date.UTC(2026, 11, 8, 17) / 1000 + day * 86400 }), r = byRobot(x.hours, x.events).find(y => y.serial === '20235300101'), a = analyseRobot({ hours: r.hours, events: r.events, site });
-    const list = ledger({ arms: [{ id: r.serial, name: 'Cell 1', hours: r.hours, events: r.events, weekly: a.findings, base: a.base }], work: x.work, fixes: x.fixes, stored: x.findings, now: Math.max(...r.hours.map(h => Date.parse(h.periodTo) / 1000)) });
-    const f = list.find(y => y.state === 'fixed'), at = STEPS.map(k => f?.steps[k]?.at);
-    assert.ok(f, `day ${day}: ${list.map(y => `${y.check} ${y.state}`)}`); assert.equal(f.check, 'Grip time');
+    const list = ledger({ arms: [{ id: r.serial, name: 'Cell 1', hours: r.hours, events: r.events, weekly: a.findings, base: a.base }], work: x.work, fixes: x.fixes, stored: x.findings.filter(y => y.robot === r.serial), now: Math.max(...r.hours.map(h => Date.parse(h.periodTo) / 1000)) });
+    // The repair held for its check, then the gripper slowed again: every step is there, and it is listed as one that came back.
+    const f = list.find(y => y.returned), at = STEPS.map(k => f?.steps[k]?.at);
+    assert.ok(f, `day ${day}: ${list.map(y => `${y.check} ${y.state}`)}`); assert.deepEqual([f.check, f.state, f.steps.checked.status, f.value.verified], ['Grip time', 'back', 'fixed', null]);
     assert.ok(at.every(t => t > 0), `day ${day}: a step is missing, ${at}`); assert.deepEqual([...at].sort((p, q) => p - q), at, `day ${day}: the steps are out of order`);
     assert.deepEqual([f.steps.confirmed.by, f.steps.approved.by, f.steps.approved.owner, f.steps.done.by], ['Cell lead', 'Plant manager', 'Maintenance', 'Maintenance']);
     assert.equal(list.filter(y => y.stored).length, 1, 'the answer is about this finding only');
   }
   assert.equal(demoSite({ now: Date.UTC(2026, 11, 8, 17) / 1000, factory: 'packing' }).work.length, 0);
+});
+
+test('another shows a repair that held, with the pace it gave back, whenever the demo is opened', () => {
+  for (const day of [0, 1, 2.6, 3.4, 5.9, 8.2, 10.5, 12.1]) {
+    const x = demoSite({ now: Date.UTC(2026, 11, 8, 17) / 1000 + day * 86400 }), r = byRobot(x.hours, x.events).find(y => y.serial === '20235300102'), a = analyseRobot({ hours: r.hours, events: r.events, site });
+    const now = Math.max(...r.hours.map(h => Date.parse(h.periodTo) / 1000)), list = ledger({ arms: [{ id: r.serial, name: 'Cell 2', hours: r.hours, events: r.events, weekly: a.findings, base: a.base }], work: x.work, fixes: x.fixes, stored: x.findings.filter(y => y.robot === r.serial), now });
+    const f = list.filter(y => y.check === 'Grip time'), g = f[0], at = STEPS.map(k => g?.steps[k]?.at);
+    assert.deepEqual(f.map(y => [y.state, y.open, !!y.returned, !!y.unsure]), [['fixed', false, false, false]], `day ${day}`);
+    assert.ok(at.every(t => t > 0) && g.from > now - 28 * 86400, `day ${day}: every step, inside a four-week trial`); assert.deepEqual([...at].sort((p, q) => p - q), at);
+    assert.ok(g.value.verified?.parts > 0, `day ${day}: ${JSON.stringify(g.value.verified)}`);
+    assert.equal(list.filter(y => y.stored).length, 1);
+  }
 });
 
 test('what someone did in the demo stays, and its own examples follow the day it is opened', () => {

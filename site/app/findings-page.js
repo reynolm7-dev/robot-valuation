@@ -3,15 +3,17 @@
 // confirmed, approved, done and checked are separate steps, each with who and when, so an approval never reads as a repair.
 // Approving makes a task for a person on Tasks; nothing is sent to a robot. An id is a finding's own, or "robot:check".
 import { state, page, pageHead, busy, say, num, eur, myName, dataEnd, isoDay, eurPart, analysis, trialData, askGeorge, frameSections } from './app.js';
-import { allRows, learnNote, dShort, fleetEnd, nw, nwc, pl, esc, LEVEL, DAY } from './command.js';
+import { allRows, learnNote, dShort, fleetEnd, nw, nwc, pl, esc, LEVEL, DAY, ifHere } from './command.js';
+import { PAST } from './work-page.js';
 import { mark } from './marks.js';
 import { saveList } from './data.js';
 import { machineHref } from './machines-ui.js';
-import { siteFindings, storiesOf } from './findings.js';
-import { askRepair, logSubject } from './repair.js';
+import { siteFindings, storiesOf, stopsSince } from './findings.js';
+import { askRepair, logSubject, asKept } from './repair.js';
+import { myLimit, COST_FIELD } from './limit.js';
 import { downloadFile, csvText } from './download.js';
-import { findFinding, nextOf, STATES, STEPS, SURE, ANSWERS, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, ledgerRows } from './engine/ledger.js';
-import { addTask, takeBack } from './engine/work.js';
+import { findFinding, nextOf, waitsLine, unsureLine, STATES, STEPS, SURE, ANSWERS, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, ledgerRows } from './engine/ledger.js';
+import { addTask, takeBack, openFor } from './engine/work.js';
 import { readingOf } from './engine/steps.js';
 import { traceFor } from './engine/trace.js';
 import { traceChart } from './engine/tracechart.js';
@@ -31,7 +33,7 @@ function standing(f) {
   const l = !f.open ? (f.state === 'fixed' || f.state === 'gone' ? 'ok' : 'none') : f.state === 'checking' ? 'learning' : f.level;
   return { l, state: STATES[f.state].label, level: f.open && f.state !== 'checking' && f.level !== 'ok' ? LEVEL[f.level] : '' };
 }
-const lasted = f => { const d = Math.max(1, Math.round(((f.open ? end() : f.last) - f.from) / DAY)); return `${num(d)} ${pl(d, 'day', 'days')}`; };
+const lasted = f => { const d = Math.max(1, Math.round(((f.open && !f.waits ? end() : f.last) - f.from) / DAY)); return `${num(d)} ${pl(d, 'day', 'days')}`; };
 const began = f => `${dShort(f.from)}${f.cut ? ' or earlier' : ''}`;
 // The four kinds of figure. They measure different things, so they stand side by side and are never added up.
 const KIND = { estimated: ['Estimated', 'b-estimated'], confirmed: ['Confirmed', 'b-rec'], verified: ['Verified', 'b-measured'], credited: ['Credited', 'b-calculated'] };
@@ -48,20 +50,20 @@ function leadOf(list, T, learning) {
   if (!list.length) return learning ? 'Halberd is learning what normal looks like here. What moves away from it will be listed on this page.' : 'Nothing has moved away from normal since Halberd started watching.';
   if (!open.length) return `${win}Nothing is open.`;
   const one = open.length === 1, only = one && { approved: 'its repair is approved and waiting to be done', checking: 'Halberd is checking its repair' }[open[0].state];
-  return `${win}${nwc(open.length)} ${pl(open.length, 'finding is', 'findings are')} open${only ? `, and ${only}` : one ? `: ${nextOf(open[0]).text.replace(/^./, c => c.toLowerCase())}`
+  return `${win}${nwc(open.length)} ${pl(open.length, 'finding is', 'findings are')} open${only ? `, and ${only}` : one && nextOf(open[0]) ? `: ${nextOf(open[0]).text.replace(/^./, c => c.toLowerCase())}`
     : act ? `: start with the ${act === 1 ? 'one' : nw(act)} marked Act now` : asked.length ? `, and ${nw(asked.length)} ${pl(asked.length, 'needs', 'need')} a decision` : ', and none needs a decision from you'}.`;
 }
 const worthCell = f => { const k = ['verified', 'confirmed', 'estimated'].find(x => f.value[x] && (x !== 'estimated' || f.value[x].parts != null)), v = k && f.value[k];
   if (!k) return '<span class="muted">Not estimated</span>';
   return `${k === 'estimated' ? lossOf(v) : money(v)}<span class="small muted fdsub">${KIND[k][0]}${v.parts > 0 && v.eur > 0 ? `, ${parts(v.parts)}` : ''}</span>`; };
 function nextCell(f) {
-  const n = nextOf(f); if (!n) { const why = f.wrong?.why || f.left?.why; return `<span class="muted">Nothing more to do</span>${why ? `<span class="small muted fdsub">${esc(why)}</span>` : ''}`; }
+  const n = nextOf(f); if (!n) { const why = f.wrong?.why || f.left?.why || ((f.returned || f.waits?.later) && 'It came back later, as a finding of its own'); return `<span class="muted">Nothing more to do</span>${why ? `<span class="small muted fdsub">${esc(why)}</span>` : ''}`; }
   const who = n.who === 'you' ? '' : n.who === 'halberd' ? 'Nothing for you to do' : [n.owner || 'Nobody named', n.due && `by ${isoDay(n.due)}`].filter(Boolean).join(', ');
   return `${n.who === 'you' ? `<b>${esc(n.text)}</b>` : esc(n.text)}${who ? `<span class="small muted fdsub">${esc(who)}</span>` : ''}`;
 }
 const rowHtml = f => { const s = standing(f);
   return `<tr><td><a class="rowlink" href="${hrefOf(f)}"><b>${esc(f.title)}</b></a><span class="small muted fdsub">${esc(f.name)}</span></td><td><span class="fdst">${mark(s.l)}${esc(s.level || s.state)}</span>${s.level ? `<span class="small muted fdsub">${esc(s.state)}</span>` : ''}</td>
-<td>${esc(began(f))}<span class="small muted fdsub">${f.open ? '' : 'Lasted '}${lasted(f)}</span></td><td>${esc(SURE[f.sure])}<span class="small muted fdsub">${esc(f.evidence)}</span></td><td>${worthCell(f)}</td><td>${nextCell(f)}</td></tr>`; };
+<td>${esc(began(f))}<span class="small muted fdsub">${f.waits ? `Last seen ${esc(dShort(f.last - 1))}` : `${f.open ? '' : 'Lasted '}${lasted(f)}`}</span></td><td>${esc(SURE[f.sure])}<span class="small muted fdsub">${esc(f.evidence)}</span></td><td>${worthCell(f)}</td><td>${nextCell(f)}</td></tr>`; };
 
 export function findingsPage() {
   const { list, totals: T, trial } = siteFindings(), rows = allRows().rows, learning = learnNote(rows), t = trialData(), inTrial = !!t && t.days < 35;
@@ -111,7 +113,7 @@ function stepsHtml(f) {
     found: () => [f.evidence], confirmed: () => [s.confirmed.partly ? `Partly. Also behind it: ${s.confirmed.note}` : s.confirmed.note],
     approved: () => [[s.approved.owner && `For ${s.approved.owner}`, s.approved.due && `${s.approved.owner ? 'by' : 'By'} ${isoDay(s.approved.due)}`].filter(Boolean).join(', ')],
     done: () => [html(repairOf(s.done))],
-    checked: () => [s.checked.status === 'fixed' ? `It held${f.result?.ran ? ` for ${hoursOf(f.result.ran)}` : ''}` : 'It was still there'] };
+    checked: () => [s.checked.status === 'fixed' ? `${f.unsure ? 'Normal' : 'It held'}${f.result?.ran ? ` for ${hoursOf(f.result.ran)}` : ''}${f.returned ? ', then it came back' : f.unsure ? ', not known after that' : ''}` : 'It was still there'] };
   return `<ol class="fdsteps" id="fdSteps">${STEPS.map((k, i) => {
     const is = k === now ? 'now' : k === stop ? 'stop' : cut >= 0 && i > cut ? 'none' : s[k] ? 'done' : 'none';
     const text = is === 'done' ? [`${dShort(s[k].at)}, ${s[k].by === 'You' ? 'you' : esc(s[k].by || 'someone')}`, ...tell[k]().filter(Boolean).map(x => x.html || esc(x))]
@@ -137,13 +139,18 @@ const ACT = {
   approved: f => { const a = f.steps.approved, t = (state.data.settings.work || []).find(w => w.id === a.task);
     return `<h2>Repair it, then say what was done</h2><dl class="hkv fddl"><dt>What to do</dt><dd>${esc(t?.action || f.next)}</dd><dt>Who</dt><dd>${esc(a.owner || 'Nobody named')}</dd>${a.due ? `<dt>By</dt><dd>${esc(isoDay(a.due))}</dd>` : ''}</dl>
 <button type="button" id="fdRepair">Record the repair</button><p class="small muted">Halberd starts its check when the repair is recorded, not when it is approved.</p>${others(['fdTakeBack', 'Take back the approval'])}`; },
-  checking: f => { const { ran, need } = f.result, all = ran + need;
-    return `<h2>Halberd is checking the repair</h2><p>Nothing to do now. Halberd reads ${hoursOf(need)}${ran ? ' more' : ''}, then says whether it held.</p><div class="meter" role="progressbar" aria-label="Hours read after the repair" aria-valuemin="0" aria-valuemax="${Math.round(all)}" aria-valuenow="${Math.round(ran)}"><span style="width:${all ? (ran / all * 100).toFixed(1) : 0}%"></span></div><p class="small muted">${num(ran)} of ${hoursOf(all)} read</p>${others(['fdRepair', 'More was done to it'])}`; },
-  still: f => `<h2>The repair did not hold</h2><p>${repairOf(f.repairs.at(-1))}, on ${dShort(f.repairs.at(-1).at)}. The readings after it still show the problem, so look for another cause.</p>${approveForm(f)}${others(['fdLeaveBtn', 'Leave it as it is'], ['fdRepair', 'It is already repaired again'])}${leaveForm}`,
+  checking: f => { const { ran, need, unread } = f.result, all = ran + need, late = unread ? ' The readings around the first stops after the repair are no longer held, so only the days after those count.' : '';
+    // Nothing after the repair can be read yet: no count to show.
+    if (need == null) return `<h2>Halberd is checking the repair</h2><p>Nothing to do now. Halberd has no readings from after the repair yet. Once it has, it says whether the repair held.</p>${others(['fdRepair', 'More was done to it'])}`;
+    return `<h2>Halberd is checking the repair</h2><p>Nothing to do now. Halberd reads ${hoursOf(need)}${ran ? ' more' : ''}, then says whether it held.${late}</p><div class="meter" role="progressbar" aria-label="Hours read after the repair" aria-valuemin="0" aria-valuemax="${Math.round(all)}" aria-valuenow="${Math.round(ran)}"><span style="width:${all ? (ran / all * 100).toFixed(1) : 0}%"></span></div><p class="small muted">${num(ran)} of ${hoursOf(all)} read</p>${others(['fdRepair', 'More was done to it'])}`; },
+  still: f => `<h2>${f.unsure ? 'It stops more than normal again' : 'The repair did not hold'}</h2><p>${repairOf(f.repairs.at(-1))}, on ${dShort(f.repairs.at(-1).at)}. ${f.unsure ? unsureLine(f) : `${f.returned ? 'The problem went away, then came back' : 'The readings after it still show the problem'}, so look for another cause.`}</p>${approveForm(f)}${others(['fdLeaveBtn', 'Leave it as it is'], ['fdRepair', 'It is already repaired again'])}${leaveForm}`,
   fixed: f => { const v = f.value; return `<h2>Fixed, and checked</h2><p>${f.result?.ran ? `The readings stayed normal for ${hoursOf(f.result.ran)} after the repair.` : 'The readings went back to normal after the repair.'}${v.verified ? ` It gained ${parts(v.verified.parts)}.` : ''}</p>
 <form id="fdWorthForm"><h3>What was it worth to you?</h3><label>In euro<input name="eur" type="number" min="0" step="1" inputmode="decimal" value="${v.confirmed?.eur ?? ''}"></label><label>How you know<input name="how" maxlength="200" autocomplete="off" placeholder="For example: a Saturday shift not needed" value="${esc(v.confirmed?.how || '')}"></label><p class="fderr" role="alert"></p><button type="submit">${v.confirmed ? 'Change the figure' : 'Save the figure'}</button></form>
 ${v.verified?.eur != null ? `<form id="fdCredit"><h3>How much of the gain is down to Halberd?</h3><label><span class="vh">Share</span><select name="share"><option value="">Choose a share</option>${SHARES.map(([s, w]) => `<option value="${s}"${v.credited?.share === s ? ' selected' : ''}>${w}</option>`).join('')}</select></label><p class="fderr" role="alert"></p><button type="submit" class="secondary">Save the share</button></form>` : ''}`; },
-  gone: () => `<h2>Back to normal</h2><p>The readings went back to normal, and nobody has said why. If someone repaired it, write that down: Halberd can then say what the repair gained.</p><button type="button" class="secondary" id="fdRepair">Record the repair</button>`,
+  back: f => { const d = f.repairs.at(-1), next = f.returned.at && siteFindings().list.find(x => x.subject === f.subject && x.check === f.check && x.from === f.returned.at);
+    return `<h2>The repair did not last</h2><p>${repairOf(d)}, on ${dShort(d.at)}. ${f.result?.status === 'fixed' && f.result.ran ? `The readings were normal for ${hoursOf(f.result.ran)} after it, then the problem came back` : 'The problem came back before Halberd had finished checking it'}${f.returned.at ? ` on ${dShort(f.returned.at)}` : ''}. No gain is counted from it.</p>${next ? `<p><a class="btn secondary" href="${hrefOf(next)}">Open the later finding</a></p>` : ''}`; },
+  unsure: f => { const d = f.repairs.at(-1); return `<h2>Not known if the repair held</h2><p>${repairOf(d)}, on ${dShort(d.at)}. ${unsureLine(f)} No gain is counted from it.</p>`; },
+  gone: f => `<h2>Back to normal</h2><p>The readings went back to normal, and nobody has said why. If someone repaired it, write that down: Halberd can then say what the repair gained.</p><button type="button" class="secondary" id="fdRepair">Record the repair</button>${f.steps.confirmed ? '' : `<h3>Was it a real problem?</h3>${answerForm(f)}`}`,
   left: f => `<h2>Left as it is</h2><p>${esc(f.left.why)}</p><p class="small muted">${esc(f.left.by)}, ${dShort(f.left.at)}</p><button type="button" class="secondary" id="fdReopen">Open it again</button>`,
   wrong: f => `<h2>Not a problem</h2><p>${esc(f.wrong.why)}</p><p class="small muted">${esc(f.wrong.by)}, ${dShort(f.wrong.at)}</p><button type="button" class="secondary" id="fdReopen">Open it again</button>`,
 };
@@ -155,15 +162,15 @@ function worthHtml(f) {
   const lost = !e || e.parts == null ? (f.kind === 'arm' ? 'The pace before it isn\'t known' : 'Halberd can\'t count the parts a machine like this loses') : e.seconds != null ? `The robot stood still for ${spell(e.seconds)} in all`
     : e.slower >= 0.01 ? `Its cycles were ${Math.round(e.slower * 100)}% slower while it lasted` : 'Its cycles were no slower while it lasted';
   return `<h2>What it is worth</h2><div class="fdfour" id="fdWorth">${figure('estimated', lossOf(e), `${e?.eur > 0 && e.parts > 0 ? `${parts(e.parts)} lost. ` : ''}${lost}`)}
-${figure('confirmed', money(v.confirmed), v.confirmed ? `${esc(v.confirmed.how)}, ${esc(v.confirmed.by === 'You' ? 'you' : v.confirmed.by)}, ${dShort(v.confirmed.at)}` : S === 'fixed' ? 'Your own figure, once you give one' : 'Your own figure, once it is repaired')}
-${figure('verified', money(v.verified), v.verified ? `${v.verified.eur > 0 ? `${parts(v.verified.parts)} gained` : 'Gained'} in the ${hoursOf(v.verified.hours || 0)} after the repair, from a faster pace` : before || S === 'gone' ? 'Measured in the hours after a repair' : S === 'checking' ? 'Halberd is reading the hours after the repair' : S === 'still' ? 'The repair did not hold' : S === 'fixed' ? 'The problem is gone. The pace didn\'t change, so there are no extra parts to count' : 'No repair to measure')}
+${figure('confirmed', money(v.confirmed), v.confirmed ? `${esc(v.confirmed.how)}, ${esc(v.confirmed.by === 'You' ? 'you' : v.confirmed.by)}, ${dShort(v.confirmed.at)}` : S === 'fixed' ? 'Your own figure, once you give one' : S === 'unsure' ? 'You gave none' : 'Your own figure, once it is repaired')}
+${figure('verified', money(v.verified), v.verified ? `${v.verified.eur > 0 ? `${parts(v.verified.parts)} gained` : 'Gained'} in the ${hoursOf(v.verified.hours || 0)} after the repair, from a faster pace` : before || S === 'gone' ? 'Measured in the hours after a repair' : S === 'checking' ? 'Halberd is reading the hours after the repair' : S === 'unsure' ? 'Nothing is counted while it is not known if the repair held' : S === 'still' || S === 'back' ? 'The repair did not hold' : S === 'fixed' ? 'The problem is gone. The pace didn\'t change, so there are no extra parts to count' : 'No repair to measure')}
 ${figure('credited', v.credited ? eur(v.credited.eur) : null, v.credited ? `${shareWord(v.credited.share)} of the verified gain, ${esc(v.credited.by === 'You' ? 'you' : v.credited.by)}, ${dShort(v.credited.at)}` : 'The share of the verified gain you put down to Halberd')}</div>${eurPart() || f.kind !== 'arm' ? '' : '<p class="small fdnote">Say what a finished part is worth to see these in euro. <a href="#/settings/setOutput">Set the value of a part</a></p>'}`;
 }
 function detailsHtml(f, list) {
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '', near = id => id && list.find(x => x.id === id), link = (x, w) => x ? `<li><a href="${hrefOf(x)}">${w}: ${esc(STATES[x.state].label)}</a><span class="small muted fdsub">${esc(began(x))}, lasted ${lasted(x)}</span></li>` : '';
-  const spent = d => [d.labourH != null && `${d.labourH} h of work`, d.partsEur != null && `${eur(d.partsEur)} of parts`].filter(Boolean).join(', '), more = link(near(f.before), 'The time before') + link(near(f.after), 'It came back');
-  return `<h2>Details</h2><dl class="hkv">${row(f.kind === 'machine' ? 'Machine' : 'Robot', `<a href="${robotHref(f)}">${esc(f.name)}</a>`)}${row('Check', esc(f.check))}${row('Began', esc(began(f)))}${row('Found', dShort(f.found))}${f.open && f.last >= end() - DAY / 2 ? '' : row('Last read', dShort(f.last - 1))}${row('How sure', esc(SURE[f.sure]))}</dl><p class="small muted fdhow">${esc(f.evidence)}. ${{ clear: 'The readings leave little doubt that something changed; what caused it is known once someone looks.', likely: 'Something probably changed. More hours will say.', early: 'A first sign. It may still pass.' }[f.sure]}</p>
-${f.repairs.length ? `<h3>${f.repairs.length > 1 ? 'Repairs tried' : 'The repair'}</h3><ul class="fdtried">${f.repairs.map(d => `<li>${repairOf(d)}<span class="small muted fdsub">${[dShort(d.at), d.by && esc(d.by === 'You' ? 'you' : d.by), spent(d)].filter(Boolean).join(', ')}</span></li>`).join('')}</ul>` : ''}${more ? `<h3>The same check on this robot</h3><ul class="fdtried">${more}</ul>` : ''}`;
+  const spent = d => [d.labourH != null && `${d.labourH} h of work`, d.partsEur != null && `${eur(d.partsEur)} of parts`].filter(Boolean).join(', '), more = link(near(f.before), 'The time before') + link(near(f.after), f.returned || !f.steps.done ? 'It came back' : 'The time after');
+  return `<h2>Details</h2><dl class="hkv">${row(f.kind === 'machine' ? 'Machine' : 'Robot', `<a href="${robotHref(f)}">${esc(f.name)}</a>`)}${row('Check', esc(f.check))}${row('Began', esc(began(f)))}${row('Found', dShort(f.found))}${f.open && f.last >= end() - DAY / 2 ? '' : row(f.waits ? 'Last seen' : 'Last read', dShort(f.last - 1))}${row('How sure', esc(SURE[f.sure]))}</dl><p class="small muted fdhow">${esc(f.evidence)}. ${{ clear: 'The readings leave little doubt that something changed; what caused it is known once someone looks.', likely: 'Something probably changed. More hours will say.', early: 'A first sign. It may still pass.' }[f.sure]}</p>
+${f.repairs.length ? `<h3>${f.repairs.length > 1 ? 'Repairs tried' : 'The repair'}</h3><ul class="fdtried">${f.repairs.map(d => `<li>${repairOf(d)}<span class="small muted fdsub">${[dShort(d.at), d.by && esc(d.by === 'You' ? 'you' : d.by), spent(d)].filter(Boolean).join(', ')}</span></li>`).join('')}</ul>` : ''}${more ? `<h3>The same problem on this robot</h3><ul class="fdtried">${more}</ul>` : ''}`;
 }
 
 // What the drawing needs for each kind of robot or machine (engine/trace.js).
@@ -172,9 +179,8 @@ function traceOf(f) {
   if (f.kind === 'machine') { const m = state.machines.find(x => `m:${x.m.id}` === f.subject); return m ? traceFor(f, { ...base, machine: m.m }) : null; }
   if (f.kind !== 'arm') { const F = state.data.fleet, robot = F?.robots.find(r => r.id === f.subject); return robot ? traceFor(f, { ...base, robot, hours: F.hours.filter(h => h.id === f.subject) }) : null; }
   const r = state.robots.find(x => x.serial === f.subject); if (!r) return null;
-  // A real site keeps the last 14 days of stops, 40 at most (data.js), so days before that aren't drawn as days without any.
-  const ev = state.data.events || [], stopsSince = state.data.demo ? null : Math.max(nowS() - 14 * DAY, ev.length >= 40 ? Math.min(...ev.map(e => e.at)) : 0);
-  return traceFor(f, { ...base, hours: r.hours, base: analysis(r)?.base, stories: storiesOf(f.subject), stopsSince });
+  // Days before the stops held aren't drawn as days without any.
+  return traceFor(f, { ...base, hours: r.hours, base: analysis(r)?.base, stories: storiesOf(f.subject), stopsSince: stopsSince() });
 }
 
 export function findingPage(id, stay = null) {
@@ -182,18 +188,18 @@ export function findingPage(id, stay = null) {
   if (!f) return page(`${pageHead({ title: 'Finding not found' })}<p class="lead">No finding on this site has that address. The readings may have gone back to normal before anyone wrote anything down, or the link is from another site.</p><p><a class="btn secondary" href="#/findings">See all findings</a></p>`, 'findings', 'wide');
   const s = standing(f), t = traceOf(f), reading = readingOf(f.fact, f) || f.evidence, stake = f.stake;
   page(`${pageHead({ back: ['#/findings', 'All findings'], title: f.title, status: `<span class="badge" id="fdState">${mark(s.l)}${esc(s.state)}${s.level ? `, ${s.level[0].toLowerCase()}${s.level.slice(1)}` : ''}</span>`, lead: esc(reading),
-    sub: `<a href="${robotHref(f)}">${esc(f.name)}</a>${f.area ? `, ${esc(f.area)}` : ''}. ${f.open ? `Since ${esc(began(f))}, ${lasted(f)}` : `${esc(began(f))}, lasted ${lasted(f)}`}.${state.data.demo ? ' <span class="prov simulated">Simulated</span>' : ''}`,
+    sub: `<a href="${robotHref(f)}">${esc(f.name)}</a>${f.area ? `, ${esc(f.area)}` : ''}. ${f.waits ? `${esc(began(f))}, last seen ${esc(dShort(f.last - 1))}` : f.open ? `Since ${esc(began(f))}, ${lasted(f)}` : `${esc(began(f))}, lasted ${lasted(f)}`}.${state.data.demo ? ' <span class="prov simulated">Simulated</span>' : ''}`,
     actions: '<button type="button" class="secondary" id="fdGeorge">Ask George about it</button>' })}
 ${stepsHtml(f)}
 <div class="fdgrid"><div class="fdact panel" id="fdAct" role="region" aria-label="What it asks for next">${ACT[f.state](f)}</div>
-<div class="fdmain"><div id="fdTrace"><h2>What the readings show</h2>${t ? '<div id="fdDraw"></div>' : `<p>${f.old ? 'These readings are older than the six weeks kept here. What was read then is above.' : 'There are too few readings to draw yet.'}</p>`}</div>
+<div class="fdmain"><div id="fdTrace"><h2>What the readings show</h2>${f.waits ? `<p id="fdWaits">${esc(waitsLine(f, dShort))}</p>` : ''}${t ? '<div id="fdDraw"></div>' : `<p>${f.old ? 'There is nothing left to draw: Halberd keeps the readings around a stop for 14 days and the rest for six weeks. What was read then is above.' : f.open ? 'There are too few readings to draw yet.' : 'There are too few readings left from then to draw. What was read is above.'}</p>`}</div>
 <div class="fdwhy"><div><h2>Why it matters</h2><p>${esc(f.why)}${stake ? ` At its normal pace this robot makes about ${parts(stake.parts)} in 8 hours${stake.eur ? `, worth ${eur(stake.eur)}` : ''}.` : ''}</p></div><div><h2>Where to look first</h2><p>${esc(f.next)}</p></div></div>
 <div>${worthHtml(f)}</div></div>
 <div id="fdDetails" role="region" aria-label="Details">${detailsHtml(f, list)}</div></div>`, 'findings', 'wide', stay);
   frameSections();
-  if (t) drawTrace(t, f);
   $('fdGeorge').onclick = e => askGeorge(e.currentTarget);
   wire(f);
+  if (t) drawTrace(t, f);   // last, so a drawing that fails never leaves the forms dead
 }
 
 // The drawing at its column's own width, drawn again when that changes. The numbers behind it are a table, one a day.
@@ -207,27 +213,30 @@ function drawTrace(t, f) {
 
 // ---- What people say about it, saved ------------------------------------------------------------------------------------------------
 function wire(f) {
-  const kept = () => state.data.settings.findings || [], work = () => state.data.settings.work || [], all = siteFindings().list, by = () => ({ by: myName(), now: nowS() }), on = (id, fn) => { if ($(id)) $(id).onclick = fn; };
+  const all = siteFindings().list, by = () => ({ by: myName(), now: nowS() }), on = (id, fn) => { if ($(id)) $(id).onclick = fn; };
   // After a save the page is drawn again where it was, with the focus on what is asked next.
-  const again = said => { findingPage(f.id, '#fdAct'); const h = $('fdAct')?.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } if (said) say(said); };
-  const save = async (key, list, note, said) => { await saveList(state.data, key, list, `${note}: ${f.title}, ${f.name}`.slice(0, 120), logSubject(f.subject)); again(said); };
-  // What is wrong with a form is said beside it; anything else that fails is said by the app.
+  const draw = ifHere(() => { findingPage(f.id, '#fdAct'); const h = $('fdAct')?.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } });
+  const again = said => { draw(); if (said) say(said); };
+  // change: the list as it stands when this save's turn comes, to the new one, or to null when there is nothing to save (past says why).
+  const save = async (key, change, note, said, past = PAST.text) => again(await saveList(state.data, key, change, `${note}: ${f.title}, ${f.name}`.slice(0, 120), logSubject(f.subject)) ? said : past);
+  // What is wrong with a form is said beside it, or by the app when its page has been left.
   const form = (id, fn) => { const el = $(id); if (!el) return; el.noValidate = true;
     el.onsubmit = e => { e.preventDefault(); const err = el.querySelector('.fderr'); err.textContent = ''; const b = el.querySelector('[type=submit]'); b.disabled = true;
-      Promise.resolve().then(() => fn(new FormData(el), el)).catch(x => { err.textContent = x.message; el.querySelector('input:not([type=radio]), select, textarea')?.focus(); }).finally(() => { b.disabled = false; }); }; };
+      Promise.resolve().then(() => fn(new FormData(el), el)).catch(x => { if (!el.isConnected) return say(x.message, true); err.textContent = x.message; el.querySelector('input:not([type=radio]), select, textarea')?.focus(); }).finally(() => { b.disabled = false; }); }; };
   const answering = () => { const el = $('fdAnswer'); if (!el) return; const box = $('fdCause'), ask = { partly: 'What else is behind it?', wrong: 'Why is it not a problem?' };
     const show = () => { const w = ask[el.answer.value]; box.hidden = !w; if (w) box.querySelector('span').textContent = w; }; el.onchange = show; show();
-    form('fdAnswer', d => { const answer = d.get('answer'); return save('findings', answerFinding(kept(), f, { answer, cause: ask[answer] ? d.get('cause') : '', ...by() }, all), { right: 'Confirmed', partly: 'Partly confirmed', wrong: 'Not a problem' }[answer], answer === 'wrong' ? 'Saved. It is closed, with your reason.' : 'Saved as a real problem. Next, approve a repair.'); }); };
+    form('fdAnswer', d => { const answer = d.get('answer'); return save('findings', l => !f.stored?.answer && asKept(f, l).stored?.answer ? null : answerFinding(l, asKept(f, l), { answer, cause: ask[answer] ? d.get('cause') : '', ...by() }, all), { right: 'Confirmed', partly: 'Partly confirmed', wrong: 'Not a problem' }[answer], answer === 'wrong' ? 'Saved. It is closed, with your reason.' : 'Saved as a real problem. Next, approve a repair.'); }); };
   answering();
+  if ($('fdApprove')) myLimit(state.data).then(n => { if (n != null) $('fdApprove')?.querySelector('.fdtwo').insertAdjacentHTML('beforeend', COST_FIELD); });
   form('fdApprove', d => { if (!String(d.get('action')).trim()) throw new Error('Say what to do, in a few words.');
-    return save('work', addTask(work(), { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), href: hrefOf(f), issue: issueOf(f) }, by()), 'Approved a repair', 'Approved. It is now a task on Tasks.'); });
-  form('fdLeave', d => save('findings', leaveFinding(kept(), f, { why: d.get('why'), ...by() }, all), 'Left as it is', 'Saved. It is closed, with your reason.'));
-  form('fdWorthForm', d => save('findings', worthFinding(kept(), f, { eur: d.get('eur'), how: d.get('how'), ...by() }, all), 'Gave its worth', 'Saved. This is your own figure, kept apart from Halberd\'s.'));
-  form('fdCredit', d => { if (d.get('share') === '') throw new Error('Choose a share first.'); return save('findings', creditFinding(kept(), f, { share: d.get('share'), ...by() }, all), 'Credited a share', 'Saved.'); });
+    return save('work', l => openFor(l, { issue: issueOf(f) }) ? null : addTask(l, { title: `${f.title}, ${f.name}`, action: d.get('action'), owner: d.get('owner'), due: d.get('due'), eur: d.get('eur'), href: hrefOf(f), issue: issueOf(f) }, by()), 'Approved a repair', 'Approved. It is now a task on Tasks.', 'There is already an open task for this. It is on Tasks.'); });
+  form('fdLeave', d => save('findings', l => leaveFinding(l, asKept(f, l), { why: d.get('why'), ...by() }, all), 'Left as it is', 'Saved. It is closed, with your reason.'));
+  form('fdWorthForm', d => save('findings', l => worthFinding(l, asKept(f, l), { eur: d.get('eur'), how: d.get('how'), ...by() }, all), 'Gave its worth', 'Saved. This is your own figure, kept apart from Halberd\'s.'));
+  form('fdCredit', d => { if (d.get('share') === '') throw new Error('Choose a share first.'); return save('findings', l => creditFinding(l, asKept(f, l), { share: d.get('share'), ...by() }, all), 'Credited a share', 'Saved.'); });
   on('fdLeaveBtn', () => { $('fdLeave').hidden = false; $('fdLeave').why.focus(); });
   on('fdLeaveNo', () => { $('fdLeave').hidden = true; $('fdLeaveBtn').focus(); });
   on('fdChange', () => { $('fdAct').innerHTML = `<h2>Is it a real problem?</h2>${answerForm(f)}${others(['fdKeep', 'Keep the answer'])}`; answering(); on('fdKeep', () => again()); $('fdAnswer').querySelector(':checked, input').focus(); });
   on('fdRepair', async e => { const b = e.currentTarget, done = await askRepair({ title: `${f.title}, ${f.name}`, serial: f.subject, checks: [f.check], l: f.worst }); if (done) again(); else b.focus(); });
-  on('fdTakeBack', e => busy(e.currentTarget, () => save('work', takeBack(work(), issueOf(f)), 'Took back the approval', 'Taken back. The task is gone from Tasks.')));
-  on('fdReopen', e => busy(e.currentTarget, () => save('findings', reopenFinding(kept(), f, all), 'Opened again', 'Open again.')));
+  on('fdTakeBack', e => busy(e.currentTarget, () => save('work', l => { const left = takeBack(l, issueOf(f)); return left.length < l.length ? left : null; }, 'Took back the approval', 'Taken back. The task is gone from Tasks.')));
+  on('fdReopen', e => busy(e.currentTarget, () => save('findings', l => reopenFinding(l, asKept(f, l), all), 'Opened again', 'Open again.')));
 }

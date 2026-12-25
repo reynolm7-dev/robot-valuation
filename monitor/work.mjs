@@ -39,7 +39,7 @@ export function followupsFrom({ rows = [], investigations = [], now }) {
     const s = r.service;
     if (!s || !(s.overdue || (s.days != null && s.days <= 14))) continue;
     out.push({ key: `svc:${r.href || r.name}`, subject: r.id || null, name: r.name, overdue: !!s.overdue, title: s.overdue ? `${r.name}: service overdue` : `${r.name}: service due in about ${s.days} day${s.days === 1 ? '' : 's'}`,
-      detail: `${Math.round(s.hours)} h of work ${s.overdue ? 'past' : 'left before'} the service interval.`, href: r.href || null, source: 'engine', sort: s.overdue ? -1 : s.days });
+      detail: s.says ? `${s.says}.` : `${Math.round(s.hours)} h of work ${s.overdue ? 'past' : 'left before'} the service interval.`, href: r.href || null, source: 'engine', sort: s.overdue ? -1 : s.days });
   }
   for (const v of investigations) {
     if (!(v.at && now - v.at >= 7 * DAY)) continue;
@@ -90,27 +90,38 @@ function trim(items) {
 const newId = now => `w${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
-export function approve(items, s, { by, now, owner = '', due = '' }) {
+// What a repair will cost, as typed: a plain number of euro, or nothing. A manager with a spending limit has to give it
+// (supabase/team.sql), so anything else is refused rather than dropped.
+export function costOf(v) {
+  const s = String(v ?? '').trim();
+  if (!s) return undefined;
+  if (!/^\d{1,9}(\.\d+)?$/.test(s)) throw new Error('Give the cost as a number in euro, such as 250 or 250.50, with no commas or signs.');
+  return Number(s);
+}
+
+export function approve(items, s, { by, now, owner = '', due = '', eur }) {
+  const cost = costOf(eur);
   const t = { id: newId(now), key: s.key, title: clean(named(s), 160), action: clean(s.action, 300), href: s.href || null, source: 'halberd',
-    by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80), due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(s.issue && { issue: clean(s.issue, 160) }) };
+    by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80), due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(s.issue && { issue: clean(s.issue, 160) }), ...(cost !== undefined && { eur: cost }) };
   return trim([t, ...items.filter(i => i.key !== s.key)]);
 }
 
 // reason: why it was dismissed, in the person's words (kept with the entry, shown on Tasks under Done).
 export function dismiss(items, s, { by, now, reason = '' }) {
+  if (items.some(i => i.state === 'open' && i.key === s.key)) throw new Error('Someone has already taken this on. It is an open task on Tasks.');
   const why = clean(reason, 160);
   return trim([{ id: newId(now), key: s.key, title: clean(named(s), 160), source: 'halberd', by: clean(by, 80), at: now, state: 'dismissed', closedAt: now, ...(why ? { reason: why } : {}), ...(s.issue && { issue: clean(s.issue, 160) }) }, ...items.filter(i => i.key !== s.key)]);
 }
 
 // issue: the floor issue the task is for (engine/issues.js id, "robot:check"), so the task can be followed until the
 // readings no longer show it (fixedTasks).
-// action: what to do, when the title says what is wrong.
-export function addTask(items, { title, action = '', owner = '', due = '', href = null, issue = '', sev = '' }, { by, now }) {
+// action: what to do, when the title says what is wrong. eur: what the repair will cost (costOf).
+export function addTask(items, { title, action = '', owner = '', due = '', href = null, issue = '', sev = '', eur = '' }, { by, now }) {
   const t = clean(title, 160);
   if (!t) throw new Error('A task needs a title.');
-  const is = clean(issue, 160), act = clean(action, 300);
+  const is = clean(issue, 160), act = clean(action, 300), cost = costOf(eur);
   return trim([{ id: newId(now), title: t, ...(act && { action: act }), href, source: 'person', by: clean(by, 80), at: now, state: 'open', owner: clean(owner, 80),
-    due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(is ? { issue: is } : {}), ...(sev && { sev }) }, ...items]);
+    due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', ...(is ? { issue: is } : {}), ...(sev && { sev }), ...(cost !== undefined && { eur: cost }) }, ...items]);
 }
 
 // Whose open task a problem is: returns a function from the problem's id, as the floor or the record words it, to its task.
@@ -118,6 +129,10 @@ export function taskOn(items) {
   const open = new Map(items.filter(i => i.state === 'open' && i.issue).map(i => [issueKey(i.issue), i]));
   return issue => open.get(issueKey(issue)) || null;
 }
+// The open task someone already has for the same problem or the same suggestion, so that there is never a second one. x: { issue,
+// key }, a suggestion or a task among them.
+export const openFor = (items, { issue, key }) => { const id = s => issueKey(s).toLowerCase();
+  return items.find(i => i.state === 'open' && (i.issue && issue ? id(i.issue) === id(issue) : !!key && i.key === key)) || null; };
 // Open tasks made for an issue that the readings no longer show: ready for someone to confirm and close. issueIds: the
 // ids of every issue on the floor now. A task made in the last hour is left alone, so a reading that flickers does not
 // call it fixed straight away.
@@ -155,7 +170,10 @@ export function recordRepair({ work = [], fixes = [] }, r, { by, now }) {
     fixes: [{ id: `${r.serial}-${at}`, serial: r.serial, checks: r.checks, what, note: clean(r.note, 120), by: clean(by, 80), at, ...(r.key && { key: r.key }), ...(r.l && { l: r.l }), ...more, ...(mine[0] && { task: mine[0].id }) }, ...fixes] };
 }
 
+// null when there is nothing to reopen: it is not a done task, or its problem has an open one (openFor).
 export function reopenTask(items, id) {
+  const t = items.find(i => i.id === id && i.state === 'done');
+  if (!t || openFor(items, t)) return null;
   return items.map(i => i.id === id && i.state === 'done' ? (({ closedBy, closedAt, ...rest }) => ({ ...rest, state: 'open' }))(i) : i);
 }
 

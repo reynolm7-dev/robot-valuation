@@ -9,7 +9,7 @@ import { siteFindings } from './findings.js';
 import { findingHref, sayCheck } from './engine/steps.js';
 import { chainHtml } from './connect-art.js';
 import { session, signOut, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { listSites, loadSite, reportHtml, saveSettings, saveCause, saveReason, saveList, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
+import { listSites, reportHtml, saveSettings, saveCause, saveReason, saveList, saved, refreshSite, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot } from './engine/analyse.js';
 import { siteSettings, shiftAt, shiftSpan, spanName, localHour, WEEKDAYS } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
@@ -28,7 +28,7 @@ import { noteSignals, signalsLine, searchNotes, ruleSuggestions, suggestedRule }
 import { simulate, asLine, tryChange, tryPlanned, planCell, UR_MODELS } from './engine/line.js';
 import { parseCsv, traceParts, partsAtRisk, qualityLink, renderParts } from './engine/parts.js';
 import { floorSvg, weekTimeline, machineOf } from './floor.js';
-import { downtime, weekStats, REASONS, programLog, serviceIcs } from './engine/insights.js';
+import { downtime, weekStats, REASONS, programLog, serviceIcs, hasService, serviceAsk, countedFrom } from './engine/insights.js';
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
 import { machinePeriod, KINDS as MACHINE_KINDS } from './engine/machines.js';
 import { partsBetween, cycleStarts, signoffCheck, explore, MEASURES, jobsFromCsv, onFactoryClock } from './engine/business.js';
@@ -42,8 +42,9 @@ import { HEADLINE, METRICS, STATES, fleetTally, headline, change, signedOff, rob
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machineSections, machineLevel, machineNote } from './machines-ui.js';
 import { armParts, armSlots, armEvents, machineParts, machineSlots, machineEvents } from './engine/workspace.js';
-import { profileHtml, agentKit, learnNote, moneyFigs, ownCosts, basis, siteInbox, stepOn, whatHtml, pressStep } from './command.js';
-import { findItem, itemOn } from './engine/inbox.js';
+import { agentKit, learnNote, moneyFigs, ownCosts, basis, siteInbox, stepOn, whatHtml, pressStep, ifHere } from './command.js';
+import { profileHtml } from './profile.js';
+import { findItem, itemOn, itemFor } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { art } from './art.js';
 import { doing } from './marks.js';
@@ -290,16 +291,19 @@ function downloadStops(r) {
 }
 function serviceHtml(r) {
   const sv = serviceOf(r);
-  if (!sv) return `<h2>Next service</h2><p class="muted">Set how many hours switched on go between services in <a href="#/settings">Settings</a>, from your integrator's or Universal Robots' maintenance plan. Halberd then counts the hours and says when the next one is due.</p>`;
+  if (!sv) return `<h2>Next service</h2><p class="muted">Set how many hours switched on, months or cycles go between services in <a href="#/settings">Settings</a>, from your integrator's or Universal Robots' maintenance plan. Halberd then says when the next one is due.</p>`;
   const h = v => Math.round(v).toLocaleString('en-IE');
+  const cal = `<p class="row"><button type="button" class="secondary" id="svcIcs"${sv.dueAt ? '' : ' disabled'}>Add to calendar</button> <a href="#/settings">${serviceAsk(sv)}</a></p>`;
+  if (sv.says) return `<h2>Next service</h2><p class="ccbig"><b>${sv.overdue ? 'Due now' : sv.dueAt ? esc(dayOf(sv.dueAt)) : sv.unknown ? 'No due date' : 'Not running lately'}</b> ${esc(sv.says)}</p>
+${sv.note ? `<p>${esc(sv.note)}.</p>` : ''}${countedFrom(sv) ? `<p>Counted from the last service on ${esc(dayOf(sv.since))}.</p>` : ''}${cal}`;
   return `<h2>Next service</h2>
 <p class="ccbig"><b>${sv.overdue ? 'Due now' : sv.dueAt ? esc(dayOf(sv.dueAt)) : 'Not running lately'}</b> ${sv.overdue ? `${h(-sv.left)} hours past the ${h(sv.everyHours)}-hour interval` : `${h(sv.left)} hours switched on left of ${h(sv.everyHours)}`}</p>
 <p>${h(sv.used)} hours switched on since ${sv.fromService ? `the last service on ${esc(dayOf(sv.since))}` : `the monitor's first data on ${esc(dayOf(sv.since))} (no service date set)`}. Over the last 14 days it was on ${sv.perDay.toFixed(1)} hours a day${sv.dueAt && !sv.overdue ? ', so the date moves if the line runs more or less' : ''}.</p>
-<p class="row"><button type="button" class="secondary" id="svcIcs"${sv.dueAt ? '' : ' disabled'}>Add to calendar</button> <a href="#/settings">Change the interval or the last service date</a></p>`;
+${sv.note ? `<p>${esc(sv.note)}.</p>` : ''}${cal}`;
 }
 function downloadService(robots) {
   const items = robots.map(r => ({ r, sv: serviceOf(r) })).filter(x => x.sv?.dueAt).map(({ r, sv }) => ({ id: r.serial, dueAt: sv.dueAt,
-    title: `Service due: ${nameOf(r)}`, description: `${Math.round(sv.everyHours)}-hour service for ${nameOf(r)} (serial ${r.serial}), from Halberd. ${Math.round(sv.used)} hours switched on since ${sv.fromService ? 'the last service' : 'monitoring began'}. Check Halberd for the latest date.` }));
+    title: `Service due: ${nameOf(r)}`, description: sv.says ? `Service for ${nameOf(r)} (serial ${r.serial}), from Halberd. ${sv.says}.` : `${Math.round(sv.everyHours)}-hour service for ${nameOf(r)} (serial ${r.serial}), from Halberd. ${Math.round(sv.used)} hours switched on since ${sv.fromService ? 'the last service' : 'monitoring began'}. Check Halberd for the latest date.` }));
   if (!items.length) { say('No service dates yet. Set the service interval in Settings first.', true); return; }
   downloadFile(`halberd-service-${new Date().toISOString().slice(0, 10)}.ics`, serviceIcs(items), 'text/calendar;charset=utf-8');
   say(`Downloaded ${items.length} service date${items.length === 1 ? '' : 's'}. Open the file to add ${items.length === 1 ? 'it' : 'them'} to your calendar.`);
@@ -348,8 +352,9 @@ async function robotPage(serial, sub) {
   const spec = esc([r.robot?.model, r.serial && `serial ${r.serial}`, r.robot?.software].filter(Boolean).join(', '));
   const acts = `<a class="btn secondary" href="${base}/timeline">Comment</a>${a?.stops?.length ? `<a class="btn secondary" href="${base}/faults">Note a cause</a>` : ''}`;
   const lvl = a?.now ? worst(a.findings) : 'learning';
-  const head = pageHead({ back: ['#/fleet', 'Fleet'], title: nameOf(r), sub: spec, actions: acts,
-    status: a?.now ? `<span class="badge lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}</span>` : '<span class="badge lvl learning">Learning</span>' });
+  const N = art.headStep(r.serial, base);
+  const head = `${pageHead({ back: ['#/fleet', 'Fleet'], title: nameOf(r), lead: N.lead, sub: spec, actions: `${N.html}${acts}`,
+    status: a?.now ? `<span class="badge lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}</span>` : '<span class="badge lvl learning">Learning</span>' })}${N.what}`;
   const site = state.site, j = a?.charts?.joint ?? 0;
   const rep = a?.now ? repeatedLines(a.stops) : [];
   const reports = state.data.reports.filter(x => reportRobot(x) === r.serial);
@@ -391,19 +396,22 @@ ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${
   const m = { id: r.serial, kind: 'arm', name: nameOf(r), base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: art.dayStartIn(site.timezone),
     parts: W.parts, slots: W.slots, events: W.events, workWord: 'Producing', makerNote: makerNote(r.robot?.model),
     drawNote: 'A drawing of a six-joint arm of this kind, not a picture of this one.',
-    lead: !live ? 'Still learning this robot\'s normal.' : lvl === 'ok' ? 'Nothing needs attention this week.' : `${a.findings.filter(f => f.level === lvl).map(f => esc(sayCheck(f))).slice(0, 2).join('. ')}.`,
-    suggestHtml: () => (sg = suggestBlock(r.serial)).html,
+    lead: N.lead ? '' : !live ? 'Still learning this robot\'s normal.' : lvl === 'ok' ? 'Nothing needs attention this week.' : `${a.findings.filter(f => f.level === lvl).map(f => esc(sayCheck(f))).slice(0, 2).join('. ')}.`,
+    suggestHtml: () => (sg = suggestBlock(r.serial, 'robot', N.solid)).html,
     machineHtml: () => live ? `<h2 class="ws-h2">How it is this week</h2>${body.health()}` : learning,
     dayHtml: () => live ? `<h2 class="ws-h2">This week by shift</h2>${body.production()}<h2 class="ws-h2">Over the weeks</h2>${body.profile()}` : '',
     record: {
       maintenance: ['Maintenance', () => live ? body.wear() : learning],
       faults: ['Faults and stops', () => live ? body.energy().replace(/^[\s\S]*?(<h2>Stops this week<\/h2>)/, '$1') : learning],
       costs: ['Energy and costs', () => live ? (renderEnergy(a.power, site.raw.priceEurPerKwh) || '<p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>') : learning],
-      config: ['Configuration', () => `<dl class="ws-dl"><dt>Model</dt><dd>${esc(r.robot?.model || 'n/a')}</dd><dt>Serial</dt><dd>${esc(r.serial)}</dd><dt>Software</dt><dd>${esc(r.robot?.software || 'n/a')}</dd><dt>Payload</dt><dd>${r.hours.at(-1)?.summary?.payloadKg != null ? `${r.hours.at(-1).summary.payloadKg} kg` : 'n/a'}</dd></dl>${programsHtml(r)}`],
+      config: ['Configuration', () => `<dl class="ws-dl"><dt>Model</dt><dd>${esc(r.robot?.model || 'n/a')}</dd><dt>Serial</dt><dd>${esc(r.serial)}</dd><dt>Software</dt><dd>${esc(r.robot?.software || 'n/a')}</dd><dt>Payload</dt><dd>${r.hours.at(-1)?.summary?.payloadKg != null ? `${r.hours.at(-1).summary.payloadKg} kg` : 'n/a'}</dd></dl>${programsHtml(r)}<div id="flLinks"></div>`],
+      logbook: ['Tooling and life', () => '<div id="peRobot"><p class="muted">Loading the records.</p></div>'],
       notes: ['Notes', body.notes], timeline: ['Timeline', body.timeline], reports: ['Reports', body.records] },
     after: (view, k) => {
       if (k === 'machine' || view === 'machine') { if (gauge) gauge.mount(document.querySelector('#wsBody')); bindCompare(); if (sg) bindSuggest(r.serial, sg, () => robotPage(serial, sub)); }
       if (k === 'timeline') drawTimeline($('tlBox'), `robot:${r.serial}`);
+      if (k === 'logbook') import('./people-page.js').then(m => m.machineBlock($('peRobot'), r.serial));
+      if ($('flLinks')) import('./flow-page.js').then(m => m.stationLinks($('flLinks'), r.serial));
       if (k === 'notes') bindNotes(() => robotPage(serial, 'notes'));
       if (k === 'maintenance' && $('svcIcs')) $('svcIcs').onclick = () => downloadService([r]);
       if (k === 'faults') { wireCauses(); const csv = $('stopsCsv'); if (csv) csv.onclick = e => { e.preventDefault(); downloadStops(r); }; }
@@ -420,7 +428,7 @@ ${compareChart('Joint current while moving against each robot\'s normal', [[`${n
     $('cmpWith').onchange = show;
   }
   const draw = () => { page(`${head}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(r.serial)}"`)}`, 'robots', 'wide', document.querySelector('.ws-views') ? '.ws-views' : null);
-    art.bindWorkspace(m, sub, draw); };
+    art.bindWorkspace(m, sub, draw); art.bindHead(r.serial, () => robotPage(serial, sub)); };
   draw();
 }
 
@@ -485,26 +493,27 @@ function machineRoute(id, sub) {
   const W = (M._ws?.n === M.hours.length ? M._ws : (M._ws = { n: M.hours.length, parts: machineParts(M, M.hours), slots: machineSlots(M.hours), events: machineEvents(M.hours) }));
   let sg = null;
   const l = machineLevel(a), kind = MACHINE_KINDS[M.machine.kind]?.label || M.machine.kind;
-  const head = pageHead({ back: ['#/fleet', 'Fleet'], title: M.machine.name, sub: esc([kind, M.machine.model].filter(Boolean).join(', ')),
-    status: `<span class="badge lvl ${l}">${mark(l)} ${LEVEL[l] || 'Learning'}</span>` });
+  const N = art.headStep(`m:${id}`, base);
+  const head = `${pageHead({ back: ['#/fleet', 'Fleet'], title: M.machine.name, lead: N.lead, sub: esc([kind, M.machine.model].filter(Boolean).join(', ')), actions: N.html,
+    status: `<span class="badge lvl ${l}">${mark(l)} ${LEVEL[l] || 'Learning'}</span>` })}${N.what}`;
   const m = { id: `m:${id}`, kind: 'machine', machine: M.machine, name: M.machine.name, base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: art.dayStartIn(site.timezone),
     parts: W.parts, slots: W.slots, events: W.events, workWord: 'Running',
     drawNote: `A drawing of a ${/^[A-Z]{2}/.test(kind) ? kind : kind.toLowerCase()} of this kind, not a picture of this one.`,
-    lead: !a?.now ? 'Still learning this machine\'s normal.' : l === 'ok' ? `Running normally: ${esc(machineNote(a))}.` : `Needs a look: ${esc(machineNote(a))}.`,
-    suggestHtml: () => (sg = suggestBlock(`m:${id}`, 'machine')).html,
+    lead: N.lead ? '' : !a?.now ? 'Still learning this machine\'s normal.' : l === 'ok' ? `Running normally: ${esc(machineNote(a))}.` : `Needs a look: ${esc(machineNote(a))}.`,
+    suggestHtml: () => (sg = suggestBlock(`m:${id}`, 'machine', N.solid)).html,
     machineHtml: () => `<h2 class="ws-h2">How it is this week</h2>${sec.findings.replace('<h2>Findings this week</h2>', '')}${sec.signals}`,
     dayHtml: () => `${sec.time ? `<h2 class="ws-h2">This week</h2>${sec.time.replace('<h2>Where its time went</h2>', '')}` : ''}<h2 class="ws-h2">Over the weeks</h2>${profileHtml(`m:${id}`)}`,
     record: {
       faults: ['Alarms', () => sec.alarms || '<p class="muted">No alarms recorded yet.</p>'],
-      config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(kind)}</dd><dt>Model</dt><dd>${esc(M.machine.model || 'n/a')}</dd><dt>Reads</dt><dd>State, cycles, alarms and its signals, once an hour</dd></dl>`],
+      config: ['Configuration', () => `<dl class="ws-dl"><dt>Kind</dt><dd>${esc(kind)}</dd><dt>Model</dt><dd>${esc(M.machine.model || 'n/a')}</dd><dt>Reads</dt><dd>State, cycles, alarms and its signals, once an hour</dd></dl><div id="flLinks"></div>`],
       notes: ['Notes', () => `<section class="mnotes">${notesBlock(`machine:${id}`)}</section>`] },
-    after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); if (view === 'machine' && sg) bindSuggest(`m:${id}`, sg, () => machineRoute(id, sub)); } };
+    after: (view, k) => { if (k === 'notes') bindNotes(() => machineRoute(id, 'notes')); if ($('flLinks')) import('./flow-page.js').then(m => m.stationLinks($('flLinks'), id)); if (view === 'machine' && sg) bindSuggest(`m:${id}`, sg, () => machineRoute(id, sub)); } };
   const draw = () => { page(`${head}${art.workspaceHtml(m, sub).replace('<nav class="ws-views"', `<nav class="ws-views" data-id="${esc(m.id)}"`)}`, 'robots', 'wide', document.querySelector(`.ws-views[data-id="${CSS.escape(m.id)}"]`) ? '.ws-views' : null);
-    art.bindWorkspace(m, sub, draw); };
+    art.bindWorkspace(m, sub, draw); art.bindHead(m.id, () => machineRoute(id, sub)); };
   draw();
 }
 // What George suggests for one robot or machine, on its record's Machine view. Each suggestion and open task has its next
-// step (engine/nextstep.js), the first one solid; Dismiss asks why and keeps the answer. Nothing is sent to the machine.
+// step (engine/nextstep.js), the first one solid unless the page's head has a solid one (loud); Dismiss asks why and keeps the answer. Nothing is sent to the machine.
 let lastDismissed = null;
 const nowS = () => Math.floor(Date.now() / 1000);
 // What a suggestion or a task says, without the robot's name: the page already names it. x: { title, says? }.
@@ -514,17 +523,16 @@ function findingsLine(id, noun) {
   const mine = siteFindings().list.filter(f => f.subject === id), open = mine.filter(f => f.open).length, shut = mine.length - open;
   return mine.length ? `<p class="small">Findings on this ${noun}: ${[open && `${open} open`, shut && `${shut} closed`].filter(Boolean).join(', ')}. <a href="#/findings?q=${encodeURIComponent(mine[0].name)}">See ${mine.length === 1 ? 'it' : 'them all'}</a></p>` : '';
 }
-function suggestBlock(id, noun = 'robot') {
+function suggestBlock(id, noun = 'robot', loud = false) {
   const kit = agentKit(), items = state.data.settings.work || [], v = assetSuggestions(kit, items, id);
   const name = [...kit.all.rows, ...kit.all.machines].find(r => r.id === id)?.name || '';
   // Each one's item of the inbox. One the list no longer has (done this week, or a task with no problem behind it) stands for itself.
   const B = siteInbox(kit), at = x => x && findItem(B, x);
   const forSug = s => ({ ...(at(s.issue) || at(s.key) || { ...itemOf(s), source: findingHref(s.issue) ? 'check' : 'george' }), suggestion: s });
-  const forTask = t => [...B.hand, ...B.review].find(i => i.task?.id === t.id) || { id: t.issue || t.id, name: '', title: t.title, task: t, ...(findingHref(t.issue) && { stands: 'approved' }) };
-  const acts = [...v.pending.map(forSug), ...v.open.map(forTask)];
-  let solid = false;
+  const acts = [...v.pending.map(forSug), ...v.open.map(t => itemFor(B, t))];
+  let solid = loud;
   const act = (item, k) => { const step = nextStep(item, { href: item.href }), quiet = solid; solid ||= !!step.do;
-    return { step, html: `${whatHtml(step, item)}<div class="sg-acts" data-act="${k}">${stepHtml(step, item.id, { quiet, more: false })}` }; };
+    return { step, html: `${item.suggestion?.action ? '' : whatHtml(step, item)}<div class="sg-acts" data-act="${k}">${stepHtml(step, item.id, { quiet, more: false })}` }; };
   const undo = lastDismissed && lastDismissed.id === id ? `<p class="sg-undo small" role="status">Dismissed: ${esc(sgTitle(lastDismissed.s, name))}. <button type="button" class="linkbtn sg-undob">Undo</button></p>` : '';
   const sug = (s, k) => { const { step, html } = act(acts[k], k), found = findingHref(s.issue); return `<li class="sg-item lv-${s.level || 'watch'}" data-sg="${k}"><p class="sg-t"><b>${esc(sgTitle(s, name))}</b>${s.level ? ` <span class="lvl ${s.level}">${mark(s.level)} ${LEVEL[s.level]}</span>` : ''}</p>
 ${s.action ? `<p class="small">${esc(s.action)}</p>` : ''}${s.detail ? `<p class="small muted">${esc(s.detail)}</p>` : ''}
@@ -534,29 +542,27 @@ ${html}<button type="button" class="quiet sg-no" data-sgno="${k}">Dismiss</butto
   const none = kit.agentOff ? 'George is paused, so nothing is suggested here.' : v.open.length || v.pending.length ? '' : 'Nothing to suggest. Every check on it is at its normal or already decided.';
   // Drawn before the return, so the first of them in the list is the one that is solid.
   const list = [...v.pending.map(sug), ...v.open.map(task)].join('');
-  return { v, items: acts, html: `<section class="sg" aria-labelledby="sgH"><h2 class="ws-h2" id="sgH">What George suggests</h2>
+  return { v, items: acts, html: `<section class="sg" aria-labelledby="sgH"><h2 class="ws-h2" id="sgH" tabindex="-1">What George suggests</h2>
 <p class="small muted">Approving makes a task for a person, listed on Tasks. Nothing is sent to the ${noun}.</p>${undo}
 ${list ? `<ul class="sg-list">${list}</ul>` : ''}${none ? `<p class="muted">${none}</p>` : ''}${findingsLine(id, noun)}</section>` };
 }
 function bindSuggest(id, { v }, redraw) {
   const box = document.querySelector('.sg'); if (!box) return;
-  const items = () => state.data.settings.work || [], save = (list, note) => saveList(state.data, 'work', list, note);
+  const again = ifHere(redraw), save = (change, note) => saveList(state.data, 'work', change, note);
   box.querySelectorAll('.sg-acts button[data-next]').forEach(b => b.onclick = async () => {
     // The row's item as this press finds it. Two tasks on one problem share its id, so the row is found by its place.
-    const item = suggestBlock(id).items[+b.closest('.sg-acts').dataset.act];
-    if (item?.id !== b.dataset.item) return redraw();
-    if (!await pressStep(item, b, () => { lastDismissed = null; return redraw(); })) return;
-    (document.querySelector('.sg .nstep:is(a, button)') || document.querySelector('#sgH'))?.focus({ preventScroll: true }); });
+    if (!await pressStep(suggestBlock(id).items[+b.closest('.sg-acts').dataset.act], b, () => { lastDismissed = null; return redraw(); })) return;
+    (document.querySelector('.sg .nstep:is(a, button)') || document.querySelector('.sg h2'))?.focus({ preventScroll: true }); });
   box.querySelectorAll('[data-sgno]').forEach(b => b.onclick = () => { const k = b.dataset.sgno, s = v.pending[+k], li = b.closest('.sg-item');
     li.querySelector('.sg-acts').outerHTML = `<form class="sg-form"><fieldset><legend class="small">Why dismiss it?</legend>${['Already handled', 'Not a problem here', 'Not now'].map((w, j) => `<label class="sg-r"><input type="radio" name="sgR${k}" value="${w}"${j ? '' : ' checked'}> ${w}</label>`).join('')}
 <label class="sg-r"><input type="radio" name="sgR${k}" value=""> Something else</label><input class="sg-other" maxlength="160" aria-label="Your reason" placeholder="Your reason"></fieldset><div class="sg-acts"><button type="submit" class="secondary sg-no">Dismiss</button><button type="button" class="quiet sg-cancel">Cancel</button></div></form>`;
     const f = li.querySelector('.sg-form'); f.querySelector('input[type=radio]').focus();
     f.querySelector('.sg-cancel').onclick = () => redraw();
     f.onsubmit = e => { e.preventDefault(); const pick = f.querySelector('input[type=radio]:checked')?.value, reason = (pick || f.querySelector('.sg-other').value || 'Something else').trim();
-      busy(f.querySelector('[type=submit]'), async () => { try { await save(dismissWork(items(), s, { by: myName(), now: nowS(), reason }), `Dismissed a suggestion: ${named(s)} (${reason})`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
-        lastDismissed = { id, s }; redraw(); document.querySelector('.sg-undob')?.focus(); }); }; });
+      busy(f.querySelector('[type=submit]'), async () => { try { await save(l => dismissWork(l, s, { by: myName(), now: nowS(), reason }), `Dismissed a suggestion: ${named(s)} (${reason})`.slice(0, 120)); } catch (er) { say(er.message, true); return; }
+        lastDismissed = { id, s }; again(); document.querySelector('.sg-undob')?.focus(); }); }; });
   const u = box.querySelector('.sg-undob');
-  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(items().filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); redraw(); }); };
+  if (u) u.onclick = () => { const s = lastDismissed.s; busy(u, async () => { await save(l => l.filter(i => !(i.key === s.key && i.state === 'dismissed')), `Brought back the suggestion ${named(s)}`.slice(0, 120)); lastDismissed = null; say('Brought back.'); again(); }); };
 }
 // What Halberd measured when the note was pinned, in words.
 const noteSig = n => n.machineState ? `${n.machineState.level === 'ok' ? 'Normal' : LEVEL[n.machineState.level]}: ${n.machineState.note}` : signalsLine(n.signals);
@@ -699,6 +705,7 @@ function trialPage() {
   if (!score) return page('<p><a href="#/reports">Back to reports</a></p><h1>Trial scorecard</h1><p>No data yet. The scorecard starts with the first hourly summary.</p>', 'reports');
   page(`<p><a href="#/reports">Back to reports</a></p><h1>Trial scorecard</h1>
 <p class="lead">What Halberd found since it started, what your team explained, and the last week against the first. Print it, or save it as a PDF for whoever decides on keeping Halberd.</p>
+<p><a href="#/dashboards/pilot">Open the pilot report</a>: what the four weeks found, did and proved, with the factory's answers, on one or two pages.</p>
 <div class="row inputs"><button id="printTrial">Print or save as PDF</button></div>
 <iframe id="trialFrame" class="report" title="Trial scorecard" sandbox="allow-same-origin allow-modals"></iframe>`, 'reports');
   $('trialFrame').srcdoc = renderTrial({ site: state.data.name, timezone: state.site.timezone, demo: !!state.data.demo, eurPerPart: eurPart(), score });
@@ -788,7 +795,7 @@ async function tvPage() {
   clearInterval(tvState.timer);
   if (!state.data.demo) tvState.timer = setInterval(async () => {
     if (!location.hash.startsWith('#/tv')) return tvStop();
-    try { const site = state.sites.find(x => x.id === state.data.id); if (site) { useData(await loadSite(site)); tvRender(); } } catch { /* keep the last board; try again next time */ }
+    try { await refreshSite(state.data); useData(state.data); if (location.hash.startsWith('#/tv')) tvRender(); } catch { /* keep the last board; try again next time */ }
   }, 5 * 60e3);
 }
 
@@ -962,6 +969,7 @@ function partsPage() {
   ${d.partsCsv ? `<p class="small">Download the demo files to see their columns: <a href="${blob(d.partsCsv)}" download="demo-parts.csv">parts log</a>, <a href="${blob(d.qualityCsv)}" download="demo-inspection.csv">inspection results</a>.</p>` : ''}
   <p class="muted small">The files are read in your browser. They aren't uploaded.</p>
 </form>
+${d.demo || d.keeps ? '<p class="small">A trace here isn\'t kept. <a href="#/quality/read">Keep inspection results by order on Quality</a>.</p>' : ''}
 <div id="partsOut"></div>`, 'parts');
   const run = (partsText, qualityText, serial) => {
     const r = state.robots.find(x => x.serial === serial);
@@ -1015,11 +1023,12 @@ function reportsPage() {
   const weeks = [...new Set(all.map(r => r.week_ending))].sort().reverse();
   page(`<h1>Reports</h1>
 <p class="lead">One report a robot a week: findings against its normal, production by shift, wear, energy and stops. ${state.data.demo ? 'In the demo they are made in your browser from the simulated data.' : 'Share one with your integrator through a private link that expires.'}</p>
-<div class="printset"><a class="printcard" href="#/handover"><b>Shift handover sheet</b><span>One page for the next shift: what needs looking at and the stops.</span></a>
+<div class="printset"><a class="printcard" href="#/dashboards/pilot"><b>Pilot report</b><span>What the trial found, what your team said, what was repaired and whether it held. To print.</span></a>
+<a class="printcard" href="#/handover"><b>Shift handover sheet</b><span>One page for the next shift: what needs looking at and the stops.</span></a>
 ${inTrial() ? '<a class="printcard" href="#/dayone"><b>Day 1 email</b><span>The first full shift written up for your trial contact, with the most surprising number picked out.</span></a>' : ''}
 ${inTrial() ? '<a class="printcard" href="#/trial"><b>Trial scorecard</b><span>For whoever decides on keeping Halberd: what it found since it started, and the last week against the first.</span></a>'
   : '<a class="printcard" href="#/month"><b>Monthly summary</b><span>One page for the owner: four weeks of output and what the lost time cost.</span></a>'}
-<a class="printcard" href="#" id="svcAll"><b>Service dates</b><span>A calendar file with when each robot's next service falls due, by hours switched on.</span></a>
+<a class="printcard" href="#" id="svcAll"><b>Service dates</b><span>A calendar file with when each robot's next service falls due, by hours switched on, months or cycles.</span></a>
 <a class="printcard" href="#/shifts"><b>Shift sign-offs</b><span>The team's count of good parts and scrap for each shift, against the robot's count, as CSV.</span></a>
 <a class="printcard" href="#/scorecard"><b>Scorecard</b><span>Output, uptime, OEE, downtime cost and utilisation for the factory and each robot, with how each is worked out.</span></a>
 <a class="printcard" href="#/explore"><b>Explore</b><span>Any measure for any robots by hour, day, shift or week, with how it is worked out. Save views and download as CSV.</span></a>
@@ -1113,12 +1122,14 @@ function setupCheck(s) {
 <ul class="setlist">${items.map(([k, ok, to, why]) => `<li><span class="lvl ${ok ? 'ok' : 'watch'}">${mark(ok ? 'ok' : 'watch')} ${ok ? 'Set' : 'Missing'}</span> <a href="#/settings" data-to="${to}">${esc(k)}</a> <span class="small muted">${esc(why)}</span></li>`).join('')}</ul></div>`;
 }
 function settingsPage(to) {
-  const s = state.data.settings, shifts = [...(s.shifts || []), {}, {}, {}, {}].slice(0, 4), spares = [...(s.spares || []), {}, {}, {}].slice(0, 3);
+  let s = state.data.settings;   // what the form shows; after each save here, what it saved, so another page's change is not taken for its own
+  const shifts = [...(s.shifts || []), {}, {}, {}, {}].slice(0, 4), spares = [...(s.spares || []), {}, {}, {}].slice(0, 3);
   const hourOpts = v => (v ? '' : '<option value="" selected>--:--</option>') + Array.from({ length: 25 }, (_, h) => { const t = `${String(h).padStart(2, '0')}:00`; return `<option${t === v ? ' selected' : ''}>${t}</option>`; }).join('');
   const order = state.robots.map(r => r.serial);
   page(`<h1>Settings</h1>
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
 ${setupCheck(s)}
+<p class="small">New here? <a href="#/profit/setup">Fill the money figures on one short form</a>.</p>
 <div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setCosts">Robot costs</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/settings" data-to="setActivity">Activity</a><a href="#/connect">Connect a robot</a></nav>
 <div class="setmain"><form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>
@@ -1138,10 +1149,12 @@ ${shifts.map((x, k) => `<tr><td><input name="sname${k}" value="${esc(x.name || '
 <label>Hours the line runs a week <input name="hoursPerWeek" type="number" min="1" max="168" value="${s.hoursPerWeek ?? ''}"></label>
 <label>The robots work as <select name="flow" aria-describedby="flowNote">${[['', 'Work it out from their counts'], ['line', 'One line: parts pass through every robot'], ['cells', 'Separate cells']].map(([v, t]) => `<option value="${v}"${(s.flow || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
 <label>Service every, hours switched on <input name="serviceEvery" type="number" min="0" step="1" value="${s.service?.everyHours ?? ''}" aria-describedby="svcNote"></label>
+<label>Service every, months <input name="serviceMonths" type="number" min="0" step="1" value="${s.service?.everyMonths ?? ''}" aria-describedby="svcNote"></label>
+<label>Service every, cycles <input name="serviceCycles" type="number" min="0" step="1" value="${s.service?.everyCycles ?? ''}" aria-describedby="svcNote"></label>
 </div>
 <p id="stopNote" class="small muted fnote"><b>An hour of stopped line:</b> your own figure for lost output, idle staff and late orders. Downtime cost uses it; without it, Halberd counts the parts not made at the value of a part.</p>
 <p id="flowNote" class="small muted fnote"><b>The robots work as:</b> on one line the slowest robot sets the pace for the others, so a change is worked out for the whole line. In separate cells it is worked out where it is made.</p>
-<p id="svcNote" class="small muted fnote"><b>Service every:</b> from your integrator's or Universal Robots' maintenance plan. Leave it empty if you don't service by hours.</p>
+<p id="svcNote" class="small muted fnote"><b>Service every:</b> from your integrator's or Universal Robots' maintenance plan. Fill in any of hours, months or cycles; the one that falls first counts. Leave them empty if you don't service by them.</p>
 <h2 id="setCosts">Robot costs</h2>
 <p class="muted">What your robots cost, for Financials and for George's answers. Empty fields use the typical figure shown. Your accountant or the robot's invoice has these.</p>
 <div class="tablewrap"><table class="stack-sm costtable"><tr><th>Kind</th><th>Price, €</th><th>Installation, % of price</th><th>Life, years</th><th>Value at the end, % of price</th><th>Upkeep a year, €</th><th>Software a year, €</th><th>People it does the work of</th></tr>
@@ -1177,6 +1190,7 @@ ${spares.map((x, k) => `<tr><td data-label="Joint"><select name="pj${k}" aria-la
 </div>
 <p id="hookChatNote" class="small muted">Teams: a Workflows "post to a channel when a webhook request is received" address. Slack: an incoming webhook. Google Chat: a space webhook.</p>
 <p id="hookWoNote" class="small muted">Halberd posts JSON with a title, a description, priority "high", the robot and the checks. Most maintenance systems, or Zapier and Make, can turn that into a work order.</p>
+<p class="small muted">Every member of this site can read these addresses.</p>
 <p class="row"><button type="button" id="hookTest" class="secondary">Send a test</button></p>
 <div id="hookOut" aria-live="polite"></div>
 <p class="row savebar"><button>Save settings</button></p>
@@ -1209,7 +1223,7 @@ ${state.data.demo ? '<p class="muted">In the demo, keys can\'t be made. Sign in 
     if (state.data.demo) { $('hookOut').innerHTML = `<p class="muted small">In the demo, nothing is sent. This is what Halberd would post.</p>
 ${p.chatBody ? `<div class="mailprev"><p class="small muted">To the ${({ slack: 'Slack', teams: 'Teams', gchat: 'Google Chat' })[p.kind]} channel</p><pre>${esc(JSON.stringify(p.chatBody, null, 2))}</pre></div>` : ''}
 ${hooks.workorder ? `<div class="mailprev"><p class="small muted">To the work order webhook</p><pre>${esc(JSON.stringify(p.workOrder, null, 2))}</pre></div>` : ''}`; return; }
-    busy(e.currentTarget, async () => { await saveSettings(state.data, { ...state.data.settings, hooks }); await logActivity(state.data, 'Changed where alerts go');
+    busy(e.currentTarget, async () => { await saveSettings(state.data, { ...state.data.settings, hooks }); s = { ...s, hooks }; await logActivity(state.data, 'Changed where alerts go');
       const n = await testHooks(state.data); say(n ? `Test sent to ${n === 2 ? 'the chat channel and the work order webhook' : hooks.chat ? 'the chat channel' : 'the work order webhook'}. The addresses are saved.` : 'Nothing was sent. Check the addresses and try again.', !n); });
   };
   document.querySelectorAll('.setnav a[data-to], .setcheck a[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
@@ -1243,7 +1257,7 @@ ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Ca
         if (Object.keys(o).length) costs[k] = o; }
       if (Object.keys(costs).length) raw.costs = costs; else delete raw.costs; }
     for (const r of state.robots) { const nm = f.get(`rname_${r.serial}`).trim(); raw.robots[r.serial] = nm ? { name: nm } : undefined; if (!nm) delete raw.robots[r.serial]; }
-    { const every = n('serviceEvery'); if (every > 0) raw.service = { everyHours: every }; else delete raw.service;
+    { const every = Object.fromEntries([['everyHours', 'serviceEvery'], ['everyMonths', 'serviceMonths'], ['everyCycles', 'serviceCycles']].map(([k, f]) => [k, n(f)]).filter(([, v]) => v > 0)); if (Object.keys(every).length) raw.service = every; else delete raw.service;
       const last = Object.fromEntries(state.robots.map(r => [r.serial, f.get(`rsvc_${r.serial}`)]).filter(([, v]) => /^\d{4}-\d{2}-\d{2}$/.test(v || '')));
       if (Object.keys(last).length) raw.serviceLast = last; else delete raw.serviceLast; }
     if (f.get('flow')) raw.flow = f.get('flow'); else delete raw.flow;
@@ -1251,7 +1265,7 @@ ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Ca
     for (let k = 0; k < 3; k++) { const joint = f.get(`pj${k}`); if (joint) raw.spares.push({ joint, part: f.get(`pp${k}`).trim() || `${joint} joint drive`, leadTimeWeeks: n(`pl${k}`), priceEur: n(`pe${k}`) }); }
     try { raw.hooks = hooksOf(f); } catch (err) { say(err.message, true); return; }
     if (!raw.hooks) delete raw.hooks;
-    busy(e.submitter || $('saveBarSave'), async () => { await saveSettings(state.data, raw); await logActivity(state.data, 'Saved the settings'); useData(state.data); setDirty(false); say('Settings saved. Every page now uses them.'); });
+    busy(e.submitter || $('saveBarSave'), async () => { await saveSettings(state.data, raw, s); s = raw; await logActivity(state.data, 'Saved the settings'); useData(state.data); setDirty(false); say('Settings saved. Every page now uses them.'); });
   };
   const markDirty = () => setDirty(true, () => $('settingsForm').requestSubmit(), () => { setDirty(false); settingsPage(); say('Changes discarded.'); });
   $('settingsForm').addEventListener('input', markDirty); $('settingsForm').addEventListener('change', markDirty);
@@ -1321,7 +1335,9 @@ function accountPage() {
   if (!s) return page('<h1>Account</h1><p>You\'re not signed in. <a href="./">Sign in</a></p>', '');
   page(`<h1>Account</h1><p>Signed in as <b>${esc(s.email || '')}</b>.</p><p class="row"><button id="signOut" class="secondary">Sign out</button></p>
 <h2>Delete your account</h2><p class="muted">Removes your sign-in and profile. Your factory's robot data stays with your factory.</p><button id="deleteAccount" class="secondary">Delete my account</button>`, '');
-  $('signOut').onclick = () => { signOut(); location.href = './'; };
+  $('signOut').onclick = e => busy(e.currentTarget, async () => {   // what is still saving needs the sign-in
+    if (!await saved()) return say('A change was not saved, so you are still signed in. Save it again, or press Sign out again to leave without it.', true);
+    signOut(); location.href = './'; });
   $('deleteAccount').onclick = async e => {
     if (!await ask('Delete your Halberd account? This removes your sign-in and profile and cannot be undone. Your factory\'s robot data stays with your factory.', 'Delete my account')) return;
     busy(e.target, async () => { await rpc('delete_my_account'); signOut(); location.href = './'; });
@@ -1434,6 +1450,7 @@ function jobPage(id) {
 <div class="recgrid"><div class="recmain">
 <div><h2>Progress</h2>${progressBar(p)}
 <p class="small">${num(p.made)} of ${num(p.qty)} made.${p.rate ? ` ${esc(nameOf(r))} makes about ${num(p.rate)} a working day, over the last 7 days.` : ''}${p.before ? ` ${num(p.before)} parts of other orders go first.` : ''}${p.status === 'behind' && p.need ? ` To make the due date it would need ${num(p.need)} a working day${p.from > dataEnd() ? ' from its start' : p.before ? ', for all of them together' : ''}.` : ''}</p></div>
+<div id="flJob"></div>
 <h2>Timeline</h2><div id="tlBox"></div></div>
 <aside class="recside hcell" aria-label="Job details"><h2>Details</h2><dl class="hkv">
 <dt>Counted at</dt><dd>${r ? `<a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a>` : 'No robot'}</dd>
@@ -1443,6 +1460,7 @@ function jobPage(id) {
 <dt>Parts a cycle</dt><dd>${ppc()}</dd></dl>
 </aside></div>`, 'jobs');
   drawTimeline($('tlBox'), `job:${job.id}`);
+  import('./flow-page.js').then(m => m.jobFlow($('flJob'), job));
   $('jobShareBtn').onclick = () => shareBox(job);
   document.querySelectorAll('#page .phead button[data-next]').forEach(b => b.onclick = async () => {
     if (!await pressStep(lateItem(), b, () => jobPage(id))) return;
@@ -1674,7 +1692,7 @@ function fixesCard() {
   return `<div class="cards c21 moneycards"><div><h2 id="fixes">Gained from repairs</h2>
 <p class="fixtot"><span class="kpiv">${ep ? esc(eur(parts * ep)) : `${num(parts)} parts`}</span><span class="small muted">${ep ? `${num(parts)} more parts, ` : ''}from ${held.length} repair${held.length === 1 ? '' : 's'} that held, measured in the running hours after each one</span></p>
 <div class="tablewrap"><table class="antable fixtable stack-sm"><tr><th scope="col">Robot</th><th scope="col">Done</th><th scope="col">What was done</th><th scope="col">Halberd's check</th><th scope="col">Parts gained</th></tr>
-${rows.map(({ f, r, c }) => `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(f.serial)}">${esc(nameOf(r))}</a><span class="small muted">${esc(f.checks.join(', '))}</span></th><td data-label="Done">${esc(dayOf(f.at))}<span class="small muted">by ${esc(f.by)}</span></td><td data-label="What was done">${esc(f.what)}${f.note ? `<span class="small muted">${esc(f.note)}</span>` : ''}</td><td data-label="Halberd's check">${fixStatus(c)}${c.checks?.[0]?.detail && c.status !== 'fixed' ? `<span class="small muted">${esc(c.checks[0].detail.split('. ')[0])}</span>` : ''}</td><td data-label="Parts gained">${c.status === 'checking' || c.gain == null ? '<span class="muted">Not yet</span>' : c.gain > 0 ? `<b>${num(c.gain)}</b>${ep ? ` <span class="small muted">${esc(eur(c.gain * ep))}</span>` : ''}` : '<span class="muted">None measured</span>'}</td></tr>`).join('')}
+${rows.map(({ f, r, c }) => `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(f.serial)}">${esc(nameOf(r))}</a><span class="small muted">${esc(f.checks.join(', '))}</span></th><td data-label="Done">${esc(dayOf(f.at))}<span class="small muted">by ${esc(f.by)}</span></td><td data-label="What was done">${esc(f.what)}${f.note ? `<span class="small muted">${esc(f.note)}</span>` : ''}</td><td data-label="Halberd's check">${fixStatus(c)}${c.checks?.[0]?.detail && c.status !== 'fixed' ? `<span class="small muted">${esc(c.checks[0].detail.split('. ')[0])}</span>` : ''}</td><td data-label="Parts gained">${c.status === 'back' ? '<span class="muted">Did not last</span>' : c.status === 'checking' || c.gain == null ? '<span class="muted">Not yet</span>' : c.gain > 0 ? `<b>${num(c.gain)}</b>${ep ? ` <span class="small muted">${esc(eur(c.gain * ep))}</span>` : ''}` : '<span class="muted">None measured</span>'}</td></tr>`).join('')}
 </table></div></div>
 <div><h2>How a repair is checked</h2>
 <dl class="defs">
@@ -1685,6 +1703,7 @@ ${ep ? `<dt>Worth</dt><dd>Worked out. Parts gained times what a part is worth (�
 </dl></div></div>`;
 }
 function moneyPage() {
+  const drawn = state.data.settings;   // what the form below shows
   if (!state.robots.length) return page(`<h1>Money</h1><p>Money starts once a robot has sent its first hour.</p>`, 'reports');
   const figs = moneyFigs(), end = dataEnd(), D = 86400, first = Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity]));
   const from = moneyView.days === 'all' ? first : Math.max(first, end - moneyView.days * D), days = (end - from) / D;
@@ -1702,7 +1721,7 @@ function moneyPage() {
   page(`
 ${pageHead({ title: 'Money', sub: `What each robot saves while it runs, what it costs to run, and when it pays for itself, ${periodName}.`,
     actions: `<div class="anpick"><label>Period <select id="moneyDays">${[[30, 'Last 30 days'], [7, 'Last 7 days'], ['all', 'Since Halberd started']].map(([k, l]) => `<option value="${k}"${String(k) === String(moneyView.days) ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>` })}
-${state.data.demo && !state.data.settings.money ? '<p class="small muted">The prices, dates and labour figures here are made up for the demo factory. Change them under Your figures to try your own.</p>' : ''}
+${state.data.demo && (!state.data.settings.money || state.data.settings.money.madeUp) ? '<p class="small muted">The prices, dates and labour figures here are made up for the demo factory. Change them under Your figures to try your own.</p>' : ''}
 ${guess.length ? `<p class="small">These are estimates. Typical figures stand in for ${esc(andList(guess))} until you <a href="#moneyFigs" id="toFigs">enter your own</a>.</p>` : ''}
 ${kpis([kpi({ k: 'Labour saved', v: e(tot.labour), sub: `${B} ${num(tot.runHours)} running hours`, how: "Running hours times the share of a person's work each robot does, at what an hour of that work costs." }),
   kpi({ k: 'Cash freed', v: e(tot.net), sub: B, how: `Labour saved, less energy${tot.energy != null ? ` (${eur(tot.energy)})` : ''} and running costs (${eur(tot.other)}). What you paid for ${them} is counted in the payback.` }),
@@ -1735,12 +1754,12 @@ ${state.robots.map(r => { const f = figs.robots?.[r.serial] || {}, s = esc(r.ser
 </dl></div></div>`, 'reports', 'wide');
   if ($('toFigs')) $('toFigs').onclick = ev => { ev.preventDefault(); $('moneyFigs').scrollIntoView({ block: 'start' }); $('moneyForm').elements.labour.focus({ preventScroll: true }); };
   $('moneyDays').onchange = ev => { moneyView.days = ev.target.value === 'all' ? 'all' : +ev.target.value; moneyPage(); $('moneyDays').focus(); };
-  $('moneyForm').onsubmit = ev => { ev.preventDefault(); const f = new FormData(ev.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
-    const money = { robots: {} }, { labourEurPerHour: _old, ...rest } = state.data.settings, rate = n('labour');   // one labour rate, the same one Settings shows
+  $('moneyForm').onsubmit = ev => { ev.preventDefault(); const again = ifHere(moneyPage), f = new FormData(ev.target), n = k => f.get(k) === '' ? undefined : +f.get(k);
+    const money = { robots: {} }, { labourEurPerHour: _old, ...rest } = drawn, rate = n('labour');   // one labour rate, the same one Settings shows
     for (const r of state.robots) { const x = { price: n(`price_${r.serial}`), since: f.get(`since_${r.serial}`) || undefined, people: n(`people_${r.serial}`), runEurPerMonth: n(`run_${r.serial}`) };
       for (const k of Object.keys(x)) if (x[k] === undefined || Number.isNaN(x[k])) delete x[k];
       if (Object.keys(x).length) money.robots[r.serial] = x; }
-    busy(ev.submitter, async () => { await saveSettings(state.data, { ...rest, ...(rate > 0 && { labourEurPerHour: rate }), money }); await logActivity(state.data, 'Changed the money figures'); say('Figures saved. Money now uses them.'); moneyPage(); }); };
+    busy(ev.submitter, async () => { await saveSettings(state.data, { ...rest, ...(rate > 0 && { labourEurPerHour: rate }), money }, drawn); await logActivity(state.data, 'Changed the money figures'); say('Figures saved. Money now uses them.'); again(); }); };
 }
 
 // ---- Scorecard: the five headline numbers, for the factory and each robot, with how each is worked out ----------
@@ -1910,7 +1929,7 @@ function appsPage() {
     { name: 'API keys', what: 'Read hours and stops into your own systems, and write reasons, causes and jobs back.', on: null, href: '#/settings/setApi', go: 'Manage keys' },
     { name: 'Shop-floor TV board', what: 'A full-screen board for a TV on the floor: every robot, its status and today\'s parts.', on: null, href: '#/tv', go: 'Open' },
     { name: 'Shift sign-off', what: 'Good parts and scrap counted by the team, set against the robot\'s count.', on: (s.signoffs || []).length > 0, href: '#/shifts', go: 'Open' },
-    { name: 'Service calendar', what: 'Each robot\'s next service as a calendar file for Outlook, Google or Apple Calendar.', on: +s.service?.everyHours > 0, href: '#/reports', go: 'Download' },
+    { name: 'Service calendar', what: 'Each robot\'s next service as a calendar file for Outlook, Google or Apple Calendar.', on: hasService(s.service), href: '#/reports', go: 'Download' },
     { name: 'Spreadsheet export', what: 'Every hour of every robot as CSV, for Excel or a BI tool.', on: null, href: '#/reports', go: 'Download' },
     { name: 'Parts and quality', what: 'Match inspection results to the robot cycle that made each part.', on: null, href: '#/parts', go: 'Open' },
     { name: 'Explore', what: 'Any measure for any robots by hour, day, shift or week, with how it is worked out. Save views; download as CSV.', on: null, href: '#/explore', go: 'Open' },

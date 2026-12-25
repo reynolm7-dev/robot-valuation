@@ -8,7 +8,7 @@ import { economics, weakest, scenario } from './economics.mjs';
 import { costs } from './costs.mjs';
 import { whatChanged } from './explain.mjs';
 import { bottleneck, tryChange } from './line.mjs';
-import { ledger } from './ledger.mjs';
+import { ledger, keptOpen } from './ledger.mjs';
 
 const bots = [['20235300101', 'Cell 1: lathe tending', 'arm'], ['20235300102', 'Cell 2: mill tending', 'arm'], ['20225300417', 'Cell 3: deburr and pack', 'arm'], ['H-014', 'H-014', 'humanoid'], ['AMR-008', 'AMR-008', 'amr']];
 const rows = [...bots.map(([id, name, kind]) => ({ id, name, kind, href: `#/x/${id}` })),
@@ -1164,4 +1164,75 @@ test('how to give someone the job names the button the finding shows at that mom
   assert.match(at('confirmed'), /^Open the finding "[^"]+" and press Approve the repair: it becomes a task/); assert.match(at('still'), /the last repair did not hold.* press Approve the repair/i);
   assert.match(at('approved', { approved: { at: NOW - DAY, by: 'Ana', owner: 'Maintenance' } }), /^It is a task already: .*Maintenance has it.* press Record the repair/); assert.doesNotMatch(at('approved', { approved: { at: NOW - DAY, by: 'Ana' } }), /Approve the repair/);
   assert.match(at('checking'), /^The repair is done/); assert.doesNotMatch(at('checking'), /Approve the repair/);
+});
+
+test('a service that cannot be dated: George says the interval is set and names the robots, never that none is set', () => {
+  const lost = { days: null, hours: null, every: null, overdue: false, unknown: true, says: 'The last service is not known, so the 6-month interval cannot be dated. Enter the last service' };
+  const at = list => robots.map((r, k) => ({ ...r, service: list(k) })), asks = (ctx, id, assetId = null) => reply({ id, assetId }, ctx);
+  const all = { rows: at(() => lost), machines, now: NOW, tz: 'UTC' };
+  for (const a of [asks(all, 'due'), asks(all, 'due', C1)]) {
+    assert.match(say(a), /6-month interval cannot be dated/);
+    assert.doesNotMatch(say(a), /No service interval is set|working day/);
+  }
+  assert.match(say(asks(all, 'due')), /Cell 1, Cell 2, .*AMR-008: The last service is not known/);
+  assert.match(say(asks(all, 'due', C1)), /^Cell 1: The last service is not known/);
+  // Some dated, some not: the dated ones are answered and the others named beside them.
+  const some = { ...all, rows: at(k => k ? lost : { days: 12, hours: 90, every: 300, overdue: false }) };
+  const a = say(asks(some, 'due'));
+  assert.match(a, /Cell 1: in about 12 days/); assert.match(a, /Cell 2, .*cannot be dated/);
+  // An hours result that stands, with the months beside it unknown.
+  const beside = { ...all, rows: at(() => ({ days: 12, hours: 90, every: 300, overdue: false, note: lost.says })) };
+  assert.match(say(asks(beside, 'due')), /6-month interval cannot be dated/);
+  // Asked about one robot, and about maintenance.
+  assert.match(say(asks(all, 'asset', C1)), /cannot be dated/);
+  const m = say(asks({ ...all, issues: [] }, 'maintenance'));
+  assert.match(m, /cannot be dated/); assert.doesNotMatch(m, /Nothing needs maintenance now/);
+  const plain = say(asks({ ...all, issues: undefined }, 'maintenance'));
+  assert.match(plain, /cannot be dated/); assert.doesNotMatch(plain, /Nothing needs maintenance now|working day/);
+});
+
+test('an hours interval and a robot that has not run for 14 days: George says so, never that no interval is set', async () => {
+  const { serviceDue, serviceRow } = await import('./insights.mjs');
+  const t0 = NOW - 40 * DAY, hours = Array.from({ length: 200 }, (_, k) => ({ periodFrom: new Date((t0 + k * HOUR) * 1000).toISOString(), summary: { poweredMinutes: 60 } }));
+  const idle = serviceRow(serviceDue({ hours, everyHours: 1000, now: NOW }));
+  assert.deepEqual(idle, { hours: 800, days: null, every: 1000, overdue: false });
+  const at = list => ({ rows: robots.map((r, k) => ({ ...r, service: list(k) })), machines, now: NOW, tz: 'UTC' }), due = (ctx, id = null) => reply({ id: 'due', assetId: id }, ctx);
+  for (const a of [due(at(() => idle)), due(at(() => idle), C1)]) {
+    assert.match(say(a), /every 1,000 hours/); assert.match(say(a), /not run in the last 14 days, so no date can be worked out/);
+    assert.doesNotMatch(say(a), /No service interval is set/);
+  }
+  assert.match(say(due(at(() => idle), C1)), /^Cell 1: /);
+  const some = say(due(at(k => k ? idle : { days: 12, hours: 90, every: 1000, overdue: false })));
+  assert.match(some, /Cell 1: in about 12 days/); assert.match(some, /Cell 2, .*not run in the last 14 days/);
+  assert.match(say(due(at(() => null))), /No service interval is set/);
+});
+
+test('asked for a report, George offers the pages that make one and writes nothing', () => {
+  for (const q of ['make me a report', 'can we get the trial report', 'weekly note please', 'what was normal?']) assert.equal(u(q).id, 'report', q);
+  assert.notEqual(u('I want to report a near miss')?.id, 'report');
+  const now = Date.parse('2027-01-04T09:00:00Z') / 1000, hrefs = since => reply({ id: 'report', assetId: null }, { rows, now, since }).next.map(n => n.href);
+  assert.equal(hrefs(now - 28 * 86400)[0], '#/dashboards/pilot');
+  assert.equal(hrefs(now - 90 * 86400)[0], '#/dashboards/note');
+  assert.equal(reply({ id: 'report', assetId: null }, {}).enough, false);
+});
+
+test('George says of a repair and of an old finding only what the record knows', () => {
+  const f = findings.find(x => x.subject === C1 && x.steps.done), at = (id, over, o = {}) => say(first(id, { ...full, findings: [{ ...f, ...over }], issues: [], ...o }, { assetId: C1 }));
+  assert.match(at('repair', { state: 'fixed', open: false, returned: null, result: { status: 'fixed', ran: 48, need: 0 } }), /^Yes, it held: grip time was back to normal in the 48 running hours/);
+  assert.match(at('repair', { state: 'fixed', open: false, returned: null, result: { status: 'fixed', ran: null, need: 0 } }), /back to normal in the running hours I checked after it/);
+  const back = { state: 'back', open: false, returned: { at: NOW - HOUR }, result: { status: 'fixed', ran: 48, need: 0 }, value: { ...f.value, verified: null } };
+  assert.match(at('repair', back), /^No, it didn't last: grip time was back to normal in the 48 running hours I checked after it, then the problem came back\./); assert.doesNotMatch(at('repair', back), /Yes|gave back/);
+  // Repeated stops with no sign known: nothing is said of a sign, nor that they came back or held.
+  const stops = { check: 'Safety stops', cause: null, returned: null, result: { status: 'fixed', ran: 48, need: 0 } }, unsure = { ...stops, state: 'still', open: true, unsure: { at: null, why: 'sign' } };
+  assert.match(at('repair', { ...stops, state: 'fixed', open: false }), /^Yes, it held: the robot stopped no more than normal in the 48 running hours/);
+  for (const id of ['repair', 'problem']) { assert.match(at(id, unsure), /can't say whether it is the same problem or whether the repair held/, id); assert.doesNotMatch(at(id, unsure), /came back|Yes, it held|that sign|did not hold/, id); }
+  assert.match(at('todo', back), /repaired and came back later/); assert.doesNotMatch(at('problem', back), /back to normal/);
+  assert.match(at('repair', { state: 'checking', open: true, returned: null, result: { status: 'checking', ran: 0, need: null } }), /^Too early to say\. I need readings from after it/);
+  assert.match(at('todo', { state: 'left', open: false, left: { why: 'x', by: 'Ann', at: NOW } }), /Ann decided to leave it as it is/);
+  // Confirmed long ago, never repaired, and not enough read since: still named, with why.
+  const kept = { state: 'confirmed', open: true, old: true, returned: null, result: null, waits: { held: false, again: false, need: 13 }, steps: { found: f.steps.found, confirmed: { at: NOW - 20 * DAY, by: 'Ann', note: '' } } };
+  for (const id of ['problem', 'todo', 'asset']) assert.match(at(id, kept), /no longer held\. Halberd needs about 13 more running hours/, id);
+  assert.match(say(first('found', { ...full, findings: [{ ...f, ...kept }] })), /^One finding is open\. .*no longer held/);
+  const list = [{ ...f, ...kept }], issues = keptOpen(list, () => 'x');
+  const go = say(first('first', { ...full, findings: list, issues })); assert.match(go, /^Start with Cell 1/); assert.match(go, /no longer held/); assert.match(go, /Ann confirmed it/);
 });

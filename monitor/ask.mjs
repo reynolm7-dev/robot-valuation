@@ -12,6 +12,7 @@ import { METRICS } from './anomaly.mjs';
 import { KINDS, related, activeDecisions } from './factnotes.mjs';
 import { fmtMetric, METRIC_DEFS } from './metrics.mjs';
 import { shareWords } from './costs.mjs';
+import { undated, groupsOf } from './insights.mjs';
 import { yrs, shortName, modelOnly, sayName, dayIn, weekWords } from './say.mjs';
 export { yrs, shortName, modelOnly, sayName, dayIn, weekWords };
 
@@ -183,9 +184,10 @@ function askCore(id, ctx, assetId) {
   if (id === 'maintenance') {
     const need = rows.flatMap(r => (r.findings || []).filter(f => f.level !== 'ok' && !(f.check === 'Service' && r.service)).map(f => ({ r, f }))).sort((a, b) => (a.f.level === 'act' ? 0 : 1) - (b.f.level === 'act' ? 0 : 1));
     const due = rows.filter(r => r.service && r.service.days != null).sort((a, b) => a.service.days - b.service.days).slice(0, 3);
-    if (!need.length && !due.length) return out({ blocks: [B('fact', 'Nothing needs maintenance now.')] });
+    const gaps = [...groupsOf(undated(rows), r => r.service.note || r.service.says)].map(([why, rs]) => B('fact', `${rs.map(nm).join(', ')}: ${why}.`, '#/maintenance'));
+    if (!need.length && !due.length && !gaps.length) return out({ blocks: [B('fact', 'Nothing needs maintenance now.')] });
     return out({ blocks: [...need.slice(0, 4).map(x => B('fact', `${Nm(x.r)}, ${x.f.check.toLowerCase()}: ${x.f.detail}`, x.r.href)),
-      ...due.map(r => B('prediction', `${Nm(r)}: service due in about ${n0(r.service.days)} working days (${n0(r.service.hours)} running hours), at its current pace.`, r.href)),
+      ...due.map(r => B('prediction', r.service.says ? `${Nm(r)}: ${r.service.says}.` : `${Nm(r)}: service due in about ${n0(r.service.days)} days (${n0(r.service.hours)} running hours), at its current pace.`, r.href)), ...gaps,
       ...(need[0] ? [B('recommendation', `First: ${nm(need[0].r)}, because it is ${need[0].f.level === 'act' ? 'marked Act now' : 'on Watch'}.`, need[0].r.href)] : [])], next: [{ text: 'Open Maintenance', href: '#/maintenance' }] });
   }
   if (id === 'unitcost') {

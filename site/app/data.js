@@ -1,11 +1,12 @@
 // Where the app's data comes from: the signed-in user's sites in Supabase, or the simulated demo factory.
 // Both give the same shape, so every page works the same way on either:
 //   { id, name, demo, settings (raw site.json), hours, events, reports: [{ id, title, week_ending }], alerts, repairs }
-import { rest, rpc } from './api.js';
+import { rest, rpc, plain } from './api.js';
 import { demoSite, FACTORIES, demoFacts, withExamples } from './engine/demo-site.js';
 import { weeklyReport, byRobot } from './engine/analyse.js';
 import { siteSettings } from './engine/shifts.js';
 import { noteSignals } from './engine/notes.js';
+import { turns, onto } from './engine/turns.js';
 
 const DAY = 86400e3;
 
@@ -63,14 +64,27 @@ function demoKept(f, k) { try { const v = JSON.parse(localStorage.getItem(KEPT(f
 // Customer jobs and shift sign-offs, kept in the site settings with the rest (at most 30 jobs and 60 sign-offs, so the
 // settings stay small). In the demo they're kept in this browser.
 const LISTS = { jobs: 30, signoffs: 60, rules: 20, fixes: 30, notes: 100, work: 60, facts: 60, findings: 40 };
-export const saveList = (data, key, list, note = null, subject = null) => saveLists(data, { [key]: list }, note, subject);
-// Several lists saved as one change ({ [key]: list }), so a repair and the task it closes can't come apart.
+// Saves go one after another (inTurn). A press that changes a list gives a function: it gets the list as the save before it left it,
+// and returns the new one, or null when there is nothing to save after all. Resolves whether anything was saved.
+const inTurn = turns();
+// Whether a save is waiting or on its way, so leaving would lose it; and a wait until those have ended, which says whether all were saved.
+export const saving = inTurn.busy, saved = async () => { const n = inTurn.failed(); await inTurn(() => {}); return inTurn.failed() === n; };
+// Half a minute without an answer is no answer: a save or a line in the log is given up, so it holds nothing up.
+const limit = () => AbortSignal.timeout(30000);
+export const saveList = (data, key, list, note = null, subject = null) => saveLists(data, typeof list === 'function' ? s => { const l = list(s[key] || []); return l && { [key]: l }; } : { [key]: list }, note, subject);
+// Several lists saved as one change ({ [key]: list }, or a function of the settings), so a repair and the task it closes can't come apart.
 export async function saveLists(data, lists, note = null, subject = null) {
+  const saved = await inTurn(() => keepLists(data, typeof lists === 'function' ? lists(data.settings) : lists));
+  if (saved) await logActivity(data, note, subject);
+  return saved;
+}
+async function keepLists(data, lists) {
+  if (!lists) return false;
   const raw = { ...data.settings };
   for (const [key, list] of Object.entries(lists)) { if (!LISTS[key]) throw new Error(`Unknown list ${key}`); raw[key] = list.slice(0, LISTS[key]); }
   if (data.demo) { for (const key of Object.keys(lists)) try { localStorage.setItem(KEPT(data.factory, key), JSON.stringify(raw[key])); } catch { /* private window */ } data.settings = raw; }
-  else await saveSettings(data, raw);
-  await logActivity(data, note, subject);
+  else await keep(data, raw);
+  return true;
 }
 // The activity log: who changed what, and the comments people leave on a robot, a job or the site, newest first
 // (supabase/activity.sql). The server records who and when; no one can edit an entry, and only its author can delete a
@@ -81,12 +95,12 @@ function keepDemoActivity(data, list) {
   data.activity = list.slice(0, ACTIVITY_LIMIT);
   try { localStorage.setItem(KEPT(data.factory, 'activity'), JSON.stringify(data.activity)); } catch { /* private window */ }
 }
-const reloadActivity = async data => { data.activity = await rpc('monitor_site_activity', { p_site: data.id, p_limit: ACTIVITY_LIMIT }); };
+const reloadActivity = async (data, signal) => { data.activity = await rpc('monitor_site_activity', { p_site: data.id, p_limit: ACTIVITY_LIMIT }, signal); };
 export async function logActivity(data, what, subject = null) {
   if (!what) return;
   what = String(what).trim().slice(0, 120);
   if (data.demo) return keepDemoActivity(data, [{ at: Math.floor(Date.now() / 1000), who: 'You', what, kind: 'change', subject }, ...(data.activity || [])]);
-  try { await rpc('monitor_log_activity', { p_site: data.id, p_what: what, p_subject: subject }); await reloadActivity(data); }
+  try { await rpc('monitor_log_activity', { p_site: data.id, p_what: what, p_subject: subject }, limit()); await reloadActivity(data, limit()); }
   catch { /* the change itself is saved */ }
 }
 export async function addComment(data, subject, text) {
@@ -141,6 +155,15 @@ export async function loadSite(site, { days = 42 } = {}) {
     reports, alerts, activity, repairs: site.settings?.repairs || {}, machines: [] };
 }
 
+// The same site again as it is now, into the same data. Its settings are read in turn with the saves, so none is undone.
+export async function refreshSite(data) {
+  const { settings: _, ...next } = await loadSite(data);
+  await inTurn(async () => {
+    const [{ settings }] = await rest(`monitor_sites?select=settings&id=eq.${data.id}`, { signal: limit() });
+    Object.assign(data, next, { settings: settings || {}, repairs: settings?.repairs || {} });
+  }, false);
+}
+
 // What the Connect page shows while someone sets up: the latest setup check, when the monitor last started, and the first
 // hourly summary. Reads the status files the monitor and monitor/check.mjs upload.
 export async function setupStatus(siteId) {
@@ -161,9 +184,12 @@ export async function reportHtml(data, id) {
   return r.html;
 }
 
-export async function saveSettings(data, raw) {
+// raw: worked out from was, the settings as they stand at the call. A form gives the settings it was drawn from. What other saves
+// have changed since is kept (onto).
+export function saveSettings(data, raw, was = data.settings) { return inTurn(() => keep(data, onto(raw, was, data.settings))); }
+async function keep(data, raw) {
   siteSettings(raw);                       // throws a clear message on bad shifts or time zone
-  if (!data.demo) await rpc('monitor_save_settings', { p_site: data.id, p_settings: raw });
+  if (!data.demo) await rpc('monitor_save_settings', { p_site: data.id, p_settings: raw }, limit()).catch(e => { throw plain(e); });
   data.settings = raw;
 }
 
@@ -175,21 +201,21 @@ function demoCauses() { try { return JSON.parse(localStorage.getItem(CAUSES)) ||
 // settings. Hours older than 8 days are dropped so the settings stay small. In the demo they're kept in this browser.
 const REASONS_KEY = f => `halberd.demo.reasons.${f}`;
 function demoReasons(f) { try { return JSON.parse(localStorage.getItem(REASONS_KEY(f))); } catch { return null; } }
-export async function saveReason(data, serial, hourFrom, index) {
+export const saveReason = (data, serial, hourFrom, index) => inTurn(async () => {
   const cut = Math.floor(Date.now() / 1000) - 8 * 86400, all = structuredClone(data.settings.reasons || {}), mine = all[serial] || {};
   if (index == null) delete mine[hourFrom]; else mine[hourFrom] = index;
   all[serial] = Object.fromEntries(Object.entries(mine).filter(([k]) => +k >= cut || data.demo));
   const raw = { ...data.settings, reasons: all };
   if (data.demo) { try { localStorage.setItem(REASONS_KEY(data.factory), JSON.stringify(all)); } catch { /* private window */ } data.settings = raw; return; }
-  await saveSettings(data, raw);
-}
-export async function saveCause(data, id, text) {
+  await keep(data, raw);
+});
+export const saveCause = (data, id, text) => inTurn(async () => {
   const causes = { ...(data.settings.causes || {}) }, t = String(text || '').trim().slice(0, 160);
   if (t) causes[id] = { text: t, at: Math.floor(Date.now() / 1000) }; else delete causes[id];
   const raw = { ...data.settings, causes: Object.fromEntries(Object.entries(causes).sort((a, b) => b[1].at - a[1].at).slice(0, 50)) };
   if (data.demo) { try { localStorage.setItem(CAUSES, JSON.stringify(raw.causes)); } catch { /* private window: lasts until reload */ } data.settings = raw; return; }
-  await saveSettings(data, raw);
-}
+  await keep(data, raw);
+});
 
 // Alerts to chat and work orders. Mirrors monitor_hook_host and monitor_chat_kind in supabase/alerts.sql.
 export function hookHost(url) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, approve, dismiss, addTask, closeTask, takeBack, recordRepair, reopenTask, madeBy, suggestionKey, WORK_MAX, taskOn, fixedTasks } from './work.mjs';
+import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, approve, dismiss, addTask, closeTask, takeBack, recordRepair, reopenTask, openFor, madeBy, suggestionKey, WORK_MAX, taskOn, fixedTasks } from './work.mjs';
 
 const now = 1_800_000_000;
 const ins = [{ kind: 'priority', title: 'Line A is 12% below target', action: 'Check the docking station.', href: '#/fleet/AMR-008' },
@@ -37,6 +37,18 @@ test('people add, close and reopen tasks, and the row says who assigned it', () 
   v = workView({ items });
   assert.equal(v.open.length, 1);
   assert.equal(v.open[0].closedBy, undefined);
+});
+
+test('a repair keeps the cost typed for it, no cost is not nought, and what is not a number is refused', () => {
+  const cost = eur => addTask([], { title: 'Re-teach', eur }, { by: 'Ana', now })[0].eur;
+  assert.equal(cost('120.5'), 120.5);
+  assert.equal(cost('0'), 0);
+  for (const none of ['', '  ', null, undefined]) assert.equal(cost(none), undefined, String(none));
+  for (const wrong of ['about 100', '-5', '1,500', '€250', '1e9999', 'Infinity', '0x10']) {
+    assert.throws(() => cost(wrong), /cost as a number/, wrong);
+    assert.throws(() => approve([], { key: 'k', title: 'Re-teach' }, { by: 'Ana', now, eur: wrong }), /cost as a number/, wrong);
+  }
+  assert.equal(approve([], { key: 'k', title: 'Re-teach' }, { by: 'Ana', now, eur: '80' })[0].eur, 80);
 });
 
 test('follow-ups: service due soon or overdue, and investigations left for a week', () => {
@@ -188,4 +200,24 @@ test('a robot\'s page shows its open tasks and only what nobody has taken on, wh
   assert.equal(one.pending.length, 1); assert.deepEqual([one.pending[0].title, one.pending[0].level], ['Check the gripper on Cell 1: grip time', 'act']);
   // A machine's tasks are named by the machine's own id and linked to its page.
   assert.deepEqual(workOn('m:pal', { items: [{ id: 'p', state: 'open', at: now, href: '#/machine/pal' }, { id: 'q', state: 'open', at: now, href: '#/finding/x', issue: 'm:pal:Alarms' }], now }).open.map(t => t.id), ['p', 'q']);
+});
+
+test('one open task for one problem: a done one is not reopened beside it', () => {
+  const by = { by: 'Ana', now }, done = l => closeTask(l, l[0].id, { by: 'Tom', now: now + 60 });
+  const old = done(addTask([], { title: 'First', issue: 'R1:Safety stops' }, by)), both = addTask(old, { title: 'Second', issue: 'r1:safety stops' }, by);
+  assert.equal(reopenTask(both, old[0].id), null, 'someone already has it');
+  assert.equal(reopenTask(done(both), old[0].id).filter(i => i.state === 'open').length, 1, 'with the other one done it can be');
+  assert.equal(reopenTask(reopenTask(old, old[0].id), old[0].id), null, 'nor one that is open already');
+  assert.equal(reopenTask([], old[0].id), null, 'nor one that is gone');
+  const plain = done(addTask([], { title: 'Sweep up' }, by)), two = addTask(plain, { title: 'Sweep up' }, by);
+  assert.equal(reopenTask(two, plain[0].id).filter(i => i.state === 'open').length, 2, 'tasks about no problem do not stand in each other\'s way');
+});
+
+test('the open task for a suggestion is found by its problem, or by the suggestion itself', () => {
+  const s = { key: 'h:a|b', title: 'Spare time', issue: null }, work = approve([], s, { by: 'Ana', now });
+  assert.equal(openFor(work, { issue: null, key: 'h:a|b' }).id, work[0].id);
+  assert.equal(openFor(work, { issue: 'R1:Alarms', key: 'other' }), null);
+  assert.equal(openFor(closeTask(work, work[0].id, { by: 'Ana', now }), s), null);
+  assert.equal(openFor(work, {}), null);
+  assert.throws(() => dismiss(work, s, { by: 'Tom', now }), /already/, 'dismissing it does not take someone\'s task away');
 });
