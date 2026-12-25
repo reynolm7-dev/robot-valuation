@@ -77,6 +77,7 @@ const JOB = 'Replace the pallet stop', PLAIN = 'Sweep the outfeed';
     ok(await row('wkOpen', 'Tidy the bench').locator('.jb-edit [name=owner]').inputValue() === 'Half typed', `${t} an edit half typed on another job stays`);
     await row('wkReview', 'Grease the slide').locator('[data-step="1"]').check(); await wait();
     await row('wkReview', 'Grease the slide').locator('.nstep').click(); await wait();
+    await p.check('dialog[open] [name=what][value="Cleaned"]'); await p.click('dialog[open] [type=submit]'); await wait();   // a finding asks what was done
     ok(await row('wkDone', 'Grease the slide').count() === 1, `${t} and then it can be closed`);
     ok(!errs.length, `${t} no errors`, errs.slice(0, 3).join(' | ')); await c.close();
   }));
