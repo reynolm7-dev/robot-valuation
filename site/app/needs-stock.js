@@ -1,0 +1,18 @@
+// What Stock works from, for its page and the inbox (areas.js): everything worked out fresh from the records each time.
+import { state, dataEnd, orderPlan, analysis, nameOf } from './app.js';
+import { orderRows } from './order-rows.js';
+import { recordsOf } from './records.js';
+import { levels, materialCheck, suggestions, spareNeeds, attention } from './engine/stock.js';
+
+export const KINDS = ['item', 'stock-move', 'supplier', 'purchase', 'part'];
+export const nowS = () => state.data.demo ? dataEnd() : Date.now() / 1000;
+export function figures() {
+  const data = state.data, now = nowS(), parts = recordsOf(data, 'part'), items = [...recordsOf(data, 'item')].sort((a, b) => a.name.localeCompare(b.name));
+  const moves = recordsOf(data, 'stock-move'), purchases = [...recordsOf(data, 'purchase')].sort((a, b) => b.at - a.at), orders = orderRows();
+  const check = materialCheck({ orders, parts, items, moves, purchases, hours: orderPlan().S.hours, now, timezone: state.site.timezone });
+  const robots = state.robots.map(r => ({ serial: r.serial, name: nameOf(r), trend: analysis(r)?.trend })).filter(r => r.trend);
+  const spares = spareNeeds({ robots, settings: data.settings.spares || [], items, moves, purchases, now, timezone: state.site.timezone });
+  return { data, now, items, moves, purchases, orders, parts, check, spares, levels: levels(items, moves),
+    suggested: suggestions({ items, moves, purchases, check }), needs: attention({ items, moves, purchases, check, spares, now, timezone: state.site.timezone }) };
+}
+export const needs = () => figures().needs;

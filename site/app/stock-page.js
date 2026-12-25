@@ -2,35 +2,18 @@
 // needs a person. The arithmetic is in engine/stock.js (monitor/stock.mjs); this file draws it and saves what people record.
 //   #/stock  #/stock/material  #/stock/buying  #/stock/count  #/stock/read  #/stock/new  #/stock/item/<id>
 // Halberd drafts a request, a person approves it (approval-form.js), orders it outside Halberd and marks what came.
-import { levels, stockValue, readStockCsv, planImport, blankItem, materialCheck, usedByOrder, suggestions, received, orderText, suppliers, spareNeeds, attention, coverText, dateOf, amount, money, round, dayText, weeksText, orderBy, BASIS, MAX_BYTES } from './engine/stock.js';
-import { page, pageHead, state, say, busy, words, myName, dataEnd, orderPlan, analysis, nameOf } from './app.js';
-import { orderRows } from './order-rows.js';
+import { stockValue, readStockCsv, planImport, blankItem, usedByOrder, received, orderText, suppliers, coverText, dateOf, amount, money, round, dayText, weeksText, orderBy, BASIS, MAX_BYTES } from './engine/stock.js';
+import { page, pageHead, state, say, busy, words, myName } from './app.js';
+import { KINDS, figures } from './needs-stock.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
 import { logActivity } from './data.js';
 import { askApproval } from './approval-form.js';
 import { mark } from './marks.js';
 import { esc } from './api.js';
 
-const KINDS = ['item', 'stock-move', 'supplier', 'purchase'];
 const view = { place: '', preview: null, text: '', newName: '', newUse: 'material' };
 const simulated = () => state.data.demo ? '<span class="prov simulated">Simulated</span>' : '';
 
-// Everything the views read, worked out fresh from the records each time.
-const nowS = () => state.data.demo ? dataEnd() : Date.now() / 1000;
-async function load() {
-  const data = state.data;
-  await loadRecords(data, [...KINDS, 'part']);
-  return { parts: recordsOf(data, 'part') };
-}
-function figures({ parts }) {
-  const data = state.data, now = nowS(), items = [...recordsOf(data, 'item')].sort((a, b) => a.name.localeCompare(b.name));
-  const moves = recordsOf(data, 'stock-move'), purchases = [...recordsOf(data, 'purchase')].sort((a, b) => b.at - a.at), orders = orderRows();
-  const check = materialCheck({ orders, parts, items, moves, purchases, hours: orderPlan().S.hours, now, timezone: state.site.timezone });
-  const robots = state.robots.map(r => ({ serial: r.serial, name: nameOf(r), trend: analysis(r)?.trend })).filter(r => r.trend);
-  const spares = spareNeeds({ robots, settings: data.settings.spares || [], items, moves, purchases, now, timezone: state.site.timezone });
-  return { data, now, items, moves, purchases, orders, parts, check, spares, levels: levels(items, moves),
-    suggested: suggestions({ items, moves, purchases, check }), needs: attention({ items, moves, purchases, check, spares, now, timezone: state.site.timezone }) };
-}
 const itemLink = i => `<a href="#/stock/item/${encodeURIComponent(i.id)}">${esc(i.name)}</a>`;
 const qtyOrNot = (q, unit) => q == null ? '<span class="muted">Not counted</span>' : esc(amount(q, unit));
 const orderOpts = (orders, chosen = '') => `<option value="">No order</option>${orders.map(o => `<option value="${esc(o.id)}"${o.id === chosen ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}`;
@@ -240,12 +223,12 @@ ${closed.length ? `<details class="st-more"><summary>Finished requests (${closed
 // ---- Drawing and saving ---------------------------------------------------------------------------------------------
 let ctx = null;
 export async function modulePage(arg, sub) {
-  ctx = { arg: arg || '', sub, ...await load() };
+  await loadRecords(state.data, KINDS); ctx = { arg: arg || '', sub };
   draw();
 }
 // focus: what to put the keyboard on after a press; keep: true holds the page where it is.
 function draw(focus = null, keep = false) {
-  const F = figures(ctx), { arg, sub } = ctx, item = arg === 'item' && F.items.find(i => i.id === decodeURIComponent(sub || ''));
+  const F = figures(), { arg, sub } = ctx, item = arg === 'item' && F.items.find(i => i.id === decodeURIComponent(sub || ''));
   const y = scrollY;
   const html = item ? itemView(F, item) : arg === 'new' ? newView(F) : arg === 'count' ? countView(F) : arg === 'read' ? readView(F) : arg === 'material' ? materialView(F) : arg === 'buying' ? buyingView(F) : listView(F);
   page(html, 'stock');

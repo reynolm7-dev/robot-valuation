@@ -148,6 +148,17 @@ export function equipmentFromData(data) {
   return [...out.values()];
 }
 
+// The demo's examples: limits of its own, who is told when nobody answers, one timed routine and the machines it names.
+export function demoRecords(data, end) {
+  const demo = x => ({ by: 'Example', at: end - 5 * DAY, rev: 1, ...x });
+  return {
+    limit: [demo({ id: 'demo-temperature', check: 'temperature', robot: '', watch: 40, act: 50 }), demo({ id: 'demo-stops', check: 'stops', robot: '', watch: null, act: 1 })],
+    escalation: [demo({ id: 'site', steps: [{ who: 'Shift lead', after: 0 }, { who: 'Maintenance', after: 30 }, { who: 'Plant manager', after: 120 }] })],
+    routine: [demo({ id: 'demo-morning', time: '07:30', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], who: 'Shift lead', what: 'readings' })],
+    equipment: equipmentFromData(data).map(e => demo(e)),
+  };
+}
+
 // What needs a person: a robot with readings missing in the period, or silent.
 export function attention({ received: r }) {
   return (r?.robots || []).filter(x => x.missing + x.empty > 0 || x.silent).map(x => ({ id: `readers:${x.serial}`, source: 'readers', sev: 'warn', name: x.name,

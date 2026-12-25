@@ -7,20 +7,19 @@ import { pl } from './command.js';
 import { mark } from './marks.js';
 import { hbars } from './charts.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
-import { readResults, inspectionsFrom, record, passText, certState, newHold, clearHold, drift, driftText, seriesOf, readSizes, fileKey, traceBatches, attention, aboutName, sizeChart, sizeText, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, AHEAD } from './engine/quality.js';
+import { KINDS, today, needs as items } from './needs-quality.js';
+import { readResults, inspectionsFrom, record, passText, certState, newHold, clearHold, drift, driftText, seriesOf, readSizes, fileKey, traceBatches, aboutName, sizeChart, sizeText, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, AHEAD } from './engine/quality.js';
 
-const KINDS = ['inspection', 'hold', 'certificate', 'inspection-plan', 'measure'], BIG = 5 * 1024 * 1024, MOST = 5000;
+const BIG = 5 * 1024 * 1024, MOST = 5000;
 const $ = id => document.getElementById(id), nowS = () => Math.floor(Date.now() / 1000), tz = () => state.site.timezone;
 const of = kind => recordsOf(state.data, kind), jobs = () => state.data.settings.jobs || [], enc = encodeURIComponent;
 const day = at => new Date(at * 1000).toLocaleDateString('en-IE', { timeZone: tz(), day: 'numeric', month: 'short' });
 const isoDate = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric' });
-const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: tz() });
 // A plan names its part as the order does: by the part's id where it has one, so it is shown by the order's name.
 const partName = part => jobs().find(j => (j.part || j.name) === part)?.name || part;
 const orderHref = id => `#/quality/order/${enc(id)}`, who = by => by === 'You' ? 'you' : by || 'someone';
 const rows = () => new Map(jobRows().map(x => [x.job.id, x]));
 const made = x => x?.p && x.p.status !== 'bad' ? x.p.made : null;
-const items = () => attention({ plans: of('inspection-plan'), measures: of('measure'), certificates: of('certificate'), holds: of('hold'), jobs: jobs(), today: today() });
 const status = (shape, cls, text) => `<span class="status ${cls}">${mark(shape)}${esc(text)}</span>`;
 const reasonText = list => list.map(r => `${r.why} ${num(r.n)}`).join(', ');
 

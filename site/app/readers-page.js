@@ -2,34 +2,25 @@
 // comes first (engine/readers.js), then what a person would be told with their own limits (engine/limits.js, a dry run on
 // past readings: nothing is sent), what the OPC UA, MQTT and MTConnect readers sent, and who is on the site.
 // Connections (#/connections) is where a machine is connected; this page says what came of it.
-import { page, pageHead, state, say, busy, num, words, nameOf, dataEnd } from './app.js';
+import { page, pageHead, state, say, busy, num, words, nameOf } from './app.js';
 import { mark } from './marks.js';
 import { esc, rest, rpc } from './api.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
-import { received, sayDay, exampleGap, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, equipmentFromData } from './engine/readers.js';
+import { KINDS, tz, now, robots, arrived } from './needs-readers.js';
+import { sayDay, exampleGap, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles } from './engine/readers.js';
 import { OWN_CHECKS, ROUTINE_SAYS, UPLOAD_S, limitProblems, dryRun, actNowMoments, answersFrom, escalationProblems, escalate, routineProblems, routineRuns } from './engine/limits.js';
 
 const DAY = 86400, $ = id => document.getElementById(id);
 const TABS = [['', 'Readings'], ['alerts', 'Alerts'], ['machines', 'Machines'], ['team', 'Team']];
 const view = { days: 7, gap: false, draft: null, esc: null, routine: null, site: null };
-const tz = () => state.site.timezone;
 const fmt = (t, opts) => new Date(t * 1000).toLocaleString('en-IE', { timeZone: tz(), ...opts }).replace(/,/g, '');
 const when = t => fmt(t, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const clock = t => fmt(t, { hour: '2-digit', minute: '2-digit' });
 const span = (a, b) => `${when(a)} to ${fmt(a, { day: 'numeric' }) === fmt(b, { day: 'numeric' }) ? clock(b) : when(b)}`;
 const pl = (n, one, many = `${one}s`) => n === 1 ? one : many;
 const hrs = n => `${num(n)} ${pl(n, 'hour')}`;
-// A real site is judged by today's clock, so a silent reader's gap keeps growing. It is the time the site's data was first
-// shown here: a tab left open does not fetch new uploads, and must not call them missing.
-const seenAt = new WeakMap();
-const now = () => { if (state.data.demo) return dataEnd(); if (!seenAt.has(state.data)) seenAt.set(state.data, Math.floor(Date.now() / 1000)); return seenAt.get(state.data); };
-// A real site loads 42 days of hours, so a robot silent for longer has none: it is still listed where Settings names it.
+// A real site loads this many days of hours, and of stops (data.js).
 const LOADED = 42, STOP_DAYS = 14;
-const robots = () => {
-  const out = state.robots.map(r => ({ serial: r.serial, name: nameOf(r), hours: r.hours }));
-  if (!state.data.demo) for (const [serial, x] of Object.entries(state.data.settings.robots || {})) if (!out.some(r => r.serial === serial)) out.push({ serial, name: x?.name || serial, hours: [] });
-  return out;
-};
 const table = (head, rows, cls = '') => `<div class="tablewrap"><table class="ftable stack-sm ${cls}"><thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 const row = cells => `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
 // app.js frames each h2 and what follows it (frameSections), moving the id to the frame.
@@ -37,16 +28,6 @@ const sec = (id, title, body) => `<div class="rd-sec"><h2 id="${id}">${title}</h
 
 // ---- What is kept ---------------------------------------------------------------------------------------------------
 const canKeep = () => !!(state.data.demo || state.data.keeps);
-const KINDS = ['limit', 'escalation', 'routine', 'equipment'];
-function seed() {
-  const demo = x => ({ by: 'Example', at: dataEnd() - 5 * DAY, rev: 1, ...x });
-  return {
-    limit: [demo({ id: 'demo-temperature', check: 'temperature', robot: '', watch: 40, act: 50 }), demo({ id: 'demo-stops', check: 'stops', robot: '', watch: null, act: 1 })],
-    escalation: [demo({ id: 'site', steps: [{ who: 'Shift lead', after: 0 }, { who: 'Maintenance', after: 30 }, { who: 'Plant manager', after: 120 }] })],
-    routine: [demo({ id: 'demo-morning', time: '07:30', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], who: 'Shift lead', what: 'readings' })],
-    equipment: equipmentFromData(state.data).map(e => demo(e)),
-  };
-}
 // Whether the last save from this page worked: the one thing the page can see about saving.
 const SAVE = () => `halberd.readers.save.${state.data.demo ? state.data.factory : state.data.id}`;
 const lastSave = () => { try { return JSON.parse(localStorage.getItem(SAVE())); } catch { return null; } };
@@ -75,7 +56,7 @@ async function gatewayFiles() {
 function readingsView({ files, status, error }) {
   const demo = !!state.data.demo, at = now(), list = robots();
   if (view.gap && list.length) list[0] = { ...list[0], hours: exampleGap(list[0].hours, state.site, at) };
-  const r = received({ robots: list, cfg: state.site, now: at, days: view.days, grace: demo ? 0 : 1 });
+  const r = arrived(list, view.days);
   const silent = r.robots.filter(x => x.silent), short = r.robots.filter(x => !x.silent && x.missing + x.empty > 0), t = r.total;
   const gone = short.reduce((n, x) => n + x.missing + x.empty, 0);
   const since = x => x.lastAt == null ? `in the last ${LOADED} days` : `since ${esc(when(x.lastAt))}`;
@@ -261,7 +242,7 @@ export async function modulePage(arg = '', sub, keepAt = null, focus = null) {
   const data = state.data, hash = location.hash, tab = TABS.some(t => t[0] === arg) ? arg : '';
   // Something being tried belongs to the site it was tried on.
   if (view.site !== data) Object.assign(view, { site: data, draft: null, esc: null, routine: null, gap: false });
-  if (canKeep()) try { await loadRecords(data, KINDS, data.demo ? seed() : {}); } catch (e) { say(e.message, true); }
+  if (canKeep()) try { await loadRecords(data, KINDS); } catch (e) { say(e.message, true); }
   const gateway = tab === '' || tab === 'machines' ? await gatewayFiles() : null;
   const v = tab === 'alerts' ? alertsView() : tab === 'machines' ? machinesView(gateway) : tab === 'team' ? await teamView() : readingsView(gateway);
   if (location.hash !== hash) return;

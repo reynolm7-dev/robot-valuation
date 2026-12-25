@@ -1,0 +1,25 @@
+// What Readers works from, for its page and the inbox (areas.js): the robots a site has or names, the clock it is judged by, what
+// arrived from them, and what the site's own limits caught.
+import { state, nameOf, dataEnd } from './app.js';
+import { recordsOf } from './records.js';
+import { received, attention as missing } from './engine/readers.js';
+import { dryRun, attention as caught } from './engine/limits.js';
+
+export const KINDS = ['limit', 'escalation', 'routine', 'equipment'];
+export const tz = () => state.site.timezone;
+// A real site is judged by today's clock, so a silent reader's gap keeps growing. It is the time the site's data was first
+// shown here: a tab left open does not fetch new uploads, and must not call them missing.
+const seenAt = new WeakMap();
+export const now = () => { if (state.data.demo) return dataEnd(); if (!seenAt.has(state.data)) seenAt.set(state.data, Math.floor(Date.now() / 1000)); return seenAt.get(state.data); };
+// A real site loads 42 days of hours, so a robot silent for longer has none: it is still listed where Settings names it.
+export const robots = () => {
+  const out = state.robots.map(r => ({ serial: r.serial, name: nameOf(r), hours: r.hours }));
+  if (!state.data.demo) for (const [serial, x] of Object.entries(state.data.settings.robots || {})) if (!out.some(r => r.serial === serial)) out.push({ serial, name: x?.name || serial, hours: [] });
+  return out;
+};
+export const arrived = (list, days = 7) => received({ robots: list, cfg: state.site, now: now(), days, grace: state.data.demo ? 0 : 1 });
+export function needs() {
+  const list = robots(), limits = recordsOf(state.data, 'limit');
+  // What a limit caught counts for a day, so only that day is read.
+  return [...missing({ received: arrived(list) }), ...(limits.length ? caught({ run: dryRun({ robots: list, limits, now: now(), days: 1, tz: tz() }), now: now() }) : [])];
+}
