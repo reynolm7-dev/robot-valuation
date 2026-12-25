@@ -336,7 +336,7 @@ test('an open finding the week no longer flags goes on being named, and one bein
 
 test('a repair is said to have come back wherever repairs are listed, and only then', () => {
   assert.equal(repairCameBack(later(keptAnswer, 24, { stops: three, fixes: [tightened] }), tightened), false);
-  assert.equal(repairCameBack(later(keptAnswer, 24, { stops: [...three, stopAt(D(19)), stopAt(D(20)), stopAt(D(21))], fixes: [tightened] }), tightened), true);
+  assert.equal(repairCameBack(later(keptAnswer, 24, { stops: [...three, stopAt(D(19)), stopAt(D(20)), stopAt(D(21))], fixes: [tightened] }), tightened), 'back');
 });
 
 test('every state a finding can have has a panel on its page and a name on the trial scorecard', async () => {
@@ -356,7 +356,8 @@ test('the week after a repair still averages in the days before it, and that is 
   assert.deepEqual([f.state, f.lag, f.steps.done.what, rest.length], ['fixed', true, 'Greased', 0]);
   const first = ledger({ arms: [arm(hs.slice(0, 160))], now: T0 + 160 * HOUR }), stored = answerFinding([], first[0], { answer: 'right', ...by });
   assert.deepEqual(run({ stored }).map(x => [x.state, x.lag]), [['gone', true]]);
-  assert.equal(run({}).filter(x => x.open).length, 1, 'one nobody has answered goes on asking while the floor shows it');
+  // Nobody has answered: the same one record, and lag doesn't take it off the floor and out of the inbox, which go on asking.
+  assert.deepEqual(run({}).map(x => [x.state, x.lag]), [['gone', false]]);
 });
 
 // ---- When it came back, and when it only might have ---------------------------------------------------------------------------------
@@ -379,8 +380,8 @@ test('stops with no shared sign are not the repaired ones come back, nor joined 
 test('stops with no sign known, seen again after a repair: neither come back nor held', () => {
   const bad = i => (i >= D(4) && i < D(5)) || i >= D(8) - 4, hours = span(D(8)).map((h, i) => (bad(i) ? { ...h, findings: manyStops, summary: { ...h.summary, stops: [0, 1, 2].map(k => ({ at: T0 + i * HOUR + k * 600, kind: 'Safeguard stop' })) } } : h));
   const fixed = { ...tightened, at: T0 + D(5) * HOUR }, [f] = ledger({ arms: [arm(hours, { weekly: manyStops })], now: T0 + D(8) * HOUR, fixes: [fixed] });
-  assert.deepEqual([f.cause, f.result.status, f.state, f.returned, f.unsure], [null, 'fixed', 'still', null, true]);
-  assert.equal(repairCameBack([f], fixed), false);
+  assert.deepEqual([f.cause, f.result.status, f.state, f.returned, f.unsure.why], [null, 'fixed', 'still', null, 'sign']);
+  assert.equal(repairCameBack([f], fixed), 'unsure');
 });
 
 // Slow on days 5 to 8, repaired on day 8; slow again from day 33.

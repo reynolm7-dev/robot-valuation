@@ -15,7 +15,7 @@
 - An answered finding older than its readings is judged by what is held since, with the same running hours as a live one:
   back to normal, or its repair held. Too little held: it keeps its state, stays open, and `waitsLine()` says why. A
   repair kept as held isn't asked to prove it again (`fromStored`, `repairResult` in ledger.mjs).
-- "Did not hold: it came back" is `f.returned` (state `back`), set once in ledger.mjs. Read that; don't work it out again. It has no time limit, on purpose: the same problem months after a repair that held still counts against that repair, which claims too little rather than too much. Stops count only with the same known sign; with no sign known it is `f.unsure`, neither held nor came back.
+- "Did not hold: it came back" is `f.returned` (state `back`), set once in ledger.mjs. Read that; don't work it out again. It has no time limit, on purpose: the same problem months after a repair that held still counts against that repair, which claims too little rather than too much. Stops count only with the same known sign. `f.unsure` (state `unsure`, "Not known if it held") is for the rest: stops with no sign known that come again, and a repair whose next hours have dropped out of the 42 days held with no copy saved of its check. When unsure, claim less. `monitor/repairs-table.test.mjs` walks every case to day 90: add a row there before changing a rule.
 - This week's check averages in the days before a repair. An answered or repaired problem that has closed isn't a new
   finding then: it carries `lag`, and the floor and inbox leave it out.
 - The site's fault time takes in its machines (`figuresOf` in measures.mjs); a figure that covers a part of the site says so.

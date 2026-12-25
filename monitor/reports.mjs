@@ -3,9 +3,9 @@
 // made of each program. They are written from what Halberd already has (the hourly summaries and the findings record,
 // ledger.mjs), and no figure is worked out a second way. The printed ones are standalone pages, black on white.
 // Pure: no I/O, and no price of Halberd anywhere.
-import { totals, trialCount, nextOf, lostParts, evidence, sureness, waitsLine, UNSURE, TRIAL_FINDINGS, SURE, STATES } from './ledger.mjs';
+import { totals, trialCount, nextOf, lostParts, evidence, sureness, waitsLine, unsureLine, TRIAL_FINDINGS, SURE, STATES } from './ledger.mjs';
 import { said, flagged, tally } from './episodes.mjs';
-import { LIMITS, PRODUCING_DROP, JOINTS } from './rules.mjs';
+import { LIMITS, PRODUCING_DROP, JOINTS, idleOf } from './rules.mjs';
 import { programLog, weekStats, weekOnWeek } from './insights.mjs';
 
 export const TRIAL_DAYS = 28;
@@ -53,7 +53,7 @@ function watch(r, { from, to }, ppc, D) {
 function within(f, r, to, { normal, partsPerCycle, eurPerPart }) {
   if (f.old || !r || f.last <= to) return f;
   const hours = r.hours.filter(h => h.summary && at(h) < to), own = hours.filter(h => at(h) >= f.from), hit = own.filter(h => flagged(said(h, f.check))).sort((a, b) => at(a) - at(b));
-  const e = { check: f.check, from: f.from, last: to, stops: f.stops?.filter(s => s.at < to) || null, days: null, ...tally(own, f.check) };
+  const e = { check: f.check, from: f.from, last: to, stops: f.stops?.filter(s => s.at < to) || null, days: null, ...tally(own, f.check, idleOf(hours)) };
   const lost = lostParts({ base: { cycleSeconds: normal }, hours }, e, partsPerCycle), parts = lost ? Math.round(lost.parts) : null;
   return { ...f, last: to, stops: e.stops, sure: sureness(e), evidence: evidence(e), fact: e.stops ? evidence(e) : said(hit.at(-1) || {}, f.check)?.detail || f.fact,
     value: { ...f.value, estimated: { parts, eur: parts != null && eurPerPart > 0 ? Math.round(parts * eurPerPart) : null, slower: lost?.slower ?? null, seconds: lost?.seconds ?? null } } };
@@ -83,13 +83,13 @@ function repairedOf(f, D) {
 }
 function heldOf(f, { quiet, to, D }) {
   const r = f.result, back = f.returned;
-  if (f.unsure) return UNSURE;
+  if (f.unsure) return unsureLine(f);
   if (back) return back.at == null ? 'Did not hold: it held at first, then the readings showed it again.' : `Did not hold: it came back on ${D.day(back.at)}.`;
   if (f.waits) return waitsLine(f, D.day);
   if (!r) {
     if (f.state === 'gone') return 'The readings went back to normal with no repair recorded.';
-    if (!f.seen) return 'Nothing to check.';
-    return quiet ? `Still showing when the readings stopped on ${D.day(quiet)}.` : f.last >= to ? 'Still showing at the end of these days.' : 'Still showing in the readings.';
+    if (!f.seen || !f.open) return 'Nothing to check.';
+    return quiet ? `Still showing when the readings stopped on ${D.day(quiet)}.` : f.last >= to ? 'Still showing at the end of these days.' : to - f.last < DAY ? 'Still showing in the readings.' : `Last seen on ${D.day(f.last - 1)}, and not yet called back to normal.`;
   }
   if (r.status === 'checking') return `Not known yet: ${r.unread ? 'the readings around the first stops after it are no longer held. ' : ''}${r.need ? `${pl(r.need, 'more running hour')} needed to check it.` : 'no readings after it are held.'}`;
   if (r.status === 'fixed') return `Held: ${r.ran ? `normal over the ${pl(r.ran, 'running hour')} checked after it` : 'back to normal'}.`;
@@ -132,7 +132,7 @@ export function pilotReport({ robots = [], findings = [], window, now, eurPerPar
   const found = mine.filter(f => counted.has(f.id)).map(entry);
   // Everything else: said to be no problem, the same problem again, or too little to count.
   const other = mine.filter(f => !counted.has(f.id)).map((f, i) => ({ ...entry(f, found.length + i),
-    reason: f.wrong ? 'The factory says it is not a problem' : f.same || count.findings.some(x => x.subject === f.subject && x.check === f.check) ? 'The same problem again' : f.state === 'gone' && !f.steps.confirmed ? 'Back to normal before anyone agreed it was a problem' : 'Too few readings yet to count' }));
+    reason: f.wrong ? 'The factory says it is not a problem' : f.same || count.findings.some(x => x.subject === f.subject && x.check === f.check) ? (f.same || f.check !== 'Safety stops' || f.before ? 'The same problem again' : 'Counted once with the finding on the same check') : f.state === 'gone' && !f.steps.confirmed ? 'Back to normal before anyone agreed it was a problem' : 'Too few readings yet to count' }));
   const all = [...found, ...other].sort((a, b) => a.n - b.n), n = id => all.find(x => x.id === id)?.n;
   // What was answered before these days: listed apart, outside the count and the worth.
   const before = window.recent ? ours.filter(f => f.stored && (f.last ?? f.from) < from).sort((a, b) => a.from - b.from) : [], full = { ...D, short: D.day };
@@ -143,7 +143,7 @@ export function pilotReport({ robots = [], findings = [], window, now, eurPerPar
   const reached = found.length >= TRIAL_FINDINGS && groups.length >= TRIAL_FINDINGS;
 
   // What was missed or wrong, as far as the record shows it.
-  const missed = [], wrong = mine.filter(f => f.state === 'wrong'), still = mine.filter(f => (f.state === 'still' && !f.unsure) || f.returned), gone = mine.filter(f => f.state === 'gone' && !f.steps.confirmed), unheld = mine.filter(f => f.waits && !f.waits.held && !f.waits.again);
+  const missed = [], wrong = mine.filter(f => f.state === 'wrong'), still = mine.filter(f => (f.state === 'still' && !f.unsure) || f.returned), gone = mine.filter(f => f.state === 'gone' && !f.steps.confirmed), unheld = mine.filter(f => f.waits && !f.waits.held && !f.waits.again && !f.waits.later);
   if (wrong.length) missed.push(`${cap(pl(wrong.length, 'finding was', 'findings were'))} not a problem, the factory says. ${wrong.length === 1 ? 'It is' : 'They are'} listed above with the reason.`);
   if (still.length) missed.push(`${cap(pl(still.length, 'repair'))} did not hold: ${list(still.map(f => `${f.name}, ${f.title.toLowerCase()}`))}.`);
   if (gone.length) missed.push(`${cap(pl(gone.length, 'change'))} went back to normal before anyone agreed it was a problem.`);
@@ -157,15 +157,18 @@ export function pilotReport({ robots = [], findings = [], window, now, eurPerPar
   for (const w of watched) if (w.offlineMin) missed.push(`${w.name}: the monitor could not reach the robot for ${pl(w.offlineMin, 'minute')}.`);
   // A stop's own readings are what show a shared sign, and the app holds them for a short while only. A finding about how
   // often a robot stops takes in every stop in its time.
-  const since = Math.max(from ?? 0, eventsFrom ?? 0), often = mine.filter(f => f.check === 'Safety stops' && !f.stops && !f.old);
-  const stopsAt = robots.flatMap(r => (r.hours || []).flatMap(h => (h.summary?.stops || []).map(s => ({ id: r.id, at: s.at ?? at(h) })))).filter(s => s.at >= from && s.at < to);
-  const loose = stopsAt.filter(s => !often.some(f => f.subject === s.id && s.at >= f.from - HOUR && s.at <= f.last));
+  const since = Math.max(from ?? 0, eventsFrom ?? 0), often = mine.filter(f => f.check === 'Safety stops' && !f.stops && !f.cause);
+  const stopsAt = robots.flatMap(r => (r.hours || []).flatMap(h => (h.summary?.stops || []).map(s => ({ id: r.id, kind: s.kind, at: s.at ?? at(h) })))).filter(s => s.at >= from && s.at < to);
+  // Kept findings speak for theirs too: every stop in their time where no sign is known, and those that came again after a repair of
+  // them; else as many of that kind as were counted.
+  const ofKept = new Map(mine.filter(f => f.old && f.check === 'Safety stops' && f.cause).map(f => [f, parseInt(f.evidence, 10) || 0]));
+  const taken = s => { for (const [f, n] of ofKept) if (n && f.subject === s.id && (!f.cause.kind || f.cause.kind === s.kind) && s.at >= f.from - HOUR && s.at <= f.last) { ofKept.set(f, n - 1); return true; } return false; };
+  const loose = stopsAt.filter(s => !often.some(f => f.subject === s.id && ((s.at >= f.from - HOUR && s.at <= f.last) || (f.unsure?.at && s.at >= f.unsure.at))) && !taken(s));
   const stopsIn = fs => fs.reduce((k, f) => k + (f.stops?.filter(s => s.at >= since && s.at < to).length || 0), 0);
   // Stops of a problem that was only clear later are spoken for above.
-  const kept = mine.filter(f => f.old && f.check === 'Safety stops' && f.cause).reduce((k, f) => k + (parseInt(f.evidence, 10) || 0), 0);
-  const early = loose.filter(s => s.at < since).length, older14 = Math.max(0, early - kept), recent = loose.length - early - stopsIn(after), inFindings = stopsIn(mine);
+  const early = loose.filter(s => s.at < since).length, older14 = early, recent = loose.length - early - stopsIn(after), inFindings = stopsIn(mine);
   const apart = recent - inFindings, whole = stopsAt.filter(s => s.at >= since).length, sinceThen = early ? ` since ${D.day(since)}` : '';
-  if (older14) missed.push(`${cap(pl(older14, kept ? 'other safety stop' : 'safety stop'))} before ${D.day(since)} could not be checked for a shared sign: the app no longer holds the readings around ${older14 === 1 ? 'it' : 'them'}. A repeated-stop finding from then shows here only if someone answered it.`);
+  if (older14) missed.push(`${cap(pl(older14, ofKept.size ? 'other safety stop' : 'safety stop'))} before ${D.day(since)} could not be checked for a shared sign: the app no longer holds the readings around ${older14 === 1 ? 'it' : 'them'}. A repeated-stop finding from then shows here only if someone answered it.`);
   if (apart > 0) missed.push(apart < whole ? `${num(apart)} of the ${num(whole)} safety stops recorded${sinceThen} made no finding.`
     : `${cap(pl(apart, 'safety stop'))} ${apart === 1 ? 'was' : 'were'} recorded${sinceThen} and made no finding, so none repeated often enough with the same sign.`);
 

@@ -10,7 +10,7 @@ import { machineHref } from './machines-ui.js';
 import { siteFindings, storiesOf, stopsSince } from './findings.js';
 import { askRepair, logSubject } from './repair.js';
 import { downloadFile, csvText } from './download.js';
-import { findFinding, nextOf, waitsLine, UNSURE, STATES, STEPS, SURE, ANSWERS, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, ledgerRows } from './engine/ledger.js';
+import { findFinding, nextOf, waitsLine, unsureLine, STATES, STEPS, SURE, ANSWERS, answerFinding, leaveFinding, reopenFinding, worthFinding, creditFinding, ledgerRows } from './engine/ledger.js';
 import { addTask, takeBack } from './engine/work.js';
 import { readingOf } from './engine/steps.js';
 import { traceFor } from './engine/trace.js';
@@ -48,14 +48,14 @@ function leadOf(list, T, learning) {
   if (!list.length) return learning ? 'Halberd is learning what normal looks like here. What moves away from it will be listed on this page.' : 'Nothing has moved away from normal since Halberd started watching.';
   if (!open.length) return `${win}Nothing is open.`;
   const one = open.length === 1, only = one && { approved: 'its repair is approved and waiting to be done', checking: 'Halberd is checking its repair' }[open[0].state];
-  return `${win}${nwc(open.length)} ${pl(open.length, 'finding is', 'findings are')} open${only ? `, and ${only}` : one ? `: ${nextOf(open[0]).text.replace(/^./, c => c.toLowerCase())}`
+  return `${win}${nwc(open.length)} ${pl(open.length, 'finding is', 'findings are')} open${only ? `, and ${only}` : one && nextOf(open[0]) ? `: ${nextOf(open[0]).text.replace(/^./, c => c.toLowerCase())}`
     : act ? `: start with the ${act === 1 ? 'one' : nw(act)} marked Act now` : asked.length ? `, and ${nw(asked.length)} ${pl(asked.length, 'needs', 'need')} a decision` : ', and none needs a decision from you'}.`;
 }
 const worthCell = f => { const k = ['verified', 'confirmed', 'estimated'].find(x => f.value[x] && (x !== 'estimated' || f.value[x].parts != null)), v = k && f.value[k];
   if (!k) return '<span class="muted">Not estimated</span>';
   return `${k === 'estimated' ? lossOf(v) : money(v)}<span class="small muted fdsub">${KIND[k][0]}${v.parts > 0 && v.eur > 0 ? `, ${parts(v.parts)}` : ''}</span>`; };
 function nextCell(f) {
-  const n = nextOf(f); if (!n) { const why = f.wrong?.why || f.left?.why || (f.returned && 'It came back later, as a finding of its own'); return `<span class="muted">Nothing more to do</span>${why ? `<span class="small muted fdsub">${esc(why)}</span>` : ''}`; }
+  const n = nextOf(f); if (!n) { const why = f.wrong?.why || f.left?.why || ((f.returned || f.waits?.later) && 'It came back later, as a finding of its own'); return `<span class="muted">Nothing more to do</span>${why ? `<span class="small muted fdsub">${esc(why)}</span>` : ''}`; }
   const who = n.who === 'you' ? '' : n.who === 'halberd' ? 'Nothing for you to do' : [n.owner || 'Nobody named', n.due && `by ${isoDay(n.due)}`].filter(Boolean).join(', ');
   return `${n.who === 'you' ? `<b>${esc(n.text)}</b>` : esc(n.text)}${who ? `<span class="small muted fdsub">${esc(who)}</span>` : ''}`;
 }
@@ -141,13 +141,14 @@ const ACT = {
     // Nothing after the repair can be read yet: no count to show.
     if (need == null) return `<h2>Halberd is checking the repair</h2><p>Nothing to do now. Halberd has no readings from after the repair yet. Once it has, it says whether the repair held.</p>${others(['fdRepair', 'More was done to it'])}`;
     return `<h2>Halberd is checking the repair</h2><p>Nothing to do now. Halberd reads ${hoursOf(need)}${ran ? ' more' : ''}, then says whether it held.${late}</p><div class="meter" role="progressbar" aria-label="Hours read after the repair" aria-valuemin="0" aria-valuemax="${Math.round(all)}" aria-valuenow="${Math.round(ran)}"><span style="width:${all ? (ran / all * 100).toFixed(1) : 0}%"></span></div><p class="small muted">${num(ran)} of ${hoursOf(all)} read</p>${others(['fdRepair', 'More was done to it'])}`; },
-  still: f => `<h2>${f.unsure ? 'It stops more than normal again' : 'The repair did not hold'}</h2><p>${repairOf(f.repairs.at(-1))}, on ${dShort(f.repairs.at(-1).at)}. ${f.unsure ? UNSURE : `${f.returned ? 'The problem went away, then came back' : 'The readings after it still show the problem'}, so look for another cause.`}</p>${approveForm(f)}${others(['fdLeaveBtn', 'Leave it as it is'], ['fdRepair', 'It is already repaired again'])}${leaveForm}`,
+  still: f => `<h2>${f.unsure ? 'It stops more than normal again' : 'The repair did not hold'}</h2><p>${repairOf(f.repairs.at(-1))}, on ${dShort(f.repairs.at(-1).at)}. ${f.unsure ? unsureLine(f) : `${f.returned ? 'The problem went away, then came back' : 'The readings after it still show the problem'}, so look for another cause.`}</p>${approveForm(f)}${others(['fdLeaveBtn', 'Leave it as it is'], ['fdRepair', 'It is already repaired again'])}${leaveForm}`,
   fixed: f => { const v = f.value; return `<h2>Fixed, and checked</h2><p>${f.result?.ran ? `The readings stayed normal for ${hoursOf(f.result.ran)} after the repair.` : 'The readings went back to normal after the repair.'}${v.verified ? ` It gained ${parts(v.verified.parts)}.` : ''}</p>
 <form id="fdWorthForm"><h3>What was it worth to you?</h3><label>In euro<input name="eur" type="number" min="0" step="1" inputmode="decimal" value="${v.confirmed?.eur ?? ''}"></label><label>How you know<input name="how" maxlength="200" autocomplete="off" placeholder="For example: a Saturday shift not needed" value="${esc(v.confirmed?.how || '')}"></label><p class="fderr" role="alert"></p><button type="submit">${v.confirmed ? 'Change the figure' : 'Save the figure'}</button></form>
 ${v.verified?.eur != null ? `<form id="fdCredit"><h3>How much of the gain is down to Halberd?</h3><label><span class="vh">Share</span><select name="share"><option value="">Choose a share</option>${SHARES.map(([s, w]) => `<option value="${s}"${v.credited?.share === s ? ' selected' : ''}>${w}</option>`).join('')}</select></label><p class="fderr" role="alert"></p><button type="submit" class="secondary">Save the share</button></form>` : ''}`; },
   back: f => { const d = f.repairs.at(-1), next = f.returned.at && siteFindings().list.find(x => x.subject === f.subject && x.check === f.check && x.from === f.returned.at);
     return `<h2>The repair did not last</h2><p>${repairOf(d)}, on ${dShort(d.at)}. ${f.result?.status === 'fixed' && f.result.ran ? `The readings were normal for ${hoursOf(f.result.ran)} after it, then the problem came back` : 'The problem came back before Halberd had finished checking it'}${f.returned.at ? ` on ${dShort(f.returned.at)}` : ''}. No gain is counted from it.</p>${next ? `<p><a class="btn secondary" href="${hrefOf(next)}">Open the later finding</a></p>` : ''}`; },
-  gone: () => `<h2>Back to normal</h2><p>The readings went back to normal, and nobody has said why. If someone repaired it, write that down: Halberd can then say what the repair gained.</p><button type="button" class="secondary" id="fdRepair">Record the repair</button>`,
+  unsure: f => { const d = f.repairs.at(-1); return `<h2>Not known if the repair held</h2><p>${repairOf(d)}, on ${dShort(d.at)}. ${unsureLine(f)} No gain is counted from it.</p>`; },
+  gone: f => `<h2>Back to normal</h2><p>The readings went back to normal, and nobody has said why. If someone repaired it, write that down: Halberd can then say what the repair gained.</p><button type="button" class="secondary" id="fdRepair">Record the repair</button>${f.steps.confirmed ? '' : `<h3>Was it a real problem?</h3>${answerForm(f)}`}`,
   left: f => `<h2>Left as it is</h2><p>${esc(f.left.why)}</p><p class="small muted">${esc(f.left.by)}, ${dShort(f.left.at)}</p><button type="button" class="secondary" id="fdReopen">Open it again</button>`,
   wrong: f => `<h2>Not a problem</h2><p>${esc(f.wrong.why)}</p><p class="small muted">${esc(f.wrong.by)}, ${dShort(f.wrong.at)}</p><button type="button" class="secondary" id="fdReopen">Open it again</button>`,
 };

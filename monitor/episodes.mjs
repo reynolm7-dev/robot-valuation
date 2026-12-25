@@ -7,7 +7,7 @@
 // before them, and it closes when 7 days pass without another and the robot ran for 24 hours of them.
 // Time producing is left out: lost hours have their own page, where people give each one a reason.
 import { stopStory } from './stops.mjs';
-import { judgedNormal, idleOf, ran } from './rules.mjs';
+import { judgedNormal, idleOf, ranOf } from './rules.mjs';
 
 export const OPENS = { hits: 4, within: 12 }, CLOSES = 24, STOPS = { hits: 3, days: 7 };
 const DAY = 86400, HOUR = 3600;
@@ -84,7 +84,7 @@ export function stopEpisodes(stories, now, hours = null) {
     if (!by.has(key)) by.set(key, []);
     by.get(key).push(s);
   }
-  const gap = STOPS.days * DAY, runs = hours?.filter(ran).map(t), quiet = (a, b) => b - a > gap && (!runs || runs.filter(x => x >= a && x < b).length >= CLOSES);
+  const gap = STOPS.days * DAY, runs = hours?.filter(ranOf(hours)).map(t), quiet = (a, b) => b - a > gap && (!runs || runs.filter(x => x >= a && x < b).length >= CLOSES);
   for (const [key, list] of by) {
     const [kind, sign, joint] = key.split('|'), level = sign === 'current' ? 'act' : 'watch';
     let ep = null, win = [];

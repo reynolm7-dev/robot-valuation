@@ -30,7 +30,7 @@ export function siteFindings() {
   const s = state.data.settings, key = [state.robots, s.work, s.fixes, s.findings, s.robots, ppc(), eurPart()];
   if (kept.value && key.every((v, i) => v === kept.key[i])) return kept.value;
   const { stories, others } = readings(), held = stopsSince();
-  const arms = state.robots.map(r => { const a = analysis(r); return { id: r.serial, name: nameOf(r), area: r.robot?.area || s.robots?.[r.serial]?.area || null, hours: r.hours, events: r.events, stories: stories.get(r.serial), stopsSince: held, weekly: a?.findings, base: a?.base }; });
+  const arms = state.robots.map(r => { const a = analysis(r); return { id: r.serial, name: nameOf(r), area: r.robot?.area || s.robots?.[r.serial]?.area || null, hours: r.hours, events: r.events, stories: stories.get(r.serial), stopsSince: held, hoursSince: state.data.demo ? null : Date.now() / 1000 - 42 * 86400, weekly: a?.findings, base: a?.base }; });
   const list = ledger({ arms, others, work: s.work || [], fixes: s.fixes || [], stored: s.findings || [], now: dataEnd() || fleetEnd(state.data.fleet), partsPerCycle: ppc(), eurPerPart: eurPart() });
   // A trial's findings are about the robots that are connected, not the machines the demo simulates beside them.
   return (kept = { key, value: { list, totals: totals(list), trial: trialCount(list, state.robots.map(r => r.serial)) } }).value;

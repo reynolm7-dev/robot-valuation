@@ -26,7 +26,7 @@ import { ask, helpFirst, withNotes, sayName, modelOnly, oddly, overlap, noEcho, 
 import { shareNote } from './costs.mjs';
 import { shortName } from './say.mjs';
 import { METRIC_DEFS, fmtMetric } from './metrics.mjs';
-import { findFinding, waitsLine, UNSURE, SURE } from './ledger.mjs';
+import { findFinding, waitsLine, unsureLine, SURE } from './ledger.mjs';
 import { PHRASES } from './george-phrases.mjs';
 import { readingOf } from './steps.mjs';
 import { lostTime, NO_REASON, OFF, dayBeside, dayNamed, dayAsked, daysTo, worstSpell, longAsked, monthSpan } from './why.mjs';
@@ -426,11 +426,11 @@ function answer(turn, ctx = {}) {
   const needs = f => f.result?.need ? `I need ${pl(f.result.need, 'more running hour')}` : 'I need readings from after it';
   // An open one the readings don't show now: why it is still open. And how a closed one ended.
   const whyOpen = f => f.waits ? [B('fact', waitsLine(f, day), page(f))] : [];
-  const ended = f => ({ fixed: 'it was repaired and checked', back: 'it was repaired and came back later, and that one is closed too', left: `${f.left?.by || 'someone'} decided to leave it as it is`, wrong: `${f.wrong?.by || 'someone'} said it is not a problem` })[f.state] || 'it went back to normal';
+  const ended = f => ({ fixed: 'it was repaired and checked', back: 'it was repaired and came back later, and that one is closed too', unsure: 'it was repaired, and I can\'t say whether the repair held', left: `${f.left?.by || 'someone'} decided to leave it as it is`, wrong: `${f.wrong?.by || 'someone'} said it is not a problem` })[f.state] || 'it went back to normal';
   const stage = f => ({ new: 'Nobody has confirmed it yet.', confirmed: `${f.steps.confirmed?.by || 'Someone'} confirmed it. No repair is approved yet.`,
     approved: `${f.steps.approved?.by || 'Someone'} approved the repair on ${f.steps.approved ? dshort(f.steps.approved.at) : 'an earlier day'}${f.steps.approved?.owner ? ` and ${f.steps.approved.owner} has it` : ''}. Nobody has marked it done.`,
     checking: `${f.steps.done?.by || 'Someone'} marked it done on ${f.steps.done ? dshort(f.steps.done.at) : 'an earlier day'}. ${needs(f)} to check it.`,
-    still: f.unsure ? UNSURE : f.returned ? 'It was repaired and went away, then it came back.' : 'It was repaired, but the readings still show it.' })[f.state] || '';
+    still: f.unsure ? unsureLine(f) : f.returned ? 'It was repaired and went away, then it came back.' : 'It was repaired, but the readings still show it.' })[f.state] || '';
   const wrap = a => asset ? withNotes(a, ctx, asset.id) : a;
   // Nothing to report: said of the robots whose normal is known, and which ones are still being learned.
   const learn = list => { const t = learning(list, all, tz); return t ? [B('fact', t)] : []; }, calm = text => young.length && young.length === all.length ? learn(young) : [B('fact', text), ...learn(young)];
@@ -549,7 +549,7 @@ function answer(turn, ctx = {}) {
     const r = all.find(x => x.id === f.subject), d = f.steps.done, what = `${d.by || 'Someone'} ${d.what === 'Task closed' ? 'closed the job' : d.what === 'Replaced a part' ? 'replaced a part' : low(d.what || 'repaired it')} on ${name(r || { name: f.name })} on ${day(d.at)}${d.note ? `: ${low(d.note).replace(/\.$/, '')}` : ''}.`;
     const again = f.after && F.find(x => x.id === f.after && x.open), v = f.value.verified, blocks = [];
     const res = f.result, stops = f.check === 'Safety stops', normal = `${stops ? (f.cause ? 'there were no more stops with that sign' : 'the robot stopped no more than normal') : `${low(f.check)} was back to normal`} in the ${res?.ran ? pl(res.ran, 'running hour') : 'running hours'} I checked after it`;
-    blocks.push(B('calculated', f.unsure ? UNSURE : f.returned ? (res?.status === 'fixed' ? `No, it didn't last: ${normal}, then the problem came back.` : 'No. The problem came back after it.')
+    blocks.push(B('calculated', f.unsure ? unsureLine(f) : f.returned ? (res?.status === 'fixed' ? `No, it didn't last: ${normal}, then the problem came back.` : 'No. The problem came back after it.')
       : res?.status === 'fixed' ? `Yes, it held: ${normal}.` : !res || res.status === 'checking' ? `Too early to say. ${needs(f)} before I can tell.` : stops ? `No. The robot went on stopping ${f.cause ? 'with the same sign' : 'more than normal'} after it.` : `No. The readings after it still show ${low(f.check)} away from normal.`, page(f)));
     blocks.push(B('fact', what, page(f)));
     if (v?.parts > 0) blocks.push(B('calculated', `The faster pace gave back about ${pl(v.parts, 'part')}${v.eur ? `, worth ${eur(v.eur)},` : ''} in those hours.${f.cost?.eur != null || f.cost?.hours != null ? ` The repair took ${[f.cost.hours != null ? `${f.cost.hours} hours of work` : '', f.cost.eur != null ? `${eur(f.cost.eur)} of parts` : ''].filter(Boolean).join(' and ')}.` : ''}`, page(f)));

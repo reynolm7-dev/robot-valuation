@@ -523,7 +523,7 @@ export const fixList = () => (state.data.settings.fixes || []).filter(f => state
 const fixChecks = new WeakMap();
 export function fixCheck(f) {
   if (!fixChecks.has(f)) { const r = state.robots.find(y => y.serial === f.serial); fixChecks.set(f, checkFix(r?.hours || [], f, { partsPerCycle: ppc(), stories: (r?.events || []).map(stopStory) })); }
-  const c = fixChecks.get(f); return recordNow() && record.cameBack(f) ? { ...c, status: 'back', gain: null } : c;
+  const c = fixChecks.get(f), was = recordNow() && record.cameBack(f); return was ? { ...c, status: was, gain: null } : c;
 }
 export const fixStatus = c => `<span class="fixst ${c.status}">${mark({ fixed: 'ok', better: 'watch', still: 'act' }[c.status] || 'learning')}${esc(fixLabel(c))}</span>`;
 const fixGain = (c, ep) => c.status === 'checking' || c.gain == null ? '' : c.gain > 0 ? `${num(c.gain)} more parts${ep ? ` (${eur(c.gain * ep)})` : ''} in the ${c.ran} running hours after, from a faster pace` : `No extra parts in the ${c.ran} running hours after`;
