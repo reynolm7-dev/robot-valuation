@@ -202,6 +202,14 @@ test('a repair\'s cost goes on the approval of its own occurrence, or on none', 
   const second = { ...finding, id: '1:Grip time:again', from: 50 * D, last: 55 * D, steps: {}, repairs: [{ at: 52 * D, by: 'Bo', what: 'Replaced a part', partsEur: 300 }] };
   assert.deepEqual(decisions({ work: [t], findings: [first, second] }).map(d => [d.who, d.eur]), [['Ann', null]]);
 });
+test('one repair of a problem that two findings hold is counted once', () => {
+  // The hours' run has closed and the week's check still flags it: two findings, one start, the same repair.
+  const t = task('t1', { at: 10000, state: 'done', closedAt: 12000 }), fix = { id: 'r1', at: 12000, by: 'Bo', what: 'Replaced a part', partsEur: 50, labourH: 2, task: 't1' };
+  const f = { ...finding, from: 0, steps: {}, repairs: [fix] }, week = { ...f, loose: true, began: null, repairs: [{ ...fix }] };
+  const cost = list => decisions({ work: [t], findings: list }).map(d => [d.eur, d.hours]);
+  assert.deepEqual([cost([f]), cost([f, week])], [[[50, 2]], [[50, 2]]]);
+  assert.deepEqual(cost([f, { ...week, repairs: [{ ...fix, id: 'r2', partsEur: 20, labourH: 1 }] }]), [[70, 3]], 'two repairs are still two');
+});
 test('a repair done shortly before its approval, naming the task, is that approval\'s cost', () => {
   const t = task('t1', { at: 10000, state: 'done', closedAt: 11000 });
   const f = { ...finding, from: 0, steps: {}, repairs: [{ at: 8200, by: 'Bo', what: 'Replaced a part', partsEur: 50, task: 't1' }] };

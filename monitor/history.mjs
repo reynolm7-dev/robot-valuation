@@ -35,7 +35,7 @@ export function history({ about = {}, findings = [], work = [], fixes = [], acti
   for (const f of mineF) {
     const s = f.steps || {}, what = `${f.title}, ${f.name}`, sim = f.stored?.demo ? { demo: true } : {};
     // Where the readings do not reach its start, only the kept copy can say when it was found.
-    const older = f.cut || (f.loose && !f.began), found = older ? f.stored?.snap?.found : f.loose ? f.began + 3600 : s.found?.at;
+    const older = f.cut || ('began' in f && !f.began), found = older ? f.stored?.snap?.found : f.began ? f.began + 3600 : s.found?.at;
     if (s.found) add(found, 'found', 'Found', what, 'Halberd', sim);
     if (s.confirmed) add(s.confirmed.at, 'confirmed', s.confirmed.partly ? said('Confirmed in part', s.confirmed.note) : said('Confirmed as a real problem', s.confirmed.note), what, s.confirmed.by);
     if (f.wrong) add(f.wrong.at, 'rejected', said('Marked as not a problem', f.wrong.why), what, f.wrong.by);

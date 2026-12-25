@@ -122,8 +122,12 @@ export function decisions({ records = [], work = [], findings = [], purchases = 
     for (const x of [f.left, f.wrong]) if (x && !near('no', ref, x.at)) add({ ...base, answer: 'no', at: x.at, who: x.by, why: x.why });
   }
   // What was recorded as spent on a repair belongs to the approval of its own occurrence, or to none.
+  // Two findings can hold one problem while its run has closed and the week's check still flags it: a repair counts once.
+  const counted = new Set();
   for (const f of findings) for (const r of f.repairs || []) {
-    if (r.partsEur == null && r.labourH == null) continue;
+    const once = JSON.stringify([issueKey(refF(f)), r.at, r.by, r.what, r.partsEur, r.labourH]);
+    if ((r.partsEur == null && r.labourH == null) || counted.has(once)) continue;
+    counted.add(once);
     // A repair that names the task it closed is that approval's, even when it was done shortly before the yes was noted.
     const of = occ(refF(f)), mine = out.filter(d => d.answer === 'yes' && d.ref && issueKey(d.ref) === issueKey(refF(f))).sort((a, b) => b.at - a.at);
     const d = mine.find(d => r.task && d.made.includes(`task:${r.task}`) && d.at >= r.at && d.at - r.at <= 86400) || mine.find(d => of(d.at) === of(r.at));

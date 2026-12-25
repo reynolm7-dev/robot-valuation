@@ -276,4 +276,14 @@ test('a problem only the week\'s check flags keeps its yes day after day, and as
   for (let day = 12; day <= 25; day++) assert.deepEqual(on(day), [day, 'approved', 1]);
   for (let day = 36; day <= 45; day++) assert.deepEqual(on(day), [day, 'new', 0]);
 });
+test('a problem flagged now and then that turns into one flagged all the time keeps its yes and its repair', () => {
+  // One hour in eight from day 10, every hour from day 20: at no point 24 normal hours in a row. A real return, after ten normal days, asks again.
+  const issue = 'R1:Grip time', make = bad => Array.from({ length: 30 * 24 }, (_, i) => hour(i, bad(i) ? { level: 'watch', cycle: 66 } : {}));
+  const task = { id: 'w', issue, title: 'x', by: 'Ann', at: T0 + 10.8 * DAY, owner: 'Bo', state: 'open' }, weekly = [{ check: 'Grip time', level: 'watch', detail: 'slow' }];
+  const on = (all, day) => { const hours = all.slice(0, day * 24), list = ledger({ arms: [arm(hours, { weekly })], work: [task], now: end(hours) }).filter(f => f.open); return list.map(f => [f.state, !!f.loose, currentWork(list, [task]).length]); };
+  const worse = make(i => i >= 480 || i >= 240 && i % 8 === 0), back = make(i => i >= 480 || i >= 240 && i < 300);
+  assert.deepEqual(on(worse, 19), [['approved', true, 1]]);
+  for (const day of [20.5, 22, 29]) assert.deepEqual(on(worse, day), [['approved', false, 1]], `day ${day}`);
+  assert.deepEqual(on(back, 22), [['new', false, 0]]);
+});
 test('a repair keeps the task it closed', () => { assert.equal(one(story(), { fixes: [{ ...fix, task: 'w1' }] }).repairs[0].task, 'w1'); });

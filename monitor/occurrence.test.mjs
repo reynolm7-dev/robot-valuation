@@ -49,4 +49,7 @@ for (const [name, runs, holds] of [
   ['nor beside the run that closed while the week\'s check still flagged it', [run(2, { last: 20 * D, open: false }), loose(14)], true],
   ['back after that run had ended', [run(2, { last: 20 * D }), loose(30)], false],
   ['back after a quiet week in the readings', [loose(40, { began: 30 * D })], false],
+  ['flagged now and then since before the yes, then all the time', [run(20, { began: 4 * D, last: 90 * D })], true],
+  ['the same, already there when the readings start', [run(20, { began: null, last: 90 * D })], true],
+  ['flagged now and then since after the yes, then all the time', [run(20, { began: 15 * D, last: 90 * D })], false],
 ]) test(`which occurrence: ${name}`, () => { const of = occurrenceOf(KEY, { runs }); assert.equal(of(5 * D) === of(90 * D), holds); });

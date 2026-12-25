@@ -207,7 +207,7 @@ function build({ subject, name, area, kind, e, s, tasks, done, result, lost, per
   const verified = gain == null ? null : { parts: gain, eur: eur(gain), hours: result.ran };
   const f = {
     id: findingId(subject, e.check, e.from), subject, name, area: area || null, kind, check: e.check, title: text.title, why: text.why, next: text.next,
-    from: e.from, found: e.found, last: e.last, cut: !!e.cut, ...(e.loose && { loose: true, began: e.began }), level: e.open ? e.level : 'ok', worst: e.worst, fact: e.worstDetail || e.detail || (e.stops ? evidence(e) : ''), now: e.detail || '',
+    from: e.from, found: e.found, last: e.last, cut: !!e.cut, ...(e.loose && { loose: true }), ...('began' in e && { began: e.began }), level: e.open ? e.level : 'ok', worst: e.worst, fact: e.worstDetail || e.detail || (e.stops ? evidence(e) : ''), now: e.detail || '',
     seen: e.open, state, open: STATES[state].open, back, sure: sureness(e), evidence: evidence(e), hours: e.hours, judged: e.judged ?? null, stops: e.stops || null, cause: e.cause || null, days: e.days ?? null,
     steps, repairs: done, result: result ? { status: result.status, need: result.need, ran: result.ran, to: result.to ?? null, gain: result.gain ?? null, again: result.again ?? null, checks: result.checks || [] } : null,
     cost: fix && (fix.partsEur != null || fix.labourH != null) ? { eur: fix.partsEur ?? null, hours: fix.labourH ?? null } : null,
