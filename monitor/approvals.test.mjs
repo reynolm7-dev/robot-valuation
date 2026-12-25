@@ -1,6 +1,7 @@
 import test from 'node:test';
+import { demoApprovals } from './approvals-demo.mjs';
 import assert from 'node:assert/strict';
-import { levelOf, LEVELS, whoCanApprove, recordOf, noteOf, subjectFor, earlierOn, moneyLine, asksFor, waitingFor, decisions, sentBack, attention, demoApprovals, requestFor, refOf, withCost } from './approvals.mjs';
+import { levelOf, LEVELS, whoCanApprove, recordOf, noteOf, subjectFor, earlierOn, moneyLine, asksFor, waitingFor, decisions, sentBack, attention, requestFor, refOf, withCost } from './approvals.mjs';
 import { approve, dismiss, closeTask } from './work.mjs';
 
 const NOW = 1_800_000_000;

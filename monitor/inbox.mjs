@@ -16,6 +16,8 @@ const idOf = s => issueKey(s).replace(/:service$/i, ':service');
 
 // What was marked done in the last week, by the id of what it was about. It stays off the list unless it has got worse since.
 const doneLately = (work, now) => new Map(work.filter(w => w.state === 'done' && w.issue && now - w.closedAt < 7 * DAY).map(w => [idOf(w.issue), w]));
+// The areas word their lines with and without a full stop; here they stand side by side.
+const stop = s => s && !/[.!?]$/.test(s) ? `${s}.` : s;
 const stillDone = (was, i) => !!was && !(RANK[i.sev] < RANK[was.sev || 'crit']);
 
 // issues: rankIssues(rows, { every: true }). orders, lines: [{ id, name?, sev, fact, href }]. services: followupsFrom()'s service
@@ -43,7 +45,7 @@ export function inbox({ issues = [], orders = [], lines = [], services = [], rul
   const asked = new Set(waits.map(s => idOf(s.key))), has = taskOn(work), left = [];
   for (const a of areas) {
     if (!has(a.id) && a.same?.some(id => items.has(idOf(id)) || closed.has(idOf(id)) || asked.has(idOf(id)))) left.push(a.id);
-    else put({ ...a, name: a.name && a.title.includes(a.name) ? '' : a.name });
+    else put({ ...a, name: a.name && a.title.includes(a.name) ? '' : a.name, next: stop(a.next), fact: stop(a.fact) });
   }
 
   const out = { action: [], review: [], approval: [], hand: [], info }, current = currentWork(records, work), taken = taskOn(current), old = taskOn(work.filter(w => !current.includes(w))), inCheck = new Set(checking.map(idOf));
@@ -64,11 +66,11 @@ export function inbox({ issues = [], orders = [], lines = [], services = [], rul
   return { ...out, counts: { action: n('action'), review: n('review'), approval: n('approval'), hand: n('hand'), total: n('action') + n('review') + n('approval') } };
 }
 
-// What each area needs someone for: [{ key, needs(base) }], base giving the inbox without them. One that fails leaves the others,
+// What each area needs someone for: [{ key, needs() }]. One that fails leaves the others,
 // and is not in `read`.
-export function askAreas(list, base) {
+export function askAreas(list) {
   const out = { areas: [], read: [] };
-  for (const a of list) try { out.areas.push(...a.needs(base)); out.read.push(a.key); } catch (e) { console.warn(`${AREAS[a.key]}: ${e.message}`); }
+  for (const a of list) try { out.areas.push(...a.needs()); out.read.push(a.key); } catch (e) { console.warn(`${AREAS[a.key]}: ${e.message}`); }
   return out;
 }
 

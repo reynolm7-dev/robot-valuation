@@ -277,6 +277,16 @@ test('one thing is listed once: what the inbox has already wins over an area tha
 });
 
 test('an area that fails leaves the others, and is not taken to have answered', () => {
-  const got = askAreas([{ key: 'stock', needs: () => [low] }, { key: 'people', needs: () => { throw new Error('no'); } }, { key: 'quality', needs: base => base() }], () => [held]);
+  const got = askAreas([{ key: 'stock', needs: () => [low] }, { key: 'people', needs: () => { throw new Error('no'); } }, { key: 'quality', needs: () => [held] }]);
   assert.deepEqual(got, { areas: [low, held], read: ['stock', 'quality'] });
+});
+
+test('each area names what says the same as its item', async () => {
+  const { attention: flow } = await import('./flow.mjs'), { attention: orders } = await import('./orderplan.mjs'), { attention: approvals } = await import('./approvals.mjs');
+  const stop = { stopped: { silent: false, phrase: 'has made nothing since 10:00' }, pile: null, to: 'R3', toName: 'Cell 3' };
+  const cells = [{ serial: 'R3', name: 'Cell 3', stopped: 6, orders: ['Lids'] }], two = flow({ waiting: [{ from: 'R1', fromName: 'Cell 1', ...stop }, { from: 'R2', fromName: 'Cell 2', ...stop }] });
+  assert.deepEqual(all(inbox({ areas: two, now })).map(i => i.id), ['flow:wait:R1:R3'], 'one stopped station, however many feed it');
+  assert.deepEqual(all(inbox({ areas: [...orders({ cells }), ...two], now })).map(i => i.id), ['orders:stopped:R3'], 'the orders waiting on it make it act now');
+  const [back] = approvals({ records: [{ id: 'a1', title: 'Order tips', answer: 'changes', why: 'Fewer', by: 'Ana', at: now, ref: 'purchase:p1' }], purchases: [{ id: 'p1', state: 'draft' }] });
+  assert.deepEqual(all(inbox({ areas: [ask, back], now })).map(i => i.id), [ask.id], 'a purchase request sent back is still Stock\'s one request');
 });

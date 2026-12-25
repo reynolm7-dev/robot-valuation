@@ -468,7 +468,8 @@ function startPage() {
 // Output is counted at the last robot on the line, whose cycles are finished parts. Every € figure is that count times
 // the site's own value of a part (Settings, Output and cost); without one the € figures are left out.
 export const outputRobot = () => state.robots.at(-1);
-export const dataEnd = () => Math.max(0, ...state.robots.flatMap(r => r.hours.map(h => Date.parse(h.periodTo || h.periodFrom) / 1000)).filter(Number.isFinite));
+let ends = {};   // read once for the robots as loaded: a refresh makes a new list
+export const dataEnd = () => (ends.of === state.robots ? ends : ends = { of: state.robots, at: Math.max(0, ...state.robots.flatMap(r => r.hours.map(h => Date.parse(h.periodTo || h.periodFrom) / 1000)).filter(Number.isFinite)) }).at;
 export const num = v => Math.round(v).toLocaleString('en-IE');
 export const ppc = () => state.site.partsPerCycle || 1;
 export const eurPart = () => +state.data.settings.eurPerPart > 0 ? +state.data.settings.eurPerPart : null;
@@ -527,10 +528,12 @@ function drawAgain() {
   route().then(() => { if (location.hash !== on) return; scrollTo(0, y); if (held) document.querySelector(held)?.focus({ preventScroll: true }); });   // some pages draw after a load
 }
 // The newer areas' items, once for the site in view. A page that doesn't list the inbox only has the count in the menu changed.
-let areas = null, areasOf = null;
+// Its code and records are as large as a page's, so a page that isn't mainly a list of them has a few seconds to itself first.
+let areas = null, areasOf = null, areasT = 0;
 const LISTS = /^#\/(overview|today|tasks|approvals)\b/;
-function askAreas() {
-  const data = state.data; if (areasOf === data) return; areasOf = data;
+function askAreas() { clearTimeout(areasT); if (state.data && areasOf !== state.data) areasT = setTimeout(loadAreas, /^#\/(today|tasks|approvals)\b/.test(location.hash) ? 0 : 4000); }
+function loadAreas() {
+  const data = state.data; areasOf = data;
   const all = () => { try { return JSON.stringify(siteInbox().counts); } catch { return ''; } };
   arrive(new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 2000 }) : setTimeout(r, 300)).then(() => import('./areas.js')).then(async m => { await m.loadAreas(data);
     if (state.data !== data) return false;
@@ -1013,7 +1016,7 @@ async function route() {
     // workspaces included) has its own heading, so they are hidden there rather than left over from the last page.
     if (['line', 'plan'].includes(name)) renderShell(); else if (name !== 'robots') $('ledger').hidden = $('outliner').hidden = true;
   } catch (e) { if (e instanceof Moved) return; console.error(e); say(e.message, true); }
-  if (state.data) askAreas();
+  askAreas();
 }
 
 // The five lenses' full views (doc 26 F4): a row of the lenses at the top, the current one marked, and a way back to the

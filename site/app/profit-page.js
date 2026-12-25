@@ -7,7 +7,7 @@ import { esc } from './api.js';
 import { mark } from './marks.js';
 import { saveSettings, logActivity } from './data.js';
 import { loadRecords, saveRecord, removeRecord } from './records.js';
-import { KINDS, own, figures, needs as needsOf } from './needs-profit.js';
+import { KINDS, own, figures, needsOf } from './needs-profit.js';
 import { econTable } from './engine/economics.js';
 import { robotMoney, measured } from './engine/money.js';
 import { WEEKDAYS } from './engine/shifts.js';

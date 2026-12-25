@@ -25,4 +25,5 @@ export function figures() {
   return { data, end, robots, orders: costed, months, agreements, cases, cellHoursAMonth, lines: [...new Set(Object.values(data.settings.lineOf || {}))] };
 }
 // A site that can't keep factory costs isn't asked for them.
-export const needs = (W = figures()) => attention({ orders: W.orders, agreements: W.agreements, months: W.months, now: W.end }).filter(n => own() || !n.id.startsWith('profit:month:'));
+export const needsOf = W => attention({ orders: W.orders, agreements: W.agreements, months: W.months, now: W.end }).filter(n => own() || !n.id.startsWith('profit:month:'));
+export const needs = () => needsOf(figures());

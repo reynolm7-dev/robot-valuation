@@ -10,8 +10,8 @@ const SETS = [
   [['item', 'stock-move', 'supplier', 'purchase'], async d => (await import('./engine/stock-demo.js')).demoStock({ factory: d.factory, orders: orderRows(), now: end(d), spares: d.settings.spares || [] })],
   [['inspection', 'hold', 'certificate', 'inspection-plan', 'measure'], async d => (await import('./engine/quality-demo.js')).demoRecords({ factory: d.factory, jobs: d.settings.jobs || [], hours: d.hours, partsCsv: d.partsCsv, qualityCsv: d.qualityCsv, end: end(d) })],
   [['cost', 'agreement', 'case'], async d => (await import('./engine/profit.js')).demoCosting({ factory: d.factory, end: end(d), robots: state.robots.map(r => ({ serial: r.serial, name: nameOf(r) })) })],
-  [['approval'], async d => ({ approval: (await import('./engine/approvals.js')).demoApprovals({ factory: d.factory, robots: [...new Set(d.hours.map(h => h.robot.serial))].map(serial => ({ serial, name: d.settings.robots?.[serial]?.name || serial })), jobs: d.settings.jobs || [], end: end(d) }) })],
-  [['limit', 'escalation', 'routine', 'equipment'], async d => (await import('./engine/readers.js')).demoRecords(d, end(d))],
+  [['approval'], async d => ({ approval: (await import('./engine/approvals-demo.js')).demoApprovals({ factory: d.factory, robots: [...new Set(d.hours.map(h => h.robot.serial))].map(serial => ({ serial, name: d.settings.robots?.[serial]?.name || serial })), jobs: d.settings.jobs || [], end: end(d) }) })],
+  [['limit', 'escalation', 'routine', 'equipment'], async d => (await import('./engine/readers-demo.js')).demoRecords(d, end(d))],
   [['person', 'incident', 'assessment', 'tooling', 'life', 'acceptance'], async d => { const a = allRows(); return (await import('./engine/people.js')).demoRecords(d.factory, [...a.rows, ...a.machines].map(r => ({ id: r.id, name: r.name, kind: r.kind, href: r.href })), end(d)); }],
 ];
 export async function examples(data, kinds) {

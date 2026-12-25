@@ -13,7 +13,10 @@ const AREAS = [
   ['stock', () => import('./needs-stock.js')], ['approvals', () => import('./needs-approvals.js')], ['people', () => import('./needs-people.js')],
   ['profit', () => import('./needs-profit.js')], ['quality', () => import('./needs-quality.js')],
 ];
-let here = { data: null, areas: [], kinds: [] }, kept = { key: [], value: null };
+let here = { data: null, areas: [] };
+// Kept for each area until something it reads has changed: { key, value }.
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const keeping = (area, key, work) => { if (!area.kept || !same(area.kept.key, key)) area.kept = { key, value: work() }; return area.kept.value; };
 
 // The areas this site has, with the records they read. One whose code or records can't be had is left out, and its page says why.
 // A site whose database can't hold records is never asked for them: its areas say what the readings alone show.
@@ -23,16 +26,16 @@ export async function loadAreas(data) {
   const kinds = [...new Set(found.flatMap(a => a.KINDS))];
   // One request for them all; if it is refused, each area asks for its own, so that one kind doesn't take the rest with it.
   let areas = found; if (can) try { await loadRecords(data, kinds); } catch { areas = (await Promise.all(found.map(a => loadRecords(data, a.KINDS).then(() => a, failed)))).filter(Boolean); }
-  here = { data, areas, kinds };
+  here = { data, areas };
 }
 
 // Their items now: { areas, read } for the inbox. input: the rest of what the inbox is made from. Worked out again only when
-// something it reads has changed: a save (settings and each list of records are new ones then), the readings, a simulated stop,
-// what is suggested, or the hour.
+// something they read has changed: a save (each list of records and of settings is a new one then), the readings, a simulated
+// stop, or the hour. Tasks and what was said about a problem are read by Approvals alone, as is what is suggested, so the usual
+// save, a task, leaves the others as they are. A failure is not kept.
 export function areaItems(input) {
   const data = state.data; if (here.data !== data) return {};
-  const key = [data, data.settings, state.robots, state.machines, state.site, state.sim, Math.floor(Date.now() / 3600e3), ...here.kinds.map(k => data.records?.[k]),
-    [...input.suggestions.map(s => s.key), '', ...input.skip].join('|')];
-  if (kept.value && key.length === kept.key.length && key.every((v, i) => v === kept.key[i])) return kept.value;
-  return (kept = { key, value: askAreas(here.areas, () => inbox(input)) }).value;
+  const { work, findings, ...rest } = data.settings, all = [state.robots, state.machines, state.site, state.sim, Math.floor(Date.now() / 3600e3), ...Object.values(rest)];
+  const said = [work, findings, [...input.suggestions.map(s => s.key), '', ...input.skip].join('|')];
+  return askAreas(here.areas.map(a => ({ key: a.key, needs: () => keeping(a, [...all, ...a.KINDS.map(k => data.records?.[k]), ...(a.key === 'approvals' ? said : [])], () => a.needs(() => inbox(input))) })));
 }

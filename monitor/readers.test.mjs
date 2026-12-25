@@ -1,6 +1,7 @@
 import test from 'node:test';
+import { equipmentFromData } from './readers-demo.mjs';
 import assert from 'node:assert/strict';
-import { received, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, exampleGap, equipmentFromData, attention, sayDay } from './readers.mjs';
+import { received, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, exampleGap, attention, sayDay } from './readers.mjs';
 import { siteSettings } from './shifts.mjs';
 
 const H = 3600, DAY = 86400, T = Date.UTC(2026, 11, 14) / 1000;   // a Monday, 00:00 UTC, the same as Dublin in December
