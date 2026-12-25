@@ -6,9 +6,11 @@ const L = process.argv[2] || 'http://127.0.0.1:8130/', SHOP = '20225300417';
 let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c ? 'ok' : 'FAIL'}  ${m}${c ? '' : ` ${extra}`}`); };
 (async () => {
   const b = await chromium.launch();
+  // The newer areas join after the first page (areas.js); every demo has a purchase request among them, so the count then has one to approve.
+  const whole = p => p.waitForFunction(() => /to approve/.test(document.getElementById('railTasksN').closest('a').getAttribute('aria-label')) && [...performance.getEntriesByType('resource')].some(r => /\/needs-stock-/.test(r.name)) && +document.getElementById('railTasksN').textContent > 12, null, { timeout: 15000 });
   const open = async (demo, width = 1440, touch = false) => { const c = await b.newContext({ viewport: { width, height: touch ? 844 : 900 }, locale: 'en-IE', hasTouch: touch, isMobile: touch }), p = await c.newPage(); p.errs = []; p.setDefaultTimeout(8000);
     p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && p.errs.push(m.text()));
-    await p.goto(`${L}app/?demo=${demo}#/overview`); await p.waitForSelector('#ovMargin h2'); return p; };
+    await p.goto(`${L}app/?demo=${demo}#/overview`); await p.waitForSelector('#ovMargin h2'); await whole(p); return p; };
   const go = async (p, h) => { await p.evaluate(x => { if (location.hash === `#/${x}`) return; document.querySelector('#page h1')?.remove(); location.hash = `#/${x}`; }, h); await p.waitForSelector('#page h1'); await p.waitForTimeout(250); };
   const counts = p => p.evaluate(() => document.querySelector('#page [data-inbox]')?.dataset.inbox || '');
   const badge = p => p.evaluate(() => { const n = document.getElementById('railTasksN'); return [n.hidden ? 0 : +n.textContent, n.closest('a').getAttribute('aria-label')]; });

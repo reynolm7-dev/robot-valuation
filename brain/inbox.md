@@ -10,12 +10,15 @@ One list says what needs a person: `monitor/inbox.mjs`, fed by `siteInbox()` in 
 - **The button and its words are not the page's to choose.** See [[next-step]].
 - **A check's name for people is `sayCheck(f)`**, not `f.check`. Only the floor drawing and the tables of every check show `f.check`.
 - `recordNow()` in `app.js` loads the findings record only when a site has an answered or left finding, a recorded repair, or a
-  done task on a finding. `redrawFor()` then draws the page again if that changes it. The record must stay out of the start-up code.
+  done task on a finding. `drawAgain()` then draws the page once more if that changes it, for the record and the areas together. The record must stay out of the start-up code.
 - **Every "no" must take the item off the list.** A listed problem gets "Not a problem", an order, a line or a rule's to-do "Done", and only
   George's own suggestion "Dismiss". Dismissing the suggestion on a problem once said "Dismissed" and left the problem and the count
   where they were.
 - **Anything new that lists problems leaves out `closedProblems()`.** The record's suggestions, George's page and the rules' to-dos once
   went on asking after "No, not a problem".
+- **An area joins through `site/app/areas.js`**, loaded after the first page, never at start. What it works from is in one `needs-<area>.js` that its page
+  uses too, and its `attention()` gives the items; its key goes in `AREAS` in `monitor/steps.mjs`. An item names in `same` the ids that
+  say the same thing: the one listed first wins (checks, then Readers, Orders, Flow and the rest in the order of `areas.js`).
 - Traps met: `svg { width: 100% }` in `app.css` makes any mark outside a sized parent fill its row, so size `.nymk` where it is used.
   Counts and names passed every check while the marks were 440 px wide: look at a picture too.
 

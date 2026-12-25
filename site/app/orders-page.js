@@ -2,17 +2,16 @@
 // take it, and marking an order finished and sent. Late is judged only by orderPlan() (app.js, engine/schedule.js), the
 // same plan Jobs, Production and George read; a trial is that plan run again on a changed list, and saves nothing.
 // The sums are in engine/orderplan.js (monitor/orderplan.mjs).
-import { page, pageHead, state, orderPlan, dataEnd, ppc, eurPart, nameOf, outputRobot, say, ask, busy, words, num, dayOf, myName, tlNow, $ } from './app.js';
+import { page, pageHead, state, orderPlan, eurPart, nameOf, outputRobot, say, ask, busy, words, num, dayOf, myName, tlNow, $ } from './app.js';
 import { saveList } from './data.js';
 import { freshRecords, recordsOf } from './records.js';
 import { esc } from './api.js';
 import { mark } from './marks.js';
-import { pace, tooLate } from './engine/schedule.js';
-import { shiftsFor } from './engine/shifts.js';
+import { tooLate } from './engine/schedule.js';
 import { onFactoryClock } from './engine/business.js';
-import { rateFactor } from './engine/sim.js';
 import { record, passText } from './engine/quality.js';
 import * as O from './engine/orderplan.js';
+import { gather, today } from './needs-orders.js';
 
 const view = { draft: null };
 const enc = encodeURIComponent, link = id => `#/orders/${enc(id)}`;
@@ -24,10 +23,7 @@ const mins = m => m >= 10 ? num(m) : m.toFixed(m >= 1 ? 1 : 2);
 const hrs = n => `${num(n)} planned ${s(n, 'hour')}`;
 // A moment as a date and time box shows it, on the factory's clock.
 const boxTime = t => new Date(t * 1000).toLocaleString('sv-SE', { timeZone: state.site.timezone }).slice(0, 16).replace(' ', 'T');
-// Today, as a person means it: the demo's own end of data, else the real clock, so a silent robot doesn't stop time here.
-const today = () => state.data.demo ? dataEnd() : tlNow();
 const firstReading = r => Math.min(...r.hours.map(h => Date.parse(h.periodFrom) / 1000));
-const lastReading = r => Math.max(0, ...r.hours.map(h => Date.parse(h.periodTo || h.periodFrom) / 1000));
 
 // The app's own plan, run on another list (and, for a comparison, with some orders moved to the front). The site's own list
 // is never touched, so a trial is never seen elsewhere and never saved.
@@ -44,22 +40,6 @@ async function records() {
   return { part, hold, inspection };
 }
 
-// Everything the views share.
-function gather(rec) {
-  const now = dataEnd(), cfg = state.site, rows = orderPlan().jobs, factor = rateFactor(state.robots.map(r => r.serial), state.sim);
-  const open = rows.filter(x => x.p.status !== 'done' && x.p.status !== 'bad');
-  const cells = state.robots.map(r => {
-    const P = pace(r.hours, { now, cfg, partsPerCycle: ppc() }), own = shiftsFor(r.hours, cfg), queue = open.filter(x => x.r === r).sort((a, b) => (a.p.eta ?? Infinity) - (b.p.eta ?? Infinity));
-    const last = lastReading(r), heard = Math.min(today(), last), silent = last && O.plannedSpare(last, today(), own) >= O.STOPPED_AFTER;
-    return { serial: r.serial, name: nameOf(r), r, cfg: own, rate: P.rate == null ? null : P.rate * factor, real: P.rate, queue, last, silent,
-      free: !queue.length ? now : queue.every(x => x.p.eta != null) ? Math.max(...queue.map(x => x.p.eta)) : null,
-      stopped: silent ? null : O.stoppedFor(r.hours, { now: heard, cfg, partsPerCycle: ppc() }) };
-  });
-  const times = O.measured(rows, { cfg }), daily = new Map();
-  const cellOf = x => cells.find(c => c.r === x.r) || null;
-  const dailyOf = c => { if (!daily.has(c)) daily.set(c, O.dailyRates(c.r.hours, { now, cfg, partsPerCycle: ppc() })); return daily.get(c); };
-  return { now, cfg, rows, open, cells, times, cellOf, dailyOf, factor, rec, parts: rec.part || [], holds: rec.hold || [], inspections: rec.inspection || [], unread: rec.hold === null };
-}
 const ownCell = (g, job) => g.cells.find(c => c.serial === job.robot) || null;
 const holdSays = h => `On quality hold${h.batch ? `, batch ${h.batch}` : ''}: ${String(h.why).replace(/\.$/, '')}.`, holdText = h => esc(holdSays(h)), UNREAD = 'Holds could not be read, so it can\'t be marked sent.';
 const holdOn = (g, job) => { const b = O.sendBlock(job.id, g); return b?.why ? b : null; };

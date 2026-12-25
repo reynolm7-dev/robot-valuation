@@ -17,6 +17,7 @@ import { findItem, currentWork } from './engine/inbox.js';
 import { findFinding, leaveFinding } from './engine/ledger.js';
 import { dismiss, addTask, openFor } from './engine/work.js';
 import { findingHref } from './engine/steps.js';
+import { offered as offeredIn } from './needs-approvals.js';
 import { asKept, logSubject } from './repair.js';
 
 const PER = 10, view = { shown: PER, site: null }, nowS = () => Math.floor(Date.now() / 1000);
@@ -51,8 +52,7 @@ function listPage(records) {
   const waiting = waitingFor([...B.action, ...B.review, ...B.approval], records, done), listed = new Set(waiting.map(w => w.changes?.id));
   const back = sentBack(records, done, purchases).filter(r => !listed.has(r.id));
   // A request about a suggestion Halberd no longer makes has nothing left to decide.
-  const made = () => { const b = siteInbox(); return new Set([...b.action, ...b.review, ...b.approval, ...b.hand].flatMap(i => i.source === 'george' ? [i.id] : i.suggestion ? [i.suggestion.key] : [])); };
-  const offered = made();
+  const made = () => offeredIn(siteInbox()), offered = made();
   const n = waiting.length, changed = waiting.filter(w => w.changes).length + back.filter(r => !gone(r, offered)).length;
   const lead = `${n ? `${words(n, true)} ${n === 1 ? 'thing waits' : 'things wait'} for your yes.` : 'Nothing waits for your yes.'}${changed ? ` ${words(changed, true)} ${changed === 1 ? 'was' : 'were'} sent back for changes.` : ''}`;
   const sentLine = r => `<p class="small ap-back">Changes asked by ${esc(who(r.by))}, ${esc(apDay(r.at))}: ${esc(r.why)}</p>`;
@@ -80,10 +80,10 @@ ${done.length > shown.length ? `<p><button type="button" class="secondary" id="a
   const focusAfter = () => (document.querySelector('.ap-list .nstep') || document.getElementById('apWaitH'))?.focus({ preventScroll: true });
   const reload = async () => { records = (await read()).records; again(); };
   document.querySelectorAll('.ap-list button[data-next]').forEach(b => b.onclick = async () => {
-    const had = records.length;
+    const had = records.length, at = location.hash;   // the page may be drawn again behind the question, so its button is no sign of being here
     if (await pressStep(findItem(siteInbox(), b.dataset.item), b, reload)) return focusAfter();
     // The question may have been left with changes asked: that is kept, and the row says so.
-    if (b.isConnected && (await read()).records.length > had) { await reload(); focusAfter(); } });
+    if (location.hash === at && (await read()).records.length > had) { await reload(); focusAfter(); } });
   document.querySelectorAll('[data-detail]').forEach(b => b.onclick = async () => {
     const id = b.dataset.detail, now = () => findItem(siteInbox(), id), item = now();
     if (!item) return reload();

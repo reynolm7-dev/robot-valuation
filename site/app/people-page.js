@@ -3,20 +3,16 @@
 // (machineBlock). The rules are engine/people.js and engine/safetylog.js; this file draws them and saves what people write.
 // Halberd keeps records. It does not judge that a cell is safe.
 import { page, pageHead, state, say, ask, busy, words, dataEnd, serviceOf } from './app.js';
-import { allRows, safetyIncidents, fleetEnd } from './command.js';
+import { allRows, safetyIncidents } from './command.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
 import { serviceAsk } from './engine/insights.js';
-import { SKILLS, cleanPerson, coverage, attention as teamAttention } from './engine/people.js';
-import { cleanIncident, cleanAssessment, cleanAcceptance, cleanTooling, cleanLife, latestAssessments, reviewState, limitRows, LIMITS, safetyCounts, monthReport, monthOf, attention as safetyAttention, longDate, machineChoices } from './engine/safetylog.js';
+import { KINDS, tz, assetsOf, endOf, dayIn, todayOf, needsOf } from './needs-people.js';
+import { SKILLS, cleanPerson, coverage } from './engine/people.js';
+import { cleanIncident, cleanAssessment, cleanAcceptance, cleanTooling, cleanLife, latestAssessments, reviewState, limitRows, LIMITS, safetyCounts, monthReport, monthOf, longDate, machineChoices } from './engine/safetylog.js';
 import { mark } from './marks.js';
 import { esc } from './api.js';
 
-const KINDS = ['person', 'incident', 'assessment', 'tooling', 'life', 'acceptance'], DAY = 86400;
-const tz = () => state.site?.timezone || 'Europe/Dublin';
-const assetsOf = () => { const a = allRows(); return [...a.rows, ...a.machines].map(r => ({ id: r.id, name: r.name, kind: r.kind, href: r.href })); };
-const endOf = () => dataEnd() || fleetEnd(state.data.fleet) || Date.now() / 1000;
-// Today: the end of the demo's data, or the day it is at the factory.
-const todayOf = () => dayIn(state.data.demo ? endOf() : Date.now() / 1000);
+const DAY = 86400;
 const short = d => d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
 const monthName = m => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-IE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const load = () => loadRecords(state.data, KINDS);
@@ -25,7 +21,6 @@ const subjectOf = asset => asset?.kind === 'arm' ? `robot:${asset.id}` : 'site';
 
 const field = (label, name, value = '', attrs = '') => `<label>${label} <input name="${name}" value="${esc(value)}"${attrs.includes('type=') ? '' : ' type="text"'} ${attrs}></label>`;
 const dateField = (label, name, value = '', attrs = '') => field(label, name, value, `type="date" ${attrs}`);
-const dayIn = t => new Intl.DateTimeFormat('sv-SE', { timeZone: tz() }).format(new Date(t * 1000));
 const assetSelect = (assets, value = '', label = 'Machine or cell', first = 'Choose one') => `<label>${label} <select name="asset"><option value="">${first}</option>${assets.map(a => `<option value="${esc(a.id)}"${a.id === value ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>`;
 const formHtml = (id, title, body, submit) => `<form class="pe-form" data-form="${id}" hidden aria-label="${esc(title)}"><p class="pe-ft">${esc(title)}</p>${body}<div class="row pe-acts"><button type="submit">${submit}</button><button type="button" class="secondary" data-cancel="${id}">Cancel</button></div></form>`;
 const table = (heads, rows, cls = '') => `<div class="tablewrap"><table class="ftable stack-sm ${cls}"><thead><tr>${heads.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
@@ -49,10 +44,6 @@ function bindForms(root, forms, redraw) {
 const put = (form, values) => { for (const [k, v] of Object.entries(values)) if (form.elements[k]) form.elements[k].value = v ?? ''; };
 
 // ---- What needs someone --------------------------------------------------------------------------------------------------------
-function needsOf(assets, today) {
-  const safety = safetyAttention({ incidents: all('incident'), assessments: all('assessment'), life: all('life'), assets, today });
-  return [...safety, ...teamAttention({ people: all('person'), assets, today })];
-}
 const NEEDS_FIRST = 6;
 function needsHtml(needs, more) {
   if (!needs.length) return '';

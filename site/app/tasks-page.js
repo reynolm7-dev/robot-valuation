@@ -1,7 +1,7 @@
 // The Tasks page (#/tasks), loaded when it is first opened: everything in the inbox that needs a person, the open tasks and
 // what was done. What other pages share with it (taking on a problem, the count in the menu) is in work-page.js. A task is a job
 // with a stage (engine/jobs.js): what it shows of one, and the filter, are in job-view.js.
-import { findingHref, isFinding, issueKey } from './engine/steps.js';
+import { findingHref, isFinding, issueKey, areaOf } from './engine/steps.js';
 import { dismiss, addTask, takeBack, reopenTask, openFor, madeBy, named } from './engine/work.js';
 import { countsText, settle, findItem, itemFor } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
@@ -58,7 +58,7 @@ export function workPage({ state, page, pageHead, words = n => String(n), say, s
     const t = i.source === 'fixed' ? i.task : null;
     return `<li class="wk-row" data-item="${esc(i.id)}"${t ? ` data-task="${esc(t.id)}"` : ''}><div class="wk-main"><p class="wk-t">${SAY[i.sev] ? `${mkSvg(i.sev)}<span class="vh">${SAY[i.sev]}: </span>` : ''}${href ? `<a href="${href}">${title}</a>` : title}</p>
 ${i.source === 'fixed' ? '' : i.suggestion?.action || i.next ? `<p class="small">${esc(i.suggestion?.action || i.next)}</p>` : ''}${i.fact ? `<p class="small muted">${esc(i.fact)}${i.source === 'george' ? ' Suggested by George.' : ''}</p>` : ''}${noteLine(i)}${t ? jobBlock(t) + slot(t) : ''}</div>
-<div class="wk-acts">${stepOf(i, k)}${i.source === 'fixed' ? '' : i.source === 'george' ? `<button type="button" class="quiet small" data-dismiss="${k}">Dismiss</button>` : isFinding(i) ? `<button type="button" class="quiet small" data-no="${k}">Not a problem</button>` : `<button type="button" class="quiet small" data-settle="${k}">Done</button>`}</div>${t ? editForm(t) : ''}</li>`; };
+<div class="wk-acts">${stepOf(i, k)}${i.source === 'fixed' ? '' : i.source === 'george' ? `<button type="button" class="quiet small" data-dismiss="${k}">Dismiss</button>` : isFinding(i) ? `<button type="button" class="quiet small" data-no="${k}">Not a problem</button>` : areaOf(i.id) ? '' : `<button type="button" class="quiet small" data-settle="${k}">Done</button>`}</div>${t ? editForm(t) : ''}</li>`; };
   // An open task goes by its item's id (itemFor), so the focus can follow a problem from waiting to open. One about a finding
   // asks for the repair to be recorded; any other is marked done.
   const taskStep = t => { const i = itemFor(B, t); return closes(stepHtml(nextStep(i), i.id, { quiet: true, more: false }), t.id); };

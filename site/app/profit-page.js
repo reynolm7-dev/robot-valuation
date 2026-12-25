@@ -1,16 +1,17 @@
 // Profit (#/profit): what each order cost and what is left of its price, the factory's own costs by month, leases and loans,
 // the next robot, and the four answers the money figures need. The arithmetic is in engine/profit.js (monitor/profit.mjs);
-// this file gathers what it needs and draws it. A robot's cost an hour is the Financials figure, asked for, not worked again.
-import { page, pageHead, state, busy, say, eur, num, words, ask, useData, dataEnd, isoDay, nameOf, jobRows, ppc } from './app.js';
-import { allRows, costsOf, moneyFigs, ownCosts, basis, labourRate } from './command.js';
+// needs-profit.js gathers what it needs and this file draws it.
+import { page, pageHead, state, busy, say, eur, num, words, ask, useData, dataEnd, isoDay, nameOf, ppc } from './app.js';
+import { moneyFigs, ownCosts, basis, labourRate } from './command.js';
 import { esc } from './api.js';
 import { mark } from './marks.js';
 import { saveSettings, logActivity } from './data.js';
-import { loadRecords, recordsOf, saveRecord, removeRecord } from './records.js';
+import { loadRecords, saveRecord, removeRecord } from './records.js';
+import { KINDS, own, figures, needsOf } from './needs-profit.js';
 import { econTable } from './engine/economics.js';
 import { robotMoney, measured } from './engine/money.js';
 import { WEEKDAYS } from './engine/shifts.js';
-import { COSTS, monthName, monthSpend, newMonth, monthRecord, leftOut, shareParts, monthHours, costOrders, byProduct, byLine, partsLead, planSpan, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings, attention } from './engine/profit.js';
+import { COSTS, monthName, monthSpend, newMonth, monthRecord, leftOut, byProduct, byLine, partsLead, planSpan, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings } from './engine/profit.js';
 
 const $ = id => document.getElementById(id);
 const TABS = [['', 'Orders'], ['parts', 'Parts and lines'], ['costs', 'Costs and leases'], ['next', 'Next robot'], ['setup', 'Setup']];
@@ -19,28 +20,12 @@ const eur2 = v => `${v < 0 ? '−' : ''}€${Math.abs(v).toLocaleString('en-IE',
 const h1 = v => `${v.toLocaleString('en-IE', { maximumFractionDigits: v < 10 ? 1 : 0 })} h`;
 const date = iso => isoDay(iso), years = v => v == null ? 'Not at this rate' : `${v.toFixed(1)} years`;
 const firstUp = s => s.replace(/^./, c => c.toUpperCase());
-const own = () => state.data.demo || state.data.keeps;   // whether this site can hold the page's own records
 const table = (head, rows, cls = '') => `<div class="tablewrap"><table class="ftable stack-sm ${cls}"><thead><tr>${head.map(h => `<th scope="col"${h.startsWith('#') ? ' class="n"' : ''}>${h.replace(/^#/, '')}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 
 // ---- What the page works from ------------------------------------------------------------------------------------
-const lineOf = serial => state.data.settings.lineOf?.[serial] || null;
 async function gather() {
-  // A real site's now is today, so a silent robot doesn't stop the clock; a demo's is the end of its data.
-  const data = state.data, end = data.demo ? dataEnd() : Date.now() / 1000, robots = state.robots.map(r => ({ serial: r.serial, name: nameOf(r), hours: r.hours, cfg: state.site, line: lineOf(r.serial) }));
-  const jobs = jobRows();
-  if (own()) await loadRecords(data, ['cost', 'agreement', 'case', 'part', 'item', 'stock-move']);
-  const parts = recordsOf(data, 'part'), items = recordsOf(data, 'item');
-  // The cost of a robot's planned hour, as Financials has it.
-  const all = state.robots.length ? allRows() : { rows: [] }, per = state.robots.length ? costsOf(all.rows).per : [];
-  const rates = Object.fromEntries(per.map(x => [x.row.id, { perHour: x.perHour, typical: x.typical.price || x.typical.run }]));
-  const cellHoursAMonth = monthHours(robots, end);
-  const months = recordsOf(data, 'cost'), agreements = recordsOf(data, 'agreement'), cases = recordsOf(data, 'case');
-  const at = s => Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s}Z`) / 1000;
-  const counted = jobs.map(j => { const from = at(j.job.start || ''); return { job: j.job, made: j.p.made || 0, ...(j.p.carried && { carried: j.p.carried }), status: j.p.status, from: from <= end ? from : null, to: j.p.status === 'done' ? j.p.eta : end }; });
-  const orders = shareParts(counted, robots, ppc(), end);
-  const stations = Object.fromEntries((data.machines || []).map(h => [h.machine?.id, h.machine?.name]));
-  const costed = costOrders(orders, { robots, rates, parts, items, moves: recordsOf(data, 'stock-move'), months, cellHoursAMonth, eurPerPart: +data.settings.eurPerPart || null, stations });
-  return { data, end, robots, orders: costed, months, agreements, cases, cellHoursAMonth, lines: [...new Set(Object.values(data.settings.lineOf || {}))] };
+  if (own()) await loadRecords(state.data, KINDS);
+  return figures();
 }
 
 // ---- The frame ---------------------------------------------------------------------------------------------------
@@ -62,8 +47,7 @@ const leftHtml = o => o.left == null ? '<span class="muted">No price</span>'
   : `${o.left < 0 ? `<span class="status watch">${mark('watch')}${eur(-o.left)} short</span>` : eur(o.left)}${o.missing.length && o.left >= 0 ? '<span class="small muted pf-sub">At most, see below</span>' : ''}`;
 const shortMissing = m => m.length ? `<span class="small muted pf-sub">Not all costs counted</span>` : '';
 function leadOf(W) {
-  // A site that can't keep factory costs isn't asked for them.
-  const needs = attention({ orders: W.orders, agreements: W.agreements, months: W.months, now: W.end }).filter(n => own() || !n.id.startsWith('profit:month:'));
+  const needs = needsOf(W);
   if (needs.length) return { lead: needs.length === 1 ? `One thing needs you. ${needs[0].title}.` : `${words(needs.length, true)} things need you. Start here: ${needs[0].title}.`, needs };
   const priced = W.orders.filter(o => o.left != null);
   if (!W.orders.length) return { lead: 'Add an order and Halberd works out what it cost from the hours your robots spent on it.', needs };

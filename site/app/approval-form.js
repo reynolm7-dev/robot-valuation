@@ -8,20 +8,17 @@
 // keepAnswer saves the answer as an `approval` record (in a demo, or on a site that can keep records): every place that
 // takes a yes or a no keeps it through this. A yes changes no machine and no order.
 // "Request changes" is offered only where the record can be kept, so the request can be shown again.
-import { state, dataEnd, say } from './app.js';
+import { state, say } from './app.js';
 import { loadRecords, recordsOf, saveRecord } from './records.js';
 import { logActivity } from './data.js';
 import { esc, plain } from './api.js';
-import { levelOf, recordOf, noteOf, subjectFor, earlierOn, moneyLine, demoApprovals, whoCanApprove, ANSWERS } from './engine/approvals.js';
+import { levelOf, recordOf, noteOf, subjectFor, earlierOn, moneyLine, whoCanApprove, ANSWERS } from './engine/approvals.js';
 
 export const canKeep = data => !!(data.demo || data.keeps);
-// The site's approval records, with the demo's examples under what was answered here. In a demo they are read again each
-// time: another page may have read the list before these examples were put under it.
+// The site's approval records, with the demo's examples (examples.js) under what was answered here.
 export async function loadApprovals(data = state.data) {
   if (!canKeep(data)) return [];
-  if (data.demo && data.records) delete data.records.approval;
-  const robots = [...new Set(data.hours.map(h => h.robot.serial))].map(serial => ({ serial, name: data.settings.robots?.[serial]?.name || serial }));
-  await loadRecords(data, ['approval'], data.demo ? { approval: demoApprovals({ factory: data.factory, robots, jobs: data.settings.jobs || [], end: dataEnd() }) } : {});
+  await loadRecords(data, ['approval']);
   return recordsOf(data, 'approval');
 }
 export const apDay = at => new Date(at * 1000).toLocaleDateString('en-IE', { timeZone: state.site.timezone, day: 'numeric', month: 'short', year: 'numeric' });

@@ -139,15 +139,6 @@ export function demoFiles(machines = []) {
   });
 }
 
-// The machines a site's data already names, for its equipment list.
-const KIND = { cnc: 'CNC machine', conveyor: 'Conveyor', palletiser: 'Palletiser', welder: 'Welder' };
-export function equipmentFromData(data) {
-  const out = new Map(), names = data.settings?.robots || {};
-  for (const h of data.hours || []) { const id = h.robot?.serial; if (id && !out.has(id)) out.set(id, { id, name: names[id]?.name || id, kind: 'Robot arm', maker: 'Universal Robots', model: h.robot.model || '', protocol: 'RTDE' }); }
-  for (const h of data.machines || []) { const m = h.machine; if (m && !out.has(m.id)) out.set(m.id, { id: m.id, name: m.name, kind: KIND[m.kind] || 'Machine', maker: '', model: m.model || '', protocol: m.kind === 'cnc' ? 'MTConnect' : m.kind === 'conveyor' ? 'MQTT' : 'OPC UA' }); }
-  return [...out.values()];
-}
-
 // What needs a person: a robot with readings missing in the period, or silent.
 export function attention({ received: r }) {
   return (r?.robots || []).filter(x => x.missing + x.empty > 0 || x.silent).map(x => ({ id: `readers:${x.serial}`, source: 'readers', sev: 'warn', name: x.name,

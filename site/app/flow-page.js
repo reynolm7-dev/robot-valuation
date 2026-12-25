@@ -1,10 +1,11 @@
 // Flow (#/flow): where the shift and the week will end, what waits between stations, parts and their routes, instructions,
 // and a past shift played back on the floor plan. Also the small blocks on a robot's, machine's and order's own record.
 // The rules and arithmetic are in engine/flow.js (monitor/flow.mjs); this file only draws them.
-import { state, page, pageHead, say, ask, busy, myName, dataEnd, nameOf, ppc, num, shellData, words } from './app.js';
+import { state, page, pageHead, say, ask, busy, myName, dataEnd, ppc, num, shellData, words } from './app.js';
 import { esc } from './api.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord } from './records.js';
-import { robotSeries, machineSeries, shiftNow, weekOf, ownShifts, forecast, waiting, headline, lineRoute, shiftsBack, moment, momentText, clock, checkPart, checkInstruction, partFor, linksOf } from './engine/flow.js';
+import { KINDS, parts, series, waitingList } from './needs-flow.js';
+import { shiftNow, weekOf, ownShifts, forecast, headline, shiftsBack, moment, momentText, clock, checkPart, checkInstruction, partFor, linksOf } from './engine/flow.js';
 import { agentKit, mapItems } from './command.js';
 import { planView } from './plan-view.js';
 import { floorSize, fitFloor } from './floor-view.js';
@@ -14,12 +15,9 @@ import { isAbout } from './engine/work.js';
 const canSave = data => !!(data.demo || data.keeps);
 async function load() {
   const data = state.data; if (!canSave(data)) return;
-  await loadRecords(data, ['part', 'instruction', 'item']);
+  await loadRecords(data, KINDS);
 }
-const parts = () => recordsOf(state.data, 'part');
 const notes = () => recordsOf(state.data, 'instruction');
-const series = () => [...state.robots.map(r => robotSeries(r.serial, nameOf(r), r.hours, ppc())),
-  ...state.machines.map(({ m }) => machineSeries(m.id, m.machine.name, m.hours))];
 const names = () => Object.fromEntries(series().map(s => [s.id, s.name]));
 // Names come from Stock's records.
 const items = () => Object.fromEntries((state.data.records?.item || []).map(i => [i.id, i.name]));
@@ -45,10 +43,6 @@ export async function modulePage(view = '') {
 }
 
 // ---- Output and what waits -----------------------------------------------------------------------------------------
-function waitingList(now, stations) {
-  const route = parts().length ? parts() : lineRoute(state.data.settings);
-  return waiting({ parts: route, stations, now, cfg: state.site, flow: state.data.settings.flow || null });
-}
 const silent = n => `<span class="small muted">${num(n)} ${n === 1 ? 'hour' : 'hours'} sent no reading</span>`;
 const madeCell = f => f.made == null ? '<span class="muted">No reading</span>' : !f.readings && !f.gaps ? '<span class="muted">Not started</span>' : `${num(f.made)}${f.gaps ? silent(f.gaps) : ''}`;
 const ending = f => f.expected == null ? `<span class="muted">${esc(f.why)}</span>`

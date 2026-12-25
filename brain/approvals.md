@@ -41,8 +41,7 @@ Rules in `monitor/approvals.mjs` and `monitor/history.mjs`; the form is `site/ap
 - A request may give `current()`. When it is false at the press, nothing is saved: the item was dealt with meanwhile.
 - One event once: the same answer as a record and as a task or finding step within ten minutes is one entry, and an activity
   note that only says a listed step again is dropped. A new note the app writes for a step goes in `SAID` in `history.mjs`.
-- `loadRecords` keeps what it first read. In a demo `loadApprovals` reads again, so the examples are not lost when another
-  page asked first.
+- `loadRecords` keeps what it first read, so a demo's examples come from `examples.js` whichever page asks first.
 - On a real site without the records table the form's answer is only in the activity log.
 
 - A real site loads only weeks of readings and the latest of its log and lists: a history says from when it is complete

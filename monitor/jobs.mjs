@@ -8,7 +8,7 @@
 // unchecked (done, not yet settled), missed ('still' or 'followed'), trimmed (details given up), pri (1 high, 3 low), steps [{ t, ok }], inOrder, tools, parts, safety, mins.
 // Tasks saved before this have none of these and keep their meaning: open stays open, done is done, and one about a finding reads Done, not Completed.
 // Also here: the filter on Tasks, which lives in the address. Pure functions, no DOM.
-import { findingHref, issueKey } from './steps.mjs';
+import { findingHref, issueKey, areaOf } from './steps.mjs';
 
 export const STAGES = [['new', 'New'], ['approved', 'Approved'], ['assigned', 'Assigned'], ['progress', 'In progress'], ['verify', 'Awaiting verification'], ['missed', 'Did not hold'], ['done', 'Completed']];
 const LABEL = Object.fromEntries(STAGES);
@@ -192,19 +192,19 @@ export function setDetail(items, id, input) {
 
 // ---- The filter on Tasks ---------------------------------------------------------------------------------------------
 export const FILTERS = {
-  from: { label: 'From', all: 'Everything', options: [['robots', 'Robots and machines'], ['service', 'Service'], ['orders', 'Orders and lines'], ['rules', 'Rules'], ['george', 'George'], ['people', 'Added by people']] },
+  from: { label: 'From', all: 'Everything', options: [['robots', 'Robots and machines'], ['service', 'Service'], ['orders', 'Orders and lines'], ['rules', 'Rules'], ['george', 'George'], ['areas', 'Other pages'], ['people', 'Added by people']] },
   urgency: { label: 'Urgency', all: 'Any', options: [['now', 'Act now'], ['soon', 'Soon'], ['later', 'Later']] },
   who: { label: 'Person', all: 'Anyone', options: [['-', 'Nobody yet']] },   // the names are the page's to add
   stage: { label: 'Stage', all: 'Any', options: STAGES },
 };
-const fromTask = t => /:service$/i.test(t.issue || '') ? 'service' : /^(order|line):/.test(t.issue || '') || /^#\/(job|production)/.test(t.href || '') ? 'orders'
+const fromTask = t => areaOf(t.issue) ? FROM[areaOf(t.issue)] || 'areas' : /:service$/i.test(t.issue || '') ? 'service' : /^(order|line):/.test(t.issue || '') || /^#\/(job|production)/.test(t.href || '') ? 'orders'
   : /^rule:/.test(t.issue || '') ? 'rules' : t.issue ? 'robots' : t.source === 'halberd' ? 'george' : 'people';
-const FROM = { check: 'robots', service: 'service', order: 'orders', line: 'orders', rule: 'rules', george: 'george' };
+const FROM = { check: 'robots', service: 'service', order: 'orders', line: 'orders', orders: 'orders', rule: 'rules', george: 'george' };
 // x: an item of the inbox (inbox.mjs), or a task. Returns what the filter is asked about it.
 export function filterKeys(x, { now, verdict = null } = {}) {
   if (!x.state) {   // an item
     const t = x.task;
-    return { from: FROM[x.source] || (t ? fromTask(t) : 'people'), urgency: x.sev === 'crit' ? 'now' : x.sev === 'warn' || x.sev === 'attn' ? 'soon' : 'later',
+    return { from: FROM[x.source] || (areaOf(x.id) && 'areas') || (t ? fromTask(t) : 'people'), urgency: x.sev === 'crit' ? 'now' : x.sev === 'warn' || x.sev === 'attn' ? 'soon' : 'later',
       who: t?.owner || x.owner || '', stage: t ? stageOf(t) : x.checking ? 'verify' : 'new' };
   }
   const late = x.state === 'open' && !!x.due && Date.parse(`${x.due}T23:59:59`) < now * 1000;
