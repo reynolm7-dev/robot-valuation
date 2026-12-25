@@ -17,25 +17,27 @@ const HOUR = 3600, DAY = 86400;
 // two past the last due date. An order that still doesn't fit is late when it was due inside the plan; otherwise nobody can say.
 // ahead, when given, is filled with each order's parts of other orders that the plan makes before it finishes.
 //
-// from is the start a person gave an order they moved. While it is still ahead:
+// from is the start a person gave an order they moved. It waits until its first part is counted (started); once from has passed, its
+// start is now, so a night or weekend after it changes nothing. While it waits:
 // 1. Every order is planned as if none had been moved: the queue is first, then started, then due, then name. Only among orders due
-//    on the same date does the moved one go last, so that the others take the hours it was moved away from.
-// 2. The moved orders are taken by due date. Each order due before a moved one keeps exactly the hours it has without that move, and
-//    one due the same date has those or earlier ones. The moved one takes the earliest planned hours from its start that they and
-//    the moved ones before it leave.
+//    on the same date does the waiting one go last, so that the others take the hours it was moved away from.
+// 2. The waiting orders are taken by due date. Each order due before one of them keeps exactly the hours it has without that move,
+//    and one due the same date that isn't waiting has those or earlier ones. The waiting one takes the earliest planned hours from
+//    its start that they and the waiting ones before it leave. Why hours are kept and not sorted: moving one order must never make
+//    one due sooner late, and in a sort another order counting its first part would change places with the moved one.
 // 3. The orders due later share what is left, in the order of the queue, and may be split round it.
 // An order without a date is due after every order with one, and on the same date as the others without. Of two moved orders due on
-// the same date, the one that can start first is taken first, then by name. An order put first by a person counts as due before
-// all the others. Once a moved order's start has come, it is an order like any other. A cell without shifts is planned in
+// the same date, the one given the earlier start is taken first, then by name, and it can make the other finish
+// later. An order put first by a person counts as due before all the others. Once a moved order has counted a part, it is an order like any other. A cell without shifts is planned in
 // the hours it usually runs (cfg says which), and one that makes nothing has no plan, moved orders or not.
 // A plan with a waiting order also says in its rows: split, the names of the orders made in between an order's own parts; gap, on
 // the waiting order, the parts of others made before its start; reserved, the parts of waiting orders that go in front of this
 // one but are made after it, before its due date.
 export function schedule(orders, { now, rate, cfg, horizonDays = planDays(orders, now), first = [], ahead }) {
-  const rank = o => { const k = first.indexOf(o.id); return k < 0 ? Infinity : k; }, due = o => o.due ?? Infinity, less = (a, b) => a === b ? 0 : a - b;
-  const name = (a, b) => String(a.name).localeCompare(String(b.name)), queue = orders.filter(o => o.left > 0).sort((a, b) => less(rank(a), rank(b)) || (b.started ? 1 : 0) - (a.started ? 1 : 0) || less(due(a), due(b)) || (a.from > now ? 1 : 0) - (b.from > now ? 1 : 0) || name(a, b));
+  const rank = o => { const k = first.indexOf(o.id); return k < 0 ? Infinity : k; }, due = o => o.due ?? Infinity, less = (a, b) => a === b ? 0 : a - b, waiting = o => o.from > now || (o.from != null && !o.started);
+  const name = (a, b) => String(a.name).localeCompare(String(b.name)), queue = orders.filter(o => o.left > 0).sort((a, b) => less(rank(a), rank(b)) || (b.started ? 1 : 0) - (a.started ? 1 : 0) || less(due(a), due(b)) || waiting(a) - waiting(b) || name(a, b));
   if (!(rate > 0)) return { rows: queue.map(o => ({ ...o, start: null, end: null, late: null, lateH: null })), hours: [], extraHours: null };
-  const waits = queue.filter(o => o.from > now).sort((a, b) => less(rank(a), rank(b)) || less(due(a), due(b)) || a.from - b.from || name(a, b));
+  const waits = queue.filter(waiting).sort((a, b) => less(rank(a), rank(b)) || less(due(a), due(b)) || a.from - b.from || name(a, b));
   const stop = now + horizonDays * DAY;
   let plan = lay(queue, [], { now, stop, rate, cfg });
   waits.forEach((m, k) => {

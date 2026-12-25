@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { schedule, demoJobs, paceNeeded, nextDay, orderBook, pace } from './schedule.mjs';
+import { insights } from './intel.mjs';
+import { fireRules } from './automations.mjs';
 import { margin } from './orderplan.mjs';
 import { jobProgress } from './business.mjs';
 import { demoSite } from './demo-site.mjs';
@@ -167,6 +169,23 @@ test('another order counting its first part changes nothing for a moved one whil
   for (const p of [one, done, odd]) assert.deepEqual([p.row('a').end, p.row('a').late], [day(8) + 8 * H, false], 'even when C is counted before its turn');
 });
 
+test('a moved order whose start has passed is planned like one still waiting until its first part is counted', () => {
+  // S is being made and due much later. A is due Monday and was moved to Friday 18:00, after the shift: it goes first on Monday.
+  const book = (now, made = 0) => orderBook([['s', 4600 - made, 30, { started: true, made: 1 }], ['a', 800, 7, { from: day(4) + 12 * H, made: 0, carried: 0, started: now >= day(4) + 12 * H }]]
+    .map(([id, left, due, p]) => ({ job: { id, name: id.toUpperCase() }, r: 'R', p: { status: 'ontime', qty: left + p.made, due: eod(day(due)), ...p } })), { now, paceOf: () => ({ rate: 100, cfg, day: 8 }) });
+  for (const [t, made] of [[day(4) + 8 * H, 3200], [day(5) + 3 * H, 3200], [day(7), 3200]]) {   // Friday after the shift, Saturday, Monday before the first reading
+    const k = book(t, made), a = k.jobs[1].p; assert.deepEqual([a.eta, a.status], [day(7) + 8 * H, t < day(4) + 12 * H ? 'waiting' : 'ontime']);
+    assert.deepEqual(insights({ rows: [], orders: { rows: k.S.rows, now: t }, tz: 'UTC' }), [], 'nothing for Home');
+    assert.deepEqual(fireRules([{ id: 'r', on: true, name: 'Late', when: { type: 'job' }, if: {}, then: [{ type: 'todo', who: 'Planner' }] }], { jobs: k.jobs, now: t, from: t - H, tz: 'UTC' }), [], 'no late alert');
+  }
+  // An order due the same day keeps the hours it was given, whatever its name, when the start comes.
+  const s = ord('s', 200, 14, { started: true }), z = ord('z', 800, 8), a = ord('a', 800, 8, { from: day(4) }), at = planOf([s, z, a], day(4)).s.rows;
+  assert.deepEqual(['z', 'a'].map(id => at.find(r => r.id === id).start), [day(4) + 2 * H, day(4)]);
+  assert.equal(at.find(r => r.id === 'z').end, day(7) + 2 * H, 'A works round it');
+  // Once it has counted a part, started orders go first, by due date.
+  assert.deepEqual(planOf([s, z, { ...a, left: 700, started: true }], day(4) + H).s.rows.map(r => r.id), ['a', 's', 'z']);
+});
+
 // Random queues, always the same ones. dates: true lets orders share a due date, false gives each its own.
 const eod = t => Math.floor(t / 86400) * 86400 + 86399, random = (seed, dates = true) => { let v = seed * 7919 + 1; const rnd = () => (v = v * 16807 % 2147483647) / 2147483647; rnd();
   const now = MON + Math.floor(rnd() * 14 * 86400), rate = seed % 3 ? 100 : rnd() * 300 + 3, days = Array.from({ length: 25 }, (_, i) => i).sort(() => rnd() - 0.5);
@@ -200,10 +219,10 @@ test('whatever is moved: no hour given twice or over the rate, nothing before a 
         else if (o !== m && due(o) === due(m) && !(o.from > now)) { const end = p => p.rows.find(r => r.id === o.id).end ?? Infinity; assert.ok(end(s) <= end(back) + 0.001, `queue ${n}: ${o.id} finishes later when ${m.id} is moved`); } } }
 });
 
-test('run to plan hour by hour, a moved order keeps its hours until the first moved one starts', () => {
+test('run to plan hour by hour, a moved order keeps its hours until the first part of a moved one', () => {
   for (let n = 1; n <= 300; n++) { const { now: t0, rate, list } = random(n, n % 2 > 0), now = Math.ceil(t0 / H) * H, held = list.filter(o => o.from > now); if (!held.length) continue;
-    const horizonDays = 60, first = schedule(list, { now, rate, cfg, horizonDays }), until = Math.min(...held.map(o => o.from));
-    for (let t = now + H; t < until; t += 5 * H) { const made = id => first.hours.filter(h => h.id === id && h.at < t).reduce((a, h) => a + h.parts, 0);
+    const horizonDays = 60, first = schedule(list, { now, rate, cfg, horizonDays }), until = Math.min(...held.map(o => first.rows.find(r => r.id === o.id).start ?? now));
+    for (let t = now + H; t <= until; t += 5 * H) { const made = id => first.hours.filter(h => h.id === id && h.at < t).reduce((a, h) => a + h.parts, 0);
       const s = schedule(list.map(o => ({ ...o, left: o.left - made(o.id) < 1e-6 ? 0 : o.left - made(o.id), started: o.started || made(o.id) > 0 })), { now: t, rate, cfg, horizonDays: horizonDays - (t - now) / 86400 });
       for (const m of held) { const a = first.rows.find(r => r.id === m.id), b = s.rows.find(r => r.id === m.id); assert.ok(a.end === b.end || Math.abs(a.end - b.end) < 1, `queue ${n}, ${(t - now) / H} h on: ${m.id} ends ${a.end}, then ${b.end}`); } } }
 });
@@ -215,8 +234,8 @@ test('moved orders without a date, on the same date, past their start, or put fi
   // Two on the same date: the one that can start first goes first, the other takes the hours it leaves.
   const two = planOf([ord('a', 800, 9, { from: day(2) + 2 * H }), ord('b', 800, 9, { from: day(2) })]);
   assert.deepEqual(['b', 'a'].map(id => [two.row(id).start, two.row(id).end]), [[day(2), day(2) + 8 * H], [day(3), day(3) + 8 * H]]);
-  // Its start has come: an order like any other.
-  const past = [ord('a', 800, 9, { from: MON }), ord('d', 800, 3), c]; assert.deepEqual(planOf(past).s.hours, planOf(past.map(unmoved)).s.hours);
+  // It has counted a part: an order like any other.
+  const past = [ord('a', 800, 9, { from: MON, started: true }), ord('d', 800, 3), c]; assert.deepEqual(planOf(past).s.hours, planOf(past.map(unmoved)).s.hours);
   // Put first by a person, it goes in front of every order from its start on, and is still not made before it.
   const put = planOf([ord('a', 800, 9, { from: day(1) }), ord('d', 1600, 3)], MON, { first: ['a'] });
   assert.deepEqual([put.row('a').start, put.row('a').end, put.row('d').start, put.row('d').end], [day(1), day(1) + 8 * H, MON, day(2) + 8 * H]);
