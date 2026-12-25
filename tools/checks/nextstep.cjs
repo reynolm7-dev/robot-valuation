@@ -453,8 +453,14 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
 
   await part('a repair whose log line gets no answer', async () => {
     const at = Math.floor(Date.now() / 1000), site = await STAGES.trial(); site.settings.work = [{ id: 'w1', title: 'Safety stops', issue: ISSUE, source: 'person', by: 'x', at: at - 600, state: 'open' }];
-    const d = await spare({ trial: site }); await d.context().route('**/rpc/monitor_log_activity', r => r.request().method() === 'POST' ? undefined : r.fallback()); await go(d, 'tasks'); await d.locator('[data-close="w1"], .wk-row[data-item] .nstep').first().click(); await d.locator('dialog.fixdlg input[name=what]').nth(1).check(); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(1500);
+    const d = await spare({ trial: site }); await d.context().route('**/rpc/monitor_log_activity', r => r.request().method() === 'POST' ? undefined : r.fallback()); await go(d, 'tasks'); await d.locator('[data-close="w1"], .wk-row[data-item] .nstep').first().click(); await d.locator('dialog.fixdlg input[name=what]').nth(1).check(); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(3000);
     ok(!(await dialogs(d)) && (d.row.settings.fixes || []).length === 1, 'its window closes once it is saved', `${await dialogs(d)} ${(d.row.settings.fixes || []).length}`); ok(/Recorded/.test(await said(d)) && !/Not saved/.test(await said(d)), 'and it is said to be recorded', await said(d)); await d.context().close();
+  });
+  await part('a repair recorded on a timeline', async () => {
+    const at = Math.floor(Date.now() / 1000), site = await STAGES.trial(); site.settings.work = [{ id: 'w1', title: 'Safety stops', issue: ISSUE, source: 'person', by: 'x', at: at - 600, state: 'open' }];
+    const d = await spare({ trial: site }); await d.context().route('**/rpc/monitor_log_activity', async r => { await new Promise(x => setTimeout(x, 300)); await r.fallback(); }); await go(d, `robot/${SHOP}/timeline`);
+    await d.locator('#page .nstep').first().click(); await d.locator('dialog.fixdlg input[name=what]').nth(1).check(); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(1500);
+    ok(/Repaired: /.test(await text(d, '#page')), 'a repair recorded on a robot\'s timeline shows there at once', (await text(d, '#page')).slice(0, 300)); await d.context().close();
   });
   await part('leaving the TV board', async () => {
     const d = await spare({ trial: await STAGES.trial() }), asked = []; d.on('dialog', q => { asked.push(q.type()); q.accept(); }); await d.addInitScript(() => { const s = window.setInterval; window.setInterval = (f, ms, ...a) => s(f, ms === 3e5 ? 800 : ms, ...a); }); await d.reload(); await d.waitForSelector('#page h1'); await wait(d);

@@ -43,8 +43,9 @@ export function askRepair(x) {
     d.addEventListener('close', () => { if (d.isConnected && stop.disabled) d.showModal(); });
     // "Nothing was done" has no time and no cost.
     f.onchange = () => { const none = f.what.value === NOTHING; for (const n of ['note', 'at', 'labourH', 'partsEur']) f[n].disabled = none; };
-    // Saved is saved: its line in the activity log is not waited for, and one that fails is not the repair failing.
-    const save = async (change, note) => { if (await saveLists(state.data, change)) logActivity(state.data, note, logSubject(x.serial)); };
+    // Saved is saved: its line in the activity log gets two seconds, so the page drawn next shows it, and one that is late or fails
+    // is not the repair failing.
+    const save = async (change, note) => { if (await saveLists(state.data, change)) await Promise.race([logActivity(state.data, note, logSubject(x.serial)), new Promise(r => setTimeout(r, 2000))]); };
     f.onsubmit = async e => {
       e.preventDefault(); if (stop.disabled) return;   // one press, one repair
       const now = nowS(), err = f.querySelector('.fixerr'); err.textContent = '';
