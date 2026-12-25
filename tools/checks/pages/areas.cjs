@@ -70,5 +70,25 @@ const items = p => p.evaluate(() => [...document.querySelectorAll('#page .wk-row
     ok(await p.evaluate(() => performance.getEntriesByType('resource').every(r => !/\/examples-/.test(r.name))), 'nor loads the examples');
     console.log(`     it lists: ${list.join(', ') || 'nothing'}`);
     await c.close(); }
+  // A real site where the findings record is asked for only when the inbox is counted: what someone typed by then stays.
+  { const kept = async (stage, hash, field) => { const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await c.newPage(); if (stage) await signIn(c, await STAGES[stage]()); await p.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));
+      await p.goto(`${BASE}app/${stage ? '' : '?demo=1'}${hash}`); await p.waitForSelector(field, { state: 'attached', timeout: 20000 });
+      await p.evaluate(s => { for (let e = document.querySelector(s); e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true; }, field);
+      await p.fill(field, 'Typed words'); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(8000);
+      const now = await p.inputValue(field).catch(() => '(gone)'); ok(now === 'Typed words', `${stage || 'demo'} ${hash}: what was typed is still there once the rest has loaded`, now); await c.close(); };
+    await Promise.all([kept('answered', '#/jobs', '#jobForm [name=name]'), kept('answered', '#/notes', '#noteForm textarea'), kept('', '#/orders/try', '#odForm [name=name]')]); }
+
+  // What nobody can act on is no item: a robot taken out but still named in Settings, and a finished order that lost money.
+  { const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await c.newPage(), s = await STAGES.settled(), from = Date.parse(s.hours[0].periodFrom), iso = t => new Date(t).toISOString().slice(0, 16), done = { by: 'Ann', at: Math.floor(from / 1000) + 9 * 86400 };
+    s.settings = { ...s.settings, eurPerPart: 0.01, robots: { ...s.settings.robots, 20190000001: { name: 'Old Cell 9' } }, jobs: [{ id: 'j-old', name: 'Old brackets', qty: 300, robot: '20225300417', start: iso(from + 5 * 864e5), due: iso(from + 9 * 864e5).slice(0, 10), finished: done, sent: done }] };
+    await signIn(c, s); await p.goto(`${BASE}app/#/tasks`); await p.waitForSelector('#page h1', { timeout: 20000 }); await p.waitForTimeout(4000);
+    const list = await items(p); ok(!list.some(i => /20190000001|j-old/.test(i)), 'a robot taken out and a finished order are not items', list.join());
+    await p.evaluate(() => { location.hash = '#/readers'; }); await p.waitForFunction(() => /Old Cell 9/.test(document.getElementById('page').textContent), null, { timeout: 15000 }).catch(() => {}); ok(/Old Cell 9/.test(await p.textContent('#page')), 'Readers still lists the robot'); await c.close(); }
+
+  // The keyboard's place in the list and on the floor, when the areas arrive.
+  { const { c, p } = await open(); await p.goto(`${BASE}app/?demo=1#/overview`); await p.waitForSelector('.nylist .nyi'); await p.waitForTimeout(1200);
+    const was = await p.evaluate(() => { const x = document.querySelectorAll('.nylist a, .nylist button')[1]; x.focus(); return x.textContent; }), n = sum(await inboxSays(p));
+    await p.waitForFunction(k => +(document.querySelector('#page [data-inbox]')?.dataset.inbox.match(/\d+/g) || []).reduce((a, x) => a + +x, 0) > k, n, { timeout: 20000 }); await p.waitForTimeout(300);
+    const at = await p.evaluate(() => document.activeElement.textContent); ok(at === was, 'a row someone is on keeps the focus', at.slice(0, 60)); await c.close(); }
   await b.close(); console.log(bad ? `${bad} failed` : 'All good'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -141,7 +141,7 @@ function mainView(g, sort) {
 <td class="n">${num(p.left ?? p.qty - p.made)}<span class="small muted od-sub">of ${num(p.qty)}</span></td>
 <td>${p.eta ? esc(dayOf(p.eta)) : '<span class="muted">Not known</span>'}${rng ? `<span class="small muted od-sub">${esc(rng)} at recent rates</span>` : ''}</td>
 <td>${p.due ? esc(dayOf(p.due)) : '<span class="muted">None</span>'}</td>
-<td>${badge(p)}<span class="small muted od-sub">${esc(marginText(g, x))}${hold ? ' On quality hold.' : ''}</span></td>${paying ? `<td>${payCell(x)}</td>` : ''}</tr>`;
+<td>${badge(p)}<span class="small muted od-sub">${esc([marginText(g, x), hold && 'On quality hold'].filter(Boolean).join('. '))}</span></td>${paying ? `<td>${payCell(x)}</td>` : ''}</tr>`;
   };
   const priceNote = !g.open.length ? '' : best.missing.length ? `<p class="small muted">To rank ${esc(best.missing.join(', '))} by what pays best, ${eurPart() ? 'a cell with a counted rate is needed' : 'set what a part is worth in <a href="#/settings">Settings</a>'}.</p>` : '';
   const done = g.rows.filter(x => x.p.status === 'done'), sent = done.filter(x => x.job.sent), waiting = done.filter(x => !x.job.sent);

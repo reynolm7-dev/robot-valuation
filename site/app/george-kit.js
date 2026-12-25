@@ -11,7 +11,8 @@ import { navigationIntent } from './agent.js';
 import { hbars } from './charts.js';
 import { workState } from './work-page.js';
 import { state, analysis, nameOf, dataEnd, ppc, eurPart, outputRobot, lastShift, shellData, signoffFor, siteKey } from './app.js';
-import { agentKit, atag, esc, fleetEnd, floorIssues, safetyIncidents, orderPlan, lateRow, modelOf, DAY } from './command.js';
+import { agentKit, atag, esc, fleetEnd, floorIssues, safetyIncidents, orderPlan, lateRow, modelOf, siteInbox, DAY } from './command.js';
+import { issueKey } from './engine/steps.js';
 import { siteFindings, storiesOf, stillOpen } from './findings.js';
 
 export const FACE = '<img class="gface" src="../img/drawn/george-face.webp" width="112" height="112" alt="" decoding="async">';
@@ -41,6 +42,8 @@ export function desk(kit = agentKit()) {
   Object.assign(ctx, { site: { name: state.data.name, demo: !!state.data.demo, keeps: !!(state.data.demo || state.data.keeps), robots: all.rows.length, machines: all.machines.length }, tz, now: end, clock: Date.now() / 1000, rows: all.rows, machines: all.machines });
   later(ctx, 'findings', () => siteFindings().list);
   later(ctx, 'issues', () => { const now = floorIssues(all), kept = stillOpen().filter(k => !now.some(i => i.id === k.id)); return [...now, ...kept]; });
+  // The rest of the inbox: late orders, lines behind and what the newer areas list, but not problems and suggestions, told above.
+  later(ctx, 'others', () => { const B = siteInbox(kit), told = new Set(ctx.issues.map(i => issueKey(i.id))); return [...B.action, ...B.review, ...B.approval].filter(i => !['check', 'george', 'fixed'].includes(i.source) && !told.has(issueKey(i.id))); });
   later(ctx, 'waiting', () => workState({ state, kit, rows: kit.rows, siteKey }).approval);
   later(ctx, 'made', () => out && end ? made(out, end, tz) : null);
   later(ctx, 'orders', () => orders(end));

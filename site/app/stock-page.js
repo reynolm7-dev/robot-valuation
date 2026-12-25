@@ -53,7 +53,7 @@ function needRow(F, n, first) {
   else if (spare?.state === 'uncounted') act = `<a class="btn ${cls}" href="#/stock/item/${encodeURIComponent(spare.item.id)}">Count it</a>`;
   else if (spare?.state === 'nolead') act = `<a class="btn ${cls}" href="#/stock/item/${encodeURIComponent(spare.item.id)}">Type the delivery time</a>`;
   else act = `<a class="btn ${cls}" href="${esc(n.href)}">${spare?.state === 'overdue' ? 'Chase it' : kind === 'late' || kind === 'spare' ? 'Open Buying' : 'See the orders'}</a>`;
-  return `<li>${mark('watch')}<div><p><b>${esc(n.name)}</b> <span>${esc(n.title)}</span></p><p class="small muted">${esc(n.fact)}</p></div>${act}</li>`;
+  return `<li>${mark(n.sev === 'crit' ? 'act' : 'watch')}<div><p><b>${esc(n.name)}</b> <span>${esc(n.title)}</span></p><p class="small muted">${esc(n.fact)}</p></div>${act}</li>`;
 }
 function howWorkedOut(l, unit) {
   if (!l.counted) return 'Never counted';

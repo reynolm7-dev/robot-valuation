@@ -26,4 +26,5 @@ export function figures() {
 }
 // A site that can't keep factory costs isn't asked for them.
 export const needsOf = W => attention({ orders: W.orders, agreements: W.agreements, months: W.months, now: W.end }).filter(n => own() || !n.id.startsWith('profit:month:'));
-export const needs = () => needsOf(figures());
+// A finished order's price can't be changed any more: Profit shows what it lost, and the inbox leaves it out.
+export const needs = () => { const W = figures(), over = new Set(W.orders.filter(o => o.status === 'done').map(o => `profit:order:${o.id}`)); return needsOf(W).filter(n => !over.has(n.id)); };

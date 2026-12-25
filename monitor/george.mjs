@@ -529,10 +529,12 @@ function answer(turn, ctx = {}) {
   // ---- What to do, what was found, what a repair did ------------------------------------------------------------------------------
   if (id === 'first') {
     const I = (ctx.issues || []).map(look), W = ctx.waiting || [], jobs = W.length ? [B('fact', `${Pl(W.length, 'suggested job')} ${W.length === 1 ? 'waits' : 'wait'} for someone to approve ${W.length === 1 ? 'it' : 'them'}.`, '#/tasks')] : [];
-    if (!I.length) return out({ blocks: [...calm(`Nothing needs anyone: every check on ${these(known)} is at its normal.`), ...jobs], follow: [askable('made'), askable('due')] });
+    // others: what the inbox lists beside problems and suggestions, so "nothing" is never said over a list that has something.
+    const X = ctx.others || [], x0 = X[0], more = X.length ? [B('fact', `${X.length === 1 ? 'One other thing needs' : `${Pl(X.length, 'other thing')} need`} someone${X.length === 1 ? '' : '. The first is'}: ${x0.title}${x0.name ? `, ${x0.name}` : ''}.`, '#/tasks')] : [];
+    if (!I.length) return out({ blocks: [...calm(X.length ? `Every check on ${these(known)} is at its normal.` : `Nothing needs anyone: every check on ${these(known)} is at its normal.`), ...more, ...jobs], follow: [askable('made'), askable('due')] });
     const [x, ...rest] = I, f = x.g;
     return out({ subject: x.i.subject, finding: f?.id || null, blocks: [B('recommendation', `Start with ${x.who}: ${x.what}.`, x.href), ...(x.read ? [B('fact', x.read, x.href)] : []), ...(f ? [B('recommendation', f.next, page(f))] : []), ...(f && f.state !== 'new' && stage(f) ? [B('fact', stage(f))] : []),
-      ...rest.slice(0, 3).map(y => B('fact', `Then ${y.who}: ${y.what}.`, y.href)), ...(rest.length > 3 ? [B('fact', `And ${n0(rest.length - 3)} more.`, '#/findings')] : []), ...jobs, ...learn(young)],
+      ...rest.slice(0, 3).map(y => B('fact', `Then ${y.who}: ${y.what}.`, y.href)), ...(rest.length > 3 ? [B('fact', `And ${n0(rest.length - 3)} more.`, '#/findings')] : []), ...more, ...jobs, ...learn(young)],
       next: [{ text: 'Open Findings', href: '#/findings' }], follow: [x.service ? askable('due', x.i.subject, `When is the next service for ${x.who}?`) : askable('worth', x.i.subject, `What is ${x.who} costing us?`), x.service ? askable('orders') : askable('since', x.i.subject, `When did it start on ${x.who}?`), askable('found')] });
   }
   if (id === 'found') {

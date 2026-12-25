@@ -519,14 +519,17 @@ function recordNews(list) {
 // page is drawn again once for both; on a page that lists the inbox the second is waited for, for two seconds at most.
 let coming = 0, news = false;
 async function arrive(job) { coming++; news = await job || news; if (--coming && LISTS.test(location.hash)) setTimeout(drawAgain, 2000); else drawAgain(); }
-// Not over an open question or form, a field someone is in, unsaved changes or an error just said; the next draw picks it up.
+// Whether a field holds something other than what the page was drawn with: words typed, a box ticked, another choice made.
+const edited = x => /^(checkbox|radio)$/.test(x.type) ? x.checked !== x.defaultChecked : x.options ? x.selectedIndex !== Math.max(0, [...x.options].findIndex(o => o.defaultSelected)) : x.value !== x.defaultValue;
+// Not over an open question or form, a field someone is in or has filled in, unsaved changes or an error just said; the next draw picks it up.
 function drawAgain() {
   const at = document.activeElement;
   if (!news) return; news = false;
-  if (state.dirty || !$('msg').hidden || document.querySelector('dialog[open], #page form:not([hidden]):is(#wkAdd, .nysform), #page details[open] > form') || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'))) return;
+  if (state.dirty || !$('msg').hidden || document.querySelector('dialog[open], #page form:not([hidden]):is(#wkAdd, .nysform, .pe-form), #page details[open] > form') || [...$('page').querySelectorAll('input, select, textarea')].some(edited) || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'))) return;
   // The button or heading someone was just handed keeps the focus, and the page its place.
-  const held = at.dataset?.item ? `.nstep[data-item="${CSS.escape(at.dataset.item)}"]` : at.id && `#${CSS.escape(at.id)}`, y = scrollY, on = location.hash;
-  route().then(() => { if (location.hash !== on) return; scrollTo(0, y); if (held) document.querySelector(held)?.focus({ preventScroll: true }); });   // some pages draw after a load
+  const by = !at.id && $('page').contains(at) && ['data-item', 'data-pick', 'data-id', 'href'].find(k => at.hasAttribute(k)), y = scrollY, on = location.hash;
+  const held = at.id ? `#${CSS.escape(at.id)}` : by && `#page ${at.matches('.nstep') ? '.nstep' : at.localName}[${by}="${CSS.escape(at.getAttribute(by))}"]`, nth = held ? Math.max(0, [...document.querySelectorAll(held)].indexOf(at)) : 0;
+  route().then(() => { if (location.hash !== on) return; scrollTo(0, y); if (held) { const now = document.querySelectorAll(held); (now[nth] || now[0])?.focus({ preventScroll: true }); } });   // some pages draw after a load
 }
 // The newer areas' items, once for the site in view. A page that doesn't list the inbox only has the count in the menu changed.
 // Its code and records are as large as a page's, so a page that isn't mainly a list of them has a few seconds to itself first.
@@ -1002,7 +1005,7 @@ async function route() {
     if (!await ask('Leave without saving? Your changes to the settings will be lost.', 'Leave without saving')) { state.holdRoute = true; location.replace(state.lastHash || '#/settings'); return; }
     setDirty(false);
   }
-  state.lastHash = location.hash;
+  state.lastHash = location.hash; news = false;   // this draw has whatever came before it
   say('');
   const [, rawName = 'agent', rawArg, sub] = location.hash.split('/');
   const name = rawName.split('?')[0] || 'agent', arg = rawArg?.split('?')[0];

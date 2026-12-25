@@ -677,6 +677,14 @@ test('with one robot nothing is ranked, shared out or added up', () => {
   assert.match(say(at('stops', ctx)), /^One safety event on Cell 3\./);
 });
 
+test('what the inbox holds beside the robots\' problems is said, so nothing is never claimed over a list that has something', () => {
+  const ctx = trial(21), one = { ...ctx, others: [{ title: 'Readings missing', name: 'Cell 9' }] }, two = { ...ctx, others: [...one.others, { title: 'Spring lids is costing more than its price', name: '' }] };
+  assert.equal(say(at('first', one)), 'Every check on Cell 3 is at its normal. One other thing needs someone: Readings missing, Cell 9.');
+  assert.match(say(at('first', two)), /Two other things need someone\. The first is: Readings missing, Cell 9\./);
+  const [bad] = [{ ...ctx, issues: [{ id: 'R1:Safety stops', subject: 'R1', name: 'Cell 3', sev: 'crit', title: 'Safety stops', says: 'It keeps stopping', fact: '4 stops' }], others: two.others }];
+  assert.match(say(at('first', bad)), /^Start with .*Two other things need someone/); assert.doesNotMatch(say(at('first', two)), /Nothing needs/);
+});
+
 test('questions are worded for the site: with one robot they name it', () => {
   const one = [bot(21)], ctx = trial(21);
   assert.equal(questionOn('fleet', one), 'Is Cell 3 working?'); assert.equal(questionOn('weakest', one), 'Is Cell 3 paying back?'); assert.equal(questionOn('made', one), QUESTIONS.made);

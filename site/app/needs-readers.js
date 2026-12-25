@@ -19,7 +19,9 @@ export const robots = () => {
 };
 export const arrived = (list, days = 7) => received({ robots: list, cfg: state.site, now: now(), days, grace: state.data.demo ? 0 : 1 });
 export function needs() {
-  const list = robots(), limits = recordsOf(state.data, 'limit');
+  // A robot Settings still names but that has sent nothing in all that is loaded has most likely been taken out. Readers lists it; the inbox
+  // doesn't, as nobody could clear it.
+  const list = robots().filter(r => r.hours.length), limits = recordsOf(state.data, 'limit');
   // What a limit caught counts for a day, so only that day is read.
   return [...missing({ received: arrived(list) }), ...(limits.length ? caught({ run: dryRun({ robots: list, limits, now: now(), days: 1, tz: tz() }), now: now() }) : [])];
 }
