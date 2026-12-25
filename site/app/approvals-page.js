@@ -80,10 +80,10 @@ ${done.length > shown.length ? `<p><button type="button" class="secondary" id="a
   const focusAfter = () => (document.querySelector('.ap-list .nstep') || document.getElementById('apWaitH'))?.focus({ preventScroll: true });
   const reload = async () => { records = (await read()).records; again(); };
   document.querySelectorAll('.ap-list button[data-next]').forEach(b => b.onclick = async () => {
-    const had = records.length;
+    const had = records.length, at = location.hash;   // the page may be drawn again behind the question, so its button is no sign of being here
     if (await pressStep(findItem(siteInbox(), b.dataset.item), b, reload)) return focusAfter();
     // The question may have been left with changes asked: that is kept, and the row says so.
-    if (b.isConnected && (await read()).records.length > had) { await reload(); focusAfter(); } });
+    if (location.hash === at && (await read()).records.length > had) { await reload(); focusAfter(); } });
   document.querySelectorAll('[data-detail]').forEach(b => b.onclick = async () => {
     const id = b.dataset.detail, now = () => findItem(siteInbox(), id), item = now();
     if (!item) return reload();

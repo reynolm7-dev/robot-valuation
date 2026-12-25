@@ -515,9 +515,9 @@ function recordNews(list) {
   return currentWork(list, work).length < work.length || closedProblems().length || [...stands.values()].some(x => x !== 'new' && x !== 'checking') || list.some(f => f.returned || f.unsure) || [...known].some(k => stands.get(k) !== 'checking') || list.some(f => f.state === 'checking' && !known.has(issueKey(`${f.subject}:${f.check}`)));
 }
 // What loads after the first draw: the findings record and the newer areas (areas.js). Each says whether it brought news, and the
-// page is drawn again once for both; the second is not waited for longer than three seconds.
+// page is drawn again once for both; on a page that lists the inbox the second is waited for, for two seconds at most.
 let coming = 0, news = false;
-async function arrive(job) { coming++; news = await job || news; if (--coming) setTimeout(drawAgain, 3000); else drawAgain(); }
+async function arrive(job) { coming++; news = await job || news; if (--coming && LISTS.test(location.hash)) setTimeout(drawAgain, 2000); else drawAgain(); }
 // Not over an open question or form, a field someone is in, unsaved changes or an error just said; the next draw picks it up.
 function drawAgain() {
   const at = document.activeElement;
