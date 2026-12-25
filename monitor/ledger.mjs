@@ -67,14 +67,17 @@ export function evidence(e) {
 }
 
 // One arm's problems, oldest first: the hourly episodes, the repeated stops, and anything this week's check flags that
-// neither of them holds, so a robot that shows as Watch or Act now always has a record.
-function armProblems(a, now) {
+// neither of them holds, so a robot that shows as Watch or Act now always has a record. A week goes on averaging in the hours
+// of a problem that has closed: where someone answered or repaired that one (told), it isn't a new problem, and lag says so.
+function armProblems(a, now, told = () => false) {
   const stories = a.stories || (a.events || []).map(e => ({ ...stopStory(e), id: e.id ?? null }));
   const eps = [...signalEpisodes(a.hours), ...stopEpisodes(stories, now, a.hours)];
   for (const e of eps) if (!e.stops) e.act = a.hours.filter(h => t(h) >= e.from && t(h) < e.last && h.findings?.some(f => f.check === e.check && f.level === 'act')).length;
   for (const f of (a.weekly || []).filter(flagged)) {
     const open = eps.find(e => e.open && e.check === f.check);
     if (open) { open.level = f.level; open.detail = f.detail; if (RANK[f.level] > RANK[open.worst] || !open.worstDetail) { open.worst = f.level; open.worstDetail = f.detail; } continue; }
+    const shut = eps.findLast(e => !e.stops && e.check === f.check && e.last > now - 7 * DAY);
+    if (shut && told(shut)) { shut.lag = true; continue; }
     const week = a.hours.filter(h => t(h) >= now - 7 * DAY && said(h, f.check));
     const hit = week.filter(h => h.findings.some(x => x.check === f.check && flagged(x)));
     const from = hit.length ? t(hit[0]) : now - 7 * DAY, { hours, judged, act, idle } = tally(week, f.check);
@@ -135,8 +138,8 @@ export function ledger({ arms = [], others = [], work = [], fixes = [], stored =
     return s || null;
   };
   for (const a of arms) {
-    const { eps, stories } = armProblems(a, now);
     const mine = fixes.filter(f => f.serial === a.id);
+    const { eps, stories } = armProblems(a, now, e => stored.some(s => s.robot === a.id && s.check === e.check && s.answer && s.from <= e.last && (s.snap?.last ?? s.from) >= e.from - DAY) || repairsOf(mine, tasksFor(work, a.id, e, Infinity), e, Infinity).length > 0);
     for (const e of eps) {
       const later = eps.filter(x => x.check === e.check && x.from > e.from && sameCause(x, e)).sort((p, q) => p.from - q.from)[0];
       const to = later ? later.from : Infinity;
@@ -222,7 +225,7 @@ function build({ subject, name, area, kind, e, s, began = e.from, tasks, done, r
   const f = {
     id: began < e.from ? s.id : findingId(subject, e.check, e.from), subject, name, area: area || null, kind, check: e.check, title: text.title, why: text.why, next: text.next,
     from: began, found: e.found, last: e.last, cut: !!e.cut, level: e.open ? e.level : 'ok', worst: e.worst, fact: e.worstDetail || e.detail || (e.stops ? evidence(e) : ''), now: e.detail || '',
-    seen: e.open, state, open: STATES[state].open, back, sure: sureness(e), evidence: evidence(e), hours: e.hours, judged: e.judged ?? null, stops: e.stops || null, cause: e.cause || null, days: e.days ?? null,
+    seen: e.open, lag: !!e.lag, state, open: STATES[state].open, back, sure: sureness(e), evidence: evidence(e), hours: e.hours, judged: e.judged ?? null, stops: e.stops || null, cause: e.cause || null, days: e.days ?? null,
     steps, repairs: done, result: result ? { status: result.status, need: result.need, ran: result.ran, to: result.to ?? null, gain: result.gain ?? null, again: result.again ?? null, unread: !!result.unread, checks: result.checks || [] } : null,
     cost: fix && (fix.partsEur != null || fix.labourH != null) ? { eur: fix.partsEur ?? null, hours: fix.labourH ?? null } : null,
     value: {

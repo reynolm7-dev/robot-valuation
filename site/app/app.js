@@ -493,8 +493,8 @@ function inboxMore() {
 }
 // Repairs still being checked, as an arm's own hours tell it, before the findings record has loaded.
 const fixesBeingChecked = () => fixList().filter(f => fixCheck(f).status === 'checking').flatMap(f => f.checks.map(c => `${f.serial}:${c}`));
-// Problems someone has closed as no problem, or left as they are, while the readings still show them: the floor and the inbox
-// leave them out. The findings record says which, follows repairs, and says where each problem stands. It loads only on a
+// Problems someone has closed as no problem, or left as they are, while the readings still show them, and repaired ones only the
+// week's average still shows (lag): the floor and the inbox leave them out. The findings record says which, follows repairs, and says where each problem stands. It loads only on a
 // site where someone has answered a finding, recorded a repair or finished a task on one.
 let record = null, asking = null;
 function recordNow() {
@@ -516,7 +516,7 @@ function redrawFor(list) {
 }
 function closedProblems() {
   const key = f => `${f.subject}:${f.check}`, list = recordNow()?.list || [], open = new Set(list.filter(f => f.open).map(key));
-  return list.filter(f => (f.state === 'wrong' || f.state === 'left') && f.seen && !open.has(key(f))).map(key);
+  return list.filter(f => (f.lag || (f.state === 'wrong' || f.state === 'left') && f.seen) && !open.has(key(f))).map(key);
 }
 // Verified fixed: what was done for each problem, and Halberd's check of the same signal in the hours after.
 export const fixList = () => (state.data.settings.fixes || []).filter(f => state.robots.some(r => r.serial === f.serial));

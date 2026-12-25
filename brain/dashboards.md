@@ -16,6 +16,8 @@
   back to normal, or its repair held. Too little held: it keeps its state, stays open, and `waitsLine()` says why. A
   repair kept as held isn't asked to prove it again (`fromStored`, `repairResult` in ledger.mjs).
 - "Did not hold: it came back" is `f.returned` (state `back`), set once in ledger.mjs. Read that; don't work it out again.
+- This week's check averages in the days before a repair. An answered or repaired problem that has closed isn't a new
+  finding then: it carries `lag`, and the floor and inbox leave it out.
 - The site's fault time takes in its machines (`figuresOf` in measures.mjs); a figure that covers a part of the site says so.
 - `trial-backend.cjs` has a stage `answered`: two findings older than the 14 days of stops held. A demo finding has none.
 - The four worth figures stay apart. Estimated losses of two findings on one robot can overlap, and the report says so.

@@ -348,3 +348,13 @@ test('stops with another sign are another problem: neither one is the other come
   const list = later(keptAnswer, 24, { stops: [...three, stopAt(D(19), 'Base'), stopAt(D(20), 'Base'), stopAt(D(21), 'Base')], fixes: [tightened] });
   assert.deepEqual(list.map(f => f.state).sort(), ['fixed', 'new']); assert.ok(list.every(f => !f.before && !f.after && !f.returned));
 });
+
+test('the week after a repair still averages in the days before it, and that is not a second finding', () => {
+  // Flagged for 60 hours, repaired, then two days at normal: this week's check still flags it.
+  const hs = [...span(100), ...span(60, { level: 'act' }, 100), ...span(48, {}, 160)], weekly = [{ check: 'Grip time', level: 'watch', detail: 'x' }], fix = { serial: 'R1', checks: ['Grip time'], l: 'act', at: T0 + 160 * HOUR, what: 'Greased', by: 'Ben' };
+  const run = o => ledger({ arms: [arm(hs, { weekly })], now: end(hs), ...o }), [f, ...rest] = run({ fixes: [fix] });
+  assert.deepEqual([f.state, f.lag, f.steps.done.what, rest.length], ['fixed', true, 'Greased', 0]);
+  const first = ledger({ arms: [arm(hs.slice(0, 160))], now: T0 + 160 * HOUR }), stored = answerFinding([], first[0], { answer: 'right', ...by });
+  assert.deepEqual(run({ stored }).map(x => [x.state, x.lag]), [['gone', true]]);
+  assert.equal(run({}).filter(x => x.open).length, 1, 'one nobody has answered goes on asking while the floor shows it');
+});
