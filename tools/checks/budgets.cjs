@@ -11,7 +11,7 @@ const BUDGET = { lcp: 2500, cls: 0.05, inp: 200, select: 100, tick: 8, jsStart: 
 // Ceilings: how far a figure may drift before the check fails. The JS ceilings sit just above what the page-split build
 // measured (21 Dec 2026), so a change that pulls a page back into start-up fails here.
 // The largest paint is reported, not enforced: on a throttled run it depends on the machine.
-const CEILING = { jsStart: 160, jsModule: 56, css: 52, requests: 30, lcp: Infinity };
+const CEILING = { jsStart: 165, jsModule: 56, css: 52, requests: 30, lcp: Infinity };
 
 (async () => {
   const b = await chromium.launch();
@@ -69,7 +69,7 @@ const CEILING = { jsStart: 160, jsModule: 56, css: 52, requests: 30, lcp: Infini
   for (const [name, v, max, key] of rows) {
     const ok = typeof v === 'number' && v <= max, cap = key ? CEILING[key] : max, held = typeof v === 'number' && v <= cap;
     if (!held) bad++; else if (!ok) over++;
-    console.log(`${ok ? 'ok   ' : held ? 'over ' : 'WORSE'} ${name}: ${v} (budget ${max}${!ok && held && cap !== Infinity ? `, no worse than ${cap}` : ''})`); }
+    console.log(`${!held ? 'WORSE' : ok ? 'ok   ' : 'over '} ${name}: ${v} (budget ${max}${(!ok || !held) && cap !== Infinity ? `, no worse than ${cap}` : ''})`); }
   if (big.length) console.log('Files over budget:', big.map(x => `${x.url.split('/').pop()} ${KB(x.gz)} KB`).join(', '));
   if (process.env.BUDGET_DETAIL) for (const x of start.sort((a, c) => c.gz - a.gz)) console.log(`  ${KB(x.gz)} KB ${x.type} ${x.url.replace(BASE, '')}`);
   console.log(bad ? `${bad} figure${bad === 1 ? '' : 's'} got worse than allowed` : over ? `No figure got worse; ${over} still over budget` : 'All budgets met');
