@@ -23,3 +23,9 @@ One list says what needs a person: `monitor/inbox.mjs`, fed by `siteInbox()` in 
   Counts and names passed every check while the marks were 440 px wide: look at a picture too.
 
 See [[next-step]], [[findings-record]], [[site-layout]], [[app-css-traps]].
+- **The count in the menu waits until it is whole.** The newer areas and the findings record load after the first draw, so a number
+  shown at once changes under the reader (7, then 22). `inboxRead.whole()` in `work-page.js` says when all of it is in; until then
+  the menu gives no number and a page that lists the inbox adds `soFar()`. A page that can't say anything yet marks itself
+  `[data-redraw]` and is drawn again then, as Approvals does. `tools/checks/pages/first-look.cjs` records every number shown.
+- **A late redraw must never run over a field someone has changed**, and an inbox item must be one somebody can clear.
+- Approvals' first list is Tasks' "to approve", so the two count the same. Problems that need an answer first are listed apart.

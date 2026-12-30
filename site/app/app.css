@@ -578,6 +578,15 @@ label.check input { width: 18px; height: 18px; margin: 0 }
 .moneycards #moneyForm .formgrid label { max-width: 320px }
 .listbar .srch { flex: 1 1 260px; max-width: 420px }
 .listbar .srch input { width: 100% }
+.flfilter summary { display: none }
+.flrow { display: flex; flex-wrap: wrap; gap: 10px 16px }
+@media (max-width: 720px) {
+  .flfilter summary { display: inline-flex; list-style: none }
+  .flfilter summary::-webkit-details-marker { display: none }
+  .flfilter[open] { flex: 1 1 100% }
+  .flfilter[open] .flrow { margin-top: 12px }
+  .listbar:has(.flfilter) .srch { flex: 1 1 150px }
+}
 .listbar .listsearch { flex: 0 1 260px; margin-left: auto }
 .listbar .listsearch input { width: 100% }
 @media (max-width: 640px) {

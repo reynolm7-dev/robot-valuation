@@ -5,7 +5,7 @@ monitoring dashboard and from `monitor_sites`: a founder can create a planned fa
 
 ## Entry points
 
-- Signed-in users can open **Factory workspaces** from the app header.
+- Signed-in users can open **Factory plans** from the app header.
 - Accounts with no monitored sites see a welcome page that offers factory planning, connecting an existing site, or opening
   the simulated monitoring demo.
 - Routes: `#/factories` (workspace list/create) and `#/factories/<uuid>` (profile editor).

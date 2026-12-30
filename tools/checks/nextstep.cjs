@@ -10,7 +10,8 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   const open = async (demo = '1', width = 1440) => { const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', hasTouch: width < 700 }), p = await c.newPage(); p.errs = []; p.setDefaultTimeout(8000); all.push(p);
     p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && p.errs.push(m.text()));
     await p.goto(`${L}app/?demo=${demo}#/overview`); await p.waitForSelector('#ovMargin .nyi'); await p.waitForTimeout(300); return p; };
-  const go = async (p, h) => { await p.evaluate(x => { if (location.hash === `#/${x}`) return; document.querySelector('#page h1')?.remove(); location.hash = `#/${x}`; }, h); await p.waitForSelector('#page h1'); await p.waitForTimeout(400); };
+  // A link to one robot opens its record; its panel beside the plan opens from the floor page, so that comes first.
+  const go = async (p, h) => { if (/^robots\//.test(h) && !await p.locator('#vpanel').count()) { await go(p, 'robots'); await p.waitForSelector('#vpanel'); await p.evaluate(x => { location.hash = `#/${x}`; }, h); await p.waitForTimeout(400); return; } await p.evaluate(x => { if (location.hash === `#/${x}`) return; document.querySelector('#page h1')?.remove(); location.hash = `#/${x}`; }, h); await p.waitForSelector('#page h1'); await p.waitForTimeout(400); };
   // Buttons and links drawn solid (the accent colour behind them) inside a panel.
   const solid = (p, sel) => p.evaluate(s => { const probe = document.createElement('i'); probe.style.background = 'var(--accent)'; document.body.append(probe); const a = getComputedStyle(probe).backgroundColor; probe.remove();
     return [...document.querySelectorAll(`${s} button, ${s} a, ${s} summary`)].filter(e => e.getClientRects().length && getComputedStyle(e).backgroundColor === a).map(e => e.innerText.trim()); }, sel);

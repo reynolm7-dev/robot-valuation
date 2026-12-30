@@ -18,4 +18,5 @@
 - A small link keeps its size and takes a press over a larger area: the `::after` rule beside `.linkbtn` in `app.css`.
 - A chart in a narrow column needs `class="tline fits"`, or it keeps its 640 px and scrolls.
 - Short dates have no comma after the weekday: "Fri 11 Dec, 08:00".
+- A check never assumes one order size or date gives the same plan every weekday: the orders check tries several sizes.
 - A check never dates something "five days ago" in the demo: its stops move with the clock and the weekday (the problem began four to six days back). Read the date from the page. A fixed age passed at 07:30 and stopped a release at 11:37 on the same code (25 Dec 2026).

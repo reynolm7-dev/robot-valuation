@@ -8,7 +8,7 @@ const lazyPage = (load, name) => { let m; return (...a) => m ? m[name](...a) : l
 const systemPage = lazyPage(() => import('./system-page.js'), 'systemPage');
 const findingsPage = lazyPage(() => import('./findings-page.js'), 'findingsPage'), findingPage = lazyPage(() => import('./findings-page.js'), 'findingPage');
 const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'factoryWorkspacePage');
-import { workState, markWaiting, finishTask, takeOn, stepHtml, runStep, PAST } from './work-page.js';
+import { workState, markWaiting, inboxRead, soFar, finishTask, takeOn, stepHtml, runStep, PAST } from './work-page.js';
 import { closeTask, openFor } from './engine/work.js';
 import { countsText, settle as settleItem, standingOf, checkingOf, findItem, currentWork } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
@@ -518,7 +518,12 @@ function recordNews(list) {
 // What loads after the first draw: the findings record and the newer areas (areas.js). Each says whether it brought news, and the
 // page is drawn again once for both; on a page that lists the inbox the second is waited for, for two seconds at most.
 let coming = 0, news = false;
-async function arrive(job) { coming++; news = await job || news; if (--coming && LISTS.test(location.hash)) setTimeout(drawAgain, 2000); else drawAgain(); }
+async function arrive(job) { coming++; news = await job || news; coming--; settleCount(); if (coming && LISTS.test(location.hash)) setTimeout(drawAgain, 2000); else drawAgain(); }
+// Once both are in, the count in the menu is shown; "so far" goes unless what loaded changes the list, which is then drawn again.
+function settleCount() {
+  if (coming || !state.data || areasIn !== state.data) return;
+  countOf = state.data; waitingCount(); if (document.querySelector('#page [data-redraw]')) news = true; if (!news) document.querySelectorAll('[data-sofar]').forEach(x => x.remove());
+}
 // Whether a field holds something other than what the page was drawn with: words typed, a box ticked, another choice made.
 const edited = x => /^(checkbox|radio)$/.test(x.type) ? x.checked !== x.defaultChecked : x.options ? x.selectedIndex !== Math.max(0, [...x.options].findIndex(o => o.defaultSelected)) : x.value !== x.defaultValue;
 // Not over an open question or form, a field someone is in or has filled in, unsaved changes or an error just said; the next draw picks it up.
@@ -533,7 +538,8 @@ function drawAgain() {
 }
 // The newer areas' items, once for the site in view. A page that doesn't list the inbox only has the count in the menu changed.
 // Its code and records are as large as a page's, so a page that isn't mainly a list of them has a few seconds to itself first.
-let areas = null, areasOf = null, areasT = 0;
+let areas = null, areasOf = null, areasIn = null, countOf = null, areasT = 0;   // areasIn: the site whose areas have loaded, or could not be; countOf: whose count is whole
+inboxRead.whole = () => !!state.data && countOf === state.data;
 const LISTS = /^#\/(overview|today|tasks|approvals)\b/;
 function askAreas() { clearTimeout(areasT); if (state.data && areasOf !== state.data) areasT = setTimeout(loadAreas, /^#\/(today|tasks|approvals)\b/.test(location.hash) ? 0 : 4000); }
 function loadAreas() {
@@ -542,8 +548,7 @@ function loadAreas() {
   arrive(new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 2000 }) : setTimeout(r, 300)).then(() => import('./areas.js')).then(async m => { await m.loadAreas(data);
     if (state.data !== data) return false;
     const was = all(); areas = m; if (was === all()) return false;
-    if (LISTS.test(location.hash)) return true;
-    waitingCount(); return false; }).catch(() => { areasOf = null; return false; }));
+    return LISTS.test(location.hash); }).catch(() => { areasOf = null; return false; }).then(changed => { if (state.data === data) areasIn = data; return changed; }));
 }
 function closedProblems() {
   const key = f => `${f.subject}:${f.check}`, list = recordNow()?.list || [], open = new Set(list.filter(f => f.open).map(key));
@@ -577,7 +582,7 @@ function todoRow(x) {
 }
 function todoHtml(B) {
   const main = [...B.action, ...B.review, ...B.approval], more = main.length - 3;
-  return `<h2 id="todoH" tabindex="-1">Needs you</h2>${main.length ? `<p class="small nycount" data-inbox="${countsText(B.counts)}">${countsText(B.counts)}</p><ul class="todo">${main.slice(0, 3).map(todoRow).join('')}</ul>${more > 0 ? `<p class="small muted"><a href="#/tasks">${num(more)} more on Tasks</a></p>` : ''}`
+  return `<h2 id="todoH" tabindex="-1">Needs you</h2>${main.length ? `<p class="small nycount" data-inbox="${countsText(B.counts)}">${countsText(B.counts)}${soFar()}</p><ul class="todo">${main.slice(0, 3).map(todoRow).join('')}</ul>${more > 0 ? `<p class="small muted"><a href="#/tasks">${num(more)} more on Tasks</a></p>` : ''}`
     : `<p class="result">${B.hand.length ? 'Nothing new. Someone has everything that needs doing.' : 'Nothing to do. Every robot is at its normal, and every job is on time.'}</p>`}${B.hand.length ? `<p class="small muted"><a href="#/tasks">${num(B.hand.length)} in hand</a></p>` : ''}${B.info.length ? `<h3 class="minih">When there is time</h3><ul class="tdinfo">${B.info.map(i => `<li><a href="${i.href}">${esc(i.title)}</a><span class="small muted">${esc(i.fact)}</span></li>`).join('')}</ul>` : ''}`;
 }
 // Done says what was done, where a repair can be checked. True when saved.
@@ -819,7 +824,7 @@ const happenedHtml = n => { const log = siteLog().slice(0, n), tz = state.site.t
     : '<p class="small muted">Stops, causes found, jobs, sign-offs and comments show here as they happen.</p>'; };
 // ---- Jump to: press / anywhere to find a robot or a page by name, arrows to choose, Enter to go ----------------------
 function jumpItems() {
-  const pages = [['Design system: colours, type and components', '#/system'], ['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks: work for people, and what George suggests', '#/tasks'], ['Work log: what each robot was asked to do', '#/worklog'], ['Production', '#/production'], ['Map', '#/map'], ['Findings: every problem found, and what came of it', '#/findings'], ['Maintenance', '#/maintenance'], ['Intelligence: what changed, predictions, trends, OEE and analytics', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Connections: what Halberd reads from, data quality and the equipment list', '#/connections'], ['Apps: rules, keys, exports and tools', '#/apps'], ['Routines: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial'], ['Day 1 email for a trial', '#/dayone'], ['Factory workspaces: plan a factory before it is built', '#/factories']];
+  const pages = [['Design system: colours, type and components', '#/system'], ['Overview: the command centre', '#/overview'], ['Fleet: every robot and machine', '#/fleet'], ['Tasks: work for people, and what George suggests', '#/tasks'], ['Work log: what each robot was asked to do', '#/worklog'], ['Production', '#/production'], ['Map', '#/map'], ['Findings: every problem found, and what came of it', '#/findings'], ['Maintenance', '#/maintenance'], ['Intelligence: what changed, predictions, trends, OEE and analytics', '#/intelligence'], ['Safety', '#/safety'], ['Financials: running costs and payback', '#/financials'], ['Today: output, to do and jobs', '#/today'], ['Jobs: customer orders', '#/jobs'], ['Timeline: everything that happened, with comments', '#/timeline'], ['Scorecard: output, uptime, OEE, downtime cost, utilisation', '#/scorecard'], ['Connections: what Halberd reads from, data quality and the equipment list', '#/connections'], ['Apps: rules, keys, exports and tools', '#/apps'], ['Routines: when this happens, then do that', '#/rules'], ['Notes from the floor: what people know about each robot', '#/notes'], ['Shift sign-off', '#/shifts'], ['Explore: any measure by day, shift or week, robots side by side', '#/explore'], ['Robots', '#/robots'], ['Line', '#/line'], ['Parts', '#/parts'], ['Periods: any period against the one before', '#/periods'], ['Money: labour saved, running costs and payback', '#/money'], ['Reports', '#/reports'], ['Settings', '#/settings'], ['Connect a robot', '#/connect'], ['Shift handover', '#/handover'], ['Week by week and goals', '#/weeks'], ['Why the program stopped', '#/why'], ['Shop-floor TV board', '#/tv'], ['Monthly summary', '#/month'], ['Trial scorecard', '#/trial'], ['Day 1 email for a trial', '#/dayone'], ['Factory plans: plan a factory before it is built', '#/factories']];
   return [...state.robots.map(r => ({ label: nameOf(r), hint: [r.robot?.model, r.serial].filter(Boolean).join(', '), href: `#/robot/${encodeURIComponent(r.serial)}`, key: `${nameOf(r)} ${r.serial} ${r.robot?.model || ''}` })),
     // Humanoids and mobile robots from the fleet feed, and the areas of the floor plan.
     ...(state.data.fleet?.robots || []).map(R => ({ label: R.id, hint: [{ humanoid: 'Humanoid', amr: 'Mobile robot' }[R.kind] || R.kind, [R.maker, R.model].filter(Boolean).join(' '), R.area].filter(Boolean).join(', '), href: `#/fleet/${encodeURIComponent(R.id)}`, key: `${R.id} ${R.kind} ${R.maker || ''} ${R.model || ''} ${R.area || ''} ${R.kind === 'amr' ? 'mobile robot' : ''}` })),

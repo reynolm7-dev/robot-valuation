@@ -24,7 +24,7 @@ import { serviceRow } from './engine/insights.js';
 import { inbox, countsText, findItem, itemOn } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { findingHref, issueKey } from './engine/steps.js';
-import { stepHtml, runStep, where, reasonForm, bindReason } from './work-page.js';
+import { stepHtml, soFar, runStep, where, reasonForm, bindReason } from './work-page.js';
 
 export let H = null;   // helpers from app.js, set once by commandPages()
 export const DAY = 86400;
@@ -428,7 +428,7 @@ function overviewPage() {
 <p class="small muted nysnote">George suggests; approving makes a task for a person. Nothing is sent to a machine.</p>`}` : '';
     ovView.sugg = sg;
     const calm = main.length ? '' : learnNote(robots) ? `<p class="small">${learnNote(robots)}</p>` : B.hand.length ? '' : `<p class="small">${allWell(all, lines.length, orderPlan().S.rows.length)}</p>`;
-    return `<h2>Needs you</h2>${B.counts.total ? `<p class="small nycount" data-inbox="${countsText(B.counts)}">${countsText(B.counts)}</p>` : ''}${calm}${list}${sh}${part('In hand', B.hand)}`; };
+    return `<h2>Needs you</h2>${B.counts.total ? `<p class="small nycount" data-inbox="${countsText(B.counts)}">${countsText(B.counts)}${soFar()}</p>` : ''}${calm}${list}${sh}${part('In hand', B.hand)}`; };
   // The plan's margin: the robot picked, the moves so far, Try and Make task. Try's result is simulated and drawn dashed.
   const crit = issues.filter(i => i.sev === 'crit');
   const planHtml = () => { const mv = Object.entries(ovView.moves), r = byId.get(ovView.sel), it = r && PL.layout.items.find(i => i.id === r.id);

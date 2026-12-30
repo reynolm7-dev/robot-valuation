@@ -9,12 +9,12 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     const c = await b.newContext({ viewport: { width, height } }), p = await c.newPage(), errs = [];
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     await p.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));
-    const open = async (hash = '#/approvals') => { await p.goto(`${BASE}app/?demo=1${hash}`); await p.waitForSelector('#page h1'); await p.waitForSelector(hash.split('/').length > 2 ? '.ap-hist' : '.ap-sec'); };
+    const open = async (hash = '#/approvals') => { await p.goto(`${BASE}app/?demo=1${hash}`); await p.waitForSelector('#page h1'); await p.waitForSelector(hash.split('/').length > 2 ? '.ap-hist' : '.ap-sec'); await p.waitForFunction(() => !document.querySelector('[data-redraw]')); };
     const fits = async what => ok(await p.evaluate(w => document.documentElement.scrollWidth <= w, width), `${width}: ${what} fits`);
     const rows = () => p.locator('.ap-table tbody tr').allInnerTexts();
     await open();
     ok(/waits? for your yes/.test(await p.locator('.plead').innerText()), `${width}: it opens on what waits`);
-    const waiting = await p.locator('.ap-list').first().locator('li').count();
+    const waiting = await p.locator('section[aria-labelledby=apWaitH] .ap-list > li').count();
     ok(waiting > 0 && await p.locator('#page h1').count() === 1, `${width}: the waiting list is there under one heading`, waiting);
     ok(/Every member of this site can approve/.test(await p.locator('#apRuleH').locator('..').innerText()), `${width}: the limit says everyone may approve`);
     await fits('the page');
@@ -37,7 +37,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(after.filter(r => r.includes('The joint was looked at on Monday.')).length === 1 && !await p.locator('[data-again]').count(), `${width}: the rejection is kept through a reload, listed once`, after.join(' | '));
 
     // Yes to a problem: one press asks, one answers, and the decision is listed once.
-    const first = p.locator('.ap-list').first().locator('li').first(), title = (await first.locator('.ap-t').innerText()).trim(), before = (await rows()).length;
+    const first = p.locator('section[aria-labelledby=apCheckH] li:has(button[data-next="answer"])').first(), title = (await first.locator('.ap-t').innerText()).trim(), before = (await rows()).length;
     await first.locator('button[data-next="answer"]').click();
     const real = p.locator('dialog.fixdlg'); await real.waitFor();
     ok(/Who can approve/.test(await real.textContent()), `${width}: the real-problem question carries the same facts`);

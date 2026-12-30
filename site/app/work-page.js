@@ -54,9 +54,15 @@ export function workState({ state, kit, rows, siteKey }) {
 }
 
 // How much needs someone, for the count beside Tasks in the menu. c: the inbox's counts (engine/inbox.js).
+// Until everything the inbox is made from has loaded (app.js) the menu gives no number, as it would change under the reader, and
+// a page that lists what there is so far says so (soFar).
+export const inboxRead = { whole: () => false };
+// A page that can't say yet marks itself [data-redraw], and is drawn again then.
+export const soFar = () => inboxRead.whole() ? '' : '<span data-sofar> so far</span>';
 export function markWaiting(c) {
   const el = document.getElementById('railTasksN');
   if (!el) return;
+  if (!inboxRead.whole()) { el.hidden = true; el.textContent = ''; el.closest('a')?.setAttribute('aria-label', 'Tasks'); return; }
   el.hidden = !c.total; el.textContent = c.total ? String(c.total) : '';
   el.closest('a')?.setAttribute('aria-label', c.total ? `Tasks: ${countsText(c)}` : 'Tasks');
 }

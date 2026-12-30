@@ -80,3 +80,10 @@
   and never reaches what is in it. Panels inside `main` are `<div role="region" aria-label="…">`, not `<aside>`. A heading
   that has to keep its look but not its level takes `aria-level`.
 - Rules are called Routines in the interface; code, routes (`#/rules`) and the `rules` settings key keep the old name.
+
+## Ways to a robot (since 30 Dec 2026)
+
+- `#/robots/<serial>` opens the robot's record (`#/robot/<serial>`) from anywhere but the floor page (`#/robots`), where it opens the
+  panel beside the plan. Keep the old address in stored links: a suggestion's key is made from it, so changing it brings back
+  what people dismissed.
+- "Workspaces" is kept for the four planned in the redesign. The pages at `#/factories` are called Factory plans.

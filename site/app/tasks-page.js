@@ -8,7 +8,7 @@ import { nextStep } from './engine/nextstep.js';
 import { mkSvg } from './marks.js';
 import { esc, when } from './api.js';
 import { ifHere } from './command.js';
-import { markWaiting, reasonForm, bindReason, leads, stepHtml, runStep, PAST } from './work-page.js';
+import { markWaiting, soFar, reasonForm, bindReason, leads, stepHtml, runStep, PAST } from './work-page.js';
 import { setDetail, approveJob, startJob, checkJob, tickStep, stageNote, byReadings, verdictOf, keepVerdicts, stepsLeft, filterKeys, parseFilter, filterQuery, passes } from './engine/jobs.js';
 import { stageLine, jobBlock, startedLine, detailFields, readDetail, filterBar } from './job-view.js';
 
@@ -106,7 +106,7 @@ ${editForm(t)}</li>`;
   const shown = act.length + review.length + approval.length + openList.length + checkList.length + doneList.length, of = wait.length + nO + toCheck.length + Math.min(30, closedList.length);
   const none = text => filtered ? 'Nothing here matches the filter.' : text;
   const many = (n, one, more) => n ? `${n} ${n === 1 ? one : more}` : '';
-  const needs = [B.counts.total ? `<span data-inbox="${countsText(B.counts)}">${countsText(B.counts)}</span>` : '', many(open.filter(t => t.waits).length, 'job waits for approval', 'jobs wait for approval'), many(toCheck.length, 'job waits for a check', 'jobs wait for a check')].filter(Boolean);
+  const needs = [B.counts.total ? `<span data-inbox="${countsText(B.counts)}">${countsText(B.counts)}${soFar()}</span>` : '', many(open.filter(t => t.waits).length, 'job waits for approval', 'jobs wait for approval'), many(toCheck.length, 'job waits for a check', 'jobs wait for a check')].filter(Boolean);
   const tLead = `${needs.join('. ') || 'Nothing needs you'}. ${nO ? words(nO, true) : 'No'} ${nO === 1 ? 'task is' : 'tasks are'} open.`;
   page(`${pageHead({ title: 'Tasks', lead: tLead, sub: 'Everything that needs a person, once each. George suggests what to do; a person approves, owns and closes each task. Nothing here is sent to a machine.',
     actions: '<button type="button" class="btn" id="wkAddBtn" aria-expanded="false" aria-controls="wkAdd">Add a task</button>' })}

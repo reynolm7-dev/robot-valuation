@@ -113,6 +113,8 @@ async function robotsPage(serial) {
   if (!state.robots.length) { renderShell(); return page(`<h1>${esc(d.name)}</h1>
 <div class="empty"><p><b>No data from this site yet.</b> The first hourly summary arrives within an hour of the monitor starting on the factory PC.</p>
 <p><a class="btn" href="#/connect">Connect a robot</a> <a class="btn secondary" href="?demo=1#/overview">Open the demo factory</a></p></div>`, 'robots'); }
+  // A link to one robot opens its record. On this page itself, choosing a cell opens it in the panel beside the plan.
+  if (!$('vpanel') && state.robots.some(r => r.serial === serial)) return location.replace(`#/robot/${encodeURIComponent(serial)}`);
   // Already on the plan: only the panel and the outliner change, so the drawing and the 3D view stay as they are.
   const pick = rows => rows.find(x => x.r.serial === serial) || [...rows].sort((x, y) => ORDER.indexOf(lvlOf(x.a)) - ORDER.indexOf(lvlOf(y.a)))[0];
   if (serial && $('vpanel') && state.shell) {
@@ -1709,7 +1711,7 @@ ${ep ? `<dt>Worth</dt><dd>Worked out. Parts gained times what a part is worth (â
 }
 function moneyPage() {
   const drawn = state.data.settings;   // what the form below shows
-  if (!state.robots.length) return page(`<h1>Money</h1><p>Money starts once a robot has sent its first hour.</p>`, 'reports');
+  if (!state.robots.length) return page(`<h1>Money</h1><p>Money starts once a robot has sent its first hour.</p>`, 'money');
   const figs = moneyFigs(), end = dataEnd(), D = 86400, first = Math.min(...state.robots.flatMap(r => r.hours.length ? [Date.parse(r.hours[0].periodFrom) / 1000] : [Infinity]));
   const from = moneyView.days === 'all' ? first : Math.max(first, end - moneyView.days * D), days = (end - from) / D;
   const site = { labourEurPerHour: figs.labourEurPerHour, eurPerKwh: +state.data.settings.priceEurPerKwh || null }, kind = econTable(ownCosts()).arm;
@@ -1724,7 +1726,7 @@ function moneyPage() {
   const cell = Math.round(kind.price * (1 + kind.installPct)), run = Math.round((kind.upkeepPerYear + kind.softwarePerYear) / 12);
   const short = moneyView.days === 'all' || first > end - moneyView.days * D, nDays = Math.max(1, Math.round(days)), periodName = short ? `since Halberd started, ${nDays} day${nDays === 1 ? '' : 's'}` : `over the last ${moneyView.days} days`;
   page(`
-${pageHead({ title: 'Money', sub: `What each robot saves while it runs, what it costs to run, and when it pays for itself, ${periodName}.`,
+${pageHead({ title: 'Money', sub: `What each robot saves while it runs, what it costs to run, and when it pays for itself, ${periodName}. You enter your prices here. The whole site is on <a href="#/financials">Financials</a>, and each order on <a href="#/profit">Profit</a>.`,
     actions: `<div class="anpick"><label>Period <select id="moneyDays">${[[30, 'Last 30 days'], [7, 'Last 7 days'], ['all', 'Since Halberd started']].map(([k, l]) => `<option value="${k}"${String(k) === String(moneyView.days) ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>` })}
 ${state.data.demo && (!state.data.settings.money || state.data.settings.money.madeUp) ? '<p class="small muted">The prices, dates and labour figures here are made up for the demo factory. Change them under Your figures to try your own.</p>' : ''}
 ${guess.length ? `<p class="small">These are estimates. Typical figures stand in for ${esc(andList(guess))} until you <a href="#moneyFigs" id="toFigs">enter your own</a>.</p>` : ''}
@@ -1756,7 +1758,7 @@ ${state.robots.map(r => { const f = figs.robots?.[r.serial] || {}, s = esc(r.ser
 <dt>Cash freed</dt><dd>Worked out. Labour saved, less energy and running costs. The price of the cell is not in it. <a href="#/financials">Financials</a> spreads that price over the robot's life and takes it off too.</dd>
 <dt>Cash freed a year</dt><dd>Projected. The cash freed in the period, scaled to 365 days. It assumes the robot keeps running as it did.</dd>
 <dt>Payback</dt><dd>Projected. What the cell cost over the cash freed a year. Once you enter the day it went in, Halberd shows how far along it is, taking it that the robot ran before as it does now.</dd>
-</dl></div></div>`, 'reports', 'wide');
+</dl></div></div>`, 'money', 'wide');
   if ($('toFigs')) $('toFigs').onclick = ev => { ev.preventDefault(); $('moneyFigs').scrollIntoView({ block: 'start' }); $('moneyForm').elements.labour.focus({ preventScroll: true }); };
   $('moneyDays').onchange = ev => { moneyView.days = ev.target.value === 'all' ? 'all' : +ev.target.value; moneyPage(); $('moneyDays').focus(); };
   $('moneyForm').onsubmit = ev => { ev.preventDefault(); const again = ifHere(moneyPage), f = new FormData(ev.target), n = k => f.get(k) === '' ? undefined : +f.get(k);

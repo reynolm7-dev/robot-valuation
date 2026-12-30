@@ -5,7 +5,7 @@
 import { state, page, pageHead, words, say, myName, nameOf } from './app.js';
 import { siteInbox, pressStep } from './command.js';
 import { loadRecords, recordsOf } from './records.js';
-import { stepHtml } from './work-page.js';
+import { stepHtml, inboxRead } from './work-page.js';
 import { saveList } from './data.js';
 import { esc } from './api.js';
 import { siteFindings } from './findings.js';
@@ -53,17 +53,22 @@ function listPage(records) {
   const back = sentBack(records, done, purchases).filter(r => !listed.has(r.id));
   // A request about a suggestion Halberd no longer makes has nothing left to decide.
   const made = () => offeredIn(siteInbox()), offered = made();
-  const n = waiting.length, changed = waiting.filter(w => w.changes).length + back.filter(r => !gone(r, offered)).length;
-  const lead = `${n ? `${words(n, true)} ${n === 1 ? 'thing waits' : 'things wait'} for your yes.` : 'Nothing waits for your yes.'}${changed ? ` ${words(changed, true)} ${changed === 1 ? 'was' : 'were'} sent back for changes.` : ''}`;
+  // Tasks' "to approve" are the first list here, so the two pages count the same; a problem or a repair Tasks has under "to act on" or
+  // "to review" is listed apart, as its yes comes with an answer to something else.
+  const own = new Set(B.approval.map(i => i.id)), yes = waiting.filter(w => own.has(w.item.id)), other = waiting.filter(w => !own.has(w.item.id));
+  const n = yes.length, m = other.length, changed = waiting.filter(w => w.changes).length + back.filter(r => !gone(r, offered)).length;
+  // Purchases and what was sent back load a moment after the page: until then it doesn't say that nothing waits.
+  const whole = inboxRead.whole(), lead = !whole ? '<span data-redraw>Looking for what needs a yes.</span>' : `${n ? `${words(n, true)} ${n === 1 ? 'thing waits' : 'things wait'} for your yes.` : 'Nothing waits for your yes.'}${m ? ` ${words(m, true)} ${m === 1 ? 'problem needs' : 'problems need'} an answer before ${m === 1 ? 'its repair is' : 'their repairs are'} approved.` : ''}${changed ? ` ${words(changed, true)} ${changed === 1 ? 'was' : 'were'} sent back for changes.` : ''}`;
   const sentLine = r => `<p class="small ap-back">Changes asked by ${esc(who(r.by))}, ${esc(apDay(r.at))}: ${esc(r.why)}</p>`;
   const row = ({ item, asks, changes }) => { const title = esc(item.name ? `${item.title}, ${item.name}` : item.title), step = nextStep(item);
     return `<li data-item="${esc(item.id)}"><div class="ap-main"><p class="ap-t">${item.href ? `<a href="${esc(item.href)}">${title}</a>` : title}</p>
 ${item.next ? `<p class="small">${esc(item.next)}</p>` : ''}${item.fact ? `<p class="small muted">${esc(item.fact)}</p>` : ''}${changes ? sentLine(changes) : ''}</div>
 <div class="ap-acts">${asks === 'approve' ? `<button type="button" class="quiet" data-detail="${esc(item.id)}">See the detail</button>` : ''}${stepHtml(step, item.id, { quiet: true, more: false })}</div></li>`; };
   const shown = done.slice(0, view.shown);
-  page(`${pageHead({ title: 'Approvals', lead: esc(lead), sub: `A yes makes a task for a person, or says that one may go ahead. It never changes a machine or an order.${state.data.demo ? ' <span class="prov simulated">Simulated</span>' : ''}` })}
+  page(`${pageHead({ title: 'Approvals', lead: whole ? esc(lead) : lead, sub: `A yes makes a task for a person, or says that one may go ahead. It never changes a machine or an order.${state.data.demo ? ' <span class="prov simulated">Simulated</span>' : ''}` })}
 <section class="ap-sec" aria-labelledby="apWaitH"><h2 id="apWaitH" tabindex="-1">Waiting for a yes</h2>
-${n ? `<ul class="ap-list">${waiting.map(row).join('')}</ul>` : '<p class="muted">Repairs and jobs that need a yes show here, and on <a href="#/tasks">Tasks</a>.</p>'}</section>
+${n ? `<ul class="ap-list">${yes.map(row).join('')}</ul>` : !whole ? '<p class="muted">Still loading.</p>' : '<p class="muted">Jobs and purchases that need a yes show here, and on <a href="#/tasks">Tasks</a>.</p>'}</section>
+${m ? `<section class="ap-sec" aria-labelledby="apCheckH"><h2 id="apCheckH">Problems to answer first</h2><p class="small muted">Say whether each is real, or what to do where a repair did not hold. A yes also approves the repair.</p><ul class="ap-list">${other.map(row).join('')}</ul></section>` : ''}
 ${back.length ? `<section class="ap-sec" aria-labelledby="apBackH"><h2 id="apBackH">Sent back for changes</h2><ul class="ap-list">${back.map(r => `<li><div class="ap-main"><p class="ap-t">${esc(r.title)}</p>${r.asked ? `<p class="small muted">${esc(r.asked)}</p>` : ''}${sentLine(r)}</div><div class="ap-acts">${/^purchase:/.test(r.ref || '') ? '<a class="btn secondary" href="#/stock/buying">Decide in Stock</a>' : gone(r, offered) ? '<p class="small muted">No longer suggested. There is nothing to decide.</p>' : `<button type="button" class="secondary" data-again="${esc(r.id)}">Decide again</button>`}</div></li>`).join('')}</ul></section>` : ''}
 <section class="ap-sec" aria-labelledby="apDoneH"><h2 id="apDoneH">Decided</h2>${reachNote('decisions')}
 ${done.length ? `<div class="tablewrap"><table class="stack-sm ap-table"><thead><tr><th scope="col">What</th><th scope="col">Answer</th><th scope="col">Who</th><th scope="col">When</th><th scope="col" class="n">Cost</th></tr></thead>

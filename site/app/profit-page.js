@@ -62,7 +62,7 @@ function ordersTab(W) {
   const rows = costed.map(o => `<tr><td data-label="Order"><a href="${orderHref(o)}"><b>${esc(o.name)}</b></a><span class="small muted pf-sub">${esc(o.job.customer || '')}${o.job.customer ? ', ' : ''}${o.status === 'done' ? 'finished' : 'so far'}</span>${o.shared.length ? `<span class="small muted pf-sub">Ran alongside ${esc(o.shared.join(', '))}: each part counted once</span>` : ''}</td>
 <td class="n" data-label="Parts made">${num(o.made)}</td><td class="n" data-label="Cost">${eur(o.cost)}${shortMissing(o.missing)}</td>
 <td class="n" data-label="Price of those parts">${o.revenue == null ? '<span class="muted">No price</span>' : eur(o.revenue)}</td><td class="n" data-label="Left over">${leftHtml(o)}</td></tr>`);
-  show(`${head('', esc(lead), 'What each order cost, from the hours it took and the costs that are known, and what is left of its price.')}
+  show(`${head('', esc(lead), 'What each order cost, from the hours it took and the costs that are known, and what is left of its price. The whole site is on <a href="#/financials">Financials</a>, and each robot on <a href="#/money">Money</a>.')}
 ${needs.length ? `<ul class="rlist pf-needs">${needs.map(n => `<li>${mark('watch')}<span><b>${esc(n.title)}</b><span class="small muted pf-sub">${esc(n.fact)}</span></span><a class="btn secondary" href="${n.href}">${esc(n.next.replace(/\.$/, ''))}</a></li>`).join('')}</ul>` : ''}
 ${lack.length ? `<p class="small pf-note">The money figures still need ${esc(lack.join(', '))}. <a href="#/profit/setup">Fill them in one short form</a></p>` : ''}
 ${!state.robots.length ? '<div class="empty"><b>No robot has sent data yet.</b> Orders are costed from its hours. <a href="#/connect">Connect a robot</a></div>'
