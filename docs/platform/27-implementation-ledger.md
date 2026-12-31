@@ -225,7 +225,7 @@ The Today page moved to its own file, loaded when opened, to keep the start with
 - The last workspace is remembered on the device, not on the account.
 
 **Gaps**
-- The inbox still has its earlier groups. Slice 11 changes them.
+- With the switch off, the inbox keeps its earlier groups. Slice 11 has the new ones.
 - A menu hides nothing by role. It is not access control.
 
 **To go back**: build without the switch.
@@ -244,8 +244,27 @@ The Today page moved to its own file, loaded when opened, to keep the start with
 - What could stop the rest of the shift is not on the Overview yet.
 - Contrast is measured on the first page of each workspace only.
 
+## Slice 11: the inbox in six groups (31 December 2026, built, switched off)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| UX-IN-1, 2, 3 | UI-02 | `monitor/inbox-groups.mjs`, `monitor/inbox-jobs.mjs` (a job that waits for a yes is counted), `site/app/inbox-view.js` | `monitor/inbox-groups.test.mjs`, `tools/checks/pages/inboxpage.cjs` | Verified in four demos and on a test customer's site |
+| UX-IN-4, 5, 6 | UI-02 | `site/app/inbox-view.js`, `tasks-page.js` | `tools/checks/pages/inboxpage.cjs`: a repair recorded in six presses or fewer, "Not a problem" here, on Overview and on the map, and stock blocked | Verified in the demo |
+| UX-IN-7, what the inbox opens on for each role | UI-02 | none | none | Blocked: waits for roles |
+| Undo for ten seconds | UI-02 | `undoOf` | the same check: an answer, a yes | Partial: a recorded repair is not undone from here |
+
+**Decisions**
+- A task given to someone else is In progress, even before they start it.
+- What needs nobody yet stays below the six groups, folded, and is not counted.
+- There is no filter by site, because one site is open at a time. The header chooses it.
+
+**Gaps**
+- An item does not say how fresh its reading is yet. The one freshness rule comes next.
+- A repair that did not hold is under Recently changed only when its task was closed in the last 24 hours. The time of the verdict is not kept.
+- With the switch on, the largest file is 58.3 KB compressed. The limit is 60, and the mark not to pass was 58.
+
 ## Next step
 
 1. Slices 7 and 8 on the live site, once approved. Slice 7 also changes the live database.
-2. The four workspaces (slices 9 and 10): the owner turns them on when ready.
-3. Next to build: the inbox's six groups and one freshness rule. Then holds that stop work; roles made safe; customers and the job record; the right person at each step.
+2. The four workspaces (slices 9 to 11): the owner turns them on when ready.
+3. Next to build: one freshness rule and one set of evidence labels. Then holds that stop work; roles made safe; customers and the job record; the right person at each step.

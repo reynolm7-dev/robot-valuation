@@ -66,5 +66,5 @@ ${rest.length ? `<div class="ws-rest"><button type="button" id="wsRest"${rest.so
   if (items.length < 2) items.push([item?.label || title, null]);
   items.at(-1)[1] = null;
   // On a phone a line that only repeats the switch and the title is left out.
-  page.insertAdjacentHTML('afterbegin', `<nav aria-label="Breadcrumb"><ol class="crumbs${items.length === 2 && item?.key === at && !isRecord(location.hash) ? ' crumbs-same' : ''}">${items.map(([t, h]) => `<li>${h ? `<a href="${h}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`}</li>`).join('')}</ol></nav>${item?.under.length ? `<nav class="sectabs" aria-label="${esc(item.label)}">${item.under.map(u => `<a href="#/${u[0]}"${u[0] === at ? ' aria-current="page"' : ''}>${esc(u[1])}</a>`).join('')}</nav>` : ''}`);
+  page.insertAdjacentHTML('afterbegin', `<nav aria-label="Breadcrumb"><ol class="crumbs${items.length === 2 && (item?.key === at || /^#\/tasks\b/.test(location.hash)) && !isRecord(location.hash) ? ' crumbs-same' : ''}">${items.map(([t, h]) => `<li>${h ? `<a href="${h}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`}</li>`).join('')}</ol></nav>${item?.under.length ? `<nav class="sectabs" aria-label="${esc(item.label)}">${item.under.map(u => `<a href="#/${u[0]}"${u[0] === at ? ' aria-current="page"' : ''}>${esc(u[1])}</a>`).join('')}</nav>` : ''}`);
 }

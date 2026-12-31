@@ -19,6 +19,7 @@ export const problemStep = state => PROBLEM[state] || null;
 // task), done, close, settle, dismiss, or open and again (go to href); null when there is nothing to press but to wait.
 export function nextStep(x, { href = null } = {}) {
   if (!x) return { do: 'open', text: 'Open the full record', href, more: [] };
+  if (x.source === 'job') return { do: 'approve', text: 'Approve', more: [] };   // a job added as waiting for a yes (inbox-groups.mjs)
   if (x.source === 'fixed') return { do: 'close', text: 'Close task', more: [] };
   if (x.source === 'george') return { do: 'approve', text: 'Approve', more: [{ do: 'dismiss', text: 'Dismiss' }] };
   if (isFinding(x)) { const finding = findingHref(x.id), s = problemStep(x.stands || (x.task ? 'approved' : 'new')) || PROBLEM.new;

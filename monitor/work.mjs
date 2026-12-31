@@ -189,11 +189,11 @@ export function recordRepair({ work = [], fixes = [] }, r, { by, now }) {
     fixes: [{ id: `${r.serial}-${at}`, serial: r.serial, checks: r.checks, what, note: clean(r.note, 120), by: clean(by, 80), at, ...(r.key && { key: r.key }), ...(r.l && { l: r.l }), ...more, ...(mine[0] && { task: mine[0].id }) }, ...fixes] };
 }
 
-// null when there is nothing to reopen: it is not a done task, or its problem has an open one (openFor).
-export function reopenTask(items, id) {
+// null when there is nothing to reopen: it is not a done task, or its problem has an open one (openFor). who: { by, now }, kept on it.
+export function reopenTask(items, id, who = null) {
   const t = items.find(i => i.id === id && i.state === 'done');
   if (!t || openFor(items, t)) return null;
-  return items.map(i => i.id === id && i.state === 'done' ? (({ closedBy, closedAt, checked, unchecked, missed, trimmed, ...rest }) => ({ ...rest, state: 'open' }))(i) : i);
+  return items.map(i => i.id === id && i.state === 'done' ? (({ closedBy, closedAt, checked, unchecked, missed, trimmed, ...rest }) => ({ ...rest, state: 'open', ...(who && { reopened: { by: clean(who.by, 80), at: who.now } }) }))(i) : i);
 }
 
 // Who made a task, as the row says it: suggestions and real assignments never look the same.

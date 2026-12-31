@@ -7,7 +7,9 @@ import { countsText, settle, findItem, itemFor } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
 import { mkSvg } from './marks.js';
 import { esc, when } from './api.js';
-import { ifHere } from './command.js';
+import { ifHere, undoBar } from './command.js';
+import { undoOf } from './engine/inbox-groups.js';
+import { inboxView, bindInbox, inboxAddress } from './inbox-view.js';
 import { markWaiting, soFar, reasonForm, bindReason, leads, stepHtml, runStep, PAST } from './work-page.js';
 import { setDetail, approveJob, startJob, checkJob, tickStep, stageNote, byReadings, verdictOf, keepVerdicts, stepsLeft, filterKeys, parseFilter, filterQuery, passes } from './engine/jobs.js';
 import { stageLine, jobBlock, startedLine, detailFields, readDetail, filterBar } from './job-view.js';
@@ -33,7 +35,7 @@ export function workPage({ state, page, pageHead, words = n => String(n), say, s
   // What the readings have completed is written down in whatever this page saves next.
   const kept = list => found ? keepVerdicts(list, found, read) : list;
   const items = () => kept(state.data.settings.work || []);
-  const save = (change, note, subject) => saveList(state.data, 'work', l => change(kept(l)), note.slice(0, 120), subject);   // change: the list as it stands, to the new one
+  const save = (change, note, subject) => { if (__WORKSPACES__) document.getElementById('undoBar')?.remove(); return saveList(state.data, 'work', l => change(kept(l)), note.slice(0, 120), subject); };   // an Undo for what came before would take back only half. change: the list as it stands, to the new one
   const who = myName();
   const assetOpts = rows.map(r => `<option value="${esc(r.href || '')}">${esc(r.name)}</option>`).join('');
 
@@ -108,14 +110,18 @@ ${editForm(t)}</li>`;
   const many = (n, one, more) => n ? `${n} ${n === 1 ? one : more}` : '';
   const needs = [B.counts.total ? `<span data-inbox="${countsText(B.counts)}">${countsText(B.counts)}${soFar()}</span>` : '', many(open.filter(t => t.waits).length, 'job waits for approval', 'jobs wait for approval'), many(toCheck.length, 'job waits for a check', 'jobs wait for a check')].filter(Boolean);
   const tLead = `${needs.join('. ') || 'Nothing needs you'}. ${nO ? words(nO, true) : 'No'} ${nO === 1 ? 'task is' : 'tasks are'} open.`;
-  page(`${pageHead({ title: __WORKSPACES__ ? 'Inbox' : 'Tasks', lead: tLead, sub: 'Everything that needs a person, once each. George suggests what to do; a person approves, owns and closes each task. Nothing here is sent to a machine.',
+  // With the workspaces on: six groups, and the full row of the one that is open in a panel beside them.
+  const byId = id => items().find(t => t.id === id), fullRow = r => r.item && r.item.source !== 'job' && !r.item.checking ? itemRow(r.item) : r.item?.checking ? followRow({ href: r.item.href, title: r.item.title, detail: 'Halberd is checking the repair. Nothing to do until it has read enough hours.' })
+    : (t => t.state === 'open' ? taskRow(t) : t.state === 'dismissed' ? `<li class="wk-row done"><div class="wk-main">${doneTitle(t)}<p class="small muted">Dismissed by ${esc(t.closedBy || 'someone')}, ${esc(when(t.closedAt * 1000))}.${t.reason ? ` "${esc(t.reason)}"` : ''}</p></div></li>` : toCheck.includes(t) ? checkRow(t) : doneRow(t))(byId((r.task || r.item.task).id) || r.task || r.item.task);
+  const I = __WORKSPACES__ ? inboxView({ B, work: items(), findings: state.data.settings.findings || [], me: who, now: nowS(), full: fullRow, main: mainStep, check: t => checkBtn(t, ' nstep'), dueText, stage: t => stageLine(t, verdict(t)), leads, known, later: later.filter(f => !B.hand.some(i => i.checking && i.href === f.href)), knownRow, laterRow: followRow }) : null;
+  page(`${pageHead({ title: __WORKSPACES__ ? 'Inbox' : 'Tasks', lead: I?.lead || tLead, sub: __WORKSPACES__ ? '' : 'Everything that needs a person, once each. George suggests what to do; a person approves, owns and closes each task. Nothing here is sent to a machine.',
     actions: '<button type="button" class="btn" id="wkAddBtn" aria-expanded="false" aria-controls="wkAdd">Add a task</button>' })}
 <form id="wkAdd" class="wk-add" hidden><label>What needs doing <input name="title" maxlength="160" required autocomplete="off"></label>
 <label>Owner <input name="owner" maxlength="80" autocomplete="off" placeholder="Name or team"></label><label>Due <input name="due" type="date"></label>
 <label>About <select name="href"><option value="">The whole site</option>${assetOpts}</select></label>
 <details><summary>Priority, checklist, parts and safety</summary><div class="jb-fields">${detailFields()}<label class="jb-check jb-wide"><input type="checkbox" name="waits"> Needs approval before anyone starts</label></div></details><div class="row"><button type="submit">Add task</button><button type="button" class="secondary" id="wkCancel">Cancel</button></div></form>
 ${kit.agentOff ? '<p class="muted small">George is paused, so no new tasks are suggested. Tasks people added still show.</p>' : ''}
-${filterBar(chosen, people, shown, of)}
+${__WORKSPACES__ ? I.html : `${filterBar(chosen, people, shown, of)}
 ${group('wkAction', 'To act on', act, itemRow, none('Nothing to act on now.'))}
 ${group('wkReview', 'To review', review, itemRow, none('Nothing to review.'))}
 ${group('wkApprove', 'To approve', approval, itemRow, none('Nothing else suggested. What George suggests about a problem stands with the problem, above.'))}
@@ -124,7 +130,7 @@ ${group('wkOpen', 'Open', openList, taskRow, none('No open tasks. Approve someth
 ${toCheck.length ? group('wkVerify', 'To check', checkList, checkRow, none('')) : ''}
 ${filtered ? '' : group('wkFollow', 'When there is time', later, followRow, 'Nothing here: no repair being checked, no hour without a reason and no investigation left for a week.')}
 ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
-<p class="small muted">Who made each task is shown on it: "Suggested by George" for a suggestion someone approved, "Assigned by" for a task a person added. The robot work log, what each robot was asked to do, is under <a href="#/worklog">Fleet, Work log</a>.</p>`, 'tasks', 'wide');
+<p class="small muted">Who made each task is shown on it: "Suggested by George" for a suggestion someone approved, "Assigned by" for a task a person added. The robot work log, what each robot was asked to do, is under <a href="#/worklog">Fleet, Work log</a>.</p>`}`, 'tasks', 'wide');
 
   const addBtn = document.getElementById('wkAddBtn'), form = document.getElementById('wkAdd');
   const toggle = open => { form.hidden = !open; addBtn.setAttribute('aria-expanded', String(open)); if (open) form.title.focus(); };
@@ -133,7 +139,10 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
   const redraw = ifHere(() => workPage({ state, page, pageHead, say, saveList, myName, kit, rows, box, words, busy }));   // not over a page opened while a save was under way
   // After a step: the same item's new button if it is still listed (or the task just made of it), else the group's heading.
   // Focus waits for the page's windows to be drawn (app.js frameSections), as moving a button there would drop it.
-  const after = (id, group, task) => { redraw(); queueMicrotask(() => (document.querySelector(`.wk-list .nstep[data-item="${CSS.escape(id)}"]`) || (task && document.querySelector(`[data-close="${CSS.escape(task)}"]`)) || document.querySelector(`#${group} h2`))?.focus()); };
+  const after = (id, group, task) => { if (__WORKSPACES__) {   // the row that has taken this one's place, so the list can be worked through
+      const nth = [...document.querySelectorAll('.ib-row')].findIndex(r => r.dataset.item === id || r.dataset.item === `task:${id}`), y = scrollY; redraw(); scrollTo(0, y);
+      queueMicrotask(() => { const r = document.querySelectorAll('.ib-row')[Math.max(0, nth)]; (r?.querySelector('.nstep:not(.nwait)') || r?.querySelector('.ib-t') || document.querySelector('#wkAddBtn'))?.focus({ preventScroll: true }); }); return; }
+    redraw(); queueMicrotask(() => (document.querySelector(`.wk-list .nstep[data-item="${CSS.escape(id)}"]`) || (task && document.querySelector(`[data-close="${CSS.escape(task)}"]`)) || document.querySelector(`#${group} h2`))?.focus()); };
   const groupOf = el => el.closest('.wk-grp [id]').id;   // the window the row is in, named for its heading
   form.onsubmit = e => { e.preventDefault(); const f = new FormData(form);
     busy(form.querySelector('[type=submit]'), async () => {
@@ -143,12 +152,14 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
       catch (x) { say(x.message, true); return; }
       say('Task added.'); redraw(); }); };
   // Every press that takes something on or finishes it (work-page.js runStep), on the item as it stands at the press.
-  const press = async (button, id, what, more) => { const group = groupOf(button), B = box(kit), t = button.dataset.close && items().find(x => x.id === button.dataset.close);
+  const press = async (button, id, what, more) => { const group = groupOf(button), B = box(kit), was = __WORKSPACES__ && (document.getElementById('undoBar')?.remove(), state.data.settings.work || []), t = button.dataset.close && items().find(x => x.id === button.dataset.close);
     let got; try { got = await runStep(state.data, t ? itemFor(B, t) : findItem(B, id), what, { by: who, button, ...more }); } catch (x) { say(x.message, true); return; }
     if (!got) return;
     const known = more?.answer && got.did === 'settled' && findItem(B, id); if (known) { location.hash = known.href; return; }   // answered before: closed on its own page
     if (got.did === 'closed' && t?.check) say('Marked done. It now waits for someone to check it.'); else if (got.text) say(got.text);
-    after(id, group, got.task); };
+    after(id, group, got.task);
+    if (__WORKSPACES__ && got.did !== 'repair' && got.did !== 'settled') { const back = undoOf(was, state.data.settings.work || []), undo = got.undo || (back && (() => save(back, `Took back: ${got.text || what}`)));
+      if (undo && got.text) { say(''); undoBar(got.text, undo, () => redraw()); } } };
   document.querySelectorAll('[data-approve]').forEach(el => el.onsubmit = e => { e.preventDefault(); const f = new FormData(el);
     press(el.querySelector('[type=submit]'), wait[+el.dataset.approve].id, el.closest('details').querySelector('summary').dataset.next, { owner: f.get('owner'), due: f.get('due') }); });
   document.querySelectorAll('.wk-list button[data-next]').forEach(el => el.onclick = () => press(el, el.dataset.item, el.dataset.next));
@@ -165,7 +176,7 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
   document.querySelectorAll('[data-back]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.back);
     busy(el, async () => { const back = t && await save(l => { const left = takeBack(l, t.id); return left.length < l.length ? left : null; }, `Put back: ${t.title}`); say(back ? 'Put back. It needs someone again.' : PAST.text); redraw(); }); });
   document.querySelectorAll('[data-reopen]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.reopen);
-    busy(el, async () => { const back = t && await save(l => reopenTask(l, t.id), `Reopened the task ${t.title}`), has = !back && t && openFor(items(), t);
+    busy(el, async () => { const back = t && await save(l => reopenTask(l, t.id, { by: who, now: nowS() }), `Reopened the task ${t.title}`), has = !back && t && openFor(items(), t);
       say(back ? 'Reopened.' : has ? 'Not reopened. There is already an open task for this, under Open.' : PAST.text); redraw();
       if (has) queueMicrotask(() => document.querySelector(`[data-close="${CSS.escape(has.id)}"]`)?.focus()); }); });
 
@@ -191,6 +202,8 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
   document.querySelectorAll('[data-filter]').forEach(el => el.onchange = () => { const k = el.dataset.filter; setFilter({ ...chosen, [k]: el.value }, `[data-filter="${k}"]`); });
   const clear = document.getElementById('jbClear');
   if (clear) clear.onclick = () => setFilter({}, '.jb-filterbox > summary');
+
+  if (__WORKSPACES__) bindInbox(I, (next, focus) => { const y = scrollY; history.replaceState(null, '', inboxAddress(next)); redraw(); scrollTo(0, y); queueMicrotask(() => document.querySelector(focus)?.focus({ preventScroll: true })); });
 
   const slots = [...document.querySelectorAll('[data-instr]')];
   if (slots.length) import('./flow-page.js').then(m => m.taskNotes(slots, items())).catch(() => {});   // without them the job still reads as before

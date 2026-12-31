@@ -137,8 +137,10 @@ export function assetSuggestions(kit, items, id) {
 
 // The next step (engine/nextstep.js) as its buttons, the same on every page: the main one (.nstep), then the quiet ones beside
 // it. id: the item's. quiet: the main one is secondary, for lists. Nothing to press is said, not drawn as a button.
+// Pages that have another name in the four workspaces' menus.
+const CALLED = __WORKSPACES__ ? { 'Open Stock': 'Open Materials', 'Open Readers': 'Open Data health', 'Open Profit': 'Open Order profit' } : {};
 export function stepHtml(step, id, { quiet = false, more = true } = {}) {
-  const one = (s, cls) => { const at = `data-next="${s.do}" data-item="${esc(id)}"`; return s.href ? `<a class="btn ${cls}" href="${esc(s.href)}" ${at}>${esc(s.text)}</a>` : `<button type="button" class="${cls}" ${at}>${esc(s.text)}</button>`; };
+  const one = (s, cls) => { const at = `data-next="${s.do}" data-item="${esc(id)}"`; return s.href ? `<a class="btn ${cls}" href="${esc(s.href)}" ${at}>${esc(CALLED[s.text] || s.text)}</a>` : `<button type="button" class="${cls}" ${at}>${esc(s.text)}</button>`; };
   return (step.do ? one(step, quiet ? 'secondary nstep' : 'nstep') : `<p class="nstep nwait" role="status">${esc(step.text)}</p>`) + (more ? step.more.map(m => one(m, 'quiet nmore')).join('') : '');
 }
 
@@ -163,6 +165,8 @@ export async function runStep(data, item, what, { by, owner = '', due = '', acti
   const t = item.task, title = item.name ? `${item.title}, ${item.name}` : item.title;
   const save = (change, note, subject = null) => saveList(data, 'work', change, note.slice(0, 120), subject);
   try {
+    if (__WORKSPACES__ && item.source === 'job') { const { approveJob } = await import('./engine/jobs.js');
+      return await save(l => l.some(x => x.id === t.id && x.waits) ? approveJob(l, t.id, { by, now: nowS() }) : null, `Approved: ${t.title}`) ? { did: 'approved', text: `Approved: ${t.title}` } : PAST; }
     if (what === 'answer' || what === 'approve' || what === 'take') {
       const got = await takeOn(data, item, { by, owner, due, action, answer, asked: what === 'answer' });
       if (!got) return null;

@@ -22,6 +22,7 @@ import { moveLayout, tryPlan } from './engine/planmodel.js';
 import { addTask, dismiss, taskOn, bringBack } from './engine/work.js';
 import { serviceRow } from './engine/insights.js';
 import { inbox, countsText, findItem, itemOn } from './engine/inbox.js';
+import { withJobs } from './engine/inbox-jobs.js';
 import { nextStep } from './engine/nextstep.js';
 import { spaceHead } from './overview-head.js';
 import { findingHref, issueKey } from './engine/steps.js';
@@ -420,17 +421,17 @@ function overviewPage() {
       return i.source === 'fixed' ? `<li class="nyfixed"${at}><span><b>${esc(i.title)}</b><span class="small muted">${esc(i.fact)}</span></span><button type="button" class="secondary nyclose" data-closetask="${esc(i.task.id)}">Close task</button></li>`
         : i.check && top.has(i.id) ? `<li${at}><button type="button" class="nyi" data-pick="${esc(i.subject)}">${body}</button></li>` : `<li${at}><a class="nyi" href="${esc(i.href || '#/tasks')}">${body}</a></li>`; };
     // The first six are shown, the most urgent first; the rest with one press.
-    const main = [...B.action, ...B.review], few = five ? five.filter(i => !B.approval.includes(i)) : ovView.more || main.length <= 7 ? main : main.slice(0, 6), rest = main.length - few.length;
+    const main = [...B.action, ...B.review], few = __WORKSPACES__ ? five.filter(i => !B.approval.includes(i)) : ovView.more || main.length <= 7 ? main : main.slice(0, 6), rest = main.length - few.length;
     const part = (w, list) => list.length ? `<h3 class="nyh">${w}</h3><ul class="nylist">${list.map(row).join('')}</ul>` : '';
-    const list = part('To act on', few.filter(i => B.action.includes(i))) + part('To review', few.filter(i => B.review.includes(i))) + (rest && !five ? `<p class="nymore"><button type="button" class="linkbtn" id="ovMore">Show ${num(rest)} more</button></p>` : '');
-    const sg = five ? five.filter(i => B.approval.includes(i)) : B.approval.slice(0, 3), asks = sg.filter(x => x.source !== 'george');   // a purchase request is answered on Stock
+    const list = part('To act on', few.filter(i => B.action.includes(i))) + part('To review', few.filter(i => B.review.includes(i))) + (rest && !__WORKSPACES__ ? `<p class="nymore"><button type="button" class="linkbtn" id="ovMore">Show ${num(rest)} more</button></p>` : '');
+    const sg = __WORKSPACES__ ? five.filter(i => B.approval.includes(i)) : B.approval.slice(0, 3), asks = sg.filter(x => x.source !== 'george');   // a purchase request is answered on Stock
     const sh = sg.length ? `<h3 class="nyh">To approve</h3>${asks.length ? `<ul class="nylist">${asks.map(row).join('')}</ul>` : ''}${asks.length === sg.length ? '' : `<ul class="nylist nysugg">${sg.map((x, k) => x.source !== 'george' ? '' : `<li class="nys" data-sk="${k}"${__WORKSPACES__ ? ` data-item="${esc(x.id)}"` : ''}><p class="nyst"><b>${esc(x.next || x.title)}</b>${x.next ? `<span class="small muted">${esc(x.title)}</span>` : ''}</p>
 <div class="nyswhy" id="nysWhy${k}" hidden><p class="small">${esc(x.fact || 'From the findings on this robot.')}</p></div>
 <div class="nysact"><button type="button" class="secondary nysok" data-sok="${k}">Approve</button><button type="button" class="quiet nysedit" data-sedit="${k}">Change</button><button type="button" class="quiet nysno" data-sno="${k}">Dismiss</button><button type="button" class="linkbtn nyswhyb" aria-expanded="false" aria-controls="nysWhy${k}" data-swhy="${k}">Why</button></div></li>`).join('')}</ul>
 <p class="small muted nysnote">George suggests; approving makes a task for a person. Nothing is sent to a machine.</p>`}` : '';
     ovView.sugg = sg;
     const calm = main.length ? '' : learnNote(robots) ? `<p class="small">${learnNote(robots)}</p>` : B.hand.length ? '' : `<p class="small">${allWell(all, lines.length, orderPlan().S.rows.length)}</p>`;
-    return `<h2>Needs you</h2>${B.counts.total ? `<p class="small nycount" data-inbox="${countsText(B.counts)}">${countsText(B.counts)}${soFar()}</p>` : ''}${calm}${list}${sh}${five ? `<p class="nymore"><a href="#/tasks">${B.counts.total > five.length ? `See all ${num(B.counts.total)} in the Inbox` : 'Open the Inbox'}</a></p>` : part('In hand', B.hand)}`; };
+    return `<h2>Needs you</h2>${B.counts.total ? `<p class="small nycount" data-inbox="${countsText(B.counts)}">${countsText(B.counts)}${soFar()}</p>` : ''}${calm}${list}${sh}${__WORKSPACES__ ? `<p class="nymore"><a href="#/tasks">${B.counts.total > five.length ? `See all ${num(B.counts.total)} in the Inbox` : 'Open the Inbox'}</a></p>` : part('In hand', B.hand)}`; };
   // The plan's margin: the robot picked, the moves so far, Try and Make task. Try's result is simulated and drawn dashed.
   const crit = issues.filter(i => i.sev === 'crit');
   const planHtml = () => { const mv = Object.entries(ovView.moves), r = byId.get(ovView.sel), it = r && PL.layout.items.find(i => i.id === r.id);
@@ -677,7 +678,8 @@ export function siteInbox(kit = agentKit()) {
   const lines = kit.lines.filter(L => L.share != null && L.share < 0.95).map(L => ({ id: L.id, sev: L.share < 0.85 ? 'crit' : 'warn', href: '#/production', fact: `${num(L.done)} of ${num(L.target)} units in 7 days` }));
   const input = { issues: floorIssues(all, true), orders, lines, services: view.followups.filter(f => f.subject), suggestions: view.approval, work: H.work(), ...more, skip: H.closedProblems(), now: Math.floor(Date.now() / 1000) };
   const got = H.areas(input);
-  return { ...inbox({ ...input, ...got }), view, orders, missed: got.missed || [] };
+  const B = inbox({ ...input, ...got });
+  return { ...(__WORKSPACES__ ? withJobs(B, input.work) : B), view, orders, missed: got.missed || [] };
 }
 // ---- The next step, as every page places it ------------------------------------------------------------------------
 // The one main step for a robot or machine, as its panels and record draw it. href: its full record.
@@ -693,7 +695,7 @@ export const whatHtml = (step, item) => { const what = step.do === 'approve' && 
 export const ifHere = draw => { const at = where(); return (...a) => where() === at ? draw(...a) : H.markWaiting(siteInbox().counts); };
 // Undo for what a page just did to Tasks: a bar at the foot of the screen, for ten seconds. redraw: the page, once it is taken back.
 let undoT = 0;
-function undoBar(text, undo, redraw) {
+export function undoBar(text, undo, redraw) {
   document.getElementById('undoBar')?.remove(); clearTimeout(undoT);
   const b = document.createElement('div'); b.id = 'undoBar'; b.className = 'undobar'; b.setAttribute('role', 'status');
   b.innerHTML = `<span>${esc(text)}</span><button type="button" class="undobtn">Undo</button>`; document.body.append(b);

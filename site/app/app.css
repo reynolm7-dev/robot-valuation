@@ -3006,6 +3006,52 @@ body.tvmode .shell { display: block }
   .jb-acts { justify-content: flex-start }
   .jb-filter label { flex: 1 1 140px }
 }
+/* The Inbox with the workspaces on: short rows, and a panel beside them */
+.ib { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start }
+.ib-row { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0 }
+.ib-mk { align-self: start; padding-top: 4px }
+.ib-mk svg { display: block; width: 18px; height: 18px; margin: 0 }
+.ib-t { display: block; width: 100%; min-height: 0; padding: 2px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer }
+.ib-t:is(:hover, :active) { border: 0; background: none; color: var(--ink) }
+.ib-t:hover b { text-decoration: underline; text-underline-offset: 3px }
+.ib-t b { font-weight: 600 }
+.ib-t span { color: var(--ink-muted) }
+.ib-row.ib-on { background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent) }
+.ib-row.ib-on .ib-mk { margin-left: 8px }
+.ib-none { margin: 24px 0 }
+.ib-fold { margin-top: 24px; border-top: 1px solid var(--hairline); padding-top: 8px }
+.ib-fold>summary { display: list-item; width: fit-content; line-height: var(--ctl-h-s); cursor: pointer; font-weight: 500 }
+.ib-side { margin-top: 24px }
+.ib-panel { padding: 16px; border: 1px solid var(--rule-strong); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-float) }
+.ib-ph { display: flex; justify-content: space-between; align-items: start; gap: 12px }
+.ib-ph h2 { margin: 0; font-size: var(--fs-h3); overflow-wrap: anywhere }
+.ib-ph h2:focus { outline: none }
+.ib-about { margin: 4px 0 0; color: var(--ink-muted) }
+.ib-panel .wk-row { grid-template-columns: minmax(0, 1fr) }
+.ib-panel .wk-t { display: none }
+.ib-open-it { margin: 4px 0 0 }
+.ib-panel .wk-acts { justify-content: flex-start; position: relative }
+.ib-panel .wk-approve { position: static }
+.ib-panel .wk-approve .wk-form { left: 0; right: auto }
+@media (min-width: 1100px) {
+  .ib-open { grid-template-columns: minmax(0, 1fr) 400px }
+  .ib-panel { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto }
+}
+@media (min-width: 721px) {
+  .ib-filter>summary { display: none }
+}
+@media (max-width: 1099px) {
+  .ib-side { position: fixed; z-index: 39; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); margin: 0 }
+  .ib-panel { height: 100%; overflow: auto; border-width: 0 0 0 1px; border-radius: 0 }
+}
+@media (max-width: 720px) {
+  .ib-row { grid-template-columns: 20px minmax(0, 1fr) }
+  .ib-row .wk-acts { grid-column: 2 }
+  .ib-t { min-height: 44px }
+  .ib-side { top: auto; left: 0; width: auto }
+  .ib-panel { height: auto; max-height: 75vh; padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; border-radius: var(--radius-md) var(--radius-md) 0 0 }
+  .ib-fold>summary { line-height: 44px }
+}
 /* end Tasks */
 /* Approvals */
 .ap-sec { margin-top: 32px }
