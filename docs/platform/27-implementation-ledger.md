@@ -225,13 +225,27 @@ The Today page moved to its own file, loaded when opened, to keep the start with
 - The last workspace is remembered on the device, not on the account.
 
 **Gaps**
-- The inbox still has its earlier groups. Slice 10 changes them.
+- The inbox still has its earlier groups. Slice 11 changes them.
 - A menu hides nothing by role. It is not access control.
 
 **To go back**: build without the switch.
 
+## Slice 10: the workspaces' first pages read well (31 December 2026, built, switched off)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| UX-OV-1 to 4 | UI-02 | `monitor/lead.mjs` (the opening sentences), `site/app/overview-head.js`, `command.js` | `monitor/lead.test.mjs`, `tools/checks/pages/spacepages.cjs` | Verified in four demos and on test customers' sites |
+| UX-OV-5, five people | UI-02 | none | none | Open: needs people who have not seen Halberd |
+| A list that could not be read is named, and never counted as 0 | UI-02, CDD-4 | `site/app/areas.js`, `business-page.js` | the same check, with one list and then every list failing | Verified in the demo |
+| 40 orders, long names, the dark look, a phone | UI-02 | the first page of each workspace | the same check, with contrast measured on both looks | Verified on test data |
+
+**Gaps**
+- The first figure and the sentence cover the last 7 days. The plan asks for this shift, and no plan by shift is kept yet.
+- What could stop the rest of the shift is not on the Overview yet.
+- Contrast is measured on the first page of each workspace only.
+
 ## Next step
 
 1. Slices 7 and 8 on the live site, once approved. Slice 7 also changes the live database.
-2. The four workspaces: the owner turns them on when ready.
+2. The four workspaces (slices 9 and 10): the owner turns them on when ready.
 3. Next to build: the inbox's six groups and one freshness rule. Then holds that stop work; roles made safe; customers and the job record; the right person at each step.

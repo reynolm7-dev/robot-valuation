@@ -755,7 +755,7 @@ addEventListener('keydown', e => {
 const CMD = commandPages({ still, state, page, unreadNote, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, orderPlan, whyHours, home: homePage, busy, say, saveSettings, openJump, siteLog: () => siteLog(), tlNow: () => tlNow(),
   // The Tasks store and the rest of what the inbox is made from (command.js siteInbox), saved the way Tasks saves it.
   workView: kit => workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }), inboxMore, closedProblems,
-  markWaiting, areas: input => areas?.areaItems(input) || {}, work: () => state.data.settings.work || [], saveWork: (change, note) => saveList(state.data, 'work', change, note), myName });
+  markWaiting, areas: input => { const got = areas?.areaItems(input) || {}; return got.areas || areasIn !== state.data || !state.data ? got : { missed: ['Orders', 'quality', 'approvals', 'the other lists'] }; }, work: () => state.data.settings.work || [], saveWork: (change, note) => saveList(state.data, 'work', change, note), myName });
 // Old addresses keep working: each opens the section it now belongs to.
 export const to = h => () => { location.replace(h); };
 // The count beside Tasks in the menu: everything in the inbox that needs someone.

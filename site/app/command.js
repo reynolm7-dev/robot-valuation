@@ -23,6 +23,7 @@ import { addTask, dismiss, taskOn, bringBack } from './engine/work.js';
 import { serviceRow } from './engine/insights.js';
 import { inbox, countsText, findItem, itemOn } from './engine/inbox.js';
 import { nextStep } from './engine/nextstep.js';
+import { spaceHead } from './overview-head.js';
 import { findingHref, issueKey } from './engine/steps.js';
 import { stepHtml, soFar, runStep, where, reasonForm, bindReason } from './work-page.js';
 
@@ -382,7 +383,7 @@ function overviewPage() {
   // The Tasks store's view, worked out once for the figure, Needs you and the suggestions.
   const kit = agentKit(), box = siteInbox(kit), tasks = { open: box.view.open.length }; H.markWaiting(box.counts);
   const fig = (href, v, k, how, sig = '') => `<a class="kf${sig ? ` ${sig}` : ''}" href="${href}" data-tip="${esc(how)}"><b>${v}</b><span>${k}</span></a>`;
-  const figs = [
+  const figs = __WORKSPACES__ ? '' : [
     robotFig(fig, robots),
     out != null ? fig('#/production', pc(out), lines.length ? 'output against target, 7 days' : 'parts against a normal week', lines.length ? 'Units from the last robot on each line against its target, over the last 7 days.' : robots.length > 1 ? 'Parts from the last robot on the line against its normal days.' : 'Its parts against its normal days.', sigOf(out, 0.95, 0.85) === 'act' ? 'act' : '') : '',
     G.uptime != null ? fig('#/intelligence', pc(G.uptime), 'uptime, 7 days', HEADLINE.uptime.how) : '',
@@ -412,22 +413,24 @@ function overviewPage() {
   // Needs you: the site's inbox (engine/inbox.js), the same items and counts as Today and Tasks. A robot's worst problem picks
   // the robot on the floor; anything else opens its own page.
   const needHtml = () => { const B = siteInbox(kit); H.markWaiting(B.counts);
+    const five = __WORKSPACES__ ? [...B.action, ...B.review, ...B.approval].slice(0, 5) : null;   // the inbox's first five, as it has them
     const top = new Set(issues.map(i => issueKey(i.id)));
     const row = i => { const body = `${mkSvg(i.sev)}<span><b>${esc(i.name || i.title)}</b>${i.name ? `<span>${esc(i.title)}</span>` : ''}<span class="small muted">${esc(i.checking || i.task ? (i.fact || '').replace(/\.$/, '') : i.fact || '')}${i.checking ? '. Halberd is checking the repair' : i.task ? `. ${i.owner ? `With ${esc(i.owner)}` : 'Task open, no owner yet'}` : ''}</span></span><span class="vh">, ${SEV[i.sev]}</span>`;
-      return i.source === 'fixed' ? `<li class="nyfixed"><span><b>${esc(i.title)}</b><span class="small muted">${esc(i.fact)}</span></span><button type="button" class="secondary nyclose" data-closetask="${esc(i.task.id)}">Close task</button></li>`
-        : i.check && top.has(i.id) ? `<li><button type="button" class="nyi" data-pick="${esc(i.subject)}">${body}</button></li>` : `<li><a class="nyi" href="${esc(i.href || '#/tasks')}">${body}</a></li>`; };
+      const at = __WORKSPACES__ ? ` data-item="${esc(i.id)}"` : '';
+      return i.source === 'fixed' ? `<li class="nyfixed"${at}><span><b>${esc(i.title)}</b><span class="small muted">${esc(i.fact)}</span></span><button type="button" class="secondary nyclose" data-closetask="${esc(i.task.id)}">Close task</button></li>`
+        : i.check && top.has(i.id) ? `<li${at}><button type="button" class="nyi" data-pick="${esc(i.subject)}">${body}</button></li>` : `<li${at}><a class="nyi" href="${esc(i.href || '#/tasks')}">${body}</a></li>`; };
     // The first six are shown, the most urgent first; the rest with one press.
-    const main = [...B.action, ...B.review], few = ovView.more || main.length <= 7 ? main : main.slice(0, 6), rest = main.length - few.length;
+    const main = [...B.action, ...B.review], few = five ? five.filter(i => !B.approval.includes(i)) : ovView.more || main.length <= 7 ? main : main.slice(0, 6), rest = main.length - few.length;
     const part = (w, list) => list.length ? `<h3 class="nyh">${w}</h3><ul class="nylist">${list.map(row).join('')}</ul>` : '';
-    const list = part('To act on', few.filter(i => B.action.includes(i))) + part('To review', few.filter(i => B.review.includes(i))) + (rest ? `<p class="nymore"><button type="button" class="linkbtn" id="ovMore">Show ${num(rest)} more</button></p>` : '');
-    const sg = B.approval.slice(0, 3), asks = sg.filter(x => x.source !== 'george');   // a purchase request is answered on Stock
-    const sh = sg.length ? `<h3 class="nyh">To approve</h3>${asks.length ? `<ul class="nylist">${asks.map(row).join('')}</ul>` : ''}${asks.length === sg.length ? '' : `<ul class="nylist nysugg">${sg.map((x, k) => x.source !== 'george' ? '' : `<li class="nys" data-sk="${k}"><p class="nyst"><b>${esc(x.next || x.title)}</b>${x.next ? `<span class="small muted">${esc(x.title)}</span>` : ''}</p>
+    const list = part('To act on', few.filter(i => B.action.includes(i))) + part('To review', few.filter(i => B.review.includes(i))) + (rest && !five ? `<p class="nymore"><button type="button" class="linkbtn" id="ovMore">Show ${num(rest)} more</button></p>` : '');
+    const sg = five ? five.filter(i => B.approval.includes(i)) : B.approval.slice(0, 3), asks = sg.filter(x => x.source !== 'george');   // a purchase request is answered on Stock
+    const sh = sg.length ? `<h3 class="nyh">To approve</h3>${asks.length ? `<ul class="nylist">${asks.map(row).join('')}</ul>` : ''}${asks.length === sg.length ? '' : `<ul class="nylist nysugg">${sg.map((x, k) => x.source !== 'george' ? '' : `<li class="nys" data-sk="${k}"${__WORKSPACES__ ? ` data-item="${esc(x.id)}"` : ''}><p class="nyst"><b>${esc(x.next || x.title)}</b>${x.next ? `<span class="small muted">${esc(x.title)}</span>` : ''}</p>
 <div class="nyswhy" id="nysWhy${k}" hidden><p class="small">${esc(x.fact || 'From the findings on this robot.')}</p></div>
 <div class="nysact"><button type="button" class="secondary nysok" data-sok="${k}">Approve</button><button type="button" class="quiet nysedit" data-sedit="${k}">Change</button><button type="button" class="quiet nysno" data-sno="${k}">Dismiss</button><button type="button" class="linkbtn nyswhyb" aria-expanded="false" aria-controls="nysWhy${k}" data-swhy="${k}">Why</button></div></li>`).join('')}</ul>
 <p class="small muted nysnote">George suggests; approving makes a task for a person. Nothing is sent to a machine.</p>`}` : '';
     ovView.sugg = sg;
     const calm = main.length ? '' : learnNote(robots) ? `<p class="small">${learnNote(robots)}</p>` : B.hand.length ? '' : `<p class="small">${allWell(all, lines.length, orderPlan().S.rows.length)}</p>`;
-    return `<h2>Needs you</h2>${B.counts.total ? `<p class="small nycount" data-inbox="${countsText(B.counts)}">${countsText(B.counts)}${soFar()}</p>` : ''}${calm}${list}${sh}${part('In hand', B.hand)}`; };
+    return `<h2>Needs you</h2>${B.counts.total ? `<p class="small nycount" data-inbox="${countsText(B.counts)}">${countsText(B.counts)}${soFar()}</p>` : ''}${calm}${list}${sh}${five ? `<p class="nymore"><a href="#/tasks">${B.counts.total > five.length ? `See all ${num(B.counts.total)} in the Inbox` : 'Open the Inbox'}</a></p>` : part('In hand', B.hand)}`; };
   // The plan's margin: the robot picked, the moves so far, Try and Make task. Try's result is simulated and drawn dashed.
   const crit = issues.filter(i => i.sev === 'crit');
   const planHtml = () => { const mv = Object.entries(ovView.moves), r = byId.get(ovView.sel), it = r && PL.layout.items.find(i => i.id === r.id);
@@ -483,9 +486,10 @@ ${r.kind !== 'machine' ? '<div id="ovSim" class="fpsim"></div>' : ''}
 <p class="prow"><a class="btn secondary" href="${r.href}">Open its record</a></p>`; };
   const shift = shiftAt(end), where = `${esc(state.data.name || 'Your site')}${shift ? `, ${esc(shift)} shift` : ''}, at ${esc(H.when(end * 1000))}`;
   let log = []; try { log = H.siteLog?.() || []; } catch { /* the strip is extra */ }
-  H.page(`${horizon('overview', { title: 'Overview', where, plan: ovView.plan, lens: ovView.lens })}
-<div class="kfigs" role="group" aria-label="Key figures">${figs}</div>${H.unreadNote(G)}
-<div class="floorhome${ovView.panel && ovView.sel ? ' paneled' : ''}" id="ovHome"><div class="floorcol"><div class="floorbox${ovView.fadeIn ? ' lensin' : ''}${ovView.planIn ? ' planin' : ''}${planOn ? ' planning' : ''}" id="ovFloor">${floorSvg}${cardHtml()}${insetHtml()}</div>
+  const top = __WORKSPACES__ ? spaceHead({ all, box, out, target: lines.length > 0, end, where, plan: ovView.plan, lens: ovView.lens, note: H.unreadNote(G), H }) : { head: `${horizon('overview', { title: 'Overview', where, plan: ovView.plan, lens: ovView.lens })}
+<div class="kfigs" role="group" aria-label="Key figures">${figs}</div>${H.unreadNote(G)}`, floor: '' };
+  H.page(`${top.head}
+<div class="floorhome${ovView.panel && ovView.sel ? ' paneled' : ''}" id="ovHome"><div class="floorcol">${top.floor}<div class="floorbox${ovView.fadeIn ? ' lensin' : ''}${ovView.planIn ? ' planin' : ''}${planOn ? ' planning' : ''}" id="ovFloor">${floorSvg}${cardHtml()}${insetHtml()}</div>
 ${!planOn && L.key ? `<p class="small floornote">${L.key}</p>` : ''}${planOn ? `<p class="small muted floornote">The floor as a drawing, with the width of each area in the front row${layout.own ? '' : ', as Halberd drew it from your equipment list: draw your own floor plan on <a href="#/map">Map</a> for its real sizes'}. Drag a robot to another area to propose a move.</p>` : floorAbout(layout)}
 ${dayStrip(log, end, tz)}</div>
 <div class="nymargin" id="ovMargin" role="region" aria-label="Needs you and details" aria-live="polite">${ovView.panel && ovView.sel ? panelHtml() : marginHtml()}</div></div>`, 'overview', 'wide', '#ovFloor');
@@ -602,7 +606,7 @@ ${dayStrip(log, end, tz)}</div>
   document.querySelectorAll('.tsmark').forEach(m => { const go = () => { const id = m.dataset.tl; if (id && document.querySelector(`#ovFloor .fv-item[data-id="${CSS.escape(id)}"]`)) { ovView.sel = null; pick(id); } else location.hash = m.dataset.href.slice(1); };
     m.onclick = go; m.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   bind();
-  document.getElementById('hzAsk').onclick = () => H.openJump?.();
+  if (!__WORKSPACES__) document.getElementById('hzAsk').onclick = () => H.openJump?.();
   document.getElementById('hzPlan').onclick = () => setPlan(!ovView.plan);
   // A lens changes what the floor shows, in place: drawn at once and faded in over 120 ms (about 240 ms in all on the
   // mixed demo), the selection kept.
@@ -672,7 +676,8 @@ export function siteInbox(kit = agentKit()) {
     fact: r.end ? `Finishes ${day(r.end)}, due ${day(r.due)}` : `${plan.pace.rate > 0 ? 'Does not fit the plan' : 'Nothing is being made'}, due ${day(r.due)}` }));
   const lines = kit.lines.filter(L => L.share != null && L.share < 0.95).map(L => ({ id: L.id, sev: L.share < 0.85 ? 'crit' : 'warn', href: '#/production', fact: `${num(L.done)} of ${num(L.target)} units in 7 days` }));
   const input = { issues: floorIssues(all, true), orders, lines, services: view.followups.filter(f => f.subject), suggestions: view.approval, work: H.work(), ...more, skip: H.closedProblems(), now: Math.floor(Date.now() / 1000) };
-  return { ...inbox({ ...input, ...H.areas(input) }), view, orders };
+  const got = H.areas(input);
+  return { ...inbox({ ...input, ...got }), view, orders, missed: got.missed || [] };
 }
 // ---- The next step, as every page places it ------------------------------------------------------------------------
 // The one main step for a robot or machine, as its panels and record draw it. href: its full record.

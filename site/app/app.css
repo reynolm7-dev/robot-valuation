@@ -3493,8 +3493,17 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 .biz-figs .kf { padding: 14px 16px }
 .biz-figs .kf:first-child { padding-left: 0 }
 .biz-figs .kf+.kf { border-left: 1px solid var(--hairline) }
-.biz-wait { font: 500 var(--fs-body)/1.6 var(--font-sans); color: var(--ink-muted) }
-.biz-figs .kf b { font-size: var(--fs-h2) }
+.ws-wait { font: 500 var(--fs-body)/1.6 var(--font-sans); color: var(--ink-muted) }
+.biz-figs { grid-auto-columns: auto; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) }
+.biz-figs { align-items: stretch }
+.biz-figs .kf.biz-first b { font-size: var(--fs-metric) }
+.biz-two table.ftable td:first-child>a { white-space: normal; overflow-wrap: anywhere }
+.ov-head .plead { max-width: 44em }
+.ws-missed { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px }
+.ws-missed svg { flex: none; width: 18px; height: 18px }
+.floor-by { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; margin: 0 0 8px; font-size: var(--fs-small) }
+.floorcol .kfigs { margin-top: 0 }
+.plead a { overflow-wrap: anywhere }
 .biz-next li { justify-content: flex-start; gap: 10px }
 .biz-next b { white-space: normal }
 .biz-two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px; margin-top: 28px }
@@ -3509,6 +3518,8 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
   .ws-art img { max-width: 84px; max-height: 84px }
   .ws-words b { font-size: 26px }
   .ws-words span { font-size: var(--fs-body) }
+  .crumbs-same { display: none }
+  .biz-figs { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .biz-figs .kf:nth-child(odd) { padding-left: 0; border-left: 0 }
   .biz-figs .kf:nth-child(n+3) { border-top: 1px solid var(--hairline) }
 }
