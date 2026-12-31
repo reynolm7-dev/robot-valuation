@@ -30,7 +30,7 @@ export let H = null;   // helpers from app.js, set once by commandPages()
 export const DAY = 86400;
 export const esc = s => H.esc(s);
 export const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
-export const num = v => Math.round(v).toLocaleString('en-IE');
+export const num = v => v == null ? 'n/a' : Math.round(v).toLocaleString('en-IE');
 export const hrs = m => `${(m / 60).toFixed(m < 600 ? 1 : 0)} h`;
 export const LEVEL = { act: 'Act now', watch: 'Watch', ok: 'OK', learning: 'Learning' };
 

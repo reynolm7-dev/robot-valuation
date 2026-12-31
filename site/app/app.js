@@ -33,7 +33,7 @@ import { lineOf, bottleneck } from './engine/line.js';
 import { parseCsv, traceParts, qualityLink } from './engine/parts.js';
 import { downtime, weekStats, weekOnWeek, goals, lostHours, serviceDue, hasService } from './engine/insights.js';
 import { byMachine, analyseMachine } from './engine/machines.js';
-import { wins, jobProgress, partsBetween, cycleStarts, trialScore } from './engine/business.js';
+import { wins, jobProgress, partsBetween, partsRead, cycleStarts, trialScore } from './engine/business.js';
 import { orderBook, pace } from './engine/schedule.js';
 import { rateFactor } from './engine/sim.js';
 import { eventLog } from './engine/timeline.js';
@@ -471,7 +471,7 @@ function startPage() {
 export const outputRobot = () => state.robots.at(-1);
 let ends = {};   // read once for the robots as loaded: a refresh makes a new list
 export const dataEnd = () => (ends.of === state.robots ? ends : ends = { of: state.robots, at: Math.max(0, ...state.robots.flatMap(r => r.hours.map(h => Date.parse(h.periodTo || h.periodFrom) / 1000)).filter(Number.isFinite)) }).at;
-export const num = v => Math.round(v).toLocaleString('en-IE');
+export const num = v => v == null ? 'n/a' : Math.round(v).toLocaleString('en-IE');   // nothing known is never 0
 export const ppc = () => state.site.partsPerCycle || 1;
 export const eurPart = () => +state.data.settings.eurPerPart > 0 ? +state.data.settings.eurPerPart : null;
 const eurStop = () => +state.data.settings.eurPerStoppedHour > 0 ? +state.data.settings.eurPerStoppedHour : null;
@@ -671,16 +671,16 @@ function railBars(bs, label, { W = 320, H = 132 } = {}) {
 }
 function outputSection() {
   const p = homeView.period, sp = periodSpan(p), out = outputRobot(), ep = eurPart(), n = ppc(), site = state.site, tz = site.timezone;
-  const parts = partsBetween(out.hours, sp.from, sp.to, n), first = Math.min(...out.hours.map(h => Date.parse(h.periodFrom) / 1000));
-  const prev = first <= sp.prev[0] + 3600 ? partsBetween(out.hours, sp.prev[0], sp.prev[1], n) : null;
-  const delta = prev ? `<span class="delta ${parts >= prev ? 'up' : 'down'}">${parts >= prev ? '+' : '−'}${Math.abs(Math.round((parts / prev - 1) * 100))}%</span> against ${esc(sp.vs)} (${num(prev)} parts)` : `Nothing to set it against yet: no data for ${esc(sp.vs)}.`;
+  const parts = partsRead(out.hours, sp.from, sp.to, n), first = Math.min(...out.hours.map(h => Date.parse(h.periodFrom) / 1000));
+  const prev = first <= sp.prev[0] + 3600 ? partsRead(out.hours, sp.prev[0], sp.prev[1], n) : null;
+  const delta = parts == null ? 'No readings came in this period.' : prev ? `<span class="delta ${parts >= prev ? 'up' : 'down'}">${parts >= prev ? '+' : '−'}${Math.abs(Math.round((parts / prev - 1) * 100))}%</span> against ${esc(sp.vs)} (${num(prev)} parts)` : `Nothing to set it against yet: no data for ${esc(sp.vs)}.`;
   const hm = t => new Date(t * 1000).toLocaleTimeString('en-IE', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
   const dd = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
   const bs = sp.step === 'hour'
-    ? Array.from({ length: 24 }, (_, k) => { const a = sp.from + k * 3600, v = a < sp.to ? partsBetween(out.hours, a, Math.min(sp.to, a + 3600), n) : null;
-        return { parts: v, tip: `${hm(a)}, ${v == null ? 'still to come' : `${num(v)} parts`}`, tick: k % 6 === 0 ? hm(a) : '' }; })
-    : Array.from({ length: sp.days }, (_, k) => { const a = dayStartOf(sp.from + k * 86400 + 43200), b = Math.min(sp.to, dayStartOf(a + 86400 + 43200)), v = partsBetween(out.hours, a, b, n);
-        return { parts: v, tip: `${dd(a)}, ${num(v)} parts`, tick: k === 0 || k === sp.days - 1 || (sp.days > 7 && k === sp.days >> 1) ? new Date(a * 1000).toLocaleDateString('en-IE', { timeZone: tz, day: 'numeric', month: 'short' }) : '' }; });
+    ? Array.from({ length: 24 }, (_, k) => { const a = sp.from + k * 3600, v = a < sp.to ? partsRead(out.hours, a, Math.min(sp.to, a + 3600), n) : null;
+        return { parts: v, tip: `${hm(a)}, ${a >= sp.to ? 'still to come' : v == null ? 'no readings' : `${num(v)} parts`}`, tick: k % 6 === 0 ? hm(a) : '' }; })
+    : Array.from({ length: sp.days }, (_, k) => { const a = dayStartOf(sp.from + k * 86400 + 43200), b = Math.min(sp.to, dayStartOf(a + 86400 + 43200)), v = partsRead(out.hours, a, b, n);
+        return { parts: v, tip: `${dd(a)}, ${v == null ? 'no readings' : `${num(v)} parts`}`, tick: k === 0 || k === sp.days - 1 || (sp.days > 7 && k === sp.days >> 1) ? new Date(a * 1000).toLocaleDateString('en-IE', { timeZone: tz, day: 'numeric', month: 'short' }) : '' }; });
   const q = signedOff(state.data.settings.signoffs, sp.from, sp.to);
   // Parts by shift, from each cycle's start hour; cycles outside every shift go under "Outside shifts".
   const by = new Map();
@@ -689,13 +689,13 @@ function outputSection() {
   const run = state.robots.map(r => ({ r, h: r.hours.filter(h => { const a = Date.parse(h.periodFrom) / 1000; return a >= sp.from && a < sp.to; })
     .reduce((t, h) => t + (h.summary?.productiveShare || 0) * (h.summary?.poweredMinutes || 0) / 60, 0) })).sort((a, b) => b.h - a.h).slice(0, 3);
   return `<div class="sechead"><h2 class="plainh">Output</h2><label class="rpick">Period <select id="homePeriod">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}"${k === String(p) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label></div>
-<div class="cards c211"><div><h2>Parts made</h2><div class="rtot"><span class="hbig">${num(parts)}</span><span class="hunit">parts</span>${ep ? `<span class="rval">${eur(parts * ep)}</span>` : ''}</div>
+<div class="cards c211"><div><h2>Parts made</h2><div class="rtot"><span class="hbig">${num(parts)}</span><span class="hunit">parts</span>${ep && parts != null ? `<span class="rval">${eur(parts * ep)}</span>` : ''}</div>
 <p class="small">${delta}</p>
 ${bs.some(b => b.parts) ? railBars(bs, `Parts made each ${sp.step}, ${PERIODS[p].toLowerCase()}`, { W: 600, H: 170 }) : '<p class="small muted">No parts counted in this period.</p>'}
 <p class="small muted cardfoot">Counted at ${esc(countedAt(nameOf(out), state.robots.length))}${n > 1 ? `, ${n} parts a cycle` : ''}.${ep ? ` Valued at €${ep.toFixed(2)} a part.` : ' <a href="#/settings">Say what a part is worth</a> to see euro.'}</p></div>
 <div><h2>Breakdown</h2><dl class="hkv"><dt>Counted by Halberd</dt><dd>${num(parts)}</dd>
 <dt>Scrap at sign-off</dt><dd>${q ? `−${num(q.scrap)}` : '<a href="#/shifts">None yet</a>'}</dd>
-<dt class="rtotal">Good parts</dt><dd class="rtotal">${num(parts - (q?.scrap || 0))}</dd></dl>
+<dt class="rtotal">Good parts</dt><dd class="rtotal">${num(parts == null ? null : parts - (q?.scrap || 0))}</dd></dl>
 <p class="small muted cardfoot">${q ? `Scrap from ${q.shifts} shift sign-off${q.shifts === 1 ? '' : 's'} in this period.` : 'No shift signed off in this period, so no scrap is taken off.'}</p></div>
 <div><h2>Where it ran</h2><h3 class="minih">By shift</h3>${site.noShifts ? '<p class="small muted"><a href="#/settings/setShifts">Set your shifts</a> to split output by shift.</p>' : shifts.length ? `<ul class="rlist">${shifts.map(([k, v]) => `<li><span>${esc(k)}</span><b>${num(v)} <span class="small muted">${Math.round(v / parts * 100)}%</span></b></li>`).join('')}</ul>` : '<p class="small muted">No parts counted in this period.</p>'}
 <h3 class="minih">Longest running</h3><ul class="rlist">${run.map(x => `<li><span><a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a></span><b>${x.h.toFixed(1)} h${hrs > 0 ? ` <span class="small muted">${Math.round(x.h / hrs * 100)}%</span>` : ''}</b></li>`).join('')}</ul></div></div>`;
@@ -769,10 +769,13 @@ export function scoreSpan(robots, from, end, { factory = false, check = false } 
   const fleet = state.data.fleet, fx = fleet ? fleetTally(fleet.robots.map(R => ({ hours: fleet.hours.filter(h => h.id === R.id) })), { from, to: end, cfg: state.site }) : null;
   const so = signedOff(state.data.settings.signoffs, from, end), good = (so?.good || 0) + (fx?.good || 0), scrap = (so?.scrap || 0) + (fx?.scrap || 0);
   const out = outputRobot(), h = headline(fx ? addTallies([x, fx]) : x, { eurPerKwh: kwh, eurPerPart: eurPart(), eurPerStoppedHour: eurStop(), quality: good + scrap ? { good, scrap } : null, outputParts: partsBetween(out.hours, from, end, ppc()) });
+  // With no reading from the robot the output is counted at, how many it made is not known, whatever the others did.
   // Downtime for the factory is counted where output is: at the last robot on the line.
   const line = headline(tally([out], { from, to: end, cfg: state.site, partsPerCycle: ppc() }), { eurPerPart: eurPart(), eurPerStoppedHour: eurStop() });
-  return { ...h, lostHours: line.lostHours, lostParts: line.lostParts, downtimeCost: line.downtimeCost };
+  return { ...h, output: partsRead(out.hours, from, end, ppc()), lostHours: line.lostHours, lostParts: line.lostParts, downtimeCost: line.downtimeCost };
 }
+// The planned hours a figure strip counts as down because no reading came for them, in words; nothing when every hour came.
+export const unreadNote = h => { const n = Math.round(h?.unreadHours || 0); return n ? `<p class="small muted">No readings came for ${num(n)} planned ${n === 1 ? 'hour' : 'hours'} of this period, so what happened then is not known. ${n === 1 ? 'It counts' : 'They count'} as not running here.</p>` : ''; };
 export const pct = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
 export const scoreVal = (k, h) => k === 'output' ? num(h.output) : k === 'downtimeCost' ? (h.downtimeCost != null ? eur(h.downtimeCost) : h.lostHours != null ? `${num(Math.round(h.lostHours))} h` : 'n/a') : pct(h[k]);
 // The change for a figure strip: "+3% on the period before", or "Level with the period before".

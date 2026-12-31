@@ -28,26 +28,30 @@ function hoursFrom(from, to, cfg) {
   const h0 = Math.floor(from / HOUR) * HOUR, planned = [];
   for (let h = h0; h < to; h += HOUR) if (plannedAt(h, cfg)) planned.push(h);
   const count = first => {
-    if (first == null) return { planned: 0, clock: 0 };
+    if (first == null) return { planned: 0, clock: 0, hours: [] };
     const start = Math.max(h0, Math.floor(first / HOUR) * HOUR);
-    return { planned: planned.filter(h => h >= start).length, clock: Math.max(0, Math.ceil((to - start) / HOUR)) };
+    const own = planned.filter(h => h >= start);
+    return { planned: own.length, hours: own, clock: Math.max(0, Math.ceil((to - start) / HOUR)) };
   };
   return { planned: new Set(planned), count };
 }
 // The same for each robot, by the shifts that robot works; worked out once for each set of shifts.
 function hoursEach(from, to, cfg) { const had = new Map(); return hours => { const own = shiftsFor(hours, cfg); if (!had.has(own)) had.set(own, hoursFrom(from, to, own)); return had.get(own); }; }
 
+const unread = (planned, ts) => { const had = new Set(ts.map(x => Math.floor(x / HOUR) * HOUR)); return planned.filter(h => !had.has(h)).length; };
+
 // One robot (or several, added together) over [from, to). cfg from siteSettings(); signoffs from Settings.
-// Returns the parts the five numbers are made of, then the numbers.
+// Returns the parts the five numbers are made of, then the numbers. unreadHours: the planned hours no reading came for. They count as
+// down, so whoever shows the figure can say how many there were; a robot with no reading in the whole period is not known (headline).
 export function tally(robots, { from, to, cfg, partsPerCycle = 1 }) {
   const of = hoursEach(from, to, cfg);
-  let plannedHours = 0, clockHours = 0;
+  let plannedHours = 0, clockHours = 0, unreadHours = 0;
   let cycles = 0, running = 0, runningPlanned = 0, idealS = 0, robotsWithData = 0, safetyStops = 0, wh = 0, whKnown = false;
   const restarts = [];
   for (const r of robots) {
     const { planned, count } = of(r.hours), own = [], hs = (r.hours || []).filter(h => { const x = t(h); return x >= from && x < to; });
     if (hs.length) robotsWithData++;
-    const c = count(firstOf((r.hours || []).map(t))); plannedHours += c.planned; clockHours += c.clock;
+    const c = count(firstOf((r.hours || []).map(t))); plannedHours += c.planned; clockHours += c.clock; unreadHours += unread(c.hours, hs.map(t));
     for (const h of hs) for (const c of h.summary?.cycles || []) own.push(Array.isArray(c) ? c[1] : c.seconds);
     const ideal = cfg?.target || quantile(own, 0.25);
     for (const h of hs) {
@@ -59,7 +63,7 @@ export function tally(robots, { from, to, cfg, partsPerCycle = 1 }) {
     for (const e of r.events || []) if (e.at >= from && e.at < to && !/program/i.test(e.kind || '')) { const sec = stopStory(e).seconds; if (sec != null) restarts.push(sec); }
   }
   const n = robots.length;
-  return { safetyStops, restarts, energyKwh: whKnown ? wh / 1000 : null, robots: n, robotsWithData, plannedHours, clockHours, runningHours: running, runningPlannedHours: runningPlanned,
+  return { safetyStops, restarts, energyKwh: whKnown ? wh / 1000 : null, robots: n, robotsWithData, plannedHours, clockHours, unreadHours, runningHours: running, runningPlannedHours: runningPlanned,
     cycles, parts: cycles * (partsPerCycle || 1), idealSeconds: idealS };
 }
 
@@ -68,12 +72,12 @@ export function tally(robots, { from, to, cfg, partsPerCycle = 1 }) {
 // a task; output is tasks done; quality comes from tasks done first time.
 export function fleetTally(robots, { from, to, cfg }) {
   const of = hoursEach(from, to, cfg);
-  let plannedHours = 0, clockHours = 0;
+  let plannedHours = 0, clockHours = 0, unreadHours = 0;
   let running = 0, runningPlanned = 0, cycles = 0, good = 0, scrap = 0, idealS = 0, robotsWithData = 0, safetyStops = 0, wh = 0, whKnown = false;
   for (const r of robots) {
     const { planned, count } = of(r.hours), hs = (r.hours || []).filter(h => h.from >= from && h.from < to);
     if (hs.length) robotsWithData++;
-    const c = count(firstOf((r.hours || []).map(h => h.from))); plannedHours += c.planned; clockHours += c.clock;
+    const c = count(firstOf((r.hours || []).map(h => h.from))); plannedHours += c.planned; clockHours += c.clock; unreadHours += unread(c.hours, hs.map(h => h.from));
     const pace = hs.filter(h => h.work > 0 && h.done + h.failed > 0).map(h => h.work * 60 / (h.done + h.failed));
     const ideal = quantile(pace, 0.25);
     for (const h of hs) {
@@ -84,23 +88,27 @@ export function fleetTally(robots, { from, to, cfg }) {
     }
   }
   const n = robots.length;
-  return { safetyStops, restarts: [], energyKwh: whKnown ? wh / 1000 : null, robots: n, robotsWithData, plannedHours, clockHours,
+  return { safetyStops, restarts: [], energyKwh: whKnown ? wh / 1000 : null, robots: n, robotsWithData, plannedHours, clockHours, unreadHours,
     runningHours: running, runningPlannedHours: runningPlanned, cycles, parts: cycles, idealSeconds: idealS, good, scrap };
 }
 
 // Several tallies added together, so a group of robots of any kind gets its numbers from the same arithmetic.
 export function addTallies(list) {
-  const out = { safetyStops: 0, restarts: [], energyKwh: null, robots: 0, robotsWithData: 0, plannedHours: 0, clockHours: 0, runningHours: 0, runningPlannedHours: 0, cycles: 0, parts: 0, idealSeconds: 0 };
+  const out = { safetyStops: 0, restarts: [], energyKwh: null, robots: 0, robotsWithData: 0, plannedHours: 0, clockHours: 0, unreadHours: 0, runningHours: 0, runningPlannedHours: 0, cycles: 0, parts: 0, idealSeconds: 0 };
   for (const x of list) {
-    for (const k of ['safetyStops', 'robots', 'robotsWithData', 'plannedHours', 'clockHours', 'runningHours', 'runningPlannedHours', 'cycles', 'parts', 'idealSeconds']) out[k] += x[k] || 0;
+    for (const k of ['safetyStops', 'robots', 'robotsWithData', 'plannedHours', 'clockHours', 'unreadHours', 'runningHours', 'runningPlannedHours', 'cycles', 'parts', 'idealSeconds']) out[k] += x[k] || 0;
     out.restarts.push(...(x.restarts || []));
     if (x.energyKwh != null) out.energyKwh = (out.energyKwh || 0) + x.energyKwh;
   }
   return out;
 }
 
+const NOT_KNOWN = Object.fromEntries(['output', 'uptime', 'utilisation', 'oee', 'availability', 'performance', 'quality', 'lostHours', 'lostParts', 'downtimeCost', 'safetyStops', 'mtbf', 'mtbfAtLeast', 'mttr', 'energyKwh', 'kwhPerPart',
+  'energyCost', 'energyCostPerPart'].map(k => [k, null]).concat([['oeeWithQuality', false], ['restartsSeen', 0]]));
 // The five numbers from a tally. quality: { good, scrap } from sign-offs in the period, or null.
 export function headline(x, { eurPerPart = null, eurPerStoppedHour = null, quality = null, outputParts = null, eurPerKwh = null } = {}) {
+  // No reading from any robot in the period: nothing is known, which is not the same as nothing made.
+  if (x.robots > 0 && x.robotsWithData === 0) return { ...NOT_KNOWN, unreadHours: x.unreadHours };
   if (!quality && x.good != null && x.good + x.scrap > 0) quality = { good: x.good, scrap: x.scrap };
   const uptime = x.plannedHours ? Math.min(1, x.runningPlannedHours / x.plannedHours) : null;
   const performance = x.runningHours > 0 && x.idealSeconds > 0 ? Math.min(1, x.idealSeconds / (x.runningHours * 3600)) : null;
@@ -111,7 +119,7 @@ export function headline(x, { eurPerPart = null, eurPerStoppedHour = null, quali
   const lostHours = Math.max(0, x.plannedHours - x.runningPlannedHours);
   const lostParts = perHour != null ? lostHours * perHour : null;
   return {
-    output: outputParts ?? x.parts,
+    unreadHours: x.unreadHours, output: outputParts ?? x.parts,
     uptime, utilisation: x.clockHours ? Math.min(1, x.runningHours / x.clockHours) : null,
     oee, availability: uptime, performance, quality: q, oeeWithQuality: q != null,
     lostHours, lostParts, downtimeCost: eurPerStoppedHour > 0 ? lostHours * eurPerStoppedHour : lostParts != null && eurPerPart > 0 ? lostParts * eurPerPart : null,

@@ -122,9 +122,11 @@ ${stories.map(s => `<tr><td class="num">${esc(when(s.at))}</td><td>${esc(s.kind)
 // Stops on each date of the 7 x 24 hours up to `end` (seconds), which is what "the last 7 days" means everywhere else, so
 // the days add up to the count beside them. Unless the data ends at midnight that is 8 dates, the first and last of them
 // part days. `dayStart` gives the start of a moment's date in the factory's own time zone.
-export function stopDays(stops, end, dayStart) {
+// hours: the robot's hourly readings, when the caller has them: a day none came for has n null, not known.
+export function stopDays(stops, end, dayStart, hours = null) {
   const from = end - 7 * 86400, days = [];
   for (let t = dayStart(from); t < end; t = dayStart(t + 36 * 3600)) days.push({ t, n: 0 });   // 36 hours on is the next date, however long the day
   for (const s of stops) if (s.at >= from && s.at < end) days.findLast(d => d.t <= s.at).n++;
+  if (hours) { const read = new Set(hours.map(h => dayStart(Date.parse(h.periodFrom) / 1000))); for (const d of days) if (!d.n && !read.has(d.t)) d.n = null; }
   return days;
 }

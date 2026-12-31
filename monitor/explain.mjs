@@ -3,15 +3,16 @@
 //
 // hours: [{ t, planned, work, units, fault, wait, charge, maint }] in minutes and units, for one asset.
 // For each asset, with u = units per running minute:  units = work × u, and
-//   work = planned − fault − wait − charge − maint − other   (other: planned time no recorded reason covers)
+//   work = planned − fault − wait − charge − maint − unread − other   (unread: planned hours no reading came for, so what was
+//   made in them is not known; other: planned time no recorded reason covers)
 // so the change in units splits exactly into
 //   Δplanned × u₀  −  Σ Δloss × u₀  −  Δother × u₀  +  work₁ × Δu   (the last part: running faster or slower).
-export const CAUSES = { planned: 'Planned time', fault: 'Faults', wait: 'Waiting for work', charge: 'Charging', maint: 'Upkeep', other: 'Other lost time', speed: 'Running speed' };
-const LOSS = ['fault', 'wait', 'charge', 'maint'];
+export const CAUSES = { planned: 'Planned time', fault: 'Faults', wait: 'Waiting for work', charge: 'Charging', maint: 'Upkeep', unread: 'No readings', other: 'Other lost time', speed: 'Running speed' };
+const LOSS = ['fault', 'wait', 'charge', 'maint', 'unread'];
 
 function sum(hours, from, to) {
-  const o = { planned: 0, work: 0, units: 0, fault: 0, wait: 0, charge: 0, maint: 0 };
-  for (const h of hours) if (h.t >= from && h.t < to) for (const k in o) o[k] += h[k] || 0;
+  const o = { planned: 0, work: 0, units: 0, fault: 0, wait: 0, charge: 0, maint: 0, unread: 0 };
+  for (const h of hours) if (h.t >= from && h.t < to) { for (const k in o) o[k] += h[k] || 0; if (h.silent) o.unread += h.planned || 0; }
   o.other = o.planned - o.work - LOSS.reduce((n, k) => n + o[k], 0);
   return o;
 }
@@ -39,13 +40,19 @@ export function whatChanged(assets, now, before) {
   const byAsset = rows.map(r => ({ asset: r.asset, now: r.now.units, before: r.before.units, diff: r.diff,
     top: Object.entries(r.parts).filter(([, v]) => Math.sign(v) === Math.sign(r.diff) && Math.abs(v) >= 0.5).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0] || null, parts: r.parts, nowH: r.now, beforeH: r.before }))
     .sort((p, q) => Math.abs(q.diff) - Math.abs(p.diff));
-  return { total: { ...tot, diff, rel }, byAsset, byCause, fresh: fresh.map(x => ({ asset: x.asset, since: first(x) })), text: [...sentences({ diff, rel }, byAsset, byCause, fresh), ...(rows.length ? fresh.map(x => `${x.asset.name} was connected during these two weeks, so it is left out.`) : [])] };
+  return { total: { ...tot, diff, rel }, byAsset, byCause, fresh: fresh.map(x => ({ asset: x.asset, since: first(x) })), text: [...sentences({ diff, rel }, byAsset, byCause, fresh), ...(rows.length ? fresh.map(x => `${x.asset.name} was connected during these two weeks, so it is left out.`) : []), ...quiet(byAsset, now)] };
 }
 
+// The planned hours of this period no reading came for, said once: the count is of what did come.
+function quiet(byAsset, { from, to }) {
+  const xs = byAsset.filter(a => a.nowH.unread >= 30), hours = Math.round(xs.reduce((n, a) => n + a.nowH.unread, 0) / 60), names = xs.map(a => a.asset.name);
+  if (!xs.length) return [];
+  return [`No readings came for ${hours} planned hour${hours === 1 ? '' : 's'} of these ${Math.round((to - from) / 86400)} days at ${names.length > 3 ? `${names.length} robots` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]}. What was made then is not known, so it is not counted.`];
+}
 const n0 = v => Math.round(Math.abs(v)).toLocaleString('en-IE');
 // What a rise or a fall came with, in words: [when it added units, when it took them away].
 const CAME = { planned: ['more planned hours', 'fewer planned hours'], fault: ['less time lost to faults', 'more time lost to faults'], wait: ['less time waiting for work', 'more time waiting for work'],
-  charge: ['less time charging', 'more time charging'], maint: ['less time on upkeep', 'more time on upkeep'], other: ['less other lost time', 'more other lost time'], speed: ['running faster', 'running slower'] };
+  charge: ['less time charging', 'more time charging'], maint: ['less time on upkeep', 'more time on upkeep'], unread: ['fewer hours with no readings', 'more hours with no readings'], other: ['less other lost time', 'more other lost time'], speed: ['running faster', 'running slower'] };
 export const came = (cause, up) => CAME[cause][up ? 0 : 1];
 function sentences(t, byAsset, byCause, fresh) {
   if (!byAsset.length) return [fresh.length ? `${fresh.length === 1 ? fresh[0].asset.name : 'Every robot'} was connected during these two weeks, so there is no full week before this one to compare with.` : 'No planned time in either period, so there is nothing to compare.'];

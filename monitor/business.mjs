@@ -17,6 +17,9 @@ export function cycleStarts(hours, from, to) {
   return out.sort((x, y) => x - y);
 }
 export const partsBetween = (hours, from, to, partsPerCycle = 1) => cycleStarts(hours, from, to).length * (partsPerCycle || 1);
+// Whether any reading came for [from, to), and the parts in it: null when none did, which is not known, never 0.
+export const hasReading = (hours, from, to) => (hours || []).some(h => { const t = Date.parse(h.periodFrom) / 1000; return t < to && t + HOUR > from; });
+export const partsRead = (hours, from, to, partsPerCycle = 1) => hasReading(hours, from, to) ? partsBetween(hours, from, to, partsPerCycle) : null;
 
 // Local midnight on the factory's clock for the day that t falls in (time zones on whole hours, as shifts are).
 export function dayStart(t0, timezone) {

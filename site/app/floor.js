@@ -105,6 +105,7 @@ export function weekTimeline(rows, site) {
   const hh = t => typeof t === 'number' ? t : (([h, m]) => h + (m || 0) / 60)(String(t).split(':').map(Number));
   const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: site.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const localHour = s => { const p = Object.fromEntries(fmt.formatToParts(new Date(s * 1000)).map(x => [x.type, x.value])); return { day: `${p.year}-${p.month}-${p.day}`, h: +p.hour + +p.minute / 60 }; };
+  const named = d => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IE', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
   const L = 150, R = 760, RH = 30, top = 26;
   const X = h => L + (R - L) * Math.max(0, Math.min(1, h / span));
   const head = days.map((d, i) => `<text class="tl-day" x="${(X(i * 24) + 4).toFixed(1)}" y="16">${new Date(d + 'T12:00:00Z').toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })}</text>
@@ -116,13 +117,13 @@ export function weekTimeline(rows, site) {
       const from = hh(sh.from), len = ((hh(sh.to) - from + 24) % 24) || 24, s = days.indexOf(x.day) * 24 + from;
       const a = X(s), b = X(s + len); if (b - a < 0.5) return '';
       const v = x.monitoredHours ? x.producingShare : 0;
-      return `<rect class="tl-shift" x="${a.toFixed(1)}" y="${y + 6}" width="${Math.max(0, b - a - 1).toFixed(1)}" height="${RH - 14}" style="--v:${v.toFixed(2)}"><title>${esc(sh.name)}, ${esc(x.day)}: ${x.monitoredHours ? `${Math.round(v * 100)}% producing` : 'no data'}</title></rect>`;
+      return `<rect class="tl-shift" x="${a.toFixed(1)}" y="${y + 6}" width="${Math.max(0, b - a - 1).toFixed(1)}" height="${RH - 14}" style="--v:${v.toFixed(2)}"><title>${esc(sh.name)}, ${esc(named(x.day))}: ${x.monitoredHours ? `${Math.round(v * 100)}% producing` : 'no data'}</title></rect>`;
     }).join('');
     const stops = r.stops.map(s => {
       const t = localHour(s.at), i = days.indexOf(t.day); if (i < 0) return '';
       const x = X(i * 24 + t.h).toFixed(1);
-      const mark = `<path class="tl-stop" d="M${x},${y + 2} l6,${RH - 10} h-12 z"><title>${esc(s.kind)}, ${esc(t.day)} ${String(Math.floor(t.h)).padStart(2, '0')}:${String(Math.round((t.h % 1) * 60)).padStart(2, '0')}</title></path>`;
-      return s.href ? `<a href="${esc(s.href)}" aria-label="${esc(`${s.kind} on ${t.day}: watch in 3D`)}">${mark}</a>` : mark;
+      const mark = `<path class="tl-stop" d="M${x},${y + 2} l6,${RH - 10} h-12 z"><title>${esc(s.kind)}, ${esc(named(t.day))} ${String(Math.floor(t.h)).padStart(2, '0')}:${String(Math.round((t.h % 1) * 60)).padStart(2, '0')}</title></path>`;
+      return s.href ? `<a href="${esc(s.href)}" aria-label="${esc(`${s.kind} on ${named(t.day)}: watch in 3D`)}">${mark}</a>` : mark;
     }).join('');
     return `<text class="tl-name" x="0" y="${y + RH / 2 + 1}">${esc(r.name)}</text>${shades}${stops}`;
   }).join('');

@@ -34,8 +34,9 @@ export const plannedSpare = (from, to, cfg) => Math.max(0, Math.round(plannedSec
 export function dailyRates(hours, { now, cfg, partsPerCycle = 1 }) {
   if (!hours.length) return null;
   const own = shiftsFor(hours, cfg), first = Math.min(...hours.map(h => Date.parse(h.periodFrom) / 1000)), date = t => localHour(t, own.timezone).date, days = new Map();
+  const read = new Set(hours.map(h => Math.floor(Date.parse(h.periodFrom) / 1000 / HOUR) * HOUR));
   for (let t = Math.floor(now / HOUR) * HOUR - HOUR; t >= first && days.size <= 14; t -= HOUR) {
-    if (!plannedAt(t, own)) continue;
+    if (!plannedAt(t, own) || !read.has(t)) continue;   // an hour no reading came for says nothing about the pace
     const d = date(t), x = days.get(d) || { n: 0, parts: 0 };
     x.n++; x.parts += partsBetween(hours, t, t + HOUR, partsPerCycle); days.set(d, x);
   }

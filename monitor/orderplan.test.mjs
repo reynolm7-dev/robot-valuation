@@ -34,6 +34,10 @@ test('the daily rate over recent working days gives a low and a high; a short hi
   const d = dailyRates(uneven.hours, { now, cfg });
   assert.equal(d.low, 80); assert.equal(d.high, 120); assert.equal(d.days, 10);
   assert.equal(dailyRates(making(now - 2 * D, now, 100), { now, cfg }), null);
+  // Hours no readings came for say nothing about the pace: they are left out, not counted as no parts.
+  const from = h => Date.parse(h.periodFrom) / 1000, gap = making(MON, now, 100).filter(h => from(h) < MON + 9 * D || from(h) > MON + 10 * D + 4 * H);
+  const g = dailyRates(gap, { now, cfg });
+  assert.equal(g.low, 100); assert.ok(g.days < 10, `${g.days}`);
 });
 
 test('measured minutes a part, from finished orders, at the order\'s own cell', () => {

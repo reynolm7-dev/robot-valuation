@@ -127,4 +127,7 @@ test('stops by day add up to the count beside them: the same 7 x 24 hours, on th
   // In summer a stop after midnight in Dublin is still the evening before in UTC: it goes on the factory's date.
   const july = stopDays([{ at: at('2026-07-14T23:30:00Z') }], at('2026-07-16T12:00:00Z'), dublin);
   assert.equal(new Date((july.find(d => d.n).t + 43200) * 1000).getUTCDate(), 15);
+  // Told which hours readings came for, a day with none is not known, and one with readings and no stop is 0.
+  const read = ['2026-12-16T21:00:00Z', '2026-12-17T20:00:00Z', '2026-12-18T10:00:00Z', '2026-12-21T15:00:00Z', '2026-12-22T13:00:00Z'].map(x => ({ periodFrom: x }));
+  assert.deepEqual(stopDays(stops, end, dublin, read).map(d => d.n), [1, 1, 0, null, null, 1, 1, null]);
 });

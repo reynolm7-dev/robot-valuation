@@ -68,3 +68,14 @@ test('with one robot the change is told once, with its cause and without a share
   assert.deepEqual(one({ work: 40, units: 80, fault: 12 }, { work: 50, units: 100, fault: 2 }), ['Output rose 20 units (+25%).', 'Most of the rise came with less time lost to faults: 20 units.']);
   assert.deepEqual(one({}, { work: 39, units: 72, fault: 6, wait: 11, maint: 4 }), ['Output fell 28 units (−28%).', 'The largest part of the fall came with more time waiting for work: 10 units.']);
 });
+
+test('hours no readings came for are a cause of their own, and what was made in them is said to be not known', () => {
+  const quiet = { asset: { id: 'A', name: 'Cell 2' }, hours: [h(10, {}), h(3610, {}), h(W + 10, {}), { t: W + 3610, planned: 60, work: 0, units: 0, silent: true }] };
+  const r = whatChanged([quiet], now, before);
+  assert.equal(r.total.diff, -100);
+  assert.deepEqual(r.byCause.map(c => [c.cause, Math.round(c.units)]).filter(c => c[0] === 'unread'), [['unread', -120]]);
+  assert.ok(Math.abs(r.byCause.reduce((n, c) => n + c.units, 0) - r.total.diff) < 1, 'the causes still add up');
+  assert.match(r.text[1], /came with more hours with no readings: 120 units\./);
+  assert.equal(r.text.at(-1), 'No readings came for 1 planned hour of these 7 days at Cell 2. What was made then is not known, so it is not counted.');
+  assert.ok(!whatChanged([OLD], now, before).text.some(t => /No readings/.test(t)));
+});

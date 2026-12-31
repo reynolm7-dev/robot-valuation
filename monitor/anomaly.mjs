@@ -1,7 +1,8 @@
 // Anomalies: each asset's day checked against its own recent history, with a stated method so anyone can redo it.
 //
 // Method (docs/platform/03-intelligence-spec.md, 3.1):
-//   one value a working day per asset and metric (days with no planned time are left out, not counted as zero);
+//   one value a working day per asset and metric (days with no planned time, and hours or days no readings came for, are left
+//   out, not counted as zero);
 //   a figure that moves with how long the day was planned for (time and output for each planned hour, energy for each unit)
 //   only compares days of about the same length (LIKE), so a morning half way through, or a Sunday with two hours of an
 //   unattended night shift, isn't read as a drop;
@@ -33,7 +34,7 @@ export function robust(xs) { const m = median(xs); return { median: m, mad: medi
 // dayOf(t) gives the start of t's local day. Returns working days in time order with each metric's value (or null).
 export function dailyOf(hours, dayOf) {
   const by = new Map();
-  for (const h of hours) { const d = dayOf(h.t); const o = by.get(d) || { day: d, planned: 0, work: 0, units: 0, failed: 0, wh: 0, cycSec: 0, cycN: 0, whKnown: false };
+  for (const h of hours) { if (h.silent) continue; const d = dayOf(h.t); const o = by.get(d) || { day: d, planned: 0, work: 0, units: 0, failed: 0, wh: 0, cycSec: 0, cycN: 0, whKnown: false };
     o.planned += h.planned || 0; o.work += h.work || 0; o.units += h.units || 0; o.failed += h.failed || 0; o.cycSec += h.cycSec || 0; o.cycN += h.cycN || 0;
     if (h.wh != null) { o.wh += h.wh; o.whKnown = true; } by.set(d, o); }
   return [...by.values()].filter(o => o.planned > 0).sort((a, b) => a.day - b.day).map(o => ({ day: o.day, planned: o.planned, values: {

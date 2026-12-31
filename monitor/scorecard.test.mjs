@@ -128,3 +128,18 @@ test('a night shift nobody attends isn\'t downtime for the robots that never run
   assert.equal(tally([both], span).plannedHours, 16); assert.equal(tally([day, both], span).plannedHours, 24, 'each robot by its own hours');
   assert.equal(fleetTally([{ hours: [{ from: T0 - 86400 }, { from: T0 + 7 * H, work: 60, done: 10, failed: 0 }] }], span).plannedHours, 8);
 });
+
+test('a time with no readings at all is not known, and hours missing inside one are counted as such', () => {
+  const cfg = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Day', from: '06:00', to: '14:00' }] }), next = { from: T0 + 86400, to: T0 + 2 * 86400, cfg };
+  const none = tally([robot('1')], next), h = headline(none, { eurPerStoppedHour: 100, eurPerPart: 2 });
+  assert.equal(none.plannedHours, 8); assert.equal(none.unreadHours, 8);
+  for (const k of ['output', 'uptime', 'utilisation', 'oee', 'lostHours', 'downtimeCost', 'safetyStops']) assert.equal(h[k], null, k);
+  assert.equal(tally([robot('1')], { from: T0, to: T0 + 86400, cfg }).unreadHours, 0);
+  assert.equal(tally([robot('1', 6)], { from: T0, to: T0 + 86400, cfg }).unreadHours, 2);
+  // One robot with readings beside one without: the figures stand, and the missing hours are said.
+  const both = addTallies([none, tally([{ serial: '2', hours: [...robot('2').hours, { periodFrom: new Date((T0 + 86400 + 6 * H) * 1000).toISOString(), summary: { poweredMinutes: 60, productiveShare: 1, cycles: [] } }] }], next)]);
+  assert.equal(headline(both).output, 0); assert.equal(both.unreadHours, 15); assert.equal(headline(both).unreadHours, 15);
+  // The same for a mobile robot.
+  const f = fleetTally([{ hours: [{ from: T0 + 6 * H, work: 30, done: 4, failed: 0 }] }], next);
+  assert.equal(f.unreadHours, 8); assert.equal(headline(f).uptime, null);
+});

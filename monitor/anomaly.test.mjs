@@ -92,3 +92,20 @@ test('three readings out of range on one day are one unusual day', () => {
   assert.equal(unusualDays([at('A', 5 * DAY), at('B', 5 * DAY), at('B', 6 * DAY)]), 2, 'the same day at two robots is still one day');
   assert.equal(unusualDays([]), 0);
 });
+
+test('a day no readings came for is not known: it is no working day, no zero and nothing unusual', () => {
+  const hours = Array.from({ length: 20 }, (_, i) => rec(i, 0.8 + wobble(i)));
+  hours.push({ t: 20 * DAY + 3600, planned: 480, work: 0, units: 0, failed: 0, wh: null, cycSec: 0, cycN: 0, silent: true });
+  const days = dailyOf(hours, dayOf);
+  assert.equal(days.length, 20);
+  assert.equal(detect({ id: 'A' }, days).anomalies.length, 0);
+  // A day the robot did report on and did nothing is a real 0, and is unusual.
+  const idle = detect({ id: 'A' }, dailyOf([...hours.slice(0, 20), rec(20, 0, { units: 0, failed: 0 })], dayOf)).anomalies;
+  assert.ok(idle.some(a => a.metric === 'util' && a.observed === 0));
+});
+
+test('hours with no readings leave a day part known: its share is of the hours that came', () => {
+  const [d] = dailyOf([rec(0, 0.8, { planned: 240 }), { t: 7200, planned: 240, work: 0, units: 0, silent: true }], dayOf);
+  assert.equal(d.planned, 240);
+  assert.equal(d.values.util, 0.8);
+});

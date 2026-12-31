@@ -38,3 +38,13 @@ Found by replaying the URSim recording as a new site (13 Dec 2026):
 - Machines are model assets (`feed: 'machine'`) with fleet-shaped hours and alarm events. Line and site sums leave them out unless `sumsOf(M, { machines: true }, …)`, so the scorecard stays robots only.
 - A day's figures must stop at the end of the data: use `{ from: a, to: Math.min(a + DAY, end) }`. Otherwise the hours not yet recorded count as planned and down.
 - New charts go in `site/app/charts.js` (`lineChart`, `hbars`, `spark`): each has a legend for two or more series, a tooltip on every point, and a hidden table.
+
+## A day nothing came for is not a day nothing happened
+
+A lost day used to show as 0 parts, 0 stops and 0% uptime, and as ten "unusual" days. What holds now:
+
+- A period with no reading at all from a robot is `null` in `headline()` (scorecard.mjs), `partsRead()` (business.mjs) and `stopDays()` when it is given the hours. `partsBetween()` still returns 0, so use `partsRead()` for anything a person reads.
+- `num(null)` prints "n/a". It used to print "0", because `Math.round(null)` is 0.
+- Model hours marked `silent` had no reading. Anomalies and the daily rate leave them out; "What changed" gives them a cause of their own, "No readings".
+- Inside a longer period they still count as not running, by the definition of uptime. `unreadHours` says how many, and `unreadNote()` puts it under the figures.
+- `TRIAL_ONLY=gappy` runs the busy site with gaps on its own.

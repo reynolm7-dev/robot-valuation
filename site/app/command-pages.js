@@ -516,14 +516,15 @@ ${kpi({ id: 'sSince', k: 'Since the last emergency stop', v: since == null ? 'No
     return `<tr><td><a href="${r.href}">${kindIcon(r.kind)}${esc(r.name)}</a>${simTag(r)}</td><td class="n">${num(c('guard'))}</td><td class="n">${e ? `<span class="stat act">${mark('act')}${num(e)}</span>` : '0'}</td>${fleet ? `<td class="n">${r.kind === 'arm' ? 'n/a' : num(c('zone'))}</td><td class="n">${r.kind === 'arm' ? 'n/a' : num(r.slow || 0)}</td>` : ''}</tr>`; }).join('')}</tbody></table></div></div></div>`, 'safety', 'wide');
 
   const trend = () => {
-    const n = 28, d0 = end - n * DAY, vals = Array.from({ length: n }, (_, i) => { const a = d0 + i * DAY, b = a + DAY;
-      return { a, v: inc.filter(e => e.at >= a && e.at < b && (safeView.m === 'stops' ? e.type !== 'zone' : e.type === safeView.m)).length }; });
+    // A day no robot sent a reading for is not known: no bar and no 0.
+    const n = 28, d0 = end - n * DAY, came = [...modelOf().hours.values()].flat().filter(h => !h.silent && h.t >= d0), vals = Array.from({ length: n }, (_, i) => { const a = d0 + i * DAY, b = a + DAY;
+      return { a, v: !came.some(h => h.t >= a && h.t < b) ? null : inc.filter(e => e.at >= a && e.at < b && (safeView.m === 'stops' ? e.type !== 'zone' : e.type === safeView.m)).length }; });
     const max = Math.max(4, ...vals.map(x => x.v)), Wt = 1000, Ht = 190, L = 28, B = 22, bw = (Wt - L - 6) / n;
     const Y = v => 10 + (Ht - B - 10) * (1 - v / max), w1 = vals.slice(-7).reduce((s, x) => s + x.v, 0), w0 = vals.slice(-14, -7).reduce((s, x) => s + x.v, 0);
     document.getElementById('sTrend').innerHTML = `<div class="tline"><svg class="strend" viewBox="0 0 ${Wt} ${Ht}" role="group" aria-label="Incidents a day over the last 28 days">
 ${[0, Math.round(max / 2), max].map(v => `<line class="g" x1="${L}" x2="${Wt}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L - 4}" y="${Y(v) + 3}" text-anchor="end">${v}</text>`).join('')}
-${vals.map((x, i) => `<a href="#/safety"><title>${esc(`${new Date(x.a * 1000).toLocaleDateString('en-IE', { timeZone: H.state.site.timezone, weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}: ${x.v}`)}</title><rect class="sbar${safeView.m === 'estop' && x.v ? ' hot' : ''}" x="${L + i * bw + 1}" y="${Y(x.v)}" width="${Math.max(1, bw - 2)}" height="${Y(0) - Y(x.v)}"/></a>${i % 7 === 0 ? `<text class="ax" x="${L + i * bw + 1}" y="${Ht - 6}">${esc(new Date(x.a * 1000).toLocaleDateString('en-IE', { timeZone: H.state.site.timezone, day: 'numeric', month: 'short' }))}</text>` : ''}`).join('')}
-</svg></div><p class="small muted cardfoot">A day a bar, last 28 days. ${num(w1)} in the last 7 days against ${num(w0)} the 7 before.</p>`;
+${vals.map((x, i) => `<a href="#/safety"><title>${esc(`${new Date(x.a * 1000).toLocaleDateString('en-IE', { timeZone: H.state.site.timezone, weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}: ${x.v ?? 'no readings'}`)}</title><rect class="sbar${safeView.m === 'estop' && x.v ? ' hot' : ''}" x="${L + i * bw + 1}" y="${Y(x.v)}" width="${Math.max(1, bw - 2)}" height="${Y(0) - Y(x.v)}"/></a>${i % 7 === 0 ? `<text class="ax" x="${L + i * bw + 1}" y="${Ht - 6}">${esc(new Date(x.a * 1000).toLocaleDateString('en-IE', { timeZone: H.state.site.timezone, day: 'numeric', month: 'short' }))}</text>` : ''}`).join('')}
+</svg></div><p class="small muted cardfoot">A day a bar, last 28 days.${vals.some(x => x.v == null) ? ` No readings came on ${num(vals.filter(x => x.v == null).length)} of them, so what happened then is not known.` : ''} ${num(w1)} in the last 7 days against ${num(w0)} the 7 before.</p>`;
   };
   trend();
   document.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { safeView.m = b.dataset.sm; document.querySelectorAll('[data-sm]').forEach(x => x.setAttribute('aria-pressed', x === b)); trend(); });
@@ -704,7 +705,8 @@ function utilByDay(all, n = 7, rows = all.rows) {
   const of = r => days.map(([a, b]) => {
     const x = r.kind === 'arm' ? tally([H.state.robots.find(R => R.serial === r.id)], { from: a, to: b, cfg, partsPerCycle: ppc })
       : fleetTally([{ hours: all.fleet.hours.filter(h => h.id === r.id) }], { from: a, to: b, cfg });
-    return x.plannedHours ? headline(x).uptime : null; });
+    // A day no readings came for is not known, which is neither off nor 0.
+    return !x.plannedHours ? null : headline(x).uptime ?? 'unread'; });
   return { days, rows: rows.map(r => ({ r, v: of(r) })) };
 }
 // One robot's uptime, OEE and its parts over [from, to), from the scorecard's arithmetic, as on every other page.
@@ -732,7 +734,7 @@ function analysisHtml(all, ctx) {
   const u = utilByDay(all, n, rows);
   const began = r => { const h = H.state.robots.find(R => R.serial === r.id)?.hours[0]; return h ? Date.parse(h.periodFrom) / 1000 : 0; };
   const early = u.days.some(([, b]) => rows.some(r => b <= began(r)));
-  const cell = (v, k, r) => v == null ? `<td class="hm none">${u.days[k][1] <= began(r) ? 'not yet' : 'off'}</td>` : `<td class="hm" style="--v:${v.toFixed(3)}"><span>${Math.round(v * 100)}</span></td>`;
+  const cell = (v, k, r) => v === 'unread' ? '<td class="hm none">no readings</td>' : v == null ? `<td class="hm none">${u.days[k][1] <= began(r) ? 'not yet' : 'off'}</td>` : `<td class="hm" style="--v:${v.toFixed(3)}"><span>${Math.round(v * 100)}</span></td>`;
   const ranked = sc.filter(x => x.s?.oee != null).sort((a, b) => b.s.oee - a.s.oee);
   const rbars = ranked.length ? `<ul class="pareto2 hbars">${ranked.map(({ r, s: q }) => { const sg = sigOf(q.oee, 0.6, 0.45); return `<li><a href="${r.href}" data-tip="${esc(r.name)}">${kindIcon(r.kind)}${esc(r.name)}</a><span class="pbar"><i class="t-neutral" style="width:${Math.min(100, q.oee * 100).toFixed(1)}%"></i></span><b><span class="stat ${sg}">${mark(sg)}${pc(q.oee)}</span></b></li>`; }).join('')}</ul>` : '<p class="small muted">No robots with planned hours in this period.</p>';
   const per = `last ${n} days`;
@@ -743,7 +745,7 @@ function analysisHtml(all, ctx) {
 <div class="cards c1"><div><h2>Where the time went</h2>${timeBars(rows)}<p class="small muted cardfoot">Each robot's scheduled time in the last 7 days, whatever the period above. The figure on the right is the share spent working.</p></div></div>
 <div class="cards c1"><div><h2>Downtime by cause</h2>${L.length ? `<ul class="pareto2">${L.map(x => `<li><span>${esc(x.label)}</span><span class="pbar"><i class="${x.cls}" style="width:${(x.min / max * 100).toFixed(1)}%"></i></span><b>${hrs(x.min)}<span class="small muted"> ${pc(x.min / tot)}</span></b></li>`).join('')}</ul>` : '<p class="small muted">No time lost.</p>'}<p class="small muted cardfoot">The last 7 days, whatever the period above. Arm causes come from the stops Halberd recorded and the reasons given at the cell. <a href="#/why">Why the program stopped</a></p></div></div>
 <div class="cards c1"><div><h2>Uptime by day</h2><div class="tablewrap"><table class="ftable heatmap"><thead><tr><th>Robot</th>${u.days.map(([a]) => `<th class="n">${esc(new Date(a * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short', day: 'numeric' }))}</th>`).join('')}</tr></thead><tbody>${u.rows.map(({ r, v }) => `<tr><td><a href="${r.href}">${esc(r.name)}</a></td>${v.map((x, k) => cell(x, k, r)).join('')}</tr>`).join('')}</tbody></table></div>
-<p class="small muted cardfoot">Running hours as a share of each day's planned hours, in percent, the same uptime as the scorecard. Darker green is busier; off is a day with no planned hours${early ? '; not yet is before the robot was connected' : ''}.</p></div></div>`;
+<p class="small muted cardfoot">Running hours as a share of each day's planned hours, in percent, the same uptime as the scorecard. Darker green is busier; off is a day with no planned hours${u.rows.some(x => x.v.includes('unread')) ? '; no readings is a day nothing came for, so its uptime is not known' : ''}${early ? '; not yet is before the robot was connected' : ''}.</p></div></div>`;
 }
 function analysisFilters(all) {
   const kinds = new Set(all.rows.map(r => r.kind));
@@ -763,7 +765,7 @@ function analysisInit(all, ctx) {
     const dots = pts.map((p, k) => p.v == null ? '' : `<a href="#/explore"><circle class="tdot" cx="${x(k).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4"><title>${esc(new Date(p.t * 1000).toLocaleDateString('en-IE', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'short' }))}: ${pc(p.v)}</title></circle></a>`).join('');
     const good = GOOD[m] != null ? `<line class="tgood" x1="${L}" x2="${W - R}" y1="${y(GOOD[m]).toFixed(1)}" y2="${y(GOOD[m]).toFixed(1)}"/><text class="tgoodt" x="${W - R}" y="${(y(GOOD[m]) - 5).toFixed(1)}" text-anchor="end">Good from ${pc(GOOD[m])}</text>` : '';
     box.innerHTML = `<div class="tline fits"><svg class="antrend" viewBox="0 0 ${W} ${Hh}" role="group" aria-label="${esc({ uptime: 'Uptime', utilisation: 'Utilisation', oee: 'OEE' }[m])} each day, last ${n} days">${grid}${good}${segs.map(sg => `<polyline points="${sg.join(' ')}"/>`).join('')}${dots}${lab}</svg></div>
-<p class="small muted cardfoot">The robots picked above, each day; a gap is a day with no planned hours. ${esc(HEADLINE[m].how)} Select a day to explore it.</p>`; };
+<p class="small muted cardfoot">The robots picked above, each day; a gap is a day with no planned hours or no readings. ${esc(HEADLINE[m].how)} Select a day to explore it.</p>`; };
   const paint = () => { document.getElementById('anBody').innerHTML = analysisHtml(all, ctx); trend();
     document.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { anView.m = b.dataset.am; document.querySelectorAll('[data-am]').forEach(x => x.setAttribute('aria-pressed', x === b)); trend(); }); };
   paint();

@@ -72,7 +72,7 @@ A first reading of the code against the requirements that have wording. Rows mar
 | MSR-015, consequential actions approved | `monitor/approvals.mjs`; enforced by the database only once roles are live | Partial |
 | MSR-016 to MSR-020 | | Deferred |
 | CDD-1, every table and kind of record has one owner | Listed in `monitor/owners.test.mjs`, which fails on a new one nobody owns. The private data dictionary has `monitor_plans` and `monitor_reservations`; the three quote tables are to be added | Verified |
-| CDD-4, an empty value never shows as 0 | `tools/checks/trial-site.cjs`: every page of a site with no robot, and the two pages it found wrong (Explore on days with no readings, Maintenance with no upkeep logged). A gap inside a busy site is checked on those two pages only | Partial: every page empty, two pages with gaps |
+| CDD-4, an empty value never shows as 0 | `tools/checks/trial-site.cjs`: every page of a site with no robot, and every page of a busy site with gaps (one weekday lost for both robots, one robot silent for its last four days). `monitor/{scorecard,anomaly,business,signals,explain,orderplan}.test.mjs` for the arithmetic | Verified on the reference site for days. Inside a longer period, a robot's missing hours still count as not running, as the uptime definition says; Periods and Scorecard now say how many there were |
 | CDD-5, a hundred lines add up in any order | `monitor/quote.test.mjs`: a hundred lines in 200 orders, whole cents only | Verified |
 | ICD-1, ICD-2 | Data check slice | Verified |
 | ICD-4, a day cut off loses and repeats nothing | `monitor/offline-day.test.mjs`: 24 simulated hours, with a restart and three lost answers. Still to run for a real day with a real reader | Verified on a simulated clock |
@@ -150,6 +150,6 @@ a real site yet.
 
 ## Next step
 
-1. Gaps inside a busy site on the other pages (CDD-4).
-2. Drawing revisions (MSR-012), which plans and quotes both wait for.
+1. Drawing revisions (MSR-012), which plans and quotes both wait for.
+2. A decision: whether hours no reading came for keep counting as not running in uptime, utilisation, OEE and downtime cost.
 3. Plans 01 to 11 are approved to build from 31 December 2026. The redesign's first phase still waits for its two page specifications to be approved.

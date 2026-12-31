@@ -31,7 +31,7 @@ import { floorSvg, weekTimeline, machineOf } from './floor.js';
 import { downtime, weekStats, REASONS, programLog, serviceIcs, hasService, serviceAsk, countedFrom } from './engine/insights.js';
 import { paretoHtml, downtimeLead, oeeHtml, wowHtml, journalHtml } from './insights-ui.js';
 import { machinePeriod, KINDS as MACHINE_KINDS } from './engine/machines.js';
-import { partsBetween, cycleStarts, signoffCheck, explore, MEASURES, jobsFromCsv, onFactoryClock } from './engine/business.js';
+import { partsBetween, partsRead, hasReading, cycleStarts, signoffCheck, explore, MEASURES, jobsFromCsv, onFactoryClock } from './engine/business.js';
 import { timelineFor, dayKey } from './engine/timeline.js';
 import { timelineHtml } from './timeline-ui.js';
 import { robotMoney, siteMoney } from './engine/money.js';
@@ -49,7 +49,7 @@ import { nextStep } from './engine/nextstep.js';
 import { art } from './art.js';
 import { doing } from './marks.js';
 
-import { $, settle, here, isDemo, LEVEL, pc, eur, weeks, worst, state, say, ask, pageHead, words, busy, show, page, loadingHtml, yieldPaint, useData, nameOf, analysis, machineRows, insightsOf, mark, lvlOf, LEVEL_OF, noteOf, shellData, renderShell, frameSections, LENSES, serviceOf, dayOf, isoDay, notesOf, subjectName, subjectLink, trialData, tvState, tvStop, whyHours, setDirty, outputRobot, dataEnd, num, ppc, eurPart, fixList, fixCheck, fixStatus, myName, PERIODS, periodSpan, progressBar, tlNow, siteLog, jobRows, lastShift, signoffFor, scoreFor, scoreSpan, pct, scoreVal, deltaLine, scoreDelta, scoreTiles, rulesOf, ruleCtx, ruleFirings, ruleHas, describe, subjectHref, dayStartOf, to, fillPicker } from './app.js';
+import { $, unreadNote, settle, here, isDemo, LEVEL, pc, eur, weeks, worst, state, say, ask, pageHead, words, busy, show, page, loadingHtml, yieldPaint, useData, nameOf, analysis, machineRows, insightsOf, mark, lvlOf, LEVEL_OF, noteOf, shellData, renderShell, frameSections, LENSES, serviceOf, dayOf, isoDay, notesOf, subjectName, subjectLink, trialData, tvState, tvStop, whyHours, setDirty, outputRobot, dataEnd, num, ppc, eurPart, fixList, fixCheck, fixStatus, myName, PERIODS, periodSpan, progressBar, tlNow, siteLog, jobRows, lastShift, signoffFor, scoreFor, scoreSpan, pct, scoreVal, deltaLine, scoreDelta, scoreTiles, rulesOf, ruleCtx, ruleFirings, ruleHas, describe, subjectHref, dayStartOf, to, fillPicker } from './app.js';
 
 
 // Robots pinned to the top of the outliner, kept in this browser for each site.
@@ -65,19 +65,20 @@ const figure = (id, k, v, tip) => `<div class="fig"><button type="button" class=
 // The robot panel that opens beside the plan: status, this week's numbers, each finding with why, and the sections.
 // Stops on each date of the last 7 days: small bars with the day under each and the count above. Brass marks the single
 // worst day when one stands out (2 or more stops, no tie). They are the same stops as the count and the list beside them
-// (stops.mjs), so the bars add up to it; a day with none shows a baseline tick.
+// (stops.mjs), so the bars add up to it; a day with none shows a baseline tick, and a day no readings came for a dash.
 function stopsSpark(a) {
   if (!a.end) return '';
-  const days = stopDays(a.stops, a.end, dayStartOf).map(x => ({ ...x, d: new Date((x.t + 43200) * 1000) })), tz = state.site.timezone;
+  const days = stopDays(a.stops, a.end, dayStartOf, a.robot?.hours).map(x => ({ ...x, d: new Date((x.t + 43200) * 1000) })), tz = state.site.timezone;
   const max = Math.max(1, ...days.map(x => x.n)), W = 196, H = 44, bw = 18, gap = (W - days.length * bw) / (days.length - 1), total = days.reduce((t, x) => t + x.n, 0);
   const label = d => d.toLocaleDateString('en-IE', { timeZone: tz, weekday: 'short' }), peak = max >= 2 && days.filter(x => x.n === max).length === 1;
+  const say = x => x.n == null ? 'no readings' : `${x.n} stop${x.n === 1 ? '' : 's'}`;
   const bars = days.map((x, i) => { const h = x.n ? Math.max(3, x.n / max * (H - 14)) : 1.5, xx = i * (bw + gap);
-    return `<g><title>${label(x.d)} ${x.d.toLocaleDateString('en-IE', { timeZone: tz, day: 'numeric' })}: ${x.n} stop${x.n === 1 ? '' : 's'}</title>
-<rect x="${xx.toFixed(1)}" y="${(H - h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" class="${x.n ? (peak && x.n === max ? 'pk' : 'on') : 'zero'}"/>
-${x.n ? `<text x="${(xx + bw / 2).toFixed(1)}" y="${(H - h - 3).toFixed(1)}" text-anchor="middle">${x.n}</text>` : ''}
+    return `<g><title>${label(x.d)} ${x.d.toLocaleDateString('en-IE', { timeZone: tz, day: 'numeric' })}: ${say(x)}</title>
+${x.n == null ? '' : `<rect x="${xx.toFixed(1)}" y="${(H - h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" class="${x.n ? (peak && x.n === max ? 'pk' : 'on') : 'zero'}"/>`}
+${x.n || x.n == null ? `<text x="${(xx + bw / 2).toFixed(1)}" y="${(H - h - 3).toFixed(1)}" text-anchor="middle">${x.n ?? '–'}</text>` : ''}
 <text x="${(xx + bw / 2).toFixed(1)}" y="${H + 12}" text-anchor="middle" class="d">${label(x.d).slice(0, 2)}</text></g>`; }).join('');
   return `<figure class="stopfig"><figcaption>Stops per day, last 7 days: ${total}</figcaption>
-<svg viewBox="0 -2 ${W} ${H + 16}" role="img" aria-label="Stops per day over the last 7 days: ${days.map(x => `${label(x.d)} ${x.n}`).join(', ')}">${bars}</svg></figure>`;
+<svg viewBox="0 -2 ${W} ${H + 16}" role="img" aria-label="Stops per day over the last 7 days: ${days.map(x => `${label(x.d)} ${x.n ?? 'no readings'}`).join(', ')}">${bars}</svg></figure>`;
 }
 
 function panelHtml(r, a) {
@@ -1638,7 +1639,7 @@ function anLine(cur, cmp, bs, names) {
   const poly = (v, cls) => { const pts = v.map((x, i) => x == null ? null : `${X(i).toFixed(1)},${Y(x).toFixed(1)}`).filter(Boolean); return pts.length > 1 ? `<polyline class="${cls}" points="${pts.join(' ')}"/>` : ''; };
   const grid = [0, 0.5, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${Y(nice * f)}" y2="${Y(nice * f)}"${f ? ' class="g"' : ''}/><text x="${L - 8}" y="${Y(nice * f) + 4}" text-anchor="end">${num(nice * f)}</text>`).join('');
   const ticks = bs.map((b, i) => b.tick ? `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(b.short || b.label)}</text>` : '').join('');
-  const hits = bs.map((b, i) => `<rect x="${(X(i) - (W - L - R) / bs.length / 2).toFixed(1)}" y="0" width="${((W - L - R) / bs.length).toFixed(1)}" height="${H - B}" fill="transparent"><title>${esc(b.label)}: ${cur[i] == null ? 'still to come' : `${num(cur[i])} parts`}${cmp ? `, ${names[1]} ${cmp[i] == null ? 'no data' : num(cmp[i])}` : ''}</title></rect>`).join('');
+  const hits = bs.map((b, i) => `<rect x="${(X(i) - (W - L - R) / bs.length / 2).toFixed(1)}" y="0" width="${((W - L - R) / bs.length).toFixed(1)}" height="${H - B}" fill="transparent"><title>${esc(b.label)}: ${cur[i] == null ? (b.live ? 'no readings' : 'still to come') : `${num(cur[i])} parts`}${cmp ? `, ${names[1]} ${cmp[i] == null ? 'no readings' : num(cmp[i])}` : ''}</title></rect>`).join('');
   const last = cur.reduce((k, v, i) => v == null ? k : i, -1);
   return `<p class="anlegend"><span><i class="lc"></i>${esc(names[0])}</span>${cmp ? `<span><i class="lp"></i>${esc(names[1])}</span>` : ''}</p>
 <svg class="anline" viewBox="0 0 ${W} ${H}" role="img" aria-label="Parts made each ${bs.length === 24 ? 'hour' : 'day'}, ${esc(names[0])}${cmp ? ` against ${esc(names[1])}` : ''}">${grid}${ticks}${cmp ? poly(cmp, 'lp') : ''}${poly(cur, 'lc')}${last >= 0 ? `<circle class="lc" cx="${X(last).toFixed(1)}" cy="${Y(cur[last]).toFixed(1)}" r="3.5"/>` : ''}${hits}</svg>`;
@@ -1653,22 +1654,22 @@ function analyticsPage() {
   const names = [name(sp.from, sp.to), name(sp.prev[0], sp.prev[1])];
   const now = scoreSpan(state.robots, sp.from, sp.to, { factory: true }), before = hasCmp ? scoreSpan(state.robots, sp.prev[0], sp.prev[1], { factory: true }) : null;
   const bs = bucketsOf(sp), bp = bucketsOf(sp, back);
-  const cur = bs.map(b => b.live ? partsBetween(out.hours, b.a, b.b, n) : null), cmp = hasCmp ? bp.map(b => b.a >= first - 3600 ? partsBetween(out.hours, b.a, b.b, n) : null) : null;
+  const cur = bs.map(b => b.live ? partsRead(out.hours, b.a, b.b, n) : null), cmp = hasCmp ? bp.map(b => b.a >= first - 3600 ? partsRead(out.hours, b.a, b.b, n) : null) : null;
   const daily = bs.map(b => b.live ? scoreSpan(state.robots, b.a, b.b, { factory: true }) : null);
   const KEYS = ['output', 'uptime', 'oee', 'downtimeCost'];
   const raw = (k, h) => !h ? null : k === 'output' ? h.output : k === 'downtimeCost' ? (h.downtimeCost ?? h.lostHours) : h[k];
   const q = signedOff(state.data.settings.signoffs, sp.from, sp.to), qp = hasCmp ? signedOff(state.data.settings.signoffs, sp.prev[0], sp.prev[1]) : null;
-  const good = now.output - (q?.scrap || 0), goodP = before ? before.output - (qp?.scrap || 0) : null;
+  const good = now.output == null ? null : now.output - (q?.scrap || 0), goodP = before?.output == null ? null : before.output - (qp?.scrap || 0);
   const chg = (a, b, lowGood = false) => { if (a == null || b == null || !b) return '<span class="muted">n/a</span>'; const v = (a / b - 1) * 100;
     if (Math.abs(v) < 0.5) return '<span class="delta flat">level</span>'; return `<span class="delta ${(v > 0) !== lowGood ? 'up' : 'down'}">${v > 0 ? '+' : '−'}${Math.abs(Math.round(v))}%</span>`; };
   const rows = [['Counted by Halberd', num(now.output), chg(now.output, before?.output)],
     ['Scrap at sign-off', q ? `−${num(q.scrap)}` : 'None', q && qp ? chg(q.scrap, qp.scrap, true) : '<span class="muted">n/a</span>'],
     ['Good parts', num(good), chg(good, goodP), true],
-    ...(ep ? [['Value of good parts', eur(good * ep), chg(good, goodP)]] : []),
+    ...(ep ? [['Value of good parts', good == null ? 'n/a' : eur(good * ep), chg(good, goodP)]] : []),
     ['Parts not made in planned downtime', now.lostParts != null ? num(now.lostParts) : 'n/a', chg(now.lostParts, before?.lostParts, true)],
     ...(now.downtimeCost != null ? [['Downtime cost', eur(now.downtimeCost), chg(now.downtimeCost, before?.downtimeCost, true)]] : [])];
   const shifts = state.site.noShifts ? null : shiftSplit(sp.from, sp.to);
-  const robots = state.robots.map(r => ({ r, p: partsBetween(r.hours, sp.from, sp.to, n), h: runHours(r, sp.from, sp.to) }));
+  const robots = state.robots.map(r => ({ r, p: partsRead(r.hours, sp.from, sp.to, n), h: hasReading(r.hours, sp.from, sp.to) ? runHours(r, sp.from, sp.to) : null }));
   const hrs = (sp.to - sp.from) / 3600, total = now.output || 1;
   const list = items => items.length ? `<ul class="rlist">${items.map(([a, s, v]) => `<li><span>${a}<span class="small muted">${esc(s)}</span></span><b>${esc(v)}</b></li>`).join('')}</ul>` : '<p class="small muted">Nothing counted in this period.</p>';
   page(`
@@ -1677,12 +1678,12 @@ ${pageHead({ title: 'Periods', sub: `${state.data.name}, data to ${when(dataEnd(
 <label>Compare with <select id="anCmp"><option value="1"${anView.cmp ? ' selected' : ''}>${esc(sp.vs[0].toUpperCase() + sp.vs.slice(1))}</option><option value="0"${anView.cmp ? '' : ' selected'}>No comparison</option></select></label></div>` })}
 ${anView.cmp && !hasCmp ? `<p class="small muted">No data yet for ${esc(sp.vs)}, so nothing is compared.</p>` : ''}
 ${kpis(KEYS.map(k => { const d = before ? scoreDelta(now, before, k) : ''; return kpi({ k: esc(HEADLINE[k].label), v: esc(scoreVal(k, now)), href: `#/scorecard/${k}`, how: HEADLINE[k].how, spark: kspark(daily.map(h => raw(k, h))), sub: d ? deltaLine(d) : '' }); }))}
-<div class="cards c21 angrid"><div><h2>Parts over time</h2><p class="anbig"><span class="hbig">${num(now.output)}</span><span class="hunit">parts</span>${ep ? `<span class="hunit">${eur(now.output * ep)}</span>` : ''}</p>${anLine(cur, cmp, bs, names)}</div>
+${unreadNote(now)}<div class="cards c21 angrid"><div><h2>Parts over time</h2><p class="anbig"><span class="hbig">${num(now.output)}</span><span class="hunit">parts</span>${ep && now.output != null ? `<span class="hunit">${eur(now.output * ep)}</span>` : ''}</p>${anLine(cur, cmp, bs, names)}</div>
 <div><h2>Parts breakdown</h2><table class="antable"><thead><tr><th scope="col">Measure</th><th scope="col">This period</th><th scope="col">${hasCmp ? 'Change' : ''}</th></tr></thead><tbody>${rows.map(([k, v, c, tot]) => `<tr${tot ? ' class="tot"' : ''}><th scope="row">${esc(k)}</th><td>${esc(v)}</td><td>${hasCmp ? c : ''}</td></tr>`).join('')}</tbody></table>
 <p class="small muted">${q ? `Scrap from ${q.shifts} shift sign-off${q.shifts === 1 ? '' : 's'}.` : '<a href="#/shifts">Sign off shifts</a> to take scrap off the count.'}${ep ? ` Valued at €${ep.toFixed(2)} a part.` : ''}</p></div></div>
 <div class="cards c3 an3"><div><h2>Parts by shift</h2>${shifts ? list(shifts.map(([k, v]) => [esc(k), `${Math.round(v / total * 100)}% of the parts`, num(v)])) : '<p class="small muted"><a href="#/settings/setShifts">Set your shifts</a> to split output by shift.</p>'}</div>
 <div><h2>Cycles by robot</h2>${list(robots.map(x => [`<a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a>`, x.r === out ? 'counted as finished parts' : 'cycles times parts a cycle', num(x.p)]))}</div>
-<div><h2>Running time by robot</h2>${list([...robots].sort((a, b) => b.h - a.h).map(x => [`<a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a>`, `${Math.round(x.h / hrs * 100)}% of the period`, `${x.h.toFixed(1)} h`]))}</div></div>`, 'reports', 'wide');
+<div><h2>Running time by robot</h2>${list([...robots].sort((a, b) => b.h - a.h).map(x => [`<a href="#/robot/${encodeURIComponent(x.r.serial)}">${esc(nameOf(x.r))}</a>`, x.h == null ? 'no readings in this period' : `${Math.round(x.h / hrs * 100)}% of the period`, x.h == null ? 'n/a' : `${x.h.toFixed(1)} h`]))}</div></div>`, 'reports', 'wide');
   $('anPeriod').onchange = e => { anView.period = e.target.value; analyticsPage(); $('anPeriod').focus(); };
   $('anCmp').onchange = e => { anView.cmp = e.target.value === '1'; analyticsPage(); $('anCmp').focus(); };
 }
@@ -1785,7 +1786,7 @@ function scorecardPage(focus) {
     actions: `<div class="seg" role="group" aria-label="Period">${[7, 30].map(d => `<button type="button" data-days="${d}" aria-pressed="${d === days}">${d} days</button>`).join('')}</div>` })}
 <p class="scnow"><b>Now:</b> ${Object.keys(STATES).filter(k => cnt(k)).map(k => `${cnt(k)} ${esc(STATES[k].toLowerCase())}`).join(', ')}, of ${state.robots.length} robot${state.robots.length === 1 ? '' : 's'}.${sts.some(x => x.data === 'stale') ? ' Some data is more than 2 hours old.' : ''}</p>
 ${scoreTiles(days)}
-<h2 id="sc-oee">OEE, part by part</h2>
+${unreadNote(now)}<h2 id="sc-oee">OEE, part by part</h2>
 <div class="oee3">${bar('Availability', now.availability, 'running hours over planned hours')}${bar('Performance', now.performance, state.site.target ? `against your ${state.site.target} s target cycle` : "against each robot's quickest quarter of cycles")}${bar('Quality', now.quality, q ? `${num(q.good)} good of ${num(q.good + q.scrap)} signed off over ${q.shifts} shift${q.shifts === 1 ? '' : 's'}` : 'no shift sign-offs in this period')}</div>
 <p class="small">OEE ${esc(pct(now.oee))}${now.oeeWithQuality ? '' : ', without quality. <a href="#/shifts">Sign off shifts</a> to add it'}. The three multiply: a robot that is up 90% of the time, at 85% of its ideal speed, with 98% good parts, has an OEE of 75%.</p>
 <h2 id="sc-robots">Robot by robot</h2>

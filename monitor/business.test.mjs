@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cycleStarts, partsBetween, dayStart, todayOutput, wins, jobProgress, signoffCheck } from './business.mjs';
+import { cycleStarts, partsBetween, partsRead, dayStart, todayOutput, wins, jobProgress, signoffCheck } from './business.mjs';
 import { siteSettings } from './shifts.mjs';
 
 // Hours of one robot: a cycle every `every` seconds from `from` to `to`, a stop at each time in `stops`.
@@ -186,4 +186,13 @@ test('CDD-4: a day the robot sent nothing is not a day it made nothing', () => {
   assert.deepEqual(of('parts').rows.map(r => r.value), [2, null, 0]); assert.equal(of('parts').mean, 1); assert.equal(of('parts').total, 2); assert.equal(of('parts').gaps, 1);
   for (const m of ['on', 'stops', 'producing']) assert.equal(of(m).rows[1].value, null, m);
   assert.equal(explore([{ hours: [] }], { measure: 'parts', by: 'day', from: D, to: D + 86400, cfg }).total, null, 'nothing read is no total of 0');
+});
+
+test('parts in a time no readings came for are not known, and a time with readings and no parts is 0', () => {
+  const rd = (t, cycles) => ({ periodFrom: new Date(t * 1000).toISOString(), summary: { poweredMinutes: 60, cycles } }), T = 1766966400;
+  const h = [rd(T, [[60, 30], [120, 30]]), rd(T + 3600, [])];
+  assert.equal(partsRead(h, T, T + 3600, 2), partsBetween(h, T, T + 3600, 2));
+  assert.equal(partsRead(h, T + 3600, T + 7200), 0);
+  assert.equal(partsRead(h, T + 7200, T + 10800), null);
+  assert.equal(partsRead([], T, T + 3600), null);
 });
