@@ -23,3 +23,4 @@
 - Short dates have no comma after the weekday: "Fri 11 Dec, 08:00".
 - A check never assumes one order size or date gives the same plan every weekday: the orders check tries several sizes.
 - A check never dates something "five days ago" in the demo: its stops move with the clock and the weekday (the problem began four to six days back). Read the date from the page. A fixed age passed at 07:30 and stopped a release at 11:37 on the same code (25 Dec 2026).
+- A page check that passes on this computer can fail on the live site, where the later code arrives later: on 31 December 2026 the page was drawn again over a "why" box someone had just opened. A new form or box that opens on a page goes in the list in `drawAgain` (`site/app/app.js`); `lensrow.cjs` waits long enough to catch it.

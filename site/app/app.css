@@ -1856,13 +1856,9 @@ table.ftable td:first-child>a .kic { margin: 0 }
 .aptable td:last-child { width: 1%; white-space: nowrap }
 a.mdef { text-decoration: underline dotted }
 .ablocks li.anote small { display: block; margin-top: 2px; color: var(--ink-muted) }
-.hz { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 12px 28px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline) }
+.hz { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 12px 28px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline) }
 .hz-id h1 { margin: 0; font-size: var(--fs-h2) }
 .hz-id p { margin: 2px 0 0 }
-.hz-lens { display: flex; flex-wrap: wrap; gap: 2px 18px; align-self: end }
-.hz-lens a { padding: 6px 0; color: var(--ink-muted); text-decoration: none; border-bottom: 2px solid transparent; font-size: var(--fs-small) }
-.hz-lens a:hover { color: var(--ink) }
-.hz-lens a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600 }
 .hz-act { display: flex; gap: 8px }
 .hz-act button.hzplan[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); color: var(--accent) }
 .hz-act kbd { margin-left: 6px; font: inherit; font-size: var(--fs-micro); color: var(--ink-muted); border: 1px solid var(--hairline); border-radius: var(--radius-xs); padding: 0 4px }
@@ -1905,13 +1901,10 @@ a.mdef { text-decoration: underline dotted }
 .tsmark { cursor: pointer; outline: none }
 .tsmark:focus-visible .fv-hit { stroke: var(--focus); stroke-width: 1.5 }
 @media (max-width: 1000px) {
-  .hz { grid-template-columns: 1fr auto }
-  .hz-lens { grid-column: 1 / -1; grid-row: 2 }
   .floorhome { grid-template-columns: 1fr }
 }
 @media (max-width: 560px) {
   .hz-act kbd { display: none }
-  .hz-lens { gap: 2px 14px }
 }
 .nyi>span>.small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
 .fcard { position: absolute; z-index: 3; width: min(300px, 46%); transform: translate(22px, -50%); padding: 12px 14px 12px; background: var(--surface); border: 1px solid var(--rule-strong); box-shadow: var(--shadow-dialog); color: var(--ink) }
@@ -1976,7 +1969,7 @@ a.mdef { text-decoration: underline dotted }
   .floorhome.paneled { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px) }
   .floorhome.paneled .floorbox { position: sticky; top: 16px }
 }
-.hz-lb { background: none; border: 0; padding: 6px 0 4px; font: inherit; font-size: var(--fs-small); color: var(--ink-muted); cursor: pointer; border-bottom: 2px solid transparent; min-height: 32px }
+.hz-lb { background: none; border: 0; border-radius: 0; padding: 6px 0 4px; font: inherit; color: var(--ink-muted); cursor: pointer; border-bottom: 2px solid transparent; min-height: 0 }
 .hz-lb:hover { color: var(--ink) }
 .hz-lb[aria-pressed="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent) }
 .lensin { animation: lensin .12s ease both }
@@ -2003,7 +1996,7 @@ body.lensview #page .fsec { margin: 18px 0 6px }
 body.lensview #page>.sectabs { display: none }
 @media (max-width: 560px) {
   .lensrow { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none }
-  .lensrow-l { flex-wrap: nowrap; gap: 18px; white-space: nowrap }
+  .lensrow-l { flex-wrap: nowrap; gap: 9px; white-space: nowrap }
 }
 .floorbox.planin .fv { animation: plIn .32s ease-out }
 .floorbox.planning .fv-item:not([data-id^="m:"]) { cursor: grab; touch-action: none }

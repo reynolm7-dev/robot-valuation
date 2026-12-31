@@ -261,15 +261,14 @@ const ovView = { sel: null, plan: false, panel: false, moves: {}, tried: null, p
 // Planning needs room to drag and a pointer; phones keep the live floor.
 const planRoom = () => matchMedia('(min-width: 900px)').matches;
 const LENSES = [['overview', 'Overview'], ['fleet', 'Fleet'], ['production', 'Production'], ['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials']];
-// The horizon bar, shared with the lenses as they move onto the floor (F4).
+// The row of lenses, in the same place and size as on their full views (app.js lensRow), and the horizon bar under it.
 // lens: on the floor, the lens shown; the lenses are then buttons that change the floor in place. Elsewhere they link to
 // each lens's full view.
 function horizon(cur, { title, where, plan = null, lens = null }) {
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
-  const lensNav = lens != null ? `<div class="hz-lens" role="group" aria-label="Lenses on the floor">${LENSES.map(([k, w]) => `<button type="button" class="hz-lb" data-lens="${k}" aria-pressed="${k === lens}">${w}</button>`).join('')}</div>`
-    : `<nav class="hz-lens" aria-label="Lenses">${LENSES.map(([k, w]) => `<a href="#/${k}"${k === cur ? ' aria-current="page"' : ''}>${w}</a>`).join('')}</nav>`;
-  return `<header class="hz"><div class="hz-id"><h1>${esc(title)}</h1><p class="small muted">${where}</p></div>
-${lensNav}
+  const lensNav = lens != null ? `<div class="lensrow" role="group" aria-label="Lenses on the floor"><span class="lensrow-l">${LENSES.map(([k, w]) => `<button type="button" class="hz-lb" data-lens="${k}" aria-pressed="${k === lens}">${w}</button>`).join('')}</span></div>`
+    : `<nav class="lensrow" aria-label="Lenses"><span class="lensrow-l">${LENSES.map(([k, w]) => `<a href="#/${k}"${k === cur ? ' aria-current="page"' : ''}>${w}</a>`).join('')}</span></nav>`;
+  return `${lensNav}<header class="hz"><div class="hz-id"><h1>${esc(title)}</h1><p class="small muted">${where}</p></div>
 <div class="hz-act">${plan != null ? `<button type="button" class="secondary hzplan" id="hzPlan" aria-pressed="${plan}">Plan</button>` : ''}<button type="button" class="secondary hzask" id="hzAsk">Ask or jump <kbd>${isMac ? '⌘K' : 'Ctrl+K'}</kbd></button></div></header>`;
 }
 // The shift running at t in the site's time, from Settings.

@@ -530,7 +530,7 @@ const edited = x => /^(checkbox|radio)$/.test(x.type) ? x.checked !== x.defaultC
 function drawAgain() {
   const at = document.activeElement;
   if (!news) return; news = false;
-  if (state.dirty || !$('msg').hidden || document.querySelector('dialog[open], #page form:not([hidden]):is(#wkAdd, .nysform, .pe-form), #page details[open] > form') || [...$('page').querySelectorAll('input, select, textarea')].some(edited) || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'))) return;
+  if (state.dirty || !$('msg').hidden || document.querySelector('dialog[open], #page form:not([hidden]):is(#wkAdd, #quForm, #quWhyBox, #quAccept, #drForm, #drWhyBox, .nysform, .pe-form), #page details[open] > form') || [...$('page').querySelectorAll('input, select, textarea')].some(edited) || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'))) return;
   // The button or heading someone was just handed keeps the focus, and the page its place.
   const by = !at.id && $('page').contains(at) && ['data-item', 'data-pick', 'data-id', 'href'].find(k => at.hasAttribute(k)), y = scrollY, on = location.hash;
   const held = at.id ? `#${CSS.escape(at.id)}` : by && `#page ${at.matches('.nstep') ? '.nstep' : at.localName}[${by}="${CSS.escape(at.getAttribute(by))}"]`, nth = held ? Math.max(0, [...document.querySelectorAll(held)].indexOf(at)) : 0;
