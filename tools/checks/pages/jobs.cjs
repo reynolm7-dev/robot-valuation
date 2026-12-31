@@ -66,7 +66,7 @@ const JOB = 'Replace the pallet stop', PLAIN = 'Sweep the outfeed';
     ok(await p.locator('.wk-grp .wk-row').count() < all && await row('wkDone').count() === 1, `${t} it leaves the tasks people added`);
     await p.selectOption('[data-filter=who]', 'Ben'); await wait(); await reload();
     ok(/who=Ben/.test(p.url()) && await p.inputValue('[data-filter=who]') === 'Ben' && await row('wkDone').count() === 1 && !(await row('wkDone', PLAIN).count()), `${t} a link to a filtered list opens it`);
-    await p.click('#jbClear'); await wait(); ok(!/\?.*from=/.test(p.url().split('#')[1]) && await p.locator('.wk-grp .wk-row').count() === all, `${t} and clearing shows everything`);
+    await p.click('#jbClear'); await p.waitForFunction(n => document.querySelectorAll('.wk-grp .wk-row').length === n, all, { timeout: 8000 }).catch(() => {}); ok(!/\?.*from=/.test(p.url().split('#')[1]) && await p.locator('.wk-grp .wk-row').count() === all, `${t} and clearing shows everything`);
     await p.click('.jb-filterbox > summary'); await p.selectOption('[data-filter=urgency]', 'now'); await wait();
     ok(await p.locator('.wk-grp:has(#wkAction) .wk-row').count() > 0 && !(await row('wkDone', PLAIN).count()), `${t} urgency narrows it`);
     await p.click('#jbClear'); await wait();

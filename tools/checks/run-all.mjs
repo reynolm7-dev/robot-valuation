@@ -3,7 +3,7 @@
 // Only the checks you name, while you work:  node tools/checks/run-all.mjs readers inbox
 // One share of all of them, for several machines at once (test.yml):  node tools/checks/run-all.mjs --share 2/6
 // Needs Playwright with Chromium (CI installs it; see .github/workflows/pages.yml).
-// The checks run three at a time, each one's output printed when it ends. The timed one and the 3D view, which needs the whole
+// The checks run three at a time, each one's output printed when it ends. The timed ones and the 3D view, which needs the whole
 // processor where there is no graphics card, run last, one after the other.
 import { spawn } from "node:child_process";
 import { readdirSync } from "node:fs";
@@ -23,9 +23,10 @@ const CHECKS = [
   { name: "one inbox: the same counts, names and way in on every page", args: ["tools/checks/inbox.cjs", BASE] },
   { name: "Factory Workspace create, edit and save", args: ["tools/checks/factory-workspace.cjs", BASE] },
   // One file for each of the newer pages.
-  ...readdirSync("tools/checks/pages").filter(f => f.endsWith(".cjs")).map(f => ({ name: `the ${f.slice(0, -4)} page`, args: [`tools/checks/pages/${f}`, BASE] })),
+  ...readdirSync("tools/checks/pages").filter(f => f.endsWith(".cjs") && f !== "areas.cjs").map(f => ({ name: `the ${f.slice(0, -4)} page`, args: [`tools/checks/pages/${f}`, BASE] })),
 ];
 const ALONE = [
+  { name: "the areas page", args: ["tools/checks/pages/areas.cjs", BASE] },   // it times how fast the areas are worked out
   { name: "performance budgets on the demo overview", args: ["tools/checks/budgets.cjs", BASE] },
   { name: "the demo line in 3D, with and without a graphics card", args: ["tools/checks/live3d.cjs", BASE] },
 ];
