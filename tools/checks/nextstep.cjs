@@ -319,7 +319,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
 
   // Someone moves on while a save is under way: the page they are on now stays, and only the count in the menu changes.
   await part('leaving Today and Tasks during a save', async () => {
-    for (const [h, sel] of [['today', `.todo li:has(a[href*="${SHOP}"]) .nstep`], ['tasks', `.wk-row[data-item="${ISSUE}"] .nstep`]]) { const d = await slowSite(); await go(d, h); const n = await text(d, '#railTasksN'); await d.click(sel); await d.waitForSelector('dialog[open] #realH'); await d.slow(); await d.click('dialog [data-answer=right]');
+    for (const [h, sel] of [['today', `.todo li:has(a[href*="${SHOP}"]) .nstep`], ['tasks', `.wk-row[data-item="${ISSUE}"] .nstep`]]) { const d = await slowSite(); await go(d, h); await d.waitForFunction(() => document.getElementById('railTasksN')?.textContent); const n = await text(d, '#railTasksN'); await d.click(sel); await d.waitForSelector('dialog[open] #realH'); await d.slow(); await d.click('dialog [data-answer=right]');
       await leave(d, 'map'); const over = await mapStays(d, 2600); ok(!over && await d.locator('#mapPanel').count() === 1 && !d.errs.length, `left ${h} for the map: the map stays`, d.errs[0] || over);
       ok(await d.evaluate(() => document.getElementById('railTasksN').textContent) !== n && /Task made/.test(await said(d)), 'what was done is said, and the menu\'s count follows', await said(d)); await d.context().close(); }
     // Every other save on Tasks.
