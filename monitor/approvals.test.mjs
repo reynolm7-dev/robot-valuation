@@ -61,6 +61,7 @@ test('earlier decisions are those about the same thing, newest first', () => {
 test('what waits for a yes is what asks to be answered, approved or decided again', () => {
   const items = [{ id: '1:Grip time', stands: 'new' }, { id: '1:Cycle time', stands: 'confirmed' }, { id: '1:Vacuum', stands: 'approved' }, { id: '2:Vacuum', stands: 'still' }, { id: 'g', source: 'george' }, { id: '1:service', source: 'service' }, { id: '1:Grip time', stands: 'new' }];
   assert.deepEqual(items.map(asksFor), ['answer', 'approve', null, 'again', 'approve', null, 'answer']);
+  assert.equal(asksFor({ id: 'quotes:approve:q:v1', source: 'quotes', sev: 'warn', title: 'A quote waits for approval', href: '#/orders/quotes/q' }), 'open');
   const w = waitingFor(items, [{ id: 'r', answer: 'changes', ref: '1:Cycle time', why: 'Do it Friday', at: 9 }]);
   assert.deepEqual(w.map(x => x.item.id), ['1:Grip time', '1:Cycle time', '2:Vacuum', 'g']);
   assert.equal(w[1].changes.why, 'Do it Friday');

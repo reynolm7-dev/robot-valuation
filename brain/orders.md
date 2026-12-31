@@ -39,7 +39,8 @@
 
 - **Quotes (`#/orders/quotes`)**: `supabase/quotes.sql` and `monitor/quote.mjs` have the same rules: change both, and `quote-same.mjs` says if they differ. Money there is whole
   cents; Profit's is decimal euro. `cents: null` is not known, so there is no total cost, only "known so far". An order from a quote carries `quote: { id, number, version, each }`,
-  and Profit takes that price before the part's.
+  and Profit takes that price before the part's. One that waits for approval reaches the inbox by `needs-quotes.js`, with its version in the id. `data.quotes === null` means they
+  could not be read: never treat it as none.
 
 ## Traps
 - `part`, `hold` and `inspection` are read with `loadRecords`, whose examples (demos only) are shared. Holds and checks are

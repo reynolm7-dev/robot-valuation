@@ -142,13 +142,14 @@ a real site yet.
 **Gaps**
 - Works in the demos. `quotes.sql` is on the live database, but a real site also needs records switched on, and no signed-in member has tried it in the app.
 - No customer record and no drawing record (MSR-012): both are typed. No lowest margin, so a thin one is shown and not stopped.
-- Halberd does not send the quote or make a document of it, and the inbox does not yet list quotes awaiting approval.
+- Halberd does not send the quote or make a document of it. Quotes awaiting approval are in the inbox (Overview, Tasks and Approvals; on a work branch, not live yet), answered on the quote itself. What was decided on a quote is on the quote, and not in the list of decisions on Approvals.
+- The inbox reads every quote at once, as the list does. Past a few hundred it should ask only for those that wait.
 - A quote is accepted whole. A page left open since before can still save its older list of orders over the new one, as with any order; the quote keeps its order's number.
 
 **To go back**: drop the functions of `quotes.sql` and its three tables. An order made from a quote stays an ordinary order.
 
 ## Next step
 
-1. Quotes awaiting approval in the inbox, then gaps inside a busy site on the other pages (CDD-4).
+1. Gaps inside a busy site on the other pages (CDD-4).
 2. Drawing revisions (MSR-012), which plans and quotes both wait for.
 3. Plans 01 to 11 are approved to build from 31 December 2026. The redesign's first phase still waits for its two page specifications to be approved.

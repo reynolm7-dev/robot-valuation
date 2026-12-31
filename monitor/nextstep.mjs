@@ -25,7 +25,7 @@ export function nextStep(x, { href = null } = {}) {
     return s.do === 'again' ? { ...s, href: finding, more: [] } : { ...s, more: [{ do: 'open', text: 'Open the finding', href: finding }] }; }
   if (x.task) return { do: 'done', text: 'Mark done', more: [] };
   // Only its own page says when an area's item is over, so it has no Done of its own.
-  if (areaOf(x.id)) return { do: 'open', text: `Open ${AREAS[areaOf(x.id)]}`, href: x.href, more: [{ do: 'take', text: 'Make a task' }] };
+  if (areaOf(x.id)) return { do: 'open', text: areaOf(x.id) === 'quotes' ? 'Open the quote' : `Open ${AREAS[areaOf(x.id)]}`, href: x.href, more: [{ do: 'take', text: 'Make a task' }] };
   if (x.source === 'service') return { do: 'take', text: 'Book the service', more: [{ do: 'settle', text: 'Done' }] };
   if (x.source === 'order' || x.source === 'line') return { do: 'open', text: x.source === 'order' ? 'Open the order' : 'Open Production', href: x.href, more: [{ do: 'take', text: 'Make a task' }, { do: 'settle', text: 'Done' }] };
   return { do: 'take', text: 'Make a task', more: x.source === 'rule' ? [{ do: 'settle', text: 'Done' }] : [] };

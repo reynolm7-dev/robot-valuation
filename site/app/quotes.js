@@ -8,6 +8,8 @@ import { save, move, accept, stateOf } from './engine/quote.js';
 const KEY = data => `halberd.demo.quotes.${data.factory}`;
 export const canQuote = data => !!(data.demo || data.keeps);
 export const localDay = t => new Date(t * 1000).toLocaleDateString('sv-SE', { timeZone: state.site.timezone });
+// The list the inbox reads (needs-quotes.js), read again after a change on a real site. null: it could not be, so it is not known.
+const again = async data => { if (!data.demo && data.quotes !== undefined) data.quotes = await rpc('monitor_list_quotes', { p_site: data.id }).catch(() => null); };
 const now = () => Math.floor(Date.now() / 1000), me = () => ({ by: myName(), at: now(), today: localDay(now()) });
 const read = data => { try { return JSON.parse(localStorage.getItem(KEY(data))); } catch { return null; } };
 const keep = (data, quotes) => { data.quotes = quotes; try { localStorage.setItem(KEY(data), JSON.stringify(quotes)); } catch { /* private window */ } };
@@ -15,9 +17,15 @@ const keep = (data, quotes) => { data.quotes = quotes; try { localStorage.setIte
 // Every quote, newest first; throws when they can't be read. example: () => a demo's first quote, made when it has none kept.
 export async function loadQuotes(data, example) {
   if (!data.demo) return data.quotes = await rpc('monitor_list_quotes', { p_site: data.id });
-  const kept = data.quotes || read(data) || save([], 'example', 0, example(), { by: 'Halberd', at: now() });
+  const held = data.quotes || read(data), kept = held?.length ? held : save([], 'example', 0, example(), { by: 'Halberd', at: now() });
   data.quotes = kept;
   return kept.map(q => ({ ...q, state: stateOf(q, me().today) }));
+}
+// The quotes there are, for the inbox: a demo that has none kept gets no example made for it.
+export async function heldQuotes(data) {
+  if (data.demo) data.quotes ||= read(data) || [];
+  else if (canQuote(data)) await loadQuotes(data, null);
+  else data.quotes = [];
 }
 // One quote with all its versions and steps, or null.
 export async function loadQuote(data, id, example) {
@@ -28,6 +36,7 @@ export async function saveQuote(data, id, was, body) {
   let said;
   if (data.demo) { keep(data, save(data.quotes, id, was, body, me())); said = data.quotes.find(q => q.id === id); }
   else said = await rpc('monitor_save_quote', { p_site: data.id, p_id: id, p_was: was, p_body: body });
+  await again(data);
   await logActivity(data, `Saved quote ${said.number}, version ${said.version}`, 'site');
   return said;
 }
@@ -35,6 +44,7 @@ const DONE = { awaiting: 'Asked for approval of', approved: 'Approved', costed: 
 export async function moveQuote(data, q, to, note = null) {
   if (data.demo) keep(data, move(data.quotes, q.id, q.version, to, note, me()));
   else await rpc('monitor_move_quote', { p_site: data.id, p_id: q.id, p_version: q.version, p_to: to, p_note: note });
+  await again(data);
   await logActivity(data, `${DONE[to]} quote ${q.number}, version ${q.version}`, 'site');
 }
 // The quote is accepted and its order is on the list, both or neither. Returns the order's id.
@@ -42,7 +52,7 @@ export async function acceptQuote(data, q, { robot, start }) {
   const what = `Quote ${q.number} accepted: its order is on the list`;
   if (!data.demo) {
     const { job } = await rpc('monitor_accept_quote', { p_site: data.id, p_id: q.id, p_version: q.version, p_robot: robot, p_start: start });
-    await logActivity(data, what, `job:${job}`); await refreshSite(data);
+    await logActivity(data, what, `job:${job}`); await refreshSite(data); await again(data);
     return job;
   }
   const out = accept(data.quotes, data.settings.jobs || [], q.id, q.version, { robot, start }, me());

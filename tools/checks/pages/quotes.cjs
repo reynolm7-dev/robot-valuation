@@ -11,6 +11,8 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));
     const text = sel => p.locator(sel).first().innerText(), lead = t => p.waitForFunction(x => new RegExp(x).test(document.querySelector('#page .plead')?.innerText || ''), t);
     const kept = key => p.evaluate(k => JSON.parse(Object.entries(localStorage).find(([x]) => x.startsWith(`halberd.demo.${k}.`))?.[1] || '[]'), key), yes = () => p.click('dialog.askdlg button[value="yes"]');
+    // A list has a button on every row (inbox.cjs looks at those), so only its width is asked here.
+    const fits = async what => { const w = await p.evaluate(() => document.documentElement.scrollWidth); ok(w <= width, `${at}: ${what} fits`, w); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${what}-${width}-${demo}.png` }); };
     const looks = async what => { const s = await p.evaluate(() => ({ h: document.querySelectorAll('#page h1').length, w: document.documentElement.scrollWidth, bare: document.querySelectorAll('#page button:not([type])').length, solid: [...document.querySelectorAll('#page button:not(.secondary):not(.linkbtn), #page a.btn')].filter(x => x.offsetParent && !x.closest('nav')).map(x => x.innerText) }));
       ok(s.h === 1 && s.w <= width && s.solid.length <= 1 && !s.bare, `${at}: ${what} has one heading, fits, and has one main button at most`, JSON.stringify(s)); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${what.replace(/\W+/g, '-')}-${width}-${demo}.png`, fullPage: true }); };
 
@@ -39,8 +41,16 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     const cost = q.versions[0].body.lines.reduce((n, l) => n + l.cents, 0), eur = v => `€${(v / 100).toLocaleString('en-IE', { minimumFractionDigits: 2 })}`;
     ok(q.version === 2 && (await text('#page')).includes(eur(cost)) && (await text('#page')).includes(eur(4005 * 120)), `${at}: the lines add up to the cent, and the price is each times the quantity`); await looks('costed');
     await p.click('[data-qumove=awaiting]'); await lead('Someone has to approve'); await looks('awaiting approval');
+    // The one inbox has it too, on Tasks and Approvals, until it is answered.
+    const waits = `a[href="#/orders/quotes/${q.id}"]`;
+    await p.goto(`${BASE}app/?demo=${demo}#/approvals`); await p.waitForSelector(`#page ${waits}`, { timeout: 30000 }); await p.waitForFunction(() => !document.querySelector('#page [data-redraw]'));
+    ok(/A quote waits for approval, Quote 2/.test(await text('#page .ap-list')) && /120 for Acme <b>Ltd<\/b>, version 2/.test(await text('#page .ap-list')) && !/>Ltd<\/b>/.test((await p.innerHTML('#page .ap-list')).replace(/&lt;/g, '')), `${at}: Approvals lists the quote, and what was typed stays text`, await text('#page .ap-list')); await fits('Approvals');
+    await p.goto(`${BASE}app/?demo=${demo}#/tasks`); await p.waitForSelector(`#page ${waits}`); await fits('Tasks');
+    await p.locator(`#page ${waits}`).last().click(); await lead('Someone has to approve');
     await p.click('#quBack'); await p.fill('#quWhy', 'Price is too low'); await p.click('#quWhyBox [data-qumove=costed]'); await lead('Every cost is known'); ok(/Sent back, version 2: Price is too low/.test(await text('#page')), `${at}: sent back with why`);
     await p.click('[data-qumove=awaiting]'); await lead('Someone has to approve'); await p.click('[data-qumove=approved]'); await yes(); await lead('Send it to the customer yourself');
+    await p.goto(`${BASE}app/?demo=${demo}#/approvals`); await p.waitForFunction(() => /^Approvals/.test(document.querySelector('#page h1')?.innerText || '') && !document.querySelector('#page [data-redraw]')); ok(!await p.locator(`#page .ap-sec:first-of-type ${waits}`).count(), `${at}: once approved, it no longer waits`);
+    await p.goto(`${BASE}app/?demo=${demo}${url}`); await lead('Send it to the customer yourself');
     await p.click('#quEdit'); await p.fill('[name=each]', '41'); await p.click('#quForm [type=submit]'); await lead('Every cost is known'); ok(!await p.locator('[data-qumove=sent]').count(), `${at}: changed after approval, it needs approving again`);
     await p.click('[data-qumove=awaiting]'); await lead('Someone has to approve'); await p.click('[data-qumove=approved]'); await yes(); await lead('Send it to the customer yourself'); await p.click('[data-qumove=sent]'); await yes(); await lead('It is with the customer');
     ok(/On today's plan it would finish/.test(await text('#quWhen')), `${at}: before accepting, it says when the order would finish`, await text('#quWhen')); await looks('sent');

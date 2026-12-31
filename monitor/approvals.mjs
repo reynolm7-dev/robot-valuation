@@ -3,7 +3,7 @@
 // kept (brain/approvals.md). An approval never changes a machine or an order: it makes a task, or says a person may go ahead.
 // Pure functions, no DOM.
 import { nextStep } from './nextstep.mjs';
-import { issueKey } from './steps.mjs';
+import { issueKey, waitsForYes } from './steps.mjs';
 import { approves, WORK_MAX } from './work.mjs';
 import { occurrenceOf, runFor } from './occurrence.mjs';
 
@@ -50,9 +50,9 @@ const same = (a, b) => (a.ref && b.ref ? issueKey(a.ref) === issueKey(b.ref) : f
 export const earlierOn = (records, req, n = 3) => records.filter(r => same(r, req) || (/^(robot|job):/.test(req.subject || '') && r.subject === req.subject)).sort((a, b) => b.at - a.at).slice(0, n);
 
 // What an item of the inbox asks of someone, when it is a yes: answer (is it real? yes approves the repair), approve, or
-// again (the repair did not hold). open for a purchase request, answered on Stock. null for
+// again (the repair did not hold). open for a purchase request or a quote, answered on its own page. null for
 // everything else.
-export function asksFor(item) { const step = nextStep(item).do; if (step === 'open' && /^stock:approve:/.test(item.id)) return step; return ['answer', 'approve', 'again'].includes(step) ? step : null; }
+export function asksFor(item) { const step = nextStep(item).do; if (step === 'open' && waitsForYes(item.id)) return step; return ['answer', 'approve', 'again'].includes(step) ? step : null; }
 // The record an item of the inbox is about: its problem where it has one, else its own id.
 export const refOf = item => (item.suggestion?.issue || item.id).replace(/^stock:approve:/, 'purchase:');
 // What the form (site/app/approval-form.js) is asked for one waiting item. f: its finding, when it is a problem Halberd found.

@@ -88,6 +88,14 @@ export function accept(quotes, jobs, id, version, { robot, start }, { by, at, to
   return { quotes: put(quotes, { ...q, state: 'accepted', job, at, events: [...q.events, { version, state: 'accepted', note: null, by, at }] }), job, order };
 }
 
+// What the inbox is given (engine/inbox.js): each quote that waits for approval. The version is in the id, so a task about the one
+// before doesn't cover it. quotes: null when they could not be read, which is not the same as none.
+export function attention(quotes) {
+  if (!quotes) no('the quotes are not known');
+  return quotes.filter(q => q.state === 'awaiting').map(q => { const b = q.versions[0].body;
+    return { id: `quotes:approve:${q.id}:v${q.version}`, source: 'quotes', sev: 'warn', name: `Quote ${q.number}, ${b.name}`, title: 'A quote waits for approval', fact: `${b.qty.toLocaleString('en-IE')} for ${b.customer}, version ${q.version}`, next: 'Open it to approve it or send it back', href: `#/orders/quotes/${encodeURIComponent(q.id)}` }; });
+}
+
 // ---- A first draft of the costs ---------------------------------------------------------------------------------
 // From what the factory already keeps: the part's material and route, each robot's cost an hour (the Financials figure), minutes measured
 // on finished orders, and the newest month of factory costs. What isn't kept comes back as not known, with what is missing.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clean, stage, sums, lacks, save, move, accept, draftLines, stateOf } from './quote.mjs';
+import { clean, stage, sums, lacks, save, move, accept, draftLines, stateOf, attention } from './quote.mjs';
 const date = '2026-12-31', L = (kind, cents, more = {}) => ({ kind, what: kind, cents, basis: 'estimated', source: 'Typed', date, ...more });
 const full = { customer: 'Acme', name: 'Bracket', qty: 200, drawing: 'BR-12 rev C', delivery: '2027-02-01', valid: '2027-01-20', each: 450, lines: [L('material', 30000), L('machine', 20000), L('labour', 10000)] };
 const who = { by: 'Ann', at: 100, today: '2027-01-02' };
@@ -43,4 +43,15 @@ test('a first draft says where each cost comes from, and what the factory has no
   assert.match(lines[3].source, /measured on 2 finished orders/); assert.match(lines[6].source, /Not entered for December 2026/);
   assert.deepEqual(clean({ ...full, lines }).lines.map(l => l.cents), lines.map(l => l.cents), 'a draft can be saved as it is');
   assert.ok(draftLines({ part: null, qty: 1, date }).every(l => l.cents === null));
+});
+
+test('the inbox is given the quotes that wait for approval, by version, and no others', () => {
+  let l = save([], 'a', 0, full, who); l = save(l, 'b', 0, { ...full, name: 'Plate', qty: 1200 }, who);
+  assert.deepEqual(attention(l), []);
+  l = move(l, 'b', 1, 'awaiting', null, who);
+  assert.deepEqual(attention(l), [{ id: 'quotes:approve:b:v1', source: 'quotes', sev: 'warn', name: 'Quote 2, Plate', title: 'A quote waits for approval', fact: '1,200 for Acme, version 1', next: 'Open it to approve it or send it back', href: '#/orders/quotes/b' }]);
+  assert.equal(attention(move(l, 'b', 1, 'approved', null, who)).length, 0);
+  l = move(save(l, 'b', 1, { ...full, each: 460 }, who), 'b', 2, 'awaiting', null, who);
+  assert.equal(attention(l)[0].id, 'quotes:approve:b:v2', 'a task about the version before does not cover this one');
+  assert.throws(() => attention(null), /not known/, 'quotes that were not read are not none');
 });

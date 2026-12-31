@@ -8,10 +8,11 @@ import { inbox, askAreas } from './engine/inbox.js';
 
 // In the order that wins where two say the same (engine/inbox.js `same`): a robot that sends nothing is Readers' to name, and a
 // cell that stopped with orders on it is Orders' before it is Flow's.
+// The third is the page it is a part of, when that has another name.
 const AREAS = [
   ['readers', () => import('./needs-readers.js')], ['orders', () => import('./needs-orders.js')], ['flow', () => import('./needs-flow.js')],
   ['stock', () => import('./needs-stock.js')], ['approvals', () => import('./needs-approvals.js')], ['people', () => import('./needs-people.js')],
-  ['profit', () => import('./needs-profit.js')], ['quality', () => import('./needs-quality.js')],
+  ['profit', () => import('./needs-profit.js')], ['quality', () => import('./needs-quality.js')], ['quotes', () => import('./needs-quotes.js'), 'orders'],
 ];
 let here = { data: null, areas: [] };
 // Kept for each area until something it reads has changed: { key, value }.
@@ -22,10 +23,11 @@ const keeping = (area, key, work) => { if (!area.kept || !same(area.kept.key, ke
 // A site whose database can't hold records is never asked for them: its areas say what the readings alone show.
 export async function loadAreas(data) {
   const on = new Set(modulesFor(data).map(m => m.key)), can = data.demo || data.keeps, failed = () => null;
-  const found = (await Promise.all(AREAS.filter(([k]) => on.has(k)).map(([key, load]) => load().then(m => ({ key, ...m }), failed)))).filter(Boolean);
+  const found = (await Promise.all(AREAS.filter(([k, , page = k]) => on.has(page)).map(([key, load]) => load().then(m => ({ key, ...m }), failed)))).filter(Boolean);
   const kinds = [...new Set(found.flatMap(a => a.KINDS))];
   // One request for them all; if it is refused, each area asks for its own, so that one kind doesn't take the rest with it.
   let areas = found; if (can) try { await loadRecords(data, kinds); } catch { areas = (await Promise.all(found.map(a => loadRecords(data, a.KINDS).then(() => a, failed)))).filter(Boolean); }
+  areas = (await Promise.all(areas.map(a => a.load ? a.load(data).then(() => a, failed) : a))).filter(Boolean);   // what isn't a record is the area's own to read
   here = { data, areas };
 }
 
@@ -35,7 +37,7 @@ export async function loadAreas(data) {
 // save, a task, leaves the others as they are. A failure is not kept.
 export function areaItems(input) {
   const data = state.data; if (here.data !== data) return {};
-  const { work, findings, ...rest } = data.settings, all = [state.robots, state.machines, state.site, state.sim, Math.floor(Date.now() / 3600e3), ...Object.values(rest)];
+  const { work, findings, ...rest } = data.settings, all = [state.robots, state.machines, state.site, state.sim, Math.floor(Date.now() / 3600e3), data.quotes, ...Object.values(rest)];
   const said = [work, findings, [...input.suggestions.map(s => s.key), '', ...input.skip].join('|')];
   return askAreas(here.areas.map(a => ({ key: a.key, needs: () => keeping(a, [...all, ...a.KINDS.map(k => data.records?.[k]), ...(a.key === 'approvals' ? said : [])], () => a.needs(() => inbox(input))) })));
 }

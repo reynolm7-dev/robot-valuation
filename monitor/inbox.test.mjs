@@ -239,6 +239,9 @@ test('an area\'s items go in the same groups: act now, review, and a request tha
   const b = inbox({ areas: [low, ask, held], now });
   assert.deepEqual([b.action, b.review, b.approval].map(g => g.map(i => i.id)), [[held.id], [low.id], [ask.id]]);
   assert.equal(b.counts.total, 3);
+  const quote = { ...ask, id: 'quotes:approve:q1:v2', source: 'quotes', name: 'Quote 2', title: 'A quote waits for approval' }, one = inbox({ areas: [quote], now });
+  assert.deepEqual([one.approval.map(i => i.id), one.counts.total], [[quote.id], 1]);
+  assert.equal(findingHref(quote.id), null);
   assert.equal(b.action[0].source, 'quality'); assert.equal(b.action[0].href, '#/quality');
   assert.equal(findingHref(held.id), null, 'not a finding');
   assert.equal(inbox({ areas: [{ ...low, title: 'Tips are low' }], now }).review[0].name, '', 'a title that names it is not followed by the name again');

@@ -2,11 +2,11 @@
 // read this one list, so they name a problem the same way and give the same number.
 //   action    needs someone now: act-now problems, orders late within a week, lines far behind, service overdue
 //   review    worth a look: watch problems, lines behind, service coming due, tasks whose problem has gone
-//   approval  what George suggests that is about no problem already listed, and purchase requests
+//   approval  what George suggests that is about no problem already listed, purchase requests and quotes to approve
 //   hand      someone has it, or a repair is being checked: shown with who, not counted
 //   info      good to know, never counted
 // An item leaves when what is under it changes, not when it is read. Pure functions, no I/O.
-import { textFor, readingOf, findingHref, isFinding, issueKey, areaOf, AREAS } from './steps.mjs';
+import { textFor, readingOf, findingHref, isFinding, issueKey, areaOf, waitsForYes, AREAS } from './steps.mjs';
 import { occurrenceOf } from './occurrence.mjs';
 import { taskOn, fixedTasks, approve, addTask, closeTask, named, openFor } from './work.mjs';
 
@@ -57,7 +57,7 @@ export function inbox({ issues = [], orders = [], lines = [], services = [], rul
     if (task) out.hand.push({ ...i, task, owner: task.owner || '' });
     else if (inCheck.has(i.id)) out.hand.push({ ...i, checking: true, owner: '' });
     else if (stillDone(was, i)) continue;
-    else out[/^stock:approve:/.test(i.id) ? 'approval' : i.sev === 'crit' ? 'action' : 'review'].push(i);
+    else out[waitsForYes(i.id) ? 'approval' : i.sev === 'crit' ? 'action' : 'review'].push(i);
   }
   const over = t => { const k = areaOf(t.issue); return k ? `${AREAS[k]} no longer lists this` : 'The readings no longer show this'; };
   for (const t of fixedTasks(work, [...items.keys(), ...skip, ...left], now)) if (!areaOf(t.issue) || read.includes(areaOf(t.issue))) out.review.push({ id: `fixed:${t.id}`, source: 'fixed', sev: 'ok', name: '', title: t.title, fact: `${over(t)}. Close the task if the work is done.`, href: t.href, task: t });
