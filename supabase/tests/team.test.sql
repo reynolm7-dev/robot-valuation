@@ -108,6 +108,29 @@ end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b4', false);
 do $$ begin perform public.monitor_redeem_invite((select code from t_code where who = 'viewer')); end $$;
 
+-- A plan is released by an owner or a manager; a technician promises stock and takes it back; a viewer does neither.
+reset role; select set_config('request.jwt.claim.sub', '', false);
+create temp table t_set as select settings from public.monitor_sites where id = (select site from t_team);
+update public.monitor_sites set settings = settings || '{"jobs":[{"id":"j1","name":"J1"}]}' where id = (select site from t_team);
+insert into public.monitor_records (site_id, kind, id, body, who) select site, 'item', 'bar', '{"name":"Bar","unit":"kg"}', 'x' from t_team;
+insert into public.monitor_records (site_id, kind, id, body, who) select site, 'stock-move', 'c', '{"item":"bar","qty":100,"why":"count"}', 'x' from t_team;
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b3', false);
+do $$ declare s uuid := (select site from t_team); begin
+  perform public.monitor_reserve(s, '{"id":"t1","job":"j1","item":"bar","qty":10,"unit":"kg"}'); perform public.monitor_end_reservation(s, 't1');
+  begin perform public.monitor_release_plan(s, 1, 'k', '{"orders":[{"job":"j1","name":"J1"}]}', '[]'); raise exception 'a technician released a plan'; exception when insufficient_privilege then assert sqlerrm ~ 'only an owner or a manager', sqlerrm; end;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b4', false);
+do $$ declare s uuid := (select site from t_team); begin
+  begin perform public.monitor_reserve(s, '{"id":"t2","job":"j1","item":"bar","qty":10,"unit":"kg"}'); raise exception 'a viewer promised stock'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', false);
+do $$ begin assert (public.monitor_release_plan((select site from t_team), 1, 'k', '{"orders":[{"job":"j1","name":"J1"}]}', '[{"id":"t3","job":"j1","item":"bar","qty":10,"unit":"kg"}]') ->> 'version') = '1', 'a manager releases'; end $$;
+reset role; select set_config('request.jwt.claim.sub', '', false);
+update public.monitor_sites set settings = (select settings from t_set) where id = (select site from t_team);
+delete from public.monitor_records where site_id = (select site from t_team) and (kind, id) in (('item', 'bar'), ('stock-move', 'c'));
+do $$ begin assert (select state from public.monitor_reservations where id = 't3') = 'ended', 'an order taken off by nobody signed in frees its stock'; end $$;
+set role authenticated;
+
 -- A manager approves up to their limit, and no further.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', false);
 do $$ declare s uuid := (select site from t_team); begin
@@ -317,6 +340,7 @@ do $$ declare s uuid := (select site from t_team); e jsonb; begin
   perform public.monitor_set_role(s, '00000000-0000-0000-0000-0000000000b2', 'manager', 1000);
   perform public.monitor_save_record(s, 'approval', 'o1', '{"answer":"yes","eur":999999}');
   e := public.monitor_export_site(s);
+  assert jsonb_array_length(e -> 'plans') = 1 and jsonb_array_length(e -> 'reservations') = 2, 'the plan and its promises are in the export';
   assert e->'site'->>'name' = 'Team test site' and jsonb_array_length(e->'members') = 4 and jsonb_array_length(e->'records') >= 4, e::text;
   assert not (e->'site' ? 'token_sha256') and e::text !~ 'sha256', 'no hashes leave';
   perform public.monitor_save_settings(s, '{"jobs":[{"id":"j1","name":"Brackets","qty":10,"start":"2026-12-01"}],"hooks":{"chat":"https://chat.example.test/secret-address"}}');

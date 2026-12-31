@@ -2,6 +2,7 @@
 import { state, dataEnd, orderPlan, analysis, nameOf } from './app.js';
 import { orderRows } from './order-rows.js';
 import { recordsOf } from './records.js';
+import { stockFree } from './engine/reserve.js';
 import { levels, materialCheck, suggestions, spareNeeds, attention } from './engine/stock.js';
 
 export const KINDS = ['item', 'stock-move', 'supplier', 'purchase', 'part'];
@@ -12,7 +13,7 @@ export function figures() {
   const check = materialCheck({ orders, parts, items, moves, purchases, hours: orderPlan().S.hours, now, timezone: state.site.timezone });
   const robots = state.robots.map(r => ({ serial: r.serial, name: nameOf(r), trend: analysis(r)?.trend })).filter(r => r.trend);
   const spares = spareNeeds({ robots, settings: data.settings.spares || [], items, moves, purchases, now, timezone: state.site.timezone });
-  return { data, now, items, moves, purchases, orders, parts, check, spares, levels: levels(items, moves),
+  return { data, now, items, moves, purchases, orders, parts, check, spares, levels: levels(items, moves), promises: data.plan ? data.plan.promises : null, free: stockFree(items, moves, data.plan?.promises || []),
     suggested: suggestions({ items, moves, purchases, check }), needs: attention({ items, moves, purchases, check, spares, now, timezone: state.site.timezone }) };
 }
 export const needs = () => figures().needs;

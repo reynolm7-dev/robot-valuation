@@ -17,6 +17,11 @@
   the robot report uses), never a typical one. The item is matched to the forecast by name.
 - Halberd drafts, a person approves (`askApproval`), orders outside Halberd and marks what came.
 
+- **Promised to orders** (`monitor_reservations`, `monitor/reserve.mjs`): free is in stock less what promises still hold. Only the database can promise,
+  with the item's row locked: a page's own sum is for showing. Free can go below 0, as use is recorded and never refused.
+
 ## Traps
 
 - Parts belong to Flow; Stock reads the material in each. In a demo both get the same examples ([[demo-examples]]).
+- In SQL, `now()` is when the transaction began, not now: a promise that waited for a lock would look older than a use made meanwhile, and too much would
+  be free. Promises use `clock_timestamp()`. A test that saves and uses in one `do` block trips on the same thing: give each its own.

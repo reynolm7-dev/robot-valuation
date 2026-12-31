@@ -71,12 +71,11 @@ A first reading of the code against the requirements that have wording. Rows mar
 | MSR-014, George answers from evidence and only what you may see | Answers name their source; permissions wait for roles | Partial |
 | MSR-015, consequential actions approved | `monitor/approvals.mjs`; enforced by the database only once roles are live | Partial |
 | MSR-016 to MSR-020 | | Deferred |
-| CDD-1, every table and kind of record has one owner | Listed in `monitor/owners.test.mjs`, which fails on a new one nobody owns. `monitor_records` and `monitor_invites` are still to be added to the private data dictionary | Verified |
+| CDD-1, every table and kind of record has one owner | Listed in `monitor/owners.test.mjs`, which fails on a new one nobody owns. `monitor_plans` and `monitor_reservations` are to be added to the private data dictionary once live | Verified |
 | CDD-4, an empty value never shows as 0 | `tools/checks/trial-site.cjs`: every page of a site with no robot, and the two pages it found wrong (Explore on days with no readings, Maintenance with no upkeep logged). A gap inside a busy site is checked on those two pages only | Partial: every page empty, two pages with gaps |
 | CDD-5, a hundred lines add up in any order | No quote lines yet | Missing |
 | ICD-1, ICD-2 | Data check slice | Verified |
 | ICD-4, a day cut off loses and repeats nothing | `monitor/offline-day.test.mjs`: 24 simulated hours, with a restart and three lost answers. Still to run for a real day with a real reader | Verified on a simulated clock |
-| ICD-7, ICD-8 | | Missing |
 | VT-MS and FT tests | Titles only: no steps to run yet | Blocked |
 | The numbers reserved for subsystems 02 to 11 | About 1,577 numbers with no wording. Nothing is claimed against them | Blocked |
 
@@ -99,7 +98,33 @@ a real site yet.
 
 **To go back**: run the earlier `alerts.sql`, `rules.sql` and `api.sql`. No stored data changes.
 
+## Slice 4: stock promised to orders, and released plans (31 December 2026, not live)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| ICD-7, two orders ask for the same stock at the same moment and one gets it | WP00-03, 31 Dec 2026 | `monitor_reserve`, `monitor_hold` in `supabase/plan.sql` | `supabase/tests/plan-race.sh`: two real connections, one waiting for the other, then 12 at once ten times over. It fails with the lock taken out | Verified on a test database |
+| ICD-8, a release with no answer about stock leaves nothing half released | WP00-03 | `monitor_release_plan` in `plan.sql` | `plan-race.sh`: the stock row is held by someone else, the release gives up after 5 seconds, no version and no promise is kept, the earlier promise stands | Verified on a test database |
+| MSI-006, a promise of stock: given, or refused with what is free; a repeat is kept once; an order that closes frees it | WP00-03, plan 04 | `plan.sql`, `monitor/reserve.mjs`, `site/app/plans.js`, `stock-page.js` | `plan.test.sql`, `plan-same.mjs`, `monitor/reserve.test.mjs`, `tools/checks/pages/plan.cjs` | Verified |
+| MSI-007, a released plan: versions never change, only the next one is taken, a step that has begun stays | WP00-03, plan 04 | the same, and `site/app/plan-page.js` | the same | Partial: see the gaps |
+| MSI-004, stock free to use | WP00-03 | `monitor_stock_free`, `stockFree` | the same | Partial: there is no stock on hold yet |
+
+**Decisions**
+- Two tables of their own, not records: a record can be saved by any member, which would pass the rules by.
+- One promise of one material to one order at a time, so what the order records as used can be taken off it.
+- An order whose material is short or not known is left out unless a person ticks it. Then what is free is held, and what is missing is said.
+- With roles on, an owner or a manager releases a plan and a technician may promise stock. The specifications do not say who, so this is ours.
+- A plan's start and finish are for the order. Its steps come from the part's route, with no time of their own.
+
+**Gaps**
+- Works in the demos. A real site needs `plan.sql` run and records switched on, and the two have not been tried together with a signed-in member.
+- No drawing revision (MSR-012): the plan says so. No stock on hold: a quality hold is on an order or a batch, not on an item.
+- Using stock is recorded, never refused, so more can be promised than is there. Then both pages say so.
+- The plan is a list to read by cell. It does not put a task on each person's list.
+
+**To go back**: drop the trigger `monitor_jobs_free_stock`, the functions of `plan.sql` and its two tables. Nothing else uses them.
+
 ## Next step
 
 1. Gaps inside a busy site on the other pages (CDD-4).
-2. Nothing else is approved before 3 February 2027. The redesign's first phase waits for its two page specifications to be approved.
+2. Quotes with lines in whole cents, versions and approval (MSR-007, MSR-008, CDD-5).
+3. Plans 01 to 11 are approved to build from 31 December 2026. The redesign's first phase still waits for its two page specifications to be approved.

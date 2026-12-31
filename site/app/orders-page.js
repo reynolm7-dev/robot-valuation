@@ -12,6 +12,7 @@ import { onFactoryClock } from './engine/business.js';
 import { record, passText } from './engine/quality.js';
 import * as O from './engine/orderplan.js';
 import { gather, today } from './needs-orders.js';
+import { canPlan, loadPlan } from './plans.js';
 
 const view = { draft: null };
 const enc = encodeURIComponent, link = id => `#/orders/${enc(id)}`;
@@ -96,7 +97,7 @@ function marginText(g, x) {
 }
 const badge = p => `<span class="jst ${p.status}">${p.status === 'behind' ? mark('act') : ''}${esc(p.note)}</span>`;
 
-const tabs = at => `<nav class="subnav od-tabs" aria-label="Orders views">${[['', 'In hand'], ['try', 'New order'], ['cells', 'Cells']].map(([k, t]) => `<a href="#/orders${k && `/${k}`}"${k === at ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+const tabs = at => `<nav class="subnav od-tabs" aria-label="Orders views">${[['', 'In hand'], ['try', 'New order'], ['cells', 'Cells'], ...(canPlan(state.data) ? [['plan', 'Plan']] : [])].map(([k, t]) => `<a href="#/orders${k && `/${k}`}"${k === at ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 const sim = () => state.data.demo ? '<span class="prov simulated">Simulated</span>' : '';
 const limits = () => `<p class="small muted od-limits">Parts are counted at one cell from each order's start, so two orders running there at once count the same parts. Public holidays aren't known: any shift day counts as a working day. An order with no cell of its own is counted at ${esc(outputRobot() ? nameOf(outputRobot()) : 'the last cell')}, and can't be measured.</p>`;
 
@@ -180,6 +181,14 @@ async function change(id, act, rec) {
   say(done ? `${note}.` : GONE, !done);
 }
 
+// Whether the order is in the plan people work to, and what is held for it.
+function releasedText(id) {
+  const P = state.data.plan; if (!canPlan(state.data)) return '';
+  if (!P) return '<p class="small">The released plan could not be read just now.</p>';
+  const p = [...P.plans].sort((a, b) => b.version - a.version)[0], o = p?.orders.find(x => x.job === id);
+  return `<p>${o ? `In version ${p.version} of the plan, at ${esc(o.place)}.` : p ? `Not in version ${p.version} of the plan, the one released.` : 'No plan has been released yet.'} <a href="#/orders/plan">Open the plan</a></p>`;
+}
+
 // ---- One order ----------------------------------------------------------------------------------------------------
 function orderView(g, id) {
   const x = g.rows.find(r => r.job.id === id);
@@ -222,7 +231,7 @@ ${others.length > able.length ? `<details class="od-more"><summary>${able.length
 <div class="od-body">${unknowns(g)}${shortCount(g, x)}${p.from > g.now ? `<p>Counting at ${esc(c?.name || 'its cell')} starts ${esc(clock(p.from))}.</p>` : ''}${when}${take}
 ${p.status === 'done' ? `<h2>Done and sent</h2><p>The count reached ${num(p.qty)} on ${esc(clock(p.eta))}.</p><p class="od-acts">${doneAct(g, x)}</p>` : open ? `<h2>Done and sent</h2><p class="muted">It can be marked finished once the count reaches ${num(p.qty)}.</p>` : ''}
 ${hold && (p.status !== 'done' || !job.finished) ? `<p>${mark('watch')}${holdText(hold)}</p>` : ''}${checks.checked ? `<p>Quality: ${esc(passText(checks, p.made))}${checks.scrap ? `, ${num(checks.scrap)} scrapped` : ''}. <a href="#/quality/order/${enc(job.id)}">See the checks</a></p>` : ''}
-<p><a href="#/job/${enc(job.id)}">Open the order on Jobs</a> for its timeline and customer link.</p>${limits()}</div>`, 'orders');
+${releasedText(job.id)}<p><a href="#/job/${enc(job.id)}">Open the order on Jobs</a> for its timeline and customer link.</p>${limits()}</div>`, 'orders');
   bindActs(g.rec, () => orderView(gather(g.rec), id));
   // The moment in a row's box, when it is one the order can start at; else null.
   const chosen = k => { const box = document.querySelector(`[data-odwhen="${CSS.escape(k.serial)}"]`), at = Date.parse(onFactoryClock(box.value, state.site.timezone)) / 1000; return at >= Math.floor(turnOf(k).min / 60) * 60 ? at : null; };
@@ -352,9 +361,10 @@ function head(g, at) {
 
 // sort: how the list is ordered. It starts by due date on every visit, so a what-if is never left standing.
 export async function modulePage(arg, sub, sort = 'due') {
-  const rec = await records();
+  const [rec] = await Promise.all([records(), loadPlan(state.data)]);
   if (!location.hash.startsWith('#/orders')) return;
   const g = gather(rec);
+  if (arg === 'plan') return (await import('./plan-page.js')).planPage(() => gather(rec), (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('plan')}${unknowns(g)}${body}`);
   if (arg && arg !== 'try' && arg !== 'cells') return orderView(g, arg);
   const at = arg || '';
   page(`${head(g, at)}${at === 'try' ? tryView(g) : at === 'cells' ? cellsView(g) : mainView(g, sort)}`, 'orders');

@@ -44,6 +44,13 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../records.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../records.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f records.test.sql 2>&1 | tail -3
 out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
+grep -q 'run supabase/plan.sql first' <<<"$out" || { echo "team.sql without plan.sql did not say so"; exit 1; }
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../plan.sql 2>/dev/null
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../plan.sql 2>/dev/null   # must be safe to re-run
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f plan.test.sql 2>&1 | tail -3
+node plan-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node plan-same.mjs check
+bash plan-race.sh "$DB"
+out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
 grep -q 'run supabase/register.sql first' <<<"$out" || { echo "team.sql without register.sql did not say so"; exit 1; }
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../register.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../register.sql 2>/dev/null   # must be safe to re-run

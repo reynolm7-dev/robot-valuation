@@ -32,6 +32,11 @@
 - **Finished, then sent** are a person's presses (`finished`, `sent` on the job), offered only once the count is reached:
   the plan and Jobs know nothing of them. An open `hold` on the order, or on a batch any of its checks named, stops "Mark sent" (`holdsOf` in quality.mjs, which Quality uses too). Its checks are added up by Quality's `record`.
 
+- **Plan (`#/orders/plan`)**: what people work to, in versions. `orderPlan()` stays the one that works dates out; `draftPlan` in `monitor/reserve.mjs` turns it
+  into the next version, a person releases it, and nothing changes a released one. A step that has begun keeps its cell and start; an order that has moved
+  since carries the old step in `was`. The rules are in `supabase/plan.sql` and `monitor/reserve.mjs`: change both, and
+  `supabase/tests/plan-same.mjs` says if they differ. Releasing starts no machine; don't word it as if it did.
+
 ## Traps
 - `part`, `hold` and `inspection` are read with `loadRecords`, whose examples (demos only) are shared. Holds and checks are
   read in one call: if either can't be read, nothing can be marked sent.

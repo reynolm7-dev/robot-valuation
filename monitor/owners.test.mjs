@@ -8,6 +8,8 @@ const TABLES = {
   '01': ['profiles', 'monitor_sites', 'monitor_site_members', 'monitor_invites', 'monitor_api_keys', 'monitor_uploads', 'monitor_refused', 'monitor_activity', 'monitor_records', 'monitor_record_log',
     'monitor_reports', 'monitor_shares', 'monitor_job_shares', 'monitor_machines', 'monitor_machine_links', 'monitor_machine_places', 'monitor_machine_log'],
   '02': ['monitor_alerts', 'monitor_hook_outbox'],
+  '04': ['monitor_plans'],
+  '06': ['monitor_reservations'],
   '09': ['factory_workspaces', 'factory_workspace_members', 'factory_workspace_revisions'],
 };
 const KINDS = {

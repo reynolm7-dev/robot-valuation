@@ -46,6 +46,9 @@ do $$ begin
   if to_regclass('public.monitor_records') is null then
     raise exception 'run supabase/records.sql first, then this file';
   end if;
+  if to_regclass('public.monitor_plans') is null then
+    raise exception 'run supabase/plan.sql first, then this file';
+  end if;
   if to_regclass('public.monitor_machines') is null then
     raise exception 'run supabase/register.sql first, then this file';
   end if;
@@ -248,6 +251,20 @@ end $$;
 revoke all on function public.monitor_team_machines() from public, anon, authenticated;
 drop trigger if exists monitor_team_machines on public.monitor_machines;
 create trigger monitor_team_machines before insert or update on public.monitor_machines for each row execute function public.monitor_team_machines();
+
+-- Stock promised to an order: anyone but a viewer. Releasing a plan: an owner or a manager; its own promises go with it. An order
+-- changed by the API or in the SQL editor (no user) still frees its stock.
+create or replace function public.monitor_team_plan() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.monitor_team_allow(new.site_id, case when tg_table_name = 'monitor_plans' then array['owner', 'manager'] else array['owner', 'manager', 'technician'] end);
+  return new;
+end $$;
+revoke all on function public.monitor_team_plan() from public, anon, authenticated;
+drop trigger if exists monitor_team_plan on public.monitor_plans;
+create trigger monitor_team_plan before insert on public.monitor_plans for each row execute function public.monitor_team_plan();
+drop trigger if exists monitor_team_plan on public.monitor_reservations;
+create trigger monitor_team_plan before insert or update of state on public.monitor_reservations for each row execute function public.monitor_team_plan();
 
 -- Who may not approve (a technician, and a manager with a limit) has the findings and work lists in the settings compared
 -- entry by entry, before and after, and only what is listed here goes through. Anything else new or changed is refused,
@@ -546,6 +563,8 @@ begin
     'members', coalesce((select jsonb_agg(to_jsonb(m) - 'user_id' - 'you') from public.monitor_list_members(p_site) m), '[]'),
     'records', coalesce((select jsonb_agg(to_jsonb(r) - 'site_id' - 'user_id' order by r.kind, r.id) from public.monitor_records r where r.site_id = p_site), '[]'),
     'record_log', coalesce((select jsonb_agg(to_jsonb(l) - 'site_id' - 'user_id' order by l.n) from public.monitor_record_log l where l.site_id = p_site), '[]'),
+    'plans', coalesce((select jsonb_agg(to_jsonb(p) - 'site_id' - 'user_id' order by p.version) from public.monitor_plans p where p.site_id = p_site), '[]'),
+    'reservations', coalesce((select jsonb_agg(to_jsonb(v) - 'site_id' - 'user_id' order by v.at, v.id) from public.monitor_reservations v where v.site_id = p_site), '[]'),
     'machines', public.monitor_list_machines(p_site),
     'machine_log', coalesce((select jsonb_agg(to_jsonb(l) - 'site_id' - 'user_id' order by l.n) from public.monitor_machine_log l where l.site_id = p_site), '[]'),
     'activity', coalesce((select jsonb_agg(to_jsonb(a) - 'site_id' - 'user_id' order by a.id) from public.monitor_activity a where a.site_id = p_site), '[]'),
@@ -579,6 +598,8 @@ begin
     'people', (select count(*) from public.monitor_site_members x where x.site_id = p_site),
     'uploads', (select count(*) from public.monitor_uploads x where x.site_id = p_site),
     'records', (select count(*) from public.monitor_records x where x.site_id = p_site),
+    'plans', (select count(*) from public.monitor_plans x where x.site_id = p_site),
+    'reservations', (select count(*) from public.monitor_reservations x where x.site_id = p_site),
     'machines', (select count(*) from public.monitor_machines x where x.site_id = p_site),
     'reports', (select count(*) from public.monitor_reports x where x.site_id = p_site),
     'activity', (select count(*) from public.monitor_activity x where x.site_id = p_site),
