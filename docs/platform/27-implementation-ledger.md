@@ -65,7 +65,7 @@ A first reading of the code against the requirements that have wording. Rows mar
 | MSR-008, versioned quotes with approval | `supabase/quotes.sql`, `monitor/quote.mjs` (slice 5) | Partial: works in the demos and on a test database |
 | MSR-009, planned, forecast, actual and estimate apart | `monitor/metrics.mjs`, marks in the app | Partial |
 | MSR-010, scheduling limits | Shifts and planned time only | Partial |
-| MSR-011, work done is recorded | Records built, not live for real sites | Partial |
+| MSR-011, work done is recorded | Records built, not live for real sites; reports at each step (slice 7) | Partial |
 | MSR-012, design revisions | `supabase/drawings.sql`, `monitor/drawing.mjs` (slice 6) | Partial: works in the demos and on a test database; the file itself is not kept |
 | MSR-013, templates never overwrite | | Missing |
 | MSR-014, George answers from evidence and only what you may see | Answers name their source; permissions wait for roles | Partial |
@@ -164,8 +164,34 @@ Gaps:
 
 Undo: run `quotes.sql` and `plan.sql` as they were, then drop the three `monitor_drawing*` tables and their functions. No other table changes.
 
+## Slice 7: the work at each step (31 December 2026, built, not live)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| MSI-007, a later version of the plan replaces only the steps that have not started | WP00-03, plan 04 | `keptSteps` in `monitor/stepwork.mjs`, `release` in `reserve.mjs`; `monitor_release_plan` | `stepwork.test.mjs`, `stepwork-same.mjs`, `stepwork-race.sh`, `pages/stepwork.cjs` | Verified in the demos and on a test database |
+| MSI-007, the plan's steps, each with its place and the work it holds | the same | `draftPlan`, `stepsOf` | the same | Partial: hours of work, no start and finish for each step |
+| MSI-008, progress and blocked work; refused when the order is closed | WP00-03, plan 05 | `supabase/stepwork.sql`, `monitor/stepwork.mjs`, `site/app/stepwork-page.js`, `needs-stepwork.js` | `stepwork-same.mjs` (82 requests, 57 refused, demo and database alike), `stepwork.test.sql`, `team.test.sql`, `pages/stepwork.cjs` | Partial: a machine out of use is not a report of its own |
+| Plan 05, production execution: who, when, good and scrap, stops, no quantity counted twice, reported and machine counts apart | plan 05 | the same | the same | Partial: see the gaps |
+
+**Decisions**
+- A report gives the total so far at a step, not an amount to add, and names the last report its sender saw. So one sent twice, or by two people at once, can't count twice.
+- No step takes more good parts than the step before has given, and none finishes while parts wait at it.
+- An order with work reported finishes on the route it began with, even when its part's route changes. The plan says so.
+- Finishing every step does not mark the order finished, and nothing reported changes the parts a cell counts by itself.
+- With roles on, anyone but a viewer reports.
+
+**Gaps**
+- Works in the demos. A real site also needs `stepwork.sql` run (then `plan.sql` again) and records switched on.
+- No named person is given a step, and no skill is checked. A finished step is not checked by a second person.
+- An open quality hold on an order is shown on the order, and does not stop a step.
+- Labour and material used at a step are not recorded there. Rework is not told apart from scrap.
+- A step is one place. The other stations a route allows are not offered.
+- A page left open shows the reports it was opened with. A report made on an old one is refused.
+
+**To go back**: run `plan.sql` as it was, then drop `monitor_step_reports` and its two functions. No other table changes.
+
 ## Next step
 
-1. The next gap in plans 01 to 11: the steps an order goes through (routings), then roles.
+1. Slice 7 on the live database and site, once approved. Then the next gap in plans 01 to 11: who may do what (roles).
 2. A decision: whether hours no reading came for keep counting as not running in uptime, utilisation, OEE and downtime cost.
 3. Plans 01 to 11 are approved to build from 31 December 2026. The redesign's first phase still waits for its two page specifications to be approved.

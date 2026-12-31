@@ -130,9 +130,17 @@ do $$ declare s uuid := (select site from t_team); begin
   begin perform public.monitor_save_drawing(s, 'd2', 0, '{"number":"E","rev":"A","name":"x"}'); raise exception 'a viewer saved a drawing'; exception when insufficient_privilege then null; end;
 end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', false);
-do $$ begin assert (public.monitor_release_plan((select site from t_team), 1, 'k', '{"orders":[{"job":"j1","name":"J1"}]}', '[{"id":"t3","job":"j1","item":"bar","qty":10,"unit":"kg"}]') ->> 'version') = '1', 'a manager releases';
+do $$ begin assert (public.monitor_release_plan((select site from t_team), 1, 'k', '{"orders":[{"job":"j1","name":"J1","steps":[{"station":"l"}]}]}', '[{"id":"t3","job":"j1","item":"bar","qty":10,"unit":"kg"}]') ->> 'version') = '1', 'a manager releases';
   assert public.monitor_save_quote((select site from t_team), 'q', 0, '{"customer":"Acme","name":"Bracket","qty":10}') ->> 'number' = '1', 'a manager quotes';
   assert public.monitor_move_drawing((select site from t_team), 'd', 2, 1, 'approved') ->> 'state' = 'approved', 'a manager approves a drawing'; end $$;
+-- What was done at a step is reported by anyone but a viewer, who reads it.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b3', false);
+do $$ begin perform public.monitor_report_step((select site from t_team), '{"id":"w1","job":"j1","step":1,"version":1,"n":0,"what":"start"}'); end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b4', false);
+do $$ declare s uuid := (select site from t_team); begin
+  assert jsonb_array_length(public.monitor_list_steps(s)) = 1, 'a viewer reads the steps';
+  begin perform public.monitor_report_step(s, '{"id":"w2","job":"j1","step":1,"version":1,"n":1,"what":"count","good":1,"scrap":0}'); raise exception 'a viewer reported at a step'; exception when insufficient_privilege then null; end;
+end $$;
 reset role; select set_config('request.jwt.claim.sub', '', false);
 update public.monitor_sites set settings = (select settings from t_set) where id = (select site from t_team);
 delete from public.monitor_records where site_id = (select site from t_team) and (kind, id) in (('item', 'bar'), ('stock-move', 'c'));
@@ -349,6 +357,7 @@ do $$ declare s uuid := (select site from t_team); e jsonb; begin
   perform public.monitor_save_record(s, 'approval', 'o1', '{"answer":"yes","eur":999999}');
   e := public.monitor_export_site(s);
   assert jsonb_array_length(e -> 'plans') = 1 and jsonb_array_length(e -> 'reservations') = 2, 'the plan and its promises are in the export';
+  assert jsonb_array_length(e -> 'step_reports') = 1, 'and what was reported at its steps';
   assert jsonb_array_length(e -> 'quotes' -> 0 -> 'versions') = 1, 'a quote and its versions are in the export';
   assert e #>> '{drawings,0,revisions,0,state}' = 'approved', 'and a drawing with its revisions';
   assert e->'site'->>'name' = 'Team test site' and jsonb_array_length(e->'members') = 4 and jsonb_array_length(e->'records') >= 4, e::text;

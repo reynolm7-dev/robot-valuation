@@ -1,4 +1,4 @@
--- Stock promised to orders, and released plans. Run after records.sql and drawings.sql. Safe to re-run. monitor/reserve.mjs keeps the same rules
+-- Stock promised to orders, and released plans. Run after records.sql, drawings.sql and stepwork.sql. Safe to re-run. monitor/reserve.mjs keeps the same rules
 -- for demos; supabase/tests/plan-same.mjs puts the same requests to both.
 --
 -- Two orders can't be promised the same stock: the item's row is locked while what is free is worked out and the promise is
@@ -13,6 +13,7 @@
 
 do $$ begin
   if to_regclass('public.monitor_drawings') is null then raise exception 'run supabase/drawings.sql first, then this file'; end if;
+  if to_regclass('public.monitor_step_reports') is null then raise exception 'run supabase/stepwork.sql first, then this file'; end if;
 end $$;
 
 create table if not exists public.monitor_plans (
@@ -209,6 +210,13 @@ begin
        o -> 'begun' = 'true' and o -> 'cell' = b -> 'cell' and o -> 'from' = b -> 'from'
        or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(o -> 'was') = 'array' then o -> 'was' else '[]' end) w where w -> 'cell' = b -> 'cell' and w -> 'from' = b -> 'from')))
    order by n limit 1;
+  if found then raise exception '%', v_bad using errcode = '22023'; end if;
+  -- A step with work reported at it stays as it was; the steps after it may change.
+  select format('%s has work reported at step %s, so that step stays in the plan', b ->> 'name', k) into v_bad
+    from public.monitor_sites s, jsonb_array_elements(coalesce(v_last.body -> 'orders', '[]')) with ordinality x(b, n), jsonb_array_elements(case when jsonb_typeof(b -> 'steps') = 'array' then b -> 'steps' else '[]' end) with ordinality y(t, k)
+   where s.id = p_site and exists (select 1 from public.monitor_open_jobs(s.settings) j where j.id = b ->> 'job') and exists (select 1 from public.monitor_step_reports r where r.site_id = p_site and r.job = b ->> 'job' and r.step = k)
+     and not exists (select 1 from jsonb_array_elements(v_orders) o where o ->> 'job' = b ->> 'job' and o -> 'steps' -> (k - 1)::int = t)
+   order by n, k limit 1;
   if found then raise exception '%', v_bad using errcode = '22023'; end if;
   -- A drawing the plan names is the approved revision, and stays it until this is saved.
   perform 1 from public.monitor_drawings d where d.site_id = p_site and d.id in (select r ->> 'drawing' from jsonb_array_elements(v_orders) o, jsonb_array_elements(case when jsonb_typeof(o -> 'drawings') = 'array' then o -> 'drawings' else '[]' end) r) order by d.id for share;

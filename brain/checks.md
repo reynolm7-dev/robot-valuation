@@ -28,3 +28,4 @@
 - A button under the mouse pointer has another colour. Move the pointer away before asking which button is the solid one.
 - Just after a shift changes, the newest shift is an hour or two long: a check that plays or counts through one picks a finished shift.
 - A check works out "this month" and "last month" from the clock: December 2026 written into the profit check would have stopped every release from 1 January 2027.
+- Before writing a new file, look whether its name is taken: `monitor/steps.mjs` was overwritten once and had to come back from git.

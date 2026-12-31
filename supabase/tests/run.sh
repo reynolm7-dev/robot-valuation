@@ -52,11 +52,18 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f drawings.test.sql 2>&1 | tail -3
 node drawing-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node drawing-same.mjs check
 out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
 grep -q 'run supabase/plan.sql first' <<<"$out" || { echo "team.sql without plan.sql did not say so"; exit 1; }
+out=$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../plan.sql 2>&1 || true)
+grep -q 'run supabase/stepwork.sql first' <<<"$out" || { echo "plan.sql without stepwork.sql did not say so"; exit 1; }
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../stepwork.sql 2>/dev/null
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../stepwork.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../plan.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../plan.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f plan.test.sql 2>&1 | tail -3
 node plan-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node plan-same.mjs check
 bash plan-race.sh "$DB"
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f stepwork.test.sql 2>&1 | tail -3
+node stepwork-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node stepwork-same.mjs check
+bash stepwork-race.sh "$DB"
 out=$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../team.sql 2>&1 || true)
 grep -q 'run supabase/quotes.sql first' <<<"$out" || { echo "team.sql without quotes.sql did not say so"; exit 1; }
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../quotes.sql 2>/dev/null

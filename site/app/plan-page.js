@@ -1,8 +1,9 @@
 // The plan (#/orders/plan): the version each cell works to, what has changed since, and releasing the next one. The rules are in
 // engine/reserve.js and supabase/plan.sql. A released plan is a list of work for people: nothing here reaches a machine.
-import { state, page, say, ask, busy, words, num, dayOf, nameOf, orderPlan } from './app.js';
+import { state, page, say, ask, busy, words, num, dayOf, orderPlan } from './app.js';
 import { freshRecords, recordsOf, newId } from './records.js';
 import { loadPlan, releasePlan, canPlan } from './plans.js';
+import { orderSteps, nameAt } from './stepwork-text.js';
 import { loadDrawings } from './drawings.js';
 import { draftPlan, releaseOf, changedSince, isOpen, stillHeld } from './engine/reserve.js';
 import { partOf, amount } from './engine/stock.js';
@@ -13,18 +14,17 @@ const KINDS = ['part', 'item', 'stock-move'];
 const clock = t => t == null ? 'Not known' : new Date(t * 1000).toLocaleString('en-IE', { timeZone: state.site.timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 const s = (n, one, many = `${one}s`) => n === 1 ? one : many;
 const link = id => `#/orders/${encodeURIComponent(id)}`;
-const stationName = id => { const r = state.robots.find(x => x.serial === id), m = (state.machines || []).find(x => x.id === id); return r ? nameOf(r) : m?.name || id; };
 const startOf = job => { const t = Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(job.start) ? job.start : `${job.start}Z`) / 1000; return Number.isFinite(t) ? t : null; };
 let pick = {}, key = newId(), asked = '';
 
 // The app's own plan as the rows a release is made of. An order whose count is reached stays while its last released step is open.
 function rowsOf(g, prev) {
   const planned = new Map(orderPlan().S.rows.map(r => [r.id, r.start]));
-  return g.rows.filter(x => x.p.status !== 'bad' && isOpen(x.job) && (x.p.status !== 'done' || prev?.orders.some(o => o.job === x.job.id && o.begun))).map(x => {
+  return g.rows.filter(x => x.p.status !== 'bad' && isOpen(x.job) && (x.p.status !== 'done' || prev?.orders.some(o => o.job === x.job.id && (o.begun || state.data.plan.work.some(w => w.job === o.job))))).map(x => {
     const c = g.cellOf(x), before = x.job.before || [], here = x.p.made - before.reduce((n, b) => n + b.made, 0), begun = here > 0, done = x.p.status === 'done';
     const from = begun ? startOf(x.job) : planned.get(x.job.id) ?? x.p.from;
     return { id: x.job.id, name: x.job.name, part: x.job.part, qty: x.p.qty, made: x.p.made, left: done ? 0 : x.p.left ?? Math.max(0, x.p.qty - x.p.made), cell: c?.serial || null, place: c?.name || 'No cell',
-      from: from == null ? null : Math.round(from), to: x.p.eta == null ? null : Math.round(x.p.eta), due: x.p.due ?? null, quoted: x.job.quote?.drawing || null, begun: begun || done, was: before.map(b => ({ cell: b.robot, place: stationName(b.robot), until: b.until, made: b.made })) };
+      from: from == null ? null : Math.round(from), to: x.p.eta == null ? null : Math.round(x.p.eta), due: x.p.due ?? null, quoted: x.job.quote?.drawing || null, begun: begun || done, was: before.map(b => ({ cell: b.robot, place: nameAt(b.robot), until: b.until, made: b.made })) };
   });
 }
 function materialText(o) {
@@ -48,7 +48,7 @@ function released(p, promises, moves) {
   const held = o => { const mine = promises.filter(r => r.job === o.job && r.state === 'held'), items = recordsOf(state.data, 'item');
     return mine.length ? mine.map(r => `${amount(stillHeld(r, moves), r.unit)} of ${items.find(i => i.id === r.item)?.name || r.item} held for it`).join(', ') : 'No material held for it'; };
   const out = (state.data.settings.jobs || []).filter(j => isOpen(j) && p.out?.includes(j.id));
-  const steps = o => o.steps.length ? `<details class="od-more"><summary>${words(o.steps.length, true)} ${s(o.steps.length, 'step')}</summary><ol class="od-basis">${o.steps.map(x => `<li>${esc(stationName(x.station))}: ${esc(x.note || 'no note')}</li>`).join('')}</ol></details>` : '';
+  const steps = o => orderSteps(o, state.data.plan.work);
   return `<section aria-labelledby="plNow"><h2 id="plNow">Version ${p.version}, by cell</h2>${[...cells].map(([place, os]) => `<h3>${esc(place)}</h3><div class="tablewrap"><table class="ftable stack-sm od-table"><thead><tr><th scope="col">Order</th><th scope="col">Starts</th><th scope="col">Finishes</th><th scope="col">Material</th></tr></thead><tbody>${os.map(o =>
     `<tr><td><a class="reclink" href="${link(o.job)}"><b>${esc(o.name)}</b></a><span class="small muted od-sub">${num(o.left)} to make when released, of ${num(o.qty)}</span>${o.was.map(w => `<span class="small muted od-sub">Begun at ${esc(w.place)}</span>`).join('')}<span class="small muted od-sub">${esc(drawingText(o))}</span>${steps(o)}</td>
 <td>${esc(clock(o.from))}${o.begun ? '<span class="small muted od-sub">Begun when released</span>' : ''}</td><td>${esc(clock(o.to))}</td><td>${esc(held(o))}</td></tr>`).join('')}</tbody></table></div>`).join('')}
@@ -56,14 +56,14 @@ ${out.length ? `<p>Left out: ${out.map(j => `<a href="${link(j.id)}">${esc(j.nam
 <p class="small muted">Starts and finishes are as they were on release. So are the drawings: check the revision on the sheet before the first piece.</p></section>`;
 }
 function nextVersion(draft, changes) {
-  const n = draft.orders.filter(o => o.in).length, begun = o => o.begun && draft.prev?.orders.some(b => b.job === o.job && b.begun);
+  const n = draft.orders.filter(o => o.in).length, begun = o => o.worked || o.begun && draft.prev?.orders.some(b => b.job === o.job && b.begun);
   return `<section aria-labelledby="plNext"><h2 id="plNext">Release version ${draft.version}</h2>
 ${changes.length ? `<ul class="od-basis">${changes.map(c => `<li>${changeText(c)}.</li>`).join('')}</ul>` : ''}
-${draft.orders.length ? `<div class="tablewrap"><table class="ftable stack-sm od-table"><thead><tr><th scope="col">In this version</th><th scope="col">Starts</th><th scope="col">Finishes</th><th scope="col">Material to hold</th></tr></thead><tbody>${draft.orders.map(o => `<tr><td><label class="pl-pick"><input type="checkbox" data-plpick="${esc(o.job)}"${o.in ? ' checked' : ''}${begun(o) ? ' disabled' : ''}><span><b>${esc(o.name)}</b><span class="small muted od-sub">${num(o.left)} to make at ${esc(o.place)}${begun(o) ? '. Begun, so it stays' : ''}</span><span class="small muted od-sub">${esc(drawingText(o))}</span></span></label></td>
+${draft.orders.length ? `<div class="tablewrap"><table class="ftable stack-sm od-table"><thead><tr><th scope="col">In this version</th><th scope="col">Starts</th><th scope="col">Finishes</th><th scope="col">Material to hold</th></tr></thead><tbody>${draft.orders.map(o => `<tr><td><label class="pl-pick"><input type="checkbox" data-plpick="${esc(o.job)}"${o.in ? ' checked' : ''}${begun(o) ? ' disabled' : ''}><span><b>${esc(o.name)}</b><span class="small muted od-sub">${num(o.left)} to make at ${esc(o.place)}${begun(o) ? '. Begun, so it stays' : ''}</span>${o.rerouted ? '<span class="small od-sub">The route for this part has changed. This order finishes on the steps it began with.</span>' : ''}<span class="small muted od-sub">${esc(drawingText(o))}</span></span></label></td>
 <td>${esc(clock(o.from))}</td><td>${esc(clock(o.to))}${o.due && o.to && o.to > o.due ? `<span class="small od-sub">${mark('act')}After its due date, ${esc(dayOf(o.due))}</span>` : ''}</td><td><span class="pl-mat">${o.state === 'ready' ? mark('ok') : mark('watch')}<span>${esc(materialText(o))}</span></span></td></tr>`).join('')}</tbody></table></div>
 <p class="small muted">An order whose material is short or not known is left out unless you tick it. What is free is then held for it, and the rest is still to be found.</p>
 <p><button type="button" id="plRelease" class="${draft.prev && !changes.length ? 'secondary' : ''}"${n ? '' : ' disabled'}>Release version ${draft.version}</button></p>
-<p class="small muted">Releasing makes this the list each cell works to and holds the material for it. It starts no machine.</p>` : '<p>No order is waiting to be made.</p>'}</section>`;
+<p class="small muted">Releasing makes this the list each cell works to, holds the material for it and puts its steps under Work. It starts no machine.</p>` : '<p>No order is waiting to be made.</p>'}</section>`;
 }
 const history = plans => plans.length < 2 ? '' : `<details class="od-more"><summary>${words(plans.length - 1, true)} earlier ${s(plans.length - 1, 'version')}</summary><ul class="od-done">${plans.slice(1).map(p => `<li><span><b>Version ${p.version}</b><span class="small muted od-sub">Released by ${esc(p.by)}, ${esc(clock(p.at))}. ${esc(p.orders.map(o => `${o.name} at ${o.place}`).join(', '))}</span></span></li>`).join('')}</ul></details>`;
 
@@ -73,8 +73,8 @@ export async function planPage(gatherNow, frame) {
   if (!canPlan(data)) return off('A plan is released from the site\'s own records of parts and stock, and these are not switched on for this site yet.');
   const draw = (focus = null) => {
     const g = gatherNow(), { plans, promises } = data.plan, sorted = [...plans].sort((a, b) => b.version - a.version), moves = recordsOf(data, 'stock-move');
-    const rules = { items: recordsOf(data, 'item'), moves, jobs: data.settings.jobs || [], plans, promises, drawings: data.drawings };
-    const draft = draftPlan({ rows: rowsOf(g, sorted[0]), parts: recordsOf(data, 'part'), partOf, s: rules, pick }), changes = changedSince(draft, rules.jobs);
+    const rules = { items: recordsOf(data, 'item'), moves, jobs: data.settings.jobs || [], plans, promises, drawings: data.drawings, work: data.plan.work };
+    const draft = draftPlan({ rows: rowsOf(g, sorted[0]), parts: recordsOf(data, 'part'), partOf, s: rules, pick, placeOf: nameAt }), changes = changedSince(draft, rules.jobs);
     page(frame(lead(draft, changes), `<div class="od-body">${sorted[0] ? released(sorted[0], promises, moves) : ''}${nextVersion(draft, changes)}${history(sorted)}</div>`), 'orders');
     document.querySelectorAll('[data-plpick]').forEach(b => b.onchange = () => { pick[b.dataset.plpick] = b.checked; draw(`[data-plpick="${CSS.escape(b.dataset.plpick)}"]`); });
     const go = document.getElementById('plRelease'); if (go) go.onclick = () => busy(go, () => send(draft));

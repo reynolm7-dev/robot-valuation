@@ -258,7 +258,7 @@ revoke all on function public.monitor_team_machines() from public, anon, authent
 drop trigger if exists monitor_team_machines on public.monitor_machines;
 create trigger monitor_team_machines before insert or update on public.monitor_machines for each row execute function public.monitor_team_machines();
 
--- Stock promised to an order: anyone but a viewer. Releasing a plan: an owner or a manager; its own promises go with it. An order
+-- Stock promised to an order, and a report at a step: anyone but a viewer. Releasing a plan: an owner or a manager; its own promises go with it. An order
 -- changed by the API or in the SQL editor (no user) still frees its stock.
 create or replace function public.monitor_team_plan() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -271,6 +271,8 @@ drop trigger if exists monitor_team_plan on public.monitor_plans;
 create trigger monitor_team_plan before insert on public.monitor_plans for each row execute function public.monitor_team_plan();
 drop trigger if exists monitor_team_plan on public.monitor_reservations;
 create trigger monitor_team_plan before insert or update of state on public.monitor_reservations for each row execute function public.monitor_team_plan();
+drop trigger if exists monitor_team_plan on public.monitor_step_reports;
+create trigger monitor_team_plan before insert on public.monitor_step_reports for each row execute function public.monitor_team_plan();
 
 -- Who may not approve (a technician, and a manager with a limit) has the findings and work lists in the settings compared
 -- entry by entry, before and after, and only what is listed here goes through. Anything else new or changed is refused,
@@ -575,6 +577,7 @@ begin
     'drawings', public.monitor_list_drawings(p_site),
     'plans', coalesce((select jsonb_agg(to_jsonb(p) - 'site_id' - 'user_id' order by p.version) from public.monitor_plans p where p.site_id = p_site), '[]'),
     'reservations', coalesce((select jsonb_agg(to_jsonb(v) - 'site_id' - 'user_id' order by v.at, v.id) from public.monitor_reservations v where v.site_id = p_site), '[]'),
+    'step_reports', coalesce((select jsonb_agg(to_jsonb(r) - 'site_id' - 'user_id' order by r.job, r.step, r.n) from public.monitor_step_reports r where r.site_id = p_site), '[]'),
     'machines', public.monitor_list_machines(p_site),
     'machine_log', coalesce((select jsonb_agg(to_jsonb(l) - 'site_id' - 'user_id' order by l.n) from public.monitor_machine_log l where l.site_id = p_site), '[]'),
     'activity', coalesce((select jsonb_agg(to_jsonb(a) - 'site_id' - 'user_id' order by a.id) from public.monitor_activity a where a.site_id = p_site), '[]'),
@@ -612,6 +615,7 @@ begin
     'drawings', (select count(*) from public.monitor_drawings x where x.site_id = p_site),
     'plans', (select count(*) from public.monitor_plans x where x.site_id = p_site),
     'reservations', (select count(*) from public.monitor_reservations x where x.site_id = p_site),
+    'step_reports', (select count(*) from public.monitor_step_reports x where x.site_id = p_site),
     'machines', (select count(*) from public.monitor_machines x where x.site_id = p_site),
     'reports', (select count(*) from public.monitor_reports x where x.site_id = p_site),
     'activity', (select count(*) from public.monitor_activity x where x.site_id = p_site),

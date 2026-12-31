@@ -6,6 +6,7 @@
 // A plan is a list of work for people. Releasing one starts no machine.
 import { levels, round } from './stock.mjs';
 import { approvedFor } from './drawing.mjs';
+import { keptSteps } from './stepwork.mjs';
 
 // What a held promise still keeps: what was asked, less what its order has recorded as used since.
 export const stillHeld = (r, moves) => r.state !== 'held' ? 0 : round(Math.max(0, r.qty - moves.filter(m => m.item === r.item && m.why === 'used' && m.order === r.job
@@ -62,6 +63,10 @@ export function release(s, { version, key, orders = [], out = [], asks = [] }, {
     const o = orders.find(x => x.job === b.job), at = x => x.cell === b.cell && x.from === b.from;
     if (!o || !(o.begun && at(o) || (o.was || []).some(at))) throw new Error(`${b.name} has begun at ${b.place}, so that step stays in the plan`);
   }
+  // A step with work reported at it stays as it was; the steps after it may change.
+  const flat = x => JSON.stringify(x && Object.keys(x).sort().map(k => [k, x[k]]));
+  const lost = keptSteps(s).find(k => flat(orders.find(o => o.job === k.job)?.steps?.[k.step - 1]) !== flat(k.was));
+  if (lost) throw new Error(`${lost.name} has work reported at step ${lost.step}, so that step stays in the plan`);
   for (const o of orders) for (const r of o.drawings || []) if (!s.drawings?.some(d => d.id === r.drawing && d.revisions.some(x => x.n === r.n && x.state === 'approved'))) throw new Error(`${r.label} is no longer the approved revision, so nothing was released`);
   if (asks.some(a => !orders.some(o => o.job === a.job))) throw new Error('that material is for an order that is not in the plan');
   let promises = s.promises.map(r => r.state === 'held' && (r.plan != null || asks.some(a => a.job === r.job && a.item === r.item)) ? ended(r, `Replaced by version ${version} of the plan`, by, at) : r);
@@ -81,7 +86,10 @@ export function release(s, { version, key, orders = [], out = [], asks = [] }, {
 //   ready    all its material can be promised, or it needs none that is kept
 //   short    there is less than it needs: what is free can still be promised, and what is missing is named
 //   unknown  its material is not counted, not in the stock list, or no part says what it is made of
-export function draftPlan({ rows, parts, partOf, s, pick = {} }) {
+// placeOf: a station's name, kept with each step. An order with work reported finishes on the steps it began with (rerouted: its part's route
+// has changed since), and stays in the plan.
+export function draftPlan({ rows, parts, partOf, s, pick = {}, placeOf = id => id }) {
+  const worked = new Set(keptSteps(s).map(k => k.job)), bare = steps => JSON.stringify((steps || []).map(x => [x.station, x.minutes ?? null, x.note || '', x.also || []]));
   const prev = last(s.plans), before = new Map((prev?.orders || []).map(o => [o.job, o]));
   const given = s.promises.map(r => r.plan != null ? { ...r, state: 'ended' } : r);
   // What a person promised to this very order counts towards its need; no other order may take it.
@@ -96,10 +104,10 @@ export function draftPlan({ rows, parts, partOf, s, pick = {} }) {
       return { item, name: kept.name, unit: kept.unit, need, held: round(Math.max(0, Math.min(free + own(r.id, item), need))) };
     });
     const state = !part || !part.material?.length || material.some(m => m.held == null) ? 'unknown' : material.some(m => m.held < m.need) ? 'short' : 'ready';
-    const inPlan = pick[r.id] ?? (!!r.begun || state === 'ready');
+    const inPlan = worked.has(r.id) || (pick[r.id] ?? (!!r.begun || state === 'ready'));
     if (inPlan) for (const m of material) if (m.held) left.set(m.item, round(left.get(m.item) - Math.max(0, m.held - own(r.id, m.item))));
     // A step that has begun stays as it was released, even when the order has moved on since.
-    const o = { job: r.id, name: r.name, qty: r.qty, left: r.left, cell: r.cell, place: r.place, from: r.from, to: r.to, due: r.due, begun: !!r.begun, was: r.was || [], steps: part?.route || [], drawings: approvedFor(s.drawings || [], part?.id).map(({ rev, ...x }) => x), quoted: r.quoted || null, material };
+    const o = { job: r.id, name: r.name, qty: r.qty, left: r.left, cell: r.cell, place: r.place, from: r.from, to: r.to, due: r.due, begun: !!r.begun, was: r.was || [], steps: worked.has(r.id) ? was.steps : (part?.route || []).map(x => ({ ...x, place: placeOf(x.station) })), ...(worked.has(r.id) && { worked: true, ...(part && bare(part.route) !== bare(was.steps) && { rerouted: true }) }), drawings: approvedFor(s.drawings || [], part?.id).map(({ rev, ...x }) => x), quoted: r.quoted || null, material };
     if (was?.begun) {
       const left = o.was.filter(w => w.cell === was.cell).pop(), old = { ...left, cell: was.cell, place: was.place, from: was.from };
       if (o.begun && o.cell === was.cell) { o.from = was.from; o.was = was.was || []; } else o.was = [...(was.was || []), old];
@@ -110,7 +118,7 @@ export function draftPlan({ rows, parts, partOf, s, pick = {} }) {
 }
 // A draft's orders as a release: their promises in the same order, none for nothing.
 export const releaseOf = (draft, key, dateOf = () => null) => {
-  const orders = draft.orders.filter(o => o.in).map(({ state, in: _, ...o }) => o);
+  const orders = draft.orders.filter(o => o.in).map(({ state, in: _, worked, rerouted, ...o }) => o);
   let n = 0;
   return { version: draft.version, key, orders, out: draft.orders.filter(o => !o.in).map(o => o.job), asks: orders.flatMap(o => o.material.filter(m => m.held > 0).map(m => ({ id: `${key}-${++n}`, job: o.job, item: m.item, qty: m.held, unit: m.unit, needed: dateOf(o) }))) };
 };

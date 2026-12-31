@@ -5,6 +5,7 @@ import { logActivity } from './data.js';
 import { myName } from './app.js';
 import { recordsOf, newId } from './records.js';
 import { hold, takeBack, freeClosed, release } from './engine/reserve.js';
+import { report } from './engine/stepwork.js';
 
 const KEY = data => `halberd.demo.plan.${data.factory}`;
 export const canPlan = data => !!(data.demo || data.keeps);
@@ -13,16 +14,16 @@ const rules = data => ({ items: recordsOf(data, 'item'), moves: recordsOf(data, 
 const me = () => ({ by: myName(), at: Math.floor(Date.now() / 1000), seq: Date.now() });
 const keep = (data, plan) => { data.plan = plan; try { localStorage.setItem(KEY(data), JSON.stringify(plan)); } catch { /* private window */ } };
 
-// { plans, promises }, or null when they could not be read: not known, which is not none. Read again each time a page opens.
+// { plans, promises, work (what people reported at the steps) }, or null when they could not be read: not known, which is not none. Read again each time a page opens.
 export async function loadPlan(data) {
-  if (!canPlan(data)) return data.plan = { plans: [], promises: [] };
+  if (!canPlan(data)) return data.plan = { plans: [], promises: [], work: [] };
   if (data.demo) {
     let kept = null; try { kept = JSON.parse(localStorage.getItem(KEY(data))); } catch { /* nothing kept */ }
-    const plan = { plans: kept?.plans || [], promises: kept?.promises || [] }, promises = freeClosed(plan.promises, jobs(data), { ...me(), by: 'Halberd' });
+    const plan = { plans: kept?.plans || [], promises: kept?.promises || [], work: kept?.work || [] }, promises = freeClosed(plan.promises, jobs(data), { ...me(), by: 'Halberd' });
     if (promises.some((p, k) => p !== plan.promises[k])) keep(data, { ...plan, promises }); else data.plan = plan;
     return data.plan;
   }
-  try { const r = await rpc('monitor_list_plan', { p_site: data.id }); return data.plan = { plans: r.plans, promises: r.reservations }; }
+  try { const [r, work] = await Promise.all([rpc('monitor_list_plan', { p_site: data.id }), rpc('monitor_list_steps', { p_site: data.id })]); return data.plan = { plans: r.plans, promises: r.reservations, work }; }
   catch { return data.plan = null; }
 }
 // Promises stock to an order. Refused with what is free, as an error to say.
@@ -41,7 +42,13 @@ export async function endPromise(data, r, what) {
 }
 // next: releaseOf()'s answer. All of it is kept, or none. The key goes with it, so pressing again after a lost answer releases it once.
 export async function releasePlan(data, next) {
-  if (data.demo) keep(data, release(rules(data), next, me()));
+  if (data.demo) keep(data, { ...data.plan, ...release(rules(data), next, me()) });
   else await rpc('monitor_release_plan', { p_site: data.id, p_version: next.version, p_key: next.key, p_plan: { orders: next.orders, out: next.out }, p_asks: next.asks });
   await logActivity(data, `Released version ${next.version} of the plan, ${next.orders.length} ${next.orders.length === 1 ? 'order' : 'orders'}`, 'site');
+}
+// One report at a step (engine/stepwork.js), read afresh first so that another tab's report is seen. The ask keeps its ID, so one sent again is kept once.
+export async function reportStep(data, ask, text) {
+  if (data.demo) { await loadPlan(data); keep(data, { ...data.plan, work: report({ jobs: jobs(data), ...data.plan }, ask, me()) }); }
+  else { await rpc('monitor_report_step', { p_site: data.id, p_ask: ask }); await loadPlan(data); }
+  if (['block', 'clear', 'done', 'reopen'].includes(ask.what)) await logActivity(data, text, `job:${ask.job}`);
 }

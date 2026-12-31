@@ -37,6 +37,8 @@
   since carries the old step in `was`. The rules are in `supabase/plan.sql` and `monitor/reserve.mjs`: change both, and
   `supabase/tests/plan-same.mjs` says if they differ. Releasing starts no machine; don't word it as if it did.
 
+- **Work (`#/orders/work`)**: `supabase/stepwork.sql` and `monitor/stepwork.mjs` have the same rules (`stepwork-same.mjs`). A report is a total so far, never an amount to add; the newest row at a step
+  is where it stands. Never mix it with a cell's own count, and never mark an order finished from it. `monitor/steps.mjs` is another thing: the next step on a card. `data.plan.work` holds the reports.
 - **Drawings (`#/orders/drawings`)**: `supabase/drawings.sql` and `monitor/drawing.mjs` have the same rules (`drawing-same.mjs`). Quotes point to one by `revision: { drawing, n }`, and each cost
   line keeps the `drawing` it was worked out for: it counts only if that is the quote's own. No `drawing` key on a line means an older quote, for its own drawing. Plans carry `drawings` for each order.
   `data.drawings === null` means they could not be read. Lock order in SQL: site, quote, drawing. Run `drawings.sql` before `plan.sql` and `quotes.sql`.

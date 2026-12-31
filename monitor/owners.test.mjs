@@ -9,6 +9,7 @@ const TABLES = {
     'monitor_reports', 'monitor_shares', 'monitor_job_shares', 'monitor_machines', 'monitor_machine_links', 'monitor_machine_places', 'monitor_machine_log'],
   '02': ['monitor_alerts', 'monitor_hook_outbox'],
   '04': ['monitor_plans'],
+  '05': ['monitor_step_reports'],
   '06': ['monitor_reservations'],
   '07': ['monitor_quotes', 'monitor_quote_versions', 'monitor_quote_events'],
   '09': ['factory_workspaces', 'factory_workspace_members', 'factory_workspace_revisions',

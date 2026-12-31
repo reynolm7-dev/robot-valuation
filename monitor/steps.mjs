@@ -10,7 +10,7 @@ export const issueKey = s => String(s || '').replace(/:Blocked by the next machi
 export const checkSlug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const findingId = (subject, check, from) => `${subject}:${checkSlug(check)}:${new Date(from * 1000).toISOString().slice(0, 10).replace(/-/g, '')}`;
 // The areas whose items join the inbox (site/app/areas.js), by the first part of an item's id, and what each page is called.
-export const AREAS = { approvals: 'Approvals', drawings: 'Drawings', flow: 'Flow', orders: 'Orders', people: 'People', profit: 'Profit', quality: 'Quality', quotes: 'Quotes', readers: 'Readers', stock: 'Stock' };
+export const AREAS = { approvals: 'Approvals', drawings: 'Drawings', flow: 'Flow', orders: 'Orders', people: 'People', profit: 'Profit', quality: 'Quality', quotes: 'Quotes', readers: 'Readers', stepwork: 'Work', stock: 'Stock' };
 // An area's item that waits for a yes given on its own page: a purchase request, a quote or a drawing.
 export const waitsForYes = id => /^(stock|quotes|drawings):approve:/.test(id || '');
 export const areaOf = id => { const k = /^([a-z]+):/.exec(id || '')?.[1]; return k && Object.hasOwn(AREAS, k) ? k : null; };

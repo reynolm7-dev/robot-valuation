@@ -13,6 +13,7 @@ import { record, passText } from './engine/quality.js';
 import * as O from './engine/orderplan.js';
 import { gather, today } from './needs-orders.js';
 import { canPlan, loadPlan } from './plans.js';
+import { orderSteps } from './stepwork-text.js';
 
 const view = { draft: null };
 const enc = encodeURIComponent, link = id => `#/orders/${enc(id)}`;
@@ -97,7 +98,7 @@ function marginText(g, x) {
 }
 const badge = p => `<span class="jst ${p.status}">${p.status === 'behind' ? mark('act') : ''}${esc(p.note)}</span>`;
 
-const tabs = at => `<nav class="subnav od-tabs" aria-label="Orders views">${[['', 'In hand'], ['try', 'New order'], ['cells', 'Cells'], ...(canPlan(state.data) ? [['plan', 'Plan'], ['quotes', 'Quotes'], ['drawings', 'Drawings']] : [])].map(([k, t]) => `<a href="#/orders${k && `/${k}`}"${k === at ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+const tabs = at => `<nav class="subnav od-tabs" aria-label="Orders views">${[['', 'In hand'], ['try', 'New order'], ['cells', 'Cells'], ...(canPlan(state.data) ? [['plan', 'Plan'], ['work', 'Work'], ['quotes', 'Quotes'], ['drawings', 'Drawings']] : [])].map(([k, t]) => `<a href="#/orders${k && `/${k}`}"${k === at ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 const sim = () => state.data.demo ? '<span class="prov simulated">Simulated</span>' : '';
 const limits = () => `<p class="small muted od-limits">Parts are counted at one cell from each order's start, so two orders running there at once count the same parts. Public holidays aren't known: any shift day counts as a working day. An order with no cell of its own is counted at ${esc(outputRobot() ? nameOf(outputRobot()) : 'the last cell')}, and can't be measured.</p>`;
 
@@ -186,7 +187,7 @@ function releasedText(id) {
   const P = state.data.plan; if (!canPlan(state.data)) return '';
   if (!P) return '<p class="small">The released plan could not be read just now.</p>';
   const p = [...P.plans].sort((a, b) => b.version - a.version)[0], o = p?.orders.find(x => x.job === id);
-  return `<p>${o ? `In version ${p.version} of the plan, at ${esc(o.place)}.` : p ? `Not in version ${p.version} of the plan, the one released.` : 'No plan has been released yet.'} <a href="#/orders/plan">Open the plan</a></p>`;
+  return `<p>${o ? `In version ${p.version} of the plan, at ${esc(o.place)}.` : p ? `Not in version ${p.version} of the plan, the one released.` : 'No plan has been released yet.'} <a href="#/orders/plan">Open the plan</a></p>${o ? orderSteps(o, P.work) : ''}`;
 }
 
 // ---- One order ----------------------------------------------------------------------------------------------------
@@ -365,6 +366,7 @@ export async function modulePage(arg, sub, sort = 'due') {
   if (!location.hash.startsWith('#/orders')) return;
   const g = gather(rec);
   if (arg === 'plan') return (await import('./plan-page.js')).planPage(() => gather(rec), (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('plan')}${unknowns(g)}${body}`);
+  if (arg === 'work') return (await import('./stepwork-page.js')).workPage(sub, { madeAt: (job, station) => { const x = gather(rec).rows.find(r => r.job.id === job); return x && x.job.robot === station ? x.p.made - (x.job.before || []).reduce((n, b) => n + b.made, 0) : null; }, frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('work')}${body}` });
   if (arg === 'drawings') return (await import('./drawing-page.js')).drawingPage(sub, { frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('drawings')}${body}` });
   if (arg === 'quotes') return (await import('./quote-page.js')).quotePage(sub, { gatherNow: () => gather(rec), trial: d => { const p = planWith([{ ...O.trialOrder({ ...d, now: g.now }), due: d.due }, ...list()]), at = p.S.rows.find(r => r.id === 'trial')?.start;
     return { start: Math.max(today(), at ?? g.now), eta: p.jobs.find(y => y.job.id === 'trial')?.p.eta ?? null }; }, frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('quotes')}${body}` });

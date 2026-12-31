@@ -31,6 +31,7 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 | `activity.sql` | The activity log. Run after `sites.sql` |
 | `rules.sql` | Sends the chat posts, work orders and emails that a site's rules ask for. Run after `alerts.sql` and `sites.sql` |
 | `drawings.sql` | Drawings and their revisions: one is approved at a time, only a draft can be changed. Halberd keeps where the file is, not the file. Run after `records.sql` and before `plan.sql` and `quotes.sql`. |
+| `stepwork.sql` | What people report at each step of a released plan: begun, counted, stopped and why, finished. Reports are added, never changed. Run after `records.sql` and before `plan.sql`. |
 | `plan.sql` | Stock promised to orders, and released plans: the same stock is never promised twice, and a plan is released whole or not at all. Run after `records.sql` and before `team.sql`. |
 | `quotes.sql` | Quotes in versions: whole cents, where each cost comes from, approval of one exact version, and an accepted one turned into its order once. Run after `records.sql` and before `team.sql`. |
 | `register.sql` | The register of machines: Halberd's own ID for each, and which controller or gateway name was it when. Run after `records.sql` and before `team.sql`, with the newest `jobs.sql` before it and `rules.sql` after |
