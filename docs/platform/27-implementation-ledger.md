@@ -123,7 +123,7 @@ a real site yet.
 
 **To go back**: drop the trigger `monitor_jobs_free_stock`, the functions of `plan.sql` and its two tables. Nothing else uses them.
 
-## Slice 5: quotes (31 December 2026, on a work branch)
+## Slice 5: quotes (31 December 2026, live in the demos)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
@@ -140,7 +140,7 @@ a real site yet.
 - Euro only. Expired is worked out from the date, on the site's clock.
 
 **Gaps**
-- Not on the live database. A real site needs that and records switched on.
+- Works in the demos. `quotes.sql` is on the live database, but a real site also needs records switched on, and no signed-in member has tried it in the app.
 - No customer record and no drawing record (MSR-012): both are typed. No lowest margin, so a thin one is shown and not stopped.
 - Halberd does not send the quote or make a document of it, and the inbox does not yet list quotes awaiting approval.
 - A quote is accepted whole. A page left open since before can still save its older list of orders over the new one, as with any order; the quote keeps its order's number.
