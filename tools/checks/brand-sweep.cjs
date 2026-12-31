@@ -13,6 +13,7 @@ const fs = require('fs'); const os = require('os'); const path = require('path')
 const BASE = (process.argv[2] || 'http://localhost:8765/').replace(/\/?$/, '/');
 const after = flag => process.argv.find((a, i) => process.argv[i - 1] === flag);
 const FAIL_UNDER = Number(after('--fail-under') || 0), ONLY = after('--only')?.split(','), SAVE = process.argv.includes('--save');
+const [PART, PARTS] = (after('--slice') || '1/1').split('/').map(Number);   // one share of the pages, for run-all.mjs
 const ROOT = path.join(__dirname, '..', '..');
 const KIT = path.join(ROOT, 'brand-check', 'halberd');
 const BC = path.join(ROOT, '.claude', 'skills', 'brand-check', 'scripts', 'brandcheck.py');
@@ -53,7 +54,7 @@ const run = (args) => execFileSync('python3', [BC, ...args], { encoding: 'utf8' 
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const rows = [], unread = [];
-  for (const [name, url] of PAGES.filter(([n]) => !ONLY || ONLY.includes(n))) {
+  for (const [name, url] of PAGES.filter(([n]) => !ONLY || ONLY.includes(n)).filter((_, i) => i % PARTS === PART - 1)) {
     const p = await ctx.newPage(); const errs = [];
     p.on('pageerror', e => errs.push(e.message));
     try { await p.goto(BASE + url, { waitUntil: 'networkidle', timeout: 30000 }); } catch (e) { errs.push('load: ' + e.message.split('\n')[0]); }

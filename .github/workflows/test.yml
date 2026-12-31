@@ -11,6 +11,22 @@ permissions:
   contents: read
 
 jobs:
+  # The browser checks, shared between six machines so they finish together.
+  checks:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: node tools/build-site.mjs
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tools/checks/run-all.mjs --share ${{ matrix.share }}/6
   test:
     runs-on: ubuntu-24.04
     services:
@@ -32,9 +48,6 @@ jobs:
           node-version: 20
       - run: npm ci
       - run: npm test
-      - run: node tools/build-site.mjs
-      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
-      - run: node tools/checks/run-all.mjs
       - name: Run Supabase SQL and RLS tests
         env:
           PGHOST: 127.0.0.1

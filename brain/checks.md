@@ -1,6 +1,9 @@
 # Checking the app
 
-- `npm test` (about 20 s), `npm run build`, then `node tools/checks/run-all.mjs` (about four minutes, three checks at a time;
+- **While working, run only what you touched:** `node --test monitor/<file>.test.mjs`, then `node tools/checks/run-all.mjs readers`
+  (names match a check's title or file). The full set runs on GitHub when the branch is pushed, on six machines at once, and costs
+  nothing here. Before anything goes to `main`, all of it must be green there.
+- `npm test` (about a minute), `npm run build`, then `node tools/checks/run-all.mjs` (about ten minutes, three checks at a time;
   speed and the 3D view run alone at the end). Don't rebuild `dist/` while it runs.
 - Pushing any branch but `main` runs the same on GitHub ("Test") and publishes nothing. Only `main` publishes.
 - **GitHub's machine isn't this one:** no graphics card, slower, and its Python has no Pillow. Read its log, not only its tick: until 23 Dec 2026
