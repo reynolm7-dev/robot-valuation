@@ -1015,7 +1015,7 @@ ${q.reasons.length ? `<div class="tablewrap"><table><tr><th>Reject reason</th><t
 function reportRobot(x) {
   if (x.serial) return x.serial;
   if (state.data.demo) return x.id.split('|')[1];
-  const m = x.title.match(/serial ([A-Za-z0-9-]+)/);
+  const m = x.title.match(/serial (\S+)/);
   return m ? m[1] : state.robots.length === 1 ? state.robots[0].serial : null;
 }
 
@@ -1206,7 +1206,7 @@ ${state.data.demo ? '<p class="muted">In the demo, keys can\'t be made. Sign in 
 <div class="apiset"><h2 id="setActivity">Activity</h2><p class="small muted">Who changed what on this site, the last 60 changes. Halberd records who and when, and no one can edit an entry.</p>${activityHtml()}</div><p class="small muted">How the app is built: <a href="#/system">the design system</a> with every colour, type style and component.</p></div></div>`, 'settings');
   const alertShow = () => { const r = state.robots.find(x => x.serial === $('alertRobot').value); if (!r) return;
     let mail = null, hour = null;
-    for (let i = r.hours.length - 1; i >= 0 && !mail; i--) { mail = alertEmail(r.hours[i], state.data.name); if (mail) hour = r.hours[i]; }
+    for (let i = r.hours.length - 1; i >= 0 && !mail; i--) { mail = alertEmail(r.hours[i], state.data.name, nameOf(r)); if (mail) hour = r.hours[i]; }
     $('alertOut').innerHTML = mail ? `<div class="mailprev" aria-label="Alert email preview"><p class="small muted">Subject</p><p class="mailsubj">${esc(mail.subject)}</p><pre>${esc(mail.text)}</pre></div>
 <p class="muted small">From the readings for the hour starting ${esc(when(Date.parse(hour.periodFrom)))}.${state.data.demo ? ' In the demo, nothing is sent.' : ''}</p>`
       : `<p class="muted">None of ${esc(nameOf(r))}'s hourly readings would have sent an alert yet.${lvlOf(analysis(r)) === 'act' ? ` Its Act now this week comes from the weekly check of repeated stops, which doesn't send an email: alerts go out on one hour's readings.` : ''}</p>`; };

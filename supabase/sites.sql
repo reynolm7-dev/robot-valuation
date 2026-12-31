@@ -14,6 +14,8 @@ alter table public.monitor_sites add column if not exists created_by uuid refere
 
 -- Members may read the settings too (still never the token hash).
 grant select (id, name, active, created_at, contact_email, settings) on public.monitor_sites to authenticated;
+-- Halberd's own reporting key finds the site and what it calls its robots; never the token hash.
+grant select (id, name, settings) on public.monitor_sites to service_role;
 
 create or replace function public.monitor_save_settings(p_site uuid, p_settings jsonb) returns void
 language plpgsql security definer set search_path = '' as $$

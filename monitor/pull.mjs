@@ -29,8 +29,16 @@ if (a.from) {
     if (!r.ok) throw new Error(`HTTP ${r.status} ${await r.text()}`);
     return r.json();
   };
-  const [site] = await get(`monitor_sites?name=eq.${encodeURIComponent(a.site)}&select=id`);
+  const [site] = await get(`monitor_sites?name=eq.${encodeURIComponent(a.site)}&select=id,settings`);
   if (!site) { console.error(`No site called ${a.site}`); process.exit(1); }
+  // The register and the names people gave their robots, for weekly.mjs. A site whose database has no register yet has no such table.
+  const links = await get(`monitor_machine_links?site_id=eq.${site.id}&select=machine_id,source,name,from:from_at,to:to_at,wrong&order=id&limit=1000`)
+    .catch(e => { if (/PGRST205|HTTP 404/.test(e.message)) return null; throw e; });
+  const machines = links ? await get(`monitor_machines?site_id=eq.${site.id}&select=id,name,alias&order=n&limit=1000`) : [];
+  if (links?.length === 1000 || machines.length === 1000) throw new Error('more than one page of the register: read it in pages before trusting a report');
+  const sec = v => v == null ? null : Math.floor(Date.parse(v) / 1000);
+  fs.writeFileSync(path.join(dir, 'register.json'), JSON.stringify({ robots: site.settings?.robots || {},
+    machines: machines.map(m => ({ ...m, links: links.filter(l => l.machine_id === m.id).map(l => ({ ...l, from: sec(l.from), to: sec(l.to) })) })) }, null, 1));
   const cursorFile = path.join(dir, '.pulled');
   let last = fs.existsSync(cursorFile) ? +fs.readFileSync(cursorFile, 'utf8') : 0, n = 0;
   for (;;) {

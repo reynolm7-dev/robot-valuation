@@ -47,8 +47,8 @@ curl -s "$SUPABASE_URL/rest/v1/rpc/halberd_api" \
 | Action | Key | Arguments | Returns |
 |---|---|---|---|
 | `site` | read | none | Name, settings (without the hook addresses), which hooks are set |
-| `hours` | read | `since` (date, default 7 days ago), `after_id`, `limit` (up to 1,000) | `rows` of hourly summaries, `next_after_id` to get the next page |
-| `stops` | read | `since`, `limit` (up to 200) | `rows` of stops, without the raw readings |
+| `hours` | read | `since` (date, default 7 days ago), `after_id`, `limit` (up to 1,000) | `rows` of hourly summaries, each with the `machine` it is from, `next_after_id` to get the next page |
+| `stops` | read | `since`, `limit` (up to 200) | `rows` of stops, each with the `machine` it is from, without the raw readings |
 | `alerts` | read | `limit` | `rows` of alerts sent, with subject and time |
 | `reasons` | read | none | The reasons given for lost hours and the causes noted for stops |
 | `patch_settings` | write | `settings`: an object of top-level settings to replace; `null` removes one | `ok` |
@@ -61,6 +61,11 @@ Settings a key may change: `timezone`, `shifts`, `unattended`, `partsPerCycle`, 
 `priceEurPerKwh`, `eurPerPart`, `hoursPerWeek`, `spares`, `robots` (names), `line` (order), `service`
 (`{ "everyHours": 2000 }`), `serviceLast` (`{ "<serial>": "2026-11-20" }`), `reasons`, `causes`, `hooks`, `jobs` (customer orders: `[{ "id", "name", "customer", "qty", "robot", "start", "due" }]`, at most 30) and `signoffs` (shift sign-offs, at most 60). Anything
 else is refused.
+
+`machine` is `{ "id", "name", "serial" }` from the site's register of machines. `id` never changes, and `serial` is the robot's first
+controller's, so both stay the same when the robot gets a new controller; `body.robot.serial` is what the controller sent that hour.
+`machine` is `null` when nobody has linked that controller to a machine, or the site has no register yet. `set_reason` takes either
+serial number.
 
 Each summary's `body` has `robot` (model, serial), `periodFrom`, `periodTo`, `programs` (the loaded program and when
 it changed, from monitor 0.2.0), `findings`, and `summary`: `poweredMinutes`, `productiveShare`, `stops`, `cycles`

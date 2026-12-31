@@ -136,7 +136,8 @@ The risk score (F18, `risk.mjs`) is internal: its weights are a starting guess u
    where name = 'cell-3';`
 3. Each week: `node monitor/pull.mjs --site cell-3` (needs `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in the
    environment, never in a file in this repo), then `node monitor/weekly.mjs monitor/runs/cell-3`. For offline mode,
-   `node monitor/pull.mjs --site cell-3 --from <the outbox folder they sent>` instead.
+   `node monitor/pull.mjs --site cell-3 --from <the outbox folder they sent>` instead. Each robot gets its own report. A robot whose
+   controller was changed keeps one report, under its name on the register (`register.json`, which `pull.mjs` saves).
 
 ### On the factory's PC (Windows)
 

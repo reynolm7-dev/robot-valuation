@@ -105,15 +105,15 @@ begin
       into v_out from public.monitor_sites where id = k.site_id;
     return v_out;
   when 'hours' then
-    select coalesce(jsonb_agg(jsonb_build_object('id', id, 'received_at', received_at, 'body', body) order by id), '[]'::jsonb) into v_out
+    select coalesce(jsonb_agg(jsonb_build_object('id', id, 'received_at', received_at, 'machine', case when n.machine_id is not null then jsonb_build_object('id', n.machine_id, 'name', n.called, 'serial', n.alias) end, 'body', body) order by id), '[]'::jsonb) into v_out
       from (select id, received_at, body from public.monitor_uploads
              where site_id = k.site_id and kind = 'summary' and received_at >= v_since and id > coalesce((v_args ->> 'after_id')::bigint, 0)
-             order by id limit v_lim) x;
+             order by id limit v_lim) x, lateral public.monitor_robot_known(k.site_id, x.body) n;
     return jsonb_build_object('rows', v_out, 'next_after_id', case when jsonb_array_length(v_out) = v_lim then v_out -> -1 -> 'id' end);
   when 'stops' then
-    select coalesce(jsonb_agg(jsonb_build_object('id', id, 'received_at', received_at, 'stop', body - 'samples') order by id desc), '[]'::jsonb) into v_out
+    select coalesce(jsonb_agg(jsonb_build_object('id', id, 'received_at', received_at, 'machine', case when n.machine_id is not null then jsonb_build_object('id', n.machine_id, 'name', n.called, 'serial', n.alias) end, 'stop', body - 'samples') order by id desc), '[]'::jsonb) into v_out
       from (select id, received_at, body from public.monitor_uploads
-             where site_id = k.site_id and kind = 'event' and received_at >= v_since order by id desc limit least(v_lim, 200)) x;
+             where site_id = k.site_id and kind = 'event' and received_at >= v_since order by id desc limit least(v_lim, 200)) x, lateral public.monitor_robot_known(k.site_id, x.body) n;
     return jsonb_build_object('rows', v_out);
   when 'alerts' then
     select coalesce(jsonb_agg(jsonb_build_object('subject', subject, 'sent_at', sent_at) order by sent_at desc), '[]'::jsonb) into v_out
@@ -145,6 +145,8 @@ begin
     -- 4 Maintenance, 5 No one at the cell, 6 Other), or null to clear it. hour_from: the hour's start, Unix seconds.
     v_serial := v_args ->> 'serial'; v_hour := v_args ->> 'hour_from'; v_reason := v_args -> 'reason';
     if v_serial !~ '^[A-Za-z0-9-]{1,40}$' or v_hour !~ '^[0-9]{9,11}$' then raise exception 'serial and hour_from (Unix seconds) are needed' using errcode = '22023'; end if;
+    -- Kept under the name settings know the robot by, whichever controller's number was given (alerts.sql).
+    v_serial := coalesce((select n.alias from public.monitor_robot_known(k.site_id, jsonb_build_object('robot', jsonb_build_object('serial', v_serial), 'at', v_hour)) n), v_serial);
     if v_reason is not null and jsonb_typeof(v_reason) <> 'null' and not (jsonb_typeof(v_reason) = 'number' and (v_reason::text)::numeric in (0, 1, 2, 3, 4, 5, 6)) then
       raise exception 'reason must be 0 to 6, or null to clear it' using errcode = '22023'; end if;
     if v_reason is null or jsonb_typeof(v_reason) = 'null' then

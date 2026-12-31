@@ -64,6 +64,15 @@ update public.monitor_job_shares set cached_at = null;
 do $$ declare s uuid := (select site from t_reg); begin
   assert public.monitor_robot_at(s, 'N9', pg_temp.h(8)) = 'A1' and public.monitor_robot_at(s, 'N9', pg_temp.h(20)) = 'N9', 'from the swap on, not before';
   assert (public.monitor_shared_job((select tok from t_reg)) ->> 'made')::int = 4, 'the job counts on after a new controller';
+  -- Alerts call it by its name whatever controller it runs on, and count it as one robot. Before the swap N9 was nobody's.
+  assert (select called = 'Cell 1' and full_name = 'Cell 1 (UR5e N9)' and alias = 'A1' from public.monitor_robot_known(s, jsonb_build_object('robot', '{"model":"UR5e","serial":"N9"}'::jsonb, 'periodFrom', pg_temp.h(8)))), 'known after the swap: ' || (select k::text from public.monitor_robot_known(s, jsonb_build_object('robot', '{"model":"UR5e","serial":"N9"}'::jsonb, 'periodFrom', pg_temp.h(8))) k);
+  assert (select called = 'UR5e N9' and full_name = 'UR5e N9' and alias = 'N9' and machine_id is null from public.monitor_robot_known(s, jsonb_build_object('robot', '{"model":"UR5e","serial":"N9"}'::jsonb, 'periodFrom', pg_temp.h(20)))), 'a name before it was linked';
+  assert not has_function_privilege('authenticated', 'public.monitor_robot_known(uuid, jsonb)', 'execute') and not has_function_privilege('anon', 'public.monitor_robot_known(uuid, jsonb)', 'execute'), 'open to callers';
+  -- The API says which machine each hour is from, and a reason given under the new controller's number is kept with the robot.
+  insert into public.monitor_api_keys (site_id, name, scope, key_sha256, prefix) values (s, 'reg', 'write', encode(sha256('hb_reg'), 'hex'), 'hb_reg');
+  assert exists (select 1 from jsonb_array_elements(public.halberd_api('hb_reg', 'hours', '{"since":"2000-01-01"}') -> 'rows') r where r #>> '{body,robot,serial}' = 'N9' and r #>> '{machine,name}' = 'Cell 1' and r #>> '{machine,serial}' = 'A1' and r #>> '{machine,id}' = (select a from t_reg)), 'hours name the machine';
+  perform public.halberd_api('hb_reg', 'set_reason', jsonb_build_object('serial', 'N9', 'hour_from', extract(epoch from pg_temp.h(8))::bigint, 'reason', 2));
+  assert (select settings #> '{reasons,A1}' is not null and settings #> '{reasons,N9}' is null from public.monitor_sites where id = s), 'the reason is kept with the robot';
   -- The server's own key can't delete a machine or give it another ID either.
   begin delete from public.monitor_machines where id = (select a from t_reg); raise exception 'deleted'; exception when insufficient_privilege then null; end;
   begin delete from public.monitor_machine_links where site_id = s; raise exception 'deleted links'; exception when insufficient_privilege then null; end;
@@ -90,6 +99,17 @@ reset role;
 set role anon; select set_config('request.jwt.claim.sub', '', false);
 do $$ begin
   begin perform public.monitor_list_machines((select site from t_reg)); raise exception 'read signed out'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- Halberd's own reporting key reads what a weekly report is made from and saves the report, and no more (monitor/pull.mjs, publish.mjs).
+set role service_role;
+do $$ declare s uuid; begin
+  select id into s from public.monitor_sites where name = 'Register site';
+  perform count(*) from public.monitor_uploads where site_id = s; perform count(*) from public.monitor_machine_links where site_id = s; perform count(*) from public.monitor_machines where site_id = s;
+  insert into public.monitor_reports (site_id, title, week_ending, html) values (s, 'Weekly', '2027-01-10', 'a') on conflict (site_id, title, week_ending) do update set html = excluded.html;
+  begin insert into public.monitor_machines (id, site_id, name, alias, who) values ('HM-33333333', s, 'x', 'x', 'x'); raise exception 'added a machine'; exception when insufficient_privilege then null; end;
+  begin delete from public.monitor_reports where site_id = s; raise exception 'deleted a report'; exception when insufficient_privilege then null; end;
+  begin perform count(*) from public.monitor_api_keys; raise exception 'read the keys'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
 -- Deleting the site takes its register with it.

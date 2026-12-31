@@ -52,7 +52,7 @@ test('CDD-3: a move keeps the ID and the old place', () => {
 test('ICD-5: readings from an unknown name wait, and join the machine once linked', () => {
   let list = start(); const hours = [hour('A1', 0), hour('Z7', 1), hour('Z7', 2)], events = [{ at: T0 + 2 * H, robot: { serial: 'Z7' } }];
   const before = placeReadings(list, { hours, events });
-  assert.deepEqual(before.hours, [hours[0]]); assert.equal(before.aside.length, 2); assert.equal(before.asideEvents.length, 1);
+  assert.deepEqual(before.hours, [{ ...hours[0], robot: { ...hours[0].robot, name: list[0].name } }]); assert.equal(before.aside.length, 2); assert.equal(before.asideEvents.length, 1);
   assert.deepEqual(waiting(list, { hours, events }).map(w => [w.source, w.name, w.model, w.hours, w.events, w.first, w.last]), [['controller', 'Z7', 'UR10e', 2, 1, T0 + H, T0 + 3 * H]]);
   list = add(list, { name: 'Cell 3', kind: 'arm', link: link('Z7') });
   assert.equal(placeReadings(list, { hours, events }).hours.length, 3); assert.deepEqual(waiting(list, { hours, events }), []);
@@ -113,7 +113,7 @@ test('names waiting are one thing to do, and none is no thing', () => {
 });
 test('the demo register links every robot to its own serial, so nothing moves, and leaves one machine waiting', () => {
   const d = demoSite({ factory: 'shop' }), files = demoFiles(d.machines), list = demoRegister({ factory: 'shop', robots: byRobot(d.hours).map(r => ({ serial: r.serial, name: r.serial, model: r.robot.model })), files, now });
-  const out = placeReadings(list, d); assert.equal(out.aside.length, 0); assert.ok(out.hours.every((h, i) => h === d.hours[i]));
+  const out = placeReadings(list, d); assert.equal(out.aside.length, 0); assert.ok(out.hours.every((h, i) => { const { name, ...robot } = h.robot; assert.equal(name, h.robot.serial); assert.deepEqual(robot, d.hours[i].robot); return h.summary === d.hours[i].summary; }));
   assert.equal(waiting(list, { ...d, files }).length, 1); assert.ok(list.every(m => /^HM-[2-9A-HJ-NP-Z]{8}$/.test(m.id))); assert.equal(new Set(list.map(m => m.id)).size, list.length);
   assert.ok(list.some(m => m.links.length > 1) && list.some(m => m.places.length > 1));
 });

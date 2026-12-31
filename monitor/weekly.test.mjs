@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Agent } from './agent.mjs';
-import { buildWeekly } from './weekly.mjs';
+import { execFileSync } from 'node:child_process';
+import { buildWeekly, buildReports } from './weekly.mjs';
 
 const HOME = [0, -1.57, 1.57, -1.57, -1.57, 0], AWAY = [0.6, -1.2, 1.6, -1.97, -1.57, 0.6];
 function* cycles(n, t0, amps) {
@@ -42,4 +43,50 @@ test('weekly report from hourly summaries flags a rise after the baseline', () =
   assert.match(html, /Shoulder joint current/);
   assert.match(html, /Act now/);
   assert.match(html, /Baseline: 2027-01-04 to 2027-01-07/);
+});
+
+// Days of summaries for one robot, as its monitor writes them.
+function days(dir, serial, from, to, amps = 1) {
+  const own = fs.mkdtempSync(path.join(os.tmpdir(), 'assay-agent-')), a = new Agent({ dir: own, site: 't', host: 'x' }, { log: () => {} });
+  const t0 = Date.UTC(2027, 0, 4) / 1000, box = path.join(own, 'outbox');
+  for (let d = from; d < to; d++) for (let h = 8; h < 10; h++) {
+    const start = t0 + d * 86400 + h * 3600;
+    a.chunkStart = start * 1000;
+    for (const s of cycles(4, start, amps)) a.ingest(s);
+    a.closeChunk((start + 3600) * 1000);
+    a.last = null; a.state = {}; a.prev = null;
+  }
+  for (const n of fs.readdirSync(box).filter(x => x.startsWith('summary-'))) {
+    const b = JSON.parse(fs.readFileSync(path.join(box, n), 'utf8'));
+    b.robot = { ...b.robot, model: 'UR5e', serial };
+    fs.writeFileSync(path.join(dir, n.replace('summary-', `summary-${serial}-`)), JSON.stringify(b));
+  }
+}
+const link = (name, from, to) => ({ source: 'controller', name, from, to, wrong: false });
+
+test('one report a robot, each from its own hours only', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'assay-two-'));
+  days(dir, 'A1', 0, 8); days(dir, 'B2', 0, 8, 3);
+  const { reports, waiting } = buildReports(dir);
+  assert.deepEqual(reports.map(r => r.serial), ['A1', 'B2']);
+  assert.equal(waiting, 0);
+  for (const r of reports) { assert.match(r.html, new RegExp(`UR5e, serial ${r.serial}\\.`)); assert.doesNotMatch(r.html, /Act now/, `${r.serial} is steady, the two only differ`); }
+  assert.throws(() => buildWeekly(dir), /2 robots/);
+});
+
+test('a robot with a new controller keeps one report, under its name, and unlinked hours are said, not dropped in silence', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'assay-swap-')), swap = Date.UTC(2027, 0, 9) / 1000;
+  days(dir, 'A1', 0, 5); days(dir, 'N9', 5, 9); days(dir, 'X7', 7, 8);
+  fs.writeFileSync(path.join(dir, 'register.json'), JSON.stringify({ machines: [{ id: 'HM-1', name: 'Cell 1 <b>', alias: 'A1', links: [link('A1', null, swap), link('N9', swap, null)] }], robots: {} }));
+  const { reports, waiting } = buildReports(dir);
+  assert.equal(reports.length, 1);
+  assert.match(reports[0].html, /Cell 1 &lt;b&gt;, UR5e, serial A1, now on controller N9\./);
+  assert.match(reports[0].html, /<meta name="halberd-robot" content="A1">/);
+  assert.match(reports[0].html, /Baseline: 2027-01-04 to 2027-01-07/, 'the baseline is from the first controller');
+  assert.equal(waiting, 2);
+  // The name the site gave it wins over the register's.
+  fs.writeFileSync(path.join(dir, 'register.json'), JSON.stringify({ machines: [{ id: 'HM-1', name: 'Cell 1', alias: 'A1', links: [link('A1', null, swap), link('N9', swap, null)] }], robots: { A1: { name: 'Press tending' } } }));
+  assert.match(buildReports(dir).reports[0].html, /Press tending, UR5e, serial A1/);
+  const said = execFileSync(process.execPath, [new URL('./weekly.mjs', import.meta.url).pathname, dir], { encoding: 'utf8' });
+  assert.match(said, /weekly-latest\.html/); assert.match(said, /2 hourly summaries .* not in any report/);
 });

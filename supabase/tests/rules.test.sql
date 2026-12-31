@@ -55,7 +55,13 @@ select id, 'HM-22222222', 'controller', v.n, v.f, v.t, 'x' from public.monitor_s
 select pg_temp.up('555', '2027-01-13T11:00:00Z', '[{"check":"Elbow joint current","level":"watch","detail":"+18%"}]');
 do $$ begin assert pg_temp.relays() = 1, 'followed it before the swap'; end $$;
 select pg_temp.up('555', '2027-01-13T12:00:00Z', '[{"check":"Elbow joint current","level":"watch","detail":"+18%"}]');
-do $$ begin assert pg_temp.relays() = 2, 'lost the robot at its new controller'; end $$;
+do $$ declare b jsonb := (select body from public.monitor_hook_outbox where body ->> 'event' = 'rule' order by id desc limit 1); begin
+  assert pg_temp.relays() = 2, 'lost the robot at its new controller';
+  assert b ->> 'robot' = 'Cell 1' and b ->> 'serial' = '555', 'called by its name: ' || b::text;
+end $$;
+-- The same rule on the same day goes out once for one robot, whichever controller sent the hour.
+select pg_temp.up('111', '2027-01-13T10:00:00Z', '[{"check":"Elbow joint current","level":"watch","detail":"+18%"}]');
+do $$ begin assert pg_temp.relays() = 2, 'sent twice around the swap'; end $$;
 
 -- 4. Switched-off rules and to-do-only rules send nothing; a broken rule list never loses an upload.
 do $$ begin
@@ -65,7 +71,27 @@ update public.monitor_sites set settings = settings || '{"rules":[1,"x",{"id":"B
 select pg_temp.up('444', '2027-01-13T01:00:00Z', '[{"check":"Safety stops","level":"act","detail":"x"}]');
 do $$ begin assert (select count(*) from public.monitor_uploads where body #>> '{robot,serial}' = '444') = 1, 'upload lost'; end $$;
 
--- 5. No one can call the trigger function.
+-- 5. The Act now alert calls a robot by the name its site gave it, with model and serial number beside it in the text. A new name the
+-- same day sends nothing twice.
+create function pg_temp.mail() returns jsonb language sql as $$ select body from net.calls where body ? 'to' order by id desc limit 1 $$;
+create function pg_temp.mails() returns bigint language sql as $$ select count(*) from net.calls where body ? 'to' $$;
+create temp table t_n as select pg_temp.mails() as n;
+select pg_temp.up('777', '2027-01-14T01:00:00Z', '[{"check":"Elbow joint current","level":"act","detail":"+31%"}]');
+update public.monitor_sites set settings = settings || '{"robots":{"777":{"name":"  Press\n tending "}}}' where name = 'cell-7';
+select pg_temp.up('777', '2027-01-14T02:00:00Z', '[{"check":"Elbow joint current","level":"act","detail":"already sent today"}]');
+do $$ begin assert pg_temp.mails() = (select n + 1 from t_n), 'sent again after a new name'; end $$;
+select pg_temp.up('777', '2027-01-14T03:00:00Z', '[{"check":"Wrist 2 joint current","level":"act","detail":"+31%"}]');
+do $$ begin
+  assert pg_temp.mail() ->> 'subject' = 'Act now: Wrist 2 joint current, Press tending (cell-7)', 'subject: ' || (pg_temp.mail() ->> 'subject');
+  assert pg_temp.mail() ->> 'text' like 'Press tending (UR10e 777) at cell-7 needs action.%', 'body: ' || (pg_temp.mail() ->> 'text');
+end $$;
+-- Names or a time that make no sense never cost the alert.
+update public.monitor_sites set settings = settings || '{"robots":7}' where name = 'cell-7';
+insert into public.monitor_uploads (site_id, kind, name, body, bytes)
+select id, 'summary', 's-odd.json', '{"robot":{"model":"UR5e","serial":"9"},"periodFrom":"soon","findings":[{"check":"Safety stops","level":"act","detail":"3"}]}', 1 from public.monitor_sites where name = 'cell-7';
+do $$ begin assert pg_temp.mail() ->> 'subject' = 'Act now: Safety stops, UR5e 9 (cell-7)', 'alert lost: ' || (pg_temp.mail() ->> 'subject'); end $$;
+
+-- 6. No one can call the trigger function.
 do $$ begin
   assert not has_function_privilege('authenticated', 'public.monitor_rules_on_upload()', 'execute'), 'authenticated can run it';
   assert not has_function_privilege('anon', 'public.monitor_send_hooks(uuid, text, text, jsonb, text)', 'execute'), 'anon can send hooks';

@@ -84,9 +84,9 @@ export function renderReport({ robot, base, now, recorded, note = '', charts = [
   const verdictText = worst === 'ok' ? 'Nothing needs attention.'
     : [fromFindings !== 'ok' ? `${changed(f)} changed against the baseline.` : '', verdict?.text ?? ''].filter(Boolean).join(' ');
   const r = robot || {};
-  const robotName = [r.model, r.serial && `serial ${r.serial}`].filter(Boolean).join(', ');
+  const robotName = [r.name, r.model, r.serial && `serial ${r.serial}`, r.sentAs && `now on controller ${r.sentAs}`].filter(Boolean).join(', ');
   const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
-  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${r.serial ? `<meta name="halberd-robot" content="${esc(r.serial)}">` : ''}
 <title>${esc(title)}</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
 <style>

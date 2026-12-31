@@ -22,7 +22,7 @@ const call = async (q, init = {}) => {
 const [site] = await call(`monitor_sites?name=eq.${encodeURIComponent(a.site)}&select=id`);
 if (!site) { console.error(`No site called ${a.site}`); process.exit(1); }
 const html = fs.readFileSync(a.file, 'utf8');
-const serial = html.match(/serial ([A-Za-z0-9-]+)/)?.[1];
+const serial = html.match(/<meta name="halberd-robot" content="([^"]+)">/)?.[1] || html.match(/serial ([A-Za-z0-9-]+)/)?.[1];
 a.title ??= serial ? `Weekly robot health report, serial ${serial}` : 'Weekly robot health report';
 await call('monitor_reports?on_conflict=site_id,title,week_ending', { method: 'POST',
   headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },

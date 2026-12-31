@@ -72,7 +72,7 @@ ${renderStops(a.stops, site.timezone, site.raw.causes || {})}
 ${renderNotes(site.raw.notes || [], a.robot.serial, a.start, a.end, site.timezone)}`;
   const n = a.now.minutes;
   return renderReport({
-    robot: a.robot, base: a.base, now: a.now, charts, extra, nowLabel: 'This week', title: opts.title || 'Weekly robot health report', list: a.findings,
+    robot: { ...a.robot, name: site.raw.robots?.[a.robot.serial]?.name || a.robot.name }, base: a.base, now: a.now, charts, extra, nowLabel: 'This week', title: opts.title || 'Weekly robot health report', list: a.findings,
     verdict: wearVerdict(a.trend, a.spares),
     recorded: `Week to ${day(a.end)}: ${n >= 600 ? `${Math.round(n / 60)} hours` : n >= 60 ? `${(n / 60).toFixed(1)} hours` : `${Math.round(n)} minutes`} of data. Baseline: ${day(a.first)} to ${day(a.baseEnd - 1)}.` +
       (a.offline >= 1 ? ` The monitor couldn't reach the robot for ${Math.round(a.offline)} minutes this week.` : ''),

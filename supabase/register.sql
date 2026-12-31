@@ -65,6 +65,8 @@ alter table public.monitor_machine_links enable row level security;
 alter table public.monitor_machine_places enable row level security;
 alter table public.monitor_machine_log enable row level security;
 revoke all on public.monitor_machines, public.monitor_machine_links, public.monitor_machine_places, public.monitor_machine_log from anon, authenticated;
+-- For monitor/pull.mjs: a weekly report follows a robot through a new controller.
+grant select on public.monitor_machines, public.monitor_machine_links to service_role;
 
 -- Holds whoever asks, the server's own key too: no row goes while its site stands, and an ID or site never changes.
 create or replace function public.monitor_register_keeps() returns trigger

@@ -35,7 +35,7 @@ export function buildModel({ data, robots = [], site }) {
 
   for (const r of robots) {
     const id = r.serial, ppc = site.partsPerCycle || 1;
-    assets.push({ id, kind: 'arm', name: S.robots?.[id]?.name || [r.robot?.model, id].filter(Boolean).join(' '), maker: 'Universal Robots', model: r.robot?.model || 'UR',
+    assets.push({ id, kind: 'arm', name: S.robots?.[id]?.name || r.robot?.name || [r.robot?.model, id].filter(Boolean).join(' '), maker: 'Universal Robots', model: r.robot?.model || 'UR',
       area: place[id] || null, line: lineOf(id), source, installed: r.hours.length ? tOf(r.hours[0]) : null, feed: 'arm', raw: r });
     const recs = new Map();
     for (const x of r.hours) {

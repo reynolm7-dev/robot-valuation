@@ -193,7 +193,7 @@ function demoReasonsFor(robots, site) {
   }
   return out;
 }
-export const nameOf = r => state.data.settings.robots?.[r.serial]?.name || [r.robot?.model, r.serial].filter(Boolean).join(' ');
+export const nameOf = r => state.data.settings.robots?.[r.serial]?.name || r.robot?.name || [r.robot?.model, r.serial].filter(Boolean).join(' ');
 export function analysis(r) {
   if (!state.analyses.has(r.serial)) { const a = analyseRobot({ hours: r.hours, events: r.events, site: state.site }); if (a) Object.defineProperty(a, 'robot', { value: r }); state.analyses.set(r.serial, a); }
   return state.analyses.get(r.serial);

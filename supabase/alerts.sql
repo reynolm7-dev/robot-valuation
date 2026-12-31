@@ -211,17 +211,54 @@ end $$;
 revoke all on function public.monitor_test_hooks(uuid) from public, anon;
 grant execute on function public.monitor_test_hooks(uuid) to authenticated;
 
+-- Which robot an upload (p_body) is from, as people know it. One rule for alerts, rules (rules.sql) and the API (api.sql):
+--   called      the name given in the app, else its name on the register, else model and serial number, as the app shows it
+--   full_name   the same, with the model and the serial number it sent, for finding it on the floor
+--   alias       what settings know it by: its first controller's serial number, so a new controller is still the same robot
+--   machine_id  its ID on the register; null when nobody linked it, or the site has no register
+-- Never raises: an alert must not be lost over a name.
+create or replace function public.monitor_robot_known(p_site uuid, p_body jsonb, out called text, out full_name text, out alias text, out machine_id text)
+language plpgsql stable security definer set search_path = '' as $$
+declare v_serial text := left(p_body #>> '{robot,serial}', 120); v_plain text; v_at timestamptz; v_named text;
+begin
+  v_plain := coalesce(nullif(trim(concat_ws(' ', p_body #>> '{robot,model}', v_serial)), ''), 'Robot');
+  called := v_plain; full_name := v_plain; alias := v_serial;
+  begin
+    -- An hourly summary says when it began, a stop when it happened, in seconds.
+    v_at := coalesce((p_body ->> 'periodFrom')::timestamptz, to_timestamp((p_body ->> 'at')::double precision));
+    if to_regclass('public.monitor_machine_links') is not null then
+      select m.id, m.alias, m.name into machine_id, alias, v_named
+        from public.monitor_machine_links l join public.monitor_machines m on m.id = l.machine_id
+       where l.site_id = p_site and l.source = 'controller' and not l.wrong and l.name = coalesce(v_serial, '')
+         and v_at >= coalesce(l.from_at, '-infinity') and v_at < coalesce(l.to_at, 'infinity');
+      if not found then alias := v_serial; end if;
+    end if;
+  exception when others then machine_id := null; alias := v_serial; v_named := null;
+  end;
+  begin
+    v_named := coalesce((select nullif(btrim(regexp_replace(s.settings #>> array['robots', alias, 'name'], '\s+', ' ', 'g')), '') from public.monitor_sites s where s.id = p_site), v_named);
+  exception when others then null;
+  end;
+  if v_named is not null then
+    called := left(v_named, 80);
+    if called <> v_plain and v_plain <> 'Robot' then full_name := format('%s (%s)', called, v_plain); else full_name := called; end if;
+  end if;
+end $$;
+revoke all on function public.monitor_robot_known(uuid, jsonb) from public, anon, authenticated;
+
 -- Runs on every new upload. Only summaries with Act now findings on the three checks above send anything.
 create or replace function public.monitor_alert_on_upload() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_site record; f jsonb; v_check text; v_robot text; v_subject text; v_id bigint;
+  v_site record; k record; f jsonb; v_check text; v_key text; v_subject text; v_id bigint;
   v_ids bigint[] := '{}'; v_checks text[] := '{}'; v_lines text[] := '{}'; v_hooked int := 0;
   v_day date := (now() at time zone 'Europe/Dublin')::date;
 begin
   if new.kind <> 'summary' or jsonb_typeof(new.body -> 'findings') is distinct from 'array' then return new; end if;
   select id, name, contact_email into v_site from public.monitor_sites where id = new.site_id;
-  v_robot := coalesce(nullif(trim(concat_ws(' ', new.body #>> '{robot,model}', new.body #>> '{robot,serial}')), ''), 'Robot');
+  select * into k from public.monitor_robot_known(new.site_id, new.body);
+  -- Not its name: a new name or a new controller the same day is still the same robot.
+  v_key := coalesce(nullif(trim(concat_ws(' ', new.body #>> '{robot,model}', k.alias)), ''), 'Robot');
   -- Each check not yet emailed today for this robot. One cause (a heavier part) often trips several joints at once,
   -- so they go in one email.
   for f in select * from jsonb_array_elements(new.body -> 'findings') loop
@@ -229,7 +266,7 @@ begin
     continue when f ->> 'level' is distinct from 'act'
       or not (v_check like '% joint current' or v_check in ('Joint temperature', 'Safety stops'));
     insert into public.monitor_alerts (site_id, key, subject, sent_to)
-    values (new.site_id, format('act|%s|%s|%s', v_robot, v_check, v_day), '', case when v_site.contact_email is null then 1 else 2 end)
+    values (new.site_id, format('act|%s|%s|%s', v_key, v_check, v_day), '', case when v_site.contact_email is null then 1 else 2 end)
     on conflict (site_id, key) do nothing returning id into v_id;
     continue when v_id is null;   -- already sent today
     v_ids := v_ids || v_id; v_checks := v_checks || v_check;
@@ -238,12 +275,12 @@ begin
   if cardinality(v_ids) = 0 then return new; end if;
   v_subject := format('Act now: %s%s, %s (%s)', v_checks[1],
     case cardinality(v_checks) when 1 then '' when 2 then ' and 1 more' else format(' and %s more', cardinality(v_checks) - 1) end,
-    v_robot, v_site.name);
+    k.called, v_site.name);
   update public.monitor_alerts set subject = v_subject where id = any(v_ids);
-  v_hooked := public.monitor_send_hooks(new.site_id, v_subject, concat_ws(E'\n', format('%s at %s:', v_robot, v_site.name), array_to_string(v_lines, E'\n')),
-    jsonb_build_object('site', v_site.name, 'robot', v_robot, 'checks', to_jsonb(v_checks), 'hour_from', new.body ->> 'periodFrom'));
+  v_hooked := public.monitor_send_hooks(new.site_id, v_subject, concat_ws(E'\n', format('%s at %s:', k.full_name, v_site.name), array_to_string(v_lines, E'\n')),
+    jsonb_build_object('site', v_site.name, 'robot', k.called, 'serial', new.body #>> '{robot,serial}', 'checks', to_jsonb(v_checks), 'hour_from', new.body ->> 'periodFrom'));
   if not public.monitor_send_email(v_site.contact_email, v_subject, concat_ws(E'\n',
-    format('%s at %s needs action. In the hour starting %s (UTC):', v_robot, v_site.name,
+    format('%s at %s needs action. In the hour starting %s (UTC):', k.full_name, v_site.name,
       left(replace(new.body ->> 'periodFrom', 'T', ' '), 16)),
     '',
     array_to_string(v_lines, E'\n'),

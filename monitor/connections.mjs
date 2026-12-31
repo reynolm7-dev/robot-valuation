@@ -47,7 +47,7 @@ function assetsOf(data) {
   const arms = new Map();
   for (const h of data.hours || []) {
     const id = h.robot?.serial; if (!id) continue;
-    if (!arms.has(id)) arms.set(id, { id, feed: 'arm', name: S.robots?.[id]?.name || [h.robot?.model, id].filter(Boolean).join(' '), model: h.robot?.model || null, recs: [] });
+    if (!arms.has(id)) arms.set(id, { id, feed: 'arm', name: S.robots?.[id]?.name || h.robot?.name || [h.robot?.model, id].filter(Boolean).join(' '), model: h.robot?.model || null, recs: [] });
     arms.get(id).recs.push({ t: tsOf(h.periodFrom), end: tsOf(h.periodTo) ?? tsOf(h.periodFrom) + HOUR, problems: armProblems(h.summary) });
   }
   out.push(...arms.values());

@@ -44,7 +44,6 @@ has started its register yet.
 **To go back**, build with `HALBERD_REGISTER=0`: every page shows what it showed before. The tables stay. Nothing existing is altered or removed.
 
 **Gaps**
-- Weekly reports, alert emails and the API still name a robot by the serial number its reader sent.
 - The place on the register and the place on the map are two separate things. The imported equipment list is not joined to it.
 - Gateway readings are deleted after 7 days, linked or not. Hourly summaries are not.
 - A retired robot stays on Fleet until its readings are older than the six weeks loaded.
@@ -81,7 +80,24 @@ A first reading of the code against the requirements that have wording. Rows mar
 | VT-MS and FT tests | Titles only: no steps to run yet | Blocked |
 | The numbers reserved for subsystems 02 to 11 | About 1,577 numbers with no wording. Nothing is claimed against them | Blocked |
 
+## Slice 3: one name in alerts, reports and the API (31 December 2026, not live)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| MSR-001, one identity for a machine everywhere | charter, 31 Dec 2026 | `monitor_robot_known` in `supabase/alerts.sql`, used by alerts, `rules.sql` and `api.sql`; `monitor/pull.mjs`, `weekly.mjs`, `publish.mjs`; `robot.name` in `monitor/register.mjs` | `rules.test.sql`, `register.test.sql`, `monitor/pull.test.mjs`, `monitor/weekly.test.mjs`, `monitor/alert-preview.test.mjs` | Verified on a test database |
+
+- The name given in the app comes first, then the register's, then model and serial number. A name never costs an alert: if it cannot be
+  worked out, the alert goes out with the serial number, as before.
+- An alert's text keeps the model and the serial number the controller sent beside the name. Once a day means once a robot, so a
+  new name or a new controller sends nothing twice.
+- A site with several robots now gets one weekly report each. Before, their hours were added together in one.
+- Found on the way: Halberd's reporting key could not read any table on the live database, so the weekly report could not be made
+  there. The key now reads uploads, names and the register, and saves reports, and nothing else. This waits for the live database too.
+
+**To go live**: run `online.sql`, `sites.sql`, `register.sql`, `alerts.sql`, `rules.sql` and `api.sql` changes, then the site.
+**To go back**: run the earlier `alerts.sql`, `rules.sql` and `api.sql`. No stored data changes.
+
 ## Next step
 
-1. The gaps above, first the weekly report and alert names, because customers read those.
+1. Put slice 3 live, which needs a go-ahead. Then the approved tests nobody has run: ICD-4, CDD-4 and the owners list for CDD-1.
 2. Nothing else is approved before 3 February 2027. The redesign's first phase waits for its two page specifications to be approved.

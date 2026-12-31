@@ -48,6 +48,9 @@ alter table public.monitor_reports enable row level security;
 alter table public.monitor_shares enable row level security;
 revoke all on public.monitor_site_members, public.monitor_reports, public.monitor_shares from anon, authenticated;
 grant select on public.monitor_site_members, public.monitor_reports to authenticated;
+-- Halberd's own reporting key (monitor/pull.mjs and publish.mjs): reads uploads, saves reports. Which sites: sites.sql.
+grant select on public.monitor_uploads to service_role;
+grant select, insert, update on public.monitor_reports to service_role;
 
 -- Sites: members see the name and status, never the upload token's hash.
 revoke select on public.monitor_sites from authenticated;

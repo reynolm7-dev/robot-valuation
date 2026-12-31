@@ -25,7 +25,7 @@ $$;
 create or replace function public.monitor_rules_on_upload() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_site record; r jsonb; f jsonb; a jsonb; v_tz text; v_at timestamptz; v_local timestamp; v_serial text; v_robot text;
+  k record; v_site record; r jsonb; f jsonb; a jsonb; v_tz text; v_at timestamptz; v_local timestamp; v_alias text;
   v_level int; v_hit jsonb; v_id bigint; v_subject text; v_text text; v_sent int; v_n int := 0;
 begin
   if new.kind <> 'summary' or jsonb_typeof(new.body -> 'findings') is distinct from 'array' then return new; end if;
@@ -35,14 +35,14 @@ begin
   if not exists (select 1 from pg_timezone_names where name = v_tz) then v_tz := 'Europe/Dublin'; end if;
   v_at := (new.body ->> 'periodFrom')::timestamptz;
   v_local := v_at at time zone v_tz;
-  v_serial := left(new.body #>> '{robot,serial}', 60);
-  v_robot := coalesce(nullif(trim(concat_ws(' ', new.body #>> '{robot,model}', v_serial)), ''), 'Robot');
+  select * into k from public.monitor_robot_known(new.site_id, new.body);   -- alerts.sql
+  v_alias := left(coalesce(k.alias, ''), 60);
   for r in select v from jsonb_array_elements(v_site.settings -> 'rules') with ordinality x(v, i) where i <= 20 loop
     continue when jsonb_typeof(r) <> 'object' or r ->> 'on' = 'false' or r #>> '{when,type}' is distinct from 'check'
       or coalesce(r ->> 'id', '') !~ '^[a-z0-9]{4,16}$' or jsonb_typeof(r -> 'then') is distinct from 'array';
     -- Only on the robots picked, if any.
     continue when jsonb_typeof(r #> '{if,robots}') = 'array' and jsonb_array_length(r #> '{if,robots}') > 0
-      and not (r #> '{if,robots}') ? coalesce(left(public.monitor_robot_at(new.site_id, v_serial, v_at), 60), '');   -- the same robot after a new controller (jobs.sql)
+      and not (r #> '{if,robots}') ? v_alias;   -- the same robot after a new controller
     -- Only in the hours picked, if any.
     continue when not public.monitor_rule_in_window(extract(hour from v_local)::int,
       case when r #>> '{if,from}' ~ '^\d{1,2}$' then (r #>> '{if,from}')::int end,
@@ -56,12 +56,12 @@ begin
     continue when v_hit is null;
     continue when not exists (select 1 from jsonb_array_elements(r -> 'then') t where t ->> 'type' in ('chat', 'workorder', 'email'));
     v_subject := format('Rule "%s": %s at %s, %s (%s)', left(r ->> 'name', 60), left(v_hit ->> 'check', 60),
-      case v_hit ->> 'level' when 'act' then 'Act now' else 'Watch' end, v_robot, v_site.name);
+      case v_hit ->> 'level' when 'act' then 'Act now' else 'Watch' end, k.called, v_site.name);
     insert into public.monitor_alerts (site_id, key, subject, sent_to)
-    values (new.site_id, format('rule|%s|%s|%s', r ->> 'id', coalesce(v_serial, v_robot), v_local::date), v_subject, 0)
+    values (new.site_id, format('rule|%s|%s|%s', r ->> 'id', coalesce(nullif(v_alias, ''), k.called), v_local::date), v_subject, 0)
     on conflict (site_id, key) do nothing returning id into v_id;
     continue when v_id is null;   -- this rule already went out for this robot today
-    v_text := concat_ws(E'\n', format('%s at %s, in the hour starting %s:', v_robot, v_site.name, to_char(v_local, 'YYYY-MM-DD HH24:MI')),
+    v_text := concat_ws(E'\n', format('%s at %s, in the hour starting %s:', k.full_name, v_site.name, to_char(v_local, 'YYYY-MM-DD HH24:MI')),
       format('- %s: %s', left(v_hit ->> 'check', 60), left(v_hit ->> 'detail', 300)),
       '', format('Sent by the rule "%s", set up on the Rules page. Halberd only reads the robot''s data.', left(r ->> 'name', 60)));
     v_sent := 0;
@@ -70,7 +70,7 @@ begin
         v_sent := v_sent + public.monitor_send_hooks(new.site_id, v_subject, v_text, null, 'chat');
       elsif a ->> 'type' = 'workorder' then
         v_sent := v_sent + public.monitor_send_hooks(new.site_id, v_subject, v_text,
-          jsonb_build_object('event', 'rule', 'rule', left(r ->> 'name', 60), 'site', v_site.name, 'robot', v_robot,
+          jsonb_build_object('event', 'rule', 'rule', left(r ->> 'name', 60), 'site', v_site.name, 'robot', k.called, 'serial', new.body #>> '{robot,serial}',
             'checks', jsonb_build_array(v_hit ->> 'check'), 'hour_from', new.body ->> 'periodFrom',
             'priority', case v_hit ->> 'level' when 'act' then 'high' else 'medium' end), 'workorder');
       elsif a ->> 'type' = 'email' and v_site.contact_email is not null then

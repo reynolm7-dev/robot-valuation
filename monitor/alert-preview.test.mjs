@@ -16,4 +16,9 @@ test('the alert preview in the app uses the same wording as the email the databa
   assert.ok(sqlText.includes("'Act now: %s%s, %s (%s)'"));
   assert.ok(sqlText.includes("'%s at %s needs action. In the hour starting %s (UTC):'"));
   assert.equal(alertEmail({ findings: [{ check: 'Safety stops', level: 'watch' }] }, 'Plant'), null);
+  // By its name, with what it sent beside it. After a new controller, that is the new one's number.
+  const hour = { robot: { model: 'UR5e', serial: 'A1', sentAs: 'N9' }, periodFrom: '2026-12-09T18:00:00Z', findings: [{ check: 'Safety stops', level: 'act', detail: '4' }] };
+  assert.equal(alertEmail(hour, 'Plant', 'Press tending').subject, 'Act now: Safety stops, Press tending (Plant)');
+  assert.match(alertEmail(hour, 'Plant', 'Press tending').text, /^Press tending \(UR5e N9\) at Plant needs action\./);
+  assert.match(alertEmail({ ...hour, robot: { model: 'UR5e', serial: 'A1' } }, 'Plant', 'UR5e A1').text, /^UR5e A1 at Plant needs action\./);
 });

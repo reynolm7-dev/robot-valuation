@@ -86,7 +86,7 @@ under Settings, "Alerts to chat and work orders", and they are saved in the site
   Microsoft Teams Workflows webhook (`*.webhook.office.com`, `*.logic.azure.com`, `*.powerplatform.com`). Teams gets an
   adaptive card; the others get `{ "text": … }`. People see the alert on their phones through the app they already use.
 - **Work order:** any https address that takes JSON: `{ source, event: "act_now", title, description, priority: "high",
-  site, robot, checks, hour_from }`. A Zapier, Make or Pipedream hook can turn it into a MaintainX, UpKeep, Fiix or
+  site, robot, serial, checks, hour_from }`. `robot` is what the site calls it; `serial` is what its controller sent. A Zapier, Make or Pipedream hook can turn it into a MaintainX, UpKeep, Fiix or
   Limble work order.
 - Only https on port 443 to a public host name: IP addresses in any form, `localhost`, internal suffixes (`.local`,
   `.internal`, `.lan` and the like) and wildcard-DNS services such as `nip.io` are refused, in the app and in the database.
