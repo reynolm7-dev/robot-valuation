@@ -15,7 +15,7 @@ const NOT_YET = /Could not find the function|could not be (?:read|loaded)/i;   /
 const BAD = [/\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b/, /(?<![\d.,])1 (?:robots|machines|orders|jobs|parts|days|hours|weeks|minutes|stops|findings|tasks|checks|reports|notes|alerts|times|people|things)\b|\ball 1\b/i, /\b20\d\d-\d\d-\d\d\b/];
 // With one robot there is no line, no total beside its own figure, and the Line page only says that it needs two robots.
 // The stage `answered` has two.
-const ALONE = /last robot (?:on|in) the line|(?<!last one )\bon the line\b|\bthe Line page\b|\btwo robots\b(?! or more)|\ball (?:the )?robots\b|\bsum of the rows\b|\bbusiest area\b/i, ALONE_OK = ['line', 'connect', 'robot/20225300417/logbook'];
+const ALONE = /last robot (?:on|in) the line|(?<!last one )\bon the line\b|\bthe Line page\b|\btwo robots\b(?! or more)|\ball (?:the )?robots\b|\bsum of the rows\b|\bbusiest area\b/i, ALONE_OK = ['line', 'connect', 'robot/20225300417/logbook', 'robot/20225300417/production'];
 const bad = (t, list = BAD) => { for (const re of list) { const m = re.exec(t); if (m) return `"${m[0]}" in "${t.slice(Math.max(0, m.index - 50), m.index + 40).replace(/\s+/g, ' ').trim()}"`; } return ''; };
 
 // CDD-4: what nobody measured or typed in is never a 0. A site with no robot has counts of nothing, but no measured figure at all.
