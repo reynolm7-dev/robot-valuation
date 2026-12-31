@@ -36,6 +36,8 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await fits('the parts view');
 
     await go('#/flow/replay', '#flMap svg');
+    // A finished shift: one that began an hour or two ago ends, and stops playing by itself, before pause is pressed.
+    const whole = await p.locator('#flShift option').evaluateAll(o => o.find(x => !/so far/.test(x.textContent)).value); await p.selectOption('#flShift', whole); await p.waitForFunction(() => +document.getElementById('flAt').max >= 4 && document.querySelector('#flMap svg'));
     const first = await p.locator('#flTime').innerText();
     await p.focus('#flAt'); await p.keyboard.press('ArrowRight');
     const second = await p.locator('#flTime').innerText();
@@ -54,7 +56,8 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(await p.locator('#flMap [tabindex]').count() === 0, `${width}: nothing in the drawing takes focus`); await fits('the replay');
 
     await go('#/robot/20235300101/config', '#flLinks .ws-dl');
-    const links = await p.locator('#flLinks').innerText();
+    // The box is filled, emptied for a moment and filled again as the newer areas arrive, so its words are read in the same moment they are found.
+    const links = await p.waitForFunction(() => { const t = document.querySelector('#flLinks')?.innerText || ''; return /Test bracket/.test(t) && t; }, null, { timeout: 8000 }).then(h => h.jsonValue()).catch(() => p.locator('#flLinks').innerText());
     ok(/Gripper/.test(links) && /CNC lathe/.test(links) && /Test instruction/.test(links) && /Test bracket/.test(links), `${width}: the robot's record links it`, links.slice(0, 300));
     await fits('the robot record');
     await go('#/job/j2', '#flJob ol'); ok((await p.locator('#flJob').innerText()).includes('Checks on every fiftieth piece'), `${width}: the order shows its route and instruction`); await fits('the order');
