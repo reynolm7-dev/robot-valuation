@@ -27,3 +27,9 @@ export const yrs = y => y < 1 ? `${Math.max(1, Math.round(y * 12))} month${Math.
 
 // Where output is counted, in words. With one robot there is no line for it to be the last on.
 export const countedAt = (name, robots) => robots > 1 ? `${name}, the last robot on the line` : name;
+// Planned time that was not spent running, and the parts that cost. A small loss is never "0 hours".
+export function lostText(hours, parts) {
+  const h = Math.round(hours), n = Math.round(parts || 0), num = x => x.toLocaleString('en-IE');
+  if (!h && hours < 0.02) return 'No planned time was lost';
+  return `${h ? `${num(h)} planned ${h === 1 ? 'hour was' : 'hours were'}` : 'Less than an hour of planned time was'} not spent running${n ? `: about ${num(n)} ${n === 1 ? 'part' : 'parts'} not made` : ''}`;
+}
