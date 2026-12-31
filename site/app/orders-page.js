@@ -2,7 +2,7 @@
 // take it, and marking an order finished and sent. Late is judged only by orderPlan() (app.js, engine/schedule.js), the
 // same plan Jobs, Production and George read; a trial is that plan run again on a changed list, and saves nothing.
 // The sums are in engine/orderplan.js (monitor/orderplan.mjs).
-import { page, pageHead, state, orderPlan, eurPart, nameOf, outputRobot, say, ask, busy, words, num, dayOf, myName, tlNow, $ } from './app.js';
+import { page, pageHead, state, orderPlan, eurPart, nameOf, outputRobot, say, ask, busy, words, num, dayOf, myName, tlNow, $, still, Moved } from './app.js';
 import { saveList } from './data.js';
 import { freshRecords, recordsOf } from './records.js';
 import { esc } from './api.js';
@@ -361,14 +361,14 @@ function head(g, at) {
 }
 
 // sort: how the list is ordered. It starts by due date on every visit, so a what-if is never left standing.
-export async function modulePage(arg, sub, sort = 'due') {
-  const [rec] = await Promise.all([records(), loadPlan(state.data)]);
-  if (!location.hash.startsWith('#/orders')) return;
+export const modulePage = (...a) => draw(...a).catch(e => { if (!(e instanceof Moved)) throw e; });   // gone to another page meanwhile
+async function draw(arg, sub, sort = 'due') {
+  const [rec] = await still(Promise.all([records(), loadPlan(state.data)]));
   const g = gather(rec);
-  if (arg === 'plan') return (await import('./plan-page.js')).planPage(() => gather(rec), (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('plan')}${unknowns(g)}${body}`);
-  if (arg === 'work') return (await import('./stepwork-page.js')).workPage(sub, { madeAt: (job, station) => { const x = gather(rec).rows.find(r => r.job.id === job); return x && x.job.robot === station ? x.p.made - (x.job.before || []).reduce((n, b) => n + b.made, 0) : null; }, frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('work')}${body}` });
-  if (arg === 'drawings') return (await import('./drawing-page.js')).drawingPage(sub, { frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('drawings')}${body}` });
-  if (arg === 'quotes') return (await import('./quote-page.js')).quotePage(sub, { gatherNow: () => gather(rec), trial: d => { const p = planWith([{ ...O.trialOrder({ ...d, now: g.now }), due: d.due }, ...list()]), at = p.S.rows.find(r => r.id === 'trial')?.start;
+  if (arg === 'plan') return (await still(import('./plan-page.js'))).planPage(() => gather(rec), (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('plan')}${unknowns(g)}${body}`);
+  if (arg === 'work') return (await still(import('./stepwork-page.js'))).workPage(sub, { madeAt: (job, station) => { const x = gather(rec).rows.find(r => r.job.id === job); return x && x.job.robot === station ? x.p.made - (x.job.before || []).reduce((n, b) => n + b.made, 0) : null; }, frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('work')}${body}` });
+  if (arg === 'drawings') return (await still(import('./drawing-page.js'))).drawingPage(sub, { frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('drawings')}${body}` });
+  if (arg === 'quotes') return (await still(import('./quote-page.js'))).quotePage(sub, { gatherNow: () => gather(rec), trial: d => { const p = planWith([{ ...O.trialOrder({ ...d, now: g.now }), due: d.due }, ...list()]), at = p.S.rows.find(r => r.id === 'trial')?.start;
     return { start: Math.max(today(), at ?? g.now), eta: p.jobs.find(y => y.job.id === 'trial')?.p.eta ?? null }; }, frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('quotes')}${body}` });
   if (arg && arg !== 'try' && arg !== 'cells') return orderView(g, arg);
   const at = arg || '';

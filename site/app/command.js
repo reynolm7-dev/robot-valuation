@@ -725,7 +725,7 @@ export function allWell(all, lines, orders, lead = 'Nothing needs you') {
 // A lead sentence: counts as words (nw), capitalised (nwc), and a plural chooser.
 export const nw = n => H.words(n), nwc = n => H.words(n, true), pl = (n, one, many) => n === 1 ? one : many;
 // Every page but Overview lives in command-pages.js, fetched the first time one of them opens.
-const lazy = name => async (...a) => (await import('./command-pages.js'))[name](...a);
+const lazy = name => async (...a) => (await H.still(import('./command-pages.js')))[name](...a);
 export function commandPages(helpers) {
   H = helpers;
   return { overview: overviewPage, fleet: lazy('fleetPage'), worklog: lazy('tasksPage'), maintenance: lazy('maintenancePage'), intelligence: lazy('intelligencePage'), safety: lazy('safetyPage'), production: lazy('productionPage'), financials: lazy('financialsPage'), analytics: () => location.replace('#/intelligence'), map: lazy('mapPage'), definitions: lazy('definitionsPage') };

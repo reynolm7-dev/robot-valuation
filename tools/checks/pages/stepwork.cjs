@@ -34,9 +34,9 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
       await looks('a step in progress');
 
       // Another tab that still shows the older report can't write over it.
-      const q = await c.newPage(); watch(q); await q.goto(`${BASE}app/?demo=${demo}#/orders/work`); await q.waitForSelector(btn('count', 1), { timeout: 30000 });
+      const q = await c.newPage(); watch(q); await q.goto(`${BASE}app/?demo=${demo}#/orders/work`); await q.waitForSelector(btn('count', 1), { timeout: 30000 }); await q.click(btn('count', 1)); await q.fill('#swForm [name=good]', '41');
       await count(1, '45', '1'); await said(/Count saved/);
-      await q.click(btn('count', 1)); await q.fill('#swForm [name=good]', '41'); await q.click('#swForm [type=submit]'); await q.waitForSelector('#msg.bad');
+      await q.click('#swForm [type=submit]'); await q.waitForSelector('#msg.bad');
       ok(/there is a newer report on this step/.test(await text('#msg', q)) && (await kept()).work[0].good === 45, `${at}: a report made on an old count is refused, and the newer one stands`, await text('#msg', q)); await q.close();
 
       if (o.steps.length > 1) { await p.click(btn('start', 2)); await said(/Started/); await count(2, '46', '0'); ok(await said(/only 45 good have come from step 1/), `${at}: step 2 can't make more than step 1 gave`); await p.fill('#swForm [name=good]', '20'); await p.click('#swForm [type=submit]'); await said(/Count saved/);
@@ -49,7 +49,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
       ok(/one stopped/.test(await text('.plead')), `${at}: the top of the page says so`, await text('.plead')); await looks('a stopped step');
       await go(`#/orders/${o.job}`, '.od-facts, .od-body'); ok(/one or more stopped/.test(await text('#page')) && /The insert broke/.test(await text('#page')), `${at}: the order's own page says it too`);
       await looks('the order with a stopped step');
-      await go('#/tasks', '#page h1'); await p.waitForFunction(() => /The insert broke/.test(document.querySelector('#page').innerText), null, { timeout: 15000 }).then(() => ok(true, `${at}: the inbox has it, with its reason`), async () => ok(false, `${at}: the inbox has it`, (await text('#page')).slice(0, 600)));
+      await go('#/tasks', '#page h1'); await p.waitForFunction(() => /^Tasks/.test(document.querySelector('#page h1')?.innerText || '') && /The insert broke/.test(document.querySelector('#page').innerText), null, { timeout: 15000 }).then(() => ok(true, `${at}: the inbox has it, with its reason`), async () => ok(false, `${at}: the inbox has it`, (await text('#page')).slice(0, 600)));
       await go('#/orders/work', '.sw-row'); await p.click(btn('clear', 1)); ok(await said(/Stop cleared/) && !/The insert broke/.test(await text('#page')), `${at}: cleared, it goes on where it was`);
       await go('#/tasks', '#page h1'); await p.waitForTimeout(700); ok(!/The insert broke/.test(await text('#page')), `${at}: and leaves the inbox`);
 
@@ -63,7 +63,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
       await p.click(btn('done', 1)); ok(await said(/Step finished/) && await p.locator(btn('reopen', 1)).count() === 1, `${at}: a step is reported finished, and can be opened again`);
       const jobs = await p.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('halberd.demo.jobs.')).map(([, v]) => v).join()); ok(!/"finished"/.test(jobs), `${at}: which marks no order finished`);
       await looks('one place'); await p.reload(); await p.waitForSelector(btn('reopen', 1), { timeout: 30000, state: 'attached' }); ok(true, `${at}: it is there after a reload`);
-    } catch (e) { ok(false, `${at}: went to the end`, `${e.message.split('\n').slice(0, 3).join(' ')} | ${await p.locator('#msg').innerText().catch(() => '')}`); }
+    } catch (e) { ok(false, `${at}: went to the end`, `${e.message.split('\n').slice(0, 3).join(' ')} | ${p.url().split('#')[1]} | ${(await p.locator('#page').innerText().catch(() => '')).slice(0, 300).replace(/\s+/g, ' ')}`); }
     ok(!errs.length, `${at}: nothing went wrong in the page`, errs.join(' | ')); await c.close();
   }));
   await b.close(); console.log(bad ? `stepwork: ${bad} failed` : 'stepwork: all fine'); process.exit(bad ? 1 : 0);

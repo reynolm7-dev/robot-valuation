@@ -4,7 +4,9 @@
 import { initSim, simActions, resetSim } from './sim.js';
 // Pages few people open load when first visited, to keep the start small (docs/platform/24 §7).
 // Once its code is here a page draws without waiting, so nothing can be opened between drawAgain's look at the page and the draw.
-const lazyPage = (load, name) => { let m; return (...a) => m ? m[name](...a) : load().then(x => (m = x)[name](...a)); };
+// If the person has gone to another page before its code is here, it is not drawn over that one (tools/checks/late.cjs).
+export const still = async job => { const h = location.hash, got = await job; if (location.hash !== h) throw new Moved(); return got; };
+const lazyPage = (load, name) => { let m; return (...a) => m ? m[name](...a) : still(load()).then(x => (m = x)[name](...a)); };
 const systemPage = lazyPage(() => import('./system-page.js'), 'systemPage');
 const findingsPage = lazyPage(() => import('./findings-page.js'), 'findingsPage'), findingPage = lazyPage(() => import('./findings-page.js'), 'findingPage');
 const factoryWorkspacePage = lazyPage(() => import('./factory-workspace.js'), 'factoryWorkspacePage');
@@ -887,7 +889,7 @@ addEventListener('keydown', e => {
 });
 
 // ---- Router and start-up ---------------------------------------------------------------------------------------------
-const CMD = commandPages({ state, page, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, orderPlan, whyHours, home: homePage, busy, say, saveSettings, openJump, siteLog: () => siteLog(), tlNow: () => tlNow(),
+const CMD = commandPages({ still, state, page, pageHead, words, simLog: () => simActions(), simReset: () => resetSim(), esc, when, nameOf, analysis, insightsOf, lvlOf, noteOf, mark, machineRows, machineLevel, machineNote, machineHref, serviceOf, dataEnd, eur, orderPlan, whyHours, home: homePage, busy, say, saveSettings, openJump, siteLog: () => siteLog(), tlNow: () => tlNow(),
   // The Tasks store and the rest of what the inbox is made from (command.js siteInbox), saved the way Tasks saves it.
   workView: kit => workState({ state, kit, rows: kit.rows, siteKey: AG.siteKey() }), inboxMore, closedProblems,
   markWaiting, areas: input => areas?.areaItems(input) || {}, work: () => state.data.settings.work || [], saveWork: (change, note) => saveList(state.data, 'work', change, note), myName });
@@ -929,11 +931,11 @@ const AG = { page, pageHead, words, esc, mark, state, say, saveList, myName, bus
 // Routes that draw the 3D workspace, the line figure or a gauge (art.js).
 const ART_ROUTES = new Set(['robots', 'robot', 'line', 'plan', 'machine', 'compare']);
 // Pages that work something out first give way if the user has moved on in the meantime.
-export const settle = async () => { const h = location.hash; await yieldPaint(); if (location.hash !== h) throw new Moved(); };
+export const settle = () => still(yieldPaint());
 export class Moved extends Error {}
 // Most pages live in app-pages.js, fetched the first time one of them opens.
-const AP = name => async (...a) => (await import('./app-pages.js'))[name](...a);
-async function georgePage(a) { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }
+const AP = name => async (...a) => (await still(import('./app-pages.js')))[name](...a);
+async function georgePage(a) { const { agentPage } = await still(import('./agent-page.js')); const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }
 const ROUTES = { findings: () => findingsPage(), finding: id => findingPage(id), tasks: () => { const kit = agentKit(); return workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, box: siteInbox, busy }); }, agent: georgePage, george: georgePage, investigation: async id => { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: AP('analyticsPage'), ...CMD, today: homePage, notes: AP('notesPage'), money: AP('moneyPage'), scorecard: AP('scorecardPage'), rules: AP('rulesPage'), timeline: AP('timelinePage'), job: AP('jobPage'), explore: AP('explorePage'), home: to('#/overview'), jobs: AP('jobsPage'), apps: AP('appsPage'), shifts: AP('shiftsPage'), compare: () => { location.replace('#/explore'); }, tv: AP('tvPage'), why: AP('whyPage'), robots: AP('robotsPage'), robot: AP('robotPage'), line: AP('linePage'), plan: () => { location.replace('#/line'); }, weeks: AP('weeksRoute'), parts: AP('partsPage'), reports: AP('reportsPage'), report: AP('reportPage'), settings: AP('settingsPage'), connect: AP('connectPage'), connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: AP('accountPage'), factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id, demo: !!state.data?.demo, page, pageHead }), handover: AP('handoverPage'), journal: AP('weeksRoute'), history: AP('weeksRoute'), month: AP('monthPage'), trial: AP('trialPage'), dayone: AP('dayOnePage'), machine: AP('machineRoute'), system: () => systemPage({ page, pageHead, mark }) };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
@@ -1005,7 +1007,7 @@ function navFor(name) {
 buildRail();
 
 // A page of modules.js, if this site can use it.
-const modulePage = name => { const m = moduleOf(name); return m && modulesFor(state.data).includes(m) && (async (...a) => (await m.load()).modulePage(...a)); };
+const modulePage = name => { const m = moduleOf(name); return m && modulesFor(state.data).includes(m) && (async (...a) => (await still(m.load())).modulePage(...a)); };
 async function route() {
   // Leaving a form with unsaved changes asks first; staying puts the address back without redrawing the page.
   if (state.holdRoute) { state.holdRoute = false; return; }

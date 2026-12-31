@@ -188,6 +188,8 @@ Undo: run `quotes.sql` and `plan.sql` as they were, then drop the three `monitor
 - A step is one place. The other stations a route allows are not offered.
 - A page left open shows the reports it was opened with. A report made on an old one is refused.
 
+**Fixed on the way**: a page whose code came late drew over the page a person had gone on to (`still` in `site/app/app.js`, `tools/checks/late.cjs`).
+
 **To go back**: run `plan.sql` as it was, then drop `monitor_step_reports` and its two functions. No other table changes.
 
 ## Next step

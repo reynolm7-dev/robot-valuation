@@ -35,8 +35,8 @@ const simulated = () => state.data.demo ? '<span class="prov simulated">Simulate
 const draw = (view, head, body, keep = null) => page(`${pageHead({ title: 'Flow', status: simulated(), ...head })}${tabs(view)}<div class="fl">${body}</div>`, 'flow', 'wide', keep);
 
 export async function modulePage(view = '') {
-  stopPlay();
-  await load();
+  stopPlay(); const here = location.hash;
+  await load(); if (location.hash !== here) return;   // gone to another page meanwhile
   if (view === 'parts' && canSave(state.data)) return partsPage();
   if (view === 'replay') return replayPage();
   return outputPage();

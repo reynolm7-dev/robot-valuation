@@ -239,7 +239,8 @@ ${closed.length ? `<details class="st-more"><summary>Finished requests (${closed
 // ---- Drawing and saving ---------------------------------------------------------------------------------------------
 let ctx = null;
 export async function modulePage(arg, sub) {
-  await Promise.all([loadRecords(state.data, KINDS), loadPlan(state.data)]); ctx = { arg: arg || '', sub };
+  const here = location.hash; await Promise.all([loadRecords(state.data, KINDS), loadPlan(state.data)]); if (location.hash !== here) return;   // gone to another page meanwhile
+  ctx = { arg: arg || '', sub };
   draw();
 }
 // focus: what to put the keyboard on after a press; keep: true holds the page where it is.

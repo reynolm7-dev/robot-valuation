@@ -219,6 +219,7 @@ export async function modulePage(arg = '') {
   if (k) view.edit = false;
   view.error = '';
   // Only your own dashboard and measures are kept records: a report must not wait for them, or fail with them.
-  if (k === '' || k === 'measures') await load();
+  const here = location.hash; if (k === '' || k === 'measures') await load();
+  if (location.hash !== here) return;   // gone to another page meanwhile
   VIEWS[k]();
 }

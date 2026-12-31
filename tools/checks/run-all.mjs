@@ -21,6 +21,7 @@ const CHECKS = [
   { name: "a trial customer's site at four stages, with George", args: ["tools/checks/trial-site.cjs", BASE] },
   { name: "a finding from its first reading to the checked repair", args: ["tools/checks/findings.cjs", BASE] },
   { name: "one inbox: the same counts, names and way in on every page", args: ["tools/checks/inbox.cjs", BASE] },
+  { name: "a page that loads late does not draw over the next one", args: ["tools/checks/late.cjs", BASE] },
   { name: "Factory Workspace create, edit and save", args: ["tools/checks/factory-workspace.cjs", BASE] },
   // One file for each of the newer pages.
   ...readdirSync("tools/checks/pages").filter(f => f.endsWith(".cjs") && f !== "areas.cjs").map(f => ({ name: `the ${f.slice(0, -4)} page`, args: [`tools/checks/pages/${f}`, BASE] })),

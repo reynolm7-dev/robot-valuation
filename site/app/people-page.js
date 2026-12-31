@@ -260,8 +260,8 @@ let showAll = false, step = null;   // step: a row's next step, waiting for its 
 export async function modulePage(arg, sub) {
   const data = state.data, view = ['safety', 'machines', 'report'].includes(arg) ? arg : '', id = sub && decodeURIComponent(sub.split('?')[0]);
   const assets = assetsOf();
-  await load();
-  if (state.data !== data) return;
+  const here = location.hash; await load();
+  if (state.data !== data || location.hash !== here) return;
   const draw = (focus, keep = null) => {
     const today = todayOf(), asset = view === 'machines' && id ? assets.find(a => a.id === id) : null, needs = needsOf(assets, today);
     const prov = data.demo ? '<span class="prov simulated">Simulated</span>' : '';
