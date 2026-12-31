@@ -38,8 +38,8 @@ const ENGINE = ['business', 'say', 'sim', 'factnotes', "rules", "render", "shift
 for (const f of readdirSync(join(ROOT, "monitor"))) if (/^[a-z-]+\.mjs$/.test(f) && readFileSync(join(ROOT, "monitor", f), "utf8").startsWith("// app engine")) ENGINE.push(f.slice(0, -4));
 // Whether real sites can keep the newer pages' records. Turn it on once supabase/records.sql has been run on the live database.
 const KEEPS = process.env.HALBERD_KEEPS === "1";
-// The same for the register of machines and supabase/register.sql. Without it the app never asks for a register.
-const REGISTER = process.env.HALBERD_REGISTER === "1";
+// The register of machines (supabase/register.sql) is on that database, so it is on. HALBERD_REGISTER=0 builds the app without it.
+const REGISTER = process.env.HALBERD_REGISTER !== "0";
 for (const m of ENGINE) {
   const code = readFileSync(join(ROOT, "monitor", m + ".mjs"), "utf8");
   if (/^import .* from ['"]node:/m.test(code)) throw new Error(`monitor/${m}.mjs imports a Node module at load; the browser can't run it`);

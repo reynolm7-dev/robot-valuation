@@ -7,7 +7,9 @@ budget). Changing: `monitor/register-change.mjs`; the same rules in `supabase/re
 - Pages and settings are keyed by a machine's `alias` (its first serial number), not its Halberd ID. `placeReadings` puts the alias in
   `robot.serial` as the site loads, so nothing after data.js knows about controllers. `data.raw` is what arrived; `data.aside` waits.
 - An empty register means "not started": everything shows as before. `data.register` null means the site can't keep one.
-- On only in a build with `HALBERD_REGISTER=1`. A test that imports data.js must set `globalThis.__REGISTER__`.
+- Live since 31 December 2026. `HALBERD_REGISTER=0` builds the app without it. A test that imports data.js must set `globalThis.__REGISTER__`.
 - A check that needs another build uses `HALBERD_OUT=dist-check-…` (tools/checks/pages/register.cjs), never dist/.
 - A page drawn after an await must check `location.hash` again: the person may have left, and a late draw replaces their page.
+- The app opens no real site if `monitor_list_machines` fails: any new database needs register.sql before this app.
+- The functions on the live database have no comment lines, so compare them with the files after taking those out.
 - rules.sql needs `monitor_robot_at` from jobs.sql: run jobs.sql first.

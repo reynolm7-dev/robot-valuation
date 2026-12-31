@@ -13,17 +13,17 @@ numbers and dates, in our own words. A screen that exists is not evidence. Updat
 |---|---|---|---|---|
 | ICD-6, a message in a format we don't know is refused and kept | WP00-03, 31 Dec 2026 | `supabase/monitor.sql`, `monitor/readers.mjs` | `supabase/tests/monitor.test.sql`, `monitor/readers.test.mjs`, `tools/checks/pages/readers.cjs` | Verified on a test database. Not tried live by a signed-in customer |
 
-## Slice 2: the register of machines (31 December 2026, not live)
+## Slice 2: the register of machines (31 December 2026, live)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
-| CDD-2, a new controller keeps one machine and one history | WP00-02, 31 Dec 2026 | `monitor/register.mjs`, `monitor/register-change.mjs`, `supabase/register.sql`, `site/app/register-page.js` | `monitor/register.test.mjs`, `supabase/tests/register.test.sql`, `tools/checks/pages/register.cjs` | Verified, not live |
-| CDD-3, a move keeps the ID and the old place | WP00-02 | the same | the same | Verified, not live |
-| CDD-6, a state not on the list cannot be saved | WP00-02 | `supabase/register.sql`, `supabase/records.sql` | `register.test.sql`, `records.test.sql` | Verified for machines and records, not live. Other states: not mapped yet |
-| ICD-5, readings from an unknown machine wait for a person | WP00-03, 31 Dec 2026 | `placeReadings`, `waiting` in `monitor/register.mjs`; the inbox item in `site/app/needs-readers.js` | the three above | Verified, not live. See the 7 days below |
+| CDD-2, a new controller keeps one machine and one history | WP00-02, 31 Dec 2026 | `monitor/register.mjs`, `monitor/register-change.mjs`, `supabase/register.sql`, `site/app/register-page.js` | `monitor/register.test.mjs`, `supabase/tests/register.test.sql`, `tools/checks/pages/register.cjs` | Verified |
+| CDD-3, a move keeps the ID and the old place | WP00-02 | the same | the same | Verified |
+| CDD-6, a state not on the list cannot be saved | WP00-02 | `supabase/register.sql`, `supabase/records.sql` | `register.test.sql`, `records.test.sql` | Verified for machines and records. Other states: not mapped yet |
+| ICD-5, readings from an unknown machine wait for a person | WP00-03, 31 Dec 2026 | `placeReadings`, `waiting` in `monitor/register.mjs`; the inbox item in `site/app/needs-readers.js` | the three above | Verified. See the 7 days below |
 | MSI-001, Halberd's own ID is added on arrival, never by the reader | WP00-03 | the ID is found when readings are read, not written into them | `register.test.mjs`, `register-same.mjs` | Partial: a different way to the same answer. See the decisions |
 | MSR-001, one identity for a machine everywhere | charter, 31 Dec 2026 | app pages, customer job links (`jobs.sql`), rules (`rules.sql`) | `register.test.sql`, `rules.test.sql` | Partial. See the gaps |
-| ICD-3, one site cannot see or change another's | WP00-03 | row-level security and the member check in every function | `register.test.sql`, `team.test.sql` | Verified, not live |
+| ICD-3, one site cannot see or change another's | WP00-03 | row-level security and the member check in every function | `register.test.sql`, `team.test.sql` | Verified |
 
 **Decisions**
 - A person starts the register. Until then the site works as it did, so nothing goes aside by surprise.
@@ -38,8 +38,10 @@ numbers and dates, in our own words. A screen that exists is not evidence. Updat
 **Failure modes covered by tests**: two people changing one machine, one name claimed twice, half a batch, a stranger, a signed-out
 caller, a viewer once roles are on, a delete with the server's own key, and the demo's rules against the database's (32 changes).
 
-**Switching on, and back**: run `jobs.sql`, `register.sql`, then `rules.sql` on the live database, then build with `HALBERD_REGISTER=1`.
-To go back, build without it: every page shows what it showed before. The tables stay. Nothing existing is altered or removed.
+**Live**: the database functions match these files, and were tried there as a member, a stranger and signed out, then undone. No site
+has started its register yet.
+
+**To go back**, build with `HALBERD_REGISTER=0`: every page shows what it showed before. The tables stay. Nothing existing is altered or removed.
 
 **Gaps**
 - Weekly reports, alert emails and the API still name a robot by the serial number its reader sent.
@@ -81,6 +83,5 @@ A first reading of the code against the requirements that have wording. Rows mar
 
 ## Next step
 
-1. The owner's go-ahead to put the register live, in the order above.
-2. Then the gaps above, first the weekly report and alert names, because customers read those.
-3. Nothing else is approved before 3 February 2027. The redesign's first phase waits for its two page specifications to be approved.
+1. The gaps above, first the weekly report and alert names, because customers read those.
+2. Nothing else is approved before 3 February 2027. The redesign's first phase waits for its two page specifications to be approved.

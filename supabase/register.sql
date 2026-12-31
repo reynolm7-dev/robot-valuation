@@ -8,7 +8,7 @@
 --   belongs to the machine as soon as a person links the name.
 -- * Nothing here is ever deleted: a machine is retired, a link ends or is marked wrong. Only deleting the site takes it.
 -- * A site with no machine in its register works as it did before.
--- To undo: build the app without HALBERD_REGISTER=1. The tables can stay, as nothing else writes to them.
+-- To undo: build the app with HALBERD_REGISTER=0. The tables can stay, as nothing else writes to them.
 
 create table if not exists public.monitor_machines (
   id       text primary key check (id ~ '^HM-[2-9A-HJ-NP-Z]{8}$'),
