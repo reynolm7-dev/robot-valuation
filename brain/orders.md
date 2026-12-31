@@ -37,6 +37,10 @@
   since carries the old step in `was`. The rules are in `supabase/plan.sql` and `monitor/reserve.mjs`: change both, and
   `supabase/tests/plan-same.mjs` says if they differ. Releasing starts no machine; don't word it as if it did.
 
+- **Quotes (`#/orders/quotes`)**: `supabase/quotes.sql` and `monitor/quote.mjs` have the same rules: change both, and `quote-same.mjs` says if they differ. Money there is whole
+  cents; Profit's is decimal euro. `cents: null` is not known, so there is no total cost, only "known so far". An order from a quote carries `quote: { id, number, version, each }`,
+  and Profit takes that price before the part's.
+
 ## Traps
 - `part`, `hold` and `inspection` are read with `loadRecords`, whose examples (demos only) are shared. Holds and checks are
   read in one call: if either can't be read, nothing can be marked sent.

@@ -61,8 +61,8 @@ A first reading of the code against the requirements that have wording. Rows mar
 | MSR-004, sharing under control | Share links and customer job links; roles built, not live | Partial |
 | MSR-005, where and when each reading came from | Times, reader version, units on gateway readings, provenance marks in the app | Partial |
 | MSR-006 and ICD-9, never writes to a machine | `monitor/readonly.test.mjs`, `connector.test.mjs` | Verified on simulators |
-| MSR-007, a quote followed to production | Orders and job stages; no quote record behind them | Partial |
-| MSR-008, versioned quotes with approval | | Missing |
+| MSR-007, a quote followed to production | An accepted quote is one order, which names the quote and its version; its cost so far is shown beside the quoted cost (slice 5) | Partial: no customer or drawing record |
+| MSR-008, versioned quotes with approval | `supabase/quotes.sql`, `monitor/quote.mjs` (slice 5) | Partial: works in the demos and on a test database |
 | MSR-009, planned, forecast, actual and estimate apart | `monitor/metrics.mjs`, marks in the app | Partial |
 | MSR-010, scheduling limits | Shifts and planned time only | Partial |
 | MSR-011, work done is recorded | Records built, not live for real sites | Partial |
@@ -71,9 +71,9 @@ A first reading of the code against the requirements that have wording. Rows mar
 | MSR-014, George answers from evidence and only what you may see | Answers name their source; permissions wait for roles | Partial |
 | MSR-015, consequential actions approved | `monitor/approvals.mjs`; enforced by the database only once roles are live | Partial |
 | MSR-016 to MSR-020 | | Deferred |
-| CDD-1, every table and kind of record has one owner | Listed in `monitor/owners.test.mjs`, which fails on a new one nobody owns. `monitor_plans` and `monitor_reservations` are to be added to the private data dictionary | Verified |
+| CDD-1, every table and kind of record has one owner | Listed in `monitor/owners.test.mjs`, which fails on a new one nobody owns. The private data dictionary has `monitor_plans` and `monitor_reservations`; the three quote tables are to be added | Verified |
 | CDD-4, an empty value never shows as 0 | `tools/checks/trial-site.cjs`: every page of a site with no robot, and the two pages it found wrong (Explore on days with no readings, Maintenance with no upkeep logged). A gap inside a busy site is checked on those two pages only | Partial: every page empty, two pages with gaps |
-| CDD-5, a hundred lines add up in any order | No quote lines yet | Missing |
+| CDD-5, a hundred lines add up in any order | `monitor/quote.test.mjs`: a hundred lines in 200 orders, whole cents only | Verified |
 | ICD-1, ICD-2 | Data check slice | Verified |
 | ICD-4, a day cut off loses and repeats nothing | `monitor/offline-day.test.mjs`: 24 simulated hours, with a restart and three lost answers. Still to run for a real day with a real reader | Verified on a simulated clock |
 | VT-MS and FT tests | Titles only: no steps to run yet | Blocked |
@@ -123,8 +123,32 @@ a real site yet.
 
 **To go back**: drop the trigger `monitor_jobs_free_stock`, the functions of `plan.sql` and its two tables. Nothing else uses them.
 
+## Slice 5: quotes (31 December 2026, on a work branch)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| CDD-5, a hundred lines add up to the same cent in any order | WP00-02, 31 Dec 2026 | `sums` in `monitor/quote.mjs`; whole cents checked in `supabase/quotes.sql` too | `monitor/quote.test.mjs` | Verified |
+| MSI-012, a line says its kind, amount, currency, source, date and what sort of figure it is; one that is missing is kept as not known | WP00-03, plan 07 | `monitor_quote_clean`, `clean`, `draftLines`, `site/app/quote-page.js` | `quote-same.mjs` (60 requests, 36 refused, demo and database alike), `quote.test.mjs`, `tools/checks/pages/quotes.cjs` | Partial: lines carry no drawing revision of their own, so one made for another revision isn't refused |
+| MSR-008, versions that never change, and approval of one exact version | plan 07 | `monitor_save_quote`, `monitor_move_quote` | the same, and `quotes.test.sql` for who may | Verified on a test database |
+| MSR-007, an accepted quote becomes one order | plan 07 | `monitor_accept_quote`, `site/app/quotes.js` | `quote-race.sh`: eight connections at once make one order. A full list keeps the quote as it was | Verified on a test database |
+| Quoted and actual cost side by side, never added | WP00-02, plan 07 | `actual` in `quote-page.js`, from Profit's `costOrders` | `quotes.cjs` | Partial: only in a simulated factory |
+
+**Decisions**
+- With roles on, only an owner or a manager opens, writes or approves quotes, as they show costs and margin. The specifications do not say who, so this is ours. The person who wrote a quote may approve it: a factory may have one manager.
+- Material, machine time and labour are on every quote, even when not known. A quote with any cost not known can't go for approval.
+- An amount typed over a worked-out one loses its source, which has to be typed again.
+- Euro only. Expired is worked out from the date, on the site's clock.
+
+**Gaps**
+- Not on the live database. A real site needs that and records switched on.
+- No customer record and no drawing record (MSR-012): both are typed. No lowest margin, so a thin one is shown and not stopped.
+- Halberd does not send the quote or make a document of it, and the inbox does not yet list quotes awaiting approval.
+- A quote is accepted whole. A page left open since before can still save its older list of orders over the new one, as with any order; the quote keeps its order's number.
+
+**To go back**: drop the functions of `quotes.sql` and its three tables. An order made from a quote stays an ordinary order.
+
 ## Next step
 
-1. Gaps inside a busy site on the other pages (CDD-4).
-2. Quotes with lines in whole cents, versions and approval (MSR-007, MSR-008, CDD-5).
+1. Quotes awaiting approval in the inbox, then gaps inside a busy site on the other pages (CDD-4).
+2. Drawing revisions (MSR-012), which plans and quotes both wait for.
 3. Plans 01 to 11 are approved to build from 31 December 2026. The redesign's first phase still waits for its two page specifications to be approved.

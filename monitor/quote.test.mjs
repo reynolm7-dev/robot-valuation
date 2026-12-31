@@ -1,0 +1,46 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { clean, stage, sums, lacks, save, move, accept, draftLines, stateOf } from './quote.mjs';
+const date = '2026-12-31', L = (kind, cents, more = {}) => ({ kind, what: kind, cents, basis: 'estimated', source: 'Typed', date, ...more });
+const full = { customer: 'Acme', name: 'Bracket', qty: 200, drawing: 'BR-12 rev C', delivery: '2027-02-01', valid: '2027-01-20', each: 450, lines: [L('material', 30000), L('machine', 20000), L('labour', 10000)] };
+const who = { by: 'Ann', at: 100, today: '2027-01-02' };
+
+test('CDD-5: a hundred lines add up to the same cent in any order', () => {
+  let seed = 7; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+  const lines = Array.from({ length: 100 }, (_, i) => L(['material', 'machine', 'labour'][i % 3], Math.floor(rnd() * 1e6) + 1)), right = lines.reduce((n, l) => n + BigInt(l.cents), 0n);
+  for (let k = 0; k < 200; k++) { const mixed = lines.map(l => [rnd(), l]).sort((a, b) => a[0] - b[0]).map(x => x[1]); assert.equal(BigInt(sums(clean({ ...full, lines: mixed })).cost), right); }
+  assert.throws(() => clean({ ...full, lines: [L('material', 10.5)] }), /whole cents/);
+});
+test('a cost that is not known is kept as not known, never 0 and never left out', () => {
+  const b = clean({ ...full, lines: [L('material', 30000)] });
+  assert.deepEqual(b.lines.map(l => [l.kind, l.cents]), [['material', 30000], ['machine', null], ['labour', null]]);
+  const x = sums(b); assert.equal(x.cost, null); assert.equal(x.left, null); assert.equal(x.known, 30000); assert.equal(x.unknown, 2);
+  assert.equal(stage(b), 'review'); assert.deepEqual(lacks(b), ['the cost of machine time', 'the cost of labour']);
+  assert.equal(sums(clean({ ...full, lines: [...full.lines, L('delivery', 0)] })).cost, 60000, '0 with a source is a real 0');
+  assert.throws(() => clean({ ...full, lines: [L('material', 5, { source: ' ' })] }), /where the cost of material comes from/);
+});
+test('a change is a new version, needs approving again, and leaves the old one as it was', () => {
+  let q = save([], 'q', 0, full, who); assert.equal(q[0].state, 'costed');
+  q = move(q, 'q', 1, 'awaiting', null, who); q = move(q, 'q', 1, 'approved', null, who); const v1 = JSON.stringify(q[0].versions[0]);
+  q = save(q, 'q', 1, { ...full, each: 440 }, who);
+  assert.equal(q[0].state, 'costed'); assert.equal(q[0].version, 2); assert.equal(JSON.stringify(q[0].versions[1]), v1);
+  assert.throws(() => move(q, 'q', 2, 'sent', null, who), /costed can not be marked sent/); assert.throws(() => move(q, 'q', 1, 'awaiting', null, who), /version 2 was saved by Ann/);
+  assert.equal(save(q, 'q', 1, { ...full, each: 440 }, who), q, 'the same save twice is kept once');
+});
+test('accepted once, it becomes one order; past its date it does not', () => {
+  let q = save([], 'q', 0, full, who); for (const to of ['awaiting', 'approved', 'sent']) q = move(q, 'q', 1, to, null, who);
+  assert.equal(stateOf(q[0], '2027-01-21'), 'expired'); assert.throws(() => accept(q, [], 'q', 1, { robot: 'r', start: 's' }, { ...who, today: '2027-01-21' }), /valid until 2027-01-20/);
+  const a = accept(q, [], 'q', 1, { robot: 'r', start: 's' }, who);
+  assert.deepEqual(a.order, { id: 'q1', name: 'Bracket', customer: 'Acme', qty: 200, robot: 'r', start: 's', due: '2027-02-01', quote: { id: 'q', number: 1, version: 1, each: 450 } });
+  assert.equal(accept(a.quotes, [a.order], 'q', 1, { robot: 'r', start: 's' }, who).order, null); assert.throws(() => save(a.quotes, 'q', 1, full, who), /accepted, so it can not be changed/);
+});
+test('a first draft says where each cost comes from, and what the factory has not entered stays not known', () => {
+  const part = { name: 'Bracket', material: [{ item: 'bar', qty: 0.5 }, { item: 'cap', qty: 1 }], route: [{ station: 'r1', minutes: 2 }, { station: 'r2', minutes: 3 }, { station: 'conv', minutes: 1 }] };
+  const lines = draftLines({ part, qty: 60, date, items: [{ id: 'bar', name: 'Bar', unit: 'kg', cost: 4 }, { id: 'cap', name: 'Cap', unit: 'pc' }], names: { r1: 'Cell 1', r2: 'Cell 2', conv: 'Conveyor' },
+    rates: { r1: { perHour: 10 }, r2: { perHour: 20 } }, times: [{ serial: 'r2', part: 'bracket', minutes: 4, orders: 2 }], month: { name: 'December 2026', labour: 5, overhead: null } });
+  assert.deepEqual(lines.map(l => [l.kind, l.what, l.cents, l.basis]), [['material', 'Bar', 12000, 'calculated'], ['material', 'Cap', null, null], ['machine', 'Cell 1', 2000, 'estimated'], ['machine', 'Cell 2', 8000, 'calculated'],
+    ['machine', 'Conveyor', null, null], ['labour', 'Wages', 3000, 'estimated'], ['overhead', 'Rent and other factory costs', null, null]]);
+  assert.match(lines[3].source, /measured on 2 finished orders/); assert.match(lines[6].source, /Not entered for December 2026/);
+  assert.deepEqual(clean({ ...full, lines }).lines.map(l => l.cents), lines.map(l => l.cents), 'a draft can be saved as it is');
+  assert.ok(draftLines({ part: null, qty: 1, date }).every(l => l.cents === null));
+});

@@ -10,6 +10,7 @@ const TABLES = {
   '02': ['monitor_alerts', 'monitor_hook_outbox'],
   '04': ['monitor_plans'],
   '06': ['monitor_reservations'],
+  '07': ['monitor_quotes', 'monitor_quote_versions', 'monitor_quote_events'],
   '09': ['factory_workspaces', 'factory_workspace_members', 'factory_workspace_revisions'],
 };
 const KINDS = {

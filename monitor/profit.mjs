@@ -121,9 +121,9 @@ export function costOrders(orders, ctx) {
   }
   return list.map(o => {
     const { job, part, made } = o, own = robots.find(r => r.serial === job.robot) || robots.at(-1);
-    const price = num(part?.price) || num(eurPerPart) || null;
+    const quoted = num(job.quote?.each) / 100, price = quoted || num(part?.price) || num(eurPerPart) || null;   // what the customer agreed comes first
     const out = { id: job.id, job, name: part?.name && job.part === part.id ? part.name : job.name, part, made, status: o.status, from: o.from, to: o.to, line: own?.line || null,
-      price, priceFrom: num(part?.price) ? 'part' : price ? 'setting' : null, lines: [], missing: [], cost: null, revenue: null, left: null, perPart: null, planned: 0, running: 0 };
+      price, priceFrom: quoted ? 'quote' : num(part?.price) ? 'part' : price ? 'setting' : null, lines: [], missing: [], cost: null, revenue: null, left: null, perPart: null, planned: 0, running: 0 };
     if (o.from == null) return { ...out, why: 'Not started, so there is nothing to cost yet.' };
     // Before the readings first: an old order may have none of its parts left in them.
     const short = o.cells.find(c => o.from < firstHour(c.r) - HOUR);

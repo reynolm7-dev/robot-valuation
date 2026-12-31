@@ -49,6 +49,9 @@ do $$ begin
   if to_regclass('public.monitor_plans') is null then
     raise exception 'run supabase/plan.sql first, then this file';
   end if;
+  if to_regclass('public.monitor_quotes') is null then
+    raise exception 'run supabase/quotes.sql first, then this file';
+  end if;
   if to_regclass('public.monitor_machines') is null then
     raise exception 'run supabase/register.sql first, then this file';
   end if;
@@ -563,6 +566,9 @@ begin
     'members', coalesce((select jsonb_agg(to_jsonb(m) - 'user_id' - 'you') from public.monitor_list_members(p_site) m), '[]'),
     'records', coalesce((select jsonb_agg(to_jsonb(r) - 'site_id' - 'user_id' order by r.kind, r.id) from public.monitor_records r where r.site_id = p_site), '[]'),
     'record_log', coalesce((select jsonb_agg(to_jsonb(l) - 'site_id' - 'user_id' order by l.n) from public.monitor_record_log l where l.site_id = p_site), '[]'),
+    'quotes', coalesce((select jsonb_agg(to_jsonb(q) - 'site_id' || jsonb_build_object(
+      'versions', (select jsonb_agg(to_jsonb(x) - 'site_id' - 'quote' - 'user_id' order by x.version) from public.monitor_quote_versions x where x.site_id = q.site_id and x.quote = q.id),
+      'events', (select jsonb_agg(to_jsonb(v) - 'site_id' - 'quote' - 'user_id' order by v.n) from public.monitor_quote_events v where v.site_id = q.site_id and v.quote = q.id)) order by q.number) from public.monitor_quotes q where q.site_id = p_site), '[]'),
     'plans', coalesce((select jsonb_agg(to_jsonb(p) - 'site_id' - 'user_id' order by p.version) from public.monitor_plans p where p.site_id = p_site), '[]'),
     'reservations', coalesce((select jsonb_agg(to_jsonb(v) - 'site_id' - 'user_id' order by v.at, v.id) from public.monitor_reservations v where v.site_id = p_site), '[]'),
     'machines', public.monitor_list_machines(p_site),
@@ -598,6 +604,7 @@ begin
     'people', (select count(*) from public.monitor_site_members x where x.site_id = p_site),
     'uploads', (select count(*) from public.monitor_uploads x where x.site_id = p_site),
     'records', (select count(*) from public.monitor_records x where x.site_id = p_site),
+    'quotes', (select count(*) from public.monitor_quotes x where x.site_id = p_site),
     'plans', (select count(*) from public.monitor_plans x where x.site_id = p_site),
     'reservations', (select count(*) from public.monitor_reservations x where x.site_id = p_site),
     'machines', (select count(*) from public.monitor_machines x where x.site_id = p_site),

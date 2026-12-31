@@ -22,7 +22,7 @@ export function figures() {
   const orders = shareParts(counted, robots, ppc(), end);
   const stations = Object.fromEntries((data.machines || []).map(h => [h.machine?.id, h.machine?.name]));
   const costed = costOrders(orders, { robots, rates, parts, items, moves: recordsOf(data, 'stock-move'), months, cellHoursAMonth, eurPerPart: +data.settings.eurPerPart || null, stations });
-  return { data, end, robots, orders: costed, months, agreements, cases, cellHoursAMonth, lines: [...new Set(Object.values(data.settings.lineOf || {}))] };
+  return { data, end, robots, rates, orders: costed, months, agreements, cases, cellHoursAMonth, lines: [...new Set(Object.values(data.settings.lineOf || {}))] };
 }
 // A site that can't keep factory costs isn't asked for them.
 export const needsOf = W => attention({ orders: W.orders, agreements: W.agreements, months: W.months, now: W.end }).filter(n => own() || !n.id.startsWith('profit:month:'));

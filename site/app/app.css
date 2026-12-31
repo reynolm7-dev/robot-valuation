@@ -3053,6 +3053,14 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 .od-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px }
 .od-head h2 { margin: 0 }
 .od-sub { display: block; font-weight: 400 }
+#quForm input, #quForm select, #quForm textarea { width: 100%; min-width: 0; box-sizing: border-box; min-height: var(--ctl-h-s) }
+#quForm select + input { margin-top: 6px }
+.q-lines td { vertical-align: top }
+.q-lines textarea { font: inherit; resize: vertical }
+@media (min-width: 800px) { .q-lines { table-layout: fixed } .q-lines th:nth-child(1) { width: 26% } .q-lines th:nth-child(3), .q-lines th:nth-child(4) { width: 15% } .q-lines th:nth-child(5) { width: 84px } }
+.q-state .smk { margin-right: 6px }
+#quWhyBox label { display: grid; gap: 4px; max-width: 70ch }
+#quWhyBox button { margin-top: 8px }
 .od-when { max-width: 100%; min-height: var(--ctl-h-s) }
 .od-table td { vertical-align: top }
 .od-table .jst { display: inline-flex; gap: 6px; align-items: center }
