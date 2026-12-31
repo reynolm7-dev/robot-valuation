@@ -31,11 +31,13 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
 
     await go('#/profit/costs', '.pf-add summary');
     await p.click('.pf-add summary >> nth=0');
-    ok(await p.inputValue('#pfMonth [name=month]') === '2026-12' && await p.inputValue('#pfMonth [name=wages]') === '', `${width}: Add a month starts at the first one not entered`);
-    await p.fill('#pfMonth [name=outside]', '77'); await p.fill('#pfMonth [name=month]', '2026-11');
+    // The sample keeps the two months before this one.
+    const ago = n => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - n, 1)); }, ym = n => ago(n).toISOString().slice(0, 7), was = ago(1).toLocaleDateString('en-IE', { month: 'long', timeZone: 'UTC' });
+    ok(await p.inputValue('#pfMonth [name=month]') === ym(0) && await p.inputValue('#pfMonth [name=wages]') === '', `${width}: Add a month starts at the first one not entered`);
+    await p.fill('#pfMonth [name=outside]', '77'); await p.fill('#pfMonth [name=month]', ym(1));
     ok(await p.inputValue('#pfMonth [name=outside]') === '77', `${width}: choosing a kept month keeps what was typed`);
-    ok(await p.inputValue('#pfMonth [name=wages]') === '13800' && /Change November/.test(await p.locator('.pf-add summary >> nth=0').innerText()), `${width}: a month that exists loads its figures`);
-    ok(/^November( 2026)? already has figures, and saving replaces them with yours: Outside work is €1,300 now\.$/.test(await p.innerText('#pfOver')), `${width}: it says which kept figure the typed one replaces`);
+    ok(await p.inputValue('#pfMonth [name=wages]') === '13800' && new RegExp(`Change ${was}`).test(await p.locator('.pf-add summary >> nth=0').innerText()), `${width}: a month that exists loads its figures`);
+    ok(new RegExp(`^${was}( \\d{4})? already has figures, and saving replaces them with yours: Outside work is €1,300 now\\.$`).test(await p.innerText('#pfOver')), `${width}: it says which kept figure the typed one replaces`);
     await p.fill('#pfMonth [name=other]', '950'); await p.click('#pfMonth button'); await p.waitForFunction(() => /€950/.test(document.querySelector('.pf-months').innerText));
     ok(/€13,800/.test(await text()) && /€2,600/.test(await text()), `${width}: saving it keeps what was not touched`);
     await p.click('.pf-add summary >> nth=0');

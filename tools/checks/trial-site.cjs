@@ -76,7 +76,8 @@ async function gaps(b) {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' }), errs = []; await signIn(ctx, site);
   const p = await ctx.newPage(); p.setDefaultTimeout(10000); p.on('pageerror', e => errs.push(e.message));
   await p.goto(`${BASE}app/#/overview`, { waitUntil: 'networkidle' });
-  const zeroDay = new RegExp(`\\b${wd} ${d}(?: \\w{3,9})?[:,\\s]+(?:0(?:\\.0+)?(?:%| |$|\\t)|€0)`, 'm'), noDay = new RegExp(`\\b${wd} ${d}(?: \\w{3,9})?[:,\\s]+(?:no readings)`, 'i');
+  // "to Fri 25 Dec" ends a chart's range, and the 0 after it is the axis.
+  const zeroDay = new RegExp(`(?<!to )\\b${wd} ${d}(?: \\w{3,9})?[:,\\s]+(?:0(?:\\.0+)?(?:%| |$|\\t)|€0)`, 'm'), noDay = new RegExp(`\\b${wd} ${d}(?: \\w{3,9})?[:,\\s]+(?:no readings)`, 'i');
   for (const page of PAGES) {
     await p.evaluate(h => { document.querySelector('main')?.setAttribute('data-was', ''); location.hash = h; }, `#/${page}`);
     await p.waitForFunction(() => { const m = document.querySelector('main'); return m?.querySelector('h1') && !m.querySelector('[aria-busy="true"], .loading, .skel'); }).catch(() => {}); await p.waitForTimeout(160); views++;

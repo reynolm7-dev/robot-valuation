@@ -27,3 +27,4 @@
 - The sample data changes with the hour: at 16:00 UTC a trial site also holds a problem that went back to normal by itself. A check reads the row it means, never only a count of one. To see a check at another hour, load a script before it that moves `Date` in Node and in the page.
 - A button under the mouse pointer has another colour. Move the pointer away before asking which button is the solid one.
 - Just after a shift changes, the newest shift is an hour or two long: a check that plays or counts through one picks a finished shift.
+- A check works out "this month" and "last month" from the clock: December 2026 written into the profit check would have stopped every release from 1 January 2027.
