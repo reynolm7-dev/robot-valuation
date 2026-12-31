@@ -3,7 +3,7 @@
 // or repairs; actsFrom compares it with the one before and names the change, so what is sent says what was done and never the whole list.
 // play does the actions on the lists: a demo uses it, and supabase/work.sql keeps the same rules. Who and when are never taken from an
 // action. Pure functions, no DOM.
-import { findingHref, issueKey } from './steps.mjs';
+import { findingHref, findingId, issueKey } from './steps.mjs';
 import { closeTask, recordRepair, reopenTask } from './work.mjs';
 import { approveJob, checkJob, startJob, tickStep } from './jobs.mjs';
 
@@ -80,7 +80,7 @@ function answerActs(o, x, ch) {
 // who: { me, role, limit (euro, a manager's; null for none), now }. Throws, having changed nothing, when a role may not. Returns the new lists.
 export function play(lists, acts, who) {
   if (!['owner', 'manager', 'technician'].includes(who.role)) throw new Error('your role on this site can look but not change anything');
-  return acts.reduce((s, a) => ({ ...s, ...(a.in === 'work' ? { work: onTask(s, a, who) } : a.in === 'findings' ? { findings: onAnswer(s.findings || [], a, who) } : onRepair(s, a, who)) }), lists);
+  return acts.reduce((s, a) => ({ ...s, ...(a.in === 'work' ? { work: onTask(s, a, who) } : a.in === 'findings' ? { findings: onAnswer(s.findings || [], a, who, s.work || []) } : onRepair(s, a, who)) }), lists);
 }
 const boss = who => who.role !== 'technician', isMe = (name, who) => !!name && String(name).trim().toLowerCase() === who.me.toLowerCase();
 const need = (who, why) => { if (!boss(who)) throw new Error(why); };
@@ -102,7 +102,7 @@ function onTask(s, a, who) {
     if (l.some(x => x.id === a.id)) throw new Error('that is already on the list');
     if (a.do === 'dismiss') return [{ id: a.id, ...pick(a, DROP), ...stamp, state: 'dismissed', closedAt: who.now }, ...l];
     const t = { id: a.id, ...pick(a, TASK), ...stamp, state: 'open' };
-    if (isRepair(t) && !t.waits && !(isMe(t.owner, who) && !boss(who))) yes(who, t.eur);
+    if (isRepair(t) && !(isMe(t.owner, who) && !boss(who))) yes(who, t.eur);   // one added as waiting too: its problem would read as approved
     return [t, ...l];
   }
   const t = find(l, a), mine = !isRepair(t) || isMe(t.owner, who), change = fn => l.map(x => x === t ? fn(x) : x);
@@ -121,19 +121,27 @@ function onTask(s, a, who) {
   if (a.do === 'set') {
     if (t.state !== 'open') throw new Error('This task is closed.');
     if (!only(Object.keys(a.set), SET)) throw new Error(CHANGE);
-    if (!boss(who) && isRepair(t) && !(mine && (!('owner' in a.set) || isMe(a.set.owner, who)))) throw new Error(CHANGE);
+    const own = 'owner' in a.set ? isMe(a.set.owner, who) : isMe(t.owner, who);   // theirs, or nobody's and they take it
+    if (!boss(who) && isRepair(t) && !(own && (mine || !t.owner))) throw new Error(CHANGE);
     if ('waits' in a.set && (!a.set.waits || t.approved || t.started)) throw new Error('approve the job instead');
     return change(x => { const out = { ...x, ...a.set }; for (const k of Object.keys(a.set)) if (out[k] == null) delete out[k]; return out; });
   }
   throw new Error(`no such action on a task: ${a.do}`);
 }
 
-function onAnswer(l, a, who) {
+// A kept copy can't bring an approval of its own: one that no task holds, and that wasn't there before, is left out.
+function known({ approved, ...snap }, old, work) {
+  return approved && (text(old.snap?.approved) === text(approved) || work.some(t => t.at === approved.at && t.by === approved.by)) ? { ...snap, approved } : snap;
+}
+function onAnswer(l, a, who, work) {
   const stamp = { by: who.me, at: who.now }, old = l.find(x => x.id === a.id);
   if (!old && !a.problem) throw new Error('that is no longer on the list');
   const o = old || { id: a.id, ...pick(a.problem, ['robot', 'check', 'from']) }, shut = closed(o), rest = l.filter(x => x !== old);
+  if (!old && a.id !== findingId(o.robot, o.check, o.from)) throw new Error('that is not the problem it says it is');
+  // A new entry on days a closed one covers would open that again (ledger.mjs takes whichever it meets first).
+  if (!old && l.some(x => closed(x) && x.robot === o.robot && x.check === o.check && (x.snap?.last ?? x.from) >= o.from - 86400 && x.from <= (a.snap?.last ?? o.from))) need(who, NOT_ONE);
   if (a.do === 'unsay') { if (!isMe(o.by, who) || shut) need(who, 'only an owner or a manager can take that back'); return rest; }
-  if (a.do === 'snap') return shut ? l : l.map(x => x === old ? { ...x, snap: a.snap } : x);   // a closed problem keeps the readings it was closed on
+  if (a.do === 'snap') return shut ? l : l.map(x => x === old ? { ...x, snap: known(a.snap, x, work) } : x);   // a closed problem keeps the readings it was closed on
   let out;
   if (a.do === 'answer') { if (!['right', 'partly', 'wrong'].includes(a.answer)) throw new Error('say whether it is a problem'); if (shut || a.answer === 'wrong') need(who, NOT_ONE);
     const { left, ...x } = o; out = { ...x, answer: a.answer, cause: a.cause, ...stamp }; }
@@ -144,7 +152,7 @@ function onAnswer(l, a, who) {
     else if (a.do === 'credit') out = { ...o, credit: { share: a.share, ...stamp } };
     else if (a.do === 'same') { out = { ...o, same: a.other }; if (!a.other) delete out.same; }
     else throw new Error(`no such action on an answer: ${a.do}`); }
-  if (a.snap) out.snap = a.snap;
+  if (a.snap) out.snap = known(a.snap, o, work);
   return [out, ...rest];
 }
 

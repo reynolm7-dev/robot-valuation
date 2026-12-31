@@ -31,7 +31,6 @@ end $$;
 set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c1', false);
 do $$ declare s uuid := '00000000-0000-0000-0000-00000000c001'; begin
   perform public.monitor_save_record(s, 'approval', 'e1', '{"answer":"yes"}');
-  perform public.monitor_save_settings(s, '{"findings":[{"id":"f1","answer":"right"}],"work":[{"id":"w1","state":"open","source":"person","issue":"R1:Safety stops"}]}');
   begin perform public.monitor_remove_member(s, '00000000-0000-0000-0000-0000000000c2'); raise exception 'removed the creator'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_delete_preview(s); raise exception 'previewed'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_set_role(s, '00000000-0000-0000-0000-0000000000c2', 'viewer'); raise exception 'demoted the creator'; exception when insufficient_privilege then null; end;
@@ -157,12 +156,6 @@ do $$ declare s uuid := (select site from t_team); begin
   begin perform public.monitor_save_record(s, 'approval', 'n2', '{"answer":"yes"}'); raise exception 'approved with no amount'; exception when sqlstate '22023' then null; end;
   -- Saying a finding is real is not an approval, nor is a task you give yourself. A limited manager may say a problem
   -- is not one or leave it, and approves a repair for someone else only with its cost, within the limit.
-  perform public.monitor_save_settings(s, '{"findings":[{"id":"f1","answer":"right"},{"id":"f2","answer":"partly"},{"id":"f3","answer":"wrong"},{"id":"f4","left":{"why":"later"}}],"work":[{"id":"own","state":"open","source":"person","owner":"team-b2","issue":"R1:stops"}]}');
-  begin perform public.monitor_save_settings(s, '{"work":[{"id":"w3","state":"open","source":"person","owner":"Bo","issue":"R1:stops"}]}'); raise exception 'approved a repair with no cost'; exception when sqlstate '22023' then assert sqlerrm ~ 'give the cost' and sqlerrm ~ 'finding''s page', sqlerrm; end;
-  begin perform public.monitor_save_settings(s, '{"work":[{"id":"w3","state":"open","source":"halberd","eur":"40"}]}'); raise exception 'a cost in words'; exception when sqlstate '22023' then null; end;
-  begin perform public.monitor_save_settings(s, '{"work":[{"id":"w3","state":"open","source":"halberd","owner":"Bo","eur":501}]}'); raise exception 'a repair over the limit'; exception when insufficient_privilege then assert sqlerrm ~ 'over your limit', sqlerrm; end;
-  perform public.monitor_save_settings(s, '{"work":[{"id":"w3","state":"open","source":"halberd","owner":"Bo","eur":400}]}');
-  begin perform public.monitor_save_settings(s, '{"work":[{"id":"w3","state":"open","source":"halberd","owner":"Bo","eur":9000}]}'); raise exception 'the cost raised past the limit'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_save_record(s, 'approval', 'm4', '{"answer":"yes","eur":500.01}'); raise exception 'over the limit'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_save_record(s, 'approval', 'm5', '{"answer":"yes","eur":-800}'); raise exception 'over the limit, negative'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_save_record(s, 'approval', 'm6', '{"answer":"yes","eur":"9000"}'); raise exception 'an amount in words'; exception when sqlstate '22023' then null; end;
@@ -182,101 +175,78 @@ do $$ declare s uuid := (select site from t_team); begin
   perform public.monitor_add_comment(s, 'site', 'checked');
   -- A technician may say a finding is real or partly real, add a plain to-do, mark a service done, and take a repair on
   -- (a task they give themselves). Not a problem, leaving it and approving for someone else need a manager.
-  perform public.monitor_save_settings(s, '{"timezone":"Europe/Dublin","jobs":[{"id":"j1","name":"Brackets","qty":10,"start":"2026-12-01"}],"findings":[{"id":"f1","answer":"right"},{"id":"f2","answer":"partly"}],"work":[{"id":"p","state":"open","source":"person"},{"id":"v","state":"done","source":"person","issue":"R1:service"},{"id":"w1","state":"open","source":"person","owner":" Team-B3 ","issue":"R1:Safety stops"},{"id":"w2","state":"open","source":"halberd","owner":"team-b3"}]}');
-  begin perform public.monitor_save_settings(s, '{"findings":[{"id":"f1","answer":"wrong"}]}'); raise exception 'technician said not a problem'; exception when insufficient_privilege then assert sqlerrm ~ 'owner or a manager', sqlerrm; end;
-  begin perform public.monitor_save_settings(s, '{"findings":[{"id":"f1","answer":"right","left":{"why":"later"}}]}'); raise exception 'technician left it'; exception when insufficient_privilege then null; end;
-  begin perform public.monitor_save_settings(s, '{"work":[{"id":"w4","state":"open","source":"person","issue":"R1:Safety stops"}]}'); raise exception 'technician approved a repair for nobody named'; exception when insufficient_privilege then assert sqlerrm ~ 'yourself', sqlerrm; end;
-  begin perform public.monitor_save_settings(s, '{"work":[{"id":"w4","state":"open","source":"halberd","owner":"Bo","eur":1}]}'); raise exception 'technician approved for another'; exception when insufficient_privilege then null; end;
-  begin perform public.monitor_save_settings(s, '{"work":[{"id":"w1","state":"open","source":"person","owner":"Bo","issue":"R1:Safety stops"}]}'); raise exception 'technician passed it to another'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_save_record(s, 'approval', 't1', '{"answer":"yes","eur":1}'); raise exception 'technician approved'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_save_record(s, 'approval', 't2', '{"answer":"no"}'); raise exception 'technician refused'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_create_api_key(s, 'from the technician', 'write'); raise exception 'technician made a key'; exception when insufficient_privilege then null; end;
   assert (select count(*) from public.monitor_list_records(s, array['approval'])) = 3, 'reads the decisions';
 end $$;
--- For someone who may not approve, the findings and work lists are compared entry by entry, so a shape nobody thought
--- of is refused too. The starting point is what an owner saved: a problem marked not one, and a task approved for Bo.
+-- Answers and tasks, by requests made by hand (work.sql; every action by every role is in work-same.mjs). The three ways past the
+-- check an earlier version of these files had, and what a role could try instead. The owner closed a problem and approved a task for Bo.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', false);
-create temp table t_base (j jsonb);
-grant all on t_base to authenticated;
 do $$ declare s uuid := (select site from t_team); begin
-  insert into t_base values ('{"timezone":"Europe/Dublin","jobs":[{"id":"j1","name":"Brackets","qty":10,"start":"2026-12-01"}],
-    "findings":[{"id":"R1:stops:20261201","robot":"R1","check":"Safety stops","from":1,"answer":"wrong","cause":"test cell","by":"team-b1","at":2,"snap":{"state":"new"}},
-                {"id":"R2:grip:20261202","robot":"R2","check":"Grip time","from":3,"snap":{"state":"new"}}],
-    "work":[{"id":"bo","title":"Re-teach","state":"open","source":"person","owner":"Bo","by":"team-b1","at":5,"issue":"R2:Grip time"}]}');
-  perform public.monitor_save_settings(s, (select j from t_base));
+  perform public.monitor_do_work(s, '[{"in":"findings","id":"R1:grip-time:20261201","do":"answer","answer":"wrong","cause":"test cell","problem":{"robot":"R1","check":"Grip time","from":1796083200},"snap":{"state":"new","last":1796086800}},
+    {"in":"work","id":"bo","do":"add","title":"Re-teach","source":"person","owner":"Bo","issue":"R2:Grip time"}]', 0);
+  perform public.monitor_do_work(s, '[{"in":"work","id":"bo","do":"done","rev":1}]', null);
 end $$;
-create or replace function pg_temp.refused(s uuid, j jsonb, what text) returns void language plpgsql as $$
-begin
-  perform public.monitor_save_settings(s, j);
-  raise exception 'allowed: %', what;
-exception when insufficient_privilege or sqlstate '22023' then null;
-end $$;
--- One entry of a list changed (or, at the end of the list, added).
-create or replace function pg_temp.put(j jsonb, list text, at int, v jsonb) returns jsonb language sql as $$
-  select jsonb_set(j, array[list, at::text], coalesce(j #> array[list, at::text], '{}') || v)
-$$;
-
+create or replace function pg_temp.no(s uuid, acts jsonb, what text) returns void language plpgsql as $$
+begin perform public.monitor_do_work(s, acts, (select 1000000000)); raise exception 'allowed: %', what;
+exception when insufficient_privilege or sqlstate '22023' or serialization_failure then null; end $$;
+create or replace function pg_temp.one(s uuid, l text, i text) returns jsonb language sql as $$ select x from jsonb_array_elements(public.monitor_list_work(s) -> l) x where x ->> 'id' = i $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b3', false);
-do $$ declare s uuid := (select site from t_team); b jsonb := (select j from t_base); j jsonb; begin
-  -- 1. "left" in any shape is leaving it.
-  perform pg_temp.refused(s, pg_temp.put(b, 'findings', 1, '{"left":true}'), 'left: true');
-  perform pg_temp.refused(s, pg_temp.put(b, 'findings', 1, '{"left":"later"}'), 'left: a string');
-  perform pg_temp.refused(s, pg_temp.put(b, 'findings', 1, '{"left":[1]}'), 'left: a list');
-  perform pg_temp.refused(s, pg_temp.put(b, 'findings', 1, '{"left":0}'), 'left: nought');
-  -- 2. An old "not a problem" pointed at another problem.
-  perform pg_temp.refused(s, pg_temp.put(b, 'findings', 0, '{"robot":"R9"}'), 'another robot');
-  perform pg_temp.refused(s, pg_temp.put(b, 'findings', 0, '{"check":"Grip time"}'), 'another check');
-  perform pg_temp.refused(s, pg_temp.put(b, 'findings', 0, '{"from":99}'), 'another day');
-  perform pg_temp.refused(s, jsonb_set(b, '{findings,2}', (b #> '{findings,0}') || '{"id":"copy","robot":"R9"}'), 'a copy of it');
-  -- 3. A task saved as already done for someone else, and a changed approver.
-  perform pg_temp.refused(s, pg_temp.put(b, 'work', 1, '{"id":"d","state":"done","source":"person","owner":"Bob","by":"mick","at":1,"closedAt":2,"issue":"R2:Grip time"}'), 'done for Bob by mick');
-  perform pg_temp.refused(s, pg_temp.put(b, 'work', 1, '{"id":"d","state":"odd","source":"person","owner":"Bob","issue":"R2:Grip time"}'), 'some other state');
-  perform pg_temp.refused(s, pg_temp.put(b, 'work', 1, '{"id":"d","state":"open","source":"person","owner":"team-b3","by":"mick","issue":"R2:Grip time"}'), 'own task, approved by mick');
-  perform pg_temp.refused(s, pg_temp.put(b, 'work', 0, '{"by":"mick"}'), 'changed approver');
-  perform pg_temp.refused(s, pg_temp.put(b, 'work', 0, '{"issue":"R9:Grip time"}'), 'task pointed elsewhere');
-  perform pg_temp.refused(s, pg_temp.put(b, 'work', 0, '{"title":"Something else"}'), 'task reworded');
-  perform pg_temp.refused(s, pg_temp.put(b, 'work', 0, '{"state":"done","closedBy":"mick","closedAt":9}'), 'closed in another name');
-  perform pg_temp.refused(s, jsonb_set(b, '{work,1}', b #> '{work,0}'), 'the same id twice');
-  perform pg_temp.refused(s, pg_temp.put(b, 'work', 1, '{"state":"done","source":"person","issue":"R2:Grip time"}'), 'no id');
-  perform pg_temp.refused(s, b || '{"work":{"a":1}}', 'work that is not a list');
-  perform pg_temp.refused(s, pg_temp.put(b, 'findings', 1, '{"answer":"yes"}'), 'another word for right');
-  perform pg_temp.refused(s, pg_temp.put(b, 'findings', 1, '{"answer":"right","by":"mick","at":7}'), 'answered in another name');
-  perform pg_temp.refused(s, pg_temp.put(b, 'findings', 1, '{"snap":{"state":"left"}}'), 'left, in the kept copy');
-  perform pg_temp.refused(s, pg_temp.put(b, 'findings', 1, '{"snap":{"approved":{"by":"mick","at":1,"owner":"Bob"}}}'), 'approved, in the kept copy');
-
-  -- What a technician may do goes through: say it is real or partly, with the kept copy refreshed on the others;
-  j := pg_temp.put(pg_temp.put(b, 'findings', 1, '{"answer":"partly","cause":"the jaw","by":"team-b3","at":7,"snap":{"state":"new","approved":{"by":"team-b1","at":5,"owner":"Bo"}}}'),
-    'findings', 0, '{"snap":{"state":"wrong"}}');
-  perform public.monitor_save_settings(s, j);
-  j := pg_temp.put(j, 'findings', 1, '{"answer":"right"}');
-  perform public.monitor_save_settings(s, j);
-  -- take a task on for themselves, mark it done, undo that;
-  j := pg_temp.put(j, 'work', 1, '{"id":"me","title":"Look","state":"open","source":"person","owner":"team-b3","by":"team-b3","at":8,"issue":"R1:Safety stops"}');
-  perform public.monitor_save_settings(s, j);
-  perform public.monitor_save_settings(s, pg_temp.put(j, 'work', 1, '{"state":"done","closedBy":"team-b3","closedAt":9}'));
-  perform public.monitor_save_settings(s, j);
-  -- mark an approved task done and undo it, and claim one for themselves.
-  perform public.monitor_save_settings(s, pg_temp.put(j, 'work', 0, '{"state":"done","closedBy":"team-b3","closedAt":9}'));
-  perform public.monitor_save_settings(s, j);
-  -- Taking the task back, and the answer with it, as Undo does.
-  perform public.monitor_save_settings(s, jsonb_set(j, '{work}', jsonb_build_array(j #> '{work,0}')));
-  perform public.monitor_save_settings(s, b);
-  perform public.monitor_save_settings(s, pg_temp.put(b, 'work', 0, '{"owner":"team-b3"}'));
-  begin perform public.monitor_save_settings(s, b); raise exception 'passed it on'; exception when insufficient_privilege then null; end;
+do $$ declare s uuid := (select site from t_team); was jsonb; j jsonb; begin
+  was := pg_temp.one(s, 'findings', 'R1:grip-time:20261201');
+  -- 1. The date in the kept copy of an old "not a problem".
+  perform public.monitor_do_work(s, '[{"in":"findings","id":"R1:grip-time:20261201","do":"snap","rev":1,"snap":{"state":"new","last":1999999999}}]', 0);
+  assert pg_temp.one(s, 'findings', 'R1:grip-time:20261201') = was, 'the kept copy of a closed problem moved';
+  -- 2. The date an old task was closed, and every other thing the database sets itself.
+  was := pg_temp.one(s, 'work', 'bo');
+  perform pg_temp.no(s, '[{"in":"work","id":"bo","do":"set","rev":2,"set":{"closedAt":1999999999}}]', 'closedAt moved');
+  perform pg_temp.no(s, '[{"in":"work","id":"bo","do":"back","rev":2}]', 'took back what someone else did');
+  perform pg_temp.no(s, '[{"in":"work","id":"bo","do":"remove","rev":2}]', 'took off an approved task');
+  assert pg_temp.one(s, 'work', 'bo') = was, 'an old task changed';
+  j := public.monitor_do_work(s, '[{"in":"work","id":"mine","do":"add","title":"Look","source":"person","owner":"team-b3","issue":"R3:Reach","by":"mick","at":5,"state":"done","closedAt":9,"approved":{"by":"mick","at":1}}]', 0);
+  j := pg_temp.one(s, 'work', 'mine');
+  assert j ->> 'by' = 'team-b3' and (j ->> 'at')::bigint > 1700000000 and j ->> 'state' = 'open' and not j ?| array['approved', 'closedAt'], j::text;
+  -- 3. Entries left out, and the lists put back into the settings.
+  begin perform public.monitor_save_settings(s, '{"findings":[]}'); raise exception 'the settings took a list'; exception when sqlstate '22023' then assert sqlerrm ~ 'Reload', sqlerrm; end;
+  perform public.monitor_save_settings(s, '{"timezone":"Europe/Dublin","jobs":[{"id":"j1","name":"Brackets","qty":10,"start":"2026-12-01"}]}');
+  assert jsonb_array_length(public.monitor_list_work(s) -> 'findings') = 1 and jsonb_array_length(public.monitor_list_work(s) -> 'work') = 2, 'a save of the settings touched the lists';
+  -- A closed problem opened again by the back door: a second entry on the same days, or one that says it is another problem.
+  perform pg_temp.no(s, '[{"in":"findings","id":"R1:grip-time:20261202","do":"answer","answer":"right","problem":{"robot":"R1","check":"Grip time","from":1796169600}}]', 'a second entry over a closed one');
+  perform pg_temp.no(s, '[{"in":"findings","id":"other","do":"answer","answer":"right","problem":{"robot":"R1","check":"Grip time","from":1}}]', 'an id of its own');
+  -- An approval in words only: added as waiting, in the kept copy, as a cost in words, under another type.
+  perform pg_temp.no(s, '[{"in":"work","id":"x","do":"add","title":"x","source":"person","owner":"Bo","waits":true,"issue":"R4:Reach"}]', 'a repair added as waiting');
+  perform pg_temp.no(s, '[{"in":"work","id":"x","do":"add","title":"x","source":["person"],"issue":"order:1"}]', 'a source that is a list');
+  perform pg_temp.no(s, '[{"in":"work","id":"x","do":"add","title":"x","source":"person","href":"javascript:alert(1)"}]', 'a link that runs');
+  perform pg_temp.no(s, '[{"in":"work","id":"x","do":"add","title":"x","source":"other"}]', 'another source');
+  perform pg_temp.no(s, '[{"in":"findings","id":"R4:reach:20261201","do":"leave","why":"later","problem":{"robot":"R4","check":"Reach","from":1796083200}}]', 'left by a technician');
+  perform public.monitor_do_work(s, '[{"in":"findings","id":"R4:reach:20261201","do":"answer","answer":"right","problem":{"robot":"R4","check":"Reach","from":1796083200},"snap":{"state":"approved","approved":{"by":"mick","at":1,"owner":"Bob"}}}]', 0);
+  assert not pg_temp.one(s, 'findings', 'R4:reach:20261201') -> 'snap' ? 'approved', 'the kept copy brought an approval';
+  begin perform public.monitor_save_record(s, 'hold', 'h1', '{"about":"item:bar","why":"Rust","open":true}'); perform public.monitor_save_record(s, 'hold', 'h1', '{"open":false,"clearedWhy":"Fine","evidence":"Seen"}', 1);
+    raise exception 'technician cleared a hold'; exception when insufficient_privilege then assert sqlerrm ~ 'owner or a manager', sqlerrm; end;
+  -- Taking back their own press: the version before it, and nobody else's.
+  perform public.monitor_do_work(s, '[{"in":"work","id":"mine","do":"done","rev":1}]', 0);
+  perform public.monitor_do_work(s, '[{"in":"work","id":"mine","do":"back","rev":2}]', 0);
+  assert pg_temp.one(s, 'work', 'mine') = j, 'taken back';
 end $$;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', false);
-do $$ begin perform public.monitor_save_settings((select site from t_team), (select j from t_base)); end $$;
--- A limited manager is held to the same for approvals: route 3, and the kept copy.
+-- A manager with a limit: the cost, in the approval's line of the log with the role and limit it was given under.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', false);
-do $$ declare s uuid := (select site from t_team); b jsonb := (select j from t_base); begin
-  perform pg_temp.refused(s, pg_temp.put(b, 'work', 1, '{"id":"d","state":"done","source":"person","owner":"Bob","by":"mick","at":1,"closedAt":2,"issue":"R2:Grip time"}'), 'manager: done for Bob by mick');
-  perform pg_temp.refused(s, pg_temp.put(b, 'work', 1, '{"id":"d","state":"done","source":"person","owner":"Bob","by":"team-b2","at":1,"closedAt":2,"issue":"R2:Grip time"}'), 'manager: done with no cost');
-  perform pg_temp.refused(s, pg_temp.put(b, 'work', 1, '{"id":"d","state":"open","source":"person","owner":"Bob","by":"mick","eur":1,"issue":"R2:Grip time"}'), 'manager: in another name');
-  perform pg_temp.refused(s, pg_temp.put(b, 'findings', 1, '{"snap":{"approved":{"by":"mick","at":1,"owner":"Bob"}}}'), 'manager: kept copy');
-  perform public.monitor_save_settings(s, pg_temp.put(b, 'work', 1, '{"id":"d","state":"done","source":"person","owner":"Bob","by":"team-b2","at":1,"closedAt":2,"closedBy":"team-b2","eur":500,"issue":"R2:Grip time"}'));
-  perform public.monitor_save_settings(s, pg_temp.put(b, 'findings', 1, '{"left":{"why":"later","by":"team-b2","at":3}}'));
-  perform public.monitor_save_settings(s, b);
+do $$ declare s uuid := (select site from t_team); begin
+  perform pg_temp.no(s, '[{"in":"work","id":"m","do":"add","title":"x","source":"halberd","owner":"Bo"}]', 'no cost');
+  perform pg_temp.no(s, '[{"in":"work","id":"m","do":"add","title":"x","source":"halberd","owner":"Bo","eur":"40"}]', 'a cost in words');
+  perform pg_temp.no(s, '[{"in":"work","id":"m","do":"add","title":"x","source":"halberd","owner":"Bo","eur":500.01}]', 'over the limit');
+  perform public.monitor_do_work(s, '[{"in":"work","id":"m","do":"add","title":"x","source":"halberd","owner":"Bo","eur":500}]', 0);
+  perform pg_temp.no(s, '[{"in":"work","id":"m","do":"set","rev":1,"set":{"eur":9000}}]', 'the cost raised');
 end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b4', false);
+do $$ declare s uuid := (select site from t_team); begin
+  assert jsonb_array_length(public.monitor_list_work(s) -> 'work') = 3 and public.monitor_list_work(s) ->> 'role' = 'viewer', 'a viewer reads';
+  perform pg_temp.no(s, '[{"in":"work","id":"v","do":"add","title":"x","source":"person"}]', 'viewer added');
+end $$;
+reset role;
+do $$ begin assert (select yes and role = 'manager' and lim = 500 from public.monitor_work_log where id = 'm' and act = 'add'), 'the yes is on record'; end $$;
+delete from public.monitor_records where kind = 'hold' and site_id = (select site from t_team);
+set role authenticated;
 
 -- A viewer reads and changes nothing.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b4', false);

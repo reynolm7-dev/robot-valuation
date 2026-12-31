@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { actsFrom, play } from './acts.mjs';
 import { addTask, approve, bringBack, closeTask, dismiss, recordRepair, reopenTask, takeBack } from './work.mjs';
+import { findingId } from './steps.mjs';
 import { approveJob, checkJob, setDetail, startJob, tickStep } from './jobs.mjs';
 
 const T = 1_800_000_000, ana = { by: 'Ana', now: T }, owner = { me: 'Ana', role: 'owner', limit: null, now: T };
@@ -42,7 +43,7 @@ test('what the readings said about a repair is kept as Halberd’s', () => {
   same(S(work(done)), S(work([{ ...rest, checked: { at: T, by: 'Halberd', read: true } }])), owner, ['verdict']); same(S(work(done)), S(work([{ ...rest, missed: 'still' }])), owner, ['verdict']);
 });
 
-const F = { id: 'f1', robot: '20235300101', check: 'Grip time', from: T - 9e5, snap: { state: 'new', last: T - 60 } };
+const F = { id: findingId('20235300101', 'Grip time', T - 9e5), robot: '20235300101', check: 'Grip time', from: T - 9e5, snap: { state: 'new', last: T - 60 } };
 test('every move on an answer is one named action', () => {
   const at = { by: 'Ana', at: T }, go = (a, b, does) => same(S({ findings: a }), S({ findings: b }), owner, does);
   go([], [{ ...F, answer: 'right', cause: 'Valve', ...at }], ['answer']); go([F], [{ ...F, left: { why: 'Later', ...at } }], ['leave']);
@@ -83,7 +84,24 @@ test('the three ways past the old check are closed', () => {
   assert.equal(play(S(work(l)), [{ do: 'done', in: 'work', id: t.id, closedAt: 5, at: 5, by: 'X' }], tech).work[0].closedAt, T);
   // 3. What is left out is not touched: only a named removal removes, and it asks who may.
   assert.deepEqual(play(S({ work: l, findings: [shut] }), [], tech), S({ work: l, findings: [shut] }));
-  assert.throws(() => play(S({ findings: [shut] }), [{ do: 'unsay', in: 'findings', id: 'f1' }], tech), /owner or a manager/);
+  assert.throws(() => play(S({ findings: [shut] }), [{ do: 'unsay', in: 'findings', id: F.id }], tech), /owner or a manager/);
+});
+
+test('a new answer can not open what someone closed, nor say it is about another problem', () => {
+  const shut = { ...F, answer: 'wrong', cause: 'Test', by: 'Ana', at: T - 9e4 }, id = findingId(F.robot, F.check, T - 86400), problem = { robot: F.robot, check: F.check, from: T - 86400 };
+  const say = { do: 'answer', in: 'findings', id, answer: 'right', cause: '', problem, snap: { state: 'new', last: T } };
+  assert.throws(() => play(S({ findings: [shut] }), [say], tech), /not one/); assert.equal(play(S({ findings: [shut] }), [say], owner).findings.length, 2);
+  assert.throws(() => play(S(), [{ ...say, id: 'other' }], tech), /not the problem/);
+});
+
+test('a kept copy brings no approval that no task holds', () => {
+  const l = repair(ana, { owner: 'Bo' }), snap = by => ({ ...F.snap, approved: { at: T, by, owner: 'Bo' } }), get = by => play(S({ work: l, findings: [F] }), [{ do: 'snap', in: 'findings', id: F.id, snap: snap(by) }], tech).findings[0].snap;
+  assert.deepEqual(get('Ana'), snap('Ana')); assert.deepEqual(get('Mick'), F.snap);
+});
+
+test('someone takes on a repair nobody has, and none is added as waiting instead of approved', () => {
+  const free = repair(ana); same(S(work(free)), S(work([{ ...free[0], owner: 'Tim' }])), tech, ['set']);
+  no(S(), S(work(setDetail(repair(tim, { owner: 'Bo' }).map(t => ({ ...t, id: 'w9' })), 'w9', { waits: true }))), tech, /owner or a manager/);
 });
 
 test('a manager approves up to their limit, and an unknown cost is not nought', () => {

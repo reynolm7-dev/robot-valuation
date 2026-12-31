@@ -44,14 +44,21 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../records.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../records.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f records.test.sql 2>&1 | tail -3
 out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
-grep -q 'run supabase/drawings.sql first' <<<"$out" || { echo "team.sql without drawings.sql did not say so"; exit 1; }
+grep -q 'run supabase/work.sql first' <<<"$out" || { echo "team.sql without work.sql did not say so"; exit 1; }
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f work-before.sql   # a site as it is today, with its lists in the settings
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../work.sql 2>/dev/null
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../work.sql 2>/dev/null   # must be safe to re-run
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f work.test.sql 2>&1 | tail -3
+bash work-race.sh "$DB"
+out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
+grep -q 'run supabase/holds.sql first' <<<"$out" || { echo "team.sql without holds.sql did not say so"; exit 1; }
 for f in plan quotes; do out=$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../$f.sql 2>&1 || true); grep -q 'run supabase/drawings.sql first' <<<"$out" || { echo "$f.sql without drawings.sql did not say so"; exit 1; }; done
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../drawings.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../drawings.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f drawings.test.sql 2>&1 | tail -3
 node drawing-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node drawing-same.mjs check
 out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
-grep -q 'run supabase/plan.sql first' <<<"$out" || { echo "team.sql without plan.sql did not say so"; exit 1; }
+grep -q 'run supabase/holds.sql first' <<<"$out" || { echo "team.sql without holds.sql did not say so"; exit 1; }
 out=$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../stepwork.sql 2>&1 || true)
 grep -q 'run supabase/holds.sql first' <<<"$out" || { echo "stepwork.sql without holds.sql did not say so"; exit 1; }
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../holds.sql 2>/dev/null
@@ -89,6 +96,7 @@ node register-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node regist
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../team.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../team.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f team.test.sql 2>&1 | tail -3
+node work-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node work-same.mjs check
 grep -vE "create extension|cron" ../rules.sql | psql -q -d "$DB" -v ON_ERROR_STOP=1 2>/dev/null
 grep -vE "create extension|cron" ../rules.sql | psql -q -d "$DB" -v ON_ERROR_STOP=1 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f rules.test.sql 2>&1 | tail -3

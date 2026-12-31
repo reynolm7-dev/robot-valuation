@@ -14,16 +14,17 @@ the check with a request made by hand:
 
 ## Records
 
+`supabase/work.sql`:
+
 | Table | One row is | Was |
 |---|---|---|
-| `monitor_answers` | what people said about one problem | `settings.findings` |
-| `monitor_tasks` | one task, or one dismissed suggestion | `settings.work` |
-| `monitor_repairs` | one repair someone wrote down | `settings.fixes` |
-| `monitor_approvals` | one yes: who, their role and limit then, the cost, the task | new; added only, by the database |
-| `monitor_work_log` | every version of a row, and every removal | new; added only |
+| `monitor_work`, list `findings` | what people said about one problem | `settings.findings` |
+| `monitor_work`, list `work` | one task, or one dismissed suggestion | `settings.work` |
+| `monitor_work`, list `fixes` | one repair someone wrote down | `settings.fixes` |
+| `monitor_work_log` | every version of a row and every removal, with the action, the person, their role and limit then, and whether it was a yes | new; added only |
 
-Nobody reaches a table except through the functions. A row has a version (`rev`): a change made from an old copy is refused, and says who
-changed it.
+Nobody reaches a table except through two functions: `monitor_list_work` reads, `monitor_do_work` does. A row has a version (`rev`): a change made from an old copy is refused, and says who
+changed it. The app then reads the lists again and tries the same press once more on what stands.
 
 ## One function for each action
 
@@ -38,9 +39,10 @@ A press sends what it does, not the new list. All the actions of one press go in
 | refresh the kept copy | anyone but a viewer | left as it is on a closed problem; an approval in it must be one the database holds |
 | add a to-do; dismiss a suggestion | anyone but a viewer | who and when |
 | take a repair on yourself | anyone but a viewer | the owner is the person signed in |
-| approve a repair for someone else; approve a waiting job | owner; manager within their limit | cost needed when there is a limit; a row in `monitor_approvals` |
+| approve a repair for someone else; approve a waiting job | owner; manager within their limit | cost needed when there is a limit; marked as a yes in the log |
 | start, tick, finish, check, reopen | anyone but a viewer | who and when; the steps in order |
-| change owner, date or details | who may approve; or your own task and to-dos | a raised cost is approved again |
+| change owner, date or details | who may approve; or your own task, one nobody has that you take on, and to-dos | the cost can't be changed after a yes |
+| undo a press | the person who made it, while nobody has changed the row since | the version before it comes back |
 | take back | who may approve; or your own open task and to-dos | the row goes, its versions stay in the log |
 | record a repair | anyone but a viewer | closes the open tasks of that problem in the same step |
 
@@ -56,7 +58,13 @@ still holds the lists (a page opened before the move) is refused and asks the pe
 
 `keepLists` in `site/app/data.js` is the one place that saves lists. `monitor/acts.mjs` compares the list before and after a press and names the
 actions; a change it can't name is an error, never a guess. An entry dropped only to keep the list short is not a removal. The pages do not
-change. The demos keep their lists in the browser and use the same rules.
+change. The demos keep their lists in the browser, as an owner.
+
+## What this does not settle
+
+- The kept copy of the readings, and whether a repair held, are worked out in the browser and sent. A person could send wrong ones by hand. They approve and close nothing: a closed problem keeps the
+  copy it was closed on, and an approval in a copy must match a task. Working them out on the server needs the rules of `ledger.mjs` there.
+- A task's owner is a name, as it was, so two people whose email starts the same are one person to these rules.
 
 ## Order of work
 
