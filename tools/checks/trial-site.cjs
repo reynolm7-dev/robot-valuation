@@ -18,6 +18,13 @@ const BAD = [/\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b/, /(
 const ALONE = /last robot (?:on|in) the line|(?<!last one )\bon the line\b|\bthe Line page\b|\btwo robots\b(?! or more)|\ball (?:the )?robots\b|\bsum of the rows\b|\bbusiest area\b/i, ALONE_OK = ['line', 'connect', 'robot/20225300417/logbook'];
 const bad = (t, list = BAD) => { for (const re of list) { const m = re.exec(t); if (m) return `"${m[0]}" in "${t.slice(Math.max(0, m.index - 50), m.index + 40).replace(/\s+/g, ' ').trim()}"`; } return ''; };
 
+// CDD-4: what nobody measured or typed in is never a 0. A site with no robot has counts of nothing, but no measured figure at all.
+// Three weeks in, the robot sent nothing on its weekends and nobody has logged any upkeep.
+const MEASURED = /€0(?![\d.,]*[1-9])|(?<![\d.,])0(?:\.0+)?\s?(?:%|h|hours|kWh|min|minutes|s|seconds|A|°C)(?![\w.])/;
+const zero = (stage, page, t) => stage === 'empty' ? MEASURED.exec(t)?.[0]
+  : stage === 'trial' && page === 'explore' ? (/\b(?:Sat|Sun) \d+ \w+\s+No readings/.test(t) ? '' : 'a weekend with no readings')
+  : stage === 'trial' && page === 'maintenance' ? (/None logged/.test(t) ? /€0\b/.exec(t)?.[0] : 'upkeep nobody logged') : '';
+
 async function visit(b, stage, phone) {
   const w = phone ? 390 : 1280, tag = `${stage}, ${phone ? 'phone' : 'desktop'}`, errs = [];
   const ctx = await b.newContext({ viewport: { width: w, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce' }); await signIn(ctx, await STAGES[stage](), { refuseTeam: true });
@@ -29,6 +36,7 @@ async function visit(b, stage, phone) {
     await p.waitForFunction(() => { const m = document.querySelector('main'); return m?.querySelector('h1') && !m.querySelector('[aria-busy="true"], .loading, .skel'); }).catch(() => {}); await p.waitForTimeout(160);
     const r = await p.evaluate(vw => ({ h1: document.querySelector('main h1')?.innerText.trim(), text: document.body.innerText, over: document.documentElement.scrollWidth - vw }), w); views++;
     ok(r.h1, `${tag} ${page}: has a heading`); ok(!bad(r.text), `${tag} ${page}: ${bad(r.text)}`); ok(!NOT_YET.test(r.text), `${tag} ${page}: ${NOT_YET.exec(r.text)?.[0]}`);
+    const none = zero(stage, page, r.text); ok(!none, `${tag} ${page}: ${none} shown as a measured 0`);
     if (!ALONE_OK.includes(page) && stage !== 'answered') ok(!bad(r.text, [ALONE]), `${tag} ${page}, for one robot: ${bad(r.text, [ALONE])}`);
     const drawn = /Stops per day[^:]*: (\d+)/.exec(r.text), said = /\nStops\n(\d+)/.exec(r.text); if (drawn && said) ok(drawn[1] === said[1], `${tag} ${page}: ${said[1]} stops, but ${drawn[1]} drawn by day`); ok(r.over <= 0, `${tag} ${page}: ${r.over}px too wide`);
     if (errs.length) { ok(false, `${tag} ${page}: ${errs.join(' | ').slice(0, 300)}`); errs.length = 0; }

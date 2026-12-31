@@ -159,13 +159,13 @@ export function explore(robots, { measure = 'parts', by = 'day', from, to, cfg, 
   };
   for (let h0 = Math.floor(from / HOUR) * HOUR; h0 < to; h0 += HOUR) {
     const k = keyOf(h0); if (!k) continue;
-    if (!groups.has(k.key)) groups.set(k.key, { ...k, from: h0, hours: 0, cycles: [], on: 0, prod: 0, stops: 0, wh: 0, whKnown: false });
+    if (!groups.has(k.key)) groups.set(k.key, { ...k, from: h0, hours: 0, read: 0, cycles: [], on: 0, prod: 0, stops: 0, wh: 0, whKnown: false });
     groups.get(k.key).hours += robots.length;
   }
   for (const r of robots) for (const h of r.hours) {
     const h0 = Math.floor(t(h) / HOUR) * HOUR; if (h0 < from || h0 >= to) continue;
     const k = keyOf(h0), g = k && groups.get(k.key); if (!g) continue;
-    const s = h.summary || {};
+    const s = h.summary || {}; g.read++;
     for (const c of s.cycles || []) g.cycles.push(Array.isArray(c) ? c[1] : c.seconds);
     g.on += (s.poweredMinutes || 0) / 60; g.prod += (s.productiveShare || 0) * (s.poweredMinutes || 0) / 60;
     g.stops += (s.stops || []).length;
@@ -174,10 +174,10 @@ export function explore(robots, { measure = 'parts', by = 'day', from, to, cfg, 
   const p = partsPerCycle || 1;
   const val = g => ({ parts: g.cycles.length * p, value: eurPerPart > 0 ? g.cycles.length * p * eurPerPart : null,
     producing: g.hours ? g.prod / g.hours : null, on: g.on, stops: g.stops, cycle: median(g.cycles), energy: g.whKnown ? g.wh / 1000 : null })[measure];
-  const rows = [...groups.values()].sort((a, b) => a.from - b.from).map(g => ({ key: g.key, label: g.label, iso: g.iso, from: g.from, value: val(g) }));
+  const rows = [...groups.values()].sort((a, b) => a.from - b.from).map(g => ({ key: g.key, label: g.label, iso: g.iso, from: g.from, value: g.read ? val(g) : null, read: g.read > 0 }));   // no reading is not known, never 0
   const vals = rows.map(r => r.value).filter(v => v != null);
-  const total = m.sum ? vals.reduce((a, b) => a + b, 0) : null;
-  return { measure, ...m, by, rows, total, mean: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
+  const total = m.sum && vals.length ? vals.reduce((a, b) => a + b, 0) : null;
+  return { measure, ...m, by, rows, gaps: rows.filter(r => !r.read).length, total, mean: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
     best: vals.length ? rows.filter(r => r.value != null).reduce((a, b) => (b.value > a.value ? b : a)) : null };
 }
 

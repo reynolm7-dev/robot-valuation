@@ -1960,9 +1960,10 @@ function explorePage() {
   const robots = v.robots ? state.robots.filter(r => v.robots.includes(r.serial)) : (v.measure === 'parts' || v.measure === 'value' ? [outputRobot()] : state.robots);
   const res = explore(robots.map(r => ({ hours: r.hours })), { measure: v.measure, by: v.by, from: dayStartOf(end) - (v.days - 1) * 86400, to: end, cfg: state.site, partsPerCycle: ppc(), eurPerPart: eurPart() });
   const fmt = x => x == null ? 'n/a' : res.unit === '%' ? `${(x * 100).toFixed(0)}%` : res.unit === '€' ? eur(x) : res.unit === 's' ? `${x.toFixed(1)} s` : res.unit === 'kWh' ? `${x.toFixed(1)} kWh` : res.unit === 'h' ? `${x.toFixed(1)} h` : num(x);
+  const said = r => r.read ? fmt(r.value) : 'No readings';
   const max = Math.max(1e-9, ...res.rows.map(r => r.value || 0)), W = 720, H = 200, base = H - 24, bw = W / Math.max(1, res.rows.length);
   const tickEvery = Math.ceil(res.rows.length / 8);
-  const bars = res.rows.map((r, k) => `<g><title>${esc(r.label)}: ${esc(fmt(r.value))}</title>${r.value ? `<rect x="${k * bw + Math.min(2, bw * 0.15)}" y="${base - r.value / max * (base - 8)}" width="${Math.max(1, bw - 2 * Math.min(2, bw * 0.15))}" height="${r.value / max * (base - 8)}"/>` : ''}<rect x="${k * bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>${k % tickEvery === 0 ? `<text x="${k * bw + 2}" y="${H - 6}">${esc(r.label.replace('Week of ', '').replace(/^\w{3} (?=\d)/, ''))}</text>` : ''}</g>`).join('');
+  const bars = res.rows.map((r, k) => `<g><title>${esc(r.label)}: ${esc(said(r))}</title>${r.value ? `<rect x="${k * bw + Math.min(2, bw * 0.15)}" y="${base - r.value / max * (base - 8)}" width="${Math.max(1, bw - 2 * Math.min(2, bw * 0.15))}" height="${r.value / max * (base - 8)}"/>` : ''}<rect x="${k * bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>${k % tickEvery === 0 ? `<text x="${k * bw + 2}" y="${H - 6}">${esc(r.label.replace('Week of ', '').replace(/^\w{3} (?=\d)/, ''))}</text>` : ''}</g>`).join('');
   const views = savedViews(), robotSet = v.robots || robots.map(r => r.serial);
   page(`<h1>Explore</h1>
 <p class="lead">Any measure for any robots, by hour, day, shift or week. Every measure says how it is worked out. Download the table for Excel.</p>
@@ -1977,10 +1978,10 @@ ${state.robots.length < 2 ? '' : `<fieldset class="exrobots"><legend>Robots</leg
 ${kpis([res.total != null && kpi({ k: 'In all', v: esc(fmt(res.total)) }), res.mean != null && kpi({ k: `${/^[aeiou]|^hour/.test(v.by) ? 'An' : 'A'} ${esc(v.by)} on average`, v: esc(fmt(res.mean)) })])}
 ${res.unit === '€' && !eurPart() ? '<p class="result">Output value needs the value of a part. <a href="#/settings">Set it in Settings</a>.</p>' : ''}
 <svg class="exbars" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(res.label)} by ${esc(v.by)}"><line x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}</svg>
-<p class="small muted"><b>How it is worked out.</b> ${esc(res.how)}${(v.measure === 'parts' || v.measure === 'value') && !v.robots ? ` Counted at ${esc(countedAt(nameOf(outputRobot()), state.robots.length))}${state.robots.length > 1 ? ', unless you choose robots above' : ''}.` : ''}${res.best ? ` Best ${esc(v.by)}: ${esc(res.best.label)}, ${esc(fmt(res.best.value))}.` : ''}</p>
+<p class="small muted"><b>How it is worked out.</b> ${esc(res.how)}${res.gaps && res.mean != null ? ` The average leaves out ${res.gaps === 1 ? `the one ${esc(v.by)}` : `the ${res.gaps} ${esc(v.by)}s`} with no readings.` : ''}${(v.measure === 'parts' || v.measure === 'value') && !v.robots ? ` Counted at ${esc(countedAt(nameOf(outputRobot()), state.robots.length))}${state.robots.length > 1 ? ', unless you choose robots above' : ''}.` : ''}${res.best ? ` Best ${esc(v.by)}: ${esc(res.best.label)}, ${esc(fmt(res.best.value))}.` : ''}</p>
 <div class="row inputs"><button type="button" class="secondary" id="exCsv">Download as CSV</button><label>Save this view as <input id="exName" maxlength="40" placeholder="Parts by shift, cell 3"></label><button type="button" class="secondary" id="exSave">Save view</button></div>
 <div class="listframe"><table class="jobtable"><thead><tr><th scope="col">${esc({ hour: 'Hour', day: 'Day', shift: 'Shift', week: 'Week' }[v.by])}</th><th scope="col">${esc(res.label)}</th></tr></thead>
-<tbody>${[...res.rows].reverse().map(r => `<tr><td>${esc(r.label)}</td><td class="n">${esc(fmt(r.value))}</td></tr>`).join('')}</tbody></table></div>
+<tbody>${[...res.rows].reverse().map(r => `<tr><td>${esc(r.label)}</td><td class="n">${esc(said(r))}</td></tr>`).join('')}</tbody></table></div>
 ${compareHtml()}`, 'reports');
   const redo = () => explorePage();
   $('exM').onchange = e => { v.measure = e.target.value; redo(); };

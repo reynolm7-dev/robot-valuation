@@ -84,7 +84,7 @@ test('explore: parts by day and by shift, time producing, a definition with each
   const cfg = siteSettings({ shifts: [{ name: 'Early', from: '06:00', to: '14:00' }, { name: 'Late', from: '14:00', to: '22:00' }] });
   const h = hoursOf(D + 6 * 3600, D + 22 * 3600, 60).map(x => ({ ...x, summary: { ...x.summary, productiveShare: 1 } }));
   const day = explore([{ hours: h }], { measure: 'parts', by: 'day', from: D, to: D + 2 * 86400, cfg, eurPerPart: 2 });
-  assert.deepEqual(day.rows.map(r => r.value), [960, 0]); assert.equal(day.total, 960); assert.equal(day.how, MEASURES.parts.how);
+  assert.deepEqual(day.rows.map(r => r.value), [960, null]); assert.equal(day.total, 960); assert.equal(day.how, MEASURES.parts.how);
   const sh = explore([{ hours: h }], { measure: 'parts', by: 'shift', from: D, to: D + 86400, cfg });
   assert.deepEqual(sh.rows.map(r => [r.label, r.value]), [['Mon 7 Dec, Early', 480], ['Mon 7 Dec, Late', 480]]);
   const pr = explore([{ hours: h }], { measure: 'producing', by: 'day', from: D, to: D + 86400, cfg });
@@ -178,4 +178,12 @@ test('parts made on earlier cells stay on an order that was moved; one with none
   assert.equal(jobProgress({ ...job, before: [{ made: 9e9 }, { made: -5 }, { made: 'x' }] }, hours, { now: at }).made, 5000, 'never past the order');
   const { before, ...plain } = job;
   assert.deepEqual(Object.keys(jobProgress(plain, hours, { now: at })), ['made', 'qty', 'share', 'rate', 'eta', 'due', 'need', 'left', 'started', 'status', 'note']);
+});
+
+test('CDD-4: a day the robot sent nothing is not a day it made nothing', () => {
+  const D = Date.UTC(2026, 11, 7) / 1000, cfg = siteSettings({ timezone: 'UTC' }), hour = (d, cycles) => ({ periodFrom: new Date((D + d * 86400) * 1000).toISOString(), summary: { cycles, stops: [], poweredMinutes: 60, productiveShare: 0 } });
+  const of = measure => explore([{ hours: [hour(0, [[D + 60, 30], [D + 120, 30]]), hour(2, [])] }], { measure, by: 'day', from: D, to: D + 3 * 86400, cfg });
+  assert.deepEqual(of('parts').rows.map(r => r.value), [2, null, 0]); assert.equal(of('parts').mean, 1); assert.equal(of('parts').total, 2); assert.equal(of('parts').gaps, 1);
+  for (const m of ['on', 'stops', 'producing']) assert.equal(of(m).rows[1].value, null, m);
+  assert.equal(explore([{ hours: [] }], { measure: 'parts', by: 'day', from: D, to: D + 86400, cfg }).total, null, 'nothing read is no total of 0');
 });

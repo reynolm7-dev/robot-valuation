@@ -15,6 +15,7 @@ import { ask } from './engine/ask.js';
 import { yrs as sayYrs, countedAt } from './engine/say.js';
 import { factsOf, maintenanceSpend } from './engine/model.js';
 import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
+import { known } from './engine/measures.js';
 import { hbars as barList } from './charts.js';
 import { floorLayout, areaKind } from './engine/layout.js';
 import { floorView, pictureSvg, selectOn, floorSize, fitFloor, floorAbout } from './floor-view.js';
@@ -336,11 +337,11 @@ function reliabilityHtml(all) {
   const M = modelOf(), end = M.site.end, period = { from: end - 28 * DAY, to: end }, labour = labourRate();
   const rowOf = new Map(all.rows.map(r => [r.id, r]));
   const hrefOf = a => rowOf.get(a.id)?.href || (a.feed === 'machine' ? H.machineHref(a.id.slice(2)) : `#/fleet/${encodeURIComponent(a.id)}`);
-  const list = M.assets.map(a => ({ a, f: factsOf(M, { asset: a.id }, period), sp: maintenanceSpend(M, { asset: a.id }, period, { labour }) }))
+  const list = M.assets.map(a => ({ a, f: known(factsOf(M, { asset: a.id }, period), [a.feed]), sp: maintenanceSpend(M, { asset: a.id }, period, { labour }) }))
     .filter(x => x.f.runtime > 0 || x.f.failures || x.sp.events).sort((p, q) => q.f.failures - p.f.failures || q.sp.total - p.sp.total);
-  const T = factsOf(M, { machines: true }, period), tsp = maintenanceSpend(M, {}, period, { labour });
+  const T = known(factsOf(M, { machines: true }, period), M.assets.map(a => a.feed)), tsp = maintenanceSpend(M, {}, period, { labour });
   const mtbf = f => f.mtbf == null ? (f.mtbfAtLeast ? `at least ${fmtMetric('mtbf', f.mtbfAtLeast)}` : 'n/a') : fmtMetric('mtbf', f.mtbf);
-  const cost = sp => sp.priced || sp.partsEur ? fmtMetric('maintenanceCost', sp.total) : sp.events ? 'not priced' : fmtMetric('maintenanceCost', 0);
+  const cost = sp => sp.priced || sp.partsEur ? fmtMetric('maintenanceCost', sp.total) : sp.events ? 'not priced' : 'None logged';
   const tr = (name, f, sp, cls = '') => `<tr class="${cls}">${name}<td class="n" data-label="Running">${esc(fmtMetric('runtime', f.runtime))}</td><td class="n" data-label="Failures">${num(f.failures)}</td><td class="n" data-label="MTBF">${esc(mtbf(f))}</td><td class="n" data-label="MTTR">${esc(f.mttr == null ? 'n/a' : fmtMetric('mttr', f.mttr))}</td><td class="n" data-label="Fault time">${esc(fmtMetric('faultTime', f.faultTime))}</td><td class="n" data-label="Maintenance">${esc(fmtMetric('maintenanceTime', f.maintenanceTime))}</td><td class="n" data-label="Cost">${esc(cost(sp))}</td></tr>`;
   return `<div class="cards c1"><div><h2>Failures and repairs, 28 days</h2><div class="tablewrap"><table class="ftable stack-sm reltable"><thead><tr><th>Asset</th><th class="n">${defLink('runtime')}</th><th class="n">${defLink('failures')}</th><th class="n">${defLink('mtbf')}</th><th class="n">${defLink('mttr')}</th><th class="n">${defLink('faultTime')}</th><th class="n">${defLink('maintenanceTime')}</th><th class="n">${defLink('maintenanceCost')}</th></tr></thead><tbody>
 ${list.map(({ a, f, sp }) => tr(`<td data-label="Asset"><a href="${hrefOf(a)}">${kindIcon(a.feed === 'machine' ? 'machine' : a.kind)}${esc(rowOf.get(a.id)?.name || a.name)}</a>${a.source === 'simulated' && a.feed === 'fleet' ? ' <span class="simtag">Simulated</span>' : ''}</td>`, f, sp)).join('')}

@@ -2,6 +2,7 @@
 // Overview's panel) and the links to each figure's definition. Loaded with the pages that draw it, never at start.
 import { factsOf, historyOf, maintenanceSpend } from './engine/model.js';
 import { METRIC_DEFS, fmtMetric } from './engine/metrics.js';
+import { known } from './engine/measures.js';
 import { economics } from './engine/economics.js';
 import { KINDS } from './engine/fleetview.js';
 import { KINDS as MKINDS } from './engine/machines.js';
@@ -28,7 +29,7 @@ export function profileHtml(id) {
   const M = modelOf(), a = M.assets.find(x => x.id === id);
   if (!a) return '';
   const all = allRows(), end = M.site.end, wk = { from: end - 7 * DAY, to: end }, mo = { from: end - 28 * DAY, to: end };
-  const f = factsOf(M, { asset: id }, wk), f28 = factsOf(M, { asset: id }, mo);
+  const f = factsOf(M, { asset: id }, wk), f28 = known(factsOf(M, { asset: id }, mo), [M.assets.find(x => x.id === id)?.feed]);
   const labour = labourRate(), sp = maintenanceSpend(M, { asset: id }, mo, { labour });
   const ev = historyOf(M, id, { types: ['maintenance', 'fault', 'safety'], ...mo });
   const E = economics(econRows(all), econOpts(all)), x = E.per.find(p => p.row.id === id);
