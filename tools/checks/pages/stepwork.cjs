@@ -20,7 +20,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
       ok(/No plan has been released yet/.test(await text('#page')), `${at}: with no plan released it says so, and where to release one`);
       await go('#/orders/plan', '#plRelease'); for (const k of await p.$$eval('[data-plpick]:not(:checked)', x => x.map(i => i.dataset.plpick))) await p.check(`[data-plpick="${k}"]`);
       await p.click('#plRelease'); await p.click('dialog.askdlg button[value="yes"]'); await p.waitForSelector('#plNow');
-      const plan = (await kept()).plans[0], o = plan.orders.find(x => x.steps.length > 1) || plan.orders[0], K = n => `${o.job}|${n}`, btn = (what, n) => `[data-sw="${what}"][data-swat="${K(n)}"]`;
+      const plan = (await kept()).plans[0], held = await go('#/orders/work', '.sw-row').then(() => p.$$eval('.sw-row', r => r.filter(x => /On hold/.test(x.innerText)).map(x => x.querySelector('a')?.getAttribute('href')))), free = plan.orders.filter(x => !held.some(h => h?.endsWith(`/${x.job}`))), o = free.find(x => x.steps.length > 1) || free[0], K = n => `${o.job}|${n}`, btn = (what, n) => `[data-sw="${what}"][data-swat="${K(n)}"]`;
       ok(plan.orders.every(x => x.steps.every(y => y.place)), `${at}: each step in the plan keeps the name of its place`);
       await go('#/orders/work', '.sw-row'); ok(!(await p.$$eval('.od-body h2', x => x.map(h => h.innerText))).some(t => /^[a-z]+-\w+$|^\d+$/.test(t)), `${at}: each place has its name, not its ID`); await looks('the work of a new plan');
       ok(await p.locator('.sw-row').count() === plan.orders.reduce((n, x) => n + x.steps.length, 0), `${at}: every step of every order is there`);

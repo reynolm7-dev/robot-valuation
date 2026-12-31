@@ -5,7 +5,7 @@
 import { plannedAt, localHour, shiftsFor } from './shifts.mjs';
 import { partsBetween } from './business.mjs';
 import { partFor } from './profit.mjs';
-import { holdsOf } from './quality.mjs';
+import { stopping, batchOf } from './holds.mjs';
 
 const HOUR = 3600, DAY = 86400;
 export const partKey = name => String(name || '').trim().toLowerCase();
@@ -163,8 +163,8 @@ export function moveTurn(job, { to, rows, jobs, book, now, from }) {
 // checks that could not be read. null when it can.
 export function sendBlock(id, { holds, inspections = [], unread }) {
   if (unread) return { unread: true };
-  const hold = holdsOf(holds, inspections, id).find(h => h.open);
-  return hold ? { why: hold.why, ...(hold.about.startsWith('batch:') && { batch: hold.about.slice(6) }) } : null;
+  const hold = stopping(holds, inspections, id);
+  return hold ? { why: hold.why, ...(batchOf(hold.about) && { batch: batchOf(hold.about) }) } : null;
 }
 
 // Whether an order has a customer link still running, from the activity log (the links themselves can't be listed).

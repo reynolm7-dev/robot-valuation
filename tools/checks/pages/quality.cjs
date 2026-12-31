@@ -26,7 +26,8 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await step('an order, its hold cleared and rework', async () => {
       await go('#/quality/order/j2', '.ql-hold');
       await p.click('.ql-hold button'); ok(/Say why/.test(await text('.ql-hold .fderr')), `${width}: clearing asks for the reason`);
-      await p.fill('.ql-hold input[name=why]', 'Tray checked, all good'); await p.click('.ql-hold button');
+      await p.fill('.ql-hold input[name=why]', 'Tray checked, all good'); await p.click('.ql-hold button'); ok(/what shows/i.test(await text('.ql-hold .fderr')), `${width}: and for what shows it`, await text('.ql-hold .fderr'));
+      await p.fill('.ql-hold input[name=evidence]', '20 of 20 checked again'); await p.click('.ql-hold button');
       await p.waitForSelector('text=Hold cleared by you');
       await p.click('summary:text("Add a check by hand")'); await p.fill('#qlAdd [name=good]', '5'); await p.fill('#qlAdd [name=rework]', '2'); await p.fill('#qlAdd [name=why]', '<b>Chip</b>'); await p.fill('#qlAdd [name=batch]', 'Lot T1'); await p.click('#qlAdd button');
       await p.waitForSelector('td:text("Lot T1")');

@@ -1,6 +1,6 @@
 // Quality (#/quality): what needs a person first, then the record by order. One order at #/quality/order/<id>, reading in
 // results at #/quality/read, measured sizes at #/quality/sizes[/<check>], #/quality/certificates and #/quality/trace.
-// The rules are engine/quality.js; this file draws them and saves what people say. A hold stops nothing by itself.
+// The rules are engine/quality.js; this file draws them and saves what people say. Holds are drawn by holds-ui.js.
 import { state, page, pageHead, say, ask, busy, words, num, nameOf, myName, dataEnd, jobRows } from './app.js';
 import { esc } from './api.js';
 import { pl } from './command.js';
@@ -8,7 +8,10 @@ import { mark } from './marks.js';
 import { hbars } from './charts.js';
 import { loadRecords, freshRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
 import { KINDS, today, needs as items } from './needs-quality.js';
-import { readResults, inspectionsFrom, record, holdsOf, passText, certState, newHold, clearHold, drift, driftText, seriesOf, readSizes, fileKey, traceBatches, aboutName, sizeChart, sizeText, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, AHEAD } from './engine/quality.js';
+import { loadPlan } from './plans.js';
+import { holdForm, holdsHtml, wireHolds, onSubmit, errLine } from './holds-ui.js';
+import { holdsOf, stopping, batchOf, batchKey } from './engine/holds.js';
+import { readResults, inspectionsFrom, record, passText, certState, drift, driftText, seriesOf, readSizes, fileKey, traceBatches, sizeChart, sizeText, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, AHEAD } from './engine/quality.js';
 
 const BIG = 5 * 1024 * 1024, MOST = 5000;
 const $ = id => document.getElementById(id), nowS = () => Math.floor(Date.now() / 1000), tz = () => state.site.timezone;
@@ -51,10 +54,6 @@ async function keepMissing(kind, records, note, subject) {
   catch (e) { throw new Error(`Saved ${num(done)} of ${num(left.length)}. ${e.message} Press again and only what is missing is saved.`); }
   return left.length;
 }
-// A form's own place for what went wrong, so it is said beside the button that was pressed.
-const onSubmit = (form, fn) => { if (form) form.onsubmit = e => { e.preventDefault(); const err = form.querySelector('.fderr'); if (err) err.textContent = '';
-  busy(e.submitter, async () => { try { await fn(new FormData(form), form); } catch (x) { if (!err) throw x; err.textContent = x.message; } }); }; };
-const errLine = '<p class="fderr" role="alert"></p>';
 
 // ---- Orders: what needs a person, then the record --------------------------------------------------------------------------
 function leadText(list, checked) {
@@ -72,8 +71,7 @@ function ordersView() {
   const table = ids.map(id => ({ id, x: by.get(id), job: jobs().find(j => j.id === id), r: record(inspections, id) }))
     .sort((a, b) => !!b.r.checked - !!a.r.checked);
   // An order is marked when it is on hold itself, or a batch recorded on it is.
-  const open = new Set(of('hold').filter(h => h.open).map(h => h.about));
-  const held = t => open.has(`order:${t.id}`) ? 'On hold' : t.r.batches.some(x => open.has(`batch:${x}`)) ? 'Batch on hold' : '';
+  const held = t => { const h = stopping(of('hold'), of('inspection'), t.id); return h ? batchOf(h.about) ? 'Batch on hold' : 'On hold' : ''; };
   const reasons = [...table.flatMap(t => t.r.reasons).reduce((m, r) => m.set(r.why, (m.get(r.why) || 0) + r.n), new Map())].sort((a, b) => b[1] - a[1]).slice(0, 8);
   const waiting = table.filter(t => t.r.rework);
   const row = t => `<tr><td><a class="rowlink" href="${orderHref(t.id)}"><b>${esc(t.job?.name || 'Order no longer on the list')}</b></a><span class="ql-of"><span class="small muted">${esc(t.job?.customer || '')}</span>${held(t) ? status('watch', 'watch', held(t)) : ''}</span></td>
@@ -86,26 +84,6 @@ ${reasons.length ? `<h2>Why parts failed</h2><p class="small muted">Parts scrapp
 }
 
 // ---- One order --------------------------------------------------------------------------------------------------------------
-function holdForm(about) {
-  return `<details class="ql-more"><summary>Put on hold</summary><form data-hold="${esc(about)}"><label>Why is it on hold?<input name="why" maxlength="200" autocomplete="off" placeholder="For example: burrs found on the last tray"></label>${errLine}<div><button type="submit" class="secondary">Put on hold</button></div>
-<p class="small muted">A hold is a note for people. It stops no machine and no order by itself.</p></form></details>`;
-}
-function holdsHtml(list) {
-  return list.map(h => h.open ? `<div class="ql-hold"><p>${status('watch', 'watch', 'On hold')} <b>${esc(h.why)}</b><span class="small muted ql-sub">${esc(aboutName(h.about, jobs()))}, put on by ${esc(who(h.heldBy))} on ${esc(day(h.heldAt))}. It stops nothing by itself.</span></p>
-<form data-clear="${esc(h.id)}"><label>Why clear it?<input name="why" maxlength="200" autocomplete="off" placeholder="What was checked"></label>${errLine}<div><button type="submit" class="secondary">Clear the hold</button></div></form></div>`
-    : `<p class="small muted">Hold cleared by ${esc(who(h.clearedBy))} on ${esc(day(h.clearedAt))}: ${esc(h.why)}. ${esc(h.clearedWhy || '')}</p>`).join('');
-}
-function wireHolds() {
-  for (const f of document.querySelectorAll('[data-hold]')) onSubmit(f, async fd => {
-    const about = f.dataset.hold, h = newHold({ about, why: fd.get('why'), by: myName(), at: nowS() });
-    await saved('hold', { id: newId(), ...h }, `Put ${aboutName(about, jobs())} on hold: ${h.why}`, about.startsWith('order:') ? `job:${about.slice(6)}` : null, '.ql-hold', 'On hold.');
-  });
-  for (const f of document.querySelectorAll('[data-clear]')) onSubmit(f, async fd => {
-    const h = of('hold').find(x => x.id === f.dataset.clear), c = clearHold(h, { why: fd.get('why'), by: myName(), at: nowS() });
-    await saved('hold', c, `Cleared the hold on ${aboutName(h.about, jobs())}: ${c.clearedWhy}`, h.about.startsWith('order:') ? `job:${h.about.slice(6)}` : null, 'h1', 'Hold cleared.');
-  });
-}
-
 function orderView(id) {
   const job = jobs().find(j => j.id === id), r = record(of('inspection'), id), x = rows().get(id);
   if (!job && !r.list.length) return frame({ title: 'Order not found', back: ['#/quality', 'Quality'], lead: 'No order with that number is on the list, and nothing was checked against it.', body: '' });
@@ -128,7 +106,7 @@ ${job ? `<details class="ql-more"><summary>Add a check by hand</summary><form id
 <div class="ql-two"><label>Reason for any that failed<input name="why" maxlength="80" autocomplete="off"></label><label>Material batch (optional)<input name="batch" maxlength="40" autocomplete="off"></label></div>${errLine}<div><button type="submit" class="secondary">Keep the check</button></div></form></details>
 ${ownOpen ? '' : holdForm(mine)}` : ''}
 ${holdsHtml(holds.filter(h => !h.open))}` });
-  wireHolds();
+  wireHolds(again);
   onSubmit($('qlMend'), async fd => {
     // From the records as they are now, each passed on whole with its own version.
     const changed = mendAll(record(of('inspection'), id).list, { good: fd.get('good'), scrap: fd.get('scrap') });
@@ -294,11 +272,11 @@ function certsView() {
 // ---- Batch trace ---------------------------------------------------------------------------------------------------------------------
 let asked = '';
 function traceView() {
-  const t = traceBatches({ inspections: of('inspection'), jobs: jobs(), holds: of('hold') }), loose = t.untraced.reduce((n, o) => n + o.checked, 0);
+  const t = traceBatches({ inspections: of('inspection'), jobs: jobs(), holds: of('hold'), moves: of('stock-move') }), loose = t.untraced.reduce((n, o) => n + o.checked, 0);
   const lead = !t.batches.length ? 'Record the material batch with your checks, and this shows which orders and customers it reached.'
     : `Which orders and customers each batch of material reached, from the checks that recorded it.`;
   const missing = '<span class="muted">Not recorded</span>';
-  const batch = b => { const holds = of('hold').filter(h => h.about === `batch:${b.name}`).sort((x, y) => y.open - x.open);
+  const batch = b => { const holds = of('hold').filter(h => batchKey(batchOf(h.about)) === batchKey(b.name) && b.name).sort((x, y) => y.open - x.open);
     return `<section class="ql-batch" data-batch="${esc(b.name.toLowerCase())}"><h3>${esc(b.name)}</h3>${holds.some(h => h.open) ? holdsHtml(holds.filter(h => h.open)) : ''}
 ${b.orders.length ? `<table class="stack-sm"><thead><tr><th scope="col">Order</th><th scope="col">Customer or order number</th><th scope="col">Parts checked</th><th scope="col">Failed</th></tr></thead><tbody>${b.orders.map(o =>
       `<tr><td>${o.name ? `<a class="rowlink" href="${orderHref(o.id)}"><b>${esc(o.name)}</b></a>` : missing}</td><td>${o.customer ? esc(o.customer) : missing}</td><td class="n">${num(o.checked)}</td><td class="n">${num(o.scrap + o.rework)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No check records this batch, so no order can be traced to it.</p>'}
@@ -308,12 +286,12 @@ ${loose ? `<h2>Where the trace stops</h2><p>${num(loose)} checked ${pl(loose, 'p
 <p class="small muted">Only links that were recorded are shown. A check reaches an order; it does not show the order was delivered.</p>` });
   const find = () => { asked = $('qlQ').value; let n = 0; for (const s of document.querySelectorAll('.ql-batch')) { s.hidden = !s.dataset.batch.includes(asked.trim().toLowerCase()); n += !s.hidden; } $('qlNone').hidden = !!n; };
   if ($('qlQ')) { $('qlQ').oninput = find; find(); }
-  wireHolds();
+  wireHolds(again);
 }
 
 export async function modulePage(arg, sub) {
   const data = state.data, at = location.hash;
-  await loadRecords(data, KINDS);
+  await Promise.all([loadRecords(data, [...KINDS, 'stock-move']), loadPlan(data)]);   // the last two for what a hold keeps back
   if (location.hash !== at || state.data !== data) return;   // the person has moved on
   draw = arg === 'order' && sub ? () => orderView(decodeURIComponent(sub)) : arg === 'read' ? readView : arg === 'sizes' ? () => sizesView(sub && decodeURIComponent(sub))
     : arg === 'certificates' ? certsView : arg === 'trace' ? traceView : ordersView;

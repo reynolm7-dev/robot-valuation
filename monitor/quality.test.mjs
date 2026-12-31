@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readResults, inspectionsFrom, record, passText, mend, certState, newHold, clearHold, drift, seriesOf, readSizes, traceBatches, attention, sizeChart, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, fileKey, holdsOf } from './quality.mjs';
+import { readResults, inspectionsFrom, record, passText, mend, certState, drift, seriesOf, readSizes, traceBatches, attention, sizeChart, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, fileKey } from './quality.mjs';
+import { newHold, clearHold, holdsOf } from './holds.mjs';
 
 const jobs = [{ id: 'j1', name: 'Pump housings', customer: 'Order 1038' }, { id: 'j2', name: 'Valve bodies', customer: 'Order 1042' }];
 const csv = 'part_id,result,reason,batch,order\nA,pass,,AL-1,1042\nB,FAIL,Burr,AL-1,\nC,rework,Scratch,AL-2,Valve bodies\nD,maybe,,,\n,pass,,,\nE,pass,,AL-1,Order 999\nA,fail,Burr,AL-1,1042\n';
@@ -120,7 +121,7 @@ test('a hold needs a reason to be put on and to be cleared, and keeps who did bo
   assert.deepEqual(h, { about: 'batch:AL-1', why: 'Cracks', open: true, clearedBy: null, heldBy: 'aoife', heldAt: 5 });
   assert.throws(() => newHold({ about: 'batch:x', why: ' ' }), /why/i);
   assert.throws(() => clearHold(h, { why: '', by: 'x', at: 1 }), /why/i);
-  const c = clearHold(h, { why: 'Checked all 40', by: 'sam', at: 9 });
+  const c = clearHold(h, { why: 'Checked all 40', evidence: 'Dye test', by: 'sam', at: 9 });
   assert.deepEqual([c.open, c.clearedBy, c.clearedWhy, c.clearedAt, c.heldBy], [false, 'sam', 'Checked all 40', 9, 'aoife']);
 });
 test('drift warns when the line through the last measurements reaches a limit within the parts ahead', () => {
@@ -202,4 +203,9 @@ test('the holds of an order are its own and those on a batch any of its checks n
   const inspections = [{ order: 'a', at: 1, batch: 'M-1' }, { order: 'a', at: 2, batch: 'M-2' }, { order: 'b', at: 2, batch: 'M-3' }];
   const holds = [{ id: 1, about: 'order:a', open: false }, { id: 2, about: 'batch:M-2', open: true }, { id: 3, about: 'batch:M-3', open: true }, { id: 4, about: 'order:b', open: true }];
   assert.deepEqual(holdsOf(holds, inspections, 'a').map(h => h.id), [2, 1]); assert.deepEqual(holdsOf(holds, [], 'c'), []);
+});
+
+test('the batch trace lists a batch that came in and is not checked yet, and one batch typed two ways once', () => {
+  const t = traceBatches({ inspections: [{ order: 'a', batch: 'Lot 7', good: 1 }, { order: 'a', batch: ' lot 7', good: 2 }], moves: [{ item: 'bar', why: 'received', qty: 5, batch: 'LOT 7' }, { item: 'bar', why: 'received', qty: 5, batch: 'Lot 9' }, { item: 'bar', why: 'used', qty: 1, batch: 'x' }], holds: [{ id: 1, about: 'batch:lot 7', open: true }], jobs: [{ id: 'a', name: 'A' }] });
+  assert.deepEqual(t.batches.map(b => [b.name, b.held, b.orders.map(o => o.checked)]), [['Lot 7', true, [3]], ['Lot 9', false, []]]);
 });

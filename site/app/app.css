@@ -3251,7 +3251,7 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 .ql-figs { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 4px 0 12px }
 .ql-figs>div { display: grid }
 .ql-figs b { font: 600 var(--fs-metric-s)/1.2 var(--font-display); font-variant-numeric: lining-nums tabular-nums }
-.ql-hold { margin: 0 0 12px }
+.ql-hold { margin: 0 0 24px }
 .ql-hold p { margin: 0 0 8px }
 .ql-hold form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px }
 .ql-hold form label { flex: 1 1 260px; max-width: 420px }

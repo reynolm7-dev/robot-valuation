@@ -74,7 +74,7 @@ begin
       insert into public.monitor_records (site_id, kind, id, body, who, user_id) values (p_site, p_kind, p_id, p_body, v_who, auth.uid()) returning * into v_new;
     exception when unique_violation then raise exception 'changed by someone else' using errcode = '40001'; end;
   end if;
-  insert into public.monitor_record_log (site_id, kind, id, rev, body, who, user_id) values (p_site, p_kind, p_id, v_new.rev, p_body, v_who, auth.uid());
+  insert into public.monitor_record_log (site_id, kind, id, rev, body, who, user_id) values (p_site, p_kind, p_id, v_new.rev, v_new.body, v_who, auth.uid());   -- as it was kept, not as it was sent (holds.sql)
   return jsonb_build_object('rev', v_new.rev, 'by', v_new.who, 'at', extract(epoch from v_new.at)::bigint);
 end $$;
 revoke all on function public.monitor_save_record(uuid, text, text, jsonb, int) from public, anon;

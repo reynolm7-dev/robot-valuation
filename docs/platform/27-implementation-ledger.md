@@ -106,7 +106,7 @@ a real site yet.
 | ICD-8, a release with no answer about stock leaves nothing half released | WP00-03 | `monitor_release_plan` in `plan.sql` | `plan-race.sh`: the stock row is held by someone else, the release gives up after 5 seconds, no version and no promise is kept, the earlier promise stands | Verified on a test database |
 | MSI-006, a promise of stock: given, or refused with what is free; a repeat is kept once; an order that closes frees it | WP00-03, plan 04 | `plan.sql`, `monitor/reserve.mjs`, `site/app/plans.js`, `stock-page.js` | `plan.test.sql`, `plan-same.mjs`, `monitor/reserve.test.mjs`, `tools/checks/pages/plan.cjs` | Verified |
 | MSI-007, a released plan: versions never change, only the next one is taken, a step that has begun stays | WP00-03, plan 04 | the same, and `site/app/plan-page.js` | the same | Partial: see the gaps |
-| MSI-004, stock free to use | WP00-03 | `monitor_stock_free`, `stockFree` | the same | Partial: there is no stock on hold yet |
+| MSI-004, stock free to use | WP00-03 | `monitor_stock_free`, `stockFree` | the same | Partial: stock on hold came in slice 13; what is coming, and when, is not sent with it |
 
 **Decisions**
 - Two tables of their own, not records: a record can be saved by any member, which would pass the rules by.
@@ -282,7 +282,40 @@ The Today page moved to its own file, loaded when opened, to keep the start with
 - A machine read every few seconds has no shorter limit of its own yet.
 - A suggestion made from old readings still waits for a yes. It does not say how old they are.
 
+## Slice 13: holds that stop work (31 December 2026, built, not live)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| UX-QA-2, an order on hold can't be sent until the hold is cleared, with a name and a reason | UI-03 | `monitor/holds.mjs`, `monitor/orderplan.mjs`, `supabase/holds.sql`, `site/app/{holds-ui,orders-page}.js` | `monitor/holds.test.mjs`, `supabase/tests/{holds.test.sql,holds-same.mjs,holds-race.sh}`, `tools/checks/pages/holds.cjs` | Verified on test data |
+| The same order: only a stop can be reported at its steps | plan 05 | `monitor/stepwork.mjs`, `supabase/stepwork.sql`, `site/app/stepwork-page.js` | the same | Verified on test data |
+| UX-MT-3, a batch on hold leaves "free to use" at once, and its orders are listed | UI-03 | `monitor/reserve.mjs`, `monitor/stock.mjs`, `supabase/plan.sql`, `site/app/{stock-page,quality-page}.js` | the same | Verified on test data |
+| MSI-004, stock on hold told apart from free, and never a guess | WP00-03 | `stockFree`, `monitor_stock_free`, `monitor_stock_held` | the same | Partial: see slice 4 |
+| Holds that can't be read stop the work and say so | plan 05 | `site/app/{orders,stepwork}-page.js` | `holds.cjs`, a customer's site with a pretend database | Verified on test data |
+
+**Evidence**
+- The demo and the database gave the same answer, in the same words, to 86 requests, 43 of them refused.
+- A promise, a report and a sending made at the same moment as a hold all wait for it, and are refused.
+- `holds.cjs`: four demos at 375, 768 and 1,440 px, two of them in the dark look, and a customer's site. 171 checks.
+
+**Decisions**
+- What is left of a batch is not known, so all that came of it counts as held, up to what is in stock.
+- Promises already made stay. The page lists their orders and a person decides.
+- An order that has begun stays in the plan while it is on hold, and says so.
+- Who put a hold on or cleared it, and when, comes from the sign-in and not from the page.
+
+**Gaps**
+- What shows a hold can be cleared is typed. There is no file store yet.
+- Anyone but a viewer can clear a hold until roles are live.
+- An order on hold can still be taken off the list of open orders.
+- Stock is not taken from a chosen batch, and a delivery is not inspected on arrival.
+- No signed-in member has used it: a real site keeps no records yet.
+
+**To go live**, each with its own yes: `records.sql`, `holds.sql`, `stepwork.sql` and `plan.sql` in that order, then the site.
+To undo the site, revert its commit. To undo the database, run the previous three files and drop the triggers of `holds.sql`.
+
+**After this slice:** the scorecard's wording for planned time under an hour went live on 31 December (`0f0cdda`), and was read on all four live demos.
+
 ## Next step
 
-1. The four workspaces (slices 9 to 12): the owner turns them on when ready.
-2. Next to build: holds that stop work. Then roles made safe; customers and the job record; the right person at each step.
+1. Holds that stop work (slice 13): live when the owner says so. The four workspaces (slices 9 to 12): the owner turns them on when ready.
+2. Next to build: roles made safe; customers and the job record; the right person at each step.

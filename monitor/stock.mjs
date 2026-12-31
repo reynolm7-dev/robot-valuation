@@ -3,12 +3,13 @@
 // functions, no I/O. The amount in stock is never stored: it is the last count and the moves recorded since it, so every figure
 // can be explained. Halberd drafts a request; a person approves it, places the order outside Halberd and says when it came.
 //   item      { id, name, unit, use: 'material' or 'spare', min, place, supplier, cost, costBasis: 'paid' or 'list', leadDays }
-//   move      { item, qty (never below 0), why: 'count', 'used', 'received' or 'waste', order, at (seconds), seq }
+//   move      { item, qty (never below 0), why: 'count', 'used', 'received' or 'waste', order, batch (as it came, when known), at (seconds), seq }
 //   purchase  { id, item, name, unit, qty, supplier, cost, costBasis, state, expected, received, receivedOn }
 // cost is euro for one unit. state: draft, approved, rejected, ordered, received or cancelled.
 import { parseCsv } from './parts.mjs';
 import { sparesForecast } from './wear.mjs';
 import { localHour } from './shifts.mjs';
+import { stockHeld } from './holds.mjs';
 
 const DAY = 86400, EPS = 1e-6;
 export const MAX_BYTES = 1e6, MAX_ROWS = 500;
@@ -133,7 +134,7 @@ export const partOf = (order, parts) => parts.find(p => order.part ? p.id === or
 //   orders: [{ id, name, qty, due }], state }], unchecked: [order with nothing to go on], missing: [names of parts that use
 //   material not in the stock list] }
 // state: short (not enough, even with what is coming), late (enough is coming but too late), covered, ok or uncounted.
-export function materialCheck({ orders, parts = [], items, moves, purchases = [], hours = [], now = 0, timezone = 'Europe/Dublin' }) {
+export function materialCheck({ orders, parts = [], items, moves, purchases = [], holds = [], hours = [], now = 0, timezone = 'Europe/Dublin' }) {
   const L = levels(items, moves), uses = new Map(), unchecked = [], missing = new Set(), today = now ? dateOf(now, timezone) : '';
   for (const o of orders) {
     if (!(o.left > 0)) continue;
@@ -151,17 +152,17 @@ export function materialCheck({ orders, parts = [], items, moves, purchases = []
   }
   const sum = list => round(list.reduce((n, p) => n + stillToCome(p), 0));
   const rows = items.filter(i => uses.has(i.id)).map(item => {
-    const u = uses.get(item.id), onHand = L.get(item.id).onHand, need = round(u.orders.reduce((n, o) => n + o.qty, 0));
+    const u = uses.get(item.id), onHand = L.get(item.id).onHand, held = stockHeld(item.id, moves, holds, onHand), use = onHand - held, need = round(u.orders.reduce((n, o) => n + o.qty, 0));
     const ordered = purchases.filter(p => p.item === item.id && p.state === 'ordered' && stillToCome(p) > 0);
     const coming = ordered.filter(p => p.expected && p.expected >= today), late = ordered.filter(p => p.expected && p.expected < today), days = coming.map(p => p.expected).sort();
-    const base = { item, onHand, need, onOrder: sum(ordered), overdue: sum(late), overdueSince: late.map(p => p.expected).sort()[0] || null, undated: sum(ordered.filter(p => !p.expected)),
+    const base = { item, onHand, held, need, onOrder: sum(ordered), overdue: sum(late), overdueSince: late.map(p => p.expected).sort()[0] || null, undated: sum(ordered.filter(p => !p.expected)),
       expected: days.at(-1) || null, dateUnknown: false, orders: u.orders, short: null, shortAt: null, shortOrder: null, state: 'uncounted' };
-    if (onHand == null) return base;
+    if (onHand == null || held == null) return base;
     const events = [...u.events, ...coming.map(p => ({ at: Date.parse(`${p.expected}T00:00:00Z`) / 1000, qty: -stillToCome(p) }))]
       .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
-    let have = onHand, hit = null;
+    let have = use, hit = null;
     for (const e of events) { have -= e.qty; if (have < -EPS && !hit) hit = e; }
-    const short = round(Math.max(0, need - onHand - sum(coming))), state = short > 0 ? 'short' : hit ? 'late' : need > onHand + EPS ? 'covered' : 'ok';
+    const short = round(Math.max(0, need - use - sum(coming))), state = short > 0 ? 'short' : hit ? 'late' : need > use + EPS ? 'covered' : 'ok';
     return { ...base, short, shortAt: hit?.at ?? null, shortOrder: hit?.order ?? null, state, dateUnknown: state === 'covered' && u.events.some(e => e.at == null) };
   });
   const rank = { short: 0, late: 1, uncounted: 2, covered: 3, ok: 4 };
@@ -288,9 +289,9 @@ export function attention({ items = [], moves = [], purchases = [], check = { ro
     const soon = r.shortAt != null && r.shortAt - now < 7 * DAY, order = r.orders.find(o => o.id === r.shortOrder);
     const dated = round(r.onOrder - r.overdue - r.undated), q = n => amount(n, r.item.unit);
     put(`short:${r.item.id}`, soon ? 'crit' : 'warn', r.item.name, r.shortAt ? `It runs short on ${dayText(r.shortAt)}` : 'There is not enough for the open orders',
-      [`Open orders need ${q(r.need)}; ${q(r.onHand)} in stock${dated > 0 ? `, ${q(dated)} on the way` : ''}.`, r.overdue > 0 && `${q(r.overdue)} was expected on ${dayText(r.overdueSince)} and has not come, so it is not counted.`,
+      [`Open orders need ${q(r.need)}; ${q(r.onHand)} in stock${r.held > 0 ? `, ${q(r.held)} of it on quality hold` : ''}${dated > 0 ? `, ${q(dated)} on the way` : ''}.`, r.overdue > 0 && `${q(r.overdue)} was expected on ${dayText(r.overdueSince)} and has not come, so it is not counted.`,
         r.undated > 0 && `${q(r.undated)} on order has no date, so it is not counted.`, order && `${order.name} is the first to go short.`].filter(Boolean).join(' '),
-      r.state === 'late' ? 'Ask the supplier for an earlier date.' : r.overdue > 0 ? 'Chase the overdue delivery.' : r.undated > 0 ? 'Ask the supplier for a date.' : asked(r.item.id) ? 'Move the open request on.' : 'Ask for more.', '#/stock/material');
+      r.state === 'late' ? 'Ask the supplier for an earlier date.' : r.overdue > 0 ? 'Chase the overdue delivery.' : r.undated > 0 ? 'Ask the supplier for a date.' : asked(r.item.id) ? 'Move the open request on.' : r.held > 0 ? 'Look at the hold, or ask for more.' : 'Ask for more.', '#/stock/material');
   }
   const SPARE = { unlisted: ['It is not in the stock list', 'Add the part to the stock list.'], uncounted: ['It has not been counted', 'Count it.'], nolead: ['Its delivery time is not known', 'Ask the supplier and type the delivery time on the item.'],
     undated: ['Ordered, with no delivery date', 'Ask the supplier for a date.'], approved: ['Approved, not ordered yet', 'Place the order and mark it ordered.'] };

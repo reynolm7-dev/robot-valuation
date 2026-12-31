@@ -30,11 +30,11 @@ test('MSI-006: refusals say why, and an item never counted is not known, never 0
 test('what an order uses comes out of its own promise, and another order\'s use does not', () => {
   const s = site(), { promises } = hold(s, ask('r1', 'a', 60), me()), use = (qty, order, n = 10) => ({ item: 'bar', qty, why: 'used', order, at: T + n, seq: 1 });
   const free = moves => stockFree(items, [count('bar', 100), ...moves], promises).get('bar');
-  assert.deepEqual(free([]), { onHand: 100, promised: 60, free: 40 });
-  assert.deepEqual(free([use(20, 'a')]), { onHand: 80, promised: 40, free: 40 });
-  assert.deepEqual(free([use(70, 'a')]), { onHand: 30, promised: 0, free: 30 }, 'using more than was promised takes the rest from what is free');
-  assert.deepEqual(free([use(50, 'b')]), { onHand: 50, promised: 60, free: -10 }, 'promised more than is left is shown, not hidden');
-  assert.deepEqual(free([use(20, 'a', -10)]), { onHand: 80, promised: 60, free: 20 }, 'used before the promise');
+  assert.deepEqual(free([]), { onHand: 100, promised: 60, held: 0, free: 40 });
+  assert.deepEqual(free([use(20, 'a')]), { onHand: 80, promised: 40, held: 0, free: 40 });
+  assert.deepEqual(free([use(70, 'a')]), { onHand: 30, promised: 0, held: 0, free: 30 }, 'using more than was promised takes the rest from what is free');
+  assert.deepEqual(free([use(50, 'b')]), { onHand: 50, promised: 60, held: 0, free: -10 }, 'promised more than is left is shown, not hidden');
+  assert.deepEqual(free([use(20, 'a', -10)]), { onHand: 80, promised: 60, held: 0, free: 20 }, 'used before the promise');
   assert.equal(stockFree(items, [], promises).get('cap').free, null);
 });
 test('MSI-006: an order taken back, removed, finished or sent keeps no stock; nothing is deleted', () => {

@@ -1,6 +1,8 @@
 // app engine
 // The parts of saving a record (site/app/records.js) that need no browser.
 
+import { holdRefusal } from './holds.mjs';
+
 // The demo's example records with what was saved over them in this browser: { [id]: record, or null when removed }.
 export function mergeSeed(seed, saved) {
   const ids = new Set(seed.map(r => r.id));
@@ -20,5 +22,6 @@ export function refusal(old, { kind, id, body, rev = 0 }) {
   if (new TextEncoder().encode(JSON.stringify(body)).length > 15000) return 'This is too long to keep as one record.';   // jsonb text has spaces, so a little under its 16,000
   if (old && FIXED.includes(kind)) return 'this record can not be changed';
   if (old && (old.rev || 0) !== rev) return `changed by ${old.by || 'someone'}`;
-  return !old && rev ? 'this record was removed' : '';
+  if (!old && rev) return 'this record was removed';
+  return kind === 'hold' ? holdRefusal(old, body) : '';
 }

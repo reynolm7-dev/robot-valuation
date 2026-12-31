@@ -7,34 +7,36 @@
 import { levels, round } from './stock.mjs';
 import { approvedFor } from './drawing.mjs';
 import { keptSteps } from './stepwork.mjs';
+import { stockHeld, stopping, stopText } from './holds.mjs';
 
 // What a held promise still keeps: what was asked, less what its order has recorded as used since.
 export const stillHeld = (r, moves) => r.state !== 'held' ? 0 : round(Math.max(0, r.qty - moves.filter(m => m.item === r.item && m.why === 'used' && m.order === r.job
   && (m.at > r.at || m.at === r.at && (m.seq || 0) >= (r.seq || 0))).reduce((n, m) => n + +m.qty, 0)));
-// Map of item id to { onHand, promised, free }. onHand and free are null for an item never counted: not known, never 0 and never enough.
-export function stockFree(items, moves, promises) {
+// Map of item id to { onHand, promised, held (on quality hold), free }. onHand and free are null for an item never counted, and held and
+// free when the holds could not be read (null): not known, never 0 and never enough.
+export function stockFree(items, moves, promises, holds = []) {
   const L = levels(items, moves);
   return new Map(items.map(i => {
-    const onHand = L.get(i.id).onHand, promised = round(promises.filter(r => r.item === i.id).reduce((n, r) => n + stillHeld(r, moves), 0));
-    return [i.id, { onHand, promised, free: onHand == null ? null : round(onHand - promised) }];
+    const onHand = L.get(i.id).onHand, promised = round(promises.filter(r => r.item === i.id).reduce((n, r) => n + stillHeld(r, moves), 0)), held = stockHeld(i.id, moves, holds, onHand);
+    return [i.id, { onHand, promised, held, free: onHand == null || held == null ? null : round(onHand - promised - held) }];
   }));
 }
 export const isOpen = job => !job.finished && !job.sent;
 
-// One promise, given or refused with what is free. s: { items, moves, jobs, promises, plans }. Returns { said, promises }.
+// One promise, given or refused with what is free. s: { items, moves, jobs, promises, plans, holds }. Returns { said, promises }.
 export function hold(s, ask, { by, at, seq, plan = null }) {
   const no = (why, free = null) => ({ said: { state: 'refused', why, free }, promises: s.promises });
   const item = s.items.find(i => i.id === ask.item), old = s.promises.find(r => r.id === ask.id), qty = typeof ask.qty === 'number' ? round(ask.qty) : null;
   if (old) return old.item === ask.item && old.job === ask.job && old.qty === qty && old.unit === ask.unit ? { said: { state: old.state }, promises: s.promises } : no('this promise was already made for something else');
-  const free = item ? stockFree([item], s.moves, s.promises).get(item.id).free : null;
+  const { free = null, held = 0 } = item ? stockFree([item], s.moves, s.promises, s.holds).get(item.id) : {}, but = held > 0 ? `: ${held} ${item.unit} is on hold` : '';
   if (!item) return no('that material is not in the stock list');
   if (!(qty > 0)) return no('say how much, above 0', free);
   if (ask.unit !== item.unit) return no(`${item.name} is kept in ${item.unit}`, free);
   if (!s.jobs.some(j => j.id === ask.job && isOpen(j))) return no('that order is no longer open', free);
   if (s.promises.some(r => r.item === ask.item && r.job === ask.job && r.state === 'held')) return no(`that order already has ${item.name} promised to it`, free);
   if (free == null) return no(`${item.name} has not been counted, so none can be promised`);
-  if (free <= 0) return no(`no ${item.name} is free`, free);
-  if (free < qty) return no(`only ${free} ${item.unit} of ${item.name} is free`, free);
+  if (free <= 0) return no(`no ${item.name} is free${but}`, free);
+  if (free < qty) return no(`only ${free} ${item.unit} of ${item.name} is free${but}`, free);
   return { said: { state: 'held' }, promises: [{ id: ask.id, item: ask.item, job: ask.job, qty, unit: ask.unit, needed: ask.needed || null, plan, state: 'held', why: null, by, at, seq, endedBy: null, endedAt: null }, ...s.promises] };
 }
 const ended = (r, why, by, at) => ({ ...r, state: 'ended', why, endedBy: by, endedAt: at });
@@ -85,6 +87,7 @@ export function release(s, { version, key, orders = [], out = [], asks = [] }, {
 // one left out takes none. Unticked, an order is in the plan when it has begun or its material is ready. Each order says one of:
 //   ready    all its material can be promised, or it needs none that is kept
 //   short    there is less than it needs: what is free can still be promised, and what is missing is named
+// onHold: why it is on quality hold. One that has not begun is then left out unless a person ticks it.
 //   unknown  its material is not counted, not in the stock list, or no part says what it is made of
 // placeOf: a station's name, kept with each step. An order with work reported finishes on the steps it began with (rerouted: its part's route
 // has changed since), and stays in the plan.
@@ -94,7 +97,7 @@ export function draftPlan({ rows, parts, partOf, s, pick = {}, placeOf = id => i
   const given = s.promises.map(r => r.plan != null ? { ...r, state: 'ended' } : r);
   // What a person promised to this very order counts towards its need; no other order may take it.
   const own = (job, item) => given.filter(r => r.job === job && r.item === item).reduce((n, r) => n + stillHeld(r, s.moves), 0);
-  const left = new Map([...stockFree(s.items, s.moves, given)].map(([id, f]) => [id, f.free]));
+  const left = new Map([...stockFree(s.items, s.moves, given, s.holds)].map(([id, f]) => [id, f.free]));
   const orders = [...rows].sort((a, b) => b.begun - a.begun || (a.from ?? Infinity) - (b.from ?? Infinity)).map(r => {
     const part = partOf(r, parts), was = before.get(r.id);
     const material = (part?.material || []).map(({ item, qty }) => {
@@ -104,7 +107,8 @@ export function draftPlan({ rows, parts, partOf, s, pick = {}, placeOf = id => i
       return { item, name: kept.name, unit: kept.unit, need, held: round(Math.max(0, Math.min(free + own(r.id, item), need))) };
     });
     const state = !part || !part.material?.length || material.some(m => m.held == null) ? 'unknown' : material.some(m => m.held < m.need) ? 'short' : 'ready';
-    const inPlan = worked.has(r.id) || (pick[r.id] ?? (!!r.begun || state === 'ready'));
+    const stop = stopping(s.holds || [], s.inspections || [], r.id);
+    const inPlan = worked.has(r.id) || (pick[r.id] ?? (!!r.begun || state === 'ready' && !stop));
     if (inPlan) for (const m of material) if (m.held) left.set(m.item, round(left.get(m.item) - Math.max(0, m.held - own(r.id, m.item))));
     // A step that has begun stays as it was released, even when the order has moved on since.
     const o = { job: r.id, name: r.name, qty: r.qty, left: r.left, cell: r.cell, place: r.place, from: r.from, to: r.to, due: r.due, begun: !!r.begun, was: r.was || [], steps: worked.has(r.id) ? was.steps : (part?.route || []).map(x => ({ ...x, place: placeOf(x.station) })), ...(worked.has(r.id) && { worked: true, ...(part && bare(part.route) !== bare(was.steps) && { rerouted: true }) }), drawings: approvedFor(s.drawings || [], part?.id).map(({ rev, ...x }) => x), quoted: r.quoted || null, material };
@@ -112,13 +116,13 @@ export function draftPlan({ rows, parts, partOf, s, pick = {}, placeOf = id => i
       const left = o.was.filter(w => w.cell === was.cell).pop(), old = { ...left, cell: was.cell, place: was.place, from: was.from };
       if (o.begun && o.cell === was.cell) { o.from = was.from; o.was = was.was || []; } else o.was = [...(was.was || []), old];
     }
-    return { ...o, state, in: inPlan };
+    return { ...o, state, ...(stop && { onHold: stopText(stop) }), in: inPlan };
   });
   return { version: (prev?.version || 0) + 1, prev, orders };
 }
 // A draft's orders as a release: their promises in the same order, none for nothing.
 export const releaseOf = (draft, key, dateOf = () => null) => {
-  const orders = draft.orders.filter(o => o.in).map(({ state, in: _, worked, rerouted, ...o }) => o);
+  const orders = draft.orders.filter(o => o.in).map(({ state, onHold, in: _, worked, rerouted, ...o }) => o);
   let n = 0;
   return { version: draft.version, key, orders, out: draft.orders.filter(o => !o.in).map(o => o.job), asks: orders.flatMap(o => o.material.filter(m => m.held > 0).map(m => ({ id: `${key}-${++n}`, job: o.job, item: m.item, qty: m.held, unit: m.unit, needed: dateOf(o) }))) };
 };

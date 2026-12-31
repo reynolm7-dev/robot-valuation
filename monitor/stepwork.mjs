@@ -4,12 +4,13 @@
 //   work     [{ id, job, step (from 1), n (1, 2, 3 at that step), version, what, state, good, scrap, why, began, by, at }], every report ever kept
 //   state    'waiting', 'going', 'blocked' or 'done'. good and scrap are totals so far at that step, never amounts to add.
 // What a person reports is never mixed with the parts a cell counts by itself, and finishing every step does not finish the order.
+import { stopping, stopText } from './holds.mjs';
 const WHAT = ['start', 'count', 'block', 'clear', 'done', 'reopen'];
 const latest = plans => plans.reduce((a, p) => !a || p.version > a.version ? p : a, null);
 export const isOpenJob = (jobs, id) => jobs.some(j => j.id === id && !j.finished && !j.sent);
 export const nowOf = (work, job, step) => work.reduce((a, w) => w.job === job && w.step === step && (!a || w.n > a.n) ? w : a, null);
 
-// One report, kept or refused. s: { jobs, plans, work }. ask: { id, job, step, version, n (the last report they saw, 0 for none), what, good, scrap, why }.
+// One report, kept or refused. s: { jobs, plans, work, holds, inspections }. ask: { id, job, step, version, n (the last report they saw, 0 for none), what, good, scrap, why }.
 // Returns the reports as they are after, or throws and leaves them as they were.
 export function report(s, ask, { by, at }) {
   const no = why => { throw new Error(why); }, { job, step, what } = ask;
@@ -20,6 +21,10 @@ export function report(s, ask, { by, at }) {
   if (!isOpenJob(s.jobs, job)) no(`${order.name} is no longer open`);
   if (!Number.isInteger(step) || !order.steps?.[step - 1]) no('that step is not in the plan');
   if (!WHAT.includes(what)) no('that is not something a step can be told');
+  if (what !== 'block') {
+    if (s.holds === null) no('holds could not be read, so whether this order is on hold is not known');
+    const hold = stopping(s.holds || [], s.inspections || [], job); if (hold) no(`${order.name} is ${stopText(hold)}. Only a stop can be reported until the hold is cleared`);
+  }
   const last = nowOf(s.work, job, step), now = last || { n: 0, state: 'waiting', good: 0, scrap: 0, why: null, began: null };
   if (ask.n !== now.n) no(last ? `there is a newer report on this step, by ${last.by}: look at it again` : 'nothing is reported on this step yet: look at it again');
   const before = step > 1 ? nowOf(s.work, job, step - 1) : null, after = nowOf(s.work, job, step + 1), next = { state: now.state, good: now.good, scrap: now.scrap, why: now.why, began: now.began };
@@ -62,11 +67,12 @@ export function report(s, ask, { by, at }) {
 
 // One order's steps for a page. here: good parts from the step before that this one has not taken yet, null when it is the first step or
 // nothing is reported before it. minutes: the work the plan holds at it, null when a part's time there is not known. ready: it can be worked on.
-export function stepsOf(order, work) {
+// held: the order is on quality hold, or whether it is could not be read, so no step of it is offered.
+export function stepsOf(order, work, held = false) {
   return (order.steps || []).map((x, k) => {
     const n = k + 1, now = nowOf(work, order.job, n), before = k ? nowOf(work, order.job, k) : null, given = before?.began != null ? before.good : null;
     return { ...x, n, now, state: now?.state || 'waiting', good: now?.began != null ? now.good : null, scrap: now?.began != null ? now.scrap : null, here: !k || given == null ? null : given - (now ? now.good + now.scrap : 0),
-      ready: !k || given > 0, minutes: x.minutes == null || order.left == null ? null : x.minutes * order.left };
+      held, ready: !held && (!k || given > 0), minutes: x.minutes == null || order.left == null ? null : x.minutes * order.left };
   });
 }
 

@@ -19,6 +19,8 @@
 
 - **Promised to orders** (`monitor_reservations`, `monitor/reserve.mjs`): free is in stock less what promises still hold. Only the database can promise,
   with the item's row locked: a page's own sum is for showing. Free can go below 0, as use is recorded and never refused.
+- **On hold** ([[quality]]): held stock is still counted and never free. What is left of a batch is not known, so all that came of it counts as held, up to
+  what is in stock. A promise already made stays, and the page lists its order. A delivery's `batch` is on its `received` move.
 
 ## Traps
 

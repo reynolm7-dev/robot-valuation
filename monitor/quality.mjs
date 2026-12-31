@@ -9,6 +9,7 @@
 //   inspection-plan  { name, part, every (parts), aim, low, high, unit, ahead (parts) }
 //   measure          { plan, order, file, n, readings: [{ at, value }] }   a long file is several of these, numbered n
 // records.sql takes at most 16,000 bytes a record: reasons are cut to 20 and measurements to 200 a record.
+import { batchKey, batchOf } from './holds.mjs';
 import { parseCsv, traceParts, qualityLink } from './parts.mjs';
 import { jobProgress, partsBetween } from './business.mjs';
 
@@ -113,8 +114,6 @@ export function record(inspections, order) {
   return { list, good, scrap, rework, mended: sum('mended'), checked: good + scrap + rework, reasons: tallyReasons(list.flatMap(x => x.reasons || [])),
     batches: [...new Set(list.map(x => x.batch).filter(Boolean))] };
 }
-// The holds an order is under: its own, and those on a batch one of its checks named. Open ones first.
-export const holdsOf = (holds, inspections, order) => { const batches = record(inspections, order).batches; return holds.filter(h => h.about === `order:${order}` || batches.some(b => h.about === `batch:${b}`)).sort((a, b) => b.open - a.open); };
 // Always how many were checked out of how many made. Under 20 checked, the counts and no percentage.
 export function passText({ good, checked }, made = null) {
   const of = made == null ? '' : ` of ${num(made)} made`;
@@ -154,16 +153,6 @@ export function certificateFrom({ name, covers = '', until }, was = {}) {
   if (!String(name || '').trim()) throw new Error('Give the certificate a name.');
   if (!until) throw new Error('Give the date it runs out.');
   return { ...was, name: String(name).trim(), covers: String(covers).trim(), until };
-}
-
-// ---- Holds: a note for people. It stops nothing by itself. ------------------------------------------------------------------
-export function newHold({ about, why, by, at }) {
-  if (!String(why || '').trim()) throw new Error('Say why it is on hold.');
-  return { about, why: String(why).trim(), open: true, clearedBy: null, heldBy: by, heldAt: at };
-}
-export function clearHold(hold, { why, by, at }) {
-  if (!String(why || '').trim()) throw new Error('Say why the hold is being cleared.');
-  return { ...hold, open: false, clearedBy: by, clearedWhy: String(why).trim(), clearedAt: at };
 }
 
 // ---- Drift in measured sizes ---------------------------------------------------------------------------------------------
@@ -242,24 +231,25 @@ export function readSizes(text, { at = 0 } = {}) {
 }
 
 // ---- Batch trace: only through links that were recorded ----------------------------------------------------------------------
-export function traceBatches({ inspections = [], jobs = [], holds = [] }) {
+export function traceBatches({ inspections = [], jobs = [], holds = [], moves = [] }) {
   const group = list => [...list.reduce((m, x) => m.set(x.order || null, [...(m.get(x.order || null) || []), x]), new Map())].map(([order, of]) => {
     const job = jobs.find(j => j.id === order), sum = k => of.reduce((n, x) => n + (+x[k] || 0), 0);
     return { id: order, name: job?.name ?? null, customer: job?.customer || null, good: sum('good'), scrap: sum('scrap'), rework: sum('rework'), checked: sum('good') + sum('scrap') + sum('rework') };
   });
-  const named = [...new Set([...inspections.map(x => x.batch), ...holds.filter(h => h.about?.startsWith('batch:')).map(h => h.about.slice(6))].filter(Boolean))].sort();
-  return { batches: named.map(name => ({ name, held: holds.some(h => h.open && h.about === `batch:${name}`), orders: group(inspections.filter(x => x.batch === name)) })),
+  // One batch however it is typed, by the first name given: in a check, on a delivery or in a hold.
+  const named = [...[...inspections.map(x => x.batch), ...moves.filter(m => m.why === 'received').map(m => m.batch), ...holds.map(h => batchOf(h.about))].filter(b => batchKey(b)).reduce((m, b) => m.has(batchKey(b)) ? m : m.set(batchKey(b), b.trim()), new Map())].sort((a, b) => a[1] < b[1] ? -1 : 1);
+  return { batches: named.map(([key, name]) => ({ name, held: holds.some(h => h.open && batchKey(batchOf(h.about)) === key), orders: group(inspections.filter(x => batchKey(x.batch) === key)) })),
     untraced: group(inspections.filter(x => !x.batch)) };
 }
 
 // ---- What needs a person ----------------------------------------------------------------------------------------------------
-export const aboutName = (about, jobs = []) => about.startsWith('batch:') ? `Batch ${about.slice(6)}` : jobs.find(j => `order:${j.id}` === about)?.name || 'An order no longer on the list';
+export const aboutName = (about, jobs = [], items = []) => about.startsWith('batch:') ? `Batch ${about.slice(6)}` : about.startsWith('item:') ? items.find(i => i.id === about.slice(5))?.name || 'Stock no longer on the list' : jobs.find(j => `order:${j.id}` === about)?.name || 'An order no longer on the list';
 const dayWords = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' });
-export function attention({ plans = [], measures = [], certificates = [], holds = [], jobs = [], today }) {
+export function attention({ plans = [], measures = [], certificates = [], holds = [], jobs = [], items = [], today }) {
   const item = (id, sev, name, title, fact, next, href) => ({ id: `quality:${id}`, source: 'quality', sev, name, title, fact, next, href });
   const out = [
-    ...holds.filter(h => h.open).map(h => item(`hold:${h.id}`, 'warn', aboutName(h.about, jobs), 'Quality hold', h.why, 'Check the parts, then clear the hold or leave it on',
-      h.about.startsWith('order:') ? `#/quality/order/${encodeURIComponent(h.about.slice(6))}` : '#/quality/trace')),
+    ...holds.filter(h => h.open).map(h => item(`hold:${h.id}`, 'warn', aboutName(h.about, jobs, items), 'Quality hold', h.why, 'Check the parts, then clear the hold or leave it on',
+      h.about.startsWith('order:') ? `#/quality/order/${encodeURIComponent(h.about.slice(6))}` : h.about.startsWith('item:') ? `#/stock/item/${encodeURIComponent(h.about.slice(5))}` : '#/quality/trace')),
     ...plans.flatMap(p => { const d = drift(seriesOf(measures, p.id).map(r => r.value), p);
       return d.state === 'out' || d.state === 'heading' ? [item(`size:${p.id}`, d.state === 'out' ? 'crit' : 'warn', jobs.find(j => (j.part || j.name) === p.part)?.name || p.part, `${p.name} ${d.state === 'out' ? 'is outside its limit' : 'is heading out'}`, driftText(d, p),
         d.state === 'out' ? 'Hold the parts since the last good check' : 'Check the tool, fixture or offset before the next parts', `#/quality/sizes/${encodeURIComponent(p.id)}`)] : []; }),

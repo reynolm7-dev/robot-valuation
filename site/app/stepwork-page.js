@@ -14,6 +14,7 @@ const clock = t => new Date(t * 1000).toLocaleString('en-IE', { timeZone: state.
 let form = null;   // { at: 'job|step', what: 'count' or 'block' }, the one form that is open
 
 function buttons(x) {
+  if (x.held) return x.state === 'going' || x.state === 'waiting' ? `<button type="button" class="linkbtn" data-sw="block" data-swat="${esc(key(x))}" aria-label="Report a stop, ${esc(x.o.name)} step ${x.n}">Report a stop</button>` : '';
   const b = (what, text, quiet) => `<button type="button" class="${quiet ? 'linkbtn' : 'secondary small'}" data-sw="${what}" data-swat="${esc(key(x))}" aria-label="${text}, ${esc(x.o.name)} step ${x.n}">${text}</button>`;
   if (x.state === 'done') return b('reopen', 'Open it again', true);
   if (x.state === 'blocked') return [b('clear', 'Clear the stop'), x.now.began != null && b('count', 'Report the count')].filter(Boolean).join(' ');
@@ -27,7 +28,7 @@ const formOf = x => form?.at !== key(x) ? '' : `<form id="swForm" class="jobform
 function row(x, kit) {
   const { o, now } = x, counted = kit.madeAt(o.job, x.station), drawn = (o.drawings || []).map(d => d.label).join(' and ');
   return `<li class="sw-row"><div><b>${esc(o.name)}</b>, step ${x.n} of ${o.steps.length}: ${esc(x.note || 'no note')}
-<span class="small od-sub">${stateText(x)}${now ? `. Reported by ${esc(now.by === 'You' ? 'you' : now.by)}, ${esc(clock(now.at))}` : ''}</span>${x.state === 'blocked' ? `<span class="od-sub">${esc(now.why)}</span>` : ''}
+<span class="small od-sub">${stateText(x)}${now ? `. Reported by ${esc(now.by === 'You' ? 'you' : now.by)}, ${esc(clock(now.at))}` : ''}</span>${x.state === 'blocked' ? `<span class="od-sub">${esc(now.why)}</span>` : ''}${x.held ? `<span class="small od-sub">${x.held.unread ? 'Quality holds could not be read just now, so only a stop can be reported. Reload to try again.' : `${esc(x.held)}. Only a stop can be reported until <a href="#/quality/order/${encodeURIComponent(o.job)}">the hold is cleared</a>.`}</span>` : ''}
 <span class="small muted od-sub">${[x.good != null && `${madeText(x)} reported, of ${num(o.qty)} ordered`, x.here > 0 && `${num(x.here)} waiting here`, x.state !== 'done' && x.good == null && workText(x), drawn && `Drawing: ${esc(drawn)}`].filter(Boolean).join('. ')}</span>
 ${counted > 0 ? `<span class="small muted od-sub">${esc(nameAt(x.station))} has counted ${num(counted)} by itself since this order started there.</span>` : ''}</div><div class="od-acts">${buttons(x)}</div>${formOf(x)}</li>`;
 }
@@ -38,10 +39,10 @@ export async function workPage(sub, kit) {
   if (!data.plan) return off('The released plan could not be read just now. Reload to try again.');
   const plan = data.plan.plans.reduce((a, p) => !a || p.version > a.version ? p : a, null);
   if (!plan) return off('No plan has been released yet. Its steps show here, under the robot or machine each is done at. <a href="#/orders/plan">Release a plan</a>');
-  const all = plan.orders.filter(o => isOpenJob(data.settings.jobs || [], o.job)).flatMap(o => stepsOf(o, data.plan.work).map(x => ({ ...x, o })));
+  const all = plan.orders.filter(o => isOpenJob(data.settings.jobs || [], o.job)).flatMap(o => { const held = kit.hold(o.job); return stepsOf(o, data.plan.work, held).map(x => ({ ...x, o })); });
   const stations = [...new Set(all.map(x => x.station))], at = stations.includes(sub) ? sub : '', shown = at ? [at] : stations, count = st => all.filter(x => x.state === st && (!at || x.station === at)).length;
-  const can = all.filter(x => x.state === 'waiting' && x.ready && (!at || x.station === at)).length, bare = plan.orders.filter(o => !o.steps?.length && isOpenJob(data.settings.jobs || [], o.job));
-  const lead = !all.length ? `Version ${plan.version} of the plan has no steps left to work on.` : `Version ${plan.version} of the plan${at ? `, at ${nameAt(at)}` : ''}: ${words(count('going'))} ${s(count('going'), 'step')} in progress, ${words(can)} that can start${count('blocked') ? `, ${words(count('blocked'))} stopped` : ''}.`;
+  const held = new Set(all.filter(x => x.held && !x.held.unread && (!at || x.station === at)).map(x => x.o.job)).size, can = all.filter(x => x.state === 'waiting' && x.ready && (!at || x.station === at)).length, bare = plan.orders.filter(o => !o.steps?.length && isOpenJob(data.settings.jobs || [], o.job));
+  const lead = !all.length ? `Version ${plan.version} of the plan has no steps left to work on.` : `Version ${plan.version} of the plan${at ? `, at ${nameAt(at)}` : ''}: ${words(count('going'))} ${s(count('going'), 'step')} in progress, ${words(can)} that can start${count('blocked') ? `, ${words(count('blocked'))} stopped` : ''}.${held ? ` ${words(held, true)} ${s(held, 'order is', 'orders are')} on hold.` : ''}${all.some(x => x.held?.unread) ? ' Quality holds could not be read just now.' : ''}`;
   const rank = { blocked: 0, going: 1, waiting: 2, done: 3 }, order = (a, b) => rank[a.state] - rank[b.state] || b.ready - a.ready || (a.o.from ?? Infinity) - (b.o.from ?? Infinity);
   page(kit.frame(lead, `<div class="od-body">${sub && !at ? `<p>${mark('watch')}No step of this plan is at ${esc(nameAt(sub))}.</p>` : ''}
 ${stations.length > 1 ? `<label class="sw-pick">Show <select id="swAt"><option value="">Every robot and machine</option>${stations.map(id => `<option value="${esc(id)}"${id === at ? ' selected' : ''}>${esc(nameAt(id))}</option>`).join('')}</select></label>` : ''}
@@ -59,7 +60,7 @@ ${bare.length ? `<p class="small">No steps for ${bare.map(o => `<a href="#/order
     try { await reportStep(data, ask, `${TEXT[what]}: step ${x.n} of ${x.o.name}${more.why ? `, ${more.why}` : ''}`.slice(0, 120)); }
     catch (e) {
       // An answer that was lost: read again, and if the report is there it was kept.
-      await loadPlan(data).catch(() => {});
+      await Promise.all([loadPlan(data), kit.again()]).catch(() => {});
       if (!data.plan?.work.some(w => w.id === ask.id)) { redraw(form ? '#swForm input' : null); return say(`Not kept: ${e.message.replace(/\.$/, '')}.`, true); }
     }
     form = null; redraw(what === 'done' ? null : ['done', 'count', 'start'].map(w => btn(w, key(x)))); say(`${TEXT[what]}.`);

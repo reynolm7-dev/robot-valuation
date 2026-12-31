@@ -164,7 +164,7 @@ function doneAct(g, x) {
   const { job } = x, block = O.sendBlock(job.id, g);
   if (job.sent) return `<span class="small muted">Sent ${esc(dayOf(job.sent.at))} by ${esc(job.sent.by)}</span> <button type="button" class="linkbtn" data-odact="unsend" data-id="${esc(job.id)}" aria-label="Undo sent for ${esc(job.name)}">Undo</button>`;
   if (!job.finished) return `<button type="button" class="secondary small" data-odact="finish" data-id="${esc(job.id)}" aria-label="Mark ${esc(job.name)} finished">Mark finished</button>`;
-  return `<span class="small muted">Marked finished ${esc(dayOf(job.finished.at))} by ${esc(job.finished.by)}</span> ${block ? `<span class="small">${mark('watch')}${block.unread ? UNREAD : `${holdText(block)} <a href="#/quality">Quality</a>`}</span>` : `<button type="button" class="secondary small" data-odact="send" data-id="${esc(job.id)}" aria-label="Mark ${esc(job.name)} sent">Mark sent</button>`} <button type="button" class="linkbtn" data-odact="unfinish" data-id="${esc(job.id)}" aria-label="Undo finished for ${esc(job.name)}">Undo</button>`;
+  return `<span class="small muted">Marked finished ${esc(dayOf(job.finished.at))} by ${esc(job.finished.by)}</span> ${block ? `<span class="small">${mark('watch')}${block.unread ? UNREAD : `${holdText(block)} <a href="#/quality/order/${encodeURIComponent(job.id)}">See the hold</a>`}</span>` : `<button type="button" class="secondary small" data-odact="send" data-id="${esc(job.id)}" aria-label="Mark ${esc(job.name)} sent">Mark sent</button>`} <button type="button" class="linkbtn" data-odact="unfinish" data-id="${esc(job.id)}" aria-label="Undo finished for ${esc(job.name)}">Undo</button>`;
 }
 const doneRow = (g, x) => `<li><span><a href="${link(x.job.id)}"><b>${esc(x.job.name)}</b></a><span class="small muted od-sub">${esc([x.job.customer, `${num(x.p.qty)} counted by ${dayOf(x.p.eta)}`, x.p.note === 'Done, late' && 'after its due date'].filter(Boolean).join(', '))}${!x.job.finished && holdOn(g, x.job) ? `. ${holdText(holdOn(g, x.job))}` : ''}</span></span><span class="od-acts">${doneAct(g, x)}</span></li>`;
 
@@ -185,11 +185,11 @@ async function change(id, act, rec) {
 }
 
 // Whether the order is in the plan people work to, and what is held for it.
-function releasedText(id) {
+function releasedText(id, held) {
   const P = state.data.plan; if (!canPlan(state.data)) return '';
   if (!P) return '<p class="small">The released plan could not be read just now.</p>';
   const p = [...P.plans].sort((a, b) => b.version - a.version)[0], o = p?.orders.find(x => x.job === id);
-  return `<p>${o ? `In version ${p.version} of the plan, at ${esc(o.place)}.` : p ? `Not in version ${p.version} of the plan, the one released.` : 'No plan has been released yet.'} <a href="#/orders/plan">Open the plan</a></p>${o ? orderSteps(o, P.work) : ''}`;
+  return `<p>${o ? `In version ${p.version} of the plan, at ${esc(o.place)}.` : p ? `Not in version ${p.version} of the plan, the one released.` : 'No plan has been released yet.'} <a href="#/orders/plan">Open the plan</a></p>${o ? orderSteps(o, P.work, held) : ''}`;
 }
 
 // ---- One order ----------------------------------------------------------------------------------------------------
@@ -234,7 +234,7 @@ ${others.length > able.length ? `<details class="od-more"><summary>${able.length
 <div class="od-body">${unknowns(g)}${shortCount(g, x)}${p.from > g.now ? `<p>Counting at ${esc(c?.name || 'its cell')} starts ${esc(clock(p.from))}.</p>` : ''}${when}${take}
 ${p.status === 'done' ? `<h2>Done and sent</h2><p>The count reached ${num(p.qty)} on ${esc(clock(p.eta))}.</p><p class="od-acts">${doneAct(g, x)}</p>` : open ? `<h2>Done and sent</h2><p class="muted">It can be marked finished once the count reaches ${num(p.qty)}.</p>` : ''}
 ${hold && (p.status !== 'done' || !job.finished) ? `<p>${mark('watch')}${holdText(hold)}</p>` : ''}${checks.checked ? `<p>Quality: ${esc(passText(checks, p.made))}${checks.scrap ? `, ${num(checks.scrap)} scrapped` : ''}. <a href="#/quality/order/${enc(job.id)}">See the checks</a></p>` : ''}
-${releasedText(job.id)}${job.quote ? `<p>From <a href="#/orders/quotes/${enc(job.quote.id)}">quote ${num(job.quote.number)}, version ${num(job.quote.version)}</a>, at €${(job.quote.each / 100).toFixed(2)} each${job.quote.drawing ? `, on ${esc(job.quote.drawing)}` : ''}.</p>` : ''}<p><a href="#/job/${enc(job.id)}">Open the order on Jobs</a> for its timeline and customer link.</p>${limits()}</div>`, 'orders');
+${releasedText(job.id, O.sendBlock(job.id, g))}${job.quote ? `<p>From <a href="#/orders/quotes/${enc(job.quote.id)}">quote ${num(job.quote.number)}, version ${num(job.quote.version)}</a>, at €${(job.quote.each / 100).toFixed(2)} each${job.quote.drawing ? `, on ${esc(job.quote.drawing)}` : ''}.</p>` : ''}<p><a href="#/job/${enc(job.id)}">Open the order on Jobs</a> for its timeline and customer link.</p>${limits()}</div>`, 'orders');
   bindActs(g.rec, () => orderView(gather(g.rec), id));
   // The moment in a row's box, when it is one the order can start at; else null.
   const chosen = k => { const box = document.querySelector(`[data-odwhen="${CSS.escape(k.serial)}"]`), at = Date.parse(onFactoryClock(box.value, state.site.timezone)) / 1000; return at >= Math.floor(turnOf(k).min / 60) * 60 ? at : null; };
@@ -368,7 +368,7 @@ async function draw(arg, sub, sort = 'due') {
   const [rec] = await still(Promise.all([records(), loadPlan(state.data)]));
   const g = gather(rec);
   if (arg === 'plan') return (await still(import('./plan-page.js'))).planPage(() => gather(rec), (lead, body) => `${pageHead({ title: titleOf('plan'), status: sim(), lead: esc(lead) })}${tabs('plan')}${unknowns(g)}${body}`);
-  if (arg === 'work') return (await still(import('./stepwork-page.js'))).workPage(sub, { madeAt: (job, station) => { const x = gather(rec).rows.find(r => r.job.id === job); return x && x.job.robot === station ? x.p.made - (x.job.before || []).reduce((n, b) => n + b.made, 0) : null; }, frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('work')}${body}` });
+  if (arg === 'work') return (await still(import('./stepwork-page.js'))).workPage(sub, { hold: job => { const b = O.sendBlock(job, gather(rec)); return b && (b.unread ? b : holdSays(b).replace(/\.$/, '')); }, again: async () => { Object.assign(rec, await records()); }, madeAt: (job, station) => { const x = gather(rec).rows.find(r => r.job.id === job); return x && x.job.robot === station ? x.p.made - (x.job.before || []).reduce((n, b) => n + b.made, 0) : null; }, frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('work')}${body}` });
   if (arg === 'drawings') return (await still(import('./drawing-page.js'))).drawingPage(sub, { frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('drawings')}${body}` });
   if (arg === 'quotes') return (await still(import('./quote-page.js'))).quotePage(sub, { gatherNow: () => gather(rec), trial: d => { const p = planWith([{ ...O.trialOrder({ ...d, now: g.now }), due: d.due }, ...list()]), at = p.S.rows.find(r => r.id === 'trial')?.start;
     return { start: Math.max(today(), at ?? g.now), eta: p.jobs.find(y => y.job.id === 'trial')?.p.eta ?? null }; }, frame: (lead, body) => `${pageHead({ title: titleOf('quotes'), status: sim(), lead: esc(lead) })}${tabs('quotes')}${body}` });

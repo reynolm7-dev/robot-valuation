@@ -1,4 +1,4 @@
--- Stock promised to orders, and released plans. Run after records.sql, drawings.sql and stepwork.sql. Safe to re-run. monitor/reserve.mjs keeps the same rules
+-- Stock promised to orders, and released plans. Run after records.sql, holds.sql, drawings.sql and stepwork.sql. Safe to re-run. monitor/reserve.mjs keeps the same rules
 -- for demos; supabase/tests/plan-same.mjs puts the same requests to both.
 --
 -- Two orders can't be promised the same stock: the item's row is locked while what is free is worked out and the promise is
@@ -75,9 +75,10 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.monitor_stock_promised(uuid, text) from public, anon, authenticated;
 
+-- In stock, less what is promised and what is on quality hold (holds.sql).
 create or replace function public.monitor_stock_free(p_site uuid, p_item text) returns numeric
 language sql stable security definer set search_path = '' as $$
-  select round(public.monitor_stock_on_hand(p_site, p_item) - public.monitor_stock_promised(p_site, p_item), 2)
+  select round(h.n - public.monitor_stock_promised(p_site, p_item) - public.monitor_stock_held(p_site, p_item, h.n), 2) from (select public.monitor_stock_on_hand(p_site, p_item) as n) h
 $$;
 revoke all on function public.monitor_stock_free(uuid, text) from public, anon, authenticated;
 
@@ -105,7 +106,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_id text := p_ask ->> 'id'; v_item text := p_ask ->> 'item'; v_job text := p_ask ->> 'job'; v_unit text := p_ask ->> 'unit';
   v_qty numeric := case when jsonb_typeof(p_ask -> 'qty') = 'number' then round((p_ask ->> 'qty')::numeric, 2) end;
-  v_kept jsonb; v_old public.monitor_reservations; v_free numeric; v_name text; v_why text;
+  v_kept jsonb; v_old public.monitor_reservations; v_free numeric; v_held numeric; v_but text; v_name text; v_why text;
 begin
   select r.body into v_kept from public.monitor_records r where r.site_id = p_site and r.kind = 'item' and r.id = v_item for update;
   v_name := v_kept ->> 'name';
@@ -123,10 +124,12 @@ begin
     v_why := format('that order already has %s promised to it', v_name);
   end if;
   v_free := public.monitor_stock_free(p_site, v_item);
+  v_held := public.monitor_stock_held(p_site, v_item, public.monitor_stock_on_hand(p_site, v_item));
+  v_but := case when v_held > 0 then format(': %s %s is on hold', trim_scale(v_held), v_kept ->> 'unit') else '' end;
   if v_why is null then
     if v_free is null then v_why := format('%s has not been counted, so none can be promised', v_name);
-    elsif v_free <= 0 then v_why := format('no %s is free', v_name);
-    elsif v_free < v_qty then v_why := format('only %s %s of %s is free', trim_scale(v_free), v_kept ->> 'unit', v_name);
+    elsif v_free <= 0 then v_why := format('no %s is free%s', v_name, v_but);
+    elsif v_free < v_qty then v_why := format('only %s %s of %s is free%s', trim_scale(v_free), v_kept ->> 'unit', v_name, v_but);
     end if;
   end if;
   if v_why is not null then return jsonb_build_object('state', 'refused', 'why', v_why, 'free', v_free); end if;

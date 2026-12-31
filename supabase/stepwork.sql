@@ -1,4 +1,4 @@
--- What people report at each step of an order in the released plan. Run after records.sql and before plan.sql. Safe to re-run.
+-- What people report at each step of an order in the released plan. Run after records.sql and holds.sql, and before plan.sql. Safe to re-run.
 -- monitor/stepwork.mjs keeps the same rules for demos; supabase/tests/stepwork-same.mjs puts the same requests to both.
 --
 -- A report is added, never changed or deleted: the newest one at a step says where it stands, with the totals so far. It names the
@@ -6,6 +6,10 @@
 -- more good parts than the step before has given. One request sent twice is kept once.
 --
 -- What a person reports is not what a cell counted, and nothing here marks an order finished or reaches a machine.
+
+do $$ begin
+  if to_regprocedure('public.monitor_order_hold(uuid, text)') is null then raise exception 'run supabase/holds.sql first, then this file'; end if;
+end $$;
 
 create table if not exists public.monitor_step_reports (
   site_id uuid not null references public.monitor_sites (id) on delete cascade,
@@ -60,6 +64,8 @@ begin
     raise exception '% is no longer open', v_order ->> 'name' using errcode = '22023'; end if;
   if v_step is null or v_order -> 'steps' -> (v_step - 1) is null then raise exception 'that step is not in the plan' using errcode = '22023'; end if;
   if v_what is null or v_what not in ('start', 'count', 'block', 'clear', 'done', 'reopen') then raise exception 'that is not something a step can be told' using errcode = '22023'; end if;
+  v_no := case when v_what <> 'block' then public.monitor_order_hold(p_site, v_job) end;
+  if v_no is not null then raise exception '% is %. Only a stop can be reported until the hold is cleared', v_order ->> 'name', v_no using errcode = '22023'; end if;
 
   select * into v_now from public.monitor_step_reports r where r.site_id = p_site and r.job = v_job and r.step = v_step order by r.n desc limit 1;
   if not found then v_now.n := 0; v_now.state := 'waiting'; v_now.good := 0; v_now.scrap := 0; end if;

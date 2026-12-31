@@ -8,6 +8,8 @@ import { KINDS, figures } from './needs-stock.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
 import { loadPlan, promise, endPromise } from './plans.js';
 import { stillHeld, isOpen } from './engine/reserve.js';
+import { holdForm, holdsHtml, wireHolds } from './holds-ui.js';
+import { batchOf, affected } from './engine/holds.js';
 import { logActivity } from './data.js';
 import { askApproval } from './approval-form.js';
 import { mark } from './marks.js';
@@ -26,7 +28,7 @@ function typed(input, label) {
   return round(n);
 }
 const num = (name, value = '', extra = '') => `<input name="${name}" inputmode="decimal" autocomplete="off" value="${esc(value ?? '')}" ${extra}>`;
-const move = (itemId, qty, why, order = null, note = null) => saveRecord(state.data, 'stock-move', { item: itemId, qty, why, order, seq: Date.now() }, { by: myName(), note, subject: 'site' });
+const move = (itemId, qty, why, order = null, note = null, batch = '') => saveRecord(state.data, 'stock-move', { item: itemId, qty, why, order, ...(batch && { batch }), seq: Date.now() }, { by: myName(), note, subject: 'site' });
 
 // ---- The frame every view shares ------------------------------------------------------------------------------------
 function frame(F, tab, body, { lead, actions = '' } = {}) {
@@ -65,7 +67,7 @@ function howWorkedOut(l, unit) {
 function statusOf(F, i) {
   const r = F.check.rows.find(x => x.item.id === i.id), l = F.levels.get(i.id);
   if (r?.state === 'short' || r?.state === 'late') return `<span class="st-flag">${mark('watch')}${r.shortAt ? `Runs short ${esc(dayText(r.shortAt))}` : 'Short for orders'}</span>`;
-  if (F.free.get(i.id).free < 0) return `<span class="st-flag">${mark('watch')}More promised than is there</span>`;
+  if (F.free.get(i.id).free < 0) return `<span class="st-flag">${mark('watch')}More promised than ${F.free.get(i.id).held ? 'can be used' : 'is there'}</span>`;
   return l.low ? `<span class="st-flag">${mark('watch')}Below minimum</span>` : '';
 }
 function listView(F) {
@@ -84,15 +86,21 @@ ${places.length > 1 ? `<label class="st-pick">Place <select id="stPlace"><option
 <p class="small muted">${v.priced ? `Worth about ${esc(money(v.eur))}, each item at its own price (the last price paid, or the list price typed in).` : 'No value: no counted item has a price.'}${v.unpriced ? ` ${v.unpriced} with no price ${v.unpriced === 1 ? 'is' : 'are'} left out.` : ''}${v.uncounted ? ` ${v.uncounted} not counted ${v.uncounted === 1 ? 'is' : 'are'} left out.` : ''}</p></section>`, { lead: lead(F), actions });
 }
 
-// Under what is in stock: how much of it is promised to orders, and what is left for others.
-const freeText = (F, i) => { const f = F.free.get(i.id); return f.promised ? `<span class="small muted">${esc(amount(f.promised, i.unit))} promised, ${f.free == null ? 'free not known' : `${esc(amount(Math.max(0, f.free), i.unit))} free`}</span>` : ''; };
+// Under what is in stock: how much of it is promised to orders, how much is on quality hold, and what is left for others.
+const freeText = (F, i) => { const f = F.free.get(i.id); return f.promised || f.held !== 0 ? `<span class="small muted">${[f.promised && `${esc(amount(f.promised, i.unit))} promised`, f.held !== 0 && (f.held == null ? 'some on hold' : `${esc(amount(f.held, i.unit))} on hold`)].filter(Boolean).join(', ')}, ${f.free == null ? 'free not known' : `${esc(amount(Math.max(0, f.free), i.unit))} free`}</span>` : ''; };
+// Its own holds, and those on a batch it came in.
+function heldView(F, i) {
+  const mine = F.holds.filter(h => h.about === `item:${i.id}` || batchOf(h.about) && affected(h, { moves: F.moves }).stock.some(s => s.item === i.id)), open = mine.filter(h => h.open);
+  return `<section aria-labelledby="stHold"><h2 id="stHold">Quality hold</h2>${open.length ? holdsHtml(open) : '<p class="small muted">None of it is on hold.</p>'}${open.some(h => !batchOf(h.about)) ? '' : holdForm(`item:${i.id}`, i.unit)}${holdsHtml(mine.filter(h => !h.open).slice(0, 3))}
+<p class="small muted">To hold one batch of it, use <a href="#/quality/trace">Batch trace</a>.</p></section>`;
+}
 function promisedView(F, i) {
   if (F.promises === null) return '<section aria-labelledby="stProm"><h2 id="stProm">Promised to orders</h2><p class="small">This could not be read just now, so what is free is not known. Reload to try again.</p></section>';
   const f = F.free.get(i.id), mine = F.promises.filter(r => r.item === i.id && r.state === 'held'), name = id => F.orders.find(o => o.id === id)?.name || 'An order no longer here';
   const open = (F.data.settings.jobs || []).filter(j => isOpen(j) && !mine.some(r => r.job === j.id));
   const row = r => `<tr><td><a href="#/orders/${encodeURIComponent(r.job)}">${esc(name(r.job))}</a><span class="small muted">${r.plan ? `By version ${r.plan} of the plan, released by ${esc(r.by)}` : `By ${esc(r.by)}`}, ${esc(dayText(r.at))}</span></td><td class="n">${esc(amount(r.qty, r.unit))}</td><td class="n">${esc(amount(stillHeld(r, F.moves), r.unit))}</td><td><button type="button" class="quiet" data-unpromise="${esc(r.id)}" aria-label="Take back what is promised to ${esc(name(r.job))}">Take it back</button></td></tr>`;
   return `<section aria-labelledby="stProm"><h2 id="stProm">Promised to orders</h2>${mine.length ? `<div class="tablewrap"><table class="ftable stack-sm st-table"><thead><tr><th scope="col">Order</th><th scope="col" class="n">Promised</th><th scope="col" class="n">Still held</th><th scope="col"><span class="vh">Take back</span></th></tr></thead><tbody>${mine.map(row).join('')}</tbody></table></div>` : '<p class="small muted">None of it is promised.</p>'}
-<p class="small">${f.free == null ? 'Count it first: what is free is not known.' : f.free < 0 ? `${mark('watch')}${esc(amount(-f.free, i.unit))} more is promised than is there.` : f.free ? `${esc(amount(f.free, i.unit))} is free to promise.` : 'None of it is free to promise.'} What an order records as used comes out of its promise.</p>
+<p class="small">${f.free == null ? 'Count it first: what is free is not known.' : f.free < 0 ? `${mark('watch')}${esc(amount(-f.free, i.unit))} more is promised than ${f.held ? 'can be used' : 'is there'}.` : f.free ? `${esc(amount(f.free, i.unit))} is free to promise.` : 'None of it is free to promise.'} ${f.held ? `${esc(amount(f.held, i.unit))} is on quality hold. ` : ''}What an order records as used comes out of its promise.</p>
 ${f.free > 0 && open.length ? `<form id="stPromise" class="st-inline" novalidate><label>How much, ${esc(i.unit)}${num('qty')}</label><label>For the order<select name="order">${open.map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select></label><button type="submit" class="secondary">Promise it</button></form>` : ''}</section>`;
 }
 
@@ -124,9 +132,9 @@ ${r ? `<p class="small">Open orders need ${esc(amount(r.need, i.unit))}. <a href
 <label>For the order<select name="order">${orderOpts(F.orders)}</select></label><button type="submit" class="secondary">Record it</button></form></section></div>
 ${open.length ? '<p class="row"><a class="btn secondary" href="#/stock/buying">See its open request</a></p>' : draft ? `<p class="row"><button type="button" class="secondary" data-draft="${esc(i.id)}">Draft a request for ${esc(amount(draft.qty, i.unit))}</button></p>`
     : `<form id="stAsk" class="st-inline" novalidate><label>How much to ask for, ${esc(i.unit)}${num('qty')}</label><button type="submit" class="secondary">Draft a request</button></form>`}
-${i.use === 'spare' ? '' : promisedView(F, i)}
+${heldView(F, i)}${i.use === 'spare' ? '' : promisedView(F, i)}
 <section aria-labelledby="stMoves"><h2 id="stMoves">Every move</h2>${rows.length ? `<div class="tablewrap"><table class="ftable stack-sm st-table"><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col" class="n">How much</th><th scope="col">Order</th><th scope="col">Who</th></tr></thead>
-<tbody>${rows.map((m, k) => `<tr${at >= 0 && k > at ? ' class="st-old"' : ''}><td>${esc(dayText(m.at))}${at >= 0 && k > at ? '<span class="small">Before the last count</span>' : ''}</td><td>${WHY[m.why] || esc(m.why)}</td><td class="n">${esc(amount(m.qty, i.unit))}</td><td>${esc(orderName(m.order))}</td><td>${esc(m.by || '')}</td></tr>`).join('')}</tbody></table></div>
+<tbody>${rows.map((m, k) => `<tr${at >= 0 && k > at ? ' class="st-old"' : ''}><td>${esc(dayText(m.at))}${at >= 0 && k > at ? '<span class="small">Before the last count</span>' : ''}</td><td>${WHY[m.why] || esc(m.why)}${m.batch ? `<span class="small muted">Batch ${esc(m.batch)}</span>` : ''}</td><td class="n">${esc(amount(m.qty, i.unit))}</td><td>${esc(orderName(m.order))}</td><td>${esc(m.by || '')}</td></tr>`).join('')}</tbody></table></div>
 <p class="small muted">A move is never changed. A mistake is put right with a new count.</p>` : '<div class="empty"><b>Nothing recorded yet.</b></div>'}</section>
 <section aria-labelledby="stDet"><h2 id="stDet">Details</h2>${itemForm(F, i, false)}
 ${!l.moves.length && !F.purchases.some(p => p.item === i.id) ? '<p><button type="button" class="quiet danger" id="stRemove">Remove this item</button></p>' : ''}</section></div>`;
@@ -173,7 +181,7 @@ function materialView(F) {
       : r.state === 'late' ? `${mark('watch')}Runs short ${esc(dayText(r.shortAt))}, before the delivery` : `${mark('watch')}Short ${q(r.short, r)}${r.shortAt ? ` from ${esc(dayText(r.shortAt))}` : ', date not known'}`;
   const verdict = r => `<span class="st-flag">${answer(r)}</span>${notCounted(r) ? `<span class="small muted">Not counting ${notCounted(r)}</span>` : ''}`;
   const table = check.rows.length ? `<div class="tablewrap"><table class="ftable stack-sm st-table"><thead><tr><th scope="col">Material</th><th scope="col" class="n">Orders need</th><th scope="col" class="n">In stock</th><th scope="col" class="n">On order</th><th scope="col">Will it last</th></tr></thead>
-<tbody>${check.rows.map(r => `<tr><td>${itemLink(r.item)}<span class="small muted">${r.orders.map(o => `${esc(o.name)}: ${esc(amount(o.qty, r.item.unit))}`).join('<br>')}</span></td><td class="n">${esc(amount(r.need, r.item.unit))}</td><td class="n">${qtyOrNot(r.onHand, r.item.unit)}</td>
+<tbody>${check.rows.map(r => `<tr><td>${itemLink(r.item)}<span class="small muted">${r.orders.map(o => `${esc(o.name)}: ${esc(amount(o.qty, r.item.unit))}`).join('<br>')}</span></td><td class="n">${esc(amount(r.need, r.item.unit))}</td><td class="n">${qtyOrNot(r.onHand, r.item.unit)}${r.held ? `<span class="small muted">${esc(amount(r.held, r.item.unit))} on hold</span>` : ''}</td>
 <td class="n">${r.onOrder ? esc(amount(r.onOrder, r.item.unit)) : '<span class="muted">Nothing</span>'}</td><td>${verdict(r)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><b>Nothing to check yet.</b> Give each part its material on <a href="#/flow">Flow</a>, and add the material to the stock list.</div>';
   const u = usedByOrder({ moves: F.moves, items: F.items, parts: F.parts, orders: F.orders });
   return frame(F, 'material', `<section aria-labelledby="stMat"><h2 id="stMat">The coming weeks</h2>${table}
@@ -203,7 +211,7 @@ function requestRow(F, p, solid) {
 <div class="st-acts"><button type="button" class="quiet" data-cancel="${esc(p.id)}">Cancel it</button></div></li>`;
   const late = p.expected && p.expected < today;
   return `<li id="po-${esc(p.id)}"><div>${head}<p class="small">${late ? `<span class="st-flag">${mark('watch')}Late: expected ${esc(dayText(p.expected))}.</span>` : p.expected ? `Expected ${esc(dayText(p.expected))}.` : 'No delivery date.'}${came ? ` ${esc(amount(came, p.unit))} has come, ${esc(amount(rest, p.unit))} to come.` : ''}</p>
-<form class="st-inline" data-got="${esc(p.id)}" novalidate><label>How much came, ${esc(p.unit)}${num('qty', rest)}</label><label>On<input type="date" name="on" value="${today}" max="${today}"></label><label>Price paid for one, €${num('cost', '', 'placeholder="If you know it"')}</label><button type="submit" class="${solid ? '' : 'secondary'}">Mark it received</button></form></div>
+<form class="st-inline" data-got="${esc(p.id)}" novalidate><label>How much came, ${esc(p.unit)}${num('qty', rest)}</label><label>On<input type="date" name="on" value="${today}" max="${today}"></label><label>Price paid for one, €${num('cost', '', 'placeholder="If you know it"')}</label><label>Batch<input name="batch" maxlength="40" autocomplete="off" placeholder="If it has one"></label><button type="submit" class="${solid ? '' : 'secondary'}">Mark it received</button></form></div>
 <div class="st-acts"><button type="button" class="quiet" data-cancel="${esc(p.id)}">${came ? 'No more is coming' : 'Cancel it'}</button></div></li>`;
 }
 function spareRow(s, purchases) {
@@ -324,10 +332,11 @@ function bind(F, item) {
     const next = received(p, qty, f.on.value || dateOf(F.now, state.site.timezone));
     // The request is saved first: if someone else has just changed it, nothing is added to stock.
     await savePurchase(next, `Received ${amount(qty, p.unit)} of ${p.name}`);
-    await move(p.item, qty, 'received');
+    await move(p.item, qty, 'received', null, null, f.batch.value.trim());
     const kept = F.items.find(i => i.id === p.item);
     if (kept && cost != null) await saveRecord(F.data, 'item', { ...kept, cost, costBasis: 'paid' }, { by: myName() });
     say(`${amount(qty, p.unit)} added to stock.`); draw('.subnav a[aria-current]', true); }));
+  wireHolds((focus, toast) => { draw(focus, true); say(toast); });
   onForm(byId('stItem'), f => saveItem(F, item || null, f));
   onForm(byId('stCount'), async f => { const q = typed(f.qty, 'The count'); if (q == null) throw new Error('Type what you counted.'); await move(item.id, q, 'count', null, `Counted ${item.name}: ${amount(q, item.unit)}`); say('Count saved.'); draw('#stCount input', true); });
   onForm(byId('stUsed'), async (f, form) => { const q = typed(f.qty, 'How much'), id = item ? item.id : f.item.value, kept = F.items.find(i => i.id === id); if (!q) throw new Error('How much needs to be above 0.');

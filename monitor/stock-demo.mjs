@@ -71,7 +71,7 @@ export function demoStock({ factory, orders = [], now, spares = [] }) {
     po('st-po-got', 16, idOf(next), Math.round(need(next) * 0.5) || 100, 'received', { expected: date(-9), receivedOn: date(-9) }),
     po('st-po-late', 24, idOf(running), Math.round(need(running) * 0.8) || 500, 'received', { expected: date(-12), receivedOn: date(-9) }),
   ];
-  for (const p of purchases.filter(p => p.state === 'received')) moves.unshift(rec(`${p.id}-in`, 9, { item: p.item, qty: p.qty, why: 'received', order: null }));
+  for (const p of purchases.filter(p => p.state === 'received')) moves.unshift(rec(`${p.id}-in`, 9, { item: p.item, qty: p.qty, why: 'received', order: null, batch: p.item === idOf(running) ? 'Lot 2291' : 'Lot 2304' }));   // the first is the batch the checks of quality-demo.mjs name
   const suppliers = [[casting, 'Orders by email. Cut-off 2 pm.'], [metal, 'Phone for a quote on cut lengths.']].map(([name, note], k) => rec(`st-sup${k}`, 30, { name, note }));
   return { item: items.map(({ id, ...x }) => rec(id, 40, x)), 'stock-move': moves.reverse(), supplier: suppliers, purchase: purchases };
 }

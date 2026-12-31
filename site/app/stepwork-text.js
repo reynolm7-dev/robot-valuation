@@ -7,12 +7,12 @@ import { esc } from './api.js';
 
 const s = (n, one, many = `${one}s`) => n === 1 ? one : many;
 export const nameAt = id => { const r = state.robots.find(x => x.serial === id); return r ? nameOf(r) : (state.machines || []).find(x => x.m.id === id)?.m.machine.name || id; };
-export const stateText = x => ({ blocked: `${mark('act')}Stopped`, done: `${mark('ok')}Reported finished`, going: 'In progress', waiting: x.ready ? 'Can start' : `Waits for step ${x.n - 1}` })[x.state];
+export const stateText = x => ({ blocked: `${mark('act')}Stopped`, done: `${mark('ok')}Reported finished`, going: 'In progress', waiting: x.held ? `${mark('watch')}${x.held.unread ? 'Hold not known' : 'On hold'}` : x.ready ? 'Can start' : `Waits for step ${x.n - 1}` })[x.state];
 export const madeText = x => x.good == null ? '' : `${num(x.good)} good${x.scrap ? `, ${num(x.scrap)} scrap` : ''}`;
 export const workText = x => x.minutes == null ? 'How long it takes is not known' : `About ${x.minutes < 60 ? `${Math.max(1, Math.round(x.minutes))} min` : `${num(Math.floor(Math.round(x.minutes) / 60))} h${Math.round(x.minutes) % 60 ? ` ${Math.round(x.minutes) % 60} min` : ''}`} of work`;
 
-export function orderSteps(o, work) {
-  const all = stepsOf(o, work || []); if (!all.length) return '<p class="small muted">Its part has no route, so the plan has no steps for it. <a href="#/flow/parts">Add the route in Flow</a></p>';
+export function orderSteps(o, work, held = false) {
+  const all = stepsOf(o, work || [], held); if (!all.length) return '<p class="small muted">Its part has no route, so the plan has no steps for it. <a href="#/flow/parts">Add the route in Flow</a></p>';
   const done = all.filter(x => x.state === 'done').length, stop = all.some(x => x.state === 'blocked');
   return `<details class="od-more"${stop ? ' open' : ''}><summary>${words(all.length, true)} ${s(all.length, 'step')}${done ? `, ${words(done)} reported finished` : ''}${stop ? ', one or more stopped' : ''}</summary><ol class="od-basis">${all.map(x => `<li><a href="#/orders/work/${encodeURIComponent(x.station)}">${esc(x.place || nameAt(x.station))}</a>: ${esc(x.note || 'no note')}<span class="small muted od-sub">${stateText(x)}${madeText(x) && `. ${madeText(x)} reported`}${x.state === 'blocked' ? `. ${esc(x.now.why)}` : ''}</span></li>`).join('')}</ol></details>`;
 }

@@ -10,8 +10,13 @@ Kinds it owns: `inspection`, `hold`, `certificate`, `inspection-plan`, `measure`
 - Drift: a straight line through the last 10 measurements (at least 6) reaches a limit within the plan's parts ahead
   (100 unless changed) and moves more than the measurements scatter. Measurements are taken to be `every` parts apart.
 - A certificate warns from one calendar month before its date.
-- A hold stops nothing by itself. Putting one on and clearing it both need a reason and keep who did it. It is about
-  `order:<id>` or `batch:<name>`; a reader of holds should check both.
+- An open hold stops work: only a stop can be reported at an order's steps, the order can't be marked sent, and held stock is not free. It locks no
+  machine. The rules are `monitor/holds.mjs` and, on a real site, `supabase/holds.sql`: the same words, tried side by side in `supabase/tests/holds-same.mjs`.
+- It is about `order:<id>`, `batch:<name>` or `item:<id>` (with an amount, or all of it). A batch stops every order with a check that names it.
+  Never compare batch names yourself: use `batchKey`, since a space or a capital makes no other batch. Ask `stopping()` whether an order is held.
+- Clearing needs a reason and what shows it. A cleared hold can't change, no hold can be removed, and a check that ties an order to a held batch stays.
+- Holds that can't be read are "not known": the work stops, and no page may then say "On hold". `sendBlock()` gives `{ unread: true }`.
+- `site/app/holds-ui.js` draws every hold and its forms. Check: `tools/checks/pages/holds.cjs`, which builds a copy that keeps records for the customer's site.
 - The batch trace shows only recorded links. A check reaches an order, not a delivery.
 
 ## Traps
