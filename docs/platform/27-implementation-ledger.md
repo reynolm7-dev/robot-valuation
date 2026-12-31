@@ -71,7 +71,7 @@ A first reading of the code against the requirements that have wording. Rows mar
 | MSR-014, George answers from evidence and only what you may see | Answers name their source; permissions wait for roles | Partial |
 | MSR-015, consequential actions approved | `monitor/approvals.mjs`; enforced by the database only once roles are live | Partial |
 | MSR-016 to MSR-020 | | Deferred |
-| CDD-1, every table and kind of record has one owner | Listed in `monitor/owners.test.mjs`, which fails on a new one nobody owns. `monitor_plans` and `monitor_reservations` are to be added to the private data dictionary once live | Verified |
+| CDD-1, every table and kind of record has one owner | Listed in `monitor/owners.test.mjs`, which fails on a new one nobody owns. `monitor_plans` and `monitor_reservations` are to be added to the private data dictionary | Verified |
 | CDD-4, an empty value never shows as 0 | `tools/checks/trial-site.cjs`: every page of a site with no robot, and the two pages it found wrong (Explore on days with no readings, Maintenance with no upkeep logged). A gap inside a busy site is checked on those two pages only | Partial: every page empty, two pages with gaps |
 | CDD-5, a hundred lines add up in any order | No quote lines yet | Missing |
 | ICD-1, ICD-2 | Data check slice | Verified |
@@ -98,7 +98,7 @@ a real site yet.
 
 **To go back**: run the earlier `alerts.sql`, `rules.sql` and `api.sql`. No stored data changes.
 
-## Slice 4: stock promised to orders, and released plans (31 December 2026, not live)
+## Slice 4: stock promised to orders, and released plans (31 December 2026, live in the demos)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
@@ -116,7 +116,7 @@ a real site yet.
 - A plan's start and finish are for the order. Its steps come from the part's route, with no time of their own.
 
 **Gaps**
-- Works in the demos. A real site needs `plan.sql` run and records switched on, and the two have not been tried together with a signed-in member.
+- Works in the demos. `plan.sql` is on the live database, but a real site also needs records switched on, and the two have not been tried together by a signed-in member in the app.
 - No drawing revision (MSR-012): the plan says so. No stock on hold: a quality hold is on an order or a batch, not on an item.
 - Using stock is recorded, never refused, so more can be promised than is there. Then both pages say so.
 - The plan is a list to read by cell. It does not put a task on each person's list.
