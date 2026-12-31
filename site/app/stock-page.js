@@ -31,7 +31,7 @@ const move = (itemId, qty, why, order = null, note = null) => saveRecord(state.d
 // ---- The frame every view shares ------------------------------------------------------------------------------------
 function frame(F, tab, body, { lead, actions = '' } = {}) {
   const tabs = [['', 'Stock'], ['material', 'Material for orders'], ['buying', 'Buying']];
-  return `${pageHead({ title: 'Stock', lead: esc(lead), status: simulated(), actions })}
+  return `${pageHead({ title: __WORKSPACES__ ? 'Materials' : 'Stock', lead: esc(lead), status: simulated(), actions })}
 <nav class="subnav" aria-label="Stock views">${tabs.map(([k, l]) => `<a href="#/stock${k ? `/${k}` : ''}"${k === tab ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
 <div class="st">${body}</div>`;
 }

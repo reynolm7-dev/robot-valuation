@@ -40,6 +40,8 @@ for (const f of readdirSync(join(ROOT, "monitor"))) if (/^[a-z-]+\.mjs$/.test(f)
 const KEEPS = process.env.HALBERD_KEEPS === "1";
 // The register of machines (supabase/register.sql) is on that database, so it is on. HALBERD_REGISTER=0 builds the app without it.
 const REGISTER = process.env.HALBERD_REGISTER !== "0";
+// The four workspaces (site/app/workspaces.js) instead of the five menu sections. Off until it is decided to turn them on.
+const WORKSPACES = process.env.HALBERD_WORKSPACES === "1";
 for (const m of ENGINE) {
   const code = readFileSync(join(ROOT, "monitor", m + ".mjs"), "utf8");
   if (/^import .* from ['"]node:/m.test(code)) throw new Error(`monitor/${m}.mjs imports a Node module at load; the browser can't run it`);
@@ -55,7 +57,7 @@ for (const m of ENGINE) {
   // The engine's command-line entry points import node: modules dynamically; they never run in the browser.
   const APP = join(OUT, "app"), ENTRIES = ["app.js", "replay.js", "shared.js"];
   const res = await build({ metafile: true, entryPoints: ENTRIES.map(f => join(APP, f)), bundle: true, splitting: true, format: "esm", minify: MINIFY,
-    define: { __KEEPS__: String(KEEPS), __REGISTER__: String(REGISTER) },
+    define: { __KEEPS__: String(KEEPS), __REGISTER__: String(REGISTER), __WORKSPACES__: String(WORKSPACES) },
     target: "es2022", external: ["node:*"], outdir: APP, allowOverwrite: true, entryNames: "[name]", chunkNames: "chunks/[name]-[hash]", logLevel: "warning" });
   if (process.env.BUNDLE_META) writeFileSync(process.env.BUNDLE_META, JSON.stringify(res.metafile));   // for size analysis
   // The chunks each page needs at start are named in its HTML with modulepreload, so the browser fetches them alongside

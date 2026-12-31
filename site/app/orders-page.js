@@ -98,7 +98,9 @@ function marginText(g, x) {
 }
 const badge = p => `<span class="jst ${p.status}">${p.status === 'behind' ? mark('act') : ''}${esc(p.note)}</span>`;
 
-const tabs = at => `<nav class="subnav od-tabs" aria-label="Orders views">${[['', 'In hand'], ['try', 'New order'], ['cells', 'Cells'], ...(canPlan(state.data) ? [['plan', 'Plan'], ['work', 'Work'], ['quotes', 'Quotes'], ['drawings', 'Drawings']] : [])].map(([k, t]) => `<a href="#/orders${k && `/${k}`}"${k === at ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+// With the four workspaces, Quotes and Planning are pages of the Work menu, so they leave these tabs and carry their own names.
+const OWN = __WORKSPACES__ ? { quotes: 'Quotes', plan: 'Planning' } : {}, titleOf = at => OWN[at] || 'Orders';
+const tabs = at => OWN[at] ? '' : `<nav class="subnav od-tabs" aria-label="Orders views">${[['', 'In hand'], ['try', 'New order'], ['cells', 'Cells'], ...(canPlan(state.data) ? [['plan', 'Plan'], ['work', 'Work'], ['quotes', 'Quotes'], ['drawings', 'Drawings']] : [])].filter(([k]) => !OWN[k]).map(([k, t]) => `<a href="#/orders${k && `/${k}`}"${k === at ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 const sim = () => state.data.demo ? '<span class="prov simulated">Simulated</span>' : '';
 const limits = () => `<p class="small muted od-limits">Parts are counted at one cell from each order's start, so two orders running there at once count the same parts. Public holidays aren't known: any shift day counts as a working day. An order with no cell of its own is counted at ${esc(outputRobot() ? nameOf(outputRobot()) : 'the last cell')}, and can't be measured.</p>`;
 
@@ -365,11 +367,11 @@ export const modulePage = (...a) => draw(...a).catch(e => { if (!(e instanceof M
 async function draw(arg, sub, sort = 'due') {
   const [rec] = await still(Promise.all([records(), loadPlan(state.data)]));
   const g = gather(rec);
-  if (arg === 'plan') return (await still(import('./plan-page.js'))).planPage(() => gather(rec), (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('plan')}${unknowns(g)}${body}`);
+  if (arg === 'plan') return (await still(import('./plan-page.js'))).planPage(() => gather(rec), (lead, body) => `${pageHead({ title: titleOf('plan'), status: sim(), lead: esc(lead) })}${tabs('plan')}${unknowns(g)}${body}`);
   if (arg === 'work') return (await still(import('./stepwork-page.js'))).workPage(sub, { madeAt: (job, station) => { const x = gather(rec).rows.find(r => r.job.id === job); return x && x.job.robot === station ? x.p.made - (x.job.before || []).reduce((n, b) => n + b.made, 0) : null; }, frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('work')}${body}` });
   if (arg === 'drawings') return (await still(import('./drawing-page.js'))).drawingPage(sub, { frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('drawings')}${body}` });
   if (arg === 'quotes') return (await still(import('./quote-page.js'))).quotePage(sub, { gatherNow: () => gather(rec), trial: d => { const p = planWith([{ ...O.trialOrder({ ...d, now: g.now }), due: d.due }, ...list()]), at = p.S.rows.find(r => r.id === 'trial')?.start;
-    return { start: Math.max(today(), at ?? g.now), eta: p.jobs.find(y => y.job.id === 'trial')?.p.eta ?? null }; }, frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('quotes')}${body}` });
+    return { start: Math.max(today(), at ?? g.now), eta: p.jobs.find(y => y.job.id === 'trial')?.p.eta ?? null }; }, frame: (lead, body) => `${pageHead({ title: titleOf('quotes'), status: sim(), lead: esc(lead) })}${tabs('quotes')}${body}` });
   if (arg && arg !== 'try' && arg !== 'cells') return orderView(g, arg);
   const at = arg || '';
   page(`${head(g, at)}${at === 'try' ? tryView(g) : at === 'cells' ? cellsView(g) : mainView(g, sort)}`, 'orders');

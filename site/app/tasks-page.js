@@ -108,7 +108,7 @@ ${editForm(t)}</li>`;
   const many = (n, one, more) => n ? `${n} ${n === 1 ? one : more}` : '';
   const needs = [B.counts.total ? `<span data-inbox="${countsText(B.counts)}">${countsText(B.counts)}${soFar()}</span>` : '', many(open.filter(t => t.waits).length, 'job waits for approval', 'jobs wait for approval'), many(toCheck.length, 'job waits for a check', 'jobs wait for a check')].filter(Boolean);
   const tLead = `${needs.join('. ') || 'Nothing needs you'}. ${nO ? words(nO, true) : 'No'} ${nO === 1 ? 'task is' : 'tasks are'} open.`;
-  page(`${pageHead({ title: 'Tasks', lead: tLead, sub: 'Everything that needs a person, once each. George suggests what to do; a person approves, owns and closes each task. Nothing here is sent to a machine.',
+  page(`${pageHead({ title: __WORKSPACES__ ? 'Inbox' : 'Tasks', lead: tLead, sub: 'Everything that needs a person, once each. George suggests what to do; a person approves, owns and closes each task. Nothing here is sent to a machine.',
     actions: '<button type="button" class="btn" id="wkAddBtn" aria-expanded="false" aria-controls="wkAdd">Add a task</button>' })}
 <form id="wkAdd" class="wk-add" hidden><label>What needs doing <input name="title" maxlength="160" required autocomplete="off"></label>
 <label>Owner <input name="owner" maxlength="80" autocomplete="off" placeholder="Name or team"></label><label>Due <input name="due" type="date"></label>

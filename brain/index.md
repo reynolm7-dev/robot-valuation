@@ -50,3 +50,4 @@
 - [[demo-examples]]
 - [[readers]]
 - [[register]]
+- [[workspaces]]

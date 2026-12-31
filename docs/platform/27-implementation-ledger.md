@@ -210,8 +210,28 @@ Undo: run `quotes.sql` and `plan.sql` as they were, then drop the three `monitor
 
 The Today page moved to its own file, loaded when opened, to keep the start within its budget (160 KB of 165).
 
+## Slice 9: the four workspaces (31 December 2026, built, switched off)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| UX-WS-1 to 4, 6 and 7 | UI-00, UI-02 | `site/app/workspaces.js` (menus, and the workspace each address belongs to), `workspace-bar.js`, `workspace-page.js` | `tools/checks/pages/workspaces.cjs` at 375, 768 and 1,440 px, four demos and one customer's site | Verified in the demos and on a test customer's site |
+| UX-WS-5, what a person may open | the same | none | none | Blocked: waits for roles |
+| Command's first page, from figures already held | UI-00 | `site/app/business-page.js` | the same check, against Financials and Approvals | Verified in the demos |
+
+**Decisions**
+- `HALBERD_WORKSPACES=1` builds with them. Off, which is the default, the built site holds none of this code.
+- A menu lists only pages that work on that site. Suppliers, Customers, Engineering, Projects, Templates, Integrations and Sites are not listed, because they do not exist.
+- Every earlier address still works. Tasks is called Inbox, Stock is Materials and Readers is Data health when the switch is on.
+- The last workspace is remembered on the device, not on the account.
+
+**Gaps**
+- The inbox still has its earlier groups. Slice 10 changes them.
+- A menu hides nothing by role. It is not access control.
+
+**To go back**: build without the switch.
+
 ## Next step
 
 1. Slices 7 and 8 on the live site, once approved. Slice 7 also changes the live database.
-2. The four workspaces, behind a build switch that stays off on the live site. UI-01 and UI-02 were approved for this on 31 December 2026.
-3. Then: the inbox and one freshness rule; holds that stop work; roles made safe; customers and the job record; the right person at each step.
+2. The four workspaces: the owner turns them on when ready.
+3. Next to build: the inbox's six groups and one freshness rule. Then holds that stop work; roles made safe; customers and the job record; the right person at each step.

@@ -261,7 +261,7 @@ export async function modulePage(arg = '', sub, keepAt = null, focus = null) {
   if (tab === 'register') { const [m, gateway] = await Promise.all([import('./register-page.js'), gatewayFiles()]); if (location.hash === hash) await m.registerPage(sub, { subnav: subnav(tab), gateway, sec, table, row, when, keep, keepAt, focus }); return; }
   const v = tab === 'alerts' ? alertsView() : tab === 'machines' ? machinesView(gateway) : tab === 'team' ? await teamView() : readingsView(gateway);
   if (location.hash !== hash) return;
-  page(`${pageHead({ title: 'Readers', lead: v.lead, sub: tab === '' || tab === 'machines' ? 'The programs in your factory that read the machines and send what they read.' : '', status: data.demo ? '<span class="prov simulated">Simulated</span>' : '',
+  page(`${pageHead({ title: __WORKSPACES__ ? 'Data health' : 'Readers', lead: v.lead, sub: tab === '' || tab === 'machines' ? 'The programs in your factory that read the machines and send what they read.' : '', status: data.demo ? '<span class="prov simulated">Simulated</span>' : '',
     actions: '<a class="btn secondary" href="#/connections">Connections</a>' })}
 ${subnav(tab)}
 <div class="rd">${v.body}</div>`, 'readers', 'wide', keepAt);

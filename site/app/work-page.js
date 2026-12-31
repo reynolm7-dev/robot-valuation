@@ -62,9 +62,11 @@ export const soFar = () => inboxRead.whole() ? '' : '<span data-sofar> so far</s
 export function markWaiting(c) {
   const el = document.getElementById('railTasksN');
   if (!el) return;
-  if (!inboxRead.whole()) { el.hidden = true; el.textContent = ''; el.closest('a')?.setAttribute('aria-label', 'Tasks'); return; }
+  const NAME = __WORKSPACES__ ? 'Inbox' : 'Tasks';
+  if (__WORKSPACES__ && document.body.classList.contains('choosing')) return;   // the choice of workspace counts nothing
+  if (!inboxRead.whole()) { el.hidden = true; el.textContent = ''; el.closest('a')?.setAttribute('aria-label', NAME); return; }
   el.hidden = !c.total; el.textContent = c.total ? String(c.total) : '';
-  el.closest('a')?.setAttribute('aria-label', c.total ? `Tasks: ${countsText(c)}` : 'Tasks');
+  el.closest('a')?.setAttribute('aria-label', c.total ? `${NAME}: ${countsText(c)}` : NAME);
 }
 
 // Someone takes on an item of the inbox, from any page: one task for it, saved at once. A problem nobody has confirmed yet asks

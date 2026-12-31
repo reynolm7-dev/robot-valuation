@@ -15,9 +15,12 @@ import { workState, markWaiting, inboxRead, soFar } from './work-page.js';
 import { standingOf, checkingOf, currentWork } from './engine/inbox.js';
 import { issueKey, findingHref } from './engine/steps.js';
 const workPage = lazyPage(() => import('./tasks-page.js'), 'workPage');
+// The four workspaces (workspaces.js), in a build with HALBERD_WORKSPACES=1 only: without it none of this is in the app.
+const SPACE_ROUTES = __WORKSPACES__ ? { workspaces: lazyPage(() => import('./workspace-page.js'), 'spacesPage'), business: lazyPage(() => import('./business-page.js'), 'businessPage') } : {};
 const connectionsPage = lazyPage(() => import('./connections-page.js'), 'connectionsPage');
 import { modulesFor, moduleOf } from './modules.js';
 import './tip.js';
+import { buildSpaces, frameFor, landing } from './workspace-bar.js';
 import { mark } from './marks.js';
 import { kpi, kpis, kspark } from './kpi.js';
 export { mark };
@@ -98,6 +101,7 @@ export const page = (html, tab, cls = '', keep = null) => {
   document.body.classList.toggle('wideapp', cls === 'wide');
   // Older pages sit under the section of the command centre they belong to.
   const rail = { plan: 'map', line: 'map', home: 'overview', robots: 'fleet', jobs: 'production', parts: 'production', money: 'financials', notes: 'maintenance', apps: 'settings', worklog: 'fleet', scorecard: 'intelligence', explore: 'intelligence', periods: 'intelligence', analytics: 'intelligence', why: 'safety' }[tab] || tab;
+  if (__WORKSPACES__) frameFor(); else {
   const group = groupOf(rail);
   document.querySelectorAll('#tabs a[data-tab]').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === group?.key));
   document.querySelectorAll('#tabs a[data-page]').forEach(a => a.toggleAttribute('aria-current', a.dataset.page === rail));
@@ -105,6 +109,7 @@ export const page = (html, tab, cls = '', keep = null) => {
     if (here && !g.classList.contains('open')) { railOpen(g, true); g.dataset.auto = '1'; } else if (!here && g.dataset.auto) { railOpen(g, false); delete g.dataset.auto; } });
   crumbs(rail, group);
   sectionTabs(rail, group);
+  }
   const after = y != null && document.querySelector(keep);
   if (after) scrollBy(0, after.getBoundingClientRect().top - y); else scrollTo(0, 0);
   // A new address moves focus to the page title, so keyboard and screen reader users start at the top of the new page.
@@ -128,6 +133,8 @@ const RAIL_GROUPS = [
 const pageHref = k => k === 'agent' ? '#/agent/new' : `#/${k}`;
 // The newer pages (modules.js) this site can use join their section once its data is in.
 function addModules(data) {
+  if (__WORKSPACES__) return;
+ 
   for (const m of modulesFor(data)) { const g = RAIL_GROUPS.find(x => x.key === m.group); if (!g.pages.some(([k]) => k === m.key)) g.pages.push([m.key, m.label]); }
   document.querySelectorAll('#tabs .railgrp').forEach(railPages);
 }
@@ -539,7 +546,7 @@ function drawAgain() {
 // Its code and records are as large as a page's, so a page that isn't mainly a list of them has a few seconds to itself first.
 let areas = null, areasOf = null, areasIn = null, countOf = null, areasT = 0;   // areasIn: the site whose areas have loaded, or could not be; countOf: whose count is whole
 inboxRead.whole = () => !!state.data && countOf === state.data;
-const LISTS = /^#\/(overview|today|tasks|approvals)\b/;
+const LISTS = /^#\/(overview|today|tasks|approvals|business)\b/;
 function askAreas() { clearTimeout(areasT); if (state.data && areasOf !== state.data) areasT = setTimeout(loadAreas, /^#\/(today|tasks|approvals)\b/.test(location.hash) ? 0 : 4000); }
 function loadAreas() {
   const data = state.data; areasOf = data;
@@ -792,7 +799,7 @@ export class Moved extends Error {}
 // Most pages live in app-pages.js, fetched the first time one of them opens.
 const AP = name => async (...a) => (await still(import('./app-pages.js')))[name](...a);
 async function georgePage(a) { const { agentPage } = await still(import('./agent-page.js')); const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }
-const ROUTES = { findings: () => findingsPage(), finding: id => findingPage(id), tasks: () => { const kit = agentKit(); return workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, box: siteInbox, busy }); }, agent: georgePage, george: georgePage, investigation: async id => { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: AP('analyticsPage'), ...CMD, today: homePage, notes: AP('notesPage'), money: AP('moneyPage'), scorecard: AP('scorecardPage'), rules: AP('rulesPage'), timeline: AP('timelinePage'), job: AP('jobPage'), explore: AP('explorePage'), home: to('#/overview'), jobs: AP('jobsPage'), apps: AP('appsPage'), shifts: AP('shiftsPage'), compare: () => { location.replace('#/explore'); }, tv: AP('tvPage'), why: AP('whyPage'), robots: AP('robotsPage'), robot: AP('robotPage'), line: AP('linePage'), plan: () => { location.replace('#/line'); }, weeks: AP('weeksRoute'), parts: AP('partsPage'), reports: AP('reportsPage'), report: AP('reportPage'), settings: AP('settingsPage'), connect: AP('connectPage'), connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: AP('accountPage'), factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id, demo: !!state.data?.demo, page, pageHead }), handover: AP('handoverPage'), journal: AP('weeksRoute'), history: AP('weeksRoute'), month: AP('monthPage'), trial: AP('trialPage'), dayone: AP('dayOnePage'), machine: AP('machineRoute'), system: () => systemPage({ page, pageHead, mark }) };
+const ROUTES = { findings: () => findingsPage(), finding: id => findingPage(id), tasks: () => { const kit = agentKit(); return workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, box: siteInbox, busy }); }, agent: georgePage, george: georgePage, investigation: async id => { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: AP('analyticsPage'), ...CMD, today: homePage, notes: AP('notesPage'), money: AP('moneyPage'), scorecard: AP('scorecardPage'), rules: AP('rulesPage'), timeline: AP('timelinePage'), job: AP('jobPage'), explore: AP('explorePage'), home: to('#/overview'), jobs: AP('jobsPage'), apps: AP('appsPage'), shifts: AP('shiftsPage'), compare: () => { location.replace('#/explore'); }, tv: AP('tvPage'), why: AP('whyPage'), robots: AP('robotsPage'), robot: AP('robotPage'), line: AP('linePage'), plan: () => { location.replace('#/line'); }, weeks: AP('weeksRoute'), parts: AP('partsPage'), reports: AP('reportsPage'), report: AP('reportPage'), settings: AP('settingsPage'), connect: AP('connectPage'), connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: AP('accountPage'), factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id, demo: !!state.data?.demo, page, pageHead }), handover: AP('handoverPage'), journal: AP('weeksRoute'), history: AP('weeksRoute'), month: AP('monthPage'), trial: AP('trialPage'), dayone: AP('dayOnePage'), machine: AP('machineRoute'), system: () => systemPage({ page, pageHead, mark }), ...SPACE_ROUTES };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;
@@ -856,11 +863,12 @@ let railLabel = () => {};
 function navFor(name) {
   let pref = ''; try { pref = localStorage.getItem('halberd-nav') || ''; } catch (x) {}
   const root = document.documentElement, floor = name === 'overview';
+  if (__WORKSPACES__) { root.classList.toggle('withgeorge', GEORGE.includes(name)); return; }
   root.classList.toggle('onfloor', floor); root.classList.toggle('withgeorge', GEORGE.includes(name));
   root.classList.toggle('navwide', pref === 'wide' || (pref !== 'narrow' && !floor));
   railLabel();
 }
-buildRail();
+if (__WORKSPACES__) buildSpaces({ state, route, askGeorge, count: () => { if (state.data) waitingCount(); } }); else buildRail();
 
 // A page of modules.js, if this site can use it.
 const modulePage = name => { const m = moduleOf(name); return m && modulesFor(state.data).includes(m) && (async (...a) => (await still(m.load())).modulePage(...a)); };
@@ -873,6 +881,7 @@ async function route() {
   }
   state.lastHash = location.hash; news = false;   // this draw has whatever came before it
   say('');
+  if (__WORKSPACES__ && /^#?\/?$/.test(location.hash)) { location.replace(landing(state.data)); return; }
   const [, rawName = 'agent', rawArg, sub] = location.hash.split('/');
   const name = rawName.split('?')[0] || 'agent', arg = rawArg?.split('?')[0];
   document.body.classList.toggle('tvmode', name === 'tv'); if (name !== 'tv') tvStop();
@@ -897,7 +906,7 @@ function lensRow(name, arg) {
   document.body.classList.toggle('lensview', on);
   if (!on || $('page').querySelector('.lensrow')) return;
   const cr = $('page').querySelector(':scope > nav[aria-label="Breadcrumb"]');
-  (cr || $('page')).insertAdjacentHTML(cr ? 'afterend' : 'afterbegin', `<nav class="lensrow" aria-label="Lenses"><span class="lensrow-l">${[['overview', 'Overview'], ...LENS_PAGES].map(([k, w]) => `<a href="#/${k}"${k === name ? ' aria-current="page"' : ''}>${w}</a>`).join('')}</span>
+  (cr || $('page')).insertAdjacentHTML(cr ? 'afterend' : 'afterbegin', `<nav class="lensrow" aria-label="Lenses"><span class="lensrow-l">${__WORKSPACES__ ? '' : [['overview', 'Overview'], ...LENS_PAGES].map(([k, w]) => `<a href="#/${k}"${k === name ? ' aria-current="page"' : ''}>${w}</a>`).join('')}</span>
 <a class="lensrow-floor" href="#/overview?lens=${name}">Show on the floor</a></nav>`);
 }
 
@@ -956,7 +965,7 @@ const authPane = up => { $('signInPane').hidden = up; $('signUpPane').hidden = !
 $('toSignUp').onclick = () => authPane(true);
 $('toSignIn').onclick = () => authPane(false);
 $('signInForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
-  busy(e.submitter, async () => { await signIn(f.get('email'), f.get('password')); location.hash = '#/overview'; location.reload(); }); };
+  busy(e.submitter, async () => { await signIn(f.get('email'), f.get('password')); location.hash = __WORKSPACES__ ? '#/' : '#/overview'; location.reload(); }); };
 $('signUpForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
   busy(e.submitter, async () => {
     await signUp(f.get('email'), f.get('password'), { full_name: f.get('full_name'), company: f.get('company'), role: f.get('role') }, here);
@@ -967,7 +976,7 @@ $('forgot').onclick = e => { const email = $('signInForm').email.value;
   if (!email) { say('Type your email above first, then press "Forgot your password?" again.', true); return; }
   busy(e.target, async () => { await resetPassword(email, here); say('If that email has an account, a link to set a new password is on its way.'); }); };
 $('setPasswordForm').onsubmit = e => { e.preventDefault();
-  busy(e.submitter, async () => { await setPassword(new FormData(e.target).get('password')); say('Password saved.'); location.hash = '#/overview'; location.reload(); }); };
+  busy(e.submitter, async () => { await setPassword(new FormData(e.target).get('password')); say('Password saved.'); location.hash = __WORKSPACES__ ? '#/' : '#/overview'; location.reload(); }); };
 
 start().catch(e => { console.error(e); say(e.message, true); if (!session() && !isDemo) show('signInView'); });
 
