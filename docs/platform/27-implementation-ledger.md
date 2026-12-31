@@ -17,7 +17,7 @@ numbers and dates, in our own words. A screen that exists is not evidence. Updat
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
-| CDD-2, a new controller keeps one machine and one history | WP00-02, 31 Dec 2026 | `monitor/register.mjs`, `supabase/register.sql`, `site/app/register-page.js` | `monitor/register.test.mjs`, `supabase/tests/register.test.sql`, `tools/checks/pages/register.cjs` | Verified, not live |
+| CDD-2, a new controller keeps one machine and one history | WP00-02, 31 Dec 2026 | `monitor/register.mjs`, `monitor/register-change.mjs`, `supabase/register.sql`, `site/app/register-page.js` | `monitor/register.test.mjs`, `supabase/tests/register.test.sql`, `tools/checks/pages/register.cjs` | Verified, not live |
 | CDD-3, a move keeps the ID and the old place | WP00-02 | the same | the same | Verified, not live |
 | CDD-6, a state not on the list cannot be saved | WP00-02 | `supabase/register.sql`, `supabase/records.sql` | `register.test.sql`, `records.test.sql` | Verified for machines and records, not live. Other states: not mapped yet |
 | ICD-5, readings from an unknown machine wait for a person | WP00-03, 31 Dec 2026 | `placeReadings`, `waiting` in `monitor/register.mjs`; the inbox item in `site/app/needs-readers.js` | the three above | Verified, not live. See the 7 days below |

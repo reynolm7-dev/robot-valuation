@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { change, resolve, placeReadings, waiting, attention, newMachineId, STATES } from './register.mjs';
+import { resolve, placeReadings, waiting, attention } from './register.mjs';
+import { change, newMachineId, STATES } from './register-change.mjs';
 import { demoRegister } from './register-demo.mjs';
 import { demoSite } from './demo-site.mjs';
 import { demoFiles } from './readers.mjs';

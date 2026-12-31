@@ -1,7 +1,8 @@
 // app engine
 // The demo's register of machines, simulated: every robot under its own serial number, so no figure on any page moves. One robot has had
 // an earlier controller and one has moved, both long before the demo's readings. The last machine the gateway reads is left waiting.
-import { change, CONTROLLER } from './register.mjs';
+import { CONTROLLER } from './register.mjs';
+import { change } from './register-change.mjs';
 
 const DAY = 86400, LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 // The same made-up ID each time, so a link to it goes on working.

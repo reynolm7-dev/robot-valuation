@@ -1,6 +1,7 @@
-// The same changes put to the demo's rules (monitor/register.mjs) and to the database (register.sql): both must allow and refuse
+// The same changes put to the demo's rules (monitor/register-change.mjs) and to the database (register.sql): both must allow and refuse
 // the same ones, in the same words, and end with the same register.  sql: prints the SQL.  check: reads what it answered.
-import { change, resolve } from '../../monitor/register.mjs';
+import { resolve } from '../../monitor/register.mjs';
+import { change } from '../../monitor/register-change.mjs';
 const H = 3600, now = Math.floor(Date.now() / 1000), t = n => now - n * H, c = (name, more = {}) => ({ do: 'link', source: 'controller', name, ...more });
 const add = (...machines) => ({ do: 'add', machines }), w = (name, link, more = {}) => ({ name, link: link && { source: 'controller', name: link }, ...more });
 // m: which machine, by the order they were added.

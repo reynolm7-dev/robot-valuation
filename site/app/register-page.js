@@ -1,11 +1,12 @@
 // The register of machines (#/readers/register, and #/readers/register/<its ID> for one). Each machine has Halberd's own ID; what
-// the readers call it is linked to that ID for a time. Rules: engine/register.js in a demo, supabase/register.sql on a real site.
+// the readers call it is linked to that ID for a time. Rules: engine/register-change.js in a demo, supabase/register.sql on a real site.
 // The demo's changes stay in this browser. Nothing here sends anything to a machine.
 import { page, pageHead, state, say, busy, num, words, useData } from './app.js';
 import { mark } from './marks.js';
 import { esc, rpc } from './api.js';
 import { placeSite, logActivity } from './data.js';
-import { change, waiting, placeNow, openLink, CONTROLLER } from './engine/register.js';
+import { waiting, placeNow, openLink, CONTROLLER } from './engine/register.js';
+import { change } from './engine/register-change.js';
 import { onFactoryClock } from './engine/business.js';
 import { tz, now } from './needs-readers.js';
 

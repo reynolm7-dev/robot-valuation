@@ -1,6 +1,7 @@
 # Register of machines
 
-`#/readers/register`. Rules: `monitor/register.mjs`; the same rules in `supabase/register.sql`, held together by
+`#/readers/register`. Reading: `monitor/register.mjs`, which loads at the start of the app, so keep it small (start-up
+budget). Changing: `monitor/register-change.mjs`; the same rules in `supabase/register.sql`, held together by
 `supabase/tests/register-same.mjs`. Change both. Status and gaps: `docs/platform/27-implementation-ledger.md`.
 
 - Pages and settings are keyed by a machine's `alias` (its first serial number), not its Halberd ID. `placeReadings` puts the alias in

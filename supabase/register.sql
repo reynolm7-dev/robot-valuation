@@ -1,5 +1,5 @@
 -- The register of machines: each machine's own Halberd ID, given once and never used again, and what the readers have called
--- it. Run after records.sql and before team.sql. Safe to re-run. Rules and names are those of monitor/register.mjs.
+-- it. Run after records.sql and before team.sql. Safe to re-run. Rules and names are those of monitor/register-change.mjs.
 --
 -- * A serial number belongs to a controller, which can be replaced. So it is linked to a machine for a time, not used as its
 --   ID: a new controller or a move keeps one history, and a new machine starts its own.

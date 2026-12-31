@@ -47,7 +47,7 @@ async function demo(b, width, height) {
 }
 
 async function real(b, base) {
-  const { change } = await import('../../../monitor/register.mjs');
+  const { change } = await import('../../../monitor/register-change.mjs');
   // Two robots; the second one's last days came from another controller.
   const site = await STAGES.answered(), serial = '20225300417', other = '20235300102', now = Math.max(...site.hours.map(h => Date.parse(h.periodTo))) / 1000, cut = now - 5 * 86400;
   const swapped = site.hours.map(h => h.robot.serial === serial && Date.parse(h.periodFrom) / 1000 >= cut ? { ...h, robot: { ...h.robot, serial: 'NEW900' } } : h);
