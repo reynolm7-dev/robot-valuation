@@ -13,4 +13,4 @@ budget). Changing: `monitor/register-change.mjs`; the same rules in `supabase/re
 - The app opens no real site if `monitor_list_machines` fails: any new database needs register.sql before this app.
 - The functions on the live database have no comment lines, so compare them with the files after taking those out.
 - `monitor_robot_known` (alerts.sql) is the one rule for a robot's name in SQL; `nameOf` in the app is its twin. Change both.
-- rules.sql and api.sql need alerts.sql first. The `service_role` key has no table access on the live database unless a file grants it.
+- rules.sql and api.sql need alerts.sql first. The `service_role` key has no table access on the live database except what online.sql, sites.sql and register.sql grant.

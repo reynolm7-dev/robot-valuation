@@ -80,7 +80,7 @@ A first reading of the code against the requirements that have wording. Rows mar
 | VT-MS and FT tests | Titles only: no steps to run yet | Blocked |
 | The numbers reserved for subsystems 02 to 11 | About 1,577 numbers with no wording. Nothing is claimed against them | Blocked |
 
-## Slice 3: one name in alerts, reports and the API (31 December 2026, not live)
+## Slice 3: one name in alerts, reports and the API (31 December 2026, live)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
@@ -92,12 +92,14 @@ A first reading of the code against the requirements that have wording. Rows mar
   new name or a new controller sends nothing twice.
 - A site with several robots now gets one weekly report each. Before, their hours were added together in one.
 - Found on the way: Halberd's reporting key could not read any table on the live database, so the weekly report could not be made
-  there. The key now reads uploads, names and the register, and saves reports, and nothing else. This waits for the live database too.
+  there. The key now reads uploads, names and the register, and saves reports, and nothing else.
 
-**To go live**: run `online.sql`, `sites.sql`, `register.sql`, `alerts.sql`, `rules.sql` and `api.sql` changes, then the site.
+**Live**: the database functions match these files, and were tried there on a made-up site, then undone. No report has been made from
+a real site yet.
+
 **To go back**: run the earlier `alerts.sql`, `rules.sql` and `api.sql`. No stored data changes.
 
 ## Next step
 
-1. Put slice 3 live, which needs a go-ahead. Then gaps inside a busy site on the other pages (CDD-4).
+1. Gaps inside a busy site on the other pages (CDD-4).
 2. Nothing else is approved before 3 February 2027. The redesign's first phase waits for its two page specifications to be approved.
