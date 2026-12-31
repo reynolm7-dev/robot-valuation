@@ -141,7 +141,7 @@ function addModules(data) {
 const groupOf = rail => RAIL_GROUPS.find(g => g.pages.some(([k]) => k === rail));
 function sectionTabs(rail, group) {
   if (!state.data || !group || group.pages.length < 2) return;
-  const html = `<nav class="sectabs" aria-label="${esc(group.label)}">${group.pages.map(([k, t]) => `<a href="${pageHref(k)}"${k === rail ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>`;
+  const html = `<nav class="sectabs${group.key === 'records' ? ' keep' : ''}" aria-label="${esc(group.label)}">${group.pages.map(([k, t]) => `<a href="${pageHref(k)}"${k === rail ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>`;
   const bc = $('page').querySelector(':scope > nav[aria-label="Breadcrumb"]');
   if (bc) bc.insertAdjacentHTML('afterend', html); else $('page').insertAdjacentHTML('afterbegin', html);
   // On a phone the row is wider than the screen: bring the page you are on into view.
@@ -902,11 +902,13 @@ async function route() {
 // same lens on the floor. Their figures are open type, not tiles (app.css, body.lensview).
 const LENS_PAGES = [['fleet', 'Fleet'], ['production', 'Production'], ['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials']];
 function lensRow(name, arg) {
+  // A page of Records keeps the Records bar over it, and has only the way back to the floor here.
+  const own = $('page').querySelector(':scope > .sectabs.keep');
   const on = !arg && LENS_PAGES.some(([k]) => k === name) && !!state.data;
   document.body.classList.toggle('lensview', on);
   if (!on || $('page').querySelector('.lensrow')) return;
-  const cr = $('page').querySelector(':scope > nav[aria-label="Breadcrumb"]');
-  (cr || $('page')).insertAdjacentHTML(cr ? 'afterend' : 'afterbegin', `<nav class="lensrow" aria-label="Lenses"><span class="lensrow-l">${__WORKSPACES__ ? '' : [['overview', 'Overview'], ...LENS_PAGES].map(([k, w]) => `<a href="#/${k}"${k === name ? ' aria-current="page"' : ''}>${w}</a>`).join('')}</span>
+  const cr = own || $('page').querySelector(':scope > nav[aria-label="Breadcrumb"]');
+  (cr || $('page')).insertAdjacentHTML(cr ? 'afterend' : 'afterbegin', `<nav class="lensrow${own ? ' lensrow-only' : ''}" aria-label="Lenses"><span class="lensrow-l">${__WORKSPACES__ || own ? '' : [['overview', 'Overview'], ...LENS_PAGES].map(([k, w]) => `<a href="#/${k}"${k === name ? ' aria-current="page"' : ''}>${w}</a>`).join('')}</span>
 <a class="lensrow-floor" href="#/overview?lens=${name}">Show on the floor</a></nav>`);
 }
 

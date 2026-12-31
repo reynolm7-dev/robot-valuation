@@ -613,7 +613,7 @@ label.check input { width: 18px; height: 18px; margin: 0 }
 .iconbtn { display: inline-grid; place-items: center; width: var(--ctl-h); height: var(--ctl-h); min-height: 0; padding: 0; cursor: pointer; background: transparent; color: var(--ink); border: 1px solid var(--hairline); border-radius: var(--radius-sm) }
 .iconbtn:hover { background: var(--accent-wash); border-color: var(--accent); color: var(--accent) }
 @media (min-width: 1280px) {
-  :root.navwide body:has(.rail:not([hidden])) .sectabs { display: none }
+  :root.navwide body:has(.rail:not([hidden])) .sectabs:not(.keep) { display: none }
 }
 .onfloor .sectabs { display: none }
 
@@ -1993,7 +1993,8 @@ a.mdef { text-decoration: underline dotted }
 .lensrow-l a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent) }
 .lensrow-floor { white-space: nowrap }
 body.lensview #page .fsec { margin: 18px 0 6px }
-body.lensview #page>.sectabs { display: none }
+body.lensview #page>.sectabs:not(.keep) { display: none }
+.lensrow-only { border: 0; padding: 0; margin: 0 0 8px }
 @media (max-width: 560px) {
   .lensrow { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none }
   .lensrow-l { flex-wrap: nowrap; gap: 9px; white-space: nowrap }

@@ -30,3 +30,4 @@
 - A check works out "this month" and "last month" from the clock: December 2026 written into the profit check would have stopped every release from 1 January 2027.
 - Before writing a new file, look whether its name is taken: `monitor/steps.mjs` was overwritten once and had to come back from git.
 - On the live site a page's code comes slower than here, so a page left before it came drew over the next one. `still()` in `app.js` stops that; `tools/checks/late.cjs` holds the code back to test it. A check that passes here and fails live: look for what draws, and when.
+- A page keeps the bar of the section it belongs to. Maintenance, Safety and Financials belong to Records, so the Records bar (`.sectabs.keep`) stays over them at every width; only Overview, Fleet and Production have the row of six lenses. A bar that changes when you press it hides the other pages. `lensrow.cjs` presses through all nine from the bar itself.
