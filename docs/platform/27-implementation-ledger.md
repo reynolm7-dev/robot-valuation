@@ -66,7 +66,7 @@ A first reading of the code against the requirements that have wording. Rows mar
 | MSR-009, planned, forecast, actual and estimate apart | `monitor/metrics.mjs`, marks in the app | Partial |
 | MSR-010, scheduling limits | Shifts and planned time only | Partial |
 | MSR-011, work done is recorded | Records built, not live for real sites | Partial |
-| MSR-012, design revisions | `supabase/drawings.sql`, `monitor/drawing.mjs` (slice 6) | Partial: on a work branch, works in the demos and on a test database; the file itself is not kept |
+| MSR-012, design revisions | `supabase/drawings.sql`, `monitor/drawing.mjs` (slice 6) | Partial: works in the demos and on a test database; the file itself is not kept |
 | MSR-013, templates never overwrite | | Missing |
 | MSR-014, George answers from evidence and only what you may see | Answers name their source; permissions wait for roles | Partial |
 | MSR-015, consequential actions approved | `monitor/approvals.mjs`; enforced by the database only once roles are live | Partial |
@@ -148,7 +148,7 @@ a real site yet.
 
 **To go back**: drop the functions of `quotes.sql` and its three tables. An order made from a quote stays an ordinary order.
 
-## Slice 6: drawing revisions (31 December 2026, on a work branch, not live)
+## Slice 6: drawing revisions (31 December 2026, live in the demos)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
@@ -160,12 +160,12 @@ Gaps:
 - Halberd keeps where a file is, not the file: the private file store of WP00-01 is not built.
 - A drawing typed by hand on a quote is allowed, and the page says it can't be checked. A drawing whose name matches no part does not reach the plan.
 - No change request record: a revision says what changed, and who sent, approved, replaced or withdrew it.
-- With roles on, whoever saved a revision may also approve it. No signed-in member has used it on the live database.
+- With roles on, whoever saved a revision may also approve it. The live functions match the tested ones, and a trial there, undone at once, stopped a quote on a replaced revision; no signed-in member has used it yet.
 
 Undo: run `quotes.sql` and `plan.sql` as they were, then drop the three `monitor_drawing*` tables and their functions. No other table changes.
 
 ## Next step
 
-1. Slice 6 on the live database and site, once approved: `drawings.sql`, then `plan.sql` and `quotes.sql` again, then the push.
+1. The next gap in plans 01 to 11: the steps an order goes through (routings), then roles.
 2. A decision: whether hours no reading came for keep counting as not running in uptime, utilisation, OEE and downtime cost.
 3. Plans 01 to 11 are approved to build from 31 December 2026. The redesign's first phase still waits for its two page specifications to be approved.
