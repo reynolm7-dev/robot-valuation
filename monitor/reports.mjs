@@ -23,10 +23,11 @@ const pl = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const low = s => s && !s.startsWith('Halberd') ? s[0].toLowerCase() + s.slice(1) : s;
 const list = names => names.length < 2 ? names[0] || '' : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-const dates = tz => ({
-  day: t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, day: 'numeric', month: 'long', year: 'numeric' }),
-  short: t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz, day: 'numeric', month: 'short' }),
-});
+// One formatter for each time zone and form, kept: making one costs far more than using it, and a report dates every hour.
+const FORMS = { day: { day: 'numeric', month: 'long', year: 'numeric' }, short: { day: 'numeric', month: 'short' } }, made = new Map();
+const formatter = (tz, form) => { const k = `${form}|${tz}`; return made.get(k) || made.set(k, new Intl.DateTimeFormat('en-IE', { timeZone: tz, ...FORMS[form] })).get(k); };
+const write = (tz, form) => t => Number.isFinite(+t) ? formatter(tz, form).format(t * 1000) : 'Invalid Date';
+const dates = tz => ({ day: write(tz, 'day'), short: write(tz, 'short') });
 
 // Which days a pilot report covers. A real trial: the first four weeks from the first reading. The demo, and a site whose
 // first days are no longer held, show the last four weeks and say so.
