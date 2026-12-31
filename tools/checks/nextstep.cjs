@@ -276,6 +276,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   ok((await solid(q, '#page')).join() === 'Make a task', 'and its own page asks for the next step, once', await solid(q, '#page')); await q.click('#page .nstep'); await q.waitForTimeout(400); ok(await text(q, '#page .nstep') === 'Mark done', 'which is then to finish it');
   });
   await go(q, 'overview'); await q.evaluate(() => { const has = new Set([...document.querySelectorAll('#ovMargin [data-pick]')].map(e => e.dataset.pick)); [...document.querySelectorAll('#ovFloor .fv-item')].find(e => !has.has(e.dataset.id) && !/Act now|Watch|Service|due/i.test(e.getAttribute('aria-label'))).dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await q.waitForSelector('#ovCard');
+  await q.mouse.move(0, 0); await q.waitForTimeout(300);   // a button under the pointer has another colour
   ok((await solid(q, '#ovCard')).join() === 'Open the full record', 'one at its normal opens its record', await solid(q, '#ovCard'));
   // ---- What the last review found ------------------------------------------------------------------------------------------
   // Saves that take their time, so someone can move on before one is done. slow(): from now on, each takes this long.
