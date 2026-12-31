@@ -72,7 +72,7 @@ A first reading of the code against the requirements that have wording. Rows mar
 | MSR-015, consequential actions approved | `monitor/approvals.mjs`; enforced by the database only once roles are live | Partial |
 | MSR-016 to MSR-020 | | Deferred |
 | CDD-1, every table and kind of record has one owner | Listed in `monitor/owners.test.mjs`, which fails on a new one nobody owns. The private data dictionary has `monitor_plans` and `monitor_reservations`; the three quote tables are to be added | Verified |
-| CDD-4, an empty value never shows as 0 | `tools/checks/trial-site.cjs`: every page of a site with no robot, and every page of a busy site with gaps (one weekday lost for both robots, one robot silent for its last four days). `monitor/{scorecard,anomaly,business,signals,explain,orderplan}.test.mjs` for the arithmetic | Verified on the reference site for days. Inside a longer period, a robot's missing hours still count as not running, as the uptime definition says; Periods and Scorecard now say how many there were |
+| CDD-4, an empty value never shows as 0 | `tools/checks/trial-site.cjs`: every page of a site with no robot, and every page of a busy site with gaps (one weekday lost for both robots, one robot silent for its last four days). `monitor/{scorecard,anomaly,business,signals,explain,orderplan}.test.mjs` for the arithmetic | Verified on the reference site for days. Planned hours with no reading are left out of longer periods too: see slice 8 |
 | CDD-5, a hundred lines add up in any order | `monitor/quote.test.mjs`: a hundred lines in 200 orders, whole cents only | Verified |
 | ICD-1, ICD-2 | Data check slice | Verified |
 | ICD-4, a day cut off loses and repeats nothing | `monitor/offline-day.test.mjs`: 24 simulated hours, with a restart and three lost answers. Still to run for a real day with a real reader | Verified on a simulated clock |
@@ -192,8 +192,26 @@ Undo: run `quotes.sql` and `plan.sql` as they were, then drop the three `monitor
 
 **To go back**: run `plan.sql` as it was, then drop `monitor_step_reports` and its two functions. No other table changes.
 
+## Slice 8: hours with no readings left out (31 December 2026, built, not live)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| Plan 03, a share is never worked out on hours nobody read | plan 03 | `tally`, `fleetTally` in `monitor/scorecard.mjs`; `metrics.mjs`, `model.mjs`, `why.mjs`, `dayone.mjs`, `george.mjs`, `shifts.mjs` | `{scorecard,metrics,model,why,dayone,george,shifts}.test.mjs` | Verified on test data |
+| Each page with these figures says how many hours are missing | the same | `unreadNote` on Overview, Fleet, Today, Line, Intelligence, Periods, Scorecard and a robot's page | `TRIAL_ONLY=gappy` in `trial-site.cjs` | Verified on the reference site with gaps |
+
+**Decisions**
+- Planned hours with no reading are left out of uptime, utilisation, OEE and downtime cost (decided by the owner, 31 December 2026).
+- Hours outside the plan with no reading stay on the clock as not running, because a cell switched off for the night sends nothing.
+- The demos have no missing planned hours, so their figures do not change.
+
+**Gaps**
+- Halberd cannot tell a robot that was switched off in planned time from a reader that failed. Its uptime can look better than it was. The missing hours are shown beside the figure, and the silent reader stays in the inbox.
+- Not checked on a real factory's data.
+
+The Today page moved to its own file, loaded when opened, to keep the start within its budget (160 KB of 165).
+
 ## Next step
 
-1. Slice 7 on the live database and site, once approved. Then the next gap in plans 01 to 11: who may do what (roles).
-2. A decision: whether hours no reading came for keep counting as not running in uptime, utilisation, OEE and downtime cost.
-3. Plans 01 to 11 are approved to build from 31 December 2026. The redesign's first phase still waits for its two page specifications to be approved.
+1. Slices 7 and 8 on the live site, once approved. Slice 7 also changes the live database.
+2. The four workspaces, behind a build switch that stays off on the live site. UI-01 and UI-02 were approved for this on 31 December 2026.
+3. Then: the inbox and one freshness rule; holds that stop work; roles made safe; customers and the job record; the right person at each step.

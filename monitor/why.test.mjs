@@ -11,7 +11,7 @@ const week = k => ({ from: T0 + k * 7 * DAY, to: T0 + (k + 1) * 7 * DAY });
 
 test('lost time is what was planned and not worked; charging is planned', () => {
   assert.equal(lostIn(feed('arm', () => ({ wait: 6, off: 3 })), week(0)).lost, 5 * 8 * 9);
-  assert.deepEqual(lostIn(feed('amr', () => ({ wait: 5, fault: 2, charge: 10 })), week(0)), { planned: 2400, lost: 280, wait: 200, fault: 80 });
+  assert.deepEqual(lostIn(feed('amr', () => ({ wait: 5, fault: 2, charge: 10 })), week(0)), { planned: 2400, lost: 280, wait: 200, fault: 80, unread: 0 });
 });
 
 test('lost time by robot and by cause, this period and the one before, adds up to the same total', () => {
@@ -27,9 +27,9 @@ test('lost time by robot and by cause, this period and the one before, adds up t
   assert.equal(L.causes.reduce((n, c) => n + c.now, 0), L.now); assert.equal(L.causes.reduce((n, c) => n + c.before, 0), L.before);
 });
 
-test('time a robot was off or not connected in a shift is a cause of its own, and named time never passes what was lost', () => {
+test('time a robot was switched off in a shift is a cause of its own, and named time never passes what was lost', () => {
   const L = lostTime([feed('arm', () => ({ wait: 4, off: 6 }))], week(0), null, () => ({ rows: [{ label: 'Break', kind: 'reason', stops: 0, seconds: 1e6 }] }));
-  assert.deepEqual(L.causes.map(c => [c.label, c.now]), [['Switched off or not connected', 240], ['Break', 160]]); assert.equal(L.before, null); assert.equal(L.blind, 0);
+  assert.deepEqual(L.causes.map(c => [c.label, c.now]), [['Switched off', 240], ['Break', 160]]); assert.equal(L.before, null); assert.equal(L.blind, 0);
 });
 
 test('a robot connected during the earlier period is counted now but never compared', () => {
@@ -92,4 +92,15 @@ test('a month runs from its first day where the factory is, with the same days o
 test('the reasons given at the cell are read for the whole period, not its first week', () => {
   const seen = []; lostTime([feed('arm', () => ({ wait: 6 }))], { from: T0, to: T0 + 14 * DAY }, null, (id, from, to) => { seen.push([from, to]); return null; });
   assert.deepEqual(seen, [[T0, T0 + 14 * DAY]]);
+});
+
+test('hours no reading came for are not lost time, and say how many there were', () => {
+  const F = feed('arm', () => ({ wait: 6 })), gone = t => t >= T0 + DAY && t < T0 + 2 * DAY;   // all of Tuesday
+  F.hours = F.hours.map(h => gone(h.t) ? { ...h, work: 0, units: 0, wait: 0, off: 0, silent: true } : h);
+  const L = lostTime([F], week(0), null, () => ({ rows: [] }));
+  assert.equal(L.planned, 4 * 480); assert.equal(L.now, 4 * 48); assert.equal(L.unread, 480); assert.deepEqual(L.causes.map(c => c.label), ['No reason given']);
+  // The day itself was planned but not read, and it is never the day another is set beside.
+  const at = d => T0 + d * DAY + 12 * HOUR, o = { now: T0 + 14 * DAY, tz: 'UTC' }, tue = dayBeside([F], at(1), o), wed = dayBeside([F], at(2), o);
+  assert.equal(tue.planned, 480); assert.equal(tue.read, 0); assert.equal((wed.prev.from - T0) / DAY, 0); assert.equal(dayBeside([F], at(8), o).week, null);
+  assert.equal(worstSpell(F, { from: T0 + DAY, to: T0 + 2 * DAY }), null);
 });

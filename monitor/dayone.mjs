@@ -49,12 +49,12 @@ export function dayOneFacts(hours, cfg, win, partsPerCycle = cfg.partsPerCycle |
   const run = s => s ? (s.productiveShare || 0) * (s.poweredMinutes || 0) / 60 : 0, plan = cfg.noShifts ? null : shiftsFor(hours, cfg);
   const slots = []; for (let h = win.from; h < win.to; h += HOUR) {
     const at = shiftAt(h, cfg), name = at ? cfg.shifts[at.shift].name : null;
-    slots.push({ at: h, run: run(byHour.get(h)), planned: !!plan && plannedAt(h, plan), unattended: !!name && cfg.unattended.has(name), shift: name });
+    slots.push({ at: h, read: !!byHour.get(h), run: run(byHour.get(h)), planned: !!plan && plannedAt(h, plan), unattended: !!name && cfg.unattended.has(name), shift: name });
   }
-  const un = slots.filter(s => s.unattended && s.planned), staffed = slots.filter(s => !s.unattended && s.planned);
+  const un = slots.filter(s => s.unattended && s.planned && s.read), staffed = slots.filter(s => !s.unattended && s.planned && s.read);
   const sum = xs => xs.reduce((a, s) => a + s.run, 0);
   return {
-    plannedHours: plan ? x.plannedHours : null, producingHours: plan ? x.runningPlannedHours : x.runningHours, uptime: plan ? hd.uptime : null, runningHours: x.runningHours,
+    plannedHours: plan ? x.plannedHours : null, unreadHours: plan ? x.unreadHours : 0, producingHours: plan ? x.runningPlannedHours : x.runningHours, uptime: plan ? hd.uptime : null, runningHours: x.runningHours,
     clockHours: Math.round((win.to - win.from) / HOUR), noPlan: !plan,
     cycles: x.cycles, parts: cfg.partsPerCycle > 1 ? x.parts : null, medianCycle: median(cycles), target: cfg.target,
     stops: stops.length, stopKinds: [...kinds], stopTimes: stops.map(s => s.at), programStops,
@@ -81,7 +81,7 @@ export function surprise(f, tz) {
     return `The program stopped ${f.programStops} times, about once every ${plural(Math.max(1, every), 'minute')} it was producing.`;
   }
   let run = null, cur = null;
-  for (const s of f.slots) { if ((s.planned || f.noPlan) && s.run < 0.1) { cur = cur ? { ...cur, n: cur.n + 1 } : { at: s.at, n: 1 }; if (!run || cur.n > run.n) run = cur; } else cur = null; }
+  for (const s of f.slots) { if (s.read && (s.planned || f.noPlan) && s.run < 0.1) { cur = cur ? { ...cur, n: cur.n + 1 } : { at: s.at, n: 1 }; if (!run || cur.n > run.n) run = cur; } else cur = null; }
   if (run && run.n >= 2) return `It stood still for ${run.n} ${f.noPlan ? '' : 'planned '}hours in a row, from ${hh(localHour(run.at, tz).hour)} to ${hh(localHour(run.at, tz).hour + run.n)}.${f.noPlan ? ' If that is outside your shifts, send me your shift times and Halberd will count only those hours.' : ''}`;
   if (f.target && f.medianCycle) {
     const d = f.medianCycle / f.target - 1;
@@ -106,6 +106,7 @@ export function dayOneEmail({ robot, hours, cfg, now, firstName, alertsTo, callS
     : 'none';
   const lines = [
     f.plannedHours ? `- Producing: ${h1(f.producingHours)} of ${plural(f.plannedHours, 'planned hour')} (${Math.round((f.uptime || 0) * 100)}%)` : f.noPlan ? `- Producing: ${h1(f.producingHours)} of ${win.kind === 'hours' ? `the ${plural(f.clockHours, 'hour')} read so far` : plural(f.clockHours, 'hour')}` : `- Producing: ${h1(f.runningHours)} hours`,
+    f.unreadHours ? `- No readings: ${plural(f.unreadHours, 'planned hour')}, left out of the figure above` : null,
     `- Cycles: ${f.cycles.toLocaleString('en-IE')}${f.parts != null ? ` (${f.parts.toLocaleString('en-IE')} parts)` : ''}`,
     `- Stops: ${stopLine}`,
     f.medianCycle ? `- Cycle time: ${h1(f.medianCycle)} seconds in the middle of the range${f.target ? ` (your target is ${h1(f.target)})` : ''}` : null,

@@ -380,7 +380,7 @@ ${state.robots.length > 1 ? `<h2>Compare with another robot</h2>
 <div class="row inputs"><label>Compare with <select id="cmpWith"><option value="">Choose a robot</option>${state.robots.filter(x => x.serial !== r.serial).map(x => `<option value="${esc(x.serial)}">${esc(nameOf(x))}</option>`).join('')}</select></label></div>
 <div id="cmpOut"></div>` : ''}`,
     profile: () => profileHtml(r.serial),
-    production: () => `<h2>OEE this week</h2>${oeeHtml([{ name: nameOf(r), o: insightsOf(r)?.oee }])}${renderProduction(a.production, site)}${programsHtml(r)}`,
+    production: () => `<h2>OEE this week</h2>${oeeHtml([{ name: nameOf(r), o: insightsOf(r)?.oee }])}${unreadNote(insightsOf(r)?.oee?.tally)}${renderProduction(a.production, site)}${programsHtml(r)}`,
     wear: () => `${serviceHtml(r)}${renderWear(a.trend, a.spares)}`,
     energy: () => `${renderEnergy(a.power, site.raw.priceEurPerKwh) || '<h2>Energy</h2><p class="muted">This robot\'s monitor doesn\'t record voltage and current yet.</p>'}
 <h2>Stops this week</h2>
@@ -485,7 +485,7 @@ function lineInsights() {
   const todo = list.reduce((n, { r }) => n + whyHours(r).filter(h => state.data.settings.reasons?.[r.serial]?.[h.from] == null).length, 0);
   return `<h2>Where the time went this week</h2>${downtimeLead(lostS, rows, 'The robots')}${paretoHtml(rows, { lostS, showRobot: true })}
 <p><a class="btn secondary" href="#/why">Give reasons at the cell</a> ${todo ? `<span class="small muted">${todo === 1 ? 'One hour this week lost 10 minutes or more and has' : `${todo} hours this week lost 10 minutes or more and have`} no reason yet.</span>` : ''}</p>
-<h2>OEE this week</h2>${oeeHtml(list.map(({ r, ins }) => ({ name: nameOf(r), o: ins.oee })))}
+<h2>OEE this week</h2>${oeeHtml(list.map(({ r, ins }) => ({ name: nameOf(r), o: ins.oee })))}${unreadNote({ unreadHours: list.reduce((n, { ins }) => n + (ins.oee?.tally?.unreadHours || 0), 0) })}
 ${state.robots.length > 1 ? '<p><a class="btn secondary" href="#/explore">See the robots side by side</a></p>' : ''}
 ${state.machines.length ? `<h2>${shellData().line?.one ? 'Machines on the line' : 'The machines'}</h2><p>Blocked means the machine after it wasn't taking parts; waiting for parts means the one before it didn't keep up. Together they show where flow stops between machines.</p>${machinesTable(machineRows(), mark)}` : ''}`;
 }

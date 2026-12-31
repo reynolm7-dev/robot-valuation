@@ -22,7 +22,7 @@ export function buildModel({ data, robots = [], site }) {
   const end = Math.max(0, ...robots.flatMap(r => r.hours.map(h => tOf(h) + HOUR)), ...(fleet?.hours || []).map(h => h.from + HOUR), ...(data.machines || []).map(h => tOf(h) + HOUR));
 
   // Hours in one shape, minutes and units, from an asset's first record to the end of the site's data. Hours with no
-  // record after the first are planned but silent: down, as the scorecard counts them.
+  // record after the first are marked silent: what happened in them is not known, so nothing counts them as down.
   const fill = (first, recs, ran = null) => {
     const out = [], cfg = shiftsFor(ran, site);
     if (first == null) return out;
@@ -40,6 +40,7 @@ export function buildModel({ data, robots = [], site }) {
     const recs = new Map();
     for (const x of r.hours) {
       const q = x.summary || {}, on = q.poweredMinutes || 0, work = (q.productiveShare || 0) * on, cyc = q.cycles || [], t = Math.floor(tOf(x) / HOUR) * HOUR;
+      if (x.summary === null) continue;   // the reader ran and read nothing
       recs.set(t, { t, work, units: cyc.length * ppc, failed: 0, wh: q.energyWh ?? null, cycSec: cyc.reduce((n, c) => n + (Array.isArray(c) ? c[1] : c.seconds || 0), 0), cycN: cyc.length,
         fault: 0, wait: Math.max(0, on - work), charge: 0, maint: 0, off: Math.max(0, 60 - on) });
       // cat: estop, guard (protective or safeguard stop) or zone; a stop logged as a program stop keeps cat 'program'.

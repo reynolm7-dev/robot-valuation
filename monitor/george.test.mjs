@@ -985,7 +985,7 @@ test('what was said at the cell, an open problem, the machines and the other rob
 
 test('one robot on one day, by its own cycles or tasks', () => {
   const a = on('yesterday', daySite({ [C2]: b => b === 1 ? { off: 30 } : null }), { assetId: C2 }); assert.equal(a.q, 'Why did Cell 2 make less yesterday?'); assert.equal(a.subject, C2);
-  assert.match(say(a), /^Cell 2 made less yesterday: 240 cycles on Tuesday 19 January, 240 fewer \(50%\) than the Tuesday before and 240 fewer than Monday\. All of it came from time when Cell 2 was switched off or not connected: 4 hours, against none\./);
+  assert.match(say(a), /^Cell 2 made less yesterday: 240 cycles on Tuesday 19 January, 240 fewer \(50%\) than the Tuesday before and 240 fewer than Monday\. All of it came from time when Cell 2 was switched off: 4 hours, against none\./);
   assert.doesNotMatch(say(a), /€|made less too/);
   assert.match(say(on('yesterday', daySite({ 'AMR-008': b => b === 1 ? { fault: 15 } : null }), { assetId: 'AMR-008' })), /240|All of it came from faults on AMR-008: 2 hours, against none\./);
   assert.match(say(on('yesterday', daySite(), { assetId: C2 })), /^Cell 2 didn't make less yesterday: 480 cycles on Tuesday 19 January, level with the Tuesday before and Monday\./);
@@ -1257,4 +1257,21 @@ test('where the site can keep stock and prices, George points to their pages and
   const site = { ...(plan.site || {}), keeps: true }, stock = first('materials', { ...plan, site }), profit = first('profit', { ...plan, site });
   assert.match(say(stock), /^I don't read the stock records yet\. The Stock page shows/); assert.doesNotMatch(say(stock), /no material or stock is recorded/); assert.ok(stock.next.some(n => n.href === '#/stock'));
   assert.match(say(profit), /^I can't rank lines by profit: I don't read each part's price and material cost yet\./); assert.doesNotMatch(say(profit), /no place for|no selling price/); assert.ok(profit.next.some(n => n.href === '#/profit/parts'));
+});
+
+// Hours no reading came for: the same hours, with nothing in them.
+const quiet = (f, gone) => ({ ...f, hours: f.hours.map(h => h.planned && gone(h.t) ? { ...h, work: 0, units: 0, wait: 0, fault: 0, off: 0, silent: true } : h) });
+
+test('hours with no readings are said as that, never as time lost', () => {
+  const d = daySite(), today = Math.floor(NOW / DAY) * DAY, yest = t => t >= today - DAY && t < today;
+  // Part of the day missing: the fall came with it.
+  const part = say(on('yesterday', { ...d, feeds: d.feeds.map(f => f.asset.id === C3 ? quiet(f, t => yest(t) && new Date(t * 1000).getUTCHours() < 12) : f) }));
+  assert.match(part, /All of it came from hours with no readings from Cell 3: 4 hours, against none\. What was made then is not known\./); assert.doesNotMatch(part, /Nobody gave a reason|spread over/);
+  // All of it missing: how it went is not known, and it is not a day of no parts.
+  const C = { ...d, feeds: d.feeds.map(f => f.asset.id === C3 ? quiet(f, yest) : f) }, all = on('yesterday', C);
+  assert.equal(all.enough, false); assert.match(say(all), /^No readings came from Cell 3 on Tuesday 19 January, so what it made then is not known\./);
+  assert.match(say(first('made', C, { about: 'tuesday' })), /^No readings came from Cell 3 on Tuesday 19 January, so what it made then is not known\./);
+  // Lost time over the week leaves them out and says so.
+  const W = lostSite([[{ wait: 6 }, { wait: 6 }], [{}, {}], [{}, {}], [{}, {}], [{}, {}]]), gap = first('downtime', { ...W, feeds: W.feeds.map((f, k) => k ? f : quiet(f, t => t >= LOST - 4 * DAY && t < LOST - 3 * DAY)) }, { about: 'cause' });
+  assert.match(say(gap), /No readings came for \d+ planned hours?, so they are not counted here\./); assert.doesNotMatch(say(gap), /switched off/);
 });

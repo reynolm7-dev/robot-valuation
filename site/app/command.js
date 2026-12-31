@@ -47,14 +47,14 @@ function armRows() {
     const inWeek = r.hours.filter(x => { const t = Date.parse(x.periodFrom) / 1000; return t >= wStart && t < wEnd; });
     const raw = now ? null : inWeek.reduce((o, x) => { const q = x.summary || {}; o.sched += q.poweredMinutes || 0; o.work += (q.productiveShare || 0) * (q.poweredMinutes || 0); o.done += (q.cycles || []).length; o.stops += (q.stops || []).length; return o; }, { sched: 0, work: 0, done: 0, stops: 0 });
     // Scheduled time is the planned (shift) minutes from the unified model, as on the scorecard; work is every running
-    // minute, and waiting is planned time not spent running. Before 15 Dec 2026 this used switched-on minutes.
+    // minute, and waiting is planned time not spent running. Hours no reading came for are left out. Before 15 Dec 2026 this used switched-on minutes.
     const mh = (modelOf().hours.get(r.serial) || []).filter(h => h.t >= wStart && h.t < wEnd);
-    const sched = mh.reduce((n, h) => n + h.planned, 0), work = mh.reduce((n, h) => n + (h.work || 0), 0), workP = mh.reduce((n, h) => n + (h.planned ? h.work || 0 : 0), 0);
+    const sched = mh.reduce((n, h) => n + (h.silent ? 0 : h.planned), 0), work = mh.reduce((n, h) => n + (h.work || 0), 0), workP = mh.reduce((n, h) => n + (h.planned ? h.work || 0 : 0), 0);
     const last = r.hours.at(-1), lastAt = last ? Date.parse(last.periodTo || last.periodFrom) / 1000 : 0, ls = last?.summary || {};
     const status = end - lastAt > 2 * 3600 ? 'Offline' : (ls.stops || []).some(s => /emergency/i.test(s.kind || '')) ? 'Fault' : (ls.productiveShare || 0) > 0.4 ? 'Working' : 'Idle';
     const o = ins?.oee, s = H.serviceOf(r), level = H.lvlOf(a);
     // While learning there is no OEE yet; uptime and utilisation still come from the canonical tally of its hours.
-    const tl = o?.tally ? null : tally([r], { from: wStart, to: wEnd, cfg: state.site, partsPerCycle: ppc }), hl = tl?.plannedHours || tl?.clockHours ? headline(tl) : null;
+    const tl = o?.tally ? null : tally([r], { from: wStart, to: wEnd, cfg: state.site, partsPerCycle: ppc }), hl = tl?.robotsWithData ? headline(tl) : null;
     return { id: r.serial, name: H.nameOf(r), kind: 'arm', maker: MINE.arm, model: r.robot?.model || 'UR', area: place[r.serial] || 'Line', home: place[r.serial] || 'Line',
       status, task: ls.productiveShare > 0.4 ? (r.programs?.loaded || last?.programs?.loaded || 'Program running') : 'Waiting', battery: null,
       sched, work, idle: Math.max(0, sched - workP), charge: 0, fault: 0, maint: 0,
@@ -229,7 +229,7 @@ export function daily(all, n = 14) {
     for (const h of fh) if (h.from >= d.a && h.from < d.b) { d.sched += h.sched; d.work += h.work; d.done += h.done; d.failed += h.failed; if (h.work > 0) ids.add(h.id); }
     // Arms from the unified model's hours: planned minutes from the shifts and the running minutes inside them.
     for (const R of H.state.robots) for (const h of modelOf().hours.get(R.serial) || []) { if (h.t < d.a || h.t >= d.b) continue;
-      d.sched += h.planned; d.work += h.planned ? h.work || 0 : 0; d.done += h.cycN || 0; if (h.work > 0) ids.add(R.serial); }
+      d.sched += h.silent ? 0 : h.planned; d.work += h.planned ? h.work || 0 : 0; d.done += h.cycN || 0; if (h.work > 0) ids.add(R.serial); }
     d.active = ids.size; d.partial = d.b > end;
     if (lines.length) for (const L of lines) for (const h of fh) if (h.id === L.last && h.from >= d.a && h.from < d.b) { d.out += h.done; d.target += L.target * h.sched / 60; }
   }
@@ -484,7 +484,7 @@ ${r.kind !== 'machine' ? '<div id="ovSim" class="fpsim"></div>' : ''}
   const shift = shiftAt(end), where = `${esc(state.data.name || 'Your site')}${shift ? `, ${esc(shift)} shift` : ''}, at ${esc(H.when(end * 1000))}`;
   let log = []; try { log = H.siteLog?.() || []; } catch { /* the strip is extra */ }
   H.page(`${horizon('overview', { title: 'Overview', where, plan: ovView.plan, lens: ovView.lens })}
-<div class="kfigs" role="group" aria-label="Key figures">${figs}</div>
+<div class="kfigs" role="group" aria-label="Key figures">${figs}</div>${H.unreadNote(G)}
 <div class="floorhome${ovView.panel && ovView.sel ? ' paneled' : ''}" id="ovHome"><div class="floorcol"><div class="floorbox${ovView.fadeIn ? ' lensin' : ''}${ovView.planIn ? ' planin' : ''}${planOn ? ' planning' : ''}" id="ovFloor">${floorSvg}${cardHtml()}${insetHtml()}</div>
 ${!planOn && L.key ? `<p class="small floornote">${L.key}</p>` : ''}${planOn ? `<p class="small muted floornote">The floor as a drawing, with the width of each area in the front row${layout.own ? '' : ', as Halberd drew it from your equipment list: draw your own floor plan on <a href="#/map">Map</a> for its real sizes'}. Drag a robot to another area to propose a move.</p>` : floorAbout(layout)}
 ${dayStrip(log, end, tz)}</div>

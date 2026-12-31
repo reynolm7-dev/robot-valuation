@@ -156,3 +156,17 @@ test('day-by-day figures add up to the week, and a day cut short by the end of t
     close(run, wk.runningHours, 1e-9); close(planned, wk.plannedHours, 1e-9);
   }
 });
+
+test('planned hours with no reading are left out of an asset\'s figures, a file that read nothing included', () => {
+  const { M, d, site } = modelFor('shop'), id = '20225300417', end = M.site.end, period = { from: end - 7 * DAY, to: end }, was = factsOf(M, { asset: id }, period);
+  const own = d.hours.filter(h => h.robot?.serial === id || h.robotSerial === id || h.serial === id || h.robot === id), t = h => Date.parse(h.periodFrom) / 1000;
+  const week = own.filter(h => t(h) >= period.from), gone = new Set(week.slice(0, 5)), blank = new Set(week.slice(5, 8));
+  assert.ok(week.length > 20);
+  const hours = d.hours.filter(h => !gone.has(h)).map(h => blank.has(h) ? { ...h, summary: null } : h);
+  const data = { id: 'gaps', name: 'Gaps', demo: true, settings: { ...d.settings, fixes: d.fixes }, hours, events: d.events, machines: [], fleet: null, repairs: d.repairs };
+  const G = buildModel({ data, robots: byRobot(hours, d.events), site }), f = factsOf(G, { asset: id }, period);
+  assert.equal(f.sums.unreadHours, 8); assert.equal(f.sums.plannedHours, was.sums.plannedHours - 8); assert.equal(G.hours.get(id).filter(h => h.silent && h.planned && h.t >= period.from).length, 8);
+  close(f.downtime, f.sums.plannedHours - f.sums.runningPlannedHours);
+  // Nothing read at all in a period: its downtime is not known, which is not none.
+  const none = derive(addSums([{ plannedHours: 0, unreadHours: 40, clockHours: 100 }])); assert.equal(none.downtime, null); assert.equal(none.availability, null);
+});

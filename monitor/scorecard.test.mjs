@@ -5,6 +5,8 @@ import { siteSettings, plannedAt } from './shifts.mjs';
 import { demoSite } from './demo-site.mjs';
 
 const T0 = Date.parse('2026-12-07T00:00:00Z') / 1000, H = 3600;
+// Every planned hour, those with no reading included.
+const due = x => x.plannedHours + x.unreadHours;
 // A robot that runs 45 of 60 minutes each hour from 06:00 to 14:00 UTC, 30 cycles of 60 s an hour (some slower).
 // Monitoring started the day before, so the whole day counts (see the test on the first recorded hour).
 const watched = { periodFrom: new Date((T0 - 86400) * 1000).toISOString(), summary: null };
@@ -38,7 +40,7 @@ test('with no shifts set the hours each robot usually runs are planned; robots a
   const x = tally([robot('1'), robot('2', 4)], { from: T0, to: T0 + 86400, cfg });
   assert.equal(x.plannedHours, 8 + 4); assert.equal(x.clockHours, 48); assert.equal(x.runningHours, 9); assert.equal(x.robotsWithData, 2);
   assert.equal(headline(x).uptime, 9 / 12);
-  const all = tally([robot('1'), robot('2', 4)], { from: T0, to: T0 + 86400, cfg: CLOCK }); assert.equal(all.plannedHours, 48); assert.equal(headline(all).uptime, 9 / 48);
+  const all = tally([robot('1'), robot('2', 4)], { from: T0, to: T0 + 86400, cfg: CLOCK }); assert.equal(due(all), 48); assert.equal(all.plannedHours, 12); assert.equal(headline(all).uptime, 9 / 12);
   assert.equal(headline(tally([], { from: T0, to: T0 + 86400, cfg })).uptime, null);
 });
 
@@ -46,12 +48,12 @@ test('hours before a robot\'s first recorded hour are not planned, and a robot n
   const cfg = CLOCK;
   const fresh = { serial: 'new', hours: robot('x').hours.slice(1) };          // first hour at 06:00
   const x = tally([fresh], { from: T0, to: T0 + 86400, cfg });
-  assert.equal(x.plannedHours, 18); assert.equal(x.clockHours, 18); assert.equal(headline(x).uptime, 6 / 18);
+  assert.equal(due(x), 18); assert.equal(x.unreadHours, 10); assert.equal(x.clockHours, 8); assert.equal(headline(x).uptime, 6 / 8);
   assert.equal(tally([{ serial: 'none', hours: [] }], { from: T0, to: T0 + 86400, cfg }).plannedHours, 0);
-  // Silent after its first hour still counts as down: a robot seen yesterday is planned all day today.
-  assert.equal(tally([{ serial: 'quiet', hours: [watched] }], { from: T0, to: T0 + 86400, cfg }).plannedHours, 24);
+  // Silent after its first hour: today's hours are missing, neither planned time nor time it stood still.
+  const quiet = tally([{ serial: 'quiet', hours: [watched] }], { from: T0, to: T0 + 86400, cfg }); assert.equal(quiet.plannedHours, 0); assert.equal(quiet.unreadHours, 24);
   const f = fleetTally([{ hours: [{ id: 'A', from: T0 + 12 * H, work: 30, done: 10, failed: 0 }] }], { from: T0, to: T0 + 86400, cfg });
-  assert.equal(f.plannedHours, 12);
+  assert.equal(due(f), 12); assert.equal(f.plannedHours, 1);
 });
 
 test('changes and sign-offs', () => {
@@ -90,7 +92,7 @@ test('shifts with working days: weekends are not planned', () => {
   assert.equal(plannedAt(T0 + 7 * H, cfg), true);                  // Monday 07:00
   assert.equal(plannedAt(T0 + 5 * 86400 + 7 * H, cfg), false);     // Saturday 07:00
   assert.equal(plannedAt(T0 + 15 * H, cfg), false);                 // outside the shift
-  assert.equal(tally([robot('a')], { from: T0, to: T0 + 7 * 86400, cfg }).plannedHours, 40);
+  assert.equal(due(tally([robot('a')], { from: T0, to: T0 + 7 * 86400, cfg })), 40);
   assert.throws(() => siteSettings({ shifts: [{ name: 'Day', from: '06:00', to: '14:00', days: ['Monday'] }] }), /days must be like/);
 });
 
@@ -105,7 +107,7 @@ test('mobile robots and humanoids get the same numbers from the same arithmetic'
   assert.equal(h.oee, 0.75 * 29 / 30);
   // Added to an arm, the group's uptime is the planned-hour total, not an average of shares.
   const both = headline(addTallies([x, tally([robot('a', 4)], { from: T0, to: T0 + 86400, cfg })]));
-  assert.equal(both.uptime, (6 + 3) / 16);
+  assert.equal(both.uptime, (6 + 3) / 12); assert.equal(both.unreadHours, 4);
 });
 
 test('the demo factory: the group number is the robots added up, whichever way it is cut', () => {
@@ -125,14 +127,14 @@ test('a night shift nobody attends isn\'t downtime for the robots that never run
   const cfg = siteSettings({ timezone: 'UTC', unattended: ['Night'], shifts: [{ name: 'Day', from: '06:00', to: '14:00' }, { name: 'Night', from: '22:00', to: '06:00' }] });
   const span = { from: T0, to: T0 + 86400, cfg }, day = robot('1'), both = { ...robot('2'), hours: [...robot('2').hours, { periodFrom: new Date((T0 + 22 * H) * 1000).toISOString(), summary: { poweredMinutes: 60, productiveShare: 1, cycles: [] } }] };
   assert.equal(tally([day], span).plannedHours, 8); assert.equal(headline(tally([day], span)).uptime, 0.75); assert.equal(headline(tally([day], span)).lostHours, 2);
-  assert.equal(tally([both], span).plannedHours, 16); assert.equal(tally([day, both], span).plannedHours, 24, 'each robot by its own hours');
-  assert.equal(fleetTally([{ hours: [{ from: T0 - 86400 }, { from: T0 + 7 * H, work: 60, done: 10, failed: 0 }] }], span).plannedHours, 8);
+  assert.equal(due(tally([both], span)), 16); assert.equal(due(tally([day, both], span)), 24, 'each robot by its own hours');
+  assert.equal(fleetTally([{ hours: [{ from: T0 - 86400 }, { from: T0 + 7 * H, work: 60, done: 10, failed: 0 }] }], span).unreadHours, 7);
 });
 
 test('a time with no readings at all is not known, and hours missing inside one are counted as such', () => {
   const cfg = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Day', from: '06:00', to: '14:00' }] }), next = { from: T0 + 86400, to: T0 + 2 * 86400, cfg };
   const none = tally([robot('1')], next), h = headline(none, { eurPerStoppedHour: 100, eurPerPart: 2 });
-  assert.equal(none.plannedHours, 8); assert.equal(none.unreadHours, 8);
+  assert.equal(none.plannedHours, 0); assert.equal(none.unreadHours, 8);
   for (const k of ['output', 'uptime', 'utilisation', 'oee', 'lostHours', 'downtimeCost', 'safetyStops']) assert.equal(h[k], null, k);
   assert.equal(tally([robot('1')], { from: T0, to: T0 + 86400, cfg }).unreadHours, 0);
   assert.equal(tally([robot('1', 6)], { from: T0, to: T0 + 86400, cfg }).unreadHours, 2);
@@ -142,4 +144,22 @@ test('a time with no readings at all is not known, and hours missing inside one 
   // The same for a mobile robot.
   const f = fleetTally([{ hours: [{ from: T0 + 6 * H, work: 30, done: 4, failed: 0 }] }], next);
   assert.equal(f.unreadHours, 8); assert.equal(headline(f).uptime, null);
+});
+
+test('planned hours no reading came for are left out of uptime, utilisation, OEE and downtime cost, and counted beside them', () => {
+  const cfg = siteSettings({ timezone: 'UTC', shifts: [{ name: 'Day', from: '06:00', to: '14:00' }], target: null }), period = { from: T0, to: T0 + 86400, cfg };
+  const hour = (k, share, summary = { poweredMinutes: 60, productiveShare: share, cycles: Array(60).fill([0, 60]) }) => ({ periodFrom: new Date((T0 + k * H) * 1000).toISOString(), summary });
+  // Six of the eight planned hours came, each half spent running; two never did.
+  const six = [6, 7, 8, 9, 10, 11].map(k => hour(k, 0.5)), x = tally([{ hours: six }], period), h = headline(x, { eurPerStoppedHour: 100 });
+  assert.equal(x.unreadHours, 2); assert.equal(h.unreadHours, 2); assert.equal(h.uptime, 0.5); assert.equal(h.lostHours, 3); assert.equal(h.downtimeCost, 300);
+  // 18 hours on the clock from its first, less the two missing. A night with no reading is the cell switched off, not a missing one.
+  assert.equal(h.utilisation, 3 / 16); assert.equal(h.oee, 0.5 * h.performance);
+  // A file that says the reader read nothing is no reading either.
+  const empty = tally([{ hours: [...six, hour(12, 0, null), hour(13, 0, null)] }], period); assert.equal(empty.unreadHours, 2); assert.equal(headline(empty).uptime, 0.5);
+  assert.equal(headline(tally([{ hours: [hour(6, 0, null)] }], period)).uptime, null);
+  // An hour that was read and stood still is downtime, as ever.
+  assert.equal(headline(tally([{ hours: [...six, hour(12, 0), hour(13, 0)] }], period)).uptime, 3 / 8);
+  // Mobile robots by the same rule, and a group adds up.
+  const f = fleetTally([{ hours: [6, 7, 8, 9].map(k => ({ from: T0 + k * H, work: 30, done: 5, failed: 0 })) }], period); assert.equal(f.unreadHours, 4); assert.equal(headline(f).uptime, 0.5); assert.equal(headline(f).lostHours, 2);
+  assert.equal(headline(addTallies([x, f])).uptime, 0.5); assert.equal(addTallies([x, f]).unreadHours, 6);
 });

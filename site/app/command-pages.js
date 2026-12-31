@@ -162,7 +162,7 @@ function fleetPage(id, sub) {
   const small = matchMedia('(max-width: 720px)').matches, figs = `<div class="kpis">${kpi({ id: 'flN', k: 'Robots', v: num(robs.length), sub: all.machines.length ? `and ${num(all.machines.length)} machines` : '', how: 'Robot arms, humanoids and mobile robots on this site.' })}
 ${kpi({ id: 'flW', k: 'Working now', v: num(working), sub: `of ${num(robs.length)} ${pl(robs.length, 'robot', 'robots')}`, how: 'Robots running a program or a task at the last reading.' })}
 ${kpi({ id: 'flU', k: 'Utilisation, 7 days', v: pc(G.utilisation), how: esc(HEADLINE.utilisation.how) })}
-${kpi({ id: 'flH', k: 'Needs attention', v: num(nAct + nWatch), sub: nAct ? `<span class="stat act">${mark('act')}${nAct} act now</span>` : nWatch ? `<span class="stat watch">${mark('watch')}${nWatch} to watch</span>` : learning ? `<span class="stat">${mark('learning')}Learning until ${esc(dShort(Math.max(...robs.map(r => r.learnUntil || 0))))}</span>` : `<span class="stat ok">${mark('ok')}${only ? 'At its normal' : 'All at their normal'}</span>`, how: 'Robots and machines with a finding to act on or watch.' })}</div>`;
+${kpi({ id: 'flH', k: 'Needs attention', v: num(nAct + nWatch), sub: nAct ? `<span class="stat act">${mark('act')}${nAct} act now</span>` : nWatch ? `<span class="stat watch">${mark('watch')}${nWatch} to watch</span>` : learning ? `<span class="stat">${mark('learning')}Learning until ${esc(dShort(Math.max(...robs.map(r => r.learnUntil || 0))))}</span>` : `<span class="stat ok">${mark('ok')}${only ? 'At its normal' : 'All at their normal'}</span>`, how: 'Robots and machines with a finding to act on or watch.' })}</div>${H.unreadNote(G)}`;
   H.page(`${H.pageHead({ title: 'Fleet', lead: fLead, sub: 'Every robot and machine on the site: what it is doing, where, and how it is.', actions: all.fleet ? '<a class="btn secondary" href="#/worklog">Work log</a>' : '' })}
 ${small ? '' : figs}
 <div class="seg fltabs" id="fleetTabs" role="group" aria-label="Show a kind of equipment"></div>
@@ -706,7 +706,7 @@ function utilByDay(all, n = 7, rows = all.rows) {
     const x = r.kind === 'arm' ? tally([H.state.robots.find(R => R.serial === r.id)], { from: a, to: b, cfg, partsPerCycle: ppc })
       : fleetTally([{ hours: all.fleet.hours.filter(h => h.id === r.id) }], { from: a, to: b, cfg });
     // A day no readings came for is not known, which is neither off nor 0.
-    return !x.plannedHours ? null : headline(x).uptime ?? 'unread'; });
+    return x.plannedHours ? headline(x).uptime : x.unreadHours ? 'unread' : null; });
   return { days, rows: rows.map(r => ({ r, v: of(r) })) };
 }
 // One robot's uptime, OEE and its parts over [from, to), from the scorecard's arithmetic, as on every other page.

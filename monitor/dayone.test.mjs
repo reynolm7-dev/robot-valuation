@@ -81,3 +81,14 @@ test('with no shifts set, the email counts clock hours and never calls a quiet n
   assert.match(busy.text, /\nIt made 1,200 cycles in the 18 hours it was producing\.\n/);
   assert.equal(day.facts.plannedHours, null);
 });
+
+test('hours no reading came for are said, and never called standing still', () => {
+  // The day shift of the first full day, with 08:00 to 11:00 missing.
+  const day = { from: T0 + 15 * H, to: T0 + 23 * H, kind: 'shift', label: 'Day shift' }, gappy = hours.filter(h => { const x = Date.parse(h.periodFrom) / 1000; return x < T0 + 17 * H || x >= T0 + 20 * H; });
+  const f = dayOneFacts(gappy, cfg, day); assert.equal(f.plannedHours, 5); assert.equal(f.unreadHours, 3); assert.equal(Math.round(f.uptime * 100), 80);
+  assert.doesNotMatch(surprise({ ...f, stops: 0, target: null }, cfg.timezone), /stood still/);
+  const night = firstWindow(hours, cfg, T0 + 30 * H), some = hours.filter(h => { const x = Date.parse(h.periodFrom) / 1000; return x < night.from + H || x >= night.from + 3 * H; });
+  const n = dayOneFacts(some, cfg, night); assert.equal(n.unattended.hours, 6);
+  const mail = dayOneEmail({ robot: { name: 'Cell 1', serial: '1' }, hours: some, cfg, now: T0 + 30 * H });
+  assert.match(JSON.stringify(mail), /No readings: 2 planned hours, left out of the figure above/);
+});

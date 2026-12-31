@@ -15,14 +15,14 @@ const quantile = (a, q) => { if (!a.length) return null; const s = [...a].sort((
 // The definitions, as shown beside each number. Keep the wording in step with the arithmetic below.
 export const HEADLINE = {
   output: { label: 'Output', unit: 'parts', how: 'Cycles the robots completed, times parts a cycle (Settings). With several robots it is counted at the last one on the line, so a part is not counted twice.' },
-  uptime: { label: 'Uptime', unit: '%', how: 'Hours running, as a share of planned hours. Running is the program running for an arm, and working on a task for a mobile robot or humanoid. Planned hours are the hours inside your shifts, on their working days (Settings); until you set shifts, they are the hours of the week each robot usually runs. This is the availability part of OEE.' },
+  uptime: { label: 'Uptime', unit: '%', how: 'Hours running, as a share of planned hours. Running is the program running for an arm, and working on a task for a mobile robot or humanoid. Planned hours are the hours inside your shifts, on their working days (Settings); until you set shifts, they are the hours of the week each robot usually runs. Planned hours no reading came for are left out, and counted beside the figure. This is the availability part of OEE.' },
   oee: { label: 'OEE', unit: '%', how: 'Availability times performance times quality. Availability is uptime. Performance is the work done at the ideal pace over the hours running: for an arm, cycles times the ideal cycle (your target cycle in Settings, or else the quickest quarter of its own cycles in the period); for a mobile robot or humanoid, tasks against the quickest quarter of its own hourly pace. Quality is good parts over all parts from shift sign-offs or linked inspection results, and tasks done first time for a mobile robot or humanoid; without either, OEE is shown without quality and says so.' },
-  downtimeCost: { label: 'Downtime cost', unit: '€', how: 'Planned hours the program was not running, times what the factory says an hour of stopped line costs (Settings). Without that figure: the same hours, times the parts an hour the robot makes while running, times the value of a part (Settings). With several robots it is counted at the last one on the line, like output, since one stopped robot stops the parts that leave the line. It is output not made, not a bill: it leaves out labour and repair costs.' },
-  utilisation: { label: 'Utilisation', unit: '%', how: 'Hours running, as a share of every hour in the period, day and night, weekdays and weekends. The room left on the clock, where uptime is measured against your shifts.' },
+  downtimeCost: { label: 'Downtime cost', unit: '€', how: 'Planned hours the program was not running, not counting hours with no readings, times what the factory says an hour of stopped line costs (Settings). Without that figure: the same hours, times the parts an hour the robot makes while running, times the value of a part (Settings). With several robots it is counted at the last one on the line, like output, since one stopped robot stops the parts that leave the line. It is output not made, not a bill: it leaves out labour and repair costs.' },
+  utilisation: { label: 'Utilisation', unit: '%', how: 'Hours running, as a share of every hour in the period, day and night, weekdays and weekends. Planned hours no reading came for are left out; outside them, an hour with no reading counts as not running, since a cell that is switched off sends nothing. The room left on the clock, where uptime is measured against your shifts.' },
 };
 
 // Planned and clock hours in [from, to), counted for each robot from its first recorded hour: the time before Halberd
-// was watching a robot is not downtime, but a robot that falls silent afterwards still counts as down.
+// was watching a robot is not downtime. Hours no reading came for afterwards are taken off by whoever counts them (missing).
 const firstOf = ts => ts.length ? Math.min(...ts) : null;
 function hoursFrom(from, to, cfg) {
   const h0 = Math.floor(from / HOUR) * HOUR, planned = [];
@@ -38,20 +38,22 @@ function hoursFrom(from, to, cfg) {
 // The same for each robot, by the shifts that robot works; worked out once for each set of shifts.
 function hoursEach(from, to, cfg) { const had = new Map(); return hours => { const own = shiftsFor(hours, cfg); if (!had.has(own)) had.set(own, hoursFrom(from, to, own)); return had.get(own); }; }
 
-const unread = (planned, ts) => { const had = new Set(ts.map(x => Math.floor(x / HOUR) * HOUR)); return planned.filter(h => !had.has(h)).length; };
+// The planned hours no reading came for. What happened in them is not known, so they are neither running nor down.
+const missing = (planned, ts) => { const had = new Set(ts.map(x => Math.floor(x / HOUR) * HOUR)); return planned.filter(h => !had.has(h)).length; };
 
 // One robot (or several, added together) over [from, to). cfg from siteSettings(); signoffs from Settings.
-// Returns the parts the five numbers are made of, then the numbers. unreadHours: the planned hours no reading came for. They count as
-// down, so whoever shows the figure can say how many there were; a robot with no reading in the whole period is not known (headline).
+// Returns the parts the five numbers are made of, then the numbers. unreadHours: the planned hours no reading came for. They are left out
+// of plannedHours and clockHours, and whoever shows a figure says how many there were. A night with no reading stays on the clock: a cell that
+// is switched off sends nothing. A robot with no reading in the whole period is not known (headline).
 export function tally(robots, { from, to, cfg, partsPerCycle = 1 }) {
   const of = hoursEach(from, to, cfg);
   let plannedHours = 0, clockHours = 0, unreadHours = 0;
   let cycles = 0, running = 0, runningPlanned = 0, idealS = 0, robotsWithData = 0, safetyStops = 0, wh = 0, whKnown = false;
   const restarts = [];
   for (const r of robots) {
-    const { planned, count } = of(r.hours), own = [], hs = (r.hours || []).filter(h => { const x = t(h); return x >= from && x < to; });
+    const { planned, count } = of(r.hours), own = [], hs = (r.hours || []).filter(h => { const x = t(h); return h.summary !== null && x >= from && x < to; });
     if (hs.length) robotsWithData++;
-    const c = count(firstOf((r.hours || []).map(t))); plannedHours += c.planned; clockHours += c.clock; unreadHours += unread(c.hours, hs.map(t));
+    const c = count(firstOf((r.hours || []).map(t))), gone = missing(c.hours, hs.map(t)); plannedHours += c.planned - gone; clockHours += c.clock - gone; unreadHours += gone;
     for (const h of hs) for (const c of h.summary?.cycles || []) own.push(Array.isArray(c) ? c[1] : c.seconds);
     const ideal = cfg?.target || quantile(own, 0.25);
     for (const h of hs) {
@@ -77,7 +79,7 @@ export function fleetTally(robots, { from, to, cfg }) {
   for (const r of robots) {
     const { planned, count } = of(r.hours), hs = (r.hours || []).filter(h => h.from >= from && h.from < to);
     if (hs.length) robotsWithData++;
-    const c = count(firstOf((r.hours || []).map(h => h.from))); plannedHours += c.planned; clockHours += c.clock; unreadHours += unread(c.hours, hs.map(h => h.from));
+    const c = count(firstOf((r.hours || []).map(h => h.from))), gone = missing(c.hours, hs.map(h => h.from)); plannedHours += c.planned - gone; clockHours += c.clock - gone; unreadHours += gone;
     const pace = hs.filter(h => h.work > 0 && h.done + h.failed > 0).map(h => h.work * 60 / (h.done + h.failed));
     const ideal = quantile(pace, 0.25);
     for (const h of hs) {

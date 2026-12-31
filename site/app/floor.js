@@ -116,8 +116,8 @@ export function weekTimeline(rows, site) {
       const sh = site.shifts[x.shift]; if (!sh) return '';
       const from = hh(sh.from), len = ((hh(sh.to) - from + 24) % 24) || 24, s = days.indexOf(x.day) * 24 + from;
       const a = X(s), b = X(s + len); if (b - a < 0.5) return '';
-      const v = x.monitoredHours ? x.producingShare : 0;
-      return `<rect class="tl-shift" x="${a.toFixed(1)}" y="${y + 6}" width="${Math.max(0, b - a - 1).toFixed(1)}" height="${RH - 14}" style="--v:${v.toFixed(2)}"><title>${esc(sh.name)}, ${esc(named(x.day))}: ${x.monitoredHours ? `${Math.round(v * 100)}% producing` : 'no data'}</title></rect>`;
+      const v = x.monitoredHours ? x.producingShare ?? 0 : 0;
+      return `<rect class="tl-shift" x="${a.toFixed(1)}" y="${y + 6}" width="${Math.max(0, b - a - 1).toFixed(1)}" height="${RH - 14}" style="--v:${v.toFixed(2)}"><title>${esc(sh.name)}, ${esc(named(x.day))}: ${x.monitoredHours ? `${Math.round(v * 100)}% producing` : 'no readings'}</title></rect>`;
     }).join('');
     const stops = r.stops.map(s => {
       const t = localHour(s.at), i = days.indexOf(t.day); if (i < 0) return '';

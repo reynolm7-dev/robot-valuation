@@ -24,7 +24,7 @@ export const METRIC_DEFS = {
   runtime: { group: 'Operational', name: 'Runtime', unit: 'h', basis: 'measured', levels: ALL, source: 'Hourly records', what: 'Hours the asset was running in the period.',
     how: 'Program running (arms) or working on a task (mobile robots, humanoids), added up over the period.' },
   downtime: { group: 'Operational', name: 'Downtime', unit: 'h', basis: 'calculated', levels: ALL, source: 'Hourly records and shifts', what: 'Planned hours the asset was not running.',
-    how: 'Planned hours less planned hours running. Includes faults, upkeep, waiting and charging; each is also shown on its own where the asset reports it.' },
+    how: 'Planned hours less planned hours running. Hours no reading came for are left out: what happened in them is not known. Includes faults, upkeep, waiting and charging; each is also shown on its own where the asset reports it.' },
   faultTime: { group: 'Operational', name: 'Fault time', unit: 'h', basis: 'measured', levels: ALL, source: 'Hourly records (mobile robots, humanoids)', what: 'Time stopped by a fault.', how: 'Minutes in fault, added up. Arms report stops, not their length, so arms show restart times instead.' },
   maintenanceTime: { group: 'Operational', name: 'Maintenance time', unit: 'h', basis: 'measured', levels: ALL, source: 'Maintenance events', what: 'Time taken by planned upkeep and repairs.', how: 'The length of every maintenance event, added up.' },
   failures: { group: 'Operational', name: 'Failures', unit: 'count', basis: 'measured', levels: ALL, source: 'Events', what: 'Stops that interrupted work.', how: 'Protective and emergency stops, plus fault events. Program changes are not failures.' },
@@ -60,7 +60,7 @@ export const METRIC_DEFS = {
 
 // The sums every operational figure is built from, added across assets for a line or the site. A line's or site's
 // figure comes from its added-up records, never from an average of its assets' shares.
-export const SUM_KEYS = ['plannedHours', 'clockHours', 'runningHours', 'runningPlannedHours', 'cycles', 'parts', 'idealSeconds', 'safetyStops',
+export const SUM_KEYS = ['plannedHours', 'clockHours', 'unreadHours', 'runningHours', 'runningPlannedHours', 'cycles', 'parts', 'idealSeconds', 'safetyStops',
   'faultMin', 'maintMin', 'failures', 'repairSec', 'repairsKnown', 'good', 'scrap', 'zone', 'whKnownAssets'];
 export function emptySums() { const o = Object.fromEntries(SUM_KEYS.map(k => [k, 0])); o.energyKwh = null; o.restarts = []; return o; }
 export function addSums(list) {
@@ -76,7 +76,7 @@ export function addSums(list) {
 // Operational figures from sums. Availability, performance, quality and OEE come from headline(), the scorecard's.
 export function derive(s) {
   const h = headline({ ...s, restarts: s.restarts || [] }, { quality: s.good + s.scrap > 0 ? { good: s.good, scrap: s.scrap } : null });
-  const down = Math.max(0, s.plannedHours - s.runningPlannedHours), tasks = s.good + s.scrap;
+  const down = !s.plannedHours && s.unreadHours ? null : Math.max(0, s.plannedHours - s.runningPlannedHours), tasks = s.good + s.scrap;
   return {
     availability: h.uptime, utilisation: h.utilisation, performance: h.performance, quality: h.quality, oee: h.oee,
     runtime: s.runningHours, downtime: down, faultTime: s.faultMin / 60, maintenanceTime: s.maintMin / 60,

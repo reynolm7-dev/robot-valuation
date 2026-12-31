@@ -1,6 +1,7 @@
 // Why time was lost, and what one day is set beside: the working-out behind two of George's answers. Hours in, minutes out.
 // feeds: [{ asset: { id, name, kind, href }, hours: [{ t, planned, work, wait, fault, charge, maint, units }] }] (model.mjs, feedHours).
 // Lost time is planned time a robot did not work, less its charging and planned upkeep, as "Downtime by cause" adds it up.
+// Hours no reading came for (silent, model.mjs) are not lost time: they are counted on their own, as unread.
 import { dayStart } from './business.mjs';
 
 const HOUR = 3600, DAY = 86400;
@@ -9,18 +10,19 @@ const began = f => f.hours.length ? f.hours[0].t : Infinity;
 const whole = (f, d) => began(f) <= d.from + HOUR;
 
 export function lostIn({ hours }, { from, to }) {
-  const o = { planned: 0, lost: 0, wait: 0, fault: 0 };
+  const o = { planned: 0, lost: 0, wait: 0, fault: 0, unread: 0 };
   for (const h of hours) if (h.t >= from && h.t < to && h.planned) {
+    if (h.silent) { o.unread += h.planned; continue; }
     o.planned += h.planned; o.lost += Math.max(0, h.planned - h.work - (h.charge || 0) - (h.maint || 0)); o.wait += h.wait || 0; o.fault += h.fault || 0; }
   return o;
 }
 
-export const NO_REASON = 'No reason given', OFF = 'Switched off or not connected';
+export const NO_REASON = 'No reason given', OFF = 'Switched off';
 // Lost time by robot and by cause in one period and, for the robots that were there for all of it, in the one before.
 // downOf(id, from, to) gives an arm's stops and the reasons given at the cell in that time (insights.mjs, downtime).
-// same: the part of `now` lost by robots that can be compared. blind: arm time nobody has given a reason for. planned: the planned time of `now`. All in minutes.
+// same: the part of `now` lost by robots that can be compared. blind: arm time nobody has given a reason for. planned: the planned time of `now` that was read; unread: the planned time that was not. All in minutes.
 export function lostTime(feeds, now, before = null, downOf = () => null) {
-  const causes = new Map(), out = { planned: 0, now: 0, before: null, same: 0, arms: 0, blind: 0, stops: { n: 0, min: 0 }, byAsset: [] };
+  const causes = new Map(), out = { planned: 0, unread: 0, now: 0, before: null, same: 0, arms: 0, blind: 0, stops: { n: 0, min: 0 }, byAsset: [] };
   const put = (label, k, min) => { if (min > 0) causes.set(label, { label, now: 0, before: 0, ...causes.get(label), [k]: (causes.get(label)?.[k] || 0) + min }); };
   const split = (f, x, k, d) => {
     if (f.asset.kind !== 'arm') { put('Waiting for work', k, x.wait); put('Faults', k, x.fault); return put(OFF, k, x.lost - x.wait - x.fault); }
@@ -31,7 +33,7 @@ export function lostTime(feeds, now, before = null, downOf = () => null) {
     put(NO_REASON, k, left); if (k === 'now') { out.arms += x.lost; out.blind += left; }
   };
   for (const f of feeds) {
-    const a = lostIn(f, now), b = before && whole(f, before) ? lostIn(f, before) : null; if (!a.planned && !b?.planned) continue;
+    const a = lostIn(f, now), b = before && whole(f, before) ? lostIn(f, before) : null; out.unread += a.unread; if (!a.planned && !b?.planned) continue;
     out.planned += a.planned; out.now += a.lost; split(f, a, 'now', now);
     if (b) { out.before = (out.before || 0) + b.lost; out.same += a.lost; split(f, b, 'before', before); }
     out.byAsset.push({ asset: f.asset, now: a.lost, before: b ? b.lost : null, diff: b ? a.lost - b.lost : null });
@@ -41,14 +43,15 @@ export function lostTime(feeds, now, before = null, downOf = () => null) {
 }
 
 // The day that holds `at`, with the days to set it beside: the same weekday a week earlier, and the last day before it that
-// had planned hours. A day still running is compared up to the same time of day. planned: its planned minutes.
+// had planned hours. A day still running is compared up to the same time of day. planned: its planned minutes; read: those a reading came for.
 export function dayBeside(feeds, at, { now, tz }) {
   if (!feeds.some(f => f.hours.length)) return null;
   const from = dayStart(at, tz), end = start => dayStart(start + 36 * HOUR, tz), to = Math.min(end(from), now), part = to < end(from);
-  const planned = d => feeds.reduce((n, f) => n + lostIn(f, d).planned, 0);
+  const sum = (d, k) => feeds.reduce((n, f) => n + lostIn(f, d)[k], 0), planned = d => sum(d, 'planned');
   const back = k => { const start = dayStart(from - k * DAY + 12 * HOUR, tz), d = { from: start, to: part ? start + to - from : end(start) }; return feeds.some(f => whole(f, d)) && planned(d) ? d : null; };
   let prev = null; for (let k = 1; k <= 14 && !prev; k++) prev = back(k);
-  return { from, to, planned: planned({ from, to }), week: back(7), prev };
+  const read = planned({ from, to });
+  return { from, to, planned: read + sum({ from, to }, 'unread'), read, week: back(7), prev };
 }
 
 // The last n days with planned hours up to and including day d, oldest first: [{ from, to }].
@@ -60,7 +63,7 @@ export function daysTo(feed, d, n, tz) {
 // The stretch of a day that lost the most, when one stands out from the rest of it: at least half of what the day lost, in
 // hours that each lost well over the day's average. null when the loss was spread. lost is in minutes.
 export function worstSpell(feed, d) {
-  const H = feed.hours.filter(h => h.t >= d.from && h.t < d.to && h.planned).map(h => ({ t: h.t, lost: lostIn({ hours: [h] }, d).lost })), all = H.reduce((n, h) => n + h.lost, 0), runs = [];
+  const H = feed.hours.filter(h => h.t >= d.from && h.t < d.to && h.planned && !h.silent).map(h => ({ t: h.t, lost: lostIn({ hours: [h] }, d).lost })), all = H.reduce((n, h) => n + h.lost, 0), runs = [];
   for (const h of H) { if (h.lost < 15 || h.lost <= all / H.length * 1.5) continue; const last = runs.at(-1); if (last?.to === h.t) { last.to += HOUR; last.lost += h.lost; } else runs.push({ from: h.t, to: h.t + HOUR, lost: h.lost }); }
   const top = runs.sort((a, b) => b.lost - a.lost)[0];
   return top && top.lost >= all / 2 ? { ...top, share: top.lost / all } : null;

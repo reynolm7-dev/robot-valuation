@@ -10,7 +10,7 @@ let fails = 0, views = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' +
 
 const PAGES = ['overview', 'agent', 'agent/new', 'tasks', 'map', 'fleet', 'production', 'findings', 'finding/20225300417%3ASafety%20stops', 'maintenance', 'safety', 'intelligence', 'financials', 'money', 'line', 'today', 'periods', 'jobs', 'timeline',
   'scorecard', 'rules', 'apps', 'connections', 'explore', 'reports', 'parts', 'settings', 'connect', 'worklog', 'dayone', 'notes', 'why', 'robots', 'definitions',
-  'orders', 'orders/try', 'orders/cells', 'orders/plan', 'orders/quotes', 'approvals', 'flow', 'flow/parts', 'flow/replay', 'profit', 'profit/parts', 'profit/next', 'dashboards', 'dashboards/compare', 'readers', 'readers/alerts', 'readers/team', 'stock', 'quality', 'people', 'robot/20225300417/logbook'];
+  'orders', 'orders/try', 'orders/cells', 'orders/plan', 'orders/quotes', 'approvals', 'flow', 'flow/parts', 'flow/replay', 'profit', 'profit/parts', 'profit/next', 'dashboards', 'dashboards/compare', 'readers', 'readers/alerts', 'readers/team', 'stock', 'quality', 'people', 'robot/20225300417/logbook', 'robot/20225300417/production'];
 const NOT_YET = /Could not find the function|could not be (?:read|loaded)/i;   // pages must not ask the live database for what it has not got
 const BAD = [/\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b/, /(?<![\d.,])1 (?:robots|machines|orders|jobs|parts|days|hours|weeks|minutes|stops|findings|tasks|checks|reports|notes|alerts|times|people|things)\b|\ball 1\b/i, /\b20\d\d-\d\d-\d\d\b/];
 // With one robot there is no line, no total beside its own figure, and the Line page only says that it needs two robots.
@@ -70,6 +70,8 @@ async function late(b) {
 
 // CDD-4 on a busy site: a day nothing came for is "no readings" wherever days stand side by side, and never a 0, in the words on the
 // page and in the names and titles of its charts. Every page is read; the ones in DAYS must name the day.
+// Pages that show uptime, utilisation or OEE say how many hours are missing from them.
+const SAYS = ['robot/20225300417/production', 'overview', 'fleet', 'today', 'intelligence', 'line', 'periods', 'scorecard'];
 const DAYS = { robots: 1, periods: 1, safety: 1, intelligence: 1, explore: 1 };
 async function gaps(b) {
   const site = await gappy(), at = new Date(`${site.lost}T12:00:00Z`), wd = at.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }), d = at.getUTCDate();
@@ -88,7 +90,7 @@ async function gaps(b) {
       const g = r.grid[0], col = g?.head.findIndex(h => new RegExp(`\\b${d}$`).test(h)); ok(col > 0 && g.rows.every(x => /no readings/i.test(x[col])), `gappy intelligence: uptime that day is ${g?.rows.map(x => x[col]).join(', ')}, not "no readings"`);
       const unusual = /Unusual in the last 7 days([\s\S]*?)\n(?:Trend|Uptime by day)/.exec(r.text)?.[1] || ''; ok(!new RegExp(`\\b${wd} ${d}\\b`).test(unusual), 'gappy intelligence: a day with no readings is listed as unusual');
     } else if (page in DAYS) ok(noDay.test(r.text), `gappy ${page}: the day with no readings isn't said to have none`);
-    if (page === 'periods' || page === 'scorecard') ok(/No readings came for \d+ planned hours/.test(r.text), `gappy ${page}: says how many hours are missing from its figures`);
+    if (SAYS.includes(page)) ok(/No readings came for \d+ planned hours/.test(r.text), `gappy ${page}: says how many hours are missing from its figures`);
     if (page === 'periods') ok(!/Counted by Halberd\s+0\b/.test(r.text), 'gappy periods: parts at a robot that sent nothing are not known');
     if (errs.length) { ok(false, `gappy ${page}: ${errs.join(' | ').slice(0, 300)}`); errs.length = 0; }
   }

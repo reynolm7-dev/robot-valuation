@@ -5,8 +5,8 @@ Uptime, utilisation and OEE come only from `monitor/scorecard.mjs`. Do not work 
 - `tally(robots, { from, to, cfg })` covers the arms. `fleetTally` covers mobile robots and humanoids and returns the same shape. `addTallies` sums tallies for a group, and `headline(x)` turns a tally into the numbers.
 - Planned hours are the shifts in Settings, on their working days (`days` on a shift; `plannedAt` in shifts.mjs). With no shifts set, a robot's planned hours are the hours of the week it usually runs (`usualHours` in shifts.mjs), never every hour on the clock.
 - A robot's planned and clock hours start at its first recorded hour (`hoursFrom` in scorecard.mjs). Hours before monitoring began are not downtime: on a real site they would otherwise read as days of stoppage.
-- Uptime = running / planned. It is the A in OEE.
-- Utilisation = running / every clock hour.
+- Uptime = running / planned hours with a reading. It is the A in OEE.
+- Utilisation = running / every clock hour, less planned hours with no reading.
 - OEE = uptime × performance × quality.
 - Downtime cost = lost planned hours × the site's `eurPerStoppedHour` when set (the factory's own figure wins); otherwise lost parts × `eurPerPart`. Pass both to `headline`.
 - A group's number comes from the summed tally. It is never an average of the robots' shares.
@@ -46,5 +46,9 @@ A lost day used to show as 0 parts, 0 stops and 0% uptime, and as ten "unusual" 
 - A period with no reading at all from a robot is `null` in `headline()` (scorecard.mjs), `partsRead()` (business.mjs) and `stopDays()` when it is given the hours. `partsBetween()` still returns 0, so use `partsRead()` for anything a person reads.
 - `num(null)` prints "n/a". It used to print "0", because `Math.round(null)` is 0.
 - Model hours marked `silent` had no reading. Anomalies and the daily rate leave them out; "What changed" gives them a cause of their own, "No readings".
-- Inside a longer period they still count as not running, by the definition of uptime. `unreadHours` says how many, and `unreadNote()` puts it under the figures.
+- Inside a longer period, planned hours with no reading are left out of uptime, utilisation, OEE and downtime cost (decided 31 Dec 2026; before that they counted as not running). The tallies in scorecard.mjs take them off, so never subtract them again. `unreadHours` says how many, and `unreadNote()` puts it under the figures on every page that shows them.
+- Only planned hours are left out. An hour outside the plan with no reading still counts on the clock as not running, because a cell switched off for the night sends nothing. Leaving those out too would put the demo's utilisation at about 93% instead of 44%.
+- A reader that ran and read nothing (`summary: null`) counts as no reading.
+- `productionByShift` (shifts.mjs) follows the same rule, for the robot's Production tab and the weekly report.
+- The cost of this rule: a robot switched off in planned time may send nothing, and its uptime then looks better than it was. That is why the hours are always shown beside the figure, and why the silent reader stays in the inbox.
 - `TRIAL_ONLY=gappy` runs the busy site with gaps on its own.

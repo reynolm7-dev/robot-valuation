@@ -101,8 +101,10 @@ const runs = new WeakMap();
 export function shiftsFor(hours, cfg) {
   const set = !!cfg?.raw?.shifts?.length;
   if (!cfg || !hours?.length || (set && !cfg.unattended?.size)) return cfg;
+  // A file with an empty summary says the reader ran and read nothing: it teaches nothing about the hours a robot works.
   const had = runs.get(hours); if (had?.cfg === cfg && had.n === hours.length) return had.own;
-  const list = hours.map(h => ({ t: h.from ?? Date.parse(h.periodFrom) / 1000, m: h.summary ? (h.summary.productiveShare || 0) * (h.summary.poweredMinutes || 0) : h.work || 0 }));
+  const list = hours.filter(h => h.summary !== null).map(h => ({ t: h.from ?? Date.parse(h.periodFrom) / 1000, m: h.summary ? (h.summary.productiveShare || 0) * (h.summary.poweredMinutes || 0) : h.work || 0 }));
+  if (!list.length) return cfg;
   const own = set ? staffedOnly(list, cfg) : { ...cfg, usual: usualHours(list, cfg.timezone) };
   runs.set(hours, { cfg, n: hours.length, own }); return own;
 }
@@ -156,7 +158,7 @@ export function workedShift(now, cfg, { made, since = 0 }) {
   return null;
 }
 
-const empty = () => ({ hours: 0, monitoredMinutes: 0, producingHours: 0, cycleSeconds: [], safetyStops: 0, programStops: 0 });
+const empty = () => ({ hours: 0, unreadHours: 0, monitoredMinutes: 0, producingHours: 0, cycleSeconds: [], safetyStops: 0, programStops: 0 });
 function add(a, s) {
   a.monitoredMinutes += s.minutes;
   a.producingHours += (s.productiveShare ?? 0) * s.poweredMinutes / 60;
@@ -166,7 +168,7 @@ function add(a, s) {
 }
 function finish(a, cfg) {
   const cycles = a.cycleSeconds.length;
-  return { hours: a.hours, monitoredHours: a.monitoredMinutes / 60, producingHours: a.producingHours,
+  return { hours: a.hours, unreadHours: a.unreadHours, monitoredHours: a.monitoredMinutes / 60, producingHours: a.producingHours,
     producingShare: a.hours ? a.producingHours / a.hours : null,
     cycles, parts: cfg.partsPerCycle ? cycles * cfg.partsPerCycle : null, cycleSeconds: median(a.cycleSeconds),
     // Speed against the target cycle: the time the cycles should have taken, over the time spent producing.
@@ -175,8 +177,8 @@ function finish(a, cfg) {
 }
 
 // hours: the hourly summary files ({ periodFrom, summary }) in any order. [start, end): the report period, in seconds.
-// Every clock hour in the period counts towards its shift's hours, whether or not the monitor had data for it, so an
-// hour the robot was switched off counts as an hour not producing.
+// Every clock hour in the period counts towards its shift's hours, so an hour the robot was switched off is an hour not producing.
+// A planned hour no reading came for is left out and counted as unread, as in the scorecard: what happened in it is not known.
 export function productionByShift(hours, start, end, cfg) {
   const total = empty(), byShift = cfg.shifts.map(empty), byInstance = new Map();
   const slot = t => {
@@ -187,9 +189,10 @@ export function productionByShift(hours, start, end, cfg) {
     return [byShift[at.shift], byInstance.get(key).a];
   };
   const first = Math.ceil(start / HOUR) * HOUR;
+  const own = shiftsFor(hours, cfg), read = new Set(hours.filter(h => h.summary?.samples).map(h => Math.floor(Date.parse(h.periodFrom) / 1000 / HOUR) * HOUR)), began = Math.min(...hours.map(h => Date.parse(h.periodFrom) / 1000));
   for (let t = first; t < end; t += HOUR) {
-    total.hours++;
-    for (const a of slot(t) ?? []) a.hours++;
+    const k = !read.has(t) && t >= began && plannedAt(t, own) ? 'unreadHours' : 'hours';
+    for (const a of [total, ...(slot(t) ?? [])]) a[k]++;
   }
   for (const h of hours) {
     if (!h.summary?.samples) continue;
@@ -223,6 +226,7 @@ export function renderProduction(p, cfg) {
   const label = k => `${cfg.shifts[k].name}${cfg.unattended.has(cfg.shifts[k].name) ? ' (unattended)' : ''}`;
   const t = p.total;
   const lines = [`The robot was producing for <b>${h1(t.producingHours)} of the ${t.hours} hours</b> in this report (${pc(t.producingShare)}).`];
+  if (t.unreadHours) lines.push(`No readings came for ${t.unreadHours} planned hour${t.unreadHours === 1 ? '' : 's'}, so ${t.unreadHours === 1 ? 'it is' : 'they are'} left out.`);
   if (p.unattended) lines.push(`In unattended shifts it produced for ${h1(p.unattended.producingHours)} of ${p.unattended.hours} hours (${pc(p.unattended.producingShare)}). Every extra hour there is output with no extra staff.`);
   if (p.best && p.worst) lines.push(`Best shift: ${esc(label(p.best.shift))} on ${dayName(p.best.day)}, ${pc(p.best.producingShare)} producing. Worst: ${esc(label(p.worst.shift))} on ${dayName(p.worst.day)}, ${pc(p.worst.producingShare)}.`);
   const speedCol = cfg.target != null;
@@ -234,6 +238,7 @@ export function renderProduction(p, cfg) {
     + `<span class="val">${pc(r.producingShare)}<span class="sub">${h1(r.producingHours)} of ${r.hours} h</span></span></li>`;
   const days = [...new Set(p.instances.map(i => i.day))];
   const cell = (d, k) => { const i = p.instances.find(x => x.day === d && x.shift === k);
+    if (i?.unreadHours && !i.hours) return '<div class="c none" role="cell" style="--p:0">no readings</div>';
     if (!i || i.producingShare == null) return '<div class="c none" role="cell" style="--p:0">none</div>';
     return `<div class="c${i.producingShare >= 0.6 ? ' hi' : ''}" role="cell" style="--p:${i.producingShare.toFixed(2)}" title="${n(i)} ${count.toLowerCase()}">${pc(i.producingShare)}</div>`; };
   return `<h2>Production by shift</h2>
@@ -247,5 +252,5 @@ ${speedCol ? `<p class="muted">Speed against ${cfg.target} s target: the target 
 <div class="hr" role="row"><div class="h" role="cell"></div>${cfg.shifts.map((_, k) => `<div class="h" role="columnheader">${esc(label(k))}</div>`).join('')}</div>
 ${days.map(d => `<div class="hr" role="row"><div class="h" role="rowheader">${dayName(d)}</div>${cfg.shifts.map((_, k) => cell(d, k)).join('')}</div>`).join('\n')}
 </div>
-<p class="muted">Darker means more of the shift spent producing. Producing means the program was running with no safety stop, out of every clock hour in the shift, including hours the robot was switched off. Times are ${esc(cfg.timezone)}.${cfg.partsPerCycle ? ` Parts are estimated at ${cfg.partsPerCycle} a cycle.` : ''}</p>`;
+<p class="muted">Darker means more of the shift spent producing. Producing means the program was running with no safety stop, out of every clock hour in the shift, including hours the robot was switched off but not planned hours with no readings. Times are ${esc(cfg.timezone)}.${cfg.partsPerCycle ? ` Parts are estimated at ${cfg.partsPerCycle} a cycle.` : ''}</p>`;
 }

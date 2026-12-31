@@ -39,22 +39,25 @@ test('production by shift: hours, share producing, parts, speed, unattended and 
     const iso = new Date(T('2027-01-12T00:00:00Z') * 1000 + h * 3600_000).toISOString();
     if (h < 14) hours.push(hour(iso, 1, 60));                    // Day: producing all 8 hours, on target
     else if (h < 22) hours.push(hour(iso, 0.75, 75, 1));         // Late: 6 of 8 hours, slower, a stop an hour
-    else if (h < 26) hours.push(hour(iso, 0.5, 60));             // Night: half of the first 4 hours, then off (no data)
+    else if (h < 26) hours.push(hour(iso, 0.5, 60));             // Night: half of the first 4 hours, then nothing came
   }
   const p = productionByShift(hours, T('2027-01-12T06:00:00Z'), T('2027-01-13T06:00:00Z'), cfg);
-  assert.equal(p.total.hours, 24);
+  assert.equal(p.total.hours, 20); assert.equal(p.total.unreadHours, 4);
   assert.equal(p.total.producingHours, 8 + 6 + 2);
   const [day, late, night] = p.shifts;
   assert.equal(day.cycles, 480); assert.equal(day.parts, 960); assert.equal(day.speed, 1); assert.equal(day.producingShare, 1);
   assert.equal(late.cycleSeconds, 75); assert.equal(late.safetyStops, 8); assert.equal(+late.speed.toFixed(2), 0.8);
-  assert.equal(night.hours, 8); assert.equal(night.producingShare, 0.25);   // hours with no data count as not producing
+  assert.equal(night.hours, 4); assert.equal(night.unreadHours, 4); assert.equal(night.producingShare, 0.5);   // planned hours with no reading are left out
   assert.equal(p.unattended.producingHours, 2);
   assert.deepEqual([p.best.shift, p.worst.shift], [0, 2]);
   assert.ok(p.instances.every(i => i.day === '2027-01-12'));
 
   const html = renderProduction(p, cfg);
-  assert.match(html, /producing for <b>16\.0 of the 24 hours<\/b>/);
-  assert.match(html, /unattended shifts it produced for 2\.0 of 8 hours \(25%\)/);
+  assert.match(html, /producing for <b>16\.0 of the 20 hours<\/b>/); assert.match(html, /No readings came for 4 planned hours, so they are left out/);
+  // A planned shift nothing came for is "no readings"; a night the robot never works stays none of its time.
+  const day2 = productionByShift(hours.slice(0, 8), T('2027-01-12T06:00:00Z'), T('2027-01-13T06:00:00Z'), cfg);
+  assert.equal(day2.shifts[1].producingShare, null); assert.equal(day2.shifts[1].unreadHours, 8); assert.equal(day2.shifts[2].hours, 8); assert.equal(day2.shifts[2].unreadHours, 0); assert.match(renderProduction(day2, cfg), /no readings/);
+  assert.match(html, /unattended shifts it produced for 2\.0 of 4 hours \(50%\)/);
   assert.match(html, /Night \(unattended\), 22:00 to 06:00/);
   assert.match(html, /Speed against 60 s target/);
   assert.match(html, /Parts are estimated at 2 a cycle/);
