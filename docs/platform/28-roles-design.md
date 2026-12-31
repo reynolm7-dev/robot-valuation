@@ -72,6 +72,8 @@ change. The demos keep their lists in the browser, as an owner.
 2. `supabase/work.sql`: the tables, the actions, the move. Tests: every action by each of the four roles, requests made by hand, two at once, the move.
 3. The app reads and saves through them, behind the build switch `HALBERD_TEAM`, off on the live site.
 4. `team.sql`: its list comparison goes, the role checks stay, and it runs after `work.sql`.
-5. Checks in the browser as an owner, a manager with a limit, a technician and a viewer.
+5. What each role is offered (`site/app/limit.js`), and checks in the browser as an owner, a manager with a limit, a technician and a viewer (`tools/checks/pages/roles.cjs`).
+
+All five are built, on the work branch. Nothing is live.
 
 Undo: until `work.sql` is live, nothing has moved. After it is, the lists can be put back into the settings from the tables.

@@ -14,7 +14,7 @@ import { workView, dismiss, named } from './engine/work.js';
 import { jobSuggestions, markWaiting, itemOf, stepHtml } from './work-page.js';
 import { siteInbox, whatHtml, pressStep, ifHere } from './command.js';
 import { findItem } from './engine/inbox.js';
-import { nextStep } from './engine/nextstep.js';
+import { nextStep } from './limit.js';
 import { findingHref } from './engine/steps.js';
 import { noteSummary } from './engine/brief.js';
 import { KINDS, compareGoals, dueForReview } from './engine/factnotes.js';

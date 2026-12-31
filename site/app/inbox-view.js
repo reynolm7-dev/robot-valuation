@@ -2,7 +2,7 @@
 // side panel with the rest of the item that is open. The rules are in engine/inbox-groups.js. tasks-page.js gives it each item's full
 // row, drawn as on Tasks, for the panel, and binds what is in it.
 import { INBOX_FILTERS, groupsOf, parseInbox, inboxQuery, passesInbox } from './engine/inbox-groups.js';
-import { nextStep } from './engine/nextstep.js';
+import { nextStep } from './limit.js';
 import { mkSvg } from './marks.js';
 import { esc, when } from './api.js';
 import { stepHtml, inboxRead } from './work-page.js';

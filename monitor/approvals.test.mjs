@@ -225,3 +225,10 @@ test('a sent-back request about a suggestion that is gone asks nothing of anyone
   assert.equal(attention({ records: [c] }).length, 0);
   assert.equal(attention({ records: [c], suggested: ['h:x'] }).length, 1);
 });
+
+test('with roles, who may approve and what you may do are said, and never a limit that is not known', () => {
+  const say = (role, limit = null) => whoCanApprove({ role, limit });
+  for (const r of ['owner', 'manager', 'technician', 'viewer']) { assert.match(say(r), /^Owners can approve any amount, and managers up to their limit\./); assert.doesNotMatch(say(r), /no roles|Every member/); }
+  assert.match(say('manager', 500), /Your limit is €500\./); assert.match(say('manager'), /You have no limit\./); assert.match(say('manager', 0), /Your limit is €0\./);
+  assert.match(say('technician'), /You can take a repair on yourself, but not approve one for someone else\./); assert.match(say('viewer'), /You can look but not approve\./);
+});

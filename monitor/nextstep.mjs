@@ -31,3 +31,13 @@ export function nextStep(x, { href = null } = {}) {
   if (x.source === 'order' || x.source === 'line') return { do: 'open', text: x.source === 'order' ? 'Open the order' : 'Open Production', href: x.href, more: [{ do: 'take', text: 'Make a task' }, { do: 'settle', text: 'Done' }] };
   return { do: 'take', text: 'Make a task', more: x.source === 'rule' ? [{ do: 'settle', text: 'Done' }] : [] };
 }
+
+// The same step as one role may take it, so that nobody is offered a press that would be refused. A technician takes a repair on
+// under their own name, and says yes to nothing for someone else. Whoever may only look is told what it waits for; links stay.
+const WAITS = { answer: 'Waits for someone who knows the robot', approve: 'Waits for approval', record: 'Waits for the repair' }, leads = s => !!s.href;
+export function forRole(step, x, role) {
+  if (role === 'technician' && step.do === 'approve') return x?.source === 'job' ? { do: null, text: 'Waits for an owner or a manager', more: [] } : { ...step, text: x?.source === 'george' ? 'Take it on' : 'Take the repair on' };
+  if (role !== 'viewer') return step;
+  const more = step.more.filter(leads);
+  return !step.do || leads(step) ? { ...step, more } : { do: null, text: WAITS[step.do] || 'Waits for someone to take it on', more };
+}

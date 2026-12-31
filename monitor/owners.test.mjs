@@ -5,7 +5,7 @@ import fs from 'node:fs';
 // CDD-1: every table and every kind of record has one owner, the subsystem (01 to 11) whose rules it follows. A new one fails
 // here until someone says whose it is. Add it to the data dictionary too.
 const TABLES = {
-  '01': ['profiles', 'monitor_sites', 'monitor_site_members', 'monitor_invites', 'monitor_api_keys', 'monitor_uploads', 'monitor_refused', 'monitor_activity', 'monitor_records', 'monitor_record_log',
+  '01': ['profiles', 'monitor_sites', 'monitor_site_members', 'monitor_invites', 'monitor_api_keys', 'monitor_uploads', 'monitor_refused', 'monitor_activity', 'monitor_records', 'monitor_record_log', 'monitor_work', 'monitor_work_log',
     'monitor_reports', 'monitor_shares', 'monitor_job_shares', 'monitor_machines', 'monitor_machine_links', 'monitor_machine_places', 'monitor_machine_log'],
   '02': ['monitor_alerts', 'monitor_hook_outbox'],
   '04': ['monitor_plans'],

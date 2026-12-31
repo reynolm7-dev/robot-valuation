@@ -4,7 +4,8 @@
 import { findingHref, isFinding, issueKey, areaOf } from './engine/steps.js';
 import { dismiss, addTask, takeBack, reopenTask, openFor, madeBy, named } from './engine/work.js';
 import { countsText, settle, findItem, itemFor } from './engine/inbox.js';
-import { nextStep } from './engine/nextstep.js';
+import { nextStep, mayApprove, mayWork } from './limit.js';
+import { isRepair } from './engine/acts.js';
 import { mkSvg } from './marks.js';
 import { esc, when } from './api.js';
 import { ifHere, undoBar } from './command.js';
@@ -48,7 +49,7 @@ export function workPage({ state, page, pageHead, words = n => String(n), say, s
   // The next step (engine/nextstep.js), on a secondary button. To approve or make a task it opens the owner and due form; an
   // order or a line leads to its page and can still be made a task.
   const approveForm = (i, k, s, cls) => `<details class="wk-approve"><summary class="btn small ${cls}" data-next="${s.do}" data-item="${esc(i.id)}">${esc(s.text)}</summary>
-<form data-approve="${k}" class="wk-form"><label>Owner <input name="owner" maxlength="80" autocomplete="off" placeholder="Name or team"></label><label>Due <input name="due" type="date"></label><button type="submit" class="small">Make it a task</button></form></details>`;
+<form data-approve="${k}" class="wk-form"><label>Owner <input name="owner" maxlength="80" autocomplete="off" placeholder="Name or team"${s.do === 'approve' && !mayApprove() ? ` value="${esc(who)}" readonly` : ''}></label><label>Due <input name="due" type="date"></label><button type="submit" class="small">Make it a task</button></form></details>`;
   const stepOf = (i, k) => { if (i.source === 'fixed' && (i.task.waits || (i.task.inOrder && stepsLeft(i.task)))) return mainStep(i.task);
     const step = nextStep(i), take = step.more.find(m => m.do === 'take');
     if (step.do === 'approve' || step.do === 'take') return approveForm(i, k, step, 'secondary nstep');
@@ -60,19 +61,22 @@ export function workPage({ state, page, pageHead, words = n => String(n), say, s
     const t = i.source === 'fixed' ? i.task : null;
     return `<li class="wk-row" data-item="${esc(i.id)}"${t ? ` data-task="${esc(t.id)}"` : ''}><div class="wk-main"><p class="wk-t">${SAY[i.sev] ? `${mkSvg(i.sev)}<span class="vh">${SAY[i.sev]}: </span>` : ''}${href ? `<a href="${href}">${title}</a>` : title}</p>
 ${i.source === 'fixed' ? '' : i.suggestion?.action || i.next ? `<p class="small">${esc(i.suggestion?.action || i.next)}</p>` : ''}${i.fact ? `<p class="small muted">${esc(i.fact)}${i.source === 'george' ? ' Suggested by George.' : ''}</p>` : ''}${noteLine(i)}${t ? jobBlock(t) + slot(t) : ''}</div>
-<div class="wk-acts">${stepOf(i, k)}${i.source === 'fixed' ? '' : i.source === 'george' ? `<button type="button" class="quiet small" data-dismiss="${k}">Dismiss</button>` : isFinding(i) ? `<button type="button" class="quiet small" data-no="${k}">Not a problem</button>` : areaOf(i.id) ? '' : `<button type="button" class="quiet small" data-settle="${k}">Done</button>`}</div>${t ? editForm(t) : ''}</li>`; };
+<div class="wk-acts">${stepOf(i, k)}${i.source === 'fixed' ? '' : i.source === 'george' ? `<button type="button" class="quiet small" data-dismiss="${k}">Dismiss</button>` : isFinding(i) ? !mayApprove() ? '' : `<button type="button" class="quiet small" data-no="${k}">Not a problem</button>` : areaOf(i.id) ? '' : `<button type="button" class="quiet small" data-settle="${k}">Done</button>`}</div>${t ? editForm(t) : ''}</li>`; };
   // An open task goes by its item's id (itemFor), so the focus can follow a problem from waiting to open. One about a finding
   // asks for the repair to be recorded; any other is marked done.
   const taskStep = t => { const i = itemFor(B, t); return closes(stepHtml(nextStep(i), i.id, { quiet: true, more: false }), t.id); };
   // One main button to a row: a yes for a job that waits for one, else its next step. A job whose steps go in order has
   // none until they are ticked, unless it is a repair, which is recorded as it happened.
   const mainStep = t => { const left = stepsLeft(t), i = itemFor(B, t);
+    if (t.waits && !mayApprove()) return '<p class="nstep nwait small muted">Waits for an owner or a manager</p>';
     if (t.waits) return `<button type="button" class="secondary nstep small" data-job-approve="${esc(t.id)}">Approve</button>`;
     return t.inOrder && left && (i.source === 'fixed' || !isFinding(i)) ? `<p class="nstep nwait small muted">${left} step${left === 1 ? '' : 's'} left</p>` : taskStep(t); };
-  const editForm = t => `<details class="jb-edit"><summary>Edit the job</summary><form class="jb-fields" data-edit="${esc(t.id)}"><label>Owner <input name="owner" maxlength="80" autocomplete="off" value="${esc(t.owner || '')}"></label><label>Due <input name="due" type="date" value="${esc(t.due || '')}"></label>${detailFields(t)}<div class="jb-wide"><button type="submit" class="secondary small">Save the job</button></div></form></details>`;
+  // A repair is changed or put back by whoever may approve it, or whose it is; one nobody has can be taken on.
+  const mine = t => mayApprove() || !isRepair(t) || !t.owner || t.owner.toLowerCase() === who.toLowerCase(), held = t => mine(t) && (mayApprove() || !isRepair(t) || !!t.owner);
+  const editForm = t => !mine(t) ? '' : `<details class="jb-edit"><summary>Edit the job</summary><form class="jb-fields" data-edit="${esc(t.id)}"><label>Owner <input name="owner" maxlength="80" autocomplete="off" value="${esc(t.owner || '')}"></label><label>Due <input name="due" type="date" value="${esc(t.due || '')}"></label>${detailFields(t)}<div class="jb-wide"><button type="submit" class="secondary small">Save the job</button></div></form></details>`;
   const taskRow = t => `<li class="wk-row" data-task="${esc(t.id)}"><div class="wk-main"><p class="wk-t">${leads(t) ? `<a href="${esc(leads(t))}">${esc(t.title)}</a>` : esc(t.title)}</p>
 ${t.action ? `<p class="small">${esc(t.action)}</p>` : ''}<p class="small muted">${stageLine(t)}${esc(madeBy(t))}, ${esc(when(t.at * 1000))}. ${t.owner ? `Owner: ${esc(t.owner)}.` : 'No owner yet.'} ${dueText(t.due)}${startedLine(t)}</p>${jobBlock(t)}${slot(t)}</div>
-<div class="wk-acts">${mainStep(t)}${t.waits || t.started ? '' : `<button type="button" class="quiet small" data-job-start="${esc(t.id)}">Start</button>`}${t.issue ? `<button type="button" class="quiet small" data-back="${esc(t.id)}">Put back</button>` : ''}</div>
+<div class="wk-acts">${mainStep(t)}${t.waits || t.started ? '' : `<button type="button" class="quiet small" data-job-start="${esc(t.id)}">Start</button>`}${t.issue && held(t) ? `<button type="button" class="quiet small" data-back="${esc(t.id)}">Put back</button>` : ''}</div>
 ${editForm(t)}</li>`;
   const knownRow = s => { const n = s.known || s.decided;
     const by = `${esc(n.by || 'someone')}, ${esc(when(n.at * 1000))}`, stop = t => /[.!?]$/.test(t) ? t : `${t}.`;
@@ -134,6 +138,7 @@ ${filtered ? '' : group('wkFollow', 'When there is time', later, followRow, 'Not
 ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
 <p class="small muted">Who made each task is shown on it: "Suggested by George" for a suggestion someone approved, "Assigned by" for a task a person added. The robot work log, what each robot was asked to do, is under <a href="#/worklog">Fleet, Work log</a>.</p>`}`, 'tasks', 'wide');
 
+  if (!mayWork()) document.querySelectorAll('[data-step]').forEach(b => { b.disabled = true; });
   const addBtn = document.getElementById('wkAddBtn'), form = document.getElementById('wkAdd');
   const toggle = open => { form.hidden = !open; addBtn.setAttribute('aria-expanded', String(open)); if (open) form.title.focus(); };
   addBtn.onclick = () => toggle(form.hidden);

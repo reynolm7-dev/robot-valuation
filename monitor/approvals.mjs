@@ -20,8 +20,10 @@ export const levelOf = (kind, { eur = null } = {}, rules = RULES) => {
   if (NEVER.test(k.replace(/[-_]+/g, ' '))) return 'never';
   return AUTO.has(k) && !(eur > (rules.limit ?? 0)) ? 'auto' : 'ask';
 };
-// Who may answer, as every page says it. Team roles, when they are on, change it here.
-export const whoCanApprove = () => 'Every member of this site can approve. Halberd has no roles yet, so it cannot hold anyone to a spending limit.';
+// Who may answer, as every page says it. me: { role, limit } of whoever is signed in, on a site with roles (site/app/limit.js); null elsewhere.
+const YOURS = { owner: () => '', manager: n => n == null ? ' You have no limit.' : ` Your limit is €${Number(n).toLocaleString('en-IE')}.`, technician: () => ' You can take a repair on yourself, but not approve one for someone else.', viewer: () => ' You can look but not approve.' };
+export const whoCanApprove = (me = null) => me ? `Owners can approve any amount, and managers up to their limit.${(YOURS[me.role] || YOURS.viewer)(me.limit)}`
+  : 'Every member of this site can approve. Halberd has no roles yet, so it cannot hold anyone to a spending limit.';
 
 const clean = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 export const ANSWERS = { yes: 'Approved', no: 'Rejected', changes: 'Changes asked' };

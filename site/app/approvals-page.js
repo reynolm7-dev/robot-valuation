@@ -12,7 +12,7 @@ import { siteFindings } from './findings.js';
 import { askApproval, loadApprovals, apDay, canKeep } from './approval-form.js';
 import { decisions, waitingFor, sentBack, gone, requestFor, asksFor, subjectFor, ANSWERS, LEVELS, whoCanApprove } from './engine/approvals.js';
 import { history, reach } from './engine/history.js';
-import { nextStep } from './engine/nextstep.js';
+import { nextStep, mayApprove, meOn } from './limit.js';
 import { findItem, currentWork } from './engine/inbox.js';
 import { findFinding, leaveFinding } from './engine/ledger.js';
 import { dismiss, addTask, openFor } from './engine/work.js';
@@ -58,7 +58,9 @@ function listPage(records) {
   const own = new Set(B.approval.map(i => i.id)), yes = waiting.filter(w => own.has(w.item.id)), other = waiting.filter(w => !own.has(w.item.id));
   const n = yes.length, m = other.length, changed = waiting.filter(w => w.changes).length + back.filter(r => !gone(r, offered)).length;
   // Purchases and what was sent back load a moment after the page: until then it doesn't say that nothing waits.
-  const whole = inboxRead.whole(), lead = !whole ? '<span data-redraw>Looking for what needs a yes.</span>' : `${n ? `${words(n, true)} ${n === 1 ? 'thing waits' : 'things wait'} for your yes.` : 'Nothing waits for your yes.'}${m ? ` ${words(m, true)} ${m === 1 ? 'problem needs' : 'problems need'} an answer before ${m === 1 ? 'its repair is' : 'their repairs are'} approved.` : ''}${changed ? ` ${words(changed, true)} ${changed === 1 ? 'was' : 'were'} sent back for changes.` : ''}`;
+  // With the workspaces off, a job that waits for a yes is answered on Tasks and not listed here: it is counted in words.
+  const jobs = __WORKSPACES__ ? 0 : (s.work || []).filter(t => t.state === 'open' && t.waits).length;
+  const mine = mayApprove() ? 'your' : 'a', whole = inboxRead.whole(), lead = !whole ? '<span data-redraw>Looking for what needs a yes.</span>' : `${n ? `${words(n, true)} ${n === 1 ? 'thing waits' : 'things wait'} for ${mine} yes.` : jobs ? '' : `Nothing waits for ${mine} yes.`}${jobs ? ` ${words(jobs, true)} ${jobs === 1 ? 'job waits' : 'jobs wait'} for ${mine} yes on Tasks.` : ''}${m ? ` ${words(m, true)} ${m === 1 ? 'problem needs' : 'problems need'} an answer before ${m === 1 ? 'its repair is' : 'their repairs are'} approved.` : ''}${changed ? ` ${words(changed, true)} ${changed === 1 ? 'was' : 'were'} sent back for changes.` : ''}`;
   const sentLine = r => `<p class="small ap-back">Changes asked by ${esc(who(r.by))}, ${esc(apDay(r.at))}: ${esc(r.why)}</p>`;
   const row = ({ item, asks, changes }) => { const title = esc(item.name ? `${item.title}, ${item.name}` : item.title), step = nextStep(item);
     return `<li data-item="${esc(item.id)}"><div class="ap-main"><p class="ap-t">${item.href ? `<a href="${esc(item.href)}">${title}</a>` : title}</p>
@@ -67,9 +69,9 @@ ${item.next ? `<p class="small">${esc(item.next)}</p>` : ''}${item.fact ? `<p cl
   const shown = done.slice(0, view.shown);
   page(`${pageHead({ title: 'Approvals', lead: whole ? esc(lead) : lead, sub: `A yes makes a task for a person, or says that one may go ahead. It never changes a machine or an order.${state.data.demo ? ' <span class="prov simulated">Simulated</span>' : ''}` })}
 <section class="ap-sec" aria-labelledby="apWaitH"><h2 id="apWaitH" tabindex="-1">Waiting for a yes</h2>
-${n ? `<ul class="ap-list">${yes.map(row).join('')}</ul>` : !whole ? '<p class="muted">Still loading.</p>' : '<p class="muted">Jobs, purchases, quotes and drawings that need a yes show here, and on <a href="#/tasks">Tasks</a>.</p>'}</section>
+${n ? `<ul class="ap-list">${yes.map(row).join('')}</ul>` : !whole ? '<p class="muted">Still loading.</p>' : `<p class="muted">${__WORKSPACES__ ? 'Jobs, purchases, quotes and drawings that need a yes show here, and on <a href="#/tasks">Tasks</a>.' : 'Purchases, quotes and drawings that need a yes show here. A job that needs one is answered on <a href="#/tasks">Tasks</a>.'}</p>`}</section>
 ${m ? `<section class="ap-sec" aria-labelledby="apCheckH"><h2 id="apCheckH">Problems to answer first</h2><p class="small muted">Say whether each is real, or what to do where a repair did not hold. A yes also approves the repair.</p><ul class="ap-list">${other.map(row).join('')}</ul></section>` : ''}
-${back.length ? `<section class="ap-sec" aria-labelledby="apBackH"><h2 id="apBackH">Sent back for changes</h2><ul class="ap-list">${back.map(r => `<li><div class="ap-main"><p class="ap-t">${esc(r.title)}</p>${r.asked ? `<p class="small muted">${esc(r.asked)}</p>` : ''}${sentLine(r)}</div><div class="ap-acts">${/^purchase:/.test(r.ref || '') ? '<a class="btn secondary" href="#/stock/buying">Decide in Stock</a>' : gone(r, offered) ? '<p class="small muted">No longer suggested. There is nothing to decide.</p>' : `<button type="button" class="secondary" data-again="${esc(r.id)}">Decide again</button>`}</div></li>`).join('')}</ul></section>` : ''}
+${back.length ? `<section class="ap-sec" aria-labelledby="apBackH"><h2 id="apBackH">Sent back for changes</h2><ul class="ap-list">${back.map(r => `<li><div class="ap-main"><p class="ap-t">${esc(r.title)}</p>${r.asked ? `<p class="small muted">${esc(r.asked)}</p>` : ''}${sentLine(r)}</div><div class="ap-acts">${/^purchase:/.test(r.ref || '') ? '<a class="btn secondary" href="#/stock/buying">Decide in Stock</a>' : gone(r, offered) ? '<p class="small muted">No longer suggested. There is nothing to decide.</p>' : !mayApprove() ? '<p class="small muted">Waits for an owner or a manager</p>' : `<button type="button" class="secondary" data-again="${esc(r.id)}">Decide again</button>`}</div></li>`).join('')}</ul></section>` : ''}
 <section class="ap-sec" aria-labelledby="apDoneH"><h2 id="apDoneH">Decided</h2>${reachNote('decisions')}
 ${done.length ? `<div class="tablewrap"><table class="stack-sm ap-table"><thead><tr><th scope="col">What</th><th scope="col">Answer</th><th scope="col">Who</th><th scope="col">When</th><th scope="col" class="n">Cost</th></tr></thead>
 <tbody>${shown.map(d => { const to = d.about ? hrefOf(d.about) : d.href; return `<tr><td>${to ? `<a href="${esc(to)}">${esc(d.title)}</a>` : esc(d.title)}${d.why ? `<span class="small muted ap-why2">${esc(d.why)}</span>` : ''}</td>
@@ -79,7 +81,7 @@ ${done.length > shown.length ? `<p><button type="button" class="secondary" id="a
 <dl class="ap-facts"><dt>${LEVELS.auto}</dt><dd>Sorting faults, writing reports, reminders and updating records, when they cost nothing.</dd>
 <dt>${LEVELS.ask}</dt><dd>Repairs, spending, schedule changes, people's time, and anything Halberd does not know.</dd>
 <dt>${LEVELS.never}</dt><dd>Machine settings, safety settings and any command to a machine. Nobody can approve these here.</dd>
-<dt>Spending limits</dt><dd>Anything that costs money needs a yes. ${esc(whoCanApprove())}</dd></dl></section>`, 'approvals', 'wide');
+<dt>Spending limits</dt><dd>Anything that costs money needs a yes. ${esc(whoCanApprove(meOn()))}</dd></dl></section>`, 'approvals', 'wide');
 
   const again = () => listPage(records);
   const focusAfter = () => (document.querySelector('.ap-list .nstep') || document.getElementById('apWaitH'))?.focus({ preventScroll: true });

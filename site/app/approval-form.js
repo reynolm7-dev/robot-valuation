@@ -12,6 +12,7 @@ import { state, say } from './app.js';
 import { loadRecords, recordsOf, saveRecord } from './records.js';
 import { logActivity } from './data.js';
 import { esc, plain } from './api.js';
+import { mayApprove, meOn } from './limit.js';
 import { levelOf, recordOf, noteOf, subjectFor, earlierOn, moneyLine, whoCanApprove, ANSWERS } from './engine/approvals.js';
 
 export const canKeep = data => !!(data.demo || data.keeps);
@@ -25,7 +26,9 @@ export const apDay = at => new Date(at * 1000).toLocaleDateString('en-IE', { tim
 // Keeps one answer, after what it does is saved. made: what it did; '' when something was saved but nothing made; null when
 // nothing else was saved, and only then is the answer also noted in the log (what was saved has noted itself).
 export async function keepAnswer(req, { answer, why = '', made = null }) {
-  const data = state.data, rec = recordOf(req, { answer, why, made: made || '' }), note = made == null ? noteOf(req, rec) : null, subject = subjectFor(req.subject);
+  const data = state.data;
+  if (answer === 'yes' && !mayApprove(data)) return;   // a technician took it on: the task says so, and nobody approved anything
+  const rec = recordOf(req, { answer, why, made: made || '' }), note = made == null ? noteOf(req, rec) : null, subject = subjectFor(req.subject);
   if (!canKeep(data)) return logActivity(data, note, subject);
   await loadApprovals(data);   // read first: a list begun with this one entry would pass for all of them
   await saveRecord(data, 'approval', rec, { note, subject });
@@ -38,19 +41,19 @@ const link = e => /^(#|https:\/\/)/.test(e.href || '') ? `<a href="${esc(e.href)
 export function detailHtml(r, earlier = [], unread = false) {
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '', evidence = (r.evidence || []).filter(e => e?.text);
   return `<dl class="ap-facts">${row('Why', esc(r.why))}${row('Affects', esc([].concat(r.affects || []).join(', ')))}${row('If approved', esc(r.effect))}
-${row('Cost', esc(r.eur == null && r.basis ? r.basis : moneyLine(r.eur, r.basis)))}${row('Evidence', evidence.map(link).join('<br>'))}${row('Who can approve', esc(whoCanApprove()))}
+${row('Cost', esc(r.eur == null && r.basis ? r.basis : moneyLine(r.eur, r.basis)))}${row('Evidence', evidence.map(link).join('<br>'))}${row('Who can approve', esc(whoCanApprove(meOn())))}
 ${row('Decided before', unread ? 'The saved answers could not be read.' : earlier.map(d => `${esc(ANSWERS[d.answer])} by ${esc(d.by === 'You' ? 'you' : d.by || 'someone')}, ${esc(apDay(d.at))}: ${esc(d.title)}${d.why ? `. ${esc(d.why)}` : ''}`).join('<br>'))}</dl>`;
 }
 
 const MORE = { no: ['Why not?', 'Reject'], changes: ['What should change?', 'Send back'] };
 export async function askApproval(r) {
-  const data = state.data, never = levelOf(r.kind, r) === 'never', keeps = canKeep(data);
+  const data = state.data, none = levelOf(r.kind, r) === 'never', never = none || !mayApprove(data), keeps = canKeep(data);
   let unread = false;   // earlier decisions are a help; the question is asked without them
   const records = await loadApprovals(data).catch(() => { unread = true; return []; });
   return new Promise(done => {
     const d = document.createElement('dialog'); d.className = 'askdlg fixdlg ap-dlg'; d.setAttribute('aria-labelledby', 'apH');
     d.innerHTML = `<form><h2 id="apH" tabindex="-1">${esc(r.title)}</h2>${detailHtml(r, earlierOn(records, r), unread)}
-<p class="small muted">${never ? 'Halberd does not offer this, so nobody can approve it here. Settings and commands for a machine are changed at the machine.' : 'Your answer is written down. It does not change a machine or an order.'}</p>
+<p class="small muted">${never && !none ? 'An owner or a manager answers this.' : never ? 'Halberd does not offer this, so nobody can approve it here. Settings and commands for a machine are changed at the machine.' : 'Your answer is written down. It does not change a machine or an order.'}</p>
 <label class="ap-why" hidden><span></span><input name="why" maxlength="160" autocomplete="off"></label><p class="fixerr" role="alert"></p>
 <div class="askrow ap-row">${never ? '<button type="button" class="secondary" data-cancel>Close</button>' : `<button type="button" class="quiet" data-cancel>Cancel</button><button type="button" class="quiet" data-back hidden>Back</button>
 ${keeps ? '<button type="button" class="quiet" data-answer="changes" value="changes">Request changes</button>' : ''}<button type="button" class="secondary" data-answer="no" value="no">Reject</button><button type="button" data-answer="yes" value="yes">Approve</button><button type="submit" hidden></button>`}</div></form>`;

@@ -142,7 +142,7 @@ Before, the app used 28 font sizes; there are now 9 tokens.
 - Five entries: Agent (Agent, Intelligence), Tasks, Factory (Overview, Map, Fleet, Production), Records (Maintenance,
   Safety, Financials, Reports) and Settings (Connections, Routines, Settings).
 - The pages inside an entry show as tabs (`.sectabs`) under the breadcrumb; `RAIL_GROUPS` in `site/app/app.js` lists them.
-- Overview, Fleet, Production, Maintenance, Safety and Financials carry one row of links under the breadcrumb (`.lensrow`), the same on all six; on Overview they are buttons that change the floor. `tools/checks/pages/lensrow.cjs` compares them.
+- Overview, Fleet and Production carry one row of links under the breadcrumb (`.lensrow`), the same on all three; on Overview they are buttons that change the floor. The nine Records pages, Maintenance, Safety and Financials among them, carry the Records bar instead. `tools/checks/pages/lensrow.cjs` compares them.
 - On a phone the bottom bar shows all five entries; there is no More sheet any more.
 
 **Breadcrumb on every page**

@@ -22,6 +22,7 @@ import { modulesFor, moduleOf } from './modules.js';
 import './tip.js';
 import { buildSpaces, frameFor, landing } from './workspace-bar.js';
 import { mark } from './marks.js';
+import { setSite } from './limit.js';
 import { kpi, kpis, kspark } from './kpi.js';
 export { mark };
 import { session, signIn, signUp, resetPassword, takeSessionFromUrl, setPassword, esc, when } from './api.js';
@@ -96,6 +97,9 @@ export const show = v => ['signInView', 'setPasswordView', 'appView'].forEach(x 
 export const page = (html, tab, cls = '', keep = null) => {
   const anchor = keep && document.querySelector(keep), y = anchor ? anchor.getBoundingClientRect().top : null;
   $('page').innerHTML = html;
+  // What a viewer can't do is not drawn (app.css, by this role), and one line says so.
+  if (__TEAM__) { const role = (!state.data?.demo && state.data?.own?.role) || ''; document.body.dataset.role = role;
+    if (role !== 'viewer') $('lookOnly')?.remove(); else if (!$('lookOnly')) $('page').insertAdjacentHTML('beforebegin', '<p id="lookOnly" class="small">You can look at this site but not change it.</p>'); }
   // The construction lines draw once per session; after that they are simply there.
   $('page').className = cls;
   document.body.classList.toggle('wideapp', cls === 'wide');
@@ -166,7 +170,7 @@ export const loadingHtml = (what = 'Working it out') => `<div class="skel" role=
 export const yieldPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
 // ---- The site's data and analysis ---------------------------------------------------------------------------------
 export function useData(data) {
-  state.data = data; addModules(data);
+  state.data = data; setSite(data); addModules(data);
   const jb = $('jumpBtn'); if (jb) { jb.hidden = false; jb.onclick = openJump; }
   try { state.site = siteSettings(data.settings); } catch (e) { state.site = siteSettings({}); say(`Your site settings have a problem, so defaults are used: ${e.message}`, true); }
   state.robots = byRobot(data.hours, data.events);

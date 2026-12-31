@@ -7,6 +7,7 @@ import { aboutName } from './engine/quality.js';
 import { amount } from './engine/stock.js';
 import { mark } from './marks.js';
 import { esc } from './api.js';
+import { mayApprove, BOSS } from './limit.js';
 
 const jobs = () => state.data.settings.jobs || [], items = () => recordsOf(state.data, 'item'), who = by => by === 'You' ? 'you' : by || 'someone';
 const day = at => new Date(at * 1000).toLocaleDateString('en-IE', { timeZone: state.site.timezone, day: 'numeric', month: 'short' });
@@ -36,7 +37,7 @@ export function holdForm(about, unit = null) {
 }
 export function holdsHtml(holds) {
   return holds.map(h => h.open ? `<div class="ql-hold"><p><span class="status watch">${mark('watch')}On hold</span> <b>${esc(h.why)}</b><span class="small muted ql-sub">${esc(named(h))}, put on by ${esc(who(h.heldBy))} on ${esc(day(h.heldAt))}.</span></p>${touches(h)}
-<form data-clear="${esc(h.id)}"><label>Why can it be cleared?<input name="why" maxlength="200" autocomplete="off" placeholder="For example: deburred"></label><label>What shows it?<input name="evidence" maxlength="300" autocomplete="off" placeholder="For example: 20 of 20 checked again, all good"></label><button type="submit" class="secondary">Clear the hold</button>${errLine}</form></div>`
+${!mayApprove() ? `<p class="small muted">Clearing it: ${BOSS[0].toLowerCase()}${BOSS.slice(1)}</p></div>` : `<form data-clear="${esc(h.id)}"><label>Why can it be cleared?<input name="why" maxlength="200" autocomplete="off" placeholder="For example: deburred"></label><label>What shows it?<input name="evidence" maxlength="300" autocomplete="off" placeholder="For example: 20 of 20 checked again, all good"></label><button type="submit" class="secondary">Clear the hold</button>${errLine}</form></div>`}`
     : `<p class="small muted">Hold cleared by ${esc(who(h.clearedBy))} on ${esc(day(h.clearedAt))}: ${esc(h.why.replace(/\.$/, ''))}. ${esc(String(h.clearedWhy || '').replace(/\.$/, ''))}${h.evidence ? `. Shown by: ${esc(h.evidence)}` : ''}</p>`).join('');
 }
 // after(focus, toast): draws the page again, puts the focus there and says so.

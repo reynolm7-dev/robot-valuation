@@ -221,7 +221,7 @@ revoke all on function public.monitor_team_allow(uuid, text[]) from public, anon
 -- Records: viewers change none. An approval needs an owner, or a manager within their limit.
 create or replace function public.monitor_team_records() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare v_site uuid; v_kind text; v_eur numeric; v_limit numeric;
+declare v_site uuid; v_kind text; v_eur numeric; v_limit numeric; v_yes boolean := false; v_same boolean := false;
 begin
   if tg_op = 'DELETE' then v_site := old.site_id; v_kind := old.kind; else v_site := new.site_id; v_kind := new.kind; end if;
   perform public.monitor_team_allow(v_site, array['owner', 'manager', 'technician']);
@@ -231,16 +231,29 @@ begin
   end if;
   if tg_op <> 'DELETE' and v_kind = 'approval' and auth.uid() is not null then
     perform public.monitor_team_allow(v_site, array['owner', 'manager']);
-    if public.monitor_role(v_site) = 'manager' and coalesce(new.body ->> 'answer', '') not in ('no', 'changes') then
-      select m.approve_limit into v_limit from public.monitor_site_members m where m.site_id = v_site and m.user_id = auth.uid();
-      if v_limit is not null then
-        -- An amount that isn't known is not nought.
-        if jsonb_typeof(new.body -> 'eur') is distinct from 'number' then
-          raise exception 'give the cost: an approval with no amount cannot be checked against your limit of % euro. An owner can approve it without one', v_limit using errcode = '22023';
-        end if;
-        v_eur := abs((new.body ->> 'eur')::numeric);
-        if v_eur > v_limit then raise exception 'this is over your limit of % euro: an owner can approve it', v_limit using errcode = '42501'; end if;
+    v_yes := coalesce(new.body ->> 'answer', '') not in ('no', 'changes');
+    if jsonb_typeof(new.body -> 'eur') = 'number' then v_eur := (new.body ->> 'eur')::numeric; end if;
+  end if;
+  -- A purchase: anyone drafts or cancels one, and orders and receives what was approved, unchanged. The yes and the no are an owner's or a manager's.
+  if tg_op <> 'DELETE' and v_kind = 'purchase' and auth.uid() is not null and coalesce(new.body ->> 'state', '') not in ('draft', 'cancelled') then
+    if tg_op = 'UPDATE' then
+      v_same := coalesce(old.body ->> 'state', '') in ('approved', 'ordered', 'received') and new.body ->> 'state' in ('approved', 'ordered', 'received')
+        and (new.body -> 'item', new.body -> 'qty', new.body -> 'cost') is not distinct from (old.body -> 'item', old.body -> 'qty', old.body -> 'cost');
+    end if;
+    if not v_same then
+      perform public.monitor_team_allow(v_site, array['owner', 'manager']);
+      v_yes := new.body ->> 'state' is distinct from 'rejected';
+      if jsonb_typeof(new.body -> 'qty') = 'number' and jsonb_typeof(new.body -> 'cost') = 'number' then v_eur := (new.body ->> 'qty')::numeric * (new.body ->> 'cost')::numeric; end if;
+    end if;
+  end if;
+  if v_yes and public.monitor_role(v_site) = 'manager' then
+    select m.approve_limit into v_limit from public.monitor_site_members m where m.site_id = v_site and m.user_id = auth.uid();
+    if v_limit is not null then
+      -- An amount that isn't known is not nought.
+      if v_eur is null then
+        raise exception 'give the cost: an approval with no amount cannot be checked against your limit of % euro. An owner can approve it without one', v_limit using errcode = '22023';
       end if;
+      if abs(v_eur) > v_limit then raise exception 'this is over your limit of % euro: an owner can approve it', v_limit using errcode = '42501'; end if;
     end if;
   end if;
   if tg_op = 'DELETE' then return old; end if;

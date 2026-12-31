@@ -1,0 +1,10 @@
+# Roles
+
+- The database decides (`supabase/work.sql`, `team.sql`). `site/app/limit.js` only keeps a page from offering what it would refuse. Pages ask `mayApprove()`, `mayWork()` and `nextStep()` there, never the role itself.
+- A rule about an action has two homes that must agree: `monitor/acts.mjs` and `work.sql`. `supabase/tests/work-same.mjs` presses both. Change them together.
+- A technician taking a repair on is not an approval: `keepAnswer` writes no record for them, and the database would refuse one.
+- Any record with a state that means "yes" (a purchase, a quote, a plan) needs its own rule in `monitor_team_records()`. Purchases were missed at first, because their yes is a state and not an approval record.
+- A viewer's buttons are hidden in `app.css` by `body[data-role]`, so code that binds them by id still works. A new main button on a problem, task, approval or hold goes in that list and in `tools/checks/pages/roles.cjs`.
+- Items in the inbox can have an urgency with no mark (`ok`, `idea`). `mkSvg` has none for them: it once stopped Overview from loading for a signed-in site. Demos did not show it.
+
+See [[approvals]], [[next-step]] and [[inbox]].

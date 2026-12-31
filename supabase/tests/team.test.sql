@@ -152,6 +152,9 @@ do $$ declare s uuid := (select site from t_team); begin
   perform public.monitor_save_record(s, 'approval', 'm1', '{"answer":"yes","eur":500}');
   perform public.monitor_save_record(s, 'approval', 'm2', '{"answer":"no","eur":9000}');
   perform public.monitor_save_record(s, 'approval', 'm3', '{"answer":"changes"}');
+  perform public.monitor_save_record(s, 'purchase', 'm8', '{"item":"bar","qty":10,"cost":40,"state":"approved"}');
+  begin perform public.monitor_save_record(s, 'purchase', 'm9', '{"item":"bar","qty":13,"cost":40,"state":"approved"}'); raise exception 'a purchase over the limit'; exception when insufficient_privilege then null; end;
+  begin perform public.monitor_save_record(s, 'purchase', 'm9', '{"item":"bar","qty":1,"state":"approved"}'); raise exception 'a purchase with no price'; exception when sqlstate '22023' then null; end;
   begin perform public.monitor_save_record(s, 'approval', 'n1', '{"answer":"yes","eur":null}'); raise exception 'approved a null amount'; exception when sqlstate '22023' then assert sqlerrm ~ 'give the cost', sqlerrm; end;
   begin perform public.monitor_save_record(s, 'approval', 'n2', '{"answer":"yes"}'); raise exception 'approved with no amount'; exception when sqlstate '22023' then null; end;
   -- Saying a finding is real is not an approval, nor is a task you give yourself. A limited manager may say a problem
@@ -175,6 +178,16 @@ do $$ declare s uuid := (select site from t_team); begin
   perform public.monitor_add_comment(s, 'site', 'checked');
   -- A technician may say a finding is real or partly real, add a plain to-do, mark a service done, and take a repair on
   -- (a task they give themselves). Not a problem, leaving it and approving for someone else need a manager.
+  -- A purchase is approved like anything that costs money: anyone drafts one, orders and receives what was approved, and no more.
+  perform public.monitor_save_record(s, 'purchase', 'b1', '{"item":"bar","qty":10,"cost":40,"state":"draft"}');
+  begin perform public.monitor_save_record(s, 'purchase', 'b1', '{"item":"bar","qty":10,"cost":40,"state":"approved"}', 1); raise exception 'technician approved a purchase'; exception when insufficient_privilege then null; end;
+  begin perform public.monitor_save_record(s, 'purchase', 'b1', '{"item":"bar","qty":10,"cost":40,"state":"ordered"}', 1); raise exception 'ordered without a yes'; exception when insufficient_privilege then null; end;
+  begin perform public.monitor_save_record(s, 'purchase', 'b1', '{"item":"bar","qty":10,"cost":40,"state":"rejected"}', 1); raise exception 'technician rejected a purchase'; exception when insufficient_privilege then null; end;
+  begin perform public.monitor_save_record(s, 'purchase', 'b2', '{"item":"bar","qty":1,"cost":1,"state":"received"}'); raise exception 'received what nobody approved'; exception when insufficient_privilege then null; end;
+  begin perform public.monitor_save_record(s, 'purchase', 'b3', '{"item":"bar","qty":1,"cost":1}'); raise exception 'a purchase with no state'; exception when insufficient_privilege then null; end;
+  perform public.monitor_save_record(s, 'purchase', 'm8', '{"item":"bar","qty":10,"cost":40,"state":"ordered"}', 1);
+  begin perform public.monitor_save_record(s, 'purchase', 'm8', '{"item":"bar","qty":90,"cost":40,"state":"ordered"}', 2); raise exception 'changed what was approved'; exception when insufficient_privilege then null; end;
+  perform public.monitor_save_record(s, 'purchase', 'm8', '{"item":"bar","qty":10,"cost":40,"received":4,"state":"ordered"}', 2);
   begin perform public.monitor_save_record(s, 'approval', 't1', '{"answer":"yes","eur":1}'); raise exception 'technician approved'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_save_record(s, 'approval', 't2', '{"answer":"no"}'); raise exception 'technician refused'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_create_api_key(s, 'from the technician', 'write'); raise exception 'technician made a key'; exception when insufficient_privilege then null; end;

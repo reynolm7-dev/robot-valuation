@@ -5,7 +5,7 @@
 import { matchProblem, matchDecision } from './engine/factnotes.js';
 import { findingHref, issueKey } from './engine/steps.js';
 import { suggestionsFrom, checkSuggestions, followupsFrom, workView, workOn, closeTask, openFor } from './engine/work.js';
-import { nextStep } from './engine/nextstep.js';
+import { nextStep, mayApprove } from './limit.js';
 import { takeUp, settle, countsText, currentWork } from './engine/inbox.js';
 import { saveList, saveLists } from './data.js';
 import { esc, plain } from './api.js';
@@ -76,7 +76,8 @@ export function markWaiting(c) {
 // question. With nothing left to ask either saves nothing and gives { past: true }, with who answered it before (by), if anyone
 // did. { past: true } too when someone already has a task for it: there is never a second one.
 export async function takeOn(data, item, { by, owner = '', due = '', action = null, answer = '', asked = false }) {
-  const s = item.suggestion, problem = s ? s.issue : item.id;
+  const s = item.suggestion, problem = s ? s.issue : item.id, yes = mayApprove(data);
+  if (!yes && (s || findingHref(problem))) owner = by;   // a technician takes a repair on, and gives it to nobody else
   const said = findingHref(problem) ? await (await import('./repair.js')).askReal({ ...item, id: problem, next: action ?? (s?.action || item.next) }, answer, { owner, due }) : {};
   if (!said || said.past) return said;
   if (asked && !said.answer) return { ...said, past: true };
@@ -91,7 +92,7 @@ export async function takeOn(data, item, { by, owner = '', due = '', action = nu
     if (before?.answer || (!said.wrong && openFor(currentWork(records, work), { issue: problem, key: s?.key }))) return null;
     const next = said.wrong ? null : takeUp(work, item, { by, now: nowS(), owner: said.owner || owner, due: said.due || due, action, eur: said.eur }); task = next?.[0];
     return { ...(findings && { findings }), ...(next && { work: next }) };
-  }, log(said.wrong ? 'Not a problem' : said.answer ? 'Confirmed and approved' : item.suggestion ? 'Approved' : 'Took on'), subject);
+  }, log(said.wrong ? 'Not a problem' : said.answer ? yes ? 'Confirmed and approved' : 'Confirmed and took on' : item.suggestion && yes ? 'Approved' : 'Took on'), subject);
   if (!saved) return { past: true, by: before?.by };
   await said.keep?.(task ? `task:${task.id}` : `finding:${answered}`);   // the yes or no, kept once it is done
   const undo = () => save(now => ({

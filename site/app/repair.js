@@ -5,7 +5,7 @@ import { state, say, myName } from './app.js';
 import { saveLists, logActivity } from './data.js';
 import { esc, plain } from './api.js';
 import { recordRepair, takeBack, costOf } from './engine/work.js';
-import { myLimit, COST_FIELD } from './limit.js';
+import { myLimit, mayApprove, COST_FIELD } from './limit.js';
 import { onFactoryClock } from './engine/business.js';
 import { findFinding, answerFinding } from './engine/ledger.js';
 import { siteFindings } from './findings.js';
@@ -79,12 +79,13 @@ export function askRepair(x) {
 export function askReal(x, answer = '', { owner = '', due = '' } = {}) {
   const { list } = siteFindings(), f = findFinding(list, x.id);
   if (!f || f.state !== 'new') return Promise.resolve({ by: f?.stored?.answer ? f.stored.by || 'someone' : '', ...(answer && { past: true }) });
+  const boss = mayApprove(state.data); if (!boss) { owner = myName(); if (answer === 'wrong') answer = ''; }
   return new Promise(done => {
-    const d = document.createElement('dialog'), more = { partly: ['What else is behind it?', 'Approve the repair'], wrong: ['Why is it not a problem?', 'Close it'], changes: ['What should change?', 'Send back'] }; d.className = 'askdlg fixdlg'; d.setAttribute('aria-labelledby', 'realH');
+    const d = document.createElement('dialog'), more = { partly: ['What else is behind it?', boss ? 'Approve the repair' : 'Take the repair on'], wrong: ['Why is it not a problem?', 'Close it'], changes: ['What should change?', 'Send back'] }; d.className = 'askdlg fixdlg'; d.setAttribute('aria-labelledby', 'realH');
     d.innerHTML = `<form><h2 id="realH" tabindex="-1">Is it a real problem?</h2><p class="small muted">${esc(f.title)}, ${esc(f.name)}. ${esc(f.evidence)}. Someone who knows the robot decides.</p>${x.next ? `<p>What would be done: ${esc(x.next)}</p>` : ''}
-<details class="fixmore"${owner || due ? ' open' : ''}><summary>Set an owner and a due date</summary><div class="fixcost"><label>Owner <input name="owner" maxlength="80" autocomplete="off" value="${esc(owner)}"></label><label>Due <input name="due" type="date" value="${esc(due)}"></label></div></details>
-<label id="realWhy" hidden><span></span> <input name="cause" maxlength="200" autocomplete="off"></label><p class="fixerr" role="alert"></p>
-<div class="askrow askstack"><button type="button" data-answer="right">Yes, approve the repair</button><button type="button" class="secondary" data-answer="partly">Partly</button><button type="button" class="quiet" data-answer="wrong">No, not a problem</button>${canKeep(state.data) ? '<button type="button" class="quiet" data-answer="changes">Request changes</button>' : ''}
+<details class="fixmore"${owner || due ? ' open' : ''}><summary>Set an owner and a due date</summary><div class="fixcost"><label>Owner <input name="owner" maxlength="80" autocomplete="off" value="${esc(owner)}"${boss ? '' : ' readonly'}></label><label>Due <input name="due" type="date" value="${esc(due)}"></label></div></details>
+${boss ? '' : '<p class="small muted">An owner or a manager can say it is not a problem, or give the repair to someone else.</p>'}<label id="realWhy" hidden><span></span> <input name="cause" maxlength="200" autocomplete="off"></label><p class="fixerr" role="alert"></p>
+<div class="askrow askstack"><button type="button" data-answer="right">${boss ? 'Yes, approve the repair' : 'Yes, take the repair on'}</button><button type="button" class="secondary" data-answer="partly">Partly</button>${boss ? '<button type="button" class="quiet" data-answer="wrong">No, not a problem</button>' : ''}${boss && canKeep(state.data) ? '<button type="button" class="quiet" data-answer="changes">Request changes</button>' : ''}
 <button type="submit" hidden></button><button type="button" class="quiet" data-back hidden>Back</button><button type="button" class="quiet" data-cancel>Cancel</button></div></form>`;
     document.body.append(d);
     const form = d.querySelector('form'), why = d.querySelector('#realWhy'), go = form.querySelector('[type=submit]'), back = form.querySelector('[data-back]'), err = d.querySelector('.fixerr');

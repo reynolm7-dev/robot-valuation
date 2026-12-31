@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextStep, problemStep } from './nextstep.mjs';
+import { nextStep, problemStep, forRole } from './nextstep.mjs';
 import { inbox } from './inbox.mjs';
 import { addTask } from './work.mjs';
 import { AREAS } from './steps.mjs';
@@ -114,4 +114,16 @@ test('every area is called what its page is called', async () => {
   for (const [k, label] of Object.entries(AREAS)) if (!['quotes', 'drawings', 'stepwork'].includes(k)) assert.equal(MODULES.find(m => m.key === k)?.label, label);   // these are parts of Orders
   const s = step({ issues: [], areas: [{ id: 'quotes:approve:q:v1', source: 'quotes', sev: 'warn', name: 'Quote 2', title: 'A quote waits for approval', fact: '', next: '', href: '#/orders/quotes/q' }] });
   assert.deepEqual([s.do, s.text, s.href], ['open', 'Open the quote', '#/orders/quotes/q']);
+});
+
+test('nobody is offered a press their role would be refused', () => {
+  const as = (role, o) => { const x = only({ issues: [issue], ...o }); return forRole(nextStep(x), x, role); }, said = { standing: new Map([['R1:Grip time', 'confirmed']]) }, work = addTask([], { title: 'Check it', issue: issue.id }, by);
+  for (const role of ['owner', 'manager', undefined]) assert.deepEqual(as(role, said), step(said), String(role));
+  assert.equal(as('technician').do, 'answer'); assert.equal(as('technician', { work }).do, 'record');
+  assert.deepEqual([as('technician', said).do, as('technician', said).text], ['approve', 'Take the repair on']);
+  const job = { source: 'job', id: 'task:1' }, waits = forRole(nextStep(job), job, 'technician'); assert.deepEqual([waits.do, waits.text], [null, 'Waits for an owner or a manager']);
+  const george = { source: 'george', id: 'g' }; assert.deepEqual([forRole(nextStep(george), george, 'technician').text, forRole(nextStep(george), george, 'technician').more.map(m => m.do)], ['Take it on', ['dismiss']]);
+  const looks = as('viewer', said); assert.equal(looks.do, null); assert.equal(looks.text, 'Waits for approval'); assert.deepEqual(looks.more.map(m => m.do), ['open'], 'a link still leads somewhere');
+  assert.equal(as('viewer', { work }).text, 'Waits for the repair');
+  const none = forRole(nextStep(null, { href: '#/robot/R1' }), null, 'viewer'); assert.equal(none.href, '#/robot/R1');
 });

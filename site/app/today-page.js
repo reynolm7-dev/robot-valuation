@@ -3,7 +3,7 @@
 import { markWaiting, soFar, finishTask, takeOn, stepHtml, runStep, PAST } from './work-page.js';
 import { closeTask, openFor } from './engine/work.js';
 import { countsText, settle as settleItem, findItem, currentWork } from './engine/inbox.js';
-import { nextStep } from './engine/nextstep.js';
+import { nextStep } from './limit.js';
 import { areaOf } from './engine/steps.js';
 import { mark } from './marks.js';
 import { esc, when } from './api.js';

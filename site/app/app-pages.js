@@ -46,7 +46,7 @@ import { agentKit, learnNote, moneyFigs, ownCosts, basis, evWords, siteInbox, st
 import { profileHtml } from './profile.js';
 import { findItem, itemOn, itemFor } from './engine/inbox.js';
 import { freshHours, freshHtml, freshSays } from './fresh.js';
-import { nextStep } from './engine/nextstep.js';
+import { nextStep } from './limit.js';
 import { art } from './art.js';
 import { doing } from './marks.js';
 

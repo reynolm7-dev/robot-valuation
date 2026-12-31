@@ -23,7 +23,7 @@ import { addTask, dismiss, taskOn, bringBack } from './engine/work.js';
 import { serviceRow } from './engine/insights.js';
 import { inbox, countsText, findItem, itemOn } from './engine/inbox.js';
 import { withJobs } from './engine/inbox-jobs.js';
-import { nextStep } from './engine/nextstep.js';
+import { nextStep, mayApprove } from './limit.js';
 import { spaceHead } from './overview-head.js';
 import { freshHours, freshAt, freshHtml, statusWord, healthKnown, freshSays, quietNotes } from './fresh.js';
 import { findingHref, issueKey } from './engine/steps.js';
@@ -427,7 +427,7 @@ function overviewPage() {
   const needHtml = () => { const B = siteInbox(kit); H.markWaiting(B.counts);
     const five = __WORKSPACES__ ? [...B.action, ...B.review, ...B.approval].slice(0, 5) : null;   // the inbox's first five, as it has them
     const top = new Set(issues.map(i => issueKey(i.id)));
-    const row = i => { const body = `${mkSvg(i.sev)}<span><b>${esc(i.name || i.title)}</b>${i.name ? `<span>${esc(i.title)}</span>` : ''}<span class="small muted">${esc(i.checking || i.task ? (i.fact || '').replace(/\.$/, '') : i.fact || '')}${i.checking ? '. Halberd is checking the repair' : i.task ? `. ${i.owner ? `With ${esc(i.owner)}` : 'Task open, no owner yet'}` : ''}</span></span><span class="vh">, ${SEV[i.sev]}</span>`;
+    const row = i => { const body = `${SEV[i.sev] ? mkSvg(i.sev) : '<span></span>'}<span><b>${esc(i.name || i.title)}</b>${i.name ? `<span>${esc(i.title)}</span>` : ''}<span class="small muted">${esc(i.checking || i.task ? (i.fact || '').replace(/\.$/, '') : i.fact || '')}${i.checking ? '. Halberd is checking the repair' : i.task ? `. ${i.owner ? `With ${esc(i.owner)}` : 'Task open, no owner yet'}` : ''}</span></span>${SEV[i.sev] ? `<span class="vh">, ${SEV[i.sev]}</span>` : ''}`;
       const at = __WORKSPACES__ ? ` data-item="${esc(i.id)}"` : '';
       return i.source === 'fixed' ? `<li class="nyfixed"${at}><span><b>${esc(i.title)}</b><span class="small muted">${esc(i.fact)}</span></span><button type="button" class="secondary nyclose" data-closetask="${esc(i.task.id)}">Close task</button></li>`
         : i.check && top.has(i.id) ? `<li${at}><button type="button" class="nyi" data-pick="${esc(i.subject)}">${body}</button></li>` : `<li${at}><a class="nyi" href="${esc(i.href || '#/tasks')}">${body}</a></li>`; };
@@ -438,7 +438,7 @@ function overviewPage() {
     const sg = __WORKSPACES__ ? five.filter(i => B.approval.includes(i)) : B.approval.slice(0, 3), asks = sg.filter(x => x.source !== 'george');   // a purchase request is answered on Stock
     const sh = sg.length ? `<h3 class="nyh">To approve</h3>${asks.length ? `<ul class="nylist">${asks.map(row).join('')}</ul>` : ''}${asks.length === sg.length ? '' : `<ul class="nylist nysugg">${sg.map((x, k) => x.source !== 'george' ? '' : `<li class="nys" data-sk="${k}"${__WORKSPACES__ ? ` data-item="${esc(x.id)}"` : ''}><p class="nyst"><b>${esc(x.next || x.title)}</b>${x.next ? `<span class="small muted">${esc(x.title)}</span>` : ''}</p>
 <div class="nyswhy" id="nysWhy${k}" hidden><p class="small">${esc(x.fact || 'From the findings on this robot.')}</p></div>
-<div class="nysact"><button type="button" class="secondary nysok" data-sok="${k}">Approve</button><button type="button" class="quiet nysedit" data-sedit="${k}">Change</button><button type="button" class="quiet nysno" data-sno="${k}">Dismiss</button><button type="button" class="linkbtn nyswhyb" aria-expanded="false" aria-controls="nysWhy${k}" data-swhy="${k}">Why</button></div></li>`).join('')}</ul>
+<div class="nysact"><button type="button" class="secondary nysok" data-sok="${k}">${mayApprove() ? 'Approve' : 'Take it on'}</button>${mayApprove() ? `<button type="button" class="quiet nysedit" data-sedit="${k}">Change</button>` : ''}<button type="button" class="quiet nysno" data-sno="${k}">Dismiss</button><button type="button" class="linkbtn nyswhyb" aria-expanded="false" aria-controls="nysWhy${k}" data-swhy="${k}">Why</button></div></li>`).join('')}</ul>
 <p class="small muted nysnote">George suggests; approving makes a task for a person. Nothing is sent to a machine.</p>`}` : '';
     ovView.sugg = sg;
     const calm = main.length ? '' : learnNote(robots) ? `<p class="small">${learnNote(robots)}</p>` : B.hand.length ? '' : `<p class="small">${allWell(all, lines.length, orderPlan().S.rows.length)}</p>`;

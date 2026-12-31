@@ -3585,3 +3585,7 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 #page:has(.fr-top.fr-old) :is(.kf b, .kpiv, .kv) { color: var(--ink-muted) }
 #page:has(.fr-top.fr-old) .delta { display: none }
 .ga-fresh { margin: 0 0 var(--space-2) }
+/* Roles: what a viewer can't do is not offered. The database refuses it too (supabase/team.sql). */
+#lookOnly { margin: 0 0 12px; color: var(--ink-muted) }
+.wk-acts .nwait { padding: 0; min-height: 0 }
+[data-role="viewer"] :is(.nysact, .nyclose, button[data-next], #wkAddBtn, .wk-approve, .jb-edit, .wk-acts > button, .wk-row .linkbtn, [data-todo], .sg-no, .ax-no, [data-again], [data-clear], .ql-more:has([data-hold]), #fdAct form, #fdAct button) { display: none !important }

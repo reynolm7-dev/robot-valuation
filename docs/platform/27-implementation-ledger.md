@@ -282,7 +282,7 @@ The Today page moved to its own file, loaded when opened, to keep the start with
 - A machine read every few seconds has no shorter limit of its own yet.
 - A suggestion made from old readings still waits for a yes. It does not say how old they are.
 
-## Slice 13: holds that stop work (31 December 2026, built, not live)
+## Slice 13: holds that stop work (live 31 December 2026)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
@@ -310,12 +310,42 @@ The Today page moved to its own file, loaded when opened, to keep the start with
 - Stock is not taken from a chosen batch, and a delivery is not inspected on arrival.
 - No signed-in member has used it: a real site keeps no records yet.
 
-**To go live**, each with its own yes: `records.sql`, `holds.sql`, `stepwork.sql` and `plan.sql` in that order, then the site.
-To undo the site, revert its commit. To undo the database, run the previous three files and drop the triggers of `holds.sql`.
+**Went live** on 31 December 2026: the database first (migration `quality_holds`), then the site (`31c0798`). On the live site `holds.cjs` (demos, 156), `stepwork.cjs` (175), `lensrow.cjs` (47) and `first-look.cjs` (23) had no failure.
+To undo the site, revert its commits. To undo the database, run `records.sql`, `stepwork.sql` and `plan.sql` from `0f0cdda` and drop the triggers `monitor_guard_*`.
+
+**In the same release:** the nine Records pages keep one bar, on every width. Maintenance, Safety and Financials used to swap it for Factory's.
 
 **After this slice:** the scorecard's wording for planned time under an hour went live on 31 December (`0f0cdda`), and was read on all four live demos.
 
+## Slice 14: roles that hold (work branch, not live)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| MSR-015, consequential actions approved: who may do what is decided in the database, for each action | plan 08 | `monitor/acts.mjs`, `supabase/{work,team}.sql` | `monitor/acts.test.mjs`, `supabase/tests/{work.test.sql,team.test.sql,work-same.mjs,work-race.sh}` | Verified on test data, not live |
+| The same: a yes is an owner's, or a manager's up to their limit | plan 08 | the same, and `monitor/approvals.mjs` | the same, `monitor/approvals.test.mjs`, `tools/checks/pages/roles.cjs` | Verified on test data for problems, repairs, jobs and purchases, not live. Partial: no delegation or expiry |
+| The same: nobody is offered a press their role would be refused | plan 08 | `site/app/limit.js`, `monitor/nextstep.mjs` and the pages that use them | `monitor/nextstep.test.mjs`, `roles.cjs` | Partial: problems, tasks, approvals and holds. Other forms say why when a save is refused |
+
+MSR-004 (sharing) and MSR-014 (what George may show) stay partial: this slice decides who may act, not what a member may read.
+
+**Evidence**
+- The app's rules and the database's agree on 119 presses by four roles, 62 of them refused.
+- A purchase can't be approved, rejected, or changed after its yes by a request made by hand.
+- `roles.cjs`: an owner, a manager with a limit, a technician and a viewer against a pretend database, at 375, 768 and 1,440 px; two people at once; and a page opened before the change, which is told to reload.
+
+**Found and fixed on the way**
+- Overview never loaded for a signed-in site with an open repair whose problem had gone from the readings. It is on the live site until this branch goes there.
+- Approvals said that nothing waits while a job waited on Tasks.
+
+**Gaps**
+- A repair a technician takes on shows as "Approved" by them in the finding's stages. No approval record is written.
+- The browser still works out what the readings say, though that approves and closes nothing.
+- A task's owner is a name: two people whose emails start the same count as one.
+- Members, viewers too, can read a site's webhook addresses.
+- No signed-in member has used it.
+- With the workspaces switched on, start-up JavaScript is 165.6 KB: inside the budget of 180, but over the mark of 165 it was held to. It was 165.3 before this slice. Off, as on the live site, it is 160.5 (160.7 with roles).
+
 ## Next step
 
-1. Holds that stop work (slice 13): live when the owner says so. The four workspaces (slices 9 to 12): the owner turns them on when ready.
-2. Next to build: roles made safe; customers and the job record; the right person at each step.
+1. Roles live: the database (`work.sql`, then `team.sql`) and then the site (`HALBERD_TEAM=1`) each need a yes ([28-roles-design.md](28-roles-design.md)).
+2. Then: customers and the job record; the right person at each step.
+3. The four workspaces (slices 9 to 12): the owner turns them on when ready.

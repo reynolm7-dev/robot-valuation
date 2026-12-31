@@ -51,3 +51,4 @@
 - [[readers]]
 - [[register]]
 - [[workspaces]]
+- [[roles]]

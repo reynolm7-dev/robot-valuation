@@ -57,8 +57,26 @@ const gappy = async () => {
     events: [...a.events, ...b.events.filter(e => e.at * 1000 < end - 4 * DAY)].sort((x, y) => x.at - y.at).filter(e => new Date(e.at * 1000).toISOString().slice(0, 10) !== lost), settings: { ...S, robots: { ...S.robots, [CELL2]: { name: 'Cell 2' } } } };
 };
 
-async function signIn(context, site, { refuseTeam = false } = {}) {
+// team: { role, limit } signs in as that role on a site whose answers, tasks and repairs have rows of their own (supabase/work.sql): the
+// pretend database keeps them with the app's own rules (acts.mjs), which supabase/tests/work-same.mjs holds to the real one's. What it
+// holds comes back as `db`: { lists, sent, press(acts, by, role) }, press being somebody else's.
+const LISTS = ['work', 'findings', 'fixes'];
+async function teamDb(settings, { role, limit = null }) {
+  const { play } = await import('../../monitor/acts.mjs'), db = { role, limit, seen: 1, revs: {}, prev: {}, sent: [], lists: Object.fromEntries(LISTS.map(l => [l, structuredClone(settings[l] || [])])) };
+  for (const l of LISTS) { delete settings[l]; for (const x of db.lists[l]) db.revs[`${l} ${x.id}`] = 1; }
+  db.state = () => ({ role: db.role, limit: db.limit, seen: db.seen, revs: db.revs, ...db.lists });
+  db.press = (acts, me, as = 'owner', most = null) => {
+    const late = acts.find(a => a.rev != null && a.rev !== db.revs[`${a.in} ${a.id}`]); if (late) throw new Error('changed by Bo');
+    let next = play(db.lists, acts.filter(a => a.do !== 'back'), { me, role: as, limit: most, now: Math.floor(Date.now() / 1000) });
+    for (const a of acts.filter(x => x.do === 'back')) next = { ...next, [a.in]: next[a.in].map(x => x.id === a.id ? db.prev[`${a.in} ${a.id}`] : x) };
+    for (const l of LISTS) for (const x of next[l]) { const k = `${l} ${x.id}`, was = db.lists[l].find(y => y.id === x.id); if (JSON.stringify(was) !== JSON.stringify(x)) { db.prev[k] = was; db.revs[k] = (db.revs[k] || 0) + 1; } }
+    db.lists = next; db.seen++; };
+  return db;
+}
+async function signIn(context, site, { refuseTeam = false, team = null } = {}) {
   const id = '11111111-2222-4333-8444-555555555555', row = { id, name: site.name, active: true, settings: structuredClone(site.settings) }, activity = [];
+  if (team) row.db = await teamDb(row.settings, team);
+  const db = row.db;
   await context.addInitScript(() => {
     localStorage.setItem('assay-session', JSON.stringify({ access: 'test', refresh: 'test', expires: Date.now() + 36e5, email: 'customer@example.com' }));
     localStorage.setItem('halberd-tour', 'done');
@@ -67,7 +85,11 @@ async function signIn(context, site, { refuseTeam = false } = {}) {
     const q = route.request(), url = new URL(q.url()), path = url.pathname.replace('/rest/v1/', ''), p = url.searchParams;
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
     if (q.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    if (path === 'monitor_sites') return json([row]);
+    if (path === 'monitor_sites') return json([{ id, name: row.name, active: true, settings: row.settings }]);
+    if (db && path === 'rpc/monitor_list_work') return json(db.state());
+    if (db && path === 'rpc/monitor_do_work') { const b = q.postDataJSON(); db.sent.push(b);
+      try { if (b.p_acts.some(a => a.do === 'add') && b.p_seen !== db.seen) throw new Error('changed by Bo'); db.press(b.p_acts, 'customer', db.role, db.limit); return json(db.state()); } catch (e) { return json({ message: e.message }, /^changed by/.test(e.message) ? 500 : 403); } }
+    if (db && path === 'rpc/monitor_list_members') return json([{ name: 'customer', role: db.role, approve_limit: db.limit, you: true }]);
     if (path === 'monitor_uploads') {
       const kind = p.get('kind'), at = +(p.get('offset') || 0), n = +(p.get('limit') || 1000);
       if (kind === 'eq.summary') return json(site.hours.slice(at, at + n).map((body, i) => ({ id: at + i + 1, body, received_at: body.periodTo })));
