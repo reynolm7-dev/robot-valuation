@@ -28,7 +28,7 @@ import { simDo } from './sim-panel.js';
 import { humanoidParts, amrParts, fleetSlots, fleetEvents } from './engine/workspace.js';
 import { art } from './art.js';
 
-import { shareNote } from './engine/costs.js';
+import { shareNote, shownSaving } from './engine/costs.js';
 import { findingHref, sayCheck } from './engine/steps.js';
 import { tooLate } from './engine/schedule.js';
 import { itemOn } from './engine/inbox.js';
@@ -591,8 +591,7 @@ function financialsPage() {
   if (noData('financials', 'Financials')) return;
   const all = allRows(), c = costsOf(all.rows);
   const kwh = all.rows.reduce((n, r) => n + (r.wh || 0), 0) / 1000, runH = all.rows.reduce((n, r) => n + (r.work || 0), 0) / 60;
-  // The saving as a reader works it out: from the two figures as they are shown, to the whole euro.
-  const saved = x => Math.round(x.labourEur) - Math.round(x.cost), net = saved(c);
+  const saved = shownSaving, net = saved(c);
   const goes = [['Owning', c.split.owning, 'estimated'], ['Upkeep', c.split.upkeep, 'estimated'], ['Software', c.split.software, 'estimated'], ['Power', c.split.energy, 'calculated']].filter(x => x[1] > 0);
   const breakdown = goes.map(([w, v, k]) => [w === 'Owning' ? 'Owning: price over its life' : w, v, k]).sort((p, q) => q[1] - p[1]);
   const bMax = Math.max(1, ...breakdown.map(x => x[1]));

@@ -9,7 +9,7 @@ import { inboxRead } from './work-page.js';
 import { loadRecords } from './records.js';
 import { KINDS, own, figures, needsOf } from './needs-profit.js';
 import { isLate } from './engine/schedule.js';
-import { shareNote } from './engine/costs.js';
+import { shareNote, shownSaving } from './engine/costs.js';
 import { moneyLead } from './engine/lead.js';
 
 const FEW = 8;   // orders listed here; Order profit has them all
@@ -17,7 +17,7 @@ export async function businessPage() {
   if (own()) await still(loadRecords(state.data, KINDS));
   const sim = state.data.demo ? '<span class="prov simulated">Simulated</span>' : '';
   if (!state.robots.length) return page(`${pageHead({ title: 'Business overview', lead: 'Costs and orders show here once a robot has sent data.' })}<div class="empty"><b>No robot has sent data yet.</b> <a href="#/connect">Connect a robot</a></div>`, 'business', 'wide');
-  const open = orderPlan().S.rows, late = open.filter(isLate).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity)), box = siteInbox(), whole = inboxRead.whole(), yes = whole ? box.approval.length : null, missed = whole ? box.missed : [], all = allRows(), c = costsOf(all.rows), net = c.labourEur - c.cost;
+  const open = orderPlan().S.rows, late = open.filter(isLate).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity)), box = siteInbox(), whole = inboxRead.whole(), yes = whole ? box.approval.length : null, missed = whole ? box.missed : [], all = allRows(), c = costsOf(all.rows), net = shownSaving(c);
   const W = figures(), costed = W.orders.filter(o => o.cost != null).sort((a, b) => (a.status === 'done') - (b.status === 'done')), next = needsOf(W);
   const lead = leadHtml(moneyLead({ open: open.length, late: late.map(o => ({ name: o.name, href: `#/job/${encodeURIComponent(o.id)}` })), yes, missed })), shown = costed.slice(0, FEW);
   const fig = (k, v, t, href, cls = '') => `<a class="kf${cls}" data-fig="${k}" href="${href}"><b>${v}</b><span>${t}</span></a>`;

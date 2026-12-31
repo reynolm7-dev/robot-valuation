@@ -62,3 +62,6 @@ export function costs(rows, { days, own = {}, figs = {}, eurPerKwh = EUR_PER_KWH
   return { per: per.sort((a, b) => b.cost - a.cost), cost, split, energy: split.energy, done, perTask: done ? cost / done : null,
     labourH: sum('labourH'), labourEur: sum('labourEur'), saving, invested, yearlyCashSaving: yearly, paybackYears: yearly > 0 ? invested / yearly : null, table: T };
 }
+
+// The saving as a reader works it out: from the two figures as they are shown, to the whole euro. Every page that shows it uses this.
+export const shownSaving = c => Math.round(c.labourEur) - Math.round(c.cost);
