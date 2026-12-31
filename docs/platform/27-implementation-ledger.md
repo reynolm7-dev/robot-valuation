@@ -71,11 +71,11 @@ A first reading of the code against the requirements that have wording. Rows mar
 | MSR-014, George answers from evidence and only what you may see | Answers name their source; permissions wait for roles | Partial |
 | MSR-015, consequential actions approved | `monitor/approvals.mjs`; enforced by the database only once roles are live | Partial |
 | MSR-016 to MSR-020 | | Deferred |
-| CDD-1, every table has one owner | `monitor_machines` and its three tables belong to 01. The others are not listed here yet | Partial |
+| CDD-1, every table and kind of record has one owner | Listed in `monitor/owners.test.mjs`, which fails on a new one nobody owns. `monitor_records` and `monitor_invites` are still to be added to the private data dictionary | Verified |
 | CDD-4, an empty value never shows as 0 | Page checks for the newer pages; no one test over every page | Partial |
 | CDD-5, a hundred lines add up in any order | No quote lines yet | Missing |
 | ICD-1, ICD-2 | Data check slice | Verified |
-| ICD-4 | Needs a full day's run | Unverified |
+| ICD-4, a day cut off loses and repeats nothing | `monitor/offline-day.test.mjs`: 24 simulated hours, with a restart and three lost answers. Still to run for a real day with a real reader | Verified on a simulated clock |
 | ICD-7, ICD-8 | | Missing |
 | VT-MS and FT tests | Titles only: no steps to run yet | Blocked |
 | The numbers reserved for subsystems 02 to 11 | About 1,577 numbers with no wording. Nothing is claimed against them | Blocked |
@@ -99,5 +99,5 @@ A first reading of the code against the requirements that have wording. Rows mar
 
 ## Next step
 
-1. Put slice 3 live, which needs a go-ahead. Then the approved tests nobody has run: ICD-4, CDD-4 and the owners list for CDD-1.
+1. Put slice 3 live, which needs a go-ahead. Then CDD-4 over every page, the last approved test nobody has run.
 2. Nothing else is approved before 3 February 2027. The redesign's first phase waits for its two page specifications to be approved.
