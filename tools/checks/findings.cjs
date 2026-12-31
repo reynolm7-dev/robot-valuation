@@ -79,7 +79,9 @@ const WALKS = {
     ok(!row.settings.findings?.length && /why/i.test(await p.innerText('#fdAnswer')), `${tag}: "not a problem" needs a reason`);
     await p.fill('#fdAnswer [name=cause]', 'The guard was being tested'); await p.click('#fdAnswer [type=submit]'); await p.waitForFunction(() => /Not a problem/.test(document.querySelector('#fdState')?.innerText)); await s.sound('not a problem');
     ok(/The guard was being tested/.test(await p.innerText('main')), `${tag}: the reason stays on the record`);
-    await s.go('#/findings'); ok(await p.locator('[data-fview=closed] .n').innerText() === '1', `${tag}: it is listed as closed`);
+    // At some hours the sample data holds another problem that went back to normal by itself, so the list is read, not only counted.
+    await s.go('#/findings'); const shut = await p.locator('[data-fview=closed] .n').innerText(); await p.click('[data-fview=closed]'); await p.waitForTimeout(150); const rows = await p.locator('main table').first().locator('tbody tr').allInnerTexts();
+    ok(+shut === rows.length && rows.filter(x => /current jump on the elbow/.test(x) && /Not a problem/.test(x)).length === 1, `${tag}: it is listed as closed`, `${shut} ${rows}`);
     await s.go(`#/finding/${issue}`); await p.click('#fdReopen'); await p.waitForFunction(() => /New/.test(document.querySelector('#fdState')?.innerText)); ok(await p.locator('#fdAnswer').count() === 1, `${tag}: opened again, it asks again`);
     await p.check('#fdAnswer [value=partly]'); await p.fill('#fdAnswer [name=cause]', 'Castings vary'); await p.click('#fdAnswer [type=submit]'); await p.waitForSelector('#fdApprove');
     ok(/Castings vary/.test(await p.innerText('#fdSteps')), `${tag}: what else is behind it is kept`);
