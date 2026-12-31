@@ -1,8 +1,9 @@
 import test from 'node:test';
 import { equipmentFromData } from './readers-demo.mjs';
 import assert from 'node:assert/strict';
-import { received, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, exampleGap, attention, sayDay } from './readers.mjs';
+import { received, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, exampleGap, attention, sayDay, refusals, refusedHours, exampleRefused, WHY } from './readers.mjs';
 import { siteSettings } from './shifts.mjs';
+import fs from 'node:fs';
 
 const H = 3600, DAY = 86400, T = Date.UTC(2026, 11, 14) / 1000;   // a Monday, 00:00 UTC, the same as Dublin in December
 const cfg = siteSettings({ shifts: [{ name: 'Day', from: '06:00', to: '14:00', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] }] });
@@ -199,4 +200,40 @@ test('a machine alarm with no code of its own is not put down to the safety mode
 test('a robot connected within the days asked for says since when; one connected before does not', () => {
   const at = days => received({ robots: robot(week()), cfg, now: T + 2 * DAY, days, grace: 0 }).robots[0].since;
   assert.equal(at(7), T + 6 * H); assert.equal(at(1), null);
+});
+
+const no = (over = {}) => ({ kind: 'summary', name: 'summary-20261214T100000Z-A.json', why: 'period', times: 1, received_at: new Date((T + 11 * H) * 1000).toISOString(), ...over });
+
+test('refused files are grouped by kind and reason, newest first, each with what to do', () => {
+  const list = refusals([no(), no({ name: 'b', received_at: new Date((T + 12 * H) * 1000).toISOString() }), no({ kind: 'readings', why: 'budget', times: 7, name: 'c' }), no({ kind: 'command', why: 'kind', name: 'd' }), no({ why: 'something new', name: 'e' })]);
+  assert.deepEqual(list.map(x => [x.kind, x.why, x.files]), [['summary', 'period', 2], ['readings', 'budget', 7], ['command', 'kind', 1], ['summary', 'something new', 1]]);
+  assert.deepEqual([list[0].from, list[0].to], [T + 11 * H, T + 12 * H]);
+  assert.ok(list.every(x => x.what && x.says && x.next));
+  assert.doesNotMatch(JSON.stringify(list), /undefined/);
+});
+
+test('every reason the database can give has words here', () => {
+  const sql = fs.readFileSync(new URL('../supabase/monitor.sql', import.meta.url), 'utf8');
+  const reasons = /check \(why in \(([^)]+)\)\)/.exec(sql)[1].match(/\w+/g);
+  assert.deepEqual(Object.keys(WHY).sort(), reasons.sort());
+});
+
+test('a gap whose file was refused is told apart from one with no file', () => {
+  const gap = { from: T + 10 * H, to: T + 12 * H, hours: 2, kind: 'none' };
+  assert.equal(refusedHours([no()], 'A', gap), 1);
+  assert.equal(refusedHours([no(), no()], 'A', gap), 1);
+  assert.equal(refusedHours([no({ name: 'summary-20261214T100000Z-B.json' }), no({ name: 'summary-20261214T130000Z-A.json' }), no({ kind: 'event', name: 'event-20261214T100000Z-A.json' })], 'A', gap), 0);
+});
+
+test('refused files ask for a person for three days after the newest', () => {
+  const all = { received: run(week()), refused: [no(), no({ name: 'b' })] };
+  const [a] = attention({ ...all, now: T + 2 * DAY });
+  assert.deepEqual([a.id, a.source, a.sev, a.href], ['readers:refused', 'readers', 'warn', '#/readers']);
+  assert.match(a.fact, /2 files/);
+  assert.deepEqual(attention({ ...all, now: T + 4 * DAY }), []);
+  assert.deepEqual(attention({ received: run(week()), refused: null, now: T }), []);
+});
+
+test('the example of a refused file is one the database could give', () => {
+  const [x] = refusals(exampleRefused(T)); assert.ok(WHY[x.why]); assert.ok(x.to <= T);
 });

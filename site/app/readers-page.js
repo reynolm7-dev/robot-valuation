@@ -7,12 +7,12 @@ import { mark } from './marks.js';
 import { esc, rest, rpc } from './api.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
 import { KINDS, tz, now, robots, arrived } from './needs-readers.js';
-import { sayDay, exampleGap, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles } from './engine/readers.js';
+import { sayDay, exampleGap, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, refusals, refusedHours, exampleRefused } from './engine/readers.js';
 import { OWN_CHECKS, ROUTINE_SAYS, UPLOAD_S, limitProblems, dryRun, actNowMoments, answersFrom, escalationProblems, escalate, routineProblems, routineRuns } from './engine/limits.js';
 
 const DAY = 86400, $ = id => document.getElementById(id);
 const TABS = [['', 'Readings'], ['alerts', 'Alerts'], ['machines', 'Machines'], ['team', 'Team']];
-const view = { days: 7, gap: false, draft: null, esc: null, routine: null, site: null };
+const view = { days: 7, gap: false, refused: false, draft: null, esc: null, routine: null, site: null };
 const fmt = (t, opts) => new Date(t * 1000).toLocaleString('en-IE', { timeZone: tz(), ...opts }).replace(/,/g, '');
 const when = t => fmt(t, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const clock = t => fmt(t, { hour: '2-digit', minute: '2-digit' });
@@ -60,7 +60,7 @@ function readingsView({ files, status, error }) {
   const silent = r.robots.filter(x => x.silent), short = r.robots.filter(x => !x.silent && x.missing + x.empty > 0), t = r.total;
   const gone = short.reduce((n, x) => n + x.missing + x.empty, 0);
   const since = x => x.lastAt == null ? `in the last ${LOADED} days` : `since ${esc(when(x.lastAt))}`;
-  const gaps = r.robots.flatMap(x => x.gaps.map(g => ({ ...g, name: x.name }))).sort((a, b) => b.from - a.from);
+  const gaps = r.robots.flatMap(x => x.gaps.map(g => ({ ...g, name: x.name, refused: refusedHours(state.data.refused, x.serial, g) }))).sort((a, b) => b.from - a.from);
   const none = demo ? 'No readings yet.' : `No readings in the last ${LOADED} days, which is as far back as Halberd loads.`;
   const lead = !list.length ? none
     : silent.length ? `${silent.length === 1 ? `${esc(silent[0].name)} has sent no readings ${since(silent[0])}` : `${words(silent.length, true)} robots have sent no readings for days`}${short.length ? `, and ${hrs(gone)} are missing from ${short.length === 1 ? esc(short[0].name) : 'others'}` : ''}.`
@@ -77,8 +77,16 @@ function readingsView({ files, status, error }) {
     x.share == null ? '<span class="muted">Not known</span>' : x.missing + x.empty ? hrs(x.missing + x.empty) : 'None',
     `${x.lastAt ? esc(when(x.lastAt)) : `<span class="muted">None in ${demo ? 'these files' : `${LOADED} days`}</span>`}${x.emptyAt ? `<span class="small muted">Files since hold no readings, the newest up to ${esc(when(x.emptyAt))}</span>` : ''}`])), 'rd-receipts');
 
-  const gapList = gaps.length ? `<ul class="rd-list">${gaps.slice(0, 12).map(g => `<li><b>${esc(g.name)}</b><span>${esc(span(g.from, g.to))}</span><span class="small muted">${hrs(g.hours)} of planned time. ${g.kind === 'empty' ? 'The reader sent its file, with no readings from the robot in it.' : 'No file arrived.'}</span></li>`).join('')}</ul>${gaps.length > 12 ? `<p class="small muted">The newest 12 of ${gaps.length} gaps.</p>` : ''}`
+  const gapList = gaps.length ? `<ul class="rd-list">${gaps.slice(0, 12).map(g => `<li><b>${esc(g.name)}</b><span>${esc(span(g.from, g.to))}</span><span class="small muted">${hrs(g.hours)} of planned time. ${g.kind === 'empty' ? 'The reader sent its file, with no readings from the robot in it.' : !g.refused ? 'No file arrived.' : `${g.refused === g.hours ? pl(g.hours, 'Its file', 'Their files') : `Files for ${num(g.refused)} of them`} arrived, but Halberd could not use ${g.refused === 1 ? 'it' : 'them'}.`}</span></li>`).join('')}</ul>${gaps.length > 12 ? `<p class="small muted">The newest 12 of ${gaps.length} gaps.</p>` : ''}`
     : '<p class="muted">No gaps.</p>';
+
+  // null: the list could not be loaded, which is not the same as none.
+  const refused = view.refused ? exampleRefused(at) : demo ? [] : state.data.refused, bad = refusals(refused);
+  const badHtml = `<p class="small muted">Halberd checks that each file is complete and in a format it knows. One it cannot use is left out of every figure and kept with the reason for up to 90 days.</p>
+${view.refused ? '<p class="banner info" role="status">Example only. In the demo no file was refused.</p>' : ''}
+${refused == null ? '<p class="muted">Not known: the list could not be loaded.</p>' : !bad.length ? `<p class="muted">None${demo ? '' : ' in the last 90 days'}.</p>`
+    : table(['File', 'What was wrong', 'What to do', 'Files', 'Newest'], bad.map(x => row([`<b>${esc(x.what)}</b>`, esc(x.says), esc(x.next), num(x.files), esc(when(x.to))])), 'rd-refused')}
+${demo ? `<p><button type="button" class="linkbtn" id="rdBad" aria-pressed="${view.refused}">${view.refused ? 'Take the example away' : 'Show what a refused file looks like'}</button></p>` : ''}`;
 
   const h = health(list), save = lastSave();
   const own = `<dl class="rd-facts">
@@ -109,6 +117,7 @@ ${view.gap ? `<p class="banner info" role="status">Example only: four hours of $
 ${receipts}
 <p class="small muted">Planned hours ${usual ? 'are the hours each robot usually runs, as no shifts are set in Settings' : 'come from the shifts in Settings'}, counted from the robot's first upload that is loaded, up to ${esc(when(r.to))}.${demo ? '' : ` Halberd loads the last ${LOADED} days.`}${state.data.hours.length >= 20000 ? ' This site has more files than Halberd loads at once, so the newest may be left out: treat gaps with care.' : ''} A gap is a missing reading: it does not say whether the robot was running.</p></div>
 ${sec('rdGaps', 'Gaps', `${gapList}${demo ? `<p><button type="button" class="linkbtn" id="rdGap" aria-pressed="${view.gap}">${view.gap ? 'Take the example away' : 'Show what a gap looks like'}</button></p>` : ''}`)}
+${sec('rdRefused', 'Files Halberd could not use', badHtml)}
 ${sec('rdOwn', 'Halberd\'s own health', own)}
 ${sec('rdLog', 'Reader log', logHtml)}
 ${sec('rdStops', 'Stops and their codes', stopHtml)}` };
@@ -256,6 +265,7 @@ export async function modulePage(arg = '', sub, keepAt = null, focus = null) {
 
   const redraw = (at, f) => modulePage(tab, sub, at, f);
   document.querySelectorAll('[data-days]').forEach(b => b.onclick = () => { view.days = +b.dataset.days; redraw('#rdGot', `[data-days="${view.days}"]`); });
+  if ($('rdBad')) $('rdBad').onclick = () => { view.refused = !view.refused; redraw('#rdRefused', '#rdBad'); };
   if ($('rdGap')) $('rdGap').onclick = () => { view.gap = !view.gap; redraw('#rdGaps', '#rdGap'); };
   document.querySelectorAll('[data-drop]').forEach(b => b.onclick = () => busy(b, async () => {
     const kind = b.dataset.drop, [at, note] = { limit: ['#rdLim', 'Removed a limit'], routine: ['#rdRou', 'Removed a timed routine'], equipment: ['#rdEq', 'Removed a machine from the equipment list'] }[kind];

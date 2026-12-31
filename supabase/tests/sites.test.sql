@@ -31,7 +31,7 @@ reset role;
 
 -- The token works for uploads; another user can neither see the site nor save its settings.
 do $$ begin
-  if public.monitor_ingest((select r->>'token' from t_site), 'summary', 'summary-x.json', '{}') <> 'stored' then raise exception 'token does not upload'; end if;
+  if public.monitor_ingest((select r->>'token' from t_site), 'summary', 'summary-x.json', '{"v":1,"periodFrom":"2026-12-07T10:00:00Z","periodTo":"2026-12-07T11:00:00Z","summary":null}') <> 'stored' then raise exception 'token does not upload'; end if;
 end $$;
 set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
 do $$ begin

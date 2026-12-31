@@ -51,11 +51,29 @@ time producing), and around every stop it keeps a 2-minute window of data. Both 
   wait in the outbox while the network is down and are sent in order when it's back. About 1 MB a day per robot.
   At most `maxEventFiles` stop windows (default 2000) wait at once; past that the oldest are dropped, never the hourly
   summaries. A file that can't be read is moved to `rejected/` so it doesn't hold up the rest.
+  Halberd checks each file as it arrives (below). One it can't use also goes to `rejected/`, and the Readers page in the
+  app says why.
 - **Offline mode:** leave `ingestUrl` out of the config. Files just collect in the outbox, and the factory sends the
   folder each week (a USB stick or a zip by email).
 - **Raw data** (every reading, 10 a second) stays on the PC in `raw/`, compressed, one file an hour. The oldest files
   are deleted once the folder passes `rawCapMb` (default 2 GB, a few weeks).
 - It reconnects by itself when the robot restarts or the cable is pulled, and reports how long it was cut off.
+
+### What Halberd checks in each file
+
+`monitor_upload_problem()` in `supabase/monitor.sql`. Every file is a JSON object with `v: 1`, at most 600 KB. Anything else
+in it is kept and never a reason to refuse.
+
+| Kind | Must have |
+|---|---|
+| `summary` | `periodFrom` and `periodTo` as dates and times in order; `summary` an object or null; `findings`, if there, a list |
+| `event` | `at` (seconds, a number) and `kind` (text) |
+| `status` | Nothing more |
+| `readings` | `connector.id`, and a list `readings` in which each has `assetId`, `signal` and `t` |
+
+A refused file is kept in `monitor_refused` with its reason for 90 days (the newest 500 a site; the files themselves up to
+10 MB). To add a format, teach the check version 2 **before** any reader sends it, and keep taking the old one for 12 months.
+Not checked: whether a machine named in a file is one the site knows, as there is no register of machines yet.
 
 ### Alerts
 

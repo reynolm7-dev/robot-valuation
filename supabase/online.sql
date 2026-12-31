@@ -60,6 +60,8 @@ drop policy if exists "monitor_sites: members read" on public.monitor_sites;
 create policy "monitor_sites: members read" on public.monitor_sites for select to authenticated using (public.is_site_member(id));
 drop policy if exists "monitor_uploads: members read" on public.monitor_uploads;
 create policy "monitor_uploads: members read" on public.monitor_uploads for select to authenticated using (public.is_site_member(site_id));
+drop policy if exists "monitor_refused: members read" on public.monitor_refused;
+create policy "monitor_refused: members read" on public.monitor_refused for select to authenticated using (public.is_site_member(site_id));
 drop policy if exists "monitor_alerts: members read" on public.monitor_alerts;
 create policy "monitor_alerts: members read" on public.monitor_alerts for select to authenticated using (public.is_site_member(site_id));
 drop policy if exists "monitor_reports: members read" on public.monitor_reports;

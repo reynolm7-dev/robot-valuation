@@ -5,7 +5,7 @@
 // (Halberd also ignores a file name it already has, which covers a reply lost on the way back).
 // The buffer has a cap (maxFiles readings files waiting). Past it the oldest readings files are dropped and counted,
 // like the raw data cap: summaries, stop windows and status files are never dropped.
-import { Outbox } from '../outbox.mjs';
+import { Outbox, setAside } from '../outbox.mjs';
 
 const stamp = ms => new Date(ms).toISOString().replace(/[-:.]/g, '');   // 20261216T101500123Z
 const slug = s => String(s).replace(/[^A-Za-z0-9.-]+/g, '_').slice(0, 40);
@@ -69,7 +69,7 @@ export class Uploader {
     if (!this.post || now < this.retryAt || this.flushing) return 0;
     this.flushing = true;
     try {
-      const n = await this.outbox.flush(this.post, { kinds: this.kinds });
+      const n = await this.outbox.flush(this.post, { kinds: this.kinds, refused: name => this.log(setAside(name)) });
       this.retryMs = 60_000; this.retryAt = 0;
       this.outbox.prune();
       return n;

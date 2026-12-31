@@ -19,6 +19,10 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.click('#rdGap'); await p.waitForSelector('#rdGaps .rd-list li');
     ok(/missing readings/.test(await lead()) && /No file arrived/.test(await p.locator('.rd').innerText()), `${width}: the example gap is named`, await lead());
     ok(await p.evaluate(() => document.activeElement?.id === 'rdGap'), `${width}: focus stays on the button`);
+    ok(/None\./.test(await p.locator('#page .win:has(#rdBad)').innerText()), `${width}: the demo has no refused file`);
+    await p.click('#rdBad'); await p.waitForSelector('.rd-refused tbody tr');
+    ok(/Example only/.test(await p.locator('.rd').innerText()) && await p.evaluate(() => document.activeElement?.id === 'rdBad'), `${width}: the example of a refused file is named as one`);
+    await fits('Refused files'); await p.click('#rdBad');
     await p.click('#rdGap'); await p.click('[data-days="28"]'); await p.waitForSelector('[data-days="28"][aria-pressed="true"]');
     ok(!/\bwas off\b/i.test(await p.locator('#page').innerText()), `${width}: a gap never says a robot was off`);
 
@@ -93,7 +97,23 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.goto(`${BASE}app/#/tasks`); await p.waitForSelector('[data-next="answer"]');
     await p.locator('[data-next="answer"]').first().click(); await p.waitForSelector('dialog.fixdlg[open]'); await p.waitForTimeout(500);
   };
+  // Files Halberd refused: said on the page and in the inbox, and the hour's gap says its file came.
+  {
+    const hours = site.hours.slice(0, -4), hit = site.hours.at(-4), at = Date.parse(hit.periodFrom), stamp = new Date(at).toISOString().replace(/[-:]/g, '').slice(0, 15), was = site.refused;
+    site.refused = [{ kind: 'summary', name: `summary-${stamp}Z-${hit.robot.serial}.json`, why: 'period', times: 1, received_at: new Date(at + 36e5).toISOString() }];
+    const x = await real(36e5, hours), t = await x.text();
+    ok(/Files Halberd could not use/.test(t) && /does not say which hour it covers/.test(t), 'real: a refused file is listed with its reason', t.slice(0, 600));
+    ok(!/Example only|Show what a refused/.test(t), 'real: no example of a refusal');
+    ok(/arrived, but Halberd could not use/.test(t), 'real: the gap says its file came and could not be used', t.slice(0, 900));
+    await x.p.goto(`${BASE}app/#/tasks`); await x.p.waitForFunction(() => document.querySelector('#page h1')?.textContent.includes('Tasks') && /Files Halberd could not use/.test(document.querySelector('#page')?.textContent), null, { timeout: 15000 }).catch(() => {});
+    ok(/Files Halberd could not use/.test(await x.text()), 'real: a refusal is in the inbox');
+    ok(!x.errs.filter(e => !/404/.test(e)).length, 'real: refusals bring no errors', x.errs.slice(0, 3).join(' | ')); await x.c.close();
+    await b.newContext().then(async c => { await signIn(c, site); await c.route('**/monitor_refused?**', q => q.fulfill({ status: 500, headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' })); const p = await c.newPage(); await p.goto(`${BASE}app/#/readers`); await p.waitForSelector('#page .rd');
+      ok(/Not known: the list could not be loaded/.test(await p.locator('#page').innerText()), 'real: a list that fails to load is not called none'); await c.close(); });
+    site.refused = was;
+  }
   let r = await real(3 * 864e5);
+  ok(/None in the last 90 days/.test(await r.text()), 'real: says when nothing was refused');
   ok(/missing readings/.test(await r.text()), 'real: a silent reader shows its gap', (await r.text()).slice(0, 300));
   ok(/Halberd loads the last 42 days/.test(await r.text()), 'real: says from when it counts');
   ok(!/Show what a gap looks like|Simulated/.test(await r.text()), 'real: no examples');

@@ -163,6 +163,17 @@ test('the outbox keeps at most maxEventFiles stop windows waiting, and never dro
   assert.equal(a.outbox.pending(['summary']).length, 6);
 });
 
+test('a file Halberd refuses is set aside and said, and the ones behind it still go', async t => {
+  const srv = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(/T00/.test(JSON.parse(b).p_name) ? 'refused' : 'stored')); }); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r)); t.after(() => { srv.closeAllConnections(); srv.close(); });
+  const dir = tmp(), said = [], a = new Agent({ dir, site: 't', host: 'x' }, { log: m => said.push(m), post: supabasePoster({ ingestUrl: `http://127.0.0.1:${srv.address().port}`, anonKey: 'anon', siteToken: 'tok' }) });
+  a.outbox.put('summary-20270101T000000Z-x.json', { v: 9 }); a.outbox.put('summary-20270101T020000Z-x.json', { v: 1 });
+  assert.equal(await a.flush(1000), 1);
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'rejected')), ['summary-20270101T000000Z-x.json']);
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'sent')), ['summary-20270101T020000Z-x.json']);
+  assert.ok(said.some(m => /Halberd could not use summary-20270101T000000Z-x\.json/.test(m)), said.join('\n'));
+});
+
 test('an unreadable outbox file is set aside instead of blocking the rest', async () => {
   const dir = tmp(), a = new Agent({ dir, site: 't', host: 'x' }, { log: () => {} });
   a.outbox.put('summary-20270101T000000Z-x.json', { v: 1 });

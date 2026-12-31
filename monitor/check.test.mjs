@@ -51,3 +51,9 @@ test('setup check: a PC clock that is out says how to fix it', async () => {
   res = await runChecks({ host: 'r1' }, { identifyRobot: robot, probe, node: '22.1.0', post: null, serverTime: async () => { throw new Error('fetch failed'); } });
   assert.equal(res.steps.some(s => s.key === 'clock'), false);
 });
+
+test('a check Halberd refuses is not called received', async () => {
+  const { steps, ok } = await runChecks({ host: 'r1' }, { identifyRobot: async () => ({ model: 'UR10e', serial: '1', software: '5.1' }), probe: async () => ({}), node: '20.0.0', post: async () => 'reject' });
+  const s = steps.find(x => x.key === 'upload');
+  assert.equal(ok, false); assert.equal(s.ok, false); assert.match(s.text, /could not use/); assert.ok(s.fix);
+});

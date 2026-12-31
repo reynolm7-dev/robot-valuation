@@ -20,7 +20,7 @@ import { pathToFileURL } from 'node:url';
 import { RtdeClient } from './rtde.mjs';
 import { identify, dashboard, programName } from './dashboard.mjs';
 import { summarise, toWire, fromWire, mergeSummaries, findings, SAFETY_MODE, MIN_CYCLES } from './rules.mjs';
-import { Outbox, supabasePoster } from './outbox.mjs';
+import { Outbox, supabasePoster, setAside } from './outbox.mjs';
 
 export const VERSION = '0.2.0';
 const PLAYING = 2, NORMAL = 1, REDUCED = 2;
@@ -172,7 +172,7 @@ export class Agent {
     if (!this.post || now < this.retryAt || this.flushing) return 0;
     this.flushing = true;
     try {
-      const n = await this.outbox.flush(this.post);
+      const n = await this.outbox.flush(this.post, { refused: name => this.log(setAside(name)) });
       this.retryMs = 60_000; this.retryAt = 0;
       this.outbox.prune();
       return n;

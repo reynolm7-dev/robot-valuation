@@ -10,6 +10,7 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 | `profiles` | One per account: name, company, country, role (factory or integrator), and whether it's Halberd staff | The user, and staff |\n| `factory_workspaces` | Planned or active factory profile, separate from a connected monitoring site | Workspace members only |\n| `factory_workspace_members` | Owner, editor and viewer access for each factory workspace | Workspace members only |\n| `factory_workspace_revisions` | Immutable versioned profile snapshots | Workspace members only |
 | `monitor_sites` | One per factory site, with a hashed upload token (`monitor.sql`) | Staff and the site's members (never the token hash) |
 | `monitor_uploads` | Hourly summaries and stop recordings sent by each site's monitor (`monitor.sql`) | Staff and the site's members |
+| `monitor_refused` | Files the upload function could not use, each with the reason (`monitor.sql`) | Staff and the site's members (not the file itself) |
 | `monitor_alerts` | Every alert email sent, which keeps it to one a day per robot and check (`alerts.sql`) | Staff and the site's members |
 | `monitor_site_members` | Which signed-in users belong to which site (`online.sql`) | The user, and staff |
 | `monitor_reports` | Weekly reports published to the online view (`online.sql`) | Staff and the site's members |

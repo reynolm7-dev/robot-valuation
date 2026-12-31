@@ -519,8 +519,8 @@ grant execute on function public.monitor_redeem_invite(text) to authenticated;
 
 -- ---- The site's data, the owner's to take or delete -----------------------------------------------------------------
 -- What the site holds, apart from the uploads (below): the site and its settings, members, records and their log, the
--- activity log, weekly reports, emails sent, and API keys by name. Left out on purpose, because they open something:
--- tokens, keys, hashes, invite codes, share links and the chat and work order webhook addresses.
+-- activity log, weekly reports, emails sent, files refused, and API keys by name. Left out on purpose,
+-- because they open something: tokens, keys, hashes, invite codes, share links and the chat and work order webhook addresses.
 create or replace function public.monitor_export_site(p_site uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -536,6 +536,7 @@ begin
     'reports', coalesce((select jsonb_agg(to_jsonb(r) - 'site_id' order by r.id) from public.monitor_reports r where r.site_id = p_site), '[]'),
     'alerts', coalesce((select jsonb_agg(jsonb_build_object('subject', a.subject, 'sent_at', a.sent_at) order by a.id) from public.monitor_alerts a where a.site_id = p_site), '[]'),
     'api_keys', coalesce((select jsonb_agg(jsonb_build_object('name', k.name, 'scope', k.scope, 'created_at', k.created_at, 'revoked_at', k.revoked_at) order by k.id) from public.monitor_api_keys k where k.site_id = p_site), '[]'),
+    'refused', coalesce((select jsonb_agg(to_jsonb(f) - 'site_id' order by f.id) from public.monitor_refused f where f.site_id = p_site), '[]'),
     'uploads', (select count(*) from public.monitor_uploads u where u.site_id = p_site));
 end $$;
 revoke all on function public.monitor_export_site(uuid) from public, anon;

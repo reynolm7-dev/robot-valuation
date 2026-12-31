@@ -97,8 +97,9 @@ export async function runChecks(cfg, deps = {}) {
       const body = { v: 1, site: cfg.site, check: { at: new Date(now()).toISOString(), version: VERSION, ok, robot: robot && { model: robot.model, serial: robot.serial, software: robot.software },
         steps: steps.map(({ key, ok, text }) => ({ key, ok, text })) } };
       try {
-        await post('status', `status-${new Date(now()).toISOString().replace(/[-:]/g, '').slice(0, 15)}-check.json`, body);
-        steps.push({ key: 'upload', ok: true, text: 'Halberd received this check: it shows on the Connect page now', fix: '' });
+        const said = await post('status', `status-${new Date(now()).toISOString().replace(/[-:]/g, '').slice(0, 15)}-check.json`, body);
+        steps.push(said === 'reject' ? { key: 'upload', ok: false, text: 'Halberd was reached but could not use this check', fix: 'Ask Halberd for the current monitor folder and copy it over this one: this copy may not match what Halberd reads now' }
+          : { key: 'upload', ok: true, text: 'Halberd received this check: it shows on the Connect page now', fix: '' });
       } catch (e) { steps.push({ key: 'upload', ok: false, text: 'Cannot send to Halberd', fix: hint(e) }); }
     }
     return { ok: steps.every(s => s.ok), steps, robot };

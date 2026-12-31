@@ -64,6 +64,7 @@ async function signIn(context, site, { refuseTeam = false } = {}) {
       if (kind === 'eq.event') return json(site.events.map((body, i) => ({ id: i + 1, body })).reverse().slice(at, at + n));
       return json([]);
     }
+    if (path === 'monitor_refused') return json(site.refused || []);
     if (path === 'rpc/monitor_save_settings') { row.settings = q.postDataJSON().p_settings; return json(null); }
     if (path === 'rpc/monitor_log_activity') { activity.unshift({ at: Math.floor(Date.now() / 1000), who: 'customer@example.com', what: q.postDataJSON().p_what, subject: q.postDataJSON().p_subject }); return json(null); }
     if (path === 'rpc/monitor_site_activity') return json(activity);

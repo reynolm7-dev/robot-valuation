@@ -142,17 +142,18 @@ async function all(path, page = 1000) {
 export async function loadSite(site, { days = 42 } = {}) {
   const since = new Date(Date.now() - days * DAY).toISOString();
   const recent = new Date(Date.now() - 14 * DAY).toISOString();
-  const [hours, events, reports, alerts, activity] = await Promise.all([
+  const [hours, events, reports, alerts, activity, refused] = await Promise.all([
     all(`monitor_uploads?site_id=eq.${site.id}&kind=eq.summary&received_at=gte.${since}&select=body&order=id`),
     rest(`monitor_uploads?site_id=eq.${site.id}&kind=eq.event&received_at=gte.${recent}&select=id,body&order=id.desc&limit=40`),
     rest(`monitor_reports?site_id=eq.${site.id}&select=id,title,week_ending&order=week_ending.desc&limit=30`),
     rest(`monitor_alerts?site_id=eq.${site.id}&select=subject,sent_at&order=sent_at.desc&limit=10`),
     rpc('monitor_site_activity', { p_site: site.id, p_limit: ACTIVITY_LIMIT }).catch(() => []),
+    rest(`monitor_refused?site_id=eq.${site.id}&select=kind,name,why,times,received_at&order=received_at.desc&limit=500`).catch(() => null),   // null: not known
   ]);
   return { id: site.id, name: site.name, demo: false, active: site.active, settings: site.settings || {},
     hours: hours.map(r => r.body).filter(b => b?.periodFrom), events: events.map(r => ({ ...r.body, id: r.id })).filter(e => e?.at),
     keeps: __KEEPS__,   // set by tools/build-site.mjs: whether the live database has supabase/records.sql
-    reports, alerts, activity, repairs: site.settings?.repairs || {}, machines: [] };
+    reports, alerts, activity, refused, repairs: site.settings?.repairs || {}, machines: [] };
 }
 
 // The same site again as it is now, into the same data. Its settings are read in turn with the saves, so none is undone.

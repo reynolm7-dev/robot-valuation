@@ -50,8 +50,8 @@ export class Outbox {
 
   // Sends files oldest first with post(kind, name, body), which resolves 'ok', 'reject' (Halberd will never accept
   // this file: set it aside) or throws (try again later). Stops at the first failure so files arrive in order.
-  // kinds: send only files of these kinds and leave the rest waiting.
-  async flush(post, { kinds } = {}) {
+  // kinds: send only files of these kinds and leave the rest waiting. refused: told the name of each file set aside.
+  async flush(post, { kinds, refused = () => {} } = {}) {
     let sent = 0;
     for (const name of this.pending(kinds)) {
       const file = path.join(this.dir, 'outbox', name);
@@ -60,7 +60,7 @@ export class Outbox {
       catch { fs.renameSync(file, path.join(this.dir, 'rejected', name)); continue; }   // unreadable: set aside, don't block the rest
       const r = await post(name.split('-')[0], name, body);
       fs.renameSync(file, path.join(this.dir, r === 'reject' ? 'rejected' : 'sent', name));
-      if (r !== 'reject') sent++;
+      if (r === 'reject') refused(name); else sent++;
     }
     return sent;
   }
@@ -71,6 +71,8 @@ export class Outbox {
     for (const n of fs.readdirSync(d)) if (fs.statSync(path.join(d, n)).mtimeMs < cutoff) fs.rmSync(path.join(d, n));
   }
 }
+
+export const setAside = name => `Halberd could not use ${name}: it is in the rejected folder, and the Readers page says why`;
 
 // Supabase's newer keys (sb_publishable_..., sb_secret_...) go in the apikey header only; older JWT keys (eyJ...) also
 // go in Authorization, or Supabase treats the request as anonymous.
@@ -88,8 +90,9 @@ export function supabasePoster({ ingestUrl, anonKey, siteToken, timeoutMs = 30_0
       headers: keyHeaders(anonKey, { 'Content-Type': 'application/json', 'User-Agent': 'halberd-monitor' }),
       body: JSON.stringify({ p_token: siteToken, p_kind: kind, p_name: name, p_body: body }),
     });
-    if (res.ok) return 'ok';
     const text = (await res.text()).slice(0, 300);
+    // 'refused': Halberd has it down with the reason (supabase/monitor.sql, shown on the Readers page) but can't use it.
+    if (res.ok) return text.trim() === '"refused"' ? 'reject' : 'ok';
     // A bad name, kind or size won't get better by retrying. A bad token or a server problem might (once fixed).
     if (res.status === 400 && /too large|check constraint|violates/.test(text)) return 'reject';
     throw new Error(`upload failed: HTTP ${res.status} ${text}`);

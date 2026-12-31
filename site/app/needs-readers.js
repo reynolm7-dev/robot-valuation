@@ -23,5 +23,5 @@ export function needs() {
   // doesn't, as nobody could clear it.
   const list = robots().filter(r => r.hours.length), limits = recordsOf(state.data, 'limit');
   // What a limit caught counts for a day, so only that day is read.
-  return [...missing({ received: arrived(list) }), ...(limits.length ? caught({ run: dryRun({ robots: list, limits, now: now(), days: 1, tz: tz() }), now: now() }) : [])];
+  return [...missing({ received: arrived(list), refused: state.data.refused, now: now() }), ...(limits.length ? caught({ run: dryRun({ robots: list, limits, now: now(), days: 1, tz: tz() }), now: now() }) : [])];
 }

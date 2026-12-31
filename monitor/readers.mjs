@@ -139,9 +139,53 @@ export function demoFiles(machines = []) {
   });
 }
 
-// What needs a person: a robot with readings missing in the period, or silent.
-export function attention({ received: r }) {
-  return (r?.robots || []).filter(x => x.missing + x.empty > 0 || x.silent).map(x => ({ id: `readers:${x.serial}`, source: 'readers', sev: 'warn', name: x.name,
+// Files Halberd could not use (supabase/monitor.sql keeps each with one of these reasons). What was wrong, and what to do.
+const COPY = 'Ask Halberd for the current reader and copy it over this one';
+export const WHY = {
+  version: ['It is in a format Halberd does not know', COPY],
+  shape: ['It is not laid out as a reader lays it out', COPY],
+  kind: ['It is a kind of file Halberd does not take', COPY],
+  name: ['Its file name has characters Halberd does not take', COPY],
+  period: ['It does not say which hour it covers', 'Check the clock on the factory PC, then ask Halberd for the current reader'],
+  figures: ['Its figures cannot be read', COPY],
+  stop: ['It does not say when the stop was, or what it was', COPY],
+  readings: ['A reading in it has no machine, signal or time', 'Check the machine names and signals in the gateway settings'],
+  size: ['It is larger than 600 KB', 'Lower the number of readings in each file in the gateway settings'],
+  budget: ['The day\'s limit of 10 MB of machine readings was reached', 'Read fewer signals, or read them less often'],
+};
+const KINDS = { summary: 'Hourly summary', event: 'Stop recording', status: 'Reader report', readings: 'Machine readings' };
+const gotAt = x => Math.floor(Date.parse(x.received_at) / 1000);
+const filesIn = rows => rows.reduce((n, x) => n + (x.times || 1), 0);
+
+// One row for each kind of file and reason, the newest first.
+export function refusals(rows) {
+  const by = new Map();
+  for (const x of rows || []) { const k = `${x.kind}|${x.why}`; (by.get(k) || by.set(k, []).get(k)).push(x); }
+  return [...by.values()].map(list => {
+    const { kind, why } = list[0], [says, next] = WHY[why] || ['Halberd gave no reason this page knows', COPY], at = list.map(gotAt);
+    return { kind, why, what: KINDS[kind] || 'Unknown file', says, next, files: filesIn(list), from: Math.min(...at), to: Math.max(...at) };
+  }).sort((a, b) => b.to - a.to);
+}
+
+// The hours of a gap whose summary did reach Halberd and was refused. The file's name gives its hour and robot (agent.mjs).
+export function refusedHours(rows, serial, gap) {
+  const hours = new Set();
+  for (const x of rows || []) {
+    const m = x.kind === 'summary' && /^summary-(\d{4})(\d\d)(\d\d)T(\d\d)\d{4}Z-(.+)\.json$/.exec(x.name); if (!m || m[5] !== serial) continue;
+    const t = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4]) / 1000;
+    if (t >= gap.from && t < gap.to) hours.add(t);
+  }
+  return hours.size;
+}
+
+// For the demo, where nothing is refused: what a refusal looks like.
+export const exampleRefused = end => [0, 1, 2].map(k => ({ kind: 'summary', name: `summary-example-${k}.json`, why: 'version', times: 1, received_at: new Date((end - k * H) * 1000).toISOString() }));
+
+// What needs a person: a robot with readings missing in the period, or silent, and files refused in the last three days.
+export function attention({ received: r, refused, now }) {
+  const late = (refused || []).filter(x => gotAt(x) > now - 3 * DAY), n = filesIn(late), top = refusals(late)[0];
+  const files = top ? [{ id: 'readers:refused', source: 'readers', sev: 'warn', name: 'Readers', title: 'Files Halberd could not use', fact: `${n} ${n === 1 ? 'file' : 'files'} in the last three days. ${top.says}`, next: top.next, href: '#/readers' }] : [];
+  return [...(r?.robots || []).filter(x => x.missing + x.empty > 0 || x.silent).map(x => ({ id: `readers:${x.serial}`, source: 'readers', sev: 'warn', name: x.name,
     title: 'Readings missing', fact: x.lastAt == null ? 'No readings in what Halberd has loaded' : x.silent ? `No readings for ${Math.floor((r.to - x.lastAt) / DAY)} days` : `${x.missing + x.empty} ${x.missing + x.empty === 1 ? 'hour' : 'hours'} of planned time without readings in ${r.days} days`,
-    next: 'Check the factory PC, its network and the cable to the robot', href: '#/readers' }));
+    next: 'Check the factory PC, its network and the cable to the robot', href: '#/readers' })), ...files];
 }
