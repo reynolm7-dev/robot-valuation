@@ -46,6 +46,9 @@ do $$ begin
   if to_regclass('public.monitor_records') is null then
     raise exception 'run supabase/records.sql first, then this file';
   end if;
+  if to_regclass('public.monitor_drawings') is null then
+    raise exception 'run supabase/drawings.sql first, then this file';
+  end if;
   if to_regclass('public.monitor_plans') is null then
     raise exception 'run supabase/plan.sql first, then this file';
   end if;
@@ -569,6 +572,7 @@ begin
     'quotes', coalesce((select jsonb_agg(to_jsonb(q) - 'site_id' || jsonb_build_object(
       'versions', (select jsonb_agg(to_jsonb(x) - 'site_id' - 'quote' - 'user_id' order by x.version) from public.monitor_quote_versions x where x.site_id = q.site_id and x.quote = q.id),
       'events', (select jsonb_agg(to_jsonb(v) - 'site_id' - 'quote' - 'user_id' order by v.n) from public.monitor_quote_events v where v.site_id = q.site_id and v.quote = q.id)) order by q.number) from public.monitor_quotes q where q.site_id = p_site), '[]'),
+    'drawings', public.monitor_list_drawings(p_site),
     'plans', coalesce((select jsonb_agg(to_jsonb(p) - 'site_id' - 'user_id' order by p.version) from public.monitor_plans p where p.site_id = p_site), '[]'),
     'reservations', coalesce((select jsonb_agg(to_jsonb(v) - 'site_id' - 'user_id' order by v.at, v.id) from public.monitor_reservations v where v.site_id = p_site), '[]'),
     'machines', public.monitor_list_machines(p_site),
@@ -605,6 +609,7 @@ begin
     'uploads', (select count(*) from public.monitor_uploads x where x.site_id = p_site),
     'records', (select count(*) from public.monitor_records x where x.site_id = p_site),
     'quotes', (select count(*) from public.monitor_quotes x where x.site_id = p_site),
+    'drawings', (select count(*) from public.monitor_drawings x where x.site_id = p_site),
     'plans', (select count(*) from public.monitor_plans x where x.site_id = p_site),
     'reservations', (select count(*) from public.monitor_reservations x where x.site_id = p_site),
     'machines', (select count(*) from public.monitor_machines x where x.site_id = p_site),

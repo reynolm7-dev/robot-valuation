@@ -3,6 +3,7 @@
 import { state, page, say, ask, busy, words, num, dayOf, nameOf, orderPlan } from './app.js';
 import { freshRecords, recordsOf, newId } from './records.js';
 import { loadPlan, releasePlan, canPlan } from './plans.js';
+import { loadDrawings } from './drawings.js';
 import { draftPlan, releaseOf, changedSince, isOpen, stillHeld } from './engine/reserve.js';
 import { partOf, amount } from './engine/stock.js';
 import { mark } from './marks.js';
@@ -23,7 +24,7 @@ function rowsOf(g, prev) {
     const c = g.cellOf(x), before = x.job.before || [], here = x.p.made - before.reduce((n, b) => n + b.made, 0), begun = here > 0, done = x.p.status === 'done';
     const from = begun ? startOf(x.job) : planned.get(x.job.id) ?? x.p.from;
     return { id: x.job.id, name: x.job.name, part: x.job.part, qty: x.p.qty, made: x.p.made, left: done ? 0 : x.p.left ?? Math.max(0, x.p.qty - x.p.made), cell: c?.serial || null, place: c?.name || 'No cell',
-      from: from == null ? null : Math.round(from), to: x.p.eta == null ? null : Math.round(x.p.eta), due: x.p.due ?? null, begun: begun || done, was: before.map(b => ({ cell: b.robot, place: stationName(b.robot), until: b.until, made: b.made })) };
+      from: from == null ? null : Math.round(from), to: x.p.eta == null ? null : Math.round(x.p.eta), due: x.p.due ?? null, quoted: x.job.quote?.drawing || null, begun: begun || done, was: before.map(b => ({ cell: b.robot, place: stationName(b.robot), until: b.until, made: b.made })) };
   });
 }
 function materialText(o) {
@@ -31,7 +32,9 @@ function materialText(o) {
   return o.material.map(m => m.held == null ? `Not known: ${m.name} is ${m.why}` : m.held < m.need ? `Short: ${m.held ? `only ${amount(m.held, m.unit)}` : 'none'} of the ${amount(m.need, m.unit)} of ${m.name} ${m.held ? 'is' : 'are'} free`
     : m.need ? `${amount(m.need, m.unit)} of ${m.name}` : `Nothing more of ${m.name}`).join('. ');
 }
-const CHANGE = { made: () => 'has been made', sent: () => 'has been sent', removed: () => 'is no longer on the list', moved: c => `moved to ${c.to}`, quantity: c => `is for ${num(c.to)}, not ${num(c.from)}`, late: c => `would now finish late, ${dayOf(c.to)}`, added: () => 'is new, and not in it', ready: () => 'was left out, and its material can now be held' };
+// Which drawing an order is made to, and the one it was quoted on when that is another.
+const drawingText = o => { const now = (o.drawings || []).map(d => d.label); return `${now.length ? `Drawing: ${now.join(' and ')}` : 'No approved drawing is kept for it'}${o.quoted && !now.includes(o.quoted) ? `. Quoted on ${o.quoted}` : ''}`; };
+const CHANGE = { drawing: c => c.to ? `is now made to ${c.to}` : 'has no approved drawing any more', made: () => 'has been made', sent: () => 'has been sent', removed: () => 'is no longer on the list', moved: c => `moved to ${c.to}`, quantity: c => `is for ${num(c.to)}, not ${num(c.from)}`, late: c => `would now finish late, ${dayOf(c.to)}`, added: () => 'is new, and not in it', ready: () => 'was left out, and its material can now be held' };
 const changeText = c => `<a href="${link(c.job)}">${esc(c.name)}</a> ${esc(CHANGE[c.what](c))}`;
 
 function lead(draft, changes) {
@@ -47,16 +50,16 @@ function released(p, promises, moves) {
   const out = (state.data.settings.jobs || []).filter(j => isOpen(j) && p.out?.includes(j.id));
   const steps = o => o.steps.length ? `<details class="od-more"><summary>${words(o.steps.length, true)} ${s(o.steps.length, 'step')}</summary><ol class="od-basis">${o.steps.map(x => `<li>${esc(stationName(x.station))}: ${esc(x.note || 'no note')}</li>`).join('')}</ol></details>` : '';
   return `<section aria-labelledby="plNow"><h2 id="plNow">Version ${p.version}, by cell</h2>${[...cells].map(([place, os]) => `<h3>${esc(place)}</h3><div class="tablewrap"><table class="ftable stack-sm od-table"><thead><tr><th scope="col">Order</th><th scope="col">Starts</th><th scope="col">Finishes</th><th scope="col">Material</th></tr></thead><tbody>${os.map(o =>
-    `<tr><td><a class="reclink" href="${link(o.job)}"><b>${esc(o.name)}</b></a><span class="small muted od-sub">${num(o.left)} to make when released, of ${num(o.qty)}</span>${o.was.map(w => `<span class="small muted od-sub">Begun at ${esc(w.place)}</span>`).join('')}${steps(o)}</td>
+    `<tr><td><a class="reclink" href="${link(o.job)}"><b>${esc(o.name)}</b></a><span class="small muted od-sub">${num(o.left)} to make when released, of ${num(o.qty)}</span>${o.was.map(w => `<span class="small muted od-sub">Begun at ${esc(w.place)}</span>`).join('')}<span class="small muted od-sub">${esc(drawingText(o))}</span>${steps(o)}</td>
 <td>${esc(clock(o.from))}${o.begun ? '<span class="small muted od-sub">Begun when released</span>' : ''}</td><td>${esc(clock(o.to))}</td><td>${esc(held(o))}</td></tr>`).join('')}</tbody></table></div>`).join('')}
 ${out.length ? `<p>Left out: ${out.map(j => `<a href="${link(j.id)}">${esc(j.name)}</a>`).join(', ')}.</p>` : ''}
-<p class="small muted">Starts and finishes are as they were on release. Halberd keeps no drawing revisions yet, so check the drawing before the first piece.</p></section>`;
+<p class="small muted">Starts and finishes are as they were on release. So are the drawings: check the revision on the sheet before the first piece.</p></section>`;
 }
 function nextVersion(draft, changes) {
   const n = draft.orders.filter(o => o.in).length, begun = o => o.begun && draft.prev?.orders.some(b => b.job === o.job && b.begun);
   return `<section aria-labelledby="plNext"><h2 id="plNext">Release version ${draft.version}</h2>
 ${changes.length ? `<ul class="od-basis">${changes.map(c => `<li>${changeText(c)}.</li>`).join('')}</ul>` : ''}
-${draft.orders.length ? `<div class="tablewrap"><table class="ftable stack-sm od-table"><thead><tr><th scope="col">In this version</th><th scope="col">Starts</th><th scope="col">Finishes</th><th scope="col">Material to hold</th></tr></thead><tbody>${draft.orders.map(o => `<tr><td><label class="pl-pick"><input type="checkbox" data-plpick="${esc(o.job)}"${o.in ? ' checked' : ''}${begun(o) ? ' disabled' : ''}><span><b>${esc(o.name)}</b><span class="small muted od-sub">${num(o.left)} to make at ${esc(o.place)}${begun(o) ? '. Begun, so it stays' : ''}</span></span></label></td>
+${draft.orders.length ? `<div class="tablewrap"><table class="ftable stack-sm od-table"><thead><tr><th scope="col">In this version</th><th scope="col">Starts</th><th scope="col">Finishes</th><th scope="col">Material to hold</th></tr></thead><tbody>${draft.orders.map(o => `<tr><td><label class="pl-pick"><input type="checkbox" data-plpick="${esc(o.job)}"${o.in ? ' checked' : ''}${begun(o) ? ' disabled' : ''}><span><b>${esc(o.name)}</b><span class="small muted od-sub">${num(o.left)} to make at ${esc(o.place)}${begun(o) ? '. Begun, so it stays' : ''}</span><span class="small muted od-sub">${esc(drawingText(o))}</span></span></label></td>
 <td>${esc(clock(o.from))}</td><td>${esc(clock(o.to))}${o.due && o.to && o.to > o.due ? `<span class="small od-sub">${mark('act')}After its due date, ${esc(dayOf(o.due))}</span>` : ''}</td><td><span class="pl-mat">${o.state === 'ready' ? mark('ok') : mark('watch')}<span>${esc(materialText(o))}</span></span></td></tr>`).join('')}</tbody></table></div>
 <p class="small muted">An order whose material is short or not known is left out unless you tick it. What is free is then held for it, and the rest is still to be found.</p>
 <p><button type="button" id="plRelease" class="${draft.prev && !changes.length ? 'secondary' : ''}"${n ? '' : ' disabled'}>Release version ${draft.version}</button></p>
@@ -70,17 +73,17 @@ export async function planPage(gatherNow, frame) {
   if (!canPlan(data)) return off('A plan is released from the site\'s own records of parts and stock, and these are not switched on for this site yet.');
   const draw = (focus = null) => {
     const g = gatherNow(), { plans, promises } = data.plan, sorted = [...plans].sort((a, b) => b.version - a.version), moves = recordsOf(data, 'stock-move');
-    const rules = { items: recordsOf(data, 'item'), moves, jobs: data.settings.jobs || [], plans, promises };
+    const rules = { items: recordsOf(data, 'item'), moves, jobs: data.settings.jobs || [], plans, promises, drawings: data.drawings };
     const draft = draftPlan({ rows: rowsOf(g, sorted[0]), parts: recordsOf(data, 'part'), partOf, s: rules, pick }), changes = changedSince(draft, rules.jobs);
     page(frame(lead(draft, changes), `<div class="od-body">${sorted[0] ? released(sorted[0], promises, moves) : ''}${nextVersion(draft, changes)}${history(sorted)}</div>`), 'orders');
     document.querySelectorAll('[data-plpick]').forEach(b => b.onchange = () => { pick[b.dataset.plpick] = b.checked; draw(`[data-plpick="${CSS.escape(b.dataset.plpick)}"]`); });
     const go = document.getElementById('plRelease'); if (go) go.onclick = () => busy(go, () => send(draft));
     if (focus) document.querySelector(focus)?.focus({ preventScroll: true });
   };
-  const load = async () => { await Promise.all([freshRecords(data, KINDS), loadPlan(data)]); if (!data.plan) throw new Error('unread'); };
+  const load = async () => { await Promise.all([freshRecords(data, KINDS).then(() => loadDrawings(data)), loadPlan(data)]); if (!data.plan) throw new Error('unread'); };
   const send = async draft => {
     // The same choice sent again keeps its key, so a release whose answer was lost is not made twice.
-    const same = JSON.stringify([draft.version, draft.orders.filter(o => o.in).map(o => [o.job, o.cell, o.material])]); if (same !== asked) { asked = same; key = newId(); }
+    const same = JSON.stringify([draft.version, draft.orders.filter(o => o.in).map(o => [o.job, o.cell, o.material, o.drawings])]); if (same !== asked) { asked = same; key = newId(); }
     const next = releaseOf(draft, key, o => o.from == null ? null : new Date(o.from * 1000).toLocaleDateString('sv-SE', { timeZone: state.site.timezone }));
     const short = draft.orders.filter(o => o.in && o.state !== 'ready').map(o => o.name);
     if (!await ask(`Release version ${next.version} with ${next.orders.map(o => o.name).join(', ')}?${short.length ? ` Not all the material is there for ${short.join(', ')}.` : ''} It becomes the list each cell works to. No machine starts.`, `Release version ${next.version}`, { danger: false })) return;

@@ -97,7 +97,7 @@ function marginText(g, x) {
 }
 const badge = p => `<span class="jst ${p.status}">${p.status === 'behind' ? mark('act') : ''}${esc(p.note)}</span>`;
 
-const tabs = at => `<nav class="subnav od-tabs" aria-label="Orders views">${[['', 'In hand'], ['try', 'New order'], ['cells', 'Cells'], ...(canPlan(state.data) ? [['plan', 'Plan'], ['quotes', 'Quotes']] : [])].map(([k, t]) => `<a href="#/orders${k && `/${k}`}"${k === at ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+const tabs = at => `<nav class="subnav od-tabs" aria-label="Orders views">${[['', 'In hand'], ['try', 'New order'], ['cells', 'Cells'], ...(canPlan(state.data) ? [['plan', 'Plan'], ['quotes', 'Quotes'], ['drawings', 'Drawings']] : [])].map(([k, t]) => `<a href="#/orders${k && `/${k}`}"${k === at ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 const sim = () => state.data.demo ? '<span class="prov simulated">Simulated</span>' : '';
 const limits = () => `<p class="small muted od-limits">Parts are counted at one cell from each order's start, so two orders running there at once count the same parts. Public holidays aren't known: any shift day counts as a working day. An order with no cell of its own is counted at ${esc(outputRobot() ? nameOf(outputRobot()) : 'the last cell')}, and can't be measured.</p>`;
 
@@ -231,7 +231,7 @@ ${others.length > able.length ? `<details class="od-more"><summary>${able.length
 <div class="od-body">${unknowns(g)}${shortCount(g, x)}${p.from > g.now ? `<p>Counting at ${esc(c?.name || 'its cell')} starts ${esc(clock(p.from))}.</p>` : ''}${when}${take}
 ${p.status === 'done' ? `<h2>Done and sent</h2><p>The count reached ${num(p.qty)} on ${esc(clock(p.eta))}.</p><p class="od-acts">${doneAct(g, x)}</p>` : open ? `<h2>Done and sent</h2><p class="muted">It can be marked finished once the count reaches ${num(p.qty)}.</p>` : ''}
 ${hold && (p.status !== 'done' || !job.finished) ? `<p>${mark('watch')}${holdText(hold)}</p>` : ''}${checks.checked ? `<p>Quality: ${esc(passText(checks, p.made))}${checks.scrap ? `, ${num(checks.scrap)} scrapped` : ''}. <a href="#/quality/order/${enc(job.id)}">See the checks</a></p>` : ''}
-${releasedText(job.id)}${job.quote ? `<p>From <a href="#/orders/quotes/${enc(job.quote.id)}">quote ${num(job.quote.number)}, version ${num(job.quote.version)}</a>, at €${(job.quote.each / 100).toFixed(2)} each.</p>` : ''}<p><a href="#/job/${enc(job.id)}">Open the order on Jobs</a> for its timeline and customer link.</p>${limits()}</div>`, 'orders');
+${releasedText(job.id)}${job.quote ? `<p>From <a href="#/orders/quotes/${enc(job.quote.id)}">quote ${num(job.quote.number)}, version ${num(job.quote.version)}</a>, at €${(job.quote.each / 100).toFixed(2)} each${job.quote.drawing ? `, on ${esc(job.quote.drawing)}` : ''}.</p>` : ''}<p><a href="#/job/${enc(job.id)}">Open the order on Jobs</a> for its timeline and customer link.</p>${limits()}</div>`, 'orders');
   bindActs(g.rec, () => orderView(gather(g.rec), id));
   // The moment in a row's box, when it is one the order can start at; else null.
   const chosen = k => { const box = document.querySelector(`[data-odwhen="${CSS.escape(k.serial)}"]`), at = Date.parse(onFactoryClock(box.value, state.site.timezone)) / 1000; return at >= Math.floor(turnOf(k).min / 60) * 60 ? at : null; };
@@ -365,6 +365,7 @@ export async function modulePage(arg, sub, sort = 'due') {
   if (!location.hash.startsWith('#/orders')) return;
   const g = gather(rec);
   if (arg === 'plan') return (await import('./plan-page.js')).planPage(() => gather(rec), (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('plan')}${unknowns(g)}${body}`);
+  if (arg === 'drawings') return (await import('./drawing-page.js')).drawingPage(sub, { frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('drawings')}${body}` });
   if (arg === 'quotes') return (await import('./quote-page.js')).quotePage(sub, { gatherNow: () => gather(rec), trial: d => { const p = planWith([{ ...O.trialOrder({ ...d, now: g.now }), due: d.due }, ...list()]), at = p.S.rows.find(r => r.id === 'trial')?.start;
     return { start: Math.max(today(), at ?? g.now), eta: p.jobs.find(y => y.job.id === 'trial')?.p.eta ?? null }; }, frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('quotes')}${body}` });
   if (arg && arg !== 'try' && arg !== 'cells') return orderView(g, arg);

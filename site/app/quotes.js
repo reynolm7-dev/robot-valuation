@@ -10,14 +10,14 @@ export const canQuote = data => !!(data.demo || data.keeps);
 export const localDay = t => new Date(t * 1000).toLocaleDateString('sv-SE', { timeZone: state.site.timezone });
 // The list the inbox reads (needs-quotes.js), read again after a change on a real site. null: it could not be, so it is not known.
 const again = async data => { if (!data.demo && data.quotes !== undefined) data.quotes = await rpc('monitor_list_quotes', { p_site: data.id }).catch(() => null); };
-const now = () => Math.floor(Date.now() / 1000), me = () => ({ by: myName(), at: now(), today: localDay(now()) });
+const now = () => Math.floor(Date.now() / 1000), me = () => ({ by: myName(), at: now(), today: localDay(now()) }), us = data => ({ ...me(), drawings: data.drawings });
 const read = data => { try { return JSON.parse(localStorage.getItem(KEY(data))); } catch { return null; } };
 const keep = (data, quotes) => { data.quotes = quotes; try { localStorage.setItem(KEY(data), JSON.stringify(quotes)); } catch { /* private window */ } };
 
 // Every quote, newest first; throws when they can't be read. example: () => a demo's first quote, made when it has none kept.
 export async function loadQuotes(data, example) {
   if (!data.demo) return data.quotes = await rpc('monitor_list_quotes', { p_site: data.id });
-  const held = data.quotes || read(data), kept = held?.length ? held : save([], 'example', 0, example(), { by: 'Halberd', at: now() });
+  const held = data.quotes || read(data), kept = held?.length ? held : save([], 'example', 0, example(), { by: 'Halberd', at: now(), drawings: data.drawings });
   data.quotes = kept;
   return kept.map(q => ({ ...q, state: stateOf(q, me().today) }));
 }
@@ -34,7 +34,7 @@ export async function loadQuote(data, id, example) {
 }
 export async function saveQuote(data, id, was, body) {
   let said;
-  if (data.demo) { keep(data, save(data.quotes, id, was, body, me())); said = data.quotes.find(q => q.id === id); }
+  if (data.demo) { keep(data, save(data.quotes, id, was, body, us(data))); said = data.quotes.find(q => q.id === id); }
   else said = await rpc('monitor_save_quote', { p_site: data.id, p_id: id, p_was: was, p_body: body });
   await again(data);
   await logActivity(data, `Saved quote ${said.number}, version ${said.version}`, 'site');
@@ -42,7 +42,7 @@ export async function saveQuote(data, id, was, body) {
 }
 const DONE = { awaiting: 'Asked for approval of', approved: 'Approved', costed: 'Sent back', sent: 'Marked sent:', lost: 'Marked lost:', declined: 'Declined to quote:' };
 export async function moveQuote(data, q, to, note = null) {
-  if (data.demo) keep(data, move(data.quotes, q.id, q.version, to, note, me()));
+  if (data.demo) keep(data, move(data.quotes, q.id, q.version, to, note, us(data)));
   else await rpc('monitor_move_quote', { p_site: data.id, p_id: q.id, p_version: q.version, p_to: to, p_note: note });
   await again(data);
   await logActivity(data, `${DONE[to]} quote ${q.number}, version ${q.version}`, 'site');
@@ -55,7 +55,7 @@ export async function acceptQuote(data, q, { robot, start }) {
     await logActivity(data, what, `job:${job}`); await refreshSite(data); await again(data);
     return job;
   }
-  const out = accept(data.quotes, data.settings.jobs || [], q.id, q.version, { robot, start }, me());
+  const out = accept(data.quotes, data.settings.jobs || [], q.id, q.version, { robot, start }, us(data));
   if (out.order) await saveList(data, 'jobs', list => [out.order, ...list], what, `job:${out.job}`);
   keep(data, out.quotes);
   return out.job;

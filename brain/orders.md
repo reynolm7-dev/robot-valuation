@@ -37,6 +37,10 @@
   since carries the old step in `was`. The rules are in `supabase/plan.sql` and `monitor/reserve.mjs`: change both, and
   `supabase/tests/plan-same.mjs` says if they differ. Releasing starts no machine; don't word it as if it did.
 
+- **Drawings (`#/orders/drawings`)**: `supabase/drawings.sql` and `monitor/drawing.mjs` have the same rules (`drawing-same.mjs`). Quotes point to one by `revision: { drawing, n }`, and each cost
+  line keeps the `drawing` it was worked out for: it counts only if that is the quote's own. No `drawing` key on a line means an older quote, for its own drawing. Plans carry `drawings` for each order.
+  `data.drawings === null` means they could not be read. Lock order in SQL: site, quote, drawing. Run `drawings.sql` before `plan.sql` and `quotes.sql`.
+- Page checks: after a full-length Playwright picture, scroll once before the next press, or the press can miss on a long phone page.
 - **Quotes (`#/orders/quotes`)**: `supabase/quotes.sql` and `monitor/quote.mjs` have the same rules: change both, and `quote-same.mjs` says if they differ. Money there is whole
   cents; Profit's is decimal euro. `cents: null` is not known, so there is no total cost, only "known so far". An order from a quote carries `quote: { id, number, version, each }`,
   and Profit takes that price before the part's. One that waits for approval reaches the inbox by `needs-quotes.js`, with its version in the id. `data.quotes === null` means they

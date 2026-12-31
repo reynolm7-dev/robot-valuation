@@ -118,16 +118,21 @@ set role authenticated; select set_config('request.jwt.claim.sub', '00000000-000
 do $$ declare s uuid := (select site from t_team); begin
   perform public.monitor_reserve(s, '{"id":"t1","job":"j1","item":"bar","qty":10,"unit":"kg"}'); perform public.monitor_end_reservation(s, 't1');
   begin perform public.monitor_save_quote(s, 'q', 0, '{"customer":"Acme","name":"Bracket","qty":10}'); raise exception 'a technician wrote a quote'; exception when insufficient_privilege then assert sqlerrm ~ 'only an owner or a manager', sqlerrm; end;
+  perform public.monitor_save_drawing(s, 'd', 0, '{"number":"D","rev":"A","name":"x"}'); perform public.monitor_move_drawing(s, 'd', 1, 1, 'review');
+  begin perform public.monitor_move_drawing(s, 'd', 2, 1, 'approved'); raise exception 'a technician approved a drawing'; exception when insufficient_privilege then assert sqlerrm ~ 'only an owner or a manager', sqlerrm; end;
   begin perform public.monitor_list_quotes(s); raise exception 'a technician read the quotes'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_release_plan(s, 1, 'k', '{"orders":[{"job":"j1","name":"J1"}]}', '[]'); raise exception 'a technician released a plan'; exception when insufficient_privilege then assert sqlerrm ~ 'only an owner or a manager', sqlerrm; end;
 end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b4', false);
 do $$ declare s uuid := (select site from t_team); begin
   begin perform public.monitor_reserve(s, '{"id":"t2","job":"j1","item":"bar","qty":10,"unit":"kg"}'); raise exception 'a viewer promised stock'; exception when insufficient_privilege then null; end;
+  assert jsonb_array_length(public.monitor_list_drawings(s)) = 1, 'a viewer reads the drawings';
+  begin perform public.monitor_save_drawing(s, 'd2', 0, '{"number":"E","rev":"A","name":"x"}'); raise exception 'a viewer saved a drawing'; exception when insufficient_privilege then null; end;
 end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', false);
 do $$ begin assert (public.monitor_release_plan((select site from t_team), 1, 'k', '{"orders":[{"job":"j1","name":"J1"}]}', '[{"id":"t3","job":"j1","item":"bar","qty":10,"unit":"kg"}]') ->> 'version') = '1', 'a manager releases';
-  assert public.monitor_save_quote((select site from t_team), 'q', 0, '{"customer":"Acme","name":"Bracket","qty":10}') ->> 'number' = '1', 'a manager quotes'; end $$;
+  assert public.monitor_save_quote((select site from t_team), 'q', 0, '{"customer":"Acme","name":"Bracket","qty":10}') ->> 'number' = '1', 'a manager quotes';
+  assert public.monitor_move_drawing((select site from t_team), 'd', 2, 1, 'approved') ->> 'state' = 'approved', 'a manager approves a drawing'; end $$;
 reset role; select set_config('request.jwt.claim.sub', '', false);
 update public.monitor_sites set settings = (select settings from t_set) where id = (select site from t_team);
 delete from public.monitor_records where site_id = (select site from t_team) and (kind, id) in (('item', 'bar'), ('stock-move', 'c'));
@@ -345,6 +350,7 @@ do $$ declare s uuid := (select site from t_team); e jsonb; begin
   e := public.monitor_export_site(s);
   assert jsonb_array_length(e -> 'plans') = 1 and jsonb_array_length(e -> 'reservations') = 2, 'the plan and its promises are in the export';
   assert jsonb_array_length(e -> 'quotes' -> 0 -> 'versions') = 1, 'a quote and its versions are in the export';
+  assert e #>> '{drawings,0,revisions,0,state}' = 'approved', 'and a drawing with its revisions';
   assert e->'site'->>'name' = 'Team test site' and jsonb_array_length(e->'members') = 4 and jsonb_array_length(e->'records') >= 4, e::text;
   assert not (e->'site' ? 'token_sha256') and e::text !~ 'sha256', 'no hashes leave';
   perform public.monitor_save_settings(s, '{"jobs":[{"id":"j1","name":"Brackets","qty":10,"start":"2026-12-01"}],"hooks":{"chat":"https://chat.example.test/secret-address"}}');

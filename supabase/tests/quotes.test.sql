@@ -6,7 +6,7 @@ create temp table t_quote (site uuid); grant all on t_quote to authenticated, an
 insert into t_quote select id from public.monitor_sites where name = 'Self serve A';
 set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 do $$ declare s uuid := (select site from t_quote); r jsonb; b jsonb := '{"customer":"Acme","name":"Bracket","qty":10,"drawing":"A rev 1","delivery":"2999-02-01","valid":"2999-01-01","each":500,"lines":[
-  {"kind":"material","cents":100,"basis":"estimated","source":"x","date":"2026-12-31"},{"kind":"machine","cents":100,"basis":"estimated","source":"x","date":"2026-12-31"},{"kind":"labour","cents":100,"basis":"estimated","source":"x","date":"2026-12-31"}]}'; begin
+  {"kind":"material","cents":100,"basis":"estimated","source":"x","date":"2026-12-31","drawing":"A rev 1"},{"kind":"machine","cents":100,"basis":"estimated","source":"x","date":"2026-12-31","drawing":"A rev 1"},{"kind":"labour","cents":100,"basis":"estimated","source":"x","date":"2026-12-31","drawing":"A rev 1"}]}'; begin
   r := public.monitor_save_quote(s, 'q', 0, b); assert r ->> 'state' = 'costed', r::text;
   perform public.monitor_move_quote(s, 'q', 1, 'awaiting'); perform public.monitor_move_quote(s, 'q', 1, 'approved'); perform public.monitor_move_quote(s, 'q', 1, 'sent');
   begin perform count(*) from public.monitor_quotes; raise exception 'read the quotes'; exception when insufficient_privilege then null; end;

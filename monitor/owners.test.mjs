@@ -11,7 +11,8 @@ const TABLES = {
   '04': ['monitor_plans'],
   '06': ['monitor_reservations'],
   '07': ['monitor_quotes', 'monitor_quote_versions', 'monitor_quote_events'],
-  '09': ['factory_workspaces', 'factory_workspace_members', 'factory_workspace_revisions'],
+  '09': ['factory_workspaces', 'factory_workspace_members', 'factory_workspace_revisions',
+    'monitor_drawings', 'monitor_drawing_revisions', 'monitor_drawing_events'],
 };
 const KINDS = {
   '02': ['equipment'],

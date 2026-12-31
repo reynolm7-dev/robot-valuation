@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clean, stage, sums, lacks, save, move, accept, draftLines, stateOf, attention } from './quote.mjs';
-const date = '2026-12-31', L = (kind, cents, more = {}) => ({ kind, what: kind, cents, basis: 'estimated', source: 'Typed', date, ...more });
+import * as D from './drawing.mjs';
+const date = '2026-12-31', L = (kind, cents, more = {}) => ({ kind, what: kind, cents, basis: 'estimated', source: 'Typed', date, drawing: 'BR-12 rev C', ...more });
 const full = { customer: 'Acme', name: 'Bracket', qty: 200, drawing: 'BR-12 rev C', delivery: '2027-02-01', valid: '2027-01-20', each: 450, lines: [L('material', 30000), L('machine', 20000), L('labour', 10000)] };
 const who = { by: 'Ann', at: 100, today: '2027-01-02' };
 
@@ -31,7 +32,7 @@ test('accepted once, it becomes one order; past its date it does not', () => {
   let q = save([], 'q', 0, full, who); for (const to of ['awaiting', 'approved', 'sent']) q = move(q, 'q', 1, to, null, who);
   assert.equal(stateOf(q[0], '2027-01-21'), 'expired'); assert.throws(() => accept(q, [], 'q', 1, { robot: 'r', start: 's' }, { ...who, today: '2027-01-21' }), /valid until 2027-01-20/);
   const a = accept(q, [], 'q', 1, { robot: 'r', start: 's' }, who);
-  assert.deepEqual(a.order, { id: 'q1', name: 'Bracket', customer: 'Acme', qty: 200, robot: 'r', start: 's', due: '2027-02-01', quote: { id: 'q', number: 1, version: 1, each: 450 } });
+  assert.deepEqual(a.order, { id: 'q1', name: 'Bracket', customer: 'Acme', qty: 200, robot: 'r', start: 's', due: '2027-02-01', quote: { id: 'q', number: 1, version: 1, each: 450, drawing: 'BR-12 rev C' } });
   assert.equal(accept(a.quotes, [a.order], 'q', 1, { robot: 'r', start: 's' }, who).order, null); assert.throws(() => save(a.quotes, 'q', 1, full, who), /accepted, so it can not be changed/);
 });
 test('a first draft says where each cost comes from, and what the factory has not entered stays not known', () => {
@@ -54,4 +55,24 @@ test('the inbox is given the quotes that wait for approval, by version, and no o
   l = move(save(l, 'b', 1, { ...full, each: 460 }, who), 'b', 2, 'awaiting', null, who);
   assert.equal(attention(l)[0].id, 'quotes:approve:b:v2', 'a task about the version before does not cover this one');
   assert.throws(() => attention(null), /not known/, 'quotes that were not read are not none');
+});
+
+test('MSI-012: a cost worked out for another drawing revision does not count, and says so', () => {
+  const b = clean({ ...full, lines: [L('material', 30000, { drawing: 'BR-12 rev B' }), L('machine', 20000), L('labour', 10000, { drawing: null })] });
+  assert.equal(stage(b), 'review'); const x = sums(b); assert.equal(x.cost, null); assert.equal(x.left, null); assert.equal(x.known, 20000); assert.equal(x.unknown, 2);
+  assert.deepEqual(lacks(b), ['the cost of material, which was worked out for BR-12 rev B', 'the cost of labour, which was worked out before there was a drawing']);
+  assert.deepEqual(lacks({ ...b, lines: b.lines.map(l => ({ ...l, drawing: 'BR-12 rev B' })) }), [`${b.lines.length} costs, which were worked out for BR-12 rev B`], 'said once, not for each');
+  const l = save([], 'q', 0, b, who); assert.throws(() => move(l, 'q', 1, 'awaiting', null, who), /in review can not be marked awaiting/);
+  const kept = { ...full, lines: full.lines.map(({ drawing, ...y }) => y) }; assert.equal(sums(kept).cost, 60000, 'one kept before revisions were is as it was');
+});
+test('a quote on a revision that has been replaced is not approved, sent or accepted', () => {
+  let d = D.save([], 'd', 0, { number: 'BR-12', name: 'Bracket', part: 'p1', rev: 'A', note: 'First' }, who); const on = l => ({ ...who, drawings: l }), step = to => { d = D.move(d, 'd', d[0].version, d[0].revisions[0].n, to, null, who); };
+  const label = 'BR-12, revision A', body = { ...full, drawing: 'typed over', revision: { drawing: 'd', n: 1 }, lines: full.lines.map(l => ({ ...l, drawing: label })) };
+  let q = save([], 'q', 0, body, on(d)); assert.equal(q[0].versions[0].body.drawing, label, 'its name is the kept one'); assert.equal(q[0].state, 'costed');
+  assert.throws(() => move(q, 'q', 1, 'awaiting', null, on(d)), /revision A is not approved yet/); step('review'); step('approved');
+  q = move(q, 'q', 1, 'awaiting', null, on(d)); const waits = q; q = move(q, 'q', 1, 'approved', null, on(d)); const yes = q; q = move(q, 'q', 1, 'sent', null, on(d));
+  d = D.save(d, 'd', d[0].version, { number: 'BR-12', name: 'Bracket', part: 'p1', rev: 'B', note: 'Hole moved' }, who); step('review'); step('approved');
+  for (const [l, to] of [[waits, 'approved'], [yes, 'sent']]) assert.throws(() => move(l, 'q', 1, to, null, on(d)), /revision A was replaced by revision B: save a new version first/);
+  assert.throws(() => accept(q, [], 'q', 1, { robot: 'r', start: 's' }, on(d)), /replaced by revision B/); assert.equal(move(q, 'q', 1, 'lost', null, on(d))[0].state, 'lost');
+  assert.throws(() => save([], 'q', 0, { ...body, revision: { drawing: 'zz', n: 1 } }, on(d)), /not kept/); assert.throws(() => move(waits, 'q', 1, 'approved', null, who), /not known/, 'drawings that were not read stop it too');
 });

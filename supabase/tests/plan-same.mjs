@@ -6,6 +6,7 @@ const JOBS = ['a', 'b', 'c', 'd'].map(id => ({ id, name: `Order ${id}` }));
 const ask = (id, job, item, qty, unit = items.find(i => i.id === item)?.unit || 'x') => ({ id, job, item, qty, unit });
 const o = (job, more = {}) => ({ job, name: `Order ${job}`, cell: 'c1', place: 'Cell 1', from: 1000, begun: false, was: [], ...more });
 const move = (item, why, qty, order = null) => ({ move: { item, why, qty, order } }), rel = (version, key, orders, asks = []) => ({ release: { version, key, orders, asks, out: ['d'] } });
+const DRAWINGS = [{ id: 'd', revisions: [{ n: 2, state: 'approved' }, { n: 1, state: 'replaced' }] }];
 const STEPS = [
   { ask: ask('1', 'a', 'bar', 5) }, move('bar', 'count', 100), move('rod', 'count', 0), { ask: ask('2', 'a', 'cap', 1) }, { ask: ask('3', 'a', 'rod', 1) }, { ask: ask('4', 'a', 'none', 1) }, { ask: ask('5', 'a', 'bar', 1, 't') },
   { ask: ask('6', 'a', 'bar', 0) }, { ask: ask('7', 'a', 'bar', '5') }, { ask: ask('8', 'zz', 'bar', 5) }, { ask: ask('9', 'a', 'bar', 60.5) }, { ask: ask('9', 'a', 'bar', 60.5) }, { ask: ask('9', 'b', 'bar', 60.5) }, { ask: ask('10', 'a', 'bar', 1) },
@@ -15,7 +16,8 @@ const STEPS = [
   rel(1, 'k1', [o('a', { begun: true }), o('c')], [ask('p1', 'a', 'cap', 30), ask('p2', 'c', 'cap', 20)]), rel(1, 'k1', [o('a')]), rel(1, 'k9', [o('a')]), rel(3, 'k9', [o('a')]),
   { ask: ask('16', 'd', 'cap', 1) }, move('cap', 'used', 5, 'c'), { ask: ask('17', 'd', 'cap', 1) },
   rel(2, 'k2', [o('c')]), rel(2, 'k2', [o('a', { begun: true, from: 5 }), o('c')]), rel(2, 'k2', [o('a', { cell: 'c2' })]), rel(2, 'k2', [o('a', { cell: 'c2', was: [{ cell: 'c1', from: 1000 }] }), o('b')], [ask('q1', 'b', 'bar', 78.25), ask('q2', 'a', 'cap', 45)]),
-  { jobs: JOBS.filter(j => j.id !== 'b').map(j => j.id === 'c' ? { ...j, sent: { at: 1 } } : j) }, { ask: ask('18', 'c', 'bar', 1) }, rel(3, 'k3', [o('c')]), rel(3, 'k3', [o('d')], [ask('s1', 'd', 'bar', 78.25)]), { jobs: [{ ...JOBS[3], finished: { at: 1 } }] }, { jobs: JOBS },
+  rel(3, 'k3', [o('a', { cell: 'c2', was: [{ cell: 'c1', from: 1000 }], drawings: [{ drawing: 'd', n: 1, label: 'D, revision A' }] })]), rel(3, 'k3', [o('a', { cell: 'c2', was: [{ cell: 'c1', from: 1000 }], drawings: [{ drawing: 'd', n: 2, label: 'D, revision B' }] }), o('b')], [ask('r1', 'b', 'bar', 78.25)]),
+  { jobs: JOBS.filter(j => j.id !== 'b').map(j => j.id === 'c' ? { ...j, sent: { at: 1 } } : j) }, { ask: ask('18', 'c', 'bar', 1) }, rel(4, 'k4', [o('c')]), rel(4, 'k4', [o('d')], [ask('s1', 'd', 'bar', 78.25)]), { jobs: [{ ...JOBS[3], finished: { at: 1 } }] }, { jobs: JOBS },
 ];
 const MARK = '~~', q = v => `'${(typeof v === 'string' ? v : JSON.stringify(v)).replace(/'/g, "''")}'`;
 if (process.argv[2] === 'sql') {
@@ -35,6 +37,8 @@ declare s uuid := pg_temp.s(); r jsonb := 'null'; begin
   insert into said values (p_n, r);
 exception when others then insert into said values (p_n, to_jsonb(sqlerrm)); end $$;`);
   for (const { id, ...body } of items) console.log(`select public.monitor_save_record(pg_temp.s(), 'item', ${q(id)}, ${q(body)});`);
+  console.log(`select public.monitor_save_drawing(pg_temp.s(), 'd', 0, '{"number":"D","rev":"A","name":"x"}'), public.monitor_move_drawing(pg_temp.s(), 'd', 1, 1, 'review'), public.monitor_move_drawing(pg_temp.s(), 'd', 2, 1, 'approved');
+select public.monitor_save_drawing(pg_temp.s(), 'd', 3, '{"number":"D","rev":"B","name":"x"}'), public.monitor_move_drawing(pg_temp.s(), 'd', 4, 2, 'review'), public.monitor_move_drawing(pg_temp.s(), 'd', 5, 2, 'approved');`);
   // Each its own transaction, as on the site: the order of moves and promises is then real.
   STEPS.forEach((step, n) => { const [[k, v]] = Object.entries(step); console.log(`select pg_temp.step(${n}, ${q(k)}, ${q(JSON.stringify(k === 'move' ? { ...v, seq: n } : v))});`); });
   console.log(`select '${MARK}'::text || jsonb_build_object('said', (select jsonb_agg(x order by n) from said), 'list', public.monitor_list_plan(pg_temp.s()),
@@ -43,7 +47,7 @@ delete from public.monitor_sites where name = 'Same plan';`);
 } else {
   let input = ''; for await (const x of process.stdin) input += x;
   const line = input.split('\n').find(x => x.startsWith(MARK)); if (!line) { console.error(input); throw new Error('no answer from the database'); }
-  const db = JSON.parse(line.slice(MARK.length)), by = db.list.plans[0].by; let s = { items, moves: [], jobs: JOBS, promises: [], plans: [] };
+  const db = JSON.parse(line.slice(MARK.length)), by = db.list.plans[0].by; let s = { items, moves: [], jobs: JOBS, promises: [], plans: [], drawings: DRAWINGS };
   const said = STEPS.map((step, n) => { const who = { by, at: 1e6 + n, seq: n }; try {
     if (step.move) s.moves.push({ ...step.move, at: who.at, seq: n });
     else if (step.back) s.promises = takeBack(s.promises, step.back, who);

@@ -37,6 +37,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.click('#quForm [type=submit]'); await p.waitForSelector('#msg.bad'); ok(/Say where the cost of/.test(await text('#msg')), `${at}: it says which`); ok((await kept('quotes')).find(x => x.id === q.id).version === 1, `${at}: a cost with no source is not saved`);
     for (const x of await p.locator('[data-f=source]').all()) if (!await x.inputValue()) await x.fill('Typed for the check');
     const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); await p.fill('[name=drawing]', 'D-1 rev B'); await p.fill('[name=delivery]', day(60)); await p.fill('[name=valid]', day(20)); await p.fill('[name=each]', '40.05');
+    ok(/before there was a drawing/.test(await text('#quStale')), `${at}: costs from before the drawing was named have to be looked at again`); await p.click('#quStale button');
     await p.click('#quForm [type=submit]'); await lead('Every cost is known'); q = (await kept('quotes')).find(x => x.id === q.id);
     const cost = q.versions[0].body.lines.reduce((n, l) => n + l.cents, 0), eur = v => `€${(v / 100).toLocaleString('en-IE', { minimumFractionDigits: 2 })}`;
     ok(q.version === 2 && (await text('#page')).includes(eur(cost)) && (await text('#page')).includes(eur(4005 * 120)), `${at}: the lines add up to the cent, and the price is each times the quantity`); await looks('costed');

@@ -44,6 +44,13 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../records.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../records.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f records.test.sql 2>&1 | tail -3
 out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
+grep -q 'run supabase/drawings.sql first' <<<"$out" || { echo "team.sql without drawings.sql did not say so"; exit 1; }
+for f in plan quotes; do out=$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../$f.sql 2>&1 || true); grep -q 'run supabase/drawings.sql first' <<<"$out" || { echo "$f.sql without drawings.sql did not say so"; exit 1; }; done
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../drawings.sql 2>/dev/null
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../drawings.sql 2>/dev/null   # must be safe to re-run
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f drawings.test.sql 2>&1 | tail -3
+node drawing-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node drawing-same.mjs check
+out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
 grep -q 'run supabase/plan.sql first' <<<"$out" || { echo "team.sql without plan.sql did not say so"; exit 1; }
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../plan.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../plan.sql 2>/dev/null   # must be safe to re-run
@@ -57,6 +64,7 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../quotes.sql 2>/dev/null   # must be saf
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f quotes.test.sql 2>&1 | tail -3
 node quote-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node quote-same.mjs check
 bash quote-race.sh "$DB"
+bash drawing-race.sh "$DB"
 out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
 grep -q 'run supabase/register.sql first' <<<"$out" || { echo "team.sql without register.sql did not say so"; exit 1; }
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../register.sql 2>/dev/null

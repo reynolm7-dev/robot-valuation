@@ -106,3 +106,11 @@ test('what has changed since the released plan is said, and a date that slips in
   const left = state => changedSince({ orders: [{ job: 'd', name: 'D', state }], prev: { orders: [], out: ['d'] } }, []).map(c => c.what);
   assert.deepEqual([left('short'), left('ready')], [[], ['ready']], 'left out on purpose, it is said only once its material can be had');
 });
+test('MSI-007: a plan names the approved revision each order is made to, and a later one is said to have changed', () => {
+  const D = (...revs) => [{ id: 'd', number: 'BR-12', revisions: revs.map(([n, state]) => ({ n, rev: 'ABC'[n - 1], part: parts[0].id, state })) }], s = site({ drawings: D([2, 'review'], [1, 'approved']) });
+  const d = draftPlan({ rows: [row('a', 10, 1)], parts, partOf, s, pick: { a: true } }); assert.deepEqual(d.orders[0].drawings, [{ drawing: 'd', n: 1, label: 'BR-12, revision A' }]);
+  const now = { ...s, drawings: D([2, 'approved'], [1, 'replaced']) }; assert.throws(() => release(now, releaseOf(d, 'k'), me()), /BR-12, revision A is no longer the approved revision, so nothing was released/);
+  assert.throws(() => release({ ...s, drawings: null }, releaseOf(d, 'k'), me()), /no longer/);
+  const after = { ...now, ...release(s, releaseOf(d, 'k'), me()) }, next = draftPlan({ rows: [row('a', 10, 1)], parts, partOf, s: after });
+  assert.deepEqual(changedSince(next, s.jobs).map(c => [c.what, c.to]), [['drawing', 'BR-12, revision B']]);
+});

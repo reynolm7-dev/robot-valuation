@@ -5,6 +5,7 @@
 //   plan     { version, key, orders: [{ job, name, cell, place, from, to, due, qty, left, begun, was: [{ cell, from }], steps, material }], out: [job], by, at }
 // A plan is a list of work for people. Releasing one starts no machine.
 import { levels, round } from './stock.mjs';
+import { approvedFor } from './drawing.mjs';
 
 // What a held promise still keeps: what was asked, less what its order has recorded as used since.
 export const stillHeld = (r, moves) => r.state !== 'held' ? 0 : round(Math.max(0, r.qty - moves.filter(m => m.item === r.item && m.why === 'used' && m.order === r.job
@@ -48,6 +49,7 @@ export function freeClosed(promises, jobs, { by, at }) {
 const last = plans => plans.reduce((a, p) => !a || p.version > a.version ? p : a, null);
 
 // A plan released whole or refused whole. Returns { plans, promises } as they are after, or throws and leaves s as it was.
+// A drawing the plan names must be the approved revision when it is released: s.drawings, or null when they could not be read.
 export function release(s, { version, key, orders = [], out = [], asks = [] }, { by, at, seq }) {
   if (s.plans.some(p => p.key === key)) return { plans: s.plans, promises: s.promises };
   const prev = last(s.plans);
@@ -60,6 +62,7 @@ export function release(s, { version, key, orders = [], out = [], asks = [] }, {
     const o = orders.find(x => x.job === b.job), at = x => x.cell === b.cell && x.from === b.from;
     if (!o || !(o.begun && at(o) || (o.was || []).some(at))) throw new Error(`${b.name} has begun at ${b.place}, so that step stays in the plan`);
   }
+  for (const o of orders) for (const r of o.drawings || []) if (!s.drawings?.some(d => d.id === r.drawing && d.revisions.some(x => x.n === r.n && x.state === 'approved'))) throw new Error(`${r.label} is no longer the approved revision, so nothing was released`);
   if (asks.some(a => !orders.some(o => o.job === a.job))) throw new Error('that material is for an order that is not in the plan');
   let promises = s.promises.map(r => r.state === 'held' && (r.plan != null || asks.some(a => a.job === r.job && a.item === r.item)) ? ended(r, `Replaced by version ${version} of the plan`, by, at) : r);
   for (const a of asks) {
@@ -96,7 +99,7 @@ export function draftPlan({ rows, parts, partOf, s, pick = {} }) {
     const inPlan = pick[r.id] ?? (!!r.begun || state === 'ready');
     if (inPlan) for (const m of material) if (m.held) left.set(m.item, round(left.get(m.item) - Math.max(0, m.held - own(r.id, m.item))));
     // A step that has begun stays as it was released, even when the order has moved on since.
-    const o = { job: r.id, name: r.name, qty: r.qty, left: r.left, cell: r.cell, place: r.place, from: r.from, to: r.to, due: r.due, begun: !!r.begun, was: r.was || [], steps: part?.route || [], drawing: null, material };
+    const o = { job: r.id, name: r.name, qty: r.qty, left: r.left, cell: r.cell, place: r.place, from: r.from, to: r.to, due: r.due, begun: !!r.begun, was: r.was || [], steps: part?.route || [], drawings: approvedFor(s.drawings || [], part?.id).map(({ rev, ...x }) => x), quoted: r.quoted || null, material };
     if (was?.begun) {
       const left = o.was.filter(w => w.cell === was.cell).pop(), old = { ...left, cell: was.cell, place: was.place, from: was.from };
       if (o.begun && o.cell === was.cell) { o.from = was.from; o.was = was.was || []; } else o.was = [...(was.was || []), old];
@@ -112,6 +115,7 @@ export const releaseOf = (draft, key, dateOf = () => null) => {
   return { version: draft.version, key, orders, out: draft.orders.filter(o => !o.in).map(o => o.job), asks: orders.flatMap(o => o.material.filter(m => m.held > 0).map(m => ({ id: `${key}-${++n}`, job: o.job, item: m.item, qty: m.held, unit: m.unit, needed: dateOf(o) }))) };
 };
 // What has changed since the released version, for a person to see: nothing here changes a plan. draft: draftPlan's answer now.
+const names = o => (o.drawings || []).map(d => d.label).join(' and ');
 export function changedSince(draft, jobs) {
   const { prev } = draft; if (!prev) return [];
   const now = new Map(draft.orders.map(o => [o.job, o])), out = [];
@@ -121,6 +125,7 @@ export function changedSince(draft, jobs) {
     if (n.left === 0 && o.left > 0) out.push({ job: o.job, name: o.name, what: 'made' });
     else if (n.cell !== o.cell) out.push({ job: o.job, name: o.name, what: 'moved', to: n.place });
     else if (n.qty !== o.qty) out.push({ job: o.job, name: o.name, what: 'quantity', from: o.qty, to: n.qty });
+    else if (names(n) !== names(o)) out.push({ job: o.job, name: o.name, what: 'drawing', to: names(n) });
     else if (o.due != null && o.to != null && o.to <= o.due && n.to != null && n.to > o.due) out.push({ job: o.job, name: o.name, what: 'late', to: n.to });
   }
   // One left out on purpose is not news until its material can be had.

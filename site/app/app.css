@@ -3046,7 +3046,7 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 }
 /* end Approvals */
 /* Orders */
-.od-tabs { margin-top: 12px }
+.od-tabs { margin-top: 12px; flex-wrap: wrap }
 .pl-pick, .pl-mat { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start }
 .pl-pick { min-height: var(--ctl-h-s); cursor: pointer }
 .pl-pick input { margin: 3px 0 0 }

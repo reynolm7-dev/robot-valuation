@@ -2,8 +2,11 @@
 // Quotes: the rules of supabase/quotes.sql, for demos and for what a page shows, and a first draft of a quote's costs from the factory's
 // own figures. Both must give the same answers in the same words (supabase/tests/quote-same.mjs). Pure functions, no I/O.
 //   quote    { id, number, version, state, job, at, versions: [{ version, body, by, at }] newest first, events: [{ version, state, note, by, at }] }
-//   body     { customer, name, part, qty, drawing, delivery, valid, notes, currency, each (cents), lines: [{ kind, what, cents, currency, basis, source, date }] }
+//   body     { customer, name, part, qty, drawing, revision, delivery, valid, notes, currency, each (cents), lines: [{ kind, what, cents, currency, basis, source, date, drawing }] }
+// drawing is the drawing and revision by name; revision points to the one Halberd keeps (engine/drawing.js), or is null for one typed by
+// hand. A line's drawing is the one its cost was worked out for: a cost for another revision does not count (MSI-012).
 // Money is whole cents. cents: null is a cost that is not known, which is never 0.
+import { labelOf, stopOf } from './drawing.mjs';
 export const KINDS = { material: 'Material', machine: 'Machine time', labour: 'Labour', tooling: 'Tooling', outside: 'Outside work', energy: 'Energy', delivery: 'Delivery', overhead: 'Overhead', other: 'Other' };
 export const BASIS = { measured: 'Measured', calculated: 'Calculated', estimated: 'Estimated' };
 export const STATES = { request: 'Request', review: 'In review', costed: 'Costed', awaiting: 'Awaiting approval', approved: 'Approved', sent: 'Sent', accepted: 'Accepted', lost: 'Lost', expired: 'Expired', declined: 'Declined' };
@@ -15,7 +18,7 @@ const day = v => { const t = /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? new Date(`${v
 const word = s => s === 'request' ? 'a request' : s === 'review' ? 'in review' : s === 'awaiting' ? 'awaiting approval' : s;
 
 export function clean(p) {
-  const body = { customer: text(p.customer, 60), name: text(p.name, 60), part: String(p.part ?? '').slice(0, 80) || null, qty: p.qty, drawing: some(p.drawing, 80), notes: some(p.notes, 1000), delivery: day(p.delivery), valid: day(p.valid), currency: 'EUR', each: p.each ?? null };
+  const body = { customer: text(p.customer, 60), name: text(p.name, 60), part: String(p.part ?? '').slice(0, 80) || null, qty: p.qty, drawing: some(p.drawing, 80), revision: p.revision && typeof p.revision.drawing === 'string' && whole(p.revision.n, 1, 1e6) ? { drawing: p.revision.drawing, n: p.revision.n } : null, notes: some(p.notes, 1000), delivery: day(p.delivery), valid: day(p.valid), currency: 'EUR', each: p.each ?? null };
   if (!body.customer) no('say who it is for');
   if (!body.name) no('say what is being quoted');
   if (!whole(p.qty, 1, 1e7)) no('the quantity needs to be a whole number above 0');
@@ -27,31 +30,38 @@ export function clean(p) {
     const what = text(l.what, 80), source = some(l.source, 300), known = l.cents != null;
     if (known && !whole(l.cents, 0, MOST)) no(`the cost of ${what || l.kind} needs to be whole cents`);
     if (known && (!source || !Object.hasOwn(BASIS, l.basis || '') || !day(l.date))) no(`say where the cost of ${what || l.kind} comes from`);
-    return { kind: l.kind, what, cents: l.cents ?? null, currency: 'EUR', source, basis: known ? l.basis : null, date: day(l.date) };
+    return { kind: l.kind, what, cents: l.cents ?? null, currency: 'EUR', source, basis: known ? l.basis : null, date: day(l.date), drawing: known ? some(l.drawing, 80) : null };
   });
-  for (const kind of ALWAYS) if (!lines.some(l => l.kind === kind)) lines.push({ kind, what: '', cents: null, currency: 'EUR', source: null, basis: null, date: null });
+  for (const kind of ALWAYS) if (!lines.some(l => l.kind === kind)) lines.push({ kind, what: '', cents: null, currency: 'EUR', source: null, basis: null, date: null, drawing: null });
   return { ...body, lines };
 }
-export const stage = b => b.drawing && b.delivery && b.valid && b.each != null && b.lines.every(l => l.cents != null) ? 'costed' : b.each != null || b.lines.some(l => l.cents != null) ? 'review' : 'request';
+// Whether a cost counts: it is known, and for this quote's drawing. A line kept before costs said which one is for its own quote's.
+export const counts = (b, l) => l.cents != null && (l.drawing === undefined || (l.drawing || null) === (b.drawing || null));
+export const stage = b => b.drawing && b.delivery && b.valid && b.each != null && b.lines.every(l => counts(b, l)) ? 'costed' : b.each != null || b.lines.some(l => l.cents != null) ? 'review' : 'request';
 export const stateOf = (q, today) => q.state === 'sent' && q.versions[0].body.valid < today ? 'expired' : q.state;
 
 // What it costs, what is asked, and what is left. cost and left are null while any line is not known: a part of a sum is not the sum.
 export function sums(b) {
-  const known = b.lines.reduce((n, l) => n + (l.cents ?? 0), 0), unknown = b.lines.filter(l => l.cents == null).length, cost = unknown ? null : known, price = b.each == null ? null : b.each * b.qty;
+  const known = b.lines.reduce((n, l) => n + (counts(b, l) ? l.cents : 0), 0), unknown = b.lines.filter(l => !counts(b, l)).length, cost = unknown ? null : known, price = b.each == null ? null : b.each * b.qty;
   const left = cost == null || price == null ? null : price - cost;
   return { known, unknown, cost, price, left, margin: left == null ? null : left / price };
 }
 // What still has to be filled in before it can go for approval, in words.
 export function lacks(b) {
-  const out = b.lines.filter(l => l.cents == null).map(l => `the cost of ${(l.what || KINDS[l.kind]).replace(/^[A-Z](?![A-Z\d])/, c => c.toLowerCase())}`);
+  const cost = l => `the cost of ${(l.what || KINDS[l.kind]).replace(/^[A-Z](?![A-Z\d])/, c => c.toLowerCase())}`, off = b.lines.filter(l => !counts(b, l)), out = off.filter(l => l.cents == null).map(cost);
+  for (const d of new Set(off.filter(l => l.cents != null).map(l => l.drawing || ''))) {
+    const same = off.filter(l => l.cents != null && (l.drawing || '') === d), why = d ? `worked out for ${d}` : 'worked out before there was a drawing';
+    out.push(same.length > 1 ? `${same.length} costs, which were ${why}` : `${cost(same[0])}, which was ${why}`);
+  }
   if (b.each == null) out.push('the price'); if (!b.drawing) out.push('the drawing and its revision'); if (!b.delivery) out.push('the delivery date'); if (!b.valid) out.push('the date it is valid until');
   return out;
 }
 
 const flat = v => Array.isArray(v) ? v.map(flat) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, flat(v[k])])) : v;
 const put = (quotes, q) => [q, ...quotes.filter(x => x.id !== q.id)].sort((a, b) => b.number - a.number);
-export function save(quotes, id, was, sent, { by, at }) {
-  const body = clean(sent), state = stage(body), old = quotes.find(q => q.id === id), next = was + 1;
+export function save(quotes, id, was, sent, { by, at, drawings }) {
+  const body = clean(sent); if (body.revision) body.drawing = labelOf(drawings, body.revision);
+  const state = stage(body), old = quotes.find(q => q.id === id), next = was + 1;
   if (!old && was) no('no such quote');
   if (old) {
     const last = old.versions[0];
@@ -68,23 +78,26 @@ function at_(quotes, id, version) {
   if (q.version !== version) no(`version ${q.version} was saved by ${q.versions[0].by}`);
   return q;
 }
-export function move(quotes, id, version, to, note, { by, at, today }) {
+const drawn = (b, drawings) => { const stop = stopOf(drawings, b.revision); if (stop) no(stop); };
+export function move(quotes, id, version, to, note, { by, at, today, drawings }) {
   const q = at_(quotes, id, version), now = stateOf(q, today), why = some(note, 300);
   if (now === to) return quotes;
   if (!MOVES[to]?.includes(now)) no(`a quote that is ${word(now)} can not be marked ${word(to)}`);
   if (to === 'costed' && !why) no('say why it goes back');
   if (to === 'sent' && q.versions[0].body.valid < today) no('the date it is valid until has passed');
+  if (['awaiting', 'approved', 'sent'].includes(to)) drawn(q.versions[0].body, drawings);
   return put(quotes, { ...q, state: to, at, events: [...q.events, { version, state: to, note: why, by, at }] });
 }
 // Returns { quotes, job, order }: order is what goes at the front of the orders, or null when it is there already.
-export function accept(quotes, jobs, id, version, { robot, start }, { by, at, today }) {
+export function accept(quotes, jobs, id, version, { robot, start }, { by, at, today, drawings }) {
   const q = at_(quotes, id, version), b = q.versions[0].body;
   if (q.state === 'accepted') return { quotes, job: q.job, order: null };
   if (q.state !== 'sent') no(`a quote that is ${word(q.state)} can not be marked accepted`);
   if (b.valid < today) no(`it was valid until ${b.valid}: save a new version first`);
+  drawn(b, drawings);
   if (!robot || !start) no('choose the cell and the start');
   if (jobs.length >= 30) no('there are 30 orders on the list: take a finished one off first');
-  const job = `q${q.number}`, order = { id: job, name: b.name, customer: b.customer, ...(b.part && { part: b.part }), qty: b.qty, robot, start, due: b.delivery, quote: { id, number: q.number, version, each: b.each } };
+  const job = `q${q.number}`, order = { id: job, name: b.name, customer: b.customer, ...(b.part && { part: b.part }), qty: b.qty, robot, start, due: b.delivery, quote: { id, number: q.number, version, each: b.each, ...(b.drawing && { drawing: b.drawing }) } };
   return { quotes: put(quotes, { ...q, state: 'accepted', job, at, events: [...q.events, { version, state: 'accepted', note: null, by, at }] }), job, order };
 }
 

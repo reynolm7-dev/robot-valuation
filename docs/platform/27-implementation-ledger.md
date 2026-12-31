@@ -61,12 +61,12 @@ A first reading of the code against the requirements that have wording. Rows mar
 | MSR-004, sharing under control | Share links and customer job links; roles built, not live | Partial |
 | MSR-005, where and when each reading came from | Times, reader version, units on gateway readings, provenance marks in the app | Partial |
 | MSR-006 and ICD-9, never writes to a machine | `monitor/readonly.test.mjs`, `connector.test.mjs` | Verified on simulators |
-| MSR-007, a quote followed to production | An accepted quote is one order, which names the quote and its version; its cost so far is shown beside the quoted cost (slice 5) | Partial: no customer or drawing record |
+| MSR-007, a quote followed to production | An accepted quote is one order, which names the quote and its version; its cost so far is shown beside the quoted cost (slice 5) | Partial: no customer record |
 | MSR-008, versioned quotes with approval | `supabase/quotes.sql`, `monitor/quote.mjs` (slice 5) | Partial: works in the demos and on a test database |
 | MSR-009, planned, forecast, actual and estimate apart | `monitor/metrics.mjs`, marks in the app | Partial |
 | MSR-010, scheduling limits | Shifts and planned time only | Partial |
 | MSR-011, work done is recorded | Records built, not live for real sites | Partial |
-| MSR-012, design revisions | | Missing |
+| MSR-012, design revisions | `supabase/drawings.sql`, `monitor/drawing.mjs` (slice 6) | Partial: on a work branch, works in the demos and on a test database; the file itself is not kept |
 | MSR-013, templates never overwrite | | Missing |
 | MSR-014, George answers from evidence and only what you may see | Answers name their source; permissions wait for roles | Partial |
 | MSR-015, consequential actions approved | `monitor/approvals.mjs`; enforced by the database only once roles are live | Partial |
@@ -117,7 +117,7 @@ a real site yet.
 
 **Gaps**
 - Works in the demos. `plan.sql` is on the live database, but a real site also needs records switched on, and the two have not been tried together by a signed-in member in the app.
-- No drawing revision (MSR-012): the plan says so. No stock on hold: a quality hold is on an order or a batch, not on an item.
+- Drawing revisions came with slice 6. No stock on hold: a quality hold is on an order or a batch, not on an item.
 - Using stock is recorded, never refused, so more can be promised than is there. Then both pages say so.
 - The plan is a list to read by cell. It does not put a task on each person's list.
 
@@ -141,15 +141,31 @@ a real site yet.
 
 **Gaps**
 - Works in the demos. `quotes.sql` is on the live database, but a real site also needs records switched on, and no signed-in member has tried it in the app.
-- No customer record and no drawing record (MSR-012): both are typed. No lowest margin, so a thin one is shown and not stopped.
-- Halberd does not send the quote or make a document of it. Quotes awaiting approval are in the inbox (Overview, Tasks and Approvals; on a work branch, not live yet), answered on the quote itself. What was decided on a quote is on the quote, and not in the list of decisions on Approvals.
+- No customer record: the name is typed. Drawings came with slice 6. No lowest margin, so a thin one is shown and not stopped.
+- Halberd does not send the quote or make a document of it. Quotes awaiting approval are in the inbox (Overview, Tasks and Approvals; live in the demos), answered on the quote itself. What was decided on a quote is on the quote, and not in the list of decisions on Approvals.
 - The inbox reads every quote at once, as the list does. Past a few hundred it should ask only for those that wait.
 - A quote is accepted whole. A page left open since before can still save its older list of orders over the new one, as with any order; the quote keeps its order's number.
 
 **To go back**: drop the functions of `quotes.sql` and its three tables. An order made from a quote stays an ordinary order.
 
+## Slice 6: drawing revisions (31 December 2026, on a work branch, not live)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| MSR-012, one approved revision at a time; approving the next replaces it, and earlier ones stay as they were | WP00-02, plan 09 | `supabase/drawings.sql`, `monitor/drawing.mjs`, `site/app/drawing-page.js` | `drawing.test.mjs`, `drawing-same.mjs` (41 requests, 21 refused, demo and database alike), `drawings.test.sql`, `team.test.sql`, `pages/drawings.cjs` | Partial: see the gaps |
+| MSI-012, a cost worked out for another revision does not count; a quote on a revision not approved, or replaced, goes no further | WP00-03, plan 07 | `counts` and `stopOf`; `monitor_quote_counts` and `monitor_drawing_must` | `quote.test.mjs`, `quote-same.mjs` (94 requests, 43 refused), `drawing-race.sh`, `pages/drawings.cjs` | Verified in the demos and on a test database |
+| MSI-007, a released plan names the drawing revision of each order | WP00-03, plan 04 | `draftPlan`, `release`, `changedSince`; `monitor_release_plan` | `reserve.test.mjs`, `plan-same.mjs` (52 requests, 31 refused), `pages/drawings.cjs` | Verified in the demos and on a test database |
+
+Gaps:
+- Halberd keeps where a file is, not the file: the private file store of WP00-01 is not built.
+- A drawing typed by hand on a quote is allowed, and the page says it can't be checked. A drawing whose name matches no part does not reach the plan.
+- No change request record: a revision says what changed, and who sent, approved, replaced or withdrew it.
+- With roles on, whoever saved a revision may also approve it. No signed-in member has used it on the live database.
+
+Undo: run `quotes.sql` and `plan.sql` as they were, then drop the three `monitor_drawing*` tables and their functions. No other table changes.
+
 ## Next step
 
-1. Drawing revisions (MSR-012), which plans and quotes both wait for.
+1. Slice 6 on the live database and site, once approved: `drawings.sql`, then `plan.sql` and `quotes.sql` again, then the push.
 2. A decision: whether hours no reading came for keep counting as not running in uptime, utilisation, OEE and downtime cost.
 3. Plans 01 to 11 are approved to build from 31 December 2026. The redesign's first phase still waits for its two page specifications to be approved.

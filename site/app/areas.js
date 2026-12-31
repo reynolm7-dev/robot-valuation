@@ -13,6 +13,7 @@ const AREAS = [
   ['readers', () => import('./needs-readers.js')], ['orders', () => import('./needs-orders.js')], ['flow', () => import('./needs-flow.js')],
   ['stock', () => import('./needs-stock.js')], ['approvals', () => import('./needs-approvals.js')], ['people', () => import('./needs-people.js')],
   ['profit', () => import('./needs-profit.js')], ['quality', () => import('./needs-quality.js')], ['quotes', () => import('./needs-quotes.js'), 'orders'],
+  ['drawings', () => import('./needs-drawings.js'), 'orders'],
 ];
 let here = { data: null, areas: [] };
 // Kept for each area until something it reads has changed: { key, value }.
@@ -37,7 +38,7 @@ export async function loadAreas(data) {
 // save, a task, leaves the others as they are. A failure is not kept.
 export function areaItems(input) {
   const data = state.data; if (here.data !== data) return {};
-  const { work, findings, ...rest } = data.settings, all = [state.robots, state.machines, state.site, state.sim, Math.floor(Date.now() / 3600e3), data.quotes, ...Object.values(rest)];
+  const { work, findings, ...rest } = data.settings, all = [state.robots, state.machines, state.site, state.sim, Math.floor(Date.now() / 3600e3), data.quotes, data.drawings, ...Object.values(rest)];
   const said = [work, findings, [...input.suggestions.map(s => s.key), '', ...input.skip].join('|')];
   return askAreas(here.areas.map(a => ({ key: a.key, needs: () => keeping(a, [...all, ...a.KINDS.map(k => data.records?.[k]), ...(a.key === 'approvals' ? said : [])], () => a.needs(() => inbox(input))) })));
 }

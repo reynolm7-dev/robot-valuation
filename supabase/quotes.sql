@@ -1,9 +1,13 @@
--- Quotes: what the factory offers a customer, in versions. Run after records.sql and before team.sql. Safe to re-run.
+-- Quotes: what the factory offers a customer, in versions. Run after records.sql and drawings.sql, and before team.sql. Safe to re-run.
 --
 -- A version never changes once saved: a change is the next version, and it needs approving again. Money is whole cents with the
 -- currency beside it. Every cost line says where its amount comes from, and one that is not known is kept as not known: such a
 -- quote can't go for approval. An accepted quote becomes one order, once. Members reach the tables only through the functions
 -- below; who and when come from the signed-in user. monitor/quote.mjs has the same rules for the demos: change both.
+
+do $$ begin
+  if to_regclass('public.monitor_drawings') is null then raise exception 'run supabase/drawings.sql first, then this file'; end if;
+end $$;
 
 create table if not exists public.monitor_quotes (
   site_id uuid not null references public.monitor_sites (id) on delete cascade,
@@ -91,7 +95,9 @@ begin
   if coalesce(p ->> 'currency', 'EUR') <> 'EUR' then raise exception 'quotes are kept in euro' using errcode = '22023'; end if;
   if coalesce(p -> 'each', 'null') <> 'null' and (jsonb_typeof(p -> 'each') <> 'number' or (p ->> 'each')::numeric not between 1 and whole or (p ->> 'each')::numeric <> trunc((p ->> 'each')::numeric)) then
     raise exception 'the price needs to be whole cents, above 0' using errcode = '22023'; end if;
-  v := v || jsonb_build_object('qty', (p ->> 'qty')::bigint, 'each', (p ->> 'each')::bigint);
+  v := v || jsonb_build_object('qty', (p ->> 'qty')::bigint, 'each', (p ->> 'each')::bigint, 'revision', null);
+  if jsonb_typeof(p #> '{revision,drawing}') = 'string' and p #>> '{revision,n}' ~ '^[1-9]\d{0,5}$' and jsonb_typeof(p #> '{revision,n}') = 'number' then
+    v := v || jsonb_build_object('revision', jsonb_build_object('drawing', p #> '{revision,drawing}', 'n', p #> '{revision,n}')); end if;
   if jsonb_typeof(p -> 'lines') = 'array' then
     if jsonb_array_length(p -> 'lines') > 100 then raise exception 'a quote can have 100 cost lines' using errcode = '22023'; end if;
     for l in select x from jsonb_array_elements(p -> 'lines') with ordinality y(x, n) order by n loop
@@ -103,22 +109,30 @@ begin
       if v_known and (v_source is null or coalesce(l ->> 'basis', '') not in ('measured', 'calculated', 'estimated') or public.monitor_quote_date(l ->> 'date') is null) then
         raise exception 'say where the cost of % comes from', coalesce(nullif(v_what, ''), l ->> 'kind') using errcode = '22023'; end if;
       v_lines := v_lines || jsonb_build_object('kind', l ->> 'kind', 'what', v_what, 'cents', (l ->> 'cents')::bigint, 'currency', 'EUR', 'source', v_source,
-        'basis', case when v_known then l ->> 'basis' end, 'date', public.monitor_quote_date(l ->> 'date'));
+        'basis', case when v_known then l ->> 'basis' end, 'date', public.monitor_quote_date(l ->> 'date'),
+        'drawing', case when v_known then nullif(left(btrim(coalesce(l ->> 'drawing', '')), 80), '') end);   -- the drawing this cost was worked out for
     end loop;
   end if;
   foreach k in array array['material', 'machine', 'labour'] loop
     if not exists (select 1 from jsonb_array_elements(v_lines) x where x ->> 'kind' = k) then
-      v_lines := v_lines || jsonb_build_object('kind', k, 'what', '', 'cents', null, 'currency', 'EUR', 'source', null, 'basis', null, 'date', null); end if;
+      v_lines := v_lines || jsonb_build_object('kind', k, 'what', '', 'cents', null, 'currency', 'EUR', 'source', null, 'basis', null, 'date', null, 'drawing', null); end if;
   end loop;
   return v || jsonb_build_object('lines', v_lines);
 end $$;
 revoke all on function public.monitor_quote_clean(jsonb) from public, anon, authenticated;
 
+-- Whether a cost counts: it is known, and for this quote's drawing (MSI-012). A line kept before costs said which one is for its own quote's.
+create or replace function public.monitor_quote_counts(p jsonb, l jsonb) returns boolean
+language sql immutable set search_path = '' as $$
+  select l ->> 'cents' is not null and (not l ? 'drawing' or l ->> 'drawing' is not distinct from p ->> 'drawing')
+$$;
+revoke all on function public.monitor_quote_counts(jsonb, jsonb) from public, anon, authenticated;
+
 -- Where a version stands before anyone has decided on it.
 create or replace function public.monitor_quote_stage(p jsonb) returns text
 language sql immutable set search_path = '' as $$
   select case when p ->> 'drawing' is not null and p ->> 'delivery' is not null and p ->> 'valid' is not null and p ->> 'each' is not null
-      and not exists (select 1 from jsonb_array_elements(p -> 'lines') l where l ->> 'cents' is null) then 'costed'
+      and not exists (select 1 from jsonb_array_elements(p -> 'lines') l where not public.monitor_quote_counts(p, l)) then 'costed'
     when p ->> 'each' is not null or exists (select 1 from jsonb_array_elements(p -> 'lines') l where l ->> 'cents' is not null) then 'review' else 'request' end
 $$;
 revoke all on function public.monitor_quote_stage(jsonb) from public, anon, authenticated;
@@ -135,7 +149,9 @@ language plpgsql security definer set search_path = '' as $$
 declare v_q public.monitor_quotes; v_last public.monitor_quote_versions; v_body jsonb; v_state text; v_who text := public.monitor_member_name(); v_next int := coalesce(p_was, 0) + 1;
 begin
   perform public.monitor_quote_gate(p_site);
-  v_body := public.monitor_quote_clean(p_body); v_state := public.monitor_quote_stage(v_body);
+  v_body := public.monitor_quote_clean(p_body);
+  if v_body -> 'revision' <> 'null' then v_body := v_body || jsonb_build_object('drawing', public.monitor_drawing_label(p_site, v_body -> 'revision')); end if;
+  v_state := public.monitor_quote_stage(v_body);
   perform 1 from public.monitor_sites s where s.id = p_site for no key update;       -- numbers are given one at a time
   select * into v_q from public.monitor_quotes q where q.site_id = p_site and q.id = p_id for update;
   if found then
@@ -174,6 +190,7 @@ begin
     raise exception 'a quote that is % can not be marked %', public.monitor_quote_word(v_now), public.monitor_quote_word(p_to) using errcode = '22023'; end if;
   if p_to = 'costed' and v_note is null then raise exception 'say why it goes back' using errcode = '22023'; end if;
   if p_to = 'sent' and v_last.body ->> 'valid' < public.monitor_quote_today(p_site) then raise exception 'the date it is valid until has passed' using errcode = '22023'; end if;
+  if p_to in ('awaiting', 'approved', 'sent') then perform public.monitor_drawing_must(p_site, v_last.body -> 'revision'); end if;
   update public.monitor_quotes q set state = p_to, at = clock_timestamp() where q.site_id = p_site and q.id = p_id;
   insert into public.monitor_quote_events (site_id, quote, version, state, note, who, user_id) values (p_site, p_id, p_version, p_to, v_note, public.monitor_member_name(), auth.uid());
   return jsonb_build_object('state', p_to);
@@ -196,11 +213,12 @@ begin
   b := v_last.body;
   if v_q.state <> 'sent' then raise exception 'a quote that is % can not be marked accepted', public.monitor_quote_word(v_q.state) using errcode = '22023'; end if;
   if b ->> 'valid' < public.monitor_quote_today(p_site) then raise exception 'it was valid until %: save a new version first', b ->> 'valid' using errcode = '22023'; end if;
+  perform public.monitor_drawing_must(p_site, b -> 'revision');
   if public.monitor_job_time(p_start) is null or coalesce(p_robot, '') !~ '^[^\s].{0,79}$' then raise exception 'choose the cell and the start' using errcode = '22023'; end if;
   if jsonb_array_length(v_jobs) >= 30 then raise exception 'there are 30 orders on the list: take a finished one off first' using errcode = '54000'; end if;
   v_job := 'q' || v_q.number;
   update public.monitor_sites s set settings = jsonb_set(s.settings, '{jobs}', jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('id', v_job, 'name', b -> 'name', 'customer', b -> 'customer', 'part', b -> 'part',
-    'qty', b -> 'qty', 'robot', p_robot, 'start', p_start, 'due', b -> 'delivery', 'quote', jsonb_build_object('id', p_id, 'number', v_q.number, 'version', v_q.version, 'each', b -> 'each')))) || v_jobs) where s.id = p_site;
+    'qty', b -> 'qty', 'robot', p_robot, 'start', p_start, 'due', b -> 'delivery', 'quote', jsonb_build_object('id', p_id, 'number', v_q.number, 'version', v_q.version, 'each', b -> 'each', 'drawing', b -> 'drawing')))) || v_jobs) where s.id = p_site;
   update public.monitor_quotes q set state = 'accepted', job = v_job, at = clock_timestamp() where q.site_id = p_site and q.id = p_id;
   insert into public.monitor_quote_events (site_id, quote, version, state, who, user_id) values (p_site, p_id, p_version, 'accepted', public.monitor_member_name(), auth.uid());
   return jsonb_build_object('job', v_job);

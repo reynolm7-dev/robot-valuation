@@ -9,7 +9,7 @@ import { hold, takeBack, freeClosed, release } from './engine/reserve.js';
 const KEY = data => `halberd.demo.plan.${data.factory}`;
 export const canPlan = data => !!(data.demo || data.keeps);
 const jobs = data => data.settings.jobs || [];
-const rules = data => ({ items: recordsOf(data, 'item'), moves: recordsOf(data, 'stock-move'), jobs: jobs(data), ...data.plan });
+const rules = data => ({ items: recordsOf(data, 'item'), moves: recordsOf(data, 'stock-move'), jobs: jobs(data), drawings: data.drawings, ...data.plan });
 const me = () => ({ by: myName(), at: Math.floor(Date.now() / 1000), seq: Date.now() });
 const keep = (data, plan) => { data.plan = plan; try { localStorage.setItem(KEY(data), JSON.stringify(plan)); } catch { /* private window */ } };
 

@@ -1,4 +1,4 @@
--- Stock promised to orders, and released plans. Run after records.sql. Safe to re-run. monitor/reserve.mjs keeps the same rules
+-- Stock promised to orders, and released plans. Run after records.sql and drawings.sql. Safe to re-run. monitor/reserve.mjs keeps the same rules
 -- for demos; supabase/tests/plan-same.mjs puts the same requests to both.
 --
 -- Two orders can't be promised the same stock: the item's row is locked while what is free is worked out and the promise is
@@ -10,6 +10,10 @@
 -- step that has begun.
 --
 -- Members reach both tables only through the functions below; who and when come from the signed-in user.
+
+do $$ begin
+  if to_regclass('public.monitor_drawings') is null then raise exception 'run supabase/drawings.sql first, then this file'; end if;
+end $$;
 
 create table if not exists public.monitor_plans (
   site_id uuid not null references public.monitor_sites (id) on delete cascade,
@@ -206,6 +210,11 @@ begin
        or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(o -> 'was') = 'array' then o -> 'was' else '[]' end) w where w -> 'cell' = b -> 'cell' and w -> 'from' = b -> 'from')))
    order by n limit 1;
   if found then raise exception '%', v_bad using errcode = '22023'; end if;
+  -- A drawing the plan names is the approved revision, and stays it until this is saved.
+  perform 1 from public.monitor_drawings d where d.site_id = p_site and d.id in (select r ->> 'drawing' from jsonb_array_elements(v_orders) o, jsonb_array_elements(case when jsonb_typeof(o -> 'drawings') = 'array' then o -> 'drawings' else '[]' end) r) order by d.id for share;
+  select r ->> 'label' into v_bad from jsonb_array_elements(v_orders) with ordinality x(o, n), jsonb_array_elements(case when jsonb_typeof(o -> 'drawings') = 'array' then o -> 'drawings' else '[]' end) with ordinality y(r, k)
+   where not exists (select 1 from public.monitor_drawing_revisions v where v.site_id = p_site and v.drawing = r ->> 'drawing' and to_jsonb(v.n) = r -> 'n' and v.state = 'approved') order by n, k limit 1;
+  if found then raise exception '% is no longer the approved revision, so nothing was released', v_bad using errcode = '22023'; end if;
   p_asks := case when jsonb_typeof(p_asks) = 'array' then p_asks else '[]' end;
   if exists (select 1 from jsonb_array_elements(p_asks) a where not exists (select 1 from jsonb_array_elements(v_orders) o where o ->> 'job' = a ->> 'job')) then
     raise exception 'that material is for an order that is not in the plan' using errcode = '22023'; end if;
