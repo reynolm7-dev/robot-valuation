@@ -48,6 +48,15 @@ do $$ declare b jsonb := (select body from public.monitor_hook_outbox where body
   assert pg_temp.chats() = 1, 'a work-order rule never posts to chat';
 end $$;
 
+-- 3b. Once the register says robot 111 has a new controller, 555, the rule goes on following the robot. A name nobody linked is not it.
+insert into public.monitor_machines (id, site_id, name, alias, who) select 'HM-22222222', id, 'Cell 1', '111', 'x' from public.monitor_sites where name = 'cell-7';
+insert into public.monitor_machine_links (site_id, machine_id, source, name, from_at, to_at, who)
+select id, 'HM-22222222', 'controller', v.n, v.f, v.t, 'x' from public.monitor_sites, (values ('111', null::timestamptz, timestamptz '2027-01-13 12:00Z'), ('555', timestamptz '2027-01-13 12:00Z', null)) v(n, f, t) where name = 'cell-7';
+select pg_temp.up('555', '2027-01-13T11:00:00Z', '[{"check":"Elbow joint current","level":"watch","detail":"+18%"}]');
+do $$ begin assert pg_temp.relays() = 1, 'followed it before the swap'; end $$;
+select pg_temp.up('555', '2027-01-13T12:00:00Z', '[{"check":"Elbow joint current","level":"watch","detail":"+18%"}]');
+do $$ begin assert pg_temp.relays() = 2, 'lost the robot at its new controller'; end $$;
+
 -- 4. Switched-off rules and to-do-only rules send nothing; a broken rule list never loses an upload.
 do $$ begin
   assert (select count(*) from public.monitor_alerts where key like 'rule|off00001|%' or key like 'rule|todo0001|%') = 0, 'off or app-only rules sent';

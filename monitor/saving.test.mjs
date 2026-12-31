@@ -20,6 +20,7 @@ globalThis.fetch = async (url, { body, signal } = {}) => {
   return answer([]);
 };
 globalThis.__KEEPS__ = false;   // the build sets it: whether the database can keep records
+globalThis.__REGISTER__ = false;   // the same, for the register of machines
 const real = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = ms => { limits.push(ms); return real(limit); };
 const { saveList, saveSettings, refreshSite, saving, saved } = await import('../site/app/data.js');
 

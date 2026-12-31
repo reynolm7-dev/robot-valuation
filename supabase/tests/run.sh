@@ -43,6 +43,13 @@ grep -q 'run supabase/records.sql first' <<<"$out" || { echo "team.sql without r
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../records.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../records.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f records.test.sql 2>&1 | tail -3
+out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
+grep -q 'run supabase/register.sql first' <<<"$out" || { echo "team.sql without register.sql did not say so"; exit 1; }
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../register.sql 2>/dev/null
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../register.sql 2>/dev/null   # must be safe to re-run
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f register.test.sql 2>&1 | tail -3
+# The demo's rules (monitor/register.mjs) and the database's give the same answers to the same changes.
+node register-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node register-same.mjs check
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../team.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../team.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f team.test.sql 2>&1 | tail -3

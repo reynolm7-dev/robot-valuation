@@ -68,6 +68,35 @@ end $$;
 revoke all on function public.monitor_unshare_job(uuid, text) from public, anon;
 grant execute on function public.monitor_unshare_job(uuid, text) to authenticated;
 
+-- What a robot is called in its uploads. Pages, jobs and rules name a robot by its first controller's serial number. Once a
+-- site has a register of machines (register.sql, run later), that robot may have had other controllers since: these give
+-- every serial number it had and for how long, and the robot a serial number meant at a time. Without one, a name is itself.
+create or replace function public.monitor_names_of(p_site uuid, p_serial text)
+returns table (name text, from_at timestamptz, to_at timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if to_regclass('public.monitor_machine_links') is not null then
+    return query select l.name, coalesce(l.from_at, '-infinity'), coalesce(l.to_at, 'infinity')
+      from public.monitor_machines m join public.monitor_machine_links l on l.machine_id = m.id
+     where m.site_id = p_site and m.alias = p_serial and l.source = 'controller' and not l.wrong;
+    -- A site that has started its register shows nothing under a name nobody linked.
+    if found or exists (select 1 from public.monitor_machines m where m.site_id = p_site) then return; end if;
+  end if;
+  return query select p_serial, '-infinity'::timestamptz, 'infinity'::timestamptz;
+end $$;
+revoke all on function public.monitor_names_of(uuid, text) from public, anon, authenticated;
+create or replace function public.monitor_robot_at(p_site uuid, p_name text, p_at timestamptz) returns text
+language plpgsql stable security definer set search_path = '' as $$
+declare v text;
+begin
+  if to_regclass('public.monitor_machine_links') is null then return p_name; end if;
+  select m.alias into v from public.monitor_machine_links l join public.monitor_machines m on m.id = l.machine_id
+   where l.site_id = p_site and l.source = 'controller' and not l.wrong and l.name = coalesce(p_name, '')
+     and p_at >= coalesce(l.from_at, '-infinity') and p_at < coalesce(l.to_at, 'infinity');
+  return coalesce(v, p_name);
+end $$;
+revoke all on function public.monitor_robot_at(uuid, text, timestamptz) from public, anon, authenticated;
+
 -- For whoever has the link, signed in or not. Mirrors jobProgress in monitor/business.mjs: parts are counted cycles
 -- times parts a cycle since the start, at the job's robot (else the last robot on the line); the rate is the last
 -- 3 days the job has run. Null when the link is unknown, expired, ended, or the job was removed. An answer up to a
@@ -99,7 +128,8 @@ begin
   if v_start is null or v_qty = 0 then return null; end if;
   -- The data runs to the robot's latest hour, not to now, so a quiet network doesn't read as a stopped job.
   select max((u.body ->> 'periodTo')::timestamptz) into v_last from public.monitor_uploads u
-   where u.site_id = v_site.id and u.kind = 'summary' and (v_serial is null or u.body -> 'robot' ->> 'serial' = v_serial)
+   where u.site_id = v_site.id and u.kind = 'summary' and (v_serial is null or exists (select 1 from public.monitor_names_of(v_site.id, v_serial) n where n.name = coalesce(u.body -> 'robot' ->> 'serial', '')
+         and (u.body ->> 'periodFrom')::timestamptz >= n.from_at and (u.body ->> 'periodFrom')::timestamptz < n.to_at))
      and u.received_at > now() - interval '42 days';
   v_last := least(coalesce(v_last, now()), now());
   if v_start > v_last then v_made := 0; v_rate := null;
@@ -108,7 +138,8 @@ begin
            count(*) filter (where (c ->> 0)::numeric >= extract(epoch from greatest(v_start, v_last - interval '3 days')))
       into v_made, v_recent
       from public.monitor_uploads u, jsonb_array_elements(coalesce(u.body -> 'summary' -> 'cycles', '[]')) c
-     where u.site_id = v_site.id and u.kind = 'summary' and (v_serial is null or u.body -> 'robot' ->> 'serial' = v_serial)
+     where u.site_id = v_site.id and u.kind = 'summary' and (v_serial is null or exists (select 1 from public.monitor_names_of(v_site.id, v_serial) n where n.name = coalesce(u.body -> 'robot' ->> 'serial', '')
+         and (u.body ->> 'periodFrom')::timestamptz >= n.from_at and (u.body ->> 'periodFrom')::timestamptz < n.to_at))
        and (u.body ->> 'periodFrom')::timestamptz >= v_start - interval '1 hour' and (u.body ->> 'periodFrom')::timestamptz < v_last;
     v_made := least(v_qty, floor(v_made * v_ppc));
     v_span := extract(epoch from (v_last - greatest(v_start, v_last - interval '3 days')));

@@ -20,7 +20,8 @@ import { siteBase } from "./serve.mjs";
 import { ART, chainHtml } from "../site/app/connect-art.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SRC = join(ROOT, "site"), OUT = join(ROOT, "dist"), KIT = join(ROOT, "dist-brand-kit");
+const SRC = join(ROOT, "site"), DIR = process.env.HALBERD_OUT || "dist", OUT = join(ROOT, DIR), KIT = join(ROOT, `${DIR}-brand-kit`);   // HALBERD_OUT: a check that builds the site its own way
+if (!/^dist[a-z-]*$/.test(DIR)) throw new Error("HALBERD_OUT is a folder of this repo whose name starts with dist");
 const MINIFY = !process.env.NO_MINIFY;
 // Previews and the sitemap need the full address: set SITE_URL when the site moves to its own domain.
 const SITE = (process.env.SITE_URL || "https://reynolm7-dev.github.io/robot-valuation/").replace(/\/?$/, "/");
@@ -37,6 +38,8 @@ const ENGINE = ['business', 'say', 'sim', 'factnotes', "rules", "render", "shift
 for (const f of readdirSync(join(ROOT, "monitor"))) if (/^[a-z-]+\.mjs$/.test(f) && readFileSync(join(ROOT, "monitor", f), "utf8").startsWith("// app engine")) ENGINE.push(f.slice(0, -4));
 // Whether real sites can keep the newer pages' records. Turn it on once supabase/records.sql has been run on the live database.
 const KEEPS = process.env.HALBERD_KEEPS === "1";
+// The same for the register of machines and supabase/register.sql. Without it the app never asks for a register.
+const REGISTER = process.env.HALBERD_REGISTER === "1";
 for (const m of ENGINE) {
   const code = readFileSync(join(ROOT, "monitor", m + ".mjs"), "utf8");
   if (/^import .* from ['"]node:/m.test(code)) throw new Error(`monitor/${m}.mjs imports a Node module at load; the browser can't run it`);
@@ -52,14 +55,14 @@ for (const m of ENGINE) {
   // The engine's command-line entry points import node: modules dynamically; they never run in the browser.
   const APP = join(OUT, "app"), ENTRIES = ["app.js", "replay.js", "shared.js"];
   const res = await build({ metafile: true, entryPoints: ENTRIES.map(f => join(APP, f)), bundle: true, splitting: true, format: "esm", minify: MINIFY,
-    define: { __KEEPS__: String(KEEPS) },
+    define: { __KEEPS__: String(KEEPS), __REGISTER__: String(REGISTER) },
     target: "es2022", external: ["node:*"], outdir: APP, allowOverwrite: true, entryNames: "[name]", chunkNames: "chunks/[name]-[hash]", logLevel: "warning" });
   if (process.env.BUNDLE_META) writeFileSync(process.env.BUNDLE_META, JSON.stringify(res.metafile));   // for size analysis
   // The chunks each page needs at start are named in its HTML with modulepreload, so the browser fetches them alongside
   // the entry instead of after it.
   for (const [entry, html] of [["app.js", "index.html"], ["replay.js", "replay.html"], ["shared.js", "shared.html"]]) {
-    const out = res.metafile.outputs[`dist/app/${entry}`];
-    const pre = out.imports.filter(i => i.kind === "import-statement").map(i => `<link rel="modulepreload" href="${i.path.replace("dist/app/", "")}">`).join("\n");
+    const out = res.metafile.outputs[`${DIR}/app/${entry}`];
+    const pre = out.imports.filter(i => i.kind === "import-statement").map(i => `<link rel="modulepreload" href="${i.path.replace(`${DIR}/app/`, "")}">`).join("\n");
     const f = join(APP, html), text = readFileSync(f, "utf8"), tag = `<script type="module" src="${entry}"></script>`;
     if (!text.includes(tag)) throw new Error(`app/${html} no longer loads ${entry} as expected`);
     writeFileSync(f, text.replace(tag, `${pre}\n${tag}`));

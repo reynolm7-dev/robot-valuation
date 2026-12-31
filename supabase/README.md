@@ -30,7 +30,8 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 | `jobs.sql` | Customer job links. Run after `sites.sql` |
 | `activity.sql` | The activity log. Run after `sites.sql` |
 | `rules.sql` | Sends the chat posts, work orders and emails that a site's rules ask for. Run after `alerts.sql` and `sites.sql` |
-| `team.sql` | Roles, invites, spending limits, and a site's data exported or deleted by its owner. Run after `records.sql` (it stops if that has not run). Not run on the live database yet |
+| `register.sql` | The register of machines: Halberd's own ID for each, and which controller or gateway name was it when. Run after `records.sql` and before `team.sql`, with the newest `jobs.sql` before it and `rules.sql` after. Not run on the live database yet |
+| `team.sql` | Roles, invites, spending limits, and a site's data exported or deleted by its owner. Run after `records.sql` and `register.sql` (it stops if either has not run). Not run on the live database yet |
 | `drop-marketplace.sql` | One-off: removes the old used-robot marketplace tables (dropped 7 Dec 2026) from a project set up before then. Run `schema.sql` again after it |
 
 ## Security

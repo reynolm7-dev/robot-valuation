@@ -11,7 +11,7 @@ import { sayDay, exampleGap, readerLog, health, stopCodes, latestReadings, conne
 import { OWN_CHECKS, ROUTINE_SAYS, UPLOAD_S, limitProblems, dryRun, actNowMoments, answersFrom, escalationProblems, escalate, routineProblems, routineRuns } from './engine/limits.js';
 
 const DAY = 86400, $ = id => document.getElementById(id);
-const TABS = [['', 'Readings'], ['alerts', 'Alerts'], ['machines', 'Machines'], ['team', 'Team']];
+const TABS = [['', 'Readings'], ['alerts', 'Alerts'], ['machines', 'Machines'], ['register', 'Register'], ['team', 'Team']];
 const view = { days: 7, gap: false, refused: false, draft: null, esc: null, routine: null, site: null };
 const fmt = (t, opts) => new Date(t * 1000).toLocaleString('en-IE', { timeZone: tz(), ...opts }).replace(/,/g, '');
 const when = t => fmt(t, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -53,6 +53,7 @@ async function gatewayFiles() {
 }
 
 // ---- Readings -------------------------------------------------------------------------------------------------------
+const aside = () => state.data.aside?.length ? `<p class="banner">${mark('watch')} ${hrs(state.data.aside.length)} of readings ${pl(state.data.aside.length, 'is', 'are')} waiting: Halberd has not been told which machine ${pl(state.data.aside.length, 'it is', 'they are')} from. <a href="#/readers/register">Say which machine</a></p>` : '';
 function readingsView({ files, status, error }) {
   const demo = !!state.data.demo, at = now(), list = robots();
   if (view.gap && list.length) list[0] = { ...list[0], hours: exampleGap(list[0].hours, state.site, at) };
@@ -68,6 +69,7 @@ function readingsView({ files, status, error }) {
       : !short.length && r.robots.some(x => x.since) ? (list.length === 1 ? `Every planned hour since the first reading, ${esc(when(r.robots[0].since))}, arrived from your robot.` : `Every planned hour of the last ${view.days} days arrived from all ${words(list.length)} robots, each counted from its first reading.`)
       : !short.length ? `Every planned hour of the last ${view.days} days arrived from ${list.length === 1 ? 'your robot' : `all ${words(list.length)} robots`}.`
         : `${short.length === 1 ? `${esc(short[0].name)} is` : `${words(short.length, true)} robots are`} missing readings: ${hrs(t.missing + t.empty)} of ${num(t.expected)} planned in the last ${view.days} days.`;
+  if (!list.length && state.data.aside?.length) return { lead: 'Readings arrived, but Halberd has not been told which machine they are from.', body: aside() };
   if (!list.length) return { lead, body: `<div class="empty"><b>Nothing has arrived.</b> A reader is the small program on a factory PC that reads a robot and sends one summary an hour. <a href="#/connect">Connect a robot</a>.</div>` };
 
   const usual = !state.site.raw?.shifts?.length;
@@ -110,7 +112,7 @@ ${starts.length ? `<p class="fsec">Starts and checks</p><ul class="rd-list">${st
   const stopHtml = `${stops.length ? table(['When', 'Machine', 'What', 'Controller number'], stops.slice(0, 8).map(s => row([esc(when(s.at)), `<b>${esc(s.name)}</b>`, esc(s.what), s.code ? esc(s.code) : `<span class="muted">${s.machine ? 'No code given' : 'None: the safety mode did not change'}</span>`])), 'rd-stops') : `<p class="muted">No stop recordings in the last ${STOP_DAYS} days.</p>`}
 <p class="small muted">A robot reader records the controller's safety mode number (3 is a protective stop, 5 a safeguard stop). It does not read the codes in the robot's own error log. A CNC reader gives the machine's own code.${demo ? '' : ` Halberd loads stop recordings for the last ${STOP_DAYS} days, the newest 40 at most.`}</p>`;
 
-  return { lead, body: `${error ? `<p class="banner">${mark('watch')} Gateway readings could not be loaded: ${esc(error)}</p>` : ''}
+  return { lead, body: `${aside()}${error ? `<p class="banner">${mark('watch')} Gateway readings could not be loaded: ${esc(error)}</p>` : ''}
 ${view.gap ? `<p class="banner info" role="status">Example only: four hours of ${esc(list[0].name)} are left out to show a gap. In the demo they did arrive.</p>` : ''}
 <div class="rd-sec"><h2 id="rdGot">Readings received</h2>
 <div class="seg rd-period" role="group" aria-label="Period">${[7, 28].map(d => `<button type="button" data-days="${d}" aria-pressed="${view.days === d}">${d} days</button>`).join('')}</div>
@@ -247,6 +249,7 @@ ${sec('rdRoles', 'What each role can do', `${table(['Role', 'Can'], CAN.map(([r,
 <p class="small muted">Saying a finding is real is not an approval, and nor is a repair task you give yourself, under your own name as its owner. A manager with a limit gives the cost when approving a repair for someone else, on the finding's page or in the question asking whether it is real; without a cost, an owner approves it.</p>`)}` };
 }
 
+const subnav = tab => `<nav class="subnav" aria-label="Readers">${TABS.map(([k, l]) => `<a href="#/readers${k ? `/${k}` : ''}"${k === tab ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 // ---- The page -------------------------------------------------------------------------------------------------------
 export async function modulePage(arg = '', sub, keepAt = null, focus = null) {
   const data = state.data, hash = location.hash, tab = TABS.some(t => t[0] === arg) ? arg : '';
@@ -254,11 +257,13 @@ export async function modulePage(arg = '', sub, keepAt = null, focus = null) {
   if (view.site !== data) Object.assign(view, { site: data, draft: null, esc: null, routine: null, gap: false });
   if (canKeep()) try { await loadRecords(data, KINDS); } catch (e) { say(e.message, true); }
   const gateway = tab === '' || tab === 'machines' ? await gatewayFiles() : null;
+  // The register is a page of its own under this tab (register-page.js).
+  if (tab === 'register') { const [m, gateway] = await Promise.all([import('./register-page.js'), gatewayFiles()]); if (location.hash === hash) await m.registerPage(sub, { subnav: subnav(tab), gateway, sec, table, row, when, keep, keepAt, focus }); return; }
   const v = tab === 'alerts' ? alertsView() : tab === 'machines' ? machinesView(gateway) : tab === 'team' ? await teamView() : readingsView(gateway);
   if (location.hash !== hash) return;
   page(`${pageHead({ title: 'Readers', lead: v.lead, sub: tab === '' || tab === 'machines' ? 'The programs in your factory that read the machines and send what they read.' : '', status: data.demo ? '<span class="prov simulated">Simulated</span>' : '',
     actions: '<a class="btn secondary" href="#/connections">Connections</a>' })}
-<nav class="subnav" aria-label="Readers">${TABS.map(([k, l]) => `<a href="#/readers${k ? `/${k}` : ''}"${k === tab ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
+${subnav(tab)}
 <div class="rd">${v.body}</div>`, 'readers', 'wide', keepAt);
   // The frames go on after the render (app.js), which would drop the focus, so it is given after them.
   if (focus) queueMicrotask(() => document.querySelector(focus)?.focus({ preventScroll: true }));

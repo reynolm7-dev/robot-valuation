@@ -23,6 +23,7 @@ public repository.
 17. [Technical roadmap: Halberd Connect and the five layers](17-technical-roadmap.md)
 25. [Design direction: the factory is the interface](25-design-direction.md)
 26. [Implementation plan for the new direction](26-implementation-plan.md)
+27. [Implementation ledger: each requirement, its code and its evidence](27-implementation-ledger.md)
 
 ## Changelog
 

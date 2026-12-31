@@ -42,7 +42,7 @@ begin
       or coalesce(r ->> 'id', '') !~ '^[a-z0-9]{4,16}$' or jsonb_typeof(r -> 'then') is distinct from 'array';
     -- Only on the robots picked, if any.
     continue when jsonb_typeof(r #> '{if,robots}') = 'array' and jsonb_array_length(r #> '{if,robots}') > 0
-      and not (r #> '{if,robots}') ? coalesce(v_serial, '');
+      and not (r #> '{if,robots}') ? coalesce(left(public.monitor_robot_at(new.site_id, v_serial, v_at), 60), '');   -- the same robot after a new controller (jobs.sql)
     -- Only in the hours picked, if any.
     continue when not public.monitor_rule_in_window(extract(hour from v_local)::int,
       case when r #>> '{if,from}' ~ '^\d{1,2}$' then (r #>> '{if,from}')::int end,

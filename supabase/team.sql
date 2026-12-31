@@ -46,6 +46,9 @@ do $$ begin
   if to_regclass('public.monitor_records') is null then
     raise exception 'run supabase/records.sql first, then this file';
   end if;
+  if to_regclass('public.monitor_machines') is null then
+    raise exception 'run supabase/register.sql first, then this file';
+  end if;
 end $$;
 
 alter table public.monitor_site_members add column if not exists role text;
@@ -234,6 +237,17 @@ drop trigger if exists monitor_team_records on public.monitor_records;
 -- "update of body": deleting an account clears user_id on its records, which must never be refused.
 create trigger monitor_team_records before insert or delete or update of body on public.monitor_records
   for each row execute function public.monitor_team_records();
+
+-- The register of machines: viewers change none of it. Every change to a link or a place changes its machine's row too.
+create or replace function public.monitor_team_machines() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.monitor_team_allow(new.site_id, array['owner', 'manager', 'technician']);
+  return new;
+end $$;
+revoke all on function public.monitor_team_machines() from public, anon, authenticated;
+drop trigger if exists monitor_team_machines on public.monitor_machines;
+create trigger monitor_team_machines before insert or update on public.monitor_machines for each row execute function public.monitor_team_machines();
 
 -- Who may not approve (a technician, and a manager with a limit) has the findings and work lists in the settings compared
 -- entry by entry, before and after, and only what is listed here goes through. Anything else new or changed is refused,
@@ -532,6 +546,8 @@ begin
     'members', coalesce((select jsonb_agg(to_jsonb(m) - 'user_id' - 'you') from public.monitor_list_members(p_site) m), '[]'),
     'records', coalesce((select jsonb_agg(to_jsonb(r) - 'site_id' - 'user_id' order by r.kind, r.id) from public.monitor_records r where r.site_id = p_site), '[]'),
     'record_log', coalesce((select jsonb_agg(to_jsonb(l) - 'site_id' - 'user_id' order by l.n) from public.monitor_record_log l where l.site_id = p_site), '[]'),
+    'machines', public.monitor_list_machines(p_site),
+    'machine_log', coalesce((select jsonb_agg(to_jsonb(l) - 'site_id' - 'user_id' order by l.n) from public.monitor_machine_log l where l.site_id = p_site), '[]'),
     'activity', coalesce((select jsonb_agg(to_jsonb(a) - 'site_id' - 'user_id' order by a.id) from public.monitor_activity a where a.site_id = p_site), '[]'),
     'reports', coalesce((select jsonb_agg(to_jsonb(r) - 'site_id' order by r.id) from public.monitor_reports r where r.site_id = p_site), '[]'),
     'alerts', coalesce((select jsonb_agg(jsonb_build_object('subject', a.subject, 'sent_at', a.sent_at) order by a.id) from public.monitor_alerts a where a.site_id = p_site), '[]'),
@@ -563,6 +579,7 @@ begin
     'people', (select count(*) from public.monitor_site_members x where x.site_id = p_site),
     'uploads', (select count(*) from public.monitor_uploads x where x.site_id = p_site),
     'records', (select count(*) from public.monitor_records x where x.site_id = p_site),
+    'machines', (select count(*) from public.monitor_machines x where x.site_id = p_site),
     'reports', (select count(*) from public.monitor_reports x where x.site_id = p_site),
     'activity', (select count(*) from public.monitor_activity x where x.site_id = p_site),
     'api_keys', (select count(*) from public.monitor_api_keys x where x.site_id = p_site and x.revoked_at is null),

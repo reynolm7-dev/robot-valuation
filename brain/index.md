@@ -49,3 +49,4 @@
 - [[flow]]
 - [[demo-examples]]
 - [[readers]]
+- [[register]]

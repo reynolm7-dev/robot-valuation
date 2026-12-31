@@ -248,6 +248,8 @@ do $$ declare s uuid := (select site from t_team); begin
   begin perform public.monitor_save_record(s, 'stock', 'x', '{}'); raise exception 'viewer added'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_save_record(s, 'stock', 'bar', '{}', 1); raise exception 'viewer changed'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_remove_record(s, 'stock', 'bar', 1); raise exception 'viewer removed'; exception when insufficient_privilege then null; end;
+  begin perform public.monitor_add_machines(s, '[{"name":"X"}]'); raise exception 'viewer added a machine'; exception when insufficient_privilege then null; end;
+  assert public.monitor_list_machines(s) = '[]', 'a viewer reads the register';
   begin perform public.monitor_save_settings(s, '{}'); raise exception 'viewer saved settings'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_add_comment(s, 'site', 'hi'); raise exception 'viewer commented'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_log_activity(s, 'did a thing'); raise exception 'viewer logged'; exception when insufficient_privilege then null; end;
@@ -340,6 +342,9 @@ do $$ declare s uuid := (select site from t_team); begin
 end $$;
 set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', false);
 do $$ declare s uuid := (select site from t_team); seen jsonb; begin
+  perform public.monitor_add_machines(s, '[{"name":"Mill"}]');
+  seen := public.monitor_delete_preview(s);
+  assert (seen->>'machines')::int = 1 and jsonb_array_length(public.monitor_export_site(s)->'machines') = 1 and jsonb_array_length(public.monitor_export_site(s)->'machine_log') = 1, 'the register is taken along';
   seen := public.monitor_delete_preview(s);
   assert (seen->>'people')::int = 2 and (seen->>'records')::int >= 4, seen::text;
   -- Everything that would go is counted: emails sent, private links, codes and the records' history too.

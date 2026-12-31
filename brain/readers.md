@@ -16,7 +16,6 @@ Engine: `monitor/readers.mjs`, `monitor/limits.mjs`. Reader for CNC: `monitor/co
   would send it again for ever with everything behind it waiting. Reasons are short codes in the table; their words are
   `WHY` in `monitor/readers.mjs`, and a test holds the two lists together.
 - `data.refused` is null when the list could not be loaded: say "Not known", never "None".
-- Run `monitor.sql` and `online.sql` on the live database before the app that reads `monitor_refused` goes live.
 
 ## Traps
 - app.js wraps each `h2` and what follows in a `.win` frame and moves the h2's id to it: wrap sections in a `div`, and give

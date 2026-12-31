@@ -7,6 +7,7 @@ import { weeklyReport, byRobot } from './engine/analyse.js';
 import { siteSettings } from './engine/shifts.js';
 import { noteSignals } from './engine/notes.js';
 import { turns, onto } from './engine/turns.js';
+import { placeReadings } from './engine/register.js';
 
 const DAY = 86400e3;
 
@@ -37,6 +38,8 @@ export function demoData(factory = 'shop') {
   demo = { id: factory === 'shop' ? 'demo' : `demo-${factory}`, factory, name: d.name, demo: true, machines: d.machines, fleet: d.fleet, settings: { ...structuredClone(d.settings), causes: demoCauses(), reasons: demoReasons(factory), jobs: demoKept(factory, 'jobs') || d.settings.jobs || [], signoffs: demoKept(factory, 'signoffs') || [], todo: demoKeptObj(factory, 'todo'), rules: demoKept(factory, 'rules') || DEMO_RULES, fixes: withExamples(demoKept(factory, 'fixes'), d.fixes), notes: demoKept(factory, 'notes') || demoNotes(d), work: withExamples(demoKept(factory, 'work'), d.work), findings: withExamples(demoKept(factory, 'findings'), d.findings), facts: demoKept(factory, 'facts') || demoFacts(factory, Math.max(...d.hours.map(h => Date.parse(h.periodFrom) / 1000)) + 3600) }, activity: demoKept(factory, 'activity') || [], hours: d.hours, events: d.events, reports,
     alerts: dedupeAlerts(alerts, d.settings), repairs: d.repairs, partsCsv: factory === 'shop' ? d.partsCsv : null, qualityCsv: factory === 'shop' ? d.qualityCsv : null };
   made.set(factory, demo);
+  // A register someone changed in this browser. One nobody touched links every robot to its own serial number, so nothing would move.
+  const kept = demoKept(factory, 'register'); if (kept) placeSite(demo, kept);
   return demo;
 }
 // Notes people left in the demo machine shop: two on Cell 1's gripper as it slows this week, so the Notes page offers
@@ -127,6 +130,14 @@ function dedupeAlerts(list, settings) {
   return out.reverse().slice(0, 10);
 }
 
+// Puts what arrived under the machines of the register: a robot keeps its first controller's serial number here whatever it runs on
+// now, so its history and its page address stay. What no machine is linked to waits in data.aside. data.raw is all of it as it came.
+export function placeSite(data, register) {
+  data.raw ||= { hours: data.hours, events: data.events };
+  data.register = register;
+  return Object.assign(data, placeReadings(register, data.raw));
+}
+
 // ---- Supabase ----------------------------------------------------------------------------------------------------
 export const listSites = () => rest('monitor_sites?select=id,name,active,settings&order=name');
 
@@ -142,18 +153,20 @@ async function all(path, page = 1000) {
 export async function loadSite(site, { days = 42 } = {}) {
   const since = new Date(Date.now() - days * DAY).toISOString();
   const recent = new Date(Date.now() - 14 * DAY).toISOString();
-  const [hours, events, reports, alerts, activity, refused] = await Promise.all([
+  const [hours, events, reports, alerts, activity, refused, register] = await Promise.all([
     all(`monitor_uploads?site_id=eq.${site.id}&kind=eq.summary&received_at=gte.${since}&select=body&order=id`),
     rest(`monitor_uploads?site_id=eq.${site.id}&kind=eq.event&received_at=gte.${recent}&select=id,body&order=id.desc&limit=40`),
     rest(`monitor_reports?site_id=eq.${site.id}&select=id,title,week_ending&order=week_ending.desc&limit=30`),
     rest(`monitor_alerts?site_id=eq.${site.id}&select=subject,sent_at&order=sent_at.desc&limit=10`),
     rpc('monitor_site_activity', { p_site: site.id, p_limit: ACTIVITY_LIMIT }).catch(() => []),
     rest(`monitor_refused?site_id=eq.${site.id}&select=kind,name,why,times,received_at&order=received_at.desc&limit=500`).catch(() => null),   // null: not known
+    // Not caught: without the register, readings would show under the wrong machine or none, so the site doesn't open until it is read.
+    __REGISTER__ ? rpc('monitor_list_machines', { p_site: site.id }) : null,   // null: this site can't keep one yet
   ]);
-  return { id: site.id, name: site.name, demo: false, active: site.active, settings: site.settings || {},
+  return placeSite({ id: site.id, name: site.name, demo: false, active: site.active, settings: site.settings || {},
     hours: hours.map(r => r.body).filter(b => b?.periodFrom), events: events.map(r => ({ ...r.body, id: r.id })).filter(e => e?.at),
     keeps: __KEEPS__,   // set by tools/build-site.mjs: whether the live database has supabase/records.sql
-    reports, alerts, activity, refused, repairs: site.settings?.repairs || {}, machines: [] };
+    reports, alerts, activity, refused, repairs: site.settings?.repairs || {}, machines: [] }, register);
 }
 
 // The same site again as it is now, into the same data. Its settings are read in turn with the saves, so none is undone.
