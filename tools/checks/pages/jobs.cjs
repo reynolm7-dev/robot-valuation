@@ -60,6 +60,9 @@ const JOB = 'Replace the pallet stop', PLAIN = 'Sweep the outfeed';
     await reload(); ok(/Checked by You/.test(await row('wkDone').innerText()), `${t} and stays so`);
 
     // The filter.
+    // Everything is on the list only once the other areas' items have joined it (the same wait as in inbox.cjs).
+    await p.waitForFunction(() => /to approve/.test(document.getElementById('railTasksN').closest('a').getAttribute('aria-label')) && performance.getEntriesByType('resource').some(r => /\/needs-stock-/.test(r.name))
+      && +document.getElementById('railTasksN').textContent > 12, null, { timeout: 20000 }); await wait();
     const all = await p.locator('.wk-grp .wk-row').count();
     await p.click('.jb-filterbox > summary'); await p.selectOption('[data-filter=from]', 'people'); await wait();
     ok(/from=people/.test(p.url()) && await p.evaluate(() => document.activeElement.matches('[data-filter=from]')), `${t} the filter is in the address, and focus stays`);
