@@ -17,7 +17,8 @@ const endOf = f => Math.floor(Date.parse(f.periodTo || f.periodFrom) / 1000);
 
 // robots: [{ serial, name, hours: summary files }]. cfg: siteSettings(). now: the moment to judge at, in seconds.
 // grace: hours just finished that are not yet expected, as a file is sent after its hour ends.
-export function received({ robots, cfg, now, days = 7, grace = 1 }) {
+// fresh: says how fresh a robot's files are by the one rule (freshness.mjs); then that decides who is silent.
+export function received({ robots, cfg, now, days = 7, grace = 1, fresh = null }) {
   const to = (Math.floor(now / H) - grace) * H, total = { expected: 0, arrived: 0, empty: 0, missing: 0 };
   const rows = robots.map(r => {
     const files = new Map();
@@ -29,24 +30,24 @@ export function received({ robots, cfg, now, days = 7, grace = 1 }) {
     // With no shifts set, the usual hours are learned from hours that were read: an hour with no reading teaches nothing.
     const own = shiftsFor(read(r.hours), cfg);
     const missed = () => { for (let t = Math.ceil(lastAt / H) * H; t < to; t += H) if (plannedAt(t, own)) return true; return false; };
-    const silent = lastAt == null || to - lastAt > SILENT_S && (to - lastAt > SURELY_S || missed());
+    const f = fresh?.(r.hours), silent = f ? f.state === 'disconnected' || f.state === 'unknown' : lastAt == null || to - lastAt > SILENT_S && (to - lastAt > SURELY_S || missed());
     const from = first == null ? to : Math.max(to - days * DAY, first);
     const n = { expected: 0, arrived: 0, empty: 0, missing: 0 }, gaps = [];
     let open = null;
     for (let t = from; t < to; t += H) {
-      const f = files.get(t), planned = plannedAt(t, own);
+      const got = files.get(t), planned = plannedAt(t, own);
       // A file with readings ends a gap, planned or not: the reader was plainly there.
-      if (f?.summary) open = null;
+      if (got?.summary) open = null;
       if (!planned) continue;
       n.expected++;
-      if (f?.summary) { n.arrived++; continue; }
-      const kind = f ? 'empty' : 'none';
-      n[f ? 'empty' : 'missing']++;
+      if (got?.summary) { n.arrived++; continue; }
+      const kind = got ? 'empty' : 'none';
+      n[got ? 'empty' : 'missing']++;
       if (open?.kind === kind) { open.to = t + H; open.hours++; }
       else gaps.push(open = { from: t, to: t + H, hours: 1, kind });
     }
     for (const k of Object.keys(total)) total[k] += n[k];
-    return { serial: r.serial, name: r.name, ...n, share: n.expected ? n.arrived / n.expected : null, gaps, lastAt, emptyAt, silent, since: first != null && first > to - days * DAY ? first : null };   // since: connected within the days asked for
+    return { serial: r.serial, name: r.name, ...n, share: n.expected ? n.arrived / n.expected : null, gaps, lastAt, emptyAt, silent, ...(f && { fresh: f }), since: first != null && first > to - days * DAY ? first : null };   // since: connected within the days asked for
   });
   return { to, days, robots: rows, total: { ...total, share: total.expected ? total.arrived / total.expected : null } };
 }
@@ -186,6 +187,6 @@ export function attention({ received: r, refused, now }) {
   const late = (refused || []).filter(x => gotAt(x) > now - 3 * DAY), n = filesIn(late), top = refusals(late)[0];
   const files = top ? [{ id: 'readers:refused', source: 'readers', sev: 'warn', name: 'Readers', title: 'Files Halberd could not use', fact: `${n} ${n === 1 ? 'file' : 'files'} in the last three days. ${top.says}`, next: top.next, href: '#/readers' }] : [];
   return [...(r?.robots || []).filter(x => x.missing + x.empty > 0 || x.silent).map(x => ({ id: `readers:${x.serial}`, source: 'readers', sev: 'warn', name: x.name,
-    title: 'Readings missing', fact: x.lastAt == null ? 'No readings in what Halberd has loaded' : x.silent ? `No readings for ${Math.floor((r.to - x.lastAt) / DAY)} days` : `${x.missing + x.empty} ${x.missing + x.empty === 1 ? 'hour' : 'hours'} of planned time without readings in ${r.days} days`,
+    title: 'Readings missing', fact: x.lastAt == null ? 'No readings in what Halberd has loaded' : x.silent && x.fresh ? `${x.fresh.text}` : x.silent ? `No readings for ${Math.floor((r.to - x.lastAt) / DAY)} days` : `${x.missing + x.empty} ${x.missing + x.empty === 1 ? 'hour' : 'hours'} of planned time without readings in ${r.days} days`,
     next: 'Check the factory PC, its network and the cable to the robot', href: '#/readers' })), ...files];
 }

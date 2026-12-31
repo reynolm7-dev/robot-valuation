@@ -3570,3 +3570,17 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
   .biz-figs .kf:nth-child(n+3) { border-top: 1px solid var(--hairline) }
 }
 .spaces .top #factoriesLink { display: none }
+
+/* How fresh a reading is (fresh.js): a word and a time, with a mark that is full while readings come, open when they are late and
+   broken when they stopped. Old readings turn a page's figures soft and take the change against normal off them. */
+.fr::before { content: ""; display: inline-block; box-sizing: border-box; width: 8px; height: 8px; margin-right: 6px; border: 1.5px solid var(--ink-muted); border-radius: 50% }
+.fr { display: inline-block; color: var(--ink-muted) }
+.phsub .fr-top { margin-left: 4px }
+.fr-on::before { background: var(--ink-muted) }
+.fr-gone::before { border-style: dashed }
+.fr-line { display: block; margin-top: 2px }
+.fr-late, .fr-gone { color: var(--ink) }
+.fr-row td.n, .fr-row td.n b { color: var(--ink-muted) }
+#page:has(.fr-top.fr-old) :is(.kf b, .kpiv, .kv) { color: var(--ink-muted) }
+#page:has(.fr-top.fr-old) .delta { display: none }
+.ga-fresh { margin: 0 0 var(--space-2) }

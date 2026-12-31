@@ -5,6 +5,7 @@ import { recordsOf } from './records.js';
 import { received, attention as missing } from './engine/readers.js';
 import { waiting, attention as waitingItem } from './engine/register.js';
 import { dryRun, attention as caught } from './engine/limits.js';
+import { freshHours } from './fresh.js';
 
 export const KINDS = ['limit', 'escalation', 'routine', 'equipment'];
 export const tz = () => state.site.timezone;
@@ -20,7 +21,7 @@ export const robots = () => {
   if (!state.data.demo) for (const [serial, x] of Object.entries(state.data.settings.robots || {})) if (!retired(serial) && !out.some(r => r.serial === serial)) out.push({ serial, name: x?.name || serial, hours: [] });
   return out;
 };
-export const arrived = (list, days = 7) => received({ robots: list, cfg: state.site, now: now(), days, grace: state.data.demo ? 0 : 1 });
+export const arrived = (list, days = 7) => received({ robots: list, cfg: state.site, now: now(), days, grace: state.data.demo ? 0 : 1, ...(__WORKSPACES__ && !state.data.demo && { fresh: freshHours }) });
 export function needs() {
   // A robot Settings still names but that has sent nothing in all that is loaded has most likely been taken out. Readers lists it; the inbox
   // doesn't, as nobody could clear it.

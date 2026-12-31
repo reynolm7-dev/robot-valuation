@@ -164,7 +164,7 @@ Gaps:
 
 Undo: run `quotes.sql` and `plan.sql` as they were, then drop the three `monitor_drawing*` tables and their functions. No other table changes.
 
-## Slice 7: the work at each step (31 December 2026, built, not live)
+## Slice 7: the work at each step (31 December 2026, live in the demos)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
@@ -192,7 +192,7 @@ Undo: run `quotes.sql` and `plan.sql` as they were, then drop the three `monitor
 
 **To go back**: run `plan.sql` as it was, then drop `monitor_step_reports` and its two functions. No other table changes.
 
-## Slice 8: hours with no readings left out (31 December 2026, built, not live)
+## Slice 8: hours with no readings left out (31 December 2026, live)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
@@ -263,8 +263,26 @@ The Today page moved to its own file, loaded when opened, to keep the start with
 - A repair that did not hold is under Recently changed only when its task was closed in the last 24 hours. The time of the verdict is not kept.
 - With the switch on, the largest file is 58.3 KB compressed. The limit is 60, and the mark not to pass was 58.
 
+## Slice 12: how fresh a reading is, and what kind of figure it is (31 December 2026, built, switched off)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| One freshness rule: Live, Delayed, Disconnected, Unknown, Simulated, Historical, and a closed site is not a fault | UI-01 section 6, WP00-02 section 7 | `monitor/freshness.mjs`, used by `connections.mjs`, `readers.mjs`, `scorecard.mjs` and `site/app/fresh.js` | `monitor/freshness.test.mjs` (13 tests) | Verified; Historical by unit test only |
+| The label and its time on Overview, Map, Fleet, each record, Connections, Readers and each inbox item | UI-01, UI-02 | `site/app/fresh.js` and those pages | `tools/checks/pages/fresh.cjs`: readings 20 minutes, 3 hours and 30 hours old, none at all, one silent robot beside a live one, a closed site, four demos | Verified on a test customer's site and in the demos |
+| Old readings turn figures soft and drop the change against normal; what a silent machine does now reads "Not known" | UI-01 | the same, `app.css` | the same | Verified |
+| One set of evidence words: Observed, Calculated, Estimated, Predicted, Recommended | UI-01 section 7 | `command.js`, `system-page.js`, `george-kit.js` | the same | Verified |
+
+**Decisions**
+- With the switch off, every page keeps today's words and rules.
+- A problem already found stays on the page when readings stop. Only "fine" becomes "Not known".
+- With the switch on, `work-page.js` is a file of its own: the largest file is 47 KB compressed, for one more request.
+
+**Gaps**
+- A silent robot on the floor is pale and labelled. UI-01 asks for an outline only, which needs new pictures.
+- A machine read every few seconds has no shorter limit of its own yet.
+- A suggestion made from old readings still waits for a yes. It does not say how old they are.
+
 ## Next step
 
-1. Slices 7 and 8 on the live site, once approved. Slice 7 also changes the live database.
-2. The four workspaces (slices 9 to 11): the owner turns them on when ready.
-3. Next to build: one freshness rule and one set of evidence labels. Then holds that stop work; roles made safe; customers and the job record; the right person at each step.
+1. The four workspaces (slices 9 to 12): the owner turns them on when ready.
+2. Next to build: holds that stop work. Then roles made safe; customers and the job record; the right person at each step.

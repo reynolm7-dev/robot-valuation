@@ -11,7 +11,7 @@ export function siteLead({ out = null, target = false, late = 0, top = null, qui
   const parts = [], good = out >= 0.95, others = top?.source === 'order' && late === 1 ? 0 : late, orders = `${word(others)} order${others === 1 ? '' : 's'} will be late`;
   const pace = learning ? 'Halberd is still learning what is normal here' : out == null ? '' : `Output over the last 7 days is ${good ? target ? 'on target' : 'at its normal' : `${Math.round(out * 100)}% of ${target ? 'target' : 'a normal week'}`}`;
   if (pace) parts.push(`${pace}${others ? `, ${good && !learning ? 'but' : 'and'} ${orders}` : ''}.`); else if (others) parts.push(`${up(orders)}.`);
-  if (last) parts.push(`The last reading came on ${last}.`);
+  if (last) parts.push(`No reading has come since ${last}.`);
   if (quiet.length) parts.push(quiet.length === 1 ? `${quiet[0]} is not sending data.` : `${up(word(quiet.length))} robots are not sending data.`);
   if (!top && whole && !missed.length && !last && !quiet.length && !learning) parts.push(late ? 'Nothing else needs anyone.' : 'Nothing needs anyone.');
   const said = parts.join(' '), before = said && top ? `${said} ` : said;

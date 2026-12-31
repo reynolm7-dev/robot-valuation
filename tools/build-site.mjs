@@ -56,7 +56,9 @@ for (const m of ENGINE) {
 {
   // The engine's command-line entry points import node: modules dynamically; they never run in the browser.
   const APP = join(OUT, "app"), ENTRIES = ["app.js", "replay.js", "shared.js"];
-  const res = await build({ metafile: true, entryPoints: ENTRIES.map(f => join(APP, f)), bundle: true, splitting: true, format: "esm", minify: MINIFY,
+  // With the workspaces on, the code every page shares would be one file over the size limit, so the to-do rows are a file of their own (one more request, 13 KB less in the largest file).
+  const APART = WORKSPACES ? ["work-page.js"] : [];
+  const res = await build({ metafile: true, entryPoints: [...ENTRIES, ...APART].map(f => join(APP, f)), bundle: true, splitting: true, format: "esm", minify: MINIFY,
     define: { __KEEPS__: String(KEEPS), __REGISTER__: String(REGISTER), __WORKSPACES__: String(WORKSPACES) },
     target: "es2022", external: ["node:*"], outdir: APP, allowOverwrite: true, entryNames: "[name]", chunkNames: "chunks/[name]-[hash]", logLevel: "warning" });
   if (process.env.BUNDLE_META) writeFileSync(process.env.BUNDLE_META, JSON.stringify(res.metafile));   // for size analysis
@@ -72,7 +74,7 @@ for (const m of ENGINE) {
   // The app's stylesheets are minified too (the CSS budget in doc 24 §7); nothing is lowered for older browsers.
   for (const f of readdirSync(APP).filter(f => f.endsWith(".css")))
     writeFileSync(join(APP, f), (await transform(readFileSync(join(APP, f), "utf8"), { loader: "css", minify: MINIFY })).code);
-  const keep = new Set([...ENTRIES, "menu.js"]);
+  const keep = new Set([...ENTRIES, ...APART.map(f => f.split("/").at(-1)), "menu.js"]);
   const prune = d => readdirSync(d).forEach(f => { const p = join(d, f);
     if (statSync(p).isDirectory()) { if (f !== "chunks") { prune(p); if (!readdirSync(p).length) rmSync(p, { recursive: true }); } }
     else if (extname(f) === ".js" && !(d === APP && keep.has(f))) rmSync(p); });

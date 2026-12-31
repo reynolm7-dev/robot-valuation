@@ -11,7 +11,8 @@ import { navigationIntent } from './agent.js';
 import { hbars } from './charts.js';
 import { workState } from './work-page.js';
 import { state, analysis, nameOf, dataEnd, ppc, eurPart, outputRobot, lastShift, shellData, signoffFor, siteKey } from './app.js';
-import { agentKit, atag, esc, fleetEnd, floorIssues, safetyIncidents, orderPlan, lateRow, modelOf, siteInbox, DAY } from './command.js';
+import { freshHtml, freshSite } from './fresh.js';
+import { agentKit, allRows, atag, esc, fleetEnd, floorIssues, safetyIncidents, orderPlan, lateRow, modelOf, siteInbox, DAY } from './command.js';
 import { issueKey } from './engine/steps.js';
 import { siteFindings, storiesOf, stillOpen } from './findings.js';
 
@@ -95,9 +96,11 @@ const same = (a, b) => tidy(a).replace(/[^a-z0-9]/g, '') === tidy(b).replace(/[^
 const noteBy = b => ` <small class="muted">${esc(b.by || 'Someone')}, ${esc(new Date(b.at * 1000).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' }))}</small>`;
 // a: what desk().answer() gave. asked: what the person typed, so George says how it read the question when that differs.
 // follow: draws the follow-up questions with this, given the list; leave it out on answers further up the conversation.
+// How old the reading behind an answer is: the machine it is about, or the site.
+function readFrom(a) { if (!a.blocks.some(b => b.kind !== 'say' && b.kind !== 'note')) return ''; const all = allRows(), r = a.subject && [...all.rows, ...all.machines].find(x => x.id === a.subject), f = r?.fresh || freshSite(all); return `<p class="small ga-fresh">Readings: ${freshHtml(f)}</p>`; }
 export function answerHtml(a, { asked = '', follow = null } = {}) {
   const read = a.q && !same(a.q, asked) ? a.q : '', per = a.period ? `${a.period[0].toUpperCase()}${a.period.slice(1)}.` : '';
-  return `${read || per ? `<p class="ga-read">${esc([read, per].filter(Boolean).join(' '))}</p>` : ''}
+  return `${read || per ? `<p class="ga-read">${esc([read, per].filter(Boolean).join(' '))}</p>` : ''}${__WORKSPACES__ ? readFrom(a) : ''}
 ${a.blocks.map(b => `<p>${esc(b.text)}${b.kind === 'note' ? noteBy(b) : ''}${b.kind === 'say' ? '' : ` ${atag(b.kind, b.href)}`}</p>`).join('')}
 ${a.chart?.rows?.length ? `<div class="achart">${hbars(a.chart.rows, a.chart)}</div>` : ''}${a.next?.length ? `<p class="ga-next">${a.next.map(n => `<a href="${esc(n.href)}">${esc(n.text)}</a>`).join('')}</p>` : ''}${follow && a.follow?.length ? follow(a.follow) : ''}`;
 }

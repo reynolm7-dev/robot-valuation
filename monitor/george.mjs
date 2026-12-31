@@ -590,9 +590,9 @@ function answer(turn, ctx = {}) {
   }
   if (id === 'fleet') {
     const bots = rows.filter(r => r.kind !== 'machine'); if (!bots.length) return out({ enough: false, blocks: [B('fact', 'No robot is connected yet.')], next: [{ text: 'Connect a robot', href: '#/connect' }] });
-    const on = bots.filter(r => r.status === 'Working'), rest = new Map(); for (const r of bots) if (r.status !== 'Working') rest.set(r.status || 'Offline', [...(rest.get(r.status || 'Offline') || []), name(r)]);
+    const on = bots.filter(r => r.status === 'Working'), rest = new Map(); for (const r of bots) if (r.status !== 'Working') { const w = r.word || r.status || 'Offline'; rest.set(w, [...(rest.get(w) || []), name(r)]); }
     const bad = machines.filter(m => m.level === 'act' || m.level === 'watch');
-    return out({ period: 'at the last reading', blocks: [B('fact', one ? `${Name(one)} is ${low(one.status || 'Offline')}.` : on.length === bots.length ? `All ${n0(bots.length)} robots are working.` : `${n0(on.length)} of ${pl(bots.length, 'robot')} ${on.length === 1 ? 'is' : 'are'} working.`, '#/fleet'), ...(one ? [] : [...rest]).map(([s, l]) => B('fact', `${s}: ${l.slice(0, 6).join(', ')}${l.length > 6 ? ` and ${n0(l.length - 6)} more` : ''}.`)),
+    return out({ period: 'at the last reading', blocks: [B('fact', one ? one.notNow || `${Name(one)} is ${low(one.status || 'Offline')}.` : on.length === bots.length ? `All ${n0(bots.length)} robots are working.` : `${n0(on.length)} of ${pl(bots.length, 'robot')} ${on.length === 1 ? 'is' : 'are'} working.`, '#/fleet'), ...(one ? [] : [...rest]).map(([s, l]) => B('fact', `${s}: ${l.slice(0, 6).join(', ')}${l.length > 6 ? ` and ${n0(l.length - 6)} more` : ''}.`)),
       ...(machines.length ? [B('fact', bad.length ? `${n0(bad.length)} of ${pl(machines.length, 'machine')} ${bad.length === 1 ? 'needs' : 'need'} a look: ${bad.slice(0, 4).map(name).join(', ')}.` : `${machines.length === 1 ? 'The machine is' : `All ${n0(machines.length)} machines are`} at ${machines.length === 1 ? 'its' : 'their'} normal.`)] : [])],
       next: [{ text: 'Open Fleet', href: '#/fleet' }], follow: [askable('first'), askable('made'), askable('downtime')] });
   }
@@ -716,7 +716,7 @@ function answer(turn, ctx = {}) {
     const I = (ctx.issues || []).map(look), x = I[0], O = ctx.orders?.rows || [], late = O.filter(o => o.late).length, bots = rows.filter(r => r.kind !== 'machine'), on = bots.filter(r => r.status === 'Working').length;
     const won = (F || []).filter(f => f.state === 'fixed' && f.value.verified?.parts > 0 && f.steps.done).sort((a, b) => b.steps.done.at - a.steps.done.at)[0];
     return out({ period: ctx.now ? `up to ${clock(ctx.now)}` : '', subject: x?.i.subject || null, finding: x?.g?.id || null, blocks: [...(ctx.made?.today ? soFar(ctx.made) : []),
-      ...(bots.length ? [B('fact', one ? `${Name(one)} is ${low(one.status || 'Offline')}.` : on === bots.length ? `All ${n0(bots.length)} robots are working.` : `${n0(on)} of ${pl(bots.length, 'robot')} ${on === 1 ? 'is' : 'are'} working.`, '#/fleet')] : []),
+      ...(bots.length ? [B('fact', one ? one.notNow || `${Name(one)} is ${low(one.status || 'Offline')}.` : on === bots.length ? `All ${n0(bots.length)} robots are working.` : `${n0(on)} of ${pl(bots.length, 'robot')} ${on === 1 ? 'is' : 'are'} working.`, '#/fleet')] : []),
       ...(ctx.issues ? x ? [B('recommendation', `${Pl(I.length, 'thing')} ${I.length === 1 ? 'needs' : 'need'} someone. Start with ${x.who}: ${x.what}.`, x.href)] : calm('Nothing on the floor needs anyone.') : []),
       ...(O.length ? [B('prediction', late ? `${n0(late)} of ${pl(O.length, 'open order')} would finish late at this pace.` : `${O.length === 1 ? 'The open order finishes' : `All ${n0(O.length)} open orders finish`} on time at this pace.`, '#/production')] : []),
       ...(won ? [B('calculated', `The repair on ${name(rowOf(won.subject) || { name: won.name })} has held, and gave back about ${pl(won.value.verified.parts, 'part')}${won.value.verified.eur ? ` (${eur(won.value.verified.eur)})` : ''} so far.`, page(won))] : [])],

@@ -32,7 +32,8 @@ import { shareNote, shownSaving } from './engine/costs.js';
 import { findingHref, sayCheck } from './engine/steps.js';
 import { tooLate } from './engine/schedule.js';
 import { itemOn } from './engine/inbox.js';
-import { H, DAY, esc, pc, num, hrs, LEVEL, sigOf, fleetEnd, allRows, groupScore, ownCosts, costsOf, moneyFigs, labourRate, ctxOf, modelOf, econOpts, econRows, askCtx, atag, dShort, kindIcon, simTag, learnNote, word, timeBars, planned, dayStartOf, daily, siteInbox, stepOn, whatHtml, pressStep, safetyIncidents, safeMark, dueOf, orderPlan, lineRate, lateRow, basis, mapView, mapItems, floorIssues, tooNew, robotFig, allWell, nw, nwc, pl } from './command.js';
+import { freshHtml, freshSite, healthKnown, quietNotes } from './fresh.js';
+import { H, DAY, esc, pc, num, hrs, LEVEL, sigOf, fleetEnd, allRows, groupScore, ownCosts, costsOf, moneyFigs, labourRate, ctxOf, modelOf, econOpts, econRows, askCtx, ptag, evWords, dShort, kindIcon, simTag, learnNote, word, timeBars, planned, dayStartOf, daily, siteInbox, stepOn, whatHtml, pressStep, safetyIncidents, safeMark, dueOf, orderPlan, lineRate, lateRow, basis, mapView, mapItems, floorIssues, tooNew, robotFig, allWell, nw, nwc, pl } from './command.js';
 import { profileHtml, defLink } from './profile.js';
 
 const eur2 = v => v == null ? 'n/a' : `€${v.toFixed(2)}`;
@@ -52,7 +53,7 @@ function anomTable(A) {
 function changedHtml(C) {
   if (!C.byAsset.length) return '<p class="result">There are not two weeks of data yet, so there is nothing to compare.</p>';
   const moved = C.byAsset.filter(a => Math.abs(a.diff) >= 1);
-  return `<div class="cards c2"><div><h2>What changed against last week</h2><ul class="ablocks">${C.text.map((t, k) => `<li>${atag(k ? 'calculated' : 'fact')}<span>${esc(t)}</span></li>`).join('')}</ul>
+  return `<div class="cards c2"><div><h2>What changed against last week</h2><ul class="ablocks">${C.text.map((t, k) => `<li>${ptag(k ? 'calculated' : 'fact')}<span>${esc(t)}</span></li>`).join('')}</ul>
 <p class="fsec">By cause</p>${barList(C.byCause.map(c => ({ label: c.label, value: Math.round(c.units) })), { unit: 'units', signed: true })}
 <p class="small muted cardfoot">Work done (cycles for arms, tasks for the others) in the last 7 days against the 7 before. Each cause is the minutes it took more or less than last week, times the robot's units per running minute, so the causes add up to the change. "Accounts for" means it moved with the change, not that it caused it.</p></div>
 <div><h2>By robot</h2>${moved.length ? barList(moved.slice(0, 12).map(a => ({ label: a.asset.name, value: Math.round(a.diff), href: a.asset.href })), { unit: 'units', signed: true }) : '<p class="small muted">No robot changed by a unit or more.</p>'}
@@ -143,11 +144,11 @@ function fleetPage(id, sub) {
     const v = fleetView, q = v.q.trim().toLowerCase();
     const list = rows.filter(r => (!v.kind || r.kind === v.kind) && (!v.status || r.status === v.status) && (!q || `${r.name} ${r.maker || ''} ${r.model || ''} ${r.area || ''}`.toLowerCase().includes(q)))
       .sort((a, b) => v.sort === 'util' ? (b.utilisation ?? -1) - (a.utilisation ?? -1) : v.sort === 'name' ? a.name.localeCompare(b.name) : order[a.level] - order[b.level] || a.name.localeCompare(b.name));
-    document.getElementById('fleetRows').innerHTML = list.length ? list.map(r => `<tr><td><a href="${r.href}" class="rowlink"${r.kind !== 'machine' ? ` data-asset="${esc(r.id)}"` : ''}>${kindIcon(r.kind)}<b>${esc(r.name)}</b></a>${simTag(r)}</td>
+    document.getElementById('fleetRows').innerHTML = list.length ? list.map(r => `<tr${__WORKSPACES__ && r.fresh?.old ? ' class="fr-row"' : ''}><td><a href="${r.href}" class="rowlink"${r.kind !== 'machine' ? ` data-asset="${esc(r.id)}"` : ''}>${kindIcon(r.kind)}<b>${esc(r.name)}</b></a>${simTag(r)}</td>
 <td>${esc(r.kind === 'machine' ? 'Machine' : KINDS[r.kind])}<span class="small muted">${esc([r.maker, r.model].filter(Boolean).join(' '))}</span></td>
-<td>${r.status ? `${doing(r.status)}<span class="small muted">${esc(r.task || '')}</span>` : r.ran != null ? `<span class="small">Running ${pc(r.ran)} of the time it was on</span>` : `<span class="small muted">${esc(r.note || 'n/a')}</span>`}</td>
+<td>${__WORKSPACES__ && r.word ? '' : r.status ? `${doing(r.status)}<span class="small muted">${esc(r.task || '')}</span>` : r.ran != null ? `<span class="small">Running ${pc(r.ran)} of the time it was on</span>` : `<span class="small muted">${esc(r.note || 'n/a')}</span>`}${__WORKSPACES__ ? `<span class="${r.word ? '' : 'small '}fr-line">${freshHtml(r.fresh)}</span>` : ''}</td>
 <td>${esc(r.area || '')}</td><td class="n">${r.battery != null ? `${Math.round(r.battery)}%` : '<span class="muted">n/a</span>'}</td>
-<td class="n">${r.utilisation != null ? `<span class="ubar" role="img" aria-label="${pc(r.utilisation)} utilisation"><i style="width:${Math.min(100, r.utilisation * 100).toFixed(0)}%"></i></span>` : ''}${pc(r.utilisation)}</td><td class="n">${r.done != null ? num(r.done) : ''}</td><td><span class="lvl ${r.level}">${mark(r.level)}${LEVEL[r.level]}</span>${worst(r) ? `<span class="small muted">${esc(worst(r))}</span>` : ''}</td></tr>`).join('')
+<td class="n">${r.utilisation != null ? `<span class="ubar" role="img" aria-label="${pc(r.utilisation)} utilisation"><i style="width:${Math.min(100, r.utilisation * 100).toFixed(0)}%"></i></span>` : ''}${pc(r.utilisation)}</td><td class="n">${r.done != null ? num(r.done) : ''}</td><td>${__WORKSPACES__ && !healthKnown(r) ? '<span class="muted">Not known</span>' : `<span class="lvl ${r.level}">${mark(r.level)}${LEVEL[r.level]}</span>`}${worst(r) ? `<span class="small muted">${esc(worst(r))}</span>` : ''}</td></tr>`).join('')
       : `<tr><td colspan="8" class="empty">No robots match. <button type="button" class="linkbtn" id="fleetReset">Clear the search and filter</button></td></tr>`;
     const rb = document.getElementById('fleetReset'); if (rb) rb.onclick = () => { fleetView.q = ''; fleetView.kind = ''; fleetView.status = ''; document.getElementById('fleetQ').value = ''; document.getElementById('fleetStatus').value = ''; draw(); };
     document.getElementById('fleetCount').textContent = `${list.length} of ${rows.length}`;
@@ -155,15 +156,16 @@ function fleetPage(id, sub) {
   const kinds = [...new Set(rows.map(r => r.kind))];
   const end = H.dataEnd() || fleetEnd(all.fleet), G = groupScore(end - 7 * DAY, end) || {}, robs = all.rows;
   const working = robs.filter(r => r.status === 'Working').length, nAct = rows.filter(r => r.level === 'act').length, nWatch = rows.filter(r => r.level === 'watch').length;
+  const nQuiet = __WORKSPACES__ && robs.length ? robs.filter(r => r.fresh?.old).length : 0;
   // One robot is spoken of by name; while its normal is being learned nothing is said about its health but that.
   const only = robs.length === 1 && !all.machines?.length ? robs[0] : null, learning = learnNote(robs);
-  const fLead = only ? `${esc(only.name)} is ${String(only.status || 'Offline').toLowerCase()}. ${learning || (only.level === 'act' ? 'It needs action now.' : only.level === 'watch' ? 'It is worth watching.' : 'Every check is at its normal.')}` : `${nwc(working)} of ${nw(robs.length)} ${pl(robs.length, 'robot', 'robots')} ${working === 1 ? 'is' : 'are'} working${all.machines?.length ? `, beside ${nw(all.machines.length)} ${pl(all.machines.length, 'machine', 'machines')}` : ''}. ${nAct ? `${nwc(nAct)} ${pl(nAct, 'needs', 'need')} action now` : 'None needs action now'}${nWatch ? ` and ${nw(nWatch)} ${pl(nWatch, 'is', 'are')} worth watching` : ''}.`;
+  const fLead = __WORKSPACES__ && only?.notNow ? `${esc(only.notNow)}${only.level === 'act' ? ' It needs action.' : ''}` : __WORKSPACES__ && robs.length > 1 && robs.every(r => r.fresh?.old) ? `No robot is sending readings, so what they are doing is not known.` : only ? `${esc(only.name)} is ${String(only.status || 'Offline').toLowerCase()}. ${learning || (only.level === 'act' ? 'It needs action now.' : only.level === 'watch' ? 'It is worth watching.' : 'Every check is at its normal.')}` : `${nwc(working)} of ${nw(robs.length)} ${pl(robs.length, 'robot', 'robots')} ${working === 1 ? 'is' : 'are'} working${all.machines?.length ? `, beside ${nw(all.machines.length)} ${pl(all.machines.length, 'machine', 'machines')}` : ''}. ${nAct ? `${nwc(nAct)} ${pl(nAct, 'needs', 'need')} action now` : 'None needs action now'}${nWatch ? ` and ${nw(nWatch)} ${pl(nWatch, 'is', 'are')} worth watching` : ''}.`;
   // On a phone the machines come first: the sentence at the top already says most of the figures, which follow the list there.
   const small = matchMedia('(max-width: 720px)').matches, figs = `<div class="kpis">${kpi({ id: 'flN', k: 'Robots', v: num(robs.length), sub: all.machines.length ? `and ${num(all.machines.length)} machines` : '', how: 'Robot arms, humanoids and mobile robots on this site.' })}
-${kpi({ id: 'flW', k: 'Working now', v: num(working), sub: `of ${num(robs.length)} ${pl(robs.length, 'robot', 'robots')}`, how: 'Robots running a program or a task at the last reading.' })}
+${kpi({ id: 'flW', k: 'Working now', v: __WORKSPACES__ && nQuiet === robs.length ? 'Not known' : num(working), sub: `of ${num(robs.length)} ${pl(robs.length, 'robot', 'robots')}${__WORKSPACES__ && nQuiet && nQuiet < robs.length ? `, ${num(nQuiet)} not known` : ''}`, how: 'Robots running a program or a task at the last reading.' })}
 ${kpi({ id: 'flU', k: 'Utilisation, 7 days', v: pc(G.utilisation), how: esc(HEADLINE.utilisation.how) })}
-${kpi({ id: 'flH', k: 'Needs attention', v: num(nAct + nWatch), sub: nAct ? `<span class="stat act">${mark('act')}${nAct} act now</span>` : nWatch ? `<span class="stat watch">${mark('watch')}${nWatch} to watch</span>` : learning ? `<span class="stat">${mark('learning')}Learning until ${esc(dShort(Math.max(...robs.map(r => r.learnUntil || 0))))}</span>` : `<span class="stat ok">${mark('ok')}${only ? 'At its normal' : 'All at their normal'}</span>`, how: 'Robots and machines with a finding to act on or watch.' })}</div>${H.unreadNote(G)}`;
-  H.page(`${H.pageHead({ title: 'Fleet', lead: fLead, sub: 'Every robot and machine on the site: what it is doing, where, and how it is.', actions: all.fleet ? '<a class="btn secondary" href="#/worklog">Work log</a>' : '' })}
+${kpi({ id: 'flH', k: 'Needs attention', v: num(nAct + nWatch), sub: nAct ? `<span class="stat act">${mark('act')}${nAct} act now</span>` : nWatch ? `<span class="stat watch">${mark('watch')}${nWatch} to watch</span>` : learning ? `<span class="stat">${mark('learning')}Learning until ${esc(dShort(Math.max(...robs.map(r => r.learnUntil || 0))))}</span>` : __WORKSPACES__ && nQuiet ? '<span class="muted">Found up to the last readings</span>' : `<span class="stat ok">${mark('ok')}${only ? 'At its normal' : 'All at their normal'}</span>`, how: 'Robots and machines with a finding to act on or watch.' })}</div>${H.unreadNote(G)}`;
+  H.page(`${H.pageHead({ title: 'Fleet', lead: fLead, sub: `Every robot and machine on the site: what it is doing, where, and how it is.${__WORKSPACES__ ? ` ${freshHtml(freshSite(all), { top: true })}` : ''}`, actions: all.fleet ? '<a class="btn secondary" href="#/worklog">Work log</a>' : '' })}
 ${small ? '' : figs}
 <div class="seg fltabs" id="fleetTabs" role="group" aria-label="Show a kind of equipment"></div>
 <div class="listbar"><label class="srch"><span class="vh">Search the fleet</span><input type="search" id="fleetQ" placeholder="Search by name, maker or area" value="${esc(fleetView.q)}"></label>
@@ -620,8 +622,8 @@ function financialsPage() {
     return `<svg class="wfall" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Projected: ${esc(H.eur(inv))} invested is paid back in about ${pb.toFixed(1)} years at ${esc(H.eur(yr))} a year"><line class="g" x1="${L}" x2="${W - 16}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/><text class="ax" x="${L - 6}" y="${(y(0) + 4).toFixed(1)}" text-anchor="end">€0</text><text class="ax" x="${L - 6}" y="${(y(-inv) + 4).toFixed(1)}" text-anchor="end">−${esc(H.eur(inv))}</text>${ticks}<polyline class="payl" points="${pts}"/>${pb <= years ? `<line class="payx" x1="${x(pb).toFixed(1)}" x2="${x(pb).toFixed(1)}" y1="${T}" y2="${(Hh - B).toFixed(1)}"/><text class="wfv b" x="${(x(pb) + 6).toFixed(1)}" y="${T + 12}">Paid back, year ${pb.toFixed(1)}</text>` : ''}</svg>`; })();
   const early = tooNew(E), dd = dataDays();
   const fiLead = `${dd < 6.9 ? `In its first ${dd < 1.5 ? `${Math.max(1, Math.round(dd * 24))} hours` : `${Math.round(dd)} days`} the` : 'This week the'} ${pl(all.rows.length, 'robot', 'robots')} ${net >= 0 ? `saved an estimated ${H.eur(net)}: ${H.eur(c.labourEur)} of labour, less ${H.eur(c.cost)} to own and run` : `cost an estimated ${H.eur(-net)} more than ${pl(all.rows.length, 'it', 'they')} saved: ${H.eur(c.cost)} to own and run, against ${H.eur(c.labourEur)} of labour`}.`;
-  H.page(`${H.pageHead({ title: 'Financials', lead: fiLead, sub: 'What the robots cost to own and run, what they save, and when they pay for themselves. Each figure says whether it is measured, calculated, estimated or projected. What each order made is on <a href="#/profit">Profit</a>.' + (shareNote(c.per) && ` ${shareNote(c.per)}`), actions: '<a class="btn secondary" href="#/money">Enter your prices</a>' })}
-<p class="fsec">Measured, last 7 days</p>
+  H.page(`${H.pageHead({ title: 'Financials', lead: fiLead, sub: 'What the robots cost to own and run, what they save, and when they pay for themselves. ' + (__WORKSPACES__ ? 'A figure that is estimated or predicted says so.' : 'Each figure says whether it is measured, calculated, estimated or projected.') + ' What each order made is on <a href="#/profit">Profit</a>.' + (shareNote(c.per) && ` ${shareNote(c.per)}`), actions: '<a class="btn secondary" href="#/money">Enter your prices</a>' })}
+<p class="fsec">${evWords('Measured, last 7 days')}</p>
 <div class="kpis">${kpi({ id: 'fRun', k: 'Running hours', v: `${num(runH)} h`, sub: basis('measured'), how: 'Hours the robots were working, from their own data.' })}
 ${kpi({ id: 'fKwh', k: 'Power used', v: `${num(kwh)} kWh`, sub: basis('measured'), how: 'Energy the robots drew.' })}
 ${kpi({ id: 'fDone', k: 'Tasks and cycles', v: num(c.done), sub: basis('measured'), how: 'Work completed, counted by the robots.' })}</div>
@@ -630,7 +632,7 @@ ${kpi({ id: 'fDone', k: 'Tasks and cycles', v: num(c.done), sub: basis('measured
 ${kpi({ id: 'fTask', k: 'Cost per task', v: eur2(c.perTask), sub: basis('estimated'), how: 'Cost over tasks and cycles done.' })}
 ${kpi({ id: 'fSave', k: 'Labour saved, 7 days', v: H.eur(c.labourEur), sub: `${basis('estimated')} ${num(c.labourH)} h`, how: `Running hours times the share of a person's work each robot does, at €${labourRate()} an hour.` })}
 ${kpi({ id: 'fNet', k: 'Net saving, 7 days', v: H.eur(net), sub: basis('estimated'), how: 'Labour saved less the cost.' })}</div>
-<p class="fsec">Projected</p>
+<p class="fsec">${__WORKSPACES__ ? 'Predicted' : 'Projected'}</p>
 ${E.per.length ? `<div class="kpis">${kpi({ id: 'fYear', k: 'Cash freed a year', v: eurS(E.cash), sub: basis('projected'), how: 'This week\'s labour value less upkeep, software, power and finance, for a year, if the robots keep running as they did. Before depreciation, so it is what pays back the capital.' })}
 ${kpi({ id: 'fPay', k: 'Payback', v: yrs(E.payback), sub: basis('projected'), how: `${H.eur(E.capital)} invested (price plus installation), paid back by the cash freed a year.` })}</div>` : `<p class="result">${early}</p>`}
 <div class="cards c2"><div><h2>Where the cost goes, 7 days</h2>${brk}<p class="small muted cardfoot">Largest first. Owning and upkeep from ${c.per.some(x => x.typical.price) ? 'the typical prices below until you enter your own on <a href="#/money">Money</a>' : 'the figures entered on <a href="#/money">Money</a>'}; power from measured energy at your tariff.</p></div>
@@ -656,7 +658,7 @@ function econHtml(all, E, EO) {
   const scen = Object.entries(SCENARIOS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
   return `<p class="sechead" id="econHead" role="heading" aria-level="2">Asset economics, a year</p>
 <p class="small muted">Each robot's last 7 days scaled to a year: what it cost to put in, what it costs a year, the labour its work stands for, and its return. ${basis('estimated')} until you enter your own prices; the year ahead is ${basis('projected')}.${E.young.length ? ` ${tooNew(E)}` : ''}</p>
-<div class="cards c1"><div><h2>For managers</h2><ul class="ablocks">${exec.map(x => `<li>${atag(x.k)}<span>${x.href ? `<a href="${x.href}">${esc(x.t)}</a>` : esc(x.t)}</span></li>`).join('')}</ul></div></div>
+<div class="cards c1"><div><h2>For managers</h2><ul class="ablocks">${exec.map(x => `<li>${ptag(x.k)}<span>${x.href ? `<a href="${x.href}">${esc(x.t)}</a>` : esc(x.t)}</span></li>`).join('')}</ul></div></div>
 <div class="kpis">${kpi({ id: 'eCap', k: 'Capital invested', v: H.eur(E.capital), sub: basis('estimated'), how: 'Price plus installation, every robot.' })}
 ${kpi({ id: 'eRet', k: 'Annual return', v: eurS(E.ret), sub: basis('projected'), how: 'Labour value less depreciation, finance, upkeep, software and power, for a year.' })}
 ${kpi({ id: 'eRoi', k: 'ROI a year', v: E.roi != null ? pc(E.roi) : 'n/a', sub: basis('projected'), how: 'Annual return over the capital invested.' })}
@@ -683,7 +685,7 @@ function econInit(all, E, EO) {
     const S = sensitivity(R.after.per.map(x => x.row), EO), b = R.before, a = R.after;
     const line = (k, label, fmt) => `<tr><td>${label}</td><td class="n">${fmt(b[k])}</td><td class="n">${fmt(a[k])}</td><td class="n">${b[k] != null && a[k] != null ? `${a[k] - b[k] > 0 ? '+' : a[k] - b[k] < 0 ? '−' : ''}${fmt(Math.abs(a[k] - b[k]))}` : 'n/a'}</td></tr>`;
     const money = v => v == null ? 'n/a' : H.eur(v), units = v => num(v), y1 = v => v == null ? 'n/a' : v.toFixed(1), p0 = v => v == null ? 'n/a' : pc(v);
-    out.innerHTML = `<p class="small"><span class="basis b-projected">Projected, hypothetical</span> ${esc(R.label)}: ${R.invest ? `about ${H.eur(R.invest)} up front` : 'nothing to buy'}. Typical prices unless you entered your own.</p>
+    out.innerHTML = `<p class="small"><span class="basis b-projected">${evWords('Projected, hypothetical')}</span> ${esc(R.label)}: ${R.invest ? `about ${H.eur(R.invest)} up front` : 'nothing to buy'}. Typical prices unless you entered your own.</p>
 <div class="cards c2"><div><div class="tablewrap"><table class="ftable"><thead><tr><th>A year</th><th class="n">Now</th><th class="n">After</th><th class="n">Difference</th></tr></thead><tbody>${line('capital', 'Capital invested', money)}${line('cost', 'Cost a year', money)}${line('units', 'Units a year', units)}${line('ret', 'Annual return', money)}${line('roi', 'ROI', p0)}${line('payback', 'Payback, years', y1)}</tbody></table></div></div>
 <div><p class="fsec">If an input is 20% off (ROI after the decision)</p><ul class="dbars sens">${S.rows.map(r => { const lo = (r.lo ?? 0) - (S.base.roi ?? 0), hi = (r.hi ?? 0) - (S.base.roi ?? 0), m = Math.max(1e-9, ...S.rows.flatMap(x => [Math.abs((x.lo ?? 0) - (S.base.roi ?? 0)), Math.abs((x.hi ?? 0) - (S.base.roi ?? 0))]));
       const neg = Math.min(lo, hi), pos = Math.max(lo, hi); return `<li><span>${esc(r.label)}</span><span class="dneg">${neg < 0 ? `<i style="width:${(-neg / m * 100).toFixed(1)}%"></i>` : ''}</span><span class="dpos">${pos > 0 ? `<i style="width:${(pos / m * 100).toFixed(1)}%"></i>` : ''}</span><b>${p0(r.lo)} to ${p0(r.hi)}</b></li>`; }).join('')}</ul>
@@ -811,7 +813,7 @@ function mapPlan(all, size) {
     word: mapView.by === 'status' ? Object.fromEntries(rows.map(r => [r.id, r.status && r.status !== 'Working' ? r.status : ''])) : {},
     flow: planFlow(all), routes: planRoutes(all), reach: planReach(all), off: [...layersOff] });
 }
-const mapFloor = (all, size) => floorView(mapItems(all).layout, { ...size, issues: floorIssues(all), sel: mapView.sel, names: allNames(all), label: 'Factory floor' });
+const mapFloor = (all, size) => floorView(mapItems(all).layout, { ...size, issues: floorIssues(all), sel: mapView.sel, names: allNames(all), label: 'Factory floor', ...(__WORKSPACES__ && { notes: quietNotes(all, mapItems(all).layout.items) }) });
 // The key: the marks by shape, then what the drawing itself uses: a picture of each kind on the floor, or the plan's
 // colours and lines.
 const KEY_KINDS = [['arm', 'Robot arm'], ['amr', 'Mobile robot'], ['humanoid', 'Humanoid'], ['machine', 'Machine']];
@@ -852,17 +854,19 @@ function layerBar(all) {
   return `<div class="maplayers" role="group" aria-labelledby="mlLab"><span class="vlab" id="mlLab">Show</span>${LAYERS.filter(([k]) => n[k] !== 0).map(([k, w]) => `<button type="button" class="mlayer" data-layer="${k}" aria-pressed="${layerOn(k)}">${w}${n[k] ? `<span class="mlcount">${n[k]}</span>` : ''}</button>`).join('')}</div>`;
 }
 // The panel for the selected robot or machine: what it is doing and how it is, with a link to its record.
+// Who has stopped sending, for a line that would else call them fine.
+const quietOf = all => { const q = [...all.rows, ...all.machines].filter(r => r.fresh?.old); return q.length === 1 ? esc(q[0].notNow) : `${num(q.length)} robots and machines are not sending, so how they are now is not known.`; };
 function mapPanel(all, sel = mapView.sel) {
   const r = [...all.rows, ...all.machines].find(x => x.id === sel);
   if (!r) {
     const names = allNames(all), list = floorIssues(all), item = i => `<li><button type="button" class="nyi" data-pick="${esc(i.subject)}">${mkSvg(i.sev)}<span><b>${esc(names[i.subject] || i.name)}</b><span>${esc(i.says)}</span><span class="small muted">${esc(i.fact)}</span></span><span class="vh">, ${{ crit: 'Act now', warn: 'Watch', attn: 'Service due' }[i.sev]}</span></button></li>`;
     const few = mapView.more ? list : list.slice(0, list.length > 7 ? 6 : 7), rest = list.length - few.length;
-    return `<h2>Needs you</h2>${list.length ? `<ul class="nylist">${few.map(item).join('')}</ul>${rest ? `<p><button type="button" class="linkbtn" id="mapMore">Show ${num(rest)} more</button></p>` : ''}` : learnNote(all.rows) ? `<p class="small">${learnNote(all.rows)}</p>` : `<p><span class="lvl ok">${mark('ok')}OK</span> Every robot and machine is at its normal.</p>`}
+    return `<h2>Needs you</h2>${list.length ? `<ul class="nylist">${few.map(item).join('')}</ul>${rest ? `<p><button type="button" class="linkbtn" id="mapMore">Show ${num(rest)} more</button></p>` : ''}` : learnNote(all.rows) ? `<p class="small">${learnNote(all.rows)}</p>` : __WORKSPACES__ && [...all.rows, ...all.machines].some(r => !healthKnown(r) || r.fresh?.old) ? `<p>No problem was found up to the last readings. ${quietOf(all)}</p>` : `<p><span class="lvl ok">${mark('ok')}OK</span> Every robot and machine is at its normal.</p>`}
 <p class="small muted">Select one here or on the map to see what it is doing and how it is.</p>`;
   }
   const f = (r.findings || []).filter(x => x.level === 'act' || x.level === 'watch'), { item, step, html } = stepOn(r.id, r.href);
   return `<h2 tabindex="-1">${esc(r.name)}</h2><p class="small muted">${esc(r.kind === 'machine' ? 'Machine' : KINDS[r.kind])}${r.maker ? `, ${esc([r.maker, r.model].filter(Boolean).join(' '))}` : ''}${simTag(r)}</p>
-<dl class="pdl"><dt>Now</dt><dd>${r.status ? doing(r.status) : '<span class="muted">n/a</span>'}${r.task ? `<span class="small muted">${esc(r.task)}</span>` : ''}</dd>
+${__WORKSPACES__ ? `<p class="small">${freshHtml(r.fresh)}</p>` : ''}<dl class="pdl"><dt>Now</dt><dd>${__WORKSPACES__ && r.word ? doing(r.word) : r.status ? doing(r.status) : '<span class="muted">n/a</span>'}${r.task && !(__WORKSPACES__ && r.word) ? `<span class="small muted">${esc(r.task)}</span>` : ''}</dd>
 <dt>Area</dt><dd>${esc(r.area || r.home || 'n/a')}</dd>
 ${r.battery != null ? `<dt>Battery</dt><dd>${Math.round(r.battery)}%</dd>` : ''}
 <dt>Utilisation, 7 days</dt><dd>${pc(r.utilisation)}</dd>
@@ -903,7 +907,7 @@ ${plan ? `<div class="vgroup"><span class="vlab" id="vlBy">Colour by</span><div 
   const mpLead = mapView.edit ? '' : `${nwc(robs)} ${pl(robs, 'robot', 'robots')}${machs ? ` and ${nw(machs)} ${pl(machs, 'machine', 'machines')}` : ''} in ${nw(ar.length)} ${pl(ar.length, 'area', 'areas')}.`;
   // The drawing in the box: made for the width the box had, then fitted to the one it has (fitFloor).
   const still = view === 'painting', size = floorSize(document.getElementById('mapPlan')), draw = z => (plan ? mapPlan(all, z) : mapFloor(all, z));
-  H.page(`${H.pageHead({ title: 'Map', lead: mpLead, sub: mapView.edit ? 'Draw your floor: the areas, and where each arm and machine stands. The plan updates as you type.' : '', actions: tabs })}
+  H.page(`${H.pageHead({ title: 'Map', lead: mpLead, sub: mapView.edit ? 'Draw your floor: the areas, and where each arm and machine stands. The plan updates as you type.' : __WORKSPACES__ ? freshHtml(freshSite(all), { top: true }) : '', actions: tabs })}
 ${mapView.edit ? '' : summary}
 <div class="planwrap${mapView.edit ? ' editing' : ''}"><div class="mapcol">${plan && !mapView.edit ? layerBar(all) : ''}<div class="mapwrap" id="mapPlan">${still ? stillMap(mapItems(all).layout, { issues: floorIssues(all), sel: mapView.sel, names: allNames(all), label: 'Factory floor' }) : draw(size)}</div>
 ${mapView.edit ? '' : mapKey(all, view)}${mapNote(all, view)}</div><div class="mpanel${mapView.edit ? '' : ' nymargin'}" id="mapPanel" role="region" aria-label="${mapView.edit ? 'Edit the floor plan' : 'Needs you and details'}" aria-live="polite">${mapView.edit ? mapEditor(all) : mapPanel(all)}</div></div>
@@ -1016,7 +1020,7 @@ function definitionsPage() {
 ${groups.map(g => `<div class="cards c1"><div><h2>${g}</h2><div class="tablewrap"><table class="ftable stack-sm deftable"><thead><tr><th>Metric</th><th>What it measures</th><th>How it is worked out</th><th>Unit</th><th>Data</th><th>Levels</th><th>Basis</th></tr></thead><tbody>
 ${Object.entries(METRIC_DEFS).filter(([, d]) => d.group === g).map(([k, d]) => `<tr id="m-${k}"><th scope="row" data-label="Metric">${esc(d.name)}</th><td data-label="What it measures">${esc(d.what)}${d.not ? `<span class="small muted"> ${esc(d.not)}</span>` : ''}</td><td data-label="How">${esc(d.how)}</td><td data-label="Unit">${esc(d.unit)}</td><td data-label="Data">${esc(d.source)}</td><td data-label="Levels">${d.levels.map(l => LV[l]).join(', ')}</td><td data-label="Basis">${basis(d.basis)}</td></tr>`).join('')}
 </tbody></table></div></div></div>`).join('')}
-<p class="small muted">Measured: read from the robot or machine. Calculated: arithmetic on measured records. Estimated: uses an assumption, such as a typical price. Projected: scaled forward in time. A line's figure is its assets' records added up, and its output is counted at its last asset.</p>
+<p class="small muted">${__WORKSPACES__ ? 'Observed: read from the robot or machine, or entered by a person. Calculated: arithmetic on observed records.' : 'Measured: read from the robot or machine. Calculated: arithmetic on measured records.'} Estimated: uses an assumption, such as a typical price. ${evWords('Projected:')} scaled forward in time. A line's figure is its assets' records added up, and its output is counted at its last asset.</p>
 <p class="small muted"><span class="basis b-note">Note</span> In George's answers, a line tagged Note quotes the site's factory notes (a goal, a known problem or a decision) with who wrote it and when. It is what a person wrote, not a figure Halberd measured. Goals are compared with the last 7 days of data; for a figure that adds up, such as output or downtime, a goal "a day" is compared with the daily average.</p>`, 'intelligence');
   const t = location.hash.split('#')[2]; if (t) document.getElementById(t)?.scrollIntoView();
 }

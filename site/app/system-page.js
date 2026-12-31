@@ -35,7 +35,7 @@ const TODO = [
   { id: 'c', level: 'info', title: 'Move one job to the night shift', why: 'The night shift runs at 41%; the day shift at 92%', prov: 'suggestion',
     rec: [['From', 'Day shift'], ['To', 'Night shift'], ['Gain', 'About 2 hours a day, example'], ['Needs', 'Your approval']],
     links: [['Schedule', 'Next week'], ['Robots', 'Example arms A and B'], ['Based on', '6 weeks of shift data']], act: 'Review the change' }];
-const PROV = { observed: 'Observed', simulated: 'Simulated', predicted: 'Predicted', suggestion: 'Suggestion' };
+const PROV = { observed: 'Observed', simulated: 'Simulated', predicted: 'Predicted', suggestion: __WORKSPACES__ ? 'Recommended' : 'Suggestion' };
 
 const swatch = ([n, t, u = '']) => `<li><i style="background:var(${t})"></i><span><b>${n}</b> <code>${t}</code>${u && `<br>${u}`}</span></li>`;
 const swatches = list => `<ul class="swatches">${list.map(swatch).join('')}</ul>`;
@@ -83,7 +83,7 @@ ${part('Status', 'Status', 'One set of marks on every page. Health has a shape; 
 ${part('Prov', 'Where a figure comes from', 'Said beside the figure, each kind with its own mark.', `<dl class="v-record"><dt><span class="prov observed">Observed</span></dt><dd>Read from a robot, machine or system the site connected.</dd>
 <dt><span class="prov simulated">Simulated</span></dt><dd>Made by the demo or a what-if. Never mixed with observed data.</dd>
 <dt><span class="prov predicted">Predicted</span></dt><dd>Worked out from the trend. Shows its basis and how sure it is.</dd>
-<dt><span class="prov suggestion">Suggestion</span></dt><dd>Something Halberd’s rules propose. Gives its reasons and waits for a person.</dd></dl>`)}
+<dt><span class="prov suggestion">${PROV.suggestion}</span></dt><dd>Something Halberd’s rules propose. Gives its reasons and waits for a person.</dd></dl>`)}
 
 ${part('Fig', 'Figures', 'One row at the top of a page, four or five of them: the number, what it is, then how it stands. Hairlines between, no boxes.', kpis([
     kpi({ id: 'dsK1', k: 'Parts made', v: '30,046', sub: '4% more than the week before', how: 'Example value.' }), kpi({ id: 'dsK2', k: 'Uptime, 7 days', v: '91%', sub: 'Same as the week before', sig: 'ok', how: 'Example value.' }),

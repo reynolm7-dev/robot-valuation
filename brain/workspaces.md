@@ -13,3 +13,6 @@ Command, Work, Site and Infrastructure. Built with `HALBERD_WORKSPACES=1`, off b
 - The Inbox is `inbox-view.js`: short rows, with each item's full Tasks row in the side panel, so `tasks-page.js` binds both. Look rows up by `.ib-row`: the open item's id is on the page twice.
 - An item that has gone must leave the address too, or Undo brings it back with its panel open.
 - What the header's count needs is start-up code. Keep it in a module that imports nothing large (`inbox-jobs.mjs`), and measure the off build after every slice: it must match `main`.
+- How fresh a reading is comes from `monitor/freshness.mjs` only. Pages use `fresh.js`; never compare a reading with the newest one on the site, or a lone silent robot looks fine.
+- A check that ages readings must move the times inside each summary as well as its period, or records show the old clock.
+- When the shared file passes 60 KB, give a module its own file with `APART` in `tools/build-site.mjs`. Measure requests too: a module that imports others adds several.

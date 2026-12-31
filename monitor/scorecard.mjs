@@ -152,12 +152,14 @@ export function signedOff(signoffs = [], from, to) {
 export const STATES = {
   running: 'Running', idle: 'Switched on, not running', stopped: 'Safety stop', off: 'Switched off', nodata: 'No data',
 };
-export function robotState(r, now) {
+// fresh: how fresh its readings are by the one rule (freshness.mjs), where the page uses it: then its words are said.
+export function robotState(r, now, fresh = null) {
   const h = (r.hours || []).at(-1);
-  if (!h) return { state: 'nodata', label: STATES.nodata, data: 'missing', at: null };
+  if (!h) return { state: 'nodata', label: fresh?.word || STATES.nodata, data: 'missing', at: null };
   const at = Date.parse(h.periodTo || h.periodFrom) / 1000, age = now - at;
   const data = age <= 2 * HOUR ? 'live' : age <= 24 * HOUR ? 'stale' : 'missing';
-  if (data === 'missing') return { state: 'nodata', label: STATES.nodata, data, at };
+  if (fresh && (fresh.old || fresh.state === 'closed')) return { state: 'nodata', label: fresh.word, data: fresh.state === 'delayed' ? 'stale' : fresh.old ? 'missing' : 'closed', at };
+  if (data === 'missing' && !fresh) return { state: 'nodata', label: STATES.nodata, data, at };
   const s = h.summary || {};
   const state = !s.poweredMinutes ? 'off' : (s.productiveShare || 0) >= 0.5 ? 'running' : (s.stops || []).length ? 'stopped' : 'idle';
   return { state, label: STATES[state], data, at };

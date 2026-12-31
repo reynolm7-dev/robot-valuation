@@ -14,9 +14,12 @@ import { humanoid, amr } from './fleet-art.js';
 import { machineDrawing } from './machine-art.js';
 import { STATES, daysOf, dayOf, eventsIn, firstPart } from './engine/workspace.js';
 import { esc } from './api.js';
+import { clockFrom } from './engine/freshness.js';
 
 const DAY = 86400;
 const LV = { ok: 'At its normal', watch: 'Watch', act: 'Act now' };
+// A part whose readings have stopped was at its normal; whether it still is isn't known.
+const lvOf = (m, l) => __WORKSPACES__ && m.old && l === 'ok' ? 'At its normal at the last reading' : LV[l];
 const VIEWS = [['machine', 'Machine'], ['day', 'Day'], ['record', 'Record']];
 // Per robot: the part selected and the day shown, so moving between the views keeps them.
 const memo = new Map();
@@ -66,7 +69,7 @@ function calloutsSvg(m, D, selKey) {
     for (const x of list) {
       const { p } = x, [ax, ay] = x.at, lx = s === 'l' ? 14 : D.W - 14, ex = s === 'l' ? 190 : D.W - 190, anchor = s === 'l' ? 'start' : 'end';
       const sel = p.key === selKey, hatch = p.level === 'act';
-      const say = `${p.name}: ${fmt(p, p.level !== 'ok' ? p.worst : p.now)}${p.level !== 'ok' ? `, ${LV[p.level].toLowerCase()}` : ''}`;
+      const say = `${p.name}: ${fmt(p, p.level !== 'ok' ? p.worst : p.now)}${p.level !== 'ok' ? `, ${lvOf(m, p.level).toLowerCase()}` : ''}`;
       out.push(`<g class="ws-call lv-${p.level}${sel ? ' on' : ''}" data-part="${esc(p.key)}" tabindex="0" role="button" aria-pressed="${sel}" aria-label="${esc(say)}">
 <path class="ws-ldr" d="M${ax.toFixed(1)} ${ay.toFixed(1)} L${ex} ${x.ly.toFixed(1)} L${lx + (s === 'l' ? 0 : 0)} ${x.ly.toFixed(1)}"/>
 ${hatch ? `<circle class="ws-hatch" cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="15"/>` : ''}<circle class="ws-ring" cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="${hatch ? 15 : 10}"/>
@@ -104,7 +107,7 @@ function readoutHtml(m, p) {
   return `<p class="ws-rk">${esc(p.what)}${m.sim ? ' <span class="prov simulated">Simulated</span>' : ''}</p>
 <h2 class="ws-rh">${esc(p.name)}</h2>
 <p class="ws-rv"><b>${esc(fmt(p, p.now))}</b>${p.normal != null ? `<span>normal ${esc(fmt(p, p.normal))}${off != null && Math.abs(off) >= 0.01 ? `, ${off > 0 ? '+' : '−'}${Math.abs(Math.round(off * 100))}%` : ''}</span>` : ''}</p>
-<p><span class="lvl ${p.level}">${LV[p.level]}</span> <span class="small">${esc(why)}</span></p>
+<p><span class="lvl ${p.level}">${lvOf(m, p.level)}</span> <span class="small">${esc(why)}</span></p>
 ${p.temp != null ? `<p class="small">Hottest this hour: <b>${esc(fmt({ unit: '°C', digits: 0 }, p.temp))}</b>, against a limit of ${p.tempLimits?.[1] ?? 70} °C.</p>` : ''}
 ${partHistory(p, m.dayStartOf)}
 ${p.advice ? `<p class="ws-note"><i>${esc(p.advice)}</i></p>` : ''}
@@ -114,7 +117,7 @@ function machineView(m, st) {
   const D = drawingOf(m), sel = m.parts.find(p => p.key === st.part) || firstPart(m.parts);
   if (sel) st.part = sel.key;
   const fig = D ? `<figure class="ws-draw"><div class="iso ws-ink">${k.figureSvg({ width: D.W, height: D.H, label: `${m.name}, drawn, with ${m.parts.length} parts and their readings`, body: [D.svg, calloutsSvg(m, D, st.part)] }).replace('role="img"', 'role="group"')}</div>
-<figcaption class="small">${esc(m.drawNote || 'A drawing of the kind of machine, not of this one.')} ${m.sim ? 'Readings are simulated.' : `Latest reading ${esc(clock(m.parts[0]?.points.at(-1)?.[0] || 0, m.tz))}.`}</figcaption></figure>` : '';
+<figcaption class="small">${esc(m.drawNote || 'A drawing of the kind of machine, not of this one.')} ${m.sim ? 'Readings are simulated.' : `Latest reading ${esc(__WORKSPACES__ ? clockFrom(m.parts[0]?.points.at(-1)?.[0] || 0, Date.now() / 1000, m.tz) : clock(m.parts[0]?.points.at(-1)?.[0] || 0, m.tz))}.`}</figcaption></figure>` : '';
   return `<div class="ws-machine${D ? '' : ' nodraw'}">${fig}<div class="ws-read" id="wsRead" role="region" aria-label="The part you pick" aria-live="polite">${readoutHtml(m, sel)}</div></div>
 ${m.parts.length && !D ? `<ul class="ws-plist">${m.parts.map(p => `<li><button type="button" class="ws-pb lv-${p.level}" data-part="${esc(p.key)}" aria-pressed="${p.key === st.part}">${esc(p.name)} <b>${esc(fmt(p, p.now))}</b></button></li>`).join('')}</ul>` : ''}
 ${m.suggestHtml ? m.suggestHtml() : ''}

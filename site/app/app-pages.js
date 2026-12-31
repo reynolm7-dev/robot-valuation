@@ -42,9 +42,10 @@ import { HEADLINE, METRICS, STATES, fleetTally, headline, change, signedOff, rob
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machineSections, machineLevel, machineNote } from './machines-ui.js';
 import { armParts, armSlots, armEvents, machineParts, machineSlots, machineEvents } from './engine/workspace.js';
-import { agentKit, learnNote, moneyFigs, ownCosts, basis, siteInbox, stepOn, whatHtml, pressStep, ifHere } from './command.js';
+import { agentKit, learnNote, moneyFigs, ownCosts, basis, evWords, siteInbox, stepOn, whatHtml, pressStep, ifHere } from './command.js';
 import { profileHtml } from './profile.js';
 import { findItem, itemOn, itemFor } from './engine/inbox.js';
+import { freshHours, freshHtml, freshSays } from './fresh.js';
 import { nextStep } from './engine/nextstep.js';
 import { art } from './art.js';
 import { doing } from './marks.js';
@@ -354,10 +355,12 @@ async function robotPage(serial, sub) {
   const a = analysis(r);
   const spec = esc([r.robot?.model, r.serial && `serial ${r.serial}`, r.robot?.software].filter(Boolean).join(', '));
   const acts = `<a class="btn secondary" href="${base}/timeline">Comment</a>${a?.stops?.length ? `<a class="btn secondary" href="${base}/faults">Note a cause</a>` : ''}`;
-  const lvl = a?.now ? worst(a.findings) : 'learning';
+  const lvl = a?.now ? worst(a.findings) : 'learning', heard = __WORKSPACES__ ? freshHours(r.hours) : null;
+  // Readings that stopped can't call a robot fine. A problem already found still stands.
+  const unsure = __WORKSPACES__ && heard.old && lvl !== 'act' && lvl !== 'watch';
   const N = art.headStep(r.serial, base);
-  const head = `${pageHead({ back: ['#/fleet', 'Fleet'], title: nameOf(r), lead: N.lead, sub: spec, actions: `${N.html}${acts}`,
-    status: a?.now ? `<span class="badge lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}</span>` : '<span class="badge lvl learning">Learning</span>' })}${N.what}`;
+  const head = `${pageHead({ back: ['#/fleet', 'Fleet'], title: nameOf(r), lead: N.lead, sub: __WORKSPACES__ ? `${spec}. ${freshHtml(heard, { top: true })}` : spec, actions: `${N.html}${acts}`,
+    status: __WORKSPACES__ && unsure ? '<span class="badge muted">Not known</span>' : a?.now ? `<span class="badge lvl ${lvl}">${mark(lvl)} ${LEVEL[lvl]}</span>` : '<span class="badge lvl learning">Learning</span>' })}${N.what}`;
   const site = state.site, j = a?.charts?.joint ?? 0;
   const rep = a?.now ? repeatedLines(a.stops) : [];
   const reports = state.data.reports.filter(x => reportRobot(x) === r.serial);
@@ -396,10 +399,10 @@ ${(() => { const dn = insightsOf(r)?.down; return dn ? `<h2>Where the time went<
     records: () => `<h2>Weekly reports</h2>
 ${reports.length ? `<ul>${reports.slice(0, 6).map(x => `<li><a href="#/report/${encodeURIComponent(x.id)}">${x.soFar ? 'This week so far' : `Week to ${esc(isoDay(x.week_ending))}`}</a></li>`).join('')}</ul>` : '<p class="muted">The first weekly report arrives after a full week.</p>'}`,
   };  const W = wsParts(r), live = !!a?.now; let sg = null;
-  const m = { id: r.serial, kind: 'arm', name: nameOf(r), base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: art.dayStartIn(site.timezone),
+  const m = { id: r.serial, kind: 'arm', name: nameOf(r), base, old: __WORKSPACES__ && heard.old, sim: !!state.data.demo, tz: site.timezone, dayStartOf: art.dayStartIn(site.timezone),
     parts: W.parts, slots: W.slots, events: W.events, workWord: 'Producing', makerNote: makerNote(r.robot?.model),
     drawNote: 'A drawing of a six-joint arm of this kind, not a picture of this one.',
-    lead: N.lead ? '' : !live ? 'Still learning this robot\'s normal.' : lvl === 'ok' ? 'Nothing needs attention this week.' : `${a.findings.filter(f => f.level === lvl).map(f => esc(sayCheck(f))).slice(0, 2).join('. ')}.`,
+    lead: N.lead ? '' : !live ? 'Still learning this robot\'s normal.' : lvl === 'ok' ? __WORKSPACES__ && unsure ? `No problem was found up to the last reading. ${esc(freshSays(nameOf(r), heard))}` : 'Nothing needs attention this week.' : `${a.findings.filter(f => f.level === lvl).map(f => esc(sayCheck(f))).slice(0, 2).join('. ')}.`,
     suggestHtml: () => (sg = suggestBlock(r.serial, 'robot', N.solid)).html,
     machineHtml: () => live ? `<h2 class="ws-h2">How it is this week</h2>${body.health()}` : learning,
     dayHtml: () => live ? `<h2 class="ws-h2">This week by shift</h2>${body.production()}<h2 class="ws-h2">Over the weeks</h2>${body.profile()}` : '',
@@ -497,9 +500,9 @@ function machineRoute(id, sub) {
   let sg = null;
   const l = machineLevel(a), kind = MACHINE_KINDS[M.machine.kind]?.label || M.machine.kind;
   const N = art.headStep(`m:${id}`, base);
-  const head = `${pageHead({ back: ['#/fleet', 'Fleet'], title: M.machine.name, lead: N.lead, sub: esc([kind, M.machine.model].filter(Boolean).join(', ')), actions: N.html,
-    status: `<span class="badge lvl ${l}">${mark(l)} ${LEVEL[l] || 'Learning'}</span>` })}${N.what}`;
-  const m = { id: `m:${id}`, kind: 'machine', machine: M.machine, name: M.machine.name, base, sim: !!state.data.demo, tz: site.timezone, dayStartOf: art.dayStartIn(site.timezone),
+  const head = `${pageHead({ back: ['#/fleet', 'Fleet'], title: M.machine.name, lead: N.lead, sub: `${esc([kind, M.machine.model].filter(Boolean).join(', '))}${__WORKSPACES__ ? `. ${freshHtml(freshHours(M.hours), { top: true })}` : ''}`, actions: N.html,
+    status: __WORKSPACES__ && l !== 'act' && l !== 'watch' && freshHours(M.hours).old ? '<span class="badge muted">Not known</span>' : `<span class="badge lvl ${l}">${mark(l)} ${LEVEL[l] || 'Learning'}</span>` })}${N.what}`;
+  const m = { id: `m:${id}`, kind: 'machine', machine: M.machine, name: M.machine.name, base, old: __WORKSPACES__ && freshHours(M.hours).old, sim: !!state.data.demo, tz: site.timezone, dayStartOf: art.dayStartIn(site.timezone),
     parts: W.parts, slots: W.slots, events: W.events, workWord: 'Running',
     drawNote: `A drawing of a ${/^[A-Z]{2}/.test(kind) ? kind : kind.toLowerCase()} of this kind, not a picture of this one.`,
     lead: N.lead ? '' : !a?.now ? 'Still learning this machine\'s normal.' : l === 'ok' ? `Running normally: ${esc(machineNote(a))}.` : `Needs a look: ${esc(machineNote(a))}.`,
@@ -1704,10 +1707,10 @@ ${rows.map(({ f, r, c }) => `<tr><th scope="row"><a href="#/robot/${encodeURICom
 </table></div></div>
 <div><h2>How a repair is checked</h2>
 <dl class="defs">
-<dt>Halberd's check</dt><dd>Measured. The signal that raised the to-do, such as grip time, over the first 48 running hours after the fix, against the robot's own normal. It needs 24 running hours before it says anything.</dd>
+<dt>Halberd's check</dt><dd>${evWords('Measured.')} The signal that raised the to-do, such as grip time, over the first 48 running hours after the fix, against the robot's own normal. It needs 24 running hours before it says anything.</dd>
 <dt>Fixed, checked</dt><dd>The signal is back to normal. Better, still flagged means it came down but not all the way. Still high puts it back on the list of what needs you.</dd>
 <dt>Parts gained</dt><dd>Worked out from measured hours. Halberd compares the parts made in each producing hour after the fix with the producing hours before it, so time lost to something else, such as waiting for material, doesn't count for or against the fix.</dd>
-${ep ? `<dt>Worth</dt><dd>Worked out. Parts gained times what a part is worth (€${ep.toFixed(2)}, from Settings).</dd>` : ''}
+${ep ? `<dt>Worth</dt><dd>${evWords('Worked out.')} Parts gained times what a part is worth (€${ep.toFixed(2)}, from Settings).</dd>` : ''}
 </dl></div></div>`;
 }
 function moneyPage() {
@@ -1752,13 +1755,13 @@ ${state.robots.map(r => { const f = figs.robots?.[r.serial] || {}, s = esc(r.ser
 <p class="row cardfoot"><button>Save figures</button></p></form></div>
 <div><h2>How each number is worked out</h2>
 <dl class="defs">
-<dt>Running hours</dt><dd>Measured. The hours the robot's program was running, from its own hourly summaries.</dd>
-<dt>Labour saved</dt><dd>Worked out. Running hours times the people's work it does, times what an hour of that work costs.</dd>
-<dt>Energy</dt><dd>Worked out. The kWh the robot measured, times your electricity price.</dd>
+<dt>Running hours</dt><dd>${evWords('Measured.')} The hours the robot's program was running, from its own hourly summaries.</dd>
+<dt>Labour saved</dt><dd>${evWords('Worked out.')} Running hours times the people's work it does, times what an hour of that work costs.</dd>
+<dt>Energy</dt><dd>${evWords('Worked out.')} The kWh the robot measured, times your electricity price.</dd>
 <dt>Running costs</dt><dd>Upkeep, software and anything else a month, for the days in the period.</dd>
-<dt>Cash freed</dt><dd>Worked out. Labour saved, less energy and running costs. The price of the cell is not in it. <a href="#/financials">Financials</a> spreads that price over the robot's life and takes it off too.</dd>
-<dt>Cash freed a year</dt><dd>Projected. The cash freed in the period, scaled to 365 days. It assumes the robot keeps running as it did.</dd>
-<dt>Payback</dt><dd>Projected. What the cell cost over the cash freed a year. Once you enter the day it went in, Halberd shows how far along it is, taking it that the robot ran before as it does now.</dd>
+<dt>Cash freed</dt><dd>${evWords('Worked out.')} Labour saved, less energy and running costs. The price of the cell is not in it. <a href="#/financials">Financials</a> spreads that price over the robot's life and takes it off too.</dd>
+<dt>Cash freed a year</dt><dd>${evWords('Projected.')} The cash freed in the period, scaled to 365 days. It assumes the robot keeps running as it did.</dd>
+<dt>Payback</dt><dd>${evWords('Projected.')} What the cell cost over the cash freed a year. Once you enter the day it went in, Halberd shows how far along it is, taking it that the robot ran before as it does now.</dd>
 </dl></div></div>`, 'money', 'wide');
   if ($('toFigs')) $('toFigs').onclick = ev => { ev.preventDefault(); $('moneyFigs').scrollIntoView({ block: 'start' }); $('moneyForm').elements.labour.focus({ preventScroll: true }); };
   $('moneyDays').onchange = ev => { moneyView.days = ev.target.value === 'all' ? 'all' : +ev.target.value; moneyPage(); $('moneyDays').focus(); };
@@ -1778,7 +1781,7 @@ const mttrText = h => h.mttr != null ? `${(h.mttr / 60).toFixed(1)} min` : 'n/a'
 function scorecardPage(focus) {
   if (!state.robots.length) return page('<h1>Scorecard</h1><p>The scorecard starts once a robot has sent its first hour.</p>', 'reports');
   const days = scoreView.days, now = scoreFor(state.robots, days, 0, { factory: true }), nowT = state.data.demo ? dataEnd() : Date.now() / 1000;
-  const sts = state.robots.map(r => robotState(r, nowT)), cnt = k => sts.filter(x => x.state === k).length;
+  const sts = state.robots.map(r => robotState(r, nowT, __WORKSPACES__ ? freshHours(r.hours) : null)), cnt = k => sts.filter(x => x.state === k).length;
   const rows = state.robots.map(r => ({ r, h: scoreFor([r], days) }));
   const bar = (label, v, note) => `<div class="oeebar"><span>${esc(label)}</span><span class="track"><span style="width:${v == null ? 0 : Math.round(v * 100)}%"></span></span><b>${esc(pct(v))}</b><span class="small muted">${esc(note)}</span></div>`;
   const q = signedOff(state.data.settings.signoffs, dataEnd() - days * 86400, dataEnd());
@@ -1791,7 +1794,7 @@ ${unreadNote(now)}<h2 id="sc-oee">OEE, part by part</h2>
 <p class="small">OEE ${esc(pct(now.oee))}${now.oeeWithQuality ? '' : ', without quality. <a href="#/shifts">Sign off shifts</a> to add it'}. The three multiply: a robot that is up 90% of the time, at 85% of its ideal speed, with 98% good parts, has an OEE of 75%.</p>
 <h2 id="sc-robots">Robot by robot</h2>
 <div class="tablewrap"><table class="sctable stack-sm"><thead><tr><th scope="col">Robot</th><th scope="col">Status</th>${Object.entries(HEADLINE).map(([k, m]) => `<th scope="col"${k === focus ? ' class="focus"' : ''}>${esc(m.label)}</th>`).join('')}<th scope="col">MTBF</th><th scope="col">MTTR</th><th scope="col">Energy a part</th></tr></thead><tbody>
-${rows.map(({ r, h }) => { const st = robotState(r, nowT); return `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a></th><td>${doing(st.label)}${st.data === 'stale' ? `<br><span class="small muted">at ${esc(when(st.at * 1000))}</span>` : ''}</td>${Object.keys(HEADLINE).map(k => `<td class="n${k === focus ? ' focus' : ''}">${esc(scoreVal(k, h))}</td>`).join('')}<td class="n">${esc(mtbfText(h))}</td><td class="n">${esc(mttrText(h))}</td><td class="n">${esc(h.energyCostPerPart != null ? `€${h.energyCostPerPart.toFixed(3)}` : h.kwhPerPart != null ? `${(h.kwhPerPart * 1000).toFixed(0)} Wh` : 'n/a')}</td></tr>`; }).join('')}
+${rows.map(({ r, h }) => { const st = robotState(r, nowT, __WORKSPACES__ ? freshHours(r.hours) : null); return `<tr><th scope="row"><a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a></th><td>${doing(st.label)}${st.data === 'stale' ? `<br><span class="small muted">at ${esc(when(st.at * 1000))}</span>` : ''}</td>${Object.keys(HEADLINE).map(k => `<td class="n${k === focus ? ' focus' : ''}">${esc(scoreVal(k, h))}</td>`).join('')}<td class="n">${esc(mtbfText(h))}</td><td class="n">${esc(mttrText(h))}</td><td class="n">${esc(h.energyCostPerPart != null ? `€${h.energyCostPerPart.toFixed(3)}` : h.kwhPerPart != null ? `${(h.kwhPerPart * 1000).toFixed(0)} Wh` : 'n/a')}</td></tr>`; }).join('')}
 ${(() => { const fl = state.data.fleet; if (!fl) return ''; const end = dataEnd(), from = end - days * 86400;
   return fl.robots.map(R => { const h = headline(fleetTally([{ hours: fl.hours.filter(x => x.id === R.id) }], { from, to: end, cfg: state.site }));
     return `<tr><th scope="row"><a href="#/fleet/${encodeURIComponent(R.id)}">${esc(R.id)}</a> <span class="simtag">Simulated</span></th><td><span class="small muted">${esc(R.kind === 'amr' ? 'Mobile robot' : 'Humanoid')}</span></td>${Object.keys(HEADLINE).map(k => `<td class="n${k === focus ? ' focus' : ''}">${k === 'output' ? `${num(h.output)} tasks` : k === 'downtimeCost' ? `${num(Math.round(h.lostHours))} h` : esc(scoreVal(k, h))}</td>`).join('')}<td class="n">${esc(mtbfText(h))}</td><td class="n">n/a</td><td class="n">${h.kwhPerPart != null ? `${(h.kwhPerPart * 1000).toFixed(0)} Wh a task` : 'n/a'}</td></tr>`; }).join(''); })()}
@@ -1804,7 +1807,7 @@ ${(() => { const fl = state.data.fleet; if (!fl) return ''; const end = dataEnd(
 <h2 id="sc-lost">Where the planned time went</h2>
 <p>${state.robots.length > 1 ? 'At the last robot on the line, ' : ''}${num(Math.round(now.lostHours))} planned ${Math.round(now.lostHours) === 1 ? 'hour was' : 'hours were'} not spent running${now.lostParts != null ? `: about ${num(Math.round(now.lostParts))} parts not made` : ''}${now.downtimeCost != null ? `, worth ${eur(now.downtimeCost)}` : ''}. <a href="#/why">Give the reasons</a> to see where it went.</p>
 <h2 id="sc-defs">How each number is worked out</h2>
-<p class="small muted">Measured: read from the robot. Worked out: from measured data and your settings. Estimate: a value put on something that didn't happen.</p>
+<p class="small muted">${evWords("Measured: read from the robot. Worked out: from measured data and your settings. Estimate: a value put on something that didn't happen.")}</p>
 <div class="tablewrap"><table class="dictable stack-sm"><thead><tr><th scope="col">Number</th><th scope="col">Kind</th><th scope="col">Comes from</th><th scope="col">How</th></tr></thead><tbody>
 ${METRICS.map(m => `<tr id="m-${m.id}"><th scope="row">${esc(m.label)}${m.unit ? ` <span class="muted small">(${esc(m.unit)})</span>` : ''}</th><td>${esc(m.kind)}</td><td>${esc(m.source)}</td><td>${esc(m.how)}</td></tr>`).join('')}
 ${Object.values(MEASURES).filter(m => !['Parts made', 'Energy', 'Safety stops'].includes(m.label)).map(m => `<tr><th scope="row">${esc(m.label)} <span class="muted small">(${esc(m.unit)})</span></th><td>Worked out</td><td>Robot hourly summaries</td><td>${esc(m.how)} <a href="#/explore">Explore it</a></td></tr>`).join('')}

@@ -1,6 +1,8 @@
 // Connections (#/connections): Halberd Connect's front door. What the site reads from and sends to, each connection's
 // state, what Halberd may do, data quality for each asset, and the equipment list import. The working-out is in
 // engine/connections.js (monitor/connections.mjs); this file only draws it. docs/platform/15-agent-first-redesign.md 4.6, 4.7.
+import { freshHours, freshAt, freshHtml } from './fresh.js';
+import { siteFresh } from './engine/freshness.js';
 import { connections, filterConnections, parseEquipmentCsv, equipmentSummary, QUALITY, CHECKS } from './engine/connections.js';
 import { mark } from './marks.js';
 import { esc, when } from './api.js';
@@ -9,6 +11,9 @@ import { esc, when } from './api.js';
 const STATE = {
   Live: { sig: 'ok', cls: 'ok', tip: 'Data arriving now. The last reading time is shown.' },
   Simulated: { sig: 'info', cls: 'info', tip: 'Demo data made in the browser. Not from a real machine.' },
+  Delayed: { sig: 'watch', cls: 'watch', tip: 'Readings are late, counting only the hours the site plans to run.' },
+  'Site closed': { sig: 'none', cls: 'off', tip: 'Nothing is expected outside the hours the site plans to run.' },
+  'Not known': { sig: 'none', cls: 'off', tip: 'No reading can be placed in time.' },
   Disconnected: { sig: 'act', cls: 'act', tip: 'Was live, then stopped. Check the factory PC and the network.' },
   'Needs setup': { word: 'Not set up', sig: 'none', cls: 'off', tip: 'A connector Halberd has, not set up for this site yet.' },
   Planned: { sig: 'none', cls: 'off plan', tip: 'A connector Halberd does not have yet. Shown so the list is complete, never as available.' },
@@ -48,6 +53,7 @@ function lastData(c) {
   if (c.state === 'Needs setup') return 'None';
   if (c.kind.startsWith('webhook')) return 'Set up, sends when an alert or report goes out';
   if (c.state === 'Simulated') return c.last ? `Generated up to ${esc(when(c.last * 1000))}` : 'Sample files';
+  if (__WORKSPACES__ && c.fresh) return freshHtml(c.fresh);
   return c.last ? esc(when(c.last * 1000)) : 'None';
 }
 function qualityCell(c) {
@@ -88,7 +94,7 @@ function savedHtml(saved) {
 export function connectionsPage(H, keep = null) {
   const { state, page, pageHead } = H, data = state.data, demo = !!data.demo;
   const saved = loadEquipment(data);
-  const r = connections({ data, now: Date.now() / 1000, equipment: saved?.rows || [] });
+  const r = connections({ data, now: Date.now() / 1000, equipment: saved?.rows || [], ...(__WORKSPACES__ && { fresh: { hours: freshHours, at: freshAt, site: siteFresh } }) });
   const shown = filterConnections(r.list, view.filter);
   const count = f => filterConnections(r.list, f).length;
   const fleet = (data.fleet?.robots || []).length > 0;
@@ -110,7 +116,7 @@ ${shown.length ? `<div class="tablewrap"><table class="ftable stack-sm cxtable">
     : `<div class="empty"><b>${view.filter === 'live' ? 'No live connections.' : view.filter === 'planned' ? 'Nothing planned.' : view.filter === 'setup' ? 'Every connector Halberd has is set up.' : 'Nothing needs attention.'}</b> ${view.filter === 'live' && demo ? 'This is a demo: its data is simulated, never live.' : view.filter === 'live' ? 'Connect a robot to see data arrive here.' : ''} <button type="button" class="linkbtn" data-cxf="all">Show all connections</button></div>`}
 </div></div>
 <div class="cards c2"><div><h2>Data quality</h2>
-<p class="small muted">Checked for every asset: <b>${CHECKS.missing}</b>, no readings in the last ${QUALITY.windowHours} hours; <b>${CHECKS.stale}</b>, the last reading is older than ${QUALITY.staleHours} hours; <b>${CHECKS.range}</b>, values no machine can give in the last ${QUALITY.rangeDays} days; <b>${CHECKS.duplicate}</b>, two assets with one id or name, or two readings for one hour.${demo ? ' On a demo, freshness is judged against the end of the simulated data, and cells that are off between shifts are not counted as stale.' : ''}</p>
+<p class="small muted">Checked for every asset: <b>${CHECKS.missing}</b>, ${__WORKSPACES__ ? 'disconnected for more than a day, or no reading yet' : `no readings in the last ${QUALITY.windowHours} hours`}; <b>${CHECKS.stale}</b>, ${__WORKSPACES__ ? 'more than two planned hours late' : `the last reading is older than ${QUALITY.staleHours} hours`}; <b>${CHECKS.range}</b>, values no machine can give in the last ${QUALITY.rangeDays} days; <b>${CHECKS.duplicate}</b>, two assets with one id or name, or two readings for one hour.${demo ? ' On a demo, freshness is judged against the end of the simulated data, and cells that are off between shifts are not counted as stale.' : ''}</p>
 ${issues.length ? `<div class="tablewrap"><table class="ftable stack-sm cxtable"><thead><tr><th scope="col">Asset</th><th scope="col">Connection</th><th scope="col">Check</th><th scope="col">What Halberd sees</th></tr></thead>
 <tbody>${issues.map(({ a, i }) => `<tr><td data-label="Asset"><b>${esc(a.name)}</b></td><td data-label="Connection">${esc(connOf(a))}</td><td data-label="Check"><span class="status ${i.check === 'missing' ? 'act' : 'watch'}">${mark(i.check === 'missing' ? 'act' : 'watch')}${esc(CHECKS[i.check])}</span></td><td data-label="What Halberd sees">${esc(i.text)}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="empty"><b>No data problems${r.quality.length ? ` across ${r.quality.length} ${r.quality.length === 1 ? 'asset' : 'assets'}` : ''}.</b> ${r.quality.length ? `Every asset sent readings in the last ${QUALITY.windowHours} hours, none is stale, and no values are out of range or repeated.${demo ? ' The data checked is simulated.' : ''}` : 'No asset has sent data yet, so there is nothing to check. <a href="#/connect">Connect a robot</a>.'}</div>`}

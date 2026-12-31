@@ -7,6 +7,7 @@ import { mkSvg } from './marks.js';
 import { esc, when } from './api.js';
 import { stepHtml, inboxRead } from './work-page.js';
 import { missedNote, looking } from './overview-head.js';
+import { freshHtml } from './fresh.js';
 
 const SAY = { crit: 'Act now', warn: 'Watch', attn: 'Due soon' };
 const GROUPS = [['attention', 'wkAction', 'Needs attention'], ['approval', 'wkApprove', 'Awaiting approval'], ['todo', 'wkOpen', 'To do'], ['progress', 'wkProgress', 'In progress'], ['recent', 'wkRecent', 'Recently changed']];
@@ -21,9 +22,11 @@ export function inboxView(x) {
   const every = [...GROUPS.map(g => g[0]), 'completed', 'older'].flatMap(k => all[k]), chosen = filter.item && every.find(r => r.key === filter.item);
   if (filter.item && !chosen && whole) { delete filter.item; history.replaceState(null, '', inboxAddress(filter)); }   // answered or gone: Undo should not find the panel open
   const names = f => { const i = f.item || {}; return { title: i.title || f.task?.title || `${(f.finding?.id || '').split(':')[1]?.replace(/-/g, ' ') || 'A problem'}`.replace(/^./, c => c.toUpperCase()), about: i.name || '' }; };
+  // Each open item says how old its machine's reading is; a row only when that is not now, or the list would say "Live" twenty times.
+  const lateness = i => { const f = i.source !== 'readers' && x.freshOf(i); return f?.old || f?.state === 'closed' ? ` ${freshHtml(f)}.` : ''; };
   const line = r => { const i = r.item, t = r.task;
     if (r.did) return `${DID[r.did]} by ${esc(r.by || 'someone')}, ${esc(when(r.at * 1000))}.${r.finding?.cause ? ` "${esc(r.finding.cause)}"` : ''}`;
-    if (i) return i.checking ? 'Halberd is checking the repair.' : `${esc(i.fact || '')}${i.source === 'george' ? ' Suggested by George.' : ''}`;
+    if (i) return i.checking ? 'Halberd is checking the repair.' : `${esc(i.fact || '')}${lateness(i)}${i.source === 'george' ? ' Suggested by George.' : ''}`;
     return [t.state === 'done' ? `${x.stage(t)}Done by ${esc(t.closedBy || 'someone')}, ${esc(when(t.closedAt * 1000))}.` : t.owner ? `With ${esc(t.owner)}.` : 'Nobody has it yet.', t.state === 'open' && t.started ? 'Started.' : '', x.dueText(t.due)].filter(Boolean).join(' '); };
   const act = r => { if (r.did || r.item?.checking) return ''; if (r.task) return r.task.state === 'done' ? (r.task.unchecked ? x.check(r.task) : '') : x.main(r.task);
     return r.item.source === 'fixed' ? x.main(r.item.task) : stepHtml(nextStep(r.item), r.item.id, { quiet: true, more: false }); };
@@ -41,7 +44,7 @@ export function inboxView(x) {
     return `<label>${f.label} <select data-ibf="${k}"><option value="">${f.all}</option>${options.map(([v, w]) => `<option value="${esc(v)}"${filter[k] === v ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>`; };
   const shown = new Set([...rows, ...done, ...old]).size, bar = `<details class="jb-filterbox ib-filter"${on || wide() ? ' open' : ''}><summary>Filter the list</summary><div class="jb-filter">${Object.entries(INBOX_FILTERS).map(select).join('')}${on ? `<p class="small muted" role="status">Showing ${shown} of ${every.length}. <button type="button" class="linkbtn" id="ibClear">Show everything</button></p>` : ''}</div></details>`;
   const n = chosen && names(chosen), body = !chosen ? '' : `<div class="wk-grp ib-side"><aside id="ibPanel" class="ib-panel" aria-labelledby="ibPanelH"><div class="ib-ph"><h2 id="ibPanelH" tabindex="-1">${esc(n.title)}</h2><button type="button" class="quiet ib-x" id="ibClose" aria-label="Close ${esc(n.title)}">Close</button></div>
-${n.about ? `<p class="ib-about">${esc(n.about)}</p>` : ''}${chosen.did && !chosen.task ? `<p>${line(chosen)}</p><p><a href="#/finding/${encodeURIComponent(chosen.finding.id)}">Open the finding</a></p>` : `<ul class="wk-list">${x.full(chosen)}</ul>${record(chosen)}`}</aside></div>`;
+${n.about ? `<p class="ib-about">${esc(n.about)}</p>` : ''}${(f => f ? `<p class="small ib-fresh">${freshHtml(f)}</p>` : '')(chosen.did ? null : x.freshOf(chosen.item || chosen.task))}${chosen.did && !chosen.task ? `<p>${line(chosen)}</p><p><a href="#/finding/${encodeURIComponent(chosen.finding.id)}">Open the finding</a></p>` : `<ul class="wk-list">${x.full(chosen)}</ul>${record(chosen)}`}</aside></div>`;
   const html = `${missedNote(x.B.missed || [])}${bar}<div class="ib${chosen ? ' ib-open' : ''}"><div class="ib-lists">${none ? `<p class="ib-none">Nothing needs anyone. Last checked ${clock}.</p>` : ''}${lists || (on ? '<p class="ib-none">Nothing here matches the filter.</p>' : '')}
 ${done.length ? fold('ib-done', `Completed in the last 14 days <span class="wk-n">${done.length}</span>`, `<ul class="wk-list">${done.map(row).join('')}</ul>`, done.includes(chosen)) : ''}
 ${old.length ? fold('ib-old', `Completed before that <span class="wk-n">${old.length}</span>`, `<ul class="wk-list">${old.map(row).join('')}</ul>`, old.includes(chosen)) : ''}

@@ -25,6 +25,7 @@ import { inbox, countsText, findItem, itemOn } from './engine/inbox.js';
 import { withJobs } from './engine/inbox-jobs.js';
 import { nextStep } from './engine/nextstep.js';
 import { spaceHead } from './overview-head.js';
+import { freshHours, freshAt, freshHtml, statusWord, healthKnown, freshSays, quietNotes } from './fresh.js';
 import { findingHref, issueKey } from './engine/steps.js';
 import { stepHtml, soFar, runStep, where, reasonForm, bindReason } from './work-page.js';
 
@@ -52,8 +53,10 @@ function armRows() {
     // minute, and waiting is planned time not spent running. Hours no reading came for are left out. Before 15 Dec 2026 this used switched-on minutes.
     const mh = (modelOf().hours.get(r.serial) || []).filter(h => h.t >= wStart && h.t < wEnd);
     const sched = mh.reduce((n, h) => n + (h.silent ? 0 : h.planned), 0), work = mh.reduce((n, h) => n + (h.work || 0), 0), workP = mh.reduce((n, h) => n + (h.planned ? h.work || 0 : 0), 0);
-    const last = r.hours.at(-1), lastAt = last ? Date.parse(last.periodTo || last.periodFrom) / 1000 : 0, ls = last?.summary || {};
-    const status = end - lastAt > 2 * 3600 ? 'Offline' : (ls.stops || []).some(s => /emergency/i.test(s.kind || '')) ? 'Fault' : (ls.productiveShare || 0) > 0.4 ? 'Working' : 'Idle';
+    const last = __WORKSPACES__ ? r.hours.reduce((a, h) => h.summary ? h : a, null) : r.hours.at(-1), lastAt = last ? Date.parse(last.periodTo || last.periodFrom) / 1000 : 0, ls = last?.summary || {};
+    // With the workspaces on, by today's clock and the hours the site plans (fresh.js); else by the newest reading here.
+    const fresh = __WORKSPACES__ ? freshHours(r.hours) : null;
+    const status = (__WORKSPACES__ && fresh.state !== 'simulated' ? fresh.old : end - lastAt > 2 * 3600) ? 'Offline' : __WORKSPACES__ && fresh.state === 'closed' ? 'Idle' : (ls.stops || []).some(s => /emergency/i.test(s.kind || '')) ? 'Fault' : (ls.productiveShare || 0) > 0.4 ? 'Working' : 'Idle';
     const o = ins?.oee, s = H.serviceOf(r), level = H.lvlOf(a);
     // While learning there is no OEE yet; uptime and utilisation still come from the canonical tally of its hours.
     const tl = o?.tally ? null : tally([r], { from: wStart, to: wEnd, cfg: state.site, partsPerCycle: ppc }), hl = tl?.robotsWithData ? headline(tl) : null;
@@ -66,12 +69,14 @@ function armRows() {
       wh: inWeek.reduce((n, x) => n + (x.summary?.energyWh || 0), 0), estop: raw ? raw.stops : (now?.stops || []).length, learnUntil: a?.baseEnd ?? null, since: a?.first ?? null,
       health: null, level, findings: (a?.findings || []).map(f => ({ ...f })), note: H.noteOf(a),
       service: serviceRow(s),
-      down: ins?.down || null, href: `#/robots/${encodeURIComponent(r.serial)}`, simulated: false, seen: lastAt };
+      down: ins?.down || null, href: `#/robots/${encodeURIComponent(r.serial)}`, simulated: false, seen: lastAt, ...(__WORKSPACES__ && heardAs(H.nameOf(r), fresh)) };
   });
 }
+// What a row carries about its readings: the state, the words for its status where that is no longer known, and the sentence for George.
+const heardAs = (name, fresh) => ({ fresh, notNow: freshSays(name, fresh), word: fresh.old || fresh.state === 'closed' ? fresh.word : '' });
 function machineList() {
   return H.machineRows().map(x => { const level = x.a ? H.machineLevel(x.a) : 'learning';
-    return { id: `m:${x.m.id}`, name: x.m.machine.name, kind: 'machine', type: x.m.machine.kind, model: x.m.machine.model, level, note: x.a ? H.machineNote(x.a) : 'Learning its normal', ran: x.a?.now?.share?.('running') ?? null, href: H.machineHref(x.m.id), learnUntil: x.a?.baseEnd ?? null, since: x.a?.first ?? null,
+    return { ...(__WORKSPACES__ && heardAs(x.m.machine.name, freshHours(x.m.hours))), id: `m:${x.m.id}`, name: x.m.machine.name, kind: 'machine', type: x.m.machine.kind, model: x.m.machine.model, level, note: x.a ? H.machineNote(x.a) : 'Learning its normal', ran: x.a?.now?.share?.('running') ?? null, href: H.machineHref(x.m.id), learnUntil: x.a?.baseEnd ?? null, since: x.a?.first ?? null,
       alarms: x.a?.now ? { n: x.a.now.alarms.length, top: x.a.now.byCode[0]?.text || '', topN: x.a.now.byCode[0]?.n || 0 } : null,
       findings: (x.a?.findings || []).map(f => ({ ...f, check: f.check === 'Blocked' ? 'Blocked by the next machine' : f.check })) }; });
 }
@@ -89,7 +94,7 @@ export function simSummary() {
 export function allRows() {
   const fleet = H.state.data.fleet, fe = fleetEnd(fleet), span = fe ? { from: fe - 7 * DAY, to: fe } : null;
   const seen = {}, since = {}; for (const x of fleet?.hours || []) { seen[x.id] = Math.max(seen[x.id] || 0, x.from + 3600); since[x.id] = Math.min(since[x.id] ?? x.from, x.from); }
-  const fr = fleet ? fleetRows(fleet, span).map(r => ({ ...r, seen: seen[r.id], since: since[r.id] ?? null, ...canonFleet(fleet, r.id, span) })) : [];
+  const fr = fleet ? fleetRows(fleet, span).map(r => ({ ...r, ...(__WORKSPACES__ && { fresh: freshAt(seen[r.id]) }), seen: seen[r.id], since: since[r.id] ?? null, ...canonFleet(fleet, r.id, span) })) : [];
   // The demo's simulated controls (engine/sim.js) laid over every row, so a stop shows on every page at once.
   return { rows: applySim([...fr, ...armRows()], H.state.sim), machines: machineList(), fleet, span };
 }
@@ -182,8 +187,14 @@ export function askCtx(all, ctx) {
 }
 // What kind of line a sentence in an answer is (the labels are engine/ask.js's own). With an address, the label is the way
 // to the evidence.
-const ATAG = { fact: ['measured', 'Fact'], calculated: ['calculated', 'Calculated'], estimate: ['estimated', 'Estimate'], prediction: ['projected', 'Prediction'], recommendation: ['rec', 'Recommendation'], note: ['note', 'Note'] };
+const ATAG = __WORKSPACES__ ? { fact: ['measured', 'Observed'], calculated: ['calculated', 'Calculated'], estimate: ['estimated', 'Estimated'], prediction: ['projected', 'Predicted'], recommendation: ['rec', 'Recommended'], note: ['note', 'Note'] }
+  : { fact: ['measured', 'Fact'], calculated: ['calculated', 'Calculated'], estimate: ['estimated', 'Estimate'], prediction: ['projected', 'Prediction'], recommendation: ['rec', 'Recommendation'], note: ['note', 'Note'] };
 export const atag = (k, href) => href ? `<a class="basis b-${ATAG[k][0]}" href="${esc(href)}" aria-label="${ATAG[k][1]}: see the evidence">${ATAG[k][1]}</a>` : `<span class="basis b-${ATAG[k][0]}">${ATAG[k][1]}</span>`;
+// On a page, not in George's answers: what was observed or calculated carries no label with the workspaces on.
+export const ptag = k => __WORKSPACES__ && (k === 'fact' || k === 'calculated') ? '' : atag(k);
+// The same words where a page explains its figures.
+const EV = { Measured: 'Observed', 'Worked out': 'Calculated', Estimate: 'Estimated', Projected: 'Predicted' };
+export const evWords = s => __WORKSPACES__ ? s.replace(/\b(Measured|Worked out|Estimate|Projected)(?=[:.,<]| \()/g, w => EV[w]) : s;
 export const dShort = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: H.state.site.timezone, weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 // ---- Pieces --------------------------------------------------------------------------------------------------------
 export const kindIcon = k => `<svg class="kic" viewBox="0 0 24 24" aria-hidden="true">${{
@@ -309,7 +320,7 @@ function lensOf(k, { all, layout, issues, orders, lines, end, byId, mkSvg }) {
     const rs = all.rows, ORDER = ['Fault', 'Stopped', 'Offline', 'Idle', 'Charging', 'Working'];
     const notes = byArea(ids => { const r = ids.map(i => byId.get(i)).filter(x => x && x.kind !== 'machine'); if (!r.length) return null; const w = r.filter(x => x.status === 'Working').length;
       return { text: `${num(w)} of ${num(r.length)} working`, tone: r.some(x => x.status === 'Fault') ? 'act' : '' }; });
-    const groups = ORDER.map(st => [st, rs.filter(r => (r.status || 'Offline') === st)]).filter(([, l]) => l.length);
+    const groups = ORDER.map(st => [st, rs.filter(r => (r.status || 'Offline') === st)]).flatMap(([st, l]) => __WORKSPACES__ ? [...new Set(l.map(statusWord))].map(w => [w, l.filter(r => statusWord(r) === w)]) : [[st, l]]).filter(([, l]) => l.length);
     return { word: 'fleet', issues: issues.filter(i => byId.get(i.subject)?.kind !== 'machine'), notes, dim: all.machines.map(m => m.id), key: 'Each area shows how many of its robots are working. Machines are faded.',
       margin: () => `<h2>Fleet</h2><p class="small">${num(rs.filter(r => r.status === 'Working').length)} of ${pl(rs.length, 'robot')} working at the last reading.</p>
 ${groups.map(([st, l]) => `<h3 class="nyh">${esc(st)}, ${num(l.length)}</h3><ul class="nylist">${l.slice(0, 8).map(r => pickBtn(r.id, r.task === st ? '' : r.task || '', r.area === st ? '' : r.area || '', issues.find(i => i.subject === r.id)?.sev)).join('')}</ul>${l.length > 8 ? `<p class="small muted">And ${num(l.length - 8)} more on Fleet.</p>` : ''}`).join('')}
@@ -404,7 +415,7 @@ function overviewPage() {
   const planOn = ovView.plan;
   for (const id of Object.keys(ovView.moves)) if (!layout.items.some(i => i.id === id) || !layout.areas.some(a => a.id === ovView.moves[id])) delete ovView.moves[id];
   const PL = planOn ? moveLayout(layout, ovView.moves) : null;
-  const drawFloor = size => floorView(planOn ? PL.layout : layout, { ...size, issues: planOn ? [] : L.issues, sel: ovView.sel, mode: planOn ? 'plan' : 'live', names, label: planOn ? 'Floor plan' : `Factory floor${L.word ? `, ${L.word}` : ''}`, notes: planOn ? {} : L.notes, zones: !planOn && L.zones, dim: planOn ? [] : L.dim, from: PL?.from || {} });
+  const drawFloor = size => floorView(planOn ? PL.layout : layout, { ...size, issues: planOn ? [] : L.issues, sel: ovView.sel, mode: planOn ? 'plan' : 'live', names, label: planOn ? 'Floor plan' : `Factory floor${L.word ? `, ${L.word}` : ''}`, notes: planOn ? {} : __WORKSPACES__ ? L.word === 'fleet' ? { ...L.notes, ...quietNotes(all, layout.items) } : { ...quietNotes(all, layout.items), ...L.notes } : L.notes, zones: !planOn && L.zones, dim: planOn ? [] : L.dim, from: PL?.from || {} });
   const size = floorSize(document.getElementById('ovFloor')), floorSvg = drawFloor(size);
   if (ovView.sel && !byId.has(ovView.sel)) { ovView.sel = null; ovView.panel = false; }
   const qsel = new URLSearchParams(location.hash.split('?')[1] || '').get('sel'); if (qsel && byId.has(qsel) && ovView.qsel !== qsel) { ovView.sel = qsel; ovView.panel = false; } ovView.qsel = qsel;
@@ -466,14 +477,14 @@ ${crit.slice(0, 3).map(i => `<p class="small plii">${!seen.has(i.id) ? '<b class
 <button type="button" class="fcclose" id="ovCardX" aria-label="Close the card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 <p class="fckind small muted">${esc(kindWord(r))}${r.area ? `, ${esc(r.area)}` : ''}${simTag(r)}</p><h3 id="ovCardH" aria-level="2">${esc(r.name)}</h3>
 ${i ? `${factHtml(i, item)}${i.explain ? `<p class="small fcwhy">${esc(i.explain)}${i.basis ? ` <span class="muted">Basis: ${esc(i.basis)}</span>` : ''}</p>` : ''}${whatHtml(step, item)}`
-      : `<p class="fcfact"><span><b>${esc(r.status || 'No reading')}</b>${r.task ? `<span class="small">${esc(r.task)}</span>` : ''}</span></p><p class="small muted fcwhy">At its normal: nothing needs you here.</p>`}
+      : `<p class="fcfact"><span><b>${esc(__WORKSPACES__ && r.fresh ? r.word || r.status || 'Machine' : r.status || 'No reading')}</b>${r.task && !(__WORKSPACES__ && r.word) ? `<span class="small">${esc(r.task)}</span>` : ''}</span></p>${__WORKSPACES__ && !healthKnown(r) ? '' : '<p class="small muted fcwhy">At its normal: nothing needs you here.</p>'}`}${__WORKSPACES__ ? `<p class="small">${freshHtml(r.fresh)}</p>` : ''}
 <div class="fcact">${stepHtml(step, item?.id || r.id, { more: false })}<button type="button" class="quiet fcmore" id="ovCardWhy" aria-expanded="false" aria-controls="ovMargin">${i ? 'Why' : 'Details'}</button></div></section>`; };
   // The panel, docked on the right: the evidence, the explanation, the actions and, in a demo, the simulated controls.
   const panelHtml = () => { const r = byId.get(ovView.sel); if (!r) return '';
     const { B, i, item, step } = onFloor(r), M = modelOf(), L = i?.consequence?.kind === 'line' ? lines.find(x => x.id === i.consequence.id) : null;
     const f = [...B.action, ...B.review, ...B.hand].filter(x => x.subject === r.id && x.check && x.id !== item?.id).slice(0, 3);
     const note = item?.task ? 'The task stays on Tasks, and shows here as fixed once the readings no longer show this.' : ['answer', 'approve', 'take'].includes(step.do) ? 'A task goes on Tasks for a person to pick up. Nothing is sent to the machine.' : '';
-    return `<div class="fphead"><div><p class="small muted">${esc(kindWord(r))}${r.area ? `, ${esc(r.area)}` : ''}${simTag(r)}</p><h2 id="ovPanelH" tabindex="-1">${esc(r.name)}</h2></div>
+    return `<div class="fphead"><div><p class="small muted">${esc(kindWord(r))}${r.area ? `, ${esc(r.area)}` : ''}${simTag(r)}</p><h2 id="ovPanelH" tabindex="-1">${esc(r.name)}</h2>${__WORKSPACES__ ? `<p class="small">${freshHtml(r.fresh)}</p>` : ''}</div>
 <button type="button" class="secondary fpback" id="ovPanelX">Back to the floor</button></div>
 ${i ? `<div class="fpissue">${factHtml(i, item)}
 ${i.explain ? `<h3>Why George says so</h3><p class="small">${esc(i.explain)}</p>` : ''}${i.basis ? `<p class="small muted">Basis: ${esc(i.basis)}</p>` : ''}
@@ -649,8 +660,9 @@ export function lineRate(end) {
 // ---- Financials ----------------------------------------------------------------------------------------------------
 // What kind of figure a number is: measured by the robot, calculated from measured figures, estimated from typical
 // prices, or projected forward. Always a word, never colour alone.
-const BASIS = { measured: 'Measured', calculated: 'Calculated', estimated: 'Estimated', projected: 'Projected' };
-export const basis = k => `<span class="basis b-${k}">${BASIS[k]}</span>`;
+// With the workspaces on, one set of words (UI-01 section 7), and what was observed or calculated from it needs no label on a page.
+const BASIS = __WORKSPACES__ ? { measured: '', calculated: '', estimated: 'Estimated', projected: 'Predicted' } : { measured: 'Measured', calculated: 'Calculated', estimated: 'Estimated', projected: 'Projected' };
+export const basis = k => __WORKSPACES__ && !BASIS[k] ? '' : `<span class="basis b-${k}">${BASIS[k]}</span>`;
 // ---- Map -----------------------------------------------------------------------------------------------------------
 // The floor in blue isometric: each area a raised plate, each robot and machine a block where it is now, the mobile
 // robots' routes on the floor. Colour by health or by what each one is doing; every block opens its record.
@@ -721,7 +733,8 @@ export async function pressStep(item, button, redraw, { what = button.dataset.ne
 }
 // Pages the app routes to. helpers: everything from app.js this module draws with.
 // The first of the key figures: how many robots are working, or what the only robot is doing.
-export const robotFig = (fig, robots) => robots.length === 1 ? fig('#/fleet', esc(robots[0].status || 'Offline'), esc(robots[0].name), 'What the robot was doing at the last reading.')
+export const robotFig = (fig, robots) => __WORKSPACES__ && robots.length > 1 && robots.some(r => r.fresh?.old) ? (n => fig('#/fleet', n === robots.length ? 'Not known' : `${num(robots.filter(r => r.status === 'Working').length)} of ${num(robots.length)}`, n === robots.length ? 'robots working' : `robots working, ${num(n)} not known`, 'Counted from robots whose last reading is no more than two hours old.'))(robots.filter(r => r.fresh?.old).length)
+  : robots.length === 1 ? fig('#/fleet', esc(__WORKSPACES__ ? statusWord(robots[0]) : robots[0].status || 'Offline'), esc(robots[0].name), 'What the robot was doing at the last reading.')
   : fig('#/fleet', `${num(robots.filter(r => r.status === 'Working').length)} of ${num(robots.length)}`, 'robots working', 'Robots doing a task or a cycle at the last reading.');
 // Said when nothing is open. It only speaks of what the site has: lines with a target, orders with a date.
 export function allWell(all, lines, orders, lead = 'Nothing needs you') {

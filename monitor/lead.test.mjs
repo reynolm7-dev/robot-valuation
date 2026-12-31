@@ -27,7 +27,7 @@ test('all well is said only when it is known', () => {
 test('UX-OV-3: a robot that sends nothing is named, and all is not well', () => {
   const one = say({ out: 1, quiet: ['Cell 2'], whole: true }); assert.match(one, /Cell 2 is not sending data\./); assert.doesNotMatch(one, /Nothing needs anyone/);
   assert.match(say({ out: 1, quiet: ['Cell 2', 'Cell 3'], whole: true }), /Two robots are not sending data\./);
-  assert.match(say({ out: 1, last: 'Thu 31 Dec, 19:00', whole: true }), /The last reading came on Thu 31 Dec, 19:00\./);
+  assert.match(say({ out: 1, last: 'Thu 31 Dec, 19:00', whole: true }), /No reading has come since Thu 31 Dec, 19:00\./);
 });
 test('unknown output is never said as 0, and an unnamed item still has its link', () => {
   assert.equal(say({ out: null, whole: true }), 'Nothing needs anyone.');

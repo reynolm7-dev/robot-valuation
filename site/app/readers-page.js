@@ -8,6 +8,7 @@ import { esc, rest, rpc } from './api.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
 import { KINDS, tz, now, robots, arrived } from './needs-readers.js';
 import { sayDay, exampleGap, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, refusals, refusedHours, exampleRefused } from './engine/readers.js';
+import { freshHours, freshHtml } from './fresh.js';
 import { OWN_CHECKS, ROUTINE_SAYS, UPLOAD_S, limitProblems, dryRun, actNowMoments, answersFrom, escalationProblems, escalate, routineProblems, routineRuns } from './engine/limits.js';
 
 const DAY = 86400, $ = id => document.getElementById(id);
@@ -77,7 +78,7 @@ function readingsView({ files, status, error }) {
     `<b>${esc(x.name)}</b>`,
     x.share == null ? `<span class="muted">${x.lastAt == null ? 'No readings' : 'No planned hours'}</span>` : `<span class="status ${x.arrived === x.expected ? 'ok' : 'watch'}">${mark(x.arrived === x.expected ? 'ok' : 'watch')}${Math.floor(x.share * 100)}%</span><span class="small muted">${num(x.arrived)} of ${num(x.expected)} planned hours</span>`,
     x.share == null ? '<span class="muted">Not known</span>' : x.missing + x.empty ? hrs(x.missing + x.empty) : 'None',
-    `${x.lastAt ? esc(when(x.lastAt)) : `<span class="muted">None in ${demo ? 'these files' : `${LOADED} days`}</span>`}${x.emptyAt ? `<span class="small muted">Files since hold no readings, the newest up to ${esc(when(x.emptyAt))}</span>` : ''}`])), 'rd-receipts');
+    `${__WORKSPACES__ ? freshHtml(x.fresh || freshHours(list.find(r => r.serial === x.serial)?.hours || [])) : x.lastAt ? esc(when(x.lastAt)) : `<span class="muted">None in ${demo ? 'these files' : `${LOADED} days`}</span>`}${x.emptyAt ? `<span class="small muted">Files since hold no readings, the newest up to ${esc(when(x.emptyAt))}</span>` : ''}`])), 'rd-receipts');
 
   const gapList = gaps.length ? `<ul class="rd-list">${gaps.slice(0, 12).map(g => `<li><b>${esc(g.name)}</b><span>${esc(span(g.from, g.to))}</span><span class="small muted">${hrs(g.hours)} of planned time. ${g.kind === 'empty' ? 'The reader sent its file, with no readings from the robot in it.' : !g.refused ? 'No file arrived.' : `${g.refused === g.hours ? pl(g.hours, 'Its file', 'Their files') : `Files for ${num(g.refused)} of them`} arrived, but Halberd could not use ${g.refused === 1 ? 'it' : 'them'}.`}</span></li>`).join('')}</ul>${gaps.length > 12 ? `<p class="small muted">The newest 12 of ${gaps.length} gaps.</p>` : ''}`
     : '<p class="muted">No gaps.</p>';

@@ -8,6 +8,8 @@
 //   Live          data arriving now (the last reading is within LIVE_HOURS of now), or an outbound hook that is set up
 //   Simulated     demo data made in the browser; every connection on a demo site is Simulated or not set up
 //   Disconnected  was live, nothing for longer than LIVE_HOURS
+//   Delayed       with the one freshness rule (freshness.mjs): readings late by the hours the site planned to run
+//   Site closed   with that rule: nothing is expected now
 //   Needs setup   a connector Halberd has, not finished for this site
 //   Planned       a connector Halberd does not have yet (OPC UA, MQTT) until a gateway reports it
 //
@@ -15,7 +17,7 @@
 // data.settings.gateway as { connectors: [{ kind: 'opcua' | 'mqtt', lastAt: seconds or ISO time, assets: [names] }] }.
 // Until a connector appears there, its row stays Planned.
 
-export const STATES = ['Live', 'Simulated', 'Disconnected', 'Needs setup', 'Planned'];
+export const STATES = ['Live', 'Simulated', 'Delayed', 'Disconnected', 'Site closed', 'Not known', 'Needs setup', 'Planned'];
 export const ABILITIES = ['Read', 'Record', 'Tell people'];
 export const KIND_LABEL = {
   'ur-rtde': 'Universal Robots arms (RTDE and Dashboard Server)',
@@ -47,14 +49,16 @@ function assetsOf(data) {
   const arms = new Map();
   for (const h of data.hours || []) {
     const id = h.robot?.serial; if (!id) continue;
-    if (!arms.has(id)) arms.set(id, { id, feed: 'arm', name: S.robots?.[id]?.name || h.robot?.name || [h.robot?.model, id].filter(Boolean).join(' '), model: h.robot?.model || null, recs: [] });
+    if (!arms.has(id)) arms.set(id, { id, feed: 'arm', name: S.robots?.[id]?.name || h.robot?.name || [h.robot?.model, id].filter(Boolean).join(' '), model: h.robot?.model || null, recs: [], hours: [] });
+    arms.get(id).hours.push(h);
     arms.get(id).recs.push({ t: tsOf(h.periodFrom), end: tsOf(h.periodTo) ?? tsOf(h.periodFrom) + HOUR, problems: armProblems(h.summary) });
   }
   out.push(...arms.values());
   const machines = new Map();
   for (const h of data.machines || []) {
     const id = h.machine?.id; if (!id) continue;
-    if (!machines.has(id)) machines.set(id, { id, feed: 'machine', name: h.machine.name || id, model: h.machine.model || null, kind: h.machine.kind || null, recs: [] });
+    if (!machines.has(id)) machines.set(id, { id, feed: 'machine', name: h.machine.name || id, model: h.machine.model || null, kind: h.machine.kind || null, recs: [], hours: [] });
+    machines.get(id).hours.push(h);
     machines.get(id).recs.push({ t: tsOf(h.periodFrom), end: tsOf(h.periodTo) ?? tsOf(h.periodFrom) + HOUR, problems: machineProblems(h.summary) });
   }
   out.push(...machines.values());
@@ -107,7 +111,8 @@ export function dataQuality(assets, ref, q = QUALITY) {
   return assets.map(a => {
     const issues = [], last = a.recs.length ? Math.max(...a.recs.map(r => r.end ?? r.t + HOUR)) : null;
     const inWindow = a.recs.filter(r => r.end > ref - q.windowHours * HOUR && r.t <= ref);
-    if (!inWindow.length) issues.push({ check: 'missing', text: last == null ? 'No readings at all yet' : `No readings in the last ${q.windowHours} hours` });
+    if (a.fresh) { if (a.fresh.old) issues.push({ check: a.fresh.state === 'delayed' ? 'stale' : 'missing', text: a.fresh.text }); }
+    else if (!inWindow.length) issues.push({ check: 'missing', text: last == null ? 'No readings at all yet' : `No readings in the last ${q.windowHours} hours` });
     else if (ref - last > q.staleHours * HOUR) issues.push({ check: 'stale', text: `Last reading ${Math.round((ref - last) / HOUR)} hours ago` });
     const recent = a.recs.filter(r => r.t > ref - q.rangeDays * 24 * HOUR && r.t <= ref && r.problems.length);
     if (recent.length) issues.push({ check: 'range', text: `${recent.length} ${recent.length === 1 ? 'hour' : 'hours'} with impossible values in the last ${q.rangeDays} days, such as ${recent[0].problems[0]}` });
@@ -116,18 +121,22 @@ export function dataQuality(assets, ref, q = QUALITY) {
     const seen = new Set(), twice = new Set();
     for (const r of a.recs) { if (seen.has(r.t)) twice.add(r.t); seen.add(r.t); }
     if (twice.size) issues.push({ check: 'duplicate', text: `${twice.size} ${twice.size === 1 ? 'hour has' : 'hours have'} two readings` });
-    return { id: a.id, name: a.name, feed: a.feed, last, issues };
+    return { id: a.id, name: a.name, feed: a.feed, last: a.fresh ? a.fresh.last : last, issues, ...(a.fresh && { fresh: a.fresh }) };
   });
 }
 
 const stateOfFeed = (demo, last, ref, q) => demo ? 'Simulated' : last == null ? 'Needs setup' : ref - last <= q.liveHours * HOUR ? 'Live' : 'Disconnected';
+const FEED = { live: 'Live', delayed: 'Delayed', disconnected: 'Disconnected', closed: 'Site closed', unknown: 'Not known' };
 const lastOf = list => { const v = list.map(x => x.last).filter(x => x != null); return v.length ? Math.max(...v) : null; };
 
 // The site's connections. data: the site data the app loads ({ demo, settings, hours, machines, fleet, partsCsv }).
 // now: seconds. equipment: rows kept from the equipment list import (parseEquipmentCsv), to show which planned
 // connectors the factory's own machines are waiting for.
-export function connections({ data, now = Date.now() / 1000, equipment = [], q = QUALITY }) {
-  const S = data.settings || {}, demo = !!data.demo, assets = assetsOf(data);
+// fresh: { hours(files), at(seconds), site(assets) } from the one freshness rule, where the page uses it. A demo keeps its own words.
+export function connections({ data, now = Date.now() / 1000, equipment = [], q = QUALITY, fresh = null }) {
+  const S = data.settings || {}, demo = !!data.demo, assets = assetsOf(data), rule = demo ? null : fresh;
+  if (rule) for (const a of assets) a.fresh = a.hours ? rule.hours(a.hours) : rule.at(Math.max(0, ...a.recs.map(r => r.end)));
+  const feedState = list => rule && list.length ? (f => ({ state: f.last == null && !list.length ? 'Needs setup' : FEED[f.state], fresh: f }))(rule.site(list)) : { state: stateOfFeed(demo, lastOf(list), ref, q) };
   // A demo's data is made up to its last full hour, so freshness is judged against the end of its data.
   const dataEnd = Math.max(0, ...assets.flatMap(a => a.recs.map(r => r.end ?? r.t + HOUR)));
   const ref = demo && dataEnd ? dataEnd : now;
@@ -141,14 +150,14 @@ export function connections({ data, now = Date.now() / 1000, equipment = [], q =
   const out = [];
 
   const arms = qOf('arm'), urListed = eq.filter(r => r.support?.level === 'supported');
-  out.push({ id: 'ur-rtde', kind: 'ur-rtde', name: KIND_LABEL['ur-rtde'], state: stateOfFeed(demo, lastOf(arms), ref, q),
+  out.push({ id: 'ur-rtde', kind: 'ur-rtde', name: KIND_LABEL['ur-rtde'], ...feedState(arms),
     assets: arms.length ? arms.map(a => a.name) : urListed.map(r => r.name), assetsFrom: arms.length ? 'data' : urListed.length ? 'equipment list' : null,
     last: lastOf(arms), may: ['Read'], gives: 'States, cycles, stops, joint data, energy', quality: arms });
 
   const others = [...qOf('machine'), ...qOf('fleet')];
   if (others.length) out.push({ id: 'machine-feed', kind: 'machine-feed',
     name: demo ? `${qOf('fleet').length ? (qOf('machine').length ? 'Machines, mobile robots and humanoids' : 'Mobile robots and humanoids') : 'Machines'} (demo only)` : KIND_LABEL['machine-feed'],
-    state: stateOfFeed(demo, lastOf(others), ref, q), assets: others.map(a => a.name), assetsFrom: 'data', last: lastOf(others), may: ['Read'],
+    ...feedState(others), assets: others.map(a => a.name), assetsFrom: 'data', last: lastOf(others), may: ['Read'],
     gives: 'States, cycles and alarms', quality: others,
     note: demo ? 'Generated in the browser for the demo. Halberd has no connector for these yet: it reads Universal Robots arms only today.' : null });
 
@@ -156,7 +165,8 @@ export function connections({ data, now = Date.now() / 1000, equipment = [], q =
     const rep = gw.find(c => c?.kind === kind), listed = eq.filter(r => r.support?.protocol === kind);
     const last = rep ? tsOf(rep.lastAt) : null;
     out.push({ id: kind, kind, name: KIND_LABEL[kind],
-      state: !rep ? 'Planned' : demo ? 'Simulated' : last == null ? 'Needs setup' : ref - last <= q.liveHours * HOUR ? 'Live' : 'Disconnected',
+      state: !rep ? 'Planned' : demo ? 'Simulated' : last == null ? 'Needs setup' : rule ? FEED[rule.at(last).state] : ref - last <= q.liveHours * HOUR ? 'Live' : 'Disconnected',
+      ...(rule && last != null && { fresh: rule.at(last) }),
       assets: rep?.assets?.length ? rep.assets.map(String) : listed.map(r => r.name), assetsFrom: rep?.assets?.length ? 'gateway' : listed.length ? 'equipment list' : null,
       last, may: ['Read'], gives: 'States, cycles and alarms from PLCs and machine controllers', quality: [],
       note: rep ? null : 'Not available yet. Shown so your equipment list is complete.' });
@@ -182,7 +192,7 @@ export function connections({ data, now = Date.now() / 1000, equipment = [], q =
 // Not set up (built, and nobody has turned it on: a choice, not a fault) and Planned.
 export function filterConnections(list, filter) {
   if (filter === 'live') return list.filter(c => c.state === 'Live');
-  if (filter === 'attention') return list.filter(c => c.state === 'Disconnected' || c.quality.some(x => x.issues.length));
+  if (filter === 'attention') return list.filter(c => ['Disconnected', 'Delayed', 'Not known'].includes(c.state) || c.quality.some(x => x.issues.length));
   if (filter === 'setup') return list.filter(c => c.state === 'Needs setup');
   if (filter === 'planned') return list.filter(c => c.state === 'Planned');
   return list;
