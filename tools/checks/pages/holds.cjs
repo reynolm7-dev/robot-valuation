@@ -28,7 +28,7 @@ async function demo(b, width, name, dark) {
     // Its steps: a stop can be reported, and nothing else.
     await go('#/orders/work', '.sw-row'); const row = p.locator('.sw-row', { has: p.locator(`a[href="#/quality/order/${job}"]`) }).first();
     ok(/On hold/.test(await row.innerText()) && /Only a stop can be reported/.test(await row.innerText()) && (await row.locator('button').allInnerTexts()).join() === 'Report a stop', `${at}: its step offers a stop and nothing else`, await row.innerText());
-    ok(/on hold\./.test(await text('.plead')), `${at}: and the top of the page counts it`, await text('.plead')); await looks('work on hold');
+    ok(/on hold\./.test(await text('.plead')) && !/, no that/.test(await text('.plead')), `${at}: and the top of the page counts it`, await text('.plead')); await looks('work on hold');
     await row.locator('button').click(); await p.fill('#swForm [name=why]', 'Tool broke'); await p.click('#swForm [type=submit]'); await p.waitForFunction(() => /Tool broke/.test(document.querySelector('#page').innerText));
     ok(!await p.locator(`[data-sw="clear"][data-swat="${job}|1"]`).count(), `${at}: the stop is kept, and can't be cleared while the order is on hold`);
 
