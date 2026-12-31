@@ -37,7 +37,7 @@ import { timelineHtml } from './timeline-ui.js';
 import { robotMoney, siteMoney } from './engine/money.js';
 import { econTable } from './engine/economics.js';
 import { LABOUR_EUR_PER_HOUR } from './engine/costs.js';
-import { yrs, sayName, countedAt } from './engine/say.js';
+import { yrs, sayName, countedAt, lostText } from './engine/say.js';
 import { HEADLINE, METRICS, STATES, fleetTally, headline, change, signedOff, robotState } from './engine/scorecard.js';
 import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machineSections, machineLevel, machineNote } from './machines-ui.js';
@@ -1802,7 +1802,7 @@ ${(() => { const fl = state.data.fleet; if (!fl) return ''; const end = dataEnd(
 <dt>Energy</dt><dd>${now.energyKwh != null ? `${num(Math.round(now.energyKwh))} kWh${now.energyCost != null ? `, ${eur(now.energyCost)}` : ''}` : 'n/a'}</dd><dt>Energy cost a part</dt><dd>${now.energyCostPerPart != null ? `€${now.energyCostPerPart.toFixed(3)}` : '<a href="#/settings/setOutput">Add the price of a kWh</a>'}</dd></dl>
 <p class="small muted">${state.robots.length > 1 ? 'Across all robots. ' : ''}A safety stop is a protective, safeguard or emergency stop: more of them is not more safety, it usually means jams or reaches into the cell.</p>
 <h2 id="sc-lost">Where the planned time went</h2>
-<p>${state.robots.length > 1 ? 'At the last robot on the line, ' : ''}${num(Math.round(now.lostHours))} planned ${Math.round(now.lostHours) === 1 ? 'hour was' : 'hours were'} not spent running${now.lostParts != null ? `: about ${num(Math.round(now.lostParts))} parts not made` : ''}${now.downtimeCost != null ? `, worth ${eur(now.downtimeCost)}` : ''}. <a href="#/why">Give the reasons</a> to see where it went.</p>
+<p>${lostText(now.lostHours, now.lostParts)}${state.robots.length > 1 ? ' at the last robot on the line' : ''}${now.downtimeCost ? `, worth ${eur(now.downtimeCost)}` : ''}. <a href="#/why">Give the reasons</a> to see where it went.</p>
 <h2 id="sc-defs">How each number is worked out</h2>
 <p class="small muted">Measured: read from the robot. Worked out: from measured data and your settings. Estimate: a value put on something that didn't happen.</p>
 <div class="tablewrap"><table class="dictable stack-sm"><thead><tr><th scope="col">Number</th><th scope="col">Kind</th><th scope="col">Comes from</th><th scope="col">How</th></tr></thead><tbody>
