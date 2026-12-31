@@ -77,9 +77,35 @@ const limit = () => AbortSignal.timeout(30000);
 export const saveList = (data, key, list, note = null, subject = null) => saveLists(data, typeof list === 'function' ? s => { const l = list(s[key] || []); return l && { [key]: l }; } : { [key]: list }, note, subject);
 // Several lists saved as one change ({ [key]: list }, or a function of the settings), so a repair and the task it closes can't come apart.
 export async function saveLists(data, lists, note = null, subject = null) {
-  const saved = await inTurn(() => keepLists(data, typeof lists === 'function' ? lists(data.settings) : lists));
+  const saved = await inTurn(async () => {
+    if (!__TEAM__ || data.demo) return keepLists(data, typeof lists === 'function' ? lists(data.settings) : lists);
+    let rest; const own = await doWork(data, s => { const l = typeof lists === 'function' ? lists(s) : lists; rest = l && without(l); return l && OWN.some(k => l[k]) ? l : null; });
+    return (rest && Object.keys(rest).length ? await keepLists(data, rest) : false) || own;
+  });
   if (saved) await logActivity(data, note, subject);
   return saved;
+}
+// Answers, tasks and repairs. With the roles built in (__TEAM__), a real site keeps each in a row of its own (supabase/work.sql): what is
+// sent is what the press did (engine/acts.js), never the list, and the database says whether this person may.
+const OWN = ['work', 'findings', 'fixes'], without = s => { const { work, findings, fixes, ...rest } = s; return rest; };
+const ownLists = data => rpc('monitor_list_work', { p_site: data.id }, limit());
+const putOwn = (data, { work, findings, fixes, ...head }) => { data.own = head; data.settings = { ...data.settings, work, findings, fixes }; };
+async function doWork(data, change) {
+  const [{ actsFrom }, { sayWhoSaved }] = await Promise.all([import('./engine/acts.js'), import('./engine/records.js')]);
+  for (let again = false; ; again = true) {
+    const was = data.settings, next = change(was), acts = next && actsFrom(was, { ...was, ...next }, data.before);
+    if (!next) return false;
+    if (!acts.length) return true;
+    const p_acts = acts.map(a => ({ ...a, rev: data.own.revs[`${a.in} ${a.id}`] }));
+    try { putOwn(data, await rpc('monitor_do_work', { p_site: data.id, p_acts, p_seen: data.own.seen }, limit())); }
+    catch (e) {
+      if (again || !/^changed by /.test(e.message)) throw sayWhoSaved(plain(e));
+      putOwn(data, await ownLists(data).catch(x => { throw plain(x); })); continue;   // someone was first: once more, on what stands now
+    }
+    // Each row as it was before this press, so that Undo is known as taking it back.
+    data.before ||= new Map(); for (const l of OWN) for (const x of was[l] || []) if (data.settings[l].find(y => y.id === x.id && JSON.stringify(y) !== JSON.stringify(x))) data.before.set(x.id, x);
+    return true;
+  }
 }
 async function keepLists(data, lists) {
   if (!lists) return false;
@@ -153,7 +179,7 @@ async function all(path, page = 1000) {
 export async function loadSite(site, { days = 42 } = {}) {
   const since = new Date(Date.now() - days * DAY).toISOString();
   const recent = new Date(Date.now() - 14 * DAY).toISOString();
-  const [hours, events, reports, alerts, activity, refused, register] = await Promise.all([
+  const [hours, events, reports, alerts, activity, refused, register, own] = await Promise.all([
     all(`monitor_uploads?site_id=eq.${site.id}&kind=eq.summary&received_at=gte.${since}&select=body&order=id`),
     rest(`monitor_uploads?site_id=eq.${site.id}&kind=eq.event&received_at=gte.${recent}&select=id,body&order=id.desc&limit=40`),
     rest(`monitor_reports?site_id=eq.${site.id}&select=id,title,week_ending&order=week_ending.desc&limit=30`),
@@ -162,19 +188,23 @@ export async function loadSite(site, { days = 42 } = {}) {
     rest(`monitor_refused?site_id=eq.${site.id}&select=kind,name,why,times,received_at&order=received_at.desc&limit=500`).catch(() => null),   // null: not known
     // Not caught: without the register, readings would show under the wrong machine or none, so the site doesn't open until it is read.
     __REGISTER__ ? rpc('monitor_list_machines', { p_site: site.id }) : null,   // null: this site can't keep one yet
+    __TEAM__ ? ownLists(site) : null,   // not caught: without them every problem would read as one nobody has looked at
   ]);
-  return placeSite({ id: site.id, name: site.name, demo: false, active: site.active, settings: site.settings || {},
+  const data = placeSite({ id: site.id, name: site.name, demo: false, active: site.active, settings: site.settings || {},
     hours: hours.map(r => r.body).filter(b => b?.periodFrom), events: events.map(r => ({ ...r.body, id: r.id })).filter(e => e?.at),
     keeps: __KEEPS__,   // set by tools/build-site.mjs: whether the live database has supabase/records.sql
     reports, alerts, activity, refused, repairs: site.settings?.repairs || {}, machines: [] }, register);
+  if (__TEAM__) putOwn(data, own);
+  return data;
 }
 
 // The same site again as it is now, into the same data. Its settings are read in turn with the saves, so none is undone.
 export async function refreshSite(data) {
   const { settings: _, ...next } = await loadSite(data);
   await inTurn(async () => {
-    const [{ settings }] = await rest(`monitor_sites?select=settings&id=eq.${data.id}`, { signal: limit() });
+    const [[{ settings }], own] = await Promise.all([rest(`monitor_sites?select=settings&id=eq.${data.id}`, { signal: limit() }), __TEAM__ ? ownLists(data) : null]);
     Object.assign(data, next, { settings: settings || {}, repairs: settings?.repairs || {} });
+    if (__TEAM__) putOwn(data, own);
   }, false);
 }
 
@@ -203,7 +233,7 @@ export async function reportHtml(data, id) {
 export function saveSettings(data, raw, was = data.settings) { return inTurn(() => keep(data, onto(raw, was, data.settings))); }
 async function keep(data, raw) {
   siteSettings(raw);                       // throws a clear message on bad shifts or time zone
-  if (!data.demo) await rpc('monitor_save_settings', { p_site: data.id, p_settings: raw }, limit()).catch(e => { throw plain(e); });
+  if (!data.demo) await rpc('monitor_save_settings', { p_site: data.id, p_settings: __TEAM__ ? without(raw) : raw }, limit()).catch(e => { throw plain(e); });
   data.settings = raw;
 }
 

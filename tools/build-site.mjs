@@ -40,6 +40,8 @@ for (const f of readdirSync(join(ROOT, "monitor"))) if (/^[a-z-]+\.mjs$/.test(f)
 const KEEPS = process.env.HALBERD_KEEPS === "1";
 // The register of machines (supabase/register.sql) is on that database, so it is on. HALBERD_REGISTER=0 builds the app without it.
 const REGISTER = process.env.HALBERD_REGISTER !== "0";
+// Answers, tasks and repairs in rows of their own, and what each role may do. Turn it on as supabase/work.sql and team.sql are run on the live database.
+const TEAM = process.env.HALBERD_TEAM === "1";
 // The four workspaces (site/app/workspaces.js) instead of the five menu sections. Off until it is decided to turn them on.
 const WORKSPACES = process.env.HALBERD_WORKSPACES === "1";
 for (const m of ENGINE) {
@@ -59,7 +61,7 @@ for (const m of ENGINE) {
   // With the workspaces on, the code every page shares would be one file over the size limit, so the to-do rows are a file of their own (one more request, 13 KB less in the largest file).
   const APART = WORKSPACES ? ["work-page.js"] : [];
   const res = await build({ metafile: true, entryPoints: [...ENTRIES, ...APART].map(f => join(APP, f)), bundle: true, splitting: true, format: "esm", minify: MINIFY,
-    define: { __KEEPS__: String(KEEPS), __REGISTER__: String(REGISTER), __WORKSPACES__: String(WORKSPACES) },
+    define: { __KEEPS__: String(KEEPS), __REGISTER__: String(REGISTER), __TEAM__: String(TEAM), __WORKSPACES__: String(WORKSPACES) },
     target: "es2022", external: ["node:*"], outdir: APP, allowOverwrite: true, entryNames: "[name]", chunkNames: "chunks/[name]-[hash]", logLevel: "warning" });
   if (process.env.BUNDLE_META) writeFileSync(process.env.BUNDLE_META, JSON.stringify(res.metafile));   // for size analysis
   // The chunks each page needs at start are named in its HTML with modulepreload, so the browser fetches them alongside

@@ -88,7 +88,7 @@ async function signIn(context, site, { refuseTeam = false } = {}) {
   return row;
 }
 // What only the files not yet run on the live database define: a customer's site is told there is no such function.
-const fs = require('fs'), SQL = `${__dirname}/../../supabase/`, WAITING = ['records.sql', 'holds.sql', 'team.sql'];
+const fs = require('fs'), SQL = `${__dirname}/../../supabase/`, WAITING = ['records.sql', 'holds.sql', 'work.sql', 'team.sql'];
 const named = f => [...fs.readFileSync(SQL + f, 'utf8').matchAll(/function public\.(\w+)/g)].map(m => m[1]);
 const live = new Set(fs.readdirSync(SQL).filter(f => f.endsWith('.sql') && !WAITING.includes(f)).flatMap(named)), NOT_LIVE = new Set(WAITING.flatMap(named).filter(n => !live.has(n)));
 module.exports = { STAGES, gappy, signIn, one, shop };
