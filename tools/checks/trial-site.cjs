@@ -48,8 +48,21 @@ async function visit(b, stage, phone) {
   await p.keyboard.press('Escape'); await p.waitForTimeout(350); ok(!(await p.isVisible('#georgePanel')), `${tag}: Escape closes George`); ok(!errs.length, `${tag} George: ${errs.join(' | ').slice(0, 300)}`); await ctx.close();
 }
 
+// Settings left before its API keys have come: the late answer finds another page, and has nothing to say there.
+async function late(b) {
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } }), errs = []; await signIn(ctx, await STAGES.empty());
+  let asked, answered; const came = new Promise(r => asked = r), go = new Promise(r => answered = r);
+  await ctx.route('**/rpc/monitor_list_api_keys', async route => { if (route.request().method() !== 'OPTIONS') { asked(); await go; } await route.fallback(); });
+  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
+  await p.goto(`${BASE}app/#/settings`); await p.waitForSelector('#apiList'); await came;
+  await p.evaluate(() => { location.hash = '#/connect'; }); await p.waitForFunction(() => !document.querySelector('#apiList'));
+  const done = p.waitForResponse(r => /monitor_list_api_keys/.test(r.url()) && r.request().method() !== 'OPTIONS'); answered(); await done; await p.waitForTimeout(200);
+  ok(!errs.length, `Settings left before its keys came: ${errs.join(' | ')}`); await ctx.close();
+}
+
 (async () => {
   const b = await chromium.launch(), todo = Object.keys(STAGES).filter(s => !ONLY || s === ONLY).flatMap(s => [[s, false], [s, true]]);
   await Promise.all([0, 1, 2].map(async () => { while (todo.length) { const [s, phone] = todo.shift(); await visit(b, s, phone).catch(e => ok(false, `${s}, ${phone ? 'phone' : 'desktop'}: ${e.message.split('\n')[0]}`)); } }));
+  if (!ONLY || ONLY === 'empty') await late(b).catch(e => ok(false, `late keys: ${e.message.split('\n')[0]}`));
   await b.close(); console.log(fails ? `${fails} failed` : `trial site: ${views} views, all fine`); process.exit(fails ? 1 : 0);
 })();

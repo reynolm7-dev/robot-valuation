@@ -1233,13 +1233,13 @@ ${hooks.workorder ? `<div class="mailprev"><p class="small muted">To the work or
   if (to && /^set[A-Z]\w+$/.test(to) && $(to)) requestAnimationFrame(() => $(to).scrollIntoView());
   if (!state.data.demo) {
     const when2 = t => t ? when(Date.parse(t)) : 'never';
-    const listKeys = async () => { try { const keys = await listApiKeys(state.data);
+    const listKeys = async () => { try { const keys = await listApiKeys(state.data); if (!$('apiList')) return;   // they left Settings before the keys came
       $('apiList').innerHTML = keys.length ? `<div class="tablewrap"><table class="stack-sm"><tr><th>Name</th><th>Can</th><th>Starts</th><th>Made</th><th>Last used</th><th></th></tr>
 ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Can">${k.scope === 'write' ? 'Read and write' : 'Read'}</td><td class="num" data-label="Starts"><code>${esc(k.prefix)}…</code></td><td data-label="Made">${esc(when2(k.created_at))}</td><td data-label="Last used">${esc(when2(k.last_used_at))}</td>
 <td><button type="button" class="secondary small" data-revoke="${k.id}" data-name="${esc(k.name)}">Revoke</button></td></tr>`).join('')}</table></div>` : '<p class="muted">No keys yet.</p>';
       document.querySelectorAll('[data-revoke]').forEach(b => b.onclick = async () => { if (!await ask(`Revoke the key "${b.dataset.name}"? Anything using it stops working at once.`, 'Revoke key')) return;
         busy(b, async () => { await revokeApiKey(+b.dataset.revoke); say(`Revoked ${b.dataset.name}.`); await listKeys(); }); });
-    } catch (e) { $('apiList').innerHTML = `<p class="muted">Keys couldn't be loaded: ${esc(e.message)}</p>`; } };
+    } catch (e) { if ($('apiList')) $('apiList').innerHTML = `<p class="muted">Keys couldn't be loaded: ${esc(e.message)}</p>`; } };
     listKeys();
     $('apiNew').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
       busy(e.submitter, async () => { const k = await createApiKey(state.data, String(f.get('name')).trim(), f.get('scope'));
