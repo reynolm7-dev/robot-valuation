@@ -55,7 +55,9 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     const rep = await text('.pe-report'), m = rep.match(/Safety page: (\d+) safety stops?, (\d+) of them/);
     // Each tile starts with its figure; no emergency stop reads "None".
     const nums = tile.map(t => +(t.match(/^\d+/)?.[0] ?? 0));
-    ok(m && +m[1] === nums[0] && +m[2] === nums[1], `${width}: the report's last 7 days match the Safety page`, `${m?.slice(1)} against ${nums}`);
+    // In the first hour of a month nothing has been read in it yet: the report says so, and has no week to match.
+    const none = !m && /No readings for this month are held/.test(rep);
+    ok(none || m && +m[1] === nums[0] && +m[2] === nums[1], `${width}: the report's last 7 days match the Safety page`, `${m?.slice(1)} against ${nums}`);
     await fits('the report');
     const empty = await p.evaluate(async () => { location.hash = '#/people/report/2026-01'; await new Promise(r => setTimeout(r, 600)); return document.querySelector('.pe-report').innerText; });
     ok(/No readings for this month/.test(empty) && !/safety stops?, protective|No safety stops/.test(empty), `${width}: a month without readings prints no stop figures`, empty.slice(0, 300));

@@ -40,8 +40,9 @@ for (const f of readdirSync(join(ROOT, "monitor"))) if (/^[a-z-]+\.mjs$/.test(f)
 const KEEPS = process.env.HALBERD_KEEPS === "1";
 // The register of machines (supabase/register.sql) is on that database, so it is on. HALBERD_REGISTER=0 builds the app without it.
 const REGISTER = process.env.HALBERD_REGISTER !== "0";
-// Answers, tasks and repairs in rows of their own, and what each role may do. Turn it on as supabase/work.sql and team.sql are run on the live database.
-const TEAM = process.env.HALBERD_TEAM === "1";
+// Answers, tasks and repairs in rows of their own (supabase/work.sql), and what each role may do (team.sql). HALBERD_TEAM=0 builds the app
+// for a database without them, as after supabase/undo-work.sql.
+const TEAM = process.env.HALBERD_TEAM !== "0";
 // The four workspaces (site/app/workspaces.js) instead of the five menu sections. Off until it is decided to turn them on.
 const WORKSPACES = process.env.HALBERD_WORKSPACES === "1";
 for (const m of ENGINE) {

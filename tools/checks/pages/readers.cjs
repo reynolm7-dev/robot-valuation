@@ -72,7 +72,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
   const site = await STAGES.settled(), lastAt = Math.max(...site.hours.map(h => Date.parse(h.periodTo)));
   const real = async (later, hours = site.hours, team = 404, me = null) => {
     const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), errs = [];
-    const row = await signIn(c, { ...site, hours });
+    const row = await signIn(c, { ...site, hours }, me ? { team: { role: me.role, limit: me.approve_limit ?? null } } : {});
     // me: who is asking, on a site that has roles.
     await c.route('**/rpc/monitor_list_members', x => x.fulfill({ status: me ? 200 : team, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
       body: JSON.stringify(me ? [{ user_id: 'u1', name: 'customer', added_at: 1, you: true, approve_limit: null, ...me }] : { message: team === 404 ? 'Could not find the function public.monitor_list_members(p_site) in the schema cache' : 'the database is busy' }) }));

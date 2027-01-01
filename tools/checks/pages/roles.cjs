@@ -1,10 +1,10 @@
-// Roles on the screen (MSR-004, 014, 015): nobody is offered a press their role would be refused, and what the database refuses is said in
-// its own words. An owner, a manager with a limit, a technician and a viewer sign in to a copy built with HALBERD_TEAM=1, against a pretend
-// database that keeps the lists by the app's own rules. Then a page opened before the change, on the site as it is built now, which is
+// Roles on the screen (MSR-015): nobody is offered a press their role would be refused, and what the database refuses is said in
+// its own words. An owner, a manager with a limit, a technician and a viewer sign in to a copy of the site, against a pretend
+// database that keeps the lists by the app's own rules. Then a page opened before the change, built with HALBERD_TEAM=0, which is
 // told to reload. A folder as the second argument is for pictures.
 const { chromium } = require('playwright'), { spawnSync } = require('child_process'), { createServer } = require('http'), { readFileSync, rmSync, existsSync } = require('fs'), path = require('path');
 const { signIn, STAGES } = require('../trial-backend.cjs');
-const BASE = process.argv[2], SHOTS = process.argv[3], ROOT = path.resolve(__dirname, '../../..'), DIR = 'dist-check-roles';
+const SHOTS = process.argv[3], ROOT = path.resolve(__dirname, '../../..'), DIR = 'dist-check-roles', OLD = 'dist-check-before';
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 const now = () => Math.floor(Date.now() / 1000);
 async function as(b, base, width, team, dark) {
@@ -14,7 +14,7 @@ async function as(b, base, width, team, dark) {
     { id: 'w3', title: 'Order gloves', by: 'Bo', at: t, state: 'open', source: 'person' }];
   const c = await b.newContext({ viewport: { width, height: 900 } }), p = await c.newPage(), errs = [], recs = [{ kind: 'hold', id: 'h1', by: 'bo@example.com', at: t, rev: 1, body: { about: 'order:a', why: 'Burrs found', open: true, heldBy: 'bo@example.com', heldAt: t } }], saved = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/status of [45]/.test(m.text())) errs.push(m.text()); });
-  const row = await signIn(c, site, { team }), cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey,authorization,content-type,prefer' };
+  const row = await signIn(c, site, { team: team || false }), cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey,authorization,content-type,prefer' };
   if (dark) await c.addInitScript(() => localStorage.setItem('assay-theme', 'vault'));
   const rpc = (name, fn) => c.route(`**/rpc/${name}`, r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors }); const [status, body] = fn(r.request().postDataJSON() || {}); return r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); });
   await rpc('monitor_list_records', q => [200, recs.filter(r => q.p_kinds.includes(r.kind))]);
@@ -69,7 +69,7 @@ const viewer = x => run(x, async ({ at, p, db, robot, start, go, seen, looks, pa
     const n = await seen('#page button[data-next], [data-no], [data-settle], [data-dismiss], [data-back], [data-close], [data-job-approve], [data-job-start], [data-reopen], [data-todo], #wkAddBtn, .jb-edit, [data-clear], [data-hold], [data-job-no], [data-sok], [data-sno], [data-closetask]'); ok(n === 0, `${at}: ${what} offers nothing that would be refused`, String(n)); }
   await go('#/findings', '#page h1'); await p.locator('a.rowlink').first().click(); await p.waitForSelector('#fdAct'); ok(!await seen('#fdAct button, #fdAct form') && (await p.locator('#fdAct').innerText()).trim().length > 10, `${at}: a finding can be read, and asks them nothing`); await looks('a finding'); ok(!db.sent.length, `${at}: and nothing was sent`);
 });
-// The site as it is built now, once the database has moved on: a page like that still holds the lists in its settings.
+// The site as it was built before roles, once the database has moved on: a page like that still holds the lists in its settings.
 const before = x => run(x, async ({ at, p, rpc, start, go, page }) => {
   // A job that waits for a yes, and a repair whose problem has gone, have no mark of urgency: Overview draws all the same.
   await start('overview'); await p.waitForSelector('#ovFloor svg', { timeout: 20000 }); ok(/Joint 3 grease/.test(await page()), `${at}: Overview lists a repair whose problem has gone`);
@@ -78,12 +78,12 @@ const before = x => run(x, async ({ at, p, rpc, start, go, page }) => {
   await go('#/tasks', '[data-close="w3"]'); await p.click('[data-close="w3"]'); await p.waitForSelector('#msg.bad'); ok((await p.locator('#msg').innerText()).includes(words), `${at}: a page opened before the change is told to reload`, await p.locator('#msg').innerText());
 });
 (async () => {
-  const built = spawnSync(process.execPath, ['tools/build-site.mjs'], { cwd: ROOT, env: { ...process.env, HALBERD_OUT: DIR, HALBERD_TEAM: '1', HALBERD_KEEPS: '1' }, encoding: 'utf8' }); ok(built.status === 0, 'it builds with roles', built.stderr);
+  for (const [out, env, what] of [[DIR, { HALBERD_KEEPS: '1' }, 'with roles'], [OLD, { HALBERD_TEAM: '0' }, 'as before them']]) { const built = spawnSync(process.execPath, ['tools/build-site.mjs'], { cwd: ROOT, env: { ...process.env, HALBERD_OUT: out, ...env }, encoding: 'utf8' }); ok(built.status === 0, `it builds ${what}`, built.stderr); }
   const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };
-  const s = createServer((q, r) => { let f = path.join(ROOT, DIR, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; if (!f.startsWith(path.join(ROOT, DIR)) || !existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }).end(readFileSync(f)); });
-  await new Promise(r => s.listen(0, r)); const base = `http://localhost:${s.address().port}/`, b = await chromium.launch(), only = process.env.ROLES_ONLY;
+  const s = createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; if (![DIR, OLD].some(d => f.startsWith(path.join(ROOT, d) + path.sep)) || !existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }).end(readFileSync(f)); });
+  await new Promise(r => s.listen(0, r)); const root = `http://localhost:${s.address().port}/`, base = `${root}${DIR}/`, b = await chromium.launch(), only = process.env.ROLES_ONLY;
   const list = [[owner, 1440, { role: 'owner' }], [technician, 375, { role: 'technician' }], [viewer, 768, { role: 'viewer' }], [manager, 768, { role: 'manager', limit: 500 }], [technician, 1440, { role: 'technician' }, true], [viewer, 375, { role: 'viewer' }], [viewer, 1440, { role: 'viewer' }, true], [owner, 375, { role: 'owner' }]].filter(l => !only || l[2].role === only);
   for (let i = 0; i < list.length; i += 3) await Promise.all(list.slice(i, i + 3).map(async ([fn, w, team, dark]) => fn(await as(b, base, w, team, dark))));
-  if (!only) await before(await as(b, BASE, 1440, null));
-  await b.close(); s.close(); for (const d of [DIR, `${DIR}-brand-kit`]) rmSync(path.join(ROOT, d), { recursive: true, force: true }); console.log(bad ? `roles: ${bad} failed` : 'roles: all fine'); process.exit(bad ? 1 : 0);
+  if (!only) await before(await as(b, `${root}${OLD}/`, 1440, null));
+  await b.close(); s.close(); for (const d of [DIR, `${DIR}-brand-kit`, OLD, `${OLD}-brand-kit`]) rmSync(path.join(ROOT, d), { recursive: true, force: true }); console.log(bad ? `roles: ${bad} failed` : 'roles: all fine'); process.exit(bad ? 1 : 0);
 })();

@@ -1,5 +1,5 @@
--- Roles, invites, spending limits, and a site's data exported or deleted by its owner. NOT run on the live database:
--- until it is, every member of a site can do everything.
+-- Roles, invites, spending limits, and a site's data exported or deleted by its owner. Until it has run, every
+-- member of a site can do everything.
 --
 -- Answers, approvals and tasks are no longer part of this file: supabase/work.sql gives each a row, and one action at a time asks for the
 -- role this file sets.

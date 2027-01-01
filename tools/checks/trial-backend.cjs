@@ -57,9 +57,10 @@ const gappy = async () => {
     events: [...a.events, ...b.events.filter(e => e.at * 1000 < end - 4 * DAY)].sort((x, y) => x.at - y.at).filter(e => new Date(e.at * 1000).toISOString().slice(0, 10) !== lost), settings: { ...S, robots: { ...S.robots, [CELL2]: { name: 'Cell 2' } } } };
 };
 
-// team: { role, limit } signs in as that role on a site whose answers, tasks and repairs have rows of their own (supabase/work.sql): the
+// team: { role, limit } signs in as that role, an owner if nothing is said (team: false is a database before roles), on a site whose answers, tasks and repairs have rows of their own (supabase/work.sql): the
 // pretend database keeps them with the app's own rules (acts.mjs), which supabase/tests/work-same.mjs holds to the real one's. What it
-// holds comes back as `db`: { lists, sent, press(acts, by, role) }, press being somebody else's.
+// holds comes back as `db`: { lists, sent, press(acts, by, role) }, press being somebody else's. row.settings shows
+// the lists as well, for a check to read; the app is never sent them there, and a save that holds them is refused.
 const LISTS = ['work', 'findings', 'fixes'];
 async function teamDb(settings, { role, limit = null }) {
   const { play } = await import('../../monitor/acts.mjs'), db = { role, limit, seen: 1, revs: {}, prev: {}, sent: [], lists: Object.fromEntries(LISTS.map(l => [l, structuredClone(settings[l] || [])])) };
@@ -73,10 +74,10 @@ async function teamDb(settings, { role, limit = null }) {
     db.lists = next; db.seen++; };
   return db;
 }
-async function signIn(context, site, { refuseTeam = false, team = null } = {}) {
+async function signIn(context, site, { team = { role: 'owner' } } = {}) {
   const id = '11111111-2222-4333-8444-555555555555', row = { id, name: site.name, active: true, settings: structuredClone(site.settings) }, activity = [];
   if (team) row.db = await teamDb(row.settings, team);
-  const db = row.db;
+  const db = row.db, seeLists = () => { if (db) for (const l of LISTS) Object.defineProperty(row.settings, l, { get: () => db.lists[l], enumerable: false, configurable: true }); }; seeLists();
   await context.addInitScript(() => {
     localStorage.setItem('assay-session', JSON.stringify({ access: 'test', refresh: 'test', expires: Date.now() + 36e5, email: 'customer@example.com' }));
     localStorage.setItem('halberd-tour', 'done');
@@ -97,20 +98,18 @@ async function signIn(context, site, { refuseTeam = false, team = null } = {}) {
       return json([]);
     }
     if (path === 'monitor_refused') return json(site.refused || []);
-    if (path === 'rpc/monitor_save_settings') { row.settings = q.postDataJSON().p_settings; return json(null); }
+    if (path === 'rpc/monitor_save_settings') { const s = q.postDataJSON().p_settings; if (db && LISTS.some(l => l in s)) return json({ message: 'Not saved. Halberd has been updated since you opened this page. Reload it, then make your change again.' }, 400); row.settings = s; seeLists(); return json(null); }
     if (path === 'rpc/monitor_log_activity') { activity.unshift({ at: Math.floor(Date.now() / 1000), who: 'customer@example.com', what: q.postDataJSON().p_what, subject: q.postDataJSON().p_subject }); return json(null); }
     if (path === 'rpc/monitor_site_activity') return json(activity);
     if (path === 'rpc/monitor_email_ready') return json(true);
     if (path === 'rpc/monitor_list_machines') return json([]);   // a register nobody has started
-    // Who is on the site is asked for on some pages and its refusal is caught, but the browser still notes it as an error: only a
-    // check that looks past that note (refuseTeam) has it refused as the live database does.
-    if (NOT_LIVE.has(path.replace('rpc/', '')) && (refuseTeam || path !== 'rpc/monitor_list_members')) return q.method() === 'OPTIONS' ? json(null) : route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: 'PGRST202', message: `Could not find the function public.${path.replace('rpc/', '')} in the schema cache` }) });
+    if (NOT_LIVE.has(path.replace('rpc/', '')) || (!db && ROLES.has(path.replace('rpc/', '')))) return q.method() === 'OPTIONS' ? json(null) : route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: 'PGRST202', message: `Could not find the function public.${path.replace('rpc/', '')} in the schema cache` }) });
     return json([]);   // reports, alerts, workspaces and keys: none yet
   });
   return row;
 }
 // What only the files not yet run on the live database define: a customer's site is told there is no such function.
-const fs = require('fs'), SQL = `${__dirname}/../../supabase/`, WAITING = ['records.sql', 'holds.sql', 'work.sql', 'team.sql'];
+const fs = require('fs'), SQL = `${__dirname}/../../supabase/`, WAITING = ['records.sql', 'holds.sql'];
 const named = f => [...fs.readFileSync(SQL + f, 'utf8').matchAll(/function public\.(\w+)/g)].map(m => m[1]);
-const live = new Set(fs.readdirSync(SQL).filter(f => f.endsWith('.sql') && !WAITING.includes(f)).flatMap(named)), NOT_LIVE = new Set(WAITING.flatMap(named).filter(n => !live.has(n)));
+const live = new Set(fs.readdirSync(SQL).filter(f => f.endsWith('.sql') && !WAITING.includes(f)).flatMap(named)), ROLES = new Set(['work.sql', 'team.sql'].flatMap(named)), NOT_LIVE = new Set(WAITING.flatMap(named).filter(n => !live.has(n)));
 module.exports = { STAGES, gappy, signIn, one, shop };

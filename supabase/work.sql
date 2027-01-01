@@ -1,5 +1,5 @@
 -- Answers, tasks and repairs with a row each (docs/platform/28-roles-design.md). Run after records.sql, before team.sql. Safe to re-run.
--- NOT run on the live database yet. Run it with the site built with HALBERD_TEAM=1: from then on the settings no longer hold these lists.
+-- From then on the settings no longer hold these lists: the site must be built for it, as it is unless HALBERD_TEAM=0.
 --
 -- They were lists in the site's settings, saved whole, so anyone who could save the settings could change any of it. Here a press sends
 -- what it does (monitor/acts.mjs names it) and the database works out the new row: who, their role and when are never taken from the
@@ -8,9 +8,7 @@
 --
 -- Until team.sql has run every member may do everything, as now.
 --
--- Undo: drop trigger monitor_guard_work on public.monitor_sites; then put each list back:
---   update public.monitor_sites s set settings = s.settings || (select jsonb_object_agg(x.k, coalesce((select jsonb_agg(w.body order by w.pos desc)
---     from public.monitor_work w where w.site_id = s.id and w.list = x.k), '[]')) from unnest(array['work', 'findings', 'fixes']) x(k));
+-- Undo: undo-work.sql.
 
 begin;
 
