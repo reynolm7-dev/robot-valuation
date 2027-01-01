@@ -27,7 +27,7 @@ Engine: `monitor/readers.mjs`, `monitor/limits.mjs`. Reader for CNC: `monitor/co
   until it is added there. A limited manager gives `eur` on a repair for someone else.
 - The cost field shows only where `myLimit` (site/app/limit.js) finds a limit: the finding page and the "Is it a real
   problem?" dialog. Tasks and George have none; the refusal points to the finding's page.
-- team.sql entries in the activity log go through `monitor_team_log`, which skips the 30 a minute and the role check. A
+- team.sql entries in the activity log go through `monitor_team_log`, which skips the 300 a minute and the role check. A
   triggered change skips the role check too (`pg_trigger_depth`).
 - Not hidden: every member, viewers too, reads the webhook addresses in the site settings.
 - Silent is over 3 days with planned time missed, or over 7 days whatever the plan.

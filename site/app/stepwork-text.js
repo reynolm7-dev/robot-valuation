@@ -3,10 +3,11 @@
 import { state, num, words, nameOf } from './app.js';
 import { stepsOf } from './engine/stepwork.js';
 import { mark } from './marks.js';
+import { handMachines } from './hand-machines.js';
 import { esc } from './api.js';
 
 const s = (n, one, many = `${one}s`) => n === 1 ? one : many;
-export const nameAt = id => { const r = state.robots.find(x => x.serial === id); return r ? nameOf(r) : (state.machines || []).find(x => x.m.id === id)?.m.machine.name || id; };
+export const nameAt = id => { const r = state.robots.find(x => x.serial === id); return r ? nameOf(r) : (state.machines || []).find(x => x.m.id === id)?.m.machine.name || handMachines().find(m => m.id === id)?.name || id; };
 export const stateText = x => ({ blocked: `${mark('act')}Stopped`, done: `${mark('ok')}Reported finished`, going: 'In progress', waiting: x.held ? `${mark('watch')}${x.held.unread ? 'Hold not known' : 'On hold'}` : x.ready ? 'Can start' : `Waits for step ${x.n - 1}` })[x.state];
 export const madeText = x => x.good == null ? '' : `${num(x.good)} good${x.scrap ? `, ${num(x.scrap)} scrap` : ''}`;
 export const workText = x => x.minutes == null ? 'How long it takes is not known' : `About ${x.minutes < 60 ? `${Math.max(1, Math.round(x.minutes))} min` : `${num(Math.floor(Math.round(x.minutes) / 60))} h${Math.round(x.minutes) % 60 ? ` ${Math.round(x.minutes) % 60} min` : ''}`} of work`;

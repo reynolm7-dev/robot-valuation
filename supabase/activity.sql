@@ -39,13 +39,13 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.monitor_member_name() from public, anon, authenticated;
 
--- Checks a member may write to the log now: signed in, on the site, at most 30 entries a minute a site.
+-- Checks a member may write to the log now: signed in, on the site, at most 300 entries a minute a site: a stock count writes one for each item, and a line turned away is lost.
 create or replace function public.monitor_activity_gate(p_site uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'not signed in' using errcode = '28000'; end if;
   if not public.is_site_member(p_site) then raise exception 'no such site' using errcode = '42501'; end if;
-  if (select count(*) from public.monitor_activity where site_id = p_site and at > now() - interval '1 minute') >= 30 then
+  if (select count(*) from public.monitor_activity where site_id = p_site and at > now() - interval '1 minute') >= 300 then
     raise exception 'too many changes at once: try again shortly' using errcode = '54000';
   end if;
 end $$;

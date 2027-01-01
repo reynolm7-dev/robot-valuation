@@ -210,3 +210,7 @@ test('what needs a person: a stopped cell with orders on it, and finished orders
   assert.deepEqual(items.map(x => [x.id, x.source, x.sev]), [['orders:stopped:R', 'orders', 'crit'], ['orders:send:j1', 'orders', 'warn']]);
   assert.match(items[0].fact, /6 planned hours/);
 });
+test('the time a part takes at a cell is measured from what the cell counted, never from what people reported', () => {
+  const h = { periodFrom: '2026-12-01T08:00:00Z', summary: {} }, r = { serial: 'r1', hours: [h] }, x = said => ({ job: { id: 'a', name: 'Cap', robot: 'r1', start: '2026-12-01T08:00' }, r, p: { status: 'done', qty: 60, made: 60, eta: Date.parse('2026-12-01T09:00:00Z') / 1000, ...said } });
+  assert.equal(measured([x({})], { cfg: null }).length, 1); assert.equal(measured([x({ said: 'reported' })], { cfg: null }).length, 0); assert.equal(measured([x({ said: 'marked', made: 7 })], { cfg: null }).length, 0);
+});

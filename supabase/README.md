@@ -152,7 +152,7 @@ Site settings may be up to 64,000 bytes (jobs and shift sign-offs live there).
 
 Who changed what on a site: jobs, sign-offs, settings, alert addresses and customer links. Shown on Home and in
 Settings. `monitor_log_activity(site, what)` adds an entry for a member; the server sets who (the part of their email
-before the @) and when, at most 30 a minute a site. `monitor_site_activity(site, limit, subject)` returns the newest
+before the @) and when, at most 300 a minute a site. `monitor_site_activity(site, limit, subject)` returns the newest
 first. No one but staff can change or remove a change, API keys can't read the log, and the last 200 changes a site are
 kept.
 

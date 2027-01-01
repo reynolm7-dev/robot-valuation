@@ -76,6 +76,14 @@ export function stepsOf(order, work, held = false) {
   });
 }
 
+// The newest plan an order is in. A later one leaves out an order that is finished, and what was done to it is still told by its own.
+export const planWith = (plans, job) => latest(plans.filter(p => p.orders.some(o => o.job === job)));
+// What was last reported at the last step of each order, by the newest plan it is in: { [order]: { good, at, done } }. One with nothing there is left out.
+export function lastSteps({ plans, work }) {
+  const newest = new Map([...plans].sort((a, b) => a.version - b.version).flatMap(p => p.orders.map(o => [o.job, o])));
+  return Object.fromEntries([...newest.values()].flatMap(o => { const w = nowOf(work || [], o.job, (o.steps || []).length); return w ? [[o.job, { good: w.good, at: w.at, done: w.state === 'done' }]] : []; }));
+}
+
 // The steps a later version must keep as they are: each one of an open order that has work reported at it.
 export function keptSteps({ jobs, plans, work }) {
   return (latest(plans)?.orders || []).filter(o => isOpenJob(jobs, o.job)).flatMap(o => (o.steps || []).flatMap((was, k) => nowOf(work || [], o.job, k + 1) ? [{ job: o.job, name: o.name, step: k + 1, was }] : []));

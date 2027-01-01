@@ -51,7 +51,7 @@ export async function setPassword(password) {
 export async function rest(path, { method = 'GET', body, signal } = {}) {
   const t = await token(signal);
   const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { method, headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${t || SUPABASE_KEY}`,
-    'Content-Type': 'application/json' }, body: body && JSON.stringify(body), signal });
+    'Content-Type': 'application/json' }, body: body && JSON.stringify(body), signal }).catch(e => { throw e instanceof TypeError ? new TypeError('No connection. Check it and try again.') : e; });   // each browser has its own words for it
   if (r.status === 401) { save(null); throw new Error('Your sign-in has expired. Sign in again.'); }
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || `The server answered ${r.status}`);
   return r.status === 204 ? null : r.json();
@@ -65,7 +65,7 @@ export function plain(e) {
   if (/^(Timeout|Abort)Error$/.test(e.name)) return lost();
   if (!(e instanceof TypeError)) return e;
   if (/dynamically imported module|^importing a module script failed/i.test(e.message)) return new Error('That could not be opened. Check the connection, then reload the page.');
-  return /^(failed to fetch$|networkerror when attempting to fetch|load failed|the network connection was lost|the internet connection appears to be offline)/i.test(e.message) ? lost() : e;
+  return /^(no connection\.|failed to fetch$|networkerror when attempting to fetch|load failed|the network connection was lost|the internet connection appears to be offline)/i.test(e.message) ? lost() : e;
 }
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

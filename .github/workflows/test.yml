@@ -58,3 +58,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
           bash supabase/tests/run.sh
+      # The pages with record keeping on, against the same SQL: made, kept, read again, exported and deleted.
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Check record keeping against a real database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: npm run check:real-db

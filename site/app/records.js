@@ -20,7 +20,7 @@ export async function loadRecords(data, kinds, seed = {}) {
     for (const k of want) data.records[k] ||= mergeSeed(seed[k] || made[k] || [], saved[k] || {});
     return data.records;
   }
-  const rows = await rpc('monitor_list_records', { p_site: data.id, p_kinds: want });
+  const rows = await rpc('monitor_read_records', { p_site: data.id, p_kinds: want });
   for (const k of want) data.records[k] ||= rows.filter(r => r.kind === k).map(r => ({ ...r.body, id: r.id, by: r.by, at: r.at, rev: r.rev }));
   return data.records;
 }

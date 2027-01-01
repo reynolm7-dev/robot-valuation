@@ -83,10 +83,11 @@ const ownOf = (job, robots) => robots.find(r => r.serial === job.robot) || robot
 // Orders counted at one robot at the same time would each count the same parts (jobProgress counts from each one's start).
 // Where that happens each part is counted once, to the order that started first until it has its quantity, and each says
 // which it shared with. Orders that don't overlap come back as they were. carried: parts of an order made before it was moved here.
+// said: what people reported or marked, which no count can share out.
 export function shareParts(orders, robots, partsPerCycle = 1, now = 0) {
   const out = [...orders], per = partsPerCycle || 1;
   for (const r of robots) {
-    const list = orders.map((o, k) => ({ o, k })).filter(({ o }) => o.made > 0 && o.from != null && ownOf(o.job, robots) === r).sort((a, b) => a.o.from - b.o.from);
+    const list = orders.map((o, k) => ({ o, k })).filter(({ o }) => o.made > 0 && !o.said && o.from != null && ownOf(o.job, robots) === r).sort((a, b) => a.o.from - b.o.from);
     const met = list.map((x, i) => list.filter((y, j) => i !== j && x.o.from < y.o.to && y.o.from < x.o.to).map(y => y.o.job.name));
     if (!met.some(m => m.length)) continue;
     const got = list.map(() => ({ n: 0, last: null }));

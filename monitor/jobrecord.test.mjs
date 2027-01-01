@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stageOf, madeOf, costRows, batchesOf } from './jobrecord.mjs';
+import { stageOf, costRows, batchesOf } from './jobrecord.mjs';
 
 const job = { id: 'a', name: 'Caps', customer: 'Example Pumps', qty: 100, due: '2027-01-09', robot: 'r1' };
 const at = (more = {}, j = {}) => stageOf({ job: { ...job, ...j }, made: 0, route: false, placed: false, released: false, ...more }).stage;
@@ -29,12 +29,6 @@ test('a hold or a stopped step is said over the stage, and the stage under it is
   assert.deepEqual(stageOf({ job, made: 4, blocked: true }), { stage: 'Blocked', under: 'In production', at: 5 });
   assert.equal(at({ made: 4, hold: { why: 'x' }, blocked: true }), 'On hold');
   assert.equal(at({ hold: { why: 'x' } }, { finished: { at: 1 }, sent: { at: 2 } }), 'Closed', 'what has left the factory is not stopped here');
-});
-test('UX-JB-2: a part counted at two machines is made once', () => {
-  assert.deepEqual(madeOf({ counted: 95, steps: [{ good: 100 }, { good: 98 }] }), { made: 95, from: 'counted' });
-  assert.deepEqual(madeOf({ counted: 0, steps: [{ good: 100 }, { good: 98 }] }), { made: 98, from: 'reported' }, 'the last step, never the sum');
-  assert.deepEqual(madeOf({ counted: 0, steps: [{ good: 100 }, { good: null }] }), { made: 0, from: 'counted' }, 'not through its last step yet');
-  assert.deepEqual(madeOf({ counted: 0, steps: [] }), { made: 0, from: 'counted' });
 });
 
 const L = (kind, cents, more = {}) => ({ kind, what: '', cents, drawing: null, ...more });

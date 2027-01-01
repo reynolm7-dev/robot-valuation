@@ -379,7 +379,7 @@ Design: [30-job-record-design.md](30-job-record-design.md). Live 1 January 2027.
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
 | UX-JB-1: from a finished job, its drawing revision, material batch and inspection result are one press away | UI-03 §6 | `site/app/job-page.js`, Overview | `tools/checks/pages/jobrecord.cjs` presses all three | Verified on test data |
-| UX-JB-2: a part counted at two machines is made once | UI-03 §6 | `madeOf` in `monitor/jobrecord.mjs` | `monitor/jobrecord.test.mjs` | Verified on test data |
+| UX-JB-2: a part counted at two machines is made once | UI-03 §6 | `heard` in `monitor/business.mjs` and `lastSteps` in `monitor/stepwork.mjs`, read by `orderPlan` for every page | `monitor/business.test.mjs`, `monitor/stepwork.test.mjs` | Verified on test data |
 | UX-JB-3: past its planned finish with nothing counted, a job does not read Made | UI-03 §6 | `stageOf` in the same file | the same, and `jobrecord.cjs` | Verified on test data |
 | UX-JB-4: with labour not recorded, the margin line says so and gives no final figure | UI-03 §6 | `costRows` in the same file | the same, and `jobrecord.cjs` as an owner | Verified on test data |
 | UX-JB-5: opened from Work, Site or Command, a job has one address | UI-03 §6 | `#/job/<id>`; `#/orders/<id>` goes there | `jobrecord.cjs`, from Orders, Jobs and the old address; `workspaces.cjs`, from a page of Work, Site and Command with the workspaces on | Verified on test data |

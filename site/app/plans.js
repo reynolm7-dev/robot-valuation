@@ -5,8 +5,10 @@ import { logActivity } from './data.js';
 import { myName } from './app.js';
 import { recordsOf, loadRecords, newId } from './records.js';
 import { hold, takeBack, freeClosed, release } from './engine/reserve.js';
-import { report } from './engine/stepwork.js';
+import { report, lastSteps } from './engine/stepwork.js';
 
+// The plan as read, and for every order what was last reported at its last step: what it has made where no cell counts it (orderPlan in app.js).
+const seen = (data, plan) => { data.reported = plan ? lastSteps(plan) : null; return data.plan = plan; };
 const KEY = data => `halberd.demo.plan.${data.factory}`;
 export const canPlan = data => !!(data.demo || data.keeps);
 const jobs = data => data.settings.jobs || [];
@@ -14,19 +16,19 @@ const jobs = data => data.settings.jobs || [];
 const rules = async data => { await loadRecords(data, ['item', 'stock-move', 'hold', 'inspection']);
   return { items: recordsOf(data, 'item'), moves: recordsOf(data, 'stock-move'), holds: recordsOf(data, 'hold'), inspections: recordsOf(data, 'inspection'), jobs: jobs(data), drawings: data.drawings, ...data.plan }; };
 const me = () => ({ by: myName(), at: Math.floor(Date.now() / 1000), seq: Date.now() });
-const keep = (data, plan) => { data.plan = plan; try { localStorage.setItem(KEY(data), JSON.stringify(plan)); } catch { /* private window */ } };
+const keep = (data, plan) => { seen(data, plan); try { localStorage.setItem(KEY(data), JSON.stringify(plan)); } catch { /* private window */ } };
 
 // { plans, promises, work (what people reported at the steps) }, or null when they could not be read: not known, which is not none. Read again each time a page opens.
 export async function loadPlan(data) {
-  if (!canPlan(data)) return data.plan = { plans: [], promises: [], work: [] };
+  if (!canPlan(data)) return seen(data, { plans: [], promises: [], work: [] });
   if (data.demo) {
     let kept = null; try { kept = JSON.parse(localStorage.getItem(KEY(data))); } catch { /* nothing kept */ }
     const plan = { plans: kept?.plans || [], promises: kept?.promises || [], work: kept?.work || [] }, promises = freeClosed(plan.promises, jobs(data), { ...me(), by: 'Halberd' });
-    if (promises.some((p, k) => p !== plan.promises[k])) keep(data, { ...plan, promises }); else data.plan = plan;
+    if (promises.some((p, k) => p !== plan.promises[k])) keep(data, { ...plan, promises }); else seen(data, plan);
     return data.plan;
   }
-  try { const [r, work] = await Promise.all([rpc('monitor_list_plan', { p_site: data.id }), rpc('monitor_list_steps', { p_site: data.id })]); return data.plan = { plans: r.plans, promises: r.reservations, work }; }
-  catch { return data.plan = null; }
+  try { const [r, work] = await Promise.all([rpc('monitor_list_plan', { p_site: data.id }), rpc('monitor_list_steps', { p_site: data.id })]); return seen(data, { plans: r.plans, promises: r.reservations, work }); }
+  catch { return seen(data, null); }
 }
 // Promises stock to an order. Refused with what is free, as an error to say.
 export async function promise(data, { item, job, qty }, name) {

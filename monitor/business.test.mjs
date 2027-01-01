@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cycleStarts, partsBetween, partsRead, dayStart, todayOutput, wins, jobProgress, signoffCheck } from './business.mjs';
+import { cycleStarts, partsBetween, partsRead, dayStart, todayOutput, wins, jobProgress, heard, signoffCheck } from './business.mjs';
 import { siteSettings } from './shifts.mjs';
 
 // Hours of one robot: a cycle every `every` seconds from `from` to `to`, a stop at each time in `stops`.
@@ -195,4 +195,16 @@ test('parts in a time no readings came for are not known, and a time with readin
   assert.equal(partsRead(h, T + 3600, T + 7200), 0);
   assert.equal(partsRead(h, T + 7200, T + 10800), null);
   assert.equal(partsRead([], T, T + 3600), null);
+});
+
+test('UX-JB-2: a part passing two machines is made once: what people reported counts only where no cell counted it, and a finished order is over', () => {
+  const now = Date.parse('2026-12-10T12:00:00Z') / 1000, job = { qty: 40, start: '2026-12-10T08:00', due: '2026-12-20' }, none = jobProgress(job, [], { now });
+  assert.equal(heard(job, none, null), none, 'nothing said changes nothing');
+  const half = heard(job, none, { good: 20, at: now - 60 }); assert.deepEqual([half.made, half.left, half.share, half.status === 'done', half.started], [20, 20, 0.5, false, true]);
+  const all = heard(job, none, { good: 42, at: now - 60 }); assert.deepEqual([all.made, all.status, all.eta, all.note], [40, 'done', now - 60, 'Done']);
+  const counted = { ...none, made: 7, share: 7 / 40 }; assert.equal(heard(job, counted, { good: 40, at: now }), counted, 'a cell that counts is believed');
+  const over = heard({ ...job, finished: { at: now - 30, by: 'Bo' } }, counted, null); assert.deepEqual([over.made, over.status, over.eta], [7, 'done', now - 30], 'a person marked it finished: done, with the count as it was');
+  assert.equal(heard({ ...job, due: '2026-12-09', finished: { at: now, by: 'Bo' } }, jobProgress({ ...job, due: '2026-12-09' }, [], { now }), null).note, 'Done, late');
+  const moved = { ...none, made: 15, carried: 15 }; assert.equal(heard(job, moved, { good: 25, at: now }).made, 25, 'the last step is reported in full, not on top of what was carried');
+  assert.equal(heard({ ...job, sent: { at: now } }, { ...none, status: 'bad' }, null).status, 'bad');
 });

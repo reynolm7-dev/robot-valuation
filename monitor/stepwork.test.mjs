@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { report, nowOf, stepsOf, attention, keptSteps } from './stepwork.mjs';
+import { report, nowOf, stepsOf, attention, keptSteps, lastSteps, planWith } from './stepwork.mjs';
 import { draftPlan, release } from './reserve.mjs';
 
 const steps = [{ station: 'lathe', minutes: 1, note: 'Turn', place: 'Lathe' }, { station: 'mill', minutes: null, note: 'Mill', place: 'Mill' }];
@@ -103,4 +103,15 @@ test('a release that would drop or change a step with work reported is refused, 
   assert.equal(rel([order({ steps: [steps[0], { ...steps[1], note: 'Mill twice' }] })]).plans.length, 2);
   assert.equal(release({ ...s, jobs: [{ id: 'a', finished: {} }, { id: 'b' }] }, { version: 2, key: 'k', orders: [b] }, who).plans.length, 2);
   assert.deepEqual(keptSteps(s), [{ job: 'a', name: 'Brackets', step: 1, was: steps[0] }]);
+});
+
+test('the last step of an order says what it has made, and no other step does', () => {
+  const plans = [{ version: 1, orders: [{ job: 'a', steps: [{}] }] }, { version: 2, orders: [{ job: 'a', steps: [{}, {}] }, { job: 'b', steps: [{}] }, { job: 'c', steps: [] }] }], w = (job, step, n, good, state) => ({ job, step, n, good, state, at: n });
+  assert.deepEqual(lastSteps({ plans, work: [w('a', 1, 1, 50, 'done'), w('b', 1, 1, 5, 'going'), w('b', 1, 2, 9, 'done')] }), { b: { good: 9, at: 2, done: true } });
+  assert.deepEqual(lastSteps({ plans: [], work: [] }), {});
+});
+test('what was made of an order stays known when a later plan leaves it out', () => {
+  const plans = [{ version: 2, orders: [{ job: 'b', steps: [{}] }] }, { version: 1, orders: [{ job: 'a', steps: [{}, {}] }, { job: 'b', steps: [{}, {}] }] }], w = (job, step, good) => ({ job, step, n: 1, good, state: 'done', at: 9 });
+  assert.deepEqual(lastSteps({ plans, work: [w('a', 2, 40), w('b', 1, 5), w('b', 2, 3)] }), { a: { good: 40, at: 9, done: true }, b: { good: 5, at: 9, done: true } });
+  assert.equal(planWith(plans, 'a').version, 1); assert.equal(planWith(plans, 'b').version, 2); assert.equal(planWith(plans, 'x'), null);
 });

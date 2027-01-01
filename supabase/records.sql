@@ -53,6 +53,19 @@ end $$;
 revoke all on function public.monitor_list_records(uuid, text[]) from public, anon;
 grant execute on function public.monitor_list_records(uuid, text[]) to authenticated;
 
+-- The same, whole, in one answer. Supabase cuts an answer made of rows at its limit (1,000 unless a project changes it) and the page
+-- is not told, so a stock count past it would be wrong and look right. One answer is also one moment: nothing is missed or read twice
+-- because someone saved meanwhile. It runs as the person asking, so the rules are those of monitor_list_records.
+create or replace function public.monitor_read_records(p_site uuid, p_kinds text[]) returns json
+language sql stable set search_path = '' as $$ select coalesce(json_agg(r), '[]'::json) from public.monitor_list_records(p_site, p_kinds) r $$;
+revoke all on function public.monitor_read_records(uuid, text[]) from public, anon;
+grant execute on function public.monitor_read_records(uuid, text[]) to authenticated;
+
+-- How many of one kind a site can keep. Stock moves and checks are added every day and never taken out: at 50 a day, 50,000 is nearly four years.
+create or replace function public.monitor_record_most(p_kind text) returns int
+language sql immutable set search_path = '' as $$ select case when p_kind in ('stock-move', 'inspection') then 50000 else 5000 end $$;
+revoke all on function public.monitor_record_most(text) from public, anon, authenticated;
+
 -- Adds (p_rev 0) or changes one record, given the version it was made from.
 create or replace function public.monitor_save_record(p_site uuid, p_kind text, p_id text, p_body jsonb, p_rev int default 0) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -71,7 +84,7 @@ begin
       where r.site_id = p_site and r.kind = p_kind and r.id = p_id returning * into v_new;
   else
     if coalesce(p_rev, 0) <> 0 then raise exception 'this record was removed' using errcode = '40001'; end if;
-    if (select count(*) from public.monitor_records r where r.site_id = p_site and r.kind = p_kind) >= 5000 then
+    if (select count(*) from public.monitor_records r where r.site_id = p_site and r.kind = p_kind) >= public.monitor_record_most(p_kind) then
       raise exception 'this list is full' using errcode = '54000'; end if;
     begin
       insert into public.monitor_records (site_id, kind, id, body, who, user_id) values (p_site, p_kind, p_id, p_body, v_who, auth.uid()) returning * into v_new;

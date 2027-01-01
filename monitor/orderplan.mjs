@@ -49,7 +49,8 @@ export function dailyRates(hours, { now, cfg, partsPerCycle = 1 }) {
 
 const secs = text => Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(text) ? text : `${text}Z`) / 1000;
 // Parts an order's count shows at the cell it is on now: all of them, less those made before it was moved.
-const here = p => p.made - (p.carried || 0);
+// What people reported (business.mjs heard) is no count of a cell's.
+const here = p => p.said === 'reported' ? 0 : p.made - (p.carried || 0);
 
 // The planned minutes a part has really taken on each cell: from each finished order, its planned time from its start to
 // its last part, over its quantity. rows: the order book's jobs. An order with no cell of its own, or one that started
@@ -57,7 +58,7 @@ const here = p => p.made - (p.carried || 0);
 // parts counted for both and the figure is lower than the truth.
 export function measured(rows, { cfg }) {
   const span = x => [secs(x.job.start), x.p.eta];
-  const done = rows.filter(x => x.p.status === 'done' && x.r && x.r.serial === x.job.robot && x.r.hours.length), by = new Map();
+  const done = rows.filter(x => x.p.status === 'done' && !x.p.said && x.r && x.r.serial === x.job.robot && x.r.hours.length), by = new Map();
   for (const x of done) {
     const [a, b] = span(x), first = Math.min(...x.r.hours.map(h => Date.parse(h.periodFrom) / 1000));
     if (a < first) continue;
@@ -150,7 +151,7 @@ export function moveJob(job, { to, made, now, start = now, from = job.robot }) {
 // start: its turn in that cell's plan, which is what is offered. null when the cell is making an order whose finish
 // nobody can say. rows: the plan's jobs now; jobs: the list; book: the plan of another list.
 export function moveTurn(job, { to, rows, jobs, book, now, from }) {
-  const me = rows.find(x => x.job.id === job.id), making = rows.filter(x => x.r?.serial === to && x.job.id !== job.id && x.p.status !== 'done' && x.p.status !== 'bad' && here(x.p) > 0);
+  const me = rows.find(x => x.job.id === job.id), making = rows.filter(x => x.r?.serial === to && x.job.id !== job.id && x.p.status !== 'done' && x.p.status !== 'bad' && x.p.made > (x.p.carried || 0));
   if (making.some(x => x.p.eta == null)) return null;
   // An order not yet due to start waits for its day. Once moved, `start` is the last move's time, so the day is notBefore.
   const day = job.before ? secs(job.notBefore) : me.p.made > 0 ? NaN : secs(job.start), planned = day > now ? day : now;

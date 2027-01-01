@@ -15,7 +15,8 @@ import { askApproval } from './approval-form.js';
 import { mark } from './marks.js';
 import { esc } from './api.js';
 
-const view = { place: '', preview: null, text: '', newName: '', newUse: 'material' };
+const view = { place: '', preview: null, text: '', newName: '', newUse: 'material', moves: { item: '', n: 0 } };
+const LATEST = 200;   // moves shown at once: an item can have thousands
 const simulated = () => state.data.demo ? '<span class="prov simulated">Simulated</span>' : '';
 
 const itemLink = i => `<a href="#/stock/item/${encodeURIComponent(i.id)}">${esc(i.name)}</a>`;
@@ -122,7 +123,7 @@ function itemView(F, i) {
   const l = F.levels.get(i.id), r = F.check.rows.find(x => x.item.id === i.id), draft = F.suggested.find(s => s.item.id === i.id);
   const open = F.purchases.filter(p => p.item === i.id && ['draft', 'approved', 'ordered'].includes(p.state));
   const rows = [...l.moves].reverse(), at = l.counted ? rows.findIndex(m => m.why === 'count') : -1;
-  const orderName = id => F.orders.find(o => o.id === id)?.name || '';
+  const orderName = id => F.orders.find(o => o.id === id)?.name || ''; if (view.moves.item !== i.id) view.moves = { item: i.id, n: LATEST };
   const value = l.onHand != null && i.cost != null ? `About ${money(Math.max(0, l.onHand) * i.cost)} in stock, at ${BASIS[i.costBasis] || 'the price typed in'}.` : i.cost == null ? 'No price, so no value is shown.' : '';
   return `${pageHead({ back: ['#/stock', 'Stock'], title: i.name, status: `${simulated()}${statusOf(F, i)}`, lead: esc(l.onHand == null ? 'Not counted yet. Count it to start.' : `${amount(l.onHand, i.unit)} in stock${l.received || l.used || l.waste ? `: ${howWorkedOut(l, i.unit)}` : `, counted ${dayText(l.counted.at)}`}.`), sub: esc(value) })}
 <div class="st">${l.onHand < 0 ? `<div class="banner info">${mark('watch')}<p>More has been recorded as used than was there. Count it again to put the figure right.</p></div>` : ''}
@@ -134,7 +135,8 @@ ${open.length ? '<p class="row"><a class="btn secondary" href="#/stock/buying">S
     : `<form id="stAsk" class="st-inline" novalidate><label>How much to ask for, ${esc(i.unit)}${num('qty')}</label><button type="submit" class="secondary">Draft a request</button></form>`}
 ${heldView(F, i)}${i.use === 'spare' ? '' : promisedView(F, i)}
 <section aria-labelledby="stMoves"><h2 id="stMoves">Every move</h2>${rows.length ? `<div class="tablewrap"><table class="ftable stack-sm st-table"><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col" class="n">How much</th><th scope="col">Order</th><th scope="col">Who</th></tr></thead>
-<tbody>${rows.map((m, k) => `<tr${at >= 0 && k > at ? ' class="st-old"' : ''}><td>${esc(dayText(m.at))}${at >= 0 && k > at ? '<span class="small">Before the last count</span>' : ''}</td><td>${WHY[m.why] || esc(m.why)}${m.batch ? `<span class="small muted">Batch ${esc(m.batch)}</span>` : ''}</td><td class="n">${esc(amount(m.qty, i.unit))}</td><td>${esc(orderName(m.order))}</td><td>${esc(m.by || '')}</td></tr>`).join('')}</tbody></table></div>
+<tbody>${rows.slice(0, view.moves.n).map((m, k) => `<tr${at >= 0 && k > at ? ' class="st-old"' : ''}><td>${esc(dayText(m.at))}${at >= 0 && k > at ? '<span class="small">Before the last count</span>' : ''}</td><td>${WHY[m.why] || esc(m.why)}${m.batch ? `<span class="small muted">Batch ${esc(m.batch)}</span>` : ''}</td><td class="n">${esc(amount(m.qty, i.unit))}</td><td>${esc(orderName(m.order))}</td><td>${esc(m.by || '')}</td></tr>`).join('')}</tbody></table></div>
+${rows.length > view.moves.n ? `<p class="row"><span class="small muted">The latest ${view.moves.n.toLocaleString('en-IE')} of ${rows.length.toLocaleString('en-IE')}. The stock counts them all.</span> <button type="button" class="secondary small" id="stOlder">Show older moves</button></p>` : ''}
 <p class="small muted">A move is never changed. A mistake is put right with a new count.</p>` : '<div class="empty"><b>Nothing recorded yet.</b></div>'}</section>
 <section aria-labelledby="stDet"><h2 id="stDet">Details</h2>${itemForm(F, i, false)}
 ${!l.moves.length && !F.purchases.some(p => p.item === i.id) ? '<p><button type="button" class="quiet danger" id="stRemove">Remove this item</button></p>' : ''}</section></div>`;
@@ -312,6 +314,7 @@ async function keepList(F) {
 function bind(F, item) {
   const find = id => F.purchases.find(p => p.id === id);
   const press = (sel, fn) => all(sel, b => b.onclick = () => busy(b, () => fn(b)));
+  press('#stOlder', () => { view.moves.n += LATEST; draw(view.moves.n < (F.levels.get(item.id)?.moves.length || 0) ? '#stOlder' : '#stMoves', true); });
   press('[data-draft]', b => { const s = F.suggested.find(x => x.item.id === b.dataset.draft); return draftRequest(F, s.item, s.qty, s.why); });
   onForm(byId('stAsk'), async f => { const q = typed(f.qty, 'How much'); if (!q) throw new Error('Type how much to ask for.'); await draftRequest(F, item, q, ''); });
   press('[data-unpromise]', async b => { const p = F.promises.find(x => x.id === b.dataset.unpromise); await endPromise(F.data, p, `${amount(p.qty, p.unit)} of ${item.name} promised to ${F.orders.find(o => o.id === p.job)?.name || 'an order'}`); say('Taken back. It is free again.'); draw('#stPromise [name="qty"], h1', true); });

@@ -136,7 +136,7 @@ export function draftLines({ part, qty, items = [], rates = {}, names = {}, time
     if (rate) robots++;
     if (!(minutes > 0)) { out.push(line('machine', name, null, null, 'No minutes on the part\'s route')); continue; }
     const h = minutes * qty / 60; if (rate) hours += h;
-    const from = t ? `${n(minutes)} minutes each, measured on ${t.orders} finished ${t.orders === 1 ? 'order' : 'orders'}` : `${n(minutes)} minutes each, from the part's route, with no waiting or stops`;
+    const from = t ? `${n(minutes)} ${minutes === 1 ? 'minute' : 'minutes'} each, measured on ${t.orders} finished ${t.orders === 1 ? 'order' : 'orders'}` : `${n(minutes)} ${minutes === 1 ? 'minute' : 'minutes'} each, from the part's route, with no waiting or stops`;
     out.push(rate?.perHour == null ? line('machine', name, null, null, 'Its cost an hour is not entered') : line('machine', name, h * rate.perHour, t && !rate.typical ? 'calculated' : 'estimated', `${n(h, 1)} hours at ${eur(rate.perHour)}: ${from}${rate.typical ? '. Typical robot costs' : ''}`));
   }
   const share = (kind, what, perHour) => out.push(!robots || perHour == null ? line(kind, what, null, null, month ? `Not entered for ${month.name}` : 'No month of factory costs entered on Profit') : line(kind, what, hours * perHour, 'estimated', `${n(hours, 1)} hours of cell time at ${eur(perHour)}, from the costs of ${month.name}`));

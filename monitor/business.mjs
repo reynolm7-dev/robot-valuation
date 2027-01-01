@@ -128,6 +128,16 @@ export function jobProgress(job, hours, { now, partsPerCycle = 1, cfg = null }) 
   return { made, qty, share: made / qty, rate, eta, due, need, left, started: true, status, note, ...moved };
 }
 
+// What people said, where the count says less. An order marked finished or sent is over, whatever was counted; and where no cell
+// counted a part of it, it is what was reported good at its last step. said: { good, at }, or nothing. p.said: 'reported' where
+// the figure is theirs, 'marked' where only the end is; left out where the cell's own count stands.
+export function heard(job, p, said) {
+  const over = job.finished || job.sent, told = !(p.made > (p.carried || 0)) && said?.good > p.made;
+  if (p.status === 'done' || p.status === 'bad' || !(over || told)) return p;
+  const made = told ? Math.min(p.qty, said.good) : p.made, done = over || made >= p.qty, eta = over ? over.at : said.at;
+  return { ...p, made, share: made / p.qty, left: p.qty - made, started: true, said: told ? 'reported' : 'marked', ...(done && { rate: null, eta, status: 'done', note: p.due && eta > p.due ? 'Done, late' : 'Done' }) };
+}
+
 // A shift sign-off checked against the count: the gap between what the team counted and what the robot cycled.
 export function signoffCheck(entry, counted) {
   const good = +entry.good || 0, scrap = +entry.scrap || 0, total = good + scrap;

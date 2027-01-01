@@ -13,12 +13,6 @@ export function stageOf({ job, made = 0, route = false, placed = false, released
   const over = at === 7 ? null : hold ? 'On hold' : blocked ? 'Blocked' : null;
   return { stage: over || STAGES[at], under: over ? STAGES[at] : null, at };
 }
-// How many are made. A job is counted at one cell, so a part that passes two is one part. Where no cell counts it, it is what people
-// reported good at the last step. Steps are never added up. steps: every step of the released plan, good: null where nothing is reported.
-export function madeOf({ counted = 0, steps = [] }) {
-  const last = steps.at(-1)?.good;
-  return !counted && last > 0 ? { made: last, from: 'reported' } : { made: counted || 0, from: 'counted' };
-}
 // The batches recorded for a job: named in a check of it, or in material used on it. A delivery alone is not a link.
 export function batchesOf(id, inspections = [], moves = []) {
   const names = [...inspections.filter(x => x.order === id).sort((a, b) => b.at - a.at), ...moves.filter(m => m.order === id && m.why === 'used')].map(x => x.batch).filter(b => batchKey(b));

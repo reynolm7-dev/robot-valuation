@@ -36,7 +36,7 @@ import { lineOf, bottleneck } from './engine/line.js';
 import { parseCsv, traceParts, qualityLink } from './engine/parts.js';
 import { downtime, weekStats, weekOnWeek, goals, lostHours, serviceDue, hasService } from './engine/insights.js';
 import { byMachine, analyseMachine } from './engine/machines.js';
-import { jobProgress, partsBetween, partsRead, trialScore } from './engine/business.js';
+import { jobProgress, heard, partsBetween, partsRead, trialScore } from './engine/business.js';
 import { orderBook, pace } from './engine/schedule.js';
 import { rateFactor } from './engine/sim.js';
 import { eventLog } from './engine/timeline.js';
@@ -608,10 +608,10 @@ export function siteLog() {
 // trial: { jobs, first }, another list planned the same way, for a what-if. It is worked out apart: nothing kept or shown changes.
 let plan = { key: [], value: null };
 export function orderPlan(trial = null) {
-  const opts = { now: dataEnd(), partsPerCycle: ppc(), cfg: state.site }, list = trial?.jobs || state.data.settings.jobs || [], key = [state.robots, list, state.site, state.sim, opts.now, opts.partsPerCycle];
+  const opts = { now: dataEnd(), partsPerCycle: ppc(), cfg: state.site }, list = trial?.jobs || state.data.settings.jobs || [], key = [state.robots, list, state.site, state.sim, opts.now, opts.partsPerCycle, state.data.reported];
   if (!trial && plan.value && key.every((v, i) => v === plan.key[i])) return plan.value;
   const out = outputRobot(), line = rateFactor(state.robots.map(r => r.serial), state.sim);
-  const jobs = list.map(job => { const r = state.robots.find(x => x.serial === job.robot) || out; return { job, r, p: r ? jobProgress(job, r.hours, opts) : { made: 0, qty: +job.qty || 0, share: 0, status: 'waiting', note: 'No robot' } }; });
+  const jobs = list.map(job => { const r = state.robots.find(x => x.serial === job.robot) || out; return { job, r, p: heard(job, r ? jobProgress(job, r.hours, opts) : { made: 0, qty: +job.qty || 0, share: 0, status: 'waiting', note: 'No robot' }, state.data.reported?.[job.id]) }; });
   const value = orderBook(jobs, { now: opts.now, first: trial?.first || state.sim?.order || [], paceOf: r => { const x = pace(r.hours, opts); return { ...x, rate: x.rate == null ? null : x.rate * line }; } });
   if (!trial) plan = { key, value };
   return value;

@@ -43,7 +43,7 @@ export async function quotePage(sub, given) {
   try {
     await freshRecords(data, ['part', 'item', 'cost', 'agreement', 'case', 'stock-move', 'customer']); await loadDrawings(data); g = kit.gatherNow();
     if (sub && sub !== 'new') q = await loadQuote(data, sub, example); else quotes = await loadQuotes(data, example);
-  } catch (e) { return location.hash === here && off(/owner or a manager/.test(e.message) ? 'Quotes show costs and prices, so only an owner or a manager of this site can open them.' : 'Quotes could not be read just now. Reload to try again.'); }
+  } catch (e) { return location.hash === here && off(/owner or a manager|^your role/.test(e.message) ? 'Quotes show costs and prices, so only an owner or a manager of this site can open them.' : 'Quotes could not be read just now. Reload to try again.'); }
   if (q?.state === 'accepted') await prices(data);
   if (location.hash !== here) return;
   if (sub === 'new') return formView(null);

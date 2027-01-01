@@ -27,7 +27,7 @@ export async function loadQuotes(data, example) {
 // The quotes there are, for the inbox: a demo that has none kept gets no example made for it.
 export async function heldQuotes(data) {
   if (data.demo) data.quotes ||= read(data) || [];
-  else if (canQuote(data)) await loadQuotes(data, null);
+  else if (canQuote(data) && mayApprove()) await loadQuotes(data, null);
   else data.quotes = [];
 }
 // What figures() (needs-profit.js) needs before it can price an order that came from a quote: that quote. Asked for only when an order on the

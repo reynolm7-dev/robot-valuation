@@ -15,8 +15,8 @@ import { canPlan } from './plans.js';
 import { orderSteps, nameAt } from './stepwork-text.js';
 import { nextStep, mayApprove, COSTS_FOR } from './limit.js';
 import { findItem } from './engine/inbox.js';
-import { STAGES, stageOf, madeOf, batchesOf, costRows } from './engine/jobrecord.js';
-import { stepsOf } from './engine/stepwork.js';
+import { STAGES, stageOf, batchesOf, costRows } from './engine/jobrecord.js';
+import { stepsOf, planWith } from './engine/stepwork.js';
 import { stillHeld } from './engine/reserve.js';
 import { approvedFor } from './engine/drawing.js';
 import { partOf } from './engine/stock.js';
@@ -64,12 +64,13 @@ async function quoteOf(job) {
 // Everything the tabs share, worked out once.
 function look(rec, id, more) {
   const g = gather(rec), x = g.rows.find(r => r.job.id === id), { job, p } = x, part = partOf(job, g.parts) || null, plan = state.data.plan;
-  const latest = plan?.plans.length ? [...plan.plans].sort((a, b) => b.version - a.version)[0] : null, inPlan = latest?.orders.find(o => o.job === id) || null;
-  const steps = inPlan && plan.work ? stepsOf(inPlan, plan.work) : [], hold = holdOn(g, job), made = madeOf({ counted: p.made, steps }), stop = steps.find(t => t.state === 'blocked');
-  const stage = stageOf({ job, made: made.made, route: !!part?.route?.length, placed: !!job.robot && p.eta != null, released: !!inPlan, begun: steps.some(t => t.now), hold, blocked: !!stop });
+  // Once it is finished, the plan it was made to: a later one leaves it out.
+  const over = job.finished || job.sent, latest = plan?.plans.length ? over && planWith(plan.plans, id) || [...plan.plans].sort((a, b) => b.version - a.version)[0] : null, inPlan = latest?.orders.find(o => o.job === id) || null;
+  const steps = inPlan && plan.work ? stepsOf(inPlan, plan.work) : [], hold = holdOn(g, job), stop = steps.find(t => t.state === 'blocked');
+  const stage = stageOf({ job, made: p.made, route: !!part?.route?.length, placed: !!job.robot && p.eta != null, released: !!inPlan, begun: steps.some(t => t.now), hold, blocked: !!stop });
   const drawn = job.quote?.drawing ? [{ label: job.quote.drawing, from: 'as quoted' }] : inPlan?.drawings?.length ? inPlan.drawings.map(d => ({ id: d.drawing, label: d.label, from: `released with version ${latest.version} of the plan` })) : part && more.drawings ? approvedFor(more.drawings, part.id).map(d => ({ id: d.drawing, label: d.label, from: 'the approved revision now' })) : [];
   for (const d of drawn) d.id ||= more.drawings?.find(k => k.revisions.some(v => d.label === `${k.number}, revision ${v.rev}`))?.id;
-  return { ...more, g, x, job, p, part, plan, latest, inPlan, steps, hold, stop, made, stage, drawn, cell: g.cellOf(x), owner: more.customers ? resolve(more.customers).byName?.get(job.customer) || null : null,
+  return { ...more, g, x, job, p, part, plan, latest, inPlan, steps, hold, stop, ended: steps.at(-1)?.state === 'done', stage, drawn, cell: g.cellOf(x), owner: more.customers ? resolve(more.customers).byName?.get(job.customer) || null : null,
     batches: g.unread ? null : batchesOf(id, g.inspections, more.moves || []), checks: g.unread ? null : record(g.inspections, id) };
 }
 const drawingHtml = X => X.drawn.length ? X.drawn.map(d => `${d.id ? `<a href="#/orders/drawings/${enc(d.id)}">${esc(d.label)}</a>` : esc(d.label)}`).join(', ') : X.drawings === null ? UNREAD : NONE;
@@ -81,7 +82,7 @@ function shell(X, tab, body, again) {
   const { job, p } = X, lateItem = () => findItem(siteInbox(), `order:${job.id}`), item = lateItem();
   // Its next step while it is late. This page is what "Open the order" opens, so the step after that one is the main one here.
   let step = item && nextStep(item, { href: link(job.id) }); if (step?.do === 'open') step = { ...step.more[0], more: step.more.slice(1) };
-  const act = p.status !== 'done' || job.sent ? null : !job.finished ? ['finish', 'Mark finished'] : X.hold || X.g.unread ? null : ['send', 'Mark sent'];
+  const act = job.sent || (p.status !== 'done' && !X.ended) ? null : !job.finished ? ['finish', 'Mark finished'] : X.hold || X.g.unread ? null : ['send', 'Mark sent'];
   const nav = (cls, label) => `<nav class="${cls}" aria-label="${label}">${TABS.map(([k, t]) => `<a href="${link(job.id, k)}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
   page(`${pageHead({ back: ['#/jobs', 'All jobs'], title: job.name, sub: esc([job.customer, job.ref && `order ${job.ref}`, `${num(p.qty)} parts`, p.due ? `due ${dayOf(p.due)}` : 'no due date'].filter(Boolean).join(', ')), status: `${stageHtml(X)}${state.data.demo ? '<span class="prov simulated">Simulated</span>' : ''}`,
     actions: `<button type="button" class="secondary jb-edit" id="jobDel">Remove</button><button type="button" class="${item || act ? 'secondary ' : ''}jb-edit" id="jobShareBtn">Share with the customer</button>${item ? stepHtml(step, item.id) : act ? `<button type="button" class="jb-edit" data-odact="${act[0]}" data-id="${esc(job.id)}">${act[1]}</button>` : ''}` })}
@@ -93,6 +94,7 @@ function shell(X, tab, body, again) {
   bindActs(X.g.rec, again);
 }
 
+const END = { reported: 'Reported made', marked: 'Marked finished' };   // how a job ended that its cell did not count in full
 // What it waits for, in one line; '' when nothing is known to stop it.
 function waits(X) {
   const { hold, stop, stage, p, job } = X;
@@ -100,15 +102,16 @@ function waits(X) {
   if (hold) return `${mark('watch')} ${holdText(hold)} <a href="#/quality/order/${enc(job.id)}">See the hold</a>`;
   if (stop) return `${mark('act')} Stopped at step ${stop.n}, ${esc(stop.place || nameAt(stop.station))}: ${esc(stop.now.why)}. <a href="#/orders/work/${enc(stop.station)}">Open the step</a>`;
   if (stage.stage === 'Draft') return `It still needs ${[!(+job.qty > 0) && 'a quantity', !job.due && 'a due date', !job.customer && 'a customer'].filter(Boolean).join(' and ')}.`;
-  if (stage.stage === 'Made') return job.finished ? 'It is made. It waits to be sent.' : 'Its parts are counted. It waits for someone to mark it finished.';
+  if (stage.stage === 'Made') return job.finished ? 'It is made. It waits to be sent.' : `${p.said ? 'All of it is reported made' : 'Its parts are counted'}. It waits for someone to mark it finished.`;
+  if (X.ended) return `Its last step is reported finished, and ${num(p.made)} of ${num(p.qty)} ${p.said ? 'are reported good' : 'are counted'}. Mark it finished if that is all of it.`;
   return p.before ? `${num(p.before)} parts of other orders go first at its cell.` : '';
 }
 function overview(X, frame) {
-  const { job, p, made, stage, cell } = X, w = waits(X), robot = cell?.r;
+  const { job, p, stage, cell } = X, w = waits(X), robot = cell?.r;
   frame(`<ol class="jb-stages" aria-label="Stages">${STAGES.map((t, i) => `<li${i === stage.at ? ' aria-current="step"' : i < stage.at ? ' class="past"' : ''}>${t}</li>`).join('')}</ol>
 ${w ? `<p>${w}</p>` : ''}
-<h2>Progress</h2>${progressBar(p)}<p>${num(made.made)} of ${num(p.qty)} made${made.from === 'reported' ? ', as reported at its last step' : ''}.${p.rate && p.status !== 'done' ? ` ${esc(nameOf(robot))} makes about ${num(p.rate)} a working day, over the last 7 days.` : ''}${p.status === 'behind' && p.need ? ` To make the due date it would need ${num(p.need)} a working day.` : ''}</p>
-${facts([['On the plan', badge(p)], ['Due', p.due ? esc(dayOf(p.due)) : 'None'], [p.status === 'done' ? 'Count reached' : 'Done about', p.eta ? esc(dayOf(p.eta)) : 'Not known'], ['Counted at', robot ? `<a href="#/robot/${enc(robot.serial)}">${esc(nameOf(robot))}</a>` : 'No robot'], ['Starts', job.start ? esc(startsAt(job.start)) : 'Not set']])}
+<h2>Progress</h2>${progressBar(p)}<p>${num(p.made)} of ${num(p.qty)} made${p.said === 'reported' ? ', as reported at its last step' : ''}.${p.rate && p.status !== 'done' ? ` ${esc(nameOf(robot))} makes about ${num(p.rate)} a working day, over the last 7 days.` : ''}${p.status === 'behind' && p.need ? ` To make the due date it would need ${num(p.need)} a working day.` : ''}</p>
+${facts([['On the plan', badge(p)], ['Due', p.due ? esc(dayOf(p.due)) : 'None'], [p.status === 'done' ? END[p.said] || 'Count reached' : 'Done about', p.eta ? esc(dayOf(p.eta)) : 'Not known'], ['Counted at', robot ? `<a href="#/robot/${enc(robot.serial)}">${esc(nameOf(robot))}</a>` : 'No robot'], ['Starts', job.start ? esc(startsAt(job.start)) : 'Not set']])}
 ${job.finished || job.sent ? `<p class="od-acts">${job.sent || X.hold ? doneAct(X.g, X.x) : `<span class="small muted">Marked finished ${esc(dayOf(job.finished.at))} by ${esc(job.finished.by)}</span>`}</p>` : ''}
 ${kept() ? `<h2>Where it came from</h2>${facts([['Drawing', drawingHtml(X)], ['Material batch', batchHtml(X)], ['Checks', checkHtml(X)]])}` : ''}
 <p class="small muted">Parts are counted at one cell, so a part that passes two machines is counted once. Two orders running there at once count the same parts.</p>`);
@@ -147,30 +150,30 @@ function materials(X, frame) {
 <h2>Batches</h2><p>${batchHtml(X)}</p><p class="small muted">A batch is listed when a check or a use of material named it for this job.</p>`);
 }
 function execution(X, frame) {
-  const { job, p, made, inPlan, plan, cell } = X, w = span(X), all = w ? w.list.flatMap(h => [...(h.summary?.stops || []).map(t => ({ at: t.at, kind: t.kind })), ...(h.summary?.programStops || []).map(t => ({ at: t, kind: 'Program stopped' }))]).filter(t => t.at >= w.from && t.at <= w.to).sort((a, b) => b.at - a.at) : [];
+  const { job, p, inPlan, plan, cell } = X, w = span(X), all = w ? w.list.flatMap(h => [...(h.summary?.stops || []).map(t => ({ at: t.at, kind: t.kind })), ...(h.summary?.programStops || []).map(t => ({ at: t, kind: 'Program stopped' }))]).filter(t => t.at >= w.from && t.at <= w.to).sort((a, b) => b.at - a.at) : [];
   const cost = w ? figures().orders.find(o => o.id === job.id) : null, reports = (plan?.work || []).filter(k => k.job === job.id).sort((a, b) => b.at - a.at), who = [...new Set([...reports.map(k => k.by), job.finished?.by, job.sent?.by].filter(Boolean))];
-  frame(`${facts([['Parts made', `${num(made.made)} of ${num(p.qty)}`], ['Started', w ? esc(clock(w.from)) : 'Not yet'], ['Last part counted', p.status === 'done' ? esc(clock(p.eta)) : w ? 'Still being made' : NONE], ['Time on the cell', cost?.cost != null ? `${hours(cost.planned)} planned, ${hours(cost.running)} running` : 'Not known'], [`Stops at ${esc(cell?.name || 'its cell')}`, w?.list.length ? num(all.length) : 'Not known'], ['People', who.length ? esc(who.join(', ')) : NONE]])}
+  frame(`${facts([['Parts made', `${num(p.made)} of ${num(p.qty)}`], ['Started', w ? esc(clock(w.from)) : 'Not yet'], [p.status === 'done' && END[p.said] || 'Last part counted', p.status === 'done' ? esc(clock(p.eta)) : w ? 'Still being made' : NONE], ['Time on the cell', cost?.cost != null ? `${hours(cost.planned)} planned, ${hours(cost.running)} running` : 'Not known'], [`Stops at ${esc(cell?.name || 'its cell')}`, w?.list.length ? num(all.length) : 'Not known'], ['People', who.length ? esc(who.join(', ')) : NONE]])}
 ${all.length ? `<h2>Latest stops</h2>${table(['When', 'What'], all.slice(0, 6).map(t => [esc(clock(t.at)), esc(t.kind)]))}<p class="small"><a href="#/robot/${enc(cell.serial)}">Every stop at ${esc(cell.name)}</a></p>` : ''}
 <h2>Work reported</h2>${inPlan ? orderSteps(inPlan, plan.work, X.hold || false) : `<p>${plan === null ? 'The released plan could not be read just now.' : 'It is not in a released plan, so nobody reports steps for it.'}</p>`}
 <p class="small muted">Stops are those of the cell while this job ran there. Another job may have been running too. People are those who reported or marked something, not everyone who worked on it.</p>`);
 }
 function quality(X, frame) {
-  const { checks, g, job, made } = X;
+  const { checks, g, job, p } = X;
   if (!kept()) return frame(NOT_KEPT);
   if (!checks) return frame('<p>Quality records could not be read just now. Reload to try again.</p>');
   const holds = holdsOf(g.holds, g.inspections, job.id);
-  frame(`<h2>Results</h2><p>${esc(passText(checks, made.made))}${checks.scrap ? `, ${num(checks.scrap)} scrapped` : ''}${checks.rework ? `, ${num(checks.rework)} to rework` : ''}${checks.mended ? `, ${num(checks.mended)} reworked` : ''}.</p>
+  frame(`<h2>Results</h2><p>${esc(passText(checks, p.made))}${checks.scrap ? `, ${num(checks.scrap)} scrapped` : ''}${checks.rework ? `, ${num(checks.rework)} to rework` : ''}${checks.mended ? `, ${num(checks.mended)} reworked` : ''}.</p>
 ${checks.list.length ? table(['Checked', 'Batch', '#Good', '#Scrap', '#To rework', 'By'], checks.list.map(k => [esc(dayOf(k.at)), esc(k.batch) || NONE, num(k.good || 0), num(k.scrap || 0), num(k.rework || 0), esc(k.by) || NONE])) : ''}<p><a href="#/quality/order/${enc(job.id)}">Open its checks in Quality</a></p>
 <h2>Holds</h2>${holds.length ? `<ul>${holds.map(h => `<li>${h.open ? `${mark('watch')} <b>Open</b>` : 'Cleared'}${batchOf(h.about) ? `, batch ${esc(batchOf(h.about))}` : ''}: ${esc(h.why)}<span class="small muted od-sub">${h.open ? `Put on ${h.heldAt ? esc(dayOf(h.heldAt)) : ''} by ${esc(h.heldBy || h.by)}` : `Cleared${h.clearedAt ? ` ${esc(dayOf(h.clearedAt))}` : ''} by ${esc(h.clearedBy)}. ${esc(h.clearedWhy || '')}`}</span></li>`).join('')}</ul>` : '<p>It has not been on hold.</p>'}
 <h2>Certificates</h2><p>No certificate is tied to one job yet. <a href="#/quality/certificates">See the factory's certificates</a></p>`);
 }
 
 function costs(X, frame) {
-  const { job, quote, p, made } = X, no = priced(X), noQuote = quote.why === 'unread' ? UNREAD : '<span class="muted">No quote</span>';
+  const { job, quote, p } = X, no = priced(X), noQuote = quote.why === 'unread' ? UNREAD : '<span class="muted">No quote</span>';
   if (no) return frame(no);
   if (X.g.rec.noMoney) return frame('<p>Costs could not be read just now. Reload to try again.</p>');
-  const o = figures().orders.find(k => k.id === job.id), over = X.stage.at >= 6, short = over && made.made < +job.qty;
-  const price = o?.price != null ? o.price * (short ? made.made : +job.qty) : null, R = costRows({ quote: quote.body || null, cost: o?.cost == null ? null : o, price, over }), cell = (v, f = euro) => v == null ? NONE : f(v);
+  const o = figures().orders.find(k => k.id === job.id), over = X.stage.at >= 6, short = over && p.made < +job.qty;
+  const price = o?.price != null ? o.price * (short ? p.made : +job.qty) : null, R = costRows({ quote: quote.body || null, cost: o?.cost == null ? null : o, price, over }), cell = (v, f = euro) => v == null ? NONE : f(v);
   const why = !over ? 'It is not made yet, so what is left of its price is not final.' : price == null ? o?.noPrice ? 'Its price is on a quote that could not be read just now.' : 'It has no price, so there is nothing to compare its costs with.' : R.lacking.length ? `There is no final margin, because ${andList(R.lacking.map(l => l.toLowerCase()))} ${s(R.lacking.length, 'is', 'are')} not recorded.` : o?.cost == null ? o?.why || 'Its costs can\'t be worked out.' : '';
   frame(`<p class="jb-margin">${R.left == null ? esc(why) : `${euro(R.left)} is left of its price, ${Math.round(R.left / price * 100)}%.${R.small.length ? ` Not counted, as small in the quote: ${esc(andList(R.small).toLowerCase())}.` : ''}`}</p>
 ${quote.why === 'unread' ? '<p>The quote could not be read just now, so what was quoted is not shown.</p>' : ''}
@@ -178,7 +181,7 @@ ${table(['Cost', '#Quoted', '#Actual', '#Difference'], [...R.rows.map(r => [`<b>
     ['<b>All costs</b>', quote.body ? cell(R.quoted) : noQuote, R.actual == null ? '<span class="muted">Not complete</span>' : euro(R.actual), ''],
     ['<b>Price</b>', quote.body && quote.body.each != null ? euro(quote.body.each * quote.body.qty / 100) : noQuote, price == null && o?.noPrice ? UNREAD : cell(price), '']])}
 ${o?.missing?.length ? `<h2>Not counted</h2><ul>${o.missing.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
-<p class="small muted">Actual costs are for the ${num(o?.made ?? made.made)} parts costed so far. Overhead is wages, rent and the factory's other costs, shared out by the hour. Nobody records their own hours on a job, so labour has no actual. Nothing here is an amount ordered, budgeted or planned: those aren't kept for a job yet.</p>
+<p class="small muted">Actual costs are for the ${num(o?.made ?? p.made)} parts costed so far. Overhead is wages, rent and the factory's other costs, shared out by the hour. Nobody records their own hours on a job, so labour has no actual. Nothing here is an amount ordered, budgeted or planned: those aren't kept for a job yet.</p>
 <p><a href="#/profit/order/${enc(job.id)}">See how each cost is worked out in Profit</a></p>`);
 }
 function history(X, frame) {

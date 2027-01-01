@@ -90,7 +90,7 @@ revoke all on function public.monitor_team_new_member() from public, anon, authe
 drop trigger if exists monitor_team_new_member on public.monitor_site_members;
 create trigger monitor_team_new_member before insert on public.monitor_site_members for each row execute function public.monitor_team_new_member();
 
--- An entry about the team in the activity log. It does not go through the log's 30 a minute or the role check, so a full
+-- An entry about the team in the activity log. It does not go through the log's 300 a minute or the role check, so a full
 -- log never stops a role change, a removal, an invite or an export, and each is recorded.
 create or replace function public.monitor_team_log(p_site uuid, p_what text, p_who text default null) returns void
 language plpgsql security definer set search_path = '' as $$

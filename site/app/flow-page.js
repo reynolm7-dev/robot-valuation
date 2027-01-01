@@ -5,12 +5,13 @@ import { state, page, pageHead, say, ask, busy, myName, dataEnd, ppc, num, shell
 import { esc } from './api.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord } from './records.js';
 import { seesCosts } from './limit.js';
-import { KINDS, parts, series, waitingList } from './needs-flow.js';
+import { KINDS, parts, series, places, waitingList } from './needs-flow.js';
 import { shiftNow, weekOf, ownShifts, forecast, headline, shiftsBack, moment, momentText, clock, checkPart, checkInstruction, partFor, linksOf } from './engine/flow.js';
 import { agentKit, mapItems } from './command.js';
 import { planView } from './plan-view.js';
 import { floorSize, fitFloor } from './floor-view.js';
 import { isAbout } from './engine/work.js';
+import { handMachines } from './hand-machines.js';
 
 // ---- What every view reads -----------------------------------------------------------------------------------------
 const canSave = data => !!(data.demo || data.keeps);
@@ -19,14 +20,14 @@ async function load() {
   await loadRecords(data, KINDS);
 }
 const notes = () => recordsOf(state.data, 'instruction');
-const names = () => Object.fromEntries(series().map(s => [s.id, s.name]));
+const names = () => Object.fromEntries(places().map(s => [s.id, s.name]));
 // Names come from Stock's records.
 const items = () => Object.fromEntries((state.data.records?.item || []).map(i => [i.id, i.name]));
 const tz = () => state.site.timezone;
 const day = t => new Date(t * 1000).toLocaleDateString('en-IE', { timeZone: tz(), weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 const shiftName = s => s.name ? `${s.name} shift` : 'day';
 const hoursText = h => h < 1 ? `${Math.max(1, Math.round(h * 60))} ${Math.round(h * 60) <= 1 ? 'minute' : 'minutes'}` : `${h.toFixed(1)} hours`;
-const stationLink = id => state.robots.some(r => r.serial === id) ? `#/robot/${encodeURIComponent(id)}` : `#/machine/${encodeURIComponent(id)}`;
+const stationLink = id => state.robots.some(r => r.serial === id) ? `#/robot/${encodeURIComponent(id)}` : handMachines().find(m => m.id === id)?.href || `#/machine/${encodeURIComponent(id)}`;
 const httpsLink = x => /^https:\/\//i.test(x || '') ? x : null;
 
 const TABS = [['', 'Output'], ['parts', 'Parts and instructions'], ['replay', 'Replay a shift']];
@@ -56,7 +57,7 @@ function outputPage() {
   const stations = series(), robots = stations.slice(0, state.robots.length), week = weekOf(now, tz());
   // Each robot's own shift, running or next: one that doesn't work the night is forecast for its next morning.
   const rows = robots.map(s => { const span = shiftNow(now, ownShifts(s, state.site)); return { s, span, shift: forecast(s, { now, span, cfg: state.site }), week: forecast(s, { now, span: week, cfg: state.site }) }; });
-  const one = !!shellData().line?.one, out = rows.at(-1), wait = waitingList(now, stations);
+  const one = !!shellData().line?.one, out = rows.at(-1), wait = waitingList(now, places());
   const worst = w => w.stalled ? Infinity : w.hours || 0, longest = w => w.stopped?.since ?? Infinity;
   const known = wait.filter(w => w.pile != null).sort((a, b) => worst(b) - worst(a) || longest(a) - longest(b)), unknown = wait.filter(w => w.pile == null);
   const pile = headline(wait), halted = unknown.filter(w => w.stopped).sort((a, b) => a.stopped.since - b.stopped.since);

@@ -1,0 +1,166 @@
+// Record keeping from end to end: the built app, with records on, against the real files of supabase/ on a real Postgres (real-backend.cjs).
+// The bounded factory of the charter, simulated: a UR arm that sends readings, a CNC machine, an order from quote to sent, and four people.
+//   npm run check:real-db                                         builds its own copy, makes its own database and removes both
+//   node tools/checks/real-db.cjs [--shots folder] [--dir dist]    --dir: a copy already built with HALBERD_KEEPS=1, left as it is
+const { chromium } = require('playwright'), { spawnSync } = require('node:child_process'), { rmSync, mkdirSync } = require('node:fs'), path = require('node:path');
+const { makeDb } = require('./real-backend.cjs'), { STAGES } = require('./trial-backend.cjs');
+const arg = k => { const i = process.argv.indexOf(k); return i < 0 ? null : process.argv[i + 1]; }, ROOT = path.resolve(__dirname, '../..'), DIR = arg('--dir') || 'dist-check-real', SHOTS = arg('--shots'); if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${String(saw).replace(/\s+/g, ' ').slice(0, 900)}`}`); if (!yes) bad++; return yes; };
+const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), ARM = 'Cell 3: deburr and pack';
+
+// One person at one browser. do(): a step that must not be refused by the database, whatever the page says.
+async function open(b, db, base, who, width = 1440) {
+  const c = await b.newContext({ viewport: { width, height: 900 } }), p = await c.newPage(), errs = []; p.setDefaultTimeout(9000);
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  const net = await db.signIn(c, who), at = `${who} ${width}`;
+  const text = async () => (await p.locator('#page').innerText()).replace(/\s+/g, ' ');
+  const go = async (hash, sel = '#page h1') => { await p.evaluate(h => { if (location.hash === h) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = h; }, hash); await p.waitForSelector(sel, { state: 'visible' }).catch(async () => { throw new Error(`${hash} never showed ${sel}: ${(await text()).slice(0, 400)}`); }); await p.waitForTimeout(250); return text(); };
+  const reload = async sel => { await p.reload(); await p.waitForSelector(sel || '#page h1', { state: 'visible', timeout: 20000 }); await p.waitForTimeout(500); return text(); };
+  const until = async (re, what) => ok(await p.waitForFunction(([s, f]) => new RegExp(s, f).test(document.querySelector('#page').innerText.replace(/\s+/g, ' ')), [re.source, re.flags]).then(() => true, () => false), `${at}: ${what}`, await text());
+  const yes = async () => { if (!await p.waitForSelector('dialog[open]', { timeout: 700 }).catch(() => null)) return; await p.locator('dialog[open] button[value="yes"]').click(); await p.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {}); };
+  const looks = async what => { const s = await p.evaluate(() => ({ h: [...document.querySelectorAll('#page h1')].filter(x => x.checkVisibility()).length, w: document.documentElement.scrollWidth, odd: document.querySelector('#page').innerText.match(/.{0,30}(undefined|NaN|\[object|\bnull\b).{0,20}/)?.[0] || '' }));
+    if (s.h !== 1 || s.w > width || s.odd) ok(false, `${at}: ${what} has one heading, fits and reads`, JSON.stringify(s)); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${what.replace(/\W+/g, '-')}-${who}-${width}.png`, fullPage: true }); };
+  // What the database turned down since the last time this was asked, unless it was meant to.
+  const clean = what => { const no = net.refused.splice(0); ok(!no.length && !errs.length, `${at}: ${what}, and nothing was refused`, [...no, ...errs.splice(0)].join(' | ')); };
+  await p.goto(`${base}app/#/overview`); await p.waitForSelector('#page h1', { state: 'visible', timeout: 20000 });
+  return { who, c, p, net, at, text, go, reload, until, yes, looks, clean, errs, close: () => c.close() };
+}
+
+// What a factory writes down first, by the owner: its machines, material, a part, a person, a customer and a drawing.
+async function setUp(x, db, id) {
+  const { p, go, until, yes, looks, clean } = x;
+  // The machine that sends nothing, and the arm that does.
+  await go('#/readers/register', '#rgStart'); await p.click('#rgStart'); await until(/Cell 3/, 'the arm is in the register');
+  await p.locator('summary', { hasText: 'sends no readings yet' }).click(); await p.fill('#rgNew [name=name]', 'Mill 1'); await p.selectOption('#rgNew [name=kind]', 'cnc'); await p.click('#rgNew [type=submit]'); await until(/Mill 1/, 'so is the CNC machine'); await looks('register'); clean('the register is started');
+  // Material, asked for, approved, ordered and received.
+  await go('#/stock/new', '#stItem'); await p.fill('#stItem [name=name]', 'Bar 40'); await p.fill('#stItem [name=unit]', 'm'); await p.fill('#stItem [name=cost]', '6'); await p.click('#stItem [type=submit]'); await until(/Bar 40/, 'the material is kept');
+  const [item] = await db.json(`select json_agg(id) from monitor_records where site_id = '${id}' and kind = 'item'`); await go(`#/stock/item/${item}`, '#stCount'); await p.fill('#stCount [name=qty]', '2'); await p.click('#stCount [type=submit]'); await until(/2 m/, 'and counted');
+  await p.fill('#stAsk [name=qty]', '60'); await p.click('#stAsk [type=submit]'); await p.waitForTimeout(500); await go('#/stock/buying', '[data-approve]'); await p.locator('[data-approve]').first().click(); await p.waitForSelector('dialog[open]'); if (SHOTS) await p.screenshot({ path: `${SHOTS}/approve.png` });
+  await p.locator('dialog[open] button', { hasText: /^Approve/ }).first().click(); await p.click('[data-ordered] [type=submit]'); await p.fill('[data-got] [name=batch]', 'Lot 7'); await p.click('[data-got] [type=submit]'); await p.waitForTimeout(500);
+  await go(`#/stock/item/${item}`, '#stCount'); await until(/62 m/, 'sixty metres received make 62'); await looks('stock item'); clean('bought and received');
+  // The part: the CNC machine first if it can be a station, then the arm.
+  await go('#/flow/parts', '#flAdd'); await p.click('#flAdd'); await p.fill('#flPart [name=name]', 'Bracket'); await p.click('[data-more=route]').catch(() => {});
+  await p.selectOption('[data-step="0"] [name=station]', { label: 'Mill 1' }); await p.fill('[data-step="0"] [name=minutes]', '3'); await p.click('[data-more=route]'); await p.selectOption('[data-step="1"] [name=station]', { label: ARM }); await p.fill('[data-step="1"] [name=minutes]', '1');
+  await p.click('[data-more=material]'); await p.selectOption('[data-mat="0"] [name=item]', { label: 'Bar 40 (m)' }).catch(() => p.selectOption('[data-mat="0"] [name=item]', { index: 1 })); await p.fill('[data-mat="0"] [name=qty]', '0.5');
+  await p.click('#flPart [type=submit]'); await until(/Bracket.*Mill 1 3 min.*Cell 3/, 'the part is kept with its route through both machines, and its material'); await looks('part'); clean('the part');
+  // A person who can run it, and a customer.
+  await go('#/people', '.phacts [data-open=person]'); await p.click('.phacts [data-open=person]'); await p.fill('form[data-form=person] [name=name]', 'Tess'); for (const i of await p.locator('form[data-form=person] input[type=checkbox][value="run"], form[data-form=person] [name*=run]').all()) await i.check(); await p.click('form[data-form=person] [type=submit]'); await until(/Tess/, 'a person is listed'); await looks('people');
+  await go('#/customers/new', '#cuNew'); await p.fill('#cuNew [name=name]', 'Example Pumps'); await p.click('#cuNew [type=submit]'); await until(/Nothing is open for them/, 'the customer is kept'); clean('people and customers');
+  // A drawing, approved.
+  await go('#/orders/drawings', '.od-tabs'); await p.locator('#page a', { hasText: 'Add a drawing' }).first().click(); await p.waitForSelector('#drForm'); await p.fill('[name=number]', 'BR-1'); await p.fill('[name=rev]', 'A'); await p.fill('[name=name]', 'Bracket'); await p.click('#drForm [type=submit]');
+  await p.click('[data-drmove=review]'); await p.click('[data-drmove=approved]'); await yes(); await until(/Approved/, 'the drawing is approved'); await looks('drawing'); clean('the drawing');
+  return item;
+}
+// From a request to a sent order. version: of the plan it will be released in.
+async function sell(x, db, id, version = 1) {
+  const { p, go, until, yes, looks, clean } = x;
+  // A quote, approved, sent and accepted.
+  await go('#/orders/quotes/new', '#quForm'); await p.fill('[name=customer]', 'Example Pumps'); await p.fill('[name=name]', 'Bracket'); await p.locator('[name=name]').blur(); await p.fill('[name=qty]', '40'); await p.fill('[name=delivery]', day(20)); await p.fill('[name=valid]', day(20)); await p.click('#quDraft'); await p.waitForTimeout(400);
+  for (const i of await p.locator('[data-f=cents]').all()) if (!await i.inputValue()) await i.fill('10.10'); for (const i of await p.locator('[data-f=source]').all()) if (!await i.inputValue()) await i.fill('Typed for the check'); await p.fill('[name=each]', '40.05'); await looks('quote form'); await p.click('#quForm [type=submit]');
+  for (const to of ['awaiting', 'approved', 'sent']) { await p.click(`[data-qumove=${to}]`); await yes(); await p.waitForTimeout(400); }
+  await p.waitForSelector('#quAccept'); await looks('quote sent'); await p.click('#quAccept [type=submit]'); await yes(); await until(/Accepted/, 'the quote is accepted'); clean('the quote');
+  const job = ((await db.json(`select settings->'jobs' from monitor_sites where id = '${id}'`)) || []).find(j => !j.finished && !j.sent); ok(job?.qty === 40 && !/4005/.test(JSON.stringify(job)), 'the order is made from it, with no price in it', JSON.stringify(job));
+  // The plan, released, and the work reported.
+  await go('#/orders/plan', '#plRelease'); await looks('plan'); await p.click('#plRelease'); await yes(); await until(new RegExp(`Version ${version}`), `version ${version} of the plan is released`); clean('the plan');
+  const report = async (step, what, good, scrap) => { const k = `${job.id}|${step}`; await p.click(`[data-sw=${what}][data-swat="${k}"]`); if (what === 'count') { await p.fill('#swForm [name=good]', String(good)); await p.fill('#swForm [name=scrap]', String(scrap)); await p.click('#swForm [type=submit]'); await p.waitForSelector('#swForm', { state: 'detached' }); } await p.waitForTimeout(350); };
+  await go('#/orders/work', '.sw-row'); await report(1, 'start'); await report(1, 'count', 42, 1); await report(2, 'start'); await report(2, 'count', 20, 1); await until(/42 good/, 'the counts at both machines are kept'); ok(!/by itself since/.test(await x.text()), `${x.at}: what people reported is not called the cell's own count`); await looks('work'); clean('work reported');
+  // A failed check holds the order, and nothing but a stop can be reported until it is cleared.
+  await go(`#/quality/order/${job.id}`, '#page h1'); await p.locator('summary', { hasText: 'Add a check by hand' }).click(); await p.fill('#qlAdd [name=batch]', 'Lot 7'); await p.fill('#qlAdd [name=good]', '18'); await p.fill('#qlAdd [name=scrap]', '2'); await p.fill('#qlAdd [name=why]', 'Burrs'); await p.click('#qlAdd button[type=submit]'); await p.waitForTimeout(500);
+  await p.locator('summary', { hasText: 'Put on hold' }).first().click(); await p.locator('[data-hold] [name=why]').first().fill('Burrs on the last tray'); await p.locator('[data-hold] button').first().click(); await p.waitForSelector('.ql-hold'); await looks('on hold'); clean('the check and the hold');
+  await go('#/orders/work', '.sw-row'); ok(!await p.locator(`[data-sw=count][data-swat^="${job.id}|"]`).count(), `${x.at}: held, no count can be reported`);
+  await go(`#/quality/order/${job.id}`, '.ql-hold'); await p.fill('.ql-hold [name=why]', 'Deburred'); await p.fill('.ql-hold [name=evidence]', 'All 20 looked at'); await p.click('.ql-hold [data-clear] button'); await p.waitForSelector('.ql-hold', { state: 'detached' }); clean('the hold is cleared');
+  await go('#/orders/work', '.sw-row'); await report(1, 'done'); await report(2, 'count', 40, 2); await report(2, 'done'); await p.waitForTimeout(300); clean('the steps are finished');
+  // Every page that says how it stands says the same, and the plan still has it until it is sent.
+  await go('#/orders', '#page h1'); await until(/40 reported by/, 'Orders says it is made, as reported'); await go('#/business', '#page h1'); ok(!/Brackets? (is|will be) late/.test(await x.text()), `${x.at}: no page calls it late`);
+  // Finished, sent, and its record.
+  await go(`#/job/${job.id}`, '.jb-stages'); await until(/40 of 40 made, as reported at its last step/, 'its record counts what was reported'); await looks('job'); await p.click('.phead [data-odact=finish]'); await p.click('.phead [data-odact=send]'); await until(/Closed/, 'finished and sent, it is Closed'); clean('sent');
+  return job;
+}
+
+// Everything kept is still there after the page is read again from nothing.
+async function again(x, job, item) {
+  await x.go(`#/job/${job.id}`, '.jb-stages'); await x.reload('.jb-stages'); await x.until(/Closed/, 'after a reload the order is still Closed');
+  for (const [hash, re, what] of [[`#/stock/item/${item}`, /62 m/, 'the stock'], ['#/flow/parts', /Bracket.*Mill 1 3 min/, 'the part'], ['#/people', /Tess/, 'the person'], ['#/customers', /Example Pumps/, 'the customer'], ['#/orders/drawings', /BR-1/, 'the drawing'], ['#/orders/quotes', /Accepted/, 'the quote'], ['#/quality', /Burrs/, 'the check'], ['#/readers/register', /Mill 1/, 'the register']]) { await x.go(hash); await x.until(re, `and ${what}`); }
+  x.clean('read again');
+}
+
+// A technician reports work and holds it, and is turned down, in words, for what is not theirs.
+async function technician(x, db, id, item) {
+  const { p, go, until, clean, net } = x;
+  await go(`#/stock/item/${item}`, '#stUsed'); const had = +(await x.text()).match(/(\d+) m in stock/)[1]; await p.fill('#stUsed [name=qty]', '2'); await p.click('#stUsed [type=submit]'); await until(new RegExp(`${had - 2} m in stock`), 'records what was used'); clean('stock');
+  await go('#/orders/quotes'); ok(!/40\.05|1,602/.test(await x.text()), `${x.at}: sees no price`, await x.text()); await until(/only an owner or a manager/, 'and is told who can'); net.refused.splice(0); clean('quotes');
+  for (const [fn, body] of [['monitor_save_record', { p_site: id, p_kind: 'cost', p_id: 'c1', p_body: { month: '2026-12' }, p_rev: 0 }], ['monitor_export_site', { p_site: id }]]) { const r = await db.ask(x.who, fn, body); ok(r.status === 403, `${x.at}: ${fn} is refused by the database`, r.body); }
+  net.refused.length = 0;
+}
+// A viewer reads every page and changes nothing.
+async function viewer(x, db, id, item, job) {
+  await x.go(`#/job/${job.id}`, '.jb-stages'); await x.until(/40 of 40 made, as reported at its last step/, 'the first order still has its count after a second plan'); await x.go('#/quality'); await x.until(/18 of 20 checked, of 40 made.*18 of 20 checked, of 40 made/, 'and on Quality'); await x.go('#/tasks'); ok(!/could not be checked/.test(await x.text()), `${x.at}: the inbox blames no fault for what the role may not see`);
+  for (const h of ['stock', `stock/item/${item}`, 'people', 'customers', 'orders', 'orders/quotes', 'orders/plan', 'orders/work', 'orders/drawings', 'quality', 'flow/parts', 'readers/register', 'profit', 'approvals', 'tasks']) { await x.go(`#/${h}`); await x.looks(`viewer ${h}`); }
+  x.net.refused = x.net.refused.filter(t => !/^rpc\/monitor_list_quotes/.test(t)); x.clean('every page opens');
+  const r = await db.ask(x.who, 'monitor_save_record', { p_site: id, p_kind: 'item', p_id: 'nope', p_body: { name: 'x' }, p_rev: 0 }); ok(r.status === 403, `${x.at}: saving is refused by the database`, r.body); x.net.refused.length = 0;
+}
+
+// Two people with the same page open: the second save is refused with the first one's name, and what they typed is still there. Then the line drops.
+async function together(b, db, base) {
+  const id = await db.site({ name: 'Two people' }, 'ann'); await db.add(id, 'bo', 'manager');
+  const ask = (who, kind, rid, body, rev = 0) => db.ask(who, 'monitor_save_record', { p_site: id, p_kind: kind, p_id: rid, p_body: body, p_rev: rev }); await ask('ann', 'item', 'bar', { name: 'Bar 20', unit: 'm', kind: 'material' });
+  const [a, c] = await Promise.all([open(b, db, base, 'ann'), open(b, db, base, 'bo')]);
+  await Promise.all([a, c].map(x => x.go('#/stock/item/bar', '#stItem'))); await a.p.fill('#stItem [name=place]', 'Rack 1'); await a.p.click('#stItem [type=submit]'); await a.p.waitForTimeout(600); a.clean('the first save is kept');
+  await c.p.fill('#stItem [name=place]', 'Rack 2'); await c.p.click('#stItem [type=submit]'); await c.p.waitForTimeout(700); const said = await c.p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')); ok(/ann/.test(said) && /changed|saved/i.test(said), 'the second save is refused, naming who was first', said.slice(-500));
+  ok(await c.p.inputValue('#stItem [name=place]') === 'Rack 2', 'and what was typed is still there', await c.p.inputValue('#stItem [name=place]')); ok((await db.json(`select body->'place' from monitor_records where site_id = '${id}' and id = 'bar'`)) === 'Rack 1', 'and the first save stands'); if (SHOTS) await c.p.screenshot({ path: `${SHOTS}/refused.png` });
+  c.net.refused.length = 0; c.errs.length = 0;
+  // No connection while saving: said so, nothing lost, and the same press works once it is back.
+  await a.go('#/customers/new', '#cuNew'); await a.p.fill('#cuNew [name=name]', 'Example Valves'); a.net.down = true; await a.p.click('#cuNew [type=submit]'); await a.p.waitForTimeout(900);
+  const off = await a.p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')); ok(/connection|not saved|not kept|couldn't|could not/i.test(off), 'a dropped connection is said', off.slice(0, 500)); ok(await a.p.inputValue('#cuNew [name=name]').catch(() => null) === 'Example Valves', 'and what was typed is still there'); if (SHOTS) await a.p.screenshot({ path: `${SHOTS}/offline.png` });
+  a.net.down = false; a.errs.length = 0; await a.p.click('#cuNew [type=submit]'); await a.until(/Nothing is open for them/, 'and saving again keeps it once'); ok(+await db.sql(`select count(*) from monitor_records where site_id = '${id}' and kind = 'customer'`) === 1, 'not twice');
+  await a.close(); await c.close();
+}
+
+// More than one answer's worth: stock right past 1,000 moves, and a site with four years of them still opens.
+async function long(b, db, base) {
+  const id = await db.site({ name: 'Long lists' }, 'len'), fill = (n, from = 1) => db.sql(`insert into monitor_records (site_id, kind, id, body, who, at) select '${id}', 'stock-move', 'm' || n, jsonb_build_object('item', 'bar', 'qty', 1, 'why', 'received', 'day', '2026-12-01'), 'len', now() - (60000 - n) * interval '1 minute' from generate_series(${from}, ${n}) n`), checks = n => db.sql(`insert into monitor_records (site_id, kind, id, body, who, at) select '${id}', 'inspection', 'c' || n, jsonb_build_object('order', 'o' || n % 400, 'part', 'Bracket', 'at', extract(epoch from now())::bigint - n * 60, 'good', 9, 'scrap', 1, 'rework', 0, 'reasons', '[]'::jsonb), 'len', now() - n * interval '1 minute' from generate_series(1, ${n}) n`);
+  await db.ask('len', 'monitor_save_record', { p_site: id, p_kind: 'item', p_id: 'bar', p_body: { name: 'Bar 20', unit: 'm', kind: 'material' }, p_rev: 0 });
+  await db.ask('len', 'monitor_save_record', { p_site: id, p_kind: 'stock-move', p_id: 'start', p_body: { item: 'bar', qty: 0, why: 'count', day: '2026-01-01' }, p_rev: 0 }); await db.sql(`update monitor_records set at = now() - interval '200 days' where site_id = '${id}' and id = 'start'`);
+  await fill(1500); const x = await open(b, db, base, 'len'); await x.go('#/stock/item/bar', '#stCount'); await x.until(/1,500 m/, '1,500 moves are all counted');
+  await fill(50000, 1501); const t = Date.now(); await x.reload('#stCount'); await x.until(/50,000 m/, '50,000 moves are all counted'); const s = (Date.now() - t) / 1000; ok(s < 12, `a site with 50,000 moves opens in time (${s.toFixed(1)} s here)`); await x.looks('long list');
+  await checks(50000); for (const [h, re] of [['#/quality', /1,125 of 1,250/], ['#/quality/trace', /./], ['#/tasks', /./], ['#/overview', /./]]) { const u = Date.now(); await x.go(h); await x.reload(); await x.until(re, `${h} reads 50,000 checks too`); const v = (Date.now() - u) / 1000; ok(v < 12, `${h} opens in time with them (${v.toFixed(1)} s here)`); await x.looks(`long ${h}`); } x.clean('the long lists'); await x.close();
+}
+
+// A site with nothing in it: every page opens, fits and says something.
+async function empty(b, db, base, width) {
+  const x = await open(b, db, base, 'eve', width);
+  for (const h of PAGES) { await x.go(`#/${h}`); await x.looks(`empty ${h}`); } x.clean('every page of an empty site opens'); await x.close();
+}
+
+// The owner takes a copy, then deletes the site: every row kept about it is in the copy, and none is left.
+async function leave(db, id) {
+  const tables = await db.json(`select json_agg(table_name::text) from information_schema.columns where table_schema = 'public' and column_name = 'site_id'`), rows = async () => Object.fromEntries(await Promise.all(tables.map(async t => [t, +await db.sql(`select count(*) from ${t} where site_id = '${id}'`)])));
+  const had = await rows(), out = JSON.parse((await db.ask('pat', 'monitor_export_site', { p_site: id })).body), got = { monitor_records: out.records, monitor_record_log: out.record_log, monitor_work: out.work, monitor_work_log: out.work_log, monitor_quotes: out.quotes, monitor_quote_versions: out.quotes.flatMap(q => q.versions), monitor_quote_events: out.quotes.flatMap(q => q.events), monitor_drawings: out.drawings, monitor_drawing_revisions: out.drawings.flatMap(d => d.revisions || []), monitor_drawing_events: out.drawings.flatMap(d => d.events || (d.revisions || []).flatMap(r => r.events || [])), monitor_plans: out.plans, monitor_reservations: out.reservations, monitor_step_reports: out.step_reports, monitor_machines: out.machines, monitor_machine_log: out.machine_log, monitor_machine_links: out.machines.flatMap(m => m.links), monitor_machine_places: out.machines.flatMap(m => m.places), monitor_activity: out.activity, monitor_site_members: out.members };
+  let after = 0, sent = 0; for (;;) { const page = JSON.parse((await db.ask('pat', 'monitor_export_uploads', { p_site: id, p_after: after, p_limit: 500 })).body); if (!page.length) break; sent += page.length; after = page.at(-1).id; } got.monitor_uploads = Array(sent);
+  const short = Object.entries(had).filter(([t, n]) => n && (got[t]?.length ?? -1) < n && !(t === 'monitor_activity' && got[t]?.length >= n - 1)); ok(!short.length, 'every row the site keeps is in the copy', short.map(([t, n]) => `${t}: ${got[t]?.length ?? 'left out'} of ${n}`).join(', '));
+  const seen = JSON.parse((await db.ask('pat', 'monitor_delete_preview', { p_site: id })).body), no = await db.ask('mo', 'monitor_delete_site', { p_site: id, p_confirm: 'Example Works', p_seen: seen }); ok(no.status === 403, 'a manager can not delete it', no.body);
+  const gone = await db.ask('pat', 'monitor_delete_site', { p_site: id, p_confirm: 'Example Works', p_seen: seen }); ok(gone.status < 300, 'the owner can', gone.body); const left = Object.entries(await rows()).filter(([, n]) => n); ok(!left.length, 'and nothing about it is left', JSON.stringify(left));
+}
+
+const PAGES = (process.env.PAGES || 'overview business approvals financials profit profit/parts money intelligence reports orders jobs customers customers/new customers/bring orders/quotes orders/quotes/new orders/plan orders/drawings orders/try orders/calendar stock stock/material stock/buying stock/count stock/import people people/training people/safety quality quality/read quality/trace quality/measure quality/certificates flow flow/parts production maintenance safety shifts fleet map connections readers readers/register factories tasks settings george dashboards').split(' ');
+
+(async () => {
+  const t0 = Date.now(), { serve } = await import('../serve.mjs');
+  if (!arg('--dir')) { const built = spawnSync(process.execPath, ['tools/build-site.mjs'], { cwd: ROOT, env: { ...process.env, HALBERD_OUT: DIR, HALBERD_KEEPS: '1' }, encoding: 'utf8' }); ok(built.status === 0, 'it builds with records', built.stderr?.slice(-300)); }
+  const srv = await serve(0, { dist: path.join(ROOT, DIR), base: '/' }), db = await makeDb(), b = await chromium.launch();
+  try {
+    for (const who of ['pat', 'mo', 'tess', 'vic', 'ann', 'bo', 'len', 'eve']) await db.person(who);
+    const part = (what, go) => go().catch(e => ok(false, `${what} went to the end`, e.stack.split('\n').filter(l => /Error|real-db|waiting|never/.test(l)).slice(0, 5).join(' ')));
+    // Four at once: the factory, told from first record to last, and three that don't depend on it.
+    const factory = async () => {
+      const id = await db.site({ ...await STAGES.settled(), name: 'Example Works' }, 'pat'); await db.add(id, 'mo', 'manager', 100000); await db.add(id, 'tess', 'technician'); await db.add(id, 'vic', 'viewer');
+      const x = await open(b, db, srv.url, 'pat'), item = await setUp(x, db, id), job = await sell(x, db, id, 1); await again(x, job, item); await x.close();
+      const as = (who, width, go) => part(`${who} ${width}`, async () => { const y = await open(b, db, srv.url, who, width); await go(y, db, id, item, job); await y.close(); });
+      await as('mo', 390, (y, d, i) => sell(y, d, i, 2)); await Promise.all([as('pat', 390, (y, d, i, it, j) => again(y, j, it)), as('vic', 1440, viewer), as('vic', 390, viewer)]); await as('tess', 1440, technician); await as('tess', 390, technician); await leave(db, id);
+    };
+    await db.site({ name: 'New site' }, 'eve');
+    await Promise.all([part('the factory', factory), part('two people', () => together(b, db, srv.url)), part('long lists', () => long(b, db, srv.url)), part('an empty site', async () => { await empty(b, db, srv.url, 1440); await empty(b, db, srv.url, 390); })]);
+  } catch (e) { ok(false, 'started', e.stack); }
+  await b.close(); await db.drop(); if (!arg('--dir')) for (const d of [DIR, `${DIR}-brand-kit`]) rmSync(path.join(ROOT, d), { recursive: true, force: true });
+  console.log(`${bad ? `real database: ${bad} failed` : 'real database: all fine'}, ${Math.round((Date.now() - t0) / 1000)} s`); process.exit(bad ? 1 : 0);
+})();

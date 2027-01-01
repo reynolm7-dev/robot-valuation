@@ -76,7 +76,7 @@ async function customer(b, base, width) {
   const plan = { plans: [{ id: 'p1', version: 1, by: 'lead@example.com', at: now, orders: [{ job: 'a', name: 'Brackets', qty: 500, place: 'Cell 3', from: now, to: now + 86400, material: [], steps: [{ station: robot, place: 'Cell 3', note: 'Deburr', minutes: 300 }] }] }], reservations: [] };
   await signIn(c, site); const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey,authorization,content-type,prefer' };
   const rpc = (name, fn) => c.route(`**/rpc/${name}`, r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors }); const [status, body] = fn(r.request().postDataJSON() || {}); return r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); });
-  await rpc('monitor_list_records', q => down && q.p_kinds.includes('hold') ? [500, { message: 'down' }] : [200, recs.filter(r => q.p_kinds.includes(r.kind))]);
+  await rpc('monitor_read_records', q => down && q.p_kinds.includes('hold') ? [500, { message: 'down' }] : [200, recs.filter(r => q.p_kinds.includes(r.kind))]);
   await rpc('monitor_save_record', q => { sent.push(q); const r = { kind: q.p_kind, id: q.p_id, body: q.p_body, by: 'customer@example.com', at: now, rev: q.p_rev + 1 }, i = recs.findIndex(x => x.id === r.id); if (i < 0) recs.push(r); else recs[i] = r; return [200, r]; });
   await rpc('monitor_list_plan', () => [200, plan]); await rpc('monitor_list_steps', () => [200, []]); await rpc('monitor_list_quotes', () => [200, []]); await rpc('monitor_list_drawings', () => [200, []]);
   try {

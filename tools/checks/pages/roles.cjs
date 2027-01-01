@@ -20,7 +20,7 @@ async function as(b, base, width, team, dark) {
   const rpc = (name, fn) => c.route(`**/rpc/${name}`, r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors }); const [status, body] = fn(r.request().postDataJSON() || {}); return r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); });
   // What supabase/team.sql keeps from a technician and a viewer is kept from them here too.
   const boss = !team || ['owner', 'manager'].includes(team.role), shown = r => r.kind === 'part' && !boss ? { ...r, body: (({ price, ...b }) => b)(r.body) } : r;
-  await rpc('monitor_list_records', q => [200, recs.filter(r => q.p_kinds.includes(r.kind) && (boss || !['cost', 'agreement', 'case'].includes(r.kind))).map(shown)]);
+  await rpc('monitor_read_records', q => [200, recs.filter(r => q.p_kinds.includes(r.kind) && (boss || !['cost', 'agreement', 'case'].includes(r.kind))).map(shown)]);
   await rpc('monitor_save_record', q => { saved.push(q); const r = { kind: q.p_kind, id: q.p_id, body: q.p_body, by: 'customer@example.com', at: now(), rev: (q.p_rev || 0) + 1 }; recs.push(r); return [200, r]; });
   for (const n of ['monitor_list_plan']) await rpc(n, () => [200, { plans: [], promises: [] }]); for (const n of ['monitor_list_steps', 'monitor_list_quotes', 'monitor_list_drawings']) await rpc(n, () => [200, []]);
   const page = () => p.locator('#page').innerText(), go = async (hash, sel) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 15000 }); await p.waitForTimeout(400); };

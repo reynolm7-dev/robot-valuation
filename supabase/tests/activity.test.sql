@@ -46,10 +46,10 @@ do $$ begin
 end $$;
 reset role;
 
--- At most 30 a minute; only the last 200 are kept.
+-- At most 300 a minute; only the last 200 are kept.
 set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 do $$ begin
-  for i in 1..28 loop perform public.monitor_log_activity((select site from t_act), 'change ' || i); end loop;
+  for i in 1..298 loop perform public.monitor_log_activity((select site from t_act), 'change ' || i); end loop;
   begin perform public.monitor_log_activity((select site from t_act), 'one too many'); raise exception 'no rate limit';
   exception when sqlstate '54000' then null; end;
 end $$;

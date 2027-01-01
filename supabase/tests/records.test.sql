@@ -50,4 +50,22 @@ reset role;
 do $$ begin
   assert (select count(*) from public.monitor_record_log where kind = 'stock' and id = 'bar-20') = 3, 'two versions and the removal are kept';
 end $$;
+-- Read whole: every record in one answer, whatever a request for rows would be cut to, and nothing to a stranger.
+-- Stock moves and checks are kept for years, so their lists are longer than the others. Put in by hand: saving them one by one is limited to 600 a minute.
+insert into public.monitor_records (site_id, kind, id, body, who) select (select site from t_rec), k, 'n' || n, '{}', 'test' from generate_series(1, 5000) n, unnest(array['stock-move', 'inspection', 'plain']) k;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+set role authenticated;
+do $$ declare s uuid := (select site from t_rec); r json; begin
+  r := public.monitor_read_records(s, array['stock-move', 'plain']);
+  assert json_array_length(r) = 10000, 'all of it: ' || json_array_length(r);
+  assert r -> 0 ->> 'kind' is not null and r -> 0 -> 'body' is not null and r -> 0 ->> 'rev' = '1' and r -> 0 ->> 'by' = 'test' and r -> 0 ->> 'at' is not null and r -> 0 ->> 'id' is not null, 'each with what it is, who and when';
+  assert public.monitor_read_records(s, array['nothing'])::text = '[]', 'an empty list, not nothing';
+  perform public.monitor_save_record(s, 'stock-move', 'one-more', '{}'); perform public.monitor_save_record(s, 'inspection', 'one-more', '{}');
+  begin perform public.monitor_save_record(s, 'plain', 'one-more', '{}'); raise exception 'went past the end'; exception when program_limit_exceeded then null; end;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+do $$ begin perform public.monitor_read_records((select site from t_rec), array['plain']); raise exception 'read by a stranger'; exception when insufficient_privilege then null; end $$;
+reset role; set role anon;
+do $$ begin perform public.monitor_read_records((select site from t_rec), array['plain']); raise exception 'read signed out'; exception when insufficient_privilege then null; end $$;
+reset role;
 select 'records.sql: all tests passed' as result;

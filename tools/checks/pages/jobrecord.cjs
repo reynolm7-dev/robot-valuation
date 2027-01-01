@@ -46,7 +46,7 @@ async function real(b, base, width, role, set = {}) {
     { kind: 'inspection', id: 'i1', body: { order: 'q1', good: 9, scrap: 1, batch: 'Lot 5' }, by: 'Bo', at: now, rev: 1 }, { kind: 'customer', id: 'm', body: { name: 'Murphy Ltd', names: ['Murphy Ltd'], terms: '30 days' }, at: now, rev: 1 }];
   const x = await open(b, width, false, async c => { const row = await signIn(c, site, { team: { role } });
     const rpc = (name, fn) => c.route(`**/rpc/${name}`, r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors }); const [status, out] = fn(r.request().postDataJSON() || {}); return r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(out) }); });
-    await rpc('monitor_list_records', q => set.noRead ? [500, { message: 'no' }] : [200, recs.filter(r => q.p_kinds.includes(r.kind))]);
+    await rpc('monitor_read_records', q => set.noRead ? [500, { message: 'no' }] : [200, recs.filter(r => q.p_kinds.includes(r.kind))]);
     await rpc('monitor_list_quotes', () => ['owner', 'manager'].includes(role) && !set.noRead && !set.noQuotes ? [200, [{ id: 'x', number: 1, version: 2, state: 'accepted', job: 'q1', versions: [{ version: 2, body: { ...body, each: 1 } }, { version: 1, body }] }]] : [403, { message: 'no' }]);
     await rpc('monitor_list_plan', () => set.noRead ? [500, {}] : [200, { plans: [], reservations: [] }]); await rpc('monitor_list_steps', () => [200, []]);
     await rpc('monitor_list_drawings', () => set.noRead ? [500, {}] : [200, [{ id: 'd1', number: 'BR-1', version: 2, revisions: [{ n: 2, rev: 'B', name: 'Bracket', part: 'part-b', state: 'approved' }], events: [] }]]); return row; });
