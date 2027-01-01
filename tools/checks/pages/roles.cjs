@@ -77,7 +77,10 @@ const MINE = { owner: ['Command', 'Work', 'Site', 'Infrastructure'], manager: ['
 const OPENS = { owner: 'wkApprove', manager: 'wkAction', technician: 'wkOpen', viewer: 'wkAction' };
 const menus = role => x => run(x, async ({ at, p, start, go, seen, looks, page }) => {
   const mine = MINE[role], names = sel => p.$$eval(sel, l => l.map(e => e.textContent.trim())), box = () => p.locator('#wsSwitch');
-  await start(''); await p.waitForTimeout(500);
+  await start('');
+  // The page's own code comes after its first heading: wait for the choice itself, or for the one workspace to open.
+  if (mine.length === 1) await p.waitForFunction(() => /^#\/overview/.test(location.hash), null, { timeout: 30000 }); else await p.waitForSelector('.ws-row', { timeout: 30000 });
+  await p.waitForTimeout(500);
   if (mine.length === 1) {
     ok(/^#\/overview/.test(new URL(p.url()).hash) && !await seen('.ws-row'), `${at}: UX-WS-5 goes straight to their one workspace`, p.url()); await looks('the first page');
     await p.evaluate(() => { location.hash = '#/workspaces'; }); await p.waitForFunction(() => location.hash === '#/overview'); ok(!await seen('.ws-row'), `${at}: and is never asked to choose`);
