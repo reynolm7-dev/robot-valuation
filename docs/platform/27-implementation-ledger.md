@@ -437,7 +437,7 @@ The pages that keep records, run against a real Postgres made from `supabase/`. 
 |---|---|---|---|
 | An order from quote to sent, kept and read again, by an owner and a manager | every page that keeps records | `tools/checks/real-db.cjs` | Verified on simulated work |
 | What a technician or a viewer may not do is refused by the database and said on the page | `team.sql`, `site/app/limit.js` | the same | Verified on simulated work. A viewer still sees some buttons that are refused |
-| Long lists are whole: 50,000 movements and 50,000 checks | `monitor_read_records`, `monitor_record_most` in `records.sql`, `stock-page.js` | the same, `records.test.sql` | Verified on simulated work, **not run on the live database** |
+| Long lists are whole: 50,000 movements and 50,000 checks | `monitor_read_records`, `monitor_record_most` in `records.sql`, `stock-page.js` | the same, `records.test.sql` | Verified on simulated work. On the live database since 1 January 2027, where no site has used it |
 | A second person's save is refused by name, and a dropped connection loses nothing | `records.js`, `api.js`, `stepwork-page.js` | the same | Verified on simulated work |
 | The owner's export holds every row, and deleting leaves none | `team.sql` | the same, `team.test.sql` | Verified on simulated work. No page offers either |
 | A backup restores every row, counter and rule | `restored()` in `real-backend.cjs` | the same | Verified on a local Postgres, not inside Supabase |

@@ -22,15 +22,15 @@ Not proven: the live project with a real member signed in, a slow connection to 
 1. **A backup that runs without anyone remembering.** See below.
 2. **The privacy notice matches.** The one on the site says the website has no accounts, which is already wrong.
 3. **A written data processing agreement** with each factory, which the GDPR requires.
-4. **The database change**, first and by itself.
+4. **The database change.** Done on 1 January 2027 (migrations `long_lists` and `activity_limit`).
 
 ## Switch it on
 
-1. Run the changed parts on the live database, in this order, and check that each function matches its file:
+1. Check that these functions on the live database still match their files. They were put there on 1 January 2027 and matched:
    - `supabase/records.sql`: `monitor_record_most`, `monitor_save_record`, `monitor_read_records`
    - `supabase/activity.sql`: `monitor_activity_gate`, `monitor_log_activity`
 
-   The live site keeps working between this step and the next: it doesn't call the new function yet.
+   The live site doesn't call the new function until the next step is done.
 2. In `.github/workflows/pages.yml`, give the `build` job this setting, above its `steps`, and change nothing else. The checks read it too, so they expect what was built. `test.yml` already runs every check both ways.
    ```yaml
    env:
