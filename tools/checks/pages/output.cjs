@@ -7,7 +7,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
   const b = await chromium.launch();
   const open = async (demo, width = 1440, touch = false) => { const c = await b.newContext({ viewport: { width, height: touch ? 844 : 900 }, locale: 'en-IE', hasTouch: touch, isMobile: touch }), p = await c.newPage(); p.errs = []; p.setDefaultTimeout(20000);
     p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && p.errs.push(m.text())); await p.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));
-    await p.goto(`${L}app/?demo=${demo}#/overview`); await p.waitForSelector('#ooSays h3'); await p.waitForFunction(() => !document.querySelector('#page [data-redraw], #page [data-sofar]')); return p; };
+    await p.goto(`${L}app/?demo=${demo}#/overview`); await p.waitForSelector('#ovOut'); await p.locator('#ovOut').evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForSelector('#ooSays h3'); await p.waitForFunction(() => !document.querySelector('#page [data-redraw], #page [data-sofar]')); return p; };
   const says = p => p.locator('#ooSays').innerText(), sum = p => p.locator('.oosum').innerText(), day = p => p.locator('#ooSays h3').innerText(), on = p => p.locator('.ooday.on').getAttribute('data-i');
   const done = async (p, at) => { ok(!p.errs.length, `${at}: no errors`, p.errs.join(' | ')); await p.context().close(); };
   const factory = async demo => { const p = await open(demo), head = await p.locator('[data-fig=parts] b').innerText();

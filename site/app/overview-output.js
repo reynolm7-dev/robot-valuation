@@ -1,5 +1,5 @@
 // Output by day on Site's Overview: one bar a day against a normal day (or the lines' target), over 7, 14 or 28 days. One day is always
-// picked, and what it made and what happened then stand beside the chart, so nothing is only in a tooltip. Loaded once the floor is up.
+// picked, and what it made and what happened then stand beside the chart, so nothing is only in a tooltip. Loaded when it is first on the screen.
 import { esc, num, pc } from './command.js';
 
 const SPANS = [7, 14, 28], view = { span: 7, day: null };

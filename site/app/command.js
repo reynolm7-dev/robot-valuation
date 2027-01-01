@@ -381,14 +381,18 @@ ${full('#/financials', 'Financials')}` };
 // The panel's chart and the demo's controls load when a robot is first picked, so the Overview starts without them.
 let late = null;
 const loadLate = () => late ? Promise.resolve() : Promise.all([import('./profile.js'), import('./sim-panel.js')]).then(([a, b]) => { late = { historyChart: a.historyChart, mountSim: b.mountSim, unmountSim: b.unmountSim }; }).catch(() => {});
-// Output by day, under the floor. Its code loads when the floor is first up; after that it is drawn with the page.
+// Output by day, under the floor. Its code loads when that part of the page is first on the screen (start-up code is at its ceiling);
+// after that it is drawn with the page.
 let outputCode = null;
 function drawOutput({ all, lines, near, tz, log }) {
   const draw = () => { const el = document.getElementById('ovOut'); if (!el) return; const D = daily(all, 28), fh = all.fleet?.hours || [];
     const read = (a, b) => H.state.robots.some(r => r.hours.some(h => { const t = Date.parse(h.periodFrom) / 1000; return t >= a && t < b && h.summary; })) || fh.some(h => h.from >= a && h.from < b);
     const since = Math.min(...H.state.robots.map(r => r.hours[0] ? Date.parse(r.hours[0].periodFrom) / 1000 : Infinity), ...(fh.length ? [fh[0].from] : []));
     outputCode.outputInto(el, { days: outputCode.outputDays(D, near, { lines, read, since }), unit: D.unit, lines, tz, log }); };
-  if (outputCode) draw(); else import('./overview-output.js').then(m => { outputCode = m; draw(); }).catch(() => document.getElementById('ovOut')?.remove());
+  if (outputCode) return draw();
+  const el = document.getElementById('ovOut'), seen = new IntersectionObserver(on => { if (!on.some(x => x.isIntersecting)) return; seen.disconnect();
+    import('./overview-output.js').then(m => { outputCode = m; draw(); }).catch(() => el.remove()); });
+  seen.observe(el);
 }
 function overviewPage() {
   const { state } = H;
