@@ -47,13 +47,13 @@ export function buildSpaces(helpers) {
   return countPages;
 }
 
-// How many things need someone, beside the page each belongs to. They add up to the number beside Inbox. null: not known yet.
+// How many things are urgent, beside the page each belongs to (page-counts.js). null: not known yet.
 let counts = null;
 function countPages(pages) {
   counts = pages;
   // On a phone, More has the sum of the pages in it.
   for (const a of $('tabs').querySelectorAll('[data-home]')) { const n = a.dataset.home.split(' ').reduce((s, k) => s + (pages?.[k] || 0), 0), el = a.querySelector('.ws-n'), name = a.querySelector('.ws-t').textContent;
-    el.hidden = !n; el.textContent = n || ''; if (n) a.setAttribute('aria-label', `${name}, ${n} ${n === 1 ? 'needs' : 'need'} someone`); else a.removeAttribute('aria-label'); }
+    el.hidden = !n; el.textContent = n || ''; if (n) a.setAttribute('aria-label', `${name}, ${n} to act on now`); else a.removeAttribute('aria-label'); }
 }
 const folds = new Map();   // what someone folded open or shut, for this visit
 

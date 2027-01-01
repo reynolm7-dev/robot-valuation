@@ -3500,7 +3500,7 @@ p.tm-code { font-size: var(--fs-h3); overflow-wrap: anywhere; user-select: all; 
 .spaces .choosing .shell:has(>.rail:not([hidden])) { grid-template-columns: minmax(0, 1fr) }
 /* The menu's parts at every width: an icon beside its word, and how many things need someone there. */
 .spaces .rail .ws-i { flex: none; width: 20px; height: 20px; min-width: 0; stroke: currentColor }
-.ws-n { font: 600 var(--fs-small)/1 var(--font-sans); font-variant-numeric: lining-nums tabular-nums; color: var(--ink-muted) }
+.ws-n { font: 600 var(--fs-small)/1 var(--font-sans); font-variant-numeric: lining-nums tabular-nums; color: var(--st-act) }
 .ws-at-i { display: none }
 .ws-foot, .ws-g, .ws-fold { display: none }
 @media (min-width: 721px) {
@@ -3519,7 +3519,6 @@ p.tm-code { font-size: var(--fs-h3); overflow-wrap: anywhere; user-select: all; 
   .spaces .rail a { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 40px; padding: 8px 12px 8px var(--gutter); font: 600 var(--fs-body)/1.25 var(--font-sans); text-align: left; color: var(--ink-muted); box-shadow: none }
   .spaces .rail a:hover { color: var(--accent) }
   .spaces .rail a[aria-current] { color: var(--accent); background: var(--accent-wash); box-shadow: inset 3px 0 0 var(--accent) }
-  .spaces .rail a[aria-current] .ws-n { color: var(--accent) }
   .ws-items>li { position: relative }
 }
 @media (min-width: 1001px) {
