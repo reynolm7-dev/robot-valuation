@@ -7,9 +7,8 @@ import { downloadFile, csvText } from './download.js';
 import { hasGraphicsCard } from './graphics.js';
 import { siteFindings } from './findings.js';
 import { findingHref, sayCheck } from './engine/steps.js';
-import { chainHtml } from './connect-art.js';
-import { session, signOut, rpc, esc, when, SUPABASE_URL, SUPABASE_KEY } from './api.js';
-import { listSites, reportHtml, saveSettings, saveCause, saveReason, saveList, saved, refreshSite, logActivity, addComment, deleteComment, shareJob, unshareJob, createSite, setupStatus, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
+import { session, signOut, rpc, esc, when } from './api.js';
+import { reportHtml, saveSettings, saveCause, saveReason, saveList, saved, refreshSite, logActivity, addComment, deleteComment, shareJob, unshareJob, hookHost, chatKind, hookPayloads, testHooks, listApiKeys, createApiKey, revokeApiKey } from './data.js';
 import { analyseRobot } from './engine/analyse.js';
 import { siteSettings, shiftAt, shiftSpan, spanName, localHour, WEEKDAYS } from './engine/shifts.js';
 import { fromWire } from './engine/rules.js';
@@ -1279,65 +1278,6 @@ ${keys.map(k => `<tr><td data-label="Name">${esc(k.name)}</td><td data-label="Ca
   const markDirty = () => setDirty(true, () => $('settingsForm').requestSubmit(), () => { setDirty(false); settingsPage(); say('Changes discarded.'); });
   $('settingsForm').addEventListener('input', markDirty); $('settingsForm').addEventListener('change', markDirty);
 }
-// ---- Connect a robot -------------------------------------------------------------------------------------------------
-function connectPage() {
-  const signedIn = !!session();
-  page(`${state.data ? '<p><a href="#/settings">Back to settings</a></p>' : ''}<h1>Connect a robot</h1>
-<p class="lead">A small program on a PC in the factory reads the robot over the network and sends one summary an hour. Nothing is installed on the robot and its program isn't changed.</p>
-${chainHtml('')}
-<h2>What you need</h2>
-<ul class="steps"><li>A Universal Robots e-Series or CB3 arm on the factory network.</li><li>A Windows or Linux PC on the same network that stays on (an old office PC is fine).</li><li>Ports 30004 and 29999 open from that PC to the robot. They usually are.</li></ul>
-${signedIn ? `<h2>1. Add your site</h2>
-<form id="newSite" class="row inputs"><label>Site name <input name="name" maxlength="80" placeholder="Acme Precision, cell 3" required></label><button>Add site</button></form>
-<div id="siteOut"></div>` : `<h2>1. Sign in</h2><p>Connecting a robot needs an account. <a href="./">Sign in or create one</a>. Or try everything on the <a href="?demo=1#/overview">demo factory</a> first.</p>`}
-<h2>2. On the factory PC</h2>
-<ol class="steps"><li>Install Node.js LTS from nodejs.org.</li><li>Copy the <code>monitor</code> folder from Halberd to <code>C:\\halberd\\monitor</code>.</li>
-<li>Save the settings file from step 1 as <code>C:\\halberd\\agent.json</code>, with the robot's IP address in <code>host</code>.</li>
-<li>Run the setup check: <code>node C:\\halberd\\monitor\\check.mjs --config C:\\halberd\\agent.json</code>. In about ten seconds it tests the robot's two ports, reads one second of live data and sends the result here. Each line that fails says what to change.</li>
-<li>Start the monitor: <code>node C:\\halberd\\monitor\\agent.mjs --config C:\\halberd\\agent.json</code>. It says when it has connected.</li>
-<li>Within the hour, the robot appears on the Robots tab. Findings start after 3 days, once it has learned the robot's normal.</li></ol>
-${signedIn ? `<h2>3. Check it's working</h2>
-<p class="muted">This updates by itself while the page is open.</p>
-<div id="liveCheck" class="panel"><p class="muted">Pick or add a site to see what Halberd has received from it.</p></div>` : ''}
-<p class="muted">Halberd sets this up with you on the first visit. Email the founder if anything doesn't connect.</p>`, 'settings');
-  if (!signedIn) return;
-  watchSetup();
-  $('newSite').onsubmit = e => { e.preventDefault(); const name = new FormData(e.target).get('name');
-    busy(e.submitter, async () => {
-      const r = await createSite(name);
-      const cfg = JSON.stringify({ host: '192.168.0.10', site: name, dir: 'C:\\halberd\\data', ingestUrl: SUPABASE_URL, anonKey: SUPABASE_KEY, siteToken: r.token }, null, 2);
-      $('siteOut').innerHTML = `<p class="result"><b>Added.</b> This is the monitor's settings file. The token in it is shown only once: save the file now. Anyone with it can send data to your site, but can't read anything.</p>
-<pre class="code" id="cfg">${esc(cfg)}</pre><p class="row"><button id="copyCfg" class="secondary">Copy</button><a class="btn secondary" href="${URL.createObjectURL(new Blob([cfg], { type: 'application/json' }))}" download="agent.json">Download agent.json</a></p>`;
-      $('copyCfg').onclick = () => navigator.clipboard.writeText(cfg).then(() => say('Copied.'), () => say('Select the text and copy it.', true));
-      state.sites = await listSites(); fillPicker(r.id);
-      setupSite = r.id; watchSetup();
-    }); };
-}
-
-// The live panel on the Connect page: polls every 15 s while that page is showing.
-let setupSite = null, setupTimer = null;
-function setupLines(st) {
-  const ago = iso => when(Date.parse(iso));
-  const line = (ok, title, text) => `<li class="${ok ? 'ok' : 'wait'}">${mark(ok ? 'ok' : 'todo')}<span><b>${ok ? 'Done' : 'Waiting'}: ${esc(title)}</b>${text ? `<br><span class="muted">${text}</span>` : ''}</span></li>`;
-  const c = st.check;
-  const checkLine = !c ? line(false, 'setup check', 'Run check.mjs on the factory PC. Its result appears here a few seconds later.')
-    : c.ok ? line(true, 'setup check passed', `${esc(ago(c.at))}${c.robot?.model ? `. ${esc(c.robot.model)}${c.robot.serial ? `, serial ${esc(c.robot.serial)}` : ''}` : ''}`)
-    : `<li>${mark('act')}<span><b>Setup check found a problem</b><br><span class="muted">${esc(ago(c.at))}. ${(c.steps || []).filter(s => !s.ok).map(s => esc(s.text)).join('; ')}. The check prints what to change on the factory PC.</span></span></li>`;
-  return `<ul class="checklist">${checkLine}
-${line(!!st.started, 'monitor started', st.started ? `${esc(ago(st.started.at))}, version ${esc(st.started.version || '')}` : 'Start agent.mjs on the factory PC.')}
-${line(!!st.first, 'first hourly summary', st.first ? `${esc(ago(st.first.at))}. <a href="#/overview">Open your site</a>` : 'Arrives within the hour after the monitor starts.')}</ul>`;
-}
-function watchSetup() {
-  clearTimeout(setupTimer);
-  const box = $('liveCheck'); if (!box) return;
-  const id = setupSite || (state.data && !state.data.demo ? state.data.id : null);
-  if (!id) return;
-  const name = state.sites?.find(s => s.id === id)?.name;
-  setupStatus(id).then(st => { if ($('liveCheck') === box) box.innerHTML = `${name ? `<p><b>${esc(name)}</b></p>` : ''}${setupLines(st)}`; },
-    () => { if ($('liveCheck') === box) box.innerHTML = '<p class="muted">Cannot reach Halberd just now. Trying again in 15 seconds.</p>'; })
-    .finally(() => { if ($('liveCheck') === box) setupTimer = setTimeout(watchSetup, 15000); });
-}
-
 // ---- Account -------------------------------------------------------------------------------------------------------
 function accountPage() {
   const s = session();
@@ -1973,4 +1913,4 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).filter(
   return a.length ? `<ul class="activity">${a.map(x => `<li><span>${esc(x.what)}</span><span class="small muted">${esc(x.who)}, ${esc(when(x.at * 1000))}</span></li>`).join('')}</ul>` : '<p class="small muted">Nothing yet. Jobs, sign-offs, settings and customer links show here as people change them.</p>'; };
 
 
-export { analyticsPage, notesPage, moneyPage, scorecardPage, rulesPage, timelinePage, explorePage, jobsPage, appsPage, shiftsPage, tvPage, whyPage, robotsPage, robotPage, linePage, weeksRoute, partsPage, reportsPage, reportPage, settingsPage, connectPage, accountPage, handoverPage, monthPage, trialPage, dayOnePage, machineRoute, drawTimeline, recordHistory, startsAt, removeJobs, shareBox };
+export { analyticsPage, notesPage, moneyPage, scorecardPage, rulesPage, timelinePage, explorePage, jobsPage, appsPage, shiftsPage, tvPage, whyPage, robotsPage, robotPage, linePage, weeksRoute, partsPage, reportsPage, reportPage, settingsPage, accountPage, handoverPage, monthPage, trialPage, dayOnePage, machineRoute, drawTimeline, recordHistory, startsAt, removeJobs, shareBox };

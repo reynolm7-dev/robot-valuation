@@ -54,4 +54,5 @@
 - [[readers]]
 - [[register]]
 - [[workspaces]]
+- [[onboarding]]
 - [[roles]]
