@@ -20,7 +20,8 @@ const FOR = { manager: ['command', 'work', 'site'], technician: ['site'] };
 export const spacesFor = role => FOR[role] ? WORKSPACES.filter(w => FOR[role].includes(w.key)) : WORKSPACES;
 export const spaceOf = key => WORKSPACES.find(w => w.key === key) || null;
 // Whether a page works on this site: the newer ones do where the site can hold their records.
-const works = (key, data) => { const m = moduleOf(key.split('/')[0]); return key.includes('/') ? !!(data.demo || data.keeps) : !m || modulesFor(data).includes(m); };
+const works = (key, data) => { if (key === 'profit' && ['technician', 'viewer'].includes(data.own?.role)) return false;   // who sees costs: limit.js
+  const m = moduleOf(key.split('/')[0]); return key.includes('/') ? !!(data.demo || data.keeps) : !m || modulesFor(data).includes(m); };
 // A workspace's menu on this site: [{ key, label, under: [[key, label]] }], its pages that work. A page that does not is left out, and
 // one whose own page does not but has another under it opens that.
 export const menuOf = (space, data) => space.pages.flatMap(([key, label, under = [[key, label]]]) => { const on = under.filter(([k]) => works(k, data)); return on.length ? [{ key: on[0][0], label, under: on.length > 1 ? on : [] }] : []; });

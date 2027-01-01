@@ -4,6 +4,7 @@
 import { state, page, pageHead, say, ask, busy, myName, dataEnd, ppc, num, shellData, words } from './app.js';
 import { esc } from './api.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord } from './records.js';
+import { seesCosts } from './limit.js';
 import { KINDS, parts, series, waitingList } from './needs-flow.js';
 import { shiftNow, weekOf, ownShifts, forecast, headline, shiftsBack, moment, momentText, clock, checkPart, checkInstruction, partFor, linksOf } from './engine/flow.js';
 import { agentKit, mapItems } from './command.js';
@@ -91,8 +92,8 @@ const noteHtml = x => `<b>${esc(x.title)}</b>${x.text ? `<span class="fl-text">$
 function partsPage(focus = null) {
   const data = state.data, n = names(), list = [...parts()].sort((a, b) => a.name.localeCompare(b.name)), its = items(), named = Object.keys(its).length > 0;
   const lead = list.length ? `${words(list.length, true)} ${list.length === 1 ? 'part has' : 'parts have'} a route through the factory.` : 'No parts yet. A part is what you make and the steps it takes.';
-  const table = list.length ? `<div class="tablewrap"><table class="ftable stack-sm fl-parts"><thead><tr><th scope="col">Part</th><th scope="col">Steps, in order</th>${named ? '<th scope="col">Material</th>' : ''}<th scope="col">Price a piece</th><th scope="col"><span class="vh">Actions</span></th></tr></thead>
-<tbody>${list.map(p => `<tr><th scope="row">${esc(p.name)}</th><td><ol class="fl-steps">${p.route.map(s => stepLine(s, n)).join('')}</ol></td>${named ? `<td>${p.material?.length ? p.material.map(m => `${esc(String(m.qty))} × ${its[m.item] ? esc(its[m.item]) : 'an item not in Stock'}`).join('<br>') : '<span class="muted">None listed</span>'}</td>` : ''}<td>${p.price == null ? '<span class="muted">Not set</span>' : `€${esc(Number(p.price).toFixed(2))}`}</td>
+  const table = list.length ? `<div class="tablewrap"><table class="ftable stack-sm fl-parts"><thead><tr><th scope="col">Part</th><th scope="col">Steps, in order</th>${named ? '<th scope="col">Material</th>' : ''}${seesCosts() ? '<th scope="col">Price a piece</th>' : ''}<th scope="col"><span class="vh">Actions</span></th></tr></thead>
+<tbody>${list.map(p => `<tr><th scope="row">${esc(p.name)}</th><td><ol class="fl-steps">${p.route.map(s => stepLine(s, n)).join('')}</ol></td>${named ? `<td>${p.material?.length ? p.material.map(m => `${esc(String(m.qty))} × ${its[m.item] ? esc(its[m.item]) : 'an item not in Stock'}`).join('<br>') : '<span class="muted">None listed</span>'}</td>` : ''}${seesCosts() ? `<td>${p.price == null ? '<span class="muted">Not set</span>' : `€${esc(Number(p.price).toFixed(2))}`}</td>` : ''}
 <td><button type="button" class="quiet small" data-edit="${esc(p.id)}">Edit<span class="vh"> ${esc(p.name)}</span></button></td></tr>`).join('')}</tbody></table></div>` : '';
   const byAbout = [...notes()].sort((a, b) => String(aboutName(a.about, n)).localeCompare(String(aboutName(b.about, n))) || a.title.localeCompare(b.title));
   const noteTable = byAbout.length ? `<ul class="fl-notes">${byAbout.map(x => `<li><div><span class="small muted">${esc(aboutName(x.about, n) || 'Something no longer on this site')}</span>${noteHtml(x)}</div>
@@ -121,7 +122,7 @@ function partForm(n) {
 <label class="fl-min">How much a piece <input name="qty" type="number" min="0.001" step="any" inputmode="decimal" value="${esc(String(m.qty ?? ''))}"></label>
 <button type="button" class="quiet small" data-drop="material:${i}">Remove material ${i + 1}</button></fieldset>`;
   return `<section class="fl-form"><h2 id="flFormH" tabindex="-1">${form.id ? `Change ${esc(v.name)}` : 'Add a part'}</h2>${errorsHtml(form.errors)}
-<form id="flPart" novalidate><div class="fl-top"><label>Part name <input name="name" maxlength="80" value="${esc(v.name)}" aria-describedby="flNameHint"></label><label class="fl-min">Price a piece, euro <input name="price" type="number" min="0" step="any" inputmode="decimal" value="${esc(String(v.price ?? ''))}"></label></div>
+<form id="flPart" novalidate><div class="fl-top"><label>Part name <input name="name" maxlength="80" value="${esc(v.name)}" aria-describedby="flNameHint"></label>${seesCosts() ? `<label class="fl-min">Price a piece, euro <input name="price" type="number" min="0" step="any" inputmode="decimal" value="${esc(String(v.price ?? ''))}"></label>` : ''}</div>
 <p class="small muted" id="flNameHint">Use the name your orders use, so each order finds its part.</p>
 ${v.route.map(stepRow).join('')}<p><button type="button" class="secondary small" data-more="route">Add a step</button></p>
 ${v.material.map(matRow).join('')}<p><button type="button" class="secondary small" data-more="material">Add material</button>${Object.keys(its).length ? '' : ' <span class="small muted">Items come from <a href="#/stock">Stock</a>.</span>'}</p>

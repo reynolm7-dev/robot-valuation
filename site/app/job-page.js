@@ -13,7 +13,7 @@ import { loadQuote } from './quotes.js';
 import { KINDS as MONEY, load as prices, figures } from './needs-profit.js';
 import { canPlan } from './plans.js';
 import { orderSteps, nameAt } from './stepwork-text.js';
-import { nextStep, mayApprove, BOSS } from './limit.js';
+import { nextStep, mayApprove, COSTS_FOR } from './limit.js';
 import { findItem } from './engine/inbox.js';
 import { STAGES, stageOf, madeOf, batchesOf, costRows } from './engine/jobrecord.js';
 import { stepsOf } from './engine/stepwork.js';
@@ -114,7 +114,7 @@ ${kept() ? `<h2>Where it came from</h2>${facts([['Drawing', drawingHtml(X)], ['M
 <p class="small muted">Parts are counted at one cell, so a part that passes two machines is counted once. Two orders running there at once count the same parts.</p>`);
 }
 
-const priced = X => mayApprove() ? null : `<p>${BOSS.replace('does this', 'of this site sees prices and costs')}</p>`;
+const priced = X => mayApprove() ? null : `<p>${COSTS_FOR}</p>`;
 function commercial(X, frame) {
   const { job, quote, owner, p } = X, each = quote.body?.each != null ? quote.body.each / 100 : null, none = quote.why === 'unread' ? UNREAD : NONE, from = job.quote && `<a href="#/orders/quotes/${enc(job.quote.id)}">Quote ${num(job.quote.number)}, version ${num(job.quote.version)}</a>`;
   frame(`${facts([['Customer', owner ? `<a href="#/customers/${enc(owner.id)}">${esc(owner.name)}</a>` : esc(job.customer) || NONE], ['Promised date', p.due ? esc(dayOf(p.due)) : 'None'], ['Terms', owner ? esc(owner.terms) || NONE : X.customers === null ? UNREAD : NONE], ['Quote', from && mayApprove() ? from : job.quote ? `Quote ${num(job.quote.number)}, version ${num(job.quote.version)}` : 'Not from a quote'],

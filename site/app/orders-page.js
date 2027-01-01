@@ -5,6 +5,7 @@
 import { page, pageHead, state, orderPlan, eurPart, nameOf, outputRobot, say, ask, busy, words, num, dayOf, myName, tlNow, $, still, Moved } from './app.js';
 import { saveList } from './data.js';
 import { freshRecords, loadRecords, recordsOf } from './records.js';
+import { seesCosts } from './limit.js';
 import { esc } from './api.js';
 import { mark } from './marks.js';
 import { tooLate } from './engine/schedule.js';
@@ -123,7 +124,7 @@ const stoppedNotes = g => g.cells.filter(c => c.stopped >= O.STOPPED_AFTER && c.
 function mainView(g, sort) {
   const rank = x => x.p.status === 'behind' ? 0 : 1;
   const byDue = [...g.open].sort((a, b) => (a.p.due ?? Infinity) - (b.p.due ?? Infinity) || rank(a) - rank(b));
-  const best = O.bestPaying(g.open, { parts: g.parts, eurPerPart: eurPart(), rateOf: x => g.cellOf(x)?.rate });
+  const best = !seesCosts() ? { rows: [], ids: [], missing: [] } : O.bestPaying(g.open, { parts: g.parts, eurPerPart: eurPart(), rateOf: x => g.cellOf(x)?.rate });
   // Best paying is a what-if order of work: each row keeps the plan's own finish and status, and says beside them what
   // running in this order would do.
   const can = best.rows.length > 1, paying = can && sort === 'pay';

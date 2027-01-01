@@ -10,6 +10,8 @@ export const roleOn = data => meOn(data)?.role;
 export const mayApprove = data => !__TEAM__ || !['technician', 'viewer'].includes(roleOn(data));
 export const mayWork = data => !__TEAM__ || roleOn(data) !== 'viewer';
 export const BOSS = 'An owner or a manager does this.';
+// Prices and the factory's costs (team.sql monitor_sees_costs). Others are not sent them, so a page says who sees them: never that there are none.
+export const seesCosts = mayApprove, COSTS_FOR = 'An owner or a manager of this site sees prices and costs.';
 // The next step on an item, as this person may take it (engine/nextstep.js). Every page asks here.
 export const nextStep = !__TEAM__ ? anyStep : (x, o) => forRole(anyStep(x, o), x, roleOn());
 

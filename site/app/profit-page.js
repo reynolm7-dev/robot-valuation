@@ -11,6 +11,7 @@ import { KINDS, own, load, figures, needsOf } from './needs-profit.js';
 import { econTable } from './engine/economics.js';
 import { robotMoney, measured } from './engine/money.js';
 import { WEEKDAYS } from './engine/shifts.js';
+import { seesCosts, COSTS_FOR } from './limit.js';
 import { COSTS, UNSEEN, unseenLead, monthName, monthSpend, newMonth, monthRecord, leftOut, byProduct, byLine, partsLead, planSpan, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings } from './engine/profit.js';
 
 const $ = id => document.getElementById(id);
@@ -285,6 +286,7 @@ ${state.robots.length ? '' : '<p class="small muted">Robots appear here once the
 }
 
 export async function modulePage(arg, sub) {
+  if (!seesCosts()) return show(pageHead({ title: 'Profit', lead: COSTS_FOR }));
   if (arg === 'setup') return setupTab();
   const at = location.hash;
   const W = await gather();

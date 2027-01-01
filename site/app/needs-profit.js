@@ -4,7 +4,7 @@ import { state, dataEnd, nameOf, jobRows, ppc } from './app.js';
 import { allRows, costsOf } from './command.js';
 import { recordsOf } from './records.js';
 import { readPrices } from './quotes.js';
-import { mayApprove } from './limit.js';
+import { seesCosts } from './limit.js';
 import { shareParts, monthHours, costOrders, attention } from './engine/profit.js';
 
 export const KINDS = ['cost', 'agreement', 'case', 'part', 'item', 'stock-move'];
@@ -24,10 +24,10 @@ export function figures() {
   const counted = jobs.map(j => { const from = at(j.job.start || ''); return { job: j.job, made: j.p.made || 0, ...(j.p.carried && { carried: j.p.carried }), status: j.p.status, from: from <= end ? from : null, to: j.p.status === 'done' ? j.p.eta : end }; });
   const orders = shareParts(counted, robots, ppc(), end);
   const stations = Object.fromEntries((data.machines || []).map(h => [h.machine?.id, h.machine?.name]));
-  const costed = costOrders(orders, { robots, rates, parts, items, moves: recordsOf(data, 'stock-move'), months, cellHoursAMonth, eurPerPart: +data.settings.eurPerPart || null, stations, quotes: data.quotes, seesPrices: mayApprove(data) });
+  const costed = costOrders(orders, { robots, rates, parts, items, moves: recordsOf(data, 'stock-move'), months, cellHoursAMonth, eurPerPart: +data.settings.eurPerPart || null, stations, quotes: data.quotes, seesPrices: seesCosts(data) });
   return { data, end, robots, rates, orders: costed, months, agreements, cases, cellHoursAMonth, lines: [...new Set(Object.values(data.settings.lineOf || {}))] };
 }
 // A site that can't keep factory costs isn't asked for them.
 export const needsOf = W => attention({ orders: W.orders, agreements: W.agreements, months: W.months, now: W.end }).filter(n => own() || !n.id.startsWith('profit:month:'));
 // A finished order's price can't be changed any more: Profit shows what it lost, and the inbox leaves it out.
-export const needs = () => { const W = figures(), over = new Set(W.orders.filter(o => o.status === 'done').map(o => `profit:order:${o.id}`)); return needsOf(W).filter(n => !over.has(n.id)); };
+export const needs = () => { if (!seesCosts()) return []; const W = figures(), over = new Set(W.orders.filter(o => o.status === 'done').map(o => `profit:order:${o.id}`)); return needsOf(W).filter(n => !over.has(n.id)); };
