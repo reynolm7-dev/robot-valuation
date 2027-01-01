@@ -5,6 +5,10 @@
 - A technician taking a repair on is not an approval: `keepAnswer` writes no record for them, and the database would refuse one.
 - Any record with a state that means "yes" (a purchase, a quote, a plan) needs its own rule in `monitor_team_records()`. Purchases were missed at first, because their yes is a state and not an approval record.
 - Every member can read all of a site's settings, whatever the pages show. Nothing only some may see goes in them: `monitor_no_price` in `quotes.sql` takes an agreed price off an order whoever saves it.
+- Prices and costs: pages ask `seesCosts()` and say `COSTS_FOR`. The database strips a part's price and leaves out costs, agreements and cases in `monitor_list_records`, and `monitor_keep_costs` stops a part saved without its price from losing it. A new record with money in it goes in both.
+- Which workspaces a role has is `spacesFor()` in `workspaces.js`. It only tidies the menu.
+- In SQL tests Halberd staff count as owners, so use user numbers no other test has made staff.
+- People keeps a machine as `m:<id>`; a part's steps and orders use the bare id. Compare them through `assetOf()` in `plan-page.js`, or every machine reads as having nobody.
 - What can't be shown is said to be that ("An owner or a manager sees this"), never that there is none.
 - A viewer's buttons are hidden in `app.css` by `body[data-role]`, so code that binds them by id still works. A new main button on a problem, task, approval or hold goes in that list and in `tools/checks/pages/roles.cjs`.
 - Items in the inbox can have an urgency with no mark (`ok`, `idea`). `mkSvg` has none for them: it once stopped Overview from loading for a signed-in site. Demos did not show it.

@@ -59,7 +59,7 @@ async function real(b, base, width, role, set = {}) {
     const cut = await p.evaluate(() => [...document.querySelectorAll('#page .tablewrap')].filter(w => w.scrollWidth > w.clientWidth + 1).map(w => `${w.scrollWidth} in ${w.clientWidth}`)); ok(!cut.length, `${at}: ${h} shows every column`, cut.join());
     if (set.noQuotes) ok(/could not be read/i.test(t) && !/No price|no price/.test(t) && !/€5\.00/.test(t), `${at}: ${h} says the price could not be read`, t.slice(0, 700));
     else if (['owner', 'manager'].includes(role)) ok(/987\.65|€\d{1,3},\d{3}/.test(t) && !/No price|sees this|could not be read/i.test(t), `${at}: ${h} has the price on the quote`, t.slice(0, 700));
-    else ok(/An owner or a manager sees/.test(t) && !/No price|no price/.test(t) && !/€5\.00/.test(t), `${at}: ${h} says who sees the price`, t.slice(0, 700));
+    else ok(/An owner or a manager of this site sees prices and costs/.test(t) && !/No price|no price/.test(t) && !/€5\.00/.test(t), `${at}: ${h} says who sees the price`, t.slice(0, 700));
   }
   if (set.noQuotes) { ok(/could not be read/.test(all['costs!']) && /could not be read/i.test(all['commercial!']) && !/No quote|It has no price/.test(all['costs!']), `${at}: the job says so too`, all['costs!'].slice(0, 600)); await x.c.close(); return; }
   const said = Object.values(all).join('\n'), price = /987[.,]65|98765|19,753|4,000\.00/, boss = role !== 'technician' && role !== 'viewer';

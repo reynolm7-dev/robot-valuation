@@ -362,7 +362,7 @@ Design: [29-customers-design.md](29-customers-design.md). Live 1 January 2027, i
 | UX-CU-1: two spellings become one customer once a person confirms it | UI-03 §3 | `monitor/customers.mjs`, `supabase/customers.sql`, `site/app/customers-page.js` | `monitor/customers.test.mjs`, `supabase/tests/customers-same.mjs`, `tools/checks/pages/customers.cjs` | Verified on test data |
 | UX-CU-2: "sent on time" matches the orders behind it, and opens them | UI-03 §3 | the same | the same | Verified on test data |
 | UX-CU-3: no percentage with four finished orders | UI-03 §3 | the same | the same | Verified on test data |
-| UX-CU-4: no price for someone without access to costs, on the page, in the record or in an export | UI-03 §3 | Quotes tab, filled only from `monitor_list_quotes`, which the database opens to owners and managers | `customers.cjs`, as a technician; `supabase/tests/team.test.sql`; slice 17 | Partial: no price on the page or in the record, and the page has no export. The agreed price is off the order since slice 17, on the work branch. Any member can still read a part's own price, the factory's costs and its leases |
+| UX-CU-4: no price for someone without access to costs, on the page, in the record or in an export | UI-03 §3 | Quotes tab, filled only from `monitor_list_quotes`, which the database opens to owners and managers | `customers.cjs`, as a technician; `supabase/tests/team.test.sql`; slices 17 and 18 | Partial: no price on the page or in the record, and the page has no export. The agreed price is off the order since slice 17, live. Part prices, monthly costs and leases follow in slice 18, on the work branch. What the site's settings hold stays readable |
 
 **Evidence:** the demo's rules and the database's agree on every request in `customers-same.mjs`. `customers.cjs` runs in a demo and on a pretend site, as owner, manager, technician and viewer, at 375, 768 and 1,440 px.
 
@@ -392,7 +392,7 @@ Design: [30-job-record-design.md](30-job-record-design.md). Live 1 January 2027.
 - Two orders running at one cell at once count the same parts, as before.
 - No signed-in member has used it.
 
-## Slice 17: the agreed price stays in the quote (UX-CU-4, work branch, not live)
+## Slice 17: the agreed price stays in the quote (UX-CU-4, live 1 January 2027)
 
 An accepted quote used to copy its price onto the order, in the site's settings, which every member can read. Now the order names the quote and its version, and the price is read from there. The database opens quotes to owners and managers alone.
 
@@ -403,10 +403,30 @@ An accepted quote used to copy its price onto the order, in the site's settings,
 **Evidence, on test data:** `supabase/tests/price.test.sql` (a technician and a viewer find no price, an older page's list is cleaned, accepted twice is one order, and the way back both ways), `quote-same.mjs`, `quote.test.mjs`, `profit.test.mjs`, and `jobrecord.cjs` as owner, manager, technician and viewer, and with the quotes refused to load.
 
 **Gaps**
-- A part's own price, the factory's costs by month and its leases are records, and every member can read those. They go with the next slice, as who sees what.
+- A part's own price, the factory's costs by month and its leases are records, and every member can read those. Slice 18 closes that.
+- On the live site this was checked in the demos and with pretend sign-ins. No signed-in member has used it.
+
+## Slice 18: the right person at each step (work branch, not live)
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| UX-WS-5: a person with one workspace never sees the choice page; one with two sees two | UI-02 | `spacesFor` in `site/app/workspaces.js`, `workspace-bar.js`, `workspace-page.js` | `monitor/spaces.test.mjs`, `tools/checks/pages/roles.cjs` | Verified on test data |
+| UX-IN-7: the inbox's first list follows the role | UI-02 | `groupOrder` in `monitor/inbox-groups.mjs` | `monitor/inbox-groups.test.mjs`, `roles.cjs` | Verified on test data |
+| UX-PL-5: someone whose training ran out yesterday is not offered for today, and not known counts as no | UI-03 | `runners` in `monitor/people.mjs`, Planning | `monitor/people.test.mjs`, `tools/checks/pages/plan.cjs` | Verified on test data |
+| UX-PE-1: training that ended yesterday leaves that machine's cover today, on People and in Planning | UI-03 | `coverage` and `runners` in the same file | the same | Verified on test data |
+| UX-CU-4: prices only for people who may see costs | UI-03 | `monitor_list_records` in `supabase/records.sql`, `monitor_sees_costs` and two triggers in `team.sql`, `seesCosts` in `site/app/limit.js` | `supabase/tests/costs.test.sql`, `roles.cjs` | Partial, see the gaps |
+
+- A technician has Site. A manager has Command, Work and Site. An owner has all four, and so does a viewer: the plan names no set for a viewer, so this is an assumption.
+- A technician can still change a part. Its price stays as it was, and they can't send one or remove a part that has one.
+- Planning names who can run every station an order goes through on the day it starts. It warns and does not block a release. Nobody is ranked.
+- Hiding a menu entry is not a permission: an address typed by hand still opens, and the database decides what it shows.
+
+**Gaps**
+- The site's settings are still readable by every member: what a part is worth, labour and stop costs, robot prices. So are supplier prices, which technicians need to draft a request.
+- Planning checks the starting day, and says when training ends before the order does. It does not know who is on shift or away.
+- Nobody is assigned to an order, so nothing stops an untrained person from reporting work at a step.
 
 ## Next step
 
-1. Put slice 17 live, with a yes of its own: the database first, then the site.
-2. Then the right person at each step, with the menus and the inbox's first view by role (UX-WS-5, UX-IN-7), and who may read part prices, factory costs and leases (the rest of UX-CU-4).
-3. Five people who have not seen Halberd try the Overview (UX-OV-5).
+1. Put slice 18 live, with a yes of its own: `records.sql` and `team.sql` on the database first, then the site.
+2. Five people who have not seen Halberd try the Overview (UX-OV-5).

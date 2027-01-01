@@ -41,9 +41,12 @@ const longDay = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-IE', 
 const assetOf = id => state.machines.some(({ m }) => m.id === id) ? `m:${id}` : id, placeAt = id => nameAt(id.replace(/^m:/, ''));
 const crewOf = o => { const today = todayOf(), from = o.from == null ? today : dayIn(o.from), stations = [...new Set([o.cell, ...(o.steps || []).map(x => x.station)].filter(Boolean).map(assetOf))];
   return { stations, ends: o.to == null ? null : dayIn(o.to), ...runners({ people: recordsOf(state.data, 'person'), stations, on: from > today ? from : today }) }; };
-const GAP = { unknown: g => `Not known: nobody is listed for ${placeAt(g.station)}`, nobody: g => `Nobody is trained to run ${placeAt(g.station)}`, ended: g => `Nobody for ${placeAt(g.station)}: training ran out on ${longDay(g.until)}` };
+// Stations short for the same reason are said together.
+const GAP = { unknown: at => `Not known: nobody is listed for ${at}`, nobody: at => `Nobody is trained to run ${at}`, ended: (at, until) => `Nobody for ${at}: training ran out on ${longDay(until)}` };
+const gapText = gaps => { const same = new Map(); for (const g of gaps) { const k = `${g.why} ${g.until || ''}`; (same.get(k) || same.set(k, { ...g, at: [] }).get(k)).at.push(placeAt(g.station)); }
+  return [...same.values()].map(g => GAP[g.why](g.at.length < 2 ? g.at[0] : `${g.at.slice(0, -1).join(', ')} or ${g.at.at(-1)}`, g.until)).join('. '); };
 function crewHtml(o) {
-  const c = crewOf(o), said = !c.stations.length ? '<span class="muted">No cell yet</span>' : c.gaps.length ? `<span class="pl-mat">${mark('watch')}<span>${esc(c.gaps.map(g => GAP[g.why](g)).join('. '))}</span></span>`
+  const c = crewOf(o), said = !c.stations.length ? '<span class="muted">No cell yet</span>' : c.gaps.length ? `<span class="pl-mat">${mark('watch')}<span>${esc(gapText(c.gaps))}</span></span>`
     : !c.who.length ? 'Each station has somebody, but nobody runs them all' : c.who.map(p => `<span class="pe-who">${esc(p.name)}${p.until && c.ends && p.until < c.ends ? `<span class="small muted od-sub">Trained until ${esc(longDay(p.until))}, before it finishes</span>` : ''}</span>`).join('');
   return `<td data-crew="${esc(c.stations.join(' '))}">${said}</td>`;
 }
