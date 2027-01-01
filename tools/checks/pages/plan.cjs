@@ -22,6 +22,15 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     const rows = await p.$$eval('[data-plpick]', x => x.map(i => ({ id: i.dataset.plpick, on: i.checked, says: i.closest('tr').innerText })));
     ok(!/Not known/.test(rows[0].says) && rows.length === 3 && rows.some(r => /Short:/.test(r.says)) && rows.every(r => !/Short:|Not known/.test(r.says) || !r.on || r.id === rows[0].id), `${at}: what is short is said, and left out`, JSON.stringify(rows));
     await looks('before a release');
+    // UX-PL-5: who can run each order on the day it starts. Training that has run out, or that nobody wrote down, is not offered.
+    const crew = () => p.$$eval('[data-crew]', l => l.map(e => e.innerText.replace(/\s+/g, ' '))), had = await crew();
+    ok(had.length === rows.length && had.every(t => /Setter, early shift/.test(t)), `${at}: each order says who can run it`, had.join(' | '));
+    const people = async change => { await p.evaluate(async fn => { const key = Object.keys(localStorage).find(k => k.startsWith('halberd.demo.records.')) || `halberd.demo.records.${new URLSearchParams(location.search).get('demo').replace(/^1$/, 'shop')}`, all = JSON.parse(localStorage.getItem(key) || '{}');
+      const ids = ['demo-p1', 'demo-p2', 'demo-p3', 'demo-p4']; all.person = Object.fromEntries(ids.map(id => [id, null])); if (fn === 'ended') all.person['demo-p1'] = { id: 'demo-p1', name: 'Setter, early shift', rev: 1, by: 'You', at: 1, skills: window.__cells.map(asset => ({ asset, can: ['run'], until: '2020-01-02' })) }; if (fn === 'back') delete all.person; localStorage.setItem(key, JSON.stringify(all)); }, change); await p.reload(); await p.waitForSelector('#plRelease', { timeout: 30000 }); return crew(); };
+    const cells = await p.evaluate(() => [...document.querySelectorAll('[data-crew]')].flatMap(e => e.dataset.crew.split(' '))); await p.addInitScript(l => { window.__cells = l; }, cells); await p.evaluate(l => { window.__cells = l; }, cells);
+    const ended = await people('ended'); ok(ended.every(t => /Nobody/.test(t) && /ran out on 2 Jan 2020/.test(t) && !/Setter/.test(t)), `${at}: UX-PL-5 someone whose training ran out is not offered, and it says when`, ended.join(' | ')); await looks('training ran out');
+    const first = p.locator('[data-plpick]').first(); if (!await first.isChecked()) await first.check(); await p.click('#plRelease'); ok(/Nobody is known to be trained to run/.test(await text('dialog.askdlg')), `${at}: releasing says so first`, await text('dialog.askdlg')); await p.click('dialog.askdlg button[value="no"]');
+    const none = await people('none'); ok(none.every(t => /Not known/.test(t)), `${at}: with nobody listed it is not known, never fine`, none.join(' | ')); await people('back');
     await p.click('#plRelease'); await p.click('dialog.askdlg button[value="no"]'); ok((await kept()).plans.length === 0, `${at}: cancelled, nothing is kept`);
     if (!await p.locator('[data-plpick]:checked').count()) await p.locator('[data-plpick]').first().check();
     await release(); await p.waitForSelector('#plNow');

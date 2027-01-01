@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SKILLS, cleanPerson, coverage, attention, demoRecords } from './people.mjs';
+import { SKILLS, cleanPerson, coverage, attention, demoRecords, runners } from './people.mjs';
 
 const assets = [{ id: 'A1', name: 'Cell 1', kind: 'arm' }, { id: 'm-mill', name: 'CNC mill', kind: 'machine' }];
 const today = '2026-12-24';
@@ -51,4 +51,33 @@ test('demo examples are roles, use the site\'s own machines and leave one skill 
     for (const id of r.life.map(x => x.asset)) assert.ok(many.some(a => a.id === id));
     for (const x of r.incident) assert.doesNotMatch(`${x.what} ${x.changed}`, /hurt|injur|hospital|cut|burn/i);
   }
+});
+
+// ---- Who may run an order (UX-PL-5, UX-PE-1) -----------------------------------------------------------------------------
+const team = [
+  { id: 'a', name: 'Ann', skills: [{ asset: 'x', can: ['run'], until: null }, { asset: 'y', can: ['run'], until: '2027-01-10' }] },
+  { id: 'b', name: 'Bo', skills: [{ asset: 'x', can: ['run', 'repair'], until: '2026-12-31' }] },
+  { id: 'c', name: 'Cy', skills: [{ asset: 'z', can: ['repair'], until: null }, { asset: 'w', can: ['run'], until: '2026-12-30' }] }];
+test('training that ran out yesterday is not offered today, and training that ends today still is', () => {
+  assert.deepEqual(runners({ people: team, stations: ['x'], on: '2026-12-31' }), { who: [{ name: 'Ann', until: null }, { name: 'Bo', until: '2026-12-31' }], gaps: [] });
+  assert.deepEqual(runners({ people: team, stations: ['x'], on: '2027-01-01' }), { who: [{ name: 'Ann', until: null }], gaps: [] });
+});
+test('an order at two stations is offered who can run both, with the first date that ends', () => {
+  assert.deepEqual(runners({ people: team, stations: ['x', 'y', 'x'], on: '2027-01-01' }), { who: [{ name: 'Ann', until: '2027-01-10' }], gaps: [] });
+});
+test('nobody listed is not known, and counts as nobody', () => {
+  assert.deepEqual(runners({ people: team, stations: ['x', 'q'], on: '2027-01-01' }), { who: [], gaps: [{ station: 'q', why: 'unknown' }] });
+  assert.deepEqual(runners({ people: [], stations: ['x'], on: '2027-01-01' }).gaps, [{ station: 'x', why: 'unknown' }]);
+  assert.deepEqual(runners({ people: team, stations: [], on: '2027-01-01' }), { who: [], gaps: [] });
+});
+test('a gap says whether training ran out, and when, or nobody runs it', () => {
+  assert.deepEqual(runners({ people: team, stations: ['w', 'z'], on: '2027-01-01' }).gaps, [{ station: 'w', why: 'ended', until: '2026-12-30' }, { station: 'z', why: 'nobody' }]);
+});
+test('each station has somebody, though nobody runs them all', () => {
+  const two = [{ id: 'a', name: 'Ann', skills: [{ asset: 'x', can: ['run'] }] }, { id: 'b', name: 'Bo', skills: [{ asset: 'y', can: ['run'] }] }];
+  assert.deepEqual(runners({ people: two, stations: ['x', 'y'], on: '2027-01-01' }), { who: [], gaps: [] });
+});
+test('a person whose training ended yesterday is not in the machine\'s cover today', () => {
+  const row = coverage({ people: team, assets: [{ id: 'x', name: 'X' }], today: '2027-01-01' })[0];
+  assert.deepEqual(row.by.run.map(p => p.name), ['Ann']); assert.deepEqual(row.by.repair, []); assert.ok(row.listed);
 });

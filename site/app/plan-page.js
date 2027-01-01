@@ -8,10 +8,12 @@ import { loadDrawings } from './drawings.js';
 import { draftPlan, releaseOf, changedSince, isOpen, stillHeld } from './engine/reserve.js';
 import { partOf, amount } from './engine/stock.js';
 import { stopping } from './engine/holds.js';
+import { runners } from './engine/people.js';
+import { todayOf, dayIn } from './needs-people.js';
 import { mark } from './marks.js';
 import { esc } from './api.js';
 
-const KINDS = ['part', 'item', 'stock-move', 'hold', 'inspection'];
+const KINDS = ['part', 'item', 'stock-move', 'hold', 'inspection', 'person'];
 const clock = t => t == null ? 'Not known' : new Date(t * 1000).toLocaleString('en-IE', { timeZone: state.site.timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 const s = (n, one, many = `${one}s`) => n === 1 ? one : many;
 const link = id => `#/job/${encodeURIComponent(id)}`;
@@ -32,6 +34,18 @@ function materialText(o) {
   if (!o.material.length) return 'Not known: no part says what it is made of';
   return o.material.map(m => m.held == null ? `Not known: ${m.name} is ${m.why}` : m.held < m.need ? `Short: ${m.held ? `only ${amount(m.held, m.unit)}` : 'none'} of the ${amount(m.need, m.unit)} of ${m.name} ${m.held ? 'is' : 'are'} free`
     : m.need ? `${amount(m.need, m.unit)} of ${m.name}` : `Nothing more of ${m.name}`).join('. ');
+}
+// Who can run an order on the day it starts, or today if that has gone by: trained then, for each station it goes through. Nobody is ranked.
+const longDay = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+// People keeps a machine as m:<id> (command.js machineList); a part's steps name it without.
+const assetOf = id => state.machines.some(({ m }) => m.id === id) ? `m:${id}` : id, placeAt = id => nameAt(id.replace(/^m:/, ''));
+const crewOf = o => { const today = todayOf(), from = o.from == null ? today : dayIn(o.from), stations = [...new Set([o.cell, ...(o.steps || []).map(x => x.station)].filter(Boolean).map(assetOf))];
+  return { stations, ends: o.to == null ? null : dayIn(o.to), ...runners({ people: recordsOf(state.data, 'person'), stations, on: from > today ? from : today }) }; };
+const GAP = { unknown: g => `Not known: nobody is listed for ${placeAt(g.station)}`, nobody: g => `Nobody is trained to run ${placeAt(g.station)}`, ended: g => `Nobody for ${placeAt(g.station)}: training ran out on ${longDay(g.until)}` };
+function crewHtml(o) {
+  const c = crewOf(o), said = !c.stations.length ? '<span class="muted">No cell yet</span>' : c.gaps.length ? `<span class="pl-mat">${mark('watch')}<span>${esc(c.gaps.map(g => GAP[g.why](g)).join('. '))}</span></span>`
+    : !c.who.length ? 'Each station has somebody, but nobody runs them all' : c.who.map(p => `<span class="pe-who">${esc(p.name)}${p.until && c.ends && p.until < c.ends ? `<span class="small muted od-sub">Trained until ${esc(longDay(p.until))}, before it finishes</span>` : ''}</span>`).join('');
+  return `<td data-crew="${esc(c.stations.join(' '))}">${said}</td>`;
 }
 // Which drawing an order is made to, and the one it was quoted on when that is another.
 const drawingText = o => { const now = (o.drawings || []).map(d => d.label); return `${now.length ? `Drawing: ${now.join(' and ')}` : 'No approved drawing is kept for it'}${o.quoted && !now.includes(o.quoted) ? `. Quoted on ${o.quoted}` : ''}`; };
@@ -60,9 +74,10 @@ function nextVersion(draft, changes) {
   const n = draft.orders.filter(o => o.in).length, begun = o => o.worked || o.begun && draft.prev?.orders.some(b => b.job === o.job && b.begun);
   return `<section aria-labelledby="plNext"><h2 id="plNext">Release version ${draft.version}</h2>
 ${changes.length ? `<ul class="od-basis">${changes.map(c => `<li>${changeText(c)}.</li>`).join('')}</ul>` : ''}
-${draft.orders.length ? `<div class="tablewrap"><table class="ftable stack-sm od-table"><thead><tr><th scope="col">In this version</th><th scope="col">Starts</th><th scope="col">Finishes</th><th scope="col">Material to hold</th></tr></thead><tbody>${draft.orders.map(o => `<tr><td><label class="pl-pick"><input type="checkbox" data-plpick="${esc(o.job)}"${o.in ? ' checked' : ''}${begun(o) ? ' disabled' : ''}><span><b>${esc(o.name)}</b><span class="small muted od-sub">${num(o.left)} to make at ${esc(o.place)}${begun(o) ? '. Begun, so it stays' : ''}</span>${o.onHold ? `<span class="small od-sub">${mark('watch')}${esc(o.onHold.replace(/^o/, 'O'))}</span>` : ''}${o.rerouted ? '<span class="small od-sub">The route for this part has changed. This order finishes on the steps it began with.</span>' : ''}<span class="small muted od-sub">${esc(drawingText(o))}</span></span></label></td>
-<td>${esc(clock(o.from))}</td><td>${esc(clock(o.to))}${o.due && o.to && o.to > o.due ? `<span class="small od-sub">${mark('act')}After its due date, ${esc(dayOf(o.due))}</span>` : ''}</td><td><span class="pl-mat">${o.state === 'ready' ? mark('ok') : mark('watch')}<span>${esc(materialText(o))}</span></span></td></tr>`).join('')}</tbody></table></div>
+${draft.orders.length ? `<div class="tablewrap"><table class="ftable stack-sm od-table"><thead><tr><th scope="col">In this version</th><th scope="col">Starts</th><th scope="col">Finishes</th><th scope="col">Material to hold</th><th scope="col">Who can run it</th></tr></thead><tbody>${draft.orders.map(o => `<tr><td><label class="pl-pick"><input type="checkbox" data-plpick="${esc(o.job)}"${o.in ? ' checked' : ''}${begun(o) ? ' disabled' : ''}><span><b>${esc(o.name)}</b><span class="small muted od-sub">${num(o.left)} to make at ${esc(o.place)}${begun(o) ? '. Begun, so it stays' : ''}</span>${o.onHold ? `<span class="small od-sub">${mark('watch')}${esc(o.onHold.replace(/^o/, 'O'))}</span>` : ''}${o.rerouted ? '<span class="small od-sub">The route for this part has changed. This order finishes on the steps it began with.</span>' : ''}<span class="small muted od-sub">${esc(drawingText(o))}</span></span></label></td>
+<td>${esc(clock(o.from))}</td><td>${esc(clock(o.to))}${o.due && o.to && o.to > o.due ? `<span class="small od-sub">${mark('act')}After its due date, ${esc(dayOf(o.due))}</span>` : ''}</td><td><span class="pl-mat">${o.state === 'ready' ? mark('ok') : mark('watch')}<span>${esc(materialText(o))}</span></span></td>${crewHtml(o)}</tr>`).join('')}</tbody></table></div>
 <p class="small muted">An order not begun yet is left out while it is on quality hold, or its material is short or not known, unless you tick it. What is free is then held for it, and the rest is still to be found.</p>
+<p class="small muted">Who can run it is whoever <a href="#/people">People</a> has as trained on the day it starts. Training that has run out does not count.</p>
 <p><button type="button" id="plRelease" class="${draft.prev && !changes.length ? 'secondary' : ''}"${n ? '' : ' disabled'}>Release version ${draft.version}</button></p>
 <p class="small muted">Releasing makes this the list each cell works to, holds the material for it and puts its steps under Work. It starts no machine.</p>` : '<p>No order is waiting to be made.</p>'}</section>`;
 }
@@ -87,7 +102,8 @@ export async function planPage(gatherNow, frame) {
     const same = JSON.stringify([draft.version, draft.orders.filter(o => o.in).map(o => [o.job, o.cell, o.material, o.drawings])]); if (same !== asked) { asked = same; key = newId(); }
     const next = releaseOf(draft, key, o => o.from == null ? null : new Date(o.from * 1000).toLocaleDateString('sv-SE', { timeZone: state.site.timezone }));
     const short = draft.orders.filter(o => o.in && o.state !== 'ready').map(o => o.name);
-    if (!await ask(`Release version ${next.version} with ${next.orders.map(o => o.name).join(', ')}?${short.length ? ` Not all the material is there for ${short.join(', ')}.` : ''} It becomes the list each cell works to. No machine starts.`, `Release version ${next.version}`, { danger: false })) return;
+    const bare = draft.orders.filter(o => o.in && crewOf(o).gaps.length).map(o => o.name);
+    if (!await ask(`Release version ${next.version} with ${next.orders.map(o => o.name).join(', ')}?${short.length ? ` Not all the material is there for ${short.join(', ')}.` : ''}${bare.length ? ` Nobody is known to be trained to run ${bare.join(', ')}.` : ''} It becomes the list each cell works to. No machine starts.`, `Release version ${next.version}`, { danger: false })) return;
     let failed = null; try { await releasePlan(data, next); } catch (e) { failed = e; }
     await load().catch(() => {});
     if (!data.plan) return off('Released plans could not be read just now. Reload to see whether this one was released.');

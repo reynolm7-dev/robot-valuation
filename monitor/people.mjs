@@ -38,6 +38,20 @@ export function coverage({ people = [], assets = [], today }) {
   });
 }
 
+// Who may run an order on a day: everyone who can run every one of its stations then, with the first of their dates that ends. Training past its date
+// does not count, and a station nobody is listed on is not known, which counts as nobody. on: 'YYYY-MM-DD'.
+//   { who: [{ name, until }], gaps: [{ station, why: 'unknown' | 'nobody' | 'ended', until? (the last day someone could) }] }
+// Both empty: each station has somebody, but nobody runs them all.
+export function runners({ people = [], stations = [], on }) {
+  const at = [...new Set(stations)], gaps = [], can = at.map(asset => coverage({ people, assets: [{ id: asset }], today: on })[0]);
+  for (const row of can) if (!row.by.run.length) {
+    const was = people.flatMap(p => p.skills || []).filter(s => s.asset === row.asset.id && s.can.includes('run') && s.until).map(s => s.until).sort().at(-1);
+    gaps.push({ station: row.asset.id, why: !row.listed ? 'unknown' : was ? 'ended' : 'nobody', ...(was && { until: was }) });
+  }
+  const who = gaps.length || !at.length ? [] : can[0].by.run.filter(p => can.every(r => r.by.run.some(x => x.id === p.id)))
+    .map(p => ({ name: p.name, until: can.flatMap(r => r.by.run.filter(x => x.id === p.id && x.until).map(x => x.until)).sort()[0] || null }));
+  return { who, gaps };
+}
 // What needs someone, as items monitor/inbox.mjs takes: one machine once for what only one person, or nobody, can do, and
 // each training that runs out within a month. A machine with nobody listed at all is left to the page to say.
 export function attention({ people = [], assets = [], today }) {
