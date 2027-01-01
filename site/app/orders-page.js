@@ -9,7 +9,6 @@ import { esc } from './api.js';
 import { mark } from './marks.js';
 import { tooLate } from './engine/schedule.js';
 import { onFactoryClock } from './engine/business.js';
-import { record, passText } from './engine/quality.js';
 import * as O from './engine/orderplan.js';
 import { resolve } from './engine/customers.js';
 import { gather, today } from './needs-orders.js';
@@ -17,7 +16,7 @@ import { canPlan, loadPlan } from './plans.js';
 import { orderSteps } from './stepwork-text.js';
 
 const view = { draft: null };
-const enc = encodeURIComponent, link = id => `#/orders/${enc(id)}`;
+const enc = encodeURIComponent, link = id => `#/job/${enc(id)}`;
 const list = () => state.data.settings.jobs || [];
 const s = (n, one, many = `${one}s`) => n === 1 ? one : many;
 const clock = t => new Date(t * 1000).toLocaleString('en-IE', { timeZone: state.site.timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
@@ -194,13 +193,13 @@ function releasedText(id, held) {
 }
 
 // ---- One order ----------------------------------------------------------------------------------------------------
-function orderView(g, id) {
-  const x = g.rows.find(r => r.job.id === id);
-  if (!x) return page(`${pageHead({ back: ['#/orders', 'All orders'], title: 'Order not found' })}<p>That order isn't on this site any more.</p>`, 'orders');
+// Its page is the job record (job-page.js), at one address. What follows is the part of it that belongs to the plan: when it will finish,
+// why, and which cell could take it. frame draws the page round it; redraw is told when a move was saved.
+export const planOf = async () => { const [rec] = await still(Promise.all([records(), loadPlan(state.data)])); return rec; };
+export { badge, doneAct, holdOn, holdText, unknowns, bindActs };
+export function planTab(g, x, frame, redraw) {
   const { job, p } = x, c = g.cellOf(x), own = ownCell(g, job), open = p.status !== 'done' && p.status !== 'bad';
   const mine = g.times.find(t => t.serial === c?.serial && t.key === O.partKey(job.name));
-  const hold = holdOn(g, job), checks = record(g.inspections, job.id);   // every check of this order added up, as Quality does it
-  const sent = job.sent ? 'Sent' : job.finished ? 'Marked finished' : '';
   let when = '';
   if (open) {
     const rng = p.eta && !(p.from > g.now) ? range(g, c, (p.before || 0) + p.left) : '';
@@ -231,12 +230,8 @@ ${mine ? `<li>Its finished orders there measured ${mins(mine.minutes)} minutes a
   const take = !open || !others.length ? '' : `<h2>Cells that could take it</h2>${able.length ? moveTable(able) : `<p>No other cell has made ${esc(job.name)}${g.parts.length ? ' or is on its route' : ''}.</p>`}
 ${others.length > able.length ? `<details class="od-more"><summary>${able.length ? 'Other cells' : 'Show the other cells'}</summary><p class="small muted">A date for a cell that has never made this part uses its pace on other work, so check it with the person who sets it up.</p>${moveTable(others.filter(k => !able.includes(k)))}</details>` : ''}`;
   const moved = (job.before || []).filter(b => b.made > 0).map(b => `${num(b.made)} made at ${g.cells.find(k => k.serial === b.robot)?.name || 'another cell'} until ${dayOf(b.until)}`).join(', ');
-  page(`${pageHead({ back: ['#/orders', 'All orders'], title: job.name, status: `${badge(p)}${sim()}`, sub: esc([job.customer, `${num(p.qty)} parts`, c && `${own ? 'at' : 'no cell of its own, counted at'} ${c.name}`, moved, sent].filter(Boolean).join(', ')) })}
-<div class="od-body">${unknowns(g)}${shortCount(g, x)}${p.from > g.now ? `<p>Counting at ${esc(c?.name || 'its cell')} starts ${esc(clock(p.from))}.</p>` : ''}${when}${take}
-${p.status === 'done' ? `<h2>Done and sent</h2><p>The count reached ${num(p.qty)} on ${esc(clock(p.eta))}.</p><p class="od-acts">${doneAct(g, x)}</p>` : open ? `<h2>Done and sent</h2><p class="muted">It can be marked finished once the count reaches ${num(p.qty)}.</p>` : ''}
-${hold && (p.status !== 'done' || !job.finished) ? `<p>${mark('watch')}${holdText(hold)}</p>` : ''}${checks.checked ? `<p>Quality: ${esc(passText(checks, p.made))}${checks.scrap ? `, ${num(checks.scrap)} scrapped` : ''}. <a href="#/quality/order/${enc(job.id)}">See the checks</a></p>` : ''}
-${releasedText(job.id, O.sendBlock(job.id, g))}${job.quote ? `<p>From <a href="#/orders/quotes/${enc(job.quote.id)}">quote ${num(job.quote.number)}, version ${num(job.quote.version)}</a>, at €${(job.quote.each / 100).toFixed(2)} each${job.quote.drawing ? `, on ${esc(job.quote.drawing)}` : ''}.</p>` : ''}<p><a href="#/job/${enc(job.id)}">Open the order on Jobs</a> for its timeline and customer link.</p>${limits()}</div>`, 'orders');
-  bindActs(g.rec, () => orderView(gather(g.rec), id));
+  frame(`${shortCount(g, x)}${p.from > g.now ? `<p>Counting at ${esc(c?.name || 'its cell')} starts ${esc(clock(p.from))}.</p>` : ''}<p class="od-at">${c ? `${own ? 'Planned at' : 'No cell of its own, so it is counted at'} ${esc(c.name)}.` : 'No cell to plan it on.'}${moved ? ` ${esc(moved)}.` : ''}</p>${when || '<p>It is made, so the plan has no more dates for it.</p>'}${take}
+<h2>The released plan</h2>${releasedText(job.id, O.sendBlock(job.id, g)) || '<p class="muted">A plan can\'t be released on this site yet.</p>'}${limits()}`);
   // The moment in a row's box, when it is one the order can start at; else null.
   const chosen = k => { const box = document.querySelector(`[data-odwhen="${CSS.escape(k.serial)}"]`), at = Date.parse(onFactoryClock(box.value, state.site.timezone)) / 1000; return at >= Math.floor(turnOf(k).min / 60) * 60 ? at : null; };
   const tooSoon = k => `Choose ${boxTime(turnOf(k).min).replace('T', ' ')} or later: before then it is past, or ${k.name} is still making another order.`;
@@ -251,7 +246,7 @@ ${releasedText(job.id, O.sendBlock(job.id, g))}${job.quote ? `<p>From <a href="#
     const text = `Move ${job.name} from ${from} to ${to.name}, counting there from ${clock(at)}? ${p.made > 0 ? `The ${num(p.made)} already made stay on the order, so it still reads ${num(p.made)} of ${num(p.qty)}.` : 'Nothing is made yet.'} ${linked === false ? '' : link}This changes the plan. Your team moves the work.`;
     if (!await ask(text, 'Move the order', { danger: false })) return;
     const done = await saveList(state.data, 'jobs', changed(job.id, j => movedTo(to, at, j)), `Moved ${job.name} from ${from} to ${to.name}`.slice(0, 120), `job:${job.id}`);
-    say(done ? `Moved ${job.name} to ${to.name} on the plan.` : GONE, !done); orderView(gather(g.rec), id); $('page').querySelector('h1')?.focus();
+    say(done ? `Moved ${job.name} to ${to.name} on the plan.` : GONE, !done); await redraw(); $('page').querySelector('h1')?.focus();
   }));
 }
 
@@ -373,7 +368,7 @@ async function draw(arg, sub, sort = 'due') {
   if (arg === 'drawings') return (await still(import('./drawing-page.js'))).drawingPage(sub, { frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('drawings')}${body}` });
   if (arg === 'quotes') return (await still(import('./quote-page.js'))).quotePage(sub, { gatherNow: () => gather(rec), trial: d => { const p = planWith([{ ...O.trialOrder({ ...d, now: g.now }), due: d.due }, ...list()]), at = p.S.rows.find(r => r.id === 'trial')?.start;
     return { start: Math.max(today(), at ?? g.now), eta: p.jobs.find(y => y.job.id === 'trial')?.p.eta ?? null }; }, frame: (lead, body) => `${pageHead({ title: titleOf('quotes'), status: sim(), lead: esc(lead) })}${tabs('quotes')}${body}` });
-  if (arg && arg !== 'try' && arg !== 'cells') return orderView(g, arg);
+  if (arg && arg !== 'try' && arg !== 'cells') return location.replace(`#/job/${enc(arg)}`);   // one address for a job, wherever it is opened from
   const at = arg || '';
   if (at === 'try' && (state.data.demo || state.data.keeps)) await still(loadRecords(state.data, ['customer']).catch(() => {}));   // names to choose from
   page(`${head(g, at)}${at === 'try' ? tryView(g) : at === 'cells' ? cellsView(g) : mainView(g, sort)}`, 'orders');

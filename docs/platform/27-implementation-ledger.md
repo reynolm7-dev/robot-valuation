@@ -363,9 +363,28 @@ Design: [29-customers-design.md](29-customers-design.md). On the work branch, no
 - No signed-in member has used it.
 - In a demo, an order taken off the list after it was sent leaves the customer's figures. On a real site it is kept.
 
+## Slice 16: the job record
+
+Design: [30-job-record-design.md](30-job-record-design.md). On the work branch, not live.
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| UX-JB-1: from a finished job, its drawing revision, material batch and inspection result are one press away | UI-03 §6 | `site/app/job-page.js`, Overview | `tools/checks/pages/jobrecord.cjs` presses all three | Verified on test data |
+| UX-JB-2: a part counted at two machines is made once | UI-03 §6 | `madeOf` in `monitor/jobrecord.mjs` | `monitor/jobrecord.test.mjs` | Verified on test data |
+| UX-JB-3: past its planned finish with nothing counted, a job does not read Made | UI-03 §6 | `stageOf` in the same file | the same, and `jobrecord.cjs` | Verified on test data |
+| UX-JB-4: with labour not recorded, the margin line says so and gives no final figure | UI-03 §6 | `costRows` in the same file | the same, and `jobrecord.cjs` as an owner | Verified on test data |
+| UX-JB-5: opened from Work, Site or Command, a job has one address | UI-03 §6 | `#/job/<id>`; `#/orders/<id>` goes there | `jobrecord.cjs`, from Orders, Jobs and the old address; `workspaces.cjs`, from a page of Work, Site and Command with the workspaces on | Verified on test data |
+
+**Gaps**
+- Budgeted, committed and planned costs are not kept for a job, and the Costs tab says so.
+- Nobody's hours on a job are recorded, so a job quoted with much labour has no final margin.
+- Fixtures, and a certificate tied to one job, are not kept.
+- Nothing cancels a job: one taken off the list is gone.
+- Two orders running at one cell at once count the same parts, as before.
+- No signed-in member has used it.
+
 ## Next step
 
-1. The job record (UI-03 §6, UX-JB-1 to 5), on the work branch.
-2. Move the agreed price out of the site's settings (UX-CU-4).
-3. Then the right person at each step. Customers and the job record go live with a yes of their own.
-4. The four workspaces (slices 9 to 12): the owner turns them on when ready.
+1. Move the agreed price out of the site's settings (UX-CU-4).
+2. Then the right person at each step. Customers and the job record go live with a yes of their own.
+3. The four workspaces (slices 9 to 12): the owner turns them on when ready.

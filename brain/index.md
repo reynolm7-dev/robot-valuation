@@ -40,6 +40,7 @@
 - [[approvals]]
 - [[orders]]
 - [[customers]]
+- [[job-record]]
 - [[quality]]
 - [[dashboards]]
 - [[checks]]

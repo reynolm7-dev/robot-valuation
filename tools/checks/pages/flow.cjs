@@ -60,7 +60,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     const links = await p.waitForFunction(() => { const t = document.querySelector('#flLinks')?.innerText || ''; return /Test bracket/.test(t) && t; }, null, { timeout: 8000 }).then(h => h.jsonValue()).catch(() => p.locator('#flLinks').innerText());
     ok(/Gripper/.test(links) && /CNC lathe/.test(links) && /Test instruction/.test(links) && /Test bracket/.test(links), `${width}: the robot's record links it`, links.slice(0, 300));
     await fits('the robot record');
-    await go('#/job/j2', '#flJob ol'); ok((await p.locator('#flJob').innerText()).includes('Checks on every fiftieth piece'), `${width}: the order shows its route and instruction`); await fits('the order');
+    await go('#/job/j2/engineering', '#flJob ol'); ok((await p.locator('#flJob').innerText()).includes('Checks on every fiftieth piece'), `${width}: the order shows its route and instruction`); await fits('the order');
     for (const f of ['packing', 'welding', 'mixed']) {
       await p.goto(`${BASE}app/?demo=${f}#/flow`); await p.waitForSelector('.fl-out', { timeout: 15000 });
       ok(await p.locator('.fl-out tbody tr').count() >= 3, `${width}: ${f} is forecast`); await fits(f);
@@ -69,7 +69,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     // Left before the slow parts arrive: nothing is drawn into a page that has gone.
     const slow = await b.newContext({ viewport: { width, height: 900 } }), q = await slow.newPage(); q.on('pageerror', e => errs.push(`left early: ${e.message}`)); await q.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));
     await q.goto(`${BASE}app/?demo=1#/overview`); await q.waitForSelector('#page h1'); await q.route(u => /flow-page/.test(u.pathname), async r => { await new Promise(s => setTimeout(s, 1200)); await r.continue(); });
-    for (const h of ['#/job/j3', '#/tasks']) { await q.evaluate(h => { location.hash = h; }, h); await q.waitForTimeout(800); } await q.waitForTimeout(1200); await slow.close();
+    for (const h of ['#/job/j3/engineering', '#/tasks']) { await q.evaluate(h => { location.hash = h; }, h); await q.waitForTimeout(800); } await q.waitForTimeout(1200); await slow.close();
     ok(!errs.length, `${width}: no errors`, errs.slice(0, 3).join(' | ')); await c.close();
   }
   await b.close(); console.log(bad ? `flow: ${bad} FAILED` : 'flow: all fine'); process.exit(bad ? 1 : 0);

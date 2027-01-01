@@ -14,7 +14,7 @@ import { esc } from './api.js';
 const KINDS = ['part', 'item', 'stock-move', 'hold', 'inspection'];
 const clock = t => t == null ? 'Not known' : new Date(t * 1000).toLocaleString('en-IE', { timeZone: state.site.timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 const s = (n, one, many = `${one}s`) => n === 1 ? one : many;
-const link = id => `#/orders/${encodeURIComponent(id)}`;
+const link = id => `#/job/${encodeURIComponent(id)}`;
 const startOf = job => { const t = Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(job.start) ? job.start : `${job.start}Z`) / 1000; return Number.isFinite(t) ? t : null; };
 let pick = {}, key = newId(), asked = '';
 

@@ -24,8 +24,8 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     // Quality's holds, on an order or on a batch its checks named, and its checks added up, read the same on both pages.
     const held = await p.$$eval('[data-order]', rs => rs.filter(r => /On quality hold/.test(r.textContent)).map(r => r.dataset.order));
     ok(held.length === 1, `${at}: the order on hold says so`, held.join());
-    if (held.length) { await go(`#/orders/${held[0]}`, '.od-facts'); ok(/On quality hold.*: /.test(await p.textContent('#page')), `${at}: its own page says why`);
-      const line = await p.locator('a:has-text("See the checks")').locator('..').textContent();
+    if (held.length) { await go(`#/job/${held[0]}`, '.od-facts'); ok(/On quality hold.*: /.test(await p.textContent('#page')), `${at}: its own page says why`);
+      await go(`#/job/${held[0]}/quality`, '.od-body h2'); const line = await p.locator('.od-body p').first().textContent();
       await go(`#/quality/order/${held[0]}`, '.ql-figs'); const lead = (await p.textContent('.plead')).trim().replace(/\.$/, ''); ok(line.includes(lead), `${at}: its checks read as on Quality`, `${line} / ${lead}`);
       await go('#/orders', '.od-table'); }
     const before = await stored();
@@ -62,13 +62,14 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok((await p.textContent('#page h1')) === 'Rush brackets', `${at}: a saved order survives a reload`);
     await fits('an order');
 
-    const was = await p.textContent('.phsub');
+    await p.evaluate(() => { location.hash += '/planning'; }); await p.waitForSelector('.od-at');
+    const was = await p.textContent('.od-at');
     await p.locator('.od-more summary').click();
     await p.locator('[data-odmove]').first().click(); await p.locator('dialog[open] button').filter({ hasText: 'Move the order' }).click();
-    await p.waitForFunction(w => document.querySelector('.phsub')?.textContent !== w, was);
-    const now = await p.textContent('.phsub');
-    await p.reload(); await p.waitForSelector('.phsub');
-    ok((await p.textContent('.phsub')) === now && now !== was, `${at}: a move survives a reload`, now);
+    await p.waitForFunction(w => (document.querySelector('.od-at')?.textContent ?? w) !== w, was);
+    const now = await p.textContent('.od-at');
+    await p.reload(); await p.waitForSelector('.od-at');
+    ok((await p.textContent('.od-at')) === now && now !== was, `${at}: a move survives a reload`, now);
     ok(/Moved Rush brackets/.test(await stored()), `${at}: the move is in the activity log`);
 
     await go('#/orders', '.od-done');
@@ -81,19 +82,19 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(blocked || /1|one/i.test(await p.textContent('.od-sent summary')), `${at}: finished${blocked ? '' : ' and sent'} survives a reload`);
 
     // An order already part made, moved: it keeps its quantity and what was made, on Orders and on Jobs.
-    await go('#/orders/j2', '.od-facts');
+    await go('#/job/j2/planning', '.od-at');
     const reads = () => p.evaluate(() => [...document.querySelectorAll('.od-facts dd')].at(-1).textContent), had = await reads();
     if (await p.locator('.od-more').count()) await p.locator('.od-more summary').click();   // not there when its part's route names every other cell
     ok(await p.locator('[data-odwhen]').first().evaluate(e => e.value >= e.min), `${at}: the start offered is now or later`);
     await p.locator('[data-odmove]').first().click(); const asked = await p.textContent('dialog[open] p');
     ok(/counting there from/.test(asked) && /stay on the order/.test(asked), `${at}: the move says when it counts and what stays`, asked);
     await p.locator('dialog[open] button').filter({ hasText: 'Move the order' }).click();
-    await p.waitForFunction(() => /made at .* until/.test(document.querySelector('.phsub')?.textContent || ''));
+    await p.waitForFunction(() => /made at .* until/.test(document.querySelector('.od-at')?.textContent || ''));
     await p.reload(); await p.waitForSelector('.od-facts');
     ok(await reads() === had, `${at}: a part-made order reads the same after a move`, `${had} then ${await reads()}`);
-    await go('#/job/j2', '.recmain');
+    await go('#/job/j2', '.jb-stages');
     const [left, qty] = had.split(' of ').map(v => +v.replace(/,/g, '')), want = `${(qty - left).toLocaleString('en-IE')} of ${qty.toLocaleString('en-IE')} made`;
-    ok((await p.textContent('.recmain')).includes(want), `${at}: Jobs reads ${want}`, (await p.textContent('.recmain')).slice(0, 120));
+    ok((await p.textContent('.od-body')).includes(want), `${at}: Jobs reads ${want}`, (await p.textContent('.od-body')).slice(0, 120));
     await go('#/production', 'h2:has-text("Suggested schedule")');
     ok(/A moved order waits for its new start/.test(await p.textContent('#page')), `${at}: the schedule says how a moved order is placed`);
     await go('#/orders', '.od-table');

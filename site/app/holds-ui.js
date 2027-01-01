@@ -18,7 +18,7 @@ export const onSubmit = (form, fn) => { if (form) form.onsubmit = e => { e.preve
 
 const named = h => h.qty == null ? aboutName(h.about, jobs(), items()) : `${amount(h.qty, items().find(i => `item:${i.id}` === h.about)?.unit || '')} of ${aboutName(h.about, jobs(), items())}`;
 const list = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
-const orderLinks = ids => list(ids.map(id => { const j = jobs().find(x => x.id === id); return j ? `<a href="#/orders/${encodeURIComponent(id)}">${esc(j.name)}</a>` : 'an order no longer on the list'; }));
+const orderLinks = ids => list(ids.map(id => { const j = jobs().find(x => x.id === id); return j ? `<a href="#/job/${encodeURIComponent(id)}">${esc(j.name)}</a>` : 'an order no longer on the list'; }));
 // What an open hold stops, in a line or two.
 function touches(h) {
   const a = affected(h, { inspections: recordsOf(state.data, 'inspection'), moves: recordsOf(state.data, 'stock-move'), promises: state.data.plan ? state.data.plan.promises : null }), out = [];

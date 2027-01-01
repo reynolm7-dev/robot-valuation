@@ -7,7 +7,7 @@ const { readdirSync, readFileSync, rmSync, mkdirSync } = require('node:fs');
 const path = require('node:path');
 const ROOT = path.resolve(__dirname, '../../..'), DIR = 'dist-check-workspaces', OFF = process.argv[2], SHOTS = process.argv[3];
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
-const SPACES = { Command: ['business', 'approvals', 'financials', 'intelligence', 'reports'], Work: ['orders', 'orders/quotes', 'orders/plan', 'stock', 'people', 'quality'],
+const SPACES = { Command: ['business', 'approvals', 'financials', 'intelligence', 'reports'], Work: ['orders', 'customers', 'orders/quotes', 'orders/plan', 'stock', 'people', 'quality'],
   Site: ['overview', 'map', 'fleet', 'production', 'maintenance', 'safety', 'shifts'], Infrastructure: ['connections', 'factories'] }, NAMES = Object.keys(SPACES), FIRST = NAMES.map(n => SPACES[n][0]);
 const at = p => p.evaluate(() => location.hash), h1 = p => p.locator('#page h1:visible').first().innerText();
 const menu = p => p.$$eval('#tabs .ws-items > li > a', as => as.map(a => a.dataset.page));
@@ -63,6 +63,13 @@ const marked = (p, k) => p.waitForSelector(`#tabs a[data-page="${k}"][aria-curre
     await p.goto(`${L}app/?demo=1`); await p.waitForFunction(() => location.hash === '#/connections'); await p.click('#wsSwitch'); await p.locator('#wsMenu', { hasText: 'See all four' }).locator('a').click(); await p.waitForSelector('.ws-row'); ok(true, 'UX-WS-7 someone who comes back lands in their last workspace, and can open the choice');
     await p.context().close();
 
+    // UX-JB-5: the same job, opened from a page of each workspace, is the same address.
+    p = await open({ hash: '#/orders' }); await marked(p, 'orders');
+    for (const [name, h] of [['Site', '#/production'], ['Work', '#/orders'], ['Work', '#/customers/pumps/orders'], ['Command', '#/business']]) {
+      await p.evaluate(() => { location.hash = '#/settings'; }); await p.waitForSelector('#settingsForm');   // a job stays open when the workspace is switched
+      await goTo(p, name); await p.evaluate(h => { location.hash = h; }, h); const a = p.locator('#page :is(td, .plead) a[href="#/job/j3"]:visible').first(); const there = await a.waitFor({ timeout: 12000 }).then(() => true, () => false);
+      if (there) { await a.click(); await p.waitForSelector('.jb-stages'); } ok(there && await at(p) === '#/job/j3' && (await p.locator('#wsSwitch').innerText()).includes(name), `UX-JB-5 a job opened from ${h} is one address, and ${name} stays open`, `${await at(p)} ${there}`); }
+    await p.context().close();
     // UX-WS-6: an order added in Work is in Command and Site at once, without the page being loaded again.
     p = await open({ hash: '#/orders' }); await p.waitForSelector('.od-tabs'); await p.evaluate(() => { window.same = 1; }); await goTo(p, 'Command'); const orders = () => p.locator('[data-fig="orders"] b').innerText(), before = await orders();
     await goTo(p, 'Work'); await p.evaluate(() => { location.hash = '#/jobs'; }); await p.waitForSelector('#jobForm'); await p.locator('details:has(#jobForm)').evaluateAll(ds => ds.forEach(d => { d.open = true; })); await p.fill('#jobForm [name=name]', 'Hinge plates'); await p.fill('#jobForm [name=qty]', '400'); await p.locator('#jobForm').evaluate(f => f.requestSubmit()); await p.waitForFunction(() => /Hinge plates/.test(document.querySelector('#page').innerText));

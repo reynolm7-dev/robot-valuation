@@ -3599,3 +3599,17 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 .cu-people, .cu-past { list-style: none; margin: 0 0 16px; padding: 0 }
 .cu-people li, .cu-past li { border-bottom: 1px solid var(--hairline); padding: 12px 0 }
 .cu-people p, .cu-past p { margin: 0 }
+/* The job record. On a phone its tabs are a list under the overview, and a line back to it. */
+.jb-margin { font-weight: 600 }
+.jst.held { color: var(--ink) }
+.jb-stages { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 16px; padding: 0; color: var(--ink-muted) }
+.jb-stages li[aria-current] { color: var(--ink); font-weight: 600; box-shadow: 0 2px 0 var(--accent) }
+.jb-stages .past { color: var(--ink) }
+.jb-list, .jb-back { display: none }
+@media (max-width: 720px) {
+  .jb-tabs { display: none }
+  .jb-back { display: block }
+  .jb-list { display: block; margin: 24px 0 0; border-top: 1px solid var(--rule-strong) }
+  .jb-list a { display: flex; align-items: center; min-height: 48px; border-bottom: 1px solid var(--hairline); font-weight: 600 }
+  .jb-list a[aria-current] { display: none }
+}

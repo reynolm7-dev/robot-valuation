@@ -50,7 +50,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     // Moved to another cell, the plan says so and changes nothing by itself.
     await go('#/orders/plan', '#plRelease'); const tick = p.locator(`[data-plpick="${add}"]`), was = JSON.stringify(await kept()); if (!await tick.isChecked()) await tick.check();
     ok(JSON.stringify(await kept()) === was, `${at}: looking and ticking keeps nothing`);
-    await go(`#/orders/${add}`, '.od-facts'); ok(/In version 2 of the plan/.test(await text('#page')), `${at}: the order says which version it is in`);
+    await go(`#/job/${add}/planning`, '.od-at'); ok(/In version 2 of the plan/.test(await text('#page')), `${at}: the order says which version it is in`);
     const move = p.locator('[data-odmove]:visible').first();
     if (await move.count()) { await move.click(); await p.click('dialog.askdlg button[value="yes"]'); await p.waitForFunction(() => /Moved .* on the plan/.test(document.querySelector('.toast')?.textContent || ''));
       await go('#/orders/plan', '#plNow'); ok(/changed since/.test(await text('.plead')) && /moved to/.test(await text('#plNext >> xpath=..')) && (await kept()).plans.length === 2, `${at}: a moved order is named, and the released plan is as it was`, await text('.plead')); await looks('a change since'); }

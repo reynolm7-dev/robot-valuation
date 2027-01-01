@@ -14,7 +14,7 @@ import { mark } from './marks.js';
 import { esc } from './api.js';
 
 const s = (n, one, many = `${one}s`) => n === 1 ? one : many;
-const link = id => `#/orders/quotes/${encodeURIComponent(id)}`, orderLink = id => `#/orders/${encodeURIComponent(id)}`;
+const link = id => `#/orders/quotes/${encodeURIComponent(id)}`, orderLink = id => `#/job/${encodeURIComponent(id)}`;
 const money = c => c == null ? 'Not known' : `€${(c / 100).toLocaleString('en-IE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const dayName = d => d ? dayOf(Date.parse(`${d}T12:00:00Z`) / 1000) : 'Not set';
 const clock = t => new Date(t * 1000).toLocaleString('en-IE', { timeZone: state.site.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');

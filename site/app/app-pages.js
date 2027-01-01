@@ -1441,44 +1441,8 @@ function timelinePage() {
 }
 // The one history of a record (approvals-page.js), in its box: found, approved, repaired and checked.
 const recordHistory = (box, about, named) => { if (box) import('./approvals-page.js').then(m => m.historyBlock(box, about, { named, title: '<h2>History</h2>' })); };
-// One job: its progress, its facts, and its timeline with comments.
 // When a job starts, in the factory's own time. A time without a zone is UTC, as in business.mjs.
 const startsAt = s => new Date(/(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s}Z`).toLocaleString('en-IE', { timeZone: state.site.timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
-function jobPage(id) {
-  const row = jobRows().find(x => x.job.id === id);
-  if (!row) return page('<p>That job isn\'t on this site any more. <a href="#/jobs">All jobs</a></p>', 'jobs');
-  const { job, r, p } = row;
-  // Its next step while it is late. This page is what "Open the order" opens, so the step after that one is the main one here.
-  const lateItem = () => findItem(siteInbox(), `order:${job.id}`), item = lateItem();
-  let step = item && nextStep(item, { href: `#/job/${encodeURIComponent(job.id)}` });
-  if (step?.do === 'open') step = { ...step.more[0], more: step.more.slice(1) };
-  page(`${pageHead({ back: ['#/jobs', 'All jobs'], title: job.name, sub: esc([job.customer, `${num(p.qty)} parts`].filter(Boolean).join(', ')),
-    status: `<span class="badge jst ${p.status}">${esc(p.note)}</span>`,
-    actions: `<button type="button" class="secondary" id="jobDel">Remove</button><button type="button"${item ? ' class="secondary"' : ''} id="jobShareBtn">Share with the customer</button>${step ? stepHtml(step, item.id) : ''}` })}
-<div id="jobShare" hidden></div>
-<div class="recgrid"><div class="recmain">
-<div><h2>Progress</h2>${progressBar(p)}
-<p class="small">${num(p.made)} of ${num(p.qty)} made.${p.rate ? ` ${esc(nameOf(r))} makes about ${num(p.rate)} a working day, over the last 7 days.` : ''}${p.before ? ` ${num(p.before)} parts of other orders go first.` : ''}${p.status === 'behind' && p.need ? ` To make the due date it would need ${num(p.need)} a working day${p.from > dataEnd() ? ' from its start' : p.before ? ', for all of them together' : ''}.` : ''}</p></div>
-<div id="flJob"></div>
-<div id="apRec"></div>
-<h2>Timeline</h2><div id="tlBox"></div></div>
-<aside class="recside hcell" aria-label="Job details"><h2>Details</h2><dl class="hkv">
-<dt>Counted at</dt><dd>${r ? `<a href="#/robot/${encodeURIComponent(r.serial)}">${esc(nameOf(r))}</a>` : 'No robot'}</dd>
-<dt>Starts</dt><dd>${job.start ? esc(startsAt(job.start)) : 'n/a'}</dd>
-<dt>Due</dt><dd>${p.due ? esc(dayOf(p.due)) : 'None'}</dd>
-<dt>${p.status === 'done' ? 'Done' : 'Done about'}</dt><dd>${p.eta ? esc(dayOf(p.eta)) : 'n/a'}</dd>
-<dt>Parts a cycle</dt><dd>${ppc()}</dd></dl>
-</aside></div>`, 'jobs');
-  drawTimeline($('tlBox'), `job:${job.id}`);
-  recordHistory($('apRec'), { order: job.id }, true);
-  import('./flow-page.js').then(m => m.jobFlow($('flJob'), job));
-  $('jobShareBtn').onclick = () => shareBox(job);
-  document.querySelectorAll('#page .phead button[data-next]').forEach(b => b.onclick = async () => {
-    if (!await pressStep(lateItem(), b, () => jobPage(id))) return;
-    (document.querySelector('#page .phead .nstep:is(a, button)') || $('jobShareBtn'))?.focus({ preventScroll: true }); });
-  $('jobDel').onclick = () => removeJobs([job], () => { location.hash = '#/jobs'; });
-}
-
 const JOB_ORDER = { behind: 0, ontime: 1, waiting: 2, bad: 3, done: 4 };
 // Removing jobs, from the list or a job's own page: asks first, notes it on each job's timeline.
 async function removeJobs(list, after) {
@@ -2007,4 +1971,4 @@ const activityHtml = (n = 60) => { const a = (state.data.activity || []).filter(
   return a.length ? `<ul class="activity">${a.map(x => `<li><span>${esc(x.what)}</span><span class="small muted">${esc(x.who)}, ${esc(when(x.at * 1000))}</span></li>`).join('')}</ul>` : '<p class="small muted">Nothing yet. Jobs, sign-offs, settings and customer links show here as people change them.</p>'; };
 
 
-export { analyticsPage, notesPage, moneyPage, scorecardPage, rulesPage, timelinePage, jobPage, explorePage, jobsPage, appsPage, shiftsPage, tvPage, whyPage, robotsPage, robotPage, linePage, weeksRoute, partsPage, reportsPage, reportPage, settingsPage, connectPage, accountPage, handoverPage, monthPage, trialPage, dayOnePage, machineRoute };
+export { analyticsPage, notesPage, moneyPage, scorecardPage, rulesPage, timelinePage, explorePage, jobsPage, appsPage, shiftsPage, tvPage, whyPage, robotsPage, robotPage, linePage, weeksRoute, partsPage, reportsPage, reportPage, settingsPage, connectPage, accountPage, handoverPage, monthPage, trialPage, dayOnePage, machineRoute, drawTimeline, recordHistory, startsAt, removeJobs, shareBox };
