@@ -41,6 +41,9 @@ async function demo(b, width) {
   await s.go('#/dashboards/note'); ok(/Needs a decision/.test(await p.inputValue('#daText')), `${tag}: the note has its text to copy`);
   await s.go('#/dashboards/pilot'); await p.frameLocator('#daFrame').locator('h1').waitFor(); const t = await report(p);
   ok(/simulated/i.test(t) && /Did not hold: it came back/.test(t) && /never added together/.test(t), `${tag}: the demo's report says it is simulated, what came back, and keeps the figures apart`);
+  // The sheet follows its page both ways: a font that loads late once left a blank strip under it.
+  const blank = await p.evaluate(async () => { const f = document.getElementById('daFrame'), d = f.contentDocument, x = d.createElement('div'), wait = () => new Promise(r => setTimeout(r, 250)); x.style.height = '300px'; d.body.append(x); await wait(); x.remove(); await wait(); return f.offsetHeight - d.body.getBoundingClientRect().height; });
+  ok(blank >= 0 && blank < 8, `${tag}: the report's sheet ends where the report does`, blank);
   const F = await everyFinding(s); ok(/One repair held/.test(F.lead) && Object.keys(F.said).some(k => k.startsWith('Came back')), `${tag}: of the demo's two repairs, the Findings page counts only the one that held`, F.lead.slice(0, 200));
   await s.go('#/reports'); ok(await p.locator('#page a[href="#/dashboards/pilot"]').count() === 1, `${tag}: Reports links to the pilot report`);
   await p.click('#wsGeorge'); await p.waitForSelector('#gpQ'); await p.fill('#gpQ', 'can I have a report?'); await p.keyboard.press('Enter');

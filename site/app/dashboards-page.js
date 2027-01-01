@@ -149,8 +149,9 @@ const back = ['#/dashboards/reports', 'All reports to print'];
 function sheet(title, lead, html) {
   draw(`${head({ back, title, lead, actions: '<button type="button" id="daPrint">Print or save as PDF</button>' })}
 <iframe id="daFrame" class="da-sheet" title="${esc(title)}" sandbox="allow-same-origin allow-modals"></iframe>`);
-  const f = $('daFrame'), fit = () => { const d = f.contentDocument; if (d?.body) { f.style.height = 'auto'; f.style.height = `${d.documentElement.scrollHeight + 2}px`; } };
-  f.onload = () => { fit(); new f.contentWindow.ResizeObserver(() => { if (f.isConnected && Math.abs(f.contentDocument.documentElement.scrollHeight + 2 - f.offsetHeight) > 2) fit(); }).observe(f.contentDocument.body); };
+  // Measured on the report's own body: the document is never shorter than its frame, so a frame measured by it only grows.
+  const f = $('daFrame'), fit = () => { const d = f.contentDocument; if (d?.body) f.style.height = `${Math.ceil(d.body.getBoundingClientRect().height) + 2}px`; };
+  f.onload = () => { fit(); new f.contentWindow.ResizeObserver(() => { if (f.isConnected) fit(); }).observe(f.contentDocument.body); };
   f.srcdoc = html; $('daPrint').onclick = () => f.contentDocument.fonts.ready.then(() => f.contentWindow.print());
 }
 function pilotView() {
