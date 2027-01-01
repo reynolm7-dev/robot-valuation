@@ -39,11 +39,12 @@ const hits = (c, w) => `${c.name} ${c.args[0]}`.toLowerCase().includes(w.toLower
 if (lost.length) { console.error(`No check is called ${lost.join(", ")}`); process.exit(1); }
 const mine = list => list.filter(c => !argv.length || argv.some(w => hits(c, w))).filter((_, i) => i % N === K - 1);
 
-const failed = [];
+const failed = [], LIMIT = +process.env.HALBERD_CHECK_LIMIT || 6 * 60000;
 async function run({ name, args, env }) {
   const out = [], from = Date.now(), child = spawn(process.execPath, args, { env: { ...process.env, ...env } });
   child.stdout.on("data", d => out.push(d)); child.stderr.on("data", d => out.push(d));
-  const code = await new Promise(r => child.on("close", r));
+  // A check that never ends would hold the whole run, and hide which one it was.
+  const code = await new Promise(r => { const late = setTimeout(() => { out.push(Buffer.from(`\nFAIL  stopped: not finished after ${LIMIT / 1000} seconds`)); child.kill("SIGKILL"); r(1); }, LIMIT); child.on("close", c => { clearTimeout(late); r(c); }); });
   console.log(`\n== ${name} (${Math.round((Date.now() - from) / 1000)} s)\n${Buffer.concat(out).toString().trimEnd()}`);
   if (code !== 0) failed.push(name);
 }
