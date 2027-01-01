@@ -50,9 +50,6 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(/simulated machine only/.test(m) && /Spindle load/.test(m), `${width}: CNC readings, and how far the reader is tested`);
     await p.click('.rd-more summary');
     await fits('Machines');
-    await p.click('.subnav a[href="#/readers/team"]'); await p.waitForSelector('#rdTeam');
-    ok(/Roles aren't available yet/.test(await lead()) && /add only people you'd trust/.test(await p.locator('.rd').innerText()) && !/tested|SQL/.test(await p.locator('.rd').innerText()) && await p.locator('.rd table').count() === 0, `${width}: no role is claimed where none is enforced`);
-    await fits('Team');
     await p.click('.subnav a[href="#/readers/machines"]'); await p.waitForSelector('.rd-eq');
     const n = await p.locator('.rd-eq tbody tr').count();
     await p.locator('.rd-eq [data-drop]').first().click(); await p.waitForFunction(k => document.querySelectorAll('.rd-eq tbody tr').length === k - 1, n);
@@ -117,16 +114,12 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
   ok(/has sent no readings since/.test(await r.text()), 'real: a silent reader is named, with since when', (await r.text()).slice(0, 300));
   ok(/Halberd loads the last 42 days/.test(await r.text()), 'real: says from when it counts');
   ok(!/Show what a gap looks like|Simulated/.test(await r.text()), 'real: no examples');
-  await r.p.click('.subnav a[href="#/readers/team"]'); await r.p.waitForSelector('#rdTeam');
-  ok(/Roles aren't available yet/.test(await r.text()), 'real: no roles claimed where the database has none');
   await r.p.click('.subnav a[href="#/readers/machines"]'); await r.p.waitForSelector('#rdCnc');
   await r.p.click('.subnav a[href="#/readers/alerts"]'); await r.p.waitForSelector('#rdLimit');
   ok(await r.p.locator('button[value="keep"]').count() === 0, 'real: nothing offers to keep what cannot be kept');
   ok(!r.errs.filter(e => !/404/.test(e)).length, 'real: no errors', r.errs.slice(0, 3).join(' | ')); await r.c.close();
   r = await real(5 * 864e5, site.hours, 500);
   ok(/has sent no readings since/.test(await r.text()), 'real: long silence is said as silence', (await r.text()).slice(0, 300));
-  await r.p.click('.subnav a[href="#/readers/team"]'); await r.p.waitForFunction(() => /could not be loaded/.test(document.querySelector('#page .plead')?.textContent));
-  ok(!/can do everything|aren't available/.test(await r.text()), 'real: a failed load says it failed, not that there are no roles');
   await r.c.close();
   r = await real(60 * 864e5, []);
   const names = Object.values(site.settings.robots)[0].name;
@@ -159,8 +152,6 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     // Who can read a webhook address is said where it is pasted and beside the roles.
     await r.p.goto(`${BASE}app/#/settings`); await r.p.waitForSelector('[name=hookChat]');
     ok(/Every member of this site can read these addresses/.test(await r.text()), `${who}: the form says who can read a webhook address`);
-    if (me) { await r.p.goto(`${BASE}app/#/readers/team`); await r.p.waitForSelector('.rd-roles');
-      ok(/Every member of the site can read the webhook addresses/.test(await r.text()), `${who}: the team tab says it too`); }
     ok(!r.errs.filter(e => !/404/.test(e)).length, `${who}: no errors`, r.errs.slice(0, 3).join(' | '));
     await r.c.close();
   }

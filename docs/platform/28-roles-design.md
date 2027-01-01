@@ -74,6 +74,6 @@ change. The demos keep their lists in the browser, as an owner.
 4. `team.sql`: its list comparison goes, the role checks stay, and it runs after `work.sql`.
 5. What each role is offered (`site/app/limit.js`), and checks in the browser as an owner, a manager with a limit, a technician and a viewer (`tools/checks/pages/roles.cjs`).
 
-All five are built, on the work branch. Nothing is live.
+All five are live. Who is on a site has a page of its own since slice 20 in the ledger.
 
 Undo: `supabase/undo-work.sql`, then the site as it was before.

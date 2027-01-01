@@ -133,7 +133,7 @@ const RAIL_GROUPS = [
   { key: 'tasks', label: 'Tasks', pages: [['tasks', 'Tasks']] },
   { key: 'factory', label: 'Factory', pages: [['overview', 'Overview'], ['map', 'Map'], ['fleet', 'Fleet'], ['production', 'Production']] },
   { key: 'records', label: 'Records', pages: [['findings', 'Findings'], ['maintenance', 'Maintenance'], ['safety', 'Safety'], ['financials', 'Financials'], ['reports', 'Reports']] },
-  { key: 'setup', label: 'Settings', pages: [['connections', 'Connections'], ['rules', 'Routines'], ['settings', 'Settings']] },
+  { key: 'setup', label: 'Settings', pages: [['connections', 'Connections'], ['rules', 'Routines'], ['settings', 'Settings'], ['team', 'Team']] },
 ];
 // George's page opens on a new conversation; the shift brief and past threads are in its own list.
 const pageHref = k => k === 'agent' ? '#/agent/new' : `#/${k}`;
@@ -469,6 +469,7 @@ function startPage() {
 <p class="lead">Start planning a factory, or connect equipment at a site that is already operating.</p>
 <div class="choices"><div class="panel"><h2 class="plain">Plan a factory</h2><p>Build a persistent factory brief: product, demand, production process and operating assumptions. You can start before buying your first machine.</p><a class="btn" href="#/factories">Open Factory Workspaces</a></div>
 <div class="panel"><h2 class="plain">Connect an operating site</h2><p>Connect a Universal Robots arm. A small PC beside it reads the controller, and your first figures arrive within the hour.</p><a class="btn secondary" href="#/connect">Connect a robot</a></div>
+${__TEAM__ ? '<div class="panel"><h2 class="plain">Join a site</h2><p>Someone at your factory already uses Halberd. Ask an owner of the site for a code, then type it in.</p><a class="btn secondary" href="#/team/join">Join with a code</a></div>' : ''}
 <div class="panel"><h2 class="plain">Explore the demo</h2><p>See the monitoring dashboard using simulated factory data. No real factory is shown.</p><a class="btn secondary" href="?demo=1#/overview">Open the demo factory</a></div></div>`, '');
 }
 
@@ -760,7 +761,7 @@ export class Moved extends Error {}
 // Most pages live in app-pages.js, fetched the first time one of them opens.
 const AP = name => async (...a) => (await still(import('./app-pages.js')))[name](...a);
 async function georgePage(a) { const { agentPage } = await still(import('./agent-page.js')); const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }
-const ROUTES = { findings: () => findingsPage(), finding: id => findingPage(id), tasks: () => { const kit = agentKit(); return workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, box: siteInbox, busy }); }, agent: georgePage, george: georgePage, investigation: async id => { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: AP('analyticsPage'), ...CMD, today: homePage, notes: AP('notesPage'), money: AP('moneyPage'), scorecard: AP('scorecardPage'), rules: AP('rulesPage'), timeline: AP('timelinePage'), job: async (id, tab) => (await still(import('./job-page.js'))).jobPage(id, tab), explore: AP('explorePage'), home: to('#/overview'), jobs: AP('jobsPage'), apps: AP('appsPage'), shifts: AP('shiftsPage'), compare: () => { location.replace('#/explore'); }, tv: AP('tvPage'), why: AP('whyPage'), robots: AP('robotsPage'), robot: AP('robotPage'), line: AP('linePage'), plan: () => { location.replace('#/line'); }, weeks: AP('weeksRoute'), parts: AP('partsPage'), reports: AP('reportsPage'), report: AP('reportPage'), settings: AP('settingsPage'), connect: AP('connectPage'), connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: AP('accountPage'), factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id, demo: !!state.data?.demo, page, pageHead }), handover: AP('handoverPage'), journal: AP('weeksRoute'), history: AP('weeksRoute'), month: AP('monthPage'), trial: AP('trialPage'), dayone: AP('dayOnePage'), machine: AP('machineRoute'), system: () => systemPage({ page, pageHead, mark }), ...SPACE_ROUTES };
+const ROUTES = { team: async a => (await still(import('./team-page.js'))).teamPage(a), findings: () => findingsPage(), finding: id => findingPage(id), tasks: () => { const kit = agentKit(); return workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, box: siteInbox, busy }); }, agent: georgePage, george: georgePage, investigation: async id => { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: AP('analyticsPage'), ...CMD, today: homePage, notes: AP('notesPage'), money: AP('moneyPage'), scorecard: AP('scorecardPage'), rules: AP('rulesPage'), timeline: AP('timelinePage'), job: async (id, tab) => (await still(import('./job-page.js'))).jobPage(id, tab), explore: AP('explorePage'), home: to('#/overview'), jobs: AP('jobsPage'), apps: AP('appsPage'), shifts: AP('shiftsPage'), compare: () => { location.replace('#/explore'); }, tv: AP('tvPage'), why: AP('whyPage'), robots: AP('robotsPage'), robot: AP('robotPage'), line: AP('linePage'), plan: () => { location.replace('#/line'); }, weeks: AP('weeksRoute'), parts: AP('partsPage'), reports: AP('reportsPage'), report: AP('reportPage'), settings: AP('settingsPage'), connect: AP('connectPage'), connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: AP('accountPage'), factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id, demo: !!state.data?.demo, page, pageHead }), handover: AP('handoverPage'), journal: AP('weeksRoute'), history: AP('weeksRoute'), month: AP('monthPage'), trial: AP('trialPage'), dayone: AP('dayOnePage'), machine: AP('machineRoute'), system: () => systemPage({ page, pageHead, mark }), ...SPACE_ROUTES };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;
@@ -848,7 +849,7 @@ async function route() {
   document.body.classList.toggle('tvmode', name === 'tv'); if (name !== 'tv') tvStop();
   const added = !ROUTES[name] && modulePage(name);
   navFor(ROUTES[name] || added ? name : 'overview');
-  if (!state.data && !['connect', 'account', 'factories', 'factory'].includes(name)) return startPage();
+  if (!state.data && !['connect', 'account', 'factories', 'factory'].includes(name) && !(name === 'team' && arg === 'join')) return startPage();
   try { if (ART_ROUTES.has(name) || (name === 'fleet' && arg)) await loadArt();
     await (ROUTES[name] || added || CMD.overview)(arg && decodeURIComponent(arg), sub);
     lensRow(name, arg);
@@ -928,7 +929,7 @@ const authPane = up => { $('signInPane').hidden = up; $('signUpPane').hidden = !
 $('toSignUp').onclick = () => authPane(true);
 $('toSignIn').onclick = () => authPane(false);
 $('signInForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
-  busy(e.submitter, async () => { await signIn(f.get('email'), f.get('password')); location.hash = __WORKSPACES__ ? '#/' : '#/overview'; location.reload(); }); };
+  busy(e.submitter, async () => { await signIn(f.get('email'), f.get('password')); if (!location.hash.startsWith('#/team/join')) location.hash = __WORKSPACES__ ? '#/' : '#/overview'; location.reload(); }); };
 $('signUpForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
   busy(e.submitter, async () => {
     await signUp(f.get('email'), f.get('password'), { full_name: f.get('full_name'), company: f.get('company'), role: f.get('role') }, here);
