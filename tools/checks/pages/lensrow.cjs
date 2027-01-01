@@ -1,11 +1,11 @@
-// The row of links on Overview, Fleet and Production is one row: the same words, height, size and spacing in the same place, one marked. The nine
+// The row of links on Overview, Fleet and Production is one row: the same words, height, size and spacing in the same place, one marked. The ten
 // pages of Records keep the Records bar, at every width, in the same place, with the page you are on marked and in view: pressing Maintenance,
 // Safety or Financials in it never swaps it for Factory's. A folder as the second argument is for pictures. And a box someone opened stays open when the newer areas arrive and the page would be drawn again.
 const { chromium } = require('playwright');
 const BASE = process.argv[2], SHOTS = process.argv[3];
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 const PAGES = ['overview', 'fleet', 'production'];
-const RECORDS = ['Findings', 'Maintenance', 'Safety', 'Financials', 'Reports', 'Stock', 'Quality', 'Profit', 'People'];
+const RECORDS = ['Findings', 'Maintenance', 'Safety', 'Financials', 'Reports', 'Customers', 'Stock', 'Quality', 'Profit', 'People'];
 (async () => {
   const b = await chromium.launch(), open = async (width, hash) => { const c = await b.newContext({ viewport: { width, height: 900 } }), p = await c.newPage(); p.setDefaultTimeout(30000); await p.addInitScript(() => localStorage.setItem('halberd-tour', 'done')); await p.goto(`${BASE}app/?demo=1#/${hash}`); return p; };
   for (const width of [1440, 390]) {
@@ -24,7 +24,7 @@ const RECORDS = ['Findings', 'Maintenance', 'Safety', 'Financials', 'Reports', '
     const p = await open(width, 'findings'), at = `${width}${dark ? ' dark' : ''}`; if (dark) { await p.evaluate(() => localStorage.setItem('assay-theme', 'vault')); await p.reload(); }
     let first = '';
     try {
-      await p.waitForFunction(() => document.querySelectorAll('#page .sectabs a').length === 9);
+      await p.waitForFunction(() => document.querySelectorAll('#page .sectabs a').length === 10);
       for (const name of [...RECORDS, 'Findings']) {
         await p.locator('#page .sectabs a', { hasText: name }).click({ timeout: 8000 });
         await p.waitForFunction(w => document.querySelector('#page .sectabs [aria-current]')?.innerText.trim() === w && document.fonts.status === 'loaded', name, { timeout: 8000 }); await p.waitForTimeout(500);
@@ -34,7 +34,7 @@ const RECORDS = ['Findings', 'Maintenance', 'Safety', 'Financials', 'Reports', '
         ok(JSON.stringify(x.same) === first && x.vis === 1 && x.seen && !x.six && x.wide <= width && x.floor === ['Maintenance', 'Safety', 'Financials'].includes(name), `${at}: ${name} keeps the Records bar, marked and in view`, `${JSON.stringify(x)} not ${first}`);
         if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}-${width}.png` });
       }
-    } catch (e) { ok(false, `${at}: the Records bar can be followed to all nine pages`, `${e.message.split('\n')[0]} at ${p.url().split('#')[1]}`); }
+    } catch (e) { ok(false, `${at}: the Records bar can be followed to every page`, `${e.message.split('\n')[0]} at ${p.url().split('#')[1]}`); }
     await p.context().close();
   }));
   const p = await open(1440, 'orders/drawings/new'); await p.waitForSelector('#drForm');
