@@ -5,6 +5,8 @@ const { chromium } = require('playwright'), { signIn, STAGES } = require('../tri
 const BASE = process.argv[2], SHOTS = process.argv[3];
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${String(saw).replace(/\s+/g, ' ').slice(0, 400)}`}`); if (!yes) bad++; };
 const now = Math.floor(Date.now() / 1000), PAT = { user_id: 'u2', name: 'pat', role: 'technician', added_at: now - 86400 }, BO = { user_id: 'u3', name: 'bo', role: 'owner', added_at: now - 9e6 };
+// Every window of one browser shares one clipboard, and the owner runs go side by side: one copies and reads before the next.
+let clip = Promise.resolve(); const aloneWithClipboard = f => (clip = clip.then(f, f));
 async function open(b, width, { dark, site, as, at = 'team', demo } = {}) {
   const c = await b.newContext({ viewport: { width, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(), errs = []; p.setDefaultTimeout(9000);
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/status of [45]/.test(m.text())) errs.push(m.text()); });
@@ -30,7 +32,7 @@ async function owner(b, site, width, dark) {
   await edit('pat'); await p.selectOption('#tmEdit [name=role]', 'owner'); await p.click('#tmEdit [type=submit]'); await p.waitForSelector('dialog[open]'); ok(/pat/.test(await p.locator('dialog[open]').innerText()) && /remove you/.test(await p.locator('dialog[open]').innerText()), `${width}: another owner is asked about, and what they could do`); await p.locator('dialog[open] button[value=no]').click(); ok(pat().role === 'manager', `${width}: no changes nothing`);
   // A code: shown once, copied, listed as waiting, cancelled.
   await p.selectOption('#tmInvite [name=role]', 'viewer'); await p.click('#tmInvite [type=submit]'); await p.waitForSelector('#tmCode'); const code = await p.locator('#tmCode').innerText(); ok(/^([0-9A-F]{5}-){3}[0-9A-F]{5}$/.test(code), `${width}: the code is shown`, code); await looks('a new code');
-  await p.click('#tmCopy'); await until(/Copied/, `${width}: and can be copied`); const said = await p.evaluate(() => navigator.clipboard.readText()); ok(said.includes(code) && said.includes('#/team/join') && /viewer/.test(said) && /once/.test(said), `${width}: with where to use it`, said);
+  const said = await aloneWithClipboard(async () => { await p.click('#tmCopy'); await until(/Copied/, `${width}: and can be copied`); return p.evaluate(() => navigator.clipboard.readText()); }); ok(said.includes(code) && said.includes('#/team/join') && /viewer/.test(said) && /once/.test(said), `${width}: with where to use it`, said);
   ok(await p.locator('#tmWaiting li').count() === 1 && /Viewer/.test(await p.locator('#tmWaiting').innerText()), `${width}: it is listed as waiting`);
   await p.click('#tmHide'); await p.waitForSelector('#tmCode', { state: 'detached' }); await p.reload(); await p.waitForSelector('#tmWaiting li'); ok(!(await p.content()).includes(code), `${width}: and never shown again`);
   await p.click('#tmWaiting button'); await yes(); await until(/No code is waiting/, `${width}: cancelled`); ok(!row.team.invites.length, `${width}: in the database too`);
