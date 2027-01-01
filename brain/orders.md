@@ -44,8 +44,8 @@
   `data.drawings === null` means they could not be read. Lock order in SQL: site, quote, drawing. Run `drawings.sql` before `plan.sql` and `quotes.sql`.
 - Page checks: after a full-length Playwright picture, scroll once before the next press, or the press can miss on a long phone page.
 - **Quotes (`#/orders/quotes`)**: `supabase/quotes.sql` and `monitor/quote.mjs` have the same rules: change both, and `quote-same.mjs` says if they differ. Money there is whole
-  cents; Profit's is decimal euro. `cents: null` is not known, so there is no total cost, only "known so far". An order from a quote carries `quote: { id, number, version, each }`,
-  and Profit takes that price before the part's. One that waits for approval reaches the inbox by `needs-quotes.js`, with its version in the id. `data.quotes === null` means they
+  cents; Profit's is decimal euro. `cents: null` is not known, so there is no total cost, only "known so far". An order from a quote carries `quote: { id, number, version }` and never its price,
+  because every member can read the settings: ask `agreedPrice()` (`monitor/quote.mjs`), after `readPrices()`. Profit uses that and never the part's instead. One that waits for approval reaches the inbox by `needs-quotes.js`, with its version in the id. `data.quotes === null` means they
   could not be read: never treat it as none.
 
 ## Traps

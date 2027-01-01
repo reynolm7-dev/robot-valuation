@@ -88,6 +88,15 @@ export function move(quotes, id, version, to, note, { by, at, today, drawings })
   if (['awaiting', 'approved', 'sent'].includes(to)) drawn(q.versions[0].body, drawings);
   return put(quotes, { ...q, state: to, at, events: [...q.events, { version, state: to, note: why, by, at }] });
 }
+// The price agreed for an order, in cents: the one on the version of its quote that was accepted. It is never kept on the order, which everyone
+// at the site can read. quotes: the list, or null when it was not read. may: whether this person may see prices.
+// why there is none: 'none' (the order has no quote), 'role' or 'unread'.
+export function agreedPrice(job, quotes, may = true) {
+  if (!job.quote) return { each: null, why: 'none' };
+  if (!may) return { each: null, why: 'role' };
+  const each = quotes?.find(q => q.id === job.quote.id)?.versions.find(v => v.version === job.quote.version)?.body.each ?? null;
+  return { each, why: each == null ? 'unread' : null };
+}
 // Returns { quotes, job, order }: order is what goes at the front of the orders, or null when it is there already.
 export function accept(quotes, jobs, id, version, { robot, start }, { by, at, today, drawings }) {
   const q = at_(quotes, id, version), b = q.versions[0].body;
@@ -97,7 +106,7 @@ export function accept(quotes, jobs, id, version, { robot, start }, { by, at, to
   drawn(b, drawings);
   if (!robot || !start) no('choose the cell and the start');
   if (jobs.length >= 30) no('there are 30 orders on the list: take a finished one off first');
-  const job = `q${q.number}`, order = { id: job, name: b.name, customer: b.customer, ...(b.part && { part: b.part }), qty: b.qty, robot, start, due: b.delivery, quote: { id, number: q.number, version, each: b.each, ...(b.drawing && { drawing: b.drawing }) } };
+  const job = `q${q.number}`, order = { id: job, name: b.name, customer: b.customer, ...(b.part && { part: b.part }), qty: b.qty, robot, start, due: b.delivery, quote: { id, number: q.number, version, ...(b.drawing && { drawing: b.drawing }) } };
   return { quotes: put(quotes, { ...q, state: 'accepted', job, at, events: [...q.events, { version, state: 'accepted', note: null, by, at }] }), job, order };
 }
 

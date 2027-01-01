@@ -7,11 +7,11 @@ import { esc } from './api.js';
 import { mark } from './marks.js';
 import { saveSettings, logActivity } from './data.js';
 import { loadRecords, saveRecord, removeRecord } from './records.js';
-import { KINDS, own, figures, needsOf } from './needs-profit.js';
+import { KINDS, own, load, figures, needsOf } from './needs-profit.js';
 import { econTable } from './engine/economics.js';
 import { robotMoney, measured } from './engine/money.js';
 import { WEEKDAYS } from './engine/shifts.js';
-import { COSTS, monthName, monthSpend, newMonth, monthRecord, leftOut, byProduct, byLine, partsLead, planSpan, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings } from './engine/profit.js';
+import { COSTS, UNSEEN, unseenLead, monthName, monthSpend, newMonth, monthRecord, leftOut, byProduct, byLine, partsLead, planSpan, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings } from './engine/profit.js';
 
 const $ = id => document.getElementById(id);
 const TABS = [['', 'Orders'], ['parts', 'Parts and lines'], ['costs', 'Costs and leases'], ['next', 'Next robot'], ['setup', 'Setup']];
@@ -24,7 +24,7 @@ const table = (head, rows, cls = '') => `<div class="tablewrap"><table class="ft
 
 // ---- What the page works from ------------------------------------------------------------------------------------
 async function gather() {
-  if (own()) await loadRecords(state.data, KINDS);
+  if (own()) await Promise.all([loadRecords(state.data, KINDS), load(state.data)]);
   return figures();
 }
 
@@ -43,25 +43,27 @@ function lacking() {
 
 // ---- Orders ------------------------------------------------------------------------------------------------------
 const orderHref = o => `#/profit/order/${encodeURIComponent(o.id)}`;
-const leftHtml = o => o.left == null ? '<span class="muted">No price</span>'
+const noPrice = o => `<span class="muted">${UNSEEN[o.noPrice] || 'No price'}</span>`;   // none, or one that can't be shown
+const leftHtml = o => o.left == null ? noPrice(o)
   : `${o.left < 0 ? `<span class="status watch">${mark('watch')}${eur(-o.left)} short</span>` : eur(o.left)}${o.missing.length && o.left >= 0 ? '<span class="small muted pf-sub">At most, see below</span>' : ''}`;
 const shortMissing = m => m.length ? `<span class="small muted pf-sub">Not all costs counted</span>` : '';
 function leadOf(W) {
   const needs = needsOf(W);
   if (needs.length) return { lead: needs.length === 1 ? `One thing needs you. ${needs[0].title}.` : `${words(needs.length, true)} things need you. Start here: ${needs[0].title}.`, needs };
-  const priced = W.orders.filter(o => o.left != null);
+  const priced = W.orders.filter(o => o.left != null), hidden = unseenLead(W.orders.filter(o => o.cost != null), 'one order', 'orders');
   if (!W.orders.length) return { lead: 'Add an order and Halberd works out what it cost from the hours your robots spent on it.', needs };
+  if (!priced.length && hidden) return { lead: hidden.trim(), needs };
   if (!priced.length) return { lead: W.orders.some(o => o.cost != null) ? 'No order costed so far has a price, so there is no price to compare its cost with.' : 'No order can be costed yet.', needs };
-  const none = W.orders.filter(o => o.cost != null && o.left == null).length;
+  const none = W.orders.filter(o => o.cost != null && o.left == null && !o.noPrice).length;
   const who = priced.length === 1 ? 'The order with a price is' : priced.length === 2 ? 'Both orders with a price are' : `All ${words(priced.length)} orders with a price are`;
-  return { lead: `${who} priced above the costs counted${priced.some(o => o.missing.length) ? ', though not all costs are' : ''}.${none ? ` ${none === 1 ? 'One order has' : `${none} orders have`} no price to compare with.` : ''}`, needs };
+  return { lead: `${who} priced above the costs counted${priced.some(o => o.missing.length) ? ', though not all costs are' : ''}.${none ? ` ${none === 1 ? 'One order has' : `${none} orders have`} no price to compare with.` : ''}${hidden}`, needs };
 }
 function ordersTab(W) {
   const { lead, needs } = leadOf(W), costed = W.orders.filter(o => o.cost != null), rest = W.orders.filter(o => o.cost == null);
   const lack = lacking(), missing = [...new Set(costed.flatMap(o => o.missing))];
   const rows = costed.map(o => `<tr><td data-label="Order"><a href="${orderHref(o)}"><b>${esc(o.name)}</b></a><span class="small muted pf-sub">${esc(o.job.customer || '')}${o.job.customer ? ', ' : ''}${o.status === 'done' ? 'finished' : 'so far'}</span>${o.shared.length ? `<span class="small muted pf-sub">Ran alongside ${esc(o.shared.join(', '))}: each part counted once</span>` : ''}</td>
 <td class="n" data-label="Parts made">${num(o.made)}</td><td class="n" data-label="Cost">${eur(o.cost)}${shortMissing(o.missing)}</td>
-<td class="n" data-label="Price of those parts">${o.revenue == null ? '<span class="muted">No price</span>' : eur(o.revenue)}</td><td class="n" data-label="Left over">${leftHtml(o)}</td></tr>`);
+<td class="n" data-label="Price of those parts">${o.revenue == null ? noPrice(o) : eur(o.revenue)}</td><td class="n" data-label="Left over">${leftHtml(o)}</td></tr>`);
   show(`${head('', esc(lead), 'What each order cost, from the hours it took and the costs that are known, and what is left of its price. The whole site is on <a href="#/financials">Financials</a>, and each robot on <a href="#/money">Money</a>.')}
 ${needs.length ? `<ul class="rlist pf-needs">${needs.map(n => `<li>${mark('watch')}<span><b>${esc(n.title)}</b><span class="small muted pf-sub">${esc(n.fact)}</span></span><a class="btn secondary" href="${n.href}">${esc(n.next.replace(/\.$/, ''))}</a></li>`).join('')}</ul>` : ''}
 ${lack.length ? `<p class="small pf-note">The money figures still need ${esc(lack.join(', '))}. <a href="#/profit/setup">Fill them in one short form</a></p>` : ''}
@@ -75,7 +77,7 @@ ${missing.length ? `<p class="fsec">Not counted</p><ul class="pf-missing small">
 function orderPage(W, id) {
   const o = W.orders.find(x => x.id === id);
   if (!o) return show(`${head('', 'That order is no longer on the list.', '')}<p><a href="#/profit">Back to the orders</a></p>`);
-  const lead = o.cost == null ? o.why : `${num(o.made)} parts ${o.status === 'done' ? 'made' : 'so far'} cost ${eur(o.cost)}, ${eur2(o.perPart)} a part${o.left == null ? '. There is no price to compare that with.' : o.left < 0 ? `. That is ${eur(-o.left)} more than their price.` : `, leaving ${o.missing.length ? 'at most ' : ''}${eur(o.left)}.`}`;
+  const lead = o.cost == null ? o.why : `${num(o.made)} parts ${o.status === 'done' ? 'made' : 'so far'} cost ${eur(o.cost)}, ${eur2(o.perPart)} a part${o.left == null ? o.noPrice === 'role' ? '. An owner or a manager sees its price.' : o.noPrice ? '. Its price could not be read just now.' : '. There is no price to compare that with.' : o.left < 0 ? `. That is ${eur(-o.left)} more than their price.` : `, leaving ${o.missing.length ? 'at most ' : ''}${eur(o.left)}.`}`;
   const lines = o.lines.map(l => `<tr><td data-label="Cost"><b>${esc(l.label)}</b></td><td data-label="How it is worked out">${esc(l.working)}</td><td data-label="Kind">${basis(l.basis)}</td><td class="n" data-label="Amount">${eur(l.eur)}</td></tr>`);
   show(`${head('', esc(lead), '')}
 <p class="pback"><a href="#/profit">All orders</a></p><h2>${esc(o.name)}</h2>
@@ -93,10 +95,10 @@ ${o.missing.length ? `<p class="fsec">Not counted</p><ul class="pf-missing">${o.
 function partsTab(W) {
   const products = byProduct(W.orders), lines = byLine(W.orders, W.lines);
   const lead = partsLead(products);
-  const leftCell = g => g.left == null ? '<span class="muted">No price</span>' : g.left < 0 ? `<span class="status watch">${mark('watch')}${eur(-g.left)} short</span>` : eur(g.left);
+  const leftCell = g => g.left == null ? noPrice(g) : g.left < 0 ? `<span class="status watch">${mark('watch')}${eur(-g.left)} short</span>` : eur(g.left);
   const rows = products.map(p => { const price = W.orders.find(o => p.ids.includes(o.id))?.price;
     return `<tr><td data-label="Part"><b>${esc(p.name)}</b><span class="small muted pf-sub">${p.orders === 1 ? '1 order' : `${p.orders} orders`}, ${num(p.made)} made</span></td><td class="n" data-label="Cost a part">${eur2(p.cost / p.made)}</td>
-<td class="n" data-label="Least to charge"><b>${p.missing.length ? 'At least ' : ''}${eur2(floorPrice(p))}</b></td><td class="n" data-label="Price now">${price == null ? '<span class="muted">None</span>' : eur2(price)}</td><td class="n" data-label="Left over">${leftCell(p)}</td></tr>`; });
+<td class="n" data-label="Least to charge"><b>${p.missing.length ? 'At least ' : ''}${eur2(floorPrice(p))}</b></td><td class="n" data-label="Price now">${price == null ? p.noPrice ? noPrice(p) : '<span class="muted">None</span>' : eur2(price)}</td><td class="n" data-label="Left over">${leftCell(p)}</td></tr>`; });
   show(`${head('parts', esc(lead), 'By part, from the orders that have been costed. The least to charge is what the counted costs came to for each part made.')}
 ${products.length ? table(['Part', '#Cost a part', '#Least to charge', '#Price now', '#Left over'], rows) : '<div class="empty"><b>No part has been costed.</b> <a href="#/profit">See the orders</a></div>'}
 ${products.some(p => p.missing.length) ? `<p class="small muted">Not counted for some parts: ${esc([...new Set(products.flatMap(p => p.missing))].map(m => m.replace(/^./, c => c.toLowerCase())).join('; '))}. The least to charge leaves no room for profit or for scrap.</p>` : '<p class="small muted">The least to charge leaves no room for profit or for scrap.</p>'}

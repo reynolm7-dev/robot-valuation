@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clean, stage, sums, lacks, save, move, accept, draftLines, stateOf, attention } from './quote.mjs';
+import { clean, stage, sums, lacks, save, move, accept, agreedPrice, draftLines, stateOf, attention } from './quote.mjs';
 import * as D from './drawing.mjs';
 const date = '2026-12-31', L = (kind, cents, more = {}) => ({ kind, what: kind, cents, basis: 'estimated', source: 'Typed', date, drawing: 'BR-12 rev C', ...more });
 const full = { customer: 'Acme', name: 'Bracket', qty: 200, drawing: 'BR-12 rev C', delivery: '2027-02-01', valid: '2027-01-20', each: 450, lines: [L('material', 30000), L('machine', 20000), L('labour', 10000)] };
@@ -32,7 +32,7 @@ test('accepted once, it becomes one order; past its date it does not', () => {
   let q = save([], 'q', 0, full, who); for (const to of ['awaiting', 'approved', 'sent']) q = move(q, 'q', 1, to, null, who);
   assert.equal(stateOf(q[0], '2027-01-21'), 'expired'); assert.throws(() => accept(q, [], 'q', 1, { robot: 'r', start: 's' }, { ...who, today: '2027-01-21' }), /valid until 2027-01-20/);
   const a = accept(q, [], 'q', 1, { robot: 'r', start: 's' }, who);
-  assert.deepEqual(a.order, { id: 'q1', name: 'Bracket', customer: 'Acme', qty: 200, robot: 'r', start: 's', due: '2027-02-01', quote: { id: 'q', number: 1, version: 1, each: 450, drawing: 'BR-12 rev C' } });
+  assert.deepEqual(a.order, { id: 'q1', name: 'Bracket', customer: 'Acme', qty: 200, robot: 'r', start: 's', due: '2027-02-01', quote: { id: 'q', number: 1, version: 1, drawing: 'BR-12 rev C' } });
   assert.equal(accept(a.quotes, [a.order], 'q', 1, { robot: 'r', start: 's' }, who).order, null); assert.throws(() => save(a.quotes, 'q', 1, full, who), /accepted, so it can not be changed/);
 });
 test('a first draft says where each cost comes from, and what the factory has not entered stays not known', () => {
@@ -46,6 +46,14 @@ test('a first draft says where each cost comes from, and what the factory has no
   assert.ok(draftLines({ part: null, qty: 1, date }).every(l => l.cents === null));
 });
 
+test('the agreed price is read from the accepted version of the quote, and is never guessed', () => {
+  const v = (version, each) => ({ version, body: { each } }), quotes = [{ id: 'q', versions: [v(3, 900), v(2, 450)] }], job = { id: 'q1', quote: { id: 'q', version: 2 } };
+  assert.deepEqual(agreedPrice(job, quotes), { each: 450, why: null }, 'the version that was accepted, not the newest');
+  assert.deepEqual(agreedPrice({ id: 'a' }, quotes), { each: null, why: 'none' });
+  for (const l of [null, undefined, [], [{ id: 'q', versions: [v(3, 900)] }], [{ id: 'q', versions: [v(2, null)] }]]) assert.deepEqual(agreedPrice(job, l), { each: null, why: 'unread' });
+  assert.deepEqual(agreedPrice(job, quotes, false), { each: null, why: 'role' }, 'someone who may not see it, whatever is held');
+  assert.deepEqual(agreedPrice({ ...job, quote: { ...job.quote, each: 1 } }, null), { each: null, why: 'unread' }, 'a copy left on an older order is not used');
+});
 test('the inbox is given the quotes that wait for approval, by version, and no others', () => {
   let l = save([], 'a', 0, full, who); l = save(l, 'b', 0, { ...full, name: 'Plate', qty: 1200 }, who);
   assert.deepEqual(attention(l), []);

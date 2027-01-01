@@ -10,7 +10,7 @@ import { stepHtml } from './work-page.js';
 import { loadRecords, recordsOf } from './records.js';
 import { loadDrawings } from './drawings.js';
 import { loadQuote } from './quotes.js';
-import { KINDS as MONEY, figures } from './needs-profit.js';
+import { KINDS as MONEY, load as prices, figures } from './needs-profit.js';
 import { canPlan } from './plans.js';
 import { orderSteps, nameAt } from './stepwork-text.js';
 import { nextStep, mayApprove, BOSS } from './limit.js';
@@ -45,7 +45,7 @@ export async function jobPage(id, tab = '') {
   if (!TABS.some(([k]) => k === tab)) tab = '';
   const [[items, moves], [customers], drawings] = await still(Promise.all([read('item', 'stock-move'), read('customer'), kept() ? loadDrawings(state.data).catch(() => null) : []]));
   const quote = tab === 'commercial' || tab === 'costs' ? await still(quoteOf(row.job)) : null;
-  if (tab === 'costs' && kept()) await still(loadRecords(state.data, MONEY).catch(() => { rec.noMoney = true; }));
+  if (tab === 'costs' && kept()) await still(Promise.all([loadRecords(state.data, MONEY).catch(() => { rec.noMoney = true; }), prices(state.data)]));
   if (location.hash !== here) return;
   const X = look(rec, id, { items, moves, customers, drawings, quote });
   const again = () => jobPage(id, tab), frame = body => shell(X, tab, body, again);
@@ -116,9 +116,9 @@ ${kept() ? `<h2>Where it came from</h2>${facts([['Drawing', drawingHtml(X)], ['M
 
 const priced = X => mayApprove() ? null : `<p>${BOSS.replace('does this', 'of this site sees prices and costs')}</p>`;
 function commercial(X, frame) {
-  const { job, quote, owner, p } = X, each = job.quote?.each != null ? job.quote.each / 100 : null, from = job.quote && `<a href="#/orders/quotes/${enc(job.quote.id)}">Quote ${num(job.quote.number)}, version ${num(job.quote.version)}</a>`;
+  const { job, quote, owner, p } = X, each = quote.body?.each != null ? quote.body.each / 100 : null, none = quote.why === 'unread' ? UNREAD : NONE, from = job.quote && `<a href="#/orders/quotes/${enc(job.quote.id)}">Quote ${num(job.quote.number)}, version ${num(job.quote.version)}</a>`;
   frame(`${facts([['Customer', owner ? `<a href="#/customers/${enc(owner.id)}">${esc(owner.name)}</a>` : esc(job.customer) || NONE], ['Promised date', p.due ? esc(dayOf(p.due)) : 'None'], ['Terms', owner ? esc(owner.terms) || NONE : X.customers === null ? UNREAD : NONE], ['Quote', from && mayApprove() ? from : job.quote ? `Quote ${num(job.quote.number)}, version ${num(job.quote.version)}` : 'Not from a quote'],
-    mayApprove() && ['Price each', each != null ? euro(each) : NONE], mayApprove() && ['Price for the order', each != null ? euro(each * +job.qty) : NONE]])}
+    mayApprove() && ['Price each', each != null ? euro(each) : none], mayApprove() && ['Price for the order', each != null ? euro(each * +job.qty) : none]])}
 ${priced(X) || ''}${quote.why === 'unread' ? '<p>The quote could not be read just now. Reload to try again.</p>' : quote.body && quote.q.versions.length > 1 ? `<p class="small">That quote has ${num(quote.q.versions.length)} versions. This order is from version ${num(job.quote.version)}.</p>` : ''}
 ${job.customer && !owner && X.customers?.length ? `<p class="small">${esc(job.customer)} is not a customer yet. <a href="#/customers/bring">See names like this</a></p>` : ''}`);
 }
@@ -166,17 +166,17 @@ ${checks.list.length ? table(['Checked', 'Batch', '#Good', '#Scrap', '#To rework
 }
 
 function costs(X, frame) {
-  const { job, quote, p, made } = X, no = priced(X);
+  const { job, quote, p, made } = X, no = priced(X), noQuote = quote.why === 'unread' ? UNREAD : '<span class="muted">No quote</span>';
   if (no) return frame(no);
   if (X.g.rec.noMoney) return frame('<p>Costs could not be read just now. Reload to try again.</p>');
   const o = figures().orders.find(k => k.id === job.id), over = X.stage.at >= 6, short = over && made.made < +job.qty;
   const price = o?.price != null ? o.price * (short ? made.made : +job.qty) : null, R = costRows({ quote: quote.body || null, cost: o?.cost == null ? null : o, price, over }), cell = (v, f = euro) => v == null ? NONE : f(v);
-  const why = !over ? 'It is not made yet, so what is left of its price is not final.' : price == null ? 'It has no price, so there is nothing to compare its costs with.' : R.lacking.length ? `There is no final margin, because ${andList(R.lacking.map(l => l.toLowerCase()))} ${s(R.lacking.length, 'is', 'are')} not recorded.` : o?.cost == null ? o?.why || 'Its costs can\'t be worked out.' : '';
+  const why = !over ? 'It is not made yet, so what is left of its price is not final.' : price == null ? o?.noPrice ? 'Its price is on a quote that could not be read just now.' : 'It has no price, so there is nothing to compare its costs with.' : R.lacking.length ? `There is no final margin, because ${andList(R.lacking.map(l => l.toLowerCase()))} ${s(R.lacking.length, 'is', 'are')} not recorded.` : o?.cost == null ? o?.why || 'Its costs can\'t be worked out.' : '';
   frame(`<p class="jb-margin">${R.left == null ? esc(why) : `${euro(R.left)} is left of its price, ${Math.round(R.left / price * 100)}%.${R.small.length ? ` Not counted, as small in the quote: ${esc(andList(R.small).toLowerCase())}.` : ''}`}</p>
 ${quote.why === 'unread' ? '<p>The quote could not be read just now, so what was quoted is not shown.</p>' : ''}
-${table(['Cost', '#Quoted', '#Actual', '#Difference'], [...R.rows.map(r => [`<b>${esc(r.label)}</b>${r.working.length ? `<span class="small muted od-sub">${esc(r.working.join(' '))}</span>` : ''}`, r.quoted == null && !r.asked ? '<span class="muted">Not in the quote</span>' : quote.body ? cell(r.quoted) : '<span class="muted">No quote</span>', cell(r.actual), r.diff == null ? '<span class="muted">Not known</span>' : r.diff === 0 ? 'None' : `${euro(Math.abs(r.diff))} ${r.diff > 0 ? 'more' : 'less'}`]),
-    ['<b>All costs</b>', quote.body ? cell(R.quoted) : '<span class="muted">No quote</span>', R.actual == null ? '<span class="muted">Not complete</span>' : euro(R.actual), ''],
-    ['<b>Price</b>', quote.body && quote.body.each != null ? euro(quote.body.each * quote.body.qty / 100) : '<span class="muted">No quote</span>', cell(price), '']])}
+${table(['Cost', '#Quoted', '#Actual', '#Difference'], [...R.rows.map(r => [`<b>${esc(r.label)}</b>${r.working.length ? `<span class="small muted od-sub">${esc(r.working.join(' '))}</span>` : ''}`, r.quoted == null && !r.asked ? '<span class="muted">Not in the quote</span>' : quote.body ? cell(r.quoted) : noQuote, cell(r.actual), r.diff == null ? '<span class="muted">Not known</span>' : r.diff === 0 ? 'None' : `${euro(Math.abs(r.diff))} ${r.diff > 0 ? 'more' : 'less'}`]),
+    ['<b>All costs</b>', quote.body ? cell(R.quoted) : noQuote, R.actual == null ? '<span class="muted">Not complete</span>' : euro(R.actual), ''],
+    ['<b>Price</b>', quote.body && quote.body.each != null ? euro(quote.body.each * quote.body.qty / 100) : noQuote, price == null && o?.noPrice ? UNREAD : cell(price), '']])}
 ${o?.missing?.length ? `<h2>Not counted</h2><ul>${o.missing.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
 <p class="small muted">Actual costs are for the ${num(o?.made ?? made.made)} parts costed so far. Overhead is wages, rent and the factory's other costs, shared out by the hour. Nobody records their own hours on a job, so labour has no actual. Nothing here is an amount ordered, budgeted or planned: those aren't kept for a job yet.</p>
 <p><a href="#/profit/order/${enc(job.id)}">See how each cost is worked out in Profit</a></p>`);

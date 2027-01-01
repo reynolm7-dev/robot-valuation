@@ -218,13 +218,30 @@ begin
   if jsonb_array_length(v_jobs) >= 30 then raise exception 'there are 30 orders on the list: take a finished one off first' using errcode = '54000'; end if;
   v_job := 'q' || v_q.number;
   update public.monitor_sites s set settings = jsonb_set(s.settings, '{jobs}', jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('id', v_job, 'name', b -> 'name', 'customer', b -> 'customer', 'part', b -> 'part',
-    'qty', b -> 'qty', 'robot', p_robot, 'start', p_start, 'due', b -> 'delivery', 'quote', jsonb_build_object('id', p_id, 'number', v_q.number, 'version', v_q.version, 'each', b -> 'each', 'drawing', b -> 'drawing')))) || v_jobs) where s.id = p_site;
+    'qty', b -> 'qty', 'robot', p_robot, 'start', p_start, 'due', b -> 'delivery', 'quote', jsonb_build_object('id', p_id, 'number', v_q.number, 'version', v_q.version, 'drawing', b -> 'drawing')))) || v_jobs) where s.id = p_site;
   update public.monitor_quotes q set state = 'accepted', job = v_job, at = clock_timestamp() where q.site_id = p_site and q.id = p_id;
   insert into public.monitor_quote_events (site_id, quote, version, state, who, user_id) values (p_site, p_id, p_version, 'accepted', public.monitor_member_name(), auth.uid());
   return jsonb_build_object('job', v_job);
 end $$;
 revoke all on function public.monitor_accept_quote(uuid, text, int, text, text) from public, anon;
 grant execute on function public.monitor_accept_quote(uuid, text, int, text, text) to authenticated;
+
+-- The price agreed stays in the quote, which only an owner or a manager may read: every member can read the settings. It is taken off an
+-- order whoever writes the list: an older page still open, an API key, a file. The rest of the list is kept as it came. undo-price.sql is the way back.
+create or replace function public.monitor_no_price() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if jsonb_typeof(new.settings -> 'jobs') = 'array' then
+    new.settings := jsonb_set(new.settings, '{jobs}', coalesce((select jsonb_agg(case when jsonb_typeof(j -> 'quote') = 'object' then jsonb_set(j, '{quote}', (j -> 'quote') - 'each') else j end order by n)
+      from jsonb_array_elements(new.settings -> 'jobs') with ordinality t(j, n)), '[]'));
+  end if;
+  return new;
+end $$;
+revoke all on function public.monitor_no_price() from public, anon, authenticated;
+drop trigger if exists monitor_no_price on public.monitor_sites;
+create trigger monitor_no_price before insert or update of settings on public.monitor_sites
+  for each row when (jsonb_path_exists(new.settings, '$.jobs[*].quote.each')) execute function public.monitor_no_price();
+update public.monitor_sites set settings = settings where jsonb_path_exists(settings, '$.jobs[*].quote.each');
 
 -- Every quote with its newest version; given one, all of its versions and every step taken with it.
 create or replace function public.monitor_list_quotes(p_site uuid, p_id text default null) returns jsonb

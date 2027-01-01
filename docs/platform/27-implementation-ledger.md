@@ -355,14 +355,14 @@ MSR-004 (sharing) and MSR-014 (what George may show) stay partial: this slice de
 
 ## Slice 15: customers
 
-Design: [29-customers-design.md](29-customers-design.md). Live 1 january 2027, in the demos. A real site gets it only once it can keep records.
+Design: [29-customers-design.md](29-customers-design.md). Live 1 January 2027, in the demos. A real site gets it only once it can keep records.
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
 | UX-CU-1: two spellings become one customer once a person confirms it | UI-03 §3 | `monitor/customers.mjs`, `supabase/customers.sql`, `site/app/customers-page.js` | `monitor/customers.test.mjs`, `supabase/tests/customers-same.mjs`, `tools/checks/pages/customers.cjs` | Verified on test data |
 | UX-CU-2: "sent on time" matches the orders behind it, and opens them | UI-03 §3 | the same | the same | Verified on test data |
 | UX-CU-3: no percentage with four finished orders | UI-03 §3 | the same | the same | Verified on test data |
-| UX-CU-4: no price for someone without access to costs, on the page, in the record or in an export | UI-03 §3 | Quotes tab, filled only from `monitor_list_quotes`, which the database opens to owners and managers | `customers.cjs`, as a technician; `supabase/tests/team.test.sql` | Partial: no price on the page or in the record, and the page has no export. The agreed price is also kept with the order in the site's settings, which every member can read by a request made by hand |
+| UX-CU-4: no price for someone without access to costs, on the page, in the record or in an export | UI-03 §3 | Quotes tab, filled only from `monitor_list_quotes`, which the database opens to owners and managers | `customers.cjs`, as a technician; `supabase/tests/team.test.sql`; slice 17 | Partial: no price on the page or in the record, and the page has no export. The agreed price is off the order since slice 17, on the work branch. Any member can still read a part's own price, the factory's costs and its leases |
 
 **Evidence:** the demo's rules and the database's agree on every request in `customers-same.mjs`. `customers.cjs` runs in a demo and on a pretend site, as owner, manager, technician and viewer, at 375, 768 and 1,440 px.
 
@@ -374,7 +374,7 @@ Design: [29-customers-design.md](29-customers-design.md). Live 1 january 2027, i
 
 ## Slice 16: the job record
 
-Design: [30-job-record-design.md](30-job-record-design.md). Live 1 january 2027.
+Design: [30-job-record-design.md](30-job-record-design.md). Live 1 January 2027.
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
@@ -392,8 +392,21 @@ Design: [30-job-record-design.md](30-job-record-design.md). Live 1 january 2027.
 - Two orders running at one cell at once count the same parts, as before.
 - No signed-in member has used it.
 
+## Slice 17: the agreed price stays in the quote (UX-CU-4, work branch, not live)
+
+An accepted quote used to copy its price onto the order, in the site's settings, which every member can read. Now the order names the quote and its version, and the price is read from there. The database opens quotes to owners and managers alone.
+
+- `supabase/quotes.sql`: `monitor_accept_quote` writes no price. `monitor_no_price` takes one off any order, whoever saves the list: a page still open from before, an API key or a file. Orders saved earlier are cleaned once. `supabase/undo-price.sql` is the way back.
+- `agreedPrice` in `monitor/quote.mjs` is the one place that finds it. `costOrders` in `monitor/profit.mjs` never puts a part's own price in its place.
+- Profit, Business overview, the job's Commercial and Costs tabs and the quote's page say who sees the price, or that it could not be read, and never that there is none.
+
+**Evidence, on test data:** `supabase/tests/price.test.sql` (a technician and a viewer find no price, an older page's list is cleaned, accepted twice is one order, and the way back both ways), `quote-same.mjs`, `quote.test.mjs`, `profit.test.mjs`, and `jobrecord.cjs` as owner, manager, technician and viewer, and with the quotes refused to load.
+
+**Gaps**
+- A part's own price, the factory's costs by month and its leases are records, and every member can read those. They go with the next slice, as who sees what.
+
 ## Next step
 
-1. Move the agreed price out of the site's settings (UX-CU-4).
-2. Then the right person at each step, with the menus and the inbox's first view by role (UX-WS-5, UX-IN-7).
+1. Put slice 17 live, with a yes of its own: the database first, then the site.
+2. Then the right person at each step, with the menus and the inbox's first view by role (UX-WS-5, UX-IN-7), and who may read part prices, factory costs and leases (the rest of UX-CU-4).
 3. Five people who have not seen Halberd try the Overview (UX-OV-5).

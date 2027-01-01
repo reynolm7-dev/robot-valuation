@@ -54,6 +54,17 @@ test('profit shows only where there is a price: the part\'s, or else the value o
   assert.equal(s.revenue, 400); assert.equal(s.priceFrom, 'setting');
 });
 
+test('an order from a quote has the price on that quote, and no other when it can\'t be seen', () => {
+  const quoted = { ...order, job: { ...job, quote: { id: 'q', number: 1, version: 1, each: 99900 } } }, quotes = [{ id: 'q', versions: [{ version: 1, body: { each: 700 } }] }], of = more => costOrders([quoted], ctx({ eurPerPart: 4, ...more }))[0];
+  const o = of({ quotes }); assert.deepEqual([o.price, o.priceFrom, o.revenue, o.noPrice], [7, 'quote', 700, null]);
+  for (const [more, why] of [[{ quotes: null }, 'unread'], [{}, 'unread'], [{ quotes, seesPrices: false }, 'role']]) {
+    const x = of(more); assert.deepEqual([x.price, x.priceFrom, x.revenue, x.left, x.noPrice], [null, null, null, null, why]); assert.ok(x.cost > 0, 'its cost is still known');
+    assert.equal(byProduct([x])[0].noPrice, why); assert.deepEqual(attention({ orders: [x], now: 0 }).filter(n => /order:/.test(n.id)), []);
+    const said = partsLead(byProduct([x])); assert.match(said, why === 'role' ? /owner or a manager/ : /could not be read/); assert.doesNotMatch(said, /no price|No part has/, 'a price that is not shown is not called none');
+  }
+  assert.equal(costOrders([order], ctx({ seesPrices: false }))[0].noPrice, null, 'an order with no quote is as ever');
+});
+
 test('material recorded as used replaces only what it names, and waste adds to the use', () => {
   const [o] = costOrders([order], ctx({ moves: [{ order: 'j1', item: 'i1', qty: 300, why: 'used' }, { order: 'j1', item: 'i1', qty: 10, why: 'waste' }, { order: 'j1', item: 'i1', qty: 1000, why: 'received' }] }));
   const m = o.lines.find(l => l.key === 'material'); assert.equal(m.eur, 155); assert.match(m.working, /recorded/);

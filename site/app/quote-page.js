@@ -6,7 +6,7 @@ import { freshRecords, recordsOf, newId } from './records.js';
 import { canQuote, loadQuotes, loadQuote, saveQuote, moveQuote, acceptQuote, localDay, start } from './quotes.js';
 import { loadDrawings, EXAMPLE } from './drawings.js';
 import { stopOf, approvedFor, labelOf, STATES as DRAWN } from './engine/drawing.js';
-import { figures } from './needs-profit.js';
+import { figures, load as prices } from './needs-profit.js';
 import { KINDS, BASIS, STATES, clean, sums, lacks, counts, draftLines } from './engine/quote.js';
 import { monthBefore, monthSpend, monthName } from './engine/profit.js';
 import { resolve } from './engine/customers.js';
@@ -44,6 +44,7 @@ export async function quotePage(sub, given) {
     await freshRecords(data, ['part', 'item', 'cost', 'agreement', 'case', 'stock-move', 'customer']); await loadDrawings(data); g = kit.gatherNow();
     if (sub && sub !== 'new') q = await loadQuote(data, sub, example); else quotes = await loadQuotes(data, example);
   } catch (e) { return location.hash === here && off(/owner or a manager/.test(e.message) ? 'Quotes show costs and prices, so only an owner or a manager of this site can open them.' : 'Quotes could not be read just now. Reload to try again.'); }
+  if (q?.state === 'accepted') await prices(data);
   if (location.hash !== here) return;
   if (sub === 'new') return formView(null);
   if (sub) return q ? oneView(q) : page(`${pageHead({ back: ['#/orders/quotes', 'All quotes'], title: 'Quote not found' })}<p>That quote isn't on this site.</p>`, 'orders');
@@ -80,7 +81,7 @@ function actual(q, b) {
   const said = !o ? 'The order is no longer on the list, so its cost can\'t be worked out.' : o.cost == null ? o.why : null;
   return `<h2>Quoted against actual</h2>${said ? `<p>${esc(said)}</p>` : `<div class="tablewrap"><table class="ftable stack-sm od-table"><thead><tr><th scope="col">For each part</th><th scope="col" class="n">Quoted</th><th scope="col" class="n">So far</th></tr></thead><tbody>
 <tr><td><b>Cost</b><span class="small muted od-sub">${num(o.made)} of ${num(b.qty)} made</span></td><td class="n">${money(Math.round(x.cost / b.qty))}</td><td class="n">${money(Math.round(o.cost / o.made * 100))}</td></tr>
-<tr><td><b>Price</b></td><td class="n">${money(b.each)}</td><td class="n">${money(cents(o.price ?? ''))}</td></tr></tbody></table></div>${o.missing.length ? `<p class="small muted">Not counted in the cost so far: ${esc(o.missing.join('; '))}.</p>` : ''}<p class="small muted">The cost so far is worked out on <a href="#/profit">Profit</a>, from readings and the costs entered there.</p>`}`;
+<tr><td><b>Price</b></td><td class="n">${money(b.each)}</td><td class="n">${o.price == null ? 'Could not be read' : money(cents(o.price))}</td></tr></tbody></table></div>${o.missing.length ? `<p class="small muted">Not counted in the cost so far: ${esc(o.missing.join('; '))}.</p>` : ''}<p class="small muted">The cost so far is worked out on <a href="#/profit">Profit</a>, from readings and the costs entered there.</p>`}`;
 }
 function acceptForm(q, b) {
   const first = g.cells.find(c => partNamed(b.name)?.route?.some(r => r.station === c.serial)) || g.cells[0];

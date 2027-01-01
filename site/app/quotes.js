@@ -3,7 +3,8 @@
 import { rpc } from './api.js';
 import { logActivity, saveList, refreshSite } from './data.js';
 import { myName, state } from './app.js';
-import { save, move, accept, stateOf } from './engine/quote.js';
+import { mayApprove } from './limit.js';
+import { save, move, accept, stateOf, agreedPrice } from './engine/quote.js';
 
 // What a quote started from a customer's page begins with. Read once, by the form.
 export const start = { customer: null, terms: '' };
@@ -28,6 +29,15 @@ export async function heldQuotes(data) {
   if (data.demo) data.quotes ||= read(data) || [];
   else if (canQuote(data)) await loadQuotes(data, null);
   else data.quotes = [];
+}
+// What figures() (needs-profit.js) needs before it can price an order that came from a quote: that quote. Asked for only when an order on the
+// list needs it, by someone who may read quotes, and once however many ask. A failure leaves the price not known.
+let asking = null;
+export async function readPrices(data) {
+  const lacks = () => (data.settings.jobs || []).some(j => j.quote && agreedPrice(j, data.quotes).why);
+  if (!canQuote(data) || !mayApprove(data) || !lacks()) return;
+  if (asking?.data !== data) { const mine = asking = { data, done: heldQuotes(data).catch(() => {}).finally(() => { if (asking === mine) asking = null; }) }; }
+  await asking.done;
 }
 // One quote with all its versions and steps, or null.
 export async function loadQuote(data, id, example) {

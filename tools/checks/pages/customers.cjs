@@ -45,7 +45,7 @@ async function demo(b, width, dark) {
 async function real(b, base, width, role, set = {}) {
   const at = `real ${width} ${role}`, site = await STAGES.trial(), robot = site.hours[0].robot.serial, t = now() - 86400, day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), recs = [], cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey,authorization,content-type,prefer' };
   const job = (id, customer, more = {}) => ({ id, name: `Brackets ${id}`, customer, robot, qty: 500, start: new Date(Date.now() - 864e5).toISOString().slice(0, 16), due: day(5), ...more }), gone = n => ({ finished: { at: t, by: 'Bo' }, sent: { at: t - n * 86400, by: 'Bo' } });
-  site.settings.jobs = [job('a', 'Murphy Ltd', { quote: { id: 'q', number: 1, version: 1, each: 123456 } }), job('b', 'murphy ltd'), ...[1, 2, 3, 4].map(n => job(`s${n}`, 'Murphy Ltd', gone(n)))];
+  site.settings.jobs = [job('a', 'Murphy Ltd', { quote: { id: 'q', number: 1, version: 1 } }), job('b', 'murphy ltd'), ...[1, 2, 3, 4].map(n => job(`s${n}`, 'Murphy Ltd', gone(n)))];
   const quote = { id: 'q1', number: 1, version: 1, state: 'sent', versions: [{ version: 1, body: { customer: 'Murphy Ltd', name: 'Brackets', qty: 10, each: 98765, lines: [], valid: day(9) } }] };
   const x = await open(b, width, false, async c => { const row = await signIn(c, site, { team: { role } });
     const rpc = (name, fn) => c.route(`**/rpc/${name}`, r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors }); const [status, body] = fn(r.request().postDataJSON() || {}); return r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); });

@@ -10,7 +10,7 @@ Rules:
 - Order cost = robot time + material (the part's recipe times parts made; `used` moves replace it for the items they
   name, `waste` moves add) + the month's costs other than materials, shared over the cells' planned hours in a month.
   Missing ones go in `missing`, a blank field of an entered month included.
-- Price: the part's, else `eurPerPart` from Settings. No price, no profit, and say there is none to compare with.
+- Price: for an order from a quote, the one on that quote or none (`noPrice` says why). For any other order the part's, else `eurPerPart` from Settings. No price, no profit, and say there is none to compare with.
 - "Add a month" starts at the first month not entered. A field left as drawn changes nothing kept (`monthRecord`).
 - Next robot: a full week of readings first, measured to the site's last reading, never to today; one robot under three
   weeks has one case; a robot left out is named. No payback or headline until

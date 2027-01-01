@@ -38,20 +38,29 @@ async function demo(b, factory, width, dark) {
   ok(!x.errs.length, `${at}: no errors`, x.errs.join(' | ')); await x.c.close();
 }
 async function real(b, base, width, role, set = {}) {
-  const at = `real ${width} ${role}${set.noRead ? ' unread' : ''}`, site = await STAGES.trial(), robot = site.hours[0].robot.serial, now = Math.floor(Date.now() / 1000), cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey,authorization,content-type,prefer' };
+  const at = `real ${width} ${role}${set.noRead ? ' unread' : set.noQuotes ? ' no quotes' : ''}`, site = await STAGES.trial(), robot = site.hours[0].robot.serial, now = Math.floor(Date.now() / 1000), cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'apikey,authorization,content-type,prefer' };
   const iso = n => new Date(Date.now() + n * 864e5).toISOString(), L = (kind, cents) => ({ kind, what: '', cents, currency: 'EUR', basis: 'estimated', source: 'Typed', date: iso(-20).slice(0, 10), drawing: 'BR-1, revision B' });
-  site.settings.jobs = [{ id: 'q1', name: 'Brackets', customer: 'Murphy Ltd', qty: 20, robot, start: iso(-3).slice(0, 16), due: iso(2).slice(0, 10), finished: { at: now - 3600, by: 'Bo' }, quote: { id: 'x', number: 1, version: 1, each: 98765, drawing: 'BR-1, revision B' } }, { id: 'old', name: 'Brackets', customer: 'Murphy Ltd', qty: 9000000, robot, start: iso(3).slice(0, 16), due: iso(-9).slice(0, 10) }];
+  site.settings.jobs = [{ id: 'q1', name: 'Brackets', customer: 'Murphy Ltd', qty: 20, robot, start: iso(-3).slice(0, 16), due: iso(2).slice(0, 10), finished: { at: now - 3600, by: 'Bo' }, quote: { id: 'x', number: 1, version: 1, drawing: 'BR-1, revision B' } }, { id: 'old', name: 'Brackets', customer: 'Murphy Ltd', qty: 9000000, robot, start: iso(3).slice(0, 16), due: iso(-9).slice(0, 10) }];
   const body = { customer: 'Murphy Ltd', name: 'Brackets', part: 'part-b', qty: 20, drawing: 'BR-1, revision B', each: 98765, valid: iso(9).slice(0, 10), lines: [L('material', 400000), L('machine', 300000), L('labour', 250000)] };
   const recs = [{ kind: 'part', id: 'part-b', body: { name: 'Brackets', route: [{ station: robot, minutes: 1 }], material: [{ item: 'bar', qty: 2 }], price: 5 }, at: now, rev: 1 }, { kind: 'item', id: 'bar', body: { name: 'Bar', unit: 'm', cost: 3 }, at: now, rev: 1 },
     { kind: 'inspection', id: 'i1', body: { order: 'q1', good: 9, scrap: 1, batch: 'Lot 5' }, by: 'Bo', at: now, rev: 1 }, { kind: 'customer', id: 'm', body: { name: 'Murphy Ltd', names: ['Murphy Ltd'], terms: '30 days' }, at: now, rev: 1 }];
   const x = await open(b, width, false, async c => { const row = await signIn(c, site, { team: { role } });
     const rpc = (name, fn) => c.route(`**/rpc/${name}`, r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors }); const [status, out] = fn(r.request().postDataJSON() || {}); return r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(out) }); });
     await rpc('monitor_list_records', q => set.noRead ? [500, { message: 'no' }] : [200, recs.filter(r => q.p_kinds.includes(r.kind))]);
-    await rpc('monitor_list_quotes', () => ['owner', 'manager'].includes(role) && !set.noRead ? [200, [{ id: 'x', number: 1, version: 2, state: 'accepted', job: 'q1', versions: [{ version: 2, body: { ...body, each: 1 } }, { version: 1, body }] }]] : [403, { message: 'no' }]);
+    await rpc('monitor_list_quotes', () => ['owner', 'manager'].includes(role) && !set.noRead && !set.noQuotes ? [200, [{ id: 'x', number: 1, version: 2, state: 'accepted', job: 'q1', versions: [{ version: 2, body: { ...body, each: 1 } }, { version: 1, body }] }]] : [403, { message: 'no' }]);
     await rpc('monitor_list_plan', () => set.noRead ? [500, {}] : [200, { plans: [], reservations: [] }]); await rpc('monitor_list_steps', () => [200, []]);
     await rpc('monitor_list_drawings', () => set.noRead ? [500, {}] : [200, [{ id: 'd1', number: 'BR-1', version: 2, revisions: [{ n: 2, rev: 'B', name: 'Bracket', part: 'part-b', state: 'approved' }], events: [] }]]); return row; });
   const { p, go, looks } = x; await p.goto(`${base}app/#/job/q1`); await p.waitForSelector('.jb-stages', { timeout: 30000 }); await p.waitForTimeout(400);
-  const all = {}; for (const t of TABS) { await go('q1', t); all[t] = await p.locator('#page').innerHTML(); all[`${t}!`] = await x.text(); await looks(at, `${role}${set.noRead ? ' unread' : ''} ${t || 'overview'}`); }
+  const all = {}; for (const t of TABS) { await go('q1', t); all[t] = await p.locator('#page').innerHTML(); all[`${t}!`] = await x.text(); await looks(at, `${role}${set.noRead ? ' unread' : set.noQuotes ? ' no quotes' : ''} ${t || 'overview'}`); }
+  // The agreed price everywhere Profit uses it. The part has a price of its own, €5, which must never stand in for it.
+  for (const h of set.noRead ? [] : ['#/profit', '#/profit/order/q1', '#/profit/parts', '#/business']) {
+    await p.evaluate(h => { location.hash = h; }, h); await p.waitForFunction(h => location.hash === h && /Profit|Business overview/.test(document.querySelector('#page h1')?.textContent || '') && !document.querySelector('#page [aria-busy=true]'), h); await p.waitForTimeout(500);
+    const t = all[`${h}!`] = (await x.text()).replace(/\s+/g, ' '); await looks(at, `${role}${set.noQuotes ? ' no quotes' : ''} ${h.slice(2).replace(/\//g, ' ')}`);
+    if (set.noQuotes) ok(/could not be read/i.test(t) && !/No price|no price/.test(t) && !/€5\.00/.test(t), `${at}: ${h} says the price could not be read`, t.slice(0, 700));
+    else if (['owner', 'manager'].includes(role)) ok(/987\.65|€\d{1,3},\d{3}/.test(t) && !/No price|sees this|could not be read/i.test(t), `${at}: ${h} has the price on the quote`, t.slice(0, 700));
+    else ok(/An owner or a manager sees/.test(t) && !/No price|no price/.test(t) && !/€5\.00/.test(t), `${at}: ${h} says who sees the price`, t.slice(0, 700));
+  }
+  if (set.noQuotes) { ok(/could not be read/.test(all['costs!']) && /could not be read/i.test(all['commercial!']) && !/No quote|It has no price/.test(all['costs!']), `${at}: the job says so too`, all['costs!'].slice(0, 600)); await x.c.close(); return; }
   const said = Object.values(all).join('\n'), price = /987[.,]65|98765|19,753|4,000\.00/, boss = role !== 'technician' && role !== 'viewer';
   if (set.noRead) { ok(/could not be read/i.test(all['quality!']) && /could not be read/i.test(all['materials!']) && /could not be read/i.test(all['!']) && /could not be read/i.test(all['costs!']), `${at}: what can't be read says so, and is not called none`); return x.c.close(); }
   ok(price.test(said) === boss, `${at}: ${boss ? 'sees prices and costs' : 'sees no price on any tab'}`);
@@ -66,7 +75,7 @@ async function real(b, base, width, role, set = {}) {
   const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };
   const srv = createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; if (!f.startsWith(path.join(ROOT, DIR) + path.sep) || !existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }).end(readFileSync(f)); });
   await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/${DIR}/`;
-  const runs = [() => demo(b, '1', 1440), () => demo(b, 'packing', 375), () => demo(b, 'mixed', 768, true), () => real(b, base, 1440, 'owner'), () => real(b, base, 375, 'technician'), () => real(b, base, 768, 'viewer'), () => real(b, base, 768, 'owner', { noRead: true })];
+  const runs = [() => demo(b, '1', 1440), () => demo(b, 'packing', 375), () => demo(b, 'mixed', 768, true), () => real(b, base, 1440, 'owner'), () => real(b, base, 375, 'technician'), () => real(b, base, 768, 'viewer'), () => real(b, base, 768, 'owner', { noRead: true }), () => real(b, base, 1440, 'manager'), () => real(b, base, 390, 'owner', { noQuotes: true })];
   for (let i = 0; i < runs.length; i += 3) await Promise.all(runs.slice(i, i + 3).map(f => f().catch(e => ok(false, 'went to the end', e.stack.split('\n').filter(l => /Error|jobrecord/.test(l)).slice(0, 3).join(' ')))));
   await b.close(); srv.close(); for (const d of [DIR, `${DIR}-brand-kit`]) rmSync(path.join(ROOT, d), { recursive: true, force: true }); console.log(bad ? `job record: ${bad} failed` : 'job record: all fine'); process.exit(bad ? 1 : 0);
 })();

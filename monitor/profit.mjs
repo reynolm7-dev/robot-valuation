@@ -9,6 +9,7 @@
 import { plannedAt, shiftsFor } from './shifts.mjs';
 import { measured } from './money.mjs';
 import { cycleStarts } from './business.mjs';
+import { agreedPrice } from './quote.mjs';
 
 const HOUR = 3600, DAY = 86400;
 const start = h => h.from ?? Date.parse(h.periodFrom) / 1000;
@@ -104,11 +105,13 @@ export function shareParts(orders, robots, partsPerCycle = 1, now = 0) {
 
 // orders: [{ job, made, status, from, to }] (to: when the last part was counted, or now for one still running).
 // ctx: { robots: [{ serial, name, hours, cfg, line }] in line order, rates: { [serial]: { perHour, typical } }, parts, items,
+//        quotes (the site's, or null when not read), seesPrices: whether this person may see what a customer agreed,
 //        moves (stock-move records), months (cost records), cellHoursAMonth, eurPerPart, stations: { [id]: name } }
 // Returns one for each order: { id, name, made, lines: [{ key, label, eur, basis, working }], cost, missing, price,
-// priceFrom, revenue, left, perPart, planned, running }. cost is null where the order can't be costed, and why says why.
+// priceFrom, noPrice, revenue, left, perPart, planned, running }. cost is null where the order can't be costed, and why says why.
+// noPrice: 'role' or 'unread' when a price was agreed and can't be shown. No other price stands in for it.
 export function costOrders(orders, ctx) {
-  const { robots, rates, parts = [], items = [], moves = [], months = [], cellHoursAMonth = 0, eurPerPart = null, stations = {} } = ctx;
+  const { robots, rates, parts = [], items = [], moves = [], months = [], cellHoursAMonth = 0, eurPerPart = null, stations = {}, quotes = null, seesPrices = true } = ctx;
   // An order still running on a robot that has stopped sending is counted up to its last reading, and says so.
   const list = orders.map(o => {
     const own = ownOf(o.job, robots), seen = own ? lastHour(own) : -Infinity, silent = o.status !== 'done' && o.to - seen > SILENT;
@@ -121,9 +124,9 @@ export function costOrders(orders, ctx) {
   }
   return list.map(o => {
     const { job, part, made } = o, own = robots.find(r => r.serial === job.robot) || robots.at(-1);
-    const quoted = num(job.quote?.each) / 100, price = quoted || num(part?.price) || num(eurPerPart) || null;   // what the customer agreed comes first
+    const deal = agreedPrice(job, quotes, seesPrices), quoted = job.quote ? num(deal.each) / 100 : 0, price = job.quote ? quoted || null : num(part?.price) || num(eurPerPart) || null;
     const out = { id: job.id, job, name: part?.name && job.part === part.id ? part.name : job.name, part, made, status: o.status, from: o.from, to: o.to, line: own?.line || null,
-      price, priceFrom: quoted ? 'quote' : num(part?.price) ? 'part' : price ? 'setting' : null, lines: [], missing: [], cost: null, revenue: null, left: null, perPart: null, planned: 0, running: 0 };
+      price, noPrice: job.quote && !quoted ? deal.why : null, priceFrom: job.quote ? quoted ? 'quote' : null : num(part?.price) ? 'part' : price ? 'setting' : null, lines: [], missing: [], cost: null, revenue: null, left: null, perPart: null, planned: 0, running: 0 };
     if (o.from == null) return { ...out, why: 'Not started, so there is nothing to cost yet.' };
     // Before the readings first: an old order may have none of its parts left in them.
     const short = o.cells.find(c => o.from < firstHour(c.r) - HOUR);
@@ -179,8 +182,8 @@ function group(orders, keyOf) {
   const by = new Map();
   for (const o of orders) {
     const name = keyOf(o); if (name == null || o.cost == null) continue;
-    const k = name.trim().toLowerCase(), g = by.get(k) || { name, orders: 0, made: 0, cost: 0, revenue: 0, left: 0, missing: [], ids: [] };
-    g.orders++; g.made += o.made; g.cost = cents(g.cost + o.cost); g.ids.push(o.id);
+    const k = name.trim().toLowerCase(), g = by.get(k) || { name, orders: 0, made: 0, cost: 0, revenue: 0, left: 0, missing: [], ids: [], noPrice: null };
+    g.orders++; g.made += o.made; g.cost = cents(g.cost + o.cost); g.ids.push(o.id); g.noPrice ||= o.noPrice;
     g.revenue = g.revenue == null || o.revenue == null ? null : cents(g.revenue + o.revenue); g.left = g.left == null || o.left == null ? null : cents(g.left + o.left);
     for (const m of o.missing) if (!g.missing.includes(m)) g.missing.push(m);
     by.set(k, g);
@@ -190,13 +193,18 @@ function group(orders, keyOf) {
 export const byProduct = orders => group(orders, o => o.name);
 export const byLine = (orders, lines) => lines.length ? group(orders, o => lines.includes(o.line) ? o.line : null) : [];
 // What the parts page says first. A part with no price has nothing to set its cost against, and is never called fine.
+// A price that was agreed and can't be shown is said to be that, never that there is none. which: how many, as the sentence begins.
+export const UNSEEN = { role: 'An owner or a manager sees this', unread: 'Could not be read' };
+export const unseenLead = (list, one, many) => ['role', 'unread'].map(w => { const n = list.filter(x => x.noPrice === w).length, it = n === 1 ? one : `${n} ${many}`;
+  return !n ? '' : w === 'role' ? ` An owner or a manager sees the price of ${it.toLowerCase()}.` : ` The price of ${it.toLowerCase()} could not be read just now.`; }).join('');
 export function partsLead(products) {
   if (!products.length) return 'Nothing has been made against an order yet, so there is no cost a part to go by.';
-  const low = products.filter(p => p.left != null && p.left < 0), none = products.filter(p => p.left == null).length;
-  const rest = none ? ` ${none === 1 ? 'One part has' : `${none} parts have`} no price to compare with.` : '';
+  const low = products.filter(p => p.left != null && p.left < 0), none = products.filter(p => p.left == null && !p.noPrice).length, hidden = unseenLead(products, 'one part', 'parts');
+  const rest = `${none ? ` ${none === 1 ? 'One part has' : `${none} parts have`} no price to compare with.` : ''}${hidden}`;
   if (low.length) return `${low.length === 1 ? `${low[0].name} is` : `${low.length} parts are`} priced below what ${low.length === 1 ? 'it has' : 'they have'} cost to make.${rest}`;
+  if (products.every(p => p.left == null) && hidden) return rest.trim();
   if (none === products.length) return 'No part has a price, so there is no price to compare its cost with.';
-  return none ? `Of the parts with a price, none is priced below what it has cost, as far as costs are counted.${rest}` : 'Every part made so far is priced at or above what it has cost, as far as costs are counted.';
+  return rest ? `Of the parts with a price, none is priced below what it has cost, as far as costs are counted.${rest}` : 'Every part made so far is priced at or above what it has cost, as far as costs are counted.';
 }
 // The least to charge for a part made before: what the counted costs came to for each one, rounded up to a cent.
 export const floorPrice = p => p.made > 0 ? Math.ceil(p.cost / p.made * 100 - 1e-6) / 100 : null;
