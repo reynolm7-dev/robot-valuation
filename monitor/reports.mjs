@@ -210,6 +210,7 @@ export function pilotReport({ robots = [], findings = [], window, now, eurPerPar
   return { window, watched, found, other, older, shared, reached, worth, totals: T, missed, next, headline, needed: TRIAL_FINDINGS, eurPerPart };
 }
 
+// On paper the ink is black; on screen it is the brand's.
 // ---- The printed pages ------------------------------------------------------------------------------------------------
 const CSS = `body{margin:0;background:#fff;color:#000;font:14px/1.42 'Source Sans 3','Segoe UI',Arial,sans-serif;font-variant-numeric:lining-nums tabular-nums}
 main{max-width:800px;margin:0 auto;padding:24px 16px}h1{font:600 30px/1.1 'Cormorant Garamond',Georgia,serif;margin:0 0 4px}
@@ -220,7 +221,8 @@ thead{display:table-header-group}tr{break-inside:avoid}.n{text-align:right;white
 ul{margin:4px 0;padding-left:18px}li{margin:3px 0;break-inside:avoid}.write{border-bottom:1px solid #777;height:30px}.sign{display:grid;grid-template-columns:2fr 2fr 1fr;gap:20px;margin-top:8px}.sign div{border-bottom:1px solid #000;height:38px;font-size:12px}
 .wrap{overflow-x:auto}footer{margin-top:18px;font-size:12px;color:#333;border-top:1px solid #999;padding-top:6px}
 @page{size:A4;margin:12mm}@media print{body{font-size:12px;line-height:1.32}main{padding:0;max-width:none}.wrap{overflow:visible}h1{font-size:26px}h2{font-size:17px;margin:12px 0 5px}h3{font-size:12.5px;margin:8px 0 1px}.lead{font-size:13.5px;margin:6px 0}p{margin:4px 0}th,td{padding:2px 8px 2px 0}.kv th{width:104px}li{margin:1px 0}.write{height:24px}footer{margin-top:10px}.small,th,.sign div{font-size:11px}}
-@media screen and (max-width:560px){.kv th{width:92px}.sign{grid-template-columns:1fr}table.stack thead{display:none}table.stack tr,table.stack td{display:block;border:0;padding:1px 0;text-align:left}table.stack tr{border-bottom:1px solid #999;padding:6px 0}table.stack td[data-l]:before{content:attr(data-l) ": ";font-weight:600}}`;
+@media screen{body{background:#fbf7ee;color:#2f251e}.muted,footer{color:#6a5b4b}th,td,footer{border-color:#ddd1b9}h2,.sign div{border-color:#2f251e}}
+@media screen and (max-width:560px){.kv th{width:92px}.sign{grid-template-columns:1fr}table.stack thead{display:none}table.stack tr,table.stack td{display:block;border:0;padding:1px 0;text-align:left}table.stack tr{border-bottom:1px solid #ddd1b9;padding:6px 0}table.stack td[data-l]:before{content:attr(data-l) ": ";font-weight:600}}`;
 // The brand's fonts, from the app that shows the page (m.fonts: their folder's address).
 const faces = url => !url ? '' : [['Cormorant Garamond', 'cormorant-garamond', '500 700'], ['Source Sans 3', 'source-sans-3', '400 700']]
   .flatMap(([family, file, weight]) => ['latin', 'latin-ext'].map(set => `@font-face{font-family:'${family}';font-weight:${weight};src:url('${esc(url)}${file}-${set}.woff2') format('woff2')}`)).join('');

@@ -3415,7 +3415,7 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 .da-error:empty { display: none }
 .da-error { color: var(--st-act) }
 .da-table .n { text-align: right }
-.da-sheet { display: block; width: 100%; max-width: 860px; min-height: 400px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: #fff }
+.da-sheet { display: block; width: 100%; max-width: 860px; min-height: 400px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: #fbf7ee }
 @media (max-width: 700px) {
   .da-reports li { grid-template-columns: minmax(0, 1fr) }
   .da-table .n { text-align: left }
