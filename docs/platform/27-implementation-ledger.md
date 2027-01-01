@@ -467,7 +467,7 @@ The Team tab of Data health is gone; its address opens the page.
 
 ## Slice 21: an owner's copy, and deleting the site (1 January 2027)
 
-The database could do both already (`supabase/team.sql`, live); no page did. On the work branch, not live. No database change.
+The database could do both already (`supabase/team.sql`, live); no page did. On `main` since 1 January 2027. No database change.
 
 | What | Component | Test | Status |
 |---|---|---|---|
