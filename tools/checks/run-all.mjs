@@ -24,10 +24,11 @@ const CHECKS = [
   { name: "a page that loads late does not draw over the next one", args: ["tools/checks/late.cjs", BASE] },
   { name: "Factory Workspace create, edit and save", args: ["tools/checks/factory-workspace.cjs", BASE] },
   // One file for each of the newer pages.
-  ...readdirSync("tools/checks/pages").filter(f => f.endsWith(".cjs") && f !== "areas.cjs").map(f => ({ name: `the ${f.slice(0, -4)} page`, args: [`tools/checks/pages/${f}`, BASE] })),
+  ...readdirSync("tools/checks/pages").filter(f => f.endsWith(".cjs") && !["areas.cjs", "outside.cjs"].includes(f)).map(f => ({ name: `the ${f.slice(0, -4)} page`, args: [`tools/checks/pages/${f}`, BASE] })),
 ];
 const ALONE = [
   { name: "the areas page", args: ["tools/checks/pages/areas.cjs", BASE] },   // it times how fast the areas are worked out
+  { name: "the outside page", args: ["tools/checks/pages/outside.cjs", BASE] },   // it opens the 3D floor
   { name: "performance budgets on the demo overview", args: ["tools/checks/budgets.cjs", BASE] },
   { name: "the demo line in 3D, with and without a graphics card", args: ["tools/checks/live3d.cjs", BASE] },
 ];

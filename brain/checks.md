@@ -35,3 +35,4 @@
 - To repeat a failure that only a slow computer has: hold back a file with `route()`, or slow the browser with `Emulation.setCPUThrottlingRate`. Running it again and hoping hides a fault a person with a slow laptop meets.
 - In the first hour of a month the demo has no readings in that month yet, and pages say so. A check that reads a month's figures has to allow for it.
 - Adding a check changes which checks share a machine, so an old one can run short of time. On 1 January 2027 that made the open-box check wait too long, and its browser stayed open, so the run hung with no message. `run-all.mjs` now stops a check after 6 minutes and names it. A check's last `catch` calls `process.exit(1)`, and it opens at most two slowed-down pages at once.
+- A check that opens the 3D floor goes in `ALONE` in `run-all.mjs`. Beside two other checks on GitHub's machine, opening it took over 20 seconds, and so did a click on the page next to it.
