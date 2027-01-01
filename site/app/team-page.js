@@ -110,7 +110,7 @@ ${open ? `<form id="tmEdit" class="rd-form" novalidate>${roleFields(m.role, m.ap
 ${sec('tmWho', 'Who is on the site', `<ul class="rd-list rg-wait">${people.map(member).join('')}</ul>${only ? '<p class="small muted">A site needs an owner. To leave or change your own role, make someone else an owner first.</p>' : ''}${boss ? '' : `<p class="small muted">An owner adds and removes people: ${esc(list(owners.map(m => m.name)))}.</p>`}`)}
 ${invite}
 ${sec('tmRoles', 'What each role can do', rolesTable())}
-${data.demo ? '' : '<p class="small"><a href="#/team/join">Join another site with a code</a></p>'}</div>`, 'team', 'wide', focus && '#tmWho');
+${data.demo ? '' : `<p class="small"><a href="#/team/join">Join another site with a code</a></p>${boss ? '<p class="small"><a href="#/site-data">Copy or delete this site\'s data</a></p>' : ''}`}</div>`, 'team', 'wide', focus && '#tmWho');
   if (focus) queueMicrotask(() => document.querySelector(focus)?.focus({ preventScroll: true }));
 
   document.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { const id = b.dataset.who, open = view.open !== id; view.open = open ? id : null; busy(b, () => draw(open ? '#tmEdit select' : `[data-who="${CSS.escape(id)}"]`)); });

@@ -106,7 +106,7 @@ Then set up the four things above, and change the project's address and public k
 
 Each needs a design, so none was added here.
 
-- **No page offers the export or the deletion.** Both are ready in the database for the site's owner. Until there is a page, Halberd staff run them when asked.
+- **The copy can't be loaded back in.** An owner takes it, or deletes the site, on Your site's data (`#/site-data`). Putting a site back is a restore of the whole database.
 - **A viewer still sees buttons they can't use** on some pages, such as Add a person and Read in results, under "You can look at this site but not change it". The database refuses them.
 - **The planned finish counts only the cell that makes the parts.** Time at a machine before it is not in the date.
 - **A customer's history shows the newest 300 orders** and doesn't say when there are more.

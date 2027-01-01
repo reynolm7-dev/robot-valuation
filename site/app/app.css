@@ -3444,6 +3444,9 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 .tm-says { grid-column: 1 / -1; margin: 0 }
 .tm-err { grid-column: 1 / -1; margin: 0 }
 .tm .linkbtn { min-height: var(--ctl-h) }
+#sdStep:not(:empty) { margin-top: 12px }
+.sd-holds { columns: 2 260px; column-gap: 32px; list-style: none; margin: 0; padding: 0 }
+.sd-holds li { break-inside: avoid; padding: 8px 0; border-bottom: 1px solid var(--hairline) }
 .tm [data-limit][hidden] { display: none }
 .tm-made { padding: 16px 0; margin-bottom: 16px; border-block: 1px solid var(--hairline) }
 .tm-code { font-family: var(--font-code) }
