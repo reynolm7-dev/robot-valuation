@@ -73,7 +73,7 @@ const viewer = x => run(x, async ({ at, p, db, robot, start, go, seen, looks, pa
 const before = x => run(x, async ({ at, p, rpc, start, go, page }) => {
   // A job that waits for a yes, and a repair whose problem has gone, have no mark of urgency: Overview draws all the same.
   await start('overview'); await p.waitForSelector('#ovFloor svg', { timeout: 20000 }); ok(/Joint 3 grease/.test(await page()), `${at}: Overview lists a repair whose problem has gone`);
-  await go('#/approvals', '#apRuleH'); ok(/One thing waits for your yes\./.test(await page()), `${at}: Approvals lists the job that waits`, (await page()).slice(0, 300));
+  await go('#/approvals', '#apRuleH'); await p.waitForFunction(() => !/Looking for what needs a yes/.test(document.querySelector('#page').innerText), null, { timeout: 15000 }); ok(/One thing waits for your yes\./.test(await page()), `${at}: Approvals lists the job that waits`, (await page()).slice(0, 300));
   const words = 'Not saved. Halberd has been updated since you opened this page. Reload it, then make your change again.'; await rpc('monitor_save_settings', () => [400, { message: words }]);
   await go('#/tasks', '[data-close="w3"]'); await p.click('[data-close="w3"]'); await p.waitForSelector('#msg.bad'); ok((await p.locator('#msg').innerText()).includes(words), `${at}: a page opened before the change is told to reload`, await p.locator('#msg').innerText());
 });
