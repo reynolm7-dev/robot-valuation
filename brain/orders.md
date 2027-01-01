@@ -51,3 +51,8 @@
 ## Traps
 - `part`, `hold` and `inspection` are read with `loadRecords`, whose examples (demos only) are shared. Holds and checks are
   read in one call: if either can't be read, nothing can be marked sent.
+- **Real dates on the plan:** `monitor/capacity.mjs` lays every step on its station (set-up, shifts, queue, closed days, people trained and
+  here, material to come); `site/app/plan-dates.js` feeds it and puts the reasons in words. It is not a second rule for late:
+  `orderPlan()`'s finish is its floor, and only Planning shows its date, so the Orders page and the inbox can still give an earlier one.
+  Not known is never counted as there: the date then says "at best". No date at all comes with what stops it.
+  People name a machine `m:<id>`, steps use the bare id. A closed day is a `closure` record (`asset` empty: the whole site).

@@ -19,7 +19,7 @@ export const money = v => `€${v.toLocaleString('en-IE', { minimumFractionDigit
 export const BASIS = { paid: 'the last price paid', list: 'the list price typed in' };
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const isOpen = p => ['draft', 'approved', 'ordered'].includes(p.state);
-const stillToCome = p => Math.max(0, p.qty - (p.received || 0));
+export const stillToCome = p => Math.max(0, p.qty - (p.received || 0));
 export const onOrder = (purchases, id, states = ['ordered']) => round(purchases.filter(p => p.item === id && states.includes(p.state)).reduce((n, p) => n + stillToCome(p), 0));
 export const dateOf = (t, timezone = 'Europe/Dublin') => localHour(t, timezone).date;
 export const dayText = t => new Date(typeof t === 'string' ? `${t}T12:00:00Z` : t * 1000).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Dublin' }).replace(',', '');

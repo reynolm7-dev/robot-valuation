@@ -10,10 +10,11 @@ import { partOf, amount } from './engine/stock.js';
 import { stopping } from './engine/holds.js';
 import { runners } from './engine/people.js';
 import { todayOf, dayIn } from './needs-people.js';
+import { realDates, finishHtml, closuresHtml, bindClosures } from './plan-dates.js';
 import { mark } from './marks.js';
 import { esc } from './api.js';
 
-const KINDS = ['part', 'item', 'stock-move', 'hold', 'inspection', 'person'];
+const KINDS = ['part', 'item', 'stock-move', 'hold', 'inspection', 'person', 'purchase', 'closure'];
 const clock = t => t == null ? 'Not known' : new Date(t * 1000).toLocaleString('en-IE', { timeZone: state.site.timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 const s = (n, one, many = `${one}s`) => n === 1 ? one : many;
 const link = id => `#/job/${encodeURIComponent(id)}`;
@@ -42,7 +43,7 @@ const assetOf = id => state.machines.some(({ m }) => m.id === id) ? `m:${id}` : 
 const crewOf = o => { const today = todayOf(), from = o.from == null ? today : dayIn(o.from), stations = [...new Set([o.cell, ...(o.steps || []).map(x => x.station)].filter(Boolean).map(assetOf))];
   return { stations, ends: o.to == null ? null : dayIn(o.to), ...runners({ people: recordsOf(state.data, 'person'), stations, on: from > today ? from : today }) }; };
 // Stations short for the same reason are said together.
-const GAP = { unknown: at => `Not known: nobody is listed for ${at}`, nobody: at => `Nobody is trained to run ${at}`, ended: (at, until) => `Nobody for ${at}: training ran out on ${longDay(until)}` };
+const GAP = { unknown: at => `Not known: nobody is listed for ${at}`, nobody: at => `Nobody is trained to run ${at}`, away: at => `Everyone trained to run ${at} is away`, ended: (at, until) => `Nobody for ${at}: training ran out on ${longDay(until)}` };
 const gapText = gaps => { const same = new Map(); for (const g of gaps) { const k = `${g.why} ${g.until || ''}`; (same.get(k) || same.set(k, { ...g, at: [] }).get(k)).at.push(placeAt(g.station)); }
   return [...same.values()].map(g => GAP[g.why](g.at.length < 2 ? g.at[0] : `${g.at.slice(0, -1).join(', ')} or ${g.at.at(-1)}`, g.until)).join('. '); };
 function crewHtml(o) {
@@ -52,7 +53,7 @@ function crewHtml(o) {
 }
 // Which drawing an order is made to, and the one it was quoted on when that is another.
 const drawingText = o => { const now = (o.drawings || []).map(d => d.label); return `${now.length ? `Drawing: ${now.join(' and ')}` : 'No approved drawing is kept for it'}${o.quoted && !now.includes(o.quoted) ? `. Quoted on ${o.quoted}` : ''}`; };
-const CHANGE = { drawing: c => c.to ? `is now made to ${c.to}` : 'has no approved drawing any more', made: () => 'has been made', sent: () => 'has been sent', removed: () => 'is no longer on the list', moved: c => `moved to ${c.to}`, quantity: c => `is for ${num(c.to)}, not ${num(c.from)}`, late: c => `would now finish late, ${dayOf(c.to)}`, added: () => 'is new, and not in it', ready: () => 'was left out, and its material can now be held' };
+const CHANGE = { drawing: c => c.to ? `is now made to ${c.to}` : 'has no approved drawing any more', made: () => 'has been made', sent: () => 'has been sent', removed: () => 'is no longer on the list', moved: c => `moved to ${c.to}`, quantity: c => `is for ${num(c.to)}, not ${num(c.from)}`, late: c => `would now finish late, ${dayOf(c.to)}`, added: () => 'is new, and not in it', stuck: () => 'has no finish date any more', ready: () => 'was left out, and its material can now be held' };
 const changeText = c => `<a href="${link(c.job)}">${esc(c.name)}</a> ${esc(CHANGE[c.what](c))}`;
 
 function lead(draft, changes) {
@@ -78,8 +79,9 @@ function nextVersion(draft, changes) {
   return `<section aria-labelledby="plNext"><h2 id="plNext">Release version ${draft.version}</h2>
 ${changes.length ? `<ul class="od-basis">${changes.map(c => `<li>${changeText(c)}.</li>`).join('')}</ul>` : ''}
 ${draft.orders.length ? `<div class="tablewrap"><table class="ftable stack-sm od-table"><thead><tr><th scope="col">In this version</th><th scope="col">Starts</th><th scope="col">Finishes</th><th scope="col">Material to hold</th><th scope="col">Who can run it</th></tr></thead><tbody>${draft.orders.map(o => `<tr><td><label class="pl-pick"><input type="checkbox" data-plpick="${esc(o.job)}"${o.in ? ' checked' : ''}${begun(o) ? ' disabled' : ''}><span><b>${esc(o.name)}</b><span class="small muted od-sub">${num(o.left)} to make at ${esc(o.place)}${begun(o) ? '. Begun, so it stays' : ''}</span>${o.onHold ? `<span class="small od-sub">${mark('watch')}${esc(o.onHold.replace(/^o/, 'O'))}</span>` : ''}${o.rerouted ? '<span class="small od-sub">The route for this part has changed. This order finishes on the steps it began with.</span>' : ''}<span class="small muted od-sub">${esc(drawingText(o))}</span></span></label></td>
-<td>${esc(clock(o.from))}</td><td>${esc(clock(o.to))}${o.due && o.to && o.to > o.due ? `<span class="small od-sub">${mark('act')}After its due date, ${esc(dayOf(o.due))}</span>` : ''}</td><td><span class="pl-mat">${o.state === 'ready' ? mark('ok') : mark('watch')}<span>${esc(materialText(o))}</span></span></td>${crewHtml(o)}</tr>`).join('')}</tbody></table></div>
+<td>${esc(o.from == null && o.real?.stopped ? 'No date yet' : clock(o.from))}</td><td>${finishHtml(o, clock)}</td><td><span class="pl-mat">${o.state === 'ready' ? mark('ok') : mark('watch')}<span>${esc(materialText(o))}</span></span></td>${crewHtml(o)}</tr>`).join('')}</tbody></table></div>
 <p class="small muted">An order not begun yet is left out while it is on quality hold, or its material is short or not known, unless you tick it. What is free is then held for it, and the rest is still to be found.</p>
+<p class="small muted">An order finishes when its last step does. The dates count set-up time, each station's shifts and the orders in front of it, closed days, days with nobody trained there, and material still to come. A step starts when the first piece reaches it. Stops can still make it later.</p>
 <p class="small muted">Who can run it is whoever <a href="#/people">People</a> has as trained on the day it starts. Training that has run out does not count.</p>
 <p><button type="button" id="plRelease" class="${draft.prev && !changes.length ? 'secondary' : ''}"${n ? '' : ' disabled'}>Release version ${draft.version}</button></p>
 <p class="small muted">Releasing makes this the list each cell works to, holds the material for it and puts its steps under Work. It starts no machine.</p>` : '<p>No order is waiting to be made.</p>'}</section>`;
@@ -93,9 +95,11 @@ export async function planPage(gatherNow, frame) {
   const draw = (focus = null) => {
     const g = gatherNow(), { plans, promises } = data.plan, sorted = [...plans].sort((a, b) => b.version - a.version), moves = recordsOf(data, 'stock-move');
     const rules = { items: recordsOf(data, 'item'), moves, jobs: data.settings.jobs || [], plans, promises, drawings: data.drawings, work: data.plan.work, holds: recordsOf(data, 'hold'), inspections: recordsOf(data, 'inspection') };
-    const draft = draftPlan({ rows: rowsOf(g, sorted[0]), parts: recordsOf(data, 'part'), partOf, s: rules, pick, placeOf: nameAt }), changes = changedSince(draft, rules.jobs);
-    page(frame(lead(draft, changes), `<div class="od-body">${sorted[0] ? released(sorted[0], promises, moves) : ''}${nextVersion(draft, changes)}${history(sorted)}</div>`), 'orders');
+    const draft = draftPlan({ rows: rowsOf(g, sorted[0]), parts: recordsOf(data, 'part'), partOf, s: rules, pick, placeOf: nameAt }); realDates(g, draft, new Map(g.rows.filter(x => x.p.from > g.now).map(x => [x.job.id, x.p.from])));
+    const changes = changedSince(draft, rules.jobs);
+    page(frame(lead(draft, changes), `<div class="od-body">${sorted[0] ? released(sorted[0], promises, moves) : ''}${nextVersion(draft, changes)}${closuresHtml()}${history(sorted)}</div>`), 'orders');
     document.querySelectorAll('[data-plpick]').forEach(b => b.onchange = () => { pick[b.dataset.plpick] = b.checked; draw(`[data-plpick="${CSS.escape(b.dataset.plpick)}"]`); });
+    bindClosures(draw);
     const go = document.getElementById('plRelease'); if (go) go.onclick = () => busy(go, () => send(draft));
     if (focus) document.querySelector(focus)?.focus({ preventScroll: true });
   };

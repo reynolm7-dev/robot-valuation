@@ -519,4 +519,24 @@ how much extra would one more robot make | invest
 would an extra arm speed up the line | invest
 if we buy another cobot what do we gain | invest
 what would we get out of a second robot | invest
+what is on hold | records
+which orders are on quality hold | records
+anything on hold at the moment | records
+why is that batch on hold | records
+which quotes are waiting for approval | records
+what quotes went out last week | records
+did they accept our quotation | records
+is the drawing for the bracket approved | records
+which revision are we making valve bodies to | records
+who can run the lathe | records
+who is trained on cell 2 | records
+who knows how to set up the mill | records
+whose training runs out soon | records
+who is our biggest customer | records
+what does our biggest customer have on order | records
+what step is the order at | records
+which step is the flange order on | records
+what is holding cell 1 up | problem,stops,asset,target
+who should fix cell 3 | person,problem
+are customer orders going to be late | orders
 `.trim().split('\n').map(l => { const [text, ids] = l.split(' | '); return { text, ids: ids.split(',') }; });

@@ -2,6 +2,7 @@
 // The demo factories' example parts: the `part` records Flow keeps and other pages read, named as the demo's orders are
 // (schedule.mjs demoJobs), so an order finds its part by name. All simulated.
 //   { id, name, route: [{ station, minutes, note, also? }], material: [{ item, qty }], price, by }
+//   setup: minutes to set a station up for an order, before its first piece. whole: the step waits for the whole order.
 //   station: a robot's serial or a machine's id. minutes: what one piece takes there. also: other stations that can do the step.
 //   material.item: an `item` id, and qty how much one piece takes: the Stock page's example items (monitor/stock-demo.mjs).
 const step = (station, minutes, note, also) => ({ station, minutes, note, ...(also ? { also } : {}) });
@@ -12,6 +13,8 @@ const B = '20245300513';
 const out = step('m-conv', 0.7, 'Out on the conveyor'), feed = step('p-convB', 0.45, 'Feed in'), dispatch = step('x-conv', 0.6, 'Carry to dispatch');
 const W1 = '20235300721', W2 = '20235300722', W3 = '20225300723';
 const X1 = '20235300901', X2 = '20235300902', X3 = '20245300903';
+// What a change of order takes at the stations where the tools or the fixture change.
+const SETUP = { [L]: 20, [M]: 25, [W1]: 30, [W2]: 30, [W3]: 20, [X1]: 20, [X2]: 25, [B]: 10 };
 const PARTS = {
   shop: [
     ['Pump housings', [step(L, 1.1, 'Turn the bore and both faces'), step(D, 0.7, 'Deburr, check and pack'), out], [use('st-housing')], 3.8],
@@ -39,7 +42,7 @@ const PARTS = {
   ],
 };
 export const partId = name => `part-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
-export const demoParts = data => (PARTS[data?.factory] || PARTS.shop).map(([name, route, material, price]) => ({ id: partId(name), name, route: route.map(s => ({ ...s })), material: material.map(m => ({ ...m })), price, by: 'Demo example' }));
+export const demoParts = data => (PARTS[data?.factory] || PARTS.shop).map(([name, route, material, price]) => ({ id: partId(name), name, route: route.map(s => ({ ...s, ...(SETUP[s.station] && { setup: SETUP[s.station] }) })), material: material.map(m => ({ ...m })), price, by: 'Demo example' }));
 
 // Example instructions beside a station or a part. end: the demo's end of data (seconds); days count back from it.
 const NOTES = {

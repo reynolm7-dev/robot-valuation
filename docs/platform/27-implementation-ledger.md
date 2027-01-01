@@ -64,7 +64,7 @@ A first reading of the code against the requirements that have wording. Rows mar
 | MSR-007, a quote followed to production | An accepted quote is one order, which names the quote and its version; its cost so far is shown beside the quoted cost (slice 5) | Partial: no customer record |
 | MSR-008, versioned quotes with approval | `supabase/quotes.sql`, `monitor/quote.mjs` (slice 5) | Partial: works in the demos and on a test database |
 | MSR-009, planned, forecast, actual and estimate apart | `monitor/metrics.mjs`, marks in the app | Partial |
-| MSR-010, scheduling limits | Shifts and planned time only | Partial |
+| MSR-010, scheduling limits | `monitor/capacity.mjs`: set-up, shifts, the queue at each station, closed days, people trained and here, material to come, holds (slice 23). Tools and fixtures are not counted | Partial |
 | MSR-011, work done is recorded | Records built, not live for real sites; reports at each step (slice 7) | Partial |
 | MSR-012, design revisions | `supabase/drawings.sql`, `monitor/drawing.mjs` (slice 6) | Partial: works in the demos and on a test database; the file itself is not kept |
 | MSR-013, templates never overwrite | | Missing |
@@ -480,6 +480,26 @@ The database could do both already (`supabase/team.sql`, live); no page did. On 
 - The copy can be read by other software, but Halberd has no way to load it back in.
 - The whole copy is held in the browser while it is made. A site with years of readings was not tried.
 - Alert emails already sent stay with the email supplier and in Halberd's mailbox. The page says so; clearing them is by hand.
+
+## Slice 22: the privacy notice and our own lettering (live 1 January 2027)
+
+`site/privacy.html` rewritten; lettering served from our own site (`site/app/own-fonts.js`). Test: `tools/checks/pages/outside.cjs`.
+
+## Slice 23: planning with real dates (1 January 2027, built, not live)
+
+Source: plan 04, and availability from plan 08, both version 1.0.
+
+| What | Component | Test | Status |
+|---|---|---|---|
+| Each step placed on its station, nothing booked twice | `monitor/capacity.mjs` | `monitor/capacity.test.mjs` (500 brackets through saw, CNC, deburr and inspection) | Verified on made-up data |
+| Every order has a date or what stops it; not known is said | `site/app/plan-dates.js` | `tools/checks/pages/plan.cjs`, four demos | Verified in the demos |
+| Set-up time, and a step that waits for the whole order | `monitor/flow.mjs`, `site/app/flow-page.js` | `monitor/flow.test.mjs` | Verified |
+| Days away, dates only | `monitor/people.mjs`, `site/app/people-page.js`, `site/privacy.html` | `monitor/people.test.mjs`, `tools/checks/pages/people.cjs` | Verified in the demos |
+| Days nothing runs (`closure` records) | `site/app/plan-dates.js` | `tools/checks/pages/plan.cjs` | Verified in the demos |
+| George names the page for records he doesn't read | `monitor/george.mjs` | `monitor/george.test.mjs` | Verified |
+
+Gaps: an order late only by these limits is on Planning, not yet in the inbox or on the Orders page. Public holidays are typed in, not known.
+Tools, fixtures and overtime are not counted. No real factory has used it.
 
 ## Next step
 

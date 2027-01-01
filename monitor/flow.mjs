@@ -293,12 +293,13 @@ export function checkPart(form, { parts = [], id = null } = {}) {
   if (price != null && !(price >= 0)) errors.push('The price is euro a piece, or leave it empty.');
   const route = [];
   (form.route || []).forEach((s, i) => {
-    if (!s.station && (s.minutes === '' || s.minutes == null) && !text(s.note, 200)) return;
+    if (!s.station && (s.minutes === '' || s.minutes == null) && !text(s.note, 200) && !+s.setup) return;
     const minutes = Number(s.minutes);
     if (!s.station) errors.push(`Step ${i + 1}: choose where it is done.`);
     if (!(minutes > 0 && minutes <= 10000)) errors.push(`Step ${i + 1}: give the minutes a piece takes, more than 0.`);
-    const also = (s.also || []).filter(a => a && a !== s.station);
-    route.push({ station: s.station, minutes, note: text(s.note, 200), ...(also.length ? { also } : {}) });
+    const also = (s.also || []).filter(a => a && a !== s.station), setup = s.setup === '' || s.setup == null ? 0 : Number(s.setup);
+    if (!(setup >= 0 && setup <= 10000)) errors.push(`Step ${i + 1}: set-up is in minutes, or leave it empty.`);
+    route.push({ station: s.station, minutes, note: text(s.note, 200), ...(also.length ? { also } : {}), ...(setup > 0 && { setup }), ...(s.whole && i && { whole: true }) });
   });
   if (!route.length) errors.push('Add at least one step.');
   const material = [];

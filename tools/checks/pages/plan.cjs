@@ -22,6 +22,14 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     const rows = await p.$$eval('[data-plpick]', x => x.map(i => ({ id: i.dataset.plpick, on: i.checked, says: i.closest('tr').innerText })));
     ok(!/Not known/.test(rows[0].says) && rows.length === 3 && rows.some(r => /Short:/.test(r.says)) && rows.every(r => !/Short:|Not known/.test(r.says) || !r.on || r.id === rows[0].id), `${at}: what is short is said, and left out`, JSON.stringify(rows));
     await looks('before a release');
+    // Real dates: no order is without a date or a reason, the booked service shows, and a closed day moves the dates and comes off again.
+    const dates = () => p.$$eval('[data-plpick]', x => x.map(i => i.closest('tr').querySelectorAll('td')[2].innerText.replace(/\s+/g, ' ').trim())), before = await dates();
+    ok(before.every(d => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /.test(d) || /^No date yet .+/.test(d)) && before.some(d => /still to be ordered/.test(d)) && before.some(d => /closed for one day \(Service\)/.test(d)), `${at}: every order has its date or what stops it`, JSON.stringify(before));
+    ok(await p.locator('[data-unshut]').count() === 1 && !(await kept()).plans.length, `${at}: the booked service is listed`);
+    await p.click('#plShutAdd'); await p.click('#plShutForm [type=submit]'); ok(/first day/.test(await text('#plShutForm .fderr')), `${at}: a closed day needs its first day`);
+    const soon = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); await p.fill('#plShutForm [name=from]', soon(0)); await p.fill('#plShutForm [name=to]', soon(8)); await p.selectOption('#plShutForm [name=why]', 'Holiday'); await p.click('#plShutForm [type=submit]');
+    await p.waitForFunction(() => document.querySelectorAll('[data-unshut]').length === 2); const shut = await dates(); ok(shut.some((d, i) => d !== before[i] && /The site is closed for .* \(Holiday\)/.test(d)), `${at}: a closed week moves the dates and says why`, JSON.stringify(shut)); await looks('closed days');
+    await p.locator('[data-unshut]').first().click(); await p.click('dialog.askdlg button[value="yes"]'); await p.waitForFunction(() => document.querySelectorAll('[data-unshut]').length === 1); ok(JSON.stringify(await dates()) === JSON.stringify(before), `${at}: taken off, the dates are as they were`, JSON.stringify(await dates()));
     // UX-PL-5: who can run each order on the day it starts. Training that has run out, or that nobody wrote down, is not offered.
     const crew = () => p.$$eval('[data-crew]', l => l.map(e => e.innerText.replace(/\s+/g, ' '))), had = await crew();
     ok(had.length === rows.length && had.every(t => /Setter, early shift/.test(t)), `${at}: each order says who can run it`, had.join(' | '));
