@@ -132,6 +132,7 @@ export function jobProgress(job, hours, { now, partsPerCycle = 1, cfg = null }) 
 // counted a part of it, it is what was reported good at its last step. said: { good, at }, or nothing. p.said: 'reported' where
 // the figure is theirs, 'marked' where only the end is; left out where the cell's own count stands.
 export function heard(job, p, said) {
+  said ||= job.finished?.good > 0 ? job.finished : null;   // kept with the order, as only the newest plans are read
   const over = job.finished || job.sent, told = !(p.made > (p.carried || 0)) && said?.good > p.made;
   if (p.status === 'done' || p.status === 'bad' || !(over || told)) return p;
   const made = told ? Math.min(p.qty, said.good) : p.made, done = over || made >= p.qty, eta = over ? over.at : said.at;

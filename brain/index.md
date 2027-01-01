@@ -38,6 +38,7 @@
 - [[inbox]]
 - [[next-step]]
 - [[approvals]]
+- [[keeping-records]]
 - [[orders]]
 - [[customers]]
 - [[job-record]]

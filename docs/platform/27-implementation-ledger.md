@@ -429,6 +429,23 @@ An accepted quote used to copy its price onto the order, in the site's settings,
 - Planning checks the starting day, and says when training ends before the order does. It does not know who is on shift or away.
 - Nobody is assigned to an order, so nothing stops an untrained person from reporting work at a step.
 
+## Slice 19: record keeping, ready and off (1 January 2027)
+
+The pages that keep records, run against a real Postgres made from `supabase/`. It proves slices built earlier rather than adding a requirement of its own. How to switch it on, back it up and go back: `31-keeping-records.md`.
+
+| What | Component | Test | Status |
+|---|---|---|---|
+| An order from quote to sent, kept and read again, by an owner and a manager | every page that keeps records | `tools/checks/real-db.cjs` | Verified on simulated work |
+| What a technician or a viewer may not do is refused by the database and said on the page | `team.sql`, `site/app/limit.js` | the same | Verified on simulated work. A viewer still sees some buttons that are refused |
+| Long lists are whole: 50,000 movements and 50,000 checks | `monitor_read_records`, `monitor_record_most` in `records.sql`, `stock-page.js` | the same, `records.test.sql` | Verified on simulated work, **not run on the live database** |
+| A second person's save is refused by name, and a dropped connection loses nothing | `records.js`, `api.js`, `stepwork-page.js` | the same | Verified on simulated work |
+| The owner's export holds every row, and deleting leaves none | `team.sql` | the same, `team.test.sql` | Verified on simulated work. No page offers either |
+| A backup restores every row, counter and rule | `restored()` in `real-backend.cjs` | the same | Verified on a local Postgres, not inside Supabase |
+
+**Faults found and fixed:** a machine that sends nothing could not be a step or have people trained on it; an order made where no cell counts could never be finished, and lost its count ten plans later; a stock count would have been cut at 1,000 movements and stopped at 5,000; the activity log dropped lines after 30 a minute; the stock page took 18 seconds with 50,000 movements; a slow save closed the next step's form; "Failed to fetch" was shown as it came.
+
+**Gaps:** the list at the end of `31-keeping-records.md`. No member of a real site has used any of it.
+
 ## Next step
 
 1. Five people who have not seen Halberd try the Overview (UX-OV-5).

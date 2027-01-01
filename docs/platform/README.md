@@ -24,6 +24,7 @@ public repository.
 25. [Design direction: the factory is the interface](25-design-direction.md)
 26. [Implementation plan for the new direction](26-implementation-plan.md)
 27. [Implementation ledger: each requirement, its code and its evidence](27-implementation-ledger.md)
+31. [Keeping records for real sites: the switch, backup and restore](31-keeping-records.md)
 
 ## Changelog
 

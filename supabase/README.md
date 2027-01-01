@@ -41,6 +41,8 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 | `customers.sql` | Customers with every spelling of their name, the people to reach at them (never written in the log of changes), and each order as it was sent, kept after the list drops it. Run after `records.sql` and `holds.sql`. `undo-customers.sql` is the way back, and keeps the records. Run on the live database on 1 January 2027 |
 | `drop-marketplace.sql` | One-off: removes the old used-robot marketplace tables (dropped 7 Dec 2026) from a project set up before then. Run `schema.sql` again after it |
 
+Backing up, restoring, and switching record keeping on for real sites: `docs/platform/31-keeping-records.md`.
+
 ## Security
 
 - **Passwords** are hashed (bcrypt) by Supabase Auth. Halberd never sees or stores them.

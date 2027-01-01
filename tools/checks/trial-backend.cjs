@@ -103,15 +103,16 @@ async function signIn(context, site, { team = { role: 'owner' } } = {}) {
     if (path === 'rpc/monitor_site_activity') return json(activity);
     if (path === 'rpc/monitor_email_ready') return json(true);
     if (path === 'rpc/monitor_list_machines') return json([]);   // a register nobody has started
-    if (NOT_LIVE.has(path.replace('rpc/', '')) || (!db && ROLES.has(path.replace('rpc/', '')))) return q.method() === 'OPTIONS' ? json(null) : route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: 'PGRST202', message: `Could not find the function public.${path.replace('rpc/', '')} in the schema cache` }) });
+    if (path === 'rpc/monitor_list_plan') return json({ plans: [], reservations: [] });   // nothing released yet; records, quotes and drawings are empty lists, below
+    if (!db && ROLES.has(path.replace('rpc/', ''))) return q.method() === 'OPTIONS' ? json(null) : route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: 'PGRST202', message: `Could not find the function public.${path.replace('rpc/', '')} in the schema cache` }) });
     return json([]);   // reports, alerts, workspaces and keys: none yet
   });
   return row;
 }
-// What only the files not yet run on the live database define: a customer's site is told there is no such function.
-const fs = require('fs'), SQL = `${__dirname}/../../supabase/`, WAITING = ['records.sql', 'holds.sql'];
+// Without a team given, the site has no roles yet: it is told there is no such function.
+const fs = require('fs'), SQL = `${__dirname}/../../supabase/`;
 const named = f => [...fs.readFileSync(SQL + f, 'utf8').matchAll(/function public\.(\w+)/g)].map(m => m[1]);
-const live = new Set(fs.readdirSync(SQL).filter(f => f.endsWith('.sql') && !WAITING.includes(f)).flatMap(named)), ROLES = new Set(['work.sql', 'team.sql'].flatMap(named)), NOT_LIVE = new Set(WAITING.flatMap(named).filter(n => !live.has(n)));
+const ROLES = new Set(['work.sql', 'team.sql'].flatMap(named));
 // Two arms of the shop on their own have work that George suggests, for "Done" and "Dismiss": the second is switched off for
 // every night shift, and its reader says so. (Nights with no readings would be left out, and suggest nothing.)
 const withNights = (hours, [all, days]) => { const own = hours.filter(h => h.robot.serial === days), has = new Set(own.map(h => h.periodFrom)), one = own[0];

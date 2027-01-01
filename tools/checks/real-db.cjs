@@ -78,13 +78,16 @@ async function sell(x, db, id, version = 1) {
   // Every page that says how it stands says the same, and the plan still has it until it is sent.
   await go('#/orders', '#page h1'); await until(/40 reported by/, 'Orders says it is made, as reported'); await go('#/business', '#page h1'); ok(!/Brackets? (is|will be) late/.test(await x.text()), `${x.at}: no page calls it late`);
   // Finished, sent, and its record.
-  await go(`#/job/${job.id}`, '.jb-stages'); await until(/40 of 40 made, as reported at its last step/, 'its record counts what was reported'); await looks('job'); await p.click('.phead [data-odact=finish]'); await p.click('.phead [data-odact=send]'); await until(/Closed/, 'finished and sent, it is Closed'); clean('sent');
+  await go(`#/job/${job.id}`, '.jb-stages'); await until(/40 of 40 made, as reported at its last step/, 'its record counts what was reported'); await looks('job'); await p.click('.phead [data-odact=finish]'); await p.click('.phead [data-odact=send]'); await closed(x, 'finished and sent, it is Closed'); ok((await db.json(`select settings->'jobs' from monitor_sites where id = '${id}'`))?.some(j => j.id === job.id && j.sent?.by === x.who && j.finished?.good === 40), `${x.at}: and the database has it as sent, by them, with what was reported`); clean('sent');
   return job;
 }
 
+// The stage an order is at. Every stage's name is on its page, so reading the page for "Closed" says nothing.
+const closed = (x, what) => x.p.waitForFunction(() => document.querySelector('.jb-stages [aria-current=step]')?.textContent === 'Closed').then(() => ok(true, `${x.at}: ${what}`), async () => ok(false, `${x.at}: ${what}`, (await x.text()).slice(0, 300)));
+
 // Everything kept is still there after the page is read again from nothing.
 async function again(x, job, item) {
-  await x.go(`#/job/${job.id}`, '.jb-stages'); await x.reload('.jb-stages'); await x.until(/Closed/, 'after a reload the order is still Closed');
+  await x.go(`#/job/${job.id}`, '.jb-stages'); await x.reload('.jb-stages'); await closed(x, 'after a reload the order is still Closed');
   for (const [hash, re, what] of [[`#/stock/item/${item}`, /62 m/, 'the stock'], ['#/flow/parts', /Bracket.*Mill 1 3 min/, 'the part'], ['#/people', /Tess/, 'the person'], ['#/customers', /Example Pumps/, 'the customer'], ['#/orders/drawings', /BR-1/, 'the drawing'], ['#/orders/quotes', /Accepted/, 'the quote'], ['#/quality', /Burrs/, 'the check'], ['#/readers/register', /Mill 1/, 'the register']]) { await x.go(hash); await x.until(re, `and ${what}`); }
   x.clean('read again');
 }

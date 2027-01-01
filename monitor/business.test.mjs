@@ -202,6 +202,7 @@ test('UX-JB-2: a part passing two machines is made once: what people reported co
   assert.equal(heard(job, none, null), none, 'nothing said changes nothing');
   const half = heard(job, none, { good: 20, at: now - 60 }); assert.deepEqual([half.made, half.left, half.share, half.status === 'done', half.started], [20, 20, 0.5, false, true]);
   const all = heard(job, none, { good: 42, at: now - 60 }); assert.deepEqual([all.made, all.status, all.eta, all.note], [40, 'done', now - 60, 'Done']);
+  const kept = heard({ ...job, finished: { at: now - 30, by: 'Bo', good: 40 } }, none, null); assert.deepEqual([kept.made, kept.said, kept.status], [40, 'reported', 'done'], 'the count kept when it was marked finished stands once its plan is no longer read');
   const counted = { ...none, made: 7, share: 7 / 40 }; assert.equal(heard(job, counted, { good: 40, at: now }), counted, 'a cell that counts is believed');
   const over = heard({ ...job, finished: { at: now - 30, by: 'Bo' } }, counted, null); assert.deepEqual([over.made, over.status, over.eta], [7, 'done', now - 30], 'a person marked it finished: done, with the count as it was');
   assert.equal(heard({ ...job, due: '2026-12-09', finished: { at: now, by: 'Bo' } }, jobProgress({ ...job, due: '2026-12-09' }, [], { now }), null).note, 'Done, late');

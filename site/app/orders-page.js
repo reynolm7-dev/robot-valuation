@@ -179,7 +179,8 @@ async function change(id, act, rec) {
     const block = O.sendBlock(id, gather(rec)); if (block) return say(block.unread ? UNREAD : `${holdSays(block)} It isn't marked sent.`, true);
   }
   const at = Math.floor(Date.now() / 1000), who = { at, by: myName() };
-  const turn = j => act === 'finish' ? { ...j, finished: who } : act === 'send' ? { ...j, sent: who } : act === 'unsend' ? (({ sent, ...rest }) => rest)(j) : (({ finished, ...rest }) => rest)(j);
+  const told = act === 'finish' && gather(rec).rows.find(x => x.job.id === id)?.p;
+  const turn = j => act === 'finish' ? { ...j, finished: { ...who, ...(told?.said === 'reported' && { good: told.made }) } } : act === 'send' ? { ...j, sent: who } : act === 'unsend' ? (({ sent, ...rest }) => rest)(j) : (({ finished, ...rest }) => rest)(j);
   const note = { finish: `Marked ${job.name} finished`, send: `Marked ${job.name} sent`, unsend: `Took back "sent" on ${job.name}`, unfinish: `Took back "finished" on ${job.name}` }[act];
   const done = await saveList(state.data, 'jobs', changed(id, turn), note.slice(0, 120), `job:${id}`);
   say(done ? `${note}.` : GONE, !done);
