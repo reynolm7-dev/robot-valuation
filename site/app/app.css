@@ -973,7 +973,6 @@ dialog.askdlg p { margin: 0 0 18px; font-size: var(--fs-body); line-height: 1.45
 .tdinfo { list-style: none; margin: 0; padding: 0 }
 .tdinfo li { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--hairline) }
 .switch input { width: 20px; height: 20px; margin: 0 }
-.ruleform>label, .rstep label:not(.chk) { display: grid; gap: 4px }
 .delta.flat { color: var(--ink-muted); font-weight: 500 }
 .hscore p { margin: 0 }
 .defs { display: grid }
@@ -2454,12 +2453,6 @@ svg.strend a:hover .sbar { fill: var(--accent); opacity: 1 }
 .exbar { margin-bottom: 8px }
 .exrobots { border: 0; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 4px 18px }
 .exrobots legend { font-weight: 600; padding: 0; margin-bottom: 4px }
-.recgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 24px; align-items: start; margin-top: 12px }
-.recside { position: sticky; top: 12px }
-@media (max-width: 820px) {
-  .recgrid { grid-template-columns: minmax(0, 1fr) }
-  .recside { position: static; order: -1 }
-}
 /* Findings: the list, and one finding. Its five steps are one track; what it asks for sits beside the readings and, on a
    phone, above them. */
 .fdtable :is(td, th) { vertical-align: top }
@@ -2540,14 +2533,64 @@ svg.strend a:hover .sbar { fill: var(--accent); opacity: 1 }
 .ruletable td p { margin: 4px 0 0 }
 .ruletable tr.off td:not(:first-child) { color: var(--ink-muted) }
 .ruletable tr.builtin { background: var(--surface-sunken) }
-.ruleform { display: grid; gap: 16px; max-width: 640px }
 .rrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
-.rchecks { display: flex; flex-wrap: wrap; gap: 6px 16px }
-.ract { display: grid; gap: 4px; padding: 6px 0; border-top: 1px solid var(--hairline) }
-.ract:first-of-type { border-top: 0 }
-.ract>.small { padding-left: 26px }
-.rwho { padding-left: 26px; max-width: 320px }
 .formacts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+/* One routine as a drawing: what starts it, what must hold and what Halberd does, left to right, or top to bottom where there is no room. */
+.rfbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin: 0 0 16px }
+.rfname { display: grid; flex: 1 1 280px; max-width: 460px; gap: 4px; font-weight: 600 }
+.rfacts { display: flex; flex-wrap: wrap; gap: 8px }
+.rfgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 290px); align-items: start; gap: 24px }
+.rfcanvas { container-type: inline-size; min-width: 0; padding: 28px 24px; border: 1px solid var(--hairline); border-radius: var(--radius-md); background: radial-gradient(circle, var(--hairline) 1px, transparent 1.5px) 0 0 / 20px 20px var(--surface-sunken) }
+.rfflow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; --rf-gap: 48px; --rf-line: var(--ink-muted); gap: var(--rf-gap) }
+.rfstep { position: relative }
+.rfstep::after { content: ''; position: absolute; top: 50%; left: 100%; width: var(--rf-gap); border-top: 2px solid var(--rf-line) }
+.rfif::after { width: calc(var(--rf-gap) / 2) }
+.rfnone { position: relative; margin: 0; text-align: center; background: var(--surface-sunken) }
+.rfthen { display: grid; margin: 0; padding: 0; list-style: none }
+.rfthen li { position: relative; padding: 7px 0 }
+.rfthen li::before { content: ''; position: absolute; top: 50%; right: 100%; width: calc(var(--rf-gap) / 2); border-top: 2px solid var(--rf-line) }
+.rfthen li::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--rf-gap) / -2); border-left: 2px solid var(--rf-line) }
+.rfthen li:first-child::after { top: 50% }
+.rfthen li:last-child::after { bottom: calc(50% - 2px) }
+.rfthen li:only-child::after { display: none }
+.rfcard { position: relative; display: grid; justify-items: start; justify-content: stretch; gap: 3px; width: 100%; min-height: 64px; padding: 10px 14px 12px; border: 1px solid var(--rule-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: 400 var(--fs-body)/1.35 var(--font-sans); text-align: left; white-space: normal }
+.rfcard b { font-weight: 600; overflow-wrap: anywhere }
+.rfcard:hover { border-color: var(--accent); background: var(--surface); color: var(--ink) }
+.rfcard[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.rfkind { font-size: var(--fs-small); font-weight: 600; color: var(--accent) }
+.rfcard .rffoot { margin-top: 4px; padding-top: 5px; border-top: 1px solid var(--hairline); justify-self: stretch }
+.rfadd { border-style: dashed; background: var(--surface-sunken) }
+.rfadd b { color: var(--accent) }
+.rfadd .rffoot { border: 0; margin: 0; padding: 0 }
+.rfpanel { display: grid; gap: 12px; padding: 2px 0 0 }
+.rfpanel h2 { margin: 0; padding: 0 0 8px; border: 0; border-bottom: 1px solid var(--rule-strong); font: 600 var(--fs-h3)/1.2 var(--font-display) }
+.rfpanel p { margin: 0 }
+.rfpanel label:not(.chk) { display: grid; gap: 4px; font-weight: 600 }
+.rfpanel :is(input:not([type=checkbox]), select) { width: 100%; box-sizing: border-box; min-width: 0 }
+.rfset { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0 }
+.rfset legend { margin-bottom: 6px; padding: 0; font-weight: 600 }
+.rfmenu { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none }
+.rfmenu li { display: grid; gap: 4px }
+.rfmenu button { justify-content: flex-start; width: 100% }
+.rftry { max-width: 760px; margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--hairline) }
+.rftry .rsays { margin-top: 10px }
+@container (max-width: 620px) {
+  .rfflow { grid-template-columns: minmax(0, 1fr); --rf-gap: 28px }
+  .rfstep::after, .rfif::after { top: 100%; left: 24px; width: 0; height: var(--rf-gap); border-top: 0; border-left: 2px solid var(--rf-line) }
+  .rfnone { padding: 4px 0 4px 40px; text-align: left }
+  .rfthen { margin-top: calc(var(--rf-gap) * -1); padding: var(--rf-gap) 0 0 48px }
+  .rfthen li::before { width: 24px }
+  .rfthen li::after, .rfthen li:first-child::after { top: 0; left: -24px }
+  .rfthen li:first-child::after { top: calc(var(--rf-gap) * -1) }
+  .rfthen li:only-child::after { display: block }
+  .rfif::after { display: none }
+}
+@media (max-width: 1000px) {
+  .rfgrid { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 720px) {
+  .rfcanvas { padding: 20px 14px }
+}
 .rsays { font: 600 var(--fs-lead)/1.45 var(--font-sans); margin: 0 0 8px }
 @media (max-width: 720px) {
   .rrow { grid-template-columns: 1fr }
@@ -2775,9 +2818,6 @@ textarea.mailtext { width: 100%; font: var(--fs-body)/1.5 var(--font-sans); marg
 .setup summary::-webkit-details-marker { display: none }
 .setup details.done summary span { color: var(--ink-muted); font-weight: 500; text-decoration: line-through }
 .setup details.done svg { stroke: var(--st-ok) }
-.rstep { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 12px 0 4px; border: 0; border-top: 1px solid var(--rule-strong) }
-.rstep legend { padding: 0 10px 0 0; font: 700 var(--fs-lead)/1 var(--font-display); font-variant-numeric: lining-nums }
-.rstep p { margin: 0 }
 .cxtable .cxnote { display: block; margin-top: 2px }
 .cxfilter { margin-bottom: 14px }
 .cxtable td[data-label="State"] .status { white-space: nowrap }
