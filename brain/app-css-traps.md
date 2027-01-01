@@ -18,3 +18,4 @@ Things that have gone wrong in `site/app/app.css` more than once.
 - **The `font:` shorthand resets `font-variant-numeric`.** Set the lining figures after it.
 - Table headings on phones (`table.stack-sm`) are written by `headTables()` in `app.js` from the table's own head: don't
   add `data-label` by hand.
+- `[hidden]` is `display: none !important` in `app.css`. A rule that shows a hidden thing needs `!important` too, or it does nothing and nobody is told: the demo's bar pushed the page down 45 px that way, and the layout shift check only caught it on some runs.
