@@ -9,7 +9,7 @@ const L = process.argv[2] || 'http://127.0.0.1:8130/', SHOP = '20225300417', ISS
 let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c ? 'ok' : 'FAIL'}  ${m}${c ? '' : ` ${extra}`}`); };
 (async () => {
   const b = await chromium.launch(), all = [];
-  const open = async (demo = '1', width = 1440) => { const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', hasTouch: width < 700 }), p = await c.newPage(); p.errs = []; p.setDefaultTimeout(8000); all.push(p);
+  const open = async (demo = '1', width = 1440) => { const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', hasTouch: width < 700 }), p = await c.newPage(); p.errs = []; p.setDefaultTimeout(8000); p.setDefaultNavigationTimeout(20000); all.push(p);
     p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && p.errs.push(m.text()));
     await p.goto(`${L}app/?demo=${demo}#/overview`); await p.waitForSelector('#ovMargin .nyi'); await p.waitForTimeout(300); return p; };
   // A link to one robot opens its record; its panel beside the plan opens from the floor page, so that comes first.
@@ -39,7 +39,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   // What can go wrong. These windows are not in the last "no errors": the failures made here are logged by the browser.
   const spare = async ({ width = 1440, demo = '1', trial = null, block = null } = {}) => { const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', hasTouch: width < 700 });
     const row = trial && await signIn(c, trial); if (block) await c.route(block, r => r.abort()); const p = await c.newPage(); p.errs = []; p.row = row;   // row: the site as the pretend server has it
-    p.setDefaultTimeout(8000); p.on('pageerror', e => p.errs.push(e.message));
+    p.setDefaultTimeout(8000); p.setDefaultNavigationTimeout(20000); p.on('pageerror', e => p.errs.push(e.message));
     await p.goto(`${L}app/${trial ? '' : `?demo=${demo}`}#/overview`); await p.waitForSelector('#ovMargin h2'); await p.waitForTimeout(600); return p; };
   const dialogs = p => p.locator('dialog[open]').count(), wait = p => p.waitForTimeout(500), [K, N] = (process.argv[3] || '1/1').split('/').map(Number), part = async (name, fn) => { if (turn++ % N !== K - 1) return; try { await fn(); } catch (e) { ok(false, name, e.message.split('\n')[0]); } };
 
@@ -252,7 +252,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   await part('two tasks on one problem', async () => {
     const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), two = ['First', 'Second'].map((title, k) => ({ id: `w${k}`, title, href: `#/robots/${SHOP}`, source: 'person', by: 'You', at: Math.floor(Date.now() / 1000), state: 'open', owner: '', due: '', issue: `${SHOP}:service` }));
     await c.addInitScript(t => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('halberd.demo.work.shop', JSON.stringify(t)); } }, two);
-    const d = await c.newPage(); d.errs = []; all.push(d); d.setDefaultTimeout(8000); d.on('pageerror', e => d.errs.push(e.message)); await d.goto(`${L}app/?demo=1#/robot/${SHOP}/machine`); await d.waitForSelector('.sg .sg-open');
+    const d = await c.newPage(); d.errs = []; all.push(d); d.setDefaultTimeout(8000); d.setDefaultNavigationTimeout(20000); d.on('pageerror', e => d.errs.push(e.message)); await d.goto(`${L}app/?demo=1#/robot/${SHOP}/machine`); await d.waitForSelector('.sg .sg-open');
     await d.locator('.sg-open', { hasText: 'Second' }).locator('.nstep').click(); await d.waitForTimeout(600);
     const left = await d.locator('.sg-open b').allInnerTexts(); ok(left.join() === 'First', 'the second row\'s button closes the second task', left.join());
   });

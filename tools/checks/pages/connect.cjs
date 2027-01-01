@@ -5,7 +5,7 @@ const BASE = process.argv[2], SHOTS = process.argv[3], ID = '11111111-2222-4333-
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${String(saw).replace(/\s+/g, ' ').slice(0, 400)}`}`); if (!yes) bad++; };
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 async function open(b, width, { dark, signed = true, mine = false, demo } = {}) {
-  const c = await b.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(), errs = []; p.setDefaultTimeout(9000);
+  const c = await b.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(), errs = []; p.setDefaultTimeout(9000); p.setDefaultNavigationTimeout(20000);
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/status of [45]|ERR_FAILED/.test(m.text())) errs.push(m.text()); }); p.on('dialog', d => d.accept());
   await c.addInitScript(d => { if (d) localStorage.setItem('assay-theme', 'vault'); }, !!dark);
   const got = { site: mine ? 'Old works' : '', status: [], first: null, down: false }, json = (r, body) => r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });

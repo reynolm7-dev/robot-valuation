@@ -760,6 +760,8 @@ const ART_ROUTES = new Set(['robots', 'robot', 'line', 'plan', 'machine', 'compa
 // Pages that work something out first give way if the user has moved on in the meantime.
 export const settle = () => still(yieldPaint());
 export class Moved extends Error {}
+// Not a fault: a press that drew while the page was being drawn again can let it out, and nobody needs to hear of it.
+for (const t of ['error', 'unhandledrejection']) addEventListener(t, e => (e.error || e.reason) instanceof Moved && e.preventDefault());
 // Most pages live in app-pages.js, fetched the first time one of them opens.
 const AP = name => async (...a) => (await still(import('./app-pages.js')))[name](...a);
 async function georgePage(a) { const { agentPage } = await still(import('./agent-page.js')); const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }

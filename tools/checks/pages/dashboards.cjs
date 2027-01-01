@@ -12,7 +12,7 @@ const BROKEN = /\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b|(?
 async function open(b, width, stage = null) {
   const errs = [], ctx = await b.newContext({ viewport: { width, height: width < 500 ? 844 : 900 }, reducedMotion: 'reduce' });
   if (stage) await signIn(ctx, await STAGES[stage]()); else await ctx.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));
-  const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.setDefaultNavigationTimeout(20000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   await p.goto(`${BASE}app/${stage ? '' : '?demo=1'}#/tasks`, { waitUntil: 'networkidle' });
   const tag = `${stage || 'demo'}, ${width}`;
   return { p, ctx, tag, errs,

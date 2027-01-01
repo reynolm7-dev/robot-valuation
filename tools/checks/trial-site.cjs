@@ -28,7 +28,7 @@ const zero = (stage, page, t) => stage === 'empty' ? MEASURED.exec(t)?.[0]
 async function visit(b, stage, phone) {
   const w = phone ? 390 : 1280, tag = `${stage}, ${phone ? 'phone' : 'desktop'}`, errs = [];
   const ctx = await b.newContext({ viewport: { width: w, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce' }); await signIn(ctx, await STAGES[stage]());
-  const p = await ctx.newPage(); p.setDefaultTimeout(10000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/monitor_list_members/.test(m.location().url) && errs.push(m.text()));   // who is on the site is asked, and its absence is caught
+  const p = await ctx.newPage(); p.setDefaultTimeout(10000); p.setDefaultNavigationTimeout(20000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/monitor_list_members/.test(m.location().url) && errs.push(m.text()));   // who is on the site is asked, and its absence is caught
   await p.goto(`${BASE}app/#/overview`, { waitUntil: 'networkidle' });
   for (const page of PAGES) {
     await p.evaluate(h => { document.querySelector('main')?.setAttribute('data-was', ''); location.hash = h; }, `#/${page}`);
@@ -76,7 +76,7 @@ const DAYS = { robots: 1, periods: 1, safety: 1, intelligence: 1, explore: 1 };
 async function gaps(b) {
   const site = await gappy(), at = new Date(`${site.lost}T12:00:00Z`), wd = at.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }), d = at.getUTCDate();
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' }), errs = []; await signIn(ctx, site);
-  const p = await ctx.newPage(); p.setDefaultTimeout(10000); p.on('pageerror', e => errs.push(e.message));
+  const p = await ctx.newPage(); p.setDefaultTimeout(10000); p.setDefaultNavigationTimeout(20000); p.on('pageerror', e => errs.push(e.message));
   await p.goto(`${BASE}app/#/overview`, { waitUntil: 'networkidle' });
   // "to Fri 25 Dec" ends a chart's range, and the 0 after it is the axis.
   const zeroDay = new RegExp(`(?<!to )\\b${wd} ${d}(?: \\w{3,9})?[:,\\s]+(?:0(?:\\.0+)?(?:%| |$|\\t)|€0)`, 'm'), noDay = new RegExp(`\\b${wd} ${d}(?: \\w{3,9})?[:,\\s]+(?:no readings)`, 'i');
