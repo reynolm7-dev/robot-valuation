@@ -446,6 +446,25 @@ The pages that keep records, run against a real Postgres made from `supabase/`. 
 
 **Gaps:** the list at the end of `31-keeping-records.md`. No member of a real site has used any of it.
 
+## Slice 20: the Team page (1 January 2027)
+
+Until now a factory had to ask Halberd to add or remove someone. The database could already do it (`supabase/team.sql`, live); no page did. On the work branch, not live. No database change.
+
+| What | Source | Component | Test | Status |
+|---|---|---|---|---|
+| MSR-004: an owner sees who is on the site, changes a role or a limit, and removes someone | plan 08, UI-00 §4 | `site/app/team-page.js` | `tools/checks/pages/team.cjs`, `real-db.cjs` | Verified on simulated work |
+| MSR-004: a person joins with a code that is shown once, works once and can be cancelled | the same | the same, `#/team/join` and the start page | the same, `team.test.sql` | Verified on simulated work |
+| Managers, technicians and viewers read the list and may leave; the only owner may not | UI-01 §10 | the same | the same | Verified on simulated work |
+| The demo has an example team, labelled | charter: simulation is labelled | `monitor/team-demo.mjs` | `team-demo.test.mjs`, which holds its refusals to the words of `team.sql` | Verified |
+
+The Team tab of Data health is gone; its address opens the page.
+
+**Gaps**
+- No real person has joined with a code. The sign-up email on the way is Supabase's and was not tried here.
+- People are shown by the part of their email before the @, so two can look the same. The date they joined tells them apart.
+- The activity log says a role was changed or a member removed, and by whom, but not whose.
+- No page lets an owner take the site's data out or delete the site.
+
 ## Next step
 
 1. Five people who have not seen Halberd try the Overview (UX-OV-5).

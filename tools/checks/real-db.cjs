@@ -140,6 +140,23 @@ async function empty(b, db, base, width) {
   for (const h of PAGES) { await x.go(`#/${h}`); await x.looks(`empty ${h}`); } x.clean('every page of an empty site opens'); await x.close();
 }
 
+// Who is on a site, by its owner: two people join with codes, a role is changed, an owner hands over, and someone removed can no longer read anything.
+async function team(b, db, base) {
+  const id = await db.site({ name: 'Team site' }, 'olga'), role = who => db.sql(`select role || coalesce(' ' || approve_limit, '') from monitor_site_members where site_id = '${id}' and user_id = '${db.people[who].id}'`);
+  const o = await open(b, db, base, 'olga'), { p, go, until, yes, looks, clean } = o, pick = async who => { await p.click(`[aria-label="Change ${who}"]`); await p.waitForSelector('#tmEdit'); };
+  const code = async r => { await p.selectOption('#tmInvite [name=role]', r); const was = await p.locator('#tmCode').textContent({ timeout: 100 }).catch(() => ''); await p.click('#tmInvite [type=submit]'); await p.waitForFunction(x => (document.querySelector('#tmCode')?.textContent || x) !== x, was); return p.locator('#tmCode').innerText(); };
+  const use = async (x, c) => { await x.go('#/team/join', '#tmJoin'); await x.p.fill('#tmJoin [name=code]', c); await x.p.click('#tmJoin [type=submit]'); };
+  await go('#/team', '#tmInvite'); await until(/You are the only owner\. One person is on this site/, 'starts alone'); const one = await code('technician'), two = await code('viewer'); await looks('team codes'); clean('two codes are made');
+  ok(!(await db.sql(`select string_agg(i::text, ' ') from monitor_invites i where site_id = '${id}'`)).includes(one.replace(/-/g, '')), 'the database keeps neither code');
+  const r = await open(b, db, base, 'ray', 390); await r.until(/Join with a code/, 'someone with no site is offered a way in'); await use(r, one.toLowerCase().replace(/-/g, '')); await r.until(/You are a technician\. Two people are on this site/, 'joins with the code, typed plainly'); await r.looks('team joined'); r.clean('joining');
+  const s = await open(b, db, base, 'sue'); await use(s, one); await s.until(/That code does not work/, 'a used code opens nothing'); s.net.refused.length = 0; ok(await role('sue') === '', 'and nobody was added'); await use(s, two); await s.until(/You are a viewer/, 'the second code works'); s.clean('joining');
+  await go('#/overview'); await go('#/team', '#tmInvite'); await until(/Three people.*No code is waiting/, 'sees both of them, and no code left'); await pick('ray'); await p.selectOption('#tmEdit [name=role]', 'manager'); await p.fill('#tmEdit [name=limit]', '500'); await p.click('#tmEdit [type=submit]'); await until(/Manager, approves up to €500/, 'makes one a manager with a limit'); ok(await role('ray') === 'manager 500', 'and the database has it', await role('ray'));
+  await r.reload(); await r.until(/You are a manager/, 'their page says so'); ok(!await r.p.locator('#tmInvite').count(), 'and offers them no codes to make'); for (const [fn, body] of [['monitor_create_invite', { p_site: id, p_role: 'owner' }], ['monitor_set_role', { p_site: id, p_user: db.people.ray.id, p_role: 'owner' }], ['monitor_remove_member', { p_site: id, p_user: db.people.sue.id }]]) { const a = await db.ask('ray', fn, body); ok(a.status === 403, `a manager asking by hand for ${fn} is refused`, a.body); }
+  await pick('sue'); await p.click('#tmRemove'); await yes(); await until(/Two people are on this site/, 'removes the other'); clean('changes and a removal'); ok(await role('sue') === '', 'and they are off it'); await s.reload(); await s.until(/Welcome to Halberd/, 'whose page then shows no site'); ok(JSON.parse((await db.ask('sue', 'monitor_list_members', { p_site: id })).body).message === 'no such site', 'and who can read nothing of it');
+  await pick('ray'); await p.selectOption('#tmEdit [name=role]', 'owner'); await p.click('#tmEdit [type=submit]'); await yes(); await until(/You are an owner/, 'makes another owner'); await p.click('#tmLeave'); await yes(); await until(/Welcome to Halberd/, 'and may then leave'); clean('handing over'); await r.reload(); await r.until(/You are the only owner\. One person/, 'who is the only one left'); ok(!await r.p.locator('#tmLeave').count() && /cannot leave/.test((await db.ask('ray', 'monitor_remove_member', { p_site: id, p_user: db.people.ray.id })).body), 'and can not leave it with nobody'); r.net.refused.length = 0;
+  const log = await db.sql(`select string_agg(what, ' | ' order by id) from monitor_activity where site_id = '${id}'`); ok(/Made an invite code for a technician.*Removed a member.*Left the site/.test(log), 'and the activity log tells it', log); await o.close(); await r.close(); await s.close();
+}
+
 // A backup of everything is put into an empty database: the same rows, the same rules, and the site's people can carry on in it.
 async function restore(db, id) {
   const was = await db.ask('pat', 'monitor_read_records', { p_site: id, p_kinds: null }); let same = false, kept = '', refused = false;
@@ -163,16 +180,16 @@ async function leave(db, id) {
   const gone = await db.ask('pat', 'monitor_delete_site', { p_site: id, p_confirm: 'Example Works', p_seen: seen }); ok(gone.status < 300, 'the owner can', gone.body); const left = Object.entries(await rows()).filter(([, n]) => n); ok(!left.length, 'and nothing about it is left', JSON.stringify(left));
 }
 
-const PAGES = (process.env.PAGES || 'overview business approvals financials profit profit/parts money intelligence reports orders jobs customers customers/new customers/bring orders/quotes orders/quotes/new orders/plan orders/drawings orders/try orders/calendar stock stock/material stock/buying stock/count stock/import people people/training people/safety quality quality/read quality/trace quality/measure quality/certificates flow flow/parts production maintenance safety shifts fleet map connections readers readers/register factories tasks settings george dashboards').split(' ');
+const PAGES = (process.env.PAGES || 'overview business approvals financials profit profit/parts money intelligence reports orders jobs customers customers/new customers/bring orders/quotes orders/quotes/new orders/plan orders/drawings orders/try orders/calendar stock stock/material stock/buying stock/count stock/import team team/join people people/training people/safety quality quality/read quality/trace quality/measure quality/certificates flow flow/parts production maintenance safety shifts fleet map connections readers readers/register factories tasks settings george dashboards').split(' ');
 
 (async () => {
   const t0 = Date.now(), { serve } = await import('../serve.mjs');
   if (!arg('--dir')) { const built = spawnSync(process.execPath, ['tools/build-site.mjs'], { cwd: ROOT, env: { ...process.env, HALBERD_OUT: DIR, HALBERD_KEEPS: '1' }, encoding: 'utf8' }); ok(built.status === 0, 'it builds with records', built.stderr?.slice(-300)); }
   const srv = await serve(0, { dist: path.join(ROOT, DIR), base: '/' }), db = await makeDb(), b = await chromium.launch();
   try {
-    for (const who of ['pat', 'mo', 'tess', 'vic', 'ann', 'bo', 'len', 'eve']) await db.person(who);
+    for (const who of ['pat', 'mo', 'tess', 'vic', 'ann', 'bo', 'len', 'eve', 'olga', 'ray', 'sue']) await db.person(who);
     const part = (what, go) => go().catch(e => ok(false, `${what} went to the end`, e.stack.split('\n').filter(l => /Error|real-db|waiting|never/.test(l)).slice(0, 5).join(' ')));
-    // Four at once: the factory, told from first record to last, and three that don't depend on it.
+    // Five at once: the factory, told from first record to last, and four that don't depend on it.
     let id; const factory = async () => {
       id = await db.site({ ...await STAGES.settled(), name: 'Example Works' }, 'pat'); await db.add(id, 'mo', 'manager', 100000); await db.add(id, 'tess', 'technician'); await db.add(id, 'vic', 'viewer');
       const x = await open(b, db, srv.url, 'pat'), item = await setUp(x, db, id), job = await sell(x, db, id, 1); await again(x, job, item); await x.close();
@@ -180,7 +197,7 @@ const PAGES = (process.env.PAGES || 'overview business approvals financials prof
       await as('mo', 390, (y, d, i) => sell(y, d, i, 2)); await Promise.all([as('pat', 390, (y, d, i, it, j) => again(y, j, it)), as('vic', 1440, viewer), as('vic', 390, viewer)]); await as('tess', 1440, technician); await as('tess', 390, technician);
     };
     await db.site({ name: 'New site' }, 'eve');
-    await Promise.all([part('the factory', factory), part('two people', () => together(b, db, srv.url)), part('long lists', () => long(b, db, srv.url)), part('an empty site', async () => { await empty(b, db, srv.url, 1440); await empty(b, db, srv.url, 390); })]);
+    await Promise.all([part('the factory', factory), part('two people', () => together(b, db, srv.url)), part('long lists', () => long(b, db, srv.url)), part('a team', () => team(b, db, srv.url)), part('an empty site', async () => { await empty(b, db, srv.url, 1440); await empty(b, db, srv.url, 390); })]);
     await part('a restore', () => restore(db, id)); await part('leaving', () => leave(db, id));
   } catch (e) { ok(false, 'started', e.stack); }
   await b.close(); await db.drop(); if (!arg('--dir')) for (const d of [DIR, `${DIR}-brand-kit`]) rmSync(path.join(ROOT, d), { recursive: true, force: true });

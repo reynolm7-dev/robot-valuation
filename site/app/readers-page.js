@@ -4,7 +4,7 @@
 // Connections (#/connections) is where a machine is connected; this page says what came of it.
 import { page, pageHead, state, say, busy, num, words, nameOf } from './app.js';
 import { mark } from './marks.js';
-import { esc, rest, rpc } from './api.js';
+import { esc, rest } from './api.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord, newId } from './records.js';
 import { KINDS, tz, now, robots, arrived } from './needs-readers.js';
 import { sayDay, exampleGap, readerLog, health, stopCodes, latestReadings, connectorsSeen, demoFiles, refusals, refusedHours, exampleRefused } from './engine/readers.js';
@@ -12,7 +12,7 @@ import { freshHours, freshHtml } from './fresh.js';
 import { OWN_CHECKS, ROUTINE_SAYS, UPLOAD_S, limitProblems, dryRun, actNowMoments, answersFrom, escalationProblems, escalate, routineProblems, routineRuns } from './engine/limits.js';
 
 const DAY = 86400, $ = id => document.getElementById(id);
-const TABS = [['', 'Readings'], ['alerts', 'Alerts'], ['machines', 'Machines'], ['register', 'Register'], ['team', 'Team']];
+const TABS = [['', 'Readings'], ['alerts', 'Alerts'], ['machines', 'Machines'], ['register', 'Register']];
 const view = { days: 7, gap: false, refused: false, draft: null, esc: null, routine: null, site: null };
 const fmt = (t, opts) => new Date(t * 1000).toLocaleString('en-IE', { timeZone: tz(), ...opts }).replace(/,/g, '');
 const when = t => fmt(t, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -224,35 +224,10 @@ ${eqRows.length ? table(['Machine', 'Kind', 'Maker and model', 'Read through', .
 ${mine.length && canKeep() ? `<p><button type="button" id="rdEqKeep">Keep ${mine.length} ${pl(mine.length, 'machine')} with the site</button></p><p class="small muted">From the list read in on Connections in this browser.</p>` : ''}`)}` };
 }
 
-// ---- Team -----------------------------------------------------------------------------------------------------------
-// Who can do what is shown only where the database enforces it (supabase/team.sql).
-const CAN = [['Owner', 'Everything, including who is on the site, roles, invites, export and deletion'], ['Manager', 'Works the site, says a problem is not one or leaves it, approves repairs (up to a limit if the owner set one), makes API keys'],
-  ['Technician', 'Works the site: records, settings and comments. Says whether a finding is real and takes repairs on. Cannot approve them for someone else'], ['Viewer', 'Reads only']];
-const NO_ROLES = 'Everyone you add can do everything, so add only people you\'d trust with all of it.';
-async function teamView() {
-  const data = state.data;
-  let members = null, failed = null;
-  if (!data.demo) try {
-    members = await rpc('monitor_list_members', { p_site: data.id });
-    // Whoever is asking is always on the list, so an empty answer is not one.
-    if (!members?.length) failed = 'the answer was empty';
-  } catch (e) { if (!/could not find the function/i.test(e.message)) failed = e.message; }
-  if (failed) return { lead: 'The team list could not be loaded.',
-    body: `<p class="banner">${mark('watch')} Who is on this site and what they may do is not known just now: ${esc(failed)}. Reload the page to try again.</p>` };
-  if (!members) return { lead: 'Roles aren\'t available yet.',
-    body: `${sec('rdTeam', 'Who can do what', `<p>${NO_ROLES}</p><p class="small muted">${data.demo ? 'A demo has one person: you.' : 'Ask Halberd to add or remove someone.'}</p>`)}` };
-  const you = members.find(m => m.you);
-  const may = m => m.role === 'owner' ? 'Any amount' : m.role === 'manager' ? m.approve_limit == null ? 'No limit' : `€${num(m.approve_limit)}` : 'Cannot approve';
-  return { lead: you ? `You are ${you.role === 'owner' ? 'an owner' : `a ${esc(you.role)}`} of this site. ${words(members.length, true)} ${pl(members.length, 'person is', 'people are')} on it.` : `${words(members.length, true)} ${pl(members.length, 'person is', 'people are')} on this site.`,
-    body: `${sec('rdTeam', 'Who is on the site', table(['Person', 'Role', 'May approve up to'], members.map(m => row([`<b>${esc(m.name)}</b>${m.you ? ' (you)' : ''}`, esc(cap(m.role)), may(m)])), 'rd-team'))}
-${sec('rdRoles', 'What each role can do', `${table(['Role', 'Can'], CAN.map(([r, c]) => row([`<b>${r}</b>`, c])), 'rd-roles')}
-<p class="small muted">Every member of the site can read the webhook addresses in Settings, viewers too.</p>
-<p class="small muted">Saying a finding is real is not an approval, and nor is a repair task you give yourself, under your own name as its owner. A manager with a limit gives the cost when approving a repair for someone else, on the finding's page or in the question asking whether it is real; without a cost, an owner approves it.</p>`)}` };
-}
-
 const subnav = tab => `<nav class="subnav" aria-label="Readers">${TABS.map(([k, l]) => `<a href="#/readers${k ? `/${k}` : ''}"${k === tab ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 // ---- The page -------------------------------------------------------------------------------------------------------
 export async function modulePage(arg = '', sub, keepAt = null, focus = null) {
+  if (arg === 'team') return location.replace('#/team');   // it was a tab here until it had a page of its own
   const data = state.data, hash = location.hash, tab = TABS.some(t => t[0] === arg) ? arg : '';
   // Something being tried belongs to the site it was tried on.
   if (view.site !== data) Object.assign(view, { site: data, draft: null, esc: null, routine: null, gap: false });
@@ -260,7 +235,7 @@ export async function modulePage(arg = '', sub, keepAt = null, focus = null) {
   const gateway = tab === '' || tab === 'machines' ? await gatewayFiles() : null;
   // The register is a page of its own under this tab (register-page.js).
   if (tab === 'register') { const [m, gateway] = await Promise.all([import('./register-page.js'), gatewayFiles()]); if (location.hash === hash) await m.registerPage(sub, { subnav: subnav(tab), gateway, sec, table, row, when, keep, keepAt, focus }); return; }
-  const v = tab === 'alerts' ? alertsView() : tab === 'machines' ? machinesView(gateway) : tab === 'team' ? await teamView() : readingsView(gateway);
+  const v = tab === 'alerts' ? alertsView() : tab === 'machines' ? machinesView(gateway) : readingsView(gateway);
   if (location.hash !== hash) return;
   page(`${pageHead({ title: __WORKSPACES__ ? 'Data health' : 'Readers', lead: v.lead, sub: tab === '' || tab === 'machines' ? 'The programs in your factory that read the machines and send what they read.' : '', status: data.demo ? '<span class="prov simulated">Simulated</span>' : '',
     actions: '<a class="btn secondary" href="#/connections">Connections</a>' })}

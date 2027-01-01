@@ -74,10 +74,12 @@ async function teamDb(settings, { role, limit = null }) {
     db.lists = next; db.seen++; };
   return db;
 }
-async function signIn(context, site, { team = { role: 'owner' } } = {}) {
+// who: the others on the site, and out: true is someone signed in who is not on it yet. Who is on it is row.team (monitor/team-demo.mjs).
+async function signIn(context, site, { team = { role: 'owner' }, who = [], out = false } = {}) {
   const id = '11111111-2222-4333-8444-555555555555', row = { id, name: site.name, active: true, settings: structuredClone(site.settings) }, activity = [];
   if (team) row.db = await teamDb(row.settings, team);
-  const db = row.db, seeLists = () => { if (db) for (const l of LISTS) Object.defineProperty(row.settings, l, { get: () => db.lists[l], enumerable: false, configurable: true }); }; seeLists();
+  if (team) { const { pretendTeam } = await import('../../monitor/team-demo.mjs'); row.team = pretendTeam({ site: site.name, me: 'u1', members: [...out ? [] : [{ user_id: 'u1', name: 'customer', role: team.role, approve_limit: team.limit ?? null, added_at: Math.floor(Date.now() / 1000) - 864e3 }], ...who] }); }
+  const on = () => row.team?.members.find(m => m.user_id === 'u1'), db = row.db, seeLists = () => { if (db) for (const l of LISTS) Object.defineProperty(row.settings, l, { get: () => db.lists[l], enumerable: false, configurable: true }); }; seeLists();
   await context.addInitScript(() => {
     localStorage.setItem('assay-session', JSON.stringify({ access: 'test', refresh: 'test', expires: Date.now() + 36e5, email: 'customer@example.com' }));
     localStorage.setItem('halberd-tour', 'done');
@@ -86,11 +88,11 @@ async function signIn(context, site, { team = { role: 'owner' } } = {}) {
     const q = route.request(), url = new URL(q.url()), path = url.pathname.replace('/rest/v1/', ''), p = url.searchParams;
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
     if (q.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    if (path === 'monitor_sites') return json([{ id, name: row.name, active: true, settings: row.settings }]);
+    if (path === 'monitor_sites') return json(row.team && !on() ? [] : [{ id, name: row.name, active: true, settings: row.settings }]);
     if (db && path === 'rpc/monitor_list_work') return json(db.state());
     if (db && path === 'rpc/monitor_do_work') { const b = q.postDataJSON(); db.sent.push(b);
       try { if (b.p_acts.some(a => a.do === 'add') && b.p_seen !== db.seen) throw new Error('changed by Bo'); db.press(b.p_acts, 'customer', db.role, db.limit); return json(db.state()); } catch (e) { return json({ message: e.message }, /^changed by/.test(e.message) ? 500 : 403); } }
-    if (db && path === 'rpc/monitor_list_members') return json([{ name: 'customer', role: db.role, approve_limit: db.limit, you: true }]);
+    if (db && /^rpc\/monitor_(list_members|set_role|remove_member|(create|list|cancel|redeem)_invites?)$/.test(path)) try { const a = row.team.ask(path.slice(4), q.postDataJSON() || {}), me = on(); if (me) { db.role = me.role; db.limit = me.approve_limit; } return a == null ? route.fulfill({ status: 204, headers: cors }) : json(path.endsWith('redeem_invite') ? { ...a, site: id } : a); } catch (e) { return json({ message: e.message }, 400); }
     if (path === 'monitor_uploads') {
       const kind = p.get('kind'), at = +(p.get('offset') || 0), n = +(p.get('limit') || 1000);
       if (kind === 'eq.summary') return json(site.hours.slice(at, at + n).map((body, i) => ({ id: at + i + 1, body, received_at: body.periodTo })));

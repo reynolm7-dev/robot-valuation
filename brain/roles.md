@@ -11,6 +11,10 @@
 - People keeps a machine as `m:<id>`; a part's steps and orders use the bare id. Compare them through `assetOf()` in `plan-page.js`, or every machine reads as having nobody.
 - What can't be shown is said to be that ("An owner or a manager sees this"), never that there is none.
 - A viewer's buttons are hidden in `app.css` by `body[data-role]`, so code that binds them by id still works. A new main button on a problem, task, approval or hold goes in that list and in `tools/checks/pages/roles.cjs`.
+- Who is on a site is the Team page (`site/app/team-page.js`, `#/team`), and joining is `#/team/join`. People (`#/people`) is training and skills, not accounts. Team is reached from the account menu, beside Settings, as the approved menu says.
+- `monitor/team-demo.mjs` is the pretend team behind the demo and the page checks. It refuses in the words of `team.sql`, and its test reads them there. Change both together.
+- A change to your own role reloads the page: every page follows the role it was opened with.
+- An invite code is kept only in the page until it is reloaded. Never write one to storage, the address or the log.
 - Items in the inbox can have an urgency with no mark (`ok`, `idea`). `mkSvg` has none for them: it once stopped Overview from loading for a signed-in site. Demos did not show it.
 
 See [[approvals]], [[next-step]] and [[inbox]].
