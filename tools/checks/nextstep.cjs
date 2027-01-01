@@ -4,7 +4,7 @@
 // 2/3 runs the second third of the named parts, so three can run side by side; without it every part runs.
 // A save: of the settings, or of an answer, a task or a repair.
 const SAVES = /\/rpc\/monitor_(save_settings|do_work)/;
-const { chromium } = require('playwright'); const { STAGES, signIn } = require('./trial-backend.cjs');
+const { show } = require('./inbox-row.cjs'); const { chromium } = require('playwright'); const { STAGES, pair, signIn } = require('./trial-backend.cjs');
 const L = process.argv[2] || 'http://127.0.0.1:8130/', SHOP = '20225300417', ISSUE = `${SHOP}:Safety stops`;
 let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c ? 'ok' : 'FAIL'}  ${m}${c ? '' : ` ${extra}`}`); };
 (async () => {
@@ -20,7 +20,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   // A missing element is one FAIL line, and the checks go on.
   const text = async (p, sel) => { try { return (await p.locator(sel).first().innerText({ timeout: 2000 })).trim(); } catch { ok(false, `nothing at ${sel}`); return ''; } };
   const focus = p => p.evaluate(() => { const e = document.activeElement; return `${e.closest('#ovCard') ? 'card ' : e.closest('#ovMargin') ? 'panel ' : ''}${e.id || e.className?.baseVal || e.className || e.tagName}`; });
-  const PICK = `#ovMargin [data-pick="${SHOP}"]`, READ = 'Say if it is a real problem', REC = 'Record the repair';
+  const PICK = `#ovMargin [data-pick="${SHOP}"]`, READ = 'Say if it is a real problem', REC = 'Record the repair', GEORGE = '.ib-row:has-text("Suggested by George")';
 
   await Promise.all([1440, 390].map(async w => { const p = await open('1', w), t = `${w}px`; let n = 0; const press = async f => { await f(); n++; await p.waitForTimeout(350); };
     await press(() => p.click(PICK)); ok(await text(p, '#ovCard .nstep') === READ, `${t}: the card asks whether it is real`); ok((await solid(p, '#ovCard')).join() === READ, `${t}: and that is its one solid button`, await solid(p, '#ovCard'));
@@ -40,7 +40,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   const spare = async ({ width = 1440, demo = '1', trial = null, block = null } = {}) => { const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', hasTouch: width < 700 });
     const row = trial && await signIn(c, trial); if (block) await c.route(block, r => r.abort()); const p = await c.newPage(); p.errs = []; p.row = row;   // row: the site as the pretend server has it
     p.setDefaultTimeout(8000); p.on('pageerror', e => p.errs.push(e.message));
-    await p.goto(`${L}app/${trial ? '' : `?demo=${demo}`}#/overview`); await p.waitForSelector('#ovMargin .nyi'); await p.waitForTimeout(600); return p; };
+    await p.goto(`${L}app/${trial ? '' : `?demo=${demo}`}#/overview`); await p.waitForSelector('#ovMargin h2'); await p.waitForTimeout(600); return p; };
   const dialogs = p => p.locator('dialog[open]').count(), wait = p => p.waitForTimeout(500), [K, N] = (process.argv[3] || '1/1').split('/').map(Number), part = async (name, fn) => { if (turn++ % N !== K - 1) return; try { await fn(); } catch (e) { ok(false, name, e.message.split('\n')[0]); } };
 
   // Saving fails (the practice customer, with no way to the database's save).
@@ -96,7 +96,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
     const d = await spare({ demo: 'mixed' }); await pickOn(d); await d.click('#ovCardWhy'); await d.click('#ovMargin [data-next=settle]'); await wait(d);
     ok(await d.locator('#ovMargin .nstep, #ovMargin [data-next]').count() === 0 && /Open its record/.test(await text(d, '#ovMargin')) && /panel ovPanelH/.test(await focus(d)), '"Done" in the panel settles it, and leaves one way to the record', await focus(d)); ok(!d.errs.length && !s.errs.length, 'no uncaught error', d.errs[0] || s.errs[0]); await d.context().close();
     const l = await spare(); await go(l, 'overview?lens=safety'); await l.click(PICK); ok(await text(l, '#ovCard .nstep') === 'Make a task', 'a safety mark can still be made a task', await text(l, '#ovCard'));
-    await l.click('#ovCard .nstep'); await wait(l); ok(await text(l, '#ovCard .nstep') === 'Open Tasks', 'and then leads to it', await text(l, '#ovCard')); ok(!l.errs.length, 'no uncaught error', l.errs[0]); await l.context().close();
+    await l.click('#ovCard .nstep'); await wait(l); ok(await text(l, '#ovCard .nstep') === 'Open the Inbox', 'and then leads to it', await text(l, '#ovCard')); ok(!l.errs.length, 'no uncaught error', l.errs[0]); await l.context().close();
   });
 
   // A button left over from before the findings record arrived still asks: the answer was given already, so nothing is made.
@@ -104,7 +104,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
     const o = await spare(), c = o.context(); await go(o, `finding/${encodeURIComponent(ISSUE)}`); await o.waitForSelector('#fdAnswer'); await o.check('#fdAnswer [value=right]'); await o.click('#fdAnswer [type=submit]'); await o.waitForSelector('#fdApprove');
     let arrive; const held = new Promise(r => { arrive = r; }); await c.route('**/chunks/findings-*.js', async r => { await held; await r.continue(); });
     await o.evaluate(() => { location.hash = '#/overview'; }); await o.reload(); await o.waitForSelector('#ovMargin .nyi'); await wait(o); await o.click(PICK); ok(await text(o, '#ovCard .nstep') === READ, 'before the record arrives the card still asks', await text(o, '#ovCard'));
-    await o.click('#ovCard .nstep'); await wait(o); const tasks = () => o.evaluate(() => Object.entries(localStorage).filter(([k]) => /work/.test(k)).flatMap(([, v]) => [JSON.parse(v)].flat()).filter(t => /safety stops/i.test(t?.issue || '')).length);
+    await o.click('#ovCard .nstep'); await wait(o); const tasks = () => o.evaluate(() => Object.entries(localStorage).filter(([k]) => /\.work\./.test(k)).flatMap(([, v]) => [JSON.parse(v)].flat()).filter(t => /safety stops/i.test(t?.issue || '')).length);
     ok(await tasks() === 0 && !(await o.locator('#undoBar').count()) && !(await dialogs(o)), 'pressing it approves nothing', `${await tasks()} tasks`); ok(/already answered/.test(await o.locator('#toast.on').textContent({ timeout: 1000 }).catch(() => '')), 'and says it was answered');
     arrive(); await o.waitForTimeout(900); ok(await text(o, '#ovCard .nstep') === 'Approve the repair', 'then the button asks to approve', await text(o, '#ovCard')); ok(!o.errs.length, 'no uncaught error', o.errs[0]); await c.close();
   });
@@ -132,34 +132,34 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
 
   // Today and Tasks: the same words on secondary buttons, one control for each thing, and rows that fit a phone.
   await part('today and tasks', async () => {
-    const t = await spare(), at = sel => t.locator(sel).first(), shop = `.todo li:has(a[href*="${SHOP}"])`, open = '.wk-grp:has(#wkOpen)';
+    const t = await spare(), at = sel => t.locator(sel).first(), shop = `.todo li:has(a[href*="${SHOP}"])`, open = '.wk-grp:has(#wkOpen)', ben = '.wk-grp:has(#wkProgress) .ib-row:has-text("With Ben")';
     const unfit = (p, sel) => p.evaluate(s => [...document.querySelectorAll(s)].flatMap(li => { const right = li.getBoundingClientRect().right, b = [...li.querySelectorAll('button, .btn')].filter(e => e.checkVisibility());
       return [...(li.scrollWidth > li.clientWidth || document.documentElement.scrollWidth > innerWidth ? ['sideways'] : []), ...b.filter(e => e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().right > right + 1).map(e => `${e.innerText} ${Math.round(e.getBoundingClientRect().height)}px`)]; }), sel);
     const n = await spare({ width: 390 });
     for (const [h, sel] of [['today', '.todo li'], ['tasks', '.wk-row']]) { await go(n, h); const no = await unfit(n, sel); ok(await n.locator(`${sel} .nstep`).count() > 0 && !no.length, `390px: ${h} rows fit, with buttons 44px high`, no.join()); }
-    await n.locator('.wk-row[data-item^="order:"] summary').first().click(); const box = await n.locator('.wk-approve[open] .wk-form').boundingBox(); ok(box.x >= 0 && box.x + box.width <= 390, '390px: the owner and due form opens on the screen', JSON.stringify(box));
+    await (await show(n, '.ib-row[data-item^="order:"]')).locator('summary').first().click(); const box = await n.locator('.wk-approve[open] .wk-form').boundingBox(); ok(box.x >= 0 && box.x + box.width <= 390, '390px: the owner and due form opens on the screen', JSON.stringify(box));
     await n.context().close();
 
     await go(t, 'tasks'); ok(!(await solid(t, '.wk-list')).filter(Boolean).length, 'no solid button in a row of Tasks', await solid(t, '.wk-list'));   // a closed form's button has no words yet
     ok(await t.locator('.wk-row:has(.nstep)').evaluateAll(e => e.length > 0 && e.every(li => li.querySelectorAll('.nstep').length === 1)), 'one main button to a row');
-    const order = at('.wk-row[data-item^="order:"]'); ok((await order.locator('summary').innerText()).trim() === 'Make a task', 'an order can still be made a task');
+    const order = at('.ib-row[data-item^="order:"]'); let full = await show(t, order); ok((await full.locator('summary').innerText()).trim() === 'Make a task', 'an order can still be made a task');
     // Opened, with the pointer elsewhere: nothing in the row itself is filled (the form it opens has its own solid button).
-    await order.locator('summary').click(); await t.mouse.move(0, 0); await t.waitForTimeout(300);
-    const filled = await order.evaluate(li => { const i = document.createElement('i'); li.append(i); const is = ['var(--accent)', 'var(--accent-hover)'].map(c => { i.style.background = c; return getComputedStyle(i).backgroundColor; }); i.remove();
+    await full.locator('summary').click(); await t.mouse.move(0, 0); await t.waitForTimeout(300);
+    const filled = await full.evaluate(li => { const i = document.createElement('i'); li.append(i); const is = ['var(--accent)', 'var(--accent-hover)'].map(c => { i.style.background = c; return getComputedStyle(i).backgroundColor; }); i.remove();
       return [...li.querySelectorAll('.wk-acts > button, .wk-acts > a, summary')].filter(e => is.includes(getComputedStyle(e).backgroundColor)).map(e => e.innerText.trim()); });
-    ok(!filled.length, 'nor in a row whose form is open', filled.join()); await order.locator('summary').click();
+    ok(!filled.length, 'nor in a row whose form is open', filled.join()); await full.locator('summary').click();
     await order.locator('.nstep').click(); await t.waitForSelector('#jobShareBtn'); ok(/#\/job\//.test(t.url()), '"Open the order" opens it');
-    await go(t, 'tasks'); await order.locator('summary').click(); await order.locator('input[name=owner]').fill('Ben'); await order.locator('[type=submit]').click(); await wait(t);
-    ok(/Owner: Ben/.test(await text(t, `${open} .wk-row`)) && await text(t, `${open} .nstep`) === 'Mark done', 'an owner typed on the row goes into the task', await text(t, open));
-    ok(await t.evaluate(() => document.activeElement.matches('.nstep') && !!document.activeElement.closest('.wk-grp:has(#wkOpen)')), 'and focus is on its new button', await focus(t));
-    await t.keyboard.press('Enter'); await wait(t); ok(await t.locator(`${open} .nstep`).count() === 0 && await t.evaluate(() => !!document.activeElement.closest('#wkOpen') && document.activeElement.tagName === 'H2'), 'once closed, focus goes to the heading', await focus(t));
+    await go(t, 'tasks'); full = await show(t, order); await full.locator('summary').click(); await full.locator('input[name=owner]').fill('Ben'); await full.locator('[type=submit]').click(); await wait(t);
+    ok(await t.locator(ben).count() === 1 && await text(t, `${ben} .nstep`) === 'Mark done', 'an owner typed in the panel goes into the task');
+    ok(await t.evaluate(() => !!(document.activeElement.closest('.ib-row') && document.activeElement.matches('.nstep, .ib-t'))), 'and focus is on the row that took its place', await focus(t));
+    await t.locator(`${ben} .nstep`).focus(); await t.keyboard.press('Enter'); await wait(t); ok(await t.locator(ben).count() === 0 && await t.evaluate(() => !!(document.activeElement.closest('.ib-row') && document.activeElement.matches('.nstep, .ib-t'))), 'once closed, focus stays in the list', await focus(t));
 
     await go(t, 'today'); ok(!(await solid(t, '.todo')).length && !(await t.locator('.todo [data-st=taken]').count()), 'Today has no solid button and no second way to take one on', await solid(t, '.todo'));
     ok(await text(t, `${shop} .nstep`) === READ && await t.locator(`${shop} [data-st=done]`).count() === 1, 'Today words the step, and keeps Done');
     await t.click(`${shop} .nstep`); await t.waitForSelector('dialog[open] #realH'); await t.keyboard.press('Escape'); await wait(t); ok(await t.evaluate(() => document.activeElement.matches('.todo .nstep')), 'leaving the question, focus goes back', await focus(t));
     await t.click(`${shop} .nstep`); await t.click('dialog [data-answer=right]'); await wait(t);
     ok(!(await t.locator(shop).count()) && await t.evaluate(() => document.activeElement.textContent === 'Needs you'), 'answered, it leaves Today and focus goes to the heading', await focus(t));
-    await go(t, 'tasks'); const one = `${open} .wk-row`; ok(/Owner: You/.test(await text(t, one)), 'and the task is in their name', await text(t, one));
+    await go(t, 'tasks'); const one = `${open} .wk-row`; ok(/With You/.test(await text(t, one)), 'and the task is in their name', await text(t, one));
     ok(await t.locator(`${one} .nstep[data-close]`).count() === 1 && await t.locator(`${one} [data-close]`).count() === 1 && await text(t, `${one} .nstep`) === REC, 'an open task about a problem has one button, to record the repair', await text(t, one));
     await t.click(`${one} .nstep`); await wait(t); ok(await dialogs(t) === 1, 'a press opens one question', `${await dialogs(t)}`);
     await t.keyboard.press('Escape'); await wait(t); ok(!(await dialogs(t)) && await t.evaluate(() => document.activeElement.matches('.nstep[data-close]')), 'and leaving it returns focus', await focus(t));
@@ -174,7 +174,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
     const saved = () => o.evaluate(() => Object.entries(localStorage).filter(([k]) => /work|findings/.test(k)).sort().join()), was = await saved();
     await o.click(`${row} .nstep`); await wait(o); ok(await saved() === was && !(await dialogs(o)), 'pressing it saves nothing', await saved());
     ok(/already answered/.test(await o.locator('#toast.on').textContent({ timeout: 1000 }).catch(() => '')), 'and says it was answered');
-    arrive(); await o.waitForTimeout(900); ok(await text(o, `${row} summary.nstep`) === 'Approve the repair', 'then the row asks to approve', await text(o, row)); ok(!o.errs.length, 'no uncaught error', o.errs[0]); await c.close();
+    arrive(); await o.waitForTimeout(900); ok(await text(o, `${row} .nstep`) === 'Approve the repair', 'then the row asks to approve', await text(o, row)); ok(!o.errs.length, 'no uncaught error', o.errs[0]); await c.close();
   });
 
   // One wording on every page that shows the problem.
@@ -260,7 +260,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   await part('leaving during a press', async () => {
     for (const [demo, h, sel] of [['1', `robots/${SHOP}`, '#vpanel .nstep'], ['mixed', 'fleet/AMR-008', '#page .phead .nstep']]) { const d = await open(demo); d.errs.length = 0; await go(d, h); await d.click(sel); await d.waitForSelector('dialog[open] #realH');
       await d.evaluate(() => { location.hash = '#/tasks'; }); await d.waitForTimeout(700); await d.click('dialog [data-answer=right]'); await d.waitForTimeout(800);
-      ok(await d.locator('#wkOpen').count() === 1 && !d.errs.length, `left ${h} for Tasks: Tasks stays, with no error`, `${d.errs[0] || await text(d, '#page h1')}`); }
+      ok(await text(d, '#page h1') === 'Inbox' && await d.locator('.ib').count() === 1 && !d.errs.length, `left ${h} for the Inbox: it stays, with no error`, `${d.errs[0] || await text(d, '#page h1')}`); }
   });
   // A repair that did not hold: the step is a link to the finding, and it is the only one in the panel.
   await part('a repair that did not hold', async () => {
@@ -307,13 +307,13 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
 
   // A rule's to-do has no finding behind it: it is made a task or marked done, and a "No" about its problem takes it away.
   await part('a rule\'s to-do', async () => {
-    const d = await spare(), grip = '.wk-row[data-item$=":Grip time"]', any = '.wk-row[data-item$=":Any check"]'; await go(d, 'tasks'); ok(await d.locator(grip).count() === 1, 'the slow gripper is on Tasks');
-    await d.click(`${grip} [data-no]`); await no(d); ok(await d.locator(grip).count() === 0, 'answered "No", the demo\'s rule does not put it back', (await d.locator(grip).allInnerTexts()).join());
+    const d = await spare(), grip = '.ib-row[data-item$=":Grip time"]', any = '.ib-row[data-item$=":Any check"]'; await go(d, 'tasks'); ok(await d.locator(grip).count() === 1, 'the slow gripper is on Tasks');
+    await (await show(d, grip)).locator('[data-no]').click(); await no(d); ok(await d.locator(grip).count() === 0, 'answered "No", the demo\'s rule does not put it back', (await d.locator(grip).allInnerTexts()).join());
     await d.evaluate(() => localStorage.setItem('halberd.demo.rules.shop', JSON.stringify([{ id: 'any00001', name: 'Any trouble', on: true, when: { type: 'check', check: 'Any check', level: 'watch' }, if: {}, then: [{ type: 'todo', who: 'Maintenance' }] }]))); await d.reload(); await d.waitForSelector('#wkAction'); await wait(d);
-    const n = await d.locator(any).count(); ok(n > 0 && await text(d, `${any} .nstep`) === 'Make a task' && await d.locator(`${any} [data-settle]`).count() === n && !(await d.locator(`${any} [data-no]`).count()), 'a rule on any check adds a to-do to make a task of, or mark done', (await d.locator(any).allInnerTexts()).join());
-    await d.locator(`${any} summary`).first().click(); await d.locator(`${any} [type=submit]`).first().click(); await wait(d); const mine = '.wk-grp:has(#wkOpen) .wk-row'; ok(await d.locator(mine).count() === 1 && await text(d, `${mine} .nstep`) === 'Mark done', 'taken on, it is marked done', await text(d, mine));
+    const n = await d.locator(any).count(); ok(n > 0 && await text(d, `${any} .nstep`) === 'Make a task' && await (await show(d, any)).locator('[data-settle]').count() === 1 && !(await d.locator('#ibPanel [data-no]').count()), 'a rule on any check adds a to-do to make a task of, or mark done', (await d.locator(any).allInnerTexts()).join());
+    await d.locator('#ibPanel .wk-approve summary').click(); await d.locator('#ibPanel .wk-approve [type=submit]').click(); await wait(d); const mine = '.wk-grp:has(#wkOpen) .wk-row'; ok(await d.locator(mine).count() === 1 && await text(d, `${mine} .nstep`) === 'Mark done', 'taken on, it is marked done', await text(d, mine));
     await d.click(`${mine} .nstep`); await wait(d); ok(!(await dialogs(d)) && await d.locator(mine).count() === 0, 'which asks nothing about a repair', `${await dialogs(d)} dialogs`); const left = await d.locator(any).count();
-    if (left) { await d.locator(`${any} [data-settle]`).first().click(); await wait(d); } ok(await d.locator(any).count() === Math.max(0, left - 1), '"Done" takes one off the list'); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
+    if (left) { await (await show(d, any)).locator('[data-settle]').click(); await wait(d); } ok(await d.locator(any).count() === Math.max(0, left - 1), '"Done" takes one off the list'); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
   });
   await part('a task from a lens\'s mark', async () => {
     const d = await spare(); await go(d, 'overview?lens=safety'); await d.click(PICK); await d.click('#ovCard .nstep'); await wait(d); await go(d, 'tasks'); const mine = '.wk-grp:has(#wkOpen) .wk-row';
@@ -329,9 +329,9 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
     const d = await slowSite(); await go(d, 'tasks'); await d.slow();
     const go2 = async (what, press) => { await go(d, 'tasks'); await press(); await d.waitForTimeout(150); await leave(d, 'map'); const over = await mapStays(d); ok(!over, `left Tasks after ${what}: the map stays`, over); };
     await go2('adding a task', async () => { await d.click('#wkAddBtn'); await d.fill('#wkAdd [name=title]', 'Sweep up'); await d.click('#wkAdd [type=submit]'); });
-    await go2('closing one', () => d.locator('.wk-grp:has(#wkOpen) [data-close]').first().click()); await go2('reopening it', () => d.locator('[data-reopen]').first().click());
-    if (await (await go(d, 'tasks'), d.locator('[data-dismiss]')).count()) await go2('dismissing', async () => { await d.locator('[data-dismiss]').first().click(); await d.locator('.nysno[type=submit]').click(); });
-    await go2('saying it is no problem', async () => { await d.locator('[data-no]').first().click(); await d.fill('dialog [name=cause]', 'Tested'); await d.click('dialog [type=submit]'); });
+    await go2('closing one', () => d.locator('.wk-grp:has(#wkOpen) [data-close]').first().click()); await go2('reopening it', async () => (await show(d, '.wk-grp:has(#wkRecent) .ib-row')).locator('[data-reopen]').click());
+    if (await (await go(d, 'tasks'), d.locator(GEORGE)).count()) await go2('dismissing', async () => { await (await show(d, GEORGE)).locator('[data-dismiss]').click(); await d.locator('.nysno[type=submit]').click(); });
+    await go2('saying it is no problem', async () => { await (await show(d, `.ib-row[data-item="${ISSUE}"]`)).locator('[data-no]').click(); await d.fill('dialog [name=cause]', 'Tested'); await d.click('dialog [type=submit]'); });
     ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
   });
   await part('leaving after Dismiss', async () => {
@@ -347,7 +347,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   await part('stale buttons', async () => {
     const confirmed = async () => { const d = await slowSite(); await go(d, `finding/${encodeURIComponent(ISSUE)}`); await d.waitForSelector('#fdAnswer'); await d.check('#fdAnswer [value=right]'); await d.click('#fdAnswer [type=submit]'); await d.waitForSelector('#fdApprove'); await go(d, 'overview'); await wait(d); if (!(await d.locator('#ovCard').count())) await d.click(PICK); return d; };
     const APP = 'Approve the repair', MOVED = /changed since/;
-    for (const [h, press] of [[`map?sel=${SHOP}`, d => d.click('#mapPanel .nstep')], ['tasks', async d => { const r = `.wk-row[data-item="${ISSUE}"]`; await d.click(`${r} summary`); await d.click(`${r} [type=submit]`); }], [`robots/${SHOP}`, d => d.click('#vpanel .nstep')], [`robot/${SHOP}/machine`, d => d.locator('.sg .nstep').first().click()]]) {
+    for (const [h, press] of [[`map?sel=${SHOP}`, d => d.click('#mapPanel .nstep')], ['tasks', d => d.click(`.ib-row[data-item="${ISSUE}"] .nstep`)], [`robots/${SHOP}`, d => d.click('#vpanel .nstep')], [`robot/${SHOP}/machine`, d => d.locator('.sg .nstep').first().click()]]) {
       const d = await confirmed(); ok(await text(d, '#ovCard .nstep') === APP, `${h}: confirmed, so the card asks to approve`); await d.slow(); await d.click('#ovCard .nstep'); await go(d, h); await d.waitForTimeout(2300); await press(d); await d.waitForTimeout(2300);
       ok(MOVED.test(await said(d)), `${h}: approved already, its own Approve says things have changed`, await said(d)); const n = await openTasks(d); ok(n === 1, `${h}: and there is one task`, `${n}`); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close(); }
     const u = await confirmed(); await u.click('#ovCard .nstep'); await u.waitForSelector('#undoBar'); await u.slow(); await u.click('#undoBar button'); await go(u, `map?sel=${SHOP}`); ok(await text(u, '#mapPanel .nstep') === REC, 'Undo is still being saved, so the map asks for the repair'); await u.waitForTimeout(2300); await u.click('#mapPanel .nstep'); await wait(u);
@@ -375,7 +375,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   // The old Undo goes as the next step starts. A fast double click on "Not a problem" opens one question.
   await part('Undo and a double click', async () => {
     const d = await spare(); await d.click(PICK); await d.click('#ovCard .nstep'); await d.click('dialog [data-answer=right]'); await d.waitForSelector('#undoBar'); await d.click('#ovCard .nstep'); await d.waitForSelector('dialog.fixdlg[open]'); ok(!(await d.locator('#undoBar').count()), 'the repair is being asked for: the old Undo has gone'); await d.context().close();
-    const t = await spare(); await go(t, 'tasks'); await t.locator('[data-no]').first().dblclick(); await wait(t); ok(await dialogs(t) === 1, 'a double click on "Not a problem" opens one question', `${await dialogs(t)}`); ok(!t.errs.length, 'no uncaught error', t.errs[0]); await t.context().close();
+    const t = await spare(); await go(t, 'tasks'); await (await show(t, `.ib-row[data-item="${ISSUE}"]`)).locator('[data-no]').dblclick(); await wait(t); ok(await dialogs(t) === 1, 'a double click on "Not a problem" opens one question', `${await dialogs(t)}`); ok(!t.errs.length, 'no uncaught error', t.errs[0]); await t.context().close();
   });
 
   // George's opening line is a sentence in every demo.
@@ -385,7 +385,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
 
   // Presses that overlap with a save on its way. A press is worked out when its turn comes, so none is lost, and no press makes a
   // second open task for one problem.
-  const rows = async (s, g = 'wkOpen') => { await go(s, 'tasks'); return s.locator(`.wk-grp:has(#${g}) .wk-row .wk-t`).allInnerTexts(); }, noSave = s => s.context().route(SAVES, r => r.abort()), FIND = `finding/${encodeURIComponent(ISSUE)}`;
+  const rows = async (s, g = 'wkOpen') => { await go(s, 'tasks'); return s.locator(`.wk-grp:has(#${g}) .ib-row .ib-t`).allInnerTexts(); }, noSave = s => s.context().route(SAVES, r => r.abort()), FIND = `finding/${encodeURIComponent(ISSUE)}`;
   const answered = async s => { await go(s, FIND); await s.waitForSelector('#fdAnswer'); await s.check('#fdAnswer [value=right]'); await s.click('#fdAnswer [type=submit]'); await s.waitForSelector('#fdApprove'); };
   await part('two saves at once', async () => {
     const d = await slowSite(); await go(d, 'tasks'); await d.slow(); await d.click('#wkAddBtn'); await d.fill('#wkAdd [name=title]', 'Sweep up'); await d.click('#wkAdd [type=submit]'); await d.waitForTimeout(100);
@@ -400,7 +400,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
     await d.click('#fdApprove [type=submit]'); await d.waitForTimeout(2300); ok(/already/.test(await said(d)) && !/Approved\. It is now/.test(await said(d)), 'approved on the card meanwhile: the finding\'s own Approve says a task is already open', await said(d)); ok(!(await d.locator('#fdApprove').count()) && await d.locator('#fdRepair').count() === 1, 'and shows what is next');
     const t = await rows(d); ok(t.length === 1, 'and there is one task', t.join(' | ')); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
     const at = Math.floor(Date.now() / 1000), site = await STAGES.trial(), task = { by: 'x', issue: ISSUE, source: 'person' }; site.settings.work = [{ ...task, id: 'wB', title: 'Second task', at: at - 7200, state: 'open' }, { ...task, id: 'wA', title: 'First task', at: at - 9 * 86400, state: 'done', closedAt: at - 8 * 86400, closedBy: 'x' }];
-    const r = await spare({ trial: site }); await go(r, 'tasks'); await r.click('[data-reopen="wA"]'); await r.waitForTimeout(700); ok(/already an open task/.test(await said(r)), 'Reopen beside an open task says there is one', await said(r)); ok(await r.evaluate(() => document.activeElement.closest('.wk-row')?.innerText.includes('Second task')), 'and the focus is on it');
+    const r = await spare({ trial: site }); await go(r, 'tasks'); await (await show(r, '.ib-row[data-item="task:wA"]')).locator('[data-reopen="wA"]').click(); await r.waitForTimeout(700); ok(/already an open task/.test(await said(r)), 'Reopen beside an open task says there is one', await said(r)); ok(await r.evaluate(() => document.activeElement.closest('.wk-row')?.innerText.includes('Second task')), 'and the focus is on it');
     const o = await rows(r); ok(o.length === 1 && /Second/.test(o[0]), 'and the done one stays done', o.join(' | ')); await r.context().close();
   });
   await part('the finding\'s page after it was left', async () => {
@@ -409,17 +409,12 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
     const f = await slowSite(); await go(f, FIND); await f.waitForSelector('#fdAnswer'); await f.check('#fdAnswer [value=right]'); await f.context().route(SAVES, async r => { await new Promise(x => setTimeout(x, 900)); await r.abort(); }); await f.click('#fdAnswer [type=submit]'); await f.waitForTimeout(100); await leave(f, 'map'); await f.waitForTimeout(1600);
     ok(/Not saved/.test(await said(f)), 'and one that fails after the page was left says so', await said(f)); await f.context().close();
   });
-  // Two arms of the shop on their own have work that George suggests, for "Done" and "Dismiss": the second is switched off for
-  // every night shift, and its reader says so. (Nights with no readings would be left out, and suggest nothing.)
-  const withNights = (hours, [all, days]) => { const own = hours.filter(h => h.robot.serial === days), has = new Set(own.map(h => h.periodFrom)), one = own[0];
-    return [...hours, ...hours.filter(h => h.robot.serial === all && !has.has(h.periodFrom)).map(h => ({ ...one, periodFrom: h.periodFrom, periodTo: h.periodTo, summary: { ...one.summary, from: Date.parse(h.periodFrom) / 1000, to: Date.parse(h.periodTo) / 1000, poweredMinutes: 0, productiveShare: 0, maxTemperature: [], cycles: [], grips: [], stops: [], energyWh: 0, idleWh: 0 } }))].sort((x, y) => Date.parse(x.periodFrom) - Date.parse(y.periodFrom)); };
-  const pair = async () => { const { demoSite } = await import('../../monitor/demo-site.mjs'), s = demoSite({ factory: 'shop' }), two = ['20235300101', '20235300102']; return { name: 'Trial site', settings: { eurPerPart: 3.5, shifts: s.settings?.shifts, timezone: 'Europe/Dublin' }, hours: withNights(s.hours.filter(h => two.includes(h.robot.serial)), two), events: s.events.filter(e => two.includes(e.robot?.serial)).slice(-40) }; };
   await part('Done on something taken on meanwhile', async () => {
     const d = await spare({ trial: await pair(), block: /\/areas-/ }); await d.context().route(SAVES, async r => { await new Promise(x => setTimeout(x, 1500)); await r.fallback(); }); await d.locator('[data-sok]').first().click(); await d.waitForTimeout(100); await leave(d, 'today');   /* the areas are held back: this site's missing readings would put the suggestion past Today's first three */ await d.waitForSelector('.todo li [data-todo^="h:"]'); await d.waitForTimeout(6000);
-    await d.locator('.todo li [data-todo^="h:"]').first().click(); await d.waitForTimeout(2600); ok(/Closed: /.test(await said(d)), '"Done" on Today says which task it closed', await said(d)); const o = await rows(d), done = await rows(d, 'wkDone'); ok(!o.length && done.length === 1, 'and that task is done, not open', `${o.join(' | ')} / ${done.join(' | ')}`); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
+    await d.locator('.todo li [data-todo^="h:"]').first().click(); await d.waitForTimeout(2600); ok(/Closed: /.test(await said(d)), '"Done" on Today says which task it closed', await said(d)); const o = await rows(d), done = await rows(d, 'wkRecent'); ok(!o.length && done.length === 1, 'and that task is done, not open', `${o.join(' | ')} / ${done.join(' | ')}`); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
   });
   await part('Dismiss that is not saved', async () => {
-    const d = await spare({ trial: await pair() }); await go(d, 'tasks'); await noSave(d); await d.locator('[data-dismiss]').first().click(); await d.locator('.nysno[type=submit]').click(); await d.waitForTimeout(900);
+    const d = await spare({ trial: await pair() }); await go(d, 'tasks'); await noSave(d); await (await show(d, GEORGE)).locator('[data-dismiss]').click(); await d.locator('.nysno[type=submit]').click(); await d.waitForTimeout(900);
     ok(/Not saved/.test(await said(d)), 'Dismiss on Tasks says when it is not saved', await said(d)); ok(!d.errs.length, 'and nothing is left uncaught', d.errs[0]); await d.context().close();
   });
 
@@ -434,14 +429,14 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   });
   await part('a repair while it saves', async () => {
     const at = Math.floor(Date.now() / 1000), site = await STAGES.trial(); site.settings.work = [{ id: 'w1', title: 'Safety stops', issue: ISSUE, source: 'person', by: 'x', at: at - 600, state: 'open' }];
-    const d = await spare({ trial: site }); await d.context().route(SAVES, async r => { await new Promise(x => setTimeout(x, 2500)); await r.fallback(); }); await go(d, 'tasks'); await d.locator('[data-close="w1"], .wk-row[data-item] .nstep').first().click(); await d.locator('dialog.fixdlg input[name=what]').nth(1).check(); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(200);
+    const d = await spare({ trial: site }); await d.context().route(SAVES, async r => { await new Promise(x => setTimeout(x, 2500)); await r.fallback(); }); await go(d, 'tasks'); await d.locator('[data-close="w1"]').first().click(); await d.locator('dialog.fixdlg input[name=what]').nth(1).check(); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(200);
     await d.locator('dialog.fixdlg .askrow .secondary').click({ force: true, timeout: 1000 }).catch(() => {}); for (let i = 0; i < 3; i++) { await d.keyboard.press('Escape'); await d.waitForTimeout(120); } ok(await dialogs(d) === 1, 'the repair\'s window stays open while it saves, whatever is pressed');
     await d.waitForTimeout(3000); ok(!(await dialogs(d)) && (d.row.settings.fixes || []).length === 1 && kept(d).join() === 'Safety stops/done', 'then it closes, with one repair', `${(d.row.settings.fixes || []).length} ${kept(d)}`); ok(!d.errs.length, 'no uncaught error', d.errs[0]); await d.context().close();
     const f = await spare(); await f.click(PICK); await f.click('#ovCard .nstep'); await f.click('dialog [data-answer=right]'); await wait(f); await f.click('#ovCard .nstep'); await f.waitForSelector('dialog.fixdlg[open]'); await f.keyboard.press('Escape'); await wait(f); ok(!(await dialogs(f)), 'Escape still closes it before it saves'); await f.context().close();
   });
   await part('a service marked done twice', async () => {
     const site = await STAGES.trial(); site.settings.service = { everyHours: 60 }; const d = await spare({ trial: site }), n = []; d.on('request', r => { if (/monitor_log_activity/.test(r.url()) && r.method() === 'POST') n.push(1); }); await d.context().route(SAVES, async r => { await new Promise(x => setTimeout(x, 2000)); await r.fallback(); });
-    await go(d, 'today'); const id = await d.locator('.todo [data-todo$=":service"]').first().getAttribute('data-todo'); await d.click(`[data-todo="${id}"]`); await d.waitForTimeout(100); await go(d, 'tasks'); await d.locator(`.wk-row[data-item="${id}"]`).locator('[data-next=settle], [data-settle]').first().click(); await d.waitForTimeout(5500);
+    await go(d, 'today'); const id = await d.locator('.todo [data-todo$=":service"]').first().getAttribute('data-todo'); await d.click(`[data-todo="${id}"]`); await d.waitForTimeout(100); await go(d, 'tasks'); await (await show(d, `.ib-row[data-item="${id}"]`)).locator('[data-next=settle], [data-settle]').first().click(); await d.waitForTimeout(5500);
     ok(kept(d).length === 1 && n.length === 1, 'done on Today, then on Tasks while it saves: one entry, one line in the log', `${kept(d)} ${n.length}`); ok(/changed since/.test(await said(d)), 'and the second press says it has changed', await said(d)); await d.context().close();
   });
   await part('leaving while a save is on its way', async () => {
@@ -460,12 +455,12 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   });
   await part('Dismiss pressed twice', async () => {
     const d = await spare({ trial: await pair() }), n = []; d.on('request', r => { if (/monitor_log_activity/.test(r.url()) && r.method() === 'POST') n.push(1); }); await go(d, 'tasks'); await d.context().route(SAVES, async r => { await new Promise(x => setTimeout(x, 800)); await r.fallback(); });
-    await d.locator('[data-dismiss]').first().click(); await d.locator('.nysno[type=submit]').evaluate(b => { b.click(); b.click(); }); await d.waitForTimeout(2600); ok(n.length === 1, 'Dismiss pressed twice is dismissed once', `${n.length}`); await d.context().close();
+    await (await show(d, GEORGE)).locator('[data-dismiss]').click(); await d.locator('.nysno[type=submit]').evaluate(b => { b.click(); b.click(); }); await d.waitForTimeout(2600); ok(n.length === 1, 'Dismiss pressed twice is dismissed once', `${n.length}`); await d.context().close();
   });
 
   await part('a repair whose log line gets no answer', async () => {
     const at = Math.floor(Date.now() / 1000), site = await STAGES.trial(); site.settings.work = [{ id: 'w1', title: 'Safety stops', issue: ISSUE, source: 'person', by: 'x', at: at - 600, state: 'open' }];
-    const d = await spare({ trial: site }); await d.context().route('**/rpc/monitor_log_activity', r => r.request().method() === 'POST' ? undefined : r.fallback()); await go(d, 'tasks'); await d.locator('[data-close="w1"], .wk-row[data-item] .nstep').first().click(); await d.locator('dialog.fixdlg input[name=what]').nth(1).check(); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(3000);
+    const d = await spare({ trial: site }); await d.context().route('**/rpc/monitor_log_activity', r => r.request().method() === 'POST' ? undefined : r.fallback()); await go(d, 'tasks'); await d.locator('[data-close="w1"]').first().click(); await d.locator('dialog.fixdlg input[name=what]').nth(1).check(); await d.click('dialog.fixdlg [type=submit]'); await d.waitForTimeout(3000);
     ok(!(await dialogs(d)) && (d.row.settings.fixes || []).length === 1, 'its window closes once it is saved', `${await dialogs(d)} ${(d.row.settings.fixes || []).length}`); ok(/Recorded/.test(await said(d)) && !/Not saved/.test(await said(d)), 'and it is said to be recorded', await said(d)); await d.context().close();
   });
   await part('a repair recorded on a timeline', async () => {

@@ -1,13 +1,11 @@
 // The first pages of the four workspaces, as someone reads them (UI-02 screens 0 and 2: UX-OV-1 to 4), and with awkward data: a robot
-// that sends nothing, no target set, 40 orders with long names, lists that fail to load, the dark look and a phone. Built with
-// HALBERD_WORKSPACES=1 beside dist/, as workspaces.cjs does. UX-OV-5 needs five people who have not seen Halberd.
+// that sends nothing, no target set, 40 orders with long names, lists that fail to load, the dark look and a phone.
+// UX-OV-5 needs five people who have not seen Halberd.
 //   node tools/checks/pages/spacepages.cjs <base url of dist/> [folder for pictures]
 const { chromium } = require('playwright');
-const { spawnSync } = require('node:child_process');
-const { rmSync, mkdirSync } = require('node:fs');
-const path = require('node:path');
+const { mkdirSync } = require('node:fs');
 const { signIn, STAGES, gappy } = require('../trial-backend.cjs');
-const ROOT = path.resolve(__dirname, '../../..'), DIR = 'dist-check-spacepages', SHOTS = process.argv[3];
+const L = process.argv[2], SHOTS = process.argv[3];
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 const LONG = 'Bearing housings for the left-hand gearbox, second machining, with the revised bore and the customer\'s own packing';
 const fits = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth), lead = p => p.locator('#page .plead').innerText();
@@ -16,16 +14,14 @@ const pool = async jobs => { const left = [...jobs]; await Promise.all(Array.fro
 const whole = p => p.waitForFunction(() => document.querySelector('#page h1') && !document.querySelector('#page [data-redraw], #page [data-sofar]'), null, { timeout: 30000 });
 
 (async () => {
-  const built = spawnSync(process.execPath, ['tools/build-site.mjs'], { cwd: ROOT, env: { ...process.env, HALBERD_OUT: DIR, HALBERD_WORKSPACES: '1' }, encoding: 'utf8' });
-  if (built.status !== 0) { ok(false, 'the site builds with the switch on', built.stderr.slice(-600)); process.exit(1); }
-  const { serve } = await import('../../serve.mjs'), S = await serve(0, { dist: path.join(ROOT, DIR) }), L = S.url, b = await chromium.launch(), errs = [];
+  const b = await chromium.launch(), errs = [];
   const open = async (hash, { demo = '1', width = 1440, site = null, dark = false, block = null } = {}) => {
     const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', deviceScaleFactor: SHOTS ? 2 : 1 }); if (site) await signIn(c, site);
     if (block) await c.route(block, r => r.abort());
     const p = await c.newPage(); p.setDefaultTimeout(20000); p.on('pageerror', e => errs.push(`${hash} ${demo} ${width} ${e.message}`));
     await p.addInitScript(d => { localStorage.setItem('halberd-tour', 'done'); if (d) localStorage.setItem('assay-theme', 'vault'); }, dark);
     await p.goto(`${L}app/${site ? '' : `?demo=${demo}`}${hash}`); await p.waitForSelector(/overview|business/.test(hash) ? '#page .kfigs' : '#page h1:visible'); return p; };
-  const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(600); await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
+  const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(600); await p.screenshot({ path: `${SHOTS}/` + `${name}.png` }); } };
   // Words that are hard to read: under 4.5 to 1, or 3 to 1 at 24 px and bigger. Read against the nearest painted background.
   const faint = p => p.evaluate(() => { const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); x.canvas.width = x.canvas.height = 1;
     const rgb = (c, under = null) => { x.clearRect(0, 0, 1, 1); if (under) { x.fillStyle = under; x.fillRect(0, 0, 1, 1); } x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
@@ -71,6 +67,6 @@ const whole = p => p.waitForFunction(() => document.querySelector('#page h1') &&
         await p.context().close(); }),
     ]);
     ok(!errs.length, 'no page error', errs.slice(0, 3).join(' | '));
-  } finally { await b.close(); S.close(); rmSync(path.join(ROOT, DIR), { recursive: true, force: true }); rmSync(path.join(ROOT, `${DIR}-brand-kit`), { recursive: true, force: true }); }
+  } finally { await b.close(); }
   console.log(bad ? `spacepages: ${bad} FAILED` : 'spacepages: all fine'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

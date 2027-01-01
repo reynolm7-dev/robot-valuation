@@ -3,7 +3,7 @@
 //   oee:        availability, speed and quality, only from what was measured
 //   weekStats / weekOnWeek: each week's key figures, and this week against last week and the weeks before
 //   goals:      the journal: one goal for each check that isn't OK, ticked off when the latest day of data meets it
-import { fromWire, mergeSummaries, LIMITS, PRODUCING_DROP, JOINTS } from './rules.mjs';
+import { fromWire, mergeSummaries, LIMITS, PRODUCING_DROP, JOINTS, highest } from './rules.mjs';
 import { stopStory, sinceFix } from './stops.mjs';
 
 const DAY = 86400, WEEK = 7 * DAY;
@@ -106,7 +106,7 @@ export function weekStats(hours, { end, weeks = 7, partsPerCycle = null } = {}) 
       cycle: s.cycleSeconds,
       stops: s.stops.length,
       whPerPart: s.energyWh != null && n ? s.energyWh / (n * (partsPerCycle || 1)) : null,
-      hottest: Math.max(...s.maxTemperature) });
+      hottest: highest(s.maxTemperature) });
   }
   return out;
 }
@@ -144,7 +144,7 @@ export function weekOnWeek(stats) {
 // The latest day of data: the figures the journal checks a goal against.
 function lastDay(hours, end) {
   const s = merged(hours, end - DAY, end);
-  return s && { cycle: s.cycleSeconds, current: s.meanCurrent, producing: s.productiveShare, hottest: Math.max(...s.maxTemperature) };
+  return s && { cycle: s.cycleSeconds, current: s.meanCurrent, producing: s.productiveShare, hottest: highest(s.maxTemperature) };
 }
 
 // The journal for one robot. a: analyseRobot's result; events: every stop window on record (for the days since the
@@ -173,8 +173,8 @@ export function goals(a, { hours, events = [], causes = {} }) {
       const own = a.base?.productiveShare, target = own == null ? LIMITS.productiveShare[0] : Math.min(LIMITS.productiveShare[0], own - PRODUCING_DROP);
       out.push({ check: f.check, title: `Producing ${Math.round(target * 100)}% of the time it's on`, progress: toward(-a.now.productiveShare, -day.producing, -target), met: day.producing >= target,
         detail: `Latest day ${Math.round(day.producing * 100)}%. This week ${Math.round(a.now.productiveShare * 100)}%.` });
-    } else if (f.check === 'Joint temperature' && day) {
-      const target = LIMITS.temperatureC[0], start = Math.max(...a.now.maxTemperature);
+    } else if (f.check === 'Joint temperature' && day?.hottest != null) {
+      const target = LIMITS.temperatureC[0], start = highest(a.now.maxTemperature);
       out.push({ check: f.check, title: `Every joint under ${target} °C`, progress: toward(start, day.hottest, target), met: day.hottest < target,
         detail: `Hottest in the latest day ${day.hottest.toFixed(0)} °C.` });
     }

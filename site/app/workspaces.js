@@ -1,5 +1,5 @@
-// The four workspaces (docs: UI-00 sections 2 to 4): what each is for, its menu, and which one every address belongs to. Built only with
-// HALBERD_WORKSPACES=1 (tools/build-site.mjs). A menu lists only pages that work on this site. workspace-bar.js draws it.
+// The four workspaces (docs: UI-00 sections 2 to 4): what each is for, its menu, and which one every address belongs to. Left out of a build
+// with HALBERD_WORKSPACES=0 (tools/build-site.mjs). A menu lists only pages that work on this site. workspace-bar.js draws it.
 import { modulesFor, moduleOf } from './modules.js';
 
 // pages: [address, label, the pages under it]. The first page is the one marked first, or else the first of the menu.

@@ -170,9 +170,9 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
   document.querySelectorAll('[data-approve]').forEach(el => el.onsubmit = e => { e.preventDefault(); const f = new FormData(el);
     press(el.querySelector('[type=submit]'), wait[+el.dataset.approve].id, el.closest('details').querySelector('summary').dataset.next, { owner: f.get('owner'), due: f.get('due') }); });
   document.querySelectorAll('.wk-list button[data-next]').forEach(el => el.onclick = () => press(el, el.dataset.item, el.dataset.next));
-  document.querySelectorAll('[data-dismiss]').forEach(el => el.onclick = () => { const k = +el.dataset.dismiss, i = wait[k], box = el.closest('.wk-acts');
+  document.querySelectorAll('[data-dismiss]').forEach(el => el.onclick = () => { const k = +el.dataset.dismiss, i = wait[k], box = el.closest('.wk-acts'), li = el.closest('.wk-row');   // the row pressed: the Inbox has the item twice, in its list and in the panel
     box.outerHTML = `<div class="wk-acts">${reasonForm(k)}</div>`;
-    bindReason(document.querySelector(`[data-item="${CSS.escape(i.id)}"]`), reason => busy(null, async () => { let lost = false; await save(l => { const now = nowS(), next = dismiss(l, i.suggestion, { by: who, now, reason });
+    bindReason(li, reason => busy(null, async () => { let lost = false; await save(l => { const now = nowS(), next = dismiss(l, i.suggestion, { by: who, now, reason });
         lost = l.some(x => x.state === 'dismissed' && x.key !== i.suggestion.key && now - x.closedAt < 30 * 86400 && !next.some(y => y.id === x.id)); return next; }, `Dismissed George's suggestion: ${i.title} (${reason})`);
       say(`Dismissed. George will not suggest it again for a month while it stays the same.${lost ? ' The list is full, so an older dismissal was dropped: George may suggest that one again.' : ''}`); redraw(); }), () => { redraw(); document.querySelector(`[data-dismiss="${k}"]`)?.focus(); }); });
   // A listed problem leaves when it is answered, an order, a line or a service when it is dealt with; only George's own suggestions
@@ -184,7 +184,7 @@ ${group('wkDone', 'Done', doneList, doneRow, none('Nothing closed yet.'))}
     busy(el, async () => { const back = t && await save(l => { const left = takeBack(l, t.id); return left.length < l.length ? left : null; }, `Put back: ${t.title}`); say(back ? 'Put back. It needs someone again.' : PAST.text); redraw(); }); });
   document.querySelectorAll('[data-reopen]').forEach(el => el.onclick = () => { const t = items().find(i => i.id === el.dataset.reopen);
     busy(el, async () => { const back = t && await save(l => reopenTask(l, t.id, { by: who, now: nowS() }), `Reopened the task ${t.title}`), has = !back && t && openFor(items(), t);
-      say(back ? 'Reopened.' : has ? 'Not reopened. There is already an open task for this, under Open.' : PAST.text); redraw();
+      say(back ? 'Reopened.' : has ? 'Not reopened. There is already an open task for this.' : PAST.text); redraw();
       if (has) queueMicrotask(() => document.querySelector(`[data-close="${CSS.escape(has.id)}"]`)?.focus()); }); });
 
   // A job's own moves (engine/jobs.js). Each saves one fact; a refusal says why and changes nothing. focus: where to put it.

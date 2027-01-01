@@ -2,7 +2,7 @@
 // its own words. An owner, a manager with a limit, a technician and a viewer sign in to a copy of the site, against a pretend
 // database that keeps the lists by the app's own rules. Then a page opened before the change, built with HALBERD_TEAM=0, which is
 // told to reload. A folder as the second argument is for pictures.
-const { chromium } = require('playwright'), { spawnSync } = require('child_process'), { createServer } = require('http'), { readFileSync, rmSync, existsSync } = require('fs'), path = require('path');
+const { chromium } = require('playwright'), { show } = require('../inbox-row.cjs'), { spawnSync } = require('child_process'), { createServer } = require('http'), { readFileSync, rmSync, existsSync } = require('fs'), path = require('path');
 const { signIn, STAGES } = require('../trial-backend.cjs');
 const SHOTS = process.argv[3], ROOT = path.resolve(__dirname, '../../..'), DIR = 'dist-check-roles', OLD = 'dist-check-before';
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
@@ -32,14 +32,14 @@ const answerOf = 'button[data-next="answer"]', dlg = 'dialog[open]';
 const real = async (x, press) => { await x.p.locator(`${answerOf}:visible`).first().click(); await x.p.waitForSelector(dlg); await x.p.waitForTimeout(300); if (press) await press(x.p.locator(dlg)); };
 
 const owner = x => run(x, async ({ at, p, db, start, go, seen, looks, saved, page }) => {
-  await start('tasks'); await p.waitForSelector(answerOf); await looks('tasks'); ok(await seen('[data-no]') > 0 && await seen('[data-job-approve]') === 1 && !await seen('#lookOnly'), `${at}: is offered every press`);
+  await start('tasks'); await p.waitForSelector(answerOf); await looks('tasks'); await show(p, p.locator('.ib-row', { has: p.locator(answerOf) })); ok(await seen('#ibPanel [data-no]') > 0 && !await seen('#lookOnly') && await (await show(p, '.ib-row[data-item="task:w1"]')).locator('[data-job-approve]').count() === 1, `${at}: is offered every press`);
   await real(x, async d => { ok(/No, not a problem/.test(await d.innerText()) && /Owners can approve any amount/.test(await d.locator('.ap-more').textContent()), `${at}: may say it is no problem, and reads who may approve`); await d.locator('summary').first().click(); await d.locator('[name=owner]').fill('Bo'); await d.locator('[data-answer=right]').click(); });
-  await p.waitForFunction(() => /Joint 3 grease[\s\S]*Owner: Bo/.test(document.querySelector('#page').innerText)); await p.waitForTimeout(500);
+  await p.waitForFunction(() => /With Bo\./.test(document.querySelector('#page').innerText)); await p.waitForTimeout(500);
   ok(db.lists.work[0].owner === 'Bo' && db.lists.findings[0]?.answer === 'right' && db.sent.length === 1, `${at}: approves a repair for someone else, answer and task in one press`, JSON.stringify(db.sent));
   ok(saved.some(s => s.p_kind === 'approval' && s.p_body.answer === 'yes'), `${at}: and the approval is kept`);
   // Someone else changes a task meanwhile: the press goes on what stands now.
   db.press([{ do: 'add', in: 'work', id: 'b1', title: 'From Bo', source: 'person' }], 'Bo');
-  await p.click('[data-job-approve="w1"]'); await p.waitForFunction(() => /From Bo/.test(document.querySelector('#page').innerText)); ok(!db.lists.work.find(t => t.id === 'w1').waits, `${at}: a job is approved`);
+  await (await show(p, '.ib-row[data-item="task:w1"]')).locator('[data-job-approve="w1"]').click(); await p.waitForFunction(() => /From Bo/.test(document.querySelector('#page').innerText)); ok(!db.lists.work.find(t => t.id === 'w1').waits, `${at}: a job is approved`);
   db.press([{ do: 'start', in: 'work', id: 'w3' }], 'Bo'); const n = db.sent.length; await p.click('[data-close="w3"]'); await p.waitForFunction(() => /Closed: Order gloves|Marked done/.test(document.body.innerText)); ok(db.lists.work.find(t => t.id === 'w3').state === 'done' && db.sent.length === n + 2, `${at}: a press on a task someone just changed is made again on what stands`);
   await go('#/quality/order/a', '.ql-hold'); ok(await seen('[data-clear]') === 1, `${at}: may clear a hold`); await go('#/approvals', '#apRuleH'); ok(/Owners can approve any amount/.test(await page()) && !/no roles yet/.test(await page()), `${at}: Approvals says who may approve`); await looks('approvals');
 });
@@ -52,8 +52,8 @@ const manager = x => run(x, async ({ at, p, db, start, looks }) => {
 });
 const technician = x => run(x, async ({ at, p, db, saved, start, go, seen, looks, page }) => {
   await start('tasks'); await p.waitForSelector(answerOf); await looks('tasks');
-  ok(!await seen('[data-no]') && !await seen('[data-job-approve]') && /Waits for an owner or a manager/.test(await page()), `${at}: is not offered "Not a problem", or a yes to a job that waits`);
-  ok(!await seen('[data-edit="w2"], [data-back="w2"]') && await p.locator('[data-task="w3"] .jb-edit').count() === 1, `${at}: can't change someone else's repair, and can change a to-do`);
+  await show(p, p.locator('.ib-row', { has: p.locator(answerOf) })); ok(!await seen('[data-no]') && !await seen('[data-job-approve]') && /Waits for an owner or a manager/.test(await page()), `${at}: is not offered "Not a problem", or a yes to a job that waits`);
+  await show(p, '.ib-row[data-item$=":w2"]'); const theirs = await seen('#ibPanel [data-edit], #ibPanel [data-back]'); await show(p, '.ib-row[data-item="task:w3"]'); ok(!theirs && await p.locator('#ibPanel .jb-edit').count() === 1, `${at}: can't change someone else's repair, and can change a to-do`);
   await real(x, async d => { const t = await d.innerText(); ok(/Yes, take the repair on/.test(t) && !/not a problem\n|Request changes/.test(t.replace(/say it is not a problem/, '')) && /An owner or a manager can say it is not a problem/.test(t), `${at}: may say it is real, and takes it on`, t); await looks('the question'); await d.locator('[data-answer=right]').click(); });
   await p.waitForFunction(() => /Task made/.test(document.body.innerText)); ok(db.lists.work[0].owner === 'customer' && !saved.some(s => s.p_kind === 'approval'), `${at}: the repair is under their own name, and no approval is written`, JSON.stringify([db.lists.work[0], saved]));
   const id = db.lists.findings[0].id; await go(`#/finding/${encodeURIComponent(id)}`, '#fdAct'); await looks('a finding'); ok(await seen('#fdRepair') === 1 && /Give the repair back/.test(await page()), `${at}: records the repair, or gives it back`);
@@ -73,7 +73,7 @@ const viewer = x => run(x, async ({ at, p, db, robot, start, go, seen, looks, pa
 const before = x => run(x, async ({ at, p, rpc, start, go, page }) => {
   // A job that waits for a yes, and a repair whose problem has gone, have no mark of urgency: Overview draws all the same.
   await start('overview'); await p.waitForSelector('#ovFloor svg', { timeout: 20000 }); ok(/Joint 3 grease/.test(await page()), `${at}: Overview lists a repair whose problem has gone`);
-  await go('#/approvals', '#apRuleH'); ok(/One job waits for your yes on Tasks\./.test(await page()), `${at}: Approvals counts a job that is answered on Tasks`, (await page()).slice(0, 300));
+  await go('#/approvals', '#apRuleH'); ok(/One thing waits for your yes\./.test(await page()), `${at}: Approvals lists the job that waits`, (await page()).slice(0, 300));
   const words = 'Not saved. Halberd has been updated since you opened this page. Reload it, then make your change again.'; await rpc('monitor_save_settings', () => [400, { message: words }]);
   await go('#/tasks', '[data-close="w3"]'); await p.click('[data-close="w3"]'); await p.waitForSelector('#msg.bad'); ok((await p.locator('#msg').innerText()).includes(words), `${at}: a page opened before the change is told to reload`, await p.locator('#msg').innerText());
 });

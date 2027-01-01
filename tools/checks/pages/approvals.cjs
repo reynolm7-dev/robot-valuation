@@ -1,6 +1,6 @@
 // Approvals: what waits is on the page, the one form asks with its facts and keeps each answer through a reload, a problem
 // answered "yes" joins the decisions once, and one history of it can be opened. At 1440 and 390 wide, with no errors.
-const { chromium } = require('playwright');
+const { show } = require('../inbox-row.cjs'), { signIn, STAGES, pair } = require('../trial-backend.cjs'); const { chromium } = require('playwright');
 const BASE = process.argv[2];
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 (async () => {
@@ -131,25 +131,25 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await c.newPage(), errs = [];
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     await p.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));
-    let KEY = 'halberd.demo.work.shop'; const kept = () => p.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]'), KEY);
+    const KEY = 'halberd.demo.work.shop'; const kept = () => p.evaluate(k => JSON.parse(localStorage.getItem(k) || '[]'), KEY);
     const keep = list => p.evaluate(([k, l]) => localStorage.setItem(k, JSON.stringify(l)), [KEY, list]);
     await p.goto(`${BASE}app/?demo=1#/tasks`); await p.waitForSelector('#page h1');
     const now = Math.floor(Date.now() / 1000), task = (id, by, at) => ({ id, title: `Repair approved by ${by}`, issue: '20235300101:Grip time', source: 'person', by, at, state: 'open', owner: '', due: '' });
     await keep([task('wnew', 'Cy', now - 3600), task('wold', 'Ann', now - 13 * 86400)]);
-    await p.reload(); await p.locator('[data-back="wold"]').click(); await p.locator('[data-back="wold"]').waitFor({ state: 'detached' });
+    await p.reload(); await p.waitForSelector('.ib-row'); await (await show(p, '.ib-row[data-item="task:wold"]')).locator('[data-back="wold"]').click(); await p.locator('[data-back="wold"]').waitFor({ state: 'detached' });
     const left = (await kept()).map(t => t.id);
     ok(left.includes('wnew') && !left.includes('wold'), 'Put back on the old task leaves the new yes standing', left.join(' '));
-    KEY = 'halberd.demo.work.mixed'; await p.goto(`${BASE}app/?demo=mixed#/overview`);
-    const dismiss = async () => { await p.locator('[data-sno]').first().click(); await p.locator('.nysform [type=submit]').click(); await p.locator('#undoBar').waitFor(); };
-    await p.waitForSelector('[data-sno]', { timeout: 20000 }); await dismiss();
-    const key = (await kept()).find(t => t.state === 'dismissed').key;
-    await keep([{ id: 'wbefore', key, title: 'Taken up before', source: 'halberd', by: 'Bo', at: now - 60 * 86400, state: 'done', closedBy: 'Bo', closedAt: now - 59 * 86400 },
-      { id: 'wno', key, title: 'Refused before that', source: 'halberd', by: 'Ann', at: now - 90 * 86400, state: 'dismissed', closedAt: now - 90 * 86400 }]);
-    await p.reload(); await p.waitForSelector('[data-sno]', { timeout: 20000 }); await dismiss();
-    await p.locator('#undoBar button').click();
-    await p.waitForFunction(([k, since]) => !JSON.parse(localStorage.getItem(k)).some(t => t.state === 'dismissed' && t.at >= since), [KEY, now]);
-    const after = (await kept()).filter(t => t.key === key).map(t => t.id);
-    ok(after.join(' ') === 'wbefore wno', 'Undo of a dismissal on the Overview leaves the earlier decisions', after.join(' '));
+    // On Overview: two arms that have only a suggestion, as in a demo the first five of the inbox are all problems.
+    const own = await b.newContext({ viewport: { width: 1440, height: 900 } }), row = await signIn(own, await pair()), o = await own.newPage(); await own.route(/\/areas-/, r => r.abort()); o.on('pageerror', e => errs.push(e.message)); await o.goto(`${BASE}app/#/overview`);
+    const dismiss = async () => { await o.locator('[data-sno]').first().click(); await o.locator('.nysform [type=submit]').click(); await o.locator('#undoBar').waitFor(); };
+    await o.waitForSelector('[data-sno]', { timeout: 20000 }); await dismiss();
+    const key = row.settings.work.find(t => t.state === 'dismissed').key;
+    row.db.lists.work = [{ id: 'wbefore', key, title: 'Taken up before', source: 'halberd', by: 'Bo', at: now - 60 * 86400, state: 'done', closedBy: 'Bo', closedAt: now - 59 * 86400 },
+      { id: 'wno', key, title: 'Refused before that', source: 'halberd', by: 'Ann', at: now - 90 * 86400, state: 'dismissed', closedAt: now - 90 * 86400 }];
+    await o.reload(); await o.waitForSelector('[data-sno]', { timeout: 20000 }); await dismiss(); ok(row.settings.work.length === 3, 'a dismissal on the Overview is kept'); await o.locator('#undoBar button').click();
+    for (let k = 0; k < 40 && row.settings.work.length > 2; k++) await o.waitForTimeout(100);
+    const after = row.settings.work.filter(t => t.key === key).map(t => t.id); await own.close();
+    ok(after.join(' ') === 'wbefore wno', 'and Undo leaves the earlier decisions', after.join(' '));
     ok(!errs.length, 'taking back: no errors', errs.slice(0, 3).join(' | ')); await c.close();
   }
   // The other demo factories open with something decided.

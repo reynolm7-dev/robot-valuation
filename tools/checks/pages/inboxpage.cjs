@@ -1,25 +1,21 @@
 // The Inbox with the four workspaces on (UI-02 screen 1, UX-IN-1 to 6): six groups, one filter row, a side panel, one main button to
-// a row, and Undo. Built with HALBERD_WORKSPACES=1 beside dist/, as spacepages.cjs does. UX-IN-7 waits for roles.
+// a row, and Undo. UX-IN-7 waits for roles.
 //   node tools/checks/pages/inboxpage.cjs <base url of dist/> [folder for pictures]
 const { chromium } = require('playwright');
-const { spawnSync } = require('node:child_process');
-const { rmSync, mkdirSync } = require('node:fs');
-const path = require('node:path');
+const { mkdirSync } = require('node:fs');
 const { signIn, STAGES } = require('../trial-backend.cjs');
-const ROOT = path.resolve(__dirname, '../../..'), DIR = 'dist-check-inboxpage', SHOTS = process.argv[3], CELL = '20225300417';
+const L = process.argv[2], SHOTS = process.argv[3], CELL = '20225300417';
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 const pool = async jobs => { const left = [...jobs]; await Promise.all(Array.from({ length: 4 }, async () => { while (left.length) try { await left.shift()(); } catch (e) { ok(false, 'a page could be read', e.message.split('\n').slice(0, 4).join(' ')); } })); };
 const whole = p => p.waitForFunction(() => document.querySelector('#page .ib, #page .kfigs') && !document.querySelector('#page [data-redraw], #page [data-sofar]'), null, { timeout: 30000 });
 
 (async () => {
-  const built = spawnSync(process.execPath, ['tools/build-site.mjs'], { cwd: ROOT, env: { ...process.env, HALBERD_OUT: DIR, HALBERD_WORKSPACES: '1' }, encoding: 'utf8' });
-  if (built.status !== 0) { ok(false, 'the site builds with the switch on', built.stderr.slice(-600)); process.exit(1); }
-  const { serve } = await import('../../serve.mjs'), S = await serve(0, { dist: path.join(ROOT, DIR) }), L = S.url, b = await chromium.launch(), errs = [];
+  const b = await chromium.launch(), errs = [];
   const open = async ({ hash = '#/tasks', demo = '1', width = 1440, site = null, dark = false, block = null } = {}) => {
     const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', hasTouch: width < 700, deviceScaleFactor: SHOTS ? 2 : 1 }); if (site) await signIn(c, site); if (block) await c.route(block, r => r.abort());
     const p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => errs.push(`${hash} ${demo} ${width} ${e.message}`)); await p.addInitScript(d => { localStorage.setItem('halberd-tour', 'done'); if (d) localStorage.setItem('assay-theme', 'vault'); }, dark);
     await p.goto(`${L}app/${site ? '' : `?demo=${demo}`}${hash}`); await p.waitForSelector('#page h1:visible'); return p; };
-  const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(500); await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
+  const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(500); await p.screenshot({ path: `${SHOTS}/` + `${name}.png` }); } };
   const go = async (p, h) => { await p.evaluate(x => { document.querySelector('#page h1')?.remove(); location.hash = x; }, h); await p.waitForSelector('#page h1:visible'); await whole(p).catch(() => {}); };
   const badge = p => p.locator('#wsInbox .railn').evaluate(e => e.hidden ? 0 : +e.textContent), size = (p, id) => p.locator(`section[aria-labelledby=${id}] .ib-row`).count(), needs = async p => await size(p, 'wkAction') + await size(p, 'wkApprove');
   const row = (p, id) => p.locator(`.ib-row[data-item="${id}"]`), fits = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -66,6 +62,6 @@ const whole = p => p.waitForFunction(() => document.querySelector('#page .ib, #p
         ok(r.mark <= 24 && r.twice === 1, `${width}${dark ? ' dark' : ''}: the marks are small and the panel says its title once`, `${r.mark} ${r.twice}`); ok(r.in && !r.small && await fits(p) <= 0, `${width}${dark ? ' dark' : ''}: the open item's panel fits`, JSON.stringify(r)); await shot(p, `panel-${width}${dark ? '-dark' : ''}`); await p.context().close(); })),
     ]);
     ok(!errs.length, 'no page error', errs.slice(0, 3).join(' | '));
-  } finally { await b.close(); S.close(); for (const d of [DIR, `${DIR}-brand-kit`]) rmSync(path.join(ROOT, d), { recursive: true, force: true }); }
+  } finally { await b.close(); }
   console.log(bad ? `inboxpage: ${bad} FAILED` : 'inboxpage: all fine'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

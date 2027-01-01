@@ -235,7 +235,7 @@ function drawTrace(t, f) {
 function wire(f) {
   const all = siteFindings().list, by = () => ({ by: myName(), now: nowS() }), on = (id, fn) => { if ($(id)) $(id).onclick = fn; };
   // After a save the page is drawn again where it was, with the focus on what is asked next.
-  const draw = ifHere(() => { findingPage(f.id, '#fdAct'); const h = $('fdAct')?.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } });
+  const draw = ifHere(() => { findingPage(f.id, '#fdAct'); const h = $('fdAct')?.querySelector('h2'); if (h) { h.tabIndex = -1; queueMicrotask(() => h.focus({ preventScroll: true })); } });   // once the page's windows are drawn (app.js frameSections): moving a heading drops the focus
   const again = said => { draw(); if (said) say(said); };
   // change: the list as it stands when this save's turn comes, to the new one, or to null when there is nothing to save (past says why).
   // then: what to do once it is saved, before the page is drawn again.

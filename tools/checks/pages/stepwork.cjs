@@ -49,7 +49,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
       ok(/one stopped/.test(await text('.plead')), `${at}: the top of the page says so`, await text('.plead')); await looks('a stopped step');
       await go(`#/job/${o.job}/planning`, '.od-at'); ok(/one or more stopped/.test(await text('#page')) && /The insert broke/.test(await text('#page')), `${at}: the order's own page says it too`);
       await looks('the order with a stopped step');
-      await go('#/tasks', '#page h1'); await p.waitForFunction(() => /^Tasks/.test(document.querySelector('#page h1')?.innerText || '') && /The insert broke/.test(document.querySelector('#page').innerText), null, { timeout: 15000 }).then(() => ok(true, `${at}: the inbox has it, with its reason`), async () => ok(false, `${at}: the inbox has it`, (await text('#page')).slice(0, 600)));
+      await go('#/tasks', '#page h1'); await p.waitForFunction(() => /^Inbox/.test(document.querySelector('#page h1')?.innerText || '') && /The insert broke/.test(document.querySelector('#page').innerText), null, { timeout: 15000 }).then(() => ok(true, `${at}: the inbox has it, with its reason`), async () => ok(false, `${at}: the inbox has it`, (await text('#page')).slice(0, 600)));
       await go('#/orders/work', '.sw-row'); await p.click(btn('clear', 1)); ok(await said(/Stop cleared/) && !/The insert broke/.test(await text('#page')), `${at}: cleared, it goes on where it was`);
       await go('#/tasks', '#page h1'); await p.waitForTimeout(700); ok(!/The insert broke/.test(await text('#page')), `${at}: and leaves the inbox`);
 

@@ -5,7 +5,7 @@
 // Pure: no I/O, and no price of Halberd anywhere.
 import { totals, trialCount, nextOf, lostParts, evidence, sureness, waitsLine, unsureLine, TRIAL_FINDINGS, SURE, STATES } from './ledger.mjs';
 import { said, flagged, tally } from './episodes.mjs';
-import { LIMITS, PRODUCING_DROP, JOINTS, idleOf } from './rules.mjs';
+import { LIMITS, PRODUCING_DROP, JOINTS, idleOf, highest } from './rules.mjs';
 import { programLog, weekStats, weekOnWeek } from './insights.mjs';
 
 export const TRIAL_DAYS = 28;
@@ -297,8 +297,8 @@ export function normalSheet({ name, hours = [], analysis: a, cut = false }) {
   if (b.productiveShare != null) row('Time producing, of time switched on', `${Math.round(b.productiveShare * 100)}%`,
     `under ${Math.round(Math.min(LIMITS.productiveShare[0], b.productiveShare - PRODUCING_DROP) * 100)}%`, `under ${Math.round(LIMITS.productiveShare[1] * 100)}%`);
   JOINTS.forEach((j, i) => { const v = b.meanCurrent?.[i]; if (v != null && v >= 0.05) row(`${j} joint current while moving`, `${v.toFixed(2)} A`, ...up(v, LIMITS.currentRise, 2, 'A')); });
-  const hot = Math.max(...b.maxTemperature);
-  if (Number.isFinite(hot)) row('Hottest joint', `${hot.toFixed(0)} °C`, `${LIMITS.temperatureC[0]} °C or more, the same for every robot`, `${LIMITS.temperatureC[1]} °C or more`);
+  const hot = highest(b.maxTemperature);
+  if (hot != null) row('Hottest joint', `${hot.toFixed(0)} °C`, `${LIMITS.temperatureC[0]} °C or more, the same for every robot`, `${LIMITS.temperatureC[1]} °C or more`);
   if (b.grips?.length) { const g = mid(b.grips) * 1000; row('Grip time', `${g.toFixed(0)} ms`, ...up(g, LIMITS.gripTimeRise, 0, 'ms')); }
   if (b.vacuum?.length) { const v = mid(b.vacuum); row('Vacuum at pick', v.toFixed(2), `${(v * (1 - LIMITS.vacuumDrop[0])).toFixed(2)} or less`, `${(v * (1 - LIMITS.vacuumDrop[1])).toFixed(2)} or less`); }
   row('Safety stops', pl(b.stops.length, 'stop'), `${LIMITS.stopsPerHour[0]} an hour switched on, the same for every robot`, `${LIMITS.stopsPerHour[1]} an hour`);

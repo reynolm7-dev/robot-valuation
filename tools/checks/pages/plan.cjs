@@ -1,7 +1,7 @@
 // The plan (Orders > Plan) and stock promised to orders: a version is released with the material it holds, what changes after is said and
 // changes nothing by itself, the same stock is never promised twice, and an order
 // taken off the list frees its stock. In every demo at 1440, and at 390. Given a folder as the second argument, saves pictures there.
-const { chromium } = require('playwright');
+const { viaMenu } = require('../inbox-row.cjs'); const { chromium } = require('playwright');
 const BASE = process.argv[2], SHOTS = process.argv[3];
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 (async () => {
@@ -16,8 +16,8 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
       ok(s.h === 1 && s.w <= width && s.solid <= 1, `${at}: ${what} has one heading, fits, and has one main button at most`, JSON.stringify(s)); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${what.replace(/\W+/g, '-')}-${width}-${demo}.png`, fullPage: true }); };
     const release = async () => { await p.click('#plRelease'); await p.click('dialog.askdlg button[value="yes"]'); };
 
-    await p.goto(`${BASE}app/?demo=${demo}#/orders`); await p.waitForSelector('.od-tabs a[href="#/orders/plan"]', { timeout: 30000 });
-    await p.click('.od-tabs a[href="#/orders/plan"]'); await p.waitForSelector('#plRelease');
+    await p.goto(`${BASE}app/?demo=${demo}#/orders`); await p.waitForSelector('.od-tabs', { timeout: 30000 });
+    await viaMenu(p, 'orders/plan'); await p.waitForSelector('#plRelease');
     ok(/No plan has been released yet/.test(await text('.plead')), `${at}: it says none is released`);
     const rows = await p.$$eval('[data-plpick]', x => x.map(i => ({ id: i.dataset.plpick, on: i.checked, says: i.closest('tr').innerText })));
     ok(!/Not known/.test(rows[0].says) && rows.length === 3 && rows.some(r => /Short:/.test(r.says)) && rows.every(r => !/Short:|Not known/.test(r.says) || !r.on || r.id === rows[0].id), `${at}: what is short is said, and left out`, JSON.stringify(rows));

@@ -2,7 +2,7 @@
 // plan exists. Pure functions.
 // Until there is a year of fleet data, the weights below are a starting guess, not fitted. calibrate() measures how
 // good the score is once real outcomes are known (from the findings log), and fitWeights() refits them.
-import { LIMITS } from './rules.mjs';
+import { LIMITS, highest } from './rules.mjs';
 
 // Each feature is scaled to roughly 0 (fine) to 1 (at its Act now limit).
 export function features({ trend, now, ageYears = null }) {
@@ -10,7 +10,7 @@ export function features({ trend, now, ageYears = null }) {
   const wearing = trend?.joints?.filter(j => j.weeksLeft != null) ?? [];
   const minWeeks = wearing.length ? Math.min(...wearing.map(j => j.weeksLeft)) : null;
   const perHour = now?.poweredMinutes ? now.stops.length / (now.poweredMinutes / 60) : 0;
-  const hottest = now?.maxTemperature ? Math.max(...now.maxTemperature) : 30;
+  const hottest = highest(now?.maxTemperature || []) ?? 30;
   return {
     wear: minWeeks == null ? 0 : clamp(1 - minWeeks / 13),                 // 13 weeks = the 3-month horizon
     currentRise: clamp(Math.max(0, ...(trend?.joints ?? []).map(j => j.riseNow ?? 0)) / LIMITS.currentRise[1]),

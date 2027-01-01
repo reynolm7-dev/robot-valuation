@@ -18,11 +18,13 @@ const STEPS = [
     text: 'When someone finds the cause, note it here. The next stops with the same sign show whether the fix held.' },
   { hash: '#/reports', sel: 'a[href="#/handover"]', title: 'Hand over the shift',
     text: 'A one-page sheet for the next shift: what needs looking at, the stops and what each robot did.' },
-  { hash: null, sel: '#jumpBtn', title: 'Jump anywhere',
-    text: 'Press / to jump to a robot or a page by typing its name.' }
+  ...(__WORKSPACES__ ? [{ hash: '#/overview', sel: '#wsSwitch', title: 'Four parts, one factory',
+    text: 'Command is the business, Work is what you have promised, Site is the floor and Infrastructure is what connects it. Switch between them here. On a computer, press / to jump to any page by name.' }]
+  : [{ hash: null, sel: '#jumpBtn', title: 'Jump anywhere',
+    text: 'Press / to jump to a robot or a page by typing its name.' }])
 ];
 
-let i = 0, card = null, lit = null, onKey = null;
+let i = 0, card = null, lit = null, onKey = null, watch = null;
 
 const wait = (sel, ms = 5000) => new Promise(res => {
   const t0 = performance.now();
@@ -57,6 +59,7 @@ async function show(n) {
 export function endTour() {
   unlight();
   if (card) { card.remove(); card = null; }
+  watch?.disconnect(); watch = null;
   if (onKey) { removeEventListener('keydown', onKey, true); onKey = null; }
   document.getElementById('tourLink')?.focus({ preventScroll: true });
 }
@@ -79,5 +82,8 @@ export function startTour() {
   };
   onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); endTour(); } };
   addEventListener('keydown', onKey, true);
+  // A page is drawn again when more of the site has loaded: the outline goes onto the same thing in the new drawing.
+  watch = new MutationObserver(() => { if (!lit || lit.isConnected) return; const el = [...document.querySelectorAll(STEPS[i].sel)].find(e => e.offsetParent !== null); if (el) { lit = el; el.classList.add('tourlit'); } });
+  watch.observe(document.getElementById('page'), { childList: true, subtree: true });
   show(0);
 }

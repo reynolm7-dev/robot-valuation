@@ -13,7 +13,7 @@ export function groupsOf(B, { work = [], findings = [], me = '', now }) {
   const row = i => ({ key: i.id, item: i }), of = t => ({ key: `task:${t.id}`, task: t }), ago = at => now - at;
   const shown = new Set([...B.review.filter(i => i.source === 'fixed'), ...B.approval].map(i => i.task?.id).filter(Boolean)), open = work.filter(t => t.state === 'open' && !shown.has(t.id)), done = work.filter(t => t.state === 'done').sort((a, b) => b.closedAt - a.closedAt);
   const toCheck = done.filter(t => t.unchecked && !byReadings(t)), closed = done.filter(t => !toCheck.includes(t));
-  const begun = t => !!t.started || (!!t.owner && !same(t.owner, me)), byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999');
+  const begun = t => !!t.started || (!!t.owner && !same(t.owner, me)), byDue = (a, b) => (a.pri || 2) - (b.pri || 2) || (a.due || '9999').localeCompare(b.due || '9999');
   const mine = open.filter(t => !begun(t)).sort(byDue), first = open.filter(begun).sort(byDue);
   const recent = [...closed.map(t => ({ ...of(t), did: 'closed', at: t.closedAt, by: t.closedBy })), ...work.filter(t => t.state === 'dismissed').map(t => ({ ...of(t), did: 'dismissed', at: t.closedAt, by: t.closedBy })),
     ...findings.filter(f => f.answer === 'wrong').map(f => ({ key: `finding:${f.id}`, finding: f, did: 'wrong', at: f.at, by: f.by })), ...open.filter(t => t.reopened).map(t => ({ ...of(t), did: 'reopened', at: t.reopened.at, by: t.reopened.by }))].filter(x => ago(x.at) < DAY).sort((a, b) => b.at - a.at);

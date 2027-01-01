@@ -2,7 +2,7 @@
 // mobile robot or a humanoid, with the robot's own normal and the limits the check uses. Repeated stops and alarms are
 // counted by day instead, the finding's own apart from the others. Pure functions, no I/O: the finding's page draws it
 // (site/app/findings-page.js).
-import { fromWire, LIMITS, JOINTS } from './rules.mjs';
+import { fromWire, LIMITS, JOINTS, highest } from './rules.mjs';
 import { machinePeriod, SIGNALS, MACHINE_LIMITS } from './machines.mjs';
 import { HUMANOID_JOINTS, JOINT_WATCH_C, JOINT_ACT_C, fleetStats, runtimeOf } from './fleet.mjs';
 import { dayStart } from './business.mjs';
@@ -20,7 +20,7 @@ function armCheck(check, b) {
   if (CURRENT.test(check)) { const j = JOINTS.indexOf(check.replace(CURRENT, ''));
     return j < 0 || b.meanCurrent?.[j] == null ? null : { what: `${JOINTS[j]} joint current while moving`, each: 'the middle of that hour\'s cycles', unit: 'A', digits: 2, of: s => s.meanCurrent[j], ...high(b.meanCurrent[j], LIMITS.currentRise) }; }
   if (check === 'Cycle time') return b.cycleSeconds ? { what: 'Time for one cycle', each: 'the middle of that hour\'s cycles', unit: 's', digits: 1, of: s => s.cycleSeconds, ...high(b.cycleSeconds, LIMITS.cycleTimeRise) } : null;
-  if (check === 'Joint temperature') return { what: 'Temperature of the hottest joint', each: 'the hottest reading of that hour', unit: '°C', digits: 0, of: s => Math.max(...s.maxTemperature), normal: Math.max(...b.maxTemperature), watch: LIMITS.temperatureC[0], act: LIMITS.temperatureC[1], worse: 'high' };
+  if (check === 'Joint temperature') return { what: 'Temperature of the hottest joint', each: 'the hottest reading of that hour', unit: '°C', digits: 0, of: s => highest(s.maxTemperature), normal: highest(b.maxTemperature), watch: LIMITS.temperatureC[0], act: LIMITS.temperatureC[1], worse: 'high' };
   if (check === 'Grip time') return b.grips?.length ? { what: 'Time for the gripper to close', each: 'the middle of that hour\'s grips', unit: 'ms', digits: 0, of: s => s.grips?.length ? median(s.grips) * 1000 : null, ...high(median(b.grips) * 1000, LIMITS.gripTimeRise) } : null;
   if (check === 'Vacuum at pick') return b.vacuum?.length ? { what: 'Vacuum at the pick', each: 'the middle of that hour\'s picks', unit: '', digits: 2, of: s => s.vacuum?.length ? median(s.vacuum) : null, ...below(median(b.vacuum), LIMITS.vacuumDrop) } : null;
   if (check === 'Time producing') return { what: 'Share of its time producing', each: 'one hour', unit: '%', digits: 0, of: s => s.productiveShare == null ? null : s.productiveShare * 100, normal: b.productiveShare == null ? null : b.productiveShare * 100, watch: LIMITS.productiveShare[0] * 100, act: LIMITS.productiveShare[1] * 100, worse: 'low' };

@@ -105,7 +105,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(/Files Halberd could not use/.test(t) && /does not say which hour it covers/.test(t), 'real: a refused file is listed with its reason', t.slice(0, 600));
     ok(!/Example only|Show what a refused/.test(t), 'real: no example of a refusal');
     ok(/arrived, but Halberd could not use/.test(t), 'real: the gap says its file came and could not be used', t.slice(0, 900));
-    await x.p.goto(`${BASE}app/#/tasks`); await x.p.waitForFunction(() => document.querySelector('#page h1')?.textContent.includes('Tasks') && /Files Halberd could not use/.test(document.querySelector('#page')?.textContent), null, { timeout: 15000 }).catch(() => {});
+    await x.p.goto(`${BASE}app/#/tasks`); await x.p.waitForFunction(() => document.querySelector('#page h1')?.textContent.includes('Inbox') && /Files Halberd could not use/.test(document.querySelector('#page')?.textContent), null, { timeout: 15000 }).catch(() => {});
     ok(/Files Halberd could not use/.test(await x.text()), 'real: a refusal is in the inbox');
     ok(!x.errs.filter(e => !/404/.test(e)).length, 'real: refusals bring no errors', x.errs.slice(0, 3).join(' | ')); await x.c.close();
     await b.newContext().then(async c => { await signIn(c, site); await c.route('**/monitor_refused?**', q => q.fulfill({ status: 500, headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' })); const p = await c.newPage(); await p.goto(`${BASE}app/#/readers`); await p.waitForSelector('#page .rd');
@@ -114,7 +114,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
   }
   let r = await real(3 * 864e5);
   ok(/None in the last 90 days/.test(await r.text()), 'real: says when nothing was refused');
-  ok(/missing readings/.test(await r.text()), 'real: a silent reader shows its gap', (await r.text()).slice(0, 300));
+  ok(/has sent no readings since/.test(await r.text()), 'real: a silent reader is named, with since when', (await r.text()).slice(0, 300));
   ok(/Halberd loads the last 42 days/.test(await r.text()), 'real: says from when it counts');
   ok(!/Show what a gap looks like|Simulated/.test(await r.text()), 'real: no examples');
   await r.p.click('.subnav a[href="#/readers/team"]'); await r.p.waitForSelector('#rdTeam');

@@ -47,7 +47,7 @@ async function visit(b, stage, phone) {
     ok(await went.first().waitFor({ timeout: 4000 }).then(() => true, () => false), `${tag}: "The robot's own page" shows where the time went`);
   }
   // George: opens on any page, says something about this site, answers what was typed, and closes.
-  await p.evaluate(() => { location.hash = '#/overview'; }); await p.waitForTimeout(200); await p.click(phone ? '.railask' : '.gniche'); await p.waitForSelector('#gpNow');
+  await p.evaluate(() => { location.hash = '#/overview'; }); await p.waitForTimeout(200); await p.click('#wsGeorge'); await p.waitForSelector('#gpNow');
   const hello = await p.innerText('#gpNow'); ok(hello.length > 40 && !bad(hello), `${tag} George opens: ${bad(hello) || hello.slice(0, 80)}`);
   for (const q of ['What should I do first?', 'How many parts did we make?', 'What do the robots save us?']) {
     const n = await p.locator('.gt').count(); await p.fill('#gpQ', q); await p.keyboard.press('Enter'); await p.waitForFunction(k => document.querySelectorAll('.gt').length > k, n);

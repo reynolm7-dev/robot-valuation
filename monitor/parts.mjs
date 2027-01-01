@@ -5,7 +5,7 @@
 //   part_id,result,reason            result: pass or fail; reason optional
 // The site folder's hourly summaries say how the robot was behaving when each part was made.
 // Usage: node monitor/parts.mjs monitor/runs/cell-3 --parts parts.csv [--quality quality.csv] [--part ID] [--out parts.html]
-import { fromWire, JOINTS } from './rules.mjs';
+import { fromWire, highest, JOINTS } from './rules.mjs';
 
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 
@@ -50,7 +50,7 @@ export function traceParts(partRows, hours) {
     return { part: r.part_id, cell: r.cell || '', start, end, robot: during[0]?.robot.serial ?? '',
       cycles: cycles.length, cycleSeconds: median(cycles.map(c => c.seconds)),
       current: JOINTS.map((_, j) => median(cycles.map(c => c.meanCurrent[j]).filter(v => v != null))),
-      maxTemperature: during.length ? Math.max(...during.flatMap(h => h.s.maxTemperature)) : null,
+      maxTemperature: highest(during.flatMap(h => h.s.maxTemperature)),
       findings: [...new Map(flags.map(f => [`${f.check}|${f.level}`, f])).values()] };
   });
 }

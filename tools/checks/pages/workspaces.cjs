@@ -1,11 +1,9 @@
-// The four workspaces (UI-02 screen 0: UX-WS-1 to 4, 6 and 7). They are built only with HALBERD_WORKSPACES=1, so this builds the site its
-// own way beside dist/. The site as it ships has none of it. UX-WS-5 (one workspace each) waits for roles.
+// The four workspaces (UI-02 screen 0: UX-WS-1 to 4, 6 and 7). The menu before them is checked
+// in oldmenu.cjs. UX-WS-5 (one workspace each) waits for roles.
 //   node tools/checks/pages/workspaces.cjs <base url of dist/> [folder for pictures]
 const { chromium } = require('playwright');
-const { spawnSync } = require('node:child_process');
-const { readdirSync, readFileSync, rmSync, mkdirSync } = require('node:fs');
-const path = require('node:path');
-const ROOT = path.resolve(__dirname, '../../..'), DIR = 'dist-check-workspaces', OFF = process.argv[2], SHOTS = process.argv[3];
+const { mkdirSync } = require('node:fs');
+const L = process.argv[2], SHOTS = process.argv[3];
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 const SPACES = { Command: ['business', 'approvals', 'financials', 'intelligence', 'reports'], Work: ['orders', 'customers', 'orders/quotes', 'orders/plan', 'stock', 'people', 'quality'],
   Site: ['overview', 'map', 'fleet', 'production', 'maintenance', 'safety', 'shifts'], Infrastructure: ['connections', 'factories'] }, NAMES = Object.keys(SPACES), FIRST = NAMES.map(n => SPACES[n][0]);
@@ -14,15 +12,11 @@ const menu = p => p.$$eval('#tabs .ws-items > li > a', as => as.map(a => a.datas
 const marked = (p, k) => p.waitForSelector(`#tabs a[data-page="${k}"][aria-current]`, { state: 'attached' }), fits = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
 (async () => {
-  const built = spawnSync(process.execPath, ['tools/build-site.mjs'], { cwd: ROOT, env: { ...process.env, HALBERD_OUT: DIR, HALBERD_WORKSPACES: '1' }, encoding: 'utf8' });
-  if (built.status !== 0) { ok(false, 'the site builds with the switch on', built.stderr.slice(-600)); process.exit(1); }
-  const js = (dir) => { const out = [], go = d => readdirSync(d, { withFileTypes: true }).forEach(f => f.isDirectory() ? go(path.join(d, f.name)) : /\.js$/.test(f.name) && out.push(readFileSync(path.join(d, f.name), 'utf8'))); go(dir); return out.join('\n'); };
-  ok(!/Where do you want to work/.test(js(path.join(ROOT, 'dist/app'))), 'the site as it ships has no workspaces in it');
-  const { serve } = await import('../../serve.mjs'), S = await serve(0, { dist: path.join(ROOT, DIR) }), L = S.url, b = await chromium.launch(), errs = [];
+  const b = await chromium.launch(), errs = [];
   const open = async ({ demo = '1', width = 1440, hash = '', last = '' } = {}) => { const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', deviceScaleFactor: SHOTS ? 2 : 1 }), p = await c.newPage(); p.setDefaultTimeout(20000);
     p.on('pageerror', e => errs.push(`${demo} ${width} ${e.message}`)); await p.addInitScript(l => { localStorage.setItem('halberd-tour', 'done'); if (l) localStorage.setItem('halberd-workspace', l); }, last);
     await p.goto(`${L}app/?demo=${demo}${hash}`); return p; };
-  const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(700); await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
+  const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(700); await p.screenshot({ path: `${SHOTS}/` + `${name}.png` }); } };
   const goTo = async (p, name) => { await p.click('#wsSwitch'); await p.locator('#wsMenu button', { hasText: name }).first().click(); await p.waitForFunction(h => location.hash === `#/${h}`, SPACES[name][0]); await marked(p, SPACES[name][0]); await p.waitForSelector('#page h1:visible'); };
   try {
     await Promise.all([1440, 768, 375].map(async width => {
@@ -90,6 +84,6 @@ const marked = (p, k) => p.waitForSelector(`#tabs a[data-page="${k}"][aria-curre
       await q.evaluate(() => { location.hash = '#/financials'; }); await q.waitForSelector('#fCost, [id="fCost"]', { state: 'attached' }); const said = await q.locator('#page').innerText(); ok(said.includes(cost) && said.includes(net), `${demo}: cost and saving are the ones on Financials`, `${cost} ${net}`);
       await q.evaluate(() => { location.hash = '#/approvals'; }); await q.waitForSelector('#apWaitH'); await q.waitForFunction(() => !document.querySelector('#page [data-redraw]')); const listed = await q.locator('section[aria-labelledby="apWaitH"] li[data-item]').count(); ok(+yes === listed, `${demo}: what waits for a yes is what Approvals lists`, `${yes} ${listed}`); await q.context().close(); }));
     ok(!errs.length, 'no page error', errs.slice(0, 3).join(' | '));
-  } finally { await b.close(); S.close(); rmSync(path.join(ROOT, DIR), { recursive: true, force: true }); rmSync(path.join(ROOT, `${DIR}-brand-kit`), { recursive: true, force: true }); }
+  } finally { await b.close(); }
   console.log(bad ? `workspaces: ${bad} FAILED` : 'workspaces: all fine'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

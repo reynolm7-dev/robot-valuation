@@ -3,11 +3,9 @@
 // closed for the night, and the demos. No page may call an old reading live, and a robot nobody has heard from is not known.
 //   node tools/checks/pages/fresh.cjs <base url of dist/> [folder for pictures]
 const { chromium } = require('playwright');
-const { spawnSync } = require('node:child_process');
-const { rmSync, mkdirSync } = require('node:fs');
-const path = require('node:path');
+const { mkdirSync } = require('node:fs');
 const { signIn, STAGES, gappy } = require('../trial-backend.cjs');
-const ROOT = path.resolve(__dirname, '../../..'), DIR = 'dist-check-fresh', SHOTS = process.argv[3], HOUR = 36e5, CELL3 = '20225300417', CELL2 = '20235300102';
+const S = { url: process.argv[2] }, SHOTS = process.argv[3], HOUR = 36e5, CELL3 = '20225300417', CELL2 = '20235300102';
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 // A site whose newest reading is `old` hours old. The demo's readings are moved in time whole, so nothing is made up. Every hour is planned
 // unless a shift is given, so the answer does not depend on when this check runs.
@@ -24,16 +22,14 @@ const pool = async jobs => { const left = [...jobs]; await Promise.all(Array.fro
 const whole = p => p.waitForFunction(() => document.querySelector('#page h1') && !document.querySelector('#page [data-redraw], #page [data-sofar], #page .loading'), null, { timeout: 30000 });
 
 (async () => {
-  const built = spawnSync(process.execPath, ['tools/build-site.mjs'], { cwd: ROOT, env: { ...process.env, HALBERD_OUT: DIR, HALBERD_WORKSPACES: '1' }, encoding: 'utf8' });
-  if (built.status !== 0) { ok(false, 'the site builds with the switch on', built.stderr.slice(-600)); process.exit(1); }
-  const { serve } = await import('../../serve.mjs'), S = await serve(0, { dist: path.join(ROOT, DIR) }), b = await chromium.launch(), errs = [];
+  const b = await chromium.launch(), errs = [];
   const open = async (hash, { demo = '1', width = 1440, site = null, dark = false } = {}) => {
     const c = await b.newContext({ viewport: { width, height: 900 }, locale: 'en-IE', deviceScaleFactor: SHOTS ? 2 : 1 }); if (site) await signIn(c, site);
     const p = await c.newPage(); p.setDefaultTimeout(20000); p.on('pageerror', e => errs.push(`${hash} ${demo} ${width} ${e.message}`));
     await p.addInitScript(d => { localStorage.setItem('halberd-tour', 'done'); if (d) localStorage.setItem('assay-theme', 'vault'); }, dark);
     await p.goto(`${S.url}app/${site ? '' : `?demo=${demo}`}${hash}`); await p.waitForSelector('#page h1:visible'); await p.waitForSelector('#page .fr', { timeout: hash === '#/overview' || !site?.hours.length ? 1500 : 8000 }).catch(() => {}); await whole(p); return p; };
   const text = p => p.locator('#page').innerText(), marks = p => p.$$eval('#page .fr', l => l.map(e => `${e.dataset.fresh}|${e.textContent}`));
-  const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(500); await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
+  const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(500); await p.screenshot({ path: `${SHOTS}/` + `${name}.png` }); } };
   const fits = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   try {
     // By age: what every page must say, and must not.
@@ -64,6 +60,6 @@ const whole = p => p.waitForFunction(() => document.querySelector('#page h1') &&
       async () => { const p = await open('#/agent', { site: gone }), box = p.locator('#page textarea:visible, #page input[type=text]:visible, #page input[type=search]:visible').first(); await box.fill('Which robots are working?'); await box.press('Enter'); await p.waitForSelector('#page .ga-fresh'); const t = await p.locator('#page .gans').last().innerText(); ok(/has sent nothing since .*not known/.test(t) && /Readings: Disconnected since/.test(t) && /Observed/.test(t) && !/is offline|is idle|is working/.test(t), 'George says how old the reading is, and does not guess', t); await shot(p, 'george'); await p.context().close(); },
     ]);
     ok(!errs.length, 'no page error', errs.slice(0, 3).join(' | '));
-  } finally { await b.close(); S.close(); rmSync(path.join(ROOT, DIR), { recursive: true, force: true }); rmSync(path.join(ROOT, `${DIR}-brand-kit`), { recursive: true, force: true }); }
+  } finally { await b.close(); }
   console.log(bad ? `fresh: ${bad} FAILED` : 'fresh: all fine'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

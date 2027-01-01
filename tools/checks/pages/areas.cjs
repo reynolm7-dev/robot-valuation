@@ -1,13 +1,13 @@
 // The newer areas in the one inbox: in every demo the menu, Overview, Today and Tasks give one number once the areas are in, and
 // it holds what each area's own page says needs someone; a task takes an item over and putting it back returns it; a page someone is on
 // keeps its place when they arrive; and a real site whose database holds no records is not asked for any and shows no examples.
-const { chromium } = require('playwright');
+const { show } = require('../inbox-row.cjs'); const { chromium } = require('playwright');
 const { STAGES, signIn } = require('../trial-backend.cjs');
 const BASE = process.argv[2];
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 const inboxSays = p => p.evaluate(() => document.querySelector('#page [data-inbox]')?.dataset.inbox || '');
 const sum = s => [...s.matchAll(/\d+/g)].reduce((n, m) => n + +m[0], 0);
-const items = p => p.evaluate(() => [...document.querySelectorAll('#page .wk-row[data-item]')].map(x => x.dataset.item));
+const items = p => p.evaluate(() => [...document.querySelectorAll('#page .ib-row')].filter(x => !x.closest('[aria-labelledby=wkRecent]')).map(x => x.dataset.item));
 (async () => {
   const b = await chromium.launch();
   const open = async (width = 1440) => { const c = await b.newContext({ viewport: { width, height: width === 390 ? 844 : 900 } }), p = await c.newPage(), errs = [];
@@ -21,7 +21,7 @@ const items = p => p.evaluate(() => [...document.querySelectorAll('#page .wk-row
     const tasks = await inboxSays(p), list = await items(p), badge = await p.textContent('#railTasksN');
     ok(+badge === sum(tasks), `${t} the menu's count is Tasks' own`, `${badge} for ${tasks}`);
     ok(new Set(list).size === list.length, `${t} nothing is listed twice`);
-    ok(await p.locator('.wk-row[data-item^="quality:"] [data-settle], .wk-row[data-item^="stock:"] [data-settle]').count() === 0, `${t} no Done on an area's item`);
+    let dones = 0; for (const row of await p.locator('.ib-row:is([data-item^="quality:"], [data-item^="stock:"])').all()) dones += await (await show(p, row)).locator('[data-settle]').count(); ok(dones === 0, `${t} no Done on an area's item`);
     await go('#/overview', '#ovMargin .nycount'); const over = await inboxSays(p);
     await go('#/today', '.todo'); const today = await inboxSays(p);
     ok(over === tasks && today === tasks, `${t} Overview and Today give the same count as Tasks, ${tasks}`, `${over} / ${today}`);
@@ -33,13 +33,13 @@ const items = p => p.evaluate(() => [...document.querySelectorAll('#page .wk-row
 
   { const { c, p, errs, go } = await open(390);
     await p.goto(`${BASE}app/?demo=1#/approvals`); await p.waitForSelector('.ap-list [data-item^="stock:approve:"]', { timeout: 20000 });
-    ok(await p.locator('.ap-list [data-item^="stock:approve:"] a.nstep').innerText() === 'Open Stock', 'Approvals lists a purchase request and leads to Stock');
-    await go('#/tasks', '#wkReview');
-    const was = sum(await inboxSays(p)), row = '.wk-row[data-item="people:review:20235300102"]';
-    await p.click(`${row} summary`); await p.fill(`${row} [name=owner]`, 'Ana'); await p.click(`${row} [type=submit]`); await p.waitForSelector('.wk-grp:has(#wkOpen) [data-back]');
+    ok(await p.locator('.ap-list [data-item^="stock:approve:"] a.nstep').innerText() === 'Open Materials', 'Approvals lists a purchase request and leads to Materials', await p.locator('.ap-list [data-item^="stock:approve:"]').first().innerText());
+    await go('#/tasks', '#wkAction'); await p.waitForFunction(() => !document.querySelector('#page [data-redraw], #page [data-sofar]'));
+    const was = sum(await inboxSays(p)), row = '.ib-row[data-item="people:review:20235300102"]', ana = '.wk-grp:has(#wkProgress) .ib-row:has-text("With Ana")';
+    const full = await show(p, row); await full.locator('.wk-approve summary').click(); await full.locator('[name=owner]').fill('Ana'); await full.locator('.wk-approve [type=submit]').click(); await p.waitForSelector(ana);
     ok(sum(await inboxSays(p)) === was - 1 && await p.locator(row).count() === 0, 'a task takes the item out of what needs someone', await inboxSays(p));
-    ok(/Risk assessment/.test(await p.locator('.wk-grp:has(#wkOpen)').innerText()), 'it is under Open');
-    await p.click('.wk-grp:has(#wkOpen) [data-back]'); await p.waitForSelector(row);
+    ok(/Risk assessment/.test(await p.locator(ana).innerText()), 'it is under In progress, with who has it');
+    await (await show(p, ana)).locator('[data-back]').click(); await p.waitForSelector(row);
     ok(sum(await inboxSays(p)) === was, 'Put back brings it back');
     ok(!errs.length, 'no console errors at 390', errs[0]);
     await c.close(); }
@@ -47,10 +47,10 @@ const items = p => p.evaluate(() => [...document.querySelectorAll('#page .wk-row
   { const { c, p } = await open();
     await p.addInitScript(() => { window.drawn = 0; addEventListener('DOMContentLoaded', () => new MutationObserver(l => { if (l.some(m => m.target.id === 'page' && [...m.addedNodes].some(n => n.querySelector?.('#ovMargin') || n.id === 'ovMargin'))) window.drawn++; }).observe(document.getElementById('page'), { childList: true })); });
     await p.goto(`${BASE}app/?demo=1#/overview`); await p.waitForSelector('#ovMargin .nycount'); await p.waitForTimeout(1500);
-    const first = sum(await inboxSays(p)), had = await p.evaluate(() => window.drawn); await p.focus('#themeBtn'); await p.evaluate(() => scrollTo(0, 150)); const y = await p.evaluate(() => scrollY);
+    const first = sum(await inboxSays(p)), had = await p.evaluate(() => window.drawn); await p.focus('#wsSwitch'); await p.evaluate(() => scrollTo(0, 150)); const y = await p.evaluate(() => scrollY);
     await p.waitForFunction(n => +(document.querySelector('#page [data-inbox]')?.dataset.inbox.match(/\d+/g) || []).reduce((a, x) => a + +x, 0) > n, first, { timeout: 20000 });
     const now = await p.evaluate(() => ({ y: scrollY, at: document.activeElement.id, drawn: window.drawn }));
-    ok(now.y === y && now.at === 'themeBtn', 'Overview keeps its place and the focus when the areas arrive', JSON.stringify({ y, ...now }));
+    ok(now.y === y && now.at === 'wsSwitch', 'Overview keeps its place and the focus when the areas arrive', JSON.stringify({ y, ...now }));
     ok(now.drawn === had + 1, 'it is drawn once more, not twice', `${had} then ${now.drawn}`);
     // Worked out again from nothing, as after a save: the page can't feel it.
     const ms = await p.evaluate(async () => { const at = performance.getEntriesByType('resource').map(r => r.name).find(n => /\/areas-[A-Z0-9]+\.js/.test(n)), m = await import(at), t = [];

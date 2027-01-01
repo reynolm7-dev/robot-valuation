@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { basename, join, dirname, extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, transform } from "esbuild";
+import { menuNames } from "./page-names.mjs";
 import { baseLinks, brokenAnchors, checkPage, composePage, esc, mailto, readPage, relativeLinks } from "./compose-site.mjs";
 import { briefing, chartHtml, checksHtml, gripStory, gripWords, jobsHtml, sampleReport, tableHtml } from "./site-figures.mjs";
 import { siteBase } from "./serve.mjs";
@@ -43,8 +44,8 @@ const REGISTER = process.env.HALBERD_REGISTER !== "0";
 // Answers, tasks and repairs in rows of their own (supabase/work.sql), and what each role may do (team.sql). HALBERD_TEAM=0 builds the app
 // for a database without them, as after supabase/undo-work.sql.
 const TEAM = process.env.HALBERD_TEAM !== "0";
-// The four workspaces (site/app/workspaces.js) instead of the five menu sections. Off until it is decided to turn them on.
-const WORKSPACES = process.env.HALBERD_WORKSPACES === "1";
+// The four workspaces (site/app/workspaces.js) instead of the five menu sections. HALBERD_WORKSPACES=0 builds the app with those sections.
+const WORKSPACES = process.env.HALBERD_WORKSPACES !== "0";
 for (const m of ENGINE) {
   const code = readFileSync(join(ROOT, "monitor", m + ".mjs"), "utf8");
   if (/^import .* from ['"]node:/m.test(code)) throw new Error(`monitor/${m}.mjs imports a Node module at load; the browser can't run it`);
@@ -61,6 +62,7 @@ for (const m of ENGINE) {
   const APP = join(OUT, "app"), ENTRIES = ["app.js", "replay.js", "shared.js"];
   // With the workspaces on, the code every page shares would be one file over the size limit, so the to-do rows are a file of their own (one more request, 13 KB less in the largest file).
   const APART = WORKSPACES ? ["work-page.js"] : [];
+  if (WORKSPACES) for (const dir of [APP, join(APP, "engine")]) for (const f of readdirSync(dir).filter(f => f.endsWith(".js"))) writeFileSync(join(dir, f), menuNames(readFileSync(join(dir, f), "utf8")));
   const res = await build({ metafile: true, entryPoints: [...ENTRIES, ...APART].map(f => join(APP, f)), bundle: true, splitting: true, format: "esm", minify: MINIFY,
     define: { __KEEPS__: String(KEEPS), __REGISTER__: String(REGISTER), __TEAM__: String(TEAM), __WORKSPACES__: String(WORKSPACES) },
     target: "es2022", external: ["node:*"], outdir: APP, allowOverwrite: true, entryNames: "[name]", chunkNames: "chunks/[name]-[hash]", logLevel: "warning" });

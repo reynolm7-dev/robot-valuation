@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findCycles, summarise, findings, mergeSummaries, toWire, fromWire } from './rules.mjs';
+import { findCycles, summarise, findings, mergeSummaries, toWire, fromWire, highest } from './rules.mjs';
 
 const HOME = [0, -1.57, 1.57, -1.57, -1.57, 0], AWAY = [0.6, -1.2, 1.6, -1.97, -1.57, 0.6];
 
@@ -47,6 +47,14 @@ test('hot joints and protective stops are flagged', () => {
   assert.equal(f.find(x => x.check === 'Joint temperature').level, 'act');
   assert.equal(now.stops.length, 1);
   assert.equal(now.stops[0].kind, 'Protective stop');
+});
+
+test('a joint temperature that was not read is never a number, and hours without one leave the others standing', () => {
+  assert.deepEqual([highest([]), highest([null, undefined, NaN]), highest([null, -4])], [null, null, -4]);
+  const some = summarise(run({ temp: 50 })), none = { ...some, maxTemperature: [] }, now = mergeSummaries([some, none]);
+  assert.match(findings(some, now).find(x => x.check === 'Joint temperature').detail, /at 50\.0 °C/);
+  assert.equal(findings(some, none).find(x => x.check === 'Joint temperature'), undefined);
+  assert.equal(findings(some, mergeSummaries([none, none])).find(x => x.check === 'Joint temperature'), undefined);
 });
 
 test('a stop right at the start of a period still counts', () => {

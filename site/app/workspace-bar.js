@@ -1,5 +1,5 @@
 // The frame of the four workspaces: the header (which workspace, Inbox, Ask George, the account menu), the menu of the one that is open,
-// and the way between them. What belongs where is in workspaces.js. app.js calls these only in a build with HALBERD_WORKSPACES=1.
+// and the way between them. What belongs where is in workspaces.js. app.js calls these unless the build has HALBERD_WORKSPACES=0.
 import { WORKSPACES, spaceOf, menuOf, firstOf, placeOf, isRecord } from './workspaces.js';
 import { esc } from './api.js';
 

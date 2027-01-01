@@ -1,6 +1,6 @@
 // Quotes (Orders > Quotes): the costs are worked out with where each comes from, one that is not known stops the quote going on, a change
 // needs approving again, and an accepted quote becomes its order once. In every demo at 1440, and at 390. A second argument: a folder for pictures.
-const { chromium } = require('playwright');
+const { viaMenu } = require('../inbox-row.cjs'); const { chromium } = require('playwright');
 const BASE = process.argv[2], SHOTS = process.argv[3];
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 (async () => {
@@ -16,7 +16,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     const looks = async what => { const s = await p.evaluate(() => ({ h: document.querySelectorAll('#page h1').length, w: document.documentElement.scrollWidth, bare: document.querySelectorAll('#page button:not([type])').length, solid: [...document.querySelectorAll('#page button:not(.secondary):not(.linkbtn), #page a.btn')].filter(x => x.offsetParent && !x.closest('nav')).map(x => x.innerText) }));
       ok(s.h === 1 && s.w <= width && s.solid.length <= 1 && !s.bare, `${at}: ${what} has one heading, fits, and has one main button at most`, JSON.stringify(s)); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${what.replace(/\W+/g, '-')}-${width}-${demo}.png`, fullPage: true }); };
 
-    await p.goto(`${BASE}app/?demo=${demo}#/orders`); await p.click('.od-tabs a[href="#/orders/quotes"]', { timeout: 30000 }); await p.waitForSelector('a[href="#/orders/quotes/example"]'); await looks('the list');
+    await p.goto(`${BASE}app/?demo=${demo}#/orders`); await p.waitForSelector('.od-tabs', { timeout: 30000 }); await viaMenu(p, 'orders/quotes'); await p.waitForSelector('a[href="#/orders/quotes/example"]'); await looks('the list');
     await p.click('a[href="#/orders/quotes/example"]'); await p.waitForSelector('#quEdit'); await looks('the example');
     ok(/simulated/i.test(await text('#page')), `${at}: the example says it is simulated`);
 

@@ -27,6 +27,11 @@ test('to do is mine or nobody\'s; what someone else has, or has begun, is in pro
   const work = [job('mine', { owner: 'ann ' }), job('free'), job('toms', { owner: 'Tom' }), job('begun', { started: { at: NOW, by: 'Ann' } }), job('ticked', { due: '2027-01-01' })], g = groupsOf(inbox({ now: NOW }), { work, me: 'Ann', now: NOW });
   assert.deepEqual(ids(g).todo, ['task:ticked', 'task:mine', 'task:free']); assert.deepEqual(ids(g).progress, ['task:toms', 'task:begun']);
 });
+test('high priority comes first, then what is due first, in to do and in progress', () => {
+  const four = more => [job('a', more), job('b', { due: '2027-01-02', ...more }), job('c', { pri: 1, ...more }), job('d', { pri: 3, due: '2027-01-01', ...more })];
+  const todo = work => groupsOf(inbox({ now: NOW }), { work, me: 'Ann', now: NOW });
+  assert.deepEqual(ids(todo(four())).todo, ['task:c', 'task:b', 'task:a', 'task:d']); assert.deepEqual(ids(todo(four({ owner: 'Tom' }))).progress, ['task:c', 'task:b', 'task:a', 'task:d']);
+});
 test('a task whose problem has gone stands with what needs attention, not twice', () => {
   const work = [job('x', { issue: 'R9:Grip time' })], g = groupsOf(inbox({ work, now: NOW }), { work, me: 'Ann', now: NOW });
   assert.deepEqual(ids(g).attention, ['fixed:x']); assert.equal(g.todo.length, 0);

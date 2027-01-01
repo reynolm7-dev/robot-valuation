@@ -483,7 +483,7 @@ ${i ? `${factHtml(i, item)}${i.explain ? `<p class="small fcwhy">${esc(i.explain
   const panelHtml = () => { const r = byId.get(ovView.sel); if (!r) return '';
     const { B, i, item, step } = onFloor(r), M = modelOf(), L = i?.consequence?.kind === 'line' ? lines.find(x => x.id === i.consequence.id) : null;
     const f = [...B.action, ...B.review, ...B.hand].filter(x => x.subject === r.id && x.check && x.id !== item?.id).slice(0, 3);
-    const note = item?.task ? 'The task stays on Tasks, and shows here as fixed once the readings no longer show this.' : ['answer', 'approve', 'take'].includes(step.do) ? 'A task goes on Tasks for a person to pick up. Nothing is sent to the machine.' : '';
+    const note = item?.task ? `${item.owner ? `With ${esc(item.owner)}. ` : ''}The task stays on Tasks, and shows here as fixed once the readings no longer show this.` : ['answer', 'approve', 'take'].includes(step.do) ? 'A task goes on Tasks for a person to pick up. Nothing is sent to the machine.' : '';
     return `<div class="fphead"><div><p class="small muted">${esc(kindWord(r))}${r.area ? `, ${esc(r.area)}` : ''}${simTag(r)}</p><h2 id="ovPanelH" tabindex="-1">${esc(r.name)}</h2>${__WORKSPACES__ ? `<p class="small">${freshHtml(r.fresh)}</p>` : ''}</div>
 <button type="button" class="secondary fpback" id="ovPanelX">Back to the floor</button></div>
 ${i ? `<div class="fpissue">${factHtml(i, item)}

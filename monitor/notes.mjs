@@ -3,7 +3,7 @@
 // with the same check flagged, Halberd offers to make it a rule. Pure functions, no I/O: the app runs this in the
 // browser and the weekly report reads notes from the site settings.
 //   note: { id, subject: 'robot:<serial>' | 'machine:<id>', text, by, at (unix s), signals }
-import { fromWire, mergeSummaries, findings } from './rules.mjs';
+import { fromWire, mergeSummaries, findings, highest } from './rules.mjs';
 
 const DAY = 86400, HOUR = 3600;
 const t = h => Date.parse(h.periodFrom) / 1000;
@@ -25,7 +25,7 @@ export function noteSignals(hours, at, { baselineDays = 3 } = {}) {
     from: t(near[0]), to: t(near.at(-1)) + HOUR,
     flagged: found.filter(f => f.level !== 'ok').map(f => ({ check: f.check, level: f.level })),
     cycle: r1(now.cycleSeconds), gripMs: now.grips?.length ? Math.round(median(now.grips) * 1000) : null,
-    stops: now.stops.length, hottest: r1(Math.max(...now.maxTemperature)),
+    stops: now.stops.length, hottest: r1(highest(now.maxTemperature)),
   };
 }
 

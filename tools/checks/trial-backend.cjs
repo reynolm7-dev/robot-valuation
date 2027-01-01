@@ -112,4 +112,9 @@ async function signIn(context, site, { team = { role: 'owner' } } = {}) {
 const fs = require('fs'), SQL = `${__dirname}/../../supabase/`, WAITING = ['records.sql', 'holds.sql'];
 const named = f => [...fs.readFileSync(SQL + f, 'utf8').matchAll(/function public\.(\w+)/g)].map(m => m[1]);
 const live = new Set(fs.readdirSync(SQL).filter(f => f.endsWith('.sql') && !WAITING.includes(f)).flatMap(named)), ROLES = new Set(['work.sql', 'team.sql'].flatMap(named)), NOT_LIVE = new Set(WAITING.flatMap(named).filter(n => !live.has(n)));
-module.exports = { STAGES, gappy, signIn, one, shop };
+// Two arms of the shop on their own have work that George suggests, for "Done" and "Dismiss": the second is switched off for
+// every night shift, and its reader says so. (Nights with no readings would be left out, and suggest nothing.)
+const withNights = (hours, [all, days]) => { const own = hours.filter(h => h.robot.serial === days), has = new Set(own.map(h => h.periodFrom)), one = own[0];
+  return [...hours, ...hours.filter(h => h.robot.serial === all && !has.has(h.periodFrom)).map(h => ({ ...one, periodFrom: h.periodFrom, periodTo: h.periodTo, summary: { ...one.summary, from: Date.parse(h.periodFrom) / 1000, to: Date.parse(h.periodTo) / 1000, poweredMinutes: 0, productiveShare: 0, maxTemperature: [], cycles: [], grips: [], stops: [], energyWh: 0, idleWh: 0 } }))].sort((x, y) => Date.parse(x.periodFrom) - Date.parse(y.periodFrom)); };
+async function pair() { const { demoSite } = await import('../../monitor/demo-site.mjs'), s = demoSite({ factory: 'shop' }), two = ['20235300101', '20235300102']; return { name: 'Trial site', settings: { eurPerPart: 3.5, shifts: s.settings?.shifts, timezone: 'Europe/Dublin' }, hours: withNights(s.hours.filter(h => two.includes(h.robot.serial)), two), events: s.events.filter(e => two.includes(e.robot?.serial)).slice(-40) }; }
+module.exports = { STAGES, pair, gappy, signIn, one, shop };

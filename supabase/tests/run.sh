@@ -104,4 +104,5 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../customers.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../customers.sql 2>/dev/null   # must be safe to re-run
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f customers.test.sql 2>&1 | tail -3
 node customers-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node customers-same.mjs check
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f undo-customers.test.sql 2>&1 | grep -v NOTICE | tail -3
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f undo-work.test.sql 2>&1 | grep -v NOTICE | tail -3

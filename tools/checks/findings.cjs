@@ -5,7 +5,7 @@
 // list's views, search and file, and the links George, the floor and the robots' pages give. Every step also checks what was
 // saved, where the focus went and that a phone fits. Nothing leaves this computer (trial-backend.cjs answers for the database).
 // Run against a served site: node tools/checks/findings.cjs http://localhost:8130/
-const { chromium } = require('playwright'); const { readFileSync } = require('node:fs'); const { STAGES, signIn, one, shop } = require('./trial-backend.cjs');
+const { chromium } = require('playwright'), { show } = require('./inbox-row.cjs'); const { readFileSync } = require('node:fs'); const { STAGES, signIn, one, shop } = require('./trial-backend.cjs');
 const BASE = process.argv[2] || 'http://localhost:8130/', ONLY = process.env.FINDINGS_ONLY;
 let fails = 0, passed = 0; const ok = (c, m) => { if (c) passed++; else { console.log('FAIL ' + m); fails++; } };
 const BAD = /\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b|(?<![\d.,])1 (?:findings|hours|parts|stops|days|repairs|decisions|minutes)\b|\b20\d\d-\d\d-\d\d\b/;
@@ -60,11 +60,11 @@ const WALKS = {
     ok(/Maintenance/.test(await p.innerText('#fdAct')) && /Fri 11 Jan/.test(await p.innerText('#fdAct')), `${tag}: it says who is doing it and by when`);
 
     // Marking the task done on Tasks asks what was done, and the finding moves on.
-    await s.go('#/tasks'); await s.sound('tasks'); const open1 = p.locator('.wk-grp:has(#wkOpen) .wk-row'); ok(await open1.count() === 1, `${tag}: the task is on Tasks`);
-    ok(/^#\/finding\//.test(await open1.locator('a').first().getAttribute('href')), `${tag}: the task leads back to its finding`);
+    await s.go('#/tasks'); await s.sound('tasks'); const open1 = p.locator('.wk-grp:has(#wkProgress) .ib-row:has-text("With Maintenance")'); ok(await open1.count() === 1, `${tag}: the task is in the Inbox`);
+    await show(p, open1); ok(/^#\/finding\//.test(await p.locator('#ibPanel a[href^="#/finding/"]').first().getAttribute('href')), `${tag}: the task leads back to its finding`);
     await open1.locator('[data-close]').click(); await p.waitForSelector('dialog.fixdlg[open]'); await p.keyboard.press('Escape'); await p.waitForSelector('dialog.fixdlg', { state: 'detached' });
     ok(row.settings.work[0].state === 'open', `${tag}: leaving the question open closes nothing`);
-    await open1.locator('[data-close]').click(); await repair(p, 'Changed the program', 'Slower approach to the vice'); await p.waitForFunction(() => document.querySelector('#wkDone .wk-n')?.innerText === '1');
+    await open1.locator('[data-close]').click(); await repair(p, 'Changed the program', 'Slower approach to the vice'); await p.waitForFunction(() => document.querySelectorAll('section[aria-labelledby=wkRecent] .ib-row').length === 1);
     ok(row.settings.fixes?.[0]?.what === 'Changed the program' && row.settings.fixes[0].task === row.settings.work[0].id && row.settings.work[0].state === 'done', `${tag}: the repair and the closed task are saved together`);
     await s.go(`#/finding/${encodeURIComponent('20225300417:Safety stops')}`); await s.sound('checking');
     ok(await steps(p) === 'found:done confirmed:done approved:done done:done checked:now', `${tag}: done is not checked, got ${await steps(p)}`);
@@ -95,7 +95,7 @@ const WALKS = {
     await p.check('dialog.fixdlg input[value="Cleaned"]'); await p.fill('dialog.fixdlg [name=at]', '2020-01-01T10:00'); await p.click('dialog.fixdlg [type=submit]'); ok(await p.locator('dialog.fixdlg [role=alert]', { hasText: 'before the problem began' }).waitFor({ timeout: 10000 }).then(() => true, () => false), `${tag}: a repair can't come before its problem`);
     await p.keyboard.press('Escape'); await p.waitForSelector('dialog.fixdlg', { state: 'detached' });
     // Nothing was done: the task goes, and no repair is claimed.
-    await p.click('#fdApprove [type=submit]'); await p.waitForSelector('#fdTakeBack'); await s.go('#/tasks'); await p.click('.wk-grp:has(#wkOpen) [data-close]'); await repair(p, 'Nothing was done'); await p.waitForFunction(() => document.querySelector('#wkOpen .wk-n')?.innerText === '0');
+    await p.click('#fdApprove [type=submit]'); await p.waitForSelector('#fdTakeBack'); await s.go('#/tasks'); await p.click('.wk-grp:has(#wkOpen) [data-close]'); await repair(p, 'Nothing was done'); await p.waitForFunction(() => document.querySelector('.ib') && !document.querySelector('#wkOpen'));
     ok(!row.settings.fixes?.length && row.settings.work.length === 0, `${tag}: "nothing was done" records no repair`);
     // An address that names nothing says so.
     await s.go('#/finding/nothing%3Ahere'); await s.sound('no such finding'); ok(await p.locator('main a[href="#/findings"]').count() >= 1, `${tag}: a dead link leads to the list`);
@@ -130,7 +130,7 @@ const WALKS = {
     const four = await p.$$eval('#fdWorth > *', l => l.map(x => x.innerText.replace(/\s+/g, ' '))); ok(four.length === 4 && /None yet The repair did not hold/.test(four[2]), `${tag}: no gain is counted from it, got ${four[2]}`);
     await p.click('#fdAct a'); await p.waitForFunction(() => /New/.test(document.querySelector('#fdState')?.innerText)); await s.sound('the later finding');
     // The ways in: George, the floor and the robot's own page.
-    await s.go('#/overview'); await p.click('.gniche'); await p.waitForSelector('#gpNow'); await p.fill('#gpQ', 'what is wrong with cell 1'); await p.keyboard.press('Enter'); await p.waitForSelector('.gans');
+    await s.go('#/overview'); await p.click('#wsGeorge'); await p.waitForSelector('#gpNow'); await p.fill('#gpQ', 'what is wrong with cell 1'); await p.keyboard.press('Enter'); await p.waitForSelector('.gans');
     const to = await p.$eval('.gans a[href^="#/finding/"]', x => x.getAttribute('href')).catch(() => null); ok(to, `${tag}: George links to the finding`); await p.keyboard.press('Escape');
     if (to) { await s.go(to); ok(await p.locator('#fdSteps').count() === 1, `${tag}: George's link opens the record`); }
     await s.go('#/overview'); await p.click('#ovMargin [data-pick]'); await p.click('#ovCardWhy'); ok(await p.locator('#ovMargin a[href^="#/finding/"]').count() >= 1, `${tag}: the floor's panel leads to the finding`);

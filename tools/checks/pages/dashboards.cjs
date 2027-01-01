@@ -43,7 +43,7 @@ async function demo(b, width) {
   ok(/simulated/i.test(t) && /Did not hold: it came back/.test(t) && /never added together/.test(t), `${tag}: the demo's report says it is simulated, what came back, and keeps the figures apart`);
   const F = await everyFinding(s); ok(/One repair held/.test(F.lead) && Object.keys(F.said).some(k => k.startsWith('Came back')), `${tag}: of the demo's two repairs, the Findings page counts only the one that held`, F.lead.slice(0, 200));
   await s.go('#/reports'); ok(await p.locator('#page a[href="#/dashboards/pilot"]').count() === 1, `${tag}: Reports links to the pilot report`);
-  await p.click(width < 500 ? '.railask' : '.gniche'); await p.waitForSelector('#gpQ'); await p.fill('#gpQ', 'can I have a report?'); await p.keyboard.press('Enter');
+  await p.click('#wsGeorge'); await p.waitForSelector('#gpQ'); await p.fill('#gpQ', 'can I have a report?'); await p.keyboard.press('Enter');
   await p.waitForSelector('.gt a[href^="#/dashboards/"]'); ok(await p.locator('.gt:last-child a[href="#/dashboards/note"]').count() === 1, `${tag}: George offers the reports when asked`);
   ok(!s.errs.length, `${tag}: no errors`, s.errs.slice(0, 3).join(' | ')); await s.ctx.close();
 }
@@ -51,7 +51,7 @@ async function demo(b, width) {
 const SAYS = { empty: /No robot is sending data yet/, dayone: /still learning what is normal/, trial: /An interim report: day 2[12] of 28/, settled: /€/, answered: /1 repair is recorded, 1 has held/ };
 // George's last answer to a question typed to him.
 async function askGeorge(p, width, q) {
-  const n = await p.locator('.gt').count(); if (!await p.locator('#gpQ').isVisible().catch(() => false)) { await p.click(width < 500 ? '.railask' : '.gniche'); await p.waitForSelector('#gpQ'); }
+  const n = await p.locator('.gt').count(); if (!await p.locator('#gpQ').isVisible().catch(() => false)) { await p.click('#wsGeorge'); await p.waitForSelector('#gpQ'); }
   await p.fill('#gpQ', q); await p.keyboard.press('Enter'); await p.waitForFunction(k => document.querySelectorAll('.gt').length > k, n); await p.waitForTimeout(600); return p.locator('.gt').last().innerText();
 }
 // Every finding's page opens, whatever its state, and says no broken word.

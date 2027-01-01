@@ -2,7 +2,7 @@
 // Your own limits on a check, escalation when nobody answers and timed routines, worked out on past readings only.
 // Nothing here sends anything, and a limit changes when a person would be told, never what a machine does. The built-in
 // check (rules.mjs) always stays beside a site's own limit, and each result says which of the two spoke.
-import { LIMITS, findings, fromWire, mergeSummaries } from './rules.mjs';
+import { LIMITS, findings, fromWire, mergeSummaries, highest } from './rules.mjs';
 import { WEEKDAYS } from './shifts.mjs';
 import { localDay } from './automations.mjs';
 
@@ -14,7 +14,7 @@ const times = (list, k) => list.map(v => Math.round(v * k));
 // value(summary, baseline): the number the limit is set on, or null where the readings don't hold it. builtin: the
 // built-in watch and act in the same unit. below: a lower value is the worse one. of(check): the built-in finding's name.
 export const OWN_CHECKS = {
-  temperature: { label: 'Joint temperature', unit: '°C', max: 150, builtin: LIMITS.temperatureC, of: c => c === 'Joint temperature', value: s => Math.max(...s.maxTemperature) },
+  temperature: { label: 'Joint temperature', unit: '°C', max: 150, builtin: LIMITS.temperatureC, of: c => c === 'Joint temperature', value: s => highest(s.maxTemperature) },
   stops: { label: 'Safety stops', unit: 'stops in an hour', max: 500, builtin: LIMITS.stopsPerHour, of: c => c === 'Safety stops', value: s => s.poweredMinutes > 0 ? s.stops.length / (s.poweredMinutes / 60) : null },
   producing: { label: 'Time producing', unit: '% of powered time', below: true, max: 100, builtin: times(LIMITS.productiveShare, 100), of: c => c === 'Time producing', value: s => s.productiveShare == null ? null : s.productiveShare * 100 },
   cycle: { label: 'Cycle time', unit: '% slower than in the first 3 days loaded', max: 500, builtin: times(LIMITS.cycleTimeRise, 100), of: c => c === 'Cycle time', value: (s, b) => s.cycles.length >= MIN_CYCLES ? rise(s.cycleSeconds, b?.cycleSeconds) : null },

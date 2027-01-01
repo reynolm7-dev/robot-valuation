@@ -62,6 +62,9 @@ export function scanCycles(samples, { ref = null } = {}) {
   return { cycles, ref, lastStart };
 }
 
+// The highest of what was read, or null when nothing was.
+export const highest = list => { const read = list.filter(Number.isFinite); return read.length ? Math.max(...read) : null; };
+
 export const findCycles = (samples, opts) => scanCycles(samples, opts).cycles;
 
 // prev: the sample just before this period, so a stop right at its start still counts.
@@ -145,7 +148,7 @@ export function mergeSummaries(list) {
     poweredMinutes: powered,
     productiveShare: powered ? sum(s => (s.productiveShare ?? 0) * s.poweredMinutes) / powered : null,
     stops: list.flatMap(s => s.stops), programStops: list.flatMap(s => s.programStops),
-    maxTemperature: JOINTS.map((_, j) => Math.max(...list.map(s => s.maxTemperature[j]))),
+    maxTemperature: JOINTS.map((_, j) => highest(list.map(s => s.maxTemperature[j]))),
     cycles, cycleSeconds: median(cycles.map(c => c.seconds)),
     meanCurrent: JOINTS.map((_, j) => median(cycles.map(c => c.meanCurrent[j]).filter(v => v != null))),
     payloadKg: median(payloads),
@@ -236,8 +239,8 @@ export function findings(baseline, now) {
     });
     if (!out.some(f => f.check.endsWith('joint current'))) out.push({ check: 'Joint currents', level: 'ok', detail: 'All six joints within 15% of baseline' });
   }
-  const hottest = Math.max(...now.maxTemperature), hj = now.maxTemperature.indexOf(hottest);
-  out.push({ check: 'Joint temperature', level: level(hottest, LIMITS.temperatureC),
+  const hottest = highest(now.maxTemperature), hj = now.maxTemperature.indexOf(hottest);
+  if (hottest != null) out.push({ check: 'Joint temperature', level: level(hottest, LIMITS.temperatureC),
     detail: `Hottest: ${JOINTS[hj]} at ${hottest.toFixed(1)} °C` });
   const perHour = now.poweredMinutes > 0 ? now.stops.length / (now.poweredMinutes / 60) : 0;
   out.push({ check: 'Safety stops', level: now.stops.length ? level(perHour, LIMITS.stopsPerHour) : 'ok',
