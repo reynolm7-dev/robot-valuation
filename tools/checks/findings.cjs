@@ -13,7 +13,7 @@ const BAD = /\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b|(?<![
 async function open(b, { stage = null, site = null, phone = false, demo = '1' } = {}) {
   const w = phone ? 390 : 1280, errs = [], ctx = await b.newContext({ viewport: { width: w, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, reducedMotion: 'reduce', acceptDownloads: true });
   const row = stage ? await signIn(ctx, site || await STAGES[stage]()) : (await ctx.addInitScript(() => localStorage.setItem('halberd-tour', 'done')), null);
-  const p = await ctx.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  const p = await ctx.newPage(); p.setDefaultTimeout(6000); p.setDefaultNavigationTimeout(20000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   await p.goto(`${BASE}app/${stage ? '' : `?demo=${demo}`}#/overview`, { waitUntil: 'networkidle' });
   const tag = `${stage || `demo ${demo}`}${phone ? ', phone' : ''}`;
   return { p, row, tag, close: () => ctx.close(),

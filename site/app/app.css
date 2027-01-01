@@ -2768,6 +2768,42 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); ba
 .cxlinks a { font-weight: 600 }
 .cxfoot { margin-top: 16px }
 
+/* Connecting a robot, one step a screen (connect-page.js), and the welcome page's other choices */
+.cn { max-width: 680px }
+.cnat { margin: 0 0 6px }
+.cnsteps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; list-style: none; margin: 0 0 28px; padding: 0; font-size: var(--fs-small) }
+.cnsteps li { padding-top: 8px; border-top: 3px solid var(--hairline); color: var(--ink-muted) }
+.cnsteps li.done { border-color: var(--accent) }
+.cnsteps li[aria-current] { border-color: var(--accent); color: var(--ink); font-weight: 600 }
+.cnform { display: grid; gap: 12px; justify-items: start; margin: 20px 0 }
+.cnform label { display: grid; gap: 6px; width: 100%; max-width: 400px; font-weight: 600 }
+.cnform p { margin: 0 }
+.cnform button { margin-top: 8px }
+.cnmine { list-style: none; margin: 12px 0; padding: 0; max-width: 680px }
+.cnmine li { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--hairline) }
+.cnmine li>span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere }
+.cnmine li:first-child { border-top: 0 }
+.cnmine .btn, .cnmine button { flex: none }
+.cnnow { display: none }
+.cndo { margin: 0; padding: 0; list-style: none; counter-reset: cn }
+.cndo>li { position: relative; padding: 16px 0 16px 40px; border-top: 1px solid var(--hairline); counter-increment: cn }
+.cndo>li::before { content: counter(cn); position: absolute; left: 0; top: 16px; font: 600 var(--fs-h2)/1 var(--font-display); font-variant-numeric: lining-nums; color: var(--ink-muted) }
+#page .cndo h2 { margin: 0 0 6px; padding: 0; border: 0; font-size: var(--fs-h3) }
+#page .cndo .win { margin: 0 }
+#page .cndo .winhead { margin: 0 0 6px; padding: 0; border: 0 }   /* the line every section's heading gets */
+.cndo p { margin: 0 0 10px }
+.cncopy { display: grid; gap: 8px; justify-items: start; margin: 12px 0 }
+.cncopy .code { width: 100%; box-sizing: border-box; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere }
+.cnlive { margin: 20px 0; padding: 4px 16px; background: var(--surface); border: 1px solid var(--hairline) }
+.cn details summary { min-height: 32px; cursor: pointer; font-weight: 600; color: var(--accent) }
+@media (max-width: 640px) {
+  .cnsteps { gap: 4px; margin-bottom: 20px }
+  .cnnow { display: inline }
+  .cnsteps li :is(a, span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+  .cnsteps li { padding-top: 0 }
+  .cnmine li { align-items: flex-start; flex-direction: column; gap: 8px }
+}
+
 /* ---- Factory workspaces -------------------------------------------------------------------------------------------- */
 .fw-sheet { margin: 18px 0 26px; padding: 18px 20px 16px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--surface) }
 .fw-sheet h2 { border: 0; padding: 0 }

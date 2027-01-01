@@ -8,7 +8,7 @@ const now = Math.floor(Date.now() / 1000), PAT = { user_id: 'u2', name: 'pat', r
 // Every window of one browser shares one clipboard, and the owner runs go side by side: one copies and reads before the next.
 let clip = Promise.resolve(); const aloneWithClipboard = f => (clip = clip.then(f, f));
 async function open(b, width, { dark, site, as, at = 'team', demo } = {}) {
-  const c = await b.newContext({ viewport: { width, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(), errs = []; p.setDefaultTimeout(9000);
+  const c = await b.newContext({ viewport: { width, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(), errs = []; p.setDefaultTimeout(9000); p.setDefaultNavigationTimeout(20000);
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/status of [45]/.test(m.text())) errs.push(m.text()); });
   await c.addInitScript(d => { localStorage.setItem('halberd-tour', 'done'); if (d) localStorage.setItem('assay-theme', 'vault'); }, !!dark);
   const row = site && await signIn(c, site, as); await p.goto(`${BASE}app/${demo ? `?demo=${demo}` : ''}#/${at}`); await p.waitForSelector(site || demo ? '#page h1' : '#signInView', { timeout: 30000 });

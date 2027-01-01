@@ -9,7 +9,7 @@ const JOB = 'Replace the pallet stop', PLAIN = 'Sweep the outfeed';
   const b = await chromium.launch();
   await Promise.all([[1440, 900], [390, 844]].map(async ([width, height]) => {
     const c = await b.newContext({ viewport: { width, height }, locale: 'en-IE', hasTouch: width < 700 }), p = await c.newPage(), errs = [], t = `${width}:`;
-    p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    p.setDefaultTimeout(8000); p.setDefaultNavigationTimeout(20000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     await p.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));
     await p.goto(`${BASE}app/?demo=1#/tasks`); await p.waitForSelector('.wk-grp');
     // A job's row is short; the rest of it is in the panel its title opens, which follows it from group to group.

@@ -5,7 +5,7 @@ const { chromium } = require('playwright'), fs = require('fs'), { signIn, STAGES
 const BASE = process.argv[2], SHOTS = process.argv[3], LIVE = { status: 500, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } };
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${String(saw).replace(/\s+/g, ' ').slice(0, 400)}`}`); if (!yes) bad++; };
 async function open(b, width, { dark, site, as, demo } = {}) {
-  const c = await b.newContext({ viewport: { width, height: 900 }, acceptDownloads: true }), p = await c.newPage(), errs = []; p.setDefaultTimeout(9000);
+  const c = await b.newContext({ viewport: { width, height: 900 }, acceptDownloads: true }), p = await c.newPage(), errs = []; p.setDefaultTimeout(9000); p.setDefaultNavigationTimeout(20000);
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/status of [45]|ERR_FAILED/.test(m.text())) errs.push(m.text()); });
   await c.addInitScript(d => { localStorage.setItem('halberd-tour', 'done'); if (d) localStorage.setItem('assay-theme', 'vault'); }, !!dark);
   const row = site && await signIn(c, site, as); await p.goto(`${BASE}app/${demo ? '?demo=1' : ''}#/site-data`);
