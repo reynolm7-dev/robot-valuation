@@ -16,7 +16,8 @@ test('every demo order has a part by its name, routed over stations the factory 
   }
 });
 
-import { forecast, shiftNow, weekOf, linkPairs, waiting, shiftsBack, moment, momentText, checkInstruction, checkPart, partFor, linksOf, attention, headline, robotSeries, machineSeries } from './flow.mjs';
+import { forecast, shiftNow, weekOf, linkPairs, waiting, shiftsBack, moment, momentText, partFor, linksOf, attention, headline, robotSeries, machineSeries } from './flow.mjs';
+import { checkInstruction, checkPart } from './part-form.mjs';
 import { siteSettings } from './shifts.mjs';
 
 const H = 3600, DAY = 86400;
@@ -435,4 +436,11 @@ test('a planned shift one station never sends a reading in is no reason to say t
   assert.doesNotMatch(w.why, /paces|piling|already there/);
   // Working both, the slower one is still said to be slower.
   assert.match(judge([line('a', () => 10), line('b', () => 5)], now, c)[0].why, /paces differ/);
+});
+
+test('a step keeps its set-up and whether it waits for the whole order, and a wrong set-up is said', () => {
+  const part = route => checkPart({ name: 'Bracket', route });
+  const r = part([{ station: 'saw', minutes: '1', setup: '30', whole: true }, { station: 'cnc', minutes: '2', setup: '', whole: true }]);
+  assert.deepEqual(r.errors, []); assert.deepEqual(r.rec.route, [{ station: 'saw', minutes: 1, note: '', setup: 30 }, { station: 'cnc', minutes: 2, note: '', whole: true }]);
+  assert.match(part([{ station: 'saw', minutes: '1', setup: '-5' }]).errors.join(), /set-up is in minutes/);
 });

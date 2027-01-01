@@ -23,8 +23,9 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     ok(true, `${width}: an empty part is refused with a reason`);
     await p.fill('#flPart [name="name"]', 'Test bracket'); await p.selectOption('[data-step="0"] [name="station"]', '20235300101'); await p.fill('[data-step="0"] [name="minutes"]', '2.5');
     await p.click('[data-more="route"]'); ok(await p.inputValue('#flPart [name="name"]') === 'Test bracket', `${width}: adding a step keeps what was typed`);
-    await p.selectOption('[data-step="1"] [name="station"]', '20225300417'); await p.fill('[data-step="1"] [name="minutes"]', '1'); await fits('the part form');
+    await p.selectOption('[data-step="1"] [name="station"]', '20225300417'); await p.fill('[data-step="1"] [name="minutes"]', '1'); await p.fill('[data-step="0"] [name="setup"]', '15'); await p.check('[data-step="1"] [name="whole"]'); await fits('the part form');
     await p.click('#flPart [type="submit"]'); await p.waitForFunction(() => document.querySelectorAll('.fl-parts tbody tr').length === 5);
+    ok(/15 min to set up/.test(await p.locator('.fl-parts').innerText()) && /once the whole order is there/.test(await p.locator('.fl-parts').innerText()), `${width}: set-up and waiting for the whole order are listed`);
     await p.click('#flAddNote'); await p.selectOption('#flNote [name="about"]', 'station:20235300101'); await p.fill('#flNote [name="title"]', 'Test instruction');
     await p.fill('#flNote [name="link"]', 'http://example.com/a'); await p.click('#flNote [type="submit"]'); await p.waitForSelector('.fl-form [role="alert"]');
     ok(true, `${width}: a link that isn't https is refused`);

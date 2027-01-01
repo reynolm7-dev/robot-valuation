@@ -18,7 +18,7 @@ const TABLES = {
 const KINDS = {
   '02': ['equipment'],
   '03': ['finding', 'dashboard', 'measure-def', 'limit', 'escalation', 'routine'],
-  '04': ['part'],
+  '04': ['part', 'closure'],
   '05': ['inspection', 'measure', 'inspection-plan', 'hold', 'certificate', 'acceptance', 'assessment', 'incident', 'instruction', 'tooling', 'life'],
   '06': ['item', 'stock-move', 'purchase', 'supplier'],
   '07': ['cost', 'agreement', 'case', 'customer', 'contact', 'sent'],

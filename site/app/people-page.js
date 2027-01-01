@@ -84,21 +84,25 @@ function peopleView(assets, today) {
   const people = [...all('person')].sort((a, b) => a.name.localeCompare(b.name)), rows = coverage({ people, assets, today });
   const skillRow = a => `<div class="pe-skill" role="group" aria-label="${esc(a.name)}"><b>${esc(a.name)}</b><span class="pe-can">${SKILLS.map(k => `<label class="check"><input type="checkbox" name="can:${esc(a.id)}" value="${k}"> ${k[0].toUpperCase() + k.slice(1)}</label>`).join('')}</span><label class="pe-until">Until, if it runs out <input type="date" name="until:${esc(a.id)}"></label></div>`;
   const form = formHtml('person', 'Name or role, and what they can do', `${field('Name or role', 'name', '', 'maxlength="60" required autocomplete="off" placeholder="Setter, early shift"')}
-<div class="pe-skills">${assets.map(skillRow).join('')}</div><p class="small muted">Keep to what is here. No notes on how anyone works, and nothing about health.</p>`, 'Save');
+<div class="pe-skills">${assets.map(skillRow).join('')}</div><fieldset class="pe-away"><legend>Days away</legend>${[0, 1, 2].map(i => `<div class="row">${dateField('From', `away${i}:from`)}${dateField('To', `away${i}:to`)}</div>`).join('')}</fieldset>
+<p class="small muted">Dates only, never why. Keep to what is here: no notes on how anyone works, and nothing about health.</p>`, 'Save');
+  const awayText = p => { const on = (p.away || []).filter(a => a.to >= today); return on.length ? `<span class="pe-sub"><b>Away:</b> ${on.map(a => esc(a.from === a.to ? short(a.from) : `${short(a.from)} to ${short(a.to)}`)).join(', ')}</span>` : ''; };
   return `<div class="cards c1"><div><h2>Who can do what</h2>${!people.length ? '<p class="empty"><b>No one is listed yet.</b> Add a name or a role and tick what they can do.</p>'
     : table(['Machine', 'Run', 'Set up', 'Repair'], rows.map(r => `<tr><td data-label="Machine"><b>${esc(r.asset.name)}</b></td>${SKILLS.map(k => `<td data-label="${k[0].toUpperCase() + k.slice(1)}">${whoCell(r.by[k], r.listed)}</td>`).join('')}</tr>`), 'pe-cover')}</div></div>
-<div class="cards c1"><div><h2 id="peTeam" tabindex="-1">The team</h2>${form}${people.length ? table(['Name or role', 'Can', '<span class="vh">Actions</span>'], people.map(p => `<tr><td data-label="Name or role"><b>${esc(p.name)}</b></td><td data-label="Can">${canText(p, assets)}</td>
+<div class="cards c1"><div><h2 id="peTeam" tabindex="-1">The team</h2>${form}${people.length ? table(['Name or role', 'Can', '<span class="vh">Actions</span>'], people.map(p => `<tr><td data-label="Name or role"><b>${esc(p.name)}</b></td><td data-label="Can">${canText(p, assets)}${awayText(p)}</td>
 <td class="pe-rowacts"><button type="button" class="linkbtn" data-open="person" data-key="${esc(p.id)}" aria-label="Edit ${esc(p.name)}">Edit</button><button type="button" class="linkbtn" data-remove="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">Remove</button></td></tr>`), 'pe-team') : ''}
-<p class="small muted">A skill past its date no longer counts above. Halberd keeps nothing else about anyone.</p></div></div>`;
+<p class="small muted">A skill past its date no longer counts above. Planning leaves out the days someone is away. Halberd keeps nothing else about anyone.</p></div></div>`;
 }
 function bindPeople(root, assets, redraw) {
   bindForms(root, { person: {
     fill: (id, f) => { const p = all('person').find(x => x.id === id); if (!p) return; put(f, { name: p.name });
-      for (const s of p.skills || []) { f.querySelectorAll(`[name="can:${CSS.escape(s.asset)}"]`).forEach(c => { c.checked = s.can.includes(c.value); }); put(f, { [`until:${s.asset}`]: s.until }); } },
+      for (const s of p.skills || []) { f.querySelectorAll(`[name="can:${CSS.escape(s.asset)}"]`).forEach(c => { c.checked = s.can.includes(c.value); }); put(f, { [`until:${s.asset}`]: s.until }); }
+      (p.away || []).slice(0, 3).forEach((a, i) => put(f, { [`away${i}:from`]: a.from, [`away${i}:to`]: a.to })); },
     save: async (fd, f, id) => { const was = all('person').find(x => x.id === id);
       // Skills on machines no longer on the site are kept as they were.
       const gone = (was?.skills || []).filter(s => !assets.some(a => a.id === s.asset));
-      const p = cleanPerson({ name: fd.get('name'), skills: [...assets.map(a => ({ asset: a.id, can: fd.getAll(`can:${a.id}`), until: fd.get(`until:${a.id}`) })), ...gone] });
+      const p = cleanPerson({ name: fd.get('name'), skills: [...assets.map(a => ({ asset: a.id, can: fd.getAll(`can:${a.id}`), until: fd.get(`until:${a.id}`) })), ...gone], today: todayOf(),
+        away: [...[0, 1, 2].map(i => ({ from: fd.get(`away${i}:from`), to: fd.get(`away${i}:to`) })), ...(was?.away || []).slice(3)] });
       await saveRecord(state.data, 'person', { id: id || newId(), rev: was?.rev, ...p }, { note: 'Updated the team and skills', subject: 'site' }); },
   } }, redraw);
   root.querySelectorAll('[data-remove]').forEach(b => b.onclick = async () => { const p = all('person').find(x => x.id === b.dataset.remove);

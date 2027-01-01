@@ -48,11 +48,10 @@ STAGES.answered = async () => {
 };
 
 // CDD-4: a busy site with gaps in it. Nobody's readings came for one whole weekday, and Cell 2 sent nothing in its last four days, while
-// Cell 3 kept working. The lost day is whole inside the last 7 days on any day this runs: over a weekend it moves on to Monday, as the
-// Friday before is partly or wholly outside them. What is missing is not known, so no page may show it as 0. Not a stage of its own: trial-site.cjs asks for it by name.
+// Cell 3 kept working. What is missing is not known, so no page may show it as 0. Not a stage of its own: trial-site.cjs asks for it by name.
 const gappy = async () => {
   const S = (await STAGES.settled()).settings, a = await one(CELL3, 21 * 24, S), b = await one(CELL2, 21 * 24), at = h => Date.parse(h.periodFrom), end = Math.max(...a.hours.map(at)) + HOUR;
-  let day = end - 6 * DAY; while ([0, 6].includes(new Date(day).getUTCDay())) day += DAY;   // forward: the Friday before can be outside the last 7 days
+  let day = end - 6 * DAY; while ([0, 6].includes(new Date(day).getUTCDay())) day += DAY;   // on past a weekend, never back: a Friday's hours leave the last 7 days as the next Friday goes on
   const lost = new Date(day).toISOString().slice(0, 10), there = h => new Date(at(h)).toISOString().slice(0, 10) !== lost;   // Dublin in winter is UTC
   return { name: 'Trial site', lost, hours: [...a.hours.filter(there), ...b.hours.filter(h => there(h) && at(h) < end - 4 * DAY)].sort((x, y) => at(x) - at(y)),
     events: [...a.events, ...b.events.filter(e => e.at * 1000 < end - 4 * DAY)].sort((x, y) => x.at - y.at).filter(e => new Date(e.at * 1000).toISOString().slice(0, 10) !== lost), settings: { ...S, robots: { ...S.robots, [CELL2]: { name: 'Cell 2' } } } };
