@@ -10,7 +10,7 @@ let fails = 0, views = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' +
 
 const PAGES = ['overview', 'agent', 'agent/new', 'tasks', 'map', 'fleet', 'production', 'findings', 'finding/20225300417%3ASafety%20stops', 'maintenance', 'safety', 'intelligence', 'financials', 'money', 'line', 'today', 'periods', 'jobs', 'timeline',
   'scorecard', 'rules', 'apps', 'connections', 'explore', 'reports', 'parts', 'settings', 'connect', 'worklog', 'dayone', 'notes', 'why', 'robots', 'definitions',
-  'orders', 'orders/try', 'orders/cells', 'orders/plan', 'orders/quotes', 'approvals', 'flow', 'flow/parts', 'flow/replay', 'profit', 'profit/parts', 'profit/next', 'dashboards', 'dashboards/compare', 'readers', 'readers/alerts', 'team', 'team/join', 'stock', 'quality', 'people', 'robot/20225300417/logbook', 'robot/20225300417/production'];
+  'orders', 'orders/try', 'orders/cells', 'orders/plan', 'orders/quotes', 'approvals', 'flow', 'flow/parts', 'flow/replay', 'profit', 'profit/parts', 'profit/next', 'dashboards', 'dashboards/compare', 'readers', 'readers/alerts', 'team', 'team/join', 'site-data', 'stock', 'quality', 'people', 'robot/20225300417/logbook', 'robot/20225300417/production'];
 const NOT_YET = /Could not find the function|could not be (?:read|loaded)/i;   // pages must not ask the live database for what it has not got
 const BAD = [/\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b/, /(?<![\d.,])1 (?:robots|machines|orders|jobs|parts|days|hours|weeks|minutes|stops|findings|tasks|checks|reports|notes|alerts|times|people|things)\b|\ball 1\b/i, /\b20\d\d-\d\d-\d\d\b/];
 // With one robot there is no line, no total beside its own figure, and the Line page only says that it needs two robots.

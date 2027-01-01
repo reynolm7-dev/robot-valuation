@@ -7,14 +7,15 @@ The built-in tour (`site/app/tour.js`) follows the same path, so change both tog
 - Open the home page in one tab.
 - Open `app/?demo=1&fresh#/overview` once, then close it. It puts the demo back to its first state in that browser. Without
   it, a repair you approved last time stays approved and Cell 3 is no longer in the list.
-- Read the figures on the screen that day. They move with the calendar, so none are written here.
+- Read the figures on the screen that day. They move with the calendar, so none are written here. The home page's
+  example is fixed, so its number of stops can differ from the demo's. If they ask, the demo's week runs up to today.
 
 ## The walkthrough
 
 | Time | Do | Say |
 |---|---|---|
-| 0:00 | Stay at the top of the home page. | "Halberd reads the robots already on your floor and tells you which one needs someone, and why." |
-| 0:30 | Press **Open the demo factory**. | "This is a simulated machine shop: three robot arms and the machines round them. Each mark needs someone. Which would you walk over to first?" |
+| 0:00 | Stay at the top of the home page. Let them read the headline. | "This robot kept stopping, and the same thing happened before every stop. Halberd joined that up and gave the team one job. Let me show you." |
+| 0:30 | Press **Open the demo factory**. | "This is a simulated machine shop: three robot arms and the machines round them. Each mark needs someone. There is Cell 3, in red." |
 | 1:00 | Under **Needs you**, press **Cell 3: deburr and pack**. | "It keeps stopping, and each time the current in the elbow jumps first. A person resets it and carries on, so nobody joins the stops up." |
 | 1:45 | Press **Why**, then **Open the finding**. | "Here is the evidence, day by day. It's from the robot's own data, and it says what it can't tell." |
 | 2:30 | Press **/**, type **Cell 3**, and open it. Choose **Record**, then **Faults and stops**, then **Watch** on the first stop. Press **Play**. | "This is the arm in the seconds before it stopped. Watch the elbow." |

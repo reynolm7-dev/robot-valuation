@@ -463,7 +463,23 @@ The Team tab of Data health is gone; its address opens the page.
 - No real person has joined with a code. The sign-up email on the way is Supabase's and was not tried here.
 - People are shown by the part of their email before the @, so two can look the same. The date they joined tells them apart.
 - The activity log says a role was changed or a member removed, and by whom, but not whose.
-- No page lets an owner take the site's data out or delete the site.
+- Closed by slice 21: no page let an owner take the site's data out or delete the site.
+
+## Slice 21: an owner's copy, and deleting the site (1 January 2027)
+
+The database could do both already (`supabase/team.sql`, live); no page did. On `main` since 1 January 2027. No database change.
+
+| What | Component | Test | Status |
+|---|---|---|---|
+| An owner downloads one file with everything the site keeps | `site/app/site-data-page.js`, `monitor/sitecopy.mjs` | `sitecopy.test.mjs`, `tools/checks/pages/site-data.cjs`, `real-db.cjs` (1,630 files) | Verified on simulated work |
+| A copy that is short is never called one; a dropped connection is tried again | `monitor/sitecopy.mjs` | the same | Verified |
+| An owner deletes the site by typing its name, after seeing what it holds; a change by someone else stops it | `site/app/site-data-page.js` | the same | Verified on simulated work |
+| Managers, technicians and viewers are refused by the database and told who can | `team.sql` | the same | Verified |
+
+**Gaps**
+- The copy can be read by other software, but Halberd has no way to load it back in.
+- The whole copy is held in the browser while it is made. A site with years of readings was not tried.
+- Alert emails already sent stay with the email supplier and in Halberd's mailbox. The page says so; clearing them is by hand.
 
 ## Next step
 

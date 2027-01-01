@@ -8,8 +8,10 @@
 - Our font files are Latin subsets: no U+2011 (non-breaking hyphen). Use `<span class="nb">` round "e-Series".
 - Lists of rows (`.rows`, `.rows.st`, `.rows.st-long`) pick their columns from their own width with container queries, so
   the same list works in a half column and on a phone. Don't add window breakpoints for them.
-- Words over a painting: measure them against the pixels behind, not against the token. The home hero keeps its small
-  text inside `--words`, the part of the window where the veil is solid.
+- Words over a painting: measure them against the pixels behind, not against the token.
+- The home page tells one problem, Cell 3's stops (the owner chose it on 1 Jan 2027 and dropped the Saint George painting there).
+  Its readings come from `cellStops()` in `tools/site-figures.mjs`, its floor picture from `tools/make-home-floor.cjs`. Its headings
+  are Source Sans bold, not Garamond; the other public pages keep the serif.
 - The marketplace, valuation desk, task finder (`server/`, `api/`) and price tools were deleted on 7 Dec 2026. They
   are in git history (commit 3365228). Don't bring them back unless asked.
 - The build adds preview tags at the app pages' `<link rel="icon">`: each of them needs one, or the build fails.
@@ -87,3 +89,4 @@
   panel beside the plan. Keep the old address in stored links: a suggestion's key is made from it, so changing it brings back
   what people dismissed.
 - "Workspaces" is kept for the four planned in the redesign. The pages at `#/factories` are called Factory plans.
+- Nothing on the site or in the app asks another company's server for anything, and there are no cookies: the privacy notice says so and `tools/checks/pages/outside.cjs` checks it. Kept weekly reports still name Google's lettering (`monitor/render.mjs`), so show any report through `ownFonts()` (`site/app/own-fonts.js`). A new outside service, or a new kind of detail kept about people, changes `site/privacy.html` in the same commit.

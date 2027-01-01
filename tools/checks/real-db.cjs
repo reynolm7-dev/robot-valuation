@@ -140,6 +140,18 @@ async function empty(b, db, base, width) {
   for (const h of PAGES) { await x.go(`#/${h}`); await x.looks(`empty ${h}`); } x.clean('every page of an empty site opens'); await x.close();
 }
 
+// The same from the page: an owner downloads the copy, then deletes the site by typing its name. More files than one question brings, some long.
+async function siteData(b, db, base) {
+  const name = "Kay's Works", id = await db.site({ name }, 'kay'), put = (k, n, len) => db.sql(`insert into monitor_uploads (site_id, kind, name, body, bytes) select '${id}', 'event', '${k}' || g, jsonb_build_object('n', g, 'text', repeat('ü', ${len})), ${len} from generate_series(1, ${n}) g`); await put('a', 130, 30000); await put('b', 1500, 20);
+  await db.add(id, 'lou', 'manager'); const l = await open(b, db, base, 'lou', 390); await l.go('#/site-data', '#page h1'); await l.until(/Only an owner can copy or delete/, 'a manager is told who can'); await l.close();
+  const { p, go, until, looks, clean, net, close } = await open(b, db, base, 'kay'); await go('#/site-data', '#sdCopy'); await until(/2 people.*1,630 files of readings/, 'what the site holds'); await looks('site data');
+  const [d] = await Promise.all([p.waitForEvent('download', { timeout: 40000 }), p.click('#sdCopy')]), copy = JSON.parse(require('fs').readFileSync(await d.path(), 'utf8')), ids = await db.json(`select json_agg(id order by id) from monitor_uploads where site_id = '${id}'`);
+  ok(JSON.stringify(copy.files.map(f => f.id)) === JSON.stringify(ids) && copy.files[0].body.text.length === 30000, 'the downloaded copy has every file, in order', `${copy.files.length} of ${ids.length}`); ok(copy.site.name === name && copy.members.length === 2 && !/token_sha256/.test(JSON.stringify(copy)), 'the site and its people, and no token'); clean('the copy');
+  const del = async n => { await p.fill('#sdDelete [name=name]', n); await p.click('#sdDelete [type=submit]'); }, there = async () => +await db.sql(`select count(*) from monitor_sites where id = '${id}'`);
+  await until(/The copy is made/, 'says the copy is made'); await p.waitForTimeout(500); await del('Kays Works'); await until(/Type the name exactly/, 'a wrong name is asked about'); await db.ask('lou', 'monitor_log_activity', { p_site: id, p_what: 'Looked in' }); await del(name); await until(/Someone has changed the site/, 'a change by someone else stops it'); ok(await there() === 1, 'and the site is there');
+  await put('c', 3, 5); await del(name); await until(/Welcome to Halberd/, 'then it is deleted, though readings arrived'); ok(await there() === 0 && +await db.sql(`select count(*) from monitor_uploads where site_id = '${id}'`) === 0, 'and nothing is left'); ok(+await db.sql(`select count(*) from auth.users where id = '${db.people.lou.id}'`) === 1, 'the accounts stay'); clean('deleting'); net.refused.length = 0; await close();
+}
+
 // Who is on a site, by its owner: two people join with codes, a role is changed, an owner hands over, and someone removed can no longer read anything.
 async function team(b, db, base) {
   const id = await db.site({ name: 'Team site' }, 'olga'), role = who => db.sql(`select role || coalesce(' ' || approve_limit, '') from monitor_site_members where site_id = '${id}' and user_id = '${db.people[who].id}'`);
@@ -180,16 +192,16 @@ async function leave(db, id) {
   const gone = await db.ask('pat', 'monitor_delete_site', { p_site: id, p_confirm: 'Example Works', p_seen: seen }); ok(gone.status < 300, 'the owner can', gone.body); const left = Object.entries(await rows()).filter(([, n]) => n); ok(!left.length, 'and nothing about it is left', JSON.stringify(left));
 }
 
-const PAGES = (process.env.PAGES || 'overview business approvals financials profit profit/parts money intelligence reports orders jobs customers customers/new customers/bring orders/quotes orders/quotes/new orders/plan orders/drawings orders/try orders/calendar stock stock/material stock/buying stock/count stock/import team team/join people people/training people/safety quality quality/read quality/trace quality/measure quality/certificates flow flow/parts production maintenance safety shifts fleet map connections readers readers/register factories tasks settings george dashboards').split(' ');
+const PAGES = (process.env.PAGES || 'overview business approvals financials profit profit/parts money intelligence reports orders jobs customers customers/new customers/bring orders/quotes orders/quotes/new orders/plan orders/drawings orders/try orders/calendar stock stock/material stock/buying stock/count stock/import team team/join site-data people people/training people/safety quality quality/read quality/trace quality/measure quality/certificates flow flow/parts production maintenance safety shifts fleet map connections readers readers/register factories tasks settings george dashboards').split(' ');
 
 (async () => {
   const t0 = Date.now(), { serve } = await import('../serve.mjs');
   if (!arg('--dir')) { const built = spawnSync(process.execPath, ['tools/build-site.mjs'], { cwd: ROOT, env: { ...process.env, HALBERD_OUT: DIR, HALBERD_KEEPS: '1' }, encoding: 'utf8' }); ok(built.status === 0, 'it builds with records', built.stderr?.slice(-300)); }
   const srv = await serve(0, { dist: path.join(ROOT, DIR), base: '/' }), db = await makeDb(), b = await chromium.launch();
   try {
-    for (const who of ['pat', 'mo', 'tess', 'vic', 'ann', 'bo', 'len', 'eve', 'olga', 'ray', 'sue']) await db.person(who);
+    for (const who of ['pat', 'mo', 'tess', 'vic', 'ann', 'bo', 'len', 'eve', 'olga', 'ray', 'sue', 'kay', 'lou']) await db.person(who);
     const part = (what, go) => go().catch(e => ok(false, `${what} went to the end`, e.stack.split('\n').filter(l => /Error|real-db|waiting|never/.test(l)).slice(0, 5).join(' ')));
-    // Five at once: the factory, told from first record to last, and four that don't depend on it.
+    // Six at once: the factory, told from first record to last, and five that don't depend on it.
     let id; const factory = async () => {
       id = await db.site({ ...await STAGES.settled(), name: 'Example Works' }, 'pat'); await db.add(id, 'mo', 'manager', 100000); await db.add(id, 'tess', 'technician'); await db.add(id, 'vic', 'viewer');
       const x = await open(b, db, srv.url, 'pat'), item = await setUp(x, db, id), job = await sell(x, db, id, 1); await again(x, job, item); await x.close();
@@ -197,7 +209,7 @@ const PAGES = (process.env.PAGES || 'overview business approvals financials prof
       await as('mo', 390, (y, d, i) => sell(y, d, i, 2)); await Promise.all([as('pat', 390, (y, d, i, it, j) => again(y, j, it)), as('vic', 1440, viewer), as('vic', 390, viewer)]); await as('tess', 1440, technician); await as('tess', 390, technician);
     };
     await db.site({ name: 'New site' }, 'eve');
-    await Promise.all([part('the factory', factory), part('two people', () => together(b, db, srv.url)), part('long lists', () => long(b, db, srv.url)), part('a team', () => team(b, db, srv.url)), part('an empty site', async () => { await empty(b, db, srv.url, 1440); await empty(b, db, srv.url, 390); })]);
+    await Promise.all([part('the factory', factory), part('two people', () => together(b, db, srv.url)), part('long lists', () => long(b, db, srv.url)), part('a team', () => team(b, db, srv.url)), part('site data', () => siteData(b, db, srv.url)), part('an empty site', async () => { await empty(b, db, srv.url, 1440); await empty(b, db, srv.url, 390); })]);
     await part('a restore', () => restore(db, id)); await part('leaving', () => leave(db, id));
   } catch (e) { ok(false, 'started', e.stack); }
   await b.close(); await db.drop(); if (!arg('--dir')) for (const d of [DIR, `${DIR}-brand-kit`]) rmSync(path.join(ROOT, d), { recursive: true, force: true });

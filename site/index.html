@@ -1,105 +1,110 @@
 <!--page
-title: Halberd: the renaissance of manufacturing
-description: Every morning Halberd reads the robots on your floor and hands you one page: what they made, what it cost you, and the few jobs worth doing today. Universal Robots arms today. Free four-week trial on one robot.
-share: Halberd: your robots, briefed before the shift starts
-styles: home, connect
+title: Halberd: know which robot needs you, and why
+description: Halberd reads the robot arms on your floor, joins up what keeps going wrong and gives your team one job to approve. Universal Robots arms today. Free four-week trial on one robot.
+share: Halberd: know which robot needs you, and why
+styles: home
 class: hm
 -->
-<section class="hm-ren" data-theme="porcelain" aria-labelledby="renTitle">
+<section class="hm-open" data-theme="porcelain" aria-labelledby="openTitle">
   <div class="wrap">
-    <h1 id="renTitle">The renaissance of manufacturing.</h1>
-    <p class="lede">Halberd is the infrastructure for autonomous systems. Every robot and machine on your floor, read each hour, kept in one record and turned into the day's work.</p>
-    <div class="btns"><a class="btn" id="trialCta" href="/trial/">Start a free trial</a><a class="btn ghost" href="/app/?demo=1#/overview">Open the demo factory</a></div>
-    <p class="note">Universal Robots arms today. Mobile robots and humanoids: support in development.</p>
+    <h1 id="openTitle">Cell 3 stopped {{cell.count}} times. The elbow jumped first every time.</h1>
+    <p class="lede">Halberd reads the robot arms on your floor. It saw what those stops had in common, and gave the team one job to approve.</p>
+    <div class="btns"><a class="btn" href="/app/?demo=1#/overview">Open the demo factory</a><a class="btn ghost" id="trialCta" href="/trial/">Start a free trial</a></div>
+    <p class="note">This is the demo factory. Its data is simulated.</p>
   </div>
-  <figure class="hm-paint"><img src="/img/still/hero-saint-george.webp" srcset="/img/still/hero-saint-george-900.webp 900w, /img/still/hero-saint-george.webp 1774w" sizes="100vw" alt="Saint George on a grey horse, holding a halberd, faces a dragon made of tangled cable, gears and a jammed conveyor, in a Renaissance factory hall where robot arms work at benches." width="1774" height="887" fetchpriority="high" decoding="async"><figcaption>Illustration made with AI, in the manner of Uccello and Raphael.</figcaption></figure>
+  <div class="hm-floor">
+    <img src="/img/still/home-floor.webp" srcset="/img/still/home-floor-1000.webp 1000w, /img/still/home-floor.webp 2000w" sizes="(max-width:860px) 175vw, 1080px" alt="The demo factory seen from above: robot arms tending a lathe and a mill, a packing bench marked Cell 3, a conveyor and a palletiser." width="2000" height="1335" fetchpriority="high" decoding="async">
+    <p class="hm-flag"><b>Cell 3: deburr and pack</b><span class="lvl act">Act now</span></p>
+  </div>
 </section>
 
-<section class="sec" aria-labelledby="briefTitle">
-  <div class="wrap hm-brief">
+<section class="sec" id="found" aria-labelledby="foundTitle">
+  <div class="wrap">
+    <h2 id="foundTitle">The same thing happens before every stop</h2>
+    <p class="intro">Each line is the current in the elbow joint over the ten seconds before a stop. They came on different days, so on the floor each one looked like a one-off.</p>
+    <figure class="hm-traces">
+<!--part cell-stops-->
+      <div class="hm-axis" aria-hidden="true"><span>10 seconds before</span><span class="lvl act">Robot stopped</span></div>
+      <figcaption>Simulated readings from the demo factory. The faint line is the elbow's normal current.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="job" aria-labelledby="jobTitle">
+  <div class="wrap hm-half">
     <div>
-      <h2 id="briefTitle">Your robots, briefed before the shift starts.</h2>
-      <p class="lede">Every morning Halberd reads the robots on your floor and hands you one page: what they made, what it cost you, and the few jobs worth doing today.</p>
-      <div class="btns"><a class="btn" href="/app/?demo=1#/agent">Read today's briefing in the demo</a></div>
+      <h2 id="jobTitle">One job, with the evidence attached</h2>
+      <p class="intro">Halberd suggests the job and shows why. It can't see what the arm hit, so it says where to look and leaves the decision with your team.</p>
+      <div class="btns"><a class="btn ghost" href="/app/?demo=1#/finding/20225300417%3ASafety%20stops">See this finding in the demo</a></div>
     </div>
-    <article class="hm-slip" data-theme="porcelain" aria-label="An example morning briefing from the demo factory. Simulated data.">
-      <span class="hm-stamp">Simulated</span>
-      <header>
-        <p>Monday, before the first shift</p>
-        <h3>Demo factory</h3>
-      </header>
-      <div class="hm-tally">
-        <div class="up"><b>{{briefing.gain}}</b><span>parts on last week</span></div>
-        <div><b>{{briefing.lost}}</b><span>hours lost to faults and waiting</span></div>
-        <div><b>{{briefing.odd}}</b><span>unusual readings</span></div>
-      </div>
-      <h4>Worth your attention</h4>
-      <ul class="hm-todo">
-<!--part jobs-->
-      </ul>
-      <footer><span>3 cobots: lathe, mill, pack bench</span><span>Halberd</span></footer>
+    <article class="hm-job" aria-label="The job Halberd suggests for Cell 3. Simulated data.">
+      <p class="hm-where"><span>{{cell.name}}</span><span class="lvl act">Act now</span></p>
+      <h3>{{cell.title}}</h3>
+      <dl>
+        <div><dt>Why it matters</dt><dd>{{cell.why}}</dd></div>
+        <div><dt>What to do</dt><dd>{{cell.next}}</dd></div>
+      </dl>
     </article>
   </div>
-</section>
-
-<section class="sec" id="flow" aria-labelledby="flowTitle">
   <div class="wrap">
-    <h2 id="flowTitle">From a reading to a job done</h2>
-    <p class="intro">Halberd suggests. A person on your team decides. Nothing becomes a task until someone approves it.</p>
-    <ol class="hm-flow">
-      <li><h3><span>1</span>Halberd notices</h3><p>It compares each robot with its own normal week.</p><q>Cell 1 grip time is {{briefing.gripRise}} slower than normal.</q></li>
-      <li><h3><span>2</span>It suggests a job</h3><p>In plain words, with the reading that led to it.</p><q>Check the gripper's air or fingers.</q></li>
-      <li><h3><span>3</span>You approve</h3><p>Pick who does it and by when, or dismiss it.</p><q>Approved for the maintenance lead, due Wednesday.</q></li>
-      <li><h3><span>4</span>It's done</h3><p>The task closes, and Halberd checks whether the repair held.</p><q>Closed. Tomorrow's briefing compares grip time with {{grip.normal}} ms.</q></li>
+    <ol class="hm-next">
+      <li><h3>Your team approves it</h3><p>Pick who does it and by when, or dismiss it.</p></li>
+      <li><h3>Someone fixes it</h3><p>What they found stays in that robot's record.</p></li>
+      <li><h3>Halberd checks it held</h3><p>It watches for the same stop and tells you if it comes back.</p></li>
     </ol>
-    <p class="note">An example from the demo factory. Simulated data, so the live demo's figures change from week to week. <a href="/how-it-works/">Follow one gripper through four weeks</a>, or <a href="/monitoring/sample-report.html">read a full weekly report</a>.</p>
   </div>
 </section>
 
-<section class="sec" id="fleet" aria-labelledby="fleetTitle">
-  <div class="wrap">
-    <h2 id="fleetTitle">Arms today. Mobile robots and humanoids next.</h2>
-    <p class="intro">Every robot scored the same way: output, uptime, faults and what each task costs.</p>
-    <ul class="hm-kinds">
-      <li><img src="/img/drawn/plate-arm.svg" alt="A UR-style cobot on its pedestal, drawn in blue ink" width="760" height="700" loading="lazy" decoding="async"><!--status ur--><h3>Arms</h3><p>Universal Robots CB3 and <span class="nb">e-Series</span>: joints, stops, grip and output.</p></li>
-      <li><img src="/img/drawn/plate-amr.svg" alt="A mobile robot carrying a tote beside its dock, drawn in blue ink" width="960" height="720" loading="lazy" decoding="async"><!--status mobile--><h3>Mobile robots</h3><p>Battery, routes, missions and time at the dock.</p></li>
-      <li><img src="/img/drawn/plate-humanoid.svg" alt="A humanoid robot on a floor plate, drawn in blue ink" width="760" height="900" loading="lazy" decoding="async"><!--status humanoid--><h3>Humanoids</h3><p>Joint heat, battery, tasks done and tasks failed.</p></li>
-    </ul>
-    <p class="note">The drawings are Halberd's own, not any maker's robot. <a href="/robots/">See what Halberd reads from each kind</a></p>
+<section class="sec" id="watches" aria-labelledby="watchTitle">
+  <div class="wrap split">
+    <div>
+      <h2 id="watchTitle">It isn't only stops</h2>
+      <p class="intro">Halberd learns each robot's own normal, then compares every hour with it.</p>
+    </div>
+    <div>
+      <dl class="rows">
+        <div><dt>Grip time</dt><dd>A gripper that takes longer to close each week</dd></div>
+        <div><dt>Joint current</dt><dd>A joint working harder than it used to for the same job</dd></div>
+        <div><dt>Joint temperature</dt><dd>A joint running hot</dd></div>
+        <div><dt>Cycle time</dt><dd>A cell that has slowly become slower</dd></div>
+        <div><dt>Time producing</dt><dd>A robot that is switched on but waiting</dd></div>
+      </dl>
+      <p class="note"><a href="/how-it-works/">Follow one gripper through four weeks</a>, or <a href="/monitoring/sample-report.html">read a full weekly report</a>.</p>
+    </div>
   </div>
 </section>
 
 <section class="sec" id="connect" aria-labelledby="connTitle">
-  <div class="wrap hm-half">
+  <div class="wrap split">
     <div>
-      <h2 id="connTitle">What it connects to</h2>
-      <p class="intro">A small PC beside the robot reads the controller and sends one summary an hour. No network? A&nbsp;weekly file works too.</p>
-      <dl class="rows st">
-        <div><dt>Universal Robots</dt><dd>CB3 and <span class="nb">e-Series</span> controllers</dd><dd><!--status ur--></dd></div>
-        <div><dt>OPC UA</dt><dd>Line controllers and machines that publish it</dd><dd><!--status opcua--></dd></div>
-        <div><dt>MQTT</dt><dd>Sensors and gateways already on your network</dd><dd><!--status mqtt--></dd></div>
-        <div><dt>FANUC, ABB, KUKA</dt><dd>Robot controllers</dd><dd><!--status fanuc--></dd></div>
+      <h2 id="connTitle">Which robots it reads</h2>
+      <p class="intro">A small PC beside the robot reads its controller and sends one summary an hour. No network? A&nbsp;weekly file works too.</p>
+    </div>
+    <div>
+      <dl class="rows st-long">
+        <div><dt>Universal Robots</dt><dd>CB3 and <span class="nb">e-Series</span> arms</dd><dd><!--status ur--></dd></div>
+        <div><dt>OPC UA and MQTT</dt><dd>Machines, sensors and gateways</dd><dd><!--status opcua--></dd></div>
+        <div><dt>FANUC, ABB, KUKA</dt><dd>Robot arms</dd><dd><!--status fanuc--></dd></div>
+        <div><dt>Mobile robots</dt><dd>Battery, routes and missions</dd><dd><!--status mobile--></dd></div>
+        <div><dt>Humanoids</dt><dd>Joint heat, battery and tasks</dd><dd><!--status humanoid--></dd></div>
       </dl>
       <p class="note">Maker names describe compatibility only. Halberd is not affiliated with them. <a href="/connections/">Read what your IT team needs to know</a></p>
     </div>
-    <!--part chain-->
   </div>
 </section>
 
 <section class="sec" id="trial" aria-labelledby="trialTitle">
-  <div class="wrap hm-half">
-    <div>
-      <h2 id="trialTitle">Try it on one robot</h2>
-      <p class="intro">Four weeks free. Your IT approves it first. You own the data. Stop any time.</p>
-      <div class="btns"><a class="btn" href="/trial/">Start a free trial</a></div>
-    </div>
-    <ol class="track">
+  <div class="wrap">
+    <h2 id="trialTitle">Which robot would you put it on first?</h2>
+    <p class="intro">Try it on one robot, free for four weeks. Your IT approves it first. You own the data. Stop any time.</p>
+    <ol class="track wide hm-track">
       <li><b>15 min</b><span>A call about your robot</span></li>
       <li><b>1 hour</b><span>We connect it</span></li>
       <li><b>4 weeks</b><span>The morning briefing in the app, and a report every week</span></li>
       <li><b>You decide</b><span>Keep it, or we delete the data that identifies you</span></li>
     </ol>
+    <div class="btns"><a class="btn" href="/trial/">Start a free trial</a></div>
+    <p class="note hm-credit">Some models in the factory picture are repainted from <a href="https://huggingface.co/datasets/nvidia/simready-assets">NVIDIA SimReady Assets</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>.</p>
   </div>
-  <figure class="wrap hm-floor"><img class="ink" src="/img/drawn/floor-simready.svg" alt="" width="1600" height="638" loading="lazy" decoding="async"><figcaption>Drawn from <a href="https://huggingface.co/datasets/nvidia/simready-assets">NVIDIA SimReady Assets</a>, CC BY 4.0, redrawn as line art.</figcaption></figure>
 </section>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Halberd","url":"{{site}}","logo":"{{site}}img/icon-512.png","description":"Robot and machine monitoring for small and mid-sized manufacturers.","address":{"@type":"PostalAddress","addressLocality":"Dublin","addressCountry":"IE"}}</script>

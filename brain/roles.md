@@ -14,6 +14,7 @@
 - Who is on a site is the Team page (`site/app/team-page.js`, `#/team`), and joining is `#/team/join`. People (`#/people`) is training and skills, not accounts. Team is reached from the account menu, beside Settings, as the approved menu says.
 - `monitor/team-demo.mjs` is the pretend team behind the demo and the page checks. It refuses in the words of `team.sql`, and its test reads them there. Change both together.
 - A change to your own role reloads the page: every page follows the role it was opened with.
+- Your site's data (`site/app/site-data-page.js`, `#/site-data`) is where an owner takes a copy or deletes the site. Raw readings expire after 7 days and robots keep sending, so the count of files moves by itself: never treat a change in it as somebody's change, nor a lower one as a lost file (`monitor/sitecopy.mjs`).
 - An invite code is kept only in the page until it is reloaded. Never write one to storage, the address or the log.
 - Items in the inbox can have an urgency with no mark (`ok`, `idea`). `mkSvg` has none for them: it once stopped Overview from loading for a signed-in site. Demos did not show it.
 

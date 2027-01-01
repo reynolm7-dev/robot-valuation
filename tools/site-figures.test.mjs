@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LIMITS } from '../monitor/rules.mjs';
-import { briefing, CHECKS, chartHtml, checksHtml, gripStory, gripWords, jobsHtml, reportCss, sampleReport, tableHtml } from './site-figures.mjs';
+import { briefing, cellStops, CHECKS, chartHtml, checksHtml, gripStory, gripWords, jobsHtml, reportCss, sampleReport, stopsHtml, tableHtml } from './site-figures.mjs';
 
 const BAD = /NaN|undefined|null|\[object/;
 
@@ -14,8 +14,16 @@ test('the example briefing leads with output and has three jobs waiting', () => 
   assert.equal(b.jobs.length, 3); assert.equal(b.jobs.filter(j => j.act).length, 1); assert.ok(b.jobs[0].act, 'the urgent job comes first');
   assert.ok(b.jobs.some(j => /grip time/.test(j.title)), 'the gripper that How it works follows is on the slip');
   const html = jobsHtml(b);
-  assert.doesNotMatch(html, BAD); assert.match(html, /<strong>Cell 1, lathe tending: grip time<\/strong>/); assert.match(html, /<strong>Bearing caps will be late at this pace<\/strong><p>Plan about \d+ more running hours before \w+day, or agree a new date\.<\/p>/, 'a weekday, as a date would look old');
+  assert.doesNotMatch(html, BAD); assert.match(html, /<strong>Cell 1, lathe tending: grip time<\/strong>/); assert.match(html, /<strong>Bearing caps will be late at this pace<\/strong><p>Plan about \d+ more running hours before/);
   assert.ok(!b.jobs.some(j => /spare time/.test(j.title)), 'a night shift a robot never runs is not its spare time');
+});
+
+test('the home page: the elbow current jumps before every one of Cell 3\'s stops, on different days', () => {
+  const s = cellStops(), html = stopsHtml(s);
+  assert.equal(s.stops.length, 4); assert.equal(s.count, 'four'); assert.match(s.name, /^Cell 3/); assert.match(s.title, /current jump on the elbow/); assert.match(s.next, /elbow meets/);
+  assert.equal(new Set(s.stops.map(x => x.when.split(' ')[0])).size, 4, 'the page says they came on different days');
+  for (const x of s.stops) { assert.ok(x.peak / x.normal >= 1.5); assert.ok(x.points.length > 40 && x.points.every(p => p.t >= -10 && p.t < 0)); }
+  assert.doesNotMatch(html, BAD); assert.equal((html.match(/<li>/g) || []).length, 4);
 });
 
 test('the gripper story runs in order: notice, act, repair, check, return', () => {

@@ -1,6 +1,7 @@
 // The figures on the public pages, worked out from the demo factory by the product's own code (monitor/), so nothing is
 // typed by hand and a page can't claim something the product doesn't say. Pure functions, no files and no network.
 //   briefing()      the home page's example briefing: parts made, hours lost, unusual readings and three jobs
+//   cellStops()     Cell 3's repeated stops on the home page: what the elbow drew in the seconds before each one
 //   gripStory()     one gripper on Cell 1 over four weeks: slowing down, repaired, checked, and slowing again
 //   chartHtml(), tableHtml()   that story as the chart on How it works, and as a table
 //   checksHtml()    what Halberd checks and when it speaks up, from the limits in monitor/rules.mjs
@@ -17,6 +18,8 @@ import { jobProgress, partsBetween } from '../monitor/business.mjs';
 import { orderBook, pace } from '../monitor/schedule.mjs';
 import { checkFix, fixLabel } from '../monitor/fixes.mjs';
 import { LIMITS } from '../monitor/rules.mjs';
+import { repeatedStops, stopStory } from '../monitor/stops.mjs';
+import { textFor } from '../monitor/steps.mjs';
 import { esc } from './compose-site.mjs';
 
 // The examples end on fixed days, so a page reads the same on every build and the tests can check the story it tells.
@@ -71,10 +74,31 @@ export function briefing(now = MONDAY) {
 }
 // "Cell 1: lathe tending: grip time" reads better on a printed slip as "Cell 1, lathe tending: grip time".
 const slipTitle = t => /: .*: /.test(t) ? t.replace(': ', ', ') : t.replace(/^(Cell \d+): /, '$1, ');
-// The slip is an example of any Monday, so an order's due day is a weekday: a date would look old a week later.
-const LONG = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
-const slipDay = t => t.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}\b/g, (_, d) => LONG[d]);
-export const jobsHtml = b => b.jobs.map(j => `<li${j.act ? ' class="act"' : ''}><span class="hm-box" aria-hidden="true"></span><div><strong>${esc(slipTitle(j.title))}</strong><p>${esc(slipDay(j.text))}</p></div><em>Approve task</em></li>`).join('\n');
+export const jobsHtml = b => b.jobs.map(j => `<li${j.act ? ' class="act"' : ''}><span class="hm-box" aria-hidden="true"></span><div><strong>${esc(slipTitle(j.title))}</strong><p>${esc(j.text)}</p></div><em>Approve task</em></li>`).join('\n');
+
+// ---- Cell 3's stops ----------------------------------------------------------------------------------------------
+// The home page tells one problem: the same joint's current jumps before every stop of the week. Halberd's own check finds
+// the cause; this draws the readings it found it in. The build stops if the demo no longer tells that story.
+const CELL3 = '20225300417', BEFORE = 10;   // seconds drawn before each stop
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+export function cellStops(now = MONDAY) {
+  const { data, site, robots } = factory(now), { local } = clock(site.timezone), r = robots.find(x => x.serial === CELL3);
+  const a = analyseRobot({ hours: r.hours, events: r.events, site }), finding = a.findings.find(f => f.check === 'Safety stops');
+  const week = r.events.filter(e => e.at >= a.start && e.at < a.end).map(e => ({ e, ...stopStory(e) })), found = repeatedStops(week);
+  if (finding.level !== 'act' || finding.cause?.joint !== 'Elbow' || !found || found.stops.length !== week.length) throw new Error('The home page says the elbow current jumped before every one of Cell 3\'s stops, and the demo no longer does');
+  const stops = found.stops.map(s => {
+    const points = s.e.samples.filter(x => x.timestamp >= s.at - BEFORE && x.timestamp < s.at).map(x => ({ t: x.timestamp - s.at, amps: Math.abs(x.actual_current[2]) }));
+    const normal = median(s.e.samples.filter(x => x.timestamp < s.at - 2).map(x => Math.abs(x.actual_current[2]))), peak = Math.max(...points.map(p => p.amps)), l = local(s.at);
+    return { points, normal, peak, when: `${l.name} ${l.time}` };
+  });
+  const words = textFor('Safety stops', { cause: finding.cause });
+  return { stops, count: COUNT[stops.length], title: words.title, next: words.next, why: words.why, name: data.settings.robots[CELL3].name };
+}
+// One row for each stop, all on one scale and ending at the same moment, so the eye does the comparing.
+export function stopsHtml(s) {
+  const top = Math.max(...s.stops.map(x => x.peak)) * 1.08, r = v => Math.round(v * 10) / 10, x = t => r((t + BEFORE) / BEFORE * 1000), y = a => r((1 - a / top) * 100);
+  return `<ol class="hm-stops">\n${s.stops.map(c => `<li><b>${c.when}</b><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path class="base" d="M0 ${y(c.normal)}H1000"/><path class="amps" d="${c.points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t)} ${y(p.amps)}`).join('')}"/></svg><span>Up to ${c.peak.toFixed(1)} A, from ${c.normal.toFixed(1)} A</span></li>`).join('\n')}\n</ol>`;
+}
 
 // ---- One gripper, four weeks -------------------------------------------------------------------------------------
 const STORY = { serial: '20235300101', from: 180, to: 400 };   // Cell 1, and the chart's scale in milliseconds

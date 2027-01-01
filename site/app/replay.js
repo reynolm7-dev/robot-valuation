@@ -121,7 +121,7 @@ function draw() {
     cap(ctx, P[i + 1], Math.max(4, RAD[Math.min(5, i + 1)] * 1.15 * scaleAt(P[i + 1])), stopped, flag);
   }
   const t = tNow - stopAt;
-  ctx.fillStyle = stopped ? flag : css('--ink-muted'); ctx.font = `${13 * devicePixelRatio}px Barlow, system-ui, sans-serif`;
+  ctx.fillStyle = stopped ? flag : css('--ink-muted'); ctx.font = `${13 * devicePixelRatio}px "Source Sans 3", system-ui, sans-serif`;
   ctx.fillText(`${Math.abs(t).toFixed(1)} s ${t >= 0 ? 'after' : 'before'} the stop`, 12 * devicePixelRatio, 22 * devicePixelRatio);
   $('readings').innerHTML = JOINTS.map((n, j) => `<tr${j === chartJ ? ' class="hl"' : ''}><td>${n}</td><td class="num">${(s.actual_current?.[j] ?? 0).toFixed(2)} A</td><td class="num">${(s.actual_qd?.[j] ?? 0).toFixed(2)} rad/s</td><td class="num">${(s.joint_temperatures?.[j] ?? 0).toFixed(1)} °C</td></tr>`).join('');
   $('scrub').value = near();
@@ -180,7 +180,7 @@ function drawChart() {
   const pad = vhi - vlo > 1e-9 ? (vhi - vlo) * 0.08 : Math.max(Math.abs(vlo) * 0.05, 0.5), lo = vlo - pad, hi = vhi + pad, rng = hi - lo;
   const y = c => bot - (c - lo) / rng * (bot - top);
   cx.clearRect(0, 0, W, H);
-  cx.font = `${11 * dpr}px Barlow, system-ui, sans-serif`; cx.fillStyle = css('--ink-muted'); cx.strokeStyle = css('--hairline'); cx.lineWidth = 1;
+  cx.font = `${11 * dpr}px "Source Sans 3", system-ui, sans-serif`; cx.fillStyle = css('--ink-muted'); cx.strokeStyle = css('--hairline'); cx.lineWidth = 1;
   for (const c of [lo, (lo + hi) / 2, hi]) { cx.beginPath(); cx.moveTo(40 * dpr, y(c)); cx.lineTo(W - 12 * dpr, y(c)); cx.stroke(); cx.fillText(`${c.toFixed(M.dp)} ${M.unit}`, 2 * dpr, y(c) + 4 * dpr); }
   const si = Math.max(0, samples.findIndex(s => s.timestamp >= stopAt));
   cx.strokeStyle = css('--flagged'); cx.setLineDash([4 * dpr, 3 * dpr]); cx.beginPath(); cx.moveTo(chartX(si), top); cx.lineTo(chartX(si), bot); cx.stroke(); cx.setLineDash([]);

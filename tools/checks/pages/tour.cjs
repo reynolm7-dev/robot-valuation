@@ -27,7 +27,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await c.newPage(), PICK = '#ovMargin [data-pick="20225300417"]', errs = []; p.setDefaultTimeout(20000); p.on('pageerror', e => errs.push(e.message));
     await p.goto(BASE); const links = await p.$$eval('a[href*="demo="]', e => e.filter(x => /^(Demo|Demo factory|Open the demo factory)$/.test(x.textContent.trim())).map(x => x.getAttribute('href')));
     ok(links.length >= 3 && links.every(x => x.endsWith('app/?demo=1#/overview')), 'every demo button on the home page opens the same floor', links.join());
-    await p.click('.hm-ren a[href*="demo="]'); await p.waitForSelector('#ovMargin .nyi'); ok(/Cell 3/.test(await p.locator('#ovMargin .nyi').first().innerText()), 'and Cell 3 is first in what needs someone');
+    await p.click('.hm-open a[href*="demo="]'); await p.waitForSelector('#ovMargin .nyi'); ok(/Cell 3/.test(await p.locator('#ovMargin .nyi').first().innerText()), 'and Cell 3 is first in what needs someone');
     // Opened at once, before the rest of the site is in: the card stays when the page is drawn again with the count.
     await p.click(PICK); await p.waitForFunction(() => /^\d/.test(document.querySelector('[data-fig=need] b')?.innerText || '')); await p.waitForTimeout(400); ok(await p.locator('#ovCard .nstep').count() === 1, 'the card opened first is still open when the count arrives');
     await p.click('#ovCard .nstep'); await p.click('dialog [data-answer=right]'); await p.waitForFunction(() => /Record the repair/.test(document.querySelector('#ovCard .nstep')?.innerText || ''));

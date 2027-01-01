@@ -20,7 +20,7 @@ Not proven: the live project with a real member signed in, a slow connection to 
 ## Before the switch
 
 1. **A backup that runs without anyone remembering.** See below.
-2. **The privacy notice matches.** The one on the site says the website has no accounts, which is already wrong.
+2. **The privacy notice matches.** `site/privacy.html` was rewritten on 1 January 2027 and covers kept records. It says a factory signs a data processing agreement first. When backups start, add how long deleted data stays in them.
 3. **A written data processing agreement** with each factory, which the GDPR requires.
 4. **The database change.** Done on 1 January 2027 (migrations `long_lists` and `activity_limit`).
 
@@ -106,7 +106,7 @@ Then set up the four things above, and change the project's address and public k
 
 Each needs a design, so none was added here.
 
-- **No page offers the export or the deletion.** Both are ready in the database for the site's owner. Until there is a page, Halberd staff run them when asked.
+- **The copy can't be loaded back in.** An owner takes it, or deletes the site, on Your site's data (`#/site-data`). Putting a site back is a restore of the whole database.
 - **A viewer still sees buttons they can't use** on some pages, such as Add a person and Read in results, under "You can look at this site but not change it". The database refuses them.
 - **The planned finish counts only the cell that makes the parts.** Time at a machine before it is not in the date.
 - **A customer's history shows the newest 300 orders** and doesn't say when there are more.

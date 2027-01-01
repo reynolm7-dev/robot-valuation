@@ -16,6 +16,7 @@ import { fromWire } from './engine/rules.js';
 import { dayOneEmail } from './engine/dayone.js';
 import { renderHandover } from './handover.js';
 import { renderMonthly } from './monthly.js';
+import { ownFonts } from './own-fonts.js';
 import { renderTrial } from './trial.js';
 import { alertEmail } from './alert-preview.js';
 import { chart } from './engine/render.js';
@@ -1097,7 +1098,7 @@ ${state.data.demo || r.soFar ? `<p class="muted">${r.soFar ? 'Sharing works on f
   await yieldPaint();
   const html = await reportHtml(state.data, r.id), frame = $('reportFrame');
   if (!frame || reportId !== r.id) return;           // moved to another page while the report was being made
-  frame.srcdoc = html;
+  frame.srcdoc = ownFonts(html);
   $('printReport').onclick = () => $('reportFrame').contentWindow.print();
   if (state.data.demo || r.soFar) return;
   $('shareBtn').onclick = e => busy(e.target, async () => {
@@ -1137,7 +1138,7 @@ function settingsPage(to) {
 <p class="lead">What the analysis needs to know about your site. ${state.data.demo ? 'In the demo, changes last until you reload the page.' : 'Saved for everyone on this site.'}</p>
 ${setupCheck(s)}
 <p class="small">New here? <a href="#/profit/setup">Fill the money figures on one short form</a>.</p>
-<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setCosts">Robot costs</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/settings" data-to="setActivity">Activity</a><a href="#/team">Team</a><a href="#/connect">Connect a robot</a></nav>
+<div class="setgrid"><nav class="setnav" aria-label="Settings sections"><a href="#/settings" data-to="setShifts">Shifts</a><a href="#/settings" data-to="setOutput">Output and cost</a><a href="#/settings" data-to="setCosts">Robot costs</a><a href="#/settings" data-to="setRobots">Robots and line order</a><a href="#/settings" data-to="setSpares">Spare parts</a><a href="#/settings" data-to="setAlert">Alert email</a><a href="#/settings" data-to="setHooks">Chat and work orders</a><a href="#/settings" data-to="setApi">API keys</a><a href="#/settings" data-to="setActivity">Activity</a><a href="#/team">Team</a><a href="#/site-data">Your site's data</a><a href="#/connect">Connect a robot</a></nav>
 <div class="setmain"><form id="settingsForm">
 <h2 id="setShifts">Shifts</h2>
 <p class="muted">Times on the hour, in the factory's time. A shift can run past midnight. Leave a row's name empty to drop it. The hours in your shifts, on their working days, are the planned hours that uptime and OEE are measured against; until you set shifts, they are the hours each robot usually runs.</p>
@@ -1341,12 +1342,12 @@ function accountPage() {
   const s = session();
   if (!s) return page('<h1>Account</h1><p>You\'re not signed in. <a href="./">Sign in</a></p>', '');
   page(`<h1>Account</h1><p>Signed in as <b>${esc(s.email || '')}</b>.</p><p class="row"><button id="signOut" class="secondary">Sign out</button></p>
-<h2>Delete your account</h2><p class="muted">Removes your sign-in and profile. Your factory's robot data stays with your factory.</p><button id="deleteAccount" class="secondary">Delete my account</button>`, '');
+<h2>Delete your account</h2><p class="muted">Removes your sign-in and profile. Your factory's data stays with your factory, and what you did there keeps your name on it. Factory plans you started are deleted with your account.</p><button id="deleteAccount" class="secondary">Delete my account</button>`, '');
   $('signOut').onclick = e => busy(e.currentTarget, async () => {   // what is still saving needs the sign-in
     if (!await saved()) return say('A change was not saved, so you are still signed in. Save it again, or press Sign out again to leave without it.', true);
     signOut(); location.href = './'; });
   $('deleteAccount').onclick = async e => {
-    if (!await ask('Delete your Halberd account? This removes your sign-in and profile and cannot be undone. Your factory\'s robot data stays with your factory.', 'Delete my account')) return;
+    if (!await ask('Delete your Halberd account? This removes your sign-in and profile, and any factory plans you started, and cannot be undone. Your factory\'s data stays with your factory.', 'Delete my account')) return;
     busy(e.target, async () => { await rpc('delete_my_account'); signOut(); location.href = './'; });
   };
 }

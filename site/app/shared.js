@@ -1,5 +1,6 @@
 // Opens what a factory shared through a private link: a weekly report (#t=<token>, F16) or one customer job
 // (#j=<token>, supabase/jobs.sql). The token is in the #fragment, so it never reaches a server log.
+import { ownFonts } from './own-fonts.js';
 import { rpc, when, esc } from './api.js';
 import { kpi, kpis } from './kpi.js';
 
@@ -30,5 +31,5 @@ else rpc('monitor_shared_report', { p_token: token }).then(([r]) => {
   title.textContent = `${r.title}, week to ${day(`${r.week_ending}T12:00:00Z`)}`;
   note.textContent = `Shared with you by the factory through Halberd. The link works until ${when(r.expires_at)}.`;
   const f = document.getElementById('frame');
-  f.srcdoc = r.html; f.hidden = false;
+  f.srcdoc = ownFonts(r.html); f.hidden = false;
 }).catch(e => { note.textContent = `The report couldn't be loaded: ${e.message}`; });
