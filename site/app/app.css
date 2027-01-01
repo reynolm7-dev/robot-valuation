@@ -3217,6 +3217,14 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 .st details summary { min-height: var(--ctl-h); display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--accent) }
 .st-more { margin-top: 16px }
 .st-text { width: 100%; max-width: 560px; resize: vertical }
+.st-inline label.st-wide { flex: 1 1 320px; max-width: 560px }
+.st-inline label.st-tick, .st-pickone { display: flex; align-items: center; gap: 8px; min-height: var(--ctl-h); font-weight: 400 }
+.st-pickone { font-weight: 600 }
+.st-inline .st-tick { flex: none; white-space: nowrap }
+.st-inline .st-tick input, #page .st td .st-pickone input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0 }
+.st-do { min-width: 0 }
+.st-not td { color: var(--ink-muted) }
+.ql-batch td .small { display: block }
 @media (max-width: 640px) {
   .st-need>li { grid-template-columns: auto minmax(0, 1fr) }
   .st-need>li>:last-child { grid-column: 2; justify-self: start }
@@ -3608,7 +3616,7 @@ p.tm-code { font-size: var(--fs-h3); overflow-wrap: anywhere; user-select: all; 
 /* Roles: what a viewer can't do is not offered. The database refuses it too (supabase/team.sql). */
 #lookOnly { margin: 0 0 12px; color: var(--ink-muted) }
 .wk-acts .nwait { padding: 0; min-height: 0 }
-[data-role="viewer"] :is(.nysact, .nyclose, button[data-next], #wkAddBtn, .wk-approve, .jb-edit, .wk-acts > button, .wk-row .linkbtn, [data-todo], .sg-no, .ax-no, [data-again], [data-clear], .ql-more:has([data-hold]), #fdAct form, #fdAct button) { display: none !important }
+[data-role="viewer"] :is(.nysact, .nyclose, button[data-next], #wkAddBtn, .wk-approve, .jb-edit, .wk-acts > button, .wk-row .linkbtn, [data-todo], .sg-no, .ax-no, [data-again], [data-clear], .ql-more:has([data-hold]), .st-do, .st :is(form:not(#stItem, #qtBy, #qtPick), .st-cols:has(#stCount), button:not(.qtip, #stOlder, [data-copy])), #fdAct form, #fdAct button) { display: none !important }
 
 /* Customers */
 .cu-find { display: block; max-width: 320px; margin: 0 0 16px }

@@ -15,12 +15,13 @@
 - A file may not change a kept item's unit.
 - A robot part's forecast is `wear.mjs`'s; its delivery time is the item's `leadDays`, else the settings' `leadTimeWeeks` (which
   the robot report uses), never a typical one. The item is matched to the forecast by name.
-- Halberd drafts, a person approves (`askApproval`), orders outside Halberd and marks what came.
+- Halberd drafts, a person approves (`askApproval`), orders outside Halberd, writes down what came and checks it.
+- Buying has its own rules: [[buying]].
 
 - **Promised to orders** (`monitor_reservations`, `monitor/reserve.mjs`): free is in stock less what promises still hold. Only the database can promise,
   with the item's row locked: a page's own sum is for showing. Free can go below 0, as use is recorded and never refused.
 - **On hold** ([[quality]]): held stock is still counted and never free. What is left of a batch is not known, so all that came of it counts as held, up to
-  what is in stock. A promise already made stays, and the page lists its order. A delivery's `batch` is on its `received` move.
+  what is in stock. A promise already made stays, and the page lists its order. A delivery's `batch` is on its `receipt` and its `received` move.
 
 ## Traps
 

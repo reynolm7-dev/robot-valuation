@@ -22,7 +22,7 @@ async function as(b, base, width, team, dark) {
   const boss = !team || ['owner', 'manager'].includes(team.role), shown = r => r.kind === 'part' && !boss ? { ...r, body: (({ price, ...b }) => b)(r.body) } : r;
   await rpc('monitor_read_records', q => [200, recs.filter(r => q.p_kinds.includes(r.kind) && (boss || !['cost', 'agreement', 'case'].includes(r.kind))).map(shown)]);
   await rpc('monitor_save_record', q => { saved.push(q); const r = { kind: q.p_kind, id: q.p_id, body: q.p_body, by: 'customer@example.com', at: now(), rev: (q.p_rev || 0) + 1 }; recs.push(r); return [200, r]; });
-  for (const n of ['monitor_list_plan']) await rpc(n, () => [200, { plans: [], promises: [] }]); for (const n of ['monitor_list_steps', 'monitor_list_quotes', 'monitor_list_drawings']) await rpc(n, () => [200, []]);
+  for (const n of ['monitor_list_plan']) await rpc(n, () => [200, { plans: [], reservations: [] }]); for (const n of ['monitor_list_steps', 'monitor_list_quotes', 'monitor_list_drawings']) await rpc(n, () => [200, []]);
   const page = () => p.locator('#page').innerText(), go = async (hash, sel) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 15000 }); await p.waitForTimeout(400); };
   const seen = sel => p.locator(sel).evaluateAll(l => l.filter(e => e.checkVisibility()).length);
   const looks = async what => { const s = await p.evaluate(() => ({ h: [...document.querySelectorAll('#page h1')].filter(x => x.checkVisibility()).length, w: document.documentElement.scrollWidth, odd: /undefined|NaN|\[object/.test(document.querySelector('#page').innerText) })); ok(s.h === 1 && s.w <= width && !s.odd, `${at}: ${what} is whole and fits`, JSON.stringify(s));

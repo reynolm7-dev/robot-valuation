@@ -26,3 +26,9 @@ test('the kinds that never change are the same here and in the database', () => 
   const sql = readFileSync(new URL('../supabase/records.sql', import.meta.url), 'utf8');
   assert.deepEqual([...sql.match(/array\[('[^\]]+)\] \$\$/)[1].matchAll(/'([a-z-]+)'/g)].map(m => m[1]), FIXED);
 });
+
+test('what came can not be saved straight into stock: it goes through Goods in', () => {
+  const move = why => refusal(null, { kind: 'stock-move', id: 'm1', body: { item: 'bar', qty: 5, why } });
+  assert.equal(move('received'), 'what came is written down at Goods in');
+  assert.equal(move('count'), ''); assert.equal(move('used'), '');
+});

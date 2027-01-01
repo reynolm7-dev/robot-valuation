@@ -142,7 +142,7 @@ export function decisions({ records = [], work = [], findings = [], purchases = 
     const yes = !!p.approvedAt;
     if (!yes && p.state !== 'rejected') continue;
     add({ answer: yes ? 'yes' : 'no', title: `Order ${p.qty} ${p.unit} of ${p.name}`, ref: `purchase:${p.id}`, about: null, href: '#/stock/buying', kind: 'purchase', made: [`purchase:${p.id}`],
-      at: yes ? p.approvedAt : p.at, who: yes ? p.approvedBy : p.by, why: yes ? '' : p.said || '', eur: p.cost == null ? null : Math.round(p.qty * p.cost), basis: p.cost == null ? '' : 'the price on the request' });
+      at: yes ? p.approvedAt : p.at, who: yes ? p.approvedBy : p.by, why: yes ? '' : p.said || '', eur: p.cost == null ? null : Math.round(p.qty * p.cost + (p.delivery || 0)), basis: p.cost == null ? '' : 'the price on the request' });
   }
   for (const r of records) {
     const d = out.find(d => !d.record && d.answer === r.answer && (r.made ? d.made.includes(r.made) : same(d, r)) && Math.abs(d.at - r.at) <= NEAR);

@@ -31,16 +31,21 @@ export async function freshRecords(data, kinds) {
   const fresh = { ...data, records: {} }; await loadRecords(fresh, kinds);
   return Object.assign(mine(data), fresh.records);
 }
+// What has rules of its own in Buying (buying-rules.js).
+const BUYING = ['supplier', 'purchase', 'offer', 'receipt'];
 export const recordsOf = (data, kind) => mine(data)[kind] || [];
 
 // Saves one. note and subject go to the activity log, as with settings. Someone else having saved it first is refused with
 // their name, and nothing is lost. Returns the record as saved.
 export async function saveRecord(data, kind, rec, { note = null, subject = null, by = 'You' } = {}) {
   const { id = newId(), by: _b, at: _a, rev = 0, ...body } = rec;
-  let out; const old = recordsOf(data, kind).find(r => r.id === id), no = refusal(old, { kind, id, body, rev }) || kind === 'inspection' && checkRefusal(old, body, recordsOf(data, 'hold'));
+  let out; const old = recordsOf(data, kind).find(r => r.id === id), no = refusal(old, { kind, id, body, rev }) || kind === 'inspection' && checkRefusal(old, body, recordsOf(data, 'hold')), buying = BUYING.includes(kind) && await import('./buying-rules.js');
+  const not = !no && data.demo && buying && await buying.buyingRefusal(data, kind, old, { ...body, id }); if (not) throw new Error(not);
   if (no && data.demo) throw sayWhoSaved(new Error(no)); else if (/too long/.test(no)) throw new Error(no);
   if (data.demo) { out = { ...body, id, by, at: Math.floor(Date.now() / 1000), rev: rev + 1 }; const saved = kept(data); (saved[kind] ||= {})[id] = out; keep(data, saved); }
   else { try { const r = await rpc('monitor_save_record', { p_site: data.id, p_kind: kind, p_id: id, p_body: body, p_rev: rev }); out = { ...body, id, by: r.by, at: r.at, rev: r.rev }; } catch (e) { throw sayWhoSaved(e); } }
+  if (buying) { const { id: _i, by: _w, at: _t, rev: _r, ...was } = old || {}; out = { ...buying.asKept(kind, old ? was : null, body, { by: out.by, at: out.at }), id, by: out.by, at: out.at, rev: out.rev };
+    if (data.demo) keepIn(data, [{ kind, id, rec: out }]); }
   mine(data)[kind] = [out, ...recordsOf(data, kind).filter(r => r.id !== id)];
   await logActivity(data, note, subject);
   return out;
@@ -48,10 +53,17 @@ export async function saveRecord(data, kind, rec, { note = null, subject = null,
 export async function removeRecord(data, kind, id, { note = null, subject = null } = {}) {
   const was = recordsOf(data, kind).find(r => r.id === id);
   if (data.demo) { if (FIXED.includes(kind)) throw new Error('This record can’t be removed.');
-    const no = kind === 'hold' ? holdRefusal(was, null) : kind === 'inspection' && checkRefusal(was, null, recordsOf(data, 'hold')); if (no) throw new Error(no); const saved = kept(data); (saved[kind] ||= {})[id] = null; keep(data, saved); }
+    const no = kind === 'hold' ? holdRefusal(was, null) : kind === 'inspection' ? checkRefusal(was, null, recordsOf(data, 'hold')) : BUYING.includes(kind) && await (await import('./buying-rules.js')).buyingRefusal(data, kind, was, null); if (no) throw new Error(no); const saved = kept(data); (saved[kind] ||= {})[id] = null; keep(data, saved); }
   else await rpc('monitor_remove_record', { p_site: data.id, p_kind: kind, p_id: id, p_rev: was?.rev || 0 }).catch(e => { throw sayWhoSaved(e); });
   mine(data)[kind] = recordsOf(data, kind).filter(r => r.id !== id);
   await logActivity(data, note, subject);
+}
+const keepIn = (data, recs) => { const saved = kept(data); for (const { kind, id, rec } of recs) (saved[kind] ||= {})[id] = rec; keep(data, saved); };
+// Records that one act made together (goods in): in a demo they are saved here, all at once; a real site has kept them already.
+export function keepRecords(data, made, by) {
+  const at = Math.floor(Date.now() / 1000), recs = made.map(({ kind, id, body, ...x }) => ({ kind, id, rec: { ...body, id, by: x.by ?? by, at: x.at ?? at, rev: x.rev ?? (recordsOf(data, kind).find(r => r.id === id)?.rev || 0) + 1 } }));
+  if (data.demo) keepIn(data, recs);
+  for (const { kind, id, rec } of recs) if (mine(data)[kind]) data.records[kind] = [rec, ...recordsOf(data, kind).filter(r => r.id !== id)];
 }
 const keep = (data, saved) => { try { localStorage.setItem(KEY(data), JSON.stringify(saved)); } catch { /* private window */ } };
 export const newId = () => `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;

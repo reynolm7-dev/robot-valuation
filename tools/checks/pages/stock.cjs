@@ -1,5 +1,5 @@
-// Stock: opens on what needs a person; a short material is drafted, approved, ordered and received, and the figure moves with
-// it; a count and a file read in are kept; all of it survives a reload in the demo. At 1440 and 390, with no error and no
+// Stock: opens on what needs a person; a short material is drafted, approved, ordered, written down when it comes and checked,
+// and only then is it stock; a count and a file read in are kept; all of it survives a reload in the demo. At 1440 and 390, with no error and no
 // sideways scroll. Given a folder as the second argument, also saves pictures there, in both looks.
 const { chromium } = require('playwright');
 const BASE = process.argv[2], SHOTS = process.argv[3];
@@ -23,17 +23,20 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await row().locator('[data-approve]').click(); await p.click('dialog.askdlg button[value="yes"]');
     await row().locator('[data-ordered]').waitFor();
     ok(/Approved by You/.test(await row().innerText()), `${width}: approved, with who`);
-    await row().locator('summary').click();
+    await row().locator('summary', { hasText: 'text of the order' }).click();
     ok(/Order for Example Metals/.test(await row().locator('textarea').inputValue()), `${width}: the order's text is there to copy`);
-    await row().locator('[data-ordered] button').click(); await row().locator('[data-got]').waitFor();
+    await row().locator('[data-ordered] button').click(); await row().locator('[data-came]').waitFor();
     await fits('buying');
     await go('#/stock/item/st-bar', '#stCount'); const before = await text('#page .plead');
     await go('#/stock/buying', '.st-list');
-    await row().locator('[data-got] [name="qty"]').fill('10'); await row().locator('[data-got] button').click();
-    await p.waitForFunction(() => /has come/.test(document.querySelector('#page').innerText));
+    await row().locator('[data-came] [name="qty"]').fill('10'); await row().locator('[data-came] button').click();
+    const came = p.locator('#page li', { hasText: 'Bearing steel bar' }).filter({ has: p.locator('[data-check]') }); await came.waitFor();
+    await go('#/stock/item/st-bar', '#stCount'); ok(await text('#page .plead') === before && /10 m came and waits for a check/.test(await text('#page')), `${width}: what came is not stock until it is checked`, await text('#page .plead'));
+    await go('#/stock/goods', '[data-check]'); await came.locator('[name="good"]').fill('10'); await came.locator('[name="saw"]').fill('Measured two'); await came.locator('button').click();
+    await p.waitForFunction(() => /10 m added to stock/.test(document.body.innerText));
     await go('#/stock/item/st-bar', '#stCount');
     const after = await text('#page .plead'), n = s => +/^([\d,.]+)/.exec(s)[1].replace(/,/g, '');
-    ok(Math.abs(n(after) - n(before) - 10) < 0.01, `${width}: what came is in stock`, `${before} / ${after}`);
+    ok(Math.abs(n(after) - n(before) - 10) < 0.01, `${width}: what passed is in stock`, `${before} / ${after}`);
     await fits('an item');
     await p.fill('#stCount [name="qty"]', '500'); await p.click('#stCount button');
     await p.waitForFunction(() => /^500 m in stock/.test(document.querySelector('#page .plead').innerText));

@@ -47,6 +47,7 @@
 - [[checks]]
 - [[jobs]]
 - [[stock]]
+- [[buying]]
 - [[people]]
 - [[profit]]
 - [[flow]]

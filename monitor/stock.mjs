@@ -218,7 +218,7 @@ export function suggestions({ items, moves, purchases = [], check = { rows: [] }
 }
 export function orderText(p, from) {
   return [`Order for ${p.supplier || 'the supplier'} from ${from}`, '', `${amount(p.qty, p.unit)} of ${p.name}`,
-    p.cost != null ? `Price we expect: ${money(p.cost)} each (${BASIS[p.costBasis] || 'typed in'})` : null, '', 'Please confirm the price and the delivery date.']
+    p.cost != null ? `Price we expect: ${money(p.cost)} each (${p.costBasis === 'quote' ? `your quote${p.offer?.ref ? ` ${p.offer.ref}` : ''}` : BASIS[p.costBasis] || 'typed in'})` : null, p.delivery ? `Delivery: ${money(p.delivery)}` : null, '', 'Please confirm the price and the delivery date.']
     .filter(x => x != null).join('\n');
 }
 // Every supplier named anywhere, with its items and its record. An order is judged once all of it has come, by the first day the supplier gave.
@@ -300,7 +300,7 @@ export function attention({ items = [], moves = [], purchases = [], check = { ro
       s.state === 'overdue' ? `Overdue since ${dayText(s.overdueSince)}` : SPARE[s.state]?.[0] || orderBy(s.orderInWeeks),
       `${s.joints.map(j => `${j.robot}, ${j.joint.toLowerCase()} joint`).join('; ')}: ${weeksText(s.weeksLeft)} to the wear limit.`,
       s.state === 'overdue' ? 'Chase it.' : SPARE[s.state]?.[1] || 'Draft the request.', '#/stock/buying');
-  for (const p of purchases) if (p.state === 'draft') put(`approve:${p.id}`, 'warn', p.name, 'A purchase request waits for a yes', `${amount(p.qty, p.unit)}${p.cost != null ? `, about ${money(p.qty * p.cost)}` : ''}.`, 'Approve or reject it.', '#/stock/buying');
+  for (const p of purchases) if (p.state === 'draft') put(`approve:${p.id}`, 'warn', p.name, 'A purchase request waits for a yes', `${amount(p.qty, p.unit)}${p.cost != null ? `, about ${money(p.qty * p.cost + (p.delivery || 0))}` : ''}.`, 'Approve or reject it.', '#/stock/buying');
   const chased = new Set(shown.filter(s => s.state === 'overdue').map(s => s.item.id));
   for (const p of purchases) if (p.state === 'ordered' && stillToCome(p) > 0 && p.expected && p.expected < today && !chased.has(p.item)) put(`late:${p.id}`, 'warn', p.name, 'The delivery is late', `${amount(stillToCome(p), p.unit)} was expected on ${dayText(p.expected)}.`, 'Ask the supplier, or mark what came.', '#/stock/buying');
   for (const i of items) if (L.get(i.id).low && !asked(i.id) && !out.some(x => x.id === `stock:short:${i.id}`))

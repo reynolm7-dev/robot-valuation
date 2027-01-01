@@ -144,6 +144,22 @@ test('each demo factory has something running short, something covered by a deli
   }
 });
 
+test("the demo's buying records keep to the rules: each goes the way its figures say, and the cheapest quote is from someone not approved", async () => {
+  const { demoStock } = await import('./stock-demo.mjs'), { compare, standing, supplierRefusal } = await import('./buying.mjs');
+  const orders = [{ id: 'j1', name: 'Pump housings', left: 0, made: 2000 }, { id: 'j2', name: 'Valve bodies', left: 1783, made: 3767 }, { id: 'j3', name: 'Bearing caps', left: 3750 }, { id: 'j4', name: 'Motor flanges', left: 4100 }], today = new Date(T * 1000).toISOString().slice(0, 10);
+  for (const factory of ['shop', 'packing', 'welding', 'mixed']) {
+    const s = demoStock({ factory, orders, now: T, spares: [{ joint: 'Shoulder', part: 'Shoulder unit', leadTimeWeeks: 4, priceEur: 3400 }] });
+    for (const p of s.purchase) { const mine = s.receipt.filter(r => r.purchase === p.id), sum = (f, l = mine) => l.reduce((n, r) => n + (r[f] || 0), 0);
+      assert.deepEqual([p.received || 0, p.waiting || 0, p.aside || 0], [sum('good'), sum('came', mine.filter(r => r.state === 'waiting')), sum('bad', mine.filter(r => r.state === 'aside'))], `${factory} ${p.id}`);
+      assert.equal(s['stock-move'].filter(m => m.why === 'received' && m.purchase === p.id).reduce((n, m) => n + m.qty, 0), p.received || 0, `${factory} ${p.id}`); }
+    for (const x of s.supplier.filter(x => x.state)) assert.equal(supplierRefusal(null, x, { suppliers: [], today }), '', `${factory} ${x.name}`);
+    const po = s.purchase.find(p => p.state === 'draft'), rows = compare(s.offer, { qty: po.qty, needBy: null, suppliers: s.supplier, today });
+    assert.ok(standing(s.supplier, po.supplier, today).ok, factory);
+    assert.ok(rows.filter(r => r.usable).length >= 2 && rows.some(r => r.total == null), factory);
+    assert.match(rows.find(r => r.offer.supplier === 'Example Direct').why.join(), /approved/);
+  }
+});
+
 const iso = t => new Date(t * 1000).toISOString().slice(0, 10);
 const need100 = [{ id: 'j1', name: 'Bearing caps', left: 1000 }];
 const ordered = expected => [{ id: 'po', item: 'bar', qty: 90, unit: 'm', name: 'Steel bar', state: 'ordered', expected }];

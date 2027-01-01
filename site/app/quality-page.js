@@ -11,6 +11,7 @@ import { KINDS, today, needs as items } from './needs-quality.js';
 import { loadPlan } from './plans.js';
 import { holdForm, holdsHtml, wireHolds, onSubmit, errLine } from './holds-ui.js';
 import { holdsOf, stopping, batchOf, batchKey } from './engine/holds.js';
+import { batchStory, WHAT } from './engine/goods-in.js';
 import { readResults, inspectionsFrom, record, passText, certState, drift, driftText, seriesOf, readSizes, fileKey, traceBatches, sizeChart, sizeText, certificateFrom, measureRecords, missingFrom, madeSince, mendAll, AHEAD } from './engine/quality.js';
 
 const BIG = 5 * 1024 * 1024, MOST = 5000;
@@ -269,17 +270,26 @@ function certsView() {
   };
 }
 
+// Where a batch came from, what its check found, and which orders recorded using it.
+function cameHtml(name) {
+  const s = batchStory(name, { receipts: of('receipt'), moves: of('stock-move'), items: of('item'), orders: jobs() }), q = (n, u) => esc(`${num(n)} ${u}`);
+  const on = r => r.on ? new Date(`${r.on}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'Day not recorded';
+  const found = r => r.state === 'waiting' ? 'Waits for a check' : r.state === 'unchecked' ? 'Went into stock before goods were checked' : `${q(r.good, r.unit)} good${r.bad ? `, ${q(r.bad, r.unit)} ${r.state === 'aside' ? 'set aside' : WHAT[r.what]}: ${esc(r.why)}` : ''}. Checked by ${esc(r.checkedBy)}`;
+  return `${s.from.length ? `<h4>Where it came from</h4><table class="stack-sm"><thead><tr><th scope="col">Material</th><th scope="col">Supplier</th><th scope="col">Came</th><th scope="col">What the check found</th></tr></thead><tbody>${s.from.map(r => `<tr><td>${esc(r.name)}<span class="small muted">${q(r.came, r.unit)}</span></td><td>${r.supplier ? `<a href="#/stock/suppliers/${encodeURIComponent(r.supplier)}">${esc(r.supplier)}</a>` : '<span class="muted">Not recorded</span>'}</td><td>${esc(on(r))}</td><td>${found(r)}</td></tr>`).join('')}</tbody></table>` : ''}
+${s.used.length ? `<h4>Orders that recorded using it</h4><ul>${s.used.map(u => `<li>${u.order && jobs().some(j => j.id === u.order) ? `<a href="${orderHref(u.order)}">${esc(u.name)}</a>` : esc(u.name)}: ${q(u.qty, u.unit)} of ${esc(u.material)}</li>`).join('')}</ul>` : ''}`;
+}
+
 // ---- Batch trace ---------------------------------------------------------------------------------------------------------------------
 let asked = '';
 function traceView() {
-  const t = traceBatches({ inspections: of('inspection'), jobs: jobs(), holds: of('hold'), moves: of('stock-move') }), loose = t.untraced.reduce((n, o) => n + o.checked, 0);
+  const t = traceBatches({ inspections: of('inspection'), jobs: jobs(), holds: of('hold'), moves: of('stock-move').concat(of('receipt').filter(x => x.state !== 'done' || !x.good).map(x => ({ ...x, why: 'received' }))) }), loose = t.untraced.reduce((n, o) => n + o.checked, 0);
   const lead = !t.batches.length ? 'Record the material batch with your checks, and this shows which orders and customers it reached.'
-    : `Which orders and customers each batch of material reached, from the checks that recorded it.`;
+    : 'Where each batch of material came from, and the orders it is recorded on.';
   const missing = '<span class="muted">Not recorded</span>';
   const batch = b => { const holds = of('hold').filter(h => batchKey(batchOf(h.about)) === batchKey(b.name) && b.name).sort((x, y) => y.open - x.open);
     return `<section class="ql-batch" data-batch="${esc(b.name.toLowerCase())}"><h3>${esc(b.name)}</h3>${holds.some(h => h.open) ? holdsHtml(holds.filter(h => h.open)) : ''}
-${b.orders.length ? `<table class="stack-sm"><thead><tr><th scope="col">Order</th><th scope="col">Customer or order number</th><th scope="col">Parts checked</th><th scope="col">Failed</th></tr></thead><tbody>${b.orders.map(o =>
-      `<tr><td>${o.name ? `<a class="rowlink" href="${orderHref(o.id)}"><b>${esc(o.name)}</b></a>` : missing}</td><td>${o.customer ? esc(o.customer) : missing}</td><td class="n">${num(o.checked)}</td><td class="n">${num(o.scrap + o.rework)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No check records this batch, so no order can be traced to it.</p>'}
+${cameHtml(b.name)}${b.orders.length ? `<h4>Orders its checks name</h4><table class="stack-sm"><thead><tr><th scope="col">Order</th><th scope="col">Customer or order number</th><th scope="col">Parts checked</th><th scope="col">Failed</th></tr></thead><tbody>${b.orders.map(o =>
+      `<tr><td>${o.name ? `<a class="rowlink" href="${orderHref(o.id)}"><b>${esc(o.name)}</b></a>` : missing}</td><td>${o.customer ? esc(o.customer) : missing}</td><td class="n">${num(o.checked)}</td><td class="n">${num(o.scrap + o.rework)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No check records this batch, so no order can be traced to it that way.</p>'}
 ${holds.some(h => h.open) ? '' : holdForm(`batch:${b.name}`)}${holdsHtml(holds.filter(h => !h.open))}</section>`; };
   frame({ view: 'trace', lead, body: `${t.batches.length ? `<label class="search ql-find">Find a batch<input type="search" id="qlQ" value="${esc(asked)}" autocomplete="off"></label>${t.batches.map(batch).join('')}<p class="muted" id="qlNone" hidden>No batch by that name was recorded.</p>` : ''}
 ${loose ? `<h2>Where the trace stops</h2><p>${num(loose)} checked ${pl(loose, 'part has', 'parts have')} no material batch recorded, on ${esc(t.untraced.map(o => o.name || 'an order no longer listed').join(', '))}. ${pl(loose, 'It', 'They')} could be from any batch.</p>` : ''}
@@ -291,8 +301,9 @@ ${loose ? `<h2>Where the trace stops</h2><p>${num(loose)} checked ${pl(loose, 'p
 
 export async function modulePage(arg, sub) {
   const data = state.data, at = location.hash;
-  await Promise.all([loadRecords(data, [...KINDS, 'stock-move']), loadPlan(data)]);   // the last two for what a hold keeps back
+  await Promise.all([loadRecords(data, [...KINDS, 'stock-move', 'receipt']), loadPlan(data)]);   // the last two for what a hold keeps back
   if (location.hash !== at || state.data !== data) return;   // the person has moved on
+  if (arg === 'trace' && sub) asked = decodeURIComponent(sub);
   draw = arg === 'order' && sub ? () => orderView(decodeURIComponent(sub)) : arg === 'read' ? readView : arg === 'sizes' ? () => sizesView(sub && decodeURIComponent(sub))
     : arg === 'certificates' ? certsView : arg === 'trace' ? traceView : ordersView;
   draw();

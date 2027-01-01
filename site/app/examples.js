@@ -7,7 +7,7 @@ import { allRows, fleetEnd } from './command.js';
 const end = data => dataEnd() || fleetEnd(data.fleet) || Date.now() / 1000;
 const SETS = [
   [['part', 'instruction'], async d => { const m = await import('./engine/demo-parts.js'); return { part: m.demoParts(d), instruction: m.demoInstructions(d, end(d)) }; }],
-  [['item', 'stock-move', 'supplier', 'purchase'], async d => (await import('./engine/stock-demo.js')).demoStock({ factory: d.factory, orders: orderRows(), now: end(d), spares: d.settings.spares || [] })],
+  [['item', 'stock-move', 'supplier', 'purchase', 'receipt', 'offer'], async d => (await import('./engine/stock-demo.js')).demoStock({ factory: d.factory, orders: orderRows(), now: end(d), spares: d.settings.spares || [] })],
   [['inspection', 'hold', 'certificate', 'inspection-plan', 'measure'], async d => (await import('./engine/quality-demo.js')).demoRecords({ factory: d.factory, jobs: d.settings.jobs || [], hours: d.hours, partsCsv: d.partsCsv, qualityCsv: d.qualityCsv, end: end(d) })],
   [['closure'], async d => { const { demoClosures, demoParts } = await import('./engine/demo-parts.js'), { todayOf } = await import('./needs-people.js');
     return { closure: demoClosures({ station: demoParts(d)[1].route[0].station, today: todayOf() }) }; }],

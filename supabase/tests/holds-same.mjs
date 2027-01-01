@@ -63,7 +63,8 @@ delete from public.monitor_sites where name = 'Same holds';`);
     if (k === 'save' || k === 'gone') {
       const was = kept[v.kind].find(r => r.id === v.id), put = r => { kept[v.kind] = [...kept[v.kind].filter(o => o.id !== v.id), ...(r ? [r] : [])]; };
       if (k === 'gone') { no(was && was.rev !== v.rev && `changed by ${by}`); no(v.kind === 'hold' ? 'a hold can not be removed: clear it' : checkRefusal(was, null, kept.hold)); put(null); return null; }
-      no(refusal(was && { ...was, by }, v)); if (v.kind === 'inspection') no(checkRefusal(was, v.body, kept.hold));
+      // This database has no buying.sql yet, which is what sends arrivals through Goods in.
+      if (v.body.why !== 'received') no(refusal(was && { ...was, by }, v)); if (v.kind === 'inspection') no(checkRefusal(was, v.body, kept.hold));
       const body = v.kind !== 'hold' ? v.body : was ? clearHold(was, { why: v.body.clearedWhy, evidence: v.body.evidence, by, at }) : newHold({ ...v.body, by, at });
       put({ ...body, id: v.id, rev: v.rev + 1, at, ...(v.kind === 'stock-move' && { seq: n }) });
     } else if (k === 'step') s.work = report(rules(), v, who);

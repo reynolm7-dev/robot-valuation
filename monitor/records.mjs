@@ -23,5 +23,6 @@ export function refusal(old, { kind, id, body, rev = 0 }) {
   if (old && FIXED.includes(kind)) return 'this record can not be changed';
   if (old && (old.rev || 0) !== rev) return `changed by ${old.by || 'someone'}`;
   if (!old && rev) return 'this record was removed';
+  if (kind === 'stock-move' && body.why === 'received') return 'what came is written down at Goods in';
   return kind === 'hold' ? holdRefusal(old, body) : '';
 }

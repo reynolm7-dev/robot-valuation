@@ -485,7 +485,7 @@ The database could do both already (`supabase/team.sql`, live); no page did. On 
 
 `site/privacy.html` rewritten; lettering served from our own site (`site/app/own-fonts.js`). Test: `tools/checks/pages/outside.cjs`.
 
-## Slice 23: planning with real dates (1 January 2027, built, not live)
+## Slice 23: planning with real dates (live 1 January 2027)
 
 Source: plan 04, and availability from plan 08, both version 1.0.
 
@@ -503,6 +503,26 @@ Tools, fixtures and overtime are not counted. No real factory has used it.
 
 Found on the way: the Safety trend drew a stop on the day before when it fell after the hour of the last reading. Each bar is now a day on the
 site's calendar (`site/app/command-pages.js`, checked in `tools/checks/trial-site.cjs`).
+
+## Slice 24: buying (1 January 2027, built, not live)
+
+Source: plan 06, version 1.0.
+
+| What | Component | Test | Status |
+|---|---|---|---|
+| A supplier is approved with a reason, evidence and an end; nothing is approved or ordered without it | `monitor/buying.mjs`, `supabase/buying.sql`, `site/app/buying-page.js` | `monitor/buying.test.mjs`, `supabase/tests/buying.test.sql`, `buying-same.mjs`, `tools/checks/pages/buying.cjs` | Verified on a test database and in the demos |
+| Quotes side by side: whole cost for the amount, in time or not, a reason when not the cheapest | `monitor/buying.mjs`, `site/app/buying-page.js` | the same | Verified in the demos and on a test database |
+| An order is changed as a new version, with why and a new yes, the supplier included | `supabase/team.sql`, `supabase/buying.sql`, `site/app/stock-page.js` | `supabase/tests/team.test.sql`, `buying-same.mjs` | Verified |
+| Goods are not stock until checked; what failed is never counted or promised | `monitor/goods-in.mjs`, `monitor_goods` | `monitor/goods-in.test.mjs` (500 brackets, three suppliers, two deliveries, one with a fault), `supabase/tests/buying-race.sh` | Verified on made-up data |
+| A batch traced from supplier to the order that used it | `batchStory` in `monitor/goods-in.mjs`, `site/app/quality-page.js` | `tools/checks/pages/buying.cjs` | Verified in the demos |
+| A supplier's record, as counts | `suppliers` in `monitor/stock.mjs` | `monitor/stock.test.mjs` | Verified |
+| Each role is offered only its own presses | `site/app/stock-page.js`, `site/app/app.css` | `tools/checks/pages/buying.cjs`, `tools/checks/real-db.cjs` | Verified against a pretend and a test database |
+
+Faults closed: a supplier could be swapped after the yes; a delivery was saved in two steps, so an order could say received with no stock added.
+
+Gaps: Halberd sends nothing to a supplier, and no supplier signs in. Budgets, committed cost and matching invoices are not built. An exchange rate
+is typed in. Use before this has no batch, so its trace stops there. Price on a request stays readable by every member. No real factory or supplier
+has used it. The live database does not have it yet.
 
 ## Next step
 
