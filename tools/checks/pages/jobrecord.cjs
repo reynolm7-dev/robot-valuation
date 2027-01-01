@@ -56,6 +56,7 @@ async function real(b, base, width, role, set = {}) {
   for (const h of set.noRead ? [] : ['#/profit', '#/profit/order/q1', '#/profit/parts', '#/business']) {
     await p.evaluate(h => { location.hash = h; }, h); await p.waitForFunction(h => location.hash === h && /Profit|Business overview/.test(document.querySelector('#page h1')?.textContent || '') && !document.querySelector('#page [aria-busy=true]'), h); await p.waitForTimeout(500);
     const t = all[`${h}!`] = (await x.text()).replace(/\s+/g, ' '); await looks(at, `${role}${set.noQuotes ? ' no quotes' : ''} ${h.slice(2).replace(/\//g, ' ')}`);
+    const cut = await p.evaluate(() => [...document.querySelectorAll('#page .tablewrap')].filter(w => w.scrollWidth > w.clientWidth + 1).map(w => `${w.scrollWidth} in ${w.clientWidth}`)); ok(!cut.length, `${at}: ${h} shows every column`, cut.join());
     if (set.noQuotes) ok(/could not be read/i.test(t) && !/No price|no price/.test(t) && !/€5\.00/.test(t), `${at}: ${h} says the price could not be read`, t.slice(0, 700));
     else if (['owner', 'manager'].includes(role)) ok(/987\.65|€\d{1,3},\d{3}/.test(t) && !/No price|sees this|could not be read/i.test(t), `${at}: ${h} has the price on the quote`, t.slice(0, 700));
     else ok(/An owner or a manager sees/.test(t) && !/No price|no price/.test(t) && !/€5\.00/.test(t), `${at}: ${h} says who sees the price`, t.slice(0, 700));

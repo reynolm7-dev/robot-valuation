@@ -44,7 +44,8 @@ function lacking() {
 // ---- Orders ------------------------------------------------------------------------------------------------------
 const orderHref = o => `#/profit/order/${encodeURIComponent(o.id)}`;
 const noPrice = o => `<span class="muted">${UNSEEN[o.noPrice] || 'No price'}</span>`;   // none, or one that can't be shown
-const leftHtml = o => o.left == null ? noPrice(o)
+const noLeft = o => o.noPrice ? '<span class="muted">Not known</span>' : noPrice(o);
+const leftHtml = o => o.left == null ? noLeft(o)
   : `${o.left < 0 ? `<span class="status watch">${mark('watch')}${eur(-o.left)} short</span>` : eur(o.left)}${o.missing.length && o.left >= 0 ? '<span class="small muted pf-sub">At most, see below</span>' : ''}`;
 const shortMissing = m => m.length ? `<span class="small muted pf-sub">Not all costs counted</span>` : '';
 function leadOf(W) {
@@ -95,7 +96,7 @@ ${o.missing.length ? `<p class="fsec">Not counted</p><ul class="pf-missing">${o.
 function partsTab(W) {
   const products = byProduct(W.orders), lines = byLine(W.orders, W.lines);
   const lead = partsLead(products);
-  const leftCell = g => g.left == null ? noPrice(g) : g.left < 0 ? `<span class="status watch">${mark('watch')}${eur(-g.left)} short</span>` : eur(g.left);
+  const leftCell = g => g.left == null ? noLeft(g) : g.left < 0 ? `<span class="status watch">${mark('watch')}${eur(-g.left)} short</span>` : eur(g.left);
   const rows = products.map(p => { const price = W.orders.find(o => p.ids.includes(o.id))?.price;
     return `<tr><td data-label="Part"><b>${esc(p.name)}</b><span class="small muted pf-sub">${p.orders === 1 ? '1 order' : `${p.orders} orders`}, ${num(p.made)} made</span></td><td class="n" data-label="Cost a part">${eur2(p.cost / p.made)}</td>
 <td class="n" data-label="Least to charge"><b>${p.missing.length ? 'At least ' : ''}${eur2(floorPrice(p))}</b></td><td class="n" data-label="Price now">${price == null ? p.noPrice ? noPrice(p) : '<span class="muted">None</span>' : eur2(price)}</td><td class="n" data-label="Left over">${leftCell(p)}</td></tr>`; });
