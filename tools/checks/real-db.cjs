@@ -69,7 +69,12 @@ async function sell(x, db, id, version = 1) {
   await p.locator('summary', { hasText: 'Put on hold' }).first().click(); await p.locator('[data-hold] [name=why]').first().fill('Burrs on the last tray'); await p.locator('[data-hold] button').first().click(); await p.waitForSelector('.ql-hold'); await looks('on hold'); clean('the check and the hold');
   await go('#/orders/work', '.sw-row'); ok(!await p.locator(`[data-sw=count][data-swat^="${job.id}|"]`).count(), `${x.at}: held, no count can be reported`);
   await go(`#/quality/order/${job.id}`, '.ql-hold'); await p.fill('.ql-hold [name=why]', 'Deburred'); await p.fill('.ql-hold [name=evidence]', 'All 20 looked at'); await p.click('.ql-hold [data-clear] button'); await p.waitForSelector('.ql-hold', { state: 'detached' }); clean('the hold is cleared');
-  await go('#/orders/work', '.sw-row'); await report(1, 'done'); await report(2, 'count', 40, 2); await report(2, 'done'); await p.waitForTimeout(300); clean('the steps are finished');
+  await go('#/orders/work', '.sw-row');
+  // A slow answer to one step must not close the form open at the next, or drop what is typed in it.
+  const slow = async r => { await new Promise(done => setTimeout(done, 1200)); await r.fallback(); }; await p.route('**/rpc/monitor_report_step', slow);
+  await p.click(`[data-sw=done][data-swat="${job.id}|1"]`); await p.click(`[data-sw=count][data-swat="${job.id}|2"]`); await p.fill('#swForm [name=good]', '39'); await p.waitForTimeout(2200);
+  ok(await p.inputValue('#swForm [name=good]', { timeout: 500 }).catch(() => '') === '39', `${x.at}: a slow save leaves the next form open with what was typed`); await p.unroute('**/rpc/monitor_report_step', slow); if (await p.locator('#swForm').count()) await p.click('#swCancel');
+  await report(2, 'count', 40, 2); await report(2, 'done'); await p.waitForTimeout(300); clean('the steps are finished');
   // Every page that says how it stands says the same, and the plan still has it until it is sent.
   await go('#/orders', '#page h1'); await until(/40 reported by/, 'Orders says it is made, as reported'); await go('#/business', '#page h1'); ok(!/Brackets? (is|will be) late/.test(await x.text()), `${x.at}: no page calls it late`);
   // Finished, sent, and its record.
@@ -132,6 +137,19 @@ async function empty(b, db, base, width) {
   for (const h of PAGES) { await x.go(`#/${h}`); await x.looks(`empty ${h}`); } x.clean('every page of an empty site opens'); await x.close();
 }
 
+// A backup of everything is put into an empty database: the same rows, the same rules, and the site's people can carry on in it.
+async function restore(db, id) {
+  const was = await db.ask('pat', 'monitor_read_records', { p_site: id, p_kinds: null }); let same = false, kept = '', refused = false;
+  const r = await db.restored(async ask => {
+    same = JSON.stringify(JSON.parse(await ask('pat', `select to_json(public.monitor_read_records('${id}', null))`))) === JSON.stringify(JSON.parse(was.body));
+    kept = await ask('pat', `select public.monitor_log_activity('${id}', 'Checked after the restore', 'site'); select json_agg(l) from public.monitor_site_activity('${id}', 20) l`).catch(e => e.message);
+    refused = !+(await ask('ann', `select count(*) from public.monitor_sites where id = '${id}'`));
+  });
+  const tables = Object.entries(r.before).filter(([k]) => /\./.test(k)), rows = tables.reduce((n, [, v]) => n + parseInt(v), 0);
+  ok(!r.differs.length && tables.length > 20 && rows > 50000, `a backup put into an empty database brings back every row and rule: ${tables.length} tables, ${rows.toLocaleString('en-IE')} rows, ${r.mb.toFixed(1)} MB, ${r.took[0].toFixed(1)} s to take and ${r.took[1].toFixed(1)} s to put back`, r.differs.join(', '));
+  ok(same, 'the restored site answers its owner with the same records'); ok(/after the restore/.test(kept), 'takes new entries', kept); ok(refused, 'and still shows nothing to someone from another site');
+}
+
 // The owner takes a copy, then deletes the site: every row kept about it is in the copy, and none is left.
 async function leave(db, id) {
   const tables = await db.json(`select json_agg(table_name::text) from information_schema.columns where table_schema = 'public' and column_name = 'site_id'`), rows = async () => Object.fromEntries(await Promise.all(tables.map(async t => [t, +await db.sql(`select count(*) from ${t} where site_id = '${id}'`)])));
@@ -152,14 +170,15 @@ const PAGES = (process.env.PAGES || 'overview business approvals financials prof
     for (const who of ['pat', 'mo', 'tess', 'vic', 'ann', 'bo', 'len', 'eve']) await db.person(who);
     const part = (what, go) => go().catch(e => ok(false, `${what} went to the end`, e.stack.split('\n').filter(l => /Error|real-db|waiting|never/.test(l)).slice(0, 5).join(' ')));
     // Four at once: the factory, told from first record to last, and three that don't depend on it.
-    const factory = async () => {
-      const id = await db.site({ ...await STAGES.settled(), name: 'Example Works' }, 'pat'); await db.add(id, 'mo', 'manager', 100000); await db.add(id, 'tess', 'technician'); await db.add(id, 'vic', 'viewer');
+    let id; const factory = async () => {
+      id = await db.site({ ...await STAGES.settled(), name: 'Example Works' }, 'pat'); await db.add(id, 'mo', 'manager', 100000); await db.add(id, 'tess', 'technician'); await db.add(id, 'vic', 'viewer');
       const x = await open(b, db, srv.url, 'pat'), item = await setUp(x, db, id), job = await sell(x, db, id, 1); await again(x, job, item); await x.close();
       const as = (who, width, go) => part(`${who} ${width}`, async () => { const y = await open(b, db, srv.url, who, width); await go(y, db, id, item, job); await y.close(); });
-      await as('mo', 390, (y, d, i) => sell(y, d, i, 2)); await Promise.all([as('pat', 390, (y, d, i, it, j) => again(y, j, it)), as('vic', 1440, viewer), as('vic', 390, viewer)]); await as('tess', 1440, technician); await as('tess', 390, technician); await leave(db, id);
+      await as('mo', 390, (y, d, i) => sell(y, d, i, 2)); await Promise.all([as('pat', 390, (y, d, i, it, j) => again(y, j, it)), as('vic', 1440, viewer), as('vic', 390, viewer)]); await as('tess', 1440, technician); await as('tess', 390, technician);
     };
     await db.site({ name: 'New site' }, 'eve');
     await Promise.all([part('the factory', factory), part('two people', () => together(b, db, srv.url)), part('long lists', () => long(b, db, srv.url)), part('an empty site', async () => { await empty(b, db, srv.url, 1440); await empty(b, db, srv.url, 390); })]);
+    await part('a restore', () => restore(db, id)); await part('leaving', () => leave(db, id));
   } catch (e) { ok(false, 'started', e.stack); }
   await b.close(); await db.drop(); if (!arg('--dir')) for (const d of [DIR, `${DIR}-brand-kit`]) rmSync(path.join(ROOT, d), { recursive: true, force: true });
   console.log(`${bad ? `real database: ${bad} failed` : 'real database: all fine'}, ${Math.round((Date.now() - t0) / 1000)} s`); process.exit(bad ? 1 : 0);

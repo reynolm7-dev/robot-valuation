@@ -405,7 +405,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d3
 do $$ begin perform public.monitor_redeem_invite((select code from t_full offset 1 limit 1)); end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d2', false);
 do $$ declare s uuid := (select site from t_full limit 1); full_up boolean := false; begin
-  for i in 1..40 loop
+  for i in 1..320 loop
     begin perform public.monitor_log_activity(s, 'noise'); exception when others then full_up := true; exit; end;
   end loop;
   assert full_up, 'the log takes no more from a member this minute';

@@ -3,7 +3,7 @@
 --
 -- It has its own table, written only by the server: who and when come from the signed-in user, not from the browser,
 -- and no one but Halberd staff can change or remove an entry. Members read it through monitor_site_activity; API
--- keys can't read it. Who is the part of the member's email before the @. The last 200 changes a site are kept.
+-- keys can't read it. Who is the part of the member's email before the @. The last 1,000 changes a site are kept.
 --
 -- It also holds comments: what people write on a robot's, a job's or the site's timeline. A comment names its record
 -- in subject ('robot:<serial>', 'job:<id>' or 'site'), is kept until its author deletes it (up to 2000 a site), and only
@@ -51,7 +51,7 @@ begin
 end $$;
 revoke all on function public.monitor_activity_gate(uuid) from public, anon, authenticated;
 
--- For a member: notes one change, optionally on one record. Only the last 200 changes a site are kept.
+-- For a member: notes one change, optionally on one record. The last 1,000 changes a site are kept: more than one minute's, or the limit above would never be met, and one long stock count would push out the rest.
 drop function if exists public.monitor_log_activity(uuid, text);
 create or replace function public.monitor_log_activity(p_site uuid, p_what text, p_subject text default null) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -63,7 +63,7 @@ begin
     raise exception 'no such record' using errcode = '22023';
   end if;
   insert into public.monitor_activity (site_id, user_id, who, what, subject) values (p_site, auth.uid(), public.monitor_member_name(), v_what, p_subject);
-  select id into v_cut from public.monitor_activity where site_id = p_site and kind = 'change' order by id desc offset 200 limit 1;
+  select id into v_cut from public.monitor_activity where site_id = p_site and kind = 'change' order by id desc offset 1000 limit 1;
   if v_cut is not null then delete from public.monitor_activity where site_id = p_site and kind = 'change' and id <= v_cut; end if;
 end $$;
 revoke all on function public.monitor_log_activity(uuid, text, text) from public, anon;

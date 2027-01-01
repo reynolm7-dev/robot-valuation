@@ -55,15 +55,24 @@ ${bare.length ? `<p class="small">No steps for ${bare.map(o => `<a href="#/job/$
   const redraw = focus => { if (location.hash !== here) return; workPage(sub, kit); queueMicrotask(() => { const at = [focus || []].flat().map(q => document.querySelector(q)).find(Boolean); (at || document.querySelector('#page h1'))?.focus({ preventScroll: true }); at?.closest('.sw-row')?.scrollIntoView({ block: 'nearest' }); }); };
   const find = k => all.find(x => key(x) === k), btn = (what, k) => `[data-sw="${what}"][data-swat="${CSS.escape(k)}"]`;
   const TEXT = { start: 'Started', count: 'Count saved', block: 'Stop reported', clear: 'Stop cleared', done: 'Step finished', reopen: 'Step opened again' };
+  // A step's answer can come while the form at another is open: that form stays, with what is typed in it and the cursor where it was.
+  const keepForm = () => {
+    const was = document.getElementById('swForm'), typed = [...was.elements].filter(i => i.name).map(i => [i.name, i.value]), on = was.contains(document.activeElement) && document.activeElement.name;
+    redraw(on ? `#swForm [name=${on}]` : null);
+    const now = document.getElementById('swForm'); if (now) for (const [n, v] of typed) now.elements[n].value = v;
+  };
   const send = async (x, what, more = {}) => {
+    const mine = form;
     const ask = { id: newId(), job: x.o.job, step: x.n, version: plan.version, n: x.now?.n || 0, what, ...more };
     try { await reportStep(data, ask, `${TEXT[what]}: step ${x.n} of ${x.o.name}${more.why ? `, ${more.why}` : ''}`.slice(0, 120)); }
     catch (e) {
       // An answer that was lost: read again, and if the report is there it was kept.
       await Promise.all([loadPlan(data), kit.again()]).catch(() => {});
-      if (!data.plan?.work.some(w => w.id === ask.id)) { redraw(form ? '#swForm input' : null); return say(`Not kept: ${e.message.replace(/\.$/, '')}.`, true); }
+      if (!data.plan?.work.some(w => w.id === ask.id)) { if (form && form !== mine) keepForm(); else redraw(form ? '#swForm input' : null); return say(`Not kept: ${e.message.replace(/\.$/, '')}.`, true); }
     }
-    form = null; redraw(what === 'done' ? null : ['done', 'count', 'start'].map(w => btn(w, key(x)))); say(`${TEXT[what]}.`);
+    if (form && form !== mine && location.hash === here && document.getElementById('swForm')) keepForm();
+    else { form = null; redraw(what === 'done' ? null : ['done', 'count', 'start'].map(w => btn(w, key(x)))); }
+    say(`${TEXT[what]}.`);
   };
   const pick = document.getElementById('swAt'); if (pick) pick.onchange = () => { form = null; location.hash = `#/orders/work${pick.value ? `/${encodeURIComponent(pick.value)}` : ''}`; };
   document.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => {

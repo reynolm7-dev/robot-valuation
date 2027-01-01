@@ -29,6 +29,16 @@ function order() {
 // What a plain Postgres has no use for: Supabase's own extensions, and the timetable. run.sh leaves the same out.
 const text = f => { const s = readFileSync(`${SQL}/${f}`, 'utf8'); return ['alerts.sql', 'rules.sql'].includes(f) ? s.split('\n').filter(l => !/create extension|cron/.test(l)).join('\n') : s; };
 
+// Everything a restore has to bring back: each table's rows and their fingerprint, the next number of each counter, and the rules
+// (functions, policies, triggers, and who may use what).
+const PRINT = `select json_object_agg(what, print) from (
+  select format('%s.%s', schemaname, tablename) what, (xpath('/row/p/text()', query_to_xml(format('select count(*) || '' rows '' || coalesce(md5(string_agg(md5(t::text), '''' order by md5(t::text))), '''') p from %I.%I t', schemaname, tablename), false, true, '')))[1]::text print from pg_tables where schemaname in ('public', 'auth')
+  union all select 'counter ' || sequencename, coalesce(last_value::text, 'not used') from pg_sequences where schemaname = 'public'
+  union all select 'functions', count(*) || ' ' || md5(string_agg(pg_get_functiondef(oid) || coalesce((select string_agg(a::text, ',' order by a::text) from unnest(coalesce(proacl, acldefault('f', proowner))) a), ''), '' order by oid::regprocedure::text)) from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f'
+  union all select 'policies', count(*) || ' ' || coalesce(md5(string_agg(p::text, '' order by p::text)), '') from pg_policies p
+  union all select 'triggers', count(*) || ' ' || md5(string_agg(pg_get_triggerdef(oid), '' order by pg_get_triggerdef(oid))) from pg_trigger where not tgisinternal
+  union all select 'tables', count(*) || ' ' || md5(string_agg(relname || relrowsecurity || coalesce((select string_agg(a::text, ',' order by a::text) from unnest(coalesce(relacl, acldefault('r', relowner))) a), ''), '' order by relname)) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r') all_of_it`;
+
 const STATUS = code => code === '42501' || code?.startsWith('28') ? 403 : code === '42883' ? 404 : code?.startsWith('23') ? 409 : /^(40|53|54|55|57|58|XX)/.test(code || '') ? 500 : 400;
 
 async function makeDb({ name = `halberd_check_${process.pid}` } = {}) {
@@ -88,6 +98,17 @@ async function makeDb({ name = `halberd_check_${process.pid}` } = {}) {
         return route.fulfill({ status: r.status, contentType: 'application/json', headers: cors, body: r.body }).catch(() => {});   // the page may have gone
       });
       return net;
+    },
+    // A backup taken with pg_dump and put into an empty database: what both hold, what came back different, and how big the backup was. use: asks the restored one as a person.
+    async restored(use) {
+      const to = `${name}_restored`, t0 = Date.now(), before = JSON.parse(await sql(PRINT)), dump = await run('pg_dump', ['-d', name]), t1 = Date.now();
+      await psql('postgres', `create database ${to};`);
+      try {
+        await run('psql', ['-Xq', '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-d', to], dump);
+        const t2 = Date.now(), after = JSON.parse(await psql(to, PRINT));
+        await use((who, q) => psql(to, as(who, q)));
+        return { before, differs: [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(k => before[k] !== after[k]), mb: dump.length / 1e6, took: [(t1 - t0) / 1000, (t2 - t1) / 1000] };
+      } finally { await psql('postgres', `drop database if exists ${to} with (force);`); }
     },
     drop: () => psql('postgres', `drop database if exists ${name} with (force);`),
   };

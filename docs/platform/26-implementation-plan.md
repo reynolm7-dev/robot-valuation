@@ -404,7 +404,7 @@ finding: what happened, who, when, and whether a person or Halberd recorded it. 
 
 **Accepted when:** the Cell 3 problem shows found, confirmed, approved, assigned, repaired and checked, in order, in every place, and nothing is listed twice.
 
-The live log keeps the last 200 changes, 120 characters each, for a robot, an order or the site. Keeping more needs U6.
+The live log keeps the last 1,000 changes, 120 characters each, for a robot, an order or the site. Keeping more needs U6.
 
 ### U6. Team, roles and lasting approvals (size L, changes the live database)
 

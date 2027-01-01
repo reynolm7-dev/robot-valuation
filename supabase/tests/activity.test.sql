@@ -46,7 +46,7 @@ do $$ begin
 end $$;
 reset role;
 
--- At most 300 a minute; only the last 200 are kept.
+-- At most 300 a minute; only the last 1,000 are kept.
 set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 do $$ begin
   for i in 1..298 loop perform public.monitor_log_activity((select site from t_act), 'change ' || i); end loop;
@@ -56,16 +56,16 @@ end $$;
 reset role;
 update public.monitor_activity set at = at - interval '2 minutes';
 insert into public.monitor_activity (site_id, who, what, at)
-select (select site from t_act), 'old', 'old ' || g, now() - interval '1 day' from generate_series(1, 250) g;
+select (select site from t_act), 'old', 'old ' || g, now() - interval '1 day' from generate_series(1, 1050) g;
 set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 select public.monitor_log_activity((select site from t_act), 'latest');
 reset role;
 do $$ begin
-  assert (select count(*) from public.monitor_activity where site_id = (select site from t_act)) = 200, 'kept: ' ||
+  assert (select count(*) from public.monitor_activity where site_id = (select site from t_act)) = 1000, 'kept: ' ||
     (select count(*) from public.monitor_activity where site_id = (select site from t_act));
 end $$;
 
--- Changes can name a record; comments go on a record, are kept apart from the 200 changes, and only their author
+-- Changes can name a record; comments go on a record, are kept apart from the 1,000 changes, and only their author
 -- deletes them.
 update public.monitor_activity set at = at - interval '2 minutes';
 set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
@@ -77,7 +77,7 @@ do $$ declare v_id bigint; r record; begin
   select * into r from public.monitor_site_activity((select site from t_act), 10, 'job:j1') limit 1;
   assert r.id = v_id and r.kind = 'comment' and r.what = 'Customer asked to bring it forward a day' and r.mine, 'comment read back: ' || r.what;
   assert (select count(*) from public.monitor_site_activity((select site from t_act), 10, 'job:j1')) = 2, 'job timeline has the change and the comment';
-  assert (select count(*) from public.monitor_site_activity((select site from t_act), 500)) = 203, 'whole log: 200 changes and 3 comments';
+  assert (select count(*) from public.monitor_site_activity((select site from t_act), 500)) = 500, 'the newest 500 of the log, changes and comments';
   begin perform public.monitor_add_comment((select site from t_act), 'robot:../x', 'x'); raise exception 'bad record';
   exception when sqlstate '22023' then null; end;
   begin perform public.monitor_add_comment((select site from t_act), null, 'x'); raise exception 'no record';
@@ -97,7 +97,7 @@ select public.monitor_log_activity((select site from t_act), 'one more');
 reset role;
 do $$ begin
   assert (select count(*) from public.monitor_activity where site_id = (select site from t_act) and kind = 'comment') = 3, 'comments kept';
-  assert (select count(*) from public.monitor_activity where site_id = (select site from t_act) and kind = 'change') = 200, 'changes capped';
+  assert (select count(*) from public.monitor_activity where site_id = (select site from t_act) and kind = 'change') = 1000, 'changes capped';
 end $$;
 -- Another member can't delete it, and a non-member can't comment; the author can delete their own, never a change.
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a3', 'op@factory.ie') on conflict do nothing;
