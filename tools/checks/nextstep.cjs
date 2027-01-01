@@ -343,9 +343,10 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
     ok(await d.locator('#undoBar').count() === 1 && await text(d, '#ovCard .nstep') === REC, 'the Overview is drawn again, with Undo', await text(d, '#ovMargin')); await d.context().close();
   });
 
-  // A page drawn before a save was done has buttons that are behind: they say so, and never make a second task.
+  // A page drawn before a save was done has buttons that are behind: they say so, and never make a second task. The rest of the site is
+  // loaded first, or the page is drawn again when it arrives and is right by then.
   await part('stale buttons', async () => {
-    const confirmed = async () => { const d = await slowSite(); await go(d, `finding/${encodeURIComponent(ISSUE)}`); await d.waitForSelector('#fdAnswer'); await d.check('#fdAnswer [value=right]'); await d.click('#fdAnswer [type=submit]'); await d.waitForSelector('#fdApprove'); await go(d, 'overview'); await wait(d); if (!(await d.locator('#ovCard').count())) await d.click(PICK); return d; };
+    const confirmed = async () => { const d = await slowSite(); await go(d, `finding/${encodeURIComponent(ISSUE)}`); await d.waitForSelector('#fdAnswer'); await d.check('#fdAnswer [value=right]'); await d.click('#fdAnswer [type=submit]'); await d.waitForSelector('#fdApprove'); await go(d, 'tasks'); await d.waitForFunction(() => !document.querySelector('[data-sofar]')); await go(d, 'overview'); await wait(d); if (!(await d.locator('#ovCard').count())) await d.click(PICK); return d; };
     const APP = 'Approve the repair', MOVED = /changed since/;
     for (const [h, press] of [[`map?sel=${SHOP}`, d => d.click('#mapPanel .nstep')], ['tasks', d => d.click(`.ib-row[data-item="${ISSUE}"] .nstep`)], [`robots/${SHOP}`, d => d.click('#vpanel .nstep')], [`robot/${SHOP}/machine`, d => d.locator('.sg .nstep').first().click()]]) {
       const d = await confirmed(); ok(await text(d, '#ovCard .nstep') === APP, `${h}: confirmed, so the card asks to approve`); await d.slow(); await d.click('#ovCard .nstep'); await go(d, h); await d.waitForTimeout(2300); await press(d); await d.waitForTimeout(2300);
