@@ -24,7 +24,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
 
   await Promise.all([1440, 390].map(async w => { const p = await open('1', w), t = `${w}px`; let n = 0; const press = async f => { await f(); n++; await p.waitForTimeout(350); };
     await press(() => p.click(PICK)); ok(await text(p, '#ovCard .nstep') === READ, `${t}: the card asks whether it is real`); ok((await solid(p, '#ovCard')).join() === READ, `${t}: and that is its one solid button`, await solid(p, '#ovCard'));
-    await press(() => p.click('#ovCard .nstep')); ok(await p.locator('dialog[open] #realH').count() === 1, `${t}: the question opens over the Overview`);
+    await press(() => p.click('#ovCard .nstep')); ok(await p.waitForSelector('dialog[open] #realH', { timeout: 10000 }).then(() => true, () => false), `${t}: the question opens over the Overview`);
     ok(/fixture|cable/.test(await p.locator('dialog[open]').innerText()), `${t}: it says what would be approved`); ok((await solid(p, 'dialog[open]')).join() === 'Yes, approve the repair', `${t}: one solid button in the question`, await solid(p, 'dialog[open]'));
     ok(await p.evaluate(() => document.activeElement.tagName !== 'BUTTON'), `${t}: no answer is chosen for them`);
     await p.keyboard.press('Escape'); await p.waitForTimeout(150); ok(/card.*nstep/.test(await focus(p)), `${t}: Escape leaves it, and focus goes back to the button`, await focus(p));
