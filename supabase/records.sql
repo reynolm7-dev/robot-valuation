@@ -41,11 +41,14 @@ revoke all on function public.monitor_record_fixed() from public, anon, authenti
 create or replace function public.monitor_list_records(p_site uuid, p_kinds text[])
 returns table (kind text, id text, body jsonb, rev int, by text, at bigint)
 language plpgsql stable security definer set search_path = '' as $$
+declare v_costs boolean := true;
 begin
   if auth.uid() is null then raise exception 'not signed in' using errcode = '28000'; end if;
   if not public.is_site_member(p_site) then raise exception 'no such site' using errcode = '42501'; end if;
-  return query select r.kind, r.id, r.body, r.rev, r.who, extract(epoch from r.at)::bigint
-    from public.monitor_records r where r.site_id = p_site and r.kind = any(p_kinds) order by r.at desc, r.id;
+  -- Once the roles are on (team.sql), prices and the factory's costs go to an owner and a manager only.
+  if to_regprocedure('public.monitor_sees_costs(uuid)') is not null then execute 'select public.monitor_sees_costs($1)' into v_costs using p_site; end if;
+  return query select r.kind, r.id, case when r.kind = 'part' and v_costs is not true then r.body - 'price' else r.body end, r.rev, r.who, extract(epoch from r.at)::bigint
+    from public.monitor_records r where r.site_id = p_site and r.kind = any(p_kinds) and (v_costs or r.kind not in ('cost', 'agreement', 'case')) order by r.at desc, r.id;
 end $$;
 revoke all on function public.monitor_list_records(uuid, text[]) from public, anon;
 grant execute on function public.monitor_list_records(uuid, text[]) to authenticated;

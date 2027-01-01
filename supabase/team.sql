@@ -265,6 +265,38 @@ drop trigger if exists monitor_team_records on public.monitor_records;
 create trigger monitor_team_records before insert or delete or update of body on public.monitor_records
   for each row execute function public.monitor_team_records();
 
+-- Who sees what things sell for and what the factory costs to run: an owner and a manager. monitor_list_records (records.sql) asks.
+create or replace function public.monitor_sees_costs(p_site uuid) returns boolean
+language sql stable security definer set search_path = '' as $$ select coalesce(public.monitor_role(p_site) in ('owner', 'manager'), false) $$;
+revoke all on function public.monitor_sees_costs(uuid) from public, anon, authenticated;
+
+-- Nobody changes a price or a cost they can't see. A part saved without its price by someone who was not shown it keeps the price it had.
+create or replace function public.monitor_keep_costs() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_site uuid := case when tg_op = 'DELETE' then old.site_id else new.site_id end;
+begin
+  if auth.uid() is null or public.monitor_sees_costs(v_site) or not exists (select 1 from public.monitor_sites s where s.id = v_site) then
+    if tg_op = 'DELETE' then return old; end if;
+    return new;
+  end if;
+  if (case when tg_op = 'DELETE' then old.kind else new.kind end) <> 'part' then raise exception 'only an owner or a manager changes the factory''s costs' using errcode = '42501'; end if;
+  if tg_op = 'DELETE' then
+    if coalesce(old.body -> 'price', 'null') <> 'null' then raise exception 'this part has a price: an owner or a manager can remove it' using errcode = '42501'; end if;
+    return old;
+  end if;
+  if coalesce(new.body -> 'price', 'null') <> 'null' then raise exception 'only an owner or a manager sets a price' using errcode = '42501'; end if;
+  new.body := new.body - 'price';
+  if tg_op = 'UPDATE' and old.body ? 'price' then new.body := jsonb_set(new.body, '{price}', old.body -> 'price'); end if;
+  return new;
+end $$;
+revoke all on function public.monitor_keep_costs() from public, anon, authenticated;
+drop trigger if exists monitor_keep_costs on public.monitor_records;
+drop trigger if exists monitor_keep_costs_gone on public.monitor_records;
+create trigger monitor_keep_costs before insert or update of body on public.monitor_records
+  for each row when (new.kind in ('part', 'cost', 'agreement', 'case')) execute function public.monitor_keep_costs();
+create trigger monitor_keep_costs_gone before delete on public.monitor_records
+  for each row when (old.kind in ('part', 'cost', 'agreement', 'case')) execute function public.monitor_keep_costs();
+
 -- The register of machines: viewers change none of it. Every change to a link or a place changes its machine's row too.
 create or replace function public.monitor_team_machines() returns trigger
 language plpgsql security definer set search_path = '' as $$
