@@ -1888,6 +1888,44 @@ a.mdef { text-decoration: underline dotted }
 .nyi b { font-weight: 600; font-size: var(--fs-body) }
 .nymk { align-self: start; margin-top: 2px }
 .nymargin .pdl, .nymargin .prow { font-size: var(--fs-small) }
+.nyact { margin: -2px 2px 12px 32px }
+.nyact .nstep { min-height: var(--ctl-h-s); font-size: var(--fs-small) }
+.ovout { min-height: 330px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--hairline) }
+.oohead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px }
+.oohead h2, .ovout>h2 { margin: 0; padding: 0; border: 0; font-family: var(--font-display); font-size: var(--fs-h3) }
+.oosum { margin: 4px 0 14px }
+.oorow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 240px); gap: 28px }
+.oochart { min-width: 0; padding-left: 48px }
+.ooplot { position: relative; height: 180px }
+.oogrid span { position: absolute; left: 0; right: 0; border-top: 1px solid var(--hairline) }
+.oogrid i { position: absolute; right: calc(100% + 8px); top: -9px; font: 400 var(--fs-micro)/18px var(--font-sans); font-variant-numeric: lining-nums tabular-nums; color: var(--ink-muted) }
+.oobars, .oodays { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) }
+.oobars { position: absolute; inset: 0; cursor: pointer; touch-action: pan-y }
+.ooday { position: relative; display: flex; align-items: flex-end; justify-content: center }
+.ooday.on { background: var(--accent-wash) }
+.ooday .oobar { width: 62%; max-width: 44px }
+.oobar { display: block; background: var(--data-fill) }
+.ooday.on .oobar { background: var(--data) }
+.ooday.part .oobar, .oobar.part { background: repeating-linear-gradient(135deg, var(--data) 0 2px, transparent 2px 6px); outline: 1px solid var(--data); outline-offset: -1px }
+.ooday .oonorm { position: absolute; left: 0; right: 0 }
+.oonorm { display: block; border-top: 2px dashed var(--ink-muted) }
+.oodays { margin-top: 6px }
+.oodays span { position: relative; height: 18px }
+.oodays i { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 400 var(--fs-micro)/18px var(--font-sans); color: var(--ink-muted) }
+.oodays:not(.few) span:last-child i { left: auto; right: 0; transform: none }
+.ookey { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0 }
+.ookey span { display: inline-flex; align-items: center; gap: 6px }
+.ookey .oobar { width: 12px; height: 12px }
+.ookey .oonorm { width: 18px }
+.ooday-says { min-height: 200px; padding-left: 20px; border-left: 1px solid var(--hairline) }
+.ooday-says h3 { margin: 0 0 4px; font: 600 var(--fs-body)/1.4 var(--font-sans) }
+.ooday-says ul { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none }
+.ooday-says li { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 6px; font-size: var(--fs-small) }
+.ooday-says li>span>.small { display: block }
+@media (max-width: 720px) {
+  .oorow { grid-template-columns: minmax(0, 1fr); gap: 16px }
+  .ooday-says { min-height: 230px; padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--hairline) }
+}
 .tstrip { margin-top: 18px; border-top: 1px solid var(--hairline); padding-top: 8px }
 .tshead { display: flex; justify-content: space-between; align-items: baseline }
 .tshead h2 { font-family: var(--font-display); font-variant-numeric: lining-nums; font-size: var(--fs-lead); margin: 0; padding: 0; border: 0 }
