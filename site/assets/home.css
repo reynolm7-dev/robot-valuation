@@ -1,102 +1,70 @@
-/* The home page only. Shared pieces (buttons, sections, rows, status, steps) are in site.css; the connection drawings
-   are in connect.css. The painting is the page's one bold thing, so everything under it stays quiet. */
+/* The home page only. Shared pieces (buttons, sections, rows, levels, steps) are in site.css.
+   The page tells one problem from the demo factory, Cell 3's stops, from the floor to the finished job. Its one bold thing
+   is the four readings drawn under each other, so everything round them stays quiet. Headings here are the plain bold sans:
+   the page speaks like a colleague on the floor. */
+.hm h1,.hm h2,.hm h3{font-family:var(--font-sans);font-weight:700;letter-spacing:-.018em}
+.hm h1{max-width:11.5em;font-size:clamp(38px,4.3vw,60px);line-height:1.04;letter-spacing:-.028em}
+.hm h2{max-width:20em;font-size:clamp(29px,3.1vw,42px);line-height:1.1}
+.hm h3{font-size:21px;line-height:1.25;letter-spacing:-.01em}
 
-/* The painting fills the band behind the words. A parchment veil on the left keeps the words clear of the dragon: it holds
-   until 44% of the window and then thins out, and --words is the room from the page's left edge to that point, so small
-   text never runs on to the painting. The band is parchment in both themes (data-theme="porcelain" on it), because the
-   painting is. */
-.hm-ren{position:relative;display:flex;align-items:flex-start;min-height:clamp(600px,50vw,880px);overflow:hidden}
-.hm-ren .wrap{position:relative;z-index:1;padding-block:96px 104px}
-.hm-ren h1{max-width:8em;font-size:clamp(46px,6.2vw,84px);line-height:1;letter-spacing:-.012em}
-.hm-ren{--words:max(340px,44vw - max(var(--gutter),(100vw - var(--measure))/2))}
-.hm-ren .lede{max-width:min(28em,var(--words))}
-.hm-ren .note{max-width:var(--words);margin-top:18px}
-.hm-paint{position:absolute;inset:0}
-.hm-paint img{width:100%;height:100%;object-fit:cover;object-position:right bottom}
-.hm-paint::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(244,236,219,.96) 0,rgba(244,236,219,.94) 44%,rgba(244,236,219,.5) 54%,rgba(244,236,219,0) 66%);pointer-events:none}
-.hm-paint figcaption{position:absolute;right:16px;bottom:12px;z-index:1;padding:3px 8px;background:rgba(244,236,219,.95);color:var(--ink-muted);font-size:13px;line-height:1.4}
-@media (max-width:860px){
-  .hm-ren{--words:none;display:block;min-height:0}
-  .hm-ren .lede{max-width:33em}
-  .hm-ren .wrap{padding-block:44px 48px}
-  .hm-paint{position:relative;inset:auto}
-  .hm-paint img{height:auto}
-  .hm-paint::after{display:none}
-  .hm-paint figcaption{position:static;padding:8px var(--gutter) 10px;background:none}
-}
-
-/* The morning briefing, printed: a slip of paper in both themes. */
-.hm-brief{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:56px;align-items:center}
-.hm-brief h2{max-width:10em;font-size:clamp(34px,4.6vw,56px);line-height:1.05}
-.hm-slip{position:relative;padding:28px 30px 22px;background:var(--surface);transform:rotate(1.2deg);box-shadow:0 0 0 1px var(--hairline),0 20px 40px -26px rgba(47,37,30,.5)}
-.hm-slip::before{content:"";position:absolute;left:0;right:0;top:-9px;height:10px;background:radial-gradient(circle at 6px 0,transparent 5px,var(--surface) 5.5px) 0 0/12px 10px repeat-x}
-.hm-stamp{position:absolute;top:24px;right:24px;padding:4px 9px;border:2px solid var(--ink-muted);border-radius:3px;color:var(--ink-muted);font:600 14px/1.2 var(--font-sans);transform:rotate(-5deg)}
-.hm-slip header{padding-bottom:12px;border-bottom:2px solid var(--ink)}
-.hm-slip header p{color:var(--ink-muted);font-size:15px;line-height:1.3}
-.hm-slip h3{font-size:30px}
-.hm-tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--hairline)}
-.hm-tally div{padding:14px 12px 12px 0}
-.hm-tally div + div{padding-left:16px;border-left:1px solid var(--hairline)}
-.hm-tally b{display:block;font:600 36px/1 var(--font-display);font-variant-numeric:lining-nums tabular-nums}
-.hm-tally .up b{color:var(--verified)}
-.hm-tally span{display:block;margin-top:6px;color:var(--ink-muted);font-size:14px;line-height:1.3}
-.hm-slip h4{margin:16px 0 2px;color:var(--ink-muted);font:600 15px/1.3 var(--font-sans)}
-.hm-todo{list-style:none;padding:0}
-.hm-todo li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:12px;align-items:start;padding:11px 0;border-top:1px solid var(--hairline)}
-.hm-todo li:first-child{border-top:0}
-.hm-box{width:16px;height:16px;margin-top:4px;border:1.5px solid var(--ink)}
-.hm-todo strong{display:block;line-height:1.35}
-.hm-todo p{margin-top:2px;color:var(--ink-muted);font-size:15px;line-height:1.4}
-.hm-todo em{margin-top:1px;padding:5px 9px;border:1px solid var(--rule-strong);border-radius:4px;font:600 14px/1.1 var(--font-sans);white-space:nowrap}
-.hm-todo .act em{border-color:var(--ink);background:var(--ink);color:var(--surface)}
-.hm-slip footer{display:flex;justify-content:space-between;gap:12px;margin-top:12px;padding-top:10px;border-top:2px solid var(--ink);color:var(--ink-muted);font-size:14px}
-
-/* From a reading to a job done: a real sequence, so it is numbered. */
-.hm-flow{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:44px;padding:0;border-top:1px solid var(--rule-strong)}
-.hm-flow li{padding:20px 24px 4px 0}
-.hm-flow li + li{padding-left:24px;border-left:1px solid var(--hairline)}
-.hm-flow h3{display:flex;gap:10px;font-size:25px}
-.hm-flow h3 span{color:var(--ink-muted)}
-.hm-flow p{margin-top:8px;color:var(--ink-muted);font-size:16px;line-height:1.5}
-.hm-flow q{display:block;margin-top:14px;font:italic 500 20px/1.3 var(--font-display);font-variant-numeric:lining-nums;quotes:none}
-
-/* Arms today, the others next. */
-.hm-kinds{list-style:none;display:grid;grid-template-columns:1.25fr 1fr 1fr;margin-top:40px;padding:0}
-.hm-kinds li{display:flex;flex-direction:column;align-items:flex-start;padding:0 24px 4px 0}
-.hm-kinds li + li{padding-left:24px;border-left:1px solid var(--hairline)}
-.hm-kinds img{align-self:center;width:100%;height:230px;margin-bottom:18px;object-fit:contain}
-.hm-kinds h3{margin-top:10px}
-.hm-kinds p{margin-top:4px;color:var(--ink-muted);font-size:16px;line-height:1.5}
-
-/* Connections, and the trial beside the factory floor. */
-.hm-half{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px 64px;align-items:start}
-.hm-half .rows{margin-top:32px}
-.hm-floor{margin-top:72px}
+/* The floor stands right of the words and runs off the page's edge. It is parchment in both themes, as the picture is. */
+.hm-open{position:relative;overflow:hidden;min-height:clamp(600px,50vw,740px);display:flex;align-items:center}
+.hm-open .wrap{position:relative;z-index:1;padding-block:56px 72px}
+.hm-open .wrap > *{max-width:min(520px,42vw)}
+.hm-floor{position:absolute;left:max(47vw,50vw - 40px);top:50%;width:1080px;transform:translateY(-50%)}
 .hm-floor img{width:100%}
-.hm-floor figcaption{margin-top:8px;color:var(--ink-muted);font-size:14px}
+/* Over the bench of Cell 3, in shares of the picture, with a line down to the robot. */
+.hm-flag{position:absolute;left:24.4%;top:38%;display:grid;gap:1px;padding:8px 13px;background:var(--surface);box-shadow:0 0 0 1px var(--rule-strong);font-size:16px;line-height:1.35;white-space:nowrap;transform:translate(-50%,-100%)}
+.hm-flag::after{content:"";position:absolute;left:50%;top:100%;height:22px;border-left:2px solid var(--flagged)}
+
+/* The stops: one row each, one scale, all ending at the same moment. */
+.hm-traces{margin-top:44px}
+.hm-stops{list-style:none;padding:0;border-top:1px solid var(--rule-strong)}
+.hm-stops li,.hm-axis{display:grid;grid-template-columns:150px minmax(0,1fr) 190px;gap:0 28px}
+.hm-stops li{align-items:end;border-bottom:1px solid var(--hairline)}
+.hm-stops b,.hm-stops li > span{padding-bottom:12px;line-height:1.35}
+.hm-stops li > span{color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.hm-stops svg{width:100%;height:92px;padding-top:12px;overflow:visible;border-right:2px solid var(--flagged)}
+.hm-stops path{fill:none;vector-effect:non-scaling-stroke}
+.hm-stops .base{stroke:var(--rule-strong);stroke-width:1}
+.hm-stops .amps{stroke:var(--brass);stroke-width:2.5;stroke-linejoin:round}
+.hm-axis{padding-top:10px;font-size:15px}
+.hm-axis span:first-child{grid-column:2;grid-row:1;color:var(--ink-muted)}
+.hm-axis .lvl{grid-column:2;grid-row:1;justify-self:end}
+.hm-traces figcaption{margin-top:18px;color:var(--ink-muted);font-size:15px}
+
+/* The job, and what happens to it. */
+.hm-half{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:44px 64px;align-items:start}
+.hm-job{padding:26px 30px 12px;border-radius:8px;background:var(--surface);box-shadow:0 0 0 1px var(--rule-strong)}
+.hm-where{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;color:var(--ink-muted)}
+.hm-job h3{margin-top:10px;font-size:27px;line-height:1.18}
+.hm-job dl{margin-top:20px}
+.hm-job dl > div{padding:14px 0;border-top:1px solid var(--hairline)}
+.hm-job dt{font-weight:600}
+.hm-job dd{color:var(--ink-muted)}
+.hm-next{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 40px;margin-top:64px;padding:0}
+.hm-next li{padding-top:16px;border-top:1px solid var(--rule-strong)}
+.hm-next p{margin-top:6px;color:var(--ink-muted)}
+
+.hm-track{margin-top:44px}
+.hm .track b{font:700 24px/1.15 var(--font-sans);letter-spacing:-.012em}
+.hm-credit{margin-top:44px;font-size:14px}
 
 @media (max-width:860px){
-  .hm-brief,.hm-half{grid-template-columns:minmax(0,1fr);gap:44px}
-  .hm-slip{padding:22px 18px 18px;transform:none}
-  .hm-flow{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .hm-flow li:nth-child(3){padding-left:0;border-left:0}
-  .hm-flow li:nth-child(n+3){margin-top:20px;border-top:1px solid var(--hairline)}
-  .hm-kinds{grid-template-columns:minmax(0,1fr);gap:36px}
-  .hm-kinds li,.hm-kinds li + li{padding:0;border:0}
+  .hm-open{display:block;min-height:0}
+  .hm-open .wrap{padding-block:40px 8px}
+  .hm-open .wrap > *{max-width:34em}
+  /* Closer in on Cell 3: the picture is wider than the phone and its right side runs off. */
+  .hm-floor{position:relative;left:-4vw;top:auto;width:175vw;transform:none}
+  .hm-flag{top:36%;font-size:15px}
+  .hm-half{grid-template-columns:minmax(0,1fr)}
+  .hm-job{padding:20px 20px 8px}
+  .hm-next{grid-template-columns:minmax(0,1fr);margin-top:44px}
 }
-@media (max-width:600px){
-  .hm-stamp{position:static;display:inline-block;margin-bottom:12px;transform:none}
-  .hm-tally b{font-size:28px}
-  .hm-tally div + div{padding-left:10px}
-  .hm-todo li{grid-template-columns:16px minmax(0,1fr)}
-  .hm-todo em{grid-column:2;justify-self:start}
-  .hm-flow{grid-template-columns:minmax(0,1fr)}
-  .hm-flow li,.hm-flow li + li{margin-top:0;padding:20px 0;border-left:0}
-  .hm-flow li + li{border-top:1px solid var(--hairline)}
-}
-
-/* One entrance: the slip feeds in once. Nothing else on the page moves by itself. */
-@media (prefers-reduced-motion:no-preference){
-  .hm-slip{animation:hmFeed .9s cubic-bezier(.2,.7,.2,1) .15s both}
-  @keyframes hmFeed{from{transform:translateY(-28px) rotate(1.2deg);opacity:0}}
+@media (max-width:700px){
+  .hm-stops li{grid-template-columns:minmax(0,1fr) auto;gap:0 16px;padding-top:12px}
+  .hm-stops b,.hm-stops li > span{padding:0}
+  .hm-stops svg{grid-area:2/1/auto/-1;height:76px}
+  .hm-axis{grid-template-columns:minmax(0,1fr)}
+  .hm-axis span:first-child,.hm-axis .lvl{grid-column:1}
 }

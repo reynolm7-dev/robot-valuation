@@ -1,11 +1,11 @@
-// Makes the 1200 x 630 link-preview cards from the paintings in site/img/still.
+// Makes the 1200 x 630 link-preview cards from the pictures in site/img/still.
 // The build (tools/build-site.mjs) uses site/img/share/<page>.jpg when a page has one, and img/share.jpg otherwise.
 // Run from the repo root: node tools/make-share-cards.cjs   (needs Playwright)
 const { chromium } = require('playwright');
 const { dataUri, shoot, svg } = require('./brand-files.cjs');
 // file, headline, line, painting, which part of it shows
 const CARDS = [
-  ['share', 'The renaissance of manufacturing.', 'Your robots, briefed before the shift starts.', 'hero-saint-george', '100% 50%'],
+  ['share', 'Know which robot needs you, and why.', 'Halberd reads the robot arms on your floor and gives your team one job to approve.', 'home-floor', '0% 50%'],
   ['share/monitoring-sample-report', 'A sample robot health report', 'Joint currents, cycle time, stops and uptime.', 'signin-saint-george', '50% 88%'],
 ];
 const css = `body{background:#F4ECDB;color:#2F251E;font-family:"Source Sans 3"}
