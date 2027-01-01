@@ -16,12 +16,12 @@ insert into public.monitor_site_members (site_id, user_id, added_at) values
   ('00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-0000000000c2', now() - interval '2 days'),
   ('00000000-0000-0000-0000-00000000c002', '00000000-0000-0000-0000-0000000000c4', now() - interval '1 day'),
   ('00000000-0000-0000-0000-00000000c002', '00000000-0000-0000-0000-0000000000c3', now() - interval '9 days');
-update public.monitor_site_members set role = null, approve_limit = null where site_id::text like '%c00_';
+update public.monitor_site_members set role = null, approve_limit = null where site_id::text like '00000000-0000-0000-0000-00000000c00_';
 \ir ../team.sql
 set client_min_messages = warning;
 do $$ declare r text; begin
   select string_agg(right(user_id::text, 2) || ':' || role || ':' || coalesce(approve_limit::text, '-'), ' ' order by user_id) into r
-    from public.monitor_site_members where site_id::text like '%c00_';
+    from public.monitor_site_members where site_id::text like '00000000-0000-0000-0000-00000000c00_';
   assert r = 'c1:manager:- c2:owner:- c3:owner:- c4:manager:-', r;
   -- Someone staff add later is a manager; the first person on a site is its owner.
   insert into public.monitor_site_members (site_id, user_id) values ('00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-0000000000c5');
@@ -58,7 +58,7 @@ end $$;
 reset role; select set_config('request.jwt.claim.sub', '', false);
 do $$ begin
   assert (select count(*) from public.monitor_site_members where site_id = '00000000-0000-0000-0000-00000000c002') = 0, 'nobody left';
-  delete from public.monitor_sites where id::text like '%c00_';
+  delete from public.monitor_sites where id::text like '00000000-0000-0000-0000-00000000c00_';
 end $$;
 
 set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', false);
