@@ -28,3 +28,14 @@
 - Dashboards and measures are records (`dashboard`, `measure-def`); a real site without the records table doesn't show
   those tabs.
 - The weekly note is text to copy. Halberd sends nothing.
+
+## Output by day, on Site's Overview
+
+`site/app/overview-output.js`, check `tools/checks/pages/output.cjs`.
+
+- The 7 day sum must say what the figure at the top of the page says: both are `daily()`'s days that ran. The normal day comes
+  from the 14 day call on every span, or the line would move as the span is changed.
+- It is one slider, not 28 buttons: one tab stop, arrow keys, and a day's words in `aria-valuetext`. Pointing looks, pressing keeps.
+- `.ovout` is left out of `frameSections()`. A new section with its own heading row needs that, or the heading is wrapped and the row stacks.
+- The step beside an urgent item (`.nyact`) is only for steps that are a button. One that is a link would repeat what the row opens.
+- Its code loads when the section is first on the screen, as start-up code is at its ceiling. A check scrolls to `#ovOut` first.

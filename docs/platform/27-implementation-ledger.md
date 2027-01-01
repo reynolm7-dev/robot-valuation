@@ -504,7 +504,7 @@ Tools, fixtures and overtime are not counted. No real factory has used it.
 Found on the way: the Safety trend drew a stop on the day before when it fell after the hour of the last reading. Each bar is now a day on the
 site's calendar (`site/app/command-pages.js`, checked in `tools/checks/trial-site.cjs`).
 
-## Slice 24: buying (1 January 2027, built, not live)
+## Slice 24: buying (1 January 2027)
 
 Source: plan 06, version 1.0.
 
@@ -522,7 +522,7 @@ Faults closed: a supplier could be swapped after the yes; a delivery was saved i
 
 Gaps: Halberd sends nothing to a supplier, and no supplier signs in. Budgets, committed cost and matching invoices are not built. An exchange rate
 is typed in. Use before this has no batch, so its trace stops there. Price on a request stays readable by every member. No real factory or supplier
-has used it. The live database does not have it yet.
+has used it. On the live database since 1 January 2027.
 
 ## Next step
 

@@ -50,7 +50,8 @@ let bad = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console.log(`${c 
   const q = await open('1'), was = await counts(q); await go(q, 'today'); const li = q.locator('.todo li').filter({ hasText: find }).first();
   await li.locator('.nstep').click(); await q.locator('dialog [data-answer=wrong]').click(); await q.locator('dialog input[name=cause]').fill('We tested the stop'); await q.locator('dialog [type=submit]').click(); await q.waitForTimeout(900);
   ok(n(await counts(q)) === n(was) - 1, 'answered "not a problem": Today drops it', `${was} / ${await counts(q)}`);
-  await q.reload(); await q.waitForSelector('#page h1'); await q.waitForTimeout(1200); await go(q, 'overview'); ok(!(await q.locator('#ovMargin').innerText()).includes(find) && await q.locator(`#ovMargin [data-pick="${SHOP}"]`).count() === 0, 'the Overview stays without it after a reload');
+  await q.reload(); await q.waitForSelector('#page h1'); await go(q, 'overview'); await whole(q); await q.waitForFunction(() => document.querySelector('#ovMargin [data-inbox]') && !document.querySelector('#page [data-sofar], #page [data-redraw]'), null, { timeout: 20000 });   // until then it says "so far"
+  ok(!(await q.locator('#ovMargin').innerText()).includes(find) && await q.locator(`#ovMargin [data-pick="${SHOP}"]`).count() === 0, 'the Overview stays without it after a reload');
   // Every way of saying no on Tasks takes the item off the list and the count.
   const t = await open('1'); await go(t, 'tasks');
   let dis = 0, no = 0; for (const r of (await t.locator('section[aria-labelledby=wkAction] .ib-row').all()).slice(0, 8)) { const full = await show(t, r); dis += await full.locator('[data-dismiss]').count(); no += await full.locator('[data-no]').count(); } ok(dis === 0 && no > 0, 'only a suggestion can be dismissed; a listed problem stays until it is answered');

@@ -313,7 +313,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
 // Runs after each render and whenever a page fills in a part later (the line summary, traced parts, a robot tab).
 export function frameSections(root = $('page')) {
   const parents = new Set([...root.querySelectorAll('h2')].map(h => h.parentElement)
-    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead, .ax, .v-sec, .v-side, .tstrip, .nymargin, .ib-panel')));
+    .filter(p => !p.closest('.win, .fpanel, .vpanel, .panel, .authcard, .outliner, .choices, .tip, .tvtile, .sechead, .ax, .v-sec, .v-side, .tstrip, .ovout, .nymargin, .ib-panel')));
   for (const p of parents) {
     let win = null;
     for (const el of [...p.children]) {

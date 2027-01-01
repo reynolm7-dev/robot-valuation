@@ -381,6 +381,19 @@ ${full('#/financials', 'Financials')}` };
 // The panel's chart and the demo's controls load when a robot is first picked, so the Overview starts without them.
 let late = null;
 const loadLate = () => late ? Promise.resolve() : Promise.all([import('./profile.js'), import('./sim-panel.js')]).then(([a, b]) => { late = { historyChart: a.historyChart, mountSim: b.mountSim, unmountSim: b.unmountSim }; }).catch(() => {});
+// Output by day, under the floor. Its code loads when that part of the page is first on the screen (start-up code is at its ceiling);
+// after that it is drawn with the page.
+let outputCode = null;
+function drawOutput({ all, lines, near, tz, log }) {
+  const draw = () => { const el = document.getElementById('ovOut'); if (!el) return; const D = daily(all, 28), fh = all.fleet?.hours || [];
+    const read = (a, b) => H.state.robots.some(r => r.hours.some(h => { const t = Date.parse(h.periodFrom) / 1000; return t >= a && t < b && h.summary; })) || fh.some(h => h.from >= a && h.from < b);
+    const since = Math.min(...H.state.robots.map(r => r.hours[0] ? Date.parse(r.hours[0].periodFrom) / 1000 : Infinity), ...(fh.length ? [fh[0].from] : []));
+    outputCode.outputInto(el, { days: outputCode.outputDays(D, near, { lines, read, since }), unit: D.unit, lines, tz, log }); };
+  if (outputCode) return draw();
+  const el = document.getElementById('ovOut'), seen = new IntersectionObserver(on => { if (!on.some(x => x.isIntersecting)) return; seen.disconnect();
+    import('./overview-output.js').then(m => { outputCode = m; draw(); }).catch(() => el.remove()); });
+  seen.observe(el);
+}
 function overviewPage() {
   const { state } = H;
   if (!state.robots.length && !state.data.fleet) return H.home();
@@ -429,8 +442,9 @@ function overviewPage() {
     const top = new Set(issues.map(i => issueKey(i.id)));
     const row = i => { const body = `${SEV[i.sev] ? mkSvg(i.sev) : '<span></span>'}<span><b>${esc(i.name || i.title)}</b>${i.name ? `<span>${esc(i.title)}</span>` : ''}<span class="small muted">${esc(i.checking || i.task ? (i.fact || '').replace(/\.$/, '') : i.fact || '')}${i.checking ? '. Halberd is checking the repair' : i.task ? `. ${i.owner ? `With ${esc(i.owner)}` : 'Task open, no owner yet'}` : ''}</span></span>${SEV[i.sev] ? `<span class="vh">, ${SEV[i.sev]}</span>` : ''}`;
       const at = __WORKSPACES__ ? ` data-item="${esc(i.id)}"` : '';
+      const step = __WORKSPACES__ && B.action.includes(i) ? nextStep(i) : null, act = step?.do && !step.href ? `<div class="nyact">${stepHtml(step, i.id, { quiet: true, more: false })}</div>` : '';
       return i.source === 'fixed' ? `<li class="nyfixed"${at}><span><b>${esc(i.title)}</b><span class="small muted">${esc(i.fact)}</span></span><button type="button" class="secondary nyclose" data-closetask="${esc(i.task.id)}">Close task</button></li>`
-        : i.check && top.has(i.id) ? `<li${at}><button type="button" class="nyi" data-pick="${esc(i.subject)}">${body}</button></li>` : `<li${at}><a class="nyi" href="${esc(i.href || '#/tasks')}">${body}</a></li>`; };
+        : i.check && top.has(i.id) ? `<li${at}><button type="button" class="nyi" data-pick="${esc(i.subject)}">${body}</button>${act}</li>` : `<li${at}><a class="nyi" href="${esc(i.href || '#/tasks')}">${body}</a>${act}</li>`; };
     // The first six are shown, the most urgent first; the rest with one press.
     const main = [...B.action, ...B.review], few = __WORKSPACES__ ? five.filter(i => !B.approval.includes(i)) : ovView.more || main.length <= 7 ? main : main.slice(0, 6), rest = main.length - few.length;
     const part = (w, list) => list.length ? `<h3 class="nyh">${w}</h3><ul class="nylist">${list.map(row).join('')}</ul>` : '';
@@ -503,8 +517,9 @@ ${r.kind !== 'machine' ? '<div id="ovSim" class="fpsim"></div>' : ''}
   H.page(`${top.head}
 <div class="floorhome${ovView.panel && ovView.sel ? ' paneled' : ''}" id="ovHome"><div class="floorcol">${top.floor}<div class="floorbox${ovView.fadeIn ? ' lensin' : ''}${ovView.planIn ? ' planin' : ''}${planOn ? ' planning' : ''}" id="ovFloor">${floorSvg}${cardHtml()}${insetHtml()}</div>
 ${!planOn && L.key ? `<p class="small floornote">${L.key}</p>` : ''}${planOn ? `<p class="small muted floornote">The floor as a drawing, with the width of each area in the front row${layout.own ? '' : ', as Halberd drew it from your equipment list: draw your own floor plan on <a href="#/map">Map</a> for its real sizes'}. Drag a robot to another area to propose a move.</p>` : floorAbout(layout)}
-${dayStrip(log, end, tz)}</div>
+${__WORKSPACES__ && !planOn ? '<section class="ovout" id="ovOut" aria-label="Output by day"></section>' : ''}${dayStrip(log, end, tz)}</div>
 <div class="nymargin" id="ovMargin" role="region" aria-label="Needs you and details" aria-live="polite">${ovView.panel && ovView.sel ? panelHtml() : marginHtml()}</div></div>`, 'overview', 'wide', '#ovFloor');
+  if (__WORKSPACES__ && !planOn) drawOutput({ all, lines: lines.length > 0, near: D, tz, log });
   const fsvg = fitFloor(document.getElementById('ovFloor'), drawFloor, size);
   // Redraw the selection, the card and the margin in place (the floor itself does not change).
   const items = () => [...document.querySelectorAll('#ovFloor .fv-item')];
@@ -558,6 +573,8 @@ ${dayStrip(log, end, tz)}</div>
     document.querySelectorAll('#ovMargin [data-pick]').forEach(b => b.onclick = () => pick(b.dataset.pick));
     const more = document.getElementById('ovMore'); if (more) more.onclick = () => { const n = document.querySelectorAll('#ovMargin .nyi').length; ovView.more = true; paint(); document.querySelectorAll('#ovMargin .nyi')[n]?.focus({ preventScroll: true }); };
     document.querySelectorAll('#ovHome button[data-next]').forEach(b => b.onclick = () => doStep(b));
+    // The same step without opening the item first: the item as it stands at the press.
+    document.querySelectorAll('#ovMargin .nyact button').forEach(b => b.onclick = async () => { const id = b.dataset.item; if (await pressStep(findItem(siteInbox(kit), id), b, redrawn)) (document.querySelector(`#ovMargin li[data-item="${CSS.escape(id)}"] :is(button, a)`) || document.querySelector('#ovMargin h2'))?.focus({ preventScroll: true }); });
     const x = document.getElementById('ovCardX'); if (x) x.onclick = () => pick(null);
     const w = document.getElementById('ovCardWhy'); if (w) w.onclick = openPanel;
     const px = document.getElementById('ovPanelX'); if (px) px.onclick = closePanel;

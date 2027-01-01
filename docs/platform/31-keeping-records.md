@@ -29,8 +29,7 @@ Not proven: the live project with a real member signed in, a slow connection to 
 1. Check that these functions on the live database still match their files. They were put there on 1 January 2027 and matched:
    - `supabase/records.sql`: `monitor_record_most`, `monitor_save_record`, `monitor_read_records`
    - `supabase/activity.sql`: `monitor_activity_gate`, `monitor_log_activity`
-
-   - `supabase/buying.sql`, with the newest `records.sql` and `team.sql` before it. **Not yet on the live database: run it before the switch**, or goods in can't be saved.
+   - `supabase/buying.sql`, and the newest `monitor_list_records` and `monitor_team_records` (`team.sql`)
 
    The live site doesn't call the new function until the next step is done.
 2. In `.github/workflows/pages.yml`, give the `build` job this setting, above its `steps`, and change nothing else. The checks read it too, so they expect what was built. `test.yml` already runs every check both ways.
