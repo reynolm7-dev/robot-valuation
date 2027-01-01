@@ -11,13 +11,17 @@ permissions:
   contents: read
 
 jobs:
-  # The browser checks, shared between six machines so they finish together.
+  # The browser checks, shared between six machines so they finish together. All of them run twice: as the live site is built, and
+  # with record keeping on for real sites (docs/platform/31-keeping-records.md), so the switch is known to work before it is used.
   checks:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         share: [1, 2, 3, 4, 5, 6]
+        keeps: ['0', '1']
+    env:
+      HALBERD_KEEPS: ${{ matrix.keeps }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

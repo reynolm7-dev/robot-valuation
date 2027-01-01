@@ -60,12 +60,12 @@ const items = p => p.evaluate(() => [...document.querySelectorAll('#page .ib-row
     await c.close(); }
 
   { const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await c.newPage(), asked = [];
-    p.on('request', r => { if (/monitor_(list|save)_record/.test(r.url())) asked.push(r.url()); });
+    p.on('request', r => { if (/monitor_(read|list|save)_record/.test(r.url())) asked.push(r.url()); });
     await signIn(c, await STAGES.settled());
     await p.goto(`${BASE}app/#/tasks`); await p.waitForSelector('#wkAction', { timeout: 20000 });
     await p.waitForFunction(() => performance.getEntriesByType('resource').some(r => /\/areas-/.test(r.name)), null, { timeout: 20000 }); await p.waitForTimeout(1500);
     const list = await items(p);
-    ok(!asked.length, 'a real site without records is not asked for them', asked[0]);
+    if (process.env.HALBERD_KEEPS === '1') ok(asked.length > 0, 'a real site that keeps records is asked for them'); else ok(!asked.length, 'a real site without records is not asked for them', asked[0]);
     ok(!list.some(i => /^(stock|quality|people|approvals):|demo/.test(i)), 'and shows no example', list.join());
     ok(await p.evaluate(() => performance.getEntriesByType('resource').every(r => !/\/examples-/.test(r.name))), 'nor loads the examples');
     console.log(`     it lists: ${list.join(', ') || 'nothing'}`);

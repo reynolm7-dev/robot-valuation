@@ -121,7 +121,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
   ok(/Roles aren't available yet/.test(await r.text()), 'real: no roles claimed where the database has none');
   await r.p.click('.subnav a[href="#/readers/machines"]'); await r.p.waitForSelector('#rdCnc');
   await r.p.click('.subnav a[href="#/readers/alerts"]'); await r.p.waitForSelector('#rdLimit');
-  ok(await r.p.locator('button[value="keep"]').count() === 0, 'real: nothing offers to keep what cannot be kept');
+  ok((await r.p.locator('button[value="keep"]').count() > 0) === (process.env.HALBERD_KEEPS === '1'), 'real: it offers to keep a limit only where records are kept');
   ok(!r.errs.filter(e => !/404/.test(e)).length, 'real: no errors', r.errs.slice(0, 3).join(' | ')); await r.c.close();
   r = await real(5 * 864e5, site.hours, 500);
   ok(/has sent no readings since/.test(await r.text()), 'real: long silence is said as silence', (await r.text()).slice(0, 300));

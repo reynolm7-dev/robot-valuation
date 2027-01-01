@@ -75,7 +75,7 @@ const marked = (p, k) => p.waitForSelector(`#tabs a[data-page="${k}"][aria-curre
       await p.goto(`${L}app/`); await p.waitForSelector('.ws-row'); ok(true, 'a customer who signs in for the first time gets the choice');
       for (const name of NAMES) { await p.goto(`${L}app/#/workspaces`); await p.waitForSelector('.ws-row'); await p.locator('.ws-row', { hasText: name }).first().click(); await p.waitForFunction(n => document.querySelector('#wsSwitch')?.textContent.includes(n) && !document.querySelector('.ws-row') && document.querySelector('#tabs [aria-current]'), name); const keys = [...new Set(await p.$$eval('#tabs a[data-page], #tabs .ws-under a', as => as.map(a => a.getAttribute('href').slice(2))))];
         for (const k of keys) { await p.evaluate(k => { location.hash = `#/${k}`; }, k); await p.waitForFunction(k => document.querySelector(`#tabs a[href="#/${k}"][aria-current]`) && document.querySelector('#page h1'), k).catch(() => {}); ok(await p.locator('#page h1:visible').count() === 1 && !await p.locator('#msg.bad').isVisible(), `a customer's ${name}: ${k} works`, await p.locator('#msg').innerText()); }
-        if (name === 'Work') ok(!keys.some(k => /stock|people|plan|quotes/.test(k)), 'and Work leaves out the pages this site cannot keep yet', keys.join()); }
+        if (name === 'Work') { const n = ['stock', 'people', 'plan', 'quotes'].filter(w => keys.some(k => k.includes(w))).length; if (process.env.HALBERD_KEEPS === '1') ok(n === 4, 'and Work has every page that keeps records', keys.join()); else ok(!n, 'and Work leaves out the pages this site cannot keep yet', keys.join()); } }
       await p.context().close(); }
 
     // The business overview says what the pages it comes from say, in every demo.

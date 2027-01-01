@@ -77,8 +77,8 @@ async function old(s, width) {
 async function site(b, width, stage) {
   const s = await open(b, width, stage), { p, tag } = s;
   await s.go('#/trial'); await p.locator('#page a[href="#/dashboards/pilot"]').count().then(n => ok(n === (stage === 'empty' ? 0 : 1), `${tag}: the trial page links to the pilot report`, n));
-  await s.go('#/dashboards'); await s.sound('opens on a real site');
-  ok(await p.locator('.da-reports').count() === 1 && await p.locator('.da-tabs a', { hasText: 'Measures' }).count() === 0, `${tag}: a real site shows the reports, and nothing it can't keep`);
+  const keeps = process.env.HALBERD_KEEPS === '1'; await s.go('#/dashboards'); await s.sound('opens on a real site'); if (keeps) { await s.go('#/dashboards/reports'); await s.sound('reports'); }
+  ok(await p.locator('.da-reports').count() === 1 && (await p.locator('.da-tabs a', { hasText: 'Measures' }).count() > 0) === keeps, `${tag}: a real site shows the reports, and measures of its own only when it keeps records`);
   await s.go('#/dashboards/pilot'); if (stage !== 'empty') await p.frameLocator('#daFrame').locator('h1').waitFor(); await s.sound('pilot report');
   const t = stage === 'empty' ? await p.innerText('#page') : await report(p); ok(SAYS[stage].test(t), `${tag}: the report says what this stage supports`, t.slice(0, 300));
   ok(!/per robot per month|per site per month|€250|€100 per/.test(t), `${tag}: no price of Halberd`);

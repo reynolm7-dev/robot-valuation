@@ -10,7 +10,7 @@ const ROOT = path.resolve(__dirname, '../../..'), DIR = 'dist-check-oldmenu';
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 
 (async () => {
-  const built = spawnSync(process.execPath, ['tools/build-site.mjs'], { cwd: ROOT, env: { ...process.env, HALBERD_OUT: DIR, HALBERD_WORKSPACES: '0' }, encoding: 'utf8' });
+  const built = spawnSync(process.execPath, ['tools/build-site.mjs'], { cwd: ROOT, env: { ...process.env, HALBERD_OUT: DIR, HALBERD_WORKSPACES: '0', HALBERD_KEEPS: '0' }, encoding: 'utf8' });
   if (built.status !== 0) { ok(false, 'the site builds with the switch off', built.stderr.slice(-600)); process.exit(1); }
   const js = dir => readdirSync(dir, { withFileTypes: true }).map(f => f.isDirectory() ? js(path.join(dir, f.name)) : /\.js$/.test(f.name) ? readFileSync(path.join(dir, f.name), 'utf8') : '').join('\n');
   ok(!/Where do you want to work/.test(js(path.join(ROOT, DIR, 'app'))), 'no workspaces in it');

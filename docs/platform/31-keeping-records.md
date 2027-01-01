@@ -31,13 +31,12 @@ Not proven: the live project with a real member signed in, a slow connection to 
    - `supabase/activity.sql`: `monitor_activity_gate`, `monitor_log_activity`
 
    The live site keeps working between this step and the next: it doesn't call the new function yet.
-2. In `.github/workflows/pages.yml`, give the build step this setting, and change nothing else:
+2. In `.github/workflows/pages.yml`, give the `build` job this setting, above its `steps`, and change nothing else. The checks read it too, so they expect what was built. `test.yml` already runs every check both ways.
    ```yaml
-   - run: node tools/build-site.mjs
-     env:
-       HALBERD_KEEPS: '1'
+   env:
+     HALBERD_KEEPS: '1'
    ```
-3. Push to `main`. The deploy stops by itself if a check fails. The whole set has been run once against a build with the setting on.
+3. Push to `main`. The deploy stops by itself if a check fails.
 4. Afterwards, signed in as the owner of a test site: add a material and receive some, reload, and see it there. Write a quote. Open People, Quality and Planning. Then ask the database how many records it has, and remove the test site.
 
 The switch is for every site at once.
