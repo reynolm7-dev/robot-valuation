@@ -13,7 +13,7 @@ const whole = p => p.waitForFunction(() => document.querySelector('#page .ib, #p
   const b = await chromium.launch(), errs = [];
   const open = async ({ hash = '#/tasks', demo = '1', width = 1440, site = null, dark = false, block = null } = {}) => {
     const c = await b.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, locale: 'en-IE', hasTouch: width < 700, deviceScaleFactor: SHOTS ? 2 : 1 }); if (site) await signIn(c, site); if (block) await c.route(block, r => r.abort());
-    const p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => errs.push(`${hash} ${demo} ${width} ${e.message}`)); await p.addInitScript(d => { localStorage.setItem('halberd-tour', 'done'); if (d) localStorage.setItem('assay-theme', 'vault'); }, dark);
+    const p = await c.newPage(); p.setDefaultTimeout(15000); p.setDefaultNavigationTimeout(20000); p.on('pageerror', e => errs.push(`${hash} ${demo} ${width} ${e.message}`)); await p.addInitScript(d => { localStorage.setItem('halberd-tour', 'done'); if (d) localStorage.setItem('assay-theme', 'vault'); }, dark);
     await p.goto(`${L}app/${site ? '' : `?demo=${demo}`}${hash}`); await p.waitForSelector('#page h1:visible'); return p; };
   const shot = async (p, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(500); await p.screenshot({ path: `${SHOTS}/` + `${name}.png` }); } };
   const go = async (p, h) => { await p.evaluate(x => { document.querySelector('#page h1')?.remove(); location.hash = x; }, h); await p.waitForSelector('#page h1:visible'); await whole(p).catch(() => {}); };

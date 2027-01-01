@@ -26,7 +26,7 @@ import { setSite } from './limit.js';
 import { kpi, kpis, kspark } from './kpi.js';
 export { mark };
 import { session, signIn, signUp, resetPassword, takeSessionFromUrl, setPassword, esc, when } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, saveSettings, saveList, saving } from './data.js';
+import { DEMOS, demoData, freshDemo, listSites, loadSite, saveSettings, saveList, saving } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, spanName, localHour, workedShift } from './engine/shifts.js';
 import { stopStory } from './engine/stops.js';
@@ -42,7 +42,7 @@ import { rateFactor } from './engine/sim.js';
 import { eventLog } from './engine/timeline.js';
 import { HEADLINE, tally, fleetTally, addTallies, headline, change, signedOff } from './engine/scorecard.js';
 import { TEMPLATES, describeRule, fireRules, newRuleId } from './engine/automations.js';
-import { machineLevel, machineNote, machineHref } from './machines-ui.js';
+import { machineLevel, machineNote, machineHref } from './machine-words.js';
 import { commandPages, agentKit, siteInbox } from './command.js';
 import { loadArt } from './art.js';
 import { findIn } from './agent.js';
@@ -466,11 +466,11 @@ addEventListener('beforeunload', e => { if (state.dirty || saving()) e.preventDe
 // ---- Start: signed in with no sites yet --------------------------------------------------------------------------------
 function startPage() {
   page(`<h1>Welcome to Halberd</h1>
-<p class="lead">Start planning a factory, or connect equipment at a site that is already operating.</p>
-<div class="choices"><div class="panel"><h2 class="plain">Plan a factory</h2><p>Build a persistent factory brief: product, demand, production process and operating assumptions. You can start before buying your first machine.</p><a class="btn" href="#/factories">Open Factory Workspaces</a></div>
-<div class="panel"><h2 class="plain">Connect an operating site</h2><p>Connect a Universal Robots arm. A small PC beside it reads the controller, and your first figures arrive within the hour.</p><a class="btn secondary" href="#/connect">Connect a robot</a></div>
-${__TEAM__ ? '<div class="panel"><h2 class="plain">Join a site</h2><p>Someone at your factory already uses Halberd. Ask an owner of the site for a code, then type it in.</p><a class="btn secondary" href="#/team/join">Join with a code</a></div>' : ''}
-<div class="panel"><h2 class="plain">Explore the demo</h2><p>See the monitoring dashboard using simulated factory data. No real factory is shown.</p><a class="btn secondary" href="?demo=1#/overview">Open the demo factory</a></div></div>`, '');
+<p class="lead">Connect your first robot. Five short steps, and the first figures arrive within the hour.</p>
+<p class="row"><a class="btn" href="#/connect">Connect a robot</a><a class="btn secondary" href="?demo=1#/overview">Look around the demo first</a></p>
+<h2>Something else</h2>
+<ul class="cnmine">${__TEAM__ ? '<li><span><b>Join a site</b><span class="small muted">Someone at your factory already uses Halberd. Ask an owner for a code.</span></span><a class="btn secondary small" href="#/team/join">Join with a code</a></li>' : ''}
+<li><span><b>Plan a factory</b><span class="small muted">Write down the product, the demand and the process before you buy a machine.</span></span><a class="btn secondary small" href="#/factories">Open factory plans</a></li></ul>`, '');
 }
 
 // ---- Home: what the site made today and what it is worth, what to do next with what it pays, what went well ---------
@@ -556,7 +556,9 @@ function drawAgain() {
 let areas = null, areasOf = null, areasIn = null, countOf = null, areasT = 0;   // areasIn: the site whose areas have loaded, or could not be; countOf: whose count is whole
 inboxRead.whole = () => !!state.data && countOf === state.data;
 const LISTS = /^#\/(overview|today|tasks|approvals|business)\b/;
-function askAreas() { clearTimeout(areasT); if (state.data && areasOf !== state.data) areasT = setTimeout(loadAreas, /^#\/(today|tasks|approvals)\b/.test(location.hash) ? 0 : 4000); }
+// The Overview shows the count as a figure, so on a computer it waits less; a phone's start stays inside its budget (budgets.cjs).
+const areasWait = () => /^#\/(today|tasks|approvals)\b/.test(location.hash) ? 0 : /^#\/overview\b/.test(location.hash) && matchMedia('(min-width: 900px)').matches ? 300 : 4000;
+function askAreas() { clearTimeout(areasT); if (state.data && areasOf !== state.data) areasT = setTimeout(loadAreas, areasWait()); }
 function loadAreas() {
   const data = state.data; areasOf = data;
   const all = () => { try { return JSON.stringify(siteInbox().counts); } catch { return ''; } };
@@ -758,10 +760,12 @@ const ART_ROUTES = new Set(['robots', 'robot', 'line', 'plan', 'machine', 'compa
 // Pages that work something out first give way if the user has moved on in the meantime.
 export const settle = () => still(yieldPaint());
 export class Moved extends Error {}
+// Not a fault: a press that drew while the page was being drawn again can let it out, and nobody needs to hear of it.
+for (const t of ['error', 'unhandledrejection']) addEventListener(t, e => (e.error || e.reason) instanceof Moved && e.preventDefault());
 // Most pages live in app-pages.js, fetched the first time one of them opens.
 const AP = name => async (...a) => (await still(import('./app-pages.js')))[name](...a);
 async function georgePage(a) { const { agentPage } = await still(import('./agent-page.js')); const kit = agentKit(); agentPage(AG, kit, a === 'new' ? 'new' : 'main'); waitingCount(kit); }
-const ROUTES = { 'site-data': async () => (await still(import('./site-data-page.js'))).siteDataPage(), team: async a => (await still(import('./team-page.js'))).teamPage(a), findings: () => findingsPage(), finding: id => findingPage(id), tasks: () => { const kit = agentKit(); return workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, box: siteInbox, busy }); }, agent: georgePage, george: georgePage, investigation: async id => { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: AP('analyticsPage'), ...CMD, today: homePage, notes: AP('notesPage'), money: AP('moneyPage'), scorecard: AP('scorecardPage'), rules: AP('rulesPage'), timeline: AP('timelinePage'), job: async (id, tab) => (await still(import('./job-page.js'))).jobPage(id, tab), explore: AP('explorePage'), home: to('#/overview'), jobs: AP('jobsPage'), apps: AP('appsPage'), shifts: AP('shiftsPage'), compare: () => { location.replace('#/explore'); }, tv: AP('tvPage'), why: AP('whyPage'), robots: AP('robotsPage'), robot: AP('robotPage'), line: AP('linePage'), plan: () => { location.replace('#/line'); }, weeks: AP('weeksRoute'), parts: AP('partsPage'), reports: AP('reportsPage'), report: AP('reportPage'), settings: AP('settingsPage'), connect: AP('connectPage'), connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: AP('accountPage'), factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id, demo: !!state.data?.demo, page, pageHead }), handover: AP('handoverPage'), journal: AP('weeksRoute'), history: AP('weeksRoute'), month: AP('monthPage'), trial: AP('trialPage'), dayone: AP('dayOnePage'), machine: AP('machineRoute'), system: () => systemPage({ page, pageHead, mark }), ...SPACE_ROUTES };
+const ROUTES = { 'site-data': async () => (await still(import('./site-data-page.js'))).siteDataPage(), team: async a => (await still(import('./team-page.js'))).teamPage(a), findings: () => findingsPage(), finding: id => findingPage(id), tasks: () => { const kit = agentKit(); return workPage({ state, page, pageHead, words, say, saveList, myName, kit, rows: kit.rows, box: siteInbox, busy }); }, agent: georgePage, george: georgePage, investigation: async id => { const { agentPage } = await import('./agent-page.js'); const kit = agentKit(); agentPage(AG, kit, id); waitingCount(kit); }, periods: AP('analyticsPage'), ...CMD, today: homePage, notes: AP('notesPage'), money: AP('moneyPage'), scorecard: AP('scorecardPage'), rules: AP('rulesPage'), timeline: AP('timelinePage'), job: async (id, tab) => (await still(import('./job-page.js'))).jobPage(id, tab), explore: AP('explorePage'), home: to('#/overview'), jobs: AP('jobsPage'), apps: AP('appsPage'), shifts: AP('shiftsPage'), compare: () => { location.replace('#/explore'); }, tv: AP('tvPage'), why: AP('whyPage'), robots: AP('robotsPage'), robot: AP('robotPage'), line: AP('linePage'), plan: () => { location.replace('#/line'); }, weeks: AP('weeksRoute'), parts: AP('partsPage'), reports: AP('reportsPage'), report: AP('reportPage'), settings: AP('settingsPage'), connect: async a => (await still(import('./connect-page.js'))).connectPage(a), connections: () => connectionsPage({ state, page, pageHead, words, say, ask }), account: AP('accountPage'), factories: id => factoryWorkspacePage({ root: $('page'), workspaceId: id, demo: !!state.data?.demo, page, pageHead }), handover: AP('handoverPage'), journal: AP('weeksRoute'), history: AP('weeksRoute'), month: AP('monthPage'), trial: AP('trialPage'), dayone: AP('dayOnePage'), machine: AP('machineRoute'), system: () => systemPage({ page, pageHead, mark }), ...SPACE_ROUTES };
 // Light and dark: the same switch as the website, remembered on this device (theme.js applies it before paint).
 function bindTheme() {
   const btn = $('themeBtn'), root = document.documentElement;
@@ -830,7 +834,7 @@ function navFor(name) {
   root.classList.toggle('navwide', pref === 'wide' || (pref !== 'narrow' && !floor));
   railLabel();
 }
-if (__WORKSPACES__) buildSpaces({ state, route, askGeorge, count: () => { if (state.data) waitingCount(); } }); else buildRail();
+if (__WORKSPACES__) inboxRead.tell = buildSpaces({ state, route, askGeorge, count: () => { if (state.data) waitingCount(); } }); else buildRail();
 
 // A page of modules.js, if this site can use it.
 const modulePage = name => { const m = moduleOf(name); return m && modulesFor(state.data).includes(m) && (async (...a) => (await still(m.load())).modulePage(...a)); };
@@ -904,6 +908,7 @@ export async function start() {
     pick.onchange = () => { location.href = `./?demo=${pick.value === 'shop' ? '1' : pick.value}${keepPage()}`; };
     page(`<h1>Demo factory</h1><p class="muted">Making six weeks of data for three robots and the machines around them…</p>${loadingHtml('Making the demo data')}`, 'home');
     await yieldPaint();
+    if (new URLSearchParams(location.search).has('fresh')) freshDemo(demoFactory);
     useData(demoData(demoFactory));
     startSim(true);
     if (signedIn) { try { state.sites = await listSites(); } catch {} fillPicker('demo'); }

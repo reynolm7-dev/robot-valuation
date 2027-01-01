@@ -691,7 +691,8 @@ export function siteInbox(kit = agentKit()) {
   const input = { issues: floorIssues(all, true), orders, lines, services: view.followups.filter(f => f.subject), suggestions: view.approval, work: H.work(), ...more, skip: H.closedProblems(), now: Math.floor(Date.now() / 1000) };
   const got = H.areas(input);
   const B = inbox({ ...input, ...got });
-  return { ...(__WORKSPACES__ ? withJobs(B, input.work) : B), view, orders, missed: got.missed || [] };
+  const whole = __WORKSPACES__ ? withJobs(B, input.work) : B; if (__WORKSPACES__) whole.counts.pages = got.countsByPage?.(whole);
+  return { ...whole, view, orders, missed: got.missed || [] };
 }
 // ---- The next step, as every page places it ------------------------------------------------------------------------
 // The one main step for a robot or machine, as its panels and record draw it. href: its full record.

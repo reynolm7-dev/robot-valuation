@@ -16,7 +16,7 @@
     { "id": "how", "text": "How it works", "href": "/how-it-works/" },
     { "id": "robots", "text": "Robots", "href": "/robots/" },
     { "id": "connections", "text": "Connections", "href": "/connections/" },
-    { "id": "demo", "text": "Demo", "href": "/app/?demo=1#/agent" },
+    { "id": "demo", "text": "Demo", "href": "/app/?demo=1#/overview" },
     { "id": "signin", "text": "Sign in", "href": "/app/" }
   ],
   "cta": { "id": "trial", "text": "Start a free trial", "href": "/trial/" },
@@ -34,7 +34,7 @@
       "title": "Try it",
       "links": [
         { "id": "trial", "text": "Free trial", "href": "/trial/" },
-        { "text": "Demo factory", "href": "/app/?demo=1#/agent" },
+        { "text": "Demo factory", "href": "/app/?demo=1#/overview" },
         { "text": "Sign in", "href": "/app/" }
       ]
     },

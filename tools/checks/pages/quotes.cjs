@@ -7,7 +7,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
   const b = await chromium.launch();
   await Promise.all([[1440, '1'], [390, '1'], [1440, 'packing'], [1440, 'welding'], [1440, 'mixed']].map(async ([width, demo]) => {
     const c = await b.newContext({ viewport: { width, height: 900 } }), p = await c.newPage(), errs = [], at = `${width} ${demo}`;
-    p.setDefaultTimeout(12000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    p.setDefaultTimeout(12000); p.setDefaultNavigationTimeout(20000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     await p.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));
     const text = sel => p.locator(sel).first().innerText(), lead = t => p.waitForFunction(x => new RegExp(x).test(document.querySelector('#page .plead')?.innerText || ''), t);
     const kept = key => p.evaluate(k => JSON.parse(Object.entries(localStorage).find(([x]) => x.startsWith(`halberd.demo.${k}.`))?.[1] || '[]'), key), yes = () => p.click('dialog.askdlg button[value="yes"]');

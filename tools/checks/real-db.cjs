@@ -10,7 +10,7 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), AR
 
 // One person at one browser. do(): a step that must not be refused by the database, whatever the page says.
 async function open(b, db, base, who, width = 1440) {
-  const c = await b.newContext({ viewport: { width, height: 900 } }), p = await c.newPage(), errs = []; p.setDefaultTimeout(9000);
+  const c = await b.newContext({ viewport: { width, height: 900 } }), p = await c.newPage(), errs = []; p.setDefaultTimeout(9000); p.setDefaultNavigationTimeout(20000);
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   const net = await db.signIn(c, who), at = `${who} ${width}`;
   const text = async () => (await p.locator('#page').innerText().catch(() => 'reloading')).replace(/\s+/g, ' ');

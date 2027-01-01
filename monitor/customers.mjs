@@ -102,13 +102,11 @@ export function changes(versions, names = {}) {
 export function demoCustomers({ now }) {
   const DAY = 86400, by = 'Halberd', iso = t => new Date(t * 1000).toISOString().slice(0, 10), at = now - 200 * DAY;
   const c = (id, name, names, terms) => ({ id, name, names, terms, joined: [], by, at, rev: 1 });
-  // Sent at midday: near midnight, a site's own day is not the day in UTC, and an order sent on its day would look late.
-  const noon = t => Math.floor(t / DAY) * DAY + DAY / 2;
-  const left = (n, name, customer, qty, ago, late) => ({ id: `past${n}`, name, customer, qty, due: iso(now - (ago + late) * DAY), sentAt: noon(now - ago * DAY), sentBy: by, by, at: noon(now - ago * DAY), rev: 1 });
+  const left = (n, name, customer, qty, ago, late) => ({ id: `past${n}`, name, customer, qty, due: iso(now - (ago + late) * DAY), sentAt: Math.floor(now - ago * DAY), sentBy: by, by, at: Math.floor(now - ago * DAY), rev: 1 });
   return {
     customer: [c('pumps', 'Example Pumps', ['Example Pumps', 'example pumps ltd'], 'Paid 30 days after delivery. They collect.'), c('valves', 'Example Valves', ['Example Valves'], '')],
     contact: [{ id: 'pumps1', customer: 'pumps', name: 'Example buyer', role: 'Purchasing', email: 'buyer@example.com', phone: '', by, at, rev: 1 }],
-    sent: [left(1, 'Pump housings', 'Example Pumps', 400, 24, -2), left(2, 'Bearing caps', 'Example Pumps', 250, 52, -1), left(3, 'Pump housings', 'Example Pumps', 400, 81, 3), left(4, 'Impeller plates', 'example pumps ltd', 150, 118, 0),
+    sent: [left(1, 'Pump housings', 'Example Pumps', 400, 24, -2), left(2, 'Bearing caps', 'Example Pumps', 250, 52, -1), left(3, 'Pump housings', 'Example Pumps', 400, 81, 3), left(4, 'Impeller plates', 'example pumps ltd', 150, 118, -1),
       left(5, 'Pump housings', 'example pumps ltd', 350, 160, -4), left(6, 'Bearing caps', 'example pumps ltd', 200, 205, -1), left(7, 'Valve bodies', 'Example Valves', 300, 40, -1), left(8, 'Valve bodies', 'Example Valves', 300, 95, 2)],
   };
 }

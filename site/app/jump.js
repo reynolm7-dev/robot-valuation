@@ -1,7 +1,7 @@
 // Jump to: find a robot, an area, a page, a note or an action by name, or ask George. Arrows to choose, Enter to go. app.js loads this when
 // it is first opened, from the header's button, / or Ctrl+K, so it isn't in what every visit starts with.
 import { $, state, nameOf, isoDay, notesOf, subjectName, subjectLink, askGeorge } from './app.js';
-import { machineHref } from './machines-ui.js';
+import { machineHref } from './machine-words.js';
 import { WORKSPACES, menuOf } from './workspaces.js';
 import { findIn } from './agent.js';
 import { esc } from './api.js';

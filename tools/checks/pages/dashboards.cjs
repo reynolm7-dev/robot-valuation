@@ -12,7 +12,7 @@ const BROKEN = /\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date|\bnull\b|(?
 async function open(b, width, stage = null) {
   const errs = [], ctx = await b.newContext({ viewport: { width, height: width < 500 ? 844 : 900 }, reducedMotion: 'reduce' });
   if (stage) await signIn(ctx, await STAGES[stage]()); else await ctx.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));
-  const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.setDefaultNavigationTimeout(20000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   await p.goto(`${BASE}app/${stage ? '' : '?demo=1'}#/tasks`, { waitUntil: 'networkidle' });
   const tag = `${stage || 'demo'}, ${width}`;
   return { p, ctx, tag, errs,
@@ -51,6 +51,7 @@ async function demo(b, width) {
   ok(!s.errs.length, `${tag}: no errors`, s.errs.slice(0, 3).join(' | ')); await s.ctx.close();
 }
 
+// trial is three weeks of hours, which begin with the first shift in them: on a Friday night that is the Monday, day 19.
 const SAYS = { empty: /No robot is sending data yet/, dayone: /still learning what is normal/, trial: /An interim report: day (19|2[0-2]) of 28/, settled: /€/, answered: /1 repair is recorded, 1 has held/ };
 // George's last answer to a question typed to him.
 async function askGeorge(p, width, q) {

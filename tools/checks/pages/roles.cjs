@@ -84,8 +84,8 @@ const menus = role => x => run(x, async ({ at, p, start, go, seen, looks, page }
   if (mine.length === 1) {
     ok(/^#\/overview/.test(new URL(p.url()).hash) && !await seen('.ws-row'), `${at}: UX-WS-5 goes straight to their one workspace`, p.url()); await looks('the first page');
     await p.evaluate(() => { location.hash = '#/workspaces'; }); await p.waitForFunction(() => location.hash === '#/overview'); ok(!await seen('.ws-row'), `${at}: and is never asked to choose`);
-    ok(await box().isDisabled() && await box().innerText() === 'Site' && !await seen('#wsMenu'), `${at}: the header names it, with nothing to press`, await box().innerText());
-    await go('#/stock', '#page h1'); ok(await box().innerText() === 'Site' && !await seen('#tabs [aria-current]') && /Site/.test(await p.locator('.crumbs').innerText()), `${at}: a page of Work opens from a link, and the menu stays theirs`, await box().innerText()); await looks('a page of Work');
+    ok(await box().isDisabled() && await box().locator('.ws-name').innerText() === 'Site' && !await seen('#wsMenu'), `${at}: the header names it, with nothing to press`, await box().locator('.ws-name').innerText());
+    await go('#/stock', '#page h1'); ok(await box().locator('.ws-name').innerText() === 'Site' && !await seen('#tabs [aria-current]') && /Site/.test(await p.locator('.crumbs').innerText()), `${at}: a page of Work opens from a link, and the menu stays theirs`, await box().locator('.ws-name').innerText()); await looks('a page of Work');
   } else {
     ok((await names('.ws-row b')).join() === mine.join(), `${at}: UX-WS-5 chooses between their own workspaces`, (await names('.ws-row b')).join()); await looks('the choice');
     await p.keyboard.press(String(mine.length)); await p.waitForFunction(() => !/workspaces/.test(location.hash)); await p.waitForSelector('#page h1:visible'); await p.click('#wsSwitch');

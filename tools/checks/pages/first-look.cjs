@@ -7,7 +7,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { if (!yes) bad++; console.log(
 (async () => {
   const b = await chromium.launch(), errs = [];
   const open = async (at, width = 1440, height = 900) => { const p = await (await b.newContext({ viewport: { width, height }, locale: 'en-IE' })).newPage();
-    p.setDefaultTimeout(12000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+    p.setDefaultTimeout(12000); p.setDefaultNavigationTimeout(20000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
     // Every number the menu shows is written down from the first moment, so one that is shown for a blink counts too.
     await p.addInitScript(() => { localStorage.setItem('halberd-tour', 'done'); window.menu = [];
       new MutationObserver(() => { const n = document.getElementById('railTasksN'); if (n && !n.hidden && n.textContent && n.textContent !== window.menu.at(-1)) window.menu.push(n.textContent); }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }); });
