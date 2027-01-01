@@ -79,6 +79,7 @@ async function signIn(context, site, { team = { role: 'owner' }, who = [], out =
   const id = '11111111-2222-4333-8444-555555555555', row = { id, name: site.name, active: true, settings: structuredClone(site.settings) }, activity = [];
   if (team) row.db = await teamDb(row.settings, team);
   if (team) { const { pretendTeam } = await import('../../monitor/team-demo.mjs'); row.team = pretendTeam({ site: site.name, me: 'u1', members: [...out ? [] : [{ user_id: 'u1', name: 'customer', role: team.role, approve_limit: team.limit ?? null, added_at: Math.floor(Date.now() / 1000) - 864e3 }], ...who] }); }
+  row.files = Array.from({ length: 250 }, (_, i) => ({ id: i * 2 + 1, kind: 'summary', name: `f${i}`, body: { n: i } })); row.holds = { records: 12, quotes: 1, drawings: 0, activity: 3, alerts: 2 };
   const on = () => row.team?.members.find(m => m.user_id === 'u1'), db = row.db, seeLists = () => { if (db) for (const l of LISTS) Object.defineProperty(row.settings, l, { get: () => db.lists[l], enumerable: false, configurable: true }); }; seeLists();
   await context.addInitScript(() => {
     localStorage.setItem('assay-session', JSON.stringify({ access: 'test', refresh: 'test', expires: Date.now() + 36e5, email: 'customer@example.com' }));
@@ -93,6 +94,14 @@ async function signIn(context, site, { team = { role: 'owner' }, who = [], out =
     if (db && path === 'rpc/monitor_do_work') { const b = q.postDataJSON(); db.sent.push(b);
       try { if (b.p_acts.some(a => a.do === 'add') && b.p_seen !== db.seen) throw new Error('changed by Bo'); db.press(b.p_acts, 'customer', db.role, db.limit); return json(db.state()); } catch (e) { return json({ message: e.message }, /^changed by/.test(e.message) ? 500 : 403); } }
     if (db && /^rpc\/monitor_(list_members|set_role|remove_member|(create|list|cancel|redeem)_invites?)$/.test(path)) try { const a = row.team.ask(path.slice(4), q.postDataJSON() || {}), me = on(); if (me) { db.role = me.role; db.limit = me.approve_limit; } return a == null ? route.fulfill({ status: 204, headers: cors }) : json(path.endsWith('redeem_invite') ? { ...a, site: id } : a); } catch (e) { return json({ message: e.message }, 400); }
+    // An owner's copy, and deleting the site: the refusals are team.sql's. row.files is what its robots sent, row.holds what it counts; real-db.cjs asks the real ones.
+    const own = path.match(/^rpc\/monitor_(export_site|export_uploads|delete_preview|delete_site)$/)?.[1];
+    if (own && row.team) { const a = q.postDataJSON(), me = on(), no = (message, status) => json({ message }, status), counts = () => ({ people: row.team.members.length, uploads: row.files.length, ...row.holds });
+      if (!me) return no('no such site', 400); if (me.role !== 'owner') return no('only an owner can do that', 403);
+      if (own === 'export_site') { row.holds.activity++; return json({ exported_at: new Date().toISOString(), site: { id, name: row.name }, records: [{ id: 'r1' }], uploads: row.files.length }); }
+      if (own === 'export_uploads') return json(row.files.filter(f => f.id > a.p_after).slice(0, a.p_limit)); if (own === 'delete_preview') return json(counts());
+      if (a.p_confirm !== row.name) return no("type the site's name exactly to delete it", 400); if (JSON.stringify(a.p_seen) !== JSON.stringify(counts())) return no('the site has changed since you were shown what it holds: look again before deleting it', 400);
+      row.team.members.splice(0); row.deleted = true; return json(null); }
     if (path === 'monitor_uploads') {
       const kind = p.get('kind'), at = +(p.get('offset') || 0), n = +(p.get('limit') || 1000);
       if (kind === 'eq.summary') return json(site.hours.slice(at, at + n).map((body, i) => ({ id: at + i + 1, body, received_at: body.periodTo })));
