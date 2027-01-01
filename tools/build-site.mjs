@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { build, transform } from "esbuild";
 import { menuNames } from "./page-names.mjs";
 import { baseLinks, brokenAnchors, checkPage, composePage, esc, mailto, readPage, relativeLinks } from "./compose-site.mjs";
-import { briefing, chartHtml, checksHtml, gripStory, gripWords, jobsHtml, sampleReport, tableHtml } from "./site-figures.mjs";
+import { briefing, cellStops, chartHtml, checksHtml, gripStory, gripWords, jobsHtml, sampleReport, stopsHtml, tableHtml } from "./site-figures.mjs";
 import { siteBase } from "./serve.mjs";
 import { ART, chainHtml } from "../site/app/connect-art.js";
 
@@ -105,17 +105,17 @@ function headTags(rel, { title, description, share }, { preview = true } = {}) {
     `<meta property="og:title" content="${esc(name)}">`, `<meta property="og:description" content="${esc(description)}">`, `<meta property="og:type" content="website">`,
     `<meta property="og:site_name" content="Halberd">`, `<meta property="og:url" content="${url}">`,
     `<meta property="og:image" content="${SITE}${card}">`, `<meta property="og:image:width" content="1200">`, `<meta property="og:image:height" content="630">`,
-    `<meta property="og:image:alt" content="${own ? `${esc(name)}, on Halberd` : "Halberd, the renaissance of manufacturing: Saint George on horseback in a factory hall of robot arms. Illustration made with AI."}">`,
+    `<meta property="og:image:alt" content="${own ? `${esc(name)}, on Halberd` : "Halberd: know which robot needs you, and why. The demo factory's floor, seen from above."}">`,
     `<meta name="twitter:card" content="summary_large_image">`, ...icons].join("\n");
 }
 
 // What the pages share: the frame, the menu and footer words, the figures from the demo factory, and the drawn parts.
 const site = JSON.parse(read(join(SRC, "_site.json"))), layout = read(join(SRC, "_layout.html"));
-const grip = gripStory(), brief = briefing(), report = sampleReport();
+const grip = gripStory(), brief = briefing(), cell = cellStops(), report = sampleReport();
 const values = { contact: site.contact, mail: Object.fromEntries(Object.entries(site.mail).map(([k, m]) => [k, mailto(site.contact, m)])),
-  site: SITE, build: { year: new Date().getUTCFullYear() }, briefing: brief, grip: gripWords(grip) };
+  site: SITE, build: { year: new Date().getUTCFullYear() }, briefing: brief, cell, grip: gripWords(grip) };
 const parts = { ...Object.fromEntries(readdirSync(join(SRC, "_parts")).map(f => [f.replace(/\.html$/, ""), read(join(SRC, "_parts", f))])),
-  jobs: jobsHtml(brief), "grip-chart": chartHtml(grip), "grip-table": tableHtml(grip), checks: checksHtml(), chain: chainHtml(), report: report.html,
+  jobs: jobsHtml(brief), "cell-stops": stopsHtml(cell), "grip-chart": chartHtml(grip), "grip-table": tableHtml(grip), checks: checksHtml(), chain: chainHtml(), report: report.html,
   // The connection drawings one at a time, for a page that lays them out its own way: <!--part art-pc-->.
   ...Object.fromEntries(Object.entries(ART).map(([name, svg]) => [`art-${name}`, svg])) };
 write("assets/report.css", (await transform(report.css, { loader: "css", minify: MINIFY, target: CSS_FOR })).code);

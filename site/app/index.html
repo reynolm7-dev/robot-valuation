@@ -42,15 +42,12 @@
 <main id="main" tabindex="-1">
   <div id="msg" class="msg" role="status" hidden></div>
 
-  <section id="signInView" class="auth plated" hidden>
-    <figure class="authpaint"><img src="../img/still/signin-saint-george.webp" srcset="../img/still/signin-saint-george-640.webp 640w, ../img/still/signin-saint-george.webp 1024w" sizes="(max-width: 900px) 100vw, 50vw" decoding="async" width="1024" height="1536" alt="Saint George, dismounted, reads a short report beside a robot arm on its pedestal while the dragon sleeps curled at his feet and his horse waits behind."><figcaption>Illustration made with AI, in the manner of Uccello and Raphael.</figcaption></figure>
+  <section id="signInView" class="auth authopen" hidden>
     <div class="authside">
-    <p class="authmotto">The renaissance of manufacturing.</p>
-    <p class="authline">Infrastructure for autonomous systems: every robot and machine on the floor, read, recorded and put to work from one place.</p>
     <div class="authcard">
       <div id="signInPane">
-        <h1 tabindex="-1">Sign in</h1>
-        <p class="muted">See your robots' health, reports and stops.</p>
+        <h1 tabindex="-1">Sign in to Halberd</h1>
+        <p class="muted">See which robot needs you today, and why.</p>
         <form id="signInForm">
           <label>Email <input name="email" type="email" autocomplete="email" required></label>
           <label>Password <input name="password" type="password" autocomplete="current-password" minlength="10" required></label>
@@ -74,6 +71,7 @@
     </div>
     <p class="authalt">Just looking? <a href="?demo=1#/overview">Open the demo factory</a>. No sign-in needed.</p>
     </div>
+    <figure class="authfloor"><img src="../img/still/home-floor.webp" srcset="../img/still/home-floor-1000.webp 1000w, ../img/still/home-floor.webp 2000w" sizes="(max-width: 1120px) 60vw, 820px" loading="lazy" decoding="async" width="2000" height="1335" alt="The demo factory seen from above: robot arms tending a lathe and a mill, a packing bench, a conveyor and a palletiser."><figcaption>The demo factory. Some models are repainted from <a href="https://huggingface.co/datasets/nvidia/simready-assets">NVIDIA SimReady Assets</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</figcaption></figure>
   </section>
 
   <section id="setPasswordView" class="auth" hidden>
