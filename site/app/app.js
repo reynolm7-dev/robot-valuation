@@ -26,7 +26,7 @@ import { setSite } from './limit.js';
 import { kpi, kpis, kspark } from './kpi.js';
 export { mark };
 import { session, signIn, signUp, resetPassword, takeSessionFromUrl, setPassword, esc, when } from './api.js';
-import { DEMOS, demoData, listSites, loadSite, saveSettings, saveList, saving } from './data.js';
+import { DEMOS, demoData, freshDemo, listSites, loadSite, saveSettings, saveList, saving } from './data.js';
 import { analyseRobot, byRobot, weeklyReport } from './engine/analyse.js';
 import { siteSettings, spanName, localHour, workedShift } from './engine/shifts.js';
 import { stopStory } from './engine/stops.js';
@@ -556,7 +556,9 @@ function drawAgain() {
 let areas = null, areasOf = null, areasIn = null, countOf = null, areasT = 0;   // areasIn: the site whose areas have loaded, or could not be; countOf: whose count is whole
 inboxRead.whole = () => !!state.data && countOf === state.data;
 const LISTS = /^#\/(overview|today|tasks|approvals|business)\b/;
-function askAreas() { clearTimeout(areasT); if (state.data && areasOf !== state.data) areasT = setTimeout(loadAreas, /^#\/(today|tasks|approvals)\b/.test(location.hash) ? 0 : 4000); }
+// The Overview shows the count as a figure, so on a computer it waits less; a phone's start stays inside its budget (budgets.cjs).
+const areasWait = () => /^#\/(today|tasks|approvals)\b/.test(location.hash) ? 0 : /^#\/overview\b/.test(location.hash) && matchMedia('(min-width: 900px)').matches ? 300 : 4000;
+function askAreas() { clearTimeout(areasT); if (state.data && areasOf !== state.data) areasT = setTimeout(loadAreas, areasWait()); }
 function loadAreas() {
   const data = state.data; areasOf = data;
   const all = () => { try { return JSON.stringify(siteInbox().counts); } catch { return ''; } };
@@ -904,6 +906,7 @@ export async function start() {
     pick.onchange = () => { location.href = `./?demo=${pick.value === 'shop' ? '1' : pick.value}${keepPage()}`; };
     page(`<h1>Demo factory</h1><p class="muted">Making six weeks of data for three robots and the machines around them…</p>${loadingHtml('Making the demo data')}`, 'home');
     await yieldPaint();
+    if (new URLSearchParams(location.search).has('fresh')) freshDemo(demoFactory);
     useData(demoData(demoFactory));
     startSim(true);
     if (signedIn) { try { state.sites = await listSites(); } catch {} fillPicker('demo'); }

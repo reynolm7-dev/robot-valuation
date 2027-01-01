@@ -71,7 +71,10 @@ export function briefing(now = MONDAY) {
 }
 // "Cell 1: lathe tending: grip time" reads better on a printed slip as "Cell 1, lathe tending: grip time".
 const slipTitle = t => /: .*: /.test(t) ? t.replace(': ', ', ') : t.replace(/^(Cell \d+): /, '$1, ');
-export const jobsHtml = b => b.jobs.map(j => `<li${j.act ? ' class="act"' : ''}><span class="hm-box" aria-hidden="true"></span><div><strong>${esc(slipTitle(j.title))}</strong><p>${esc(j.text)}</p></div><em>Approve task</em></li>`).join('\n');
+// The slip is an example of any Monday, so an order's due day is a weekday: a date would look old a week later.
+const LONG = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+const slipDay = t => t.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}\b/g, (_, d) => LONG[d]);
+export const jobsHtml = b => b.jobs.map(j => `<li${j.act ? ' class="act"' : ''}><span class="hm-box" aria-hidden="true"></span><div><strong>${esc(slipTitle(j.title))}</strong><p>${esc(slipDay(j.text))}</p></div><em>Approve task</em></li>`).join('\n');
 
 // ---- One gripper, four weeks -------------------------------------------------------------------------------------
 const STORY = { serial: '20235300101', from: 180, to: 400 };   // Cell 1, and the chart's scale in milliseconds

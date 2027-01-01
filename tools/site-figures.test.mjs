@@ -14,7 +14,7 @@ test('the example briefing leads with output and has three jobs waiting', () => 
   assert.equal(b.jobs.length, 3); assert.equal(b.jobs.filter(j => j.act).length, 1); assert.ok(b.jobs[0].act, 'the urgent job comes first');
   assert.ok(b.jobs.some(j => /grip time/.test(j.title)), 'the gripper that How it works follows is on the slip');
   const html = jobsHtml(b);
-  assert.doesNotMatch(html, BAD); assert.match(html, /<strong>Cell 1, lathe tending: grip time<\/strong>/); assert.match(html, /<strong>Bearing caps will be late at this pace<\/strong><p>Plan about \d+ more running hours before/);
+  assert.doesNotMatch(html, BAD); assert.match(html, /<strong>Cell 1, lathe tending: grip time<\/strong>/); assert.match(html, /<strong>Bearing caps will be late at this pace<\/strong><p>Plan about \d+ more running hours before \w+day, or agree a new date\.<\/p>/, 'a weekday, as a date would look old');
   assert.ok(!b.jobs.some(j => /spare time/.test(j.title)), 'a night shift a robot never runs is not its spare time');
 });
 
