@@ -14,6 +14,10 @@ export const WORKSPACES = [
   { key: 'infra', label: 'Infrastructure', say: 'What the factory is made of and how it is connected.', eg: 'Connections, data health, factory design',
     pages: [['connections', 'Connections', [['connections', 'Connections'], ['readers', 'Data health']]], ['factories', 'Factory design']] },
 ];
+// Whose workspaces are whose (UI-00 section 8). This sorts the menu and is no permission: a page of another workspace still opens from a
+// link or Jump to, and the database decides what may be read and changed. A role not named here, a demo or a site without roles has all four.
+const FOR = { manager: ['command', 'work', 'site'], technician: ['site'] };
+export const spacesFor = role => FOR[role] ? WORKSPACES.filter(w => FOR[role].includes(w.key)) : WORKSPACES;
 export const spaceOf = key => WORKSPACES.find(w => w.key === key) || null;
 // Whether a page works on this site: the newer ones do where the site can hold their records.
 const works = (key, data) => { const m = moduleOf(key.split('/')[0]); return key.includes('/') ? !!(data.demo || data.keeps) : !m || modulesFor(data).includes(m); };
@@ -30,8 +34,9 @@ export const isRecord = hash => /^#\/(robot|machine|job|finding)\/[^/]/.test(has
 const HOME = { robot: 'site', machine: 'site', finding: 'site', job: 'work' };
 // Where an address is: the workspace, the page of its menu and the page under that. now: the workspace open, kept by a record and by
 // the pages that belong to none (Inbox, George, Settings, the account).
-export function placeOf(hash, now, data) {
+export function placeOf(hash, now, data, mine = WORKSPACES) {
   const parts = hash.replace(/^#\//, '').split('?')[0].split('/'), name = UNDER[parts[0]] || parts[0], full = `${parts[0]}/${parts[1]}`;
-  for (const at of [full, name]) for (const space of WORKSPACES) for (const item of menuOf(space, data)) if (item.key === at || item.under.some(([k]) => k === at)) return { space, item, at, own: true };
-  return { space: spaceOf(now) || spaceOf(HOME[parts[0]]) || spaceOf('site'), item: null, at: null, own: !!HOME[parts[0]] };
+  for (const at of [full, name]) for (const space of mine) for (const item of menuOf(space, data)) if (item.key === at || item.under.some(([k]) => k === at)) return { space, item, at, own: true };
+  const has = key => mine.find(w => w.key === key), home = has(HOME[parts[0]]);
+  return { space: has(now) || home || has('site') || mine[0], item: null, at: null, own: !!home };
 }

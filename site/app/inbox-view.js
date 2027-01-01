@@ -1,8 +1,8 @@
 // The Inbox with the four workspaces on (UI-02 screen 1): six groups of short rows, one main button to a row, one filter row, and a
 // side panel with the rest of the item that is open. The rules are in engine/inbox-groups.js. tasks-page.js gives it each item's full
 // row, drawn as on Tasks, for the panel, and binds what is in it.
-import { INBOX_FILTERS, groupsOf, parseInbox, inboxQuery, passesInbox } from './engine/inbox-groups.js';
-import { nextStep } from './limit.js';
+import { INBOX_FILTERS, groupsOf, groupOrder, parseInbox, inboxQuery, passesInbox } from './engine/inbox-groups.js';
+import { nextStep, roleOn } from './limit.js';
 import { mkSvg } from './marks.js';
 import { esc, when } from './api.js';
 import { stepHtml, inboxRead } from './work-page.js';
@@ -37,7 +37,7 @@ export function inboxView(x) {
     return `<li class="wk-row ib-row${r === chosen ? ' ib-on' : ''}" data-item="${esc(r.key)}"><span class="ib-mk">${SAY[sev] ? `${mkSvg(sev)}<span class="vh">${SAY[sev]}: </span>` : ''}</span>
 <div class="ib-main"><button type="button" class="ib-t" data-show="${k}" aria-expanded="${r === chosen}"${r === chosen ? ' aria-controls="ibPanel"' : ''}><b>${esc(n.title)}</b>${n.about ? ` <span>${esc(n.about)}</span>` : ''}</button><p class="small muted">${line(r)}</p></div><div class="wk-acts">${act(r)}</div></li>`; };
   const group = ([k, id, title]) => { const list = keep(all[k]); return list.length ? `<section class="wk-grp" aria-labelledby="${id}"><h2 id="${id}" tabindex="-1">${title}${whole || k === 'recent' ? ` <span class="wk-n">${list.length}</span>` : ''}</h2><ul class="wk-list">${list.map(row).join('')}</ul></section>` : ''; };
-  const lists = GROUPS.map(group).join(''), done = keep(all.completed), old = keep(all.older), fold = (cls, title, body, open) => `<details class="ib-fold ${cls}"${open ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
+  const lists = groupOrder(roleOn()).map(k => group(GROUPS.find(g => g[0] === k))).join(''), done = keep(all.completed), old = keep(all.older), fold = (cls, title, body, open) => `<details class="ib-fold ${cls}"${open ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
   const quiet = on ? 0 : x.known.length + x.later.length, none = !x.B.counts.total && whole && !on;
   const clock = new Date(x.now * 1000).toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', hour12: false });
   const select = ([k, f]) => { const people = [...new Set([...x.work.map(t => t.owner), ...(filter.who && filter.who !== '-' ? [filter.who] : [])].filter(Boolean))].sort().map(p => [p, p]), options = k === 'who' ? [...people, ...f.options] : f.options;

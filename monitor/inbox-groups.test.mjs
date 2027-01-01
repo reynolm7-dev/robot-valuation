@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inbox } from './inbox.mjs';
 import { withJobs } from './inbox-jobs.mjs';
-import { groupsOf, parseInbox, inboxQuery, passesInbox, undoOf } from './inbox-groups.mjs';
+import { groupsOf, groupOrder, parseInbox, inboxQuery, passesInbox, undoOf } from './inbox-groups.mjs';
 import { nextStep } from './nextstep.mjs';
 import { reopenTask } from './work.mjs';
 
@@ -67,4 +67,11 @@ test('undo puts back what one press changed, and leaves what others did since', 
   const a = job('a'), was = [a, job('b')], after = [job('new'), { ...a, state: 'done' }, was[1]], later = [job('else'), ...after];
   assert.deepEqual(undoOf(was, after)(later).map(t => [t.id, t.state]), [['else', 'open'], ['a', 'open'], ['b', 'open']]);
   assert.equal(undoOf(was, was), null);
+});
+
+test('the inbox opens on what a role acts on first, and keeps every group', () => {
+  assert.equal(groupOrder('owner')[0], 'approval');
+  assert.equal(groupOrder('technician')[0], 'todo');
+  for (const role of ['manager', 'viewer', undefined]) assert.deepEqual(groupOrder(role), ['attention', 'approval', 'todo', 'progress', 'recent']);
+  for (const role of ['owner', 'technician']) assert.deepEqual([...groupOrder(role)].sort(), [...groupOrder()].sort());
 });

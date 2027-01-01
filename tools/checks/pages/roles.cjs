@@ -69,6 +69,25 @@ const viewer = x => run(x, async ({ at, p, db, robot, start, go, seen, looks, pa
     const n = await seen('#page button[data-next], [data-no], [data-settle], [data-dismiss], [data-back], [data-close], [data-job-approve], [data-job-start], [data-reopen], [data-todo], #wkAddBtn, .jb-edit, [data-clear], [data-hold], [data-job-no], [data-sok], [data-sno], [data-closetask]'); ok(n === 0, `${at}: ${what} offers nothing that would be refused`, String(n)); }
   await go('#/findings', '#page h1'); await p.locator('a.rowlink').first().click(); await p.waitForSelector('#fdAct'); ok(!await seen('#fdAct button, #fdAct form') && (await p.locator('#fdAct').innerText()).trim().length > 10, `${at}: a finding can be read, and asks them nothing`); await looks('a finding'); ok(!db.sent.length, `${at}: and nothing was sent`);
 });
+// UX-WS-5 and UX-IN-7: each role's own workspaces, and what the inbox opens on. A page of another workspace still opens from a link.
+const MINE = { owner: ['Command', 'Work', 'Site', 'Infrastructure'], manager: ['Command', 'Work', 'Site'], technician: ['Site'], viewer: ['Command', 'Work', 'Site', 'Infrastructure'] };
+const OPENS = { owner: 'wkApprove', manager: 'wkAction', technician: 'wkOpen', viewer: 'wkAction' };
+const menus = role => x => run(x, async ({ at, p, start, go, seen, looks, page }) => {
+  const mine = MINE[role], names = sel => p.$$eval(sel, l => l.map(e => e.textContent.trim())), box = () => p.locator('#wsSwitch');
+  await start(''); await p.waitForTimeout(500);
+  if (mine.length === 1) {
+    ok(/^#\/overview/.test(new URL(p.url()).hash) && !await seen('.ws-row'), `${at}: UX-WS-5 goes straight to their one workspace`, p.url()); await looks('the first page');
+    await p.evaluate(() => { location.hash = '#/workspaces'; }); await p.waitForFunction(() => location.hash === '#/overview'); ok(!await seen('.ws-row'), `${at}: and is never asked to choose`);
+    ok(await box().isDisabled() && await box().innerText() === 'Site' && !await seen('#wsMenu'), `${at}: the header names it, with nothing to press`, await box().innerText());
+    await go('#/stock', '#page h1'); ok(await box().innerText() === 'Site' && !await seen('#tabs [aria-current]') && /Site/.test(await p.locator('.crumbs').innerText()), `${at}: a page of Work opens from a link, and the menu stays theirs`, await box().innerText()); await looks('a page of Work');
+  } else {
+    ok((await names('.ws-row b')).join() === mine.join(), `${at}: UX-WS-5 chooses between their own workspaces`, (await names('.ws-row b')).join()); await looks('the choice');
+    await p.keyboard.press(String(mine.length)); await p.waitForFunction(() => !/workspaces/.test(location.hash)); await p.waitForSelector('#page h1:visible'); await p.click('#wsSwitch');
+    ok((await names('#wsMenu button b')).join() === mine.join() && await box().locator('span').first().innerText() === mine.at(-1), `${at}: and switches between the same ones`, (await names('#wsMenu button b')).join()); await p.keyboard.press('Escape');
+  }
+  await go('#/tasks', '.wk-grp h2'); await p.waitForFunction(() => !document.querySelector('[data-sofar]'), null, { timeout: 15000 }); const heads = await p.$$eval('#page .win[id^=wk]', l => l.map(h => h.id));
+  ok(heads[0] === OPENS[role] && ['wkAction', 'wkApprove', 'wkOpen'].every(h => heads.includes(h)), `${at}: UX-IN-7 the inbox opens on ${OPENS[role]}, with the rest under it`, heads.join()); await looks('the inbox');
+});
 // The site as it was built before roles, once the database has moved on: a page like that still holds the lists in its settings.
 const before = x => run(x, async ({ at, p, rpc, start, go, page }) => {
   // A job that waits for a yes, and a repair whose problem has gone, have no mark of urgency: Overview draws all the same.
@@ -82,7 +101,7 @@ const before = x => run(x, async ({ at, p, rpc, start, go, page }) => {
   const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };
   const s = createServer((q, r) => { let f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; if (![DIR, OLD].some(d => f.startsWith(path.join(ROOT, d) + path.sep)) || !existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }).end(readFileSync(f)); });
   await new Promise(r => s.listen(0, r)); const root = `http://localhost:${s.address().port}/`, base = `${root}${DIR}/`, b = await chromium.launch(), only = process.env.ROLES_ONLY;
-  const list = [[owner, 1440, { role: 'owner' }], [technician, 375, { role: 'technician' }], [viewer, 768, { role: 'viewer' }], [manager, 768, { role: 'manager', limit: 500 }], [technician, 1440, { role: 'technician' }, true], [viewer, 375, { role: 'viewer' }], [viewer, 1440, { role: 'viewer' }, true], [owner, 375, { role: 'owner' }]].filter(l => !only || l[2].role === only);
+  const list = [[owner, 1440, { role: 'owner' }], [technician, 375, { role: 'technician' }], [viewer, 768, { role: 'viewer' }], [manager, 768, { role: 'manager', limit: 500 }], [technician, 1440, { role: 'technician' }, true], [viewer, 375, { role: 'viewer' }], [viewer, 1440, { role: 'viewer' }, true], [owner, 375, { role: 'owner' }], ...[['owner', 1440], ['manager', 768], ['technician', 1440], ['technician', 375], ['viewer', 1440]].map(([role, w]) => [menus(role), w, { role }])].filter(l => !only || l[2].role === only);
   for (let i = 0; i < list.length; i += 3) await Promise.all(list.slice(i, i + 3).map(async ([fn, w, team, dark]) => fn(await as(b, base, w, team, dark))));
   if (!only) await before(await as(b, `${root}${OLD}/`, 1440, null));
   await b.close(); s.close(); for (const d of [DIR, `${DIR}-brand-kit`, OLD, `${OLD}-brand-kit`]) rmSync(path.join(ROOT, d), { recursive: true, force: true }); console.log(bad ? `roles: ${bad} failed` : 'roles: all fine'); process.exit(bad ? 1 : 0);

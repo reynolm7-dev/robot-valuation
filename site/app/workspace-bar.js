@@ -1,6 +1,7 @@
 // The frame of the four workspaces: the header (which workspace, Inbox, Ask George, the account menu), the menu of the one that is open,
 // and the way between them. What belongs where is in workspaces.js. app.js calls these unless the build has HALBERD_WORKSPACES=0.
-import { WORKSPACES, spaceOf, menuOf, firstOf, placeOf, isRecord } from './workspaces.js';
+import { spacesFor, spaceOf, menuOf, firstOf, placeOf, isRecord } from './workspaces.js';
+import { roleOn } from './limit.js';
 import { esc } from './api.js';
 
 const $ = id => document.getElementById(id), KEY = 'halberd-workspace';
@@ -9,7 +10,8 @@ let now = null, H = null;   // the workspace open, and app.js's state, route and
 export const lastSpace = () => { try { return spaceOf(localStorage.getItem(KEY)); } catch { return null; } };
 const keep = key => { now = key; try { localStorage.setItem(KEY, key); } catch { /* this visit only */ } };
 // Where someone lands with no page asked for: their last workspace, or the choice.
-export const landing = data => { const w = lastSpace(); return w && data ? firstOf(w, data) : '#/workspaces'; };
+export const mySpaces = data => spacesFor(roleOn(data));
+export const landing = data => { const mine = mySpaces(data), last = lastSpace(), w = mine.length === 1 ? mine[0] : mine.includes(last) && last; return w && data ? firstOf(w, data) : '#/workspaces'; };
 export function openSpace(key) { keep(key); if (isRecord(location.hash)) H.route(); else { const to = firstOf(spaceOf(key), H.state.data); if (location.hash === to) H.route(); else location.hash = to; } }
 
 // A button and the box under it. Pressing outside, Escape or a choice closes it; Escape gives the focus back.
@@ -46,12 +48,12 @@ export function frameFor() {
   document.body.classList.toggle('choosing', choosing || !data);
   if (choosing) $('wsInbox').setAttribute('aria-label', 'Inbox'); else if ($('wsInbox').getAttribute('aria-label') === 'Inbox') H.count();
   $('wsAt').hidden = choosing || !data; if (choosing || !data) { drawn = ''; return; }
-  const { space, item, at, own } = placeOf(location.hash, now, data);
+  const mine = mySpaces(data), one = mine.length === 1, { space, item, at, own } = placeOf(location.hash, now, data, mine);
   if (own && space.key !== now) keep(space.key);
-  const menu = menuOf(space, data), sign = `${space.key} ${item?.key} ${at} ${menu.length}`;
+  const menu = menuOf(space, data), sign = `${mine.length} ${space.key} ${item?.key} ${at} ${menu.length}`;
   if (sign !== drawn) { drawn = sign;
-    $('wsSwitch').firstElementChild.textContent = space.label; $('wsSwitch').setAttribute('aria-label', `${space.label}. Switch workspace`);
-    $('wsMenu').innerHTML = `${WORKSPACES.map(w => `<button type="button" data-space="${w.key}"${w === space ? ' aria-current="true"' : ''}><b>${w.label}</b>${w === space ? '<i>You are here</i>' : ''}<span>${w.say}</span></button>`).join('')}<a href="#/workspaces">See all four</a>`;
+    $('wsSwitch').firstElementChild.textContent = space.label; $('wsSwitch').setAttribute('aria-label', one ? space.label : `${space.label}. Switch workspace`); $('wsSwitch').disabled = one;
+    $('wsMenu').innerHTML = `${mine.map(w => `<button type="button" data-space="${w.key}"${w === space ? ' aria-current="true"' : ''}><b>${w.label}</b>${w === space ? '<i>You are here</i>' : ''}<span>${w.say}</span></button>`).join('')}<a href="#/workspaces">See all ${['', 'one', 'two', 'three', 'four'][mine.length]}</a>`;
     const nav = $('tabs'), rest = menu.length > 5 ? menu.slice(4) : [], here = x => x.key === item?.key;
     nav.setAttribute('aria-label', space.label);
     nav.innerHTML = `<ul class="ws-items">${menu.map(x => `<li${rest.includes(x) ? ' class="ws-over"' : ''}>${link([x.key, x.label], item?.key === x.key ? x.key : null)}${here(x) && x.under.length ? `<ul class="ws-under">${x.under.map(u => `<li><a href="#/${u[0]}"${u[0] === at ? ' aria-current="page"' : ''}>${esc(u[1])}</a></li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>

@@ -21,6 +21,10 @@ export function groupsOf(B, { work = [], findings = [], me = '', now }) {
     recent, completed: closed.filter(t => ago(t.closedAt) >= DAY && ago(t.closedAt) < 14 * DAY).map(of), older: closed.filter(t => ago(t.closedAt) >= 14 * DAY).map(of) };
 }
 
+// The groups in the order this person meets them (UX-IN-7): what their role acts on comes first. Nothing is left out.
+const OPENS = { owner: 'approval', technician: 'todo' };
+export const groupOrder = role => { const all = ['attention', 'approval', 'todo', 'progress', 'recent'], first = OPENS[role]; return first ? [first, ...all.filter(k => k !== first)] : all; };
+
 // ---- The filter: one row, kept in the address with the item that is open -----------------------------------------------
 export const INBOX_FILTERS = { urgency: { ...FILTERS.urgency, label: 'Priority' }, from: { ...FILTERS.from, label: 'Type' }, who: FILTERS.who,
   due: { label: 'Date', all: 'Any', options: [['late', 'Late'], ['today', 'Due today'], ['week', 'Due in 7 days'], ['none', 'No date set']] } };

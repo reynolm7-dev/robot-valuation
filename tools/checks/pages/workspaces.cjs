@@ -1,5 +1,5 @@
 // The four workspaces (UI-02 screen 0: UX-WS-1 to 4, 6 and 7). The menu before them is checked
-// in oldmenu.cjs. UX-WS-5 (one workspace each) waits for roles.
+// in oldmenu.cjs, and UX-WS-5 (whose workspaces are whose) in roles.cjs.
 //   node tools/checks/pages/workspaces.cjs <base url of dist/> [folder for pictures]
 const { chromium } = require('playwright');
 const { mkdirSync } = require('node:fs');

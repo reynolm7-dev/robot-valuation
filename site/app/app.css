@@ -3462,6 +3462,8 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 .ws-at, .ws-rest { position: relative }
 .ws-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; font: 600 var(--fs-body)/1 var(--font-sans); color: var(--accent); background: transparent; border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); text-decoration: none; white-space: nowrap; cursor: pointer }
 .ws-btn:hover { background: var(--accent-wash) }
+.ws-btn:disabled { color: var(--ink); background: none; border-color: transparent; padding-left: 0; opacity: 1; cursor: default }   /* one workspace: a name, nothing to press */
+.ws-btn:disabled :is(small, svg) { display: none }
 .ws-btn small { font: 500 var(--fs-small)/1 var(--font-sans); color: var(--ink-muted) }
 .top .ws-btn svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round }
 .top .ws-btn svg[viewBox="0 0 12 8"] { width: 12px; height: 8px }
