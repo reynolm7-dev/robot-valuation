@@ -38,7 +38,7 @@ database with built-in sign-in. The free plan covers Halberd's early stage: 50,0
 | `register.sql` | The register of machines: Halberd's own ID for each, and which controller or gateway name was it when. Run after `records.sql` and before `team.sql`, with the newest `jobs.sql` before it and `rules.sql` after |
 | `work.sql` | Answers, tasks and repairs in rows of their own, changed one action at a time by the rules of `monitor/acts.mjs`. A page opened before it is told to reload. Run after `records.sql` and before `team.sql`. The site is built for it (`HALBERD_TEAM=0` builds one without). `undo-work.sql` is the way back. Run on the live database on 1 January 2027. |
 | `team.sql` | Roles, invites, spending limits, and a site's data exported or deleted by its owner. Run after `records.sql`, `drawings.sql`, `plan.sql`, `quotes.sql` and `register.sql` (it stops if one has not run). Run on the live database on 1 January 2027 |
-| `customers.sql` | Customers with every spelling of their name, the people to reach at them (never written in the log of changes), and each order as it was sent, kept after the list drops it. Run after `records.sql` and `holds.sql`. Not run on the live database yet |
+| `customers.sql` | Customers with every spelling of their name, the people to reach at them (never written in the log of changes), and each order as it was sent, kept after the list drops it. Run after `records.sql` and `holds.sql`. `undo-customers.sql` is the way back, and keeps the records. Run on the live database on 1 January 2027 |
 | `drop-marketplace.sql` | One-off: removes the old used-robot marketplace tables (dropped 7 Dec 2026) from a project set up before then. Run `schema.sql` again after it |
 
 ## Security

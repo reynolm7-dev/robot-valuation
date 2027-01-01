@@ -47,7 +47,7 @@ has started its register yet.
 - The place on the register and the place on the map are two separate things. The imported equipment list is not joined to it.
 - Gateway readings are deleted after 7 days, linked or not. Hourly summaries are not.
 - A retired robot stays on Fleet until its readings are older than the six weeks loaded.
-- Roles (`team.sql`) are not live, so any member of a site may change its register.
+- Who may change the register follows the roles, live since 1 January 2027.
 - Tried on simulated data and a test database only. No real factory's readings yet.
 
 ## The rest, as found on 31 December 2026
@@ -210,25 +210,34 @@ Undo: run `quotes.sql` and `plan.sql` as they were, then drop the three `monitor
 
 The Today page moved to its own file, loaded when opened, to keep the start within its budget (160 KB of 165).
 
-## Slice 9: the four workspaces (31 December 2026, built, switched off)
+## Slice 9: the four workspaces (live 1 January 2027)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
 | UX-WS-1 to 4, 6 and 7 | UI-00, UI-02 | `site/app/workspaces.js` (menus, and the workspace each address belongs to), `workspace-bar.js`, `workspace-page.js` | `tools/checks/pages/workspaces.cjs` at 375, 768 and 1,440 px, four demos and one customer's site | Verified in the demos and on a test customer's site |
-| UX-WS-5, what a person may open | the same | none | none | Blocked: waits for roles |
+| UX-WS-5, what a person may open | the same | none | none | Open: roles are live, so it can be built |
 | Command's first page, from figures already held | UI-00 | `site/app/business-page.js` | the same check, against Financials and Approvals | Verified in the demos |
 
 **Decisions**
-- `HALBERD_WORKSPACES=1` builds with them. Off, which is the default, the built site holds none of this code.
-- A menu lists only pages that work on that site. Suppliers, Customers, Engineering, Projects, Templates, Integrations and Sites are not listed, because they do not exist.
-- Every earlier address still works. Tasks is called Inbox, Stock is Materials and Readers is Data health when the switch is on.
+- The normal build has them. `HALBERD_WORKSPACES=0` builds the earlier menu, and then the built site holds none of this code.
+- A menu lists only pages that work on that site. Suppliers, Engineering, Projects, Templates, Integrations and Sites are not listed, because they do not exist.
+- Every earlier address still works. Tasks is called Inbox, Stock is Materials and Readers is Data health.
 - The last workspace is remembered on the device, not on the account.
 
 **Gaps**
-- With the switch off, the inbox keeps its earlier groups. Slice 11 has the new ones.
 - A menu hides nothing by role. It is not access control.
 
-**To go back**: build without the switch.
+**To go back**: build with `HALBERD_WORKSPACES=0`. `tools/checks/pages/oldmenu.cjs` builds that and presses through it on every run.
+
+**Found and fixed before it went live**
+- Sentences and buttons sent people to pages by names the new menu does not have.
+- Dismiss in the Inbox's panel did nothing, and high priority work was not listed first.
+- On a phone the form that makes a task opened under the menu bar.
+- Something opened while a page was being drawn again was thrown away. This was so with the earlier menu too.
+- A temperature that was not read showed as "undefined at NaN", or counted as 0.
+- After an answer on a customer's site the focus was lost, and two steps of the demo's tour pointed at nothing.
+
+**Went live** on 1 January 2027: the database first (migration `customers`), then the site (`2c81492`). On the live site `workspaces.cjs` (143), `customers.cjs` (102), `jobrecord.cjs` (132), `stepwork.cjs` (175), `holds.cjs` (171), `first-look.cjs` (23) and `openbox.cjs` (2) had no failure. The switch moved between all four parts in the four demos, `#/orders/<id>` opened the job, and a pretend sign-in for each of four roles was offered what that role allows. No signed-in customer has used it.
 
 ## Slice 10: the workspaces' first pages read well (31 December 2026, built, switched off)
 
@@ -244,13 +253,13 @@ The Today page moved to its own file, loaded when opened, to keep the start with
 - What could stop the rest of the shift is not on the Overview yet.
 - Contrast is measured on the first page of each workspace only.
 
-## Slice 11: the inbox in six groups (31 December 2026, built, switched off)
+## Slice 11: the inbox in six groups (live 1 January 2027)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
 | UX-IN-1, 2, 3 | UI-02 | `monitor/inbox-groups.mjs`, `monitor/inbox-jobs.mjs` (a job that waits for a yes is counted), `site/app/inbox-view.js` | `monitor/inbox-groups.test.mjs`, `tools/checks/pages/inboxpage.cjs` | Verified in four demos and on a test customer's site |
 | UX-IN-4, 5, 6 | UI-02 | `site/app/inbox-view.js`, `tasks-page.js` | `tools/checks/pages/inboxpage.cjs`: a repair recorded in six presses or fewer, "Not a problem" here, on Overview and on the map, and stock blocked | Verified in the demo |
-| UX-IN-7, what the inbox opens on for each role | UI-02 | none | none | Blocked: waits for roles |
+| UX-IN-7, what the inbox opens on for each role | UI-02 | none | none | Open: roles are live, so it can be built |
 | Undo for ten seconds | UI-02 | `undoOf` | the same check: an answer, a yes | Partial: a recorded repair is not undone from here |
 
 **Decisions**
@@ -259,11 +268,9 @@ The Today page moved to its own file, loaded when opened, to keep the start with
 - There is no filter by site, because one site is open at a time. The header chooses it.
 
 **Gaps**
-- An item does not say how fresh its reading is yet. The one freshness rule comes next.
 - A repair that did not hold is under Recently changed only when its task was closed in the last 24 hours. The time of the verdict is not kept.
-- With the switch on, the largest file is 58.3 KB compressed. The limit is 60, and the mark not to pass was 58.
 
-## Slice 12: how fresh a reading is, and what kind of figure it is (31 December 2026, built, switched off)
+## Slice 12: how fresh a reading is, and what kind of figure it is (live 1 January 2027)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
@@ -273,9 +280,9 @@ The Today page moved to its own file, loaded when opened, to keep the start with
 | One set of evidence words: Observed, Calculated, Estimated, Predicted, Recommended | UI-01 section 7 | `command.js`, `system-page.js`, `george-kit.js` | the same | Verified |
 
 **Decisions**
-- With the switch off, every page keeps today's words and rules.
+- The earlier menu keeps its earlier words and rules.
 - A problem already found stays on the page when readings stop. Only "fine" becomes "Not known".
-- With the switch on, `work-page.js` is a file of its own: the largest file is 47 KB compressed, for one more request.
+- `work-page.js` is a file of its own: the largest file is 47 KB compressed, for one more request.
 
 **Gaps**
 - A silent robot on the floor is pale and labelled. UI-01 asks for an outline only, which needs new pictures.
@@ -317,11 +324,11 @@ To undo the site, revert its commits. To undo the database, run `records.sql`, `
 
 **After this slice:** the scorecard's wording for planned time under an hour went live on 31 December (`0f0cdda`), and was read on all four live demos.
 
-## Slice 14: roles that hold (work branch, not live)
+## Slice 14: roles that hold (live 1 January 2027)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
-| MSR-015, consequential actions approved: who may do what is decided in the database, for each action | plan 08 | `monitor/acts.mjs`, `supabase/{work,team}.sql` | `monitor/acts.test.mjs`, `supabase/tests/{work.test.sql,team.test.sql,work-same.mjs,work-race.sh}` | Verified on test data, not live |
+| MSR-015, consequential actions approved: who may do what is decided in the database, for each action | plan 08 | `monitor/acts.mjs`, `supabase/{work,team}.sql` | `monitor/acts.test.mjs`, `supabase/tests/{work.test.sql,team.test.sql,work-same.mjs,work-race.sh}` | Verified on test data |
 | The same: a yes is an owner's, or a manager's up to their limit | plan 08 | the same, and `monitor/approvals.mjs` | the same, `monitor/approvals.test.mjs`, `tools/checks/pages/roles.cjs` | Verified on test data for problems, repairs, jobs and purchases, live since 1 January 2027. Partial: no delegation or expiry |
 | The same: nobody is offered a press their role would be refused | plan 08 | `site/app/limit.js`, `monitor/nextstep.mjs` and the pages that use them | `monitor/nextstep.test.mjs`, `roles.cjs` | Partial: problems, tasks, approvals and holds. Other forms say why when a save is refused |
 
@@ -342,13 +349,13 @@ MSR-004 (sharing) and MSR-014 (what George may show) stay partial: this slice de
 - A task's owner is a name: two people whose emails start the same count as one.
 - Members, viewers too, can read a site's webhook addresses.
 - No signed-in member has used it.
-- With the workspaces switched on, start-up JavaScript is 165.6 KB: inside the budget of 180, but over the mark of 165 it was held to. It was 165.3 before this slice. Off, as on the live site, it is 160.5 (160.7 with roles).
+- Start-up JavaScript is 164.1 KB with the four workspaces. The budget is 180, and it is held to 165.
 
 **Live, 1 January 2027.** Both migrations ran, and every function matches its file. On the live site, four roles signed in against a pretend database: each was offered what its role allows, and the demos opened with no errors. `supabase/undo-work.sql` is the way back.
 
 ## Slice 15: customers
 
-Design: [29-customers-design.md](29-customers-design.md). On the work branch, not live. A real site gets it only once it can keep records.
+Design: [29-customers-design.md](29-customers-design.md). Live 1 january 2027, in the demos. A real site gets it only once it can keep records.
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
@@ -359,13 +366,15 @@ Design: [29-customers-design.md](29-customers-design.md). On the work branch, no
 
 **Evidence:** the demo's rules and the database's agree on every request in `customers-same.mjs`. `customers.cjs` runs in a demo and on a pretend site, as owner, manager, technician and viewer, at 375, 768 and 1,440 px.
 
+**Live**: `customers.sql` ran on 1 January 2027. Each function matches its file, every table still has row security, and nobody signed out can call any of it. An order marked sent is kept from then on. `supabase/undo-customers.sql` is the way back, and its test runs it both ways.
+
 **Gaps**
 - No signed-in member has used it.
 - In a demo, an order taken off the list after it was sent leaves the customer's figures. On a real site it is kept.
 
 ## Slice 16: the job record
 
-Design: [30-job-record-design.md](30-job-record-design.md). On the work branch, not live.
+Design: [30-job-record-design.md](30-job-record-design.md). Live 1 january 2027.
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
@@ -386,5 +395,5 @@ Design: [30-job-record-design.md](30-job-record-design.md). On the work branch, 
 ## Next step
 
 1. Move the agreed price out of the site's settings (UX-CU-4).
-2. Then the right person at each step. Customers and the job record go live with a yes of their own.
-3. The four workspaces (slices 9 to 12): the owner turns them on when ready.
+2. Then the right person at each step, with the menus and the inbox's first view by role (UX-WS-5, UX-IN-7).
+3. Five people who have not seen Halberd try the Overview (UX-OV-5).
