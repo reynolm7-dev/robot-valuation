@@ -92,7 +92,7 @@ export function release(s, { version, key, orders = [], out = [], asks = [] }, {
 // placeOf: a station's name, kept with each step. An order with work reported finishes on the steps it began with (rerouted: its part's route
 // has changed since), and stays in the plan.
 export function draftPlan({ rows, parts, partOf, s, pick = {}, placeOf = id => id }) {
-  const worked = new Set(keptSteps(s).map(k => k.job)), bare = steps => JSON.stringify((steps || []).map(x => [x.station, x.minutes ?? null, x.note || '', x.also || []]));
+  const worked = new Set(keptSteps(s).map(k => k.job)), bare = steps => JSON.stringify((steps || []).map(x => [x.station, x.minutes ?? null, x.note || '', x.also || [], x.setup || 0, !!x.whole]));
   const prev = last(s.plans), before = new Map((prev?.orders || []).map(o => [o.job, o]));
   const given = s.promises.map(r => r.plan != null ? { ...r, state: 'ended' } : r);
   // What a person promised to this very order counts towards its need; no other order may take it.
@@ -122,7 +122,7 @@ export function draftPlan({ rows, parts, partOf, s, pick = {}, placeOf = id => i
 }
 // A draft's orders as a release: their promises in the same order, none for nothing.
 export const releaseOf = (draft, key, dateOf = () => null) => {
-  const orders = draft.orders.filter(o => o.in).map(({ state, onHold, in: _, worked, rerouted, ...o }) => o);
+  const orders = draft.orders.filter(o => o.in).map(({ state, onHold, in: _, worked, rerouted, real, ...o }) => o);
   let n = 0;
   return { version: draft.version, key, orders, out: draft.orders.filter(o => !o.in).map(o => o.job), asks: orders.flatMap(o => o.material.filter(m => m.held > 0).map(m => ({ id: `${key}-${++n}`, job: o.job, item: m.item, qty: m.held, unit: m.unit, needed: dateOf(o) }))) };
 };
@@ -138,6 +138,7 @@ export function changedSince(draft, jobs) {
     else if (n.cell !== o.cell) out.push({ job: o.job, name: o.name, what: 'moved', to: n.place });
     else if (n.qty !== o.qty) out.push({ job: o.job, name: o.name, what: 'quantity', from: o.qty, to: n.qty });
     else if (names(n) !== names(o)) out.push({ job: o.job, name: o.name, what: 'drawing', to: names(n) });
+    else if (o.to != null && n.to == null && n.real?.stopped) out.push({ job: o.job, name: o.name, what: 'stuck' });
     else if (o.due != null && o.to != null && o.to <= o.due && n.to != null && n.to > o.due) out.push({ job: o.job, name: o.name, what: 'late', to: n.to });
   }
   // One left out on purpose is not news until its material can be had.

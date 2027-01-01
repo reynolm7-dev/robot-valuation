@@ -31,7 +31,12 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
     await p.click('.phacts [data-open="person"]');
     await p.fill('form[data-form="person"] [name=name]', 'Apprentice, early shift');
     await p.locator('form[data-form="person"] input[type=checkbox]').first().check();
+    const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    await p.fill('form[data-form="person"] [name="away0:from"]', day(9)); await p.fill('form[data-form="person"] [name="away0:to"]', day(4)); await submit('person');
+    ok(/first and the last day away/.test(await p.locator('#msg:not([hidden]), #toast.on').first().innerText()), `${width}: days away the wrong way round are said`);
+    await p.fill('form[data-form="person"] [name="away0:to"]', day(12)); await fits('the person form');
     await submit('person'); await p.waitForFunction(() => document.querySelector('.pe-team')?.textContent.includes('Apprentice, early shift'));
+    const row = await p.locator('.pe-team tr', { hasText: 'Apprentice, early shift' }).innerText(); ok(/Away: .+ to .+/.test(row) && !/\b(?:ill|sick|holiday|reason)\b/i.test(row), `${width}: the days away are listed, and nothing of why`, row);
     await p.reload(); await p.waitForSelector('.pe-team');
     ok((await text('.pe-team')).includes('Apprentice, early shift'), `${width}: the new person is still there after a reload`);
     await go('#/people/safety', '.pe-list');

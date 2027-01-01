@@ -626,7 +626,7 @@ function trial(days, list = [bot(days)], o = {}) {
     spares: [], wear: list.map(r => ({ id: r.id, name: r.name, ready: days >= 28, steady: true })), safety: list.length ? [{ at: now - HOUR, id: 'R1', name: list[0].name, what: 'protective stop' }] : [], power: list.map(r => ({ id: r.id, name: r.name, href: r.href, kwh: 13, eur: null })), quality: { good: 0, scrap: 0, days: 7 },
     shift: list.length ? { name: null, from: now - 2 * DAY + 11 * HOUR, to: now - DAY + 11 * HOUR, parts: 1254, unit: 'part', good: null, scrap: null } : null, stopsOf: () => [], ...o };
 }
-const TALKS = ['hello', 'thanks', 'who', 'help', 'reads', 'cannot', 'task', 'send', 'define', 'materials'], ASKS = Object.keys(QUESTIONS).filter(id => !TALKS.includes(id));
+const TALKS = ['hello', 'thanks', 'who', 'help', 'reads', 'cannot', 'task', 'send', 'define', 'materials', 'records'], ASKS = Object.keys(QUESTIONS).filter(id => !TALKS.includes(id));
 const at = (id, ctx, o = {}) => reply({ id, assetId: null, ...o }, ctx);
 
 test('with no robot connected George says so, and how long after connecting one it could answer', () => {
@@ -1274,4 +1274,13 @@ test('hours with no readings are said as that, never as time lost', () => {
   // Lost time over the week leaves them out and says so.
   const W = lostSite([[{ wait: 6 }, { wait: 6 }], [{}, {}], [{}, {}], [{}, {}], [{}, {}]]), gap = first('downtime', { ...W, feeds: W.feeds.map((f, k) => k ? f : quiet(f, t => t >= LOST - 4 * DAY && t < LOST - 3 * DAY)) }, { about: 'cause' });
   assert.match(say(gap), /No readings came for \d+ planned hours?, so they are not counted here\./); assert.doesNotMatch(say(gap), /switched off/);
+});
+
+test('records he does not read: he says so and names the page, and invents nothing', () => {
+  for (const [about, href] of [['hold', '#/quality'], ['quote', '#/orders/quotes'], ['drawing', '#/flow/parts'], ['training', '#/people'], ['customer', '#/customers'], ['step', '#/orders']]) {
+    const a = reply({ id: 'records', assetId: null, about }, { rows, site: { keeps: true } });
+    assert.equal(a.enough, false); assert.equal(a.next[0].href, href); assert.match(a.blocks[0].text, /I don't read/);
+    const b = reply({ id: 'records', assetId: null, about }, { rows, site: { keeps: false } });
+    assert.deepEqual(b.next, []); assert.match(b.blocks[0].text, /isn't recorded/);
+  }
 });

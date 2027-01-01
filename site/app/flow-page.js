@@ -6,7 +6,8 @@ import { esc } from './api.js';
 import { loadRecords, recordsOf, saveRecord, removeRecord } from './records.js';
 import { seesCosts } from './limit.js';
 import { KINDS, parts, series, places, waitingList } from './needs-flow.js';
-import { shiftNow, weekOf, ownShifts, forecast, headline, shiftsBack, moment, momentText, clock, checkPart, checkInstruction, partFor, linksOf } from './engine/flow.js';
+import { shiftNow, weekOf, ownShifts, forecast, headline, shiftsBack, moment, momentText, clock, partFor, linksOf } from './engine/flow.js';
+import { checkPart, checkInstruction } from './engine/part-form.js';
 import { agentKit, mapItems } from './command.js';
 import { planView } from './plan-view.js';
 import { floorSize, fitFloor } from './floor-view.js';
@@ -86,7 +87,7 @@ function outputPage() {
 
 // ---- Parts, routes and instructions --------------------------------------------------------------------------------
 let form = null;      // { kind: 'part' | 'note', id, value, errors }
-const stepLine = (s, n) => `<li><a href="${stationLink(s.station)}">${esc(n[s.station] || 'A station no longer on this site')}</a> <span class="muted">${esc(String(s.minutes))} min${s.also?.length ? `, or ${esc(s.also.map(a => n[a] || a).join(', '))}` : ''}</span>${s.note ? `<span class="small muted">${esc(s.note)}</span>` : ''}</li>`;
+const stepLine = (s, n) => `<li><a href="${stationLink(s.station)}">${esc(n[s.station] || 'A station no longer on this site')}</a> <span class="muted">${esc(String(s.minutes))} min${s.setup ? `, ${esc(String(s.setup))} min to set up` : ''}${s.whole ? ', once the whole order is there' : ''}${s.also?.length ? `, or ${esc(s.also.map(a => n[a] || a).join(', '))}` : ''}</span>${s.note ? `<span class="small muted">${esc(s.note)}</span>` : ''}</li>`;
 const aboutName = (about, n) => about.startsWith('part:') ? parts().find(p => p.id === about.slice(5))?.name : n[about.slice(8)];
 const noteHtml = x => `<b>${esc(x.title)}</b>${x.text ? `<span class="fl-text">${esc(x.text)}</span>` : ''}${httpsLink(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">Open the link<span class="vh"> for ${esc(x.title)} (opens in a new tab)</span></a>` : ''}`;
 
@@ -115,8 +116,10 @@ function partForm(n) {
   const stepRow = (s, i) => `<fieldset class="fl-row" data-step="${i}"><legend>Step ${i + 1}</legend>
 <label>Where <select name="station">${opt('', 'Choose a robot or machine', s.station)}${ids.map(k => opt(k, n[k], s.station)).join('')}${s.station && !n[s.station] ? opt(s.station, 'No longer on this site', s.station) : ''}</select></label>
 <label class="fl-min">Minutes a piece <input name="minutes" type="number" min="0.01" step="any" inputmode="decimal" value="${esc(String(s.minutes ?? ''))}"></label>
+<label class="fl-min">Set-up, minutes an order <input name="setup" type="number" min="0" step="any" inputmode="decimal" value="${esc(String(s.setup ?? ''))}"></label>
 <label class="fl-wide">What is done <input name="note" maxlength="200" value="${esc(s.note || '')}"></label>
 <details class="fl-also"><summary>Others that can do this step${s.also?.length ? ` (${s.also.length})` : ''}</summary><div>${ids.filter(k => k !== s.station).map(k => `<label class="check"><input type="checkbox" name="also" value="${esc(k)}"${s.also?.includes(k) ? ' checked' : ''}> ${esc(n[k])}</label>`).join('')}</div></details>
+${i ? `<label class="check"><input type="checkbox" name="whole"${s.whole ? ' checked' : ''}> Waits for the whole order from step ${i}</label>` : ''}
 <button type="button" class="quiet small" data-drop="route:${i}">Remove step ${i + 1}</button></fieldset>`;
   const matRow = (m, i) => `<fieldset class="fl-row" data-mat="${i}"><legend>Material ${i + 1}</legend>
 <label>Item <select name="item">${opt('', 'Choose an item', m.item)}${Object.entries(its).map(([k, t]) => opt(k, t, m.item)).join('')}${m.item && !its[m.item] ? opt(m.item, 'The item already on this part', m.item) : ''}</select></label>
@@ -142,7 +145,7 @@ function noteForm(n) {
 function readPart(el) {
   const val = (box, name) => box.querySelector(`[name="${name}"]`)?.value ?? '';
   return { name: val(el, 'name'), price: val(el, 'price'),
-    route: [...el.querySelectorAll('[data-step]')].map(b => ({ station: val(b, 'station'), minutes: val(b, 'minutes'), note: val(b, 'note'), also: [...b.querySelectorAll('[name="also"]:checked')].map(x => x.value) })),
+    route: [...el.querySelectorAll('[data-step]')].map(b => ({ station: val(b, 'station'), minutes: val(b, 'minutes'), setup: val(b, 'setup'), whole: !!b.querySelector('[name="whole"]')?.checked, note: val(b, 'note'), also: [...b.querySelectorAll('[name="also"]:checked')].map(x => x.value) })),
     material: [...el.querySelectorAll('[data-mat]')].map(b => ({ item: val(b, 'item'), qty: val(b, 'qty') })) };
 }
 const blankStep = () => ({ station: '', minutes: '', note: '' });

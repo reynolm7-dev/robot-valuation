@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SKILLS, cleanPerson, coverage, attention, demoRecords, runners } from './people.mjs';
+import { SKILLS, cleanPerson, coverage, attention, demoRecords } from './people.mjs';
+import { runners } from './crew.mjs';
 
 const assets = [{ id: 'A1', name: 'Cell 1', kind: 'arm' }, { id: 'm-mill', name: 'CNC mill', kind: 'machine' }];
 const today = '2026-12-24';
@@ -80,4 +81,16 @@ test('each station has somebody, though nobody runs them all', () => {
 test('a person whose training ended yesterday is not in the machine\'s cover today', () => {
   const row = coverage({ people: team, assets: [{ id: 'x', name: 'X' }], today: '2027-01-01' })[0];
   assert.deepEqual(row.by.run.map(p => p.name), ['Ann']); assert.deepEqual(row.by.repair, []); assert.ok(row.listed);
+});
+
+test('days away are dates and nothing else, and over ones are not kept', () => {
+  const p = cleanPerson({ name: 'Setter', today: '2027-01-04', away: [{ from: '2027-02-01', to: '2027-02-05', why: 'ill' }, { from: '2026-12-01', to: '2026-12-04' }, { from: '2027-01-08', to: '' }, { from: '', to: '' }] });
+  assert.deepEqual(p.away, [{ from: '2027-01-08', to: '2027-01-08' }, { from: '2027-02-01', to: '2027-02-05' }]);
+  assert.equal('away' in cleanPerson({ name: 'Setter' }), false);
+  assert.throws(() => cleanPerson({ name: 'S', away: [{ from: '2027-01-08', to: '2027-01-07' }] }), /first and the last day/);
+});
+test('someone away is not offered to run an order, and the page is told they are away', () => {
+  const people = [{ id: 'a', name: 'Setter', skills: [{ asset: 'x', can: ['run'], until: null }], away: [{ from: '2027-01-04', to: '2027-01-05' }] }];
+  assert.deepEqual(runners({ people, stations: ['x'], on: '2027-01-05' }), { who: [], gaps: [{ station: 'x', why: 'away' }] });
+  assert.equal(runners({ people, stations: ['x'], on: '2027-01-06' }).who.length, 1);
 });

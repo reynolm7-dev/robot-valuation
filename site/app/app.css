@@ -3389,6 +3389,10 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 .pe-skill { display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(150px, 1fr); gap: 8px 20px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--hairline) }
 .pe-can { display: flex; flex-wrap: wrap; gap: 4px 16px }
 .pe-can label, .pe-check label.check { min-height: 44px }
+.pe-away { margin: var(--space-3) 0; padding: 0; border: 0; min-width: 0 }
+.pe-away .row + .row { margin-top: 12px }
+#plShutForm { max-width: 420px; margin-top: var(--space-4) }
+p:has(> #plShutAdd) { margin-top: var(--space-4) }
 .pe-until { font-size: var(--fs-small); font-weight: 400; color: var(--ink-muted) }
 .pe-check { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: end; margin-bottom: 8px }
 .pe-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 24px; margin: 0 0 var(--space-6) }
