@@ -57,3 +57,4 @@
 - [[workspaces]]
 - [[onboarding]]
 - [[roles]]
+- [[routines]]
