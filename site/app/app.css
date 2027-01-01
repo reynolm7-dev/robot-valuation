@@ -3589,3 +3589,13 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 #lookOnly { margin: 0 0 12px; color: var(--ink-muted) }
 .wk-acts .nwait { padding: 0; min-height: 0 }
 [data-role="viewer"] :is(.nysact, .nyclose, button[data-next], #wkAddBtn, .wk-approve, .jb-edit, .wk-acts > button, .wk-row .linkbtn, [data-todo], .sg-no, .ax-no, [data-again], [data-clear], .ql-more:has([data-hold]), #fdAct form, #fdAct button) { display: none !important }
+
+/* Customers */
+.cu-find { display: block; max-width: 320px; margin: 0 0 16px }
+.cu-name { border: 0; border-bottom: 1px solid var(--hairline); margin: 0; padding: 14px 0 }
+.cu-name legend { font-weight: 600; float: left; width: 100%; padding: 0 }
+.cu-name legend + * { clear: both }
+.cu-name label { max-width: 360px }
+.cu-people, .cu-past { list-style: none; margin: 0 0 16px; padding: 0 }
+.cu-people li, .cu-past li { border-bottom: 1px solid var(--hairline); padding: 12px 0 }
+.cu-people p, .cu-past p { margin: 0 }

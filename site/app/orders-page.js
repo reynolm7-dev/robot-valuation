@@ -4,13 +4,14 @@
 // The sums are in engine/orderplan.js (monitor/orderplan.mjs).
 import { page, pageHead, state, orderPlan, eurPart, nameOf, outputRobot, say, ask, busy, words, num, dayOf, myName, tlNow, $, still, Moved } from './app.js';
 import { saveList } from './data.js';
-import { freshRecords, recordsOf } from './records.js';
+import { freshRecords, loadRecords, recordsOf } from './records.js';
 import { esc } from './api.js';
 import { mark } from './marks.js';
 import { tooLate } from './engine/schedule.js';
 import { onFactoryClock } from './engine/business.js';
 import { record, passText } from './engine/quality.js';
 import * as O from './engine/orderplan.js';
+import { resolve } from './engine/customers.js';
 import { gather, today } from './needs-orders.js';
 import { canPlan, loadPlan } from './plans.js';
 import { orderSteps } from './stepwork-text.js';
@@ -309,9 +310,9 @@ function tryView(g) {
 <label>Quantity <input name="qty" type="number" min="1" max="10000000" required value="${d?.qty || ''}"></label>
 <label>Cell <select name="robot">${g.cells.map(k => `<option value="${esc(k.serial)}"${k.serial === robot ? ' selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>
 <label>Wanted by, if asked <input name="due" type="date" min="${boxTime(today()).slice(0, 10)}" value="${esc(d?.due || '')}"></label>
-<label>Customer or order <input name="customer" maxlength="60" value="${esc(d?.customer || '')}"></label>
+<label>Customer <input name="customer" maxlength="60" list="odWho" autocomplete="off" value="${esc(d?.customer || '')}"></label>
 <div class="jobbtn"><button type="submit"${d ? ' class="secondary"' : ''}>See the date</button></div></form>
-<datalist id="odParts">${knownParts(g).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+<datalist id="odWho">${resolve(recordsOf(state.data, 'customer')).list.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist><datalist id="odParts">${knownParts(g).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
 <div id="odOut">${d ? resultHtml(g, d) : ''}</div>
 ${d ? `<h3>Cells for this part</h3><div class="tablewrap"><table class="ftable stack-sm od-table"><thead><tr><th scope="col">Cell</th><th scope="col">This part</th><th scope="col">Free from</th></tr></thead><tbody>${O.cellsFor(d.name, { rows: g.rows, cells: g.cells, parts: g.parts, times: g.times }).map(k => `<tr><td><b>${esc(k.name)}</b></td><td>${k.made ? 'Has made it' : k.route ? 'On its route, not yet made' : 'Never made it'}${k.minutes != null ? `<span class="small muted od-sub">${mins(k.minutes)} minutes a part, measured</span>` : ''}</td><td>${k.free ? esc(dayOf(k.free)) : 'Not known'}</td></tr>`).join('')}</tbody></table></div>` : ''}
 ${limits()}</div>`;
@@ -374,6 +375,7 @@ async function draw(arg, sub, sort = 'due') {
     return { start: Math.max(today(), at ?? g.now), eta: p.jobs.find(y => y.job.id === 'trial')?.p.eta ?? null }; }, frame: (lead, body) => `${pageHead({ title: titleOf('quotes'), status: sim(), lead: esc(lead) })}${tabs('quotes')}${body}` });
   if (arg && arg !== 'try' && arg !== 'cells') return orderView(g, arg);
   const at = arg || '';
+  if (at === 'try' && (state.data.demo || state.data.keeps)) await still(loadRecords(state.data, ['customer']).catch(() => {}));   // names to choose from
   page(`${head(g, at)}${at === 'try' ? tryView(g) : at === 'cells' ? cellsView(g) : mainView(g, sort)}`, 'orders');
   if (at === 'try') return bindTry(g);
   const redraw = () => modulePage(arg, sub, sort);

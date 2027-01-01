@@ -8,7 +8,7 @@ export const WORKSPACES = [
     pages: [['business', 'Business overview'], ['approvals', 'Approvals'], ['financials', 'Financials', [['financials', 'Cost and saving'], ['profit', 'Order profit'], ['money', 'Prices']]], ['intelligence', 'Intelligence'],
       ['reports', 'Reports', [['reports', 'Reports'], ['dashboards', 'Dashboards'], ['scorecard', 'Scorecard']]]] },
   { key: 'work', label: 'Work', say: 'What you have promised, and whether you can make it on time.', eg: 'Orders, jobs, materials, people, quality',
-    pages: [['orders', 'Orders and jobs', [['orders', 'Orders'], ['jobs', 'Jobs']]], ['orders/quotes', 'Quotes'], ['orders/plan', 'Planning'], ['stock', 'Materials'], ['people', 'People'], ['quality', 'Quality', [['quality', 'Checks and holds'], ['parts', 'Trace parts']]]] },
+    pages: [['orders', 'Orders and jobs', [['orders', 'Orders'], ['jobs', 'Jobs']]], ['customers', 'Customers'], ['orders/quotes', 'Quotes'], ['orders/plan', 'Planning'], ['stock', 'Materials'], ['people', 'People'], ['quality', 'Quality', [['quality', 'Checks and holds'], ['parts', 'Trace parts']]]] },
   { key: 'site', label: 'Site', say: 'What is happening on the factory floor.', eg: 'Map, fleet, production, maintenance, safety',
     pages: [['overview', 'Overview'], ['map', 'Map'], ['fleet', 'Fleet', [['fleet', 'Fleet'], ['line', 'Line']]], ['production', 'Production', [['production', 'Production'], ['flow', 'Flow']]], ['maintenance', 'Maintenance', [['maintenance', 'Maintenance'], ['findings', 'Findings']]], ['safety', 'Safety'], ['shifts', 'Shifts']] },
   { key: 'infra', label: 'Infrastructure', say: 'What the factory is made of and how it is connected.', eg: 'Connections, data health, factory design',

@@ -1,7 +1,7 @@
 # Roles made safe: answers, tasks and repairs with records of their own
 
-Requirements: MSR-004, MSR-014, MSR-015. Status and tests are in [the ledger](27-implementation-ledger.md). `supabase/team.sql` stays off the live
-database until everything here is built and tested, and the owner says yes.
+Requirements: MSR-004, MSR-014, MSR-015. Status and tests are in [the ledger](27-implementation-ledger.md). Live since 1 January 2027: `supabase/work.sql`,
+then `supabase/team.sql`. `supabase/undo-work.sql` is the way back.
 
 ## What was wrong
 

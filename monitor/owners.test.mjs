@@ -21,7 +21,7 @@ const KINDS = {
   '04': ['part'],
   '05': ['inspection', 'measure', 'inspection-plan', 'hold', 'certificate', 'acceptance', 'assessment', 'incident', 'instruction', 'tooling', 'life'],
   '06': ['item', 'stock-move', 'purchase', 'supplier'],
-  '07': ['cost', 'agreement', 'case'],
+  '07': ['cost', 'agreement', 'case', 'customer', 'contact', 'sent'],
   '08': ['person'],
   'the owner of what is approved': ['approval'],
 };

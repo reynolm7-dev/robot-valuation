@@ -7,6 +7,7 @@
 export const MODULES = [
   { key: 'approvals', label: 'Approvals', group: 'tasks', real: true, load: () => import('./approvals-page.js') },
   { key: 'orders', label: 'Orders', group: 'factory', real: true, load: () => import('./orders-page.js') },
+  { key: 'customers', label: 'Customers', group: 'records', load: () => import('./customers-page.js') },
   { key: 'flow', label: 'Flow', group: 'factory', load: () => import('./flow-page.js'), real: true },
   { key: 'stock', label: 'Stock', group: 'records', load: () => import('./stock-page.js') },
   { key: 'quality', label: 'Quality', group: 'records', load: () => import('./quality-page.js') },

@@ -322,7 +322,7 @@ To undo the site, revert its commits. To undo the database, run `records.sql`, `
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
 | MSR-015, consequential actions approved: who may do what is decided in the database, for each action | plan 08 | `monitor/acts.mjs`, `supabase/{work,team}.sql` | `monitor/acts.test.mjs`, `supabase/tests/{work.test.sql,team.test.sql,work-same.mjs,work-race.sh}` | Verified on test data, not live |
-| The same: a yes is an owner's, or a manager's up to their limit | plan 08 | the same, and `monitor/approvals.mjs` | the same, `monitor/approvals.test.mjs`, `tools/checks/pages/roles.cjs` | Verified on test data for problems, repairs, jobs and purchases, not live. Partial: no delegation or expiry |
+| The same: a yes is an owner's, or a manager's up to their limit | plan 08 | the same, and `monitor/approvals.mjs` | the same, `monitor/approvals.test.mjs`, `tools/checks/pages/roles.cjs` | Verified on test data for problems, repairs, jobs and purchases, live since 1 January 2027. Partial: no delegation or expiry |
 | The same: nobody is offered a press their role would be refused | plan 08 | `site/app/limit.js`, `monitor/nextstep.mjs` and the pages that use them | `monitor/nextstep.test.mjs`, `roles.cjs` | Partial: problems, tasks, approvals and holds. Other forms say why when a save is refused |
 
 MSR-004 (sharing) and MSR-014 (what George may show) stay partial: this slice decides who may act, not what a member may read.
@@ -333,7 +333,7 @@ MSR-004 (sharing) and MSR-014 (what George may show) stay partial: this slice de
 - `roles.cjs`: an owner, a manager with a limit, a technician and a viewer against a pretend database, at 375, 768 and 1,440 px; two people at once; and a page opened before the change, which is told to reload.
 
 **Found and fixed on the way**
-- Overview never loaded for a signed-in site with an open repair whose problem had gone from the readings. It is on the live site until this branch goes there.
+- Overview never loaded for a signed-in site with an open repair whose problem had gone from the readings. Fixed on the live site on 1 January 2027, and checked there with a pretend sign-in.
 - Approvals said that nothing waits while a job waited on Tasks.
 
 **Gaps**
@@ -344,8 +344,28 @@ MSR-004 (sharing) and MSR-014 (what George may show) stay partial: this slice de
 - No signed-in member has used it.
 - With the workspaces switched on, start-up JavaScript is 165.6 KB: inside the budget of 180, but over the mark of 165 it was held to. It was 165.3 before this slice. Off, as on the live site, it is 160.5 (160.7 with roles).
 
+**Live, 1 January 2027.** Both migrations ran, and every function matches its file. On the live site, four roles signed in against a pretend database: each was offered what its role allows, and the demos opened with no errors. `supabase/undo-work.sql` is the way back.
+
+## Slice 15: customers
+
+Design: [29-customers-design.md](29-customers-design.md). On the work branch, not live. A real site gets it only once it can keep records.
+
+| Requirement | Source | Component | Test | Status |
+|---|---|---|---|---|
+| UX-CU-1: two spellings become one customer once a person confirms it | UI-03 §3 | `monitor/customers.mjs`, `supabase/customers.sql`, `site/app/customers-page.js` | `monitor/customers.test.mjs`, `supabase/tests/customers-same.mjs`, `tools/checks/pages/customers.cjs` | Verified on test data |
+| UX-CU-2: "sent on time" matches the orders behind it, and opens them | UI-03 §3 | the same | the same | Verified on test data |
+| UX-CU-3: no percentage with four finished orders | UI-03 §3 | the same | the same | Verified on test data |
+| UX-CU-4: no price for someone without access to costs, on the page, in the record or in an export | UI-03 §3 | Quotes tab, filled only from `monitor_list_quotes`, which the database opens to owners and managers | `customers.cjs`, as a technician; `supabase/tests/team.test.sql` | Partial: no price on the page or in the record, and the page has no export. The agreed price is also kept with the order in the site's settings, which every member can read by a request made by hand |
+
+**Evidence:** the demo's rules and the database's agree on every request in `customers-same.mjs`. `customers.cjs` runs in a demo and on a pretend site, as owner, manager, technician and viewer, at 375, 768 and 1,440 px.
+
+**Gaps**
+- No signed-in member has used it.
+- In a demo, an order taken off the list after it was sent leaves the customer's figures. On a real site it is kept.
+
 ## Next step
 
-1. Roles live: the database (`work.sql`, then `team.sql`) and then the site (`HALBERD_TEAM=1`) each need a yes ([28-roles-design.md](28-roles-design.md)).
-2. Then: customers and the job record; the right person at each step.
-3. The four workspaces (slices 9 to 12): the owner turns them on when ready.
+1. The job record (UI-03 §6, UX-JB-1 to 5), on the work branch.
+2. Move the agreed price out of the site's settings (UX-CU-4).
+3. Then the right person at each step. Customers and the job record go live with a yes of their own.
+4. The four workspaces (slices 9 to 12): the owner turns them on when ready.

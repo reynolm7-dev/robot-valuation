@@ -3,12 +3,13 @@
 // supabase/quotes.sql. Halberd sends nothing to a customer: a person sends the quote and marks it here.
 import { state, page, pageHead, say, ask, busy, words, num, nameOf, dayOf } from './app.js';
 import { freshRecords, recordsOf, newId } from './records.js';
-import { canQuote, loadQuotes, loadQuote, saveQuote, moveQuote, acceptQuote, localDay } from './quotes.js';
+import { canQuote, loadQuotes, loadQuote, saveQuote, moveQuote, acceptQuote, localDay, start } from './quotes.js';
 import { loadDrawings, EXAMPLE } from './drawings.js';
 import { stopOf, approvedFor, labelOf, STATES as DRAWN } from './engine/drawing.js';
 import { figures } from './needs-profit.js';
 import { KINDS, BASIS, STATES, clean, sums, lacks, counts, draftLines } from './engine/quote.js';
 import { monthBefore, monthSpend, monthName } from './engine/profit.js';
+import { resolve } from './engine/customers.js';
 import { mark } from './marks.js';
 import { esc } from './api.js';
 
@@ -31,7 +32,7 @@ function drafted(name, qty) {
   const names = Object.fromEntries([...(state.data.machines || []).map(h => [h.machine?.id, h.machine?.name]), ...state.robots.map(r => [r.serial, nameOf(r)])]);
   return draftLines({ part, qty, items: recordsOf(state.data, 'item'), rates: W.rates, names, times: g.times, month: m && { name: monthName(m.month), labour: an(['wages']), overhead: an(['rent', 'outside', 'other']) }, date: day });
 }
-const example = () => { const p = parts()[0], qty = 200, revision = { drawing: EXAMPLE, n: 2 }, d = state.data.drawings, kept = d?.some(x => x.id === EXAMPLE && x.revisions.length > 1), drawing = kept ? labelOf(d, revision) : 'Example drawing, revision B'; return { customer: 'Example customer', name: p?.name || 'Bracket', part: p?.id || null, qty, drawing, revision: kept ? revision : null, delivery: ahead(35), valid: ahead(30), notes: 'A simulated quote, to show how one looks.', each: cents(p?.price || 5), lines: drafted(p?.name || '', qty).map(l => ({ ...l, drawing })) }; };
+const example = () => { const p = parts()[0], qty = 200, revision = { drawing: EXAMPLE, n: 2 }, d = state.data.drawings, kept = d?.some(x => x.id === EXAMPLE && x.revisions.length > 1), drawing = kept ? labelOf(d, revision) : 'Example drawing, revision B'; return { customer: 'Example Pumps', name: p?.name || 'Bracket', part: p?.id || null, qty, drawing, revision: kept ? revision : null, delivery: ahead(35), valid: ahead(30), notes: 'A simulated quote, to show how one looks.', each: cents(p?.price || 5), lines: drafted(p?.name || '', qty).map(l => ({ ...l, drawing })) }; };
 
 function off(why) { page(kit.frame('', `<p>${why}</p>`), 'orders'); }
 // gatherNow: the orders as Orders reads them. frame(lead, body): its head and tabs. trial(order): when it would start and finish.
@@ -40,7 +41,7 @@ export async function quotePage(sub, given) {
   if (!canQuote(data)) return off('Quotes are kept with the site\'s own records, and these are not switched on for this site yet.');
   const here = location.hash; let quotes, q = null;
   try {
-    await freshRecords(data, ['part', 'item', 'cost', 'agreement', 'case', 'stock-move']); await loadDrawings(data); g = kit.gatherNow();
+    await freshRecords(data, ['part', 'item', 'cost', 'agreement', 'case', 'stock-move', 'customer']); await loadDrawings(data); g = kit.gatherNow();
     if (sub && sub !== 'new') q = await loadQuote(data, sub, example); else quotes = await loadQuotes(data, example);
   } catch (e) { return location.hash === here && off(/owner or a manager/.test(e.message) ? 'Quotes show costs and prices, so only an owner or a manager of this site can open them.' : 'Quotes could not be read just now. Reload to try again.'); }
   if (location.hash !== here) return;
@@ -125,7 +126,8 @@ ${['sent', 'expired'].includes(q.state) || (open && q.state !== 'lost') ? `<p><b
 
 // ---- Writing one --------------------------------------------------------------------------------------------------
 function formView(q) {
-  const id = q?.id || newId(), was = q?.version || 0, b = q ? q.versions[0].body : { customer: '', name: '', qty: '', drawing: '', delivery: '', valid: ahead(30), notes: '', each: null, lines: ['material', 'machine', 'labour'].map(kind => ({ kind, what: '', cents: null, basis: null, source: '', date: null })) };
+  const id = q?.id || newId(), was = q?.version || 0, b = q ? q.versions[0].body : { customer: start.customer || '', name: '', qty: '', drawing: '', delivery: '', valid: ahead(30), notes: start.terms, each: null, lines: ['material', 'machine', 'labour'].map(kind => ({ kind, what: '', cents: null, basis: null, source: '', date: null })) };
+  start.customer = null; start.terms = '';
   // A line's drawing: the one its cost was worked out for. undefined: worked out here, so for the one this version is on.
   let lines = b.lines.map(l => ({ ...l, drawing: l.cents == null ? undefined : l.drawing === undefined ? b.drawing : l.drawing }));
   const ref = b.revision ? `${b.revision.drawing}|${b.revision.n}` : '', sheets = state.data.drawings.flatMap(d => d.revisions.filter(r => ['approved', 'review', 'draft'].includes(r.state) || ref === `${d.id}|${r.n}`).map(r => ({ v: `${d.id}|${r.n}`, t: `${d.number}, revision ${r.rev}`, state: r.state })));
@@ -133,8 +135,8 @@ function formView(q) {
 <td><textarea data-f="source" rows="3" aria-label="Where cost ${i + 1} comes from" maxlength="300" placeholder="A supplier's quote, a time you measured">${esc(l.source || '')}</textarea></td><td><select data-f="basis" aria-label="Kind of figure for cost ${i + 1}">${Object.entries(BASIS).map(([k, t]) => `<option value="${k}"${k === (l.basis || 'estimated') ? ' selected' : ''}>${t}</option>`).join('')}</select></td>
 <td class="n"><input data-f="cents" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Amount of cost ${i + 1} in euro" value="${box(l.cents)}" placeholder="Not known"></td><td><button type="button" class="linkbtn" data-drop="${i}" aria-label="Remove cost ${i + 1}">Remove</button></td></tr>`;
   page(`${pageHead({ back: q ? [link(q.id), `Quote ${q.number}`] : ['#/orders/quotes', 'All quotes'], title: q ? `Change quote ${q.number}` : 'Write a quote', status: state.data.demo ? '<span class="prov simulated">Simulated</span>' : '', lead: q ? `Saving makes version ${was + 1}, which needs approving. Version ${was} stays as it is.` : 'Fill in what you know. What you leave empty is kept as not known.' })}<div class="od-body"><form id="quForm">
-<div class="jobform"><label>Customer <input name="customer" required maxlength="60" value="${esc(b.customer)}"></label><label>What is quoted <input name="name" required maxlength="60" list="quParts" autocomplete="off" value="${esc(b.name)}"></label><label>Quantity <input name="qty" type="number" min="1" max="10000000" step="1" required value="${b.qty}"></label>${sheets.length ? `<label>Drawing <select name="sheet"><option value="">One not kept here</option>${sheets.map(x => `<option value="${esc(x.v)}"${x.v === ref ? ' selected' : ''}>${esc(x.t)}${x.state === 'approved' ? '' : ` (${DRAWN[x.state].toLowerCase()})`}</option>`).join('')}</select></label>` : ''}<label id="quTyped">Drawing and revision <input name="drawing" maxlength="80" value="${esc(b.revision ? '' : b.drawing || '')}"></label><label>Delivery promised <input name="delivery" type="date" value="${esc(b.delivery || '')}"></label><label>Valid until <input name="valid" type="date" value="${esc(b.valid || '')}"></label></div>
-<datalist id="quParts">${parts().map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
+<div class="jobform"><label>Customer <input name="customer" required maxlength="60" list="quWho" autocomplete="off" value="${esc(b.customer)}"></label><label>What is quoted <input name="name" required maxlength="60" list="quParts" autocomplete="off" value="${esc(b.name)}"></label><label>Quantity <input name="qty" type="number" min="1" max="10000000" step="1" required value="${b.qty}"></label>${sheets.length ? `<label>Drawing <select name="sheet"><option value="">One not kept here</option>${sheets.map(x => `<option value="${esc(x.v)}"${x.v === ref ? ' selected' : ''}>${esc(x.t)}${x.state === 'approved' ? '' : ` (${DRAWN[x.state].toLowerCase()})`}</option>`).join('')}</select></label>` : ''}<label id="quTyped">Drawing and revision <input name="drawing" maxlength="80" value="${esc(b.revision ? '' : b.drawing || '')}"></label><label>Delivery promised <input name="delivery" type="date" value="${esc(b.delivery || '')}"></label><label>Valid until <input name="valid" type="date" value="${esc(b.valid || '')}"></label></div>
+<datalist id="quWho">${resolve(recordsOf(state.data, 'customer')).list.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist><datalist id="quParts">${parts().map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
 <h2>What it costs to make</h2><p><button type="button" class="secondary" id="quDraft">Work out the costs</button></p><p class="small muted">From the part's material and route, prices on the Stock page, and the costs on Financials and Profit. Check each one.</p>
 <div class="tablewrap"><table class="ftable stack-sm od-table q-lines"><thead><tr><th scope="col">Cost</th><th scope="col">Where it comes from</th><th scope="col">Kind of figure</th><th scope="col" class="n">Amount in €</th><th scope="col"><span class="vh">Remove</span></th></tr></thead><tbody id="quLines"></tbody></table></div>
 <p id="quStale" hidden><span></span> <button type="button" class="secondary">They are right for this one too</button></p>

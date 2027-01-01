@@ -5,6 +5,8 @@ import { logActivity, saveList, refreshSite } from './data.js';
 import { myName, state } from './app.js';
 import { save, move, accept, stateOf } from './engine/quote.js';
 
+// What a quote started from a customer's page begins with. Read once, by the form.
+export const start = { customer: null, terms: '' };
 const KEY = data => `halberd.demo.quotes.${data.factory}`;
 export const canQuote = data => !!(data.demo || data.keeps);
 export const localDay = t => new Date(t * 1000).toLocaleDateString('sv-SE', { timeZone: state.site.timezone });

@@ -78,7 +78,7 @@ function linkFor(read, rows) {
 export const fileKey = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return `${s.length}-${(h >>> 0).toString(36)}`; };
 // The order a row names: its id, its name or its order reference ("1042" or "Order 1042"). null when none or several do.
 function orderNamed(jobs, text) {
-  const t = text.trim().toLowerCase(), hit = jobs.filter(j => [j.id, j.name, j.customer, String(j.customer || '').replace(/^order\s+/i, '')].some(x => String(x || '').toLowerCase() === t));
+  const t = text.trim().toLowerCase(), hit = jobs.filter(j => [j.id, j.name, j.customer, j.ref, j.ref && `Order ${j.ref}`, String(j.customer || '').replace(/^order\s+/i, '')].some(x => String(x || '').toLowerCase() === t));
   return hit.length === 1 ? hit[0] : null;
 }
 // One inspection record for each order and batch in the file. order: the one rows that name none belong to.
@@ -234,7 +234,7 @@ export function readSizes(text, { at = 0 } = {}) {
 export function traceBatches({ inspections = [], jobs = [], holds = [], moves = [] }) {
   const group = list => [...list.reduce((m, x) => m.set(x.order || null, [...(m.get(x.order || null) || []), x]), new Map())].map(([order, of]) => {
     const job = jobs.find(j => j.id === order), sum = k => of.reduce((n, x) => n + (+x[k] || 0), 0);
-    return { id: order, name: job?.name ?? null, customer: job?.customer || null, good: sum('good'), scrap: sum('scrap'), rework: sum('rework'), checked: sum('good') + sum('scrap') + sum('rework') };
+    return { id: order, name: job?.name ?? null, customer: [job?.customer, job?.ref && `Order ${job.ref}`].filter(Boolean).join(', ') || null, good: sum('good'), scrap: sum('scrap'), rework: sum('rework'), checked: sum('good') + sum('scrap') + sum('rework') };
   });
   // One batch however it is typed, by the first name given: in a check, on a delivery or in a hold.
   const named = [...[...inspections.map(x => x.batch), ...moves.filter(m => m.why === 'received').map(m => m.batch), ...holds.map(h => batchOf(h.about))].filter(b => batchKey(b)).reduce((m, b) => m.has(batchKey(b)) ? m : m.set(batchKey(b), b.trim()), new Map())].sort((a, b) => a[1] < b[1] ? -1 : 1);

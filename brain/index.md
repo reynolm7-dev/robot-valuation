@@ -39,6 +39,7 @@
 - [[next-step]]
 - [[approvals]]
 - [[orders]]
+- [[customers]]
 - [[quality]]
 - [[dashboards]]
 - [[checks]]

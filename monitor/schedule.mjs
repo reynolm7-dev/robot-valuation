@@ -174,7 +174,7 @@ export function demoJobs(hours, { now, cfg, partsPerCycle = 1, robot }) {
   const P = pace(hours, { now, cfg, partsPerCycle }), iso = t => new Date(t * 1000).toISOString(), six = n => Math.floor((now + n * DAY) / DAY) * DAY + 6 * HOUR;
   const can = n => (P.rate || 0) * plannedUntil(Math.floor((now + n * DAY) / DAY) * DAY + DAY, now, P.cfg), to50 = v => Math.max(50, Math.round(v / 50) * 50);
   const run = partsBetween(hours, six(-3), now, partsPerCycle), first = to50(run + can(3) * 0.7), second = to50(can(5) * 1.1 - (first - run)), third = to50(can(12) * 0.85 - (first - run) - second);
-  const job = (id, name, no, qty, start, due) => ({ id, name, customer: `Order ${no}`, qty, robot, start: iso(start).slice(0, 16), due: iso(now + due * DAY).slice(0, 10) });
-  return [job('j1', 'Pump housings', 1038, to50(partsBetween(hours, six(-9), now - 4 * DAY, partsPerCycle) * 0.95 - 25), six(-9), -3), job('j2', 'Valve bodies', 1042, first, six(-3), 3),
-    job('j3', 'Bearing caps', 1047, second, six(1), 5), job('j4', 'Motor flanges', 1051, third, six(5), 12)];
+  const job = (id, name, who, no, qty, start, due) => ({ id, name, customer: who, ref: `${no}`, qty, robot, start: iso(start).slice(0, 16), due: iso(now + due * DAY).slice(0, 10) });
+  return [job('j1', 'Pump housings', 'Example Pumps', 1038, to50(partsBetween(hours, six(-9), now - 4 * DAY, partsPerCycle) * 0.95 - 25), six(-9), -3), job('j2', 'Valve bodies', 'Example Valves', 1042, first, six(-3), 3),
+    job('j3', 'Bearing caps', 'Example Pumps', 1047, second, six(1), 5), job('j4', 'Motor flanges', 'Example Motors', 1051, third, six(5), 12)];
 }
