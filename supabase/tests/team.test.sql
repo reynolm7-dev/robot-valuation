@@ -154,6 +154,7 @@ do $$ declare s uuid := (select site from t_team); begin
   perform public.monitor_save_record(s, 'approval', 'm3', '{"answer":"changes"}');
   perform public.monitor_save_record(s, 'purchase', 'm8', '{"item":"bar","qty":10,"cost":40,"state":"approved"}');
   begin perform public.monitor_save_record(s, 'purchase', 'm9', '{"item":"bar","qty":13,"cost":40,"state":"approved"}'); raise exception 'a purchase over the limit'; exception when insufficient_privilege then null; end;
+  begin perform public.monitor_save_record(s, 'purchase', 'm9', '{"item":"bar","qty":12,"cost":40,"delivery":21,"state":"approved"}'); raise exception 'over the limit with its delivery'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_save_record(s, 'purchase', 'm9', '{"item":"bar","qty":1,"state":"approved"}'); raise exception 'a purchase with no price'; exception when sqlstate '22023' then null; end;
   begin perform public.monitor_save_record(s, 'approval', 'n1', '{"answer":"yes","eur":null}'); raise exception 'approved a null amount'; exception when sqlstate '22023' then assert sqlerrm ~ 'give the cost', sqlerrm; end;
   begin perform public.monitor_save_record(s, 'approval', 'n2', '{"answer":"yes"}'); raise exception 'approved with no amount'; exception when sqlstate '22023' then null; end;
@@ -187,6 +188,12 @@ do $$ declare s uuid := (select site from t_team); begin
   begin perform public.monitor_save_record(s, 'purchase', 'b3', '{"item":"bar","qty":1,"cost":1}'); raise exception 'a purchase with no state'; exception when insufficient_privilege then null; end;
   perform public.monitor_save_record(s, 'purchase', 'm8', '{"item":"bar","qty":10,"cost":40,"state":"ordered"}', 1);
   begin perform public.monitor_save_record(s, 'purchase', 'm8', '{"item":"bar","qty":90,"cost":40,"state":"ordered"}', 2); raise exception 'changed what was approved'; exception when insufficient_privilege then null; end;
+  begin perform public.monitor_save_record(s, 'purchase', 'm8', '{"item":"bar","qty":10,"cost":40,"state":"ordered","supplier":"Someone else"}', 2); raise exception 'changed who it comes from'; exception when insufficient_privilege then null; end;
+  begin perform public.monitor_save_record(s, 'purchase', 'm8', '{"item":"bar","qty":10,"cost":40,"state":"ordered","delivery":900}', 2); raise exception 'added a delivery cost'; exception when insufficient_privilege then null; end;
+  -- Anyone who works here adds a supplier or a note on one. Who may be bought from is not theirs to say.
+  perform public.monitor_save_record(s, 'supplier', 's1', '{"name":"Metals"}'); perform public.monitor_save_record(s, 'supplier', 's1', '{"name":"Metals","note":"Phone"}', 1);
+  begin perform public.monitor_save_record(s, 'supplier', 's1', '{"name":"Metals","state":"approved"}', 2); raise exception 'technician approved a supplier'; exception when insufficient_privilege then null; end;
+  begin perform public.monitor_save_record(s, 'supplier', 's2', '{"name":"Other","state":"approved"}'); raise exception 'technician added one approved'; exception when insufficient_privilege then null; end;
   perform public.monitor_save_record(s, 'purchase', 'm8', '{"item":"bar","qty":10,"cost":40,"received":4,"state":"ordered"}', 2);
   begin perform public.monitor_save_record(s, 'approval', 't1', '{"answer":"yes","eur":1}'); raise exception 'technician approved'; exception when insufficient_privilege then null; end;
   begin perform public.monitor_save_record(s, 'approval', 't2', '{"answer":"no"}'); raise exception 'technician refused'; exception when insufficient_privilege then null; end;

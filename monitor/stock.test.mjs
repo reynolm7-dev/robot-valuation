@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { levels, readStockCsv, planImport, materialCheck, usedByOrder, suppliers, suggestions, received, orderText, spareNeeds, attention, stockValue, coverText } from './stock.mjs';
+import { levels, readStockCsv, planImport, materialCheck, usedByOrder, suppliers, suggestions, orderText, spareNeeds, attention, stockValue, coverText } from './stock.mjs';
 
 const DAY = 86400, T = Date.parse('2027-01-11T06:00:00Z') / 1000;
 const bar = { id: 'bar', name: 'Steel bar', unit: 'm', use: 'material', min: 20, place: 'Rack A', supplier: 'Example Metals', cost: 4, costBasis: 'paid', leadDays: 5 };
@@ -81,15 +81,6 @@ test('material used and wasted by order, against what the parts made should take
   assert.equal(u.wasteEur, 20);
 });
 
-test('receiving in part and in full', () => {
-  const po = { item: 'bar', qty: 40, state: 'ordered', expected: '2027-01-15' };
-  const a = received(po, 15, '2027-01-14');
-  assert.deepEqual([a.received, a.state, a.receivedOn], [15, 'ordered', '2027-01-14']);
-  const b = received(a, 25, '2027-01-18');
-  assert.deepEqual([b.received, b.state, b.receivedOn], [40, 'received', '2027-01-18']);
-  assert.throws(() => received(po, 0, '2027-01-14'), /above 0/);
-  assert.throws(() => received({ ...po, state: 'approved' }, 5, '2027-01-14'), /ordered first/);
-});
 test('a supplier with its items and how often it delivered on time', () => {
   const s = suppliers({ suppliers: [{ id: 's1', name: 'Example Metals', note: 'Order by email' }, { id: 's2', name: 'Idle Co' }], items: [bar], purchases: [
     { supplier: 'Example Metals', state: 'received', expected: '2027-01-10', receivedOn: '2027-01-10' }, { supplier: 'example metals', state: 'received', expected: '2027-01-10', receivedOn: '2027-01-12' },

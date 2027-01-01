@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { holdsOf, stopping, stopText, stockHeld, newHold, clearHold, holdRefusal, checkRefusal, affected } from './holds.mjs';
 import { stockFree, hold as promise, draftPlan } from './reserve.mjs';
-import { materialCheck, received, partOf } from './stock.mjs';
+import { materialCheck, partOf } from './stock.mjs';
 import { report, stepsOf } from './stepwork.mjs';
 import { sendBlock } from './orderplan.mjs';
 import { refusal } from './records.mjs';

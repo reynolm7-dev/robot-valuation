@@ -238,13 +238,18 @@ begin
   if tg_op <> 'DELETE' and v_kind = 'purchase' and auth.uid() is not null and coalesce(new.body ->> 'state', '') not in ('draft', 'cancelled') then
     if tg_op = 'UPDATE' then
       v_same := coalesce(old.body ->> 'state', '') in ('approved', 'ordered', 'received') and new.body ->> 'state' in ('approved', 'ordered', 'received')
-        and (new.body -> 'item', new.body -> 'qty', new.body -> 'cost') is not distinct from (old.body -> 'item', old.body -> 'qty', old.body -> 'cost');
+        and (new.body -> 'item', new.body -> 'qty', new.body -> 'cost', coalesce(new.body -> 'delivery', 'null'), lower(btrim(new.body ->> 'supplier'))) is not distinct from (old.body -> 'item', old.body -> 'qty', old.body -> 'cost', coalesce(old.body -> 'delivery', 'null'), lower(btrim(old.body ->> 'supplier')));
     end if;
     if not v_same then
       perform public.monitor_team_allow(v_site, array['owner', 'manager']);
       v_yes := new.body ->> 'state' is distinct from 'rejected';
-      if jsonb_typeof(new.body -> 'qty') = 'number' and jsonb_typeof(new.body -> 'cost') = 'number' then v_eur := (new.body ->> 'qty')::numeric * (new.body ->> 'cost')::numeric; end if;
+      if jsonb_typeof(new.body -> 'qty') = 'number' and jsonb_typeof(new.body -> 'cost') = 'number' then
+        v_eur := (new.body ->> 'qty')::numeric * (new.body ->> 'cost')::numeric + case when jsonb_typeof(new.body -> 'delivery') = 'number' then (new.body ->> 'delivery')::numeric else 0 end; end if;
     end if;
+  end if;
+  -- Who may be bought from, on what grounds and until when is an owner's or a manager's to say. Anyone adds a supplier, or a note on one.
+  if tg_op <> 'DELETE' and v_kind = 'supplier' and (new.body - 'name' - 'note') is distinct from (case when tg_op = 'UPDATE' then old.body - 'name' - 'note' else '{}'::jsonb end) then
+    perform public.monitor_team_allow(v_site, array['owner', 'manager']);
   end if;
   if v_yes and public.monitor_role(v_site) = 'manager' then
     select m.approve_limit into v_limit from public.monitor_site_members m where m.site_id = v_site and m.user_id = auth.uid();
@@ -293,9 +298,9 @@ revoke all on function public.monitor_keep_costs() from public, anon, authentica
 drop trigger if exists monitor_keep_costs on public.monitor_records;
 drop trigger if exists monitor_keep_costs_gone on public.monitor_records;
 create trigger monitor_keep_costs before insert or update of body on public.monitor_records
-  for each row when (new.kind in ('part', 'cost', 'agreement', 'case')) execute function public.monitor_keep_costs();
+  for each row when (new.kind in ('part', 'cost', 'agreement', 'case', 'offer')) execute function public.monitor_keep_costs();
 create trigger monitor_keep_costs_gone before delete on public.monitor_records
-  for each row when (old.kind in ('part', 'cost', 'agreement', 'case')) execute function public.monitor_keep_costs();
+  for each row when (old.kind in ('part', 'cost', 'agreement', 'case', 'offer')) execute function public.monitor_keep_costs();
 
 -- The register of machines: viewers change none of it. Every change to a link or a place changes its machine's row too.
 create or replace function public.monitor_team_machines() returns trigger
