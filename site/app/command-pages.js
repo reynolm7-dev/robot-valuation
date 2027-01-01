@@ -518,11 +518,11 @@ ${kpi({ id: 'sSince', k: 'Since the last emergency stop', v: since == null ? 'No
     return `<tr><td><a href="${r.href}">${kindIcon(r.kind)}${esc(r.name)}</a>${simTag(r)}</td><td class="n">${num(c('guard'))}</td><td class="n">${e ? `<span class="stat act">${mark('act')}${num(e)}</span>` : '0'}</td>${fleet ? `<td class="n">${r.kind === 'arm' ? 'n/a' : num(c('zone'))}</td><td class="n">${r.kind === 'arm' ? 'n/a' : num(r.slow || 0)}</td>` : ''}</tr>`; }).join('')}</tbody></table></div></div></div>`, 'safety', 'wide');
 
   const trend = () => {
-    // A day no robot sent a reading for is not known: no bar and no 0.
-    const n = 28, d0 = end - n * DAY, came = [...modelOf().hours.values()].flat().filter(h => !h.silent && h.t >= d0), vals = Array.from({ length: n }, (_, i) => { const a = d0 + i * DAY, b = a + DAY;
-      return { a, v: !came.some(h => h.t >= a && h.t < b) ? null : inc.filter(e => e.at >= a && e.at < b && (safeView.m === 'stops' ? e.type !== 'zone' : e.type === safeView.m)).length }; });
+    // Each bar is a date in the factory's own time, and today so far is the last. A day no robot sent a reading for is not known: no bar and no 0.
+    const n = 28, d0 = dayStartOf(end - 1 - (n - 1) * DAY), counts = e => safeView.m === 'stops' ? e.type !== 'zone' : e.type === safeView.m, came = [...modelOf().hours.values()].flat().filter(h => !h.silent && h.t >= d0), vals = Array.from({ length: n }, (_, i) => { const a = dayStartOf(d0 + i * DAY + DAY / 2), b = dayStartOf(a + 1.5 * DAY);
+      return { a, v: !came.some(h => h.t >= a && h.t < b) ? null : inc.filter(e => e.at >= a && e.at < b && counts(e)).length }; });
     const max = Math.max(4, ...vals.map(x => x.v)), Wt = 1000, Ht = 190, L = 28, B = 22, bw = (Wt - L - 6) / n;
-    const Y = v => 10 + (Ht - B - 10) * (1 - v / max), w1 = vals.slice(-7).reduce((s, x) => s + x.v, 0), w0 = vals.slice(-14, -7).reduce((s, x) => s + x.v, 0);
+    const Y = v => 10 + (Ht - B - 10) * (1 - v / max), within = (a, b) => inc.filter(e => e.at >= a && e.at < b && counts(e)).length, w1 = within(end - 7 * DAY, end), w0 = within(end - 14 * DAY, end - 7 * DAY);
     document.getElementById('sTrend').innerHTML = `<div class="tline"><svg class="strend" viewBox="0 0 ${Wt} ${Ht}" role="group" aria-label="Incidents a day over the last 28 days">
 ${[0, Math.round(max / 2), max].map(v => `<line class="g" x1="${L}" x2="${Wt}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L - 4}" y="${Y(v) + 3}" text-anchor="end">${v}</text>`).join('')}
 ${vals.map((x, i) => `<a href="#/safety"><title>${esc(`${new Date(x.a * 1000).toLocaleDateString('en-IE', { timeZone: H.state.site.timezone, weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}: ${x.v ?? 'no readings'}`)}</title><rect class="sbar${safeView.m === 'estop' && x.v ? ' hot' : ''}" x="${L + i * bw + 1}" y="${Y(x.v)}" width="${Math.max(1, bw - 2)}" height="${Y(0) - Y(x.v)}"/></a>${i % 7 === 0 ? `<text class="ax" x="${L + i * bw + 1}" y="${Ht - 6}">${esc(new Date(x.a * 1000).toLocaleDateString('en-IE', { timeZone: H.state.site.timezone, day: 'numeric', month: 'short' }))}</text>` : ''}`).join('')}
