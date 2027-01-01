@@ -448,7 +448,7 @@ The pages that keep records, run against a real Postgres made from `supabase/`. 
 
 ## Slice 20: the Team page (1 January 2027)
 
-Until now a factory had to ask Halberd to add or remove someone. The database could already do it (`supabase/team.sql`, live); no page did. On the work branch, not live. No database change.
+Until now a factory had to ask Halberd to add or remove someone. The database could already do it (`supabase/team.sql`, live); no page did. On the live site since 1 January 2027, where its check passes. No database change.
 
 | What | Source | Component | Test | Status |
 |---|---|---|---|---|
