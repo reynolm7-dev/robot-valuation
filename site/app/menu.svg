@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<symbol id="business" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M3 20.5h18"/></symbol>
+<symbol id="approvals" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.8 2.8L16.2 9"/></symbol>
+<symbol id="financials" viewBox="0 0 24 24"><ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-11M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></symbol>
+<symbol id="intelligence" viewBox="0 0 24 24"><path d="M3 16.5l5-6 4 3.5 8-9"/><path d="M15 5h5v5M3 20.5h18"/></symbol>
+<symbol id="reports" viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M15 3v3h3M9 11h6M9 14h6M9 17h4"/></symbol>
+<symbol id="orders" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16"/><path d="M9 3h6v3H9zM8.5 11h7M8.5 15h5"/></symbol>
+<symbol id="customers" viewBox="0 0 24 24"><path d="M4 20.5V7l8-3.5L20 7v13.5z"/><path d="M9.5 20.5V15h5v5.5M8 10.5h2M14 10.5h2"/></symbol>
+<symbol id="orders-quotes" viewBox="0 0 24 24"><path d="M3.5 12.5v-9h9l8 8-9 9z"/><circle cx="8" cy="8" r="1.4"/></symbol>
+<symbol id="orders-plan" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15.5"/><path d="M4 9.5h16M8.5 3v4M15.5 3v4M7.5 13h5M10.5 16.5h6"/></symbol>
+<symbol id="stock" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+<symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M3 20c.5-4 2.8-6 6-6s5.5 2 6 6M15 5a3.3 3.3 0 010 6M17.5 14.5c2 .8 3.2 2.7 3.5 5.5"/></symbol>
+<symbol id="quality" viewBox="0 0 24 24"><path d="M3.5 15.5l12-12 5 5-12 12z"/><path d="M7 12l2 2M10 9l2.5 2.5M13 6l2 2"/></symbol>
+<symbol id="overview" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5M3 16.5l9 5 9-5"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="M3.5 6l5.5-2.5 6 2.5 5.5-2.5V18L15 20.5 9 18l-5.5 2.5z"/><path d="M9 3.5V18M15 6v14.5"/></symbol>
+<symbol id="fleet" viewBox="0 0 24 24"><path d="M5 20.5h8M9 20.5V16l-3-6 7.5-4.5 4.5 4"/><circle cx="9" cy="16" r="1.4"/><circle cx="6" cy="10" r="1.7"/><circle cx="13.5" cy="5.5" r="1.7"/><path d="M18 9.5l-1.5 3M18 9.5l2.5 2"/></symbol>
+<symbol id="production" viewBox="0 0 24 24"><path d="M3 20.5V11l5.5 3.5V11l5.5 3.5V4h4.5l2 16.5z"/><path d="M7.5 17.5h1M12 17.5h1M16.5 17.5h.5"/></symbol>
+<symbol id="maintenance" viewBox="0 0 24 24"><path d="M20 7.5a5 5 0 01-6.7 5L7 19.3A2 2 0 014.2 16.5l6.8-6.3a5 5 0 016-6.5L14 6.7l.6 2.7 2.7.6z"/></symbol>
+<symbol id="safety" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.5V6z"/><path d="M12 8v5M12 16v.3"/></symbol>
+<symbol id="shifts" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.3l3.5 2"/></symbol>
+<symbol id="connections" viewBox="0 0 24 24"><path d="M8.5 3v5M15.5 3v5M6 8h12v3.5a6 6 0 01-12 0zM12 17.5V21"/></symbol>
+<symbol id="factories" viewBox="0 0 24 24"><path d="M3.5 4h17v16h-17z"/><path d="M3.5 11H9M12.5 11v9M12.5 4v3.5M12.5 15h3M18.5 15h2"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M3 7h11M18 7h3M3 17h3M10 17h11"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+</svg>

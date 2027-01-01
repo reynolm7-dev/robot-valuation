@@ -7,7 +7,7 @@ import { allRows, learnNote, dShort, fleetEnd, nw, nwc, pl, esc, LEVEL, DAY, ifH
 import { PAST } from './work-page.js';
 import { mark } from './marks.js';
 import { saveList } from './data.js';
-import { machineHref } from './machines-ui.js';
+import { machineHref } from './machine-words.js';
 import { siteFindings, storiesOf, stopsSince } from './findings.js';
 import { askRepair, logSubject, asKept } from './repair.js';
 import { detailHtml, askApproval, canKeep, keepAfter } from './approval-form.js';

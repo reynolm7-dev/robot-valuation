@@ -20,7 +20,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
   }), ...['1', 'packing', 'welding', 'mixed'].map(async demo => {
     const p = await open(demo === 'welding' ? 390 : 1440, demo); await p.click('#wsSwitch'); await p.click('#wsMenu [data-space="infra"]'); await p.waitForSelector('#tabs a[data-page="factories"]', { state: 'attached' }); await viaMenu(p, 'factories');
     await p.waitForFunction(() => location.hash.startsWith('#/factories') && document.querySelector('#page h1:not(:empty)')); await p.waitForTimeout(1000);
-    const x = await p.evaluate(() => ({ h: document.querySelector('#page h1').innerText, on: document.querySelector('#tabs [aria-current]')?.innerText, wide: document.documentElement.scrollWidth - innerWidth, text: document.querySelector('#page').innerText.length, bad: !document.getElementById('msg').hidden }));
+    const x = await p.evaluate(() => ({ h: document.querySelector('#page h1').innerText, on: document.querySelector('#tabs .ws-items [aria-current]')?.innerText, wide: document.documentElement.scrollWidth - innerWidth, text: document.querySelector('#page').innerText.length, bad: !document.getElementById('msg').hidden }));
     ok(x.on === 'Factory design' && x.wide <= 0 && x.text > 80 && !x.bad && !p.errs.length, `${demo}: Factory design opens from the menu`, `${JSON.stringify(x)} ${p.errs.join(' ')}`); if (SHOTS) await p.screenshot({ path: `${SHOTS}/factories-${demo}.png` });
     await p.context().close();
   }), (async () => {

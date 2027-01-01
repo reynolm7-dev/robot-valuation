@@ -102,14 +102,14 @@ Routes are hashes (`#/agent`, `#/tasks`, `#/overview`) in `app.js`. Pages load w
 ## 5. Layout
 
 - Few boxes: sections are set apart by space and a hairline under the heading. Corners are 4px on controls and 8px at most. Shadows only on what floats.
-- Every layout works from 390 to 1440px. Under 720px the menu becomes a bar at the bottom of the screen, under 1280px the wide menu folds to icons.
+- Every layout works from 390 to 1440px. Under 720px the menu becomes a bar at the bottom of the screen, at 721 to 1000px the side menu is narrow, with each icon over its word.
 - `(pointer: coarse)` raises controls to 44px.
 - Focus is a 2px lapis ring, always visible.
 - Every page runs from a summary, to the analysis, to the records behind it.
 
 ## 6. Icons and images
 
-- Icons are inline SVG on a 24×24 viewBox, drawn in line with `stroke: currentColor`, `aria-hidden="true"`. There is no icon font or sprite. To bring one in from Figma: export it on 24×24, strip its colours and paste it in.
+- Icons are inline SVG on a 24×24 viewBox, drawn in line with `stroke: currentColor`, `aria-hidden="true"`. There is no icon font. The side menu's icons are the one sprite, `site/app/menu.svg`. To bring one in from Figma: export it on 24×24, strip its colours and paste it in.
 - Status uses `mark()`, not icons.
 - The brand's mark and wordmark are in `site/brand/`. Favicons and app icons come from `node tools/make-icons.cjs`; don't edit the PNGs.
 - The floor's pictures and George, the assistant at the foot of the menu, come from `tools/floor-art/`, the lapis line drawings in `site/img/drawn/` from `tools/make-plate.mjs` and `tools/simready/`.

@@ -42,7 +42,7 @@ import { rateFactor } from './engine/sim.js';
 import { eventLog } from './engine/timeline.js';
 import { HEADLINE, tally, fleetTally, addTallies, headline, change, signedOff } from './engine/scorecard.js';
 import { TEMPLATES, describeRule, fireRules, newRuleId } from './engine/automations.js';
-import { machineLevel, machineNote, machineHref } from './machines-ui.js';
+import { machineLevel, machineNote, machineHref } from './machine-words.js';
 import { commandPages, agentKit, siteInbox } from './command.js';
 import { loadArt } from './art.js';
 import { findIn } from './agent.js';
@@ -832,7 +832,7 @@ function navFor(name) {
   root.classList.toggle('navwide', pref === 'wide' || (pref !== 'narrow' && !floor));
   railLabel();
 }
-if (__WORKSPACES__) buildSpaces({ state, route, askGeorge, count: () => { if (state.data) waitingCount(); } }); else buildRail();
+if (__WORKSPACES__) inboxRead.tell = buildSpaces({ state, route, askGeorge, count: () => { if (state.data) waitingCount(); } }); else buildRail();
 
 // A page of modules.js, if this site can use it.
 const modulePage = name => { const m = moduleOf(name); return m && modulesFor(state.data).includes(m) && (async (...a) => (await still(m.load())).modulePage(...a)); };
