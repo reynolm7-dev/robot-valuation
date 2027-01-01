@@ -25,16 +25,6 @@ export function cleanPerson(f) {
   const still = away.filter(a => !f.today || a.to >= f.today).sort((a, b) => a.from < b.from ? -1 : 1);
   return { name, skills, ...(still.length && { away: still }) };
 }
-export const isAway = (p, on) => (p.away || []).some(a => a.from <= on && on <= a.to);
-
-// Whether somebody who has the skill at a station is here on a day. why, when nobody is: 'unknown' (nobody is listed there at all), 'nobody'
-// (listed, but nobody has this skill), 'ended' (the training has run out) or 'away'. on '' asks only whether anybody is listed.
-export function onShift({ people = [], asset, skill, on }) {
-  const at = people.flatMap(p => (p.skills || []).filter(s => s.asset === asset).map(s => ({ p, s }))); if (!at.length) return { who: [], why: 'unknown' };
-  const can = at.filter(x => x.s.can.includes(skill)), now = can.filter(x => !x.s.until || x.s.until >= on), who = now.filter(x => !isAway(x.p, on)).map(x => x.p);
-  return { who, why: who.length ? null : !can.length ? 'nobody' : now.length ? 'away' : 'ended' };
-}
-
 // For each machine, who can do what today. assets: [{ id, name }]. A skill past its date does not count.
 //   [{ asset, by: { run: [{ id, name, until, soon }], 'set up': […], repair: […] }, listed }]
 // listed: somebody is recorded on this machine at all, so an empty column means a gap rather than nothing entered yet.
@@ -51,21 +41,6 @@ export function coverage({ people = [], assets = [], today }) {
   });
 }
 
-// Who may run an order on a day: everyone who can run every one of its stations then, with the first of their dates that ends. Training past its date
-// does not count, and a station nobody is listed on is not known, which counts as nobody. on: 'YYYY-MM-DD'.
-//   { who: [{ name, until }], gaps: [{ station, why: 'unknown' | 'nobody' | 'ended' | 'away', until? (the last day someone could) }] }
-// Both empty: each station has somebody, but nobody runs them all.
-export function runners({ people = [], stations = [], on }) {
-  const at = [...new Set(stations)], gaps = [], can = at.map(asset => { const row = coverage({ people, assets: [{ id: asset }], today: on })[0], run = row.by.run.filter(x => !isAway(people.find(p => p.id === x.id), on));
-    return { ...row, gone: row.by.run.length > 0 && !run.length, by: { ...row.by, run } }; });
-  for (const row of can) if (!row.by.run.length) {
-    const was = people.flatMap(p => p.skills || []).filter(s => s.asset === row.asset.id && s.can.includes('run') && s.until).map(s => s.until).sort().at(-1);
-    gaps.push({ station: row.asset.id, why: !row.listed ? 'unknown' : row.gone ? 'away' : was ? 'ended' : 'nobody', ...(was && !row.gone && { until: was }) });
-  }
-  const who = gaps.length || !at.length ? [] : can[0].by.run.filter(p => can.every(r => r.by.run.some(x => x.id === p.id)))
-    .map(p => ({ name: p.name, until: can.flatMap(r => r.by.run.filter(x => x.id === p.id && x.until).map(x => x.until)).sort()[0] || null }));
-  return { who, gaps };
-}
 // What needs someone, as items monitor/inbox.mjs takes: one machine once for what only one person, or nobody, can do, and
 // each training that runs out within a month. A machine with nobody listed at all is left to the page to say.
 export function attention({ people = [], assets = [], today }) {

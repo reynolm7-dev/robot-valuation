@@ -60,3 +60,6 @@ const NOTES = {
     ['part:part-bearing-caps', 'Deburr check', 'Run a finger round both holes of the first piece of each order.', 5]],
 };
 export const demoInstructions = (data, end) => (NOTES[data?.factory] || NOTES.shop).map(([about, title, text, days], k) => ({ id: `demo-instr-${data?.factory}-${k}`, about, title, text, link: '', by: 'Demo example', at: Math.floor(end - days * 86400) }));
+
+// The demo's example: one machine booked for a service, three days on. Made up. station: one its orders go through.
+export const demoClosures = ({ station, today }) => { const d = new Date(Date.parse(`${today}T12:00:00Z`) + 3 * 86400000).toISOString().slice(0, 10); return station ? [{ id: 'demo-closure', asset: station, from: d, to: d, why: 'Service', demo: true }] : []; };

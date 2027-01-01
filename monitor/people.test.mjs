@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SKILLS, cleanPerson, coverage, attention, demoRecords, runners } from './people.mjs';
+import { SKILLS, cleanPerson, coverage, attention, demoRecords } from './people.mjs';
+import { runners } from './crew.mjs';
 
 const assets = [{ id: 'A1', name: 'Cell 1', kind: 'arm' }, { id: 'm-mill', name: 'CNC mill', kind: 'machine' }];
 const today = '2026-12-24';

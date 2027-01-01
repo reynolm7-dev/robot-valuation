@@ -8,7 +8,7 @@ import { loadDrawings } from './drawings.js';
 import { draftPlan, releaseOf, changedSince, isOpen, stillHeld } from './engine/reserve.js';
 import { partOf, amount } from './engine/stock.js';
 import { stopping } from './engine/holds.js';
-import { runners } from './engine/people.js';
+import { runners } from './engine/crew.js';
 import { todayOf, dayIn } from './needs-people.js';
 import { realDates, finishHtml, closuresHtml, bindClosures } from './plan-dates.js';
 import { mark } from './marks.js';

@@ -11,7 +11,7 @@
 // - Somebody trained and here is enough for a station; the same person may look after several.
 // - Minutes a piece are the part's own, with no stops in them, except at the cell that counts, where the caller gives its real pace.
 import { plannedAt, localHour, shiftAt } from './shifts.mjs';
-import { onShift } from './people.mjs';
+import { onShift } from './crew.mjs';
 
 const HOUR = 3600, DAY = 86400, EPS = 1e-6;
 const isDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !Number.isNaN(Date.parse(d));
@@ -123,6 +123,3 @@ export function capacity({ orders, now, cfgOf, people = [], closures = [], comin
     return out;
   });
 }
-
-// The demo's example: one machine booked for a service, three days on. Made up. station: one its orders go through.
-export const demoClosures = ({ station, today }) => { const d = new Date(Date.parse(`${today}T12:00:00Z`) + 3 * DAY * 1000).toISOString().slice(0, 10); return station ? [{ id: 'demo-closure', asset: station, from: d, to: d, why: 'Service', demo: true }] : []; };

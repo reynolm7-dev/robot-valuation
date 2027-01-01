@@ -16,7 +16,8 @@ test('every demo order has a part by its name, routed over stations the factory 
   }
 });
 
-import { forecast, shiftNow, weekOf, linkPairs, waiting, shiftsBack, moment, momentText, checkInstruction, checkPart, partFor, linksOf, attention, headline, robotSeries, machineSeries } from './flow.mjs';
+import { forecast, shiftNow, weekOf, linkPairs, waiting, shiftsBack, moment, momentText, partFor, linksOf, attention, headline, robotSeries, machineSeries } from './flow.mjs';
+import { checkInstruction, checkPart } from './part-form.mjs';
 import { siteSettings } from './shifts.mjs';
 
 const H = 3600, DAY = 86400;

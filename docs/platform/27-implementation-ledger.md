@@ -493,8 +493,8 @@ Source: plan 04, and availability from plan 08, both version 1.0.
 |---|---|---|---|
 | Each step placed on its station, nothing booked twice | `monitor/capacity.mjs` | `monitor/capacity.test.mjs` (500 brackets through saw, CNC, deburr and inspection) | Verified on made-up data |
 | Every order has a date or what stops it; not known is said | `site/app/plan-dates.js` | `tools/checks/pages/plan.cjs`, four demos | Verified in the demos |
-| Set-up time, and a step that waits for the whole order | `monitor/flow.mjs`, `site/app/flow-page.js` | `monitor/flow.test.mjs` | Verified |
-| Days away, dates only | `monitor/people.mjs`, `site/app/people-page.js`, `site/privacy.html` | `monitor/people.test.mjs`, `tools/checks/pages/people.cjs` | Verified in the demos |
+| Set-up time, and a step that waits for the whole order | `monitor/part-form.mjs`, `site/app/flow-page.js` | `monitor/flow.test.mjs` | Verified |
+| Days away, dates only | `monitor/people.mjs`, `monitor/crew.mjs`, `site/app/people-page.js`, `site/privacy.html` | `monitor/people.test.mjs`, `tools/checks/pages/people.cjs` | Verified in the demos |
 | Days nothing runs (`closure` records) | `site/app/plan-dates.js` | `tools/checks/pages/plan.cjs` | Verified in the demos |
 | George names the page for records he doesn't read | `monitor/george.mjs` | `monitor/george.test.mjs` | Verified |
 

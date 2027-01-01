@@ -7,7 +7,7 @@ Tooling and life (`machineBlock`).
 Rules it follows:
 - A person is a name or a role and what they can do on each machine. No scores, ranking or monitoring, nothing about health.
 - Days away are dates only (`away` on a person, three in the form). Never ask for or keep why, and ones that are over are dropped on save.
-  `onShift` says who is trained and here on a day; `runners` leaves out anyone away. The privacy notice names these dates.
+  `onShift` in `monitor/crew.mjs` says who is trained and here on a day; `runners` leaves out anyone away. The privacy notice names these dates.
 - Halberd records assessments and tests. It never says a cell is safe or claims a standard. Say "not a legal accident report" where
   incidents are written.
 - A signed acceptance test is never changed (the kind is in `monitor_record_fixed()`); a new test is a new record.
