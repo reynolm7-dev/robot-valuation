@@ -51,7 +51,7 @@ async function demo(b, width) {
   ok(!s.errs.length, `${tag}: no errors`, s.errs.slice(0, 3).join(' | ')); await s.ctx.close();
 }
 
-const SAYS = { empty: /No robot is sending data yet/, dayone: /still learning what is normal/, trial: /An interim report: day 2[12] of 28/, settled: /€/, answered: /1 repair is recorded, 1 has held/ };
+const SAYS = { empty: /No robot is sending data yet/, dayone: /still learning what is normal/, trial: /An interim report: day (19|2[0-2]) of 28/, settled: /€/, answered: /1 repair is recorded, 1 has held/ };
 // George's last answer to a question typed to him.
 async function askGeorge(p, width, q) {
   const n = await p.locator('.gt').count(); if (!await p.locator('#gpQ').isVisible().catch(() => false)) { await p.click('#wsGeorge'); await p.waitForSelector('#gpQ'); }

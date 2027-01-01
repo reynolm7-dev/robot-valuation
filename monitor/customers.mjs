@@ -102,7 +102,9 @@ export function changes(versions, names = {}) {
 export function demoCustomers({ now }) {
   const DAY = 86400, by = 'Halberd', iso = t => new Date(t * 1000).toISOString().slice(0, 10), at = now - 200 * DAY;
   const c = (id, name, names, terms) => ({ id, name, names, terms, joined: [], by, at, rev: 1 });
-  const left = (n, name, customer, qty, ago, late) => ({ id: `past${n}`, name, customer, qty, due: iso(now - (ago + late) * DAY), sentAt: Math.floor(now - ago * DAY), sentBy: by, by, at: Math.floor(now - ago * DAY), rev: 1 });
+  // Sent at midday: near midnight, a site's own day is not the day in UTC, and an order sent on its day would look late.
+  const noon = t => Math.floor(t / DAY) * DAY + DAY / 2;
+  const left = (n, name, customer, qty, ago, late) => ({ id: `past${n}`, name, customer, qty, due: iso(now - (ago + late) * DAY), sentAt: noon(now - ago * DAY), sentBy: by, by, at: noon(now - ago * DAY), rev: 1 });
   return {
     customer: [c('pumps', 'Example Pumps', ['Example Pumps', 'example pumps ltd'], 'Paid 30 days after delivery. They collect.'), c('valves', 'Example Valves', ['Example Valves'], '')],
     contact: [{ id: 'pumps1', customer: 'pumps', name: 'Example buyer', role: 'Purchasing', email: 'buyer@example.com', phone: '', by, at, rev: 1 }],

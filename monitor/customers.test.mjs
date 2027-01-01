@@ -73,3 +73,9 @@ test('the demo: one customer with enough sent orders for a share, one with too f
   assert.ok(list.some(c => t(c).share != null && t(c).share < 1)); assert.ok(list.some(c => t(c).share == null && t(c).judged.length));
   assert.deepEqual(d.customer.map(c => customerRefusal(d.customer, c.id, c)), d.customer.map(() => '')); assert.ok(d.contact.every(x => !contactRefusal(d.customer, x)));
 });
+
+test('the demo says the same at every hour of the day: an order sent late in the evening is not a day late', async () => {
+  const { demoCustomers: make, onTime: judge } = await import('./customers.mjs'), dayOf = t => new Date(t * 1000).toLocaleDateString('en-CA', { timeZone: 'Europe/Dublin' });
+  for (const month of [0, 6]) for (const h of [0, 12, 22, 23]) { const now = Date.UTC(2027, month, 1, h, 30) / 1000, s = make({ now });
+    assert.equal(judge(s.sent.filter(x => /pumps/i.test(x.customer)), { now, dayOf }).judged.filter(x => x.late).length, 1, `month ${month + 1}, ${h}:30`); }
+});
