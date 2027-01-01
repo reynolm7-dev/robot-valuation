@@ -39,7 +39,7 @@ import { econTable } from './engine/economics.js';
 import { LABOUR_EUR_PER_HOUR } from './engine/costs.js';
 import { yrs, sayName, countedAt, lostText } from './engine/say.js';
 import { HEADLINE, METRICS, STATES, fleetTally, headline, change, signedOff, robotState } from './engine/scorecard.js';
-import { TRIGGERS, CHECKS, LEVELS, ACTIONS, TEMPLATES, MAX_RULES, ROBOT_IF, HOUR_IF, ruleProblems, rulesProblems, describeRule, fireRules, newRuleId } from './engine/automations.js';
+import { TEMPLATES, MAX_RULES, describeRule, fireRules, newRuleId } from './engine/automations.js';
 import { machinesTable, machineSections } from './machines-ui.js';
 import { machineLevel, machineNote } from './machine-words.js';
 import { armParts, armSlots, armEvents, machineParts, machineSlots, machineEvents } from './engine/workspace.js';
@@ -51,7 +51,7 @@ import { nextStep } from './limit.js';
 import { art } from './art.js';
 import { doing } from './marks.js';
 
-import { $, unreadNote, settle, here, isDemo, LEVEL, pc, eur, weeks, worst, state, say, ask, pageHead, words, busy, show, page, loadingHtml, yieldPaint, useData, nameOf, analysis, machineRows, insightsOf, mark, lvlOf, LEVEL_OF, noteOf, shellData, renderShell, frameSections, LENSES, serviceOf, dayOf, isoDay, notesOf, subjectName, subjectLink, trialData, tvState, tvStop, whyHours, setDirty, outputRobot, dataEnd, num, ppc, eurPart, fixList, fixCheck, fixStatus, myName, PERIODS, periodSpan, progressBar, tlNow, siteLog, jobRows, lastShift, signoffFor, scoreFor, scoreSpan, pct, scoreVal, deltaLine, scoreDelta, scoreTiles, rulesOf, ruleCtx, ruleFirings, ruleHas, describe, subjectHref, dayStartOf, to, fillPicker } from './app.js';
+import { $, still, unreadNote, settle, here, isDemo, LEVEL, pc, eur, weeks, worst, state, say, ask, pageHead, words, busy, show, page, loadingHtml, yieldPaint, useData, nameOf, analysis, machineRows, insightsOf, mark, lvlOf, LEVEL_OF, noteOf, shellData, renderShell, frameSections, LENSES, serviceOf, dayOf, isoDay, notesOf, subjectName, subjectLink, trialData, tvState, tvStop, whyHours, setDirty, outputRobot, dataEnd, num, ppc, eurPart, fixList, fixCheck, fixStatus, myName, PERIODS, periodSpan, progressBar, tlNow, siteLog, jobRows, lastShift, signoffFor, scoreFor, scoreSpan, pct, scoreVal, deltaLine, scoreDelta, scoreTiles, rulesOf, ruleCtx, ruleFirings, ruleHas, describe, subjectHref, dayStartOf, to, fillPicker } from './app.js';
 
 
 // Robots pinned to the top of the outliner, kept in this browser for each site.
@@ -1723,7 +1723,7 @@ ${Object.values(MEASURES).filter(m => !['Parts made', 'Energy', 'Safety stops'].
 }
 
 function rulesPage(id) {
-  if (id) return ruleEditor(id);
+  if (id) return still(import('./routine-page.js')).then(m => m.routinePage(id));   // one routine, as a drawing
   const rules = rulesOf(), s = state.data.settings, month = rules.length ? fireRules(rules, ruleCtx(30)) : [];
   const count = r => month.filter(f => f.rule.id === r.id).length, last = r => month.find(f => f.rule.id === r.id);
   const fired = ruleFirings().slice(0, 12);
@@ -1750,90 +1750,6 @@ ${fired.length ? `<ul class="attn">${fired.map(f => `<li><span><a href="${subjec
     say(`${r.name} is ${el.checked ? 'on' : 'off'}.`); rulesPage();
   }));
   document.querySelectorAll('[data-tmpl]').forEach(el => el.onclick = () => { state.ruleDraft = structuredClone({ id: newRuleId(), on: true, ...TEMPLATES[+el.dataset.tmpl] }); location.hash = '#/rules/new'; });
-}
-
-function ruleEditor(id) {
-  const old = rulesOf().find(r => r.id === id);
-  if (id !== 'new' && !old) return page('<p>That rule isn\'t on this site any more. <a href="#/rules">All routines</a></p>', 'rules');
-  if (id === 'new' && rulesOf().length >= MAX_RULES) return page(`<p>A site can have ${MAX_RULES} rules. Remove one first. <a href="#/rules">All routines</a></p>`, 'rules');
-  const d = state.ruleDraft?.id && (id === 'new' ? !rulesOf().some(r => r.id === state.ruleDraft.id) : state.ruleDraft.id === id) ? state.ruleDraft
-    : structuredClone(old || { id: newRuleId(), name: '', on: true, when: { type: 'check', check: 'Safety stops', level: 'act' }, if: {}, then: [{ type: 'todo' }] });
-  state.ruleDraft = d;
-  const s = state.data.settings, w = d.when, c = d.if || {}, opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
-  const hours = Array.from({ length: 24 }, (_, h) => h);
-  const hookNote = { chat: s.hooks?.chat ? '' : 'No team chat set up yet', workorder: s.hooks?.workorder ? '' : 'No work order address set up yet' };
-  page(`${pageHead({ back: ['#/rules', 'All routines'], title: old ? old.name : 'New routine', sub: 'Three parts: what starts it, what must hold, and what Halberd does.' })}
-<div class="recgrid"><div class="recmain"><form id="ruleForm" class="ruleform" novalidate>
-<label>Name <input name="name" maxlength="60" required value="${esc(d.name)}" placeholder="For example: Night stops to chat"></label>
-<fieldset class="rstep"><legend>When</legend>
-<label>This happens <select name="type">${Object.entries(TRIGGERS).map(([k, t]) => opt(k, t.label, w.type)).join('')}</select></label>
-${w.type === 'check' ? `<div class="rrow"><label>Check <select name="check">${CHECKS.map(x => opt(x, x, w.check)).join('')}</select></label><label>Level <select name="level">${Object.entries(LEVELS).map(([k, l]) => opt(k, l, w.level)).join('')}</select></label></div>` : ''}
-${w.type === 'stops' ? `<label>Stops in one day, at least <input name="count" type="number" min="1" max="500" step="1" value="${esc(w.count ?? 10)}"></label>` : ''}
-${w.type === 'service' ? `<label>Days before the service is due <input name="days" type="number" min="0" max="90" step="1" value="${esc(w.days ?? 7)}"></label><p class="small muted">0 means only once it is overdue.</p>` : ''}
-${w.type === 'shift' ? `<label>Signed-off count differs from Halberd's by more than (%) <input name="pct" type="number" min="1" max="100" step="1" value="${esc(w.pct ?? 5)}"></label>` : ''}
-</fieldset>
-<fieldset class="rstep"><legend>If</legend>
-${ROBOT_IF.includes(w.type) && state.robots.length ? `<p class="small">Only on these robots. Leave all clear for every robot.</p><div class="rchecks">${state.robots.map(r => `<label class="chk"><input type="checkbox" name="robot" value="${esc(r.serial)}"${c.robots?.includes(r.serial) ? ' checked' : ''}> ${esc(nameOf(r))}</label>`).join('')}</div>` : ''}
-${HOUR_IF.includes(w.type) ? `<label class="chk"><input type="checkbox" name="window"${c.from != null ? ' checked' : ''}> Only between certain hours (${esc(state.site.timezone)})</label>
-${c.from != null ? `<div class="rrow"><label>From <select name="from">${hours.map(h => opt(String(h), `${String(h).padStart(2, '0')}:00`, String(c.from))).join('')}</select></label><label>To <select name="to">${hours.map(h => opt(String(h), `${String(h).padStart(2, '0')}:00`, String(c.to))).join('')}</select></label></div>` : ''}` : ''}
-${!ROBOT_IF.includes(w.type) && !HOUR_IF.includes(w.type) ? '<p class="small muted">Nothing to narrow for this one: it applies to every job.</p>' : ''}
-</fieldset>
-<fieldset class="rstep"><legend>Then</legend>
-${Object.entries(ACTIONS).map(([k, a]) => { const has = ruleHas(d, k), blocked = a.server && w.type !== 'check';
-    return `<div class="ract"><label class="chk"><input type="checkbox" name="act" value="${k}"${has && !blocked ? ' checked' : ''}${blocked ? ' disabled' : ''}> ${esc(a.label)}</label>
-${blocked ? '<span class="small muted">Only for checks: these go out from the server as each hour arrives.</span>' : hookNote[k] ? `<span class="small muted">${esc(hookNote[k])}. <a href="#/settings/setHooks">Set it up</a></span>` : ''}
-${k === 'todo' && has ? `<label class="rwho">For (optional) <input name="who" maxlength="40" value="${esc(d.then.find(x => x.type === 'todo')?.who || '')}" placeholder="Anyone"></label>` : ''}</div>`; }).join('')}
-<p class="small muted">Rules tell people: a to-do, a note on the timeline, a chat post, a work order or an email.</p>
-</fieldset>
-<div id="ruleErr" class="msg bad" role="alert" hidden></div>
-<div class="formacts"><button type="submit">${old ? 'Save routine' : 'Add routine'}</button><a class="btn secondary" href="#/rules">Cancel</a>${old ? '<button type="button" class="danger secondary" id="ruleDel">Remove routine</button>' : ''}</div>
-</form></div>
-<aside class="recside hcell" aria-label="This routine in words"><h2>In words</h2><p id="ruleSays" class="rsays"></p><h2>Dry run</h2><div class="seg" role="group" aria-label="Dry run over"><button type="button" data-days="7">Last 7 days</button><button type="button" data-days="28">Last 28 days</button></div><div id="ruleTry"></div></aside></div>`, 'rules', 'rulespage');
-  const f = $('ruleForm');
-  const read = () => {
-    const type = f.type.value, wh = { type };
-    if (type === 'check') { wh.check = f.check?.value || 'Safety stops'; wh.level = f.level?.value || 'act'; }
-    if (type === 'stops') wh.count = f.count ? Math.round(+f.count.value) : 10;
-    if (type === 'service') wh.days = f.days ? Math.round(+f.days.value) : 7;
-    if (type === 'shift') wh.pct = f.pct ? +f.pct.value : 5;
-    const cond = {};
-    const robots = [...f.querySelectorAll('[name=robot]:checked')].map(x => x.value);
-    if (robots.length && ROBOT_IF.includes(type)) cond.robots = robots;
-    if (f.window?.checked && HOUR_IF.includes(type)) { cond.from = f.from ? +f.from.value : 22; cond.to = f.to ? +f.to.value : 6; }
-    const then = [...f.querySelectorAll('[name=act]:checked')].map(x => x.value === 'todo' && f.who?.value.trim() ? { type: 'todo', who: f.who.value.trim() } : { type: x.value });
-    return { id: d.id, name: f.name.value.trim(), on: d.on !== false, when: wh, if: cond, then };
-  };
-  const preview = () => {
-    const r = read(), probs = ruleProblems({ ...r, name: r.name || 'x' });
-    $('ruleSays').textContent = describe(r);
-    if (probs.length) { $('ruleTry').innerHTML = `<p class="small muted">${esc(probs[0])}.</p>`; return; }
-    const days = state.ruleDays || 28, hits = fireRules([{ ...r, name: r.name || 'x', on: true }], ruleCtx(days));
-    document.querySelectorAll('[data-days]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.days === days)));
-    $('ruleTry').innerHTML = `<p><b>${num(hits.length)}</b> time${hits.length === 1 ? '' : 's'}${hits.length ? ` in the last ${days} days, most recently:` : `. Nothing in the last ${days} days matched.`}</p><p class="small muted">A replay of this routine over the recorded hours${isDemo ? ' (the demo\'s generated data)' : ''}. Nothing is sent.</p>
-${hits.length ? `<ul class="attn">${hits.slice(0, 6).map(h => `<li><span>${esc(h.title)}</span><span class="muted small">${esc(when(h.at * 1000))}</span></li>`).join('')}</ul>` : ''}
-${hits.length && r.then.some(a => ACTIONS[a.type].server) ? '<p class="small muted">Chat, work orders and email go out only from when the rule is saved, never for the past.</p>' : ''}`;
-  };
-  // Picking a different trigger or the hour window redraws the form, keeping what has been typed.
-  f.addEventListener('change', e => { if (['type', 'window', 'act'].includes(e.target.name)) { state.ruleDraft = { ...read(), name: f.name.value }; ruleEditor(id); return; } preview(); });
-  f.addEventListener('input', preview);
-  preview();
-  document.querySelectorAll('[data-days]').forEach(b => b.onclick = () => { state.ruleDays = +b.dataset.days; preview(); });
-  f.onsubmit = e => { e.preventDefault();
-    const r = read(), probs = ruleProblems(r);
-    if (probs.length) { $('ruleErr').textContent = probs.join('. ') + '.'; $('ruleErr').hidden = false; return; }
-    busy(e.submitter, async () => {
-      const list = old ? rulesOf().map(x => x.id === r.id ? r : x) : [...rulesOf(), r];
-      const all = rulesProblems(list);
-      if (all.length) { $('ruleErr').textContent = all[0]; $('ruleErr').hidden = false; return; }
-      await saveList(state.data, 'rules', list, `${old ? 'Changed' : 'Added'} the rule ${r.name}`);
-      state.ruleDraft = null; say(old ? `Saved ${r.name}.` : `Added ${r.name}. It runs from now on.`); location.hash = '#/rules';
-    });
-  };
-  if ($('ruleDel')) $('ruleDel').onclick = async () => {
-    if (!await ask(`Remove the rule ${old.name}? It stops at once.`, 'Remove rule', { danger: true })) return;
-    await saveList(state.data, 'rules', rulesOf().filter(x => x.id !== old.id), `Removed the rule ${old.name}`);
-    state.ruleDraft = null; say(`Removed ${old.name}.`); location.hash = '#/rules';
-  };
 }
 
 // ---- Apps: every connection and tool in one place, each with whether it is set up -----------------------------------
