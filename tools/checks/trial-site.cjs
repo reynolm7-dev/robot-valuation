@@ -91,6 +91,8 @@ async function gaps(b) {
       const unusual = /Unusual in the last 7 days([\s\S]*?)\n(?:Trend|Uptime by day)/.exec(r.text)?.[1] || ''; ok(!new RegExp(`\\b${wd} ${d}\\b`).test(unusual), 'gappy intelligence: a day with no readings is listed as unusual');
     } else if (page in DAYS) ok(noDay.test(r.text), `gappy ${page}: the day with no readings isn't said to have none`);
     if (SAYS.includes(page)) ok(/No readings came for \d+ planned hours/.test(r.text), `gappy ${page}: says how many hours are missing from its figures`);
+    // Each stop is drawn on the day the list gives it.
+    if (page === 'safety') { const bars = new Map([...r.text.matchAll(/^((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)) \d+ \w+: (\d+|no readings)$/gm)].slice(-7).map(m => [m[1], m[2]])), when = [...new Set([...(/Every incident, last 7 days([\s\S]*?)By robot, last 7 days/.exec(r.text)?.[1] || '').matchAll(/^(\w{3}) \d\d:\d\d/gm)].map(m => m[1]))]; ok(bars.size === 7 && when.length && when.every(x => +bars.get(x) > 0), `gappy safety: a stop is drawn on another day, ${when} against ${[...bars].join(' ')}`); }
     if (page === 'periods') ok(!/Counted by Halberd\s+0\b/.test(r.text), 'gappy periods: parts at a robot that sent nothing are not known');
     if (errs.length) { ok(false, `gappy ${page}: ${errs.join(' | ').slice(0, 300)}`); errs.length = 0; }
   }

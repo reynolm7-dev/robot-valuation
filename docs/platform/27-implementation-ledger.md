@@ -501,6 +501,9 @@ Source: plan 04, and availability from plan 08, both version 1.0.
 Gaps: an order late only by these limits is on Planning, not yet in the inbox or on the Orders page. Public holidays are typed in, not known.
 Tools, fixtures and overtime are not counted. No real factory has used it.
 
+Found on the way: the Safety trend drew a stop on the day before when it fell after the hour of the last reading. Each bar is now a day on the
+site's calendar (`site/app/command-pages.js`, checked in `tools/checks/trial-site.cjs`).
+
 ## Next step
 
 1. Five people who have not seen Halberd try the Overview (UX-OV-5).
