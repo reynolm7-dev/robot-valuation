@@ -20,7 +20,7 @@ Not proven: the live project with a real member signed in, a slow connection to 
 ## Before the switch
 
 1. **A backup that runs without anyone remembering.** See below.
-2. **The privacy notice matches.** The one on the site says the website has no accounts, which is already wrong.
+2. **The privacy notice matches.** `site/privacy.html` was rewritten on 1 January 2027 and covers kept records. It says a factory signs a data processing agreement first. When backups start, add how long deleted data stays in them.
 3. **A written data processing agreement** with each factory, which the GDPR requires.
 4. **The database change.** Done on 1 January 2027 (migrations `long_lists` and `activity_limit`).
 

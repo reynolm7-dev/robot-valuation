@@ -1,6 +1,7 @@
 // The monthly owner summary: one printable page for whoever pays for the robots. Four weeks of output, how well each
 // robot used its time, what the lost time cost, what went wrong and what was put right. Pure: it takes what the app
 // worked out and returns a standalone HTML page.
+import { fontStyle } from './own-fonts.js';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LEVEL = { act: 'Act now', watch: 'Watch', ok: 'OK', learning: 'Learning' };
 const n0 = v => Math.round(v).toLocaleString('en-IE');
@@ -20,13 +21,13 @@ export function renderMonthly(m) {
   const bad = m.robots.filter(r => r.level === 'act' || r.level === 'watch');
   return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Monthly summary, ${esc(m.site)}</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Grenze:wght@600;700&display=swap">
-<style>body{margin:0;background:#fff;color:#000;font:14px/1.45 Barlow,Arial,sans-serif}main{max-width:820px;margin:0 auto;padding:24px 16px}
-h1{font:700 30px/1.1 Grenze,Georgia,serif;margin:0 0 6px}h2{font:700 19px/1.2 Grenze,Georgia,serif;border-bottom:2px solid #000;margin:22px 0 8px}
+${fontStyle(location.href)}
+<style>body{margin:0;background:#fff;color:#000;font:14px/1.45 "Source Sans 3",Arial,sans-serif}main{max-width:820px;margin:0 auto;padding:24px 16px}
+h1{font:700 30px/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 6px}h2{font:700 19px/1.2 "Cormorant Garamond",Georgia,serif;border-bottom:2px solid #000;margin:22px 0 8px}
 table{width:100%;border-collapse:collapse}th,td{border:1px solid #c4c6c3;padding:5px 8px;text-align:left;vertical-align:top;font-variant-numeric:tabular-nums}
-th{font:500 12px Barlow,Arial,sans-serif;color:#4f5256}.n{text-align:right}.wrap{overflow-x:auto}.act{color:#b3261e;font-weight:600}.watch{color:#8a5a00;font-weight:600}
+th{font:500 12px "Source Sans 3",Arial,sans-serif;color:#4f5256}.n{text-align:right}.wrap{overflow-x:auto}.act{color:#b3261e;font-weight:600}.watch{color:#8a5a00;font-weight:600}
 .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;border:1px solid #c4c6c3;margin:12px 0}.big div{padding:10px 12px;border-right:1px solid #c4c6c3}
-.big div:last-child{border-right:0}.big b{display:block;font:700 26px/1.1 Grenze,Georgia,serif}.big span{font-size:12px;color:#4f5256}
+.big div:last-child{border-right:0}.big b{display:block;font:700 26px/1.1 "Cormorant Garamond",Georgia,serif}.big span{font-size:12px;color:#4f5256}
 ul{margin:0;padding-left:18px}li{margin:4px 0}.muted{color:#4f5256}footer{margin-top:22px;font-size:11px;color:#4f5256}
 tr,li{break-inside:avoid}@page{size:A4;margin:12mm}@media print{main{padding:0}}</style></head><body><main>
 <h1>Monthly summary</h1>

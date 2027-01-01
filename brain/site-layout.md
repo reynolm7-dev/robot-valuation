@@ -87,3 +87,4 @@
   panel beside the plan. Keep the old address in stored links: a suggestion's key is made from it, so changing it brings back
   what people dismissed.
 - "Workspaces" is kept for the four planned in the redesign. The pages at `#/factories` are called Factory plans.
+- Nothing on the site or in the app asks another company's server for anything, and there are no cookies: the privacy notice says so and `tools/checks/pages/outside.cjs` checks it. Kept weekly reports still name Google's lettering (`monitor/render.mjs`), so show any report through `ownFonts()` (`site/app/own-fonts.js`). A new outside service, or a new kind of detail kept about people, changes `site/privacy.html` in the same commit.

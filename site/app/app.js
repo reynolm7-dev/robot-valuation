@@ -187,7 +187,7 @@ export function useData(data) {
     const last = r.hours.at(-1), date = (last?.periodTo || last?.periodFrom || '').slice(0, 10);
     return { id: `now|${r.serial}`, serial: r.serial, soFar: true, week_ending: date, title: `${nameOf(r)}, this week so far`,
       html: () => { try { return weeklyReport({ hours: r.hours, events: r.events, site: state.site }, { title: 'This week so far' }); }
-        catch (e) { return `<!doctype html><meta charset="utf-8"><p style="font:15px/1.5 Barlow,Arial,sans-serif;padding:16px">No report yet: ${esc(e.message)}. It starts once the robot has data after its first 3 days.</p>`; } } };
+        catch (e) { return `<!doctype html><meta charset="utf-8"><p style="font:15px/1.5 Arial,sans-serif;padding:16px">No report yet: ${esc(e.message)}. It starts once the robot has data after its first 3 days.</p>`; } } };
   }).filter(x => x.week_ending), ...data.reports.filter(x => !x.soFar)];
 }
 // The demo factory comes with reasons already given for most hours older than a day and a half, the way a site looks

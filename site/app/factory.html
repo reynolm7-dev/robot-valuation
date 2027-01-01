@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>@font-face { font-family: "Source Sans 3"; font-weight: 400 700; font-display: swap; src: url("../brand/fonts/source-sans-3-latin.woff2") format("woff2"); }</style>
 <meta name="robots" content="noindex">
 <link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -122,8 +122,8 @@ body.fs-film .fs-fade, body.fs-film .fs-target i, body.fs-film .fs-st .bar i { t
 </style>
 <style id="halberd-hud">
 body, body * { text-transform: none !important; letter-spacing: normal !important; }
-:root { --fs-mono: Barlow, system-ui, sans-serif !important; --fs-sans: Barlow, system-ui, sans-serif !important; }
-body { font-family: Barlow, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+:root { --fs-mono: "Source Sans 3", system-ui, sans-serif !important; --fs-sans: "Source Sans 3", system-ui, sans-serif !important; }
+body { font-family: "Source Sans 3", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -8749,7 +8749,7 @@ if (FactorySkill.Kit && typeof document !== 'undefined') (() => {
   const css = document.createElement('style')
   css.textContent = `
 :root{--fs-paper:#000;--fs-ink:#f0f0ee;--fs-mute:#9a9da1;--fs-line:#2a2c2f;--fs-glass:rgba(18,19,20,.94);--fs-busy:#f9a800;--fs-block:#8b98a5;--fs-starve:#2a2c2f;--fs-down:#ff6b3d;--fs-hot:#ff6b3d;
---fs-sans:Barlow,ui-sans-serif,system-ui,sans-serif;--fs-mono:'IBM Plex Mono',ui-monospace,monospace}
+--fs-sans:"Source Sans 3",ui-sans-serif,system-ui,sans-serif;--fs-mono:'IBM Plex Mono',ui-monospace,monospace}
 .fs-frame{border-color:#2a2c2f}
 .fs-card,.fs-prompt,.fs-clock{border-radius:0;border:1px solid #2a2c2f;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);backdrop-filter:none;-webkit-backdrop-filter:none}
 .fs-prompt .chev{color:#f9a800}.fs-prompt .send{border-radius:0;background:#f9a800;color:#000}
