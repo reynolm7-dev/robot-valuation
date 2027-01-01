@@ -92,7 +92,7 @@ const WALKS = {
     await p.click('#fdTakeBack'); await p.waitForSelector('#fdApprove'); ok(row.settings.work.length === 0, `${tag}: an approval can be taken back`);
     // A repair done before anyone opened Halberd: written down from the start, and dated when it was done.
     await p.click('#fdRepair'); await p.waitForSelector('dialog.fixdlg[open]'); ok(!!(await p.inputValue('dialog.fixdlg [name=at]')), `${tag}: the repair's time is filled in and can be changed`);
-    await p.check('dialog.fixdlg input[value="Cleaned"]'); await p.fill('dialog.fixdlg [name=at]', '2020-01-01T10:00'); await p.click('dialog.fixdlg [type=submit]'); ok(/before the problem began/.test(await p.innerText('dialog.fixdlg [role=alert]')), `${tag}: a repair can't come before its problem`);
+    await p.check('dialog.fixdlg input[value="Cleaned"]'); await p.fill('dialog.fixdlg [name=at]', '2020-01-01T10:00'); await p.click('dialog.fixdlg [type=submit]'); ok(await p.locator('dialog.fixdlg [role=alert]', { hasText: 'before the problem began' }).waitFor({ timeout: 10000 }).then(() => true, () => false), `${tag}: a repair can't come before its problem`);
     await p.keyboard.press('Escape'); await p.waitForSelector('dialog.fixdlg', { state: 'detached' });
     // Nothing was done: the task goes, and no repair is claimed.
     await p.click('#fdApprove [type=submit]'); await p.waitForSelector('#fdTakeBack'); await s.go('#/tasks'); await p.click('.wk-grp:has(#wkOpen) [data-close]'); await repair(p, 'Nothing was done'); await p.waitForFunction(() => document.querySelector('#wkOpen .wk-n')?.innerText === '0');
