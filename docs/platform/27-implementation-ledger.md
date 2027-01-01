@@ -58,7 +58,7 @@ A first reading of the code against the requirements that have wording. Rows mar
 |---|---|---|
 | MSR-002, several organisations and sites | Sites kept apart by the database, several to a person; no organisation above a site | Partial |
 | MSR-003, owner, legal entity and operator told apart | | Missing |
-| MSR-004, sharing under control | Share links and customer job links; roles built, not live | Partial |
+| MSR-004, sharing under control | Share links and customer job links; roles live (slice 14) | Partial |
 | MSR-005, where and when each reading came from | Times, reader version, units on gateway readings, provenance marks in the app | Partial |
 | MSR-006 and ICD-9, never writes to a machine | `monitor/readonly.test.mjs`, `connector.test.mjs` | Verified on simulators |
 | MSR-007, a quote followed to production | An accepted quote is one order, which names the quote and its version; its cost so far is shown beside the quoted cost (slice 5) | Partial: no customer record |
@@ -68,8 +68,8 @@ A first reading of the code against the requirements that have wording. Rows mar
 | MSR-011, work done is recorded | Records built, not live for real sites; reports at each step (slice 7) | Partial |
 | MSR-012, design revisions | `supabase/drawings.sql`, `monitor/drawing.mjs` (slice 6) | Partial: works in the demos and on a test database; the file itself is not kept |
 | MSR-013, templates never overwrite | | Missing |
-| MSR-014, George answers from evidence and only what you may see | Answers name their source; permissions wait for roles | Partial |
-| MSR-015, consequential actions approved | `monitor/approvals.mjs`; enforced by the database only once roles are live | Partial |
+| MSR-014, George answers from evidence and only what you may see | Answers name their source; what the database keeps from a person is not in the page for George to read | Partial |
+| MSR-015, consequential actions approved | `monitor/approvals.mjs`; enforced by the database since roles went live on 1 January 2027 (slice 14) | Verified on test data |
 | MSR-016 to MSR-020 | | Deferred |
 | CDD-1, every table and kind of record has one owner | Listed in `monitor/owners.test.mjs`, which fails on a new one nobody owns. The private data dictionary has `monitor_plans` and `monitor_reservations`; the three quote tables are to be added | Verified |
 | CDD-4, an empty value never shows as 0 | `tools/checks/trial-site.cjs`: every page of a site with no robot, and every page of a busy site with gaps (one weekday lost for both robots, one robot silent for its last four days). `monitor/{scorecard,anomaly,business,signals,explain,orderplan}.test.mjs` for the arithmetic | Verified on the reference site for days. Planned hours with no reading are left out of longer periods too: see slice 8 |
@@ -215,7 +215,7 @@ The Today page moved to its own file, loaded when opened, to keep the start with
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
 | UX-WS-1 to 4, 6 and 7 | UI-00, UI-02 | `site/app/workspaces.js` (menus, and the workspace each address belongs to), `workspace-bar.js`, `workspace-page.js` | `tools/checks/pages/workspaces.cjs` at 375, 768 and 1,440 px, four demos and one customer's site | Verified in the demos and on a test customer's site |
-| UX-WS-5, what a person may open | the same | none | none | Open: roles are live, so it can be built |
+| UX-WS-5, what a person may open | the same | slice 18 | slice 18 | Verified on test data |
 | Command's first page, from figures already held | UI-00 | `site/app/business-page.js` | the same check, against Financials and Approvals | Verified in the demos |
 
 **Decisions**
@@ -259,7 +259,7 @@ The Today page moved to its own file, loaded when opened, to keep the start with
 |---|---|---|---|---|
 | UX-IN-1, 2, 3 | UI-02 | `monitor/inbox-groups.mjs`, `monitor/inbox-jobs.mjs` (a job that waits for a yes is counted), `site/app/inbox-view.js` | `monitor/inbox-groups.test.mjs`, `tools/checks/pages/inboxpage.cjs` | Verified in four demos and on a test customer's site |
 | UX-IN-4, 5, 6 | UI-02 | `site/app/inbox-view.js`, `tasks-page.js` | `tools/checks/pages/inboxpage.cjs`: a repair recorded in six presses or fewer, "Not a problem" here, on Overview and on the map, and stock blocked | Verified in the demo |
-| UX-IN-7, what the inbox opens on for each role | UI-02 | none | none | Open: roles are live, so it can be built |
+| UX-IN-7, what the inbox opens on for each role | UI-02 | slice 18 | slice 18 | Verified on test data |
 | Undo for ten seconds | UI-02 | `undoOf` | the same check: an answer, a yes | Partial: a recorded repair is not undone from here |
 
 **Decisions**
@@ -362,7 +362,7 @@ Design: [29-customers-design.md](29-customers-design.md). Live 1 January 2027, i
 | UX-CU-1: two spellings become one customer once a person confirms it | UI-03 §3 | `monitor/customers.mjs`, `supabase/customers.sql`, `site/app/customers-page.js` | `monitor/customers.test.mjs`, `supabase/tests/customers-same.mjs`, `tools/checks/pages/customers.cjs` | Verified on test data |
 | UX-CU-2: "sent on time" matches the orders behind it, and opens them | UI-03 §3 | the same | the same | Verified on test data |
 | UX-CU-3: no percentage with four finished orders | UI-03 §3 | the same | the same | Verified on test data |
-| UX-CU-4: no price for someone without access to costs, on the page, in the record or in an export | UI-03 §3 | Quotes tab, filled only from `monitor_list_quotes`, which the database opens to owners and managers | `customers.cjs`, as a technician; `supabase/tests/team.test.sql`; slices 17 and 18 | Partial: no price on the page or in the record, and the page has no export. The agreed price is off the order since slice 17, live. Part prices, monthly costs and leases follow in slice 18, on the work branch. What the site's settings hold stays readable |
+| UX-CU-4: no price for someone without access to costs, on the page, in the record or in an export | UI-03 §3 | Quotes tab, filled only from `monitor_list_quotes`, which the database opens to owners and managers | `customers.cjs`, as a technician; `supabase/tests/team.test.sql`; slices 17 and 18 | Partial: no price on the page or in the record, and the page has no export. The agreed price is off the order since slice 17, live. Part prices, monthly costs and leases follow in slice 18, live. What the site's settings hold stays readable |
 
 **Evidence:** the demo's rules and the database's agree on every request in `customers-same.mjs`. `customers.cjs` runs in a demo and on a pretend site, as owner, manager, technician and viewer, at 375, 768 and 1,440 px.
 
@@ -406,7 +406,7 @@ An accepted quote used to copy its price onto the order, in the site's settings,
 - A part's own price, the factory's costs by month and its leases are records, and every member can read those. Slice 18 closes that.
 - On the live site this was checked in the demos and with pretend sign-ins. No signed-in member has used it.
 
-## Slice 18: the right person at each step (work branch, not live)
+## Slice 18: the right person at each step (live 1 January 2027)
 
 | Requirement | Source | Component | Test | Status |
 |---|---|---|---|---|
@@ -421,12 +421,14 @@ An accepted quote used to copy its price onto the order, in the site's settings,
 - Planning names who can run every station an order goes through on the day it starts. It warns and does not block a release. Nobody is ranked.
 - Hiding a menu entry is not a permission: an address typed by hand still opens, and the database decides what it shows.
 
+**Live:** the changed parts of `team.sql` and `records.sql` ran on 1 January 2027, and each function matches its file. Every table has row security, and nobody can call the two new functions directly. `supabase/undo-costs.sql` is the way back.
+
 **Gaps**
+- No signed-in member has used it: the live site was checked in the demos and with pretend sign-ins.
 - The site's settings are still readable by every member: what a part is worth, labour and stop costs, robot prices. So are supplier prices, which technicians need to draft a request.
 - Planning checks the starting day, and says when training ends before the order does. It does not know who is on shift or away.
 - Nobody is assigned to an order, so nothing stops an untrained person from reporting work at a step.
 
 ## Next step
 
-1. Put slice 18 live, with a yes of its own: `records.sql` and `team.sql` on the database first, then the site.
-2. Five people who have not seen Halberd try the Overview (UX-OV-5).
+1. Five people who have not seen Halberd try the Overview (UX-OV-5).
