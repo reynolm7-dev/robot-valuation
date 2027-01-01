@@ -13,10 +13,10 @@ async function open(b, db, base, who, width = 1440) {
   const c = await b.newContext({ viewport: { width, height: 900 } }), p = await c.newPage(), errs = []; p.setDefaultTimeout(9000);
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   const net = await db.signIn(c, who), at = `${who} ${width}`;
-  const text = async () => (await p.locator('#page').innerText()).replace(/\s+/g, ' ');
+  const text = async () => (await p.locator('#page').innerText().catch(() => 'reloading')).replace(/\s+/g, ' ');
   const go = async (hash, sel = '#page h1') => { await p.evaluate(h => { if (location.hash === h) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = h; }, hash); await p.waitForSelector(sel, { state: 'visible' }).catch(async () => { throw new Error(`${hash} never showed ${sel}: ${(await text()).slice(0, 400)}`); }); await p.waitForTimeout(250); return text(); };
   const reload = async sel => { await p.reload(); await p.waitForSelector(sel || '#page h1', { state: 'visible', timeout: 20000 }); await p.waitForTimeout(500); return text(); };
-  const until = async (re, what) => ok(await p.waitForFunction(([s, f]) => new RegExp(s, f).test(document.querySelector('#page').innerText.replace(/\s+/g, ' ')), [re.source, re.flags]).then(() => true, () => false), `${at}: ${what}`, await text());
+  const until = async (re, what) => ok(await p.waitForFunction(([s, f]) => new RegExp(s, f).test((document.querySelector('#page')?.innerText || '').replace(/\s+/g, ' ')), [re.source, re.flags]).then(() => true, () => false), `${at}: ${what}`, await text());
   const yes = async () => { if (!await p.waitForSelector('dialog[open]', { timeout: 700 }).catch(() => null)) return; await p.locator('dialog[open] button[value="yes"]').click(); await p.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {}); };
   const looks = async what => { const s = await p.evaluate(() => ({ h: [...document.querySelectorAll('#page h1')].filter(x => x.checkVisibility()).length, w: document.documentElement.scrollWidth, odd: document.querySelector('#page').innerText.match(/.{0,30}(undefined|NaN|\[object|\bnull\b).{0,20}/)?.[0] || '' }));
     if (s.h !== 1 || s.w > width || s.odd) ok(false, `${at}: ${what} has one heading, fits and reads`, JSON.stringify(s)); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${what.replace(/\W+/g, '-')}-${who}-${width}.png`, fullPage: true }); };
