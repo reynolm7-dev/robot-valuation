@@ -95,6 +95,8 @@ export const show = v => ['signInView', 'setPasswordView', 'appView'].forEach(x 
 // keep: a selector whose element should stay where it is on screen (switching a robot's sections keeps the section
 // tabs under the pointer instead of jumping back to the top).
 export const page = (html, tab, cls = '', keep = null) => {
+  // Drawing the page again waits for its records. Something opened meanwhile is kept, and the next draw brings the news.
+  if (redrawing) { redrawing = false; if (inUse()) { news = kept = true; throw new Moved(); } }
   const anchor = keep && document.querySelector(keep), y = anchor ? anchor.getBoundingClientRect().top : null;
   $('page').innerHTML = html;
   // What a viewer can't do is not drawn (app.css, by this role), and one line says so.
@@ -531,16 +533,22 @@ function settleCount() {
 }
 // Whether a field holds something other than what the page was drawn with: words typed, a box ticked, another choice made.
 const edited = x => /^(checkbox|radio)$/.test(x.type) ? x.checked !== x.defaultChecked : x.options ? x.selectedIndex !== Math.max(0, [...x.options].findIndex(o => o.defaultSelected)) : x.value !== x.defaultValue;
-// Not over an open question or form, a field someone is in or has filled in, unsaved changes or an error just said; the next draw picks it up.
+// An open question or form, a field someone is in or has filled in, unsaved changes or an error just said: not drawn over.
+function inUse() {
+  const at = document.activeElement;
+  return state.dirty || !$('msg').hidden || document.querySelector('dialog[open], #page form:not([hidden]):is(#wkAdd, #quForm, #quWhyBox, #quAccept, #drForm, #drWhyBox, #swForm, .nysform, .pe-form), #page details[open] > form') || [...$('page').querySelectorAll('input, select, textarea')].some(edited) || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'));
+}
+let redrawing = false, kept = false;   // drawing the page again, until it is written; and whether it was left as it was
 function drawAgain() {
   const at = document.activeElement;
   if (!news) return; news = false;
-  if (state.dirty || !$('msg').hidden || document.querySelector('dialog[open], #page form:not([hidden]):is(#wkAdd, #quForm, #quWhyBox, #quAccept, #drForm, #drWhyBox, #swForm, .nysform, .pe-form), #page details[open] > form') || [...$('page').querySelectorAll('input, select, textarea')].some(edited) || ($('page').contains(at) && at.matches('input, select, textarea, [contenteditable]'))) return;
+  if (inUse()) return;
   // The button or heading someone was just handed keeps the focus, and the page its place.
   const by = !at.id && $('page').contains(at) && ['data-item', 'data-pick', 'data-id', 'href'].find(k => at.hasAttribute(k)), y = scrollY, on = location.hash;
   const held = at.id ? `#${CSS.escape(at.id)}` : by && `#page ${at.matches('.nstep') ? '.nstep' : at.localName}[${by}="${CSS.escape(at.getAttribute(by))}"]`, nth = held ? Math.max(0, [...document.querySelectorAll(held)].indexOf(at)) : 0;
   const head = !held && at.matches('#page :is(h2, h3)[tabindex]') && at.textContent;   // the heading a page puts the focus on after a save
-  route().then(() => { if (location.hash !== on) return; scrollTo(0, y); if (head) { const h = [...document.querySelectorAll('#page :is(h2, h3)')].find(x => x.textContent === head); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } if (held) { const now = document.querySelectorAll(held); (now[nth] || now[0])?.focus({ preventScroll: true }); } });   // some pages draw after a load
+  const drawn = route(); redrawing = true; kept = false;   // after the call: route() ends any other drawing again
+  drawn.then(() => { if (kept || location.hash !== on) return; redrawing = false; scrollTo(0, y); if (head) { const h = [...document.querySelectorAll('#page :is(h2, h3)')].find(x => x.textContent === head); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } if (held) { const now = document.querySelectorAll(held); (now[nth] || now[0])?.focus({ preventScroll: true }); } });   // some pages draw after a load
 }
 // The newer areas' items, once for the site in view. A page that doesn't list the inbox only has the count in the menu changed.
 // Its code and records are as large as a page's, so a page that isn't mainly a list of them has a few seconds to itself first.
@@ -832,7 +840,7 @@ async function route() {
     if (!await ask('Leave without saving? Your changes to the settings will be lost.', 'Leave without saving')) { state.holdRoute = true; location.replace(state.lastHash || '#/settings'); return; }
     setDirty(false);
   }
-  state.lastHash = location.hash; news = false;   // this draw has whatever came before it
+  state.lastHash = location.hash; news = redrawing = false;   // this draw has whatever came before it
   say('');
   if (__WORKSPACES__ && /^#?\/?$/.test(location.hash)) { location.replace(landing(state.data)); return; }
   const [, rawName = 'agent', rawArg, sub] = location.hash.split('/');
