@@ -73,3 +73,8 @@ test('the demo: one customer with enough sent orders for a share, one with too f
   assert.ok(list.some(c => t(c).share != null && t(c).share < 1)); assert.ok(list.some(c => t(c).share == null && t(c).judged.length));
   assert.deepEqual(d.customer.map(c => customerRefusal(d.customer, c.id, c)), d.customer.map(() => '')); assert.ok(d.contact.every(x => !contactRefusal(d.customer, x)));
 });
+test('the demo says five of six went on time at every hour, wherever the factory\'s clock is', () => {
+  for (const timeZone of ['Europe/Dublin', 'Europe/Madrid', 'America/New_York', 'Pacific/Auckland']) for (let h = 0; h < 24; h++) {
+    const at = Date.UTC(2027, 0, 1, h, 30) / 1000, d = demoCustomers({ now: at }), dayIn = t => new Date(t * 1000).toLocaleDateString('sv-SE', { timeZone }), t = onTime(d.sent.filter(s => /pumps/i.test(s.customer)), { now: at, dayOf: dayIn });
+    assert.deepEqual([t.judged.filter(s => !s.late).length, t.judged.length], [5, 6], `${timeZone} ${h}:30`); }
+});
