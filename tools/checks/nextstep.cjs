@@ -225,7 +225,7 @@ let bad = 0, turn = 0; const ok = (c, m, extra = '') => { if (!c) bad++; console
   await part('George\'s page', async () => {
     const d = await open(), tasks = async () => { await go(d, 'tasks'); return d.locator('.wk-grp:has(#wkOpen) .wk-row').count(); }, before = await tasks(); await go(d, 'agent');
     const cards = await d.locator('.ax-card').count(); ok(cards > 1 && (await solid(d, '.ax-cards')).length === 1 && await d.locator('.ax-cards [data-job-no]').count() === cards, 'George\'s cards: one solid button among them, each can be dismissed', await solid(d, '.ax-cards'));
-    await d.locator('.ax-card .nstep').first().click(); await d.waitForTimeout(200); if (await dialogs(d)) await d.click('dialog [data-answer=right]'); await d.waitForTimeout(500);
+    await d.locator('.ax-card .nstep').first().click(); await d.waitForSelector('dialog[open], #undoBar', { timeout: 15000 }).catch(() => {}); if (await dialogs(d)) await d.click('dialog [data-answer=right]'); await d.waitForSelector('#undoBar', { timeout: 15000 }).catch(() => {});
     ok(await d.locator('#undoBar').count() === 1, 'approving there offers Undo', await text(d, '.ax-thread'));
     ok(await tasks() === before + 1, 'and makes one task');
   });
