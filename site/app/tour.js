@@ -1,27 +1,20 @@
-// A short guided tour of the demo factory. Each step opens a page, waits for
+// A short guided tour of the demo factory: one problem, from the mark on the floor to the person who decides. It follows
+// the same path as the walkthrough in offer/demo-script.md, so keep the two together. Each step opens a page, waits for
 // one element, outlines it and explains it in a card. Esc or Skip ends it.
-const S = '20225300417';
+const S = '20225300417', FINDING = `#/finding/${encodeURIComponent(`${S}:Safety stops`)}`;
 const STEPS = [
   { hash: '#/overview', sel: '.floorhome', title: 'Start with the floor',
-    text: 'The factory as a drawing: every robot and machine where it stands. A mark over one means it needs someone; select it for the details. The key figures sit above.' },
-  { hash: '#/today', sel: '#hout .cards>div', title: 'Then today',
-    text: 'Parts made so far today and what they are worth, against the same day last week. Counted from the robots\' own cycles.' },
-  { hash: '#/today', sel: '.todo', title: 'Then what to do',
-    text: 'Each item says what it pays. Cell 3 is first because its safety stops keep coming back, and an order would finish late.' },
-  { hash: '#/jobs', sel: '.jobtable', title: 'Track customer jobs',
-    text: 'Add an order and Halberd tracks it from the robot\'s count: how far along it is, when it will be done and whether it would be late.' },
-  { hash: `#/robot/${S}`, sel: '#page .phead:has(.badge)', title: 'Why it was flagged',
-    text: 'The robot\'s page says what changed, by how much, and what to look at first. Every number comes from the robot\'s own data.' },
+    text: 'Every robot and machine, drawn where it stands. A mark over one means it needs someone. Cell 3 is red.' },
+  { hash: '#/overview', sel: '#ovMargin .nyi', title: 'What needs you, worst first',
+    text: 'The marks in words, each with the reading behind it. Pick one to see it on the floor. This tour follows Cell 3.' },
+  { hash: FINDING, sel: '#fdTrace', title: 'What the readings show',
+    text: 'The stops, day by day, from the robot\'s own data. Halberd says what it saw and what it can\'t tell.' },
   { hash: `#/robot/${S}/faults`, sel: '.stopstable a[href*="replay"]', title: 'Watch a stop in 3D',
     text: 'Each stop can be replayed: the arm\'s joints in the seconds before it stopped, so you can see what it was doing.' },
-  { hash: `#/robot/${S}/faults`, sel: '.stopstable [data-cause]', title: 'Note what caused it',
-    text: 'When someone finds the cause, note it here. The next stops with the same sign show whether the fix held.' },
-  { hash: '#/reports', sel: 'a[href="#/handover"]', title: 'Hand over the shift',
-    text: 'A one-page sheet for the next shift: what needs looking at, the stops and what each robot did.' },
-  ...(__WORKSPACES__ ? [{ hash: '#/overview', sel: '#wsSwitch', title: 'Four parts, one factory',
-    text: 'Command is the business, Work is what you have promised, Site is the floor and Infrastructure is what connects it. Switch between them here. On a computer, press / to jump to any page by name.' }]
-  : [{ hash: null, sel: '#jumpBtn', title: 'Jump anywhere',
-    text: 'Press / to jump to a robot or a page by typing its name.' }])
+  { hash: FINDING, sel: '#fdSteps', title: 'A person decides',
+    text: 'Halberd suggests; someone who knows the robot says whether it is real and approves the repair. Halberd then checks whether the repair held.' },
+  { hash: '#/dashboards/pilot', sel: '#page .phead', title: 'What a trial leaves you with',
+    text: 'Four weeks on one robot, written up: what was found, what was done about it and whether it held. That is the free trial.' }
 ];
 
 let i = 0, card = null, lit = null, onKey = null, watch = null;

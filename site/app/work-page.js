@@ -56,12 +56,13 @@ export function workState({ state, kit, rows, siteKey }) {
 // How much needs someone, for the count beside Tasks in the menu. c: the inbox's counts (engine/inbox.js).
 // Until everything the inbox is made from has loaded (app.js) the menu gives no number, as it would change under the reader, and
 // a page that lists what there is so far says so (soFar).
-export const inboxRead = { whole: () => false };
+export const inboxRead = { whole: () => false, tell: () => {} };   // tell: the menu's own numbers, page by page (workspace-bar.js)
 // A page that can't say yet marks itself [data-redraw], and is drawn again then.
 export const soFar = () => inboxRead.whole() ? '' : '<span data-sofar> so far</span>';
 export function markWaiting(c) {
   const el = document.getElementById('railTasksN');
   if (!el) return;
+  inboxRead.tell(inboxRead.whole() ? c.pages : null);
   const NAME = __WORKSPACES__ ? 'Inbox' : 'Tasks';
   if (__WORKSPACES__ && document.body.classList.contains('choosing')) return;   // the choice of workspace counts nothing
   if (!inboxRead.whole()) { el.hidden = true; el.textContent = ''; el.closest('a')?.setAttribute('aria-label', NAME); return; }

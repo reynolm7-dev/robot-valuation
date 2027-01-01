@@ -1,6 +1,7 @@
 // What the newer areas' pages need a person for, for the site's one inbox (command.js siteInbox, engine/inbox.js). Loaded by
 // app.js once the first page is drawn and the browser has nothing to do, never as a part of start-up. Each area's items come from
 // the same small file its own page works from (needs-*.js), so the two can't say different things.
+import { countsByPage } from './page-counts.js';
 import { state } from './app.js';
 import { modulesFor } from './modules.js';
 import { loadRecords } from './records.js';
@@ -43,5 +44,5 @@ export function areaItems(input) {
   const { work, findings, ...rest } = data.settings, all = [state.robots, state.machines, state.site, state.sim, Math.floor(Date.now() / 3600e3), data.quotes, data.drawings, data.plan, ...Object.values(rest)];
   const said = [work, findings, [...input.suggestions.map(s => s.key), '', ...input.skip].join('|')];
   const got = askAreas(here.areas.map(a => ({ key: a.key, needs: () => keeping(a, [...all, ...a.KINDS.map(k => data.records?.[k]), ...(a.key === 'approvals' ? said : [])], () => a.needs(() => inbox(input))) })));
-  return { ...got, missed: here.asked.filter(k => !got.read.includes(k)).map(k => CALLED[k]) };
+  return { ...got, countsByPage, missed: here.asked.filter(k => !got.read.includes(k)).map(k => CALLED[k]) };
 }

@@ -1,21 +1,12 @@
 // HTML for the machines beside the robots: CNC machines, conveyors, palletisers and welding power sources.
 // Plain functions of what engine/machines.js worked out; app.js places them.
 import { esc } from './api.js';
+import { pc, machineLevel, machineHref } from './machine-words.js';
 import { KINDS, SIGNALS } from './engine/machines.js';
 import { chart } from './engine/render.js';
 import { art } from './art.js';   // machineFigure: the machine page loads the art first
 
 const LEVEL = { act: 'Act now', watch: 'Watch', ok: 'OK', learning: 'Learning' };
-const pc = v => v == null ? 'n/a' : `${Math.round(v * 100)}%`;
-export const machineLevel = a => !a?.now ? 'learning' : a.findings.some(f => f.level === 'act') ? 'act' : a.findings.some(f => f.level === 'watch') ? 'watch' : 'ok';
-export const machineNote = a => {
-  if (!a?.now) return 'Learning its normal';
-  const f = a.findings.filter(x => x.level !== 'ok');
-  const say = c => c === 'Blocked' ? 'blocked by the next machine' : c.toLowerCase();
-  return f.length ? f.map(x => say(x.check)).slice(0, 2).join(', ') : `running ${pc(a.now.share('running'))} of the time it was on`;
-};
-export const machineHref = id => `#/machine/${encodeURIComponent(id)}`;
-
 const STATE_ROWS = [['running', 'Running'], ['idle', 'Idle'], ['blocked', 'Blocked by the next machine'], ['starved', 'Waiting for parts'], ['alarm', 'In alarm']];
 
 // One table of every machine: status, what it is, running, blocked, waiting and alarms this week.

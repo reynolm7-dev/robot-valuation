@@ -15,6 +15,12 @@ const DAY = 86400e3;
 // Three demo sites: the machine shop (?demo=1), a packing site (?demo=packing) and a welding shop (?demo=welding).
 export const DEMOS = Object.entries(FACTORIES).map(([id, f]) => ({ id, label: f.label }));
 const made = new Map();
+// ?demo=1&fresh opens the demo as a first visitor sees it: what was approved, noted or added to that demo in this browser goes.
+// The word then leaves the address, so a reload keeps what is done next. Only ever the demo's own keys: nothing of a real site.
+export function freshDemo(factory = 'shop') {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('halberd.demo.') && (k.endsWith(`.${factory}`) || factory === 'shop' && k === CAUSES) || k === `hb-threads:demo-${factory}`) localStorage.removeItem(k); } catch { /* no storage: nothing was kept */ }
+  const q = new URLSearchParams(location.search); q.delete('fresh'); history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`);
+}
 export function demoData(factory = 'shop') {
   if (!FACTORIES[factory]) factory = 'shop';
   if (made.has(factory)) return made.get(factory);

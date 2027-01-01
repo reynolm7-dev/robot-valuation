@@ -19,3 +19,7 @@ Command, Work, Site and Infrastructure. On in the normal build, live since 1 Jan
 - How fresh a reading is comes from `monitor/freshness.mjs` only. Pages use `fresh.js`; never compare a reading with the newest one on the site, or a lone silent robot looks fine.
 - A check that ages readings must move the times inside each summary as well as its period, or records show the old clock.
 - When the shared file passes 60 KB, give a module its own file with `APART` in `tools/build-site.mjs`. Measure requests too: a module that imports others adds several.
+- The side menu is `workspace-bar.js`. Its sections are `groups` in `workspaces.js`, its icons are symbols in `site/app/menu.svg` named by the page's address (a slash becomes a dash). A new page needs both, and `monitor/spaces.test.mjs` fails without a section.
+- The numbers beside pages come from `page-counts.js`: urgent (Act now) items only, as the owner chose, adding up to what the Inbox has to act on. A new area in `areas.js` needs a line there, or its items land on Maintenance. They show only once every area is in.
+- The workspace switch is moved by script between the menu (wide) and the header (720px and under). In a check, read `#wsSwitch .ws-name`, and `#tabs .ws-items [aria-current]` for the open page, as the switch's own menu has an `aria-current` too.
+- Start-up code is at its ceiling. `BUNDLE_META=file npm run build` shows what each start file holds; `machine-words.js` is split from `machines-ui.js` for this.

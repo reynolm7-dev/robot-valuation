@@ -8,6 +8,7 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
 const inboxSays = p => p.evaluate(() => document.querySelector('#page [data-inbox]')?.dataset.inbox || '');
 const sum = s => [...s.matchAll(/\d+/g)].reduce((n, m) => n + +m[0], 0);
 const items = p => p.evaluate(() => [...document.querySelectorAll('#page .ib-row')].filter(x => !x.closest('[aria-labelledby=wkRecent]')).map(x => x.dataset.item));
+const holdAreas = async p => { let go; const held = new Promise(r => { go = r; }); await p.route(/\/areas-[A-Z0-9]+\.js/, async r => { await held; await r.continue(); }); return go; };
 (async () => {
   const b = await chromium.launch();
   const open = async (width = 1440) => { const c = await b.newContext({ viewport: { width, height: width === 390 ? 844 : 900 } }), p = await c.newPage(), errs = [];
@@ -44,10 +45,11 @@ const items = p => p.evaluate(() => [...document.querySelectorAll('#page .ib-row
     ok(!errs.length, 'no console errors at 390', errs[0]);
     await c.close(); }
 
-  { const { c, p } = await open();
+  // The areas' code is held back until the page has been scrolled and the focus set, however soon the app asks for it.
+  { const { c, p } = await open(), arrive = await holdAreas(p);
     await p.addInitScript(() => { window.drawn = 0; addEventListener('DOMContentLoaded', () => new MutationObserver(l => { if (l.some(m => m.target.id === 'page' && [...m.addedNodes].some(n => n.querySelector?.('#ovMargin') || n.id === 'ovMargin'))) window.drawn++; }).observe(document.getElementById('page'), { childList: true })); });
     await p.goto(`${BASE}app/?demo=1#/overview`); await p.waitForSelector('#ovMargin .nycount'); await p.waitForTimeout(1500);
-    const first = sum(await inboxSays(p)), had = await p.evaluate(() => window.drawn); await p.focus('#wsSwitch'); await p.evaluate(() => scrollTo(0, 150)); const y = await p.evaluate(() => scrollY);
+    const first = sum(await inboxSays(p)), had = await p.evaluate(() => window.drawn); await p.focus('#wsSwitch'); await p.evaluate(() => scrollTo(0, 150)); const y = await p.evaluate(() => scrollY); arrive();
     await p.waitForFunction(n => +(document.querySelector('#page [data-inbox]')?.dataset.inbox.match(/\d+/g) || []).reduce((a, x) => a + +x, 0) > n, first, { timeout: 20000 });
     const now = await p.evaluate(() => ({ y: scrollY, at: document.activeElement.id, drawn: window.drawn }));
     ok(now.y === y && now.at === 'wsSwitch', 'Overview keeps its place and the focus when the areas arrive', JSON.stringify({ y, ...now }));
@@ -86,8 +88,8 @@ const items = p => p.evaluate(() => [...document.querySelectorAll('#page .ib-row
     await p.evaluate(() => { location.hash = '#/readers'; }); await p.waitForFunction(() => /Old Cell 9/.test(document.getElementById('page').textContent), null, { timeout: 15000 }).catch(() => {}); ok(/Old Cell 9/.test(await p.textContent('#page')), 'Readers still lists the robot'); await c.close(); }
 
   // The keyboard's place in the list and on the floor, when the areas arrive.
-  { const { c, p } = await open(); await p.goto(`${BASE}app/?demo=1#/overview`); await p.waitForSelector('.nylist .nyi'); await p.waitForTimeout(1200);
-    const was = await p.evaluate(() => { const x = document.querySelectorAll('.nylist a, .nylist button')[1]; x.focus(); return x.textContent; }), n = sum(await inboxSays(p));
+  { const { c, p } = await open(), arrive = await holdAreas(p); await p.goto(`${BASE}app/?demo=1#/overview`); await p.waitForSelector('.nylist .nyi'); await p.waitForTimeout(1200);
+    const was = await p.evaluate(() => { const x = document.querySelectorAll('.nylist a, .nylist button')[1]; x.focus(); return x.textContent; }), n = sum(await inboxSays(p)); arrive();
     await p.waitForFunction(k => +(document.querySelector('#page [data-inbox]')?.dataset.inbox.match(/\d+/g) || []).reduce((a, x) => a + +x, 0) > k, n, { timeout: 20000 }); await p.waitForTimeout(300);
     const at = await p.evaluate(() => document.activeElement.textContent); ok(at === was, 'a row someone is on keeps the focus', at.slice(0, 60)); await c.close(); }
   await b.close(); console.log(bad ? `${bad} failed` : 'All good'); process.exit(bad ? 1 : 0);

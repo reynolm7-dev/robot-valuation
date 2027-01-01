@@ -3502,19 +3502,62 @@ p.tm-code { font-size: var(--fs-h3); overflow-wrap: anywhere; user-select: all; 
 .ws-items, .ws-under, .ws-rows { list-style: none; margin: 0; padding: 0 }
 .choosing .rail, .choosing #railTasksN { display: none }
 .spaces .choosing .shell:has(>.rail:not([hidden])) { grid-template-columns: minmax(0, 1fr) }
+/* The menu's parts at every width: an icon beside its word, and how many things need someone there. */
+.spaces .rail .ws-i { flex: none; width: 20px; height: 20px; min-width: 0; stroke: currentColor }
+.ws-n { font: 600 var(--fs-small)/1 var(--font-sans); font-variant-numeric: lining-nums tabular-nums; color: var(--st-act) }
+.ws-at-i { display: none }
+.ws-foot, .ws-g, .ws-fold { display: none }
 @media (min-width: 721px) {
   .ws-rest { display: none }
-  .spaces .rail { padding: 20px 0 }
-  .spaces .rail a { display: flex; flex-direction: row; justify-content: flex-start; min-height: 40px; padding: 8px 12px 8px var(--gutter); font: 600 var(--fs-body)/1.25 var(--font-sans); text-align: left; color: var(--ink-muted); box-shadow: none }
+  :root.spaces.navwide .rail { padding: 0 }
+  /* As tall as what the header leaves of the window, so Settings is in sight on a short page and a long one. */
+  .ws-side { position: sticky; top: 0; z-index: calc(var(--z-sticky) + 1); display: flex; flex-direction: column; height: calc(100vh - var(--header-h) - 1px); min-height: 360px }
+  .demo .ws-side { height: calc(100vh - var(--header-h) - 48px) }
+  .ws-head { padding: 12px 12px 8px }
+  .ws-pages { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 0 12px; scrollbar-width: thin }
+  .ws-foot { display: block; padding: 8px 0; border-top: 1px solid var(--hairline) }
+  #wsSwitch { width: 100%; text-align: left }
+  /* The factory's first letter, as an account has a picture. */
+  .ws-at-i { display: grid; place-items: center; width: 28px; height: 28px; font: 600 var(--fs-body)/1 var(--font-sans); color: var(--accent); background: var(--accent-wash); border-radius: var(--radius-sm) }
+  #wsSwitch .ws-chev { flex: none; width: 12px; height: 8px; min-width: 0; fill: none; stroke: var(--ink-muted); stroke-width: 1.75 }
+  .spaces .rail a { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 40px; padding: 8px 12px 8px var(--gutter); font: 600 var(--fs-body)/1.25 var(--font-sans); text-align: left; color: var(--ink-muted); box-shadow: none }
   .spaces .rail a:hover { color: var(--accent) }
   .spaces .rail a[aria-current] { color: var(--accent); background: var(--accent-wash); box-shadow: inset 3px 0 0 var(--accent) }
-  .spaces .rail .ws-under a { min-height: 34px; padding-left: calc(var(--gutter) + 14px); font: 500 var(--fs-table)/1.25 var(--font-sans) }
+  .ws-items>li { position: relative }
+}
+@media (min-width: 1001px) {
+  .ws-n { margin-left: auto }
+  .ws-g { display: block; margin: 16px 0 4px; padding: 0 12px 0 var(--gutter); font: 500 var(--fs-small)/1.4 var(--font-sans); color: var(--ink-muted) }
+  .ws-g:first-child { margin-top: 4px }
+  #wsSwitch { display: grid; grid-template-columns: 28px minmax(0, 1fr) 12px; gap: 2px 10px; align-items: center; min-height: 52px; padding: 7px 12px 7px 9px }
+  #wsSwitch .ws-at-i { grid-area: 1 / 1 / 3 / 2 }
+  #wsSwitch .ws-chev { grid-area: 1 / 3 / 3 / 4 }
+  #wsSwitch .ws-name { grid-area: 1 / 2; line-height: 1.2 }
+  #wsSwitch small { display: block; grid-area: 2 / 2; overflow: hidden; text-overflow: ellipsis; line-height: 1.3 }
+  #wsSwitch:disabled { padding-left: 9px }
+  #wsSwitch:disabled small { display: none }
+  #wsSwitch:disabled .ws-name { grid-area: 1 / 2 / 3 / 3 }
+  .ws-items>li:has(>.ws-fold)>a { padding-right: 48px }
+  .ws-fold { position: absolute; top: 0; right: 4px; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; margin: 0; padding: 0; color: var(--ink-muted); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer }
+  .ws-fold:hover { color: var(--accent); background: var(--accent-wash) }
+  .spaces .rail .ws-fold svg { width: 12px; height: 8px; min-width: 0; stroke: currentColor; stroke-width: 1.75 }
+  .ws-fold[aria-expanded="true"] svg { transform: rotate(180deg) }
+  .spaces .rail .ws-under a { min-height: 34px; padding-left: calc(var(--gutter) + 32px); font: 500 var(--fs-table)/1.25 var(--font-sans) }
   .spaces .rail .ws-under a[aria-current] { background: none; box-shadow: none; font-weight: 600 }
-  .spaces .shell:has(>.rail:not([hidden])), :root:root:root.spaces .shell:has(>.rail:not([hidden])):has(>.outliner:not([hidden])) { grid-template-columns: 208px minmax(0, 1fr) }
+  .spaces .shell:has(>.rail:not([hidden])), :root:root:root.spaces .shell:has(>.rail:not([hidden])):has(>.outliner:not([hidden])) { grid-template-columns: 224px minmax(0, 1fr) }
   .spaces .sectabs { display: none }
 }
+/* Between a phone and a laptop: the icon over its word, and a page's own tabs over the page instead of under it in the menu. */
 @media (min-width: 721px) and (max-width: 1000px) {
-  .spaces .shell:has(>.rail:not([hidden])) { grid-template-columns: 148px minmax(0, 1fr) }
+  .spaces .shell:has(>.rail:not([hidden])) { grid-template-columns: 104px minmax(0, 1fr) }
+  .ws-under { display: none }
+  .spaces body.lensview #page>.sectabs, .spaces .onfloor .sectabs { display: flex }
+  .ws-head { padding: 8px 6px }
+  #wsSwitch { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 2px; font-size: var(--fs-small); text-align: center }
+  #wsSwitch .ws-at-i { order: -1 }
+  .spaces .rail a { flex-direction: column; justify-content: center; gap: 4px; min-height: 56px; padding: 8px 4px; font-size: var(--fs-micro); text-align: center }
+  .ws-n { position: absolute; top: 6px; left: calc(50% + 14px) }
+  .ws-items+.ws-g+.ws-items { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hairline) }
 }
 @media (max-width: 1100px) {
   .spaces #jumpBtn, .ws-btn small { display: none }
@@ -3528,16 +3571,20 @@ p.tm-code { font-size: var(--fs-h3); overflow-wrap: anywhere; user-select: all; 
   #wsGeorge span { display: none }
   #wsMenu { position: fixed; top: auto; left: 12px; right: 12px; width: auto; max-height: 70vh; overflow-y: auto }
   .spaces .rail { flex-direction: row }
-  .ws-items { display: flex; flex: 4 1 0; min-width: 0 }
-  .ws-items:last-child { flex: 1 1 0 }
+  .ws-head { display: none }
+  .ws-side { flex: 1; display: flex; min-width: 0 }
+  .ws-pages { flex: 1; display: flex; min-width: 0 }
+  .ws-items { display: contents }
+  .ws-n { position: absolute; top: 5px; left: calc(50% + 13px); font-size: var(--fs-micro) }
   .ws-items>li { flex: 1 1 0; min-width: 0; display: flex }
   .ws-items>.ws-over, .ws-under { display: none }
-  .spaces .rail :is(.ws-items>li>a, #wsRest) { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 56px; padding: 4px 2px; font: 600 var(--fs-micro)/1.2 var(--font-sans); text-align: center; color: var(--ink-muted) }
+  .spaces .rail :is(.ws-items>li>a, #wsRest) { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 6px 2px 5px; font: 600 var(--fs-micro)/1.2 var(--font-sans); text-align: center; color: var(--ink-muted) }
   .spaces .rail :is(.ws-items>li>a[aria-current], #wsRest[data-here]) { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent) }
   .ws-rest { flex: 1 1 0; display: flex }
   #wsRest { width: 100%; margin: 0; background: none; border: 0; border-radius: 0; cursor: pointer }
   #wsRestMenu { top: auto; bottom: calc(100% + 6px); left: auto; right: 8px; width: 220px }
-  .spaces .rail #wsRestMenu a { display: block; min-height: 44px; padding: 11px 16px; font: 500 var(--fs-body)/1.4 var(--font-sans); text-align: left; box-shadow: none }
+  .spaces .rail #wsRestMenu .ws-n { position: static; margin-left: auto; font-size: var(--fs-small) }
+  .spaces .rail #wsRestMenu a { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 11px 16px; font: 500 var(--fs-body)/1.4 var(--font-sans); text-align: left; box-shadow: none }
   .spaces body.lensview #page>.sectabs, .spaces .onfloor .sectabs { display: flex }
 }
 .ws-pick { max-width: 1000px; margin: 0 auto; padding: 24px 0 40px }

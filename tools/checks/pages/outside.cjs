@@ -18,11 +18,13 @@ const LOOKS = [
   ['app/shared.html#t=check', 'report from a private link', async p => { const f = await inner(p, '#frame:not([hidden])'); ok(await ours(f, 'Cormorant Garamond', 'Source Sans 3'), 'a kept report from a link has the site\'s own lettering'); }],
 ];
 (async () => {
-  const b = await chromium.launch(), todo = [...LOOKS];
-  await Promise.all([0, 1, 2].map(async () => { while (todo.length) { const [url, what, then] = todo.shift(), c = await b.newContext({ viewport: { width: 1200, height: 900 } }), p = await c.newPage(), out = new Set(); p.setDefaultTimeout(20000);
+  // The 3D floor takes the whole processor where there is no graphics card, so it goes last and alone: beside it a click took over 20 s.
+  const b = await chromium.launch(), alone = LOOKS.filter(x => x[1] === '3D floor'), rest = LOOKS.filter(x => !alone.includes(x));
+  const walk = (todo, n) => Promise.all(Array.from({ length: n }, async () => { while (todo.length) { const [url, what, then] = todo.shift(), c = await b.newContext({ viewport: { width: 1200, height: 900 } }), p = await c.newPage(), out = new Set(); p.setDefaultTimeout(20000);
     await c.addInitScript(() => localStorage.setItem('halberd-tour', 'done')); await c.route(`https://${DB}/**/monitor_shared_report`, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify([{ title: 'Cell 3', week_ending: '2026-12-27', html: KEPT, expires_at: '2027-02-01T00:00:00Z' }]) }));
     p.on('request', r => { const h = /^(https?|wss?):/.test(r.url()) && new URL(r.url()).host; if (h && h !== OURS && h !== DB) out.add(h); });
     try { await p.goto(BASE + url); await p.waitForTimeout(2500); if (then) await then(p); await p.waitForTimeout(800); ok(!out.size, `${what}: asks no other company for anything`, [...out]); const k = await c.cookies(); ok(!k.length, `${what}: no cookies`, k.map(x => x.name)); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${what.replace(/\W+/g, '-')}.png`, fullPage: what === 'privacy notice' }); }
     catch (e) { ok(false, `${what} went to the end`, e.message); } await c.close(); } }));
+  await walk(rest, 3); await walk(alone, 1);
   await b.close(); console.log(bad ? `outside: ${bad} FAILED` : 'outside: all fine'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAIL ', e.message); process.exit(1); });
