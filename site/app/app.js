@@ -483,17 +483,6 @@ export const num = v => v == null ? 'n/a' : Math.round(v).toLocaleString('en-IE'
 export const ppc = () => state.site.partsPerCycle || 1;
 export const eurPart = () => +state.data.settings.eurPerPart > 0 ? +state.data.settings.eurPerPart : null;
 const eurStop = () => +state.data.settings.eurPerStoppedHour > 0 ? +state.data.settings.eurPerStoppedHour : null;
-export function setupSteps() {
-  const s = state.data.settings;
-  return [
-    { done: state.robots.length > 0, text: 'Connect a robot', href: '#/connect', go: 'Connect a robot', why: 'Add your site, run the ten-second setup check on the factory PC, then start the monitor. It sends one summary an hour, read-only.' },
-    { done: !state.site.noShifts, text: 'Set your shifts', href: '#/settings/setShifts', go: 'Set shifts', why: 'Output, the handover sheet and the best-shift win all follow your shift times. Until then planned time is the hours each robot usually runs.' },
-    { done: state.robots.length > 0 && state.robots.every(r => s.robots?.[r.serial]?.name), text: 'Name each robot', href: '#/settings', go: 'Name robots', why: 'Names like "Cell 3: deburr and pack" show everywhere instead of serial numbers.' },
-    { done: +s.eurPerPart > 0, text: 'Say what a part is worth', href: '#/settings', go: 'Add part value', why: 'Turns parts into euro on this page, in the trial scorecard and in every report.' },
-    { done: !!(s.hooks?.chat || s.hooks?.workorder) || !!state.data.demo, text: 'Send alerts to your team chat', href: '#/settings/setHooks', go: 'Add chat alerts', why: 'Act now alerts post to Teams, Slack or Google Chat, so they reach a phone straight away.' },
-    { done: hasService(s.service), text: 'Add the service interval', href: '#/settings', go: 'Add interval', why: 'Halberd then says when each robot\'s service falls due, by hours switched on, months or cycles, and adds it to your calendar.' },
-  ];
-}
 // What the inbox needs that only this file knows: to-dos from the site's rules (one per rule, subject and day, from the last
 // week), problems whose repair is being checked, where each problem stands, and what is good to know but asks for nobody.
 function inboxMore() {
