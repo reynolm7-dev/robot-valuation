@@ -8,7 +8,7 @@ const { chromium } = require('playwright'); const { STAGES, gappy, signIn } = re
 const BASE = process.argv[2] || 'http://localhost:8130/', ONLY = process.env.TRIAL_ONLY;   // one stage alone
 let fails = 0, views = 0; const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); fails++; } };
 
-const PAGES = ['overview', 'agent', 'agent/new', 'tasks', 'map', 'fleet', 'production', 'findings', 'finding/20225300417%3ASafety%20stops', 'maintenance', 'safety', 'intelligence', 'financials', 'money', 'line', 'today', 'periods', 'jobs', 'timeline',
+const PAGES = ['cell', 'overview', 'agent', 'agent/new', 'tasks', 'map', 'fleet', 'production', 'findings', 'finding/20225300417%3ASafety%20stops', 'maintenance', 'safety', 'intelligence', 'financials', 'money', 'line', 'today', 'periods', 'jobs', 'timeline',
   'scorecard', 'rules', 'apps', 'connections', 'explore', 'reports', 'parts', 'settings', 'connect', 'worklog', 'dayone', 'notes', 'why', 'robots', 'definitions',
   'orders', 'orders/try', 'orders/cells', 'orders/plan', 'orders/quotes', 'approvals', 'flow', 'flow/parts', 'flow/replay', 'profit', 'profit/parts', 'profit/next', 'dashboards', 'dashboards/compare', 'readers', 'readers/alerts', 'team', 'team/join', 'site-data', 'stock', 'quality', 'people', 'robot/20225300417/logbook', 'robot/20225300417/production'];
 const NOT_YET = /Could not find the function|could not be (?:read|loaded)/i;   // pages must not ask the live database for what it has not got

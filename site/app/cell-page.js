@@ -251,10 +251,13 @@ const aboutHtml = scene => { const used = [SETS, ROLLS, BENCH, LOADS].filter(([,
 // ---- The page -------------------------------------------------------------------------------------------------------------------
 let seen = null, busy = 0;
 const addr = (key, part) => `#/cell/${encodeURIComponent(key)}${part ? `/${part}` : ''}`;
+// How each cell stands. An item can be about no robot at all (a late order), so a cell with one of its two missing must not match it.
+const levelsOf = (list, box) => list.map(c => { const ids = [c.robot?.id, c.machine?.id].filter(Boolean), has = k => box[k].filter(i => ids.includes(i.subject));
+  return { c, act: has('action').some(i => i.sev === 'crit'), near: has('review').length > 0 }; });
 export function modulePage(arg, sub) {
   const all = allRows(), list = cells(all), kit = siteInbox();
   if (!list.length) return emptyPage();
-  const levels = list.map(c => { const ids = [c.robot?.id, c.machine?.id], mine = k => kit[k].some(i => ids.includes(i.subject)); return { c, act: kit.action.some(i => ids.includes(i.subject) && i.sev === 'crit'), near: mine('review') }; });
+  const levels = levelsOf(list, kit);
   // With no cell named, the one that needs someone; else the first robot.
   const c = list.find(x => x.key === arg) || levels.find(x => x.act && x.c.robot)?.c || levels.find(x => x.act)?.c || list.find(x => x.robot) || list[0];
   draw(c, sub?.split('?')[0] || null, { all, list: levels, box: kit });
@@ -264,7 +267,7 @@ function emptyPage() {
   page(`<div class="clnone"><div><h1>Your first cell shows here</h1><p class="plead">Once a robot is connected, this page shows it with the machine it works at, each reading on its own part, and what it earns by the shift.</p><p><a class="btn" href="#/connect">Connect a robot</a></p></div><img width="${art.w}" height="${art.h}" src="${src('tend-machine')}" alt="A robot arm in front of a CNC machine" decoding="async"></div>`, 'cell', 'wide');
 }
 function draw(c, part, { all = allRows(), list = null, box = siteInbox() } = {}) {
-  if (!list) { const ids = x => [x.robot?.id, x.machine?.id]; list = cells(all).map(x => ({ c: x, act: box.action.some(i => ids(x).includes(i.subject) && i.sev === 'crit'), near: box.review.some(i => ids(x).includes(i.subject)) })); c = list.find(x => x.c.key === c.key)?.c || c; }
+  if (!list) { list = levelsOf(cells(all), box); c = list.find(x => x.c.key === c.key)?.c || c; }
   const d = read(c, all, box); d.parts = partsOf(d); view.part = d.parts.some(p => p.key === part) ? part : null;
   const row = d.r || d.m, beside = d.r && d.m, pick = pickOf(), sim = state.data.demo;
   page(`<div class="clpage"><aside class="clside" aria-label="This cell"><header><h1>${esc(c.name)}</h1><p class="small muted">${esc([d.r ? d.r.model : d.m.model, beside && d.m.name.replace(/^[^:]+: */, '').replace(/^([A-Z][a-z])/, x => x.toLowerCase())].filter(Boolean).join(' with '))}${c.area && !c.name.includes(c.area) ? `, ${esc(c.area)}` : ''}</p>${row.fresh ? freshHtml(row.fresh) : sim ? '<span class="prov simulated">Simulated</span>' : ''}</header>

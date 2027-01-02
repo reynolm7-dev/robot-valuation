@@ -56,7 +56,7 @@ async function check(p, label) {
     const tab = async (hash, sel, label) => { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForSelector(sel, { timeout: 30000 }); await p.waitForTimeout(150); await check(p, `${tag} demo ${label}`); n++; };
     await tab('#/today', '#hout .rtot', 'today');
     await tab('#/periods', '.anline', 'periods');
-    for (const [h, sel] of [['overview', '.fv'], ['fleet', '#fleetRows tr'], ['worklog', '.planned'], ['tasks', '.wk-grp'], ['production', '.ftable'], ['map', '.mapwrap svg'], ['findings', '#fdRows tr'], ['finding/20225300417%3ASafety%20stops', '#fdTrace svg'], ['maintenance', '.ftable'], ['intelligence', '.otable'], ['financials', '.ftable'], ['safety', '.kpis'], ['dayone', '#d1Text']]) await tab('#/' + h, sel, h);
+    for (const [h, sel] of [['overview', '.fv'], ['cell', '.clpage h1'], ['fleet', '#fleetRows tr'], ['worklog', '.planned'], ['tasks', '.wk-grp'], ['production', '.ftable'], ['map', '.mapwrap svg'], ['findings', '#fdRows tr'], ['finding/20225300417%3ASafety%20stops', '#fdTrace svg'], ['maintenance', '.ftable'], ['intelligence', '.otable'], ['financials', '.ftable'], ['safety', '.kpis'], ['dayone', '#d1Text']]) await tab('#/' + h, sel, h);
     await p.evaluate(() => { location.hash = '#/map'; }); await p.click('#mapEdit2'); await p.waitForSelector('#planForm'); await check(p, `${tag} demo floor plan editor`); n++;
     await tab('#/money', '.moneytable', 'money');
     await tab('#/jobs', '.jobtable', 'jobs');

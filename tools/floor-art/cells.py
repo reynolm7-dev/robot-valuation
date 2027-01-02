@@ -239,13 +239,13 @@ def pack(d):
             continue
         a = json.load(open(f'{d}/{name}.json'))
         full = stand(d, name)
-        full.save(f'{to}/{name}.webp', quality=84, method=6)
+        full.save(f'{to}/{name}.webp', quality=82, method=4)
         v = hashlib.sha1(open(f'{to}/{name}.webp', 'rb').read()).hexdigest()[:8]
         n1 = lambda x: round(x, 1)
         row = f"  '{name}': {{ w: {a['w']}, h: {a['h']}, ppm: {a['ppm']}, at: [{n1(a['ax'])}, {n1(a['ay'])}], box: {json.dumps([round(x, 2) for x in a['box']])}, v: '{v}', pts: {json.dumps({k: [n1(x) for x in p] for k, p in a['pts'].items()})}"
         if os.path.exists(f'{d}/{name}.open.json'):
             b = json.load(open(f'{d}/{name}.open.json'))
-            stand(d, f'{name}.open').save(f'{to}/{name}-open.webp', quality=82, method=6)
+            stand(d, f'{name}.open').save(f'{to}/{name}-open.webp', quality=80, method=4)
             k = a['ppm'] / b['ppm']
             row += f", open: {json.dumps([n1(a['ax'] - b['ax'] * k), n1(a['ay'] - b['ay'] * k), n1(b['w'] * k), n1(b['h'] * k)])}, openPts: {json.dumps({q: [n1(a['ax'] + (p[0] - b['ax']) * k), n1(a['ay'] + (p[1] - b['ay']) * k)] for q, p in b['pts'].items()})}"
         rows.append(row + ' },')
