@@ -41,14 +41,21 @@ revoke all on function public.monitor_record_fixed() from public, anon, authenti
 create or replace function public.monitor_list_records(p_site uuid, p_kinds text[])
 returns table (kind text, id text, body jsonb, rev int, by text, at bigint)
 language plpgsql stable security definer set search_path = '' as $$
-declare v_costs boolean := true;
+declare v_costs boolean := true; v_me text; v_looks boolean := false;
 begin
   if auth.uid() is null then raise exception 'not signed in' using errcode = '28000'; end if;
   if not public.is_site_member(p_site) then raise exception 'no such site' using errcode = '42501'; end if;
   -- Once the roles are on (team.sql), prices and the factory's costs go to an owner and a manager only.
   if to_regprocedure('public.monitor_sees_costs(uuid)') is not null then execute 'select public.monitor_sees_costs($1)' into v_costs using p_site; end if;
-  return query select r.kind, r.id, case when r.kind = 'part' and v_costs is not true then r.body - 'price' when r.kind = 'purchase' and v_costs is not true then r.body - 'offer' - 'chose' else r.body end, r.rev, r.who, extract(epoch from r.at)::bigint
-    from public.monitor_records r where r.site_id = p_site and r.kind = any(p_kinds) and (v_costs or r.kind not in ('cost', 'agreement', 'case', 'offer', 'budget', 'invoice')) order by r.at desc, r.id;
+  -- Someone's proof, permissions and hours go to an owner, a manager and that person. Without people.sql nobody is known to be that person. Who has which account
+  -- is an owner's or a manager's to see, and a viewer sees neither days away nor who works until when.
+  if v_costs is not true then
+    if to_regprocedure('public.monitor_own_person(uuid)') is not null then execute 'select public.monitor_own_person($1)' into v_me using p_site; end if;
+    execute 'select public.monitor_role($1) = ''viewer''' into v_looks using p_site;
+  end if;
+  return query select r.kind, r.id, case when r.kind = 'person' and v_costs is not true and r.id is distinct from v_me then r.body - 'account' - (case when v_looks is not false then array['away', 'last', 'company', 'type'] else '{}' end) when r.kind = 'part' and v_costs is not true then r.body - 'price' when r.kind = 'purchase' and v_costs is not true then r.body - 'offer' - 'chose' else r.body end, r.rev, r.who, extract(epoch from r.at)::bigint
+    from public.monitor_records r where r.site_id = p_site and r.kind = any(p_kinds) and (v_costs or r.kind not in ('cost', 'agreement', 'case', 'offer', 'budget', 'invoice'))
+      and (v_costs or r.kind not in ('proof', 'permit', 'time') or coalesce(r.body ->> 'person' = v_me, false)) order by r.at desc, r.id;
 end $$;
 revoke all on function public.monitor_list_records(uuid, text[]) from public, anon;
 grant execute on function public.monitor_list_records(uuid, text[]) to authenticated;
@@ -61,9 +68,9 @@ language sql stable set search_path = '' as $$ select coalesce(json_agg(r), '[]'
 revoke all on function public.monitor_read_records(uuid, text[]) from public, anon;
 grant execute on function public.monitor_read_records(uuid, text[]) to authenticated;
 
--- How many of one kind a site can keep. Stock moves, deliveries and checks are added every day and never taken out: at 50 a day, 50,000 is nearly four years.
+-- How many of one kind a site can keep. Stock moves, deliveries, checks, steps given and hours are added every day and never taken out: at 50 a day, 50,000 is nearly four years.
 create or replace function public.monitor_record_most(p_kind text) returns int
-language sql immutable set search_path = '' as $$ select case when p_kind in ('stock-move', 'inspection', 'receipt') then 50000 else 5000 end $$;
+language sql immutable set search_path = '' as $$ select case when p_kind in ('stock-move', 'inspection', 'receipt', 'turn', 'time') then 50000 else 5000 end $$;
 revoke all on function public.monitor_record_most(text) from public, anon, authenticated;
 
 -- Adds (p_rev 0) or changes one record, given the version it was made from.

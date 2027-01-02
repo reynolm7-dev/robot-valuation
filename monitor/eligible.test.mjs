@@ -102,3 +102,16 @@ test('plan 08, first test: 35 people, two shifts, seven stations: the count is o
   for (const p of ['p0', 'p7', 'p14', '', null]) assert.notEqual(startNo(absent, { person: p, station: 'C1', on: T }), '');
   const bare = { ...absent, proofs: [], permits: [] }; for (const s of ALL) for (const p of c.people) assert.notEqual(answer(bare, { person: p.id, station: s, work: 'run', on: T }).can, 'yes', 'with nothing known nobody can');
 });
+test('why someone else may not do it is for an owner or a manager to see: others are told only that', () => {
+  const ask = { person: 'a', station: 'L', work: 'run', on: T }, hide = { sees: id => id === 'b' };
+  assert.equal(mayNot(ctx({ permits: [permit('a', { state: 'taken' })], ...hide }), ask), 'Ann can not do this. An owner or a manager can see why'); assert.equal(mayNot(ctx({ proofs: [], ...hide }), ask), 'it is not known whether Ann can do this. An owner or a manager can see why');
+  assert.match(mayNot(ctx({ permits: [], ...hide }), { ...ask, person: 'b' }), /they have no permission to run it/, 'their own reasons are theirs to read');
+});
+test('of days away only the dates are kept, and in the right order', () => {
+  const p = { id: 'c', name: 'Cy', away: [{ from: '2027-01-05', to: '2027-01-06', why: 'ill' }] }; assert.equal(crewRefusal('person', null, p, ctx()), ''); assert.deepEqual(keepCrew('person', null, p, {}).away, [{ from: '2027-01-05', to: '2027-01-06' }]);
+  for (const away of ['x', [{ from: '2027-01-06', to: '2027-01-05' }], [{ from: '2027-01-06' }], [null]]) assert.match(crewRefusal('person', null, { ...p, away }, ctx()), /first and the last day away/);
+});
+test('someone a step report names stays, and a link to an account that has left the site does not stop other changes', () => {
+  assert.match(crewRefusal('person', people[1], null, ctx({ work: [{ job: 'j', step: 1, n: 1, setter: 'b' }] })), /last day instead/);
+  const was = { ...people[0], account: 'u' }, c = ctx({ members: [] }); assert.equal(crewRefusal('person', was, { ...was, name: 'Anna' }, c), ''); assert.match(crewRefusal('person', was, { ...was, account: 'v' }, c), /not on this site/);
+});

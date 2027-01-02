@@ -25,7 +25,7 @@ const known = (ctx, id) => (ctx.people || []).find(p => p.id === id);
 const period = x => !isDay(x.from) ? 'give the first day as a date' : !blank(x.until) && (!isDay(x.until) || x.until < x.from) ? 'the last day is a date on or after the first' : '';
 const RULES = {
   person(was, now, ctx) {
-    if (!now) return ['proofs', 'permits', 'turns', 'times'].some(k => (ctx[k] || []).some(x => x.person === was?.id || x.beside === was?.id)) ? 'there are records about them: give their last day instead' : '';
+    if (!now) return ['proofs', 'permits', 'turns', 'times'].some(k => (ctx[k] || []).some(x => x.person === was?.id || x.beside === was?.id)) || (ctx.work || []).some(w => [w.person, w.setter, w.beside].includes(was?.id)) ? 'there are records about them: give their last day instead' : '';
     if (!said(now.name, 60)) return 'give a name or a role, in up to 60 characters';
     const others = (ctx.people || []).filter(p => p.id !== now.id);
     if (others.some(p => same(p.name, now.name) && (blank(p.last) || p.last >= ctx.today))) return 'someone of that name is already on the list';
@@ -33,8 +33,9 @@ const RULES = {
     if (text(now.company).length > 80) return 'give the company in up to 80 characters';
     if (!blank(now.last) && !isDay(now.last)) return 'give their last day as a date';
     const shifts = now.shifts ?? []; if (!Array.isArray(shifts) || shifts.length > 10 || shifts.some(s => !said(s, 40)) || new Set(shifts.map(s => text(s).toLowerCase())).size < shifts.length) return 'name each shift once, in up to 40 characters';
+    const away = now.away ?? []; if (!Array.isArray(away) || away.some(a => !isDay(a?.from) || !isDay(a.to) || a.to < a.from)) return 'give the first and the last day away, in that order';
     if (!blank(now.account)) {
-      if (ctx.members && !ctx.members.includes(now.account)) return 'that account is not on this site';
+      if (now.account !== was?.account && ctx.members && !ctx.members.includes(now.account)) return 'that account is not on this site';
       if (others.some(p => p.account === now.account)) return 'that account is already linked to someone else';
     }
     return '';
@@ -96,7 +97,7 @@ export const crewRefusal = (kind, was, now, ctx) => RULES[kind](was, now, ctx);
 // As it is kept: who did what, and when, is never taken from what was sent.
 export function keepCrew(kind, was, { id, ...now }, { by, at }, ctx = {}) {
   const ended = now.state !== was?.state;
-  if (kind === 'person') return { ...now, name: text(now.name), type: or(now.type) ?? 'employee', company: or(now.company, text), last: or(now.last), shifts: (now.shifts ?? []).map(text), account: or(now.account) };
+  if (kind === 'person') return { ...now, name: text(now.name), type: or(now.type) ?? 'employee', company: or(now.company, text), last: or(now.last), shifts: (now.shifts ?? []).map(text), away: (now.away ?? []).map(a => ({ from: a.from, to: a.to })), account: or(now.account) };
   if (kind === 'need') return { station: now.station, work: now.work, proof: now.proof === true, permit: now.permit === true, certs: (now.certs ?? []).map(text) };
   if (kind === 'proof') { const wait = now.state === 'waiting', yes = now.state === 'confirmed';
     return { ...keptProof(now), state: now.state, why: now.state === 'withdrawn' ? text(now.why) : null, addedBy: wait ? by : was.addedBy, addedAt: wait ? at : was.addedAt, confirmedBy: yes ? by : was?.confirmedBy ?? null, confirmedAt: yes ? at : was?.confirmedAt ?? null, endedBy: wait || yes ? null : by, endedAt: wait || yes ? null : at }; }
@@ -143,10 +144,11 @@ function proofOf(ctx, person, is, what, on) {
 }
 const nameOf = (ctx, id) => known(ctx, id)?.name || 'This person';
 // Why someone may not do it, in words, or ''. beside: who is there with them, for those who may only do it with someone.
+// ctx.sees(id): whether whoever asks may see the reasons about that person; left out, they may.
 export function mayNot(ctx, ask) {
-  const a = answer(ctx, ask), who = nameOf(ctx, ask.person);
-  if (a.can === 'no') return `${who} can not do this: ${a.why.join(', and ')}`;
-  if (a.can === 'unknown') return `it is not known whether ${who} can do this: ${a.why.join(', and ')}`;
+  const a = answer(ctx, ask), who = nameOf(ctx, ask.person), why = !ctx.sees || ctx.sees(ask.person) ? `: ${a.why.join(', and ')}` : '. An owner or a manager can see why';
+  if (a.can === 'no') return `${who} can not do this${why}`;
+  if (a.can === 'unknown') return `it is not known whether ${who} can do this${why}`;
   if (a.can === 'yes') return '';
   if (!ask.beside || ask.beside === ask.person) return `${who} may only do this with someone who is allowed alone: say who`;
   return answer(ctx, { ...ask, person: ask.beside }).can === 'yes' ? '' : `${nameOf(ctx, ask.beside)} is not allowed to do this alone, so can not be there for ${who}`;

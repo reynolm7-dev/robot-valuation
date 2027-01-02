@@ -255,6 +255,11 @@ begin
   if tg_op <> 'DELETE' and v_kind = 'method' and new.body ->> 'state' in ('approved', 'withdrawn') then
     perform public.monitor_team_allow(v_site, array['owner', 'manager']);
   end if;
+  -- Who is on the list, what a machine asks for and who has permission are an owner's or a manager's, and so is the yes to a proof or to hours. Whose proof and
+  -- whose hours someone adds is people.sql's to check.
+  if v_kind in ('person', 'need', 'permit') or tg_op <> 'DELETE' and (v_kind = 'proof' and new.body ->> 'state' is distinct from 'waiting' or v_kind = 'time' and new.body ->> 'state' is distinct from 'sent') then
+    perform public.monitor_team_allow(v_site, array['owner', 'manager']);
+  end if;
   -- A budget: the yes to a draft, or to a new version, is a yes to the whole of it.
   if tg_op <> 'DELETE' and v_kind = 'budget' and auth.uid() is not null and new.body ->> 'state' = 'approved' and (tg_op = 'INSERT' or (old.body -> 'state', old.body -> 'n') is distinct from (new.body -> 'state', new.body -> 'n')) then
     v_yes := true; v_eur := public.monitor_budget_total(new.body -> 'lines') / 100;

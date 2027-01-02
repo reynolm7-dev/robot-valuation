@@ -93,6 +93,8 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f quotes.test.sql 2>&1 | tail -3
 node quote-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node quote-same.mjs check
 bash quote-race.sh "$DB"
 bash drawing-race.sh "$DB"
+out=$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../people.sql 2>&1 || true)
+grep -q 'run supabase/team.sql and supabase/money.sql first' <<<"$out" || { echo "people.sql without team.sql did not say so"; exit 1; }
 out=$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../money.sql 2>&1 || true)
 grep -q 'run supabase/team.sql and supabase/buying.sql first' <<<"$out" || { echo "money.sql without team.sql did not say so"; exit 1; }
 out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
@@ -124,6 +126,11 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../money.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../money.sql 2>/dev/null   # must be safe to re-run
 node money-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node money-same.mjs check
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f money.test.sql 2>&1 | grep -v NOTICE | tail -3
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../people.sql 2>/dev/null
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../people.sql 2>/dev/null   # must be safe to re-run
+node people-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node people-same.mjs check
+bash people-race.sh "$DB"
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f people.test.sql 2>&1 | grep -v NOTICE | tail -3
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f running.test.sql 2>&1 | grep -v NOTICE | tail -3
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f undo-buying.test.sql 2>&1 | grep -v NOTICE | tail -3
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f undo-customers.test.sql 2>&1 | grep -v NOTICE | tail -3
