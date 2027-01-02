@@ -557,7 +557,8 @@ Source: plan 07, version 1.0.
 
 Gaps: no cash forecast, no work in progress value, no second company in one account, no link to accounting software, no capital proposals. VAT is typed
 and not checked. Halberd sends no invoice and takes no payment. Machines that send no readings have no cost, so a job through one has no complete
-actual cost. An invoice that covers several orders has to be entered against one. Not on the live database.
+actual cost. An invoice that covers several orders has to be entered against one. On the live database since 2 January 2027; on a
+real site it shows once record keeping is switched on.
 
 ## Next step
 
