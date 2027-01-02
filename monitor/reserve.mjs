@@ -111,7 +111,7 @@ export function draftPlan({ rows, parts, partOf, s, pick = {}, placeOf = id => i
     const inPlan = worked.has(r.id) || (pick[r.id] ?? (!!r.begun || state === 'ready' && !stop));
     if (inPlan) for (const m of material) if (m.held) left.set(m.item, round(left.get(m.item) - Math.max(0, m.held - own(r.id, m.item))));
     // A step that has begun stays as it was released, even when the order has moved on since.
-    const o = { job: r.id, name: r.name, qty: r.qty, left: r.left, cell: r.cell, place: r.place, from: r.from, to: r.to, due: r.due, begun: !!r.begun, was: r.was || [], steps: worked.has(r.id) ? was.steps : (part?.route || []).map(x => ({ ...x, place: placeOf(x.station) })), ...(worked.has(r.id) && { worked: true, ...(part && bare(part.route) !== bare(was.steps) && { rerouted: true }) }), drawings: approvedFor(s.drawings || [], part?.id).map(({ rev, ...x }) => x), quoted: r.quoted || null, material };
+    const o = { job: r.id, name: r.name, part: part?.id ?? was?.part ?? null, qty: r.qty, left: r.left, cell: r.cell, place: r.place, from: r.from, to: r.to, due: r.due, begun: !!r.begun, was: r.was || [], steps: worked.has(r.id) ? was.steps : (part?.route || []).map(x => ({ ...x, place: placeOf(x.station) })), ...(worked.has(r.id) && { worked: true, ...(part && bare(part.route) !== bare(was.steps) && { rerouted: true }) }), drawings: approvedFor(s.drawings || [], part?.id).map(({ rev, ...x }) => x), quoted: r.quoted || null, material };
     if (was?.begun) {
       const left = o.was.filter(w => w.cell === was.cell).pop(), old = { ...left, cell: was.cell, place: was.place, from: was.from };
       if (o.begun && o.cell === was.cell) { o.from = was.from; o.was = was.was || []; } else o.was = [...(was.was || []), old];

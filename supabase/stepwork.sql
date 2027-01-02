@@ -1,4 +1,4 @@
--- What people report at each step of an order in the released plan. Run after records.sql and holds.sql, and before plan.sql. Safe to re-run.
+-- What people report at each step of an order in the released plan. Run after records.sql, holds.sql and running.sql, and before plan.sql. Safe to re-run.
 -- monitor/stepwork.mjs keeps the same rules for demos; supabase/tests/stepwork-same.mjs puts the same requests to both.
 --
 -- A report is added, never changed or deleted: the newest one at a step says where it stands, with the totals so far. It names the
@@ -9,6 +9,7 @@
 
 do $$ begin
   if to_regprocedure('public.monitor_order_hold(uuid, text)') is null then raise exception 'run supabase/holds.sql first, then this file'; end if;
+  if to_regprocedure('public.monitor_step_method(uuid, text, int, text)') is null then raise exception 'run supabase/running.sql first, then this file'; end if;
 end $$;
 
 create table if not exists public.monitor_step_reports (
@@ -31,11 +32,22 @@ create table if not exists public.monitor_step_reports (
   unique (site_id, job, step, n),
   check ((state = 'blocked') = (why is not null))
 );
+-- Parts that wait for rework and how many of the good came good after it; the revision of the instruction it was worked to; what a check found; and, for a
+-- report made with no connection, when its device says it was made (at is when it arrived).
+alter table public.monitor_step_reports add column if not exists rework int not null default 0 check (rework between 0 and 1000000);
+alter table public.monitor_step_reports add column if not exists mended int not null default 0 check (mended between 0 and 1000000);
+alter table public.monitor_step_reports add column if not exists method text check (length(method) <= 80);
+alter table public.monitor_step_reports add column if not exists found jsonb;
+alter table public.monitor_step_reports add column if not exists made timestamptz;
+alter table public.monitor_step_reports drop constraint if exists monitor_step_reports_what_check, drop constraint if exists monitor_step_reports_state_check, drop constraint if exists monitor_step_reports_check;
+alter table public.monitor_step_reports add constraint monitor_step_reports_what_check check (what in ('start', 'count', 'mend', 'block', 'clear', 'done', 'pass', 'fail', 'reopen')),
+  add constraint monitor_step_reports_state_check check (state in ('waiting', 'going', 'blocked', 'checking', 'done')),
+  add constraint monitor_step_reports_check check (state <> 'blocked' or why is not null);   -- one sent back says why too, until it is finished
 create index if not exists monitor_step_reports_at on public.monitor_step_reports (site_id, at desc);
 alter table public.monitor_step_reports enable row level security;     -- no policies: reached only through the functions below
 revoke all on public.monitor_step_reports from anon, authenticated;
 
--- p_ask: { id, job, step, version, n, what, good, scrap, why }. The site's row is held, so a release and every other report wait.
+-- p_ask: { id, job, step, version, n, what, good, scrap, rework, why, method, found, made }. The site's row is held, so a release and every other report wait.
 create or replace function public.monitor_report_step(p_site uuid, p_ask jsonb) returns void
 language plpgsql security definer set search_path = '' set lock_timeout = '5s' as $$
 declare
@@ -44,6 +56,9 @@ declare
   v_good int := case when jsonb_typeof(p_ask -> 'good') = 'number' and (p_ask ->> 'good')::numeric between 0 and 1000000 and (p_ask ->> 'good')::numeric % 1 = 0 then (p_ask ->> 'good')::numeric::int end;
   v_scrap int := case when jsonb_typeof(p_ask -> 'scrap') = 'number' and (p_ask ->> 'scrap')::numeric between 0 and 1000000 and (p_ask ->> 'scrap')::numeric % 1 = 0 then (p_ask ->> 'scrap')::numeric::int end;
   v_kept public.monitor_step_reports; v_now public.monitor_step_reports; v_before public.monitor_step_reports; v_after public.monitor_step_reports; v_version int; v_orders jsonb; v_order jsonb; v_no text; v_left int;
+  v_rework int := case when jsonb_typeof(p_ask -> 'rework') = 'number' and (p_ask ->> 'rework')::numeric between 0 and 1000000 and (p_ask ->> 'rework')::numeric % 1 = 0 then (p_ask ->> 'rework')::numeric::int end;
+  v_to jsonb; v_found jsonb; v_taken int; v_before_good int; v_after_taken int;
+  v_made timestamptz := case when jsonb_typeof(p_ask -> 'made') = 'number' and (p_ask ->> 'made')::numeric between 0 and extract(epoch from clock_timestamp()) then to_timestamp(floor((p_ask ->> 'made')::numeric)::double precision) end;
 begin
   perform public.monitor_plan_gate(p_site);
   if (select count(*) from public.monitor_step_reports r where r.site_id = p_site and r.at > now() - interval '1 minute') >= 300 then
@@ -63,35 +78,59 @@ begin
   if not exists (select 1 from public.monitor_sites s, public.monitor_open_jobs(s.settings) j where s.id = p_site and j.id = v_job) then
     raise exception '% is no longer open', v_order ->> 'name' using errcode = '22023'; end if;
   if v_step is null or v_order -> 'steps' -> (v_step - 1) is null then raise exception 'that step is not in the plan' using errcode = '22023'; end if;
-  if v_what is null or v_what not in ('start', 'count', 'block', 'clear', 'done', 'reopen') then raise exception 'that is not something a step can be told' using errcode = '22023'; end if;
+  if v_what is null or v_what not in ('start', 'count', 'mend', 'block', 'clear', 'done', 'pass', 'fail', 'reopen') then raise exception 'that is not something a step can be told' using errcode = '22023'; end if;
+  if v_made < now() - interval '7 days' then raise exception 'this was reported more than 7 days ago: look at the step and report it again' using errcode = '22023'; end if;
   v_no := case when v_what <> 'block' then public.monitor_order_hold(p_site, v_job) end;
   if v_no is not null then raise exception '% is %. Only a stop can be reported until the hold is cleared', v_order ->> 'name', v_no using errcode = '22023'; end if;
+  if v_what <> 'block' then
+    v_to := public.monitor_step_method(p_site, v_order ->> 'part', v_step, v_order -> 'steps' -> (v_step - 1) ->> 'station');
+    if v_to ->> 'state' = 'withdrawn' then raise exception 'the instruction for this step was withdrawn. Only a stop can be reported until there is a new one' using errcode = '22023'; end if;
+    if v_to is not null and p_ask ->> 'method' is distinct from v_to ->> 'id' then raise exception 'revision % of the instruction is the one to work to: read it first', v_to ->> 'n' using errcode = '40001'; end if;
+  end if;
 
   select * into v_now from public.monitor_step_reports r where r.site_id = p_site and r.job = v_job and r.step = v_step order by r.n desc limit 1;
-  if not found then v_now.n := 0; v_now.state := 'waiting'; v_now.good := 0; v_now.scrap := 0; end if;
+  if not found then v_now.n := 0; v_now.state := 'waiting'; v_now.good := 0; v_now.scrap := 0; v_now.rework := 0; v_now.mended := 0; end if;
   if p_ask -> 'n' is distinct from to_jsonb(v_now.n) then
     if v_now.n = 0 then raise exception 'nothing is reported on this step yet: look at it again' using errcode = '40001'; end if;
     raise exception 'there is a newer report on this step, by %: look at it again', v_now.who using errcode = '40001'; end if;
   select * into v_before from public.monitor_step_reports r where r.site_id = p_site and r.job = v_job and r.step = v_step - 1 order by r.n desc limit 1;
   select * into v_after from public.monitor_step_reports r where r.site_id = p_site and r.job = v_job and r.step = v_step + 1 order by r.n desc limit 1;
+  v_taken := v_now.good + v_now.scrap + v_now.rework; v_before_good := coalesce(v_before.good, 0); v_after_taken := v_after.good + v_after.scrap + v_after.rework;
 
   if v_what = 'reopen' then
     if v_now.state <> 'done' then v_no := 'this step is not finished';
     elsif v_after.state = 'done' then v_no := format('step %s is finished: open that one again first', v_step + 1); end if;
     v_now.state := 'going';
   elsif v_now.state = 'done' then v_no := 'this step is finished: open it again to change it';
+  elsif v_what in ('pass', 'fail') then
+    if v_now.state <> 'checking' then v_no := 'this step is not waiting for a check';
+    elsif v_what = 'fail' then
+      if length(v_why) not between 1 and 200 then v_no := 'say what is wrong, in up to 200 characters'; end if;
+      v_now.state := 'going'; v_now.why := v_why;
+    else
+      v_no := public.monitor_checks_no(coalesce(v_to -> 'checks', '[]'), p_ask -> 'found');
+      v_found := jsonb_build_object('values', p_ask -> 'found', 'finished', v_now.who); v_now.state := 'done'; v_now.why := null;
+    end if;
+  elsif v_now.state = 'checking' then v_no := 'this step waits for its check: pass it or send it back';
   elsif v_what = 'start' then
     if v_now.began is not null then v_no := 'this step has already begun';
     elsif v_now.state = 'blocked' then v_no := 'clear what is stopping it first';
     elsif v_step > 1 and coalesce(v_before.good, 0) = 0 then v_no := format('nothing good has come from step %s yet', v_step - 1); end if;
-    v_now.state := 'going'; v_now.began := clock_timestamp();
+    v_now.state := 'going'; v_now.began := coalesce(v_made, clock_timestamp());
   elsif v_what = 'count' then
+    if coalesce(p_ask -> 'rework', 'null') = 'null' then v_rework := v_now.rework; end if;
     if v_now.began is null then v_no := 'start this step first';
-    elsif v_good is null or v_scrap is null then v_no := 'say how many are good and how many are scrap, as whole numbers';
-    elsif (v_good, v_scrap) = (v_now.good, v_now.scrap) then v_no := 'those are the figures already kept';
-    elsif v_step > 1 and v_good + v_scrap > coalesce(v_before.good, 0) then v_no := format('only %s good have come from step %s', coalesce(v_before.good, 0), v_step - 1);
-    elsif v_after.good + v_after.scrap > v_good then v_no := format('step %s has already taken %s', v_step + 1, v_after.good + v_after.scrap); end if;
-    v_now.good := v_good; v_now.scrap := v_scrap;
+    elsif v_good is null or v_scrap is null or v_rework is null then v_no := 'say how many are good and how many are scrap, as whole numbers';
+    elsif (v_good, v_scrap, v_rework) = (v_now.good, v_now.scrap, v_now.rework) then v_no := 'those are the figures already kept';
+    elsif v_good < v_now.mended then v_no := format('%s came good after rework, so good can not be less', v_now.mended);
+    elsif v_step > 1 and v_good + v_scrap + v_rework > v_before_good then v_no := format('only %s good have come from step %s', v_before_good, v_step - 1);
+    elsif v_after_taken > v_good then v_no := format('step %s has already taken %s', v_step + 1, v_after_taken); end if;
+    v_now.good := v_good; v_now.scrap := v_scrap; v_now.rework := v_rework;
+  elsif v_what = 'mend' then
+    if v_now.rework = 0 then v_no := 'nothing is waiting for rework at this step';
+    elsif v_good is null or v_scrap is null or v_good + v_scrap = 0 then v_no := 'say how many came good and how many are scrap, as whole numbers';
+    elsif v_good + v_scrap > v_now.rework then v_no := format('only %s %s waiting for rework', v_now.rework, case v_now.rework when 1 then 'is' else 'are' end); end if;
+    if v_no is null then v_now.good := v_now.good + v_good; v_now.scrap := v_now.scrap + v_scrap; v_now.rework := v_now.rework - v_good - v_scrap; v_now.mended := v_now.mended + v_good; end if;
   elsif v_what = 'block' then
     if v_now.state = 'blocked' then v_no := 'this step is already stopped';
     elsif length(v_why) not between 1 and 200 then v_no := 'say what is stopping it, in up to 200 characters'; end if;
@@ -100,17 +139,18 @@ begin
     if v_now.state <> 'blocked' then v_no := 'this step is not stopped'; end if;
     v_now.state := case when v_now.began is null then 'waiting' else 'going' end; v_now.why := null;
   else
-    v_left := case when v_step > 1 then coalesce(v_before.good, 0) - v_now.good - v_now.scrap else 0 end;
+    v_left := case when v_step > 1 then v_before_good - v_taken else 0 end;
     if v_now.began is null then v_no := 'start this step first';
     elsif v_now.state = 'blocked' then v_no := 'clear what is stopping it first';
-    elsif v_now.good + v_now.scrap = 0 then v_no := 'say how many were made first';
+    elsif v_taken = 0 then v_no := 'say how many were made first';
+    elsif v_now.rework > 0 then v_no := format('%s %s still waiting for rework', v_now.rework, case v_now.rework when 1 then 'is' else 'are' end);
     elsif v_step > 1 and v_before.state is distinct from 'done' then v_no := format('step %s is not finished', v_step - 1);
     elsif v_left > 0 then v_no := format('%s %s still waiting at this step', v_left, case v_left when 1 then 'is' else 'are' end); end if;
-    v_now.state := 'done';
+    v_now.state := case when jsonb_array_length(coalesce(v_to -> 'checks', '[]')) > 0 then 'checking' else 'done' end; v_now.why := null;
   end if;
   if v_no is not null then raise exception '%', v_no using errcode = '22023'; end if;
-  insert into public.monitor_step_reports (site_id, id, job, step, n, version, what, state, good, scrap, why, began, who, user_id)
-  values (p_site, p_ask ->> 'id', v_job, v_step, v_now.n + 1, v_version, v_what, v_now.state, v_now.good, v_now.scrap, v_now.why, v_now.began, public.monitor_member_name(), auth.uid());
+  insert into public.monitor_step_reports (site_id, id, job, step, n, version, what, state, good, scrap, rework, mended, why, began, method, found, made, who, user_id)
+  values (p_site, p_ask ->> 'id', v_job, v_step, v_now.n + 1, v_version, v_what, v_now.state, v_now.good, v_now.scrap, v_now.rework, v_now.mended, v_now.why, v_now.began, v_to ->> 'id', v_found, v_made, public.monitor_member_name(), auth.uid());
 exception when lock_not_available then
   raise exception 'the plan did not answer, so nothing was kept: try again' using errcode = '55P03';
 end $$;
@@ -122,7 +162,7 @@ create or replace function public.monitor_list_steps(p_site uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform public.monitor_plan_gate(p_site);
-  return coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'job', r.job, 'step', r.step, 'n', r.n, 'version', r.version, 'what', r.what, 'state', r.state, 'good', r.good, 'scrap', r.scrap, 'why', r.why,
+  return coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'job', r.job, 'step', r.step, 'n', r.n, 'version', r.version, 'what', r.what, 'state', r.state, 'good', r.good, 'scrap', r.scrap, 'rework', r.rework, 'mended', r.mended, 'why', r.why, 'method', r.method, 'found', r.found, 'made', floor(extract(epoch from r.made))::bigint,
       'began', floor(extract(epoch from r.began))::bigint, 'by', r.who, 'at', floor(extract(epoch from r.at))::bigint) order by r.at desc, r.n desc)
     from (select x.*, row_number() over (partition by x.job, x.step order by x.n desc) as nth, row_number() over (order by x.at desc, x.n desc) as k from public.monitor_step_reports x where x.site_id = p_site) r
     where r.nth = 1 or r.k <= 300), '[]');

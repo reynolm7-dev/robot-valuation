@@ -251,6 +251,10 @@ begin
   if tg_op <> 'DELETE' and v_kind = 'supplier' and (new.body - 'name' - 'note') is distinct from (case when tg_op = 'UPDATE' then old.body - 'name' - 'note' else '{}'::jsonb end) then
     perform public.monitor_team_allow(v_site, array['owner', 'manager']);
   end if;
+  -- What a step is worked to: anyone writes an instruction and sends it for approval. The yes, and taking it back, are an owner's or a manager's.
+  if tg_op <> 'DELETE' and v_kind = 'method' and new.body ->> 'state' in ('approved', 'withdrawn') then
+    perform public.monitor_team_allow(v_site, array['owner', 'manager']);
+  end if;
   if v_yes and public.monitor_role(v_site) = 'manager' then
     select m.approve_limit into v_limit from public.monitor_site_members m where m.site_id = v_site and m.user_id = auth.uid();
     if v_limit is not null then

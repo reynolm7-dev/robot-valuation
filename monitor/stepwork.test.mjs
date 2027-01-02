@@ -115,3 +115,40 @@ test('what was made of an order stays known when a later plan leaves it out', ()
   assert.deepEqual(lastSteps({ plans, work: [w('a', 2, 40), w('b', 1, 5), w('b', 2, 3)] }), { a: { good: 40, at: 9, done: true }, b: { good: 5, at: 9, done: true } });
   assert.equal(planWith(plans, 'a').version, 1); assert.equal(planWith(plans, 'b').version, 2); assert.equal(planWith(plans, 'x'), null);
 });
+
+// ---- Rework, instructions and the check before a step is finished ----
+const method = (n, more = {}) => ({ id: `p.1.${n}`, part: 'p', step: 1, station: 'lathe', n, title: 'Turn', lines: ['Turn it'], checks: [], state: 'approved', ...more });
+const worked = (...methods) => start({ plans: [{ version: 1, orders: [order({ part: 'p' })] }], methods });
+test('rework waits to be put right, and is neither good nor scrap until someone says how it came out', () => {
+  const s = run(start(), [{ step: 1, what: 'start' }, { step: 1, what: 'count', good: 30, scrap: 1, rework: 5 }]), now = nowOf(s.work, 'a', 1);
+  assert.deepEqual([now.good, now.scrap, now.rework, now.mended], [30, 1, 5, 0]);
+  refused(s, { step: 1, what: 'done' }, '5 are still waiting for rework'); refused(s, { step: 1, what: 'mend', good: 4, scrap: 2 }, 'only 5 are waiting for rework'); refused(s, { step: 1, what: 'mend', good: 0, scrap: 0 }, 'say how many came good and how many are scrap, as whole numbers');
+  const t = run(s, [{ step: 1, what: 'mend', good: 4, scrap: 1 }]), m = nowOf(t.work, 'a', 1); assert.deepEqual([m.good, m.scrap, m.rework, m.mended], [34, 2, 0, 4]);
+  refused(t, { step: 1, what: 'mend', good: 1, scrap: 0 }, 'nothing is waiting for rework at this step'); refused(t, { step: 1, what: 'count', good: 3, scrap: 2 }, '4 came good after rework, so good can not be less');
+  assert.equal(nowOf(run(t, [{ step: 1, what: 'done' }]).work, 'a', 1).state, 'done');
+});
+test('rework takes its parts from the step before, like any other', () => {
+  const s = run(start(), go(1, 10)); refused(run(s, [{ step: 2, what: 'start' }]), { step: 2, what: 'count', good: 8, scrap: 1, rework: 2 }, 'only 10 good have come from step 1');
+  const t = run(s, [{ step: 2, what: 'start' }, { step: 2, what: 'count', good: 7, scrap: 0, rework: 2 }]); assert.equal(stepsOf(order(), t.work)[1].here, 1); refused(t, { step: 1, what: 'count', good: 8, scrap: 0 }, 'step 2 has already taken 9');
+});
+test('a report names the revision its sender worked to, and an older one is refused', () => {
+  const s = worked(method(1)); refused(s, { step: 1, what: 'start' }, 'revision 1 of the instruction is the one to work to: read it first');
+  const on = run(s, [{ step: 1, what: 'start', method: 'p.1.1' }]); assert.equal(on.work[0].method, 'p.1.1');
+  const two = { ...on, methods: [method(1), method(2)] }; refused(two, { step: 1, what: 'count', good: 1, scrap: 0, method: 'p.1.1' }, 'revision 2 of the instruction is the one to work to: read it first');
+  assert.equal(run(two, [{ step: 1, what: 'block', why: 'No bar' }]).work[0].state, 'blocked', 'a stop is always heard');
+  refused({ ...on, methods: [method(1, { state: 'withdrawn' })] }, { step: 1, what: 'count', good: 1, scrap: 0, method: 'p.1.1' }, 'the instruction for this step was withdrawn. Only a stop can be reported until there is a new one');
+  refused({ ...on, methods: null }, { step: 1, what: 'count', good: 1, scrap: 0 }, 'the instructions could not be read, so what this step is worked to is not known');
+});
+test('a step with checks is finished only when what was found is inside the limits', () => {
+  const m = method(1, { checks: [{ what: 'Bore', unit: 'mm', low: 19.9, high: 20.1 }] }), M = { method: 'p.1.1' }, s = run(worked(m), [{ step: 1, what: 'start', ...M }, { step: 1, what: 'count', good: 9, scrap: 0, ...M }, { step: 1, what: 'done', ...M }]);
+  assert.equal(nowOf(s.work, 'a', 1).state, 'checking'); refused(s, { step: 1, what: 'count', good: 10, scrap: 0, ...M }, 'this step waits for its check: pass it or send it back'); refused(s, { step: 1, what: 'block', why: 'x' }, 'this step waits for its check: pass it or send it back');
+  refused(s, { step: 1, what: 'pass', found: [20.5], ...M }, 'Bore is outside its limits: send the step back instead'); refused(s, { step: 1, what: 'fail', why: '', ...M }, 'say what is wrong, in up to 200 characters');
+  const back = run(s, [{ step: 1, what: 'fail', why: 'Bore too big', ...M }]); assert.deepEqual([back.work[0].state, back.work[0].why], ['going', 'Bore too big']);
+  const ok = run(back, [{ step: 1, what: 'done', ...M }, { step: 1, what: 'pass', found: [20], ...M }]).work[0]; assert.deepEqual([ok.state, ok.found, ok.why], ['done', { values: [20], finished: 'Ann' }, null]);
+  refused(run(worked(), go(1, 3)), { step: 1, what: 'pass', found: [] }, 'this step is not waiting for a check');
+});
+test('a report made earlier keeps the time it was made, and one too old is refused', () => {
+  const s = run(start(), [{ step: 1, what: 'start', made: 900 }]); assert.deepEqual([s.work[0].made, s.work[0].began], [900, 900]);
+  assert.equal(run(start(), [{ step: 1, what: 'start', made: 9e9 }]).work[0].made, null, 'a clock that runs ahead is not believed');
+  assert.throws(() => report(start(), { id: 'o', job: 'a', step: 1, version: 1, n: 0, what: 'start', made: 1 }, { by: 'Ann', at: 8 * 86400 }), { message: 'this was reported more than 7 days ago: look at the step and report it again' });
+});

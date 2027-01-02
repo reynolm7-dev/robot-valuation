@@ -61,8 +61,14 @@ out=$(psql -q -d "$DB" -f ../team.sql 2>&1 || true)
 grep -q 'run supabase/holds.sql first' <<<"$out" || { echo "team.sql without holds.sql did not say so"; exit 1; }
 out=$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../stepwork.sql 2>&1 || true)
 grep -q 'run supabase/holds.sql first' <<<"$out" || { echo "stepwork.sql without holds.sql did not say so"; exit 1; }
+out=$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../running.sql 2>&1 || true)
+grep -q 'run supabase/holds.sql first' <<<"$out" || { echo "running.sql without holds.sql did not say so"; exit 1; }
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../holds.sql 2>/dev/null
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../holds.sql 2>/dev/null   # must be safe to re-run
+out=$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../stepwork.sql 2>&1 || true)
+grep -q 'run supabase/running.sql first' <<<"$out" || { echo "stepwork.sql without running.sql did not say so"; exit 1; }
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../running.sql 2>/dev/null
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../running.sql 2>/dev/null   # must be safe to re-run
 out=$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../plan.sql 2>&1 || true)
 grep -q 'run supabase/stepwork.sql first' <<<"$out" || { echo "plan.sql without stepwork.sql did not say so"; exit 1; }
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../stepwork.sql 2>/dev/null
@@ -75,6 +81,7 @@ bash plan-race.sh "$DB"
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f stepwork.test.sql 2>&1 | tail -3
 node stepwork-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node stepwork-same.mjs check
 bash stepwork-race.sh "$DB"
+node running-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node running-same.mjs check
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f holds.test.sql 2>&1 | tail -3
 node holds-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node holds-same.mjs check
 bash holds-race.sh "$DB"
@@ -111,6 +118,7 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f ../buying.sql 2>/dev/null   # must be saf
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f buying.test.sql 2>&1 | grep -v NOTICE | tail -3
 node buying-same.mjs sql | psql -tAq -d "$DB" -v ON_ERROR_STOP=1 | node buying-same.mjs check
 bash buying-race.sh "$DB"
+psql -q -d "$DB" -v ON_ERROR_STOP=1 -f running.test.sql 2>&1 | grep -v NOTICE | tail -3
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f undo-buying.test.sql 2>&1 | grep -v NOTICE | tail -3
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f undo-customers.test.sql 2>&1 | grep -v NOTICE | tail -3
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f undo-work.test.sql 2>&1 | grep -v NOTICE | tail -3

@@ -2,15 +2,20 @@
 // The steps of each order in the released plan, and what people report at them: the rules of supabase/stepwork.sql, for demos and for
 // what a page shows. Both must give the same answers in the same words (supabase/tests/stepwork-same.mjs). Pure functions, no I/O.
 //   work     [{ id, job, step (from 1), n (1, 2, 3 at that step), version, what, state, good, scrap, why, began, by, at }], every report ever kept
-//   state    'waiting', 'going', 'blocked' or 'done'. good and scrap are totals so far at that step, never amounts to add.
+//   state    'waiting', 'going', 'blocked', 'checking' (finished by whoever did it, and not checked yet) or 'done'.
+//   good, scrap and rework are totals so far at that step, never amounts to add. rework waits to be put right; mended is how many of the good came good after it.
+//   method: the revision of the step's instruction its sender worked to (methods.mjs). found: what a check found. made: when a report made with no connection was made.
 // What a person reports is never mixed with the parts a cell counts by itself, and finishing every step does not finish the order.
 import { stopping, stopText } from './holds.mjs';
-const WHAT = ['start', 'count', 'block', 'clear', 'done', 'reopen'];
+import { current, checksSaid } from './methods.mjs';
+const WHAT = ['start', 'count', 'mend', 'block', 'clear', 'done', 'pass', 'fail', 'reopen'], WEEK = 7 * 86400;
+// What has been taken on at a step: good, scrap, and what waits for rework.
+export const taken = w => w ? w.good + w.scrap + (w.rework || 0) : 0;
 const latest = plans => plans.reduce((a, p) => !a || p.version > a.version ? p : a, null);
 export const isOpenJob = (jobs, id) => jobs.some(j => j.id === id && !j.finished && !j.sent);
 export const nowOf = (work, job, step) => work.reduce((a, w) => w.job === job && w.step === step && (!a || w.n > a.n) ? w : a, null);
 
-// One report, kept or refused. s: { jobs, plans, work, holds, inspections }. ask: { id, job, step, version, n (the last report they saw, 0 for none), what, good, scrap, why }.
+// One report, kept or refused. s: { jobs, plans, work, holds, inspections, methods }. ask: { id, job, step, version, n (the last report they saw, 0 for none), what, good, scrap, rework, why, method, found, made }.
 // Returns the reports as they are after, or throws and leaves them as they were.
 export function report(s, ask, { by, at }) {
   const no = why => { throw new Error(why); }, { job, step, what } = ask;
@@ -21,31 +26,54 @@ export function report(s, ask, { by, at }) {
   if (!isOpenJob(s.jobs, job)) no(`${order.name} is no longer open`);
   if (!Number.isInteger(step) || !order.steps?.[step - 1]) no('that step is not in the plan');
   if (!WHAT.includes(what)) no('that is not something a step can be told');
+  const told = typeof ask.made === 'number' && ask.made <= at ? Math.floor(ask.made) : null;
+  if (told !== null && told < at - WEEK) no('this was reported more than 7 days ago: look at the step and report it again');
+  let to = null;
   if (what !== 'block') {
     if (s.holds === null) no('holds could not be read, so whether this order is on hold is not known');
     const hold = stopping(s.holds || [], s.inspections || [], job); if (hold) no(`${order.name} is ${stopText(hold)}. Only a stop can be reported until the hold is cleared`);
+    if (s.methods === null) no('the instructions could not be read, so what this step is worked to is not known');
+    to = current(s.methods || [], order.part, step, order.steps[step - 1].station);
+    if (to?.state === 'withdrawn') no('the instruction for this step was withdrawn. Only a stop can be reported until there is a new one');
+    if (to && ask.method !== to.id) no(`revision ${to.n} of the instruction is the one to work to: read it first`);
   }
-  const last = nowOf(s.work, job, step), now = last || { n: 0, state: 'waiting', good: 0, scrap: 0, why: null, began: null };
+  const last = nowOf(s.work, job, step), now = { rework: 0, mended: 0, ...(last || { n: 0, state: 'waiting', good: 0, scrap: 0, why: null, began: null }) };
   if (ask.n !== now.n) no(last ? `there is a newer report on this step, by ${last.by}: look at it again` : 'nothing is reported on this step yet: look at it again');
-  const before = step > 1 ? nowOf(s.work, job, step - 1) : null, after = nowOf(s.work, job, step + 1), next = { state: now.state, good: now.good, scrap: now.scrap, why: now.why, began: now.began };
+  const before = step > 1 ? nowOf(s.work, job, step - 1) : null, after = nowOf(s.work, job, step + 1), next = { state: now.state, good: now.good, scrap: now.scrap, rework: now.rework, mended: now.mended, why: now.why, began: now.began, found: null }, whole = v => Number.isInteger(v) && v >= 0 && v <= 1e6;
   if (what === 'reopen') {
     if (now.state !== 'done') no('this step is not finished');
     if (after?.state === 'done') no(`step ${step + 1} is finished: open that one again first`);
     next.state = 'going';
   } else if (now.state === 'done') no('this step is finished: open it again to change it');
+  else if (what === 'pass' || what === 'fail') {
+    if (now.state !== 'checking') no('this step is not waiting for a check');
+    if (what === 'fail') {
+      const why = typeof ask.why === 'string' ? ask.why.trim() : ''; if (!why || why.length > 200) no('say what is wrong, in up to 200 characters');
+      next.state = 'going'; next.why = why;
+    } else {
+      const out = checksSaid(to?.checks || [], ask.found); if (out) no(out);
+      next.state = 'done'; next.why = null; next.found = { values: ask.found, finished: now.by };
+    }
+  } else if (now.state === 'checking') no('this step waits for its check: pass it or send it back');
   else if (what === 'start') {
     if (now.began != null) no('this step has already begun');
     if (now.state === 'blocked') no('clear what is stopping it first');
     if (step > 1 && !(before?.good > 0)) no(`nothing good has come from step ${step - 1} yet`);
-    next.state = 'going'; next.began = at;
+    next.state = 'going'; next.began = told ?? at;
   } else if (what === 'count') {
-    const whole = v => Number.isInteger(v) && v >= 0 && v <= 1e6;
+    const rework = ask.rework ?? now.rework;
     if (now.began == null) no('start this step first');
-    if (!whole(ask.good) || !whole(ask.scrap)) no('say how many are good and how many are scrap, as whole numbers');
-    if (ask.good === now.good && ask.scrap === now.scrap) no('those are the figures already kept');
-    if (step > 1 && ask.good + ask.scrap > (before?.good || 0)) no(`only ${before?.good || 0} good have come from step ${step - 1}`);
-    if (after && after.good + after.scrap > ask.good) no(`step ${step + 1} has already taken ${after.good + after.scrap}`);
-    next.good = ask.good; next.scrap = ask.scrap;
+    if (!whole(ask.good) || !whole(ask.scrap) || !whole(rework)) no('say how many are good and how many are scrap, as whole numbers');
+    if (ask.good === now.good && ask.scrap === now.scrap && rework === now.rework) no('those are the figures already kept');
+    if (ask.good < now.mended) no(`${now.mended} came good after rework, so good can not be less`);
+    if (step > 1 && ask.good + ask.scrap + rework > (before?.good || 0)) no(`only ${before?.good || 0} good have come from step ${step - 1}`);
+    if (after && taken(after) > ask.good) no(`step ${step + 1} has already taken ${taken(after)}`);
+    next.good = ask.good; next.scrap = ask.scrap; next.rework = rework;
+  } else if (what === 'mend') {
+    if (!now.rework) no('nothing is waiting for rework at this step');
+    if (!whole(ask.good) || !whole(ask.scrap) || ask.good + ask.scrap === 0) no('say how many came good and how many are scrap, as whole numbers');
+    if (ask.good + ask.scrap > now.rework) no(`only ${now.rework} ${now.rework === 1 ? 'is' : 'are'} waiting for rework`);
+    next.good += ask.good; next.scrap += ask.scrap; next.rework -= ask.good + ask.scrap; next.mended += ask.good;
   } else if (what === 'block') {
     const why = typeof ask.why === 'string' ? ask.why.trim() : '';
     if (now.state === 'blocked') no('this step is already stopped');
@@ -57,12 +85,13 @@ export function report(s, ask, { by, at }) {
   } else {
     if (now.began == null) no('start this step first');
     if (now.state === 'blocked') no('clear what is stopping it first');
-    if (now.good + now.scrap === 0) no('say how many were made first');
+    if (taken(now) === 0) no('say how many were made first');
+    if (now.rework) no(`${now.rework} ${now.rework === 1 ? 'is' : 'are'} still waiting for rework`);
     if (step > 1 && before?.state !== 'done') no(`step ${step - 1} is not finished`);
-    const left = step > 1 ? before.good - now.good - now.scrap : 0; if (left > 0) no(`${left} ${left === 1 ? 'is' : 'are'} still waiting at this step`);
-    next.state = 'done';
+    const left = step > 1 ? before.good - taken(now) : 0; if (left > 0) no(`${left} ${left === 1 ? 'is' : 'are'} still waiting at this step`);
+    next.state = to?.checks.length ? 'checking' : 'done'; next.why = null;
   }
-  return [{ id: ask.id, job, step, n: now.n + 1, version: plan.version, what, ...next, by, at }, ...s.work];
+  return [{ id: ask.id, job, step, n: now.n + 1, version: plan.version, what, ...next, method: to?.id ?? null, made: told, by, at }, ...s.work];
 }
 
 // One order's steps for a page. here: good parts from the step before that this one has not taken yet, null when it is the first step or
@@ -71,7 +100,7 @@ export function report(s, ask, { by, at }) {
 export function stepsOf(order, work, held = false) {
   return (order.steps || []).map((x, k) => {
     const n = k + 1, now = nowOf(work, order.job, n), before = k ? nowOf(work, order.job, k) : null, given = before?.began != null ? before.good : null;
-    return { ...x, n, now, state: now?.state || 'waiting', good: now?.began != null ? now.good : null, scrap: now?.began != null ? now.scrap : null, here: !k || given == null ? null : given - (now ? now.good + now.scrap : 0),
+    return { ...x, n, now, state: now?.state || 'waiting', good: now?.began != null ? now.good : null, scrap: now?.began != null ? now.scrap : null, rework: now?.rework || 0, here: !k || given == null ? null : given - taken(now),
       held, ready: !held && (!k || given > 0), minutes: x.minutes == null || order.left == null ? null : x.minutes * order.left };
   });
 }
