@@ -119,6 +119,8 @@ export function lastSteps({ plans, work }) {
   return Object.fromEntries([...newest.values()].flatMap(o => { const w = nowOf(work || [], o.job, (o.steps || []).length); return w ? [[o.job, { good: w.good, at: w.at, done: w.state === 'done' }]] : []; }));
 }
 
+// When people say an order began: the earliest start at any of its steps, or null.
+export const beganAt = (work, job) => (work || []).reduce((t, w) => w.job === job && w.began != null && (t == null || w.began < t) ? w.began : t, null);
 // The steps a later version must keep as they are: each one of an open order that has work reported at it.
 export function keptSteps({ jobs, plans, work }) {
   return (latest(plans)?.orders || []).filter(o => isOpenJob(jobs, o.job)).flatMap(o => (o.steps || []).flatMap((was, k) => nowOf(work || [], o.job, k + 1) ? [{ job: o.job, name: o.name, step: k + 1, was }] : []));

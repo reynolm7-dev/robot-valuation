@@ -46,5 +46,11 @@ export function lostAt(job, work, part, items) {
   return { scrap, waiting: at('rework'), mended: at('mended'), eur: !each.length || each.includes(null) ? null : cents(scrap * sum(each)) };
 }
 // What to carry into the next quote: the kind whose actual was furthest from what was quoted. null until the job is made, or when nothing can be compared.
-export const lesson = (rows, over) => !over ? null : rows.filter(r => r.diff && !(r.kind === 'overhead' && mixed(rows))).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0] || null;
+// With no hours typed the wages are in the overhead, so labour and overhead are then compared as one.
+export function lesson(rows, over) {
+  if (!over) return null;
+  const at = k => rows.find(r => r.kind === k), both = mixed(rows) && at('labour')?.quoted != null && at('overhead')?.quoted != null, quoted = both ? sum([at('labour').quoted, at('overhead').quoted]) : 0;
+  const list = rows.filter(r => r.diff && !(r.kind === 'overhead' && mixed(rows))); if (both) list.push({ kind: 'overhead', label: 'Labour and overhead', quoted, actual: at('overhead').actual, diff: cents(at('overhead').actual - quoted) });
+  return list.filter(r => r.diff).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0] || null;
+}
 export const kindLabel = k => KINDS[k];

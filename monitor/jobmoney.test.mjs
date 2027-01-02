@@ -86,7 +86,8 @@ test('with no hours typed, wages are in the overhead: labour and overhead are ju
   assert.deepEqual(judge(lines, rows(null, 450)), [], '450 of wages and rent is within 300 and 200');
   assert.deepEqual(judge(lines, rows(null, 550)).map(o => [o.kind, o.by]), [['overhead', 5000], [null, 5000]]);
   assert.deepEqual(judge(lines, rows(100, 250)).map(o => o.kind), ['overhead'], 'once hours are typed each stands by itself');
-  assert.equal(lesson(rows(null, 450), true), null, 'and the overhead is not named as the largest difference');
+  assert.deepEqual(lesson(rows(null, 450), true), { kind: 'overhead', label: 'Labour and overhead', quoted: 500, actual: 450, diff: -50 }, 'and the next quote is told of the two as one');
+  assert.equal(lesson(rows(null, 500), true), null);
 });
 test('what a month has cost by kind: what was not entered is not known, never 0', () => {
   assert.deepEqual(monthSpent({ month: '2027-01', wages: 100, rent: 0, materials: '', outside: 5 }), { wages: 100, rent: 0, materials: null, outside: 5, other: null });

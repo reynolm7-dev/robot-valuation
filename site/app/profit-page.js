@@ -32,7 +32,9 @@ async function gather() {
 // ---- The frame ---------------------------------------------------------------------------------------------------
 const head = (tab, lead, sub, actions = '') => `${pageHead({ title: 'Profit', lead, sub, actions, status: state.data.demo ? '<span class="prov simulated">Simulated</span>' : '' })}
 <nav class="subnav" aria-label="Profit">${TABS.map(([k, l]) => `<a href="#/profit${k && `/${k}`}"${k === tab ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
-const show = html => page(html, 'profit', 'pfpage');
+const show = html => { page(html, 'profit', 'pfpage');
+  // On a phone the row of tabs is wider than the screen: bring the one that is open into view.
+  const tab = document.querySelector('#page .subnav a[aria-current]'), nav = tab?.parentElement; if (nav) nav.scrollLeft = Math.max(0, tab.offsetLeft - nav.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2); };
 const cantKeep = what => `<div class="empty"><b>${what} can't be saved on this site yet.</b> Order costs from your robots' hours and the setup form work now.</div>`;
 
 // What the setup still lacks, of the four answers.

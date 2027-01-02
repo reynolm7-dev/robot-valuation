@@ -5,6 +5,7 @@ import { allRows, costsOf, labourRate } from './command.js';
 import { recordsOf } from './records.js';
 import { readPrices } from './quotes.js';
 import { loadPlan } from './plans.js';
+import { beganAt } from './engine/stepwork.js';
 import { seesCosts } from './limit.js';
 import { shareParts, monthHours, costOrders, attention, monthBefore, monthSpend, monthName } from './engine/profit.js';
 
@@ -30,7 +31,8 @@ export function figures() {
   const cellHoursAMonth = monthHours(robots, end);
   const months = recordsOf(data, 'cost'), agreements = recordsOf(data, 'agreement'), cases = recordsOf(data, 'case');
   const at = s => Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s}Z`) / 1000;
-  const counted = jobs.map(j => { const from = at(j.job.start || ''); return { job: j.job, made: j.p.made || 0, ...(j.p.carried && { carried: j.p.carried }), ...(j.p.said && { said: j.p.said }), status: j.p.status, from: from <= end ? from : null, to: j.p.status === 'done' ? j.p.eta : end }; });
+  // An order with no start written down began when people say its first step did.
+  const counted = jobs.map(j => { const set = at(j.job.start || ''), from = set <= end ? set : beganAt(data.plan?.work, j.job.id); return { job: j.job, made: j.p.made || 0, ...(j.p.carried && { carried: j.p.carried }), ...(j.p.said && { said: j.p.said }), status: j.p.status, from, to: j.p.status === 'done' ? j.p.eta : end }; });
   const orders = shareParts(counted, robots, ppc(), end);
   const costed = costOrders(orders, { robots, rates, parts, items, moves: recordsOf(data, 'stock-move'), months, cellHoursAMonth, eurPerPart: +data.settings.eurPerPart || null, stations: machineNames(data), work: data.plan?.work || null, labour: { perHour: labourRate(), typical: !(+data.settings.labourEurPerHour > 0 || +data.settings.money?.labourEurPerHour > 0) }, bills: recordsOf(data, 'invoice'), quotes: data.quotes, seesPrices: seesCosts(data) });
   return { data, end, robots, rates, orders: costed, months, agreements, cases, cellHoursAMonth, lines: [...new Set(Object.values(data.settings.lineOf || {}))] };
