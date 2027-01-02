@@ -12,9 +12,9 @@ export const WORKSPACES = [
   { key: 'work', label: 'Work', say: 'What you have promised, and whether you can make it on time.', eg: 'Orders, jobs, materials, people, quality',
     groups: [['Selling', ['orders', 'customers', 'orders/quotes']], ['Making it', ['orders/plan', 'stock', 'people', 'quality']]],
     pages: [['orders', 'Orders and jobs', [['orders', 'Orders'], ['jobs', 'Jobs']]], ['customers', 'Customers'], ['orders/quotes', 'Quotes'], ['orders/plan', 'Planning'], ['stock', 'Materials'], ['people', 'People'], ['quality', 'Quality', [['quality', 'Checks and holds'], ['parts', 'Trace parts']]]] },
-  { key: 'site', label: 'Site', say: 'What is happening on the factory floor.', eg: 'Map, fleet, production, maintenance, safety',
-    groups: [['The floor', ['overview', 'map', 'fleet']], ['Keeping it running', ['production', 'maintenance', 'safety', 'shifts']]],
-    pages: [['overview', 'Overview'], ['map', 'Map'], ['fleet', 'Fleet', [['fleet', 'Fleet'], ['line', 'Line']]], ['production', 'Production', [['production', 'Production'], ['flow', 'Flow']]], ['maintenance', 'Maintenance', [['maintenance', 'Maintenance'], ['findings', 'Findings']]], ['safety', 'Safety'], ['shifts', 'Shifts']] },
+  { key: 'site', label: 'Site', say: 'What is happening on the factory floor.', eg: 'Cells, map, fleet, production, maintenance',
+    groups: [['The floor', ['cell', 'overview', 'map', 'fleet']], ['Keeping it running', ['production', 'maintenance', 'safety', 'shifts']]],
+    pages: [['cell', 'Cell'], ['overview', 'Overview'], ['map', 'Map'], ['fleet', 'Fleet', [['fleet', 'Fleet'], ['line', 'Line']]], ['production', 'Production', [['production', 'Production'], ['flow', 'Flow']]], ['maintenance', 'Maintenance', [['maintenance', 'Maintenance'], ['findings', 'Findings']]], ['safety', 'Safety'], ['shifts', 'Shifts']] },
   { key: 'infra', label: 'Infrastructure', say: 'What the factory is made of and how it is connected.', eg: 'Connections, data health, factory design',
     pages: [['connections', 'Connections', [['connections', 'Connections'], ['readers', 'Data health']]], ['factories', 'Factory design']] },
 ];

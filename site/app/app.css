@@ -3814,3 +3814,160 @@ p.tm-code { font-size: var(--fs-h3); overflow-wrap: anywhere; user-select: all; 
   .jb-list a { display: flex; align-items: center; min-height: 48px; border-bottom: 1px solid var(--hairline); font-weight: 600 }
   .jb-list a[aria-current] { display: none }
 }
+
+/* ---- The cell (cell-page.js) ---------------------------------------------------------------------------------------- */
+/* The robot and its machine at the middle, the figures and the site's plan down the left, and what it earned beneath. Vermilion
+   is for Act now only on this page, so Watch is in ink here, told by its shape and its word. */
+.clpage { display: grid; gap: 16px; min-width: 0 }
+.clpage .smk.watch { color: var(--ink); fill: var(--ink); stroke: var(--ink) }
+.clside { display: grid; gap: 20px; align-content: start; min-width: 0 }
+.clside h1 { margin: 0; font-size: var(--fs-h2) }
+.clside header p { margin: 2px 0 6px }
+.clside h2 { margin: 0 0 8px; padding: 0; border: 0; font: 600 var(--fs-table)/1.4 var(--font-sans) }
+.clfigs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; margin: 0 }
+.clfig { min-width: 0 }
+.clfig.big, .clfig:last-child { grid-column: 1 / -1 }
+.clfig dt { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--ink-muted) }
+.clfig dd { margin: 0 }
+.clfig b { display: block; font: 600 var(--fs-h3)/1.25 var(--font-display); font-variant-numeric: lining-nums }
+.clfig.big b { display: inline-block; margin-right: 10px; font-size: var(--fs-display); line-height: 1.1 }
+.clfig dd>span { font-size: var(--fs-small); line-height: 1.4; color: var(--ink-muted) }
+.clinfo { min-height: 0; width: 18px; height: 18px; padding: 0; border: 1px solid var(--rule-strong); border-radius: 50%; background: none; color: var(--ink-muted); font: italic 600 var(--fs-micro)/1 var(--font-display); position: relative }
+.clinfo::after { content: ""; position: absolute; inset: -11px }
+.clinfo:hover { border-color: var(--accent); background: none; color: var(--accent) }
+.clword { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-small); font-weight: 600; color: var(--ink) }
+.clword .smk { width: 14px; min-width: 0; height: 14px }
+.clact { display: grid; justify-items: start; justify-content: stretch; gap: 3px; width: 100%; height: auto; padding: 14px 16px; border: 1px solid var(--st-act); border-left-width: 4px; background: color-mix(in srgb, var(--st-act) 6%, var(--surface)); color: var(--ink); text-align: left; white-space: normal; font: 400 var(--fs-small)/1.45 var(--font-sans) }
+.clact:hover { border-color: var(--st-act); background: color-mix(in srgb, var(--st-act) 11%, var(--surface)) }
+.clact>b { font-size: var(--fs-lead); line-height: 1.3 }
+.clact .clgo { margin-top: 6px; font-weight: 600; color: var(--accent); text-decoration: underline; text-underline-offset: 3px }
+.clact .clword, .clword.act { color: var(--st-act) }
+.clcalm { padding: 14px 16px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--surface) }
+.clcalm p { margin: 4px 0 0 }
+.clplan { position: relative; width: 100%; max-height: 240px; min-width: 0 }
+.clplan>i { position: absolute; border: 1px solid var(--ground); background: var(--fv-tile, #ece1ca); font-style: normal }
+.clplan>i span { position: absolute; left: 6px; right: 4px; top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-micro); line-height: 1.3; color: #5b4a3c }
+.clspot { position: absolute; width: 26px; height: 26px; min-height: 0; margin: -13px 0 0 -13px; padding: 0; border: 1px solid #b7a27c; border-radius: 50%; background: #fffdf6; color: #2f251e; z-index: 1 }
+.clspot::after { content: ""; position: absolute; inset: -7px }
+.clspot:hover { border-color: var(--accent); background: #fffdf6 }
+.clspot .smk { width: 13px; min-width: 0; height: 13px }
+.clspot[aria-current] { box-shadow: 0 0 0 3px var(--accent); border-color: #fffdf6; z-index: 2 }
+.clwhere { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 8px 0 0 }
+.clwhere span { color: var(--ink-muted) }
+.clpick { display: block; margin-top: 12px; font-size: var(--fs-small); color: var(--ink-muted) }
+.clpick select { margin-top: 4px }
+
+.clstage { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: radial-gradient(ellipse at 50% 45%, var(--surface), var(--surface-sunken)) }
+.clview { position: relative; height: 380px; overflow: hidden }
+.clscene { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform 520ms var(--ease) }
+.clstage.still .clscene { transition: none }
+.clscene img, .clfloor { position: absolute; left: 0; top: 0; max-width: none; margin: 0 }
+.clfloor { overflow: visible; width: auto; height: auto }
+.clscene img { opacity: 0; transition: opacity var(--panel-ms) ease }
+.clshut.in { opacity: 1 }
+.clstage.cut:has(.clopen.in) .clshut { opacity: 0 }
+.clstage.cut .clopen.in { opacity: 1 }
+.clstage.old .clscene { opacity: .55 }
+.clfloor .t0 { fill: #ece1ca }
+.clfloor .t1 { fill: #e3d5b9 }
+.clfloor .tb { fill: none; stroke: #b59a5f; stroke-width: 2 }
+.clfloor .k1 { fill: #cbbb99 }
+.clfloor .k2 { fill: #ab9a79 }
+.cllead { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.cllead path { fill: none; stroke: var(--ink-muted); stroke-width: 1; stroke-opacity: .7 }
+.cllead circle { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5 }
+.cllead .act { stroke: var(--st-act); stroke-opacity: 1; stroke-width: 1.5 }
+.cllead circle.act { fill: var(--st-act) }
+.cllead circle.ring { fill: none; stroke-width: 2 }
+.cltag { display: grid; justify-items: start; justify-content: stretch; gap: 0; width: 100%; height: auto; min-height: 44px; padding: 5px 10px; border: 1px solid var(--hairline); background: var(--surface); color: var(--ink); text-align: left; font: 400 var(--fs-small)/1.35 var(--font-sans); font-variant-numeric: lining-nums tabular-nums }
+.cltag>b { font-weight: 600 }
+.cltag>span { color: var(--ink-muted) }
+.cltag>em { display: inline-flex; align-items: center; gap: 5px; font-style: normal; font-weight: 600 }
+.cltag>em.act { color: var(--st-act) }
+.cltag .smk { width: 12px; min-width: 0; height: 12px }
+.cltag:hover { border-color: var(--accent); background: var(--surface) }
+.cltag.act { border-color: var(--st-act) }
+.cltag[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-wash) }
+.cltags { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px }
+.clcard { padding: 16px; border-top: 1px solid var(--hairline); background: var(--surface) }
+.clcardtop { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.clcardtop .quiet { margin-right: -8px }
+.clcard h2 { margin: 4px 0 0; padding: 0; border: 0; font-size: var(--fs-h2) }
+.clcard h2:focus { outline: none }
+.clcard h3 { margin: 12px 0 2px; font-size: var(--fs-table) }
+.clcard p { margin: 4px 0 }
+.clcard .clwhat { font-weight: 600; font-size: var(--fs-lead); line-height: 1.35 }
+.clrisk b { font: 600 var(--fs-metric-s)/1.15 var(--font-display); font-variant-numeric: lining-nums }
+.cldone { display: flex; align-items: center; gap: 8px; font-weight: 600 }
+.cldone .smk { flex: none; width: 14px; min-width: 0; height: 14px }
+.clgoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px }
+.clgoes .nstep { flex: 1 1 auto }
+.cltrend, .clline { position: relative; min-width: 0 }
+.cltrend .tlim.watch { stroke: var(--ink-muted); stroke-dasharray: 4 3 }
+.cltrend .tendt { paint-order: stroke; stroke: var(--surface); stroke-width: 4px }
+.clline { width: 100% }
+.clline text { font: 400 12px/1 var(--font-sans); fill: var(--ink-muted) }
+.clline text.b { font-weight: 600; fill: var(--ink) }
+
+.clabout { min-width: 0 }
+.clbox { min-width: 0; padding: 18px 20px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--surface) }
+.clbhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px }
+.clbhead h2 { margin: 0; padding: 0; border: 0; font-size: var(--fs-h3) }
+.clsum { margin: 4px 0 16px }
+.clsum>b { font: 600 var(--fs-metric)/1.1 var(--font-display); font-variant-numeric: lining-nums }
+.clsum>span:last-child { display: block; font-size: var(--fs-small); color: var(--ink-muted) }
+.clbrow { display: grid; gap: 16px }
+.clbchart { min-width: 0; padding-left: 52px }
+.clbplot { position: relative; height: 190px }
+.clbgrid span { position: absolute; left: 0; right: 0; border-top: 1px solid var(--hairline) }
+.clbgrid span.zero { border-top-color: var(--ink-muted) }
+.clbgrid i { position: absolute; right: calc(100% + 8px); top: -9px; white-space: nowrap; font: 400 var(--fs-micro)/18px var(--font-sans); font-variant-numeric: lining-nums tabular-nums; color: var(--ink-muted) }
+.clbars, .clbdays { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) }
+.clbars { position: absolute; inset: 0; cursor: pointer; touch-action: pan-y }
+.clbars>span { position: relative }
+.clbars>span.on { background: var(--accent-wash) }
+.clbars i { position: absolute; left: 50%; width: max(3px, min(36px, calc(100% - 4px))); transform: translateX(-50%); border-radius: 4px 4px 0 0; background: var(--data-fill) }
+.clbars i.neg { border-radius: 0 0 4px 4px; background: var(--data-soft) }
+.clbars i.part { background: repeating-linear-gradient(135deg, var(--data) 0 2px, transparent 2px 6px) }
+.clbars .on i:not(.part) { background: var(--data) }
+.clbdays { margin-top: 6px }
+.clbdays span { position: relative; height: 18px }
+.clbdays i { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 400 var(--fs-micro)/18px var(--font-sans); color: var(--ink-muted) }
+.clbsays { min-height: 72px }
+.clbsays h3 { margin: 0 0 4px; font: 600 var(--fs-body)/1.4 var(--font-sans) }
+.clbsays p { margin: 0 0 6px }
+.clnone { display: grid; gap: 24px; align-items: center }
+.clnone img { width: 100%; max-width: 460px; height: auto }
+@media (min-width: 720px) {
+  .clbrow { grid-template-columns: minmax(0, 1fr) 220px; gap: 28px }
+  .clbsays { padding-left: 20px; border-left: 1px solid var(--hairline) }
+  .clnone { grid-template-columns: 1fr 1fr }
+}
+/* Wide enough for the names down both sides of the picture, and for the card over its right-hand edge. */
+@container clstage (min-width: 680px) {
+  .clview { height: 660px }
+  .cltags { display: block; padding: 0 }
+  .cltag { position: absolute; width: auto; min-width: 104px; max-width: 168px }
+  .cltag.right { justify-items: start }
+  .clstage.cut .cltag { visibility: hidden }
+  .clcard { position: absolute; z-index: 1; right: 0; top: 0; bottom: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; width: 372px; padding: 0; border-top: 0; border-left: 1px solid var(--hairline) }
+  .clread { padding: 12px 16px; overflow-y: auto }
+  .clfix { padding: 4px 16px 16px; border-top: 1px solid var(--hairline) }
+}
+.clstage { container: clstage / inline-size }
+/* On a phone the cell comes straight after what needs doing, before the figures and the plan. */
+@media (max-width: 999px) {
+  .clside { display: contents }
+  .clside header { order: 1 }
+  #clAct { order: 2 }
+  .clstage, .clabout { order: 3 }
+  .clfigs { order: 4 }
+  .clbox { order: 5 }
+  .clsite { order: 6 }
+}
+@media (min-width: 1000px) {
+  .clpage { grid-template-columns: 284px minmax(0, 1fr); gap: 20px 24px }
+  .clside { grid-row: 1 / span 3 }
+  .clabout { margin-top: -12px }
+}
+@media (prefers-reduced-motion: reduce) { .clscene, .clscene img { transition: none } }
