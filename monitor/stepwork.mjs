@@ -6,10 +6,13 @@
 //   good, scrap and rework are totals so far at that step, never amounts to add. rework waits to be put right; mended is how many of the good came good after it.
 //   method: the revision of the step's instruction its sender worked to (methods.mjs). found: what a check found. made: when a report made with no connection was made.
 //   hours: people's hours at the step so far, all of them together, or null when nobody typed any. Whose they were is not asked.
+//   person, setter, beside: who was doing it from the newest start or takeover on, who set it up, and who was there with them (ids in People), or null.
 // What a person reports is never mixed with the parts a cell counts by itself, and finishing every step does not finish the order.
 import { stopping, stopText } from './holds.mjs';
 import { current, checksSaid } from './methods.mjs';
-const WHAT = ['start', 'count', 'mend', 'block', 'clear', 'done', 'pass', 'fail', 'reopen', 'hours'], WEEK = 7 * 86400;
+import { startNo } from './eligible.mjs';
+import { byName } from './worktime.mjs';
+const WHAT = ['start', 'count', 'mend', 'block', 'clear', 'done', 'pass', 'fail', 'reopen', 'hours', 'take'], WEEK = 7 * 86400;
 // What has been taken on at a step: good, scrap, and what waits for rework.
 export const taken = w => w ? w.good + w.scrap + (w.rework || 0) : 0;
 const latest = plans => plans.reduce((a, p) => !a || p.version > a.version ? p : a, null);
@@ -17,6 +20,8 @@ export const isOpenJob = (jobs, id) => jobs.some(j => j.id === id && !j.finished
 export const nowOf = (work, job, step) => work.reduce((a, w) => w.job === job && w.step === step && (!a || w.n > a.n) ? w : a, null);
 
 // One report, kept or refused. s: { jobs, plans, work, holds, inspections, methods }. ask: { id, job, step, version, n (the last report they saw, 0 for none), what, good, scrap, rework, why, method, found, made }.
+// s.crew: what machines ask for and what people have (eligible.mjs ctx, with dayAt: a moment to its day at the site); null when it could not be read, left out when the
+// site checks it and this page does not. s.times: the hours kept by name (worktime.mjs).
 // Returns the reports as they are after, or throws and leaves them as they were.
 export function report(s, ask, { by, at }) {
   const no = why => { throw new Error(why); }, { job, step, what } = ask;
@@ -38,9 +43,9 @@ export function report(s, ask, { by, at }) {
     if (to?.state === 'withdrawn') no('the instruction for this step was withdrawn. Only a stop can be reported until there is a new one');
     if (to && ask.method !== to.id) no(`revision ${to.n} of the instruction is the one to work to: read it first`);
   }
-  const last = nowOf(s.work, job, step), now = { rework: 0, mended: 0, hours: null, ...(last || { n: 0, state: 'waiting', good: 0, scrap: 0, why: null, began: null }) };
+  const last = nowOf(s.work, job, step), now = { rework: 0, mended: 0, hours: null, person: null, setter: null, beside: null, ...(last || { n: 0, state: 'waiting', good: 0, scrap: 0, why: null, began: null }) };
   if (ask.n !== now.n) no(last ? `there is a newer report on this step, by ${last.by}: look at it again` : 'nothing is reported on this step yet: look at it again');
-  const before = step > 1 ? nowOf(s.work, job, step - 1) : null, after = nowOf(s.work, job, step + 1), next = { state: now.state, good: now.good, scrap: now.scrap, rework: now.rework, mended: now.mended, why: now.why, began: now.began, found: null, hours: now.hours ?? null }, whole = v => Number.isInteger(v) && v >= 0 && v <= 1e6;
+  const before = step > 1 ? nowOf(s.work, job, step - 1) : null, after = nowOf(s.work, job, step + 1), next = { state: now.state, good: now.good, scrap: now.scrap, rework: now.rework, mended: now.mended, why: now.why, began: now.began, found: null, hours: now.hours ?? null, person: now.person ?? null, setter: now.setter ?? null, beside: now.beside ?? null }, whole = v => Number.isInteger(v) && v >= 0 && v <= 1e6;
   if (what === 'reopen') {
     if (now.state !== 'done') no('this step is not finished');
     if (after?.state === 'done') no(`step ${step + 1} is finished: open that one again first`);
@@ -58,9 +63,14 @@ export function report(s, ask, { by, at }) {
   } else if (now.state === 'checking') no('this step waits for its check: pass it or send it back');
   else if (what === 'hours') {
     if (now.began == null) no('start this step first');
+    if (byName(s.times, job, step)) no('the hours at this step are kept by name, so no total is typed');
     if (!(typeof ask.hours === 'number' && ask.hours > 0 && ask.hours <= 1e5 && Math.round(ask.hours * 100) / 100 === ask.hours)) no('say the hours spent at this step so far, above 0, to two decimals at most');
     if (ask.hours === now.hours) no('those are the hours already kept');
     next.hours = ask.hours;
+  } else if (what === 'take') {
+    if (now.began == null) no('start this step first');
+    if (!ask.person) no('say who takes it over');
+    if (ask.person === now.person && (ask.beside || null) === (now.beside ?? null)) no('that is who is doing it already');
   } else if (what === 'start') {
     if (now.began != null) no('this step has already begun');
     if (now.state === 'blocked') no('clear what is stopping it first');
@@ -96,6 +106,13 @@ export function report(s, ask, { by, at }) {
     if (step > 1 && before?.state !== 'done') no(`step ${step - 1} is not finished`);
     const left = step > 1 ? before.good - taken(now) : 0; if (left > 0) no(`${left} ${left === 1 ? 'is' : 'are'} still waiting at this step`);
     next.state = to?.checks.length ? 'checking' : 'done'; next.why = null;
+  }
+  // Who is doing it: asked when it begins and when someone takes it over, and looked at again when it goes on after a stop or after it was finished.
+  if (['start', 'take', 'reopen'].includes(what) || what === 'clear' && now.began != null) {
+    if (s.crew === null) no('what this machine asks for could not be read, so who may do it is not known');
+    const named = ask.person || null; if (named || what === 'start') { next.person = named; next.beside = ask.beside || null; } if (what === 'start') next.setter = ask.setter || null;
+    const at_ = order.steps[step - 1], out = s.crew && startNo(s.crew, { person: next.person, setter: next.setter, beside: next.beside, station: at_.station, setup: what === 'start' && at_.setup > 0, on: s.crew.dayAt?.(told ?? at) ?? s.crew.today });
+    if (out) no(out);
   }
   return [{ id: ask.id, job, step, n: now.n + 1, version: plan.version, what, ...next, method: to?.id ?? null, made: told, by, at }, ...s.work];
 }

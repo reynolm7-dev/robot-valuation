@@ -6,6 +6,7 @@
 // Typed in: the factory's costs by month, the price and material of a part, a contract's terms.
 // Worked out: everything else. A robot's cost an hour is handed in (the Financials figure), never worked out again here.
 // A cost nobody entered is named in `missing`, never counted as nothing.
+import { hoursAt } from './worktime.mjs';
 import { plannedAt, shiftsFor } from './shifts.mjs';
 import { measured } from './money.mjs';
 import { cycleStarts } from './business.mjs';
@@ -109,14 +110,14 @@ export function shareParts(orders, robots, partsPerCycle = 1, now = 0) {
 // ctx: { robots: [{ serial, name, hours, cfg, line }] in line order, rates: { [serial]: { perHour, typical } }, parts, items,
 //        quotes (the site's, or null when not read), seesPrices: whether this person may see what a customer agreed,
 //        moves (stock-move records), months (cost records), cellHoursAMonth, eurPerPart, stations: { [id]: name }, work (what was reported at each step, stepwork.mjs),
-//        labour: { perHour, typical }, bills (invoice records) }
+//        times (the hours kept by name, worktime.mjs: where a step has any, they count in place of its typed total, and only once approved), labour: { perHour, typical }, bills (invoice records) }
 // Wages are in the month's costs, and so is outside work. An order whose hours were typed has them as labour, and takes no wages from the month; one whose
 // outside work was invoiced takes none of that from it either. So nothing is counted twice, and what a month holds beside them is then left out, not guessed.
 // Returns one for each order: { id, name, made, lines: [{ key, label, eur, basis, working }], cost, missing, price,
 // priceFrom, noPrice, revenue, left, perPart, planned, running }. cost is null where the order can't be costed, and why says why.
 // noPrice: 'role' or 'unread' when a price was agreed and can't be shown. No other price stands in for it.
 export function costOrders(orders, ctx) {
-  const { robots, rates, parts = [], items = [], moves = [], months = [], cellHoursAMonth = 0, eurPerPart = null, stations = {}, quotes = null, seesPrices = true, work = null, labour = null, bills = [] } = ctx;
+  const { robots, rates, parts = [], items = [], moves = [], months = [], cellHoursAMonth = 0, eurPerPart = null, stations = {}, quotes = null, seesPrices = true, work = null, times = null, labour = null, bills = [] } = ctx;
   // An order still running on a robot that has stopped sending is counted up to its last reading, and says so.
   const list = orders.map(o => {
     const own = ownOf(o.job, robots), seen = own ? lastHour(own) : -Infinity, silent = o.status !== 'done' && o.to - seen > SILENT;
@@ -167,11 +168,13 @@ export function costOrders(orders, ctx) {
       if (said.length) out.lines.push({ key: 'material', label: 'Material', eur: cents(total), basis: 'calculated', working: `${said.join(', ')}. ${[needs.some(n => n.logged) && `Recorded as used on this order: ${andList(needs.filter(n => n.logged).map(n => items.find(i => i.id === n.item)?.name || 'one item'))}.`,
         needs.some(n => !n.logged && n.base) && `What the part needs, for the ${made.toLocaleString('en-IE')} parts made.`].filter(Boolean).join(' ')}` });
     }
-    const last = new Map(); for (const w of work || []) if (w.job === job.id && w.began != null && !(last.get(w.step)?.n > w.n)) last.set(w.step, w);
-    const typed = [...last.values()].filter(w => w.hours != null), blankSteps = [...last.values()].filter(w => w.hours == null).map(w => w.step).sort((a, b) => a - b), own_ = [];   // own_: kinds of the month's costs this order has as its own
+    const named = hoursAt(times, job.id), last = new Map(); for (const w of work || []) if (w.job === job.id && w.began != null && !(last.get(w.step)?.n > w.n)) last.set(w.step, w);
+    for (const [step, h] of named) last.set(step, { step, hours: h.hours || null, named: true });
+    const typed = [...last.values()].filter(w => w.hours != null), blankSteps = [...last.values()].filter(w => w.hours == null && !w.named).map(w => w.step).sort((a, b) => a - b), own_ = [];   // own_: kinds of the month's costs this order has as its own
+    const waiting = Math.round(sum([...named.values()], x => x.waiting) * 100) / 100; if (waiting) { own_.push('wages'); out.missing.push(`Labour: ${count(waiting)} h wait to be approved and are not counted`); }
     if (typed.length && labour?.perHour > 0) {
-      const h = sum(typed, w => w.hours); own_.push('wages');
-      out.lines.push({ key: 'labour', label: 'Labour', eur: cents(h * labour.perHour), basis: labour.typical ? 'estimated' : 'calculated', working: `${count(h)} h typed at its steps × ${eur(labour.perHour, 2)} an hour${labour.typical ? ', a typical rate' : ''}. No wages are taken from the month's costs for it` });
+      const h = sum(typed, w => w.hours); if (!waiting) own_.push('wages');
+      out.lines.push({ key: 'labour', label: 'Labour', eur: cents(h * labour.perHour), basis: labour.typical ? 'estimated' : 'calculated', working: `${count(h)} h ${typed.every(w => w.named) ? 'approved' : typed.some(w => w.named) ? 'approved or typed' : 'typed'} at its steps × ${eur(labour.perHour, 2)} an hour${labour.typical ? ', a typical rate' : ''}. No wages are taken from the month's costs for it` });
       if (blankSteps.length) out.missing.push(`Labour: no hours typed at step ${andList(blankSteps)}`);
     }
     const mine = billsFor(job.id, bills);

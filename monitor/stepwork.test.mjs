@@ -171,3 +171,32 @@ test('when people say an order began: the earliest start at any of its steps', (
   const work = [{ job: 'a', step: 2, n: 1, began: 900 }, { job: 'a', step: 1, n: 1, began: 500 }, { job: 'a', step: 1, n: 2, began: 500 }, { job: 'a', step: 3, n: 1, began: null }, { job: 'b', step: 1, n: 1, began: 100 }];
   assert.equal(beganAt(work, 'a'), 500); assert.equal(beganAt(work, 'c'), null); assert.equal(beganAt(null, 'a'), null);
 });
+
+// People (engine/eligible.js): a machine that asks for something is worked by someone who has it.
+const crew = (more = {}) => ({ today: '2027-01-04', people: [{ id: 'p', name: 'Ann' }, { id: 'q', name: 'Bo' }], needs: [{ id: 'run.lathe', station: 'lathe', work: 'run', permit: true, proof: false, certs: [] }], proofs: [], permits: [{ person: 'p', work: 'run', station: 'lathe', from: '2026-01-01', until: null, other: false, state: 'given' }], ...more });
+test('a step at a machine that asks for something begins only with someone who may, and keeps who it is', () => {
+  const s = start({ crew: crew() }); refused(s, { step: 1, what: 'start' }, 'say who is doing this step'); refused(s, { step: 1, what: 'start', person: 'q' }, 'Bo can not do this: they have no permission to run it'); refused(s, { step: 1, what: 'start', person: 'z' }, 'that person is not on the list');
+  const on = run(s, [{ step: 1, what: 'start', person: 'p' }, { step: 1, what: 'count', good: 5, scrap: 0, person: 'q' }]); assert.equal(nowOf(on.work, 'a', 1).person, 'p', 'a count does not change who it is');
+  assert.equal(nowOf(run(start({ crew: crew({ needs: [] }) }), [{ step: 1, what: 'start' }]).work, 'a', 1).person, null, 'where nothing is asked nobody need be named');
+});
+test('someone else takes a step over, if they may', () => {
+  const s = run(start({ crew: crew() }), go(1, 5).map(a => ({ ...a, person: 'p' }))); refused(s, { step: 1, what: 'take' }, 'say who takes it over'); refused(s, { step: 1, what: 'take', person: 'p' }, 'that is who is doing it already'); refused(s, { step: 1, what: 'take', person: 'q' }, 'Bo can not do this: they have no permission to run it');
+  refused(start({ crew: crew() }), { step: 1, what: 'take', person: 'p' }, 'start this step first');
+  const both = { ...s, crew: crew({ permits: ['p', 'q'].map(person => ({ ...crew().permits[0], person })) }) }, now = nowOf(run(both, [{ step: 1, what: 'take', person: 'q' }]).work, 'a', 1); assert.deepEqual([now.person, now.good, now.state], ['q', 5, 'going']);
+});
+test('a stop is cleared, and a finished step opened again, only with someone who still may', () => {
+  const s = run(start({ crew: crew() }), [...go(1, 5).map(a => ({ ...a, person: 'p' })), { step: 1, what: 'block', why: 'Jam' }]), gone = { ...s, crew: crew({ permits: [{ ...crew().permits[0], state: 'taken' }] }) };
+  refused(gone, { step: 1, what: 'clear' }, 'Ann can not do this: their permission to run it was taken back'); assert.equal(nowOf(run(s, [{ step: 1, what: 'clear' }]).work, 'a', 1).state, 'going');
+  const done = run(s, [{ step: 1, what: 'clear' }, { step: 1, what: 'done' }]); refused({ ...done, crew: gone.crew }, { step: 1, what: 'reopen' }, 'Ann can not do this: their permission to run it was taken back');
+});
+test('a report made with no connection is judged by the day it was made, and by what stands when it arrives', () => {
+  const day = t => t < 500 ? '2027-01-03' : '2027-01-05', until = { ...crew().permits[0], until: '2027-01-03' }, s = start({ crew: crew({ permits: [until], dayAt: day }) });
+  assert.equal(nowOf(run(s, [{ step: 1, what: 'start', person: 'p', made: 400 }]).work, 'a', 1).person, 'p'); refused(s, { step: 1, what: 'start', person: 'p' }, 'Ann can not do this: their permission to run it ended on 3 January 2027');
+  refused({ ...s, crew: crew({ dayAt: day, permits: [{ ...until, state: 'taken' }] }) }, { step: 1, what: 'start', person: 'p', made: 400 }, 'Ann can not do this: their permission to run it was taken back');
+});
+test('what is asked could not be read: a step does not begin, and a stop can still be reported', () => {
+  refused(start({ crew: null }), { step: 1, what: 'start' }, 'what this machine asks for could not be read, so who may do it is not known'); assert.equal(run(start({ crew: null }), [{ step: 1, what: 'block', why: 'x' }]).work.length, 1);
+});
+test('a step whose hours are kept by name takes no total', () => {
+  const s = { ...run(start(), go(1, 5)), times: [{ id: 't', job: 'a', step: 1, state: 'sent', hours: 1 }] }; refused(s, { step: 1, what: 'hours', hours: 2 }, 'the hours at this step are kept by name, so no total is typed');
+});

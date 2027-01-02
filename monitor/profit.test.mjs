@@ -303,3 +303,10 @@ test('a share saved in a demo leaves the other made-up money figures marked as m
   assert.equal(setupSettings({ money: { robots: {} } }, ans, figs).money.madeUp, undefined);   // their own figures are saved already
   assert.equal(setupSettings({}, { ...ans, demo: false }, figs).money.madeUp, undefined);
 });
+test('hours by name: only approved ones are costed, what waits is said, and a typed total is not added to them', () => {
+  const at = (step, hours) => ({ job: 'j1', step, n: 1, began: 1, hours }), t = (id, step, hours, state = 'approved', instead = null) => ({ id, job: 'j1', step, hours, state, instead, person: 'p' }), labour = { perHour: 20, typical: false };
+  const cost = (work, times) => { const [o] = costOrders([order], ctx({ work, times, labour })); return { eur: o.lines.find(l => l.key === 'labour')?.eur ?? null, missing: o.missing.filter(m => m.startsWith('Labour')) }; };
+  assert.deepEqual(cost([at(1, 5), at(2, 3)], [t('a', 1, 2), t('b', 1, 1.5, 'sent')]), { eur: 100, missing: ['Labour: 1.5 h wait to be approved and are not counted'] });
+  assert.deepEqual(cost([at(1, 5)], [t('a', 1, 2), t('b', 1, 1, 'approved', 'a')]), { eur: 20, missing: [] }, 'a correction takes the place of what it corrects');
+  assert.deepEqual(cost([at(1, null)], [t('a', 1, 4, 'sent')]), { eur: null, missing: ['Labour: 4 h wait to be approved and are not counted'] }); assert.deepEqual(cost([at(1, 5)], [t('a', 1, 4, 'back')]), { eur: 100, missing: [] });
+});

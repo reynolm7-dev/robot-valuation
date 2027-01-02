@@ -114,3 +114,17 @@ test('a closure is checked before it is kept', () => {
   assert.throws(() => cleanClosure({ from: '2027-01-05', to: '2028-03-04', why: 'Service' }), /year/); assert.throws(() => cleanClosure({ from: '2027-01-05', why: '' }), /why/);
   assert.equal(closed([{ asset: '', from: '2027-01-05', to: '2027-01-05', why: 'Holiday' }], 'saw', '2027-01-05').why, 'Holiday');
 });
+// What a machine asks for (eligible.mjs): only someone who has it counts there, and not known is not a yes.
+const ASKS = [{ id: 'run.saw', station: 'saw', work: 'run', proof: false, permit: true, certs: [] }], MAY = (more = {}) => ({ person: 'a', work: 'run', station: 'saw', from: '2026-01-01', until: null, other: false, state: 'given', ...more });
+test('a station that asks for a permission waits for someone who has one', () => {
+  const at = crew => run(order(), { crew: { needs: ASKS, proofs: [], permits: [], ...crew } })[0], people = [{ ...TEAM[0], shifts: ['Day'] }];
+  assert.deepEqual(at({}).stops, [{ what: 'people', station: 'saw', why: 'allowed' }]);
+  const late = run(order(), { people, crew: { needs: ASKS, proofs: [], permits: [MAY({ from: '2027-01-06' })] } })[0]; assert.equal(iso(late.from), '2027-01-06T06:00'); assert.deepEqual(late.waits.map(w => [w.what, w.why, w.days]), [['people', 'allowed', 2]]);
+  assert.equal(run(order(), { people, crew: { needs: ASKS, proofs: [], permits: [MAY()] } })[0].sure, true);
+  assert.equal(at({ permits: [MAY()] }).stopped, true, 'which shifts they work is not written down, so they are not counted on');
+});
+test('nobody is listed at a station that asks for something: no date, not a best guess', () => assert.equal(run(order(), { people: [], crew: { needs: ASKS, proofs: [], permits: [] } })[0].to, null));
+test('someone who works other shifts is not counted on', () => assert.deepEqual(run(order(), { people: [{ ...TEAM[0], shifts: ['Night'] }] })[0].stops, [{ what: 'people', station: 'saw', why: 'shift' }]));
+test('who is allowed is not shown to this person: the date is the best case, and says so', () => {
+  const [a] = run(order(), { crew: { needs: ASKS, unread: true } }); assert.equal(iso(a.to), '2027-01-04T07:00'); assert.equal(a.sure, false); assert.deepEqual(a.unknown, [{ what: 'allowed', station: 'saw' }]);
+});
