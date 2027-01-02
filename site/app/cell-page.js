@@ -72,7 +72,7 @@ function partsOf(d) {
   if (arm && d.c.scene === 'deburr') add('tool', 'tool', 'Tool', 'Not read', { says: 'Nothing reads this spindle yet. Wear on it shows first as a rise in the wrist joints\' current.' });
   add('fixture', 'fixture', 'Fixture', 'Not read', { says: 'Nothing on the fixture sends a reading. A part that sits badly in it shows first as safety stops or a longer cycle.' });
   // The whole arm: its stops and its pace, where no one joint is the cause.
-  if (arm && (d.issues.some(x => x.part === 'robot') || !tooled)) add('robot', 'j1', 'Whole robot', pace ? `${fmt(drift.seconds, 1)} s a cycle` : learning ? 'Learning' : d.r.status, { ...cyc, lift: true, says: pace ? `One cycle took ${pace}.` : '' });
+  if (arm && (d.issues.some(x => x.part === 'robot') || !tooled)) add('robot', 'j1', 'Whole robot', pace ? `${fmt(drift.seconds, 1)} s a cycle` : learning ? 'Learning' : d.r.status, { ...cyc, mid: 'j2', says: pace ? `One cycle took ${pace}.` : '' });
   return out;
 }
 
@@ -143,7 +143,7 @@ function lay(d) {
   const v = $('#clView'), W = v.clientWidth, Hh = v.clientHeight, art = CELL[d.c.scene], { box: [bx0, by0, bx1, by1], x: [fx0, fx1] } = floorSvg(art), wide = W >= 680, side = wide ? 132 : 8, on = view.part && d.parts.find(p => p.key === view.part);
   const fit = Math.min((W - side * 2) / (bx1 - bx0), (Hh - 24) / (by1 - by0), (W - 16) / (fx1 - fx0), 1.25);
   let s = fit, ox = Math.min(W - 8 - fx1 * s, Math.max(8 - fx0 * s, W / 2 - (bx0 + bx1) / 2 * s)), oy = Hh / 2 - (by0 + by1) / 2 * s;
-  const pts = on && art.openPts || art.pts, at = p => { const [x, y] = pts[p.pt] || art.pts[p.pt]; return [ox + x * s, oy + (y - (p.lift ? .32 * art.ppm : 0)) * s]; };
+  const pts = on && art.openPts || art.pts, at = p => { const of = k => pts[k] || art.pts[k], [x, y] = of(p.pt), to = p.mid && of(p.mid) || [x, y]; return [ox + (x + to[0]) / 2 * s, oy + (y + to[1]) / 2 * s]; };
   if (on) { const [x, y] = pts[on.pt] || art.pts[on.pt], room = wide ? W - 372 : W; s = Math.min(fit * (/^j|grip|tool|robot/.test(on.key) ? 2.3 : 1.6), 2.6); ox = room / 2 - x * s; oy = Hh * .5 - y * s; }
   const scene = $('#clScene'); scene.style.transform = `translate(${ox.toFixed(1)}px,${oy.toFixed(1)}px) scale(${s.toFixed(4)})`;
   const lead = $('#clLead'), tags = [...$('#clTags').children], dot = ([x, y], p) => `<circle class="${p.issue?.act ? 'act' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${on === p ? 9 : p.issue?.act ? 5.5 : 3.5}"/>${on === p ? `<circle class="ring${p.issue?.act ? ' act' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="22"/>` : ''}`;
