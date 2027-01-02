@@ -111,7 +111,7 @@ test('an area\'s item opens its page, with a task beside it and no Done; with a 
 
 test('every area is called what its page is called', async () => {
   const { MODULES } = await import('../site/app/modules.js');
-  for (const [k, label] of Object.entries(AREAS)) if (!['quotes', 'drawings', 'stepwork'].includes(k)) assert.equal(MODULES.find(m => m.key === k)?.label, label);   // these are parts of Orders
+  for (const [k, label] of Object.entries(AREAS)) if (!['quotes', 'drawings', 'stepwork', 'money'].includes(k)) assert.equal(MODULES.find(m => m.key === k)?.label, label);   // these are parts of Orders and of Profit
   const s = step({ issues: [], areas: [{ id: 'quotes:approve:q:v1', source: 'quotes', sev: 'warn', name: 'Quote 2', title: 'A quote waits for approval', fact: '', next: '', href: '#/orders/quotes/q' }] });
   assert.deepEqual([s.do, s.text, s.href], ['open', 'Open the quote', '#/orders/quotes/q']);
 });

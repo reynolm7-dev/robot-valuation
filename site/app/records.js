@@ -32,7 +32,7 @@ export async function freshRecords(data, kinds) {
   return Object.assign(mine(data), fresh.records);
 }
 // What has rules of its own: in Buying, and in running the work. Each file says why a demo refuses a save (refusalOf) and how a record is kept (asKept).
-const rulesOf = kind => ['supplier', 'purchase', 'offer', 'receipt'].includes(kind) ? import('./buying-rules.js') : ['method', 'handover'].includes(kind) ? import('./running-rules.js') : null;
+const rulesOf = kind => ['supplier', 'purchase', 'offer', 'receipt'].includes(kind) ? import('./buying-rules.js') : ['method', 'handover'].includes(kind) ? import('./running-rules.js') : ['budget', 'invoice'].includes(kind) ? import('./money-rules.js') : null;
 export const recordsOf = (data, kind) => mine(data)[kind] || [];
 
 // Saves one. note and subject go to the activity log, as with settings. Someone else having saved it first is refused with

@@ -6,7 +6,7 @@ import { stockFree } from './engine/reserve.js';
 import { buyingNeeds } from './engine/buying.js';
 import { levels, materialCheck, suggestions, spareNeeds, attention, dateOf } from './engine/stock.js';
 
-export const KINDS = ['item', 'stock-move', 'supplier', 'purchase', 'part', 'hold', 'inspection', 'receipt'];
+export const KINDS = ['item', 'stock-move', 'supplier', 'purchase', 'part', 'hold', 'inspection', 'receipt', 'invoice'];
 export const nowS = () => state.data.demo ? dataEnd() : Date.now() / 1000;
 export function figures() {
   const data = state.data, now = nowS(), parts = recordsOf(data, 'part'), items = [...recordsOf(data, 'item')].sort((a, b) => a.name.localeCompare(b.name));

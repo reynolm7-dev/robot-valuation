@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fiveFigures, plannedOf, committedOf, lostAt, lesson } from './jobmoney.mjs';
+import { fiveFigures, plannedOf, committedOf, lostAt, lesson, judge, monthSpent } from './jobmoney.mjs';
 import { costOrders } from './profit.mjs';
 import { stillToCome } from './stock.mjs';
 
@@ -63,12 +63,12 @@ test('the five figures side by side, each sum by hand, never added together', ()
   assert.deepEqual(row('labour'), [250, 210, 250, null, 224]);
   assert.deepEqual(row('outside'), [60, null, null, null, 65]);
   assert.deepEqual(row('overhead'), [100, null, 200, null, 200]);
-  assert.deepEqual(f.totals, { quoted: 900, budget: 705, planned: null, committed: 105, actual: 989 }, 'planned says nothing of outside work, so it has no whole');
+  assert.deepEqual(f.totals, { quoted: 900, budget: 705, planned: null, committed: 105, actual: 989, known: 989 }, 'planned says nothing of outside work, so it has no whole');
   assert.equal(f.left, 211); assert.deepEqual(f.over.map(x => [x.kind, x.by]), [['material', 500], ['labour', 1400], ['outside', 6500], ['overhead', 20000], [null, 28400]]);
 });
 test('with nothing kept, nothing is 0', () => {
   const f = fiveFigures({ quote: null, budget: null, planned: null, committed: { eur: null }, cost: null, price: null, over: false });
-  assert.deepEqual(f.totals, { quoted: null, budget: null, planned: null, committed: null, actual: null }); assert.deepEqual(f.over, []);
+  assert.deepEqual(f.totals, { quoted: null, budget: null, planned: null, committed: null, actual: null, known: null }); assert.deepEqual(f.over, []);
   assert.ok(f.rows.every(r => [r.quoted, r.budget, r.planned, r.committed, r.actual].every(v => v === null)));
 });
 test('scrap and rework have a line of their own', () => {
@@ -79,4 +79,23 @@ test('scrap and rework have a line of their own', () => {
 test('after the job: the largest difference from the quote, and only once it is made', () => {
   const f = fiveFigures({ quote, budget: null, planned: null, committed: { eur: 0 }, cost: costed({ work: [step({ hours: 8 })], bills: [bill] }), price: 1200, over: true });
   assert.deepEqual([lesson(f.rows, true).kind, lesson(f.rows, true).diff], ['overhead', 100]); assert.equal(lesson(f.rows, false), null);
+});
+
+test('with no hours typed, wages are in the overhead: labour and overhead are judged as one', () => {
+  const lines = [{ kind: 'labour', cents: 30000 }, { kind: 'overhead', cents: 20000 }], rows = (labour, overhead) => [{ kind: 'labour', actual: labour, quoted: 300 }, { kind: 'overhead', actual: overhead, quoted: 200, diff: overhead - 200 }];
+  assert.deepEqual(judge(lines, rows(null, 450)), [], '450 of wages and rent is within 300 and 200');
+  assert.deepEqual(judge(lines, rows(null, 550)).map(o => [o.kind, o.by]), [['overhead', 5000], [null, 5000]]);
+  assert.deepEqual(judge(lines, rows(100, 250)).map(o => o.kind), ['overhead'], 'once hours are typed each stands by itself');
+  assert.equal(lesson(rows(null, 450), true), null, 'and the overhead is not named as the largest difference');
+});
+test('what a month has cost by kind: what was not entered is not known, never 0', () => {
+  assert.deepEqual(monthSpent({ month: '2027-01', wages: 100, rent: 0, materials: '', outside: 5 }), { wages: 100, rent: 0, materials: null, outside: 5, other: null });
+  assert.equal(monthSpent(null), null);
+});
+
+test('a cost known only in part counts for what is known: the rows come to the cost Profit has', () => {
+  const cost = { cost: 1000, lines: [{ key: 'material', eur: 600 }, { key: 'robot:R1', eur: 300 }, { key: 'factory', eur: 100 }], missing: ["Machine time on a conveyor: machine costs aren't entered"] }, R = fiveFigures({ quote: null, budget: [{ kind: 'machine', cents: 20000 }, { kind: 'material', cents: 100000 }, { kind: 'overhead', cents: 90000 }], planned: null, committed: { eur: 0 }, cost, price: null, over: false });
+  const machine = R.rows.find(r => r.kind === 'machine'); assert.deepEqual([machine.actual, machine.known], [null, 300]);
+  assert.equal(R.rows.reduce((n, r) => n + (r.actual ?? r.known ?? 0), 0), 1000); assert.equal(R.totals.known, 1000);
+  assert.deepEqual(R.over, [{ kind: 'machine', budget: 20000, spent: 30000, by: 10000 }], 'the known part alone is over');
 });

@@ -36,7 +36,7 @@ export function costRows({ quote = null, cost = null, price = null, over = false
   const rows = kinds.map(kind => {
     const asked = quote ? quote.lines.some(l => l.kind === kind) : USUAL.includes(kind), quoted = quotedAt(kind), lines = (cost?.lines || []).filter(l => ROW[kind]?.(l.key));
     const actual = lines.length && !gaps.has(kind) ? sum(lines.map(l => l.eur)) : null;
-    return { kind, label: KINDS[kind], asked, quoted, actual, diff: quoted == null || actual == null ? null : cents(actual - quoted), working: lines.map(l => l.working).filter(Boolean) };
+    return { kind, label: KINDS[kind], asked, quoted, actual, known: lines.length ? sum(lines.map(l => l.eur)) : null, diff: quoted == null || actual == null ? null : cents(actual - quoted), working: lines.map(l => l.working).filter(Boolean) };
   });
   const known = sum(rows.map(r => r.quoted || 0)), without = rows.filter(r => r.actual == null && r.asked);
   const large = r => r.quoted == null || (r.quoted > 0 && r.quoted >= known / 10), lacking = without.filter(large).map(r => r.label), small = without.filter(r => !large(r) && r.quoted > 0).map(r => r.label);

@@ -9,6 +9,7 @@ import { draftLines, KINDS } from './quote.mjs';
 import { costRows } from './jobrecord.mjs';
 import { stillToCome } from './stock.mjs';
 import { overBudget } from './budget.mjs';
+import { COSTS } from './profit.mjs';
 
 const cents = v => Math.round(v * 100) / 100, sum = l => cents(l.reduce((n, v) => n + v, 0));
 // order: the job in the released plan, { qty, steps: [{ station, minutes }] }. The rest is as draftLines has it. The steps are the plan's, not the part's route now.
@@ -26,9 +27,17 @@ export function fiveFigures({ quote, budget, planned, committed, cost, price, ov
   const B = byKind(budget), P = byKind(planned), also = [...Object.keys(B), ...Object.keys(P)], R = costRows({ quote, cost, price, over, also });
   const rows = R.rows.map(r => ({ ...r, budget: B[r.kind] ?? null, planned: P[r.kind] ?? null, committed: r.kind === 'material' ? committed.eur : null }));
   const all = (k, on) => on && rows.every(r => r[k] != null || (k === 'quoted' ? !r.asked : r.quoted == null && r.actual == null && !(r.kind in P))) ? sum(rows.map(r => r[k] ?? 0)) : null;
-  return { ...R, rows, totals: { quoted: R.quoted, budget: budget ? sum(Object.values(B)) : null, planned: all('planned', !!planned), committed: committed.eur, actual: R.actual },
-    over: budget ? overBudget(budget, Object.fromEntries(rows.map(r => [r.kind, r.actual]))) : [] };
+  return { ...R, rows, totals: { quoted: R.quoted, budget: budget ? sum(Object.values(B)) : null, planned: all('planned', !!planned), committed: committed.eur, actual: R.actual, known: cost ? sum(rows.map(r => r.known ?? 0)) : null },
+    over: budget ? judge(budget, rows) : [] };
 }
+// While nobody typed hours, a job's wages are in its share of the month's costs, so labour and overhead can only be judged together.
+const mixed = rows => rows.some(r => r.kind === 'labour' && r.actual == null) && rows.some(r => r.kind === 'overhead' && r.actual != null);
+export function judge(lines, rows) {
+  const labour = lines.find(l => l.kind === 'labour')?.cents || 0, on = mixed(rows) && labour ? [...lines.filter(l => l.kind !== 'labour' && l.kind !== 'overhead'), { kind: 'overhead', cents: labour + (lines.find(l => l.kind === 'overhead')?.cents || 0) }] : lines;
+  return overBudget(on, Object.fromEntries(rows.map(r => [r.kind, r.actual ?? r.known ?? null])));
+}
+// A month of factory costs as typed on Profit: euro by kind, null where nothing was entered. null for a month nobody entered.
+export const monthSpent = m => m ? Object.fromEntries(COSTS.map(([k]) => [k, m[k] === undefined || m[k] === '' || m[k] === null ? null : +m[k]])) : null;
 // Scrap and rework as reported at its steps. eur: the material in the scrapped parts, null when an item has no cost. It is a part of what the job took, never added to it.
 export function lostAt(job, work, part, items) {
   const last = new Map(); for (const w of work || []) if (w.job === job && !(last.get(w.step)?.n > w.n)) last.set(w.step, w);
@@ -37,5 +46,5 @@ export function lostAt(job, work, part, items) {
   return { scrap, waiting: at('rework'), mended: at('mended'), eur: !each.length || each.includes(null) ? null : cents(scrap * sum(each)) };
 }
 // What to carry into the next quote: the kind whose actual was furthest from what was quoted. null until the job is made, or when nothing can be compared.
-export const lesson = (rows, over) => !over ? null : rows.filter(r => r.diff).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0] || null;
+export const lesson = (rows, over) => !over ? null : rows.filter(r => r.diff && !(r.kind === 'overhead' && mixed(rows))).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0] || null;
 export const kindLabel = k => KINDS[k];

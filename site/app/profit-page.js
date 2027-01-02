@@ -1,7 +1,7 @@
 // Profit (#/profit): what each order cost and what is left of its price, the factory's own costs by month, leases and loans,
 // the next robot, and the four answers the money figures need. The arithmetic is in engine/profit.js (monitor/profit.mjs);
 // needs-profit.js gathers what it needs and this file draws it.
-import { page, pageHead, state, busy, say, eur, num, words, ask, useData, dataEnd, isoDay, nameOf, ppc } from './app.js';
+import { page, pageHead, state, still, busy, say, eur, num, words, ask, useData, dataEnd, isoDay, nameOf, ppc } from './app.js';
 import { moneyFigs, ownCosts, basis, labourRate } from './command.js';
 import { esc } from './api.js';
 import { mark } from './marks.js';
@@ -15,7 +15,7 @@ import { seesCosts, COSTS_FOR } from './limit.js';
 import { COSTS, UNSEEN, unseenLead, monthName, monthSpend, newMonth, monthRecord, leftOut, byProduct, byLine, partsLead, planSpan, floorPrice, agreementNow, weeklyRun, nextRobot, caseResult, setupSettings } from './engine/profit.js';
 
 const $ = id => document.getElementById(id);
-const TABS = [['', 'Orders'], ['parts', 'Parts and lines'], ['costs', 'Costs and leases'], ['next', 'Next robot'], ['setup', 'Setup']];
+const TABS = [['', 'Orders'], ['parts', 'Parts and lines'], ['costs', 'Costs and leases'], ['budgets', 'Budgets'], ['invoices', 'Invoices'], ['next', 'Next robot'], ['setup', 'Setup']];
 const view = { next: null };   // what is typed on the next robot's form, for this visit
 const eur2 = v => `${v < 0 ? '−' : ''}€${Math.abs(v).toLocaleString('en-IE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const h1 = v => `${v.toLocaleString('en-IE', { maximumFractionDigits: v < 10 ? 1 : 0 })} h`;
@@ -288,6 +288,11 @@ ${state.robots.length ? '' : '<p class="small muted">Robots appear here once the
 export async function modulePage(arg, sub) {
   if (!seesCosts()) return show(pageHead({ title: 'Profit', lead: COSTS_FOR }));
   if (arg === 'setup') return setupTab();
+  if (arg === 'budgets' || arg === 'invoices') {
+    if (!own()) return show(`${head(arg, `${arg === 'budgets' ? 'Budgets' : 'Invoices'} are kept here.`, '')}${cantKeep(arg === 'budgets' ? 'A budget' : 'An invoice')}`);
+    const here = location.hash, kit = { head, show, table }, m = await still(arg === 'budgets' ? import('./budget-page.js') : import('./invoice-page.js'));
+    return location.hash === here && (arg === 'budgets' ? m.budgetPage(sub, kit) : m.invoicePage(sub, kit));
+  }
   const at = location.hash;
   const W = await gather();
   if (location.hash !== at) return;

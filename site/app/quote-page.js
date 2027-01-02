@@ -1,14 +1,13 @@
 // Quotes (#/orders/quotes, /new and /<id>): what the factory offers a customer, in versions. Every cost says where it comes from, one
 // that is not known stops it going for approval, and an accepted quote becomes its order. The rules are in engine/quote.js and
 // supabase/quotes.sql. Halberd sends nothing to a customer: a person sends the quote and marks it here.
-import { state, page, pageHead, say, ask, busy, words, num, nameOf, dayOf } from './app.js';
+import { state, page, pageHead, say, ask, busy, words, num, dayOf } from './app.js';
 import { freshRecords, recordsOf, newId } from './records.js';
 import { canQuote, loadQuotes, loadQuote, saveQuote, moveQuote, acceptQuote, localDay, start } from './quotes.js';
 import { loadDrawings, EXAMPLE } from './drawings.js';
 import { stopOf, approvedFor, labelOf, STATES as DRAWN } from './engine/drawing.js';
-import { figures, load as prices } from './needs-profit.js';
+import { figures, load as prices, monthRates, placeNames } from './needs-profit.js';
 import { KINDS, BASIS, STATES, clean, sums, lacks, counts, draftLines } from './engine/quote.js';
-import { monthBefore, monthSpend, monthName } from './engine/profit.js';
 import { resolve } from './engine/customers.js';
 import { mark } from './marks.js';
 import { esc } from './api.js';
@@ -27,10 +26,8 @@ let kit = null, g = null;
 
 // The costs worked out from what the factory keeps.
 function drafted(name, qty) {
-  const W = figures(), day = todayIs(), m = monthBefore(W.months, day.slice(0, 7)), part = partNamed(name);
-  const an = keys => !m || !(W.cellHoursAMonth > 0) || keys.some(k => m[k] === undefined || m[k] === '') ? null : keys.reduce((n, k) => n + +m[k], 0) * monthSpend(m).share / 100 / W.cellHoursAMonth;
-  const names = Object.fromEntries([...(state.data.machines || []).map(h => [h.machine?.id, h.machine?.name]), ...state.robots.map(r => [r.serial, nameOf(r)])]);
-  return draftLines({ part, qty, items: recordsOf(state.data, 'item'), rates: W.rates, names, times: g.times, month: m && { name: monthName(m.month), labour: an(['wages']), overhead: an(['rent', 'outside', 'other']) }, date: day });
+  const W = figures(), day = todayIs(), part = partNamed(name);
+  return draftLines({ part, qty, items: recordsOf(state.data, 'item'), rates: W.rates, names: placeNames(), times: g.times, month: monthRates(W, day), date: day });
 }
 const example = () => { const p = parts()[0], qty = 200, revision = { drawing: EXAMPLE, n: 2 }, d = state.data.drawings, kept = d?.some(x => x.id === EXAMPLE && x.revisions.length > 1), drawing = kept ? labelOf(d, revision) : 'Example drawing, revision B'; return { customer: 'Example Pumps', name: p?.name || 'Bracket', part: p?.id || null, qty, drawing, revision: kept ? revision : null, delivery: ahead(35), valid: ahead(30), notes: 'A simulated quote, to show how one looks.', each: cents(p?.price || 5), lines: drafted(p?.name || '', qty).map(l => ({ ...l, drawing })) }; };
 
@@ -41,7 +38,7 @@ export async function quotePage(sub, given) {
   if (!canQuote(data)) return off('Quotes are kept with the site\'s own records, and these are not switched on for this site yet.');
   const here = location.hash; let quotes, q = null;
   try {
-    await freshRecords(data, ['part', 'item', 'cost', 'agreement', 'case', 'stock-move', 'customer']); await loadDrawings(data); g = kit.gatherNow();
+    await freshRecords(data, ['part', 'item', 'cost', 'agreement', 'case', 'stock-move', 'customer', 'invoice']); await loadDrawings(data); g = kit.gatherNow();
     if (sub && sub !== 'new') q = await loadQuote(data, sub, example); else quotes = await loadQuotes(data, example);
   } catch (e) { return location.hash === here && off(/owner or a manager|^your role/.test(e.message) ? 'Quotes show costs and prices, so only an owner or a manager of this site can open them.' : 'Quotes could not be read just now. Reload to try again.'); }
   if (q?.state === 'accepted') await prices(data);
@@ -127,8 +124,8 @@ ${['sent', 'expired'].includes(q.state) || (open && q.state !== 'lost') ? `<p><b
 
 // ---- Writing one --------------------------------------------------------------------------------------------------
 function formView(q) {
-  const id = q?.id || newId(), was = q?.version || 0, b = q ? q.versions[0].body : { customer: start.customer || '', name: '', qty: '', drawing: '', delivery: '', valid: ahead(30), notes: start.terms, each: null, lines: ['material', 'machine', 'labour'].map(kind => ({ kind, what: '', cents: null, basis: null, source: '', date: null })) };
-  start.customer = null; start.terms = '';
+  const id = q?.id || newId(), was = q?.version || 0, b = q ? q.versions[0].body : { customer: start.customer || '', name: start.name, qty: start.qty, drawing: '', delivery: '', valid: ahead(30), notes: start.terms, each: null, lines: ['material', 'machine', 'labour'].map(kind => ({ kind, what: '', cents: null, basis: null, source: '', date: null })) };
+  Object.assign(start, { customer: null, terms: '', name: '', qty: '' });
   // A line's drawing: the one its cost was worked out for. undefined: worked out here, so for the one this version is on.
   let lines = b.lines.map(l => ({ ...l, drawing: l.cents == null ? undefined : l.drawing === undefined ? b.drawing : l.drawing }));
   const ref = b.revision ? `${b.revision.drawing}|${b.revision.n}` : '', sheets = state.data.drawings.flatMap(d => d.revisions.filter(r => ['approved', 'review', 'draft'].includes(r.state) || ref === `${d.id}|${r.n}`).map(r => ({ v: `${d.id}|${r.n}`, t: `${d.number}, revision ${r.rev}`, state: r.state })));

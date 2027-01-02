@@ -29,8 +29,8 @@ function buttons(x) {
   if (x.state === 'done') return b('reopen', 'Open it again', true);
   if (x.state === 'checking') return `${b('pass', 'Check the step')} ${b('fail', 'Send it back', true)}`;
   const mend = x.rework > 0 && b('mend', 'Report the rework');
-  if (x.state === 'blocked') return [b('clear', 'Clear the stop'), x.now.began != null && b('count', 'Report the count'), mend].filter(Boolean).join(' ');
-  if (x.state === 'going') return [b('count', 'Report the count'), mend, x.good + x.scrap > 0 && !x.rework && b('done', 'Finish the step'), b('block', 'Report a stop', true)].filter(Boolean).join(' ');
+  if (x.state === 'blocked') return [b('clear', 'Clear the stop'), x.now.began != null && b('count', 'Report the count'), mend, x.now.began != null && b('hours', 'Type the hours', true)].filter(Boolean).join(' ');
+  if (x.state === 'going') return [b('count', 'Report the count'), mend, x.good + x.scrap > 0 && !x.rework && b('done', 'Finish the step'), b('hours', 'Type the hours', true), b('block', 'Report a stop', true)].filter(Boolean).join(' ');
   return [x.ready && b('start', 'Start the step'), b('block', 'Report a stop', true)].filter(Boolean).join(' ');
 }
 const figure = (name, label, value) => `<label>${label} <input name="${name}" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${value}"></label>`;
@@ -38,6 +38,7 @@ const FORMS = {
   count: x => [`${figure('good', 'Good so far', x.now.good || '')}${figure('scrap', 'Scrap so far', x.now.scrap)}${figure('rework', 'Waiting for rework', x.now.rework || 0)}`, 'Save the count', 'All that has been made at this step so far, not only since the last report. A piece is good, scrap or waiting for rework, never two of them.'],
   mend: x => [`${figure('good', 'Came good', '')}${figure('scrap', 'Are scrap', '')}`, 'Save the rework', `Of the ${num(x.rework)} waiting for rework: how many are dealt with now.`],
   block: () => ['<label class="wide">What is stopping it <input name="why" maxlength="200"></label>', 'Report the stop'],
+  hours: x => [`<label>Hours so far <input name="hours" type="number" min="0" max="100000" step="0.25" inputmode="decimal" value="${x.now.hours ?? ''}"></label>`, 'Save the hours', 'All the time people have put into this step so far, added together. Only the total is kept with the step, with your name as the one who typed it.'],
   fail: () => ['<label class="wide">What is wrong <input name="why" maxlength="200"></label>', 'Send it back'],
   pass: x => [(x.to?.checks || []).map((c, k) => isLook(c) ? `<label>${esc(c.what)} <select name="f${k}"><option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option></select></label>` : `<label>${esc(c.what)}${c.unit ? `, ${esc(c.unit)}` : ''} <input name="f${k}" type="text" inputmode="decimal" autocomplete="off" aria-describedby="swLim${k}"><span class="small muted" id="swLim${k}">${esc(limitsText(c))}</span></label>`).join(''), 'Pass the step', x.now.by === 'You' || x.now.by === session()?.email ? 'You finished this step yourself. Better that someone else checks it; if you do, the record says so.' : ''],
 };
@@ -52,7 +53,7 @@ function row(x, kit) {
   const { o, now } = x, why = shut(x), counted = kit.madeAt(o.job, x.station), drawn = (o.drawings || []).map(d => d.label).join(' and ');
   return `<li class="sw-row"><div><b>${esc(o.name)}</b>, step ${x.n} of ${o.steps.length}: ${esc(x.note || 'no note')}
 <span class="small od-sub">${stateText(x)}${now ? `. Reported by ${esc(now.by === 'You' ? 'you' : now.by)}, ${esc(clock(now.made ?? now.at))}${now.waiting ? '. Waits on this device to be sent' : now.made ? ', with no connection' : ''}` : ''}</span>${x.state === 'blocked' ? `<span class="od-sub">${esc(now.why)}</span>` : ''}${x.state === 'going' && now.why ? `<span class="od-sub">Sent back: ${esc(now.why)}</span>` : ''}${why ? `<span class="small od-sub">${why}</span>` : ''}${foundHtml(x, kit.methods || [])}${toldHtml(x)}
-<span class="small muted od-sub">${[x.good != null && `${madeText(x)} reported, of ${num(o.qty)} ordered`, x.here > 0 && `${num(x.here)} waiting here`, x.state !== 'done' && x.good == null && workText(x), drawn && `Drawing: ${esc(drawn)}`].filter(Boolean).join('. ')}</span>
+<span class="small muted od-sub">${[x.good != null && `${madeText(x)} reported, of ${num(o.qty)} ordered`, x.here > 0 && `${num(x.here)} waiting here`, x.now?.hours != null && `${x.now.hours.toLocaleString('en-IE')} ${x.now.hours === 1 ? 'hour' : 'hours'} of people’s time`, x.state !== 'done' && x.good == null && workText(x), drawn && `Drawing: ${esc(drawn)}`].filter(Boolean).join('. ')}</span>
 ${counted > 0 ? `<span class="small muted od-sub">${esc(nameAt(x.station))} has counted ${num(counted)} by itself since this order started there.</span>` : ''}</div><div class="od-acts">${buttons(x)}</div>${formOf(x)}</li>`;
 }
 
@@ -71,7 +72,7 @@ function sendSoon(data, after) {
   const stop = () => { clearInterval(watching?.timer); removeEventListener('online', watching?.go); watching = null; };
   watching = { go, timer: setInterval(go, 30000) }; addEventListener('online', go); go();
 }
-const ASKED = { start: () => 'Started', count: a => `Count: ${num(a.good)} good, ${num(a.scrap)} scrap${a.rework ? `, ${num(a.rework)} waiting for rework` : ''}`, mend: a => `Rework: ${num(a.good)} came good, ${num(a.scrap)} scrap`, block: a => `Stopped: ${a.why}`, clear: () => 'Stop cleared', done: () => 'Finished', pass: () => 'Checked and passed', fail: a => `Sent back: ${a.why}`, reopen: () => 'Opened again' };
+const ASKED = { start: () => 'Started', count: a => `Count: ${num(a.good)} good, ${num(a.scrap)} scrap${a.rework ? `, ${num(a.rework)} waiting for rework` : ''}`, mend: a => `Rework: ${num(a.good)} came good, ${num(a.scrap)} scrap`, block: a => `Stopped: ${a.why}`, clear: () => 'Stop cleared', done: () => 'Finished', pass: () => 'Checked and passed', fail: a => `Sent back: ${a.why}`, reopen: () => 'Opened again', hours: a => `Hours: ${num(a.hours)}` };
 function waitHtml(data, stuck, plan) {
   const list = waiting(data).filter(x => !x.no), far = others(data), of = a => `${plan.orders.find(o => o.job === a.job)?.name || 'An order that is no longer in the plan'}, step ${a.step}`;
   return `${data.planAsOf ? `<p class="small">${mark('watch')}No connection. This is what was read ${esc(clock(data.planAsOf))}. You can go on reporting: it waits on this device and is checked when it is sent.</p>` : ''}
@@ -102,7 +103,7 @@ ${bare.length ? `<p class="small">No steps for ${bare.map(o => `<a href="#/job/$
   const redraw = focus => { if (location.hash !== here) return; draw(sub, kit, here); queueMicrotask(() => { const at = [focus || []].flat().map(q => document.querySelector(q)).find(Boolean); (at || document.querySelector('#page h1'))?.focus({ preventScroll: true }); at?.closest('.sw-row')?.scrollIntoView({ block: 'nearest' }); }); };
   const find = k => all.find(x => key(x) === k), btn = (what, k) => `[data-sw="${what}"][data-swat="${CSS.escape(k)}"]`;
   kit.refresh = async () => { await Promise.all([loadPlan(data, { keep: true }), kit.again(), readMethods(kit)]); redraw(); };
-  const TEXT = { start: 'Started', count: 'Count saved', mend: 'Rework saved', block: 'Stop reported', clear: 'Stop cleared', done: 'Step finished', pass: 'Step passed', fail: 'Step sent back', reopen: 'Step opened again' };
+  const TEXT = { start: 'Started', count: 'Count saved', mend: 'Rework saved', block: 'Stop reported', clear: 'Stop cleared', done: 'Step finished', pass: 'Step passed', fail: 'Step sent back', reopen: 'Step opened again', hours: 'Hours saved' };
   // A step's answer can come while the form at another is open: that form stays, with what is typed in it and the cursor where it was.
   const keepForm = () => {
     const was = document.getElementById('swForm'), typed = [...was.elements].filter(i => i.name).map(i => [i.name, i.value]), on = was.contains(document.activeElement) && document.activeElement.name;
@@ -134,6 +135,6 @@ ${bare.length ? `<p class="small">No steps for ${bare.map(o => `<a href="#/job/$
   const f = document.getElementById('swForm'); if (!f) return;
   document.getElementById('swCancel').onclick = () => { const { at: k, what } = form; form = null; redraw(btn(what, k)); };
   f.onsubmit = e => { e.preventDefault(); const x = find(form.at), what = form.what, v = n => f.elements[n].value.trim(), whole = n => /^\d+$/.test(v(n)) ? +v(n) : null, size = t => /^-?\d+([.,]\d+)?$/.test(t) ? +t.replace(',', '.') : null;
-    const more = { count: () => ({ good: whole('good'), scrap: whole('scrap'), rework: whole('rework') ?? -1 }), mend: () => ({ good: whole('good') ?? (v('good') ? null : 0), scrap: whole('scrap') ?? (v('scrap') ? null : 0) }), pass: () => ({ found: x.to.checks.map((c, k) => isLook(c) ? { yes: true, no: false }[v(`f${k}`)] ?? null : size(v(`f${k}`))) }) }[what] || (() => ({ why: v('why') }));
+    const more = { hours: () => ({ hours: size(v('hours')) }), count: () => ({ good: whole('good'), scrap: whole('scrap'), rework: whole('rework') ?? -1 }), mend: () => ({ good: whole('good') ?? (v('good') ? null : 0), scrap: whole('scrap') ?? (v('scrap') ? null : 0) }), pass: () => ({ found: x.to.checks.map((c, k) => isLook(c) ? { yes: true, no: false }[v(`f${k}`)] ?? null : size(v(`f${k}`))) }) }[what] || (() => ({ why: v('why') }));
     return busy(f.querySelector('[type=submit]'), () => send(x, what, more())); };
 }

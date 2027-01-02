@@ -14,6 +14,9 @@ const SETS = [
     return { closure: demoClosures({ station: demoParts(d)[1].route[0].station, today: todayOf() }) }; }],
   [['customer', 'contact', 'sent'], async d => (await import('./engine/customers.js')).demoCustomers({ now: Date.now() / 1000 })],
   [['cost', 'agreement', 'case'], async d => (await import('./engine/profit.js')).demoCosting({ factory: d.factory, end: end(d), robots: state.robots.map(r => ({ serial: r.serial, name: nameOf(r) })) })],
+  [['budget', 'invoice'], async d => {
+    const [{ demoMoney }, { demoStock }, { demoCosting }, { demoParts }] = await Promise.all([import('./engine/money-demo.js'), import('./engine/stock-demo.js'), import('./engine/profit.js'), import('./engine/demo-parts.js')]), orders = orderRows(), now = end(d);
+    return demoMoney({ jobs: d.settings.jobs || [], orders, parts: demoParts(d), purchases: demoStock({ factory: d.factory, orders, now, spares: d.settings.spares || [] }).purchase, months: demoCosting({ factory: d.factory, end: now }).cost, now }); }],
   [['approval'], async d => ({ approval: (await import('./engine/approvals-demo.js')).demoApprovals({ factory: d.factory, robots: [...new Set(d.hours.map(h => h.robot.serial))].map(serial => ({ serial, name: d.settings.robots?.[serial]?.name || serial })), jobs: d.settings.jobs || [], end: end(d) }) })],
   [['limit', 'escalation', 'routine', 'equipment'], async d => (await import('./engine/readers-demo.js')).demoRecords(d, end(d))],
   [['person', 'incident', 'assessment', 'tooling', 'life', 'acceptance'], async d => { const a = allRows(); return (await import('./engine/people.js')).demoRecords(d.factory, [...a.rows, ...a.machines].map(r => ({ id: r.id, name: r.name, kind: r.kind, href: r.href })), end(d)); }],
