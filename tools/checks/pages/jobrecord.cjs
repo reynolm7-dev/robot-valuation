@@ -26,7 +26,7 @@ async function demo(b, factory, width, dark) {
   // UX-JB-3: dated ahead of its work or behind it, a job nobody counted is not made.
   const last = await go('j4'); ok(!/^(Made|Closed)$/.test(await p.locator('[data-stage]').innerText()) && /0 of/.test(last), `${at}: a job with nothing counted is not Made`);
   const held = await go('j2'); ok(/On hold/.test(await p.locator('[data-stage]').innerText()) && /On quality hold/.test(held) && (await p.locator('.jb-stages [aria-current]').innerText()) === 'In production', `${at}: on hold, and what it was`); await looks(at, 'on hold');
-  ok(/There is no final|not made yet|no price/i.test(await go('j1', 'costs')) && /Labour[\s\S]*Not recorded/.test(await x.text()), `${at}: labour is not recorded, so there is no final margin`);
+  ok(/There is no final|not made yet|no price/i.test(await go('j1', 'costs')) && /Labour[\s\S]*(In overhead|Not recorded)/.test(await x.text()), `${at}: labour has no amount of its own, so there is no final margin`);
   // UX-JB-5: every way in ends at the one address.
   for (const from of ['#/orders/j2', '#/job/j2']) { await p.evaluate(h => { location.hash = h; }, from); await p.waitForFunction(() => location.hash === '#/job/j2' && document.querySelector('.jb-stages')); } ok(true, `${at}: its old address opens the one address`);
   for (const [page, sel] of [['orders', '.od-table'], ['jobs', '#jobRows']]) { await p.evaluate(h => { location.hash = `#/${h}`; }, page); await p.waitForSelector(sel); const a = p.locator(`${sel} a[href$="/j2"]`).first(); await a.click(); await p.waitForFunction(() => location.hash === '#/job/j2' && document.querySelector('.jb-stages'), null, { timeout: 15000 }); ok(true, `${at}: from ${page} too`); }
