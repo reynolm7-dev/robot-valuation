@@ -14,7 +14,7 @@ import { AREAS as NAMES } from './engine/steps.js';
 const AREAS = [
   ['readers', () => import('./needs-readers.js')], ['orders', () => import('./needs-orders.js')], ['flow', () => import('./needs-flow.js')],
   ['stock', () => import('./needs-stock.js')], ['approvals', () => import('./needs-approvals.js')], ['people', () => import('./needs-people.js')],
-  ['profit', () => import('./needs-profit.js')], ['quality', () => import('./needs-quality.js')], ['quotes', () => import('./needs-quotes.js'), 'orders'],
+  ['profit', () => import('./needs-profit.js')], ['money', () => import('./needs-money.js'), 'profit'], ['quality', () => import('./needs-quality.js')], ['quotes', () => import('./needs-quotes.js'), 'orders'],
   ['drawings', () => import('./needs-drawings.js'), 'orders'], ['stepwork', () => import('./needs-stepwork.js'), 'orders'],
 ];
 let here = { data: null, areas: [], asked: [] };

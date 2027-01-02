@@ -9,13 +9,16 @@ import { siteInbox, pressStep } from './command.js';
 import { stepHtml } from './work-page.js';
 import { loadRecords, recordsOf } from './records.js';
 import { loadDrawings } from './drawings.js';
-import { loadQuote } from './quotes.js';
-import { KINDS as MONEY, load as prices, figures } from './needs-profit.js';
+import { loadQuote, start } from './quotes.js';
+import { load as prices, figures } from './needs-profit.js';
+import { KINDS as MONEY, budgetHref, plannedFor } from './needs-money.js';
 import { canPlan } from './plans.js';
 import { orderSteps, nameAt } from './stepwork-text.js';
 import { nextStep, mayApprove, COSTS_FOR } from './limit.js';
 import { findItem } from './engine/inbox.js';
-import { STAGES, stageOf, batchesOf, costRows } from './engine/jobrecord.js';
+import { STAGES, stageOf, batchesOf } from './engine/jobrecord.js';
+import { fiveFigures, committedOf, lostAt, lesson } from './engine/jobmoney.js';
+import { euroOf } from './engine/invoice.js';
 import { stepsOf, planWith } from './engine/stepwork.js';
 import { stillHeld } from './engine/reserve.js';
 import { approvedFor } from './engine/drawing.js';
@@ -168,21 +171,37 @@ ${checks.list.length ? table(['Checked', 'Batch', '#Good', '#Scrap', '#To rework
 <h2>Certificates</h2><p>No certificate is tied to one job yet. <a href="#/quality/certificates">See the factory's certificates</a></p>`);
 }
 
+// Five answers side by side, by kind of cost, each with where it comes from and its date. They are never added together: what is committed is not spent yet, and
+// what was planned is not what it took.
 function costs(X, frame) {
-  const { job, quote, p } = X, no = priced(X), noQuote = quote.why === 'unread' ? UNREAD : '<span class="muted">No quote</span>';
+  const { job, quote, p } = X, no = priced(X), W = figures(), none = (v, t) => v == null ? `<span class="muted">${t}</span>` : euro(v);
   if (no) return frame(no);
   if (X.g.rec.noMoney) return frame('<p>Costs could not be read just now. Reload to try again.</p>');
-  const o = figures().orders.find(k => k.id === job.id), over = X.stage.at >= 6, short = over && p.made < +job.qty;
-  const price = o?.price != null ? o.price * (short ? p.made : +job.qty) : null, R = costRows({ quote: quote.body || null, cost: o?.cost == null ? null : o, price, over }), cell = (v, f = euro) => v == null ? NONE : f(v);
-  const why = !over ? 'It is not made yet, so what is left of its price is not final.' : price == null ? o?.noPrice ? 'Its price is on a quote that could not be read just now.' : 'It has no price, so there is nothing to compare its costs with.' : R.lacking.length ? `There is no final margin, because ${andList(R.lacking.map(l => l.toLowerCase()))} ${s(R.lacking.length, 'is', 'are')} not recorded.` : o?.cost == null ? o?.why || 'Its costs can\'t be worked out.' : '';
+  const o = W.orders.find(k => k.id === job.id), over = X.stage.at >= 6, short = over && p.made < +job.qty, price = o?.price != null ? o.price * (short ? p.made : +job.qty) : null, has = k => recordsOf(state.data, k), day = t => esc(dayOf(t));
+  const budget = has('budget').find(b => b.id === `job.${job.id}`), agreed = budget?.state === 'approved' ? budget : null, planned = X.plan === null ? null : plannedFor(job, X.inPlan, W), com = committedOf(job.id, has('purchase'), (X.part?.material || []).map(m => m.item)), invoices = has('invoice'), sold = invoices.filter(x => x.way === 'out' && x.job === job.id);
+  const R = fiveFigures({ quote: quote.body || null, budget: agreed?.lines || null, planned, committed: com, cost: o?.cost == null ? null : o, price, over }), T = R.totals, lost = lostAt(job.id, X.plan?.work, X.part, has('item')), learn = lesson(R.rows, over);
+  const why = !over ? 'It is not made yet, so what is left of its price is not final.' : price == null ? o?.noPrice ? 'Its price is on a quote that could not be read just now.' : 'It has no price, so there is nothing to compare its costs with.' : R.lacking.length ? `There is no final margin, because ${andList(R.lacking.map(l => l.toLowerCase()))} ${s(R.lacking.length, 'is', 'are')} not recorded.` : o?.cost == null ? o?.why || 'Its cost could not be worked out.' : '';
+  const quotedAt = quote.q?.events?.find(e => e.state === 'accepted')?.at, mixed = R.rows.some(r => r.kind === 'labour' && r.actual == null) && R.rows.some(r => r.kind === 'overhead' && r.actual != null), bad = R.over.find(x => !x.kind) || R.over[0];
+  // A column with nothing in it is left out of the table, and the list under it says why there is none.
+  const cols = [['Quoted', quote.body, r => none(r.quoted, r.asked ? 'Not recorded' : 'Not in it'), none(T.quoted, 'Not complete')], ['Budget', agreed, r => none(r.budget, 'Not in it'), none(T.budget, '')], ['Planned', planned, r => none(r.planned, 'Not known'), none(T.planned, 'Not complete')],
+    ['Committed', com.orders.length, r => r.kind === 'material' ? none(com.eur, 'No price on it') : '<span class="muted">None</span>', none(T.committed, 'Not known')], ['Actual', true, r => r.actual == null && r.known ? `At least ${euro(r.known)}` : none(r.actual, r.kind === 'labour' && mixed ? 'In overhead' : 'Not recorded'), T.actual == null && T.known ? `At least ${euro(T.known)}` : none(T.actual, 'Not complete')]].filter(c => c[1]);
+  const from = [['Quoted', quote.body ? `<a href="#/orders/quotes/${enc(job.quote.id)}">Quote ${num(job.quote.number)}, version ${num(job.quote.version)}</a>, accepted${quotedAt ? ` ${day(quotedAt)}` : ''}` : quote.why === 'unread' ? 'The quote could not be read just now' : 'It came from no quote'],
+    ['Budget', agreed ? `<a href="${budgetHref(budget.id)}">Version ${num(budget.n)}</a>, approved by ${esc(budget.approvedBy)}, ${day(budget.approvedAt)}${budget.next ? '. A new version waits for a yes' : ''}` : budget ? `<a href="${budgetHref(budget.id)}">One waits for a yes</a>` : `None yet. <a href="${budgetHref(`job.${job.id}`)}">Write one</a>`],
+    ['Planned', planned ? `Version ${num(X.latest.version)} of the <a href="${link(job.id, 'planning')}">released plan</a>${X.latest.at ? `, ${day(X.latest.at)}` : ''}: its minutes and recipe at your rates now` : X.plan === null ? 'The released plan could not be read just now' : X.inPlan ? 'Its part is not kept in Flow, so its recipe is not known' : 'It is in no released plan'],
+    ['Committed', `${com.orders.length ? com.orders.map(q => `<a href="#/stock/buying">${esc(q.name)}</a> ordered from ${esc(q.supplier || 'a supplier')}, still to come`).join('. ') : 'Nothing ordered for this job is still to come'}${com.loose ? `. ${num(com.loose)} open ${s(com.loose, 'order', 'orders')} for its material ${s(com.loose, 'names', 'name')} no job, so ${s(com.loose, 'it is', 'they are')} not here` : ''}`],
+    ['Actual', o?.cost == null ? esc(o?.why || 'Its cost could not be worked out') : `Readings and records up to ${day(o.to || W.end)}, for the ${num(o.made)} parts costed so far. <a href="#/profit/order/${enc(job.id)}">How each is worked out</a>`]];
   frame(`<p class="jb-margin">${R.left == null ? esc(why) : `${euro(R.left)} is left of its price, ${Math.round(R.left / price * 100)}%.${R.small.length ? ` Not counted, as small in the quote: ${esc(andList(R.small).toLowerCase())}.` : ''}`}</p>
-${quote.why === 'unread' ? '<p>The quote could not be read just now, so what was quoted is not shown.</p>' : ''}
-${table(['Cost', '#Quoted', '#Actual', '#Difference'], [...R.rows.map(r => [`<b>${esc(r.label)}</b>${r.working.length ? `<span class="small muted od-sub">${esc(r.working.join(' '))}</span>` : ''}`, r.quoted == null && !r.asked ? '<span class="muted">Not in the quote</span>' : quote.body ? cell(r.quoted) : noQuote, cell(r.actual), r.diff == null ? '<span class="muted">Not known</span>' : r.diff === 0 ? 'None' : `${euro(Math.abs(r.diff))} ${r.diff > 0 ? 'more' : 'less'}`]),
-    ['<b>All costs</b>', quote.body ? cell(R.quoted) : noQuote, R.actual == null ? '<span class="muted">Not complete</span>' : euro(R.actual), ''],
-    ['<b>Price</b>', quote.body && quote.body.each != null ? euro(quote.body.each * quote.body.qty / 100) : noQuote, price == null && o?.noPrice ? UNREAD : cell(price), '']])}
+${bad ? `<p class="small">${mark('watch')} ${bad.kind ? `${esc(R.rows.find(r => r.kind === bad.kind).label)} is` : 'It is'} ${euro(bad.by / 100)} over its budget. <a href="${budgetHref(budget.id)}">See the budget</a></p>` : ''}${quote.why === 'unread' ? '<p>The quote could not be read just now, so what was quoted is not shown.</p>' : ''}
+${table(['Cost', ...cols.map(c => `#${c[0]}`)], [...R.rows.map(r => [`<b>${esc(r.label)}</b>`, ...cols.map(c => c[2](r))]), ['<b>All costs</b>', ...cols.map(c => c[3])]])}
+<p class="jb-price"><b>Its price:</b> ${price == null ? o?.noPrice ? 'could not be read' : 'none' : `${euro(price)}${short ? `, for the ${num(p.made)} made` : ''}`}.</p>
+<p class="small muted">${cols.length > 1 ? 'Each column answers its own question, so they are never added together. ' : ''}${com.orders.length ? 'Goods leave Committed as they come, and are an actual cost once they are used. ' : ''}A cost nobody recorded says so and is not 0.${mixed ? ' Nobody has typed hours at its steps, so its share of the wages is in overhead.' : ''}</p>
+<h2>Where each comes from</h2>${facts(from).replace('od-facts', 'od-facts jb-from')}
 ${o?.missing?.length ? `<h2>Not counted</h2><ul>${o.missing.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
-<p class="small muted">Actual costs are for the ${num(o?.made ?? p.made)} parts costed so far. Overhead is wages, rent and the factory's other costs, shared out by the hour. Nobody records their own hours on a job, so labour has no actual. Nothing here is an amount ordered, budgeted or planned: those aren't kept for a job yet.</p>
-<p><a href="#/profit/order/${enc(job.id)}">See how each cost is worked out in Profit</a></p>`);
+<h2>Scrap and rework</h2><p>${lost ? `${num(lost.scrap)} scrapped, ${num(lost.waiting)} waiting for rework and ${num(lost.mended)} put right, as reported at its steps.${lost.scrap ? ` ${lost.eur == null ? 'What the scrap cost in material is not known.' : `The material in the scrap cost ${euro(lost.eur)}. It is a part of the costs above, not added to them.`}` : ''}` : 'Nothing is reported at its steps, so scrap and rework are not known.'}</p>
+<h2>Invoices to the customer</h2><p>${sold.length ? `${sold.map(x => `<a href="#/profit/invoices/${enc(x.id)}">${esc(x.number)}</a>, ${euro(euroOf(x))}, ${x.paid ? 'paid' : 'not paid yet'}`).join('. ')}.${price != null ? ` ${euro(sold.reduce((n, x) => n + euroOf(x), 0))} of its ${euro(price)} price is invoiced.` : ''} ` : 'None yet. '}<a href="#/profit/invoices/${enc(`new.job.${job.id}`)}">Add an invoice</a></p>
+${over ? `<h2>For the next quote</h2><p>${learn ? `${esc(learn.label)} ${/ and /.test(learn.label) ? 'were' : 'was'} furthest from the quote${R.rows.some(r => r.quoted != null && r.actual == null && !(r.kind === 'labour' && mixed)) ? ', of what is recorded in full' : ''}: ${euro(learn.actual)} against ${euro(learn.quoted)}, ${euro(Math.abs(learn.diff))} ${learn.diff > 0 ? 'more' : 'less'}.` : quote.body ? 'Nothing that was quoted and recorded came out different.' : 'It came from no quote, so there is nothing to compare.'}</p><p><button type="button" class="secondary jb-edit" id="jobAgain">Write a new quote from this job</button></p>` : ''}`);
+  const again = $('jobAgain'); if (again) again.onclick = () => { const each = o?.cost != null && o.made ? o.cost / o.made : null;
+    Object.assign(start, { customer: job.customer || null, name: job.name, qty: job.qty, terms: [`Made before as ${job.name}${job.ref ? `, order ${job.ref}` : ''}.`, each != null && `The costs counted came to ${euro(each)} each${o.missing.length ? ', with some not counted' : ''}.`, learn && `${learn.label} ${/ and /.test(learn.label) ? 'were' : 'was'} ${euro(Math.abs(learn.diff))} ${learn.diff > 0 ? 'more' : 'less'} than quoted.`].filter(Boolean).join(' ') }); location.hash = '#/orders/quotes/new'; };
 }
 function history(X, frame) {
   const { job } = X;

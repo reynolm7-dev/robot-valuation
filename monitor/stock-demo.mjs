@@ -69,7 +69,7 @@ export function demoStock({ factory, orders = [], now, spares = [] }) {
     po('st-po-ask', 1, askId, askQty, 'draft', { why: 'Below the minimum.', askedBy: 'You', version: 1 }),
     po('st-po-part', 8, F.items[5].id, 40, 'ordered', { expected: date(-2), promised: date(-2), received: 34, aside: 6, receivedOn: date(-2), version: 1 }),
     po('st-po-new', 6, idOf(done), 60, 'ordered', { expected: date(0), promised: date(0), waiting: 60, version: 1 }),
-    po('st-po-way', 4, idOf(later), Math.ceil(need(later) * 0.5), 'ordered', { expected: date(1) }),
+    po('st-po-way', 4, idOf(later), Math.ceil(need(later) * 0.5), 'ordered', { expected: date(1), job: orderId(later) }),
     po('st-po-got', 16, idOf(next), Math.round(need(next) * 0.5) || 100, 'received', { expected: date(-9), receivedOn: date(-9) }),
     po('st-po-late', 24, idOf(running), Math.round(need(running) * 0.8) || 500, 'received', { expected: date(-12), receivedOn: date(-9) }),
   ];

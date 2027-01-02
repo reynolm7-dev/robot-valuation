@@ -39,8 +39,9 @@ alter table public.monitor_step_reports add column if not exists mended int not 
 alter table public.monitor_step_reports add column if not exists method text check (length(method) <= 80);
 alter table public.monitor_step_reports add column if not exists found jsonb;
 alter table public.monitor_step_reports add column if not exists made timestamptz;
+alter table public.monitor_step_reports add column if not exists hours numeric(8, 2) check (hours > 0 and hours <= 100000);   -- people's hours at the step so far, all of them together
 alter table public.monitor_step_reports drop constraint if exists monitor_step_reports_what_check, drop constraint if exists monitor_step_reports_state_check, drop constraint if exists monitor_step_reports_check;
-alter table public.monitor_step_reports add constraint monitor_step_reports_what_check check (what in ('start', 'count', 'mend', 'block', 'clear', 'done', 'pass', 'fail', 'reopen')),
+alter table public.monitor_step_reports add constraint monitor_step_reports_what_check check (what in ('start', 'count', 'mend', 'block', 'clear', 'done', 'pass', 'fail', 'reopen', 'hours')),
   add constraint monitor_step_reports_state_check check (state in ('waiting', 'going', 'blocked', 'checking', 'done')),
   add constraint monitor_step_reports_check check (state <> 'blocked' or why is not null);   -- one sent back says why too, until it is finished
 create index if not exists monitor_step_reports_at on public.monitor_step_reports (site_id, at desc);
@@ -57,6 +58,7 @@ declare
   v_scrap int := case when jsonb_typeof(p_ask -> 'scrap') = 'number' and (p_ask ->> 'scrap')::numeric between 0 and 1000000 and (p_ask ->> 'scrap')::numeric % 1 = 0 then (p_ask ->> 'scrap')::numeric::int end;
   v_kept public.monitor_step_reports; v_now public.monitor_step_reports; v_before public.monitor_step_reports; v_after public.monitor_step_reports; v_version int; v_orders jsonb; v_order jsonb; v_no text; v_left int;
   v_rework int := case when jsonb_typeof(p_ask -> 'rework') = 'number' and (p_ask ->> 'rework')::numeric between 0 and 1000000 and (p_ask ->> 'rework')::numeric % 1 = 0 then (p_ask ->> 'rework')::numeric::int end;
+  v_hours numeric := case when jsonb_typeof(p_ask -> 'hours') = 'number' and (p_ask ->> 'hours')::numeric > 0 and (p_ask ->> 'hours')::numeric <= 100000 and (p_ask ->> 'hours')::numeric % 0.01 = 0 then (p_ask ->> 'hours')::numeric end;
   v_to jsonb; v_found jsonb; v_taken int; v_before_good int; v_after_taken int;
   v_made timestamptz := case when jsonb_typeof(p_ask -> 'made') = 'number' and (p_ask ->> 'made')::numeric between 0 and extract(epoch from clock_timestamp()) then to_timestamp(floor((p_ask ->> 'made')::numeric)::double precision) end;
 begin
@@ -78,7 +80,7 @@ begin
   if not exists (select 1 from public.monitor_sites s, public.monitor_open_jobs(s.settings) j where s.id = p_site and j.id = v_job) then
     raise exception '% is no longer open', v_order ->> 'name' using errcode = '22023'; end if;
   if v_step is null or v_order -> 'steps' -> (v_step - 1) is null then raise exception 'that step is not in the plan' using errcode = '22023'; end if;
-  if v_what is null or v_what not in ('start', 'count', 'mend', 'block', 'clear', 'done', 'pass', 'fail', 'reopen') then raise exception 'that is not something a step can be told' using errcode = '22023'; end if;
+  if v_what is null or v_what not in ('start', 'count', 'mend', 'block', 'clear', 'done', 'pass', 'fail', 'reopen', 'hours') then raise exception 'that is not something a step can be told' using errcode = '22023'; end if;
   if v_made < now() - interval '7 days' then raise exception 'this was reported more than 7 days ago: look at the step and report it again' using errcode = '22023'; end if;
   v_no := case when v_what <> 'block' then public.monitor_order_hold(p_site, v_job) end;
   if v_no is not null then raise exception '% is %. Only a stop can be reported until the hold is cleared', v_order ->> 'name', v_no using errcode = '22023'; end if;
@@ -112,6 +114,11 @@ begin
       v_found := jsonb_build_object('values', p_ask -> 'found', 'finished', v_now.who); v_now.state := 'done'; v_now.why := null;
     end if;
   elsif v_now.state = 'checking' then v_no := 'this step waits for its check: pass it or send it back';
+  elsif v_what = 'hours' then
+    if v_now.began is null then v_no := 'start this step first';
+    elsif v_hours is null then v_no := 'say the hours spent at this step so far, above 0, to two decimals at most';
+    elsif v_hours = v_now.hours then v_no := 'those are the hours already kept'; end if;
+    v_now.hours := v_hours;
   elsif v_what = 'start' then
     if v_now.began is not null then v_no := 'this step has already begun';
     elsif v_now.state = 'blocked' then v_no := 'clear what is stopping it first';
@@ -149,8 +156,8 @@ begin
     v_now.state := case when jsonb_array_length(coalesce(v_to -> 'checks', '[]')) > 0 then 'checking' else 'done' end; v_now.why := null;
   end if;
   if v_no is not null then raise exception '%', v_no using errcode = '22023'; end if;
-  insert into public.monitor_step_reports (site_id, id, job, step, n, version, what, state, good, scrap, rework, mended, why, began, method, found, made, who, user_id)
-  values (p_site, p_ask ->> 'id', v_job, v_step, v_now.n + 1, v_version, v_what, v_now.state, v_now.good, v_now.scrap, v_now.rework, v_now.mended, v_now.why, v_now.began, v_to ->> 'id', v_found, v_made, public.monitor_member_name(), auth.uid());
+  insert into public.monitor_step_reports (site_id, id, job, step, n, version, what, state, good, scrap, rework, mended, why, began, method, found, made, hours, who, user_id)
+  values (p_site, p_ask ->> 'id', v_job, v_step, v_now.n + 1, v_version, v_what, v_now.state, v_now.good, v_now.scrap, v_now.rework, v_now.mended, v_now.why, v_now.began, v_to ->> 'id', v_found, v_made, v_now.hours, public.monitor_member_name(), auth.uid());
 exception when lock_not_available then
   raise exception 'the plan did not answer, so nothing was kept: try again' using errcode = '55P03';
 end $$;
@@ -162,7 +169,7 @@ create or replace function public.monitor_list_steps(p_site uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform public.monitor_plan_gate(p_site);
-  return coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'job', r.job, 'step', r.step, 'n', r.n, 'version', r.version, 'what', r.what, 'state', r.state, 'good', r.good, 'scrap', r.scrap, 'rework', r.rework, 'mended', r.mended, 'why', r.why, 'method', r.method, 'found', r.found, 'made', floor(extract(epoch from r.made))::bigint,
+  return coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'job', r.job, 'step', r.step, 'n', r.n, 'version', r.version, 'what', r.what, 'state', r.state, 'good', r.good, 'scrap', r.scrap, 'rework', r.rework, 'mended', r.mended, 'why', r.why, 'method', r.method, 'found', r.found, 'hours', r.hours, 'made', floor(extract(epoch from r.made))::bigint,
       'began', floor(extract(epoch from r.began))::bigint, 'by', r.who, 'at', floor(extract(epoch from r.at))::bigint) order by r.at desc, r.n desc)
     from (select x.*, row_number() over (partition by x.job, x.step order by x.n desc) as nth, row_number() over (order by x.at desc, x.n desc) as k from public.monitor_step_reports x where x.site_id = p_site) r
     where r.nth = 1 or r.k <= 300), '[]');

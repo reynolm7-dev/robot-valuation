@@ -255,6 +255,10 @@ begin
   if tg_op <> 'DELETE' and v_kind = 'method' and new.body ->> 'state' in ('approved', 'withdrawn') then
     perform public.monitor_team_allow(v_site, array['owner', 'manager']);
   end if;
+  -- A budget: the yes to a draft, or to a new version, is a yes to the whole of it.
+  if tg_op <> 'DELETE' and v_kind = 'budget' and auth.uid() is not null and new.body ->> 'state' = 'approved' and (tg_op = 'INSERT' or (old.body -> 'state', old.body -> 'n') is distinct from (new.body -> 'state', new.body -> 'n')) then
+    v_yes := true; v_eur := public.monitor_budget_total(new.body -> 'lines') / 100;
+  end if;
   if v_yes and public.monitor_role(v_site) = 'manager' then
     select m.approve_limit into v_limit from public.monitor_site_members m where m.site_id = v_site and m.user_id = auth.uid();
     if v_limit is not null then
@@ -302,9 +306,9 @@ revoke all on function public.monitor_keep_costs() from public, anon, authentica
 drop trigger if exists monitor_keep_costs on public.monitor_records;
 drop trigger if exists monitor_keep_costs_gone on public.monitor_records;
 create trigger monitor_keep_costs before insert or update of body on public.monitor_records
-  for each row when (new.kind in ('part', 'cost', 'agreement', 'case', 'offer')) execute function public.monitor_keep_costs();
+  for each row when (new.kind in ('part', 'cost', 'agreement', 'case', 'offer', 'budget', 'invoice')) execute function public.monitor_keep_costs();
 create trigger monitor_keep_costs_gone before delete on public.monitor_records
-  for each row when (old.kind in ('part', 'cost', 'agreement', 'case', 'offer')) execute function public.monitor_keep_costs();
+  for each row when (old.kind in ('part', 'cost', 'agreement', 'case', 'offer', 'budget', 'invoice')) execute function public.monitor_keep_costs();
 
 -- The register of machines: viewers change none of it. Every change to a link or a place changes its machine's row too.
 create or replace function public.monitor_team_machines() returns trigger

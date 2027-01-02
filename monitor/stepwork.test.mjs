@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { report, nowOf, stepsOf, attention, keptSteps, lastSteps, planWith } from './stepwork.mjs';
+import { report, nowOf, stepsOf, attention, keptSteps, lastSteps, planWith, beganAt } from './stepwork.mjs';
 import { draftPlan, release } from './reserve.mjs';
 
 const steps = [{ station: 'lathe', minutes: 1, note: 'Turn', place: 'Lathe' }, { station: 'mill', minutes: null, note: 'Mill', place: 'Mill' }];
@@ -156,4 +156,18 @@ test('a finished step that waits for its check is in the inbox', () => {
   const order = { job: 'a', name: 'A', qty: 5, steps: [{ station: 'L', place: 'Lathe' }] }, work = [{ job: 'a', step: 1, n: 3, state: 'checking', good: 5, scrap: 0, began: 1, by: 'Ann', at: 2 }];
   const [x] = attention({ jobs: [{ id: 'a' }], plans: [{ version: 1, orders: [order] }], work });
   assert.deepEqual([x.id, x.title, x.fact], ['stepwork:check:a:1:3', 'A finished step waits for its check', 'Step 1, at Lathe. Finished by Ann.']);
+});
+test('hours spent at a step are a total so far, kept apart from its counts', () => {
+  const s = { jobs: [{ id: 'a', name: 'A' }], plans: [{ version: 1, orders: [{ job: 'a', name: 'A', part: 'p', steps: [{ station: 'r' }] }] }], work: [], holds: [], inspections: [], methods: [] }, me = { by: 'Ann', at: 10 };
+  const go = (what, more = {}) => { s.work = report(s, { id: `h${s.work.length}`, job: 'a', step: 1, version: 1, n: s.work.length, what, ...more }, me); return s.work[0]; };
+  assert.throws(() => go('hours', { hours: 2 }), /start this step first/); assert.equal(go('start').hours, null);
+  for (const hours of [0, -1, '2', null, 1.234, 100001]) assert.throws(() => go('hours', { hours }), /say the hours spent at this step so far/);
+  assert.deepEqual([go('hours', { hours: 2.25 }).hours, s.work[0].state, s.work[0].good], [2.25, 'going', 0]);
+  assert.throws(() => go('hours', { hours: 2.25 }), /already kept/);
+  assert.equal(go('count', { good: 3, scrap: 0 }).hours, 2.25, 'they stay on the next report'); go('done'); assert.throws(() => go('hours', { hours: 3 }), /finished: open it again/);
+});
+
+test('when people say an order began: the earliest start at any of its steps', () => {
+  const work = [{ job: 'a', step: 2, n: 1, began: 900 }, { job: 'a', step: 1, n: 1, began: 500 }, { job: 'a', step: 1, n: 2, began: 500 }, { job: 'a', step: 3, n: 1, began: null }, { job: 'b', step: 1, n: 1, began: 100 }];
+  assert.equal(beganAt(work, 'a'), 500); assert.equal(beganAt(work, 'c'), null); assert.equal(beganAt(null, 'a'), null);
 });

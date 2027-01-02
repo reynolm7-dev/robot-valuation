@@ -542,6 +542,24 @@ connection goes, and handovers don't wait on a device. Checking your own step is
 One real operation in a real factory has not been tried. On the live database since 2 January 2027; on a real site it shows once record keeping
 is switched on.
 
+## Slice 26: money (2 January 2027)
+
+Source: plan 07, version 1.0.
+
+| What | Component | Test | Status |
+|---|---|---|---|
+| Quoted, budget, planned, committed and actual cost side by side for a job, by kind, each with its source and date, never added together | `monitor/jobmoney.mjs`, `site/app/job-page.js` | `monitor/jobmoney.test.mjs`, `tools/checks/pages/money.cjs`, `tools/checks/real-db.cjs` | Verified on a test database and in the demos |
+| A budget for a job or a month in versions; an approved one never changes; over budget goes in the inbox | `monitor/budget.mjs`, `supabase/money.sql`, `site/app/budget-page.js` | `monitor/budget.test.mjs`, `supabase/tests/money.test.sql`, `money-same.mjs`, `money.cjs` | Verified on a test database and in the demos |
+| Invoice references; a supplier's is compared with what came | `monitor/invoice.mjs`, `site/app/invoice-page.js` | `monitor/invoice.test.mjs`, the same | Verified on a test database and in the demos |
+| People's hours at a step give a job its labour cost, with no wages counted twice | `monitor/stepwork.mjs`, `monitor/profit.mjs` | `monitor/stepwork.test.mjs`, `jobmoney.test.mjs`, `real-db.cjs` | Verified |
+| Only owners and managers are sent budgets and invoices | `supabase/records.sql`, `money.sql` | `money.test.sql`, `real-db.cjs`, `tools/checks/pages/roles.cjs` | Verified on a test database |
+| One bracket job quoted, budgeted, bought for, made and invoiced, checked against sums by hand | all of the above | `jobmoney.test.mjs`, `real-db.cjs` | Verified, on made-up data |
+
+Gaps: no cash forecast, no work in progress value, no second company in one account, no link to accounting software, no capital proposals. VAT is typed
+and not checked. Halberd sends no invoice and takes no payment. Machines that send no readings have no cost, so a job through one has no complete
+actual cost. An invoice that covers several orders has to be entered against one. On the live database since 2 January 2027; on a
+real site it shows once record keeping is switched on.
+
 ## Next step
 
 1. Five people who have not seen Halberd try the Overview (UX-OV-5).

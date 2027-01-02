@@ -50,6 +50,7 @@
 - [[stock]]
 - [[buying]]
 - [[running]]
+- [[money]]
 - [[people]]
 - [[profit]]
 - [[flow]]

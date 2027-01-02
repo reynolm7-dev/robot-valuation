@@ -3802,6 +3802,9 @@ p.tm-code { font-size: var(--fs-h3); overflow-wrap: anywhere; user-select: all; 
 .cu-people p, .cu-past p { margin: 0 }
 /* The job record. On a phone its tabs are a list under the overview, and a line back to it. */
 .jb-margin { font-weight: 600 }
+.jb-price { margin-top: 12px }
+.jb-from { max-width: 680px }
+.jb-from dd { font-weight: 400; text-align: left }
 .jst.held { color: var(--ink) }
 .jb-stages { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 16px; padding: 0; color: var(--ink-muted) }
 .jb-stages li[aria-current] { color: var(--ink); font-weight: 600; box-shadow: 0 2px 0 var(--accent) }

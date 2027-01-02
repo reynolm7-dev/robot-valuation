@@ -48,7 +48,7 @@ begin
   -- Once the roles are on (team.sql), prices and the factory's costs go to an owner and a manager only.
   if to_regprocedure('public.monitor_sees_costs(uuid)') is not null then execute 'select public.monitor_sees_costs($1)' into v_costs using p_site; end if;
   return query select r.kind, r.id, case when r.kind = 'part' and v_costs is not true then r.body - 'price' when r.kind = 'purchase' and v_costs is not true then r.body - 'offer' - 'chose' else r.body end, r.rev, r.who, extract(epoch from r.at)::bigint
-    from public.monitor_records r where r.site_id = p_site and r.kind = any(p_kinds) and (v_costs or r.kind not in ('cost', 'agreement', 'case', 'offer')) order by r.at desc, r.id;
+    from public.monitor_records r where r.site_id = p_site and r.kind = any(p_kinds) and (v_costs or r.kind not in ('cost', 'agreement', 'case', 'offer', 'budget', 'invoice')) order by r.at desc, r.id;
 end $$;
 revoke all on function public.monitor_list_records(uuid, text[]) from public, anon;
 grant execute on function public.monitor_list_records(uuid, text[]) to authenticated;

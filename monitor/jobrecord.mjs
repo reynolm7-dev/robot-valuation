@@ -22,20 +22,21 @@ export function batchesOf(id, inspections = [], moves = []) {
 const cents = v => Math.round(v * 100) / 100, sum = l => cents(l.reduce((n, v) => n + v, 0));
 const USUAL = ['material', 'machine', 'labour', 'overhead'];
 // Which row a cost of engine/profit.js is, and which row each of its gaps leaves without an actual.
-const ROW = { material: k => k === 'material', machine: k => k.startsWith('robot:'), overhead: k => k === 'factory' };
-const GAP = { material: /^Material/, machine: /^(Robot costs|Machine time|No reading)/ };
+const bill = kind => k => k === `bill:${kind}`, ROW = { material: k => k === 'material', machine: k => k.startsWith('robot:'), labour: k => k === 'labour', overhead: k => k === 'factory', outside: bill('outside'), tooling: bill('tooling'), delivery: bill('delivery'), other: bill('other') };
+const GAP = { material: /^Material/, machine: /^(Robot costs|Machine time|No reading)/, labour: /^Labour/ };
 const gapOf = m => Object.keys(GAP).find(k => GAP[k].test(m)) || 'overhead';
 // Quoted beside actual, a row for each kind of cost. quote: the version that was accepted, or null. cost: one of costOrders()'s answers, or
 // null when it can't be worked out. price: euros for the whole job. over: it is made, so its costs are all in.
 // left is the price less the actual costs. It is null, with the rows in `lacking`, until every large row has an actual; `small` names the rest.
 // A row is large at a tenth of what was quoted, or when nobody knows what it was quoted at.
-export function costRows({ quote = null, cost = null, price = null, over = false }) {
-  const gaps = new Set((cost?.missing || []).map(gapOf)), kinds = Object.keys(KINDS).filter(k => USUAL.includes(k) || quote?.lines.some(l => l.kind === k));
+// also: kinds that have a row though neither side names them (a budget's, say).
+export function costRows({ quote = null, cost = null, price = null, over = false, also = [] }) {
+  const gaps = new Set((cost?.missing || []).map(gapOf)), kinds = Object.keys(KINDS).filter(k => USUAL.includes(k) || also.includes(k) || quote?.lines.some(l => l.kind === k) || cost?.lines.some(l => ROW[k]?.(l.key)));
   const quotedAt = k => { const l = quote?.lines.filter(x => x.kind === k) || []; return !l.length || l.some(x => !counts(quote, x)) ? null : sum(l.map(x => x.cents / 100)); };
   const rows = kinds.map(kind => {
-    const asked = !quote || quote.lines.some(l => l.kind === kind), quoted = quotedAt(kind), lines = (cost?.lines || []).filter(l => ROW[kind]?.(l.key));
+    const asked = quote ? quote.lines.some(l => l.kind === kind) : USUAL.includes(kind), quoted = quotedAt(kind), lines = (cost?.lines || []).filter(l => ROW[kind]?.(l.key));
     const actual = lines.length && !gaps.has(kind) ? sum(lines.map(l => l.eur)) : null;
-    return { kind, label: KINDS[kind], asked, quoted, actual, diff: quoted == null || actual == null ? null : cents(actual - quoted), working: lines.map(l => l.working).filter(Boolean) };
+    return { kind, label: KINDS[kind], asked, quoted, actual, known: lines.length ? sum(lines.map(l => l.eur)) : null, diff: quoted == null || actual == null ? null : cents(actual - quoted), working: lines.map(l => l.working).filter(Boolean) };
   });
   const known = sum(rows.map(r => r.quoted || 0)), without = rows.filter(r => r.actual == null && r.asked);
   const large = r => r.quoted == null || (r.quoted > 0 && r.quoted >= known / 10), lacking = without.filter(large).map(r => r.label), small = without.filter(r => !large(r) && r.quoted > 0).map(r => r.label);

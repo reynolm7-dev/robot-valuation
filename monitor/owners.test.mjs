@@ -21,7 +21,7 @@ const KINDS = {
   '04': ['part', 'closure'],
   '05': ['inspection', 'measure', 'inspection-plan', 'hold', 'certificate', 'acceptance', 'assessment', 'incident', 'instruction', 'tooling', 'life', 'method', 'handover'],
   '06': ['item', 'stock-move', 'purchase', 'supplier', 'offer', 'receipt'],
-  '07': ['cost', 'agreement', 'case', 'customer', 'contact', 'sent'],
+  '07': ['cost', 'agreement', 'case', 'customer', 'contact', 'sent', 'budget', 'invoice'],
   '08': ['person'],
   'the owner of what is approved': ['approval'],
 };
