@@ -33,14 +33,16 @@ async function check(p, label) {
     if (ONLY && ONLY !== `${vp}-${theme}`) continue;
     const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: vp === 'phone', hasTouch: vp === 'phone' });
     await ctx.addInitScript(t => { try { localStorage.setItem('assay-theme', t); } catch (e) {} window.print = () => {}; }, theme);
-    const p = await ctx.newPage(); const errs = [];
-    p.on('pageerror', e => errs.push(e.message));
-    p.on('console', m => m.type() === 'error' && !/favicon/.test(m.text()) && errs.push(m.text()));
+    let p; const errs = [];
+    const newTab = async () => { await p?.close(); p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/favicon/.test(m.text()) && errs.push(m.text())); };
+    await newTab();
     const go = async (u, label) => { errs.length = 0; await p.goto(BASE + u, { waitUntil: 'networkidle' }); await p.waitForTimeout(250); await check(p, label); n++; };
     const tag = `${vp} ${theme}`;
 
     // 1. every page
-    for (const u of pages) { await go(u, `${tag} /${u}`); ok(!errs.length, `${tag} /${u}: no errors ${errs.join(' | ')}`); }
+    for (const u of pages) { await go(u, `${tag} /${u}`); ok(!errs.length, `${tag} /${u}: no errors ${errs.join(' | ')}`);
+      // Leaving the 3D floor in the same tab holds the next page up, by half a minute on a slow machine with no graphics card.
+      if (/factory\.html$/.test(u)) await newTab(); }
 
     // 2. phone: the nav folds behind the menu button
     if (vp === 'phone' && theme === 'vault') {
