@@ -1350,9 +1350,11 @@ function handoverPage() {
   page(`<p><a href="#/reports">Back to reports</a></p><h1>Shift handover</h1>
 <p class="lead">One page for the next shift: what needs looking at, the stops in the shift with any cause found, and what each robot did. Print it, or save it as a PDF to send.</p>
 <div class="row inputs"><label>Shift <select id="handWhich"><option value="previous"${which === 'previous' ? ' selected' : ''}>${esc(label(prev, false))}</option><option value="current"${which === 'current' ? ' selected' : ''}>${esc(label(now, true))}</option></select></label>
-<button id="printHand">Print or save as PDF</button></div>
+<button id="printHand"${state.data.demo || state.data.keeps ? ' class="secondary"' : ''}>Print or save as PDF</button></div>
+<div id="handSign" class="od-body"></div>
 <iframe id="handFrame" class="report" title="Shift handover sheet" sandbox="allow-same-origin allow-modals"></iframe>`, 'reports');
-  const show = () => { $('handFrame').srcdoc = renderHandover(handoverData($('handWhich').value)); };
+  const show = () => { const soFar = $('handWhich').value === 'current', sp = soFar ? now : prev; $('handFrame').srcdoc = renderHandover(handoverData($('handWhich').value));
+    import('./handover-sign.js').then(m => $('handSign') && m.signBox($('handSign'), sp, label(sp, soFar))); };
   $('handWhich').onchange = show; show();
   $('printHand').onclick = () => $('handFrame').contentWindow.print();
 }

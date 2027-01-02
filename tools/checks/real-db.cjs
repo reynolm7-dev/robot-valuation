@@ -72,6 +72,7 @@ async function sell(x, db, id, version = 1) {
   await p.waitForSelector('#quAccept'); await looks('quote sent'); await p.click('#quAccept [type=submit]'); await yes(); await until(/Accepted/, 'the quote is accepted'); clean('the quote');
   const job = ((await db.json(`select settings->'jobs' from monitor_sites where id = '${id}'`)) || []).find(j => !j.finished && !j.sent); ok(job?.qty === 40 && !/4005/.test(JSON.stringify(job)), 'the order is made from it, with no price in it', JSON.stringify(job));
   // The plan, released, and the work reported.
+  if (version === 1) await instruction(x);
   await go('#/orders/plan', '#plRelease'); await looks('plan'); await p.click('#plRelease'); await yes(); await until(new RegExp(`Version ${version}`), `version ${version} of the plan is released`); clean('the plan');
   const report = async (step, what, good, scrap) => { const k = `${job.id}|${step}`; await p.click(`[data-sw=${what}][data-swat="${k}"]`); if (what === 'count') { await p.fill('#swForm [name=good]', String(good)); await p.fill('#swForm [name=scrap]', String(scrap)); await p.click('#swForm [type=submit]'); await p.waitForSelector('#swForm', { state: 'detached' }); } await p.waitForTimeout(350); };
   await go('#/orders/work', '.sw-row'); await report(1, 'start'); await report(1, 'count', 42, 1); await report(2, 'start'); await report(2, 'count', 20, 1); await until(/42 good/, 'the counts at both machines are kept'); ok(!/by itself since/.test(await x.text()), `${x.at}: what people reported is not called the cell's own count`); await looks('work'); clean('work reported');
@@ -85,6 +86,9 @@ async function sell(x, db, id, version = 1) {
   const slow = async r => { await new Promise(done => setTimeout(done, 1200)); await r.fallback(); }; await p.route('**/rpc/monitor_report_step', slow);
   await p.click(`[data-sw=done][data-swat="${job.id}|1"]`); await p.click(`[data-sw=count][data-swat="${job.id}|2"]`); await p.fill('#swForm [name=good]', '39'); await p.waitForTimeout(2200);
   ok(await p.inputValue('#swForm [name=good]', { timeout: 500 }).catch(() => '') === '39', `${x.at}: a slow save leaves the next form open with what was typed`); await p.unroute('**/rpc/monitor_report_step', slow); if (await p.locator('#swForm').count()) await p.click('#swCancel');
+  // Its instruction has a check, so finishing it waits for one. The report names the revision it was worked to.
+  await p.click(`[data-sw=pass][data-swat="${job.id}|1"]`); await p.fill('#swForm input', '40.5'); await p.click('#swForm [type=submit]'); await p.waitForFunction(() => /outside its limits/.test(document.querySelector('#msg')?.textContent || '')); x.net.refused.length = 0; await p.fill('#swForm input', '40'); await p.click('#swForm [type=submit]'); await p.waitForSelector('#swForm', { state: 'detached' });
+  ok((await db.json(`select to_jsonb(array_agg(what || ':' || state || ':' || coalesce(method, '-') order by n)) from monitor_step_reports where job = '${job.id}' and step = 1`)).slice(-2).join().replace(/[^,:]+\.1\.1/g, 'm') === 'done:checking:m,pass:done:m', `${x.at}: a step with a check is finished only once it has passed, under its revision`, await db.sql(`select string_agg(what || ':' || state || ':' || coalesce(method, '-'), ' ') from monitor_step_reports where job = '${job.id}'`));
   await report(2, 'count', 40, 2); await report(2, 'done'); await p.waitForTimeout(300); clean('the steps are finished');
   // Every page that says how it stands says the same, and the plan still has it until it is sent.
   await go('#/orders', '#page h1'); await until(/40 reported by/, 'Orders says it is made, as reported'); await go('#/business', '#page h1'); ok(!/Brackets? (is|will be) late/.test(await x.text()), `${x.at}: no page calls it late`);
@@ -107,14 +111,28 @@ async function again(x, job, item) {
 async function technician(x, db, id, item) {
   const { p, go, until, clean, net } = x;
   await go(`#/stock/item/${item}`, '#stUsed'); const had = +(await x.text()).match(/(\d+) m in stock/)[1]; await p.fill('#stUsed [name=qty]', '2'); await p.click('#stUsed [type=submit]'); await until(new RegExp(`${had - 2} m in stock`), 'records what was used'); clean('stock');
+  if (x.p.viewportSize().width === 1440) await handover(x, db, id);
   await go('#/orders/quotes'); ok(!/40\.05|1,602/.test(await x.text()), `${x.at}: sees no price`, await x.text()); await until(/only an owner or a manager/, 'and is told who can'); net.refused.splice(0); clean('quotes');
   for (const [fn, body] of [['monitor_save_record', { p_site: id, p_kind: 'cost', p_id: 'c1', p_body: { month: '2026-12' }, p_rev: 0 }], ['monitor_export_site', { p_site: id }]]) { const r = await db.ask(x.who, fn, body); ok(r.status === 403, `${x.at}: ${fn} is refused by the database`, r.body); }
   net.refused.length = 0;
 }
+// The instruction a step is worked to: written, sent, and approved by whoever may.
+async function instruction({ p, go, until, yes, looks, clean }) {
+  await go('#/orders/instructions', '.me-table'); await p.locator('.me-table a').first().click(); await p.waitForSelector('#meEdit'); await p.click('#meEdit'); await p.fill('#meForm [name=title]', 'Mill the slot'); await p.fill('#meForm [name=lines]', 'Load it against the stop.\nMill the slot.');
+  await p.click('#meMore'); await p.fill('.me-check [name=what]', 'Slot width'); await p.fill('.me-check [name=unit]', 'mm'); await p.fill('.me-check [name=low]', '39.9'); await p.fill('.me-check [name=high]', '40.1'); await p.click('#meForm [type=submit]');
+  await p.click('[data-memove=review]'); await p.click('[data-memove=approved]'); await yes(); await until(/Work to revision 1\./, 'an instruction is written, sent and approved'); await looks('instruction'); clean('the instruction');
+}
+// One shift signs over and the next takes over, both as the database keeps it.
+async function handover({ p, go, until, looks, clean }, db, id) {
+  await go('#/handover', '[data-ho=give]'); await p.fill('[data-ho=give] [name=who]', 'Ann'); await p.fill('[data-ho=give] [name=note]', 'Coolant is low'); await p.click('[data-ho=give] [type=submit]'); await p.waitForSelector('[data-ho=take]'); await looks('handover given');
+  await p.fill('[data-ho=take] [name=who]', 'Ben'); await p.click('[data-ho=take] [type=submit]'); await until(/Taken over by Ben/, 'a handover is signed by both'); await looks('handover taken'); clean('the handover');
+  const h = await db.json(`select body from monitor_records where site_id = '${id}' and kind = 'handover'`); ok(h?.state === 'taken' && h.giver === 'Ann' && h.taker === 'Ben' && Array.isArray(h.open), 'the database keeps both names and what was open', JSON.stringify(h));
+}
 // A viewer reads every page and changes nothing.
 async function viewer(x, db, id, item, job) {
   await x.go(`#/job/${job.id}`, '.jb-stages'); await x.until(/40 of 40 made, as reported at its last step/, 'the first order still has its count after a second plan'); await x.go('#/quality'); await x.until(/18 of 20 checked, of 40 made.*18 of 20 checked, of 40 made/, 'and on Quality'); await x.go('#/tasks'); ok(!/could not be checked/.test(await x.text()), `${x.at}: the inbox blames no fault for what the role may not see`);
-  for (const h of ['stock', `stock/item/${item}`, 'people', 'customers', 'orders', 'orders/quotes', 'orders/plan', 'orders/work', 'orders/drawings', 'quality', 'flow/parts', 'readers/register', 'profit', 'approvals', 'tasks']) { await x.go(`#/${h}`); await x.looks(`viewer ${h}`); }
+  for (const h of ['stock', `stock/item/${item}`, 'people', 'customers', 'orders', 'orders/quotes', 'orders/plan', 'orders/work', 'orders/instructions', 'handover', 'orders/drawings', 'quality', 'flow/parts', 'readers/register', 'profit', 'approvals', 'tasks']) { await x.go(`#/${h}`); await x.looks(`viewer ${h}`); if (/work|instructions|handover/.test(h)) { await x.p.waitForTimeout(300); ok(!await x.p.locator('[data-sw], #meEdit, [data-ho]').count(), `${x.at}: ${h} offers no change`); } }
+  
   x.net.refused = x.net.refused.filter(t => !/^rpc\/monitor_list_quotes/.test(t)); x.clean('every page opens');
   const r = await db.ask(x.who, 'monitor_save_record', { p_site: id, p_kind: 'item', p_id: 'nope', p_body: { name: 'x' }, p_rev: 0 }); ok(r.status === 403, `${x.at}: saving is refused by the database`, r.body); x.net.refused.length = 0;
 }

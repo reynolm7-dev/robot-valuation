@@ -60,7 +60,9 @@ let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' 
 
       // One place at a time, and finished.
       const st = o.steps[0].station; await go('#/orders/work', '.sw-row'); if (await p.locator('#swAt').count()) { await p.selectOption('#swAt', st); await p.waitForFunction(() => document.querySelectorAll('.od-body h2').length === 1); ok(await p.locator('.od-body h2').count() === 1 && (await p.url()).includes('#/orders/work/'), `${at}: one place at a time, at an address of its own`); }
-      await p.click(btn('done', 1)); ok(await said(/Step finished/) && await p.locator(btn('reopen', 1)).count() === 1, `${at}: a step is reported finished, and can be opened again`);
+      await p.click(btn('done', 1)); const over = await said(/Step finished/);
+      if (await p.locator(btn('pass', 1)).count()) { await p.click(btn('pass', 1)); for (const f of await p.locator('#swForm select').all()) await f.selectOption('yes'); for (const f of await p.locator('#swForm input').all()) { const [lo, hi] = (await f.locator('xpath=../span').innerText()).match(/[\d.]+/g).map(Number); await f.fill(String((lo + hi) / 2)); } await p.click('#swForm [type=submit]'); await p.waitForSelector(btn('reopen', 1), { state: 'attached' }); }   // its instruction has checks
+      ok(over && await p.locator(btn('reopen', 1)).count() === 1, `${at}: a step is reported finished, and can be opened again`);
       const jobs = await p.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('halberd.demo.jobs.')).map(([, v]) => v).join()); ok(!/"finished"/.test(jobs), `${at}: which marks no order finished`);
       await looks('one place'); await p.reload(); await p.waitForSelector(btn('reopen', 1), { timeout: 30000, state: 'attached' }); ok(true, `${at}: it is there after a reload`);
     } catch (e) { ok(false, `${at}: went to the end`, `${e.message.split('\n').slice(0, 3).join(' ')} | ${p.url().split('#')[1]} | ${(await p.locator('#page').innerText().catch(() => '')).slice(0, 300).replace(/\s+/g, ' ')}`); }

@@ -11,8 +11,8 @@ export const mine = (list, user) => list.filter(x => x.user === user);
 export function withWaiting(s, list) {
   let work = s.work; const stuck = [], jobs = new Set();
   for (const x of list) {
-    const why = x.no || (jobs.has(x.ask.job) ? AFTER : '');
-    if (why) { stuck.push({ ...x, why }); jobs.add(x.ask.job); continue; }
+    if (x.no) { stuck.push({ ...x, why: x.no }); continue; }   // what was made on top of it was marked with it: one made since was made on what the site has
+    if (jobs.has(x.ask.job)) { stuck.push({ ...x, why: AFTER }); continue; }
     try { const next = report({ ...s, work }, x.ask, { by: x.by, at: x.ask.made }); work = next === work ? work : [{ ...next[0], waiting: true }, ...work]; }
     catch (e) { stuck.push({ ...x, why: e.message }); jobs.add(x.ask.job); }
   }

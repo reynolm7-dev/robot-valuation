@@ -12,7 +12,7 @@ import { mayApprove } from './limit.js';
 
 export const todayOn = () => dateOf(nowS(), state.site.timezone);
 // Why a demo refuses this save, or ''.
-export async function buyingRefusal(data, kind, was, now) {
+export async function refusalOf(data, kind, was, now) {
   await loadRecords(data, ['supplier']);
   const S = { suppliers: recordsOf(data, 'supplier'), today: todayOn() };
   return kind === 'supplier' ? supplierRefusal(was, now, S) : kind === 'purchase' ? purchaseRefusal(was, now, S) : kind === 'offer' ? now ? offerRefusal(now, S.today) : '' : 'what came is written down at Goods in';

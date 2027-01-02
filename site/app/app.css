@@ -3211,6 +3211,18 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 .sw-row .smk { margin-right: 6px }
 .sw-row { scroll-margin: 90px 0 }
 .sw-foot { margin-top: 28px }
+.sw-told { margin-top: 6px }
+.jobform textarea { width: 100%; box-sizing: border-box; min-width: 0 }
+.jobform .wide { grid-column: 1 / -1 }
+.me-check { border: 0; border-bottom: 1px solid var(--hairline); margin: 0; padding: 8px 0 14px }
+.me-check legend { padding: 0 }
+.me-table { table-layout: fixed }
+.me-table .smk, #handSign .smk, .od-body>:is(p, h2)>.smk, .od-body .win>h2>.smk { margin-right: 6px }
+.ho-open { max-height: 320px; overflow: auto; padding-left: 20px }
+.ho-open li { margin: 4px 0 }
+.ho-note { white-space: pre-line; overflow-wrap: anywhere; max-width: 68ch }
+.ho-form { max-width: 640px }
+.ho-form p { margin: 0 }
 .sw-pick { display: inline-grid; gap: 4px; max-width: 100% }
 @media (max-width: 640px) { .sw-row { grid-template-columns: minmax(0, 1fr) } }
 .od-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px }

@@ -31,6 +31,8 @@ Not proven: the live project with a real member signed in, a slow connection to 
    - `supabase/activity.sql`: `monitor_activity_gate`, `monitor_log_activity`
    - `supabase/buying.sql`, and the newest `monitor_list_records` and `monitor_team_records` (`team.sql`)
 
+   - once running the work is live: `supabase/running.sql`, and the newest `stepwork.sql` and `team.sql`
+
    The live site doesn't call the new function until the next step is done.
 2. In `.github/workflows/pages.yml`, give the `build` job this setting, above its `steps`, and change nothing else. The checks read it too, so they expect what was built. `test.yml` already runs every check both ways.
    ```yaml

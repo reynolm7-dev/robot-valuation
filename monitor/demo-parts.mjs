@@ -44,6 +44,22 @@ const PARTS = {
 export const partId = name => `part-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
 export const demoParts = data => (PARTS[data?.factory] || PARTS.shop).map(([name, route, material, price]) => ({ id: partId(name), name, route: route.map(s => ({ ...s, ...(SETUP[s.station] && { setup: SETUP[s.station] }) })), material: material.map(m => ({ ...m })), price, by: 'Demo example' }));
 
+// Example instructions for the steps themselves, with their revisions (methods.mjs): Motor flanges has one to work to at each of its first two
+// steps, the first of them with checks before the step is finished, and a new revision of it that waits for approval.
+const LOOK = what => ({ what, unit: '', low: null, high: null });
+const TOLD = {
+  shop: [['Turn the flange', ['Load the blank against the stop.', 'Turn the face, then the bore.', 'Blow the chips off before you unload.'], [{ what: 'Bore', unit: 'mm', low: 39.98, high: 40.02 }, LOOK('No burrs on the bore')], 'Blow the chuck clean between parts.', 'Marks on the face from chips in the chuck'],
+    ['Drill the bolt circle', ['Fit the drill plate on both pins.', 'Drill the six holes.', 'Run a finger round each hole.'], []]],
+  packing: [['Feed the flanges', ['One flange in each pocket of the belt.', 'Flat side down.'], [LOOK('Flat side down on the last ten')], 'Leave an empty pocket between orders.', 'Two orders were mixed at the change'], ['Pack in cartons', ['One insert under the flanges and one on top.', 'Close both flaps.'], []]],
+  welding: [['Weld the bracket', ['Clamp the bracket on both pins.', 'Weld the two long seams.', 'Let it cool on the rack.'], [{ what: 'Bracket height', unit: 'mm', low: 119.5, high: 120.5 }, LOOK('No gap along the seam')], 'Tack both ends before the long seams.', 'Brackets pulled up at one end'], ['Weld to the frame', ['Set the frame on the table stops.', 'Weld the four corners in turn.'], []]],
+  mixed: [['Turn the flange', ['Load the blank against the stop.', 'Turn the face, then the bore.'], [{ what: 'Bore', unit: 'mm', low: 39.98, high: 40.02 }, LOOK('No burrs on the bore')], 'Blow the chuck clean between parts.', 'Marks on the face from chips in the chuck'], ['Drill the bolt circle', ['Fit the drill plate on both pins.', 'Drill the six holes.'], []]],
+};
+export function demoMethods(data, end) {
+  const part = demoParts(data).find(p => p.name === 'Motor flanges'), day = d => end - d * 86400, who = 'Demo example';
+  const one = (k, n, [title, lines, checks], more) => ({ id: `${part.id}.${k + 1}.${n}`, part: part.id, step: k + 1, station: part.route[k].station, n, title, lines, checks, note: null, why: null, state: 'approved', writtenBy: who, writtenAt: day(21), approvedBy: who, approvedAt: day(20), endedBy: null, endedAt: null, by: who, at: day(20), rev: 3, ...more });
+  return (TOLD[data?.factory] || TOLD.shop).flatMap((t, k) => [one(k, 1, t), ...(t[3] ? [one(k, 2, [t[0], [...t[1], t[3]], t[2]], { note: t[4], state: 'review', writtenAt: day(1), approvedBy: null, approvedAt: null, at: day(1), rev: 2 })] : [])]);
+}
+
 // Example instructions beside a station or a part. end: the demo's end of data (seconds); days count back from it.
 const NOTES = {
   shop: [[`station:${D}`, 'Restarting after a safety stop', 'Check why it stopped before you restart. Note the cause on the robot\'s record.', 12],

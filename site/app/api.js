@@ -31,12 +31,13 @@ export function takeSessionFromUrl() {
   return { ...s, type: h.get('type') };
 }
 
+const NO_LINE = 'No connection. Check it and try again.';
 async function token(signal) {
   let s = load();
   if (!s) return null;
   if (Date.now() > s.expires) {
     try { s = keep({ ...(await auth('token?grant_type=refresh_token', { refresh_token: s.refresh }, signal)), user: { email: s.email } }); }
-    catch (e) { if (signal?.aborted) throw e; save(null); return null; }   // slow is not signed out
+    catch (e) { if (signal?.aborted) throw e; if (e instanceof TypeError) throw new TypeError(NO_LINE); save(null); return null; }   // slow is not signed out, and neither is no connection
   }
   return s.access;
 }
@@ -51,9 +52,9 @@ export async function setPassword(password) {
 export async function rest(path, { method = 'GET', body, signal } = {}) {
   const t = await token(signal);
   const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { method, headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${t || SUPABASE_KEY}`,
-    'Content-Type': 'application/json' }, body: body && JSON.stringify(body), signal }).catch(e => { throw e instanceof TypeError ? new TypeError('No connection. Check it and try again.') : e; });   // each browser has its own words for it
+    'Content-Type': 'application/json' }, body: body && JSON.stringify(body), signal }).catch(e => { throw e instanceof TypeError ? new TypeError(NO_LINE) : e; });   // each browser has its own words for it
   if (r.status === 401) { save(null); throw new Error('Your sign-in has expired. Sign in again.'); }
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || `The server answered ${r.status}`);
+  if (!r.ok) { const no = await r.json().catch(() => ({})); throw Object.assign(new Error(no.message || `The server answered ${r.status}`), { code: no.code }); }   // code: the database's own, when it refused
   return r.status === 204 ? null : r.json();
 }
 export const rpc = (fn, args = {}, signal) => rest(`rpc/${fn}`, { method: 'POST', body: args, signal });

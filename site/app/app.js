@@ -557,7 +557,7 @@ let areas = null, areasOf = null, areasIn = null, countOf = null, areasT = 0;   
 inboxRead.whole = () => !!state.data && countOf === state.data;
 const LISTS = /^#\/(overview|today|tasks|approvals|business)\b/;
 // The Overview shows the count as a figure, so on a computer it waits less; a phone's start stays inside its budget (budgets.cjs).
-const areasWait = () => /^#\/(today|tasks|approvals)\b/.test(location.hash) ? 0 : /^#\/overview\b/.test(location.hash) && matchMedia('(min-width: 900px)').matches ? 300 : 4000;
+const areasWait = () => /^#\/(today|tasks|approvals|handover)\b/.test(location.hash) ? 0 : /^#\/overview\b/.test(location.hash) && matchMedia('(min-width: 900px)').matches ? 300 : 4000;
 function askAreas() { clearTimeout(areasT); if (state.data && areasOf !== state.data) areasT = setTimeout(loadAreas, areasWait()); }
 function loadAreas() {
   const data = state.data; areasOf = data;

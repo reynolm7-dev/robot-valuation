@@ -103,7 +103,7 @@ function partsPage(focus = null) {
     : '<div class="empty"><b>No instructions yet.</b> Write one, or give a link, and it shows on the robot\'s or machine\'s record and on orders for that part.</div>';
   draw('parts', { lead, sub: data.demo ? 'These are examples. What you save stays in this browser.' : '', actions: form ? '' : '<button type="button" id="flAdd">Add a part</button>' },
     `${form?.kind === 'part' ? partForm(n) : ''}<section><h2 id="flPartsH" tabindex="-1">Parts and their routes</h2>${table || '<p class="muted">Nothing to show yet.</p>'}</section>
-<section><h2 id="flNotesH" tabindex="-1">Instructions</h2>${form?.kind === 'note' ? noteForm(n) : ''}${noteTable}${form ? '' : '<p><button type="button" class="secondary" id="flAddNote">Add an instruction</button></p>'}</section>`,
+<section><h2 id="flNotesH" tabindex="-1">Instructions</h2><p class="small muted">Notes beside a station or a part. What a step is worked to, with its revisions and checks, is in <a href="#/orders/instructions">Instructions, in Orders</a>.</p>${form?.kind === 'note' ? noteForm(n) : ''}${noteTable}${form ? '' : '<p><button type="button" class="secondary" id="flAddNote">Add an instruction</button></p>'}</section>`,
     focus ? '.fl' : null);
   bindParts();
   if (focus) document.querySelector(focus)?.focus();

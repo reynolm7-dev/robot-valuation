@@ -121,6 +121,9 @@ export function keptSteps({ jobs, plans, work }) {
 // A stopped step, for the inbox. work null: it could not be read, so nothing is said either way.
 export function attention({ jobs, plans, work }) {
   const plan = work && latest(plans); if (!plan) return [];
-  return plan.orders.filter(o => isOpenJob(jobs, o.job)).flatMap(o => stepsOf(o, work).filter(x => x.state === 'blocked').map(x => ({ id: `stepwork:${o.job}:${x.n}:${x.now.n}`, source: 'stepwork', sev: 'warn', name: o.name,
-    title: 'A step of an order has stopped', fact: `Step ${x.n}, at ${x.place || x.station}: ${x.now.why}. Reported by ${x.now.by}.`, next: 'Clear what is stopping it', href: `#/orders/work/${encodeURIComponent(x.station)}` })));
+  const all = plan.orders.filter(o => isOpenJob(jobs, o.job)).flatMap(o => stepsOf(o, work).map(x => ({ o, x })));
+  const checks = all.filter(({ x }) => x.state === 'checking').map(({ o, x }) => ({ id: `stepwork:check:${o.job}:${x.n}:${x.now.n}`, source: 'stepwork', sev: 'warn', name: o.name, title: 'A finished step waits for its check',
+    fact: `Step ${x.n}, at ${x.place || x.station}. Finished by ${x.now.by}.`, next: 'Check it, then pass it or send it back', href: `#/orders/work/${encodeURIComponent(x.station)}` }));
+  return [...all.filter(({ x }) => x.state === 'blocked').map(({ o, x }) => ({ id: `stepwork:${o.job}:${x.n}:${x.now.n}`, source: 'stepwork', sev: 'warn', name: o.name,
+    title: 'A step of an order has stopped', fact: `Step ${x.n}, at ${x.place || x.station}: ${x.now.why}. Reported by ${x.now.by}.`, next: 'Clear what is stopping it', href: `#/orders/work/${encodeURIComponent(x.station)}` })), ...checks];
 }

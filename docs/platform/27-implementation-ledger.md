@@ -524,6 +524,23 @@ Gaps: Halberd sends nothing to a supplier, and no supplier signs in. Budgets, co
 is typed in. Use before this has no batch, so its trace stops there. Price on a request stays readable by every member. No real factory or supplier
 has used it. On the live database since 1 January 2027.
 
+## Slice 25: running the work (2 January 2027, on a branch, not live)
+
+Source: plan 05, version 1.0.
+
+| What | Component | Test | Status |
+|---|---|---|---|
+| An instruction for a step in revisions: written, sent, approved or sent back, withdrawn; an approved one never changes | `monitor/methods.mjs`, `supabase/running.sql`, `site/app/method-page.js` | `monitor/methods.test.mjs`, `supabase/tests/running.test.sql`, `running-same.mjs`, `tools/checks/pages/running.cjs` | Verified on a test database and in the demos |
+| Each report names the revision it was worked to | `monitor/stepwork.mjs`, `supabase/stepwork.sql` | the same, `tools/checks/real-db.cjs` | Verified |
+| Rework counted apart from good and scrap | `monitor/stepwork.mjs` | `monitor/stepwork.test.mjs`, `running.cjs` | Verified |
+| A step with checks is finished only once they pass; who finished and who checked are both kept | `monitor/stepwork.mjs`, `site/app/stepwork-page.js` | the same | Verified |
+| A handover signed by two names, with what was open | `monitor/handover.mjs`, `site/app/handover-sign.js` | `monitor/handover.test.mjs`, `running.cjs`, `real-db.cjs` | Verified |
+| Reports made with no connection wait, go in order, and say why when refused | `monitor/waiting.mjs`, `site/app/waiting.js` | `monitor/waiting.test.mjs`, `running.cjs` | Verified against a pretend database |
+
+Gaps: nobody is given a step by name and no skill is checked. Labour and material at a step are not recorded. Work must already be open when the
+connection goes, and handovers don't wait on a device. Checking your own step is allowed and recorded as such. The two names of a handover are typed.
+One real operation in a real factory has not been tried.
+
 ## Next step
 
 1. Five people who have not seen Halberd try the Overview (UX-OV-5).

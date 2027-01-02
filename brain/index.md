@@ -48,6 +48,7 @@
 - [[jobs]]
 - [[stock]]
 - [[buying]]
+- [[running]]
 - [[people]]
 - [[profit]]
 - [[flow]]

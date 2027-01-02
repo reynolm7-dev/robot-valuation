@@ -35,10 +35,10 @@ const book = jobs => planWith(jobs);
 
 // Records other pages own (Quality's and Stock's), read again each time: a hold put on since is on every page at once. A kind that
 // can't be read comes back null: unknown, which is not none.
-async function records() {
-  const d = state.data;
+async function records(atWork = false) {
+  const d = state.data, last = e => atWork && e instanceof TypeError;   // Work goes on with no connection, with what was last read: the database looks again when a report arrives
   if (!d.demo && !d.keeps) return { part: [], hold: [], inspection: [] };
-  const read = (...kinds) => freshRecords(d, kinds).then(() => kinds.map(k => recordsOf(d, k))).catch(() => kinds.map(() => null));
+  const read = (...kinds) => freshRecords(d, kinds).then(() => kinds.map(k => recordsOf(d, k))).catch(e => kinds.map(k => last(e) && d.records?.[k] || null));
   const [[part], [hold, inspection]] = await Promise.all([read('part'), read('hold', 'inspection')]);
   return { part, hold, inspection };
 }
@@ -101,7 +101,7 @@ const badge = p => `<span class="jst ${p.status}">${p.status === 'behind' ? mark
 
 // With the four workspaces, Quotes and Planning are pages of the Work menu, so they leave these tabs and carry their own names.
 const OWN = __WORKSPACES__ ? { quotes: 'Quotes', plan: 'Planning' } : {}, titleOf = at => OWN[at] || 'Orders';
-const tabs = at => OWN[at] ? '' : `<nav class="subnav od-tabs" aria-label="Orders views">${[['', 'In hand'], ['try', 'New order'], ['cells', 'Cells'], ...(canPlan(state.data) ? [['plan', 'Plan'], ['work', 'Work'], ['quotes', 'Quotes'], ['drawings', 'Drawings']] : [])].filter(([k]) => !OWN[k]).map(([k, t]) => `<a href="#/orders${k && `/${k}`}"${k === at ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+const tabs = at => OWN[at] ? '' : `<nav class="subnav od-tabs" aria-label="Orders views">${[['', 'In hand'], ['try', 'New order'], ['cells', 'Cells'], ...(canPlan(state.data) ? [['plan', 'Plan'], ['work', 'Work'], ['instructions', 'Instructions'], ['quotes', 'Quotes'], ['drawings', 'Drawings']] : [])].filter(([k]) => !OWN[k]).map(([k, t]) => `<a href="#/orders${k && `/${k}`}"${k === at ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 const sim = () => state.data.demo ? '<span class="prov simulated">Simulated</span>' : '';
 const limits = () => `<p class="small muted od-limits">Parts are counted at one cell from each order's start, so two orders running there at once count the same parts. Public holidays aren't known: any shift day counts as a working day. An order with no cell of its own is counted at ${esc(outputRobot() ? nameOf(outputRobot()) : 'the last cell')}, and can't be measured.</p>`;
 
@@ -363,11 +363,12 @@ function head(g, at) {
 // sort: how the list is ordered. It starts by due date on every visit, so a what-if is never left standing.
 export const modulePage = (...a) => draw(...a).catch(e => { if (!(e instanceof Moved)) throw e; });   // gone to another page meanwhile
 async function draw(arg, sub, sort = 'due') {
-  const [rec] = await still(Promise.all([records(), loadPlan(state.data)]));
+  const [rec] = await still(Promise.all([records(arg === 'work'), loadPlan(state.data, { keep: arg === 'work' })]));
   const g = gather(rec);
   if (arg === 'plan') return (await still(import('./plan-page.js'))).planPage(() => gather(rec), (lead, body) => `${pageHead({ title: titleOf('plan'), status: sim(), lead: esc(lead) })}${tabs('plan')}${unknowns(g)}${body}`);
-  if (arg === 'work') return (await still(import('./stepwork-page.js'))).workPage(sub, { hold: job => { const b = O.sendBlock(job, gather(rec)); return b && (b.unread ? b : holdSays(b).replace(/\.$/, '')); }, again: async () => { Object.assign(rec, await records()); }, madeAt: (job, station) => { const x = gather(rec).rows.find(r => r.job.id === job); return x && x.p.said !== 'reported' && x.job.robot === station ? x.p.made - (x.job.before || []).reduce((n, b) => n + b.made, 0) : null; }, frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('work')}${body}` });
+  if (arg === 'work') return (await still(import('./stepwork-page.js'))).workPage(sub, { hold: job => { const b = O.sendBlock(job, gather(rec)); return b && (b.unread ? b : holdSays(b).replace(/\.$/, '')); }, again: async () => { Object.assign(rec, await records(true)); }, madeAt: (job, station) => { const x = gather(rec).rows.find(r => r.job.id === job); return x && x.p.said !== 'reported' && x.job.robot === station ? x.p.made - (x.job.before || []).reduce((n, b) => n + b.made, 0) : null; }, frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('work')}${body}` });
   if (arg === 'drawings') return (await still(import('./drawing-page.js'))).drawingPage(sub, { frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('drawings')}${body}` });
+  if (arg === 'instructions') return (await still(import('./method-page.js'))).methodPage(sub, { frame: (lead, body) => `${pageHead({ title: 'Orders', status: sim(), lead: esc(lead) })}${tabs('instructions')}${body}` });
   if (arg === 'quotes') return (await still(import('./quote-page.js'))).quotePage(sub, { gatherNow: () => gather(rec), trial: d => { const p = planWith([{ ...O.trialOrder({ ...d, now: g.now }), due: d.due }, ...list()]), at = p.S.rows.find(r => r.id === 'trial')?.start;
     return { start: Math.max(today(), at ?? g.now), eta: p.jobs.find(y => y.job.id === 'trial')?.p.eta ?? null }; }, frame: (lead, body) => `${pageHead({ title: titleOf('quotes'), status: sim(), lead: esc(lead) })}${tabs('quotes')}${body}` });
   if (arg && arg !== 'try' && arg !== 'cells') return location.replace(`#/job/${enc(arg)}`);   // one address for a job, wherever it is opened from

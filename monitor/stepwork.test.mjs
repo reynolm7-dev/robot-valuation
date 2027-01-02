@@ -152,3 +152,8 @@ test('a report made earlier keeps the time it was made, and one too old is refus
   assert.equal(run(start(), [{ step: 1, what: 'start', made: 9e9 }]).work[0].made, null, 'a clock that runs ahead is not believed');
   assert.throws(() => report(start(), { id: 'o', job: 'a', step: 1, version: 1, n: 0, what: 'start', made: 1 }, { by: 'Ann', at: 8 * 86400 }), { message: 'this was reported more than 7 days ago: look at the step and report it again' });
 });
+test('a finished step that waits for its check is in the inbox', () => {
+  const order = { job: 'a', name: 'A', qty: 5, steps: [{ station: 'L', place: 'Lathe' }] }, work = [{ job: 'a', step: 1, n: 3, state: 'checking', good: 5, scrap: 0, began: 1, by: 'Ann', at: 2 }];
+  const [x] = attention({ jobs: [{ id: 'a' }], plans: [{ version: 1, orders: [order] }], work });
+  assert.deepEqual([x.id, x.title, x.fact], ['stepwork:check:a:1:3', 'A finished step waits for its check', 'Step 1, at Lathe. Finished by Ann.']);
+});
