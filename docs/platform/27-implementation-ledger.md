@@ -524,7 +524,7 @@ Gaps: Halberd sends nothing to a supplier, and no supplier signs in. Budgets, co
 is typed in. Use before this has no batch, so its trace stops there. Price on a request stays readable by every member. No real factory or supplier
 has used it. On the live database since 1 January 2027.
 
-## Slice 25: running the work (2 January 2027, on a branch, not live)
+## Slice 25: running the work (2 January 2027)
 
 Source: plan 05, version 1.0.
 
@@ -539,7 +539,8 @@ Source: plan 05, version 1.0.
 
 Gaps: nobody is given a step by name and no skill is checked. Labour and material at a step are not recorded. Work must already be open when the
 connection goes, and handovers don't wait on a device. Checking your own step is allowed and recorded as such. The two names of a handover are typed.
-One real operation in a real factory has not been tried.
+One real operation in a real factory has not been tried. On the live database since 2 January 2027; on a real site it shows once record keeping
+is switched on.
 
 ## Next step
 
