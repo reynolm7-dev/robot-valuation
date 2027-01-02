@@ -3217,7 +3217,7 @@ dialog.ap-dlg .ap-why input { width: 100%; box-sizing: border-box }
 .me-check { border: 0; border-bottom: 1px solid var(--hairline); margin: 0; padding: 8px 0 14px }
 .me-check legend { padding: 0 }
 .me-table { table-layout: fixed }
-.me-table .smk, #handSign .smk, .od-body>:is(p, h2)>.smk, .od-body .win>h2>.smk { margin-right: 6px }
+#page h2 > .smk, .me-table .smk, #handSign .smk, .od-body>:is(p, h2)>.smk, .od-body .win>h2>.smk { margin-right: 6px }
 .ho-open { max-height: 320px; overflow: auto; padding-left: 20px }
 .ho-open li { margin: 4px 0 }
 .ho-note { white-space: pre-line; overflow-wrap: anywhere; max-width: 68ch }
