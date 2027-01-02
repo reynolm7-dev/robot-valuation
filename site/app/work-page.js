@@ -75,8 +75,8 @@ export function markWaiting(c) {
 // is no problem after all, or null when the question was left. undo() takes back the task and the answer together, and throws
 // when that can't be saved. answer: what they already said ("wrong" from "Not a problem"). asked: the press was for the
 // question. With nothing left to ask either saves nothing and gives { past: true }, with who answered it before (by), if anyone
-// did. { past: true } too when someone already has a task for it: there is never a second one.
-export async function takeOn(data, item, { by, owner = '', due = '', action = null, answer = '', asked = false }) {
+// did. sure: told when nothing is left to ask and the saving starts, for a page that shows the yes at once. { past: true } too when someone already has a task for it: there is never a second one.
+export async function takeOn(data, item, { by, owner = '', due = '', action = null, answer = '', asked = false, sure = null }) {
   const s = item.suggestion, problem = s ? s.issue : item.id, yes = mayApprove(data);
   if (!yes && (s || findingHref(problem))) owner = by;   // a technician takes a repair on, and gives it to nobody else
   const said = findingHref(problem) ? await (await import('./repair.js')).askReal({ ...item, id: problem, next: action ?? (s?.action || item.next) }, answer, { owner, due }) : {};
@@ -87,6 +87,7 @@ export async function takeOn(data, item, { by, owner = '', due = '', action = nu
   const subject = robot && robot !== 'm' ? `robot:${robot}` : null, log = what => `${what}: ${title}`.slice(0, 120);
   const save = (...change) => saveLists(data, ...change);
   const records = findingHref(problem) ? (await import('./findings.js')).siteFindings().list : [];
+  sure?.(said);
   // Worked out from what stands when its turn comes: by then someone may have answered, or taken it on.
   const saved = await save(now => {
     const findings = said.answer?.(now.findings || []), work = now.work || []; answered = findings?.[0].id; before = (now.findings || []).find(x => x.id === answered);
@@ -157,7 +158,7 @@ addEventListener('click', e => { if (e.detail > 1 && (running || Date.now() - en
 // button[data-next], since links carry data-next too, and give nextStep the href of the record it is about. item: null when the
 // page's list no longer has it. answer: "wrong" from a press on "Not a problem".
 export const PAST = { did: 'settled', text: 'This has changed since the page was drawn. Nothing was saved.' };
-export async function runStep(data, item, what, { by, owner = '', due = '', action = null, answer = '', button = null } = {}) {
+export async function runStep(data, item, what, { by, owner = '', due = '', action = null, answer = '', button = null, sure = null } = {}) {
   if (running) return null;
   const now = item && nextStep(item), has = [now, ...(now?.more || [])].some(s => s?.do === what), on = button?.dataset.item;
   if (!(has || (item && what === 'answer')) || (on && on !== item.id) || (item.task && !(data.settings.work || []).some(x => x.id === item.task.id && x.state === 'open'))) return PAST;
@@ -168,7 +169,7 @@ export async function runStep(data, item, what, { by, owner = '', due = '', acti
     if (__WORKSPACES__ && item.source === 'job') { const { approveJob } = await import('./engine/jobs.js');
       return await save(l => l.some(x => x.id === t.id && x.waits) ? approveJob(l, t.id, { by, now: nowS() }) : null, `Approved: ${t.title}`) ? { did: 'approved', text: `Approved: ${t.title}` } : PAST; }
     if (what === 'answer' || what === 'approve' || what === 'take') {
-      const got = await takeOn(data, item, { by, owner, due, action, answer, asked: what === 'answer' });
+      const got = await takeOn(data, item, { by, owner, due, action, answer, asked: what === 'answer', sure });
       if (!got) return null;
       if (got.past) return got.by ? { did: 'settled', text: 'Someone has already answered this. Its page shows what can still be done.' } : PAST;
       if (got.wrong) return { did: 'wrong', text: 'Saved. It is closed, with your reason.', undo: got.undo };

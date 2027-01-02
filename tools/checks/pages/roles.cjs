@@ -79,11 +79,11 @@ const menus = role => x => run(x, async ({ at, p, start, go, seen, looks, page }
   const mine = MINE[role], names = sel => p.$$eval(sel, l => l.map(e => e.textContent.trim())), box = () => p.locator('#wsSwitch');
   await start('');
   // The page's own code comes after its first heading: wait for the choice itself, or for the one workspace to open.
-  if (mine.length === 1) await p.waitForFunction(() => /^#\/overview/.test(location.hash), null, { timeout: 30000 }); else await p.waitForSelector('.ws-row', { timeout: 30000 });
+  if (mine.length === 1) await p.waitForFunction(() => /^#\/cell/.test(location.hash), null, { timeout: 30000 }); else await p.waitForSelector('.ws-row', { timeout: 30000 });
   await p.waitForTimeout(500);
   if (mine.length === 1) {
-    ok(/^#\/overview/.test(new URL(p.url()).hash) && !await seen('.ws-row'), `${at}: UX-WS-5 goes straight to their one workspace`, p.url()); await looks('the first page');
-    await p.evaluate(() => { location.hash = '#/workspaces'; }); await p.waitForFunction(() => location.hash === '#/overview'); ok(!await seen('.ws-row'), `${at}: and is never asked to choose`);
+    ok(/^#\/cell/.test(new URL(p.url()).hash) && !await seen('.ws-row'), `${at}: UX-WS-5 goes straight to their one workspace`, p.url()); await looks('the first page');
+    await p.evaluate(() => { location.hash = '#/workspaces'; }); await p.waitForFunction(() => location.hash === '#/cell'); ok(!await seen('.ws-row'), `${at}: and is never asked to choose`);
     ok(await box().isDisabled() && await box().locator('.ws-name').innerText() === 'Site' && !await seen('#wsMenu'), `${at}: the header names it, with nothing to press`, await box().locator('.ws-name').innerText());
     await go('#/stock', '#page h1'); ok(await box().locator('.ws-name').innerText() === 'Site' && !await seen('#tabs [aria-current]') && /Site/.test(await p.locator('.crumbs').innerText()), `${at}: a page of Work opens from a link, and the menu stays theirs`, await box().locator('.ws-name').innerText()); await looks('a page of Work');
   } else {

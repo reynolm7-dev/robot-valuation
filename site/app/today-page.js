@@ -11,10 +11,11 @@ import { saveList } from './data.js';
 import { shiftAt } from './engine/shifts.js';
 import { trialLines } from './trial.js';
 import { countedAt } from './engine/say.js';
+import { hasService } from './engine/insights.js';
 import { wins, partsRead, cycleStarts } from './engine/business.js';
 import { signedOff } from './engine/scorecard.js';
 import { siteInbox, ifHere } from './command.js';
-import { $, eur, state, say, busy, page, nameOf, renderShell, frameSections, serviceOf, dayOf, trialNote, trialData, whyHours, outputRobot, dataEnd, num, ppc, eurPart, setupSteps, recordNow, fixList, fixCheck, fixStatus, myName, PERIODS, periodSpan, progressBar, jobRows, scoreFor, unreadNote, scoreTiles, dayStartOf, happenedHtml } from './app.js';
+import { $, eur, state, say, busy, page, nameOf, renderShell, frameSections, serviceOf, dayOf, trialNote, trialData, whyHours, outputRobot, dataEnd, num, ppc, eurPart, recordNow, fixList, fixCheck, fixStatus, myName, PERIODS, periodSpan, progressBar, jobRows, scoreFor, unreadNote, scoreTiles, dayStartOf, happenedHtml } from './app.js';
 
 const fixGain = (c, ep) => c.status === 'checking' || c.gain == null ? '' : c.gain > 0 ? `${num(c.gain)} more parts${ep ? ` (${eur(c.gain * ep)})` : ''} in the ${c.ran} running hours after, from a faster pace` : `No extra parts in the ${c.ran} running hours after`;
 // The latest fixes on Home, under the to-dos.
@@ -148,6 +149,17 @@ function bindRail() {
 // The setup guide: one task open at a time, the first one not done, each with what it gives and one button.
 const setupKey = () => `halberd-setup-hidden-${state.data?.id}`;
 function setupHidden() { try { return localStorage.getItem(setupKey()) === '1'; } catch { return false; } }
+function setupSteps() {
+  const s = state.data.settings;
+  return [
+    { done: state.robots.length > 0, text: 'Connect a robot', href: '#/connect', go: 'Connect a robot', why: 'Add your site, run the ten-second setup check on the factory PC, then start the monitor. It sends one summary an hour, read-only.' },
+    { done: !state.site.noShifts, text: 'Set your shifts', href: '#/settings/setShifts', go: 'Set shifts', why: 'Output, the handover sheet and the best-shift win all follow your shift times. Until then planned time is the hours each robot usually runs.' },
+    { done: state.robots.length > 0 && state.robots.every(r => s.robots?.[r.serial]?.name), text: 'Name each robot', href: '#/settings', go: 'Name robots', why: 'Names like "Cell 3: deburr and pack" show everywhere instead of serial numbers.' },
+    { done: +s.eurPerPart > 0, text: 'Say what a part is worth', href: '#/settings', go: 'Add part value', why: 'Turns parts into euro on this page, in the trial scorecard and in every report.' },
+    { done: !!(s.hooks?.chat || s.hooks?.workorder) || !!state.data.demo, text: 'Send alerts to your team chat', href: '#/settings/setHooks', go: 'Add chat alerts', why: 'Act now alerts post to Teams, Slack or Google Chat, so they reach a phone straight away.' },
+    { done: hasService(s.service), text: 'Add the service interval', href: '#/settings', go: 'Add interval', why: 'Halberd then says when each robot\'s service falls due, by hours switched on, months or cycles, and adds it to your calendar.' },
+  ];
+}
 function setupHtml(steps = setupSteps(), { hide = false } = {}) {
   const done = steps.filter(x => x.done).length, first = steps.findIndex(x => !x.done);
   const box = ok => `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="15" height="15"/>${ok ? '<path d="M6 10l3 3 5-6"/>' : ''}</svg>`;

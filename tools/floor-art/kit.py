@@ -88,7 +88,7 @@ def mat(name, rough=.72, metal=0., spec=.28, emit=0., mottle=.05, clear=0., alph
 # ---- The model being built: a stack of transforms and the objects made so far.
 class Model:
     def __init__(s, name):
-        s.name, s.stack, s.objs, s.n, s.key, s.keys = name, [Matrix()], [], 0, None, {}
+        s.name, s.stack, s.objs, s.n, s.key, s.keys, s.open = name, [Matrix()], [], 0, None, {}, False
 
     def at(s, x=0, y=0, z=0, turn=0, k=1):
         """with M.at(...): parts placed inside are moved, turned (degrees about z) and scaled together."""
@@ -216,6 +216,24 @@ class Model:
         L, r2 = (b - a).length, r if r2 is None else r2
         c = min(c, r * .4, r2 * .4, L * .3)
         return s.turned([(r - c, 0), (r, c), (r2, L - c), (r2 - c, L)], a, b - a, m, n)
+
+    def shell(s, a, b, R, r, face, gap, m, k=1., n=40):
+        """A round casing from a to b, R outside and r inside, with gap degrees of it cut away on the side that looks
+        along face. k: how much narrower it is at b. The cut edges show its thickness."""
+        a, b, ax = Vector(a), Vector(b), (Vector(b) - Vector(a)).normalized()
+        e1 = Vector(face).normalized()
+        e2 = ax.cross(e1)
+        g = math.radians(gap) / 2
+        vs, fs = [], []
+        for i in range(n + 1):
+            w = g + (2 * math.pi - 2 * g) * i / n
+            d = e1 * math.cos(w) + e2 * math.sin(w)
+            vs += [a + d * R, b + d * R * k, b + d * r * k, a + d * r]
+        for i in range(n):
+            p, q = i * 4, i * 4 + 4
+            fs += [(p + j, q + j, q + (j + 1) % 4, p + (j + 1) % 4) for j in range(4)]
+        fs += [(0, 1, 2, 3), (4 * n + 3, 4 * n + 2, 4 * n + 1, 4 * n)]
+        return s.mesh(vs, fs, m, 30)
 
     def ball(s, p, r, m, k=(1, 1, 1), n=32):
         prof = [(r * math.sin(math.pi * i / 16), -r * math.cos(math.pi * i / 16)) for i in range(17)]

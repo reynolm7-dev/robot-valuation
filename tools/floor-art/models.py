@@ -103,6 +103,49 @@ def stack(M, x, y, z, nx, ny, nz, w=.38, d=.26, h=.24, seed=1, gap=.008, drop=0)
             carton(M, x + (i - (nx - 1) / 2) * (w + gap), y + (j - (ny - 1) / 2) * (d + gap), z + k * h, w, d, h - .004, R.uniform(-1.2, 1.2), R.choice(('card', 'card', 'card2')))
 
 
+# ---- Opened up: what a joint and a link look like with the side toward the viewer cut away. Drawn when M.open is set, for the
+# cell's own page (cells.py). Ordinary insides, no maker's: a toothed ring, copper windings, a brake and a reader disc.
+SEEN = Vector((1, -1, 1)).normalized()
+
+
+def works(M, a, b, r, paint):
+    ax, L = (b - a).normalized(), (b - a).length
+    face = SEEN - ax * SEEN.dot(ax)
+    M.shell(a, b, r, r * .88, face, 150, paint)
+    st, p = mat('steel', rough=.32, metal=.55), lambda k: a + ax * L * k
+    M.cyl(p(.01), p(.99), r * .2, st, c=.002)
+    if SEEN.dot(ax) < 0:                       # the gear stands at the end that is seen
+        q = p
+        p = lambda k: q(1 - k)
+    M.cyl(p(.06), p(.3), r * .7, 'steel2', c=.003)
+    u = ax.orthogonal().normalized()
+    v = ax.cross(u)
+    for i in range(26):
+        w = 2 * math.pi * i / 26
+        d = u * math.cos(w) + v * math.sin(w)
+        M.cyl(p(.72) + d * r * .78, p(.98) + d * r * .78, r * .062, st, c=.001, n=8)
+    M.cyl(p(.74), p(.96), r * .74, 'umber', c=.002)
+    M.cyl(p(.7), p(1.0), r * .5, st, c=.003)
+    for i in range(12):
+        w = 2 * math.pi * i / 12
+        d = u * math.cos(w) + v * math.sin(w)
+        M.capsule(p(.38) + d * r * .6, p(.6) + d * r * .6, r * .15, 'brass', n=10)
+    M.cyl(p(.35), p(.64), r * .46, 'umber', c=.002)
+    M.cyl(p(.1), p(.16), r * .8, 'verte', c=.001)
+
+
+def link(M, a, b, r, r2, paint):
+    if not M.open:
+        return M.cyl(a, b, r, paint, r2=r2, c=.002)
+    ax = (b - a).normalized()
+    face = SEEN - ax * SEEN.dot(ax)
+    M.shell(a, b, r, r * .9, face, 120, paint, k=r2 / r)
+    side = ax.cross(face).normalized()
+    for i, m in enumerate(('ink', 'lapis', 'rose2')):
+        o = side * (i - 1) * r * .42 - face.normalized() * r * .25
+        M.cyl(a + o, b + o, r * .16, m, c=0, n=12)
+
+
 # ---- The robot arm: a six-joint cobot with a published e-series arm's joint lengths, solved to put its tool on a point.
 D1, A2, A3, D4, D5, D6 = .1807, .6127, .57155, .17415, .11985, .11655
 
@@ -135,6 +178,8 @@ def cobot(M, flange, tip=-90, base=(0, 0, .72), up=1, k=1.16, body='gold', joint
     def housing(c0, axis, a, b, rr, cap_end=1, ends=(1, 0)):
         """A joint: a barrel along its axis from a to b, a dark ring where it turns, a lapis cap on its free end."""
         A, Bb = c0 + axis * a, c0 + axis * b
+        if M.open:
+            return works(M, A, Bb, r(rr), joint)
         M.cyl(A, Bb, r(rr), joint, c=.012)
         for s, on in ((1, ends[0]), (-1, ends[1])):
             if on:
@@ -151,7 +196,7 @@ def cobot(M, flange, tip=-90, base=(0, 0, .72), up=1, k=1.16, body='gold', joint
     # upper arm
     P2, Q2 = S + n * l2, E + n * l2
     housing(P2, n, -.082, .082, .081, ends=(1, 0))
-    M.cyl(P2 + d2 * .05, P2 + d2 * (A2 - .05), r(.057), body, r2=r(.052), c=.002)
+    link(M, P2 + d2 * .05, P2 + d2 * (A2 - .05), r(.057), r(.052), body)
     M.cyl(P2 + d2 * .083, P2 + d2 * .097, r(.0605), 'umber', c=.001)
     M.cyl(P2 + d2 * (A2 - .098), P2 + d2 * (A2 - .084), r(.0555), 'umber', c=.001)
     housing(Q2, n, -.066, .066, .068, ends=(1, 0))
@@ -159,7 +204,7 @@ def cobot(M, flange, tip=-90, base=(0, 0, .72), up=1, k=1.16, body='gold', joint
     # forearm
     P3, Q3 = E + n * l3, W + n * l3
     housing(P3, n, -.06, .06, .066, ends=(0, 1))
-    M.cyl(P3 + d3 * .04, P3 + d3 * (A3 - .03), r(.0475), body, r2=r(.041), c=.002)
+    link(M, P3 + d3 * .04, P3 + d3 * (A3 - .03), r(.0475), r(.041), body)
     M.cyl(P3 + d3 * .068, P3 + d3 * .08, r(.051), 'umber', c=.001)
     M.cyl(P3 + d3 * (A3 - .072), P3 + d3 * (A3 - .06), r(.0445), 'umber', c=.001)
     housing(Q3, n, -.05, .052, .047, ends=(0, 1))
@@ -176,6 +221,8 @@ def cobot(M, flange, tip=-90, base=(0, 0, .72), up=1, k=1.16, body='gold', joint
     M.cyl(O5 + t * (D6 - .02), O5 + t * D6, r(.039), 'steel', c=.003)
     O6 = O5 + t * D6
     M.joints = dict(S=S, E=E, W=W, n=n, l2=l2, l3=l3, z=z, d2=d2, d3=d3)
+    # Where each joint is, for the readings that hang on it (cells.py).
+    M.spots = [B + z * .06, P2, E + n * (l2 + l3) / 2, Q3, O4 + e * .03, O5 + t * .02, O6 + t * .16]
     return O6, t, n, e
 
 

@@ -9,12 +9,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const n1 = v => v.toFixed(1), median = a => { const s = [...a].sort((p, q) => p - q), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const NAME = { watch: 'Watch', act: 'Act now', normal: 'Normal' };
 
-// t: traceFor(). f: the finding { from, last, open, level, worst }. Returns { svg, legend, table, note } as HTML.
-export function traceChart(t, f, { width = 640, timezone = 'UTC' } = {}) {
+// height: for a card with little room. t: traceFor(). f: the finding { from, last, open, level, worst }. Returns { svg, legend, table, note } as HTML.
+export function traceChart(t, f, { width = 640, height = 0, timezone = 'UTC' } = {}) {
   const W = Math.round(Math.max(300, Math.min(920, width))), small = W < 520, tz = { timeZone: timezone };
   const dayName = at => new Date(at * 1000).toLocaleDateString('en-IE', { ...tz, weekday: 'short', day: 'numeric', month: 'short' }).replace(',', ''), dayShort = at => new Date(at * 1000).toLocaleDateString('en-IE', { ...tz, day: 'numeric', month: 'short' });
   const val = v => `${v.toLocaleString('en-IE', { minimumFractionDigits: t.digits, maximumFractionDigits: t.digits })}${t.unit === '%' ? '%' : t.unit ? ` ${t.unit}` : ''}`;
-  const line = t.form === 'line', limits = line ? ['normal', 'watch', 'act'].filter(k => t[k] != null).map(k => ({ k, v: t[k] })) : [], R = 14, T = 40, B = 26, H = small ? 236 : 264;
+  const line = t.form === 'line', limits = line ? ['normal', 'watch', 'act'].filter(k => t[k] != null).map(k => ({ k, v: t[k] })) : [], R = 14, T = 40, B = 26, H = height || (small ? 236 : 264);
   // The days in view, in the factory's own time: the ticks, the areas that show a day's values and the table's rows.
   const days = []; for (let at = dayStart(t.from, timezone); at < t.to; at = dayStart(at + 36 * HOUR, timezone)) days.push({ at, end: dayStart(at + 36 * HOUR, timezone) });
   // The limits' names stand to the left of the drawing, in as much room as the longest of them needs.

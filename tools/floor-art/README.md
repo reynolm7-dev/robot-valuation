@@ -11,6 +11,7 @@ Authoring only: nothing here runs on the site or in the build. The results are c
 | `kit.py` | The solids, the paints (from `site/brand/assay.css`), the light and the camera. |
 | `render.py` | Draws a model three times: painted, as an ink drawing for planning, and its shadow. |
 | `pack.py` | Lays the pictures out on sheets, saves them in `site/img/floor/`, and writes `site/app/floor-art.js` and `site/app/floor-top.js`. Don't edit those two by hand. |
+| `cells.py` | The larger pictures of one cell, shut and opened up, for the app's Cell page. Saves them in `site/img/cell/` and writes `site/app/cell-art.js`. |
 
 ## What is whose
 
@@ -55,6 +56,17 @@ python pack.py --george /path/to/george
 ```
 
 The first pose is the picture you see. The other five are one strip that loads when someone first presses George. The close-up gives the head beside each answer.
+
+## The cell pictures
+
+The Cell page shows one robot with its machine, about twice as large as on the floor, and opens it up when someone presses a part. `cells.py` draws both from the same models: with `M.open` set, `models.py` leaves the covers off the robot's joints and shows what is inside, and `cells.py` takes the front off the machine. Both pictures lie exactly over each other. The points where the parts are (`j0` to `j5`, `grip`, `tool`, `spindle`, `fixture`, `machine`, `welder`) come from the models, so no mark is placed by hand.
+
+```bash
+python cells.py /path/to/cells --samples 32          # all of them, over an hour on four cores; name one to draw only that
+python cells.py --pack /path/to/cells                # the pictures and site/app/cell-art.js
+```
+
+Use `--scale .45 --samples 12` for a quick look. A new kind of cell needs an entry in `CELLS`, and its name in `cellsOf` in `monitor/cell.mjs`.
 
 ## How the map uses them
 

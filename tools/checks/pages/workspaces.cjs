@@ -6,7 +6,7 @@ const { mkdirSync } = require('node:fs');
 const L = process.argv[2], SHOTS = process.argv[3];
 let bad = 0; const ok = (yes, what, saw = '') => { console.log(`${yes ? 'ok   ' : 'FAIL '} ${what}${yes ? '' : ` ${saw}`}`); if (!yes) bad++; };
 const SPACES = { Command: ['business', 'approvals', 'financials', 'intelligence', 'reports'], Work: ['orders', 'customers', 'orders/quotes', 'orders/plan', 'stock', 'people', 'quality'],
-  Site: ['overview', 'map', 'fleet', 'production', 'maintenance', 'safety', 'shifts'], Infrastructure: ['connections', 'factories'] }, NAMES = Object.keys(SPACES), FIRST = NAMES.map(n => SPACES[n][0]);
+  Site: ['cell', 'overview', 'map', 'fleet', 'production', 'maintenance', 'safety', 'shifts'], Infrastructure: ['connections', 'factories'] }, NAMES = Object.keys(SPACES), FIRST = NAMES.map(n => SPACES[n][0]);
 const at = p => p.evaluate(() => location.hash), h1 = p => p.locator('#page h1:visible').first().innerText();
 const menu = p => p.$$eval('#tabs .ws-items > li > a', as => as.map(a => a.dataset.page));
 const marked = (p, k) => p.waitForSelector(`#tabs a[data-page="${k}"][aria-current]`, { state: 'attached' }), fits = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -50,7 +50,7 @@ const marked = (p, k) => p.waitForSelector(`#tabs a[data-page="${k}"][aria-curre
       const inbox = +(/(\d+) to act on/.exec(await p.locator('#wsInbox').getAttribute('aria-label')) || [])[1], all = Object.values(sum).reduce((a, n) => a + n, 0); ok(inbox > 0 && all === inbox, `${width}: the numbers beside the pages add up to what the Inbox has to act on`, `${all} and ${inbox}`);
       if (width < 720) { await goTo(p, 'Site'); ok(+await p.locator('#wsRest .ws-n').textContent() === sum.maintenance + sum.safety + sum.shifts, `${width}: More has the number of the pages in it`); }
       if (width > 720) { await p.evaluate(() => scrollTo(0, 0)); const box = await p.locator('.ws-foot a').boundingBox(); ok(box && box.y + box.height <= 900, `${width}: Settings is in sight at the foot of the menu`, JSON.stringify(box)); }
-      if (width === 1440) { await goTo(p, 'Site'); const f = p.locator('.ws-fold[data-fold="maintenance"]'), under = p.locator('#tabs .ws-under a[href="#/findings"]'); ok(!await under.isVisible(), 'a page with others under it starts folded'); await f.focus(); await p.keyboard.press('Enter'); ok(await under.isVisible() && await f.getAttribute('aria-expanded') === 'true' && await at(p) === '#/overview', 'it folds open from the keyboard, without leaving the page'); await shot(p, 'fold'); await f.click(); ok(!await under.isVisible(), 'and shut again'); }
+      if (width === 1440) { await goTo(p, 'Site'); const f = p.locator('.ws-fold[data-fold="maintenance"]'), under = p.locator('#tabs .ws-under a[href="#/findings"]'); ok(!await under.isVisible(), 'a page with others under it starts folded'); await f.focus(); await p.keyboard.press('Enter'); ok(await under.isVisible() && await f.getAttribute('aria-expanded') === 'true' && await at(p) === '#/cell', 'it folds open from the keyboard, without leaving the page'); await shot(p, 'fold'); await f.click(); ok(!await under.isVisible(), 'and shut again'); }
       await p.context().close(); }));
 
     // A record belongs to every workspace, so it stays open; anything else goes to the first page.

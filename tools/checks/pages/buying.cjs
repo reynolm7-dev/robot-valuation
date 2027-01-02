@@ -17,7 +17,8 @@ async function demo(b, which, width) {
   await p.addInitScript(() => localStorage.setItem('halberd-tour', 'done'));
   try {
     await p.goto(`${BASE}app/?demo=${which}#/stock/suppliers`); await p.waitForSelector('#stSupH', { timeout: 30000 }); await fits('suppliers');
-    if (width < 700) { const r = await p.locator('#page .subnav a[aria-current]').boundingBox(); ok(r.x >= 0 && r.x + r.width <= width + 1, `${at}: the tab in use is in view`, JSON.stringify(r)); }
+    // The page is drawn again as its records come in, so the tab is asked for until it stands still.
+    if (width < 700) ok(await p.waitForFunction(w => { const r = document.querySelector('#page .subnav a[aria-current]')?.getBoundingClientRect(); return r?.width > 0 && r.x >= 0 && r.right <= w + 1; }, width, { timeout: 5000 }).then(() => true, () => false), `${at}: the tab in use is in view`);
     // An order to a supplier nobody approved is refused, in words.
     await go('#/stock/quotes/st-po-ask', '#qtPick'); await fits('quotes'); const rows = () => p.locator('#qtPick tbody tr');
     ok(await rows().count() === 4 && await p.locator('#qtPick [name=offer]').count() === 2, `${at}: four quotes, two that can be used`); ok(/Example Direct is not an approved supplier/.test(await page()) && /in GBP, with no exchange rate/.test(await page()), `${at}: the other two say why not`, await page());

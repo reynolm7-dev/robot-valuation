@@ -31,6 +31,7 @@
 - [[design-system]]
 - [[app-css-traps]]
 - [[floor-pictures]]
+- [[cell-page]]
 - [[connectors]]
 - [[george]]
 - [[line-model]]
